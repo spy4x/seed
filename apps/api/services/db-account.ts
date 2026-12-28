@@ -77,6 +77,12 @@ import {
   renamePasskey,
   type StoredPasskey,
 } from "@server/auth/passkeys.ts"
+import {
+  endSignInReview,
+  listReviewedKeys,
+  type ReviewedKey,
+  startSignInReview,
+} from "@server/auth/sign-in-review.ts"
 import { markOnboarding, readOnboarding } from "@server/auth/onboarding.ts"
 import { preferencesStore, recordFirstDevice } from "@server/auth/preferences.ts"
 import { readWeeklyDigest, saveWeeklyDigest } from "@server/notifications/weekly-digest.ts"
@@ -133,6 +139,24 @@ export function passkeysAccess(sql: Sql) {
   }
 }
 
+/** The review of a person's other ways in after a password reset. Built per access. */
+export function signInReviewAccess(sql: Sql) {
+  return {
+    start: (userId: number): Promise<void> => startSignInReview(sql, userId),
+    end: (userId: number): Promise<void> => endSignInReview(sql, userId),
+    list: (userId: number): Promise<ReviewedKey[]> => listReviewedKeys(sql, userId),
+  }
+}
+
+/**
+ * Takes the time of the last reset off a whole `users` row, in place, so no answer, event or cache
+ * carries it: {@link signInReviewAccess} is its only reader.
+ */
+export function withoutReviewTime<T extends User | null | undefined>(row: T): T {
+  if (row) delete (row as { signInReviewSince?: Date | null }).signInReviewSince
+  return row
+}
+
 /**
  * Locks the user's row until the transaction ends. A token create, a password change and a
  * password reset all take it, so a create cannot commit a token made with the old password after
@@ -142,14 +166,10 @@ export async function lockUserRow(sql: Sql, userId: number): Promise<void> {
   await sql`SELECT 1 FROM users WHERE id = ${userId} FOR UPDATE`
 }
 
-/**
- * Locks a password key until the transaction ends: the user's, or the one whose subject is the
- * address. A password reset and an address move both take this lock first, so one waits for the
- * other and neither copies a password hash the other is replacing. Inside `begin()` only.
- */
+/** A reset locks only the exact proven key it read, never another user's replacement. */
 export async function lockPasswordKeyRow(
   sql: Sql,
-  where: { userId: number } | { subject: string },
+  where: { userId: number } | { keyId: number },
 ): Promise<void> {
   if ("userId" in where) {
     await sql`
@@ -160,7 +180,7 @@ export async function lockPasswordKeyRow(
   } else {
     await sql`
       SELECT 1 FROM auth_keys
-      WHERE method = ${PASSWORD_METHOD} AND subject = ${where.subject}
+      WHERE method = ${PASSWORD_METHOD} AND id = ${where.keyId}
       FOR UPDATE
     `
   }
@@ -302,8 +322,9 @@ export function picturesAccess(sql: Sql, cache: RowCache<User>) {
     },
     set: async (userId: number, picture: StoredPicture | null) => {
       const result = await setUserPicture(sql, userId, picture)
-      if (result) await cache.delete(userId)
-      return result
+      if (!result) return null
+      await cache.delete(userId)
+      return { ...result, user: withoutReviewTime(result.user) }
     },
     readable: (pictureId: string, viewerId: number) => readablePicture(sql, pictureId, viewerId),
     any: (pictureId: string) => anyPicture(sql, pictureId),

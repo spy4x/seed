@@ -169,6 +169,9 @@ export async function callCommand<T>(
   return result
 }
 
+/** Whether a read can use the socket now without waiting for its first open. */
+export const socketAvailable = socketCalls.isAvailable
+
 /** A query, sent again when the server could not be reached, always as the user who asked. */
 export async function callQuery<T>(
   name: string,

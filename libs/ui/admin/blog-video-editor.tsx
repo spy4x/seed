@@ -261,7 +261,7 @@ export function VideoTranscriptEditor(
           )}
           <ErrorState focusOnAppear message={error} dataE2E="admin-blog-video-changes-error" />
           {edits && (
-            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
               <Button
                 variant="secondary"
                 disabled={pending !== null}

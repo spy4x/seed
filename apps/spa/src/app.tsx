@@ -35,6 +35,7 @@ import { importsStore } from "./state/imports.ts"
 import { overviewStore } from "./state/overview.ts"
 import { createChangeCheck, createPull } from "./state/pull.ts"
 import { emailStore } from "./state/email.ts"
+import { signInReviewStore } from "./state/sign-in-review.ts"
 import {
   advanceGroupCursor,
   connectionDisplay,
@@ -306,10 +307,10 @@ function Frame() {
   const homeLoad = useRef(path === SCREEN_PATHS.home)
   const leftHome = useRef(false)
   if (homeLoad.current && path !== SCREEN_PATHS.home) leftHome.current = true
-  // The announcer stays first in the fragment, so a swap of the frame keeps it mounted.
+  // Keep the announcer after the frame so a section can focus its heading before the
+  // announcer checks where focus landed. It stays mounted when the frame changes.
   return (
     <>
-      <RouteAnnouncer key={leftHome.current ? `after-home` : `load`} path={path} />
       {session.user && !session.isMfaRequired
         ? (
           <AppShell user={session.user} wsStatus={connectionDisplay(session)}>
@@ -323,6 +324,7 @@ function Frame() {
             <Routes visitor />
           </PublicFrame>
         )}
+      <RouteAnnouncer key={leftHome.current ? `after-home` : `load`} path={path} />
     </>
   )
 }
@@ -400,6 +402,7 @@ export function App() {
 
   useEffect(() => {
     const userId = sessionState.value.user?.id
+    signInReviewStore.reset()
     if (userId === undefined || sessionState.value.isMfaRequired) {
       // Signed out, or the second factor is still owed: drop the socket, the cursors and the data.
       forgetModules()
@@ -447,6 +450,7 @@ export function App() {
     selectionStore.start(userId)
     // The banner asks for a code while the address waits for one.
     void emailStore.refresh()
+    void signInReviewStore.refresh()
     // The calls port, the device copy, and what triggers the pull: the socket's hints, or without
     // the socket the page's own events and a timer (`modules.ts`).
     startModules(userId, { pull: createPull(reads), check: createChangeCheck(reads) })

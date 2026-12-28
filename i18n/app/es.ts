@@ -672,6 +672,8 @@ export default {
   "GroupPicker.sheetHeading": "Grupo",
   "GroupTransfer.explanation":
     "Esa persona pasa a ser propietaria y tú, administrador. Solo el propietario puede eliminar el grupo, gestionar su plan o volver a transferirlo. Antes de eliminar tu cuenta, transfiere todos los grupos que compartes con otras personas.",
+  "GroupTransfer.subscription":
+    "Tu suscripción termina al final del periodo de facturación actual y el nuevo propietario elige un plan.",
   "GroupTransfer.newOwner": "Nuevo propietario",
   "GroupTransfer.typeName": "Escribe «{name}» para confirmar",
   "GroupTransfer.password": "Tu contraseña",
@@ -1199,6 +1201,7 @@ export default {
   "GuestScreens.tryFromSignInDemo": "Tendrás una cuenta nueva con datos de ejemplo para explorar.",
   "GuestScreens.demoWipe": "Demo pública, se borra cada día a las {time}.",
   "GuestScreens.createRealAccount": "Crea tu cuenta real",
+  "GuestScreens.demoTask": "Pruébalo: <task>abre una nota de ejemplo</task>",
   "GuestScreens.banner":
     "Esta cuenta solo existe en este navegador. Si se borran los datos del navegador, se pierde. Añade un método de inicio de sesión para conservarla.",
   "GuestScreens.hide": "Ocultar este mensaje",
@@ -1357,6 +1360,8 @@ export default {
   "NoGroup.title": "Este grupo no existe.",
   "NoGroup.back": "Volver a los grupos",
   "NoteAttachments.title": "Archivos adjuntos",
+  "NoteAttachments.retry": "Reintentar",
+  "NoteAttachments.loading": "Cargando…",
   "NoteAttachments.count": "{count} de {max}",
   "NoteAttachments.attach": "Adjuntar archivos",
   "NoteAttachments.empty": "Suelta aquí imágenes o PDF, o elige archivos.",
@@ -2022,6 +2027,7 @@ export default {
   "SignInMethods.passkeyName": "Nombre de la llave de acceso",
   "SignInMethods.addedUsed": "Añadida el <added></added> · Último uso <used></used>",
   "SignInMethods.addedUnused": "Añadida el <added></added> · Sin usar todavía",
+  "SignInMethods.addedLinked": "Añadida el <added></added>",
   "SignInMethods.usedHere": "Usada en este dispositivo",
   "SignInMethods.linkedAccount": "Cuenta vinculada",
   "SignInMethods.onlyPasskey":
@@ -2030,6 +2036,36 @@ export default {
     "Es tu único método de inicio de sesión, así que no puedes desvincularlo.",
   "SignInMethods.passkeyNotSaved": "No se pudo guardar la llave de acceso. Vuelve a intentarlo.",
   "SignInMethods.passkeyOnDevice": "Este dispositivo ya tiene una llave de acceso para tu cuenta.",
+  "SignInReview.notice":
+    "Restableciste tu contraseña. Las otras formas de iniciar sesión en tu cuenta siguen funcionando.",
+  "SignInReview.review": "Revisar",
+  "SignInReview.title": "Otras formas de iniciar sesión",
+  "SignInReview.intro":
+    "Restableciste tu contraseña el <date></date>. Todo lo que aparece aquí aún da acceso a tu cuenta sin ella. Si añadiste todo tú, puedes conservarlo. Si no, quítalo.",
+  "SignInReview.someInSecurity": "Quitar solo algunas en Seguridad",
+  "SignInReview.removing":
+    "Al quitarlas, se cerrará la sesión en todos los dispositivos que entraron con algo de esta lista. Tu contraseña sigue funcionando. Para volver a usar una llave de acceso o una cuenta vinculada, añádela otra vez en tu perfil.",
+  "SignInReview.removingCurrent":
+    "Al quitarlas, se cerrará la sesión en todos los dispositivos que entraron con algo de esta lista, incluido este. Vuelve a iniciar sesión con tu contraseña. Para volver a usar una llave de acceso o una cuenta vinculada, añádela otra vez en tu perfil.",
+  "SignInReview.passkeysToo":
+    "Borra también de tu gestor de contraseñas las llaves de acceso que quites.",
+  "SignInReview.telegramToo":
+    "Al quitar todo también se desvincula tu chat de Telegram, que recibe tus notificaciones y puede actuar en tu nombre. Para desvincular solo el chat, ve a Notificaciones en tu perfil.",
+  "SignInReview.passwordHint":
+    "Usa tu contraseña nueva. La pedimos en ambos casos para que nadie más pueda decidir por ti.",
+  "SignInReview.removeAll": "Quitar todas",
+  "SignInReview.removeBusy": "Quitando…",
+  "SignInReview.keepAll": "Conservar todas",
+  "SignInReview.keepBusy": "Guardando…",
+  "SignInReview.failed": "No se pudo guardar tu decisión. Vuelve a intentarlo.",
+  "SignInReview.removed": "Quitadas de tu cuenta",
+  "SignInReview.removedBody":
+    "Se cerró la sesión en los dispositivos que entraron así. Tu contraseña sigue funcionando.",
+  "SignInReview.removedHere":
+    "También se cerró la sesión en este dispositivo. Inicia sesión con tu contraseña.",
+  "SignInReview.kept": "No se quitó nada",
+  "SignInReview.keptBody":
+    "Puedes quitar un método de inicio de sesión cuando quieras desde tu perfil.",
   "SignUpCodeScreen.checkFailed": "No se pudo comprobar el código",
   "SignUpCodeScreen.offline": "No se puede conectar con el servidor. Vuelve a intentarlo.",
   "SignUpCodeScreen.title": "Revisa tu bandeja de entrada",
@@ -2671,7 +2707,8 @@ export default {
   "Benchmark.stepSave": "Guardar en este dispositivo",
   "Benchmark.stepStartOffline": "Iniciar sin conexión desde la copia guardada",
   "Benchmark.stepFirstNotes": "Mostrar las primeras notas",
-  "Benchmark.stepScroll": "Desplazar la lista",
+  "Benchmark.stepSteadyScroll": "Desplazamiento a 3000 px/s",
+  "Benchmark.stepScroll": "Recorrer toda la lista en 2 s",
   "Benchmark.stepSearch": "Buscar en este dispositivo",
   "Benchmark.stepFilter": "Filtrar la lista",
   "Benchmark.stepMemory": "Memoria usada por la página",
@@ -2680,6 +2717,7 @@ export default {
   "Benchmark.budgetDownload": "Presupuesto: menos de 10 s con 4G",
   "Benchmark.budgetSecond": "Presupuesto: menos de 1 s",
   "Benchmark.budgetScroll": "Presupuesto: menos del 5 % de fotogramas perdidos",
+  "Benchmark.stressTest": "Prueba de estrés · Sin objetivo de rendimiento",
   "Benchmark.budgetFast": "Presupuesto: menos de 100 ms",
   "Benchmark.noBudget": "Sin presupuesto",
   "Benchmark.within": "Dentro del presupuesto",

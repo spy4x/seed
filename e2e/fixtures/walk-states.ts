@@ -255,6 +255,19 @@ export const WALK_STATES: Record<string, WalkState> = {
       }
     },
   },
+  marks: {
+    description: `the account also owns three groups: colour and emoji, colour only, and neither`,
+    async setup(ctx) {
+      const { pay } = await import(`./sign-up.ts`)
+      const styled = { color: `#7e22ce`, emoji: `📚` }
+      const first = await newGroup(ctx.request, ctx.appBase, `Book club`, styled)
+      // Paid, so the account stays within the Free plan's cap on owned groups.
+      await pay(ctx.request, ctx.appBase, first)
+      await newGroup(ctx.request, ctx.appBase, `Garden`, { color: `#15803d` })
+      await newGroup(ctx.request, ctx.appBase, `Neighbourhood association of the old town quarter`)
+      return {}
+    },
+  },
   referral: {
     description:
       `another new account's group has a pending referral of a third one, for an admin route; :group is its id`,
@@ -302,10 +315,16 @@ async function signUp(ctx: WalkStateContext, who: string, referral?: string): Pr
 }
 
 /** Creates a group, on the free plan, as the account signed in on `request`; answers its id. */
-async function newGroup(request: APIRequestContext, appBase: string, name: string) {
+async function newGroup(
+  request: APIRequestContext,
+  appBase: string,
+  name: string,
+  look: { color?: string; emoji?: string } = {},
+) {
   const id = uuidV7()
+  const data = { id, name, ...look }
   await ok(
-    request.post(`${appBase}/api/groups`, { headers: sameOrigin(appBase), data: { id, name } }),
+    request.post(`${appBase}/api/groups`, { headers: sameOrigin(appBase), data }),
     `create group ${name}`,
   )
   return id

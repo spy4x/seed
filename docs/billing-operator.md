@@ -8,8 +8,11 @@ panel.
 
 ## The admin panel's Billing pages
 
-**Billing** in the admin panel lists every group with a subscription. With billing off, it says so
-and links to the setup guide. The list shows:
+**Billing** in the admin panel lists every group with a subscription. With billing off, it shows
+the guide's path in the product repository, `docs/billing.md`. To link to a hosted guide, set
+`ADMIN_BILLING_SETUP_URL` in `apps/admin/src/modules/billing/module.tsx` to its trusted HTTPS URL.
+
+The list shows:
 
 - Figures: monthly revenue at list price per currency, paying and past-due groups, trials, trials
   ending within 7 days, and subscriptions set to end.
@@ -136,6 +139,9 @@ keeps both actions hidden until it can rule out that account. The panel calls th
 ## Who may do what in the product
 
 - Every member sees the group's plan and its one-time purchases on the Billing tab.
+- Only the owner can read the subscription status, dates, billing period, cancellation,
+  founding rate and customer flags. Owners and admins also get the seat price, including its
+  period and seat count, to confirm the cost of inviting a member.
 - Only the owner may open a checkout, for the plan or a one-time purchase, or the Stripe customer
   portal. Another member gets 403
   `ROLE_INSUFFICIENT`, and a person outside the group gets 404.
@@ -179,7 +185,8 @@ owner's customer, and never charges the old owner's card again without their say
    checkout paid with a customer already handed over, even if the group came back to its payer
    since. A trial the refunded checkout used is not given back.
 
-The settings page tells the owner the first four before they transfer.
+For a subscribed group, the transfer dialog tells the owner when their subscription ends and
+that the new owner chooses a plan.
 
 ## Fix it in the Stripe dashboard
 

@@ -147,16 +147,18 @@ export function referralRewardsJob(
         })
         return
       }
+      // The referral before its credit, the order that starting a credit locks them in.
       await sql.begin(async (tx) => {
+        if (side === ReferralSide.Referrer) {
+          await tx`
+            UPDATE referrals SET status = ${ReferralStatus.Rewarded}
+            WHERE id = ${referralId} AND status = ${ReferralStatus.Pending}
+          `
+        }
         await tx`
           UPDATE referral_credits
           SET credited_at = ${now()}, provider_credit_id = ${answer.value.id}, failed_at = NULL
           WHERE referral_id = ${referralId} AND side = ${side} AND credited_at IS NULL
-        `
-        if (side !== ReferralSide.Referrer) return
-        await tx`
-          UPDATE referrals SET status = ${ReferralStatus.Rewarded}
-          WHERE id = ${referralId} AND status = ${ReferralStatus.Pending}
         `
       })
     }
@@ -257,9 +259,9 @@ export function referralRewardsJob(
       if (!plan || !amount) continue
       // The group may have been deleted, or changed owner or plan, since it was selected. A transfer of
       // ownership and a deletion lock its row first, as this does, so one still committing is waited
-      // for, and the second statement sees what it wrote. Neither locks a referral, and the purge of
-      // deleted groups locks the group before the referral, as this does, so none can deadlock here.
-      // Both locks are gone before the provider is called.
+      // for, and the second statement sees what it wrote. Everything here locks the group, then the
+      // referral, then its credit, as the purge of deleted groups does, so none can deadlock. All
+      // locks are gone before the provider is called.
       const [credit] = await sql.begin(async (tx) => {
         if (!await lockActiveGroup(tx, row.groupId)) return []
         return await tx<StartedCredit[]>`

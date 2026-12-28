@@ -572,6 +572,8 @@ export default {
   "GroupPicker.sheetHeading": "グループ",
   "GroupTransfer.explanation":
     "相手がオーナーになり、ご自身は管理者になります。グループの削除、プランの管理、再度の譲渡ができるのはオーナーだけです。アカウントを削除する前に、他の人と共有しているグループをすべて譲渡してください。",
+  "GroupTransfer.subscription":
+    "現在の請求期間が終了すると、あなたのサブスクリプションは終了し、新しいオーナーがプランを選びます。",
   "GroupTransfer.newOwner": "新しいオーナー",
   "GroupTransfer.typeName": "確認のため「{name}」と入力してください",
   "GroupTransfer.password": "現在のパスワード",
@@ -1046,6 +1048,7 @@ export default {
     "自由に試せるサンプルデータ入りの新しいアカウントが作られます。",
   "GuestScreens.demoWipe": "公開デモです。毎日{time}に消去されます。",
   "GuestScreens.createRealAccount": "本番のアカウントを作成",
+  "GuestScreens.demoTask": "お試し：<task>サンプルのメモを開く</task>",
   "GuestScreens.banner":
     "このアカウントはこのブラウザの中にしかありません。ブラウザのデータが消去されると、なくなってしまいます。残すには、ログイン方法を追加してください。",
   "GuestScreens.hide": "このメッセージを非表示",
@@ -1191,6 +1194,8 @@ export default {
   "NoGroup.title": "このグループは存在しません。",
   "NoGroup.back": "グループ一覧に戻る",
   "NoteAttachments.title": "添付ファイル",
+  "NoteAttachments.retry": "再試行",
+  "NoteAttachments.loading": "読み込んでいます…",
   "NoteAttachments.count": "{count} / {max}",
   "NoteAttachments.attach": "ファイルを添付",
   "NoteAttachments.empty": "画像やPDFをここにドロップするか、ファイルを選択してください。",
@@ -1797,12 +1802,41 @@ export default {
   "SignInMethods.passkeyName": "パスキーの名前",
   "SignInMethods.addedUsed": "<added></added>に追加 · 最終使用<used></used>",
   "SignInMethods.addedUnused": "<added></added>に追加 · 未使用",
+  "SignInMethods.addedLinked": "<added></added>に追加",
   "SignInMethods.usedHere": "このデバイスで使用中",
   "SignInMethods.linkedAccount": "連携済みのアカウント",
   "SignInMethods.onlyPasskey": "これが唯一のログイン方法のため、削除できません。",
   "SignInMethods.onlyLinked": "これが唯一のログイン方法のため、連携を解除できません。",
   "SignInMethods.passkeyNotSaved": "パスキーを保存できませんでした。もう一度お試しください。",
   "SignInMethods.passkeyOnDevice": "このデバイスには、このアカウントのパスキーがすでにあります。",
+  "SignInReview.notice":
+    "パスワードを再設定しました。このアカウントの他のログイン方法は引き続き使えます。",
+  "SignInReview.review": "確認",
+  "SignInReview.title": "他のログイン方法",
+  "SignInReview.intro":
+    "<date></date>にパスワードを再設定しました。ここにあるものを使うと、パスワードなしで今もこのアカウントにアクセスできます。すべて自分で追加したものであれば、そのまま残せます。そうでなければ削除してください。",
+  "SignInReview.someInSecurity": "「セキュリティ」で一部だけ削除",
+  "SignInReview.removing":
+    "削除すると、ここにあるものでログインしていたすべてのデバイスがログアウトされます。パスワードは引き続き使えます。パスキーや連携アカウントをもう一度使うには、プロフィールで追加し直してください。",
+  "SignInReview.removingCurrent":
+    "削除すると、このデバイスを含め、ここにあるものでログインしていたすべてのデバイスがログアウトされます。パスワードでもう一度ログインしてください。パスキーや連携アカウントをもう一度使うには、プロフィールで追加し直してください。",
+  "SignInReview.passkeysToo": "削除したパスキーは、パスワードマネージャーからも削除してください。",
+  "SignInReview.telegramToo":
+    "削除すると、通知を受け取り、あなたの代わりに操作できるTelegramチャットの連携も解除されます。チャットの連携だけを解除するには、プロフィールの「通知」を開いてください。",
+  "SignInReview.passwordHint":
+    "新しいパスワードを入力してください。他の人が代わりに決められないよう、どちらを選ぶ場合も必要です。",
+  "SignInReview.removeAll": "すべて削除",
+  "SignInReview.removeBusy": "削除しています…",
+  "SignInReview.keepAll": "すべて残す",
+  "SignInReview.keepBusy": "保存しています…",
+  "SignInReview.failed": "選択内容を保存できませんでした。もう一度お試しください。",
+  "SignInReview.removed": "アカウントから削除しました",
+  "SignInReview.removedBody":
+    "この方法でログインしていたデバイスはログアウトされました。パスワードは引き続き使えます。",
+  "SignInReview.removedHere":
+    "このデバイスもログアウトされました。パスワードでログインしてください。",
+  "SignInReview.kept": "何も削除していません",
+  "SignInReview.keptBody": "ログイン方法はプロフィールでいつでも削除できます。",
   "SignUpCodeScreen.checkFailed": "コードを確認できませんでした",
   "SignUpCodeScreen.offline": "サーバーに接続できません。もう一度お試しください。",
   "SignUpCodeScreen.title": "受信トレイを確認してください",
@@ -2404,7 +2438,8 @@ export default {
   "Benchmark.stepSave": "このデバイスに保存",
   "Benchmark.stepStartOffline": "保存したコピーからオフラインで起動",
   "Benchmark.stepFirstNotes": "最初のメモを表示",
-  "Benchmark.stepScroll": "一覧をスクロール",
+  "Benchmark.stepSteadyScroll": "毎秒3,000 pxでスクロール",
+  "Benchmark.stepScroll": "2秒でリストの最初から最後までスクロール",
   "Benchmark.stepSearch": "このデバイス上で検索",
   "Benchmark.stepFilter": "一覧を絞り込み",
   "Benchmark.stepMemory": "ページのメモリ使用量",
@@ -2413,6 +2448,7 @@ export default {
   "Benchmark.budgetDownload": "目標：4Gで10秒未満",
   "Benchmark.budgetSecond": "目標：1秒未満",
   "Benchmark.budgetScroll": "目標：フレーム落ち5%未満",
+  "Benchmark.stressTest": "負荷テスト · 目標なし",
   "Benchmark.budgetFast": "目標：100ミリ秒未満",
   "Benchmark.noBudget": "目標なし",
   "Benchmark.within": "目標内",

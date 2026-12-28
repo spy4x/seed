@@ -14,6 +14,7 @@ import {
 import { CATALOG_INDEXNOW_JOB } from "@domain/catalog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
+import { FOUNDING_RELEASES_JOB } from "../billing/founding-releases.ts"
 import { REFERRAL_REWARDS_JOB } from "../billing/referral-rewards.ts"
 import { SEAT_SYNC_JOB } from "../billing/seat-sync.ts"
 import { HANDOVER_CANCEL_JOB } from "../billing/handover-cancel.ts"
@@ -80,6 +81,7 @@ const QUEUED_KINDS = [
   WEEKLY_DIGEST_MAIL_JOB,
   ...Object.values(BILLING_NOTICE_JOBS),
   GIFT_ENDINGS_JOB,
+  FOUNDING_RELEASES_JOB,
   GIFT_ENDING_MAIL_JOB,
   REFERRAL_REWARDS_JOB,
   OWNED_PLAN_CANCEL_JOB,
@@ -124,6 +126,7 @@ describe(`job registry`, () => {
       repeatCron: {
         [OUTBOX_CLEANUP_JOB]: `0 3 * * *`,
         [GIFT_ENDINGS_JOB]: `30 3 * * *`,
+        [FOUNDING_RELEASES_JOB]: `*/5 * * * *`,
         [REFERRAL_REWARDS_JOB]: `41 * * * *`,
         [BLOG_SHARE_RESULTS_JOB]: `17 * * * *`,
         [WEEKLY_DIGEST_SCHEDULE_JOB]: `5 * * * *`,

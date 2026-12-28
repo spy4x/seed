@@ -212,6 +212,10 @@ export function fakeFiles() {
   const stored = new Map<string, string>()
   return {
     stored,
+    delete(key: string) {
+      stored.delete(key)
+      return Promise.resolve()
+    },
     put: (key: string, bytes: Uint8Array) => {
       stored.set(key, String(bytes.length))
       return Promise.resolve()

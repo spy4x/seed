@@ -107,8 +107,30 @@ export interface AdminSystemBuild {
   startedAt: string
 }
 
+/**
+ * The only settings the operator area may name. A product adds a row here, supplies its
+ * reason at startup and translates the row and reason in the admin catalog. No provider text.
+ */
+export const ADMIN_INTEGRATIONS = {
+  billing: { stripe: `on`, fakeBilling: `off`, noBilling: `off` },
+  mail: { smtp: `on`, noMail: `off`, consoleMail: `off`, partialMail: `incomplete` },
+  turnstile: { turnstile: `on`, noTurnstile: `off` },
+  webStats: { umami: `on`, noStats: `off`, partialStats: `incomplete` },
+  appStats: { umami: `on`, noStats: `off`, partialStats: `incomplete` },
+  catalogAi: { ai: `on`, noAiKey: `off`, catalogOff: `off` },
+  telegram: { telegram: `on`, noTelegram: `off` },
+  google: { oauth: `on`, noOauth: `off`, partialOauth: `incomplete` },
+  github: { oauth: `on`, noOauth: `off`, partialOauth: `incomplete` },
+} as const
+
+/** A missing reading is unknown. It never counts as off or affects stack health. */
+export type AdminIntegrationSettings = {
+  [K in keyof typeof ADMIN_INTEGRATIONS]?: keyof typeof ADMIN_INTEGRATIONS[K]
+}
+
 /** The System page: each part of the stack, and the worst of them. */
 export interface AdminSystemSnapshot {
+  integrations: AdminIntegrationSettings
   health: AdminHealth
   /** When the snapshot was taken. ISO 8601. */
   checkedAt: string

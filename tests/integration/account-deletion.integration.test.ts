@@ -38,6 +38,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { expectVersion7Ids } from "./ids.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { insertAccount } from "./accounts.ts"
+import { waitUntilBlockedBy } from "./wait-until-blocked.ts"
 
 /**
  * Deleting one's own account against a real Postgres: the request, the refusal while a group
@@ -245,45 +246,6 @@ async function rowsPointingAt(sql: postgres.Sql, userId: number): Promise<Record
     counts[`${table}.${column}`] = row.count
   }
   return counts
-}
-
-/**
- * Waits until another connection of this file's pool is stuck behind a lock that backend `pid`
- * holds, and answers that connection's backend. Only this pool's connections count: on CI the test
- * files run in parallel on one Postgres server, and a connection of another file must never pass
- * for the request. When `request` is the call expected to queue and it finishes first,
- * this fails with its result rather than a bare timeout. The 30 s deadline is a margin for a
- * stalled CI host: locally the wait takes under 200 ms even with every CPU busy.
- */
-async function waitUntilBlockedBy(
-  sql: postgres.Sql,
-  pid: number,
-  request?: Promise<unknown>,
-): Promise<number> {
-  // The filter below matches nothing on a connection that is not named after its database.
-  const [{ named }] = await sql<{ named: boolean }[]>`
-    SELECT current_setting('application_name') = current_database() AS named
-  `
-  if (!named) throw new Error(`the connection is not named after its database (withSchema)`)
-  let settled: { value: unknown } | null = null
-  request?.then((value) => settled = { value }, (value) => settled = { value })
-  const deadline = Date.now() + 30_000
-  while (Date.now() < deadline) {
-    if (settled) {
-      const { value } = settled as { value: unknown }
-      const result = value instanceof Response ? `status ${value.status}` : String(value)
-      throw new Error(`the request finished before it waited for backend ${pid}: ${result}`)
-    }
-    const [row] = await sql<{ pid: number }[]>`
-      SELECT pid FROM pg_stat_activity
-      WHERE application_name = current_setting('application_name')
-        AND ${pid} = ANY(pg_blocking_pids(pid))
-      LIMIT 1
-    `
-    if (row) return row.pid
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
-  throw new Error(`nothing waited for backend ${pid} within 30 s`)
 }
 
 /** The app's database, which can also name the server process of its connection. */
@@ -623,7 +585,7 @@ Deno.test("deleting one's own account", async (t) => {
         }
         expect(await state()).toEqual({ request: id, live: false, restores: 0 })
 
-        // The new password signs in, owade the code and restores nothing on its own.
+        // The new password signs in, owes the code and restores nothing on its own.
         const response = await app.request("/sign-in", {
           body: { login: "wade@example.com", password },
         })
@@ -905,7 +867,7 @@ Deno.test("deleting one's own account", async (t) => {
         let deleting: Promise<HardDeleteOutcome | Error> | null = null
 
         await sql.begin(async (tx) => {
-          // Holding the reset code stops the real reset right after its first lock, the key.
+          // Holding the reset code stops the real reset after it locks the auth user.
           await tx`SELECT 1 FROM auth_challenges WHERE subject = ${issued.email} FOR UPDATE`
           const [{ pid }] = await tx<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
           resetting = Promise.resolve(app.request("/reset", {
@@ -935,7 +897,7 @@ Deno.test("deleting one's own account", async (t) => {
         let deleting: Promise<HardDeleteOutcome | Error> | null = null
 
         await sql.begin(async (tx) => {
-          // Holding the user's row stops the delete after the key and the request, its first two.
+          // Holding the profile stops the delete after the auth user, key and request.
           await tx`SELECT 1 FROM users WHERE id = ${joy.id} FOR UPDATE`
           const [{ pid }] = await tx<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
           deleting = hardDeleteAccount(sql, id).catch((error: Error) => error)

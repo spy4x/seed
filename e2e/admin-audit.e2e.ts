@@ -141,11 +141,13 @@ test.describe("the admin audit log", () => {
       await expect(ops).toHaveURL(/[?&]ip=192\.0\.2\.(&|$)/)
       await expect(ops.locator("[data-e2e=admin-audit-clear]")).toBeVisible()
       await expect(ip).toBeFocused()
-      await ops.locator("[data-e2e=admin-audit-clear]").click()
+      await ops.locator("[data-e2e=admin-audit-clear]").press("Enter")
       await expect(ops).toHaveURL(
         `${adminBase}/audit?person=${encodeURIComponent(operatorEmail)}&view=timeline`,
       )
       await expect(ip).toHaveValue("")
+      await expect(ops.locator("[data-e2e=admin-audit-timeline] li").first()).toBeVisible()
+      await expect(ops.locator("[data-e2e=filter-search]")).toBeFocused()
 
       // The person's name opens their page.
       await ops.locator("[data-e2e=admin-audit-view]").getByRole("button", { name: "Table" })

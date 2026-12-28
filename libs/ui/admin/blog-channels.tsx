@@ -752,7 +752,7 @@ export function AdminBlogChannelScreen(props: AdminBlogChannelScreenProps): JSX.
               </p>
             </div>
             <ErrorState message={errors.form ?? null} />
-            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
               <Button
                 href={back.href}
                 navigate={navigate}

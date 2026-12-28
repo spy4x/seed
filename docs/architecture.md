@@ -136,12 +136,16 @@ In development the mail lands in `dev_mail`, without the
 
 Every operation spends one unit of its caller's budget before it runs
 (`apps/api/middlewares/operation-rate-limits.ts`). That covers `POST /api/call/<name>`, the socket
-and every signed-in REST write. Without it, anyone could fill the disk with notes in a loop, since
-plan caps are lifted when billing is off.
+and signed-in REST writes and list reads. Without it, anyone could fill the disk with notes in a
+loop, since plan caps are lifted when billing is off.
 
-The REST writes left out are those under `/api/auth`, `/api/admin` and `/api/call`, which is
-already counted. REST reads are not budgeted. The budget lives in Valkey, so it holds across API
-processes.
+The REST write budget skips `/api/auth`, `/api/admin`, `/api/search-events` and `/api/call`, which
+is already counted. Search events have their own limit of 30 per person per minute.
+REST list reads (`GET` and `HEAD`) spend the same query budget as the socket and
+`/api/call`. This covers groups (including deleted groups), group members, changes, notes, tags,
+invitations (including `/api/invitations/mine`), imports, activity, notifications, push devices,
+tokens and app credentials. Other REST reads spend no operation budget. Valkey shares the budget
+across API processes.
 
 | Who                        | Counted by                          | Commands a minute | Queries a minute |
 | -------------------------- | ----------------------------------- | ----------------- | ---------------- |
@@ -158,8 +162,9 @@ processes.
 - **Guests by address.** A guest account costs a click, so more guest accounts give no more
   writes. The address is read as the guest-start limit reads it (`signUpClient`).
 - **The refusal.** A call past the budget gets `rate_limited` (429), "Too many requests. Wait a
-  minute", and its handler does not run. A refused REST write also carries `Retry-After`. The SPA's
-  offline queue keeps the write and sends it again later.
+  minute", and its handler does not run. REST and `/api/call` send `Retry-After` in whole seconds,
+  rounded up from the remaining wait. The SPA's offline queue keeps the write and sends it again
+  later.
 - **Store outage.** When Valkey cannot be reached, calls pass and the failure is logged.
 
 ## Next

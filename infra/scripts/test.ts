@@ -7,6 +7,8 @@
  *   with the output of the failed tests, and the command that runs it again.
  * - A failed full run lists each failure under `Failed tests:`, above its summary line. A run of
  *   given paths that spans several groups ends with a line for each failed group.
+ * - A group that starts a test but prints no summary fails even on exit zero. The final line says
+ *   `INCOMPLETE` and gives the number of groups missing from the totals.
  * - `CI=true` or `--verbose`: every group's whole output, as `deno test` prints it.
  * - A group is killed after 25 minutes (`DEADLINE_MS`). One that was killed, or ended without
  *   `deno test`'s summary, gets `Stopped:` lines: the cause and the last test Deno named. With
@@ -24,8 +26,8 @@
  *   imports reach a change (`relatedFlags` below).
  */
 
-import { capture, LOCALE_ENV } from "./test-capture.ts"
-import { ANSI, BLOCK_START, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
+import { capture, UNIT_ENV } from "./test-capture.ts"
+import { ANSI, BLOCK_START, missingCounts, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
 import { failuresIn } from "./test-failures.ts"
 
 /** One `deno test` run: its permission flags and the files and folders it tests. */
@@ -94,6 +96,7 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [
       `--allow-read=apps,libs,e2e,docs,deno.jsonc,Dockerfile.base,.dockerignore,.gitignore,` +
+      `infra/backup/end-access.sql,` +
       `infra/deploy/include.txt,infra/compose,infra/configs/garage.toml,infra/postgres,` +
       `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
       `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
@@ -139,6 +142,7 @@ export const GROUPS: TestGroup[] = [
       `tests/realtime-listeners.test.ts`,
       `tests/realtime-removal.test.ts`,
       `tests/release-images.test.ts`,
+      `tests/restore-access.test.ts`,
       `tests/self-improve-brief.test.ts`,
       `tests/spa-reads.test.ts`,
       `tests/spacing.test.ts`,
@@ -615,6 +619,27 @@ export function totalsOf(output: string): Totals {
   return totals
 }
 
+/** Counts and group outcomes for the final line, failure reports and exit status. */
+export function summaryOf(runs: readonly Run[], seconds: number) {
+  let silent = 0
+  const results = runs.map((run) => {
+    if (!missingCounts(run)) return run
+    silent++
+    return { ...run, success: false }
+  })
+  const totals = totalsOf(runs.map((run) => run.output).join(`\n`))
+  const counts = `${totals.passed} passed (${totals.steps} steps) | ${totals.failed} failed` +
+    (totals.ignored ? ` | ${totals.ignored} ignored` : ``)
+  const failed = results.filter((run) => !run.success).length
+  let line = failed
+    ? `test: FAILED | ${counts} | ${failed} of ${runs.length} groups failed | ${seconds}s`
+    : `test: ok | ${counts} | ${runs.length} groups | ${seconds}s`
+  if (silent) {
+    line += ` | INCOMPLETE: no counts from ${silent} stopped group${silent > 1 ? `s` : ``}`
+  }
+  return { line, results, failed }
+}
+
 const PASSED = / \.\.\. ok \(/
 const BLOCK_END = /^----- (post-test )?output end -----$/
 
@@ -662,8 +687,8 @@ export function reportOf(run: Run, paths: string[], args: string[], verbose: boo
 }
 
 /**
- * Groups run at once. Each already runs its files on every core (`--parallel`); two at a time
- * hides the small groups' start-up behind the large one without starving it.
+ * Two groups at a time hide the small groups' start-up behind the large one.
+ * UNIT_ENV limits each parallel group to four workers.
  */
 const JOBS = 2
 
@@ -697,7 +722,7 @@ async function runPaths(paths: string[], extra: string[]): Promise<number> {
   for (const [group, groupPaths] of runs) {
     const { success, signal } = await new Deno.Command(`deno`, {
       args: testArgs(group, groupPaths, extra),
-      env: LOCALE_ENV,
+      env: UNIT_ENV,
     }).spawn().status
     if (signal) console.log(`Stopped: ${groupPaths.join(` `)}: killed by ${signal}`)
     if (!success) {
@@ -730,31 +755,23 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
   const run = (group: TestGroup) => () => capture(args(group))
   const parallel = GROUPS.filter((group) => !group.serial)
   const serial = GROUPS.filter((group) => group.serial)
-  const results = await pool(parallel.map(run), JOBS)
-  for (const group of serial) results.push(await run(group)())
+  const runs = await pool(parallel.map(run), JOBS)
+  for (const group of serial) runs.push(await run(group)())
   const order = [...parallel, ...serial]
-  let failed = 0
+  const seconds = Math.round((performance.now() - started) / 1000)
+  const { line, results, failed } = summaryOf(runs, seconds)
   results.forEach((result, index) => {
     if (verbose) console.log(result.output)
     if (result.success) return
-    failed++
     console.log(reportOf(result, order[index].paths, args(order[index]), verbose))
   })
-  const output = results.map((result) => result.output).join(`\n`)
   if (related.length) {
+    const output = results.map((result) => result.output).join(`\n`)
     console.log(filesLine(`test`, filesRun(output), files.filter((file) => groupOf(file)).length))
   }
-  const totals = totalsOf(output)
-  const seconds = Math.round((performance.now() - started) / 1000)
-  const counts = `${totals.passed} passed (${totals.steps} steps) | ${totals.failed} failed` +
-    (totals.ignored ? ` | ${totals.ignored} ignored` : ``)
   const failures = results.flatMap((result, index) => failuresIn(result, order[index].paths))
   if (failures.length) console.log([`Failed tests:`, ...failures].join(`\n  `))
-  console.log(
-    failed
-      ? `test: FAILED | ${counts} | ${failed} of ${GROUPS.length} groups failed | ${seconds}s`
-      : `test: ok | ${counts} | ${GROUPS.length} groups | ${seconds}s`,
-  )
+  console.log(line)
   if (failed) console.log(`One file with all its output: deno task test <file>`)
   return failed ? 1 : 0
 }

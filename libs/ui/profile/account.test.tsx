@@ -939,7 +939,7 @@ describe("AppFrame", () => {
     }
   })
 
-  it("makes every group row of the phone's Account sheet at least 44 px tall", async () => {
+  it("gives every group row in the phone's Account sheet a 44 px minimum height and a focus ring", async () => {
     await mount(
       <AppFrame
         user={ada}
@@ -952,8 +952,10 @@ describe("AppFrame", () => {
     for (
       const row of ["group-sheet-g-1", "group-sheet-g-2", "group-sheet-all", "group-sheet-new"]
     ) {
-      expect({ row, tall: find(`[data-e2e=${row}]`).classList.contains("min-h-11") })
-        .toEqual({ row, tall: true })
+      const classes = find(`[data-e2e=${row}]`).classList
+      const focusRing = railFocusRing.split(" ").every((name) => classes.contains(name))
+      expect({ row, tall: classes.contains("min-h-11"), focusRing })
+        .toEqual({ row, tall: true, focusRing: true })
     }
   })
 })
@@ -1056,7 +1058,14 @@ describe("ProfileScreen", () => {
     (find(selector).getAttribute("aria-describedby") ?? "").split(" ")
       .map((id) => document.getElementById(id)?.textContent)
 
-  const google = { id: 2, kind: "google", email: null, current: true, canUnlink: false } as const
+  const google = {
+    id: 2,
+    kind: "google",
+    email: null,
+    current: true,
+    canUnlink: false,
+    createdAt: "2026-10-12T09:00:00.000Z",
+  } as const
   /** The sign-in methods of an account with no password, which signs in with Google only. */
   const googleOnly = {
     methods: [google],
@@ -1166,6 +1175,7 @@ describe("ProfileScreen", () => {
       email: "ada@example.com",
       current: true,
       canUnlink: false,
+      createdAt: "2026-10-01T09:00:00.000Z",
     } as const
     await mount(
       <ProfileScreen

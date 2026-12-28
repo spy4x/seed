@@ -31,6 +31,7 @@ import {
 } from "@server/groups/group-change-log.ts"
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import { scheduleBillingNotice, trialNoticeAt } from "./billing-notices.ts"
+import { recordFoundingSubscription } from "./founding-places.ts"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
 import { purchasedProductsOf, queueOwnedPlanCancel, recordPurchaseRefund } from "./owned-plans.ts"
 import { readPurchasesOf } from "./purchases.ts"
@@ -87,7 +88,8 @@ export class PostgresBillingRepository implements BillingRepository {
           trial_end,
           quantity,
           billing_period AS period,
-          ever_active
+          ever_active,
+          founding
         FROM subscriptions
         WHERE group_id = ${groupId}
       `
@@ -105,6 +107,7 @@ export class PostgresBillingRepository implements BillingRepository {
         quantity: row.quantity,
         period: row.period,
         everActive: row.everActive,
+        ...(row.founding ? { founding: true } : {}),
       }
       : null
   }
@@ -374,6 +377,13 @@ export class PostgresBillingRepository implements BillingRepository {
       )
       if (typeof stored === "string") return stored
       const { before, planId, period } = stored
+      const unreserved = await recordFoundingSubscription(
+        transaction,
+        group.id,
+        event,
+        unknownPrice && before?.providerSubscriptionId === subscription.id,
+      )
+      const applied = unreserved ? "founding_unreserved" : "applied"
       const covered = ownedCovers(owned, planId, this.plans)
       // A subscription still renewing for a plan the group owns, such as one resumed in the portal.
       if (
@@ -417,7 +427,7 @@ export class PostgresBillingRepository implements BillingRepository {
       // restore shows the plan the provider reported meanwhile.
       const changed = before === undefined || before.planId !== planId ||
         before.status !== subscription.status || before.billingPeriod !== period
-      if (!changed) return "applied"
+      if (!changed) return applied
       await recordGroupChange(
         transaction,
         group.id,
@@ -427,7 +437,7 @@ export class PostgresBillingRepository implements BillingRepository {
           allowDeleted: true,
         },
       )
-      return "applied"
+      return applied
     })
     return unknownPrice && outcome !== "canceling" && outcome !== "refused"
       ? "unknown_price"

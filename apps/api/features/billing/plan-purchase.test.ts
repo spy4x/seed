@@ -11,11 +11,11 @@ import {
   type BillingRepository,
   BillingStatus,
   type Plan,
-  PLANS,
   type Product,
   type StoredGift,
   type StoredSubscription,
 } from "@domain/billing"
+import { TEST_PLANS, TEST_PRO_PLAN } from "../../../../libs/domain/billing/test-plans.ts"
 import { roles } from "../../_testing/memory-notes.ts"
 import {
   type BillingHandlerDependencies,
@@ -68,12 +68,23 @@ const subscription = (planId: string, status = BillingStatus.Active): StoredSubs
 })
 /** A catalog with a plan above Pro, billed per group. */
 const TIERS: readonly Plan[] = [
-  ...PLANS,
-  { ...PLANS.find((plan) => plan.id === "pro")!, id: "business" },
+  ...TEST_PLANS,
+  { ...TEST_PRO_PLAN, id: "business" },
 ]
 
 function stack(
-  { bought = [], gift = null, current = null, now = NOW, plans, promotionCodes = false }: {
+  {
+    bought = [],
+    gift = null,
+    current = null,
+    now = NOW,
+    plans,
+    promotionCodes = false,
+    handedOver = false,
+    role = GroupRole.OWNER,
+  }: {
+    handedOver?: boolean
+    role?: GroupRole
     bought?: string[]
     gift?: StoredGift | null
     current?: StoredSubscription | null
@@ -85,7 +96,7 @@ function stack(
   const purchases: PurchaseCheckoutRequest[] = []
   const checkouts: CheckoutRequest[] = []
   const logged: string[] = []
-  const groups = roles({ [`${groupId}:${OWNER}`]: GroupRole.OWNER })
+  const groups = roles({ [`${groupId}:${OWNER}`]: role })
   const billing: Partial<BillingRepository> = {
     claimTrial: () => Promise.resolve(false),
     trialOf: () => Promise.resolve(null),
@@ -93,7 +104,7 @@ function stack(
     lockedRoleOf: (id: string, userId: number) => groups.roleOf(id, userId),
     customerOf: () => Promise.resolve(current ? "cus_1" : null),
     membersOf: () => Promise.resolve(1),
-    handedOver: () => Promise.resolve(false),
+    handedOver: () => Promise.resolve(handedOver),
     giftOf: () => Promise.resolve(gift),
     purchasesOf: () => Promise.resolve([]),
     purchasedProductsOf: () => Promise.resolve(bought),
@@ -109,6 +120,13 @@ function stack(
     },
   } as unknown as BillingProvider
   const dependencies = {
+    founding: {
+      offerFor: () => Promise.resolve({ places: 1, remaining: 1 }),
+      reserve: () => Promise.resolve({ id: groupId, deadline: RAISE }),
+      recordCheckout: () => Promise.resolve(true),
+      release: () => Promise.reject(new Error("unexpected release")),
+      counts: () => Promise.reject(new Error("unexpected count")),
+    },
     billing: billing as BillingRepository,
     groups,
     provider,
@@ -162,6 +180,43 @@ function stack(
         .billing,
   }
 }
+
+describe("the founding rate is shown only to someone who can check out", () => {
+  const plans = TEST_PLANS.map((plan) =>
+    plan.id === "pro" ? { ...plan, founding: { places: 1, amount: 1, yearlyAmount: null } } : plan
+  )
+  const current = subscription("pro")
+  const gift = { planId: "pro", endsAt: null, endedAt: null }
+  for (
+    const [reason, options] of Object.entries({
+      gift: { gift },
+      owned: { bought: ["plan_launch"] },
+      viewer: { role: GroupRole.VIEWER },
+      subscribed: { current },
+      renewing: { current, handedOver: true },
+    })
+  ) {
+    it(`does not offer a blocked checkout (${reason})`, async () => {
+      const { read, subscribe, checkouts } = stack({ plans, ...options })
+      expect((await read()).foundingOffer).toBeNull()
+      expect(await subscribe()).not.toBeNull()
+      expect(checkouts).toEqual([])
+    })
+  }
+  for (
+    const [reason, options] of Object.entries({
+      expired: { gift: { ...gift, endsAt: NOW } },
+      handover: { current: { ...current, cancelAtPeriodEnd: true }, handedOver: true },
+    })
+  ) {
+    it(`shows an available checkout (${reason})`, async () => {
+      const { read, subscribe, checkouts } = stack({ plans, ...options })
+      expect((await read()).foundingOffer).toEqual({ places: 1, remaining: 1 })
+      expect(await subscribe()).toBeNull()
+      expect(checkouts[0].offer).toBe("founding")
+    })
+  }
+})
 
 describe("a plan sold for one payment", () => {
   it("opens one checkout for one unit", async () => {
@@ -266,7 +321,9 @@ describe("a plan sold for one payment", () => {
   })
 
   it("asks an owner for no price per member when inviting", async () => {
-    const perMember = PLANS.map((plan) => plan.id === "pro" ? { ...plan, perSeat: true } : plan)
+    const perMember = TEST_PLANS.map((plan) =>
+      plan.id === "pro" ? { ...plan, perSeat: true } : plan
+    )
     const priced = (bought: string[]) =>
       createSeatPriced(
         stack({ bought, current: subscription("pro") }).billing,

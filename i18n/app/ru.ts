@@ -721,6 +721,8 @@ export default {
   "GroupPicker.sheetHeading": "Группа",
   "GroupTransfer.explanation":
     "Участник станет владельцем, а вы — администратором. Только владелец может удалить группу, управлять её тарифом или снова передать её. Чтобы удалить свой аккаунт, сначала передайте все группы, которыми пользуетесь вместе с другими.",
+  "GroupTransfer.subscription":
+    "Ваша подписка закончится в конце текущего расчётного периода, а новый владелец выберет тариф.",
   "GroupTransfer.newOwner": "Новый владелец",
   "GroupTransfer.typeName": "Чтобы подтвердить, введите «{name}»",
   "GroupTransfer.password": "Ваш пароль",
@@ -1203,7 +1205,7 @@ export default {
   "PlanRefusalNotice.rolesText":
     "На тарифе этой группы можно понизить роль участника или исключить его, но не повысить.",
   "PlanRefusalNotice.openBilling": "Открыть вкладку «Оплата»",
-  "PlanRefusalNotice.askOwner": "Попросите владельца группы перейти на платный тариф.",
+  "PlanRefusalNotice.askOwner": "Попросите владельца группы сменить тариф.",
   "PlanRefusalNotice.noNotesTitle": "Заметки не входят в тариф группы {group}",
   "PlanRefusalNotice.noNotesTitleUnnamed": "Заметки не входят в тариф этой группы",
   "PlanRefusalNotice.noNotesText": "Чтобы добавлять заметки, выберите тариф.",
@@ -1277,6 +1279,7 @@ export default {
     "Вы получите новый аккаунт с демо-данными, чтобы всё попробовать.",
   "GuestScreens.demoWipe": "Открытое демо, очистка каждый день в {time}.",
   "GuestScreens.createRealAccount": "Создать настоящий аккаунт",
+  "GuestScreens.demoTask": "Попробуйте: <task>открыть пример заметки</task>",
   "GuestScreens.banner":
     "Этот аккаунт хранится только в этом браузере и пропадёт, если очистить данные браузера. Добавьте способ входа, чтобы его сохранить.",
   "GuestScreens.hide": "Скрыть сообщение",
@@ -1439,6 +1442,8 @@ export default {
   "NoGroup.title": "Такой группы нет.",
   "NoGroup.back": "К группам",
   "NoteAttachments.title": "Файлы",
+  "NoteAttachments.retry": "Повторить",
+  "NoteAttachments.loading": "Загрузка…",
   "NoteAttachments.count": "{count} из {max}",
   "NoteAttachments.attach": "Прикрепить файлы",
   "NoteAttachments.empty": "Перетащите сюда изображения или PDF либо выберите файлы.",
@@ -2115,12 +2120,40 @@ export default {
   "SignInMethods.passkeyName": "Название ключа доступа",
   "SignInMethods.addedUsed": "Добавлен <added></added> · последний вход <used></used>",
   "SignInMethods.addedUnused": "Добавлен <added></added> · ещё не использовался",
+  "SignInMethods.addedLinked": "Добавлен <added></added>",
   "SignInMethods.usedHere": "Использован на этом устройстве",
   "SignInMethods.linkedAccount": "Привязанный аккаунт",
   "SignInMethods.onlyPasskey": "Это ваш единственный способ входа, поэтому его нельзя убрать.",
   "SignInMethods.onlyLinked": "Это ваш единственный способ входа, поэтому его нельзя отвязать.",
   "SignInMethods.passkeyNotSaved": "Не удалось сохранить ключ доступа. Попробуйте ещё раз.",
   "SignInMethods.passkeyOnDevice": "На этом устройстве уже есть ключ доступа к вашему аккаунту.",
+  "SignInReview.notice":
+    "Вы сбросили пароль. Другие способы входа в ваш аккаунт по-прежнему работают.",
+  "SignInReview.review": "Проверить",
+  "SignInReview.title": "Другие способы входа",
+  "SignInReview.intro":
+    "<date></date> вы сбросили пароль. Всё, что есть в этом списке, по-прежнему даёт доступ к вашему аккаунту без него. Если всё это добавили вы сами, можете оставить. Если нет, уберите.",
+  "SignInReview.someInSecurity": "Убрать только некоторые в разделе «Безопасность»",
+  "SignInReview.removing":
+    "Если убрать, сеанс завершится на всех устройствах, где входили любым из этих способов. Пароль продолжит работать. Чтобы снова пользоваться ключом доступа или привязанным аккаунтом, добавьте его заново в профиле.",
+  "SignInReview.removingCurrent":
+    "Если убрать, сеанс завершится на всех устройствах, где входили любым из этих способов, и на этом тоже. Войдите снова с паролем. Чтобы опять пользоваться ключом доступа или привязанным аккаунтом, добавьте его заново в профиле.",
+  "SignInReview.passkeysToo": "Удалите убранные ключи доступа и из менеджера паролей.",
+  "SignInReview.telegramToo":
+    "Вместе со всем остальным будет отвязан и ваш чат Telegram: он получает ваши уведомления и может действовать от вашего имени. Чтобы отвязать только чат, откройте «Уведомления» в профиле.",
+  "SignInReview.passwordHint":
+    "Введите новый пароль. Он нужен в обоих случаях, чтобы никто другой не решил за вас.",
+  "SignInReview.removeAll": "Убрать все",
+  "SignInReview.removeBusy": "Убираем…",
+  "SignInReview.keepAll": "Оставить все",
+  "SignInReview.keepBusy": "Сохраняем…",
+  "SignInReview.failed": "Не удалось сохранить ваш выбор. Попробуйте ещё раз.",
+  "SignInReview.removed": "Убрано из вашего аккаунта",
+  "SignInReview.removedBody":
+    "На устройствах, где входили этими способами, сеанс завершён. Пароль по-прежнему работает.",
+  "SignInReview.removedHere": "На этом устройстве сеанс тоже завершён. Войдите с паролем.",
+  "SignInReview.kept": "Ничего не убрано",
+  "SignInReview.keptBody": "Убрать способ входа можно в любой момент в профиле.",
   "SignUpCodeScreen.checkFailed": "Не удалось проверить код",
   "SignUpCodeScreen.offline": "Сервер недоступен. Попробуйте ещё раз.",
   "SignUpCodeScreen.title": "Проверьте почту",
@@ -2786,7 +2819,8 @@ export default {
   "Benchmark.stepSave": "Сохранить на устройство",
   "Benchmark.stepStartOffline": "Открыть офлайн из сохранённой копии",
   "Benchmark.stepFirstNotes": "Показать первые заметки",
-  "Benchmark.stepScroll": "Прокрутить список",
+  "Benchmark.stepSteadyScroll": "Прокрутка со скоростью 3 000 пикс/с",
+  "Benchmark.stepScroll": "Прокрутка всего списка за 2 с",
   "Benchmark.stepSearch": "Поиск на устройстве",
   "Benchmark.stepFilter": "Фильтр списка",
   "Benchmark.stepMemory": "Память страницы",
@@ -2795,6 +2829,7 @@ export default {
   "Benchmark.budgetDownload": "Бюджет: меньше 10 с на 4G",
   "Benchmark.budgetSecond": "Бюджет: меньше 1 с",
   "Benchmark.budgetScroll": "Бюджет: меньше 5% пропущенных кадров",
+  "Benchmark.stressTest": "Стресс-тест · Целевой показатель не задан",
   "Benchmark.budgetFast": "Бюджет: меньше 100 мс",
   "Benchmark.noBudget": "Без бюджета",
   "Benchmark.within": "В бюджете",

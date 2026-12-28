@@ -12,7 +12,8 @@
  *   before, the second factor and every other sign-in method of the account go too:
  *   whoever added them never proved they own the address. An account waiting to be deleted is
  *   restored by the reset, unless it keeps a second factor: then the sign-in that gives the code
- *   restores it.
+ *   restores it. The passkeys and linked providers that stay are the person's to review: the
+ *   reset records its time for that (`@server/auth/sign-in-review.ts`).
  *
  * @module
  */
@@ -192,12 +193,16 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
       const now = new Date()
       // One transaction, but a wrong code still counts: the refusal returns, it does not throw.
       return await db.begin(async (tx) => {
-        // Taken first: an address move of this account waits, or this reset waits for it. The
-        // delete for good of the account takes this key first too.
-        await tx.lockPasswordKey({ subject: email })
+        // Order changes of this account before waiting for the code. Another user's claim
+        // deletes unproven keys while holding the address, so only lock a proven key here.
+        const initial = await tx.authStore.findKey(PASSWORD_METHOD, email)
+        if (initial) {
+          await tx.lockAuthUser(initial.userId)
+          if (initial.provenAt !== null) await tx.lockPasswordKey({ keyId: initial.id })
+        }
         if (!(await consumePasswordReset(tx.authStore, email, code, now))) return false
         const key = await tx.authStore.findKey(PASSWORD_METHOD, email)
-        if (!key || key.email === null) return false
+        if (!key || key.id !== initial?.id || key.email !== email) return false
         const user = await tx.authStore.findUser(key.userId)
         if (!user || user.deletedAt !== null) return false
         // The code reached the mailbox, so the address is proven: this user now owns it. Proven
@@ -209,6 +214,11 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
             await tx.authStore.proveKey(key.id, now)
           } catch (error) {
             if (error instanceof AuthConflictError) return false
+            // A winning claim can delete this key before proveKey reads it.
+            if (
+              error instanceof RangeError &&
+              (await tx.authStore.findKey(PASSWORD_METHOD, email))?.id !== key.id
+            ) return false
             throw error
           }
         }
@@ -247,6 +257,8 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
           await tx.invitationRevocation.allOf(user.id)
         }
         await tx.authStore.updateKeySecret(key.id, secret)
+        // The other ways in stay: the person is asked to review the ones added up to now.
+        await tx.signInReview.start(user.id)
         // The mailbox owner is back in control: an address change someone else asked for goes.
         await tx.emailChange.remove(user.id)
         await sessionsOver(tx.sessionStore).signOutUser(user.id)

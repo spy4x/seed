@@ -110,6 +110,20 @@ export default {
   "AppCredentialsMail.sendsBackTo": "It will send you back to {host}.",
   "AppCredentialsMail.notYou":
     "If this wasn't you, change your password and delete the credentials in your profile.",
+  "PersonalBillingMail.trialWhat": "Your {plan} trial ends on <strong>{date}</strong>.",
+  "PersonalBillingMail.trialWithCard":
+    "Your subscription then starts and your card is charged automatically. To avoid the charge, cancel in your profile before then.",
+  "PersonalBillingMail.trialWithoutCard":
+    "To keep your plan, add a card in your profile before then. When the trial ends, your subscription starts and your card is charged. Without a card, you switch to the free plan.",
+  "PersonalBillingMail.paymentWhat": "A payment for your {plan} plan failed.",
+  "PersonalBillingMail.paymentKept":
+    "You keep your plan until <strong>{date}</strong> while we retry the payment. To keep it after that, update your card in your profile.",
+  "PersonalBillingMail.paymentFree":
+    "You are now on the free plan. To get your plan back, update your card in your profile.",
+  "PersonalBillingMail.planWhat":
+    "Your {plan} plan was cancelled and ends on <strong>{date}</strong>. You then switch to the free plan.",
+  "PersonalBillingMail.planNext": "Changed your mind? Renew it in your profile before then.",
+
   "BillingNoticeMail.paidPlan": "paid",
   "BillingNoticeMail.trialSubject": "Your {plan} trial ends on {date}",
   "BillingNoticeMail.trialWhat": 'The {plan} trial for "{group}" ends on <strong>{date}</strong>.',
