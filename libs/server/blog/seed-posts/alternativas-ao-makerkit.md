@@ -4,14 +4,14 @@ language: pt-BR
 translationOf: makerkit-alternatives
 title: "Alternativas ao Makerkit: boilerplates SaaS grátis, e quando pagar"
 seoTitle: "Alternativas ao Makerkit: boilerplates SaaS grátis e open source"
-description: "O Makerkit custa a partir de US$ 299, e o kit Lite grátis não tem cobrança nem equipes. Alternativas grátis que têm os dois, cada fato com fonte, e quando o Makerkit vale o preço."
+description: "O Makerkit custa a partir de US$ 349, e o kit grátis, Lite, vem sem cobrança e sem equipes. As alternativas grátis que têm os dois e quando vale a pena pagar."
 tldr:
-  - Os kits pagos do Makerkit custam US$ 299 ou US$ 599, pagos uma vez; o Lite grátis não tem cobrança, equipes nem admin.
-  - Um projeto num kit pago não pode virar open source, e um freelancer precisa de uma licença por cliente.
-  - O Seed é grátis e MIT, com equipes, cobrança por membro e app de administração, no seu próprio servidor.
-  - Escolha o Makerkit se quiser Supabase, Next.js ou React Router e as ferramentas para agentes de código.
+  - O Makerkit custa US$ 349 para um desenvolvedor ou US$ 649 para uma equipe, uma vez só e sem reembolso.
+  - O kit grátis, Lite, vem sem cobrança, sem equipes e sem painel de administração.
+  - O Seed tem os três, é grátis com licença MIT e roda no seu próprio servidor.
+  - Pague o Makerkit se você quer Supabase, Next.js, React Router ou um app em React Native.
 topic: Perguntas
-intro: "O Makerkit é um kit pago caprichado com uma edição Lite grátis, e a diferença entre os dois é exatamente o que um produto para equipes precisa. Aqui estão as alternativas grátis que cobrem essa diferença, com fonte para cada fato, e os casos em que pagar o Makerkit é a escolha certa."
+intro: "O Makerkit grátis para bem onde começa um produto para equipes: cobrança, contas de equipe e painel de administração ficam no kit pago. Aqui está o que dá para usar de graça e quando eu pagaria."
 relatedFeature: deploy
 coverAlt: "Uma grande caixa de ferramentas violeta aberta, com as bandejas cheias, ao lado de uma pequena caixa cinza fechada com cadeado."
 author: Anton Shubin
@@ -20,106 +20,129 @@ publishAt: 2026-11-05T09:00:00Z
 newsletter: false
 ---
 
-A alternativa grátis ao Makerkit que mantém o que os kits pagos acrescentam, ou seja, equipes,
-cobrança e um painel de administração, é o Seed: um boilerplate com licença MIT, com grupos e
-papéis, cobrança por membro no Stripe e um app de administração em domínio próprio. O kit grátis do
-próprio Makerkit, o Lite, deixa esses três de fora. Para uma base grátis menor há o Next.js SaaS
-Starter e, entre os pagos, o Supastarter. Os kits pagos do Makerkit custam US$ 299 ou US$ 599,
-pagos uma vez.
+A alternativa grátis mais próxima do Makerkit é o Seed. Ele traz o que falta no Lite, o kit grátis do
+próprio Makerkit: equipes, cobrança e painel de administração. Quem faz o Seed sou eu, então dê ao
+meu conselho o desconto que achar justo.
 
-Eu desenvolvo o Seed, então leia sabendo disso. Cada fato sobre outro produto tem link para a fonte,
-e li cada página em 4 de novembro de 2026. Algo mudou?
-[Abra uma issue](https://github.com/spy4x/seed/issues) e eu corrijo.
+Se você quer algo grátis em Next.js, veja o Next.js SaaS Starter. Se pagar não é problema, compare o
+Makerkit com o Supastarter. O Makerkit começa em US$ 349, pagos uma vez.
 
 ## O que o Makerkit oferece, e o que falta no Lite?
 
-O [Makerkit](https://makerkit.dev/) tem kits sobre três camadas de dados (Supabase; Drizzle com
-Better Auth; Prisma com Better Auth) para Next.js 16, TanStack Start e, com Supabase, React Router
-8. A página inicial lista login com senha, link mágico, passkeys opcionais, OAuth e app
-autenticador; contas de equipe com papéis e convites; assinaturas no Stripe fixas, por assento ou
-por uso; um superadmin que pode entrar como um usuário ou bani-lo; traduções; blog e documentação;
-e notificações em tempo real nos kits com Supabase. Para agentes de código, traz regras, skills e um
-servidor MCP.
+O [Makerkit](https://makerkit.dev/) pago é uma base pronta para um produto que você vende a equipes.
+Vem com login, contas de equipe com papéis e convites, e cobrança pelo Stripe. Um superadministrador
+pode banir um usuário ou entrar como se fosse ele. Blog, documentação e traduções também estão lá.
 
-A [página de preços](https://makerkit.dev/pricing) mostra duas licenças de pagamento único, com
-atualizações vitalícias:
+Primeiro você escolhe o lado do banco de dados: Supabase, Drizzle ou Prisma. O framework é Next.js ou
+TanStack Start, e com Supabase também React Router. Um
+[kit para Cloudflare](https://makerkit.dev/cloudflare), mais novo, é vendido à parte e inclui um app
+em React Native.
 
-- **Pro**, US$ 349, US$ 299 nos cards dos kits: um desenvolvedor, projetos ilimitados.
-- **Teams**, US$ 649, US$ 599 nos cards: até cinco pessoas no repositório.
+A [página de preços](https://makerkit.dev/pricing) tem duas licenças, pagas uma vez e com
+atualizações vitalícias. A Pro vale para um desenvolvedor, e a Teams para até cinco.
 
-Leia os termos antes de comprar, porque dois deles surpreendem. Um freelancer precisa de uma
-licença separada para cada cliente. E um projeto feito num kit pago não pode ser publicado como open
-source: para isso a página manda para o Lite. Reembolsos em geral não são dados depois do acesso,
-por isso a própria página sugere testar o Lite primeiro.
+Leia a [licença](https://makerkit.dev/license) antes de pagar. Eu teria tropeçado nestes três
+pontos:
 
-O [Makerkit Lite](https://github.com/makerkit/nextjs-saas-starter-kit-lite) é grátis e MIT, com
-cerca de 470 estrelas no GitHub: Next.js, login com Supabase, páginas de perfil, i18n e páginas de
-marketing. O README lista o que fica de fora, e essa lista é o coração de um produto para equipes:
-cobrança, contas de equipe, modelos de e-mail, o painel de superadmin, blog e documentação.
+- trabalho para clientes exige a licença Teams, e cada cliente que recebe o código precisa ter a
+  dele;
+- um produto feito com um kit pago não pode ser publicado como open source;
+- não há reembolso.
+
+O [Makerkit Lite](https://github.com/makerkit/nextjs-saas-starter-kit-lite) é grátis e MIT, então dá
+para ler o código antes de gastar um centavo. Ele tem Next.js, Supabase, login, página de perfil,
+traduções e páginas de marketing.
+
+O README também diz o que só existe no kit pago: cobrança, contas de equipe, e-mails, o blog e o
+painel de superadministrador. Se você vende para equipes, essa lista são as suas primeiras semanas
+de trabalho.
 
 ## Tabela: o Makerkit e as alternativas lado a lado
 
-| Boilerplate                                                               | Preço                                              | Licença                            | Stack                                   | Equipes e cobrança              | Hospedagem                                |
-| ------------------------------------------------------------------------- | -------------------------------------------------- | ---------------------------------- | --------------------------------------- | ------------------------------- | ----------------------------------------- |
-| [Makerkit](https://makerkit.dev/pricing)                                  | US$ 299 ou 599, uma vez (preço de tabela 349, 649) | Paga, sem open source, por cliente | Next.js, React Router ou TanStack Start | Sim, por assento                | Recomenda Vercel; Cloudflare, Docker, VPS |
-| [Makerkit Lite](https://github.com/makerkit/nextjs-saas-starter-kit-lite) | Grátis                                             | MIT                                | Next.js, Supabase                       | Não                             | Não informado                             |
-| [Seed](https://github.com/spy4x/seed)                                     | Grátis                                             | MIT                                | Hono, Preact; Postgres                  | Sim, por membro                 | Seu próprio servidor, Docker Compose      |
-| [Supastarter](https://supastarter.dev/)                                   | US$ 349, 799 ou 1.499, uma vez                     | Paga, sem redistribuição           | Next.js, Nuxt ou TanStack Start         | Sim, por assento                | Vercel, Docker, Coolify e outros          |
-| [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)            | Grátis                                             | MIT                                | Next.js, Drizzle; Postgres              | Owner e Member; Stripe Checkout | Vercel                                    |
+| Starter                                                                   | Preço                                  | Licença                        | Stack                                   | Equipes e cobrança                      | Hospedagem                                  |
+| ------------------------------------------------------------------------- | -------------------------------------- | ------------------------------ | --------------------------------------- | --------------------------------------- | ------------------------------------------- |
+| [Makerkit](https://makerkit.dev/pricing)                                  | US$ 349 ou US$ 649, uma vez            | Paga, sem open source          | Next.js, React Router ou TanStack Start | Sim, valor fixo, por assento ou por uso | Vercel recomendada; Cloudflare, Docker, VPS |
+| [Makerkit Lite](https://github.com/makerkit/nextjs-saas-starter-kit-lite) | Grátis                                 | MIT                            | Next.js, Supabase                       | Não                                     | Não verificado                              |
+| [Seed](https://github.com/spy4x/seed)                                     | Grátis                                 | MIT                            | Hono, Preact; Postgres                  | Sim, por membro                         | Seu próprio servidor, Docker Compose        |
+| [Supastarter](https://supastarter.dev/pricing)                            | US$ 349, US$ 799 ou US$ 1.499, uma vez | [Paga, sem redistribuição][sl] | Next.js ou TanStack Start               | Sim, por assento                        | Vercel, Docker, Coolify e outros            |
+| [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)            | Grátis                                 | MIT                            | Next.js, Drizzle; Postgres              | Owner e Member; Stripe Checkout         | Vercel                                      |
 
-A linha de hospedagem do Makerkit vem do seu
-[checklist de produção](https://makerkit.dev/docs/next-supabase-turbo/going-to-production/checklist),
-que recomenda a Vercel e avisa que Docker ou VPS pedem "mais configuração". A
-[página de comparação](/pt-BR/compare) alinha 19 recursos de seis boilerplates.
+Li todas as páginas com link aqui em 28 de dezembro de 2026, e os preços são os de tabela. A
+hospedagem do Makerkit vem da
+[checklist de produção](https://makerkit.dev/docs/next-supabase-turbo/going-to-production/checklist)
+dele. Alguma coisa mudou? [Abra uma issue](https://github.com/spy4x/seed/issues) e eu corrijo.
+
+A [comparação completa](/pt-BR/compare) coloca mais starters lado a lado, recurso por recurso.
 
 ## Qual alternativa grátis tem o que falta no Makerkit Lite?
 
-O **Seed** tem as três peças. Cada pessoa ganha um grupo no cadastro, com papéis de leitor, editor,
-administrador e dono. O Stripe cobra por membro, com plano grátis, 14 dias de teste e um prazo de
-carência depois de um pagamento recusado. Um app de administração em domínio próprio acha uma
-pessoa, estorna um pagamento e registra cada ação num log de auditoria. Login com senha, passkeys,
-códigos por e-mail, Google e GitHub, e um app autenticador como segundo fator. E soma o que nenhuma
-página do Makerkit menciona: um app que abre sem internet e enfileira as alterações, e monitoramento
-do servidor (VictoriaMetrics, Grafana) e backups no arquivo Compose. O Stripe [atende empresas do Brasil](https://stripe.com/global), e o Seed já vem em português do Brasil.
+O Seed. Cada pessoa ganha um grupo ao se cadastrar e convida outras por e-mail, com papéis que vão de
+leitor a dono. O Stripe cobra por membro, então a conta acompanha o tamanho do grupo. No plano
+grátis, o convidado entra só como leitor; os outros papéis vêm com o plano pago.
 
-Como o Seed é MIT, as duas surpresas da licença não existem: publique seu produto como open source
-ou faça dez projetos de clientes em cima dele, e ninguém precisa de uma segunda licença. Eu mesmo
-faço os MVPs dos meus clientes sobre o Seed, então não é teoria.
+O app de administração tem endereço próprio. Ali você acha uma pessoa, devolve um pagamento e vê no
+log de auditoria quem da sua equipe fez isso.
 
-O **Next.js SaaS Starter**, cerca de 16.300 estrelas, fica entre o Lite e os kits pagos: equipes
-com Owner e Member, Stripe Checkout e Customer Portal sobre Next.js, Drizzle e Postgres, sem painel
-de administração.
+Duas coisas do Seed eu não encontrei na página inicial do Makerkit. O app abre sem conexão e envia
+as suas mudanças depois. O monitoramento do servidor e os backups estão no arquivo Compose, e os
+backups começam assim que você indica onde guardar.
+
+A licença MIT também poupa você da leitura ali de cima. Publique o produto como open source ou faça
+dez produtos para dez clientes, e ninguém precisa comprar uma segunda licença.
+
+Para quem vende no Brasil: o Stripe [atende empresas daqui](https://stripe.com/global), e o Seed já
+vem em português, do app aos e-mails.
+
+Agora, os pontos fracos. O Seed é novo e só eu cuido dele. Os apps de
+[Android](https://github.com/spy4x/seed/blob/main/docs/android.md) e
+[iOS](https://github.com/spy4x/seed/blob/main/docs/ios.md) mostram o app web por dentro, e o de
+desktop [ainda não existe](https://github.com/spy4x/seed/issues/203).
+
+O Next.js SaaS Starter é a opção menor. Tem equipes com Owner e Member, Stripe Checkout e o Customer
+Portal. O login é por e-mail e senha, e o README não cita painel de administração. Quando olhei, o
+último commit tinha um ano, então conte com atualizar os pacotes por conta própria.
 
 ## Quanto custa a hospedagem por fora?
 
-O checklist do Makerkit recomenda a Vercel, e o kit principal roda sobre o Supabase. Esse par é
-cobrado todo mês, por assento de desenvolvedor e por banco. O Seed roda num único servidor alugado.
-Escolha o servidor e o tamanho da equipe:
+A checklist do Makerkit recomenda a Vercel, e o kit principal roda no Supabase. Você paga os dois
+todo mês, e a Vercel cobra por desenvolvedor. O Seed roda em um único servidor alugado. Escolha o
+servidor e o tamanho da equipe:
 
 <HostingCost server="cx23" developers={1} />
 
-Com um desenvolvedor, o Seed no CX23 custa € 12,48 por mês, contra US$ 45 da Vercel Pro com o
-Supabase Pro. Não é uma comparação exata: o par gerenciado atualiza, escala e faz backup por você.
-Como pôr o Seed num servidor: o [guia de deploy](/pt-BR/docs/deploy).
+Com um desenvolvedor, o Seed no menor servidor custa € 12,48 por mês, contra US$ 45 da Vercel Pro
+com o Supabase Pro. Os preços do servidor são os da Hetzner em 3 de novembro de 2026.
+
+A dupla mais cara trabalha mais por você: ela se atualiza, escala e faz os próprios backups. No seu
+servidor, alguém precisa instalar as atualizações, e esse alguém é você.
+
+O [guia de deploy](/pt-BR/docs/deploy) mostra como colocar o Seed em um servidor. O Makerkit também
+pode morar no seu, com mais configuração, segundo a checklist dele.
 
 ## Quando vale a pena pagar o Makerkit?
 
-- **Você quer Supabase.** O kit principal do Makerkit se apoia na autenticação, no armazenamento e
-  na row-level security dele. O Seed tem o próprio Postgres e o próprio login.
-- **Você quer Next.js ou React Router.** O Seed é Preact em tudo, inclusive no site público.
-- **Você precisa entrar como um usuário, cobrar por uso ou ter um segundo provedor de pagamento.** O
-  Makerkit lista os dois primeiros, e a página inicial cita o Polar ao lado do Stripe. O Seed não
-  tem nenhum dos três; o Stripe é o único provedor.
-- **Você trabalha com agentes de código.** O Makerkit traz um servidor MCP e skills. O Seed tem
-  [instruções para agentes](/pt-BR/docs/ai-agents), mas não tem servidor MCP
-  ([#211](https://github.com/spy4x/seed/issues/211)).
-- **Você quer um mantenedor com histórico.** O Makerkit diz que é mantido em tempo integral desde
-  2022. O Seed é jovem e tem um mantenedor só: eu.
+Eu pagaria nestes casos:
+
+- Você quer Supabase. O kit principal do Makerkit é feito em volta dele; o Seed tem Postgres e login
+  próprios.
+- Você quer Next.js ou React Router. O Seed é Preact em tudo, inclusive no site público.
+- Você quer cobrar por uso, ou pela Polar. O Seed cobra por membro, só pelo Stripe.
+- Você quer que o suporte entre como um usuário a partir do painel. A API do Seed abre uma conta só
+  para leitura, mas o app de administração ainda não tem o botão.
+- Você quer um app em React Native. Os apps de celular do Seed mostram o app web.
+- Você quer que o seu agente de código aprenda o kit por um servidor MCP. O Seed dá a ele
+  [instruções escritas e skills](/pt-BR/docs/ai-agents). O Seed também tem servidores MCP, mas eles
+  servem para um assistente usar o produto no ar.
+- Você quer um kit com anos de estrada. O Makerkit diz que tem manutenção em tempo integral desde 2022.
 
 ## Como testar o Seed antes de decidir?
 
-Abra a [demo](https://app.seedsaas.com): um clique abre uma conta de convidado com dados de
-exemplo, e em dois minutos você cria uma equipe, convida alguém e abre a cobrança. Depois clone
-[o repositório](https://github.com/spy4x/seed). E se o Makerkit servir melhor, comece pelo Lite,
-como a própria página de preços sugere. Mais opções:
-[alternativas ao Supastarter](/pt-BR/blog/alternativas-ao-supastarter).
+Abra a [demonstração](https://app.seedsaas.com): um clique dá a você uma conta de convidado com dados
+de exemplo. Faça o que o seu cliente vai fazer no primeiro dia: crie uma equipe, convide alguém,
+abra a cobrança. A demonstração é apagada toda noite, então não há nada ali que você possa quebrar e
+que me faça falta. O código está no [repositório](https://github.com/spy4x/seed).
+
+Depois clone o Makerkit Lite e dê a ele a mesma hora. Se nenhum dos dois servir, há mais candidatos
+em [alternativas ao Supastarter](/pt-BR/blog/alternativas-ao-supastarter).
+
+[sl]: https://supastarter.dev/legal/license
