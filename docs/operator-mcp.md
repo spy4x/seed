@@ -13,8 +13,9 @@ production database.
 3. Pick a name, a role up to your own, read or write access, and a lifetime.
 4. Type your password, then copy the secret. It starts with `tpo_` and is shown once.
 
-A read token runs every tool except `retry_job` and `link_strategy_issue`. A write token runs both, unless it
-belongs to the public demo account. See [Operator tokens](operator-access.md#operator-tokens) for
+A read token runs every tool except `retry_job` and `link_strategy_issue`. A write token can use
+both unless
+it belongs to the public demo account. See [Operator tokens](operator-access.md#operator-tokens) for
 what stops a token.
 
 ## Connect
