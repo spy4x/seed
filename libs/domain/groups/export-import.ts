@@ -43,7 +43,7 @@ export function legacyExportColor(value: unknown): unknown {
 }
 
 /**
- * The largest file an import takes, in bytes: the 5 MiB ceiling of the API's bounded body reader
+ * The largest file an import takes in one request, in bytes: the 5 MiB ceiling of the API's bounded body reader
  * (`DEFAULT_MAX_BYTES` of `@spy4x/net/bounded-body`), which no other route goes beyond.
  */
 export const GROUP_IMPORT_MAX_BYTES = 5 * 1024 * 1024

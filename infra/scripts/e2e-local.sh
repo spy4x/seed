@@ -361,6 +361,8 @@ export GUEST_OPERATION_COMMANDS_PER_MINUTE=6000
 export GUEST_OPERATION_QUERIES_PER_MINUTE=30000
 # Referral links are off by default; e2e/referrals.e2e.ts needs them.
 export BILLING_REFERRALS=true
+# Large group files are off while billing is on; e2e/group-export-import.e2e.ts imports one.
+export LARGE_IMPORTS=true
 export SPA_REFERRALS="$BILLING_REFERRALS"
 export SPA_BILLING_PROVIDER="${BILLING_PROVIDER:-}"
 
