@@ -116,8 +116,7 @@ export function GroupForm(
   const selling = useSelling()
   // When an existing group's footer goes away (Discard, or a save that went through), the button
   // that held focus goes with it, and the browser drops focus to the page. Focus moves to the name
-  // field instead, once the save has finished and the fields are enabled again. Focus the person
-  // put in the fields themselves stays where it is.
+  // field once the fields are enabled again, unless the person has focused another control.
   const showFooter = creating || dirty
   const shown = useRef({ footer: showFooter, groupId: group?.id })
   const refocus = useRef(false)
@@ -129,9 +128,10 @@ export function GroupForm(
     shown.current = { footer: showFooter, groupId: group?.id }
     if (!refocus.current || saving) return
     refocus.current = false
-    const active = box.current?.ownerDocument.activeElement
-    if (active && box.current?.contains(active)) return
-    box.current?.querySelector<HTMLElement>("[name=name]")?.focus()
+    if (!box.current) return
+    const { activeElement, body } = box.current.ownerDocument
+    if (activeElement && activeElement !== body) return
+    box.current.querySelector<HTMLElement>("[name=name]")?.focus()
   }, [showFooter, saving, group?.id])
   const t = useAppText()
   const change = (patch: Partial<GroupDraft>) => onChange?.({ ...value, ...patch })

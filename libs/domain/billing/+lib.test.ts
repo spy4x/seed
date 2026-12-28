@@ -293,15 +293,33 @@ describe("billing domain", () => {
     expect(billingNoticeOf(null, NOW, 7)).toBeNull()
   })
 
-  it("shows the notice to the owner only, with the trial's end", () => {
+  it("shows only the owner the subscription details and trial notice", () => {
+    const stored = trial({ founding: true })
     const view = (role: GroupRole) =>
-      toGroupBilling(trial(), role, true, true, at(-DAY), DEFAULT_GRACE_DAYS, 3)
+      toGroupBilling(stored, role, true, true, at(-DAY), DEFAULT_GRACE_DAYS, 3)
 
     expect(view(GroupRole.OWNER)).toMatchObject({
+      status: BillingStatus.Trialing,
+      currentPeriodEnd: ENDS_AT,
       trialEnd: ENDS_AT,
+      period: BillingPeriod.Monthly,
+      subscribed: true,
+      hasCustomer: true,
+      founding: true,
       notice: { kind: BillingNoticeKind.TrialEnding, at: ENDS_AT, daysLeft: 1 },
     })
-    expect(view(GroupRole.ADMIN)).toMatchObject({ trialEnd: ENDS_AT, notice: null })
+    for (const role of [GroupRole.ADMIN, GroupRole.EDITOR, GroupRole.VIEWER]) {
+      expect(view(role)).toMatchObject({
+        status: null,
+        currentPeriodEnd: null,
+        trialEnd: null,
+        period: null,
+        subscribed: false,
+        hasCustomer: false,
+        founding: false,
+        notice: null,
+      })
+    }
   })
 
   it("reads the billing back from the API's JSON, dates included", () => {
@@ -361,9 +379,9 @@ describe("billing domain", () => {
     expect(isSeatBilled(null, TEST_PLANS)).toBe(false)
   })
 
-  it("shows every member the per-member price and the seats of a group billed per member", () => {
+  it("shows admins the price and seats only while the group is billed per member", () => {
     const view = (stored: StoredSubscription | null, enabled = true) =>
-      toGroupBilling(stored, GroupRole.VIEWER, enabled, true, NOW, 7, 4).seatPrice
+      toGroupBilling(stored, GroupRole.ADMIN, enabled, true, NOW, 7, 4).seatPrice
 
     expect(view(subscription(BillingStatus.Active))).toEqual({
       seats: 4,
