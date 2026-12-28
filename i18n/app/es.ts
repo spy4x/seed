@@ -2492,7 +2492,7 @@ export default {
   },
   "AccountDelete.copyFirst": "¿Quieres una copia antes? <link>Descarga tus datos</link>.",
   "AccountDelete.deleteHidden": "Eliminar<hidden> mi cuenta</hidden>",
-  "AccountDelete.checking": "Revisando tus grupos…",
+  "AccountDelete.checking": "Revisando tu cuenta…",
   "AccountDelete.explain": {
     "one":
       "Se cerrará tu sesión en todos los dispositivos al instante. Tu cuenta y los grupos que solo usas tú se eliminarán para siempre en {count} día. Inicia sesión antes para restaurar tu cuenta. Las notas que escribiste en grupos de otras personas se quedan allí, firmadas como «Usuario eliminado».",
@@ -2502,8 +2502,13 @@ export default {
       "Se cerrará tu sesión en todos los dispositivos al instante. Tu cuenta y los grupos que solo usas tú se eliminarán para siempre en {count} días. Inicia sesión antes para restaurar tu cuenta. Las notas que escribiste en grupos de otras personas se quedan allí, firmadas como «Usuario eliminado».",
   },
   "AccountDelete.deleting": "Eliminando…",
-  "AccountDelete.blocked":
-    "Tienes grupos que otras personas todavía usan o pagan. Resuelve cada uno primero y luego vuelve.",
+  "AccountDelete.blocked": "Antes de eliminar tu cuenta, resuelve cada punto de la lista.",
+  "AccountDelete.personalPlan": "Tu plan personal",
+  "AccountDelete.personalSubscription": "Primero cancela tu plan personal.",
+  "AccountDelete.personalEnding":
+    "Tu plan está cancelado, pero sigue activo hasta el {day}. Espera a que termine.",
+  "AccountDelete.personalEndingPeriod":
+    "Tu plan está cancelado. Espera a que termine el periodo pagado.",
   "ApprovalPage.pageTitle": "Conectar {app} · {product}",
   "ApprovalPage.title": "¿Conectar {app} a {product}?",
   "ApprovalPage.selfNamed":
