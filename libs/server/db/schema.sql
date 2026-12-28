@@ -2250,6 +2250,8 @@ CREATE TABLE feedback (
     seeded BOOLEAN NOT NULL DEFAULT false,
     quote_name TEXT,
     quote_picture_id UUID,
+    testimonial_approved BOOLEAN NOT NULL DEFAULT false,
+    CONSTRAINT feedback_testimonial_consent_check CHECK (NOT testimonial_approved OR may_quote),
     CONSTRAINT feedback_message_check CHECK (
         message = btrim(message) AND char_length(message) BETWEEN 1 AND 2000
     ),
