@@ -73,7 +73,8 @@ export class WebPushService {
   /**
    * Stores the subscription for session `sessionId` of `userId` and sends it a welcome push.
    * Throws `AccessError` when the session has ended by the time the row would be written, as
-   * after a password reset.
+   * after a password reset, and `PushRegistrationLimitError`, sending nothing, past the hourly
+   * limit on new devices.
    */
   public async subscribe(
     subscription: PushSubscribeRequest["subscription"],
