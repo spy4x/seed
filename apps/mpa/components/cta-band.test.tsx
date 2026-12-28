@@ -1,7 +1,15 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { renderToString } from "preact-render-to-string"
+import { Button } from "@spy4x/preact-ui/button"
 import { CtaBand } from "./cta-band.tsx"
+
+const lookOf = (tag: string) => /class="([^"]*)"/.exec(tag)?.[1]
+
+/** The library's own primary button, so a restyled button changes no test here. */
+const PRIMARY_LOOK = lookOf(
+  renderToString(<Button href="/" variant="primary" size="lg" />),
+)
 
 /** The links of `html` as a visitor meets them, with what each click is counted as. */
 function linksOf(html: string) {
@@ -9,7 +17,7 @@ function linksOf(html: string) {
     text: text.replace(/<[^>]+>/g, ``).trim(),
     href: /href="([^"]*)"/.exec(tag)?.[1],
     rel: /rel="([^"]*)"/.exec(tag)?.[1],
-    primary: /class="[^"]*\bbg-primary\b/.test(tag),
+    primary: lookOf(tag) === PRIMARY_LOOK,
     event: /data-umami-event="([^"]*)"/.exec(tag)?.[1],
     from: /data-umami-event-from="([^"]*)"/.exec(tag)?.[1],
   }))
