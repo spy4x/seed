@@ -214,7 +214,7 @@ describe("uploading a file", () => {
     })
     const upload = (body: BodyInit) =>
       hono.request(`${base}?kind=notes&name=notes.csv`, { method: `POST`, headers: origin, body })
-    const late = await upload(slowBody(FILE).body)
+    const late = await upload(slowBody(FILE, 2000).body)
     expect(late.status).toBe(422)
     expect((await apiError(late)).reason).toBe(`IMPORT_REFUSED`)
     expect(writes).toEqual([])

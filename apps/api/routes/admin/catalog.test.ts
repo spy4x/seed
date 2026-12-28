@@ -256,7 +256,7 @@ describe(`operator area: catalog routes`, () => {
     const { app } = buildApp(operator(), null, { uploads: new OpenUploads(100) })
     const upload = (body: unknown) =>
       request(app, `POST`, `/items/${ID}/photos?id=${PHOTO}`, body, photoHeaders(`image/png`))
-    expect((await upload(slowBody(PNG).body)).status).toBe(400)
+    expect((await upload(slowBody(PNG, 2000).body)).status).toBe(400)
     expect((await upload(PNG)).status).toBe(201)
   })
 

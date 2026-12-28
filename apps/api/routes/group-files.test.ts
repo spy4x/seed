@@ -383,7 +383,8 @@ describe("group import routes", () => {
 
   const slowPost = (path: string, body: ReadableStream) =>
     new Request(`http://local/groups${path}`, { method: "POST", headers: sameOrigin, body })
-  const slowFile = () => slowBody(new TextEncoder().encode(JSON.stringify(exportFile([]))))
+  const slowFile = (finishAfterMs?: number) =>
+    slowBody(new TextEncoder().encode(JSON.stringify(exportFile([]))), finishAfterMs)
 
   it("refuses who may not upload before the file is read", async () => {
     for (
@@ -424,7 +425,7 @@ describe("group import routes", () => {
     const groups = app({ uploads: new OpenUploads(100) })
     // An empty file gets each route's own answer, so it was let in.
     for (const [path, next] of [["/import/check", 422], ["/import", 400]] as const) {
-      expect((await groups.request(slowPost(path, slowFile().body))).status).toBe(422)
+      expect((await groups.request(slowPost(path, slowFile(2000).body))).status).toBe(422)
       expect((await groups.request(post(path, "{}"))).status).toBe(next)
     }
   })

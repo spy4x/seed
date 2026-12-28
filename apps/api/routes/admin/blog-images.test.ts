@@ -102,7 +102,7 @@ describe(`operator area: blog image routes`, () => {
 
   it(`gives up an image still arriving at the upload deadline and takes the next one`, async () => {
     const { app } = buildApp({ uploads: new OpenUploads(100) })
-    expect((await upload(app, slowBody(PNG).body, `image/png`)).status).toBe(400)
+    expect((await upload(app, slowBody(PNG, 2000).body, `image/png`)).status).toBe(400)
     expect((await upload(app, PNG, `image/png`)).status).toBe(201)
   })
 

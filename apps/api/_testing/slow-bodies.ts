@@ -11,11 +11,15 @@ export interface SlowBody {
   fail(error: Error): void
 }
 
-/** A body that sends the first half of `bytes`, then waits for `finish` or `fail`. */
-export function slowBody(bytes: Uint8Array<ArrayBuffer>): SlowBody {
+/**
+ * A body that sends the first half of `bytes`, then waits for `finish` or `fail`, or ends well by
+ * itself after `finishAfterMs`: a route that gives up sooner did so at its own deadline.
+ */
+export function slowBody(bytes: Uint8Array<ArrayBuffer>, finishAfterMs?: number): SlowBody {
   const { promise: read, resolve } = Promise.withResolvers<void>()
   const rest = Promise.withResolvers<void>()
   const half = Math.floor(bytes.length / 2)
+  const timer = finishAfterMs && setTimeout(rest.resolve, finishAfterMs)
   let pulls = 0
   const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
     async pull(controller) {
@@ -28,7 +32,10 @@ export function slowBody(bytes: Uint8Array<ArrayBuffer>): SlowBody {
       controller.close()
     },
     // Settles the wait, so a read the server gave up on leaves nothing pending.
-    cancel: () => rest.resolve(),
+    cancel() {
+      clearTimeout(timer)
+      rest.resolve()
+    },
   }, { highWaterMark: 0 })
   return { body, read, wasRead: () => pulls > 0, finish: rest.resolve, fail: rest.reject }
 }
