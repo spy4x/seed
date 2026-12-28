@@ -278,9 +278,9 @@ const outboxLane = (kinds: OutboxKindFilter) =>
     billingSetup.referrals,
   )
 
-// Each lane runs one row at a time, so image processing (about ten seconds a photo) and bulk work
-// (a newsletter send, a data export) get a lane each, beside every other job and group change: a
-// batch of photos or a long send never holds a sign-in code back.
+// Each lane runs one row at a time, so image processing (about ten seconds a photo), bulk work (a
+// newsletter send, a data export) and web pushes get a lane each, beside every other job and group
+// change: a batch of photos, a long send or a slow push service never holds a sign-in code back.
 const lanes = OUTBOX_LANES.map(outboxLane)
 
 // Starts the nightly chain the first time; a restart finds the waiting row and adds nothing. A run

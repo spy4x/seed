@@ -672,6 +672,8 @@ export default {
   "GroupPicker.sheetHeading": "Grupo",
   "GroupTransfer.explanation":
     "Esa persona pasa a ser propietaria y tú, administrador. Solo el propietario puede eliminar el grupo, gestionar su plan o volver a transferirlo. Antes de eliminar tu cuenta, transfiere todos los grupos que compartes con otras personas.",
+  "GroupTransfer.subscription":
+    "Tu suscripción termina al final del periodo de facturación actual y el nuevo propietario elige un plan.",
   "GroupTransfer.newOwner": "Nuevo propietario",
   "GroupTransfer.typeName": "Escribe «{name}» para confirmar",
   "GroupTransfer.password": "Tu contraseña",

@@ -215,7 +215,9 @@ group's live notes whose title or body hold every word of `q`, best match first 
 - `q`: 2 to 200 characters. A word also finds longer words that start with it.
 
 Each person can search up to 120 times a minute, from the app and every token together. Past
-that, the answer is `429` `SEARCH_RATE_LIMITED`: wait a minute.
+that, the answer is `429` `SEARCH_RATE_LIMITED`: wait a minute. One person's searches run one after
+another, and a search asked while 16 are unanswered gets the same `429`. A search that takes the
+database over 3 seconds answers `422` `SEARCH_TOO_SLOW`.
 
 ```sh
 curl -H "Authorization: Bearer $API_TOKEN" \
@@ -569,6 +571,7 @@ failed field's path with its code and rule.
   moment, then retry.
 - **422** `IDEMPOTENCY_KEY_REUSED`: This key was already used for a different request. Use a new key
   for each new write.
+- **422** `SEARCH_TOO_SLOW`: The search took too long. Try fewer or different words.
 - **429** `SEARCH_RATE_LIMITED`: Too many searches. Wait a minute.
 - **500** `INTERNAL_ERROR`: Something failed on the server. Try again later; if it keeps failing,
   report the error.

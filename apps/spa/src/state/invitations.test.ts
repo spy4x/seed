@@ -275,6 +275,20 @@ describe("invitations store", () => {
     expect(store.preview.value).toBeNull()
   })
 
+  it("forgets a failed incoming read and ignores a late reply after reset", async () => {
+    const { store, goOffline } = harness({})
+    goOffline()
+    await store.loadMine()
+    expect(english(store.mineError.value)).toMatch(/reach/)
+    const retry = store.loadMine()
+    expect(store.mineLoading.value).toBe(true)
+    store.reset()
+    expect(store.mineLoading.value).toBe(false)
+    expect(store.mineError.value).toBeNull()
+    await retry
+    expect(store.mineError.value).toBeNull()
+  })
+
   it("accepts an invitation sent to the person by its id and drops it from their list", async () => {
     const mine = { id: "i-9", groupId: "g-2", groupName: "Team", inviterName: "Ann" }
     const { store, calls } = harness({

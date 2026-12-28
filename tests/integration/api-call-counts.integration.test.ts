@@ -4,11 +4,12 @@ import postgres from "postgres"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
-import { OVERVIEW_RANGE_MAX_DAYS } from "@domain/groups"
+import { OVERVIEW_RANGE_MAX_DAYS, overviewPeriods } from "@domain/groups"
 import {
   API_CALL_RETENTION_DAYS,
   countApiCall,
   purgeOldApiCallCounts,
+  readApiCallSeries,
 } from "@server/api-tokens/api-call-counts.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { insertUser } from "./group-team.ts"
@@ -144,5 +145,59 @@ Deno.test("a deleted group's counts go with it", async () => {
     await sql`DELETE FROM groups WHERE id = ${gone}`
 
     expect((await rows(sql)).map((row) => row.groupId)).toEqual([kept])
+  })
+})
+
+const periods = overviewPeriods({ from: "2024-02-28", to: "2024-03-01" })!
+
+Deno.test("API call series includes both bounds in UTC order and fills gaps", async () => {
+  await withDatabase(async (sql) => {
+    const [group] = await twoGroups(sql)
+    await sql`UPDATE groups SET created_at = '2024-02-25 23:59:59+00' WHERE id = ${group}`
+    await sql`INSERT INTO api_calls_daily (group_id, day, calls) VALUES
+      (${group}, '2024-03-02', 99), (${group}, '2024-03-01', 4),
+      (${group}, '2024-02-28', 3), (${group}, '2024-02-27', 2),
+      (${group}, '2024-02-25', 1), (${group}, '2024-02-24', 99)`
+    expect(await readApiCallSeries(sql, group, periods)).toEqual({
+      days: ["2024-02-28", "2024-02-29", "2024-03-01"],
+      current: [3, 0, 4],
+      previous: [1, 0, 2],
+    })
+  })
+})
+
+Deno.test("API call series ignores other groups even when this group has no calls", async () => {
+  await withDatabase(async (sql) => {
+    const [group, other] = await twoGroups(sql)
+    await sql`UPDATE groups SET created_at = '2024-02-01', deleted_at = now() WHERE id = ${group}`
+    await sql`INSERT INTO api_calls_daily (group_id, day, calls)
+      VALUES (${other}, '2024-02-25', 5), (${other}, '2024-03-01', 6)`
+    expect(await readApiCallSeries(sql, group, periods)).toEqual({
+      days: ["2024-02-28", "2024-02-29", "2024-03-01"],
+      current: [0, 0, 0],
+      previous: [0, 0, 0],
+    })
+  })
+})
+
+Deno.test("API call series omits a comparison if the group missed the first day", async () => {
+  await withDatabase(async (sql) => {
+    const [group] = await twoGroups(sql)
+    await sql`UPDATE groups SET created_at = '2024-02-26 00:00:00+00' WHERE id = ${group}`
+    expect((await readApiCallSeries(sql, group, periods))?.previous).toBeNull()
+  })
+})
+
+Deno.test("API call series returns null for a missing group", async () => {
+  await withDatabase(async (sql) => {
+    expect(await readApiCallSeries(sql, uuidV7(), periods)).toBeNull()
+  })
+})
+
+Deno.test("API call series propagates database failures", async () => {
+  await withDatabase(async (sql) => {
+    const [group] = await twoGroups(sql)
+    await sql`ALTER TABLE api_calls_daily RENAME TO unavailable`
+    await expect(readApiCallSeries(sql, group, periods)).rejects.toThrow("api_calls_daily")
   })
 })
