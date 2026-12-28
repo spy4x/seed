@@ -11,6 +11,7 @@ import type { NoteItem } from "../state/notes.ts"
 import type { TagItem } from "../state/tags.ts"
 import { databasePrefix, type NotesCache } from "./notes-cache.ts"
 import type { TagsCache } from "./tags-cache.ts"
+import { isBusy } from "../state/while-busy.ts"
 
 /**
  * The device's copy of each group's notes and tags, kept by the changes pull of
@@ -178,8 +179,9 @@ export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy
 /**
  * Pulls the group's changes into the device's copy. A refusal (the person left the group, or it is
  * gone) deletes the group's copy, so its notes and tags never come back offline, and rejects. An
- * unreachable server, or a proxy answering for it such as a 502 during a deploy, leaves the copy as
- * it is for the caller to read. A sync must still reject so the same hint can retry.
+ * unreachable server, one that is still busy after the retries (429), or a proxy answering for it
+ * such as a 502 during a deploy, leaves the copy as it is for the caller to read. A sync must still
+ * reject so the same hint can retry.
  */
 export async function pullOrKeep(
   layer: { copy: Pick<DeviceCopy, "pull" | "drop"> },
@@ -194,6 +196,7 @@ export async function pullOrKeep(
         console.warn(`The saved copy of group ${groupId} could not be deleted.`, failure)
       )
     }
-    if (!allowCached || (!isUnreachable(error) && !isProxyAnswer(error))) throw error
+    const keeps = isUnreachable(error) || isProxyAnswer(error) || isBusy(error)
+    if (!allowCached || !keeps) throw error
   }
 }
