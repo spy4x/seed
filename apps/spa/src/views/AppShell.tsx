@@ -69,7 +69,9 @@ import { UnsentSignOut } from "./UnsentSignOut.tsx"
 import { reviewChanges } from "./review-changes.ts"
 import { createSignOutCheck } from "./sign-out-check.ts"
 import { GUEST_PATHS, GuestBanner, GuestSignOutDialog } from "@ui/auth/guest-screens.tsx"
+import { guestTask } from "../guest-task.ts"
 import {
+  guestBannerTask,
   hideGuestBanner,
   isGuestBannerHidden,
   isGuestSession,
@@ -444,6 +446,7 @@ export function AppShell(
           <GuestBanner
             wipeAt={demoMode.value ? nextPacificMidnight(new Date()) : null}
             signUpUrl={demoSignUpUrl.value}
+            task={demoMode.value ? guestBannerTask(guestTask, user.id, location) : null}
             navigate={navigate}
             onDismiss={() => {
               hideGuestBanner(user.id)

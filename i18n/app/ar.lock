@@ -902,6 +902,7 @@ GuestScreens.createRealAccount	a3e5827cc558d85c
 GuestScreens.delete	f9ffbce43309e64e
 GuestScreens.deleteAndSwitch	fc3988c4212f8439
 GuestScreens.deleteHint	4c0300bc16a80a88
+GuestScreens.demoTask	b7e92970735214e5
 GuestScreens.demoWipe	77743f54105d2179
 GuestScreens.didNotWork	d010a8621f3358d1
 GuestScreens.done	11a6767d5674c7e4

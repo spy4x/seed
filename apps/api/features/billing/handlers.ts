@@ -13,6 +13,8 @@ import {
   BillingTrialQuery,
   entitlementsOf,
   findPlan,
+  FOUNDING_OFFER,
+  type FoundingPlaces,
   FREE_PLAN_ID,
   giftIsActive,
   groupReference,
@@ -31,6 +33,7 @@ import {
   type Product,
   productOffers,
   PRODUCTS,
+  type StoredGift,
   type StoredSubscription,
   toGroupBilling,
   unknownProductIds,
@@ -40,6 +43,8 @@ import { canManageBilling } from "@domain/groups"
 /** What every billing handler needs. */
 export interface BillingHandlerDependencies {
   billing: BillingRepository
+  /** The founding rate's places; needed once a plan has `founding`. */
+  founding?: FoundingPlaces
   groups: GroupRoleLookup
   /** `null` when this deployment takes no payments. */
   provider: BillingProvider | null
@@ -83,6 +88,7 @@ export interface BillingHandlerDependencies {
 export function createBillingGetHandler(
   {
     billing,
+    founding,
     groups,
     provider,
     graceDays,
@@ -120,30 +126,39 @@ export function createBillingGetHandler(
     const referralCode = provider && referrals && canManageBilling(role)
       ? await billing.referralCodeOf(data.groupId)
       : null
+    const owned = ownedPlanId(bought, plans, catalog)
+    const at = now()
     const view = toGroupBilling(
       subscription,
       role,
       provider !== null,
       customerId !== null,
-      now(),
+      at,
       graceDays,
       members,
       handedOver,
       plans,
       gift,
-      ownedPlanId(bought, plans, catalog),
+      owned,
     )
     // A group with no note cap may hold any number of notes, so they are not counted.
     const capped = entitlementsOf(view.planId, view.enabled, plans).limits.maxNotes !== null
     const notesUsed = capped ? await countNotes(data.groupId) : null
+    // Only a group that could check out now has an offer to take.
+    const sold = (plans ?? PLANS).find((plan) => plan.founding)
+    const foundingOffer = view.canManage && sold &&
+        !checkoutBlock(sold.id, owned, gift, subscription, handedOver, at, plans)
+      ? await founding!.offerFor(sold.id, sold.founding!.places, data.groupId)
+      : null
     return {
       billing: {
         ...view,
+        foundingOffer,
         referralCode,
         notesUsed,
         products: provider && canManageBilling(role)
-          ? productOffers(products, now(), {
-            ownedPlan: ownedPlanId(bought, plans, catalog),
+          ? productOffers(products, at, {
+            ownedPlan: owned,
             giftPlan: view.gift?.planId ?? null,
             subscribedPlan: view.subscribed ? subscription!.planId : null,
             plans,
@@ -153,6 +168,29 @@ export function createBillingGetHandler(
       },
     }
   }
+}
+
+/** The same plan restrictions apply when showing an offer and when opening checkout. */
+function checkoutBlock(
+  planId: string,
+  owned: string | null,
+  gift: StoredGift | null,
+  current: StoredSubscription | null,
+  handedOver: boolean,
+  now: Date,
+  plans: readonly Plan[] = PLANS,
+): BillingError | null {
+  // A plan above the bought one is still for sale by subscription.
+  if (ownedCovers(owned, planId, plans)) {
+    return new BillingError("PLAN_OWNED", "The group owns its plan")
+  }
+  if (giftIsActive(gift, now) && isGroupPlan(findPlan(gift.planId, plans))) {
+    return new BillingError("GIFTED_PLAN", "The group has its plan as a gift")
+  }
+  if (hasLiveSubscription(current) && !(handedOver && current!.cancelAtPeriodEnd)) {
+    return new BillingError("ALREADY_SUBSCRIBED", "The group already has a subscription")
+  }
+  return null
 }
 
 export function createBillingCheckoutHandler(
@@ -181,21 +219,32 @@ export function createBillingCheckoutHandler(
       dependencies.billing.giftOf(data.groupId),
       ownedBy(dependencies, data.groupId),
     ])
-    // A plan above the bought one is still for sale by subscription.
-    if (ownedCovers(owned, data.planId, dependencies.plans)) {
-      throw new BillingError("PLAN_OWNED", "The group owns its plan")
-    }
-    // A gifted group would pay for a plan it has free. As in `effectivePlanId`, a gift of a plan
-    // no longer in the catalog, or of a plan a person pays for, gives nothing, so it does not block
-    // checkout.
-    if (
-      giftIsActive(gift, dependencies.now()) &&
-      isGroupPlan(findPlan(gift.planId, dependencies.plans))
-    ) {
-      throw new BillingError("GIFTED_PLAN", "The group has its plan as a gift")
-    }
-    if (hasLiveSubscription(current) && !(handedOver && current!.cancelAtPeriodEnd)) {
-      throw new BillingError("ALREADY_SUBSCRIBED", "The group already has a subscription")
+    const blocked = checkoutBlock(
+      data.planId,
+      owned,
+      gift,
+      current,
+      handedOver,
+      dependencies.now(),
+      dependencies.plans,
+    )
+    if (blocked) throw blocked
+    // The client's key is scoped to the group and the person, so one person's key can never
+    // replay a checkout the provider made for another group or person.
+    const key = data.idempotencyKey
+      ? `${data.groupId}:${data.actor.userId}:${data.idempotencyKey}`
+      : null
+    // The founding rate is only ever cheaper, so it is given without being asked for.
+    const reservation = plan.founding
+      ? await dependencies.founding!.reserve({
+        planId: plan.id,
+        places: plan.founding.places,
+        groupId: data.groupId,
+        checkoutKey: key,
+      })
+      : null
+    if (!reservation && data.founding) {
+      throw new BillingError("FOUNDING_SOLD_OUT", "The founding price is sold out")
     }
     const result = await provider.createCheckout({
       planId: data.planId,
@@ -227,14 +276,34 @@ export function createBillingCheckoutHandler(
       // Any checkout may take a code, the trial's included: Stripe applies it to the first charge.
       ...(dependencies.promotionCodes ? { allowPromotionCodes: true } : {}),
       ...(dependencies.tax ? { automaticTax: true } : {}),
-      // The client's key is scoped to the group and the person, so one person's key can never
-      // replay a checkout the provider made for another group or person.
-      ...(data.idempotencyKey
-        ? { idempotencyKey: `${data.groupId}:${data.actor.userId}:${data.idempotencyKey}` }
+      ...(reservation
+        ? {
+          offer: FOUNDING_OFFER,
+          expiresAt: reservation.deadline,
+          // A new deadline is a new request: the provider refuses a key with changed parameters.
+          ...(key
+            ? {
+              idempotencyKey: `${key}:founding:${
+                Math.floor(reservation.deadline.getTime() / 1000)
+              }`,
+            }
+            : {}),
+        }
+        : key
+        ? { idempotencyKey: key }
         : {}),
     })
     if (!result.ok) {
       dependencies.log("error: billing checkout failed", result.error)
+      // No URL was handed out, so nobody can pay it.
+      if (reservation) await dependencies.founding!.release(reservation)
+      throw new BillingError("PROVIDER_ERROR", "The payment provider did not answer")
+    }
+    if (
+      reservation &&
+      !await dependencies.founding!.recordCheckout(reservation.id, result.value.id)
+    ) {
+      dependencies.log("error: billing founding place was lost before checkout", result.value.id)
       throw new BillingError("PROVIDER_ERROR", "The payment provider did not answer")
     }
     return { url: result.value.url }

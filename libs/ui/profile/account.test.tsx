@@ -939,7 +939,7 @@ describe("AppFrame", () => {
     }
   })
 
-  it("makes every group row of the phone's Account sheet at least 44 px tall", async () => {
+  it("gives every group row in the phone's Account sheet a 44 px minimum height and a focus ring", async () => {
     await mount(
       <AppFrame
         user={ada}
@@ -952,8 +952,10 @@ describe("AppFrame", () => {
     for (
       const row of ["group-sheet-g-1", "group-sheet-g-2", "group-sheet-all", "group-sheet-new"]
     ) {
-      expect({ row, tall: find(`[data-e2e=${row}]`).classList.contains("min-h-11") })
-        .toEqual({ row, tall: true })
+      const classes = find(`[data-e2e=${row}]`).classList
+      const focusRing = railFocusRing.split(" ").every((name) => classes.contains(name))
+      expect({ row, tall: classes.contains("min-h-11"), focusRing })
+        .toEqual({ row, tall: true, focusRing: true })
     }
   })
 })

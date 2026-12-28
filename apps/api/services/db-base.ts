@@ -18,6 +18,7 @@ import type { MovableAggregate } from "@server/groups/movable.ts"
 import type { PortableAggregate } from "@server/groups/portable.ts"
 import { PostgresGroupPorter } from "@server/groups/postgres-group-porter.ts"
 import { notePortable } from "@server/notes/note-portable.ts"
+import { PostgresFoundingPlaces } from "@server/billing/founding-places.ts"
 import { tagPortable } from "@server/tags/tag-portable.ts"
 import { importMovable } from "@server/imports/import-movable.ts"
 import { noteMovable } from "@server/notes/note-movable.ts"
@@ -270,6 +271,11 @@ export class AppDbBase extends DbServiceBase {
   /** Each group's subscription and customer. Built per access, like `group`. */
   get billing(): PostgresBillingRepository {
     return new PostgresBillingRepository(this.sql)
+  }
+
+  /** The founding rate's places. Built per access, like `group`. */
+  get founding(): PostgresFoundingPlaces {
+    return new PostgresFoundingPlaces(this.sql)
   }
 
   /** Each person's own subscription and customer. Built per access, like `group`. */

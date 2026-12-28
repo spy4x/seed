@@ -1,5 +1,7 @@
+import { negotiateLanguage } from "@spy4x/platform/universal/i18n"
 import { createFormatters } from "@spy4x/time/format"
-import { isLanguage } from "@domain/identity"
+import { REGION_FORMAT_LOCALES } from "@spy4x/time/locale"
+import { isLanguage, type Language, LANGUAGES } from "@domain/identity"
 import { notificationMessage, type NotificationPayload } from "@domain/notifications"
 import { translatorFor } from "../telegram/words.ts"
 
@@ -9,18 +11,22 @@ export interface SentenceRow {
   payload: NotificationPayload
   /** The person's saved interface language, `null` when it follows each device. */
   language: string | null
+  /** The region format reported by the first device. */
+  firstLocale: string | null
   /** The person's saved region format, `null` when it follows each device. */
   locale: string | null
 }
 
 /**
- * The notification's sentence as the inbox writes it, in the person's saved language, the one the
- * inbox shows on a device that follows it; English when they saved none, since the server knows no
- * device. A date is in their saved region format, else the language's own. The Telegram message
- * and the web push both say it.
+ * Push and Telegram use the saved language, then the first device's language, then English.
+ * A date uses the saved region format or the language's own.
  */
-export function notificationSentence(row: SentenceRow): string {
-  const language = isLanguage(row.language) ? row.language : `en`
+export function notificationSentence(row: SentenceRow): { text: string; language: Language } {
+  const language = isLanguage(row.language)
+    ? row.language
+    : row.firstLocale && REGION_FORMAT_LOCALES.includes(row.firstLocale)
+    ? negotiateLanguage(row.firstLocale, LANGUAGES, `en`)
+    : `en`
   const message = notificationMessage(row)
   const values: Record<string, string> = {}
   if (message.group !== undefined) values.group = message.group
@@ -30,5 +36,5 @@ export function notificationSentence(row: SentenceRow): string {
       device: { locale, timeZone: `UTC` },
     }).date(message.until)
   }
-  return translatorFor(language).t(message.key, values)
+  return { text: translatorFor(language).t(message.key, values), language }
 }

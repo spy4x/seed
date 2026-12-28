@@ -88,7 +88,7 @@ export function pushMessage(sentence: string, url: string): PushNotificationMess
 
 /**
  * Pushes the notification the row names to every live device of its person, as the inbox writes it
- * and in their saved language, opening its page. A person deleted or blocked by then, a
+ * and in their language, opening its page. A person deleted or blocked by then, a
  * notification gone, or push off: nothing is sent. The row goes once the job is done. A device the
  * push service refuses, or does not accept within {@link PUSH_DEADLINE_MS}, is logged and not
  * retried, since a retry would push again to the devices that already got it.
@@ -100,7 +100,8 @@ export function pushNotificationJob(deps: PushNotificationDeps): JobHandler {
     if (!push) return void await done()
     const [row] = await sql<PushRow[]>`
       SELECT m.user_id AS "userId", n.kind, n.payload, n.link,
-        p.value->>'language' AS language, p.value->>'locale' AS locale
+        p.value->>'language' AS language, p.value->>'locale' AS locale,
+        p.first_locale AS "firstLocale"
       FROM push_messages m
       JOIN notifications n ON n.id = m.notification_id
       JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL AND u.blocked_at IS NULL
@@ -108,7 +109,8 @@ export function pushNotificationJob(deps: PushNotificationDeps): JobHandler {
       WHERE m.id = ${event.aggregateId}
     `
     if (!row) return void await done()
-    const result = await push.send(row.userId, pushMessage(notificationSentence(row), row.link), {
+    const { text } = notificationSentence(row)
+    const result = await push.send(row.userId, pushMessage(text, row.link), {
       signal: AbortSignal.timeout(PUSH_DEADLINE_MS),
     })
     if (!result.success) {

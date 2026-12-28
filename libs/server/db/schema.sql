@@ -591,6 +591,9 @@ CREATE TABLE subscriptions (
     active_since TIMESTAMPTZ,
     -- When the provider first reported this subscription canceled; any other status clears it.
     canceled_at TIMESTAMPTZ,
+    -- Whether the provider reports this subscription on the founding rate. Added last by
+    -- migration 2027_02_10_0006_billing_founding_places.sql.
+    founding BOOLEAN DEFAULT FALSE NOT NULL,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
     CONSTRAINT subscriptions_past_due_since_check
@@ -2336,4 +2339,22 @@ CREATE TABLE departed_group_cohorts (
     PRIMARY KEY (week_of, week),
     CONSTRAINT departed_group_cohorts_week_check CHECK (week >= 0),
     CONSTRAINT departed_group_cohorts_groups_check CHECK (groups > 0)
+);
+
+-- A limited founding rate. One row is one place not available: held while its checkout is open,
+-- kept for good once the subscription has been active (`settled_at`). `checked_at` is when the
+-- release job last looked and kept it, so kept rows go to the back of its queue.
+-- See migration 2027_02_10_0006_billing_founding_places.sql.
+CREATE TABLE billing_founding_places (
+    id UUID PRIMARY KEY,
+    plan_id VARCHAR(64) NOT NULL,
+    group_id UUID REFERENCES groups(id) ON DELETE SET NULL,
+    checkout_ids TEXT[] NOT NULL DEFAULT '{}',
+    checkout_key TEXT,
+    expires_at TIMESTAMPTZ NOT NULL,
+    subscription_id TEXT UNIQUE,
+    settled_at TIMESTAMPTZ,
+    checked_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    UNIQUE (plan_id, group_id)
 );
