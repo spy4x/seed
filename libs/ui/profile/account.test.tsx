@@ -1892,11 +1892,34 @@ describe("deleting the account from the profile", () => {
     endsAt: null,
   }
 
-  it("lists each blocking group as a link in order alongside a plain personal cancellation hint", async () => {
-    const navigate = spy<[string]>()
+  it("keeps the personal cancellation hint between the Members and Billing links", async () => {
     const blockers = [
       { groupId: "g-1", name: "Family", reason: AccountDeletionBlockReason.Members, endsAt: null },
       personal,
+      {
+        groupId: "g-2",
+        name: "Shop",
+        reason: AccountDeletionBlockReason.Subscription,
+        endsAt: null,
+      },
+    ]
+    await mount(withDeletion({ blockers }))
+    await openDeletion()
+
+    const items = [...document.querySelectorAll("[data-e2e=account-delete-blockers] li")]
+    expect(items.map((item) => item.querySelector("a")?.getAttribute("href"))).toEqual([
+      GROUP_PATHS.members("g-1"),
+      undefined,
+      GROUP_PATHS.billing("g-2"),
+    ])
+    expect(items[1].textContent).toBe("Your personal planCancel your personal plan first.")
+    expect(document.querySelector("[data-e2e=account-delete-dialog] form")).toBeNull()
+  })
+
+  it("lists each blocking group as a link to the tab that deals with it, with what it needs, and asks for no password", async () => {
+    const navigate = spy<[string]>()
+    const blockers = [
+      { groupId: "g-1", name: "Family", reason: AccountDeletionBlockReason.Members, endsAt: null },
       {
         groupId: "g-2",
         name: "Shop",
@@ -1916,21 +1939,19 @@ describe("deleting the account from the profile", () => {
     const items = [...document.querySelectorAll("[data-e2e=account-delete-blockers] li")]
     expect(items.map((item) => item.querySelector("a")?.getAttribute("href"))).toEqual([
       GROUP_PATHS.members("g-1"),
-      undefined,
       GROUP_PATHS.billing("g-2"),
       GROUP_PATHS.billing("g-3"),
     ])
     expect(items.map((item) => item.textContent)).toEqual([
       "FamilyOther people still use it. Hand it over or remove them.",
-      "Your personal planCancel your personal plan first.",
       "ShopIt still has a paid plan. Cancel the plan first.",
       `ClubIts plan is cancelled but runs until ${
         createFormatters().date("2026-11-20T12:00:00.000Z", "long")
       }. Wait for it to end.`,
     ])
     // A tap target of 44 px on a phone.
-    expect(items.map((item) => item.querySelector("a")?.classList.contains("min-h-11")))
-      .toEqual([true, undefined, true, true])
+    expect(items.map((item) => item.querySelector("a")!.classList.contains("min-h-11")))
+      .toEqual([true, true, true])
     expect(document.querySelector("[data-e2e=account-delete-password]")).toBeNull()
     expect(document.querySelector("[data-e2e=account-delete-submit]")).toBeNull()
 
