@@ -1196,6 +1196,7 @@ export default {
     "Você recebe uma conta nova com dados de exemplo para explorar.",
   "GuestScreens.demoWipe": "Demo pública, apagada todo dia às {time}.",
   "GuestScreens.createRealAccount": "Crie sua conta de verdade",
+  "GuestScreens.demoTask": "Experimente: <task>abra uma nota de exemplo</task>",
   "GuestScreens.banner":
     "Esta conta só existe neste navegador. Se os dados do navegador forem apagados, ela some. Adicione uma forma de entrar para não perdê-la.",
   "GuestScreens.hide": "Ocultar esta mensagem",
