@@ -84,30 +84,30 @@ async function mount(
   const picked: SearchChoice[] = []
   root = document.createElement("div")
   document.body.append(root)
-  const palette = (
-    <SearchPalette
-      searchNotes={(query) => {
-        asked.push(query)
-        return Promise.resolve(answer(query))
-      }}
-      groups={[HOME, STUDIO]}
-      currentGroup={{ id: HOME.id, name: HOME.name, canWrite: true }}
-      online
-      onSelect={(choice) => void picked.push(choice)}
-      {...overrides}
-    />
-  )
-  await act(() =>
-    render(
-      <I18nContext.Provider value={EN}>
-        {format
-          ? <FormatContext.Provider value={format}>{palette}</FormatContext.Provider>
-          : palette}
-      </I18nContext.Provider>,
-      root!,
+  const props: SearchPaletteProps = {
+    searchNotes: (query) => {
+      asked.push(query)
+      return Promise.resolve(answer(query))
+    },
+    groups: [HOME, STUDIO],
+    currentGroup: { id: HOME.id, name: HOME.name, canWrite: true },
+    online: true,
+    onSelect: (choice) => void picked.push(choice),
+    ...overrides,
+  }
+  const update = async (changes: Partial<SearchPaletteProps>) => {
+    const view = <SearchPalette {...props} {...changes} />
+    await act(() =>
+      render(
+        <I18nContext.Provider value={EN}>
+          {format ? <FormatContext.Provider value={format}>{view}</FormatContext.Provider> : view}
+        </I18nContext.Provider>,
+        root!,
+      )
     )
-  )
-  return { asked, picked }
+  }
+  await update({})
+  return { asked, picked, update }
 }
 
 /** Waits past the palette's pause in typing, letting its search and renders finish. */
@@ -356,11 +356,45 @@ describe("SearchPalette", () => {
     expect(listed().some((row) => row.startsWith("Вход и безопасность"))).toBe(true)
   })
 
-  it("offers Go to Overview only while there is a current group", async () => {
-    await mount({ currentGroup: null })
+  it("refreshes the open command list as write access, connectivity and Activity change", async () => {
+    const { update } = await mount()
     await open()
+    await type(`>`)
+    const input = find<HTMLInputElement>(`[data-e2e=search] input`)
+    expect(listed()).toContain(`New note | In Home`)
+    expect(listed()).not.toContain(`Activity`)
 
-    expect(listed()).not.toContain("Overview")
+    const currentGroup = { ...HOME, canWrite: false }
+    await update({ currentGroup })
+    await settle()
+    expect(listed()).not.toContain(`New note | In Home`)
+    await update({ currentGroup, online: false })
+    await settle()
+    expect(listed()).toContain(`New group | Needs a connection`)
+    await update({ currentGroup, online: false, activityGroupId: HOME.id })
+    await settle()
+    expect(listed()).toContain(`Activity`)
+    expect(input.value).toBe(`>`)
+    expect(document.activeElement === input).toBe(true)
+  })
+
+  it("refreshes the open palette only when the group or page commands change", async () => {
+    const { asked, update } = await mount()
+    await open()
+    const currentGroup = { id: STUDIO.id, name: HOME.name, canWrite: true }
+    await update({ currentGroup })
+    await settle()
+    expect(asked).toEqual([``, ``])
+    const action = { id: `overview-range`, label: `Change date range` }
+    await update({ currentGroup, pageCommands: [action] })
+    await settle()
+    expect(listed()).toContain(action.label)
+    await update({ currentGroup: { ...currentGroup }, pageCommands: [{ ...action }] })
+    await settle()
+    expect(asked).toEqual([``, ``, ``])
+    await update({ currentGroup: { ...currentGroup, name: STUDIO.name }, pageCommands: [action] })
+    await settle()
+    expect(listed()).toContain(`New note | In Acme Studio`)
   })
 
   it("lists matching notes with their group, then the groups with the role and the current group, then the commands, records and Create", async () => {
@@ -1179,6 +1213,28 @@ describe("SearchPalette Recent", () => {
     const end = rows.findIndex((row, index) => index > 0 && row.startsWith("# "))
     return rows.slice(1, end === -1 ? undefined : end)
   }
+
+  it("adds recent Overview and Create rows when the group loads after opening, and on reopen", async () => {
+    const { update } = await mount({
+      currentGroup: null,
+      recent: recentOf(kept([`action-overview`])),
+    })
+    await open()
+    expect(listed()).not.toContain(`Overview`)
+    expect(listed()).not.toContain(`New note | In Home`)
+    expect(listed()).toContain(`New group`)
+
+    await update({ currentGroup: { ...HOME, canWrite: true } })
+    await settle()
+    expect(recentRows()).toEqual([`Overview`])
+    expect(listed()).toContain(`New note | In Home`)
+    expect(listed()).toContain(`New tag | In Home`)
+
+    await act(() => find<HTMLDialogElement>(`dialog[data-e2e=search]`).close())
+    await open()
+    expect(recentRows()).toEqual([`Overview`])
+    expect(listed()).toContain(`New note | In Home`)
+  })
 
   it("lists a Go to or Settings command picked before under Recent, once, with nothing typed", async () => {
     const store = memory()
