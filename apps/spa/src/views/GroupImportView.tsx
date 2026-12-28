@@ -1,7 +1,7 @@
 import { useEffect } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
-import { GROUP_IMPORT_MAX_BYTES, type GroupImportResult } from "@domain/groups"
+import type { GroupImportResult } from "@domain/groups"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { fileContents, GroupImportScreen } from "@ui/groups/group-import-screen.tsx"
 import { useAppText } from "@ui/shell/i18n.ts"
@@ -45,6 +45,7 @@ export function GroupImportView() {
   const t = useAppText()
   const store = groupImportStore
   useEffect(() => network.watch(), [])
+  useEffect(() => void store.loadLimits(), [])
   useEffect(() => () => store.reset(), [])
   return (
     <GroupImportScreen
@@ -55,7 +56,7 @@ export function GroupImportView() {
       importing={store.importing.value}
       importFailed={store.importFailed.value}
       offline={!network.online.value}
-      maxBytes={GROUP_IMPORT_MAX_BYTES}
+      maxBytes={store.maxBytes.value}
       attempt={store.attempt.value}
       onFile={(file) => void store.choose(file)}
       onRetryCheck={() => void store.retry()}
