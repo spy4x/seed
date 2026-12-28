@@ -1,10 +1,8 @@
 import { createSignedInHint } from "@spy4x/platform/browser/signed-in-hint"
 import { clearBrowserStorage } from "../browser-storage.ts"
 import type { SessionUser } from "../state/session.ts"
-import { forgetDeviceCopy, type OfflineStorage, readsDatabase } from "./index.ts"
-import { databasePrefix } from "./notes-cache.ts"
+import { browserStorage, forgetDeviceCopy, type OfflineStorage, readsDatabase } from "./index.ts"
 import { browserDatabases, type QueueDatabases } from "./send-once.ts"
-import { tagsQueueDatabase } from "./tags-cache.ts"
 
 /**
  * Who was signed in on this device, kept in `localStorage` under the key it has always had, so the
@@ -47,14 +45,14 @@ const owedDeletions = createSignedInHint<number[]>(`offline:owed-deletion`, {
 /** An empty list alongside a read debt means only reads remain. Older pages left no list. */
 const owedQueues = createSignedInHint<string[]>(`offline:owed-queues`, {
   validate: (value): value is string[] =>
-    Array.isArray(value) && value.every((name) =>
-      typeof name === "string" &&
-      /^offline:user:\d+:(tags-)?outbox$/.test(name)
-    ),
+    Array.isArray(value) && value.every((name) => {
+      const owner = typeof name === `string` && /^offline:user:(\d+):/.exec(name)
+      return !!owner && isQueueOf(name, Number(owner[1]))
+    }),
 })
 
 function queues(userId: number): string[] {
-  return [`${databasePrefix(userId)}:outbox`, tagsQueueDatabase(userId)]
+  return Object.values(browserStorage.writableCollections(userId)).map(({ database }) => database)
 }
 
 /** Whether the IndexedDB database `name` holds something of one of `userIds`. */
@@ -95,7 +93,7 @@ export interface DeviceMemory {
 export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
   const owedIds = (): number[] => owedDeletions.recall() ?? []
 
-  // Before queues had their own marker, a deletion covered both queues unless explicitly kept.
+  // Before queues had their own marker, a deletion covered all queues unless explicitly kept.
   const pending = () =>
     owedQueues.recall() ??
       owedIds().filter((id) => keptQueue.recall() !== id).flatMap(queues)

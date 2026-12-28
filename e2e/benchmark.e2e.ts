@@ -90,10 +90,12 @@ test("retries a failed benchmark load, runs every measure on a small group with 
     const states = Object.values(results.measures).map((measure) =>
       (measure as { state: string }).state
     )
-    expect(states).toHaveLength(10)
+    expect(states).toHaveLength(11)
     // Chromium reports memory and storage; a measure it does not report stays "unavailable".
     expect(states.every((state) => state === "done" || state === "unavailable")).toBe(true)
     expect(results.measures.download.ms).toBeGreaterThan(0)
+    expect(results.measures.steadyScroll.droppedPercent).toBeGreaterThanOrEqual(0)
+    expect(results.measures.scroll.droppedPercent).toBeGreaterThanOrEqual(0)
     expect(results.errors).toEqual([])
     expect(line).not.toContain(email)
     expect(line).not.toContain(groupId)
