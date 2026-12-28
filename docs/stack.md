@@ -150,6 +150,10 @@ Two parts ship them, in the bundled and the external mode:
   and expected errors such as edit conflicts do not increment the counter.
   `billing_webhook_failures_total` also counts billing webhook failures by status (400 or 500).
   `tests/monitoring-alerts.test.ts` holds the patterns to the lines the API's logger writes.
+  If VictoriaLogs falls behind or goes offline, Vector retries delivery and queues up to 500
+  log events in memory. While the queue is full, Vector drops new copies destined for VictoriaLogs
+  so the counters keep updating. Those lines stay missing from VictoriaLogs after recovery.
+  Restarting Vector also loses queued logs.
 
 **Deno's metrics.** The API (`service_name="${PROJECT}-api"`) and the worker
 (`service_name="${PROJECT}-worker"`) send Deno's runtime metrics to vmagent's OTLP address,
@@ -205,8 +209,7 @@ deno task compose rm --stop --force victoriametrics victorialogs vmalert alertma
 
 Their data stays in `.volumes/victoriametrics`, `.volumes/victorialogs` and `.volumes/grafana`. What
 vmagent cannot send waits on disk (`.volumes/vmagent`, up to 1 GiB) and is sent when the server is
-back; Vector retries too, with a small queue in memory. Grafana, the alert rules and the retention
-are then the other server's.
+back. Grafana, the alert rules and the retention are then the other server's.
 
 **Off**: leave both `monitoring` and `telemetry` out of `COMPOSE_PROFILES`. None of these
 containers starts, nothing is collected and nothing retries. Deno's export finds no vmagent and
@@ -271,6 +274,9 @@ docker run --rm --network victoria-metrics_logs alpine:3 wget -qO- \
 In the bundled mode this project's vmalert evaluates `infra/configs/alerts.yml` every minute; on a
 shared host the host's vmalert does ("Shared stack on the same host" above):
 
+- **VectorDown** - vmagent reports a failed scrape of a project's Vector metrics endpoint.
+  Check the Vector container and whether vmagent can reach `vector:9598`. This rule needs an
+  `up` sample. It cannot detect a stopped vmagent or lost log deliveries.
 - **ApiErrors** - a project had at least 5 API failures in 5 minutes, counting HTTP 5xx
   responses and unexpected WebSocket request failures together.
 - **BillingWebhookFailures** - in 5 minutes, a project's `POST /api/webhooks/billing` returned

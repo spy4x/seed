@@ -776,3 +776,22 @@ it(`says a refusal of its own checks in the operator's language, under the field
     await languages.use(`en`)
   }
 })
+
+it(`shares an initial catalog read and skips the item left before it finishes`, async () => {
+  const { state, calls } = build()
+  await Promise.all([state.openItem(ID), state.openItem(null)])
+  expect(calls).toEqual([`GET /api/admin/catalog`])
+})
+
+it(`ignores a failed read from an earlier visit to the same item`, async () => {
+  const old = Promise.withResolvers<AdminApiResult<unknown>>()
+  let first = true
+  const { state } = build({ [`GET ${ITEM_PATH}`]: () => first ? old.promise : ok({ item: ITEM }) })
+  await state.load()
+  const reading = state.openItem(ID)
+  first = false
+  await state.openItem(ID)
+  old.resolve(fail(404, `Missing`))
+  await reading
+  expect(state.itemEditor.value.notFound).toBe(false)
+})

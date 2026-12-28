@@ -423,15 +423,15 @@ function CoverSettings(props: AdminBlogEditorScreenProps): JSX.Element {
 
 /**
  * Where publishing stands: when a scheduled post goes live, when a published one did, its last
- * significant update and the checkbox that sets the next, and the newsletter send.
+ * significant update and the checkbox that sets the next, and the newsletter queue time.
  */
 function PublishingFacts(props: AdminBlogEditorScreenProps): JSX.Element | null {
   const { post } = props
   const format = useFormat()
   const t = useAdminText()
-  // A post settled as never emailed has a send time and no list: nothing went.
-  const emailedAt = post?.newsletterList != null ? post.newsletterSentAt : null
-  if (!post || post.status === `draft` && emailedAt === null) return null
+  // A post settled without a list has a timestamp even though no email was queued.
+  const queuedAt = post?.newsletterList != null ? post.newsletterSentAt : null
+  if (!post || post.status === `draft` && queuedAt === null) return null
   return (
     <section
       aria-label={t.t(`AdminBlogEditor.publishing`)}
@@ -451,12 +451,12 @@ function PublishingFacts(props: AdminBlogEditorScreenProps): JSX.Element | null 
             : t.t(`AdminBlogEditor.publishedOn`, { date: format.date(post.publishedAt) })}
         </p>
       )}
-      {emailedAt !== null
+      {queuedAt !== null
         ? (
           <p data-e2e="admin-blog-emailed">
-            {t.t(`AdminBlogEditor.emailedTo`, {
+            {t.t(`AdminBlogEditor.emailQueued`, {
               count: post.newsletterRecipients ?? 0,
-              date: format.date(emailedAt),
+              date: format.dateTime(queuedAt),
             })}
           </p>
         )

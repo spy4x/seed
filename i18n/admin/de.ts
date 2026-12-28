@@ -1072,9 +1072,9 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Checkliste zum Teilen",
   "AdminBlogEditor.videoLink": "Video und Short",
   "AdminBlogEditor.publishedUpdated": "Veröffentlicht am {date} · Aktualisiert am {updated}.",
-  "AdminBlogEditor.emailedTo": {
-    "one": "Am {date} per E-Mail an {count} Person gesendet",
-    "other": "Am {date} per E-Mail an {count} Personen gesendet",
+  "AdminBlogEditor.emailQueued": {
+    "one": "E-Mail am {date} für {count} Abonnenten in die Warteschlange gestellt.",
+    "other": "E-Mail am {date} für {count} Abonnenten in die Warteschlange gestellt.",
   },
   "AdminBlogEditor.willEmail":
     "Geht per E-Mail an den Verteiler <list>{list}</list>, sobald der Beitrag erscheint.",

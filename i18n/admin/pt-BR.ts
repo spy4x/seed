@@ -1090,10 +1090,10 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Checklist de divulgação",
   "AdminBlogEditor.videoLink": "Vídeo e Short",
   "AdminBlogEditor.publishedUpdated": "Publicado em {date} · Atualizado em {updated}.",
-  "AdminBlogEditor.emailedTo": {
-    "one": "Enviado por e-mail a {count} em {date}",
-    "many": "Enviado por e-mail a {count} em {date}",
-    "other": "Enviado por e-mail a {count} em {date}",
+  "AdminBlogEditor.emailQueued": {
+    "one": "E-mail incluído na fila em {date} para {count} assinante.",
+    "many": "E-mail incluído na fila em {date} para {count} assinantes.",
+    "other": "E-mail incluído na fila em {date} para {count} assinantes.",
   },
   "AdminBlogEditor.willEmail": "Será enviado à lista <list>{list}</list> quando for ao ar.",
   "AdminBlogEditor.significant":
