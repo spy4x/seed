@@ -216,6 +216,8 @@ export default {
   "Reason.ROLE_TOO_HIGH": "トークンのロールを自分のロールより高くすることはできません。",
   "Reason.SAME_GROUP": "すでにそのグループにあります。",
   "Reason.SEARCH_RATE_LIMITED": "検索回数が多すぎます。1分ほど待ってから、もう一度お試しください。",
+  "Reason.SEARCH_TOO_SLOW":
+    "検索に時間がかかりすぎました。言葉を減らすか、別の言葉でお試しください。",
   "Reason.SEAT_PRICE_NOT_ACCEPTED":
     "メンバーを追加するたびにグループの請求額が増えることを確認してください。",
   "Reason.SHARE_NOT_FOUND": "この共有の記録はもう存在しません。",

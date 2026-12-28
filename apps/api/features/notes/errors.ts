@@ -66,6 +66,10 @@ const ERROR_DEFINITIONS: Record<NoteFeatureErrorCode, ErrorDefinition> = {
   REQUEST_ORIGIN_INVALID: { status: 403, message: "Request origin is invalid" },
   SAME_GROUP: { status: 400, message: "The notes are in that group already" },
   SEARCH_RATE_LIMITED: { status: 429, message: "Too many searches. Wait a minute" },
+  SEARCH_TOO_SLOW: {
+    status: 422,
+    message: "The search took too long. Try fewer or different words",
+  },
   TAG_LIMIT_REACHED: {
     status: 409,
     message: "The other group has no room for these notes' tags",
