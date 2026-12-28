@@ -327,6 +327,16 @@ export default {
     "other":
       "新しいグループは無料プランから始まり、メモは{count}件まで保存できます。このファイルには{notes}が含まれています。",
   },
+  "GroupImport.planMembers": {
+    "other":
+      "新しいグループは無料プランから始まり、メンバーは{count}人までです。このファイルはその上限を超えています。",
+  },
+  "GroupImport.planFiles": {
+    "other":
+      "新しいグループは無料プランから始まり、ファイルは{count}件までです。このファイルはその上限を超えています。",
+  },
+  "GroupImport.planStorage":
+    "新しいグループは無料プランから始まり、添付ファイルは合計{size} MBまでです。このファイルはその上限を超えています。",
   "GroupImport.failed": "インポートが中断され、何も保存されませんでした。もう一度お試しください。",
   "GroupImport.name": "名前",
   "GroupImport.importing": "インポートしています…",
@@ -562,6 +572,8 @@ export default {
   "GroupPicker.sheetHeading": "グループ",
   "GroupTransfer.explanation":
     "相手がオーナーになり、ご自身は管理者になります。グループの削除、プランの管理、再度の譲渡ができるのはオーナーだけです。アカウントを削除する前に、他の人と共有しているグループをすべて譲渡してください。",
+  "GroupTransfer.subscription":
+    "現在の請求期間が終了すると、あなたのサブスクリプションは終了し、新しいオーナーがプランを選びます。",
   "GroupTransfer.newOwner": "新しいオーナー",
   "GroupTransfer.typeName": "確認のため「{name}」と入力してください",
   "GroupTransfer.password": "現在のパスワード",
@@ -693,7 +705,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "このプランの料金をStripeが請求するカードです。",
   "GroupBillingPanel.changeCard": "カードを変更",
   "GroupBillingPanel.invoices": "請求書",
-  "GroupBillingPanel.invoicesText": "すべての請求書と領収書を閲覧・ダウンロードできます。",
+  "GroupBillingPanel.invoicesText": "プランの請求書と領収書を閲覧・ダウンロードできます。",
   "GroupBillingPanel.viewInvoices": "請求書を見る",
   "GroupBillingPanel.cancelTitle": "{plan}を解約",
   "GroupBillingPanel.cancelFree": "{date}より前に解約すれば、料金はかかりません。",
@@ -756,6 +768,50 @@ export default {
   "ReferralLink.label": "あなたの紹介リンク",
   "ReferralLink.copy": "リンクをコピー",
   "ReferralLink.copied": "リンクをコピーしました",
+  "GroupPurchases.title": "買い切りの商品",
+  "GroupPurchases.description": "お支払いは1回限りで、その後の請求はありません。",
+  "GroupPurchases.bought": "<group>{group}</group>が購入した商品です。",
+  "GroupPurchases.boughtMember":
+    "<group>{group}</group>が購入した商品です。購入できるのは、グループのオーナーだけです。",
+  "GroupPurchases.buy": "購入",
+  "GroupPurchases.buyLabel": "{product}を購入（Stripeが開きます）",
+  "GroupPurchases.total": "お支払いの前に、Stripeで合計金額を確認できます。",
+  "GroupPurchases.history": "購入履歴",
+  "GroupPurchases.confirming":
+    "お支払い済みの場合、Stripe が支払いを確認すると、購入内容がここに表示されます。確認には数日かかることがあります。再度支払う前に購入履歴をご確認ください。",
+  "GroupPurchases.checkHistory": "「{group}」の最近の購入内容をご確認ください。",
+  "PurchaseList.credits": "クレジットパック",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "{date}に返金済み",
+  "PlanOffer.heading": "{name}（お支払いは1回のみ）",
+  "PlanOffer.covers": {
+    "other":
+      "サブスクリプションのすべての内容を、グループ全体で使えます（メンバー{count}人まで）。お支払いは一度だけで、更新はありません。",
+  },
+  "PlanOffer.coversNoCap":
+    "サブスクリプションのすべての内容を、グループ全体で使えます。お支払いは一度だけで、更新はありません。",
+  "PlanOffer.until": "{date}（UTC）まで{now}。以降は{price}です。",
+  "PlanOffer.onSaleUntil": "{date}（UTC）まで{now}。",
+  "PlanOffer.subscribed":
+    "購入すると、サブスクリプションは現在の期間の終わりに終了し、以降の請求はありません。",
+  "PlanOffer.subscribedUntil":
+    "購入すると、サブスクリプションは{date}に終了し、以降の請求はありません。",
+  "PlanOffer.alreadyCancelled":
+    "サブスクリプションはすでに解約済みで、{date}に終了します。以降の請求はありません。",
+  "PlanOffer.pastDue":
+    "購入すると、サブスクリプションは{date}に終了し、更新されません。それまでは、失敗したお支払いをStripeが引き続き請求する場合があります。",
+  "PlanOffer.confirming":
+    "お支払いが済んでいれば、Stripeで確認が取れしだい、このページは自動で更新されます。数日かかることがあるため、もう一度支払わないでください。",
+  "PlanOffer.done": "お支払いを確認しました",
+  "PlanOffer.doneText": "「{group}」は{plan}プランになりました。",
+  "PlanOffer.buy": "{product}を購入",
+  "OwnedPlan.text": "1回のお支払いで購入済みです。更新はありません。",
+  "OwnedPlan.ending": "サブスクリプションは{date}に終了し、以降の請求はありません。",
+  "OwnedPlan.cancel": "{plan}は購入済みのため、解約しても失うものはありません。",
+  "PurchaseList.quantity": "数量：{count}",
+  "PurchaseList.limit": {
+    "other": "最新の{count}件の購入を表示しています。",
+  },
   "HomeView.opening": "アプリを開いています…",
   "GroupBillingView.trialStarted": {
     "other": "{plan}の{count}日間トライアルが始まりました",
@@ -844,6 +900,7 @@ export default {
   "OnboardingCard.goTo": "{place}へ移動",
   "OnboardingCard.goToHighlighted": "ハイライトされた項目へ移動",
   "OnboardingCard.title": "はじめに",
+  "OnboardingCard.firstSteps": "最初のステップ",
   "OnboardingCard.tourOffer": "はじめてですか？簡単なツアーをどうぞ。",
   "OnboardingCard.tourStart": "ツアーを見る",
   "OnboardingCard.tourSkip": "ツアーをスキップ",
@@ -950,9 +1007,9 @@ export default {
   "GuestProfile.uploadTitle": "インポートするにはログイン方法が必要です",
   "GuestProfile.uploadText":
     "先にアカウントにログイン方法を追加してから、ファイルをインポートしてください。",
-  "GuestProfile.billingTitle": "有料プランにはログイン方法が必要です",
+  "GuestProfile.billingTitle": "お支払いにはログイン方法が必要です",
   "GuestProfile.billingText":
-    "プランは、いつでもログインし直せるアカウントに請求されます。先にログイン方法を追加してください。",
+    "お支払いは、いつでもログインし直せるアカウントに紐づきます。先にログイン方法を追加してください。",
   "GuestProfile.telegramTitle": "Telegramにはログイン方法が必要です",
   "GuestProfile.telegramText":
     "連携したチャットは、ブラウザの外から本人として操作します。先にログイン方法を追加してください。",
@@ -979,6 +1036,8 @@ export default {
   "GuestScreens.offText": "ここでは、アカウントなしでアプリを試すことはできません。",
   "GuestScreens.terms":
     "続行すると、<terms>利用規約</terms>と<privacy>プライバシーポリシー</privacy>に同意したことになります。",
+  "GuestScreens.privacyOnly":
+    "データの利用方法については、<privacy>プライバシーポリシー</privacy>をご覧ください。",
   "GuestScreens.tryNow": "今すぐ試す",
   "GuestScreens.tryLine":
     "アカウントは不要です。あとでログイン方法を追加すれば、作ったものを残せます。",
@@ -987,8 +1046,8 @@ export default {
   "GuestScreens.tryFromSignIn": "このブラウザに、まっさらな新しいアカウントが作られます。",
   "GuestScreens.tryFromSignInDemo":
     "自由に試せるサンプルデータ入りの新しいアカウントが作られます。",
-  "GuestScreens.demoWipe":
-    "公開デモのゲストアカウントを使っています。ここのデータは、ログイン方法を追加していても毎晩{time}にすべてリセットされます。アカウントを残す流れを試すために、追加してみてください。",
+  "GuestScreens.demoWipe": "公開デモです。毎日{time}に消去されます。",
+  "GuestScreens.createRealAccount": "本番のアカウントを作成",
   "GuestScreens.banner":
     "このアカウントはこのブラウザの中にしかありません。ブラウザのデータが消去されると、なくなってしまいます。残すには、ログイン方法を追加してください。",
   "GuestScreens.hide": "このメッセージを非表示",
@@ -1134,6 +1193,8 @@ export default {
   "NoGroup.title": "このグループは存在しません。",
   "NoGroup.back": "グループ一覧に戻る",
   "NoteAttachments.title": "添付ファイル",
+  "NoteAttachments.retry": "再試行",
+  "NoteAttachments.loading": "読み込んでいます…",
   "NoteAttachments.count": "{count} / {max}",
   "NoteAttachments.attach": "ファイルを添付",
   "NoteAttachments.empty": "画像やPDFをここにドロップするか、ファイルを選択してください。",
@@ -2214,9 +2275,12 @@ export default {
   "ApprovalPage.openCredentials": "アプリの認証情報を開く",
   "ApprovalPage.openProduct": "{product}を開く",
   "AuthScreen.demoNote":
-    "これは毎晩リセットされる公開デモです。新しいアカウントには、自由に試せるサンプルデータが入っています。デモの管理画面も公開されているため、毎晩のリセットまでは、ほかの訪問者もあなたのメールアドレスとIPアドレスを見られます。",
-  "AuthScreen.demoGuestNote":
-    "これは毎晩リセットされる公開デモです。ゲストかどうかにかかわらず、新しいアカウントにはすべて、自由に試せるサンプルデータが入っています。デモの管理画面も公開されているため、毎晩のリセットまでは、ほかの訪問者もあなたのメールアドレスとIPアドレスを見られます。",
+    "この公開デモは毎日消去されます。メールアドレスはほかの訪問者にも見えます。",
+  "AuthScreen.demoMore": "デモについて詳しく",
+  "AuthScreen.demoDetails":
+    "新しいアカウントには、自由に試せるサンプルデータが入っています。デモの管理画面も公開されているため、次に消去されるまでは、ほかの訪問者もあなたのメールアドレスとIPアドレスを見られます。",
+  "AuthScreen.demoGuestDetails":
+    "ゲストかどうかにかかわらず、新しいアカウントにはすべて、自由に試せるサンプルデータが入っています。デモの管理画面も公開されているため、次に消去されるまでは、ほかの訪問者もあなたのメールアドレスとIPアドレスを見られます。",
   "AuthScreen.tryFirst": "まずはアプリを試すか、メールアドレスで新規登録してください。",
   "AuthScreen.invitedTitle": "グループに招待されています",
   "AuthScreen.invitedSignIn": "ログインして招待を確認し、参加してください。",
@@ -2344,7 +2408,8 @@ export default {
   "Benchmark.stepSave": "このデバイスに保存",
   "Benchmark.stepStartOffline": "保存したコピーからオフラインで起動",
   "Benchmark.stepFirstNotes": "最初のメモを表示",
-  "Benchmark.stepScroll": "一覧をスクロール",
+  "Benchmark.stepSteadyScroll": "毎秒3,000 pxでスクロール",
+  "Benchmark.stepScroll": "2秒でリストの最初から最後までスクロール",
   "Benchmark.stepSearch": "このデバイス上で検索",
   "Benchmark.stepFilter": "一覧を絞り込み",
   "Benchmark.stepMemory": "ページのメモリ使用量",
@@ -2353,6 +2418,7 @@ export default {
   "Benchmark.budgetDownload": "目標：4Gで10秒未満",
   "Benchmark.budgetSecond": "目標：1秒未満",
   "Benchmark.budgetScroll": "目標：フレーム落ち5%未満",
+  "Benchmark.stressTest": "負荷テスト · 目標なし",
   "Benchmark.budgetFast": "目標：100ミリ秒未満",
   "Benchmark.noBudget": "目標なし",
   "Benchmark.within": "目標内",

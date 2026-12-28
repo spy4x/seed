@@ -7,7 +7,7 @@ import { Input } from "@spy4x/preact-ui/input"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
-import type { PlanRefusal } from "@domain/billing"
+import type { LimitKey, PlanRefusal } from "@domain/billing"
 import type {
   GroupFilePart,
   GroupImportIssue,
@@ -64,6 +64,25 @@ export interface GroupImportScreenProps {
 
 const FILE_INPUT_ID = "group-import-file"
 
+/**
+ * The sentence for each cap other than the notes' that can refuse a file, so a limit key a product
+ * adds needs its own.
+ */
+const PLAN_KEYS: Record<Exclude<LimitKey, "maxNotes">, string> = {
+  maxMembers: `GroupImport.planMembers`,
+  maxAttachments: `GroupImport.planFiles`,
+  storageBytes: `GroupImport.planStorage`,
+}
+
+/** Why a new group's plan refuses the file: the cap that did, and for notes the file's count. */
+function planText(t: Translator<string>, refusal: PlanRefusal, notes: number): string {
+  // Only a count's cap refuses an import, never a feature.
+  const limit = refusal.entitlement as LimitKey
+  const count = refusal.limit ?? 0
+  if (limit === `maxNotes`) return t.t(`GroupImport.plan`, { count, notes })
+  return t.t(PLAN_KEYS[limit], { count, size: megabytes(count) })
+}
+
 /** `124 notes`, `1 tag`: a kind this app names in the person's language, else the file's own words. */
 function counted(t: Translator<string>, part: GroupFilePart): string {
   if (part.kind === `notes`) return t.t(`GroupImport.notes`, { count: part.count })
@@ -74,7 +93,8 @@ function counted(t: Translator<string>, part: GroupFilePart): string {
 /**
  * `124 notes, 9 tags, settings` and `124 notes and 9 tags`: the parts of a file as a sentence says
  * them, in the person's language. A `list` ends with "and"; a `unit` list, a run of amounts, does
- * not. `settings` adds the group's settings as the last part.
+ * not. `settings` adds the group's settings as the last part. A kind the file has none of is left
+ * out, so a small file reads short; a file with nothing at all still says so (`0 notes`).
  */
 export function fileContents(
   t: Translator<string>,
@@ -82,7 +102,8 @@ export function fileContents(
   type: "list" | "unit",
   settings = false,
 ): string {
-  const words = parts.map((part) => counted(t, part))
+  const held = parts.filter((part) => part.count > 0)
+  const words = (held.length > 0 || settings ? held : parts).map((part) => counted(t, part))
   if (settings) words.push(t.t(`GroupImport.settings`))
   const format = new Intl.ListFormat(t.language, {
     style: `long`,
@@ -321,7 +342,7 @@ function Step(
           {title}
           <div data-e2e="plan-refusal" data-entitlement={state.refusal.entitlement}>
             <Notice tone="warning" live={false} title={t.t(`GroupImport.planTitle`)}>
-              {t.t(`GroupImport.plan`, { count: state.refusal.limit ?? 0, notes: state.notes })}
+              {planText(t, state.refusal, state.notes)}
             </Notice>
           </div>
           {chooseAnother}

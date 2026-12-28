@@ -439,6 +439,11 @@ services:
     restart: unless-stopped
     environment:
       DATA_SOURCE_NAME: 'postgresql://${DB_USER}:${DB_PASS}@db:5432/${DB_NAME}?sslmode=disable'
+      PG_EXPORTER_EXTEND_QUERY_PATH: /etc/postgres-queries.yml
+    volumes:
+      - ../../infra/configs/postgres-queries.yml:/etc/postgres-queries.yml:ro,Z
+    labels:
+      - 'settings./etc/postgres-queries.yml=${SETTINGS_POSTGRES_QUERIES_YML:-}'
     deploy:
       resources:
         limits:
@@ -1012,6 +1017,7 @@ services:
       - AUTH_PEPPER=${AUTH_PEPPER}
       # The public demo (docs/demo.md): its public admin account signs in on the admin host only.
       - DEMO_MODE=${DEMO_MODE:-}
+      - DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}
       - DEV_EMAIL=${DEV_EMAIL}
       - DOMAIN=${DOMAIN}
       - KV_HOSTNAME=${PROJECT}-kv
@@ -1163,6 +1169,7 @@ services:
   # with the API's (docs/stack.md, "Database connections").
   worker:
     container_name: ${PROJECT}-worker
+    stop_grace_period: 60s
     restart: unless-stopped
     build:
       context: ../..
@@ -1244,6 +1251,8 @@ services:
       - LINKEDIN_ACCESS_TOKEN=${LINKEDIN_ACCESS_TOKEN:-}
       - LINKEDIN_MEMBER_ID=${LINKEDIN_MEMBER_ID:-}
       - LINKEDIN_TOKEN_EXPIRES_AT=${LINKEDIN_TOKEN_EXPIRES_AT:-}
+      # The blog's post files (docs/blog.md): `true` loads them at every start. Unset → off.
+      - BLOG_POST_FILES=${BLOG_POST_FILES:-}
       # The public demo (docs/demo.md): `true` wipes and seeds the database every night and gives
       # every new account sample groups. Unset → off.
       - DEMO_MODE=${DEMO_MODE:-}
@@ -1278,7 +1287,8 @@ services:
         limits:
           # Defaults, so an env file written before the worker existed still deploys.
           cpus: '${WORKER_CPU_LIMIT:-0.5}'
-          memory: '${WORKER_MEM_LIMIT:-256M}'
+          # One uploaded picture of 50 megapixels fits (docs/file-uploads.md, "Memory").
+          memory: '${WORKER_MEM_LIMIT:-1G}'
     depends_on:
       db:
         condition: service_healthy
@@ -1315,6 +1325,7 @@ services:
       - SPA_FILES=${FILES:-}
       # The public demo (docs/demo.md) shows its line on the sign-in and sign-up pages.
       - SPA_DEMO=${DEMO_MODE:-}
+      - SPA_DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}
       - SPA_GUEST=${GUEST_MODE:-}
       # The API's own switch, so `SIGN_UP=invite` also hides the sign-up form without an invitation.
       - SPA_SIGN_UP=${SIGN_UP:-}

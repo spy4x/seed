@@ -136,6 +136,11 @@ const STEADY_CSS = `*, *::before, *::after { caret-color: transparent !important
 
 type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>
 
+interface Writer {
+  page: Page
+  userId: number
+}
+
 /** What the screens need from the seeding. */
 export interface Seeded {
   groupId: string
@@ -145,8 +150,8 @@ export interface Seeded {
   /** Ada's signed-in session on the app host, with two-factor sign-in on. */
   appState: StorageState
   /** API contexts of Ada and Grace, for writes during a capture. */
-  ada: Page
-  grace: Page
+  ada: Writer
+  grace: Writer
 }
 
 const failures: string[] = []
@@ -253,9 +258,9 @@ export async function seed(
   }
   const [grace, linus, margaret] = await Promise.all([pageFor(), pageFor(), pageFor()])
   const adaId = await signUp(ada, ADA)
-  await signUp(grace, GRACE)
+  const graceId = await signUp(grace, GRACE)
   const linusId = await signUp(linus, LINUS)
-  await signUp(margaret, MARGARET)
+  const margaretId = await signUp(margaret, MARGARET)
 
   const groupId = await createGroup(ada, "Acme Studio")
   await upgradeToPro(ada, groupId)
@@ -280,22 +285,26 @@ export async function seed(
     await expectOk(`tag ${tag.name}`, response)
     tagIds.set(tag.name, id)
   }
-  const pages = new Map([[ADA, ada], [GRACE, grace], [LINUS, linus], [MARGARET, margaret]])
+  const writers = new Map([
+    [ADA, { page: ada, userId: adaId }],
+    [GRACE, { page: grace, userId: graceId }],
+    [LINUS, { page: linus, userId: linusId }],
+    [MARGARET, { page: margaret, userId: margaretId }],
+  ])
   const noteIds: string[] = []
   for (const note of NOTES) {
     const id = uuidV7()
-    const response = await pages.get(note.author)!.request.post(
-      `${APP}/api/groups/${groupId}/notes`,
-      {
-        headers: { ...sameOrigin(), "idempotency-key": uuidV7() },
-        data: {
-          id,
-          title: note.title,
-          body: note.body,
-          tagIds: note.tags.map((tag) => tagIds.get(tag)!),
-        },
+    const { page, userId } = writers.get(note.author)!
+    const response = await page.request.post(`${APP}/api/call/note.create`, {
+      headers: { ...sameOrigin(), "x-realtime-user": String(userId), "idempotency-key": uuidV7() },
+      data: {
+        groupId,
+        id,
+        title: note.title,
+        body: note.body,
+        tagIds: note.tags.map((tag) => tagIds.get(tag)!),
       },
-    )
+    })
     await expectOk(`note ${note.title}`, response)
     noteIds.push(id)
   }
@@ -349,8 +358,8 @@ export async function seed(
     noteIds,
     now: new Date(Date.now() + 3 * 60_000),
     appState: await ada.context().storageState(),
-    ada,
-    grace,
+    ada: writers.get(ADA)!,
+    grace: writers.get(GRACE)!,
   }
 }
 
@@ -581,21 +590,21 @@ interface Note {
   version: number
 }
 
-/** Saves a note's title through `as`'s API context, at the version the server holds. */
+/** Saves a note's title through the writer's API context, at the version the server holds. */
 export async function saveTitle(
-  as: Page,
+  { page, userId }: Writer,
   seeded: Seeded,
   noteId: string,
   title: string,
 ): Promise<void> {
   const url = `${APP}/api/groups/${seeded.groupId}/notes/${noteId}`
-  const current = await as.request.get(url)
+  const current = await page.request.get(url)
   await expectOk("note read", current)
   const read = await current.json() as { note?: Note } & Note
   const note = read.note ?? read
-  const saved = await as.request.patch(url, {
-    headers: { ...sameOrigin(), "idempotency-key": uuidV7() },
-    data: { title, body: note.body, version: note.version },
+  const saved = await page.request.post(`${APP}/api/call/note.update`, {
+    headers: { ...sameOrigin(), "x-realtime-user": String(userId), "idempotency-key": uuidV7() },
+    data: { groupId: seeded.groupId, id: noteId, title, body: note.body, version: note.version },
   })
   await expectOk("note save", saved)
 }
@@ -704,9 +713,10 @@ async function renderOgImages(browser: Browser, contexts: BrowserContext[]): Pro
         const target = `${OG}/${card.file}.png`
         await run("magick", [master, "-strip", "-define", "png:compression-level=9", target])
         if ((await Deno.stat(target)).size > 150 * 1024) {
-          // A screenshot has too many colours for 150 KB: 256 of them, dithered, fit.
+          // A screenshot has too many colours for 150 KB: 256 of them, dithered, fit. Picked in
+          // YCbCr, they leave no visible colour bands in the dark background.
           await run("magick", [
-            ...[master, "-strip", "-dither", "FloydSteinberg", "-colors", "256"],
+            ...[master, "-strip", "-quantize", "YCbCr", "-dither", "Riemersma", "-colors", "256"],
             ...["-define", "png:compression-level=9", `PNG8:${target}`],
           ])
         }

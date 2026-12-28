@@ -41,6 +41,9 @@ The deploy stops when one of the first two is empty.
 
 ## What a deploy does
 
+- It waits for other deploys to the same directory, including those from CI. Check the
+  [server lock requirements](deploy.md) before updating an older server.
+
 - It refuses an env file whose `.age` file is newer and holds other values, or cannot be read with
   your key, and names what differs. Run `deno task env:decrypt`, which overwrites the plain files.
 - It refuses an env file that does not set `ENV=prod`. It also refuses one where a secret is empty
@@ -103,6 +106,9 @@ Rolling back code never reverses migrations or Valkey changes. Read traps 10, 11
 schema and data, including revoked tokens and queued jobs.
 
 Keep the current deploy and migration tools. An old checkout can predate the guard entirely.
+Keep today's plain `infra/envs/.env.prod` and encrypted `infra/envs/.env.prod.age`. The commands
+below leave both in place. If the plain settings need refreshing, decrypt the current encrypted
+file before deploying. Never decrypt a previous revision's settings for a rollback.
 From a clean, guarded revision, make a rollback branch and restore the older application and its
 migration files. For example, replace `<commit>` with the target revision:
 
@@ -146,6 +152,10 @@ Do these once, before or right after its next deploy.
 4. A server that ran an older Postgres stops at "Starting the app" too, in the same state. Move the
    data with `deno task db:upgrade` on the server, as
    [the Postgres upgrade guide](postgres-upgrade.md) says.
+5. An env file keeps its own `WORKER_MEM_LIMIT`, `256M` in an older one. The worker still starts,
+   but a phone photo can need more than that, and it is refused after two runs. Set
+   `WORKER_MEM_LIMIT=1G`, or `512M` on a small server, and deploy again:
+   [Memory](file-uploads.md#memory) says what each value fits.
 
 That first deploy also recreates the project's network, so it removes and recreates every container
 of the project, the database included. Expect a short outage of everything, not the usual restart

@@ -27,14 +27,17 @@ if [ -z "${RUNTIMES_SMOKE_COPY:-}" ]; then
   # them, and other steps read the checkout's), so the install below extracts no npm package again.
   if [ -d node_modules ]; then cp -a node_modules "$COPY"/; fi
   cd "$COPY"
-  # It still verifies node_modules against the lock and fetches the JSR modules. A dropped
-  # connection failed two nightly runs in a row, so it gets three tries.
-  for try in 1 2 3; do
-    deno install --frozen && break
-    [ "$try" = 3 ] && exit 1
-    echo "deno install failed (try $try of 3); retrying in 10 s"
-    sleep 10
-  done
+  if [ -f linked.txt ]; then
+    # linked.sh already retries the install.
+    sh infra/scripts/linked.sh install
+  else
+    for try in 1 2 3; do
+      deno install --frozen && break
+      [ "$try" = 3 ] && exit 1
+      echo "deno install failed (try $try of 3); retrying in 10 s"
+      sleep 10
+    done
+  fi
   RUNTIMES_SMOKE_COPY=1 bash tests/runtimes/smoke.sh
   exit
 fi
@@ -66,16 +69,21 @@ stop_all() {
   PIDS=()
 }
 cleanup() {
+  local status=$?
   set +e
   trap - EXIT
   trap '' INT TERM
   stop_all
   if [ -n "$STACK_DB" ]; then
-    DB_NAME=$ADMIN_DB_NAME timeout 60 deno run --allow-net --allow-env tests/stack-database.ts \
-      drop "$STACK_DB" >/dev/null 2>&1
+    if ! DB_NAME=$ADMIN_DB_NAME timeout 60 deno run --allow-net --allow-env tests/stack-database.ts \
+      drop "$STACK_DB" >/dev/null 2>&1; then
+      echo "Failed to drop the runtime smoke database. Check for a leftover database." >&2
+      if [ "$status" -eq 0 ]; then status=1; fi
+    fi
   fi
   find "$SCRATCH" -delete
   find vapid.json -delete 2>/dev/null
+  exit "$status"
 }
 # `deno task` forwards a signal the script also gets from its process group, so it arrives twice:
 # the first one switches both off, and `exit` runs `cleanup` once.

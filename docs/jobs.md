@@ -8,23 +8,29 @@ the admin's Jobs module.
 
 ## Lanes
 
-The worker runs three outbox processors side by side, and each runs one row at a time. Image
+The worker runs four outbox processors side by side, and each runs one row at a time. Image
 processing, about ten seconds a phone photo, has a lane of its own, and so has long work: a whole
-mailing list, a person's whole data, an import file, a nightly sweep. Every other job and every
-group change shares the main lane. So a batch of photos or weekly digests never holds a sign-in
-code or a reset mail back. `SLOW_JOB_KINDS` and `BULK_JOB_KINDS` (`libs/server/jobs/registry.ts`)
-list the kinds of the first two, and `OUTBOX_LANES` (`libs/server/jobs/wiring.ts`) gives each kind
-to exactly one lane.
+mailing list, a person's whole data, an import file, a nightly sweep. Web pushes have one too, since
+they wait for push services outside our control. Every other job and every group change shares the
+main lane. So a batch of photos, weekly digests or a slow push service never holds a sign-in code or
+a reset mail back. `SLOW_JOB_KINDS` and `BULK_JOB_KINDS` (`libs/server/jobs/registry.ts`) list the
+kinds of the first two, and `OUTBOX_LANES` (`libs/server/jobs/wiring.ts`) gives each kind to exactly
+one lane.
 
 | Lane  | Kinds                                                                                  |
 | ----- | -------------------------------------------------------------------------------------- |
 | Image | `files.image-process`, `files.image-widths` (`SLOW_JOB_KINDS`)                          |
 | Bulk  | the newsletter send, weekly digest mail, the data export build, the import read and commit, the blog share-results read and the one-off `blog.share-read`, the blog video send, the referral rewards and the outbox clean-up (`BULK_JOB_KINDS`) |
+| Push  | `push.notification`                                                                    |
 | Main  | every other job, and every group change                                                |
 
 The bulk jobs run one at a time among themselves, so an import's read still comes before its
 commit. A new job that takes seconds belongs in `SLOW_JOB_KINDS` if it processes images, and
 otherwise in `BULK_JOB_KINDS`.
+
+A push job sends to all of the person's devices at the same time and ends after 5 seconds at most,
+whether or not each push service answered. At most 3 pushes wait for one person, so everybody's
+pushes get their turn ([more](aggregate-extras.md#tell-a-person-in-their-inbox)).
 
 ## Add a job
 
@@ -117,12 +123,11 @@ attempt and the last one as `abandoned`, each with the row's `jobId`, `kind` and
 whose worker died is taken again after its lease of 60 seconds.
 
 A long newsletter send is split so it never outlives that lease. Each run of
-`subscribers.send-issue` mails until 40 seconds after it started, stops, and queues the next run at
-once; the next run mails only the people the send log does not list as reached. A run that stops at
-its deadline is not a failed attempt: it ends normally and the queued run carries on. A run that
-sent no mail by its deadline (a slow relay) is a failed attempt, so the worker backs off instead of
-retrying at once. A run that mailed everyone but failed for some people still fails, and its retry
-mails those people again.
+`subscribers.send-issue` mails for up to 40 seconds. At the deadline it queues the next run
+immediately if it recorded any new deliveries or permanent refusals. Otherwise the worker backs
+off. Later runs skip both delivered and permanently refused addresses for this issue and try new
+recipients before temporary refusals. After a full pass the worker retries any unresolved failures.
+Each run reports deliveries, permanent refusals and failures separately.
 
 The nightly cleanup removes finished rows after 7 days.
 

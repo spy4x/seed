@@ -58,7 +58,7 @@ AdminTour.transcriptEnglish	e0499ba0c745261e
 AdminTour.transcriptJump	f9c432d465c01a31
 AdminTour.transcriptTitle	e8a9d2dc6405499c
 AdminTour.tryEmail	969ccbd3cf6300ec
-AdminTour.tryLead	b67e3bf96f0cbf21
+AdminTour.tryLead	4e60562b621c3fbb
 AdminTour.tryOpen	9440f52ba62d80ba
 AdminTour.tryPassword	e7cf3ef4f17c3999
 AdminTour.tryTitle	defcacda2570d86a
@@ -120,7 +120,7 @@ BuiltOnSeed.all	b2736333a4b82799
 BuiltOnSeed.eyebrow	beb2f08b2df4468d
 BuiltOnSeed.issuemill	014d138269337c3a
 BuiltOnSeed.issuemillLink	7b5d5eeb65d09c19
-BuiltOnSeed.pursekin	bb548cf873f745eb
+BuiltOnSeed.pursekin	1198fb6dfc1756ba
 BuiltOnSeed.pursekinDemo	622b351fbe7356b1
 BuiltOnSeed.status	41ade84bebeee1bd
 BuiltOnSeed.title	20cd21d653f61f14
@@ -141,7 +141,7 @@ BuiltWith.pursekin	a0d7e279d41fc7b8
 BuiltWith.pursekinAdded	f53e7c8c9ef5b4bb
 BuiltWith.pursekinAlt	58e5523573679a63
 BuiltWith.pursekinGave	5781c50065e0f988
-BuiltWith.pursekinStatus	4807fed6155a7433
+BuiltWith.pursekinStatus	e82eb30a6eab4889
 BuiltWith.title	8af4c5f52ba81bc7
 BuiltWith.visit	990d2a551fe05eb0
 Catalog.all	a52ace420f2175d0
@@ -291,7 +291,9 @@ CompareRow.totp	4594449f971fbf31
 CompareRow.uploads	c5811bf7c6311eec
 CompareRow.uploadsNoteMakerkit	93a6274b336b52d0
 CompareRow.uploadsNoteSeed	2a1f9e08dd7eb15a
-CtaBand.lead	95738a0b1c1d48bc
+CtaBand.lead	82a3acc30f2fb8b2
+CtaBand.seedLead	95738a0b1c1d48bc
+CtaBand.signUp	86033f75a4c0876a
 CtaBand.title	9c4428edad3b8050
 DemoPlan.freeDescription	54288f3b7f6a80fa
 DemoPlan.freeFiles	63b0de3a71c66bd2
@@ -780,7 +782,7 @@ HomeFaq.productionQuestion	67ed4f2aa097c9fb
 HomeFaq.stackAnswer	f27216af0a026e2e
 HomeFaq.stackQuestion	ee238bd90892511d
 HomeFaq.title	74e492d5d0df0bab
-HomeFaq.tryAnswer	65a2fc4186f8dd85
+HomeFaq.tryAnswer	54405aad3d4cde09
 HomeFaq.tryQuestion	e1bc977d73a05b64
 HomeFeatures.adminLink	bfbce21a9241f88a
 HomeFeatures.adminText	f38f98a2779232d5
@@ -1144,6 +1146,7 @@ SiteFooter.source	11506c59ef233e41
 SiteFooter.terms	ede5489964834a51
 SiteFrame.skip	ac576a66d4563e60
 SiteFrame.tryDemo	271c3b95f099b2c7
+SiteFrame.tryDemoShort	afc7558dcf398fb4
 SiteIndex.in	a8df32eef8245cad
 SiteIndex.pages	9046da16aea909ba
 SiteIndex.sections	9bae918add9affa5

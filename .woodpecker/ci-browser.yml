@@ -50,15 +50,24 @@ when:
   - event: cron
     cron: nightly
 
-# No secret reaches these steps, so any agent may take them, including one on a machine shared with
-# other people, which takes only workflows with this label. A label no agent reports would leave the
-# workflow waiting. Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs
-# match general `lane=*` agents, and tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
-labels:
-  size: small
-  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+# One row, so the status keeps its name. Its values turn the last line of `labels` into a merge of
+# the event's `route_` anchor.
+matrix:
+  include:
+    - { SELECT: "<<", ROUTE: "*route_" }
 
 variables:
+  # The agent lane of each event. A push to main, a release tag and `now/<slug>` pull requests take
+  # the reserved `now/` lane. Each event needs an anchor, those `when` leaves out too.
+  - &route_push { lane: "now/" }
+  - &route_pull_request { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request_metadata { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request_closed { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_tag { lane: "now/" }
+  - &route_cron { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_release { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_deployment { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_manual { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
   # What `e2e-smoke` reads: the apps, the libraries, the catalogs and the specs, the scripts
   # `deno task e2e:local` runs (infra/scripts/e2e-local*, close-fds.sh, heavy.sh) and those it
   # starts (the migration, the web push keys, the run's own database), the manifests, the lockfile
@@ -79,6 +88,7 @@ variables:
     - playwright.config.ts
     - deno.jsonc
     - deno.lock
+    - linked.txt
     - package.json
     - .woodpecker/ci-browser.yml
   # The same for `browser`, of `e2e-local*` only the reclaim library its two scripts source, plus
@@ -102,6 +112,7 @@ variables:
     - playwright.config.ts
     - deno.jsonc
     - deno.lock
+    - linked.txt
     - package.json
     - .woodpecker/ci-browser.yml
   # Every `pull_request` condition here and in the steps has a `pull_request_metadata` twin with
@@ -118,6 +129,13 @@ variables:
     - event: cron
     - event: tag
 
+# No secret reaches these steps, so any agent may take them, including one on a machine shared with
+# other people, which takes only workflows with this label. A label no agent reports would leave the
+# workflow waiting. The last line is the event's lane, as in ci.yml.
+labels:
+  size: small
+  ${SELECT}: ${ROUTE}${CI_PIPELINE_EVENT}
+
 steps:
   ready:
     # Runs on every event of this workflow, whatever changed: a pull request that changes no file
@@ -128,6 +146,12 @@ steps:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     commands:
       - echo "ci-browser runs the browser steps whose files changed"
+      # A local links entry without linked.txt must also block a merge. Only start Deno if
+      # there could be a key (including a JSON escape). Linked PRs run the gate after Lighthouse.
+      - |
+          if [ ! -f linked.txt ] && grep -Eq '(^|[^[:alnum:]_-])(links|patch)([^[:alnum:]_-]|$)|\\u' deno.jsonc; then
+            sh infra/scripts/linked.sh gate
+          fi
     depends_on: []
 
   browser:
@@ -158,7 +182,12 @@ steps:
       KV_PASSWORD: ci-throwaway
     commands:
       - deno --version
-      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - &install |
+          if [ -f linked.txt ]; then
+            sh infra/scripts/linked.sh install
+          else
+            timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+          fi
       # Postgres first runs a temporary server that listens on a unix socket only, so a TCP
       # connection means the real one is up (docs/handoff.md, trap 3). Valkey has no such phase.
       - |
@@ -241,6 +270,7 @@ steps:
           - docs/*.svg
           - deno.jsonc
           - deno.lock
+          - linked.txt
           - package.json
           - .woodpecker/ci-browser.yml
       - event: pull_request_metadata
@@ -250,7 +280,7 @@ steps:
       - event: tag
     commands:
       - deno --version
-      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - *install
       - test -f apps/mpa/dist/server.js || deno task mpa:build
       # The commands share one shell, so the variable reaches the next one.
       - case "$${CI_PIPELINE_EVENT}" in pull_request | pull_request_metadata) export LIGHTHOUSE_PAGES=quick ;; esac
@@ -313,6 +343,7 @@ steps:
       # Playwright stops after three failed tests. When sign-in itself is broken every test fails,
       # each after 30 s, and the step would otherwise run into the script's limit of 30 minutes.
       # Two workers run two spec files at once; the tests within a file stay in order.
+      - if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
       - deno task e2e:local --smoke --changed --workers=2 --max-failures=3
       - deno task e2e:switched --changed
     # In the first stage, beside `browser`, so a pull request waits for the longer of the two, not
@@ -322,6 +353,19 @@ steps:
     # needs the built SPA, so there the two builds can meet, and into apps/mpa/dist when it changes
     # blog-comment-write.e2e.ts. `lighthouse` waits for it.
     depends_on: []
+
+  # Run last so the release gate cannot suppress any browser check.
+  released-libraries:
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    when:
+      - event: [pull_request, pull_request_metadata]
+        path: [linked.txt]
+    depends_on:
+      - ready
+      - name: lighthouse
+        optional: true
+    commands:
+      - sh infra/scripts/linked.sh gate
 
   e2e-full:
     # Every browser test of the product (`e2e/*.e2e.ts`): only the nightly run on `main` runs it,

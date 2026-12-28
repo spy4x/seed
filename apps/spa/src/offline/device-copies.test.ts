@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import { IDBFactory } from "fake-indexeddb"
 import { createMemoryOutboxStore } from "@spy4x/realtime/outbox"
 import { createReadCache } from "@spy4x/realtime/read-cache"
-import type { NoteItem, NotesDependencies } from "../state/notes.ts"
-import type { TagItem, TagsDependencies } from "../state/tags.ts"
+import { createNotesStore, type NoteItem, type NotesDependencies } from "../state/notes.ts"
+import { createTagsStore, type TagItem, type TagsDependencies } from "../state/tags.ts"
+import { createChangeCheck, createPull } from "../state/pull.ts"
+import { pullCopy } from "../modules.ts"
+import { signal } from "@preact/signals"
 import { deviceCopy, openChangesCopy } from "./device-copy.ts"
 import {
   currentLayer,
@@ -246,7 +249,7 @@ describe("the notes and tags a device keeps in IndexedDB", () => {
   })
 })
 
-describe("an answer that arrives after the sign-out", () => {
+describe("device reads across sync and sign-out", () => {
   const globals = globalThis as { document?: unknown }
   // The page as the layer's sync runner reads it: a visible tab.
   beforeEach(() => {
@@ -260,6 +263,58 @@ describe("an answer that arrives after the sign-out", () => {
     await stopOffline()
     delete globals.document
   })
+
+  it("rejects a background pull that kept an old copy", async () => {
+    signIn(browser().storage)
+    await expect(pullCopy(groupId)).rejects.toThrow("Failed to fetch")
+  })
+
+  for (const view of ["notes", "tags"]) {
+    it(`keeps cached ${view} visible and retries a failed sync at the same sequence`, async () => {
+      const { storage, copyOf } = browser()
+      await copyOf(7, [changes(0, 1, { notes: [note("old")], tags: [tag("old")] })]).pull(groupId)
+      let online = false
+      let reads = 0
+      signIn(storage, undefined, () => {
+        reads++
+        return online
+          ? Promise.resolve(changes(1, 7, { notes: [note("new")], tags: [tag("new")] }))
+          : settleNever()
+      })
+      const server = pendingServer()
+      const notes = createNotesStore(offlineNotes(server.notes, currentLayer))
+      const tags = createTagsStore(offlineTags(server.tags, currentLayer))
+      if (view === "notes") await notes.open(groupId, null)
+      else await tags.open(groupId)
+      const rows = view === "notes" ? notes.notes : tags.tags
+      const advanced: number[] = []
+      const refresh = () => Promise.resolve()
+      const deps = {
+        userId: 7,
+        advance: (_id: string, sequence: number) => advanced.push(sequence),
+        flushOutbox: refresh,
+        groups: { groups: signal([{ id: groupId, changeSequence: "7" }]), refresh },
+        notes,
+        tags,
+        selection: { refresh },
+        profile: { refresh },
+        notifications: { refresh, check: refresh },
+        members: { groupId: signal(null), refresh },
+      }
+      const pull = createPull(deps)
+      const check = createChangeCheck(deps)
+      await expect(pull({ groupId })).rejects.toThrow("Failed to fetch")
+      expect(advanced).toEqual([])
+      await expect(check(false)).rejects.toThrow("Failed to fetch")
+      expect(rows.value.map((row) => row.id)).toEqual(["old"])
+      online = true
+      await check(false)
+      expect(rows.value.some((row) => row.id === "new")).toBe(true)
+      const count = reads
+      await check(false)
+      expect(reads).toBe(count)
+    })
+  }
 
   it("does not put the notes list back on the device", async () => {
     const { storage, copyOf, notesOf } = browser()

@@ -11,6 +11,9 @@ You need:
 Seed's repository is also the home of seedsaas.com. A product that goes live with that content
 would carry someone else's offer and prices, and claims about competitors it never checked.
 
+Keep `.github/workflows/seed-sync.yml` and the browser workflow. Add the product's
+[`SEED_SYNC_TOKEN` secret](products.md#take-seeds-changes) for nightly updates.
+
 ## Find what is left
 
 Every file that can hold a comment marks such a place with `Seed's own site: see
@@ -38,7 +41,7 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 | Delete  | The "Built with Seed" band and page | `built-with.ts`, `components/built-on-seed.tsx`, `[[lang]]/built-with.tsx`, its entry in `pages.ts` and `lighthouse/lighthouserc.json`, the footer link in `footerGroups` (`site.tsx`), `static/shots/pursekin-overview-*`, `BuiltOnSeed.*`, `BuiltWith.*` and `SiteFooter.builtWith` keys, `e2e/mpa/built-with.mpa.ts` |
 | Replace | "For founders", "About Anton", "Built in public by" | `NAV_LINKS`, `footerGroups`, `SiteFrame` in `site.tsx`; the `founders-page` line in `static/analytics.js` |
 | Replace | The author and his company in structured data | `PERSON_JSON_LD` in `site.tsx`                 |
-| Replace | The "Who builds Seed" band and its photo | `WhoBuilds` in `routes/index.tsx` (it draws `static/anton/photo-64.webp`), `HomeWho.*` keys |
+| Replace | The "Who builds Seed" band and its photo | The props of `<WhoBuilds>` (`components/who-builds.tsx`) in `routes/index.tsx` (the photo is `static/anton/photo-64.webp`), `HomeWho.*` keys |
 | Delete  | The home page's founders line and last question | `HomeHero.founders` in `Hero`, `faq-build` in `FAQ` (`routes/index.tsx`), their keys |
 | Delete  | The "Have me build it" card       | `HaveMeBuildIt` in `components/two-paths.tsx`, `TwoPaths.hire*` keys; the "Build it yourself" card then spans the row |
 | Replace | The "have it built" card          | `components/pricing-ways.tsx`                                 |
@@ -99,8 +102,25 @@ plans from `libs/domain/billing`. Point the `FeatureBilling.catalog` link in `fe
 back at `/pricing`. In every language, change that message to name the pricing page instead of
 "the plans table below".
 
-**The blog.** The posts load only in demo mode, but they describe Seed. A product writes its posts
-in the admin app, and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script.
+**The try buttons.** Every "try" button of the website opens `/try`, which starts a guest account.
+It works while guests are on ([guests](guests.md)) or `DEMO_ORIGIN` names a demo on its own host
+([demo](demo.md#a-demo-on-its-own-host)). The band that closes a page is `CtaBand`
+(`components/cta-band.tsx`):
+
+- With guests or a demo,
+  `<CtaBand ask="account" demoHref={spa.try} signUpHref={spa.signUp} />` shows the demo first and
+  the sign-up second.
+- With neither, leave `demoHref` out: the sign-up is then the only button. For the other try
+  buttons, make `try` in `spaLinks` (`site.tsx`) the sign-up address, and change the words of
+  `TryEntry.label`, `SiteFrame.tryDemo` and `SiteFrame.tryDemoShort` in `i18n/site/`.
+
+The band's own lead promises nothing about a demo. Seed's pages pass `CtaBand.seedLead`, which
+promises a guest account with sample data: drop it, or pass your own `lead`.
+
+**The blog.** The posts describe Seed, so delete them. A product writes its posts in the admin app,
+and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script. Or it
+[keeps its posts as files](blog.md#posts-kept-as-files) in the same folder, and keeps the task and
+the script that draw their cards.
 The Lighthouse run measures fixture posts of its own (`lighthouse/posts/`), so the posts it reads
 needs no change.
 
@@ -254,7 +274,7 @@ read no `oklch()`, and the newsletter's buttons take it. The newsletter's header
 | Set    | A website with no customers              | `SPA=false` ([Without the SPA](apps.md#without-the-spa)) |
 | Set    | A product without the notes example      | `NOTES=false` and `SPA_NOTES=false` (below)             |
 | Set    | Where release images go                  | `IMAGE_PREFIX` in `.woodpecker/release.yml`             |
-| Set    | The billing guide link                   | `ADMIN_BILLING_SETUP_URL` in `libs/ui/admin/billing-list.tsx` |
+| Set    | The optional billing guide link          | `ADMIN_BILLING_SETUP_URL` in `apps/admin/src/modules/billing/module.tsx` |
 | Set    | The Stats guide link                     | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin/stats-screen.tsx` |
 | Set    | The app events guide link                | `ADMIN_APP_EVENTS_SETUP_URL` in `libs/ui/admin/stats-activation.tsx` |
 

@@ -4,6 +4,7 @@ import type { Command, Query } from "@spy4x/platform/cqrs"
 import type { Actor } from "@domain/identity"
 import type { GroupRole } from "@domain/groups"
 import type { GroupBilling, PersonTrial } from "./group-billing.ts"
+import type { GroupPurchase } from "./purchases.ts"
 import type { StoredGift, StoredSubscription } from "./subscription.ts"
 
 /**
@@ -123,6 +124,11 @@ export type BillingApplyOutcome =
    * the operator has to look at it in the provider's dashboard.
    */
   | "refused"
+  /**
+   * A purchase of a plan the group already owned: recorded, grants nothing more, and someone has to
+   * refund it in the provider's dashboard.
+   */
+  | "bought_twice"
   /** Stored, but it names no group or person of this app, or is about a payment. */
   | "ignored"
   /**
@@ -177,8 +183,15 @@ export interface BillingRepository {
    * returned too; {@link giftIsActive} decides whether it still gives its plan.
    */
   giftOf(groupId: string): Promise<StoredGift | null>
+  /**
+   * The ids of the products the group bought and was not refunded in full, each once: what
+   * {@link ownedPlanId} reads.
+   */
+  purchasedProductsOf(groupId: string): Promise<string[]>
   /** The group's stable referral code, created on first use. */
   referralCodeOf(groupId: string): Promise<string>
+  /** The group's newest `PURCHASE_LIST_LIMIT` purchases, the last recorded first. */
+  purchasesOf(groupId: string): Promise<GroupPurchase[]>
 }
 
 /** The actor's role in a group, or `null` when they are not an active member of an active group. */

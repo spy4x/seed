@@ -3,7 +3,8 @@ import { expect } from "@std/expect"
 import postgres from "postgres"
 import { UserRole } from "@domain/identity"
 import { DEV_ADMIN_EMAIL } from "@server/auth/demo-accounts.ts"
-import { OUTBOX_CLEANUP_JOB } from "@server/jobs/jobs.ts"
+import { enqueueJob, OUTBOX_CLEANUP_JOB } from "@server/jobs/jobs.ts"
+import { queueSubscriberIssue } from "@server/jobs/subscriber-issue.ts"
 import { IMAGE_WIDTHS_JOB } from "@server/files/images.ts"
 import { createListCrypto } from "@server/subscribers/subscribers.ts"
 import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
@@ -82,9 +83,24 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     `
     // A website reader who left: the seed writes no unsubscribes, so this is the kept row.
     await websiteReader(sql, `left@seed.test`, { leaves: true })
+    // An address the mail server refused for an issue: the seed writes none.
+    await sql`
+      INSERT INTO subscriber_send_failures (list_id, issue, mark, kind)
+      SELECT list_id, issue, 'refused-mark', 'permanent' FROM subscriber_sends LIMIT 1
+    `
     // A visitor's sample groups, whose files' objects the wipe queues for deletion.
     await signUpVisitor(sql, "wiped@example.net")
     await drainJobs(sql)
+    await sql`
+      INSERT INTO subscriber_issue_content (id, list_id, issue_id, subject, html, text)
+      VALUES (${uuidV7()}, 'news', 'past', 'Past issue', '<p>Past</p>', 'Past')
+    `
+    await sql`
+      INSERT INTO outbox_events
+        (id, event_kind, aggregate_type, aggregate_id, aggregate_version, group_id, actor_user_id)
+      SELECT ${uuidV7()}, 'blog.publish', 'job', ${uuidV7()}, 1, group_id, user_id
+      FROM group_members LIMIT 1
+    `
     const keys = await sql<{ objectKey: string }[]>`SELECT object_key FROM note_attachments`
     expect(keys.length).toBeGreaterThan(0)
     // A profile picture's object is queued too; the seed gives nobody one.
@@ -165,6 +181,74 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
   })
 })
 
+Deno.test("the wipe keeps only pending website jobs with their schedules, claims and retries (#2723)", async () => {
+  await withSchema(async (sql) => {
+    const jobs = () => sql`SELECT * FROM outbox_events ORDER BY id`
+    await wipeDatabase(sql)
+    expect(await jobs()).toHaveLength(0)
+
+    await enqueueJob(sql, `blog.video-send`, uuidV7(), { inMs: 86_400_000 })
+    const retry = await enqueueJob(sql, `blog.post-telegram`, uuidV7(), { inMs: 60_000 })
+    await sql`
+      UPDATE outbox_events SET attempt_count = 2, last_error_code = 'timeout' WHERE id = ${retry}
+    `
+    await queueSubscriberIssue(sql, `news`, {
+      id: `partial`,
+      subject: `Update`,
+      letter: { html: `<p>News</p>`, text: `News` },
+      language: null,
+    })
+    await sql`UPDATE outbox_events SET claimed_at = now() WHERE event_kind = 'subscribers.send-issue'`
+    await sql`
+      INSERT INTO subscriber_sends (list_id, issue, subject, started_at)
+      VALUES ('news', 'partial', 'Update', now())
+    `
+    await sql`INSERT INTO subscriber_send_recipients VALUES ('news', 'partial', 'already-sent')`
+    const expected = await jobs()
+    expect(expected).toHaveLength(3)
+    const content = await sql`SELECT * FROM subscriber_issue_content`
+
+    await sql`
+      INSERT INTO outbox_events
+        (id, event_kind, aggregate_type, aggregate_id, aggregate_version, processed_at, cancelled_at)
+      VALUES
+        (${uuidV7()}, 'blog.publish', 'job', ${uuidV7()}, 1, now(), NULL),
+        (${uuidV7()}, 'blog.publish', 'job', ${uuidV7()}, 1, NULL, now()),
+        (${uuidV7()}, 'blog.publish', 'post', ${uuidV7()}, 1, NULL, NULL),
+        (${uuidV7()}, 'subscribers.confirm-mail', 'job', ${uuidV7()}, 1, NULL, NULL)
+    `
+    await sql`CREATE TABLE demo_website_jobs (id int)`
+    await sql`INSERT INTO demo_website_jobs VALUES (1)`
+    await wipeDatabase(sql)
+    expect(await sql`SELECT * FROM demo_website_jobs`).toHaveLength(0)
+    await wipeDatabase(sql)
+    expect(await jobs()).toEqual(expected)
+    expect(await sql`SELECT * FROM subscriber_issue_content`).toEqual(content)
+    const sent = await sql`
+      SELECT mark FROM subscriber_send_recipients WHERE list_id = 'news' AND issue = 'partial'
+    `
+    expect(sent).toEqual([{ mark: `already-sent` }])
+  })
+})
+
+Deno.test("a failed wipe rolls back the job queue (#2723)", async () => {
+  await withSchema(async (sql) => {
+    await enqueueJob(sql, `blog.video-send`, uuidV7(), { inMs: 0 })
+    await enqueueJob(sql, OUTBOX_CLEANUP_JOB, uuidV7(), { inMs: 0 })
+    const before = await sql`SELECT * FROM outbox_events ORDER BY id`
+    await sql`
+      CREATE FUNCTION fail_wipe() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'wipe interrupted'; END $$
+    `
+    await sql`
+      CREATE TRIGGER fail_wipe AFTER TRUNCATE ON outbox_events
+      FOR EACH STATEMENT EXECUTE FUNCTION fail_wipe()
+    `
+    await expect(wipeDatabase(sql)).rejects.toThrow("wipe interrupted")
+    expect(await sql`SELECT * FROM outbox_events ORDER BY id`).toEqual(before)
+  })
+})
+
 /** A blog image the worker made only its first width of, as an upload leaves it; answers its id. */
 async function insertBlogImage(sql: postgres.Sql): Promise<string> {
   const id = uuidV7()
@@ -210,6 +294,10 @@ Deno.test("a real newsletter subscriber survives two nightly resets, which leave
       INSERT INTO subscriber_send_recipients (list_id, issue, mark)
       VALUES (${list}, 'welcome-post', 'reader-mark')
     `
+    await sql`
+      INSERT INTO subscriber_send_failures (list_id, issue, mark, kind)
+      VALUES (${list}, 'welcome-post', 'refused-mark', 'permanent')
+    `
 
     // Two nights: the second day's fake people are others, so yesterday's must go.
     await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)
@@ -230,6 +318,8 @@ Deno.test("a real newsletter subscriber survives two nightly resets, which leave
       SELECT mark FROM subscriber_send_recipients WHERE list_id = ${list} AND issue = 'welcome-post'
     `
     expect(deliveries).toEqual([{ mark: `reader-mark` }])
+    const refusals = await sql`SELECT mark FROM subscriber_send_failures WHERE list_id = ${list}`
+    expect(refusals).toEqual([{ mark: `refused-mark` }])
     const mismatches = await sql`
       SELECT issue FROM subscriber_sends s WHERE list_id = ${list} AND sent > 0
         AND sent <> (SELECT count(*) FROM subscriber_send_recipients r

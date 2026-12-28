@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { afterEach, describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
-import type { User, UserPushTokenPublic } from "@domain/identity"
+import { PictureState, type User, type UserPushTokenPublic } from "@domain/identity"
 import { memoryReads } from "./memory-reads.ts"
 import { createProfileStore } from "./profile.ts"
 import { sessionState } from "./session.ts"
@@ -43,7 +43,7 @@ function harness(
 
 describe("profile store", () => {
   afterEach(() => {
-    sessionState.value = { ...sessionState.value, user: null }
+    sessionState.value = { ...sessionState.value, user: null, viewAs: undefined }
   })
 
   it("reads the profile and the push devices again, as a hint from another tab asks", async () => {
@@ -55,9 +55,24 @@ describe("profile store", () => {
     expect(store.pushDevices.value.map((d) => d.deviceId)).toEqual(["phone"])
   })
 
+  for (const pictureState of [PictureState.Ready, PictureState.Refused]) {
+    it(`refreshes a preparing picture to ${PictureState[pictureState]} without reloading`, async () => {
+      const owner = { ...user("Ada"), pictureId: "p1" }
+      sessionState.value = {
+        ...sessionState.value,
+        user: { ...owner, pictureState: PictureState.Preparing },
+      }
+      const { store } = harness({ user: { ...owner, pictureState } })
+      await store.refresh()
+      expect(sessionState.value.user?.pictureState).toBe(pictureState)
+    })
+  }
+
   it("saves the profile as a profile.update command and shows the saved name", async () => {
     const { store, commands } = harness()
 
+    const viewAs = { operatorId: 7, operatorName: "Ada" }
+    sessionState.value = { ...sessionState.value, user: user("Ada"), viewAs }
     const result = await store.saveProfile("Grace", "Lovelace")
 
     expect(result).toEqual({ ok: true })
@@ -65,6 +80,7 @@ describe("profile store", () => {
       { name: "profile.update", payload: { firstName: "Grace", lastName: "Lovelace" } },
     ])
     expect(sessionState.value.user?.firstName).toBe("Grace")
+    expect(sessionState.value.viewAs).toEqual(viewAs)
   })
 
   it("passes on the server's message when saving is refused, and leaves the name alone", async () => {

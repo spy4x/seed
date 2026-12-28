@@ -73,6 +73,7 @@ function AnalyticsScripts({ state, url }: { state: State; url: URL }): JSX.Eleme
         data-website-id={analytics.websiteId}
         data-domains={new URL(state.webAppOrigin).hostname}
         data-do-not-track="true"
+        data-exclude-hash="true"
         data-performance="true"
       >
       </script>

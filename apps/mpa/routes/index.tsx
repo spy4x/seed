@@ -10,7 +10,6 @@ import {
   IconUsers,
   IconZap,
 } from "@spy4x/preact-icons"
-import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Button } from "@spy4x/preact-ui/button"
 import { FaqList } from "@spy4x/preact-ui/faq-list"
 import { FeatureCard } from "@spy4x/preact-ui/feature-card"
@@ -20,6 +19,7 @@ import { Band } from "../components/band.tsx"
 import { BuiltOnSeed } from "../components/built-on-seed.tsx"
 import { CtaBand } from "../components/cta-band.tsx"
 import { TwoPaths } from "../components/two-paths.tsx"
+import { WhoBuilds } from "../components/who-builds.tsx"
 import { SectionIntro } from "../components/section-intro.tsx"
 import { HeroDemo } from "../islands/videos.tsx"
 import { shotSrcset } from "../components/shot.tsx"
@@ -372,52 +372,6 @@ function Features(): JSX.Element {
   )
 }
 
-// Seed's own site: see docs/start-a-product.md
-/** Who builds Seed: the owner's photo, a few sentences and four links. */
-function WhoBuilds(): JSX.Element {
-  const { t, href } = useSite()
-  return (
-    <Band id="who" labelledBy="who-title" width="3xl">
-      <div class="flex flex-col gap-6">
-        <div class="flex items-center gap-4">
-          {/* 48 px drawn, so the 64 px file covers it on most screens. */}
-          <Avatar src="/anton/photo-64.webp" name={SITE_AUTHOR.name} alt="" size="lg" />
-          <SectionIntro
-            id="who-title"
-            eyebrow={t.t(`HomeWho.eyebrow`)}
-            title={t.t(`HomeWho.title`)}
-          />
-        </div>
-        <p class="text-lg text-muted text-pretty">{t.t(`HomeWho.text`)}</p>
-        <ul class="flex flex-wrap gap-x-6 gap-y-2 font-medium">
-          <li>
-            <a
-              href={href(`/for-founders`)}
-              class={TEXT_LINK}
-              data-e2e="home-who-founders"
-              data-umami-event="founders-page"
-              data-umami-event-from="who"
-            >
-              {t.t(`HomeWho.build`)}
-            </a>
-          </li>
-          <li>
-            <a href={`${AUTHOR_URL}/about`} class={TEXT_LINK}>{t.t(`HomeWho.about`)}</a>
-          </li>
-          <li>
-            <a href="https://www.upwork.com/freelancers/ashubin" class={TEXT_LINK}>
-              {t.t(`HomeWho.upwork`)}
-            </a>
-          </li>
-          <li>
-            <a href={`${REPOSITORY_URL}/issues`} class={TEXT_LINK}>{t.t(`HomeWho.issues`)}</a>
-          </li>
-        </ul>
-      </div>
-    </Band>
-  )
-}
-
 function Questions(): JSX.Element {
   const { t, href, rich } = useSite()
   const link = (to: string, from?: string) => (text: string) => (
@@ -467,7 +421,7 @@ function Questions(): JSX.Element {
  * `/features` (`#fast`, `#deploy`, `#status`); the newsletter form is the footer's.
  */
 export default define.page(function Home({ state }) {
-  const { t } = useSite()
+  const { t, href } = useSite()
   const spa = spaLinks(state)
   const head: SitePageHead = {
     ...homeHead(t),
@@ -481,9 +435,27 @@ export default define.page(function Home({ state }) {
       <BuiltOnSeed id="status" />
       <TwoPaths />
       <Features />
-      <WhoBuilds />
+      {/* Seed's own site: see docs/start-a-product.md */}
+      <WhoBuilds
+        photo={{ src: `/anton/photo-64.webp`, name: SITE_AUTHOR.name }}
+        eyebrow={t.t(`HomeWho.eyebrow`)}
+        title={t.t(`HomeWho.title`)}
+        text={t.t(`HomeWho.text`)}
+        links={[
+          {
+            label: t.t(`HomeWho.build`),
+            href: href(`/for-founders`),
+            "data-e2e": `home-who-founders`,
+            "data-umami-event": `founders-page`,
+            "data-umami-event-from": `who`,
+          },
+          { label: t.t(`HomeWho.about`), href: `${AUTHOR_URL}/about` },
+          { label: t.t(`HomeWho.upwork`), href: `https://www.upwork.com/freelancers/ashubin` },
+          { label: t.t(`HomeWho.issues`), href: `${REPOSITORY_URL}/issues` },
+        ]}
+      />
       <Questions />
-      <CtaBand demoHref={spa.try} />
+      <CtaBand demoHref={spa.try} lead={t.t(`CtaBand.seedLead`)} />
     </SiteFrame>
   )
 })

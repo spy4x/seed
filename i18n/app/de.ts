@@ -373,6 +373,20 @@ export default {
     "other":
       "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {count} Notizen erlaubt. Diese Datei enthält {notes}.",
   },
+  "GroupImport.planMembers": {
+    "one":
+      "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {count} Mitglied erlaubt. Diese Datei enthält mehr.",
+    "other":
+      "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {count} Mitglieder erlaubt. Diese Datei enthält mehr.",
+  },
+  "GroupImport.planFiles": {
+    "one":
+      "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {count} Datei erlaubt. Diese Datei enthält mehr.",
+    "other":
+      "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {count} Dateien erlaubt. Diese Datei enthält mehr.",
+  },
+  "GroupImport.planStorage":
+    "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {size} MB an Dateien erlaubt. Diese Datei enthält mehr.",
   "GroupImport.failed":
     "Der Import wurde abgebrochen, es wurde nichts gespeichert. Versuche es noch einmal.",
   "GroupImport.name": "Name",
@@ -631,6 +645,8 @@ export default {
   "GroupPicker.sheetHeading": "Gruppe",
   "GroupTransfer.explanation":
     "Die Person wird Inhaber, und du wirst Admin. Nur der Inhaber kann die Gruppe löschen, ihren Tarif verwalten oder sie weiter übertragen. Bevor du dein Konto löschen kannst, musst du jede Gruppe übertragen, die du mit anderen teilst.",
+  "GroupTransfer.subscription":
+    "Dein Abo endet am Ende des aktuellen Abrechnungszeitraums, und der neue Inhaber wählt einen Tarif.",
   "GroupTransfer.newOwner": "Neuer Inhaber",
   "GroupTransfer.typeName": "Gib „{name}“ zur Bestätigung ein",
   "GroupTransfer.password": "Dein Passwort",
@@ -777,7 +793,8 @@ export default {
   "GroupBillingPanel.paymentMethodText": "Die Karte, die Stripe für diesen Tarif belastet.",
   "GroupBillingPanel.changeCard": "Karte ändern",
   "GroupBillingPanel.invoices": "Rechnungen",
-  "GroupBillingPanel.invoicesText": "Alle Rechnungen und Belege zum Ansehen oder Herunterladen.",
+  "GroupBillingPanel.invoicesText":
+    "Rechnungen und Belege für den Tarif zum Ansehen oder Herunterladen.",
   "GroupBillingPanel.viewInvoices": "Rechnungen ansehen",
   "GroupBillingPanel.cancelTitle": "{plan} kündigen",
   "GroupBillingPanel.cancelFree": "Wenn du vor dem {date} kündigst, zahlst du nichts.",
@@ -846,6 +863,53 @@ export default {
   "ReferralLink.label": "Dein Empfehlungslink",
   "ReferralLink.copy": "Link kopieren",
   "ReferralLink.copied": "Link kopiert",
+  "GroupPurchases.title": "Einmalkäufe",
+  "GroupPurchases.description": "Du zahlst jeweils nur einmal. Danach wird nichts mehr abgebucht.",
+  "GroupPurchases.bought": "Das hat <group>{group}</group> gekauft.",
+  "GroupPurchases.boughtMember":
+    "Das hat <group>{group}</group> gekauft. Nur der Inhaber der Gruppe kann etwas kaufen.",
+  "GroupPurchases.buy": "Kaufen",
+  "GroupPurchases.buyLabel": "{product} kaufen (öffnet Stripe)",
+  "GroupPurchases.total": "Stripe zeigt dir den Gesamtbetrag, bevor du bezahlst.",
+  "GroupPurchases.history": "Bisherige Käufe",
+  "GroupPurchases.confirming":
+    "Wenn du bezahlt hast, erscheint dein Kauf hier, sobald Stripe die Zahlung bestätigt. Das kann einige Tage dauern. Prüfe vor einer erneuten Zahlung deine Kaufhistorie.",
+  "GroupPurchases.checkHistory": "Sieh dir die letzten Käufe von „{group}“ an.",
+  "PurchaseList.credits": "Guthabenpaket",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Erstattet am {date}",
+  "PlanOffer.heading": "{name}, einmal bezahlt",
+  "PlanOffer.covers": {
+    "one":
+      "Alles aus dem Abo, für die ganze Gruppe, bis zu {count} Mitglied. Einmal zahlen, ohne Verlängerung.",
+    "other":
+      "Alles aus dem Abo, für die ganze Gruppe, bis zu {count} Mitglieder. Einmal zahlen, ohne Verlängerung.",
+  },
+  "PlanOffer.coversNoCap":
+    "Alles aus dem Abo, für die ganze Gruppe. Einmal zahlen, ohne Verlängerung.",
+  "PlanOffer.until": "{now} bis {date} (UTC), danach {price}.",
+  "PlanOffer.onSaleUntil": "{now} bis {date} (UTC).",
+  "PlanOffer.subscribed":
+    "Wenn du das kaufst, endet dein Abo zum Ende des laufenden Zeitraums und wird nicht erneut abgebucht.",
+  "PlanOffer.subscribedUntil":
+    "Wenn du das kaufst, endet dein Abo am {date} und wird nicht erneut abgebucht.",
+  "PlanOffer.alreadyCancelled":
+    "Dein Abo ist bereits gekündigt und endet am {date}. Es wird nicht erneut abgebucht.",
+  "PlanOffer.pastDue":
+    "Wenn du das kaufst, endet dein Abo am {date} und verlängert sich nicht. Bis dahin kann Stripe noch versuchen, die fehlgeschlagene Zahlung einzuziehen.",
+  "PlanOffer.confirming":
+    "Wenn du bezahlt hast, aktualisiert sich diese Seite von selbst, sobald Stripe die Zahlung bestätigt. Das kann einige Tage dauern, also bezahle nicht noch einmal.",
+  "PlanOffer.done": "Zahlung bestätigt",
+  "PlanOffer.doneText": "„{group}“ hat jetzt den Tarif {plan}.",
+  "PlanOffer.buy": "{product} kaufen",
+  "OwnedPlan.text": "Einmal bezahlt, ohne Verlängerung.",
+  "OwnedPlan.ending": "Dein Abo endet am {date} und wird nicht erneut abgebucht.",
+  "OwnedPlan.cancel": "Du hast {plan} bereits gekauft, durch eine Kündigung verlierst du nichts.",
+  "PurchaseList.quantity": "Anzahl: {count}",
+  "PurchaseList.limit": {
+    "one": "Nur der neueste Kauf wird angezeigt.",
+    "other": "Nur die neuesten {count} Käufe werden angezeigt.",
+  },
   "HomeView.opening": "App wird geöffnet …",
   "GroupBillingView.trialStarted": {
     "one": "Deine {count}-tägige Testphase für {plan} hat begonnen",
@@ -942,6 +1006,7 @@ export default {
   "OnboardingCard.goTo": "{place} öffnen",
   "OnboardingCard.goToHighlighted": "Hervorgehobenes Element öffnen",
   "OnboardingCard.title": "Los geht’s",
+  "OnboardingCard.firstSteps": "Erste Schritte",
   "OnboardingCard.tourOffer": "Neu hier? Mach eine kurze Tour.",
   "OnboardingCard.tourStart": "Tour starten",
   "OnboardingCard.tourSkip": "Tour überspringen",
@@ -1057,9 +1122,9 @@ export default {
     "Ein Token öffnet dieses Konto von außerhalb des Browsers. Füge zuerst eine Anmeldemethode hinzu.",
   "GuestProfile.uploadTitle": "Zum Importieren brauchst du eine Anmeldemethode",
   "GuestProfile.uploadText": "Füge deinem Konto zuerst eine hinzu und importiere dann die Datei.",
-  "GuestProfile.billingTitle": "Für bezahlte Tarife brauchst du eine Anmeldemethode",
+  "GuestProfile.billingTitle": "Zum Bezahlen brauchst du eine Anmeldemethode",
   "GuestProfile.billingText":
-    "Tarife werden einem Konto berechnet, bei dem du dich jederzeit wieder anmelden kannst. Füge zuerst eine Anmeldemethode hinzu.",
+    "Zahlungen gehören zu einem Konto, bei dem du dich jederzeit wieder anmelden kannst. Füge zuerst eine Anmeldemethode hinzu.",
   "GuestProfile.telegramTitle": "Für Telegram brauchst du eine Anmeldemethode",
   "GuestProfile.telegramText":
     "Ein verknüpfter Chat handelt von außerhalb des Browsers in deinem Namen. Füge zuerst eine Anmeldemethode hinzu.",
@@ -1086,6 +1151,8 @@ export default {
   "GuestScreens.offText": "Ohne Konto ausprobieren geht hier nicht.",
   "GuestScreens.terms":
     "Wenn du fortfährst, stimmst du den <terms>Nutzungsbedingungen</terms> und der <privacy>Datenschutzerklärung</privacy> zu.",
+  "GuestScreens.privacyOnly":
+    "Wie deine Daten verwendet werden, steht in der <privacy>Datenschutzerklärung</privacy>.",
   "GuestScreens.tryNow": "Jetzt ausprobieren",
   "GuestScreens.tryLine":
     "Kein Konto nötig. Füge später eine Anmeldemethode hinzu, um deine Arbeit zu behalten.",
@@ -1094,8 +1161,8 @@ export default {
   "GuestScreens.tryFromSignIn": "Du bekommst ein neues, leeres Konto in diesem Browser.",
   "GuestScreens.tryFromSignInDemo":
     "Du bekommst ein neues Konto mit Beispieldaten zum Ausprobieren.",
-  "GuestScreens.demoWipe":
-    "Du nutzt ein Gastkonto in einer öffentlichen Demo. Hier wird jede Nacht um {time} alles zurückgesetzt, auch mit Anmeldemethode. Füge trotzdem eine hinzu, um zu sehen, wie das Behalten eines Kontos funktioniert.",
+  "GuestScreens.demoWipe": "Öffentliche Demo, wird täglich um {time} gelöscht.",
+  "GuestScreens.createRealAccount": "Echtes Konto erstellen",
   "GuestScreens.banner":
     "Dieses Konto gibt es nur in diesem Browser. Werden die Browserdaten gelöscht, ist es weg. Füge eine Anmeldemethode hinzu, um es zu behalten.",
   "GuestScreens.hide": "Diese Meldung ausblenden",
@@ -1253,6 +1320,8 @@ export default {
   "NoGroup.title": "Diese Gruppe gibt es nicht.",
   "NoGroup.back": "Zurück zu den Gruppen",
   "NoteAttachments.title": "Dateien",
+  "NoteAttachments.retry": "Erneut versuchen",
+  "NoteAttachments.loading": "Wird geladen …",
   "NoteAttachments.count": "{count} von {max}",
   "NoteAttachments.attach": "Dateien anhängen",
   "NoteAttachments.empty": "Zieh Bilder oder PDFs hierher oder wähle Dateien aus.",
@@ -2406,9 +2475,12 @@ export default {
   "ApprovalPage.openCredentials": "App-Zugangsdaten öffnen",
   "ApprovalPage.openProduct": "{product} öffnen",
   "AuthScreen.demoNote":
-    "Das ist eine öffentliche Demo, die jede Nacht zurückgesetzt wird. Neue Konten bekommen Beispieldaten zum Ausprobieren. Auch der Adminbereich der Demo ist öffentlich: Bis zum nächtlichen Zurücksetzen sehen andere Besucher deine E-Mail-Adresse und deine IP-Adresse.",
-  "AuthScreen.demoGuestNote":
-    "Das ist eine öffentliche Demo, die jede Nacht zurückgesetzt wird. Jedes neue Konto, ob Gast oder nicht, bekommt Beispieldaten zum Ausprobieren. Auch der Adminbereich der Demo ist öffentlich: Bis zum nächtlichen Zurücksetzen sehen andere Besucher deine E-Mail-Adresse und deine IP-Adresse.",
+    "Diese öffentliche Demo wird täglich gelöscht. Andere sehen deine E-Mail-Adresse.",
+  "AuthScreen.demoMore": "Mehr über die Demo",
+  "AuthScreen.demoDetails":
+    "Neue Konten bekommen Beispieldaten zum Ausprobieren. Auch der Adminbereich der Demo ist öffentlich: Bis zur nächsten Löschung sehen andere Besucher deine E-Mail-Adresse und deine IP-Adresse.",
+  "AuthScreen.demoGuestDetails":
+    "Jedes neue Konto, ob Gast oder nicht, bekommt Beispieldaten zum Ausprobieren. Auch der Adminbereich der Demo ist öffentlich: Bis zur nächsten Löschung sehen andere Besucher deine E-Mail-Adresse und deine IP-Adresse.",
   "AuthScreen.tryFirst":
     "Probier die App erst aus oder registriere dich mit deiner E-Mail-Adresse.",
   "AuthScreen.invitedTitle": "Du bist in eine Gruppe eingeladen",
@@ -2546,7 +2618,8 @@ export default {
   "Benchmark.stepSave": "Auf diesem Gerät speichern",
   "Benchmark.stepStartOffline": "Offline aus der gespeicherten Kopie starten",
   "Benchmark.stepFirstNotes": "Erste Notizen anzeigen",
-  "Benchmark.stepScroll": "Liste scrollen",
+  "Benchmark.stepSteadyScroll": "Mit 3.000 px/s scrollen",
+  "Benchmark.stepScroll": "In 2 s durch die gesamte Liste scrollen",
   "Benchmark.stepSearch": "Auf diesem Gerät suchen",
   "Benchmark.stepFilter": "Liste filtern",
   "Benchmark.stepMemory": "Speicher der Seite",
@@ -2555,6 +2628,7 @@ export default {
   "Benchmark.budgetDownload": "Budget: unter 10 s über 4G",
   "Benchmark.budgetSecond": "Budget: unter 1 s",
   "Benchmark.budgetScroll": "Budget: unter 5 % verlorene Frames",
+  "Benchmark.stressTest": "Stresstest · Kein Budget",
   "Benchmark.budgetFast": "Budget: unter 100 ms",
   "Benchmark.noBudget": "Kein Budget",
   "Benchmark.within": "Im Budget",

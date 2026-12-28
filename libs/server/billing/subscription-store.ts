@@ -125,6 +125,13 @@ export async function storeSubscription(
     before.providerSubscriptionId !== subscription.id &&
     PAYING_STATUSES.includes(before.status) && !before.handedOver
   ) {
+    // A different checkout can have paid earlier too. Only a known cancellation distinguishes
+    // a late payment for a subscription this holder has already replaced.
+    const replaced = await sql`
+      SELECT 1 FROM billing_replaced_subscriptions
+      WHERE ${key} = ${holder.id} AND provider_subscription_id = ${subscription.id}
+    `
+    if (replaced.length > 0) return "stale"
     await recordDuplicateSubscription(sql, holder, subscription)
     return "canceling"
   }
@@ -229,6 +236,16 @@ export async function storeSubscription(
     // On a price no plan maps to, a resend may still apply it once the price is in the settings.
     if (unknownPrice && !handedOver) return "stale"
     return await refusalOf(sql, subscription)
+  }
+  if (
+    before?.status === SubscriptionStatus.Canceled &&
+    before.providerSubscriptionId !== subscription.id
+  ) {
+    await sql`
+      INSERT INTO billing_replaced_subscriptions (${key}, provider_subscription_id)
+      VALUES (${holder.id}, ${before.providerSubscriptionId})
+      ON CONFLICT DO NOTHING
+    `
   }
   return { before, planId, period }
 }

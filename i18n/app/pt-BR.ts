@@ -376,6 +376,24 @@ export default {
     "other":
       "Todo grupo novo começa no plano gratuito, que aceita até {count} notas. Este arquivo tem {notes}.",
   },
+  "GroupImport.planMembers": {
+    "one":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} membro. Este arquivo tem mais.",
+    "many":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} de membros. Este arquivo tem mais.",
+    "other":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} membros. Este arquivo tem mais.",
+  },
+  "GroupImport.planFiles": {
+    "one":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} arquivo. Este arquivo tem mais.",
+    "many":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} de arquivos. Este arquivo tem mais.",
+    "other":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} arquivos. Este arquivo tem mais.",
+  },
+  "GroupImport.planStorage":
+    "Todo grupo novo começa no plano gratuito, que aceita até {size} MB de arquivos. Este arquivo tem mais.",
   "GroupImport.failed": "A importação parou e nada foi salvo. Tente de novo.",
   "GroupImport.name": "Nome",
   "GroupImport.importing": "Importando…",
@@ -648,6 +666,8 @@ export default {
   "GroupPicker.sheetHeading": "Grupo",
   "GroupTransfer.explanation":
     "A pessoa passa a ser a dona do grupo, e você vira administrador. Só o dono pode excluir o grupo, gerenciar o plano ou transferi-lo de novo. Antes de excluir sua conta, transfira todos os grupos que você divide com outras pessoas.",
+  "GroupTransfer.subscription":
+    "Sua assinatura termina no fim do período de cobrança atual, e o novo dono escolhe um plano.",
   "GroupTransfer.newOwner": "Novo dono",
   "GroupTransfer.typeName": "Digite “{name}” para confirmar",
   "GroupTransfer.password": "Sua senha",
@@ -797,7 +817,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "O cartão que o Stripe cobra por este plano.",
   "GroupBillingPanel.changeCard": "Trocar cartão",
   "GroupBillingPanel.invoices": "Faturas",
-  "GroupBillingPanel.invoicesText": "Todas as faturas e recibos, para ver ou baixar.",
+  "GroupBillingPanel.invoicesText": "Faturas e recibos do plano, para ver ou baixar.",
   "GroupBillingPanel.viewInvoices": "Ver faturas",
   "GroupBillingPanel.cancelTitle": "Cancelar o {plan}",
   "GroupBillingPanel.cancelFree": "Se você cancelar antes de {date}, não será cobrado.",
@@ -869,6 +889,56 @@ export default {
   "ReferralLink.label": "Seu link de indicação",
   "ReferralLink.copy": "Copiar link",
   "ReferralLink.copied": "Link copiado",
+  "GroupPurchases.title": "Compras avulsas",
+  "GroupPurchases.description": "Cada uma é um pagamento único, sem nenhuma cobrança depois.",
+  "GroupPurchases.bought": "O que <group>{group}</group> já comprou.",
+  "GroupPurchases.boughtMember":
+    "O que <group>{group}</group> já comprou. Só o dono do grupo pode comprar.",
+  "GroupPurchases.buy": "Comprar",
+  "GroupPurchases.buyLabel": "Comprar {product} (abre o Stripe)",
+  "GroupPurchases.total": "O Stripe mostra o total antes de você pagar.",
+  "GroupPurchases.history": "Histórico de compras",
+  "GroupPurchases.confirming":
+    "Se você pagou, sua compra aparecerá aqui assim que o Stripe confirmar o pagamento. Isso pode levar alguns dias. Confira seu histórico de compras antes de pagar de novo.",
+  "GroupPurchases.checkHistory": "Confira as compras mais recentes de “{group}”.",
+  "PurchaseList.credits": "Pacote de créditos",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Reembolsado em {date}",
+  "PlanOffer.heading": "{name}, pago uma vez",
+  "PlanOffer.covers": {
+    "one":
+      "Tudo o que há na assinatura, para o grupo todo, até {count} membro. Pague uma vez, sem renovação.",
+    "many":
+      "Tudo o que há na assinatura, para o grupo todo, até {count} de membros. Pague uma vez, sem renovação.",
+    "other":
+      "Tudo o que há na assinatura, para o grupo todo, até {count} membros. Pague uma vez, sem renovação.",
+  },
+  "PlanOffer.coversNoCap":
+    "Tudo o que há na assinatura, para o grupo todo. Pague uma vez, sem renovação.",
+  "PlanOffer.until": "{now} até {date} (UTC); depois, {price}.",
+  "PlanOffer.onSaleUntil": "{now} até {date} (UTC).",
+  "PlanOffer.subscribed":
+    "Se você comprar, sua assinatura termina no fim do período atual e não é cobrada de novo.",
+  "PlanOffer.subscribedUntil":
+    "Se você comprar, sua assinatura termina em {date} e não é cobrada de novo.",
+  "PlanOffer.alreadyCancelled":
+    "Sua assinatura já foi cancelada e termina em {date}. Ela não é cobrada de novo.",
+  "PlanOffer.pastDue":
+    "Se você comprar, sua assinatura termina em {date} e não se renova. Até lá, a Stripe ainda pode tentar cobrar o pagamento que falhou.",
+  "PlanOffer.confirming":
+    "Se você pagou, esta página se atualiza sozinha quando a Stripe confirmar o pagamento. Isso pode levar alguns dias, então não pague de novo.",
+  "PlanOffer.done": "Pagamento confirmado",
+  "PlanOffer.doneText": "“{group}” agora tem o plano {plan}.",
+  "PlanOffer.buy": "Comprar {product}",
+  "OwnedPlan.text": "Pago uma única vez, sem renovação.",
+  "OwnedPlan.ending": "Sua assinatura termina em {date} e não é cobrada de novo.",
+  "OwnedPlan.cancel": "Você já comprou o {plan}, então não perde nada ao cancelar.",
+  "PurchaseList.quantity": "Quantidade: {count}",
+  "PurchaseList.limit": {
+    "one": "Só {count} compra aparece aqui, a mais recente.",
+    "many": "Só os {count} de compras mais recentes aparecem aqui.",
+    "other": "Só as {count} compras mais recentes aparecem aqui.",
+  },
   "HomeView.opening": "Abrindo o app…",
   "GroupBillingView.trialStarted": {
     "one": "Seu teste do {plan} de {count} dia começou",
@@ -966,6 +1036,7 @@ export default {
   "OnboardingCard.goTo": "Ir para {place}",
   "OnboardingCard.goToHighlighted": "Ir para o item destacado",
   "OnboardingCard.title": "Primeiros passos",
+  "OnboardingCard.firstSteps": "Primeiros passos",
   "OnboardingCard.tourOffer": "Chegou agora? Faça um tour rápido.",
   "OnboardingCard.tourStart": "Fazer o tour",
   "OnboardingCard.tourSkip": "Pular o tour",
@@ -1085,9 +1156,9 @@ export default {
     "Um token abre esta conta fora do navegador. Adicione uma forma de entrar primeiro.",
   "GuestProfile.uploadTitle": "Para importar, adicione uma forma de entrar",
   "GuestProfile.uploadText": "Adicione uma à sua conta e depois importe o arquivo.",
-  "GuestProfile.billingTitle": "Para assinar um plano pago, adicione uma forma de entrar",
+  "GuestProfile.billingTitle": "Para pagar, adicione uma forma de entrar",
   "GuestProfile.billingText":
-    "Os planos são cobrados de uma conta em que você sempre consiga entrar de novo. Adicione uma forma de entrar primeiro.",
+    "Os pagamentos ficam ligados a uma conta em que você sempre consiga entrar de novo. Adicione uma forma de entrar primeiro.",
   "GuestProfile.telegramTitle": "Para usar o Telegram, adicione uma forma de entrar",
   "GuestProfile.telegramText":
     "Um chat vinculado age em seu nome fora do navegador. Adicione uma forma de entrar primeiro.",
@@ -1113,6 +1184,8 @@ export default {
   "GuestScreens.offText": "Aqui não dá para experimentar o app sem conta.",
   "GuestScreens.terms":
     "Ao continuar, você aceita os <terms>termos de uso</terms> e o <privacy>aviso de privacidade</privacy>.",
+  "GuestScreens.privacyOnly":
+    "Leia o <privacy>aviso de privacidade</privacy> para saber como seus dados são usados.",
   "GuestScreens.tryNow": "Experimentar agora",
   "GuestScreens.tryLine":
     "Não precisa de conta. Depois, adicione uma forma de entrar para não perder o que fez.",
@@ -1121,8 +1194,8 @@ export default {
   "GuestScreens.tryFromSignIn": "Você recebe uma conta nova e vazia neste navegador.",
   "GuestScreens.tryFromSignInDemo":
     "Você recebe uma conta nova com dados de exemplo para explorar.",
-  "GuestScreens.demoWipe":
-    "Você está usando uma conta de visitante em uma demonstração pública. Tudo aqui é apagado toda noite às {time}, mesmo com uma forma de entrar. Adicione uma assim mesmo para ver como funciona manter a conta.",
+  "GuestScreens.demoWipe": "Demo pública, apagada todo dia às {time}.",
+  "GuestScreens.createRealAccount": "Crie sua conta de verdade",
   "GuestScreens.banner":
     "Esta conta só existe neste navegador. Se os dados do navegador forem apagados, ela some. Adicione uma forma de entrar para não perdê-la.",
   "GuestScreens.hide": "Ocultar esta mensagem",
@@ -1282,6 +1355,8 @@ export default {
   "NoGroup.title": "Este grupo não existe.",
   "NoGroup.back": "Voltar para os grupos",
   "NoteAttachments.title": "Anexos",
+  "NoteAttachments.retry": "Tentar de novo",
+  "NoteAttachments.loading": "Carregando…",
   "NoteAttachments.count": "{count} de {max}",
   "NoteAttachments.attach": "Anexar arquivos",
   "NoteAttachments.empty": "Arraste imagens ou PDFs para cá, ou escolha os arquivos.",
@@ -2438,9 +2513,12 @@ export default {
   "ApprovalPage.openCredentials": "Abrir credenciais de apps",
   "ApprovalPage.openProduct": "Abrir {product}",
   "AuthScreen.demoNote":
-    "Esta é uma demonstração pública, apagada toda noite. Contas novas já vêm com dados de exemplo para explorar. O painel de administração da demonstração também é público, então até a limpeza da noite outros visitantes podem ver seu e-mail e seu endereço IP.",
-  "AuthScreen.demoGuestNote":
-    "Esta é uma demonstração pública, apagada toda noite. Toda conta nova, de visitante ou não, já vem com dados de exemplo para explorar. O painel de administração da demonstração também é público, então até a limpeza da noite outros visitantes podem ver seu e-mail e seu endereço IP.",
+    "Esta demo pública é apagada todo dia, e outros visitantes podem ver seu e-mail.",
+  "AuthScreen.demoMore": "Mais sobre a demo",
+  "AuthScreen.demoDetails":
+    "Contas novas já vêm com dados de exemplo para explorar. O painel de administração da demo também é público, então até a próxima limpeza outros visitantes podem ver seu e-mail e seu endereço IP.",
+  "AuthScreen.demoGuestDetails":
+    "Toda conta nova, de visitante ou não, já vem com dados de exemplo para explorar. O painel de administração da demo também é público, então até a próxima limpeza outros visitantes podem ver seu e-mail e seu endereço IP.",
   "AuthScreen.tryFirst": "Experimente o app primeiro ou crie uma conta com seu e-mail.",
   "AuthScreen.invitedTitle": "Você foi convidado para um grupo",
   "AuthScreen.invitedSignIn": "Entre para ver o convite e participar.",
@@ -2576,7 +2654,8 @@ export default {
   "Benchmark.stepSave": "Salvar neste dispositivo",
   "Benchmark.stepStartOffline": "Abrir offline a partir da cópia salva",
   "Benchmark.stepFirstNotes": "Mostrar as primeiras notas",
-  "Benchmark.stepScroll": "Rolar a lista",
+  "Benchmark.stepSteadyScroll": "Rolar a 3.000 px/s",
+  "Benchmark.stepScroll": "Percorrer toda a lista em 2 s",
   "Benchmark.stepSearch": "Buscar neste dispositivo",
   "Benchmark.stepFilter": "Filtrar a lista",
   "Benchmark.stepMemory": "Memória usada pela página",
@@ -2585,6 +2664,7 @@ export default {
   "Benchmark.budgetDownload": "Orçamento: menos de 10 s no 4G",
   "Benchmark.budgetSecond": "Orçamento: menos de 1 s",
   "Benchmark.budgetScroll": "Orçamento: menos de 5% de quadros perdidos",
+  "Benchmark.stressTest": "Teste de estresse · Sem meta de desempenho",
   "Benchmark.budgetFast": "Orçamento: menos de 100 ms",
   "Benchmark.noBudget": "Sem orçamento",
   "Benchmark.within": "Dentro do orçamento",

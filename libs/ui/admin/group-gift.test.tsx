@@ -12,14 +12,9 @@ import { act } from "preact/test-utils"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { createFormatters } from "@spy4x/time/format"
-import {
-  type AdminBillingGift,
-  BillingStatus,
-  type Plan,
-  PLANS,
-  PlanSubject,
-} from "@domain/billing"
+import { type AdminBillingGift, BillingStatus, type Plan, PlanSubject } from "@domain/billing"
 import { type AdminGroupDetail, type AdminGroupMember, GroupRole } from "@domain/groups"
+import { TEST_PLANS, TEST_PRO_PLAN } from "../../domain/billing/test-plans.ts"
 import { UserRole } from "@domain/identity"
 import { AdminGroupScreen, type AdminGroupScreenProps } from "./groups-detail.tsx"
 import { ADMIN_PSEUDO, englishLeft, ZONE_LABEL } from "../shell/i18n-testing.ts"
@@ -125,12 +120,14 @@ const detail: AdminGroupDetail = {
     memberCount: 1,
     noteCount: 0,
     planId: `free`,
+    planOwned: false,
     createdAt: `2026-10-01T10:00:00.000Z`,
     lastActivityAt: null,
     deletedAt: null,
   },
   counts: { notes: 0, deletedNotes: 0, tags: 0, pendingInvitations: 0, files: 0, fileBytes: 0 },
   billing: null,
+  purchases: [],
   referrals: { referredBy: null, referrals: [] },
   members: [owner],
   invitations: [],
@@ -179,6 +176,7 @@ function props(calls: unknown[][], extra: Partial<AdminGroupScreenProps> = {}) {
     onAction: (action) => void calls.push([`action`, action]),
     gift: null,
     demoAdmin: false,
+    plans: TEST_PLANS,
     ...extra,
   } satisfies AdminGroupScreenProps
 }
@@ -210,7 +208,7 @@ describe(`the gift on the admin group page`, () => {
   })
 
   it(`keeps the group's plan badge when a gift plan left the group catalog`, async () => {
-    for (const plans of [[], [{ ...PLANS[1], subject: PlanSubject.User }]]) {
+    for (const plans of [[], [{ ...TEST_PRO_PLAN, subject: PlanSubject.User }]]) {
       await mount(<AdminGroupScreen {...props([], { gift, plans })} />)
       expect(find(`[data-e2e=admin-group-card]`).textContent).toContain(`Free plan`)
       expect(has(FACT)).toBe(true)
@@ -223,6 +221,22 @@ describe(`the gift on the admin group page`, () => {
     expect(has(FACT)).toBe(false)
     expect(has(GIVE)).toBe(false)
     expect(has(END)).toBe(false)
+  })
+
+  it(`marks a plan bought with one payment and offers no gift over it`, async () => {
+    const owned = { ...detail, group: { ...detail.group, planId: `pro`, planOwned: true } }
+    await mount(<AdminGroupScreen {...props([], { detail: owned })} />)
+    expect(find(`[data-e2e=admin-group-card]`).textContent).toContain(`Pro plan`)
+    expect(find(`[data-e2e=admin-group-owned]`).textContent).toBe(`Bought with one payment`)
+    expect(has(GIVE)).toBe(false)
+    // A gift given before the purchase can still be ended, and does not rename the plan.
+    await mount(
+      <AdminGroupScreen
+        {...props([], { detail: owned, gift: { ...gift, planId: `team` }, plans: TEST_PLANS })}
+      />,
+    )
+    expect(find(`[data-e2e=admin-group-card]`).textContent).toContain(`Pro plan`)
+    expect(has(END)).toBe(true)
   })
 
   it(`offers no gift to a viewer or an operator: only a supervisor may give one`, async () => {
@@ -255,7 +269,7 @@ describe(`the gift on the admin group page`, () => {
   })
 
   it(`offers no gift when the only paid plan is for a person`, async () => {
-    const plans = [{ ...PLANS[1], subject: PlanSubject.User }]
+    const plans = [{ ...TEST_PRO_PLAN, subject: PlanSubject.User }]
     await mount(<AdminGroupScreen {...props([], { plans })} />)
     expect(has(GIVE)).toBe(false)
   })
@@ -361,11 +375,11 @@ describe(`the gift dialogs`, () => {
   })
 
   it(`asks which paid plan to give when the catalog has several, and sends the picked one`, async () => {
-    const team: Plan = { ...PLANS.find((plan) => plan.id === `pro`)!, id: `team`, name: `Team` }
+    const team: Plan = { ...TEST_PRO_PLAN, id: `team`, name: `Team` }
     const calls: unknown[][] = []
     await mount(
       <AdminGroupScreen
-        {...props(calls, { dialog: { kind: `gift` }, plans: [...PLANS, team] })}
+        {...props(calls, { dialog: { kind: `gift` }, plans: [...TEST_PLANS, team] })}
       />,
     )
     const choices = [...document.querySelectorAll(`[data-e2e=admin-group-gift-plan] input`)]

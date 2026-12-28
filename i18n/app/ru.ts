@@ -407,6 +407,28 @@ export default {
     "other":
       "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} заметки. В файле — {notes}.",
   },
+  "GroupImport.planMembers": {
+    "one":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} участника. В файле — больше.",
+    "few":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} участников. В файле — больше.",
+    "many":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} участников. В файле — больше.",
+    "other":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} участника. В файле — больше.",
+  },
+  "GroupImport.planFiles": {
+    "one":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} файла. В файле — больше.",
+    "few":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} файлов. В файле — больше.",
+    "many":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} файлов. В файле — больше.",
+    "other":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} файла. В файле — больше.",
+  },
+  "GroupImport.planStorage":
+    "Новая группа начинает с бесплатного тарифа, а в нём не больше {size} МБ файлов. В файле — больше.",
   "GroupImport.failed": "Импорт прервался, ничего не сохранено. Попробуйте ещё раз.",
   "GroupImport.name": "Название",
   "GroupImport.importing": "Импортируем…",
@@ -699,6 +721,8 @@ export default {
   "GroupPicker.sheetHeading": "Группа",
   "GroupTransfer.explanation":
     "Участник станет владельцем, а вы — администратором. Только владелец может удалить группу, управлять её тарифом или снова передать её. Чтобы удалить свой аккаунт, сначала передайте все группы, которыми пользуетесь вместе с другими.",
+  "GroupTransfer.subscription":
+    "Ваша подписка закончится в конце текущего расчётного периода, а новый владелец выберет тариф.",
   "GroupTransfer.newOwner": "Новый владелец",
   "GroupTransfer.typeName": "Чтобы подтвердить, введите «{name}»",
   "GroupTransfer.password": "Ваш пароль",
@@ -857,7 +881,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "Карта, с которой Stripe списывает оплату за тариф.",
   "GroupBillingPanel.changeCard": "Сменить карту",
   "GroupBillingPanel.invoices": "Счета",
-  "GroupBillingPanel.invoicesText": "Все счета и чеки — посмотреть или скачать.",
+  "GroupBillingPanel.invoicesText": "Счета и чеки за тариф — посмотреть или скачать.",
   "GroupBillingPanel.viewInvoices": "Открыть счета",
   "GroupBillingPanel.cancelTitle": "Отменить {plan}",
   "GroupBillingPanel.cancelFree": "Если отмените до {date}, деньги не спишутся.",
@@ -936,6 +960,59 @@ export default {
   "ReferralLink.label": "Ваша реферальная ссылка",
   "ReferralLink.copy": "Скопировать ссылку",
   "ReferralLink.copied": "Ссылка скопирована",
+  "GroupPurchases.title": "Разовые покупки",
+  "GroupPurchases.description": "Вы платите один раз, и больше деньги не списываются.",
+  "GroupPurchases.bought": "Покупки группы <group>{group}</group>.",
+  "GroupPurchases.boughtMember":
+    "Покупки группы <group>{group}</group>. Покупать может только владелец группы.",
+  "GroupPurchases.buy": "Купить",
+  "GroupPurchases.buyLabel": "Купить: {product} (откроется Stripe)",
+  "GroupPurchases.total": "Stripe покажет итоговую сумму до оплаты.",
+  "GroupPurchases.history": "История покупок",
+  "GroupPurchases.confirming":
+    "Если вы заплатили, покупка появится здесь, когда Stripe подтвердит платёж. Это может занять несколько дней. Прежде чем платить снова, проверьте историю покупок.",
+  "GroupPurchases.checkHistory": "Проверьте последние покупки группы «{group}».",
+  "PurchaseList.credits": "Пакет кредитов",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Возвращено {date}",
+  "PlanOffer.heading": "{name}: один платёж",
+  "PlanOffer.covers": {
+    "one":
+      "Всё, что есть в подписке, для всей группы, до {count} участника. Заплатите один раз, продление не нужно.",
+    "few":
+      "Всё, что есть в подписке, для всей группы, до {count} участников. Заплатите один раз, продление не нужно.",
+    "many":
+      "Всё, что есть в подписке, для всей группы, до {count} участников. Заплатите один раз, продление не нужно.",
+    "other":
+      "Всё, что есть в подписке, для всей группы, до {count} участника. Заплатите один раз, продление не нужно.",
+  },
+  "PlanOffer.coversNoCap":
+    "Всё, что есть в подписке, для всей группы. Заплатите один раз, продление не нужно.",
+  "PlanOffer.until": "{now} до {date} (UTC) включительно, затем {price}.",
+  "PlanOffer.onSaleUntil": "{now} до {date} (UTC) включительно.",
+  "PlanOffer.subscribed":
+    "После покупки подписка закончится в конце текущего периода, и деньги по ней больше не спишутся.",
+  "PlanOffer.subscribedUntil":
+    "После покупки подписка закончится {date}, и деньги по ней больше не спишутся.",
+  "PlanOffer.alreadyCancelled":
+    "Подписка уже отменена: она закончится {date}, и деньги по ней больше не спишутся.",
+  "PlanOffer.pastDue":
+    "После покупки подписка закончится {date} и не продлится. До этого Stripe может ещё пытаться списать платёж, который не прошёл.",
+  "PlanOffer.confirming":
+    "Если вы заплатили, страница обновится сама, когда Stripe подтвердит платёж. Это может занять несколько дней, поэтому не платите повторно.",
+  "PlanOffer.done": "Платёж подтверждён",
+  "PlanOffer.doneText": "У группы «{group}» теперь тариф {plan}.",
+  "PlanOffer.buy": "Купить: {product}",
+  "OwnedPlan.text": "Тариф оплачен один раз, продление не нужно.",
+  "OwnedPlan.ending": "Подписка закончится {date}, и деньги больше не спишутся.",
+  "OwnedPlan.cancel": "Тариф {plan} куплен, поэтому отмена подписки ничего у вас не отнимет.",
+  "PurchaseList.quantity": "Количество: {count}",
+  "PurchaseList.limit": {
+    "one": "Показана {count} последняя покупка.",
+    "few": "Показаны {count} последние покупки.",
+    "many": "Показаны {count} последних покупок.",
+    "other": "Показаны {count} последней покупки.",
+  },
   "HomeView.opening": "Открываем приложение…",
   "GroupBillingView.trialStarted": {
     "one": "Начался пробный период {plan} на {count} день",
@@ -1035,6 +1112,7 @@ export default {
   "OnboardingCard.goTo": "Перейти: {place}",
   "OnboardingCard.goToHighlighted": "Перейти к выделенному",
   "OnboardingCard.title": "С чего начать",
+  "OnboardingCard.firstSteps": "Первые шаги",
   "OnboardingCard.tourOffer": "Впервые здесь? Пройдите короткую экскурсию.",
   "OnboardingCard.tourStart": "Начать экскурсию",
   "OnboardingCard.tourSkip": "Пропустить",
@@ -1127,7 +1205,7 @@ export default {
   "PlanRefusalNotice.rolesText":
     "На тарифе этой группы можно понизить роль участника или исключить его, но не повысить.",
   "PlanRefusalNotice.openBilling": "Открыть вкладку «Оплата»",
-  "PlanRefusalNotice.askOwner": "Попросите владельца группы перейти на платный тариф.",
+  "PlanRefusalNotice.askOwner": "Попросите владельца группы сменить тариф.",
   "PlanRefusalNotice.noNotesTitle": "Заметки не входят в тариф группы {group}",
   "PlanRefusalNotice.noNotesTitleUnnamed": "Заметки не входят в тариф этой группы",
   "PlanRefusalNotice.noNotesText": "Чтобы добавлять заметки, выберите тариф.",
@@ -1161,9 +1239,9 @@ export default {
     "Токен открывает доступ к аккаунту не из браузера. Сначала добавьте способ входа.",
   "GuestProfile.uploadTitle": "Для импорта нужен способ входа",
   "GuestProfile.uploadText": "Сначала добавьте способ входа, а потом импортируйте файл.",
-  "GuestProfile.billingTitle": "Для платных тарифов нужен способ входа",
+  "GuestProfile.billingTitle": "Для оплаты нужен способ входа",
   "GuestProfile.billingText":
-    "Тариф привязан к аккаунту, в который всегда можно снова войти. Сначала добавьте способ входа.",
+    "Платежи привязаны к аккаунту, в который всегда можно снова войти. Сначала добавьте способ входа.",
   "GuestProfile.telegramTitle": "Для Telegram нужен способ входа",
   "GuestProfile.telegramText":
     "Привязанный чат действует от вашего имени не из браузера. Сначала добавьте способ входа.",
@@ -1189,6 +1267,8 @@ export default {
   "GuestScreens.offText": "Здесь нельзя попробовать приложение без аккаунта.",
   "GuestScreens.terms":
     "Продолжая, вы соглашаетесь с <terms>условиями использования</terms> и <privacy>политикой конфиденциальности</privacy>.",
+  "GuestScreens.privacyOnly":
+    "О том, как используются ваши данные, читайте в <privacy>политике конфиденциальности</privacy>.",
   "GuestScreens.tryNow": "Попробовать",
   "GuestScreens.tryLine":
     "Аккаунт не нужен. Чтобы не потерять свою работу, позже добавьте способ входа.",
@@ -1197,8 +1277,8 @@ export default {
   "GuestScreens.tryFromSignIn": "В этом браузере появится новый пустой аккаунт.",
   "GuestScreens.tryFromSignInDemo":
     "Вы получите новый аккаунт с демо-данными, чтобы всё попробовать.",
-  "GuestScreens.demoWipe":
-    "Вы в гостевом аккаунте публичного демо. Всё здесь сбрасывается каждую ночь в {time}, даже если добавить способ входа. И всё же добавьте его — посмотрите, как работает сохранение аккаунта.",
+  "GuestScreens.demoWipe": "Открытое демо, очистка каждый день в {time}.",
+  "GuestScreens.createRealAccount": "Создать настоящий аккаунт",
   "GuestScreens.banner":
     "Этот аккаунт хранится только в этом браузере и пропадёт, если очистить данные браузера. Добавьте способ входа, чтобы его сохранить.",
   "GuestScreens.hide": "Скрыть сообщение",
@@ -1361,6 +1441,8 @@ export default {
   "NoGroup.title": "Такой группы нет.",
   "NoGroup.back": "К группам",
   "NoteAttachments.title": "Файлы",
+  "NoteAttachments.retry": "Повторить",
+  "NoteAttachments.loading": "Загрузка…",
   "NoteAttachments.count": "{count} из {max}",
   "NoteAttachments.attach": "Прикрепить файлы",
   "NoteAttachments.empty": "Перетащите сюда изображения или PDF либо выберите файлы.",
@@ -2565,9 +2647,12 @@ export default {
   "ApprovalPage.openCredentials": "Открыть учётные данные приложений",
   "ApprovalPage.openProduct": "Открыть {product}",
   "AuthScreen.demoNote":
-    "Это публичное демо, оно сбрасывается каждую ночь. В новых аккаунтах уже есть демо-данные, чтобы всё посмотреть. Панель администратора демо тоже открыта всем, так что до ночного сброса другие посетители видят ваш e-mail и IP-адрес.",
-  "AuthScreen.demoGuestNote":
-    "Это публичное демо, оно сбрасывается каждую ночь. В каждом новом аккаунте, гостевом или обычном, уже есть демо-данные. Панель администратора демо тоже открыта всем, так что до ночного сброса другие посетители видят ваш e-mail и IP-адрес.",
+    "Это публичное демо очищается каждый день, и другие посетители видят ваш e-mail.",
+  "AuthScreen.demoMore": "Подробнее о демо",
+  "AuthScreen.demoDetails":
+    "В новых аккаунтах уже есть демо-данные, чтобы всё посмотреть. Панель администратора демо тоже открыта всем, так что до следующей очистки другие посетители видят ваш e-mail и IP-адрес.",
+  "AuthScreen.demoGuestDetails":
+    "В каждом новом аккаунте, гостевом или обычном, уже есть демо-данные. Панель администратора демо тоже открыта всем, так что до следующей очистки другие посетители видят ваш e-mail и IP-адрес.",
   "AuthScreen.tryFirst": "Сначала попробуйте приложение или зарегистрируйтесь по почте.",
   "AuthScreen.invitedTitle": "Вас пригласили в группу",
   "AuthScreen.invitedSignIn": "Войдите, чтобы увидеть приглашение и вступить в группу.",
@@ -2705,7 +2790,8 @@ export default {
   "Benchmark.stepSave": "Сохранить на устройство",
   "Benchmark.stepStartOffline": "Открыть офлайн из сохранённой копии",
   "Benchmark.stepFirstNotes": "Показать первые заметки",
-  "Benchmark.stepScroll": "Прокрутить список",
+  "Benchmark.stepSteadyScroll": "Прокрутка со скоростью 3 000 пикс/с",
+  "Benchmark.stepScroll": "Прокрутка всего списка за 2 с",
   "Benchmark.stepSearch": "Поиск на устройстве",
   "Benchmark.stepFilter": "Фильтр списка",
   "Benchmark.stepMemory": "Память страницы",
@@ -2714,6 +2800,7 @@ export default {
   "Benchmark.budgetDownload": "Бюджет: меньше 10 с на 4G",
   "Benchmark.budgetSecond": "Бюджет: меньше 1 с",
   "Benchmark.budgetScroll": "Бюджет: меньше 5% пропущенных кадров",
+  "Benchmark.stressTest": "Стресс-тест · Целевой показатель не задан",
   "Benchmark.budgetFast": "Бюджет: меньше 100 мс",
   "Benchmark.noBudget": "Без бюджета",
   "Benchmark.within": "В бюджете",

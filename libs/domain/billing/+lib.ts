@@ -8,6 +8,8 @@
 
 export * from "./plans.ts"
 export * from "./products.ts"
+export * from "./purchases.ts"
+export * from "./plan-purchases.ts"
 export * from "./subscription.ts"
 export * from "./group-billing.ts"
 export * from "./errors.ts"

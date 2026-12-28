@@ -67,15 +67,24 @@ when:
   - event: cron
     cron: nightly
 
-# No secret reaches these steps, so any agent may take them, including one on a machine shared with
-# other people, which takes only workflows with this label. A label no agent reports would leave the
-# workflow waiting. Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs
-# match general `lane=*` agents, and push/tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
-labels:
-  size: small
-  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+# One row, so the status keeps its name. Its values turn the last line of `labels` into a merge of
+# the event's `route_` anchor.
+matrix:
+  include:
+    - { SELECT: "<<", ROUTE: "*route_" }
 
 variables:
+  # The agent lane of each event. A push to main, a release tag and `now/<slug>` pull requests take
+  # the reserved `now/` lane. Each event needs an anchor, those `when` leaves out too.
+  - &route_push { lane: "now/" }
+  - &route_pull_request { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request_metadata { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request_closed { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_tag { lane: "now/" }
+  - &route_cron { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_release { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_deployment { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_manual { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
   # Markdown that only `check`, Lighthouse and the browser tests read. A pull request that
   # changes only these skips the steps that start the stack (integration, backup-restore,
   # alert-rules, runtimes): they cannot fail over them, and they
@@ -136,13 +145,31 @@ variables:
         - .dockerignore
         - deno.jsonc
         - deno.lock
+        - linked.txt
         - .woodpecker/ci.yml
     - event: pull_request_metadata
       path: *image_paths
     - event: push
       branch: main
 
+# No secret reaches these steps, so any agent may take them, including one on a machine shared with
+# other people, which takes only workflows with this label. A label no agent reports would leave the
+# workflow waiting. Below `variables`, which defines the anchors it names.
+labels:
+  size: small
+  ${SELECT}: ${ROUTE}${CI_PIPELINE_EVENT}
+
 steps:
+  # The audit and Kaniko read the checkout alongside install. Only a linked PR needs this stage.
+  fetch-linked:
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    when:
+      - event: [pull_request, pull_request_metadata]
+        path: [linked.txt]
+    depends_on: []
+    commands:
+      - if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
+
   install:
     # Writes the npm packages into the checkout's node_modules (`"nodeModulesDir": "auto"` in
     # deno.jsonc), once, before the steps that use them start: `check` and the stack's steps run at
@@ -151,9 +178,14 @@ steps:
     # failed install is retried twice, as in the Dockerfiles, so one dropped download does not fail
     # the run; every attempt keeps `--frozen` and stops after five minutes.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    depends_on: []
+    depends_on: &after_links [{ name: fetch-linked, optional: true }]
     commands:
-      - timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+      - |
+          if [ -f linked.txt ]; then
+            sh infra/scripts/linked.sh install
+          else
+            timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+          fi
 
   audit:
     # Fails when a package locked in deno.lock has a known advisory (#495), beside `install`: it
@@ -163,7 +195,7 @@ steps:
     # advisory and on a registry error, so a failure is retried twice, as `install` does: a dropped
     # request passes on a retry, and an advisory fails all three about 40 s later.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    depends_on: []
+    depends_on: *after_links
     commands:
       - deno audit || { sleep 10; deno audit; } || { sleep 30; deno audit; }
 
@@ -348,6 +380,7 @@ steps:
             - media/** # the website serves media/demo/demo.mp4 by byte range
             - deno.jsonc
             - deno.lock
+            - linked.txt
             - package.json
             - tests/runtimes/**
             - .woodpecker/ci.yml
@@ -416,7 +449,7 @@ steps:
     commands:
       - executor --context "$$PWD" --dockerfile apps/api/dockerfile.node --no-push
         --registry-mirror mirror.gcr.io
-    depends_on: []
+    depends_on: *after_links
 
   image-bun:
     # See image-node.
@@ -425,7 +458,7 @@ steps:
     commands:
       - executor --context "$$PWD" --dockerfile apps/api/dockerfile.bun --no-push
         --registry-mirror mirror.gcr.io
-    depends_on: []
+    depends_on: *after_links
 
   image-mpa-node:
     # See image-node.
@@ -434,7 +467,7 @@ steps:
     commands:
       - executor --context "$$PWD" --dockerfile apps/mpa/dockerfile.node --no-push
         --registry-mirror mirror.gcr.io
-    depends_on: []
+    depends_on: *after_links
 
   image-mpa-bun:
     # See image-node.
@@ -443,7 +476,7 @@ steps:
     commands:
       - executor --context "$$PWD" --dockerfile apps/mpa/dockerfile.bun --no-push
         --registry-mirror mirror.gcr.io
-    depends_on: []
+    depends_on: *after_links
 
   image-base:
     # Builds Dockerfile.base, which `deno task deploy` builds on the server (#2138), and pushes it
@@ -458,7 +491,7 @@ steps:
       - executor --context "$$PWD" --dockerfile Dockerfile.base
         --destination registry:5000/base:ci --insecure-registry registry:5000
         --registry-mirror mirror.gcr.io
-    depends_on: []
+    depends_on: *after_links
 
   image-api:
     # Builds apps/api/dockerfile from the base that `image-base` pushed, without pushing.

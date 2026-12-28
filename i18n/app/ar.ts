@@ -429,6 +429,36 @@ export default {
     "other":
       "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لـ{count} ملاحظة كحدّ أقصى. يحتوي هذا الملف على {notes}.",
   },
+  "GroupImport.planMembers": {
+    "zero":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي لا تتسع لأي عضو. يحتوي هذا الملف على أكثر من ذلك.",
+    "one":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لعضو واحد فقط. يحتوي هذا الملف على أكثر من ذلك.",
+    "two":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لعضوين فقط. يحتوي هذا الملف على أكثر من ذلك.",
+    "few":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لـ{count} أعضاء كحدّ أقصى. يحتوي هذا الملف على أكثر من ذلك.",
+    "many":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لـ{count} عضوًا كحدّ أقصى. يحتوي هذا الملف على أكثر من ذلك.",
+    "other":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لـ{count} عضو كحدّ أقصى. يحتوي هذا الملف على أكثر من ذلك.",
+  },
+  "GroupImport.planFiles": {
+    "zero":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي لا تتسع لأي ملف. يحتوي هذا الملف على أكثر من ذلك.",
+    "one":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لملف واحد فقط. يحتوي هذا الملف على أكثر من ذلك.",
+    "two":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لملفين فقط. يحتوي هذا الملف على أكثر من ذلك.",
+    "few":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لـ{count} ملفات كحدّ أقصى. يحتوي هذا الملف على أكثر من ذلك.",
+    "many":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لـ{count} ملفًا كحدّ أقصى. يحتوي هذا الملف على أكثر من ذلك.",
+    "other":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لـ{count} ملف كحدّ أقصى. يحتوي هذا الملف على أكثر من ذلك.",
+  },
+  "GroupImport.planStorage":
+    "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لملفات بحجم {size} ميغابايت كحدّ أقصى. يحتوي هذا الملف على أكثر من ذلك.",
   "GroupImport.failed": "توقّف الاستيراد ولم يُحفظ شيء. حاول مجددًا.",
   "GroupImport.name": "الاسم",
   "GroupImport.importing": "جارٍ الاستيراد…",
@@ -656,8 +686,8 @@ export default {
     "other": "الاستخدام: {uses} من {count} · تنتهي <value>{date}</value> · من <name>{name}</name>",
   },
   "GroupInvitations.actions": "إجراءات دعوة {who}",
-  "GroupInvitations.revoke": "إلغاء",
-  "GroupInvitations.revokeTitle": "إلغاء هذه الدعوة؟",
+  "GroupInvitations.revoke": "سحب الدعوة",
+  "GroupInvitations.revokeTitle": "سحب هذه الدعوة؟",
   "GroupInvitations.revokeConfirmation":
     "سيتوقف رابط <value>{email}</value> عن العمل فورًا. من انضمّ به يبقى في المجموعة.",
   "GroupInvitations.revokeConfirmationLink":
@@ -756,6 +786,8 @@ export default {
   "GroupPicker.sheetHeading": "المجموعة",
   "GroupTransfer.explanation":
     "سيصبح هو المالك وتصبح أنت مسؤولًا. المالك وحده يستطيع حذف المجموعة أو إدارة خطتها أو نقل ملكيتها مجددًا. قبل أن تتمكن من حذف حسابك، انقل ملكية كل مجموعة تشاركها مع آخرين.",
+  "GroupTransfer.subscription":
+    "ينتهي اشتراكك في نهاية فترة الفوترة الحالية، ويختار المالك الجديد خطة.",
   "GroupTransfer.newOwner": "المالك الجديد",
   "GroupTransfer.typeName": "اكتب «{name}» للتأكيد",
   "GroupTransfer.password": "كلمة المرور",
@@ -921,7 +953,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "البطاقة التي تخصم منها Stripe قيمة هذه الخطة.",
   "GroupBillingPanel.changeCard": "تغيير البطاقة",
   "GroupBillingPanel.invoices": "الفواتير",
-  "GroupBillingPanel.invoicesText": "كل الفواتير والإيصالات، للاطلاع عليها أو تنزيلها.",
+  "GroupBillingPanel.invoicesText": "فواتير الخطة وإيصالاتها، للاطلاع عليها أو تنزيلها.",
   "GroupBillingPanel.viewInvoices": "عرض الفواتير",
   "GroupBillingPanel.cancelTitle": "إلغاء خطة {plan}",
   "GroupBillingPanel.cancelFree": "لن تُحاسَب إن ألغيت قبل {date}.",
@@ -1008,6 +1040,57 @@ export default {
   "ReferralLink.label": "رابط الإحالة الخاص بك",
   "ReferralLink.copy": "نسخ الرابط",
   "ReferralLink.copied": "تم نسخ الرابط",
+  "GroupPurchases.title": "مشتريات لمرة واحدة",
+  "GroupPurchases.description": "كل عملية شراء دفعة واحدة، ولا يُخصم منك مبلغ مرة أخرى.",
+  "GroupPurchases.bought": "ما اشترته <group>{group}</group>.",
+  "GroupPurchases.boughtMember":
+    "ما اشترته <group>{group}</group>. لا يستطيع الشراء إلا مالك المجموعة.",
+  "GroupPurchases.buy": "شراء",
+  "GroupPurchases.buyLabel": "شراء {product} (يفتح Stripe)",
+  "GroupPurchases.total": "تعرض Stripe المبلغ الإجمالي قبل أن تدفع.",
+  "GroupPurchases.history": "سجل المشتريات",
+  "GroupPurchases.confirming":
+    "إذا دفعت، فستظهر عملية الشراء هنا بعد أن تؤكد Stripe الدفع. قد يستغرق ذلك بضعة أيام. راجع سجل المشتريات قبل الدفع مرة أخرى.",
+  "GroupPurchases.checkHistory": "راجع أحدث مشتريات «{group}».",
+  "PurchaseList.credits": "حزمة أرصدة",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "استُرد المبلغ في {date}",
+  "PlanOffer.heading": "{name}، بدفعة واحدة",
+  "PlanOffer.covers": {
+    "zero": "كل ما في الاشتراك، للمجموعة كلها، حتى {count} عضو. ادفع مرة واحدة، دون تجديد.",
+    "one": "كل ما في الاشتراك، للمجموعة كلها، حتى عضو واحد. ادفع مرة واحدة، دون تجديد.",
+    "two": "كل ما في الاشتراك، للمجموعة كلها، حتى عضوين. ادفع مرة واحدة، دون تجديد.",
+    "few": "كل ما في الاشتراك، للمجموعة كلها، حتى {count} أعضاء. ادفع مرة واحدة، دون تجديد.",
+    "many": "كل ما في الاشتراك، للمجموعة كلها، حتى {count} عضوًا. ادفع مرة واحدة، دون تجديد.",
+    "other": "كل ما في الاشتراك، للمجموعة كلها، حتى {count} عضو. ادفع مرة واحدة، دون تجديد.",
+  },
+  "PlanOffer.coversNoCap": "كل ما في الاشتراك، للمجموعة كلها. ادفع مرة واحدة، دون تجديد.",
+  "PlanOffer.until": "{now} حتى {date} (UTC)، ثم {price}.",
+  "PlanOffer.onSaleUntil": "{now} حتى {date} (UTC).",
+  "PlanOffer.subscribed":
+    "إذا اشتريت هذا، ينتهي اشتراكك بنهاية الفترة الحالية ولن يُخصم منك مرة أخرى.",
+  "PlanOffer.subscribedUntil": "إذا اشتريت هذا، ينتهي اشتراكك في {date} ولن يُخصم منك مرة أخرى.",
+  "PlanOffer.alreadyCancelled":
+    "اشتراكك ملغى بالفعل وينتهي في {date}. لن يُخصم منك مقابله مرة أخرى.",
+  "PlanOffer.pastDue":
+    "إذا اشتريت هذا، ينتهي اشتراكك في {date} ولا يتجدد. وحتى ذلك الحين قد تحاول Stripe تحصيل الدفعة التي فشلت.",
+  "PlanOffer.confirming":
+    "إذا كنت قد دفعت، فستتحدث هذه الصفحة تلقائيًا بعد أن تؤكد Stripe الدفع. قد يستغرق ذلك بضعة أيام، فلا تدفع مرة أخرى.",
+  "PlanOffer.done": "تم تأكيد الدفع",
+  "PlanOffer.doneText": "أصبحت خطة {plan} مفعّلة الآن للمجموعة «{group}».",
+  "PlanOffer.buy": "شراء {product}",
+  "OwnedPlan.text": "دُفعت مرة واحدة، دون تجديد.",
+  "OwnedPlan.ending": "ينتهي اشتراكك في {date} ولن يُخصم منك مرة أخرى.",
+  "OwnedPlan.cancel": "لقد اشتريت {plan} بالفعل، فلن تخسر شيئًا بالإلغاء.",
+  "PurchaseList.quantity": "الكمية: {count}",
+  "PurchaseList.limit": {
+    "zero": "لا تظهر أي عمليات شراء.",
+    "one": "تظهر أحدث عملية شراء فقط.",
+    "two": "تظهر أحدث عمليتَي شراء فقط.",
+    "few": "تظهر أحدث {count} عمليات شراء فقط.",
+    "many": "تظهر أحدث {count} عملية شراء فقط.",
+    "other": "تظهر أحدث {count} عملية شراء فقط.",
+  },
   "HomeView.opening": "جارٍ فتح التطبيق…",
   "GroupBillingView.trialStarted": {
     "zero": "بدأت فترتك التجريبية لخطة {plan}",
@@ -1100,6 +1183,7 @@ export default {
   "OnboardingCard.goTo": "الانتقال إلى {place}",
   "OnboardingCard.goToHighlighted": "الانتقال إلى العنصر المميّز",
   "OnboardingCard.title": "لنبدأ",
+  "OnboardingCard.firstSteps": "الخطوات الأولى",
   "OnboardingCard.tourOffer": "جديد هنا؟ خذ جولة سريعة.",
   "OnboardingCard.tourStart": "ابدأ الجولة",
   "OnboardingCard.tourSkip": "تخطّي الجولة",
@@ -1221,9 +1305,9 @@ export default {
     "الرمز المميز يفتح هذا الحساب من خارج المتصفح. أضف طريقة تسجيل دخول أولًا.",
   "GuestProfile.uploadTitle": "الاستيراد يحتاج إلى طريقة تسجيل دخول",
   "GuestProfile.uploadText": "أضف طريقة إلى حسابك أولًا، ثم استورد الملف.",
-  "GuestProfile.billingTitle": "الخطط المدفوعة تحتاج إلى طريقة تسجيل دخول",
+  "GuestProfile.billingTitle": "الدفع يحتاج إلى طريقة تسجيل دخول",
   "GuestProfile.billingText":
-    "تُحتسب الخطط على حساب يمكنك دائمًا العودة إليه. أضف طريقة تسجيل دخول أولًا.",
+    "ترتبط المدفوعات بحساب يمكنك دائمًا العودة إليه.أضف طريقة تسجيل دخول أولًا.",
   "GuestProfile.telegramTitle": "Telegram يحتاج إلى طريقة تسجيل دخول",
   "GuestProfile.telegramText":
     "المحادثة المرتبطة تتصرف باسمك من خارج المتصفح. أضف طريقة تسجيل دخول أولًا.",
@@ -1248,14 +1332,15 @@ export default {
   "GuestScreens.offText": "تجربة التطبيق دون حساب غير متاحة هنا.",
   "GuestScreens.terms":
     "بالمتابعة، أنت توافق على <terms>الشروط</terms> و<privacy>إشعار الخصوصية</privacy>.",
+  "GuestScreens.privacyOnly": "اقرأ <privacy>إشعار الخصوصية</privacy> لتعرف كيف تُستخدم بياناتك.",
   "GuestScreens.tryNow": "جرّبه الآن",
   "GuestScreens.tryLine": "لا حاجة إلى حساب. أضف طريقة تسجيل دخول لاحقًا لتحتفظ بعملك.",
   "GuestScreens.noAccount": "ليس لديك حساب بعد؟",
   "GuestScreens.tryWithout": "جرّبه دون حساب",
   "GuestScreens.tryFromSignIn": "ستحصل على حساب جديد فارغ في هذا المتصفح.",
   "GuestScreens.tryFromSignInDemo": "ستحصل على حساب جديد فيه بيانات تجريبية لتستكشفها.",
-  "GuestScreens.demoWipe":
-    "أنت تستخدم حساب ضيف في عرض تجريبي عام. يُعاد ضبط كل شيء هنا كل ليلة عند {time}، حتى لو أضفت طريقة تسجيل دخول. أضفها على أي حال لترى كيف يعمل الاحتفاظ بالحساب.",
+  "GuestScreens.demoWipe": "عرض تجريبي عام، يُمسح كل يوم عند {time}.",
+  "GuestScreens.createRealAccount": "أنشئ حسابك الحقيقي",
   "GuestScreens.banner":
     "هذا الحساب موجود في هذا المتصفح فقط، وإذا مُسحت بيانات المتصفح فسيضيع. أضف طريقة تسجيل دخول لتحتفظ به.",
   "GuestScreens.hide": "إخفاء هذه الرسالة",
@@ -1425,6 +1510,8 @@ export default {
   "NoGroup.title": "هذه المجموعة غير موجودة.",
   "NoGroup.back": "العودة إلى المجموعات",
   "NoteAttachments.title": "المرفقات",
+  "NoteAttachments.retry": "حاول مجددًا",
+  "NoteAttachments.loading": "جارٍ التحميل…",
   "NoteAttachments.count": "{count} من {max}",
   "NoteAttachments.attach": "إرفاق ملفات",
   "NoteAttachments.empty": "أفلت الصور أو ملفات PDF هنا، أو اختر ملفات.",
@@ -2622,9 +2709,12 @@ export default {
   "ApprovalPage.openCredentials": "فتح بيانات اعتماد التطبيقات",
   "ApprovalPage.openProduct": "فتح {product}",
   "AuthScreen.demoNote":
-    "هذا عرض تجريبي عام يُعاد ضبطه كل ليلة. تأتي الحسابات الجديدة ومعها بيانات تجريبية لتستكشفها. لوحة إدارة العرض عامة أيضًا، لذا يستطيع الزوار الآخرون رؤية بريدك الإلكتروني وعنوان IP الخاص بك حتى إعادة الضبط الليلية.",
-  "AuthScreen.demoGuestNote":
-    "هذا عرض تجريبي عام يُعاد ضبطه كل ليلة. كل حساب جديد، ضيفًا كان أم لا، يأتي ومعه بيانات تجريبية لتستكشفها. لوحة إدارة العرض عامة أيضًا، لذا يستطيع الزوار الآخرون رؤية بريدك الإلكتروني وعنوان IP الخاص بك حتى إعادة الضبط الليلية.",
+    "يُمسح هذا العرض التجريبي العام كل يوم، ويستطيع الزوار الآخرون رؤية بريدك الإلكتروني.",
+  "AuthScreen.demoMore": "المزيد عن العرض التجريبي",
+  "AuthScreen.demoDetails":
+    "تأتي الحسابات الجديدة ومعها بيانات تجريبية لتستكشفها. لوحة إدارة العرض عامة أيضًا، لذا يستطيع الزوار الآخرون رؤية بريدك الإلكتروني وعنوان IP الخاص بك حتى المسح التالي.",
+  "AuthScreen.demoGuestDetails":
+    "كل حساب جديد، ضيفًا كان أم لا، يأتي ومعه بيانات تجريبية لتستكشفها. لوحة إدارة العرض عامة أيضًا، لذا يستطيع الزوار الآخرون رؤية بريدك الإلكتروني وعنوان IP الخاص بك حتى المسح التالي.",
   "AuthScreen.tryFirst": "جرّب التطبيق أولًا، أو أنشئ حسابًا ببريدك الإلكتروني.",
   "AuthScreen.invitedTitle": "أنت مدعو إلى مجموعة",
   "AuthScreen.invitedSignIn": "سجّل الدخول لترى الدعوة وتنضم.",
@@ -2765,7 +2855,8 @@ export default {
   "Benchmark.stepSave": "الحفظ على هذا الجهاز",
   "Benchmark.stepStartOffline": "البدء دون اتصال من النسخة المحفوظة",
   "Benchmark.stepFirstNotes": "عرض أولى الملاحظات",
-  "Benchmark.stepScroll": "تمرير القائمة",
+  "Benchmark.stepSteadyScroll": "التمرير بسرعة ٣٬٠٠٠ بكسل في الثانية",
+  "Benchmark.stepScroll": "تمرير القائمة كاملة في ثانيتين",
   "Benchmark.stepSearch": "البحث على هذا الجهاز",
   "Benchmark.stepFilter": "تصفية القائمة",
   "Benchmark.stepMemory": "الذاكرة التي تستخدمها الصفحة",
@@ -2774,6 +2865,7 @@ export default {
   "Benchmark.budgetDownload": "الحد: أقل من 10 ث على 4G",
   "Benchmark.budgetSecond": "الحد: أقل من 1 ث",
   "Benchmark.budgetScroll": "الحد: أقل من 5% من الإطارات المفقودة",
+  "Benchmark.stressTest": "اختبار تحمّل · بلا حد",
   "Benchmark.budgetFast": "الحد: أقل من 100 م‌ث",
   "Benchmark.noBudget": "بلا حد",
   "Benchmark.within": "ضمن الحد",

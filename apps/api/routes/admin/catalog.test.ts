@@ -420,6 +420,48 @@ describe(`operator area: catalog routes`, () => {
     expect(calls.map((call) => call[0])).toEqual([`deleteItem`])
   })
 
+  const colour = { colourId: SIZE }
+  const caption = { alt: { en: `  Blue shirt  ` } }
+  const alt = { en: `Blue shirt` }
+  for (
+    const [name, body, change] of [
+      [`sets only the colour`, colour, colour],
+      [`sets only the alt text`, caption, { alt }],
+      [`clears only the colour`, { colourId: null }, { colourId: null }],
+      [`clears only the alt text`, { alt: {} }, { alt: {} }],
+      [`sets both fields`, { ...colour, ...caption }, { ...colour, alt }],
+      [`clears both fields`, { colourId: null, alt: {} }, { colourId: null, alt: {} }],
+    ] as const
+  ) {
+    it(`photo edit ${name} for the operator`, async () => {
+      const { app, calls } = buildApp()
+      const response = await request(app, `POST`, `/items/${ID}/photos/${PHOTO}`, body)
+      expect(response.status).toBe(200)
+      expect(calls).toStrictEqual([[`updatePhoto`, ID, PHOTO, change, ACTOR]])
+    })
+  }
+
+  for (
+    const [name, body] of [
+      [`no fields`, {}],
+      [`an extra field`, { ...colour, extra: true }],
+      [`a malformed colour id`, { colourId: `blue` }],
+      [`a malformed colour id alongside valid alt text`, { ...caption, colourId: `blue` }],
+      [`an alt array alongside a colour clear`, { alt: [], colourId: null }],
+      [`null alt text`, { alt: null }],
+      [`non-text alt content`, { alt: { en: 1 } }],
+      [`an unsupported language`, { alt: { fr: `Chemise` } }],
+      [`overlong alt text alongside a valid colour`, { ...colour, alt: { en: `x`.repeat(301) } }],
+    ] as const
+  ) {
+    it(`photo edit rejects ${name} without writing`, async () => {
+      const { app, calls } = buildApp()
+      const response = await request(app, `POST`, `/items/${ID}/photos/${PHOTO}`, body)
+      expect(response.status).toBe(400)
+      expect(calls).toEqual([])
+    })
+  }
+
   it(`takes a photo's bytes with the operator as actor`, async () => {
     const { app, calls } = buildApp()
     const response = await request(

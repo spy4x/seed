@@ -37,6 +37,7 @@ the server, and an account deletion. A write still in the queue is lost, so the 
 | ----------------------------------- | ------------------------------------------------------------------- |
 | `auth:sign-out-owed`                | A sign-out the server has not accepted yet.                         |
 | `offline:owed-deletion`             | A person whose copies the device has not deleted yet.               |
+| `offline:owed-queues`               | Discarded queues the device has yet to delete.                       |
 | `offline:kept-queue`                | The person whose queue a server-ended session kept.                 |
 | `offline:signed-out`                | Marks a chosen sign-out, which another tab respects.                |
 | `theme`, `language`, `install-prompt-dismissed` | The device's own answers.                                           |
@@ -47,6 +48,12 @@ It is removed only after the device deleted the copies. A page closed in between
 every start deletes what is owed first. A browser that refuses to delete logs a warning, and the
 next start tries again.
 
+Discarding writes records every registered queue name before deletion starts. Each name stays until
+its database is deleted or the browser confirms it is absent. While any name remains, the app
+cannot send that person's discarded writes, even with local data switched off. An empty list
+beside a pending read deletion means the queues need no further cleanup. Older versions left
+only the person's id, so the app retries all queues unless the session explicitly kept them.
+
 **A late answer is not saved.** Each copy is closed by its deletion, so an answer still on its way
 stores nothing. `offline/device-copies.test.ts` checks this on IndexedDB.
 
@@ -56,7 +63,7 @@ The owner chose on 2026-11-01 to keep the work of a person whose session expired
 another device, while they were away (#612).
 
 When the page ends up signed out and the person did not choose it, `wipeDeviceKeepingQueue` deletes
-everything but that person's two queue databases. It writes their id to `offline:kept-queue`.
+everything but that person's registered queues. It writes their id to `offline:kept-queue`.
 
 - **The same person signs in again:** their queue is sent as usual, and the key is removed.
 - **Someone else signs in:** the kept queue is deleted before the new person's layer opens.
@@ -84,11 +91,11 @@ nobody (`"1"`, the form pages before this change wrote) and is sent as before, w
 
 ## Signing out with unsent changes
 
-The note editor, the blog comment page and the page that connects an app ask first about text not
-saved or files not uploaded, with the question they ask before any other way off the page. Stay
-keeps the text and the session. Leave goes on with the sign-out and discards the draft of a new
-note, so a Cancel in a later question does not bring it back. A guest is then asked about losing the
-account.
+The note, tag and group editors, the blog comment page, the page that connects an app and the API
+token and invitation pages ask first, with the question they ask before any other way off the page.
+They ask when something there would be lost, such as text not saved or files not uploaded. Stay
+keeps it and the session. Leave goes on with the sign-out and discards the draft of a new note, so
+a Cancel in a later question does not bring it back. A guest is then asked about losing the account.
 
 When the person signs out from the account menu or the palette while the queue holds writes, a
 dialog asks next. It says how many changes are unsent, and that signing out now deletes them.

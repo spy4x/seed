@@ -158,6 +158,11 @@ export default {
   "Reason.LINK_NOT_FOUND": "このリンクはもう存在しません。",
   "Reason.MEMBER_NOT_FOUND": "この人はグループのメンバーではありません。",
   "Reason.MFA_REQUIRED": "先にワンタイムコードを入力してください。",
+  "Reason.PLAN_OWNED":
+    "このグループはすでにプランを所有しているため、これ以上の支払いはありません。",
+  "Reason.PRODUCT_NOT_ON_SALE":
+    "この価格は現在販売されていません。ページを再読み込みして、現在の価格を確認してください。",
+  "Reason.SINGLE_PURCHASE": "プランの購入は一度きりで、1件ずつです。",
   "Reason.VIEW_ONLY": "このアカウントを本人として閲覧しているため、変更はできません。",
   "Reason.HAS_SHARES": "このチャンネルには共有の記録があるため、アーカイブのみできます。",
   "Reason.NAME_MISMATCH": "グループ名が一致しません。表示されているとおりに入力してください。",
@@ -211,6 +216,8 @@ export default {
   "Reason.ROLE_TOO_HIGH": "トークンのロールを自分のロールより高くすることはできません。",
   "Reason.SAME_GROUP": "すでにそのグループにあります。",
   "Reason.SEARCH_RATE_LIMITED": "検索回数が多すぎます。1分ほど待ってから、もう一度お試しください。",
+  "Reason.SEARCH_TOO_SLOW":
+    "検索に時間がかかりすぎました。言葉を減らすか、別の言葉でお試しください。",
   "Reason.SEAT_PRICE_NOT_ACCEPTED":
     "メンバーを追加するたびにグループの請求額が増えることを確認してください。",
   "Reason.SHARE_NOT_FOUND": "この共有の記録はもう存在しません。",
@@ -226,14 +233,16 @@ export default {
   "Reason.TAG_NAME_TAKEN": "この名前のタグはすでにあります。",
   "Reason.TAG_NOT_FOUND": "このタグはもう存在しません。",
   "Reason.TOKEN_ALREADY_REVOKED": "このトークンはすでに無効にされています。",
-  "Reason.TOKEN_INVALID": "このトークンは存在しないか、取り消されたか、期限切れです。",
+  "Reason.TOKEN_INVALID":
+    "トークンまたはアプリの承認が存在しないか、取り消されたか、期限切れです。",
   "Reason.TOKEN_NOT_FOUND": "このトークンはもう存在しません。",
   "Reason.CREDENTIALS_NOT_FOUND": "この認証情報はもう存在しません。",
   "Reason.TOKEN_SCOPE": "このトークンにはこの操作の権限がありません。",
   "Reason.TOO_MANY": "上限に達しています。先に1つ削除してください。",
   "Reason.TOO_MANY_CHANNELS": "これ以上チャンネルを追加できません。先に1つ削除してください。",
   "Reason.TOO_MANY_LINKS": "これ以上リンクを追加できません。先に1つ外してください。",
-  "Reason.TOO_MANY_TOKENS": "これ以上トークンを追加できません。先に1つ取り消してください。",
+  "Reason.TOO_MANY_TOKENS":
+    "トークンと承認済みアプリの合計が上限に達しました。トークンまたはアプリのアクセス権を取り消してから、もう一度お試しください。",
   "Reason.TOO_MANY_CREDENTIALS":
     "これ以上認証情報を追加できません。先に不要なものを削除してください。",
   "Reason.TOO_SOON": "前回のリクエストから1日経っていません。明日もう一度お試しください。",
@@ -245,7 +254,8 @@ export default {
     "今月の投稿作成用トークンを使い切りました。しばらくしてからお試しください。",
   "Reason.AI_FAILED": "モデルが投稿を作成できませんでした。しばらくしてからお試しください。",
   "Reason.UNKNOWN_PLAN": "このプランは存在しません。",
-  "Reason.UNKNOWN_PRODUCT": "この商品は存在しません。",
+  "Reason.UNKNOWN_PRODUCT":
+    "この商品の販売は終了しました。ページを再読み込みして、購入できる商品を確認してください。",
   "Reason.UPLOADS_PENDING": "先に、進行中のアップロードが終わるまでお待ちください。",
   "Reason.UPLOAD_BUDGET":
     "1時間あたりのアップロード上限に達しました。しばらくしてからお試しください。",

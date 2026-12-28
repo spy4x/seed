@@ -30,6 +30,7 @@ import {
   withRun,
 } from "./palette-commands.ts"
 import { useAppText } from "./i18n.ts"
+import { known } from "./message.ts"
 
 export type { PageCommand, SearchChoice } from "./palette-commands.ts"
 
@@ -374,15 +375,15 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
     const asksNotes = notesOn && (text === "" || Array.from(text).length >= NOTE_QUERY_MIN)
     // A failed note search shows under Notes and keeps the rest of the list. A stale answer,
     // failed or not, the palette drops.
-    let failed = false
+    let failed = ``
     const notesFound = async (): Promise<SearchNotesAnswer> => {
       if (!asksNotes) return { notes: [], onDevice: false }
-      const answer = await latest.current.searchNotes(text, signal).catch(() => {
-        failed = true
+      const answer = await latest.current.searchNotes(text, signal).catch((error) => {
+        failed = searchFailure(t, error)
         return { notes: [], onDevice: false }
       })
       // Said only when the error row is listed: for the empty query it is not.
-      if (!signal.aborted) setNotesError(failed && text !== `` ? t.t(`Search.error`) : ``)
+      if (!signal.aborted) setNotesError(text !== `` ? failed : ``)
       return answer
     }
     /** The note rows of `answer`; only a query's rows name their group, when there are several. */
@@ -519,10 +520,16 @@ function recordRows(sources: readonly PaletteRecordSource[], query: string): Pal
   )
 }
 
+/** Why the note search failed: the server's reason when it names a known one, such as too slow. */
+function searchFailure(t: Translator<string>, error: unknown): string {
+  const reason = `Reason.${(error as { reason?: string } | null)?.reason}`
+  return t.t(known(reason) ? reason : `Search.error`)
+}
+
 /**
  * A dimmed row under the notes heading that says why no note is listed: the query is too short to
- * search notes, the search `failed`, or `noneOnDevice`, only this device's notes were searched and
- * none matched, so the person searches again online before creating a duplicate. None for the
+ * search notes, why the search `failed`, or `noneOnDevice`, only this device's notes were searched
+ * and none matched, so the person searches again online before creating a duplicate. None for the
  * empty query or with the notes off. It is disabled and listed last, so a runnable row such as
  * `New note: "…"` keeps the highlight and Enter never picks it.
  */
@@ -531,7 +538,7 @@ function notesHint(
   text: string,
   notesOn: boolean,
   noneOnDevice: boolean,
-  failed: boolean,
+  failed: string,
 ): PaletteOption[] {
   if (text === "" || !notesOn) return []
   // An empty reason disables the row; its label already says why.
@@ -542,7 +549,7 @@ function notesHint(
   if (Array.from(text).length < NOTE_QUERY_MIN) {
     return hint(t.t(`Search.tooShort`, { count: NOTE_QUERY_MIN }), `Search.notes`)
   }
-  if (failed) return hint(t.t(`Search.error`), `Search.notes`)
+  if (failed) return hint(failed, `Search.notes`)
   return noneOnDevice
     ? hint(t.t(`Search.emptyOnDevice`, { query: quoted(text) }), `Search.notesOnDevice`)
     : []

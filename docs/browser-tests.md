@@ -81,8 +81,12 @@ deno task screens /groups/:group --state member        # a group the account is 
   at the video page's transcript with
   `deno task screens /blog/:post/video --admin --state review`; `:post` is its id.
 - `gift`: the account owns a new group that an operator gave the paid plan; `:group` is its id.
+- `purchases`: the account owns a new group on the paid plan, with a long name and several one-time
+  purchases; `:group` is its id.
 - `member`: the account is an editor, not the owner, of another new account's group; `:group` is
   its id.
+- `marks`: the account also owns three groups: one with a colour and an emoji, one with a colour
+  only, and one with neither and a very long name.
 - `referral`: a new group with a pending referral, whose link another new account signed up with, to
   look at an operator's actions with `deno task screens /groups/:group --admin --state referral`;
   `:group` is the group that owns the link.

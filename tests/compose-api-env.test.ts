@@ -96,6 +96,15 @@ for (const service of ["worker", "mpa"]) {
   })
 }
 
+// Without it a product that keeps its posts as files would publish none (docs/blog.md).
+Deno.test("the worker container receives the post files switch, and the worker reads it", async () => {
+  expect(await environmentOf("worker")).toContain("BLOG_POST_FILES")
+  const worker = await Deno.readTextFile(new URL("../apps/worker/+main.ts", import.meta.url))
+  expect(worker).toMatch(
+    /loadsBlogPostFiles\(readEnvRecord\(\[`DEMO_MODE`, `BLOG_POST_FILES`\]\)\)/,
+  )
+})
+
 // Without them the worker would tell IndexNow about other addresses than the ones the website and
 // the tracking links use (docs/catalog.md#indexnow).
 Deno.test("the worker container receives the catalog's switch, item address and languages", async () => {

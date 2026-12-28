@@ -21,6 +21,8 @@ import { createOnboardingStore } from "../state/onboarding.ts"
 import type { PlanRefusalSources } from "./plan-refusals.ts"
 import { selectionStore } from "../state/selection.ts"
 import { demoMode } from "../state/demo.ts"
+import { UserMFAStatus, UserRole } from "@domain/identity"
+import { sessionState, type SessionUser } from "../state/session.ts"
 import { OnboardingView } from "./OnboardingView.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
@@ -33,6 +35,9 @@ const NAMES = [
   "cancelAnimationFrame",
   "HTMLElement",
   "Element",
+  "MutationObserver",
+  "innerWidth",
+  "innerHeight",
 ] as const
 const own = Object.fromEntries(
   NAMES.map((name) => [name, (globalThis as Record<string, unknown>)[name]]),
@@ -260,6 +265,69 @@ describe("OnboardingView", () => {
       selectionStore.groupId.value = null
       window.history.replaceState(null, "", "/")
     }
+  })
+})
+
+describe("OnboardingView for a guest", () => {
+  const before = sessionState.value
+  afterEach(() => {
+    sessionState.value = before
+    demoMode.value = false
+  })
+
+  const at = new Date("2026-10-01T00:00:00Z")
+  const user: SessionUser = {
+    id: 1,
+    firstName: "Ada",
+    lastName: "Lovelace",
+    mfa: UserMFAStatus.NOT_CONFIGURED,
+    role: UserRole.VIEWER,
+    createdAt: at,
+    updatedAt: at,
+    deletedAt: null,
+    lastLoginAt: at,
+  }
+  const signIn = (guestSince: Date | null) =>
+    sessionState.value = { ...before, user: { ...user, guestSince } }
+  const details = () => root!.querySelector("details")
+
+  it("starts collapsed in the public demo and never asks to keep the account", async () => {
+    signIn(new Date())
+    demoMode.value = true
+    await mount(storeOver(fresh).store)
+
+    expect(details()?.open).toBe(false)
+    expect(details()?.querySelector("summary")?.textContent).toBe("First steps")
+    expect(root!.textContent).not.toContain("Keep your account")
+    expect(root!.textContent).not.toContain("sign-in method")
+    expect(root!.textContent).toContain("Write your first note")
+  })
+
+  it("stays open and asks to keep the account outside the demo", async () => {
+    signIn(new Date())
+    await mount(storeOver(fresh).store)
+
+    expect(details() === null).toBe(true)
+    expect(root!.textContent).toContain("Keep your account")
+  })
+
+  it("stays open for a signed-up account in the public demo", async () => {
+    signIn(null)
+    demoMode.value = true
+    await mount(storeOver(fresh).store)
+
+    expect(cardShown()).toBe(true)
+    expect(details() === null).toBe(true)
+  })
+
+  it("opens by itself to show why a Dismiss was not saved", async () => {
+    signIn(new Date())
+    demoMode.value = true
+    await mount(storeOver(fresh, { refuse: true }).store)
+
+    await press("Dismiss")
+
+    expect(details()?.open).toBe(true)
   })
 })
 

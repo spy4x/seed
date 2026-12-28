@@ -171,14 +171,23 @@ it is done, and the nightly cleanup removes one left by a job given up. The work
 same sentence, in the person's saved language, to every device that has notifications on, opening
 the notification's link. A sentence longer than a push title's 120 characters is cut there with `…`
 and carried whole in the body. Nothing is sent when the person has no device, has been deleted or
-blocked, or the notification is gone by then. A device the push service refuses is logged and not
-retried, since a retry would push again to the devices that already got it. Without `push`, nothing
-is pushed: the kinds Seed itself writes leave it out.
+blocked, or the notification is gone by then. A device the push service refuses, or does not accept
+within 5 seconds, is logged and not retried, since a retry would push again to the devices that
+already got it.
+
+At most 3 pushes wait for one person (`MAX_WAITING_PUSHES`). A notification written while 3 wait, or
+at the same moment as another transaction queues a push for that person, is not pushed. It is still
+in their inbox.
+
+Seed requests a push for invitations to accounts that verified the address and are not members
+yet, role changes and ownership transfers (by the owner, a supervisor or account deletion).
+Removing a member does not send a web push.
 
 ## Give a new account starter data
 
 A new account should not open onto an empty app. Sign-up queues one worker job per account with
-`tx.starterData.queue(user.id)`. The job, `starterDataJob` in `libs/server/jobs/starter-data.ts`,
+`tx.starterData.queue(user.id, language)`, using the same language as the first group.
+The job, `starterDataJob` in `libs/server/jobs/starter-data.ts`,
 creates one welcome note. Sign-up never waits for it and never fails because of it. With the notes
 off (`NOTES=false`) the job still runs and skips only the welcome note.
 

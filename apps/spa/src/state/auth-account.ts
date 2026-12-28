@@ -9,7 +9,7 @@ import {
 } from "@domain/identity"
 import { languages } from "../i18n.ts"
 import { apiFetch } from "./api.ts"
-import { sessionState, signOutChosen } from "./session.ts"
+import { clearSession, sessionState, signOutChosen } from "./session.ts"
 
 /** `apiFetch`, with `null` for a request that never got an answer (the connection dropped). */
 async function reach<T>(path: string, init?: RequestInit) {
@@ -192,7 +192,7 @@ export async function deleteAccount(
   }
   leave?.()
   signOutChosen.value = true
-  sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false }
+  clearSession()
   return { ok: true, deleteAfter: new Date(result.data.deleteAfter) }
 }
 

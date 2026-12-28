@@ -6,7 +6,7 @@
  */
 import "@preact/signals"
 import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
@@ -242,6 +242,59 @@ const answer = (choice: "confirm" | "cancel") =>
   })
 const leave = () => answer("confirm")
 const stay = () => answer("cancel")
+
+it("retries a failed file list without replacing the draft or queued file", async () => {
+  const { flush } = noteAttachmentsStore
+  let retries = 0
+  try {
+    await draw()
+    await type("Socks and gloves")
+    noteAttachmentsStore.flush = () => {
+      retries++
+      noteAttachmentsStore.loading.value = true
+      return Promise.resolve()
+    }
+    await act(() => {
+      noteAttachmentsStore.groupId.value = HOME
+      noteAttachmentsStore.recordId.value = NOTE.id
+      noteAttachmentsStore.error.value = { text: "internal failure" }
+    })
+    await attach("waiting")
+    const section = document.querySelector("[data-e2e=note-attachments]")!
+    expect(section.textContent).toContain("Could not load the files")
+    expect(section.textContent).not.toContain("internal failure")
+    const retry = [...section.querySelectorAll("button")].find((b) =>
+      b.textContent === "Try again"
+    )!
+    expect(retry.type).toBe("button")
+    retry.focus()
+    await act(() => retry.click())
+    await act(() => retry.click())
+    expect(retries).toBe(1)
+    expect(section.textContent).toContain(FILE.name)
+    expect(section.querySelector("[data-e2e=note-attachments-count]") === null).toBe(true)
+    await act(() => {
+      noteAttachmentsStore.loading.value = false
+    })
+    expect(document.activeElement === retry).toBe(true)
+    await act(() => retry.click())
+    expect(retries).toBe(2)
+    await act(() => {
+      noteAttachmentsStore.loading.value = false
+      noteAttachmentsStore.error.value = null
+    })
+    expect(section.textContent).not.toContain("Try again")
+    expect(section.textContent).toContain(FILE.name)
+    expect(document.activeElement?.id).toBe("note-attachments-attach")
+    expect(typed()).toBe("Socks and gloves")
+  } finally {
+    noteAttachmentsStore.flush = flush
+    noteAttachmentsStore.groupId.value = null
+    noteAttachmentsStore.recordId.value = null
+    noteAttachmentsStore.error.value = null
+    noteAttachmentsStore.loading.value = false
+  }
+})
 
 describe("a group change in another tab (spy4x/seed#2695)", () => {
   const changed = "Your group changed elsewhere. Save or discard this draft to switch."
@@ -645,5 +698,95 @@ describe("opening a note added in the New note dialog", () => {
     await open()
     await leave()
     expect([newNoteStore.open.value, selected, path()]).toEqual([false, [WORK], COPY])
+  })
+})
+
+describe("a write that finishes after its page was left (spy4x/seed#3023)", () => {
+  const input = (name: string, value: string) =>
+    act(() => {
+      const field = document.querySelector<HTMLTextAreaElement>(`[data-e2e=note-${name}]`)!
+      field.value = value
+      field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
+    })
+  const save = () =>
+    act(() => {
+      document.querySelector("[data-e2e=note-save]")!.closest("form")!.dispatchEvent(
+        new window.SubmitEvent("submit", { bubbles: true, cancelable: true }) as unknown as Event,
+      )
+    })
+  const created = { ...NOTE, id: COPY_ID, title: "First" }
+  const stubs = { open: notesStore.open, attached: noteAttachmentsStore.created }
+  let adopted: string[] = []
+
+  beforeEach(() => {
+    stubs.open = notesStore.open
+    notesStore.open = realNotes.open
+    notesStore.groupId.value = HOME
+    noteAttachmentsStore.created = (id) => Promise.resolve(void adopted.push(id))
+  })
+  afterEach(() => {
+    Object.assign(notesStore, { open: stubs.open, create: realNotes.create, save: realNotes.save })
+    noteAttachmentsStore.created = stubs.attached
+    notesStore.reset()
+    adopted = []
+  })
+
+  /** Starts a create the test answers with the returned function. */
+  async function startCreate() {
+    const page = await draw(true)
+    const answer = Promise.withResolvers<NoteItem | null>()
+    notesStore.create = () => answer.promise
+    await input("title", created.title)
+    await save()
+    const finish = () =>
+      act(async () => {
+        answer.resolve(created)
+        await settle()
+      })
+    return { ...page, finish }
+  }
+
+  it("keeps another note's draft open when the create finishes", async () => {
+    const { path, navigate, finish } = await startCreate()
+    await act(() => leaveGuard.navigate(() => navigate(EDITOR)))
+    await leave()
+    expect(path()).toBe(EDITOR)
+    await input("body", "Socks and gloves")
+
+    await finish()
+    expect([path(), typed(), asked()]).toEqual([EDITOR, "Socks and gloves", false])
+    expect(adopted).toEqual([])
+  })
+
+  it("stays on the page the person went to when the create finishes", async () => {
+    const { path, navigate, finish } = await startCreate()
+    await act(() => leaveGuard.navigate(() => navigate("/notes")))
+    await leave()
+    await finish()
+    expect(path()).toBe("/notes")
+  })
+
+  it("opens the created note when the person stayed", async () => {
+    const { path, finish } = await startCreate()
+    await finish()
+    expect([path(), adopted]).toEqual([`/notes/${COPY_ID}`, [COPY_ID]])
+  })
+
+  it("keeps the page the person went to when a save finishes", async () => {
+    const { path, navigate } = await draw(true)
+    await act(() => navigate(EDITOR))
+    const answer = Promise.withResolvers<boolean>()
+    notesStore.save = () => answer.promise
+    await input("body", "Socks and gloves")
+    await save()
+    await act(() => leaveGuard.navigate(() => navigate("/notes/new")))
+    await leave()
+    await input("title", "Second")
+
+    await act(async () => {
+      answer.resolve(true)
+      await settle()
+    })
+    expect([path(), notesStore.draft.value.title]).toEqual(["/notes/new", "Second"])
   })
 })

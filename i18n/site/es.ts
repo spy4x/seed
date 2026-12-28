@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Ir al contenido",
   "SiteFrame.tryDemo": "Prueba la demo en vivo",
+  "SiteFrame.tryDemoShort": "Ver demo",
   "SiteFooter.pitch": "La base de tu SaaS, de código abierto con licencia MIT.",
   "SiteFooter.builtBy": "Hecho en público por <author>{name}</author>. Licencia MIT.",
   "SiteFooter.contact": "Contacto",
@@ -122,8 +123,10 @@ export default {
     "Para enterarte de los cambios en {site}, sigue sus versiones en GitHub. O mira lo que ya hace hoy.",
   "NewsletterOff.releases": "Versiones en GitHub",
   "CtaBand.title": "Míralo funcionar en un minuto",
-  "CtaBand.lead":
+  "CtaBand.lead": "Échale un vistazo y comprueba si es lo que buscas.",
+  "CtaBand.seedLead":
     "La demo es la aplicación que tienes desde el primer día. Ábrela sin registrarte: tu cuenta de invitado empieza con datos de ejemplo.",
+  "CtaBand.signUp": "Crear una cuenta",
   "Architecture.webApp": "Aplicación web",
   "Architecture.website": "Sitio web",
   "Architecture.api": "API",
@@ -174,7 +177,7 @@ export default {
   "HomeStatus.notBuiltDesktop": "Una app de escritorio para Windows, macOS y Linux",
   "HomeFaq.tryQuestion": "¿Puedo probarlo sin una cuenta?",
   "HomeFaq.tryAnswer":
-    "Sí. «Prueba la demo en vivo» abre la aplicación con una cuenta de invitado y datos de ejemplo, sin correo ni contraseña. Puedes añadir un método de inicio de sesión, pero la demo se borra igualmente cada noche. Seed en sí no necesita ninguna cuenta: clónalo desde GitHub.",
+    "Sí. «Prueba la demo en vivo» abre la aplicación con una cuenta de invitado y datos de ejemplo, sin correo ni contraseña. Puedes añadir un método de inicio de sesión, pero la demo se borra igualmente cada día. Seed en sí no necesita ninguna cuenta: clónalo desde GitHub.",
   "HomeFaq.fastQuestion": "¿Por qué una app hecha con Seed se siente tan rápida?",
   "HomeFaq.fastAnswer":
     "Porque, una vez abierta, no espera al servidor para mostrarte lo que ya viste. La app guarda una copia de cada lista en el dispositivo, pinta la pantalla con ella al instante y la sustituye por la respuesta del servidor cuando llega. La búsqueda y los filtros de la lista de notas funcionan en el dispositivo. Al abrirse, la app comprueba primero tu sesión con el servidor, la primera visita descarga los datos, y guardar un cambio espera al servidor.",
@@ -386,7 +389,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Hecho con Seed",
   "BuiltOnSeed.title": "Dos de mis propios productos están hechos con él",
   "BuiltOnSeed.pursekin":
-    "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas. Su demo está abierta, y por ahora el registro es solo por invitación.",
+    "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas. La demo se abre sin cuenta y cualquiera puede registrarse.",
   "BuiltOnSeed.pursekinDemo": "Abrir la demo de Pursekin",
   "BuiltOnSeed.issuemill":
     "Pone a trabajar a mis agentes de IA de programación en issues de GitHub, con una revisión antes de que entre cada cambio. Lo uso todos los días, y aún no acepta usuarios nuevos.",
@@ -410,7 +413,7 @@ export default {
   "BuiltWith.pursekin":
     "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas.",
   "BuiltWith.pursekinStatus":
-    "La demo se abre sin cuenta. El registro es solo por invitación hasta que abra su versión de pago en la nube.",
+    "La demo se abre sin cuenta. Cualquiera puede registrarse en su versión de pago en la nube.",
   "BuiltWith.pursekinGave":
     "Inicio de sesión, hogares como grupos con roles, sincronización en vivo en todos los dispositivos, la app sin conexión, nueve idiomas, el panel de administración y el despliegue en un solo servidor.",
   "BuiltWith.pursekinAdded":
@@ -906,7 +909,7 @@ export default {
     "La app de administración vive en el mismo repositorio que el producto, funciona en su propio host y es gratis con licencia MIT.",
   "AdminTour.tryTitle": "Prueba el panel de administración por tu cuenta",
   "AdminTour.tryLead":
-    "Inicia sesión en el panel de administración de la demo en vivo con esta cuenta. Verás a las personas inventadas y a todos los que se registraron en la demo, con sus correos y direcciones IP. Todo se restablece cada noche. Los cambios en el sitio web y los correos a suscriptores reales están desactivados.",
+    "Inicia sesión en el panel de administración de la demo en vivo con esta cuenta. Verás a las personas inventadas y a todos los que se registraron en la demo, con sus correos y direcciones IP. Todo se borra cada día. Los cambios en el sitio web y los correos a suscriptores reales están desactivados.",
   "AdminTour.tryEmail": "Correo electrónico",
   "AdminTour.tryPassword": "Contraseña",
   "AdminTour.tryOpen": "Abrir el panel de administración",

@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "跳到正文",
   "SiteFrame.tryDemo": "体验在线演示",
+  "SiteFrame.tryDemoShort": "体验演示",
   "SiteFooter.pitch": "你的 SaaS 地基，基于 MIT 许可证开源。",
   "SiteFooter.builtBy": "由 <author>{name}</author> 公开构建。MIT 许可证。",
   "SiteFooter.contact": "联系",
@@ -110,7 +111,10 @@ export default {
     "想了解 {site} 的更新，可以在 GitHub 上关注它的版本发布，或者看看它现在能做什么。",
   "NewsletterOff.releases": "GitHub 上的版本发布",
   "CtaBand.title": "一分钟看它跑起来",
-  "CtaBand.lead": "演示就是你第一天就能拿到的应用。无需注册即可打开：你的访客账号自带示例数据。",
+  "CtaBand.lead": "随意逛逛，看看它适不适合你。",
+  "CtaBand.seedLead":
+    "演示就是你第一天就能拿到的应用。无需注册即可打开：你的访客账号自带示例数据。",
+  "CtaBand.signUp": "创建账号",
   "Architecture.webApp": "Web 应用",
   "Architecture.website": "网站",
   "Architecture.api": "API",
@@ -153,7 +157,7 @@ export default {
   "HomeStatus.notBuiltDesktop": "适用于 Windows、macOS 和 Linux 的桌面应用",
   "HomeFaq.tryQuestion": "不注册账号能试用吗？",
   "HomeFaq.tryAnswer":
-    "可以。点击“体验在线演示”，就会用一个带示例数据的访客账号打开应用，不需要邮箱或密码。你可以添加登录方式，但演示数据仍然每晚清空。使用 Seed 本身完全不需要账号：直接从 GitHub 克隆即可。",
+    "可以。点击“体验在线演示”，就会用一个带示例数据的访客账号打开应用，不需要邮箱或密码。你可以添加登录方式，但演示数据仍然每天清空。使用 Seed 本身完全不需要账号：直接从 GitHub 克隆即可。",
   "HomeFaq.fastQuestion": "为什么基于 Seed 的应用用起来这么快？",
   "HomeFaq.fastAnswer":
     "因为应用打开之后，显示你已经看过的内容不必等服务器。应用会在设备上保存每个列表的副本，立即用它显示页面，等服务器的回应到达后再替换。笔记列表的搜索和筛选都在设备上进行。打开应用时会先向服务器确认登录状态，首次访问会下载数据，保存更改也要等服务器。",
@@ -353,7 +357,7 @@ export default {
   "BuiltOnSeed.eyebrow": "基于 Seed 开发",
   "BuiltOnSeed.title": "我自己的两款产品就是基于它开发的",
   "BuiltOnSeed.pursekin":
-    "面向个人或家庭的记账应用，可以随意混用多种货币。演示已开放，目前注册需要邀请。",
+    "面向个人或家庭的记账应用，可以随意混用多种货币。无需账号即可打开演示，任何人都可以注册。",
   "BuiltOnSeed.pursekinDemo": "打开 Pursekin 演示",
   "BuiltOnSeed.issuemill":
     "它让我的 AI 编程智能体处理 GitHub 上的 issue，每次改动合入前都会先经过审查。我每天都在用，目前暂不接受新用户。",
@@ -375,7 +379,7 @@ export default {
   "BuiltWith.code": "在 GitHub 上查看源码",
   "BuiltWith.end": "想做你自己的产品？<link>用 Seed 开始一个产品</link>",
   "BuiltWith.pursekin": "面向个人或家庭的记账应用，可以随意混用多种货币。",
-  "BuiltWith.pursekinStatus": "无需账号即可打开演示。在付费云版本上线前，注册需要邀请。",
+  "BuiltWith.pursekinStatus": "无需账号即可打开演示。任何人都可以注册其付费云版本。",
   "BuiltWith.pursekinGave":
     "登录、以群组和角色管理的家庭、所有设备实时同步、离线应用、九种语言、管理后台，以及部署到一台服务器。",
   "BuiltWith.pursekinAdded":
@@ -794,7 +798,7 @@ export default {
     "管理后台与产品放在同一个仓库中，运行在独立的域名上，基于 MIT 许可证免费提供。",
   "AdminTour.tryTitle": "亲自试试管理后台",
   "AdminTour.tryLead":
-    "用这个账号登录在线演示的管理后台。你会看到虚构的用户，以及所有在演示中注册过的人，包括他们的邮箱和 IP 地址。所有内容每晚都会重置。修改网站和给真实订阅者发邮件的功能已关闭。",
+    "用这个账号登录在线演示的管理后台。你会看到虚构的用户，以及所有在演示中注册过的人，包括他们的邮箱和 IP 地址。所有内容每天都会清空。修改网站和给真实订阅者发邮件的功能已关闭。",
   "AdminTour.tryEmail": "邮箱",
   "AdminTour.tryPassword": "密码",
   "AdminTour.tryOpen": "打开管理后台",

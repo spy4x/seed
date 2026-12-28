@@ -13,6 +13,10 @@ import {
   testSessionGuards,
 } from "../../_testing/mutation-requests.ts"
 import { createAdminRoute } from "./+routes.ts"
+import { BillingMode } from "@server/billing/setup.ts"
+import { readMailSetup } from "@server/mail/mail.ts"
+import { readWebsiteStatsSetup } from "../../services/website-stats.ts"
+import { integrationSettings } from "./integrations.ts"
 import { type AdminSystemStore, createAdminSystemRoutes } from "./system.ts"
 
 const NOW = new Date("2026-10-16T09:00:00.000Z")
@@ -20,6 +24,7 @@ const PROBE_TIMEOUT_MS = 30
 const passThrough: MiddlewareHandler<APIContext> = async (_c, next) => await next()
 
 interface Options {
+  integrations?: AdminSystemSnapshot[`integrations`]
   role?: UserRole
   /** No session at all. */
   signedOut?: boolean
@@ -80,6 +85,7 @@ function buildApp(options: Options = {}) {
     build: { version: "v1.2.3", commit: "abc1234" },
     signUp: options.signUp ?? "open",
     botCheck: options.botCheck ?? false,
+    integrations: options.integrations,
     runtime: "Deno/2.9.7",
     startedAt: new Date("2026-10-16T08:00:00.000Z"),
     probeTimeoutMs: PROBE_TIMEOUT_MS,
@@ -119,6 +125,83 @@ async function snapshot(options: Options = {}) {
 }
 
 describe("system routes", () => {
+  it(`returns only allowlisted reasons even when a setting contains private data`, async () => {
+    const privateText = `https://private.example.org/sensitive-value`
+    const env = { get: (key: string) => key === `SMTP_PORT` ? `25` : privateText }
+    const setup = readWebsiteStatsSetup(env)
+    const settings = integrationSettings({
+      billing: BillingMode.Stripe,
+      mail: readMailSetup(env),
+      botCheck: true,
+      catalog: { on: true, ai: null },
+      websiteStats: { ...setup, app: setup },
+      telegram: true,
+      oauth: { google: { clientId: privateText, clientSecret: privateText }, github: {} },
+    })
+    Object.assign(settings, {
+      extra: privateText,
+      github: privateText,
+      mailError: Error(privateText),
+    })
+    const body = await snapshot({ integrations: settings })
+    expect(JSON.stringify(body)).not.toContain(privateText)
+    expect(body.integrations).toEqual({
+      billing: `stripe`,
+      mail: `smtp`,
+      turnstile: `turnstile`,
+      webStats: `umami`,
+      appStats: `umami`,
+      catalogAi: `noAiKey`,
+      telegram: `telegram`,
+      google: `oauth`,
+    })
+  })
+
+  it(`keeps absent and incomplete settings distinct without degrading health`, async () => {
+    const env = { get: (key: string) => key === `SMTP_HOST` ? `mail.example.org` : undefined }
+    const stats = readWebsiteStatsSetup(env)
+    const config = {
+      billing: BillingMode.Off,
+      mail: readMailSetup(env),
+      botCheck: false,
+      catalog: { on: false, ai: null },
+      websiteStats: { ...stats, app: { setup: null, missing: [`site`] } },
+      telegram: false,
+      oauth: { google: { clientId: ` ` }, github: { clientSecret: `private` } },
+    }
+    const body = await snapshot({ integrations: integrationSettings(config) })
+    expect(body.health).toBe(AdminHealth.OK)
+    expect(body.integrations).toEqual({
+      billing: `noBilling`,
+      mail: `partialMail`,
+      turnstile: `noTurnstile`,
+      webStats: `noStats`,
+      appStats: `partialStats`,
+      catalogAi: `catalogOff`,
+      telegram: `noTelegram`,
+      google: `noOauth`,
+      github: `partialOauth`,
+    })
+    expect(integrationSettings({
+      ...config,
+      billing: BillingMode.Fake,
+      mail: readMailSetup({ get: () => `dev` }),
+    })).toMatchObject({ billing: `fakeBilling`, mail: `consoleMail` })
+    expect(integrationSettings({
+      ...config,
+      mail: readMailSetup({ get: () => undefined }),
+      catalog: {
+        on: true,
+        ai: {
+          model: `private`,
+          baseUrl: `https://example.org`,
+          apiKey: `private`,
+          monthlyTokens: 1,
+        },
+      },
+    })).toMatchObject({ mail: `noMail`, catalogAi: `ai` })
+  })
+
   for (const [method, path] of [["GET", "/system"]]) {
     it(`answers 404 to a viewer on ${method} ${path} and reads nothing`, async () => {
       const { app, calls } = buildApp({ role: UserRole.VIEWER })
@@ -193,6 +276,7 @@ describe("system routes", () => {
       "database",
       "fileStore",
       "health",
+      "integrations",
       "migrations",
       "queue",
       "signUp",

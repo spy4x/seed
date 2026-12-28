@@ -344,6 +344,20 @@ export default {
     "other":
       "A new group starts on the free plan, which holds up to {count} notes. This file has {notes}.",
   },
+  "GroupImport.planMembers": {
+    "one":
+      "A new group starts on the free plan, which allows up to {count} member. This file holds more.",
+    "other":
+      "A new group starts on the free plan, which allows up to {count} members. This file holds more.",
+  },
+  "GroupImport.planFiles": {
+    "one":
+      "A new group starts on the free plan, which allows up to {count} file. This file holds more.",
+    "other":
+      "A new group starts on the free plan, which allows up to {count} files. This file holds more.",
+  },
+  "GroupImport.planStorage":
+    "A new group starts on the free plan, which allows up to {size} MB of files. This file holds more.",
   "GroupImport.failed": "The import stopped and nothing was saved. Try again.",
   "GroupImport.name": "Name",
   "GroupImport.importing": "Importing…",
@@ -595,6 +609,8 @@ export default {
   "GroupPicker.sheetHeading": "Group",
   "GroupTransfer.explanation":
     "They become the owner and you become an admin. Only the owner can delete the group, manage its plan or transfer it again. Before you can delete your account, transfer every group you share with others.",
+  "GroupTransfer.subscription":
+    "Your subscription ends at the end of the current billing period, and the new owner chooses a plan.",
   "GroupTransfer.newOwner": "New owner",
   "GroupTransfer.typeName": 'Type "{name}" to confirm',
   "GroupTransfer.password": "Your password",
@@ -732,7 +748,7 @@ export default {
   "GroupBillingPanel.paymentMethodText": "The card Stripe charges for this plan.",
   "GroupBillingPanel.changeCard": "Change card",
   "GroupBillingPanel.invoices": "Invoices",
-  "GroupBillingPanel.invoicesText": "Every invoice and receipt, to read or download.",
+  "GroupBillingPanel.invoicesText": "Invoices and receipts for the plan, to read or download.",
   "GroupBillingPanel.viewInvoices": "View invoices",
   "GroupBillingPanel.cancelTitle": "Cancel {plan}",
   "GroupBillingPanel.cancelFree": "You won't be charged if you cancel before {date}.",
@@ -798,6 +814,53 @@ export default {
   "ReferralLink.label": "Your referral link",
   "ReferralLink.copy": "Copy link",
   "ReferralLink.copied": "Link copied",
+  "GroupPurchases.title": "One-time purchases",
+  "GroupPurchases.description": "Each is a single payment, with nothing charged again.",
+  "GroupPurchases.bought": "What <group>{group}</group> has bought.",
+  "GroupPurchases.boughtMember":
+    "What <group>{group}</group> has bought. Only the group's owner can buy.",
+  "GroupPurchases.buy": "Buy",
+  "GroupPurchases.buyLabel": "Buy {product} (opens Stripe)",
+  "GroupPurchases.total": "Stripe shows the total before you pay.",
+  "GroupPurchases.history": "Purchase history",
+  "GroupPurchases.confirming":
+    "If you paid, your purchase will appear here once Stripe confirms it. This can take a few days. Check your purchase history before paying again.",
+  "GroupPurchases.checkHistory": "Check the latest purchases for “{group}”.",
+  "PurchaseList.credits": "Credit pack",
+  "PurchaseList.times": "× {count}",
+  "PurchaseList.refunded": "Refunded {date}",
+  "PlanOffer.heading": "{name}, paid once",
+  "PlanOffer.covers": {
+    "one":
+      "Everything in the subscription, for the whole group, up to {count} member. Pay once, with no renewal.",
+    "other":
+      "Everything in the subscription, for the whole group, up to {count} members. Pay once, with no renewal.",
+  },
+  "PlanOffer.coversNoCap":
+    "Everything in the subscription, for the whole group. Pay once, with no renewal.",
+  "PlanOffer.until": "{now} until {date} (UTC), then {price}.",
+  "PlanOffer.onSaleUntil": "{now} until {date} (UTC).",
+  "PlanOffer.subscribed":
+    "If you buy this, your subscription ends at the end of the current period and is not charged again.",
+  "PlanOffer.subscribedUntil":
+    "If you buy this, your subscription ends on {date} and is not charged again.",
+  "PlanOffer.alreadyCancelled":
+    "Your subscription is already cancelled and ends on {date}. It is not charged again.",
+  "PlanOffer.pastDue":
+    "If you buy this, your subscription ends on {date} and does not renew. Until then, Stripe may still try to collect the payment that failed.",
+  "PlanOffer.confirming":
+    "If you paid, this page updates on its own once Stripe confirms it. This can take a few days, so don't pay again.",
+  "PlanOffer.done": "Payment confirmed",
+  "PlanOffer.doneText": "“{group}” now has the {plan} plan.",
+  "PlanOffer.buy": "Buy {product}",
+  "OwnedPlan.text": "Paid once, with no renewal.",
+  "OwnedPlan.ending": "Your subscription ends on {date} and is not charged again.",
+  "OwnedPlan.cancel": "You already bought {plan}, so cancelling loses nothing.",
+  "PurchaseList.quantity": "Quantity: {count}",
+  "PurchaseList.limit": {
+    "one": "The newest {count} purchase is shown.",
+    "other": "The newest {count} purchases are shown.",
+  },
   "HomeView.opening": "Opening the app…",
   "GroupBillingView.trialStarted": {
     "one": "Your {count}-day {plan} trial has started",
@@ -891,6 +954,7 @@ export default {
   "OnboardingCard.goTo": "Go to {place}",
   "OnboardingCard.goToHighlighted": "Go to the highlighted control",
   "OnboardingCard.title": "Get started",
+  "OnboardingCard.firstSteps": "First steps",
   "OnboardingCard.tourOffer": "New here? Take a quick tour.",
   "OnboardingCard.tourStart": "Take the tour",
   "OnboardingCard.tourSkip": "Skip the tour",
@@ -998,9 +1062,9 @@ export default {
     "A token opens this account from outside the browser. Add a sign-in method first.",
   "GuestProfile.uploadTitle": "Importing needs a sign-in method",
   "GuestProfile.uploadText": "Add one to your account first, then import the file.",
-  "GuestProfile.billingTitle": "Paid plans need a sign-in method",
+  "GuestProfile.billingTitle": "Paying needs a sign-in method",
   "GuestProfile.billingText":
-    "Plans are billed to an account you can always sign back in to. Add a sign-in method first.",
+    "Payments belong to an account you can always sign back in to. Add a sign-in method first.",
   "GuestProfile.telegramTitle": "Telegram needs a sign-in method",
   "GuestProfile.telegramText":
     "A linked chat acts as you from outside the browser. Add a sign-in method first.",
@@ -1026,14 +1090,16 @@ export default {
   "GuestScreens.offText": "Trying the app without an account isn't available here.",
   "GuestScreens.terms":
     "By continuing you agree to the <terms>terms</terms> and <privacy>privacy notice</privacy>.",
+  "GuestScreens.privacyOnly":
+    "Read the <privacy>privacy notice</privacy> to see how your data is used.",
   "GuestScreens.tryNow": "Try it now",
   "GuestScreens.tryLine": "No account needed. Add a sign-in method later to keep your work.",
   "GuestScreens.noAccount": "No account yet?",
   "GuestScreens.tryWithout": "Try it without an account",
   "GuestScreens.tryFromSignIn": "You'll get a fresh, empty account in this browser.",
   "GuestScreens.tryFromSignInDemo": "You'll get a fresh account with demo data to play with.",
-  "GuestScreens.demoWipe":
-    "You're using a guest account on a public demo. Everything here resets every night at {time}, even with a sign-in method. Add one anyway to see how keeping an account works.",
+  "GuestScreens.demoWipe": "Public demo, wiped every day at {time}.",
+  "GuestScreens.createRealAccount": "Create your real account",
   "GuestScreens.banner":
     "This account lives only in this browser. If the browser's data is cleared, it's gone. Add a sign-in method to keep it.",
   "GuestScreens.hide": "Hide this message",
@@ -1180,6 +1246,8 @@ export default {
   "NoGroup.title": "This group does not exist.",
   "NoGroup.back": "Back to groups",
   "NoteAttachments.title": "Attachments",
+  "NoteAttachments.retry": "Try again",
+  "NoteAttachments.loading": "Loading…",
   "NoteAttachments.count": "{count} of {max}",
   "NoteAttachments.attach": "Attach files",
   "NoteAttachments.empty": "Drop images or PDFs here, or choose files.",
@@ -2267,9 +2335,12 @@ export default {
   "ApprovalPage.openCredentials": "Open app credentials",
   "ApprovalPage.openProduct": "Open {product}",
   "AuthScreen.demoNote":
-    "This is a public demo that resets every night. New accounts come with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the nightly reset.",
-  "AuthScreen.demoGuestNote":
-    "This is a public demo that resets every night. Every new account, guest or not, comes with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the nightly reset.",
+    "This public demo is wiped every day, and other visitors can see your email address.",
+  "AuthScreen.demoMore": "More about the demo",
+  "AuthScreen.demoDetails":
+    "New accounts come with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the next wipe.",
+  "AuthScreen.demoGuestDetails":
+    "Every new account, guest or not, comes with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the next wipe.",
   "AuthScreen.tryFirst": "Try the app first, or sign up with your email.",
   "AuthScreen.invitedTitle": "You're invited to a group",
   "AuthScreen.invitedSignIn": "Sign in to see the invitation and join.",
@@ -2398,7 +2469,8 @@ export default {
   "Benchmark.stepSave": "Save to this device",
   "Benchmark.stepStartOffline": "Start offline from the saved copy",
   "Benchmark.stepFirstNotes": "Show the first notes",
-  "Benchmark.stepScroll": "Scroll the list",
+  "Benchmark.stepSteadyScroll": "Scroll at 3,000 px/s",
+  "Benchmark.stepScroll": "Scroll the full list in 2 s",
   "Benchmark.stepSearch": "Search on this device",
   "Benchmark.stepFilter": "Filter the list",
   "Benchmark.stepMemory": "Memory used by the page",
@@ -2407,6 +2479,7 @@ export default {
   "Benchmark.budgetDownload": "Budget: under 10 s on 4G",
   "Benchmark.budgetSecond": "Budget: under 1 s",
   "Benchmark.budgetScroll": "Budget: under 5% of frames dropped",
+  "Benchmark.stressTest": "Stress test · No budget",
   "Benchmark.budgetFast": "Budget: under 100 ms",
   "Benchmark.noBudget": "No budget",
   "Benchmark.within": "Within budget",

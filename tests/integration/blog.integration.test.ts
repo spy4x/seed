@@ -34,7 +34,7 @@ import {
   readPublicPost,
 } from "@server/blog/public-blog.ts"
 import {
-  loadDemoBlogPosts,
+  loadBlogPostFiles,
   readSeedPosts,
   type SeedPost,
   upsertSeedPosts,
@@ -82,7 +82,10 @@ const SETUP: SubscribersSetup = {
 }
 const BRAND = { webAppUrl: `https://app.example.com` }
 
-async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+async function withSchema(
+  body: (sql: postgres.Sql, queryCount: () => number) => Promise<void>,
+): Promise<void> {
+  let queries = 0
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
   const schema = `blog_test_${uuidV7().replaceAll(`-`, ``)}`
@@ -91,11 +94,12 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     max: 5,
     transform: postgres.camel,
     database: schema,
+    debug: () => ++queries,
     onnotice: () => {},
   })
   try {
     await createTestDatabase(admin, schema)
-    await body(sql)
+    await body(sql, () => queries)
   } finally {
     await sql.end({ timeout: 5 })
     await dropTestDatabase(admin, schema)
@@ -701,13 +705,17 @@ Deno.test(`blog: read next puts the same topic first`, async () => {
 })
 
 Deno.test(`blog: a post and its live translations name each other, and read next keeps to the language (#527)`, async () => {
-  await withSchema(async (sql) => {
+  await withSchema(async (sql, queryCount) => {
     const blog = new PostgresBlogRepository(sql)
     const maya = await operator(sql)
     const [english, german, spanish, other] = [uuidV7(), uuidV7(), uuidV7(), uuidV7()]
     await blog.create(english, fields(`hello`), maya)
     await blog.create(german, fields(`hallo`, { language: `de`, translationOf: english }), maya)
-    await blog.create(spanish, fields(`hola`, { language: `es`, translationOf: english }), maya)
+    await blog.create(
+      spanish,
+      fields(`hola`, { language: `es`, translationOf: english, topic: `Engineering` }),
+      maya,
+    )
     await blog.create(other, fields(`anderes`, { language: `de` }), maya)
     for (const id of [english, german, other]) await blog.publish(id, 1, null, null, maya)
 
@@ -720,6 +728,41 @@ Deno.test(`blog: a post and its live translations name each other, and read next
     expect(translation!.post.translations).toEqual([{ language: `en`, slug: `hello` }])
     expect(translation!.readNext.map((post) => post.slug)).toEqual([`anderes`])
     expect((await readPublicPost(sql, `anderes`))!.post.translations).toEqual([])
+
+    const en = { language: `en`, slug: `hello` }
+    const de = { language: `de`, slug: `hallo` }
+    const es = { language: `es`, slug: `hola` }
+    expect(await listPublicPosts(sql, `Engineering`)).toEqual([])
+    const before = await listPublicPosts(sql, null)
+    expect(before.map((post) => post.translations)).toEqual([[], [en], [de]])
+    await blog.publish(spanish, 1, null, null, maya)
+    const [future, dropped, withdrawn] = [uuidV7(), uuidV7(), uuidV7()]
+    await blog.create(future, fields(`later`, { language: `fr`, translationOf: english }), maya)
+    await blog.publish(future, 1, LATER(), null, maya)
+    await blog.create(
+      dropped,
+      fields(`moin`, { language: `nds` as Language, translationOf: english }),
+      maya,
+    )
+    await blog.publish(dropped, 1, null, null, maya)
+    await blog.create(withdrawn, fields(`gone`, { language: `ru`, translationOf: english }), maya)
+    await blog.publish(withdrawn, 1, null, null, maya)
+    await blog.unpublish(withdrawn, 2, maya)
+
+    const count = queryCount()
+    const posts = await listPublicPosts(sql, null)
+    expect(queryCount() - count).toBe(1)
+    expect(posts.map(({ slug, translations }) => [slug, translations])).toEqual([
+      [`hola`, [de, en]],
+      [`anderes`, []],
+      [`hallo`, [en, es]],
+      [`hello`, [de, es]],
+    ])
+    expect(await listPublicPosts(sql, `Engineering`)).toEqual([posts[0]])
+    for (const post of posts) {
+      expect(post).not.toHaveProperty(`id`)
+      expect(post).not.toHaveProperty(`translationOf`)
+    }
   })
 })
 
@@ -1209,21 +1252,20 @@ Deno.test(`blog: lost jobs come back once`, async () => {
   await withSchema(async (sql) => {
     await upsertSeedPosts(sql, [seedPost(`live`), seedPost(`later`, { publishAt: LATER() })])
 
-    // The demo's wipe empties the job table but keeps the posts.
     await sql`DELETE FROM outbox_events`
     expect(await queueDueBlogJobs(sql)).toBe(1)
     expect(await queueDueBlogJobs(sql)).toBe(0)
   })
 })
 
-Deno.test(`blog: Seed's post files load only in demo mode, and loading twice writes nothing (#621)`, async (t) => {
+Deno.test(`blog: the post files load only when turned on, and loading twice writes nothing (#621)`, async (t) => {
   await withSchema(async (sql) => {
-    await t.step(`demo off reads no file and loads nothing`, async () => {
+    await t.step(`off reads no file and loads nothing`, async () => {
       const untouchable = {
-        readDir: () => Promise.reject(new Error(`read a file with demo mode off`)),
-        readText: () => Promise.reject(new Error(`read a file with demo mode off`)),
+        readDir: () => Promise.reject(new Error(`read a file with the post files off`)),
+        readText: () => Promise.reject(new Error(`read a file with the post files off`)),
       }
-      expect(await loadDemoBlogPosts(sql, { demo: false, fs: untouchable })).toBe(0)
+      expect(await loadBlogPostFiles(sql, { enabled: false, fs: untouchable })).toBe(0)
       const [{ posts }] = await sql<
         { posts: number }[]
       >`SELECT COUNT(*)::int AS posts FROM blog_posts`
@@ -1231,8 +1273,8 @@ Deno.test(`blog: Seed's post files load only in demo mode, and loading twice wri
     })
 
     const files = await readSeedPosts(denoFileSystem)
-    await t.step(`demo on loads every file, with its author and no account`, async () => {
-      expect(await loadDemoBlogPosts(sql, { demo: true, fs: denoFileSystem })).toBe(files.length)
+    await t.step(`on loads every file, with its author and no account`, async () => {
+      expect(await loadBlogPostFiles(sql, { enabled: true, fs: denoFileSystem })).toBe(files.length)
       const welcome = await bySlug(sql, `welcome-to-the-seed-blog`)
       expect(welcome).toMatchObject({
         status: `published`,
@@ -1246,7 +1288,7 @@ Deno.test(`blog: Seed's post files load only in demo mode, and loading twice wri
 
     await t.step(`a second load writes nothing`, async () => {
       const before = await sql`SELECT * FROM blog_posts ORDER BY id`
-      expect(await loadDemoBlogPosts(sql, { demo: true, fs: denoFileSystem })).toBe(0)
+      expect(await loadBlogPostFiles(sql, { enabled: true, fs: denoFileSystem })).toBe(0)
       expect(await sql`SELECT * FROM blog_posts ORDER BY id`).toEqual(before)
     })
   })

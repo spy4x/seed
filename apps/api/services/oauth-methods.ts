@@ -122,7 +122,16 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
     const proves = key &&
       (key.method.startsWith("oauth:") || key.method === PASSKEY_METHOD ||
         key.method === SIGN_IN_LINK_METHOD)
-    if (!proves) return null
+    return proves ? await sessionProofUntil(session) : null
+  }
+
+  async function confirmedByPasskey({ session, user }: AppAuthState): Promise<boolean> {
+    const key = await db.authStore.findKeyById(session.keyId)
+    return key?.method === PASSKEY_METHOD && key.userId === user.id &&
+      session.userId === user.id && (await sessionProofUntil(session)) !== null
+  }
+
+  async function sessionProofUntil(session: AuthSessionRecord): Promise<Date | null> {
     // The session row the request carries has no start time; the devices list has it.
     const started = (await sessions.listForUser(session.userId))
       .find((row) => row.id === session.id)?.createdAt
@@ -149,6 +158,8 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
     keyId: number,
   ): Promise<UnlinkOutcome> {
     const outcome = await db.begin(async (tx) => {
+      // A reset may claim the address this method releases. Queue before either lock.
+      await tx.lockAuthUser(user.id)
       // Two unlinks at once each see the other's method as the one that remains; the lock makes
       // the second read after the first has finished.
       await tx.lockUser(user.id)
@@ -201,5 +212,5 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
     return outcome
   }
 
-  return { methods, proofUntil, unlink }
+  return { methods, proofUntil, confirmedByPasskey, unlink }
 }

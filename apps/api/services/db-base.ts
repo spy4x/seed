@@ -3,7 +3,7 @@ import { DbServiceBase, type RowCache, type Sql } from "@spy4x/server/db"
 import type { AuthSessionRecord, AuthStore } from "@spy4x/server/auth"
 import { createPostgresAuthStore, createPostgresSessionStore } from "@spy4x/server/auth/postgres"
 import type { SessionStore } from "@spy4x/server/sign-in"
-import { type User, type UserBase, UserMFAStatus } from "@domain/identity"
+import { type Language, type User, type UserBase, UserMFAStatus } from "@domain/identity"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import { PostgresNotificationRepository } from "@server/notifications/postgres-notification-repository.ts"
@@ -42,6 +42,7 @@ import {
   type SignInMethodChange,
 } from "@server/jobs/sign-in-method-mail.ts"
 import { touchUserSeen } from "@server/auth/sessions.ts"
+import { lockAuthUserRow } from "@server/auth/lock-auth-user.ts"
 import { type ViewAsRows, viewAsRows } from "@server/auth/view-as.ts"
 import { PostgresFeedback } from "@server/feedback/postgres-feedback.ts"
 import { type ApiTokenRows, apiTokenRows } from "@server/api-tokens/api-tokens.ts"
@@ -404,12 +405,13 @@ export class AppDbBase extends DbServiceBase {
     return lockUserRow(this.sql, userId)
   }
 
-  /**
-   * Locks a password key until the transaction ends: the user's, or the one whose subject is the
-   * address. A password reset and an address move both take this lock first, so one waits for the
-   * other and neither copies a password hash the other is replacing. Inside `begin()` only.
-   */
-  lockPasswordKey(where: { userId: number } | { subject: string }): Promise<void> {
+  /** Before taking key, address or profile locks in an account change. Inside `begin()` only. */
+  lockAuthUser(userId: number): Promise<void> {
+    return lockAuthUserRow(this.sql, userId)
+  }
+
+  /** Lock the password key after the auth user. Inside `begin()` only. */
+  lockPasswordKey(where: { userId: number } | { keyId: number }): Promise<void> {
     return lockPasswordKeyRow(this.sql, where)
   }
 
@@ -432,7 +434,8 @@ export class AppDbBase extends DbServiceBase {
        * Writes the marker row and queues the worker job that writes the starter data, with the
        * notes on or off: the job reads `NOTES` itself and skips only the welcome note.
        */
-      queue: (userId: number): Promise<void> => scheduleStarterData(sql, userId),
+      queue: (userId: number, language?: Language): Promise<void> =>
+        scheduleStarterData(sql, userId, language),
       /** Whether `userId` has a starter-data request the worker has not finished yet. */
       pending: async (userId: number): Promise<boolean> => {
         const rows = await sql`
@@ -490,7 +493,7 @@ export class AppDbBase extends DbServiceBase {
    * Profile pictures (`@server/auth/profile-pictures.ts`) and their signed uploads in the
    * ledger every feature shares (`@server/files/upload-ledger.ts`). Built per access, like `group`,
    * so inside `begin()` every write joins the transaction. A change of picture also drops the
-   * cached `users` row, which the session and the profile show.
+   * cached `users` row.
    */
   get pictures() {
     return picturesAccess(this.sql, this.userCache)

@@ -8,8 +8,11 @@ panel.
 
 ## The admin panel's Billing pages
 
-**Billing** in the admin panel lists every group with a subscription. With billing off, it says so
-and links to the setup guide. The list shows:
+**Billing** in the admin panel lists every group with a subscription. With billing off, it shows
+the guide's path in the product repository, `docs/billing.md`. To link to a hosted guide, set
+`ADMIN_BILLING_SETUP_URL` in `apps/admin/src/modules/billing/module.tsx` to its trusted HTTPS URL.
+
+The list shows:
 
 - Figures: monthly revenue at list price per currency, paying and past-due groups, trials, trials
   ending within 7 days, and subscriptions set to end.
@@ -41,7 +44,19 @@ check the payment in Stripe and return the money another way.
 Time at no charge counts from the later of now and the time already covered. Only a trialing,
 active or past-due subscription can get it.
 
-Below its history, a group's page lists its [referrals](billing.md#referrals): the group whose link
+Below its history, a group's page lists its newest 20
+[one-time purchases](billing.md#one-time-purchases), each with its product, quantity, amount and
+day. Refund one in Stripe: a full refund shows in the list, and takes away a plan the purchase
+[sold](billing.md#a-plan-for-one-payment). A partial refund does not. A refund can still fail in
+Stripe afterwards (`refund.failed`), which the app does not hear of: return the money another way,
+since the purchase stays refunded. For a group without a subscription, its page in Groups lists
+them.
+
+A group that bought its plan shows "Bought with one payment" on its page in Groups and takes no
+gift (409). The log line `billing plan was bought twice; refund this payment in Stripe` asks for a
+refund by hand.
+
+Below purchases, the page lists [referrals](billing.md#referrals): the group whose link
 brought it, if any, under "Referred by", and the groups it brought, oldest first, each with the day
 it signed up, its status and its credits. A referral is pending until the group whose link it was is
 credited, then rewarded; it is refused when the friend's payment was refunded, disputed or made with
@@ -90,7 +105,8 @@ keeps both actions hidden until it can rule out that account. The panel calls th
   characters. The end date is optional, in the future, and at most 10 years away. Without one, the
   gift lasts until an operator ends it.
 - A group with a subscription that is not cancelled gets no gift (409): Stripe may still charge it.
-  Cancel the group's subscription first. A group with an active gift gets no second one (409): end
+  Cancel the group's subscription first. A group that bought a plan gets no gift (409), since it
+  would change nothing. A group with an active gift gets no second one (409): end
   the first.
 - At its end date the gift stops giving the plan at once: the plan check compares the date with
   the clock.
@@ -122,8 +138,9 @@ keeps both actions hidden until it can rule out that account. The panel calls th
 
 ## Who may do what in the product
 
-- Every member sees the group's plan on the Billing tab.
-- Only the owner may open a checkout or the Stripe customer portal. Another member gets 403
+- Every member sees the group's plan and its one-time purchases on the Billing tab.
+- Only the owner may open a checkout, for the plan or a one-time purchase, or the Stripe customer
+  portal. Another member gets 403
   `ROLE_INSUFFICIENT`, and a person outside the group gets 404.
 - A group whose subscription is not cancelled cannot open a second checkout: 409
   `ALREADY_SUBSCRIBED`. That holds even when the subscription shows as Free (paused or incomplete).
@@ -165,7 +182,8 @@ owner's customer, and never charges the old owner's card again without their say
    checkout paid with a customer already handed over, even if the group came back to its payer
    since. A trial the refunded checkout used is not given back.
 
-The settings page tells the owner the first four before they transfer.
+For a subscribed group, the transfer dialog tells the owner when their subscription ends and
+that the new owner chooses a plan.
 
 ## Fix it in the Stripe dashboard
 

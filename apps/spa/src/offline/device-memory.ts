@@ -1,7 +1,7 @@
 import { createSignedInHint } from "@spy4x/platform/browser/signed-in-hint"
 import { clearBrowserStorage } from "../browser-storage.ts"
 import type { SessionUser } from "../state/session.ts"
-import { forgetDeviceCopy, type OfflineStorage, readsDatabase } from "./index.ts"
+import { browserStorage, forgetDeviceCopy, type OfflineStorage, readsDatabase } from "./index.ts"
 import { browserDatabases, type QueueDatabases } from "./send-once.ts"
 
 /**
@@ -42,6 +42,19 @@ const owedDeletions = createSignedInHint<number[]>(`offline:owed-deletion`, {
     Array.isArray(value) && value.every((id) => typeof id === `number`),
 })
 
+/** An empty list alongside a read debt means only reads remain. Older pages left no list. */
+const owedQueues = createSignedInHint<string[]>(`offline:owed-queues`, {
+  validate: (value): value is string[] =>
+    Array.isArray(value) && value.every((name) => {
+      const owner = typeof name === `string` && /^offline:user:(\d+):/.exec(name)
+      return !!owner && isQueueOf(name, Number(owner[1]))
+    }),
+})
+
+function queues(userId: number): string[] {
+  return Object.values(browserStorage.writableCollections(userId)).map(({ database }) => database)
+}
+
 /** Whether the IndexedDB database `name` holds something of one of `userIds`. */
 function belongsTo(name: string, userIds: readonly number[]): boolean {
   return userIds.some((id) =>
@@ -52,7 +65,7 @@ function belongsTo(name: string, userIds: readonly number[]): boolean {
 
 /** Whether the IndexedDB database `name` is one of the queues of unsent writes of `userId`. */
 function isQueueOf(name: string, userId: number): boolean {
-  return name === `offline:user:${userId}:outbox` || name === `offline:user:${userId}:tags-outbox`
+  return queues(userId).includes(name)
 }
 
 /**
@@ -61,20 +74,15 @@ function isQueueOf(name: string, userId: number): boolean {
  */
 export interface DeviceMemory {
   owedIds(): number[]
-  isKeptQueue(userId: number): boolean
+  discarding(userId: number): boolean
   clearChosenSignOut(): void
   claimKeptQueue(userId: number): void
   whenForgettingSettled(): Promise<void>
-  settleOwed(storage?: OfflineStorage, also?: number): Promise<void>
-  deleteDatabases(
-    databases?: QueueDatabases,
-    userIds?: readonly number[],
-    keepQueueOf?: number,
-  ): void
+  retryDeletions(storage?: OfflineStorage, databases?: QueueDatabases): Promise<void>
   trackLayerDeletion(userId: number, stopAndForget: () => Promise<void>): void
   rememberUser(user: SessionUser, storage?: OfflineStorage, databases?: QueueDatabases): void
   forgetUser(storage?: OfflineStorage): Promise<void>
-  wipeDevice(storage?: OfflineStorage, databases?: QueueDatabases): Promise<void>
+  wipeDevice(storage?: OfflineStorage, databases?: QueueDatabases, active?: number): Promise<void>
   wipeDeviceKeepingQueue(storage?: OfflineStorage, databases?: QueueDatabases): Promise<void>
   recallUser(): SessionUser | null
 }
@@ -85,15 +93,28 @@ export interface DeviceMemory {
 export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
   const owedIds = (): number[] => owedDeletions.recall() ?? []
 
+  // Before queues had their own marker, a deletion covered all queues unless explicitly kept.
+  const pending = () =>
+    owedQueues.recall() ??
+      owedIds().filter((id) => keptQueue.recall() !== id).flatMap(queues)
+
+  const record = (names: string[]): void => {
+    if (names.length || owedIds().length) owedQueues.remember(names)
+    else owedQueues.forget()
+  }
+
   const owe = (userId: number): void => {
+    const names = pending()
     const ids = owedIds()
     if (!ids.includes(userId)) owedDeletions.remember([...ids, userId])
+    record(names)
   }
 
   const disown = (userId: number): void => {
     const rest = owedIds().filter((id) => id !== userId)
     if (rest.length > 0) owedDeletions.remember(rest)
     else owedDeletions.forget()
+    if (owedQueues.recall()?.length === 0) record([])
   }
 
   /** The deletions started on this page, in order; resolved when all of them have been tried. */
@@ -134,27 +155,39 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
     return forgetting
   }
 
-  /**
-   * Queues the deletion of the app's IndexedDB databases after the deletions already queued, so a
-   * copy those finish is not opened again afterwards: every database, or only those of `userIds`,
-   * but the queues of `keepQueueOf`.
-   */
+  const deletingQueues = new Set<string>()
+
+  /** Delete only unfinished queues on retry. A failed or unavailable listing proves nothing. */
   const deleteDatabases = (
     databases: QueueDatabases = browserDatabases,
     userIds?: readonly number[],
     keepQueueOf?: number,
   ): void => {
+    const due = new Set(pending().filter((name) => !deletingQueues.has(name)))
+    for (const name of due) deletingQueues.add(name)
     forgetting = forgetting.then(async () => {
       try {
-        const listed = (await databases.list() ?? []).filter((name) =>
-          keepQueueOf === undefined || !isQueueOf(name, keepQueueOf)
-        )
-        const names = userIds ? listed.filter((name) => belongsTo(name, userIds)) : listed
+        const listed = await databases.list()
+        if (!listed) return
+        const names = listed.filter((name) => {
+          if (due.has(name)) return true
+          if (deletingQueues.has(name)) return false
+          if (!userIds) return keepQueueOf === undefined || !isQueueOf(name, keepQueueOf)
+          return belongsTo(name, userIds) && !userIds.some((id) => isQueueOf(name, id))
+        })
         const results = await Promise.allSettled(names.map((name) => databases.delete(name)))
+        // A queue absent from the listing is already gone, including after a page closed mid-wipe.
+        const failedNames = new Set<string>()
+        results.forEach((result, index) => {
+          if (result.status === "rejected") failedNames.add(names[index])
+        })
+        record(pending().filter((name) => !due.has(name) || failedNames.has(name)))
         const failed = results.find((result) => result.status === `rejected`)
         if (failed) throw failed.reason
       } catch (error) {
         console.warn(`The data this app kept on the device could not all be deleted.`, error)
+      } finally {
+        for (const name of due) deletingQueues.delete(name)
       }
     })
   }
@@ -166,9 +199,26 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
     return settleOwed(storage, remembered?.id)
   }
 
-  const wipeDevice = (storage?: OfflineStorage, databases?: QueueDatabases): Promise<void> => {
+  const retryDeletions = (storage?: OfflineStorage, databases?: QueueDatabases) => {
+    const ids = owedIds().filter((id) => !settling.has(id))
+    const names = pending()
+    if (ids.length || names.some((name) => !deletingQueues.has(name))) {
+      record(names)
+      void settleOwed(storage)
+      deleteDatabases(databases, ids)
+    }
+    return forgetting
+  }
+
+  const wipeDevice = (
+    storage?: OfflineStorage,
+    databases?: QueueDatabases,
+    active?: number,
+  ): Promise<void> => {
     // Before the kept queue goes, so another tab that keeps it after this sees the choice.
     chosenSignOut.remember(true)
+    const owners = [signedInHint.recall()?.id, keptQueue.recall(), active]
+    record([...new Set([...pending(), ...owners.flatMap((id) => id == null ? [] : queues(id))])])
     keptQueue.forget()
     void forgetUser(storage)
     void clearBrowserStorage()
@@ -205,6 +255,7 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
       return
     }
     // Owed before the hint names the new person, so a page closed in between still deletes them.
+    record([...new Set([...pending(), ...others.flatMap(queues)])])
     for (const id of others) owe(id)
     keptQueue.forget()
     void clearBrowserStorage()
@@ -231,14 +282,13 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
 
   return {
     owedIds,
-    isKeptQueue: (userId) => keptQueue.recall() === userId,
+    discarding: (userId) => pending().some((name) => isQueueOf(name, userId)),
     clearChosenSignOut: () => chosenSignOut.forget(),
     claimKeptQueue: (userId) => {
       if (keptQueue.recall() === userId) keptQueue.forget()
     },
     whenForgettingSettled: () => forgetting,
-    settleOwed,
-    deleteDatabases,
+    retryDeletions,
     trackLayerDeletion,
     rememberUser,
     forgetUser,

@@ -34,11 +34,16 @@ export function source(path: string): string {
 }
 
 /** A feature as the page lists it, without the side its picture goes on: the tier decides that. */
-export type Feature = Omit<FeatureSectionProps, "flip"> & {
-  nav: string
-  /** Its visual holds a product screenshot (`picture img`), which the lightbox opens. */
-  shots?: true
-}
+export type Feature =
+  & Omit<FeatureSectionProps, "flip">
+  & Required<
+    Pick<FeatureSectionProps, "facts" | "code">
+  >
+  & {
+    nav: string
+    /** Its visual holds a product screenshot (`picture img`), which the lightbox opens. */
+    shots?: true
+  }
 
 /** One group of features with its heading, status line and features, in page order. */
 export interface Tier extends Omit<FeatureTierProps, "children"> {

@@ -8,9 +8,8 @@
 # Images built here, with kaniko as in ci.yml (`--no-push`, no secret, no volume, not privileged):
 # the base (Dockerfile.base) and the four that start from no base image (api and mpa on Node and
 # on Bun). The api and mpa images add only app files to the base, so its OS packages are theirs,
-# and `deno audit` covers their JS dependencies. The spa and admin images start from nginx, which
-# kaniko cannot build from without a registry, so crane pulls that image as a tarball, as
-# release.yml does.
+# and `deno audit` covers their JS dependencies. The SPA and admin share the same nginx-runtime
+# stage. Build it alone to include Alpine upgrades without building the app.
 
 when:
   - event: cron
@@ -64,15 +63,13 @@ steps:
       - executor --context "$$PWD" --dockerfile apps/mpa/dockerfile.bun --no-push
         --destination image-scan/mpa-bun:weekly --tar-path "$$PWD/image-scan/mpa-bun.tar" --registry-mirror mirror.gcr.io
 
-  pull-nginx:
-    # The image apps/spa/dockerfile.prod and apps/admin/dockerfile.prod end on. crane v0.22.1, as
-    # in release.yml: its `debug` build, pinned by digest, whose shell is /busybox/sh.
-    image: gcr.io/go-containerregistry/crane:debug@sha256:e78770b31258a3846f878036d9c1f63fbe4c871f9f56990bf77fd95c013e3c1b
-    entrypoint: ["/busybox/sh", "-c", "echo $$CI_SCRIPT | /busybox/base64 -d | /busybox/sh -e"]
-    depends_on: []
+  build-nginx:
+    <<: *kaniko
     commands:
       - mkdir -p image-scan
-      - crane pull docker.io/nginxinc/nginx-unprivileged:stable-alpine image-scan/nginx.tar
+      - executor --context "$$PWD" --dockerfile apps/spa/dockerfile.prod --no-push
+        --skip-unused-stages --target nginx-runtime
+        --destination image-scan/nginx:weekly --tar-path "$$PWD/image-scan/nginx.tar"
 
   scan:
     # osv-scanner v2.8.0, which is the image's entrypoint, not on the PATH. It exits 1 when it finds a vulnerability, which is not a failure here:
@@ -84,7 +81,7 @@ steps:
       build-api-bun,
       build-mpa-node,
       build-mpa-bun,
-      pull-nginx,
+      build-nginx,
     ]
     commands:
       - |

@@ -12,6 +12,9 @@ import {
   PLANS,
   priceOf,
 } from "./plans.ts"
+import type { ProductOffer } from "./products.ts"
+import { ownedCovers, planRank } from "./plan-purchases.ts"
+import { type GroupPurchase, readProducts, readPurchases } from "./purchases.ts"
 import {
   type BillingNotice,
   BillingNoticeKind,
@@ -74,10 +77,21 @@ export interface GroupBilling {
   /** Only for billing managers with referrals enabled. */
   referralCode: string | null
   /**
+   * The group is on {@link planId} because it bought it for one payment, with no end and no renewal.
+   * `false` while a higher gift or subscription gives its plan. Every member reads it, like the plan.
+   */
+  owned: boolean
+  /** What may be bought now (`productOffers`); empty for anyone who may not manage the billing. */
+  products: readonly ProductOffer[]
+  /** The newest `PURCHASE_LIST_LIMIT` purchases, newest first. Every member reads them. */
+  purchases: readonly GroupPurchase[]
+  /**
    * How many live notes the group holds, or `null` when its plan has no note cap or billing is off:
    * they are counted only where there is a cap to compare them with.
    */
   notesUsed: number | null
+  /** Members including the owner, excluding pending invitations. Null with no cap or billing off. */
+  membersUsed: number | null
 }
 
 /** A gift as the billing read shows it: the plan it gives, and when it stops (`null`: never). */
@@ -93,7 +107,9 @@ export interface GroupGift {
  * transferred the group: the subscription then is not the current owner's to manage, so the view
  * offers a checkout instead and gives no notice about it. `plans` is the catalog, {@link PLANS}
  * unless a test passes its own. `gift` is the group's gift ({@link StoredGift}): while it is active,
- * `planId` is its plan.
+ * `planId` is its plan. `ownedPlan` is the plan the group bought for one payment
+ * ({@link ownedPlanId}): a higher gift or subscription outranks it ({@link effectivePlanId}), and
+ * nothing is said about the bill of a subscription to a plan it covers.
  */
 export function toGroupBilling(
   subscription: StoredSubscription | null,
@@ -106,30 +122,42 @@ export function toGroupBilling(
   handedOver = false,
   plans: readonly Plan[] = PLANS,
   gift: StoredGift | null = null,
+  ownedPlan: string | null = null,
 ): GroupBilling {
   const canManage = enabled && canManageBilling(role)
   const live = enabled && hasLiveSubscription(subscription) ? subscription : null
-  const seatPlan = enabled && isSeatBilled(subscription, plans)
+  const planId = enabled
+    ? effectivePlanId(subscription, now, graceDays, plans, gift, ownedPlan)
+    : FREE_PLAN_ID
+  const ownedRank = enabled ? planRank(ownedPlan, plans) : -1
+  // The purchase is why the group is on its plan: nothing higher outranks it.
+  const owned = ownedRank >= 0 && planId === ownedPlan
+  // The subscription's plan is one the group has bought, so nothing about its bill is said.
+  const covered = enabled && ownedCovers(ownedPlan, subscription?.planId ?? null, plans)
+  const seatPlan = enabled && !covered && isSeatBilled(subscription, plans)
     ? findPlan(subscription!.planId!, plans)
     : null
   const seatPeriod = subscription?.period ?? BillingPeriod.Monthly
   const seatAmount = seatPlan && priceOf(seatPlan, seatPeriod)
-  const giving = enabled && giftIsActive(gift, now) && isGroupPlan(findPlan(gift.planId, plans))
-    ? gift
-    : null
+  const giving =
+    enabled && !owned && giftIsActive(gift, now) && isGroupPlan(findPlan(gift.planId, plans))
+      ? gift
+      : null
   return {
     enabled,
-    planId: enabled ? effectivePlanId(subscription, now, graceDays, plans, gift) : FREE_PLAN_ID,
+    planId,
     status: enabled ? subscription?.status ?? null : null,
     currentPeriodEnd: enabled ? subscription?.currentPeriodEnd ?? null : null,
     cancelAtPeriodEnd: enabled ? subscription?.cancelAtPeriodEnd ?? false : false,
     trialEnd: enabled ? subscription?.trialEnd ?? null : null,
     period: live?.period ?? null,
-    notice: canManage && !handedOver ? billingNoticeOf(subscription, now, graceDays) : null,
+    notice: canManage && !handedOver && !covered
+      ? billingNoticeOf(subscription, now, graceDays)
+      : null,
     canManage,
     subscribed: enabled && hasLiveSubscription(subscription) && !handedOver,
     hasCustomer: enabled && hasCustomer,
-    ...(canManage && handedOver && {
+    ...(canManage && handedOver && ownedRank < 0 && {
       handoverTrialDays: hasCustomer
         ? 0
         : handoverTrialDays(subscription, now, graceDays, plans) ?? 0,
@@ -140,7 +168,11 @@ export function toGroupBilling(
       : null,
     gift: giving && { planId: giving.planId, endsAt: giving.endsAt },
     referralCode: null,
+    owned,
+    products: [],
+    purchases: [],
     notesUsed: null,
+    membersUsed: entitlementsOf(planId, enabled, plans).limits.maxMembers === null ? null : members,
   }
 }
 
@@ -265,7 +297,8 @@ function readNotice(value: unknown): BillingNotice | null | undefined {
 
 /**
  * Reads a {@link GroupBilling} back from the API's JSON, its dates included; `null` when any field
- * is missing or of the wrong kind. Both web apps read the billing through it.
+ * required by the wire format is missing or of the wrong kind. Missing or invalid usage counts
+ * become `null`. Both web apps read the billing through it.
  */
 export function readGroupBilling(value: unknown): GroupBilling | null {
   if (typeof value !== "object" || value === null) return null
@@ -305,7 +338,12 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     seatPrice,
     gift,
     referralCode: typeof billing.referralCode === "string" ? billing.referralCode : null,
+    // A copy made before plans could be bought has no flag.
+    owned: billing.owned === true,
+    products: readProducts(billing.products),
+    purchases: readPurchases(billing.purchases),
     notesUsed: whole(billing.notesUsed) ? billing.notesUsed : null,
+    membersUsed: whole(billing.membersUsed) ? billing.membersUsed : null,
   }
 }
 

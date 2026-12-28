@@ -85,7 +85,7 @@ export enum PlanSubject {
   Group = 1,
   /**
    * A person pays, and the plan is theirs, not a group's: only the personal checkout sells it
-   * (`personal.ts`), and every group path ignores it, so a group never gets it.
+   * (`personal.ts`). It can raise allowances for groups they own.
    */
   User = 2,
 }
@@ -230,18 +230,41 @@ export function yearlySavingOf(plan: Plan): number {
   return plan.yearlyAmount === null ? 0 : Math.max(0, plan.amount * 12 - plan.yearlyAmount)
 }
 
+/** A missing or personal group plan falls back to Free. Only a personal plan can add to it. */
+function allowancePlans(planId: string, plans: readonly Plan[], ownerPlanId?: string | null) {
+  const group = findPlan(planId, plans)
+  const owner = ownerPlanId == null ? null : findPlan(ownerPlanId, plans)
+  return {
+    group: isGroupPlan(group) ? group : plans[0],
+    owner: isUserPlan(owner) ? owner : null,
+  }
+}
+
 /**
- * What a group may do: its plan's entitlements, or {@link UNLIMITED} while billing is off, since
- * nobody could pay to lift a cap. An id no plan has gets the free plan's. `plans` is the catalog,
- * {@link PLANS} unless a test passes its own.
+ * Pass the owner's live personal plan to include features from either plan and the higher
+ * cap for each count. With billing off nobody could pay to lift a cap, so all are lifted.
  */
 export function entitlementsOf(
   planId: string,
   billingEnabled: boolean,
   plans: readonly Plan[] = PLANS,
+  ownerPlanId?: string | null,
 ): Entitlements {
   if (!billingEnabled) return UNLIMITED
-  return (plans.find((plan) => plan.id === planId) ?? plans[0]).entitlements
+  const { group, owner } = allowancePlans(planId, plans, ownerPlanId)
+  if (!owner) return group.entitlements
+
+  const features = { ...group.entitlements.features }
+  const limits = { ...group.entitlements.limits }
+  for (const key of Object.keys(features) as FeatureKey[]) {
+    features[key] ||= owner.entitlements.features[key]
+  }
+  for (const key of Object.keys(limits) as LimitKey[]) {
+    const a = limits[key]
+    const b = owner.entitlements.limits[key]
+    limits[key] = a === null || b === null ? null : Math.max(a, b)
+  }
+  return { features, limits }
 }
 
 /**
@@ -259,16 +282,36 @@ export function freePlanAllowsNothing(plans: readonly Plan[] = PLANS): boolean {
 }
 
 /**
- * The file rules of a group's plan. With billing off every group has the free plan's: unlike the
- * caps of {@link entitlementsOf}, they are never lifted. `plans` is the catalog, {@link PLANS}
- * unless a test passes its own.
+ * The caps an imported group's file must fit: the free plan's, which the new group starts on. When
+ * that plan {@link freePlanAllowsNothing allows nothing}, no export could ever be imported, so the
+ * rows are not capped: the group arrives as one that stopped paying, which keeps what it holds and
+ * adds nothing. Uploaded files stay capped, as they cost storage. `plans` is the catalog,
+ * {@link PLANS} unless a test passes its own.
  */
+export function importLimitsOf(
+  billingEnabled: boolean,
+  plans: readonly Plan[] = PLANS,
+): Entitlements["limits"] {
+  const { limits } = entitlementsOf(FREE_PLAN_ID, billingEnabled, plans)
+  if (!freePlanAllowsNothing(plans)) return limits
+  const { maxAttachments, storageBytes } = limits
+  return { ...UNLIMITED.limits, maxAttachments, storageBytes }
+}
+
+/** Take the higher of each file rule across both plans. With billing off Free's rules still hold. */
 export function attachmentRulesOf(
   planId: string,
   billingEnabled: boolean,
   plans: readonly Plan[] = PLANS,
+  ownerPlanId?: string | null,
 ): AttachmentRules {
-  return ((billingEnabled ? findPlan(planId, plans) : null) ?? plans[0]).attachments
+  if (!billingEnabled) return plans[0].attachments
+  const { group, owner } = allowancePlans(planId, plans, ownerPlanId)
+  if (!owner) return group.attachments
+  return {
+    maxFileBytes: Math.max(group.attachments.maxFileBytes, owner.attachments.maxFileBytes),
+    maxPerRecord: Math.max(group.attachments.maxPerRecord, owner.attachments.maxPerRecord),
+  }
 }
 
 /**

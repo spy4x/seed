@@ -25,8 +25,8 @@ The five rules that matter most:
 5. **Files small enough to read whole.** No source file is over 800 lines outside the
    translations, and a ratchet stops the number of test files over it from growing.
 
-What Seed lacks most: an agent can **operate** only a little of it (it reads the operator area and
-retries failed jobs; other admin actions need a person's password). Its reading and writing side
+What Seed lacks most: an agent can **operate** only a little of it (it reads the operator area,
+retries failed jobs and sends password resets). Its reading and writing side
 is already strong.
 
 ## The definition
@@ -157,8 +157,8 @@ Measured on 2026-12-02.
 | Logs                       | the API logger writes JSON lines with the request id; `console` is refused in server code           |
 | Guard tests                | a failure names the rule, its doc and the fix, then the offending list (since 2026-12-08)            |
 | Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step (Woodpecker's view)    |
-| Operating                  | `/api/health`; operator MCP reads and retries failed jobs; other admin actions need a person's password |
-| MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); operator reads and failed job retry on `/api/admin/mcp` |
+| Operating                  | `/api/health`; operator MCP reads, retries failed jobs and sends password resets |
+| MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); operator tools on `/api/admin/mcp` (`docs/operator-mcp.md`) |
 
 Strong already: one check command with quiet output, the docs map and its test, recipes for the
 common shapes, the error body, the `.ignore` for search, and a local stack per browser test.
@@ -178,14 +178,6 @@ common shapes, the error body, the `.ignore` for search, and a local stack per b
 Seed's `AGENTS.md` reaches every product, because a product takes Seed's changes as a patch
 ([Building a product on Seed](products.md)). The global rules hold what applies to every
 repository, Seed or not.
-
-## Work for Seed
-
-Most valuable first:
-
-1. Operate Seed by an agent: the operator MCP server's mail resend
-   ([#2446](https://github.com/spy4x/seed/issues/2446)), through the admin app's own checks and
-   audit.
 
 ## Sources
 

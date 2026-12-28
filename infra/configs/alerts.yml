@@ -16,6 +16,39 @@ groups:
           summary: '{{ $labels.project }}: {{ $value | printf "%.0f" }} API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
           description: 'Read the API log in Grafana (VictoriaLogs, container_name: the api container) and the error tracker.'
 
+      # Vector first exposes a series on failure. Count that first sample from zero.
+      - alert: BillingWebhookFailures
+        expr: |
+          sum by (project, status) (increase_pure(billing_webhook_failures_total{project!="",status="500"}[5m])) >= 1
+          or sum by (project, status) (increase_pure(billing_webhook_failures_total{project!="",status="400"}[5m])) >= 2
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: billing webhook returned HTTP {{ $labels.status }}'
+          description: 'Check payment deliveries and the API log for POST /api/webhooks/billing.'
+
+  - name: queue
+    rules:
+      - alert: QueueStalled
+        expr: max by (project) (pg_queue_oldest_due_seconds{project!="",job="postgres"}) > 300
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: a job has been due for over 5 minutes'
+          description: 'Check the worker logs and the oldest due job on the System page.'
+
+      # Even a failed scrape produces up=0. Only expect a gauge from this stack's target.
+      - alert: QueueUnreadable
+        expr: |
+          max by (project) (up{project!="",job="postgres",instance="postgres-prometheus-exporter:9187"})
+          unless on (project) pg_queue_oldest_due_seconds{job="postgres"}
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: cannot read the job queue'
+          description: 'Check Postgres and the postgres-prometheus-exporter logs.'
+
   - name: disk
     rules:
       # The disk that holds .volumes, so Postgres' data too. VictoriaMetrics reports it about its

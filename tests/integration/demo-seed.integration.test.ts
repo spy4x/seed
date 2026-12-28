@@ -15,7 +15,9 @@ import {
   fakeWorkspace,
 } from "../../apps/worker/demo/fake-data.ts"
 import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
+import { apiCallRows, fakeApiCalls } from "../../apps/worker/demo/api-calls.ts"
 import { FAKE_FEEDBACK } from "../../apps/worker/demo/feedback.ts"
+import { fakePurchases } from "../../apps/worker/demo/purchases.ts"
 import { fakeReferrals } from "../../apps/worker/demo/referrals.ts"
 import { BILLING_AUDIT_EVENTS, ReferralStatus } from "@domain/billing"
 import { AuthAuditEventType } from "@domain/identity"
@@ -209,6 +211,19 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
         (SELECT COUNT(*)::int FROM catalog_tracking_links) AS links
     `
     expect({ sources, links }).toEqual({ sources: SAMPLE_CATALOG_SOURCES.length, links: 0 })
+    // A few themed groups' token API calls over the last days, for the admin's chart.
+    const calls = fakeApiCalls(OPTIONS.dataSeed, data.groups.length)
+    const written = await sql<{ name: string; day: string; calls: number }[]>`
+      SELECT g.name, a.day::text AS day, a.calls FROM api_calls_daily a
+      JOIN groups g ON g.id = a.group_id ORDER BY g.name, a.day
+    `
+    const names = data.groups.map((group) => group.name)
+    expect(counts.apiCallDays).toBe(calls.length)
+    expect([...written]).toEqual(
+      apiCallRows(calls, names, NOW)
+        .map(({ groupId, day, calls }) => ({ name: groupId, day, calls }))
+        .sort((a, b) => a.name.localeCompare(b.name) || a.day.localeCompare(b.day)),
+    )
     // A paying group's link, and its referrals in every status, which the admin app lists on its
     // billing page. The customer that paid is the referred group's own.
     const referrals = await sql<
@@ -242,6 +257,21 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
         ownCustomer: true,
       })),
     )
+    // One-time purchases, for the billing page and for the page of a group without one. The lists
+    // sort by id, so the ids follow the dates.
+    const purchases = await sql<{ name: string; quantity: number; amount: number; at: Date }[]>`
+      SELECT g.name, p.quantity, p.amount::int AS amount, p.purchased_at AS at
+      FROM billing_purchases p JOIN groups g ON g.id = p.group_id ORDER BY p.id
+    `
+    expect(purchases.map(({ name, quantity, amount }) => ({ name, quantity, amount }))).toEqual(
+      fakePurchases(data).map(({ group, product, quantity }) => ({
+        name: data.groups[group].name,
+        quantity,
+        amount: product.amount * quantity,
+      })),
+    )
+    const times = purchases.map(({ at }) => at.getTime())
+    expect(times).toEqual(times.toSorted((a, b) => a - b))
     // Both sides of the rewarded one have their credit; the friend's of the revoked one failed.
     const credits = await sql<
       { status: number; side: number; granted: boolean; failed: boolean; waited: boolean }[]
@@ -433,6 +463,8 @@ Deno.test("the demo seed shows feedback, some new, some done by the administrato
       admin[0].id,
     ])
     expect(rows.filter((row) => row.mayQuote).length).toBe(1)
+    expect(await sql`SELECT may_quote AS consent FROM feedback WHERE testimonial_approved`)
+      .toEqual([{ consent: true }])
     // The quotable one is shown under its sender's own name.
     const names = await sql`
       SELECT f.quote_name AS "quoteName", u.first_name || ' ' || u.last_name AS name

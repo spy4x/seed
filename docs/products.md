@@ -20,35 +20,39 @@ product's first pull request:
 1. Record the Seed commit the copy came from, in `.seed/commit`. That is the Seed commit whose
    files are exactly those of the product's first commit. Seed's newest commit is not always it: a
    commit that lands in Seed between the copy and this step would be skipped by every later sync,
-   without an error. When the file is missing, `deno task init` writes the Seed commit whose files
-   match one of the product's first commits, and Seed's current `main` only when none matches. So
-   check it, and write the right one yourself when it is wrong:
+   without an error. When the file is missing, `deno task init` records the newest Seed commit
+   matching any product root by tree (the files in that commit). Without a match it flags a guess
+   based on the earliest root's author date. Check that guess before syncing. If there is no root
+   or no older Seed commit, init leaves the file unwritten.
+
+   To check by hand, fetch Seed and look for an exact match. Stop if the fetch fails.
 
    ```sh
-   git fetch --quiet https://github.com/spy4x/seed main
-   COPY=$(git rev-list --max-parents=0 HEAD)  # the product's first commit
-   if TREE=$(git rev-parse --verify --quiet "$COPY^{tree}"); then
-     mkdir -p .seed && git log --format='%H %T' FETCH_HEAD \
-       | awk -v t="$TREE" '$2 == t { print $1; exit }' > .seed/commit
-     cat .seed/commit
-   else
-     echo "$(echo "$COPY" | wc -l) root commits: set COPY to the one that brought Seed in"
-   fi
+   git fetch https://github.com/spy4x/seed +main:refs/seed/main &&
+     COPY=$(git rev-list --max-parents=0 HEAD) &&
+     git rev-parse --verify "$COPY^{tree}"
    ```
 
-   `%T` is a commit's tree: two commits with the same tree hold the same files. If the product
-   brought Seed in with a commit of its own rather than the template, or the command finds more
-   than one first commit, set `COPY` to that commit and run the lines from `if` on again.
-
-   When nothing is printed, no Seed commit matches: the product changed files before its first
-   commit. Then take the newest Seed commit older than the copy, and take Seed's changes once
-   right away (below), so whatever Seed changed after it arrives now. The author date (`%aI`)
-   is used because amending the first commit keeps it:
+   If there are several roots, or you brought Seed in later, set `COPY` to the commit that
+   brought Seed in. Compare its tree (`%T`) with Seed's:
 
    ```sh
-   git log -1 --first-parent --format=%H --before="$(git log -1 --format=%aI "$COPY")" FETCH_HEAD \
-     > .seed/commit
+   TREE=$(git rev-parse --verify "$COPY^{tree}") &&
+     git log --format='%H %T' refs/seed/main | awk -v t="$TREE" '$2 == t { print $1; exit }'
    ```
+
+   If the files already differed, take the newest commit on Seed's main line strictly older
+   than the copy. Compare Seed's commit time with the copy's author time (`%at`), which survives
+   an amend:
+
+   ```sh
+   COPIED=$(git log -1 --format=%at "$COPY") &&
+     git log --first-parent --format='%H %ct' refs/seed/main | awk -v d="$COPIED" '$2 < d { print $1; exit }'
+   ```
+
+   Write the verified full hash on one line in `.seed/commit` (create `.seed` if needed). If
+   neither command finds a commit, recover the source hash from the original copy before syncing.
+   After a guess, take Seed's changes right away so you can check what arrived.
 
    Pursekin is that case: its first commit on Seed
    ([pursekin#83](https://github.com/spy4x/pursekin/pull/83)) copied Seed's files at `fc379655`
@@ -102,28 +106,71 @@ nobody until the product adds three secrets and puts its own name there:
 
 ## Take Seed's changes
 
-Each sync is one pull request in the product, on its own branch.
+### Nightly sync
 
-1. Fetch Seed's `main`:
+Keep GitHub Actions enabled for the schedule and the default branch named `main`.
+After recording `.seed/commit` and `.seed/skip`, add one Actions repository secret under
+**Settings → Secrets and variables → Actions → New repository secret**. Name it `SEED_SYNC_TOKEN`.
+Use a fine-grained personal access token for this product alone. Give it read and write access to
+Contents, Workflows, Issues and Pull requests. Give it read access to Actions and Commit
+statuses. Use an account that can squash merge after the required checks pass. Renew the
+secret before the token expires.
+
+The built-in token cannot push new workflow files. Its pull request runs need approval.
+See [GitHub's token guide](https://docs.github.com/en/actions/concepts/security/github_token).
+Only enable this for a product that trusts Seed's main branch, including its workflows.
+
+At 19:27 UTC, `.github/workflows/seed-sync.yml` runs `deno task seed:sync` in the product.
+It skips Seed itself. To run it now, use **Actions → Seed sync → Run workflow** on main.
+Locally, use Python 3.10+, recent Git with `merge-tree --merge-base`, Deno and an authenticated
+GitHub CLI. Run `deno task seed:sync --preview` to see the paths needing review without publishing.
+Both commands compare the two remote main branches, leaving local edits alone.
+
+- The sync merges the changes outside `.seed/skip` in a temporary Git index. A product deletion
+  against a Seed edit goes into the skip list unless Git detects a move, which needs review.
+  Independent translation stamps merge by key.
+  Competing exact package pins take the higher version. If only the root lockfile conflicts,
+  Deno rebuilds it from the manifests. No project task from the incoming tree runs with the token.
+- A clean change updates `.seed/commit` on `automation/seed-sync`. The product's pull request
+  runs its checks. The sync waits up to 45 minutes for the `browser` workflow or, without
+  that file, both `ci` and `ci-browser` from one Woodpecker pull request pipeline. Once
+  GitHub also reports a clean merge status, it squash merges that exact head. A red or slow
+  run leaves the pull request open. The next run reuses the branch and pull request.
+- Conflicts or migration changes stop the sync before a push. It lists the paths and commit
+  range in one issue, updated on later nights. Take those changes manually below. The next
+  clean run closes the issue. A run with the same inputs makes no new commit.
+
+### Manual sync
+
+Make one pull request on a branch of its own.
+
+1. Fetch Seed into its own ref so unrelated fetches cannot move it. Check that the recorded
+   commit belongs to Seed's history, then apply the patch and record the new commit. Run the
+   whole block in bash or zsh. If the fetch or the check fails, stop and correct it before retrying.
 
    ```sh
-   git fetch https://github.com/spy4x/seed main
-   ```
-
-2. Apply the patch, leaving out the paths in `.seed/skip`, and record the new commit:
-
-   ```sh
-   { printf '.\n'; sed '/^$/d; s/^/:!/' .seed/skip; } | tr '\n' '\0' | xargs -0 git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
-   cat .seed/commit
-   git rev-parse FETCH_HEAD
+   (
+     set -o pipefail
+     git fetch https://github.com/spy4x/seed +main:refs/seed/main || exit 1
+     base=$(cat .seed/commit) &&
+       [ "${#base}" = 40 ] && printf '%s\n' "$base" | grep -Eq '^[0-9a-f]{40}$' &&
+       [ "$(git cat-file -t "$base")" = commit ] &&
+       git merge-base --is-ancestor "$base" refs/seed/main || {
+         echo "Restore the full Seed commit last taken in .seed/commit before syncing." >&2
+         exit 1
+       }
+     paths=$(printf '.\n'; sed '/^$/d; s/^/:!/' .seed/skip) || exit 1
+     printf '%s\n' "$paths" | tr '\n' '\0' |
+       xargs -0 git diff --binary "$base" refs/seed/main -- | git apply --3way &&
+       git rev-parse refs/seed/main > .seed/commit
+   )
    ```
 
    The paths reach git through `xargs`, so the shell never expands a `*` or `[` in a `.seed/skip`
-   entry or splits one at a space, in bash or zsh. The two lines must print the same commit. When
-   they differ, the patch did not apply and `.seed/commit` still names the old Seed commit: see
-   [When the patch does not apply](#when-the-patch-does-not-apply).
+   entry or splits one at a space. If the patch fails, `.seed/commit` still names the old commit.
+   See [When the patch does not apply](#when-the-patch-does-not-apply).
 
-3. Check [migrations](#migrations), then run every check before opening the pull request:
+2. Check [migrations](#migrations), then run every check before opening the pull request:
 
    ```sh
    deno task check
@@ -151,10 +198,11 @@ that name the moved files and rerun the check.
 On a conflict, keep the product's version of a file it changed on purpose: its aggregates, screens,
 brand and website copy. Keep Seed's version of anything else.
 
-The `&&` in step 2 skipped the record, so write it yourself:
+Leave `refs/seed/main` unchanged until you finish. Only after resolving and staging every
+conflict, or verifying that every change was skipped, record the commit yourself:
 
 ```sh
-git rev-parse FETCH_HEAD > .seed/commit
+git rev-parse refs/seed/main > .seed/commit
 ```
 
 When the product deletes one of Seed's files, or takes it over completely, the same pull request

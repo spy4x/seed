@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "本文へスキップ",
   "SiteFrame.tryDemo": "ライブデモを試す",
+  "SiteFrame.tryDemoShort": "デモを試す",
   "SiteFooter.pitch": "SaaSの土台を、MITライセンスのオープンソースで。",
   "SiteFooter.builtBy": "<author>{name}</author>が公開しながら開発しています。MITライセンス。",
   "SiteFooter.contact": "お問い合わせ",
@@ -126,8 +127,10 @@ export default {
     "{site}の変更を知りたい場合は、GitHubでリリースをウォッチしてください。今できることを見ることもできます。",
   "NewsletterOff.releases": "GitHubのリリース",
   "CtaBand.title": "1分で動くところを見てみましょう",
-  "CtaBand.lead":
+  "CtaBand.lead": "実際に触って、自分に合うか確かめてみてください。",
+  "CtaBand.seedLead":
     "デモは、初日から手に入るアプリそのものです。登録なしで開けて、ゲストアカウントには最初からサンプルデータが入っています。",
+  "CtaBand.signUp": "アカウントを作成",
   "Architecture.webApp": "Webアプリ",
   "Architecture.website": "Webサイト",
   "Architecture.api": "API",
@@ -173,7 +176,7 @@ export default {
   "HomeStatus.notBuiltDesktop": "Windows、macOS、Linux向けのデスクトップアプリ",
   "HomeFaq.tryQuestion": "アカウントなしで試せますか？",
   "HomeFaq.tryAnswer":
-    "はい。「ライブデモを試す」を押すと、サンプルデータ入りのゲストアカウントでアプリが開きます。メールアドレスもパスワードも不要です。ログイン方法を追加することもできますが、デモのデータは毎晩リセットされます。Seed自体にはアカウントが一切不要で、GitHubからクローンするだけです。",
+    "はい。「ライブデモを試す」を押すと、サンプルデータ入りのゲストアカウントでアプリが開きます。メールアドレスもパスワードも不要です。ログイン方法を追加することもできますが、デモのデータは毎日消去されます。Seed自体にはアカウントが一切不要で、GitHubからクローンするだけです。",
   "HomeFaq.fastQuestion": "Seedのアプリが速く感じるのはなぜですか？",
   "HomeFaq.fastAnswer":
     "アプリを開いた後は、一度見た内容を表示するのにサーバーを待たないからです。アプリは各リストのコピーをデバイスに保存し、そこから画面をすぐに描画して、サーバーの応答が届いたら置き換えます。メモ一覧の検索と絞り込みはデバイス上で動きます。アプリを開くときはまずサーバーでログイン状態を確認し、初回の訪問ではデータをダウンロードし、変更の保存はサーバーを待ちます。",
@@ -380,7 +383,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Seedで作ったプロダクト",
   "BuiltOnSeed.title": "私自身のプロダクトも2つ、Seedで作っています",
   "BuiltOnSeed.pursekin":
-    "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。デモは公開中で、登録は今のところ招待制です。",
+    "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。デモはアカウントなしで開け、登録はどなたでもできます。",
   "BuiltOnSeed.pursekinDemo": "Pursekinのデモを開く",
   "BuiltOnSeed.issuemill":
     "GitHubのissueをもとに私のAIコーディングエージェントを動かし、すべての変更を取り込む前にレビューします。私は毎日使っていますが、新しいユーザーはまだ受け付けていません。",
@@ -404,7 +407,7 @@ export default {
   "BuiltWith.pursekin":
     "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。",
   "BuiltWith.pursekinStatus":
-    "デモはアカウントなしで開けます。有料のクラウド版が公開されるまで、登録は招待制です。",
+    "デモはアカウントなしで開けます。有料のクラウド版には、どなたでも登録できます。",
   "BuiltWith.pursekinGave":
     "ログイン、ロール付きのグループとしての世帯、すべての端末でのリアルタイム同期、オフラインアプリ、9言語対応、管理画面、1台のサーバーへのデプロイ。",
   "BuiltWith.pursekinAdded":
@@ -857,7 +860,7 @@ export default {
     "管理画面アプリはプロダクトと同じリポジトリにあり、専用のホストで動き、MITライセンスで無料です。",
   "AdminTour.tryTitle": "管理画面を実際に試す",
   "AdminTour.tryLead":
-    "このアカウントで、ライブデモの管理画面にログインできます。架空の人物に加えて、デモに登録したすべての人が、メールアドレスと IP アドレス付きで表示されます。内容は毎晩リセットされます。Webサイトの変更と、実際の購読者へのメール送信はオフになっています。",
+    "このアカウントで、ライブデモの管理画面にログインできます。架空の人物に加えて、デモに登録したすべての人が、メールアドレスと IP アドレス付きで表示されます。内容は毎日消去されます。Webサイトの変更と、実際の購読者へのメール送信はオフになっています。",
   "AdminTour.tryEmail": "メールアドレス",
   "AdminTour.tryPassword": "パスワード",
   "AdminTour.tryOpen": "管理画面を開く",

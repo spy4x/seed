@@ -62,6 +62,7 @@ export function giftActions(
   const subscribed = detail.billing !== null && detail.billing.status !== BillingStatus.Canceled
   return {
     give: gift === null && operator.role >= UserRole.SUPERVISOR && !subscribed &&
+      !detail.group.planOwned &&
       paidPlans(plans).length > 0,
     end: gift !== null && operator.role >= UserRole.OPERATOR,
   }

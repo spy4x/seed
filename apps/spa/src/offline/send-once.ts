@@ -3,11 +3,15 @@ import { createMemoryOutboxStore, type OutboxStore } from "@spy4x/realtime/outbo
 import { createIndexedDbOutboxStore } from "@spy4x/realtime/outbox-indexeddb"
 import type { NoteItem } from "../state/notes.ts"
 import type { TagItem } from "../state/tags.ts"
-import { type OfflineStorage, type OfflineTransport, withBrowserLock } from "./index.ts"
-import { createMemoryNotesCache, databasePrefix, type NotePayload } from "./notes-cache.ts"
-import { notesCollection } from "./notes-collection.ts"
-import { createMemoryTagsCache, type TagPayload, tagsQueueDatabase } from "./tags-cache.ts"
-import { TAGS_COLLECTION, tagsCollection } from "./tags-collection.ts"
+import {
+  browserStorage,
+  type OfflineStorage,
+  type OfflineTransport,
+  withBrowserLock,
+} from "./index.ts"
+import type { NotePayload } from "./notes-cache.ts"
+import type { TagPayload } from "./tags-cache.ts"
+import { TAGS_COLLECTION } from "./tags-collection.ts"
 
 /** The IndexedDB databases a device holds, by name, as far as the queue needs them. */
 export interface QueueDatabases {
@@ -56,8 +60,7 @@ export interface SendOnceOptions {
 
 /** Where a user's queue lies on the device, and which of its two databases exist. */
 interface FoundQueue {
-  notesName: string
-  tagsName: string
+  definitions: ReturnType<typeof browserStorage.writableCollections>
   hasNotes: boolean
   hasTags: boolean
 }
@@ -67,15 +70,13 @@ async function findQueue(
   userId: number,
   databases: QueueDatabases,
 ): Promise<FoundQueue | undefined> {
-  const notesName = `${databasePrefix(userId)}:outbox`
-  const tagsName = tagsQueueDatabase(userId)
   const names = await databases.list()
   if (!names) return undefined
+  const definitions = browserStorage.writableCollections(userId)
   return {
-    notesName,
-    tagsName,
-    hasNotes: names.includes(notesName),
-    hasTags: names.includes(tagsName),
+    definitions,
+    hasNotes: names.includes(definitions.notes.database),
+    hasTags: names.includes(definitions.tags.database),
   }
 }
 
@@ -84,7 +85,7 @@ function openQueue(
   userId: number,
   transport: OfflineTransport,
   storage: Pick<OfflineStorage, "openQueue" | "openTagsQueue">,
-  { hasNotes, hasTags }: FoundQueue,
+  { definitions, hasNotes, hasTags }: FoundQueue,
 ) {
   // The absent queue stays in memory, so no database is created for it.
   const tagsStore: OutboxStore<TagPayload, TagItem> | undefined = hasTags
@@ -93,16 +94,8 @@ function openQueue(
   const notesStore: OutboxStore<NotePayload, NoteItem> | undefined = hasNotes
     ? storage.openQueue?.(userId)
     : createMemoryOutboxStore()
-  const tagsDefinition = tagsCollection({
-    userId,
-    cache: createMemoryTagsCache(),
-    store: tagsStore,
-  })
-  const notesDefinition = notesCollection({
-    userId,
-    cache: createMemoryNotesCache(),
-    store: notesStore,
-  })
+  const tagsDefinition = { ...definitions.tags, store: tagsStore }
+  const notesDefinition = { ...definitions.notes, store: notesStore }
   const collections = createCollections({
     collections: [tagsDefinition, notesDefinition],
     calls: transport.calls,
@@ -123,20 +116,23 @@ export type CountOnceOptions = Omit<SendOnceOptions, "transport">
  * How many writes the queue of `userId` on the device holds, read without a layer: for a sign-out
  * while none is open (the module is off, or the layer waits for a deletion the device owes).
  * Nothing is opened on a device without a queue, and a browser that cannot list its databases
- * counts none.
+ * returns `undefined` so the caller can distinguish an unreadable queue from an empty one.
  */
 export async function countQueueOnce(
   { userId, storage = {}, databases = browserDatabases }: CountOnceOptions,
-): Promise<number> {
+): Promise<number | undefined> {
   const found = await findQueue(userId, databases)
-  if (!found || (!found.hasNotes && !found.hasTags)) return 0
+  if (!found) return undefined
+  if (!found.hasNotes && !found.hasTags) return 0
   // Read without the queue's lock: counting changes nothing, and a layer whose own read of the
   // queue stalls holds the lock.
   const notes = found.hasNotes
-    ? storage.openQueue?.(userId) ?? createIndexedDbOutboxStore({ name: found.notesName })
+    ? storage.openQueue?.(userId) ??
+      createIndexedDbOutboxStore({ name: found.definitions.notes.database })
     : undefined
   const tags = found.hasTags
-    ? storage.openTagsQueue?.(userId) ?? createIndexedDbOutboxStore({ name: found.tagsName })
+    ? storage.openTagsQueue?.(userId) ??
+      createIndexedDbOutboxStore({ name: found.definitions.tags.database })
     : undefined
   const [noteEntries, tagEntries] = await Promise.all([
     notes?.readOutbox() ?? [],
@@ -160,7 +156,7 @@ export async function sendQueueOnce(
   const found = await findQueue(userId, databases)
   // A browser that cannot list its databases cannot tell without creating one; it keeps the queue.
   if (!found) return { done: false, refused: [] }
-  const { notesName, tagsName, hasNotes, hasTags } = found
+  const { definitions, hasNotes, hasTags } = found
   if (!hasNotes && !hasTags) return { done: true, refused: [] }
   if (!transport.canSend()) return { done: false, refused: [] }
 
@@ -192,7 +188,9 @@ export async function sendQueueOnce(
   ]
   // The databases this device had are deleted; an open connection closes on the deletion's
   // version change.
-  for (const name of [hasTags && tagsName, hasNotes && notesName]) {
+  for (
+    const name of [hasTags && definitions.tags.database, hasNotes && definitions.notes.database]
+  ) {
     if (name) await databases.delete(name)
   }
   return { done: true, refused }

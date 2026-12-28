@@ -1,4 +1,4 @@
-/** The billing read's note count: who gets it, and when the notes are not counted at all. */
+/** Who gets usage counts and which counts the billing read requests. */
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { BillingProvider } from "@spy4x/billing"
@@ -13,8 +13,7 @@ const unused = () => Promise.reject(new Error(`not part of this test`))
 
 /**
  * Reads the billing of a group that holds 10 notes and is on `planId`, given to it as a gift, for a
- * person of `role` (`null` for a stranger). Resolves the answer's count, or the refusal's code, and
- * the groups whose notes were counted.
+ * person of `role` (`null` for a stranger). Returns the counts or refusal and the reads made.
  */
 async function read(
   { role = GroupRole.OWNER, planId = FREE_PLAN_ID, enabled = true }: {
@@ -28,7 +27,10 @@ async function read(
     billing: {
       get: () => Promise.resolve(null),
       customerOf: () => Promise.resolve(null),
-      membersOf: () => Promise.resolve(1),
+      membersOf: (groupId) => {
+        counted.push(`members:${groupId}`)
+        return Promise.resolve(2)
+      },
       handedOver: () => Promise.resolve(false),
       giftOf: () =>
         Promise.resolve(planId === FREE_PLAN_ID ? null : { planId, endsAt: null, endedAt: null }),
@@ -36,6 +38,8 @@ async function read(
       claimTrial: unused,
       trialOf: unused,
       referralCodeOf: unused,
+      purchasesOf: () => Promise.resolve([]),
+      purchasedProductsOf: () => Promise.resolve([]),
     },
     groups: { roleOf: () => Promise.resolve(role) },
     // The read only asks whether there is a provider.
@@ -48,7 +52,7 @@ async function read(
     tax: false,
     referrals: false,
     countNotes: (groupId) => {
-      counted.push(groupId)
+      counted.push(`notes:${groupId}`)
       return Promise.resolve(10)
     },
     now: () => NOW,
@@ -57,25 +61,37 @@ async function read(
   const actor = { userId: 1 } as BillingGetQuery["data"]["actor"]
   try {
     const { billing } = await handler(new BillingGetQuery({ actor, groupId: GROUP }))
-    return { notesUsed: billing.notesUsed, counted }
+    return { notesUsed: billing.notesUsed, membersUsed: billing.membersUsed, counted }
   } catch (error) {
     return { refused: (error as { code?: string }).code, counted }
   }
 }
 
-describe("the note count of the billing read", () => {
-  it("is what a group on a plan with a note cap holds, for every member", async () => {
-    for (const role of [GroupRole.OWNER, GroupRole.EDITOR, GroupRole.VIEWER]) {
-      expect(await read({ role })).toEqual({ notesUsed: 10, counted: [GROUP] })
+describe("the billing read", () => {
+  it("returns both capped counts to every member", async () => {
+    for (const role of [GroupRole.OWNER, GroupRole.ADMIN, GroupRole.EDITOR, GroupRole.VIEWER]) {
+      expect(await read({ role })).toEqual({
+        notesUsed: 10,
+        membersUsed: 2,
+        counted: [`members:${GROUP}`, `notes:${GROUP}`],
+      })
     }
   })
 
-  it("is left out, and nothing is counted, on a plan with no note cap", async () => {
-    expect(await read({ planId: PRO_PLAN_ID })).toEqual({ notesUsed: null, counted: [] })
+  it("counts only members when the gift caps members but not notes", async () => {
+    expect(await read({ planId: PRO_PLAN_ID })).toEqual({
+      notesUsed: null,
+      membersUsed: 2,
+      counted: [`members:${GROUP}`],
+    })
   })
 
-  it("is left out, and nothing is counted, while billing is off", async () => {
-    expect(await read({ enabled: false })).toEqual({ notesUsed: null, counted: [] })
+  it("returns null counts and counts nothing while billing is off", async () => {
+    expect(await read({ enabled: false })).toEqual({
+      notesUsed: null,
+      membersUsed: null,
+      counted: [],
+    })
   })
 
   it("is refused to a stranger before anything is counted", async () => {

@@ -42,7 +42,7 @@ A plan's `subject` says who pays for it, and so whom it lifts:
 - `PlanSubject.Group`, the default when `subject` is left out: the group pays, through its owner,
   and the plan lifts that group. Free and Pro are group plans, and the free plan must stay one.
 - `PlanSubject.User`: a person pays, and the plan is theirs. It has a
-  [checkout of its own](billing.md#personal-plans), and every group path ignores it: a group
+  [checkout of its own](billing.md#personal-plans), and a group cannot buy it. A group
   checkout for it is refused with `UNKNOWN_PLAN`, an operator cannot give it to a group, the pricing
   page does not list it, and a group whose subscription or gift names it is on Free. A plan a person
   pays for is never per member: a test fails for any plan in `PLANS` that is both.
@@ -50,13 +50,16 @@ A plan's `subject` says who pays for it, and so whom it lifts:
 Do not sell a plan a person pays for yet. The API takes the payment and stores the plan, but these
 parts are missing:
 
-- The plan has no effect: it does not lift the person's groups
-  ([#2246](https://github.com/spy4x/seed/issues/2246)).
+- Groups still use only their own plans. The
+  [owner lookup](https://github.com/spy4x/seed/issues/3084),
+  [API checks](https://github.com/spy4x/seed/issues/3085),
+  [jobs](https://github.com/spy4x/seed/issues/3086)
+  and [billing view](https://github.com/spy4x/seed/issues/3087) still need wiring.
 - No screen offers it or shows it ([#2247](https://github.com/spy4x/seed/issues/2247)).
 - Deleting an account does not stop for a live personal plan, so Stripe goes on charging
   ([#2790](https://github.com/spy4x/seed/issues/2790)).
 - The person gets no mail about their trial, a failed payment or a cancellation
-  ([#2791](https://github.com/spy4x/seed/issues/2791)).
+  ([#3117](https://github.com/spy4x/seed/issues/3117)).
 
 A household plan, one price for the whole family, stays a group plan: set `perSeat: false` and cap
 the family with `maxMembers`, such as 6. It needs no `subject`.
@@ -70,6 +73,8 @@ passing. They do not read `PLANS`:
   `libs/domain/billing/test-plans.ts`, a copy of Seed's Free and Pro. A function that reads the
   catalog takes it as its last parameter, `PLANS` by default, and the tests pass `TEST_PLANS`.
   Production code never imports that file; `tests/test-catalog-boundary.test.ts` fails if it does.
+  A test of code that takes no catalog, such as a toast that names the plan, reads the expected name
+  from `PLANS` with `findPlan`.
   The worker's billing jobs take the catalog as `JobDeps.plans`.
 - A test spells out only the caps it is about: `testLimits` in the same file fills in every other
   limit key, and `testUsage` gives the entitlement gate a count for every key that fails the test if
@@ -89,10 +94,14 @@ passing. They do not read `PLANS`:
     so a new account has no welcome note, every run the same;
   - a paid group bills per seat, so a spec that invites through the API sends
     `acceptSeatPrice: true`;
-  - an imported group starts on the free plan, so the import is refused.
+  - an imported group starts on the free plan: it opens and reads, and a spec pays for it before
+    adding to it.
 
 Keep the ids `free` and `pro` (`FREE_PLAN_ID` and `PRO_PLAN_ID`): the code names the free plan and
 the development provider maps its prices to `pro`. To rename the paid plan, change its `name`.
+
+A plan can also be sold for one payment, through a product:
+[A plan for one payment](billing.md#a-plan-for-one-payment).
 
 ## Per-member pricing
 
@@ -134,6 +143,12 @@ says what it needs, and the plan answers.
 | `maxAttachments` | 100     | no cap | An attachment is signed or confirmed, or notes carrying files move into the group: files of every kind |
 | `storageBytes`   | 200 MiB | 10 GiB | The same: the bytes of those files                                                                     |
 
+When the caller supplies the owner's live personal plan id as the fourth argument to
+`entitlementsOf` and `attachmentRulesOf`, the group gets each feature either plan includes and the
+higher of each limit, file size and file count per record. An uncapped limit on either plan wins.
+An unknown or group plan id for the owner adds nothing. The group's own plan stays the same.
+With billing off both ids are ignored, all features are available and only Free's file rules apply.
+
 A limit of `null` means no cap. Each plan also has `attachments` rules for one file and one record
 (`maxFileBytes` 2 MiB, `maxPerRecord` 10 on both plans). They are not sold by a plan, so they hold
 with billing off too ([Limits](attachments-and-pictures.md#limits)).
@@ -163,6 +178,14 @@ its group and gets no "Personal" group; no referral is recorded either, since a 
 that group. Anyone else who signs up still gets one. On an open server so does a person whose
 invitation is refused; with `SIGN_UP=invite` a refused invitation makes no account
 ([who may sign up](deploy.md#who-may-sign-up)).
+
+An import from a file always makes a new group on Free, so there the caps would refuse every file,
+a paying owner's own export included. Instead the import skips the plan's caps on the file's rows
+(`importLimitsOf` in `libs/domain/billing/plans.ts`), and the group arrives like one that stopped
+paying: it can be read, edited and exported, and adding anything asks for the plan. The caps on
+uploaded files (`maxAttachments`, `storageBytes`) still hold, as do the file's size limit
+(`GROUP_IMPORT_MAX_BYTES`) and the free groups per person. A free plan with any cap above 0 refuses
+a file over its caps, and the import page names the cap.
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.
@@ -202,6 +225,9 @@ who alone can change the plan. The socket answers the same ([api-errors.md](api-
 SPA, `PlanRefusalNotice` gives the owner a link to the Billing tab and tells anyone else to ask the
 owner. At a cap of 0 it says the group's plan does not include the thing, never that the group has
 no paid plan, since a paid plan may set that cap too.
+
+The billing read includes `membersUsed` for every member when the effective plan caps members.
+It counts the owner and excludes pending invitations. With no cap or billing off it is `null`.
 
 **A full note cap shows before typing.** The New note dialog and `/notes/new` show the same notice
 as they open, once the group holds as many notes as its plan allows. The billing read of a group on

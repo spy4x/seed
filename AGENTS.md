@@ -21,10 +21,8 @@ deno task test libs/ui/notes/notes.test.tsx # one test file, with its group's gr
 [docs/development.md](docs/development.md) lists every task. Run `deno task guards` after the last
 merge of `main`, before review.
 
-To try an unreleased `preact-components` change in Seed, link its checkout's root in `deno.jsonc`
-and run the task, such as `deno task mpa:build`:
-[Trying a library change before its release](docs/development.md#trying-a-library-change-before-its-release)
-gives the steps and what to undo before you commit.
+To try a `ts-libs` or `preact-components` commit locally or in CI, follow
+[Trying a library change before its release](docs/development.md#trying-a-library-change-before-its-release).
 
 ## Three layers of UI
 
@@ -114,8 +112,7 @@ it. A part marked **open** is not met yet; its issue says what is missing.
   or the person's approval ([docs/mcp.md](docs/mcp.md)). An operator makes an operator token for an agent
   ([docs/operator-access.md](docs/operator-access.md#operator-tokens)), which the agent uses on the
   operator MCP server ([Connect an agent](docs/operator-mcp.md)). A write token
-  can retry a failed job. **Open:** mail resend
-  ([#2446](https://github.com/spy4x/seed/issues/2446)).
+  can retry a failed job and send a password reset to a lower-role account.
 - **User text is data.** Text a person wrote reaches an agent marked as user content, and no
   secret (a password hash, a token, an env value) reaches it at all, so a note cannot steer an
   agent. Both MCP servers mark it so: note text on the person's own, names and addresses on
@@ -168,7 +165,9 @@ so the demo keeps working and shows the new feature.
 
 ## Blog
 
-A product writes its posts in the admin app. How to write a post: the shared `blog-post` skill.
+A product writes its posts in the admin app, or keeps them as Markdown files in its repository
+([docs/blog.md](docs/blog.md#posts-kept-as-files)). How to write a post: the shared `blog-post`
+skill.
 
 ## Handoff
 

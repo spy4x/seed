@@ -2,7 +2,6 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { sameOriginHeaders } from "../_testing/mutation-requests.ts"
 import { PROVIDER_PROOF_REQUIRED } from "./auth-answers.ts"
-import { TOTP_DISCONNECT_PROOF_REQUIRED } from "./auth-totp.ts"
 import { apiError } from "../_testing/api-error.ts"
 import { buildApp, send, sessionRoutes } from "../_testing/auth-routes.ts"
 
@@ -49,19 +48,64 @@ describe("auth routes ask for proof before turning two-factor off", () => {
     body,
   })
 
-  for (const [name, body] of [["an empty body", {}], ["no body", undefined]] as const) {
-    it(`refuses ${name}, with neither a password nor a code, and leaves two-factor on`, async () => {
-      const { app, calls } = buildApp()
+  const freshPasskey = {
+    hasPassword: () => Promise.resolve(false),
+    confirmedByPasskey: () => Promise.resolve(true),
+  }
+
+  it("turns two-factor off after a fresh passkey sign-in without a password", async () => {
+    const { app, calls } = buildApp(undefined, { signIn: freshPasskey })
+    const response = await send(app, disconnect({}), sameOriginHeaders)
+
+    expect(response.status).toBe(200)
+    expect(calls).toEqual(["disconnectTotp"])
+  })
+
+  for (
+    const [name, signIn, message] of [
+      [
+        "the account has a password",
+        { confirmedByPasskey: freshPasskey.confirmedByPasskey },
+        "Enter your password or the code from your authenticator app",
+      ],
+      [
+        "only provider proof is fresh",
+        {
+          hasPassword: freshPasskey.hasPassword,
+          confirmedByProvider: () => Promise.resolve(true),
+        },
+        "Enter the code from your authenticator app or, if you have a passkey, sign in again with it and retry within five minutes",
+      ],
+    ] as const
+  ) {
+    it(`refuses an empty object when ${name}`, async () => {
+      const { app, calls } = buildApp(undefined, { signIn })
+      const response = await send(app, disconnect({}), sameOriginHeaders)
+
+      expect(response.status).toBe(400)
+      expect((await apiError(response)).message).toBe(message)
+      expect(calls).toEqual([])
+    })
+  }
+
+  for (
+    const [name, body] of [
+      ["no body", undefined],
+      ["an array", []],
+      ["an unknown field", { code: "123456" }],
+    ] as const
+  ) {
+    it(`refuses ${name} even after a fresh passkey sign-in`, async () => {
+      const { app, calls } = buildApp(undefined, { signIn: freshPasskey })
       const response = await send(app, disconnect(body), sameOriginHeaders)
 
       expect(response.status).toBe(400)
-      if (body) expect((await apiError(response)).message).toBe(TOTP_DISCONNECT_PROOF_REQUIRED)
       expect(calls).toEqual([])
     })
   }
 
   it("refuses a wrong password and leaves two-factor on", async () => {
-    const { app, calls } = buildApp(undefined, { succeed: false })
+    const { app, calls } = buildApp(undefined, { succeed: false, signIn: freshPasskey })
     const response = await send(app, disconnect({ password: "wrong-horse" }), sameOriginHeaders)
 
     expect(response.status).toBe(400)
@@ -92,7 +136,10 @@ describe("auth routes ask for proof before turning two-factor off", () => {
   })
 
   it("refuses a wrong code, counts it and leaves two-factor on", async () => {
-    const { app, calls, failureCalls } = buildApp(undefined, { succeed: false })
+    const { app, calls, failureCalls } = buildApp(undefined, {
+      succeed: false,
+      signIn: freshPasskey,
+    })
     const response = await send(app, disconnect({ otp: "123456" }), sameOriginHeaders)
 
     expect(response.status).toBe(400)

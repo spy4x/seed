@@ -11,6 +11,9 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | ---------------------------- | ----------------------------------------------------------------------------------------------- |
 | **Set up and run**           |                                                                                                 |
 | `init`                       | Once after cloning: the env file with generated secrets, and the web push keys                  |
+| `link`                       | Installs a ts-libs or preact-components commit in this workspace                               |
+| `unlink`                     | Removes the links and installs the released library versions                                   |
+| `seed:sync`                  | [Sync a product with Seed](products.md#take-seeds-changes), or just list conflicts with `--preview` |
 | `dev`                        | Creates missing web push keys, starts Traefik unless one runs, then builds and starts the whole development stack |
 | `compose`                    | Runs Compose for the project. Refuses a start when a host port it needs is taken               |
 | `proxy:network`              | Creates the shared `proxy` network when it is missing                                           |
@@ -123,12 +126,13 @@ a CI pull request, `deno task test` and `deno task test:integration` run only th
 change can affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without
 those CI variables, runs them all by default.
 
-A group of a full run is killed after 15 minutes. A group that was killed, or ended without `deno
+A group of a full run is killed after 25 minutes. A group that was killed, or ended without `deno
 test`'s summary, prints lines starting `Stopped:` with its paths, the cause and the last test Deno
 named. With `--parallel` Deno may not name the test that was running; run the printed command
 without it to see which one it was. A group that exits by itself while a process it started holds
-its output is waited on until the deadline and keeps its own exit status. A run of given files or
-folders has no deadline and prints a `Stopped:` line only when a signal ends it.
+its output is waited on until the deadline and keeps its own exit status. At the deadline every
+process the group started is stopped, on a system that has `/proc`. A run of given files or folders
+has no deadline and prints a `Stopped:` line only when a signal ends it.
 
 For uncommitted edits, run `deno task test --changed` or `deno task test:integration --changed`.
 Both trace staged, unstaged and untracked TypeScript files, excluding ignored files. Explicit
@@ -141,6 +145,11 @@ The push hook and CI keep their usual checks.
 `deno task hooks:install` sets `core.hooksPath`, which git keeps in the config every worktree
 shares, so run it once. The hook picks one of three checks from the files the push changes against
 `origin/main`.
+
+Before any of those checks, even for a tree that passed before, the hook checks migration order
+against the current `origin/main` and prose width in changed and new guides under `docs/`, including
+subfolders. `deno task guards` starts with the same checks. Fetch main to compare against its latest
+migrations. Wrap guide prose at 100 columns.
 
 Every check runs on CI's Deno, the version `DENO_VERSION` in `infra/envs/.env.example` pins, since
 another version formats some Markdown differently. On a host with another version the hook
@@ -180,12 +189,11 @@ integration tests, which need services.
 A push that changes only internal Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
 `.woodpecker/ci.yml`. Other Markdown, such as a blog post, counts as code because tests parse it.
-`deno fmt` leaves out the Markdown of `docs/` and `media/demo/`, so the format check does not cover
-it: a push that changes only `docs/` Markdown passes whatever that Markdown's wrapping. Their
-recording scripts (`docs/screenshots`, `media/demo/recipe`) are formatted, linted and type-checked
-like any other code. The hook skips a branch deletion, a branch with no change against
-`origin/main`, and a commit whose tree already passed the full check. It records such a tree only
-when the working tree matched the commit before and after the check, in `pre-push-passed/` inside
+`deno fmt` leaves out the Markdown of `docs/` and `media/demo/`. Their recording scripts
+(`docs/screenshots`, `media/demo/recipe`) get the usual code checks.
+The hook skips branch deletions and branches with no change against `origin/main`. A tree that
+passed the full check runs only the two early checks. The hook records a tree only when the
+working tree matched the commit before and after the check, in `pre-push-passed/` inside
 the git directory, and a later green full check deletes records older than 14 days. A green scoped
 or format check records nothing. CI still runs `check` on every pull request.
 
@@ -223,21 +231,47 @@ exclude work outside tests. The four workers overlap, so use Deno's summary for 
 
 ## Trying a library change before its release
 
-A change to `spy4x/preact-components` can run in Seed before it is published, from a checkout of
-that repository linked into Seed's workspace:
+You need Deno, Git and access to `codeload.github.com`. A fresh checkout with links also needs
+`sh` and `timeout`. Check who wrote the commit before you link it. GitHub can serve a fork’s
+commit under the original repository’s address.
 
-1. In Seed's root `deno.jsonc`, add `"links": ["/path/to/preact-components"]`. Link the checkout's
-   root, not its package folders: with a package folder, the Vite plugin's resolver
-   (`@deno/loader` 0.5.0) looks for the package's files one folder too high and the build fails
-   with `Could not load … client.ts`.
-2. Set every `@spy4x/preact-*` version in Seed to the checkout's version (the `version` in its
-   `ui/deno.json`): the `jsr:` imports in `deno.jsonc` and the lint plugin in `apps/mpa/deno.json`
-   and `libs/ui/deno.json`. Deno ignores a link whose version does not match.
-3. Run `deno install --frozen=false`, since these edits make `deno.lock` out of date, then the task
-   you are trying, such as `deno task mpa:build` and `deno task mpa:start`. The build then reads the
-   checkout's files.
-4. Undo all three edits before you commit, and restore `deno.lock` with
-   `git checkout -- deno.lock`.
+Use either command or both with full 40-digit hexadecimal commit IDs. The package versions
+at each commit must match Seed’s JSR pins. Deno can otherwise warn and use the published
+version. The link task rejects that mismatch.
+
+```sh
+deno task link ts-libs <commit>
+deno task link preact-components <commit>
+```
+
+`link` only installs the pinned code. Run a test that exercises the change separately.
+For example, to check the notes menu, run `deno task test libs/ui/notes/notes.test.tsx`.
+Browser tests still use released npm copies under `@jsr/spy4x__*`, so linking cannot test
+a change to preact-playwright itself.
+
+- **Local experiment:** Run `deno task unlink` before committing to restore the existing pins.
+- **Share with CI:** Commit `linked.txt`, `deno.jsonc` and the generated `deno.lock`.
+  The lock diff can span hundreds of lines.
+
+In a fresh checkout of the pull request, run `sh infra/scripts/linked.sh install` **before any
+Deno command**. Deno needs `vendor/<library>` even to read the task list. CI does this for you.
+The script keeps the workspace packages, aligns their dependencies with Seed’s pins and leaves
+type checking inside the library to its own checks.
+
+The required release check fails while `linked.txt` or a root `links` or `patch` key remains.
+After publication and before merging, pass the released versions to `unlink`. This example
+updates ts-libs.
+
+```sh
+deno task unlink ts-libs=1.163.0
+```
+
+For two releases, add `preact-components=<version>` to the command. Plain `deno task unlink`
+returns to the existing pins. It removes both links and runs Deno’s installer. For a clean
+lock diff, unlink uses Git to replay the link from the common ancestor with `origin/main`.
+It keeps a lock that has independent updates. Commit the resulting pins and lockfile along
+with the removal of `linked.txt`. The preact-components version also appears in the lint settings
+of `apps/mpa/deno.json` and `libs/ui/deno.json`.
 
 The website's `npmFileIds` plugin (`apps/mpa/npm-file-ids.ts`) keeps one copy of preact and the
 signals on the server while a checkout is linked. Without it the server bundle holds two copies of

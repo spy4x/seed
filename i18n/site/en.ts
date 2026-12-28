@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Skip to content",
   "SiteFrame.tryDemo": "Try the live demo",
+  "SiteFrame.tryDemoShort": "Try demo",
   "SiteFooter.pitch": "The groundwork of your SaaS, open source under the MIT licence.",
   "SiteFooter.builtBy": "Built in public by <author>{name}</author>. MIT licence.",
   "SiteFooter.contact": "Contact",
@@ -117,8 +118,10 @@ export default {
     "To hear when {site} changes, watch its releases on GitHub. Or see what it does today.",
   "NewsletterOff.releases": "Releases on GitHub",
   "CtaBand.title": "See it working in a minute",
-  "CtaBand.lead":
+  "CtaBand.lead": "Take a look around and see whether it suits you.",
+  "CtaBand.seedLead":
     "The demo is the app you get on day one. Open it without signing up: your guest account starts with sample data.",
+  "CtaBand.signUp": "Create an account",
   "Architecture.webApp": "Web app",
   "Architecture.website": "Website",
   "Architecture.api": "API",
@@ -168,7 +171,7 @@ export default {
   "HomeStatus.notBuiltDesktop": "A desktop app for Windows, macOS and Linux",
   "HomeFaq.tryQuestion": "Can I try it without an account?",
   "HomeFaq.tryAnswer":
-    "Yes. “Try the live demo” opens the app in a guest account with demo data, no email or password needed. You can add a sign-in method, but the demo is still wiped every night. Seed itself needs no account at all: clone it from GitHub.",
+    "Yes. “Try the live demo” opens the app in a guest account with demo data, no email or password needed. You can add a sign-in method, but the demo is still wiped every day. Seed itself needs no account at all: clone it from GitHub.",
   "HomeFaq.fastQuestion": "Why does a Seed app feel fast?",
   "HomeFaq.fastAnswer":
     "Once it is open, it does not wait on the server to show what you have already seen. The app keeps a copy of each list on the device, paints a screen from it at once and replaces it with the server's answer when that arrives. The notes list's search and filters run on the device. Opening the app checks your sign-in with the server first, the first visit downloads the data, and saving a change waits on the server.",
@@ -375,7 +378,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Built with Seed",
   "BuiltOnSeed.title": "Two of my own products are built on it",
   "BuiltOnSeed.pursekin":
-    "A finance tracker for a person or a family, in any mix of currencies. Its demo is open, and sign-up is by invitation for now.",
+    "A finance tracker for a person or a family, in any mix of currencies. The demo opens without an account, and anyone can sign up.",
   "BuiltOnSeed.pursekinDemo": "Open Pursekin's demo",
   "BuiltOnSeed.status": "What works today and what is not built yet",
   "BuiltOnSeed.issuemill":
@@ -398,7 +401,7 @@ export default {
   "BuiltWith.end": "Want to build yours? <link>Start a product from Seed</link>",
   "BuiltWith.pursekin": "A finance tracker for a person or a family, in any mix of currencies.",
   "BuiltWith.pursekinStatus":
-    "The demo opens without an account. Sign-up is by invitation until its paid cloud opens.",
+    "The demo opens without an account. Anyone can sign up for the paid cloud.",
   "BuiltWith.pursekinGave":
     "Sign-in, households as groups with roles, live sync on every device, the offline app, nine languages, the admin panel and deploy to one server.",
   "BuiltWith.pursekinAdded":
@@ -873,7 +876,7 @@ export default {
     "The admin app lives in the same repository as the product, runs on its own host, and is free under the MIT licence.",
   "AdminTour.tryTitle": "Try the admin panel yourself",
   "AdminTour.tryLead":
-    "Sign in to the live demo's admin panel with this account. You will see the made-up people and everyone who signed up to the demo, with their addresses and IP addresses. Everything resets every night. Changes to the website and emails to real subscribers are switched off.",
+    "Sign in to the live demo's admin panel with this account. You will see the made-up people and everyone who signed up to the demo, with their addresses and IP addresses. Everything is wiped every day. Changes to the website and emails to real subscribers are switched off.",
   "AdminTour.tryEmail": "Email",
   "AdminTour.tryPassword": "Password",
   "AdminTour.tryOpen": "Open the admin panel",

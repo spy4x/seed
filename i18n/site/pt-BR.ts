@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Pular para o conteúdo",
   "SiteFrame.tryDemo": "Teste a demo ao vivo",
+  "SiteFrame.tryDemoShort": "Ver demo",
   "SiteFooter.pitch": "A base do seu SaaS, em código aberto com licença MIT.",
   "SiteFooter.builtBy": "Feito em público por <author>{name}</author>. Licença MIT.",
   "SiteFooter.contact": "Contato",
@@ -123,8 +124,10 @@ export default {
     "Para saber quando {site} mudar, acompanhe as releases no GitHub. Ou veja o que {site} já faz hoje.",
   "NewsletterOff.releases": "Releases no GitHub",
   "CtaBand.title": "Veja funcionando em um minuto",
-  "CtaBand.lead":
+  "CtaBand.lead": "Explore à vontade e veja se é o que você procura.",
+  "CtaBand.seedLead":
     "A demo é o app que você recebe no primeiro dia. Abra sem criar conta: sua conta de visitante já começa com dados de exemplo.",
+  "CtaBand.signUp": "Criar conta",
   "Architecture.webApp": "App web",
   "Architecture.website": "Site",
   "Architecture.api": "API",
@@ -175,7 +178,7 @@ export default {
   "HomeStatus.notBuiltDesktop": "Um app para desktop no Windows, macOS e Linux",
   "HomeFaq.tryQuestion": "Dá para testar sem criar conta?",
   "HomeFaq.tryAnswer":
-    "Dá. “Teste a demo ao vivo” abre o app numa conta de visitante com dados de exemplo, sem e-mail nem senha. Você pode adicionar uma forma de entrar, mas a demo continua sendo apagada toda noite. Já o Seed em si não pede conta nenhuma: é só clonar do GitHub.",
+    "Dá. “Teste a demo ao vivo” abre o app numa conta de visitante com dados de exemplo, sem e-mail nem senha. Você pode adicionar uma forma de entrar, mas a demo continua sendo apagada todo dia. Já o Seed em si não pede conta nenhuma: é só clonar do GitHub.",
   "HomeFaq.fastQuestion": "Por que um app feito com Seed é tão rápido?",
   "HomeFaq.fastAnswer":
     "Depois de aberto, ele não espera o servidor para mostrar o que você já viu. O app guarda uma cópia de cada lista no dispositivo, monta a tela com ela na hora e troca pela resposta do servidor quando ela chega. A busca e os filtros da lista de notas rodam no dispositivo. Ao abrir, o app primeiro confere seu login com o servidor, a primeira visita baixa os dados, e salvar uma alteração espera o servidor.",
@@ -386,7 +389,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Feito com o Seed",
   "BuiltOnSeed.title": "Dois produtos meus são feitos com ele",
   "BuiltOnSeed.pursekin":
-    "Um app de controle financeiro para uma pessoa ou uma família, com qualquer mistura de moedas. A demo é aberta, e por enquanto o cadastro é só por convite.",
+    "Um app de controle financeiro para uma pessoa ou uma família, com qualquer mistura de moedas. A demo abre sem conta, e qualquer pessoa pode se cadastrar.",
   "BuiltOnSeed.pursekinDemo": "Abrir a demo do Pursekin",
   "BuiltOnSeed.issuemill":
     "Ele coloca meus agentes de IA para programar em issues do GitHub, com uma revisão antes de cada mudança entrar. Uso todo dia, e ele ainda não aceita novos usuários.",
@@ -410,7 +413,7 @@ export default {
   "BuiltWith.pursekin":
     "Um app de controle financeiro para uma pessoa ou uma família, com qualquer mistura de moedas.",
   "BuiltWith.pursekinStatus":
-    "A demo abre sem conta. O cadastro é só por convite até a versão paga na nuvem abrir.",
+    "A demo abre sem conta. Qualquer pessoa pode se cadastrar na versão paga na nuvem.",
   "BuiltWith.pursekinGave":
     "Login, famílias como grupos com papéis, sincronização ao vivo em todos os aparelhos, o app offline, nove idiomas, o painel de administração e o deploy em um só servidor.",
   "BuiltWith.pursekinAdded":
@@ -901,7 +904,7 @@ export default {
     "O painel de administração fica no mesmo repositório do produto, roda num host próprio e é gratuito sob a licença MIT.",
   "AdminTour.tryTitle": "Experimente o painel de administração",
   "AdminTour.tryLead":
-    "Entre no painel de administração da demo com esta conta. Você vai ver as pessoas inventadas e todo mundo que se cadastrou na demo, com seus e-mails e endereços IP. Tudo é zerado toda noite. Não dá para mudar o site nem mandar e-mails para inscritos de verdade.",
+    "Entre no painel de administração da demo com esta conta. Você vai ver as pessoas inventadas e todo mundo que se cadastrou na demo, com seus e-mails e endereços IP. Tudo é apagado todo dia. Não dá para mudar o site nem mandar e-mails para inscritos de verdade.",
   "AdminTour.tryEmail": "E-mail",
   "AdminTour.tryPassword": "Senha",
   "AdminTour.tryOpen": "Abrir o painel de administração",

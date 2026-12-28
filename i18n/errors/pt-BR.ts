@@ -167,6 +167,10 @@ export default {
   "Reason.LINK_NOT_FOUND": "Este link não existe mais.",
   "Reason.MEMBER_NOT_FOUND": "Esta pessoa não é membro do grupo.",
   "Reason.MFA_REQUIRED": "Primeiro, digite seu código de uso único.",
+  "Reason.PLAN_OWNED": "Este grupo já é dono do plano, então não há mais nada a pagar.",
+  "Reason.PRODUCT_NOT_ON_SALE":
+    "Esse preço não está à venda agora. Recarregue a página para ver o atual.",
+  "Reason.SINGLE_PURCHASE": "Um plano é comprado uma única vez, um de cada vez.",
   "Reason.VIEW_ONLY": "Você está vendo esta conta como o titular, então não pode alterá-la.",
   "Reason.HAS_SHARES": "Este canal já tem divulgações, então só dá para arquivá-lo.",
   "Reason.NAME_MISMATCH": "Esse não é o nome do grupo. Digite exatamente como aparece.",
@@ -215,6 +219,7 @@ export default {
   "Reason.ROLE_TOO_HIGH": "A função de um token não pode ser maior que a sua.",
   "Reason.SAME_GROUP": "Isto já está nesse grupo.",
   "Reason.SEARCH_RATE_LIMITED": "Muitas buscas. Espere um minuto e tente de novo.",
+  "Reason.SEARCH_TOO_SLOW": "A busca demorou demais. Tente com menos palavras ou com outras.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED": "Confirme que cada novo membro aumenta a conta do grupo.",
   "Reason.SHARE_NOT_FOUND": "Esta divulgação não existe mais.",
   "Reason.SIGN_UP_CLOSED":
@@ -228,14 +233,15 @@ export default {
   "Reason.TAG_NAME_TAKEN": "Já existe uma etiqueta com este nome.",
   "Reason.TAG_NOT_FOUND": "Esta etiqueta não existe mais.",
   "Reason.TOKEN_ALREADY_REVOKED": "Este token já foi revogado.",
-  "Reason.TOKEN_INVALID": "Este token está faltando, foi revogado ou expirou.",
+  "Reason.TOKEN_INVALID": "O token ou a aprovação do app está ausente, foi revogado ou expirou.",
   "Reason.TOKEN_NOT_FOUND": "Este token não existe mais.",
   "Reason.CREDENTIALS_NOT_FOUND": "Estas credenciais não existem mais.",
   "Reason.TOKEN_SCOPE": "Este token não tem permissão para isto.",
   "Reason.TOO_MANY": "Não cabe mais nada aqui. Exclua um antes.",
   "Reason.TOO_MANY_CHANNELS": "Não cabem mais canais. Exclua um antes.",
   "Reason.TOO_MANY_LINKS": "Não cabem mais links. Remova um antes.",
-  "Reason.TOO_MANY_TOKENS": "Não cabem mais tokens. Revogue um antes.",
+  "Reason.TOO_MANY_TOKENS":
+    "Você atingiu o limite conjunto de tokens e apps aprovados. Revogue um token ou o acesso de um app e tente novamente.",
   "Reason.TOO_MANY_CREDENTIALS": "Não cabem mais credenciais. Exclua algumas antes.",
   "Reason.TOO_SOON": "Você pediu isto há menos de um dia. Tente de novo amanhã.",
   "Reason.FILES_OFF":
@@ -247,7 +253,8 @@ export default {
     "Os tokens deste mês para escrever publicações acabaram. Tente novamente mais tarde.",
   "Reason.AI_FAILED": "O modelo não escreveu a publicação. Tente novamente mais tarde.",
   "Reason.UNKNOWN_PLAN": "Este plano não existe.",
-  "Reason.UNKNOWN_PRODUCT": "Este produto não existe.",
+  "Reason.UNKNOWN_PRODUCT":
+    "Este produto não está mais à venda. Recarregue a página para ver o que você pode comprar.",
   "Reason.UPLOADS_PENDING": "Espere os envios em andamento terminarem.",
   "Reason.UPLOAD_BUDGET": "Você chegou ao limite de envios por hora. Tente de novo mais tarde.",
   "Reason.UPLOAD_NOT_FOUND": "Este envio não existe mais.",

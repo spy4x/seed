@@ -49,25 +49,21 @@ const SECRET_NAMES = `token|secret|password|passwd|pwd|key|dsn`
 /**
  * The patterns, in the order they run: a URL's user and password first, whatever its host (digits
  * after the `:` that end the authority are a port, not a password); a JWT before a bearer token;
- * the known token prefixes and a `code` query parameter before the `key=value` rule; a UUID before
- * an IP.
+ * a `code` query parameter before the `key=value` rule, then known token prefixes so a longer
+ * secret value loses its whole tail; a UUID before an IP.
  */
 const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
   [
     /\b([a-z][a-z\d+.-]*:\/\/)[^\s/@:]*:(?!\d+(?:[/?#\s]|$))\S*@/gi,
     (_, scheme) => `${scheme}${mark(RedactedKind.UrlCredentials)}@`,
   ],
-  [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, () => mark(RedactedKind.Jwt)],
-  [/\bBearer\s+[\w.~+/=-]+/gi, () => `Bearer ${mark(RedactedKind.Bearer)}`],
   [
-    /\b(?:gh[pousr]_[A-Za-z\d]{20,}|github_pat_\w{20,}|sk_(?:live|test)_[A-Za-z\d]{8,}|xox[bp]-[\w-]{8,})/g,
-    () => mark(RedactedKind.Secret),
-  ],
-  [/([?&]code=)[^\s&#]+/g, (_, name) => `${name}${mark(RedactedKind.Secret)}`],
-  [
-    /\b(Authorization\s*[:=]\s*)Basic\s+[\w.~+/=-]+/gi,
+    /\b(Authorization["']?\s*[:=]\s*["']?)Basic\s+[\w.~+/=-]+/gi,
     (_, header) => `${header}Basic ${mark(RedactedKind.Basic)}`,
   ],
+  [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, () => mark(RedactedKind.Jwt)],
+  [/\bBearer\s+[\w.~+/=-]+/gi, () => `Bearer ${mark(RedactedKind.Bearer)}`],
+  [/([?&]code=)[^\s&#]+/g, (_, name) => `${name}${mark(RedactedKind.Secret)}`],
   [
     new RegExp(
       // Finds the name by looking ahead, once per run of name characters: cheap on a long line.
@@ -77,6 +73,10 @@ const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
     ),
     (match, name, separator, value) =>
       value.startsWith(`<REDACTED:`) ? match : `${name}${separator}${mark(RedactedKind.Secret)}`,
+  ],
+  [
+    /\b(?:tp[lou]_[\w-]{22}|gh[pousr]_[A-Za-z\d]{20,}|github_pat_\w{20,}|sk_(?:live|test)_[A-Za-z\d]{8,}|xox[bp]-[\w-]{8,})/g,
+    () => mark(RedactedKind.Secret),
   ],
   [/[\w.%+-]+@[a-z\d.-]+\.[a-z]{2,}/gi, () => mark(RedactedKind.Email)],
   [/\b[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\b/gi, () => mark(RedactedKind.Uuid)],

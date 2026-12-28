@@ -148,6 +148,11 @@ stands in for it. With it, the person can:
 When the sign-in is older, the dialog links to the provider. Once the account has a password, it
 is asked for that, like any other account.
 
+To turn off two-factor sign-in, enter the current authenticator code or the account password.
+For an account without a password, the API also accepts an empty object (`{}`) less than five
+minutes after signing in with a passkey in the same session. Signing in with a provider or by
+e-mail cannot replace the authenticator code.
+
 A first password, a new address and turning on two-factor sign-in each sign out every other device
 of the account. The device that made the change stays signed in.
 
