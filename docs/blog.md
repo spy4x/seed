@@ -240,9 +240,10 @@ The video list shows each send's address or failure.
 
 - **A copy that lands** marks the row posted with its address, the date and "automatic", so
   [Sharing results](#sharing-results) reads its numbers. The checklist shows "Posting…" while the
-  job waits or runs, and reads itself again every 5 seconds until it is done. Every automatic row
-  also shows "Posting…" while the post's `blog.publish` job still waits for the website to show the
-  post. Its "Mark posted" waits meanwhile.
+  job waits or runs, and reads itself again every 5 seconds until it is done. While `blog.publish`
+  waits for the website to show the post, only the rows it would queue show "Posting…" for that
+  job. These are automatic rows still to do, excluding Dev.to on translations. "Mark posted" waits
+  meanwhile.
 - **A row with nothing queued**, such as a channel added or switched to automatic after the post
   went live, or a row put back to "to do", says so and offers "Post now", which works like "Try
   again" below. A LinkedIn row whose sign-in has expired shows only that.

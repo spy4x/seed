@@ -432,6 +432,95 @@ Deno.test(`sharing: the gaps count old posts, cover translations, respect start 
   })
 })
 
+Deno.test(`sharing: a pending publish excludes suggested rows and Dev.to translations`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const devto = await sharing.createChannel(
+      uuidV7(),
+      channel(`devto`, { kind: `devto`, autoPost: true }),
+      maya,
+    )
+    const telegram = await sharing.createChannel(
+      uuidV7(),
+      channel(`telegram`, { kind: `telegram`, autoPost: true }),
+      maya,
+    )
+    const original = await livePost(sql, maya, post(`original`))
+    const german = await livePost(
+      sql,
+      maya,
+      post(`german`, { language: `de`, translationOf: original }),
+    )
+    expect((await sharing.postSharing(german))?.posting).toEqual(new Set([telegram.id]))
+
+    const change = { url: null, skipReason: null, sharedAt: null, restore: null }
+    await sharing.setShares(original, [telegram.id], { ...change, status: `suggested` }, maya)
+    expect((await sharing.postSharing(original))?.posting).toEqual(new Set([devto.id]))
+    expect((await sharing.postSharing(german))?.posting).toEqual(new Set())
+    await sharing.setShares(german, [telegram.id], { ...change, status: `todo` }, maya)
+    expect((await sharing.postSharing(german))?.posting).toEqual(new Set([telegram.id]))
+  })
+})
+
+Deno.test(`sharing: none deletes only rows without results`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const first = await sharing.createChannel(uuidV7(), channel(`first`), maya)
+    const second = await sharing.createChannel(uuidV7(), channel(`second`), maya)
+    const postId = await livePost(sql, maya, post(`results`))
+    const ids = [first.id, second.id]
+    const change = { url: null, skipReason: null, sharedAt: null, restore: null }
+    await sharing.setShares(postId, ids, { ...change, status: `posted` }, maya)
+    await sharing.enterResults(postId, first.id, {
+      views: 12,
+      reactions: null,
+      comments: null,
+      score: null,
+    }, maya)
+    await sharing.setShares(postId, ids, { ...change, status: `none` }, maya)
+    const read = await sharing.postSharing(postId)
+    expect([...read!.own.keys()]).toEqual([first.id])
+    expect(read!.results.get(read!.own.get(first.id)!.id)?.views).toBe(12)
+  })
+})
+
+Deno.test(`sharing: setShares rejects a draft without writing a row`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const { id } = await sharing.createChannel(uuidV7(), channel(`manual`), maya)
+    const draft = uuidV7()
+    await new PostgresBlogRepository(sql).create(draft, post(`draft`), maya)
+    await expect(sharing.setShares(draft, [id], {
+      status: `todo`,
+      url: null,
+      skipReason: null,
+      sharedAt: null,
+      restore: null,
+    }, maya)).rejects.toMatchObject({ code: `NOT_PUBLISHED` })
+    expect(await shareOf(sql, draft)).toEqual([])
+  })
+})
+
+Deno.test(`sharing: a manual edit clears the automatic flag on an existing share`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const { id } = await sharing.createChannel(uuidV7(), channel(`devto`, { kind: `devto` }), maya)
+    const postId = await livePost(sql, maya, post(`manual`))
+    const posted = { status: `posted`, url: null, skipReason: null, sharedAt: null } as const
+    await sharing.setShares(postId, [id], {
+      ...posted,
+      restore: { automatic: true, error: null },
+    }, maya)
+    expect((await shareOf(sql, postId))[0].automatic).toBe(true)
+    await sharing.setShares(postId, [id], { ...posted, restore: null }, maya)
+    expect((await shareOf(sql, postId))[0].automatic).toBe(false)
+  })
+})
+
 Deno.test(`sharing: Undo puts an automatic posted row back with its date, flag and error`, async () => {
   await withSchema(async (sql) => {
     const maya = await operator(sql)
