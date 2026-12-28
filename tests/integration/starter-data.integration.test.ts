@@ -76,7 +76,9 @@ Deno.test("a new account gets one welcome note from the worker, however often th
   await withSchema(async (sql) => {
     const { userId, groupId } = await signedUpPerson(sql)
     await sql.begin((tx) => scheduleStarterData(tx, userId))
-    const [request] = await sql<{ id: string }[]>`SELECT id FROM starter_data_requests`
+    const [request] = await sql<{ id: string; language: string | null }[]>`
+      SELECT id, language FROM starter_data_requests`
+    expect(request.language).toBeNull()
 
     await t.step(
       "the sign-up's transaction writes no note, only the request and the job",

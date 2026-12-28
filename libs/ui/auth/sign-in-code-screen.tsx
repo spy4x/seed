@@ -131,8 +131,9 @@ export function CodeStep(
  * passes the bot check (`botCheck`) again, since the first one's token is spent.
  */
 export function DeadCode(
-  { minutes, resending, onResend, onDifferentAddress, after, botCheck }: {
+  { minutes, error, resending, onResend, onDifferentAddress, after, botCheck }: {
     minutes: number
+    error: string | null
     resending: boolean
     onResend: () => void
     onDifferentAddress: () => void
@@ -177,6 +178,7 @@ export function DeadCode(
         >
           {t.t(`SignUpCodeScreen.resend`)}
         </Button>
+        {error && <ErrorState message={error} focusOnAppear />}
       </div>
     </AuthCard>
   )
@@ -291,6 +293,7 @@ export function SignInCodeScreen(props: SignInCodeScreenProps): JSX.Element {
     return (
       <DeadCode
         minutes={SIGN_IN_CODE_MINUTES}
+        error={props.codeError}
         resending={props.resending}
         onResend={props.onResend}
         onDifferentAddress={props.onDifferentAddress}

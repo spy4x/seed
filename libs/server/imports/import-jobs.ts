@@ -256,16 +256,16 @@ function readContext(
 class Refused extends Error {}
 
 /**
- * Deletes every import not saved a day after its upload, with its file: one still being read, one
- * read and never saved, one still waiting for the person's input, one that failed, and one whose
- * save never finished. Saved and undone imports stay, with their batch, until their group or their
- * uploader goes. Answers how many.
+ * Deletes unsaved imports and their files more than a day after the save request, or the upload
+ * if no save was requested. Saved and undone imports stay with their batch. Answers how many
+ * imports were deleted.
  */
 export async function deleteStaleImports(sql: postgres.Sql, now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - IMPORT_STALE_MS)
   const deleted = await sql`
     DELETE FROM imports
-    WHERE committed_at IS NULL AND undone_at IS NULL AND created_at < ${before}
+    WHERE committed_at IS NULL AND undone_at IS NULL
+      AND COALESCE(commit_requested_at, created_at) < ${before}
     RETURNING id
   `
   return deleted.length

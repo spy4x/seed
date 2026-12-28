@@ -686,8 +686,8 @@ export default {
     "other": "الاستخدام: {uses} من {count} · تنتهي <value>{date}</value> · من <name>{name}</name>",
   },
   "GroupInvitations.actions": "إجراءات دعوة {who}",
-  "GroupInvitations.revoke": "إلغاء",
-  "GroupInvitations.revokeTitle": "إلغاء هذه الدعوة؟",
+  "GroupInvitations.revoke": "سحب الدعوة",
+  "GroupInvitations.revokeTitle": "سحب هذه الدعوة؟",
   "GroupInvitations.revokeConfirmation":
     "سيتوقف رابط <value>{email}</value> عن العمل فورًا. من انضمّ به يبقى في المجموعة.",
   "GroupInvitations.revokeConfirmationLink":
@@ -786,6 +786,8 @@ export default {
   "GroupPicker.sheetHeading": "المجموعة",
   "GroupTransfer.explanation":
     "سيصبح هو المالك وتصبح أنت مسؤولًا. المالك وحده يستطيع حذف المجموعة أو إدارة خطتها أو نقل ملكيتها مجددًا. قبل أن تتمكن من حذف حسابك، انقل ملكية كل مجموعة تشاركها مع آخرين.",
+  "GroupTransfer.subscription":
+    "ينتهي اشتراكك في نهاية فترة الفوترة الحالية، ويختار المالك الجديد خطة.",
   "GroupTransfer.newOwner": "المالك الجديد",
   "GroupTransfer.typeName": "اكتب «{name}» للتأكيد",
   "GroupTransfer.password": "كلمة المرور",
@@ -1339,6 +1341,7 @@ export default {
   "GuestScreens.tryFromSignInDemo": "ستحصل على حساب جديد فيه بيانات تجريبية لتستكشفها.",
   "GuestScreens.demoWipe": "عرض تجريبي عام، يُمسح كل يوم عند {time}.",
   "GuestScreens.createRealAccount": "أنشئ حسابك الحقيقي",
+  "GuestScreens.demoTask": "جرّب: <task>افتح ملاحظة نموذجية</task>",
   "GuestScreens.banner":
     "هذا الحساب موجود في هذا المتصفح فقط، وإذا مُسحت بيانات المتصفح فسيضيع. أضف طريقة تسجيل دخول لتحتفظ به.",
   "GuestScreens.hide": "إخفاء هذه الرسالة",
@@ -1508,6 +1511,8 @@ export default {
   "NoGroup.title": "هذه المجموعة غير موجودة.",
   "NoGroup.back": "العودة إلى المجموعات",
   "NoteAttachments.title": "المرفقات",
+  "NoteAttachments.retry": "حاول مجددًا",
+  "NoteAttachments.loading": "جارٍ التحميل…",
   "NoteAttachments.count": "{count} من {max}",
   "NoteAttachments.attach": "إرفاق ملفات",
   "NoteAttachments.empty": "أفلت الصور أو ملفات PDF هنا، أو اختر ملفات.",
@@ -2851,7 +2856,8 @@ export default {
   "Benchmark.stepSave": "الحفظ على هذا الجهاز",
   "Benchmark.stepStartOffline": "البدء دون اتصال من النسخة المحفوظة",
   "Benchmark.stepFirstNotes": "عرض أولى الملاحظات",
-  "Benchmark.stepScroll": "تمرير القائمة",
+  "Benchmark.stepSteadyScroll": "التمرير بسرعة ٣٬٠٠٠ بكسل في الثانية",
+  "Benchmark.stepScroll": "تمرير القائمة كاملة في ثانيتين",
   "Benchmark.stepSearch": "البحث على هذا الجهاز",
   "Benchmark.stepFilter": "تصفية القائمة",
   "Benchmark.stepMemory": "الذاكرة التي تستخدمها الصفحة",
@@ -2860,6 +2866,7 @@ export default {
   "Benchmark.budgetDownload": "الحد: أقل من 10 ث على 4G",
   "Benchmark.budgetSecond": "الحد: أقل من 1 ث",
   "Benchmark.budgetScroll": "الحد: أقل من 5% من الإطارات المفقودة",
+  "Benchmark.stressTest": "اختبار تحمّل · بلا حد",
   "Benchmark.budgetFast": "الحد: أقل من 100 م‌ث",
   "Benchmark.noBudget": "بلا حد",
   "Benchmark.within": "ضمن الحد",

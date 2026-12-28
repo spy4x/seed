@@ -439,6 +439,11 @@ services:
     restart: unless-stopped
     environment:
       DATA_SOURCE_NAME: 'postgresql://${DB_USER}:${DB_PASS}@db:5432/${DB_NAME}?sslmode=disable'
+      PG_EXPORTER_EXTEND_QUERY_PATH: /etc/postgres-queries.yml
+    volumes:
+      - ../../infra/configs/postgres-queries.yml:/etc/postgres-queries.yml:ro,Z
+    labels:
+      - 'settings./etc/postgres-queries.yml=${SETTINGS_POSTGRES_QUERIES_YML:-}'
     deploy:
       resources:
         limits:
@@ -1035,6 +1040,8 @@ services:
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
       - STRIPE_PRICE_PRO=${STRIPE_PRICE_PRO:-}
       - STRIPE_PRICE_PRO_YEARLY=${STRIPE_PRICE_PRO_YEARLY:-}
+      - STRIPE_PRICE_PRO_FOUNDING=${STRIPE_PRICE_PRO_FOUNDING:-}
+      - STRIPE_PRICE_PRO_FOUNDING_YEARLY=${STRIPE_PRICE_PRO_FOUNDING_YEARLY:-}
       - BILLING_GRACE_DAYS=${BILLING_GRACE_DAYS:-}
       - BILLING_TRIAL_REQUIRES_CARD=${BILLING_TRIAL_REQUIRES_CARD:-}
       - BILLING_PROMOTION_CODES=${BILLING_PROMOTION_CODES:-}
@@ -1214,6 +1221,8 @@ services:
       - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
       - STRIPE_PRICE_PRO=${STRIPE_PRICE_PRO:-}
       - STRIPE_PRICE_PRO_YEARLY=${STRIPE_PRICE_PRO_YEARLY:-}
+      - STRIPE_PRICE_PRO_FOUNDING=${STRIPE_PRICE_PRO_FOUNDING:-}
+      - STRIPE_PRICE_PRO_FOUNDING_YEARLY=${STRIPE_PRICE_PRO_FOUNDING_YEARLY:-}
       - BILLING_GRACE_DAYS=${BILLING_GRACE_DAYS:-}
       - BILLING_TRIAL_REQUIRES_CARD=${BILLING_TRIAL_REQUIRES_CARD:-}
       - BILLING_PROMOTION_CODES=${BILLING_PROMOTION_CODES:-}
@@ -1282,7 +1291,8 @@ services:
         limits:
           # Defaults, so an env file written before the worker existed still deploys.
           cpus: '${WORKER_CPU_LIMIT:-0.5}'
-          memory: '${WORKER_MEM_LIMIT:-256M}'
+          # One uploaded picture of 50 megapixels fits (docs/file-uploads.md, "Memory").
+          memory: '${WORKER_MEM_LIMIT:-1G}'
     depends_on:
       db:
         condition: service_healthy

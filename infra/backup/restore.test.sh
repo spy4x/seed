@@ -13,6 +13,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 BACKUP=${BACKUP_CMD:-$here/backup.sh}
 SCHEMA=${SCHEMA_FILE:-$here/../../libs/server/db/schema.sql}
+# Beside the script, in the checkout as in the image.
+END_ACCESS=$(dirname "$(command -v "$BACKUP")")/end-access.sql
 : "${PGHOST:?PGHOST is not set}" "${PGUSER:?PGUSER is not set}" "${PGPASSWORD:?PGPASSWORD is not set}"
 for tool in psql pg_dump pg_restore pg_isready restic; do
   command -v "$tool" >/dev/null || { echo "FAILED: $tool is not on PATH"; exit 1; }
@@ -28,6 +30,8 @@ REPLACED="backup_test_replaced_$suffix"
 BROKEN="backup_test_broken_$suffix"
 OTHER="backup_test_other_$suffix"
 SHARED="backup_test_shared_$suffix"
+KEPT="backup_test_kept_$suffix"
+OLDER="backup_test_older_$suffix"
 LOCKER="backup_test_locker_$suffix"
 work=$(mktemp -d)
 cleanup() {
@@ -35,7 +39,7 @@ cleanup() {
   psql --no-psqlrc --quiet --dbname postgres --command "select pg_terminate_backend(pid)
     from pg_stat_activity where application_name = '$LOCKER'" >/dev/null 2>&1 || true
   for database in "$SOURCE" "$RESTORED" "$OCCUPIED" "$NEW_SERVER" "$REPLACED" "$BROKEN" "$OTHER" \
-    "$SHARED"; do
+    "$SHARED" "$KEPT" "$OLDER"; do
     dropdb --if-exists --force --maintenance-db=postgres "$database" >/dev/null 2>&1 || true
   done
   find "$work" -delete
@@ -76,6 +80,35 @@ search() {
   done
   local IFS=';'
   echo "${found[*]}"
+}
+# How many rows of each kind still let someone in.
+access() {
+  sql "$1" "select concat_ws(' ',
+    'sessions=' || (select count(*) from auth_sessions where status = 1),
+    'view-as=' || (select count(*) from view_as_sessions),
+    'api=' || (select count(*) from api_tokens where revoked_at is null),
+    'upload=' || (select count(*) from blog_upload_tokens where revoked_at is null),
+    'operator=' || (select count(*) from operator_tokens where revoked_at is null),
+    'oauth=' || (select count(*) from mcp_oauth),
+    'challenges=' || (select count(*) from auth_challenges),
+    'resets=' || (select count(*) from password_reset_requests),
+    'sign-in=' || (select count(*) from sign_in_code_requests),
+    'email-changes=' || (select count(*) from email_changes),
+    'email-codes=' || (select count(*) from email_code_requests),
+    'sign-ups=' || (select count(*) from sign_up_requests),
+    'sign-up-codes=' || (select count(*) from sign_up_code_requests),
+    'switches=' || (select count(*) from guest_switches),
+    'invitations=' || (select count(*) from group_invitations
+      where revoked_at is null and declined_at is null),
+    'push=' || (select count(*) from user_push_tokens where endpoint <> ''))"
+}
+# Every value end-access.sql may write, to see that a second run writes none.
+marks() {
+  sql "$1" "select concat_ws(' ', (select string_agg(id || ':' || status, ',' order by id) from auth_sessions),
+    (select string_agg(id || ':' || revoked_at, ',' order by id) from api_tokens),
+    (select string_agg(id || ':' || revoked_at, ',' order by id) from group_invitations),
+    (select string_agg(id || ':' || deleted_at, ',' order by id) from user_push_tokens),
+    (select count(*) from auth_audits))"
 }
 # The id and the time of this project's newest database snapshot.
 newest() {
@@ -134,6 +167,51 @@ sql "$SOURCE" "insert into auth_users default values;
       'Deleted turtle', 'turtle on hauptstraße', 4, '2026-01-04')"
 sql "$SOURCE" "update notes set deleted_at = now() where title = 'Deleted turtle'"
 searched=$(search "$SOURCE")
+# One live row of every kind of access end-access.sql ends, beside rows it must leave alone: a
+# session that had expired, an invitation that was declined and a used refresh token's marker.
+sql "$SOURCE" "insert into auth_users default values;
+  insert into users (id) values (2);
+  insert into auth_keys (user_id, method, subject) values (1, 'password', 'a'), (2, 'password', 'b');
+  insert into auth_sessions (user_id, key_id, token_hash, status, second_factor, expires_at) values
+    (1, 1, 'signed-in', 1, 1, now() + interval '30 days'),
+    (1, 1, 'viewed', 1, 1, now() + interval '30 days'),
+    (1, 1, 'expired', 2, 1, now() - interval '30 days');
+  insert into view_as_sessions (session_id, user_id, operator_id) values (2, 1, 2);
+  insert into api_tokens (id, user_id, group_id, name, token_hash, access) values (uuidv7(), 1,
+    '0190f000-0000-7000-8000-000000000001', 'Script', repeat('a', 64), 2);
+  insert into api_tokens (id, user_id, group_id, name, oauth_client_id, oauth_loopback, access,
+    expires_at) values (uuidv7(), 1, '0190f000-0000-7000-8000-000000000001', 'Assistant',
+    'client', false, 1, now() + interval '30 days');
+  insert into blog_upload_tokens (id, name, token_hash, created_by, expires_at)
+    values (uuidv7(), 'Upload', repeat('b', 64), 2, now() + interval '30 days');
+  insert into operator_tokens (id, name, token_hash, created_by, role, access, expires_at)
+    values (uuidv7(), 'Agent', repeat('c', 64), 2, 4, 2, now() + interval '30 days');
+  insert into mcp_oauth (kind, key, payload, expires_at)
+    select kind, 'k', '{}', 1 from unnest(array['pending', 'approval', 'code', 'access', 'refresh',
+      'grant', 'revoked', 'attempt']) as kind;
+  insert into auth_challenges (purpose, subject, secret_hash, expires_at)
+    values ('app.sign-in-code', 's', 'h', now() + interval '1 hour');
+  insert into password_reset_requests (id, email, expires_at)
+    values (uuidv7(), 'a@example.com', now() + interval '1 hour');
+  insert into sign_in_code_requests (id, email, expires_at)
+    values (uuidv7(), 'a@example.com', now() + interval '1 hour');
+  insert into email_changes (user_id, email) values (1, 'a@example.com');
+  insert into email_code_requests (id, user_id, email) values (uuidv7(), 1, 'a@example.com');
+  insert into sign_up_requests (id, email, secret, expires_at) values
+    ('0190f000-0000-7000-8000-000000000021', 'a@example.com', 'h', now() + interval '1 hour');
+  insert into sign_up_code_requests (id, sign_up_id)
+    values (uuidv7(), '0190f000-0000-7000-8000-000000000021');
+  insert into guest_switches (guest_user_id, target_user_id, target_key_id, method, needs_password,
+    expires_at) values (2, 1, 1, 'password', false, now() + interval '1 hour');
+  insert into group_invitations (id, group_id, token_hash, role, created_by_user_id, expires_at,
+    declined_at) values
+    (uuidv7(), '0190f000-0000-7000-8000-000000000001', repeat('d', 64), 3, 1,
+      now() + interval '7 days', null),
+    (uuidv7(), '0190f000-0000-7000-8000-000000000001', repeat('e', 64), 3, 1,
+      now() + interval '7 days', now());
+  insert into user_push_tokens (user_id, device_id, endpoint, auth, p256dh, session_id)
+    values (1, 'd', 'https://push.example.com/1', 'a', 'p', 1)"
+live_access="sessions=2 view-as=1 api=2 upload=1 operator=1 oauth=8 challenges=1 resets=1 sign-in=1 email-changes=1 email-codes=1 sign-ups=1 sign-up-codes=1 switches=1 invitations=1 push=1"
 run_backup "$SOURCE"
 check "a backup records its success in backup_status" \
   "1" "$(sql "$SOURCE" "select count(*) from backup_status where target = 'database'")"
@@ -145,7 +223,8 @@ sql "$SOURCE" "insert into backup_probe values (4, 'later')"
 run_backup "$SOURCE"
 
 createdb --maintenance-db=postgres "$RESTORED"
-PGDATABASE=$RESTORED "$BACKUP" restore latest
+PGDATABASE=$RESTORED "$BACKUP" restore latest >"$work/restore.log"
+cat "$work/restore.log"
 check "a restore into an empty database brings back every table" "$(tables "$SOURCE")" "$(tables "$RESTORED")"
 check "a restore into an empty database brings back the rows of the latest backup" \
   "1=first,2=it's,3=żółw,4=later" "$(notes "$RESTORED")"
@@ -154,6 +233,59 @@ check "notes search finds the notes it should before the backup, and no deleted 
   "$searched"
 check "after a restore, notes search finds the same notes in the same order" \
   "$searched" "$(search "$RESTORED")"
+check "the backup holds one live row of every kind of access" "$live_access" "$(access "$SOURCE")"
+check "after a restore, no session, token, code, request, invitation or push address of the backup works" \
+  "sessions=0 view-as=0 api=0 upload=0 operator=0 oauth=2 challenges=0 resets=0 sign-in=0 email-changes=0 email-codes=0 sign-ups=0 sign-up-codes=0 switches=0 invitations=0 push=0" \
+  "$(access "$RESTORED")"
+check "what had ended before the backup is left as it was, and the view-as session's end is audited" \
+  "1:3,2:3,3:2 1 declined, 1 view-as end" \
+  "$(sql "$RESTORED" "select string_agg(id || ':' || status, ',' order by id) from auth_sessions") $(
+    sql "$RESTORED" "select count(*) from group_invitations where declined_at is not null and revoked_at is null"
+  ) declined, $(sql "$RESTORED" "select count(*) from auth_audits where event_type = 50") view-as end"
+check "a restore prints how many of each kind it ended" \
+  "View-as sessions=1 Sessions=1 API tokens and connected apps=2 Blog upload tokens=1 Operator tokens=1 Records of connected apps=6 Codes=1 Password resets=1 Sign-ins by code=1 Email changes=1 Email codes=1 Sign-up codes=1 Sign-ups=1 Guest switches=1 Open invitations=1 Push subscriptions=1" \
+  "$(sed -n 's/^ *\([A-Z][^|]*[^ |]\) *| *\([0-9][0-9]*\)$/\1=\2/p' "$work/restore.log" | paste -sd' ')"
+marked=$(marks "$RESTORED")
+psql --no-psqlrc --quiet --dbname "$RESTORED" --file "$END_ACCESS" >/dev/null
+check "running the last step again changes nothing" "$marked" "$(marks "$RESTORED")"
+
+createdb --maintenance-db=postgres "$KEPT"
+if PGDATABASE=$KEPT "$BACKUP" restore latest --keep-signins; then refused="not refused"; else refused=refused; fi
+check "a restore with an option it does not know is refused and loads nothing" \
+  "refused, 0 tables" "$refused, $(tables "$KEPT") tables"
+PGDATABASE=$KEPT "$BACKUP" restore latest --keep-sign-ins
+check "a restore with --keep-sign-ins keeps every kind of access" "$live_access" "$(access "$KEPT")"
+
+# The schema of an older backup: some tables came later, and an API token had no revoked_at. The
+# app's migrations bring it up to date when it starts, after the restore.
+createdb --maintenance-db=postgres "$OLDER"
+PGDATABASE=$OLDER "$BACKUP" restore latest --keep-sign-ins
+sql "$OLDER" "drop table view_as_sessions, operator_tokens, mcp_oauth;
+  drop function keep_view_as_expiry, end_view_as_of_session cascade;
+  alter table api_tokens drop column revoked_at"
+run_backup "$OLDER" "$OLDER"
+older_snapshot=$(PROJECT=$OLDER newest short_id)
+dropdb --force --maintenance-db=postgres "$OLDER"
+createdb --maintenance-db=postgres "$OLDER"
+if PGDATABASE=$OLDER "$BACKUP" restore "$older_snapshot"; then restored=restored; else restored="not restored"; fi
+check "a backup from before some tables and columns existed restores, and its access ends" \
+  "restored, 0 sessions, 0 tokens" \
+  "$restored, $(sql "$OLDER" "select count(*) from auth_sessions where status = 1") sessions, $(
+    sql "$OLDER" "select count(*) from api_tokens") tokens"
+
+# A database the last step cannot finish on: push subscriptions come last, so everything before
+# them has to roll back.
+sql "$OLDER" "update auth_sessions set status = 1 where id = 1;
+  alter table user_push_tokens drop column deleted_at cascade"
+run_backup "$OLDER" "$OLDER"
+older_snapshot=$(PROJECT=$OLDER newest short_id)
+dropdb --force --maintenance-db=postgres "$OLDER"
+createdb --maintenance-db=postgres "$OLDER"
+if said=$(PGDATABASE=$OLDER "$BACKUP" restore "$older_snapshot"); then failed="not failed"; else failed=failed; fi
+check "a restore whose last step fails says so, ends nothing half-way and names the command to run" \
+  "failed, 1 session, psql -X -d \"$OLDER\" < infra/backup/end-access.sql, 0 done" \
+  "$failed, $(sql "$OLDER" "select count(*) from auth_sessions where status = 1") session, $(
+    grep -o 'psql -X .*end-access.sql' <<<"$said" || true), $(grep -c 'Restore done' <<<"$said" || true) done"
 
 # One table the backup does not hold: nothing in the dump collides with it, so only the restore's
 # own check can stop this one.

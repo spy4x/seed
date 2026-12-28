@@ -89,7 +89,7 @@ export interface NewNoteDialogProps {
  * on the selected one. With none, the dialog says so and offers "New group" instead of the form.
  *
  * Every error is shown under its field or the form, the text stays, and focus goes back to the
- * field to fix.
+ * field to fix or to the plan refusal.
  */
 export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
   const { open, onClose, groups, groupId, pending, errors, added, navigate } = props
@@ -104,7 +104,8 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
   // the groups arrive after the dialog opened, and it waits a microtask: this effect runs before
   // `Modal`'s own, and a field in a dialog that is not shown yet cannot take focus.
   useEffect(() => {
-    if (!open || pending) return
+    // The refusal takes focus itself. Clearing it on a group change should leave focus on Group.
+    if (!open || pending || errors.plan) return
     let live = true
     queueMicrotask(() => {
       if (!live) return
@@ -121,7 +122,6 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
     errors.title,
     errors.group,
     errors.form,
-    errors.plan,
     added?.noteId,
   ])
 

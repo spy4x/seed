@@ -33,9 +33,14 @@ the device keeps. [aggregates.md](aggregates.md#choosing-the-offline-level) has 
 
 | Level               | What works with no network                         | Which lists                                                                                                                                              |
 | ------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Online only      | Nothing: the screen says the server is unreachable | Deleted notes and groups, sign-in, two-factor set-up, every write but a note's or a tag's                                                                |
+| 1. Online only      | Nothing: the screen says the server is unreachable | Note attachment lists, deleted notes and groups, sign-in, two-factor set-up, every write but a note's or a tag's                                         |
 | 2. Offline-readable | The last list the server sent                      | Groups, members, invitations, notifications and the bell's count, activity, the overview's widgets, push devices, billing, API tokens, app credentials, signed-in devices |
 | 3. Offline-writable | The last list, and create, edit and delete         | Notes, tags                                                                                                                                              |
+
+Reading a note's attachments needs a network connection. If the list fails to load, the open
+page retries on reconnect. You can also choose **Try again**. Unlike saved note text, files
+chosen offline wait for upload only in the open page. If the tab closes, crashes or the browser
+evicts it before upload, you must choose the files again.
 
 The selected group can be switched offline only among groups already on the device.
 
@@ -57,6 +62,8 @@ Every store and view takes its ports from that file. `tests/realtime-removal.tes
   visible. That check (`createChangeCheck`, `state/pull.ts`) reads the open group's notes
   when the group's change sequence moved. It also pulls the copy of each other group whose sequence
   moved, one at a time in the background, and asks the inbox for anything new.
+  If the server is unreachable, cached notes and tags stay visible. The next check retries the
+  same sequence for the open list or the background copy, even if nothing else changed.
 - **Local data:** `localReads` (the level 2 copies), `offlineNotes` and the sync line. With the
   module off, `localReads` reads from the server and keeps nothing, so no store has a second code
   path.
@@ -99,6 +106,13 @@ answers from the copy.
   current cursor, never past it. Another member's change still arrives with the next pull.
 - **Refusals.** A pull the server refuses (the person left, or the group is gone) deletes that
   group's copy. An unreachable server leaves the copy as it is.
+- **Lost groups.** After a complete groups list arrives over REST or the socket, the device
+  deletes the notes, tags and cursor of each missing group, including copies from earlier visits.
+  An empty list removes them all. A local list, failed read or page limit with more pages left
+  removes none. A storage failure leaves the list usable and the next complete read tries again.
+  Both queues keep unsent writes, including conflicts. Members, invitations, activity, overview
+  widgets and billing have separate saved reads. They stay until replaced, cleared on sign-out
+  or deleted when the server refuses that particular cached read.
 - **Tabs.** One pull at a time across the browser's tabs (`navigator.locks`).
 
 ### A window of the newest notes

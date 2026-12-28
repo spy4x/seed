@@ -11,8 +11,8 @@ import {
   FEEDBACK_ENTITY,
   FeedbackError,
   type FeedbackFields,
+  type FeedbackFilter,
   type FeedbackReplyRequest,
-  type FeedbackStatus,
 } from "@domain/feedback"
 import { PictureState } from "@domain/identity"
 
@@ -26,6 +26,7 @@ export interface FeedbackActor {
 /** One row of the admin list as Postgres answers it (camelCase through the client's transform). */
 interface ListRow extends FeedbackFields {
   id: string
+  testimonialApproved: boolean
   createdAt: Date
   doneAt: Date | null
   userId: number
@@ -73,6 +74,7 @@ function toItem(row: ListRow, replies: readonly ReplyRow[]): AdminFeedbackItem {
     message: row.message,
     rating: row.rating,
     mayQuote: row.mayQuote,
+    testimonialApproved: row.testimonialApproved,
     quoteName: row.quoteName,
     quotePictureId: row.quotePictureId,
     page: row.page,
@@ -118,12 +120,12 @@ export class PostgresFeedback {
    * (docs/demo.md).
    */
   async list(
-    status: FeedbackStatus,
+    status: FeedbackFilter,
     page: number,
     seededOnly = false,
   ): Promise<AdminFeedbackListResponse> {
     const rows = await this.sql<ListRow[]>`
-      SELECT f.id, f.message, f.rating, f.may_quote, f.quote_name,
+      SELECT f.id, f.message, f.rating, f.may_quote, f.quote_name, f.testimonial_approved,
         CASE WHEN u.picture_id = f.quote_picture_id AND u.picture_state = ${PictureState.Ready}
           THEN f.quote_picture_id END AS quote_picture_id,
         f.page, f.created_at, f.done_at, f.user_id,
@@ -156,7 +158,7 @@ export class PostgresFeedback {
   }
 
   /** Count only the items this administrator can see. */
-  private async count(status: FeedbackStatus, seededOnly: boolean): Promise<number> {
+  private async count(status: FeedbackFilter, seededOnly: boolean): Promise<number> {
     const [{ total }] = await this.sql<{ total: number }[]>`
       SELECT COUNT(*)::int AS total ${this.shown(status, seededOnly)}
     `
@@ -164,12 +166,15 @@ export class PostgresFeedback {
   }
 
   /** The items of `status` with their sender and address: the list's and the count's `FROM`. */
-  private shown(status: FeedbackStatus, seededOnly: boolean) {
+  private shown(status: FeedbackFilter, seededOnly: boolean) {
+    const filter = status === `approved`
+      ? this.sql`f.testimonial_approved`
+      : this.sql`(f.done_at IS NULL) = ${status === `new`}`
     return this.sql`
       FROM feedback f
       JOIN users u ON u.id = f.user_id
       ${this.joinAddress(this.sql`f.user_id`)}
-      WHERE (f.done_at IS NULL) = ${status === `new`}
+      WHERE ${filter}
         AND (${!seededOnly} OR f.seeded)
     `
   }
@@ -230,6 +235,35 @@ export class PostgresFeedback {
       `
       await enqueueJob(tx, FEEDBACK_REPLY_MAIL_JOB, reply.id, { inMs: 0 })
     })
+  }
+
+  /** Serialize decisions on this item so only a change of approval writes an audit row. */
+  async setTestimonialApproval(
+    id: string,
+    approved: boolean,
+    actor: FeedbackActor,
+  ): Promise<{ changed: boolean }> {
+    return await this.sql.begin(async (tx) => {
+      const [item] = await tx<{ mayQuote: boolean; testimonialApproved: boolean }[]>`
+        SELECT may_quote, testimonial_approved FROM feedback WHERE id = ${id} FOR UPDATE
+      `
+      if (!item) throw new FeedbackError(`FEEDBACK_NOT_FOUND`, `This feedback does not exist.`)
+      if (approved && !item.mayQuote) {
+        throw new FeedbackError(
+          `INVALID_REQUEST`,
+          `The sender did not agree to be quoted.`,
+          `mayQuote`,
+        )
+      }
+      if (item.testimonialApproved === approved) return { changed: false }
+      await tx`UPDATE feedback SET testimonial_approved = ${approved} WHERE id = ${id}`
+      const kind = approved ? `feedback.testimonial_approved` : `feedback.testimonial_withdrawn`
+      await tx`
+        INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, entity_id)
+        VALUES (${kind}, ${actor.userId}, ${actor.requestId}, ${FEEDBACK_ENTITY}, ${id})
+      `
+      return { changed: true }
+    }) as { changed: boolean }
   }
 
   /**

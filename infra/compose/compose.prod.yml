@@ -12,6 +12,11 @@ services:
       start_period: 40s
   
   api:
+    build:
+      # Source deploys have a commit but no release tag. Keep both fields empty without Git.
+      args: &server-build
+        - APP_COMMIT=${APP_COMMIT:-}
+        - APP_VERSION=${APP_VERSION:-${APP_COMMIT:+source}}
     networks:
       - proxy
       - default
@@ -46,6 +51,10 @@ services:
       - "traefik.http.routers.http-${PROJECT}.entrypoints=web"
       - "traefik.http.routers.http-${PROJECT}.middlewares=https-redirect-${PROJECT}"
       - "traefik.http.routers.http-${PROJECT}.service=noop@internal"
+
+  worker:
+    build:
+      args: *server-build
 
   # Only with COMPOSE_PROFILES=files. Overrides compose.shared.yml's files router by name; plain
   # HTTP for DOMAIN already redirects through the api service's http router.

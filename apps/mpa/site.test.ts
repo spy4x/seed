@@ -2378,7 +2378,7 @@ describe("the public website", () => {
       "/built-with": "2026-12-07T00:00:00.000Z",
       "/saas-launch-checklist": "2026-12-08T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
-      "/privacy": "2026-12-26T00:00:00.000Z",
+      "/privacy": "2026-12-27T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
     })
   })
@@ -2406,6 +2406,23 @@ describe("the public website", () => {
     expect(statusOf((await page("/features")).html)).toContain(
       `Guest accounts: try the app with one click`,
     )
+  })
+
+  it("explains who can restore a group in the bin after account deletion on every privacy page", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const path = localePath(language, "/privacy")
+      const { html } = await page(path)
+      expect(html, path).toContain("still in the bin when your account is deleted for good")
+      expect(html, path).toContain(
+        "ownership passes to the group’s longest-standing admin with an active account",
+      )
+      expect(html, path).toContain(
+        "The new owner can restore the group within 30 days of the group’s deletion",
+      )
+      expect(html, path).toContain(
+        "If no admin has an active account, the group is deleted with your account",
+      )
+    }
   })
 
   it("says on the privacy page that a guest account's cookie lasts a year from its last use", async () => {
@@ -2577,7 +2594,7 @@ describe("the public website", () => {
     }
   })
 
-  it("loads Umami's tracker, counting only on its own host and honouring Do Not Track, then its own events", async () => {
+  it("loads Umami's tracker for its own host without URL fragments, honours Do Not Track, then loads its own events", async () => {
     const { html } = await page("/", withAnalytics)
 
     const tracker = html.match(/<script[^>]*src="https:\/\/stats\.example\.com\/script\.js"[^>]*>/)
@@ -2585,6 +2602,7 @@ describe("the public website", () => {
     expect(tracker).toContain(`data-website-id="${UMAMI.websiteId}"`)
     expect(tracker).toContain(`data-domains="www.example.com"`)
     expect(tracker).toContain(`data-do-not-track="true"`)
+    expect(tracker).toContain(`data-exclude-hash="true"`)
     expect(tracker).toContain("defer")
     const own = html.match(/<script[^>]*src="\/analytics\.js"[^>]*>/)?.[0]
     expect(own).toContain(`data-spa-origin="${spa}"`)

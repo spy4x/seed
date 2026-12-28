@@ -137,16 +137,39 @@ Deno.test("an upload is signed to a new staging key with the exact type and size
   expect(internal.calls).toEqual([])
 })
 
-Deno.test("an upload of another type is refused before anything is signed", async () => {
-  const browser = fakeStore()
-  const files = createFileStore(fakeStore().store, browser.store, `app-files`)
+for (
+  const [type, contentType, bytes] of [
+    [`text/plain`, `text/plain;charset=utf-8`, new TextEncoder().encode(`hello`)],
+    [`text/plain`, `text/plain;x=${`a`.repeat(87)}`, new TextEncoder().encode(`hello`)],
+    [`image/png`, `IMAGE/PNG`, PNG],
+    [`image/png`, `image/png`, PNG],
+  ] as const
+) {
+  Deno.test(`the ${type} rule signs ${contentType} unchanged and confirms its bytes`, async () => {
+    const internal = fakeStore()
+    const browser = fakeStore()
+    const files = createFileStore(internal.store, browser.store, `app-files`)
+    const file = { contentType, size: bytes.length }
+    const signed = await files.signUpload(fileRule([type], 1000), file)
 
-  for (const contentType of [`text/html`, `application/pdf`, `IMAGE/PNG`]) {
+    if (!signed.success) throw new Error(`refused ${contentType}`)
+    expect(signed.output.headers).toEqual({ "content-type": contentType })
+    expect(browser.calls[0].args[2]).toMatchObject({ contentType })
+    internal.objects.set(signed.output.stagingKey, { contentType, bytes })
+    expect(await files.confirmUpload(signed.output.stagingKey, `k`, file))
+      .toEqual({ success: true, output: file })
+  })
+}
+
+for (const contentType of [`text/html`, `application/pdf`, `text/plain;charset=utf-8`]) {
+  Deno.test(`the image rule refuses ${contentType} before signing`, async () => {
+    const browser = fakeStore()
+    const files = createFileStore(fakeStore().store, browser.store, `app-files`)
     expect(await files.signUpload(images, { contentType, size: 10 }))
       .toEqual({ success: false, error: FileRefusal.Type })
-  }
-  expect(browser.calls).toEqual([])
-})
+    expect(browser.calls).toEqual([])
+  })
+}
 
 Deno.test("a hand-built rule that names a type the bytes cannot confirm signs nothing", async () => {
   const browser = fakeStore()

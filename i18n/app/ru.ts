@@ -721,6 +721,8 @@ export default {
   "GroupPicker.sheetHeading": "Группа",
   "GroupTransfer.explanation":
     "Участник станет владельцем, а вы — администратором. Только владелец может удалить группу, управлять её тарифом или снова передать её. Чтобы удалить свой аккаунт, сначала передайте все группы, которыми пользуетесь вместе с другими.",
+  "GroupTransfer.subscription":
+    "Ваша подписка закончится в конце текущего расчётного периода, а новый владелец выберет тариф.",
   "GroupTransfer.newOwner": "Новый владелец",
   "GroupTransfer.typeName": "Чтобы подтвердить, введите «{name}»",
   "GroupTransfer.password": "Ваш пароль",
@@ -1203,7 +1205,7 @@ export default {
   "PlanRefusalNotice.rolesText":
     "На тарифе этой группы можно понизить роль участника или исключить его, но не повысить.",
   "PlanRefusalNotice.openBilling": "Открыть вкладку «Оплата»",
-  "PlanRefusalNotice.askOwner": "Попросите владельца группы перейти на платный тариф.",
+  "PlanRefusalNotice.askOwner": "Попросите владельца группы сменить тариф.",
   "PlanRefusalNotice.noNotesTitle": "Заметки не входят в тариф группы {group}",
   "PlanRefusalNotice.noNotesTitleUnnamed": "Заметки не входят в тариф этой группы",
   "PlanRefusalNotice.noNotesText": "Чтобы добавлять заметки, выберите тариф.",
@@ -1277,6 +1279,7 @@ export default {
     "Вы получите новый аккаунт с демо-данными, чтобы всё попробовать.",
   "GuestScreens.demoWipe": "Открытое демо, очистка каждый день в {time}.",
   "GuestScreens.createRealAccount": "Создать настоящий аккаунт",
+  "GuestScreens.demoTask": "Попробуйте: <task>открыть пример заметки</task>",
   "GuestScreens.banner":
     "Этот аккаунт хранится только в этом браузере и пропадёт, если очистить данные браузера. Добавьте способ входа, чтобы его сохранить.",
   "GuestScreens.hide": "Скрыть сообщение",
@@ -1439,6 +1442,8 @@ export default {
   "NoGroup.title": "Такой группы нет.",
   "NoGroup.back": "К группам",
   "NoteAttachments.title": "Файлы",
+  "NoteAttachments.retry": "Повторить",
+  "NoteAttachments.loading": "Загрузка…",
   "NoteAttachments.count": "{count} из {max}",
   "NoteAttachments.attach": "Прикрепить файлы",
   "NoteAttachments.empty": "Перетащите сюда изображения или PDF либо выберите файлы.",
@@ -2786,7 +2791,8 @@ export default {
   "Benchmark.stepSave": "Сохранить на устройство",
   "Benchmark.stepStartOffline": "Открыть офлайн из сохранённой копии",
   "Benchmark.stepFirstNotes": "Показать первые заметки",
-  "Benchmark.stepScroll": "Прокрутить список",
+  "Benchmark.stepSteadyScroll": "Прокрутка со скоростью 3 000 пикс/с",
+  "Benchmark.stepScroll": "Прокрутка всего списка за 2 с",
   "Benchmark.stepSearch": "Поиск на устройстве",
   "Benchmark.stepFilter": "Фильтр списка",
   "Benchmark.stepMemory": "Память страницы",
@@ -2795,6 +2801,7 @@ export default {
   "Benchmark.budgetDownload": "Бюджет: меньше 10 с на 4G",
   "Benchmark.budgetSecond": "Бюджет: меньше 1 с",
   "Benchmark.budgetScroll": "Бюджет: меньше 5% пропущенных кадров",
+  "Benchmark.stressTest": "Стресс-тест · Целевой показатель не задан",
   "Benchmark.budgetFast": "Бюджет: меньше 100 мс",
   "Benchmark.noBudget": "Без бюджета",
   "Benchmark.within": "В бюджете",

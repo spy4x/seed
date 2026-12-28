@@ -1,6 +1,7 @@
 import { render } from "preact"
 import { createThemeStore } from "@spy4x/preact-signals/theme"
 import { ErrorBoundary } from "@spy4x/preact-ui/error-boundary"
+import "./app.css"
 import { App } from "./app.tsx"
 import { adminHttp, createAdminStore } from "./state.ts"
 import { kept, languages } from "./i18n.ts"

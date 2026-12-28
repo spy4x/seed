@@ -190,6 +190,7 @@ const customer: AdminBillingDetail = {
     pastDueSince: null,
     everActive: true,
     handedOver: false,
+    founding: false,
     previousOwner: null,
     period: BillingPeriod.Monthly,
     updatedAt: CREATED,

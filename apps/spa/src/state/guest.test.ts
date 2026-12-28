@@ -5,6 +5,8 @@ import {
   deleteGuestAccount,
   hideGuestBanner,
   isGuestBannerHidden,
+  isGuestTaskDone,
+  markGuestTaskDone,
   nextPacificMidnight,
 } from "./guest.ts"
 import { sessionState, signOutChosen } from "./session.ts"
@@ -60,15 +62,35 @@ describe("the guest banner's hide", () => {
   })
 })
 
+describe("the guest banner's task", () => {
+  it("stays done per account, and a blocked storage never marks it done", () => {
+    const storage = memoryStorage()
+    expect(isGuestTaskDone(7, storage)).toBe(false)
+    markGuestTaskDone(7, storage)
+    expect(isGuestTaskDone(7, storage)).toBe(true)
+    expect(isGuestTaskDone(8, storage)).toBe(false)
+    expect(isGuestBannerHidden(7, storage)).toBe(false)
+
+    const blocked = memoryStorage(true)
+    markGuestTaskDone(7, blocked)
+    expect(isGuestTaskDone(7, blocked)).toBe(false)
+  })
+})
+
 describe("deleting a guest account", () => {
   it("signs the page out as the person's own choice", async () => {
     const realFetch = globalThis.fetch
     const signedIn = sessionState.value
     globalThis.fetch = () => Promise.resolve(Response.json({ success: true }))
-    sessionState.value = { ...signedIn, user: { id: 3 } as typeof signedIn.user }
+    sessionState.value = {
+      ...signedIn,
+      viewAs: { operatorId: 7, operatorName: "Ada" },
+      user: { id: 3 } as typeof signedIn.user,
+    }
     try {
       expect(await deleteGuestAccount("DELETE")).toEqual({ ok: true })
       expect(sessionState.value.user).toBeNull()
+      expect(sessionState.value.viewAs).toBeUndefined()
       expect(signOutChosen.value).toBe(true)
     } finally {
       globalThis.fetch = realFetch
