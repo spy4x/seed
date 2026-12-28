@@ -17,6 +17,7 @@ import { type OnboardingStatus, UserMFAStatus, UserRole } from "@domain/identity
 import { GroupRole } from "@domain/groups"
 import { LIST_GLOBALS } from "@ui/shell/list-testing.ts"
 import { groupsStore } from "../state/groups.ts"
+import { membersStore } from "../state/members.ts"
 import { notesStore } from "../state/notes.ts"
 import { onboardingStore } from "../state/onboarding.ts"
 import { selectionStore } from "../state/selection.ts"
@@ -138,7 +139,7 @@ describe("NotesView", () => {
     expect(heading!.compareDocumentPosition(card!) & 4).toBe(4)
   })
 
-  describe("keeps the order's direction in the address (#452)", () => {
+  describe("with a note you wrote", () => {
     // The sort menu shows only over a group's list with notes, so the stores hold a selected group
     // with one note. The notes store already has that group open, so the page reads nothing more.
     const groupId = "0193a5c0-0000-7000-8000-000000000002"
@@ -195,6 +196,37 @@ describe("NotesView", () => {
         )
       )
       return history!
+    }
+
+    for (
+      const [source, name, initials] of [
+        ["name", "Maya Chen", "MC"],
+        ["email when your name is empty", "", "R"],
+      ]
+    ) {
+      it(`shows initials from your ${source} beside You`, async () => {
+        const original = { ...membersStore }
+        try {
+          Object.assign(membersStore, {
+            open: () => Promise.resolve(),
+            groupId: signal(groupId),
+            members: signal([{
+              userId: 1,
+              name,
+              email: "river@example.com",
+              role: GroupRole.VIEWER,
+              joinedAt: "2026-10-01T00:00:00Z",
+              isYou: true,
+            }]),
+          })
+          await mountAt("/notes")
+          const author = root!.querySelector("[data-e2e=note-author]")
+          expect(author?.textContent).toBe("You")
+          expect(author?.previousElementSibling?.textContent).toBe(initials)
+        } finally {
+          Object.assign(membersStore, original)
+        }
+      })
     }
 
     it("reuses the notes while typing and searches changed notes immediately", async () => {
