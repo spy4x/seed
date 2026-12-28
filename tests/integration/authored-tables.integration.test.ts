@@ -227,7 +227,7 @@ Deno.test(`deleting an account clears and stamps its product rows in a surviving
 })
 
 /**
- * Tables with a group and a user that are deliberately not in the list. Each needs its reason.
+ * Group tables deliberately outside the authored list. Each needs its reason.
  */
 const NOT_AUTHORED = [
   // Memberships: the move and the deletion handle them themselves.
@@ -248,17 +248,59 @@ const NOT_AUTHORED = [
   `billing_handed_over_customers`,
   `billing_duplicate_subscriptions`,
   `billing_replaced_subscriptions`,
+  // The group's billing account, plan, gifts, purchases and reserved plan places.
+  `billing_customers`,
+  `subscriptions`,
+  `billing_gifts`,
+  `billing_purchases`,
+  `billing_founding_places`,
+  // Retry records for an operator's billing actions.
+  `admin_billing_actions`,
+  // Daily usage counters for the group.
+  `api_calls_daily`,
+  // Sync markers for rows already removed.
+  `group_change_tombstones`,
+  // The group's referral code.
+  `referral_links`,
 ]
 
-Deno.test(`every table with a group and a user is in the authored list or excepted`, async () => {
+Deno.test(`group tables are registered and user references allow account deletion`, async () => {
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
   const database = `authored_tables_test_${uuidV7().replaceAll("-", "")}`
   const sql = postgres({ ...settings, database, max: 1, onnotice: () => {} })
   try {
     await createTestDatabase(admin, database)
-    const found = await sql<{ table: string; column: string }[]>`
-      SELECT source.relname AS "table", source_column.attname AS "column"
+    const grouped = await sql<{ table: string }[]>`
+      SELECT source.relname AS "table"
+      FROM pg_class source
+      JOIN pg_attribute ON attrelid = source.oid
+      WHERE source.relnamespace = current_schema()::regnamespace
+        AND source.relkind IN ('r', 'p') AND attname = 'group_id' AND NOT attisdropped
+      ORDER BY 1
+    `
+    const groupTables = new Set(grouped.map((row) => row.table))
+    const unlisted = [...groupTables].filter((table) =>
+      !NOT_AUTHORED.includes(table) && !AUTHORED_TABLES.some((entry) => entry.table === table)
+    )
+    expect(
+      unlisted,
+      `Register these group_id tables in libs/server/auth/authored-tables.ts or explain why ` +
+        `they belong in NOT_AUTHORED in this test: ${unlisted.join(`, `)}.`,
+    ).toEqual([])
+    const found = await sql<{
+      table: string
+      column: string
+      target: string
+      action: string
+      referencesGroup: boolean
+    }[]>`
+      SELECT source.relname AS "table", source_column.attname AS "column",
+        target.relname AS target, pg_constraint.confdeltype AS action,
+        EXISTS (
+          SELECT 1 FROM pg_constraint grouped
+          WHERE grouped.conrelid = source.oid AND grouped.confrelid = 'groups'::regclass
+        ) AS "referencesGroup"
       FROM pg_constraint
       INNER JOIN pg_class source ON source.oid = pg_constraint.conrelid
       INNER JOIN pg_class target ON target.oid = pg_constraint.confrelid
@@ -269,16 +311,27 @@ Deno.test(`every table with a group and a user is in the authored list or except
       WHERE pg_constraint.contype = 'f'
         AND pg_namespace.nspname = current_schema()
         AND target.relname IN ('users', 'auth_users')
-        AND EXISTS (
-          SELECT 1 FROM pg_attribute
-          WHERE attrelid = source.oid AND attname = 'group_id' AND NOT attisdropped
-          UNION ALL
-          SELECT 1 FROM pg_constraint grouped
-          WHERE grouped.conrelid = source.oid AND grouped.confrelid = 'groups'::regclass
-        )
       ORDER BY 1, 2
     `
-    const missing = found.filter(({ table, column }) => {
+    const blockers = found.filter(({ table, column, target, action }) => {
+      if (action !== `r` && action !== `a`) return false
+      if (target === `users` && action === `r`) {
+        // hardDeleteAccount transfers or removes owned groups before deleting the user.
+        if (table === `groups` && column === `owner_user_id`) return false
+        // It also deletes the actor's outbox rows first, even in other groups.
+        if (table === `outbox_events` && column === `actor_user_id`) return false
+      }
+      return true
+    }).map(({ table, column, action }) =>
+      `${table}.${column} (${action === `r` ? `RESTRICT` : `NO ACTION`})`
+    )
+    expect(
+      blockers,
+      `These references block account deletion: ${blockers.join(`, `)}. Use a nullable column ` +
+        `with ON DELETE SET NULL or ON DELETE CASCADE in the migration.`,
+    ).toEqual([])
+    const missing = found.filter(({ table, column, referencesGroup }) => {
+      if (!groupTables.has(table) && !referencesGroup) return false
       if (NOT_AUTHORED.includes(table)) return false
       const listed = AUTHORED_TABLES.find((entry) => entry.table === table)
       return !listed?.authorColumns.includes(column)
@@ -291,6 +344,7 @@ Deno.test(`every table with a group and a user is in the authored list or except
         `goes into NOT_AUTHORED in this test, with its reason.`,
     ).toEqual([])
     // The query found the list's own tables, so it is looking at the schema.
+    expect([...groupTables]).toEqual(expect.arrayContaining([`notes`, `tags`]))
     expect(found.map((row) => row.table)).toEqual(expect.arrayContaining([`notes`, `tags`]))
   } finally {
     await sql.end({ timeout: 5 })
