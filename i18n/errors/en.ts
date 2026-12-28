@@ -160,6 +160,8 @@ export default {
   "Reason.LINK_NOT_FOUND": "This link no longer exists.",
   "Reason.MEMBER_NOT_FOUND": "This person isn't a member of the group.",
   "Reason.MFA_REQUIRED": "Enter your one-time code first.",
+  "Reason.FOUNDING_SOLD_OUT":
+    "The founding price is sold out. Reload the page to see the current price.",
   "Reason.PLAN_OWNED": "This group already owns its plan, so there's nothing more to pay.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "That price isn't on sale now. Reload the page to see the current one.",
@@ -226,14 +228,15 @@ export default {
   "Reason.TAG_NAME_TAKEN": "A tag with this name already exists.",
   "Reason.TAG_NOT_FOUND": "This tag no longer exists.",
   "Reason.TOKEN_ALREADY_REVOKED": "This token was already revoked.",
-  "Reason.TOKEN_INVALID": "This token is missing, revoked or expired.",
+  "Reason.TOKEN_INVALID": "The token or app approval is missing, revoked or expired.",
   "Reason.TOKEN_NOT_FOUND": "This token no longer exists.",
   "Reason.CREDENTIALS_NOT_FOUND": "These credentials no longer exist.",
   "Reason.TOKEN_SCOPE": "This token isn't allowed to do this.",
   "Reason.TOO_MANY": "This is full. Delete one first.",
   "Reason.TOO_MANY_CHANNELS": "There's no room for more channels. Delete one first.",
   "Reason.TOO_MANY_LINKS": "There's no room for more links. Remove one first.",
-  "Reason.TOO_MANY_TOKENS": "There's no room for more tokens. Revoke one first.",
+  "Reason.TOO_MANY_TOKENS":
+    "You've reached the shared limit for tokens and approved apps. Revoke a token or an app's access, then try again.",
   "Reason.TOO_MANY_CREDENTIALS": "There's no room for more credentials. Delete some first.",
   "Reason.TOO_SOON": "You asked for this less than a day ago. Try again tomorrow.",
   "Reason.FILES_OFF":

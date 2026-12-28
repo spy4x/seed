@@ -40,6 +40,11 @@ never overwritten.
    deno task compose run --rm backup restore <snapshot id>
    ```
 
+   Its last step signs everyone out and prints how many sessions, tokens and invitations it ended.
+   If it says `RESTORE NOT FINISHED`, run the command it prints before you go on. If it was stopped
+   before `Restore done.`, start again from an empty database. Then read
+   [What a restore undoes](#what-a-restore-undoes).
+
 6. Restart Valkey, so the cache holds nothing newer than the database:
 
    ```sh
@@ -222,6 +227,8 @@ worker stopped until the checks below pass. Nobody needs to pay again.
    on Free unless it has another entitlement.
    Check that `billing_purchases` lists each paid one-time checkout exactly once by `checkout_id`
    for the right group, product and quantity. Check for new events during recovery too.
+   With a founding rate, compare `billing_founding_places` with the subscriptions on the founding
+   prices: a restored database can have lost places, and the count would then read too high.
    Inspect `outbox_events` and `billing_duplicate_subscriptions` for pending cancellations,
    refunds or other stale billing jobs. Resolve any mismatch before starting the worker or
    reopening the app.
@@ -305,8 +312,8 @@ newest snapshot.
    web push keys.
 2. Restore the database as above, up to step 5. Choose the last snapshot from before the old server
    failed.
-3. Put the old web push keys back, so people's push subscriptions keep working. This assumes the SSH
-   user is uid 1000, as the containers are:
+3. Put the old web push keys back, so browsers that were subscribed can subscribe again after they
+   sign in. This assumes the SSH user is uid 1000, as the containers are:
 
    ```sh
    mkdir -m 700 restored-keys
@@ -339,6 +346,13 @@ The steps above read restic snapshots. With a copy your own tool made, as
    deno task compose exec -T db rm /tmp/db.dump
    ```
 
+   Then end every session and token in it, as `backup restore` does by itself. The app must not
+   start before this command succeeds. It is safe to run again:
+
+   ```sh
+   deno task compose exec -T db psql -X -d <db> < infra/backup/end-access.sql
+   ```
+
 3. Put the web push keys back, owned by uid 1000, as the containers are:
 
    ```sh
@@ -356,6 +370,74 @@ To rehearse, load the dump into a spare database instead, as
 [Rehearse a restore](#rehearse-a-restore) says, with the `pg_restore` line above and
 `-d <db>_restore_test`.
 
+## What a restore undoes
+
+The database goes back to the moment of the backup. The restore ends what could let someone in
+from then: sessions, view-as sessions, every kind of token, connected apps, unfinished codes,
+password resets, sign-ups and email changes, open invitations and push subscriptions
+(`infra/backup/end-access.sql`). People sign in again, and make new tokens and
+invitations. A guest who never added a way to sign in cannot come back to their account.
+
+These changes made after the backup are lost, and nothing puts them back by itself:
+
+- a person blocked, or given a lower role
+- a person removed from a group, or given a lower role in it
+- a changed password: the old one works again
+- a passkey, a sign-in method or an authenticator app added or removed
+- an app's credentials deleted
+- an account or a group deleted
+
+To find them, compare the restored database with `<db>_before_restore` before you start the app
+(step 6) or at the latest before you drop it (step 7):
+
+```sh
+access() {
+  deno task compose exec -T db psql -X -At -v ON_ERROR_STOP=1 -d "$1" -c "
+    SELECT 'user ' || id || ' role=' || role || ' blocked=' || (blocked_at IS NOT NULL)
+        || ' deleted=' || (deleted_at IS NOT NULL) FROM users
+    UNION ALL SELECT 'group ' || id || ' deleted=' || (deleted_at IS NOT NULL) FROM groups
+    UNION ALL SELECT 'member of ' || group_id || ' user=' || user_id || ' role=' || role
+        FROM group_members
+    UNION ALL SELECT 'sign-in of ' || user_id || ' ' || method || ' key=' || id || ' changed='
+        || updated_at FROM auth_keys
+    UNION ALL SELECT 'authenticator of ' || user_id || ' since=' || created_at FROM user_totp
+    UNION ALL SELECT 'app of ' || user_id || ' ' || id FROM app_credentials
+    ORDER BY 1" </dev/null
+}
+diff <(access "<db>_before_restore") <(access "<db>")
+```
+
+A line with `<` is how it was before the restore, and one with `>` is how it is now. A backup from
+an older version can lack a table or a column: leave its line out of the query for both. On a new
+server there is no `<db>_before_restore`, so ask the people who run the product and its groups.
+
+Then make the changes again:
+
+1. Block people and take roles away before you start the app, so nobody gets in first:
+
+   ```sh
+   deno task compose exec db psql -d <db> \
+     -c 'UPDATE users SET blocked_at = now() WHERE id IN (<user ids>)' \
+     -c 'UPDATE users SET role = 1 WHERE id IN (<user ids>)'
+   ```
+
+2. Start the app. Remove group members, change group roles and delete accounts, groups and app
+   credentials in the app and the admin app.
+3. Ask everyone whose password or sign-in methods changed to change them again.
+
+### After a break-in
+
+1. Choose a snapshot from before the break-in, and never restore it with `--keep-sign-ins`.
+2. Compare and block as above, before you start the app. Do not trust `<db>_before_restore` alone:
+   the intruder could change it. Check every person whose role is above 1.
+3. Put new values for `AUTH_COOKIE_SECRET` and `AUTH_PEPPER` in the env file, and replace every
+   other key the intruder could have read. With a new `AUTH_PEPPER` no old password works, so
+   everyone sets a new one with **Forgot your password?**. Check first that the server can send
+   mail.
+4. Restart Valkey as in step 6, then [deploy](deploy.md) instead of `deno task compose up -d`, so
+   the new values reach the server.
+5. Ask people to check their passkeys and other ways to sign in, and to remove any they do not know.
+
 ## Rehearse a restore
 
 Restore into a spare database once, so you know the backup can be read before you need it.
@@ -372,6 +454,9 @@ Restore into a spare database once, so you know the backup can be read before yo
    deno task compose run --rm backup restore
    deno task compose run --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
    ```
+
+   To check the sessions and tokens too, add `--keep-sign-ins` after the id. Never start the app on
+   that database.
 
 3. Compare its tables with the live database's. The list must match:
 

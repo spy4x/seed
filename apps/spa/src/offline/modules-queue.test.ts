@@ -17,7 +17,13 @@ import type { TagsDependencies } from "../state/tags.ts"
 import { createDeviceMemory } from "./device-memory.ts"
 import { stopOffline } from "./index.ts"
 import { createMemoryStorage, type MemoryDevice } from "./memory-storage.ts"
-import { answersWithin, deviceWithQueue, pause, until } from "./modules-queue-fixture.ts"
+import {
+  answersWithin,
+  deviceWithQueue,
+  pause,
+  until,
+  visiblePage,
+} from "./modules-queue-fixture.ts"
 
 /**
  * What the composition root (`modules.ts`) does with the queue of writes on behalf of the signed-in
@@ -29,15 +35,6 @@ const realFetch = globalThis.fetch
 const globals = globalThis as { document?: unknown }
 const signedOut = sessionState.value
 const user = (id: number) => ({ id }) as SessionUser
-
-/** The page as the sync runner reads it: visible. */
-function visiblePage() {
-  globals.document = {
-    visibilityState: "visible",
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }
-}
 
 let restoreLocalStorage = () => {}
 beforeEach(() => {

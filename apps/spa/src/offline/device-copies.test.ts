@@ -296,7 +296,7 @@ describe("device reads across sync and sign-out", () => {
         groups: { groups: signal([{ id: groupId, changeSequence: "7" }]), refresh },
         notes,
         tags,
-        selection: { refresh },
+        selection: { refresh, groupId: signal<string | null>(null) },
         profile: { refresh },
         notifications: { refresh, check: refresh },
         members: { groupId: signal(null), refresh },

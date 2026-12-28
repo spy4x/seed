@@ -158,6 +158,8 @@ export default {
   "Reason.LINK_NOT_FOUND": "このリンクはもう存在しません。",
   "Reason.MEMBER_NOT_FOUND": "この人はグループのメンバーではありません。",
   "Reason.MFA_REQUIRED": "先にワンタイムコードを入力してください。",
+  "Reason.FOUNDING_SOLD_OUT":
+    "創業メンバー価格は完売しました。ページを再読み込みして現在の価格をご確認ください。",
   "Reason.PLAN_OWNED":
     "このグループはすでにプランを所有しているため、これ以上の支払いはありません。",
   "Reason.PRODUCT_NOT_ON_SALE":
@@ -233,14 +235,16 @@ export default {
   "Reason.TAG_NAME_TAKEN": "この名前のタグはすでにあります。",
   "Reason.TAG_NOT_FOUND": "このタグはもう存在しません。",
   "Reason.TOKEN_ALREADY_REVOKED": "このトークンはすでに無効にされています。",
-  "Reason.TOKEN_INVALID": "このトークンは存在しないか、取り消されたか、期限切れです。",
+  "Reason.TOKEN_INVALID":
+    "トークンまたはアプリの承認が存在しないか、取り消されたか、期限切れです。",
   "Reason.TOKEN_NOT_FOUND": "このトークンはもう存在しません。",
   "Reason.CREDENTIALS_NOT_FOUND": "この認証情報はもう存在しません。",
   "Reason.TOKEN_SCOPE": "このトークンにはこの操作の権限がありません。",
   "Reason.TOO_MANY": "上限に達しています。先に1つ削除してください。",
   "Reason.TOO_MANY_CHANNELS": "これ以上チャンネルを追加できません。先に1つ削除してください。",
   "Reason.TOO_MANY_LINKS": "これ以上リンクを追加できません。先に1つ外してください。",
-  "Reason.TOO_MANY_TOKENS": "これ以上トークンを追加できません。先に1つ取り消してください。",
+  "Reason.TOO_MANY_TOKENS":
+    "トークンと承認済みアプリの合計が上限に達しました。トークンまたはアプリのアクセス権を取り消してから、もう一度お試しください。",
   "Reason.TOO_MANY_CREDENTIALS":
     "これ以上認証情報を追加できません。先に不要なものを削除してください。",
   "Reason.TOO_SOON": "前回のリクエストから1日経っていません。明日もう一度お試しください。",

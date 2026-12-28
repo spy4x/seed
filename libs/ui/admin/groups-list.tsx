@@ -23,7 +23,7 @@ import {
   type AdminGroupStatusFilter,
   GroupRole,
 } from "@domain/groups"
-import { GroupMark } from "../groups/group-appearance.tsx"
+import { GroupRowMark } from "../groups/group-appearance.tsx"
 import { nextSort } from "./users-screen.tsx"
 import type { Navigate } from "../shell/progressive.tsx"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
@@ -383,7 +383,7 @@ function GroupCell(
     // At least 10rem wide on a wider screen: a long name wraps rather than squeezing into a few
     // letters. A phone has no room to spare, so there the name wraps as narrow as it must.
     <div class="flex min-w-40 items-center gap-3 max-sm:min-w-0 max-sm:items-start max-sm:gap-2">
-      <GroupMark color={group.color} emoji={group.emoji} size="sm" />
+      <GroupRowMark name={group.name} color={group.color} emoji={group.emoji} size="sm" />
       <div class="flex min-w-0 flex-col gap-1">
         {/* The badge goes under a long name rather than squeezing it. */}
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">

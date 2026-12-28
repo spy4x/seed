@@ -24,7 +24,7 @@
  *   imports reach a change (`relatedFlags` below).
  */
 
-import { capture, LOCALE_ENV } from "./test-capture.ts"
+import { capture, UNIT_ENV } from "./test-capture.ts"
 import { ANSI, BLOCK_START, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
 import { failuresIn } from "./test-failures.ts"
 
@@ -94,6 +94,7 @@ export const GROUPS: TestGroup[] = [
   {
     flags: [
       `--allow-read=apps,libs,e2e,docs,deno.jsonc,Dockerfile.base,.dockerignore,.gitignore,` +
+      `infra/backup/end-access.sql,` +
       `infra/deploy/include.txt,infra/compose,infra/configs/garage.toml,infra/postgres,` +
       `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
       `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
@@ -139,6 +140,7 @@ export const GROUPS: TestGroup[] = [
       `tests/realtime-listeners.test.ts`,
       `tests/realtime-removal.test.ts`,
       `tests/release-images.test.ts`,
+      `tests/restore-access.test.ts`,
       `tests/self-improve-brief.test.ts`,
       `tests/spa-reads.test.ts`,
       `tests/spacing.test.ts`,
@@ -656,8 +658,8 @@ export function reportOf(run: Run, paths: string[], args: string[], verbose: boo
 }
 
 /**
- * Groups run at once. Each already runs its files on every core (`--parallel`); two at a time
- * hides the small groups' start-up behind the large one without starving it.
+ * Two groups at a time hide the small groups' start-up behind the large one.
+ * UNIT_ENV limits each parallel group to four workers.
  */
 const JOBS = 2
 
@@ -691,7 +693,7 @@ async function runPaths(paths: string[], extra: string[]): Promise<number> {
   for (const [group, groupPaths] of runs) {
     const { success, signal } = await new Deno.Command(`deno`, {
       args: testArgs(group, groupPaths, extra),
-      env: LOCALE_ENV,
+      env: UNIT_ENV,
     }).spawn().status
     if (signal) console.log(`Stopped: ${groupPaths.join(` `)}: killed by ${signal}`)
     if (!success) {

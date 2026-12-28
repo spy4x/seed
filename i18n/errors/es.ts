@@ -171,6 +171,8 @@ export default {
   "Reason.LINK_NOT_FOUND": "Este enlace ya no existe.",
   "Reason.MEMBER_NOT_FOUND": "Esta persona no es miembro del grupo.",
   "Reason.MFA_REQUIRED": "Primero escribe tu código de un solo uso.",
+  "Reason.FOUNDING_SOLD_OUT":
+    "El precio fundador está agotado. Recarga la página para ver el precio actual.",
   "Reason.PLAN_OWNED": "Este grupo ya es dueño de su plan, así que no hay nada más que pagar.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "Ese precio no está a la venta ahora. Recarga la página para ver el actual.",
@@ -240,14 +242,16 @@ export default {
   "Reason.TAG_NAME_TAKEN": "Ya existe una etiqueta con este nombre.",
   "Reason.TAG_NOT_FOUND": "Esta etiqueta ya no existe.",
   "Reason.TOKEN_ALREADY_REVOKED": "Este token ya estaba revocado.",
-  "Reason.TOKEN_INVALID": "Falta el token, o se revocó o caducó.",
+  "Reason.TOKEN_INVALID":
+    "Falta el token o la aprobación de la app, o se ha revocado o ha caducado.",
   "Reason.TOKEN_NOT_FOUND": "Este token ya no existe.",
   "Reason.CREDENTIALS_NOT_FOUND": "Estas credenciales ya no existen.",
   "Reason.TOKEN_SCOPE": "Este token no tiene permiso para hacer esto.",
   "Reason.TOO_MANY": "Ya no caben más. Elimina uno primero.",
   "Reason.TOO_MANY_CHANNELS": "Ya no caben más canales. Elimina uno primero.",
   "Reason.TOO_MANY_LINKS": "No caben más enlaces. Quita uno primero.",
-  "Reason.TOO_MANY_TOKENS": "No caben más tokens. Revoca uno primero.",
+  "Reason.TOO_MANY_TOKENS":
+    "Has alcanzado el límite conjunto de tokens y apps aprobadas. Revoca un token o el acceso de una app y vuelve a intentarlo.",
   "Reason.TOO_MANY_CREDENTIALS": "No caben más credenciales. Elimina algunas primero.",
   "Reason.TOO_SOON": "Ya lo pediste hace menos de un día. Vuelve a intentarlo mañana.",
   "Reason.FILES_OFF":

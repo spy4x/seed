@@ -454,7 +454,9 @@ describe("the admin user list", () => {
       page: 2,
     }
     await mount(<AdminUsersScreen {...listProps(calls, { list: none, filter })} />)
+    find("[data-e2e=admin-users-clear]").focus()
     await click("[data-e2e=admin-users-clear]")
+    expect(focused()).toBe("filter-search")
     expect(calls).toEqual([["search", { ...ADMIN_NO_FILTER, query: "zed", page: 1 }]])
   })
 

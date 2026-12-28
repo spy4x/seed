@@ -263,11 +263,7 @@ function CreateForm(
               message={tokenMessage(t, errors.form)}
               dataE2E="api-token-error"
             />
-            {
-              // On a phone the primary button is on top at full width, Cancel under it; from `sm`
-              // up they are a row at the right, the primary button last.
-            }
-            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
               <Button
                 href={profilePath("api-tokens")}
                 navigate={navigate}

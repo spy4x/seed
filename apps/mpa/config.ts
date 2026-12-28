@@ -158,5 +158,8 @@ function readAnalytics(
   if (url?.protocol !== "https:" && url?.protocol !== "http:") {
     throw new Error("MPA_UMAMI_ORIGIN must be an address such as https://stats.example.com")
   }
+  if (/[;,]/.test(url.origin)) {
+    throw new Error("MPA_UMAMI_ORIGIN must not contain a semicolon or comma in its origin")
+  }
   return { origin: url.origin, websiteId }
 }
