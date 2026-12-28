@@ -451,7 +451,10 @@ Deno.test("the sample groups tell the person's open pages once, after the write 
       expect(markers).toBe(wanted)
     }
     try {
-      const broken = { put: () => Promise.reject(new Error("storage is down")) }
+      const broken = {
+        put: () => Promise.reject(new Error("storage is down")),
+        delete: () => Promise.resolve(),
+      }
       await expect(seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), broken))
         .rejects.toThrow("storage is down")
       await delivered()
