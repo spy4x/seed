@@ -39,7 +39,8 @@ Defined in `infra/compose/`:
   command. It drains `outbox_events`, announces committed group changes with `pg_notify` (the API
   turns each into a live hint for other tabs) and sweeps expired idempotency keys hourly. No
   published port. It queries through PgBouncer ("Database connections" below). `WORKER_CPU_LIMIT`
-  and `WORKER_MEM_LIMIT` default to 0.5 CPU and 256M.
+  and `WORKER_MEM_LIMIT` default to 0.5 CPU and 1G. The memory must cover the worker and one
+  uploaded picture being decoded: [Memory](file-uploads.md#memory).
 - **Traefik** - reverse proxy, in `infra/compose/compose.proxy.yml`, started by
   `deno task proxy:start` in production and by `deno task dev` locally, unless a container named
   `traefik` already runs (another project's, or a shared one).
@@ -56,8 +57,7 @@ Defined in `infra/compose/`:
   `monitoring` or `telemetry`; alone it starts exporters nothing reads.
 - Images are pinned to a version tag, and PgBouncer's to a digest too, since every query passes
   through it, as is GlitchTip's, which runs its own migrations on start; change a pin on purpose,
-  not by a moving `latest`. The one moving tag is the nginx base of the SPA and admin images
-  (`nginx-unprivileged:stable-alpine`).
+  not by a moving `latest`. The SPA and admin app pin the same nginx version and digest.
 - Traefik router, service and middleware names all end in `-${PROJECT}`.
 
 ## Optional parts
@@ -275,6 +275,11 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
   responses and unexpected WebSocket request failures together.
 - **BillingWebhookFailures** - in 5 minutes, a project's `POST /api/webhooks/billing` returned
   HTTP 500 at least once or HTTP 400 at least twice. Check payment deliveries and the API log.
+- **QueueStalled** - the oldest due job has waited over five minutes. The Postgres exporter
+  reads the queue even when the worker stops. Check the worker logs and the System page.
+- **QueueUnreadable** - vmagent reports the Postgres target but the queue gauge has been
+  missing for two minutes. Check the exporter logs and database access. On a shared host,
+  update each project's exporter before installing these rules.
 - **DataDiskSpaceLow** - the disk holding `.volumes` (Postgres' data too) has under 2 GiB free
   for 10 minutes. VictoriaMetrics reports this about its own storage and vmagent scrapes it, so no
   host exporter is needed.

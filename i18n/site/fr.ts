@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Aller au contenu",
   "SiteFrame.tryDemo": "Essayer la démo",
+  "SiteFrame.tryDemoShort": "Voir la démo",
   "SiteFooter.pitch": "Les fondations de votre SaaS, open source sous licence MIT.",
   "SiteFooter.builtBy": "Développé en public par <author>{name}</author>. Licence MIT.",
   "SiteFooter.contact": "Contact",
@@ -125,7 +126,8 @@ export default {
     "Pour savoir quand {site} évolue, suivez ses versions sur GitHub. Ou découvrez ce qu’il fait aujourd’hui.",
   "NewsletterOff.releases": "Versions sur GitHub",
   "CtaBand.title": "Voyez-le fonctionner en une minute",
-  "CtaBand.lead":
+  "CtaBand.lead": "Faites-en le tour et voyez si cela vous convient.",
+  "CtaBand.seedLead":
     "La démo, c’est l’application que vous obtenez dès le premier jour. Ouvrez-la sans inscription : votre compte invité démarre avec des données d’exemple.",
   "CtaBand.signUp": "Créer un compte",
   "Architecture.webApp": "Application web",
@@ -178,7 +180,7 @@ export default {
   "HomeStatus.notBuiltDesktop": "Une application de bureau pour Windows, macOS et Linux",
   "HomeFaq.tryQuestion": "Puis-je l’essayer sans compte ?",
   "HomeFaq.tryAnswer":
-    "Oui. « Essayer la démo en ligne » ouvre l’application dans un compte invité avec des données d’exemple, sans adresse e-mail ni mot de passe. Vous pouvez ajouter une méthode de connexion, mais la démo est quand même effacée chaque nuit. Seed lui-même ne demande aucun compte : clonez-le depuis GitHub.",
+    "Oui. « Essayer la démo en ligne » ouvre l’application dans un compte invité avec des données d’exemple, sans adresse e-mail ni mot de passe. Vous pouvez ajouter une méthode de connexion, mais la démo est quand même effacée chaque jour. Seed lui-même ne demande aucun compte : clonez-le depuis GitHub.",
   "HomeFaq.fastQuestion": "Pourquoi une application Seed paraît-elle si rapide ?",
   "HomeFaq.fastAnswer":
     "Une fois ouverte, elle n’attend pas le serveur pour vous montrer ce que vous avez déjà vu. L’application garde une copie de chaque liste sur l’appareil, affiche un écran à partir d’elle tout de suite, puis la remplace par la réponse du serveur dès qu’elle arrive. La recherche et les filtres de la liste des notes tournent sur l’appareil. À l’ouverture, l’application vérifie d’abord votre session auprès du serveur, la première visite télécharge les données, et l’enregistrement d’une modification attend le serveur.",
@@ -927,7 +929,7 @@ export default {
     "L’application d’administration se trouve dans le même dépôt que le produit, tourne sur son propre hôte et est gratuite sous licence MIT.",
   "AdminTour.tryTitle": "Essayez le panneau d’administration vous-même",
   "AdminTour.tryLead":
-    "Connectez-vous au panneau d’administration de la démo en ligne avec ce compte. Vous verrez les personnes fictives et tous ceux qui se sont inscrits à la démo, avec leurs adresses e-mail et leurs adresses IP. Tout est réinitialisé chaque nuit. Les modifications du site web et les e-mails aux vrais abonnés sont désactivés.",
+    "Connectez-vous au panneau d’administration de la démo en ligne avec ce compte. Vous verrez les personnes fictives et tous ceux qui se sont inscrits à la démo, avec leurs adresses e-mail et leurs adresses IP. Tout est effacé chaque jour. Les modifications du site web et les e-mails aux vrais abonnés sont désactivés.",
   "AdminTour.tryEmail": "Adresse e-mail",
   "AdminTour.tryPassword": "Mot de passe",
   "AdminTour.tryOpen": "Ouvrir le panneau d’administration",

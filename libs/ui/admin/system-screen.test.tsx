@@ -114,6 +114,7 @@ const snapshot: AdminSystemSnapshot = {
   },
   signUp: "open",
   botCheck: false,
+  integrations: { billing: `stripe`, mail: `partialMail`, catalogAi: `catalogOff` },
 }
 
 function props(
@@ -131,6 +132,27 @@ function props(
 }
 
 describe("system screen", () => {
+  it(`labels configured, incomplete, disabled and unreported integrations in words`, async () => {
+    await mount(<AdminSystemScreen {...props([])} />)
+    const card = find(`[data-e2e=admin-system-integrations]`)
+    expect(card.textContent).toContain(`APIs and paid features`)
+    const rows = [...card.querySelectorAll(`dl > div`)].map((row) =>
+      [...row.children].map((cell) => cell.textContent)
+    )
+    expect(rows).toContainEqual([`Billing`, `On`, `Stripe is configured.`])
+    expect(rows).toContainEqual([
+      `Outgoing email`,
+      `Incomplete`,
+      `Some SMTP settings are missing or invalid.`,
+    ])
+    expect(rows).toContainEqual([`AI drafts for catalog posts`, `Off`, `The catalog is off.`])
+    expect(rows).toContainEqual([
+      `App reports`,
+      `Unknown`,
+      `The server didn’t report this setting.`,
+    ])
+  })
+
   it("badges each part of the stack OK, Warning or Error, in words", async () => {
     await mount(<AdminSystemScreen {...props([])} />)
 
@@ -312,7 +334,15 @@ describe("system screen", () => {
   it("reads the stack again on Check again", async () => {
     const calls: unknown[][] = []
     await mount(<AdminSystemScreen {...props(calls)} />)
+    const button = find("[data-e2e=admin-system-refresh]")
+    button.focus()
     await click("[data-e2e=admin-system-refresh]")
+    await mount(<AdminSystemScreen {...props(calls, { pending: true })} />)
+    expect(button.hasAttribute(`disabled`)).toBe(false)
+    expect(button.getAttribute(`aria-disabled`)).toBe(`true`)
+    await click("[data-e2e=admin-system-refresh]")
+    await mount(<AdminSystemScreen {...props(calls)} />)
+    expect(document.activeElement === button).toBe(true)
 
     expect(calls).toEqual([["refresh"]])
   })

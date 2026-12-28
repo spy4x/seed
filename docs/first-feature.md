@@ -97,7 +97,7 @@ deno task test apps/api/features/projects
 
 ## 7. The SPA
 
-1. Copy the store, `apps/spa/src/state/notes.ts`, with its test.
+1. Copy the store, `apps/spa/src/state/notes.ts` and `note-edit.ts`, with its test.
 2. Copy `views/NotesView.tsx` and `views/NoteEditorView.tsx`.
 3. Add the routes to `views/spa-paths.ts`, and say what each draws in `PAGES` in `app.tsx`.
 4. Add the list to the icon rail, next to the notes entry in `libs/ui/shell/frame.tsx`. Its label is

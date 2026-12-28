@@ -26,7 +26,14 @@ import {
   settleOwedSignOut,
   useFlagStorage,
 } from "./auth-owed-sign-out.ts"
-import { PendingSecondFactor, sessionState, SessionUser, signOutChosen } from "./session.ts"
+import {
+  clearSession,
+  type PendingSecondFactor,
+  type SessionState,
+  sessionState,
+  type SessionUser,
+  signOutChosen,
+} from "./session.ts"
 import { referralField } from "./referral.ts"
 
 export { type OwedSignOutOutcome, settleOwedSignOut, useFlagStorage }
@@ -80,41 +87,27 @@ export async function bootstrapSession(
       ...sessionState.value,
       isReady: true,
       user: null,
+      viewAs: undefined,
       isMfaRequired: false,
     }
     return
   }
-  let me: Awaited<ReturnType<typeof apiFetch<User | PendingSecondFactor>>>
-  try {
-    me = await apiFetch<User | PendingSecondFactor>(`/api/auth/me`)
-  } catch (_unreachable) {
-    sessionState.value = {
-      ...sessionState.value,
-      isReady: true,
-      user: recall?.() ?? null,
-      isMfaRequired: false,
-    }
-    return
-  }
-  if (!me.ok) {
-    sessionState.value = {
-      ...sessionState.value,
-      isReady: true,
-      // Only a 401 is the server saying that nobody is signed in.
-      user: me.status === 401 ? null : recall?.() ?? null,
-      isMfaRequired: false,
-    }
-    return
-  }
-  // 202 carries no profile: the session owes its one-time code, so there is no user yet.
-  const isMfaRequired = me.status === 202
-  // A 2xx without a profile (a maintenance page, a captive portal, an empty body) is not the API's
-  // answer and says nothing about the session either.
-  const profile = me.data as Partial<User> | null
-  const user = typeof profile?.id === `number` ? profile as User : recall?.() ?? null
+  type Profile = User & Pick<SessionState, "viewAs">
+  const me = await apiFetch<Profile | PendingSecondFactor>(`/api/auth/me`).catch(() => null)
+  const isMfaRequired = me?.status === 202
+  // A 401 or pending second factor rules out recall. An unreachable server, a proxy error
+  // or a 2xx without a profile says nothing about the session.
+  const profile = me?.ok && me.status === 200 ? me.data as Profile | null : null
+  const confirmed = typeof profile?.id === "number"
+  let person: Profile | null = confirmed ? profile : null
+  if (!person && !isMfaRequired && me?.status !== 401) person = recall?.() ?? null
+  // Earlier versions may have remembered the whole response, including the operator.
+  const user = person && { ...person }
+  if (user) delete user.viewAs
   sessionState.value = {
     ...sessionState.value,
-    user: isMfaRequired ? null : user,
+    user,
+    viewAs: confirmed ? profile.viewAs : undefined,
     isMfaRequired,
     isReady: true,
   }
@@ -139,6 +132,7 @@ async function handleAuthResponse(
   forgetOwedSignOut()
   sessionState.value = {
     ...sessionState.value,
+    viewAs: undefined,
     user: mfaRequired || !result.data ? null : user,
     isMfaRequired: mfaRequired,
     isReady: true,
@@ -441,11 +435,7 @@ export async function signOut(): Promise<void> {
     oweSignOut(userId)
   }
   signOutChosen.value = true
-  sessionState.value = {
-    ...sessionState.value,
-    user: null,
-    isMfaRequired: false,
-  }
+  clearSession()
 }
 
 export async function checkTotp(
@@ -467,6 +457,7 @@ export async function checkTotp(
   sessionState.value = {
     ...sessionState.value,
     user: result.data,
+    viewAs: undefined,
     isMfaRequired: false,
   }
   return { ok: true }

@@ -136,6 +136,7 @@ export function AdminUsersScreen(
     AdminUsersScreenProps,
 ): JSX.Element {
   const heading = useRef<HTMLDivElement>(null)
+  const filters = useRef<HTMLDivElement>(null)
   const t = useAdminText()
 
   // When the person turns the page, the reader starts again at the list once that page
@@ -162,6 +163,7 @@ export function AdminUsersScreen(
 
   /** The bar's Clear and the empty state's: the menus go, the search and the sort stay. */
   const clear = () => {
+    filters.current?.querySelector<HTMLInputElement>(`[role=search] input[type=search]`)?.focus()
     const { account: _old, ...rest } = filter
     onSearch({ ...rest, role: null, blocked: "any", page: 1 })
   }
@@ -185,7 +187,7 @@ export function AdminUsersScreen(
           </Button>
         )}
       />
-      <div data-e2e="admin-users-filters">
+      <div ref={filters} data-e2e="admin-users-filters">
         <FilterBar
           search={{
             value: filter.query,

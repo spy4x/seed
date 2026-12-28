@@ -18,6 +18,15 @@ import { type } from "arktype"
  * @module
  */
 
+export const SCROLL_MS = 2_000
+
+/** Cover the whole list in the stress test and at most 3,000 px/s in the steady run. */
+export function scrollPosition(id: `steadyScroll` | `scroll`, available: number, elapsed: number) {
+  const distance = Math.max(0, available)
+  const end = id === `steadyScroll` ? Math.min(distance, 6_000) : distance
+  return end * Math.min(1, elapsed / SCROLL_MS)
+}
+
 /** What one measure gave: its raw value, or that the browser does not report it. */
 export type Measured = { value?: number; quota?: number; kept?: boolean } | "unavailable"
 
@@ -143,6 +152,7 @@ export function tierOf(name: string): string | null {
 
 /** The unit each measure's raw value is in, as the results line names it. */
 const UNITS: Partial<Record<BenchmarkStepId, string>> = {
+  steadyScroll: `droppedPercent`,
   scroll: `droppedPercent`,
   memory: `bytes`,
   storage: `bytes`,

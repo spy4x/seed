@@ -238,7 +238,8 @@ export async function transferGroupOwnership(
       WHERE group_id = ${groupId} AND user_id = ${userId}
     `
     await transaction`
-      UPDATE groups SET owner_user_id = ${userId} WHERE id = ${groupId}
+      UPDATE groups SET owner_user_id = ${userId}, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ${groupId}
     `
     await auditGroupEvent(transaction, groupId, actorId, OWNERSHIP_TRANSFERRED_EVENT, requestId, {
       targetUserId: userId,

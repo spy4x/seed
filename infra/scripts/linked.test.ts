@@ -74,6 +74,79 @@ Deno.test(`only the two library names and a full commit can reach the downloader
     }
   }))
 
+function runInstall(dir: string, preload: string) {
+  return new Deno.Command(`deno`, {
+    cwd: dir,
+    args: [
+      `run`,
+      `--no-config`,
+      `--no-lock`,
+      `-R=.`,
+      `-W=vendor`,
+      `--preload=./${preload}`,
+      import.meta.resolve(`./linked.ts`),
+      `install`,
+    ],
+  }).output()
+}
+
+Deno.test(`only invalid links and pins exit with 65, and failed downloads leave no checkout`, () =>
+  fixture(async (dir) => {
+    await Deno.writeTextFile(
+      `${dir}/download.js`,
+      `globalThis.fetch = () => {
+        console.log("download")
+        const bytes = Deno.readFileSync("library.zip")
+        return bytes.length ? new Response(bytes) : new Response(null, {status: 503})
+      }`,
+    )
+    const line = `ts-libs ${SHA}`
+    const config = CONFIG.replace(`{`, `{"links":["./vendor/ts-libs"],`)
+    for (
+      const [text, app, bytes, message, code] of [
+        [`ts-libs bad`, config, undefined, /40-character hexadecimal commit/, 65],
+        [`${line}\n${line}`, config, undefined, /Duplicate library/, 65],
+        [line, CONFIG, undefined, /links match linked.txt/, 65],
+        [line, config, archive(`1.0.0`), /1.0.0.*1.2.3/, 65],
+        [line, config, archive(undefined, undefined, `@spy4x/other`), /No linked package/, 65],
+        [line, config, new Uint8Array(), /HTTP 503/, 1],
+      ] as const
+    ) {
+      await Deno.writeTextFile(`${dir}/linked.txt`, text)
+      await Deno.writeTextFile(`${dir}/deno.jsonc`, app)
+      if (bytes) await Deno.writeFile(`${dir}/library.zip`, bytes)
+      const result = await runInstall(dir, `download.js`)
+      expect(new TextDecoder().decode(result.stderr)).toMatch(message)
+      expect(result.code).toBe(code)
+      expect(new TextDecoder().decode(result.stdout)).toBe(bytes ? `download\n` : ``)
+      expect([...Deno.readDirSync(`${dir}/vendor`)]).toEqual([])
+    }
+  }))
+
+for (
+  const [stderr, success, code, diagnostic] of [
+    [`Linked package @spy4x/platform was not used`, true, 65, /does not match the app pin/],
+    [`connection reset`, false, 1, /deno install failed/],
+  ] as const
+) {
+  Deno.test(`install exits with ${code} when Deno reports "${stderr}"`, () =>
+    fixture(async (dir) => {
+      await Deno.writeTextFile(
+        `${dir}/install.js`,
+        `Deno.Command = class {
+          output() {
+            return { success: ${success}, stderr: new TextEncoder().encode("${stderr}") }
+          }
+        }`,
+      )
+      const result = await runInstall(dir, `install.js`)
+      const message = new TextDecoder().decode(result.stderr)
+      expect(message).toContain(stderr)
+      expect(message).toMatch(diagnostic)
+      expect(result.code).toBe(code)
+    }))
+}
+
 Deno.test(`either linked.txt or a links key blocks the merge`, () =>
   fixture(async (dir) => {
     await Deno.writeTextFile(`${dir}/linked.txt`, ``)

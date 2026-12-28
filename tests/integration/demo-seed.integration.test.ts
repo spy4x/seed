@@ -15,6 +15,7 @@ import {
   fakeWorkspace,
 } from "../../apps/worker/demo/fake-data.ts"
 import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
+import { apiCallRows, fakeApiCalls } from "../../apps/worker/demo/api-calls.ts"
 import { FAKE_FEEDBACK } from "../../apps/worker/demo/feedback.ts"
 import { fakePurchases } from "../../apps/worker/demo/purchases.ts"
 import { fakeReferrals } from "../../apps/worker/demo/referrals.ts"
@@ -210,6 +211,19 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
         (SELECT COUNT(*)::int FROM catalog_tracking_links) AS links
     `
     expect({ sources, links }).toEqual({ sources: SAMPLE_CATALOG_SOURCES.length, links: 0 })
+    // A few themed groups' token API calls over the last days, for the admin's chart.
+    const calls = fakeApiCalls(OPTIONS.dataSeed, data.groups.length)
+    const written = await sql<{ name: string; day: string; calls: number }[]>`
+      SELECT g.name, a.day::text AS day, a.calls FROM api_calls_daily a
+      JOIN groups g ON g.id = a.group_id ORDER BY g.name, a.day
+    `
+    const names = data.groups.map((group) => group.name)
+    expect(counts.apiCallDays).toBe(calls.length)
+    expect([...written]).toEqual(
+      apiCallRows(calls, names, NOW)
+        .map(({ groupId, day, calls }) => ({ name: groupId, day, calls }))
+        .sort((a, b) => a.name.localeCompare(b.name) || a.day.localeCompare(b.day)),
+    )
     // A paying group's link, and its referrals in every status, which the admin app lists on its
     // billing page. The customer that paid is the referred group's own.
     const referrals = await sql<
@@ -449,6 +463,8 @@ Deno.test("the demo seed shows feedback, some new, some done by the administrato
       admin[0].id,
     ])
     expect(rows.filter((row) => row.mayQuote).length).toBe(1)
+    expect(await sql`SELECT may_quote AS consent FROM feedback WHERE testimonial_approved`)
+      .toEqual([{ consent: true }])
     // The quotable one is shown under its sender's own name.
     const names = await sql`
       SELECT f.quote_name AS "quoteName", u.first_name || ' ' || u.last_name AS name

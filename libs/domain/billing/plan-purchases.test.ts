@@ -12,13 +12,13 @@ import { toGroupBilling } from "./group-billing.ts"
 import type { Product } from "./products.ts"
 import { effectivePlanId, groupPlanId } from "./subscription.ts"
 import { BillingStatus, type StoredGift, type StoredSubscription } from "./subscription.ts"
-import { FREE_PLAN_ID, PLANS, PRO_PLAN_ID } from "./plans.ts"
+import { FREE_PLAN_ID, PRO_PLAN_ID } from "./plans.ts"
+import { TEST_PLANS, TEST_PRO_PLAN } from "./test-plans.ts"
 
 const NOW = new Date("2027-01-05T12:00:00Z")
 const END = new Date("2027-01-11T00:00:00Z")
-const PRO = PLANS.find((plan) => plan.id === PRO_PLAN_ID)!
-const PREMIUM = { ...PRO, id: "premium", name: "Premium" }
-const TIERS = [...PLANS, PREMIUM]
+const PREMIUM = { ...TEST_PRO_PLAN, id: "premium", name: "Premium" }
+const TIERS = [...TEST_PLANS, PREMIUM]
 
 const credits: Product = { id: "credits", amount: 500, currency: "EUR" }
 const launch: Product = {
@@ -75,7 +75,7 @@ describe("the plan a purchase owns", () => {
   })
 
   it("is nothing when the granted plan left the catalog", () => {
-    expect(ownedPlanId(["premium-once"], PLANS, PRODUCTS)).toBeNull()
+    expect(ownedPlanId(["premium-once"], TEST_PLANS, PRODUCTS)).toBeNull()
   })
 
   it("is the latest plan of the catalog when the group bought two", () => {
@@ -117,8 +117,8 @@ describe("the plan a purchase owns", () => {
 
   it("stays when a gift of the group has ended and there is no subscription", () => {
     const ended = gift({ endsAt: new Date("2027-01-01T00:00:00Z") })
-    expect(effectivePlanId(null, NOW, 7, PLANS, ended, PRO_PLAN_ID)).toBe(PRO_PLAN_ID)
-    expect(effectivePlanId(null, NOW, 7, PLANS, ended)).toBe(FREE_PLAN_ID)
+    expect(effectivePlanId(null, NOW, 7, TEST_PLANS, ended, PRO_PLAN_ID)).toBe(PRO_PLAN_ID)
+    expect(effectivePlanId(null, NOW, 7, TEST_PLANS, ended)).toBe(FREE_PLAN_ID)
   })
 
   it("is read by every plan check through the repository's bought products", async () => {
@@ -127,7 +127,7 @@ describe("the plan a purchase owns", () => {
       giftOf: () => Promise.resolve(null),
       purchasedProductsOf: () => Promise.resolve(["pro-launch"]),
     }
-    expect(await groupPlanId(billing, "g", NOW, 7, PLANS, PRODUCTS)).toBe(PRO_PLAN_ID)
+    expect(await groupPlanId(billing, "g", NOW, 7, TEST_PLANS, PRODUCTS)).toBe(PRO_PLAN_ID)
   })
 })
 

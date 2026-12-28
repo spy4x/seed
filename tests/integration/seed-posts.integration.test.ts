@@ -102,6 +102,36 @@ async function posts(sql: postgres.Sql): Promise<Row[]> {
   `
 }
 
+Deno.test(`seed posts: only live originals take their creation date from publication (#2315)`, async () => {
+  await withSchema(async (sql) => {
+    const published = new Date(`2025-01-01`)
+    const imported = new Date(`2025-02-01`)
+    const edited = new Date(`2025-03-01`)
+    const future = new Date(`2025-04-01`)
+    const files = [
+      { ...seedPost(`hello`), publishAt: published },
+      { ...seedPost(`hallo`, { language: `de` }, `hello`), publishAt: published },
+      { ...seedPost(`later`), publishAt: future },
+      { ...seedPost(`spaeter`, { language: `de` }, `later`), publishAt: future },
+    ]
+    const dates = () =>
+      sql`SELECT slug, created_at, updated_at, published_at FROM blog_posts ORDER BY slug`.values()
+    const initial = [
+      [`hallo`, imported, imported, published],
+      [`hello`, published, published, published],
+      [`later`, imported, imported, null],
+      [`spaeter`, imported, imported, null],
+    ]
+    await upsertSeedPosts(sql, files, imported)
+    expect(await dates()).toEqual(initial)
+    expect(await upsertSeedPosts(sql, files, new Date(`2025-02-02`))).toBe(0)
+    expect(await dates()).toEqual(initial)
+    files[1].fields.title = `Guten Tag`
+    expect(await upsertSeedPosts(sql, files, edited)).toBe(1)
+    expect(await dates()).toEqual([[`hallo`, imported, edited, published], ...initial.slice(1)])
+  })
+})
+
 Deno.test(`seed posts: a post file whose post moved with Change URL updates that post, and its old address still redirects (#758)`, async (t) => {
   await withSchema(async (sql) => {
     const blog = new PostgresBlogRepository(sql)

@@ -65,11 +65,11 @@ names the audits that cost points.
 
 ## Why the blog has a post of its own here
 
-A product built on Seed writes its posts in the admin app, so its repository holds none. If the
-check measured one of Seed's own posts, a product that deleted them would find the check broken,
-or would have to edit the runner and keep that edit through every update from Seed. With a post
-of its own, the check measures the same kind of page in every product, and deleting Seed's posts
-changes nothing here.
+A product built on Seed writes its posts in the admin app or keeps them as files, and it deletes
+Seed's own. If the check measured one of Seed's posts, that product would find the check broken, or
+would have to edit the runner and keep that edit through every update from Seed. With a post of its
+own, the check measures the same kind of page in every product, and deleting Seed's posts changes
+nothing here.
 
 The post page is also the heaviest page on the website: a long body, headings with anchors, a
 table that scrolls on a narrow screen, code that must not overflow, and the "read next" list.

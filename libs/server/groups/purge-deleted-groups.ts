@@ -14,8 +14,10 @@ export interface PurgeResult {
 /**
  * Removes for good every group that was deleted more than {@link GROUP_RESTORE_DAYS} days ago. The
  * database removes what hangs off a group with it (members, notes, outbox rows). Its audit rows
- * stay: the database empties their group id. A person's selection that pointed at the group is
- * emptied by the database. The dashboard's sign-up weeks keep counting the group, without its id.
+ * stay without their group id or details. For rows marked as operator actions and for operator
+ * file opens and downloads, only name and title are removed from the details. A handover when
+ * the owner’s account is deleted leaves the group in the bin. The database clears selections
+ * pointing at a purged group. The dashboard's sign-up weeks keep counting the group, without its id.
  *
  * It uses the clock of the database, as the restore window does, so a group is never both
  * restorable and purged. A group deleted exactly on the boundary stays until the next run.

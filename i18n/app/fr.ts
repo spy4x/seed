@@ -693,6 +693,8 @@ export default {
   "GroupPicker.sheetHeading": "Groupe",
   "GroupTransfer.explanation":
     "Cette personne devient propriétaire et vous devenez administrateur. Seul le propriétaire peut supprimer le groupe, gérer son forfait ou le transférer à nouveau. Avant de pouvoir supprimer votre compte, transférez chaque groupe que vous partagez avec d’autres personnes.",
+  "GroupTransfer.subscription":
+    "Votre abonnement prend fin à la fin de la période de facturation en cours et le nouveau propriétaire choisit une offre.",
   "GroupTransfer.newOwner": "Nouveau propriétaire",
   "GroupTransfer.typeName": "Saisissez « {name} » pour confirmer",
   "GroupTransfer.password": "Votre mot de passe",
@@ -1226,6 +1228,8 @@ export default {
   "GuestScreens.offText": "Il n’est pas possible d’essayer l’application sans compte ici.",
   "GuestScreens.terms":
     "En continuant, vous acceptez les <terms>conditions d’utilisation</terms> et la <privacy>politique de confidentialité</privacy>.",
+  "GuestScreens.privacyOnly":
+    "Lisez la <privacy>politique de confidentialité</privacy> pour savoir comment vos données sont utilisées.",
   "GuestScreens.tryNow": "Essayer maintenant",
   "GuestScreens.tryLine":
     "Aucun compte nécessaire. Ajoutez une méthode de connexion plus tard pour garder votre travail.",
@@ -1234,7 +1238,7 @@ export default {
   "GuestScreens.tryFromSignIn": "Vous obtiendrez un nouveau compte vide dans ce navigateur.",
   "GuestScreens.tryFromSignInDemo":
     "Vous obtiendrez un nouveau compte avec des données d’exemple pour tester.",
-  "GuestScreens.demoWipe": "Démo publique, effacée chaque nuit à {time}.",
+  "GuestScreens.demoWipe": "Démo publique, effacée chaque jour à {time}.",
   "GuestScreens.createRealAccount": "Créez votre vrai compte",
   "GuestScreens.banner":
     "Ce compte n’existe que dans ce navigateur. Si les données du navigateur sont effacées, il disparaît. Ajoutez une méthode de connexion pour le garder.",
@@ -1398,6 +1402,8 @@ export default {
   "NoGroup.title": "Ce groupe n’existe pas.",
   "NoGroup.back": "Retour aux groupes",
   "NoteAttachments.title": "Pièces jointes",
+  "NoteAttachments.retry": "Réessayer",
+  "NoteAttachments.loading": "Chargement…",
   "NoteAttachments.count": "{count} sur {max}",
   "NoteAttachments.attach": "Joindre des fichiers",
   "NoteAttachments.empty": "Déposez des images ou des PDF ici, ou choisissez des fichiers.",
@@ -2602,9 +2608,12 @@ export default {
   "ApprovalPage.openCredentials": "Ouvrir les identifiants d’application",
   "ApprovalPage.openProduct": "Ouvrir {product}",
   "AuthScreen.demoNote":
-    "Ceci est une démo publique réinitialisée chaque nuit. Les nouveaux comptes contiennent des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’à la réinitialisation de la nuit, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
-  "AuthScreen.demoGuestNote":
-    "Ceci est une démo publique réinitialisée chaque nuit. Chaque nouveau compte, invité ou non, contient des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’à la réinitialisation de la nuit, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
+    "Cette démo publique est effacée chaque jour. Les visiteurs y voient votre e-mail.",
+  "AuthScreen.demoMore": "En savoir plus sur la démo",
+  "AuthScreen.demoDetails":
+    "Les nouveaux comptes contiennent des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’au prochain effacement, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
+  "AuthScreen.demoGuestDetails":
+    "Chaque nouveau compte, invité ou non, contient des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’au prochain effacement, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
   "AuthScreen.tryFirst":
     "Essayez d’abord l’application, ou créez un compte avec votre adresse e-mail.",
   "AuthScreen.invitedTitle": "Vous êtes invité dans un groupe",
@@ -2743,7 +2752,8 @@ export default {
   "Benchmark.stepSave": "Enregistrer sur cet appareil",
   "Benchmark.stepStartOffline": "Démarrer hors ligne depuis la copie enregistrée",
   "Benchmark.stepFirstNotes": "Afficher les premières notes",
-  "Benchmark.stepScroll": "Faire défiler la liste",
+  "Benchmark.stepSteadyScroll": "Défiler à 3 000 px/s",
+  "Benchmark.stepScroll": "Parcourir toute la liste en 2 s",
   "Benchmark.stepSearch": "Rechercher sur cet appareil",
   "Benchmark.stepFilter": "Filtrer la liste",
   "Benchmark.stepMemory": "Mémoire utilisée par la page",
@@ -2752,6 +2762,7 @@ export default {
   "Benchmark.budgetDownload": "Objectif : moins de 10 s en 4G",
   "Benchmark.budgetSecond": "Objectif : moins de 1 s",
   "Benchmark.budgetScroll": "Objectif : moins de 5 % d’images perdues",
+  "Benchmark.stressTest": "Test de charge · Aucun objectif",
   "Benchmark.budgetFast": "Objectif : moins de 100 ms",
   "Benchmark.noBudget": "Aucun objectif",
   "Benchmark.within": "Objectif atteint",

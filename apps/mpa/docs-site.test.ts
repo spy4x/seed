@@ -3,6 +3,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { walk } from "@std/fs/walk"
 import { fromFileUrl } from "@std/path"
+import { guideProblems } from "../../infra/scripts/early-guards.ts"
 import { renderApiDocs } from "./api-docs.ts"
 import { REPOSITORY_URL } from "./brand.ts"
 import {
@@ -243,17 +244,7 @@ describe(`the guides' source`, () => {
     const tooLong: string[] = []
     for await (const { name, isFile } of Deno.readDir(`${ROOT}docs`)) {
       if (!isFile || !name.endsWith(`.md`)) continue
-      const lines = (await Deno.readTextFile(`${ROOT}docs/${name}`)).split(`\n`)
-      let fenced = false
-      for (const [index, line] of lines.entries()) {
-        if (/^\s*(```|~~~)/.test(line)) fenced = !fenced
-        else if (
-          !fenced && line.length > 100 && !line.trimStart().startsWith(`|`) &&
-          !line.startsWith(`> Also on the website:`) &&
-          // A line with no space after its indentation and marker cannot be wrapped.
-          /\s/.test(line.replace(/^\s*(?:>\s*)*(?:(?:[-*+]|\d+\.)\s+)?/, ``))
-        ) tooLong.push(`docs/${name}:${index + 1}`)
-      }
+      tooLong.push(...guideProblems(`docs/${name}`, await Deno.readTextFile(`${ROOT}docs/${name}`)))
     }
     expect(tooLong.sort()).toEqual([])
   })
