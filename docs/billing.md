@@ -449,6 +449,11 @@ no other switch. While a place is left:
 - A checkout that finds the last place gone charges nothing. Billing says so, shows the regular
   price and waits for the owner to press again.
 
+**Say it in your terms before you turn it on.** Name the two founding prices and how many groups
+get them, that a group keeps its price while it stays subscribed on the same billing period, and
+that it loses the price for good when the subscription ends or it switches between monthly and
+yearly. If your terms let you raise prices with notice, say whether that covers founding groups.
+
 A founding member sees their own price with the regular one struck. The switch and cancel rows say
 that the price is lost for good. Members who do not own the group, the native apps and a deployment
 with billing off show nothing of the offer. With no place left, or when the website cannot read the
