@@ -16,6 +16,7 @@ import { SeatSyncPublisher } from "../billing/seat-sync.ts"
 import { GroupChangeNotifier } from "../groups/group-change-notify.ts"
 import type { StarterDataPlan } from "./starter-data.ts"
 import type { PasswordResetMailDeps } from "./password-reset-mail.ts"
+import { PUSH_NOTIFICATION_JOB } from "./push-notification.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
 import { JOB_RETRY } from "./job-failures.ts"
 import { JOB_AGGREGATE, JOB_AGGREGATE_ID, jobTrace, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
@@ -32,14 +33,15 @@ import { NOTES_ON } from "../notes/setup.ts"
 
 /**
  * The worker's outbox lanes, one processor each (docs/jobs.md, "Lanes"): the image jobs, the bulk
- * jobs, and every other row, group changes included. Each lane runs one row at a time, so a batch
- * of photos or a newsletter send never holds a sign-in code back. Together they claim every kind
- * exactly once.
+ * jobs, every other row, group changes included, and the web pushes. Each lane runs one row at a
+ * time, so a batch of photos, a newsletter send or a slow push service never holds a sign-in code
+ * back. Together they claim every kind exactly once.
  */
 export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
   { only: SLOW_JOB_KINDS },
   { only: BULK_JOB_KINDS },
-  { except: [...SLOW_JOB_KINDS, ...BULK_JOB_KINDS] },
+  { except: [...SLOW_JOB_KINDS, ...BULK_JOB_KINDS, PUSH_NOTIFICATION_JOB] },
+  { only: [PUSH_NOTIFICATION_JOB] },
 ]
 
 /**

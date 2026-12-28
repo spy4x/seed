@@ -171,8 +171,13 @@ it is done, and the nightly cleanup removes one left by a job given up. The work
 same sentence, in the person's saved language, to every device that has notifications on, opening
 the notification's link. A sentence longer than a push title's 120 characters is cut there with `…`
 and carried whole in the body. Nothing is sent when the person has no device, has been deleted or
-blocked, or the notification is gone by then. A device the push service refuses is logged and not
-retried, since a retry would push again to the devices that already got it.
+blocked, or the notification is gone by then. A device the push service refuses, or does not accept
+within 5 seconds, is logged and not retried, since a retry would push again to the devices that
+already got it.
+
+At most 3 pushes wait for one person (`MAX_WAITING_PUSHES`). A notification written while 3 wait, or
+at the same moment as another transaction queues a push for that person, is not pushed. It is still
+in their inbox.
 
 Seed requests a push for invitations to accounts that verified the address and are not members
 yet, role changes and ownership transfers (by the owner, a supervisor or account deletion).
