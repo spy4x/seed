@@ -189,8 +189,9 @@ describe("the contact links list", () => {
     expect(document.querySelector("dialog")?.textContent).toContain(`Remove "Telegram @my_shop"?`)
   })
 
-  it("says there are no links yet under an icon tile", async () => {
-    await mount(<AdminContactLinksScreen {...listProps([], { links: [] })} />)
+  it("shows the empty list and icon tile one standard gap below the header", async () => {
+    const container = await mount(<AdminContactLinksScreen {...listProps([], { links: [] })} />)
+    expect(container.firstElementChild?.classList.contains("gap-4")).toBe(true)
     expect(document.body.textContent).toContain("No contact links yet")
     const tile = find("h2").parentElement?.querySelector("[aria-hidden=true] svg")
     expect(tile).not.toBeNull()
