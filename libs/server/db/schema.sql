@@ -585,7 +585,7 @@ CREATE TABLE subscriptions (
     -- When the provider first reported this subscription canceled; any other status clears it.
     canceled_at TIMESTAMPTZ,
     -- Whether the provider reports this subscription on the founding rate. Added last by
-    -- migration 2027_02_10_0001_billing_founding_places.sql.
+    -- migration 2027_02_10_0006_billing_founding_places.sql.
     founding BOOLEAN DEFAULT FALSE NOT NULL,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
@@ -2334,7 +2334,7 @@ CREATE TABLE departed_group_cohorts (
 -- A limited founding rate. One row is one place not available: held while its checkout is open,
 -- kept for good once the subscription has been active (`settled_at`). `checked_at` is when the
 -- release job last looked and kept it, so kept rows go to the back of its queue.
--- See migration 2027_02_10_0001_billing_founding_places.sql.
+-- See migration 2027_02_10_0006_billing_founding_places.sql.
 CREATE TABLE billing_founding_places (
     id UUID PRIMARY KEY,
     plan_id VARCHAR(64) NOT NULL,
