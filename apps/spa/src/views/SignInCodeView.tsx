@@ -191,6 +191,7 @@ export function SignInCodeView() {
 
   const resend = async () => {
     if (!sent) return
+    setCodeError(null)
     setResending(true)
     // A dead code's request may be gone: a new request for the same address starts again.
     const answer = dead

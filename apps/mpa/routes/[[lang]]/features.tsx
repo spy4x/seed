@@ -268,7 +268,7 @@ export default define.page(function Features({ state }) {
           />
         </div>
       </Band>
-      <CtaBand demoHref={spa.try} />
+      <CtaBand demoHref={spa.try} lead={t.t(`CtaBand.seedLead`)} />
       <ShotViewer />
     </SiteFrame>
   )

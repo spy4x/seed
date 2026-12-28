@@ -226,6 +226,7 @@ export default {
   "Reason.ROLE_TOO_HIGH": "El rol de un token no puede ser más alto que el tuyo.",
   "Reason.SAME_GROUP": "Esto ya está en ese grupo.",
   "Reason.SEARCH_RATE_LIMITED": "Demasiadas búsquedas. Espera un minuto y vuelve a intentarlo.",
+  "Reason.SEARCH_TOO_SLOW": "La búsqueda tardó demasiado. Prueba con menos palabras o con otras.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED": "Confirma que cada miembro nuevo aumenta la factura del grupo.",
   "Reason.SHARE_NOT_FOUND": "Esta entrada ya no está compartida en ese canal.",
   "Reason.SIGN_UP_CLOSED":
