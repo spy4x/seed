@@ -279,7 +279,8 @@ The upload accepts either or both settings, for example
 - `header` set to `"false"` keeps the first row as data, even a note titled "Name". Set it to
   `"true"` to use the first row as column names.
 - `encoding` chooses the fallback when the file has no byte-order mark and is not valid UTF-8.
-  It accepts `windows-1252` (default), `windows-1251`, `windows-1250`, `iso-8859-2`, `koi8-r` or `ibm866`.
+  It accepts `windows-1252` (default), `windows-1251`, `windows-1250`, `iso-8859-2`, `koi8-r`
+  or `ibm866`.
 
 A file that is not text, such as a picture renamed `.csv`, fails with "The file is not a text file."
 A row needs a title. Its body is optional. Undo moves the batch's notes to the trash.
