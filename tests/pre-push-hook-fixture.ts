@@ -37,6 +37,7 @@ fi
 export FAKE_DENO_DEPTH=1
 case "$*" in
   "run "*" infra/scripts/early-guards.ts")
+    [ ! -f infra/scripts/early-guards.ts ] || exec "$REAL_DENO" "$@"
     [ "$FAKE_DENO_RED" = early-guards ] || exit 0
     echo "$FAKE_DENO_RED_OUTPUT" >&2
     exit 1

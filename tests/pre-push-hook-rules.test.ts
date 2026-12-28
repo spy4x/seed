@@ -173,3 +173,23 @@ Deno.test(`a previous full pass cannot hide an early failure after a fetch`, () 
     expect(push.output).toContain(`sorts before`)
     expect(await repo.calls()).toEqual(FULL_CHECK)
   }))
+
+Deno.test(`the real early check refuses a push and prints the migration move and guide line`, () =>
+  withRepo(async (repo) => {
+    for (const name of [`early-guards.ts`, `git-at.ts`]) {
+      const path = `infra/scripts/${name}`
+      await Deno.copyFile(new URL(`../${path}`, import.meta.url), `${repo.work}/${path}`)
+    }
+    const migrations = `libs/server/db/migrations`
+    await onMain(repo, [`${migrations}/2026_10_28_0001_latest.sql`])
+    await repo.git([`switch`, `-qc`, `feature`])
+    await commitFiles(repo, [`${migrations}/2026_10_27_0001_new.sql`, `docs/sub/guide.md`])
+    await Deno.writeTextFile(`${repo.work}/docs/sub/guide.md`, `# Title\n${"a ".repeat(50)}b`)
+    const push = await repo.git([`push`, `origin`, `feature`])
+    expect(push.code).not.toBe(0)
+    expect(push.output).toContain(
+      `mv ${migrations}/2026_10_27_0001_new.sql ${migrations}/2026_10_28_0002_new.sql`,
+    )
+    expect(push.output).toContain(`docs/sub/guide.md:2`)
+    expect(await repo.installs()).toEqual([])
+  }))
