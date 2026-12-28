@@ -28,6 +28,7 @@ export function StrategyCard({ reports, failed, onRetry }: StrategyCardProps): J
   const [cadence, setCadence] = useState<StrategyReport["cadence"]>("daily")
   const [selected, setSelected] = useState("")
   const picker = useRef<HTMLSelectElement>(null)
+  const controls = useRef<HTMLDivElement>(null)
   const weekly = cadence === "weekly"
   const choices = reports?.filter((row) => row.cadence === cadence) ?? []
   const byDate = new Map(choices.map((row) => [row.start, row]))
@@ -72,7 +73,7 @@ export function StrategyCard({ reports, failed, onRetry }: StrategyCardProps): J
     <Card data-e2e="strategy-report" class="min-h-[48rem] lg:min-h-[26rem]">
       <CardHeader class="flex-wrap gap-3">
         <h2 class="text-lg font-semibold">{t.t("AdminStrategy.title")}</h2>
-        <div class="flex w-full flex-wrap items-center gap-3 lg:w-auto">
+        <div ref={controls} class="flex w-full flex-wrap items-center gap-3 lg:w-auto">
           <SegmentedControl<StrategyReport["cadence"]>
             ariaLabel={t.t("AdminStrategy.title")}
             class="[&>button]:min-h-11"
@@ -108,7 +109,20 @@ export function StrategyCard({ reports, failed, onRetry }: StrategyCardProps): J
           ? (
             <div class="space-y-3">
               <p role="alert">{t.t("AdminStrategy.error")}</p>
-              <Button variant="secondary" onClick={onRetry}>{t.t("AdminDashboard.retry")}</Button>
+              <Button
+                variant="secondary"
+                onClick={({ currentTarget }) => {
+                  // Move focus before the retry button disappears, never on a late response.
+                  if (currentTarget.ownerDocument.activeElement === currentTarget) {
+                    controls.current?.querySelector<HTMLElement>(
+                      '[role="radio"][aria-checked="true"]',
+                    )?.focus()
+                  }
+                  onRetry()
+                }}
+              >
+                {t.t("AdminDashboard.retry")}
+              </Button>
             </div>
           )
           : !report

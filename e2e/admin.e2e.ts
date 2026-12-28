@@ -81,7 +81,8 @@ test.describe("the admin app", () => {
       await ops.locator("[data-e2e=auth-form-submit]").click()
       await expect(card.getByRole("alert")).toBeVisible()
       await expect(ops.locator("[data-e2e=admin-dashboard-stats]")).toBeVisible()
-      await card.getByRole("button", { name: "Try again" }).click()
+      await card.getByRole("button", { name: "Try again" }).press("Enter")
+      await expect(card.getByRole("radio", { name: "Daily" })).toBeFocused()
       for (const width of [390, 1440]) {
         await ops.setViewportSize({ width, height: 900 })
         const picker = card.getByRole("combobox", { name: "Report date" })

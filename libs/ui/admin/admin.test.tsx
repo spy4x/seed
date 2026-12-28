@@ -944,6 +944,24 @@ describe("the admin dashboard", () => {
     expect(countAxisTop([Number.NaN])).toBe(5)
   })
 
+  it("returns focus to the selected cadence on retry and leaves later focus alone", async () => {
+    const card = (failed: boolean) => (
+      <StrategyCard reports={null} failed={failed} onRetry={() => {}} />
+    )
+    await mount(card(true))
+    await click("[role=radio][aria-checked=false]")
+    const weekly = find("[role=radio][aria-checked=true]")
+    const retry = "[role=alert] + button"
+    find(retry).focus()
+    await click(retry)
+    await mount(card(false))
+    expect(document.activeElement === weekly).toBe(true)
+    const daily = find("[role=radio][aria-checked=false]")
+    daily.focus()
+    await mount(<StrategyCard reports={[]} failed={false} onRetry={() => {}} />)
+    expect(document.activeElement === daily).toBe(true)
+  })
+
   it("keeps missing days unavailable in the strategy chart and links issue numbers", async () => {
     const reports = ["2026-11-30", "2026-11-28"].map((start) => ({
       cadence: "daily" as const,
