@@ -47,7 +47,7 @@ import { type PlanRefusalSources, useNoteCapRefusal, usePlanRefusals } from "./p
 import { runChoice } from "./palette-choice.ts"
 import { hasFinePointer, singleKeys, useShortcuts } from "@platform/shortcuts.ts"
 import { paletteRecent } from "@platform/palette-recent.ts"
-import type { SessionUser } from "../state/session.ts"
+import { sessionState, type SessionUser } from "../state/session.ts"
 import {
   callQuery,
   canCall,
@@ -443,7 +443,7 @@ export function AppShell(
           />
         )
         // An operator viewing as the person cannot answer for them.
-        : signInReviewStore.review.value && !user.viewAs
+        : signInReviewStore.review.value && !sessionState.value.viewAs
         ? <SignInReviewNotice onReview={() => void signInReviewStore.show()} />
         : location === profilePath("account") || location === SCREEN_PATHS.profile ||
             !showsEmailBanner(emailStore.status.value)

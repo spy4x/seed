@@ -61,11 +61,7 @@ export function createProfileStore(
       },
     )
     if (started !== generation) return
-    if (answer.fresh) {
-      // Only the session's own read says that an operator is viewing as the person.
-      const viewAs = sessionState.value.user?.viewAs
-      sessionState.value = { ...sessionState.value, user: { ...answer.value.user, viewAs } }
-    }
+    if (answer.fresh) sessionState.value = { ...sessionState.value, user: answer.value.user }
     pushDevices.value = answer.value.devices
   }
 

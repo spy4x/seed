@@ -11,9 +11,15 @@ import { render } from "preact"
 import { act } from "preact/test-utils"
 import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
-import { type EmailStatus, type SignInReview, UserMFAStatus, UserRole } from "@domain/identity"
+import {
+  type EmailStatus,
+  type SignInReview,
+  type User,
+  UserMFAStatus,
+  UserRole,
+} from "@domain/identity"
 import { emailStore } from "../state/email.ts"
-import { sessionState, type SessionUser } from "../state/session.ts"
+import { type SessionState, sessionState } from "../state/session.ts"
 import { signInReviewStore } from "../state/sign-in-review.ts"
 import { toasts } from "../state/toasts.ts"
 import { AppShell } from "./AppShell.tsx"
@@ -49,7 +55,7 @@ const REVIEW: SignInReview = {
   }],
 }
 const UNPROVEN: EmailStatus = { email: `ada@example.com`, proven: false, pending: null }
-const USER: SessionUser = {
+const USER: User = {
   id: 1,
   firstName: `Ada`,
   lastName: `Lovelace`,
@@ -118,15 +124,18 @@ afterAll(async () => {
   await window.happyDOM.close()
 })
 
-async function openShell(user: SessionUser = USER, path = `/profile/account`): Promise<void> {
-  sessionState.value = { ...signedOut, isReady: true, user }
+async function openShell(
+  path = `/profile/account`,
+  viewAs?: SessionState["viewAs"],
+): Promise<void> {
+  sessionState.value = { ...signedOut, isReady: true, user: USER, viewAs }
   page = memoryLocation({ path, record: true })
   root = document.createElement(`div`)
   document.body.append(root)
   await act(() =>
     render(
       <Router hook={page.hook}>
-        <AppShell user={user} wsStatus="open">
+        <AppShell user={USER} wsStatus="open">
           <h1>Page</h1>
         </AppShell>
       </Router>,
@@ -159,20 +168,20 @@ async function removeAll(): Promise<void> {
 describe(`the sign-in review on the shell`, () => {
   it(`comes before the e-mail notice, on profile pages too`, async () => {
     for (const path of [`/profile/account`, `/groups`]) {
-      await openShell(USER, path)
+      await openShell(path)
       expect(shows(`sign-in-review-notice`)).toBe(true)
       expect(shows(`email-banner`)).toBe(false)
       await act(() => render(null, root))
       root.remove()
     }
-    await openShell(USER, `/groups`)
+    await openShell(`/groups`)
     await act(() => signInReviewStore.reset())
     expect(shows(`sign-in-review-notice`)).toBe(false)
     expect(shows(`email-banner`)).toBe(true)
   })
 
   it(`is not offered to an operator viewing as the person`, async () => {
-    await openShell({ ...USER, viewAs: { operatorId: 2 } })
+    await openShell(undefined, { operatorId: 2, operatorName: `Grace` })
     expect(shows(`sign-in-review-notice`)).toBe(false)
   })
 

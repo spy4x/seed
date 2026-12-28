@@ -399,7 +399,14 @@ describe("ProfileView", () => {
       ...PASSKEY_ONLY,
       methods: [
         ...PASSKEY_ONLY.methods,
-        { id: 8, kind: "google", email: "ada@example.com", current: false, canUnlink: true },
+        {
+          id: 8,
+          kind: "google",
+          email: "ada@example.com",
+          current: false,
+          canUnlink: true,
+          createdAt: ADDED,
+        },
       ],
     }
     let methods = linked
