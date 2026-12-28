@@ -332,6 +332,8 @@ describe("starting and stopping the API's two ports", () => {
       const closed = next(socket, `close`)
       stop()
       await closed
+      // The socket's server is finished by now; the pools must wait for the main one as well.
+      await new Promise((done) => setTimeout(done, 100))
       expect(events).toEqual([`slow asked`])
 
       release()
