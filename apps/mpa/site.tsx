@@ -429,7 +429,9 @@ export function SiteFrame(
                 data-umami-event="try-demo"
                 data-umami-event-from="header"
               >
-                {t.t(`SiteFrame.tryDemo`)}
+                {/* The full label breaks into two lines on a phone. */}
+                <span class="whitespace-nowrap sm:hidden">{t.t(`SiteFrame.tryDemoShort`)}</span>
+                <span class="max-sm:hidden">{t.t(`SiteFrame.tryDemo`)}</span>
               </Button>
             </div>
           </>
