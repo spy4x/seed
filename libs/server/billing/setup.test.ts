@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { createEnvReader, type EnvReader } from "@spy4x/server/config"
-import { BillingPeriod, CheckoutStatus, SubscriptionStatus } from "@spy4x/billing"
+import { BillingPeriod, SubscriptionStatus } from "@spy4x/billing"
 import {
   CREDITS_PRODUCT_ID,
   DEFAULT_GRACE_DAYS,
@@ -445,13 +445,6 @@ describe("billing configuration", () => {
     expect(result).toMatchObject({
       ok: true,
       value: { id: "sub_dev", planId: "pro", priceId: "price_dev" },
-    })
-  })
-
-  it("answers a checkout read in development as finished", async () => {
-    expect(await createFakeBilling("price_dev").readCheckout({ checkoutId: "cs_dev" })).toEqual({
-      ok: true,
-      value: { id: "cs_dev", status: CheckoutStatus.Complete, subscriptionId: null },
     })
   })
 

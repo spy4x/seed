@@ -167,8 +167,12 @@ async function openEditor(initialPath = `/blog/${ID}`) {
   const memory = memoryLocation({ path: initialPath, record: true })
   const leaveGuard = createLeaveGuard()
   const navigate = guardNavigate(leaveGuard, memory.navigate)
+  const requests: string[] = []
   const context: AdminContext = {
-    request,
+    request: (path, init) => {
+      requests.push(path)
+      return request(path, init)
+    },
     signedOut: () => {},
     toasts: createToastStore(),
     operator: { id: 7 } as User,
@@ -200,7 +204,7 @@ async function openEditor(initialPath = `/blog/${ID}`) {
     focusListFilter: () => {},
   })
   const goToUsers = rows.find((row) => row.keys === `g u`)!
-  return { memory, pressGoToUsers: () => act(() => goToUsers.run!()) }
+  return { memory, requests, pressGoToUsers: () => act(() => goToUsers.run!()) }
 }
 
 function titleField(id = `admin-blog-title-field`): HTMLInputElement {
@@ -281,6 +285,16 @@ it(`puts focus in Title when opening /blog/new from the list and keeps the body 
   })
   expect(document.activeElement?.getAttribute(`data-e2e`)).toBe(`admin-blog-title-field`)
   expect(document.getElementById(`blog-bodyMd-hint`)?.textContent).toBe(initialHint)
+})
+
+it(`fetches an existing post by id but opens /blog/new with an empty title and no post read`, async () => {
+  const { memory, requests } = await openEditor()
+  expect(requests).toContain(`/api/admin/blog/posts/${ID}`)
+  expect(titleField().value).toBe(post.title)
+  requests.length = 0
+  await act(() => memory.navigate(`/blog/new`))
+  expect(requests.filter((path) => path.startsWith(`/api/admin/blog/posts/`))).toEqual([])
+  expect(titleField().value).toBe(``)
 })
 
 it(`puts focus in Title when opening /blog/new after editing an existing post (#1593)`, async () => {

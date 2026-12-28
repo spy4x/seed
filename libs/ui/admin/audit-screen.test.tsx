@@ -501,7 +501,6 @@ describe("a product's own activity kind in the audit log", () => {
     kind: `household.base_currency_changed`,
     label: `AdminAuditEvent.baseCurrencyChanged`,
     message: () => ({ key: `GroupActivity.baseCurrencyChanged`, values: {} }),
-    describe: (who) => `${who} changed the main currency`,
   }
   // The product's key sits in its own copy of the `admin` catalog; this translator stands in for it.
   const t = createTranslator({

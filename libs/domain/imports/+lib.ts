@@ -175,7 +175,7 @@ export interface ImportSummary {
   fileSize: number
   /** The fields a row can map to, from the kind. */
   fields: ImportField[]
-  /** `null` until the file is read. */
+  /** `null` until the file is read, and in every answer but a read of this one import. */
   preview: ImportPreview | null
   /** Rows in the file without the header; `null` until it is read. */
   rowCount: number | null
@@ -479,6 +479,18 @@ export interface ImportCancelPayload extends ImportRef {
 export class ImportCancelCommand implements Command<ImportCancelPayload, void> {
   __resultType?: void
   constructor(public data: ImportCancelPayload) {}
+}
+
+export interface ImportMayCreatePayload {
+  actor: Actor
+  groupId: string
+  kind: string
+}
+
+/** Throws unless the actor may upload a file of `kind` to the group; asked before it is read. */
+export class ImportMayCreateQuery implements Query<ImportMayCreatePayload, void> {
+  __resultType?: void
+  constructor(public data: ImportMayCreatePayload) {}
 }
 
 /** One import, its preview and counts. */

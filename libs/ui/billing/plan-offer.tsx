@@ -20,7 +20,8 @@ import {
   PLANS,
 } from "@domain/billing"
 import { useAppText } from "../shell/i18n.ts"
-import { planName, price } from "./billing-screen.tsx"
+import { planName } from "./billing-screen.tsx"
+import { price } from "./money.ts"
 import { productName } from "./purchase-list.tsx"
 
 /** What the tab needs to sell a plan for one payment. */

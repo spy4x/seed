@@ -262,6 +262,18 @@ export default {
   "HomeWho.issues": "GitHubのissue",
   "HomeFaq.eyebrow": "よくある質問",
   "HomeFaq.title": "始める前に",
+  "Founding.month": "月額{price}",
+  "Founding.year": "年額{price}",
+  "Founding.memberMonth": "メンバー1人あたり月額{price}",
+  "Founding.memberYear": "メンバー1人あたり年額{price}",
+  "Founding.either": "{month}または{year}",
+  "Founding.orYear": "または{price}",
+  "Founding.regular": "通常価格",
+  "Founding.offer": "創業メンバー価格：残り{count}枠（全{places}枠）。",
+  "Founding.kept": "同じ支払い周期で契約を続ける限り、この価格のままです",
+  "Founding.faqQuestion": "創業メンバー価格とは何ですか？",
+  "Founding.faqAnswer":
+    "先着{places}の有料グループは、{regular}のところ、{price}で利用できます。契約を続ける限りこの価格のままです。契約が終了するか、月払いと年払いを切り替えると、二度と適用されません。残り枠は実際の数です。開いている支払い画面は{minutes}分間枠を確保するため、残り枠が再び増えることがあります。",
   "Pricing.title": "Seedの料金：無料でMITライセンスのSaaSスターター",
   "Pricing.description":
     "SeedはMITライセンスで無料、有料プランはありません。運用にかかるのは、ホスティング会社の料金でLinuxサーバー1台分と、自分で有効にしたサービスの費用だけです。",

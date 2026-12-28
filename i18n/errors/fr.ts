@@ -178,7 +178,7 @@ export default {
   "Reason.MEMBER_NOT_FOUND": "Cette personne n’est pas membre du groupe.",
   "Reason.MFA_REQUIRED": "Saisissez d’abord votre code à usage unique.",
   "Reason.FOUNDING_SOLD_OUT":
-    "Le tarif fondateur est épuisé. Rechargez la page pour voir le prix actuel.",
+    "Il ne reste aucune place fondateur. Le prix normal s’applique désormais.",
   "Reason.PLAN_OWNED": "Ce groupe possède déjà son forfait, il n’y a donc plus rien à payer.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "Ce tarif n’est pas en vente en ce moment. Rechargez la page pour voir le tarif actuel.",

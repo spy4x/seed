@@ -853,6 +853,26 @@ export default {
   "GroupBillingPanel.unitYear": "por ano",
   "GroupBillingPanel.unitMemberMonth": "por membro por mês",
   "GroupBillingPanel.unitMemberYear": "por membro por ano",
+  "FoundingPrice.offer": "Preço de fundador: restam {count} de {places} vagas.",
+  "FoundingPrice.offerKept": "Mantido enquanto você continuar neste período de cobrança.",
+  "FoundingPrice.regular": "preço normal",
+  "FoundingPrice.month": "{price} por mês",
+  "FoundingPrice.year": "{price} por ano",
+  "FoundingPrice.memberMonth": "{price} por membro por mês",
+  "FoundingPrice.memberYear": "{price} por membro por ano",
+  "FoundingPrice.keptMonth":
+    "Preço de fundador, mantido enquanto você continuar no pagamento mensal.",
+  "FoundingPrice.keptYear":
+    "Preço de fundador, mantido enquanto você continuar no pagamento anual.",
+  "FoundingPrice.soldOutTitle": "Não há mais vagas de fundador",
+  "FoundingPrice.soldOutText":
+    "A última vaga foi preenchida antes de o seu pagamento abrir. O {plan} agora custa {amount}. Nada foi cobrado.",
+  "FoundingPrice.holdFailed": "Não foi possível reservar uma vaga. Tente de novo.",
+  "FoundingPrice.continueAt": "Continuar por {amount}",
+  "FoundingPrice.periodMonthly": "Você paga por mês. O plano anual custa {price} por ano.",
+  "FoundingPrice.switchWarning": "A troca encerra seu preço de fundador para sempre.",
+  "FoundingPrice.cancelWarning": "Se você assinar de novo depois, pagará o preço normal.",
+  "FoundingPrice.renew": "Renove antes de {date} para manter {amount}.",
   "GroupBillingPanel.wholeGroup": {
     "one": "Para o grupo todo, até {count} membro.",
     "many": "Para o grupo todo, até {count} de membros.",
@@ -2014,6 +2034,7 @@ export default {
   "SignInMethods.passkeyName": "Nome da chave de acesso",
   "SignInMethods.addedUsed": "Adicionada em <added></added> · Último uso <used></used>",
   "SignInMethods.addedUnused": "Adicionada em <added></added> · Ainda não usada",
+  "SignInMethods.addedLinked": "Adicionada em <added></added>",
   "SignInMethods.usedHere": "Usada neste dispositivo",
   "SignInMethods.linkedAccount": "Conta vinculada",
   "SignInMethods.onlyPasskey": "Esta é sua única forma de entrar, então você não pode removê-la.",
@@ -2021,6 +2042,34 @@ export default {
     "Esta é sua única forma de entrar, então você não pode desvinculá-la.",
   "SignInMethods.passkeyNotSaved": "Não foi possível salvar a chave de acesso. Tente de novo.",
   "SignInMethods.passkeyOnDevice": "Este dispositivo já tem uma chave de acesso para sua conta.",
+  "SignInReview.notice":
+    "Você redefiniu sua senha. As outras formas de entrar na sua conta continuam funcionando.",
+  "SignInReview.review": "Revisar",
+  "SignInReview.title": "Outras formas de entrar",
+  "SignInReview.intro":
+    "Você redefiniu sua senha em <date></date>. Tudo o que aparece aqui ainda dá acesso à sua conta sem ela. Se foi você que adicionou tudo, pode manter. Se não, remova.",
+  "SignInReview.someInSecurity": "Remover só algumas em Segurança",
+  "SignInReview.removing":
+    "Ao remover, todos os dispositivos que entraram com algo desta lista são desconectados. Sua senha continua funcionando. Para voltar a usar uma chave de acesso ou conta vinculada, adicione de novo no seu perfil.",
+  "SignInReview.removingCurrent":
+    "Ao remover, todos os dispositivos que entraram com algo desta lista são desconectados, inclusive este. Entre de novo com sua senha. Para voltar a usar uma chave de acesso ou conta vinculada, adicione de novo no seu perfil.",
+  "SignInReview.passkeysToo":
+    "Apague também do seu gerenciador de senhas as chaves de acesso removidas.",
+  "SignInReview.telegramToo":
+    "Remover tudo também desvincula seu chat do Telegram, que recebe suas notificações e pode agir por você. Para desvincular só o chat, abra Notificações no seu perfil.",
+  "SignInReview.passwordHint":
+    "Use sua nova senha. Ela é pedida nos dois casos, para que ninguém mais decida por você.",
+  "SignInReview.removeAll": "Remover todas",
+  "SignInReview.removeBusy": "Removendo…",
+  "SignInReview.keepAll": "Manter todas",
+  "SignInReview.keepBusy": "Salvando…",
+  "SignInReview.failed": "Não foi possível salvar sua escolha. Tente de novo.",
+  "SignInReview.removed": "Removidas da sua conta",
+  "SignInReview.removedBody":
+    "Os dispositivos que entraram assim foram desconectados. Sua senha continua funcionando.",
+  "SignInReview.removedHere": "Este dispositivo também foi desconectado. Entre com sua senha.",
+  "SignInReview.kept": "Nada foi removido",
+  "SignInReview.keptBody": "Você pode remover uma forma de entrar quando quiser no seu perfil.",
   "SignUpCodeScreen.checkFailed": "Não foi possível verificar o código",
   "SignUpCodeScreen.offline": "Não foi possível falar com o servidor. Tente de novo.",
   "SignUpCodeScreen.title": "Confira seu e-mail",

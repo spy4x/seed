@@ -19,8 +19,9 @@
  * which spends a second challenge ({@link TELEGRAM_CONFIRM_PURPOSE}) whose subject is
  * `<user id>:<Telegram user id>`, so only that Telegram user's press reaches it. A `t.me` link
  * someone else made therefore cannot attach a person's Telegram to their account unseen. Both
- * challenges start with the user id, so a password reset, a password change, or an operator's
- * Block ends every one the person has ({@link telegramLinks}' `dropPending`).
+ * challenges start with the user id, so a password reset, "Remove all" in the review after it, a
+ * password change, or an operator's Block ends every one the person has ({@link telegramLinks}'
+ * `dropPending`).
  *
  * Reads no environment and imports no singleton: the API and the worker both use it.
  *
@@ -32,6 +33,7 @@ import { type AuthStore, ChallengeOutcome } from "@spy4x/server/auth"
 import { DEFAULT_CODE_MAX_ATTEMPTS } from "@spy4x/server/auth/email-code"
 import { randomBase64Url, sha256Hex } from "@spy4x/platform/tokens"
 import { TELEGRAM_LINK_MINUTES, TELEGRAM_METHOD, type UserMFAStatus } from "@domain/identity"
+import { dropEndedSignInReview } from "./sign-in-review.ts"
 
 /** The challenge purpose of a link code. */
 export const TELEGRAM_LINK_PURPOSE = `app.telegram-link`
@@ -216,7 +218,7 @@ export function telegramLinks(sql: Sql) {
      * Links Telegram user `telegramUserId` to `userId`, in place of any Telegram account linked
      * before. A Telegram account linked to another live account is refused; one linked to an
      * account waiting to be deleted moves. Inside a transaction: the person's row is locked, so
-     * two links at once leave one.
+     * two links at once leave one. The chat joins a review of the person's ways in that still waits.
      */
     async link(
       userId: number,
@@ -238,6 +240,7 @@ export function telegramLinks(sql: Sql) {
         return { outcome: TelegramLinkOutcome.AlreadyLinked, released: [] }
       }
       if (owner && !owner.deleted) return { outcome: TelegramLinkOutcome.Taken, released: [] }
+      await dropEndedSignInReview(sql, userId)
       // An account waiting to be deleted lets its Telegram account go to the one linking it now.
       const released = await sql<{ userId: number; subject: string }[]>`
         DELETE FROM auth_keys
@@ -264,8 +267,8 @@ export function telegramLinks(sql: Sql) {
 
     /**
      * Deletes the person's link codes and the "Link" presses waiting for a Telegram user, so
-     * nothing made before links. Called by a password reset, a password change, and an operator's
-     * Block: one made with a stolen session must not link after the account is recovered or
+     * nothing made before links. Called by a password reset, "Remove all" in the review after it, a
+     * password change, and an operator's Block: one made with a stolen session must not link after the account is recovered or
      * unblocked.
      */
     async dropPending(userId: number): Promise<void> {

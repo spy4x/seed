@@ -886,6 +886,24 @@ export default {
   "GroupBillingPanel.unitYear": "par an",
   "GroupBillingPanel.unitMemberMonth": "par membre et par mois",
   "GroupBillingPanel.unitMemberYear": "par membre et par an",
+  "FoundingPrice.offer": "Tarif fondateur : places restantes, {count} sur {places}.",
+  "FoundingPrice.offerKept": "Conservé tant que vous gardez ce rythme de facturation.",
+  "FoundingPrice.regular": "prix normal",
+  "FoundingPrice.month": "{price} par mois",
+  "FoundingPrice.year": "{price} par an",
+  "FoundingPrice.memberMonth": "{price} par membre et par mois",
+  "FoundingPrice.memberYear": "{price} par membre et par an",
+  "FoundingPrice.keptMonth": "Tarif fondateur, conservé tant que vous payez au mois.",
+  "FoundingPrice.keptYear": "Tarif fondateur, conservé tant que vous payez à l’année.",
+  "FoundingPrice.soldOutTitle": "Plus aucune place fondateur",
+  "FoundingPrice.soldOutText":
+    "La dernière place a été prise avant l’ouverture de votre paiement. {plan} coûte désormais {amount}. Rien ne vous a été débité.",
+  "FoundingPrice.holdFailed": "Nous n’avons pas pu réserver de place. Réessayez.",
+  "FoundingPrice.continueAt": "Continuer à {amount}",
+  "FoundingPrice.periodMonthly": "Vous payez chaque mois. À l’année, c’est {price} par an.",
+  "FoundingPrice.switchWarning": "Changer met fin définitivement à votre tarif fondateur.",
+  "FoundingPrice.cancelWarning": "Si vous vous réabonnez plus tard, vous paierez le prix normal.",
+  "FoundingPrice.renew": "Renouvelez avant le {date} pour garder {amount}.",
   "GroupBillingPanel.wholeGroup": {
     "one": "Pour tout le groupe, jusqu’à {count} membre.",
     "many": "Pour tout le groupe, jusqu’à {count} membres.",
@@ -2089,6 +2107,7 @@ export default {
   "SignInMethods.passkeyName": "Nom de la clé d’accès",
   "SignInMethods.addedUsed": "Ajoutée <added></added> · Dernière utilisation <used></used>",
   "SignInMethods.addedUnused": "Ajoutée <added></added> · Pas encore utilisée",
+  "SignInMethods.addedLinked": "Ajouté <added></added>",
   "SignInMethods.usedHere": "Utilisée sur cet appareil",
   "SignInMethods.linkedAccount": "Compte associé",
   "SignInMethods.onlyPasskey":
@@ -2097,6 +2116,36 @@ export default {
     "C’est votre seule méthode de connexion : vous ne pouvez donc pas la dissocier.",
   "SignInMethods.passkeyNotSaved": "Impossible d’enregistrer la clé d’accès. Réessayez.",
   "SignInMethods.passkeyOnDevice": "Cet appareil possède déjà une clé d’accès pour votre compte.",
+  "SignInReview.notice":
+    "Vous avez réinitialisé votre mot de passe. Les autres méthodes de connexion à votre compte fonctionnent toujours.",
+  "SignInReview.review": "Vérifier",
+  "SignInReview.title": "Autres méthodes de connexion",
+  "SignInReview.intro":
+    "Vous avez réinitialisé votre mot de passe le <date></date>. Tout ce qui figure ici donne encore accès à votre compte sans lui. Si vous avez tout ajouté vous-même, vous pouvez le garder. Sinon, retirez-le.",
+  "SignInReview.someInSecurity": "N’en retirer que certaines dans Sécurité",
+  "SignInReview.removing":
+    "Le retrait déconnecte tous les appareils qui se sont connectés avec un élément de cette liste. Votre mot de passe fonctionne toujours. Pour réutiliser une clé d’accès ou un compte associé, ajoutez-le de nouveau dans votre profil.",
+  "SignInReview.removingCurrent":
+    "Le retrait déconnecte tous les appareils qui se sont connectés avec un élément de cette liste, y compris celui-ci. Reconnectez-vous avec votre mot de passe. Pour réutiliser une clé d’accès ou un compte associé, ajoutez-le de nouveau dans votre profil.",
+  "SignInReview.passkeysToo":
+    "Dans votre gestionnaire de mots de passe, supprimez aussi les clés d’accès que vous avez retirées de votre compte.",
+  "SignInReview.telegramToo":
+    "Tout retirer dissocie aussi votre conversation Telegram, qui reçoit vos notifications et peut agir en votre nom. Pour ne dissocier que la conversation, ouvrez Notifications dans votre profil.",
+  "SignInReview.passwordHint":
+    "Utilisez votre nouveau mot de passe. Il est demandé dans les deux cas, pour que personne d’autre ne puisse décider à votre place.",
+  "SignInReview.removeAll": "Tout retirer",
+  "SignInReview.removeBusy": "Retrait…",
+  "SignInReview.keepAll": "Tout garder",
+  "SignInReview.keepBusy": "Enregistrement…",
+  "SignInReview.failed": "Impossible d’enregistrer votre choix. Réessayez.",
+  "SignInReview.removed": "Méthodes retirées de votre compte",
+  "SignInReview.removedBody":
+    "Les appareils connectés de cette façon ont été déconnectés. Votre mot de passe fonctionne toujours.",
+  "SignInReview.removedHere":
+    "Cet appareil a aussi été déconnecté. Connectez-vous avec votre mot de passe.",
+  "SignInReview.kept": "Rien n’a été retiré",
+  "SignInReview.keptBody":
+    "Vous pouvez retirer une méthode de connexion à tout moment dans votre profil.",
   "SignUpCodeScreen.checkFailed": "Impossible de vérifier le code",
   "SignUpCodeScreen.offline": "Impossible de joindre le serveur. Réessayez.",
   "SignUpCodeScreen.title": "Consultez votre boîte de réception",

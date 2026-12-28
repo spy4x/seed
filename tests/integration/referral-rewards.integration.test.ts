@@ -28,6 +28,7 @@ import {
   DAY_31,
   HOUR,
   HOUR_LATER,
+  lockWaiters,
   PAID_AT,
   payment,
   referral,
@@ -397,6 +398,65 @@ Deno.test("two runs at once credit each side once", async () => {
   })
 })
 
+Deno.test("a run that settles a credit and one about to start it do not block each other", async () => {
+  await withRewards(async ({ sql, stripe, runAt }) => {
+    const { id } = await referral(sql, stripe)
+    await runAt(HOUR_LATER)
+    const { provider } = stripe
+    const chosen = Promise.withResolvers<void>()
+    const read = Promise.withResolvers<void>()
+    const sent = Promise.withResolvers<void>()
+    const answer = Promise.withResolvers<void>()
+    const held = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    // The late run picks the referrer's side while it has no credit yet.
+    const late = runAt(DAY_31, {
+      provider: {
+        ...provider,
+        async readFirstPayment(request) {
+          chosen.resolve()
+          await read.promise
+          return await provider.readFirstPayment!(request)
+        },
+      },
+    })
+    await Promise.race([late, chosen.promise])
+    // The other run starts that credit and waits for the provider.
+    const settling = runAt(DAY_31, {
+      provider: {
+        ...provider,
+        async creditBalance(request) {
+          sent.resolve()
+          await answer.promise
+          return await provider.creditBalance!(request)
+        },
+      },
+    })
+    await Promise.race([settling, sent.promise])
+    // The late run gets the referral first, then the settling one asks for it.
+    const holder = sql.begin(async (tx) => {
+      await tx`SELECT 1 FROM referrals WHERE id = ${id} FOR UPDATE`
+      held.resolve()
+      await release.promise
+    })
+    const runs = Promise.allSettled([late, settling])
+    try {
+      await held.promise
+      read.resolve()
+      await lockWaiters(sql, 1)
+      answer.resolve()
+      await lockWaiters(sql, 2)
+    } finally {
+      for (const step of [read, answer, release]) step.resolve()
+      await holder
+    }
+    expect((await runs).map((run) => run.status === `rejected` ? String(run.reason) : `done`))
+      .toEqual([`done`, `done`])
+    expect(stripe.balances()).toEqual({ "a-friend": 900, "a-referrer": 900 })
+    expect(await statusOf(sql, id)).toEqual(REWARDED)
+  })
+})
+
 Deno.test("a side another run credited, or a referral closed, during the read is not credited", async () => {
   await withRewards(async ({ sql, stripe, runAt }) => {
     const { id } = await referral(sql, stripe)
@@ -439,19 +499,7 @@ Deno.test("a transfer of ownership still committing after the read stops the cre
     const { id, friend } = await referral(sql, stripe)
     const { repository, owner, heir } = await ownerAndHeir(sql, friend)
     let finished = false
-    /** Waits until `count` connections wait for a lock, or the run is over. */
-    const waiting = async (count: number) => {
-      const deadline = Date.now() + 15_000
-      while (!finished) {
-        const rows = await sql`
-          SELECT 1 FROM pg_stat_activity
-          WHERE datname = current_database() AND wait_event_type = 'Lock'
-        `
-        if (rows.length >= count) return
-        if (Date.now() > deadline) throw new Error(`${count} connections never waited for a lock`)
-        await new Promise((resolve) => setTimeout(resolve, 20))
-      }
-    }
+    const waiting = (count: number) => lockWaiters(sql, count, () => finished)
     const held = Promise.withResolvers<void>()
     const release = Promise.withResolvers<void>()
     // The transfer locks the group, then waits for the heir's membership, held here.

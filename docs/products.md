@@ -180,6 +180,14 @@ Make one pull request on a branch of its own.
    If a task fails with "The lockfile is out of date", because the product's dependencies differ
    from Seed's, run `deno install --frozen=false`, commit `deno.lock` and run the check again.
 
+### The daily review
+
+A product that runs [the self-improving review](self-improving.md) starts it from a pipeline or a
+runner that no sync changes. It must start `infra/agents/self-improve.sh`, which holds the agent's
+limits: replace a `claude` command copied from an earlier version of that guide. After a sync that
+changes the guide's "Run it daily" or "Reach GitHub", compare the settings and the rights of the
+GitHub token with it again.
+
 ### Migrations
 
 Seed and the product share a counter. Never rename a migration already on the product's `main`.

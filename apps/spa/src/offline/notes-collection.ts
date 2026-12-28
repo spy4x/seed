@@ -10,6 +10,7 @@ import { TAGS_COLLECTION } from "./tags-collection.ts"
 import { databasePrefix, type NoteEntry, type NotePayload, type NotesCache } from "./notes-cache.ts"
 import { aggregateCollection, aggregateOps } from "./aggregate-collection.ts"
 import { type DeviceCopy, pullOrKeep } from "./device-copy.ts"
+import { whileBusy } from "../state/while-busy.ts"
 
 /**
  * The notes adapter: everything that is the notes' own about being offline-writable (ADR 003,
@@ -144,7 +145,9 @@ export function offlineNotes(
     async fetchPage(groupId, _cursor, deleted, allowCached = true): Promise<NotePage> {
       const layer = current()
       // The deleted notes are read from the server only: the device keeps no copy of them.
-      if (!layer || deleted) return await online.fetchPage(groupId, _cursor, deleted)
+      if (!layer || deleted) {
+        return await whileBusy(() => online.fetchPage(groupId, _cursor, deleted))
+      }
       await pullOrKeep(layer, groupId, allowCached)
       return { notes: await ops.list(layer, groupId), nextCursor: null }
     },

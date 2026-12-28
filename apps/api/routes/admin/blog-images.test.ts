@@ -16,6 +16,8 @@ import {
   testSessionGuards,
 } from "../../_testing/mutation-requests.ts"
 import { apiError } from "../../_testing/api-error.ts"
+import { slowBody } from "../../_testing/slow-bodies.ts"
+import { OpenUploads } from "../../middlewares/open-uploads.ts"
 import { unhandledErrorResponse } from "../../services/error-response.ts"
 import { createAdminRoute } from "./+routes.ts"
 import { type AdminBlogImages, createAdminBlogImageRoutes } from "./blog-images.ts"
@@ -38,6 +40,7 @@ function buildApp(
     fail = null as Error | null,
     demo = false,
     widest = true,
+    uploads = new OpenUploads(),
   } = {},
 ) {
   const calls: unknown[][] = []
@@ -56,7 +59,7 @@ function buildApp(
   const route = createAdminRoute({
     auth: testSessionGuards(),
     mutationGuards: testMutationGuards,
-    modules: [createAdminBlogImageRoutes({ limit: passThrough, images })],
+    modules: [createAdminBlogImageRoutes({ limit: passThrough, uploads, images })],
     isPublicDemoAdmin: demo ? () => Promise.resolve(true) : undefined,
   })
   const app = mountRoute(`/admin`, route, auth)
@@ -66,14 +69,14 @@ function buildApp(
 
 function upload(
   app: ReturnType<typeof buildApp>[`app`],
-  body: Uint8Array,
+  body: BodyInit,
   type: string,
   { id = IMAGE, headers = sameOriginHeaders as Record<string, string> } = {},
 ) {
   return app.request(`${API_URL}/admin/blog/images?id=${id}`, {
     method: `POST`,
     headers: { ...headers, "content-type": type },
-    body: body as Uint8Array<ArrayBuffer>,
+    body,
   })
 }
 
@@ -85,6 +88,22 @@ describe(`operator area: blog image routes`, () => {
     expect(response.status).toBe(201)
     expect(await response.json()).toEqual({ id: IMAGE })
     expect(calls).toEqual([[`add`, IMAGE, `image/png`, PNG.length, ACTOR]])
+  })
+
+  it(`takes one image at a time from an operator`, async () => {
+    const { app } = buildApp()
+    const slow = slowBody(PNG)
+    const pending = upload(app, slow.body, `image/png`)
+    await slow.read
+    expect((await upload(app, PNG, `image/png`)).status).toBe(429)
+    slow.finish()
+    expect((await pending).status).toBe(201)
+  })
+
+  it(`gives up an image still arriving at the upload deadline and takes the next one`, async () => {
+    const { app } = buildApp({ uploads: new OpenUploads(100) })
+    expect((await upload(app, slowBody(PNG, 2000).body, `image/png`)).status).toBe(400)
+    expect((await upload(app, PNG, `image/png`)).status).toBe(201)
   })
 
   it(`answers the same 201 to the same id again, leaving the repeat to the service`, async () => {
@@ -100,7 +119,7 @@ describe(`operator area: blog image routes`, () => {
   for (const [type, bytes] of [[`image/gif`, GIF], [`image/svg+xml`, PNG], [`text/html`, PNG]]) {
     it(`answers 415 PHOTO_TYPE to ${type} and stores nothing`, async () => {
       const { app, calls } = buildApp()
-      const response = await upload(app, bytes as Uint8Array, type as string)
+      const response = await upload(app, bytes as BodyInit, type as string)
 
       expect(response.status).toBe(415)
       expect((await apiError(response)).reason).toBe(`PHOTO_TYPE`)

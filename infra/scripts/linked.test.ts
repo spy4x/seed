@@ -14,10 +14,15 @@ const CONFIG = `{
 `
 const ROOT = `ts-libs-${SHA}/`
 
-function archive(version = `1.2.3`, extra = `docs/info.md`, name = `@spy4x/platform`) {
+function archive(
+  version = `1.2.3`,
+  extra = `docs/info.md`,
+  name = `@spy4x/platform`,
+  member = `./demo`,
+) {
   return zipSync({
     [ROOT + `deno.jsonc`]: strToU8(
-      `{"workspace":["./platform","./demo"],"imports":{"fflate":"npm:fflate@0.8.2","extra":"jsr:@std/jsonc@1.0.3"}}`,
+      `{"workspace":["./platform","${member}"],"imports":{"fflate":"npm:fflate@0.8.2","extra":"jsr:@std/jsonc@1.0.3"}}`,
     ),
     [ROOT + `platform/deno.json`]: strToU8(JSON.stringify({
       name,
@@ -29,6 +34,16 @@ function archive(version = `1.2.3`, extra = `docs/info.md`, name = `@spy4x/platf
     [ROOT + `demo/deno.json`]: strToU8(`{}`),
     [ROOT + extra]: strToU8(`bad`),
   })
+}
+
+/** An archive whose first entry claims to unpack to just over the 128 MiB limit. */
+function oversized() {
+  const bytes = archive()
+  const view = new DataView(bytes.buffer)
+  let entry = 0
+  while (view.getUint32(entry, true) !== 0x02014b50) entry++ // The zip index's first record.
+  view.setUint32(entry + 24, 128 * 1024 * 1024 + 1, true) // Its unpacked size.
+  return bytes
 }
 
 async function fixture(test: (dir: string) => Promise<void>) {
@@ -90,35 +105,54 @@ function runInstall(dir: string, preload: string) {
   }).output()
 }
 
-Deno.test(`only invalid links and pins exit with 65, and failed downloads leave no checkout`, () =>
+Deno.test(`rejected links, pins and archives exit with 65, and no failure leaves a checkout`, () =>
   fixture(async (dir) => {
+    // The library server's reply: an archive, an HTTP status, or no answer in time.
     await Deno.writeTextFile(
       `${dir}/download.js`,
-      `globalThis.fetch = () => {
+      `globalThis.fetch = async () => {
         console.log("download")
-        const bytes = Deno.readFileSync("library.zip")
-        return bytes.length ? new Response(bytes) : new Response(null, {status: 503})
+        const status = Number(Deno.readTextFileSync("status"))
+        if (!status) throw new DOMException("Signal timed out.", "TimeoutError")
+        return new Response(status === 200 ? Deno.readFileSync("library.zip") : null, { status })
       }`,
     )
     const line = `ts-libs ${SHA}`
     const config = CONFIG.replace(`{`, `{"links":["./vendor/ts-libs"],`)
+    const member = archive(undefined, undefined, undefined, `../demo`)
     for (
-      const [text, app, bytes, message, code] of [
+      const [text, app, reply, message, code] of [
         [`ts-libs bad`, config, undefined, /40-character hexadecimal commit/, 65],
         [`${line}\n${line}`, config, undefined, /Duplicate library/, 65],
         [line, CONFIG, undefined, /links match linked.txt/, 65],
         [line, config, archive(`1.0.0`), /1.0.0.*1.2.3/, 65],
         [line, config, archive(undefined, undefined, `@spy4x/other`), /No linked package/, 65],
-        [line, config, new Uint8Array(), /HTTP 503/, 1],
+        [
+          line,
+          config,
+          archive(undefined, `../outside`),
+          /Unsafe library archive path: .*outside/,
+          65,
+        ],
+        [line, config, oversized(), /Library archive is too large/, 65],
+        [line, config, member, /Invalid archive workspace member: ..\/demo/, 65],
+        [line, config, 404, /Cannot fetch .*a{40} \(HTTP 404\)/, 65],
+        [line, config, 429, /HTTP 429/, 1],
+        [line, config, 503, /HTTP 503/, 1],
+        [line, config, 0, /timed out/, 1],
+        [line, config, archive().slice(0, 200), /invalid zip data/, 1],
       ] as const
     ) {
       await Deno.writeTextFile(`${dir}/linked.txt`, text)
       await Deno.writeTextFile(`${dir}/deno.jsonc`, app)
-      if (bytes) await Deno.writeFile(`${dir}/library.zip`, bytes)
+      await Deno.writeTextFile(`${dir}/status`, `${typeof reply === `number` ? reply : 200}`)
+      if (typeof reply === `object`) await Deno.writeFile(`${dir}/library.zip`, reply)
       const result = await runInstall(dir, `download.js`)
       expect(new TextDecoder().decode(result.stderr)).toMatch(message)
-      expect(result.code).toBe(code)
-      expect(new TextDecoder().decode(result.stdout)).toBe(bytes ? `download\n` : ``)
+      expect([message, result.code]).toEqual([message, code])
+      expect(new TextDecoder().decode(result.stdout)).toBe(
+        reply === undefined ? `` : `download\n`,
+      )
       expect([...Deno.readDirSync(`${dir}/vendor`)]).toEqual([])
     }
   }))

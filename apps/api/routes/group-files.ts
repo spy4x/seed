@@ -15,8 +15,11 @@ import {
 } from "@domain/groups"
 import { JSON_BODY_WRONG_TYPE, readJsonBody } from "@spy4x/server/http/bounded-body"
 import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
+import { GuestRefusalError } from "@domain/identity"
 import { actorFromAuth } from "../cqrs/actor.ts"
+import { assertSecondFactorSatisfied } from "../cqrs/session-gate.ts"
 import type { APIContext } from "../_types.ts"
+import type { OpenUploads } from "../middlewares/open-uploads.ts"
 import { groupErrorResponse, GroupFeatureError } from "../features/groups/errors.ts"
 import { exportFileResponse } from "../features/groups/export-response.ts"
 import type { GroupFileRateLimits } from "../features/groups/file-rate-limits.ts"
@@ -29,6 +32,8 @@ export interface GroupFilesRouteDependencies {
   check(query: GroupImportCheckQuery): Promise<GroupImportSummary>
   importGroup(command: GroupImportCommand): Promise<GroupImportResult>
   rateLimits: GroupFileRateLimits
+  uploads: OpenUploads
+  isGuest(userId: number): Promise<boolean>
   /** See `GroupsRouteDependencies.expectedOrigin`. */
   expectedOrigin?: string
 }
@@ -55,6 +60,11 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
         new GroupFeatureError("REQUEST_ORIGIN_INVALID", "Mutation origin check failed"),
       ),
   })
+  const { uploads } = dependencies
+  const refuseGuest: MiddlewareHandler<APIContext> = async (c, next) => {
+    if (await dependencies.isGuest(c.get("auth")!.user.id)) throw new GuestRefusalError("upload")
+    await next()
+  }
   return new Hono<APIContext>()
     .onError((error, c) => groupErrorResponse(c, error))
     // Each route names the session check itself: this app shares `/api/groups` with the groups
@@ -87,9 +97,12 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
       "/import/check",
       requireAuthentication,
       requireSameOrigin,
+      requireSecondFactor,
+      // Before the budget, so a file refused for another in progress does not spend it.
+      uploads.limit,
       dependencies.rateLimits.checkByUser,
       async (c) => {
-        const file = await readFile(c, GROUP_IMPORT_MAX_BYTES)
+        const file = await readFile(c, GROUP_IMPORT_MAX_BYTES, uploads.deadlineMs)
         return c.json(
           await dependencies.check(
             new GroupImportCheckQuery({ actor: actorFromAuth(c.get("auth")!), file }),
@@ -101,10 +114,17 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
       "/import",
       requireAuthentication,
       requireSameOrigin,
+      requireSecondFactor,
+      refuseGuest,
+      uploads.limit,
       dependencies.rateLimits.importByUser,
       async (c) => {
         const { name, file } = parseGroupImportBody(
-          await readFile(c, GROUP_IMPORT_MAX_BYTES + IMPORT_BODY_EXTRA_BYTES),
+          await readFile(
+            c,
+            GROUP_IMPORT_MAX_BYTES + IMPORT_BODY_EXTRA_BYTES,
+            uploads.deadlineMs,
+          ),
         )
         const result = await dependencies.importGroup(
           new GroupImportCommand({
@@ -125,11 +145,16 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
  * not JSON the "not an export" problem, so the page words them as it words a bad file. A body not
  * declared as JSON is `INVALID_REQUEST`, which only a client other than the app sends.
  */
-async function readFile(c: Context<APIContext>, maxBytes: number): Promise<unknown> {
+async function readFile(
+  c: Context<APIContext>,
+  maxBytes: number,
+  deadlineMs: number,
+): Promise<unknown> {
   let refused: Error | undefined
   try {
     return await readJsonBody(c, {
       maxBytes,
+      deadlineMs,
       requireJsonContentType: true,
       toError: ({ status }) =>
         refused = status === 413
@@ -157,6 +182,12 @@ const requireAppPage: MiddlewareHandler<APIContext> = async (c, next) => {
     )
   }
   return await next()
+}
+
+/** The buses' session check, asked here too so that the file of a session it refuses is not read. */
+const requireSecondFactor: MiddlewareHandler<APIContext> = async (c, next) => {
+  assertSecondFactorSatisfied(actorFromAuth(c.get("auth")!))
+  await next()
 }
 
 const requireAuthentication: MiddlewareHandler<APIContext> = async (c, next) => {

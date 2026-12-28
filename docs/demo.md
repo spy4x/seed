@@ -163,6 +163,9 @@ updates the demo in the same PR:
   `oauth_client_id`) are wiped every night. The seed writes neither, because only a visitor can
   authorize an assistant. App credentials (`app_credentials`) are wiped too, and the seed writes
   none: a secret is shown once, so seeded ones could connect nothing.
+- **The sign-in review** (`users.sign_in_review_since`, set by a password reset until the person
+  reviews their other ways in) goes with the users. The seed writes none, because no seeded person
+  reset a password.
 - **Replaced subscriptions** (`billing_replaced_subscriptions`) are wiped with their holders.
   The seed gives nobody a previous subscription.
 - **Founding places** (`billing_founding_places`) are wiped like the rest, and the seed writes

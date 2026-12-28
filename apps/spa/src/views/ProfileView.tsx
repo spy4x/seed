@@ -27,6 +27,7 @@ import {
 } from "../state/auth.ts"
 import { sessionState } from "../state/session.ts"
 import { emailStore } from "../state/email.ts"
+import { signInReviewStore } from "../state/sign-in-review.ts"
 import { profileStore } from "../state/profile.ts"
 import { toasts } from "../state/toasts.ts"
 import {
@@ -129,12 +130,15 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const [picture] = useState(() => createPictureStore(pictureCalls))
   const [telegram] = useState(() =>
     createTelegramStore(telegramHttp, {
-      onLinked: () =>
+      onLinked: () => {
+        // A review of the ways in that still waits lists the chat too.
+        void signInReviewStore.refresh()
         toasts.success({
           title: t.t(`ProfileView.telegramLinked`),
           body: t.t(`ProfileView.telegramLinkedBody`),
           dataE2E: `telegram-linked`,
-        }),
+        })
+      },
     })
   )
   const [weeklyDigest] = useState(() => createWeeklyDigestStore(weeklyDigestCalls))
@@ -193,7 +197,8 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     if (filesOn()) void dataExport.load()
     void telegram.load()
     void weeklyDigest.load()
-  }, [session.user?.id, session.isMfaRequired])
+    // Answering the review above the page may remove methods and sign devices out.
+  }, [session.user?.id, session.isMfaRequired, signInReviewStore.review.value === null])
 
   // While the file is prepared: the inbox notice the worker writes moves the bell's count, which
   // reads the export again; a slow read every half minute covers a page without its socket.
@@ -228,6 +233,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     if (result === `failed`) return
     // The devices that signed in with it were signed out.
     void loadDevices()
+    void signInReviewStore.refresh()
     toasts.success({
       title: method
         ? t.t(`ProfileView.unlinked`, { method: signInMethodName(t, method.kind) })
@@ -616,7 +622,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         pending: telegram.pending.value,
         onLink: () => void telegram.link(),
         onCloseCode: telegram.closeCode,
-        onUnlink: () => void telegram.unlink(),
+        onUnlink: () => void telegram.unlink().then(() => signInReviewStore.refresh()),
       }}
       accountDeletion={deletion.accountDeletion}
       navigate={navigate}

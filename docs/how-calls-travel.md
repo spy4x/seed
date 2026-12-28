@@ -72,6 +72,11 @@ that replaces this browser's earlier session of another person. Account deletion
 step that gives this device a new session of the same person (a password change, an address move,
 signing in again over its own session) moves its subscription to it.
 
+A person has at most 20 devices with notifications: one more replaces the device that registered
+longest ago. Twenty new ones may be added in an hour; past that `POST /api/push` and
+`push.register` answer 429 `rate_limited` and send no push. A device that registers again counts
+towards neither. Both limits are in `libs/server/push/push-token-store.ts`.
+
 ## How a group call travels
 
 1. `apps/spa/src/realtime/index.ts` opens `/api/ws`, which Traefik sends to the API's socket port

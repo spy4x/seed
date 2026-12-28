@@ -264,6 +264,18 @@ export default {
   "HomeWho.issues": "Issues no GitHub",
   "HomeFaq.eyebrow": "Perguntas",
   "HomeFaq.title": "Antes de começar",
+  "Founding.month": "{price} por mês",
+  "Founding.year": "{price} por ano",
+  "Founding.memberMonth": "{price} por membro por mês",
+  "Founding.memberYear": "{price} por membro por ano",
+  "Founding.either": "{month} ou {year}",
+  "Founding.orYear": "ou {price}",
+  "Founding.regular": "preço normal",
+  "Founding.offer": "Preço de fundador: restam {count} de {places} vagas.",
+  "Founding.kept": "Mantenha este preço enquanto continuar assinando no mesmo período de cobrança",
+  "Founding.faqQuestion": "O que é o preço de fundador?",
+  "Founding.faqAnswer":
+    "Os primeiros {places} grupos pagantes pagam {price}, em vez de {regular}. Eles mantêm esse preço enquanto continuarem assinando. Ele acaba de vez se a assinatura terminar ou se trocarem entre mensal e anual. O número de vagas restantes é o real. Um pagamento aberto reserva uma vaga por {minutes} minutos, então o número pode voltar a subir.",
   "Pricing.title": "Preço do Seed: um starter kit de SaaS gratuito, com licença MIT",
   "Pricing.description":
     "O Seed é gratuito sob a licença MIT, sem plano pago. Para rodar, você paga um servidor Linux pelo preço do seu provedor, mais os serviços que ativar.",

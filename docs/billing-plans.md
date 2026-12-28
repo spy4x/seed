@@ -122,7 +122,7 @@ no seat; accepting it does.
   count. That catches a sync the outbox gave up on, and a count that moved without a group change,
   such as a deleted account.
 
-**The owner confirms the price.** In a group billed per member, the invitation form shows what one
+**The inviter confirms the price.** In a group billed per member, the invitation form shows what one
 more member adds to the bill, with a box to accept it. A create without `acceptSeatPrice: true` is
 refused with `SEAT_PRICE_NOT_ACCEPTED`, so the rule holds without JavaScript too. Only the owner and
 admins create invitations, so nobody else learns about the bill.

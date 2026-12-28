@@ -266,6 +266,17 @@ it(`saves unsaved changes before publishing, and always names the list, null for
   expect(state.dialog.value.dialog).toBe(null)
 })
 
+it(`publishes now to the chosen list and says the newsletter email is on its way`, async () => {
+  const { state, calls, toasts } = build()
+  await state.openPost(ID)
+  state.openDialog(`publish`)
+  await state.publish({ at: null, list: `news` })
+  expect(calls.at(-1)).toBe(
+    `POST /api/admin/blog/posts/${ID}/publish {"version":1,"newsletterList":"news"}`,
+  )
+  expect(toasts.list.value.at(-1)?.body).toBe(`Published. The newsletter email is on its way.`)
+})
+
 it(`publishes with the chosen list and time, and says when it goes live`, async () => {
   const scheduled = {
     ...post,
@@ -492,6 +503,16 @@ it(`History reads the list and the newest version, and reads a version picked ag
   ])
 })
 
+it(`closing History ignores a late list without requesting the newest version`, async () => {
+  const { state, calls } = build(historyAnswer())
+  await state.openPost(ID)
+  state.openDialog(`history`)
+  state.closeDialog()
+  await settle()
+  expect(state.history.value.revisions).toBeNull()
+  expect(calls.slice(1)).toEqual([`GET /api/admin/blog/posts/${ID}/revisions`])
+})
+
 it(`History drops a version's answer that comes after another version was picked`, async () => {
   let answerOlder: (value: AdminApiResult<unknown>) => void = () => {}
   const { state } = build((path, init) =>
@@ -530,9 +551,13 @@ it(`History says why its list failed, and Try again reads it again`, async () =>
 it(`restoring a version puts its fields in the editor unsaved, closes History and says to save`, async () => {
   const { state, calls, toasts } = build(historyAnswer())
   await state.openPost(ID)
+  state.edit({ ...state.editor.value.value, title: `` })
+  await state.save()
+  expect(state.editor.value.errors.title).toBe(`AdminBlogEditor.addTitle`)
   state.openDialog(`history`)
   await settle()
   state.restoreRevision(HISTORY[1])
+  expect(state.editor.value.errors).toEqual({})
   expect(state.editor.value.value).toMatchObject({
     slug: `hello-first`,
     title: `Hello, first`,

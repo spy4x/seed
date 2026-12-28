@@ -5,6 +5,7 @@ import { inspectRoutes } from "hono/dev"
 import { CATALOG_DEFAULT_SETTINGS } from "@domain/catalog"
 import { NOTES_ON } from "@server/notes/setup.ts"
 import type { APIContext } from "../../_types.ts"
+import { OpenUploads } from "../../middlewares/open-uploads.ts"
 import { createViewAsRoutes } from "../view-as.ts"
 import type { AdminModuleContext } from "./module.ts"
 import { type AdminAreaDependencies, mountAdminArea } from "./mount.ts"
@@ -72,6 +73,7 @@ const pass: MiddlewareHandler = (_c, next) => next()
 function adminArea() {
   const context = {
     limit: pass,
+    uploads: new OpenUploads(),
     thumbnailLimit: pass,
     catalog: { on: true, settings: CATALOG_DEFAULT_SETTINGS },
     notes: NOTES_ON,
