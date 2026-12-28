@@ -429,7 +429,7 @@ Deno.test("a sample group write that fails halfway leaves nothing, and the next 
   await withSchema(async (sql) => {
     await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
     const userId = await signUpVisitor(sql, "visitor@example.net")
-    const broken = { put: () => Promise.reject(new Error("storage is down")) }
+    const broken = { ...fakeFiles(), put: () => Promise.reject(new Error("storage is down")) }
 
     await expect(seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), broken))
       .rejects.toThrow("storage is down")
