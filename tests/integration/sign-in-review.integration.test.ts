@@ -8,7 +8,6 @@ import {
   type SignInReview,
   type User,
 } from "@domain/identity"
-import type { OAuthFlowKv } from "@spy4x/server/auth/oauth"
 import type { RowCache } from "@spy4x/server/db"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
@@ -27,6 +26,7 @@ import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards
 import type { APIContext } from "../../apps/api/_types.ts"
 import { issuePasswordReset } from "../../libs/server/auth/password-reset.ts"
 import { memoryAppHandOff } from "./app-hand-off.ts"
+import { memoryFlowKv } from "./memory-flow-kv.ts"
 import { notified, subscribeNewest } from "./push-rows.ts"
 import { SoftPasskey } from "./soft-authenticator.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
@@ -69,19 +69,6 @@ async function withDatabase(body: (sql: postgres.Sql) => Promise<void>): Promise
   }
 }
 
-/** A KV whose `take` returns and deletes in one step. */
-function memoryKv(): OAuthFlowKv {
-  const values = new Map<string, string>()
-  return {
-    set: (key, value) => (values.set(key, value), Promise.resolve()),
-    take: (key) => {
-      const value = values.get(key) ?? null
-      values.delete(key)
-      return Promise.resolve(value)
-    },
-  }
-}
-
 const pass = (_c: unknown, next: () => Promise<void>) => next()
 
 /** The real routes and sign-in over `sql`, with the providers named in `on`. */
@@ -112,7 +99,7 @@ function buildApp(sql: postgres.Sql, on: (`google` | `github`)[] = [`google`, `g
     },
     passkeys: {
       rp: { id: new URL(ORIGIN).hostname, name: `Example`, origins: [ORIGIN] },
-      kv: memoryKv(),
+      kv: memoryFlowKv(),
       log: () => {},
     },
   })
