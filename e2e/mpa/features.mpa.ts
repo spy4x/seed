@@ -139,6 +139,16 @@ test.describe(`without JavaScript`, () => {
   })
 })
 
+test("the deploy diagram wraps its services onto multiple rows at 390 px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/features/deploy")
+  const services = page.getByRole("list", { name: "Services on the server" })
+  const rows = await services.getByRole("listitem").evaluateAll((items) =>
+    new Set(items.map((item) => item.getBoundingClientRect().top)).size
+  )
+  expect(rows).toBeGreaterThan(1)
+})
+
 // The count comes from the Vite build (`vite.config.ts`), which unit tests never run.
 test(`the Quality section counts at least one browser test suite in the built site`, async ({ page }) => {
   await page.goto(`/features`)
