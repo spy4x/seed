@@ -853,6 +853,26 @@ export default {
   "GroupBillingPanel.unitYear": "por ano",
   "GroupBillingPanel.unitMemberMonth": "por membro por mês",
   "GroupBillingPanel.unitMemberYear": "por membro por ano",
+  "FoundingPrice.offer": "Preço de fundador: restam {count} de {places} vagas.",
+  "FoundingPrice.offerKept": "Mantido enquanto você continuar neste período de cobrança.",
+  "FoundingPrice.regular": "preço normal",
+  "FoundingPrice.month": "{price} por mês",
+  "FoundingPrice.year": "{price} por ano",
+  "FoundingPrice.memberMonth": "{price} por membro por mês",
+  "FoundingPrice.memberYear": "{price} por membro por ano",
+  "FoundingPrice.keptMonth":
+    "Preço de fundador, mantido enquanto você continuar no pagamento mensal.",
+  "FoundingPrice.keptYear":
+    "Preço de fundador, mantido enquanto você continuar no pagamento anual.",
+  "FoundingPrice.soldOutTitle": "Não há mais vagas de fundador",
+  "FoundingPrice.soldOutText":
+    "A última vaga foi preenchida antes de o seu pagamento abrir. O {plan} agora custa {amount}. Nada foi cobrado.",
+  "FoundingPrice.holdFailed": "Não foi possível reservar uma vaga. Tente de novo.",
+  "FoundingPrice.continueAt": "Continuar por {amount}",
+  "FoundingPrice.periodMonthly": "Você paga por mês. O plano anual custa {price} por ano.",
+  "FoundingPrice.switchWarning": "A troca encerra seu preço de fundador para sempre.",
+  "FoundingPrice.cancelWarning": "Se você assinar de novo depois, pagará o preço normal.",
+  "FoundingPrice.renew": "Renove antes de {date} para manter {amount}.",
   "GroupBillingPanel.wholeGroup": {
     "one": "Para o grupo todo, até {count} membro.",
     "many": "Para o grupo todo, até {count} de membros.",

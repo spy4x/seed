@@ -9,8 +9,7 @@ import { Field } from "@spy4x/preact-ui/field"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { SegmentedControl } from "@spy4x/preact-ui/segmented-control"
-import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
-import { formatMoney } from "@spy4x/platform/universal/money-core"
+import { SettingGroup } from "@spy4x/preact-ui/setting-row"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { useFormat } from "@spy4x/preact-ui/format"
@@ -38,6 +37,12 @@ import {
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
 import { OwnedPlanText, PlanConfirming, type PlanOfferActions, PlanOffers } from "./plan-offer.tsx"
+import { FoundingMemberPrice, PriceLine, SoldOutNotice, usePricePhrase } from "./founding-price.tsx"
+import { PortalRows } from "./portal-rows.tsx"
+import { day, price } from "./money.ts"
+import { useSelling } from "./selling.ts"
+
+const BAR = `animate-pulse rounded bg-track motion-reduce:animate-none`
 
 /**
  * The paid plan the tab offers: `plan` when a test passes one, else the first paid group plan of
@@ -61,16 +66,6 @@ export function planName(
   return planId === FREE_PLAN_ID
     ? t.t(`GroupBillingPanel.planFree`)
     : findPlan(planId, plans)?.name ?? planId
-}
-
-/** A price as the tab writes it: a whole amount without its zero cents ("€4"), any other with them. */
-export function price(amount: number, currency: string, locale: string): string {
-  return formatMoney(amount, currency, locale, { trailingZeroDisplay: `stripIfInteger` })
-}
-
-/** A billing date as the person's format writes it: in UTC, the same on the server and here. */
-function day(format: Formatters, date: Date): string {
-  return format.utc().date(date, `long`)
 }
 
 /**
@@ -180,8 +175,15 @@ export interface GroupBillingPanelProps extends PlanOfferActions {
   period?: BillingPeriod
   /** The owner picked another period: the view keeps it, in the address too. */
   onPeriod?: (period: BillingPeriod) => void
-  /** Opens the provider's checkout for the paid plan, billed for the chosen period. */
-  onCheckout?: (planId: string, period: BillingPeriod) => void
+  /**
+   * Opens the provider's checkout for the paid plan, billed for the chosen period. `founding` says
+   * the founding price was on screen, so a checkout without a place is refused.
+   */
+  onCheckout?: (planId: string, period: BillingPeriod, founding: boolean) => void
+  /** `billing` is only a copy saved on the device: a founding price in it may be gone. */
+  stale?: boolean
+  /** The last checkout was refused for want of a founding place; a new value on each refusal. */
+  soldOut?: number
   /** Opens the provider's portal: the card, the invoices, cancelling and renewing. */
   onPortal?: () => void
 }
@@ -252,7 +254,17 @@ export function GroupBillingPanel(props: GroupBillingPanelProps): JSX.Element {
                 {t.t(`GroupBillingPanel.joinInstead`)}
               </p>
             )}
-            {billing.canManage && <PortalRows {...props} billing={billing} />}
+            {billing.canManage && (
+              <PortalRows
+                billing={billing}
+                paid={offeredPlan(props)}
+                // A gift leaves the subscription as it is: its owner may still cancel what they pay.
+                trial={subscriptionState(billing) === BillingState.TRIAL}
+                renews={[BillingState.TRIAL, BillingState.PRO].includes(subscriptionState(billing))}
+                pending={props.pending}
+                onPortal={props.onPortal}
+              />
+            )}
             <div ref={message} tabIndex={-1} data-e2e="billing-error">
               <ErrorState message={billing ? error : null} />
             </div>
@@ -284,12 +296,25 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
   const pro = paid.name
   const name = billing.planId === paid.id ? pro : planName(t, billing.planId, props.plans)
   const money = (amount: number) => price(amount, paid.currency, format.locale)
+  const selling = useSelling()
+  const phrase = usePricePhrase(paid)
+  /** The plan has a founding rate this buyer could be offered. */
+  const sellsFounding = selling && owner && state === BillingState.FREE &&
+    paid.founding !== undefined
+  /** Only a saved copy says what is on sale, so no price is shown or bought until the server does. */
+  const holding = sellsFounding && props.stale === true
+  const founding = sellsFounding && !holding ? billing.foundingOffer : null
+  /** The group subscribes on the founding rate. */
+  const kept = owner && billing.founding && billing.planId === paid.id &&
+    paid.founding !== undefined && (
+    <FoundingMemberPrice plan={paid} period={billing.period ?? BillingPeriod.Monthly} />
+  )
   const seats = billing.seatPrice
   /** The subscription bills yearly: its sentences say "a year". */
   const billedYearly = billing.period === BillingPeriod.Yearly
   /** A flat plan bills its own price whatever the member count, so it has no seat price. */
   const flatAmount = !paid.perSeat && billing.planId === paid.id
-    ? priceOf(paid, billedYearly ? BillingPeriod.Yearly : BillingPeriod.Monthly)
+    ? priceOf(paid, billedYearly ? BillingPeriod.Yearly : BillingPeriod.Monthly, billing.founding)
     : null
   const total = seats
     ? price(seats.amount * seats.seats, seats.currency, format.locale)
@@ -349,8 +374,9 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     // group that holds the trial gets it again: its checkout claims the same trial.
     const trialUsed = (trial?.used ?? false) && trial?.groupId !== groupId
     const withTrial = paid.trialDays > 0 && !trialUsed && !billing.hasCustomer
-    const price = priceOf(paid, chosen) ?? paid.amount
-    const saving = yearlySavingOf(paid)
+    const price = priceOf(paid, chosen, !!founding) ?? paid.amount
+    const saving = yearlySavingOf(paid, !!founding)
+    const yearlyAmount = priceOf(paid, BillingPeriod.Yearly, !!founding)
     const savingText = yearly && saving > 0 && (
       <>
         {" "}
@@ -361,12 +387,12 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     )
     // Monthly chosen: one quiet line says what the year would cost, so the cheaper option is seen.
     // A saving means the plan sells yearly; the null check only narrows the type.
-    const offer = !yearly && saving > 0 && paid.yearlyAmount !== null && (
+    const offer = !yearly && saving > 0 && yearlyAmount !== null && (
       <span class="block text-muted" data-e2e="billing-yearly-offer">
         {t.t(
           paid.perSeat ? `GroupBillingPanel.yearlyOfferMember` : `GroupBillingPanel.yearlyOffer`,
           {
-            price: money(paid.yearlyAmount),
+            price: money(yearlyAmount),
             amount: money(saving),
           },
         )}
@@ -384,24 +410,43 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     const unit = paid.perSeat
       ? (yearly ? `GroupBillingPanel.unitMemberYear` : `GroupBillingPanel.unitMemberMonth`)
       : (yearly ? `GroupBillingPanel.unitYear` : `GroupBillingPanel.unitMonth`)
-    const prices = start
+    const prices = holding
+      ? (
+        // As tall as the price block, so the button does not move when the answer lands.
+        <div
+          role="status"
+          aria-label={t.t(`GroupBillingPanel.loading`)}
+          data-e2e="billing-price-loading"
+          class="flex flex-col gap-1"
+        >
+          <div class={`h-9 w-32 ${BAR}`} />
+          {["w-64", "w-48", "w-72", "w-56"].map((width) => (
+            <div key={width} class={`h-4 max-w-full ${width} ${BAR}`} />
+          ))}
+        </div>
+      )
+      : start || founding
       ? (
         // The start state's first question is "how much": the price is the largest thing on it.
         <div aria-live={sellsYearly ? "polite" : undefined} data-e2e="billing-price">
-          <p class="flex flex-wrap items-baseline gap-x-2">
-            <span
-              class="text-2xl font-semibold tabular-nums text-foreground"
-              data-e2e="billing-amount"
-            >
-              {money(price)}
-            </span>
-            <span>{t.t(unit)}</span>
-          </p>
+          <PriceLine
+            amount={money(price)}
+            unit={t.t(unit)}
+            regular={founding ? money(priceOf(paid, chosen)!) : undefined}
+          />
           <p>
             {paid.perSeat ? forGroup : whole}
             {savingText}
             {offer}
           </p>
+          {founding && (
+            <p data-e2e="billing-founding">
+              {t.t(`FoundingPrice.offer`, {
+                count: founding.remaining,
+                places: founding.places,
+              })} {t.t(`FoundingPrice.offerKept`)}
+            </p>
+          )}
         </div>
       )
       : (
@@ -449,12 +494,15 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
         busy={pending}
         busyLabel={t.t(`GroupBillingPanel.opening`)}
         data-e2e="billing-checkout"
+        disabled={holding}
         onClick={() => {
-          if (!pending) onCheckout?.(paid.id, chosen)
+          if (!pending) onCheckout?.(paid.id, chosen, !!founding)
         }}
       >
         {withTrial
           ? t.t(`GroupBillingPanel.startTrial`, { count: paid.trialDays })
+          : props.soldOut !== undefined && sellsFounding && !holding && !founding
+          ? t.t(`FoundingPrice.continueAt`, { amount: phrase(chosen) })
           : paidOnly
           ? t.t(
             yearly
@@ -469,7 +517,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     )
     // What a yearly checkout takes and renews at, the amount named twice; a per-member plan whose
     // members are not read yet has no total to name.
-    const yearTotal = !yearly
+    const yearTotal = !yearly || holding
       ? null
       : !paid.perSeat
       ? price
@@ -537,6 +585,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           : null}
       </p>
     )
+    if (kept) body = <>{body}{kept}</>
   } else if (state === BillingState.PRO) {
     body = seats
       ? (
@@ -556,6 +605,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           })}
         </p>
       )
+    if (kept) body = <div data-e2e="billing-seats">{paid.perSeat && body}{kept}</div>
   } else if (state === BillingState.ENDING) {
     body = (
       <p data-e2e="billing-ending">
@@ -570,6 +620,19 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           )}
       </p>
     )
+    if (kept && periodEnd) {
+      body = (
+        <>
+          {body}
+          <p data-e2e="billing-founding-renew">
+            {t.t(`FoundingPrice.renew`, {
+              date: periodEnd,
+              amount: phrase(billing.period ?? BillingPeriod.Monthly, true),
+            })}
+          </p>
+        </>
+      )
+    }
     action = (
       <Button
         class="min-h-11 w-full sm:min-h-9 sm:w-auto"
@@ -610,6 +673,9 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
             <span class="font-normal text-muted" data-e2e="billing-status">· {status}</span>
           )}
         </h3>
+        {props.soldOut !== undefined && sellsFounding && (
+          <SoldOutNotice id={props.soldOut} plan={paid} period={chosen} offered={!!founding} />
+        )}
         {body && <div class="text-sm text-muted">{body}</div>}
         {confirming && state === BillingState.FREE && (
           <p role="status" class="text-sm text-muted" data-e2e="billing-confirming">
@@ -622,102 +688,6 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     </Card>
   )
   return card
-}
-
-/**
- * The owner's ways into the provider's portal, one row each: the card, the invoices, and cancelling
- * while a trial or a paid plan still renews. A free group with past invoices keeps the invoices row; a group the
- * provider knows nothing of has none.
- */
-function PortalRows(props: GroupBillingPanelProps & { billing: GroupBilling }): JSX.Element | null {
-  const { billing, pending = false, onPortal } = props
-  if (!billing.subscribed && !billing.hasCustomer) return null
-  // A gift leaves the subscription as it is: its owner may still cancel what they pay for.
-  const state = subscriptionState(billing)
-  const t = useAppText()
-  const format = useFormat()
-  const paid = offeredPlan(props)
-  const pro = paid.name
-  const trialEnd = billing.trialEnd ?? billing.currentPeriodEnd
-  const renews = state === BillingState.TRIAL || state === BillingState.PRO
-  // The period row: the other period is one portal visit away, for a plan sold for both.
-  const other = renews && !billing.owned && billing.period !== null && paid.yearlyAmount !== null
-    ? (billing.period === BillingPeriod.Yearly ? BillingPeriod.Monthly : BillingPeriod.Yearly)
-    : null
-  const seatCount = paid.perSeat ? billing.seatPrice?.seats ?? 1 : 1
-  const money = (amount: number) => price(amount * seatCount, paid.currency, format.locale)
-  const portal = (label: string, dataE2E: string) => (
-    <Button
-      variant="outline"
-      size="sm"
-      class="min-h-11 sm:min-h-9"
-      busy={pending}
-      data-e2e={dataE2E}
-      onClick={() => {
-        if (!pending) onPortal?.()
-      }}
-    >
-      {label} <span class="sr-only">{t.t(`GroupBillingPanel.opensStripe`)}</span>
-      <IconArrowUpRight class="size-4" aria-hidden="true" />
-    </Button>
-  )
-  return (
-    <SettingList>
-      {billing.subscribed && !(billing.owned && billing.cancelAtPeriodEnd) && (
-        <SettingRow
-          label={t.t(`GroupBillingPanel.paymentMethod`)}
-          value={t.t(`GroupBillingPanel.paymentMethodText`)}
-          action={portal(t.t(`GroupBillingPanel.changeCard`), "billing-portal-card")}
-          dataE2E="billing-row-card"
-        />
-      )}
-      {other !== null && (
-        <SettingRow
-          label={t.t(`GroupBillingPanel.periodTitle`)}
-          value={
-            <>
-              <span class="block" data-e2e="billing-period" data-period={billing.period}>
-                {other === BillingPeriod.Yearly
-                  ? t.t(`GroupBillingPanel.periodMonthly`, {
-                    price: money(paid.yearlyAmount!),
-                    saving: money(yearlySavingOf(paid)),
-                  })
-                  : t.t(`GroupBillingPanel.periodYearly`, { price: money(paid.amount) })}
-              </span>
-              <span class="block">{t.t(`GroupBillingPanel.periodHint`)}</span>
-            </>
-          }
-          action={portal(
-            t.t(
-              other === BillingPeriod.Yearly
-                ? `GroupBillingPanel.switchYearly`
-                : `GroupBillingPanel.switchMonthly`,
-            ),
-            "billing-portal-period",
-          )}
-          dataE2E="billing-row-period"
-        />
-      )}
-      <SettingRow
-        label={t.t(`GroupBillingPanel.invoices`)}
-        value={t.t(`GroupBillingPanel.invoicesText`)}
-        action={portal(t.t(`GroupBillingPanel.viewInvoices`), "billing-portal-invoices")}
-        dataE2E="billing-row-invoices"
-      />
-      {renews && (
-        <SettingRow
-          label={t.t(`GroupBillingPanel.cancelTitle`, { plan: pro })}
-          value={billing.owned
-            ? t.t(`OwnedPlan.cancel`, { plan: pro })
-            : state === BillingState.TRIAL && trialEnd
-            ? t.t(`GroupBillingPanel.cancelFree`, { date: day(format, trialEnd) })
-            : t.t(`GroupBillingPanel.cancelKeep`, { plan: pro })}
-          action={portal(t.t(`GroupBillingPanel.cancelPlan`), "billing-portal-cancel")}
-          dataE2E="billing-row-cancel"
-        />
-      )}
-    </SettingList>
-  )
 }
 
 export interface SeatPriceConfirmProps {
