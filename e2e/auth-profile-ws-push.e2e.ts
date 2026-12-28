@@ -94,6 +94,21 @@ test.describe("auth profile ws push flow", () => {
       await expect(page.locator("[data-e2e=profile-dialog]")).toHaveCount(0)
       await expect(page.locator("[data-e2e=profile-name]")).toHaveText(`${firstName} ${lastName}`)
 
+      // The saved message sits at bottom right on desktop and spans the phone above its tabs.
+      const desktop = page.viewportSize()!
+      const stack = page.locator("[data-e2e=toasts]")
+      const wide = await stack.boundingBox()
+      expect(wide!.x).toBeGreaterThan(desktop.width / 2)
+      expect(wide!.y).toBeGreaterThan(desktop.height / 2)
+      const phone = { width: 390, height: 844 }
+      await page.setViewportSize(phone)
+      const narrow = await stack.boundingBox()
+      const tabs = await page.locator("[data-e2e=rail-shell-tabbar]").boundingBox()
+      expect(narrow!.width).toBeGreaterThan(phone.width / 2)
+      expect(narrow!.y).toBeGreaterThan(phone.height / 2)
+      expect(narrow!.y + narrow!.height).toBeLessThan(tabs!.y)
+      await page.setViewportSize(desktop)
+
       // The push devices have a section of their own, which keeps the page.
       await page.locator("[data-e2e=settings-nav-notifications]").click()
       await expect(page).toHaveURL("/profile/notifications")

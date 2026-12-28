@@ -42,7 +42,7 @@ beforeAll(() => {
   // Preact draws into `document`. A link is routed only when it points at the page's own origin
   // (`location`). The library's tour reads its target's style, lays itself out in an animation
   // frame and asks `instanceof HTMLElement` when it puts focus back; it places itself in the window
-  // (`innerWidth`, `innerHeight`) and watches for a target that appears later (`MutationObserver`).
+  // (`innerWidth`, `innerHeight`).
   Object.assign(
     globalThis,
     Object.fromEntries(NAMES.map((name) => {
@@ -64,19 +64,10 @@ let root: HTMLElement | null = null
 
 afterEach(async () => {
   if (root) await act(() => render(null, root!))
+  Reflect.deleteProperty(document, "elementsFromPoint")
   root?.remove()
   root = null
-  Reflect.deleteProperty(document, `elementsFromPoint`) // set by `layOut`
 })
-
-/**
- * Gives a target a box with nothing in front of it. happy-dom lays nothing out and has no
- * `elementsFromPoint`, and the tour names only a target that has a box a person can reach.
- */
-function layOut(target: HTMLElement): void {
-  target.getBoundingClientRect = () => new window.DOMRect(0, 0, 48, 48) as unknown as DOMRect
-  document.elementsFromPoint = () => [target]
-}
 
 const NONE: OnboardingSteps = {
   emailVerified: false,
@@ -350,7 +341,10 @@ describe("first-steps tour", () => {
     bottom.innerHTML =
       `<button data-e2e="account-menu-button" aria-label="Account: ada@example.com">A</button>`
     window.document.body.appendChild(bottom)
-    layOut(bottom.firstElementChild as unknown as HTMLElement)
+    // happy-dom has no layout or hit testing. Give the tour an exposed target.
+    const account = bottom.firstElementChild as unknown as HTMLElement
+    account.getBoundingClientRect = () => new window.DOMRect(0, 0, 48, 48)
+    document.elementsFromPoint = () => [account]
     try {
       await mount({ tourOpen: true, tourIndex: TOUR_STEPS.length - 1 })
       expect(control("Go to Account").textContent).not.toContain("@")
@@ -375,7 +369,8 @@ describe("first-steps tour", () => {
         `<button data-e2e="account-menu-button" aria-label="Account: ada@example.com">A</button></div>`
       window.document.body.appendChild(shell as never)
       const target = shell.querySelector<HTMLElement>(TOUR_STEPS[index].target as string)!
-      layOut(target)
+      target.getBoundingClientRect = () => new window.DOMRect(0, 0, 48, 48)
+      document.elementsFromPoint = () => [target]
       let clicks = 0
       target.addEventListener("click", (event) => {
         clicks++

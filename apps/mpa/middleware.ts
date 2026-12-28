@@ -4,7 +4,7 @@ import { renderErrorPage } from "./error-page.tsx"
 import { DEFAULT_LANGUAGE, pathLanguage, segmentLanguage } from "./languages.ts"
 import { createNewsletterStatus } from "./newsletter.ts"
 import { BLOG_PATH } from "./blog.ts"
-import { define, type State } from "./utils.ts"
+import { define, isPageView, type State } from "./utils.ts"
 import { HttpError, type ServeInfo, staticFiles } from "@spy4x/preact-server"
 import { FORM_ACTIONS } from "@ui/shell/progressive.tsx"
 import { HTTPException } from "hono/http-exception"
@@ -209,11 +209,6 @@ function remoteAddress(info: ServeInfo): string {
 const READS = [`GET`, `HEAD`]
 
 const NEWSLETTER_PATHS: string[] = Object.values(FORM_ACTIONS)
-
-/** A browser opening a page, the only request whose newsletter forms need a ticket. */
-function isPageView(request: Request): boolean {
-  return request.method === `GET` && (request.headers.get(`accept`) ?? ``).includes(`text/html`)
-}
 
 /** A fresh form ticket from the API, or `undefined` when it gives none: the page then omits signup. */
 async function formTicket(api: Api): Promise<string | undefined> {

@@ -261,6 +261,9 @@ export function createInvitationsStore(
   const previewLoading = signal(false)
   const previewError = signal<Message | null>(null)
   const mine = signal<readonly InvitationPreviewRow[]>([])
+  const mineError = signal<Message | null>(null)
+  const mineLoading = signal(false)
+  let mineRead = 0
   /** The invitation whose answer is in flight: its token or id. */
   const answering = signal<string | null>(null)
   const answerError = signal<
@@ -285,15 +288,23 @@ export function createInvitationsStore(
 
   /** Reads the invitations sent to an address the person proved. */
   async function loadMine(): Promise<void> {
+    if (mineLoading.value) return
+    mineLoading.value = true
+    const read = ++mineRead
     const result = await readList<{ invitations: InvitationPreviewRow[] }>(
       READ_KEYS.myInvitations,
       "/api/invitations/mine",
       (copy) => {
-        if (copy && mine.value.length > 0) return false
+        if (read !== mineRead || (copy && mine.value.length > 0)) return false
         mine.value = copy ? copy.invitations : []
       },
     )
-    if (result.ok) mine.value = result.data.invitations
+    if (read !== mineRead) return
+    mineLoading.value = false
+    if (result.ok) {
+      mine.value = result.data.invitations
+      mineError.value = null
+    } else mineError.value = result.failure.message
   }
 
   function keyOf(ref: InvitationRef): string {
@@ -338,6 +349,9 @@ export function createInvitationsStore(
     preview.value = null
     previewLoading.value = false
     previewError.value = null
+    mineRead++
+    mineLoading.value = false
+    mineError.value = null
     mine.value = []
     answering.value = null
     answerError.value = null
@@ -363,6 +377,8 @@ export function createInvitationsStore(
     previewLoading,
     previewError,
     mine,
+    mineError,
+    mineLoading,
     answering,
     answerError,
     loadPreview,
