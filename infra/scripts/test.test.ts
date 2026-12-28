@@ -404,6 +404,34 @@ Deno.test(`group summary fails a zero exit after a test starts without counts`, 
   )
 })
 
+const abortWarning = `\nwarning A test called Deno.exit(0) while the exit sanitizer was disabled ` +
+  `(sanitizeExit: false). Aborting the test run.\n\n`
+const pending = `The following tests were pending:`
+
+Deno.test(`group summary fails a parallel zero exit with a pending test and no counts`, () => {
+  const cut = ran(`${abortWarning}${pending}\n\nfirst => ./exit.test.ts:1:6\n\n`)
+  const { line, results, failed } = summaryOf([cut], 5)
+  expect(failed).toBe(1)
+  expect(line).toContain(`INCOMPLETE: no counts from 1 stopped group`)
+  const report = reportOf(results[0], [`apps/a`], [`test`, `--parallel`], true)
+  expect(report).toContain(`Stopped: pending test: first => ./exit.test.ts:1:6`)
+  expect(report).not.toContain(`no test had started`)
+})
+
+Deno.test(`a stopped group lists all pending tests without color codes`, () => {
+  const run = ran(`\x1b[31m${pending}\x1b[0m\n\nfirst => ./a.ts:1:6\nsecond => ./b.ts:2:6\n\n`)
+  const { results } = summaryOf([run], 5)
+  const report = reportOf(results[0], [`apps/a`], [`test`], true)
+  expect(report).toContain(`Stopped: pending test: first => ./a.ts:1:6`)
+  expect(report).toContain(`Stopped: pending test: second => ./b.ts:2:6`)
+})
+
+Deno.test(`group summary detects an abort warning without a test name`, () => {
+  const { results, failed } = summaryOf([ran(abortWarning)], 5)
+  expect(failed).toBe(1)
+  expect(reportOf(results[0], [`apps/a`], [`test`], true)).not.toContain(`no test had started`)
+})
+
 Deno.test("prints a failed test with its output, and drops the tests that passed", () => {
   const output = [
     `running 3 tests from ./a.test.ts`,
