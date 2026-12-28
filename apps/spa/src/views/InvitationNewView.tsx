@@ -54,6 +54,8 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   const createFailure = invites.createError.value
   const current = billingStore.current.value
   const billing = current?.groupId === groupId ? current.billing : null
+  const entitlements = billing && entitlementsOf(billing.planId, billing.enabled)
+  const limit = entitlements?.limits.maxMembers ?? null
   const selling = sellingOn()
   const seatPrice = billing?.seatPrice ?? null
   const seatCode = createFailure?.code === ("SEAT_PRICE_NOT_ACCEPTED" satisfies InvitationErrorCode)
@@ -97,9 +99,16 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
         error={groupsStore.loadError.value}
         offline={offline}
         refusedOffline={refusedOffline}
-        memberRoles={billing
-          ? entitlementsOf(billing.planId, billing.enabled).features.memberRoles
-          : true}
+        memberRoles={entitlements?.features.memberRoles}
+        memberLimit={billing && limit !== null && billing.membersUsed !== null &&
+            billing.membersUsed >= limit
+          ? {
+            code: "PLAN_LIMIT_REACHED",
+            entitlement: "maxMembers",
+            limit,
+            canUpgrade: billing.canManage,
+          }
+          : null}
         draft={draft}
         onDraftChange={(next) => (invites.draft.value = next)}
         creating={invites.creating.value}
