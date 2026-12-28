@@ -49,6 +49,8 @@ const PRO: GroupBilling = {
   subscribed: true,
   hasCustomer: true,
   seatPrice: null,
+  founding: false,
+  foundingOffer: null,
   period: null,
   gift: null,
   referralCode: null,

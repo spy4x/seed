@@ -158,6 +158,8 @@ export default {
   "Reason.LINK_NOT_FOUND": "このリンクはもう存在しません。",
   "Reason.MEMBER_NOT_FOUND": "この人はグループのメンバーではありません。",
   "Reason.MFA_REQUIRED": "先にワンタイムコードを入力してください。",
+  "Reason.FOUNDING_SOLD_OUT":
+    "創業メンバー価格は完売しました。ページを再読み込みして現在の価格をご確認ください。",
   "Reason.PLAN_OWNED":
     "このグループはすでにプランを所有しているため、これ以上の支払いはありません。",
   "Reason.PRODUCT_NOT_ON_SALE":

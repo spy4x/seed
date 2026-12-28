@@ -87,6 +87,7 @@ export interface BillingHandlerDependencies {
 export function createBillingGetHandler(
   {
     billing,
+    founding,
     groups,
     provider,
     graceDays,
@@ -140,9 +141,15 @@ export function createBillingGetHandler(
     // A group with no note cap may hold any number of notes, so they are not counted.
     const capped = entitlementsOf(view.planId, view.enabled, plans).limits.maxNotes !== null
     const notesUsed = capped ? await countNotes(data.groupId) : null
+    // Only a group that could check out now has an offer to take.
+    const sold = (plans ?? PLANS).find((plan) => plan.founding)
+    const foundingOffer = provider && sold && !view.subscribed
+      ? await founding!.offerFor(sold.id, sold.founding!.places, data.groupId)
+      : null
     return {
       billing: {
         ...view,
+        foundingOffer,
         referralCode,
         notesUsed,
         products: provider && canManageBilling(role)

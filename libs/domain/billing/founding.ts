@@ -39,3 +39,8 @@ export interface FoundingPlaces {
   /** The counts of every plan that has a place used, in one query. */
   counts(): Promise<Map<string, FoundingCount>>
 }
+
+/** `GET /api/billing/offers`: the founding rates on sale. */
+export interface BillingOffersResponse {
+  offers: (FoundingOffer & { planId: string })[]
+}

@@ -171,6 +171,8 @@ export default {
   "Reason.LINK_NOT_FOUND": "Este enlace ya no existe.",
   "Reason.MEMBER_NOT_FOUND": "Esta persona no es miembro del grupo.",
   "Reason.MFA_REQUIRED": "Primero escribe tu código de un solo uso.",
+  "Reason.FOUNDING_SOLD_OUT":
+    "El precio fundador está agotado. Recarga la página para ver el precio actual.",
   "Reason.PLAN_OWNED": "Este grupo ya es dueño de su plan, así que no hay nada más que pagar.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "Ese precio no está a la venta ahora. Recarga la página para ver el actual.",

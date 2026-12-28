@@ -407,6 +407,8 @@ describe("the billing screen with the notes off", () => {
       subscribed: false,
       hasCustomer: false,
       seatPrice: null,
+      founding: false,
+      foundingOffer: null,
       period: null,
       gift: null,
       referralCode: null,
