@@ -300,7 +300,7 @@ Deno.test(`group tables are registered and user references allow account deletio
         EXISTS (
           SELECT 1 FROM pg_constraint grouped
           WHERE grouped.conrelid = source.oid AND grouped.confrelid = 'groups'::regclass
-        ) AS references_group
+        ) AS "referencesGroup"
       FROM pg_constraint
       INNER JOIN pg_class source ON source.oid = pg_constraint.conrelid
       INNER JOIN pg_class target ON target.oid = pg_constraint.confrelid
