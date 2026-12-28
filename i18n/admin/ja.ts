@@ -1014,8 +1014,8 @@ export default {
   "AdminBlogEditor.sharingChecklist": "共有チェックリスト",
   "AdminBlogEditor.videoLink": "動画とショート",
   "AdminBlogEditor.publishedUpdated": "{date}に公開 · {updated}に更新。",
-  "AdminBlogEditor.emailedTo": {
-    "other": "{date}に{count}人へメール送信済み",
+  "AdminBlogEditor.emailQueued": {
+    "other": "{date}に購読者{count}人宛てのメールを送信キューに追加しました。",
   },
   "AdminBlogEditor.willEmail": "公開時に<list>{list}</list>リストへメールで送信されます。",
   "AdminBlogEditor.significant": "大きな更新：次の保存で記事の更新日が今日になります",

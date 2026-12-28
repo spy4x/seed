@@ -135,6 +135,7 @@ export function createCatalogState(
     errors: {},
     saving: false,
   })
+  let initialLoad: Promise<void> | undefined
   let preparingReads = 0
   /** How many times an item was opened, so a save knows when its editor was left. */
   let opened = 0
@@ -182,12 +183,18 @@ export function createCatalogState(
     categoryEditor,
     sourceEditor,
 
-    async load(): Promise<void> {
-      const result = await request<AdminCatalogResponse>(API)
-      if (result.ok) {
-        catalog.value = result.data
-        error.value = null
-      } else error.value = result.error.message
+    load(): Promise<void> {
+      if (initialLoad) return initialLoad
+      if (!catalog.value) error.value = null
+      const read = request<AdminCatalogResponse>(API).then((result) => {
+        initialLoad = undefined
+        if (result.ok) {
+          catalog.value = result.data
+          error.value = null
+        } else error.value = result.error.message
+      })
+      if (!catalog.value) initialLoad = read
+      return read
     },
 
     // #region Items
@@ -195,19 +202,20 @@ export function createCatalogState(
     /** Opens the editor on item `id`, or on a new item when it is `null`, and reads the item. */
     async openItem(id: string | null): Promise<void> {
       preparingReads = 0
-      opened++
+      const visit = ++opened
       itemEditor.value = blankItem(id)
       if (catalog.value === null) await state.load()
-      if (id !== null) await state.readItem(id)
+      if (visit === opened && catalog.value && id !== null) await state.readItem(id)
     },
 
     /** Reads the open item again; the fields follow it unless they hold unsaved changes. */
     async readItem(id: string): Promise<void> {
+      const visit = opened
       const result = await request<{ item: CatalogItem; links?: CatalogTrackingLink[] }>(
         `${API}/items/${id}`,
       )
       const open = itemEditor.value
-      if (open.id !== id) return
+      if (visit !== opened || open.id !== id) return
       if (!result.ok) {
         patchItem(id, { loading: false, notFound: result.status === 404 })
         if (result.status !== 404) patchItem(id, { errors: { form: result.error.message } })
