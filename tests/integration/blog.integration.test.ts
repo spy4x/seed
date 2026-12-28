@@ -1348,6 +1348,33 @@ Deno.test(`blog: a post file dated in the past is published with its date, one i
   })
 })
 
+Deno.test(`blog: restarts preserve the scheduled version and the job's publication time (#2126)`, async () => {
+  await withSchema(async (sql) => {
+    // Seed before the due date on a simulated clock. The real worker clock is already past it.
+    const publishAt = new Date(Date.now() - DAY_MS)
+    const file = seedPost(`later`, { publishAt })
+    expect(await upsertSeedPosts(sql, [file], new Date(+publishAt - 2000))).toBe(1)
+    const scheduled = await bySlug(sql, `later`)
+    expect(scheduled.status).toBe(`scheduled`)
+    expect(await upsertSeedPosts(sql, [file], new Date(+publishAt - 1000))).toBe(0)
+    expect(await bySlug(sql, `later`)).toEqual(scheduled)
+
+    await drain(sql)
+    const published = await bySlug(sql, `later`)
+    expect(published.status).toBe(`published`)
+    expect(published.publishedAt!.getTime()).toBeGreaterThan(+publishAt)
+    expect(await upsertSeedPosts(sql, [file])).toBe(0)
+    expect(await bySlug(sql, `later`)).toEqual(published)
+
+    const earlier = new Date(+publishAt - DAY_MS)
+    expect(await upsertSeedPosts(sql, [{ ...file, publishAt: earlier }])).toBe(1)
+    expect(await bySlug(sql, `later`)).toMatchObject({
+      publishedAt: earlier,
+      version: published.version + 1,
+    })
+  })
+})
+
 Deno.test(`blog: a translation's file links it to its original by slug (#621)`, async () => {
   await withSchema(async (sql) => {
     // The translation comes first, as no file order is promised.
