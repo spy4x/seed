@@ -306,7 +306,10 @@ describe("saving a note after its offline write was sent", () => {
  * A note's page over the real offline adapter, whose server reads of one note each wait until the
  * test answers them.
  */
-async function slowReads(listed: NoteItem[] = [note]) {
+async function slowReads(
+  listed: NoteItem[] = [note],
+  locate?: NotesDependencies["locate"],
+) {
   const dev = device({ notes: listed })
   const reads: PromiseWithResolvers<{ note: NoteItem }>[] = []
   const get = () => {
@@ -314,13 +317,14 @@ async function slowReads(listed: NoteItem[] = [note]) {
     reads.push(read)
     return read.promise
   }
-  const page = await notesPage(dev, offlineNotes({ ...dev.onlineNotes, get }, () => dev.layer))
+  const online = { ...dev.onlineNotes, get, locate }
+  const page = await notesPage(dev, offlineNotes(online, () => dev.layer))
   return { dev, reads, ...page }
 }
 
 /** The page after another person's change refused the save of "mine". */
-async function inConflict() {
-  const page = await slowReads()
+async function inConflict(locate?: NotesDependencies["locate"]) {
+  const page = await slowReads([note], locate)
   await page.store.open(groupId, note.id)
   page.type("mine")
   page.dev.others()
@@ -383,6 +387,62 @@ describe("loading the latest note after a conflict (spy4x/seed#3023)", () => {
     })
   }
 
+  for (const second of ["answers", "fails"]) {
+    it(`keeps what was typed when a second press ${second} late`, async () => {
+      const { store, type, reads, latest } = await inConflict()
+      const first = store.reloadLatest()
+      const again = store.reloadLatest()
+      reads[0].resolve(latest)
+      await first
+      type("typed")
+
+      if (second === "answers") reads[1].resolve(latest)
+      else reads[1].reject(new RealtimeRequestError("internal", "Failed"))
+      await again
+      expect(store.editing.value?.body).toBe("typed")
+      expect(store.editErrors.value.form).toBeNull()
+    })
+  }
+
+  it("shows the server's text while another edit of the note waits on the device", async () => {
+    const { dev, store, reads, latest } = await inConflict()
+
+    const reload = store.reloadLatest()
+    dev.net.up = false
+    await dev.notesDependencies.update({
+      groupId,
+      id: note.id,
+      title: "Title",
+      body: "queued elsewhere",
+      tagIds: [],
+      version: 1,
+    })
+    reads[0].resolve(latest)
+    await reload
+    expect(store.editing.value).toMatchObject({ body: "theirs", version: 2 })
+  })
+
+  it("keeps the note opened again when the search for a missing one ends late", async () => {
+    const located = Promise.withResolvers<{ groupId: string }>()
+    const asked = Promise.withResolvers<void>()
+    const { store, type, reads } = await inConflict(() => {
+      asked.resolve()
+      return located.promise
+    })
+    const reload = store.reloadLatest()
+    reads[0].reject(new RealtimeRequestError("not_found", "Gone", { code: "NOTE_NOT_FOUND" }))
+    await asked.promise
+    await store.open(groupId, null)
+    await store.open(groupId, note.id)
+    type("new draft")
+
+    located.resolve({ groupId: "g-2" })
+    await reload
+    expect(store.missing.value).toBe(false)
+    expect(store.elsewhere.value).toBeNull()
+    expect(store.editing.value?.body).toBe("new draft")
+  })
+
   it("keeps what was typed while the server said the note is gone", async () => {
     const { store, type, reads } = await inConflict()
 
@@ -407,23 +467,20 @@ describe("opening a note that is not in the list (spy4x/seed#3023)", () => {
     expect(store.editing.value?.title).toBe(note.title)
   })
 
-  for (const second of ["answers", "fails"]) {
-    it(`keeps what was typed when a second read of it ${second} late`, async () => {
-      const { store, type, reads } = await slowReads([])
-      const first = store.open(groupId, note.id)
-      await store.open(groupId, null)
-      const again = store.open(groupId, note.id)
-      reads[0].resolve({ note })
-      await first
-      type("typed")
+  it("shows the note opened again when its earlier read found none", async () => {
+    const { store, reads } = await slowReads([])
+    const first = store.open(groupId, note.id)
+    await store.open(groupId, null)
+    const again = store.open(groupId, note.id)
+    reads[0].reject(new RealtimeRequestError("not_found", "Gone", { code: "NOTE_NOT_FOUND" }))
+    await first
+    expect(store.missing.value).toBe(false)
 
-      if (second === "answers") reads[1].resolve({ note })
-      else reads[1].reject(new RealtimeRequestError("internal", "Failed"))
-      await again
-      expect(store.editing.value?.body).toBe("typed")
-      expect(store.editErrors.value.form).toBeNull()
-    })
-  }
+    reads[1].resolve({ note })
+    await again
+    expect(store.missing.value).toBe(false)
+    expect(store.editing.value?.id).toBe(note.id)
+  })
 
   it("leaves no other note to type into while the read runs", async () => {
     const { store, reads } = await slowReads()

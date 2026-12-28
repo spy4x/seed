@@ -54,8 +54,8 @@ export interface NotesDependencies {
     allowCached?: boolean,
   ): Promise<NotePage>
   /**
-   * Reads one note over the socket. With `allowCached` false, a server that cannot be reached
-   * rejects instead of answering with the device's copy.
+   * Reads one note over the socket. With `allowCached` false it answers only the server's text: no
+   * write that waits on the device, and no copy of it when the server cannot be reached.
    */
   get(groupId: string, id: string, allowCached?: boolean): Promise<{ note: NoteItem }>
   /**
@@ -194,6 +194,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
   const elsewhere = signal<string | null>(null)
   /** The note the page was last asked to open: a late answer about another note is dropped. */
   let openId: string | null = null
+  /** Counts the pages opened, so an answer for an earlier one, of the same note too, is told apart. */
+  let visit = 0
   /** The person typed text that no save or create has taken yet. */
   const unsaved = computed(() => {
     const edit = editing.value
@@ -311,7 +313,10 @@ export function createNotesStore(dependencies: NotesDependencies) {
       }
       // A later open (a note's page after its list) took over while the read ran.
       if (openId !== noteId) return
-    } else openId = noteId
+    } else if (openId !== noteId) {
+      openId = noteId
+      visit++
+    }
     if (noteId === null) {
       editing.value = null
       editErrors.value = NO_ERRORS
@@ -347,8 +352,9 @@ export function createNotesStore(dependencies: NotesDependencies) {
     const forGroup = groupId.value
     if (!forGroup || !noteId) return
     const before = editing.value
-    const leftNote = () => groupId.value !== forGroup || openId !== noteId
-    // Typing keeps the edit's base. A save, or closing and opening the note again, starts a new one.
+    const mine = visit
+    const leftNote = () => visit !== mine
+    // Typing keeps the edit's base. A save, or another reload, starts a new one.
     const stale = () => leftNote() || editing.value?.base !== before?.base
     try {
       const { note } = await dependencies.get(forGroup, noteId, before === null)
@@ -679,6 +685,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
     missing.value = false
     elsewhere.value = null
     openId = null
+    visit++
     inFlight = null
     queued = null
   }

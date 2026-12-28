@@ -154,6 +154,7 @@ export function offlineNotes(
       try {
         const { note } = await online.get(groupId, id)
         await layer.cache.put(note)
+        if (!allowCached) return { note }
         const [mine] = (await layer.notes.overlay([note], groupId)).filter((n) => n.id === id)
         return { note: mine ?? note }
       } catch (error) {
