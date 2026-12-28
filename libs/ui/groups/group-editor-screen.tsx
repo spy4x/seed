@@ -137,10 +137,7 @@ export interface GroupEditorScreenProps {
    * so beside the disabled item. The server refuses both too.
    */
   isLastGroup?: boolean
-  /**
-   * The group has a subscription that is not cancelled, so it can be neither deleted nor transferred
-   * until the owner cancels it in the billing portal: the menu says so beside the disabled items.
-   */
+  /** A live subscription blocks Delete. The owner can still transfer the group. */
   hasSubscription?: boolean
   /** A delete is in flight. */
   deleting?: boolean

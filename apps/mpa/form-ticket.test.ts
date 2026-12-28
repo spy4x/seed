@@ -143,11 +143,28 @@ describe("the form ticket of a page view", () => {
     }
   })
 
+  for (const accept of ["*/*", undefined]) {
+    it(`gives a client that accepts ${accept ?? "nothing by name"} the page's text without the form`, async () => {
+      const { fetch } = fakeApi(() => Response.json({}, { status: 503 }))
+      const response = await appWith(fetch)(
+        new Request(`${config.webAppOrigin}/subscribe`, { headers: accept ? { accept } : {} }),
+        info,
+      )
+      const html = await response.text()
+
+      expect(response.status).toBe(200)
+      expect(html).not.toContain("noindex")
+      expect(html).not.toContain(`name="email"`)
+      expect(html).not.toContain("temporarily unavailable")
+      expect(html).toContain("You confirm with a link first")
+      expect(html).toContain(`data-e2e="newsletter-off-releases"`)
+    })
+  }
+
   it("asks no ticket for a request that is no page view, or while subscriptions are off", async () => {
     const { asked, fetch } = fakeApi(() => Response.json({ ticket: "fresh-ticket" }))
 
-    const plain = await appWith(fetch)(new Request(`${config.webAppOrigin}/subscribe`), info)
-    expect(await plain.text()).not.toContain(`name="email"`)
+    await appWith(fetch)(new Request(`${config.webAppOrigin}/subscribe`), info)
     await appWith(fetch)(
       new Request(`${config.webAppOrigin}/page`, { method: "POST", headers: pageView }),
       info,

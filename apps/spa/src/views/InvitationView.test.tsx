@@ -68,11 +68,14 @@ async function until(check: () => boolean): Promise<void> {
  * The groups page with the view on it, over a store whose API holds `rows`. Each answer arrives a
  * moment after its request, as one from a server does. `declineStatus` is what a decline gets.
  */
-async function page(rows: ReturnType<typeof invitation>[], declineStatus = 200) {
-  const held = { rows }
+async function page(rows: ReturnType<typeof invitation>[], declineStatus = 200, readStatus = 200) {
+  const held = { rows, readStatus, reads: [] as string[] }
   const fetch: InvitationFetch = async (url, init) => {
     await new Promise((resolve) => setTimeout(resolve, 2))
-    if ((init?.method ?? "GET") === "GET") return Response.json({ invitations: held.rows })
+    if ((init?.method ?? "GET") === "GET") {
+      held.reads.push(url)
+      return Response.json({ invitations: held.rows }, { status: held.readStatus })
+    }
     return url.endsWith("/decline") && declineStatus === 200
       ? Response.json({})
       : Response.json({ error: { message: "Refused." } }, { status: declineStatus })
@@ -112,6 +115,65 @@ function focused(): string | undefined {
 }
 
 describe("MyInvitationsView", () => {
+  it("hides an empty list after a successful first read", async () => {
+    const { held } = await page([])
+    expect(held.reads).toEqual(["/api/invitations/mine"])
+    expect(document.querySelectorAll("[data-e2e=my-invitations]")).toHaveLength(0)
+  })
+
+  it("keeps focus on Try again after another failure and allows another retry", async () => {
+    const { held } = await page([], 200, 503)
+    const retry = document.querySelector<HTMLButtonElement>("[data-e2e=my-invitations-retry]")!
+    retry.focus()
+    retry.click()
+    await settle()
+    expect(focused()).toBe("my-invitations-retry")
+    held.readStatus = 200
+    retry.click()
+    await settle()
+    expect(held.reads).toHaveLength(3)
+    expect(document.querySelectorAll("[data-e2e=my-invitations]")).toHaveLength(0)
+  })
+
+  for (const rows of [[], [invitation("i-1", "Team")]]) {
+    it(`retries a failed invitation read and recovers ${rows.length ? "a row" : "an empty list"}`, async () => {
+      const { held } = await page(rows, 200, 503)
+      const section = "[data-e2e=my-invitations]"
+      expect(document.querySelector(section)?.textContent).toContain(
+        "Could not complete the invitation request.",
+      )
+      const retry = document.querySelector<HTMLButtonElement>(`${section} button`)!
+      expect(retry.textContent).toContain("Try again")
+      held.readStatus = 200
+      retry.focus()
+      retry.click()
+      retry.click()
+      await settle()
+      expect(held.reads).toEqual(["/api/invitations/mine", "/api/invitations/mine"])
+      expect(document.querySelectorAll(`${section} [role=alert]`)).toHaveLength(0)
+      if (rows.length) {
+        expect(document.querySelector(section)?.textContent).toContain("Team")
+        expect(focused()).toBe("Decline the invitation to Team")
+      } else {
+        expect(document.querySelectorAll(section)).toHaveLength(0)
+        expect(focused()).toBe("page-action")
+      }
+    })
+  }
+
+  it("keeps earlier rows actionable and a refused decline separate from a failed refresh", async () => {
+    const { held, store } = await page([invitation("i-1", "Team")], 409)
+    held.readStatus = 503
+    await act(() => store.loadMine())
+    await press("Decline the invitation to Team")
+    expect(document.querySelector("[data-e2e=my-invitations-retry]")).not.toBeNull()
+    expect(focused()).toBe("invitation-answer-error")
+    held.readStatus = 200
+    await act(() => store.loadMine())
+    expect(document.querySelectorAll("[data-e2e=my-invitations-retry]")).toHaveLength(0)
+    expect(document.querySelector("[data-e2e=invitation-answer-error]")).not.toBeNull()
+  })
+
   it("moves focus to the next invitation once the store took a declined one away, and to the page's first button after the last", async () => {
     await page([invitation("i-1", "Team"), invitation("i-2", "Family")])
 

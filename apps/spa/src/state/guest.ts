@@ -9,7 +9,7 @@ import {
 import type { Message } from "@ui/shell/message.ts"
 import { apiFetch } from "./api.ts"
 import { bootstrapSession } from "./auth.ts"
-import { sessionState, signOutChosen } from "./session.ts"
+import { clearSession, sessionState, signOutChosen } from "./session.ts"
 import { addDays, isoDateInTz, resolveWallClock } from "@spy4x/time/tz"
 
 /**
@@ -119,7 +119,7 @@ export async function deleteGuestAccount(
   }
   if (!result.ok) return { ok: false, error: { error: result.error } }
   signOutChosen.value = true
-  sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false }
+  clearSession()
   return { ok: true }
 }
 

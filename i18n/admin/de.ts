@@ -2795,9 +2795,12 @@ export default {
   "AdminStrategy.unavailable": "Nicht verfügbar",
   "AdminStrategy.sparse": "Für einen Trend brauchst du mindestens 2 Berichte.",
   "AdminStrategy.next": "Empfohlener nächster Schritt",
-  "AdminStrategy.lost": "Es endeten mehr Abos, als neu hinzukamen. Sieh dir die letzten Kündigungen an.",
-  "AdminStrategy.drop": "Es gab weniger Registrierungen. Prüfe, ob bei der Registrierung Fehler auftreten.",
-  "AdminStrategy.stalled": "In beiden Zeiträumen gab es Registrierungen, aber keine neuen Abos. Prüfe, ob der Wechsel zu einem kostenpflichtigen Tarif funktioniert.",
+  "AdminStrategy.lost":
+    "Es endeten mehr Abos, als neu hinzukamen. Sieh dir die letzten Kündigungen an.",
+  "AdminStrategy.drop":
+    "Es gab weniger Registrierungen. Prüfe, ob bei der Registrierung Fehler auftreten.",
+  "AdminStrategy.stalled":
+    "In beiden Zeiträumen gab es Registrierungen, aber keine neuen Abos. Prüfe, ob der Wechsel zu einem kostenpflichtigen Tarif funktioniert.",
   "AdminStrategy.none": "Keine Maßnahme empfohlen.",
   "AdminStrategy.issues": "Zugehörige Issues",
   "AdminStrategy.starts": "Neue Abos (inkl. Testphasen)",

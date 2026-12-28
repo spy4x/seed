@@ -1625,8 +1625,7 @@ export default {
   "AdminStrategy.next": "次におすすめの対応",
   "AdminStrategy.lost":
     "サブスクリプションの終了件数が開始件数を上回りました。最近の解約状況を確認してください。",
-  "AdminStrategy.drop":
-    "新規登録が減りました。登録時にエラーが発生していないか確認してください。",
+  "AdminStrategy.drop": "新規登録が減りました。登録時にエラーが発生していないか確認してください。",
   "AdminStrategy.stalled":
     "どちらの期間にも新規登録がありましたが、サブスクリプションの開始はありませんでした。アップグレードの手順を確認してください。",
   "AdminStrategy.none": "今のところおすすめの対応はありません。",

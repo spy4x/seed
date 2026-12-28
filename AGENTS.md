@@ -114,8 +114,7 @@ it. A part marked **open** is not met yet; its issue says what is missing.
   or the person's approval ([docs/mcp.md](docs/mcp.md)). An operator makes an operator token for an agent
   ([docs/operator-access.md](docs/operator-access.md#operator-tokens)), which the agent uses on the
   operator MCP server ([Connect an agent](docs/operator-mcp.md)). A write token
-  can retry a failed job. **Open:** mail resend
-  ([#2446](https://github.com/spy4x/seed/issues/2446)).
+  can retry a failed job and send a password reset to a lower-role account.
 - **User text is data.** Text a person wrote reaches an agent marked as user content, and no
   secret (a password hash, a token, an env value) reaches it at all, so a note cannot steer an
   agent. Both MCP servers mark it so: note text on the person's own, names and addresses on
