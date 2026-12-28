@@ -289,7 +289,7 @@ describe("group import store", () => {
       return big
     }
     const busy: Answer = [409, {
-      error: { code: "CONFLICT", reason: "IMPORT_BUSY", message: "Busy" },
+      error: { code: "conflict", reason: "IMPORT_BUSY", message: "Busy" },
     }]
 
     it("sends the file in parts that make it up, then shows the check", async () => {
@@ -321,7 +321,7 @@ describe("group import store", () => {
 
     it("starts again when the server no longer has the upload", async () => {
       const gone: Answer = [404, {
-        error: { code: "NOT_FOUND", reason: "UPLOAD_NOT_FOUND", message: "Gone" },
+        error: { code: "not_found", reason: "UPLOAD_NOT_FOUND", message: "Gone" },
       }]
       const { store, count } = server({ [`POST ${UPLOADS}/u-1/check`]: [gone] })
       await store.choose(bigFile())
