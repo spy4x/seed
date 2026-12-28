@@ -82,6 +82,7 @@ export interface NotesScreenProps {
   group: NotesGroup | null
   notes: readonly NoteRow[]
   loading: boolean
+  offlineUnavailable?: boolean
   /** The error of the list itself, such as a failed read. */
   listError: Message | null
   /**
@@ -519,6 +520,13 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
           ? emptyList
           : notes.length === 0 && loading
           ? <ListLoading label={t.t(`Notes.loading`)} />
+          : notes.length === 0 && props.offlineUnavailable
+          ? (
+            <ListEmpty
+              title={t.t(`Notes.offlineUnavailable`)}
+              description={t.t(`Notes.offlineHint`)}
+            />
+          )
           : notes.length === 0
           ? (
             <ListEmpty

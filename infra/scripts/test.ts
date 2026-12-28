@@ -27,8 +27,8 @@
  */
 
 import { capture, UNIT_ENV } from "./test-capture.ts"
-import { ANSI, BLOCK_START, missingCounts, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
-import { failuresIn } from "./test-failures.ts"
+import { ANSI, missingCounts, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
+import { failuresIn, failuresOf } from "./test-failures.ts"
 
 /** One `deno test` run: its permission flags and the files and folders it tests. */
 export interface TestGroup {
@@ -71,7 +71,7 @@ export const GROUPS: TestGroup[] = [
       `e2e/fixtures`,
       `docs/screenshots`,
     ],
-    ignore: TIMING_SENSITIVE,
+    ignore: [...TIMING_SENSITIVE, `apps/api/middlewares/open-reads-server.test.ts`],
   },
   // Starts processes and stops them with `Deno.kill`.
   {
@@ -213,6 +213,11 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/e2e-switched.test.ts`,
       `infra/scripts/signals-tools.test.ts`,
     ],
+  },
+  // Reads from a real server on a loopback port with a client that stops reading.
+  {
+    flags: [`--allow-net=127.0.0.1`],
+    paths: [`apps/api/middlewares/open-reads-server.test.ts`],
   },
   // Open the sign-in scripts' callback on a loopback port and come back to it as the browser does.
   {
@@ -641,40 +646,6 @@ export function summaryOf(runs: readonly Run[], seconds: number) {
     line += ` | INCOMPLETE: no counts from ${silent} stopped group${silent > 1 ? `s` : ``}`
   }
   return { line, results, failed }
-}
-
-const PASSED = / \.\.\. ok \(/
-const BLOCK_END = /^----- (post-test )?output end -----$/
-
-/**
- * The output of a failed group without what passed: the result lines of passing tests and steps,
- * the output those tests printed, the "running N tests" headers and the "Check" lines. Failed tests,
- * their output,
- * the ERRORS section and anything else stay.
- */
-export function failuresOf(output: string): string {
-  // Lines, with each output block gathered into one entry; a block belongs to the result line
-  // that follows it.
-  const entries: string[][] = []
-  let block: string[] | undefined
-  for (const line of output.split(`\n`)) {
-    const plain = line.replace(ANSI, ``)
-    if (block) {
-      block.push(line)
-      if (BLOCK_END.test(plain)) block = undefined
-    } else if (BLOCK_START.test(plain)) entries.push(block = [line])
-    else entries.push([line])
-  }
-  const kept = entries.filter((entry, index) => {
-    const plain = entry[0].replace(ANSI, ``)
-    if (entry.length > 1 || BLOCK_START.test(plain)) {
-      const result = entries.slice(index + 1).find((next) => next.length === 1)?.[0] ?? ``
-      return !PASSED.test(result.replace(ANSI, ``))
-    }
-    return !PASSED.test(plain) && !/ \.\.\.$/.test(plain) && !/^Check /.test(plain) &&
-      !/^running \d+ tests? from /.test(plain)
-  })
-  return kept.flat().join(`\n`).replace(/\n{3,}/g, `\n\n`).trim()
 }
 
 /**
