@@ -70,6 +70,8 @@ passing. They do not read `PLANS`:
   `libs/domain/billing/test-plans.ts`, a copy of Seed's Free and Pro. A function that reads the
   catalog takes it as its last parameter, `PLANS` by default, and the tests pass `TEST_PLANS`.
   Production code never imports that file; `tests/test-catalog-boundary.test.ts` fails if it does.
+  A test of code that takes no catalog, such as a toast that names the plan, reads the expected name
+  from `PLANS` with `findPlan`.
   The worker's billing jobs take the catalog as `JobDeps.plans`.
 - A test spells out only the caps it is about: `testLimits` in the same file fills in every other
   limit key, and `testUsage` gives the entitlement gate a count for every key that fails the test if

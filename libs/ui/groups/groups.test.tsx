@@ -19,11 +19,11 @@ import {
   type LimitKey,
   type PlanError,
   type PlanRefusal,
-  PLANS,
   PRO_PLAN_ID,
   toPlanRefusal,
 } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
+import { TEST_PLANS } from "../../domain/billing/test-plans.ts"
 import { SeatPriceConfirm } from "../billing/billing-screen.tsx"
 import {
   type CreatedInvitation,
@@ -1495,7 +1495,7 @@ describe("PlanRefusalNotice", () => {
   })
 
   it("claims no missing plan when the free or a paid plan allows no notes", async () => {
-    const catalog = PLANS.map((plan) => ({
+    const catalog = TEST_PLANS.map((plan) => ({
       ...plan,
       entitlements: {
         ...plan.entitlements,
