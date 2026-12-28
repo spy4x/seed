@@ -15,6 +15,7 @@ interface FakeFeedback {
   message: string
   rating: number | null
   mayQuote: boolean
+  testimonialApproved?: boolean
   page: string
   /** Minutes ago it was sent. */
   ago: number
@@ -30,6 +31,7 @@ export const FAKE_FEEDBACK: readonly FakeFeedback[] = [
     message: `The shortcuts are great. I barely touch the mouse now.\nCould g t open tags?`,
     rating: 5,
     mayQuote: true,
+    testimonialApproved: true,
     page: `/`,
     ago: 60 * 5,
     doneAgo: null,
@@ -82,11 +84,12 @@ export async function writeFeedback(
     const done = item.doneAgo === null ? null : at(item.doneAgo)
     await sql`
       INSERT INTO feedback (id, user_id, message, rating, may_quote, quote_name, page, created_at,
-        done_at, done_by, seeded)
+        done_at, done_by, seeded, testimonial_approved)
       VALUES (${id}, ${userId}, ${item.message}, ${item.rating}, ${item.mayQuote},
         (SELECT NULLIF(btrim(concat_ws(' ', first_name, last_name)), '') FROM users
           WHERE id = ${userId} AND ${item.mayQuote}),
-        ${item.page}, ${at(item.ago)}, ${done}, ${done && operatorId}, true)
+        ${item.page}, ${at(item.ago)}, ${done}, ${done && operatorId}, true,
+        ${item.testimonialApproved ?? false})
     `
     if (!item.reply) continue
     await sql`

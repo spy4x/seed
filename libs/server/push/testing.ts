@@ -20,14 +20,24 @@ export interface PushRequest {
 
 /**
  * Sender options whose push service is in memory: every request is recorded, and an endpoint
- * listed in `failures` is answered with that HTTP status (any other gets 201). DNS answers with a
- * public address, so the library's endpoint check passes without a network.
+ * listed in `failures` is answered with that HTTP status (any other gets 201), and one in `silent`
+ * is never answered: its request ends only when the sender gives up. DNS answers with a public
+ * address, so the library's endpoint check passes without a network.
  */
-export function fakePushService(failures: Record<string, number> = {}) {
+export function fakePushService(
+  failures: Record<string, number> = {},
+  silent: readonly string[] = [],
+) {
   const requests: PushRequest[] = []
   const fetcher = ((input: string | URL | Request, init?: RequestInit) => {
     const endpoint = String(input)
     requests.push({ endpoint, headers: { ...init?.headers as Record<string, string> } })
+    if (silent.includes(endpoint)) {
+      return new Promise<Response>((_, reject) => {
+        const signal = init!.signal!
+        signal.addEventListener(`abort`, () => reject(signal.reason), { once: true })
+      })
+    }
     return Promise.resolve(new Response(null, { status: failures[endpoint] ?? 201 }))
   }) as typeof fetch
   const options: PushSenderOptions = {
