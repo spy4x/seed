@@ -4,6 +4,7 @@ import {
   type BalanceCredit,
   BillingPeriod,
   type BillingProvider,
+  CheckoutStatus,
   createStripeBilling,
   type PaidPayment,
   type PlanRef,
@@ -447,6 +448,13 @@ export function createFakeBilling(
       return seen
         ? Promise.resolve({ ok: true, value: seen.subscription })
         : answered(request.subscriptionId, {})
+    },
+    // The fake's checkout sends the person straight back, so it is finished at once.
+    readCheckout(request) {
+      return Promise.resolve({
+        ok: true,
+        value: { id: request.checkoutId, status: CheckoutStatus.Complete, subscriptionId: null },
+      })
     },
     createPortalSession(request) {
       return Promise.resolve({
