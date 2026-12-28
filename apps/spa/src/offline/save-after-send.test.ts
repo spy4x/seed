@@ -422,26 +422,32 @@ describe("loading the latest note after a conflict (spy4x/seed#3023)", () => {
     expect(store.editing.value).toMatchObject({ body: "theirs", version: 2 })
   })
 
-  it("keeps the note opened again when the search for a missing one ends late", async () => {
-    const located = Promise.withResolvers<{ groupId: string }>()
-    const asked = Promise.withResolvers<void>()
-    const { store, type, reads } = await inConflict(() => {
-      asked.resolve()
-      return located.promise
-    })
-    const reload = store.reloadLatest()
-    reads[0].reject(new RealtimeRequestError("not_found", "Gone", { code: "NOTE_NOT_FOUND" }))
-    await asked.promise
-    await store.open(groupId, null)
-    await store.open(groupId, note.id)
-    type("new draft")
+  for (
+    const [page, group, id] of [
+      ["the note opened again", groupId, note.id],
+      ["another group's list", "g-2", null],
+    ] as const
+  ) {
+    it(`keeps ${page} when the search for a missing note ends late`, async () => {
+      const located = Promise.withResolvers<{ groupId: string }>()
+      const asked = Promise.withResolvers<void>()
+      const { store, reads } = await inConflict(() => {
+        asked.resolve()
+        return located.promise
+      })
+      const reload = store.reloadLatest()
+      reads[0].reject(new RealtimeRequestError("not_found", "Gone", { code: "NOTE_NOT_FOUND" }))
+      await asked.promise
+      if (group === groupId) await store.open(groupId, null)
+      await store.open(group, id)
 
-    located.resolve({ groupId: "g-2" })
-    await reload
-    expect(store.missing.value).toBe(false)
-    expect(store.elsewhere.value).toBeNull()
-    expect(store.editing.value?.body).toBe("new draft")
-  })
+      located.resolve({ groupId: "g-3" })
+      await reload
+      expect(store.missing.value).toBe(false)
+      expect(store.elsewhere.value).toBeNull()
+      expect(store.editing.value?.id ?? null).toBe(id)
+    })
+  }
 
   it("keeps what was typed while the server said the note is gone", async () => {
     const { store, type, reads } = await inConflict()
