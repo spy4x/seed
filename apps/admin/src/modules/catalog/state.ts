@@ -13,7 +13,6 @@ import {
   type CatalogLinkSource,
   type CatalogPhoto,
   catalogPhotoContentType,
-  type CatalogText,
   type CatalogTrackingLink,
   parseCatalogCategoryFields,
   parseCatalogSourceFields,
@@ -30,6 +29,7 @@ import {
   type CatalogItemDraft,
   catalogItemDraft,
   catalogItemFields,
+  type CatalogPhotoChange,
   type CatalogPhotosState,
   sameCatalogItemDraft,
 } from "@ui/admin/catalog-item-draft.ts"
@@ -549,7 +549,7 @@ export function createCatalogState(
       )
     },
 
-    savePhoto(photoId: string, change: { alt: CatalogText; colourId: string | null }) {
+    savePhoto(photoId: string, change: CatalogPhotoChange) {
       return state.photoWrite(`/${photoId}`, change, adminText().t(`AdminCatalog.donePhotoSaved`))
     },
 
