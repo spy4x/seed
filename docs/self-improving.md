@@ -21,8 +21,9 @@ startup and hourly. It saves the last completed UTC day and Monday–Sunday week
 database. A longer outage leaves a gap. Only adjacent reports are compared. The chart and its
 data table end at the selected report.
 
-Sign-ups are completed registrations in the authentication audit. Subscription starts (including
-trials) and ends count provider events by receipt time. Gifts and lifetime payments do not count.
+Sign-ups count distinct accounts that registered directly or kept a guest account. Starting a
+guest session does not count. Subscription starts (including trials) and ends count provider
+events by receipt time. Gifts and lifetime payments do not count.
 With billing off, both figures are unavailable. A net loss of subscriptions takes priority, then
 a fall in sign-ups, then two periods with sign-ups but no new subscriptions. These counts cannot
 show whether the same people subscribed.

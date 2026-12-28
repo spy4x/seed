@@ -88,6 +88,26 @@ Deno.test(`archives only completed UTC periods, preserving gaps, links and count
   })
 })
 
+Deno.test(`counts direct registrations and kept guests once, excluding guest starts`, async () => {
+  await withSchema(async (sql) => {
+    for (let i = 0; i < 3; i++) await person(sql, BEFORE)
+    const [direct, kept, guest] = await sql`SELECT id FROM users ORDER BY id`
+    await sql`
+      INSERT INTO auth_audits (user_id, event_type, created_at) VALUES
+        (${direct.id}, ${AuthAuditEventType.SIGNED_UP}, ${IN_PERIOD}),
+        (${kept.id}, ${AuthAuditEventType.GUEST_STARTED}, ${BEFORE}),
+        (${kept.id}, ${AuthAuditEventType.GUEST_KEPT}, ${IN_PERIOD}),
+        (${kept.id}, ${AuthAuditEventType.GUEST_KEPT}, ${IN_PERIOD}),
+        (${guest.id}, ${AuthAuditEventType.GUEST_STARTED}, ${IN_PERIOD})
+    `
+    await saveStrategyReports(sql, new Date("2026-12-01T00:00:00Z"), true)
+    await saveStrategyReports(sql, NOW, true)
+    const [report] = await readStrategyReports(sql)
+    expect(report.previous?.signUps).toBe(0)
+    expect(report.signUps).toBe(2)
+  })
+})
+
 Deno.test(`suggests one supported action and treats disabled billing as unavailable`, async () => {
   await withSchema(async (sql) => {
     await person(sql, BEFORE)

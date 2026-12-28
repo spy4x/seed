@@ -22,7 +22,8 @@ export async function saveStrategyReports(sql: Client, now: Date, billing: boole
       )
     ), counts AS MATERIALIZED (
       SELECT m.*, (
-        SELECT count(*) FROM auth_audits WHERE event_type = ${AuthAuditEventType.SIGNED_UP}
+        SELECT count(DISTINCT user_id) FROM auth_audits
+        WHERE event_type IN (${AuthAuditEventType.SIGNED_UP}, ${AuthAuditEventType.GUEST_KEPT})
           AND created_at >= lo AND created_at < hi
       ) AS sign_ups, b.*
       FROM missing m LEFT JOIN LATERAL (
