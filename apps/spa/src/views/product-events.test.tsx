@@ -232,8 +232,12 @@ describe("keeping a guest account with a passkey", () => {
         expect(reads).toBe(typeof status === "string" ? 0 : 1)
         expect(sessionState.value.user).toEqual(expected)
         expect(sessionState.value.isMfaRequired).toBe(status === 202)
-        if (expected === guest) expect(seen.every((user) => user === guest)).toBe(true)
-        if (switchTo !== undefined) expect(seen.slice(1)).not.toContain(guest)
+        if (expected === guest) {
+          for (const user of seen) expect(user).toEqual(guest)
+        }
+        if (switchTo !== undefined) {
+          for (const user of seen.slice(1)) expect(user).toEqual(switchTo)
+        }
       } finally {
         unsubscribe()
         globalThis.fetch = previous
