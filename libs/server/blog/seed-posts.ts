@@ -420,8 +420,8 @@ export async function upsertSeedPosts(
           WHERE id = ${id}
         `
       } else {
-        // A post that went live was written then.
-        const writtenAt = live ? post.publishAt : now
+        // A translation can arrive long after the publication date it shares with its original.
+        const writtenAt = live && translationOf === null ? post.publishAt : now
         await tx`
           INSERT INTO blog_posts (
             id, slug, title, seo_title, description, tldr, topic, cover_url, cover_alt, cover_file,

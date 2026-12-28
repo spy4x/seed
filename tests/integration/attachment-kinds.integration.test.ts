@@ -247,16 +247,12 @@ for (const state of [`live`, `restorable`]) {
         INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
         VALUES (${outside.groupId}, ${guest}, ${GroupRole.EDITOR}, ${outside.owner})
       `
-      const unmoved = await outside.attach(guest)
+      const joined = await outside.attach(guest)
       const actors = async (id: string) =>
         (await sql`SELECT actor_user_id FROM audit_events WHERE entity_id = ${id} ORDER BY id`)
           .map((row) => row.actorUserId)
       const files = async (user: number) =>
         (await attachmentsSection(KINDS).rows(sql, user)).map((row) => row.id).sort()
-      await sql.begin(async (tx) => {
-        expect(await moveGuestGroups(tx, editor, target, KINDS)).toBe(0)
-      })
-      expect(await files(editor)).toEqual([other.id])
       if (state === `restorable`) {
         await sql`UPDATE groups SET deleted_at = now() WHERE id = ${groupId}`
       }
@@ -268,21 +264,18 @@ for (const state of [`live`, `restorable`]) {
         await sql`SELECT created_by_user_id FROM task_attachments WHERE id = ${onTask.id}`
       expect(before.createdByUserId).toBe(guest)
       await sql.begin(async (tx) => {
-        expect(await moveGuestGroups(tx, guest, target, KINDS)).toBe(2)
+        expect(await moveGuestGroups(tx, guest, target, KINDS)).toBe(3)
         expect(await deleteGuest(tx, guest)).toBe(true)
       })
       if (state === `restorable`) {
         await sql`UPDATE groups SET deleted_at = NULL WHERE id = ${groupId}`
       }
       expect({ files: await files(target), actors: await actors(task) }).toEqual({
-        files: [onNote.id, onTask.id].sort(),
+        files: [onNote.id, onTask.id, joined.id].sort(),
         actors: [target, editor],
       })
       expect(await files(editor)).toEqual([other.id])
-      expect(await actors(outside.task)).toEqual([null])
-      const [file] =
-        await sql`SELECT created_by_user_id FROM task_attachments WHERE id = ${unmoved.id}`
-      expect(file.createdByUserId).toBeNull()
+      expect(await actors(outside.task)).toEqual([target])
     })
   })
 }

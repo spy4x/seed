@@ -373,7 +373,7 @@ function Editor(props: WithGroup): JSX.Element {
               aria-describedby={errors.title ? "note-title-error" : undefined}
               autocomplete="off"
               placeholder={t.t(`NoteEditor.titleLabel`)}
-              class="-mx-2 block w-full min-w-0 resize-none overflow-hidden rounded-md border-0 bg-transparent px-2 py-0 text-xl font-semibold text-foreground field-sizing-content placeholder:text-muted hover:bg-hover focus:bg-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus sm:text-2xl"
+              class="-mx-2 block w-screen max-w-full min-w-0 resize-none overflow-hidden rounded-md border-0 bg-transparent px-2 py-2 sm:py-0 text-xl font-semibold text-foreground field-sizing-content placeholder:text-muted hover:bg-hover focus:bg-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus sm:text-2xl"
               maxLength={NOTE_TITLE_MAX_LENGTH}
               value={value.title}
               // A title is one line that wraps: Enter saves, as it would in a one-line field.

@@ -154,7 +154,7 @@ Deno.test("only an unexpected socket failure writes a line Vector counts for Api
   expect(msg).toMatch(new RegExp(pattern!))
 })
 
-Deno.test("the ApiErrors rule asks for the metric and the status Vector makes of a 500", async () => {
+Deno.test("the ApiErrors rule asks for the metric and the statuses Vector makes of a 500 and a socket failure", async () => {
   const [, , serverError] = await requestLogLines()
   const vector = parse(await Deno.readTextFile(new URL("vector.yml", CONFIGS))) as VectorConfig
   const [metric] = vector.transforms.api_request_metrics.metrics
@@ -164,7 +164,15 @@ Deno.test("the ApiErrors rule asks for the metric and the status Vector makes of
   const rule = rules.groups.flatMap((group) => group.rules).find((r) => r.alert === `ApiErrors`)
   const asked = rule?.expr.match(/([a-z_]+)\{[^}]*status=~"([^"]+)"\}/)
   expect(asked?.[1]).toBe(metric.name)
-  expect(asked?.[2].split("|")).toContain(await statusClassOf(serverError))
+  const statuses = asked?.[2].split("|")
+  expect(statuses).toContain(await statusClassOf(serverError))
+  const socketStatus = vector.transforms.api_requests.source.match(
+    /\bmatch\(msg, r'[^']+'\) \{\s*\. = \{ "status": "([^"]+)" \}/,
+  )?.[1]
+  expect(
+    statuses,
+    `The ApiErrors rule in alerts.yml must accept the socket status that vector.yml writes`,
+  ).toContain(socketStatus)
 })
 
 Deno.test("Vector counts the lines of the container the API runs as", async () => {

@@ -22,9 +22,10 @@
  *   log), so content in shared groups stays, by "Deleted user".
  *   The dashboard's sign-up weeks keep counting the removed groups, as numbers without an id.
  * - **Lock order.** Every path that meets account deletion takes its row locks in one order:
- *   the password key (`auth_keys`), then the deletion request (`account_deletions`), then the
- *   `users` row, then `groups` (in id order). The delete for good and a password reset take the
- *   first three; a sign-in's restore takes the request, then the `users` row; group writes
+ *   the auth user, then the password key, then the deletion request (`account_deletions`), then
+ *   the `users` row, then `groups` (in id order). The delete for good and a password reset take the
+ *   first four. For an unproven key, a reset claims the address before locking that key.
+ *   A sign-in's restore takes the request, then the `users` row. Group writes
  *   (`lockActorRole` — notes, attachments, tags, group edits) and membership changes take `users`
  *   before `groups`, matching this order so concurrent writes and deletions wait instead of
  *   deadlocking. A new path that takes these locks in a different order deadlocks against deletion.
@@ -53,6 +54,7 @@ import { handOverBilling } from "../billing/handover.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { departingGroupWeeks, keepDepartedGroupWeeks } from "./admin-group-stats.ts"
 import { expireAccountDataExports } from "./data-export.ts"
+import { lockAuthUserRow } from "./lock-auth-user.ts"
 
 /** One waiting request, as {@link recordAccountDeletion} wrote it. */
 export interface AccountDeletionRequest {
@@ -213,7 +215,7 @@ export async function isAccountDeletionWaiting(
  * Nothing happens when the request is gone (the person signed in) or not due yet. When something
  * stops it again, the request is kept for the nightly run and the account stays soft-deleted.
  *
- * Locks the password key first, then the request, then the `users` row, then, in id order, the
+ * Locks the auth user, password key, request, then the `users` row, then, in id order, the
  * `groups` they own or wrote a note or tag in. A password change and a password reset take the key
  * before the user's row, a reset or a sign-in removes the request before the row, and group writes
  * (`lockActorRole`) take `users` before `groups`, so each of them waits for this delete, or it for
@@ -229,6 +231,7 @@ export async function hardDeleteAccount(
       SELECT user_id AS "userId" FROM account_deletions WHERE id = ${deletionId}
     `
     if (!owner) return HardDeleteOutcome.NothingDue
+    await lockAuthUserRow(tx, owner.userId)
     await tx`
       SELECT 1 FROM auth_keys
       WHERE method = ${PASSWORD_METHOD} AND user_id = ${owner.userId}

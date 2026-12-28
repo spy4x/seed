@@ -126,7 +126,9 @@ sign-in code.
 - **Running twice** changes nothing. A retried job writes the same copies under the same keys. An
   image whose row is gone, because its picture was replaced meanwhile, leaves nothing behind.
 - **A refused image** gets `images.refused`, no copy, and loses its original too. That is a file
-  libvips cannot read, one that is not JPEG, PNG, WebP or HEIC, or one over 100 million pixels.
+  libvips cannot read, one that is not JPEG, PNG, WebP or HEIC, or one over 51 million pixels,
+  which is refused before it is decoded. One that ended two runs in a row while it was being
+  decoded is refused as too large as well, so it never holds up the pictures behind it.
 - **Deleting** an `images` row deletes its variants' rows. Both queue their files in
   `file_deletions`, which the worker empties.
 
@@ -143,6 +145,17 @@ On Node or Bun it has no such limits
 The catalog's photos are processed this way too ([catalog.md](catalog.md)), and so are the images
 a blog post's body shows ([blog.md](blog.md#images-in-a-post)). Attachments are not:
 they are kept and downloaded as uploaded.
+
+### Memory
+
+The worker decodes one picture at a time. `WORKER_MEM_LIMIT` must cover the worker itself, about
+280 MB, and that picture. The default, `1G`, fits a 50-megapixel photo in every format the worker
+reads, except a transparent 10-bit HEIC, which fits up to about 27 megapixels. `512M` fits a
+12-megapixel phone photo.
+
+The worker starts with a lower limit too, but refuses a picture that needs more after two runs. At
+`256M` a 12-megapixel photo may not fit. To accept larger pictures, raise `IMAGE_PIXEL_LIMIT`
+(`libs/server/files/images.ts`) and `WORKER_MEM_LIMIT` together.
 
 ## Next
 

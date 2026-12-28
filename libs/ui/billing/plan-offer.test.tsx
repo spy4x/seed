@@ -12,11 +12,17 @@ import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { createFormatters } from "@spy4x/time/format"
 import {
   BillingStatus,
-  FREE_PLAN_ID,
+  findPlan,
   type GroupBilling,
-  PLANS,
+  PRO_PLAN_ID,
   type ProductOffer,
 } from "@domain/billing"
+import {
+  TEST_FREE_PLAN,
+  TEST_PLANS,
+  TEST_PRO_PLAN,
+  testLimits,
+} from "../../domain/billing/test-plans.ts"
 import { FREE_OWNER, PRO_OWNER } from "./billing-fixtures.ts"
 import { GroupBillingPanel, type GroupBillingPanelProps } from "./billing-screen.tsx"
 import { GroupPurchases } from "./group-purchases.tsx"
@@ -63,6 +69,7 @@ const panel = (props: Partial<GroupBillingPanelProps> & { billing: GroupBilling 
       memberCount={2}
       ownerName="Ann"
       trial={null}
+      plans={TEST_PLANS}
       {...props}
     />,
     t,
@@ -151,10 +158,10 @@ describe("a plan sold for one payment on the billing tab", () => {
   })
 
   it("says nothing of ending a subscription to a plan the purchase would not replace", async () => {
-    const team = { ...PLANS.find((plan) => plan.id === "pro")!, id: "team", name: "Team" }
+    const team = { ...TEST_PRO_PLAN, id: "team", name: "Team" }
     await panel({
       billing: { ...PRO_OWNER, planId: "team", products: [OFFER] },
-      plans: [...PLANS, team],
+      plans: [...TEST_PLANS, team],
     })
 
     expect(find("plan-offer")).not.toBeNull()
@@ -179,15 +186,14 @@ describe("a plan sold for one payment on the billing tab", () => {
   })
 
   it("promises the granted plan's refund, and none for a plan without one", async () => {
-    const pro = PLANS.find((plan) => plan.id === "pro")!
-    await panel({ billing: OFFERED, plans: [{ ...pro, refundDays: 30 }] })
+    await panel({ billing: OFFERED, plans: [{ ...TEST_PRO_PLAN, refundDays: 30 }] })
     expect(find("plan-offer")!.textContent).toContain(
       "Changed your mind? Ask within 30 days for a full refund.",
     )
 
     await act(() => render(null, root!))
     document.body.innerHTML = ""
-    await panel({ billing: OFFERED, plans: [{ ...pro, refundDays: undefined }] })
+    await panel({ billing: OFFERED, plans: [{ ...TEST_PRO_PLAN, refundDays: undefined }] })
     expect(find("plan-offer")!.textContent).not.toContain("refund")
   })
 
@@ -204,17 +210,16 @@ describe("a plan sold for one payment on the billing tab", () => {
   })
 
   it("puts the line about joining someone else's group below both options", async () => {
-    const free = PLANS.find((plan) => plan.id === FREE_PLAN_ID)!
     const none = {
-      ...free,
+      ...TEST_FREE_PLAN,
       entitlements: {
-        ...free.entitlements,
-        limits: { maxMembers: 1, maxNotes: 0, maxAttachments: 0, storageBytes: 0 },
+        ...TEST_FREE_PLAN.entitlements,
+        limits: testLimits(0, { maxMembers: 1 }),
       },
     }
     await panel({
       billing: OFFERED,
-      plans: [none, PLANS.find((plan) => plan.id === "pro")!],
+      plans: [none, TEST_PRO_PLAN],
     })
 
     const join = find("billing-join-instead")!
@@ -298,7 +303,9 @@ describe("a plan sold for one payment on the billing tab", () => {
         t={ENGLISH}
       />,
     )
-    expect(view.querySelector("[data-e2e=purchase] bdi")!.textContent).toBe("Pro")
+    expect(view.querySelector("[data-e2e=purchase] bdi")!.textContent).toBe(
+      findPlan(PRO_PLAN_ID)!.name,
+    )
   })
 
   it("shows a refunded purchase as refunded", async () => {

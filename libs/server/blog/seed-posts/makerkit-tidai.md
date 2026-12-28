@@ -4,14 +4,14 @@ language: zh-CN
 translationOf: makerkit-alternatives
 title: "Makerkit 替代方案：免费的 SaaS 模板，以及什么时候值得付钱"
 seoTitle: "Makerkit 替代方案：免费开源的 SaaS 模板"
-description: Makerkit 299 美元起，免费的 Lite 版没有计费也没有团队。这里是两样都有的免费替代品，每条信息都注明来源，并说明什么时候 Makerkit 值这个价。
+description: Makerkit 起价 349 美元，免费的 Lite 没有计费，也没有团队功能。这里有两样都具备的免费替代品，以及什么时候值得为 Makerkit 付钱。
 tldr:
-  - Makerkit 的付费套件一次性 299 或 599 美元；免费的 Lite 版没有计费、团队和管理后台。
-  - 用付费套件做的项目不能开源，自由职业者每个客户都要单独买许可证。
-  - Seed 免费且采用 MIT 许可证，带团队、按成员计费和管理应用，跑在你自己的服务器上。
-  - 想要 Supabase、Next.js、React Router 和面向编程智能体的工具，就选 Makerkit。
+  - Makerkit 单人开发者 349 美元，团队 649 美元，一次付清，不退款。
+  - 免费的 Lite 没有计费、团队和管理后台。
+  - Seed 三样都有，采用 MIT 许可证，免费，跑在你自己的服务器上。
+  - 想要 Supabase、Next.js、React Router 或 React Native 应用，就买 Makerkit。
 topic: 问答
-intro: "Makerkit 是做工精良的付费套件，还有一个免费的 Lite 版，而两者之间的差距，正是面向团队的产品所需要的东西。下面是能补上这个差距的免费替代品，每个事实都附有来源，也说明什么情况下付钱买 Makerkit 才是对的。"
+intro: "免费的 Makerkit 正好停在团队产品开始的地方：计费、团队账号和管理后台都在付费版里。这篇讲哪些可以免费用，以及换作我，什么时候会掏钱。"
 relatedFeature: deploy
 coverAlt: "一个敞开的紫色大工具箱，托盘里装满工具；旁边是一个上了挂锁、合着的灰色小工具箱。"
 author: Anton Shubin
@@ -20,63 +20,90 @@ publishAt: 2026-11-05T09:00:00Z
 newsletter: false
 ---
 
-能保留 Makerkit 付费套件所增加的东西（团队、计费和管理后台）的免费替代品是 Seed：一个采用 MIT 许可证的模板，带群组和角色、Stripe 按成员计费，以及独立域名上的管理应用。Makerkit 自己的免费套件 Lite 恰好把这三样都去掉了。想要更小的免费底子，有 Next.js SaaS Starter；付费的还有 Supastarter。Makerkit 的付费套件一次性 299 或 599 美元。
+最接近 Makerkit 的免费替代品是 Seed。Makerkit 自家的免费版 Lite 缺的三样东西，它都有：团队、计费和管理后台。Seed 是我做的，所以我的建议请打个折再听。
 
-Seed 是我做的，读的时候请记住这一点。关于其他产品的每条信息都链接到来源，每个页面我都在 2026 年 11 月 4 日读过。有变化？[提一个 issue](https://github.com/spy4x/seed/issues)，我来改。
+想免费留在 Next.js 上，可以看 Next.js SaaS Starter。愿意付钱的话，拿 Makerkit 和 Supastarter 比一比。Makerkit 起价 349 美元，一次付清。
 
 ## Makerkit 提供什么，Lite 又缺什么？
 
-[Makerkit](https://makerkit.dev/) 在三种数据层（Supabase；Drizzle 加 Better Auth；Prisma 加 Better Auth）上提供套件，面向 Next.js 16、TanStack Start，Supabase 版还支持 React Router 8。首页列出：密码、魔法链接、可选通行密钥、OAuth 和身份验证器应用登录；带角色和邀请的团队账户；固定、按席位或按用量的 Stripe 订阅；可以以用户身份登录或封禁用户的超级管理员；多语言；博客和文档；Supabase 套件里的实时通知。面向编程智能体，它还提供规则、技能和一个 MCP 服务器。
+付费的 [Makerkit](https://makerkit.dev/) 是一套现成的底座，适合卖给团队的产品。登录、带角色和邀请的团队账号、Stripe 计费都做好了。超级管理员可以封禁用户，也可以以某个用户的身份登录。博客、文档和多语言也都包含在内。
 
-[价格页](https://makerkit.dev/pricing)列出两种一次性许可证，均含终身更新：
+先选数据库这一侧：Supabase、Drizzle 或 Prisma。框架是 Next.js 或 TanStack Start，Supabase 版还可以选 React Router。另有一套较新的 [Cloudflare 版](https://makerkit.dev/cloudflare)，单独出售，里面带一个 React Native 应用。
 
-- **Pro**，349 美元，套件卡片上标 299 美元：1 名开发者，项目不限数量。
-- **Teams**，649 美元，卡片上标 599 美元：仓库最多 5 人。
+[价格页](https://makerkit.dev/pricing)上有两种许可证，都是一次付清、终身更新。Pro 给一位开发者用，Teams 最多五位。
 
-购买前请读条款，有两条出人意料。自由职业者每个客户都要单独买一份许可证。用付费套件做的项目不能作为开源发布，这种用途页面会让你去用 Lite。获得访问权限后一般不退款，所以价格页自己也建议先试 Lite。
+付钱之前先读[许可证](https://makerkit.dev/license)。有三条，换作我多半会踩坑：
 
-[Makerkit Lite](https://github.com/makerkit/nextjs-saas-starter-kit-lite) 免费、MIT，GitHub 约 470 星：Next.js、Supabase 登录、个人资料页、多语言和营销页。README 列出了它去掉的东西，而这张清单正是团队产品的核心：计费、团队账户、邮件模板、超级管理后台、博客和文档。
+- 给客户做项目要买 Teams，而且每个拿到代码的客户自己也要有一份许可证；
+- 用付费版做的产品不能作为开源项目发布；
+- 不退款。
+
+[Makerkit Lite](https://github.com/makerkit/nextjs-saas-starter-kit-lite) 免费，采用 MIT，所以一分钱不花就能先读代码。里面有 Next.js、Supabase、登录、个人资料页、多语言和营销页面。
+
+它的 README 也写明了哪些只有付费版才有：计费、团队账号、邮件、博客和超级管理后台。如果你的客户是团队，这份清单就是你头几周的活儿。
 
 ## 一张表看懂 Makerkit 和替代方案
 
-| 模板                                                                      | 价格                                    | 许可证                     | 技术栈                                  | 团队与计费                       | 托管                                 |
-| ------------------------------------------------------------------------- | --------------------------------------- | -------------------------- | --------------------------------------- | -------------------------------- | ------------------------------------ |
-| [Makerkit](https://makerkit.dev/pricing)                                  | 一次性 299 或 599 美元（标价 349、649） | 付费，不可开源，按客户授权 | Next.js、React Router 或 TanStack Start | 有，按席位                       | 推荐 Vercel；Cloudflare、Docker、VPS |
-| [Makerkit Lite](https://github.com/makerkit/nextjs-saas-starter-kit-lite) | 免费                                    | MIT                        | Next.js、Supabase                       | 无                               | 未提及                               |
-| [Seed](https://github.com/spy4x/seed)                                     | 免费                                    | MIT                        | Hono、Preact；Postgres                  | 有，按成员                       | 你自己的服务器，Docker Compose       |
-| [Supastarter](https://supastarter.dev/)                                   | 一次性 349、799 或 1499 美元            | 付费，禁止再分发           | Next.js、Nuxt 或 TanStack Start         | 有，按席位                       | Vercel、Docker、Coolify 等           |
-| [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)            | 免费                                    | MIT                        | Next.js、Drizzle；Postgres              | Owner 和 Member；Stripe Checkout | Vercel                               |
+| 模板                                                                      | 价格                            | 许可证                 | 技术栈                                  | 团队与计费                       | 托管                                        |
+| ------------------------------------------------------------------------- | ------------------------------- | ---------------------- | --------------------------------------- | -------------------------------- | ------------------------------------------- |
+| [Makerkit](https://makerkit.dev/pricing)                                  | 349 或 649 美元，一次付清       | 付费，不能开源         | Next.js、React Router 或 TanStack Start | 有，固定价、按席位或按用量       | 推荐 Vercel；也可用 Cloudflare、Docker、VPS |
+| [Makerkit Lite](https://github.com/makerkit/nextjs-saas-starter-kit-lite) | 免费                            | MIT                    | Next.js、Supabase                       | 没有                             | 未核对                                      |
+| [Seed](https://github.com/spy4x/seed)                                     | 免费                            | MIT                    | Hono、Preact；Postgres                  | 有，按成员                       | 自己的服务器，Docker Compose                |
+| [Supastarter](https://supastarter.dev/pricing)                            | 349、799 或 1499 美元，一次付清 | [付费，不得再分发][sl] | Next.js 或 TanStack Start               | 有，按席位                       | Vercel、Docker、Coolify 等                  |
+| [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)            | 免费                            | MIT                    | Next.js、Drizzle；Postgres              | Owner 和 Member；Stripe Checkout | Vercel                                      |
 
-Makerkit 的托管一栏来自它的[上线检查清单](https://makerkit.dev/docs/next-supabase-turbo/going-to-production/checklist)：推荐 Vercel，并提醒 Docker 或 VPS“需要更多配置”。[对比页](/zh-CN/compare)列出了六个模板的 19 项功能。
+这里链接的每个页面我都在 2026 年 12 月 28 日读过，价格是不打折的标价。Makerkit 的托管信息来自它的[上线检查清单](https://makerkit.dev/docs/next-supabase-turbo/going-to-production/checklist)。哪里过时了？[提个 issue](https://github.com/spy4x/seed/issues)，我来改。
+
+[完整对比表](/zh-CN/compare)里有更多模板，逐项功能并排比较。
 
 ## 在中国开发，收款怎么办？
 
-根据 [Stripe 的国家列表](https://stripe.com/global)（2026 年 11 月 4 日核对），Stripe 不支持中国大陆的公司，但支持香港公司。Seed 只通过 Stripe 收款。Makerkit 首页在 Stripe 之外还提到了 Polar，它自称 [merchant of record](https://polar.sh/)（记录商家）；它是否接受你所在的地区，请向 Polar 确认。Seed 已经翻译成包括简体中文在内的九种语言。
+[Stripe 的国家和地区列表](https://stripe.com/global)里有香港，没有中国大陆，而 Seed 只通过 Stripe 收款。所以用 Seed 收钱，需要一个在列表所含地区开通的 Stripe 账户。
+
+Makerkit 还支持 Polar，它以 [merchant of record](https://polar.sh/)（记录商家）的身份替你销售。它收不收你所在地区的卖家，买模板之前先问清楚。语言方面不用操心，Seed 从应用到邮件都有简体中文。
 
 ## 哪个免费替代品补上了 Makerkit Lite 缺的东西？
 
-**Seed** 三样都有。每个人注册时都会得到一个群组，角色有查看者、编辑、管理员和所有者。Stripe 按成员计费，带免费方案、14 天试用和付款失败后的宽限期。独立域名上的管理应用可以查找用户、退款，并把每个操作记进审计日志。登录支持密码、通行密钥、邮件验证码、Google 和 GitHub，第二因素用身份验证器应用。它还有 Makerkit 任何页面都没提到的东西：断网也能打开并把修改排队的应用，以及写在 Compose 文件里的服务器监控（VictoriaMetrics、Grafana）和备份。
+是 Seed。每个人注册时都会得到一个群组，可以用邮件邀请别人加入，角色从查看者到所有者。Stripe 按成员收费，账单随群组人数变化。免费套餐里邀请来的人只能当查看者，其他角色要付费套餐才有。
 
-因为 Seed 是 MIT，许可证的那两个意外都不存在：把你的产品开源发布，或者在上面做十个客户项目，谁都不需要第二份许可证。我自己就在 Seed 上给客户做 MVP，所以这不是纸上谈兵。
+管理后台有自己的地址。你在那里找到某个人，给他退款，审计日志会记下是你团队里谁操作的。
 
-**Next.js SaaS Starter**（约 16,300 星）介于 Lite 和付费套件之间：Owner 和 Member 两种角色的团队，基于 Next.js、Drizzle 和 Postgres 的 Stripe Checkout 与 Customer Portal，没有管理后台。
+Seed 有两样东西，我在 Makerkit 首页上没找到。应用断网也能打开，改动稍后再发送。服务器监控和备份都写在 Compose 文件里。备份默认是关的，要[配好存储桶和它的密钥](https://github.com/spy4x/seed/blob/main/docs/backups.md)才会跑，请在第一个客户到来之前弄好。
+
+MIT 许可证还省去了上面那番细读。把产品开源，或者给十个客户做十个产品，谁都不用再买第二份许可证。
+
+再说弱点。Seed 还年轻，维护的人只有我一个。[Android](https://github.com/spy4x/seed/blob/main/docs/android.md) 和 [iOS](https://github.com/spy4x/seed/blob/main/docs/ios.md) 应用显示的是网页版，桌面应用[还没做](https://github.com/spy4x/seed/issues/203)。
+
+Next.js SaaS Starter 更小巧。它有 Owner 和 Member 组成的团队、Stripe Checkout 和 Customer Portal。登录用邮箱和密码，README 里没提管理后台。我查看时，最后一次提交已经是一年前，所以依赖包得自己更新。
 
 ## 托管还要另花多少？
 
-Makerkit 的检查清单推荐 Vercel，主力套件跑在 Supabase 上。这对组合按月收费，按开发者席位、按数据库计。Seed 跑在你租的一台服务器上。选一台服务器和团队人数：
+Makerkit 的检查清单推荐 Vercel，主力版本跑在 Supabase 上。两边都有免费套餐，这里比的是 Pro 套餐，Vercel 按开发者人数收。Seed 只要一台租来的服务器。选一下服务器和团队人数：
 
 <HostingCost server="cx23" developers={1} />
 
-一名开发者时，Seed 在 CX23 上每月 12.48 欧元，Vercel Pro 加 Supabase Pro 是 45 美元。这不是完全对等的比较：托管组合会替你更新、扩容和备份。怎么把 Seed 放到服务器上：见[部署指南](/zh-CN/docs/deploy)。
+只有一位开发者时，Seed 用最小的服务器每月花 12.48 欧元，Vercel Pro 加 Supabase Pro 要 45 美元。服务器价格取自 2026 年 11 月 3 日的 Hetzner。
+
+贵的那一对会自己更新和备份。自己的服务器总得有人装更新，这个人就是你。
+
+怎么把 Seed 放上服务器，看[部署指南](/zh-CN/docs/deploy)。Makerkit 也能放在自己的服务器上，按它的清单，要多做些配置。
 
 ## 什么时候值得为 Makerkit 付钱？
 
-- **你想用 Supabase。** Makerkit 的主力套件依赖它的认证、存储和 row-level security。Seed 有自己的 Postgres 和登录。
-- **你想用 Next.js 或 React Router。** Seed 全部用 Preact，公开网站也是。
-- **你需要以用户身份登录、按用量计费或第二家支付服务商。** Makerkit 列出了前两项，首页还在 Stripe 旁边提到 Polar。Seed 三样都没有，Stripe 是它唯一的服务商。
-- **你和编程智能体一起工作。** Makerkit 有 MCP 服务器和技能。Seed 有[给智能体的说明](/zh-CN/docs/ai-agents)，但没有 MCP 服务器（[#211](https://github.com/spy4x/seed/issues/211)）。
-- **你想要有长期记录的维护者。** Makerkit 说它从 2022 年起就全职维护。Seed 很年轻，只有一位维护者：我。
+换作我，这些情况会付：
+
+- 你想用 Supabase。Makerkit 的主力版本就是围绕它做的，Seed 用自己的 Postgres 和自己的登录。
+- 你想用 Next.js 或 React Router。Seed 全部是 Preact，连公开网站也是。
+- 你想按用量收费，或者通过 Polar 收款。Seed 按成员收费，只支持 Stripe。
+- 客服需要在后台以用户身份登录。Seed 的 API 可以只读方式打开某个账号，但管理后台还没有这个按钮。
+- 你想要 React Native 应用。Seed 的手机应用显示的是网页版。
+- 你想让编程智能体通过 MCP 服务器学习这套模板。Seed 给它的是[书面说明和技能](/zh-CN/docs/ai-agents)。Seed 也有 MCP 服务器，不过是让 AI 助手使用正在运行的产品。
+- 你看重年头。Makerkit 说自己从 2022 年起一直全职维护。
 
 ## 做决定前，怎么先试试 Seed？
 
-打开[在线演示](https://app.seedsaas.com)：点一下就打开一个带示例数据的访客账户，两分钟内就能建团队、邀请成员、打开计费页面。然后 clone [仓库](https://github.com/spy4x/seed)。如果 Makerkit 更合适，就照它价格页的建议，从 Lite 开始。更多选择：[Supastarter 替代方案](/zh-CN/blog/supastarter-tidai)。
+打开[在线演示](https://app.seedsaas.com)，点一下就有一个带示例数据的访客账号。做一遍你的客户第一天会做的事：建团队，写一条笔记，打开计费页面。邀请别人需要带邮箱的账号，访客做不了。演示每晚清空，随便折腾，弄坏了我也不心疼。代码在[仓库](https://github.com/spy4x/seed)里。
+
+然后把 Makerkit Lite 克隆下来，也给它一个小时。两个都不合适的话，[Supastarter 替代品](/zh-CN/blog/supastarter-tidai)里还有别的选择。
+
+[sl]: https://supastarter.dev/legal/license

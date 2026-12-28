@@ -42,10 +42,11 @@ An edit of a note's title, from one tab until another tab of a member shows it.
    loses its Postgres connection, a group change can stay invisible until the next hint, page
    reconnect or refresh. The page's socket can stay open through the database outage.
 
-## How the inbox catches up
+## How the inbox and profile picture catch up
 
-An inbox change sends a hint to the user's open tabs. Each tab reads the unread count again.
-Postgres does not replay changes missed while the API was disconnected. When the inbox listener
+The API sends a hint to the user's open tabs when their inbox changes or the worker marks their
+picture ready or refused. Each tab reads the unread count and profile again without a reload.
+Postgres does not replay changes missed while the API was disconnected. When either listener
 subscribes again, the API sends each connected user their own hint in batches over up to three
 seconds. The first subscription sends no hints.
 
@@ -172,8 +173,10 @@ signing in again over its own session) moves its subscription to it.
     **Audit.** Rename, delete and restore each write an `audit_events` row (kind `group.renamed`,
     `group.deleted`, `group.restored`, with the actor and request id) in the same transaction as
     the change. Migration `2026_10_08_0001_audit_outlives_group.sql` makes `audit_events.group_id`
-    nullable with `ON DELETE SET NULL`, so the purge leaves the rows behind with the group id
-    emptied; they are the record of who deleted what.
+    nullable with `ON DELETE SET NULL`. Purging a group clears the group id and details on its
+    audit rows. For rows with an operator marker and for operator file opens and downloads, only
+    `name` and `title` are removed from the details. Handing a group in the bin to an active admin
+    when its owner’s account is deleted keeps the group and its audit history.
 
     **A note and a delete racing.** A delete can land while a note write is on its way.
     `recordGroupChange` refuses a deleted group inside the write's transaction

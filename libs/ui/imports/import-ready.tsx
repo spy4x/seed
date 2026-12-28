@@ -225,7 +225,7 @@ export function ImportReadyStep(props: ImportReadyProps): JSX.Element {
             </Notice>
           </div>
         )}
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
           <CancelImport
             cancelling={props.cancelling}
             disabled={props.offline || committing}

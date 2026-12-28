@@ -214,9 +214,8 @@ updates the demo in the same PR:
   adds three sample links (`libs/server/contact-links/sample-links.ts`).
 - **Feedback is wiped and seeded again.** The wipe empties `feedback` and `feedback_replies` like
   every other table, and the seed writes four messages from the fake people
-  (`apps/worker/demo/feedback.ts`): two new and two done, one of them with the consent to be
-  quoted under its sender's name and one with a reply shown as sent, so the admin Feedback list
-  shows both of its filters.
+  (`apps/worker/demo/feedback.ts`). Two are new and two are done. One has the sender's consent
+  to be quoted by name and operator approval as a testimonial. Another has a reply shown as sent.
   Nobody can reply in a demo: the form opens, and the send is refused to every administrator. The
   public administrator sees only these seeded messages, even when a real sender uses an example
   address. In development a done item names the administrator.
@@ -257,6 +256,9 @@ updates the demo in the same PR:
   `billing_*`, `subscriber*`, `user_totp`, `backup_status`); fix it there. The seed dates rows after
   writing them, so it then renumbers the `audit_events` and `auth_audits` rows written since it
   started to follow their times (`orderIdsByTime`), because feeds sort by id.
+- **The token API's call counts** (`api_calls_daily`, [token-api.md](token-api.md)) are demo data:
+  the wipe empties them, and the seed gives three themed groups calls on the last 30 UTC days, one
+  of them thousands a day (`apps/worker/demo/api-calls.ts`).
 - **Imports** (`imports`, `import_records`, [imports.md](imports.md)) are demo data: the wipe
   empties both, and the seed writes one saved notes import in the first themed group, whose
   batch is a few of its owner's notes (`fromFile` in `fake-data.ts`, `seedImport` in `seed.ts`).

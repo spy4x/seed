@@ -104,6 +104,8 @@ export interface InviteFormProps {
   createError?: Message | null
   /** The group's plan refused the create: shown as a notice in place of `createError`. */
   createRefusal?: PlanRefusal | null
+  /** The group's last member count reached its cap. The server still decides on submit. */
+  memberLimit?: PlanRefusal | null
   /** A refusal no field owns (offline, a role, a rate limit, a server error), above the buttons. */
   formError?: Message | null
   /**
@@ -141,6 +143,7 @@ export function InviteForm(
     creating = false,
     createError = null,
     createRefusal = null,
+    memberLimit = null,
     formError = null,
     addressRefusal = null,
     onCreate,
@@ -207,6 +210,16 @@ export function InviteForm(
   return (
     <ScreenForm pending={creating} onSubmit={onCreate}>
       <Stack data-e2e="invitation-form">
+        <div role="status" class="empty:absolute">
+          {memberLimit && !createRefusal && (
+            <PlanRefusalNotice
+              groupId={groupId}
+              refusal={memberLimit}
+              advance
+              navigate={navigate}
+            />
+          )}
+        </div>
         <p class="text-sm text-muted">
           {t.t(`GroupInvitations.formHint`)}
         </p>
@@ -290,11 +303,7 @@ export function InviteForm(
           <AddressRefusalNotice message={addressRefusalText} navigate={navigate} />
         )}
         <ErrorState focusOnAppear message={formErrorText} dataE2E="invitation-error" />
-        {
-          // On a phone the primary button is on top at full width, Cancel under it; from `sm` up
-          // they are a row at the right, the primary button last.
-        }
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
           <Button
             href={GROUP_PATHS.members(groupId)}
             navigate={navigate}

@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
+import { compile } from "tailwindcss"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { APP_CREDENTIALS_MESSAGES } from "./app-credentials.tsx"
 import type { Message } from "../shell/message.ts"
@@ -137,6 +138,19 @@ describe(`The page that connects an app`, () => {
     expect(controls[0].getAttribute(`aria-label`)).toBe(`Copy address`)
     await click(`[data-e2e=app-address] button`)
     expect(calls).toEqual([[`copy`, ADDRESS]])
+  })
+
+  it(`stacks Cancel above Create in keyboard order on a phone`, async () => {
+    await mount(<AppNewScreen {...pageProps([])} />)
+    const cancel = find(`[data-e2e=app-cancel]`)
+    const footer = cancel.parentElement!
+    const css = await compile(`@tailwind utilities;`)
+    const style = document.createElement(`style`)
+    style.textContent = css.build([...footer.classList])
+    document.body.append(style)
+
+    expect(cancel.nextElementSibling?.getAttribute(`data-e2e`)).toBe(`app-create`)
+    expect(getComputedStyle(footer).flexDirection).toBe(`column`)
   })
 
   it(`hands each typed value and the submit to the app`, async () => {

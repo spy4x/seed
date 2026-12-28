@@ -15,7 +15,7 @@
  */
 
 import type postgres from "postgres"
-import { IMAGE_WIDTHS, ImageRefusal, processImage } from "@spy4x/server/images"
+import { IMAGE_WIDTHS, ImageRefusal, type ImageResult, processImage } from "@spy4x/server/images"
 import { enqueueJob, type JobHandler } from "../jobs/jobs.ts"
 import { deleteOrQueue, type ServerFiles } from "./files.ts"
 import { queueFileDeletion } from "./upload-ledger.ts"
@@ -36,6 +36,19 @@ export const IMAGE_LATER_WIDTHS: readonly number[] = IMAGE_WIDTHS.slice(1)
 
 /** How long one image may take before the run is stopped and retried. */
 export const IMAGE_PROCESS_TIMEOUT_MS = 120_000
+
+/**
+ * The largest image decoded, in pixels: a 50-megapixel phone photo (8192 by 6144) fits. The
+ * default `WORKER_MEM_LIMIT` was measured against this size, so raise both together
+ * (docs/file-uploads.md, "Memory").
+ */
+export const IMAGE_PIXEL_LIMIT = 51_000_000
+
+/** An image is refused once this many runs in a row ended while decoding it, with no answer. */
+const MAX_LOST_DECODES = 2
+
+/** What a run writes as its job's error code before it decodes, followed by its count. */
+const LOST_DECODE = `ImageDecodeLost`
 
 /**
  * Keeps the photo at `objectKey` as image `id` and queues its processing. Inside the transaction
@@ -95,7 +108,8 @@ export function imageProcessJob(deps: ImageProcessJobDeps): JobHandler {
  * does nothing. One processed already only has its original deleted, so a run again, or one after
  * a crash between the transaction and that delete, changes nothing else. A crash before the
  * transaction stores the same variants again under the same keys. A refused image (not an image,
- * too large) is marked so, drops every variant the first job stored, and loses its original too.
+ * too large, or lost while decoding twice in a row) is marked so, drops every variant the first
+ * job stored, and loses its original too.
  */
 export function imageWidthsJob(deps: ImageProcessJobDeps): JobHandler {
   return imageJob(deps, IMAGE_LATER_WIDTHS, false)
@@ -109,8 +123,12 @@ function imageJob(
   const process = deps.process ?? processImage
   return async (event) => {
     const id = event.aggregateId
-    const [image] = await deps.sql<{ objectKey: string; processedAt: Date | null }[]>`
-      SELECT object_key, processed_at FROM images WHERE id = ${id}
+    const [image] = await deps.sql<
+      { objectKey: string; processedAt: Date | null; lastErrorCode: string | null }[]
+    >`
+      SELECT object_key, processed_at,
+        (SELECT last_error_code FROM outbox_events WHERE id = ${event.id}) AS last_error_code
+      FROM images WHERE id = ${id}
     `
     if (!image) return
     const files = deps.files
@@ -134,10 +152,17 @@ function imageJob(
     const variants: StoredVariant[] = []
     let refused: ImageRefusal | null = null
     try {
-      const result = await process(input, dir, {
-        widths,
-        signal: AbortSignal.timeout(IMAGE_PROCESS_TIMEOUT_MS),
-      })
+      const result = await decodeOnce(
+        deps.sql,
+        event.id,
+        image.lastErrorCode,
+        () =>
+          process(input, dir, {
+            widths,
+            maxPixels: IMAGE_PIXEL_LIMIT,
+            signal: AbortSignal.timeout(IMAGE_PROCESS_TIMEOUT_MS),
+          }),
+      )
       if (!result.success) refused = result.error
       for (const variant of result.output ?? []) {
         const objectKey = `${image.objectKey}/${variant.path.split(`/`).pop()}`
@@ -202,5 +227,36 @@ function imageJob(
       await files.delete(objectKey)
       await deps.sql`DELETE FROM file_deletions WHERE object_key = ${objectKey}`
     }
+  }
+}
+
+/**
+ * Runs `decode`, or refuses the image as too large when the job's last {@link MAX_LOST_DECODES}
+ * runs ended inside it with no answer: `vips` was killed, or the whole worker stopped, both of
+ * which running out of memory does. The job's attempt count cannot tell, since it also counts the
+ * runs a file store that is down failed. So the count is kept as the job's error code, written
+ * before decoding. Any run that fails with an answer has its own error's name written over it by
+ * the outbox, and one that succeeds clears it, so only lost runs in a row add up.
+ */
+async function decodeOnce(
+  sql: postgres.Sql,
+  jobId: string,
+  lastErrorCode: string | null,
+  decode: () => Promise<ImageResult>,
+): Promise<ImageResult> {
+  const lost = lastErrorCode?.startsWith(LOST_DECODE)
+    ? Number(lastErrorCode.slice(LOST_DECODE.length))
+    : 0
+  if (lost >= MAX_LOST_DECODES) return { success: false, error: ImageRefusal.TooLarge }
+  const code = `${LOST_DECODE}${lost + 1}`
+  await sql`UPDATE outbox_events SET last_error_code = ${code} WHERE id = ${jobId}`
+  try {
+    return await decode()
+  } catch (error) {
+    // The time limit stops `vips` with SIGTERM; SIGKILL is the system's, when memory runs out.
+    if (error instanceof Error && error.message.startsWith(`vips was stopped by SIGKILL`)) {
+      error.name = code
+    }
+    throw error
   }
 }
