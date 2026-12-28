@@ -455,7 +455,7 @@ export default define.page(function Home({ state }) {
         ]}
       />
       <Questions />
-      <CtaBand demoHref={spa.try} />
+      <CtaBand demoHref={spa.try} lead={t.t(`CtaBand.seedLead`)} />
     </SiteFrame>
   )
 })

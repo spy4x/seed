@@ -13,7 +13,7 @@ import {
   type UserPushTokenPublic,
 } from "@domain/identity"
 import { AccountDelete, type AccountDeleteProps } from "./account-delete.tsx"
-import { ApiTokens, type ApiTokensProps } from "../tokens/api-tokens.tsx"
+import { ApiTokens, type ApiTokensProps } from "../tokens/+lib.ts"
 import type { EmailChangeProps } from "./email-screen.tsx"
 import {
   GuestAccountDelete,

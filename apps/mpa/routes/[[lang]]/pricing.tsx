@@ -168,7 +168,7 @@ export default define.page(function Pricing({ state }) {
           />
         </div>
       </Band>
-      <CtaBand demoHref={spa.try} />
+      <CtaBand demoHref={spa.try} lead={t.t(`CtaBand.seedLead`)} />
     </SiteFrame>
   )
 })

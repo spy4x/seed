@@ -13,10 +13,6 @@ import type { AuthRouteDependencies } from "./auth.ts"
 import { authOTPSchema, authTotpDisconnectSchema, signInMethodProofSchema } from "@domain/identity"
 import { checkUnderFailureCount, PROVIDER_PROOF_REQUIRED } from "./auth-answers.ts"
 
-/** The answer when turning two-factor off is asked for with neither a password nor a code. */
-export const TOTP_DISCONNECT_PROOF_REQUIRED =
-  "Enter your password or the code from your authenticator app"
-
 /** Checking and connecting, mounted by `createAuthRoute` behind the first factor. */
 export function createTotpRoutes(
   {
@@ -136,10 +132,16 @@ export function createTotpDisconnectRoutes(
         )
         if (outcome !== true) return outcome
       } else if (password === undefined) {
-        if (
-          await signIn.hasPassword(authData.user.id) || !await signIn.confirmedByPasskey(authData)
-        ) {
-          return errorResponse(c, `bad_request`, { message: TOTP_DISCONNECT_PROOF_REQUIRED })
+        if (await signIn.hasPassword(authData.user.id)) {
+          return errorResponse(c, `bad_request`, {
+            message: "Enter your password or the code from your authenticator app",
+          })
+        }
+        if (!await signIn.confirmedByPasskey(authData)) {
+          return errorResponse(c, `bad_request`, {
+            message:
+              "Enter the code from your authenticator app or, if you have a passkey, sign in again with it and retry within five minutes",
+          })
         }
       } else if (!(await signIn.checkPassword(authData.user.id, password))) {
         return errorResponse(c, `bad_request`, {

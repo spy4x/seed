@@ -582,16 +582,44 @@ describe(`one customer in the admin app`, () => {
     ])
   })
 
-  it(`names a yearly subscription's period, its twelfth and what the year bills`, async () => {
-    const yearly = detail({ customer: customer({ period: BillingPeriod.Yearly }) })
+  for (
+    const [status, quantity, price, total, monthly] of [
+      [BillingStatus.Active, 1, 9000, `€90.00`, `€7.50`],
+      [BillingStatus.PastDue, 4, 9001, `€360.04`, `4 × €7.50 = €30.00`],
+    ] as const
+  ) {
+    it(`leads with the yearly charge of ${total} and mutes the monthly equivalent`, async () => {
+      const yearly = detail({
+        customer: customer({ period: BillingPeriod.Yearly, quantity, status }),
+      })
+      const plans = YEARLY_PLANS.map((plan) =>
+        plan.id === PRO_PLAN_ID ? { ...plan, yearlyAmount: price } : plan
+      )
+      await mount(<AdminBillingCustomerScreen {...customerProps([], { detail: yearly, plans })} />)
+
+      expect(find(`[data-e2e=admin-billing-period]`).textContent).toBe(`Yearly`)
+      const charge = find(`[data-e2e=admin-billing-billed-yearly]`).closest(`dd`)!
+      expect(charge.textContent).toBe(`${total} a year`)
+      expect(charge.previousElementSibling?.textContent).toBe(`Plan price`)
+      const hint = find(`[data-e2e=admin-billing-per-month]`).closest(`dd`)!
+      expect(hint).toBe(charge.nextElementSibling)
+      expect(hint.textContent).toBe(`Equivalent to ${monthly} a month`)
+    })
+  }
+
+  it(`keeps a yearly trial's zero and prospective monthly price first`, async () => {
+    const yearly = detail({
+      customer: customer({ period: BillingPeriod.Yearly, status: BillingStatus.Trialing }),
+    })
     await mount(
       <AdminBillingCustomerScreen
         {...customerProps([], { detail: yearly, plans: YEARLY_PLANS })}
       />,
     )
 
-    expect(find(`[data-e2e=admin-billing-period]`).textContent).toBe(`Yearly`)
-    expect(find(`[data-e2e=admin-billing-per-month]`).textContent).toBe(`4 × €7.50 = €30.00`)
+    expect(find(`[data-e2e=admin-billing-per-month]`).textContent).toBe(
+      `€0.00 during the trial, would be €30.00`,
+    )
     expect(find(`[data-e2e=admin-billing-billed-yearly]`).textContent).toBe(
       `€360.00 billed yearly`,
     )
@@ -601,6 +629,7 @@ describe(`one customer in the admin app`, () => {
     await mount(<AdminBillingCustomerScreen {...customerProps([], { plans: YEARLY_PLANS })} />)
 
     expect(find(`[data-e2e=admin-billing-period]`).textContent).toBe(`Monthly`)
+    expect(find(`[data-e2e=admin-billing-per-month]`).textContent).toBe(`4 × €9.00 = €36.00`)
     expect(has(`[data-e2e=admin-billing-billed-yearly]`)).toBe(false)
   })
 

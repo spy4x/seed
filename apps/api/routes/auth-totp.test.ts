@@ -2,7 +2,6 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { sameOriginHeaders } from "../_testing/mutation-requests.ts"
 import { PROVIDER_PROOF_REQUIRED } from "./auth-answers.ts"
-import { TOTP_DISCONNECT_PROOF_REQUIRED } from "./auth-totp.ts"
 import { apiError } from "../_testing/api-error.ts"
 import { buildApp, send, sessionRoutes } from "../_testing/auth-routes.ts"
 
@@ -63,12 +62,20 @@ describe("auth routes ask for proof before turning two-factor off", () => {
   })
 
   for (
-    const [name, signIn] of [
-      ["the account has a password", { confirmedByPasskey: freshPasskey.confirmedByPasskey }],
-      ["only provider proof is fresh", {
-        hasPassword: freshPasskey.hasPassword,
-        confirmedByProvider: () => Promise.resolve(true),
-      }],
+    const [name, signIn, message] of [
+      [
+        "the account has a password",
+        { confirmedByPasskey: freshPasskey.confirmedByPasskey },
+        "Enter your password or the code from your authenticator app",
+      ],
+      [
+        "only provider proof is fresh",
+        {
+          hasPassword: freshPasskey.hasPassword,
+          confirmedByProvider: () => Promise.resolve(true),
+        },
+        "Enter the code from your authenticator app or, if you have a passkey, sign in again with it and retry within five minutes",
+      ],
     ] as const
   ) {
     it(`refuses an empty object when ${name}`, async () => {
@@ -76,7 +83,7 @@ describe("auth routes ask for proof before turning two-factor off", () => {
       const response = await send(app, disconnect({}), sameOriginHeaders)
 
       expect(response.status).toBe(400)
-      expect((await apiError(response)).message).toBe(TOTP_DISCONNECT_PROOF_REQUIRED)
+      expect((await apiError(response)).message).toBe(message)
       expect(calls).toEqual([])
     })
   }

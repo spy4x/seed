@@ -11,11 +11,77 @@ import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
 
+interface Service {
+  container_name?: string
+  environment?: Record<string, string>
+  image?: string
+  profiles?: string[]
+  volumes?: (string | { type: string })[]
+  depends_on?: Record<string, { condition: string }>
+}
+
 interface ComposeFile {
-  services?: Record<string, { image?: string }>
+  services?: Record<string, Service>
 }
 
 const DIRECTORY = fromFileUrl(new URL(`../infra/compose/`, import.meta.url))
+
+Deno.test("the published stack runs production's default services and offers mpa and admin", async () => {
+  const read = async (file: string) =>
+    parse(await Deno.readTextFile(`${DIRECTORY}compose.${file}.yml`)) as ComposeFile
+  const shared = (await read(`shared`)).services!
+  const prod = (await read(`prod`)).services!
+  const images = (await read(`images`)).services!
+  const defaults = (services: Record<string, Service>) =>
+    Object.keys(services).filter((name) => !services[name].profiles?.length).sort()
+  // Production only overrides some services. Its source map upload has no published image.
+  expect(
+    defaults(images),
+    `Keep compose.images.yml in sync with production's default services except sourcemaps.`,
+  ).toEqual(defaults({ ...prod, ...shared }).filter((name) => name !== `sourcemaps`))
+  for (const name of [`mpa`, `admin`]) {
+    expect(images[name]?.profiles, `Put ${name} behind its own profile in compose.images.yml.`)
+      .toEqual([name])
+  }
+  for (const name of [`api`, `worker`]) {
+    expect(
+      images[name].depends_on?.migrate?.condition,
+      `Make ${name} wait for a successful migration in compose.images.yml.`,
+    ).toBe(`service_completed_successfully`)
+  }
+})
+
+Deno.test("the published API and MPA reach only their own project on the shared proxy network", async () => {
+  const file = parse(await Deno.readTextFile(`${DIRECTORY}compose.images.yml`)) as ComposeFile
+  const services = file.services!
+  expect(services.api.environment, `Use project container names in compose.images.yml (api).`)
+    .toMatchObject({
+      DB_HOST: `\${PROJECT}-pgbouncer`,
+      DB_DIRECT_HOST: `\${PROJECT}-db`,
+      KV_HOSTNAME: `\${PROJECT}-kv`,
+      PROXY_HOSTS: `traefik,\${PROJECT}-mpa`,
+    })
+  expect(services.mpa.environment?.API_URL).toBe(`http://\${PROJECT}-api:8000`)
+  for (const name of [`api`, `mpa`, `pgbouncer`, `db`, `kv`]) {
+    expect(services[name].container_name, `Set container_name in compose.images.yml (${name}).`)
+      .toBe(`\${PROJECT}-${name}`)
+  }
+})
+
+Deno.test("the published stack runs from images without builds or host files", async () => {
+  const file = parse(await Deno.readTextFile(`${DIRECTORY}compose.images.yml`)) as ComposeFile
+  for (const [name, service] of Object.entries(file.services!)) {
+    const where = `compose.images.yml (${name})`
+    expect(service.image, `Set a published image in ${where}.`).toBeTruthy()
+    expect(`build` in service, `Remove the build from ${where}.`).toBe(false)
+    for (const mount of service.volumes ?? []) {
+      const volume = typeof mount === `string`
+        ? /^[a-zA-Z0-9][a-zA-Z0-9_.-]*:\//.test(mount)
+        : mount.type === `volume`
+      expect(volume, `Use a named volume instead of a host path in ${where}.`).toBe(true)
+    }
+  }
+})
 
 /** The name of every Compose file in `infra/compose`, sorted. */
 async function composeFiles(): Promise<string[]> {
