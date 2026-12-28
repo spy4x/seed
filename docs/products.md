@@ -83,8 +83,9 @@ Seed runs a pull request's `check`, `lighthouse`, `browser`, `e2e-smoke`, `integ
 `runtimes` on GitHub
 ([how](woodpecker-ci-setup.md#pull-request-steps-on-github)). A product runs them on Woodpecker
 with nothing to change. Two more jobs of the workflow have no Woodpecker step: `shell-tests` runs
-`infra/scripts/*.test.sh`, the tests of Seed's own merge scripts, and fails when there is none,
-and `file-store` runs the [file store suite](files.md#check-it-works) when a change needs it.
+`infra/scripts/*.test.sh`, the tests of Seed's own merge and sync scripts, of the linked libraries
+and of the deploy's copies, and fails when there is none, and `file-store` runs the
+[file store suite](files.md#check-it-works) when a change needs it.
 Choose what happens to `.github/workflows/browser.yml`:
 
 - **Woodpecker only:** delete it, `infra/scripts/browser-plan.ts`,
