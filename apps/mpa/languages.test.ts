@@ -223,6 +223,14 @@ describe("a page's head in each language", () => {
     expect(html).toContain(`<meta property="og:locale" content="de_DE"`)
   })
 
+  it("keeps the header search link in the page's language without JavaScript (#1797)", async () => {
+    for (const prefix of [`/de`, ``]) {
+      const { html } = await get(pages, `${prefix}/pricing`)
+      const link = html.match(/<a [^>]*data-e2e="site-search-open"[^>]*>/)?.[0]
+      expect(link?.match(/href="([^"]+)"/)?.[1]).toBe(`${prefix}/search?q=`)
+    }
+  })
+
   it("translates the title and description", async () => {
     const { html } = await get(pages, `/de/pricing`)
 

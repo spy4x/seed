@@ -66,6 +66,7 @@ import {
 import { GroupsScreen, type GroupsScreenProps, NEW_GROUP_PATH } from "./groups-screen.tsx"
 import { InvitationNewScreen } from "./invitation-new-screen.tsx"
 import appEn from "@i18n/app/en.ts"
+import appRu from "@i18n/app/ru.ts"
 import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
 import { SellingContext } from "../billing/selling.ts"
 import { GROUP_PATHS, SCREEN_PATHS } from "../shell/progressive.tsx"
@@ -1463,7 +1464,11 @@ describe("PlanRefusalNotice", () => {
     await mount(<PlanRefusalNotice groupId={groupId} refusal={{ ...refusal, canUpgrade: false }} />)
     expect(has("[data-e2e=plan-refusal] a")).toBe(false)
     expect(find("[data-e2e=plan-refusal-ask-owner]").textContent)
-      .toContain("Ask the group's owner to upgrade the plan.")
+      .toBe("Its plan allows up to 3 members. Ask the group's owner to upgrade the plan.")
+  })
+
+  it("asks the owner to change plans in Russian even for groups that already pay", () => {
+    expect(appRu["PlanRefusalNotice.askOwner"]).toBe("Попросите владельца группы сменить тариф.")
   })
 
   it("gives no link and no ask where the screens may not sell, only what the plan allows", async () => {
@@ -1534,16 +1539,19 @@ describe("PlanRefusalNotice", () => {
     for (const [entitlement, [thing, text]] of Object.entries(expected)) {
       for (const groupName of ["Home", undefined]) {
         const owner = groupName ? "\u2068Home\u2069's" : "This group's"
-        await mount(
+        const title = `${owner} plan does not include ${thing}`
+        const none = { ...refusal, entitlement: entitlement as LimitKey, limit: 0 }
+        await mount(<PlanRefusalNotice groupId={groupId} groupName={groupName} refusal={none} />)
+        expect(root!.textContent).toBe(`${title}${text}Open the Billing tab`)
+        await rerender(
           <PlanRefusalNotice
             groupId={groupId}
             groupName={groupName}
-            refusal={{ ...refusal, entitlement: entitlement as LimitKey, limit: 0 }}
+            refusal={{ ...none, canUpgrade: false }}
           />,
         )
-        expect(root!.textContent).toBe(
-          `${owner} plan does not include ${thing}${text}Open the Billing tab`,
-        )
+        expect(root!.textContent).toBe(`${title}${appEn["PlanRefusalNotice.askOwner"]}`)
+        expect(has("[data-e2e=plan-refusal] a")).toBe(false)
         await act(() => render(null, root!))
       }
     }
@@ -2544,6 +2552,49 @@ describe("GroupEditorScreen form", () => {
       .toContain("Our flat")
     expect(has("[data-e2e=group-g-2] [data-e2e=group-mark]")).toBe(false)
     expect(has("[data-e2e=group-g-2] [data-e2e=group-item-description]")).toBe(false)
+  })
+
+  it("shows an initial tile in the groups list only for a group with neither colour nor emoji", async () => {
+    const row = (id: string, name: string, look: { color?: "#15803d"; emoji?: string }) => ({
+      id,
+      name,
+      role: GroupRole.VIEWER,
+      ...look,
+    })
+    await mount(
+      <GroupsScreen
+        groups={[
+          row("colour", "Colour", { color: "#15803d" }),
+          row("emoji", "Emoji", { emoji: "🏠" }),
+          row("both", "Both", { color: "#15803d", emoji: "🏠" }),
+          row("neither", "  home", {}),
+          row("rocket", "🚀 Rockets", {}),
+          row("blank", "   ", {}),
+        ]}
+        selectedId="neither"
+        loading={false}
+        error={null}
+      />,
+    )
+    const initials = (id: string) => texts(`[data-e2e=group-${id}] [data-e2e=group-initial]`)
+    expect(["colour", "emoji", "both", "neither", "rocket", "blank"].map(initials))
+      .toEqual([[], [], [], ["H"], ["🚀"], [""]])
+    expect(has("[data-e2e=group-neither] [data-e2e=group-mark]")).toBe(false)
+    const tile = find("[data-e2e=group-neither] [data-e2e=group-initial]")
+    expect(tile.getAttribute("aria-hidden")).toBe("true")
+  })
+
+  it("draws a whole emoji as the initial on the switcher's tile and in its menu", async () => {
+    await mount(
+      <GroupPicker
+        groups={[{ id: "g-2", name: " 🚀 Rockets", role: GroupRole.VIEWER }]}
+        selectedId="g-2"
+        onSelect={() => {}}
+      />,
+    )
+    expect(find("[data-e2e=group-picker] > span").textContent).toBe("🚀")
+    await click("[data-e2e=group-picker]")
+    expect(texts("[data-e2e=group-picker-g-2] [data-e2e=group-initial]")).toEqual(["🚀"])
   })
 
   it("shows the group's emoji mark before its name on the switcher and in its menu", async () => {

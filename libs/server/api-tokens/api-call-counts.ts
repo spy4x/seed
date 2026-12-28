@@ -1,11 +1,44 @@
 import type postgres from "postgres"
-import { OVERVIEW_RANGE_MAX_DAYS } from "@domain/groups"
+import {
+  daysOf,
+  OVERVIEW_RANGE_MAX_DAYS,
+  type OverviewPeriods,
+  type SeriesWidgetResult,
+} from "@domain/groups"
 
 /**
  * How many UTC days of call counts the nightly cleanup keeps: the overview's longest range and the
  * period before it, which the overview compares that range with.
  */
 export const API_CALL_RETENTION_DAYS = 2 * OVERVIEW_RANGE_MAX_DAYS
+
+/**
+ * Daily UTC counts for the operator's group chart. A group pending deletion still has a chart.
+ * Return null only when the group is gone, and compare only complete periods of its lifetime.
+ */
+export async function readApiCallSeries(
+  sql: postgres.Sql,
+  groupId: string,
+  { current, previous }: OverviewPeriods,
+): Promise<SeriesWidgetResult | null> {
+  const rows = await sql<{ comparable: boolean; day: string | null; calls: number | null }[]>`
+    SELECT (g.created_at AT TIME ZONE 'UTC')::date <= ${previous.from}::date AS comparable,
+      to_char(c.day, 'YYYY-MM-DD') AS day, c.calls
+    FROM groups g
+    LEFT JOIN api_calls_daily c ON c.group_id = g.id
+      AND c.day BETWEEN ${previous.from} AND ${current.to}
+    WHERE g.id = ${groupId}
+  `
+  if (!rows.length) return null
+  const counts = new Map(rows.map((row) => [row.day, row.calls]))
+  const calls = (day: string) => counts.get(day) ?? 0
+  const days = daysOf(current)
+  return {
+    days,
+    current: days.map(calls),
+    previous: rows[0].comparable ? daysOf(previous).map(calls) : null,
+  }
+}
 
 /**
  * Adds one to `groupId`'s count of token API requests for today, a UTC day by the database clock.

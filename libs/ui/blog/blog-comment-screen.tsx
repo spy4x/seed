@@ -178,11 +178,7 @@ function CommentForm(props: BlogCommentScreenProps & { focusOnAppear: boolean })
               />
               {guestRefused && <GuestRefusal focusOnAppear underForm navigate={props.navigate} />}
             </div>
-            {
-              // On a phone the primary button is on top at full width, the way back under it; from
-              // `sm` up they are a row at the right, the primary button last.
-            }
-            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
               {postHref && <BackToPost href={postHref} />}
               <Button
                 type="submit"

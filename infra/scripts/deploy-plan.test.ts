@@ -61,7 +61,7 @@ Deno.test("planDeploy's switch syncs the staged tree into the live path and copi
   const { command, args: [server, line] } = step(steps, "Switching to the new files")
   expect({ command, server }).toEqual({ command: "ssh", server: "h" })
   expect(line).toBe(
-    `rsync -a --delete '--exclude-from=/srv/app.next/infra/deploy/exclude.txt' ` +
+    `rsync -a --checksum --delete '--exclude-from=/srv/app.next/infra/deploy/exclude.txt' ` +
       `'--exclude=.env*' '--exclude=*.env' '--exclude=/${ENV_FILE}' ` +
       `'--exclude=/infra/configs/vapid.json' ` +
       `'--include-from=/srv/app.next/infra/deploy/include.txt' '--exclude=*' ` +
@@ -78,7 +78,7 @@ Deno.test("planDeploy's switch filters the staged tree as the copy filters this 
   const filters = copied.slice(copied.indexOf("--exclude-from=infra/deploy/exclude.txt"), -2)
   const staged = filters.map((arg) => arg.replace(/-from=/, "-from=/srv/app.next/"))
   expect(step(steps, "Switching to the new files").args[1]).toContain(
-    `rsync -a --delete ${staged.map(shellQuote).join(" ")} '/srv/app.next/' '/srv/app/'`,
+    `rsync -a --checksum --delete ${staged.map(shellQuote).join(" ")} '/srv/app.next/' '/srv/app/'`,
   )
 })
 

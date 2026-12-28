@@ -1,5 +1,15 @@
 import { createMemoryStorage } from "./memory-storage.ts"
 
+/** The page as the sync runner reads it: visible. */
+export function visiblePage() {
+  const globals = globalThis as { document?: unknown }
+  globals.document = {
+    visibilityState: "visible",
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }
+}
+
 /**
  * A device holding one queued edit of `userId`'s note `n-1`. Each test has its own user: a send
  * that never ends holds that user's queue lock for the rest of the file.
