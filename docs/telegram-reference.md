@@ -31,7 +31,9 @@ a "Link" press from the same Telegram user.
 
 A password reset or change unlinks Telegram in the same transaction that revokes the person's API
 tokens (`apps/api/services/password-reset.ts`, `apps/api/services/password.ts`), so one linked with
-a stolen session goes with them. Each unlink writes an audit row.
+a stolen session goes with them. When the reset leaves passkeys or linked providers to review, a
+chat linked before the person has answered is listed with them, and "Remove all" unlinks it
+(`apps/api/services/oauth-methods.ts`). Each unlink writes an audit row.
 
 ## Next
 
