@@ -206,7 +206,6 @@ describe("a product's own activity kind", () => {
       key: `GroupActivity.baseCurrencyChanged`,
       values: { from: details.from, to: details.to },
     }),
-    describe: (who) => `${who} changed the main currency`,
   }
   // The product's key sits in its own copy of the `app` catalog; this translator stands in for it.
   const t = createTranslator({
@@ -248,7 +247,6 @@ describe("a product's own activity kind", () => {
           to: { money: { amount: Number(details.to), currency: `EUR` } },
         },
       }),
-      describe: (who) => `${who} updated a value`,
     }
     const t = createTranslator({
       language: `en`,
@@ -286,7 +284,6 @@ describe("a product's own activity kind", () => {
           to: { money: { amount: Number(details.to), currency: `BTC`, decimals: 8 } },
         },
       }),
-      describe: (who) => `${who} updated a value`,
     }
     const t = createTranslator({
       language: `en`,
