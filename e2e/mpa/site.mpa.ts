@@ -47,6 +47,11 @@ test("robots.txt points crawlers at a sitemap that lists the pricing page", asyn
   expect(await sitemap.text()).toContain(`<loc>${new URL(baseURL!).origin}/pricing</loc>`)
 })
 
+test("the built home page shows a positive test file count in Quick start", async ({ page }) => {
+  await page.goto("/")
+  expect(await page.locator("#quick-start").innerText()).toMatch(/\b[1-9]\d* test files?\b/)
+})
+
 test("the home page fits a 375 px phone: a long quick-start command wraps inside its box", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto("/")

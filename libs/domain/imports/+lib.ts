@@ -481,6 +481,18 @@ export class ImportCancelCommand implements Command<ImportCancelPayload, void> {
   constructor(public data: ImportCancelPayload) {}
 }
 
+export interface ImportMayCreatePayload {
+  actor: Actor
+  groupId: string
+  kind: string
+}
+
+/** Throws unless the actor may upload a file of `kind` to the group; asked before it is read. */
+export class ImportMayCreateQuery implements Query<ImportMayCreatePayload, void> {
+  __resultType?: void
+  constructor(public data: ImportMayCreatePayload) {}
+}
+
 /** One import, its preview and counts. */
 export class ImportGetQuery implements Query<ImportRef, ImportSummary> {
   __resultType?: ImportSummary

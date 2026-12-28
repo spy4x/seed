@@ -60,6 +60,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { deleteOrQueue, type ServerFiles } from "@server/files/files.ts"
 import { queueFileDeletion } from "@server/files/upload-ledger.ts"
 import type { APIContext } from "../../_types.ts"
+import type { OpenUploads } from "../../middlewares/open-uploads.ts"
 import type { AdminApiModule } from "./module.ts"
 import {
   type CatalogPostWriter,
@@ -173,6 +174,7 @@ export interface AdminCatalogService {
 export interface AdminCatalogRouteDependencies {
   /** The normal per-user budget the session routes spend too. */
   limit: MiddlewareHandler<APIContext>
+  uploads: OpenUploads
   catalog: AdminCatalogService
 }
 
@@ -279,7 +281,7 @@ const TOO_LARGE = `A photo can be up to ${CATALOG_PHOTO_MAX_BYTES / 1024 / 1024}
  * `currentVersion` on a version conflict.
  */
 export function createAdminCatalogRoutes(
-  { limit, catalog }: AdminCatalogRouteDependencies,
+  { limit, uploads, catalog }: AdminCatalogRouteDependencies,
 ): Hono<APIContext> {
   const languages = catalog.settings.languages
   /** The id in the path `name`, or a refusal: an id that is no UUID names nothing. */
@@ -383,7 +385,7 @@ export function createAdminCatalogRoutes(
       await catalog.deleteItem(id, version, actorOf(c))
       return c.json({ deleted: true })
     })
-    .post(`/catalog/items/:id/photos`, limit, async (c) => {
+    .post(`/catalog/items/:id/photos`, limit, uploads.limit, async (c) => {
       const id = itemId(c)
       const photo = c.req.query(`id`) ?? ``
       if (!isUuid(photo)) throw invalid(`Name the photo with a UUID in "id".`)
@@ -393,7 +395,10 @@ export function createAdminCatalogRoutes(
       }
       let bytes: Uint8Array
       try {
-        bytes = await readBoundedBody(c.req.raw, { maxBytes: CATALOG_PHOTO_MAX_BYTES })
+        bytes = await readBoundedBody(c.req.raw, {
+          maxBytes: CATALOG_PHOTO_MAX_BYTES,
+          deadlineMs: uploads.deadlineMs,
+        })
       } catch (error) {
         if (error instanceof PayloadTooLargeError) {
           throw new CatalogError(`PHOTO_TOO_LARGE`, TOO_LARGE)
@@ -615,9 +620,10 @@ export function createAdminCatalog(
 export const catalogAdminModule: AdminApiModule = {
   id: `catalog`,
   enabled: ({ catalog }) => catalog.on,
-  routes: ({ sql, limit, catalog, files }) =>
+  routes: ({ sql, limit, uploads, catalog, files }) =>
     createAdminCatalogRoutes({
       limit,
+      uploads,
       catalog: createAdminCatalog(sql, {
         settings: catalog.settings,
         files,

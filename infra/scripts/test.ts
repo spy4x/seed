@@ -224,6 +224,8 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-net=127.0.0.1`],
     paths: [`infra/scripts/oauth-callback.test.ts`, `infra/scripts/youtube-sign-in.test.ts`],
   },
+  // Hangs up on a server of its own in the middle of an upload.
+  { flags: [`--allow-net=127.0.0.1`], paths: [`tests/upload-hang-up.test.ts`] },
   // Runs deploy.ts twice against a scratch checkout, with fake ssh and rsync on PATH.
   {
     flags: [`--allow-read`, `--allow-write=tests`, `--allow-run=git,deno`, `--allow-env=PATH`],

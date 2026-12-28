@@ -1,12 +1,13 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
+import { options } from "preact"
 import type { Catalog } from "@spy4x/platform/universal/i18n"
 import AppWrapper from "./routes/_app.tsx"
 import Home from "./routes/index.tsx"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
 import { pageMiddleware } from "./middleware.ts"
-import { SITE_NAME } from "./brand.ts"
+import { SITE_ICON, SITE_NAME } from "./brand.ts"
 import { localePath, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
 import type { State } from "./utils.ts"
 import siteEn from "@i18n/site/en.ts"
@@ -76,6 +77,37 @@ async function html(path: string, newsletter = true): Promise<string> {
 function text(markup: string): string {
   return markup.replace(/<[^>]+>/g, " ").replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ").trim()
 }
+
+it("shows the product icon in the header, newsletter and footer", async () => {
+  const previous = options.vnode
+  options.vnode = (node) => {
+    if (node.type === SITE_ICON) node.type = () => "Alternate product icon"
+    previous?.(node)
+  }
+  try {
+    const page = await html("/subscribe")
+    for (const tag of ["header", "main", "footer"]) {
+      const region = page.match(new RegExp(`<${tag}\\b[^>]*>(.*?)</${tag}>`, "s"))?.[1]
+      expect(region?.includes("Alternate product icon"), tag).toBe(true)
+    }
+  } finally {
+    options.vnode = previous
+  }
+})
+
+it("keeps the test file count dynamic in every translation and plural form", () => {
+  for (const language of SITE_LANGUAGES) {
+    const message = CATALOGS[language]["TwoPaths.tests"]
+    if (typeof message === "string") throw new Error(`${language} needs plural forms`)
+    for (const form of new Intl.PluralRules(language).resolvedOptions().pluralCategories) {
+      const label = `${language} ${form}`
+      expect(message[form], label).not.toMatch(/\p{Nd}/u)
+      // Arabic expresses one and two in words.
+      if (language === "ar" && (form === "one" || form === "two")) continue
+      expect(message[form], label).toContain("{count}")
+    }
+  }
+})
 
 describe("the newsletter under another product's name", () => {
   for (const [language, catalog] of Object.entries(CATALOGS)) {

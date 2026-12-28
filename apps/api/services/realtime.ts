@@ -27,6 +27,7 @@ import { PlanError, toPlanRefusal } from "@domain/billing"
 import { FeedbackError } from "@domain/feedback"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import { FilesOffError } from "@server/files/files.ts"
+import { PushRegistrationLimitError } from "@server/push/push-token-store.ts"
 import { actorFromAuth } from "../cqrs/actor.ts"
 import type { OperationCaller } from "../middlewares/operation-rate-limits.ts"
 import type { AppAuthState } from "./sign-in.ts"
@@ -133,6 +134,9 @@ export function toRequestError(error: unknown): RealtimeRequestError | null {
   if (error instanceof GuestRefusalError) {
     const { error: refusal } = guestRefusal(error.action)
     return new RealtimeRequestError(refusal.code, refusal.message, refusal.details, refusal)
+  }
+  if (error instanceof PushRegistrationLimitError) {
+    return new RealtimeRequestError("rate_limited", error.message)
   }
   if (error instanceof AccessError) {
     // A view-as session stays signed in: only the write is refused.
