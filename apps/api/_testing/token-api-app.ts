@@ -412,6 +412,15 @@ function buildApp(
       },
       newGroupAllowances: notUsed,
       freeGroupCap: notUsed,
+      uploads: {
+        start: notUsed,
+        putPart: notUsed,
+        check: notUsed,
+        finished: notUsed,
+        importUpload: notUsed,
+        remove: notUsed,
+      },
+      largeImports: notUsed,
     }),
   )
   const handled: string[] = []
