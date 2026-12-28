@@ -1193,6 +1193,8 @@ export default {
   "NoGroup.title": "このグループは存在しません。",
   "NoGroup.back": "グループ一覧に戻る",
   "NoteAttachments.title": "添付ファイル",
+  "NoteAttachments.retry": "再試行",
+  "NoteAttachments.loading": "読み込んでいます…",
   "NoteAttachments.count": "{count} / {max}",
   "NoteAttachments.attach": "ファイルを添付",
   "NoteAttachments.empty": "画像やPDFをここにドロップするか、ファイルを選択してください。",

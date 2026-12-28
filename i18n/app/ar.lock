@@ -1100,6 +1100,7 @@ NoteAttachments.attach	e697cc1e45afa541
 NoteAttachments.cancel	19766ed6ccb2f4a3
 NoteAttachments.count	60ed39d6ebb6de57
 NoteAttachments.empty	3800a91e959599ef
+NoteAttachments.loading	ba3bbbe10d8bef66
 NoteAttachments.quota	8521e3f1f1c29b72
 NoteAttachments.quotaNoByteCap	008365d47a6deeae
 NoteAttachments.quotaNoCaps	d62d0af3a2c737f4
@@ -1107,6 +1108,7 @@ NoteAttachments.quotaNoFileCap	1791d3cb5230ed69
 NoteAttachments.removeConfirm	fffa2e32da712d49
 NoteAttachments.removeMessage	a850e9d73626046f
 NoteAttachments.removeTitle	e9ad345dff7975f2
+NoteAttachments.retry	d8b8392e2c542950
 NoteAttachments.title	634de114775082f0
 NoteAttachments.types	180209e6f548bccf
 NoteAttachments.waitingCreate	90af9e47fd05cc81

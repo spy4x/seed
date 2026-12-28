@@ -1355,6 +1355,8 @@ export default {
   "NoGroup.title": "Este grupo não existe.",
   "NoGroup.back": "Voltar para os grupos",
   "NoteAttachments.title": "Anexos",
+  "NoteAttachments.retry": "Tentar de novo",
+  "NoteAttachments.loading": "Carregando…",
   "NoteAttachments.count": "{count} de {max}",
   "NoteAttachments.attach": "Anexar arquivos",
   "NoteAttachments.empty": "Arraste imagens ou PDFs para cá, ou escolha os arquivos.",
