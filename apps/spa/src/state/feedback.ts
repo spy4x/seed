@@ -37,10 +37,18 @@ export function createFeedbackStore(dependencies: FeedbackDependencies) {
   const mayQuote = signal(false)
   /** The name to show as edited, or `null` while never edited: the profile's is shown then. */
   const quoteName = signal<string | null>(null)
-  const quotePicture = signal(false)
+  const quotePictureId = signal<string | null>(null)
   const pending = signal(false)
   const errors = signal<FeedbackErrors>(NO_ERRORS)
   let attempt: { body: string; key: string } | null = null
+
+  function pictureSelected(id: string | null): boolean {
+    return id !== null && quotePictureId.value === id
+  }
+
+  function pictureChanged(id: string | null): void {
+    if (quotePictureId.value !== id) quotePictureId.value = null
+  }
 
   /** Opens the dialog with what was left in it. */
   function show(): void {
@@ -74,7 +82,9 @@ export function createFeedbackStore(dependencies: FeedbackDependencies) {
         rating: rating.value,
         mayQuote: mayQuote.value,
         quoteName: mayQuote.value ? quoteName.value ?? profile.name : null,
-        quotePictureId: mayQuote.value && quotePicture.value ? profile.pictureId : null,
+        quotePictureId: mayQuote.value && pictureSelected(profile.pictureId)
+          ? profile.pictureId
+          : null,
         page: feedbackPage(page),
       }
       const body = JSON.stringify(payload)
@@ -97,7 +107,7 @@ export function createFeedbackStore(dependencies: FeedbackDependencies) {
     rating.value = null
     mayQuote.value = false
     quoteName.value = null
-    quotePicture.value = false
+    quotePictureId.value = null
     errors.value = NO_ERRORS
     attempt = null
   }
@@ -115,7 +125,9 @@ export function createFeedbackStore(dependencies: FeedbackDependencies) {
     rating,
     mayQuote,
     quoteName,
-    quotePicture,
+    quotePictureId,
+    pictureSelected,
+    pictureChanged,
     pending,
     errors,
     show,

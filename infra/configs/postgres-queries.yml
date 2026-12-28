@@ -1,0 +1,11 @@
+# Match readQueueCounts in libs/server/jobs/admin-system.ts. A lease moves available_at
+# into the future. Once it expires, the job counts again, including retries.
+pg_queue:
+  query: |
+    SELECT coalesce(extract(epoch FROM now() - min(available_at)), 0) AS oldest_due_seconds
+    FROM outbox_events
+    WHERE processed_at IS NULL AND available_at <= now()
+  metrics:
+    - oldest_due_seconds:
+        usage: GAUGE
+        description: Age of the oldest due job in seconds, or zero when none is due.

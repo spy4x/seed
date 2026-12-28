@@ -6,8 +6,14 @@ import { REALTIME_ERROR_CODES } from "@spy4x/realtime"
 import app from "@i18n/app/en.ts"
 import appDe from "@i18n/app/de.ts"
 import errors from "@i18n/errors/en.ts"
+import errorsAr from "@i18n/errors/ar.ts"
 import errorsDe from "@i18n/errors/de.ts"
+import errorsEs from "@i18n/errors/es.ts"
+import errorsFr from "@i18n/errors/fr.ts"
+import errorsJa from "@i18n/errors/ja.ts"
+import errorsPt from "@i18n/errors/pt-BR.ts"
 import errorsRu from "@i18n/errors/ru.ts"
+import errorsZh from "@i18n/errors/zh-CN.ts"
 import { errorText, fieldText, fieldTexts, known, messageText } from "./message.ts"
 
 const ENGLISH = createTranslator({ language: `en`, catalogs: [{ source: errors }] })
@@ -137,6 +143,7 @@ const REASONS: Record<ErrorReason, true> = {
   ROLE_TOO_HIGH: true,
   SAME_GROUP: true,
   SEARCH_RATE_LIMITED: true,
+  SEARCH_TOO_SLOW: true,
   SEAT_PRICE_NOT_ACCEPTED: true,
   SHARE_NOT_FOUND: true,
   SIGN_UP_CLOSED: true,
@@ -179,6 +186,29 @@ const REASONS: Record<ErrorReason, true> = {
 }
 
 describe(`errors`, () => {
+  for (
+    const [language, translation, token, app] of [
+      [`en`, errors, `token`, /\bapps?\b/],
+      [`ar`, errorsAr, `رمز`, /تطبيق/],
+      [`de`, errorsDe, `Token`, /App/],
+      [`es`, errorsEs, `token`, /app/],
+      [`fr`, errorsFr, `jeton`, /application/],
+      [`ja`, errorsJa, `トークン`, /アプリ/],
+      [`pt-BR`, errorsPt, `token`, /app/],
+      [`ru`, errorsRu, `токен`, /приложени/],
+      [`zh-CN`, errorsZh, `令牌`, /应用/],
+    ] as const
+  ) {
+    const t = createTranslator({ language, catalogs: [{ source: errors, translation }] })
+    for (const reason of [`TOKEN_INVALID`, `TOO_MANY_TOKENS`]) {
+      it(`${language} names both tokens and apps for ${reason} (#2618)`, () => {
+        const text = errorText(t, { reason, message: `` })
+        expect(text).toContain(token)
+        expect(text).toMatch(app)
+      })
+    }
+  }
+
   it(`every reason the API can send has a sentence in the errors catalog`, () => {
     const missing = Object.keys(REASONS).filter((reason) => !known(`Reason.${reason}`))
     expect(missing).toEqual([])

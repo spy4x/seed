@@ -421,6 +421,48 @@ const NODE_BUN_DOCKERFILES = ["apps/api/dockerfile.node", "apps/api/dockerfile.b
 /** The images of the website on Node and Bun. */
 const WEBSITE_NODE_BUN_DOCKERFILES = ["apps/mpa/dockerfile.node", "apps/mpa/dockerfile.bun"]
 
+for (const path of [`Dockerfile.base`, ...NODE_BUN_DOCKERFILES, ...WEBSITE_NODE_BUN_DOCKERFILES]) {
+  Deno.test(`${path} stops apk upgrade on success and fails after three failures`, async () => {
+    const lines = instructions(await read(path))
+    const final = lines.findLastIndex((line) => /^FROM\s/i.test(line))
+    const upgrades = lines.slice(final + 1).filter((line) =>
+      /^RUN\s.*\bapk\s+upgrade\b/i.test(line)
+    )
+    const command = `timeout 300 apk upgrade --no-cache`
+    const fix =
+      `${path} must run one final-stage RUN ${command} || { sleep 10; ${command}; } || { sleep 30; ${command}; }`
+    if (final < 0 || upgrades.length !== 1) throw new Error(fix)
+
+    // Simulate the RUN's || chain offline. Only a failed command reaches the next group.
+    const alternatives = upgrades[0].replace(/^RUN\s+/i, ``).replace(/\s+/g, ` `).split(/ *\|\| */)
+    const outcomes = [
+      [[true], [], true],
+      [[false, true], [10], true],
+      [[false, false, true], [10, 30], true],
+      [[false, false, false], [10, 30], false],
+    ] as const
+    for (const [results, waits, success] of outcomes) {
+      const sleeps: number[] = []
+      const commands: string[] = []
+      const succeeded = alternatives.some((alternative, index) => {
+        if (index === 0) commands.push(alternative)
+        else {
+          const retry = /^\{ sleep ([1-9]\d*); (.+); \}$/.exec(alternative)
+          if (!retry) throw new Error(fix)
+          sleeps.push(Number(retry[1]))
+          commands.push(retry[2])
+        }
+        return results[index]
+      })
+      expect({ commands, sleeps, succeeded }, fix).toEqual({
+        commands: results.map(() => command),
+        sleeps: waits,
+        succeeded: success,
+      })
+    }
+  })
+}
+
 /** The image of every `FROM` that is not pinned by a digest; an earlier stage is no image. */
 export function imagesWithoutDigest(dockerfile: string): string[] {
   const stages = new Set<string>()

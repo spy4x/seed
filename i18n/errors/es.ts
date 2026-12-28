@@ -228,6 +228,7 @@ export default {
   "Reason.ROLE_TOO_HIGH": "El rol de un token no puede ser más alto que el tuyo.",
   "Reason.SAME_GROUP": "Esto ya está en ese grupo.",
   "Reason.SEARCH_RATE_LIMITED": "Demasiadas búsquedas. Espera un minuto y vuelve a intentarlo.",
+  "Reason.SEARCH_TOO_SLOW": "La búsqueda tardó demasiado. Prueba con menos palabras o con otras.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED": "Confirma que cada miembro nuevo aumenta la factura del grupo.",
   "Reason.SHARE_NOT_FOUND": "Esta entrada ya no está compartida en ese canal.",
   "Reason.SIGN_UP_CLOSED":
@@ -241,14 +242,16 @@ export default {
   "Reason.TAG_NAME_TAKEN": "Ya existe una etiqueta con este nombre.",
   "Reason.TAG_NOT_FOUND": "Esta etiqueta ya no existe.",
   "Reason.TOKEN_ALREADY_REVOKED": "Este token ya estaba revocado.",
-  "Reason.TOKEN_INVALID": "Falta el token, o se revocó o caducó.",
+  "Reason.TOKEN_INVALID":
+    "Falta el token o la aprobación de la app, o se ha revocado o ha caducado.",
   "Reason.TOKEN_NOT_FOUND": "Este token ya no existe.",
   "Reason.CREDENTIALS_NOT_FOUND": "Estas credenciales ya no existen.",
   "Reason.TOKEN_SCOPE": "Este token no tiene permiso para hacer esto.",
   "Reason.TOO_MANY": "Ya no caben más. Elimina uno primero.",
   "Reason.TOO_MANY_CHANNELS": "Ya no caben más canales. Elimina uno primero.",
   "Reason.TOO_MANY_LINKS": "No caben más enlaces. Quita uno primero.",
-  "Reason.TOO_MANY_TOKENS": "No caben más tokens. Revoca uno primero.",
+  "Reason.TOO_MANY_TOKENS":
+    "Has alcanzado el límite conjunto de tokens y apps aprobadas. Revoca un token o el acceso de una app y vuelve a intentarlo.",
   "Reason.TOO_MANY_CREDENTIALS": "No caben más credenciales. Elimina algunas primero.",
   "Reason.TOO_SOON": "Ya lo pediste hace menos de un día. Vuelve a intentarlo mañana.",
   "Reason.FILES_OFF":

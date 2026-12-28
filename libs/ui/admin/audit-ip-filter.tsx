@@ -80,7 +80,8 @@ export function AuditIpFilter({ ip }: { ip: ReturnType<typeof useIpFilter> }): J
           id="admin-audit-ip"
           name="ip"
           type="search"
-          inputMode="decimal"
+          dir="ltr"
+          inputMode="text"
           data-e2e="admin-audit-ip"
           class="h-11 min-w-40 flex-1 text-sm sm:h-8 sm:w-48 sm:flex-none"
           value={ip.text}

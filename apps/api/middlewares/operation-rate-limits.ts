@@ -44,6 +44,8 @@ export interface OperationCaller {
   guest: boolean
   /** The client address as the guest-start limit counts it (`signUpClient`). */
   client: string
+  /** The HTTP adapter sets Retry-After on this request only. */
+  onRefusal?: (retryAfterMs: number) => void
 }
 
 /**
@@ -58,6 +60,18 @@ export const OPERATION_BUDGET_SKIPPED_PATHS: readonly string[] = [
 ]
 
 const WRITE_METHODS = new Set([`POST`, `PUT`, `PATCH`, `DELETE`])
+
+const LIST_PATHS = new Set([
+  `/api/groups`,
+  `/api/groups/deleted`,
+  `/api/notifications`,
+  `/api/invitations/mine`,
+  `/api/push/devices`,
+  `/api/tokens`,
+  `/api/app-credentials`,
+])
+const GROUP_LIST =
+  /^\/api\/groups\/[^/]+\/(notes|tags|members|changes|invitations|imports|activity)$/
 
 const REFUSAL_MESSAGE = `Too many requests. Wait a minute`
 
@@ -91,7 +105,8 @@ export interface OperationRateLimits {
    * The app-wide middleware for the REST routes: every signed-in `POST`, `PUT`, `PATCH` or `DELETE`
    * outside {@link OPERATION_BUDGET_SKIPPED_PATHS} spends one command from the same budget, with
    * the same keys, as an operation does. Past it the answer is 429 `rate_limited` with
-   * `Retry-After`, and the route does not run. Reads and requests with no session pass.
+   * `Retry-After`, and the route does not run. List reads spend one query. Other reads and
+   * requests with no session pass.
    */
   restWrites: MiddlewareHandler<APIContext>
 }
@@ -137,8 +152,12 @@ export function createOperationRateLimits(
         Object.entries(operations).map(([name, operation]) => [name, {
           kind: operation.kind,
           handle: async (call) => {
-            const decision = await spend(operation.kind, call.actor.userId, callers.get(call.actor))
-            if (!decision.allowed) throw new RealtimeRequestError(`rate_limited`, REFUSAL_MESSAGE)
+            const caller = callers.get(call.actor)
+            const decision = await spend(operation.kind, call.actor.userId, caller)
+            if (!decision.allowed) {
+              caller?.onRefusal?.(decision.retryAfterMs)
+              throw new RealtimeRequestError(`rate_limited`, REFUSAL_MESSAGE)
+            }
             return await operation.handle(call)
           },
         }]),
@@ -150,11 +169,13 @@ export function createOperationRateLimits(
     restWrites: async (c, next) => {
       const user = c.get(`auth`)?.user
       const path = c.req.path
+      const list = (c.req.method === `GET` || c.req.method === `HEAD`) &&
+        (LIST_PATHS.has(path) || GROUP_LIST.test(path))
       if (
-        !user || !WRITE_METHODS.has(c.req.method) ||
+        !user || (!list && !WRITE_METHODS.has(c.req.method)) ||
         OPERATION_BUDGET_SKIPPED_PATHS.some((skip) => path === skip || path.startsWith(`${skip}/`))
       ) return await next()
-      const decision = await spend(`command`, user.id, {
+      const decision = await spend(list ? `query` : `command`, user.id, {
         guest: Boolean(user.guestSince),
         client: signUpClient(c),
       })

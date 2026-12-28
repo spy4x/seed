@@ -75,19 +75,26 @@ function toSummary(row: SummaryRow): PublicBlogPostSummary {
   }
 }
 
-/** Every live post in every language, newest first; with `topic`, only the posts on it. */
+/** Newest first. Filter by topic after collecting each post's live translations across topics. */
 export async function listPublicPosts(
   sql: postgres.Sql,
   topic: string | null,
-): Promise<PublicBlogPostSummary[]> {
+): Promise<(PublicBlogPostSummary & { translations: BlogTranslation[] })[]> {
   const onTopic = topic === null ? sql`TRUE` : sql`topic = ${topic}`
-  const rows = await sql<SummaryRow[]>`
-    SELECT ${summaryColumns(sql)}
-    FROM blog_posts
-    WHERE ${live(sql)} AND ${onTopic}
+  const rows = await sql<(SummaryRow & { translations: BlogTranslation[] })[]>`
+    SELECT * FROM (
+      SELECT ${summaryColumns(sql)}, id,
+        COALESCE(json_agg(json_build_object('language', language, 'slug', slug)) OVER (
+          PARTITION BY COALESCE(translation_of, id) ORDER BY language
+          ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING EXCLUDE CURRENT ROW
+        ), '[]') AS translations
+      FROM blog_posts
+      WHERE ${live(sql)}
+    ) posts
+    WHERE ${onTopic}
     ORDER BY published_at DESC, id DESC
   `
-  return rows.map(toSummary)
+  return rows.map((row) => ({ ...toSummary(row), translations: row.translations }))
 }
 
 /**

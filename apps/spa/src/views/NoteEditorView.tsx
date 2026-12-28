@@ -261,6 +261,9 @@ export function NoteEditorView(
           updatedBy: personName(t, saved.updatedByUserId, youId, members),
         }}
         attachments={attachments && {
+          loading: attachments.loading.value,
+          listError: attachments.error.value ? t.t(`AttachmentMessages.load`) : undefined,
+          onRetryList: attachments.flush,
           items: attachments.rows.value.map((row) => ({
             ...row,
             error: messageText(t, row.error) ?? undefined,

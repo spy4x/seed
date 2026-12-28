@@ -34,7 +34,7 @@ import {
 import { createGroupsRoute, type GroupsRouteDependencies } from "../../apps/api/routes/groups.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { buildAuthData } from "../../apps/api/_testing/fake-auth.ts"
-import { insertUser, team, withSchema } from "./group-team.ts"
+import { insertUser, runBlockedOnLock, team, withSchema } from "./group-team.ts"
 
 /**
  * The changes pull of a group (`GET /api/groups/:groupId/changes`, socket `group.changes`) against
@@ -675,7 +675,38 @@ Deno.test("a guest's deletion sends the emptied authors to devices", async (t) =
         .toEqual([before[0] + 1, before[1]])
     })
 
-    await t.step("after a move, only the group left behind is stamped again", async () => {
+    for (const present of [false, true]) {
+      await t.step(
+        `a move updates joined authors when the account is ${present ? "in" : "outside"} the group`,
+        async () => {
+          const guest = await insertGuest()
+          const account = await insertUser(sql)
+          const shared = await groupOf(sql, groups, owner, present ? [guest, account] : [guest])
+          const note = await write.note(shared, guest)
+          const tag = await write.tag(shared, guest)
+          const edited = await write.tag(shared, owner, guest)
+          const before = await current(sql, shared)
+
+          await sql.begin(async (tx) => {
+            await moveGuestGroups(tx, guest, account)
+            expect(await deleteGuest(tx, guest)).toBe(true)
+          })
+
+          const { upserts } = await pull(shared, before)
+          expect(authors(upserts.notes).map((row) => row.slice(0, 3))).toEqual([[
+            note,
+            account,
+            account,
+          ]])
+          expect(authors(upserts.tags).map((row) => row.slice(0, 3))).toEqual([
+            [tag, account, account],
+            [edited, owner, account],
+          ])
+        },
+      )
+    }
+
+    await t.step("a move leaves a removed guest's work anonymous and access revoked", async () => {
       const guest = await insertGuest()
       const account = await insertUser(sql)
       const shared = await groupOf(sql, groups, owner, [guest])
@@ -684,17 +715,24 @@ Deno.test("a guest's deletion sends the emptied authors to devices", async (t) =
       const movedNote = await write.note(moved, guest)
       const before = [await current(sql, shared), await current(sql, moved)]
 
-      await sql.begin(async (tx) => {
-        await moveGuestGroups(tx, guest, account)
-        expect(await deleteGuest(tx, guest)).toBe(true)
-      })
+      // The move sees the membership when it starts waiting. Removal wins the group lock.
+      const results = await runBlockedOnLock(sql, shared, [
+        () => groups.removeMember(shared, guest, owner),
+        () =>
+          sql.begin(async (tx) => {
+            await moveGuestGroups(tx, guest, account)
+            return await deleteGuest(tx, guest)
+          }),
+      ])
+      expect(results).toEqual(Array(2).fill({ status: "fulfilled", value: true }))
 
       const pulled = async (groupId: string, after: number) =>
         authors((await pull(groupId, after)).upserts.notes).map((row) => row.slice(0, 3))
       expect(await pulled(shared, before[0])).toEqual([[note, null, null]])
+      expect(await groups.getForMember(shared, account)).toBeNull()
       expect(await pulled(moved, before[1])).toEqual([[movedNote, account, account]])
       expect([await current(sql, shared), await current(sql, moved)])
-        .toEqual([before[0] + 1, before[1] + 1])
+        .toEqual([before[0] + 2, before[1] + 1])
     })
 
     await t.step("a guest whose group has another member stamps nothing", async () => {

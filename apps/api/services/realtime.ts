@@ -194,6 +194,7 @@ const NOTE_ERROR_CODES: Record<
   ROLE_INSUFFICIENT: "forbidden",
   SAME_GROUP: "bad_request",
   SEARCH_RATE_LIMITED: "rate_limited",
+  SEARCH_TOO_SLOW: "bad_request",
   VERSION_CONFLICT: "conflict",
 }
 
