@@ -120,8 +120,8 @@ file has Web Lock names of its own (`infra/scripts/test-locks.ts`), because a pa
 one lock table, and a file that ends while it waits for a lock can leave that lock held. A full
 run fails at once and names each test file in no group, so a new test never skips silently. It
 names a shell test (`*.test.sh`) that no CI step runs too: CI runs those directly in
-`infra/scripts/` (`bash infra/scripts/shell-tests.sh` here, with `jq`; in Seed's own repository
-only, on GitHub) and `infra/backup/restore.test.sh`. On
+`infra/scripts/` (`bash infra/scripts/shell-tests.sh` here, with `jq` and `rsync`; in Seed's own
+repository only, on GitHub) and `infra/backup/restore.test.sh`. On
 a CI pull request, `deno task test` and `deno task test:integration` run only the test files a
 change can affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without
 those CI variables, runs them all by default.

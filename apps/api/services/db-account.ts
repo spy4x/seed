@@ -166,14 +166,10 @@ export async function lockUserRow(sql: Sql, userId: number): Promise<void> {
   await sql`SELECT 1 FROM users WHERE id = ${userId} FOR UPDATE`
 }
 
-/**
- * Locks a password key until the transaction ends: the user's, or the one whose subject is the
- * address. A password reset and an address move both take this lock first, so one waits for the
- * other and neither copies a password hash the other is replacing. Inside `begin()` only.
- */
+/** A reset locks only the exact proven key it read, never another user's replacement. */
 export async function lockPasswordKeyRow(
   sql: Sql,
-  where: { userId: number } | { subject: string },
+  where: { userId: number } | { keyId: number },
 ): Promise<void> {
   if ("userId" in where) {
     await sql`
@@ -184,7 +180,7 @@ export async function lockPasswordKeyRow(
   } else {
     await sql`
       SELECT 1 FROM auth_keys
-      WHERE method = ${PASSWORD_METHOD} AND subject = ${where.subject}
+      WHERE method = ${PASSWORD_METHOD} AND id = ${where.keyId}
       FOR UPDATE
     `
   }

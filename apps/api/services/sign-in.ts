@@ -605,13 +605,13 @@ export function createSignIn(options: SignInOptions): SignIn {
       role: UserRole.VIEWER,
       lastLoginAt: new Date(),
     })
-    const name = firstGroupName(signUpLanguage(language, c.req.header("accept-language")))
-    const firstGroup = { id: firstGroupId, name }
+    const resolvedLanguage = signUpLanguage(language, c.req.header("accept-language"))
+    const firstGroup = { id: firstGroupId, name: firstGroupName(resolvedLanguage) }
     let invitationAccepted = false
     if (link) invitationAccepted = await startInGroup(tx, user.id, firstGroup, link)
     else await tx.group.createFirst(firstGroup, user.id)
     // The worker makes the welcome note, so a slow job never holds up the sign-up.
-    await tx.starterData.queue(user.id)
+    await tx.starterData.queue(user.id, resolvedLanguage)
     await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_UP, email))
     return { user, invitationAccepted }
   }

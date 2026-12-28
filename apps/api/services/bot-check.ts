@@ -1,11 +1,26 @@
 import type { Context } from "hono"
 import { BOT_CHECK_FIELD, BOT_CHECK_FIELD_CODE, type BotCheckAction } from "@domain/identity"
+import type { EnvReader } from "@spy4x/platform/server/process"
 import {
+  readTurnstileSetup,
   type TurnstileCheck as BotCheck,
   TurnstileResult as BotCheckResult,
 } from "@spy4x/server/http/turnstile"
 import { errorResponse } from "./error-response.ts"
 import { requestClientIp } from "./client-ip.ts"
+
+/** Read the API's bot check configuration once at startup. */
+export function readBotCheckSetup(
+  env: EnvReader,
+  production: boolean,
+  log: (message: string) => void,
+) {
+  const setup = readTurnstileSetup(env, { production })
+  if (production && !setup) {
+    log(`warn: The bot check is off. Set TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY to enable it.`)
+  }
+  return setup
+}
 
 /** The answer to a missing or refused bot-check token. */
 export const BOT_CHECK_REFUSED = `Confirm you are a person and try again.`

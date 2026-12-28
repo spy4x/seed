@@ -34,6 +34,7 @@ import { NOTES_ON } from "../notes/setup.ts"
 import { createNotification } from "../notifications/create-notification.ts"
 import { writeAuditEvent } from "../groups/audit.ts"
 import { recordAccessChange } from "../groups/group-change-log.ts"
+import { INVITATION_EVENTS } from "../groups/invitation-revocation.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
 import {
   accountDeletionBlockers,
@@ -205,8 +206,8 @@ export async function remindGuest(
 }
 
 /** Match the owner's restore window without restarting it on transfer. */
-function movableGroups(sql: postgres.Sql | postgres.TransactionSql, guestId: number) {
-  return sql`groups.owner_user_id = ${guestId} AND (
+function liveOrRestorable(sql: postgres.Sql | postgres.TransactionSql) {
+  return sql`(
     groups.deleted_at IS NULL
     OR groups.deleted_at > now() - make_interval(days => ${GROUP_RESTORE_DAYS})
   )`
@@ -219,13 +220,13 @@ export async function guestHoldings(
 ): Promise<{ groups: { id: string; name: string }[]; notes: number }> {
   const groups = await sql<{ id: string; name: string }[]>`
     SELECT id, name FROM groups
-    WHERE ${movableGroups(sql, userId)}
+    WHERE groups.owner_user_id = ${userId} AND ${liveOrRestorable(sql)}
     ORDER BY created_at, id
   `
   const [{ notes }] = await sql<{ notes: number }[]>`
     SELECT count(*)::int AS notes FROM notes
     INNER JOIN groups ON groups.id = notes.group_id
-    WHERE ${movableGroups(sql, userId)}
+    WHERE groups.owner_user_id = ${userId} AND ${liveOrRestorable(sql)}
       AND notes.deleted_at IS NULL
   `
   return { groups, notes }
@@ -280,14 +281,9 @@ export async function dropGuestSwitch(sql: postgres.Sql, userId: number): Promis
 }
 
 /**
- * Moves the guest's live and restorable groups to `targetId` in the caller's transaction:
- * the owner's membership, the owner column, and the guest's name on what they wrote become the
- * other account's, and each group records an ownership change so open pages update; the notes and
- * tags whose author changes take that change's sequence, so devices pull them. A guest
- * cannot invite, so the groups a guest created have no other member; a group a guest was handed
- * after joining it by link can. When `targetId` is already a member of one of the groups to move,
- * nothing is written and the answer is `null`; otherwise it is how many groups moved. The caller
- * deletes the guest afterwards.
+ * Moves live and restorable memberships and authorship before the caller deletes the guest.
+ * An existing membership of `targetId` stops the whole move for a guest-owned group (null,
+ * nothing written). In a joined group the account keeps its role. Returns the group count.
  */
 export async function moveGuestGroups(
   tx: postgres.TransactionSql,
@@ -295,42 +291,54 @@ export async function moveGuestGroups(
   targetId: number,
   kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
 ): Promise<number | null> {
-  const groups = await tx<{ id: string }[]>`
+  const locked = await tx<{ id: string }[]>`
     SELECT id FROM groups
-    WHERE ${movableGroups(tx, guestId)}
+    WHERE id IN (SELECT group_id FROM group_members WHERE user_id = ${guestId})
+      AND ${liveOrRestorable(tx)}
     ORDER BY id
     FOR UPDATE
   `
-  // Asked under the group locks: accepting an invitation locks the group too, so no join of
-  // `targetId` can land between this and the moves.
-  const [clash] = await tx`
-    SELECT 1 FROM group_members
-    WHERE user_id = ${targetId} AND group_id = ANY(${groups.map(({ id }) => id)}::uuid[])
-    LIMIT 1
+  // A removal or join may have committed while we waited. Read both memberships under the locks.
+  const groups = await tx<{ id: string; owned: boolean; present: boolean }[]>`
+    SELECT groups.id, groups.owner_user_id = ${guestId} AS owned, target.user_id IS NOT NULL AS present
+    FROM groups
+    JOIN group_members guest ON guest.group_id = groups.id AND guest.user_id = ${guestId}
+    LEFT JOIN group_members target ON target.group_id = groups.id AND target.user_id = ${targetId}
+    WHERE groups.id = ANY(${locked.map(({ id }) => id)}::uuid[])
   `
-  if (clash) return null
-  for (const { id } of groups) {
-    await tx`
-      UPDATE group_members SET user_id = ${targetId}, updated_at = CURRENT_TIMESTAMP
-      WHERE group_id = ${id} AND user_id = ${guestId}
-    `
-    await tx`
-      UPDATE groups SET owner_user_id = ${targetId}, created_by_user_id = ${targetId}
-      WHERE id = ${id}
-    `
-    await writeAuditEvent(tx, {
-      eventKind: OWNERSHIP_TRANSFERRED_EVENT,
-      actorId: targetId,
-      groupId: id,
-      targetUserId: targetId,
-    })
+  if (groups.some(({ owned, present }) => owned && present)) return null
+  for (const { id, owned, present } of groups) {
+    if (present) {
+      await tx`DELETE FROM group_members WHERE group_id = ${id} AND user_id = ${guestId}`
+    } else {
+      await tx`
+        UPDATE group_members SET user_id = ${targetId}, updated_at = CURRENT_TIMESTAMP
+        WHERE group_id = ${id} AND user_id = ${guestId}
+      `
+    }
+    if (owned) {
+      await tx`
+        UPDATE groups SET owner_user_id = ${targetId}, created_by_user_id = ${targetId}
+        WHERE id = ${id}
+      `
+      await writeAuditEvent(tx, {
+        eventKind: OWNERSHIP_TRANSFERRED_EVENT,
+        actorId: targetId,
+        groupId: id,
+        targetUserId: targetId,
+      })
+    }
     // Devices pull by sequence, so every row whose author changes takes this change's one.
     const { sequence } = await recordAccessChange(
       tx,
       id,
       targetId,
-      OWNERSHIP_TRANSFERRED_EVENT,
-      [],
+      owned
+        ? OWNERSHIP_TRANSFERRED_EVENT
+        : present
+        ? `group.member_left`
+        : INVITATION_EVENTS.memberJoined,
+      [guestId],
       { allowDeleted: true },
     )
     await tx`

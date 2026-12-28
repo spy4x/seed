@@ -1,6 +1,7 @@
 import type { JSX } from "preact"
 import { useRef, useState } from "preact/hooks"
 import { type AttachmentItem, AttachmentList } from "@spy4x/preact-ui/attachment-list"
+import { Button } from "@spy4x/preact-ui/button"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { FileInput } from "@spy4x/preact-ui/file-input"
@@ -69,6 +70,10 @@ export interface RecordAttachmentsProps {
   labels?: RecordAttachmentsLabels
   /** The record's files, in the order shown: `AttachmentList`'s rows. */
   items: readonly AttachmentItem[]
+  /** A failed read stays visible during a retry, alongside any local files. */
+  listError?: string
+  loading?: boolean
+  onRetryList?: () => void
   /** The group's room and its plan's rules; `null` until read. */
   usage: AttachmentUsage | null
   /** Files refused before upload, one sentence each. */
@@ -79,8 +84,7 @@ export interface RecordAttachmentsProps {
   readOnly?: boolean
   /**
    * Whether the group's plan lets a file be attached; left out, it does. `false` (its file or
-   * storage cap is 0) leaves out "Attach files", the drop area, Retry and the quota line, and the
-   * whole section while the record has no file.
+   * storage cap is 0) hides upload controls and the quota line. A failed read can still be retried.
    */
   canAttach?: boolean
   /** The record is not created yet: a waiting file reads "Uploads when you create the note". */
@@ -156,7 +160,8 @@ export function quotaLine(
  * only, and nothing when the record has no files. Without `hook` and `labels` it is the note's.
  */
 export function RecordAttachments(props: RecordAttachmentsProps): JSX.Element | null {
-  const { items, usage, readOnly, hook = NOTE_HOOK, labels = {} } = props
+  const { items, usage, readOnly, hook = NOTE_HOOK, labels = {}, loading, listError } = props
+  const loaded = !loading && !listError
   const adding = !readOnly && props.canAttach !== false
   const t = useAppText()
   const attachId = attachButtonId(hook)
@@ -184,14 +189,14 @@ export function RecordAttachments(props: RecordAttachmentsProps): JSX.Element | 
 
   // A control that leaves the section with focus on it, such as the list with its last file, hands
   // focus to "Attach files". Inside the list, the list itself moves focus to the next row first.
-  // When the section itself goes, as with its last file at a file cap of 0, the page's heading
-  // takes focus.
+  // Without an attach button, focus the section heading after a retry, or the page heading
+  // if the whole section disappears.
   useFocusFallback(
     section,
-    () => section.current ? attachButton() : pageHeading(),
+    () => attachButton() ?? section.current?.querySelector("h2") ?? pageHeading(),
   )
 
-  if (!adding && items.length === 0) return null
+  if (loaded && !adding && items.length === 0) return null
   const perRecord = usage?.maxPerRecord ?? DEFAULT_PER_RECORD
   const placed = items.filter((item) => item.status !== "failed").length
   const quota = usage && adding ? quotaLine(props.groupName, usage, t.language) : null
@@ -233,11 +238,13 @@ export function RecordAttachments(props: RecordAttachmentsProps): JSX.Element | 
       {...dropHandlers}
     >
       <div class="flex min-h-11 items-center justify-between gap-3">
-        <h2 id={`${hook}s-heading`} class="text-sm font-medium">
+        <h2 id={`${hook}s-heading`} tabIndex={-1} class="text-sm font-medium">
           {labels.title ?? t.t(`NoteAttachments.title`)}{" "}
-          <span class="font-normal text-muted" data-e2e={`${hook}s-count`}>
-            {t.t(`NoteAttachments.count`, { count: placed, max: perRecord })}
-          </span>
+          {loaded && (
+            <span class="font-normal text-muted" data-e2e={`${hook}s-count`}>
+              {t.t(`NoteAttachments.count`, { count: placed, max: perRecord })}
+            </span>
+          )}
         </h2>
         {adding && (
           <FileInput
@@ -251,7 +258,17 @@ export function RecordAttachments(props: RecordAttachmentsProps): JSX.Element | 
           />
         )}
       </div>
-      {items.length === 0 && adding
+      {listError
+        ? (
+          <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+            <ErrorState message={listError} class={`${INLINE_ERROR} grow`} />
+            <Button variant="secondary" busy={loading} onClick={props.onRetryList}>
+              {t.t(`NoteAttachments.retry`)}
+            </Button>
+          </div>
+        )
+        : loading && <p role="status">{t.t(`NoteAttachments.loading`)}</p>}
+      {loaded && items.length === 0 && adding
         ? (
           <div
             class={`rounded-lg border-2 border-dashed px-6 py-8 text-center ${

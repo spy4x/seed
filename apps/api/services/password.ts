@@ -133,9 +133,10 @@ export function createPasswordOperations(own: SignInParts): PasswordOperations {
       // verify.
       const run = () =>
         db.begin(async (tx) => {
-          // Key first, then the user's row: the order a reset takes them in. A token create holds
+          // Auth user, key, then profile: the order a reset takes them in. A token create holds
           // the user's row while it checks the password and inserts, so it either commits before
           // this revoke runs or sees the new password.
+          await tx.lockAuthUser(user.id)
           await tx.lockPasswordKey({ userId: user.id })
           await tx.lockUser(user.id)
           await dropUnfinishedTotp(tx, user.id)

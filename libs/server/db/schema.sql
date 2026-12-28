@@ -977,7 +977,8 @@ CREATE TABLE starter_data_requests (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL UNIQUE REFERENCES auth_users(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    done_at TIMESTAMPTZ
+    done_at TIMESTAMPTZ,
+    language TEXT
 );
 
 -- Tags: the second offline-writable aggregate and the parent of notes (docs/aggregates.md,

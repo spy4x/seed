@@ -693,10 +693,16 @@ Deno.test("a processed picture becomes ready, and the person's open pages are to
     const { userId, event } = await personWithPicture(sql, stored)
     const heard: number[] = []
     const told = Promise.withResolvers<void>()
-    const stop = await listenForPictureStates(sql, (id) => {
-      heard.push(id)
-      if (id === userId) told.resolve()
-    })
+    const stop = await listenForPictureStates(
+      sql,
+      (id) => {
+        heard.push(id)
+        if (id === userId) told.resolve()
+      },
+      () => {
+        // Only the worker's announcement counts here.
+      },
+    )
     try {
       await processBoth({ sql, files, scratch, process: fakeProcess(written) }, event)
       const timer = setTimeout(() => told.reject(new Error(`no announcement within 5 s`)), 5000)

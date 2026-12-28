@@ -435,7 +435,13 @@ const screens: Record<string, VNode> = {
     />
   ),
   "dead code": (
-    <DeadCode minutes={15} resending={false} onResend={nothing} onDifferentAddress={nothing} />
+    <DeadCode
+      minutes={15}
+      error={null}
+      resending={false}
+      onResend={nothing}
+      onDifferentAddress={nothing}
+    />
   ),
   "forgot password": (
     <ForgotPasswordScreen email="" onEmailChange={nothing} error={null} pending={false} />

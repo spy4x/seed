@@ -143,7 +143,8 @@ export function KeepView() {
   useEffect(() => {
     const status = store.passkeyStatus.value
     if (status?.kind === "added") {
-      void bootstrapSession().then(() => setKept("passkey"))
+      // A failed refresh must not sign out the guest or undo a sign-out while it was in flight.
+      void bootstrapSession(() => sessionState.value.user).then(() => setKept("passkey"))
       setBusy(null)
     } else if (status?.kind === "cancelled") {
       setBusy(null)
