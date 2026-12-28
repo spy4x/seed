@@ -17,6 +17,7 @@ import {
   type Plan,
   PRO_PLAN_ID,
 } from "@domain/billing"
+import { readAdminBillingFigures, readAdminBillingRecord } from "@server/billing/admin-billing.ts"
 import { PostgresFoundingPlaces } from "@server/billing/founding-places.ts"
 import { releaseFoundingPlaces } from "@server/billing/founding-releases.ts"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
@@ -25,6 +26,7 @@ import {
   type BillingHandlerDependencies,
   createBillingCheckoutHandler,
 } from "../../apps/api/features/billing/handlers.ts"
+import { createPublicBillingOffersRead } from "../../apps/api/routes/billing-offers.ts"
 import { team, withSchema } from "./group-team.ts"
 
 /**
@@ -293,5 +295,33 @@ Deno.test("a subscription that lives on keeps the rate for the group's next chec
     await billing.applyEvent(a.event({ status: Canceled }))
     expect(await again()).toBeNull()
     expect(await founding.offerFor(PRO_PLAN_ID, 1, a.groupId)).toBeNull()
+  })
+})
+
+Deno.test("the reads count the places and price a founding subscriber at the founding amount", async () => {
+  await withSchema(async (sql) => {
+    const { billing, founding, group } = await scene(sql, 3)
+    const paid = await group()
+    await paid.checkout()
+    await billing.applyEvent(paid.event())
+    const holding = await group()
+    await holding.checkout()
+
+    expect(await createPublicBillingOffersRead(founding, plansWith(3))()).toEqual({
+      offers: [{ planId: PRO_PLAN_ID, places: 3, remaining: 1 }],
+    })
+    expect(await createPublicBillingOffersRead(null, plansWith(3))()).toEqual({ offers: [] })
+    // Its own held place counts as free for it.
+    expect(await founding.offerFor(PRO_PLAN_ID, 3, holding.groupId)).toEqual({
+      places: 3,
+      remaining: 2,
+    })
+    const figures = await readAdminBillingFigures(sql, NOW, plansWith(3))
+    expect(figures.foundingOffers).toEqual([
+      { planId: PRO_PLAN_ID, places: 3, taken: 1, reserved: 1, remaining: 1 },
+    ])
+    // Two seats at the founding amount of 1.
+    expect(figures.monthlyRevenue.map((money) => money.amount)).toEqual([2])
+    expect((await readAdminBillingRecord(sql, paid.groupId))!.customer.founding).toBe(true)
   })
 })

@@ -167,6 +167,7 @@ function customer(overrides: Partial<AdminBillingCustomer> = {}): AdminBillingCu
     pastDueSince: null,
     everActive: true,
     handedOver: false,
+    founding: false,
     previousOwner: null,
     period: BillingPeriod.Monthly,
     updatedAt: `2026-10-12T12:00:00.000Z`,
@@ -187,6 +188,7 @@ const figures: AdminBillingFigures = {
   trialsEndingSoon: 2,
   ending: 2,
   lastEventAt: `2026-10-17T11:58:00.000Z`,
+  foundingOffers: [],
 }
 
 const counts = { paying: 38, trial: 7, past_due: 3, ending: 2, cancelled: 9, all: 56 }
