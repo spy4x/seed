@@ -2,7 +2,13 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { createEnvReader, type EnvReader } from "@spy4x/server/config"
 import { BillingPeriod, SubscriptionStatus } from "@spy4x/billing"
-import { CREDITS_PRODUCT_ID, DEFAULT_GRACE_DAYS, type Plan, PRO_PLAN_ID } from "@domain/billing"
+import {
+  CREDITS_PRODUCT_ID,
+  DEFAULT_GRACE_DAYS,
+  type Plan,
+  PRO_PLAN_ID,
+  PRODUCTS,
+} from "@domain/billing"
 import { TEST_PAID_PLANS, TEST_PRO_PLAN } from "../../domain/billing/test-plans.ts"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import {
@@ -46,6 +52,8 @@ describe("billing configuration", () => {
       trialRequiresCard: true,
       promotionCodes: false,
       tax: false,
+      referrals: false,
+      products: [],
     })
   })
 
@@ -220,6 +228,28 @@ describe("billing configuration", () => {
     }
   })
 
+  it("reads whether referral links are on, no when unset or blank", () => {
+    const referrals = (value?: string) =>
+      readBillingSetup(
+        createEnvReader(value === undefined ? {} : { BILLING_REFERRALS: value }),
+        "dev",
+        API,
+      ).referrals
+
+    expect([referrals(), referrals(""), referrals("false"), referrals("true")])
+      .toEqual([false, false, false, true])
+  })
+
+  it("stops start-up on a referral setting that is not true or false", () => {
+    for (const value of ["yes", "1", "TRUE", " true"]) {
+      const env = createEnvReader({ BILLING_REFERRALS: value })
+
+      expect(() => readBillingSetup(env, "prod", API)).toThrow(
+        new BillingConfigError("BILLING_REFERRALS must be true or false"),
+      )
+    }
+  })
+
   it("reads whether checkout collects tax, no when unset or blank", () => {
     const tax = (value?: string) =>
       readBillingSetup(
@@ -332,6 +362,16 @@ describe("billing configuration", () => {
       expect(sold.purchase?.get("line_items[0][price]")).toBe("price_credits")
       expect(sold.purchase?.get("mode")).toBe("payment")
       expect(unset.purchase).toBeNull()
+    })
+
+    it("puts a product on sale only while it has a provider price", () => {
+      const onSale = (env: Record<string, string>, appEnv: "dev" | "prod") =>
+        readBillingSetup(createEnvReader(env), appEnv, API).products
+      const stripe = { BILLING_PROVIDER: "stripe", ...STRIPE_KEYS }
+
+      expect(onSale({ ...stripe, STRIPE_PRICE_CREDITS: "price_credits" }, "prod")).toEqual(PRODUCTS)
+      expect(onSale(stripe, "prod")).toEqual([])
+      expect(onSale({ BILLING_PROVIDER: "fake" }, "dev")).toEqual(PRODUCTS)
     })
 
     it("sells as merchant of record with BILLING_MANAGED_PAYMENTS=true, never with Stripe Tax", async () => {
@@ -573,6 +613,41 @@ describe("billing configuration", () => {
     if (!paying.ok || paying.value === null) throw new Error("expected a payment")
     const refund = await billing.refundPayment({ paymentId: paying.value.id, idempotencyKey: "k" })
     expect(refund).toMatchObject({ ok: true, value: { amount: 5400 } })
+  })
+
+  it("answers a customer's first payment from its reader, and credits a balance once per key", async () => {
+    const paidAt = new Date("2026-09-20T08:00:00Z")
+    const first = { subscriptionId: "sub_1", amount: 5400, paidAt, refunded: false }
+    const billing = createFakeBilling(
+      "price_dev",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (customerId) => Promise.resolve(customerId === "cus_1" ? first : null),
+    )
+
+    expect(await billing.readFirstPayment({ customerId: "cus_2" })).toEqual({
+      ok: true,
+      value: null,
+    })
+    const payment = await billing.readFirstPayment({ customerId: "cus_1" })
+    expect(payment).toMatchObject({
+      ok: true,
+      value: { amount: 5400, paidAt, amountRefunded: 0, disputed: false, cardFingerprint: null },
+    })
+    // A refund made through this provider shows on the payment.
+    await billing.refundPayment({ paymentId: "pi_fake_sub_1", idempotencyKey: "r" })
+    expect(await billing.readFirstPayment({ customerId: "cus_1" })).toMatchObject({
+      ok: true,
+      value: { amountRefunded: 5400, refunded: true },
+    })
+
+    const credit = { customerId: "cus_1", amount: 900, currency: "eur", idempotencyKey: "k1" }
+    const given = await billing.creditBalance(credit)
+    expect(given).toMatchObject({ ok: true, value: { amount: 900, currency: "EUR", decimals: 2 } })
+    expect(await billing.creditBalance(credit)).toEqual(given)
+    expect(await billing.creditBalance({ ...credit, idempotencyKey: "k2" })).not.toEqual(given)
   })
 
   describe("a process that verifies no webhook, as the worker", () => {

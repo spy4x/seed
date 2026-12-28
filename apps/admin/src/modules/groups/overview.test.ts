@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { it } from "@std/testing/bdd"
 import { NOTE_WIDGETS } from "@domain/notes"
-import { overviewWidgets } from "@ui/overview-widgets.ts"
+import { overviewWidgets } from "@ui/overview/overview-widgets.ts"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import { createAdminOverviewState } from "./overview.ts"
 

@@ -111,7 +111,7 @@ export function createEmailChangeRoutes(
       }
       await emailCodeFailures.refund(authData.user.id)
       if (outcome === EmailVerifyOutcome.Taken) {
-        return errorResponse(c, `conflict`, { message: EMAIL_TAKEN })
+        return errorResponse(c, `conflict`, { message: EMAIL_TAKEN, reason: `EMAIL_TAKEN` })
       }
       if (outcome === EmailVerifyOutcome.NothingToVerify) {
         return errorResponse(c, `bad_request`, { message: EMAIL_NOTHING_TO_VERIFY })
@@ -135,7 +135,10 @@ export function createEmailChangeRoutes(
       }
       const outcome = await signIn.requestEmailChange(authData, password, email)
       if (outcome === EmailChangeOutcome.WrongPassword) {
-        return errorResponse(c, `bad_request`, { message: "Invalid password" })
+        return errorResponse(c, `bad_request`, {
+          message: "Invalid password",
+          reason: `PASSWORD_INVALID`,
+        })
       }
       if (outcome === EmailChangeOutcome.ProofRequired) {
         return errorResponse(c, `bad_request`, { message: PROVIDER_PROOF_REQUIRED })

@@ -1,15 +1,17 @@
 /**
- * When a Woodpecker step runs: a model of its `when` conditions (event, branch and changed paths),
- * shared by the tests that hold when CI steps run.
+ * When a Woodpecker step runs: a model of its `when` conditions (event, branch, changed paths and
+ * repository), shared by the tests that hold when CI steps run.
  */
-import { globToRegExp } from "@std/path"
+import { list, type PathCondition, pathHolds } from "../infra/scripts/woodpecker-path.ts"
 
-/** A `path` condition: the list form holds include patterns only. */
-type PathCondition = string | string[] | {
-  include?: string | string[]
-  exclude?: string | string[]
-  on_empty?: boolean
-}
+export { list }
+
+/**
+ * The repository whose pull requests run `check`, `lighthouse`, `browser`, `e2e-smoke`,
+ * `integration` and `runtimes` on GitHub (`.github/workflows/browser.yml`) instead of Woodpecker.
+ */
+export const GITHUB_BROWSER_REPO = `spy4x/seed`
+const PRODUCT_REPO = `owner/product`
 
 /** One condition of a Woodpecker `when`. */
 interface Condition {
@@ -33,41 +35,22 @@ export interface Step {
   environment?: Record<string, string>
 }
 
-export const list = <T>(value: T | T[] | undefined): T[] =>
-  value === undefined ? [] : Array.isArray(value) ? value : [value]
-
 /**
- * Whether a `path` condition holds for the `changed` files, as Woodpecker 3's `Path.Match` decides:
- * no changed file (`on_empty` defaults to true) holds; it fails when every changed file matches an
- * exclude pattern, or when include patterns are given and no changed file matches one. `**`
- * crosses folders and `*` does not.
- */
-function pathHolds(path: PathCondition | undefined, changed: string[]): boolean {
-  const form = typeof path === `object` && !Array.isArray(path) ? path : { include: path }
-  if (changed.length === 0) return form.on_empty ?? true
-  const matcher = (patterns: string[]) => {
-    const globs = patterns.map((pattern) => globToRegExp(pattern, { globstar: true }))
-    return (file: string) => globs.some((glob) => glob.test(file))
-  }
-  const exclude = list(form.exclude)
-  if (exclude.length > 0 && changed.every(matcher(exclude))) return false
-  const include = list(form.include)
-  return include.length === 0 || changed.some(matcher(include))
-}
-
-/**
- * Whether `step` runs for `event` on `branch` when the commit or pull request changes the files
+ * Whether `step` runs for `event` on `branch` of the repository `repo` (by default a product built
+ * on Seed) when the commit or pull request changes the files
  * `changed`. A step without `when` runs for every event, and a condition without `branch` holds on
  * every branch, and on a `tag` event whatever its `branch` (Woodpecker 3.20.1 skips the branch
  * check there). Branch patterns are compared as plain names: this pipeline uses no glob. As in
  * Woodpecker, `path` counts on a pull request (with its title edits) and a push only, never on a
- * tag or a cron run. `evaluate` is not read: its tests compare the expressions themselves.
+ * tag or a cron run. Of `evaluate`, only `CI_REPO != "<owner>/<name>"` is read: tests compare
+ * other expressions as text.
  */
 export function runsFor(
   step: Step,
   event: string,
   branch: string,
   changed: string[] = [],
+  repo = PRODUCT_REPO,
 ): boolean {
   const conditions = list(step.when)
   if (conditions.length === 0) return true
@@ -77,7 +60,8 @@ export function runsFor(
     const pathCounts = [`pull_request`, `pull_request_metadata`, `push`].includes(event)
     return (events.length === 0 || events.includes(event)) &&
       (event === `tag` || branches.length === 0 || branches.includes(branch)) &&
-      (!pathCounts || pathHolds(condition.path, changed))
+      (!pathCounts || pathHolds(condition.path, changed)) &&
+      condition.evaluate?.match(/^CI_REPO != "([^"]+)"$/)?.[1] !== repo
   })
 }
 
@@ -114,9 +98,10 @@ export function stages(
   event: string,
   branch: string,
   changed: string[] = [],
+  repo = PRODUCT_REPO,
 ): string[][] {
   const steps = Object.entries(workflow.steps ?? {}).filter(([, step]) =>
-    runsFor(step, event, branch, changed)
+    runsFor(step, event, branch, changed, repo)
   )
   const names = new Set(steps.map(([name]) => name))
   const levels = new Map<string, number>()

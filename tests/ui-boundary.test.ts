@@ -25,9 +25,9 @@ registerBoundaryTests({
   skipDirectories: ["node_modules", "dist"],
   boundary: { appAliases: ["@api/", "@spa/", "@mpa/", "@worker/"], appDirectories: ["apps"] },
   // An empty walk would pass silently, so require a file the screens cannot lose.
-  requiredFiles: ["libs/ui/auth-screen.tsx"],
+  requiredFiles: ["libs/ui/auth/auth-screen.tsx"],
   refusedImports: ["../../apps/spa/src/state/auth.ts"],
-  allowedImports: ["./progressive.tsx"],
+  allowedImports: ["./shell/progressive.tsx"],
 })
 
 Deno.test("no app imports RailShell: every app's frame is the library's AppShell", async () => {

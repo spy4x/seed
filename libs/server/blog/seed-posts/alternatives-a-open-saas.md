@@ -9,9 +9,9 @@ tldr:
   - Open SaaS est gratuit et sous MIT, avec paiements, tableau d'administration et envoi de fichiers, sur Wasp.
   - "Il n'a ni équipes ni organisations : chaque abonnement appartient à une seule personne."
   - Pour vendre à des équipes, regardez Seed (gratuit, MIT) ou les payants Makerkit et Supastarter.
-  - Gardez Open SaaS si l'on achète seul, si vous voulez déployer en une commande ou utiliser Polar et Paddle.
+  - Gardez Open SaaS si chaque client achète pour lui seul, si vous voulez déployer en une commande ou utiliser Polar et Paddle.
 topic: Questions
-intro: "Open SaaS est l'un des meilleurs starters SaaS gratuits, sincèrement. Mais il fait deux choix pour vous : un abonnement par personne et le framework Wasp. Voici quoi prendre si l'un des deux ne vous va pas."
+intro: "Open SaaS est l'un des meilleurs starters SaaS gratuits. Mais il fait deux choix pour vous : un abonnement par personne et le framework Wasp. Voici quoi prendre si l'un des deux ne vous va pas."
 relatedFeature: groups
 coverAlt: "Une serre en verre avec une grande jardinière partagée de plantes violettes à l'intérieur et une rangée de cinq petits pots près de sa porte ouverte."
 author: Anton Shubin
@@ -20,16 +20,14 @@ publishAt: 2026-11-05T09:00:00Z
 newsletter: false
 ---
 
-Open SaaS est l'un des starters SaaS gratuits les plus complets : licence MIT, environ 16 250
-étoiles sur GitHub, avec paiements, tableau d'administration et envoi de fichiers inclus. Il vous
-faut une alternative dans trois cas : vous vendez à des équipes (Open SaaS n'a pas
-d'organisations), vous préférez ne pas bâtir sur le framework Wasp, ou vous le voulez sur votre
-propre serveur. Regardez alors Seed (gratuit, MIT, avec équipes et facturation par membre) ou les
-payants Makerkit et Supastarter.
+Open SaaS est l'un des starters SaaS gratuits les plus complets, et la première raison de chercher
+une alternative, ce sont les équipes : chaque abonnement y appartient à une seule personne. Vous
+préférez peut-être aussi vous passer du framework Wasp, ou tout faire tourner avec Docker Compose
+sur votre propre serveur.
 
-Je développe Seed, je ne suis donc pas neutre. Chaque fait sur un autre produit renvoie à sa
-source, et je les ai tous vérifiés le 4 novembre 2026. Une info dépassée ?
-[Ouvrez une issue](https://github.com/spy4x/seed/issues), je corrige.
+Pour un produit acheté par des équipes, regardez Seed. Il est gratuit, sous licence MIT, avec
+équipes et facturation par membre. C'est moi qui le développe, tenez-en compte en lisant mon
+conseil. Côté payant, comparez Makerkit et Supastarter.
 
 ## Que vous apporte Open SaaS ?
 
@@ -45,29 +43,32 @@ framework Wasp. Son README en promet beaucoup pour zéro euro :
   sous Astro, et des tests de bout en bout avec Playwright ;
 - des règles, des skills et un plugin Claude Code pour les agents de code IA.
 
-Et il est vivant : le dernier commit date du 28 octobre 2026.
+Le projet est vivant : lors de ma vérification, le dernier commit datait du 28 octobre 2026.
 
-Ce qu'il n'a pas, ce sont les équipes. Son
+Il n'a pas d'équipes. Son
 [schéma de base de données](https://github.com/wasp-lang/open-saas/blob/main/template/app/schema.prisma)
 contient un `User` avec un champ `isAdmin` et aucun modèle d'équipe ou d'organisation : un
-abonnement appartient donc à une personne. Pour un outil que chacun achète pour soi, c'est
-exactement ce qu'il faut. Pour un produit B2B, équipes, invitations, rôles et facturation par
-siège, ce sont vos premières semaines de travail.
+abonnement appartient donc à une personne.
+
+Pour un outil que chacun achète pour soi, c'est exactement ce qu'il faut. Pour un produit B2B, vos
+premières semaines passeront dans les équipes, les invitations, les rôles et la facturation par
+siège.
 
 ## Que signifie construire sur Wasp ?
 
-Wasp est un framework full-stack : vous décrivez pages, routes, connexion, tâches et opérations
+Wasp est un framework full-stack. Vous décrivez pages, routes, connexion, tâches et opérations
 serveur dans un seul fichier, `main.wasp.ts`, et Wasp construit l'app sur React, Node.js et Prisma
-([documentation de Wasp](https://wasp.sh/docs)). Il supprime beaucoup de code de liaison, c'est
-tout son intérêt.
+([documentation de Wasp](https://wasp.sh/docs)). Cela vous épargne beaucoup de code de liaison.
 
-En échange, votre app prend la forme du framework. Vous apprenez sa spécification, vous mettez à
-jour quand il le fait, et Wasp n'a pas encore atteint la 1.0 : sa dernière version est la
-[0.26.1, du 23 octobre 2026](https://github.com/wasp-lang/wasp/releases). Beaucoup d'équipes s'en
-accommodent très bien. Faites simplement ce choix en connaissance de cause.
+En échange, votre app prend la forme du framework. Vous apprenez sa spécification et vous mettez à
+jour quand il le fait. Wasp n'a pas non plus atteint la 1.0 : sa dernière version était la
+[0.26.1, du 23 octobre 2026](https://github.com/wasp-lang/wasp/releases).
+
+Beaucoup d'équipes s'en accommodent très bien. Moi, je trancherais avant d'écrire la première
+fonctionnalité, car toute l'app se construit autour de ce fichier.
 
 Le déploiement est simple : `wasp deploy` envoie la base, le serveur et le client sur Fly.io ou
-Railway en une commande, et la voie manuelle fonctionne chez n'importe quel hébergeur
+Railway en une commande, et à la main vous pouvez aller chez n'importe quel hébergeur
 ([guide de déploiement](https://docs.opensaas.sh/guides/deploying/)). Le guide ne parle pas de
 Docker.
 
@@ -87,19 +88,24 @@ Sources : [README d'Open SaaS](https://github.com/wasp-lang/open-saas),
 [tarifs de Makerkit](https://makerkit.dev/pricing), [Supastarter](https://supastarter.dev/) et le
 [README de Seed](https://github.com/spy4x/seed). Les prix de Makerkit sont ses prix remisés ; les
 prix catalogue sont 349 $ et 649 $. « Non vérifié » signifie que je ne l'ai pas trouvé sur les
-pages lues, pas que le produit ne l'a pas.
+pages lues.
+
+J'ai vérifié tous les faits sur les autres produits le 4 novembre 2026. Une info dépassée ?
+[Ouvrez une issue](https://github.com/spy4x/seed/issues), je corrige.
 
 Le [tableau comparatif complet](/fr/compare) met six starters côte à côte, dont Open SaaS.
 
 ## Quelle alternative pour un produit vendu aux équipes ?
 
 C'est précisément le cas pour lequel j'ai fait Seed. Chaque personne reçoit un groupe à
-l'inscription, les groupes ont des rôles de lecteur à propriétaire et des invitations par e-mail,
-et Stripe facture par membre : la quantité suit le nombre de membres, avec un plan gratuit, 14
+l'inscription, et les groupes ont des rôles de lecteur à propriétaire et des invitations par e-mail.
+La [page des groupes](/fr/features/groups) montre comment ça marche.
+
+Stripe facture par membre, donc la facture suit le nombre de membres. Il y a un plan gratuit, 14
 jours d'essai et un délai de grâce après un paiement échoué
 ([documentation de facturation](https://github.com/spy4x/seed/blob/main/docs/billing.md)). Sur le
 plan gratuit, une invitation n'ajoute que des lecteurs ; les autres rôles viennent avec le plan
-payant. La [page des groupes](/fr/features/groups) montre comment ça marche.
+payant.
 
 Le reste des fondations est prêt aussi :
 
@@ -115,37 +121,42 @@ C'est du TypeScript ordinaire sur Hono et Preact, sans fichier de spécification
 code entre vous et votre code. Il tourne avec Docker Compose sur un serveur que vous louez, donc la
 facture est un prix fixe par mois.
 
-Côté payant, **Makerkit** et **Supastarter** ont tous deux des organisations avec invitations et
-rôles, et Supastarter facture au siège. Le petit frère gratuit, Makerkit Lite, n'a ni équipes ni
-facturation.
+Les serveurs démarrent sur Deno, Node ou Bun, au choix, avec une ligne dans le fichier env
+([à propos du runtime](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)). Seuls les
+tâches et les tests de Seed lui-même tournent toujours sur Deno.
+
+Ses points faibles : Seed est jeune et j'en suis le seul mainteneur. Les apps
+[Android](https://github.com/spy4x/seed/blob/main/docs/android.md) et
+[iOS](https://github.com/spy4x/seed/blob/main/docs/ios.md) enveloppent l'app web hébergée, et l'app
+de bureau [n'existe pas encore](https://github.com/spy4x/seed/issues/203).
+
+Si vous préférez payer un kit, Makerkit et Supastarter ont tous deux des organisations avec
+invitations et rôles, et Supastarter facture au siège. Makerkit Lite, le petit frère gratuit, n'a ni
+équipes ni facturation.
 
 ## Quand Open SaaS est-il le meilleur choix ?
 
-- Vous vendez à des particuliers et voulez paiements, tableau d'administration et envoi de
-  fichiers, gratuitement, aujourd'hui.
+- Chaque client achète pour lui seul, et vous voulez paiements, tableau d'administration et envoi
+  de fichiers, gratuitement, aujourd'hui.
 - Vous aimez le modèle de Wasp : un fichier de spécification et beaucoup moins de code de liaison.
-- Vous voulez Polar, Lemon Squeezy ou Paddle. Seed ne facture que via Stripe ; un fournisseur
-  merchant of record est une idée ouverte ([#584](https://github.com/spy4x/seed/issues/584)), pas
-  un plan.
-- Vous voulez déployer en une commande sur Fly.io ou Railway, sans serveur à entretenir.
-- Vous voulez une grande communauté : Wasp a un [Discord](https://discord.gg/rzdnErX), et Open SaaS a bien plus d'étoiles sur
-  GitHub que Seed.
-
-Les risques de Seed, pour peser honnêtement : c'est un projet jeune avec un seul mainteneur. Son
-API et son worker tournent aussi sur Node ou Bun avec une ligne dans le fichier env
-([à propos du runtime](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)), mais le
-site et l'outillage ont encore besoin de Deno. Ses apps Android et bureau
-[n'existent pas encore](https://github.com/spy4x/seed/issues/202).
+- Vous voulez Polar, Lemon Squeezy ou Paddle. Seed ne facture que via Stripe. Stripe peut alors
+  vendre lui-même comme merchant of record et déclarer les taxes à votre place, une fois votre
+  compte approuvé
+  ([Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)).
+- Vous voulez déployer en une commande sur Fly.io ou Railway et n'entretenir aucun serveur.
+- Vous voulez une grande communauté. Wasp a un [Discord](https://discord.gg/rzdnErX), et Open SaaS
+  a environ 16 250 étoiles sur GitHub, bien plus que Seed.
 
 ## Comment les comparer en un après-midi ?
 
 1. Créez une app Open SaaS avec `wasp new -t saas`, comme l'indique son README.
 2. Ouvrez la [démo en ligne](https://app.seedsaas.com) de Seed : un clic vous connecte à un compte
-   invité avec des données d'exemple.
+   invité avec des données d'exemple. Le code est dans
+   [le dépôt](https://github.com/spy4x/seed).
 3. Dans les deux, testez ce que vos clients feront le premier jour. S'ils arrivent en équipe,
    invitez un collègue et ouvrez la facturation.
 
-Mes autres comparatifs : [alternatives à ShipFast](/fr/blog/alternatives-a-shipfast) met sept
-starters dans un tableau, et [le guide du boilerplate SaaS gratuit](/fr/blog/boilerplate-saas-gratuit)
-explique ce qu'un starter gratuit devrait déjà contenir. Si Seed vous va,
-[le dépôt](https://github.com/spy4x/seed) est à un clone de vous.
+Si ShipFast est aussi sur votre liste, [alternatives à ShipFast](/fr/blog/alternatives-a-shipfast)
+met sept starters dans un tableau.
+[Le guide du boilerplate SaaS gratuit](/fr/blog/boilerplate-saas-gratuit) explique ce qu'un starter
+gratuit devrait déjà contenir.

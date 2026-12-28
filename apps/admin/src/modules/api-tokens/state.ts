@@ -13,7 +13,7 @@ import type {
   AdminWeeklyDigestResponse,
   WeeklyDigestState,
 } from "@domain/notifications"
-import type { AdminTokensConfirm, AdminTokensConfirmState } from "@ui/admin-api-tokens-screen.tsx"
+import type { AdminTokensConfirm, AdminTokensConfirmState } from "@ui/admin/api-tokens-screen.tsx"
 import { type AdminFetch, post } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 

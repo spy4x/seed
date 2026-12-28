@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Ir al contenido",
   "SiteFrame.tryDemo": "Prueba la demo en vivo",
+  "SiteFrame.tryDemoShort": "Ver demo",
   "SiteFooter.pitch": "La base de tu SaaS, de código abierto con licencia MIT.",
   "SiteFooter.builtBy": "Hecho en público por <author>{name}</author>. Licencia MIT.",
   "SiteFooter.contact": "Contacto",
@@ -70,7 +71,7 @@ export default {
   "SubscribeForm.sending": "Enviando…",
   "SubscribeForm.submit": "Suscribirme",
   "SubscribeForm.botCheckHandoff":
-    "Un paso más: cuando la verificación de abajo se complete, vuelve a pulsar «Suscribirme».",
+    "Un paso más: cuando la verificación de abajo se complete, esta página enviará tu suscripción automáticamente. Si no ocurre nada, pulsa «Suscribirme».",
   "SubscribeForm.botCheckRefused": "Confirma que eres una persona y vuelve a intentarlo.",
   "SubscribeForm.botCheckNoScript":
     "La verificación anti-bots necesita JavaScript. Actívalo en tu navegador para suscribirte.",
@@ -113,6 +114,8 @@ export default {
   "NewsletterPage.promisePrivate":
     "Tu correo electrónico se usa para este boletín y para nada más.",
   "NewsletterOff.title": "El boletín de {site}",
+  "NewsletterOff.signupUnavailable":
+    "La suscripción no está disponible temporalmente. Vuelve a intentarlo en un minuto.",
   "NewsletterOff.noticeTitle": "El boletín está desactivado",
   "NewsletterOff.notice":
     "Este sitio no acepta suscripciones por ahora ni envía el boletín. Los enlaces para confirmar y darse de baja volverán a funcionar cuando se reactive.",
@@ -122,6 +125,7 @@ export default {
   "CtaBand.title": "Míralo funcionar en un minuto",
   "CtaBand.lead":
     "La demo es la aplicación que tienes desde el primer día. Ábrela sin registrarte: tu cuenta de invitado empieza con datos de ejemplo.",
+  "CtaBand.signUp": "Crear una cuenta",
   "Architecture.webApp": "Aplicación web",
   "Architecture.website": "Sitio web",
   "Architecture.api": "API",
@@ -157,7 +161,8 @@ export default {
   "HomeStatus.billing": "Facturación por miembro con periodos de prueba, a través de Stripe",
   "HomeStatus.account":
     "Foto de perfil, lista de dispositivos con sesión iniciada, descarga de tus propios datos y eliminación de la cuenta, que puedes deshacer durante 7 días",
-  "HomeStatus.tokens": "Tokens personales de API",
+  "HomeStatus.tokens":
+    "Tokens personales de API y conexión de asistentes de IA como Claude o Gemini",
   "HomeStatus.realtime": "Tiempo real, la aplicación sin conexión y notificaciones web push",
   "HomeStatus.digest":
     "Un resumen semanal por correo de lo que cambió en tus grupos, desactivado hasta que alguien lo activa",
@@ -171,7 +176,7 @@ export default {
   "HomeStatus.notBuiltDesktop": "Una app de escritorio para Windows, macOS y Linux",
   "HomeFaq.tryQuestion": "¿Puedo probarlo sin una cuenta?",
   "HomeFaq.tryAnswer":
-    "Sí. «Prueba la demo en vivo» abre la aplicación con una cuenta de invitado y datos de ejemplo, sin correo ni contraseña. Puedes añadir un método de inicio de sesión, pero la demo se borra igualmente cada noche. Seed en sí no necesita ninguna cuenta: clónalo desde GitHub.",
+    "Sí. «Prueba la demo en vivo» abre la aplicación con una cuenta de invitado y datos de ejemplo, sin correo ni contraseña. Puedes añadir un método de inicio de sesión, pero la demo se borra igualmente cada día. Seed en sí no necesita ninguna cuenta: clónalo desde GitHub.",
   "HomeFaq.fastQuestion": "¿Por qué una app hecha con Seed se siente tan rápida?",
   "HomeFaq.fastAnswer":
     "Porque, una vez abierta, no espera al servidor para mostrarte lo que ya viste. La app guarda una copia de cada lista en el dispositivo, pinta la pantalla con ella al instante y la sustituye por la respuesta del servidor cuando llega. La búsqueda y los filtros de la lista de notas funcionan en el dispositivo. Al abrirse, la app comprueba primero tu sesión con el servidor, la primera visita descarga los datos, y guardar un cambio espera al servidor.",
@@ -231,7 +236,7 @@ export default {
   "HomeFeatures.websiteTitle": "Sitio web público",
   "HomeFeatures.websiteLink": "Qué incluye el sitio web",
   "HomeFeatures.websiteText":
-    "Este sitio es el ejemplo: página de inicio, precios, páginas legales y un boletín, en nueve idiomas.",
+    "Este sitio es el ejemplo: página de inicio, precios, páginas legales, un blog con comentarios que apruebas antes de que aparezcan y un boletín, en nueve idiomas.",
   "HomeFeatures.all": "Todas las funciones, con capturas y estado",
   "HomeServer.text":
     "Docker Compose arranca la API, el worker, la aplicación web, Postgres, Valkey y Traefik con certificados automáticos. Las métricas y los logs van a VictoriaMetrics y VictoriaLogs con Grafana encima, y un contenedor de copias de seguridad guarda cada día una copia cifrada de la base de datos. Nada se cobra por petición, así que un pico de tráfico no te cuesta nada extra.",
@@ -276,6 +281,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "Es el precio de partida de un MVP típico: registro, pagos, una API, un panel de administración y el despliegue. Tu presupuesto depende de las funciones que necesites y se fija antes de empezar el trabajo.",
   "PricingFaq.mvpLink": "Cómo se construye un MVP",
+  "PricingFaq.referralQuestion": "¿Gano algo por invitar a un amigo?",
+  "PricingFaq.referralAnswer":
+    "Sí, con un plan de pago en la aplicación: comparte tu enlace de referido y ambos grupos reciben un mes gratis cuando el grupo de tu amigo pague. Seed en sí sigue siendo gratis.",
   "PricingHero.eyebrow": "Precios",
   "PricingHero.title": "Seed es gratis. Esto es lo que cuesta mantenerlo en marcha.",
   "PricingHero.lead":
@@ -380,7 +388,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Hecho con Seed",
   "BuiltOnSeed.title": "Dos de mis propios productos están hechos con él",
   "BuiltOnSeed.pursekin":
-    "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas. Su demo está abierta, y por ahora el registro es solo por invitación.",
+    "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas. La demo se abre sin cuenta y cualquiera puede registrarse.",
   "BuiltOnSeed.pursekinDemo": "Abrir la demo de Pursekin",
   "BuiltOnSeed.issuemill":
     "Pone a trabajar a mis agentes de IA de programación en issues de GitHub, con una revisión antes de que entre cada cambio. Lo uso todos los días, y aún no acepta usuarios nuevos.",
@@ -404,7 +412,7 @@ export default {
   "BuiltWith.pursekin":
     "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas.",
   "BuiltWith.pursekinStatus":
-    "La demo se abre sin cuenta. El registro es solo por invitación hasta que abra su versión de pago en la nube.",
+    "La demo se abre sin cuenta. Cualquiera puede registrarse en su versión de pago en la nube.",
   "BuiltWith.pursekinGave":
     "Inicio de sesión, hogares como grupos con roles, sincronización en vivo en todos los dispositivos, la app sin conexión, nueve idiomas, el panel de administración y el despliegue en un solo servidor.",
   "BuiltWith.pursekinAdded":
@@ -477,6 +485,8 @@ export default {
   "FeatureSignIn.fact2":
     "Cookies de sesión firmadas y un registro de auditoría de cada evento de inicio de sesión",
   "FeatureSignIn.fact3": "Tokens personales de API, guardados solo como hashes con clave",
+  "FeatureSignIn.mcp":
+    "Un endpoint MCP, <code>/api/v1/mcp</code>: cada persona aprueba Claude o Gemini para un grupo y puede revocarlo cuando quiera. <guide>Cómo configurarlo</guide>",
   "FeatureSignIn.fact4":
     "Llaves de acceso: solo se guarda la clave pública y cada desafío de inicio de sesión sirve una vez",
   "FeatureSignIn.fact5":
@@ -518,6 +528,8 @@ export default {
   "FeatureBilling.fact2": "Cantidades que siguen al número de miembros",
   "FeatureBilling.fact3": "Un periodo de gracia tras un pago fallido, 7 días por defecto",
   "FeatureBilling.fact4": "Límites del plan comprobados en el servidor, no solo en la aplicación",
+  "FeatureBilling.referral":
+    "Una recompensa por referidos: comparte tu enlace y ambos grupos reciben un mes gratis cuando tu amigo pague",
   "FeatureBilling.notYet1": "Proveedores de pago distintos de Stripe",
   "FeatureBilling.code": "Leer la guía de facturación",
   "FeaturePrivacy.nav": "Privacidad",
@@ -681,6 +693,8 @@ export default {
   },
   "FeatureAdmin.fact3":
     "Las acciones arriesgadas piden confirmación y cada acción queda en el registro de auditoría",
+  "FeatureAdmin.fact4":
+    "Comentarios desde la app: la gente pulsa F y tú respondes por correo desde la app de administración",
   "FeatureAdmin.notYet1": "Entrar como una persona para ver lo que ella ve",
   "FeatureAdmin.code": "Ver la app de administración",
   "FeatureDeploy.nav": "Despliegue y monitorización",
@@ -708,14 +722,14 @@ export default {
   "FeatureWebsite.fact3":
     "Un boletín con doble confirmación, baja con un clic y correos en el idioma de quien los lee",
   "FeatureWebsite.fact4":
-    "Un blog que se escribe en el panel de administración, con entradas en cada idioma y sus traducciones, temas, figuras interactivas que el lector puede probar, un feed RSS, datos estructurados de artículo, enlaces antiguos que redirigen cuando cambia la URL de una entrada, portadas en las listas, una copia opcional en Dev.to que señala la entrada como original, publicaciones automáticas en Telegram, Mastodon, Bluesky, Hashnode y LinkedIn, y un aviso a IndexNow, desactivado hasta que configures su clave, para que Bing y otros buscadores sepan al instante de una entrada nueva o cambiada",
+    "Un blog que se escribe en el panel de administración, con entradas en cada idioma y sus traducciones, temas, figuras interactivas que el lector puede probar, comentarios que un operador aprueba antes de que aparezcan bajo las entradas, un feed RSS, datos estructurados de artículo, enlaces antiguos que redirigen cuando cambia la URL de una entrada, portadas en las listas, imágenes subidas desde el editor, una copia opcional en Dev.to que señala la entrada como original, publicaciones automáticas en Telegram, Mastodon, Bluesky, Hashnode y LinkedIn, y un aviso a IndexNow, desactivado hasta que configures su clave, para que Bing y otros buscadores sepan al instante de una entrada nueva o cambiada",
   "FeatureWebsite.fact5":
     "Enlaces de contacto configurados en el panel de administración, mostrados en el pie de página y en los datos estructurados",
   "FeatureWebsite.fact6":
     "Un catálogo opcional para una tienda, que se edita en el panel de administración: artículos con fotos, colores, tallas, una guía de tallas y tallas agotadas, en cada idioma en el que vendas, con un enlace de seguimiento corto por artículo y por sitio donde lo compartas",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, enlaces canónicos e imágenes Open Graph",
   "FeatureWebsite.fact8":
-    "Analítica opcional sin cookies en tu propio Umami, con un evento en cada llamada a la acción, y una página de estadísticas en el panel de administración: visitas y clics de pedido por fuente y por artículo",
+    "Analítica opcional sin cookies en tu propio Umami, con un evento en cada llamada a la acción, y una página de estadísticas en el panel de administración: visitas y clics de pedido por fuente y por artículo, y los pasos en la app desde el registro hasta el plan de pago",
   "FeatureWebsite.code": "Ver el código del sitio web",
   "FeatureQuality.nav": "Pruebas",
   "FeatureQuality.title": "Pruebas donde importan",
@@ -831,9 +845,12 @@ export default {
   "AdminTour.newsletterText": "Quién está suscrito y qué se envió. Exporta la lista en CSV.",
   "AdminTour.blog": "Blog",
   "AdminTour.blogText":
-    "Entradas del sitio en cada idioma, del borrador a la publicación, compartidas en tus canales automáticamente.",
+    "Entradas del sitio en cada idioma, del borrador a la publicación, compartidas en tus canales automáticamente. Los comentarios de los lectores esperan tu aprobación.",
   "AdminTour.contactLinks": "Enlaces de contacto",
   "AdminTour.contactLinksText": "Dónde te contactan, en el pie del sitio, sin desplegar.",
+  "AdminTour.feedback": "Comentarios",
+  "AdminTour.feedbackText":
+    "Lo que la gente envía desde la app, con su página y su nota. Puedes responder por correo.",
   "AdminTour.catalog": "Catálogo",
   "AdminTour.catalogText":
     "Una tienda opcional: artículos, precios, tallas, fotos y enlaces para compartir.",
@@ -847,7 +864,8 @@ export default {
   "AdminTour.system": "Sistema",
   "AdminTour.systemText": "El estado de la base de datos, la caché, la cola de tareas y la copia.",
   "AdminTour.tokens": "Tokens de API",
-  "AdminTour.tokensText": "Cada token de API, de quién es y cuándo se usó por última vez.",
+  "AdminTour.tokensText":
+    "Cada token de API y cada app aprobada, de quién es y cuándo se usó por última vez.",
   "AdminTour.operator": "Operador",
   "AdminTour.operatorText":
     "Soporte diario: buscar personas, cerrar sesiones, enviar correos para restablecer la contraseña, gestionar grupos.",
@@ -890,7 +908,7 @@ export default {
     "La app de administración vive en el mismo repositorio que el producto, funciona en su propio host y es gratis con licencia MIT.",
   "AdminTour.tryTitle": "Prueba el panel de administración por tu cuenta",
   "AdminTour.tryLead":
-    "Inicia sesión en el panel de administración de la demo en vivo con esta cuenta. Verás a las personas inventadas y a todos los que se registraron en la demo, con sus correos y direcciones IP. Todo se restablece cada noche. Los cambios en el sitio web y los correos a suscriptores reales están desactivados.",
+    "Inicia sesión en el panel de administración de la demo en vivo con esta cuenta. Verás a las personas inventadas y a todos los que se registraron en la demo, con sus correos y direcciones IP. Todo se borra cada día. Los cambios en el sitio web y los correos a suscriptores reales están desactivados.",
   "AdminTour.tryEmail": "Correo electrónico",
   "AdminTour.tryPassword": "Contraseña",
   "AdminTour.tryOpen": "Abrir el panel de administración",
@@ -1100,6 +1118,7 @@ export default {
   "Blog.morePosts": "Más entradas",
   "Blog.comments": "Comentarios",
   "Blog.commentByNobody": "Un lector",
+  "Blog.writeComment": "Escribir un comentario",
   "Blog.breadcrumb": "Ruta de navegación",
   "PostFigure.noScript":
     "Se muestra con las cifras de la entrada. Activa JavaScript para probar las tuyas.",

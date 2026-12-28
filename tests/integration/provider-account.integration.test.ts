@@ -8,6 +8,7 @@ import {
   type EmailStatus,
   PROVIDER_PROOF_MINUTES,
   type SignInMethodsResponse,
+  UserMFAStatus,
 } from "@domain/identity"
 import { GOOGLE_TOKEN_ENDPOINT, GOOGLE_USERINFO_ENDPOINT } from "@spy4x/server/auth/oauth-google"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
@@ -664,6 +665,27 @@ Deno.test("a first password waits for the authenticator code while two-factor is
     expect(set.status).toBe(200)
     expect((await methodsOf(ada)).methods.map((method) => method.kind).sort())
       .toEqual(["google", "password"])
+  })
+})
+
+Deno.test("a first password ends an unfinished authenticator set-up", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, { ada: ADA })
+    const { ada, userId } = await googleAccount(app)
+    const { secret } = await (await ada.post("/auth/totp/connect/start")).json()
+
+    expect((await ada.post("/auth/password/set", { newPassword: NEW_PASSWORD })).status).toBe(200)
+
+    expect(await sql`SELECT 1 FROM user_totp WHERE user_id = ${userId}`).toHaveLength(0)
+    const [user] = await sql`SELECT mfa FROM users WHERE id = ${userId}`
+    expect(user.mfa).toBe(UserMFAStatus.NOT_CONFIGURED)
+    const finished = await ada.post("/auth/totp/connect/finish", {
+      otp: totpCode(secret, Date.now()),
+    })
+    expect(finished.status).toBe(400)
+    const again = await ada.post("/auth/totp/connect/start", { password: NEW_PASSWORD })
+    expect(again.status).toBe(200)
+    expect((await again.json()).secret).not.toBe(secret)
   })
 })
 

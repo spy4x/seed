@@ -6,10 +6,6 @@ export interface OgCard {
   sub: string
   /** A dark picture under `static/`, such as `shots/notes-dark-1280.webp`, or "" for words only. */
   shot: string
-  /** How far down the screenshot its frame starts, in the card's pixels. */
-  top?: number
-  /** How wide the screenshot is drawn, in the card's pixels: 860 unless set. */
-  width?: number
 }
 
 /** The cards `capture.ts` renders into `static/og/`, one per page that has its own. */

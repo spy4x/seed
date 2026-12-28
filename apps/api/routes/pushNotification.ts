@@ -7,7 +7,7 @@ import { PushRegisterCommand, PushRemoveCommand } from "@api/cqrs/commands.ts"
 import type { PushRegisterResult, PushRemoveResult } from "@api/cqrs/commands.ts"
 import { PushListQuery } from "@api/cqrs/queries.ts"
 import type { PushListResult } from "@api/cqrs/queries.ts"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
+import { visitorRequestInfo } from "../services/client-ip.ts"
 import { pushSubscribeRequestSchema, pushUnsubscribeRequestSchema } from "@spy4x/platform/model"
 import { validate } from "@spy4x/validation"
 import { readApiJson } from "@api/services/json-body.ts"
@@ -48,8 +48,7 @@ export function createPushNotificationRoute(
             actor: actorFromAuth(c.get("auth")!),
             subscription,
             deviceId,
-            // trustedProxy: true trusts X-Forwarded-For / X-Real-IP: Traefik overwrites them.
-            request: requestInfoFromContext(c, { trustedProxy: true }),
+            request: visitorRequestInfo(c),
           }),
         )
         return c.json({ userPushToken })
@@ -72,8 +71,7 @@ export function createPushNotificationRoute(
         new PushRemoveCommand({
           actor: actorFromAuth(c.get("auth")!),
           deviceId,
-          // trustedProxy: true trusts X-Forwarded-For / X-Real-IP: Traefik overwrites them.
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
       return c.json({ isSuccess: true })

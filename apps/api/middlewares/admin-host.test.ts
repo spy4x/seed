@@ -172,6 +172,56 @@ describe("admin host gate without the SPA", () => {
   })
 })
 
+describe("admin host gate and the OAuth paths", () => {
+  const OAUTH_ROUTES = [
+    "/api/.well-known/oauth-authorization-server",
+    "/api/.well-known/oauth-protected-resource",
+    "/api/.well-known/oauth-protected-resource/api/v1/mcp",
+    "/api/authorize",
+    "/api/token",
+    "/api/revoke",
+    "/API/Authorize",
+    "/api//token",
+    "/api/%61uthorize",
+  ]
+
+  /** The paths of `paths` that a GET or a POST on `host` does not answer with `status`. */
+  async function otherThan(
+    status: number,
+    app: Hono<APIContext>,
+    host: string,
+    paths = OAUTH_ROUTES,
+  ) {
+    const others: string[] = []
+    for (const method of ["GET", "POST"]) {
+      for (const path of paths) {
+        const got = await statusOf(app, `http://${host}${path}`, method)
+        if (got !== status) others.push(`${method} ${path}: ${got}`)
+      }
+    }
+    return others
+  }
+
+  it("answers 404 on the admin host and leaves them open on the web app's host", async () => {
+    const app = buildApp()
+    expect(await otherThan(404, app, ADMIN_HOST)).toEqual([])
+    expect(await otherThan(200, app, "app.example.com")).toEqual([])
+  })
+
+  it("answers 404 on every host without the SPA, however the path is spelled", async () => {
+    for (const adminHost of [ADMIN_HOST, null]) {
+      const app = new Hono<APIContext>()
+      app.use("*", createAdminHostGate(adminHost, { spa: false }))
+      app.all("*", (c) => c.text("reached"))
+      for (const host of ["app.example.com", "api:8000", ADMIN_HOST]) {
+        expect(await otherThan(404, app, host), host).toEqual([])
+      }
+      const open = ["/api/tokens", "/api/authorizefoo", "/api/.well-known/assetlinks.json"]
+      expect(await otherThan(200, app, "app.example.com", open)).toEqual([])
+    }
+  })
+})
+
 describe("admin host gate on the public demo (docs/demo.md)", () => {
   const DEMO_ADMIN_ID = 42
   /** The gate as `index.ts` builds it on the demo, behind a session of user `userId`. */

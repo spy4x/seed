@@ -47,6 +47,7 @@ The check starts three servers on the machine and points Lighthouse at the last 
 2. the built website, in production mode, with example hosts;
 3. nginx with gzip in front of the website, as a CDN serves it.
 
+The stand-in also gives each page a dummy ticket so the newsletter forms appear.
 Every other API address answers 404, which the website reads as "no answer", so pages that would
 show live data render their empty state instead. No database, no worker and no sign-in are
 involved, which keeps the run the same on a laptop and in CI.
@@ -64,11 +65,11 @@ names the audits that cost points.
 
 ## Why the blog has a post of its own here
 
-A product built on Seed writes its posts in the admin app, so its repository holds none. If the
-check measured one of Seed's own posts, a product that deleted them would find the check broken,
-or would have to edit the runner and keep that edit through every update from Seed. With a post
-of its own, the check measures the same kind of page in every product, and deleting Seed's posts
-changes nothing here.
+A product built on Seed writes its posts in the admin app or keeps them as files, and it deletes
+Seed's own. If the check measured one of Seed's posts, that product would find the check broken, or
+would have to edit the runner and keep that edit through every update from Seed. With a post of its
+own, the check measures the same kind of page in every product, and deleting Seed's posts changes
+nothing here.
 
 The post page is also the heaviest page on the website: a long body, headings with anchors, a
 table that scrolls on a narrow screen, code that must not overflow, and the "read next" list.

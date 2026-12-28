@@ -28,12 +28,18 @@ const PRO: GroupBilling = {
   cancelAtPeriodEnd: false,
   trialEnd: null,
   notice: null,
+  owned: false,
   canManage: true,
   subscribed: true,
   hasCustomer: true,
   seatPrice: null,
   period: null,
   gift: null,
+  referralCode: null,
+  products: [],
+  purchases: [],
+  notesUsed: null,
+  membersUsed: null,
 }
 
 describe("checkoutDoneToast", () => {

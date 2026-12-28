@@ -14,7 +14,7 @@ import { IconUsers } from "@spy4x/preact-icons"
 import { createToastStore } from "@spy4x/preact-signals/toast"
 import { useRouteAnnouncer } from "@spy4x/preact-system/route-announcer"
 import { createLeaveGuard } from "@spy4x/preact-ui/unsaved-guard"
-import type { BlogPost } from "@domain/blog"
+import { type BlogPost, type PostVideoDetail, PostVideoKind, PostVideoStatus } from "@domain/blog"
 import type { User } from "@domain/identity"
 import type { Formatters } from "@spy4x/time/format"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
@@ -56,6 +56,7 @@ afterEach(async () => {
   if (root) await act(() => render(null, root!))
   document.body.innerHTML = ""
   root = null
+  videos = []
 })
 
 const ID = `0195f0b4-3c1e-7a00-8000-0000000000aa`
@@ -93,12 +94,38 @@ const post: BlogPost = {
   version: 1,
 }
 
+const video: PostVideoDetail = {
+  id: `0195f0b4-3c1e-7a00-8000-0000000000bb`,
+  postId: ID,
+  kind: PostVideoKind.VIDEO,
+  contentType: `video/mp4`,
+  size: 12,
+  status: PostVideoStatus.DRAFT,
+  cutVersion: 1,
+  approvedAt: null,
+  review: null,
+  changesRequested: null,
+  approvedByName: null,
+  createdAt: `2026-12-01T10:00:00.000Z`,
+  updatedAt: `2026-12-01T10:00:00.000Z`,
+  title: `Old title`,
+  description: `Words`,
+  chapters: [],
+  publishAt: null,
+  captions: false,
+  thumbnail: false,
+  thumbnailCandidates: [],
+  sends: [],
+}
+/** The post's cuts, as the server answers. */
+let videos: PostVideoDetail[] = []
+
 const ok = <T,>(data: T) => Promise.resolve({ ok: true, status: 200, data } as AdminApiResult<T>)
 
 const request = ((path: string) => {
   if (path.endsWith(`/topics`)) return ok({ topics: [] })
   if (path.endsWith(`/newsletter`)) return ok({ enabled: false, lists: [], siteUrl: null })
-  if (path.endsWith(`/videos`)) return ok({ videos: [] })
+  if (path.endsWith(`/videos`)) return ok({ videos })
   if (/\/posts(\?|$)/.test(path)) {
     return ok({ posts: [], counts: { all: 0, draft: 0, scheduled: 0, published: 0 } })
   }
@@ -176,12 +203,11 @@ async function openEditor(initialPath = `/blog/${ID}`) {
   return { memory, pressGoToUsers: () => act(() => goToUsers.run!()) }
 }
 
-function titleField(): HTMLInputElement {
-  return document.querySelector(`[data-e2e=admin-blog-title-field]`) as unknown as HTMLInputElement
+function titleField(id = `admin-blog-title-field`): HTMLInputElement {
+  return document.querySelector(`[data-e2e=${id}]`) as unknown as HTMLInputElement
 }
 
-async function typeTitle(value: string): Promise<void> {
-  const field = titleField()
+async function typeTitle(value: string, field = titleField()): Promise<void> {
   field.value = value
   await act(() => {
     field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
@@ -274,4 +300,20 @@ it(`opens a post's video page on the tab its address names, and keeps a tab chan
   const [video] = [...document.querySelectorAll(`[data-e2e=admin-blog-video-tab]`)]
   await click(video!)
   expect(memory.history.at(-1)).toBe(`/blog/${ID}/video`)
+})
+
+it(`changes the video page's tab without asking, and keeps what is not saved`, async () => {
+  const short = { ...video, id: `0195f0b4-3c1e-7a00-8000-0000000000cc`, kind: PostVideoKind.SHORT }
+  videos = [video, short]
+  const { memory, pressGoToUsers } = await openEditor(`/blog/${ID}/video`)
+  const tab = (index: number) =>
+    document.querySelectorAll(`[data-e2e=admin-blog-video-tab]`)[index] as unknown as Element
+  await typeTitle(`New title`, titleField(`admin-blog-video-title-field`))
+  await click(tab(1))
+  expect(memory.history.at(-1)).toBe(`/blog/${ID}/video?kind=short`)
+  expect(document.querySelector(`dialog[open]`)).toBe(null)
+  await click(tab(0))
+  expect(titleField(`admin-blog-video-title-field`).value).toBe(`New title`)
+  await pressGoToUsers()
+  expect(document.querySelector(`dialog[open]`)).not.toBe(null)
 })

@@ -33,7 +33,8 @@ function expectSecurityHeaders(response: APIResponse) {
   // font-src and fonts fall back to default-src 'self'.
   expect(policy).not.toContain("font-src")
   // The origin of the container's SPA_ERROR_REPORT_DSN, and nothing else beyond the app itself.
-  expect(directives).toContain(`connect-src 'self' ${TRACKER}`)
+  // With Umami disabled, nginx expands its origin to an empty string, leaving one space.
+  expect(directives).toContain(`connect-src 'self' ${TRACKER} `)
   // The app's own files and the two inline blocks of the built page, each by its hash. The bot
   // check is off here, so its nginx variable adds only a blank and no Cloudflare origin
   // (docs/bot-check.md).

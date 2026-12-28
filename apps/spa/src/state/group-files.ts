@@ -8,10 +8,10 @@ import {
   type GroupImportResult,
   type GroupImportSummary,
 } from "@domain/groups"
-import type { GroupImportState } from "@ui/group-import-screen.tsx"
+import type { GroupImportState } from "@ui/groups/group-import-screen.tsx"
 import { downloadResponseAsFile } from "@spy4x/platform/browser/download"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import type { Message } from "@ui/message.ts"
+import type { Message } from "@ui/shell/message.ts"
 import { fetchAsUser } from "./realtime-call.ts"
 
 /** What the export and import stores need from the platform; tests pass fakes. */

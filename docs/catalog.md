@@ -37,8 +37,8 @@ way.
   `null` for the missing side. Lists show the stock as `in-stock`, `some-sold-out` or `sold-out`.
 - **Photos** go through the file store's image pipeline ([Process
   photos](file-uploads.md#process-photos)). The worker makes AVIF and WebP widths, and the admin
-  shows them about a second after the upload. The first photo is the cover. A photo may name the
-  colour it shows.
+  shows them within a few seconds of the upload. The first photo is the cover. A photo may name
+  the colour it shows.
 
 Deleting a photo or its item deletes the stored files too.
 
@@ -114,6 +114,10 @@ A language model can write a short sales post for an item, for one source: in th
 language, from the item's texts, price, colours and sizes, in the source's **tone**. A source's
 tone is a note of up to 1000 characters, such as "Short and warm, like a message to neighbours".
 An edit that sends no tone keeps the stored one, and an empty tone clears it.
+
+In the admin app, the source's form has the tone field, and each source's row in an item's "Share
+links" card has a "Write a post" button while `posts` is on. The text shows under the row with a
+"Copy text" button, and stays until another item opens.
 
 The model is any server that speaks OpenAI's `POST /chat/completions`. Post texts are **off**
 without a key: `POST /api/admin/catalog/items/:id/posts` answers 409 `AI_OFF`, sends nothing, and

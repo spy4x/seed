@@ -23,9 +23,8 @@ export interface AdminGroupCohort {
   /** The week's Monday (UTC), `YYYY-MM-DD`. */
   weekOf: string
   /**
-   * Groups created that week, deleted ones included while their row exists: a deleted group is one
-   * that left. A group is removed for good 30 days after its deletion, or at once with its owner's
-   * account, and then drops out of this count, so a late week's share can read too high.
+   * Groups created that week, deleted ones included, also after they are removed for good (30 days
+   * after the deletion, or with their owner's account): a deleted group is one that left.
    */
   groups: number
   /**
@@ -41,6 +40,21 @@ export interface AdminGroupStats {
   active: AdminStatChange
   /** Of those, groups with two or more different active people in the same 7 days. */
   activeTogether: AdminStatChange
+  /**
+   * Groups paying now: their subscription has paid at least once and is active or past due. A
+   * trial, a gifted plan and an ended subscription do not pay.
+   */
+  paying: number
+  /**
+   * Groups whose subscription first became active in the last 7 days, and in the 7 days before,
+   * whatever its status now. One that paid before this was recorded never counts.
+   */
+  newPaying: AdminStatChange
+  /**
+   * Groups whose paid subscription was cancelled in the last 7 days, and in the 7 days before. A
+   * trial that ended without paying does not count.
+   */
+  cancelled: AdminStatChange
   /** {@link ADMIN_COHORT_COUNT} sign-up weeks, oldest first, ending with the current week. */
   cohorts: AdminGroupCohort[]
 }

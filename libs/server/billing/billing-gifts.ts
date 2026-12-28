@@ -23,11 +23,16 @@ import {
   billingAuditIdentifier,
   BillingStatus,
   GIFT_NOTICE_DAYS,
+  ownedPlanId,
+  PLANS,
+  type Product,
+  PRODUCTS,
 } from "@domain/billing"
 import type { UserRole } from "@domain/identity"
 import { AdminBillingClaimOutcome, operatorRefusal } from "./admin-billing.ts"
 import { recordGroupChange } from "@server/groups/group-change-log.ts"
 import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
+import { purchasedProductsOf } from "./owned-plans.ts"
 
 /** The daily job that warns of gifts ending soon and closes the ones past their end date. */
 export const GIFT_ENDINGS_JOB = "billing.gift-endings"
@@ -53,10 +58,15 @@ export enum BillingGiftOutcome {
   NotAllowed = 7,
   /** The operator owns or belongs to the group now. */
   Member = 8,
+  /** The group bought its plan, which wins over any gift. */
+  Owned = 9,
 }
 
-/** Who asks, by which key, and what the audit row records about the request. */
-interface GiftRequest {
+/**
+ * Who asks, by which key, and what the audit row records about the request: a gift's write, or a
+ * referral's (`referral-actions.ts`).
+ */
+export interface OperatorWrite {
   idempotencyKey: string
   groupId: string
   operatorId: number
@@ -68,14 +78,14 @@ interface GiftRequest {
 }
 
 /** What giving a gift writes. */
-export interface GiveBillingGift extends GiftRequest {
+export interface GiveBillingGift extends OperatorWrite {
   planId: string
   reason: string
   endsAt: Date | null
 }
 
 /** What ending a gift writes. */
-export interface EndBillingGift extends GiftRequest {
+export interface EndBillingGift extends OperatorWrite {
   note: string
 }
 
@@ -116,7 +126,7 @@ export async function readBillingGift(
  * Why the operator may not write now, re-read live under a lock on their row taken before any other
  * ({@link operatorRefusal}), or `null` when they may.
  */
-async function refusalOf(tx: postgres.TransactionSql, request: GiftRequest) {
+async function refusalOf(tx: postgres.TransactionSql, request: OperatorWrite) {
   const refusal = await operatorRefusal(tx, request.operatorId, request.groupId, request.minRole)
   if (refusal === null) return null
   return refusal === AdminBillingClaimOutcome.Member
@@ -125,7 +135,7 @@ async function refusalOf(tx: postgres.TransactionSql, request: GiftRequest) {
 }
 
 /** Whether the key's action was audited already; locks its claim row until the transaction ends. */
-async function alreadyAudited(tx: postgres.TransactionSql, idempotencyKey: string) {
+export async function alreadyAudited(tx: postgres.TransactionSql, idempotencyKey: string) {
   const [claim] = await tx<{ auditedAt: Date | null }[]>`
     SELECT audited_at FROM admin_billing_actions
     WHERE idempotency_key = ${idempotencyKey}
@@ -135,9 +145,9 @@ async function alreadyAudited(tx: postgres.TransactionSql, idempotencyKey: strin
 }
 
 /** Marks the key audited and writes its audit row, inside the write's transaction. */
-async function audit(
+export async function audit(
   tx: postgres.TransactionSql,
-  request: GiftRequest,
+  request: OperatorWrite,
   eventType: number,
   identifier: string,
 ): Promise<void> {
@@ -153,14 +163,15 @@ async function audit(
 
 /**
  * Gives the group the plan free, under the group's row lock. Refused while the group has a
- * subscription that is not cancelled, so nobody is charged and gifted at once, and while it has an
- * active gift. A gift past its end date that nobody ended is closed at that date first. A gift given
+ * subscription that is not cancelled, so nobody is charged and gifted at once, while it has an
+ * active gift, and once it owns a plan. A gift past its end date that nobody ended is closed at that date first. A gift given
  * stamps one plan change by the owner, after the close's own. An operator demoted, blocked, deleted
  * or now in the group since the claim is refused first, and nothing is written.
  */
 export function giveBillingGift(
   sql: postgres.Sql,
   gift: GiveBillingGift,
+  products: readonly Product[] = PRODUCTS,
 ): Promise<BillingGiftOutcome> {
   return sql.begin(async (tx) => {
     const refusal = await refusalOf(tx, gift)
@@ -172,6 +183,9 @@ export function giveBillingGift(
       FOR UPDATE
     `
     if (!group) return BillingGiftOutcome.GroupGone
+    if (ownedPlanId(await purchasedProductsOf(tx, gift.groupId), PLANS, products) !== null) {
+      return BillingGiftOutcome.Owned
+    }
     const [live] = await tx`
       SELECT 1 FROM subscriptions
       WHERE group_id = ${gift.groupId} AND status <> ${BillingStatus.Canceled}

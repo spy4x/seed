@@ -93,7 +93,7 @@ test.describe(`without JavaScript`, () => {
     const src = (await still.locator(`img`).getAttribute(`src`))!
     expect((await page.request.get(src)).status(), src).toBe(200)
     const watch = section.locator(`[data-e2e=features-admin-watch]`)
-    await expect(watch).toHaveText(`Watch it in 54 seconds`)
+    await expect(watch).toHaveText(`Watch it in 56 seconds`)
     await expect(watch).toHaveAttribute(`href`, `/admin`)
   })
 
@@ -139,6 +139,14 @@ test.describe(`without JavaScript`, () => {
   })
 })
 
+// The count comes from the Vite build (`vite.config.ts`), which unit tests never run.
+test(`the Quality section counts at least one browser test suite in the built site`, async ({ page }) => {
+  await page.goto(`/features`)
+  await expect(page.locator(`section#quality`)).toContainText(
+    /[1-9]\d* browser test suites? for the app/,
+  )
+})
+
 // Through the built server's own routing: `routes/[[lang]]/admin.tsx` also fits this address, and
 // a unit test that calls the feature page's handler cannot see which route the server picks.
 test(`/features/admin answers a permanent redirect to the admin panel's page`, async ({ request }) => {
@@ -153,10 +161,10 @@ test(`the admin still loads only when its section nears the screen`, async ({ pa
   page.on(`request`, (request) => asked.push(new URL(request.url()).pathname))
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`/features`, { waitUntil: `networkidle` })
-  expect(asked).not.toContain(`/video/admin-panel-poster-1280.webp`)
+  expect(asked).not.toContain(`/video/admin-panel-users-1280.webp`)
 
   await page.locator(`section#admin`).scrollIntoViewIfNeeded()
-  await expect.poll(() => asked).toContain(`/video/admin-panel-poster-1280.webp`)
+  await expect.poll(() => asked).toContain(`/video/admin-panel-users-1280.webp`)
 })
 
 /** The four feature loops, a page each plays on, and the name its play button carries. */
@@ -177,6 +185,25 @@ for (const [loop, path, name] of LOOPS) {
       new RegExp(`/video/${loop}-loop-dark-`),
     )
     await expect(figure.getByRole(`button`, { name: new RegExp(`: ${name}$`) })).toBeVisible()
+  })
+}
+
+// A clip shows the whole app edge to edge, so a button over any corner hides part of it.
+for (const [width, clipWidth] of [[375, 343], [632, 600]] as const) {
+  test(`no loop's pause button covers its clip at ${clipWidth} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    for (const [loop, path, name] of LOOPS) {
+      await page.goto(path)
+      const figure = page.locator(`[data-e2e=loop-${loop}]`)
+      const button = figure.getByRole(`button`, { name: new RegExp(`: ${name}$`) })
+      await expect(button, loop).toBeVisible()
+      const clip = (await figure.locator(`video`).boundingBox())!
+      const box = (await button.boundingBox())!
+      expect(Math.abs(clip.width - clipWidth), `${loop}: clip is ${clip.width} px`).toBeLessThan(10)
+      expect(box.y, `${loop}: button's top against the clip's bottom`)
+        .toBeGreaterThanOrEqual(clip.y + clip.height)
+      expect([box.width, box.height], loop).toEqual([44, 44])
+    }
   })
 }
 

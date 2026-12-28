@@ -108,9 +108,10 @@ export default function SiteSearchIsland(props: SiteSearchIslandProps): JSX.Elem
         groupOrder={props.groupOrder}
         onSearched={(event) => reportSearch(event, (globalThis as { umami?: UmamiTracker }).umami)}
         dataE2E="site-search"
-        // A magnifier on a phone, the field with its hint from `sm`: the field's words go below it.
+        // A magnifier on a phone, the field with its hint from `sm`. Below it the hint goes and the
+        // field's word is only read, as it is the button's name.
         // From `lg` to `xl` the full nav leaves room only for the field's word, so the hint goes.
-        class="max-sm:w-11 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent max-sm:px-0 max-sm:[&>span]:hidden sm:w-56 lg:w-36 lg:max-xl:[&>span+span]:hidden xl:w-64"
+        class="max-sm:w-11 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent max-sm:px-0 max-sm:[&>span]:sr-only max-sm:[&>span+span]:hidden sm:w-56 lg:w-36 lg:max-xl:[&>span+span]:hidden xl:w-64"
       />
     </I18nContext.Provider>
   )

@@ -7,6 +7,7 @@
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import type { WebSignals } from "./web.ts"
 import type { ProductSignals } from "./product.ts"
+import type { OpsSignals } from "./ops.ts"
 
 /** The collectors a bundle can hold, in the order they run. */
 export const COLLECTORS = [`web`, `product`, `ops`] as const
@@ -21,9 +22,12 @@ export interface SignalsPeriod {
   days: number
 }
 
-/** A collector that ran and failed, or a read inside it that did, with a short reason. */
+/**
+ * A collector that ran and failed, or a read inside it that did, with a short reason. `direction`
+ * is the owner's direction file, which is not a collector.
+ */
 export interface CollectorFailure {
-  collector: CollectorName
+  collector: CollectorName | `direction`
   reason: string
 }
 
@@ -35,12 +39,6 @@ export interface CollectorFailure {
 export class CollectorError extends Error {
   override name = `CollectorError`
 }
-
-/**
- * The operations collector's section (logs, alerts, errors, uptime, CI). No collector fills it
- * yet; it is here so a bundle's shape does not change when one does.
- */
-export type OpsSignals = Record<string, unknown>
 
 /** Each collector's section, by its name. */
 export interface SignalsSections {

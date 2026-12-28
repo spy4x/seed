@@ -28,9 +28,17 @@ interface CodeAsk extends CtaBandText {
   code: { label: string; href: string }
 }
 
-export type CtaBandProps = DemoAsk | CodeAsk
+/** The demo first, an account second: for a product that sells to people who read no code. */
+interface AccountAsk extends CtaBandText {
+  ask: "account"
+  demoHref: string
+  /** The app's sign-up page (`spaLinks`). */
+  signUpHref: string
+}
 
-/** The closing call to action of a developer page: try the demo, or read the code. */
+export type CtaBandProps = DemoAsk | CodeAsk | AccountAsk
+
+/** The closing call to action of a page: try the demo, read the code, or create an account. */
 export function CtaBand(props: CtaBandProps): JSX.Element {
   const { t } = useSite()
   const { title = t.t(`CtaBand.title`), lead = t.t(`CtaBand.lead`), from = `cta` } = props
@@ -76,7 +84,19 @@ export function CtaBand(props: CtaBandProps): JSX.Element {
               >
                 {t.t(TRY_ENTRY.label)}
               </Button>
-              {github("outline")}
+              {props.ask === "account"
+                ? (
+                  <Button
+                    href={props.signUpHref}
+                    variant="outline"
+                    size="lg"
+                    data-umami-event="sign-up"
+                    data-umami-event-from={from}
+                  >
+                    {t.t(`CtaBand.signUp`)}
+                  </Button>
+                )
+                : github("outline")}
             </div>
           )}
       </div>

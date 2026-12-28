@@ -4,6 +4,7 @@ import { userChangeGroupId } from "@domain/identity"
 /** What the pull reads and flushes: the stores, as far as the pull needs them. */
 export interface PullDependencies {
   userId: number
+  advance(groupId: string, sequence: number): void
   flushOutbox(): Promise<void>
   profile: { refresh(): Promise<void> }
   selection: { refresh(): Promise<void> }
@@ -36,7 +37,7 @@ export interface PullDependencies {
  * so a change that lands during the pull is read by the next one. A failed pull is logged and the
  * queue moves on; it never rejects.
  */
-function createCopyQueue(copies: PullDependencies["copies"]) {
+function createCopyQueue({ copies, advance, notes, tags, members, imports }: PullDependencies) {
   const waiting = new Map<string, { sequence?: string }>()
   /** The sequence each group's copy was last pulled at. */
   const pulled = new Map<string, string>()
@@ -57,7 +58,13 @@ function createCopyQueue(copies: PullDependencies["copies"]) {
         try {
           await copies.pull(groupId)
           if (entry.sequence === undefined) pulled.delete(groupId)
-          else pulled.set(groupId, entry.sequence)
+          else {
+            pulled.set(groupId, entry.sequence)
+            // A background copy cannot vouch for a view opened while it was running.
+            if (![notes, tags, members, imports].some((s) => s?.groupId.value === groupId)) {
+              advance(groupId, Number(entry.sequence))
+            }
+          }
         } catch (error) {
           pulled.delete(groupId)
           console.warn(`The device copy of group ${groupId} could not be pulled.`, error)
@@ -95,7 +102,7 @@ function createCopyQueue(copies: PullDependencies["copies"]) {
  */
 export function createPull(
   dependencies: PullDependencies,
-  copyQueue = createCopyQueue(dependencies.copies),
+  copyQueue = createCopyQueue(dependencies),
 ) {
   const {
     userId,
@@ -125,10 +132,6 @@ export function createPull(
     }
     // Writes made offline go out before anything is read, so the read shows their result.
     await dependencies.flushOutbox()
-    const openGroup = notes.groupId.value
-    const membersGroup = members.groupId.value
-    const tagsGroup = tags?.groupId.value ?? null
-    const importsGroup = imports?.groupId.value ?? null
     // A group hint is not about the inbox or the preferences; a start-up or a reconnect may have
     // missed one.
     if (!gap) {
@@ -136,27 +139,42 @@ export function createPull(
       void preferences?.refresh().catch(() => {})
     }
     await Promise.all([selection.refresh(), groups.refresh()])
-    const due = (id: string | null) =>
-      id !== null && groups.groups.value.some((g) => g.id === id) && (!gap || gap.groupId === id)
-    await Promise.all([
-      due(openGroup) ? notes.refresh() : undefined,
-      due(tagsGroup) ? tags?.refresh() : undefined,
-      due(membersGroup) ? members.refresh() : undefined,
-      due(importsGroup) ? imports?.refresh() : undefined,
-    ])
-    copyQueue.keep(new Set(groups.groups.value.map((g) => g.id)))
-    for (const { id, changeSequence } of groups.groups.value) {
-      if (id !== openGroup && id !== tagsGroup && due(id)) copyQueue.enqueue(id, changeSequence)
+    // Keep the sequence from before the reads, even if another list arrives while they run.
+    const listed = groups.groups.value
+    const ids = new Set(listed.map((g) => g.id))
+    const due = gap ? listed.filter(({ id }) => gap.groupId === id) : listed
+
+    const views = [notes, tags, members, imports].map((store) => ({
+      store,
+      id: store?.groupId.value,
+    }))
+    await Promise.all(
+      views.map(({ store, id }) =>
+        id && ids.has(id) && (!gap || gap.groupId === id) ? store?.refresh() : undefined
+      ),
+    )
+    copyQueue.keep(ids)
+    for (const { id, changeSequence } of due) {
+      // A switched view may have discarded its response or missed the read entirely.
+      if (views.some((v) => (v.id === id) !== (v.store?.groupId.value === id))) continue
+      if (id !== notes.groupId.value && id !== tags?.groupId.value) {
+        copyQueue.enqueue(id, changeSequence)
+      }
+      if (changeSequence !== undefined && views.some((v) => v.id === id)) {
+        dependencies.advance(id, Number(changeSequence))
+      }
     }
   }
 }
 
-/** What {@link createChangeCheck} reads beside the pull: each group's change sequence. */
+/** What {@link createChangeCheck} reads beside the pull: each group's sequence, and the inbox. */
 export interface ChangeCheckDependencies extends PullDependencies {
   groups: {
     refresh(): Promise<void>
     groups: ReadonlySignal<readonly { id: string; changeSequence: string }[]>
   }
+  /** `check` reads the inbox without dropping the pages an open list has loaded. */
+  notifications: { refresh(): Promise<void>; check(): Promise<void> }
 }
 
 /**
@@ -164,9 +182,10 @@ export interface ChangeCheckDependencies extends PullDependencies {
  * itself: the start, the browser back online, the tab shown again. Otherwise it is the cheap check
  * the timer and the page's own write run: it reads the groups list, which carries every group's
  * change sequence, and reads the open group's notes (and the members of the group whose settings
- * are open) again only when that group's sequence is not the one they were last read at. It also
- * pulls, one at a time in the background, the device copy of each other group whose sequence is
- * not the one its copy was last pulled at.
+ * are open) again only when that group's sequence is not the one they were last read at. The inbox
+ * belongs to the person and moves no group's sequence, so every check asks for it. It also pulls,
+ * one at a time in the background, the device copy of each other group whose sequence is not the
+ * one its copy was last pulled at.
  *
  * The sequence kept is the list's, read before the notes: a change that lands between the two
  * reads moves the sequence again, so the next check reads the notes once more and never skips it.
@@ -174,7 +193,7 @@ export interface ChangeCheckDependencies extends PullDependencies {
  */
 export function createChangeCheck(dependencies: ChangeCheckDependencies) {
   const { groups, notes, tags, members, imports } = dependencies
-  const copyQueue = createCopyQueue(dependencies.copies)
+  const copyQueue = createCopyQueue(dependencies)
   const pull = createPull(dependencies, copyQueue)
   const stores = [
     ["notes", notes],
@@ -198,6 +217,7 @@ export function createChangeCheck(dependencies: ChangeCheckDependencies) {
       return
     }
     await dependencies.flushOutbox()
+    void dependencies.notifications.check()
     await groups.refresh()
     copyQueue.keep(new Set(groups.groups.value.map((g) => g.id)))
     for (const { id, changeSequence } of groups.groups.value) {

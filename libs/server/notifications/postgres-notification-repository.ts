@@ -33,7 +33,7 @@ export class PostgresNotificationRepository implements NotificationRepository {
       FROM notifications
       WHERE user_id = ${userId}
         ${page.after ? this.sql`AND id < ${page.after.id}::bigint` : this.sql``}
-      ORDER BY id DESC
+      ORDER BY notifications.id DESC
       LIMIT ${limit + 1}
     `
     const shown = rows.slice(0, limit)

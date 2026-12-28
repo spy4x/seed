@@ -17,6 +17,13 @@ describe("sizePictures", () => {
     )
   })
 
+  it("sizes a linked picture and leaves its link alone", () => {
+    const link = `<a href="/shots/palette-dark-800.webp">`
+    expect(sizePictures(`${link}${PALETTE}</a>`, sizeOf)).toBe(
+      `${link}<img src="/shots/palette-dark-800.webp" alt="The palette" width="800" height="605"></a>`,
+    )
+  })
+
   it("keeps the tag's own closing slash", () => {
     expect(sizePictures(`<img src="/shots/other-1.png"/>`, sizeOf)).toBe(
       `<img src="/shots/other-1.png" width="10" height="20"/>`,

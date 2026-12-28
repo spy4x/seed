@@ -8,6 +8,7 @@ import type { OutboxEvent } from "@spy4x/server/outbox"
 import {
   BLOG_AUDIT_KINDS,
   BLOG_CROSSPOST_JOB,
+  BLOG_FEED_COUNT,
   BLOG_INDEXNOW_JOB,
   BLOG_PUBLISH_JOB,
   BlogError,
@@ -33,7 +34,7 @@ import {
   readPublicPost,
 } from "@server/blog/public-blog.ts"
 import {
-  loadDemoBlogPosts,
+  loadBlogPostFiles,
   readSeedPosts,
   type SeedPost,
   upsertSeedPosts,
@@ -48,7 +49,13 @@ import {
   DevtoCrosspostError,
 } from "@server/blog/blog-crosspost-job.ts"
 import { cancelJob, runJobNow } from "@server/jobs/admin-jobs.ts"
-import { AdminJobActionOutcome, type Language } from "@domain/identity"
+import {
+  AdminJobActionOutcome,
+  DEFAULT_LANGUAGE,
+  isSiteLanguage,
+  type Language,
+  LANGUAGES,
+} from "@domain/identity"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { createListCrypto, type SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import type { EmailMessage } from "@spy4x/email/message"
@@ -880,6 +887,27 @@ Deno.test(`blog: the public reads leave out a post in a language the apps no lon
   })
 })
 
+Deno.test(`blog: newer posts in unserved languages take no place in the feed (#2757)`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const publish = async (slug: string, language: Language) => {
+      const id = uuidV7()
+      await blog.create(id, fields(slug, { language }), maya)
+      await blog.publish(id, 1, null, null, maya)
+    }
+    const served = Array.from({ length: BLOG_FEED_COUNT }, (_, n) => `served-${n}`)
+    for (const slug of served) await publish(slug, DEFAULT_LANGUAGE)
+    // Newer than every served post: one no app ships, and each the website does not serve.
+    const unserved = [`nds` as Language, ...LANGUAGES.filter((l) => !isSiteLanguage(l))]
+    for (const language of unserved) await publish(`other-${language.toLowerCase()}`, language)
+
+    const newestFirst = served.toReversed()
+    expect((await listPublicFeed(sql)).map((post) => post.slug)).toEqual(newestFirst)
+    expect((await createPublicFeed(sql)()).map((post) => post.slug)).toEqual(newestFirst)
+  })
+})
+
 Deno.test(`blog: a scheduled post goes live through its job, and is emailed once ever`, async (t) => {
   await withSchema(async (sql) => {
     const blog = new PostgresBlogRepository(sql)
@@ -1181,21 +1209,20 @@ Deno.test(`blog: lost jobs come back once`, async () => {
   await withSchema(async (sql) => {
     await upsertSeedPosts(sql, [seedPost(`live`), seedPost(`later`, { publishAt: LATER() })])
 
-    // The demo's wipe empties the job table but keeps the posts.
     await sql`DELETE FROM outbox_events`
     expect(await queueDueBlogJobs(sql)).toBe(1)
     expect(await queueDueBlogJobs(sql)).toBe(0)
   })
 })
 
-Deno.test(`blog: Seed's post files load only in demo mode, and loading twice writes nothing (#621)`, async (t) => {
+Deno.test(`blog: the post files load only when turned on, and loading twice writes nothing (#621)`, async (t) => {
   await withSchema(async (sql) => {
-    await t.step(`demo off reads no file and loads nothing`, async () => {
+    await t.step(`off reads no file and loads nothing`, async () => {
       const untouchable = {
-        readDir: () => Promise.reject(new Error(`read a file with demo mode off`)),
-        readText: () => Promise.reject(new Error(`read a file with demo mode off`)),
+        readDir: () => Promise.reject(new Error(`read a file with the post files off`)),
+        readText: () => Promise.reject(new Error(`read a file with the post files off`)),
       }
-      expect(await loadDemoBlogPosts(sql, { demo: false, fs: untouchable })).toBe(0)
+      expect(await loadBlogPostFiles(sql, { enabled: false, fs: untouchable })).toBe(0)
       const [{ posts }] = await sql<
         { posts: number }[]
       >`SELECT COUNT(*)::int AS posts FROM blog_posts`
@@ -1203,8 +1230,8 @@ Deno.test(`blog: Seed's post files load only in demo mode, and loading twice wri
     })
 
     const files = await readSeedPosts(denoFileSystem)
-    await t.step(`demo on loads every file, with its author and no account`, async () => {
-      expect(await loadDemoBlogPosts(sql, { demo: true, fs: denoFileSystem })).toBe(files.length)
+    await t.step(`on loads every file, with its author and no account`, async () => {
+      expect(await loadBlogPostFiles(sql, { enabled: true, fs: denoFileSystem })).toBe(files.length)
       const welcome = await bySlug(sql, `welcome-to-the-seed-blog`)
       expect(welcome).toMatchObject({
         status: `published`,
@@ -1218,7 +1245,7 @@ Deno.test(`blog: Seed's post files load only in demo mode, and loading twice wri
 
     await t.step(`a second load writes nothing`, async () => {
       const before = await sql`SELECT * FROM blog_posts ORDER BY id`
-      expect(await loadDemoBlogPosts(sql, { demo: true, fs: denoFileSystem })).toBe(0)
+      expect(await loadBlogPostFiles(sql, { enabled: true, fs: denoFileSystem })).toBe(0)
       expect(await sql`SELECT * FROM blog_posts ORDER BY id`).toEqual(before)
     })
   })

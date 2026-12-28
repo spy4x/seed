@@ -9,7 +9,8 @@ import { signUpInPage } from "./fixtures/sign-up.ts"
  * no Notes in the rail, the page or the palette, and `/notes` is an unknown address, signed in or
  * out. The tags stay, in Notes' place in the rail: `/tags` opens and a tag can be made. It runs
  * only on a stack started that way; on any other it skips with the command that runs it, since the
- * notes are on there.
+ * notes are on there. CI runs it with `deno task e2e:switched`: nightly (`e2e-switched.yml`), and
+ * in `e2e-smoke` of a pull request that changes this file.
  */
 
 const appBase = "http://app.localhost"
@@ -86,9 +87,9 @@ test.describe("the notes switched off", () => {
       await expect(field).toBeFocused()
       // Theme matches neither query, so its row going away shows the list followed the query. The
       // empty query lists no Theme row, so a search for it shows the row first.
+      // A row is named by all it shows, its title first. `Theme → Dark` is another row.
       const theme = page.locator(`[data-e2e=search]`).getByRole(`option`, {
-        name: `Theme`,
-        exact: true,
+        name: /^Theme(?! →)/,
       })
       const listed = await paletteRows(page)
       for (const query of [`note`, `tag`]) {

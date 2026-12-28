@@ -8,6 +8,8 @@ import {
   type StoredSubscription,
 } from "./subscription.ts"
 import type { AdminBillingGift } from "./gift.ts"
+import type { GroupPurchase } from "./purchases.ts"
+import type { AdminReferrals } from "./referral.ts"
 import { ADMIN_BILLING_NOTE_MAX_LENGTH, adminBillingIdempotencyKey } from "./admin-fields.ts"
 
 export { ADMIN_BILLING_NOTE_MAX_LENGTH, adminBillingIdempotencyKey }
@@ -56,6 +58,12 @@ export const BILLING_AUDIT_EVENTS = {
    * Migration `2026_12_23_0001_billing_gift_endings.sql` lets the table take it.
    */
   giftExpired: 43,
+  /**
+   * An operator refused a pending referral, or revoked a rewarded one. The numbers follow the app
+   * credentials (54); migration `2027_02_03_0002_referral_actions.sql` lets the table take them.
+   */
+  referralRefused: 55,
+  referralRevoked: 56,
 } as const
 
 export type BillingAuditEvent = typeof BILLING_AUDIT_EVENTS[keyof typeof BILLING_AUDIT_EVENTS]
@@ -260,6 +268,9 @@ export interface AdminBillingDetail {
   graceDays: number
   /** The group's active gift of a paid plan, or `null`. */
   gift: AdminBillingGift | null
+  /** The newest `PURCHASE_LIST_LIMIT` one-time purchases, newest first. */
+  purchases: GroupPurchase[]
+  referrals: AdminReferrals
 }
 
 /** The last payment as the provider reports it when the page opens. */
@@ -606,7 +617,10 @@ const IDENTIFIER_MAX_LENGTH = 320
 /** What one billing audit row says, besides who did it and when. */
 export interface BillingAuditFacts {
   groupId: string
-  /** The provider's object the action changed: the payment for a refund, else the subscription. */
+  /**
+   * What the action changed: the provider's payment for a refund, the gift or the referral of
+   * theirs, else the provider's subscription.
+   */
   objectId: string
   amount?: Money & { decimals: number }
   until?: string

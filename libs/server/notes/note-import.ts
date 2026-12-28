@@ -1,6 +1,6 @@
 import { type } from "arktype"
 import { assertRoomFor } from "@domain/billing"
-import { canMutateNotes } from "@domain/groups"
+import { canWrite } from "@domain/groups"
 import { NOTE_IMPORT_KIND, NoteError, parseNoteRequest } from "@domain/notes"
 import {
   type CsvParseError,
@@ -57,7 +57,7 @@ export const noteImportKind = importKind<{ title: string; body: string }>({
     { key: `title`, label: `Title`, required: true },
     { key: `body`, label: `Body` },
   ],
-  canCreate: canMutateNotes,
+  canCreate: canWrite,
   read(bytes) {
     const { text } = decodeTextFile(bytes)
     // A binary file named `.csv` decodes to text with NUL bytes, which Postgres cannot store.

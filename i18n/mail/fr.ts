@@ -111,7 +111,22 @@ export default {
   "ApiTokenMail.writeUntil": "Il peut lire et modifier le groupe « {group} » et expire le {date}.",
   "ApiTokenMail.writeForever": "Il peut lire et modifier le groupe « {group} » et n’expire jamais.",
   "ApiTokenMail.notYou":
-    "Si ce n’était pas vous, révoquez le jeton dans votre profil et changez votre mot de passe. Changer votre mot de passe révoque tous vos jetons d’API.",
+    "Si ce n’était pas vous, révoquez le jeton dans votre profil et changez votre mot de passe. Changer votre mot de passe révoque tous vos jetons d’API et l’accès de toutes les applications.",
+  "AppApprovedMail.subject": "Une application a été approuvée pour utiliser votre compte",
+  "AppApprovedMail.approved":
+    "L’application {app} a été approuvée pour votre compte sur {host} le {when}.",
+  "AppApprovedMail.read": "L’application peut lire le groupe « {group} » jusqu’au {date}.",
+  "AppApprovedMail.write":
+    "L’application peut lire et modifier le groupe « {group} » jusqu’au {date}.",
+  "AppApprovedMail.data": "Ce qu’elle lit est envoyé à l’entreprise qui la propose.",
+  "AppApprovedMail.notYou":
+    "Si ce n’était pas vous, révoquez son accès dans votre profil et changez votre mot de passe. Changer votre mot de passe révoque tous vos jetons d’API et l’accès de toutes les applications.",
+  "AppCredentialsMail.subject": "Nouveaux identifiants d’application sur votre compte {host}",
+  "AppCredentialsMail.created":
+    "Des identifiants nommés « {name} » ont été créés le {date}. Une application peut s’en servir pour demander l’accès à votre compte. Rien ne peut lire vos données tant que vous ne l’avez pas approuvé.",
+  "AppCredentialsMail.sendsBackTo": "L’application vous renverra vers {host}.",
+  "AppCredentialsMail.notYou":
+    "Si ce n’était pas vous, changez votre mot de passe et supprimez les identifiants dans votre profil.",
   "BillingNoticeMail.paidPlan": "payant",
   "BillingNoticeMail.trialSubject": "Votre essai du forfait {plan} se termine le {date}",
   "BillingNoticeMail.trialWhat":
@@ -136,6 +151,9 @@ export default {
     "Le forfait {plan} de « {group} » vous est offert, et cette offre se termine le <strong>{date}</strong>.",
   "GiftEndingMail.next":
     "Le groupe reviendra ensuite à son propre forfait : le forfait Gratuit, sauf si vous vous abonnez sur la page du groupe.",
+  "FeedbackReplyMail.subject": "Réponse à votre retour sur {host}",
+  "FeedbackReplyMail.intro": "Voici notre réponse au retour que vous avez envoyé depuis {host} :",
+  "FeedbackReplyMail.yours": "Vous avez écrit :",
   "SubscriberConfirmMail.subject": "Confirmez votre abonnement à {host}",
   "SubscriberConfirmMail.asked":
     "Quelqu’un a inscrit cette adresse e-mail pour recevoir les nouvelles de {host}.",

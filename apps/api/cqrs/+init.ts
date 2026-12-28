@@ -40,6 +40,7 @@ import { createIdempotencyMiddleware, PostgresIdempotencyStore } from "@spy4x/se
 import { entitlementGate } from "@api/cqrs/entitlements.ts"
 import { useCommandMiddleware } from "@api/cqrs/command-middleware.ts"
 import {
+  FeedbackSendCommand,
   OnboardingMarkCommand,
   PreferencesDeviceCommand,
   PreferencesSaveCommand,
@@ -95,7 +96,7 @@ import {
   createMyInvitationsHandler,
 } from "../features/groups/invitations.ts"
 import { invitationDependencies } from "./invitation-dependencies.ts"
-import { userProfileGetHandler } from "@api/cqrs/query-handlers/user-profile-get.ts"
+import { createUserProfileGetHandler } from "@api/cqrs/query-handlers/user-profile-get.ts"
 import { createUserProfileUpdateHandler } from "../features/profile/handlers.ts"
 import {
   createPushListHandler,
@@ -115,6 +116,8 @@ import {
   createWeeklyDigestGetHandler,
   createWeeklyDigestSaveHandler,
 } from "../features/weekly-digest/handlers.ts"
+import { createFeedbackSendHandler } from "../features/feedback/handlers.ts"
+import { feedbackDependencies } from "./feedback-dependencies.ts"
 import {
   createGroupChangesHandler,
   createGroupCreateHandler,
@@ -196,7 +199,11 @@ import {
   createBillingPurchaseHandler,
   createBillingTrialHandler,
 } from "../features/billing/handlers.ts"
-import { billingDependencies } from "./billing-dependencies.ts"
+import {
+  createPersonalBillingCheckoutHandler,
+  createPersonalBillingPortalHandler,
+} from "../features/billing/personal-handlers.ts"
+import { billingDependencies, personalBillingDependencies } from "./billing-dependencies.ts"
 import {
   NotificationListQuery,
   NotificationMarkAllReadCommand,
@@ -240,9 +247,10 @@ import {
   BillingPortalCommand,
   BillingPurchaseCommand,
   BillingTrialQuery,
+  PersonalBillingCheckoutCommand,
+  PersonalBillingPortalCommand,
 } from "@domain/billing"
 import {
-  GroupOwnershipTransferredEvent,
   GroupSelectedEvent,
   OnboardingMarkedEvent,
   PreferencesUpdatedEvent,
@@ -256,7 +264,6 @@ import { realtimeOnPushDevicesUpdatedHandler } from "@api/cqrs/event-handlers/re
 import { realtimeOnOnboardingMarkedHandler } from "@api/cqrs/event-handlers/realtime-on-onboarding-marked.ts"
 import { realtimeOnPreferencesUpdatedHandler } from "@api/cqrs/event-handlers/realtime-on-preferences-updated.ts"
 import { realtimeOnUserSignedOutHandler } from "@api/cqrs/event-handlers/realtime-on-user-signed-out.ts"
-import { pushOnOwnershipTransferredHandler } from "@api/cqrs/event-handlers/push-on-ownership-transferred.ts"
 
 // Audit rows have no listener: sign-up, sign-in, sign-out and the profile change write their
 // `auth_audits` row in the transaction of the change itself, so the change and its row are kept
@@ -271,15 +278,12 @@ import { pushOnOwnershipTransferredHandler } from "@api/cqrs/event-handlers/push
 //   request, so a failure here delays the close by one interval at most.
 // - The hint listeners are best-effort for the same reason. A hint a tab misses is caught up
 //   by the read the page makes whenever its socket opens again.
-// - The push to a group's new owner is a courtesy: the transfer is already committed, and the new
-//   owner sees it in their groups whether the push arrives or not.
 subscribe(UserSignedOutEvent, realtimeOnUserSignedOutHandler)
 subscribe(UserProfileUpdatedEvent, realtimeOnUserProfileUpdatedHandler)
 subscribe(PushDevicesUpdatedEvent, realtimeOnPushDevicesUpdatedHandler)
 subscribe(OnboardingMarkedEvent, realtimeOnOnboardingMarkedHandler)
 subscribe(PreferencesUpdatedEvent, realtimeOnPreferencesUpdatedHandler)
 subscribe(GroupSelectedEvent, realtimeOnGroupSelectedHandler)
-subscribe(GroupOwnershipTransferredEvent, pushOnOwnershipTransferredHandler)
 
 // After the session gate (added where the bus is built), in the order `command-middleware.ts`
 // explains. The idempotency store needs the database, so it is attached here and not there.
@@ -330,6 +334,7 @@ commandBus.register(
   WeeklyDigestSaveCommand,
   createWeeklyDigestSaveHandler({ weeklyDigest: db.weeklyDigest }),
 )
+commandBus.register(FeedbackSendCommand, createFeedbackSendHandler(feedbackDependencies))
 commandBus.register(GroupCreateCommand, createGroupCreateHandler(db.group, freeGroupCap))
 commandBus.register(
   GroupSelectCommand,
@@ -345,7 +350,7 @@ commandBus.register(
 commandBus.register(GroupMemberRoleCommand, createGroupMemberRoleHandler(db.group))
 commandBus.register(GroupMemberRemoveCommand, createGroupMemberRemoveHandler(db.group))
 commandBus.register(GroupLeaveCommand, createGroupLeaveHandler(db.group))
-commandBus.register(GroupTransferCommand, wireGroupTransferHandler({ db, signIn, eventBus }))
+commandBus.register(GroupTransferCommand, wireGroupTransferHandler({ db, signIn }))
 commandBus.register(GroupMoveAllCommand, createGroupMoveAllHandler(db.group, db.groupData))
 commandBus.register(GroupExportCommand, createGroupExportHandler(groupFileDependencies))
 commandBus.register(GroupImportCommand, createGroupImportHandler(groupFileDependencies))
@@ -380,7 +385,15 @@ queryBus.register(ImportCheckQuery, createImportCheckHandler(importDependencies)
 commandBus.register(BillingCheckoutCommand, createBillingCheckoutHandler(billingDependencies))
 commandBus.register(BillingPortalCommand, createBillingPortalHandler(billingDependencies))
 commandBus.register(BillingPurchaseCommand, createBillingPurchaseHandler(billingDependencies))
-queryBus.register(UserProfileGetQuery, userProfileGetHandler)
+commandBus.register(
+  PersonalBillingCheckoutCommand,
+  createPersonalBillingCheckoutHandler(personalBillingDependencies),
+)
+commandBus.register(
+  PersonalBillingPortalCommand,
+  createPersonalBillingPortalHandler(personalBillingDependencies),
+)
+queryBus.register(UserProfileGetQuery, createUserProfileGetHandler(db))
 queryBus.register(PushListQuery, createPushListHandler({ webPush: getWebPush }))
 queryBus.register(OnboardingGetQuery, createOnboardingGetHandler({ onboarding: db.onboarding }))
 queryBus.register(PreferencesGetQuery, createPreferencesGetHandler({ preferences: db.preferences }))

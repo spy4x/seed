@@ -1,7 +1,7 @@
 import { signal } from "@preact/signals"
 import type { DateRange } from "@spy4x/time/date"
 import type { WidgetDefinition } from "@domain/groups"
-import type { OverviewWidgetLoad } from "@ui/overview-screen.tsx"
+import type { OverviewWidgetLoad } from "@ui/overview/overview-screen.tsx"
 import { callQuery, type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 

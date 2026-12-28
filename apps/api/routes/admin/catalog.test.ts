@@ -91,7 +91,7 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0
 function buildApp(
   auth: APIContext["Variables"]["auth"] = operator(),
   fail: Error | null = null,
-  { tracking = true, linkAnswer = link as typeof link | null, posts = true } = {},
+  { tracking = true, linkAnswer = link as typeof link | null, posts = true, hasFile = true } = {},
 ) {
   const calls: unknown[][] = []
   const record = <T>(name: string, answer: T) => (...args: unknown[]) => {
@@ -114,10 +114,10 @@ function buildApp(
     reorderPhotos: record(`reorderPhotos`, [photo]),
     removePhoto: record(`removePhoto`, undefined),
     photoFile: (photoId, size) =>
-      record(`photoFile`, { bytes: PNG, contentType: `image/webp`, final: size === `thumbnail` })(
-        photoId,
-        size,
-      ),
+      record(
+        `photoFile`,
+        hasFile ? { bytes: PNG, contentType: `image/webp`, final: size === `thumbnail` } : null,
+      )(photoId, size),
     createCategory: record(`createCategory`, category),
     updateCategory: record(`updateCategory`, category),
     deleteCategory: record(`deleteCategory`, undefined),
@@ -511,10 +511,21 @@ describe(`operator area: catalog routes`, () => {
 
     expect(response.status).toBe(200)
     expect(calls).toContainEqual([`photoFile`, PHOTO, `full`])
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
     expect(response.headers.get(`content-security-policy`)).toContain(`sandbox`)
     expect(response.headers.get(`cache-control`)).toBe(`no-store`)
     const thumbnail = await request(app, `GET`, `/photos/${PHOTO}/thumbnail`)
+    expect(thumbnail.status).toBe(200)
+    expect(new Uint8Array(await thumbnail.arrayBuffer())).toEqual(PNG)
     expect(thumbnail.headers.get(`cache-control`)).toBe(`private, max-age=86400`)
     expect((await request(app, `GET`, `/photos/${PHOTO}/original`)).status).toBe(404)
+  })
+
+  it(`answers 404 when the catalog returns no photo file`, async () => {
+    const { app } = buildApp(operator(), null, { hasFile: false })
+
+    for (const size of [`thumbnail`, `full`]) {
+      expect((await request(app, `GET`, `/photos/${PHOTO}/${size}`)).status).toBe(404)
+    }
   })
 })

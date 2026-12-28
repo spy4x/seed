@@ -1,0 +1,47 @@
+/// <reference lib="deno.ns" />
+import { expect } from "@std/expect"
+
+/** Answers every request with its own name and the address it was asked for. */
+function echo(name: string) {
+  const server = Deno.serve(
+    { hostname: `127.0.0.1`, port: 0, onListen() {} },
+    (request) => {
+      const { pathname, search } = new URL(request.url)
+      return new Response(`${name} ${pathname}${search}`)
+    },
+  )
+  return { server, port: server.addr.port }
+}
+
+/** A port nothing listens on right now. */
+function sparePort(): number {
+  using listener = Deno.listen({ hostname: `127.0.0.1`, port: 0 })
+  return listener.addr.port
+}
+
+Deno.test("the browser tests' proxy sends an OAuth path to the API, as production does", async () => {
+  const api = echo(`api`)
+  const site = echo(`site`)
+  const front = sparePort()
+  const proxy = new Deno.Command(`deno`, {
+    args: [`run`, `--allow-net`, `--allow-env`, `e2e/mpa/proxy.ts`],
+    env: { FRONT_PORT: `${front}`, API_PORT: `${api.port}`, SITE_PORT: `${site.port}` },
+    stdout: `null`,
+    stderr: `piped`,
+  }).spawn()
+  try {
+    // "Listening on http://127.0.0.1:<port>/": the first bytes it prints, or its end.
+    const reader = proxy.stderr.getReader()
+    await reader.read()
+    const ask = async (path: string) =>
+      await (await fetch(`http://127.0.0.1:${front}${path}`)).text()
+
+    expect(await ask(`/authorize?client_id=a`)).toBe(`api /api/authorize?client_id=a`)
+    expect(await ask(`/authorized`)).toBe(`site /authorized`)
+    await reader.cancel()
+  } finally {
+    proxy.kill()
+    await proxy.status
+    await Promise.all([api.server.shutdown(), site.server.shutdown()])
+  }
+})

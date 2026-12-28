@@ -32,13 +32,16 @@ const allDone: OnboardingStatus = {
  * called. A read answers at once, unless `slowRead` was called: then the next read holds what the
  * server had when it was sent, and answers when the returned function is called.
  */
-function harness(start: OnboardingStatus = fresh) {
+function harness(start: OnboardingStatus = fresh, guest = false) {
   let server = start
   const commands: string[] = []
+  const events: string[] = []
   const reads = { count: 0 }
   let waiting: { resolve(): void; reject(cause: unknown): void } | null = null
   let held: ((answer: () => void) => void) | null = null
   const store = createOnboardingStore({
+    track: (name) => events.push(name),
+    guest: () => guest,
     query: () => {
       reads.count++
       const sent = server
@@ -65,6 +68,7 @@ function harness(start: OnboardingStatus = fresh) {
   return {
     store,
     commands,
+    events,
     reads,
     /** Makes the next read slow; the returned function lets it answer. */
     slowRead: (): () => void => {
@@ -359,5 +363,108 @@ describe("onboarding store", () => {
 
     expect(store.status.value).toBe(null)
     expect(store.visible.value).toBe(false)
+  })
+
+  describe("product events", () => {
+    const noteDone = { steps: { ...fresh.steps, noteCreated: true } }
+    const memberDone = { steps: { ...fresh.steps, memberInvited: true } }
+
+    it("sends nothing for a step already done at the first read", async () => {
+      const { store, events } = harness(allDone)
+
+      await store.refresh()
+
+      expect(events).toEqual([])
+    })
+
+    it("sends first-note when the note step turns done", async () => {
+      const { store, change, events } = harness()
+      await store.refresh()
+
+      change(noteDone)
+      await store.refresh()
+
+      expect(events).toEqual(["first-note"])
+    })
+
+    it("sends invited-member when the member step turns done", async () => {
+      const { store, change, events } = harness()
+      await store.refresh()
+
+      change(memberDone)
+      await store.refresh()
+
+      expect(events).toEqual(["invited-member"])
+    })
+
+    it("sends nothing when a step was done and stays done", async () => {
+      const { store, events } = harness(allDone)
+      await store.refresh()
+
+      await store.refresh()
+
+      expect(events).toEqual([])
+    })
+
+    it("sends nothing when a step was open and stays open", async () => {
+      const { store, events } = harness()
+      await store.refresh()
+
+      await store.refresh()
+
+      expect(events).toEqual([])
+    })
+
+    it("sends each step once when later reads still say done", async () => {
+      const { store, change, events } = harness()
+      await store.refresh()
+      change(noteDone)
+      await store.refresh()
+
+      await store.refresh()
+
+      expect(events).toEqual(["first-note"])
+    })
+
+    it("sends nothing when the next person's first read follows a sign-out", async () => {
+      const { store, change, events } = harness()
+      await store.refresh()
+
+      store.reset()
+      change(allDone)
+      await store.refresh()
+
+      expect(events).toEqual([])
+    })
+
+    it("sends nothing for a guest whose note step turns done", async () => {
+      const { store, change, events } = harness(fresh, true)
+      await store.refresh()
+
+      change(noteDone)
+      await store.refresh()
+
+      expect(events).toEqual([])
+    })
+
+    it("sends nothing for a guest whose member step turns done", async () => {
+      const { store, change, events } = harness(fresh, true)
+      await store.refresh()
+
+      change(memberDone)
+      await store.refresh()
+
+      expect(events).toEqual([])
+    })
+
+    it("sends both events when both steps turn done in one answer", async () => {
+      const { store, change, events } = harness()
+      await store.refresh()
+
+      change(allDone)
+      await store.refresh()
+
+      expect(events.toSorted()).toEqual(["first-note", "invited-member"])
+    })
   })
 })

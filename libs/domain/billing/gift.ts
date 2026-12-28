@@ -2,6 +2,7 @@ import { type } from "arktype"
 import {
   ADMIN_BILLING_NOTE_MAX_LENGTH,
   adminBillingIdempotencyKey as idempotencyKey,
+  adminBillingReason,
 } from "./admin-fields.ts"
 import { findPlan, FREE_PLAN_ID, isGroupPlan, type Plan, PLANS } from "./plans.ts"
 
@@ -43,9 +44,7 @@ export const adminBillingGiftSchema = type({
   /** A paid group plan of the catalog; {@link billingGiftRefusal} checks it. */
   planId: "0 < string <= 64",
   /** Why the group gets the plan free: for the audit log and the next operator. */
-  reason: type(`string <= ${ADMIN_BILLING_NOTE_MAX_LENGTH}`).narrow((value, ctx) =>
-    value.trim().length > 0 || ctx.mustBe("a reason")
-  ),
+  reason: adminBillingReason,
   /** When the gift ends, an ISO date and time; left out, it has no end. */
   "endsAt?": "string.date.iso.parse",
   "+": "reject",

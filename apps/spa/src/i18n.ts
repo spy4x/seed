@@ -21,7 +21,7 @@ import {
   type KeyedMessage,
   known,
   type Message,
-} from "@ui/message.ts"
+} from "@ui/shell/message.ts"
 import { isProxyAnswer, isUnreachable, ReadRefused } from "@spy4x/realtime/read-cache"
 
 /** The English catalogs, in the order every language module lists its own. */

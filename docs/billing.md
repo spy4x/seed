@@ -4,11 +4,12 @@ This page takes your product from no billing to paid plans through Stripe, first
 then live.
 
 Each group has one subscription, paid by the group's owner. A group without a paid subscription is
-on the Free plan. Stripe owns the money and the subscription. The app keeps only what Stripe's
-webhooks report and never decides a plan on its own. For a subscription event, the webhook reads
-the subscription again from Stripe and stores that answer, not the event's copy: events arrive out
-of order and some never arrive, so only the read is current. A failed read answers 500, and Stripe
-sends the event again.
+on the Free plan. A person can also hold one subscription of their own, a
+[personal plan](#personal-plans). Stripe owns the money and the subscription. The app keeps only
+what Stripe's webhooks report and never decides a plan on its own. For a subscription event, the
+webhook reads the subscription again from Stripe and stores that answer, not the event's copy:
+events arrive out of order and some never arrive, so only the read is current. A failed read answers
+500, and Stripe sends the event again.
 
 **You need:**
 
@@ -41,6 +42,7 @@ them to the API and the worker.
 | `BILLING_TRIAL_REQUIRES_CARD` | `true` or `false`: whether a trial's checkout asks for a card. | `true`                       |
 | `BILLING_PROMOTION_CODES` | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes). | `false` |
 | `BILLING_TAX` | `true` or `false`: whether checkout collects [tax with Stripe Tax](#tax-eu-and-uk-vat). | `false` |
+| `BILLING_REFERRALS` | `true` or `false`: whether owners get a [referral link](#referrals) and both groups a free month. | `false` |
 | `STRIPE_PRICE_CREDITS` | The price id of the [one-time](#one-time-purchases) `credits` product. | none |
 | `BILLING_MANAGED_PAYMENTS` | `true` or `false`: whether Stripe sells as [merchant of record](#managed-payments). | `false` |
 
@@ -58,8 +60,8 @@ The API refuses to start on a bad value, and names what is wrong:
 - The worker needs `STRIPE_SECRET_KEY` and `STRIPE_PRICE_PRO`, to change seat counts. It verifies no
   webhook, so it never receives `STRIPE_WEBHOOK_SECRET`.
 - `BILLING_GRACE_DAYS` must be a whole number from 0 to 90, and `BILLING_TRIAL_REQUIRES_CARD`,
-  `BILLING_PROMOTION_CODES` and `BILLING_TAX` must be `true` or `false`. Unset or empty means the
-  default.
+  `BILLING_PROMOTION_CODES`, `BILLING_REFERRALS` and `BILLING_TAX` must be `true` or `false`. Unset
+  or empty means the default.
 
 `tests/compose-api-env.test.ts` checks that Compose passes every billing variable to both services,
 the webhook secret to the API only.
@@ -77,7 +79,7 @@ Test mode moves no money. Test keys start with `sk_test_`, and test cards such a
    ```sh
    stripe login
    stripe listen --forward-to http://app.localhost/api/webhooks/billing \
-     --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed
+     --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed,charge.refunded
    ```
 
    The webhook takes events on the API release `@spy4x/billing` pins as `STRIPE_API_VERSION`,
@@ -144,6 +146,17 @@ from Stripe's dashboard: it applies like any other. The development provider alw
 Pro price (`price_fake_pro_yearly`, or `STRIPE_PRICE_PRO_YEARLY`), so a signed event for it is read
 as yearly there.
 
+## Promise a refund
+
+`refundDays` on a paid plan in `PLANS` is how many days after the first payment you refund it in
+full. With `refundDays: 30`, the owner reads "Changed your mind? Ask within 30 days for a full
+refund." below the checkout button. Left out, as on Seed's own Pro, or 0, the tab promises nothing.
+
+It is only a sentence: the app checks no date and never refunds an owner who asks. Set it only if
+you honour it. When an owner asks, refund the group's last payment in the
+[admin panel](billing-operator.md#the-admin-panels-billing-pages). The subscription keeps running,
+so cancel it there too.
+
 ## Promotion codes
 
 A launch offer, such as a founding price, is a Stripe promotion code:
@@ -154,7 +167,61 @@ A launch offer, such as a founding price, is a Stripe promotion code:
 3. Add a promotion code to it, the text a customer types, with the limits you want: first-time
    customers only, a maximum number of redemptions, an expiry date.
 
-Codes live only in Stripe: the app stores none and has no screen for them.
+Codes live only in Stripe: the app stores none and has no screen for them. A checkout for a plan
+[sold for one payment](#a-plan-for-one-payment) takes no code, since a code for the whole price
+would give the plan away for good with no payment to refund. A coupon made for the subscription
+could be for any product, so also limit each coupon to its products in Stripe.
+
+## Referrals
+
+With `BILLING_REFERRALS=true` and billing on, the Billing tab shows a group's owner, and anyone who
+may manage its billing, an "Invite a friend" link, `<web app>/r/<code>`. A person who opens it
+signed out lands on sign-up; the link is kept in the browser for 30 days. Their account's first
+group is then recorded as referred by the link's group, as pending, whichever way they sign up. A
+code that names no live group, or a person who already has an account, records nothing, and the
+sign-up goes on as usual. Guests are never referred. With billing or referrals off the app has no
+`/r/<code>` route. Restart the SPA container as well as the API after changing either setting.
+With both on, the website's `/pricing`, `/features` and search name the reward too, so restart the
+`mpa` container as well.
+
+The worker's hourly `billing.referral-rewards` job gives each group a free month: a credit on its
+balance in Stripe, which its next invoices use up before the card is charged.
+
+- **The friend's group** gets it within about an hour of its first payment.
+- **The group whose link it was** gets it 31 days after that payment, once it has paid something
+  itself, however long that takes. The referral is then rewarded.
+
+The credit is one month of the group's own plan at that moment, for all its members when the plan is
+billed per member. A group that pays yearly gets one month at the monthly price. A group on no
+priced plan waits until it has one. No credit starts for a deleted group until it is restored, or
+for a customer whose group changed owner. One that started before the change is still sent to the
+same customer, as below. The friend's first payment stays the one that counts after its group
+changed owner: for the 31 days, and for a refund, a dispute or a shared card.
+Deleting the friend's group does not cost the other group its month, unless it was deleted within a
+day of that payment: 30 days after a deletion the group is removed for good, and its referral with
+it.
+
+The referral is refused, and gives nothing more, when the friend's first payment was refunded (even
+in part) or disputed, or when both groups' first payments came from the same card. The reason is
+kept in `referrals.status_reason`: `payment_refunded`, `payment_disputed` or `same_card`. A credit
+already given stays.
+
+An operator can refuse a pending referral in the admin panel, and revoke a rewarded one, with a
+reason that is kept in the same column. The job then gives neither group a new credit; one it
+already sent to Stripe is still confirmed or marked failed. Nothing is taken back from a balance.
+
+**A failed credit.** When Stripe does not confirm a credit, the job sends the same one again every
+hour, which never credits twice. After 23 hours it stops: Stripe may forget a request after 24, and
+sending it again could then credit twice. The worker logs the error `referral credit unconfirmed for
+23 hours` once, with `referralId` and `side` (`friend` or `referrer`), and `referral_credits` holds
+the customer, amount and currency with `failed_at` set. The admin panel shows the same under the
+referral. To settle it, find that customer in Stripe and look at its balance transactions for
+`Referral reward <referral id>`. If it is not there, add the credit by hand with that text. A
+referrer's failed credit leaves the referral pending.
+
+The admin panel lists a group's referrals, with the reason and the credits of each, on its
+[billing page](billing-operator.md#the-admin-panels-billing-pages) or, if it has no subscription,
+on its page in Groups.
 
 ## Tax (EU and UK VAT)
 
@@ -183,20 +250,116 @@ price paid.
 
 Besides its subscription, a group can buy a product once, such as a pack of credits. The products
 are in `PRODUCTS` (`libs/domain/billing/products.ts`), each with its id, amount and currency; Seed
-ships one sample, `credits`. The group's owner sends
-`POST /api/groups/<id>/billing/purchase` with the product id and a quantity from 1 to 100, and gets
-Stripe's checkout page. A group on a paid plan or a gift may buy too.
+ships one sample, `credits`. A group on a paid plan or a gift may buy too. A product can also
+[sell a plan for one payment](#a-plan-for-one-payment).
+
+The group's **Billing** tab shows its owner every product that has a price id, with a **Buy** button
+that opens Stripe's checkout for one of it. Every member sees what the group has bought, the newest
+20 purchases first. The API takes a quantity from 1 to 100: the owner sends
+`POST /api/groups/<id>/billing/purchase` with the product id and the quantity, and gets Stripe's
+checkout page. On return, the owner sees how long confirmation can take. Once a purchase newer
+than the one in the return address appears, a message points to the group's history. The address
+cannot tell which checkout produced that purchase. The admin panel lists the same purchases
+([Billing for operators](billing-operator.md#the-admin-panels-billing-pages)). The Android and iOS
+apps show no Billing tab.
 
 1. In Stripe's dashboard, create a product with a one-time price. Copy its price id into
-   `STRIPE_PRICE_CREDITS`. Without it the product cannot be bought.
-2. Add the events `checkout.session.completed` and `checkout.session.async_payment_succeeded` to
-   `stripe listen --events` and to the webhook endpoint.
+   `STRIPE_PRICE_CREDITS`. Without it the product is not shown and cannot be bought.
+2. The price must be the amount and currency in `PRODUCTS`, tax included: the Billing tab shows the
+   amount from `PRODUCTS`, and Stripe charges its own price.
+3. Add the events `checkout.session.completed`, `checkout.session.async_payment_succeeded` and
+   `charge.refunded` to `stripe listen --events` and to the webhook endpoint.
+
+Consumer law on withdrawing from a purchase, and your terms of sale, are yours as the seller to
+meet: Seed's checkout asks the buyer for no consent.
 
 The webhook records each paid checkout once, in `billing_purchases`, for the group the checkout
 named. A second event about the same checkout, such as a delayed payment reported as completed and
 then as paid, records nothing more. A purchase that names no group of this app is logged as a
-warning and not recorded. The purchase never changes the group's Stripe customer or its plan. What
-a purchase gives the group is the product's to decide: Seed only records it.
+warning and not recorded. With the row, the webhook records `group.purchase.recorded` in the outbox,
+so every open page of the group shows the purchase without a reload. The purchase never changes the
+group's Stripe customer. Unless its product [sells a plan](#a-plan-for-one-payment), what it gives
+the group is the product's to decide: Seed only records it.
+
+A full refund made in Stripe (`charge.refunded`) is stored in `billing_refunds` under the payment's
+id, and the purchase shows as refunded. A partial refund changes nothing. Stripe does not order its
+deliveries, so a refund may arrive before its purchase: the purchase then lands already refunded.
+Every full refund of the account is stored, whether or not a purchase has its payment id.
+
+## A plan for one payment
+
+A product with `grantsPlan` sells a group plan for one payment, with no renewal.
+
+**Who owns the plan.** A group owns it while it has a purchase of such a product that was not
+refunded in full. The product is looked up in the whole catalog, not only among those on sale, so
+**never remove a product someone bought**: its buyers would lose the plan. A bought product the
+catalog no longer names grants nothing, and is logged. A group is on the highest-ranked of the plan
+it owns, the plan it is given and the plan it subscribes to; on a tie the owned plan is the reason
+shown. The plan belongs to the group, so a transfer of ownership keeps it.
+
+**What ends it.** Only a full refund. A chargeback (a dispute the buyer opens with their bank) does
+not end an owned plan, so decide by hand what to do about one.
+
+**Add one.** Add the product to `PRODUCTS`, its price variable to the settings, and its price id
+in `productRefs` (`libs/server/billing/setup.ts`), as `credits` does. Name it in the message
+catalog and in `PRODUCT_NAMES` (`libs/ui/billing/purchase-list.tsx`); without a name it reads as
+the plan it sells.
+
+**Sell it for a time.** `availableFrom` is the first moment the product can be bought and
+`availableUntil` the first moment it cannot, both UTC. The server decides with its own clock. A
+Stripe checkout page opened before the end can still be paid for up to 24 hours, and that purchase
+counts. For a launch price, give the first product an `availableUntil` and a second product with the
+same `grantsPlan` that `availableFrom`: the offer then reads "€99 until 10 January 2027 (UTC), then
+€149.", with the last day a buyer can buy. Two products that sell one plan at the same moment stop
+the API and the worker from starting.
+
+**What happens around it.**
+
+- The offer is shown to the group's owner only, and not for a plan the group owns, is given or
+  outranks. It states the plan's [refund](#promise-a-refund) days when it has them. Checkout for
+  such a product is refused with 409 `PLAN_OWNED`, a product outside its dates with 409
+  `PRODUCT_NOT_ON_SALE`, and a quantity above one with 400 `SINGLE_PURCHASE`. An owner of a plan
+  cannot subscribe to it or a lower one either (`PLAN_OWNED`); a higher one they can, and it is
+  billed per member as for anyone.
+- A group that subscribes when it buys has its subscription set to cancel at the end of its paid
+  period, by the worker's job `billing.owned-plan-cancel`, which retries while Stripe fails. A
+  subscription that already ends is left alone. Turned back on in the portal, it is set to cancel
+  again. A refund after that leaves the cancellation in place; the owner can subscribe again.
+- A new subscription paid for a group that already owns its plan is cancelled and refunded as a
+  [duplicate](billing-lifecycle.md#checkout-and-webhooks).
+- Two payments for one plan (two tabs, or an old and a new owner) are both recorded. The log
+  says `billing plan was bought twice; refund this payment in Stripe`: refund it by hand. While one
+  unrefunded purchase remains, the group keeps the plan.
+- A group that owns its plan gets no renewal, trial or failed-payment mail that no longer applies.
+
+## Personal plans
+
+A plan with `subject: PlanSubject.User` is paid by a person for themselves, not for a group. Seed
+ships none, and [some parts are missing](billing-plans.md#who-pays-for-a-plan) before a product
+should sell one. To try one, add it to `PLANS` and give it a price variable, as
+[Add a plan](billing-plans.md#add-a-plan) says; `planRefs` lists only Pro's prices.
+
+- `POST /api/billing/personal/checkout` takes `planId` and an optional `period`, and answers
+  Stripe's checkout page. `POST /api/billing/personal/portal` answers Stripe's portal, where the
+  person changes their card or cancels. Both act for the signed-in person only: no field names
+  anyone else. A [guest](guests.md) cannot check out.
+- Checkout is refused with `UNKNOWN_PLAN` for the free plan or a group's plan, with
+  `PERIOD_NOT_OFFERED` for a period without a price, and with `PERSONAL_PLAN_EXISTS` while the
+  person holds a subscription that is not cancelled. The portal is refused with
+  `PERSONAL_PLAN_MISSING` for a person with no Stripe customer.
+- The person's one [trial](billing-lifecycle.md#trials) counts for their groups and their own plan
+  together. A person who already is a Stripe customer for a personal plan gets none.
+- Stripe returns the browser to `/profile/billing`. That section does not exist yet, so the app
+  shows the profile page.
+
+The checkout sends Stripe the reference `user:<user id>`; a group's starts with the group's
+id. The webhook reads it on every event and stores the subscription in `user_subscriptions` and the
+customer in `user_billing_customers`, never in a group's tables. An event without a usable reference
+goes to the group or person whose Stripe customer it names. The
+[webhook's rules](billing-lifecycle.md#checkout-and-webhooks) hold for a person as for a group: a
+repeated event changes nothing, an older event never replaces a newer one, and a second
+subscription paid side by side is cancelled and refunded, recorded in
+`billing_duplicate_subscriptions` with `user_id`.
 
 ## Managed Payments
 
@@ -215,10 +378,14 @@ for every checkout, subscriptions and one-time purchases alike.
 
 1. In the Stripe dashboard, in live mode, create the same product and price, and set up the
    portal and failed payments as in steps 8 and 9 above.
-2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` with the same five events, on
-   the API release `2026-09-30.endive` (step 4 above says why). The dashboard creates an endpoint
-   on the latest release only; for another one, create the endpoint with the API and set its
-   `api_version`.
+2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` on the API release
+   `2026-09-30.endive` (step 4 above says why), with these eight events:
+   `customer.subscription.created`, `customer.subscription.updated`,
+   `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`,
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `charge.refunded`.
+   Without the two checkout events, a paid one-time purchase is never recorded; without
+   `charge.refunded`, a refunded one still counts. The dashboard creates an endpoint on the latest
+   release only; for another one, create the endpoint with the API and set its `api_version`.
 3. In `infra/envs/.env.prod`, set `BILLING_PROVIDER=stripe`, the live secret key, the endpoint's
    signing secret and the live price id.
 4. Deploy:
@@ -233,8 +400,8 @@ Keys live in the environment only. The tracked `infra/envs/.env.example` holds e
 
 With `ENV=dev` and no `BILLING_PROVIDER`, the API runs a provider that calls no network:
 
-- A checkout sends the browser straight back, as if paid. The plan changes only when a webhook
-  arrives.
+- A checkout sends the browser straight back, as if paid. The plan changes, and a one-time purchase
+  is listed, only when a webhook arrives.
 - The portal sends the browser back to the group's Billing tab.
 - Webhooks are verified exactly as Stripe's are, with the public secret
   `whsec_template_development_only`. The Pro price is `price_fake_pro`, unless `STRIPE_PRICE_PRO`
@@ -245,8 +412,9 @@ With `ENV=dev` and no `BILLING_PROVIDER`, the API runs a provider that calls no 
 **Never expose such a server to the internet.** Anyone can sign a webhook with that public secret.
 Production refuses the development provider, so the secret cannot sign a real event.
 
-The e2e test drives an upgrade this way. It posts a recorded `customer.subscription.created`,
-signed with that secret, to the webhook (`e2e/fixtures/billing.ts`).
+The e2e tests drive an upgrade and a one-time purchase this way. They post a recorded
+`customer.subscription.created` or `checkout.session.completed`, signed with that secret, to the
+webhook (`e2e/fixtures/billing.ts`).
 
 ## Next
 

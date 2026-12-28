@@ -4,6 +4,7 @@ import type { Command, Query } from "@spy4x/platform/cqrs"
 import type { Actor } from "@domain/identity"
 import type { GroupRole } from "@domain/groups"
 import type { GroupBilling, PersonTrial } from "./group-billing.ts"
+import type { GroupPurchase } from "./purchases.ts"
 import type { StoredGift, StoredSubscription } from "./subscription.ts"
 
 /**
@@ -103,13 +104,32 @@ export class BillingTrialQuery implements Query<BillingTrialPayload, { trial: Pe
 // #region Ports
 /** What applying one webhook event did. */
 export type BillingApplyOutcome =
-  /** The event was stored and the group's subscription changed, or its purchase was recorded. */
+  /** Stored, and the group's or person's subscription changed, or the purchase was recorded. */
   | "applied"
   /** This event id was stored before, or its purchase was recorded before: nothing changed. */
   | "duplicate"
-  /** Stored, but older than what the group's subscription already says: nothing changed. */
+  /**
+   * Stored, but the held subscription keeps its plan and status: the event is older than what is
+   * held, or is about another subscription that does not pay or ends with its period. A late payment
+   * is still noted.
+   */
   | "stale"
-  /** Stored, but it names no group of this app, or is about a payment. */
+  /**
+   * A paying subscription that is not the held one was refused, and the worker cancels and refunds
+   * it: a second one beside a paying one, or a checkout paid after its group was transferred.
+   */
+  | "canceling"
+  /**
+   * A paying subscription that is not the held one was refused, it renews, and nothing cancels it:
+   * the operator has to look at it in the provider's dashboard.
+   */
+  | "refused"
+  /**
+   * A purchase of a plan the group already owned: recorded, grants nothing more, and someone has to
+   * refund it in the provider's dashboard.
+   */
+  | "bought_twice"
+  /** Stored, but it names no group or person of this app, or is about a payment. */
   | "ignored"
   /**
    * A trialing, active or past-due subscription on a price no plan maps to. Its status applies like
@@ -146,17 +166,32 @@ export interface BillingRepository {
   membersOf(groupId: string): Promise<number>
   /**
    * Gives the person's one trial to the group, in one conditional write: `true` when the trial is
-   * unused or already went to this group, `false` when another group has it. Two checkouts of two
-   * groups at once never both get it.
+   * unused or already went to this group, `false` when another group has it or the group is a new
+   * one made with the trial group's id after that group was purged. Two checkouts of two groups at
+   * once never both get it.
    */
   claimTrial(userId: number, groupId: string): Promise<boolean>
-  /** The group the person's trial went to, or `null` while it is unused. */
-  trialGroupOf(userId: number): Promise<string | null>
+  /**
+   * The person's used trial, or `null` while it is unused. `groupId` and `groupName` name the
+   * group that got it while that group exists (deleted but restorable included), and are `null`
+   * once it was purged, also when a new group took its id: {@link claimTrial} refuses that one.
+   * `groupName` is also `null` for a person who is no longer a member of the group.
+   */
+  trialOf(userId: number): Promise<{ groupId: string | null; groupName: string | null } | null>
   /**
    * The group's gift that is not ended (`ended_at` unset), or `null`. One past its end date is
    * returned too; {@link giftIsActive} decides whether it still gives its plan.
    */
   giftOf(groupId: string): Promise<StoredGift | null>
+  /**
+   * The ids of the products the group bought and was not refunded in full, each once: what
+   * {@link ownedPlanId} reads.
+   */
+  purchasedProductsOf(groupId: string): Promise<string[]>
+  /** The group's stable referral code, created on first use. */
+  referralCodeOf(groupId: string): Promise<string>
+  /** The group's newest `PURCHASE_LIST_LIMIT` purchases, the last recorded first. */
+  purchasesOf(groupId: string): Promise<GroupPurchase[]>
 }
 
 /** The actor's role in a group, or `null` when they are not an active member of an active group. */

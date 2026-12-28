@@ -113,10 +113,10 @@ export function offlineTags(
 
   return {
     ...online,
-    async fetchList(groupId) {
+    async fetchList(groupId, allowCached = true) {
       const layer = current()
       if (!layer) return await online.fetchList(groupId)
-      await pullOrKeep(layer, groupId)
+      await pullOrKeep(layer, groupId, allowCached)
       return await ops.list(layer, groupId)
     },
     async create(input) {
@@ -129,9 +129,11 @@ export function offlineTags(
     },
     async delete(input) {
       const layer = current()
-      return layer ? await ops.delete(layer, input) : await online.delete(input)
+      if (!layer) return await online.delete(input)
+      await ops.delete(layer, input)
     },
     readLocal: (groupId) => ops.readLocal(current(), groupId),
+    readSent: (groupId, id) => ops.readSent(current(), groupId, id),
   }
 }
 

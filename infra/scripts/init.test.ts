@@ -198,15 +198,16 @@ function fakeRun(answers: Record<string, { code: number; stdout?: string; stderr
 
 const SHA = `0123456789abcdef0123456789abcdef01234567`
 const OLDER = `1`.repeat(40)
-const FETCH = `git fetch --quiet --no-tags ${SEED_REPOSITORY} main`
-const SEED_LOG = `git log --format=%H %T FETCH_HEAD`
-const ROOTS = `git log --max-parents=0 --format=%T HEAD`
+const FETCH = `git fetch --quiet --no-tags ${SEED_REPOSITORY} +main:refs/seed/main`
+const SEED_LOG = `git log --format=%H %T refs/seed/main`
+const ROOTS = `git log --max-parents=0 --format=%T %at HEAD`
+const HISTORY = `git log --first-parent --format=%H %ct refs/seed/main`
 /** A product whose one root commit holds the files of Seed's older commit, `OLDER`. */
 const PRODUCT = {
   [`git remote get-url origin`]: { code: 0, stdout: `git@github.com:acme/product.git\n` },
   [FETCH]: { code: 0 },
   [SEED_LOG]: { code: 0, stdout: `${SHA} ${`a`.repeat(40)}\n${OLDER} ${`b`.repeat(40)}\n` },
-  [ROOTS]: { code: 0, stdout: `${`b`.repeat(40)}\n` },
+  [ROOTS]: { code: 0, stdout: `${`b`.repeat(40)} 200\n` },
 }
 const roots = (...trees: string[]) => ({ [ROOTS]: { code: 0, stdout: `${trees.join(`\n`)}\n` } })
 
@@ -283,24 +284,51 @@ Deno.test("a copy of an older Seed commit records that commit, not Seed's main",
 })
 
 Deno.test("a copy of Seed's main records main", async () => {
-  const run = fakeRun({ ...PRODUCT, ...roots(`a`.repeat(40)) }).run
+  const run = fakeRun({ ...PRODUCT, ...roots(`${`a`.repeat(40)} 200`) }).run
   expect(await seedCommit(run)).toEqual({ commit: SHA })
 })
 
-Deno.test("a first commit that matches no Seed commit records Seed's main", async () => {
-  const run = fakeRun({ ...PRODUCT, ...roots(`c`.repeat(40)) }).run
-  expect(await seedCommit(run)).toEqual({ commit: SHA })
-})
+Deno.test("an unmatched copy records the newest Seed commit before the earliest root as a guess", () =>
+  inScratch(async (dir) => {
+    const path = `${dir}/.seed/commit`
+    const run = fakeRun({
+      ...PRODUCT,
+      ...roots(`c 300`, `d 200`),
+      [HISTORY]: { code: 0, stdout: `${SHA} 250\n${OLDER} 199\n${`2`.repeat(40)} 100\n` },
+    }).run
+    const message = await recordSeedCommit(path, run)
+    expect(await Deno.readTextFile(path)).toBe(`${OLDER}\n`)
+    expect(message).toMatch(/guess/i)
+    expect(message).toMatch(/check/i)
+  }))
 
 Deno.test("with two root commits, the one that matches a Seed commit decides", async () => {
-  const run = fakeRun({ ...PRODUCT, ...roots(`c`.repeat(40), `b`.repeat(40)) }).run
+  const run = fakeRun({ ...PRODUCT, ...roots(`c 100`, `${`b`.repeat(40)} 200`) }).run
   expect(await seedCommit(run)).toEqual({ commit: OLDER })
 })
 
-Deno.test("a repository without commits records Seed's main", async () => {
-  const run = fakeRun({ ...PRODUCT, [ROOTS]: { code: 128 } }).run
+Deno.test("with two matching roots, the newest exact Seed commit wins regardless of date", async () => {
+  const run =
+    fakeRun({ ...PRODUCT, ...roots(`${`b`.repeat(40)} 100`, `${`a`.repeat(40)} 200`) }).run
   expect(await seedCommit(run)).toEqual({ commit: SHA })
 })
+
+Deno.test("no roots, failed history or only equal and newer commits leave the base unwritten", () =>
+  inScratch(async (dir) => {
+    const path = `${dir}/.seed/commit`
+    for (
+      const [command, result] of [
+        [ROOTS, { code: 128 }],
+        [ROOTS, { code: 0, stdout: `` }],
+        [HISTORY, { code: 128 }],
+        [HISTORY, { code: 0, stdout: `${SHA} 300\n${OLDER} 200\n` }],
+      ] as const
+    ) {
+      const run = fakeRun({ ...PRODUCT, ...roots(`c 200`), [command]: result }).run
+      expect(await recordSeedCommit(path, run)).toContain(`docs/products.md`)
+      await expect(Deno.lstat(path)).rejects.toBeInstanceOf(Deno.errors.NotFound)
+    }
+  }))
 
 Deno.test("a clone of Seed itself records no commit and does not ask GitHub", async () => {
   for (const url of [`https://github.com/spy4x/seed.git`, `git@github.com:spy4x/seed.git`]) {

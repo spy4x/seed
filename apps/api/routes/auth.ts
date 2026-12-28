@@ -8,7 +8,7 @@
 import { type Context, Hono, type MiddlewareHandler } from "hono"
 import { validate } from "@spy4x/validation"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
+import { visitorRequestInfo } from "../services/client-ip.ts"
 import type { SignIn } from "@api/services/sign-in.ts"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { APIContext } from "../_types.ts"
@@ -74,7 +74,10 @@ export interface AuthRouteDependencies {
 }
 
 /** The answer to a wrong password. */
-const INVALID_CREDENTIALS = "Invalid e-mail, username or password"
+const INVALID_CREDENTIALS = {
+  message: "Invalid e-mail, username or password",
+  reason: `INVALID_CREDENTIALS`,
+} as const
 
 /** The answer when a login's devices have spent their sign-in budget (`rateLimits.deviceSignIn`). */
 export const DEVICE_BUDGET_SPENT = `Too many sign-in attempts. Try again later.`
@@ -127,8 +130,7 @@ export function createAuthRoute(deps: AuthRouteDependencies): Hono<APIContext> {
         emit(
           new UserSignedOutEvent({
             userId: authData.user.id,
-            // trustedProxy: true trusts X-Forwarded-For / X-Real-IP: Traefik overwrites them.
-            request: requestInfoFromContext(c, { trustedProxy: true }),
+            request: visitorRequestInfo(c),
           }),
         )
       }
@@ -177,7 +179,7 @@ export function createAuthRoute(deps: AuthRouteDependencies): Hono<APIContext> {
         const signedIn = await signIn.signIn(c, credentials.login, credentials.password)
         if (!signedIn) {
           await passwordFailures.fail(subject)
-          return errorResponse(c, `unauthorized`, { message: INVALID_CREDENTIALS })
+          return errorResponse(c, `unauthorized`, INVALID_CREDENTIALS)
         }
         await passwordFailures.refund(subject)
         return signInAnswer(c, signedIn)
@@ -199,7 +201,7 @@ export function createAuthRoute(deps: AuthRouteDependencies): Hono<APIContext> {
           // must not lock the others out. The route's limit per network address still holds.
           const signedIn = await signIn.signIn(c, login, password)
           if (!signedIn) {
-            return errorResponse(c, `unauthorized`, { message: INVALID_CREDENTIALS })
+            return errorResponse(c, `unauthorized`, INVALID_CREDENTIALS)
           }
           return signInAnswer(c, signedIn)
         }
@@ -212,7 +214,7 @@ export function createAuthRoute(deps: AuthRouteDependencies): Hono<APIContext> {
         const signedIn = await signIn.signIn(c, login, password)
         if (!signedIn) {
           await passwordFailures.fail(subject)
-          return errorResponse(c, `unauthorized`, { message: INVALID_CREDENTIALS })
+          return errorResponse(c, `unauthorized`, INVALID_CREDENTIALS)
         }
         await passwordFailures.refund(subject)
         await signInDevice.remember(c, login)

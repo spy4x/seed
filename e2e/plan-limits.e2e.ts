@@ -98,15 +98,22 @@ test.describe("plan limits", () => {
 
       const title = page.locator("[data-e2e=note-title]")
       await gotoApp(page, "/notes/new", title)
+      // The form says so as it opens, before anything is typed.
+      const early = page.locator("[data-e2e=note-full]")
+      await expect(early).toContainText(
+        freeNotes > 0 ? `up to ${freeNotes} note` : "Choose a plan to start adding",
+      )
+      await expect(early.locator("[data-e2e=plan-refusal]")).not.toBeFocused()
       await title.fill("One too many")
       await page.locator("[data-e2e=note-save]").click()
 
       const refusal = page.locator("[data-e2e=plan-refusal]")
       await expect(refusal).toBeFocused()
       await expect(refusal).toContainText(
-        freeNotes > 0 ? `up to ${freeNotes} note` : "Choose a plan to start adding.",
+        freeNotes > 0 ? `up to ${freeNotes} note` : "Choose a plan to start adding notes.",
       )
       await expect(title).toHaveValue("One too many")
+      await expect(early).toBeEmpty()
       const listed = await page.request.get(`${apiBase}/api/groups/${groupId}/notes?limit=100`)
       expect((await listed.json()).notes).toHaveLength(freeNotes)
 

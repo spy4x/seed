@@ -185,8 +185,7 @@ Rest zum Backup erklärt der [Beitrag über Backup und Wiederherstellung](/de/bl
 ## Was kann Seed noch nicht?
 
 - **Dem Export fehlen ein paar Kleinigkeiten.** Die Spaltenzuordnung, Optionen, Auswahlen und
-  übersprungenen Zeilen jedes Imports ([#1046](https://github.com/spy4x/seed/issues/1046)) und der
-  geschenkte Tarif einer Gruppe ([#1437](https://github.com/spy4x/seed/issues/1437)).
+  übersprungenen Zeilen jedes Imports ([#1046](https://github.com/spy4x/seed/issues/1046)).
 - **Kein Gruppenexport mit einem API-Token.** Ein Skript kann eine Gruppe noch nicht für sein
   eigenes Backup herunterladen ([#1426](https://github.com/spy4x/seed/issues/1426)).
 - **Ein Operator kann kein fremdes Konto löschen.** Das Admin-Panel löscht nur Gäste. Wer keinen

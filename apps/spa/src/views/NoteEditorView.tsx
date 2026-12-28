@@ -1,12 +1,12 @@
 import { signal, useSignal } from "@preact/signals"
-import { useEffect, useRef } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { useLocation } from "wouter-preact"
-import { canMutateNotes } from "@domain/groups"
-import { type NoteDialog, NoteEditorScreen } from "@ui/note-editor-screen.tsx"
-import { ATTACH_BUTTON_ID } from "@ui/record-attachments.tsx"
+import { canWrite } from "@domain/groups"
+import { type NoteDialog, NoteEditorScreen } from "@ui/notes/note-editor-screen.tsx"
+import { ATTACH_BUTTON_ID } from "@ui/shell/record-attachments.tsx"
 import { noteAttachmentsStore } from "../state/attachments.ts"
-import { moveTargetsOf } from "@ui/notes-screen.tsx"
-import { NOTE_PATHS } from "@ui/progressive.tsx"
+import { moveTargetsOf } from "@ui/notes/notes-screen.tsx"
+import { NOTE_PATHS } from "@ui/shell/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
 import { reviewChanges } from "./review-changes.ts"
 import { membersStore } from "../state/members.ts"
@@ -24,11 +24,12 @@ import { personName } from "./note-people.ts"
 import { movedToast } from "./note-toasts.ts"
 import { afterPalette, clickAfterPalette } from "./palette-attach.ts"
 import { copyNoteLink, duplicateNote, offeredNoteActions } from "./note-actions.ts"
+import { type PlanRefusalSources, useNoteCapRefusal, usePlanRefusals } from "./plan-refusals.ts"
 import type { NotePageActions } from "./shortcuts.ts"
 import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { useAppText } from "@ui/i18n.ts"
-import { messageText } from "@ui/message.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
+import { messageText } from "@ui/shell/message.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 /** The palette's commands of the open note page, those it offers now; `null` on any other page. */
@@ -45,20 +46,70 @@ function openDownload(url: string, type: string): void {
 }
 
 /**
+ * The `navigate` of a Duplicate, made as the copy starts: opening the copy asks about what was
+ * typed or attached since then, and not again about what "Leave" has just given up.
+ */
+function copyOpener(navigate: (to: string) => void): (to: string) => void {
+  const text = () => {
+    const edit = notesStore.editing.peek()
+    return JSON.stringify(edit && [edit.id, edit.title, edit.body, edit.tagIds])
+  }
+  const unsentIds = () =>
+    noteAttachmentsStore.rows.peek().filter((row) => row.status !== `ready`).map((row) => row.id)
+  const leftBehind = notesStore.unsaved.peek() ||
+    (filesOn() && noteAttachmentsStore.unsent.peek())
+  const textThen = text()
+  const unsentThen = new Set(unsentIds())
+  return (to) => {
+    if (leftBehind && text() === textThen && unsentIds().every((id) => unsentThen.has(id))) {
+      navigate(to)
+    } else leaveGuard.navigate(() => navigate(to))
+  }
+}
+
+/**
  * Wires the note page to the notes store: `/notes/new` (no `noteId`) creates a note in the
  * person's selected group, `/notes/:noteId` edits one of that group's notes. A note that is not in
  * the selected group is never opened by the link itself: a link must not change the selection. A
  * note in another of the person's groups names that group and offers "Switch to <group>", which
  * selects it through the group store's own command, and the note then opens. Any other note is
  * "not found", whether it does not exist or sits in a group the person is not in. Leaving with
- * unsaved text, or with a file not uploaded yet, asks first.
+ * unsaved text, or with a file not uploaded yet, asks first; so does the palette's Duplicate, before
+ * it copies the saved note.
+ *
+ * A plan whose file or storage cap is 0 gets no "Attach files" and no palette command to attach;
+ * files already on the note stay listed. One whose note cap is 0 gets no Duplicate. The create page
+ * of a group at its note cap says so before anything is typed. `planSources` is where that plan is
+ * read, which tests replace.
  */
-export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
+export function NoteEditorView(
+  { noteId = null, planSources }: { noteId?: string | null; planSources?: PlanRefusalSources },
+) {
   const [, navigate] = useLocation()
   const t = useAppText()
   const store = notesStore
-  const groupId = selectionStore.groupId.value
-  useEffect(() => {
+  const selected = selectionStore.groupId.value
+  const unsent = filesOn() && noteAttachmentsStore.unsent.value
+  const dirty = store.unsaved.value || unsent
+  // The newly created note mounts a fresh editor. Its uploads still belong to the original group.
+  const adopted = useRef(
+    unsent && noteId && noteId === noteAttachmentsStore.recordId.peek()
+      ? noteAttachmentsStore.groupId.peek()
+      : null,
+  )
+  const opened = useRef(adopted.current)
+  const groupId = (dirty || adopted.current) && opened.current ? opened.current : selected
+  const membership = groupsStore.groups.value.find((group) => group.id === groupId)
+  // A refused upload also empties the queue. Keep its explanation visible until the person leaves.
+  const showRefusal = !!membership &&
+    (noteAttachmentsStore.plan.value !== null || noteAttachmentsStore.refusals.value.length > 0)
+  useLayoutEffect(() => {
+    if (dirty || showRefusal || !adopted.current) return
+    if (adopted.current !== selected) navigate(NOTE_PATHS.list)
+    adopted.current = null
+  }, [dirty, showRefusal, selected])
+  useLayoutEffect(() => {
+    opened.current = groupId
     if (groupId) {
       void store.open(groupId, noteId)
       void tagsStore.open(groupId)
@@ -66,19 +117,19 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
       if (filesOn()) void noteAttachmentsStore.open(groupId, noteId)
     }
   }, [groupId, noteId])
+  const lostAccess = dirty && !!groupId && !membership
   // Files that waited for the network upload once it is back.
   useEffect(() => {
+    if (lostAccess) return
     const flush = () => void noteAttachmentsStore.flush()
     addEventListener("online", flush)
-    return () => removeEventListener("online", flush)
-  }, [])
-  // Files of a note created offline wait for its create: each change to the queue sends them once
-  // it has left. Watching the layer itself covers one that starts after the page.
-  useEffect(() => watchNotesQueue(() => void noteAttachmentsStore.flush()), [])
+    const stop = watchNotesQueue(flush)
+    return () => {
+      stop()
+      removeEventListener("online", flush)
+    }
+  }, [lostAccess])
 
-  const membership = groupId
-    ? groupsStore.groups.value.find((group) => group.id === groupId)
-    : undefined
   const creating = noteId === null
   const editing = store.editing.value
   const missing = store.missing.value
@@ -98,12 +149,12 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
   const saved = editing ? store.notes.value.find((note) => note.id === editing.id) : undefined
   const youId = sessionState.value.user?.id ?? null
   const members = membersStore.groupId.value === groupId ? membersStore.members.value : null
-  const canWrite = membership !== undefined && canMutateNotes(membership.role)
+  const writable = membership !== undefined && canWrite(membership.role)
   // With files off the editor draws no Attachments section: every upload would only fail.
   const attachments = filesOn() && noteAttachmentsStore.groupId.value === groupId
     ? noteAttachmentsStore
     : null
-  const moveTargets = membership && canMutateNotes(membership.role)
+  const moveTargets = membership && canWrite(membership.role)
     ? moveTargetsOf(groupsStore.groups.value, membership.id)
     : []
   // The palette opens the page menu's dialogs through the screen, once the palette has closed.
@@ -113,13 +164,19 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
   // The palette offers what the page offers: a reader of a note can only copy its link.
   const shownId = editing?.id ?? null
   const canMove = moveTargets.length > 0
+  const refused = usePlanRefusals(lostAccess ? null : groupId, planSources)
+  const canAttach = !refused.attachments
+  const newNote = !refused.notes
+  const full = useNoteCapRefusal(creating && writable ? groupId : null, undefined, planSources)
   useEffect(() => {
+    if (lostAccess) return
     noteEditorPageActions.value = offeredNoteActions({
-      canWrite,
+      canWrite: writable,
       noteOpen: shownId !== null && saved !== undefined,
       creating,
       canMove,
-      files: filesOn(),
+      files: filesOn() && canAttach,
+      newNote,
     }, {
       // Focus lands on the button too, so the person is there once the chooser closes.
       attach: () => clickAfterPalette(document, document.getElementById(ATTACH_BUTTON_ID)),
@@ -130,17 +187,30 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
           toasts,
         }),
       duplicate: () =>
-        saved && void duplicateNote(t, saved, {
-          create: store.quickCreate,
-          newId: uuidV7,
-          navigate,
-          toasts,
-        }),
+        saved && leaveGuard.navigate(() =>
+          void duplicateNote(t, saved, {
+            create: store.quickCreate,
+            newId: uuidV7,
+            navigate: copyOpener(navigate),
+            toasts,
+          })
+        ),
       delete: () => openDialog(`delete`),
       move: () => openDialog(`move`),
     })
     return () => noteEditorPageActions.value = null
-  }, [canWrite, creating, canMove, shownId, saved, membership?.name, t])
+  }, [
+    lostAccess,
+    writable,
+    creating,
+    canMove,
+    canAttach,
+    newNote,
+    shownId,
+    saved,
+    membership?.name,
+    t,
+  ])
   // A route change focuses the loading page's heading, which the note's own heading then replaces,
   // leaving focus on the page body. Once the note shows, lost focus goes to its heading.
   const wasLoading = useRef(loading)
@@ -153,17 +223,21 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
   return (
     <>
       <NoteEditorScreen
+        lostAccess={lostAccess}
         intro={groupId && (
-          <OfflineStatus
-            groupId={groupId}
-            groups={groupsStore.groups.value}
-            onResolved={() => void store.refresh().catch(() => {})}
-            onReview={(id) => reviewChanges(id, navigate)}
-          />
+          <>
+            <div role="status" class="empty:absolute">
+              {dirty && groupId !== selected && t.t(`NoteEditorView.groupChanged`)}
+            </div>
+            <OfflineStatus
+              groupId={groupId}
+              groups={groupsStore.groups.value}
+              onResolved={() => void store.refresh().catch(() => {})}
+              onReview={(id) => reviewChanges(id, navigate)}
+            />
+          </>
         )}
-        group={membership
-          ? { id: membership.id, name: membership.name, canWrite: canMutateNotes(membership.role) }
-          : null}
+        group={membership ? { id: membership.id, name: membership.name, canWrite: writable } : null}
         loading={loading}
         notFound={missing || (!creating && editing === null && listError !== null)}
         elsewhere={missing && elsewhereGroup ? { name: elsewhereGroup.name } : null}
@@ -193,7 +267,7 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
           usage: attachments.usage.value,
           refusals: attachments.refusals.value,
           plan: attachments.plan.value,
-          announcement: attachments.announcement.value,
+          canAttach,
           onAdd: attachments.add,
           onCancel: attachments.cancel,
           onRetry: (id) => void attachments.retry(id),
@@ -216,6 +290,7 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
           else store.draft.value = next
         }}
         errors={{ title: errors.title, form: errors.form ?? listError, plan: errors.plan }}
+        full={full}
         saving={creating ? store.creating.value : store.saving.value}
         onSave={async () => {
           if (creating) {
@@ -227,7 +302,12 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
               body: t.t(`NoteEditorView.created`, { title: isolate(note.title) }),
               dataE2E: "note-created",
             })
-            navigate(NOTE_PATHS.note(note.id))
+            if (
+              selectionStore.groupId.peek() === groupId ||
+              (filesOn() && noteAttachmentsStore.unsent.peek())
+            ) {
+              return navigate(NOTE_PATHS.note(note.id))
+            }
           } else if (editing) {
             const title = editing.title.trim()
             if (!await store.save()) return
@@ -236,10 +316,10 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
               body: t.t(`NoteEditorView.saved`, { title: isolate(title) }),
               dataE2E: "note-saved",
             })
-            const toList = () => navigate(NOTE_PATHS.list)
-            if (filesOn() && noteAttachmentsStore.unsent.peek()) leaveGuard.navigate(toList)
-            else toList()
-          }
+          } else return
+          const toList = () => navigate(NOTE_PATHS.list)
+          if (filesOn() && noteAttachmentsStore.unsent.peek()) leaveGuard.navigate(toList)
+          else toList()
         }}
         onReloadLatest={() => void store.reloadLatest()}
         deleting={store.deleting.value !== null}
@@ -263,14 +343,32 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
         navigate={navigate}
       />
       <UnsavedGuard
-        when={store.unsaved.value || (filesOn() && noteAttachmentsStore.unsent.value)}
+        when={dirty}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
         leaveGuard={leaveGuard}
         labels={{
           message: t.t(`NoteEditorView.unsaved`),
         }}
-        onDiscard={() => creating && store.discardDraft()}
+        onDiscard={() => {
+          if (lostAccess || groupId !== selectionStore.groupId.peek()) {
+            if (filesOn()) {
+              for (const row of noteAttachmentsStore.rows.peek()) {
+                noteAttachmentsStore.cancel(row.id)
+              }
+            }
+            store.reset()
+            return
+          }
+          if (creating) store.discardDraft()
+          else if (
+            groupId && store.groupId.peek() === groupId && store.editing.peek()?.id === noteId
+          ) {
+            void store.open(groupId, null)
+            // A second prompt can cancel sign-out and leave this page mounted.
+            void store.open(groupId, noteId)
+          }
+        }}
       />
     </>
   )

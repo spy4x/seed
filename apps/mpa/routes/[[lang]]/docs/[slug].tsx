@@ -10,7 +10,7 @@ import { DOCS_NAV_LABELS, DocsNav } from "@spy4x/preact-ui/docs-nav"
 import { OnThisPage } from "@spy4x/preact-ui/on-this-page"
 import { PREV_NEXT_LABELS, PrevNext } from "@spy4x/preact-ui/prev-next"
 import { Prose, PROSE_LABELS } from "@spy4x/preact-ui/prose"
-import { apiDocsOn } from "@ui/progressive.tsx"
+import { apiDocsOn } from "@ui/shell/progressive.tsx"
 import CodeCopy from "../../../islands/code-copy.tsx"
 import { REPOSITORY_URL } from "../../../brand.ts"
 import { CHANGELOG_FORMAT } from "../../../changelog.ts"
@@ -19,11 +19,13 @@ import {
   DOCS_PATH,
   docsNavGroups,
   PUBLISHED_GUIDES,
+  PUBLISHED_IMAGES,
   readDoc,
   type SiteDoc,
 } from "../../../docs-site.ts"
 import { DEFAULT_LANGUAGE, localePath, pathLanguage } from "../../../languages.ts"
 import { PERSON_JSON_LD, SITE_NAME, SiteFrame } from "../../../site.tsx"
+import { SVG_POLICY } from "../../../seed-post-files.ts"
 import { SiteLanguage, useSite } from "../../../use-site.tsx"
 import { define, type State } from "../../../utils.ts"
 
@@ -42,13 +44,29 @@ export const DOC_NOT_FOUND = {
 }
 
 /**
+ * An SVG opened at its own address on this origin could run script: its policy lets it draw its
+ * inline styles and nothing else (`seed-post-files.ts`). The pictures change with a deploy.
+ */
+const IMAGE_HEADERS = {
+  "content-type": `image/svg+xml`,
+  "content-security-policy": SVG_POLICY,
+  "cache-control": `public, max-age=3600`,
+}
+
+/**
  * `/docs/<slug>`: one published guide of `docs/`, its links pointed at the website
- * (`rewriteDocLinks`). `/docs/<slug>.md` answers the guide's file as it is, in Markdown, at every
- * language's address. Any other name, an internal doc included, answers 404.
+ * (`rewriteDocLinks`), or one picture they draw (`PUBLISHED_IMAGES`, such as `architecture.svg`).
+ * `/docs/<slug>.md` answers the guide's file as it is, in Markdown, at every language's address.
+ * Any other name, an internal doc included, answers 404. The pictures share this route because a
+ * route of their own at `/docs/:file` would rank before this one and answer every guide with 404.
  */
 export const handler = define.handlers({
   GET(ctx) {
     const slug = ctx.params.slug ?? ``
+    const image = PUBLISHED_IMAGES.get(slug)
+    if (image !== undefined) {
+      return new Response(image, { headers: IMAGE_HEADERS })
+    }
     if (slug.endsWith(`.md`)) {
       const guide = PUBLISHED_GUIDES.find((guide) => `${guide.slug}.md` === slug)
       return guide
@@ -163,7 +181,8 @@ function DocPage({ doc }: { doc: SiteDoc }): JSX.Element {
         <DocsNav
           groups={docsNavGroups(href)}
           current={current}
-          labels={DOCS_NAV_LABELS}
+          // The heading above names this guide; a long title here broke into two cramped lines.
+          labels={{ ...DOCS_NAV_LABELS, summary: () => `All guides` }}
           class="lg:col-start-1 lg:row-span-4 lg:row-start-1"
         />
         {sections.length > 0 && (

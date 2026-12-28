@@ -187,8 +187,7 @@ cubre el resto.
 
 - **A la exportación le faltan detalles menores.** El mapeo de columnas, las opciones, las
   elecciones y las filas omitidas de cada importación
-  ([#1046](https://github.com/spy4x/seed/issues/1046)), y el plan regalado de un grupo
-  ([#1437](https://github.com/spy4x/seed/issues/1437)).
+  ([#1046](https://github.com/spy4x/seed/issues/1046)).
 - **No se exporta un grupo con un token de API.** Un script aún no puede descargar un grupo para su
   propia copia ([#1426](https://github.com/spy4x/seed/issues/1426)).
 - **Un operador no puede eliminar la cuenta de nadie.** El panel de administración solo borra

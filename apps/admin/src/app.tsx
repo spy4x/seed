@@ -1,7 +1,7 @@
 import "./app.css"
 import type { JSX } from "preact"
 import { useEffect, useMemo, useState } from "preact/hooks"
-import { signal } from "@preact/signals"
+import { computed, signal } from "@preact/signals"
 import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
 import { Toastr } from "@spy4x/preact-ui/toastr"
 import { createLeaveGuard } from "@spy4x/preact-ui/unsaved-guard"
@@ -16,13 +16,14 @@ import {
   adminPageTitle,
   AdminShell,
   AdminSignInScreen,
-} from "@ui/admin-frame.tsx"
-import { NotFoundScreen } from "@ui/not-found-screen.tsx"
-import { pageTitle } from "@ui/brand.ts"
+} from "@ui/admin/frame.tsx"
+import { NotFoundScreen } from "@ui/shell/not-found-screen.tsx"
+import { pageTitle } from "@ui/shell/brand.ts"
 import {
   type AdminStore,
   type DemoAdminCredentials,
   hasAdminAccess,
+  isDemoAdmin,
   operatorName,
   readDemoAdmin,
   readOperatorEmail,
@@ -49,8 +50,8 @@ import {
   type AdminSearchChoice,
   AdminSearchPalette,
   type AdminSearchPaletteProps,
-} from "@ui/admin-palette.tsx"
-import { adminPaletteCommands } from "@ui/admin-palette-commands.ts"
+} from "@ui/admin/palette.tsx"
+import { adminPaletteCommands } from "@ui/admin/palette-commands.ts"
 import { guardNavigate } from "@platform/leave.ts"
 import {
   type createSingleKeysSetting,
@@ -144,13 +145,12 @@ function Operator(
   // Until the list is read, every module's pages answer, so a link to one never bounces.
   const routed = moduleIds === null ? allModules : modules
   const { parser } = useRouter()
-  const found = routed.some((module) =>
-    module.routes.some((route) => matchRoute(parser, route.path, path)[0])
-  )
+  const found = routed.flatMap((module) => module.routes)
+    .find((route) => matchRoute(parser, route.path, path)[0])
   const title = !user || !hasAdminAccess(user)
     ? pageTitle(tag)
     : found
-    ? adminPageTitle(navItems, path, tag)
+    ? adminPageTitle(navItems, path, tag, found.title && t.t(found.title))
     : pageTitle(t.t(`AdminNotFound.title`), tag)
   useRouteAnnouncer({ path, title, keepPageFocus: true })
   // A new page starts at its top; the router keeps the old page's scroll, so a person opened from
@@ -189,21 +189,21 @@ function Operator(
   const numberLocale = own.format.value.locale
   useEffect(() => languages.setNumberLocale(numberLocale), [numberLocale])
   // The operator's address, the account cell's name when they have none.
-  const [email, setEmail] = useState<string | null>(null)
+  const address = useMemo(() => signal<string | null>(null), [user?.id])
+  const email = address.value
   useEffect(() => {
-    setEmail(null)
     if (!user) return
-    let current = true
-    void readOperatorEmail(store.request).then((address) => current && setEmail(address))
-    return () => {
-      current = false
-    }
-  }, [user?.id])
+    void readOperatorEmail(store.request).then((email) => {
+      address.value = email
+    })
+  }, [address])
 
   // The public demo's admin account, shown on the sign-in page; read once.
-  const [demoAdmin, setDemoAdmin] = useState<DemoAdminCredentials | null>(null)
+  const demoAdmin = useMemo(() => signal<DemoAdminCredentials | null | undefined>(undefined), [])
   useEffect(() => {
-    void readDemoAdmin(store.request).then(setDemoAdmin)
+    void readDemoAdmin(store.request).then((admin) => {
+      demoAdmin.value = admin
+    })
   }, [])
 
   // One context per signed-in session, so a module's state starts empty for the next one.
@@ -214,6 +214,7 @@ function Operator(
         signedOut: () => store.signedOut(),
         toasts,
         operator: user,
+        demoAdmin: computed(() => isDemoAdmin(demoAdmin.value, address.value)),
         navigate: leave,
         leaveGuard,
         // An optional module adds no person tabs, so the context need not wait for the list.
@@ -273,7 +274,7 @@ function Operator(
           error={session.error}
           onSignIn={store.signIn}
           onOneTimeCode={store.oneTimeCode}
-          demoAdmin={demoAdmin}
+          demoAdmin={demoAdmin.value ?? null}
         />
       </AdminFrame>
     )

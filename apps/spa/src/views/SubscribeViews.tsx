@@ -10,8 +10,8 @@ import {
   SubscribeForm,
   SubscriptionConfirmScreen,
   UnsubscribeScreen,
-} from "@ui/subscribe-screen.tsx"
-import { useSiteText } from "@ui/site-text.ts"
+} from "@ui/newsletter/subscribe-screen.tsx"
+import { useSiteText } from "@ui/newsletter/site-text.ts"
 import { Turnstile } from "@spy4x/preact-ui/turnstile"
 import { BOT_CHECK_ACTIONS } from "@domain/identity"
 import { botCheckProps, refuseBotCheck } from "../state/bot-check.ts"

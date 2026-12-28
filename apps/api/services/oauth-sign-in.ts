@@ -98,6 +98,7 @@ import {
 import { safeRedirectPath } from "@spy4x/net/redirect-path"
 import type { AppDbBase } from "./db-base.ts"
 import type { AppAuthState, SignedIn } from "./sign-in.ts"
+import type { StartInGroup } from "./sign-up-gate.ts"
 import type { GuestKeeper, KeptGuest } from "./guest-sign-in.ts"
 import {
   notingFoundKeys,
@@ -113,6 +114,12 @@ export { UnlinkOutcome }
 
 /** How long a started flow and its cookie live: the package's default, in seconds. */
 const FLOW_SECONDS = 600
+
+/**
+ * The longest state cookie, in its percent-encoded characters: a browser takes 4,096 for the name
+ * and the value, and silently drops a longer cookie. A `next` that does not fit is left out.
+ */
+const STATE_COOKIE_CHARS = 3_800
 
 /** The cookies below go only to the auth routes. */
 const COOKIE_PATH = "/api/auth"
@@ -205,33 +212,30 @@ export interface OAuthInternals {
    */
   secondFactorFor(c: Context): (user: AuthUser) => Promise<SecondFactorStatus>
   /** The second factor at a confirmed sign-up: none for a new user, the user's own otherwise. */
-  secondFactorAtSignUp(user: AuthUser): Promise<SecondFactorStatus>
+  secondFactorAtSignUp(tx: AppDbBase, user: AuthUser): Promise<SecondFactorStatus>
   /** The profile of a user who waits to be deleted with two-factor on, else `null`. */
   waitingForCode(userId: number): Promise<User | null>
   /** Whether `error` means "this user may not sign in" rather than a fault. */
   isRefusal(error: unknown): boolean
-  /** Accepts `invitation` for the new account inside `tx`, or throws `SignUpClosedError`. */
-  joinInvitedGroup(
-    tx: AppDbBase,
-    invitation: string | null | undefined,
-    userId: number,
-  ): Promise<void>
+  /** Puts a new account in its first group, or throws `SignUpClosedError` (`sign-up-gate.ts`). */
+  startInGroup: StartInGroup
   /** A guest's provider link keeps the account, or, when that provider account is taken, offers to switch. */
   guests?: GuestKeeper
 }
 
 /**
  * How a provider's callback ended. `app` is the app's PKCE challenge when the flow started in the
- * Android app (the route hands the cookies to the app), else `null`.
+ * Android app (the route hands the cookies to the app), else `null`. `next` is the page the flow was
+ * started for, checked again.
  */
 export type OAuthCallbackResult =
   & (
     /** Signed in: the session cookie is set. */
     | { kind: "signed-in"; signedIn: SignedIn; next: string | null }
     /** Nobody has this provider account: the sign-up cookie is set and the page asks. */
-    | { kind: "confirm" }
+    | { kind: "confirm"; next: string | null }
     /** Nothing to continue with: `notice` says why, `linking` whether it started on the profile. */
-    | { kind: "notice"; notice: OAuthNotice; linking: boolean }
+    | { kind: "notice"; notice: OAuthNotice; linking: boolean; next: string | null }
   )
   & { app: string | null }
 
@@ -266,7 +270,11 @@ export interface OAuthOperations {
    * clears the sign-up cookie. `null` when nothing waits, or the token is used or expired. The
    * session the browser had before (`current`) ends: the device is the new account's now. Where
    * sign-up is by invitation, `invitation` must admit the provider's verified address, else it
-   * throws `SignUpClosedError` and nothing is created; the held profile is spent either way.
+   * throws `SignUpClosedError` and nothing is created; the held profile is spent either way. On an
+   * open server whose free plan allows nothing, the new account accepts it in place of a first
+   * group of its own; one refused there still gets the account and that first group. A `referral`
+   * code records the new first group as referred. `invitationAccepted` answers whether the new
+   * account joined the invitation's group.
    *
    * @param firstGroupId The id of the person's first group. Defaults to a new UUID.
    */
@@ -274,8 +282,9 @@ export interface OAuthOperations {
     c: Context,
     current: AppAuthState | null,
     invitation?: string | null,
+    referral?: string | null,
     firstGroupId?: string,
-  ): Promise<SignedIn | null>
+  ): Promise<SignedIn & { invitationAccepted: boolean } | null>
   /**
    * Answers "I already have an account": nothing was created, the cookie goes and the held
    * profile leaves the flow store, so a kept copy of the cookie confirms nothing either.
@@ -289,6 +298,8 @@ export interface OAuthOperations {
    * password started, and for one that is older.
    */
   proofUntil(state: AppAuthState): Promise<Date | null>
+  /** Only a recent passkey sign-in verifies the person without the authenticator or password. */
+  confirmedByPasskey(state: AppAuthState): Promise<boolean>
   /** Removes provider method `keyId` of the user, with its sessions, unless it is the last way in. */
   unlink(c: Context, state: AppAuthState, keyId: number): Promise<UnlinkOutcome>
 }
@@ -384,7 +395,7 @@ export function createOAuthOperations(
     secondFactorAtSignUp: own.secondFactorAtSignUp,
     deviceOf: own.deviceOf,
     auditRow: own.auditRow,
-    joinInvitedGroup: own.joinInvitedGroup,
+    startInGroup: own.startInGroup,
     endReplaced: own.endReplaced,
     signInWith,
   })
@@ -423,6 +434,7 @@ export function createOAuthOperations(
       const kept: typeof stateCookieSchema.infer = { state }
       if (pageOrNull(next)) kept.next = pageOrNull(next)!
       if (app) kept.app = app
+      if (encodeURIComponent(JSON.stringify(kept)).length > STATE_COOKIE_CHARS) delete kept.next
       setCookie(c, stateCookie(id), JSON.stringify(kept), {
         ...cookieOptions,
         maxAge: FLOW_SECONDS,
@@ -439,10 +451,13 @@ export function createOAuthOperations(
       const kept = linking ? null : readJsonCookie(c, stateCookie(id), stateCookieSchema)
       deleteCookie(c, linking ? connectCookie(id) : stateCookie(id), cookieOptions)
       const app = kept?.app ?? null
+      // Another tab's flow may have replaced the cookie: its page is not this one's.
+      const next = kept?.state === query.get("state") ? pageOrNull(kept?.next) : null
       const failed = (notice: OAuthNotice = "failed"): OAuthCallbackResult => ({
         kind: "notice",
         notice,
         linking,
+        next,
         app,
       })
       if (!enabled.has(id)) return failed()
@@ -462,7 +477,7 @@ export function createOAuthOperations(
             const { key, outcome } = await signInWith(id, {
               store: reportingTakenClaims(notingFoundKeys(tx.authStore, found), taken),
               sessions: own.sessionsOver(tx.sessionStore),
-              secondFactorFor: own.secondFactorAtSignUp,
+              secondFactorFor: (user) => own.secondFactorAtSignUp(tx, user),
             }).handleConnectCallback({
               query,
               browserState: connect.state,
@@ -499,9 +514,9 @@ export function createOAuthOperations(
         if (typeof added === "object") {
           // The guest's sessions ended with the keep: this browser goes on with the new one.
           await own.cookie.set(c, added.session, added.cookieValue)
-          return { kind: "notice", notice: "kept", linking, app }
+          return { kind: "notice", notice: "kept", linking, next, app }
         }
-        return { kind: "notice", notice: added ? "linked" : "link-exists", linking, app }
+        return { kind: "notice", notice: added ? "linked" : "link-exists", linking, next, app }
       }
 
       let held = ""
@@ -523,14 +538,14 @@ export function createOAuthOperations(
 
       if (result.outcome === OAuthOutcome.PendingSignUp) {
         await pending.hold(c, id, held, result)
-        return { kind: "confirm", app }
+        return { kind: "confirm", next, app }
       }
 
       const signedIn = await finishSignIn(c, result)
       // The cookie now names the new session; the one this browser had would only linger. A flow
       // the app started leaves the phone browser's own session alone: the cookie goes to the app.
       if (current && !app) await db.begin((tx) => own.endReplaced(tx, current, signedIn.session))
-      return { kind: "signed-in", signedIn, next: pageOrNull(kept?.next), app }
+      return { kind: "signed-in", signedIn, next, app }
     },
 
     pendingSignUp: pending.pendingSignUp,
@@ -538,6 +553,7 @@ export function createOAuthOperations(
     cancelSignUp: pending.cancelSignUp,
     methods: accountMethods.methods,
     proofUntil: accountMethods.proofUntil,
+    confirmedByPasskey: accountMethods.confirmedByPasskey,
     unlink: accountMethods.unlink,
   }
 }

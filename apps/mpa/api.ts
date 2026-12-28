@@ -2,7 +2,8 @@ import { isRecord } from "@spy4x/platform/universal/is-record"
 
 /**
  * The browser's request headers the API needs: the two headers the API's cross-site guard checks,
- * and what its rate limits record. The MPA has no session, so no cookie passes either way. All pass
+ * and what its rate limits record, such as the visitor's address, which Cloudflare's proxy names in
+ * a header of its own. The MPA has no session, so no cookie passes either way. All pass
  * on unchanged, except an `Origin` equal to the MPA's own when the MPA has its own domain (see
  * `createApi`). The MPA never adds `Origin` or `Sec-Fetch-Site` itself, so it cannot vouch for a
  * post the browser did not make.
@@ -13,6 +14,7 @@ const FORWARDED_HEADERS = [
   "user-agent",
   "x-forwarded-for",
   "x-real-ip",
+  "cf-connecting-ip",
 ] as const
 
 /** An API answer: its status and its parsed JSON body (`null` when it has none). */
@@ -104,7 +106,9 @@ export function createApi(
     if (!headers.has("x-real-ip") && remoteAddress) headers.set("x-real-ip", remoteAddress)
     if (json !== undefined) headers.set("content-type", "application/json")
     const abort = new AbortController()
-    const timer = setTimeout(() => abort.abort(), timeoutMs)
+    // An optional signup must not hold up every public page for the full API timeout.
+    const budget = path === "/api/subscribers/ticket" ? Math.min(timeoutMs, 300) : timeoutMs
+    const timer = setTimeout(() => abort.abort(), budget)
     try {
       const response = await fetch(new URL(path, apiUrl), {
         method,

@@ -44,6 +44,9 @@ const ERROR_DEFINITIONS: Record<BillingFeatureErrorCode, ErrorDefinition> = {
   BILLING_DISABLED: { status: 404, message: "Billing is off" },
   GIFTED_PLAN: { status: 409, message: "The group has its plan as a gift" },
   GROUP_NOT_FOUND: { status: 404, message: "Group not found" },
+  PLAN_OWNED: { status: 409, message: "The group owns its plan" },
+  PRODUCT_NOT_ON_SALE: { status: 409, message: "The product is not on sale now" },
+  SINGLE_PURCHASE: { status: 400, message: "A plan is bought once, one at a time" },
   IDEMPOTENCY_IN_PROGRESS: {
     status: 409,
     message: "The first request with this idempotency key is still running",
@@ -59,6 +62,8 @@ const ERROR_DEFINITIONS: Record<BillingFeatureErrorCode, ErrorDefinition> = {
   VIEW_ONLY: { status: 403, message: VIEW_ONLY_MESSAGE },
   NO_SUBSCRIPTION: { status: 409, message: "The group has no subscription to manage" },
   PERIOD_NOT_OFFERED: { status: 400, message: "The plan is not sold for that billing period" },
+  PERSONAL_PLAN_EXISTS: { status: 409, message: "You already have a personal plan" },
+  PERSONAL_PLAN_MISSING: { status: 409, message: "You have no personal plan to manage" },
   PROVIDER_ERROR: { status: 502, message: "The payment provider did not answer; try again" },
   REQUEST_ORIGIN_INVALID: { status: 403, message: "Request origin is invalid" },
   ROLE_INSUFFICIENT: { status: 403, message: "Only the owner can manage the group's billing" },

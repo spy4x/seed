@@ -45,8 +45,8 @@ function fakeRequest(answer: Answer = () => undefined) {
 it("reads the token page with the state and page in the query", async () => {
   const { request, calls } = fakeRequest()
   const state = createApiTokensState(request, createToastStore())
-  await state.loadList({ state: "revoked", page: 2 })
-  await state.loadList({ state: null, page: 1 })
+  await state.loadList({ kind: null, state: "revoked", page: 2 })
+  await state.loadList({ kind: null, state: null, page: 1 })
   expect(calls).toEqual([
     `GET /api/admin/api-tokens?state=revoked&page=2`,
     `GET /api/admin/api-tokens`,
@@ -72,7 +72,7 @@ it("revokes the confirmed token, says so, and reads again the lists that showed 
   const { request, calls } = fakeRequest()
   const toasts = createToastStore()
   const state = createApiTokensState(request, toasts)
-  await state.loadList({ state: null, page: 1 })
+  await state.loadList({ kind: null, state: null, page: 1 })
   await state.loadTokens(42)
   calls.length = 0
 

@@ -19,8 +19,8 @@ import {
 
 /**
  * Adds the client's address (`ip=…`, read as the per-IP rate limits read it) to each line the
- * request log writes, so abuse can be traced to a network. The log keeps its retention. A forged
- * `X-Real-IP` from a peer that is not the proxy still shows on its line: the request is refused
+ * request log writes, so abuse can be traced to a network. The log keeps its retention. An
+ * address named by a peer that is not the proxy still shows on its line: the request is refused
  * (403) after the log has started it.
  */
 function withClientIp(write: (...data: unknown[]) => void): (...data: unknown[]) => void {
@@ -67,8 +67,8 @@ const dropClientRequestId: MiddlewareHandler = async (c, next) => {
  *
  * The security headers go first, so no middleware can answer in front of them: they are on a
  * route's answer, on the refusal of the page-user check, on the 404 of an unknown address and on
- * the 500 of an error. The API answers JSON and no page, so the policy is the library's strictest,
- * with nothing added (docs/security-headers.md).
+ * the 500 of an error. The API answers JSON, so the policy is the library's strictest, with
+ * nothing added; its one page, `/authorize`, brings its own (docs/security-headers.md).
  *
  * The 404 of an unknown address and the answer to an error no route handled use the API's one
  * error body too (docs/api-errors.md), and so does every refusal of a shared library's middleware

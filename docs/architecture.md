@@ -10,6 +10,8 @@ You need:
 
 ![Seed's apps, services and libraries](architecture.svg)
 
+[Open the diagram at full size](architecture.svg).
+
 ## The apps
 
 | App           | What it is                                                                         |
@@ -41,10 +43,16 @@ write is versioned and idempotent ([ADR 002](decisions/002-realtime-transport-an
 | Valkey   | Rate limits, passkey and sign-in-provider flows, the operation budget, the API cache |
 | Garage   | Uploaded files, an S3 store, with the `files` profile                                |
 
-A migration that drops a table or a column ships only once no deployed code reads it, so the code
-that stopped reading it deployed first: the migration runs while the previous API still serves, and
-a rollback past it does not bring the data back. One that rewrites rows is idempotent and safe to
-rerun during a rollout.
+A migration that drops a table or column ships only after the code that stopped reading it.
+Deploy checks staged files against migration history while the old API serves. It names missing
+files and stops before switching. A first install skips this check. After the switch the old API
+and worker stop, then the migration service checks again under lock before applying pending SQL.
+Rewriting rows must be idempotent. Rolling back code never restores dropped data.
+
+To target older code, restore the application and its migration files on a branch that retains
+the current deploy and migration tools. Review compatibility with the live schema before using
+`--allow-missing-migrations` for one deploy. Edited and renamed migrations still fail.
+See `docs/deploy-updates.md`, “Roll back”.
 
 ## The libraries
 
@@ -101,10 +109,12 @@ and the worker drops subscriber jobs.
   password sign-up, the sign-in code and forgot password) carries a honeypot field. A post with
   the field missing or filled gets the usual 400 and no mail. **A new form of that kind needs it
   too**: `honeypotSchema` (`@domain/identity`) in its route's schema, and `honeypotField()`
-  (`@spy4x/preact-ui/honeypot`) in its form, read with `libs/ui/honeypot.tsx` in the SPA.
+  (`@spy4x/preact-ui/honeypot`) in its form, read with `libs/ui/shell/honeypot.tsx` in the SPA.
 - **Form tickets.** The newsletter forms also post a `ticket`: the MPA asks
-  `GET /api/subscribers/ticket` for one on each page view, and the SPA when its form opens. The
-  ticket is signed with a key derived from `SUBSCRIBERS_SECRET` and lasts a day. The API mails
+  `GET /api/subscribers/ticket` for one on each HTML page view while subscriptions are on.
+  The SPA asks when its form opens. If the MPA gets no ticket within 300 ms, it hides signup
+  and pauses ticket requests for five seconds. The MPA never caches or reuses a ticket response.
+  The ticket is signed with a key derived from `SUBSCRIBERS_SECRET` and lasts a day. The API mails
   only for a ticket at least two seconds old, so a script that posts without opening the form
   gets a 202 and no mail.
 - **Cleanup.** The nightly cleanup removes requests older than a day.
@@ -113,7 +123,11 @@ and the worker drops subscriber jobs.
 blocks }`. Each block is a `heading`, a `paragraph`, a `list`, a `button` or an `image`
 (`{ src, alt, href }`: a picture linked to `href`; `src` is an `https:` or `http:` address in plain
 ASCII, or the send stops with an error). Rerunning the same
-`id` mails only who has not got it. In development the mail lands in `dev_mail`, without the
+`id` mails only who has not got it, and skips an address the mail server refused for good. Apply
+the `subscriber_send_recipients` and `subscriber_send_failures` migrations before
+starting the upgraded worker or API. The send log reads marks from those tables and from
+`subscriber_sends.recipients` for issues already in progress.
+In development the mail lands in `dev_mail`, without the
 `List-Unsubscribe` header.
 
 ## Operation budget
@@ -140,8 +154,7 @@ processes.
 | `GUEST_OPERATION_QUERIES_PER_MINUTE`  | 300     |
 
 - **Guests by address.** A guest account costs a click, so more guest accounts give no more
-  writes. The address is read as the guest-start limit reads it (`signUpClient`). Behind
-  Cloudflare's proxy, every guest through one Cloudflare edge shares one budget.
+  writes. The address is read as the guest-start limit reads it (`signUpClient`).
 - **The refusal.** A call past the budget gets `rate_limited` (429), "Too many requests. Wait a
   minute", and its handler does not run. A refused REST write also carries `Retry-After`. The SPA's
   offline queue keeps the write and sends it again later.

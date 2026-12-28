@@ -189,6 +189,41 @@ Deno.test(`an item keeps its colours, sizes and sold-out sizes, with one audit r
   })
 })
 
+Deno.test(`photo edits keep omitted fields and clear only explicit values`, async () => {
+  await withSchema(async (sql) => {
+    const catalog = new PostgresCatalog(sql)
+    const actor = await operator(sql)
+    const { fields, red, blue } = jacket()
+    const item = await catalog.createItem(uuidV7(), fields, actor)
+    const id = uuidV7()
+    const { photo } = (await catalog.addPhoto(item.id, id, original(id), actor))!
+    const initial = { alt: { en: `Front` }, colourId: red }
+    expect(await catalog.updatePhoto(item.id, id, initial, actor)).toEqual({ ...photo, ...initial })
+
+    const alt = { en: `Back`, vi: `Mặt sau` }
+    const edited = await catalog.updatePhoto(item.id, id, { alt }, actor).catch((error) => error)
+    expect(edited).toEqual({ ...photo, alt, colourId: red })
+    const latest = { ...photo, alt, colourId: blue }
+    expect(await catalog.updatePhoto(item.id, id, { colourId: blue }, actor)).toEqual(latest)
+    expect(await catalog.updatePhoto(item.id, id, {}, actor)).toEqual(latest)
+
+    const other = await catalog.createItem(uuidV7(), jacket({ slug: `other` }).fields, actor)
+    for (const colourId of [other.colours[0].id, uuidV7()]) {
+      const change = { alt: {}, colourId }
+      expect(await refusal(() => catalog.updatePhoto(item.id, id, change, actor))).toBe(
+        `INVALID_REQUEST`,
+      )
+      expect((await catalog.getItem(item.id))!.photos).toEqual([latest])
+    }
+
+    expect(await catalog.updatePhoto(item.id, id, { colourId: null }, actor)).toEqual({
+      ...photo,
+      alt,
+    })
+    expect(await catalog.updatePhoto(item.id, id, { alt: {} }, actor)).toEqual(photo)
+  })
+})
+
 Deno.test(`a save names the version it saw, and keeps only the sold-out sizes it was sent`, async () => {
   await withSchema(async (sql) => {
     const catalog = new PostgresCatalog(sql)
@@ -363,6 +398,30 @@ Deno.test(`a photo is ready for the admin once its narrowest width is stored, be
     })
     expect((await catalog.listItems())[0].coverId).toBe(photo)
     expect((await readPublicItem(sql, `zip-jacket`))!.photos).toEqual([])
+  })
+})
+
+Deno.test(`the admin catalog serves neither a thumbnail nor a full image for a profile picture`, async () => {
+  await withSchema(async (sql) => {
+    const files = {
+      put: () => Promise.resolve(),
+      delete: () => Promise.resolve(),
+      read: () => Promise.resolve(new Uint8Array([1])),
+    }
+    const settings = { currency: `USD`, languages: [`en`] }
+    const catalog = createAdminCatalog(sql, { settings, files })
+    const picture = uuidV7()
+    await sql`
+      INSERT INTO images (id, object_key, processed_at)
+      VALUES (${picture}, ${`pictures/${picture}`}, now())
+    `
+    await sql`
+      INSERT INTO image_variants (object_key, image_id, content_type, width, height)
+      VALUES (${`pictures/${picture}/480.webp`}, ${picture}, 'image/webp', 480, 480)
+    `
+
+    expect(await catalog.photoFile(picture, `thumbnail`)).toBeNull()
+    expect(await catalog.photoFile(picture, `full`)).toBeNull()
   })
 })
 

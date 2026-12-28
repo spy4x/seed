@@ -17,6 +17,7 @@ const ROOT = fromFileUrl(new URL("../", import.meta.url))
 const BUILD_FILES = [
   `deno.jsonc`,
   `deno.lock`,
+  `linked.txt`,
   `package.json`,
   `.woodpecker/ci-browser.yml`,
 ]
@@ -46,7 +47,7 @@ async function lighthousePaths(): Promise<string[]> {
 async function websiteFiles(files: string[]): Promise<string[]> {
   const roots = files.filter((file) =>
     [`apps/mpa/main.ts`, `apps/mpa/client.ts`, `apps/mpa/start.ts`].includes(file) ||
-    /^apps\/mpa\/lighthouse\/(blog-api|quick|quiet)\.ts$/.test(file) ||
+    /^apps\/mpa\/lighthouse\/(blog-api|measure|quick|quiet)\.ts$/.test(file) ||
     /^apps\/mpa\/(routes|islands)\/.*\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file)
   )
   expect(roots.length).toBeGreaterThan(10)
@@ -62,6 +63,7 @@ async function websiteFiles(files: string[]): Promise<string[]> {
     return modules.map(({ specifier }) => specifier)
       .filter((specifier) => specifier.startsWith(`file://${ROOT}`))
       .map((specifier) => fromFileUrl(specifier).slice(ROOT.length))
+      .filter((path) => !path.startsWith(`vendor/`))
   }))
   return [...new Set(graphs.flat())]
 }
@@ -93,7 +95,7 @@ Deno.test("every entry of the Lighthouse path list is the only match of a file t
 })
 
 Deno.test("every entry of the Lighthouse path list matches a tracked file", async () => {
-  const files = await tracked()
+  const files = [...await tracked(), `linked.txt`] // Only present on a linked pull request.
   const entries = await lighthousePaths()
   const dead = entries.filter((entry) => !files.some((file) => matches(entry, file)))
   expect(

@@ -312,7 +312,7 @@ to clients and never substitutes for authorization.
 #### `GroupAuthorizationPolicy`
 
 - `canRead(role: GroupRole): boolean`
-- `canMutateNotes(role: GroupRole): boolean`
+- `canWrite(role: GroupRole): boolean`
 - `canManageMember(actor: GroupRole, target: GroupRole, next?: GroupRole): boolean`
 - `assertPersonalInvariant(group: Group, operation: GroupOperation): void`
 - Errors: `GROUP_NOT_FOUND`, `ROLE_INSUFFICIENT`, `PERSONAL_GROUP_IMMUTABLE`, `LAST_OWNER`.

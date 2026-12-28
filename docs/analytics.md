@@ -2,7 +2,8 @@
 
 The public website (`apps/mpa`) can count visits and clicks in a self-hosted
 [Umami](https://umami.is). It is off until you turn it on. Umami sets no cookies and stores no
-personal data, and the tracker honours Do Not Track. The demo app (the SPA) counts nothing.
+personal data, and the tracker honours Do Not Track. The app (the SPA) sends four events of its
+own, and only when you set its own website id ([The app's events](#the-apps-events)).
 
 ## Turn it on
 
@@ -60,6 +61,7 @@ compare-source) -->
 | ------------------------- | ----------------------------- | ------------------------------------------------------------------------------------ |
 | `try-demo`                | `from`                        | A link to the demo's sign-up: header, hero, closing band, 404 page, footer           |
 | `sign-in`                 | `from`                        | The footer's link to the demo's sign-in                                              |
+| `sign-up`                 | `from`                        | "Create an account" in a closing band                                                |
 | `github`                  | `from`                        | A link into the GitHub repository that names no other event                          |
 | `read-code`               | `from`                        | A link to a part of the code or its docs ("Read the code", the deploy guide)         |
 | `hire-me`                 | `from`                        | A button or link to antonshubin.com's MVP page ("The full offer" on `/for-founders`) |
@@ -70,7 +72,7 @@ compare-source) -->
 | `outbound-link`           | `url`, `from`                 | Any other link to another site                                                       |
 | `internal-link`           | `to`, `from`                  | A link within the website that names no event (header, footer, cards, text links)    |
 | `pricing-plan`            | `planId`                      | A demo plan's "Try in the demo" form on `/pricing`                                   |
-| `newsletter-subscribe`    |                               | A newsletter form submitted (home page, footer, `/subscribe`)                        |
+| `newsletter-subscribe`    |                               | A newsletter form submitted (home page, footer, `/subscribe`). The bot check's second step is not counted again |
 | `newsletter-sent`         | `path`                        | The page that says the confirm mail is on its way                                    |
 | `newsletter-confirmed`    | `path`                        | The page after the confirm link worked                                               |
 | `newsletter-unsubscribed` | `path`                        | The page after an unsubscribe                                                        |
@@ -104,15 +106,17 @@ These exist in the Umami of seedsaas.com. A product built on Seed creates its ow
 | Funnel: any page (`/*`) → `try-demo`, 60 minutes        | Of all visitors, how many try the demo            |
 | Funnel: `/admin` → `admin-video-play` → `admin-video-ended`, 60 minutes | Of the visitors to `/admin`, how many start and finish the video |
 
-The demo's sign-up page is not a funnel step: the SPA loads no tracker, so Umami never sees it.
-`try-demo` is the last step the website can see.
+The demo's sign-up page is not a funnel step: the SPA loads no tracker script and sends no page
+views, so the website's Umami never sees the visit. `try-demo` is the last step the website can
+see. The app's own events are separate ([below](#the-apps-events)).
 
 ## Stats in the admin app
 
 The admin app's Stats page (`/stats`, `g t`) reads the website's numbers back from the same Umami,
 so the operator never has to open Umami for the everyday questions: where visits come from, which
-items people order or only look at, and which order button they press. It is on once the server
-has three settings, and says which are missing while it is not:
+items people order or only look at, and which order button they press. It also counts the app's
+steps from sign-up to upgrade. The website's numbers are on once the server has these settings,
+and the page says which are missing while they are not:
 
 ```
 UMAMI_API_URL=https://stats.example.com
@@ -124,6 +128,14 @@ MPA_UMAMI_WEBSITE_ID=<the website id, the same as above>
 `UMAMI_PUBLIC_URL` for the address visitors are sent to ([catalog.md](catalog.md)); the token is a
 secret, read by the API only and never sent to the browser. The page also names a refused token and
 an unknown website id.
+
+The app's steps need `SPA_UMAMI_WEBSITE_ID` ([The app's events](#the-apps-events)) in place of
+`MPA_UMAMI_WEBSITE_ID`, and each half works without the other.
+
+- **From sign-up to upgrade**: a card with how often `signed-up`, `first-note`, `invited-member`
+  and `upgraded` fired in the period, and each as a share of `signed-up`. These are event counts,
+  not the same people followed from step to step, so a share can pass 100%. With no sign-ups there
+  is no share. In the demo, while a setting is missing, the card shows sample numbers and says so.
 
 - **What it shows**: visits, order clicks and the order rate over 7, 30 or 90 days, each against
   the period before; visits per day for every source or one; visits and order clicks per source,
@@ -145,6 +157,52 @@ an unknown website id.
 - **Freshness**: the API keeps each answer for 5 minutes, one copy for every operator, and shows the
   last one with a warning while Umami does not answer. "Refresh numbers" reads past it.
 
+## The app's events
+
+The app (the SPA) sends four events, so a founder can see whether people who sign up reach a first
+useful action. `signed-up`, `first-note` and `invited-member` each fire once per person (see the
+known limit below); `upgraded` fires once per group checkout, so a person who upgrades two groups
+sends it twice. They are off until you turn them on, and they send nothing when the browser sends
+Do Not Track (`navigator.doNotTrack` is `1`), as the website's tracker does.
+
+1. In the same Umami, add a second website for the app and copy its id.
+2. Set `SPA_UMAMI_WEBSITE_ID=<the app's website id>` in the env file and deploy. The app posts to
+   `MPA_UMAMI_ORIGIN`, the website's Umami, so that value must be set too. With either one empty the
+   app sends nothing and makes no request. The content security policy then allows that origin in
+   `connect-src` ([security-headers.md](security-headers.md)). An address with a path works: only
+   its origin is used, as on the website.
+3. Update the privacy page (`apps/mpa/routes/[[lang]]/privacy.tsx`): it says the demo counts
+   nothing, which is no longer true once the app sends these events.
+4. To see them in the admin app, set `UMAMI_API_URL` and `UMAMI_API_TOKEN` too
+   ([Stats in the admin app](#stats-in-the-admin-app)). The token's user must be able to view the
+   app's website.
+
+| Event            | Fires                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `signed-up`      | A sign-up succeeds: a sign-in code that makes an account (or keeps a guest's), a password sign-up's code, a provider's "Create a new account", or a guest's account kept through a provider. Not a guest start, not a sign-in. |
+| `first-note`     | This tab reads the onboarding answer and the "note created" step (the welcome note does not count) is done now, and the tab's last answer for the same person had it open. |
+| `invited-member` | The same for the "member invited" step.                                                                 |
+| `upgraded`       | The Billing tab shows the "You're on Pro" toast after the checkout (`?checkout=done`). A reload does not send it again, because the query is gone. |
+
+Sent: the event's name, the host name, the browser's language and the address `/`. The address is
+always `/`, never the real one, because a real address can hold an invitation token or a group's id.
+Never sent: properties, the page's title, the referrer, the screen size, a name or an address.
+The app sets no cookie and stores nothing. A blocked or failed request is ignored.
+
+A guest sends neither onboarding event, because a guest may never sign up and the shares of
+`signed-up` would pass 100%. A guest who keeps the account with a sign-in code or a password
+sends `signed-up` then, and so does one who keeps it through Google or GitHub: the keep page
+(`/keep`) reads the server's notice `kept` on arrival and removes it from the address, so a reload
+sends nothing.
+
+Known limit: the two onboarding events compare the answers of one tab. Two tabs of the same person
+that both saw the step open each send the event once, so `first-note` and `invited-member` can count
+a person twice. A step that was already done when the tab first read it sends nothing, and so does
+a person who dismissed the checklist, because the app stops reading it.
+
+The admin Stats page shows each event's count and its share of `signed-up`
+([Stats in the admin app](#stats-in-the-admin-app)).
+
 ## Where the code is
 
 | What                                          | File                                     |
@@ -154,6 +212,9 @@ an unknown website id.
 | The two script tags                           | `apps/mpa/routes/_app.tsx`               |
 | Forms, pages shown, the video, unnamed links  | `apps/mpa/static/analytics.js`           |
 | The header search's events                    | `apps/mpa/islands/site-search.tsx`       |
+| The app's events: the sender                  | `apps/spa/src/analytics.ts`              |
+| The app's events: where they fire             | `apps/spa/src/state/auth.ts`, `apps/spa/src/state/auth-codes.ts`, `apps/spa/src/state/onboarding.ts`, `apps/spa/src/views/BillingViews.tsx`, `apps/spa/src/views/GuestViews.tsx` |
+| The app's policy origin                       | `apps/spa/csp-connect.sh`                |
 | The admin Stats page: reads and cache         | `apps/api/services/website-stats.ts`, `apps/api/routes/admin/stats.ts` |
-| The admin Stats page: the screen              | `libs/ui/admin-stats-screen.tsx`, `apps/admin/src/modules/stats/` |
+| The admin Stats page: the screen              | `libs/ui/admin/stats-screen.tsx`, `libs/ui/admin/stats-activation.tsx`, `apps/admin/src/modules/stats/` |
 | Tests                                         | `apps/mpa/config.test.ts`, `apps/mpa/app.test.ts`, `apps/mpa/site.test.ts`, `apps/mpa/islands/site-search.test.ts`, `e2e/mpa/analytics.mpa.ts` |

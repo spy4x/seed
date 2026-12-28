@@ -100,5 +100,34 @@ export function summarize(bundle: SignalsBundle): string {
       )
     }
   }
+  if (bundle.ops) {
+    const {
+      errors,
+      slowRequests,
+      failedPipelines,
+      firingAlertsNow,
+      unresolvedNow,
+      failingChecksNow,
+    } = bundle.ops
+    lines.push(``, `## Operations`, ``)
+    if (errors || slowRequests || failedPipelines) {
+      lines.push(`| Count | This period | Before |`, `| --- | --- | --- |`)
+      if (errors) lines.push(`| Error logs | ${errors.current.total} | ${errors.previous.total} |`)
+      if (slowRequests) {
+        lines.push(`| Requests over 1 s | ${slowRequests.current} | ${slowRequests.previous} |`)
+      }
+      if (failedPipelines) {
+        lines.push(
+          `| Failed pipelines (recent runs) | ${failedPipelines.current} | ${failedPipelines.previous} |`,
+        )
+      }
+      lines.push(``)
+    }
+    if (firingAlertsNow !== undefined) lines.push(`- Firing alerts now: ${firingAlertsNow}`)
+    if (unresolvedNow !== undefined) {
+      lines.push(`- Unresolved issues now (first page): ${unresolvedNow}`)
+    }
+    if (failingChecksNow !== undefined) lines.push(`- Failing checks now: ${failingChecksNow}`)
+  }
   return `${lines.join(`\n`)}\n`
 }

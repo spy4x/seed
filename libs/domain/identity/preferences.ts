@@ -51,6 +51,26 @@ export function intlLanguageTag(language: string): string {
 export const DEFAULT_LANGUAGE: Language = `en`
 
 /**
+ * The languages the public website serves, the main one first. A product whose website serves
+ * fewer cuts the list here, always keeping {@link DEFAULT_LANGUAGE}; the apps and the mails keep
+ * all of {@link LANGUAGES}.
+ */
+export const SITE_LANGUAGES: readonly Language[] = LANGUAGES
+
+/** True for a language the website serves, compared exactly: `PT-br` is not `pt-BR`. */
+export function isSiteLanguage(value: unknown): value is Language {
+  return typeof value === `string` && (SITE_LANGUAGES as readonly string[]).includes(value)
+}
+
+/** `language` when the website serves it, else the main language: for a link to the website. */
+export function siteLanguage(
+  language: Language,
+  served: readonly Language[] = SITE_LANGUAGES,
+): Language {
+  return served.includes(language) ? language : DEFAULT_LANGUAGE
+}
+
+/**
  * The public website's address of the page at `path` in `language`, as the website serves it:
  * `/blog/hello` in the main language, `/de/blog/hello` in German. Not for the home page, `/`; an
  * empty `path` gives the language's prefix alone.

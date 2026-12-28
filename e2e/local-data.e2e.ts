@@ -370,7 +370,7 @@ test.describe("what a device keeps", () => {
   async function queueAsEarlierVersion(page: Page, userId: number, entry: unknown): Promise<void> {
     await page.evaluate(async ({ name, entry }) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const opening = indexedDB.open(name, 1)
+        const opening = indexedDB.open(name)
         opening.onupgradeneeded = () =>
           opening.result.createObjectStore("entries", { keyPath: "seq", autoIncrement: true })
         opening.onsuccess = () => resolve(opening.result)
@@ -572,13 +572,13 @@ test.describe("what a device keeps", () => {
         ...editQueuedLastWeek(groupId, noteId),
         attempted: true,
         status: "conflict",
-        conflict: { reason: "version" },
+        conflict: { reason: "rejected", message: `Not allowed.`, server: null },
       })
       await gotoApp(page, "/profile/security", page.locator("[data-e2e=session-current]"))
 
       await askToSignOut(page)
-      await page.locator("[data-e2e=unsent-review]").press("Enter")
-
+      await expect(page.locator("[data-e2e=unsent-review]")).toBeFocused() // the dialog has opened
+      await page.keyboard.press("Enter")
       await expect(page).toHaveURL(/\/notes$/)
       await expect(page.locator("[data-e2e=offline-status] [aria-labelledby] h2")).toBeFocused()
     } finally {

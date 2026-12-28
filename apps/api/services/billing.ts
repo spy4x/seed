@@ -1,6 +1,6 @@
 import { processEnv } from "@spy4x/platform/server/process"
 import { readBillingSetup } from "@server/billing/setup.ts"
-import { postgresFakePayments } from "@server/billing/fake-payments.ts"
+import { postgresFakeFirstPayments, postgresFakePayments } from "@server/billing/fake-payments.ts"
 import { config } from "./config.ts"
 import { sql } from "./db.ts"
 
@@ -12,4 +12,5 @@ export const billingSetup = readBillingSetup(processEnv, config.isDev ? "dev" : 
   webhooks: true,
   // Only the development provider reads it: the admin's customer page then matches the seeded data.
   fakePayments: postgresFakePayments(sql),
+  fakeFirstPayments: postgresFakeFirstPayments(sql),
 })

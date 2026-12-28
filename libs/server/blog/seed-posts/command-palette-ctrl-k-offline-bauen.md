@@ -212,7 +212,7 @@ wartet in einer Warteschlange und geht raus, sobald die Verbindung wieder da ist
 ## Warum stehen alle Befehle in einer reinen Liste?
 
 Die ganze Registry ist
-[`libs/ui/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.ts).
+[`libs/ui/shell/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.ts).
 Sie ist eine reine Funktion: Der Zustand der App geht hinein (wer Sie sind, welche Gruppe, online
 oder nicht), eine Liste von Optionen kommt heraus. Kein Store, kein `fetch`, kein Router. Ein
 Befehl ist ein Eintrag:
@@ -253,7 +253,7 @@ Weil sie rein ist, lässt sie sich billig testen: kein Browser, nur Zustand hine
 heraus. Die Tests lesen sich wie die Liste der Funktionen, etwa „put Go to Notes first for notse
 and заметки“ und „keep each command the server must run listed offline, dimmed with why, and dim
 none online“. Sie stehen in
-[`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.test.ts).
+[`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/palette-commands.test.ts).
 
 Das Admin-Panel hat dieselbe Palette. Seine Befehle sind eine zweite Liste von 268 Zeilen, alles
 andere wird geteilt.
@@ -280,7 +280,7 @@ export interface PaletteRecord {
 
 Eine Quelle ist eine Überschrift plus eine Funktion, die die Datensätze zurückgibt, die das Gerät
 gerade hält
-([`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/search-palette.tsx)).
+([`search-palette.tsx`](https://github.com/spy4x/seed/blob/main/libs/ui/shell/search-palette.tsx)).
 Abgeglichen werden sie auf dem Gerät, vom selben Matcher wie die Befehle, sodass eine Rechnung die
 Nachsicht bei Tippfehlern und Layouts gratis bekommt, online oder nicht. Ein Haken: Die Funktion
 wird bei jedem Tastendruck aufgerufen, sie muss also aus dem Speicher antworten und sollte dieselben

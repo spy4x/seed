@@ -13,11 +13,12 @@ import { memoryLocation } from "wouter-preact/memory-location"
 import { type ApiToken, ApiTokenAccess, type ApiTokenCreateRequest } from "@domain/api-tokens"
 import { GroupRole } from "@domain/groups"
 import type { User } from "@domain/identity"
-import { API_TOKEN_OFFLINE } from "@ui/api-token-new-screen.tsx"
+import { API_TOKEN_OFFLINE } from "@ui/tokens/api-token-new-screen.tsx"
 import { createApiTokensStore } from "../state/api-tokens.ts"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { sessionState } from "../state/session.ts"
-import { ENGLISH } from "@ui/i18n-testing.ts"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
 import { ApiTokenNewView } from "./ApiTokenNewView.tsx"
 
 const window = new Window({ url: "http://app.localhost/tokens/new" })
@@ -71,8 +72,11 @@ const token: ApiToken = {
   lastUsedAt: null,
 }
 
-/** The page at `/tokens/new`, over a store whose fake API records each create it receives. */
-async function page() {
+/**
+ * The page at `/tokens/new`, over a store whose fake API records each create it receives. `draw`
+ * renders it: in `act`, which also runs the effects, unless a test must type before they run.
+ */
+async function page(draw: (render: () => void) => unknown = act) {
   groupsStore.groups.value = [{
     id: groupId,
     name: "Personal",
@@ -94,7 +98,7 @@ async function page() {
   const location = memoryLocation({ path: "/tokens/new", record: true })
   root = document.createElement("div")
   document.body.append(root)
-  await act(() =>
+  await draw(() =>
     render(
       <Router hook={location.hook}>
         <ApiTokenNewView store={store} />
@@ -130,6 +134,22 @@ async function submit(selector: string): Promise<void> {
 }
 
 describe("ApiTokenNewView", () => {
+  it(`asks before a shortcut or the palette leaves an unsaved API token`, async () => {
+    const { location } = await page()
+    await type(`[data-e2e=api-token-name]`, `Zapier`)
+    const leave = () => act(() => leaveGuard.navigate(() => location.navigate(`/profile`)))
+    await leave()
+    expect(location.history).toEqual([`/tokens/new`])
+
+    await act(() => find(`[data-e2e=confirm-dialog-cancel]`).click())
+    expect(location.history).toEqual([`/tokens/new`])
+    expect((find(`[data-e2e=api-token-name]`) as HTMLInputElement).value).toBe(`Zapier`)
+
+    await leave()
+    await act(() => find(`[data-e2e=confirm-dialog-confirm]`).click())
+    expect(location.history).toEqual([`/tokens/new`, `/profile`])
+  })
+
   it("creates the token for the first group, forgets the secret on Done and opens API tokens", async () => {
     const { store, sent, location } = await page()
 
@@ -179,5 +199,24 @@ describe("ApiTokenNewView", () => {
     expect(sent).toEqual([])
     expect(find("[data-e2e=api-token-offline]").textContent).toContain("You're offline")
     expect(find("[data-e2e=api-token-error]").textContent).toContain(ENGLISH.t(API_TOKEN_OFFLINE))
+  })
+
+  it("keeps a name and password typed as the page opens", async () => {
+    const { store, sent } = await page((draw) => draw())
+    for (
+      const [selector, value] of [
+        ["[data-e2e=api-token-name]", "Zapier"],
+        ["[data-e2e=api-token-password]", "correct horse"],
+      ]
+    ) {
+      const field = find(selector) as HTMLInputElement
+      field.value = value
+      field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    expect(store.values.value).toMatchObject({ name: "Zapier", password: "correct horse" })
+    await submit("[data-e2e=api-token-name]")
+    expect(sent.map((request) => request.name)).toEqual(["Zapier"])
   })
 })

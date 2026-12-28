@@ -6,15 +6,15 @@ import {
   ProfileScreen,
   type ProfileValues,
   type TotpEnrolment,
-} from "@ui/profile-screen.tsx"
+} from "@ui/profile/profile-screen.tsx"
 import {
   isProfileSection,
   profilePath,
   type ProfileSectionId,
   SCREEN_PATHS,
-} from "@ui/progressive.tsx"
-import { TwoFactorProof } from "@ui/two-factor.ts"
-import { useAppText } from "@ui/i18n.ts"
+} from "@ui/shell/progressive.tsx"
+import { TwoFactorProof } from "@ui/auth/two-factor.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
 import {
   changePassword,
   endOtherSessions,
@@ -43,9 +43,12 @@ import {
   UserMFAStatus,
   userProfileBaseSchema,
 } from "@domain/identity"
-import { SESSIONS_FAILURE } from "@ui/signed-in-devices.tsx"
-import { SIGN_IN_METHODS_FAILURE, signInMethodName } from "@ui/sign-in-methods.tsx"
+import { rowName } from "@ui/tokens/api-tokens.tsx"
+import { credentialsName } from "@ui/tokens/app-credentials.tsx"
+import { SESSIONS_FAILURE } from "@ui/profile/signed-in-devices.tsx"
+import { SIGN_IN_METHODS_FAILURE, signInMethodName } from "@ui/auth/sign-in-methods.tsx"
 import { apiTokensHttp, createApiTokensStore } from "../state/api-tokens.ts"
+import { appCredentialsHttp, createAppCredentialsStore } from "../state/app-credentials.ts"
 import { siteOrigin } from "../state/demo.ts"
 import { apiDocsHref } from "./api-docs-href.ts"
 import { createDataExportStore, DATA_EXPORT_DOWNLOAD_PATH } from "../state/data-export.ts"
@@ -57,7 +60,7 @@ import { passwordChangedMessage } from "./password-changed-message.ts"
 import { isProviderProofFresh, withPasskeyProof } from "./provider-proof-fresh.ts"
 import { supportsPasskeys } from "@spy4x/platform/browser/passkey"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
-import { providerProofOf } from "@ui/provider-proof.tsx"
+import { providerProofOf } from "@ui/auth/provider-proof.tsx"
 import { createDevicesStore } from "../state/devices.ts"
 import { createSignInMethodsStore } from "../state/sign-in-methods.ts"
 import { filesOn, localReads, notesOn } from "../modules.ts"
@@ -121,6 +124,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const [passkeysSupported] = useState(() => supportsPasskeys())
   const online = network.online.value
   const [tokens] = useState(() => createApiTokensStore(apiTokensHttp, localReads))
+  const [credentials] = useState(() => createAppCredentialsStore(appCredentialsHttp, localReads))
   const [dataExport] = useState(() => createDataExportStore())
   const [picture] = useState(() => createPictureStore(pictureCalls))
   const [telegram] = useState(() =>
@@ -184,6 +188,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     void loadDevices()
     void methods.load()
     void tokens.load()
+    void credentials.load()
     // With files off the export answers `FILES_OFF`: its row is not drawn, so nothing to read.
     if (filesOn()) void dataExport.load()
     void telegram.load()
@@ -504,22 +509,49 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
       apiTokens={{
         tokens: tokens.tokens.value,
         savedAt: tokens.savedAt.value,
+        credentials: {
+          credentials: credentials.credentials.value,
+          error: credentials.errors.value.list,
+          savedAt: credentials.savedAt.value,
+          deletingIds: credentials.deletingIds.value,
+          deleteFailures: credentials.deleteFailures.value,
+          onDelete: (one) => {
+            const name = credentialsName(one, credentials.credentials.value ?? [])
+            void credentials.remove(one).then((deleted) => {
+              // The app's access ended with its credentials, so its row must go too, also when they
+              // turn out to be deleted already.
+              void tokens.load()
+              if (deleted) {
+                toasts.success({
+                  title: t.t(`ProfileView.credentialsDeleted`),
+                  body: t.t(`ProfileView.credentialsDeletedBody`, { name }),
+                  dataE2E: `app-credentials-deleted`,
+                })
+              }
+            })
+          },
+        },
         // While the groups are read the opener shows: the create page says when there is none.
         canCreate: groups.length > 0 || groupsStore.loading.value,
         error: tokens.errors.value.list,
-        revoking: tokens.pending.value.revoke,
+        revokingIds: tokens.revokingIds.value,
+        revokeFailures: tokens.revokeFailures.value,
         navigate,
         docsHref: apiDocsHref(siteOrigin.value, notesOn()),
-        onRevoke: (id) =>
-          void tokens.revoke(id).then((revoked) => {
+        onRevoke: (token) => {
+          const name = rowName(token, tokens.tokens.value ?? [])
+          void tokens.revoke(token).then((revoked) => {
             if (revoked) {
               toasts.success({
-                title: t.t(`ProfileView.tokenRevoked`),
-                body: t.t(`ProfileView.tokenRevokedBody`),
+                title: t.t(token.app ? `ProfileView.appRevoked` : `ProfileView.tokenRevoked`),
+                body: token.app
+                  ? t.t(`ProfileView.appRevokedBody`, { app: name })
+                  : t.t(`ProfileView.tokenRevokedBody`, { name }),
                 dataE2E: `api-token-revoked`,
               })
             }
-          }),
+          })
+        },
       }}
       onStartTotp={startTotp}
       onCancelStartTotp={() => {

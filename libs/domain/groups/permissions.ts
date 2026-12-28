@@ -4,7 +4,7 @@ export function canRead(role: GroupRole): boolean {
   return isGroupRole(role)
 }
 
-export function canMutateNotes(role: GroupRole): boolean {
+export function canWrite(role: GroupRole): boolean {
   return isGroupRole(role) && role >= GroupRole.EDITOR
 }
 

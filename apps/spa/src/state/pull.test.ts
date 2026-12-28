@@ -24,8 +24,13 @@ function harness(
   const calls: string[] = []
   const inbox: string[] = []
   const onboarding: string[] = []
-  const groups = signal<readonly { id: string }[]>([{ id: "home" }, { id: "team" }])
+  const groups = signal<readonly { id: string; changeSequence?: string }[]>([{ id: "home" }, {
+    id: "team",
+  }])
+  const advanced: [string, number][] = []
+  const open = signal(options.open)
   const pull = createPull({
+    advance: (id, sequence) => advanced.push([id, sequence]),
     userId: USER,
     flushOutbox: () => Promise.resolve(void calls.push("flush")),
     profile: { refresh: () => Promise.resolve(void calls.push("profile")) },
@@ -34,12 +39,12 @@ function harness(
       groups,
       refresh: () => {
         calls.push("groups")
-        groups.value = options.groupsAfterRead.map((id) => ({ id }))
+        groups.value = options.groupsAfterRead.map((id) => ({ id, changeSequence: "7" }))
         return Promise.resolve()
       },
     },
     notes: {
-      groupId: signal(options.open),
+      groupId: open,
       refresh: () => Promise.resolve(void calls.push("notes")),
     },
     members: {
@@ -60,7 +65,7 @@ function harness(
     }),
     ...(options.copy ? { copies: { pull: options.copy } } : {}),
   })
-  return { pull, calls, inbox, onboarding }
+  return { pull, calls, inbox, onboarding, advanced, open }
 }
 
 /** Lets every queued microtask and the copy queue's chain run, with no fixed sleep. */
@@ -162,17 +167,32 @@ describe("the device copies of the groups that are not open", () => {
     console.warn = (...args: unknown[]) => void warned.push(args)
     try {
       const { copy, pulled, finish } = copyRecorder(["team"])
-      const { pull } = harness({ open: "home", groupsAfterRead: ["home", "team", "work"], copy })
+      const { pull, advanced } = harness({
+        open: "home",
+        groupsAfterRead: ["home", "team", "work"],
+        copy,
+      })
 
       await pull()
+      expect(advanced).toEqual([["home", 7]])
       await finish()
       await finish()
 
+      expect(advanced.filter(([, sequence]) => sequence > 0)).toEqual([["home", 7], ["work", 7]])
       expect(pulled).toEqual(["team", "work"])
       expect(String(warned[0]?.[0])).toContain("team")
     } finally {
       console.warn = warn
     }
+  })
+
+  it("does not mark newly opened notes as read when a background copy finishes", async () => {
+    const { copy, finish } = copyRecorder()
+    const { pull, open, advanced } = harness({ open: null, groupsAfterRead: ["team"], copy })
+    await pull({ groupId: "team" })
+    open.value = "team"
+    await finish()
+    expect(advanced).toEqual([])
   })
 
   it("queues a group once while it waits, and never runs two pulls at once", async () => {
@@ -303,9 +323,12 @@ function checkHarness(
   copy?: (groupId: string) => Promise<void>,
 ) {
   const calls: string[] = []
+  /** The inbox checks, apart from the reads the tests list in order. */
+  const inbox = { checks: 0 }
   const sequences: Record<string, string> = { home: "1", team: "5" }
   const groups = signal<readonly { id: string; changeSequence: string }[]>([])
   const check = createChangeCheck({
+    advance: () => {},
     userId: USER,
     flushOutbox: () => Promise.resolve(void calls.push("flush")),
     profile: { refresh: () => Promise.resolve(void calls.push("profile")) },
@@ -330,7 +353,10 @@ function checkHarness(
       groupId: signal(importing),
       refresh: () => Promise.resolve(void calls.push("imports")),
     },
-    notifications: { refresh: () => Promise.resolve(void calls.push("notifications")) },
+    notifications: {
+      refresh: () => Promise.resolve(void calls.push("notifications")),
+      check: () => Promise.resolve(void inbox.checks++),
+    },
     ...(copy ? { copies: { pull: copy } } : {}),
   })
   /** Runs one check and returns only what that check read. */
@@ -339,7 +365,7 @@ function checkHarness(
     await check(full)
     return [...calls]
   }
-  return { run, sequences }
+  return { run, sequences, inbox }
 }
 
 describe("the change check of a page with no socket", () => {
@@ -358,6 +384,16 @@ describe("the change check of a page with no socket", () => {
     const read = await run(false)
 
     expect(read).toEqual(["flush", "groups"])
+  })
+
+  it("asks about the inbox on every check, though no group's sequence moved", async () => {
+    const { run, inbox } = checkHarness("team")
+    await run(true)
+
+    await run(false)
+    await run(false)
+
+    expect(inbox.checks).toBe(2)
   })
 
   it("reads the open group's notes and members again once its sequence moved, and once only", async () => {

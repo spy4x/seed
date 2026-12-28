@@ -7,6 +7,7 @@ import { render } from "preact"
 import { App } from "./app.tsx"
 import { ErrorBoundary } from "@spy4x/preact-ui/error-boundary"
 import { reportCaughtError, startErrorReporting } from "@platform/error-reporting.ts"
+import { configureAnalytics } from "./analytics.ts"
 import { loadRuntimeConfig } from "./runtime-config.ts"
 import { install } from "./install.ts"
 import { configureModules } from "./modules.ts"
@@ -14,6 +15,7 @@ import { themeStore } from "./state/theme.ts"
 import { startBotCheck } from "./state/bot-check.ts"
 import {
   demoMode,
+  demoSignUpUrl,
   devBuild,
   guestMode,
   guestsOffered,
@@ -39,6 +41,7 @@ const config = await loadRuntimeConfig()
 // Which optional modules run: the socket and the device copy, both on unless the file says no.
 configureModules(config)
 demoMode.value = config.demo === true
+demoSignUpUrl.value = config.demoSignUpUrl ?? null
 devBuild.value = import.meta.env.DEV === true
 signUpMode.value = config.signUp ?? `open`
 guestMode.value = guestsOffered(config)
@@ -57,6 +60,9 @@ startErrorReporting(
   globalThis,
   () => location.href,
 )
+
+// Product events (docs/analytics.md): off unless the config names an Umami and its website id.
+configureAnalytics({ origin: config.umamiOrigin, websiteId: config.umamiWebsiteId })
 
 // The first frame is already in the person's language: the one this device keeps, else the
 // browser's. The stored preference takes over once the person's preferences are read

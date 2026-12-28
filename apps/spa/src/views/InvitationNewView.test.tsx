@@ -18,6 +18,7 @@ import type { User } from "@domain/identity"
 import appEn from "@i18n/app/en.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { invitationsStore } from "../state/invitations.ts"
 import { sessionState } from "../state/session.ts"
 import { InvitationNewView } from "./InvitationNewView.tsx"
@@ -126,9 +127,15 @@ describe("InvitationNewView", () => {
       hasCustomer: false,
       trialEnd: null,
       notice: null,
+      owned: false,
       seatPrice: null,
       period: null,
       gift: null,
+      referralCode: null,
+      products: [],
+      purchases: [],
+      notesUsed: null,
+      membersUsed: null,
     })
     const hint = appEn["GroupInvitations.viewersOnly"]
 
@@ -156,9 +163,15 @@ describe("InvitationNewView", () => {
         hasCustomer: true,
         trialEnd: null,
         notice: null,
+        owned: false,
         seatPrice: { seats: 2, amount: 900, currency: "EUR", period: BillingPeriod.Monthly },
         period: BillingPeriod.Monthly,
         gift: null,
+        referralCode: null,
+        products: [],
+        purchases: [],
+        notesUsed: null,
+        membersUsed: null,
       },
     }
     const box = (html: string) => html.match(/<input[^>]*name="acceptSeatPrice"[^>]*>/)?.[0] ?? ""
@@ -272,9 +285,15 @@ describe("InvitationNewView", () => {
           hasCustomer: true,
           trialEnd: null,
           notice: null,
+          owned: false,
           seatPrice: { seats: 2, amount: 900, currency: "EUR", period: BillingPeriod.Monthly },
           period: BillingPeriod.Monthly,
           gift: null,
+          referralCode: null,
+          products: [],
+          purchases: [],
+          notesUsed: null,
+          membersUsed: null,
         },
       }
     }
@@ -381,6 +400,29 @@ describe("InvitationNewView in the browser", () => {
     await act(() => draw(<InvitationNewView groupId={known.id} />, root!))
   }
 
+  it(`asks before a shortcut or the palette leaves an unsaved invitation`, async () => {
+    await mount()
+    await act(() => {
+      invitationsStore.draft.value = { ...invitationsStore.draft.value, email: `ann@example.com` }
+    })
+    const visits: string[] = []
+    const leave = () => act(() => leaveGuard.navigate(() => visits.push(`/profile`)))
+    await leave()
+    expect(visits).toEqual([])
+
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-cancel]`)!.click()
+    )
+    expect(visits).toEqual([])
+    expect(invitationsStore.draft.value.email).toBe(`ann@example.com`)
+
+    await leave()
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-confirm]`)!.click()
+    )
+    expect(visits).toEqual([`/profile`])
+  })
+
   it("forgets the new link and the form when the page is left, so the link is shown once", async () => {
     await mount()
     await act(() => {
@@ -419,9 +461,15 @@ describe("InvitationNewView in the browser", () => {
         hasCustomer: false,
         trialEnd: null,
         notice: null,
+        owned: false,
         seatPrice: null,
         period: null,
         gift: null,
+        referralCode: null,
+        products: [],
+        purchases: [],
+        notesUsed: null,
+        membersUsed: null,
       },
     }
     await mount()

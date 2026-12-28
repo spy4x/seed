@@ -161,14 +161,15 @@ export function unhandledErrorResponse(c: Context, error: unknown): Response {
  * the `Origin` checks, the proxy check, the rate limits) into the one error body, keeping their
  * status, message and headers such as `Retry-After`. It looks only at an answer of 400 or more
  * that is JSON, so a success costs nothing. The app's own routes answer with
- * {@link errorResponse} and never need it.
+ * {@link errorResponse} and never need it. An OAuth error (`error_description`, RFC 6749) stays as
+ * it is: the client reads that shape.
  */
 export const libraryRefusals: MiddlewareHandler = async (c, next) => {
   await next()
   const { status, headers } = c.res
   if (status < 400 || !headers.get(`content-type`)?.startsWith(`application/json`)) return
   const body: unknown = await c.res.clone().json().catch(() => undefined)
-  if (!isRecord(body) || typeof body.error !== `string`) return
+  if (!isRecord(body) || typeof body.error !== `string` || `error_description` in body) return
   const message = body.error
   // Setting `c.res` keeps the old answer's headers on the new one.
   c.res = errorResponse(c, codeForStatus(status), {

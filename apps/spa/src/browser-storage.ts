@@ -12,6 +12,7 @@ import { clearWorkerCache } from "./sw-cache.ts"
 export const KEPT_KEYS: ReadonlySet<string> = new Set([
   `auth:sign-out-owed`, // `state/auth-owed-sign-out.ts`
   `offline:owed-deletion`, // `offline/device-memory.ts`
+  `offline:owed-queues`, // `offline/device-memory.ts`: discarded queues still awaiting deletion
   `offline:kept-queue`, // `offline/device-memory.ts`: an id, whose queue only that person's next sign-in opens
   `offline:signed-out`, // `offline/device-memory.ts`: a chosen sign-out, which a session end in another tab respects
   `theme`, // `state/theme.ts`, the library's default key
@@ -25,12 +26,11 @@ export const KEPT_KEYS: ReadonlySet<string> = new Set([
 /**
  * What a sign-out leaves in this tab's `sessionStorage`: the sign-in and sign-up codes the tab just
  * asked for, so the code step keeps its wait after the reload of a signed-out page, which wipes the
- * device, and the invitation a provider's sign-up comes back for.
+ * device.
  */
 const KEPT_SESSION_KEYS: ReadonlySet<string> = new Set([
   `sign-in-code:sent`, // `state/sign-in-code.ts`
   `sign-up-code:sent`, // `state/sign-in-code.ts`
-  `sign-up:invitation-next`, // `state/invitation-next.ts`: survives a provider's round trip
   `app-sign-in:opened`, // `app-sign-in.ts`: the app link this tab already followed
 ])
 

@@ -3,7 +3,8 @@
  * people look at and order, and through which channel, read from the self-hosted Umami on the
  * server. The token never leaves the server, and only totals are read: no visitor, session, place
  * or address. Every operator shares one copy of the numbers for {@link STATS_CACHE_MS}; when
- * Umami does not answer, the last copy is shown, marked stale, and never zeros.
+ * Umami does not answer, the last copy is shown, marked stale, and never zeros. The app's steps
+ * from sign-up to upgrade come the same way, from the events under the app's own website id.
  *
  * @module
  */
@@ -20,6 +21,10 @@ import {
   type UmamiReadResult,
 } from "@spy4x/integrations/umami"
 import {
+  ACTIVATION_STEPS,
+  type ActivationStatsResponse,
+  type ActivationStepCount,
+  APP_STATS_SETTINGS,
   WEBSITE_ITEM_STATS_DAYS,
   WEBSITE_STATS_SETTINGS,
   type WebsiteItemStatsResponse,
@@ -53,6 +58,13 @@ const ITEMS_LISTED = 5
 /** How many reads go to Umami at once. */
 const UMAMI_CONCURRENCY = 4
 
+/** The demo's made-up counts per period, in the order of `ACTIVATION_STEPS`. */
+const DEMO_ACTIVATION: Record<WebsiteStatsPeriod, readonly number[]> = {
+  7: [32, 15, 6, 2],
+  30: [120, 54, 23, 7],
+  90: [340, 158, 66, 21],
+}
+
 /** Where the self-hosted Umami is, its token (a secret) and the website's id. */
 export interface WebsiteStatsSetup {
   url: string
@@ -61,15 +73,17 @@ export interface WebsiteStatsSetup {
 }
 
 /**
- * Reads Stats' three settings: `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID`.
- * With all three set, the setup; otherwise `null` and the names of the ones that are not set, so
- * the screen can say which. Never throws: Stats being off stops nothing.
+ * Reads the three settings of one half of Stats: the URL, the token and a website id, the public
+ * website's (`WEBSITE_STATS_SETTINGS`, the default) or the app's (`APP_STATS_SETTINGS`). With all
+ * three set, the setup; otherwise `null` and the names of the ones that are not set, so the screen
+ * can say which. Never throws: Stats being off stops nothing.
  */
 export function readWebsiteStatsSetup(
   env: { get(name: string): string | undefined },
+  settings: typeof WEBSITE_STATS_SETTINGS | typeof APP_STATS_SETTINGS = WEBSITE_STATS_SETTINGS,
 ): { setup: WebsiteStatsSetup | null; missing: string[] } {
-  const values = WEBSITE_STATS_SETTINGS.map((name) => env.get(name)?.trim() ?? ``)
-  const missing = WEBSITE_STATS_SETTINGS.filter((_, index) => values[index] === ``)
+  const values = settings.map((name) => env.get(name)?.trim() ?? ``)
+  const missing = settings.filter((_, index) => values[index] === ``)
   if (missing.length > 0) return { setup: null, missing }
   const [url, token, websiteId] = values
   return { setup: { url, token, websiteId }, missing: [] }
@@ -109,6 +123,8 @@ export interface WebsiteStatsDependencies {
   sources(): Promise<StatsSource[]>
   /** The catalog's items, or `null` while the catalog is off. */
   items: (() => Promise<StatsItem[]>) | null
+  /** The app's half, for `activation`; `demo` shows made-up numbers while a setting is missing. */
+  app?: { setup: WebsiteStatsSetup | null; missing: readonly string[]; demo: boolean }
   umami?: UmamiReads
   now?: () => number
   /** A failure's line, without the token. */
@@ -210,6 +226,7 @@ export function createWebsiteStats(dependencies: WebsiteStatsDependencies) {
   const {
     setup,
     missing,
+    app = { setup: null, missing: APP_STATS_SETTINGS, demo: false },
     umami = {
       check: checkUmamiWebsite,
       stats: readUmamiStats,
@@ -258,6 +275,28 @@ export function createWebsiteStats(dependencies: WebsiteStatsDependencies) {
     // A refused token or website shows up as 401, 403 or 404; anything else is an outage.
     const refused = answer.status === 401 || answer.status === 403 || answer.status === 404
     throw new UmamiFailure(refused ? answer.status : null, answer.error)
+  }
+
+  /** Which problem a failed read was: asks Umami only when it refused something. */
+  async function problemOf(
+    failure: UmamiFailure,
+    connection: { baseUrl: string; token: string; websiteId: string },
+  ): Promise<Problem> {
+    if (failure.status === null) return `unreachable`
+    const check = await umami.check(connection)
+    if (check.success) return `unreachable`
+    if (check.problem === `token`) return `token-refused`
+    if (check.problem === `website`) return `unknown-website`
+    return `unreachable`
+  }
+
+  /** `counts`, in the order of `ACTIVATION_STEPS`, each with its share of the first. */
+  function stepsOf(counts: readonly number[]): ActivationStepCount[] {
+    return ACTIVATION_STEPS.map((step, index) => ({
+      step,
+      count: counts[index],
+      share: orderRate(counts[index], counts[0], 1),
+    }))
   }
 
   return {
@@ -441,17 +480,52 @@ export function createWebsiteStats(dependencies: WebsiteStatsDependencies) {
         }
       } catch (error) {
         if (!(error instanceof UmamiFailure)) throw error
-        return { state: await problemOf(error), umamiUrl }
+        return { state: await problemOf(error, connection), umamiUrl }
       }
+    },
 
-      /** Which problem a failed read was: asks Umami only when it refused something. */
-      async function problemOf(failure: UmamiFailure): Promise<Problem> {
-        if (failure.status === null) return `unreachable`
-        const check = await umami.check(connection)
-        if (check.success) return `unreachable`
-        if (check.problem === `token`) return `token-refused`
-        if (check.problem === `website`) return `unknown-website`
-        return `unreachable`
+    /**
+     * The app's steps from sign-up to upgrade over the period: the events Umami counted under the
+     * app's website id, one copy per period, kept and marked stale like the rest of Stats. In a
+     * demo with a setting missing, fixed sample numbers instead.
+     */
+    async activation(
+      { days, fresh }: Pick<WebsiteStatsQuery, `days` | `fresh`>,
+    ): Promise<ActivationStatsResponse> {
+      if (app.setup === null) {
+        if (!app.demo) return { state: `off`, missing: [...app.missing] }
+        return {
+          state: `ready`,
+          steps: stepsOf(DEMO_ACTIVATION[days]),
+          updatedAt: new Date(now()).toISOString(),
+          stale: false,
+          sample: true,
+        }
+      }
+      const { url: baseUrl, token, websiteId } = app.setup
+      const connection = { baseUrl, token, websiteId }
+      const end = now()
+      try {
+        const entry = await cached(`activation:${days}`, fresh, async () => {
+          const events = await ok(umami.metrics({
+            ...connection,
+            startAt: periodStart(end, days),
+            endAt: end,
+            type: `event`,
+          }))
+          const counts = new Map(events.map((event) => [event.x, event.y]))
+          return stepsOf(ACTIVATION_STEPS.map((step) => counts.get(step) ?? 0))
+        })
+        return {
+          state: `ready`,
+          steps: entry.value,
+          updatedAt: new Date(entry.at).toISOString(),
+          stale: entry.stale,
+          sample: false,
+        }
+      } catch (error) {
+        if (!(error instanceof UmamiFailure)) throw error
+        return { state: await problemOf(error, connection) }
       }
     },
 

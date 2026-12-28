@@ -1,5 +1,7 @@
 import type { FileStore, ServerFiles } from "@server/files/files.ts"
-import type { NotesSetup } from "@server/notes/setup.ts"
+import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
+import type { AttachmentKind } from "@server/attachments/kind.ts"
+import { attachmentKinds } from "@server/attachments/registry.ts"
 import type { CatalogSetup } from "@server/catalog/setup.ts"
 import type { WebsiteStatsContext } from "./stats.ts"
 import type { Hono, MiddlewareHandler } from "hono"
@@ -19,6 +21,11 @@ import type { APIContext } from "../../_types.ts"
 
 /** The answer to anyone below operator, on every path: the area does not exist for them. */
 export const ADMIN_NOT_FOUND = "Not found"
+
+/** The attachment kinds `context` serves: its own list, else the registry's for its notes. */
+export function servedAttachmentKinds(context: AdminModuleContext): readonly AttachmentKind[] {
+  return context.attachmentKinds ?? attachmentKinds(context.notes ?? NOTES_ON)
+}
 
 /** What every operator-area module may build its routes from. `index.ts` passes the singletons. */
 export interface AdminModuleContext {
@@ -54,6 +61,8 @@ export interface AdminModuleContext {
   build: { version: string | null; commit: string | null }
   /** Who may make an account (`SIGN_UP`), for the System page. */
   signUp: SignUpMode
+  /** Whether this is a demo (`DEMO_MODE=true`), which sends no operator's text to anyone. */
+  demo: boolean
   /** Whether the bot check is on (both `TURNSTILE_*` keys set), for the System page. */
   botCheck: boolean
   /**
@@ -81,6 +90,11 @@ export interface AdminModuleContext {
   catalog: CatalogSetup
   /** Whether the notes are on (`readNotesSetup`); left out, they are. */
   notes?: NotesSetup
+  /**
+   * The attachment kinds the API serves (`attachmentKinds`); left out, `attachmentKinds(notes)`.
+   * The group's file routes and the admin app's Files tab follow it, not the notes.
+   */
+  attachmentKinds?: readonly AttachmentKind[]
   /** The file store's server-side writes, for files that pass through the API. */
   files: Pick<ServerFiles, `put` | `read` | `readRange` | `delete`>
   /** Stats' Umami settings, or which are missing, and the website's item address. */

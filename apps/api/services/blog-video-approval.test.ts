@@ -64,3 +64,63 @@ it(`readFile refuses a missing post, a missing cut and a file the store lost wit
   )
     .toBe(`VIDEO_NOT_FOUND`)
 })
+
+/** A long cut holding one candidate at `key`, in a store that has its bytes unless `lost`. */
+function candidates(key = `blog/v/thumb.jpg`, lost = false) {
+  const approval = createBlogVideoApproval({
+    db: {
+      postVideos: {
+        postExists: () => Promise.resolve(true),
+        findThumbnailCandidate: (_: string, __: PostVideoKind, name: string) =>
+          Promise.resolve(name === `thumb-1` ? key : null),
+      },
+    } as never,
+    sql: {} as never,
+    files: {
+      readRange(_: string, pick: (size: number) => ByteRange | null) {
+        if (lost) return Promise.resolve(null)
+        const range = pick(3)
+        const bytes = range === null
+          ? new Uint8Array()
+          : new Uint8Array([9, 8, 7]).slice(range.start, range.end + 1)
+        return Promise.resolve({ size: 3, range, bytes })
+      },
+    } as never,
+  })
+  return approval
+}
+
+it(`readThumbnailCandidate answers the whole image with the type of its key's ending`, async () => {
+  const read = (key: string) =>
+    candidates(key).readThumbnailCandidate(POST_ID, PostVideoKind.VIDEO, `thumb-1`)
+
+  expect(await read(`blog/v/a.jpg`)).toEqual({
+    contentType: `image/jpeg`,
+    bytes: new Uint8Array([9, 8, 7]),
+  })
+  expect((await read(`blog/v/a.png`)).contentType).toBe(`image/png`)
+})
+
+it(`a candidate is refused for an unknown name, the Short, one not stored and a file the store lost`, async () => {
+  const actor = { userId: 7, requestId: null }
+  const body = { cutVersion: 1 }
+  const { VIDEO, SHORT } = PostVideoKind
+  for (
+    const [approval, kind, name, reason] of [
+      [candidates(), VIDEO, `thumb-4`, `INVALID_REQUEST`],
+      [candidates(), SHORT, `thumb-1`, `INVALID_REQUEST`],
+      [candidates(), VIDEO, `thumb-2`, `VIDEO_NOT_FOUND`],
+      [candidates(`blog/v/a.jpg`, true), VIDEO, `thumb-1`, `VIDEO_NOT_FOUND`],
+    ] as const
+  ) {
+    expect(await reasonOf(approval.readThumbnailCandidate(POST_ID, kind, name))).toBe(reason)
+    if (reason === `INVALID_REQUEST`) {
+      expect(await reasonOf(approval.chooseThumbnail(POST_ID, kind, name, body, actor)))
+        .toBe(reason)
+    }
+  }
+  for (const bad of [{}, { cutVersion: 0 }, { cutVersion: 2147483648 }, { cutVersion: 1, x: 1 }]) {
+    expect(await reasonOf(candidates().chooseThumbnail(POST_ID, VIDEO, `thumb-1`, bad, actor)))
+      .toBe(`INVALID_REQUEST`)
+  }
+})

@@ -108,7 +108,7 @@ paiement, écrit ce blog, s’occupe des abonnés de la newsletter ou relance un
 
 Les actions risquées demandent confirmation. Chaque action entre dans un journal d’audit.
 
-![La page Utilisateurs du panneau d’administration : une recherche par nom ou adresse, des filtres par statut, type de compte et rôle, et un tableau de personnes inventées avec leur rôle, leur statut et leur dernière activité.](/video/admin-panel-poster-1280.webp)
+![La page Utilisateurs du panneau d’administration : une recherche par nom ou adresse, des filtres par statut, type de compte et rôle, et un tableau de personnes inventées avec leur rôle, leur statut et leur dernière activité.](/video/admin-panel-users-1280.webp)
 
 Chaque fonctionnalité de l’application reçoit son écran d’administration dans le même changement,
 pour que les deux ne divergent jamais
@@ -145,5 +145,5 @@ pièges habituels (tous deux en anglais).
 
 Moi, je commencerais par la démo. [Ouvrez-la](https://app.seedsaas.com) et cliquez sur « Essayer
 sans compte » : vous arrivez dans un compte invité rempli de données d’exemple, avec un groupe à vous
-et deux équipes de personnes inventées. Elle est effacée chaque nuit, alors fouillez dans une équipe
+et deux équipes de personnes inventées. Elle est effacée chaque jour, alors fouillez dans une équipe
 qui n’est pas la vôtre et cassez ce que vous voulez.

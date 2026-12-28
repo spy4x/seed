@@ -3,7 +3,7 @@ import { ADMIN_VIDEO } from "../admin-video.ts"
 import { define } from "../utils.ts"
 import { ADMIN_HERO } from "./[[lang]]/admin.tsx"
 import { HOME_VIDEO, homeVideoText } from "./index.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 
 /** The home page's one-minute demo, in English like the admin video's entry. */
 const HOME_VIDEO_TEXT = homeVideoText(siteEnglishText())

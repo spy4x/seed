@@ -7,8 +7,8 @@ import {
   ADMIN_CONTACT_LINKS_PATHS,
   AdminContactLinkEditorScreen,
   AdminContactLinksScreen,
-} from "@ui/admin-contact-links.tsx"
-import { useAdminText } from "@ui/i18n.ts"
+} from "@ui/admin/contact-links.tsx"
+import { useAdminText } from "@ui/shell/i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { type ContactLinksState, createContactLinksState } from "./state.ts"
 

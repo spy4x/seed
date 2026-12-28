@@ -27,12 +27,15 @@ import { PostgresAttachmentRepository } from "@server/attachments/postgres-attac
 import type { AttachmentKind } from "@server/attachments/kind.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { PostgresNoteOverview } from "@server/notes/note-overview.ts"
+import { PostgresPersonalBillingRepository } from "@server/billing/personal-billing.ts"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { emailChanges } from "@server/auth/email-verification.ts"
 import type { Lockout } from "@spy4x/server/lockout"
 import { createPasswordCheckFailures } from "./password-locked.ts"
+import { createTotpFailures } from "./totp-failures.ts"
 import { scheduleStarterData } from "@server/jobs/starter-data.ts"
 import { enqueueApiTokenCreatedMail } from "@server/jobs/api-token-mail.ts"
+import { enqueueAppCredentialsMail } from "@server/jobs/app-credentials-mail.ts"
 import { requestTrace } from "./request-trace.ts"
 import {
   scheduleSignInMethodMail,
@@ -40,7 +43,9 @@ import {
 } from "@server/jobs/sign-in-method-mail.ts"
 import { touchUserSeen } from "@server/auth/sessions.ts"
 import { type ViewAsRows, viewAsRows } from "@server/auth/view-as.ts"
+import { PostgresFeedback } from "@server/feedback/postgres-feedback.ts"
 import { type ApiTokenRows, apiTokenRows } from "@server/api-tokens/api-tokens.ts"
+import { type AppCredentialsRows, appCredentialsRows } from "@server/api-tokens/app-credentials.ts"
 import { type BlogUploadTokenRows, blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
 import { type OperatorTokenRows, operatorTokenRows } from "@server/api-tokens/operator-tokens.ts"
 import { type PostVideoRows, postVideoRows } from "@server/blog/post-videos.ts"
@@ -264,6 +269,11 @@ export class AppDbBase extends DbServiceBase {
     return new PostgresBillingRepository(this.sql)
   }
 
+  /** Each person's own subscription and customer. Built per access, like `group`. */
+  get personalBilling(): PostgresPersonalBillingRepository {
+    return new PostgresPersonalBillingRepository(this.sql)
+  }
+
   /**
    * The `@spy4x/server` auth store over `auth_users` and `auth_keys`. Built per access, like
    * `group`, so inside `begin()` it writes through the transaction: given a transaction handle, the
@@ -310,6 +320,11 @@ export class AppDbBase extends DbServiceBase {
     return apiTokenRows(this.sql)
   }
 
+  /** App credentials (`@server/api-tokens/app-credentials.ts`). Built per access, like `apiTokens`. */
+  get appCredentials(): AppCredentialsRows {
+    return appCredentialsRows(this.sql)
+  }
+
   /**
    * Blog upload tokens (`@server/blog/upload-tokens.ts`). Built per access, like `apiTokens`, so a
    * password change revokes them in its own transaction.
@@ -349,6 +364,15 @@ export class AppDbBase extends DbServiceBase {
       /** Queues the worker job that mails the owner of token `tokenId`. */
       queue: (tokenId: string): Promise<void> =>
         enqueueApiTokenCreatedMail(sql, tokenId, requestTrace()),
+    }
+  }
+
+  /** The mail that tells a person app credentials were created. Built like `apiTokenMail`. */
+  get appCredentialsMail() {
+    const sql = this.sql
+    return {
+      /** Queues the worker job that mails the owner of the credentials `id`. */
+      queue: (id: string): Promise<void> => enqueueAppCredentialsMail(sql, id, requestTrace()),
     }
   }
 
@@ -457,11 +481,16 @@ export class AppDbBase extends DbServiceBase {
     return weeklyDigestAccess(this.sql)
   }
 
+  /** In-app feedback (`@server/feedback/postgres-feedback.ts`). Built per access. */
+  get feedback(): PostgresFeedback {
+    return new PostgresFeedback(this.sql)
+  }
+
   /**
    * Profile pictures (`@server/auth/profile-pictures.ts`) and their signed uploads in the
    * ledger every feature shares (`@server/files/upload-ledger.ts`). Built per access, like `group`,
    * so inside `begin()` every write joins the transaction. A change of picture also drops the
-   * cached `users` row, which the session and the profile show.
+   * cached `users` row.
    */
   get pictures() {
     return picturesAccess(this.sql, this.userCache)
@@ -494,6 +523,14 @@ export class AppDbBase extends DbServiceBase {
    */
   get passwordCheckFailures(): Lockout {
     return createPasswordCheckFailures({ sql: this.sql })
+  }
+
+  /**
+   * The count of wrong one-time codes per user (`services/totp-failures.ts`). Only the pool's is
+   * used, like {@link passwordCheckFailures}. Built per access, like `group`.
+   */
+  get totpFailures(): Lockout {
+    return createTotpFailures({ sql: this.sql })
   }
 
   /** The address change waiting for its code. Built per access, like `group`. */

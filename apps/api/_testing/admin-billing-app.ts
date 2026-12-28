@@ -5,8 +5,10 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type AdminBillingCustomer,
   type AdminBillingGift,
+  type AdminReferrals,
   BillingPeriod,
   BillingStatus,
+  type GroupPurchase,
   PRO_PLAN_ID,
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
@@ -17,6 +19,7 @@ import {
   type AdminBillingRecord,
 } from "@server/billing/admin-billing.ts"
 import { BillingGiftOutcome } from "@server/billing/billing-gifts.ts"
+import { ReferralActionOutcome } from "@server/billing/referral-actions.ts"
 import type { APIContext } from "../_types.ts"
 import { buildAuthData } from "./fake-auth.ts"
 import {
@@ -35,6 +38,7 @@ import { type AdminBillingStore, createAdminBillingRoutes } from "../routes/admi
  */
 
 export const GROUP = `0199f0a0-0000-7000-8000-000000000001`
+export const REFERRAL = `0199f0a0-0000-7000-8000-0000000000b1`
 export const NOW = new Date(`2026-10-17T12:00:00.000Z`)
 export const OPERATOR_ID = 7
 /** The token the fake store hands to the request that holds the key. */
@@ -87,9 +91,14 @@ interface Setup {
   claimedUntil?: Date | null
   billingOn?: boolean
   failure?: BillingError
+  /** How Stripe says the refund went; `Succeeded` by default. */
+  refundStatus?: RefundStatus
   stored?: AdminBillingRecord
   gift?: AdminBillingGift
   giftOutcome?: BillingGiftOutcome
+  purchases?: GroupPurchase[]
+  referrals?: AdminReferrals
+  referralOutcome?: ReferralActionOutcome
   /** The claim's token; by default the fake hands `CLAIM_TOKEN` to `Claimed` and `Retry`. */
   token?: string | null
   /** A store write that throws, as a lost database connection would. */
@@ -131,6 +140,13 @@ export function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth
         ? Promise.reject(new Error(`connection lost`))
         : (audits.push(row), Promise.resolve(true)),
     gift: () => Promise.resolve(setup.gift ?? null),
+    purchases: (groupId) => Promise.resolve(groupId === GROUP ? setup.purchases ?? [] : []),
+    referrals: (groupId) =>
+      Promise.resolve(
+        groupId === GROUP && setup.referrals
+          ? setup.referrals
+          : { referredBy: null, referrals: [] },
+      ),
     give: (gift) => (
       calls.push([`give`, gift]),
         setup.throws === `give`
@@ -139,6 +155,10 @@ export function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth
     ),
     endGift: (end) => (
       calls.push([`endGift`, end]), Promise.resolve(setup.giftOutcome ?? BillingGiftOutcome.Done)
+    ),
+    actOnReferral: (write) => (
+      calls.push([`actOnReferral`, write]),
+        Promise.resolve(setup.referralOutcome ?? ReferralActionOutcome.Done)
     ),
   }
   const answered = (subscriptionId: string): Promise<{ ok: true; value: Subscription }> =>
@@ -173,7 +193,7 @@ export function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth
           amount: 1800,
           currency: `EUR`,
           decimals: 2,
-          status: RefundStatus.Succeeded,
+          status: setup.refundStatus ?? RefundStatus.Succeeded,
         },
       })
     },
@@ -235,4 +255,6 @@ export const ACTIONS = () => [
   { path: `undo-cancel`, body: { idempotencyKey: uuidV7() } },
   { path: `gift`, body: { idempotencyKey: uuidV7(), planId: PRO_PLAN_ID, reason: `Family` } },
   { path: `end-gift`, body: { idempotencyKey: uuidV7() } },
+  { path: `referrals/${REFERRAL}/refuse`, body: { idempotencyKey: uuidV7(), reason: `Abuse` } },
+  { path: `referrals/${REFERRAL}/revoke`, body: { idempotencyKey: uuidV7(), reason: `Abuse` } },
 ]

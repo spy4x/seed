@@ -16,5 +16,7 @@ admin app:
 - `error-reporting.ts`: starts the reporter with this template's settings and reports caught errors.
 - `i18n.ts`: the interface language, the choice the device keeps, and the translator.
 - `leave.ts`: `guardNavigate`, a `navigate` that asks first while a page holds unsaved changes.
+- `oauth-paths.ts`: the OAuth addresses on the app's host, which the API answers. The API and the
+  browser tests' proxies import it too.
 - `palette-recent.ts`: where the search palette keeps its recent picks on this device.
 - `shortcuts.ts`: binding the keyboard shortcuts, with single-key shortcuts on or off.

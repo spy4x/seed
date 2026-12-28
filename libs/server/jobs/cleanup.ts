@@ -106,8 +106,8 @@ export function cleanupSteps(
       const done = await cleanUpAttachments(sql, files)
       if (done.uploads + done.staging + done.deleted > 0) {
         log(
-          `Forgot ${done.uploads} unconfirmed upload(s), deleted ${done.staging} staging ` +
-            `object(s) and ${done.deleted} removed file(s)`,
+          `Forgot ${done.uploads} upload(s), deleted ${done.staging} staging ` +
+            `object(s) and ${done.deleted} queued file(s)`,
         )
       }
     }],
@@ -121,7 +121,7 @@ export function cleanupSteps(
     }],
     ["purge old API call counts", async () => {
       const days = await purgeOldApiCallCounts(sql)
-      if (days > 0) console.log(`Removed ${days} API call count(s) past their retention`)
+      if (days > 0) log(`Removed ${days} API call count(s) past their retention`)
     }],
     ["purge old audit events", async () => {
       const audit = await purgeOldAuditEvents(sql)

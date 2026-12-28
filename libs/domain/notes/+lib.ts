@@ -4,7 +4,7 @@ import type { Actor } from "@domain/identity"
 import type { ImportKindLimits } from "@domain/imports"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
-import { canMutateNotes, canRead, GroupRole, plainEntryProblem } from "@domain/groups"
+import { canRead, canWrite, GroupRole, plainEntryProblem } from "@domain/groups"
 import { fieldErrors } from "@spy4x/validation"
 import { NoteError } from "./errors.ts"
 
@@ -320,7 +320,7 @@ export function assertCanReadNotes(role: GroupRole | null): void {
 /** Throws unless `role` may create, update or delete the group's notes: editor or above. */
 export function assertCanWriteNotes(role: GroupRole | null): void {
   assertCanReadNotes(role)
-  if (!canMutateNotes(role!)) {
+  if (!canWrite(role!)) {
     throw new NoteError("ROLE_INSUFFICIENT", "Only an editor can change notes")
   }
 }

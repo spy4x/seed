@@ -33,9 +33,12 @@ Its rules:
 - **Order.** Entries go out in the order they were made. The run stops at the first one that cannot
   reach the server.
 - **Base version.** An edit or delete carries the version the note had when the edit began. The
-  server refuses it when the note moved on.
-- **Undo.** Undo of an unsent delete takes it off the queue, with no network. Once the send started,
-  Undo restores the note on the server.
+  server refuses it when the note moved on. When the queue has sent the person's own write since,
+  and the device's row still says what the edit started from, Save and Delete send that row's
+  version instead.
+- **Undo.** If a note was created and deleted before its first send, Undo queues the create again
+  with its latest text and tags. Undo of an unsent delete takes it off the queue. Once the delete
+  started sending, Undo restores the note on the server.
 - **Keeping the data.** The layer asks the browser to keep the site's storage, so a browser short of
   space, or Safari after a week, does not drop the queue.
 

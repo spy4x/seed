@@ -1,12 +1,16 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
+  adminApiTokenFilterQuery,
   API_TOKEN_NAME_MAX_LENGTH,
   ApiTokenAccess,
   ApiTokenError,
   apiTokenExpiresAt,
+  APP_REDIRECT_URI_MAX_LENGTH,
   isApiTokenFormat,
+  parseAdminApiTokenFilter,
   parseApiTokenCreateRequest,
+  parseAppCredentialsCreateRequest,
 } from "./+lib.ts"
 
 const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
@@ -107,5 +111,77 @@ describe("apiTokenExpiresAt", () => {
     const now = new Date("2026-10-04T10:00:00.000Z")
     expect(apiTokenExpiresAt(now, 90)?.toISOString()).toBe("2027-01-02T10:00:00.000Z")
     expect(apiTokenExpiresAt(now, null)).toBe(null)
+  })
+})
+
+describe("parseAppCredentialsCreateRequest", () => {
+  const credentials = (overrides: Record<string, unknown> = {}) => ({
+    name: "Gemini",
+    redirectUri: "https://assistant.example.org/oauth/callback?a=1",
+    password: "correct horse",
+    ...overrides,
+  })
+  const refused = (body: unknown) => {
+    try {
+      parseAppCredentialsCreateRequest(body)
+      return null
+    } catch (error) {
+      return error instanceof ApiTokenError ? error.code : error
+    }
+  }
+
+  it("tidies the name, and only drops the spaces around the redirect address", () => {
+    expect(parseAppCredentialsCreateRequest(credentials({ name: "  Gemini " }))).toEqual(
+      credentials(),
+    )
+    // Apps send exactly the address they show, so it is never rewritten.
+    const redirectUri = "https://Assistant.example.org"
+    const parsed = parseAppCredentialsCreateRequest(credentials({ redirectUri: `${redirectUri} ` }))
+    expect(parsed.redirectUri).toBe(redirectUri)
+  })
+
+  it("refuses a redirect address that is not https, holds credentials or a fragment, or is unsafe text", () => {
+    for (
+      const redirectUri of [
+        "http://assistant.example.org/callback",
+        "http://127.0.0.1:4567/callback",
+        "javascript:alert(1)",
+        "myapp://callback",
+        "assistant.example.org/callback",
+        "https:assistant.example.org/callback",
+        "https://",
+        "https://user:pass@assistant.example.org/callback",
+        "https://user@assistant.example.org/callback",
+        "https://assistant.example.org/callback#top",
+        "https://assistant.example.org/callback#",
+        "https://assistant.example.org\\@evil.example/",
+        "https://assistant.example.org/call\nback",
+        `https://assistant.example.org/${"a".repeat(APP_REDIRECT_URI_MAX_LENGTH)}`,
+        "",
+        7,
+        undefined,
+      ]
+    ) {
+      expect([redirectUri, refused(credentials({ redirectUri }))])
+        .toEqual([redirectUri, "INVALID_REQUEST"])
+    }
+  })
+
+  it("refuses a missing password, an unsafe name and any extra field", () => {
+    expect(refused(credentials({ password: undefined }))).toBe("INVALID_REQUEST")
+    expect(refused(credentials({ name: "a\nb" }))).toBe("INVALID_REQUEST")
+    expect(refused(credentials({ name: " " }))).toBe("INVALID_REQUEST")
+    expect(refused(credentials({ secret: "chosen" }))).toBe("INVALID_REQUEST")
+  })
+})
+
+describe("the operator's token list filter", () => {
+  it("round-trips the kind, state and page through the address, and drops an unknown kind", () => {
+    const filter = { kind: "app", state: "live", page: 2 } as const
+    expect(adminApiTokenFilterQuery(filter)).toBe("kind=app&state=live&page=2")
+    expect(parseAdminApiTokenFilter(new URLSearchParams("kind=app&state=live&page=2")))
+      .toEqual(filter)
+    expect(parseAdminApiTokenFilter(new URLSearchParams("kind=stolen")))
+      .toEqual({ kind: null, state: null, page: 1 })
   })
 })

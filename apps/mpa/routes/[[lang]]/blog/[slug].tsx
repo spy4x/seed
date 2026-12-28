@@ -48,7 +48,8 @@ import {
 import { PostComments } from "../../../components/post-comments.tsx"
 import { PostSegments } from "../../../components/post-segments.tsx"
 import { useSite } from "../../../use-site.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { BLOG_PATHS } from "@ui/shell/progressive.tsx"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /** What the page says for a post that is not live, or an address that never was one. */
@@ -61,7 +62,7 @@ export const POST_NOT_FOUND = postNotFound(siteEnglishText())
 
 /**
  * One live post: its trail, title, dates and reading time, cover, key points and body, then one
- * call to action (the newsletter while it is on, else the demo) and up to three posts to read next.
+ * call to action (the newsletter with a ticket, else the demo) and up to three posts to read next.
  * A draft, a scheduled post and an unknown address answer 404 with {@link POST_NOT_FOUND}.
  *
  * A post is written in one language and lives at that language's address (`/de/blog/<slug>` for
@@ -106,7 +107,7 @@ export const handler = define.handlers({
           })),
           elsewhere: BLOG_PATH,
         }}
-        footerNewsletter={!ctx.state.newsletter}
+        footerNewsletter={false}
       >
         <Head>
           <meta property="article:published_time" content={post.publishedAt} />
@@ -114,8 +115,13 @@ export const handler = define.handlers({
           {post.topic && <meta property="article:section" content={post.topic} />}
         </Head>
         <PostBody post={post} parts={parts} />
-        <PostComments comments={comments} gutter={GUTTER} column={COLUMN} />
-        {ctx.state.newsletter ? <NewsletterBand ticket={ctx.state.formTicket} /> : (
+        <PostComments
+          comments={comments}
+          writeHref={`${ctx.state.spaOrigin}${BLOG_PATHS.comment(post.slug)}`}
+          gutter={GUTTER}
+          column={COLUMN}
+        />
+        {ctx.state.formTicket ? <NewsletterBand ticket={ctx.state.formTicket} /> : (
           <CtaBand
             title={t.t(`Blog.ctaTitle`, { site: SITE_NAME })}
             demoHref={spaLinks(ctx.state).try}
@@ -402,7 +408,7 @@ function TranslationLinks(
  * The newsletter as the post's one call to action: in the post's column, under a heading the size
  * of "Read next", so it reads as part of the post and not as a second title.
  */
-function NewsletterBand({ ticket }: { ticket?: string }): JSX.Element {
+function NewsletterBand({ ticket }: { ticket: string }): JSX.Element {
   const { t } = useSite()
   return (
     <section

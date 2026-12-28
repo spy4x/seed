@@ -16,6 +16,7 @@ import {
   VIDEO_PERSON_INDEX,
   withStandIns,
 } from "./fake-data.ts"
+import { SMALL_THEMES } from "./fake-content.ts"
 
 /** A Tuesday noon: the weekdays below count back from it. */
 const NOW = new Date("2026-10-20T12:00:00Z")
@@ -207,7 +208,8 @@ Deno.test("about half the people keep notes of their own, written after they joi
 
 Deno.test("recent sign-ups share small groups, and the video's person edits in one", () => {
   const { users, groups } = fakeDemoData(1, NOW)
-  const small = groups.filter((group) => group.createdAgo < 12 * DAY)
+  const names = new Set(SMALL_THEMES.map((theme) => theme.name))
+  const small = groups.filter((group) => names.has(group.name))
   expect(small.length).toBeGreaterThanOrEqual(16)
   for (const group of small) {
     expect(group.members.length).toBeGreaterThan(0)
@@ -258,6 +260,17 @@ Deno.test("subscriptions include paying, past-due, cancelled, ending and trial g
   }
   const active = subscriptions.find((s) => s.status === BillingStatus.Active)!
   expect(active.paymentsAgo.length).toBeGreaterThan(1)
+})
+
+Deno.test("one group started paying this week and the cancelled one ended this week", () => {
+  for (const seed of [1, 42, 7_001]) {
+    const { subscriptions } = fakeDemoData(seed, NOW)
+    const thisWeek = (ago: number) => ago > 0 && ago < 7 * DAY
+    const started = subscriptions.filter((s) => s.everActive && thisWeek(s.customerSinceAgo))
+    expect(started.map((s) => s.status)).toEqual([BillingStatus.Active])
+    const canceled = subscriptions.find((s) => s.status === BillingStatus.Canceled)!
+    expect(thisWeek(-canceled.periodEndIn)).toBe(true)
+  }
 })
 
 Deno.test("the operator refunds a paid subscription and gives a trial more time", () => {

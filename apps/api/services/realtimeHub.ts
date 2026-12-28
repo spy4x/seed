@@ -7,6 +7,7 @@ import { onboardingOperationsOnBuses } from "../features/onboarding/operations.t
 import { preferencesOperationsOnBuses } from "../features/preferences/operations.ts"
 import { weeklyDigestOperationsOnBuses } from "../features/weekly-digest/operations.ts"
 import { profileOperationsOnBuses } from "../features/profile/operations.ts"
+import { feedbackOperationsOnBuses } from "../features/feedback/operations.ts"
 import { pushOperationsOnBuses } from "../features/push/operations.ts"
 import { pictureOperationsOnBuses } from "../features/profile/picture.ts"
 import { createNotesOperations } from "../features/notes/switch.ts"
@@ -18,9 +19,8 @@ import { kv } from "./cache.ts"
 import { commandBus } from "./commandBus.ts"
 import { config } from "./config.ts"
 import { db } from "./db.ts"
-import { groupListCursor } from "./group-list-cursor.ts"
+import { groupListCursor, noteListCursor } from "./list-cursors.ts"
 import { log } from "./log.ts"
-import { noteListCursor } from "./note-list-cursor.ts"
 import { queryBus } from "./queryBus.ts"
 import { Realtime } from "./realtime.ts"
 
@@ -45,6 +45,7 @@ export const operations: Operations<Actor> = operationRateLimits.limit({
   ...onboardingOperationsOnBuses(buses),
   ...preferencesOperationsOnBuses(buses),
   ...weeklyDigestOperationsOnBuses(buses),
+  ...feedbackOperationsOnBuses(buses),
   ...pushOperationsOnBuses(buses),
   // Tags stay on with NOTES=false: a product tags its own records without the notes.
   ...tagOperationsOnBuses(buses),

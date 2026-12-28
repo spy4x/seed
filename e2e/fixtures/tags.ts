@@ -164,7 +164,7 @@ export class NotesTags {
 
   /** The labels on the row of the note with this title. */
   labels(title: string): Locator {
-    return this.page.locator("li[data-e2e^=note-]").filter({ hasText: title })
+    return this.page.locator("[role=listitem][data-e2e^=note-]").filter({ hasText: title })
       .locator("[data-e2e=note-tag]")
   }
 

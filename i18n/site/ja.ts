@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "本文へスキップ",
   "SiteFrame.tryDemo": "ライブデモを試す",
+  "SiteFrame.tryDemoShort": "デモを試す",
   "SiteFooter.pitch": "SaaSの土台を、MITライセンスのオープンソースで。",
   "SiteFooter.builtBy": "<author>{name}</author>が公開しながら開発しています。MITライセンス。",
   "SiteFooter.contact": "お問い合わせ",
@@ -72,7 +73,7 @@ export default {
   "SubscribeForm.sending": "送信中…",
   "SubscribeForm.submit": "購読する",
   "SubscribeForm.botCheckHandoff":
-    "あと一歩です。下の確認が完了したら、もう一度「購読する」を押してください。",
+    "あと一歩です。下の確認が完了すると、このページが自動的に登録を送信します。何も起こらない場合は「購読する」を押してください。",
   "SubscribeForm.botCheckRefused": "人間であることを確認してから、もう一度お試しください。",
   "SubscribeForm.botCheckNoScript":
     "ボット対策の確認にはJavaScriptが必要です。購読するには、ブラウザでJavaScriptを有効にしてください。",
@@ -117,6 +118,8 @@ export default {
   "NewsletterPage.promisePrivate":
     "メールアドレスはこのニュースレターにのみ使い、ほかの用途には使いません。",
   "NewsletterOff.title": "{site}ニュースレター",
+  "NewsletterOff.signupUnavailable":
+    "現在、一時的に登録できません。1分後にもう一度お試しください。",
   "NewsletterOff.noticeTitle": "ニュースレターは停止中です",
   "NewsletterOff.notice":
     "このサイトでは現在、購読の受け付けとニュースレターの配信を停止しています。再開すれば、確認リンクと購読解除リンクも再び使えるようになります。",
@@ -126,6 +129,7 @@ export default {
   "CtaBand.title": "1分で動くところを見てみましょう",
   "CtaBand.lead":
     "デモは、初日から手に入るアプリそのものです。登録なしで開けて、ゲストアカウントには最初からサンプルデータが入っています。",
+  "CtaBand.signUp": "アカウントを作成",
   "Architecture.webApp": "Webアプリ",
   "Architecture.website": "Webサイト",
   "Architecture.api": "API",
@@ -160,7 +164,7 @@ export default {
   "HomeStatus.billing": "Stripeによるメンバー単位の課金と無料トライアル",
   "HomeStatus.account":
     "プロフィール写真、ログイン中のデバイス一覧、自分のデータのダウンロード、7日間取り消せるアカウント削除",
-  "HomeStatus.tokens": "個人用APIトークン",
+  "HomeStatus.tokens": "個人用APIトークンと、ClaudeやGeminiなどのAIアシスタントの接続",
   "HomeStatus.realtime": "リアルタイム更新、オフラインアプリ、Webプッシュ",
   "HomeStatus.digest": "グループの変更をまとめた週次ダイジェストメール。本人がオンにするまでオフ",
   "HomeStatus.telegram": "Telegramボット：チャットへの通知と、1ファイルで書ける独自コマンド",
@@ -171,7 +175,7 @@ export default {
   "HomeStatus.notBuiltDesktop": "Windows、macOS、Linux向けのデスクトップアプリ",
   "HomeFaq.tryQuestion": "アカウントなしで試せますか？",
   "HomeFaq.tryAnswer":
-    "はい。「ライブデモを試す」を押すと、サンプルデータ入りのゲストアカウントでアプリが開きます。メールアドレスもパスワードも不要です。ログイン方法を追加することもできますが、デモのデータは毎晩リセットされます。Seed自体にはアカウントが一切不要で、GitHubからクローンするだけです。",
+    "はい。「ライブデモを試す」を押すと、サンプルデータ入りのゲストアカウントでアプリが開きます。メールアドレスもパスワードも不要です。ログイン方法を追加することもできますが、デモのデータは毎日消去されます。Seed自体にはアカウントが一切不要で、GitHubからクローンするだけです。",
   "HomeFaq.fastQuestion": "Seedのアプリが速く感じるのはなぜですか？",
   "HomeFaq.fastAnswer":
     "アプリを開いた後は、一度見た内容を表示するのにサーバーを待たないからです。アプリは各リストのコピーをデバイスに保存し、そこから画面をすぐに描画して、サーバーの応答が届いたら置き換えます。メモ一覧の検索と絞り込みはデバイス上で動きます。アプリを開くときはまずサーバーでログイン状態を確認し、初回の訪問ではデータをダウンロードし、変更の保存はサーバーを待ちます。",
@@ -231,7 +235,7 @@ export default {
   "HomeFeatures.websiteTitle": "公開用Webサイト",
   "HomeFeatures.websiteLink": "Webサイトに含まれるもの",
   "HomeFeatures.websiteText":
-    "このサイトがその例です。トップページ、料金ページ、法務ページ、ニュースレターを9言語でそろえています。",
+    "このサイトがその例です。トップページ、料金ページ、法務ページ、コメントを自分で承認してから公開できるブログ、ニュースレターを9言語でそろえています。",
   "HomeFeatures.all": "すべての機能（スクリーンショットと対応状況付き）",
   "HomeServer.text":
     "Docker ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
@@ -276,6 +280,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "一般的なMVP（新規登録、決済、API、管理画面、デプロイ）の開始価格です。見積もりは必要な機能によって変わり、作業を始める前に確定します。",
   "PricingFaq.mvpLink": "MVP開発の進め方",
+  "PricingFaq.referralQuestion": "友だちを招待すると何か特典はありますか？",
+  "PricingFaq.referralAnswer":
+    "はい、アプリの有料プランが対象です。紹介リンクをシェアすると、友だちのグループが支払った時点で、双方のグループが1か月無料になります。Seed自体は無料のままです。",
   "PricingHero.eyebrow": "料金",
   "PricingHero.title": "Seedは無料です。運用にかかる費用はこちら。",
   "PricingHero.lead":
@@ -375,7 +382,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Seedで作ったプロダクト",
   "BuiltOnSeed.title": "私自身のプロダクトも2つ、Seedで作っています",
   "BuiltOnSeed.pursekin":
-    "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。デモは公開中で、登録は今のところ招待制です。",
+    "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。デモはアカウントなしで開け、登録はどなたでもできます。",
   "BuiltOnSeed.pursekinDemo": "Pursekinのデモを開く",
   "BuiltOnSeed.issuemill":
     "GitHubのissueをもとに私のAIコーディングエージェントを動かし、すべての変更を取り込む前にレビューします。私は毎日使っていますが、新しいユーザーはまだ受け付けていません。",
@@ -399,7 +406,7 @@ export default {
   "BuiltWith.pursekin":
     "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。",
   "BuiltWith.pursekinStatus":
-    "デモはアカウントなしで開けます。有料のクラウド版が公開されるまで、登録は招待制です。",
+    "デモはアカウントなしで開けます。有料のクラウド版には、どなたでも登録できます。",
   "BuiltWith.pursekinGave":
     "ログイン、ロール付きのグループとしての世帯、すべての端末でのリアルタイム同期、オフラインアプリ、9言語対応、管理画面、1台のサーバーへのデプロイ。",
   "BuiltWith.pursekinAdded":
@@ -464,6 +471,8 @@ export default {
   "FeatureSignIn.fact1": "パスワードはWeb CryptoのPBKDF2-SHA-256でハッシュ化（デフォルトで60万回）",
   "FeatureSignIn.fact2": "署名付きのセッションCookieと、すべてのログインイベントの監査ログ",
   "FeatureSignIn.fact3": "個人用APIトークンは鍵付きハッシュとしてのみ保存",
+  "FeatureSignIn.mcp":
+    "MCPエンドポイント<code>/api/v1/mcp</code>：ClaudeやGeminiを1つのグループに対して承認し、いつでも取り消せます。<guide>設定方法を見る</guide>",
   "FeatureSignIn.fact4": "パスキー：保存するのは公開鍵だけで、ログインのチャレンジは1回限り有効",
   "FeatureSignIn.fact5":
     "メールのログインコード：8文字のコードでログインも登録もでき、1回限り・10分間、リクエストしたブラウザでのみ有効で、ハッシュとしてのみ保存",
@@ -499,6 +508,8 @@ export default {
   "FeatureBilling.fact2": "メンバー数に連動する数量",
   "FeatureBilling.fact3": "支払い失敗後の猶予期間（デフォルトで7日間）",
   "FeatureBilling.fact4": "プランの上限はアプリだけでなくサーバーでもチェック",
+  "FeatureBilling.referral":
+    "紹介特典：リンクをシェアすると、友だちの支払い後に双方のグループが1か月無料になります",
   "FeatureBilling.notYet1": "Stripe以外の決済サービス",
   "FeatureBilling.code": "課金ガイドを読む",
   "FeaturePrivacy.nav": "プライバシー",
@@ -647,6 +658,7 @@ export default {
     "other": "ダッシュボードからAPIトークンまで、{count}個のモジュール",
   },
   "FeatureAdmin.fact3": "リスクのある操作は事前に確認を求め、すべての操作を監査ログに記録",
+  "FeatureAdmin.fact4": "アプリ内フィードバック。F キーで送られた声に、管理画面からメールで返信",
   "FeatureAdmin.notYet1": "ユーザーとしてログインし、その人と同じ画面を見る機能",
   "FeatureAdmin.code": "管理画面アプリを読む",
   "FeatureDeploy.nav": "デプロイと監視",
@@ -672,13 +684,13 @@ export default {
   "FeatureWebsite.fact3":
     "ダブルオプトイン、ワンクリック購読解除、受信者の言語で届くメールに対応したニュースレター",
   "FeatureWebsite.fact4":
-    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐBingなどの検索エンジンに知らせるIndexNow通知（キーを設定するまでオフ）に対応",
+    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、オペレーターの承認後に記事の下に表示されるコメント、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、エディターからアップロードする画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐBingなどの検索エンジンに知らせるIndexNow通知（キーを設定するまでオフ）に対応",
   "FeatureWebsite.fact5": "連絡先リンクは管理画面で設定し、フッターと構造化データに表示",
   "FeatureWebsite.fact6":
     "ショップ用のオプションのカタログを管理画面で編集：写真、カラー、サイズ、サイズ表、売り切れのサイズを持つアイテムを、販売するすべての言語で。アイテムと共有先ごとに短いトラッキングリンクも作れます",
   "FeatureWebsite.fact7": "sitemap.xml、robots.txt、canonicalリンク、Open Graph画像",
   "FeatureWebsite.fact8":
-    "自分のUmamiを使ったCookie不要のアクセス解析（任意）。すべてのCTAにイベントを付け、管理画面の統計ページで、ソース別・アイテム別の訪問数と注文クリック数を確認できます",
+    "自分のUmamiを使ったCookie不要のアクセス解析（任意）。すべてのCTAにイベントを付け、管理画面の統計ページで、ソース別・アイテム別の訪問数と注文クリック数、アプリでの新規登録からアップグレードまでのステップを確認できます",
   "FeatureWebsite.code": "Webサイトのコードを読む",
   "FeatureQuality.nav": "テスト",
   "FeatureQuality.title": "大事なところをテスト",
@@ -790,9 +802,11 @@ export default {
   "AdminTour.newsletterText": "購読者と配信済みの内容。リストはCSVでエクスポート。",
   "AdminTour.blog": "ブログ",
   "AdminTour.blogText":
-    "サイトの記事を言語ごとに、下書きから公開まで。公開後は各チャンネルへ自動で投稿。",
+    "サイトの記事を言語ごとに、下書きから公開まで。公開後は各チャンネルへ自動で投稿。読者のコメントは承認するまで非公開。",
   "AdminTour.contactLinks": "連絡先",
   "AdminTour.contactLinksText": "サイトのフッターに載せる連絡先を、デプロイなしで変更。",
+  "AdminTour.feedback": "フィードバック",
+  "AdminTour.feedbackText": "アプリから届いた声を、送信ページと評価つきで確認し、メールで返信。",
   "AdminTour.catalog": "カタログ",
   "AdminTour.catalogText": "オプションのショップ：アイテム、価格、サイズ、写真、共有リンク。",
   "AdminTour.audit": "監査ログ",
@@ -805,7 +819,7 @@ export default {
   "AdminTour.system": "システム",
   "AdminTour.systemText": "データベース、キャッシュ、ジョブキュー、バックアップの状態。",
   "AdminTour.tokens": "APIトークン",
-  "AdminTour.tokensText": "すべてのAPIトークンと、その持ち主、最終使用日時。",
+  "AdminTour.tokensText": "すべてのAPIトークンと承認済みアプリ、その持ち主、最終使用日時。",
   "AdminTour.operator": "オペレーター",
   "AdminTour.operatorText":
     "日々のサポート：ユーザーの検索、セッションの終了、パスワード再設定メールの送信、グループの管理。",
@@ -845,7 +859,7 @@ export default {
     "管理画面アプリはプロダクトと同じリポジトリにあり、専用のホストで動き、MITライセンスで無料です。",
   "AdminTour.tryTitle": "管理画面を実際に試す",
   "AdminTour.tryLead":
-    "このアカウントで、ライブデモの管理画面にログインできます。架空の人物に加えて、デモに登録したすべての人が、メールアドレスと IP アドレス付きで表示されます。内容は毎晩リセットされます。Webサイトの変更と、実際の購読者へのメール送信はオフになっています。",
+    "このアカウントで、ライブデモの管理画面にログインできます。架空の人物に加えて、デモに登録したすべての人が、メールアドレスと IP アドレス付きで表示されます。内容は毎日消去されます。Webサイトの変更と、実際の購読者へのメール送信はオフになっています。",
   "AdminTour.tryEmail": "メールアドレス",
   "AdminTour.tryPassword": "パスワード",
   "AdminTour.tryOpen": "管理画面を開く",
@@ -1050,6 +1064,7 @@ export default {
   "Blog.morePosts": "ほかの記事",
   "Blog.comments": "コメント",
   "Blog.commentByNobody": "読者",
+  "Blog.writeComment": "コメントを書く",
   "Blog.breadcrumb": "パンくずリスト",
   "PostFigure.noScript":
     "記事の数値で表示しています。自分の数値で試すにはJavaScriptを有効にしてください。",

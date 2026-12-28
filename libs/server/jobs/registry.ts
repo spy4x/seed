@@ -21,12 +21,13 @@ import { stepsJob } from "@spy4x/server/outbox"
 import { describeCron, parseCron } from "@spy4x/time/cron"
 import type { BillingProvider } from "@spy4x/billing"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
-import { BillingNoticeKind, type Plan } from "@domain/billing"
+import { BillingNoticeKind, type Plan, type Product } from "@domain/billing"
 import {
   BLOG_CROSSPOST_JOB,
   BLOG_INDEXNOW_JOB,
   BLOG_POST_JOBS,
   BLOG_PUBLISH_JOB,
+  BLOG_SHARE_READ_JOB,
   BLOG_SHARE_RESULTS_JOB,
   BLOG_VIDEO_SEND_JOB,
   type BlogChannelKind,
@@ -34,12 +35,14 @@ import {
 } from "@domain/blog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
+import { REFERRAL_REWARDS_JOB, referralRewardsJob } from "../billing/referral-rewards.ts"
 import { SEAT_SYNC_JOB, seatSyncJob } from "../billing/seat-sync.ts"
 import { HANDOVER_CANCEL_JOB, handoverCancelJob } from "../billing/handover-cancel.ts"
 import {
   DUPLICATE_SUBSCRIPTION_JOB,
   duplicateSubscriptionJob,
 } from "../billing/duplicate-subscriptions.ts"
+import { OWNED_PLAN_CANCEL_JOB, ownedPlanCancelJob } from "../billing/owned-plans.ts"
 import { blogPublishJob } from "../blog/blog-publish-job.ts"
 import { blogIndexNowJob } from "../blog/blog-indexnow-job.ts"
 import type { IndexNowSetup } from "./indexnow.ts"
@@ -48,7 +51,11 @@ import { catalogIndexNowJob, type CatalogPages } from "../catalog/catalog-indexn
 import { DEFAULT_ITEM_PATH } from "../catalog/tracking.ts"
 import { blogCrosspostJob, type BlogCrosspostSetup } from "../blog/blog-crosspost-job.ts"
 import { blogVideoSendJob, type VideoSender } from "../blog/blog-video-send-job.ts"
-import { blogShareResultsJob, type ShareResultsSetup } from "../blog/blog-share-results-job.ts"
+import {
+  blogShareReadJob,
+  blogShareResultsJob,
+  type ShareResultsSetup,
+} from "../blog/blog-share-results-job.ts"
 import { autoPostJob, type AutoPostSetup } from "../blog/auto-post.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
 import { dataExportSectionsOf } from "./data-export-sections.ts"
@@ -61,6 +68,7 @@ import {
   accountRestoredMailJob,
 } from "./account-deletion.ts"
 import { API_TOKEN_CREATED_MAIL_JOB, apiTokenCreatedMailJob } from "./api-token-mail.ts"
+import { APP_CREDENTIALS_MAIL_JOB, appCredentialsMailJob } from "./app-credentials-mail.ts"
 import type { ServerFiles } from "../files/files.ts"
 import {
   DATA_EXPORT_BUILD_JOB,
@@ -73,6 +81,7 @@ import {
 import { billingNoticeMailJob, giftEndingMailJob, giftEndingsJob } from "./billing-notice-mail.ts"
 import { cleanupSteps } from "./cleanup.ts"
 import { EMAIL_CODE_MAIL_JOB, emailCodeMailJob } from "./email-code-mail.ts"
+import { FEEDBACK_REPLY_MAIL_JOB, feedbackReplyMailJob } from "./feedback-reply-mail.ts"
 import { type JobHandler, OUTBOX_CLEANUP_JOB } from "./jobs.ts"
 import {
   PASSWORD_RESET_MAIL_JOB,
@@ -156,18 +165,23 @@ export interface JobDeps {
   autoPost?: AutoPostSetup
   /**
    * The sender of each channel kind that takes a post's video (`blog.video-send`); none when left
-   * out, so every send fails with a clear error until spy4x/seed#1133 and #1134 add them.
+   * out, so every send fails with a clear error. The worker adds the Telegram one with the bot,
+   * file storage and the website's address (spy4x/seed#1134).
    */
   videoSenders?: Partial<Record<BlogChannelKind, VideoSender>>
   /** How jobs ask the public website something, such as whether a post is live. */
   fetch: typeof fetch
   /** The plan catalog the billing jobs read, `PLANS` unless a test passes its own. */
   plans?: readonly Plan[]
+  /** The products that say what a group bought, `PRODUCTS` unless a test passes its own. */
+  products?: readonly Product[]
   /**
    * The notes example's switch (`readNotesSetup`), left out on. Off, a data export holds no notes,
    * the imports offer no notes kind, and a new account gets no welcome note.
    */
   notes?: NotesSetup
+  /** Whether referrals are on (`BILLING_REFERRALS`); left out, no referral is rewarded. */
+  referrals?: boolean
 }
 
 /**
@@ -288,8 +302,8 @@ export const JOBS: readonly JobDefinition[] = [
     kind: SEAT_SYNC_JOB,
     label: `Seat count sync`,
     about: { group: true },
-    handler: ({ sql, provider, plans }) =>
-      provider ? seatSyncJob({ sql, provider, plans }) : async () => {},
+    handler: ({ sql, provider, plans, products }) =>
+      provider ? seatSyncJob({ sql, provider, plans, products }) : async () => {},
   }),
   defineJob({
     kind: HANDOVER_CANCEL_JOB,
@@ -306,6 +320,17 @@ export const JOBS: readonly JobDefinition[] = [
       `Cancel and refund it in Stripe first.`,
     handler: ({ sql, provider, mail }) =>
       provider ? duplicateSubscriptionJob({ sql, provider, log: mail.log }) : async () => {},
+  }),
+  defineJob({
+    kind: OWNED_PLAN_CANCEL_JOB,
+    label: `Owned plan subscription cancel`,
+    about: { group: true },
+    cannotCancel: `Cancelling it would leave the owner paying for a plan they bought. ` +
+      `Cancel their subscription at its period's end in Stripe first.`,
+    handler: ({ sql, provider, mail, plans, products }) =>
+      provider
+        ? ownedPlanCancelJob({ sql, provider, plans, products, log: mail.log })
+        : async () => {},
   }),
   defineJob({
     kind: PASSWORD_RESET_MAIL_JOB,
@@ -345,6 +370,13 @@ export const JOBS: readonly JobDefinition[] = [
     sendsMail: true,
     about: { userIn: `api_tokens` },
     handler: (deps) => apiTokenCreatedMailJob(mailDeps(deps)),
+  }),
+  defineJob({
+    kind: APP_CREDENTIALS_MAIL_JOB,
+    label: `New app credentials email`,
+    sendsMail: true,
+    about: { userIn: `app_credentials` },
+    handler: (deps) => appCredentialsMailJob(mailDeps(deps)),
   }),
   defineJob({
     kind: ACCOUNT_DELETION_MAIL_JOB,
@@ -448,8 +480,15 @@ export const JOBS: readonly JobDefinition[] = [
         label: BILLING_NOTICE_LABELS[notice],
         sendsMail: true,
         about: { group: true },
-        handler: ({ sql, mail, graceDays, trialRequiresCard, plans }) =>
-          billingNoticeMailJob(notice, { sql, ...mail, graceDays, trialRequiresCard, plans }),
+        handler: ({ sql, mail, graceDays, trialRequiresCard, plans, products }) =>
+          billingNoticeMailJob(notice, {
+            sql,
+            ...mail,
+            graceDays,
+            trialRequiresCard,
+            plans,
+            products,
+          }),
       })
     ),
   // Marks each gift it warns or closes in the same transaction: a rerun does nothing twice.
@@ -459,12 +498,27 @@ export const JOBS: readonly JobDefinition[] = [
     repeat: { cron: `30 3 * * *` },
     handler: ({ sql }) => giftEndingsJob({ sql }),
   }),
+  // Each reward has a row and an idempotency key of its own: a rerun credits nobody twice.
+  defineJob({
+    kind: REFERRAL_REWARDS_JOB,
+    label: `Referral rewards`,
+    repeat: { cron: `41 * * * *` },
+    handler: ({ sql, provider, referrals, log, plans }) =>
+      referralRewardsJob({ sql, provider, referrals, log, plans }),
+  }),
   defineJob({
     kind: GIFT_ENDING_MAIL_JOB,
     label: `Gift ending email`,
     sendsMail: true,
     about: { group: true },
-    handler: ({ sql, mail, plans }) => giftEndingMailJob({ sql, ...mail, plans }),
+    handler: ({ sql, mail, plans, products }) =>
+      giftEndingMailJob({ sql, ...mail, plans, products }),
+  }),
+  defineJob({
+    kind: FEEDBACK_REPLY_MAIL_JOB,
+    label: `Feedback reply email`,
+    sendsMail: true,
+    handler: (deps) => feedbackReplyMailJob(mailDeps(deps)),
   }),
   defineJob({
     kind: SUBSCRIBER_CONFIRM_MAIL_JOB,
@@ -506,8 +560,8 @@ export const JOBS: readonly JobDefinition[] = [
     handler: ({ sql, mail, crosspost }) =>
       blogCrosspostJob({ sql, setup: crosspost, log: mail.log }),
   }),
-  // Sends once: the send row stays locked through the call, and each sender is idempotent for a
-  // retry after a crash (libs/server/blog/blog-video-send-job.ts).
+  // Sends once: the job marks the send before calling the sender, and a retry fails a marked send
+  // (libs/server/blog/blog-video-send-job.ts).
   defineJob({
     kind: BLOG_VIDEO_SEND_JOB,
     label: `Send an approved blog video to a channel`,
@@ -555,6 +609,13 @@ export const JOBS: readonly JobDefinition[] = [
     handler: ({ sql, mail, shareResults }) =>
       blogShareResultsJob({ sql, setup: shareResults, log: mail.log }),
   }),
+  // Not repeating: a repeating kind would start a second hourly chain for every row of it.
+  defineJob({
+    kind: BLOG_SHARE_READ_JOB,
+    label: `Read one shared copy's numbers`,
+    handler: ({ sql, mail, shareResults }) =>
+      blogShareReadJob({ sql, setup: shareResults, log: mail.log }),
+  }),
   // Both run only on an import in the step they finish, so a rerun changes nothing.
   defineJob({
     kind: IMPORT_READ_JOB,
@@ -584,18 +645,19 @@ export const JOBS: readonly JobDefinition[] = [
 export const SLOW_JOB_KINDS: readonly string[] = [IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB]
 
 /**
- * The bulk job kinds, which the worker runs in the bulk lane (docs/jobs.md, "Lanes"): long work
- * (a whole mailing list, a person's whole data, an import file, a video upload, a nightly sweep)
- * that would hold a sign-in code mail back for minutes. A new job that runs for seconds and is not
- * an image belongs here.
+ * The bulk lane (docs/jobs.md, "Lanes") keeps long jobs and batches of mail such as weekly
+ * digests from delaying sign-in codes. Image jobs have their own lane.
  */
 export const BULK_JOB_KINDS: readonly string[] = [
   SUBSCRIBER_SEND_ISSUE_JOB,
+  WEEKLY_DIGEST_MAIL_JOB,
   DATA_EXPORT_BUILD_JOB,
   IMPORT_READ_JOB,
   IMPORT_COMMIT_JOB,
   BLOG_SHARE_RESULTS_JOB,
+  BLOG_SHARE_READ_JOB,
   BLOG_VIDEO_SEND_JOB,
+  REFERRAL_REWARDS_JOB,
   OUTBOX_CLEANUP_JOB,
 ]
 

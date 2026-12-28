@@ -80,7 +80,7 @@ export async function listAdminNotifications(
     SELECT id::text AS id, kind, created_at, read_at
     FROM notifications
     WHERE user_id = ${userId}
-    ORDER BY id DESC
+    ORDER BY notifications.id DESC
     LIMIT ${limit}
   `
   const [{ total, unread }] = await sql<{ total: number; unread: number }[]>`

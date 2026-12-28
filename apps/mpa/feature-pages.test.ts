@@ -19,7 +19,7 @@ import { localePath, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
 import type { Language } from "@domain/identity"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 
 /** Per language, the words that point up or down the page ("see below"). */
 const POINTS_UP_OR_DOWN: Record<Language, RegExp> = {
@@ -135,7 +135,7 @@ describe("the feature pages", () => {
       renderToString(h(SiteLanguage, { language: `en`, children }))
     let site!: Site
     inEnglish(h(() => ((site = useSite()), null), null))
-    for (const feature of tiers(site).flatMap((tier) => tier.features)) {
+    for (const feature of tiers(site, false).flatMap((tier) => tier.features)) {
       const html = feature.visual ? inEnglish(feature.visual) : ``
       expect(Boolean(feature.shots), feature.id).toBe(/<picture[\s>][\s\S]*?<img[\s>]/.test(html))
     }

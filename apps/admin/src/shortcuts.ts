@@ -1,10 +1,10 @@
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { generalRows, SHORTCUT_GROUPS, type ShortcutRow } from "@ui/shortcuts.tsx"
+import { generalRows, SHORTCUT_GROUPS, type ShortcutRow } from "@ui/shell/shortcuts.tsx"
 import {
   type AdminGoTo,
   type AdminPageCommand,
   adminPageCommand,
-} from "@ui/admin-palette-commands.ts"
+} from "@ui/admin/palette-commands.ts"
 import type { AdminModule } from "./modules/types.ts"
 
 /** The second key of each module's "Go to" sequence, by module id: `g u` opens Users. */
@@ -17,6 +17,7 @@ export const ADMIN_GO_KEYS: Readonly<Record<string, string>> = {
   newsletter: "m",
   blog: "p",
   "contact-links": "l",
+  feedback: "f",
   catalog: "c",
   audit: "a",
   jobs: "j",
@@ -26,27 +27,36 @@ export const ADMIN_GO_KEYS: Readonly<Record<string, string>> = {
 }
 
 /**
- * The blog's own pages that a `g` sequence opens too, while the blog module is shown: `g h` the
- * sharing channels, `g n` the live posts that still need sharing.
+ * A module's own pages that a `g` sequence opens too, while the module is shown: `g h` the blog's
+ * sharing channels, `g n` the live posts that still need sharing, `g r` the app credentials.
  */
-const BLOG_GO_PAGES: readonly AdminGoTo[] = [
+const MODULE_GO_PAGES: readonly (AdminGoTo & { module: string })[] = [
   {
+    module: "blog",
     id: "blog-channels",
     keys: "g h",
     key: `AdminShortcuts.sharingChannels`,
     href: "/blog/channels",
   },
   {
+    module: "blog",
     id: "blog-needs-sharing",
     keys: "g n",
     key: `AdminShortcuts.needsSharing`,
     href: "/blog?sharing=todo",
   },
+  {
+    module: `api-tokens`,
+    id: `app-credentials`,
+    keys: `g r`,
+    key: `AdminShortcuts.appCredentials`,
+    href: `/api-tokens/apps`,
+  },
 ]
 
 /**
- * Every `g` destination of the modules shown, in the rail's order, then the blog's own pages while
- * the blog is shown: the shortcuts bind them and the palette lists them.
+ * Every `g` destination of the modules shown, in the rail's order, then the pages in
+ * {@link MODULE_GO_PAGES}: the shortcuts bind them and the palette lists them.
  */
 export function adminGoTo(modules: readonly AdminModule[]): AdminGoTo[] {
   const goTo = modules.flatMap((module): AdminGoTo[] => {
@@ -54,8 +64,8 @@ export function adminGoTo(modules: readonly AdminModule[]): AdminGoTo[] {
     if (key === undefined) return []
     return [{ id: module.id, keys: `g ${key}`, key: module.nav.name, href: module.nav.href }]
   })
-  const blog = modules.some((module) => module.id === `blog`) ? BLOG_GO_PAGES : []
-  return [...goTo, ...blog]
+  const shown = new Set(modules.map((module) => module.id))
+  return [...goTo, ...MODULE_GO_PAGES.filter((page) => shown.has(page.module))]
 }
 
 /** The modules whose first page is a list with a search field, which `/` focuses. */

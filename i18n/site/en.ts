@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Skip to content",
   "SiteFrame.tryDemo": "Try the live demo",
+  "SiteFrame.tryDemoShort": "Try demo",
   "SiteFooter.pitch": "The groundwork of your SaaS, open source under the MIT licence.",
   "SiteFooter.builtBy": "Built in public by <author>{name}</author>. MIT licence.",
   "SiteFooter.contact": "Contact",
@@ -68,7 +69,7 @@ export default {
   "SubscribeForm.sending": "Sending…",
   "SubscribeForm.submit": "Subscribe",
   "SubscribeForm.botCheckHandoff":
-    "One more step: once the bot check below passes, press Subscribe again.",
+    "One more step: once the bot check below passes, this page sends your sign-up by itself. If nothing happens, press Subscribe.",
   "SubscribeForm.botCheckRefused": "Confirm you are a person, then try again.",
   "SubscribeForm.botCheckNoScript":
     "The bot check needs JavaScript. Turn it on in your browser to subscribe.",
@@ -108,6 +109,8 @@ export default {
   "NewsletterPage.promiseUnsubscribe": "Every email has a link that unsubscribes you in one click.",
   "NewsletterPage.promisePrivate": "Your email is used for this newsletter and nothing else.",
   "NewsletterOff.title": "The {site} newsletter",
+  "NewsletterOff.signupUnavailable":
+    "Signup is temporarily unavailable. Please try again in a minute.",
   "NewsletterOff.noticeTitle": "The newsletter is off",
   "NewsletterOff.notice":
     "This site isn't taking subscriptions right now and isn't sending the newsletter. Confirm and unsubscribe links will work again once it's back on.",
@@ -117,6 +120,7 @@ export default {
   "CtaBand.title": "See it working in a minute",
   "CtaBand.lead":
     "The demo is the app you get on day one. Open it without signing up: your guest account starts with sample data.",
+  "CtaBand.signUp": "Create an account",
   "Architecture.webApp": "Web app",
   "Architecture.website": "Website",
   "Architecture.api": "API",
@@ -151,7 +155,8 @@ export default {
   "HomeStatus.billing": "Per-member billing with trials, through Stripe",
   "HomeStatus.account":
     "A profile picture, the list of signed-in devices, a download of your own data, and account deletion with a 7‑day undo",
-  "HomeStatus.tokens": "Personal API tokens",
+  "HomeStatus.tokens":
+    "Personal API tokens, and a way to connect AI assistants such as Claude or Gemini",
   "HomeStatus.realtime": "Realtime, the offline app and web push",
   "HomeStatus.digest":
     "A weekly e-mail digest of what changed in your groups, off until a person turns it on",
@@ -165,7 +170,7 @@ export default {
   "HomeStatus.notBuiltDesktop": "A desktop app for Windows, macOS and Linux",
   "HomeFaq.tryQuestion": "Can I try it without an account?",
   "HomeFaq.tryAnswer":
-    "Yes. “Try the live demo” opens the app in a guest account with demo data, no email or password needed. You can add a sign-in method, but the demo is still wiped every night. Seed itself needs no account at all: clone it from GitHub.",
+    "Yes. “Try the live demo” opens the app in a guest account with demo data, no email or password needed. You can add a sign-in method, but the demo is still wiped every day. Seed itself needs no account at all: clone it from GitHub.",
   "HomeFaq.fastQuestion": "Why does a Seed app feel fast?",
   "HomeFaq.fastAnswer":
     "Once it is open, it does not wait on the server to show what you have already seen. The app keeps a copy of each list on the device, paints a screen from it at once and replaces it with the server's answer when that arrives. The notes list's search and filters run on the device. Opening the app checks your sign-in with the server first, the first visit downloads the data, and saving a change waits on the server.",
@@ -225,7 +230,7 @@ export default {
   "HomeFeatures.websiteTitle": "Public website",
   "HomeFeatures.websiteLink": "What the website includes",
   "HomeFeatures.websiteText":
-    "This site is the example: a home page, pricing, legal pages and a newsletter, in nine languages.",
+    "This site is the example: a home page, pricing, legal pages, a blog with comments you approve first, and a newsletter, in nine languages.",
   "HomeFeatures.all": "All features, with screenshots and status",
   "HomeServer.text":
     "Docker Compose starts the API, the worker, the web app, Postgres, Valkey and Traefik with automatic certificates. Metrics and logs go to VictoriaMetrics and VictoriaLogs with Grafana on top, and a backup container saves an encrypted copy of the database every day. Nothing bills you per request, so a traffic spike costs you nothing extra.",
@@ -270,6 +275,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "It is the starting price of a typical MVP: sign-up, payments, an API, an admin panel and deployment. Your quote depends on your features and is fixed before work starts.",
   "PricingFaq.mvpLink": "How an MVP build works",
+  "PricingFaq.referralQuestion": "Do I get anything for inviting a friend?",
+  "PricingFaq.referralAnswer":
+    "Yes, on a paid plan in the app: share your referral link, and both groups get a free month once your friend's group pays. Seed itself stays free.",
   "PricingHero.eyebrow": "Pricing",
   "PricingHero.title": "Seed is free. Here is what it costs to run.",
   "PricingHero.lead":
@@ -369,7 +377,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Built with Seed",
   "BuiltOnSeed.title": "Two of my own products are built on it",
   "BuiltOnSeed.pursekin":
-    "A finance tracker for a person or a family, in any mix of currencies. Its demo is open, and sign-up is by invitation for now.",
+    "A finance tracker for a person or a family, in any mix of currencies. The demo opens without an account, and anyone can sign up.",
   "BuiltOnSeed.pursekinDemo": "Open Pursekin's demo",
   "BuiltOnSeed.status": "What works today and what is not built yet",
   "BuiltOnSeed.issuemill":
@@ -392,7 +400,7 @@ export default {
   "BuiltWith.end": "Want to build yours? <link>Start a product from Seed</link>",
   "BuiltWith.pursekin": "A finance tracker for a person or a family, in any mix of currencies.",
   "BuiltWith.pursekinStatus":
-    "The demo opens without an account. Sign-up is by invitation until its paid cloud opens.",
+    "The demo opens without an account. Anyone can sign up for the paid cloud.",
   "BuiltWith.pursekinGave":
     "Sign-in, households as groups with roles, live sync on every device, the offline app, nine languages, the admin panel and deploy to one server.",
   "BuiltWith.pursekinAdded":
@@ -461,6 +469,8 @@ export default {
     "Passwords hashed with PBKDF2-SHA-256 through Web Crypto, 600,000 rounds by default",
   "FeatureSignIn.fact2": "Signed session cookies, and an audit trail of every sign-in event",
   "FeatureSignIn.fact3": "Personal API tokens, stored only as keyed hashes",
+  "FeatureSignIn.mcp":
+    "An MCP endpoint, <code>/api/v1/mcp</code>: a person approves Claude or Gemini for one group and can revoke it at any time. <guide>Set it up</guide>",
   "FeatureSignIn.fact4":
     "Passkeys: only the public key is stored, and each sign-in challenge works once",
   "FeatureSignIn.fact5":
@@ -500,6 +510,8 @@ export default {
   "FeatureBilling.fact2": "Quantities that follow the member count",
   "FeatureBilling.fact3": "A grace period after a failed payment, 7 days by default",
   "FeatureBilling.fact4": "Plan limits checked on the server, not only in the app",
+  "FeatureBilling.referral":
+    "A referral reward: share your link, and both groups get a free month once the friend pays",
   "FeatureBilling.notYet1": "Payment providers other than Stripe",
   "FeatureBilling.code": "Read the billing guide",
   "FeaturePrivacy.nav": "Privacy",
@@ -655,6 +667,8 @@ export default {
     "other": "{count} modules, from the dashboard to API tokens",
   },
   "FeatureAdmin.fact3": "Risky actions ask first, and every action is written to the audit log",
+  "FeatureAdmin.fact4":
+    "In-app feedback: people press F in the app, and you answer by email from the admin app",
   "FeatureAdmin.notYet1": "Signing in as a person to see what they see",
   "FeatureAdmin.code": "Read the admin app",
   "FeatureDeploy.nav": "Deploy and monitoring",
@@ -681,14 +695,14 @@ export default {
   "FeatureWebsite.fact3":
     "A newsletter with double opt-in, one-click unsubscribe and mails in the reader's language",
   "FeatureWebsite.fact4":
-    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, an RSS feed, article structured data, old links that redirect when a post's URL changes, covers in the post lists, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping, off until you set its key, so Bing and other search engines hear of a new or changed post at once",
+    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, comments that an operator approves before they show under a post, an RSS feed, article structured data, old links that redirect when a post's URL changes, covers in the post lists, images uploaded from the editor, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping, off until you set its key, so Bing and other search engines hear of a new or changed post at once",
   "FeatureWebsite.fact5":
     "Contact links set in the admin panel, shown in the footer and the structured data",
   "FeatureWebsite.fact6":
     "An optional catalog for a shop, edited in the admin panel: items with photos, colours, sizes, a size chart and sold-out sizes, in every language you sell in, with a short tracking link per item and place you share it",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, canonical links and Open Graph images",
   "FeatureWebsite.fact8":
-    "Optional cookieless analytics in your own Umami, with an event on every call to action and a Stats page in the admin panel: visits and order clicks per source and per item",
+    "Optional cookieless analytics in your own Umami, with an event on every call to action and a Stats page in the admin panel: visits and order clicks per source and per item, and the app's steps from sign-up to upgrade",
   "FeatureWebsite.code": "Read the website's code",
   "FeatureQuality.nav": "Tests",
   "FeatureQuality.title": "Tested where it matters",
@@ -800,9 +814,12 @@ export default {
   "AdminTour.newsletterText": "Who subscribed and what was sent. Export the list as CSV.",
   "AdminTour.blog": "Blog",
   "AdminTour.blogText":
-    "Posts for the site in each language, from draft to published, posted to your channels automatically.",
+    "Posts for the site in each language, from draft to published, posted to your channels automatically. Readers' comments wait for your approval.",
   "AdminTour.contactLinks": "Contact links",
   "AdminTour.contactLinksText": "Where people reach you, in the site's footer, with no deploy.",
+  "AdminTour.feedback": "Feedback",
+  "AdminTour.feedbackText":
+    "What people send from the app, with its page and rating, to answer by email and mark done.",
   "AdminTour.catalog": "Catalog",
   "AdminTour.catalogText": "An optional shop: items, prices, sizes, photos and share links.",
   "AdminTour.audit": "Audit log",
@@ -815,7 +832,8 @@ export default {
   "AdminTour.system": "System",
   "AdminTour.systemText": "The health of the database, the cache, the job queue and the backup.",
   "AdminTour.tokens": "API tokens",
-  "AdminTour.tokensText": "Every API token, whose it is and when it was last used.",
+  "AdminTour.tokensText":
+    "Every API token and approved app, whose it is and when it was last used.",
   "AdminTour.operator": "Operator",
   "AdminTour.operatorText":
     "Day-to-day support: find people, end sessions, send password-reset emails, manage groups.",
@@ -857,7 +875,7 @@ export default {
     "The admin app lives in the same repository as the product, runs on its own host, and is free under the MIT licence.",
   "AdminTour.tryTitle": "Try the admin panel yourself",
   "AdminTour.tryLead":
-    "Sign in to the live demo's admin panel with this account. You will see the made-up people and everyone who signed up to the demo, with their addresses and IP addresses. Everything resets every night. Changes to the website and emails to real subscribers are switched off.",
+    "Sign in to the live demo's admin panel with this account. You will see the made-up people and everyone who signed up to the demo, with their addresses and IP addresses. Everything is wiped every day. Changes to the website and emails to real subscribers are switched off.",
   "AdminTour.tryEmail": "Email",
   "AdminTour.tryPassword": "Password",
   "AdminTour.tryOpen": "Open the admin panel",
@@ -1063,6 +1081,7 @@ export default {
   "Blog.morePosts": "More posts",
   "Blog.comments": "Comments",
   "Blog.commentByNobody": "A reader",
+  "Blog.writeComment": "Write a comment",
   "Blog.breadcrumb": "Breadcrumb",
   "PostFigure.noScript": "Shown with the post's numbers. Turn on JavaScript to try your own.",
   "PostFigure.rssLink": "Try it on the website: {link}",

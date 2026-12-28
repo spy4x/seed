@@ -2,7 +2,7 @@
 /**
  * Copies the app to a server over SSH and starts it there with Compose.
  *
- * Usage: `deno task deploy [--allow-dirty] [env file]`. The env file defaults to
+ * Usage: `deno task deploy [--allow-dirty] [--allow-missing-migrations] [env file]`. Defaults to
  * `infra/envs/.env.prod` and must live under `infra/`. It reads:
  *
  * - `SSH_TO_SERVER` (required): the SSH destination, `user@host` or a `Host` alias from
@@ -16,24 +16,29 @@
  * rsync as a destination, the second runs unquoted in the remote shell (so `~/bin/deno` works).
  * `PATH_ON_SERVER` is quoted.
  *
+ * Deploys to one server directory wait on local and server locks (deploy-lock.ts). The checks
+ * below run again after waiting, before the first copy.
+ *
  * Before anything is sent, the deploy stops when the working tree has uncommitted changes,
  * untracked files included, because the copy sends the files as they are on disk and what runs on
  * the server would then match no commit. `--allow-dirty` sends them anyway. It stops when the env
- * file does not set `ENV=prod`. It also stops when a
+ * file's `.age` file is newer and its values differ or cannot be compared (env-age.ts), with that
+ * flag too. It stops when the env file does not set `ENV=prod`. It also stops when a
  * password or secret in the env file equals one that `infra/envs/.env.example` prints, or when one
  * that the example file sets is empty or left out, or when it is a service's built-in password
  * (`GRAFANA_PASS=admin`). The message names each such variable and never prints a value. It stops
  * when `MPA_DOMAIN` is set without the `mpa` profile in `COMPOSE_PROFILES`, or the other way round.
  *
- * Six steps, each stopping the deploy when it fails, then a seventh that may fail. First rsync the
+ * Each step stops the deploy on failure except the final cleanup. First rsync the
  * files that `infra/deploy/include.txt` names into a staging directory beside the app's,
  * `<PATH_ON_SERVER>.next`, which no container mounts and which stays between deploys. The copy
  * leaves out every env file (any `.env*` or `*.env`, anywhere, and the chosen env file itself) and
  * the web push keys, replaces every staged file that differs from this checkout's, a newer one
  * too, and deletes staged files under those paths that are gone here. Copy the chosen env file to
  * `infra/envs/.env` in the staging directory, readable by its owner only. Build the images there
- * with `deno task compose build`; a failed build leaves the app's directory and its containers
- * untouched. Switch: rsync the staging directory into the app's directory on the server with the
+ * with `deno task compose build`, then check migration history with the staged image. A failed
+ * build or check leaves the app's directory and its containers untouched. Switch: rsync the
+ * staging directory into the app's directory on the server with the
  * same filters and `--delete` (excluded files, `.volumes` and the web push keys among them, are
  * never deleted, so a file placed by hand under `apps/`, `libs/` or `infra/` survives only if it
  * is an env file or the web push keys), and copy the env file beside it. A deploy from an older
@@ -45,9 +50,10 @@
  * pending migrations before the API and the worker start, and a failed migration fails this step.
  * That task refuses a host port something else holds before it changes anything, and starts the
  * product before the optional services, then waits for the product's health checks, and fails when
- * one is unhealthy (compose-checks.ts). Last, once the app is up, it removes
- * dangling images (`image prune --force`, with the engine `CONTAINER_PROVIDER` names) so old builds
- * do not fill the server's disk; a failed prune only warns.
+ * one is unhealthy (compose-checks.ts). Last, once the app is up, it removes dangling images
+ * (`image prune --force`, with the engine `CONTAINER_PROVIDER` names) so old builds do not fill the
+ * server's disk; a failed prune only warns. On Docker it removes only images Compose built, because
+ * Docker also counts an image pulled by digest as dangling and CI on the same host pulls those.
  *
  * @module
  */
@@ -55,7 +61,10 @@
 import { error, log, success } from "./+lib.ts"
 import { createEnvReader, readEnvVar } from "@spy4x/server/config"
 import { shellQuote } from "@spy4x/platform/universal/shell"
+import { deployLockPath, type DeployTarget, withDeployLock, withServerLock } from "./deploy-lock.ts"
+import { refuseOutdatedEnv } from "./env-age.ts"
 import { describeEnvFileError, readEnvFile } from "./env-file.ts"
+import { DATA_DIR, dataDir, OLDER_MAJORS } from "./postgres-data.ts"
 import { containerProvider } from "./proxy-network.ts"
 
 /** The env file used when no argument names one. */
@@ -244,6 +253,7 @@ export async function planFromEnvFile(
   envFilePath: string,
   read: (path: string) => Promise<Record<string, string>> = readEnvFile,
   commit?: string,
+  allowMissing = false,
 ): Promise<DeployStep[]> {
   const values = await read(envFilePath)
   let example: Record<string, string>
@@ -260,31 +270,33 @@ export async function planFromEnvFile(
   refuseLoopbackProxy(values, envFilePath)
   refuseExampleSecrets(values, example, envFilePath)
   refuseMpaMismatch(values, envFilePath)
-  return planDeploy(values, envFilePath, commit)
+  return planDeploy(values, envFilePath, commit, allowMissing)
 }
 
 /** The flag that lets a deploy send a working tree with uncommitted changes. */
 export const ALLOW_DIRTY_FLAG = "--allow-dirty"
+const ALLOW_MISSING = "--allow-missing-migrations"
 
 /** What the command line of `deno task deploy` asks for. */
 export interface DeployArgs {
   envFilePath: string
   allowDirty: boolean
+  allowMissing: boolean
 }
 
 /**
- * Reads the command line: an optional {@link ALLOW_DIRTY_FLAG} and an optional env file, in any
- * order.
+ * Reads the optional dirty tree and reviewed rollback flags and an env file, in any order.
  *
  * @throws {Error} On an unknown flag or a second env file, so a typo never deploys by accident.
  */
 export function parseDeployArgs(args: readonly string[]): DeployArgs {
   const allowDirty = args.includes(ALLOW_DIRTY_FLAG)
-  const rest = args.filter((arg) => arg !== ALLOW_DIRTY_FLAG)
+  const allowMissing = args.includes(ALLOW_MISSING)
+  const rest = args.filter((arg) => arg !== ALLOW_DIRTY_FLAG && arg !== ALLOW_MISSING)
   const unknown = rest.find((arg) => arg.startsWith("-"))
-  if (unknown) throw new Error(`Unknown option ${unknown}. The only option is ${ALLOW_DIRTY_FLAG}.`)
+  if (unknown) throw new Error(`Unknown option ${unknown}.`)
   if (rest.length > 1) throw new Error(`Name at most one env file, not ${rest.join(" and ")}.`)
-  return { envFilePath: rest[0] ?? DEFAULT_ENV_FILE, allowDirty }
+  return { envFilePath: rest[0] ?? DEFAULT_ENV_FILE, allowDirty, allowMissing }
 }
 
 /**
@@ -390,6 +402,25 @@ export async function readHeadCommit(cwd?: string): Promise<string | undefined> 
 }
 
 /**
+ * The server and app directory the env file's values deploy to, the directory with a leading `~/`
+ * and any trailing `/` removed.
+ *
+ * @throws {import("@spy4x/server/config").MissingEnvError} When either variable is missing.
+ * @throws {Error} When `PATH_ON_SERVER` names no directory of the app's own.
+ */
+export function readDeployTarget(values: Record<string, string>): DeployTarget {
+  const env = createEnvReader(values)
+  const server = readEnvVar(env, "SSH_TO_SERVER")
+  const pathOnServer = readEnvVar(env, "PATH_ON_SERVER")
+  const path = pathOnServer.replace(/^~\//, "").replace(/\/+$/, "")
+  // Empty, the staging copy would land in `~/.next` and the switch would sync it into `/`.
+  if (!path) {
+    throw new Error(`PATH_ON_SERVER must name the app's own directory, not "${pathOnServer}"`)
+  }
+  return { server, path }
+}
+
+/**
  * Builds the deploy steps from the env file's values. Runs nothing.
  *
  * @param commit The deployed commit ({@link readHeadCommit}). Compose builds it into the SPA as its
@@ -401,15 +432,9 @@ export function planDeploy(
   values: Record<string, string>,
   envFilePath: string,
   commit?: string,
+  allowMissing = false,
 ): DeployStep[] {
-  const env = createEnvReader(values)
-  const server = readEnvVar(env, "SSH_TO_SERVER")
-  const pathOnServer = readEnvVar(env, "PATH_ON_SERVER")
-  const path = pathOnServer.replace(/^~\//, "").replace(/\/+$/, "")
-  // Empty, the staging copy would land in `~/.next` and the switch would sync it into `/`.
-  if (!path) {
-    throw new Error(`PATH_ON_SERVER must name the app's own directory, not "${pathOnServer}"`)
-  }
+  const { server, path } = readDeployTarget(values)
   // A sibling of the live directory, which no container mounts. It stays between deploys, so the
   // copy into it sends only what changed.
   const staging = `${path}.next`
@@ -422,9 +447,18 @@ export function planDeploy(
     `cd ${shellQuote(staging)}`,
     `${release}${denoPath} task compose build`,
   ].join(" && ")
+  const compose = `${release}${denoPath} task compose${allowMissing ? ` ${ALLOW_MISSING}` : ""}`
+  // Test the live path before cd, since it can be relative to the SSH user's home.
+  const data = [DATA_DIR, ...OLDER_MAJORS.map(dataDir)]
+    .map((dir) => `[ -e ${shellQuote(`${path}/${dir.slice(2)}`)} ]`).join(" || ")
+  const checkCommand = [
+    `if ${data}; then set -- --existing-data; else set --; fi`,
+    `cd ${shellQuote(staging)}`,
+    `${compose} check-migrations "$@"`,
+  ].join(" && ")
   const remoteCommand = [
     `cd ${shellQuote(path)}`,
-    `${release}${denoPath} task compose up -d`,
+    `${compose} up -d`,
   ].join(" && ")
   /** The filters of both copies, with the lists read from the tree at `root`. */
   const filters = (root: string) => [
@@ -491,15 +525,27 @@ export function planDeploy(
     },
     // A failed build stops the deploy here, with the live directory and its containers untouched.
     { label: "Building the app", command: "ssh", args: [server, buildCommand] },
+    { label: "Checking migrations", command: "ssh", args: [server, checkCommand] },
     { label: "Switching to the new files", command: "ssh", args: [server, switchCommand] },
     { label: "Creating web push keys if missing", command: "ssh", args: [server, vapidCommand] },
     { label: "Starting the app", command: "ssh", args: [server, remoteCommand] },
     // Each build leaves the previous images untagged; without this the server's disk fills over
     // months. Dangling ones only, never `--all`: an off profile's images stay for its next start.
+    // Docker also calls an image pulled by digest dangling, so without the filter each deploy
+    // deletes the images CI on the same host uses, gigabytes it then pulls again. Compose labels the
+    // images it builds: with its project, or, by its classic builder (no buildx), with that builder.
+    // Two commands, because an image must match every label filter of one prune. Podman keeps images
+    // pulled by digest, and not every compose tool it runs sets these labels.
     {
       label: "Removing unused images",
       command: "ssh",
-      args: [server, `${containerProvider(values)} image prune --force`],
+      args: [
+        server,
+        containerProvider(values) === "docker"
+          ? "docker image prune --force --filter label=com.docker.compose.project && " +
+            "docker image prune --force --filter label=com.docker.compose.image.builder=classic"
+          : "podman image prune --force",
+      ],
       optional: true,
     },
   ]
@@ -524,7 +570,8 @@ async function run(step: DeployStep): Promise<number> {
 
 /**
  * Everything `deno task deploy` does before its first step runs: reads the command line, refuses
- * uncommitted changes, reads the commit and plans the steps from the env file.
+ * uncommitted changes and an outdated env file, reads the commit and plans the steps from the env
+ * file.
  *
  * @param argv The command line's arguments.
  * @param read Reads one env file; replaced in tests.
@@ -536,12 +583,13 @@ export async function prepareDeploy(
   read: (path: string) => Promise<Record<string, string>> = readEnvFile,
   cwd?: string,
 ): Promise<DeployStep[]> {
-  const { envFilePath, allowDirty } = parseDeployArgs(argv)
+  const { envFilePath, allowDirty, allowMissing } = parseDeployArgs(argv)
   await refuseUncommittedChanges(allowDirty, cwd)
+  await refuseOutdatedEnv(envFilePath, cwd)
   const commit = await readHeadCommit(cwd)
   if (!commit) log(`No commit found, so the SPA reports no release and no source map is uploaded.`)
   try {
-    return await planFromEnvFile(envFilePath, read, commit)
+    return await planFromEnvFile(envFilePath, read, commit, allowMissing)
   } catch (err) {
     throw new Error(describeEnvFileError(err, envFilePath), { cause: err })
   }
@@ -572,15 +620,53 @@ export async function runSteps(
   return 0
 }
 
-async function main(): Promise<void> {
-  let steps: DeployStep[]
+/** The local lock file and server directory the named env file deploys to. */
+async function lockPathFor(argv: readonly string[]) {
+  const { envFilePath } = parseDeployArgs(argv)
+  let target: DeployTarget
   try {
-    steps = await prepareDeploy(Deno.args)
+    target = readDeployTarget(await readEnvFile(envFilePath))
+  } catch (err) {
+    throw new Error(describeEnvFileError(err, envFilePath), { cause: err })
+  }
+  const home = Deno.env.get("HOME")
+  if (!home) {
+    throw new Error(`HOME is not set, so the deploy has no place for its lock file. Set HOME.`)
+  }
+  return { local: deployLockPath(home, target), target, envFilePath }
+}
+
+async function main(): Promise<void> {
+  let code: number
+  try {
+    const { local, target, envFilePath } = await lockPathFor(Deno.args)
+    const read = async (file: string) => {
+      const values = await readEnvFile(file)
+      if (file === envFilePath) {
+        const current = readDeployTarget(values)
+        if (current.path !== target.path || current.server !== target.server) {
+          throw new Error("The deploy target changed while waiting. Run the deploy again.")
+        }
+      }
+      return values
+    }
+    code = await withDeployLock(local, async () => {
+      // Refuse invalid input before SSH, and recheck after waiting on the server.
+      await prepareDeploy(Deno.args, read)
+      return await withServerLock(target, async (guard) => {
+        const steps = await prepareDeploy(Deno.args, read)
+        return await runSteps(steps, (step) => {
+          const args = step.command === "ssh"
+            ? [target.server, `${guard()} && sh -c ${shellQuote(step.args[1])}`]
+            : [`--rsync-path=${guard()} && rsync`, ...step.args]
+          return run({ ...step, args })
+        })
+      })
+    })
   } catch (err) {
     error(err instanceof Error ? err.message : String(err))
     Deno.exit(1)
   }
-  const code = await runSteps(steps)
   if (code !== 0) Deno.exit(code)
   success("Deploy completed.")
 }

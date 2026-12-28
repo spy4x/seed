@@ -13,10 +13,10 @@ import {
   assignableRoles,
   canDelete,
   canManageMember,
-  canMutateNotes,
   canRead,
   canRename,
   canTransfer,
+  canWrite,
   CHANGES_WINDOW_MAX,
   GROUP_EMOJI_MAX,
   GroupError,
@@ -62,10 +62,10 @@ describe("group domain", () => {
 
   it("applies read and note mutation roles", () => {
     expect(canRead(GroupRole.VIEWER)).toBe(true)
-    expect(canMutateNotes(GroupRole.VIEWER)).toBe(false)
-    expect(canMutateNotes(GroupRole.EDITOR)).toBe(true)
-    expect(canMutateNotes(GroupRole.ADMIN)).toBe(true)
-    expect(canMutateNotes(GroupRole.OWNER)).toBe(true)
+    expect(canWrite(GroupRole.VIEWER)).toBe(false)
+    expect(canWrite(GroupRole.EDITOR)).toBe(true)
+    expect(canWrite(GroupRole.ADMIN)).toBe(true)
+    expect(canWrite(GroupRole.OWNER)).toBe(true)
   })
 
   it("limits admins to viewer and editor membership", () => {
@@ -477,7 +477,23 @@ describe("a group's details request", () => {
   const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001"
   const details = { description: " Trips ", color: "#15803d", emoji: "🏕️" }
 
-  it("carries exactly the three fields, cleaned", () => {
+  for (
+    const patch of [
+      { description: "" },
+      { color: null },
+      { emoji: null },
+      { timeZone: "Asia/Tokyo" },
+      { description: "Trips", color: null },
+      { ...details, description: "Trips", timeZone: "UTC" },
+    ]
+  ) {
+    it(`keeps only the supplied fields over REST and the socket: ${Object.keys(patch)}`, () => {
+      expect(parseGroupDetailsBody(patch)).toEqual(patch)
+      expect(parseGroupDetailsRequest({ groupId, ...patch })).toEqual({ groupId, ...patch })
+    })
+  }
+
+  it("cleans a complete edit", () => {
     expect(parseGroupDetailsBody(details)).toEqual({
       description: "Trips",
       color: "#15803d",
@@ -502,8 +518,23 @@ describe("a group's details request", () => {
     )
   })
 
-  it("refuses a missing field, an extra one and a bad group id", () => {
-    expect(() => parseGroupDetailsBody({ description: "", color: null })).toThrow(GroupError)
+  it("refuses empty, malformed and invalid edits over both transports", () => {
+    for (
+      const patch of [
+        {},
+        { description: null },
+        { color: "pink" },
+        { emoji: "a" },
+        { timeZone: null },
+      ]
+    ) {
+      expect(codeOf(() => parseGroupDetailsBody(patch))).toBe("INVALID_REQUEST")
+      expect(codeOf(() => parseGroupDetailsRequest({ groupId, ...patch }))).toBe("INVALID_REQUEST")
+    }
+    for (const value of [null, [], "text"]) {
+      expect(codeOf(() => parseGroupDetailsBody(value))).toBe("INVALID_REQUEST")
+      expect(codeOf(() => parseGroupDetailsRequest(value))).toBe("INVALID_REQUEST")
+    }
     expect(() => parseGroupDetailsBody({ ...details, name: "Trip" })).toThrow(GroupError)
     expect(() => parseGroupDetailsRequest({ groupId, ...details, name: "Trip" })).toThrow(
       GroupError,

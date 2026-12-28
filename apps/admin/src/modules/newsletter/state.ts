@@ -9,7 +9,7 @@ import {
   adminSubscriberFilterQuery,
   type AdminSubscriberListResponse,
 } from "@domain/subscribers"
-import type { AdminSubscriberAction, AdminSubscriberDialog } from "@ui/admin-newsletter-screen.tsx"
+import type { AdminSubscriberAction, AdminSubscriberDialog } from "@ui/admin/newsletter-screen.tsx"
 import { adminFailure, type AdminFetch, post, refusalText } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 import { readApiError } from "@domain/errors"

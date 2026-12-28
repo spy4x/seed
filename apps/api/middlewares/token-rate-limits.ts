@@ -9,8 +9,8 @@ import {
   createRateLimitMiddleware,
   type RateLimitContext,
   serveRemoteAddr,
-  userThenIp,
 } from "@spy4x/platform/rate-limit/hono"
+import { userThenVisitor } from "../services/client-ip.ts"
 import type { TokenApiContext } from "../routes/token-api.ts"
 import type { BlogUploadContext } from "../routes/admin/blog-videos.ts"
 import type { OperatorMcpContext } from "../routes/admin/operator-mcp.ts"
@@ -61,8 +61,8 @@ export interface TokenRateLimitSettings {
 /**
  * Builds the token API's limits. The two request limits fail open when the store fails, as the normal auth limit
  * does: a token is 128 random bits, so the IP budget slows guessing but is not what stops it, and
- * the API keeps answering while Valkey is down. The client IP is read as the auth limits read it:
- * `X-Real-IP` from Traefik, else the connection's address.
+ * the API keeps answering while Valkey is down. The client IP is read as the auth limits read it
+ * (`visitorIp`).
  */
 export function createTokenRateLimits(settings: TokenRateLimitSettings): TokenRateLimits {
   const { windowMs, limit, clock, store, onStoreError } = settings
@@ -89,12 +89,12 @@ export function createTokenRateLimits(settings: TokenRateLimitSettings): TokenRa
     refusalAudit: async (key) => (await refusals.check(`api-token-refusal:${key}`)).allowed,
     failuresByIp: createRateLimitMiddleware(failOpen(`ratelimit-api-token-ip`), {
       remoteAddr: serveRemoteAddr,
-      keyResolver: userThenIp<TokenApiContext>(() => undefined, { trustedProxy: `x-real-ip` }),
+      keyResolver: userThenVisitor<TokenApiContext>(() => undefined),
       keyPrefix: `api-token-ip:`,
     }),
     byToken: createRateLimitMiddleware(failOpen(`ratelimit-api-token`), {
       remoteAddr: serveRemoteAddr,
-      keyResolver: userThenIp<TokenApiContext>(tokenId, { trustedProxy: `x-real-ip` }),
+      keyResolver: userThenVisitor<TokenApiContext>(tokenId),
       keyPrefix: `api-token:`,
     }),
   }

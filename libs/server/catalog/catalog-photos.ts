@@ -92,18 +92,18 @@ function photoIdTaken(error: unknown): unknown {
     : error
 }
 
-/** Saves what the photo shows and which colour, which must be one of the item's. */
+/** Keeps omitted fields. An empty alt map or a null colour clears that field. */
 export async function updatePhoto(
   sql: postgres.Sql,
   itemId: string,
   photoId: string,
-  change: { alt: CatalogText; colourId: string | null },
+  change: { alt?: CatalogText; colourId?: string | null },
   actor: CatalogActor,
 ): Promise<CatalogPhoto> {
   return await sql.begin(async (tx) => {
     await lockItem(tx, itemId)
     await photoOf(tx, itemId, photoId)
-    if (change.colourId !== null) {
+    if (change.colourId !== undefined && change.colourId !== null) {
       const [colour] = await tx`
         SELECT 1 FROM catalog_item_colours WHERE id = ${change.colourId} AND item_id = ${itemId}
       `
@@ -116,7 +116,9 @@ export async function updatePhoto(
       }
     }
     await tx`
-      UPDATE catalog_photos SET alt = ${tx.json(change.alt)}, colour_id = ${change.colourId}
+      UPDATE catalog_photos SET
+        alt = ${change.alt === undefined ? tx`alt` : tx.json(change.alt)},
+        colour_id = ${change.colourId === undefined ? tx`colour_id` : change.colourId}
       WHERE id = ${photoId}
     `
     await touch(tx, itemId)

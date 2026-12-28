@@ -27,14 +27,17 @@ if [ -z "${RUNTIMES_SMOKE_COPY:-}" ]; then
   # them, and other steps read the checkout's), so the install below extracts no npm package again.
   if [ -d node_modules ]; then cp -a node_modules "$COPY"/; fi
   cd "$COPY"
-  # It still verifies node_modules against the lock and fetches the JSR modules. A dropped
-  # connection failed two nightly runs in a row, so it gets three tries.
-  for try in 1 2 3; do
-    deno install --frozen && break
-    [ "$try" = 3 ] && exit 1
-    echo "deno install failed (try $try of 3); retrying in 10 s"
-    sleep 10
-  done
+  if [ -f linked.txt ]; then
+    # linked.sh already retries the install.
+    sh infra/scripts/linked.sh install
+  else
+    for try in 1 2 3; do
+      deno install --frozen && break
+      [ "$try" = 3 ] && exit 1
+      echo "deno install failed (try $try of 3); retrying in 10 s"
+      sleep 10
+    done
+  fi
   RUNTIMES_SMOKE_COPY=1 bash tests/runtimes/smoke.sh
   exit
 fi
@@ -86,11 +89,11 @@ trap 'trap "" INT TERM; exit 143' TERM
 wait_for() { # <name> <pid> <url>
   for _ in $(seq 1 120); do
     curl -fsS --max-time 2 -o /dev/null "$3" 2>/dev/null && return 0
-    kill -0 "$2" 2>/dev/null || { echo "$1 stopped"; tail -n 40 "$SCRATCH/$1.log"; return 1; }
+    kill -0 "$2" 2>/dev/null || { echo "$1 stopped"; cat "$SCRATCH/$1.log"; return 1; }
     sleep 0.5
   done
   echo "$1 did not answer at $3 within 60 s"
-  tail -n 40 "$SCRATCH/$1.log"
+  cat "$SCRATCH/$1.log"
   return 1
 }
 
@@ -147,7 +150,7 @@ for runtime in $RUNTIMES; do
   PIDS+=($!)
   wait_for api "${PIDS[-1]}" "$API_URL/api/health"
   deno run --allow-net=127.0.0.1 tests/runtimes/check.ts api "$API_URL" "http://$DOMAIN" ||
-    { tail -n 40 "$SCRATCH/api.log"; exit 1; }
+    { cat "$SCRATCH/api.log"; exit 1; }
   echo "API: health, guest and WebSocket"
 
   # Clear the previous marker before polling can race the background worker's redirection.
@@ -156,17 +159,18 @@ for runtime in $RUNTIMES; do
   PIDS+=($!)
   for _ in $(seq 1 120); do
     grep -q "Worker started" "$SCRATCH/worker.log" && break
-    kill -0 "${PIDS[-1]}" 2>/dev/null || { echo "worker stopped"; tail -n 40 "$SCRATCH/worker.log"; exit 1; }
+    kill -0 "${PIDS[-1]}" 2>/dev/null || { echo "worker stopped"; cat "$SCRATCH/worker.log"; exit 1; }
     sleep 0.5
   done
-  grep -q "Worker started" "$SCRATCH/worker.log" || { echo "worker did not start within 60 s"; exit 1; }
+  grep -q "Worker started" "$SCRATCH/worker.log" ||
+    { echo "worker did not start within 60 s"; cat "$SCRATCH/worker.log"; exit 1; }
   echo "worker: started"
 
   "${website[@]}" >"$SCRATCH/website.log" 2>&1 &
   PIDS+=($!)
   wait_for website "${PIDS[-1]}" "http://$MPA_DOMAIN/health"
   deno run --allow-net=127.0.0.1 tests/runtimes/check.ts website "http://$MPA_DOMAIN" ||
-    { tail -n 40 "$SCRATCH/website.log"; exit 1; }
+    { cat "$SCRATCH/website.log"; exit 1; }
   echo "website: home page, stylesheet and video"
 
   stop_all

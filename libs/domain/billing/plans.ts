@@ -84,8 +84,8 @@ export enum PlanSubject {
   /** A group pays, through its owner, and the plan lifts that group. */
   Group = 1,
   /**
-   * A person pays, and the plan is theirs, not a group's. No checkout sells one yet: every group
-   * path ignores such a plan, so a group never gets it.
+   * A person pays, and the plan is theirs, not a group's: only the personal checkout sells it
+   * (`personal.ts`), and every group path ignores it, so a group never gets it.
    */
   User = 2,
 }
@@ -115,8 +115,8 @@ export interface Plan {
   /** The plan's {@link AttachmentRules}. */
   attachments: AttachmentRules
   /**
-   * Days of free trial this plan offers; `0` for none. Each person gets one trial, whichever group
-   * they first open a checkout for (docs/billing-lifecycle.md, "Trials").
+   * Days of free trial this plan offers; `0` for none. Each person gets one trial, for whichever
+   * group, or plan of their own, they first open a checkout for (docs/billing-lifecycle.md, "Trials").
    */
   trialDays: number
   /**
@@ -205,6 +205,11 @@ export function isGroupPlan(plan: Plan | null): plan is Plan {
   return plan !== null && (plan.subject ?? PlanSubject.Group) === PlanSubject.Group
 }
 
+/** Whether a person can buy `plan` for their own account ({@link PlanSubject.User}). */
+export function isUserPlan(plan: Plan | null): plan is Plan {
+  return plan !== null && plan.subject === PlanSubject.User
+}
+
 /** The periods a plan is sold for: monthly always, yearly too when it has a yearly price. */
 export function periodsOf(plan: Plan): BillingPeriod[] {
   return plan.yearlyAmount === null
@@ -251,6 +256,23 @@ export function freePlanAllowsNothing(plans: readonly Plan[] = PLANS): boolean {
   return Object.entries(free.entitlements.limits).every(([key, cap]) =>
     key === "maxMembers" ? cap !== null && cap <= 1 : cap === 0
   )
+}
+
+/**
+ * The caps an imported group's file must fit: the free plan's, which the new group starts on. When
+ * that plan {@link freePlanAllowsNothing allows nothing}, no export could ever be imported, so the
+ * rows are not capped: the group arrives as one that stopped paying, which keeps what it holds and
+ * adds nothing. Uploaded files stay capped, as they cost storage. `plans` is the catalog,
+ * {@link PLANS} unless a test passes its own.
+ */
+export function importLimitsOf(
+  billingEnabled: boolean,
+  plans: readonly Plan[] = PLANS,
+): Entitlements["limits"] {
+  const { limits } = entitlementsOf(FREE_PLAN_ID, billingEnabled, plans)
+  if (!freePlanAllowsNothing(plans)) return limits
+  const { maxAttachments, storageBytes } = limits
+  return { ...UNLIMITED.limits, maxAttachments, storageBytes }
 }
 
 /**

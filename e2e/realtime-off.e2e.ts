@@ -22,6 +22,7 @@ const headers = { origin: apiBase, "sec-fetch-site": "same-origin" }
 const password = "Passw0rd!"
 
 const EDITOR = 2
+const VIEWER = 1
 /** The page reads again every 30 seconds while it is visible; one period, and time to read. */
 const WITHIN_ONE_POLL = 45_000
 
@@ -138,7 +139,7 @@ test.describe("the app with the WebSocket module switched off", () => {
     }
   })
 
-  test("a note written in one browser shows in another browser's open tab within one poll, without a socket or a reload", async ({ browser, request }) => {
+  test("a note and a notification from one browser show in another browser's open tab within one poll, without a socket or a reload", async ({ browser, request }) => {
     test.setTimeout(150_000)
     const owner = "e2e_realtime_off_owner@example.com"
     const member = "e2e_realtime_off_member@example.com"
@@ -191,10 +192,26 @@ test.describe("the app with the WebSocket module switched off", () => {
       await second.page.locator("[data-e2e=note-title]").fill("From the second browser")
       await second.page.locator("[data-e2e=note-save]").click()
       await expect(second.page).toHaveURL(/\/notes\/[0-9a-f-]{36}$/)
-      await expect(first.page.locator("[data-e2e=note-item-title]")).toHaveText(
-        ["From the second browser", "From the first browser"],
-        { timeout: WITHIN_ONE_POLL },
+      // The inbox moves no group's sequence: the timer asks for it on its own.
+      const bell = second.page.locator(`[data-e2e=rail-shell-bottom] a[href="/notifications"]`)
+      await expect(bell).toHaveAccessibleName("Notifications")
+      const { members } = await (await first.page.request.get(
+        `${apiBase}/api/groups/${groupId}/members`,
+      )).json()
+      const { userId } = members.find((m: { email?: string }) => m.email === member)
+      const changed = await first.page.request.patch(
+        `${apiBase}/api/groups/${groupId}/members/${userId}`,
+        { headers, data: { role: VIEWER } },
       )
+      expect(changed.status(), await changed.text()).toBe(200)
+
+      await Promise.all([
+        expect(first.page.locator("[data-e2e=note-item-title]")).toHaveText(
+          ["From the second browser", "From the first browser"],
+          { timeout: WITHIN_ONE_POLL },
+        ),
+        expect(bell).toHaveAccessibleName("Notifications, 1 unread", { timeout: WITHIN_ONE_POLL }),
+      ])
 
       expect(loads).toBe(0)
       expect([...first.sockets, ...second.sockets]).toEqual([])

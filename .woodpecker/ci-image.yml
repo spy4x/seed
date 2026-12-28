@@ -17,6 +17,11 @@ when:
   - event: tag
     ref: refs/tags/ci-image-*
 
+# Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs match
+# general `lane=*` agents, and push/tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
+labels:
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+
 variables:
   # The image is named `<IMAGE_PREFIX>-ci`, as release.yml names its images.
   # Seed's own site: see docs/start-a-product.md

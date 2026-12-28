@@ -1,7 +1,8 @@
 import type postgres from "postgres"
 import type { EmailSender } from "@spy4x/email/sender"
 import { WEEKLY_DIGEST_MAX_GROUPS } from "@domain/notifications"
-import { type MailBrand, type WeeklyDigestGroup, weeklyDigestMail } from "../mail/mail.ts"
+import type { MailBrand } from "../mail/mail.ts"
+import { type WeeklyDigestGroup, weeklyDigestMail } from "../mail/weekly-digest-mail.ts"
 import { readMailReader } from "../mail/reader.ts"
 import {
   createWeeklyDigestTokens,

@@ -99,7 +99,7 @@ newsletter's subscribers or rerun a failed job.
 
 Risky actions ask first. Every action lands in an audit log.
 
-![The admin panel's Users page: a search by name or address, filters by status, account and role, and a table of made-up people with their role, status and when they were last seen.](/video/admin-panel-poster-1280.webp)
+![The admin panel's Users page: a search by name or address, filters by status, account and role, and a table of made-up people with their role, status and when they were last seen.](/video/admin-panel-users-1280.webp)
 
 Every feature of the app gets its admin screen in the same change, so the two never drift apart:
 [how the admin panel stays in sync](/blog/admin-panel-for-every-feature).
@@ -133,4 +133,4 @@ snags.
 
 I would start with the demo. [Open it](https://app.seedsaas.com) and press "Try it without an
 account": you get a guest account full of sample data, with a group you own and two teams of
-made-up people. It is wiped every night, so go ahead and break things in a team that is not yours.
+made-up people. It is wiped every day, so go ahead and break things in a team that is not yours.

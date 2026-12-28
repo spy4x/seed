@@ -4,13 +4,20 @@
  * runner (`infra/scripts/e2e-local.sh`):
  * - `test-local.sh` reads only the first `POSTGRES_IMAGE` line from `compose.shared.yml`, even
  *   though both the `db` and `backup` services name it;
+ * - `test-local.sh` hands the container copies anyone can read, whatever the umask, leaves the
+ *   checkout's modes alone and removes its staging folder, also when the build fails;
  * - `e2e-local.sh` picks all spare ports through `e2e-local-ports.ts` in one call, matching the
  *   number of port variables it reads, and only after the containers have started so their
- *   published ports are already held.
+ *   published ports are already held;
+ * - `e2e-local.sh` keeps the Postgres and Valkey data in bounded memory.
+ *
+ * Guards where the integration tests' databases keep their data, too: in bounded memory for
+ * `tests/integration/run-throwaway.sh`, and for CI's Postgres in `/dev/shm` when it is large enough.
  */
 
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
+import { parse } from "@std/yaml"
 
 const ROOT = new URL(`../`, import.meta.url)
 const read = (path: string) => Deno.readTextFile(fromFileUrl(new URL(path, ROOT)))
@@ -26,6 +33,138 @@ function tempDir(): Promise<string> {
 /** Parses records written as NUL-separated arguments terminated by `\x1e`. */
 function parseCalls(log: string): string[][] {
   return log.split(`\x1e`).filter(Boolean).map((record) => record.split(`\0`).slice(0, -1))
+}
+
+Deno.test(`backup receives the active Compose profiles and the Garage mount`, async () => {
+  const { services } = parse(await read(`infra/compose/compose.shared.yml`)) as {
+    services: { backup: { environment: string[]; volumes: unknown[] } }
+  }
+  expect(services.backup.environment).toContain(`COMPOSE_PROFILES=\${COMPOSE_PROFILES:-}`)
+  expect(services.backup.environment).toContain(`FILES_DIR=/run/files`)
+  expect(services.backup.volumes).toContain(`../../.volumes/garage:/run/files:ro,z`)
+})
+
+// Stop the real scheduler at its first sleep. The command doubles record only observable effects.
+const backupCommands = `
+restic() {
+  echo "$*" >> calls
+  if [[ "$*" == *"--tag files "* ]]; then
+    if [[ "$RESULT" = rotate ]]; then mkdir files/meta/snapshots/03; return; fi
+    if [[ "$RESULT" = truncate ]]; then : > files/meta/snapshots/01/db.sqlite; return; fi
+    return "$RESULT"
+  fi
+}
+psql() { echo status >> calls; }
+sleep() { echo "delay $1"; exit 42; }
+export -f restic psql sleep
+exec bash "$@"
+`
+
+for (
+  const [scenario, profiles, store, result, expected, delay] of [
+    [`rejects missing data (#2860)`, `backup,files,monitoring`, `no data`, 0, `reject`, 3600],
+    [`requires a mount path with files enabled`, `files`, `unset`, 0, `reject`, 3600],
+    [`rejects linked data`, `files`, `link:data`, 0, `reject`, 3600],
+    [`rejects linked snapshots`, `files`, `link:meta/snapshots`, 0, `reject`, 3600],
+    [`rejects a linked folder`, `files`, `link:meta/snapshots/01`, 0, `reject`, 3600],
+    [`rejects a linked db`, `files`, `link:meta/snapshots/01/db.sqlite`, 0, `reject`, 3600],
+    [`waits for snapshots`, `files`, `no snapshots`, 0, `reject`, 3600],
+    [
+      `waits for the first snapshot in an empty folder`,
+      `backup, files `,
+      `empty`,
+      0,
+      `reject`,
+      3600,
+    ],
+    [`rejects a snapshot without db.sqlite`, `*`, `no db`, 0, `reject`, 3600],
+    [`rejects a zero-byte db.sqlite`, `files`, `zero`, 0, `reject`, 3600],
+    [`rejects a directory named db.sqlite`, `files`, `directory`, 0, `reject`, 3600],
+    [`rejects a newer empty snapshot despite an older copy`, `files`, `partial`, 0, `reject`, 3600],
+    [`rejects rotation during the copy`, `files`, `ready`, `rotate`, `copy`, 3600],
+    [`rejects truncation during the copy`, `files`, `ready`, `truncate`, `copy`, 3600],
+    [`saves a complete store with empty data`, `backup,files`, `ready`, 0, `copy`, 86400],
+    [`ignores stale files when disabled`, `backup`, `ready`, 0, `skip`, 86400],
+    [`ignores similarly named profiles`, `backup,myfiles,files2`, `ready`, 0, `skip`, 86400],
+    [`saves an explicit store outside Compose`, undefined, `ready`, 0, `copy`, 86400],
+    [`works without a store outside Compose`, undefined, `unset`, 0, `skip`, 86400],
+    [`retries a locked file backup hourly`, `files`, `ready`, 11, `copy`, 3600],
+    [`retries other restic failures daily`, `files`, `ready`, 3, `copy`, 86400],
+  ] as const
+) {
+  Deno.test(`backup ${scenario}`, async () => {
+    const dir = await tempDir()
+    try {
+      const snapshots = `${dir}/files/meta/snapshots`
+      if (store !== `no data`) await Deno.mkdir(`${dir}/files/data`, { recursive: true })
+      if (store !== `no snapshots`) {
+        await Deno.mkdir(store === `empty` ? snapshots : `${snapshots}/01`, { recursive: true })
+        if (store === `directory`) await Deno.mkdir(`${snapshots}/01/db.sqlite`)
+        else if (store !== `empty` && store !== `no db`) {
+          await Deno.writeTextFile(`${snapshots}/01/db.sqlite`, store === `zero` ? `` : `metadata`)
+        }
+        if (store === `partial`) await Deno.mkdir(`${snapshots}/02`)
+      }
+      if (store.startsWith(`link:`)) {
+        const path = `${dir}/files/${store.slice(5)}`
+        await Deno.rename(path, `${dir}/target`)
+        const link = await new Deno.Command(`bash`, {
+          args: [`-c`, `ln -s "$1" "$2"`, `bash`, `${dir}/target`, path],
+        }).output()
+        expect(link.success).toBe(true)
+      }
+      const env: Record<string, string> = {
+        PATH: `/usr/bin:/bin`,
+        PROJECT: `test`,
+        PGHOST: `db`,
+        PGUSER: `test`,
+        PGDATABASE: `test`,
+        PGPASSWORD: `test`,
+        RESTIC_PASSWORD: `test`,
+        RESTIC_REPOSITORY: `repo`,
+        BACKUP_OK_FILE: `ok`,
+        RESULT: String(result),
+      }
+      if (profiles !== undefined) env.COMPOSE_PROFILES = profiles
+      if (store !== `unset`) env.FILES_DIR = `files`
+      const run = (mode: string) =>
+        new Deno.Command(`bash`, {
+          args: [
+            `-c`,
+            backupCommands,
+            `bash`,
+            fromFileUrl(new URL(`infra/backup/backup.sh`, ROOT)),
+            mode,
+          ],
+          cwd: dir,
+          clearEnv: true,
+          env,
+        }).output()
+      const incomplete = expected === `reject` || typeof result === `string`
+      const success = !incomplete && result === 0
+      const once = await run(`once`)
+      expect(once.success).toBe(success)
+      const output = new TextDecoder().decode(once.stdout)
+      if (incomplete) expect(output).toMatch(/Garage.*(data|snapshot)/i)
+      expect(output.includes(`Backup done.`)).toBe(success)
+      const calls = await Deno.readTextFile(`${dir}/calls`)
+      expect(calls.includes(`status`)).toBe(success)
+      expect(calls).toContain(`--tag db`)
+      const files = calls.split(`\n`).filter((call) => call.includes(`--tag files`))
+      expect(files).toEqual(
+        expected === `copy`
+          ? [`backup --host test --tag files -- files/data files/meta/snapshots`]
+          : [],
+      )
+      if (success) await Deno.stat(`${dir}/ok`)
+      else await expect(Deno.stat(`${dir}/ok`)).rejects.toBeInstanceOf(Deno.errors.NotFound)
+      const schedule = await run(`schedule`)
+      expect(schedule.code).toBe(42)
+      expect(new TextDecoder().decode(schedule.stdout)).toContain(`delay ${delay}\n`)
+    } finally {
+      await Deno.remove(dir, { recursive: true })
+    }
+  })
 }
 
 Deno.test(`infra/backup/test-local.sh passes one single-line POSTGRES_IMAGE to build and run`, async () => {
@@ -66,6 +205,222 @@ Deno.test(`infra/backup/test-local.sh passes one single-line POSTGRES_IMAGE to b
     expect(build![buildArgIndex + 1]).not.toContain(`\n`)
     expect(run!.at(-1)).toBe(expectedImage)
     expect(run!.at(-1)).not.toContain(`\n`)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+/** The files `test-local.sh` hands to the container; it only copies them, so stand-ins do. */
+const HANDED = [`infra/backup/restore.test.sh`, `libs/server/db/schema.sql`]
+
+/**
+ * Runs a copy of `test-local.sh` under `umask 077`, from a checkout in `dir` whose files are all
+ * mode 600, against a fake engine that runs `engineBody`. The paths hold a space on purpose.
+ */
+async function runBackupScript(dir: string, engineBody: string) {
+  const repo = `${dir}/a checkout`
+  const tmp = `${dir}/a tmp`
+  await Deno.mkdir(tmp)
+  const real = [
+    `infra/backup/test-local.sh`,
+    `infra/compose/compose.shared.yml`,
+    `infra/scripts/close-fds.sh`,
+    `infra/scripts/e2e-local-reclaim.sh`,
+  ]
+  for (const path of [...real, ...HANDED]) {
+    const copy = `${repo}/${path}`
+    await Deno.mkdir(copy.slice(0, copy.lastIndexOf(`/`)), { recursive: true })
+    await Deno.writeTextFile(
+      copy,
+      HANDED.includes(path) ? `stand-in for ${path}\n` : await read(path),
+    )
+    await Deno.chmod(copy, 0o600)
+  }
+  const fakeEngine = `${dir}/fake-engine.sh`
+  await Deno.writeTextFile(fakeEngine, `#!/usr/bin/env bash\n${engineBody}\n`)
+  await Deno.chmod(fakeEngine, 0o755)
+
+  const result = await new Deno.Command(`bash`, {
+    args: [`-c`, `umask 077; exec bash "$0"`, `${repo}/infra/backup/test-local.sh`],
+    clearEnv: true,
+    env: { PATH: `/usr/bin:/bin`, CONTAINER_PROVIDER: fakeEngine, TMPDIR: tmp },
+  }).output()
+  const leftInTmp = (await Array.fromAsync(Deno.readDir(tmp))).map((entry) => entry.name)
+  return { repo, code: result.code, stderr: new TextDecoder().decode(result.stderr), leftInTmp }
+}
+
+Deno.test(`infra/backup/test-local.sh hands the container files anyone can read under umask 077 and leaves the checkout's modes alone (#1527)`, async () => {
+  const dir = await tempDir()
+  try {
+    const logPath = `${dir}/engine.log`
+    // `cp -p` keeps the handed-over file's mode, as the engine's own `cp` does.
+    const { repo, code, stderr, leftInTmp } = await runBackupScript(
+      dir,
+      `printf '%s\\0' "$@" >> "${logPath}"; printf '\\x1e' >> "${logPath}"\n` +
+        `[ "$1" != cp ] || cp -p "$2" "${dir}/handed-\${3##*/}"`,
+    )
+    expect({ code, stderr }).toEqual({ code: 0, stderr: `` })
+
+    const copies = parseCalls(await Deno.readTextFile(logPath)).filter((args) => args[0] === `cp`)
+    expect(copies.map((args) => args[2].replace(/^.*-run:/, `run:`))).toEqual([
+      `run:/tmp/restore.test.sh`,
+      `run:/tmp/schema.sql`,
+    ])
+    for (const source of HANDED) {
+      const name = source.slice(source.lastIndexOf(`/`) + 1)
+      const handed = `${dir}/handed-${name}`
+      expect({ name, othersRead: (await Deno.stat(handed)).mode! & 0o004 })
+        .toEqual({ name, othersRead: 0o004 })
+      expect(await Deno.readTextFile(handed)).toBe(`stand-in for ${source}\n`)
+      expect((await Deno.stat(`${repo}/${source}`)).mode! & 0o777).toBe(0o600)
+    }
+    expect(leftInTmp).toEqual([])
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`infra/backup/test-local.sh leaves no staging folder behind when the build fails (#1527)`, async () => {
+  const dir = await tempDir()
+  try {
+    const { code, leftInTmp } = await runBackupScript(dir, `[ "$1" != build ] || exit 3`)
+    expect({ code, leftInTmp }).toEqual({ code: 3, leftInTmp: [] })
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`infra/scripts/e2e-local.sh keeps both databases in bounded memory and removes them when readiness fails`, async () => {
+  const dir = await tempDir()
+  try {
+    const logPath = `${dir}/engine.log`
+    const fakeEngine = `${dir}/fake-engine.sh`
+    // Logs every call. Only `exec`, the readiness check, fails.
+    const fakes = {
+      [fakeEngine]:
+        `printf '%s\\0' "$@" >> "${logPath}"\nprintf '\\x1e' >> "${logPath}"\n[ "$1" != exec ]`,
+      // Answers the plan of the run with one pass, and does nothing for every other command.
+      [`${dir}/deno`]: `case "$*" in *e2e-local-plan.ts*) echo "pass dev " ;; esac`,
+      [`${dir}/openssl`]: `echo fake`,
+      [`${dir}/curl`]: `exit 0`,
+    }
+    for (const [path, body] of Object.entries(fakes)) {
+      await Deno.writeTextFile(path, `#!/usr/bin/env bash\n${body}\n`)
+      await Deno.chmod(path, 0o755)
+    }
+
+    const result = await new Deno.Command(`bash`, {
+      args: [fromFileUrl(new URL(`infra/scripts/e2e-local.sh`, ROOT))],
+      clearEnv: true,
+      env: { PATH: `${dir}:/usr/bin:/bin`, TMPDIR: dir, CONTAINER_PROVIDER: fakeEngine },
+    }).output()
+
+    const calls = parseCalls(await Deno.readTextFile(logPath))
+    const runOf = (prefix: string) =>
+      calls.find((args) => args[0] === `run` && args.some((arg) => arg.startsWith(prefix))) ?? []
+    const postgres = runOf(`template-e2e-pg-`)
+    const valkey = runOf(`template-e2e-kv-`)
+    const tmpfs = (args: string[]) => args.filter((_, i) => args[i - 1] === `--tmpfs`)
+
+    expect(tmpfs(postgres)).toEqual([`/var/lib/postgresql:size=1g`])
+    expect(postgres).toContain(`--memory=2g`)
+    expect(postgres.slice(-3)).toEqual([`postgres`, `-c`, `max_wal_size=256MB`])
+    expect(tmpfs(valkey)).toEqual([`/data:size=256m`])
+    expect(valkey).toContain(`--memory=1g`)
+    expect(result.code).not.toBe(0)
+    const removed = calls.filter((args) => args.slice(0, 3).join(` `) === `rm --force --volumes`)
+      .map((args) => args[3])
+    expect(removed).toEqual(
+      [postgres, valkey].map((args) => args[args.indexOf(`--name`) + 1]),
+    )
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`run-throwaway.sh keeps both databases in bounded memory`, async () => {
+  const dir = await tempDir()
+  try {
+    const logPath = `${dir}/engine.log`
+    const fakeEngine = `${dir}/fake-engine.sh`
+    // Logs every call. Only `exec`, the readiness check, fails, so the command never runs.
+    await Deno.writeTextFile(
+      fakeEngine,
+      `#!/usr/bin/env bash\nprintf '%s\\0' "$@" >> "${logPath}"\nprintf '\\x1e' >> "${logPath}"\n[ "$1" != exec ]\n`,
+    )
+    await Deno.chmod(fakeEngine, 0o755)
+
+    const result = await new Deno.Command(`bash`, {
+      args: [fromFileUrl(new URL(`tests/integration/run-throwaway.sh`, ROOT)), `true`],
+      clearEnv: true,
+      env: { PATH: `/usr/bin:/bin`, CONTAINER_PROVIDER: fakeEngine },
+    }).output()
+
+    expect(result.code).not.toBe(0)
+    const runs = parseCalls(await Deno.readTextFile(logPath)).filter((args) => args[0] === `run`)
+    expect(runs).toHaveLength(2)
+    const [postgres, valkey] = runs
+    const tmpfs = (args: string[]) => args.filter((_, i) => args[i - 1] === `--tmpfs`)
+    expect(tmpfs(postgres)).toEqual([`/var/lib/postgresql:size=2g`])
+    // The files in the tmpfs count against the container's memory: the limit leaves room for both.
+    expect(postgres).toContain(`--memory=3g`)
+    expect(postgres).toContain(`max_wal_size=256MB`)
+    expect(tmpfs(valkey)).toEqual([`/data:size=256m`])
+    expect(valkey.slice(-2)).toEqual([`--save`, ``])
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`CI's Postgres keeps its data in /dev/shm only when 1 GiB is free there`, async () => {
+  const dir = await tempDir()
+  try {
+    const fakes = {
+      stat: `[ "$*" = "-f -c %a /dev/shm" ] && [ -n "$FREE_PAGES" ] && echo "$FREE_PAGES"`,
+      "docker-entrypoint.sh": `printf '%s\n' "$$" "\${PGDATA:-image default}" "$@"`,
+    }
+    for (const [name, body] of Object.entries(fakes)) {
+      await Deno.writeTextFile(`${dir}/${name}`, `#!/usr/bin/env bash\n${body}\n`)
+      await Deno.chmod(`${dir}/${name}`, 0o755)
+    }
+    for (const file of [`.woodpecker/ci.yml`, `.woodpecker/ci-browser.yml`]) {
+      const { services } = parse(await read(file)) as {
+        services: Record<string, { entrypoint: string[] }>
+      }
+      // Bash replaces itself with a script's last command even without `exec`, and the image's shell
+      // may not. A command after it leaves only a real `exec` to do that.
+      const entrypoint = services.postgres.entrypoint.with(
+        -1,
+        `${services.postgres.entrypoint.at(-1)}\n:`,
+      )
+      // An empty answer stands for a `stat` that fails; 16384 pages are Docker's default 64 MB.
+      for (
+        const [pages, data] of [
+          [``, `image default`],
+          [`16384`, `image default`],
+          [`262143`, `image default`],
+          [`262144`, `/dev/shm/postgres`],
+        ]
+      ) {
+        const child = new Deno.Command(`bash`, {
+          args: [`-c`, `exec "$@"`, `bash`, ...entrypoint],
+          clearEnv: true,
+          env: { PATH: `${dir}:/usr/bin:/bin`, FREE_PAGES: pages },
+          // Bash reads ~/.bashrc, which can change PATH, when its input is a socket.
+          stdin: `null`,
+          stdout: `piped`,
+          stderr: `null`,
+        }).spawn()
+        const { stdout } = await child.output()
+        const [pid, pgdata, ...args] = new TextDecoder().decode(stdout).trimEnd().split(`\n`)
+        expect({ file, pages, pgdata }).toEqual({ file, pages, pgdata: data })
+        // The same process, so the server gets the stop signal and no shell is left to ignore it.
+        expect(Number(pid), `${file}: start the server with exec`).toBe(child.pid)
+        expect(args[0]).toBe(`postgres`)
+        // Postgres' own 1 GB default could fill the memory.
+        expect(args).toContain(`max_wal_size=256MB`)
+      }
+    }
   } finally {
     await Deno.remove(dir, { recursive: true })
   }

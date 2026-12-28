@@ -5,6 +5,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { BillingStatus, effectivePlanId, type StoredSubscription } from "@domain/billing"
 import { ADMIN_GROUP_NO_FILTER, GroupRole } from "@domain/groups"
 import { PictureState, UserRole } from "@domain/identity"
+import { recordAccountDeletion } from "@server/auth/account-deletion.ts"
 import { setUserPicture } from "@server/auth/profile-pictures.ts"
 import { HANDOVER_CANCEL_JOB } from "@server/billing/handover-cancel.ts"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
@@ -317,6 +318,18 @@ Deno.test(`a group's page carries counts, members, invitations and activity but 
     expect(moved?.details).toEqual({ count: 3 })
     expect(moved?.actor.userId).toBe(admin)
     expect(await adminGroupRows(sql).find(uuidV7(), GRACE_DAYS)).toBe(null)
+  })
+})
+
+Deno.test(`a group's page marks a member waiting for deletion, not one soft-deleted without a request`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId, admin, editor, viewer } = await team(sql)
+    await sql`UPDATE users SET deleted_at = now() WHERE id IN (${editor}, ${viewer})`
+    await recordAccountDeletion(sql, editor)
+
+    const members = (await adminGroupRows(sql).find(groupId, GRACE_DAYS))?.members ?? []
+    const waitingOf = (id: number) => members.find((member) => member.id === id)?.waiting
+    expect([admin, editor, viewer].map(waitingOf)).toEqual([false, true, false])
   })
 })
 

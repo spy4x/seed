@@ -1,7 +1,13 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { AuthAuditEventType } from "@domain/identity"
-import { BlogVideoError, type PostVideo, PostVideoKind, PostVideoStatus } from "@domain/blog"
+import {
+  BlogVideoError,
+  type PostVideo,
+  PostVideoKind,
+  type PostVideoRequestedEditList,
+  PostVideoStatus,
+} from "@domain/blog"
 import type { PostVideoCompleted, PostVideoUpload } from "@server/blog/post-videos.ts"
 import {
   FILE_URL_SECONDS,
@@ -33,6 +39,7 @@ interface Options {
   failReplace?: Error
   failAssetDelete?: boolean
   videos?: PostVideo[]
+  requested?: PostVideoRequestedEditList
 }
 
 /** The service over an in-memory table and a store that records every call. */
@@ -72,6 +79,10 @@ function setup(options: Options = {}) {
       upserts.push(video)
       return Promise.resolve({ id: `v`, status: PostVideoStatus.DRAFT } as PostVideo)
     },
+    findRequestedEditList: (postId: string, kind: PostVideoKind) =>
+      Promise.resolve(
+        postId === POST_ID && kind === PostVideoKind.VIDEO ? options.requested ?? null : null,
+      ),
     findPostIdBySlug: (slug: string) =>
       Promise.resolve(slug === `weekly-1` && posts.has(POST_ID) ? POST_ID : null),
     listVideos: () => Promise.resolve(options.videos ?? []),
@@ -454,6 +465,16 @@ describe(`what video:send reads and writes`, () => {
   it(`answers POST_NOT_FOUND for a slug no post has`, async () => {
     const { videos } = setup()
     expect(await outcome(() => videos.sendState(`no-such-post`, TOKEN_ID))).toBe(`POST_NOT_FOUND`)
+  })
+
+  it(`passes on the requested edit list, and answers VIDEO_NOT_FOUND when there is none`, async () => {
+    const requested = {
+      cutVersion: 2,
+      recordingSeconds: 104,
+      editList: { cuts: [], chapters: [], shorts: [] },
+    }
+    expect(await setup({ requested }).videos.requestedEditList(VIDEO)).toEqual(requested)
+    expect(await outcome(() => setup().videos.requestedEditList(VIDEO))).toBe(`VIDEO_NOT_FOUND`)
   })
 
   it(`writes the title, description and chapters to a draft cut`, async () => {

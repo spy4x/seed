@@ -86,6 +86,108 @@ Deno.test("db-migrate applies every migration to an empty database, then finds n
   })
 })
 
+const CHECK = { MIGRATION_CHECK_ONLY: "1" }
+const APPROVED = { MIGRATION_ROLLBACK: "reviewed" }
+const FIRST = "2026_01_01_0001_first.sql"
+const SECOND = "2026_01_01_0002_second.sql"
+const PRODUCT = "2026_01_01_0003_product.sql"
+
+/** Start with two recorded migrations, then stage a new product migration. */
+async function withProduct(
+  test: (
+    folder: string,
+    run: (options?: Record<string, string>) => Promise<Run>,
+    applied: () => Promise<boolean>,
+  ) => Promise<void>,
+) {
+  const dir = await Deno.makeTempDir()
+  const folder = `${dir}/libs/server/db/migrations`
+  try {
+    await Deno.mkdir(folder, { recursive: true })
+    await Deno.writeTextFile(`${folder}/${FIRST}`, "SELECT 1;")
+    await Deno.writeTextFile(`${folder}/${SECOND}`, "SELECT 2;")
+    await withDatabase(async (env, database) => {
+      const run = (options = {}) =>
+        runMigrate(dir, { ...env, MIGRATION_CHECK_ONLY: "", MIGRATION_ROLLBACK: "", ...options })
+      expect((await run()).code).toBe(0)
+      await Deno.writeTextFile(`${folder}/${PRODUCT}`, "CREATE TABLE product(id int);")
+      await test(folder, run, async () => {
+        const [row] = await database`SELECT to_regclass('product') IS NOT NULL AS applied`
+        return row.applied
+      })
+    })
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+}
+
+Deno.test("a rollback names every missing file before any pending SQL runs", async () => {
+  await withProduct(async (folder, run, applied) => {
+    await Deno.remove(`${folder}/${FIRST}`)
+    await Deno.remove(`${folder}/${SECOND}`)
+    for (const options of [CHECK, undefined, { MIGRATION_ROLLBACK: "true" }]) {
+      const refusal = await run(options)
+      expect(refusal.code).toBe(1)
+      expect(refusal.stderr).toContain("2026_01_01_0001_first")
+      expect(refusal.stderr).toContain("2026_01_01_0002_second")
+      expect(refusal.stderr).toContain("--allow-missing-migrations")
+      expect(await applied()).toBe(false)
+    }
+  })
+})
+
+Deno.test("a product sync checks pending SQL and only applies it on start", async () => {
+  await withProduct(async (_folder, run, applied) => {
+    expect((await run(CHECK)).code).toBe(0)
+    expect(await applied()).toBe(false)
+    expect((await run()).code).toBe(0)
+    expect(await applied()).toBe(true)
+  })
+})
+
+Deno.test("a reviewed rollback still checks without applying and approval lasts one run", async () => {
+  await withProduct(async (folder, run, applied) => {
+    await Deno.remove(`${folder}/${FIRST}`)
+    expect((await run({ ...CHECK, ...APPROVED })).code).toBe(0)
+    expect(await applied()).toBe(false)
+    expect((await run(APPROVED)).code).toBe(0)
+    expect(await applied()).toBe(true)
+    expect((await run()).code).toBe(1)
+  })
+})
+
+Deno.test("apply refuses history added since a successful check", async () => {
+  await withProduct(async (folder, run, applied) => {
+    expect((await run(CHECK)).code).toBe(0)
+    const other = `${folder}/2026_01_01_0004_other.sql`
+    await Deno.remove(`${folder}/${PRODUCT}`)
+    await Deno.writeTextFile(other, "SELECT 4;")
+    expect((await run()).code).toBe(0)
+    await Deno.remove(other)
+    await Deno.writeTextFile(`${folder}/${PRODUCT}`, "CREATE TABLE product(id int);")
+    expect((await run()).code).toBe(1)
+    expect(await applied()).toBe(false)
+  })
+})
+
+Deno.test("approval cannot bypass a renamed or edited migration", async () => {
+  await withProduct(async (folder, run, applied) => {
+    const original = `${folder}/${FIRST}`
+    const renamed = `${folder}/2026_01_01_0001_renamed.sql`
+    await Deno.remove(original)
+    await Deno.writeTextFile(renamed, "SELECT 1;")
+    const rename = await run(APPROVED)
+    expect(rename.code).toBe(1)
+    expect(rename.stderr).toContain("MigrationRenamedError")
+    await Deno.remove(renamed)
+    await Deno.writeTextFile(original, "SELECT 5;")
+    const edit = await run(APPROVED)
+    expect(edit.code).toBe(1)
+    expect(edit.stderr).toContain("MigrationEditedError")
+    expect(await applied()).toBe(false)
+  })
+})
+
 Deno.test("db-migrate exits non-zero and says so when a migration fails", async () => {
   const dir = await Deno.makeTempDir()
   try {

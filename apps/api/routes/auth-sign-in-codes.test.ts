@@ -172,10 +172,11 @@ describe("auth routes sign in and sign up by e-mailed code (#391, #752)", () => 
       next: "/notes",
       created: false,
       secondFactorPending: true,
+      invitationAccepted: false,
     })
   })
 
-  it("says a new account was made, and sends a guest whose address is taken to the switch", async () => {
+  it("says a new account was made and joined its invitation's group, and sends a guest whose address is taken to the switch", async () => {
     const created = buildApp(null, {
       signIn: {
         completeSignInCode: async () => ({
@@ -183,6 +184,7 @@ describe("auth routes sign in and sign up by e-mailed code (#391, #752)", () => 
           signedIn: buildAuthData(),
           email: "new@example.com",
           next: null,
+          invitationAccepted: true,
         }),
       },
     })
@@ -201,8 +203,34 @@ describe("auth routes sign in and sign up by e-mailed code (#391, #752)", () => 
       next: null,
       created: true,
       secondFactorPending: false,
+      invitationAccepted: true,
     })
     expect(await switched.json()).toEqual({ guestTaken: true })
+  })
+
+  it("hands the code's sign-in a referral code, and ignores a malformed one instead of refusing", async () => {
+    const valid = "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
+    const referrals: unknown[] = []
+    const { app } = buildApp(null, {
+      signIn: {
+        completeSignInCode: (_c, _code, _invitation, referral) => {
+          referrals.push(referral)
+          return Promise.resolve({ outcome: SignInCodeOutcome.Unconfirmed })
+        },
+      },
+    })
+    const statuses = []
+    for (const referral of [valid, "not-a-code", "", "x".repeat(65), undefined]) {
+      const response = await send(
+        app,
+        { ...redeem, body: { code: "abcd1234", referral } },
+        sameOriginWithoutCookieHeaders,
+      )
+      statuses.push(response.status)
+    }
+
+    expect(referrals).toEqual([valid, null, null, null, null])
+    expect(statuses).toEqual([409, 409, 409, 409, 409])
   })
 
   it("closes the guest's other sockets when a code keeps the guest's account", async () => {
@@ -214,6 +242,7 @@ describe("auth routes sign in and sign up by e-mailed code (#391, #752)", () => 
             signedIn: buildAuthData({ user: { id: 7 } }),
             email: "new@example.com",
             next: null,
+            invitationAccepted: false,
           }),
       },
     })
@@ -232,6 +261,9 @@ describe("auth routes sign in and sign up by e-mailed code (#391, #752)", () => 
     const response = await send(app, redeem, sameOriginWithoutCookieHeaders)
 
     expect(response.status).toBe(409)
-    expect((await apiError(response)).message).toBe(SIGN_IN_CODE_UNCONFIRMED)
+    expect(await apiError(response)).toMatchObject({
+      message: SIGN_IN_CODE_UNCONFIRMED,
+      reason: `SIGN_IN_CODE_UNCONFIRMED`,
+    })
   })
 })

@@ -7,6 +7,7 @@ import {
 import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
 import { deriveSecret, MIN_SECRET_LENGTH } from "@spy4x/platform/tokens"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { type } from "arktype"
 import type { SubscriberList } from "@domain/subscribers"
 
@@ -153,7 +154,8 @@ export const SUBSCRIBE_TICKET_MIN_AGE_MS = 2_000
 /** How long a form ticket works: a day, so a page left open still subscribes. */
 export const SUBSCRIBE_TICKET_TTL_MS = ONE_DAY_IN_MILLISECONDS
 
-const ticketSchema = type({ issuedAt: `number.integer` })
+// Older v1 tickets carry only the timestamp. New ones need distinct mail budgets even at the same ms.
+const ticketSchema = type({ issuedAt: `number.integer`, "id?": `string.uuid` })
 
 /** Issues and checks the tickets a subscribe form carries (see {@link createFormTickets}). */
 export interface FormTickets {
@@ -189,7 +191,8 @@ export async function createFormTickets(
     ),
   )
   return {
-    issue: () => codecs[0].sign({ issuedAt: now() }, { ttlMs: SUBSCRIBE_TICKET_TTL_MS }),
+    issue: () =>
+      codecs[0].sign({ issuedAt: now(), id: uuidV7() }, { ttlMs: SUBSCRIBE_TICKET_TTL_MS }),
     async accepts(ticket) {
       for (const codec of codecs) {
         const read = await codec.verify(ticket)

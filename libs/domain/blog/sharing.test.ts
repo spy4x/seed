@@ -156,6 +156,14 @@ describe(`parseBlogChannelFields`, () => {
       .toBe(`news.ycombinator.com`)
   })
 
+  it(`takes a YouTube channel only at an https address`, () => {
+    const address = `https://www.youtube.com/@seed`
+    expect(parseBlogChannelFields({ ...FIELDS, kind: `youtube`, address }))
+      .toMatchObject({ kind: `youtube`, address, autoPost: false })
+    expect(failure({ kind: `youtube`, address: `http://www.youtube.com/@seed` }))
+      .toEqual([`address`, `channelHttps`])
+  })
+
   it(`names the field and the reason of each refusal`, () => {
     expect(failure({ name: ` ` })).toEqual([`name`, `channelName`])
     expect(failure({ address: `` })).toEqual([`address`, `channelAddress`])

@@ -6,7 +6,7 @@ import {
   isGuest,
   type User,
 } from "@domain/identity"
-import type { Message } from "@ui/message.ts"
+import type { Message } from "@ui/shell/message.ts"
 import { apiFetch } from "./api.ts"
 import { bootstrapSession } from "./auth.ts"
 import { sessionState, signOutChosen } from "./session.ts"
