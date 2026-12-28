@@ -207,12 +207,14 @@ function customerColumns(sql: postgres.Sql) {
     s.group_id, g.name AS group_name, g.deleted_at AS group_deleted_at,
     o.id AS owner_id, btrim(concat_ws(' ', o.first_name, o.last_name)) AS owner_name,
     ${emailOf(sql, sql`o.id`)} AS owner_email,
-    s.plan_id, s.status, s.quantity, s.billing_period AS period, s.founding, s.current_period_end, s.cancel_at_period_end, s.trial_end,
+    s.plan_id, s.status, s.quantity, s.billing_period AS period, s.founding,
+    s.current_period_end, s.cancel_at_period_end, s.trial_end,
     s.past_due_since, s.ever_active, s.updated_at, s.provider_subscription_id,
     COALESCE(s.provider_customer_id, c.provider_customer_id) AS provider_customer_id,
     c.created_at AS customer_since,
     h.provider_customer_id IS NOT NULL AS handed_over,
-    p.id AS previous_owner_id, btrim(concat_ws(' ', p.first_name, p.last_name)) AS previous_owner_name,
+    p.id AS previous_owner_id,
+    btrim(concat_ws(' ', p.first_name, p.last_name)) AS previous_owner_name,
     ${emailOf(sql, sql`p.id`)} AS previous_owner_email
   `
 }
@@ -306,8 +308,8 @@ export async function listAdminBillingCustomers(
 
 /**
  * One page of the groups that have never paid, newest first: not in the trash, and no subscription
- * of theirs ever went active. A trial that has not paid yet counts as never paid. With how many there
- * are in all.
+ * of theirs ever went active. A trial that has not paid yet counts as never paid. With how many
+ * there are in all.
  */
 export async function listNeverPaidGroups(
   sql: postgres.Sql,
@@ -506,10 +508,10 @@ export const ADMIN_BILLING_CLAIM_LEASE_MS = 5 * 60 * 1000
 
 /**
  * Claims the key for this action before the provider is called, with a token that names this
- * request. A duplicate sent while the first try runs is `InFlight` and must not act, since the first
- * try may still be refused and give the key back. A retry of an audited key, or of a claim older
- * than the lease (which it takes over with a new token), goes on with the trial end the first try
- * stored, so the provider gets the same request and acts once for the key. A key reused for
+ * request. A duplicate sent while the first try runs is `InFlight` and must not act, since the
+ * first try may still be refused and give the key back. A retry of an audited key, or of a claim
+ * older than the lease (which it takes over with a new token), goes on with the trial end the first
+ * try stored, so the provider gets the same request and acts once for the key. A key reused for
  * anything else is refused, so it never acts without an audit row. The database's clock stamps and
  * ages every claim. First, in the same transaction, the operator is re-read live
  * ({@link operatorRefusal}): one demoted, blocked, deleted or now in the group gets `NotAllowed` or
@@ -526,7 +528,9 @@ export function claimAdminBillingAction(
   })
 }
 
-/** The claim's write once the operator may act, in {@link claimAdminBillingAction}'s transaction. */
+/**
+ * The claim's write once the operator may act, in {@link claimAdminBillingAction}'s transaction.
+ */
 async function claimKey(
   sql: postgres.TransactionSql,
   claim: AdminBillingClaim,
