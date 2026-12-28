@@ -181,10 +181,11 @@ Make one pull request on a branch of its own.
 
 ### The daily review
 
-A product that runs [the self-improving review](self-improving.md) has its own copy of the commands
-and tool lists, in a pipeline or a runner that no sync changes. After a sync that changes that
-guide's "Run it daily" or "Reach GitHub", copy both lists, the flags and the settings again, and
-check the rights of its GitHub token.
+A product that runs [the self-improving review](self-improving.md) starts it from a pipeline or a
+runner that no sync changes. It must start `infra/agents/self-improve.sh`, which holds the agent's
+limits: replace a `claude` command copied from an earlier version of that guide. After a sync that
+changes the guide's "Run it daily" or "Reach GitHub", compare the settings and the rights of the
+GitHub token with it again.
 
 ### Migrations
 

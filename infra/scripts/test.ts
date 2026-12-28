@@ -140,7 +140,6 @@ export const GROUPS: TestGroup[] = [
       `tests/realtime-removal.test.ts`,
       `tests/release-images.test.ts`,
       `tests/self-improve-brief.test.ts`,
-      `tests/self-improve-tools.test.ts`,
       `tests/spa-reads.test.ts`,
       `tests/spacing.test.ts`,
       `tests/tasks-doc.test.ts`,
@@ -208,7 +207,7 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/check.test.ts`,
       `infra/scripts/linked.test.ts`,
       `infra/scripts/e2e-switched.test.ts`,
-      `infra/scripts/signals-github.test.ts`,
+      `infra/scripts/signals-tools.test.ts`,
     ],
   },
   // Open the sign-in scripts' callback on a loopback port and come back to it as the browser does.
@@ -228,9 +227,14 @@ export const GROUPS: TestGroup[] = [
     paths: [`infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts`],
   },
   // Run a task's script with a fake `deno`, or fake `gh` and `gitleaks`, first on PATH.
+  // The last runs a shell script with a fake `claude`.
   {
-    flags: [`--allow-read`, `--allow-write`, `--allow-run=deno`],
-    paths: [`infra/scripts/e2e-switched.test.ts`, `infra/scripts/signals-github.test.ts`],
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=deno,sh`],
+    paths: [
+      `infra/scripts/e2e-switched.test.ts`,
+      `infra/scripts/signals-tools.test.ts`,
+      `tests/self-improve-run.test.ts`,
+    ],
   },
   // Runs the notice's script from its workflow file against a server of its own.
   {
