@@ -226,6 +226,24 @@ describe(`SignInReviewDialog`, () => {
     expect(find(REMOVE).textContent).toBe(`Remove all`)
   })
 
+  it(`lists the Telegram chat with the day it was linked, and says how to unlink it alone`, async () => {
+    const chat = {
+      id: 21,
+      kind: `telegram`,
+      current: false,
+      createdAt: `2026-12-27T09:00:00.000Z`,
+    } as const
+    await open({ review: { ...REVIEW, methods: [chat, REVIEW.methods[1]] } })
+
+    const row = find(`[data-e2e=sign-in-review-list] > li`)
+    expect(row.textContent).toMatch(/^Telegram.*Linked/)
+    expect(row.querySelector(`time`)?.getAttribute(`datetime`)).toBe(chat.createdAt)
+    expect(dialogText()).toContain(`Removing also unlinks your Telegram chat`)
+    expect(dialogText()).toContain(`go to Notifications in your profile.`)
+    await show()
+    expect(dialogText()).not.toContain(`Telegram`)
+  })
+
   it(`offers no answer while the list is read, then moves focus to the text`, async () => {
     await open({ loading: true })
 

@@ -129,6 +129,16 @@ export interface SignInMethod {
   passkey?: PasskeyDetails
 }
 
+/** The linked Telegram chat in a {@link SignInReview}: it signs nobody in, but acts as the person. */
+export interface ReviewedTelegramChat {
+  id: number
+  kind: "telegram"
+  /** Always `false`: a chat holds no session. */
+  current: boolean
+  /** ISO 8601: when it was linked. */
+  createdAt: string
+}
+
 /**
  * The other ways in a person reviews after a password reset, as `GET /api/auth/methods/review`
  * lists them.
@@ -136,8 +146,11 @@ export interface SignInMethod {
 export interface SignInReview {
   /** ISO 8601: when the password was reset. */
   resetAt: string
-  /** The passkeys and linked providers added up to then, newest first; never empty. */
-  methods: Omit<SignInMethod, "canUnlink">[]
+  /**
+   * The passkeys and linked providers added up to then, and the Telegram chat linked since, newest
+   * first; never empty.
+   */
+  methods: (Omit<SignInMethod, "canUnlink"> | ReviewedTelegramChat)[]
 }
 
 /** The answer of `GET /api/auth/methods/review`: `null` when there is nothing to review. */

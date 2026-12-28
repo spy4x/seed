@@ -130,12 +130,15 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const [picture] = useState(() => createPictureStore(pictureCalls))
   const [telegram] = useState(() =>
     createTelegramStore(telegramHttp, {
-      onLinked: () =>
+      onLinked: () => {
+        // A review of the ways in that still waits lists the chat too.
+        void signInReviewStore.refresh()
         toasts.success({
           title: t.t(`ProfileView.telegramLinked`),
           body: t.t(`ProfileView.telegramLinkedBody`),
           dataE2E: `telegram-linked`,
-        }),
+        })
+      },
     })
   )
   const [weeklyDigest] = useState(() => createWeeklyDigestStore(weeklyDigestCalls))
@@ -619,7 +622,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         pending: telegram.pending.value,
         onLink: () => void telegram.link(),
         onCloseCode: telegram.closeCode,
-        onUnlink: () => void telegram.unlink(),
+        onUnlink: () => void telegram.unlink().then(() => signInReviewStore.refresh()),
       }}
       accountDeletion={deletion.accountDeletion}
       navigate={navigate}

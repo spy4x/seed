@@ -25,7 +25,7 @@ import {
 
 /**
  * The notice every signed-in page shows after a password reset, while the account has other ways in
- * from before it. It has no close button: an answer in the dialog ends it.
+ * from before it, or a Telegram chat linked while it asked. It has no close button: an answer in the dialog ends it.
  */
 export function SignInReviewNotice({ onReview }: { onReview: () => void }): JSX.Element {
   const t = useAppText()
@@ -179,9 +179,20 @@ function ReviewForm(
         >
           {methods.map((method) => (
             <li key={method.id} class="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:gap-4">
-              <span class="shrink-0 font-medium sm:w-24">{signInMethodName(t, method.kind)}</span>
+              <span class="shrink-0 font-medium sm:w-24">
+                {method.kind === `telegram`
+                  ? t.t(`ProfileTelegram.title`)
+                  : signInMethodName(t, method.kind)}
+              </span>
               <span class="min-w-0 text-muted">
-                <MethodDetails method={method} />
+                {method.kind === `telegram`
+                  ? (
+                    <Rich
+                      parts={t.parts(`ProfileTelegram.linked`)}
+                      tags={{ day: () => <OnDay at={method.createdAt} /> }}
+                    />
+                  )
+                  : <MethodDetails method={method} />}
               </span>
             </li>
           ))}
@@ -207,6 +218,8 @@ function ReviewForm(
           )}
           {methods.some((method) => method.kind === `passkey`) &&
             ` ${t.t(`SignInReview.passkeysToo`)}`}
+          {methods.some((method) => method.kind === `telegram`) &&
+            ` ${t.t(`SignInReview.telegramToo`)}`}
         </p>
         <Field
           id="sign-in-review-password"

@@ -2022,7 +2022,7 @@ export default {
   "SignInReview.review": "Revisar",
   "SignInReview.title": "Outras formas de entrar",
   "SignInReview.intro":
-    "Você redefiniu sua senha em <date></date>. Com tudo o que aparece aqui, ainda dá para entrar na sua conta sem ela. Se foi você que adicionou tudo, pode manter. Se não, remova.",
+    "Você redefiniu sua senha em <date></date>. Tudo o que aparece aqui ainda dá acesso à sua conta sem ela. Se foi você que adicionou tudo, pode manter. Se não, remova.",
   "SignInReview.someInSecurity": "Remover só algumas em Segurança",
   "SignInReview.removing":
     "Ao remover, todos os dispositivos que entraram com algo desta lista são desconectados. Sua senha continua funcionando. Para voltar a usar uma chave de acesso ou conta vinculada, adicione de novo no seu perfil.",
@@ -2030,6 +2030,8 @@ export default {
     "Ao remover, todos os dispositivos que entraram com algo desta lista são desconectados, inclusive este. Entre de novo com sua senha. Para voltar a usar uma chave de acesso ou conta vinculada, adicione de novo no seu perfil.",
   "SignInReview.passkeysToo":
     "Apague também do seu gerenciador de senhas as chaves de acesso removidas.",
+  "SignInReview.telegramToo":
+    "Remover tudo também desvincula seu chat do Telegram, que recebe suas notificações e pode agir por você. Para desvincular só o chat, abra Notificações no seu perfil.",
   "SignInReview.passwordHint":
     "Use sua nova senha. Ela é pedida nos dois casos, para que ninguém mais decida por você.",
   "SignInReview.removeAll": "Remover todas",

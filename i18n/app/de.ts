@@ -1982,13 +1982,15 @@ export default {
   "SignInReview.review": "Prüfen",
   "SignInReview.title": "Andere Anmeldemethoden",
   "SignInReview.intro":
-    "Du hast dein Passwort am <date></date> zurückgesetzt. Mit allem, was hier steht, kann man sich weiterhin ohne Passwort bei deinem Konto anmelden. Wenn du alles selbst hinzugefügt hast, kannst du es behalten. Wenn nicht, entferne es.",
+    "Du hast dein Passwort am <date></date> zurückgesetzt. Alles, was hier steht, hat weiterhin ohne Passwort Zugriff auf dein Konto. Wenn du alles selbst hinzugefügt hast, kannst du es behalten. Wenn nicht, entferne es.",
   "SignInReview.someInSecurity": "Nur einzelne unter „Sicherheit“ entfernen",
   "SignInReview.removing":
     "Beim Entfernen werden alle Geräte abgemeldet, die sich mit etwas aus dieser Liste angemeldet haben. Dein Passwort funktioniert weiterhin. Wenn du einen Passkey oder ein verknüpftes Konto wieder nutzen möchtest, füge es in deinem Profil neu hinzu.",
   "SignInReview.removingCurrent":
     "Beim Entfernen werden alle Geräte abgemeldet, die sich mit etwas aus dieser Liste angemeldet haben – auch dieses. Melde dich danach mit deinem Passwort wieder an. Wenn du einen Passkey oder ein verknüpftes Konto wieder nutzen möchtest, füge es in deinem Profil neu hinzu.",
   "SignInReview.passkeysToo": "Lösche entfernte Passkeys auch aus deinem Passwortmanager.",
+  "SignInReview.telegramToo":
+    "Beim Entfernen wird auch dein Telegram-Chat getrennt, der deine Benachrichtigungen erhält und in deinem Namen handeln kann. Um nur den Chat zu trennen, öffne „Benachrichtigungen“ in deinem Profil.",
   "SignInReview.passwordHint":
     "Gib dein neues Passwort ein. Beides geht nur damit, damit niemand sonst für dich entscheiden kann.",
   "SignInReview.removeAll": "Alle entfernen",

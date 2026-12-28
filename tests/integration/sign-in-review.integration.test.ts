@@ -16,8 +16,13 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
+import {
+  createTelegramAccounts,
+  createTelegramLinkService,
+} from "../../apps/api/services/telegram.ts"
 import { createOAuthRoute } from "../../apps/api/routes/auth-oauth.ts"
 import { createPasskeyRoute } from "../../apps/api/routes/auth-passkeys.ts"
+import { createTelegramRoute } from "../../apps/api/routes/telegram.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { issuePasswordReset } from "../../libs/server/auth/password-reset.ts"
@@ -128,6 +133,16 @@ function buildApp(sql: postgres.Sql, on: (`google` | `github`)[] = [`google`, `g
       appHandOff: memoryAppHandOff(),
     }),
   )
+  app.route(
+    `/telegram`,
+    createTelegramRoute({
+      auth: signIn.auth,
+      mutationGuards,
+      limit: pass,
+      codeLimit: pass,
+      telegram: createTelegramAccounts({ db, botUsername: `seed_bot` }),
+    }),
+  )
   app.get(`/me`, signIn.auth.isAuthenticated2FA, (c) => c.json(c.get(`auth`)!.user))
   app.post(`/guest`, async (c) => {
     const started = await signIn.guests.start(c, c.get(`auth`) ?? null)
@@ -142,7 +157,8 @@ function buildApp(sql: postgres.Sql, on: (`google` | `github`)[] = [`google`, `g
     const result = await signIn.signIn(c, email, password)
     return result ? c.json(result.user) : c.json({}, 401)
   })
-  return { app, db, sql, signIn, signedOut, cachedUsers }
+  const links = createTelegramLinkService({ db })
+  return { app, db, sql, signIn, signedOut, cachedUsers, links }
 }
 
 type App = ReturnType<typeof buildApp>
@@ -235,6 +251,19 @@ async function linkProvider(
     VALUES (${userId}, ${`oauth:${provider}`}, ${`${provider}-${userId}`}, ${email})
     RETURNING id`
   return key.id
+}
+
+/** A new Telegram link code, as the profile asks for one. */
+async function telegramCode(visitor: Browser): Promise<string> {
+  const response = await visitor.post(`/telegram/code`)
+  expect(response.status).toBe(200)
+  return (await response.json()).code
+}
+
+/** Links Telegram user `chat` to the person signed in on `visitor`. */
+async function linkChat({ links }: App, visitor: Browser, chat: number): Promise<void> {
+  const prepared = await links.prepare(await telegramCode(visitor), chat)
+  expect(await links.link(prepared!.token, chat)).toBe(`linked`)
 }
 
 /** Resets the password of `email` to {@link NEW_PASSWORD}, as the right mailed code allows. */
@@ -455,6 +484,9 @@ Deno.test(`nothing is asked about an account with only a password and mailed cod
     expect(await reviewOf(signedIn)).toBeNull()
     expect((await answer(signedIn, `remove`)).status).toBe(200)
     expect(await keyMethods(sql, id)).toEqual([`password`, `email-link`, `email-code`])
+    // Nor does a chat linked later ask anything.
+    await linkChat(app, signedIn, 7_001)
+    expect(await reviewOf(signedIn)).toBeNull()
   })
 })
 
@@ -599,6 +631,7 @@ Deno.test(`a removal that fails half-way removes nothing`, async () => {
     await linkProvider(app, id, `google`, `ada@gmail.example`)
     await reset(app)
     const signedIn = await passwordSignIn(app, NEW_PASSWORD)
+    await linkChat(app, signedIn, 7_001)
     // The second method's mail cannot be queued.
     const mail = Object.getOwnPropertyDescriptor(AppDbBase.prototype, `signInMethodMail`)!.get!
     let queued = 0
@@ -616,9 +649,10 @@ Deno.test(`a removal that fails half-way removes nothing`, async () => {
     expect((await answer(signedIn, `remove`)).status).toBe(500)
 
     expect(queued).toBe(2)
-    expect(await keyMethods(sql, id)).toEqual([`password`, `passkey`, `oauth:google`])
+    expect(await keyMethods(sql, id))
+      .toEqual([`password`, `passkey`, `oauth:google`, `telegram`])
     expect(await unlinkedRows(sql, id)).toEqual([])
-    expect((await reviewOf(signedIn))!.methods).toHaveLength(2)
+    expect((await reviewOf(signedIn))!.methods).toHaveLength(3)
     expect(app.signedOut).toEqual([])
   })
 })
@@ -671,6 +705,93 @@ Deno.test(`unlinking the last of them on the profile ends the review`, async () 
     expect((await reviewOf(signedIn))!.methods).toHaveLength(1)
     const unlinked = await signedIn.delete(`/auth/methods/${passkeyId}`, { password: NEW_PASSWORD })
     expect(unlinked.status).toBe(200)
+    expect(await reviewOf(signedIn)).toBeNull()
+  })
+})
+
+/** What the review lists for `visitor`, by kind; `undefined` when nothing waits. */
+const kindsOf = async (visitor: Browser) =>
+  (await reviewOf(visitor))?.methods.map((method) => method.kind)
+
+Deno.test(`a review also lists the Telegram chat linked since the reset, and "remove" ends it with its waiting codes`, async () => {
+  await withDatabase(async (sql) => {
+    const app = buildApp(sql)
+    const { id, visitor } = await account(app)
+    const passkey = new SoftPasskey(ORIGIN)
+    await addPasskey(visitor, passkey)
+    await reset(app)
+    const phone = await passkeySignIn(app, passkey)
+    await linkChat(app, phone, 7_001)
+    const button = await app.links.prepare(await telegramCode(phone), 7_002)
+    const code = await telegramCode(phone)
+    const [chat] = await sql`SELECT id, created_at FROM auth_keys WHERE method = 'telegram'`
+
+    const laptop = await passwordSignIn(app, NEW_PASSWORD)
+    const { methods } = (await reviewOf(laptop))!
+    expect(methods.map((method) => method.kind)).toEqual([`telegram`, `passkey`])
+    expect(methods[0]).toEqual({
+      id: chat.id,
+      kind: `telegram`,
+      current: false,
+      createdAt: chat.createdAt.toISOString(),
+    })
+    expect((await answer(laptop, `remove`)).status).toBe(200)
+
+    expect(await keyMethods(sql, id)).toEqual([`password`])
+    expect(await app.links.link(button!.token, 7_002)).toBe(`stale`)
+    expect(await app.links.prepare(code, 7_002)).toBeNull()
+    const rows = await sql`
+      SELECT identifier FROM auth_audits
+      WHERE user_id = ${id} AND event_type = ${AuthAuditEventType.TELEGRAM_UNLINKED}`
+    expect(rows.map((row) => row.identifier)).toEqual([`sign-in-review telegram:7001`])
+  })
+})
+
+Deno.test(`"remove" ends a waiting Telegram code while no chat is linked`, async () => {
+  await withDatabase(async (sql) => {
+    const app = buildApp(sql)
+    const { id } = await account(app)
+    await linkProvider(app, id, `google`, `ada@gmail.example`)
+    await reset(app)
+    const signedIn = await passwordSignIn(app, NEW_PASSWORD)
+    const code = await telegramCode(signedIn)
+    expect((await answer(signedIn, `remove`)).status).toBe(200)
+    expect(await app.links.prepare(code, 7_001)).toBeNull()
+  })
+})
+
+Deno.test(`"keep" leaves the Telegram chat linked and ends the review`, async () => {
+  await withDatabase(async (sql) => {
+    const app = buildApp(sql)
+    const { id } = await account(app)
+    await linkProvider(app, id, `google`, `ada@gmail.example`)
+    await reset(app)
+    const signedIn = await passwordSignIn(app, NEW_PASSWORD)
+    await linkChat(app, signedIn, 7_001)
+    expect((await answer(signedIn, `keep`)).status).toBe(200)
+    expect(await keyMethods(sql, id)).toEqual([`password`, `oauth:google`, `telegram`])
+    expect(await reviewOf(signedIn)).toBeNull()
+  })
+})
+
+Deno.test(`the review goes on for the chat alone until it is unlinked, and a later chat starts none`, async () => {
+  await withDatabase(async (sql) => {
+    const app = buildApp(sql)
+    const { visitor } = await account(app)
+    const passkeyId = await addPasskey(visitor, new SoftPasskey(ORIGIN))
+    await reset(app)
+    const signedIn = await passwordSignIn(app, NEW_PASSWORD)
+    await linkChat(app, signedIn, 7_001)
+    const unlinked = await signedIn.delete(`/auth/methods/${passkeyId}`, { password: NEW_PASSWORD })
+    expect(unlinked.status).toBe(200)
+    expect(await kindsOf(signedIn)).toEqual([`telegram`])
+    // Another chat in its place is still one to review.
+    await linkChat(app, signedIn, 7_002)
+    expect(await kindsOf(signedIn)).toEqual([`telegram`])
+
+    expect(await (await signedIn.delete(`/telegram`)).json()).toEqual({ unlinked: true })
+    expect(await reviewOf(signedIn)).toBeNull()
+    await linkChat(app, signedIn, 7_001)
     expect(await reviewOf(signedIn)).toBeNull()
   })
 })

@@ -1817,7 +1817,7 @@ SignInMethods.unlinkTitle	36c4e3848eab1bf2
 SignInMethods.unlinking	2b036ab9b6569965
 SignInMethods.usedHere	4546dbe1e616fcc1
 SignInReview.failed	1628699e90e14fa5
-SignInReview.intro	7ccb458a56892b50
+SignInReview.intro	3bdb73614e1c6b68
 SignInReview.keepAll	9b80a7419ea5284a
 SignInReview.keepBusy	23e39291d6135814
 SignInReview.kept	4fc091635e6a2629
@@ -1834,6 +1834,7 @@ SignInReview.removing	023a305a71ffbfa2
 SignInReview.removingCurrent	055bc9c1863832dc
 SignInReview.review	aff0766a5290e117
 SignInReview.someInSecurity	f512d46c42aea3d5
+SignInReview.telegramToo	1d2822de1e839e63
 SignInReview.title	0d5d3051fc2d6e53
 SignUpCodeScreen.checkFailed	6330c54985ad1e1f
 SignUpCodeScreen.checking	ec963ffc911b8401

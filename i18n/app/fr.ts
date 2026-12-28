@@ -2098,7 +2098,7 @@ export default {
   "SignInReview.review": "Vérifier",
   "SignInReview.title": "Autres méthodes de connexion",
   "SignInReview.intro":
-    "Vous avez réinitialisé votre mot de passe le <date></date>. Tout ce qui figure ici permet encore de se connecter à votre compte sans lui. Si vous avez tout ajouté vous-même, vous pouvez le garder. Sinon, retirez-le.",
+    "Vous avez réinitialisé votre mot de passe le <date></date>. Tout ce qui figure ici donne encore accès à votre compte sans lui. Si vous avez tout ajouté vous-même, vous pouvez le garder. Sinon, retirez-le.",
   "SignInReview.someInSecurity": "N’en retirer que certaines dans Sécurité",
   "SignInReview.removing":
     "Le retrait déconnecte tous les appareils qui se sont connectés avec un élément de cette liste. Votre mot de passe fonctionne toujours. Pour réutiliser une clé d’accès ou un compte associé, ajoutez-le de nouveau dans votre profil.",
@@ -2106,6 +2106,8 @@ export default {
     "Le retrait déconnecte tous les appareils qui se sont connectés avec un élément de cette liste, y compris celui-ci. Reconnectez-vous avec votre mot de passe. Pour réutiliser une clé d’accès ou un compte associé, ajoutez-le de nouveau dans votre profil.",
   "SignInReview.passkeysToo":
     "Dans votre gestionnaire de mots de passe, supprimez aussi les clés d’accès que vous avez retirées de votre compte.",
+  "SignInReview.telegramToo":
+    "Tout retirer dissocie aussi votre conversation Telegram, qui reçoit vos notifications et peut agir en votre nom. Pour ne dissocier que la conversation, ouvrez Notifications dans votre profil.",
   "SignInReview.passwordHint":
     "Utilisez votre nouveau mot de passe. Il est demandé dans les deux cas, pour que personne d’autre ne puisse décider à votre place.",
   "SignInReview.removeAll": "Tout retirer",

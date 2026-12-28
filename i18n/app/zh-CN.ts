@@ -1643,13 +1643,15 @@ export default {
   "SignInReview.review": "检查",
   "SignInReview.title": "其他登录方式",
   "SignInReview.intro":
-    "你在<date></date>重置了密码。用这里列出的任何一项，仍然可以不输入密码就登录你的账号。如果全都是你自己添加的，可以保留。如果不是，请移除。",
+    "你在<date></date>重置了密码。用这里列出的任何一项，仍然可以不输入密码就访问你的账号。如果全都是你自己添加的，可以保留。如果不是，请移除。",
   "SignInReview.someInSecurity": "在“安全”中只移除其中几项",
   "SignInReview.removing":
     "移除后，所有用这里任何一项登录的设备都会退出登录。你的密码仍然有效。要再次使用通行密钥或已关联的账号，请在个人资料中重新添加。",
   "SignInReview.removingCurrent":
     "移除后，所有用这里任何一项登录的设备都会退出登录，包括这台设备。请用密码重新登录。要再次使用通行密钥或已关联的账号，请在个人资料中重新添加。",
   "SignInReview.passkeysToo": "请同时从你的密码管理器中删除已移除的通行密钥。",
+  "SignInReview.telegramToo":
+    "移除时也会取消关联你的 Telegram 聊天，它会接收你的通知，并可以代表你操作。如果只想取消关联聊天，请前往个人资料中的“通知”。",
   "SignInReview.passwordHint": "请输入你的新密码。两种选择都需要密码，这样别人就无法替你决定。",
   "SignInReview.removeAll": "全部移除",
   "SignInReview.removeBusy": "正在移除…",

@@ -1868,13 +1868,15 @@ export default {
   "SignInReview.review": "Review",
   "SignInReview.title": "Other ways to sign in",
   "SignInReview.intro":
-    "You reset your password on <date></date>. Everything listed here can still sign in to your account without it. If you added all of it yourself, you can keep it. If not, remove it.",
+    "You reset your password on <date></date>. Everything listed here still gives access to your account without it. If you added all of it yourself, you can keep it. If not, remove it.",
   "SignInReview.someInSecurity": "Remove only some in Security",
   "SignInReview.removing":
     "Removing signs out every device that signed in with anything listed here. Your password still works. To use a passkey or linked account again, add it again in your profile.",
   "SignInReview.removingCurrent":
     "Removing signs out every device that signed in with anything listed here, this one included. Sign in again with your password. To use a passkey or linked account again, add it again in your profile.",
   "SignInReview.passkeysToo": "Delete removed passkeys from your password manager too.",
+  "SignInReview.telegramToo":
+    "Removing also unlinks your Telegram chat, which gets your notifications and can act for you. To unlink only the chat, go to Notifications in your profile.",
   "SignInReview.passwordHint":
     "Use your new password. Both choices need it, so nobody else can decide for you.",
   "SignInReview.removeAll": "Remove all",

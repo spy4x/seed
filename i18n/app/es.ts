@@ -2036,7 +2036,7 @@ export default {
   "SignInReview.review": "Revisar",
   "SignInReview.title": "Otras formas de iniciar sesión",
   "SignInReview.intro":
-    "Restableciste tu contraseña el <date></date>. Con todo lo que aparece aquí aún se puede iniciar sesión en tu cuenta sin ella. Si añadiste todo tú, puedes conservarlo. Si no, quítalo.",
+    "Restableciste tu contraseña el <date></date>. Todo lo que aparece aquí aún da acceso a tu cuenta sin ella. Si añadiste todo tú, puedes conservarlo. Si no, quítalo.",
   "SignInReview.someInSecurity": "Quitar solo algunas en Seguridad",
   "SignInReview.removing":
     "Al quitarlas, se cerrará la sesión en todos los dispositivos que entraron con algo de esta lista. Tu contraseña sigue funcionando. Para volver a usar una llave de acceso o una cuenta vinculada, añádela otra vez en tu perfil.",
@@ -2044,6 +2044,8 @@ export default {
     "Al quitarlas, se cerrará la sesión en todos los dispositivos que entraron con algo de esta lista, incluido este. Vuelve a iniciar sesión con tu contraseña. Para volver a usar una llave de acceso o una cuenta vinculada, añádela otra vez en tu perfil.",
   "SignInReview.passkeysToo":
     "Borra también de tu gestor de contraseñas las llaves de acceso que quites.",
+  "SignInReview.telegramToo":
+    "Al quitar todo también se desvincula tu chat de Telegram, que recibe tus notificaciones y puede actuar en tu nombre. Para desvincular solo el chat, ve a Notificaciones en tu perfil.",
   "SignInReview.passwordHint":
     "Usa tu contraseña nueva. La pedimos en ambos casos para que nadie más pueda decidir por ti.",
   "SignInReview.removeAll": "Quitar todas",

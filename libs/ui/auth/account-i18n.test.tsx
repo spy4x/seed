@@ -492,6 +492,7 @@ const screens: Record<string, VNode> = {
                 lastUsedAt: null,
               },
             },
+            { id: 3, kind: `telegram`, current: false, createdAt: `2026-12-26T09:00:00.000Z` },
           ],
         }}
         loading={false}

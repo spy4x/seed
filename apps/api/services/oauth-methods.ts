@@ -1,7 +1,7 @@
 /**
  * Listing an account's sign-in methods, checking whether a recent non-password sign-in still
  * stands in for the password (`proofUntil`), unlinking a provider method or passkey, and the review
- * of the passkeys and providers a password reset left in place.
+ * of the passkeys and providers a password reset left in place, with a Telegram chat linked since.
  *
  * @module
  */
@@ -29,10 +29,12 @@ import {
   type SignInMethodsResponse,
   type SignInReview,
   type SignInReviewAnswer,
+  TELEGRAM_METHOD,
 } from "@domain/identity"
 import { PASSKEY_METHOD, passkeyIdentifier, type PasskeySummary } from "@server/auth/passkeys.ts"
 import type { AppDbBase } from "./db-base.ts"
 import type { AppAuthState } from "./sign-in.ts"
+import type { SignInParts } from "./sign-in-parts.ts"
 import { type AuditRowBuilder, recordMethodChange } from "./oauth-audit.ts"
 
 /** What {@link OAuthOperations.unlink} did. */
@@ -67,6 +69,7 @@ export interface OAuthMethodsDeps {
   cookie: SessionCookie
   clock: { now(): number }
   auditRow: AuditRowBuilder
+  unlinkTelegramOf: SignInParts["unlinkTelegramOf"]
   signInWith(
     id: OAuthProviderId,
     over: {
@@ -231,18 +234,27 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
     if (keys.length === 0) return null
     return {
       resetAt: keys[0].resetAt.toISOString(),
-      methods: keys.map((key) => ({
-        id: key.id,
-        kind: oauthProviderId(key.method.slice("oauth:".length)) ?? "passkey",
-        email: key.email,
-        current: key.id === session.keyId,
-        createdAt: key.createdAt.toISOString(),
-        passkey: key.passkeyName === null ? undefined : {
-          name: key.passkeyName,
-          createdAt: key.createdAt.toISOString(),
-          lastUsedAt: key.lastUsedAt?.toISOString() ?? null,
-        },
-      })),
+      methods: keys.map((key) =>
+        key.method === TELEGRAM_METHOD
+          ? {
+            id: key.id,
+            kind: "telegram",
+            current: false,
+            createdAt: key.createdAt.toISOString(),
+          }
+          : {
+            id: key.id,
+            kind: oauthProviderId(key.method.slice("oauth:".length)) ?? "passkey",
+            email: key.email,
+            current: key.id === session.keyId,
+            createdAt: key.createdAt.toISOString(),
+            passkey: key.passkeyName === null ? undefined : {
+              name: key.passkeyName,
+              createdAt: key.createdAt.toISOString(),
+              lastUsedAt: key.lastUsedAt?.toISOString() ?? null,
+            },
+          }
+      ),
     }
   }
 
@@ -266,7 +278,9 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
       const password = (await tx.authStore.listKeys(user.id))
         .find((key) => key.method === PASSWORD_METHOD)
       if (!password?.secret) return ReviewOutcome.Refused
-      for (const key of keys) {
+      // Also when no chat is listed: a waiting code would link one after this.
+      await deps.unlinkTelegramOf(tx, c, user.id, "sign-in-review")
+      for (const key of keys.filter((key) => key.method !== TELEGRAM_METHOD)) {
         // The order `unlink` keeps. The key goes through the store, not its provider's
         // `disconnect`, which a provider that is off does not have.
         await tx.pushTokens.removeOfKey(user.id, key.id)
