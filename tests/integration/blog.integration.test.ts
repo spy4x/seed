@@ -277,6 +277,66 @@ async function bySlug(sql: postgres.Sql, slug: string) {
   return row
 }
 
+Deno.test(`blog: a changed create retry cannot silently discard edits (#2889)`, async (t) => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const original = `0194abc0-1234-7000-8000-000000000000`
+    await blog.create(original, fields(`original`), maya)
+    const id = uuidV7()
+    const draft = fields(`translated`, {
+      language: `de`,
+      translationOf: original,
+      coverUrl: `https://images.example.com/a.png`,
+      coverAlt: `A chart`,
+    })
+    const created = await blog.create(id, draft, maya)
+    await t.step(`accepts the same normalized fields and translation UUID`, async () => {
+      const retry = parseBlogPostFields({
+        ...draft,
+        title: ` ${draft.title} `,
+        translationOf: original.toUpperCase(),
+      })
+      expect(await blog.create(id, retry, maya)).toEqual(created)
+    })
+
+    const changes: BlogPostFields = {
+      title: `New title`,
+      slug: `new-slug`,
+      description: `New description`,
+      seoTitle: `Search title`,
+      tldr: draft.tldr.toReversed(),
+      topic: null,
+      coverUrl: `https://images.example.com/b.png`,
+      coverAlt: `A diagram`,
+      authorUrl: `https://example.com/about`,
+      intro: `Why this matters`,
+      relatedFeature: `notes`,
+      bodyMd: `New body`,
+      language: `fr`,
+      translationOf: null,
+    }
+    for (const [key, value] of Object.entries(changes)) {
+      await t.step(`rejects a change to ${key}`, async () => {
+        const retry = parseBlogPostFields({ ...draft, [key]: value })
+        expect((await rejection(blog.create(id, retry, maya))).code).toBe(`ID_ALREADY_EXISTS`)
+      })
+    }
+    await t.step(`rejects an extra key point`, async () => {
+      const retry = { ...draft, tldr: [...draft.tldr, `Third point`] }
+      expect((await rejection(blog.create(id, retry, maya))).code).toBe(`ID_ALREADY_EXISTS`)
+    })
+    expect(await blog.get(id)).toEqual(created)
+    expect(await blog.revisions(id)).toHaveLength(1)
+    expect(await auditKinds(sql, id)).toEqual([BLOG_AUDIT_KINDS.created])
+
+    await t.step(`rejects identical fields after a save`, async () => {
+      await blog.update(id, 1, draft, false, maya)
+      expect((await rejection(blog.create(id, draft, maya))).code).toBe(`ID_ALREADY_EXISTS`)
+    })
+  })
+})
+
 Deno.test(`blog: writes, audit rows and the checks every write makes`, async (t) => {
   await withSchema(async (sql) => {
     const blog = new PostgresBlogRepository(sql)
