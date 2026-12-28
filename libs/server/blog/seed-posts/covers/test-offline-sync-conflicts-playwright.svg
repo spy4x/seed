@@ -1,133 +1,137 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
   <defs>
     <radialGradient id="air" cx=".42" cy=".32" r=".76">
-      <stop stop-color="#f1eef5"/>
-      <stop offset="1" stop-color="#d6d1e3"/>
+      <stop stop-color="#f1eef5" />
+      <stop offset="1" stop-color="#d6d1e3" />
     </radialGradient>
     <radialGradient id="shade">
-      <stop stop-color="#32203f" stop-opacity=".44"/>
-      <stop offset=".55" stop-color="#483356" stop-opacity=".24"/>
-      <stop offset="1" stop-color="#584168" stop-opacity="0"/>
+      <stop stop-color="#32203f" stop-opacity=".44" />
+      <stop offset=".55" stop-color="#483356" stop-opacity=".24" />
+      <stop offset="1" stop-color="#584168" stop-opacity="0" />
     </radialGradient>
     <linearGradient id="clay">
-      <stop stop-color="#69269a"/>
-      <stop offset=".19" stop-color="#8f50ba"/>
-      <stop offset=".36" stop-color="#803cb0"/>
-      <stop offset=".7" stop-color="#59168B"/>
-      <stop offset=".93" stop-color="#42106b"/>
-      <stop offset="1" stop-color="#572080"/>
+      <stop stop-color="#69269a" />
+      <stop offset=".19" stop-color="#8f50ba" />
+      <stop offset=".36" stop-color="#803cb0" />
+      <stop offset=".7" stop-color="#59168B" />
+      <stop offset=".93" stop-color="#42106b" />
+      <stop offset="1" stop-color="#572080" />
     </linearGradient>
     <linearGradient id="lip">
-      <stop stop-color="#803bab"/>
-      <stop offset=".16" stop-color="#a567cd"/>
-      <stop offset=".38" stop-color="#8b47bc"/>
-      <stop offset=".75" stop-color="#622097"/>
-      <stop offset=".95" stop-color="#52167f"/>
-      <stop offset="1" stop-color="#692a99"/>
+      <stop stop-color="#803bab" />
+      <stop offset=".16" stop-color="#a567cd" />
+      <stop offset=".38" stop-color="#8b47bc" />
+      <stop offset=".75" stop-color="#622097" />
+      <stop offset=".95" stop-color="#52167f" />
+      <stop offset="1" stop-color="#692a99" />
     </linearGradient>
     <linearGradient id="rim" x2=".75" y2=".8">
-      <stop stop-color="#e5c8fa"/>
-      <stop offset="1" stop-color="#a573cd"/>
+      <stop stop-color="#e5c8fa" />
+      <stop offset="1" stop-color="#a573cd" />
     </linearGradient>
     <linearGradient id="inside">
-      <stop stop-color="#481367"/>
-      <stop offset=".42" stop-color="#2c0d45"/>
-      <stop offset="1" stop-color="#7636a0"/>
+      <stop stop-color="#481367" />
+      <stop offset=".42" stop-color="#2c0d45" />
+      <stop offset="1" stop-color="#7636a0" />
     </linearGradient>
     <linearGradient id="earth" x2=".9" y2=".4">
-      <stop stop-color="#827776"/>
-      <stop offset=".6" stop-color="#554b50"/>
-      <stop offset="1" stop-color="#392f3b"/>
+      <stop stop-color="#827776" />
+      <stop offset=".6" stop-color="#554b50" />
+      <stop offset="1" stop-color="#392f3b" />
     </linearGradient>
     <linearGradient id="twig" x2=".9" y2=".35">
-      <stop stop-color="#874bb0"/>
-      <stop offset=".46" stop-color="#59168B"/>
-      <stop offset="1" stop-color="#35124e"/>
+      <stop stop-color="#874bb0" />
+      <stop offset=".46" stop-color="#59168B" />
+      <stop offset="1" stop-color="#35124e" />
     </linearGradient>
     <linearGradient id="purple" x2=".75" y2="1">
-      <stop stop-color="#a56bd2"/>
-      <stop offset=".45" stop-color="#803ab2"/>
-      <stop offset="1" stop-color="#59168B"/>
+      <stop stop-color="#a56bd2" />
+      <stop offset=".45" stop-color="#803ab2" />
+      <stop offset="1" stop-color="#59168B" />
     </linearGradient>
     <linearGradient id="white" x2=".86" y2="1">
-      <stop stop-color="#fffefa"/>
-      <stop offset=".58" stop-color="#fffaf0"/>
-      <stop offset="1" stop-color="#e9dfd4"/>
+      <stop stop-color="#fffefa" />
+      <stop offset=".58" stop-color="#fffaf0" />
+      <stop offset="1" stop-color="#e9dfd4" />
     </linearGradient>
     <linearGradient id="turn" x2=".65" y2=".78">
-      <stop stop-color="#faf1ff"/>
-      <stop offset=".66" stop-color="#d8b2f4"/>
-      <stop offset="1" stop-color="#b580e0"/>
+      <stop stop-color="#faf1ff" />
+      <stop offset=".66" stop-color="#d8b2f4" />
+      <stop offset="1" stop-color="#b580e0" />
     </linearGradient>
     <linearGradient id="crease" x1="1" x2=".3" y2=".8">
-      <stop stop-color="#f5ebdf"/>
-      <stop offset=".65" stop-color="#e3d7cb"/>
-      <stop offset="1" stop-color="#c1b4ad"/>
+      <stop stop-color="#f5ebdf" />
+      <stop offset=".65" stop-color="#e3d7cb" />
+      <stop offset="1" stop-color="#c1b4ad" />
     </linearGradient>
     <clipPath id="mouth">
-      <ellipse cx="800" cy="541" rx="132" ry="36"/>
+      <ellipse cx="800" cy="541" rx="132" ry="36" />
     </clipPath>
   </defs>
 
-  <path fill="url(#air)" d="M0 0H1600V900H0Z"/>
+  <path fill="url(#air)" d="M0 0H1600V900H0Z" />
   <g transform="rotate(-5 800 730)">
-    <ellipse fill="url(#shade)" opacity=".48" cx="882" cy="735" rx="277" ry="62"/>
-    <ellipse fill="url(#shade)" opacity=".6" cx="827" cy="735" rx="163" ry="41"/>
+    <ellipse fill="url(#shade)" opacity=".48" cx="882" cy="735" rx="277" ry="62" />
+    <ellipse fill="url(#shade)" opacity=".6" cx="827" cy="735" rx="163" ry="41" />
   </g>
-  <ellipse fill="url(#shade)" cx="800" cy="733" rx="121" ry="32"/>
+  <ellipse fill="url(#shade)" cx="800" cy="733" rx="121" ry="32" />
 
   <!-- Tapered ceramic body and recessed foot -->
-  <path fill="#381053" d="M704 712h192v12a96 28 0 0 1-192 0Z"/>
-  <path fill="url(#clay)" d="M664 563h272l-28 151c-7 43-209 43-216 0Z"/>
-  <path fill="#28073f" opacity=".29" d="M664 564h272l-10 54c-29 35-222 30-256-23Z"/>
-  <path fill="#e3bffa" opacity=".19" d="M680 601l19 108q2 12 17 17-12-8-13-17l-18-105Z"/>
-  <path fill="#b578d6" opacity=".34" d="M692 713c9 39 196 43 216 0-9 46-208 45-216 0Z"/>
+  <path fill="#381053" d="M704 712h192v12a96 28 0 0 1-192 0Z" />
+  <path fill="url(#clay)" d="M664 563h272l-28 151c-7 43-209 43-216 0Z" />
+  <path fill="#28073f" opacity=".29" d="M664 564h272l-10 54c-29 35-222 30-256-23Z" />
+  <path fill="#e3bffa" opacity=".19" d="M680 601l19 108q2 12 17 17-12-8-13-17l-18-105Z" />
+  <path fill="#b578d6" opacity=".34" d="M692 713c9 39 196 43 216 0-9 46-208 45-216 0Z" />
 
   <!-- Rolled lip -->
-  <path fill="url(#lip)" d="M651 541h298v38c0 57-298 57-298 0Z"/>
-  <path fill="#e3c1fa" opacity=".32" d="M652 575c8 56 284 57 296 1-9 60-289 60-296-1Z"/>
-  <ellipse fill="url(#rim)" cx="800" cy="541" rx="149" ry="45"/>
-  <path fill="#f9eaff" opacity=".7" d="M651 542c-2-40 132-58 224-40-98-15-220 3-224 40Z"/>
-  <ellipse fill="url(#inside)" cx="800" cy="541" rx="132" ry="36"/>
+  <path fill="url(#lip)" d="M651 541h298v38c0 57-298 57-298 0Z" />
+  <path fill="#e3c1fa" opacity=".32" d="M652 575c8 56 284 57 296 1-9 60-289 60-296-1Z" />
+  <ellipse fill="url(#rim)" cx="800" cy="541" rx="149" ry="45" />
+  <path fill="#f9eaff" opacity=".7" d="M651 542c-2-40 132-58 224-40-98-15-220 3-224 40Z" />
+  <ellipse fill="url(#inside)" cx="800" cy="541" rx="132" ry="36" />
   <g clip-path="url(#mouth)">
-    <ellipse fill="url(#earth)" cx="800" cy="559" rx="134" ry="34"/>
-    <ellipse fill="url(#shade)" cx="838" cy="549" rx="66" ry="12"/>
+    <ellipse fill="url(#earth)" cx="800" cy="559" rx="134" ry="34" />
+    <ellipse fill="url(#shade)" cx="838" cy="549" rx="66" ry="12" />
     <g fill="#382e39">
-      <ellipse cx="734" cy="552" rx="12" ry="4"/>
-      <ellipse cx="860" cy="562" rx="9" ry="3"/>
-      <ellipse cx="776" cy="566" rx="5" ry="2"/>
-      <ellipse cx="886" cy="545" rx="7" ry="3"/>
-      <ellipse cx="801" cy="547" rx="17" ry="4"/>
+      <ellipse cx="734" cy="552" rx="12" ry="4" />
+      <ellipse cx="860" cy="562" rx="9" ry="3" />
+      <ellipse cx="776" cy="566" rx="5" ry="2" />
+      <ellipse cx="886" cy="545" rx="7" ry="3" />
+      <ellipse cx="801" cy="547" rx="17" ry="4" />
     </g>
-    <path fill="#b0a19b" d="M722 551l6-6 9-1 7 6-12 3Zm40-15 5-3 6 3-4 2Zm90 25 5-4 6 1 4 3-9 1Zm-146-21 4-2 5 3-6 1Z"/>
-    <path fill="#786b69" d="M732 553l5-9 7 6Zm148-9 5-5 7 5-6 2Zm-68 23 4-3 7 3-6 2Zm-57-11 4-3 7 2-6 2Z"/>
+    <path fill="#b0a19b"
+      d="M722 551l6-6 9-1 7 6-12 3Zm40-15 5-3 6 3-4 2Zm90 25 5-4 6 1 4 3-9 1Zm-146-21 4-2 5 3-6 1Z" />
+    <path fill="#786b69"
+      d="M732 553l5-9 7 6Zm148-9 5-5 7 5-6 2Zm-68 23 4-3 7 3-6 2Zm-57-11 4-3 7 2-6 2Z" />
   </g>
 
   <!-- A single stem splitting into two petioles -->
-  <path fill="url(#twig)" d="M791 547c0-74-32-107-119-170l7-11c57 34 94 64 118 104 14-54 56-104 120-141l7 11c-81 57-117 116-115 207q-9 5-18 0Z"/>
-  <path fill="#ad79cb" d="M792 544q-2-53-33-87c24 22 36 58 36 88Zm6-69q14-56 72-109-51 55-69 113Z"/>
+  <path fill="url(#twig)"
+    d="M791 547c0-74-32-107-119-170l7-11c57 34 94 64 118 104 14-54 56-104 120-141l7 11c-81 57-117 116-115 207q-9 5-18 0Z" />
+  <path fill="#ad79cb"
+    d="M792 544q-2-53-33-87c24 22 36 58 36 88Zm6-69q14-56 72-109-51 55-69 113Z" />
 
   <!-- Violet sheet, with a turned upper left corner -->
   <g transform="translate(496 256) rotate(-21)">
-    <path fill="#451363" d="M0 222q111-18 219-5l5-217 2 5-5 221q-108-14-219 0Z"/>
-    <path fill="url(#purple)" d="M0 65 64 0h160l-5 222q-108-14-219 0Z"/>
-    <path fill="#efdaff" opacity=".65" d="M64 0h160l-1 2H62ZM0 65l2-1v155l-2 3Z"/>
-    <path fill="#d2a0ef" opacity=".15" d="M0 222q104-20 219-8v8q-108-14-219 0Z"/>
-    <path fill="#36124e" opacity=".24" d="M0 65 64 0l13 77Z"/>
-    <path fill="#431764" opacity=".33" d="M0 65 64 0l4 70Z"/>
-    <path fill="url(#turn)" d="M0 65 64 0q-3 32 1 65-32-3-65 0Z"/>
-    <path fill="#f2e0ff" d="M0 65 64 0 63 3 4 64Z"/>
+    <path fill="#451363" d="M0 222q111-18 219-5l5-217 2 5-5 221q-108-14-219 0Z" />
+    <path fill="url(#purple)" d="M0 65 64 0h160l-5 222q-108-14-219 0Z" />
+    <path fill="#efdaff" opacity=".65" d="M64 0h160l-1 2H62ZM0 65l2-1v155l-2 3Z" />
+    <path fill="#d2a0ef" opacity=".15" d="M0 222q104-20 219-8v8q-108-14-219 0Z" />
+    <path fill="#36124e" opacity=".24" d="M0 65 64 0l13 77Z" />
+    <path fill="#431764" opacity=".33" d="M0 65 64 0l4 70Z" />
+    <path fill="url(#turn)" d="M0 65 64 0q-3 32 1 65-32-3-65 0Z" />
+    <path fill="#f2e0ff" d="M0 65 64 0 63 3 4 64Z" />
   </g>
 
   <!-- Ivory sheet, with a turned upper right corner -->
   <g transform="translate(880 125) rotate(18)">
-    <path fill="#b3a5ab" d="M10 256q118-14 219-1V68l2 4v191q-101-13-219-3Z"/>
-    <path fill="url(#white)" d="M0 0h161l68 68v191q-101-13-219-3Z"/>
-    <path fill="#fff" d="M0 0h161l2 2H2l8 254Z"/>
-    <path fill="#fffef8" opacity=".68" d="M10 256q108-17 219-4v7q-101-13-219-3Z"/>
-    <path fill="#857280" opacity=".16" d="m161 0 68 68-73 16Z"/>
-    <path fill="#806b72" opacity=".2" d="m161 0 68 68-68 7Z"/>
-    <path fill="url(#crease)" d="m161 0 68 68q-36-3-68 0 3-35 0-68Z"/>
-    <path fill="#fffdf8" d="m161 0 68 68-4-1-64-64Z"/>
+    <path fill="#b3a5ab" d="M10 256q118-14 219-1V68l2 4v191q-101-13-219-3Z" />
+    <path fill="url(#white)" d="M0 0h161l68 68v191q-101-13-219-3Z" />
+    <path fill="#fff" d="M0 0h161l2 2H2l8 254Z" />
+    <path fill="#fffef8" opacity=".68" d="M10 256q108-17 219-4v7q-101-13-219-3Z" />
+    <path fill="#857280" opacity=".16" d="m161 0 68 68-73 16Z" />
+    <path fill="#806b72" opacity=".2" d="m161 0 68 68-68 7Z" />
+    <path fill="url(#crease)" d="m161 0 68 68q-36-3-68 0 3-35 0-68Z" />
+    <path fill="#fffdf8" d="m161 0 68 68-4-1-64-64Z" />
   </g>
 </svg>
