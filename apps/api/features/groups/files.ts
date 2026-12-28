@@ -3,9 +3,18 @@ import {
   assertCanExportGroup,
   GroupExportCommand,
   type GroupFilePorter,
+  GROUP_IMPORT_MAX_BYTES,
   GroupImportCheckQuery,
   GroupImportCommand,
+  GroupImportError,
+  GroupImportLimitsQuery,
+  GroupImportUploadCheckQuery,
+  GroupImportUploadDeleteCommand,
+  GroupImportUploadImportCommand,
+  GroupImportUploadPartCommand,
+  GroupImportUploadStartCommand,
   type GroupRole,
+  type GroupUploadPorter,
   type MoveAllAllowances,
 } from "@domain/groups"
 import type { FreeGroupCap } from "./free-group-cap.ts"
@@ -19,6 +28,9 @@ export interface GroupFileHandlerDependencies {
   newGroupAllowances(): MoveAllAllowances
   /** An imported group starts on the free plan, so the importer must have room for one more. */
   freeGroupCap: FreeGroupCap
+  uploads: GroupUploadPorter
+  /** Whether files of any size are imported (`largeImportsOn` of `@domain/groups`). */
+  largeImports(): boolean
 }
 
 /**
@@ -57,4 +69,64 @@ export function createGroupImportHandler(
       dependencies.newGroupAllowances(),
     )
   }
+}
+
+export function createGroupImportLimitsHandler(
+  dependencies: GroupFileHandlerDependencies,
+): QueryHandler<GroupImportLimitsQuery> {
+  return () =>
+    Promise.resolve({ maxBytes: dependencies.largeImports() ? null : GROUP_IMPORT_MAX_BYTES })
+}
+
+/** Where large imports are off, an upload is refused as a file over the limit is. */
+export function createGroupImportUploadStartHandler(
+  dependencies: GroupFileHandlerDependencies,
+): CommandHandler<GroupImportUploadStartCommand> {
+  return async ({ data }) => {
+    if (!dependencies.largeImports()) {
+      throw new GroupImportError([{ kind: "too_large", maxBytes: GROUP_IMPORT_MAX_BYTES }])
+    }
+    return await dependencies.uploads.start(data.actor.userId, data.byteSize)
+  }
+}
+
+export function createGroupImportUploadPartHandler(
+  dependencies: GroupFileHandlerDependencies,
+): CommandHandler<GroupImportUploadPartCommand> {
+  return async ({ data }) =>
+    await dependencies.uploads.putPart(data.actor.userId, data.uploadId, data.part, data.bytes)
+}
+
+export function createGroupImportUploadCheckHandler(
+  dependencies: GroupFileHandlerDependencies,
+): QueryHandler<GroupImportUploadCheckQuery> {
+  return async ({ data }) =>
+    await dependencies.uploads.check(
+      data.actor.userId,
+      data.uploadId,
+      dependencies.newGroupAllowances(),
+    )
+}
+
+/** A finished upload answers its result before the group cap, which its own group may fill. */
+export function createGroupImportUploadImportHandler(
+  dependencies: GroupFileHandlerDependencies,
+): CommandHandler<GroupImportUploadImportCommand> {
+  return async ({ data }) => {
+    const { actor: { userId }, uploadId, name, requestId } = data
+    const done = await dependencies.uploads.finished(userId, uploadId)
+    if (done) return done
+    await dependencies.freeGroupCap(userId)
+    return await dependencies.uploads.importUpload(
+      { uploadId, name, requestId },
+      userId,
+      dependencies.newGroupAllowances(),
+    )
+  }
+}
+
+export function createGroupImportUploadDeleteHandler(
+  dependencies: GroupFileHandlerDependencies,
+): CommandHandler<GroupImportUploadDeleteCommand> {
+  return async ({ data }) => await dependencies.uploads.remove(data.actor.userId, data.uploadId)
 }

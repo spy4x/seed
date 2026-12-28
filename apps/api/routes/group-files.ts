@@ -2,19 +2,30 @@ import { Hono } from "hono"
 import type { Context, MiddlewareHandler } from "hono"
 import {
   GROUP_IMPORT_MAX_BYTES,
+  GROUP_IMPORT_PART_BYTES,
+  GroupError,
   GroupExportCommand,
   type GroupExportResult,
   GroupImportCheckQuery,
   GroupImportCommand,
   GroupImportError,
+  GroupImportLimitsQuery,
   type GroupImportResult,
   type GroupImportSummary,
+  type GroupImportUpload,
+  GroupImportUploadCheckQuery,
+  GroupImportUploadDeleteCommand,
+  GroupImportUploadImportCommand,
+  GroupImportUploadPartCommand,
+  GroupImportUploadStartCommand,
   parseGroupExportQuery,
   parseGroupId,
   parseGroupImportBody,
 } from "@domain/groups"
+import { readBoundedBody } from "@spy4x/net/bounded-body"
 import { JSON_BODY_WRONG_TYPE, readJsonBody } from "@spy4x/server/http/bounded-body"
 import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
+import { isRecord } from "@spy4x/platform/universal/is-record"
 import { actorFromAuth } from "../cqrs/actor.ts"
 import type { APIContext } from "../_types.ts"
 import { groupErrorResponse, GroupFeatureError } from "../features/groups/errors.ts"
@@ -28,6 +39,12 @@ export interface GroupFilesRouteDependencies {
   exportGroup(command: GroupExportCommand): Promise<GroupExportResult>
   check(query: GroupImportCheckQuery): Promise<GroupImportSummary>
   importGroup(command: GroupImportCommand): Promise<GroupImportResult>
+  limits(query: GroupImportLimitsQuery): Promise<{ maxBytes: number | null }>
+  startUpload(command: GroupImportUploadStartCommand): Promise<GroupImportUpload>
+  putPart(command: GroupImportUploadPartCommand): Promise<void>
+  checkUpload(query: GroupImportUploadCheckQuery): Promise<GroupImportSummary>
+  importUpload(command: GroupImportUploadImportCommand): Promise<GroupImportResult>
+  deleteUpload(command: GroupImportUploadDeleteCommand): Promise<void>
   rateLimits: GroupFileRateLimits
   /** See `GroupsRouteDependencies.expectedOrigin`. */
   expectedOrigin?: string
@@ -42,6 +59,11 @@ export interface GroupFilesRouteDependencies {
  *   page's language for its headings). Any other `format` is 400 `INVALID_REQUEST`.
  * - `POST /import/check` takes the file as the body and answers what it holds; it writes nothing.
  * - `POST /import` takes `{ name, file }` and creates the new group; 201 with it.
+ *
+ * A large file goes in parts instead, where `LARGE_IMPORTS` allows it: `GET /import/limits`,
+ * `POST /import/uploads` `{ byteSize }`, `PUT /import/uploads/:id/parts/:part` (raw bytes, from 0),
+ * `POST /import/uploads/:id/check`, `POST /import/uploads/:id/import` `{ name }` and
+ * `DELETE /import/uploads/:id`.
  *
  * A file over `GROUP_IMPORT_MAX_BYTES`, or one that is not JSON, is refused as the import refuses
  * any bad file: 422 `IMPORT_REFUSED` with its `problems`.
@@ -118,6 +140,133 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
         return c.json(result, 201)
       },
     )
+    .get("/import/limits", requireAuthentication, async (c) =>
+      c.json(
+        await dependencies.limits(
+          new GroupImportLimitsQuery({ actor: actorFromAuth(c.get("auth")!) }),
+        ),
+      ))
+    .post(
+      "/import/uploads",
+      requireAuthentication,
+      requireSameOrigin,
+      dependencies.rateLimits.checkByUser,
+      async (c) => {
+        const { byteSize } = await readFields(c, ["byteSize"])
+        if (!Number.isSafeInteger(byteSize) || (byteSize as number) < 1) {
+          throw new GroupError("INVALID_REQUEST", "byteSize must be a whole number of at least 1")
+        }
+        const upload = await dependencies.startUpload(
+          new GroupImportUploadStartCommand({
+            actor: actorFromAuth(c.get("auth")!),
+            byteSize: byteSize as number,
+          }),
+        )
+        return c.json(upload, 201)
+      },
+    )
+    .put(
+      "/import/uploads/:id/parts/:part",
+      requireAuthentication,
+      requireSameOrigin,
+      async (c) => {
+        const part = c.req.param("part")
+        // Seven digits keep the offset a safe integer and the number within Postgres's INT4.
+        if (!/^\d{1,7}$/.test(part)) {
+          throw new GroupError("INVALID_REQUEST", "The part must be a number from 0")
+        }
+        await dependencies.putPart(
+          new GroupImportUploadPartCommand({
+            actor: actorFromAuth(c.get("auth")!),
+            uploadId: c.req.param("id"),
+            part: Number(part),
+            bytes: await readPart(c),
+          }),
+        )
+        return c.body(null, 204)
+      },
+    )
+    .post(
+      "/import/uploads/:id/check",
+      requireAuthentication,
+      requireSameOrigin,
+      dependencies.rateLimits.checkByUser,
+      async (c) =>
+        c.json(
+          await dependencies.checkUpload(
+            new GroupImportUploadCheckQuery({
+              actor: actorFromAuth(c.get("auth")!),
+              uploadId: c.req.param("id"),
+            }),
+          ),
+        ),
+    )
+    .post(
+      "/import/uploads/:id/import",
+      requireAuthentication,
+      requireSameOrigin,
+      dependencies.rateLimits.importByUser,
+      async (c) => {
+        const { name } = await readFields(c, ["name"])
+        if (name !== undefined && typeof name !== "string") {
+          throw new GroupError("INVALID_REQUEST", "Group name must be a string")
+        }
+        const result = await dependencies.importUpload(
+          new GroupImportUploadImportCommand({
+            actor: actorFromAuth(c.get("auth")!),
+            uploadId: c.req.param("id"),
+            name: name ?? null,
+            requestId: c.get("requestId"),
+          }),
+        )
+        return c.json(result, 201)
+      },
+    )
+    .delete("/import/uploads/:id", requireAuthentication, requireSameOrigin, async (c) => {
+      await dependencies.deleteUpload(
+        new GroupImportUploadDeleteCommand({
+          actor: actorFromAuth(c.get("auth")!),
+          uploadId: c.req.param("id"),
+        }),
+      )
+      return c.body(null, 204)
+    })
+}
+
+/** A small JSON object holding at most the keys in `allowed`. */
+async function readFields(
+  c: Context<APIContext>,
+  allowed: readonly string[],
+): Promise<Record<string, unknown>> {
+  const invalid = new GroupError("INVALID_REQUEST", `Expected ${allowed.join(", ")} as JSON`)
+  let value: unknown
+  try {
+    value = await readJsonBody(c, {
+      maxBytes: IMPORT_BODY_EXTRA_BYTES,
+      requireJsonContentType: true,
+      toError: () => invalid,
+    })
+  } catch (_error) {
+    throw invalid
+  }
+  if (!isRecord(value) || !Object.keys(value).every((key) => allowed.includes(key))) throw invalid
+  return value
+}
+
+/** One part's bytes. The deadline is inside the proxy's 60 s, and a slow link may pause. */
+async function readPart(c: Context<APIContext>): Promise<Uint8Array> {
+  if (c.req.header("content-type") !== "application/octet-stream") {
+    throw new GroupError("INVALID_REQUEST", "Send the part as application/octet-stream")
+  }
+  try {
+    return await readBoundedBody(c.req.raw, {
+      maxBytes: GROUP_IMPORT_PART_BYTES,
+      timeoutMs: 55_000,
+      deadlineMs: 55_000,
+    })
+  } catch (_error) {
+    throw new GroupError("INVALID_REQUEST", "The part is too long or did not arrive whole")
+  }
 }
 
 /**

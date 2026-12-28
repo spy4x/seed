@@ -173,8 +173,14 @@ a paying owner's own export included. Instead the import skips the plan's caps o
 (`importLimitsOf` in `libs/domain/billing/plans.ts`), and the group arrives like one that stopped
 paying: it can be read, edited and exported, and adding anything asks for the plan. The caps on
 uploaded files (`maxAttachments`, `storageBytes`) still hold, as do the file's size limit
-(`GROUP_IMPORT_MAX_BYTES`) and the free groups per person. A free plan with any cap above 0 refuses
+and the free groups per person. A free plan with any cap above 0 refuses
 a file over its caps, and the import page names the cap.
+
+The file's size limit is `GROUP_IMPORT_MAX_BYTES` (5 MiB) where large imports are off. They are on
+when `LARGE_IMPORTS=true`, off when `false`, and by default on only with billing and the demo off.
+A large file is sent in 1 MiB parts (`/api/groups/import/uploads`), kept in Postgres until it is
+imported and at most a day, and read as a stream; one value, such as a note, takes at most 5 MiB.
+One person stages one file, and each API process reads one at a time.
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.

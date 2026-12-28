@@ -168,6 +168,9 @@ const GROUP_ERROR_CODES: Record<
   GROUP_NOT_FOUND: "not_found",
   GROUP_SUBSCRIBED: "conflict",
   ID_ALREADY_EXISTS: "conflict",
+  IMPORT_BUSY: "conflict",
+  IMPORT_UPLOAD_FINISHED: "conflict",
+  IMPORT_UPLOAD_INCOMPLETE: "conflict",
   INVALID_CURSOR: "bad_request",
   INVALID_REQUEST: "bad_request",
   LAST_GROUP: "conflict",
@@ -179,6 +182,7 @@ const GROUP_ERROR_CODES: Record<
   PROVIDER_PROOF_REQUIRED: "bad_request",
   ROLE_INSUFFICIENT: "forbidden",
   SAME_GROUP: "bad_request",
+  UPLOAD_NOT_FOUND: "not_found",
   USER_NOT_ACTIVE: "unauthorized",
 }
 

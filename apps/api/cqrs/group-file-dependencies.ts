@@ -1,7 +1,9 @@
 import { importLimitsOf } from "@domain/billing"
+import { largeImportsOn } from "@domain/groups"
 import type { GroupFileHandlerDependencies } from "../features/groups/files.ts"
 import { billingSetup } from "../services/billing.ts"
 import { memberRole } from "@server/groups/member-role.ts"
+import { config } from "../services/config.ts"
 import { db } from "../services/db.ts"
 import { freeGroupCap } from "./free-group-cap.ts"
 
@@ -14,4 +16,11 @@ export const groupFileDependencies: GroupFileHandlerDependencies = {
   porter: db.groupFiles,
   newGroupAllowances: () => importLimitsOf(billingSetup.provider !== null),
   freeGroupCap,
+  uploads: db.groupUploads,
+  largeImports: () =>
+    largeImportsOn({
+      setting: config.largeImports,
+      billingEnabled: billingSetup.provider !== null,
+      demo: config.demo,
+    }),
 }

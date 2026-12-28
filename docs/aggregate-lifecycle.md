@@ -144,9 +144,16 @@ it is for a person to open.
 | `one`, `other`                 | The nouns the import page counts it with                                   |
 | `limit`                        | The plan cap it counts against, if any                                     |
 | `parse`, `check`               | One entry, and what is wrong across entries, such as a duplicate name      |
+| `inBatches`                    | `write` may get the list in several calls, so a large upload is not held   |
 | `read(sql, groupId)`           | The group's live rows, in keyset pages (after the last id), never OFFSET   |
 | `write(tx, entries, context)`  | Writes the rows with new ids, and returns the new id of each file id      |
 | `csv`                          | Its spreadsheet's columns, and its own row reader when the entry falls short |
+
+A self-hosted installation imports files of any size (`LARGE_IMPORTS`,
+[Plans](billing-plans.md)). Set `inBatches: true` when `write` needs no other entry of the list: it
+is then called with at most 1,000 entries and about 4 MiB of the file at a time, and the list has no
+limit on its length. Without it, or with a `check`, the list is held whole and takes at most 50,000
+entries.
 
 `write` gives every row a new `uuidV7()` id and stamps it with `context.changeSequence`. It maps
 what a row points at with `context.newIdOf(kind, fileId)`.

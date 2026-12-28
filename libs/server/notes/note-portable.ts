@@ -23,6 +23,7 @@ export const notePortable = portable<NoteExportEntry>({
   one: "note",
   other: "notes",
   limit: "maxNotes",
+  inBatches: true,
   parse: parseNoteExportEntry,
   async *read(sql, groupId) {
     // Keyset pages, each its own short query after the last id: nothing is held between pages, so

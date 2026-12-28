@@ -47,6 +47,9 @@ export type GroupErrorCode =
   | "GROUP_NOT_FOUND"
   | "GROUP_SUBSCRIBED"
   | "ID_ALREADY_EXISTS"
+  | "IMPORT_BUSY"
+  | "IMPORT_UPLOAD_FINISHED"
+  | "IMPORT_UPLOAD_INCOMPLETE"
   | "INVALID_CURSOR"
   | "INVALID_REQUEST"
   | "LAST_GROUP"
@@ -58,6 +61,7 @@ export type GroupErrorCode =
   | "PROVIDER_PROOF_REQUIRED"
   | "ROLE_INSUFFICIENT"
   | "SAME_GROUP"
+  | "UPLOAD_NOT_FOUND"
   | "USER_NOT_ACTIVE"
 
 export class GroupError extends Error {

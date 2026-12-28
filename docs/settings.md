@@ -177,6 +177,7 @@ since that is Grafana's built-in password.
 | `DEMO_SIGN_UP_URL`                       | With `DEMO_MODE=true`, the real sign-up page the guest banner links to. Unset: no link.           | empty            | [The public demo](demo.md)                |
 | `GUEST_MODE`                             | "Try it now" without signing up. On unless `false`.                                               | empty            | [Guests](guests.md)                       |
 | `SIGN_UP`                                | `open`: anyone may make an account. `invite`: only invited people; also turns guests off.          | empty            | [Deploy](deploy.md#who-may-sign-up)       |
+| `LARGE_IMPORTS`                          | `true` or `false`: import group files of any size. Unset: on with billing and the demo off.        | empty            | [Plans](billing-plans.md)                 |
 | `SPA`                                    | The signed-in app. On unless `false`, which also closes sign-up.                                  | empty            | [The three apps](apps.md#without-the-spa) |
 | `SEARCH_INSIGHTS`                        | Counts what people search for in the palette. On unless `false`, which leaves the route out.      | empty            | [Search insights](search-insights.md)     |
 | `NOTES` | Notes and attachments. On unless `false`, which turns their API, move, exports, welcome note and the website's API reference off; tags stay on. | empty | [Start a product](start-a-product.md#settings) |
