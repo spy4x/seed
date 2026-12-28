@@ -1,4 +1,5 @@
 {
+  "links": ["./vendor/preact-components"],
   "workspace": [
     "./apps/api",
     "./apps/spa",
