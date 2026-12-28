@@ -6,7 +6,7 @@
  */
 import "@preact/signals"
 import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
@@ -645,5 +645,95 @@ describe("opening a note added in the New note dialog", () => {
     await open()
     await leave()
     expect([newNoteStore.open.value, selected, path()]).toEqual([false, [WORK], COPY])
+  })
+})
+
+describe("a write that finishes after its page was left (spy4x/seed#3023)", () => {
+  const input = (name: string, value: string) =>
+    act(() => {
+      const field = document.querySelector<HTMLTextAreaElement>(`[data-e2e=note-${name}]`)!
+      field.value = value
+      field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
+    })
+  const save = () =>
+    act(() => {
+      document.querySelector("[data-e2e=note-save]")!.closest("form")!.dispatchEvent(
+        new window.SubmitEvent("submit", { bubbles: true, cancelable: true }) as unknown as Event,
+      )
+    })
+  const created = { ...NOTE, id: COPY_ID, title: "First" }
+  const stubs = { open: notesStore.open, attached: noteAttachmentsStore.created }
+  let adopted: string[] = []
+
+  beforeEach(() => {
+    stubs.open = notesStore.open
+    notesStore.open = realNotes.open
+    notesStore.groupId.value = HOME
+    noteAttachmentsStore.created = (id) => Promise.resolve(void adopted.push(id))
+  })
+  afterEach(() => {
+    Object.assign(notesStore, { open: stubs.open, create: realNotes.create, save: realNotes.save })
+    noteAttachmentsStore.created = stubs.attached
+    notesStore.reset()
+    adopted = []
+  })
+
+  /** Starts a create the test answers with the returned function. */
+  async function startCreate() {
+    const page = await draw(true)
+    const answer = Promise.withResolvers<NoteItem | null>()
+    notesStore.create = () => answer.promise
+    await input("title", created.title)
+    await save()
+    const finish = () =>
+      act(async () => {
+        answer.resolve(created)
+        await settle()
+      })
+    return { ...page, finish }
+  }
+
+  it("keeps another note's draft open when the create finishes", async () => {
+    const { path, navigate, finish } = await startCreate()
+    await act(() => leaveGuard.navigate(() => navigate(EDITOR)))
+    await leave()
+    expect(path()).toBe(EDITOR)
+    await input("body", "Socks and gloves")
+
+    await finish()
+    expect([path(), typed(), asked()]).toEqual([EDITOR, "Socks and gloves", false])
+    expect(adopted).toEqual([])
+  })
+
+  it("stays on the page the person went to when the create finishes", async () => {
+    const { path, navigate, finish } = await startCreate()
+    await act(() => leaveGuard.navigate(() => navigate("/notes")))
+    await leave()
+    await finish()
+    expect(path()).toBe("/notes")
+  })
+
+  it("opens the created note when the person stayed", async () => {
+    const { path, finish } = await startCreate()
+    await finish()
+    expect([path(), adopted]).toEqual([`/notes/${COPY_ID}`, [COPY_ID]])
+  })
+
+  it("keeps the page the person went to when a save finishes", async () => {
+    const { path, navigate } = await draw(true)
+    await act(() => navigate(EDITOR))
+    const answer = Promise.withResolvers<boolean>()
+    notesStore.save = () => answer.promise
+    await input("body", "Socks and gloves")
+    await save()
+    await act(() => leaveGuard.navigate(() => navigate("/notes/new")))
+    await leave()
+    await input("title", "Second")
+
+    await act(async () => {
+      answer.resolve(true)
+      await settle()
+    })
+    expect([path(), notesStore.draft.value.title]).toEqual(["/notes/new", "Second"])
   })
 })

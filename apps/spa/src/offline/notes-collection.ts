@@ -148,7 +148,7 @@ export function offlineNotes(
       await pullOrKeep(layer, groupId, allowCached)
       return { notes: await ops.list(layer, groupId), nextCursor: null }
     },
-    async get(groupId, id) {
+    async get(groupId, id, allowCached = true) {
       const layer = current()
       if (!layer) return await online.get(groupId, id)
       try {
@@ -159,7 +159,8 @@ export function offlineNotes(
       } catch (error) {
         // The server's "not found" is final, except for a note created here and not yet sent.
         const local = await ops.find(layer, groupId, id)
-        if (local && (!(error instanceof RealtimeRequestError) || local.version === 0)) {
+        const answered = error instanceof RealtimeRequestError
+        if (local && (answered ? local.version === 0 : allowCached)) {
           return { note: local }
         }
         throw error
