@@ -57,6 +57,8 @@ export function openChangesCopy(userId: number, indexedDB?: IDBFactory): Changes
 
 /** One user's copy as the layer uses it: the pull, and a notes and a tags view over it. */
 export interface DeviceCopy {
+  /** Includes copies kept by earlier visits, even before the first pull. */
+  groupIds(): Promise<string[]>
   /** Brings the group's copy up to the server's current sequence. A refusal rejects. */
   pull(groupId: string): Promise<void>
   /** Deletes the group's copy, for a group the person may no longer read. */
@@ -128,6 +130,7 @@ export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy
   }
 
   return {
+    groupIds: () => copy.groupIds!(),
     async pull(groupId) {
       known.add(groupId)
       await pullGroup(groupId)

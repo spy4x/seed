@@ -139,9 +139,10 @@ Every operation spends one unit of its caller's budget before it runs
 and every signed-in REST request: a read spends a query, any other method a command. Without it,
 anyone could fill the disk with notes in a loop, since plan caps are lifted when billing is off.
 
-The REST requests left out are those under `/api/auth`, `/api/admin` and `/api/call`, which is
-already counted, and reads of pictures, since one screen may show many. The budget lives in Valkey,
-so it holds across API processes.
+The REST requests left out are those under `/api/auth`, `/api/admin`, `/api/search-events` and
+`/api/call`, which is already counted, and reads of pictures, since one screen may show many. Search
+events have their own limit of 30 per person per minute. The budget lives in Valkey, so it holds
+across API processes.
 
 | Who                        | Counted by                          | Commands a minute | Queries a minute |
 | -------------------------- | ----------------------------------- | ----------------- | ---------------- |

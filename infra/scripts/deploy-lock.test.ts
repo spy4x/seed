@@ -249,6 +249,8 @@ case "$FAIL:$*" in
   *server_version_num) if test -e new; then echo 190000; else echo 180000; fi;;
   *pg_dumpall*) if test "$FAIL" = ""; then echo '-- PostgreSQL database cluster dump complete'; fi;;
   *"up -d --no-deps db") touch new;;
+  # The restore feeds the dump: a psql that quits before reading it makes the upgrade fail.
+  *"psql"*" -q") cat > /dev/null;;
   *"start api worker"|:*"stop api worker")
     touch paused
     timeout 30 sh -c 'until test -e resume; do sleep 0.05; done'

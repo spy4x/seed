@@ -121,6 +121,7 @@ Deno.test(`admin billing: monthly revenue and counts match a hand count of the s
       trialsEndingSoon: 1,
       ending: 1,
       lastEventAt: NOW.toISOString(),
+      foundingOffers: [],
     })
   })
 })

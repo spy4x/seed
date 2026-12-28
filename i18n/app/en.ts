@@ -1100,6 +1100,7 @@ export default {
   "GuestScreens.tryFromSignInDemo": "You'll get a fresh account with demo data to play with.",
   "GuestScreens.demoWipe": "Public demo, wiped every day at {time}.",
   "GuestScreens.createRealAccount": "Create your real account",
+  "GuestScreens.demoTask": "Try it: <task>Open a sample note</task>",
   "GuestScreens.banner":
     "This account lives only in this browser. If the browser's data is cleared, it's gone. Add a sign-in method to keep it.",
   "GuestScreens.hide": "Hide this message",
@@ -1860,12 +1861,40 @@ export default {
   "SignInMethods.passkeyName": "Passkey name",
   "SignInMethods.addedUsed": "Added <added></added> · Last used <used></used>",
   "SignInMethods.addedUnused": "Added <added></added> · Not used yet",
+  "SignInMethods.addedLinked": "Added <added></added>",
   "SignInMethods.usedHere": "Used on this device",
   "SignInMethods.linkedAccount": "Linked account",
   "SignInMethods.onlyPasskey": "This is your only way to sign in, so you can't remove it.",
   "SignInMethods.onlyLinked": "This is your only way to sign in, so you can't unlink it.",
   "SignInMethods.passkeyNotSaved": "Could not save the passkey. Try again.",
   "SignInMethods.passkeyOnDevice": "This device already has a passkey for your account.",
+  "SignInReview.notice":
+    "You reset your password. Other ways to sign in to your account still work.",
+  "SignInReview.review": "Review",
+  "SignInReview.title": "Other ways to sign in",
+  "SignInReview.intro":
+    "You reset your password on <date></date>. Everything listed here still gives access to your account without it. If you added all of it yourself, you can keep it. If not, remove it.",
+  "SignInReview.someInSecurity": "Remove only some in Security",
+  "SignInReview.removing":
+    "Removing signs out every device that signed in with anything listed here. Your password still works. To use a passkey or linked account again, add it again in your profile.",
+  "SignInReview.removingCurrent":
+    "Removing signs out every device that signed in with anything listed here, this one included. Sign in again with your password. To use a passkey or linked account again, add it again in your profile.",
+  "SignInReview.passkeysToo": "Delete removed passkeys from your password manager too.",
+  "SignInReview.telegramToo":
+    "Removing also unlinks your Telegram chat, which gets your notifications and can act for you. To unlink only the chat, go to Notifications in your profile.",
+  "SignInReview.passwordHint":
+    "Use your new password. Both choices need it, so nobody else can decide for you.",
+  "SignInReview.removeAll": "Remove all",
+  "SignInReview.removeBusy": "Removing…",
+  "SignInReview.keepAll": "Keep all",
+  "SignInReview.keepBusy": "Saving…",
+  "SignInReview.failed": "Could not save your choice. Try again.",
+  "SignInReview.removed": "Removed from your account",
+  "SignInReview.removedBody":
+    "The devices that signed in this way were signed out. Your password still works.",
+  "SignInReview.removedHere": "This device was signed out too. Sign in with your password.",
+  "SignInReview.kept": "Nothing was removed",
+  "SignInReview.keptBody": "You can remove a sign-in method anytime in your profile.",
   "SignUpCodeScreen.checkFailed": "Could not check the code",
   "SignUpCodeScreen.offline": "Can't reach the server. Try again.",
   "SignUpCodeScreen.title": "Check your inbox",

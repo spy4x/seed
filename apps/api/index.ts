@@ -63,6 +63,10 @@ import {
   createPersonalBillingRoute,
 } from "./routes/billing.ts"
 import { createBillingWebhookRoute } from "./routes/billing-webhook.ts"
+import {
+  createPublicBillingOffersRead,
+  createPublicBillingOffersRoute,
+} from "./routes/billing-offers.ts"
 import { billingSetup } from "./services/billing.ts"
 import { freePlanAllowsNothing } from "@domain/billing"
 import { createMutationGuards } from "./middlewares/mutation-guards.ts"
@@ -637,6 +641,14 @@ app.route(
 app.route(
   "/contact-links",
   createPublicContactLinksRoute(createPublicContactLinksRead(sql), publicReadLimit),
+)
+// The public website shows how many places each founding rate has left.
+app.route(
+  "/billing/offers",
+  createPublicBillingOffersRoute(
+    createPublicBillingOffersRead(billingSetup.provider && db.founding),
+    publicReadLimit,
+  ),
 )
 // The public website shows the catalog's published items, while the catalog is on.
 mountPublicCatalogRoute(

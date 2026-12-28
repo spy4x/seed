@@ -153,12 +153,22 @@ Deno.test(`telegram: a notification reaches the linked chat, and none is sent af
       inline_keyboard: [[{ text: `Open`, url: `https://app.example.com/groups` }]],
     })
 
+    // Automatic uses the first device's language for the sentence and the button.
+    await sql`INSERT INTO user_preferences (user_id, first_locale) VALUES (${ada}, 'de-DE')`
+    await notify()
+    expect(await run()).toBe(1)
+    const second = telegram.calls.filter((call) => call.method === `sendMessage`)[1]
+    expect(second.params.text).toBe(`Du bist jetzt Betrachter in „Team“.`)
+    expect(second.params.reply_markup).toEqual({
+      inline_keyboard: [[{ text: `Öffnen`, url: `https://app.example.com/groups` }]],
+    })
+
     // Queued while linked, run after the unlink: the job sends nothing.
     await notify()
     await links.unlink(TG)
     await notify()
     expect(await run()).toBe(1)
-    expect(telegram.sent()).toHaveLength(1)
+    expect(telegram.sent()).toHaveLength(2)
     expect(await sql`SELECT 1 FROM telegram_messages`).toHaveLength(0)
   })
 })

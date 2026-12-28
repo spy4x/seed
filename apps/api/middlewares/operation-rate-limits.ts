@@ -51,14 +51,15 @@ export interface OperationCaller {
 }
 
 /**
- * The paths {@link OperationRateLimits.rest} lets pass unbudgeted: sign-in has limits of its own,
- * the operator area is for operators, and `/call` spends the budget through the operations table
- * already.
+ * The paths {@link OperationRateLimits.rest} lets pass unbudgeted: sign-in and search events have
+ * limits of their own, the operator area is for operators, and `/call` spends the budget through
+ * the operations table already.
  */
 export const OPERATION_BUDGET_SKIPPED_PATHS: readonly string[] = [
   `/api/auth`,
   `/api/admin`,
   `/api/call`,
+  `/api/search-events`,
 ]
 
 /**

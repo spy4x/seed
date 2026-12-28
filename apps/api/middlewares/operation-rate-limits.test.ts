@@ -232,7 +232,8 @@ function restApp(s: Stack, who: Who | null) {
   })
   app.use(`*`, s.limits.rest)
   app.post(`/auth/sign-out`, (c) => c.json({ signedOut: true }))
-  for (const path of [`/admin`, `/admin/users`, `/adminx`, `/callx`]) {
+  const paths = [`/admin`, `/admin/users`, `/adminx`, `/callx`, `/search-events`, `/search-eventsx`]
+  for (const path of paths) {
     app.post(path, (c) => c.json({ reached: true }))
   }
   for (const path of [`/read`, `/pictures/a`]) app.get(path, (c) => c.json({ reached: true }))
@@ -425,10 +426,21 @@ describe(`operation budget over the REST routes`, () => {
     expect(await outcome(await api.post(`/admin/users`))).toBe(`ok`)
   })
 
-  it(`budgets /api/callx and /api/adminx, which only share a skipped path's prefix`, async () => {
+  it(`keeps search events independent of the write budget`, async () => {
+    const api = restApp(stack(), { userId: 1 })
+    expect(await outcome(await api.post(`/search-events`))).toBe(`ok`)
+    for (let i = 0; i < BUDGET.commands; i++) {
+      expect(await outcome(await api.note())).toBe(`ok`)
+    }
+    expect(await outcome(await api.note())).toBe(`429 rate_limited`)
+    expect(await outcome(await api.post(`/search-events`))).toBe(`ok`)
+  })
+
+  it(`budgets writes that only share a skipped path's prefix`, async () => {
     const api = restApp(stack(), { userId: 1 })
     for (let i = 0; i < BUDGET.commands; i++) await api.note()
 
+    expect(await outcome(await api.post(`/search-eventsx`))).toBe(`429 rate_limited`)
     expect(await outcome(await api.post(`/callx`))).toBe(`429 rate_limited`)
     expect(await outcome(await api.post(`/adminx`))).toBe(`429 rate_limited`)
   })
