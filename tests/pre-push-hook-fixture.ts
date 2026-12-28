@@ -35,6 +35,13 @@ if [ "$1" = --version ]; then
 fi
 [ -n "$FAKE_DENO_DEPTH" ] && exit 99
 export FAKE_DENO_DEPTH=1
+case "$*" in
+  "run "*" infra/scripts/early-guards.ts")
+    [ "$FAKE_DENO_RED" = early-guards ] || exit 0
+    echo "$FAKE_DENO_RED_OUTPUT" >&2
+    exit 1
+    ;;
+esac
 printf '%s%s LANG=%s LC_ALL=%s GIT_DIR=%s SLOT=%s\\n' \\
   "\${FAKE_DENO_PINNED:+pinned $FAKE_DENO_PINNED: }" "$*" "$LANG" "$LC_ALL" "$GIT_DIR" \\
   "$FAKE_HEAVY_SLOT" >> "$FAKE_DENO_LOG"

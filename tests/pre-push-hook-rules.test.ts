@@ -150,3 +150,26 @@ Deno.test(`an internal Markdown push asks the runner nothing and runs no rules`,
     expect(await repo.runnerCalls()).toEqual([])
     expect(await repo.calls()).toEqual([FORMAT_CHECK])
   }))
+
+for (const path of [`docs/nested/new.md`, `src/changed.ts`, `deno.lock`]) {
+  Deno.test(`a failed early check stops the push of ${path} before any other check`, () =>
+    withRepo(async (repo) => {
+      repo.red(`early-guards`, `docs/nested/new.md:2`)
+      const push = await pushFiles(repo, [path])
+      expect(push.code).not.toBe(0)
+      expect(push.output).toContain(`docs/nested/new.md:2`)
+      expect(await repo.installs()).toEqual([])
+      expect(await repo.calls()).toEqual([])
+    }))
+}
+
+Deno.test(`a previous full pass cannot hide an early failure after a fetch`, () =>
+  withRepo(async (repo) => {
+    expect((await pushFiles(repo, [`deno.lock`])).code).toBe(0)
+    await repo.git([`update-ref`, `refs/remotes/origin/main`, `HEAD`])
+    repo.red(`early-guards`, `sorts before`)
+    const push = await repo.git([`push`, `origin`, `HEAD:again`], 0)
+    expect(push.code).not.toBe(0)
+    expect(push.output).toContain(`sorts before`)
+    expect(await repo.calls()).toEqual(FULL_CHECK)
+  }))
