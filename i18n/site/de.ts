@@ -269,6 +269,19 @@ export default {
   "HomeWho.issues": "GitHub-Issues",
   "HomeFaq.eyebrow": "Fragen",
   "HomeFaq.title": "Bevor du loslegst",
+  "Founding.month": "{price} im Monat",
+  "Founding.year": "{price} im Jahr",
+  "Founding.memberMonth": "{price} pro Mitglied und Monat",
+  "Founding.memberYear": "{price} pro Mitglied und Jahr",
+  "Founding.either": "{month} oder {year}",
+  "Founding.orYear": "oder {price}",
+  "Founding.regular": "regulärer Preis",
+  "Founding.offer": "Gründerpreis: noch {count} von {places} Plätzen frei.",
+  "Founding.kept":
+    "Diesen Preis behältst du, solange dein Abo mit demselben Abrechnungszeitraum läuft",
+  "Founding.faqQuestion": "Was ist der Gründerpreis?",
+  "Founding.faqAnswer":
+    "Die ersten {places} zahlenden Gruppen zahlen {price} statt {regular}. Sie behalten diesen Preis, solange ihr Abo läuft. Er endet für immer, wenn das Abo endet oder sie zwischen monatlich und jährlich wechseln. Die Zahl der freien Plätze ist echt. Eine offene Zahlung hält einen Platz {minutes} Minuten lang frei, deshalb kann die Zahl wieder steigen.",
   "Pricing.title": "Seed-Preise: ein kostenloser SaaS-Starter unter MIT-Lizenz",
   "Pricing.description":
     "Seed ist kostenlos unter MIT, ohne Bezahlversion. Für den Betrieb brauchst du einen Linux-Server zum Preis deines Hosters, plus die Dienste, die du einschaltest.",

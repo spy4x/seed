@@ -1,6 +1,7 @@
 import type postgres from "postgres"
 import { type SubscriptionEvent, SubscriptionStatus } from "@spy4x/billing"
 import {
+  FOUNDING_HOLD_MS,
   FOUNDING_OFFER,
   type FoundingCount,
   type FoundingOffer,
@@ -8,9 +9,6 @@ import {
   type FoundingReservation,
 } from "@domain/billing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-
-/** How long a checkout holds its place. Stripe takes no deadline under 30 minutes. */
-export const FOUNDING_HOLD_MS = 40 * 60_000
 
 interface PlaceRow extends postgres.Row {
   id: string

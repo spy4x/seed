@@ -10,6 +10,9 @@ export interface FoundingReservation {
   deadline: Date
 }
 
+/** How long a checkout holds its place. Stripe takes no deadline under 30 minutes. */
+export const FOUNDING_HOLD_MS = 40 * 60_000
+
 export interface FoundingOffer {
   places: number
   remaining: number
