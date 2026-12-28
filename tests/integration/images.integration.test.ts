@@ -421,6 +421,9 @@ Deno.test("a store that is down, or a run out of time, never counts towards refu
     for (let attempt = 1; attempt <= 3; attempt++) {
       await runWaiting(sql, { files: { ...files, read: down }, scratch, process })
       await runWaiting(sql, { files: { ...files, put: down }, scratch, process })
+    }
+    // In a row of their own: another failure between two of them would reset a count.
+    for (let attempt = 1; attempt <= 3; attempt++) {
       await runWaiting(sql, { files, scratch, process: slow.process })
     }
     expect(slow.counted.decodes).toBe(3)
