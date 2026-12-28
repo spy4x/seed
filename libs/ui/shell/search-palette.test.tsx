@@ -1266,7 +1266,7 @@ describe("SearchPalette notes that answer late", () => {
 
     await fill("tomato")
     await enter()
-    await act(() => new Promise((resolve) => setTimeout(resolve, 800)))
+    await until(() => picked.length > 0)
 
     expect(picked).toEqual([{ kind: "note", noteId: tomato.id, groupId: tomato.groupId }])
   })
