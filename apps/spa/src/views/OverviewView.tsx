@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals"
-import { useEffect, useMemo, useState } from "preact/hooks"
+import { useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
 import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
 import { type LayoutEntry, mergeLayout, setLayoutHidden } from "@spy4x/preact-ui/layout-customiser"
@@ -108,6 +108,17 @@ export function OverviewView(
     if (!membership) return
     overviewStore.open({ groupId, range: choice.range, timeZone }, shown)
   }, [groupId, membership?.role, choice.range.from, choice.range.to, timeZone, shownKey])
+
+  // The page of the selected group follows the selection (the picker, another device, a guest's
+  // sample group); a group opened by its address while another is selected stays open.
+  const selected = selectionStore.groupId.value
+  const lastSelected = useRef(selected)
+  useEffect(() => {
+    const wasSelected = lastSelected.current === groupId
+    lastSelected.current = selected
+    if (!wasSelected || selected === null || selected === groupId) return
+    navigate(OVERVIEW_PATHS.group(selected) + (search ? `?${search}` : ""), { replace: true })
+  }, [selected])
 
   // Leaving forgets the answers, so coming back reads every widget again, never the old numbers.
   useEffect(() => () => overviewStore.reset(), [])
