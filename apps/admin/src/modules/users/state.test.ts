@@ -154,14 +154,30 @@ it("ends the one session the dialog was opened for, and toasts it", async () => 
 
 it("sends the role picked in the dialog as the body of a role change", async () => {
   const { request, calls } = fakeRequest()
-  const { state, toasts } = await withDialog(request)
+  const { state } = await withDialog(request)
   state.openDialog("change-role")
   await state.act({ role: UserRole.OPERATOR })
   expect(calls.filter((call) => call.startsWith("POST"))).toEqual([
     `POST /api/admin/users/42/role {"role":2}`,
   ])
-  expect(toasts.list.value.map((toast) => toast.body)).toEqual(["Grace Hopper is now an operator."])
 })
+
+for (
+  const [role, message] of [
+    [UserRole.VIEWER, `Grace Hopper is now a viewer.`],
+    [UserRole.OPERATOR, `Grace Hopper is now an operator.`],
+    [UserRole.SUPERVISOR, `Grace Hopper is now a supervisor.`],
+    [UserRole.ADMIN, `Grace Hopper is now an administrator.`],
+  ] as const
+) {
+  it(`confirms the role change with “${message}”`, async () => {
+    const { request } = fakeRequest()
+    const { state, toasts } = await withDialog(request)
+    state.openDialog(`change-role`)
+    await state.act({ role })
+    expect(toasts.list.value.map((toast) => toast.body)).toEqual([message])
+  })
+}
 
 it("sends nothing for a role change without a role", async () => {
   const { request, calls } = fakeRequest()
