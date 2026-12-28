@@ -52,10 +52,9 @@ A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
    newest first, as the list does, and stops at 2,000 matches, so "budget" takes 13 ms at XL. The
    trade-off: a note older than the newest 2,000 notes with a word is never found by that word
    alone, even when the word is in its title; a second or rarer word finds it. Since then the
-   search ranks by its words joined with OR and cuts the snippets in the API, so a note that
-   repeats a word costs little more than any other: 2,000 notes of 10,000 characters, eight words
-   repeated throughout, took 0.13 to 0.27 s for all eight words, on a loaded 16-core host. Postgres
-   stops a search after 3 s (`SEARCH_TIMEOUT_MS`).
+   search ranks by its words joined with OR and cuts the snippets in the API; 2,000 notes of full
+   length took 0.13 to 0.27 s on a loaded 16-core host. Postgres stops a search after 3 s
+   (`SEARCH_TIMEOUT_MS`).
 3. **A million-note first read is 780 MB.** Even with item 1 fixed, a phone joining an XL group
    downloads every note body. A group past L needs its first read to bring the recent notes first,
    which is a product decision as much as a query. The server now answers a full read for only the

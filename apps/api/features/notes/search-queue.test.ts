@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { UserMFAStatus } from "@domain/identity"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
-import { type NoteSearchHit, NoteSearchQuery } from "@domain/notes"
+import { type NoteError, type NoteSearchHit, NoteSearchQuery } from "@domain/notes"
 import { MemoryNoteRepository } from "../../_testing/memory-notes.ts"
 import { createNoteSearchHandler } from "./handlers.ts"
 
@@ -80,5 +80,51 @@ describe("one person's note searches", () => {
     end("one")
     end("two")
     await Promise.all(answers)
+  })
+
+  it("take 16 places at most: the next is refused and never runs", async () => {
+    const { started, end, search } = stack()
+    const texts = Array.from({ length: 16 }, (_, index) => `search ${index}`)
+    const answers = texts.map((text) => search(1, text))
+    let refusal: NoteError | undefined
+    const refused = search(1, "one too many").catch((error) => refusal = error)
+    const other = search(2, "another person's")
+    await settle()
+
+    expect(refusal?.code).toBe("SEARCH_RATE_LIMITED")
+    expect(started).toEqual(["search 0", "another person's"])
+
+    end("another person's")
+    for (const text of texts) {
+      end(text)
+      await settle()
+    }
+    await Promise.all([...answers, refused, other])
+    expect(started).not.toContain("one too many")
+  })
+
+  it("give every place back when they end, answered, failed or refused", async () => {
+    const { end, fail, search } = stack()
+    /** Asks for 17 searches, ends those that run, and says how many were refused. */
+    const round = async () => {
+      let refused = 0
+      const texts = Array.from({ length: 17 }, (_, index) => `search ${index}`)
+      const answers = texts.map((text) =>
+        search(1, text).catch((error) => {
+          if (error.code === "SEARCH_RATE_LIMITED") refused++
+        })
+      )
+      await settle()
+      for (const [index, text] of texts.slice(0, 16).entries()) {
+        if (index % 2) fail(text)
+        else end(text)
+        await settle()
+      }
+      if (refused) await Promise.all(answers)
+      return refused
+    }
+
+    expect(await round()).toBe(1)
+    expect(await round()).toBe(1)
   })
 })

@@ -185,6 +185,12 @@ export function createNoteLocateHandler(
   }
 }
 
+/**
+ * How many searches of one person may run or wait in this process: as many as the unanswered
+ * requests one socket may have (`maxInFlightRequests` of `@spy4x/realtime`, by default).
+ */
+const MAX_OPEN_SEARCHES = 16
+
 /** What the search handler needs: the notes, and the person's search budget. */
 export interface NoteSearchHandlerDependencies {
   notes: NoteRepository
@@ -195,8 +201,8 @@ export interface NoteSearchHandlerDependencies {
 /**
  * Searches the live notes of every group the person is a member of now, or of the payload's group
  * alone. Membership is decided by the search query itself, so there is no group to check first: a
- * group the person is not in gives no notes. A person past the search budget
- * gets `SEARCH_RATE_LIMITED`.
+ * group the person is not in gives no notes. A person past the search budget, or with
+ * {@link MAX_OPEN_SEARCHES} searches not answered yet, gets `SEARCH_RATE_LIMITED`.
  *
  * A person's searches run one after another, so one person never holds more than one database
  * connection of this process for them; other people's searches do not wait.
@@ -204,21 +210,25 @@ export interface NoteSearchHandlerDependencies {
 export function createNoteSearchHandler(
   { notes, searchAllowed }: NoteSearchHandlerDependencies,
 ): QueryHandler<NoteSearchQuery> {
-  /** The last search of each person who has one running or waiting. */
-  const last = new Map<number, Promise<unknown>>()
+  /** Each person with a search running or waiting: how many, and the last of them. */
+  const queues = new Map<number, { open: number; last: Promise<unknown> }>()
   return async ({ data }) => {
     const { userId } = data.actor
-    if (!await searchAllowed(userId)) {
+    const allowed = await searchAllowed(userId)
+    const queue = queues.get(userId) ?? { open: 0, last: Promise.resolve() }
+    if (!allowed || queue.open >= MAX_OPEN_SEARCHES) {
       throw new NoteError("SEARCH_RATE_LIMITED", "Too many searches. Wait a minute")
     }
     const run = () => notes.searchForMember(userId, data.q, NOTE_SEARCH_LIMIT, data.groupId)
     // The next search runs whether the one before it was answered or failed.
-    const search = (last.get(userId) ?? Promise.resolve()).then(run, run)
-    last.set(userId, search)
+    const search = queue.last.then(run, run)
+    queues.set(userId, { open: queue.open + 1, last: search })
     try {
       return { notes: await search }
     } finally {
-      if (last.get(userId) === search) last.delete(userId)
+      const { open, last } = queues.get(userId)!
+      if (open > 1) queues.set(userId, { open: open - 1, last })
+      else queues.delete(userId)
     }
   }
 }

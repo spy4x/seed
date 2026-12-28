@@ -304,7 +304,7 @@ Deno.test("the note search against Postgres", async (t) => {
         FROM generate_series(1, ${count}::int) AS i
       `
 
-    await t.step("notes of one repeated letter are found quickly by one word", async () => {
+    await t.step("full-length notes are found in time by one word", async () => {
       const { groupId, owner } = await team(sql)
       await repeat(groupId, NOTE_SEARCH_LIMIT, "a")
 
@@ -314,14 +314,14 @@ Deno.test("the note search against Postgres", async (t) => {
       expect(hits[0].snippet).toBe("a a a a a a a a a a a a a a…")
     })
 
-    await t.step("notes of one repeated letter are found quickly by eight words", async () => {
+    await t.step("full-length notes are found in time by several words", async () => {
       const { groupId, owner } = await team(sql)
       await repeat(groupId, NOTE_SEARCH_LIMIT, "a")
 
       expect((await quickly(owner, "a a a a a a a a")).length).toBe(NOTE_SEARCH_LIMIT)
     })
 
-    await t.step("many long notes of eight repeated words are found quickly", async () => {
+    await t.step("many full-length notes are found in time", async () => {
       const { groupId, owner } = await team(sql)
       const words = "ab cd ef gh ij kl mn op"
       await repeat(groupId, SEARCH_CANDIDATES, words)

@@ -14,8 +14,9 @@ const MAX_WORDS = 8
 export const SEARCH_CANDIDATES = 2000
 
 /**
- * How long Postgres may work on one search before it gives up. The slowest search measured takes a
- * small part of it; the limit keeps a search nobody measured from holding its connection.
+ * How long Postgres may work on one search before it gives up, so that no search holds its
+ * connection for longer. The slowest search measured in one group takes a small part of it; a
+ * person in many large groups can come close.
  */
 export const SEARCH_TIMEOUT_MS = 3000
 
@@ -81,8 +82,8 @@ interface SearchRow extends Omit<NoteSearchHit, "snippet"> {
  * returned rows' bodies are read. With `groupId` the membership join keeps that one group, so a
  * group the user is not in still gives nothing.
  *
- * A note must hold every word, but it is ranked by the same words joined with OR: `ts_rank` then
- * reads each word's places once, where AND makes it compare the places of every pair of words.
+ * A note must hold every word, but it is ranked by the same words joined with OR, so the cost of
+ * ranking grows only with the note's length.
  *
  * The search runs in a transaction of its own, because the time limit is set for that transaction
  * alone: PgBouncer hands the connection to someone else after it.
