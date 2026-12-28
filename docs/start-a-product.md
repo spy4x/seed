@@ -107,8 +107,9 @@ It works while guests are on ([guests](guests.md)) or `DEMO_ORIGIN` names a demo
 ([demo](demo.md#a-demo-on-its-own-host)). The band that closes a page is `CtaBand`
 (`components/cta-band.tsx`):
 
-- With guests or a demo, `<CtaBand ask="account" demoHref={spa.try} signUpHref={spa.signUp} />` shows
-  the demo first and the sign-up second.
+- With guests or a demo,
+  `<CtaBand ask="account" demoHref={spa.try} signUpHref={spa.signUp} />` shows the demo first and
+  the sign-up second.
 - With neither, leave `demoHref` out: the sign-up is then the only button. For the other try
   buttons, make `try` in `spaLinks` (`site.tsx`) the sign-up address, and change the words of
   `TryEntry.label`, `SiteFrame.tryDemo` and `SiteFrame.tryDemoShort` in `i18n/site/`.
