@@ -13,6 +13,8 @@ import {
   BillingTrialQuery,
   entitlementsOf,
   findPlan,
+  FOUNDING_OFFER,
+  type FoundingPlaces,
   FREE_PLAN_ID,
   giftIsActive,
   groupReference,
@@ -40,6 +42,8 @@ import { canManageBilling } from "@domain/groups"
 /** What every billing handler needs. */
 export interface BillingHandlerDependencies {
   billing: BillingRepository
+  /** The founding rate's places; needed once a plan has `founding`. */
+  founding?: FoundingPlaces
   groups: GroupRoleLookup
   /** `null` when this deployment takes no payments. */
   provider: BillingProvider | null
@@ -197,6 +201,23 @@ export function createBillingCheckoutHandler(
     if (hasLiveSubscription(current) && !(handedOver && current!.cancelAtPeriodEnd)) {
       throw new BillingError("ALREADY_SUBSCRIBED", "The group already has a subscription")
     }
+    // The client's key is scoped to the group and the person, so one person's key can never
+    // replay a checkout the provider made for another group or person.
+    const key = data.idempotencyKey
+      ? `${data.groupId}:${data.actor.userId}:${data.idempotencyKey}`
+      : null
+    // The founding rate is only ever cheaper, so it is given without being asked for.
+    const reservation = plan.founding
+      ? await dependencies.founding!.reserve({
+        planId: plan.id,
+        places: plan.founding.places,
+        groupId: data.groupId,
+        checkoutKey: key,
+      })
+      : null
+    if (!reservation && data.founding) {
+      throw new BillingError("FOUNDING_SOLD_OUT", "The founding price is sold out")
+    }
     const result = await provider.createCheckout({
       planId: data.planId,
       period: data.period,
@@ -227,14 +248,34 @@ export function createBillingCheckoutHandler(
       // Any checkout may take a code, the trial's included: Stripe applies it to the first charge.
       ...(dependencies.promotionCodes ? { allowPromotionCodes: true } : {}),
       ...(dependencies.tax ? { automaticTax: true } : {}),
-      // The client's key is scoped to the group and the person, so one person's key can never
-      // replay a checkout the provider made for another group or person.
-      ...(data.idempotencyKey
-        ? { idempotencyKey: `${data.groupId}:${data.actor.userId}:${data.idempotencyKey}` }
+      ...(reservation
+        ? {
+          offer: FOUNDING_OFFER,
+          expiresAt: reservation.deadline,
+          // A new deadline is a new request: the provider refuses a key with changed parameters.
+          ...(key
+            ? {
+              idempotencyKey: `${key}:founding:${
+                Math.floor(reservation.deadline.getTime() / 1000)
+              }`,
+            }
+            : {}),
+        }
+        : key
+        ? { idempotencyKey: key }
         : {}),
     })
     if (!result.ok) {
       dependencies.log("error: billing checkout failed", result.error)
+      // No URL was handed out, so nobody can pay it.
+      if (reservation) await dependencies.founding!.release(reservation)
+      throw new BillingError("PROVIDER_ERROR", "The payment provider did not answer")
+    }
+    if (
+      reservation &&
+      !await dependencies.founding!.recordCheckout(reservation.id, result.value.id)
+    ) {
+      dependencies.log("error: billing founding place was lost before checkout", result.value.id)
       throw new BillingError("PROVIDER_ERROR", "The payment provider did not answer")
     }
     return { url: result.value.url }

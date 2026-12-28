@@ -13,6 +13,7 @@ import { log } from "../services/log.ts"
  */
 export const billingDependencies: BillingHandlerDependencies = {
   billing: db.billing,
+  founding: db.founding,
   groups: {
     roleOf: memberRole(db.group),
   },
