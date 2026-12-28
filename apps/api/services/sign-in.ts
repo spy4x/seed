@@ -139,7 +139,7 @@ export interface SignInOptions {
   guests?: boolean
   /**
    * Milliseconds a new guest's start waits for its starter data. Left out, 0: no wait. The API
-   * passes 3 000 while the demo is on (docs/demo.md).
+   * passes 10 000 while the demo is on (docs/demo.md).
    */
   guestStarterDataWaitMs?: number
   /**
@@ -509,6 +509,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     cookieSecret: options.cookieSecret,
     secureCookie: options.secureCookie,
     auditRow,
+    unlinkTelegramOf,
     deviceOf,
     // As a password sign-in: an account that waits to be deleted is restored, unless only its
     // authenticator code may do that, and then the session owes the code.

@@ -2405,6 +2405,17 @@ describe("GroupEditorScreen form", () => {
     expect(focused()).toBe("group-name")
   })
 
+  it("keeps focus on More actions when a group save finishes", async () => {
+    const changed = { ...saved, name: "Crew" }
+    await mount(<GroupEditorScreen {...settings} value={changed} dirty />)
+    find("[data-e2e=group-save]").focus()
+    await rerender(<GroupEditorScreen {...settings} value={changed} saving />)
+    find("[data-e2e=group-menu]").focus()
+    expect(focused()).toBe("group-menu")
+    await rerender(<GroupEditorScreen {...settings} value={changed} />)
+    expect(focused()).toBe("group-menu")
+  })
+
   it("leaves focus in the fields when typing puts the saved value back", async () => {
     await mount(<GroupEditorScreen {...settings} value={{ ...saved, name: "Crew" }} dirty />)
     find("[data-e2e=group-description]").focus()

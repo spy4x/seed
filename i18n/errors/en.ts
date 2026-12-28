@@ -160,6 +160,8 @@ export default {
   "Reason.LINK_NOT_FOUND": "This link no longer exists.",
   "Reason.MEMBER_NOT_FOUND": "This person isn't a member of the group.",
   "Reason.MFA_REQUIRED": "Enter your one-time code first.",
+  "Reason.FOUNDING_SOLD_OUT":
+    "The founding price is sold out. Reload the page to see the current price.",
   "Reason.PLAN_OWNED": "This group already owns its plan, so there's nothing more to pay.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "That price isn't on sale now. Reload the page to see the current one.",

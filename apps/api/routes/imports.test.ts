@@ -61,6 +61,8 @@ const READ_CONTEXT = {
   actorId: STARTER,
   options: null,
 } as unknown as ImportReadContext
+const NO_OPTIONS = { ...noteImportKind, readOptions: undefined }
+
 /** The notes kind, taking one `account` option, as a kind that asks for input would. */
 const ASKING = importKind({
   ...noteImportKind,
@@ -287,7 +289,7 @@ describe("uploading a file", () => {
   })
 
   it("refuses options for a kind that reads none, and options past their limits, storing nothing", async () => {
-    const { hono, writes } = app()
+    const { hono, writes } = app(STARTER, NO_OPTIONS)
     const many = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`k${i}`, `v`]))
     for (
       const options of [
@@ -374,7 +376,7 @@ describe("answering what a read asked for", () => {
       expect([body, response.status, (await apiError(response)).reason])
         .toEqual([body, 400, `INVALID_REQUEST`])
     }
-    const notes = app(STARTER)
+    const notes = app(STARTER, NO_OPTIONS)
     const response = await answer(notes.hono, { options: { account: `Main` } })
     expect([response.status, (await apiError(response)).reason]).toEqual([400, `INVALID_REQUEST`])
     expect([...writes, ...notes.writes]).toEqual([])

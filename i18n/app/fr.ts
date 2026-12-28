@@ -1240,6 +1240,7 @@ export default {
     "Vous obtiendrez un nouveau compte avec des données d’exemple pour tester.",
   "GuestScreens.demoWipe": "Démo publique, effacée chaque jour à {time}.",
   "GuestScreens.createRealAccount": "Créez votre vrai compte",
+  "GuestScreens.demoTask": "Essayez\u00a0: <task>ouvrez une note d’exemple</task>",
   "GuestScreens.banner":
     "Ce compte n’existe que dans ce navigateur. Si les données du navigateur sont effacées, il disparaît. Ajoutez une méthode de connexion pour le garder.",
   "GuestScreens.hide": "Masquer ce message",
@@ -2088,6 +2089,7 @@ export default {
   "SignInMethods.passkeyName": "Nom de la clé d’accès",
   "SignInMethods.addedUsed": "Ajoutée <added></added> · Dernière utilisation <used></used>",
   "SignInMethods.addedUnused": "Ajoutée <added></added> · Pas encore utilisée",
+  "SignInMethods.addedLinked": "Ajouté <added></added>",
   "SignInMethods.usedHere": "Utilisée sur cet appareil",
   "SignInMethods.linkedAccount": "Compte associé",
   "SignInMethods.onlyPasskey":
@@ -2096,6 +2098,36 @@ export default {
     "C’est votre seule méthode de connexion : vous ne pouvez donc pas la dissocier.",
   "SignInMethods.passkeyNotSaved": "Impossible d’enregistrer la clé d’accès. Réessayez.",
   "SignInMethods.passkeyOnDevice": "Cet appareil possède déjà une clé d’accès pour votre compte.",
+  "SignInReview.notice":
+    "Vous avez réinitialisé votre mot de passe. Les autres méthodes de connexion à votre compte fonctionnent toujours.",
+  "SignInReview.review": "Vérifier",
+  "SignInReview.title": "Autres méthodes de connexion",
+  "SignInReview.intro":
+    "Vous avez réinitialisé votre mot de passe le <date></date>. Tout ce qui figure ici donne encore accès à votre compte sans lui. Si vous avez tout ajouté vous-même, vous pouvez le garder. Sinon, retirez-le.",
+  "SignInReview.someInSecurity": "N’en retirer que certaines dans Sécurité",
+  "SignInReview.removing":
+    "Le retrait déconnecte tous les appareils qui se sont connectés avec un élément de cette liste. Votre mot de passe fonctionne toujours. Pour réutiliser une clé d’accès ou un compte associé, ajoutez-le de nouveau dans votre profil.",
+  "SignInReview.removingCurrent":
+    "Le retrait déconnecte tous les appareils qui se sont connectés avec un élément de cette liste, y compris celui-ci. Reconnectez-vous avec votre mot de passe. Pour réutiliser une clé d’accès ou un compte associé, ajoutez-le de nouveau dans votre profil.",
+  "SignInReview.passkeysToo":
+    "Dans votre gestionnaire de mots de passe, supprimez aussi les clés d’accès que vous avez retirées de votre compte.",
+  "SignInReview.telegramToo":
+    "Tout retirer dissocie aussi votre conversation Telegram, qui reçoit vos notifications et peut agir en votre nom. Pour ne dissocier que la conversation, ouvrez Notifications dans votre profil.",
+  "SignInReview.passwordHint":
+    "Utilisez votre nouveau mot de passe. Il est demandé dans les deux cas, pour que personne d’autre ne puisse décider à votre place.",
+  "SignInReview.removeAll": "Tout retirer",
+  "SignInReview.removeBusy": "Retrait…",
+  "SignInReview.keepAll": "Tout garder",
+  "SignInReview.keepBusy": "Enregistrement…",
+  "SignInReview.failed": "Impossible d’enregistrer votre choix. Réessayez.",
+  "SignInReview.removed": "Méthodes retirées de votre compte",
+  "SignInReview.removedBody":
+    "Les appareils connectés de cette façon ont été déconnectés. Votre mot de passe fonctionne toujours.",
+  "SignInReview.removedHere":
+    "Cet appareil a aussi été déconnecté. Connectez-vous avec votre mot de passe.",
+  "SignInReview.kept": "Rien n’a été retiré",
+  "SignInReview.keptBody":
+    "Vous pouvez retirer une méthode de connexion à tout moment dans votre profil.",
   "SignUpCodeScreen.checkFailed": "Impossible de vérifier le code",
   "SignUpCodeScreen.offline": "Impossible de joindre le serveur. Réessayez.",
   "SignUpCodeScreen.title": "Consultez votre boîte de réception",

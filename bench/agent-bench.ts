@@ -223,22 +223,28 @@ async function prepareIn(task: BenchTask, dir: string): Promise<Prepared> {
 }
 
 /**
- * Stops every process that carries the marker of `dir`: SIGTERM, then SIGKILL after 10 s. It asks
- * `grep` for the processes whose environment has exactly that entry, because Deno reads `/proc`
- * only with `--allow-all`. Without `/proc` grep finds nothing and this does nothing.
+ * The processes that carry the marker of `dir`. It asks `grep` for the processes whose environment
+ * has exactly that entry, because Deno reads `/proc` only with `--allow-all`. Without `/proc` grep
+ * finds nothing. A process that is replacing itself (`exec`) has no environment for a moment, so
+ * one scan can miss it.
  */
-export async function stopRun(dir: string) {
-  const find = async () => {
-    const { stdout } = await runCommand([
-      `sh`,
-      `-c`,
-      `grep -lazxF -- "$1" /proc/[0-9]*/environ 2>/dev/null`,
-      `sh`,
-      `${MARKER}=${dir}`,
-    ])
-    return [...stdout.matchAll(/\/proc\/(\d+)\/environ/g)].map((match) => Number(match[1]))
-      .filter((pid) => pid !== Deno.pid)
-  }
+export async function processesOf(dir: string): Promise<number[]> {
+  const { stdout } = await runCommand([
+    `sh`,
+    `-c`,
+    `grep -lazxF -- "$1" /proc/[0-9]*/environ 2>/dev/null`,
+    `sh`,
+    `${MARKER}=${dir}`,
+  ])
+  return [...stdout.matchAll(/\/proc\/(\d+)\/environ/g)].map((match) => Number(match[1]))
+    .filter((pid) => pid !== Deno.pid)
+}
+
+/**
+ * Stops every process that carries the marker of `dir`: SIGTERM, then SIGKILL after 10 s. They
+ * count as gone after five scans in a row found none, because a single scan can miss one.
+ */
+export async function stopRun(dir: string, find = processesOf) {
   const send = (pids: number[], signal: Deno.Signal) => {
     for (const pid of pids) {
       try {
@@ -246,12 +252,13 @@ export async function stopRun(dir: string) {
       } catch { /* already gone */ }
     }
   }
-  send(await find(), `SIGTERM`)
-  for (let wait = 0; wait < 100; wait++) {
+  send(await find(dir), `SIGTERM`)
+  for (let scan = 1, empty = 0; scan <= 150 && empty < 5; scan++) {
     await new Promise((resolve) => setTimeout(resolve, 100))
-    if ((await find()).length === 0) return
+    const pids = await find(dir)
+    empty = pids.length === 0 ? empty + 1 : 0
+    if (scan > 100) send(pids, `SIGKILL`)
   }
-  send(await find(), `SIGKILL`)
 }
 
 /** The copies that exist now, so a signal can clean them up. */

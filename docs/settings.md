@@ -219,6 +219,8 @@ The worker sends the mail, such as sign-in and password reset codes.
 | `STRIPE_WEBHOOK_SECRET`       | The webhook's signing secret.                                                                                  | empty   | [Billing](billing.md) |
 | `STRIPE_PRICE_PRO`            | The Pro plan's price id.                                                                                       | empty   | [Billing](billing.md) |
 | `STRIPE_PRICE_PRO_YEARLY`     | The Pro plan's yearly price id. Required when Pro has a yearly price, refused when it has none.               | empty   | [Billing](billing.md) |
+| `STRIPE_PRICE_PRO_FOUNDING`   | Pro's founding monthly price id. Required when Pro has `founding`, refused when it has none.                  | empty   | [Billing](billing.md) |
+| `STRIPE_PRICE_PRO_FOUNDING_YEARLY` | Pro's founding yearly price id. Required when `founding` has a yearly amount, else refused.                   | empty   | [Billing](billing.md) |
 | `BILLING_GRACE_DAYS`          | Days a group whose payment failed keeps its plan, 0 to 90. Empty: 7.                                           | empty   | [Billing](billing.md) |
 | `BILLING_TRIAL_REQUIRES_CARD` | Whether a trial asks for a card. Empty: `true`. With `false`, a trial that ends without one goes back to Free. | empty   | [Billing](billing.md) |
 | `BILLING_PROMOTION_CODES` | Whether checkout takes a promotion code made in Stripe. Empty: `false`. | empty | [Billing](billing.md#promotion-codes) |
@@ -257,6 +259,7 @@ straight to the item, still tagged with `utm_source`.
 | `SIGNALS_MAIN_TABLE`   | The table, or `schema.table`, whose new rows count; needs `created_at`. Empty: none. | `notes`        | [Self-improving](self-improving.md)      |
 | `SIGNALS_DATABASE_URL` | A read-only Postgres URL for the review. A secret. Empty: the `DB_*` values.         | empty          | [Self-improving](self-improving.md)      |
 | `SIGNALS_DIRECTION_FILE` | Absolute path of the owner's private direction file, outside the repository. Empty: none. | empty | [Self-improving](self-improving.md#the-direction-file) |
+| `SIGNALS_GITHUB_REPO`  | The one repository the review agent reads and posts to, as `owner/name`. Empty: no review runs. | `owner/app` | [Self-improving](self-improving.md#reach-github) |
 | `SIGNALS_NOTIFY`       | Where `signals:notify` sends: `ntfy`, through the `ALERT_NTFY_*` values. Empty: off. | `ntfy`         | [Self-improving](self-improving.md#tell-the-owner) |
 
 Each [operations source](self-improving.md#operations) is optional. Use base URLs without

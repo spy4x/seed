@@ -200,6 +200,7 @@ describe(`admin feedback query`, () => {
       status: `done`,
       page: `2`,
     })
+    expect(adminFeedbackQuerySchema({ status: `approved` })).toEqual({ status: `approved` })
     expect(adminFeedbackQuerySchema({ status: `all` }) instanceof type.errors).toBe(true)
     expect(adminFeedbackQuerySchema({ page: `0` }) instanceof type.errors).toBe(true)
     expect(adminFeedbackQuerySchema({ sort: `old` }) instanceof type.errors).toBe(true)

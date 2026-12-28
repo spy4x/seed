@@ -1196,6 +1196,7 @@ export default {
     "Você recebe uma conta nova com dados de exemplo para explorar.",
   "GuestScreens.demoWipe": "Demo pública, apagada todo dia às {time}.",
   "GuestScreens.createRealAccount": "Crie sua conta de verdade",
+  "GuestScreens.demoTask": "Experimente: <task>abra uma nota de exemplo</task>",
   "GuestScreens.banner":
     "Esta conta só existe neste navegador. Se os dados do navegador forem apagados, ela some. Adicione uma forma de entrar para não perdê-la.",
   "GuestScreens.hide": "Ocultar esta mensagem",
@@ -2013,6 +2014,7 @@ export default {
   "SignInMethods.passkeyName": "Nome da chave de acesso",
   "SignInMethods.addedUsed": "Adicionada em <added></added> · Último uso <used></used>",
   "SignInMethods.addedUnused": "Adicionada em <added></added> · Ainda não usada",
+  "SignInMethods.addedLinked": "Adicionada em <added></added>",
   "SignInMethods.usedHere": "Usada neste dispositivo",
   "SignInMethods.linkedAccount": "Conta vinculada",
   "SignInMethods.onlyPasskey": "Esta é sua única forma de entrar, então você não pode removê-la.",
@@ -2020,6 +2022,34 @@ export default {
     "Esta é sua única forma de entrar, então você não pode desvinculá-la.",
   "SignInMethods.passkeyNotSaved": "Não foi possível salvar a chave de acesso. Tente de novo.",
   "SignInMethods.passkeyOnDevice": "Este dispositivo já tem uma chave de acesso para sua conta.",
+  "SignInReview.notice":
+    "Você redefiniu sua senha. As outras formas de entrar na sua conta continuam funcionando.",
+  "SignInReview.review": "Revisar",
+  "SignInReview.title": "Outras formas de entrar",
+  "SignInReview.intro":
+    "Você redefiniu sua senha em <date></date>. Tudo o que aparece aqui ainda dá acesso à sua conta sem ela. Se foi você que adicionou tudo, pode manter. Se não, remova.",
+  "SignInReview.someInSecurity": "Remover só algumas em Segurança",
+  "SignInReview.removing":
+    "Ao remover, todos os dispositivos que entraram com algo desta lista são desconectados. Sua senha continua funcionando. Para voltar a usar uma chave de acesso ou conta vinculada, adicione de novo no seu perfil.",
+  "SignInReview.removingCurrent":
+    "Ao remover, todos os dispositivos que entraram com algo desta lista são desconectados, inclusive este. Entre de novo com sua senha. Para voltar a usar uma chave de acesso ou conta vinculada, adicione de novo no seu perfil.",
+  "SignInReview.passkeysToo":
+    "Apague também do seu gerenciador de senhas as chaves de acesso removidas.",
+  "SignInReview.telegramToo":
+    "Remover tudo também desvincula seu chat do Telegram, que recebe suas notificações e pode agir por você. Para desvincular só o chat, abra Notificações no seu perfil.",
+  "SignInReview.passwordHint":
+    "Use sua nova senha. Ela é pedida nos dois casos, para que ninguém mais decida por você.",
+  "SignInReview.removeAll": "Remover todas",
+  "SignInReview.removeBusy": "Removendo…",
+  "SignInReview.keepAll": "Manter todas",
+  "SignInReview.keepBusy": "Salvando…",
+  "SignInReview.failed": "Não foi possível salvar sua escolha. Tente de novo.",
+  "SignInReview.removed": "Removidas da sua conta",
+  "SignInReview.removedBody":
+    "Os dispositivos que entraram assim foram desconectados. Sua senha continua funcionando.",
+  "SignInReview.removedHere": "Este dispositivo também foi desconectado. Entre com sua senha.",
+  "SignInReview.kept": "Nada foi removido",
+  "SignInReview.keptBody": "Você pode remover uma forma de entrar quando quiser no seu perfil.",
   "SignUpCodeScreen.checkFailed": "Não foi possível verificar o código",
   "SignUpCodeScreen.offline": "Não foi possível falar com o servidor. Tente de novo.",
   "SignUpCodeScreen.title": "Confira seu e-mail",

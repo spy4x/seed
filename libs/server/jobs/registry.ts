@@ -37,6 +37,7 @@ import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { REFERRAL_REWARDS_JOB, referralRewardsJob } from "../billing/referral-rewards.ts"
 import { SEAT_SYNC_JOB, seatSyncJob } from "../billing/seat-sync.ts"
+import { FOUNDING_RELEASES_JOB, releaseFoundingPlaces } from "../billing/founding-releases.ts"
 import { HANDOVER_CANCEL_JOB, handoverCancelJob } from "../billing/handover-cancel.ts"
 import {
   DUPLICATE_SUBSCRIPTION_JOB,
@@ -497,6 +498,15 @@ export const JOBS: readonly JobDefinition[] = [
     label: `Gift endings`,
     repeat: { cron: `30 3 * * *` },
     handler: ({ sql }) => giftEndingsJob({ sql }),
+  }),
+  // Frees only a place whose checkouts were never paid, on a condition: a rerun changes nothing.
+  defineJob({
+    kind: FOUNDING_RELEASES_JOB,
+    label: `Founding place releases`,
+    repeat: { cron: `*/5 * * * *` },
+    handler: ({ sql, provider, mail }) => async () => {
+      if (provider) await releaseFoundingPlaces(sql, provider, { log: mail.log })
+    },
   }),
   // Each reward has a row and an idempotency key of its own: a rerun credits nobody twice.
   defineJob({

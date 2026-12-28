@@ -7,7 +7,7 @@ export interface PullDependencies {
   advance(groupId: string, sequence: number): void
   flushOutbox(): Promise<void>
   profile: { refresh(): Promise<void> }
-  selection: { refresh(): Promise<void> }
+  selection: { refresh(): Promise<void>; groupId: ReadonlySignal<string | null> }
   groups: {
     refresh(): Promise<void>
     groups: ReadonlySignal<readonly { id: string; changeSequence?: string }[]>
@@ -128,6 +128,12 @@ export function createPull(
         onboarding?.hint(),
         preferences?.refresh(),
       ])
+      // The selection may name a group this page has never read, such as a sample group written
+      // after the page opened. Any other hint of the person's own leaves the list as it is.
+      const selected = selection.groupId.value
+      if (selected !== null && !groups.groups.value.some(({ id }) => id === selected)) {
+        await groups.refresh()
+      }
       return
     }
     // Writes made offline go out before anything is read, so the read shows their result.

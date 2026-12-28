@@ -72,6 +72,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `user:role`                  | Gives a person a role by their address ([apps](apps.md#the-admin-app))                          |
 | `operator:create`            | Creates an administrator without mail ([access](operator-access.md#the-first-operator))         |
 | `signals`                    | Writes the day's scrubbed signals to `.signals/<date>/` ([guide](self-improving.md))            |
+| `signals:tools`              | The review agent's tools, an MCP server: reads GitHub, posts scanned issues and comments, notifies ([guide](self-improving.md#reach-github)) |
 | `signals:notify`             | Sends one notice, `--title` and `--body`, through `SIGNALS_NOTIFY` ([guide](self-improving.md#tell-the-owner)) |
 | `linkedin:sign-in` | Signs in to LinkedIn and prints the env lines the worker posts with ([blog](blog.md#linkedin)) |
 | `youtube:sign-in` | Signs in to YouTube and prints the env lines the video upload will need ([blog](blog.md#youtube)) |
@@ -133,6 +134,9 @@ without it to see which one it was. A group that exits by itself while a process
 its output is waited on until the deadline and keeps its own exit status. At the deadline every
 process the group started is stopped, on a system that has `/proc`. A run of given files or folders
 has no deadline and prints a `Stopped:` line only when a signal ends it.
+
+A group that starts a test but prints no summary fails even if it exits with code zero.
+The final line says `INCOMPLETE` and gives the number of stopped groups missing from the totals.
 
 For uncommitted edits, run `deno task test --changed` or `deno task test:integration --changed`.
 Both trace staged, unstaged and untracked TypeScript files, excluding ignored files. Explicit
