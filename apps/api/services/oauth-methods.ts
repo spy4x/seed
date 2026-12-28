@@ -190,6 +190,8 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
       const method = currentMethods.find((candidate) => candidate.id === keyId)
       if (!method || method.kind === "password") return UnlinkOutcome.NotFound
       if (!method.canUnlink) return UnlinkOutcome.LastMethod
+      // Codes to link a Telegram chat that this person asked for and has not used end too.
+      await tx.telegram.dropPending(user.id)
       // The devices that signed in with this method stop getting the account's notifications.
       // Their sessions go with the key, so their subscriptions are found first; a
       // refusal below rolls this back with the rest.

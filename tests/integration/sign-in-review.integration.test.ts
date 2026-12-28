@@ -760,6 +760,18 @@ Deno.test(`"remove" ends a waiting Telegram code while no chat is linked`, async
   })
 })
 
+Deno.test(`unlinking a way in on the profile ends a waiting Telegram code`, async () => {
+  await withDatabase(async (sql) => {
+    const app = buildApp(sql)
+    const { visitor } = await account(app)
+    const passkeyId = await addPasskey(visitor, new SoftPasskey(ORIGIN))
+    const code = await telegramCode(visitor)
+    const unlinked = await visitor.delete(`/auth/methods/${passkeyId}`, { password: PASSWORD })
+    expect(unlinked.status).toBe(200)
+    expect(await app.links.prepare(code, 7_001)).toBeNull()
+  })
+})
+
 Deno.test(`"keep" leaves the Telegram chat linked and ends the review`, async () => {
   await withDatabase(async (sql) => {
     const app = buildApp(sql)

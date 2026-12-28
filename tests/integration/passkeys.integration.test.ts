@@ -6,7 +6,7 @@ import { AuthAuditEventType, type SignInMethodsResponse, UserMFAStatus } from "@
 import type { OAuthFlowKv } from "@spy4x/server/auth/oauth"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
-import { SESSION_COOKIE_NAME } from "@spy4x/server/sign-in"
+import { SESSION_COOKIE_NAME, SessionStatus } from "@spy4x/server/sign-in"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
@@ -37,6 +37,7 @@ import { apiError } from "../../apps/api/_testing/api-error.ts"
 import { notified, sessionsOfRows, subscribeNewest } from "./push-rows.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { blockAfterFirstCheck } from "./late-block.ts"
+import { waitUntilBlockedBy } from "./wait-until-blocked.ts"
 
 /**
  * Passkeys through the real routes and sign-in against a real Postgres: adding one, signing
@@ -65,6 +66,8 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     max: 10,
     transform: postgres.camel,
     database: schema,
+    // Named after the database, so `waitUntilBlockedBy` sees this file's connections only.
+    connection: { application_name: schema },
     onnotice: () => {},
   })
   try {
@@ -623,6 +626,30 @@ Deno.test("only the session that asked to add a passkey can finish adding it", a
     expect(await sql`SELECT 1 FROM auth_passkeys`).toHaveLength(0)
     // The session that asked still can.
     expect((await ada.visitor.post("/auth/passkeys", registration)).status).toBe(201)
+  })
+})
+
+Deno.test("a passkey is not added when its session ends while the request waits", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const options = await ada.visitor.post("/auth/passkeys/add/options", { password: PASSWORD })
+    const registration = await new SoftPasskey(ORIGIN).create(await options.json())
+    let adding: Promise<Response> | null = null
+
+    await sql.begin(async (tx) => {
+      await tx`SELECT 1 FROM users WHERE id = ${ada.id} FOR UPDATE`
+      const [{ pid }] = await tx<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
+      adding = ada.visitor.post("/auth/passkeys", registration)
+      await waitUntilBlockedBy(sql, pid, adding)
+      await tx`
+        UPDATE auth_sessions SET status = ${SessionStatus.SignedOut} WHERE user_id = ${ada.id}`
+    })
+
+    const refused = await adding!
+    expect(refused.status).toBe(400)
+    expect(await apiError(refused)).toMatchObject({ message: PASSKEY_NOT_SAVED })
+    expect(await sql`SELECT 1 FROM auth_passkeys`).toHaveLength(0)
   })
 })
 
