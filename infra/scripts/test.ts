@@ -69,7 +69,12 @@ export const GROUPS: TestGroup[] = [
       `e2e/fixtures`,
       `docs/screenshots`,
     ],
-    ignore: TIMING_SENSITIVE,
+    ignore: [...TIMING_SENSITIVE, `apps/api/socket-port.test.ts`],
+  },
+  // Runs the API's two servers on loopback ports and opens sockets to them.
+  {
+    flags: [...APP_FLAGS, `--allow-net=127.0.0.1`],
+    paths: [`apps/api/socket-port.test.ts`],
   },
   // Starts processes and stops them with `Deno.kill`.
   {

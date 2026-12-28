@@ -165,6 +165,7 @@ since that is Grafana's built-in password.
 | `APP_RUNTIME`                            | The runtime of the API, the worker, the migration and the website: `deno` (the default), `node` or `bun`. | `deno`            | [The three apps](apps.md#runtime)         |
 | `API_CPU_LIMIT`, `API_MEM_LIMIT`         | The API's CPU and memory limit.                                                                   | `1`, `512M`      | [Capacity](capacity.md)                   |
 | `API_PORT`                               | The port the API listens on inside its container.                                                 | `8000`           |                                           |
+| `API_WS_PORT`                            | The port the API's WebSocket, `/api/ws`, listens on inside its container.                         | `8001`           | [Products](products.md)                   |
 | `WORKER_CPU_LIMIT`, `WORKER_MEM_LIMIT`   | The worker's CPU and memory limit.                                                                | `0.5`, `256M`    |                                           |
 | `MIGRATE_CPU_LIMIT`, `MIGRATE_MEM_LIMIT` | The one-shot migration's CPU and memory limit.                                                    | `0.5`, `256M`    |                                           |
 | `MPA_CPU_LIMIT`, `MPA_MEM_LIMIT`         | The website's CPU and memory limit, with the `mpa` profile.                                       | `1`, `512M`      |                                           |

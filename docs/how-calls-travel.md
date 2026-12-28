@@ -73,9 +73,10 @@ signing in again over its own session) moves its subscription to it.
 
 ## How a group call travels
 
-1. `apps/spa/src/realtime/index.ts` opens `/api/ws`. The upgrade runs the same session gate as
-   REST and the `Origin` check, then `apps/api/services/realtime.ts` remembers which session each
-   socket belongs to.
+1. `apps/spa/src/realtime/index.ts` opens `/api/ws`, which Traefik sends to the API's socket port
+   (`API_WS_PORT`, `apps/api/start.ts`). A message over 128 KiB closes the socket that sent it
+   with code 1009. The upgrade runs the same session gate as REST and the `Origin` check, then
+   `apps/api/services/realtime.ts` remembers which session each socket belongs to.
 2. `group.create`, `group.list`, `group.get`, `group.select` and `group.selected` are dispatched on
    the same command and query buses REST uses, from `apps/api/features/groups/operations.ts`. Each
    frame reads the session again from the database, so a signed-out or expired session is refused.

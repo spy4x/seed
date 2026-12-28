@@ -2,8 +2,9 @@
  * The checks of the runtime smoke test (`tests/runtimes/smoke.sh`, #623), against an API and a
  * website that run on Deno, Node or Bun. It runs on Deno, the toolchain, whatever the servers run on.
  *
- * - `api <api origin> <app origin>`: `/api/health` answers 200, a guest account starts, and a
- *   WebSocket opens at `/api/ws` with the guest's session, as the SPA opens it.
+ * - `api <api origin> <socket origin> <app origin>`: `/api/health` answers 200, a guest account
+ *   starts, and a WebSocket opens at `/api/ws` of the API's socket port with the guest's session,
+ *   as the SPA opens it.
  * - `website <origin>`: the home page renders, its stylesheet is served, and a video answers a
  *   byte range with 206, which Safari needs to play it.
  *
@@ -17,7 +18,7 @@ function expect(condition: unknown, message: string): asserts condition {
 }
 
 /** The API answers, a guest signs in and its WebSocket opens. */
-async function checkApi(api: string, app: string): Promise<void> {
+async function checkApi(api: string, sockets: string, app: string): Promise<void> {
   const health = await fetch(`${api}/api/health`)
   await health.body?.cancel()
   expect(health.status === 200, `GET /api/health answered ${health.status}`)
@@ -42,7 +43,7 @@ async function checkApi(api: string, app: string): Promise<void> {
     protocols: [`${SOCKET_USER_PROTOCOL}${user.id}`],
     headers: { cookie, origin: app },
   } as unknown as string[]
-  const socket = new WebSocket(`${api.replace(/^http/, `ws`)}/api/ws`, options)
+  const socket = new WebSocket(`${sockets}/api/ws`, options)
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(
       () => reject(new Error(`the WebSocket did not open within 10 s`)),
@@ -82,9 +83,11 @@ async function checkWebsite(origin: string): Promise<void> {
 
 const [kind, ...origins] = Deno.args
 try {
-  if (kind === `api` && origins.length === 2) await checkApi(origins[0], origins[1])
+  if (kind === `api` && origins.length === 3) await checkApi(origins[0], origins[1], origins[2])
   else if (kind === `website` && origins.length === 1) await checkWebsite(origins[0])
-  else throw new Error(`usage: check.ts api <api origin> <app origin> | website <origin>`)
+  else {throw new Error(
+      `usage: check.ts api <api origin> <socket origin> <app origin> | website <origin>`,
+    )}
 } catch (error) {
   console.error(error instanceof Error ? error.message : error)
   Deno.exit(1)

@@ -231,6 +231,16 @@ product's own API code that calls `requestInfoFromContext` or `userThenIp` switc
 `git grep -nE "requestInfoFromContext|userThenIp" apps/api` lists them. A product that changed
 Traefik's labels removes its `strip-cf-ip` middleware from every router too.
 
+The sync that brings `API_WS_PORT` moves the API's WebSocket to a port of its own, 8001 by default.
+Seed's compose files already route it. A product with a proxy or a compose file of its own sends
+the path `/api/ws` to that port and everything else under `/api` to `API_PORT`, as before. On
+`API_PORT` a WebSocket is refused with 426 and a log line that names the setting; the SPA then
+keeps working over HTTP, without live updates, so check that the app says "Online" after the
+deploy. A product whose `API_PORT` is already 8001 sets another `API_WS_PORT`: the API does not
+start with both on one port. One that starts the API with a permission list of its own, not
+`--allow-all`, adds the port to `--allow-net` and
+`WS_NO_BUFFER_UTIL,WS_NO_UTF_8_VALIDATE` to `--allow-env`.
+
 A product's own personal-token API routes go into one list,
 `apps/api/features/token-api-resources.ts` ([Adding routes for a
 product](token-api.md#adding-routes-for-a-product)). Add a line there and keep Seed's; do not skip

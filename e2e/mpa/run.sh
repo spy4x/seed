@@ -13,7 +13,8 @@
 # `template_e2e_<id>` (one per run), runs the stack against that and drops it at the end, so it
 # never shares a database with another test run on the same Postgres (CI runs it beside the
 # integration tests).
-# `FRONT_PORT`, `API_PORT`, `MPA_PORT` and `SPA_PORT` default to 8080, 8000, 8001 and 8002.
+# `FRONT_PORT`, `API_PORT`, `MPA_PORT`, `SPA_PORT` and `API_WS_PORT` default to 8080, 8000, 8001,
+# 8002 and 8004.
 # A second MPA from the same build runs on `BOT_CHECK_MPA_PORT` (8003) with the bot check on, for
 # `bot-check.mpa.ts`; the first one and the API keep the check off.
 # Arguments go to `playwright test` as they are: `e2e/mpa/run.sh mvp.mpa.ts`.
@@ -23,12 +24,13 @@ set -euo pipefail
 
 FRONT_PORT=${FRONT_PORT:-8080}
 API_PORT=${API_PORT:-8000}
+API_WS_PORT=${API_WS_PORT:-8004}
 MPA_PORT=${MPA_PORT:-8001}
 SPA_PORT=${SPA_PORT:-8002}
 BOT_CHECK_MPA_PORT=${BOT_CHECK_MPA_PORT:-8003}
 # The proxy sends everything but /api to SITE_PORT: the SPA's stand-in.
 SITE_PORT=$SPA_PORT
-export FRONT_PORT API_PORT MPA_PORT SPA_PORT SITE_PORT
+export FRONT_PORT API_PORT API_WS_PORT MPA_PORT SPA_PORT SITE_PORT
 
 source infra/scripts/close-fds.sh
 source infra/scripts/e2e-local-reclaim.sh
