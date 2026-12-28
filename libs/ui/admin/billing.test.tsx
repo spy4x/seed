@@ -576,6 +576,14 @@ describe(`one customer in the admin app`, () => {
     expect(find(`[data-e2e=admin-billing-stripe]`).getAttribute(`target`)).toBe(`_blank`)
   })
 
+  it(`says which subscription is on the founding rate`, async () => {
+    const founding = detail({ customer: customer({ founding: true }) })
+    await mount(<AdminBillingCustomerScreen {...customerProps([], { detail: founding })} />)
+    expect(find(`[data-e2e=admin-billing-summary]`).textContent).toContain(
+      `Pro, 4 members · founding rate`,
+    )
+  })
+
   it(`draws the summary with FactList`, async () => {
     await mount(<AdminBillingCustomerScreen {...customerProps([])} />)
     const list = find(`[data-e2e=admin-billing-summary] [data-e2e=fact-list]`)
