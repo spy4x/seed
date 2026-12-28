@@ -109,6 +109,10 @@ function ItemView(
         categories={catalog?.categories ?? []}
         loading={editor.loading || catalog === null}
         notFound={editor.notFound}
+        onRetry={!editor.item &&
+            (catalog === null ? state.error.value : id !== null && editor.errors.form)
+          ? () => void state.openItem(id)
+          : undefined}
         value={editor.value}
         onChange={state.editItem}
         errors={editor.errors}
@@ -179,11 +183,16 @@ function CategoryView(
   const state = catalogState(context)
   const id = params.id === `new` ? null : params.id
   const [, go] = useLocation()
-  useEffect(() => {
+  const open = () => {
     state.openCategory(id)
-    if (id !== null && !state.findCategory(id)) void state.load().then(() => state.openCategory(id))
-    else if (state.catalog.value === null) void state.load()
-  }, [id, context])
+    if (id !== null && !state.findCategory(id)) {
+      const pending = state.categoryEditor.value
+      void state.load().then(() => {
+        if (state.categoryEditor.value === pending) state.openCategory(id)
+      })
+    } else if (state.catalog.value === null) void state.load()
+  }
+  useEffect(open, [id, context])
   const editor = state.categoryEditor.value
   const catalog = state.catalog.value
   const category = id === null ? null : state.findCategory(id)
@@ -193,6 +202,7 @@ function CategoryView(
         category={category}
         languages={catalog?.settings.languages ?? [`en`]}
         loading={catalog === null}
+        onRetry={catalog === null && state.error.value ? open : undefined}
         notFound={id !== null && catalog !== null && category === null}
         value={editor.value}
         onChange={state.editCategory}
@@ -239,11 +249,16 @@ function SourceView(
   const state = catalogState(context)
   const id = params.id === `new` ? null : params.id
   const [, go] = useLocation()
-  useEffect(() => {
+  const open = () => {
     state.openSource(id)
-    if (id !== null && !state.findSource(id)) void state.load().then(() => state.openSource(id))
-    else if (state.catalog.value === null) void state.load()
-  }, [id, context])
+    if (id !== null && !state.findSource(id)) {
+      const pending = state.sourceEditor.value
+      void state.load().then(() => {
+        if (state.sourceEditor.value === pending) state.openSource(id)
+      })
+    } else if (state.catalog.value === null) void state.load()
+  }
+  useEffect(open, [id, context])
   const editor = state.sourceEditor.value
   const catalog = state.catalog.value
   const source = id === null ? null : state.findSource(id)
@@ -252,6 +267,7 @@ function SourceView(
       <AdminCatalogSourceEditorScreen
         source={source}
         loading={catalog === null}
+        onRetry={catalog === null && state.error.value ? open : undefined}
         notFound={id !== null && catalog !== null && source === null}
         value={editor.value}
         onChange={state.editSource}
