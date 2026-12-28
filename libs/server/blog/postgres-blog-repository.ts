@@ -58,6 +58,7 @@ export interface BlogPostRow {
   authorUrl: string | null
   newsletterList: string | null
   newsletterSentAt: Date | null
+  newsletterSkipped: boolean
   newsletterRecipients: number | null
   crosspostedAt: Date | null
   devtoUrl: string | null
