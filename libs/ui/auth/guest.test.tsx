@@ -408,7 +408,9 @@ describe("GuestBanner", () => {
       ["Open a sample note", "/notes/1"],
       ["Hide this message", null],
     ])
-    expect(find("[data-e2e=guest-banner]").textContent).toContain("Try it: Open a sample note")
+    expect(find("[data-e2e=guest-banner]").textContent).toContain(
+      "Create your real account Try it: Open a sample note",
+    )
   })
 
   it("offers the demo's task alone without the real product's address", async () => {
