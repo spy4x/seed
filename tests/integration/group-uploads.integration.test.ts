@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import type postgres from "postgres"
+import { PlanError } from "@domain/billing"
 import {
   GROUP_EXPORT_FORMAT,
   GROUP_EXPORT_VERSION,
@@ -109,6 +110,42 @@ Deno.test("a file over 5 MiB is uploaded, checked and imported once, tags linked
   })
 })
 
+Deno.test("a retried preview reads no parts, freezes the file and still checks caps at import", async () => {
+  await withSchema(async (sql, queries) => {
+    const userId = await insertUser(sql)
+    const uploads = new PostgresGroupUploads(sql, PORTABLE_AGGREGATES)
+    const file = exportFile(2)
+    const id = await upload(uploads, userId, file)
+    const summary = await uploads.check(userId, id, NO_CAP)
+    const start = queries.length
+    expect(await uploads.check(userId, id, NO_CAP)).toEqual(summary)
+    expect(queries.slice(start).some((query) => query.includes("group_import_upload_parts"))).toBe(
+      false,
+    )
+    expect(await reasonOf(uploads.putPart(userId, id, 0, exportFile(2)))).toBe("INVALID_REQUEST")
+    await expect(uploads.importUpload({ uploadId: id, name: null }, userId, { maxNotes: 1 }))
+      .rejects.toThrow(PlanError)
+    expect(await written(sql)).toEqual(NOTHING)
+    expect((await run(uploads, userId, id)).parts).toEqual(summary.parts)
+  })
+})
+
+Deno.test("an upload can hold the last part of a file with the largest safe size", async () => {
+  await withSchema(async (sql) => {
+    const userId = await insertUser(sql)
+    const uploads = new PostgresGroupUploads(sql, PORTABLE_AGGREGATES)
+    const size = Number.MAX_SAFE_INTEGER
+    const { id, partBytes } = await uploads.start(userId, size)
+    await uploads.putPart(
+      userId,
+      id,
+      Math.floor(size / partBytes),
+      new Uint8Array(size % partBytes),
+    )
+    expect(await reasonOf(uploads.check(userId, id, NO_CAP))).toBe("IMPORT_UPLOAD_INCOMPLETE")
+  })
+})
+
 Deno.test("two processes importing one upload at once make one group", async () => {
   await withSchema(async (sql) => {
     const userId = await insertUser(sql)
@@ -117,6 +154,8 @@ Deno.test("two processes importing one upload at once make one group", async () 
     // The other process's transaction, holding the row as an import does.
     await sql.begin(async (other) => {
       await other`SELECT id FROM group_import_uploads WHERE id = ${id} FOR UPDATE`
+      expect(await reasonOf(uploads.check(userId, id, NO_CAP))).toBe("IMPORT_BUSY")
+      expect(await reasonOf(uploads.putPart(userId, id, 0, exportFile(1)))).toBe("IMPORT_BUSY")
       expect(await reasonOf(run(uploads, userId, id))).toBe("IMPORT_BUSY")
     })
     // The busy flag is free again.
@@ -181,17 +220,33 @@ Deno.test("another person's upload does not exist, and a wrong part is refused",
   })
 })
 
-Deno.test("one person stages one upload, and the cleanup drops one older than a day", async () => {
+Deno.test("cleanup skips locked uploads and waits a day after each part, preview and import", async () => {
   await withSchema(async (sql) => {
     const userId = await insertUser(sql)
     const uploads = new PostgresGroupUploads(sql, PORTABLE_AGGREGATES)
     const first = await upload(uploads, userId, exportFile(1))
-    const { id } = await uploads.start(userId, 10)
+    const file = exportFile(1)
+    const { id } = await uploads.start(userId, file.length)
     expect(await reasonOf(uploads.finished(userId, first))).toBe("UPLOAD_NOT_FOUND")
     expect(await reasonOf(uploads.check(userId, id, NO_CAP))).toBe("IMPORT_UPLOAD_INCOMPLETE")
 
     expect(await removeOldGroupImportUploads(sql)).toBe(0)
-    await sql`UPDATE group_import_uploads SET created_at = now() - interval '25 hours'`
+    const age = () => sql`UPDATE group_import_uploads SET updated_at = now() - interval '25 hours'`
+    await age()
+    await uploads.putPart(userId, id, 0, file)
+    expect(await removeOldGroupImportUploads(sql)).toBe(0)
+    await age()
+    await uploads.check(userId, id, NO_CAP)
+    expect(await removeOldGroupImportUploads(sql)).toBe(0)
+    await age()
+    const result = await run(uploads, userId, id)
+    expect(await removeOldGroupImportUploads(sql)).toBe(0)
+    expect((await uploads.finished(userId, id))?.group.id).toBe(result.group.id)
+    await age()
+    await sql.begin(async (other) => {
+      await other`SELECT id FROM group_import_uploads WHERE id = ${id} FOR UPDATE`
+      expect(await removeOldGroupImportUploads(sql)).toBe(0)
+    })
     expect(await removeOldGroupImportUploads(sql)).toBe(1)
   })
 })

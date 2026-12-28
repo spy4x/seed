@@ -172,8 +172,7 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
       requireSameOrigin,
       async (c) => {
         const part = c.req.param("part")
-        // Seven digits keep the offset a safe integer and the number within Postgres's INT4.
-        if (!/^\d{1,7}$/.test(part)) {
+        if (!/^\d+$/.test(part) || !Number.isSafeInteger(Number(part) * GROUP_IMPORT_PART_BYTES)) {
           throw new GroupError("INVALID_REQUEST", "The part must be a number from 0")
         }
         await dependencies.putPart(

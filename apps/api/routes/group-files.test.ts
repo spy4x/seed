@@ -9,6 +9,7 @@ import {
   GROUP_EXPORT_FORMAT,
   GROUP_EXPORT_VERSION,
   GROUP_IMPORT_MAX_BYTES,
+  GROUP_IMPORT_PART_BYTES,
   GroupError,
   type GroupFilePorter,
   type GroupImportResult,
@@ -474,6 +475,42 @@ describe("the routes of a large import", () => {
     }
   })
 
+  it("refuses every unfinished step after large imports are switched off, but allows deletion", async () => {
+    const api = app({
+      userId: OWNER,
+      largeImports: false,
+      uploads: { finished: () => Promise.resolve(null), remove: () => Promise.resolve() },
+    })
+    for (
+      const request of [
+        part("0", new Uint8Array(1)),
+        json("POST", `/uploads/${id}/check`),
+        json("POST", `/uploads/${id}/import`, {}),
+      ]
+    ) {
+      const response = await api.request(request)
+      expect(response.status).toBe(422)
+      expect((await response.json()).error.details.problems).toEqual([
+        { kind: "too_large", maxBytes: GROUP_IMPORT_MAX_BYTES },
+      ])
+    }
+    expect((await api.request(json("DELETE", `/uploads/${id}`))).status).toBe(204)
+  })
+
+  it("accepts every part offset through the largest safe file size", async () => {
+    const last = Math.floor(Number.MAX_SAFE_INTEGER / GROUP_IMPORT_PART_BYTES)
+    const received: number[] = []
+    const api = app({
+      userId: OWNER,
+      uploads: { putPart: (_user, _id, index) => Promise.resolve(void received.push(index)) },
+    })
+    expect((await api.request(part(String(last), new Uint8Array(1)))).status).toBe(204)
+    expect(received).toEqual([last])
+    for (const invalid of [String(last + 1), "1.5", "1e2", "9007199254740993"]) {
+      expect((await api.request(part(invalid, new Uint8Array(1)))).status).toBe(400)
+    }
+  })
+
   it("refuses another site, and no session, on every write", async () => {
     const requests = () => [
       json("POST", "/uploads", { byteSize: 1 }),
@@ -510,6 +547,7 @@ describe("the routes of a large import", () => {
     const response = await app({
       userId: OWNER,
       uploads: { finished: () => Promise.resolve(result) },
+      largeImports: false,
       freeGroupCap: () => Promise.reject(new Error(`Full`)),
     }).request(json("POST", `/uploads/${id}/import`, {}))
     expect(response.status).toBe(201)

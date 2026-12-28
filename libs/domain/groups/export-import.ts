@@ -426,7 +426,7 @@ export interface GroupImportUploadPartPayload {
   bytes: Uint8Array
 }
 
-/** Stores one part of an upload; sending it again replaces it. */
+/** Stores or replaces one part of an upload until a successful preview freezes the file. */
 export class GroupImportUploadPartCommand implements Command<GroupImportUploadPartPayload, void> {
   __resultType?: void
   constructor(public data: GroupImportUploadPartPayload) {}

@@ -14,6 +14,7 @@ import {
   checkHeader,
   createReport,
   entryChecker,
+  FILE_KEYS,
   type PortableAggregate,
   reportNotList,
   reportTooMany,
@@ -73,6 +74,7 @@ export async function checkGroupStream(
     return [aggregate.kind, { aggregate, problems, report, held, checker }]
   }))
   const lists = new Map<string, { offset: number; count: number }>()
+  const known = new Set([...states.keys(), ...ignored.map(({ kind }) => kind)])
   // The file without its entries, for the checks `parseGroupFile` makes outside them.
   let file: unknown
   let parts: unknown
@@ -94,8 +96,13 @@ export async function checkGroupStream(
     if (path.length === 0) file = value
     else if (path.length === 1) {
       if (path[0] === "aggregates") parts = value
-      if (isRecord(file)) setKey(file, path[0], value)
+      // Unknown names are reported by checkHeader. Never retain their potentially large values.
+      if (isRecord(file)) setKey(file, path[0], FILE_KEYS.includes(path[0]) ? value : undefined)
     } else if (path.length === 2 && isRecord(parts)) {
+      if (!known.has(path[1])) {
+        setKey(parts, path[1], undefined)
+        continue
+      }
       setKey(parts, path[1], value)
       if (event.kind === "open" && event.container === "list") {
         lists.set(path[1], { offset: event.offset, count: 0 })

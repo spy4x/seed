@@ -127,6 +127,14 @@ describe("group import store", () => {
     expect(store.name.value).toBe("Family")
   })
 
+  it("keeps the size limit unknown until the server answers", async () => {
+    const { ports } = harness({ "GET /api/groups/import/limits": "offline" })
+    const store = createGroupImportStore(ports)
+    expect(store.maxBytes.value).toBeUndefined()
+    expect(await store.loadLimits()).toBe(false)
+    expect(store.maxBytes.value).toBeUndefined()
+  })
+
   it("refuses a file over the server's limit without sending it", async () => {
     const { ports, sent } = harness({
       "GET /api/groups/import/limits": [200, { maxBytes: GROUP_IMPORT_MAX_BYTES }],
@@ -329,6 +337,20 @@ describe("group import store", () => {
       await store.retry()
       expect(store.state.value).toEqual({ step: "checked", summary })
       expect(count(`POST ${UPLOADS}`)).toBe(2)
+    })
+
+    it("reuploads and checks an expired confirmation before asking to import again", async () => {
+      const route = `POST ${UPLOADS}/u-1/import`
+      const { store, count } = server({ [route]: [[404, null]] })
+      await store.choose(bigFile())
+      expect(await store.importNow()).toBeNull()
+      expect(store.state.value).toEqual({ step: "unchecked" })
+      await store.retry()
+      expect(count(`POST ${UPLOADS}`)).toBe(2)
+      expect(count(`PUT ${UPLOADS}/u-1/parts/0`)).toBe(2)
+      expect(store.state.value).toEqual({ step: "checked", summary })
+      expect(count(route)).toBe(1)
+      expect(await store.importNow()).toEqual(created)
     })
 
     it("waits out the write limit and a busy server", async () => {

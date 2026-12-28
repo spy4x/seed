@@ -129,7 +129,7 @@ export interface ParsedGroupFile {
   skipped: GroupFilePart[]
 }
 
-const FILE_KEYS = ["format", "version", "exportedAt", "group", "aggregates"]
+export const FILE_KEYS = ["format", "version", "exportedAt", "group", "aggregates"]
 const SETTINGS_KEYS = ["name", "description", "color", "emoji", "timeZone"]
 const isoDate = type("string.date.iso")
 

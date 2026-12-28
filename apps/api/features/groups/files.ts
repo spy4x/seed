@@ -78,14 +78,18 @@ export function createGroupImportLimitsHandler(
     Promise.resolve({ maxBytes: dependencies.largeImports() ? null : GROUP_IMPORT_MAX_BYTES })
 }
 
-/** Where large imports are off, an upload is refused as a file over the limit is. */
+/** Applies the current setting even if the upload began before large imports were disabled. */
+function requireLargeImports(dependencies: GroupFileHandlerDependencies): void {
+  if (!dependencies.largeImports()) {
+    throw new GroupImportError([{ kind: "too_large", maxBytes: GROUP_IMPORT_MAX_BYTES }])
+  }
+}
+
 export function createGroupImportUploadStartHandler(
   dependencies: GroupFileHandlerDependencies,
 ): CommandHandler<GroupImportUploadStartCommand> {
   return async ({ data }) => {
-    if (!dependencies.largeImports()) {
-      throw new GroupImportError([{ kind: "too_large", maxBytes: GROUP_IMPORT_MAX_BYTES }])
-    }
+    requireLargeImports(dependencies)
     return await dependencies.uploads.start(data.actor.userId, data.byteSize)
   }
 }
@@ -93,19 +97,23 @@ export function createGroupImportUploadStartHandler(
 export function createGroupImportUploadPartHandler(
   dependencies: GroupFileHandlerDependencies,
 ): CommandHandler<GroupImportUploadPartCommand> {
-  return async ({ data }) =>
+  return async ({ data }) => {
+    requireLargeImports(dependencies)
     await dependencies.uploads.putPart(data.actor.userId, data.uploadId, data.part, data.bytes)
+  }
 }
 
 export function createGroupImportUploadCheckHandler(
   dependencies: GroupFileHandlerDependencies,
 ): QueryHandler<GroupImportUploadCheckQuery> {
-  return async ({ data }) =>
-    await dependencies.uploads.check(
+  return async ({ data }) => {
+    requireLargeImports(dependencies)
+    return await dependencies.uploads.check(
       data.actor.userId,
       data.uploadId,
       dependencies.newGroupAllowances(),
     )
+  }
 }
 
 /** A finished upload answers its result before the group cap, which its own group may fill. */
@@ -116,6 +124,7 @@ export function createGroupImportUploadImportHandler(
     const { actor: { userId }, uploadId, name, requestId } = data
     const done = await dependencies.uploads.finished(userId, uploadId)
     if (done) return done
+    requireLargeImports(dependencies)
     await dependencies.freeGroupCap(userId)
     return await dependencies.uploads.importUpload(
       { uploadId, name, requestId },

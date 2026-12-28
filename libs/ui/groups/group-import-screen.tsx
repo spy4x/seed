@@ -49,8 +49,8 @@ export interface GroupImportScreenProps {
   importFailed?: boolean
   /** The device has no network: the file cannot be checked or imported. */
   offline?: boolean
-  /** The largest file the server takes, in bytes; `null` when it takes any size. */
-  maxBytes: number | null
+  /** The largest file in bytes, null for any size and undefined until the server answers. */
+  maxBytes: number | null | undefined
   /**
    * Changes each time the page starts over, so the file picker forgets the file it showed. The app
    * counts its attempts.
@@ -232,7 +232,9 @@ export function GroupImportScreen(props: GroupImportScreenProps): JSX.Element {
             // No size limit here: the app checks the size, so the refusal is said once, in the
             // notice below.
             label={t.t(`GroupImport.file`)}
-            hint={maxBytes === null
+            hint={maxBytes === undefined
+              ? undefined
+              : maxBytes === null
               ? t.t(`GroupImport.fileHintAnySize`)
               : t.t(`GroupImport.fileHint`, { size: megabytes(maxBytes) })}
             disabled={importing}

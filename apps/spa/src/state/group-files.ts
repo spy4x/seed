@@ -127,7 +127,7 @@ export function createGroupExportStore(ports: GroupFilePorts = browserPorts) {
 /**
  * The import page: the chosen file, the server's check of it, the new group's name and the import.
  * A file over {@link GROUP_IMPORT_MAX_BYTES} goes to the server in parts, when the server takes
- * one; `maxBytes` is what it takes, `null` for any size.
+ * one; `maxBytes` is undefined until the server answers and null for any size.
  * A check or an import the page no longer waits for (the person chose another file) is ignored when
  * it answers.
  */
@@ -139,8 +139,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   const importFailed = signal(false)
   /** Counts the page's fresh starts, so the picker forgets its file. */
   const attempt = signal(0)
-  const maxBytes = signal<number | null>(GROUP_IMPORT_MAX_BYTES)
-  let limitsRead = false
+  const maxBytes = signal<number | null | undefined>(undefined)
   let file: ChosenFile | null = null
   let ticket = 0
   /** One key per checked file, so a retried import that already landed creates no second group. */
@@ -159,13 +158,12 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
 
   /** Asks the server how big a file it takes; resolves to whether it answered. */
   async function loadLimits(): Promise<boolean> {
-    if (limitsRead) return true
+    if (maxBytes.value !== undefined) return true
     try {
       const response = await fetchAsUser("/api/groups/import/limits", undefined, ports.fetch)
       const body = await bodyOf(response)
       if (!response.ok || body === null) return false
       maxBytes.value = typeof body.maxBytes === "number" ? body.maxBytes : null
-      limitsRead = true
       return true
     } catch {
       return false
@@ -272,7 +270,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
           state.value = { step: "unchecked" }
           return
         }
-        if (maxBytes.value !== null && chosen.blob.size > maxBytes.value) {
+        if (typeof maxBytes.value === "number" && chosen.blob.size > maxBytes.value) {
           state.value = tooLarge(maxBytes.value)
           return
         }
@@ -366,6 +364,11 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
       }
       const { response, body } = answer
       if (response.ok) return body as unknown as GroupImportResult
+      if (response.status === 404 && "blob" in file) {
+        file.upload = null
+        state.value = { step: "unchecked" }
+        return null
+      }
       const error = readApiError(body)
       if (error?.reason === "INVALID_REQUEST") {
         nameError.value = { key: `GroupImport.nameInvalid` }

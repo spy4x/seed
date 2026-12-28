@@ -57,7 +57,18 @@ async function orBusy<T>(query: PromiseLike<T>): Promise<T> {
 
 interface UploadRow {
   byteSize: string
+  preview: GroupImportSummary | null
   result: GroupImportResult | null
+}
+
+/** Preview and import both need a stable file until their result is committed. */
+async function lockUpload(sql: postgres.TransactionSql, userId: number, uploadId: string) {
+  const [upload] = await orBusy(sql<UploadRow[]>`
+    SELECT byte_size, preview, result FROM group_import_uploads
+    WHERE id = ${uploadId} AND user_id = ${userId} FOR UPDATE NOWAIT
+  `)
+  if (!upload) throw notFound()
+  return upload
 }
 
 /**
@@ -92,14 +103,17 @@ export class PostgresGroupUploads implements GroupUploadPorter {
   async putPart(userId: number, uploadId: string, part: number, bytes: Uint8Array): Promise<void> {
     if (!isUuid(uploadId)) throw notFound()
     await this.sql.begin(async (sql: postgres.TransactionSql) => {
-      // Shared, so parts may arrive side by side, but never while the import holds the row.
+      // Concurrent parts can update the timestamp, but preview, import and cleanup need FOR UPDATE.
       const [upload] = await orBusy(sql<UploadRow[]>`
-        SELECT byte_size, result FROM group_import_uploads
-        WHERE id = ${uploadId} AND user_id = ${userId} FOR SHARE NOWAIT
+        SELECT byte_size, preview, result FROM group_import_uploads
+        WHERE id = ${uploadId} AND user_id = ${userId} FOR KEY SHARE NOWAIT
       `)
       if (!upload) throw notFound()
       if (upload.result) {
         throw new GroupError("IMPORT_UPLOAD_FINISHED", "This upload was already imported")
+      }
+      if (upload.preview) {
+        throw new GroupError("INVALID_REQUEST", "A checked file cannot be changed")
       }
       const left = Number(upload.byteSize) - part * GROUP_IMPORT_PART_BYTES
       if (left <= 0 || bytes.length !== Math.min(left, GROUP_IMPORT_PART_BYTES)) {
@@ -110,6 +124,10 @@ export class PostgresGroupUploads implements GroupUploadPorter {
         VALUES (${uploadId}, ${part}, ${bytes})
         ON CONFLICT (upload_id, part) DO UPDATE SET data = EXCLUDED.data
       `
+      await sql`
+        UPDATE group_import_uploads SET updated_at = clock_timestamp()
+        WHERE id = ${uploadId} AND user_id = ${userId}
+      `
     })
   }
 
@@ -118,19 +136,30 @@ export class PostgresGroupUploads implements GroupUploadPorter {
     uploadId: string,
     allowances: MoveAllAllowances,
   ): Promise<GroupImportSummary> {
-    const upload = await this.find(userId, uploadId)
-    if (!upload) throw notFound()
-    if (upload.result) {
-      throw new GroupError("IMPORT_UPLOAD_FINISHED", "This upload was already imported")
-    }
-    return await oneRead(async () => {
-      const file = await this.read(this.sql, userId, uploadId, upload, allowances)
-      return { name: file.settings.name, parts: this.parts(file), skipped: file.skipped }
-    })
+    if (!isUuid(uploadId)) throw notFound()
+    return await this.sql.begin(async (sql: postgres.TransactionSql) => {
+      const upload = await lockUpload(sql, userId, uploadId)
+      if (upload.result) {
+        throw new GroupError("IMPORT_UPLOAD_FINISHED", "This upload was already imported")
+      }
+      const preview = upload.preview ?? await oneRead(async () => {
+        const file = await this.read(sql, userId, uploadId, upload, allowances)
+        return { name: file.settings.name, parts: this.parts(file), skipped: file.skipped }
+      })
+      await sql`
+        UPDATE group_import_uploads
+        SET preview = ${sql.json(preview as never)}, updated_at = clock_timestamp()
+        WHERE id = ${uploadId} AND user_id = ${userId}
+      `
+      return preview
+    }) as GroupImportSummary
   }
 
   async finished(userId: number, uploadId: string): Promise<GroupImportResult | null> {
-    const upload = await this.find(userId, uploadId)
+    if (!isUuid(uploadId)) throw notFound()
+    const [upload] = await this.sql<Pick<UploadRow, "result">[]>`
+      SELECT result FROM group_import_uploads WHERE id = ${uploadId} AND user_id = ${userId}
+    `
     if (!upload) throw notFound()
     return upload.result
   }
@@ -145,11 +174,7 @@ export class PostgresGroupUploads implements GroupUploadPorter {
     const given = input.name === null ? null : parseGroupName(input.name)
     return await oneRead(async () =>
       await this.sql.begin(async (sql: postgres.TransactionSql) => {
-        const [upload] = await orBusy(sql<UploadRow[]>`
-          SELECT byte_size, result FROM group_import_uploads
-          WHERE id = ${uploadId} AND user_id = ${userId} FOR UPDATE NOWAIT
-        `)
-        if (!upload) throw notFound()
+        const upload = await lockUpload(sql, userId, uploadId)
         if (upload.result) return upload.result
 
         const file = await this.read(sql, userId, uploadId, upload, allowances)
@@ -175,11 +200,12 @@ export class PostgresGroupUploads implements GroupUploadPorter {
           },
         })
         const result: GroupImportResult = { group, parts, skipped: file.skipped }
+        await sql`DELETE FROM group_import_upload_parts WHERE upload_id = ${uploadId}`
         await sql`
-          UPDATE group_import_uploads SET result = ${sql.json(result as never)}
+          UPDATE group_import_uploads
+          SET result = ${sql.json(result as never)}, updated_at = clock_timestamp()
           WHERE id = ${uploadId} AND user_id = ${userId}
         `
-        await sql`DELETE FROM group_import_upload_parts WHERE upload_id = ${uploadId}`
         return result
       }) as GroupImportResult
     )
@@ -192,18 +218,9 @@ export class PostgresGroupUploads implements GroupUploadPorter {
     `
   }
 
-  private async find(userId: number, uploadId: string): Promise<UploadRow | null> {
-    if (!isUuid(uploadId)) return null
-    const [upload] = await this.sql<UploadRow[]>`
-      SELECT byte_size, result FROM group_import_uploads
-      WHERE id = ${uploadId} AND user_id = ${userId}
-    `
-    return upload ?? null
-  }
-
   /** The file's bytes from `offset`, one part per query. */
   private async *bytes(
-    sql: postgres.Sql | postgres.TransactionSql,
+    sql: postgres.TransactionSql,
     userId: number,
     uploadId: string,
     byteSize: number,
@@ -224,17 +241,17 @@ export class PostgresGroupUploads implements GroupUploadPorter {
 
   /** The upload, checked whole and counted against a new group's plan. */
   private async read(
-    sql: postgres.Sql | postgres.TransactionSql,
+    sql: postgres.TransactionSql,
     userId: number,
     uploadId: string,
     upload: UploadRow,
     allowances: MoveAllAllowances,
   ): Promise<CheckedGroupStream> {
     const byteSize = Number(upload.byteSize)
-    const [{ count }] = await sql<{ count: number }[]>`
-      SELECT count(*)::int AS count FROM group_import_upload_parts WHERE upload_id = ${uploadId}
+    const [{ count }] = await sql<{ count: string }[]>`
+      SELECT count(*) AS count FROM group_import_upload_parts WHERE upload_id = ${uploadId}
     `
-    if (count < Math.ceil(byteSize / GROUP_IMPORT_PART_BYTES)) {
+    if (Number(count) < Math.ceil(byteSize / GROUP_IMPORT_PART_BYTES)) {
       throw new GroupError("IMPORT_UPLOAD_INCOMPLETE", "Not every part of the file has arrived")
     }
     const file = await checkGroupStream(

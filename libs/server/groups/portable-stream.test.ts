@@ -66,6 +66,13 @@ describe("checkGroupStream", () => {
     ["no group", file([], { group: 4 })],
     ["aggregates that are a list", file([], { aggregates: [] })],
     ["an unknown kind", file([], { aggregates: { notes: [], other: [1] } })],
+    [
+      "unknown fields alongside a scalar instead of a list",
+      file([], {
+        extra: "x".repeat(65536),
+        aggregates: { notes: false, tags: null, other: "y".repeat(65536) },
+      }),
+    ],
     ["a kind that is an object", file({ a: 1 })],
     [
       "bad entries of both kinds",

@@ -164,6 +164,12 @@ describe("GroupImportScreen", () => {
     expect(chosen.calls.at(-1)?.[0]?.name).toBe("family.json")
   })
 
+  it("makes no size claim until the server answers", async () => {
+    await mount(<GroupImportScreen {...defaults} maxBytes={undefined} />)
+    expect(root!.textContent).not.toContain("up to")
+    expect(root!.textContent).not.toContain("of any size")
+  })
+
   it("names no size when the server takes any, and shows how much of a big file is sent", async () => {
     await mount(<GroupImportScreen {...defaults} maxBytes={null} />)
     expect(root!.textContent).toContain("A .json file exported from a group, of any size.")
