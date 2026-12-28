@@ -73,9 +73,10 @@ never shows the file, its name, its cells, or the options and choices a person g
 | `UNDONE`     | The batch was removed the way its kind removes records (notes go to the trash). |
 
 The file's bytes are kept in `imports.file` only while they are needed. They are dropped, with the
-preview's first 20 rows (`imports.sample`), when the import is saved or fails, and the nightly
-cleanup deletes every import not saved a day after its upload, with its file, one waiting in
-`NEEDS_INPUT` included. A `READY` or `NEEDS_INPUT` import the person cancels is deleted at once,
+preview's first 20 rows (`imports.sample`), when the import is saved or fails. Nightly cleanup
+deletes unsaved imports and their files more than a day after upload, including those waiting in
+`NEEDS_INPUT`. Once a save is accepted, cleanup counts that day from the save request instead.
+A `READY` or `NEEDS_INPUT` import the person cancels is deleted at once,
 with its file; no job waits on either status, so none is left behind. Saved and undone imports stay
 until their group or their uploader goes.
 
