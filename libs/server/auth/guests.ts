@@ -32,6 +32,7 @@ import type { AttachmentKind } from "../attachments/kind.ts"
 import { attachmentKinds } from "../attachments/registry.ts"
 import { NOTES_ON } from "../notes/setup.ts"
 import { createNotification } from "../notifications/create-notification.ts"
+import { AUTHORED_TABLES, type AuthoredTable } from "./authored-tables.ts"
 import { writeAuditEvent } from "../groups/audit.ts"
 import { recordAccessChange } from "../groups/group-change-log.ts"
 import { INVITATION_EVENTS } from "../groups/invitation-revocation.ts"
@@ -290,6 +291,7 @@ export async function moveGuestGroups(
   guestId: number,
   targetId: number,
   kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
+  tables: readonly AuthoredTable[] = AUTHORED_TABLES,
 ): Promise<number | null> {
   const locked = await tx<{ id: string }[]>`
     SELECT id FROM groups
@@ -341,26 +343,15 @@ export async function moveGuestGroups(
       [guestId],
       { allowDeleted: true },
     )
-    await tx`
-      UPDATE notes SET created_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
-      WHERE group_id = ${id}
-        AND created_by_user_id = ${guestId}
-    `
-    await tx`
-      UPDATE notes SET updated_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
-      WHERE group_id = ${id}
-        AND updated_by_user_id = ${guestId}
-    `
-    await tx`
-      UPDATE tags SET created_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
-      WHERE group_id = ${id}
-        AND created_by_user_id = ${guestId}
-    `
-    await tx`
-      UPDATE tags SET updated_by_user_id = ${targetId}, change_sequence = ${sequence}::bigint
-      WHERE group_id = ${id}
-        AND updated_by_user_id = ${guestId}
-    `
+    for (const { table, authorColumns, hasChangeSequence } of tables) {
+      for (const column of authorColumns) {
+        await tx`
+          UPDATE ${tx(table)} SET ${tx(column)} = ${targetId}
+            ${hasChangeSequence ? tx`, change_sequence = ${sequence}::bigint` : tx``}
+          WHERE group_id = ${id} AND ${tx(column)} = ${guestId}
+        `
+      }
+    }
     // Keep authors even for kinds currently switched off, before guest deletion clears them.
     for (const { table, records } of kinds) {
       await tx`
@@ -383,24 +374,28 @@ export async function moveGuestGroups(
 
 /**
  * Deletes guest `userId` with everything they own, in the caller's transaction, as the delete for
- * good of an account does: their group change rows, their groups (with every note and tag in them)
- * and the auth user, which takes the `users` row, the keys, the sessions and the rest along. Notes
- * and tags the guest wrote in another person's group lose the author and take a new change sequence
+ * good of an account does: their group change rows, their groups (with everything in them) and
+ * the auth user, which takes the `users` row, the keys, the sessions and the rest along. Rows the
+ * guest wrote in another person's group lose the author and take a new change sequence
  * ({@link stampAuthoredRows}), so devices pull them. Only a guest: `false`, and nothing deleted,
  * for an account that is no guest, or a guest whose group someone else belongs to (nothing lets
  * that happen today, but such a group is not theirs alone).
  */
-export async function deleteGuest(tx: postgres.TransactionSql, userId: number): Promise<boolean> {
+export async function deleteGuest(
+  tx: postgres.TransactionSql,
+  userId: number,
+  tables: readonly AuthoredTable[] = AUTHORED_TABLES,
+): Promise<boolean> {
   const [user] = await tx`
     SELECT id FROM users WHERE id = ${userId} AND guest_since IS NOT NULL FOR UPDATE
   `
   if (!user) return false
-  await lockOwnedAndAuthoredGroups(tx, userId)
+  await lockOwnedAndAuthoredGroups(tx, userId, tables)
   if ((await accountDeletionBlockers(tx, userId)).length > 0) return false
   await tx`DELETE FROM outbox_events WHERE actor_user_id = ${userId}`
   await tx`DELETE FROM groups WHERE owner_user_id = ${userId}`
   await expireAccountDataExports(tx, userId)
-  await stampAuthoredRows(tx, userId)
+  await stampAuthoredRows(tx, userId, tables)
   await tx`DELETE FROM auth_users WHERE id = ${userId}`
   return true
 }
@@ -408,20 +403,21 @@ export async function deleteGuest(tx: postgres.TransactionSql, userId: number): 
 /**
  * Deletes the guests the clean-up is due to delete at `now`, each in a transaction of its own, and
  * counts each one for the dashboard. Due: a guest made over {@link GUEST_EMPTY_DAYS} days ago who
- * has nothing of their own (no note but an unedited welcome note, no tag, no membership of a
- * group they do not own), and any guest not seen for {@link GUEST_IDLE_DAYS} days. Running it
+ * has nothing of their own (no row that keeps them in `tables`, no membership of a group they do
+ * not own), and any guest not seen for {@link GUEST_IDLE_DAYS} days. Running it
  * twice deletes nobody twice. Answers how many it deleted.
  */
 export async function cleanUpGuests(
   sql: postgres.Sql,
   now: Date = new Date(),
   batch = 500,
+  tables: readonly AuthoredTable[] = AUTHORED_TABLES,
 ): Promise<number> {
   const emptyBefore = new Date(now.getTime() - GUEST_EMPTY_DAYS * DAY_MS)
   const idleBefore = new Date(now.getTime() - GUEST_IDLE_DAYS * DAY_MS)
   const due = await sql<{ id: number }[]>`
     SELECT users.id FROM users
-    WHERE users.guest_since IS NOT NULL AND ${dueToCleanUp(sql, emptyBefore, idleBefore)}
+    WHERE users.guest_since IS NOT NULL AND ${dueToCleanUp(sql, emptyBefore, idleBefore, tables)}
     ORDER BY users.id
     LIMIT ${batch}
   `
@@ -433,11 +429,11 @@ export async function cleanUpGuests(
       const still = await tx`
         SELECT 1 FROM users
         WHERE id = ${id} AND guest_since IS NOT NULL AND ${
-        dueToCleanUp(tx, emptyBefore, idleBefore)
+        dueToCleanUp(tx, emptyBefore, idleBefore, tables)
       }
       `
       if (still.length === 0) return false
-      if (!(await deleteGuest(tx, id))) return false
+      if (!(await deleteGuest(tx, id, tables))) return false
       await recordGuestEvent(tx, GuestEventKind.CleanedUp)
       return true
     })
@@ -451,25 +447,23 @@ function dueToCleanUp(
   sql: postgres.Sql | postgres.TransactionSql,
   emptyBefore: Date,
   idleBefore: Date,
+  tables: readonly AuthoredTable[],
 ) {
+  const noRows = tables.reduce((conditions, { table, keepsGuest }) => {
+    if (keepsGuest === false) return conditions
+    const counted = keepsGuest === true ? sql`` : sql`AND (${keepsGuest(sql)}) IS NOT TRUE`
+    return sql`${conditions}
+          AND NOT EXISTS (
+            SELECT 1 FROM ${sql(table)}
+            INNER JOIN group_members ON group_members.group_id = ${sql(`${table}.group_id`)}
+            WHERE group_members.user_id = users.id ${counted}
+          )`
+  }, sql``)
   return sql`(
         COALESCE(users.last_seen_at, users.guest_since) <= ${idleBefore}
         OR (
           users.guest_since <= ${emptyBefore}
-          AND NOT EXISTS (
-            SELECT 1 FROM notes
-            INNER JOIN group_members ON group_members.group_id = notes.group_id
-            WHERE group_members.user_id = users.id
-              AND NOT (notes.version = 1 AND notes.id IN (
-                SELECT starter_data_requests.id FROM starter_data_requests
-                WHERE starter_data_requests.user_id = users.id
-              ))
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM tags
-            INNER JOIN group_members ON group_members.group_id = tags.group_id
-            WHERE group_members.user_id = users.id
-          )
+          ${noRows}
           AND NOT EXISTS (
             SELECT 1 FROM group_members
             INNER JOIN groups ON groups.id = group_members.group_id

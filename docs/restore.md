@@ -227,6 +227,8 @@ worker stopped until the checks below pass. Nobody needs to pay again.
    on Free unless it has another entitlement.
    Check that `billing_purchases` lists each paid one-time checkout exactly once by `checkout_id`
    for the right group, product and quantity. Check for new events during recovery too.
+   With a founding rate, compare `billing_founding_places` with the subscriptions on the founding
+   prices: a restored database can have lost places, and the count would then read too high.
    Inspect `outbox_events` and `billing_duplicate_subscriptions` for pending cancellations,
    refunds or other stale billing jobs. Resolve any mismatch before starting the worker or
    reopening the app.

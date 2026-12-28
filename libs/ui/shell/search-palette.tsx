@@ -442,6 +442,15 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
     <div ref={root} data-e2e="search-root">
       <CommandPalette<PaletteOption>
         search={search}
+        // The shell rebuilds these objects on every render. Refresh only when their values change.
+        searchKey={JSON.stringify([
+          props.currentGroup?.id,
+          props.currentGroup?.name,
+          props.currentGroup?.canWrite,
+          props.online,
+          props.activityGroupId,
+          props.pageCommands?.map((command) => command.id) ?? [],
+        ])}
         // Notes and records: every command runs itself.
         onSelect={(option, details) =>
           option.choice && props.onSelect(pickedChoice(option.choice, details.alternative))}

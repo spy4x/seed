@@ -26,11 +26,13 @@ import {
   type Money,
   monthlyRevenueOf,
   type Plan,
+  PLANS,
   readBillingAuditIdentifier,
 } from "@domain/billing"
 import type { UserRole } from "@domain/identity"
 import { likeContains } from "@spy4x/server/db"
 import { asPool } from "../db/as-pool.ts"
+import { PostgresFoundingPlaces } from "./founding-places.ts"
 
 const PASSWORD_METHOD = `password`
 /** A subscription that still runs: it may renew, bill again or be cancelled. */
@@ -56,15 +58,16 @@ export async function readAdminBillingFigures(
       period: BillingPeriod | null
       cancelAtPeriodEnd: boolean
       endsSoon: boolean
+      founding: boolean
       count: number
     }[]
   >`
-    SELECT plan_id, status, quantity, billing_period AS period, cancel_at_period_end,
+    SELECT plan_id, status, quantity, billing_period AS period, cancel_at_period_end, founding,
       (status = ${BillingStatus.Trialing} AND trial_end > ${now} AND trial_end <= ${soon})
         AS ends_soon,
       COUNT(*)::int AS count
     FROM subscriptions
-    GROUP BY 1, 2, 3, 4, 5, 6
+    GROUP BY 1, 2, 3, 4, 5, 6, 7
   `
   const revenue = new Map<string, number>()
   const figures: AdminBillingFigures = {
@@ -75,6 +78,19 @@ export async function readAdminBillingFigures(
     trialsEndingSoon: 0,
     ending: 0,
     lastEventAt: null,
+    foundingOffers: [],
+  }
+  const counts = await new PostgresFoundingPlaces(sql).counts()
+  for (const { id, founding } of plans ?? PLANS) {
+    if (!founding) continue
+    const { taken, reserved } = counts.get(id) ?? { taken: 0, reserved: 0 }
+    figures.foundingOffers.push({
+      planId: id,
+      places: founding.places,
+      taken,
+      reserved,
+      remaining: Math.max(0, founding.places - taken - reserved),
+    })
   }
   for (const row of rows) {
     const money = monthlyRevenueOf(row, plans)
@@ -145,6 +161,7 @@ function searchWhere(sql: postgres.Sql, query: string) {
 }
 
 interface CustomerRowRaw {
+  founding: boolean
   groupId: string
   groupName: string
   groupDeletedAt: Date | null
@@ -190,7 +207,7 @@ function customerColumns(sql: postgres.Sql) {
     s.group_id, g.name AS group_name, g.deleted_at AS group_deleted_at,
     o.id AS owner_id, btrim(concat_ws(' ', o.first_name, o.last_name)) AS owner_name,
     ${emailOf(sql, sql`o.id`)} AS owner_email,
-    s.plan_id, s.status, s.quantity, s.billing_period AS period, s.current_period_end, s.cancel_at_period_end, s.trial_end,
+    s.plan_id, s.status, s.quantity, s.billing_period AS period, s.founding, s.current_period_end, s.cancel_at_period_end, s.trial_end,
     s.past_due_since, s.ever_active, s.updated_at, s.provider_subscription_id,
     COALESCE(s.provider_customer_id, c.provider_customer_id) AS provider_customer_id,
     c.created_at AS customer_since,
@@ -221,6 +238,7 @@ function toCustomer(row: CustomerRowRaw): AdminBillingCustomer {
     status: row.status,
     quantity: row.quantity,
     period: row.period,
+    founding: row.founding,
     currentPeriodEnd: row.currentPeriodEnd?.toISOString() ?? null,
     cancelAtPeriodEnd: row.cancelAtPeriodEnd,
     trialEnd: row.trialEnd?.toISOString() ?? null,

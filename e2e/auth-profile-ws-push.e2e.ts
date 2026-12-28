@@ -66,7 +66,8 @@ test.describe("auth profile ws push flow", () => {
       expect(await page.evaluate(() => "e2ePageMarker" in globalThis)).toBe(true)
 
       // A wide window opens the first section, Account, beside the list of sections.
-      await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
+      const profileHeading = page.getByRole("heading", { level: 1, name: "Profile" })
+      await expect(profileHeading).toBeVisible()
       await expect(page.locator("[data-e2e=settings-section] [data-e2e=profile-name]"))
         .toBeVisible()
       // Cancelling the name dialog drops what was typed and the error it caused.
@@ -109,11 +110,19 @@ test.describe("auth profile ws push flow", () => {
       expect(narrow!.y + narrow!.height).toBeLessThan(tabs!.y)
       await page.setViewportSize(desktop)
 
-      // The push devices have a section of their own, which keeps the page.
-      await page.locator("[data-e2e=settings-nav-notifications]").click()
+      // A screen reader should hear the new section without announcing Profile again.
+      const profileFocus = await profileHeading.evaluateHandle((heading) => {
+        const state = { focused: false }
+        heading.addEventListener("focus", () => state.focused = true, { once: true })
+        return state
+      })
+      await page.locator("[data-e2e=settings-nav-notifications]").press("Enter")
       await expect(page).toHaveURL("/profile/notifications")
       await expect(page.getByRole("heading", { level: 2, name: "Push notifications" }))
         .toBeVisible()
+      await expect(page.getByRole("heading", { level: 2, name: "Notifications", exact: true }))
+        .toBeFocused()
+      expect(await profileFocus.evaluate((state) => state.focused)).toBe(false)
       expect(await page.evaluate(() => "e2ePageMarker" in globalThis)).toBe(true)
 
       await page.locator("[data-e2e=account-menu-button]").click()

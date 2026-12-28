@@ -11,6 +11,7 @@ import { DEADLINE_MS, type Run } from "./test-stopped.ts"
  * into `en-US`. The image lacks this locale, so a shell a test starts may warn about it on stderr.
  */
 export const LOCALE_ENV = { LANG: `en_US.UTF-8`, LC_ALL: `en_US.UTF-8` }
+export const UNIT_ENV = { ...LOCALE_ENV, DENO_JOBS: `4` }
 
 /** The variable `capture()` names a run's processes with. */
 const MARK = /^SEED_TEST_GROUP_[0-9a-f]{8}(_[0-9a-f]{4}){3}_[0-9a-f]{12}$/
@@ -72,7 +73,7 @@ export async function capture(args: string[], deadline = DEADLINE_MS): Promise<R
   const mark = `SEED_TEST_GROUP_${uuidV7().replaceAll(`-`, `_`)}`
   const abort = AbortSignal.timeout(deadline)
   const { success, code, signal = null, stdout, stderr } = await runCommand([`deno`, ...args], {
-    env: { ...LOCALE_ENV, [mark]: `1` },
+    env: { ...UNIT_ENV, [mark]: `1` },
     signal: abort,
   })
   clearTimeout(slow)

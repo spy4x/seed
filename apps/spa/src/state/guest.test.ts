@@ -5,6 +5,8 @@ import {
   deleteGuestAccount,
   hideGuestBanner,
   isGuestBannerHidden,
+  isGuestTaskDone,
+  markGuestTaskDone,
   nextPacificMidnight,
 } from "./guest.ts"
 import { sessionState, signOutChosen } from "./session.ts"
@@ -57,6 +59,21 @@ describe("the guest banner's hide", () => {
     const blocked = memoryStorage(true)
     hideGuestBanner(7, blocked)
     expect(isGuestBannerHidden(7, blocked)).toBe(false)
+  })
+})
+
+describe("the guest banner's task", () => {
+  it("stays done per account, and a blocked storage never marks it done", () => {
+    const storage = memoryStorage()
+    expect(isGuestTaskDone(7, storage)).toBe(false)
+    markGuestTaskDone(7, storage)
+    expect(isGuestTaskDone(7, storage)).toBe(true)
+    expect(isGuestTaskDone(8, storage)).toBe(false)
+    expect(isGuestBannerHidden(7, storage)).toBe(false)
+
+    const blocked = memoryStorage(true)
+    markGuestTaskDone(7, blocked)
+    expect(isGuestTaskDone(7, blocked)).toBe(false)
   })
 })
 

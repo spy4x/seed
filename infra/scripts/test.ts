@@ -24,7 +24,7 @@
  *   imports reach a change (`relatedFlags` below).
  */
 
-import { capture, LOCALE_ENV } from "./test-capture.ts"
+import { capture, UNIT_ENV } from "./test-capture.ts"
 import { ANSI, BLOCK_START, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
 import { failuresIn } from "./test-failures.ts"
 
@@ -663,8 +663,8 @@ export function reportOf(run: Run, paths: string[], args: string[], verbose: boo
 }
 
 /**
- * Groups run at once. Each already runs its files on every core (`--parallel`); two at a time
- * hides the small groups' start-up behind the large one without starving it.
+ * Two groups at a time hide the small groups' start-up behind the large one.
+ * UNIT_ENV limits each parallel group to four workers.
  */
 const JOBS = 2
 
@@ -698,7 +698,7 @@ async function runPaths(paths: string[], extra: string[]): Promise<number> {
   for (const [group, groupPaths] of runs) {
     const { success, signal } = await new Deno.Command(`deno`, {
       args: testArgs(group, groupPaths, extra),
-      env: LOCALE_ENV,
+      env: UNIT_ENV,
     }).spawn().status
     if (signal) console.log(`Stopped: ${groupPaths.join(` `)}: killed by ${signal}`)
     if (!success) {

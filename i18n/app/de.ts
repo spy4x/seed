@@ -1163,6 +1163,7 @@ export default {
     "Du bekommst ein neues Konto mit Beispieldaten zum Ausprobieren.",
   "GuestScreens.demoWipe": "Öffentliche Demo, wird täglich um {time} gelöscht.",
   "GuestScreens.createRealAccount": "Echtes Konto erstellen",
+  "GuestScreens.demoTask": "Zum Testen: <task>Beispielnotiz öffnen</task>",
   "GuestScreens.banner":
     "Dieses Konto gibt es nur in diesem Browser. Werden die Browserdaten gelöscht, ist es weg. Füge eine Anmeldemethode hinzu, um es zu behalten.",
   "GuestScreens.hide": "Diese Meldung ausblenden",
