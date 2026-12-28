@@ -953,6 +953,7 @@ export default {
   "GuestScreens.tryFromSignInDemo": "你会得到一个带示例数据的新账号，随便体验。",
   "GuestScreens.demoWipe": "公开演示，每天{time}清空。",
   "GuestScreens.createRealAccount": "创建正式账号",
+  "GuestScreens.demoTask": "试一试：<task>打开一条示例笔记</task>",
   "GuestScreens.banner":
     "这个账号只存在于这个浏览器中。一旦清除浏览器数据，它就没了。添加一种登录方式来保留它。",
   "GuestScreens.hide": "隐藏此消息",

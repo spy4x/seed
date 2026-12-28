@@ -1,6 +1,7 @@
 import type { JSX } from "preact"
 import { useRef } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
+import { followLinkClick } from "@spy4x/preact-ui/link"
 import { useFormat } from "@spy4x/preact-ui/format"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
@@ -240,16 +241,29 @@ export function demoWipeLine(t: Translator<string>, wipeTime: string): string {
   return t.t(`GuestScreens.demoWipe`, { time: wipeTime.replace(/\s/g, "\u00a0") })
 }
 
+/** The one thing the banner asks a demo guest to try. */
+export interface GuestBannerTask {
+  href: string
+  /** An `app` string whose link words are in `<task>…</task>`. */
+  message: string
+}
+
+/** The banner's links. On a phone each is 44 px tall to tap, while the focus ring hugs the text. */
+const BANNER_LINK =
+  "rounded-sm max-sm:relative max-sm:inline-block max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:content-[''] font-medium text-link underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+
 /**
  * The guest banner, in the frame's banner slot: what a guest account is, and the way to
  * keep it. `wipeAt` is the demo's next nightly wipe, on the demo only; the banner shows it in the
  * person's own time and clock. The demo's banner offers no way to keep an account that the night
  * deletes: it links to the real product's sign-up page (`signUpUrl`) instead, when there is one.
+ * The demo's banner also offers `task`, when the app has one to show.
  */
 export function GuestBanner(
-  { wipeAt, signUpUrl, onDismiss, navigate }: {
+  { wipeAt, signUpUrl, task = null, onDismiss, navigate }: {
     wipeAt: Date | null
     signUpUrl: string | null
+    task?: GuestBannerTask | null
     onDismiss: () => void
     navigate?: Navigate
   },
@@ -257,10 +271,9 @@ export function GuestBanner(
   const format = useFormat()
   const t = useAppText()
   const box = useRef<HTMLDivElement>(null)
-  const dismiss = () => {
+  // For a control that leaves with the focus on it: the page's heading takes it, not the body.
+  const focusHeadingNext = () => {
     const page = box.current?.ownerDocument
-    onDismiss()
-    // The banner leaves with the focus in it: the page's heading takes it, not the page body.
     if (page) setTimeout(() => focusPageHeading(page), 0)
   }
   return (
@@ -268,7 +281,10 @@ export function GuestBanner(
       <Notice
         live={false}
         data-e2e="guest-banner"
-        onDismiss={dismiss}
+        onDismiss={() => {
+          focusHeadingNext()
+          onDismiss()
+        }}
         dismissLabel={t.t(`GuestScreens.hide`)}
         action={wipeAt ? undefined : (
           <Button
@@ -286,13 +302,41 @@ export function GuestBanner(
         {wipeAt && signUpUrl && (
           <>
             {" "}
-            {/* On a phone: 44 px tall to tap, while the focus ring hugs the text. */}
+            {/* With a task under it, this link's tap area grows upward only. */}
             <a
               href={signUpUrl}
-              class="rounded-sm max-sm:relative max-sm:inline-block max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-3 max-sm:after:content-[''] font-medium text-link underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+              class={`${BANNER_LINK} ${
+                task ? "max-sm:after:-top-6 max-sm:after:bottom-0" : "max-sm:after:-inset-y-3"
+              }`}
             >
               {t.t(`GuestScreens.createRealAccount`)}
             </a>
+          </>
+        )}
+        {wipeAt && task && (
+          <>
+            {" "}
+            <span class="max-sm:block sm:ms-2 sm:inline-block">
+              <Rich
+                parts={t.parts(task.message)}
+                tags={{
+                  task: (words) => (
+                    <a
+                      href={task.href}
+                      class={`${BANNER_LINK} max-sm:after:top-0 max-sm:after:-bottom-6`}
+                      onClick={(event) => {
+                        // A click left to the browser leaves this page and its focus alone.
+                        if (followLinkClick(event, { href: task.href, navigate })) {
+                          focusHeadingNext()
+                        }
+                      }}
+                    >
+                      {words}
+                    </a>
+                  ),
+                }}
+              />
+            </span>
           </>
         )}
       </Notice>
