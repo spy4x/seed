@@ -61,6 +61,31 @@ async function addEarlier(sql: postgres.Sql, userId: number, count: number): Pro
   return ids
 }
 
+/**
+ * Starts both registrations while another transaction holds the person's row, and lets them go
+ * once both wait on it, so they truly overlap.
+ */
+async function together<T>(
+  sql: postgres.Sql,
+  userId: number,
+  start: () => [Promise<T>, Promise<T>],
+): Promise<PromiseSettledResult<T>[]> {
+  let both!: Promise<PromiseSettledResult<T>[]>
+  await sql.begin(async (tx) => {
+    await tx`SELECT 1 FROM users WHERE id = ${userId} FOR UPDATE`
+    both = Promise.allSettled(start())
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const [{ waiting }] = await sql<{ waiting: number }[]>`
+        SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`
+      if (waiting === 2) return
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    throw new Error("The two registrations never waited on the person's row together")
+  })
+  return await both
+}
+
 Deno.test("the 21st device replaces the one that registered longest ago", async () => {
   await withSchema(async (sql) => {
     const { userId, register } = await person(sql)
@@ -81,7 +106,7 @@ Deno.test("two devices registering at once leave a person at the limit with 20",
   await withSchema(async (sql) => {
     const { userId, register } = await person(sql)
     const ids = await addEarlier(sql, userId, PUSH_DEVICES_MAX)
-    await Promise.all([register("new-1"), register("new-2")])
+    await together(sql, userId, () => [register("new-1"), register("new-2")])
     expect(await notified(sql, userId)).toEqual([...ids.slice(2), "new-1", "new-2"])
   })
 })
@@ -91,7 +116,7 @@ Deno.test("past the hourly limit a new device is refused before a push is sent",
     const { userId, register, sent } = await person(sql)
     for (let index = 1; index < PUSH_REGISTRATIONS_PER_HOUR; index++) await register(`new-${index}`)
     // Two at once for the last place: one gets it.
-    const last = await Promise.allSettled([register("last-1"), register("last-2")])
+    const last = await together(sql, userId, () => [register("last-1"), register("last-2")])
     expect(last.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"])
     const pushes = sent()
     expect(pushes).toBe(PUSH_REGISTRATIONS_PER_HOUR)
