@@ -115,7 +115,8 @@ export default {
     "لتعرف متى يتغيّر {site}، تابع إصداراته على GitHub. أو اطّلع على ما يقدّمه اليوم.",
   "NewsletterOff.releases": "الإصدارات على GitHub",
   "CtaBand.title": "شاهده يعمل خلال دقيقة",
-  "CtaBand.lead":
+  "CtaBand.lead": "تجوّل فيه وانظر إن كان يناسبك.",
+  "CtaBand.seedLead":
     "العرض هو التطبيق نفسه الذي تحصل عليه من اليوم الأول. افتحه من دون إنشاء حساب: يبدأ حساب الضيف لديك ببيانات تجريبية.",
   "CtaBand.signUp": "إنشاء حساب",
   "Architecture.webApp": "تطبيق الويب",
