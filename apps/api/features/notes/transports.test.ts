@@ -8,6 +8,7 @@ import { GroupRole } from "@domain/groups"
 import {
   NoteCreateCommand,
   NoteDeleteCommand,
+  NoteError,
   NoteGetQuery,
   NoteListQuery,
   NoteLocateQuery,
@@ -343,6 +344,22 @@ for (const [via, open] of TRANSPORTS) {
         kind: "server.error",
         code: "rate_limited",
         details: { code: "SEARCH_RATE_LIMITED" },
+      })
+      as.shutdown()
+    })
+
+    it("answers a search that took too long with its own reason", async () => {
+      const { buses, notes } = stack()
+      notes.searchForMember = () =>
+        Promise.reject(new NoteError("SEARCH_TOO_SLOW", "The search took too long"))
+      const as = open(buses, OWNER)
+
+      const answer = await as.query("note.search", { q: "plan" })
+
+      expect(answer).toMatchObject({
+        kind: "server.error",
+        code: "bad_request",
+        details: { code: "SEARCH_TOO_SLOW" },
       })
       as.shutdown()
     })
