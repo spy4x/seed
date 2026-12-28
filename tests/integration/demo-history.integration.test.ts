@@ -356,7 +356,7 @@ Deno.test("with notes off, a visitor's sample groups have members but no notes, 
     const userId = await signUpVisitor(sql, "visitor@example.net")
     const files = fakeFiles()
 
-    await seedWorkspace(db, sql, userId, OPTIONS.dataSeed, new Date(), files, NOTES_OFF)
+    await seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), files, NOTES_OFF)
 
     const { groups } = await workspaceOf(sql, userId)
     // The visitor's own first group and the three sample groups.
@@ -422,5 +422,21 @@ Deno.test("a group's first log row is dated when the group was made: hours or we
         .toEqual({ name: group.name, apart: true })
       expect(Date.now() - group.created.valueOf()).toBeLessThan(60_000)
     }
+  })
+})
+
+Deno.test("a sample group write that fails halfway leaves nothing, and the next try writes it all", async () => {
+  await withSchema(async (sql) => {
+    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+    const userId = await signUpVisitor(sql, "visitor@example.net")
+    const broken = { put: () => Promise.reject(new Error("storage is down")) }
+
+    await expect(seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), broken))
+      .rejects.toThrow("storage is down")
+    expect((await workspaceOf(sql, userId)).groups).toHaveLength(1)
+
+    await seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), fakeFiles())
+    expect((await workspaceOf(sql, userId)).groups)
+      .toHaveLength(fakeWorkspace(OPTIONS.dataSeed).length + 1)
   })
 })
