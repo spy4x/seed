@@ -23,6 +23,8 @@ import { createAdminRoute } from "./+routes.ts"
 import { ADMIN_API_MODULES } from "./registry.ts"
 import { type AdminCatalogService, createAdminCatalogRoutes } from "./catalog.ts"
 import { apiError } from "../../_testing/api-error.ts"
+import { slowBody } from "../../_testing/slow-bodies.ts"
+import { OpenUploads } from "../../middlewares/open-uploads.ts"
 
 const ID = `019a2f6c-0c00-7000-8000-00000000c001`
 const PHOTO = `019a2f6c-0c00-7000-8000-00000000c002`
@@ -91,7 +93,13 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0
 function buildApp(
   auth: APIContext["Variables"]["auth"] = operator(),
   fail: Error | null = null,
-  { tracking = true, linkAnswer = link as typeof link | null, posts = true, hasFile = true } = {},
+  {
+    tracking = true,
+    linkAnswer = link as typeof link | null,
+    posts = true,
+    hasFile = true,
+    uploads = new OpenUploads(),
+  } = {},
 ) {
   const calls: unknown[][] = []
   const record = <T>(name: string, answer: T) => (...args: unknown[]) => {
@@ -132,7 +140,7 @@ function buildApp(
   const route = createAdminRoute({
     auth: testSessionGuards(),
     mutationGuards: testMutationGuards,
-    modules: [createAdminCatalogRoutes({ limit: passThrough, catalog })],
+    modules: [createAdminCatalogRoutes({ limit: passThrough, uploads, catalog })],
   })
   return { app: mountRoute(`/admin`, route, auth), calls }
 }
@@ -149,8 +157,8 @@ function request(
     headers: { ...headers },
     body: body === undefined
       ? undefined
-      : body instanceof Uint8Array
-      ? body as Uint8Array<ArrayBuffer>
+      : body instanceof Uint8Array || body instanceof ReadableStream
+      ? body as BodyInit
       : JSON.stringify(body),
   })
 }
@@ -231,6 +239,18 @@ describe(`operator area: catalog routes`, () => {
       expect(response.status).toBeLessThan(300)
     })
   }
+
+  it(`takes one photo at a time from an operator, each within the upload deadline`, async () => {
+    const { app } = buildApp(operator(), null, { uploads: new OpenUploads(20) })
+    const upload = (body: unknown) =>
+      request(app, `POST`, `/items/${ID}/photos?id=${PHOTO}`, body, photoHeaders(`image/png`))
+    const slow = slowBody(PNG)
+    const pending = upload(slow.body)
+    await slow.read
+    expect((await upload(PNG)).status).toBe(429)
+    expect((await pending).status).toBe(400)
+    expect((await upload(PNG)).status).toBe(201)
+  })
 
   it(`refuses an operator's cross-site photo upload with 403 and calls nothing`, async () => {
     const { app, calls } = buildApp()

@@ -12,6 +12,7 @@ import {
   ImportError,
   ImportGetQuery,
   ImportListQuery,
+  ImportMayCreateQuery,
   ImportOptionsCommand,
   ImportStatus,
   type ImportSummary,
@@ -27,6 +28,7 @@ import {
   kindOf,
 } from "@server/imports/import-kind.ts"
 import {
+  assertMayAct,
   noOptions,
   type PostgresImportRepository,
 } from "@server/imports/postgres-import-repository.ts"
@@ -128,6 +130,18 @@ export function createImportCreateHandler(
       data.actor.userId,
       kind,
     )
+  }
+}
+
+/**
+ * The kind and role check of {@link createImportCreateHandler} on its own, for the upload route to
+ * ask before it reads the file.
+ */
+export function createImportMayCreateHandler(
+  { roleOf, kinds }: Pick<ImportHandlerDependencies, "roleOf" | "kinds">,
+): QueryHandler<ImportMayCreateQuery> {
+  return async ({ data: { actor: { userId }, groupId, kind } }) => {
+    assertMayAct(await roleOf(groupId, userId), kindOf(kinds, kind), userId, userId)
   }
 }
 

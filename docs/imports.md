@@ -106,6 +106,13 @@ save read per import at a time, and at most `IMPORT_READS_MAX` (4) file reads pe
 request past either cap is refused at once with 429 `IMPORT_BUSY` and `Retry-After: 1`, before the
 file is read. A check and a save of the same import may run together.
 
+An upload asks whether the person may add the kind's records to the group before it reads the file,
+so a refusal costs no memory. The API then takes one upload at a time from a person and four per API
+process, counted together with a group's file and the admin panel's blog images and catalog photos
+(`apps/api/middlewares/open-uploads.ts`). One more is refused at once with 429 `rate_limited` and
+`Retry-After: 1`. A file has three minutes to arrive; its place is free again when the request ends,
+however it ends.
+
 A group may hold at most `IMPORT_PENDING_MAX` (5) imports that still keep their file, and
 `IMPORT_PENDING_BYTES_MAX` (20 MiB) of those files. An upload past either is refused with 409
 `UPLOADS_PENDING` before its file is stored; saving, failing or cancelling an import frees its room.

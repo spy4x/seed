@@ -32,6 +32,10 @@ import {
 } from "../features/groups/file-rate-limits.ts"
 import { createGroupFilesRoute } from "./group-files.ts"
 import { apiError } from "../_testing/api-error.ts"
+import { slowBody } from "../_testing/slow-bodies.ts"
+import { SecondFactorStatus } from "@spy4x/server/sign-in"
+import { UserMFAStatus } from "@domain/identity"
+import { OpenUploads } from "../middlewares/open-uploads.ts"
 
 const GROUP_ID = uuidV7()
 const OWNER = 7
@@ -74,6 +78,10 @@ interface Setup {
   roles?: Record<number, GroupRole>
   porter?: Partial<GroupFilePorter>
   limits?: GroupFileRateLimits
+  uploads?: OpenUploads
+  guest?: boolean
+  /** A session whose second factor is still to come. */
+  halfSignedIn?: boolean
   /** `null` is a request with no session. */
   userId?: number | null
   /** The Free-group cap; it lets everyone through unless a test passes its own. */
@@ -97,7 +105,18 @@ function app(setup: Setup = {}) {
   const hono = new Hono<APIContext>()
   hono.use("*", async (c, next) => {
     c.set("requestId", "req-files-1")
-    if (setup.userId !== null) c.set("auth", buildAuthData({ user: { id: setup.userId ?? OWNER } }))
+    if (setup.userId !== null) {
+      c.set(
+        "auth",
+        buildAuthData({
+          user: {
+            id: setup.userId ?? OWNER,
+            ...(setup.halfSignedIn ? { mfa: UserMFAStatus.CONFIGURED } : {}),
+          },
+          session: setup.halfSignedIn ? { secondFactor: SecondFactorStatus.Pending } : {},
+        }),
+      )
+    }
     await next()
   })
   hono.route(
@@ -107,6 +126,8 @@ function app(setup: Setup = {}) {
       check: createGroupImportCheckHandler(dependencies),
       importGroup: createGroupImportHandler(dependencies),
       rateLimits: setup.limits ?? noLimits,
+      uploads: setup.uploads ?? new OpenUploads(),
+      isGuest: () => Promise.resolve(setup.guest ?? false),
     }),
   )
   return hono
@@ -358,6 +379,55 @@ describe("group import routes", () => {
     expect(response.status).toBe(402)
     expect((await apiError(response)).reason).toBe("FREE_GROUP_LIMIT_REACHED")
     expect(imported).toBe(false)
+  })
+
+  it("refuses who may not upload before the file is read", async () => {
+    for (
+      const [setup, path, reason] of [
+        [{ halfSignedIn: true }, "/import/check", "MFA_REQUIRED"],
+        [{ halfSignedIn: true }, "/import", "MFA_REQUIRED"],
+        [{ guest: true }, "/import", "GUEST_NEEDS_SIGN_IN_METHOD"],
+      ] as const
+    ) {
+      const file = slowBody(new TextEncoder().encode(JSON.stringify(exportFile([]))))
+      const response = await app(setup).request(
+        new Request(`http://local/groups${path}`, {
+          method: "POST",
+          headers: sameOrigin,
+          body: file.body,
+        }),
+      )
+      expect((await apiError(response)).reason).toBe(reason)
+      expect(file.wasRead()).toBe(false)
+    }
+  })
+
+  it("lets a guest check a file, as before", async () => {
+    const response = await app({ guest: true })
+      .request(post("/import/check", JSON.stringify(exportFile([]))))
+    expect(response.status).toBe(200)
+  })
+
+  it("holds both routes to one file at a time and to the upload deadline", async () => {
+    const uploads = new OpenUploads(20)
+    // Once the slot is free, a file with nothing in it gets each route's own answer.
+    for (const [path, freed] of [["/import/check", 422], ["/import", 400]] as const) {
+      const groups = app({ uploads })
+      const file = slowBody(new TextEncoder().encode(JSON.stringify(exportFile([]))))
+      const pending = groups.request(
+        new Request(`http://local/groups${path}`, {
+          method: "POST",
+          headers: sameOrigin,
+          body: file.body,
+        }),
+      )
+      await file.read
+      for (const other of ["/import/check", "/import"]) {
+        expect((await groups.request(post(other, "{}"))).status).toBe(429)
+      }
+      expect((await pending).status).toBe(422)
+      expect((await groups.request(post(path, "{}"))).status).toBe(freed)
+    }
   })
 
   it("refuses an import from another origin", async () => {

@@ -18,6 +18,8 @@ import { noteImportKind } from "@server/notes/note-import.ts"
 import type { APIContext } from "../_types.ts"
 import { buildAuthData } from "../_testing/fake-auth.ts"
 import { apiError } from "../_testing/api-error.ts"
+import { slowBody } from "../_testing/slow-bodies.ts"
+import { OpenUploads } from "../middlewares/open-uploads.ts"
 import {
   createImportCancelHandler,
   createImportCheckHandler,
@@ -25,6 +27,7 @@ import {
   createImportCreateHandler,
   createImportGetHandler,
   createImportListHandler,
+  createImportMayCreateHandler,
   createImportOptionsHandler,
   createImportUndoHandler,
   type ImportHandlerDependencies,
@@ -99,6 +102,7 @@ function app(
   kind = noteImportKind,
   readLimit = importReadLimit(),
   refuseCreate?: ImportError,
+  { uploads = new OpenUploads(), guest = false } = {},
 ) {
   const writes: string[] = []
   const stored = readImport()
@@ -148,6 +152,9 @@ function app(
   hono.route(
     `/groups/:groupId/imports`,
     createImportsRoute({
+      isGuest: () => Promise.resolve(guest),
+      uploads,
+      mayCreate: createImportMayCreateHandler(dependencies),
       create: createImportCreateHandler(dependencies),
       list: createImportListHandler(dependencies),
       get: createImportGetHandler(dependencies),
@@ -174,6 +181,56 @@ describe("uploading a file", () => {
     expect(response.status).toBe(201)
     expect((await response.json()).status).toBe(ImportStatus.READING)
     expect(writes).toEqual([`create notes.csv ${FILE.byteLength}`])
+  })
+
+  it("refuses who may not upload before the file is read", async () => {
+    const viewer = { ...noteImportKind, canCreate: () => false }
+    const cases: [ReturnType<typeof app>, number, string][] = [
+      [app(STRANGER), 404, `GROUP_NOT_FOUND`],
+      [app(STARTER, viewer), 403, `ROLE_INSUFFICIENT`],
+      [
+        app(STARTER, noteImportKind, importReadLimit(), undefined, { guest: true }),
+        403,
+        `GUEST_NEEDS_SIGN_IN_METHOD`,
+      ],
+    ]
+    for (const [{ hono, writes }, status, reason] of cases) {
+      const file = slowBody(FILE)
+      const response = await hono.request(`${base}?kind=notes&name=notes.csv`, {
+        method: `POST`,
+        headers: origin,
+        body: file.body,
+      })
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).reason).toBe(reason)
+      expect(file.wasRead()).toBe(false)
+      expect(writes).toEqual([])
+    }
+  })
+
+  it("gives up a file that is still arriving at the deadline, and takes the next one", async () => {
+    const { hono, writes } = app(STARTER, noteImportKind, importReadLimit(), undefined, {
+      uploads: new OpenUploads(20),
+    })
+    const upload = (body: BodyInit) =>
+      hono.request(`${base}?kind=notes&name=notes.csv`, { method: `POST`, headers: origin, body })
+    const late = await upload(slowBody(FILE).body)
+    expect(late.status).toBe(422)
+    expect((await apiError(late)).reason).toBe(`IMPORT_REFUSED`)
+    expect(writes).toEqual([])
+    expect((await upload(FILE)).status).toBe(201)
+  })
+
+  it("refuses a second file while the person's first still arrives", async () => {
+    const { hono } = app()
+    const upload = (body: BodyInit) =>
+      hono.request(`${base}?kind=notes&name=notes.csv`, { method: `POST`, headers: origin, body })
+    const first = slowBody(FILE)
+    const pending = upload(first.body)
+    await first.read
+    expect((await upload(FILE)).status).toBe(429)
+    first.finish()
+    expect((await pending).status).toBe(201)
   })
 
   it("refuses a body declared larger than the cap with 413", async () => {
