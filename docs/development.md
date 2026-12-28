@@ -11,7 +11,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | ---------------------------- | ----------------------------------------------------------------------------------------------- |
 | **Set up and run**           |                                                                                                 |
 | `init`                       | Once after cloning: the env file with generated secrets, and the web push keys                  |
-| `link`                       | Tests a ts-libs or preact-components commit in this workspace and in CI                        |
+| `link`                       | Installs a ts-libs or preact-components commit in this workspace                               |
 | `unlink`                     | Removes the links and installs the released library versions                                   |
 | `seed:sync`                  | [Sync a product with Seed](products.md#take-seeds-changes), or just list conflicts with `--preview` |
 | `dev`                        | Creates missing web push keys, starts Traefik unless one runs, then builds and starts the whole development stack |
@@ -231,28 +231,36 @@ exclude work outside tests. The four workers overlap, so use Deno's summary for 
 
 ## Trying a library change before its release
 
-To test an unreleased ts-libs or preact-components change, use its full commit ID. The
-package versions at that commit must match Seed’s JSR pins. Deno can otherwise warn and use
-the published version. The link task rejects that mismatch.
+You need Deno, Git and access to `codeload.github.com`. A fresh checkout with links also needs
+`sh` and `timeout`. Check who wrote the commit before you link it. GitHub can serve a fork’s
+commit under the original repository’s address.
+
+Use either command or both with full 40-digit hexadecimal commit IDs. The package versions
+at each commit must match Seed’s JSR pins. Deno can otherwise warn and use the published
+version. The link task rejects that mismatch.
 
 ```sh
 deno task link ts-libs <commit>
 deno task link preact-components <commit>
 ```
 
-Use either command or both. Commit `linked.txt`, `deno.jsonc` and the generated `deno.lock`.
-The lock diff can span hundreds of lines. Each line in `linked.txt` names a library and a
-40-digit hexadecimal commit. Check who wrote it before you run it. GitHub can serve a fork’s
-commit under the original repository’s address.
+`link` only installs the pinned code. Run a test that exercises the change separately.
+For example, to check the notes menu, run `deno task test libs/ui/notes/notes.test.tsx`.
+Browser tests still use released npm copies under `@jsr/spy4x__*`, so linking cannot test
+a change to preact-playwright itself.
+
+- **Local experiment:** Run `deno task unlink` before committing to restore the existing pins.
+- **Share with CI:** Commit `linked.txt`, `deno.jsonc` and the generated `deno.lock`.
+  The lock diff can span hundreds of lines.
 
 In a fresh checkout of the pull request, run `sh infra/scripts/linked.sh install` **before any
 Deno command**. Deno needs `vendor/<library>` even to read the task list. CI does this for you.
 The script keeps the workspace packages, aligns their dependencies with Seed’s pins and leaves
-type checking inside the library to its own checks. Browser tests still use released npm copies
-under `@jsr/spy4x__*`, so this cannot test a change to preact-playwright itself.
+type checking inside the library to its own checks.
 
 The required release check fails while `linked.txt` or a root `links` or `patch` key remains.
-After publication, pass the released versions to `unlink`. This example updates ts-libs.
+After publication and before merging, pass the released versions to `unlink`. This example
+updates ts-libs.
 
 ```sh
 deno task unlink ts-libs=1.163.0
