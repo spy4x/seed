@@ -449,6 +449,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "Noch keine Einträge.",
   "AdminBillingCustomer.historyNote":
     "Nur was Operatoren hier getan haben. Rechnungen, Zahlungen und Tarifwechsel findest du in Stripe.",
+  "AdminBillingCustomer.founding": "{plan} · Gründerpreis",
   "AdminBillingCustomer.planLine": {
     "one": "{plan}, {count} Mitglied",
     "other": "{plan}, {count} Mitglieder",

@@ -250,6 +250,18 @@ export default {
   "HomeWho.issues": "المشكلات على GitHub",
   "HomeFaq.eyebrow": "أسئلة",
   "HomeFaq.title": "قبل أن تبدأ",
+  "Founding.month": "{price} شهريًا",
+  "Founding.year": "{price} سنويًا",
+  "Founding.memberMonth": "{price} لكل عضو شهريًا",
+  "Founding.memberYear": "{price} لكل عضو سنويًا",
+  "Founding.either": "{month} أو {year}",
+  "Founding.orYear": "أو {price}",
+  "Founding.regular": "السعر العادي",
+  "Founding.offer": "السعر التأسيسي: الأماكن المتبقية {count} من {places}.",
+  "Founding.kept": "احتفظ بهذا السعر ما دمت مشتركًا بفترة الفوترة نفسها",
+  "Founding.faqQuestion": "ما هو السعر التأسيسي؟",
+  "Founding.faqAnswer":
+    "تدفع أولى المجموعات المشتركة (وعددها {places}) {price} بدلًا من {regular}. وتحتفظ بهذا السعر ما دامت مشتركة. وينتهي نهائيًا إذا انتهى الاشتراك أو تم التبديل بين الدفع الشهري والسنوي. عدد الأماكن المتبقية حقيقي. تحجز صفحة الدفع المفتوحة مكانًا لمدة {minutes} دقيقة، لذا قد يرتفع العدد من جديد.",
   "Pricing.title": "أسعار Seed: قالب SaaS جاهز، مجاني بترخيص MIT",
   "Pricing.description":
     "Seed مجاني بترخيص MIT، ولا توجد منه نسخة مدفوعة. تشغيله يكلّفك خادم Linux واحدًا بسعر مزوّد الاستضافة، إضافة إلى أي خدمات تفعّلها.",

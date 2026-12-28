@@ -460,6 +460,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "Rien d’enregistré.",
   "AdminBillingCustomer.historyNote":
     "Actions des opérateurs uniquement. Les factures, les paiements et les changements de forfait sont dans Stripe.",
+  "AdminBillingCustomer.founding": "{plan} · tarif fondateur",
   "AdminBillingCustomer.planLine": {
     "one": "{plan}, {count} membre",
     "many": "{plan}, {count} membres",
