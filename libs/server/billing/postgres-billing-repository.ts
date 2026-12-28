@@ -63,7 +63,9 @@ interface GroupOwnerRow extends postgres.Row {
  * webhook is trusted only after its signature passes.
  */
 export class PostgresBillingRepository implements BillingRepository {
-  /** `plans` and `products` are the catalog, `PLANS` and `PRODUCTS` unless a test passes its own. */
+  /**
+   * `plans` and `products` are the catalog, `PLANS` and `PRODUCTS` unless a test passes its own.
+   */
   constructor(
     private readonly sql: postgres.Sql,
     private readonly plans: readonly Plan[] = PLANS,
@@ -225,7 +227,9 @@ export class PostgresBillingRepository implements BillingRepository {
     return readPurchasesOf(this.sql, groupId)
   }
 
-  /** Records `referredGroupId` as referred by the group whose link has `code`; see `referrals.ts`. */
+  /**
+   * Records `referredGroupId` as referred by the group whose link has `code`; see `referrals.ts`.
+   */
   recordReferral(code: string, referredGroupId: string): Promise<void> {
     return recordReferral(this.sql, code, referredGroupId)
   }
@@ -264,7 +268,8 @@ export class PostgresBillingRepository implements BillingRepository {
    * against its payment (`recordPurchaseRefund`); a payment event is stored and ignored.
    *
    * The stored period is the one of the price the provider reports (`subscription.period`), never
-   * anything a checkout asked for. A subscription on a price no plan maps to never gets a paid plan.
+   * anything a checkout asked for. A subscription on a price no plan maps to never gets a paid
+   * plan.
    * One that has ended or does not pay (canceled, incomplete, paused) is applied with no plan, so a
    * group whose operator replaced the price still loses the plan its owner stopped paying for. One
    * that would grant a plan (trialing, active, past due) is `unknown_price`: it applies like any
@@ -325,7 +330,8 @@ export class PostgresBillingRepository implements BillingRepository {
           INSERT INTO billing_handed_over_customers (
             provider_customer_id, group_id, previous_owner_user_id
           ) VALUES (
-            ${subscription.customerId}, ${group.id}, (SELECT id FROM users WHERE id = ${payerUserId})
+            ${subscription.customerId}, ${group.id},
+            (SELECT id FROM users WHERE id = ${payerUserId})
           )
           ON CONFLICT (provider_customer_id) DO NOTHING
         `
@@ -422,9 +428,9 @@ export class PostgresBillingRepository implements BillingRepository {
       ) {
         await queueSeatSync(transaction, group.id)
       }
-      // Only a new plan, status or billing period is news to the group's pages; a renewal that moves
-      // the period's end is not. The owner pays, so the change is theirs; a deleted group still records it, so a
-      // restore shows the plan the provider reported meanwhile.
+      // Only a new plan, status or billing period is news to the group's pages; a renewal
+      // that moves the period's end is not. The owner pays, so the change is theirs; a deleted
+      // group still records it, so a restore shows the plan the provider reported meanwhile.
       const changed = before === undefined || before.planId !== planId ||
         before.status !== subscription.status || before.billingPeriod !== period
       if (!changed) return applied
