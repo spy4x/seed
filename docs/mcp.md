@@ -176,6 +176,9 @@ The request itself is refused, before any tool runs, with:
 - **403**: a request from a web page (it carries an `Origin` header). Browsers are not clients.
 - **413**: a body over 64 KiB.
 
+`list_notes` answers `rate_limited` as a tool's error while four
+[large answers](token-api.md#too-many-requests) of yours are open. Call it again a second later.
+
 A refusal for the token's scope (a write with a _Read only_ token) is kept in your account's audit
 trail, as it is over the API.
 

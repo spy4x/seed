@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import {
   type ImportCheckResult,
   type ImportMapping,
@@ -139,17 +140,15 @@ function manualTimer() {
   }
 }
 
-/** Lets a settled answer and the check it starts run to their next await. */
-async function ticks(): Promise<void> {
-  for (let i = 0; i < 5; i++) await Promise.resolve()
-}
+/** Lets a settled answer and the check it starts run to their end. */
+const ticks = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe(`the imports store`, () => {
   it(`opens a read import on its saved mapping, every field listed, and checks it at once`, async () => {
     const { transport, of } = fake()
     const store = createImportsStore(transport, manualTimer().timer)
     await store.open(GROUP, ID)
-    await Promise.resolve()
+    await ticks()
     expect(store.mapping.value).toEqual({ title: 0, body: null })
     expect(of(`check`).map((c) => c.args[2])).toEqual([{ title: 0 }])
     expect(store.check.value).toEqual(CHECK)
@@ -305,7 +304,7 @@ describe(`the imports store`, () => {
     const store = createImportsStore(transport, manualTimer().timer)
     await store.open(GROUP, ID)
     expect(await store.cancel()).toBe(false)
-    await Promise.resolve()
+    await ticks()
     expect(of(`get`).length).toBe(2)
     expect(store.current.value?.status).toBe(ImportStatus.COMMITTING)
   })
@@ -334,7 +333,7 @@ describe(`the imports store`, () => {
     const store = createImportsStore(transport, manualTimer().timer)
     await store.open(GROUP, ID)
     await store.commit()
-    await Promise.resolve()
+    await ticks()
     expect(of(`get`).length).toBe(2)
     expect(store.current.value?.status).toBe(ImportStatus.COMMITTED)
     expect(store.error.value).toBeNull()
@@ -473,7 +472,7 @@ describe(`the imports store`, () => {
     const { transport, of } = fake({ check: [ok(reviewed)] })
     const store = createImportsStore(transport, manualTimer().timer)
     await store.open(GROUP, ID)
-    await Promise.resolve()
+    await ticks()
     store.choose(1, `category`, `rent`)
     store.choose(1, `transfer`, `t1`)
     store.choose(1, `transfer`, ``)
@@ -531,6 +530,100 @@ describe(`the imports store`, () => {
     expect(store.groupId.value).toBeNull()
     await store.refresh()
     expect(of(`get`).length).toBe(2)
+  })
+
+  describe(`while the server is busy (429)`, () => {
+    const busy = refusal(429, `rate_limited`)
+
+    /** Opens the import against `answers`, and restores the real time after `run`. */
+    async function opening(
+      answers: Parameters<typeof fake>[0],
+      run: (
+        store: ReturnType<typeof createImportsStore>,
+        of: ReturnType<typeof fake>["of"],
+        time: FakeTime,
+      ) => Promise<void>,
+    ) {
+      const time = new FakeTime()
+      try {
+        const { transport, of } = fake(answers)
+        const store = createImportsStore(transport, manualTimer().timer)
+        const open = store.open(GROUP, ID)
+        await time.runMicrotasks()
+        await run(store, of, time)
+        await time.tickAsync(20_000)
+        await open
+      } finally {
+        time.restore()
+      }
+    }
+
+    it(`waits and shows the import without an error`, async () => {
+      await opening({ get: [busy, busy] }, async (store, of, time) => {
+        expect(store.current.value).toBeNull()
+        await time.tickAsync(1_500)
+        await time.tickAsync(3_000)
+        await time.runMicrotasks()
+
+        expect(store.current.value?.id).toBe(ID)
+        expect(store.error.value).toBeNull()
+        expect(of(`get`).length).toBe(3)
+      })
+    })
+
+    it(`starts no second read when a hint arrives during the wait`, async () => {
+      await opening({ get: [busy] }, async (store, of, time) => {
+        void store.refresh()
+        void store.refresh()
+        await time.tickAsync(999)
+        expect(of(`get`).length).toBe(1)
+
+        await time.tickAsync(20_000)
+        expect(of(`get`).length).toBe(2)
+      })
+    })
+
+    it(`asks no more for an import the page left`, async () => {
+      await opening({ get: [busy] }, async (store, of, time) => {
+        store.close()
+        await time.tickAsync(20_000)
+
+        expect(of(`get`).length).toBe(1)
+      })
+    })
+
+    it(`waits with the check of its rows too`, async () => {
+      await opening({ check: [busy] }, async (store, of, time) => {
+        expect(store.checking.value).toBe(true)
+        await time.tickAsync(1_500)
+        await time.runMicrotasks()
+
+        expect(store.check.value).toEqual(CHECK)
+        expect(store.checking.value).toBe(false)
+        expect(of(`check`).length).toBe(2)
+      })
+    })
+  })
+
+  it(`reads once more after a hint that arrived while a read ran`, async () => {
+    const first = Promise.withResolvers<ImportsResult<ImportSummary>>()
+    const { transport, of } = fake({
+      get: [
+        first.promise,
+        ok(summary({ status: ImportStatus.COMMITTED })),
+      ],
+    })
+    const store = createImportsStore(transport, manualTimer().timer)
+    const open = store.open(GROUP, ID)
+    void store.refresh()
+    void store.refresh()
+    expect(of(`get`).length).toBe(1)
+
+    first.resolve(ok(summary({ status: ImportStatus.COMMITTING })))
+    await open
+
+    expect(of(`get`).length).toBe(2)
+    expect(store.current.value?.status).toBe(ImportStatus.COMMITTED)
   })
 
   it(`drops the recent imports of a group the picker was left for another`, async () => {

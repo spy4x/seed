@@ -4,6 +4,7 @@ import { type Context, Hono, type MiddlewareHandler } from "hono"
 import { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import { buildAuthData } from "./_testing/fake-auth.ts"
 import { groupId, PING_RESOURCE, PingQuery, READER, TOKENS } from "./_testing/token-api-app.ts"
+import { OpenReads } from "./middlewares/open-reads.ts"
 import { createTokenApiRoute } from "./routes/token-api.ts"
 import { createApiApp } from "./app.ts"
 import { createNotesRoute, type NotesRouteDependencies } from "./routes/notes.ts"
@@ -449,6 +450,7 @@ describe("the API's app", () => {
           queryBus,
           limitByIp: pass,
           limitByToken: pass,
+          openReads: new OpenReads(),
           reportError: () => {},
         }, [PING_RESOURCE]),
       )

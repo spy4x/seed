@@ -1,4 +1,5 @@
 import { type Actor, GuestReminderKind } from "@domain/identity"
+import { OpenReads } from "../middlewares/open-reads.ts"
 import { createOperationRateLimits } from "../middlewares/operation-rate-limits.ts"
 import { createRedisRateLimitStore } from "@spy4x/server/kv"
 import type { Operations } from "@spy4x/realtime/operations"
@@ -30,6 +31,9 @@ export const operationRateLimits = createOperationRateLimits({
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
   onStoreError: (error) => log("error: operation rate limit store failed and was let pass", error),
 })
+
+/** The large answers open now, over REST, `/api/call`, the token API and the socket together. */
+export const openReads = new OpenReads()
 
 /** What every feature's operations dispatch through. */
 const buses = { commandBus, queryBus }
@@ -65,7 +69,8 @@ export const operations: Operations<Actor> = operationRateLimits.limit({
 export const realtime = new Realtime({
   entitledSession: (sessionId) => signIn.entitledSession(sessionId),
   memberUserIds: (groupId) => db.group.listMemberUserIds(groupId),
-  operations,
-  identify: operationRateLimits.identify,
+  operations: openReads.limit(operations),
+  identify: (actor, caller) =>
+    openReads.identify(operationRateLimits.identify(actor, caller), caller),
   log,
 })
