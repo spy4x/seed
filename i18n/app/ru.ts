@@ -2614,7 +2614,7 @@ export default {
   "AccountDelete.personalPlan": "Ваш личный тариф",
   "AccountDelete.personalSubscription": "Сначала отмените личный тариф.",
   "AccountDelete.personalEnding":
-    "Ваш тариф отменён, но действует до {day}. Дождитесь его окончания.",
+    "Ваш тариф отменён, но действует до {day} — дождитесь его окончания.",
   "AccountDelete.personalEndingPeriod": "Ваш тариф отменён. Дождитесь конца оплаченного периода.",
   "ApprovalPage.pageTitle": "Подключение {app} · {product}",
   "ApprovalPage.title": "Подключить {app} к {product}?",
