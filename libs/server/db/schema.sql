@@ -2329,7 +2329,7 @@ CREATE TABLE departed_group_cohorts (
 );
 
 -- #2056: the parts of a large group import, its preview and its result. See migration
--- 2027_02_10_0001_group_import_uploads.sql.
+-- 2027_02_10_0005_group_import_uploads.sql.
 CREATE TABLE group_import_uploads (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
