@@ -189,9 +189,11 @@ the first file can put a table change before the file that creates the table. Up
 that name the moved files and rerun the check.
 
 An incoming migration may add a column or table that the product already added in a migration of its
-own. Applying both fails, so delete the incoming file and list it in `.seed/skip`. Keep the
-product's column when it has the same name, type and default as Seed's; otherwise write a new
-migration that brings it in line, because Seed's code now reads that column.
+own. Applying both fails, so delete the incoming file and list it in `.seed/skip`. First copy
+anything else the file does (other columns, constraints, triggers, data updates) into a new product
+migration: no check notices a lost data update. Keep the product's column when it has the same name,
+type and default as Seed's; otherwise bring it in line in that new migration, because Seed's code
+now reads that column.
 
 ## When the patch does not apply
 
