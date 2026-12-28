@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import { Hono, type MiddlewareHandler } from "hono"
 import { CATALOG_DEFAULT_SETTINGS } from "@domain/catalog"
 import type { APIContext } from "../../_types.ts"
+import { OpenUploads } from "../../middlewares/open-uploads.ts"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { type AttachmentKind, attachmentKind } from "@server/attachments/kind.ts"
 import type { AdminModuleContext } from "./module.ts"
@@ -34,6 +35,7 @@ function app(
 ) {
   const context = {
     limit: passThrough,
+    uploads: new OpenUploads(),
     catalog: { on, settings: CATALOG_DEFAULT_SETTINGS },
     notes,
     attachmentKinds,
