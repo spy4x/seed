@@ -175,7 +175,7 @@ export interface ImportSummary {
   fileSize: number
   /** The fields a row can map to, from the kind. */
   fields: ImportField[]
-  /** `null` until the file is read. */
+  /** `null` until the file is read, and in every answer but a read of this one import. */
   preview: ImportPreview | null
   /** Rows in the file without the header; `null` until it is read. */
   rowCount: number | null

@@ -49,9 +49,9 @@ export interface RealtimeOptions {
    * access stops getting the group's hints.
    */
   memberUserIds(groupId: string): Promise<readonly number[]>
-  /** The table the socket serves; the call route is given the same object. */
+  /** The table the socket serves: the call route's, with the large answers counted. */
   operations: Operations<Actor>
-  /** Tells the operation budget who sent each call (`OperationRateLimits.identify`). */
+  /** Tells the operation budget and the open reads limit who sent each call. */
   identify?(actor: Actor, caller: OperationCaller): Actor
   /** Called with every failure the socket hides from the client. */
   log(...data: unknown[]): void
@@ -505,7 +505,8 @@ export class Realtime {
     }
     const actor = actorFromAuth({ ...auth, viewAs: live.viewAs })
     if (live.client === undefined) return actor
-    const caller = { guest: Boolean(auth.user.guestSince), client: live.client }
+    const guest = Boolean(auth.user.guestSince)
+    const caller = { guest, client: live.client, socket: live.socket }
     return this.#options.identify?.(actor, caller) ?? actor
   }
 }

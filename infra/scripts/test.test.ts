@@ -2,7 +2,6 @@
 import { expect } from "@std/expect"
 import {
   changesOf,
-  failuresOf,
   filesLine,
   filesRun,
   groupOf,
@@ -18,6 +17,7 @@ import {
   totalsOf,
   ungrouped,
 } from "./test.ts"
+import { failuresOf } from "./test-failures.ts"
 import { type Run, stoppedOf } from "./test-stopped.ts"
 
 const PR = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` }
