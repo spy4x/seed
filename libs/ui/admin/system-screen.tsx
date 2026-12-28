@@ -10,11 +10,12 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { Link } from "@spy4x/preact-ui/link"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { Notice } from "@spy4x/preact-ui/notice"
-import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
+import { PageHeader, TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import {
   ADMIN_BACKUP_ERROR_HOURS,
   ADMIN_BACKUP_WARNING_HOURS,
   ADMIN_FAILED_JOBS_DAYS,
+  ADMIN_INTEGRATIONS,
   ADMIN_QUEUE_LATE_WARNING_MINUTES,
   AdminHealth,
   type AdminSystemSnapshot,
@@ -92,13 +93,19 @@ export function AdminSystemScreen(props: AdminSystemScreenProps): JSX.Element {
           : t.t(`AdminSystem.subtitle`)}
         titleDataE2E="admin-system-title"
         action={
-          <PageAction
-            label={t.t(props.pending ? `AdminSystem.checking` : `AdminSystem.checkAgain`)}
-            Icon={IconRefresh}
+          <Button
+            type="button"
+            class={TOUCH_TARGET}
+            variant="primary"
             onClick={props.onRefresh}
-            disabled={props.pending}
-            dataE2E="admin-system-refresh"
-          />
+            busy={props.pending}
+            data-e2e="admin-system-refresh"
+          >
+            <IconRefresh class="size-5 shrink-0" aria-hidden="true" />
+            <span class="wrap-anywhere">
+              {t.t(props.pending ? `AdminSystem.checking` : `AdminSystem.checkAgain`)}
+            </span>
+          </Button>
         }
       />
       {snapshot === null
@@ -337,6 +344,41 @@ function SystemBody(
           ]}
         />
       </section>
+      <Card data-e2e="admin-system-integrations">
+        <CardHeader title={t.t(`AdminSystem.integrations`)} headingLevel={2} />
+        <CardBody>
+          <p class="mb-2 text-sm text-muted">{t.t(`AdminSystem.integrationsHint`)}</p>
+          <dl class="divide-y divide-subtle text-sm wrap-anywhere">
+            {Object.entries(ADMIN_INTEGRATIONS).map(([name, reasons]) => {
+              const reason = snapshot.integrations?.[name as keyof typeof ADMIN_INTEGRATIONS]
+              const state = Object.entries(reasons).find(([key]) => key === reason)?.[1]
+              const label = state === `on`
+                ? t.t(`AdminSystem.botCheckOn`)
+                : state === `off`
+                ? t.t(`AdminSystem.botCheckOff`)
+                : state === `incomplete`
+                ? t.t(`AdminSystem.incomplete`)
+                : unknown
+              return (
+                <div
+                  key={name}
+                  class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 py-3 last:pb-0 sm:grid-cols-[minmax(0,2fr)_8rem_minmax(0,4fr)]"
+                >
+                  <dt class="col-span-2 font-medium sm:col-span-1">
+                    {t.t(`AdminSystem.integration.${name}`)}
+                  </dt>
+                  <dd>
+                    <Badge text={label} tone={state === `incomplete` ? `warning` : `neutral`} />
+                  </dd>
+                  <dd class="text-muted">
+                    {t.t(`AdminSystem.reason.${state ? reason : `unavailable`}`)}
+                  </dd>
+                </div>
+              )
+            })}
+          </dl>
+        </CardBody>
+      </Card>
     </>
   )
 }
