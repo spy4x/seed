@@ -1,7 +1,7 @@
 import type { FoundingOffer } from "./founding.ts"
 import { type } from "arktype"
 import { BillingPeriod } from "@spy4x/billing"
-import { canManageBilling, type GroupRole } from "@domain/groups"
+import { canManageBilling, canManageInvitations, type GroupRole } from "@domain/groups"
 import type { PlanRefusal } from "./errors.ts"
 import {
   entitlementsOf,
@@ -38,7 +38,10 @@ import {
  * @module
  */
 
-/** A group's billing, as the API returns it to any member. */
+/**
+ * A group's billing as the API returns it to a member. Only the owner sees the subscription
+ * status, dates, period and flags. Admins also see the seat price, including its period.
+ */
 export interface GroupBilling {
   /** `false` when this deployment takes no payments: every group is on the free plan. */
   enabled: boolean
@@ -51,7 +54,7 @@ export interface GroupBilling {
   trialEnd: Date | null
   /**
    * How often the group's live subscription bills, or `null` when it has none or its price is in no
-   * plan. Every member reads it, like the plan.
+   * plan.
    */
   period: BillingPeriod | null
   /** What the owner is told about the subscription; always `null` for anyone else. */
@@ -68,7 +71,7 @@ export interface GroupBilling {
   hasCustomer: boolean
   /** After a handover, the manager's checkout trial length. Zero means no trial. */
   handoverTrialDays?: number
-  /** What the group pays per member, while it is billed per member (see {@link isSeatBilled}). */
+  /** The per-member price for owners and admins to confirm when inviting a member. */
   seatPrice: SeatPrice | null
   /** The subscription is on the founding rate ({@link Plan.founding}). */
   founding: boolean
@@ -130,7 +133,8 @@ export function toGroupBilling(
   ownedPlan: string | null = null,
 ): GroupBilling {
   const canManage = enabled && canManageBilling(role)
-  const live = enabled && hasLiveSubscription(subscription) ? subscription : null
+  const managed = canManage ? subscription : null
+  const live = hasLiveSubscription(managed) ? managed : null
   const planId = enabled
     ? effectivePlanId(subscription, now, graceDays, plans, gift, ownedPlan)
     : FREE_PLAN_ID
@@ -139,9 +143,10 @@ export function toGroupBilling(
   const owned = ownedRank >= 0 && planId === ownedPlan
   // The subscription's plan is one the group has bought, so nothing about its bill is said.
   const covered = enabled && ownedCovers(ownedPlan, subscription?.planId ?? null, plans)
-  const seatPlan = enabled && !covered && isSeatBilled(subscription, plans)
-    ? findPlan(subscription!.planId!, plans)
-    : null
+  const seatPlan =
+    enabled && canManageInvitations(role) && !covered && isSeatBilled(subscription, plans)
+      ? findPlan(subscription!.planId!, plans)
+      : null
   const seatPeriod = subscription?.period ?? BillingPeriod.Monthly
   const seatAmount = seatPlan && priceOf(seatPlan, seatPeriod, subscription!.founding)
   const giving =
@@ -151,17 +156,17 @@ export function toGroupBilling(
   return {
     enabled,
     planId,
-    status: enabled ? subscription?.status ?? null : null,
-    currentPeriodEnd: enabled ? subscription?.currentPeriodEnd ?? null : null,
-    cancelAtPeriodEnd: enabled ? subscription?.cancelAtPeriodEnd ?? false : false,
-    trialEnd: enabled ? subscription?.trialEnd ?? null : null,
+    status: managed?.status ?? null,
+    currentPeriodEnd: managed?.currentPeriodEnd ?? null,
+    cancelAtPeriodEnd: managed?.cancelAtPeriodEnd ?? false,
+    trialEnd: managed?.trialEnd ?? null,
     period: live?.period ?? null,
     notice: canManage && !handedOver && !covered
       ? billingNoticeOf(subscription, now, graceDays)
       : null,
     canManage,
-    subscribed: enabled && hasLiveSubscription(subscription) && !handedOver,
-    hasCustomer: enabled && hasCustomer,
+    subscribed: live !== null && !handedOver,
+    hasCustomer: canManage && hasCustomer,
     ...(canManage && handedOver && ownedRank < 0 && {
       handoverTrialDays: hasCustomer
         ? 0
