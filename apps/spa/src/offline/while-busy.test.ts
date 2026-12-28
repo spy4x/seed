@@ -73,8 +73,8 @@ describe(`a read the server is too busy for`, () => {
     const { layer, asked } = layerAfter([busy(), busy()])
 
     const pull = layer.copy.pull(groupId)
-    await time.tickAsync(1_000)
-    await time.tickAsync(2_000)
+    await time.tickAsync(1_500)
+    await time.tickAsync(3_000)
     await pull
 
     expect(asked.times).toBe(3)
@@ -86,7 +86,7 @@ describe(`a read the server is too busy for`, () => {
     await seed()
 
     const page = offlineNotes(onlineNotes, () => layer).fetchPage(groupId, null)
-    for (const waitMs of [1_000, 2_000, 4_000]) await time.tickAsync(waitMs)
+    for (const waitMs of [1_500, 3_000, 6_000]) await time.tickAsync(waitMs)
 
     expect((await page).notes.map((shown) => shown.id)).toEqual([`n-1`])
   })
@@ -102,7 +102,7 @@ describe(`a read the server is too busy for`, () => {
     }
 
     const page = offlineNotes(online, () => null).fetchPage(groupId, null)
-    await time.tickAsync(1_000)
+    await time.tickAsync(1_500)
 
     expect((await page).notes.map((shown) => shown.id)).toEqual([`n-1`])
   })

@@ -19,7 +19,7 @@ import { databasePrefix, type NoteEntry, type NotePayload, type NotesCache } fro
 import { type NotesCollection, notesCollection } from "./notes-collection.ts"
 import type { TagEntry, TagPayload, TagsCache } from "./tags-cache.ts"
 import { type TagsCollection, tagsCollection } from "./tags-collection.ts"
-import { whileBusy } from "./while-busy.ts"
+import { whileBusy } from "../state/while-busy.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { TagItem } from "../state/tags.ts"
 import type { Message } from "@ui/shell/message.ts"

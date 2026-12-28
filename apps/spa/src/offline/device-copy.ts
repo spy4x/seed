@@ -11,7 +11,7 @@ import type { NoteItem } from "../state/notes.ts"
 import type { TagItem } from "../state/tags.ts"
 import { databasePrefix, type NotesCache } from "./notes-cache.ts"
 import type { TagsCache } from "./tags-cache.ts"
-import { isBusy } from "./while-busy.ts"
+import { isBusy } from "../state/while-busy.ts"
 
 /**
  * The device's copy of each group's notes and tags, kept by the changes pull of

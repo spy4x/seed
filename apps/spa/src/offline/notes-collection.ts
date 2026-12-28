@@ -10,7 +10,7 @@ import { TAGS_COLLECTION } from "./tags-collection.ts"
 import { databasePrefix, type NoteEntry, type NotePayload, type NotesCache } from "./notes-cache.ts"
 import { aggregateCollection, aggregateOps } from "./aggregate-collection.ts"
 import { type DeviceCopy, pullOrKeep } from "./device-copy.ts"
-import { whileBusy } from "./while-busy.ts"
+import { whileBusy } from "../state/while-busy.ts"
 
 /**
  * The notes adapter: everything that is the notes' own about being offline-writable (ADR 003,
