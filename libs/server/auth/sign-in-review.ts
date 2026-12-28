@@ -2,7 +2,7 @@
  * The review of a person's other ways in after a password reset: the time of the reset on their
  * `users` row, the passkeys and linked providers added up to it, and the Telegram chat, which acts
  * as the person too. The reset ends an older chat, so the one listed was linked while the review
- * waited, perhaps from one of those ways in.
+ * waited.
  *
  * A review waits while {@link listReviewedKeys} lists something. The time alone means nothing.
  *
@@ -49,8 +49,8 @@ export async function dropEndedSignInReview(sql: postgres.Sql, userId: number): 
 
 /**
  * The passkeys and linked providers of `userId` added up to the reset and the linked Telegram chat,
- * newest first; none when no review waits. The keys of mailed codes are left out: a code goes to whoever holds the account's
- * proven address, which is what the reset itself asked for.
+ * newest first; none when no review waits. The keys of mailed codes are left out: a code goes to
+ * whoever holds the account's proven address, which is what the reset itself asked for.
  */
 export async function listReviewedKeys(sql: postgres.Sql, userId: number): Promise<ReviewedKey[]> {
   return await sql<ReviewedKey[]>`
