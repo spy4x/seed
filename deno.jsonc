@@ -565,7 +565,7 @@
     "@spy4x/integrations": "jsr:@spy4x/integrations@1.167.0",
     "@spy4x/email": "jsr:@spy4x/email@1.167.0",
     "@spy4x/net": "jsr:@spy4x/net@1.167.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.167.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.165.0",
     // preact-components 20.1.1 imports these as caret ranges (such as ^1.159.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
