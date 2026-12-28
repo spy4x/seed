@@ -119,7 +119,7 @@ function signedInAs(user: SessionUser): void {
 async function open(
   view: VNode,
   path: string,
-  answers: Record<string, () => Response> = {},
+  answers: Record<string, () => Response | Promise<Response>> = {},
 ): Promise<string[]> {
   globalThis.fetch = ((input: string, init?: RequestInit) => {
     const at = new URL(input, `http://app.localhost`).pathname
@@ -372,6 +372,51 @@ describe(`signing in on the way to an app's approval`, () => {
       root.remove()
     }
   })
+})
+
+describe(`requesting another code after expiry`, () => {
+  const flows = [
+    [`/sign-in/code`, SignInCodeView, `code`, `code`, appEn["SignInCodeScreen.sendFailed"]],
+    [
+      `/forgot-password`,
+      ForgotPasswordView,
+      `password/reset`,
+      `password/forgot`,
+      appEn["PasswordResetScreen.forgotFailed"],
+    ],
+  ] as const
+  for (const [path, View, waitingAt, sendTo, message] of flows) {
+    it(`${path} focuses each resend failure and clears it as the retry starts`, async () => {
+      let request = Promise.withResolvers<Response>()
+      await open(<View />, path, {
+        [`GET /api/auth/${waitingAt}`]: waiting(`ada@example.com`),
+        [`POST /api/auth/${waitingAt}/verify`]: () => Response.json({}, { status: 410 }),
+        [`POST /api/auth/${sendTo}`]: () => request.promise,
+      })
+      const field = `[data-e2e=mailed-code-step-code]`
+      const resend = `[data-e2e=code-dead-new]`
+      await type(field, `Ab3_-x9Z`)
+      expect(document.activeElement).toBe(find(resend))
+      expect(root.querySelectorAll(`[role=alert]`).length).toBe(0)
+      await press(resend)
+      for (let attempt = 0; attempt < 2; attempt++) {
+        request.resolve(Response.json({}, { status: 503 }))
+        await act(settle)
+        const alert = find(`[role=alert]`)
+        expect(alert.textContent).toContain(message)
+        expect(document.activeElement).toBe(alert)
+
+        request = Promise.withResolvers<Response>()
+        await press(resend)
+        expect(root.querySelectorAll(`[role=alert]`).length).toBe(0)
+        expect(find(resend).getAttribute(`aria-busy`)).toBe(`true`)
+      }
+      request.resolve(Response.json({ ok: true }))
+      await act(settle)
+      expect(document.activeElement).toBe(find(field))
+      expect(root.textContent).not.toContain(message)
+    })
+  }
 })
 
 describe(`signing up by code from an invitation link`, () => {

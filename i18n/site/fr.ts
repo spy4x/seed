@@ -126,7 +126,8 @@ export default {
     "Pour savoir quand {site} évolue, suivez ses versions sur GitHub. Ou découvrez ce qu’il fait aujourd’hui.",
   "NewsletterOff.releases": "Versions sur GitHub",
   "CtaBand.title": "Voyez-le fonctionner en une minute",
-  "CtaBand.lead":
+  "CtaBand.lead": "Faites-en le tour et voyez si cela vous convient.",
+  "CtaBand.seedLead":
     "La démo, c’est l’application que vous obtenez dès le premier jour. Ouvrez-la sans inscription : votre compte invité démarre avec des données d’exemple.",
   "CtaBand.signUp": "Créer un compte",
   "Architecture.webApp": "Application web",

@@ -130,6 +130,10 @@ export function NoteEditorView(
     }
   }, [lostAccess])
 
+  // Each note has an editor of its own, so an unmounted one is a page the person has left.
+  const left = useRef(false)
+  useEffect(() => () => void (left.current = true), [])
+
   const creating = noteId === null
   const editing = store.editing.value
   const missing = store.missing.value
@@ -257,6 +261,9 @@ export function NoteEditorView(
           updatedBy: personName(t, saved.updatedByUserId, youId, members),
         }}
         attachments={attachments && {
+          loading: attachments.loading.value,
+          listError: attachments.error.value ? t.t(`AttachmentMessages.load`) : undefined,
+          onRetryList: attachments.flush,
           items: attachments.rows.value.map((row) => ({
             ...row,
             error: messageText(t, row.error) ?? undefined,
@@ -296,12 +303,13 @@ export function NoteEditorView(
           if (creating) {
             const note = await store.create()
             if (!note) return
-            void noteAttachmentsStore.created(note.id)
+            if (!left.current) void noteAttachmentsStore.created(note.id)
             toasts.success({
               title: t.t(`NoteEditorView.createdTitle`),
               body: t.t(`NoteEditorView.created`, { title: isolate(note.title) }),
               dataE2E: "note-created",
             })
+            if (left.current) return
             if (
               selectionStore.groupId.peek() === groupId ||
               (filesOn() && noteAttachmentsStore.unsent.peek())
@@ -317,6 +325,7 @@ export function NoteEditorView(
               dataE2E: "note-saved",
             })
           } else return
+          if (left.current) return
           const toList = () => navigate(NOTE_PATHS.list)
           if (filesOn() && noteAttachmentsStore.unsent.peek()) leaveGuard.navigate(toList)
           else toList()

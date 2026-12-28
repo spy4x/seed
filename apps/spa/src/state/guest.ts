@@ -6,17 +6,18 @@ import {
   isGuest,
   type User,
 } from "@domain/identity"
+import type { GuestBannerTask } from "@ui/auth/guest-screens.tsx"
 import type { Message } from "@ui/shell/message.ts"
 import { apiFetch } from "./api.ts"
 import { bootstrapSession } from "./auth.ts"
-import { sessionState, signOutChosen } from "./session.ts"
+import { clearSession, sessionState, signOutChosen } from "./session.ts"
 import { addDays, isoDateInTz, resolveWallClock } from "@spy4x/time/tz"
 
 /**
- * Guest accounts in the SPA: starting one from `/try`, the choice after a sign-in method
- * turned out to be another account's, deleting a guest account, and the banner's "hide" on this
- * browser. Keeping an account goes through the sign-up and sign-in method paths, which the API
- * ties to the guest's session.
+ * Guest accounts in the SPA: starting one from `/try`, the choice after a sign-in method turned out
+ * to be another account's, deleting a guest account, and what the banner remembers on this browser:
+ * its "hide" and its task. Keeping an account goes through the sign-up and sign-in method paths,
+ * which the API ties to the guest's session.
  */
 
 /** Whether the signed-in person is a guest who has not kept the account. */
@@ -119,7 +120,7 @@ export async function deleteGuestAccount(
   }
   if (!result.ok) return { ok: false, error: { error: result.error } }
   signOutChosen.value = true
-  sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false }
+  clearSession()
   return { ok: true }
 }
 
@@ -141,6 +142,51 @@ export function hideGuestBanner(userId: number, storage = safeStorage()): void {
   } catch (_blocked) {
     // The banner stays hidden until the page closes; the caller keeps that in its own state.
   }
+}
+
+const TASK_KEY = "guest:task-done:"
+
+/** Whether user `userId` opened the banner's task in this browser. Blocked storage: never. */
+export function isGuestTaskDone(userId: number, storage = safeStorage()): boolean {
+  try {
+    return storage?.getItem(`${TASK_KEY}${userId}`) === "1"
+  } catch (_blocked) {
+    return false
+  }
+}
+
+/** Remembers that user `userId` opened the banner's task. */
+export function markGuestTaskDone(userId: number, storage = safeStorage()): void {
+  try {
+    storage?.setItem(`${TASK_KEY}${userId}`, "1")
+  } catch (_blocked) {
+    // The line then shows again after the person leaves the task's page.
+  }
+}
+
+/** What a product asks a demo guest to try; `guest-task.ts` holds the product's own. */
+export interface GuestTask {
+  /** Whether `path` is the task's own page. */
+  isPage(path: string): boolean
+  /** The banner's line, or `null` while what it needs is not loaded. Reads signals only. */
+  read(): GuestBannerTask | null
+}
+
+/**
+ * The banner's task for user `userId` on `path`: none on the task's own page, which marks it done,
+ * and none after that.
+ */
+export function guestBannerTask(
+  task: GuestTask,
+  userId: number,
+  path: string,
+  storage = safeStorage(),
+): GuestBannerTask | null {
+  if (task.isPage(path)) {
+    markGuestTaskDone(userId, storage)
+    return null
+  }
+  return isGuestTaskDone(userId, storage) ? null : task.read()
 }
 
 function safeStorage(): Storage | undefined {

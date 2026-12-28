@@ -484,6 +484,7 @@ Deno.test(`a supervisor transfers a group only to its own member, queueing its r
 
     // The owner's admin link: an admin of the group may no longer hand out admin access.
     const adminLink = await insertInvitation(sql, groupId, owner, { role: GroupRole.ADMIN })
+    await sql`UPDATE groups SET updated_at = 'epoch' WHERE id = ${groupId}`
     expect(await rows.transferOwnership(supervisor, groupId, editor)).toBe(
       AdminGroupActOutcome.Done,
     )
@@ -507,10 +508,11 @@ Deno.test(`a supervisor transfers a group only to its own member, queueing its r
       [owner]: GroupRole.ADMIN,
       [editor]: GroupRole.OWNER,
     })
-    const [group] = await sql<{ ownerUserId: number }[]>`
-      SELECT owner_user_id FROM groups WHERE id = ${groupId}
+    const [group] = await sql<{ ownerUserId: number; updatedAt: Date }[]>`
+      SELECT owner_user_id, updated_at FROM groups WHERE id = ${groupId}
     `
     expect(group.ownerUserId).toBe(editor)
+    expect(group.updatedAt.getTime()).toBeGreaterThan(0)
     expect(await auditRows(sql, groupId, `group.ownership_transferred`)).toEqual([{
       actorUserId: supervisor.id,
       targetUserId: editor,

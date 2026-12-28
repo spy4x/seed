@@ -113,14 +113,14 @@ export async function saveAndAnnounce(
   return true
 }
 
-/** The open group's plan, once the billing tab has read it; `null` until then. */
+/** The open group's plan, or `null` while billing is missing or belongs to another group. */
 function billingOf(groupId: string) {
   const current = billingStore.current.value
   return current?.groupId === groupId ? current.billing : null
 }
 
 /**
- * The "Transfer ownership" dialog's body, wired to the members store. An account with no password
+ * The transfer dialog reads members and billing for this group. An account with no password
  * confirms with a sign-in a moment ago, read from its sign-in methods; until they are read the
  * password field shows, and the API decides.
  */
@@ -131,6 +131,7 @@ export function GroupTransfer(
   const ours = team.groupId.value === groupId
   const [methods] = useState(() => createSignInMethodsStore())
   useEffect(() => void methods.load(), [])
+  useEffect(() => void billingStore.load(groupId), [groupId])
   const providerProof = withPasskeyProof(
     providerProofOf(
       methods.methods.value,
@@ -146,6 +147,7 @@ export function GroupTransfer(
   return (
     <GroupTransferForm
       groupName={group.name}
+      hasSubscription={billingOf(groupId)?.subscribed}
       role={group.role}
       members={ours ? team.members.value : null}
       draft={team.transferDraft.value}

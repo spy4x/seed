@@ -672,6 +672,8 @@ export default {
   "GroupPicker.sheetHeading": "Grupo",
   "GroupTransfer.explanation":
     "Esa persona pasa a ser propietaria y tú, administrador. Solo el propietario puede eliminar el grupo, gestionar su plan o volver a transferirlo. Antes de eliminar tu cuenta, transfiere todos los grupos que compartes con otras personas.",
+  "GroupTransfer.subscription":
+    "Tu suscripción termina al final del periodo de facturación actual y el nuevo propietario elige un plan.",
   "GroupTransfer.newOwner": "Nuevo propietario",
   "GroupTransfer.typeName": "Escribe «{name}» para confirmar",
   "GroupTransfer.password": "Tu contraseña",
@@ -1199,6 +1201,7 @@ export default {
   "GuestScreens.tryFromSignInDemo": "Tendrás una cuenta nueva con datos de ejemplo para explorar.",
   "GuestScreens.demoWipe": "Demo pública, se borra cada día a las {time}.",
   "GuestScreens.createRealAccount": "Crea tu cuenta real",
+  "GuestScreens.demoTask": "Pruébalo: <task>abre una nota de ejemplo</task>",
   "GuestScreens.banner":
     "Esta cuenta solo existe en este navegador. Si se borran los datos del navegador, se pierde. Añade un método de inicio de sesión para conservarla.",
   "GuestScreens.hide": "Ocultar este mensaje",
@@ -1357,6 +1360,8 @@ export default {
   "NoGroup.title": "Este grupo no existe.",
   "NoGroup.back": "Volver a los grupos",
   "NoteAttachments.title": "Archivos adjuntos",
+  "NoteAttachments.retry": "Reintentar",
+  "NoteAttachments.loading": "Cargando…",
   "NoteAttachments.count": "{count} de {max}",
   "NoteAttachments.attach": "Adjuntar archivos",
   "NoteAttachments.empty": "Suelta aquí imágenes o PDF, o elige archivos.",
@@ -2671,7 +2676,8 @@ export default {
   "Benchmark.stepSave": "Guardar en este dispositivo",
   "Benchmark.stepStartOffline": "Iniciar sin conexión desde la copia guardada",
   "Benchmark.stepFirstNotes": "Mostrar las primeras notas",
-  "Benchmark.stepScroll": "Desplazar la lista",
+  "Benchmark.stepSteadyScroll": "Desplazamiento a 3000 px/s",
+  "Benchmark.stepScroll": "Recorrer toda la lista en 2 s",
   "Benchmark.stepSearch": "Buscar en este dispositivo",
   "Benchmark.stepFilter": "Filtrar la lista",
   "Benchmark.stepMemory": "Memoria usada por la página",
@@ -2680,6 +2686,7 @@ export default {
   "Benchmark.budgetDownload": "Presupuesto: menos de 10 s con 4G",
   "Benchmark.budgetSecond": "Presupuesto: menos de 1 s",
   "Benchmark.budgetScroll": "Presupuesto: menos del 5 % de fotogramas perdidos",
+  "Benchmark.stressTest": "Prueba de estrés · Sin objetivo de rendimiento",
   "Benchmark.budgetFast": "Presupuesto: menos de 100 ms",
   "Benchmark.noBudget": "Sin presupuesto",
   "Benchmark.within": "Dentro del presupuesto",

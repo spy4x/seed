@@ -71,15 +71,21 @@ describe("socket route", () => {
     expect(upgrades).toEqual([7])
   })
 
-  it("answers the upgrade with the subprotocol the page offered, which a browser requires", async () => {
+  it("captures the client before upgrading and answers with the offered user protocol", async () => {
     // No fake upgrade here: the route's own, so the answer is the real handshake's.
+    const clients: (string | undefined)[] = []
     const route = createSocketRoute({
       auth: testSessionGuards(),
       expectedOrigin: WEB_APP_URL,
-      realtime: { attach: () => true },
+      realtime: {
+        attach: (_socket, _auth, client) => {
+          clients.push(client)
+          return true
+        },
+      },
     })
     const app = mountRoute("/ws", route, buildAuthData({ user: { id: 7 } }))
-    const response = await app.request(
+    const request = new Request(
       SOCKET_URL,
       handshake(WEB_APP_URL, {
         "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
@@ -87,6 +93,16 @@ describe("socket route", () => {
         "sec-websocket-protocol": "chat, user.7",
       }),
     )
+    // A synthetic request keeps its peer. Model losing it when the upgrade reads the key.
+    const env: { remoteAddr?: { hostname: string } } = { remoteAddr: { hostname: "192.0.2.7" } }
+    const get = request.headers.get.bind(request.headers)
+    request.headers.get = (name) => {
+      if (name.toLowerCase() === "sec-websocket-key") delete env.remoteAddr
+      return get(name)
+    }
+    const response = await app.request(request, undefined, env)
+    expect(env.remoteAddr).toBeUndefined()
+    expect(clients).toEqual(["192.0.2.7"])
     expect([response.status, response.headers.get("sec-websocket-protocol")]).toEqual([
       101,
       "user.7",

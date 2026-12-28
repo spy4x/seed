@@ -645,6 +645,8 @@ export default {
   "GroupPicker.sheetHeading": "Gruppe",
   "GroupTransfer.explanation":
     "Die Person wird Inhaber, und du wirst Admin. Nur der Inhaber kann die Gruppe löschen, ihren Tarif verwalten oder sie weiter übertragen. Bevor du dein Konto löschen kannst, musst du jede Gruppe übertragen, die du mit anderen teilst.",
+  "GroupTransfer.subscription":
+    "Dein Abo endet am Ende des aktuellen Abrechnungszeitraums, und der neue Inhaber wählt einen Tarif.",
   "GroupTransfer.newOwner": "Neuer Inhaber",
   "GroupTransfer.typeName": "Gib „{name}“ zur Bestätigung ein",
   "GroupTransfer.password": "Dein Passwort",
@@ -1161,6 +1163,7 @@ export default {
     "Du bekommst ein neues Konto mit Beispieldaten zum Ausprobieren.",
   "GuestScreens.demoWipe": "Öffentliche Demo, wird täglich um {time} gelöscht.",
   "GuestScreens.createRealAccount": "Echtes Konto erstellen",
+  "GuestScreens.demoTask": "Zum Testen: <task>Beispielnotiz öffnen</task>",
   "GuestScreens.banner":
     "Dieses Konto gibt es nur in diesem Browser. Werden die Browserdaten gelöscht, ist es weg. Füge eine Anmeldemethode hinzu, um es zu behalten.",
   "GuestScreens.hide": "Diese Meldung ausblenden",
@@ -1318,6 +1321,8 @@ export default {
   "NoGroup.title": "Diese Gruppe gibt es nicht.",
   "NoGroup.back": "Zurück zu den Gruppen",
   "NoteAttachments.title": "Dateien",
+  "NoteAttachments.retry": "Erneut versuchen",
+  "NoteAttachments.loading": "Wird geladen …",
   "NoteAttachments.count": "{count} von {max}",
   "NoteAttachments.attach": "Dateien anhängen",
   "NoteAttachments.empty": "Zieh Bilder oder PDFs hierher oder wähle Dateien aus.",
@@ -2614,7 +2619,8 @@ export default {
   "Benchmark.stepSave": "Auf diesem Gerät speichern",
   "Benchmark.stepStartOffline": "Offline aus der gespeicherten Kopie starten",
   "Benchmark.stepFirstNotes": "Erste Notizen anzeigen",
-  "Benchmark.stepScroll": "Liste scrollen",
+  "Benchmark.stepSteadyScroll": "Mit 3.000 px/s scrollen",
+  "Benchmark.stepScroll": "In 2 s durch die gesamte Liste scrollen",
   "Benchmark.stepSearch": "Auf diesem Gerät suchen",
   "Benchmark.stepFilter": "Liste filtern",
   "Benchmark.stepMemory": "Speicher der Seite",
@@ -2623,6 +2629,7 @@ export default {
   "Benchmark.budgetDownload": "Budget: unter 10 s über 4G",
   "Benchmark.budgetSecond": "Budget: unter 1 s",
   "Benchmark.budgetScroll": "Budget: unter 5 % verlorene Frames",
+  "Benchmark.stressTest": "Stresstest · Kein Budget",
   "Benchmark.budgetFast": "Budget: unter 100 ms",
   "Benchmark.noBudget": "Kein Budget",
   "Benchmark.within": "Im Budget",

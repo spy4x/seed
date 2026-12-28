@@ -306,10 +306,10 @@ function Frame() {
   const homeLoad = useRef(path === SCREEN_PATHS.home)
   const leftHome = useRef(false)
   if (homeLoad.current && path !== SCREEN_PATHS.home) leftHome.current = true
-  // The announcer stays first in the fragment, so a swap of the frame keeps it mounted.
+  // Keep the announcer after the frame so a section can focus its heading before the
+  // announcer checks where focus landed. It stays mounted when the frame changes.
   return (
     <>
-      <RouteAnnouncer key={leftHome.current ? `after-home` : `load`} path={path} />
       {session.user && !session.isMfaRequired
         ? (
           <AppShell user={session.user} wsStatus={connectionDisplay(session)}>
@@ -323,6 +323,7 @@ function Frame() {
             <Routes visitor />
           </PublicFrame>
         )}
+      <RouteAnnouncer key={leftHome.current ? `after-home` : `load`} path={path} />
     </>
   )
 }

@@ -85,7 +85,7 @@ export enum PlanSubject {
   Group = 1,
   /**
    * A person pays, and the plan is theirs, not a group's: only the personal checkout sells it
-   * (`personal.ts`), and every group path ignores it, so a group never gets it.
+   * (`personal.ts`). It can raise allowances for groups they own.
    */
   User = 2,
 }
@@ -130,7 +130,26 @@ export interface Plan {
    * checkout button. Leave it out unless the product honours it: the page then promises nothing.
    */
   refundDays?: number
+  /**
+   * A cheaper rate for the first {@link FoundingRate.places} paying groups. Only Pro, a plan a
+   * group pays for, can have one. To stop selling it, lower `places`, to 0 if need be, and keep
+   * the object for as long as anyone pays the rate: without it their price maps to no plan.
+   */
+  founding?: FoundingRate
 }
+
+/** A limited founding rate: see {@link Plan.founding}. */
+export interface FoundingRate {
+  /** How many groups may have the rate. A group that left does not give its place back. */
+  places: number
+  /** The monthly price, below the plan's own and per member when the plan is. */
+  amount: number
+  /** The yearly price; `null` exactly when the plan has no yearly price. */
+  yearlyAmount: number | null
+}
+
+/** The provider offer under which a founding price is listed, sold and reported. */
+export const FOUNDING_OFFER = "founding"
 
 /** Every plan, free first. The paid ones are the ones a checkout may name. */
 export const PLANS: readonly Plan[] = [
@@ -218,30 +237,55 @@ export function periodsOf(plan: Plan): BillingPeriod[] {
 }
 
 /** What the plan costs for one period (per member for a per-member plan), or `null` when not sold. */
-export function priceOf(plan: Plan, period: BillingPeriod): number | null {
-  return period === BillingPeriod.Monthly ? plan.amount : plan.yearlyAmount
+export function priceOf(plan: Plan, period: BillingPeriod, founding = false): number | null {
+  const rate = (founding ? plan.founding : undefined) ?? plan
+  return period === BillingPeriod.Monthly ? rate.amount : rate.yearlyAmount
 }
 
 /**
  * What paying yearly saves over twelve monthly payments, in the currency's smallest unit; `0` when
  * the plan has no yearly price or the yearly price saves nothing.
  */
-export function yearlySavingOf(plan: Plan): number {
-  return plan.yearlyAmount === null ? 0 : Math.max(0, plan.amount * 12 - plan.yearlyAmount)
+export function yearlySavingOf(plan: Plan, founding = false): number {
+  const rate = (founding ? plan.founding : undefined) ?? plan
+  return rate.yearlyAmount === null ? 0 : Math.max(0, rate.amount * 12 - rate.yearlyAmount)
+}
+
+/** A missing or personal group plan falls back to Free. Only a personal plan can add to it. */
+function allowancePlans(planId: string, plans: readonly Plan[], ownerPlanId?: string | null) {
+  const group = findPlan(planId, plans)
+  const owner = ownerPlanId == null ? null : findPlan(ownerPlanId, plans)
+  return {
+    group: isGroupPlan(group) ? group : plans[0],
+    owner: isUserPlan(owner) ? owner : null,
+  }
 }
 
 /**
- * What a group may do: its plan's entitlements, or {@link UNLIMITED} while billing is off, since
- * nobody could pay to lift a cap. An id no plan has gets the free plan's. `plans` is the catalog,
- * {@link PLANS} unless a test passes its own.
+ * Pass the owner's live personal plan to include features from either plan and the higher
+ * cap for each count. With billing off nobody could pay to lift a cap, so all are lifted.
  */
 export function entitlementsOf(
   planId: string,
   billingEnabled: boolean,
   plans: readonly Plan[] = PLANS,
+  ownerPlanId?: string | null,
 ): Entitlements {
   if (!billingEnabled) return UNLIMITED
-  return (plans.find((plan) => plan.id === planId) ?? plans[0]).entitlements
+  const { group, owner } = allowancePlans(planId, plans, ownerPlanId)
+  if (!owner) return group.entitlements
+
+  const features = { ...group.entitlements.features }
+  const limits = { ...group.entitlements.limits }
+  for (const key of Object.keys(features) as FeatureKey[]) {
+    features[key] ||= owner.entitlements.features[key]
+  }
+  for (const key of Object.keys(limits) as LimitKey[]) {
+    const a = limits[key]
+    const b = owner.entitlements.limits[key]
+    limits[key] = a === null || b === null ? null : Math.max(a, b)
+  }
+  return { features, limits }
 }
 
 /**
@@ -275,17 +319,20 @@ export function importLimitsOf(
   return { ...UNLIMITED.limits, maxAttachments, storageBytes }
 }
 
-/**
- * The file rules of a group's plan. With billing off every group has the free plan's: unlike the
- * caps of {@link entitlementsOf}, they are never lifted. `plans` is the catalog, {@link PLANS}
- * unless a test passes its own.
- */
+/** Take the higher of each file rule across both plans. With billing off Free's rules still hold. */
 export function attachmentRulesOf(
   planId: string,
   billingEnabled: boolean,
   plans: readonly Plan[] = PLANS,
+  ownerPlanId?: string | null,
 ): AttachmentRules {
-  return ((billingEnabled ? findPlan(planId, plans) : null) ?? plans[0]).attachments
+  if (!billingEnabled) return plans[0].attachments
+  const { group, owner } = allowancePlans(planId, plans, ownerPlanId)
+  if (!owner) return group.attachments
+  return {
+    maxFileBytes: Math.max(group.attachments.maxFileBytes, owner.attachments.maxFileBytes),
+    maxPerRecord: Math.max(group.attachments.maxPerRecord, owner.attachments.maxPerRecord),
+  }
 }
 
 /**

@@ -165,7 +165,7 @@ since that is Grafana's built-in password.
 | `APP_RUNTIME`                            | The runtime of the API, the worker, the migration and the website: `deno` (the default), `node` or `bun`. | `deno`            | [The three apps](apps.md#runtime)         |
 | `API_CPU_LIMIT`, `API_MEM_LIMIT`         | The API's CPU and memory limit.                                                                   | `1`, `512M`      | [Capacity](capacity.md)                   |
 | `API_PORT`                               | The port the API listens on inside its container.                                                 | `8000`           |                                           |
-| `WORKER_CPU_LIMIT`, `WORKER_MEM_LIMIT`   | The worker's CPU and memory limit.                                                                | `0.5`, `256M`    |                                           |
+| `WORKER_CPU_LIMIT`, `WORKER_MEM_LIMIT`   | The worker's CPU and memory limit. The memory must cover the worker and one picture being decoded. | `0.5`, `1G`      | [Memory](file-uploads.md#memory)          |
 | `MIGRATE_CPU_LIMIT`, `MIGRATE_MEM_LIMIT` | The one-shot migration's CPU and memory limit.                                                    | `0.5`, `256M`    |                                           |
 | `MPA_CPU_LIMIT`, `MPA_MEM_LIMIT`         | The website's CPU and memory limit, with the `mpa` profile.                                       | `1`, `512M`      |                                           |
 | `ADMIN_CPU_LIMIT`, `ADMIN_MEM_LIMIT`     | The admin app's CPU and memory limit, with the `admin` profile.                                   | `0.5`, `128M`    |                                           |
@@ -219,6 +219,8 @@ The worker sends the mail, such as sign-in and password reset codes.
 | `STRIPE_WEBHOOK_SECRET`       | The webhook's signing secret.                                                                                  | empty   | [Billing](billing.md) |
 | `STRIPE_PRICE_PRO`            | The Pro plan's price id.                                                                                       | empty   | [Billing](billing.md) |
 | `STRIPE_PRICE_PRO_YEARLY`     | The Pro plan's yearly price id. Required when Pro has a yearly price, refused when it has none.               | empty   | [Billing](billing.md) |
+| `STRIPE_PRICE_PRO_FOUNDING`   | Pro's founding monthly price id. Required when Pro has `founding`, refused when it has none.                  | empty   | [Billing](billing.md) |
+| `STRIPE_PRICE_PRO_FOUNDING_YEARLY` | Pro's founding yearly price id. Required when `founding` has a yearly amount, else refused.                   | empty   | [Billing](billing.md) |
 | `BILLING_GRACE_DAYS`          | Days a group whose payment failed keeps its plan, 0 to 90. Empty: 7.                                           | empty   | [Billing](billing.md) |
 | `BILLING_TRIAL_REQUIRES_CARD` | Whether a trial asks for a card. Empty: `true`. With `false`, a trial that ends without one goes back to Free. | empty   | [Billing](billing.md) |
 | `BILLING_PROMOTION_CODES` | Whether checkout takes a promotion code made in Stripe. Empty: `false`. | empty | [Billing](billing.md#promotion-codes) |
