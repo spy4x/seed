@@ -30,6 +30,7 @@ const NAMES = [
   "cancelAnimationFrame",
   "HTMLElement",
   "Element",
+  "MutationObserver",
   "innerWidth",
   "innerHeight",
 ] as const
@@ -63,6 +64,7 @@ let root: HTMLElement | null = null
 
 afterEach(async () => {
   if (root) await act(() => render(null, root!))
+  Reflect.deleteProperty(document, "elementsFromPoint")
   root?.remove()
   root = null
 })
@@ -339,9 +341,10 @@ describe("first-steps tour", () => {
     bottom.innerHTML =
       `<button data-e2e="account-menu-button" aria-label="Account: ada@example.com">A</button>`
     window.document.body.appendChild(bottom)
-    // happy-dom lays nothing out; the tour names only a target that has a box.
+    // happy-dom has no layout or hit testing. Give the tour an exposed target.
     const account = bottom.firstElementChild as unknown as HTMLElement
-    account.getBoundingClientRect = () => ({ width: 48, height: 48 }) as DOMRect
+    account.getBoundingClientRect = () => new window.DOMRect(0, 0, 48, 48)
+    document.elementsFromPoint = () => [account]
     try {
       await mount({ tourOpen: true, tourIndex: TOUR_STEPS.length - 1 })
       expect(control("Go to Account").textContent).not.toContain("@")
@@ -366,8 +369,8 @@ describe("first-steps tour", () => {
         `<button data-e2e="account-menu-button" aria-label="Account: ada@example.com">A</button></div>`
       window.document.body.appendChild(shell as never)
       const target = shell.querySelector<HTMLElement>(TOUR_STEPS[index].target as string)!
-      // happy-dom lays nothing out; the tour names only a target that has a box.
-      target.getBoundingClientRect = () => ({ width: 48, height: 48 }) as DOMRect
+      target.getBoundingClientRect = () => new window.DOMRect(0, 0, 48, 48)
+      document.elementsFromPoint = () => [target]
       let clicks = 0
       target.addEventListener("click", (event) => {
         clicks++
