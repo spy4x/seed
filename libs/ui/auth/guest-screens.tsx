@@ -315,8 +315,9 @@ export function GuestBanner(
         )}
         {wipeAt && task && (
           <>
-            {" "}
-            <span class="max-sm:block sm:ms-2 sm:inline-block">
+            {/* A wider space than a word space, and like it gone where the line breaks. */}
+            <span class="[word-spacing:0.5em]">{" "}</span>
+            <span class="max-sm:block sm:inline-block">
               <Rich
                 parts={t.parts(task.message)}
                 tags={{
