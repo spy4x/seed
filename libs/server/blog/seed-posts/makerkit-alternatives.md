@@ -81,8 +81,9 @@ The admin app has a host of its own. There you find a person, refund a payment a
 log which operator did it.
 
 I didn't find two of Seed's features on Makerkit's home page. The app opens without a connection and
-sends your changes later. Server monitoring and backups are in the Compose file, and the backups
-start once you give them a place to write to.
+sends your changes later. Server monitoring and backups are in the Compose file. The backups are off
+until you [give them a bucket and its key](https://github.com/spy4x/seed/blob/main/docs/backups.md),
+so do that before your first customer.
 
 The MIT licence also saves you the reading above. Publish your product as open source or build ten
 products for ten customers, and nobody has to buy a second licence.
@@ -98,16 +99,16 @@ panel. Its last commit was a year old when I looked, so plan on updating the pac
 
 ## What does the hosting cost on top?
 
-Makerkit's checklist recommends Vercel, and its main kit runs on Supabase. You pay for both every
-month, and Vercel charges for each developer. Seed runs on one server you rent. Pick a server and a
-team size:
+Makerkit's checklist recommends Vercel, and its main kit runs on Supabase. Both have a free plan; I
+compare their Pro plans, and Vercel charges for each developer. Seed runs on one server you rent.
+Pick a server and a team size:
 
 <HostingCost server="cx23" developers={1} />
 
 For one developer, Seed on the smallest server costs €12.48 a month, against $45 for Vercel Pro
 with Supabase Pro. The server prices are Hetzner's from 3 November 2026.
 
-The managed pair does more for that money: it patches, scales and backs itself up. On your own
+The managed pair does more for that money: it patches itself and makes the backups. On your own
 server somebody has to do the patching, and that somebody is you.
 
 [How I deploy Seed to one Hetzner server](/blog/deploy-saas-to-one-hetzner-server) shows the whole
@@ -132,11 +133,12 @@ I would pay for it in these cases:
 ## How do I try Seed before I decide?
 
 Open the [live demo](https://app.seedsaas.com): one click gives you a guest account with sample
-data. Do what your customer will do on the first day: create a team, invite someone, open billing.
-The demo is wiped every night, so you can't break anything I'd miss. The code is in
+data. Do what your customer will do on the first day: create a team, write a note, open billing.
+Inviting someone takes an account with an e-mail address, so a guest can't do it. The demo is wiped
+every night, so you can't break anything I'd miss. The code is in
 [the repository](https://github.com/spy4x/seed).
 
-Then clone Makerkit Lite and give it the same hour. If neither one fits,
+Then clone Makerkit Lite and spend an hour with it. If neither one fits,
 [Supastarter alternatives](/blog/supastarter-alternatives) has more to pick from.
 
 [sl]: https://supastarter.dev/legal/license

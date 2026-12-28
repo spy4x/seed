@@ -77,15 +77,15 @@ Der [große Vergleich](/de/compare) stellt mehr Starter Funktion für Funktion n
 
 ## DSGVO: Wo liegen die Daten Ihrer Kunden?
 
-Jeder externe Dienst mit personenbezogenen Daten ist ein Auftragsverarbeiter mehr. Makerkits
-empfohlener Weg führt über Vercel und Supabase, also sind es schon zwei, bevor Mailversand und
-Fehlerüberwachung dazukommen. Mit den Anleitungen für Docker oder VPS geht es auch auf einem eigenen
-Server.
+Jeder externe Dienst, der personenbezogene Daten in Ihrem Auftrag verarbeitet, ist ein
+Auftragsverarbeiter mehr. Makerkits empfohlener Weg führt über Vercel und Supabase, also sind es
+schon zwei, bevor Mailversand und Fehlerüberwachung dazukommen. Mit den Anleitungen für Docker oder
+VPS geht es auch auf einem eigenen Server.
 
 Seed läuft komplett auf einem Server, den Sie selbst mieten, zum Beispiel in Deutschland. Datenbank,
 Dateispeicher, Monitoring und Hintergrundjobs liegen alle dort. Dazu kommt nur, was Sie einschalten,
 etwa Stripe und ein Mail-Anbieter. DSGVO-konform wird Ihr Produkt davon nicht von selbst, aber die
-Liste der Auftragsverarbeiter bleibt kurz.
+Liste der externen Dienste bleibt kurz.
 
 ## Welche kostenlose Alternative hat, was Makerkit Lite fehlt?
 
@@ -99,7 +99,9 @@ im Audit-Log, wer aus Ihrem Team es war.
 
 Zwei Dinge aus Seed habe ich auf Makerkits Startseite nicht gefunden. Die App öffnet sich ohne
 Verbindung und schickt Ihre Änderungen später ab. Monitoring und Backups stehen in der
-Compose-Datei, und die Backups laufen, sobald Sie ihnen einen Speicherort geben.
+Compose-Datei. Die Backups sind aus, bis Sie ihnen
+[einen Bucket und dessen Schlüssel geben](https://github.com/spy4x/seed/blob/main/docs/backups.md).
+Erledigen Sie das vor dem ersten Kunden.
 
 Die MIT-Lizenz erspart Ihnen außerdem die Lektüre von oben. Veröffentlichen Sie Ihr Produkt als Open
 Source oder bauen Sie zehn Produkte für zehn Auftraggeber, eine zweite Lizenz braucht niemand.
@@ -109,23 +111,23 @@ Nun die Schwächen. Seed ist jung, und ich pflege es allein. Die Apps für
 [iOS](https://github.com/spy4x/seed/blob/main/docs/ios.md) zeigen die Web-App in einer Hülle, und
 die Desktop-App ist [noch nicht gebaut](https://github.com/spy4x/seed/issues/203).
 
-Der Next.js SaaS Starter ist die kleinere Wahl. Er hat Teams mit Owner und Member, Stripe Checkout
-und das Customer Portal. Angemeldet wird sich mit E-Mail und Passwort, ein Admin-Panel nennt das
-README nicht. Der letzte Commit war ein Jahr alt, als ich nachsah. Die Pakete aktualisieren Sie also
+Der Next.js SaaS Starter kann weniger. Er hat Teams mit Owner und Member, Stripe Checkout und das
+Customer Portal. Angemeldet wird sich mit E-Mail und Passwort, ein Admin-Panel nennt das README
+nicht. Der letzte Commit war ein Jahr alt, als ich nachsah. Die Pakete aktualisieren Sie also
 selbst.
 
 ## Was kostet das Hosting zusätzlich?
 
-Makerkits Checkliste empfiehlt Vercel, und das wichtigste Kit läuft auf Supabase. Beides zahlen Sie
-jeden Monat, Vercel für jeden Entwickler. Seed läuft auf einem einzigen gemieteten Server. Wählen
-Sie Server und Teamgröße:
+Makerkits Checkliste empfiehlt Vercel, und das wichtigste Kit läuft auf Supabase. Beide haben einen
+kostenlosen Tarif. Ich vergleiche die Pro-Tarife, und Vercel rechnet pro Entwickler ab. Seed läuft
+auf einem einzigen gemieteten Server. Wählen Sie Server und Teamgröße:
 
 <HostingCost server="cx23" developers={1} />
 
 Mit einem Entwickler kostet Seed auf dem kleinsten Server 12,48 € im Monat, Vercel Pro mit Supabase
 Pro 45 $. Die Serverpreise sind die von Hetzner am 3. November 2026.
 
-Das teurere Paar nimmt Ihnen dafür Arbeit ab: Es aktualisiert, skaliert und sichert sich selbst. Auf
+Das teurere Paar nimmt Ihnen dafür Arbeit ab: Es aktualisiert sich selbst und macht die Backups. Auf
 dem eigenen Server muss jemand die Updates einspielen, und dieser Jemand sind Sie.
 
 Wie Seed auf einen Server kommt, zeigt die [Anleitung zum Deployment](/de/docs/deploy). Auch
@@ -151,11 +153,12 @@ In diesen Fällen würde ich zahlen:
 ## Wie probiere ich Seed aus, bevor ich mich entscheide?
 
 Öffnen Sie die [Live-Demo](https://app.seedsaas.com): Ein Klick genügt, und Sie haben ein Gastkonto
-mit Beispieldaten. Machen Sie, was Ihr Kunde am ersten Tag macht: ein Team anlegen, jemanden
-einladen, die Abrechnung öffnen. Die Demo wird jede Nacht geleert, kaputt machen können Sie dort
-also nichts, was mir fehlen würde. Der Code liegt im [Repository](https://github.com/spy4x/seed).
+mit Beispieldaten. Machen Sie, was Ihr Kunde am ersten Tag macht: ein Team anlegen, eine Notiz
+schreiben, die Abrechnung öffnen. Zum Einladen brauchen Sie ein Konto mit E-Mail-Adresse, als Gast
+geht das nicht. Die Demo wird jede Nacht geleert, kaputt machen können Sie dort also nichts, was mir
+fehlen würde. Der Code liegt im [Repository](https://github.com/spy4x/seed).
 
-Danach klonen Sie Makerkit Lite und geben ihm dieselbe Stunde. Passt keines von beiden, finden Sie
-weitere Kandidaten unter [Supastarter-Alternativen](/de/blog/supastarter-alternative).
+Danach klonen Sie Makerkit Lite und nehmen sich eine Stunde dafür. Passt keines von beiden, finden
+Sie weitere Kandidaten unter [Supastarter-Alternativen](/de/blog/supastarter-alternative).
 
 [sl]: https://supastarter.dev/legal/license

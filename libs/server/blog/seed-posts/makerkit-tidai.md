@@ -58,7 +58,7 @@ newsletter: false
 
 ## 在中国开发，收款怎么办？
 
-[Stripe 的国家和地区列表](https://stripe.com/global)里有香港，没有中国大陆，而 Seed 只通过 Stripe 收款。所以用 Seed 收钱，需要一家在列表所含地区注册的公司。
+[Stripe 的国家和地区列表](https://stripe.com/global)里有香港，没有中国大陆，而 Seed 只通过 Stripe 收款。所以用 Seed 收钱，需要一个在列表所含地区开通的 Stripe 账户。
 
 Makerkit 还支持 Polar，它以 [merchant of record](https://polar.sh/)（记录商家）的身份替你销售。它收不收你所在地区的卖家，买模板之前先问清楚。语言方面不用操心，Seed 从应用到邮件都有简体中文。
 
@@ -68,7 +68,7 @@ Makerkit 还支持 Polar，它以 [merchant of record](https://polar.sh/)（记�
 
 管理后台有自己的地址。你在那里找到某个人，给他退款，审计日志会记下是你团队里谁操作的。
 
-Seed 有两样东西，我在 Makerkit 首页上没找到。应用断网也能打开，改动稍后再发送。服务器监控和备份都写在 Compose 文件里，给备份指定一个存放位置，它就开始跑。
+Seed 有两样东西，我在 Makerkit 首页上没找到。应用断网也能打开，改动稍后再发送。服务器监控和备份都写在 Compose 文件里。备份默认是关的，要[配好存储桶和它的密钥](https://github.com/spy4x/seed/blob/main/docs/backups.md)才会跑，请在第一个客户到来之前弄好。
 
 MIT 许可证还省去了上面那番细读。把产品开源，或者给十个客户做十个产品，谁都不用再买第二份许可证。
 
@@ -78,13 +78,13 @@ Next.js SaaS Starter 更小巧。它有 Owner 和 Member 组成的团队、Strip
 
 ## 托管还要另花多少？
 
-Makerkit 的检查清单推荐 Vercel，主力版本跑在 Supabase 上。两边每月都要付钱，Vercel 还按开发者人数收。Seed 只要一台租来的服务器。选一下服务器和团队人数：
+Makerkit 的检查清单推荐 Vercel，主力版本跑在 Supabase 上。两边都有免费套餐，这里比的是 Pro 套餐，Vercel 按开发者人数收。Seed 只要一台租来的服务器。选一下服务器和团队人数：
 
 <HostingCost server="cx23" developers={1} />
 
-一位开发者时，Seed 用最小的服务器每月 12.48 欧元，Vercel Pro 加 Supabase Pro 是 45 美元。服务器价格取自 2026 年 11 月 3 日的 Hetzner。
+只有一位开发者时，Seed 用最小的服务器每月花 12.48 欧元，Vercel Pro 加 Supabase Pro 要 45 美元。服务器价格取自 2026 年 11 月 3 日的 Hetzner。
 
-贵的那一对会自己更新、扩容和备份。自己的服务器总得有人装更新，这个人就是你。
+贵的那一对会自己更新和备份。自己的服务器总得有人装更新，这个人就是你。
 
 怎么把 Seed 放上服务器，看[部署指南](/zh-CN/docs/deploy)。Makerkit 也能放在自己的服务器上，按它的清单，要多做些配置。
 
@@ -102,7 +102,7 @@ Makerkit 的检查清单推荐 Vercel，主力版本跑在 Supabase 上。两边
 
 ## 做决定前，怎么先试试 Seed？
 
-打开[在线演示](https://app.seedsaas.com)，点一下就有一个带示例数据的访客账号。做一遍你的客户第一天会做的事：建团队，邀请一个人，打开计费页面。演示每晚清空，随便折腾，弄坏了我也不心疼。代码在[仓库](https://github.com/spy4x/seed)里。
+打开[在线演示](https://app.seedsaas.com)，点一下就有一个带示例数据的访客账号。做一遍你的客户第一天会做的事：建团队，写一条笔记，打开计费页面。邀请别人需要带邮箱的账号，访客做不了。演示每晚清空，随便折腾，弄坏了我也不心疼。代码在[仓库](https://github.com/spy4x/seed)里。
 
 然后把 Makerkit Lite 克隆下来，也给它一个小时。两个都不合适的话，[Supastarter 替代品](/zh-CN/blog/supastarter-tidai)里还有别的选择。
 

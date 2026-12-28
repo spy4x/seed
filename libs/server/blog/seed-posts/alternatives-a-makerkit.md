@@ -93,31 +93,33 @@ paiement, et le journal d'audit dit qui de votre équipe l'a fait.
 
 Je n'ai pas trouvé deux des fonctions de Seed sur la page d'accueil de Makerkit. L'app s'ouvre sans
 connexion et envoie vos modifications plus tard. La surveillance du serveur et les sauvegardes sont
-dans le fichier Compose, et les sauvegardes démarrent dès que vous leur donnez un endroit où écrire.
+dans le fichier Compose. Les sauvegardes sont coupées tant que vous ne leur donnez pas
+[un bucket et sa clé](https://github.com/spy4x/seed/blob/main/docs/backups.md) : faites-le avant
+votre premier client.
 
 Voici les points faibles. Seed est jeune et je suis seul à le maintenir. Les apps
 [Android](https://github.com/spy4x/seed/blob/main/docs/android.md) et
 [iOS](https://github.com/spy4x/seed/blob/main/docs/ios.md) affichent l'app web, et celle de bureau
 [n'existe pas encore](https://github.com/spy4x/seed/issues/203).
 
-Le Next.js SaaS Starter est le petit choix. Il a des équipes avec Owner et Member, Stripe Checkout
-et le Customer Portal. On s'y connecte par e-mail et mot de passe, et son README ne cite aucun
-panneau d'administration. Son dernier commit avait un an quand j'ai regardé : prévoyez de mettre les
-paquets à jour vous-même.
+Le Next.js SaaS Starter en fait moins. Il a des équipes avec Owner et Member, Stripe Checkout et le
+Customer Portal. On s'y connecte par e-mail et mot de passe, et son README ne cite aucun panneau
+d'administration. Son dernier commit avait un an quand j'ai regardé : prévoyez de mettre les paquets
+à jour vous-même.
 
 ## Combien coûte l'hébergement en plus ?
 
-La checklist de Makerkit recommande Vercel, et son kit principal tourne sur Supabase. Vous payez les
-deux chaque mois, et Vercel compte chaque développeur. Seed tourne sur un seul serveur que vous
-louez. Choisissez un serveur et une taille d'équipe :
+La checklist de Makerkit recommande Vercel, et son kit principal tourne sur Supabase. Les deux ont
+une offre gratuite ; je compare ici leurs offres Pro, et Vercel compte chaque développeur. Seed
+tourne sur un seul serveur que vous louez. Choisissez un serveur et une taille d'équipe :
 
 <HostingCost server="cx23" developers={1} />
 
 Pour un développeur, Seed sur le plus petit serveur coûte 12,48 € par mois, contre 45 dollars pour
 Vercel Pro avec Supabase Pro. Les prix du serveur sont ceux de Hetzner au 3 novembre 2026.
 
-Le duo plus cher en fait davantage : il se met à jour, s'adapte à la charge et se sauvegarde tout
-seul. Sur votre serveur, quelqu'un doit installer les mises à jour, et ce quelqu'un, c'est vous.
+Le duo plus cher en fait davantage : il se met à jour et se sauvegarde tout seul. Sur votre serveur,
+quelqu'un doit installer les mises à jour, et ce quelqu'un, c'est vous.
 
 Le [guide de déploiement](/fr/docs/deploy) montre comment installer Seed sur un serveur. Makerkit
 peut aussi vivre sur le vôtre, avec plus de configuration d'après sa checklist.
@@ -142,11 +144,12 @@ Je le paierais dans ces cas :
 ## Comment essayer Seed avant de choisir ?
 
 Ouvrez la [démo en ligne](https://app.seedsaas.com) : un clic vous donne un compte invité avec des
-données d'exemple. Faites ce que votre client fera le premier jour : créer une équipe, inviter
-quelqu'un, ouvrir la facturation. La démo est effacée chaque nuit, vous ne pouvez donc rien y casser
-qui me manquerait. Le code est dans [le dépôt](https://github.com/spy4x/seed).
+données d'exemple. Faites ce que votre client fera le premier jour : créer une équipe, écrire une
+note, ouvrir la facturation. Pour inviter quelqu'un, il faut un compte avec une adresse e-mail ; un
+invité ne peut pas. La démo est effacée chaque nuit, vous ne pouvez donc rien y casser qui me
+manquerait. Le code est dans [le dépôt](https://github.com/spy4x/seed).
 
-Clonez ensuite Makerkit Lite et donnez-lui la même heure. Si aucun des deux ne convient, il y a
-d'autres candidats dans [les alternatives à Supastarter](/fr/blog/alternatives-a-supastarter).
+Clonez ensuite Makerkit Lite et passez-y une heure. Si aucun des deux ne convient, il y a d'autres
+candidats dans [les alternatives à Supastarter](/fr/blog/alternatives-a-supastarter).
 
 [sl]: https://supastarter.dev/legal/license

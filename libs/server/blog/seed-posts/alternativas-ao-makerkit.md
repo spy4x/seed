@@ -84,8 +84,10 @@ O app de administração tem endereço próprio. Ali você acha uma pessoa, devo
 log de auditoria quem da sua equipe fez isso.
 
 Duas coisas do Seed eu não encontrei na página inicial do Makerkit. O app abre sem conexão e envia
-as suas mudanças depois. O monitoramento do servidor e os backups estão no arquivo Compose, e os
-backups começam assim que você indica onde guardar.
+as suas mudanças depois. O monitoramento do servidor e os backups estão no arquivo Compose. Os
+backups ficam desligados até você dar a eles
+[um bucket e a chave dele](https://github.com/spy4x/seed/blob/main/docs/backups.md), então faça isso
+antes do primeiro cliente.
 
 A licença MIT também poupa você da leitura ali de cima. Publique o produto como open source ou faça
 dez produtos para dez clientes, e ninguém precisa comprar uma segunda licença.
@@ -104,16 +106,16 @@ Portal. O login é por e-mail e senha, e o README não cita painel de administra
 
 ## Quanto custa a hospedagem por fora?
 
-A checklist do Makerkit recomenda a Vercel, e o kit principal roda no Supabase. Você paga os dois
-todo mês, e a Vercel cobra por desenvolvedor. O Seed roda em um único servidor alugado. Escolha o
-servidor e o tamanho da equipe:
+A checklist do Makerkit recomenda a Vercel, e o kit principal roda no Supabase. Os dois têm plano
+grátis; aqui comparo os planos Pro, e a Vercel cobra por desenvolvedor. O Seed roda em um único
+servidor alugado. Escolha o servidor e o tamanho da equipe:
 
 <HostingCost server="cx23" developers={1} />
 
 Com um desenvolvedor, o Seed no menor servidor custa € 12,48 por mês, contra US$ 45 da Vercel Pro
 com o Supabase Pro. Os preços do servidor são os da Hetzner em 3 de novembro de 2026.
 
-A dupla mais cara trabalha mais por você: ela se atualiza, escala e faz os próprios backups. No seu
+A dupla mais cara trabalha mais por você: ela se atualiza e faz os próprios backups. No seu
 servidor, alguém precisa instalar as atualizações, e esse alguém é você.
 
 O [guia de deploy](/pt-BR/docs/deploy) mostra como colocar o Seed em um servidor. O Makerkit também
@@ -137,12 +139,13 @@ Eu pagaria nestes casos:
 
 ## Como testar o Seed antes de decidir?
 
-Abra a [demonstração](https://app.seedsaas.com): um clique dá a você uma conta de convidado com dados
-de exemplo. Faça o que o seu cliente vai fazer no primeiro dia: crie uma equipe, convide alguém,
-abra a cobrança. A demonstração é apagada toda noite, então não há nada ali que você possa quebrar e
-que me faça falta. O código está no [repositório](https://github.com/spy4x/seed).
+Abra a [demonstração](https://app.seedsaas.com): um clique dá a você uma conta de convidado com
+dados de exemplo. Faça o que o seu cliente vai fazer no primeiro dia: crie uma equipe, escreva uma
+nota, abra a cobrança. Para convidar alguém é preciso ter uma conta com e-mail; como convidado não
+dá. A demonstração é apagada toda noite, então não há nada ali que você possa quebrar e que me faça
+falta. O código está no [repositório](https://github.com/spy4x/seed).
 
-Depois clone o Makerkit Lite e dê a ele a mesma hora. Se nenhum dos dois servir, há mais candidatos
+Depois clone o Makerkit Lite e passe uma hora com ele. Se nenhum dos dois servir, há mais candidatos
 em [alternativas ao Supastarter](/pt-BR/blog/alternativas-ao-supastarter).
 
 [sl]: https://supastarter.dev/legal/license
