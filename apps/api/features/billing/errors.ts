@@ -47,7 +47,7 @@ const ERROR_DEFINITIONS: Record<BillingFeatureErrorCode, ErrorDefinition> = {
   PLAN_OWNED: { status: 409, message: "The group owns its plan" },
   FOUNDING_SOLD_OUT: {
     status: 409,
-    message: "The founding price is sold out; reload the page to see the current price",
+    message: "No founding places are left. The regular price applies now.",
   },
   PRODUCT_NOT_ON_SALE: { status: 409, message: "The product is not on sale now" },
   SINGLE_PURCHASE: { status: 400, message: "A plan is bought once, one at a time" },

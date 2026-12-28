@@ -143,7 +143,7 @@ export default {
   "Reason.LINK_NOT_FOUND": "这个链接已不存在。",
   "Reason.MEMBER_NOT_FOUND": "此人不是这个群组的成员。",
   "Reason.MFA_REQUIRED": "请先输入一次性验证码。",
-  "Reason.FOUNDING_SOLD_OUT": "创始价名额已售罄。请刷新页面查看当前价格。",
+  "Reason.FOUNDING_SOLD_OUT": "创始价名额已用完，现在按原价收费。",
   "Reason.PLAN_OWNED": "这个群组已经拥有它的套餐，无需再付费。",
   "Reason.PRODUCT_NOT_ON_SALE": "这个价格目前不在销售中。请刷新页面查看当前价格。",
   "Reason.SINGLE_PURCHASE": "套餐只需购买一次，每次一份。",
