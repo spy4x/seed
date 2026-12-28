@@ -73,6 +73,12 @@ language, else the oldest, becomes the original, and the others translate it (#5
 published post's language moves its address; the editor says where, and the old address
 redirects there.
 
+Two checksummed migrations describe old behaviour. Since `2026_12_13_0002_blog_slug_redirects.sql`,
+Change URL redirects old links despite the comment in `2026_11_30_0001_blog_posts.sql`. The
+independent posts described in `2026_12_10_0001_blog_language.sql` now stay linked as above. A save
+locks the original before its translation. Deleting the original records each changed post's old
+and new `translationOf` in the audit log, including the new original's null link (#2261).
+
 A post lives at its own language's address: `/blog/<slug>` in the main language,
 `/<language>/blog/<slug>` in any other (`blogPostPath`). Its address in another language answers 301
 to that one. Slugs are unique across languages.

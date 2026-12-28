@@ -834,6 +834,71 @@ Deno.test(`blog: a save that names no language or link keeps the post's (#530)`,
   })
 })
 
+const SHARE = `SELECT language, translation_of FROM blog_posts WHERE id = $1 FOR SHARE`
+const UPDATE = `SELECT * FROM blog_posts WHERE id = $1 FOR UPDATE`
+
+/** The backend waiting on this blocker for this row-lock statement. */
+async function waiter(sql: postgres.Sql, blocker: number, statement: string) {
+  const [row] = await sql<{ pid: number }[]>`
+    SELECT pid FROM pg_stat_activity
+    WHERE datname = current_database() AND wait_event_type = 'Lock'
+      AND ${blocker} = ANY(pg_blocking_pids(pid)) AND btrim(query, E' \\n') = ${statement}
+  `
+  return row?.pid
+}
+
+async function waitForLock(sql: postgres.Sql, blocker: number, statement: string) {
+  const deadline = Date.now() + 10_000
+  while (Date.now() < deadline) {
+    const pid = await waiter(sql, blocker, statement)
+    if (pid) return pid
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  throw new Error(`No waiter for ${statement} behind ${blocker}`)
+}
+
+for (const first of [`save`, `delete`]) {
+  Deno.test(`blog: deleting an original while saving a translation, ${first} first (#2261)`, async () => {
+    await withSchema(async (sql) => {
+      const blog = new PostgresBlogRepository(sql)
+      const maya = await operator(sql)
+      const [original, translation] = [uuidV7(), uuidV7()]
+      await blog.create(original, fields(`hello`), maya)
+      const post = fields(`hallo`, { language: `de`, translationOf: original })
+      await blog.create(translation, post, maya)
+      const edit = { ...post, title: `Neu`, translationOf: first === `save` ? original : undefined }
+      let result!: Promise<PromiseSettledResult<unknown>[]>
+      await sql.begin(async (tx) => {
+        // Queue both writes behind the same row, then release them in a known order.
+        const [{ pid }] = await tx`SELECT pg_backend_pid() AS pid FROM blog_posts
+          WHERE id = ${original} FOR UPDATE`
+        const save = () => blog.update(translation, 1, edit, false, maya)
+        const remove = () => blog.delete(original, 1, maya)
+        const one = first === `save` ? save() : remove()
+        const queued = await waitForLock(sql, pid, first === `save` ? SHARE : UPDATE)
+        const two = first === `save` ? remove() : save()
+        result = Promise.allSettled([one, two])
+        await waitForLock(sql, queued, first === `save` ? UPDATE : SHARE)
+      })
+      const [one, two] = await result
+      expect(one.status).toBe(`fulfilled`)
+      if (first === `save`) {
+        expect(two.status).toBe(`fulfilled`)
+        expect((await blog.get(translation))!.title).toBe(`Neu`)
+      } else {
+        expect(two).toMatchObject({ status: `rejected`, reason: { currentVersion: 2 } })
+      }
+      expect(await blog.get(original)).toBeNull()
+      expect((await blog.get(translation))!.translationOf).toBeNull()
+      expect(await auditKinds(sql, translation)).toEqual([
+        BLOG_AUDIT_KINDS.created,
+        ...(first === `save` ? [BLOG_AUDIT_KINDS.updated] : []),
+        BLOG_AUDIT_KINDS.updated,
+      ])
+    })
+  })
+}
+
 Deno.test(`blog: a save that makes an original a translation while another save makes it one waits, and is refused (#530)`, async () => {
   await withSchema(async (sql) => {
     const blog = new PostgresBlogRepository(sql)
@@ -846,16 +911,16 @@ Deno.test(`blog: a save that makes an original a translation while another save 
     // Another operator's save, half done: the German post now translates the Spanish one.
     let release!: () => void
     const held = new Promise<void>((resolve) => release = resolve)
-    let changed!: () => void
-    const isChanged = new Promise<void>((resolve) => changed = resolve)
+    const changed = Promise.withResolvers<number>()
     const other = sql.begin(async (tx) => {
       await tx`SELECT 1 FROM blog_posts WHERE id = ${german} FOR UPDATE`
       await tx`UPDATE blog_posts SET translation_of = ${spanish}, version = version + 1
         WHERE id = ${german}`
-      changed()
+      const [{ pid }] = await tx`SELECT pg_backend_pid() AS pid`
+      changed.resolve(pid)
       await held
     })
-    await isChanged
+    const blocker = await changed.promise
     // The English post to translate the German one: it must wait for the other save to end.
     const save = rejection(
       blog.update(english, 1, fields(`hello`, { translationOf: german }), false, maya),
@@ -863,17 +928,9 @@ Deno.test(`blog: a save that makes an original a translation while another save 
     // Awaited below; this only keeps a save that did not wait from failing the whole file.
     save.catch(() => {})
     try {
-      const deadline = Date.now() + 10_000
-      while (true) {
-        const [{ waiting }] = await sql<{ waiting: number }[]>`
-          SELECT COUNT(*)::int AS waiting FROM pg_stat_activity
-          WHERE datname = current_database() AND wait_event_type = 'Lock'
-            AND query LIKE '%FOR SHARE%'
-        `
-        if (waiting > 0) break
-        if (Date.now() > deadline) throw new Error(`the save did not wait for the other one`)
-        await new Promise((resolve) => setTimeout(resolve, 20))
-      }
+      await waitForLock(sql, blocker, SHARE)
+      expect(await waiter(sql, blocker, UPDATE)).toBeUndefined()
+      expect(await waiter(sql, -1, SHARE)).toBeUndefined()
     } finally {
       // Ends the other save even when the check failed, so the schema can be dropped.
       release()
@@ -898,7 +955,22 @@ Deno.test(`blog: deleting an original keeps its translations linked, the main la
     await blog.create(french, fields(`salut`, { language: `fr`, translationOf: german }), maya)
     for (const id of [german, spanish, english, french]) await blog.publish(id, 1, null, null, maya)
 
-    await blog.delete(german, 2, maya)
+    const actor = await operator(sql, `Lee Park`)
+    await blog.delete(german, 2, actor)
+    const changes = await sql`
+      SELECT entity_id, details, actor_user_id FROM audit_events
+      WHERE request_id = ${actor.requestId} AND event_kind = ${BLOG_AUDIT_KINDS.updated}
+      ORDER BY details->>'slug'
+    `
+    expect([...changes]).toEqual([
+      [english, `hello`, null],
+      [spanish, `hola`, english],
+      [french, `salut`, english],
+    ].map(([entityId, slug, translationOf]) => ({
+      entityId,
+      actorUserId: actor.userId,
+      details: { slug, previousTranslationOf: german, translationOf },
+    })))
 
     expect((await blog.get(english))!.translationOf).toBeNull()
     expect((await blog.get(spanish))!.translationOf).toBe(english)
