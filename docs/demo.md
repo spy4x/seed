@@ -42,6 +42,10 @@ start. Sign-in and sign-up links stay on the production app.
 guest's banner there with a link, "Create your real account". Unset means no link. Anything but an
 http(s) address stops the API at start.
 
+The demo's banner also gives a guest one thing to try, "Try it: Open a sample note" (from
+`apps/spa/src/guest-task.ts`), once the group's notes are loaded. Opening a note hides that line in
+that browser for good.
+
 ## What it does
 
 | Part | Where | What |
@@ -49,7 +53,7 @@ http(s) address stops the API at start.
 | Population | `apps/worker/demo/fake-content.ts` (names, themes, notes), `fake-data.ts` (`fakeDemoData`), `seed.ts` (`seedDemo`), `history.ts` | 140 fake people with Western names, all on `example.com`, and their history counted back from the moment of the seed: sign-ups mostly in the last two months, on a curve that grows towards now, and about a third earlier, up to eight months back, sign-ins on weekday rhythm from their own browsers (IP addresses from the ranges reserved for documentation), open sessions, a few on Google or GitHub, with a second factor, unverified or blocked. 14 groups of different sizes whose members, tags, notes and invitations arrive over weeks, written by several members, and 16 small groups that recent sign-ups started together. More small groups, named after a city, start in the past weeks, and fewer of them write in each later week, so every row of the dashboard's Retention table falls (`fake-cohorts.ts`); with `NOTES=false` they exist but show no activity after their first week. About half the people keep a few notes in their own first group, and some renamed it. Ten of them pay: active, past due, cancelled, ending and in trial, with a payment a month, under provider ids marked `_fake`; no provider is called. 90 newsletter subscribers on `example.com` joining over four months, five who left (in the sent issues' audiences only), and three sent issues; the newsletter never mails them. Picked by the day, so each day looks a little different. The people sign up through the API's own sign-up with one random password nobody knows. Claire Hartley, whom the admin video follows, is always there, with two namesakes so its search for "hartley" finds three people, with two sessions: Firefox on Windows and Safari on iPhone, a push device on each, named after its browser, and edits in one small shared group. The push devices' addresses are under `push.example.invalid`, which no push service holds: a push to her, such as a visitor making her a group's owner, fails to send and is logged, and her devices stay listed. |
 | Sample groups | `fake-data.ts` (`fakeWorkspace`), `seed.ts` (`seedWorkspace`), started by the starter-data job (`libs/server/jobs/starter-data.ts`) | Every new account gets three themed groups, with the population's people as members, tags, notes, invitations and a few attached images and PDFs (`sample-files.ts`, put in the file store by the worker), and opens the one it owns. |
 | Get-started checklist | `apps/spa/src/views/OnboardingView.tsx` | The Notes page's "Get started" checklist starts with "Invite someone to your group" already done, because every sample group already has members. A guest's checklist starts collapsed under "First steps" and has no "Keep your account" step. |
-| Sign-in and sign-up pages | `libs/ui/auth/auth-screen.tsx` (`DEMO_NOTE`, `DEMO_GUEST_NOTE`), `apps/spa/src/state/demo.ts` | One note above the form: the demo is public, wiped every night, and every new account, guest or not, starts with sample data; its admin panel is public too, so other visitors can see your email address and IP address until the nightly reset. A guest's banner gives the wipe's time in the visitor's own time zone. The SPA reads `demo` from its `/config.json` (`SPA_DEMO` in `apps/spa/public-env.allow`, which compose sets from `DEMO_MODE`). |
+| Sign-in and sign-up pages | `libs/ui/auth/auth-screen.tsx` (`DemoNotice`), `apps/spa/src/state/demo.ts` | One short sentence above the form: the demo is public and wiped every day, and other visitors can see your email address. The rest is folded under "More about the demo", so the form stays on a phone's first screen: every new account, guest or not, starts with sample data, and the admin panel is public, so other visitors can see your email address and IP address until the next wipe. These texts say "every day", because midnight Pacific time is daytime for many visitors. A guest's banner gives the wipe's time in the visitor's own time zone. The SPA reads `demo` from its `/config.json` (`SPA_DEMO` in `apps/spa/public-env.allow`, which compose sets from `DEMO_MODE`). |
 | Wipe | `apps/worker/demo/wipe.ts` | Empties every table except `KEPT_TABLES` (the migration history, the backup status, the blog's posts, their videos, images and where they were shared, the contact links, the newsletter's subscribers, unsubscribes, issue content and send log, and the queue of file deletions) in one transaction. It restores pending blog and newsletter jobs. It queues every attached file's object, every profile picture and every image but a post's, which the worker's nightly clean-up then deletes from the file store. Ids are not restarted, so nothing cached under an old id describes a new row. |
 | Nightly reset | `apps/worker/demo/reset.ts`, `run.ts`, started in `apps/worker/+main.ts` | Checks every minute. When the date in `America/Los_Angeles` changes, it wipes, seeds the population, gives the welcome post its video and Short (when files are on) and schedules the nightly cleanup again. After a deploy it seeds at once only when the day's `demo_seeds` row is missing, the public administrator (`demo-admin@example.com`) is missing or no longer an administrator, an operator account other than the public and the private administrator exists, or `DEMO_ADMIN_PASSWORD` is set and the private administrator is missing. A visitor cannot make it fail by taking a seeded address between the wipe and the seed: every way to claim an address (a password sign-up, a sign-in code, an address change, Google or GitHub) waits for a code mailed there, or for the provider to vouch for it, and `example.com` takes no mail. It refuses to wipe a database that has accounts and no fake person (`mayWipeForDemo`). A failed reset is tried again a minute later; a worker that restarts in between seeds again at once, because the reset writes a `demo_seeds` row for the day's seed as its last step and the check looks for it. |
 
@@ -62,12 +66,14 @@ since its sample tags label its sample notes.
 
 **Why a job, not sign-up itself.** Every sign-up (password, Google, GitHub, a guest) already
 queues the starter-data job in its own transaction, and the worker runs it within a second. While
-the demo is on, that job writes the sample groups before the welcome note. A slow or failing
-write never fails a sign-up, and a failed job is retried. In the demo, a guest's start waits up to
-3 seconds for this job, so `/try` opens on a sample group, not on an empty first group; a slower
-job still lands later. Sign-up and guest start outside the demo never wait for it. An account
-that is in any group besides its first one has its sample groups already and gets nothing more,
-so a retry or a second sign-in adds nothing. The population's fake people get none.
+the demo is on, that job writes the sample groups before the welcome note, all in one transaction:
+one wait for the disk instead of hundreds, and a failed try leaves nothing behind in the database.
+A slow or failing write never fails a sign-up, and a failed job is retried. In the demo, a guest's
+start waits up to 10 seconds for this job, so `/try` opens on a sample group, not on an empty first
+group; a slower job still lands later, and its commit tells the open page, which then moves to the
+sample group. Sign-up and guest start outside the demo never wait for it.
+An account that is in any group besides its first one has its sample groups already and gets
+nothing more, so a retry or a second sign-in adds nothing. The population's fake people get none.
 
 **Visitors try the admin panel too.** Every reset creates a public administrator,
 `demo-admin@example.com` with the password `try-the-admin-panel` (`PUBLIC_DEMO_ADMIN` in
@@ -159,6 +165,8 @@ updates the demo in the same PR:
   none: a secret is shown once, so seeded ones could connect nothing.
 - **Replaced subscriptions** (`billing_replaced_subscriptions`) are wiped with their holders.
   The seed gives nobody a previous subscription.
+- **Founding places** (`billing_founding_places`) are wiped like the rest, and the seed writes
+  none, because Seed's plans have no founding rate.
 - **Personal plans** (`user_subscriptions`, `user_billing_customers`) are wiped like the rest, and
   the seed writes none, because Seed ships no plan a person pays for.
 - **Search counts** (`search_counts`, [Search insights](search-insights.md)) are wiped like the
@@ -213,9 +221,8 @@ updates the demo in the same PR:
   adds three sample links (`libs/server/contact-links/sample-links.ts`).
 - **Feedback is wiped and seeded again.** The wipe empties `feedback` and `feedback_replies` like
   every other table, and the seed writes four messages from the fake people
-  (`apps/worker/demo/feedback.ts`): two new and two done, one of them with the consent to be
-  quoted under its sender's name and one with a reply shown as sent, so the admin Feedback list
-  shows both of its filters.
+  (`apps/worker/demo/feedback.ts`). Two are new and two are done. One has the sender's consent
+  to be quoted by name and operator approval as a testimonial. Another has a reply shown as sent.
   Nobody can reply in a demo: the form opens, and the send is refused to every administrator. The
   public administrator sees only these seeded messages, even when a real sender uses an example
   address. In development a done item names the administrator.
@@ -256,6 +263,9 @@ updates the demo in the same PR:
   `billing_*`, `subscriber*`, `user_totp`, `backup_status`); fix it there. The seed dates rows after
   writing them, so it then renumbers the `audit_events` and `auth_audits` rows written since it
   started to follow their times (`orderIdsByTime`), because feeds sort by id.
+- **The token API's call counts** (`api_calls_daily`, [token-api.md](token-api.md)) are demo data:
+  the wipe empties them, and the seed gives three themed groups calls on the last 30 UTC days, one
+  of them thousands a day (`apps/worker/demo/api-calls.ts`).
 - **Imports** (`imports`, `import_records`, [imports.md](imports.md)) are demo data: the wipe
   empties both, and the seed writes one saved notes import in the first themed group, whose
   batch is a few of its owner's notes (`fromFile` in `fake-data.ts`, `seedImport` in `seed.ts`).

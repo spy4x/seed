@@ -143,6 +143,36 @@ const base: RecordAttachmentsProps = {
 }
 
 describe(`note attachments section`, () => {
+  it(`lets viewers retry an unknown list and focus the recovered files`, async () => {
+    const retry = spy<[]>()
+    const props = { ...base, readOnly: true, listError: "Unavailable", onRetryList: retry.fn }
+    await mount(<RecordAttachments {...props} />)
+    expect(root!.textContent).toContain("Unavailable")
+    expect(has(`#${ATTACH_BUTTON_ID}`)).toBe(false)
+    find("button").focus()
+    await clickText("Try again")
+    expect(retry.calls).toHaveLength(1)
+    await act(() => render(<RecordAttachments {...base} readOnly items={[pdf]} />, root!))
+    expect(document.activeElement?.id).toBe("note-attachments-heading")
+  })
+
+  it(`shows the count and drop prompt only after a successful empty read`, async () => {
+    const props = { ...base, loading: true }
+    await mount(<RecordAttachments {...props} />)
+    const empty = "[data-e2e=note-attachments-empty]"
+    const count = "[data-e2e=note-attachments-count]"
+    expect(has(empty)).toBe(false)
+    expect(has(count)).toBe(false)
+    const failed = { ...base, listError: "Unavailable", onRetryList: () => {} }
+    await act(() => render(<RecordAttachments {...failed} />, root!))
+    expect(has(empty)).toBe(false)
+    expect(has(count)).toBe(false)
+    expect(has(`#${ATTACH_BUTTON_ID}`)).toBe(true)
+    await act(() => render(<RecordAttachments {...base} />, root!))
+    expect(has(empty)).toBe(true)
+    expect(has(count)).toBe(true)
+  })
+
   it(`hands a choice's accepted and refused files to onAdd as one batch`, async () => {
     const add = spy<[File[]]>()
     await mount(<RecordAttachments {...base} onAdd={add.fn} />)

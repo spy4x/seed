@@ -6,7 +6,13 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import { canManageBilling, canViewActivity, canWrite } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
-import { NOTE_PATHS, profilePath, SCREEN_PATHS, TAG_PATHS } from "@ui/shell/progressive.tsx"
+import {
+  GROUP_PATHS,
+  NOTE_PATHS,
+  profilePath,
+  SCREEN_PATHS,
+  TAG_PATHS,
+} from "@ui/shell/progressive.tsx"
 import {
   AppFrame,
   type ConnectionStatus,
@@ -60,7 +66,9 @@ import { UnsentSignOut } from "./UnsentSignOut.tsx"
 import { reviewChanges } from "./review-changes.ts"
 import { createSignOutCheck } from "./sign-out-check.ts"
 import { GUEST_PATHS, GuestBanner, GuestSignOutDialog } from "@ui/auth/guest-screens.tsx"
+import { guestTask } from "../guest-task.ts"
 import {
+  guestBannerTask,
   hideGuestBanner,
   isGuestBannerHidden,
   isGuestSession,
@@ -241,7 +249,10 @@ export function NewNoteLayer(
       onClose={store.close}
       groups={writable.map(({ id, name }) => ({ id, name }))}
       groupId={target?.id ?? null}
-      onGroupChange={(groupId) => store.groupId.value = groupId}
+      onGroupChange={(groupId) => {
+        if (store.errors.value.plan) store.errors.value = { ...store.errors.value, plan: null }
+        store.groupId.value = groupId
+      }}
       title={store.title.value}
       onTitleChange={(title) => store.title.value = title}
       pending={store.pending.value}
@@ -315,8 +326,11 @@ export function AppShell(
   })
   useShortcuts(rows, singleKeys.on.value)
   const switchGroup = (groupId: string) => {
-    // A new tag stays on the page and will be created in the selected group.
-    if (matchRoute(parser, TAG_PATHS.new, location)[0]) return void selectionStore.select(groupId)
+    // Both creation forms keep their draft on the page when the selection changes.
+    if (
+      matchRoute(parser, TAG_PATHS.new, location)[0] ||
+      matchRoute(parser, GROUP_PATHS.new, location)[0]
+    ) return void selectionStore.select(groupId)
     leaveGuard.navigate(() => {
       void selectionStore.select(groupId)
       // An open note belongs to the group just left.
@@ -429,6 +443,7 @@ export function AppShell(
           <GuestBanner
             wipeAt={demoMode.value ? nextPacificMidnight(new Date()) : null}
             signUpUrl={demoSignUpUrl.value}
+            task={demoMode.value ? guestBannerTask(guestTask, user.id, location) : null}
             navigate={navigate}
             onDismiss={() => {
               hideGuestBanner(user.id)

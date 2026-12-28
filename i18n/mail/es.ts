@@ -121,6 +121,21 @@ export default {
   "AppCredentialsMail.sendsBackTo": "La app te devolverá a {host}.",
   "AppCredentialsMail.notYou":
     "Si no fuiste tú, cambia tu contraseña y elimina las credenciales desde tu perfil.",
+  "PersonalBillingMail.trialWhat": "Tu prueba del plan {plan} termina el <strong>{date}</strong>.",
+  "PersonalBillingMail.trialWithCard":
+    "Después empieza la suscripción y se hará el cargo en tu tarjeta. Si no la quieres, cancélala antes en tu perfil.",
+  "PersonalBillingMail.trialWithoutCard":
+    "Para mantener el plan, añade una tarjeta en tu perfil antes de esa fecha. Al terminar la prueba, empezará la suscripción y se hará el cargo en tu tarjeta. Sin tarjeta, pasarás al plan gratuito.",
+  "PersonalBillingMail.paymentWhat": "No se pudo cobrar tu plan {plan}.",
+  "PersonalBillingMail.paymentKept":
+    "Mantienes el plan hasta el <strong>{date}</strong> mientras volvemos a intentar el cobro. Para conservarlo después, actualiza la tarjeta en tu perfil.",
+  "PersonalBillingMail.paymentFree":
+    "Pasaste al plan gratuito. Para recuperar el plan, actualiza la tarjeta en tu perfil.",
+  "PersonalBillingMail.planWhat":
+    "Tu plan {plan} se canceló y termina el <strong>{date}</strong>. Después, pasarás al plan gratuito.",
+  "PersonalBillingMail.planNext":
+    "¿Cambiaste de opinión? Renuévalo en tu perfil antes de esa fecha.",
+
   "BillingNoticeMail.paidPlan": "de pago",
   "BillingNoticeMail.trialSubject": "La prueba del plan {plan} termina el {date}",
   "BillingNoticeMail.trialWhat":

@@ -14,11 +14,11 @@ import {
   BillingNoticeKind,
   FREE_PLAN_ID,
   groupPlanId,
-  PLANS,
   PRO_PLAN_ID,
   type Product,
   PRODUCTS,
 } from "@domain/billing"
+import { TEST_PLANS, TEST_PRO_PLAN } from "../../libs/domain/billing/test-plans.ts"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { OWNED_PLAN_CANCEL_JOB, ownedPlanCancelJob } from "@server/billing/owned-plans.ts"
 import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
@@ -79,8 +79,8 @@ async function withGroup(
     `)[0].id
     const groupId = uuidV7()
     await new PostgresGroupRepository(sql).create({ id: groupId, name: "Team" }, owner)
-    const billing = new PostgresBillingRepository(sql, PLANS, CATALOG)
-    const planId = () => groupPlanId(billing, groupId, NOW, 7, PLANS, CATALOG)
+    const billing = new PostgresBillingRepository(sql, TEST_PLANS, CATALOG)
+    const planId = () => groupPlanId(billing, groupId, NOW, 7, TEST_PLANS, CATALOG)
     await body({ sql, billing, groupId, planId })
   } finally {
     await sql.end({ timeout: 5 })
@@ -177,7 +177,13 @@ async function runCancelJob(sql: postgres.Sql, groupId: string): Promise<string[
       return Promise.resolve({ ok: true })
     },
   } as unknown as BillingProvider
-  const job = ownedPlanCancelJob({ sql, provider, plans: PLANS, products: CATALOG, log: () => {} })
+  const job = ownedPlanCancelJob({
+    sql,
+    provider,
+    plans: TEST_PLANS,
+    products: CATALOG,
+    log: () => {},
+  })
   await job({ id: uuidV7(), aggregateId: groupId } as Parameters<typeof job>[0])
   return cancelled
 }
@@ -373,7 +379,7 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
           log: (line) => logged.push(line),
           now: () => NOW,
           graceDays: 7,
-          plans: PLANS,
+          plans: TEST_PLANS,
           products: CATALOG,
         })
         await job(notice as unknown as Parameters<typeof job>[0])
@@ -389,7 +395,7 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
 
   await t.step("bills no seats to a group that owns its plan", async () => {
     await withGroup(async ({ sql, billing, groupId }) => {
-      const perSeat = PLANS.map((plan) =>
+      const perSeat = TEST_PLANS.map((plan) =>
         plan.id === PRO_PLAN_ID ? { ...plan, perSeat: true } : plan
       )
       await billing.applyEvent(subscribed(groupId, { quantity: 5 }))
@@ -439,7 +445,7 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
   })
 
   await t.step("shows the operator area a higher plan paid for over the bought one", async () => {
-    const tiers = [...PLANS, { ...PLANS.find((plan) => plan.id === PRO_PLAN_ID)!, id: "team" }]
+    const tiers = [...TEST_PLANS, { ...TEST_PRO_PLAN, id: "team" }]
     await withGroup(async ({ sql, groupId }) => {
       const billing = new PostgresBillingRepository(sql, tiers, CATALOG)
       const seen = async () => {

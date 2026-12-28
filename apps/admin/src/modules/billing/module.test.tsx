@@ -73,6 +73,7 @@ function detail(groupId: string, groupName: string): AdminBillingDetail {
       pastDueSince: null,
       everActive: true,
       handedOver: false,
+      founding: false,
       previousOwner: null,
       period: BillingPeriod.Monthly,
       updatedAt: `2026-10-17T10:00:00.000Z`,

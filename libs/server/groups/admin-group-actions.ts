@@ -201,7 +201,10 @@ export async function transferOwnershipAsOperator(
       UPDATE group_members SET role = ${GroupRole.OWNER}, updated_at = CURRENT_TIMESTAMP
       WHERE group_id = ${groupId} AND user_id = ${userId}
     `
-    await tx`UPDATE groups SET owner_user_id = ${userId} WHERE id = ${groupId}`
+    await tx`
+      UPDATE groups SET owner_user_id = ${userId}, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ${groupId}
+    `
     await writeAuditEvent(tx, {
       eventKind: OWNERSHIP_TRANSFERRED_EVENT,
       actorId: operator.id,

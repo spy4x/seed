@@ -23,6 +23,7 @@ import { selectionStore } from "../state/selection.ts"
 import { sessionState, type SessionUser, signOutChosen } from "../state/session.ts"
 import { tagsStore } from "../state/tags.ts"
 import { AppShell } from "./AppShell.tsx"
+import { GroupEditorView } from "./GroupEditorView.tsx"
 import { NoteEditorView } from "./NoteEditorView.tsx"
 import { TagEditorView } from "./TagEditorView.tsx"
 
@@ -130,6 +131,7 @@ afterEach(async () => {
   configureModules({})
   notesStore.reset()
   tagsStore.closeForm()
+  groupsStore.discard()
   groupsStore.groups.value = []
   groupsStore.loading.value = true
   selectionStore.reset()
@@ -153,10 +155,10 @@ const settle = () =>
 
 /** Draws the shell around the requested editor. */
 async function draw(
-  { noteId = null, user = ADA, newTag = false }: {
+  { noteId = null, user = ADA, editor = "notes" }: {
     noteId?: string | null
     user?: SessionUser
-    newTag?: boolean
+    editor?: "notes" | "tags" | "groups"
   },
 ) {
   sessionState.value = { ...signedOut, isReady: true, user }
@@ -173,7 +175,7 @@ async function draw(
       base: { title, body, tagIds },
     }
   }
-  const path = newTag ? "/tags/new" : noteId ? `/notes/${noteId}` : "/notes/new"
+  const path = noteId ? `/notes/${noteId}` : `/${editor}/new`
   const { hook } = memoryLocation({ path })
   root = window.document.createElement("div") as unknown as HTMLElement
   window.document.body.appendChild(root as never)
@@ -181,7 +183,11 @@ async function draw(
     render(
       <Router hook={hook}>
         <AppShell user={user} wsStatus="open">
-          {newTag ? <TagEditorView /> : <NoteEditorView noteId={noteId} />}
+          {editor === "groups"
+            ? <GroupEditorView />
+            : editor === "tags"
+            ? <TagEditorView />
+            : <NoteEditorView noteId={noteId} />}
         </AppShell>
       </Router>,
       root!,
@@ -215,7 +221,7 @@ async function signOut() {
 
 const leaveQuestions = () => [...document.querySelectorAll<HTMLElement>("[role=alertdialog]")]
 /** Answers the leave question with the button that reads `answer`. */
-const answerLeave = (answer: "Stay" | "Leave") =>
+const answerLeave = (answer: "Stay" | "Leave" | "Keep editing") =>
   press(
     [...leaveQuestions()[0]?.querySelectorAll("button") ?? []]
       .find((button) => button.textContent?.trim() === answer),
@@ -235,7 +241,7 @@ it("switching groups keeps a new tag without asking, then sign-out still asks", 
   const work = "0190a000-0000-7000-8000-0000000000a2"
   const [home] = groupsStore.groups.value
   groupsStore.groups.value = [home, { ...home, id: work, name: "Work" }]
-  await draw({ newTag: true })
+  await draw({ editor: "tags" })
   const name = () => find<HTMLInputElement>("[data-e2e=tag-name]")
   await type("Errands", name()!)
 
@@ -243,6 +249,31 @@ it("switching groups keeps a new tag without asking, then sign-out still asks", 
   await press(find(`[data-e2e=group-picker-${work}]`), "Work")
   expect(leaveQuestions().length).toBe(0)
   expect(find("[data-e2e=tags-group]")?.textContent).toBe("Work")
+  expect(name()?.value).toBe("Errands")
+
+  await signOut()
+  expect(seen()).toEqual({ ...NOTHING, leave: 1 })
+})
+
+it("switching groups keeps a new group name without asking, then Profile and sign-out ask", async () => {
+  const work = "0190a000-0000-7000-8000-0000000000a2"
+  const [home] = groupsStore.groups.value
+  groupsStore.groups.value = [home, { ...home, id: work, name: "Work" }]
+  await draw({ editor: "groups" })
+  const name = () => find<HTMLInputElement>("[data-e2e=group-name]")
+  await type("Errands", name()!)
+
+  await press(find("[data-e2e=group-picker]"), "group picker")
+  await press(find(`[data-e2e=group-picker-${work}]`), "Work")
+  expect(leaveQuestions().length).toBe(0)
+  expect(selectionStore.groupId.value).toBe(work)
+  expect(name()?.value).toBe("Errands")
+
+  await press(find("[data-e2e=account-menu-button]"), "account menu")
+  await press(find('a[href="/profile"]'), "Profile")
+  expect(leaveQuestions().length).toBe(1)
+  await answerLeave("Keep editing")
+  expect(leaveQuestions().length).toBe(0)
   expect(name()?.value).toBe("Errands")
 
   await signOut()

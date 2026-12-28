@@ -21,7 +21,7 @@ export const PRIVACY_HEAD = {
   title: `Privacy: what Seed's demo and site keep`,
   description: `What seedsaas.com and the Seed demo store about you, why, for how long, and ` +
     `how to delete it. No ads, no tracking cookies, no data sold.`,
-  updated: `2026-12-26`,
+  updated: `2026-12-27`,
 } as const
 
 /**
@@ -233,8 +233,14 @@ export default define.page(function Privacy({ state }) {
         over or cancel the plan.
       </p>
       <p>
-        Deleting the account removes the groups you own with their notes and attached files, your
-        sessions, your profile and settings, your feedback with its replies, and your push
+        If a group you own is still in the bin when your account is deleted for good, ownership
+        passes to the group’s longest-standing admin with an active account. The new owner can
+        restore the group within 30 days of the group’s deletion. If no admin has an active account,
+        the group is deleted with your account.
+      </p>
+      <p>
+        Deleting your account removes the other groups you own with their notes and attached files,
+        your sessions, your profile and settings, your feedback with its replies, and your push
         addresses. What you wrote in a group someone else owns stays there, shown as written by
         "Deleted user". To leave the newsletter, use the unsubscribe link in any of its mails.
       </p>

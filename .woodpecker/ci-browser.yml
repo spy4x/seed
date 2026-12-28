@@ -50,15 +50,24 @@ when:
   - event: cron
     cron: nightly
 
-# No secret reaches these steps, so any agent may take them, including one on a machine shared with
-# other people, which takes only workflows with this label. A label no agent reports would leave the
-# workflow waiting. Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs
-# match general `lane=*` agents, and tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
-labels:
-  size: small
-  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+# One row, so the status keeps its name. Its values turn the last line of `labels` into a merge of
+# the event's `route_` anchor.
+matrix:
+  include:
+    - { SELECT: "<<", ROUTE: "*route_" }
 
 variables:
+  # The agent lane of each event. A push to main, a release tag and `now/<slug>` pull requests take
+  # the reserved `now/` lane. Each event needs an anchor, those `when` leaves out too.
+  - &route_push { lane: "now/" }
+  - &route_pull_request { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request_metadata { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_pull_request_closed { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_tag { lane: "now/" }
+  - &route_cron { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_release { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_deployment { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
+  - &route_manual { lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" }
   # What `e2e-smoke` reads: the apps, the libraries, the catalogs and the specs, the scripts
   # `deno task e2e:local` runs (infra/scripts/e2e-local*, close-fds.sh, heavy.sh) and those it
   # starts (the migration, the web push keys, the run's own database), the manifests, the lockfile
@@ -119,6 +128,13 @@ variables:
       evaluate: *not_on_github
     - event: cron
     - event: tag
+
+# No secret reaches these steps, so any agent may take them, including one on a machine shared with
+# other people, which takes only workflows with this label. A label no agent reports would leave the
+# workflow waiting. The last line is the event's lane, as in ci.yml.
+labels:
+  size: small
+  ${SELECT}: ${ROUTE}${CI_PIPELINE_EVENT}
 
 steps:
   ready:

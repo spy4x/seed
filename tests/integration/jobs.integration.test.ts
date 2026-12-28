@@ -25,6 +25,7 @@ import { BLOG_SHARE_READ_JOB, BLOG_SHARE_RESULTS_JOB, BLOG_VIDEO_SEND_JOB } from
 import { DATA_EXPORT_BUILD_JOB } from "@server/auth/data-export.ts"
 import { IMPORT_COMMIT_JOB, IMPORT_READ_JOB } from "@server/imports/postgres-import-repository.ts"
 import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "@server/files/images.ts"
+import { PUSH_NOTIFICATION_JOB } from "@server/jobs/push-notification.ts"
 import { SIGN_IN_CODE_MAIL_JOB } from "@server/jobs/sign-in-code-mail.ts"
 import { SUBSCRIBER_SEND_ISSUE_JOB } from "@server/jobs/subscriber-mail.ts"
 import { WEEKLY_DIGEST_MAIL_JOB } from "@server/jobs/weekly-digest-mail.ts"
@@ -1090,7 +1091,7 @@ function lane(sql: postgres.Sql, jobs: ReturnType<typeof recordingJobs>, index: 
 Deno.test("the worker's lanes", async (t) => {
   await withSchema(async (sql) => {
     await t.step(
-      "the image lane runs both image jobs, the bulk lane the long jobs, the main lane the rest, none twice",
+      "the image lane runs both image jobs, the bulk lane the long jobs, the push lane the web pushes, the main lane the rest, none twice",
       async () => {
         const seen = OUTBOX_LANES.map(() => [] as string[])
         // Each lane gets a full table of its own, so one lane cannot hide what the other claims.
@@ -1106,7 +1107,8 @@ Deno.test("the worker's lanes", async (t) => {
           images,
           bulk,
           JOBS.map((job) => job.kind)
-            .filter((kind) => !images.includes(kind) && !bulk.includes(kind)).sort(),
+            .filter((kind) => ![...images, ...bulk, PUSH_NOTIFICATION_JOB].includes(kind)).sort(),
+          [PUSH_NOTIFICATION_JOB],
         ])
       },
     )

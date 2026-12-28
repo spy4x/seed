@@ -21,6 +21,8 @@ import type { StoredGift, StoredSubscription } from "./subscription.ts"
 export const billingCheckoutRequestSchema = type({
   planId: "0 < string <= 64",
   "period?": type.enumerated(BillingPeriod.Monthly, BillingPeriod.Yearly),
+  /** The screen showed the founding price: a checkout without a place is then refused. */
+  "founding?": "boolean",
   "+": "reject",
 })
 export type BillingCheckoutRequest = typeof billingCheckoutRequestSchema.infer
@@ -43,6 +45,8 @@ export interface BillingCheckoutPayload {
   planId: string
   /** How often to bill the plan; the checkout refuses a period the plan is not sold for. */
   period: BillingPeriod
+  /** The screen showed the founding price. */
+  founding?: boolean
   idempotencyKey?: string
 }
 
@@ -106,6 +110,11 @@ export class BillingTrialQuery implements Query<BillingTrialPayload, { trial: Pe
 export type BillingApplyOutcome =
   /** Stored, and the group's or person's subscription changed, or the purchase was recorded. */
   | "applied"
+  /**
+   * Applied, and it pays the founding rate with no place reserved: one was added, past the limit
+   * if need be.
+   */
+  | "founding_unreserved"
   /** This event id was stored before, or its purchase was recorded before: nothing changed. */
   | "duplicate"
   /**

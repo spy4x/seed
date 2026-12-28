@@ -457,13 +457,39 @@ Deno.test("imports: the cleanup deletes imports left unsaved for a day, with the
     const stale = await uploaded(sql, groupId, editor, csv(`Stale`))
     const fresh = await uploaded(sql, groupId, editor, csv(`Fresh`))
     const kept = await saved(sql, groupId, editor, `Kept`)
+    const undone = await saved(sql, groupId, editor, `Undone`)
+    const imports = new PostgresImportRepository(sql, KINDS)
+    await imports.undo(groupId, undone, editor)
     const old = new Date(Date.now() - IMPORT_STALE_MS - 60_000)
-    await sql`UPDATE imports SET created_at = ${old} WHERE id IN (${stale.id}, ${kept})`
+    await sql`UPDATE imports SET created_at = ${old} WHERE id = ${stale.id}`
+    await sql`
+      UPDATE imports SET created_at = ${old}, commit_requested_at = ${old}
+      WHERE id IN (${kept}, ${undone})
+    `
 
     expect(await deleteStaleImports(sql)).toBe(1)
     const left = await sql<{ id: string }[]>`SELECT id FROM imports ORDER BY created_at`
-    expect(left.map((row) => row.id).sort()).toEqual([fresh.id, kept].sort())
+    expect(left.map((row) => row.id).sort()).toEqual([fresh.id, kept, undone].sort())
     expect(await liveTitles(sql, groupId)).toEqual([`Kept`])
+  })
+})
+
+Deno.test("imports: cleanup gives an accepted save a full day even on an old upload", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const { id } = await uploaded(sql, groupId, editor, csv(`Pending`))
+    const old = new Date(Date.now() - IMPORT_STALE_MS - 60_000)
+    await sql`UPDATE imports SET created_at = ${old} WHERE id = ${id}`
+    const imports = new PostgresImportRepository(sql, KINDS)
+    const { commitRequestedAt } = await imports.requestCommit(groupId, id, editor, { title: 0 })
+    if (!commitRequestedAt) throw new Error(`Missing save request time`)
+
+    expect(await deleteStaleImports(sql, commitRequestedAt)).toBe(0)
+    const deadline = commitRequestedAt.getTime() + IMPORT_STALE_MS
+    expect(await deleteStaleImports(sql, new Date(deadline))).toBe(0)
+    expect(await stored(sql, id)).toMatchObject({ status: ImportStatus.COMMITTING, hasFile: true })
+    expect(await deleteStaleImports(sql, new Date(deadline + 1))).toBe(1)
+    expect(await deleteStaleImports(sql, new Date(deadline + 1))).toBe(0)
   })
 })
 
@@ -607,7 +633,7 @@ Deno.test("imports with options: an option naming a note of another group is ref
   })
 })
 
-Deno.test("imports with options: the stored options come back on the import, and the notes kind has none", async () => {
+Deno.test("imports with options: stored options come back and automatic notes settings stay null", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor } = await team(sql)
     const parentNoteId = await parentNote(sql, groupId, editor, `Parent`)
@@ -627,7 +653,7 @@ Deno.test("imports with options: the stored options come back on the import, and
   })
 })
 
-Deno.test("imports with options: a notes upload with options is refused before anything is stored", async () => {
+Deno.test("imports with options: unknown notes settings and invalid values are refused before storage", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor } = await team(sql)
     const create = () =>
@@ -642,17 +668,15 @@ Deno.test("imports with options: a notes upload with options is refused before a
         }),
       )
     expect(await codeOf(create)).toBe(`INVALID_REQUEST`)
-    // The repository refuses too, without the handler in front of it.
     const repository = new PostgresImportRepository(sql, KINDS)
-    expect(
-      await codeOf(() =>
-        repository.create(
-          { id: uuidV7(), groupId, kind: `notes`, fileName: `n.csv`, file: csv(`A`), options: {} },
-          editor,
-          noteImportKind,
-        )
-      ),
-    ).toBe(`INVALID_REQUEST`)
+    const input = { id: uuidV7(), groupId, kind: `notes`, fileName: `n.csv`, file: csv(`A`) }
+    const invalid = { ...input, options: { header: `yes` } }
+    expect(await codeOf(() => repository.create(invalid, editor, noteImportKind)))
+      .toBe(`INVALID_REQUEST`)
+    // A kind without readOptions still refuses even an empty options object.
+    const plain = { ...noteImportKind, readOptions: undefined }
+    expect(await codeOf(() => repository.create({ ...input, options: {} }, editor, plain)))
+      .toBe(`INVALID_REQUEST`)
     expect((await sql`SELECT id FROM imports`).length).toBe(0)
   })
 })
@@ -1129,7 +1153,7 @@ Deno.test("imports asking for input: new options read the file again and reach t
   })
 })
 
-Deno.test("imports asking for input: nobody but the uploader and an admin can answer, and the notes kind takes no answer", async () => {
+Deno.test("imports asking for input: only the uploader and an admin can answer, and ready notes refuse changes", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor, onlyHere, viewer, stranger } = await team(sql)
     const kinds = [askingKind([]), noteImportKind]
@@ -1168,7 +1192,7 @@ Deno.test("imports asking for input: nobody but the uploader and an admin can an
           }),
         )
       ),
-    ).toBe(`INVALID_REQUEST`)
+    ).toBe(`VERSION_CONFLICT`)
   })
 })
 

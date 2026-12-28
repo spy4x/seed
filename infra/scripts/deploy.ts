@@ -476,7 +476,7 @@ export function planDeploy(
   // Excluded paths (env files, the private key, `.volumes` and all else outside include.txt) are
   // never deleted from the live directory: no --delete-excluded.
   const switchCommand = [
-    `rsync -a --delete ${
+    `rsync -a --checksum --delete ${
       [...filters(`${staging}/`), `${staging}/`, `${path}/`].map(shellQuote).join(" ")
     }`,
     `cp -p ${shellQuote(`${staging}/infra/envs/.env`)} ${shellQuote(`${path}/infra/envs/.env`)}`,
@@ -497,6 +497,9 @@ export function planDeploy(
         // No `-u`: it keeps every file that is newer on the server, so a rollback, or a deploy
         // after a file was edited there, left a mix of two versions and still reported success.
         "-avhz",
+        // Compares contents. By default rsync skips a file whose size and modification time match
+        // the server's copy, so a deploy could leave the old version and still report success.
+        "--checksum",
         // Removes files deleted here, so a stale module cannot break the build on the server.
         // Excluded paths (the env file, the private key) are never deleted: no --delete-excluded.
         "--delete",
@@ -518,6 +521,7 @@ export function planDeploy(
         "-e",
         "ssh",
         "-p",
+        "--checksum",
         "--chmod=F600",
         envFilePath,
         `${server}:${staging}/infra/envs/.env`,

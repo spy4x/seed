@@ -234,8 +234,10 @@ AuthScreen.connectSignUp	b87c7766f7e888e5
 AuthScreen.continue	31fbef162594de01
 AuthScreen.continueWith	9fa94be7fa6aace0
 AuthScreen.createAccount	798ca2ce18bf2038
-AuthScreen.demoGuestNote	a7abd61675187f3c
-AuthScreen.demoNote	cd3e6ed6dd9c492d
+AuthScreen.demoDetails	541a8ff7b2d37b41
+AuthScreen.demoGuestDetails	ec453ace2a21d8ff
+AuthScreen.demoMore	6acbffbbfaa6881d
+AuthScreen.demoNote	42b14953116714be
 AuthScreen.email	969ccbd3cf6300ec
 AuthScreen.emailSignInCode	d6687d2b32178d9e
 AuthScreen.emailSignUpCode	58bd5a1e69ade1ae
@@ -333,13 +335,15 @@ Benchmark.stepFirstNotes	7b12659117d6e19d
 Benchmark.stepMemory	f8ebe3824dcbfb37
 Benchmark.stepOf	e190a1209f1867e1
 Benchmark.stepSave	12c71c3b125b6e4b
-Benchmark.stepScroll	c9e45914451ed948
+Benchmark.stepScroll	3c7cbdf05f4bcfc1
 Benchmark.stepSearch	1ed8b66dcd8137d6
 Benchmark.stepStartOffline	52376c5eb20aff4f
+Benchmark.stepSteadyScroll	237b8f63eb7cd85f
 Benchmark.stepStorage	0fff50cccea8692b
 Benchmark.stop	cae7d57bc067a514
 Benchmark.stoppedAt	bba00dff2e9c5029
 Benchmark.storageOf	e9b064e6ea079579
+Benchmark.stressTest	b4f6efcc2f4802fe
 Benchmark.subtitle	e225b762e76d49a6
 Benchmark.title	1fa330e271ba9b77
 Benchmark.unavailableDetail	dfc75b8f9f53b31b
@@ -826,6 +830,7 @@ GroupTransfer.failed	952fc777dd1c025d
 GroupTransfer.newOwner	1cf8bc7ff36fdae7
 GroupTransfer.password	bbda702b4b0324a1
 GroupTransfer.somethingWrong	2478e266cf71adfb
+GroupTransfer.subscription	6a922308e6e2cf5f
 GroupTransfer.tooManyAttempts	1edc4a731dec8429
 GroupTransfer.transfer	3667f939d52f5974
 GroupTransfer.transferring	930c3f4bfd666134
@@ -897,7 +902,8 @@ GuestScreens.createRealAccount	a3e5827cc558d85c
 GuestScreens.delete	f9ffbce43309e64e
 GuestScreens.deleteAndSwitch	fc3988c4212f8439
 GuestScreens.deleteHint	4c0300bc16a80a88
-GuestScreens.demoWipe	bcd80342637ad88f
+GuestScreens.demoTask	b7e92970735214e5
+GuestScreens.demoWipe	77743f54105d2179
 GuestScreens.didNotWork	d010a8621f3358d1
 GuestScreens.done	11a6767d5674c7e4
 GuestScreens.email	969ccbd3cf6300ec
@@ -936,6 +942,7 @@ GuestScreens.otp	6407f903a17e05ac
 GuestScreens.passwordHint	0a50b47bb5a99b81
 GuestScreens.passwordOf	f51e788360965ae4
 GuestScreens.passwordOfThat	bf2253d676599acc
+GuestScreens.privacyOnly	5d7fb2a2215606a0
 GuestScreens.providerFailed	dceff7211df7c15c
 GuestScreens.rateLimited	ab98a5196b019baf
 GuestScreens.saving	23e39291d6135814
@@ -1094,6 +1101,7 @@ NoteAttachments.attach	e697cc1e45afa541
 NoteAttachments.cancel	19766ed6ccb2f4a3
 NoteAttachments.count	60ed39d6ebb6de57
 NoteAttachments.empty	3800a91e959599ef
+NoteAttachments.loading	ba3bbbe10d8bef66
 NoteAttachments.quota	8521e3f1f1c29b72
 NoteAttachments.quotaNoByteCap	008365d47a6deeae
 NoteAttachments.quotaNoCaps	d62d0af3a2c737f4
@@ -1101,6 +1109,7 @@ NoteAttachments.quotaNoFileCap	1791d3cb5230ed69
 NoteAttachments.removeConfirm	fffa2e32da712d49
 NoteAttachments.removeMessage	a850e9d73626046f
 NoteAttachments.removeTitle	e9ad345dff7975f2
+NoteAttachments.retry	d8b8392e2c542950
 NoteAttachments.title	634de114775082f0
 NoteAttachments.types	180209e6f548bccf
 NoteAttachments.waitingCreate	90af9e47fd05cc81

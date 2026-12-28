@@ -11,7 +11,8 @@
  *
  * Exits with the exit code of `deno test`.
  */
-import { filesLine, filesRun, LOCALE_ENV, relatedFlags, testFiles } from "./test.ts"
+import { filesLine, filesRun, relatedFlags, testFiles } from "./test.ts"
+import { LOCALE_ENV } from "./test-capture.ts"
 
 /** What the tests read from disk; each is in `RUN_ALL`, so a change to it runs every test. */
 export const READS = [

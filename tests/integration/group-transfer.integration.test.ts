@@ -72,9 +72,14 @@ Deno.test("transfer: the member becomes the owner and the owner an admin, with a
   await withSchema(async (sql) => {
     const { repository, groupId, owner, editor, viewer } = await team(sql)
     const before = BigInt(await revision(sql, groupId))
+    await sql`UPDATE groups SET updated_at = 'epoch' WHERE id = ${groupId}`
 
     expect(await repository.transferOwnership(groupId, editor, owner, "req-transfer")).toBe(true)
 
+    const [group] = await sql<{ updatedAt: Date }[]>`
+      SELECT updated_at FROM groups WHERE id = ${groupId}
+    `
+    expect(group.updatedAt.getTime()).toBeGreaterThan(0)
     expect(await owners(sql, groupId)).toEqual({ members: [editor], row: editor })
     expect(await memberRole(sql, groupId, owner)).toBe(GroupRole.ADMIN)
     expect(await memberRole(sql, groupId, viewer)).toBe(GroupRole.VIEWER)

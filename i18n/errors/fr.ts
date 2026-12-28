@@ -177,6 +177,8 @@ export default {
   "Reason.LINK_NOT_FOUND": "Ce lien n’existe plus.",
   "Reason.MEMBER_NOT_FOUND": "Cette personne n’est pas membre du groupe.",
   "Reason.MFA_REQUIRED": "Saisissez d’abord votre code à usage unique.",
+  "Reason.FOUNDING_SOLD_OUT":
+    "Le tarif fondateur est épuisé. Rechargez la page pour voir le prix actuel.",
   "Reason.PLAN_OWNED": "Ce groupe possède déjà son forfait, il n’y a donc plus rien à payer.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "Ce tarif n’est pas en vente en ce moment. Rechargez la page pour voir le tarif actuel.",
@@ -234,6 +236,8 @@ export default {
   "Reason.ROLE_TOO_HIGH": "Le rôle d’un jeton ne peut pas dépasser le vôtre.",
   "Reason.SAME_GROUP": "C’est déjà dans ce groupe.",
   "Reason.SEARCH_RATE_LIMITED": "Trop de recherches. Patientez une minute et réessayez.",
+  "Reason.SEARCH_TOO_SLOW":
+    "La recherche a pris trop de temps. Essayez avec moins de mots ou avec d’autres.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED":
     "Confirmez que chaque nouveau membre s’ajoute à la facture du groupe.",
   "Reason.SHARE_NOT_FOUND": "Ce partage n’existe plus.",
@@ -249,7 +253,8 @@ export default {
   "Reason.TAG_NAME_TAKEN": "Une étiquette porte déjà ce nom.",
   "Reason.TAG_NOT_FOUND": "Cette étiquette n’existe plus.",
   "Reason.TOKEN_ALREADY_REVOKED": "Ce jeton était déjà révoqué.",
-  "Reason.TOKEN_INVALID": "Ce jeton est manquant, révoqué ou expiré.",
+  "Reason.TOKEN_INVALID":
+    "Le jeton ou l’autorisation de l’application est introuvable, a été révoqué ou a expiré.",
   "Reason.TOKEN_NOT_FOUND": "Ce jeton n’existe plus.",
   "Reason.CREDENTIALS_NOT_FOUND": "Ces identifiants n’existent plus.",
   "Reason.TOKEN_SCOPE": "Ce jeton n’a pas l’autorisation de faire cela.",
@@ -257,7 +262,8 @@ export default {
   "Reason.TOO_MANY_CHANNELS":
     "Il n’y a plus de place pour d’autres canaux. Supprimez-en un d’abord.",
   "Reason.TOO_MANY_LINKS": "Il n’y a plus de place pour d’autres liens. Retirez-en un d’abord.",
-  "Reason.TOO_MANY_TOKENS": "Il n’y a plus de place pour d’autres jetons. Révoquez-en un d’abord.",
+  "Reason.TOO_MANY_TOKENS":
+    "Vous avez atteint la limite commune aux jetons et aux applications approuvées. Révoquez un jeton ou l’accès d’une application, puis réessayez.",
   "Reason.TOO_MANY_CREDENTIALS":
     "Il n’y a plus de place pour d’autres identifiants. Supprimez-en d’abord.",
   "Reason.TOO_SOON": "Vous l’avez demandé il y a moins d’un jour. Réessayez demain.",

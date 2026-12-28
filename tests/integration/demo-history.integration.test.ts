@@ -34,6 +34,10 @@ import {
   listAdminNewsletterSends,
   readAdminNewsletterStats,
 } from "@server/subscribers/admin-newsletter.ts"
+import {
+  announceNotificationChange,
+  listenForNotificationChanges,
+} from "@server/notifications/notification-hint.ts"
 import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
 import {
   count,
@@ -356,7 +360,7 @@ Deno.test("with notes off, a visitor's sample groups have members but no notes, 
     const userId = await signUpVisitor(sql, "visitor@example.net")
     const files = fakeFiles()
 
-    await seedWorkspace(db, sql, userId, OPTIONS.dataSeed, new Date(), files, NOTES_OFF)
+    await seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), files, NOTES_OFF)
 
     const { groups } = await workspaceOf(sql, userId)
     // The visitor's own first group and the three sample groups.
@@ -422,5 +426,62 @@ Deno.test("a group's first log row is dated when the group was made: hours or we
         .toEqual({ name: group.name, apart: true })
       expect(Date.now() - group.created.valueOf()).toBeLessThan(60_000)
     }
+  })
+})
+
+Deno.test("the sample groups tell the person's open pages once, after the write is saved", async () => {
+  await withSchema(async (sql) => {
+    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+    const userId = await signUpVisitor(sql, "visitor@example.net")
+    const markerId = userId + 1_000_000
+    const told: Promise<number>[] = []
+    let markers = 0
+    // Other runs share the database's channels, so only this visitor and the marker count.
+    const stop = await listenForNotificationChanges(sql, (change) => {
+      if (change.userId === markerId) markers++
+      if (change.userId !== userId) return
+      told.push(workspaceOf(sql, userId).then(({ groups }) => groups.length))
+    }, () => {})
+    /** Postgres delivers in order: once the marker is here, everything before it is too. */
+    const delivered = async () => {
+      const wanted = markers + 1
+      await announceNotificationChange(sql, markerId)
+      const until = Date.now() + 10_000
+      while (markers < wanted && Date.now() < until) await new Promise((r) => setTimeout(r, 10))
+      expect(markers).toBe(wanted)
+    }
+    try {
+      const broken = {
+        put: () => Promise.reject(new Error("storage is down")),
+        delete: () => Promise.resolve(),
+      }
+      await expect(seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), broken))
+        .rejects.toThrow("storage is down")
+      await delivered()
+      expect(told).toEqual([])
+
+      await seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), fakeFiles())
+      await delivered()
+      expect(await Promise.all(told))
+        .toEqual([fakeWorkspace(OPTIONS.dataSeed).length + 1])
+    } finally {
+      await stop()
+    }
+  })
+})
+
+Deno.test("a sample group write that fails halfway leaves nothing, and the next try writes it all", async () => {
+  await withSchema(async (sql) => {
+    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+    const userId = await signUpVisitor(sql, "visitor@example.net")
+    const broken = { ...fakeFiles(), put: () => Promise.reject(new Error("storage is down")) }
+
+    await expect(seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), broken))
+      .rejects.toThrow("storage is down")
+    expect((await workspaceOf(sql, userId)).groups).toHaveLength(1)
+
+    await seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), fakeFiles())
+    expect((await workspaceOf(sql, userId)).groups)
+      .toHaveLength(fakeWorkspace(OPTIONS.dataSeed).length + 1)
   })
 })

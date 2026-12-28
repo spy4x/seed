@@ -67,6 +67,7 @@ export function createBillingRoute(dependencies: BillingRouteDependencies): Hono
             groupId: groupIdOf(c),
             planId: input.planId,
             period: input.period ?? BillingPeriod.Monthly,
+            founding: input.founding,
             idempotencyKey: c.req.header("idempotency-key"),
           }),
         ),

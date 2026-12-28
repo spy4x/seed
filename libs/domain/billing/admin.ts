@@ -1,5 +1,6 @@
 import { type } from "arktype"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
+import type { FoundingCount, FoundingOffer } from "./founding.ts"
 import { BillingPeriod, type Plan, PLANS, priceOf } from "./plans.ts"
 import {
   accessEndsAt,
@@ -156,6 +157,8 @@ export interface AdminBillingCustomer {
   quantity: number | null
   /** How often the subscription bills, or `null` for a price no plan maps to. */
   period: BillingPeriod | null
+  /** The subscription is on the founding rate, which prices it. */
+  founding: boolean
   currentPeriodEnd: string | null
   cancelAtPeriodEnd: boolean
   trialEnd: string | null
@@ -230,6 +233,8 @@ export interface AdminBillingFigures {
   ending: number
   /** When the last provider event arrived, or `null` when none has. */
   lastEventAt: string | null
+  /** Each plan's founding rate: how many places it has, and how many are used and left. */
+  foundingOffers: (FoundingOffer & FoundingCount & { planId: string })[]
 }
 
 /** `GET /api/admin/billing/figures`. */
@@ -341,7 +346,9 @@ export function seatsOf(customer: Pick<AdminBillingCustomer, "quantity">): numbe
 }
 
 /** The fields of a customer its price is read from. */
-type PricedCustomer = Pick<AdminBillingCustomer, "planId" | "quantity" | "period">
+type PricedCustomer = Pick<AdminBillingCustomer, "planId" | "quantity" | "period"> & {
+  founding?: boolean
+}
 
 /**
  * What the subscription's plan costs for one of its periods at its list price, a month or a year:
@@ -356,7 +363,7 @@ export function billedPriceOf(
 ): Money | null {
   const plan = catalog.find((candidate) => candidate.id === customer.planId) ?? null
   if (plan === null || plan.amount === 0) return null
-  const price = priceOf(plan, customer.period ?? BillingPeriod.Monthly)
+  const price = priceOf(plan, customer.period ?? BillingPeriod.Monthly, customer.founding)
   if (price === null) return null
   const seats = plan.perSeat ? seatsOf(customer) : 1
   return { amount: price * seats, currency: plan.currency }

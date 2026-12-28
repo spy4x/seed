@@ -39,7 +39,7 @@ const operator = () => buildAuthData({ user: { id: OPERATOR, role: UserRole.OPER
 /** The operator area with this module over a fake service that records every call. */
 function buildApp(
   auth: APIContext["Variables"]["auth"] = operator(),
-  { fail = null as Error | null, publicDemoAdmin = false, demo = false } = {},
+  { fail = null as Error | null, publicDemoAdmin = false, demo = false, changed = true } = {},
 ) {
   const calls: unknown[][] = []
   const record = <T>(name: string, answer: T) => (...args: unknown[]) => {
@@ -49,6 +49,7 @@ function buildApp(
   const feedback: AdminFeedbackService = {
     list: record(`list`, page),
     mark: record(`mark`, { changed: true }),
+    setTestimonialApproval: record(`approval`, { changed }),
     reply: record(`reply`, undefined),
   }
   const route = createAdminRoute({
@@ -86,6 +87,8 @@ const ROUTES = [
   { method: `GET`, path: `` },
   { method: `POST`, path: `/${ID}/done` },
   { method: `POST`, path: `/${ID}/new` },
+  { method: `POST`, path: `/${ID}/approve` },
+  { method: `POST`, path: `/${ID}/withdraw` },
   { method: `POST`, path: `/${ID}/reply` },
 ]
 
@@ -106,8 +109,10 @@ describe(`operator area: feedback routes`, () => {
 
   it(`refuses an operator's cross-site write with 403 and calls nothing`, async () => {
     const { app, calls } = buildApp()
-    const response = await request(app, `POST`, `/${ID}/done`, { ...crossSiteHeaders })
-    expect(response.status).toBe(403)
+    for (const action of [`done`, `approve`, `withdraw`]) {
+      const response = await request(app, `POST`, `/${ID}/${action}`, { ...crossSiteHeaders })
+      expect(response.status).toBe(403)
+    }
     expect(calls).toEqual([])
   })
 
@@ -148,15 +153,54 @@ describe(`operator area: feedback routes`, () => {
     expect((await apiError(response)).reason).toBe(`FEEDBACK_NOT_FOUND`)
   })
 
-  it(`refuses the public demo's admin a mark with 403 and requests only seeded feedback`, async () => {
+  for (const [action, approved] of [[`approve`, true], [`withdraw`, false]] as const) {
+    it(`${action} passes the operator and reports changes and retries`, async () => {
+      for (const changed of [true, false]) {
+        const { app, calls } = buildApp(operator(), { changed })
+        const response = await request(app, `POST`, `/${ID}/${action}`)
+        expect(response.status).toBe(200)
+        expect(await response.json()).toEqual({ changed })
+        expect(calls).toEqual([[`approval`, ID, approved, ACTOR]])
+      }
+    })
+
+    it(`${action} rejects malformed ids before storage and reports missing feedback`, async () => {
+      const { app, calls } = buildApp(operator(), {
+        fail: new FeedbackError(`FEEDBACK_NOT_FOUND`, `This feedback does not exist.`),
+      })
+      const bad = await request(app, `POST`, `/bad/${action}`)
+      expect(bad.status).toBe(404)
+      expect((await apiError(bad)).reason).toBe(`FEEDBACK_NOT_FOUND`)
+      expect(calls).toEqual([])
+      const response = await request(app, `POST`, `/${ID}/${action}`)
+      expect(response.status).toBe(404)
+      expect((await apiError(response)).reason).toBe(`FEEDBACK_NOT_FOUND`)
+    })
+  }
+
+  it(`reports refused approval when the sender did not consent`, async () => {
+    const { app } = buildApp(operator(), {
+      fail: new FeedbackError(
+        `INVALID_REQUEST`,
+        `The sender did not agree to be quoted.`,
+        `mayQuote`,
+      ),
+    })
+    const response = await request(app, `POST`, `/${ID}/approve`)
+    expect(response.status).toBe(400)
+    expect((await apiError(response)).reason).toBe(`INVALID_REQUEST`)
+  })
+
+  it(`refuses public demo writes and requests only seeded feedback`, async () => {
     const { app, calls } = buildApp(operator(), { publicDemoAdmin: true })
-    for (const path of [`/${ID}/done`, `/${ID}/new`]) {
+    for (const path of [`/${ID}/done`, `/${ID}/new`, `/${ID}/approve`, `/${ID}/withdraw`]) {
       const response = await request(app, `POST`, path)
       expect(response.status).toBe(403)
       expect((await apiError(response)).message).toBe(DEMO_REFUSED)
     }
     expect((await request(app, `GET`, ``)).status).toBe(200)
-    expect(calls).toEqual([[`list`, `new`, 1, true]])
+    expect((await request(app, `GET`, `?status=approved&page=2`)).status).toBe(200)
+    expect(calls).toEqual([[`list`, `new`, 1, true], [`list`, `approved`, 2, true]])
   })
 
   it(`replies as the operator, with the message trimmed and its id in lower case`, async () => {

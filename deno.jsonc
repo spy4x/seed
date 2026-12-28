@@ -329,7 +329,7 @@
       "description": "With the errors profile running: makes GlitchTip's superuser and two projects, and writes their DSNs into the env file"
     },
     "db:upgrade": {
-      "command": "deno run -R=./infra,./.volumes,./.db-upgrade -W=./.db-upgrade --allow-run=docker,podman ./infra/scripts/db-upgrade.ts",
+      "command": "sh ./infra/scripts/db-upgrade.sh deno run -R=./infra,./.volumes,./.db-upgrade -W=./.db-upgrade --allow-run=docker,podman ./infra/scripts/db-upgrade.ts",
       "description": "Once per server and Postgres major version: moves the data from the older version to the current one (docs/postgres-upgrade.md)"
     },
     "proxy:network": {
@@ -417,7 +417,7 @@
     // tests/integration or other subfolders. The rest are folders, since a product deletes some of
     // their test files, and a missing file named here would fail the task.
     "guards": {
-      "command": "deno task test tests/*.test.ts i18n apps/mpa libs/server/blog",
+      "command": "deno run --no-config --no-lock --allow-read=docs,libs/server/db/migrations --allow-run=git infra/scripts/early-guards.ts && deno task test tests/*.test.ts i18n apps/mpa libs/server/blog",
       "description": "Fast repo-wide checks: file sizes, boundaries, Compose and CI files, translations, the website and the blog. Run after the last merge of main, before review"
     },
     "test:integration": {
@@ -553,42 +553,42 @@
     // refund billing event).
     // hono, postgres and arktype below must stay on the exact versions these packages were
     // published with, or two copies load and their types stop matching.
-    "@spy4x/validation": "jsr:@spy4x/validation@1.165.0",
-    "@spy4x/platform": "jsr:@spy4x/platform@1.165.0",
+    "@spy4x/validation": "jsr:@spy4x/validation@1.167.0",
+    "@spy4x/platform": "jsr:@spy4x/platform@1.167.0",
     // 1.157.0 lets the app draw the error pages of the MCP OAuth server.
-    "@spy4x/server": "jsr:@spy4x/server@1.165.0",
-    "@spy4x/realtime": "jsr:@spy4x/realtime@1.165.0",
+    "@spy4x/server": "jsr:@spy4x/server@1.167.0",
+    "@spy4x/realtime": "jsr:@spy4x/realtime@1.167.0",
     // the client codec from before error frames gained `reason` and `fields`, for the SPA's
     // version check test; declared here so a bump's `deno install --frozen=false` keeps it in
     // deno.lock
     "@spy4x/realtime-1.91.0/protocol": "jsr:@spy4x/realtime@1.91.0/protocol",
-    "@spy4x/integrations": "jsr:@spy4x/integrations@1.165.0",
-    "@spy4x/email": "jsr:@spy4x/email@1.165.0",
-    "@spy4x/net": "jsr:@spy4x/net@1.165.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.165.0",
-    // preact-components 20.1.1 imports these as caret ranges (such as ^1.159.0), which resolve to this
+    "@spy4x/integrations": "jsr:@spy4x/integrations@1.167.0",
+    "@spy4x/email": "jsr:@spy4x/email@1.167.0",
+    "@spy4x/net": "jsr:@spy4x/net@1.167.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.167.0",
+    // preact-components 20.4.0 imports these as caret ranges (such as ^1.159.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
-    "@spy4x/time": "jsr:@spy4x/time@1.165.0",
-    "@spy4x/search": "jsr:@spy4x/search@1.165.0",
+    "@spy4x/time": "jsr:@spy4x/time@1.167.0",
+    "@spy4x/search": "jsr:@spy4x/search@1.167.0",
 
     // apps/api
     "hono": "jsr:@hono/hono@4.13.8",
     "@hectorm/otpauth": "jsr:@hectorm/otpauth@9.5.2",
 
     // client
-    // spy4x/preact-components 20.1.1. Every package is published at one version together, so all
+    // spy4x/preact-components 20.4.0. Every package is published at one version together, so all
     // seven move in one change, and so does the npm copy of `@spy4x/preact-system` further down
     // (the Playwright config imports it under that name). They take preact and the signals
     // packages as caret ranges, so the versions below are the one copy that loads. wouter-preact
     // must stay on the version they pin, or two copies load.
-    "@spy4x/preact-charts": "jsr:@spy4x/preact-charts@20.1.1",
-    "@spy4x/preact-icons": "jsr:@spy4x/preact-icons@20.1.1",
-    "@spy4x/preact-server": "jsr:@spy4x/preact-server@20.1.1",
-    "@spy4x/preact-signals": "jsr:@spy4x/preact-signals@20.1.1",
-    "@spy4x/preact-system": "jsr:@spy4x/preact-system@20.1.1",
-    "@spy4x/preact-theme": "jsr:@spy4x/preact-theme@20.1.1",
-    "@spy4x/preact-ui": "jsr:@spy4x/preact-ui@20.1.1",
+    "@spy4x/preact-charts": "jsr:@spy4x/preact-charts@20.4.0",
+    "@spy4x/preact-icons": "jsr:@spy4x/preact-icons@20.4.0",
+    "@spy4x/preact-server": "jsr:@spy4x/preact-server@20.4.0",
+    "@spy4x/preact-signals": "jsr:@spy4x/preact-signals@20.4.0",
+    "@spy4x/preact-system": "jsr:@spy4x/preact-system@20.4.0",
+    "@spy4x/preact-theme": "jsr:@spy4x/preact-theme@20.4.0",
+    "@spy4x/preact-ui": "jsr:@spy4x/preact-ui@20.4.0",
     "preact": "npm:preact@10.29.8",
     "wouter-preact": "npm:wouter-preact@3.9.0",
     "@preact/signals": "npm:@preact/signals@2.5.1",
@@ -615,10 +615,10 @@
     // The MCP project's own client, which e2e/connect-app.e2e.ts connects as an app does.
     "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@1.32.3",
     // The npm name of `@spy4x/preact-system` above, for Playwright's loader; it moves with the seven.
-    "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@20.1.1",
+    "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@20.4.0",
     // The npm name of `@spy4x/platform` above, for the same reason: every e2e spec takes `uuidV7`
     // from it. It moves with the `@spy4x/*` packages.
-    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.165.0",
+    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.167.0",
 
     // shared/types — 2.2.3 matches spy4x/ts-libs and spy4x/preact-components
     // (spy4x/preact-components#121)
