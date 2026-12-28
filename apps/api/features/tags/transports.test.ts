@@ -380,12 +380,29 @@ for (const [via, open] of TRANSPORTS) {
       as.shutdown()
     })
 
-    it("refuses a colour that is no #rrggbb and an empty name", async () => {
+    it("replays queued creates and updates with old colour names as hex", async () => {
+      const s = stack()
+      const as = open(s, OWNER)
+      const queued = { ...create, color: "blue" }
+
+      expect(await as.command("tag.create", queued)).toMatchObject({
+        payload: { tag: { color: "#1d4ed8", version: 1 } },
+      })
+      expect(await as.command("tag.create", queued)).toMatchObject({ kind: "server.result" })
+      const updated = await as.command("tag.update", { ...create, color: "red", version: 1 })
+      expect(updated).toMatchObject({
+        payload: { tag: { color: "#b91c1c", version: 2 } },
+      })
+      expect(s.tags.writes).toBe(2)
+      as.shutdown()
+    })
+
+    it("refuses an invalid colour and an empty name", async () => {
       const s = stack()
       const as = open(s, OWNER)
 
       const answers = [
-        await as.command("tag.create", { ...create, color: "blue" }),
+        await as.command("tag.create", { ...create, color: "pink" }),
         await as.command("tag.create", { ...create, color: "#1d4ed" }),
         await as.command("tag.create", { ...create, name: "   " }),
       ]

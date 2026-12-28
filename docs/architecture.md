@@ -158,8 +158,9 @@ so it holds across API processes.
 - **Guests by address.** A guest account costs a click, so more guest accounts give no more
   writes. The address is read as the guest-start limit reads it (`signUpClient`).
 - **The refusal.** A call past the budget gets `rate_limited` (429), "Too many requests. Wait a
-  minute", and its handler does not run. A refused REST request also carries `Retry-After`. The
-  SPA's offline queue keeps the write and sends it again later.
+  minute", and its handler does not run. REST and `/api/call` send `Retry-After` in whole seconds,
+  rounded up from the remaining wait. The SPA's offline queue keeps the write and sends it again
+  later.
 - **Store outage.** When Valkey cannot be reached, calls pass and the failure is logged.
 
 ## Open large reads
@@ -185,8 +186,7 @@ again quietly ([Offline data](offline-data.md#which-answers-count-as-unreachable
 - **When the count ends.** When the last piece was handed to the client, when the client leaves, or
   after 60 seconds (10 minutes for an export). The API then drops the rest and breaks the answer
   off, so the client sees a failure and not a short answer.
-- **On a socket** an answer counts until the socket has nothing left to send. It has no deadline,
-  because closing a socket frees its frame only once the client is gone.
+- **On a socket** an answer counts until the socket has nothing left to send. It has no deadline.
 - **One process.** The count lives in memory, because one process serves the API and the limit
   guards that process's memory.
 

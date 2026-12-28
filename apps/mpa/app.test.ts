@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { stub } from "@std/testing/mock"
 import { App, registerIslands } from "@spy4x/preact-server"
 import { h } from "preact"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
@@ -183,6 +184,37 @@ describe("securityHeadersMiddleware", () => {
     expect(response.headers.get("strict-transport-security")).toBe(
       "max-age=15552000; includeSubDomains",
     )
+  }
+
+  const responses = [
+    ["/page", 200],
+    ["/redirect", 302],
+    ["/missing", 404],
+    ["/unavailable", 503],
+    ["/broken", 500],
+  ] as const
+  for (const [path, status] of responses) {
+    it(`logs only the final status once for a ${status} response (#2905)`, async () => {
+      const app = new App<State>()
+        .use(await securityHeadersMiddleware(config))
+        .get("/page", () => new Response("page"))
+        .get("/redirect", () => Response.redirect(config.webAppOrigin))
+        .post("/unavailable", () => new Response("busy", { status: 503 }))
+        .get("/broken", () => {
+          throw new Error("a route failed")
+        })
+        .handler()
+      const url = `${path}?token=private-query`
+      const request = status === 503
+        ? formPost(url, { email: "ada@example.com" })
+        : new Request(`${config.webAppOrigin}${url}`, { headers: { cookie: "private-header" } })
+      using logged = stub(console, "log")
+      const response = await app(request, info)
+
+      expect(response.status).toBe(status)
+      expectSecurityHeaders(response)
+      expect(logged.calls.map((call) => call.args)).toEqual([[`website status=${status}`]])
+    })
   }
 
   it("allows https: images on the blog's list and a post's page in every language, and nowhere else (#416, #1724)", async () => {

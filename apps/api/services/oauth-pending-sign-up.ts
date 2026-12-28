@@ -243,7 +243,7 @@ export function createPendingSignUp(deps: PendingSignUpDeps) {
             { id: firstGroupId, name: firstGroupName(language) },
             { invitation, referral },
           )
-          await tx.starterData.queue(user.id)
+          await tx.starterData.queue(user.id, language)
           await tx.authAudit.insert(
             deps.auditRow(
               c,

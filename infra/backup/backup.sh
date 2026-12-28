@@ -3,10 +3,11 @@
 #
 #   backup             a backup now, then one every 24 hours (what the `backup` service runs)
 #   backup once        one backup, then old snapshots are thinned out
-#   backup restore <snapshot>
+#   backup restore <snapshot> [--keep-sign-ins]
 #                      loads the snapshot with that id (`latest` for the newest) into the database
-#                      PGDATABASE names, which must hold no tables; without an id it lists the
-#                      snapshots and loads nothing
+#                      PGDATABASE names, which must hold no tables, then ends every session and
+#                      token in it (end-access.sql) unless told to keep them for a test restore;
+#                      without an id it lists the snapshots and loads nothing
 #   backup <command>   anything else runs as it is, with the repository set: `backup restic snapshots`
 #
 # It reads the database from libpq's variables (PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE) and
@@ -24,6 +25,8 @@ set -euo pipefail
 # The dump's name inside every snapshot.
 DUMP_NAME=db.dump
 VAPID_NAME=vapid.json
+# The last step of a restore, beside this script in the image too.
+END_ACCESS=$(dirname "${BASH_SOURCE[0]}")/end-access.sql
 # Touched after every complete run; the service's health check reads its age.
 OK_FILE=${BACKUP_OK_FILE:-/tmp/backup-ok}
 INTERVAL_SECONDS=86400
@@ -163,7 +166,11 @@ schedule() {
 }
 
 restore() {
-  local snapshot="${1:-}" tables found id saved
+  local snapshot="${1:-}" keep="${2:-}" tables found id saved
+  if [ "$#" -gt 2 ] || [[ -n $keep && $keep != --keep-sign-ins ]]; then
+    log "Usage: backup restore <id> [--keep-sign-ins]. Nothing was changed."
+    exit 1
+  fi
   # No default: the newest snapshot is not always the one to take. A replacement server saves its
   # own empty database as soon as it starts, and a backup made after the damage holds the damage.
   if [ -z "$snapshot" ]; then
@@ -194,6 +201,14 @@ restore() {
   # One transaction: a restore that fails half-way leaves the database empty, not half filled.
   restic dump "$id" "/$DUMP_NAME" |
     pg_restore --no-owner --no-password --exit-on-error --single-transaction --dbname "$PGDATABASE"
+  if [ -n "$keep" ]; then
+    log "Kept every session and token of the backup. Do not start the app on this database."
+  elif ! psql --no-psqlrc --no-password --quiet --file "$END_ACCESS"; then
+    log "RESTORE NOT FINISHED. The data is back, but the sessions and tokens of the backup still work." \
+      "Do not start the app. Fix the error above, then run this in the app's directory until it" \
+      "succeeds: deno task compose exec -T db psql -X -d \"${PGDATABASE}\" < infra/backup/end-access.sql"
+    exit 1
+  fi
   log "Restore done."
 }
 

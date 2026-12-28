@@ -26,6 +26,8 @@ export interface SiteSearchIslandProps {
   messages: Catalog
   /** The index of the page's language, such as `/de/search.json`. */
   src: string
+  /** The search page in the same language, up to and including `?q=`. */
+  searchPage: string
   /** The result groups, first to last. */
   groupOrder: readonly string[]
   /** The commands that open an address, in the order the palette lists them. */
@@ -74,7 +76,7 @@ const theme = createThemeStore()
 /**
  * The header's search: a magnifier on a phone, a field with its Ctrl/⌘+K hint from `sm` (the hint
  * hidden from `lg` to `xl`), and the palette it opens on a click, Ctrl/⌘+K or `/`, over the site's
- * index and its commands. Without JavaScript the trigger is a link to `/search`.
+ * index and its commands. Without JavaScript the trigger links to the localized search page.
  */
 export default function SiteSearchIsland(props: SiteSearchIslandProps): JSX.Element {
   useEffect(() => theme.attach(), [])
@@ -102,6 +104,7 @@ export default function SiteSearchIsland(props: SiteSearchIslandProps): JSX.Elem
     >
       <SiteSearch
         src={props.src}
+        searchPage={props.searchPage}
         fetch={(src) => fetch(src)}
         commands={commands}
         fallback={fallback}

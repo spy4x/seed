@@ -253,7 +253,7 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
         const language = signUpLanguage(null, c.req.header("accept-language"))
         await tx.group.createFirst({ id: firstGroupId, name: firstGroupName(language) }, user.id)
         // The same starter data as a sign-up: the worker writes the welcome note.
-        await tx.starterData.queue(user.id)
+        await tx.starterData.queue(user.id, language)
         await tx.guests.event(GuestEventKind.Created)
         await tx.authAudit.insert(own.auditRow(c, user.id, AuthAuditEventType.GUEST_STARTED))
         const started = await own.sessionsOver(tx.sessionStore, GUEST_SESSION_MINUTES).create({

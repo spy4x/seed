@@ -990,6 +990,74 @@ describe("the item editor", () => {
     expect(calls).toEqual([["publish"]])
   })
 
+  const alt = { vi: `Áo`, en: `Shirt` }
+  for (
+    const { name, colourId, descriptions, colours, change, initial = alt } of [
+      {
+        name: `send only the colour after a description refresh`,
+        colours: [RED],
+        change: { colourId: RED },
+      },
+      {
+        name: `send only descriptions after a colour refresh`,
+        descriptions: [`Back`],
+        change: { alt: { ...alt, en: `Back` } },
+      },
+      {
+        name: `clear only the colour`,
+        colourId: RED,
+        colours: [``],
+        change: { colourId: null },
+      },
+      {
+        name: `clear one description and keep the other language`,
+        descriptions: [``],
+        change: { alt: { ...alt, en: `` } },
+      },
+      {
+        name: `send both changed fields`,
+        descriptions: [`Front`],
+        colours: [RED],
+        change: { alt: { ...alt, en: `Front` }, colourId: RED },
+      },
+      { name: `close without saving untouched fields` },
+      {
+        name: `leave a missing description absent after reverting to empty`,
+        initial: { vi: alt.vi },
+        descriptions: [`Back`, ``],
+      },
+      {
+        name: `close without saving reverted fields`,
+        descriptions: [`Back`, alt.en],
+        colours: [RED, ``],
+      },
+    ]
+  ) {
+    it(`photo details: ${name}`, async () => {
+      const calls: unknown[][] = []
+      const photo = { ...ITEM_SAVED.photos[0], alt: initial, colourId: colourId ?? null }
+      const item = { ...ITEM_SAVED, photos: [photo] }
+      await mount(<ItemEditor calls={calls} item={item} />)
+      await clickOn(find(`[data-e2e=catalog-item-photo-menu]`))
+      await clickOn(find(`[data-e2e=catalog-item-photo-edit]`))
+      const updated = { ...photo, alt: { en: `New` }, colourId: RED }
+      await mount(<ItemEditor calls={calls} item={{ ...item, photos: [updated] }} />)
+      for (const text of descriptions ?? []) {
+        await type(find<HTMLInputElement>(`[data-e2e=catalog-item-photo-alt][lang=en]`), text)
+      }
+      for (const id of colours ?? []) {
+        const select = find<HTMLSelectElement>(`[data-e2e=catalog-item-photo-colour]`)
+        select.value = id
+        await act(() => {
+          select.dispatchEvent(new window.Event(`change`, { bubbles: true }) as unknown as Event)
+        })
+      }
+      await clickOn(find(`[data-e2e=catalog-item-photo-save]`))
+      expect(calls).toEqual(change ? [[`photo`, photo.id, change]] : [])
+      expect(document.querySelector(`[data-e2e=catalog-item-photo-dialog]`)).toBeNull()
+    })
+  }
+
   it("makes a photo the cover from its row's menu, named for the photo, and keeps focus on it", async () => {
     const calls: unknown[][] = []
     await mount(<ItemEditor calls={calls} item={ITEM_SAVED} reorder />)

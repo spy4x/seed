@@ -46,6 +46,8 @@ export interface OperationCaller {
   client: string
   /** The socket the call came in on; `OpenReads` asks it whether an answer was sent. */
   socket?: ManagedSocket
+  /** The HTTP adapter sets Retry-After on this request only. */
+  onRefusal?: (retryAfterMs: number) => void
 }
 
 /**
@@ -146,8 +148,12 @@ export function createOperationRateLimits(
         Object.entries(operations).map(([name, operation]) => [name, {
           kind: operation.kind,
           handle: async (call) => {
-            const decision = await spend(operation.kind, call.actor.userId, callers.get(call.actor))
-            if (!decision.allowed) throw new RealtimeRequestError(`rate_limited`, REFUSAL_MESSAGE)
+            const caller = callers.get(call.actor)
+            const decision = await spend(operation.kind, call.actor.userId, caller)
+            if (!decision.allowed) {
+              caller?.onRefusal?.(decision.retryAfterMs)
+              throw new RealtimeRequestError(`rate_limited`, REFUSAL_MESSAGE)
+            }
             return await operation.handle(call)
           },
         }]),

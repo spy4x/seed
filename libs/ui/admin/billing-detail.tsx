@@ -20,6 +20,7 @@ import {
   type AdminBillingPayment,
   adminBillingStatus,
   type AdminBillingTimeLength,
+  billedPriceOf,
   BILLING_AUDIT_EVENTS,
   BillingPeriod,
   BillingStatus,
@@ -39,6 +40,7 @@ import {
   billingDate,
   billingPlanName,
   BillingStatusLine,
+  money,
   perMonth,
 } from "./billing-list.tsx"
 import { useFormat, When } from "@spy4x/preact-ui/format"
@@ -236,7 +238,17 @@ export function AdminBillingCustomerScreen(props: AdminBillingCustomerScreenProp
 
   const { customer } = detail
   const view = adminBillingStatus(customer, props.now, detail.graceDays)
-  const yearly = perMonth(t, customer, format, props.plans)?.yearly ?? null
+  const monthly = perMonth(t, customer, format, props.plans)
+  const annualPrice = customer.period === BillingPeriod.Yearly &&
+      (customer.status === BillingStatus.Active || customer.status === BillingStatus.PastDue)
+    ? billedPriceOf(customer, props.plans)
+    : null
+  const line = perMonthLine(t, customer, monthly)
+  const monthlyLine = (
+    <span data-e2e="admin-billing-per-month">
+      {annualPrice ? t.t(`AdminBillingCustomer.monthlyEquivalent`, { amount: line }) : line}
+    </span>
+  )
   const entries = billingMenu(detail, props.payment, props.operator)
   const owner = adminGroupPersonName(t, customer.owner)
   const mayActOnReferrals = props.demoAdmin === false && !detail.operatorIsMember &&
@@ -332,14 +344,20 @@ export function AdminBillingCustomerScreen(props: AdminBillingCustomerScreenProp
               }]
               : []),
             {
-              label: t.t(`AdminBillingCustomer.perMonth`),
-              value: (
-                <span data-e2e="admin-billing-per-month">
-                  {perMonthLine(t, customer, format, props.plans)}
-                </span>
+              label: t.t(
+                annualPrice ? `AdminBillingCustomer.planPrice` : `AdminBillingCustomer.perMonth`,
               ),
-              hint: yearly
-                ? <span data-e2e="admin-billing-billed-yearly">{yearly}</span>
+              value: annualPrice
+                ? (
+                  <span data-e2e="admin-billing-billed-yearly">
+                    {t.t(`AdminBillingCustomer.perYear`, { amount: money(annualPrice) })}
+                  </span>
+                )
+                : monthlyLine,
+              hint: annualPrice
+                ? monthlyLine
+                : monthly?.yearly
+                ? <span data-e2e="admin-billing-billed-yearly">{monthly.yearly}</span>
                 : undefined,
             },
             {
@@ -451,10 +469,8 @@ function planLine(
 function perMonthLine(
   t: Translator<string>,
   customer: AdminBillingCustomer,
-  format: Pick<Formatters, "number">,
-  plans?: readonly Plan[],
+  amount: ReturnType<typeof perMonth>,
 ): string {
-  const amount = perMonth(t, customer, format, plans)
   if (amount === null) return t.t(`AdminBillingCustomer.unknownPrice`)
   if (amount.detail === null) return amount.amount
   return t.t(
