@@ -203,6 +203,7 @@ keeps it out of the address, the history and the device cache.
 | File                          | What it holds                                                          |
 | ----------------------------- | ---------------------------------------------------------------------- |
 | `state/notes.ts`              | The store: reads with `apiAsUser`, writes with `callCommand`, shows conflicts |
+| `state/note-edit.ts`          | What the store keeps of an open note: the typed text and its start     |
 | `state/notes.test.ts`         | The store against fake calls                                           |
 | `views/NotesView.tsx`         | Passes the store and the role to `NotesScreen`                         |
 | `views/NoteEditorView.tsx`    | Passes the store and the role to `NoteEditorScreen`                    |
