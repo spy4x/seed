@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test"
 import { playwrightBaseConfig } from "@jsr/spy4x__preact-system/playwright"
+import { configureTraceStreams } from "../fixtures/trace-streams.ts"
+
+configureTraceStreams()
 
 /**
  * Playwright configuration for the SPA as production serves it: the built files in the nginx
