@@ -38,7 +38,7 @@ LOCKED=11
 # minutes after its last refresh, so the next try can remove it.
 RETRY_SECONDS=3600
 FILES_NOT_READY=75
-# The file store has no metadata snapshot at all, as on a new install. Quiet the first time.
+# The file store has no metadata snapshot at all, as on a new install. Quiet on the service's first run.
 FILES_STARTING=76
 # libpq waits forever for a database that takes the connection and never answers; psql and pg_dump
 # give up after this many seconds instead, so a stuck database fails the run rather than hangs it.
@@ -181,13 +181,12 @@ record_success() {
 schedule() {
   # Without a handler the first process of a container ignores SIGTERM and a stop waits to kill it.
   trap 'exit 0' TERM INT
-  local code wait_seconds first_wait=yes
+  local code wait_seconds first_run=yes
   while true; do
     code=0
     wait_seconds=$INTERVAL_SECONDS
     backup_once || code=$?
-    if [ "$code" = "$FILES_STARTING" ] && [ -n "$first_wait" ]; then
-      first_wait=
+    if [ "$code" = "$FILES_STARTING" ] && [ -n "$first_run" ]; then
       wait_seconds=$RETRY_SECONDS
       log "Waiting for Garage's first metadata snapshot. The next try is in an hour."
     elif [[ $code == "$LOCKED" || $code == "$FILES_NOT_READY" || $code == "$FILES_STARTING" ]]; then
@@ -196,6 +195,7 @@ schedule() {
     elif [ "$code" != 0 ]; then
       log "BACKUP FAILED. The next try is in $((INTERVAL_SECONDS / 3600)) hours."
     fi
+    first_run=
     sleep "$wait_seconds" &
     wait $!
   done

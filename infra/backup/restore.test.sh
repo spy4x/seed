@@ -402,10 +402,10 @@ for attempt in 1 2 3 4; do
   run_backup "$SOURCE" || failed=$((failed + 1))
 done
 added=$(($(count "$PROJECT") - before))
-# 14 without the clean-up; 7 with it, or 8 when the four tries span a midnight that ends a week.
+# 14 without the clean-up; 8 with it (7 daily, and the oldest), or 9 when the tries span midnight.
 check "hourly tries with an incomplete store fail and keep the database snapshots bounded" \
   "4 failed, bounded" \
-  "$failed failed, $([ "$added" -le 8 ] && echo bounded || echo "$added snapshots added")"
+  "$failed failed, $([ "$added" -le 9 ] && echo bounded || echo "$added snapshots added")"
 check "they keep the database, web push keys and files of the last complete backup" \
   "3" "$(restic snapshots --json --host "$PROJECT" --tag "$run_tag" | grep -o '"short_id"' | wc -l)"
 mv "$work/snapshots" "$FILES_DIR/meta/snapshots"

@@ -44,8 +44,8 @@ Deno.test(`backup receives the active Compose profiles and the Garage mount`, as
   expect(services.backup.volumes).toContain(`../../.volumes/garage:/run/files:ro,z`)
 })
 
-// Stop the real scheduler at its first sleep, or its RUNS-th. With APPEARS set, Garage writes its
-// first snapshot during that sleep. The command doubles record only observable effects.
+// Stop the real scheduler at its first sleep, or its RUNS-th. During that sleep Garage writes its
+// first snapshot with APPEARS set, or loses all with LOST set. The doubles record only effects.
 const backupCommands = `
 restic() {
   echo "$*" >> calls
@@ -63,6 +63,7 @@ sleep() {
     mkdir -p files/data files/meta/snapshots/01
     echo metadata > files/meta/snapshots/01/db.sqlite
   fi
+  if [ -n "\${LOST:-}" ]; then rm -r files/meta/snapshots/01; fi
   echo >> slept
   [ "$(wc -l < slept)" -lt "\${RUNS:-1}" ] || exit 42
 }
@@ -244,6 +245,22 @@ for (
     }
   })
 }
+
+Deno.test(`scheduled backup fails at once when a store it saved loses its snapshots`, async () => {
+  const dir = await tempDir()
+  try {
+    await Deno.mkdir(`${dir}/files/data`, { recursive: true })
+    await Deno.mkdir(`${dir}/files/meta/snapshots/01`, { recursive: true })
+    await Deno.writeTextFile(`${dir}/files/meta/snapshots/01/db.sqlite`, `metadata`)
+    const env = { FILES_DIR: `files`, RUNS: `2`, LOST: `yes` }
+    const output = new TextDecoder().decode((await runBackup(dir, `schedule`, env)).stdout)
+    expect(output).toContain(`Backup done.`)
+    expect(output).not.toContain(`Waiting for`)
+    expect(output).toContain(`BACKUP FAILED. The next try is in an hour.`)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
 
 for (
   const [scenario, store, fail, code, marked] of [
