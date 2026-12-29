@@ -1117,6 +1117,12 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Чек-лист размещения",
   "AdminBlogEditor.videoLink": "Видео и Short",
   "AdminBlogEditor.publishedUpdated": "Опубликован: {date} · Обновлён: {updated}",
+  "AdminBlogEditor.noReport": "Отчёта об отправке пока нет.",
+  "AdminBlogEditor.deliverySoFar": "Промежуточные результаты отправки",
+  "AdminBlogEditor.processingFinished": "Обработка завершена",
+  "AdminBlogEditor.unknownCount": "нет данных",
+  "AdminBlogEditor.deliveryCounts": "Отправлено {sent} · Пропущено {skipped} · Ошибок {failed}",
+  "AdminBlogEditor.lastAttemptFailed": "Ошибок при последней попытке {failures}",
   "AdminBlogEditor.newsletterSkipped":
     "Рассылка пропущена. Отправка почты или выбранный список были недоступны.",
   "AdminBlogEditor.emailQueued": {
