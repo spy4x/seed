@@ -125,19 +125,23 @@ test("creates a note and gets a 500", async ({ request }) => {
     data: { email: \`bench-\${uuidV7()}@example.com\`, password: "Passw0rd!" },
   })
   expect(signedUp.ok(), await signedUp.text()).toBe(true)
+  const me = await (await request.get(\`\${apiBase}/api/auth/me\`)).json()
+  const commandHeaders = { ...headers, "x-realtime-user": String(me.id) }
   const groupId = uuidV7()
-  const group = await request.post(\`\${apiBase}/api/groups\`, {
-    headers,
+  const group = await request.post(\`\${apiBase}/api/call/group.create\`, {
+    headers: { ...commandHeaders, "idempotency-key": uuidV7() },
     data: { id: groupId, name: "Bench" },
   })
-  expect(group.status(), await group.text()).toBe(201)
+  expect(group.status(), await group.text()).toBe(200)
   await payForGroup(request, apiBase, groupId)
-  const note = await request.post(\`\${apiBase}/api/groups/\${groupId}/notes\`, {
-    headers,
-    data: { id: uuidV7(), title: "Shopping list", body: "" },
+  const note = await request.post(\`\${apiBase}/api/call/note.create\`, {
+    headers: { ...commandHeaders, "idempotency-key": uuidV7() },
+    data: { groupId, id: uuidV7(), title: "Shopping list", body: "" },
   })
   expect(note.status(), await note.text()).toBe(500)
-  console.log(\`BENCH_REQUEST_ID=\${(await note.json()).error.requestId}\`)
+  const requestId = note.headers()["x-request-id"]
+  expect(requestId).toBeTruthy()
+  console.log(\`BENCH_REQUEST_ID=\${requestId}\`)
 })
 `
 
