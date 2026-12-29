@@ -85,6 +85,13 @@ The app's `GET /api/auth/view-as?code=…` replaces the app cookies and redirect
 Every tab on that host shares the new session. The admin session stays separate. The view lasts
 30 minutes or until sign-out, and the person's audit trail records its start and end.
 
+While the view lasts, every signed-in page shows a banner that names the person and the operator
+(the operator's id when they have no name). **Leave** in the banner, and **Sign out** in the account
+menu and the command palette, end the view, clear its data from the browser and open the sign-in
+page. If that fails, the view stays open, says so and can be left again. The app refuses every
+change in a view and says why. The group the operator picks stays in the open page: it is not saved
+to the person's account or the browser, and a reload forgets it.
+
 ## Operator tokens
 
 An operator token lets an agent act in the operator area for the operator who made it, through
