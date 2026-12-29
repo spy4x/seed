@@ -169,7 +169,8 @@ describe("the subscribe form's send", () => {
     await time.tickAsync(0)
     expect((await refused).ok).toBe(false)
     const retried = form.send()
-    await time.tickAsync(0)
+    // Long enough for a new ticket to age, so a wrongly dropped one shows as a second ticket.
+    await time.tickAsync(2_000)
 
     expect(await retried).toEqual({ ok: true })
     expect(form.posted()).toEqual(["first", "first"])
