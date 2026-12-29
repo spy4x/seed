@@ -1,11 +1,10 @@
 import type { JSX } from "preact"
 import { useMemo, useState } from "preact/hooks"
-import { formatMoney } from "@spy4x/platform/universal/money-core"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { MoneyDisplay } from "@spy4x/preact-ui/money-display"
 import { RadioChips } from "@spy4x/preact-ui/radio-chips"
 import { Slider } from "@spy4x/preact-ui/slider"
 import { type FigureFrame, figureTranslator, PostFigure } from "../../components/post-figure.tsx"
+import { sitePrice } from "../../site-price.ts"
 
 /**
  * Hetzner Cloud's prices, in euro cents a month before VAT, read from its API
@@ -85,14 +84,14 @@ export function fallback(
   { server = `cx23`, developers = 1 }: Props,
   t: Translator<string>,
 ): string {
-  const euro = (amount: number) => formatMoney(amount, HETZNER.currency, t.language)
+  const euro = (amount: number) => sitePrice(amount, HETZNER.currency, t.language)
   const managed = managedMonthly(developers)
   const { cheaper, monthly } = savings(server, developers)
   const facts = t.t(`PostFigure.HostingCost.fallback`, {
     server: HETZNER.servers.find((entry) => entry.id === server)!.name,
     seed: euro(seedMonthly(server)),
     developers,
-    managed: formatMoney(managed, MANAGED.currency, t.language),
+    managed: sitePrice(managed, MANAGED.currency, t.language),
     managedEuro: euro(toEuro(managed)),
   })
   const verdict = t.t(
@@ -121,9 +120,7 @@ export default function HostingCost(
   const seed = seedMonthly(size)
   const managed = managedMonthly(team)
   const { cheaper, monthly } = savings(size, team)
-  const money = (amount: number, currency: string) => (
-    <MoneyDisplay amount={amount} currency={currency} locale={figure.language} />
-  )
+  const money = (amount: number, currency: string) => sitePrice(amount, currency, figure.language)
   const value = `text-2xl font-semibold tabular-nums text-foreground`
   return (
     <PostFigure
@@ -171,7 +168,7 @@ export default function HostingCost(
             <dd class={value}>{money(managed, MANAGED.currency)}</dd>
             <dd class="text-sm text-muted tabular-nums">
               {t.t(`PostFigure.HostingCost.inEuro`, {
-                amount: formatMoney(toEuro(managed), HETZNER.currency, figure.language),
+                amount: money(toEuro(managed), HETZNER.currency),
               })}
             </dd>
           </div>
@@ -185,12 +182,12 @@ export default function HostingCost(
             </dt>
             <dd class={value}>
               {t.t(`PostFigure.HostingCost.perMonth`, {
-                amount: formatMoney(monthly, HETZNER.currency, figure.language),
+                amount: money(monthly, HETZNER.currency),
               })}
             </dd>
             <dd class="text-sm text-muted tabular-nums">
               {t.t(`PostFigure.HostingCost.perYear`, {
-                amount: formatMoney(12 * monthly, HETZNER.currency, figure.language),
+                amount: money(12 * monthly, HETZNER.currency),
               })}
             </dd>
           </div>
