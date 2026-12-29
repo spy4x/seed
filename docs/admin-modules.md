@@ -148,10 +148,14 @@ and any a product registers), not the notes: they are mounted, and shown, while 
 served, and `GET /api/admin/modules` lists the id `attachments` then. Each file row carries its
 record's title, whatever the kind. With the notes on, the kind is served, so nothing changes.
 
-With the notes off (`NOTES=false`), the group's overview widget route is not mounted and answers
-404, since every widget counts notes. `GET /api/admin/modules` lists the id `notes` only while they
-are on, so the admin app then asks for no widget: the group page shows the member overview's empty
-card and no note count (the tag count stays). With no other kind served, the file routes answer 404
+Operators can read daily [token API calls](token-api.md) at
+`GET /api/admin/groups/:id/widgets/api.calls?from=YYYY-MM-DD&to=YYYY-MM-DD`. The dates are
+inclusive UTC days regardless of `timeZone`. The range can cover up to 366 days.
+
+With the notes off (`NOTES=false`), note widgets answer 404 and API calls remain available.
+`GET /api/admin/modules` lists the id `notes` only while they are on. With notes off, the admin
+app skips note widgets. The group page shows the member overview's empty card and no note count
+(the tag count stays). With no other kind served, the file routes answer 404
 too, and the page shows no Files tab or file count, and an address with `?tab=files` opens Members;
 with a product's own kind served, the Files tab stays and lists that kind's files, which the
 operator can open, download and remove, audited as ever. The dashboard, the
