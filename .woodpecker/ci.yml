@@ -647,8 +647,8 @@ services:
     # showed it failed. The shell below ends in `exec`, so Postgres gets the signal itself.
     # The data goes to memory when /dev/shm has 1 GiB free (262144 pages of 4 KiB), else to the
     # disk: Docker gives 64 MB unless the agent sets WOODPECKER_BACKEND_DOCKER_LIMIT_SHM_SIZE
-    # (docs/woodpecker-ci-setup.md). `tmpfs:` would need a trusted repository. The WAL limit keeps
-    # the log from filling that memory.
+    # (docs/woodpecker-ci-setup.md). `tmpfs:` would need a trusted repository. Under heavy writes,
+    # WAL can exceed the max_wal_size checkpoint target and fill that memory.
     entrypoint:
       - sh
       - -c

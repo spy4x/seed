@@ -81,10 +81,18 @@ checks the token with `createTurnstileCheck` from `@spy4x/server/http/turnstile`
 
 ## Find the sender in the logs
 
-Every API request log line ends with `ip=<address>`, the visitor's address as the rate limits
-read it: the proxy's `X-Real-IP` behind Traefik, else the connection's own address, and the
-visitor's own address when Cloudflare's proxy stands in front. Log retention does not change.
-Search the logs for a route and an address to see who sent a burst.
+When the visitor's address is available, the API logs it as `ip=<address>` in the JSON `data`
+field. The rate limits use the same address as the log. Behind Traefik it comes from `X-Real-IP`,
+otherwise from the connection. With Cloudflare's proxy in front, it is the visitor's own address.
+Log retention does not change.
+
+To trace a burst, replace `192.0.2.4` with the sender's address. Match the whole field so the
+search skips addresses such as `192.0.2.44`. To narrow the results to a route, append
+`| grep -F '/api/health'` with the path you need.
+
+```sh
+deno task compose logs --no-log-prefix api | grep -F '"data":"ip=192.0.2.4"'
+```
 
 ## The content security policy
 
