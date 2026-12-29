@@ -16,7 +16,7 @@ import { blogFigureExample } from "@domain/blog"
 
 const BUILT_PAGE = fromFileUrl(new URL("./dist/index.html", import.meta.url))
 const SECURITY_HEADERS = fromFileUrl(new URL("./security-headers.conf", import.meta.url))
-const FIGURE_FOLDER = new URL("../mpa/islands/post/", import.meta.url)
+const FIGURE_FOLDER = new URL("../../libs/ui/blog/islands/", import.meta.url)
 
 /** First figure tag for the blog editor's body hint, known at build time so the hint never jumps. */
 async function figureExample(): Promise<string | null> {

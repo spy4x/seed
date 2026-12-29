@@ -11,7 +11,7 @@ import type { APIContext } from "../_types.ts"
 import { userThenVisitor } from "../services/client-ip.ts"
 
 /**
- * Reads of the public routes (the blog, the catalog with its photos, the contact links) one client
+ * Reads of the public routes (including the blog and the catalog with its photos) one client
  * IP may make per {@link PUBLIC_READS_WINDOW_MS}, in one budget for all of them. Every page is one
  * read, and the website forwards the visitor's IP, so a person reading fast, a feed reader and a
  * search engine's crawler stay far below it; a script fetching every post or photo over and over

@@ -1982,6 +1982,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used} of {max}",
   "AdminGroup.deletedAccount": "A deleted account",
+  "AdminGroup.openUploader": "Open uploader",
   "AdminGroup.fileInNote": "{uploader} · {date} · in “{title}”",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · in “{title}” (in trash)",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · in an untitled note",

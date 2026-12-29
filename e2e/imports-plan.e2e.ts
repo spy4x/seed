@@ -1,3 +1,4 @@
+import { callNote, seedNote } from "./fixtures/notes.ts"
 import { Buffer } from "node:buffer"
 import { AxeBuilder } from "@axe-core/playwright"
 import { type Page } from "@playwright/test"
@@ -24,12 +25,20 @@ const step = (page: Page) => page.locator("[data-e2e=import-step]")
 /** Fills the group to its plan's note cap, whatever the catalog says it is. */
 async function fillToNoteCap(page: Page, groupId: string): Promise<void> {
   for (let index = 1; index <= 1000; index++) {
-    const added = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-      headers,
-      data: { id: uuidV7(), title: `Note ${index}`, body: "" },
+    const added = await callNote(page.request, headers, `note.create`, {
+      groupId,
+      id: uuidV7(),
+      title: `Note ${index}`,
+      body: "",
     })
-    if (added.status() === 402) return
-    expect(added.status(), await added.text()).toBe(201)
+    if (added.status() === 403) {
+      expect((await added.json()).error.details).toMatchObject({
+        code: `PLAN_LIMIT_REACHED`,
+        entitlement: `maxNotes`,
+      })
+      return
+    }
+    expect(added.status(), await added.text()).toBe(200)
   }
   throw new Error("the free plan took 1000 notes without a cap")
 }
@@ -60,11 +69,7 @@ test("an import the plan refuses keeps the file and the choices until the group 
     await pay(request, apiBase, groupId)
     await expect(page.locator("input[type=file]")).toHaveCount(1)
     await expect(notice(page)).toHaveCount(0)
-    const existing = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-      headers,
-      data: { id: uuidV7(), title: "Groceries", body: "" },
-    })
-    expect(existing.status(), await existing.text()).toBe(201)
+    await seedNote(page.request, headers, { groupId, id: uuidV7(), title: "Groceries", body: "" })
     await page.locator("input[type=file]").setInputFiles({
       name: "plan.csv",
       mimeType: "text/csv",

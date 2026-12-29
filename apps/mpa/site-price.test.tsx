@@ -7,7 +7,7 @@ import CostCalculator, {
   fallback as costFallback,
   monthlyCost,
   PRO_PRICE,
-} from "./islands/post/CostCalculator.tsx"
+} from "@ui/blog/islands/CostCalculator.tsx"
 import HostingCost, {
   fallback as hostingFallback,
   HETZNER,
@@ -16,8 +16,8 @@ import HostingCost, {
   savings,
   seedMonthly,
   toEuro,
-} from "./islands/post/HostingCost.tsx"
-import { sitePrice } from "./site-price.ts"
+} from "@ui/blog/islands/HostingCost.tsx"
+import { sitePrice } from "@ui/blog/site-price.ts"
 
 const signed: MoneyOptions = { signDisplay: `exceptZero` }
 

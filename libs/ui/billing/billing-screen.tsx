@@ -354,7 +354,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     body = (
       <p data-e2e="billing-gift">
         {endsAt
-          ? t.t(`GroupBillingPanel.gift`, { date: day(format, endsAt) })
+          ? t.t(`GroupBillingPanel.gift`, { date: format.dateTime(endsAt, `long`) })
           : t.t(`GroupBillingPanel.giftNoEnd`)}
       </p>
     )

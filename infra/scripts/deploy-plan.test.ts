@@ -63,7 +63,7 @@ Deno.test("planDeploy's switch syncs the staged tree into the live path and copi
   expect(line).toBe(
     `rsync -a --checksum --delete '--exclude-from=/srv/app.next/infra/deploy/exclude.txt' ` +
       `'--exclude=.env*' '--exclude=*.env' '--exclude=/${ENV_FILE}' ` +
-      `'--exclude=/infra/configs/vapid.json' ` +
+      `'--exclude=/infra/envs/**' '--exclude=/infra/configs/vapid.json' ` +
       `'--include-from=/srv/app.next/infra/deploy/include.txt' '--exclude=*' ` +
       `'/srv/app.next/' '/srv/app/' && ` +
       `cp -p '/srv/app.next/infra/envs/.env' '/srv/app/infra/envs/.env'`,

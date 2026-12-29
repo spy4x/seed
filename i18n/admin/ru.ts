@@ -2155,6 +2155,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used} из {max}",
   "AdminGroup.deletedAccount": "Удалённый аккаунт",
+  "AdminGroup.openUploader": "Открыть профиль загрузившего файл",
   "AdminGroup.fileInNote": "{uploader} · {date} · в заметке «{title}»",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · в заметке «{title}» (в корзине)",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · в заметке без названия",

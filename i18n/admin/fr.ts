@@ -2132,6 +2132,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used} sur {max}",
   "AdminGroup.deletedAccount": "Un compte supprimé",
+  "AdminGroup.openUploader": "Voir le compte de la personne qui a ajouté le fichier",
   "AdminGroup.fileInNote": "{uploader} · {date} · dans « {title} »",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · dans « {title} » (dans la corbeille)",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · dans une note sans titre",

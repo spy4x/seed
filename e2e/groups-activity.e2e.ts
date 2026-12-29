@@ -1,3 +1,4 @@
+import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Browser, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -71,11 +72,7 @@ test.describe("group activity", () => {
       })
       expect(renamed.status(), await renamed.text()).toBe(200)
       const noteId = uuidV7()
-      const note = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-        headers,
-        data: { id: noteId, title: "Plan", body: "" },
-      })
-      expect(note.status(), await note.text()).toBe(201)
+      await seedNote(page.request, headers, { groupId, id: noteId, title: "Plan", body: "" })
 
       // The owner reaches the log from the group page's Activity tab.
       await gotoApp(page, `/groups/${groupId}`, page.locator("[data-e2e=group-general-name]"))

@@ -2231,6 +2231,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used} من {max}",
   "AdminGroup.deletedAccount": "حساب محذوف",
+  "AdminGroup.openUploader": "فتح حساب من رفع الملف",
   "AdminGroup.fileInNote": "{uploader} · {date} · في «{title}»",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · في «{title}» (في سلة المهملات)",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · في ملاحظة بلا عنوان",

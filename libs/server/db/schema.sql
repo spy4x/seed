@@ -677,6 +677,17 @@ CREATE TABLE billing_events (
     CONSTRAINT billing_events_event_type_check CHECK (event_type BETWEEN 1 AND 7)
 );
 
+CREATE TABLE billing_invoices (
+    invoice_id TEXT PRIMARY KEY,
+    event_id VARCHAR(255) NOT NULL UNIQUE REFERENCES billing_events(id),
+    occurred_at TIMESTAMPTZ NOT NULL,
+    customer_id TEXT,
+    subscription_id TEXT,
+    amount BIGINT NOT NULL,
+    currency TEXT NOT NULL,
+    decimals SMALLINT NOT NULL
+);
+
 -- Invitations to a group. See the migration for the why.
 CREATE TABLE group_invitations (
     id UUID PRIMARY KEY,

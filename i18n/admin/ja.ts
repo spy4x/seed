@@ -1931,6 +1931,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{max}中{used}",
   "AdminGroup.deletedAccount": "削除されたアカウント",
+  "AdminGroup.openUploader": "アップロードしたユーザーを開く",
   "AdminGroup.fileInNote": "{uploader} · {date} · 「{title}」内",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · 「{title}」内（ゴミ箱）",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · 無題のメモ内",

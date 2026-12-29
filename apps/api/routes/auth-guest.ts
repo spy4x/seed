@@ -48,8 +48,10 @@ export function createGuestRoute(
   const alreadySignedIn: MiddlewareHandler<APIContext> = async (c, next) => {
     const state = c.get("auth")
     if (!state) return await next()
-    const guest = state.user.guestSince ? "already-guest" : "signed-in"
-    return c.json({ guest } satisfies GuestStartResponse, 200)
+    const body: GuestStartResponse = state.user.guestSince
+      ? { guest: "already-guest", userId: state.user.id }
+      : { guest: "signed-in" }
+    return c.json(body, 200)
   }
   const off: MiddlewareHandler<APIContext> = async (c, next) => {
     if (!guests.enabled) return errorResponse(c, `not_found`, { message: GUEST_ANSWERS.off })
@@ -87,12 +89,12 @@ export function createGuestRoute(
         if (started.outcome === GuestStartOutcome.Off) {
           return errorResponse(c, `not_found`, { message: GUEST_ANSWERS.off })
         }
-        const guest = started.outcome === GuestStartOutcome.Started
-          ? "started"
+        const body: GuestStartResponse = started.outcome === GuestStartOutcome.Started
+          ? { guest: "started" }
           : started.outcome === GuestStartOutcome.AlreadyGuest
-          ? "already-guest"
-          : "signed-in"
-        return c.json({ guest } satisfies GuestStartResponse, guest === "started" ? 201 : 200)
+          ? { guest: "already-guest", userId: started.userId }
+          : { guest: "signed-in" }
+        return c.json(body, body.guest === "started" ? 201 : 200)
       },
     )
     .get(`/guest/switch`, isAuthenticated2FA, rateLimits.normal, async (c) => {

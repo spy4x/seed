@@ -11,10 +11,10 @@ import {
   type BlogSegment,
   checkBlogFigure,
 } from "@domain/blog"
-import type { FigureFrame } from "./components/post-figure.tsx"
+import type { FigureFrame } from "./post-figure.tsx"
 
 /**
- * The interactive figures a post can hold: one file each in `islands/post/`, named after
+ * The interactive figures a post can hold: one file each in `islands/`, named after
  * its tag (`CostCalculator.tsx` is `<CostCalculator />`). The folder is the list: a new file is a
  * new tag, with nothing else to edit. `docs/blog.md` says how to add one.
  *
@@ -28,7 +28,7 @@ import type { FigureFrame } from "./components/post-figure.tsx"
  * @module
  */
 
-/** What a file in `islands/post/` exports. */
+/** What a file in `islands/` exports. */
 export interface PostFigureModule {
   /** The island: the figure, drawn inside `PostFigure` so its root is `figure[data-live]`. */
   // deno-lint-ignore no-explicit-any
@@ -82,7 +82,7 @@ export async function readFigureFolder(folder: URL): Promise<Record<string, unkn
 /** The folder imported statically under Vite (the website's build and the admin app). */
 const BUNDLED: Record<string, unknown> | undefined = (import.meta as { env?: unknown }).env
   // @ts-ignore: Vite replaces `import.meta.glob`; Deno's types do not know it.
-  ? import.meta.glob(`./islands/post/*.tsx`, { eager: true })
+  ? import.meta.glob(`./islands/*.tsx`, { eager: true })
   : undefined
 
 let loaded: Promise<ReadonlyMap<string, PostFigureModule>> | undefined
@@ -94,7 +94,7 @@ let loaded: Promise<ReadonlyMap<string, PostFigureModule>> | undefined
 export function postFigures(): Promise<ReadonlyMap<string, PostFigureModule>> {
   loaded ??= BUNDLED
     ? Promise.resolve(figureRegistry(BUNDLED))
-    : readFigureFolder(new URL(/* @vite-ignore */ `./islands/post/`, import.meta.url))
+    : readFigureFolder(new URL(/* @vite-ignore */ `./islands/`, import.meta.url))
       .then(figureRegistry)
   return loaded
 }

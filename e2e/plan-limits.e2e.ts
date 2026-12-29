@@ -1,3 +1,4 @@
+import { callNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -35,9 +36,11 @@ async function upgrade(request: APIRequestContext, groupId: string): Promise<voi
 }
 
 async function addNote(page: Page, groupId: string, title: string): Promise<NoteAdded> {
-  const response = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-    headers,
-    data: { id: uuidV7(), title, body: "" },
+  const response = await callNote(page.request, headers, `note.create`, {
+    groupId,
+    id: uuidV7(),
+    title,
+    body: "",
   })
   return { status: response.status(), body: await response.json() }
 }
@@ -56,7 +59,8 @@ interface NoteAdded {
 async function fillToNoteCap(page: Page, groupId: string): Promise<number> {
   for (let index = 1; index <= 1000; index++) {
     const added = await addNote(page, groupId, `Note ${index}`)
-    if (added.status === 201) continue
+    if (added.status === 200) continue
+    expect(added.status, JSON.stringify(added.body)).toBe(403)
     expect(added.body.error?.details?.entitlement, JSON.stringify(added.body)).toBe("maxNotes")
     return added.body.error!.details!.limit!
   }
@@ -75,11 +79,11 @@ test.describe("plan limits", () => {
         await expect(page).toHaveURL(BILLING_LANDING)
         expect(page.url()).toContain(groupId)
         const added = await addNote(page, groupId, "Before paying")
-        expect(added.status, JSON.stringify(added.body)).toBe(402)
+        expect(added.status, JSON.stringify(added.body)).toBe(403)
         expect(added.body.error?.details).toMatchObject({ entitlement: "maxNotes", limit: 0 })
       } else {
         await expect(page).toHaveURL(/\/notes$/)
-        expect((await addNote(page, groupId, "On Free")).status).toBe(201)
+        expect((await addNote(page, groupId, "On Free")).status).toBe(200)
       }
     } finally {
       await cleanup(request, owner, { soft: true })
@@ -122,7 +126,7 @@ test.describe("plan limits", () => {
         .toHaveAttribute("href", `/groups/${groupId}/billing`)
 
       await upgrade(request, groupId)
-      expect((await addNote(page, groupId, "On Pro")).status).toBe(201)
+      expect((await addNote(page, groupId, "On Pro")).status).toBe(200)
     } finally {
       await cleanup(request, owner, { soft: true })
     }

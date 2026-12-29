@@ -5,6 +5,7 @@
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { stub } from "@std/testing/mock"
 import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
@@ -48,6 +49,7 @@ const window = new Window({ url: "http://admin.localhost/blog" })
 const own = {
   document: globalThis.document,
   FormData: globalThis.FormData,
+  DataTransfer: globalThis.DataTransfer,
   getComputedStyle: globalThis.getComputedStyle,
 }
 
@@ -55,6 +57,7 @@ beforeAll(() => {
   Object.assign(globalThis, {
     document: window.document,
     FormData: window.FormData,
+    DataTransfer: window.DataTransfer,
     getComputedStyle: window.getComputedStyle.bind(window),
   })
 })
@@ -550,6 +553,47 @@ describe("the blog editor", () => {
     expect(document.querySelector("[data-e2e=admin-blog-insert-image]")?.textContent).toBe(
       "Insert image",
     )
+  })
+
+  it(`keeps the selection when the body loses focus before Insert image becomes available`, async () => {
+    const props = editorProps([])
+    await mount(<AdminBlogEditorScreen {...props} />)
+    const body = find<HTMLTextAreaElement>(`[data-e2e=admin-blog-body]`)
+    body.focus()
+    body.setSelectionRange(0, 6)
+    body.blur()
+
+    const calls: unknown[] = []
+    let open = false
+    const image: NonNullable<AdminBlogEditorScreenProps[`image`]> = {
+      image: NO_BLOG_IMAGE_DIALOG,
+      onOpen: () => {
+        open = true
+      },
+      onClose: () => {},
+      onInsert: (_file, _alt, selection) => {
+        calls.push(selection)
+        return Promise.resolve(null)
+      },
+    }
+    await mount(<AdminBlogEditorScreen {...props} image={image} />)
+    expect(find(`[data-e2e=admin-blog-body]`)).toBe(body)
+    await clickOn(find(`[data-e2e=admin-blog-insert-image]`))
+    const opened = { ...image, image: { ...NO_BLOG_IMAGE_DIALOG, open } }
+    await mount(<AdminBlogEditorScreen {...props} image={opened} />)
+    const input = find<HTMLInputElement>(`#blog-image-file`)
+    // Deno's object URLs only accept its own Blob, not the page's File.
+    using _preview = stub(URL, `createObjectURL`, () => `blob:http://admin.localhost/preview`)
+    const file = new window.File([`x`], `shot.png`, { type: `image/png` })
+    Object.defineProperty(input, `files`, { configurable: true, writable: true, value: [file] })
+    await act(() => {
+      input.dispatchEvent(new window.Event(`change`, { bubbles: true }) as unknown as Event)
+    })
+    await settle()
+    await type(`[data-e2e=admin-blog-image-alt]`, `A`)
+    await submit(`[data-e2e=admin-blog-image-submit]`)
+    await settle()
+    expect(calls).toEqual([{ start: 0, end: 6 }])
   })
 
   it("passes each typed field up and saves on submit", async () => {
