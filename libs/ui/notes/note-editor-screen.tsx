@@ -339,9 +339,13 @@ function Editor(props: WithGroup): JSX.Element {
   const [choosingGroup, setChoosingGroup] = useState(false)
   const hasMenu = note !== null && (moveTargets.length > 0 || props.onDelete !== undefined)
   const title = useRef<HTMLTextAreaElement>(null)
+  // The app keeps "Enter a title." while the person types, so the screen drops it once they have.
+  const titleError = errors.title === `NoteMessages.titleRequired` && value.title.trim()
+    ? null
+    : errors.title
   useEffect(() => {
-    if (errors.title) title.current?.focus()
-  }, [errors.title])
+    if (titleError) title.current?.focus()
+  }, [titleError])
   // The same checks as the menu items: a dialog opens only where the menu would offer it.
   const request = props.requestDialog
   useEffect(() => {
@@ -355,7 +359,11 @@ function Editor(props: WithGroup): JSX.Element {
   return (
     <ScreenForm
       pending={saving || props.moving}
-      onSubmit={onSave}
+      onSubmit={() => {
+        onSave?.()
+        // The same refusal twice changes nothing above, so focus moves from here.
+        if (!value.title.trim()) title.current?.focus()
+      }}
     >
       <EditorPage>
         <PageHeader
@@ -371,8 +379,10 @@ function Editor(props: WithGroup): JSX.Element {
               dir="auto"
               name="title"
               aria-label={t.t(`NoteEditor.titleLabel`)}
-              aria-invalid={errors.title ? "true" : undefined}
-              aria-describedby={errors.title ? "note-title-error" : undefined}
+              aria-invalid={titleError ? "true" : undefined}
+              aria-describedby={titleError ? "note-title-error" : undefined}
+              // Native required would stop submission before the editor can show its error.
+              aria-required="true"
               autocomplete="off"
               placeholder={t.t(`NoteEditor.titleLabel`)}
               class="-mx-2 block w-screen max-w-full min-w-0 resize-none overflow-hidden rounded-md border-0 bg-transparent px-2 py-2 sm:py-0 text-xl font-semibold text-foreground field-sizing-content placeholder:text-muted hover:bg-hover focus:bg-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus sm:text-2xl"
@@ -388,7 +398,6 @@ function Editor(props: WithGroup): JSX.Element {
               }}
               onInput={(e) =>
                 onChange?.({ ...value, title: e.currentTarget.value.replace(/\r?\n/g, " ") })}
-              required
             />
           }
           subtitle={group.name}
@@ -421,9 +430,9 @@ function Editor(props: WithGroup): JSX.Element {
         {props.intro}
         <Stack>
           {note && props.authorship && <AuthorshipLine authorship={props.authorship} />}
-          {errors.title && (
+          {titleError && (
             <p id="note-title-error" class="text-sm text-danger" data-e2e="note-title-error">
-              {messageText(t, errors.title)}
+              {messageText(t, titleError)}
             </p>
           )}
           {!note && (
