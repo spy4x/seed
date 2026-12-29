@@ -78,7 +78,7 @@ function periodEndHelp(
   plan: string,
   keptUntil: Date | null,
   periodEnd: string | null,
-  now: Date,
+  alreadyFree: boolean,
   format: Pick<Formatters, "date">,
 ): ComponentChildren {
   const sentence = (key: string, date?: string) => (
@@ -86,11 +86,11 @@ function periodEndHelp(
       <Rich
         parts={t.parts(key, { group, plan, date: date ?? `` })}
         tags={{ group: groupName }}
-      />{" "}
-      {t.t(`AdminBillingCustomer.renewHint`)}
+      />
+      {!alreadyFree && ` ${t.t(`AdminBillingCustomer.renewHint`)}`}
     </>
   )
-  if (keptUntil !== null && keptUntil.getTime() <= now.getTime()) {
+  if (alreadyFree) {
     return sentence(`AdminBillingCustomer.alreadyFree`)
   }
   if (keptUntil === null || (periodEnd !== null && keptUntil.getTime() === Date.parse(periodEnd))) {
@@ -157,6 +157,7 @@ export function ActionDialog(
     ? billingDate(customer.currentPeriodEnd, format)
     : null
   const keptUntil = planEndsIfCancelledAt(customer, detail.graceDays)
+  const alreadyFree = keptUntil !== null && keptUntil.getTime() <= props.now.getTime()
   const payment = props.payment.payment ?? null
 
   const [length, setLength] = useState<AdminBillingTimeLength>(`1m`)
@@ -268,7 +269,7 @@ export function ActionDialog(
                       plan,
                       keptUntil,
                       customer.currentPeriodEnd,
-                      props.now,
+                      alreadyFree,
                       format,
                     )
                     : t.t(`AdminBillingCustomer.alreadySet`)}
@@ -282,7 +283,12 @@ export function ActionDialog(
                 <OptionLabel
                   title={t.t(`AdminBillingCustomer.now`)}
                   help={nowAllowed
-                    ? t.t(`AdminBillingCustomer.nowHelp`, { group: isolate(group) })
+                    ? t.t(
+                      alreadyFree
+                        ? `AdminBillingCustomer.nowAlreadyFree`
+                        : `AdminBillingCustomer.nowHelp`,
+                      { group: isolate(group) },
+                    )
                     : t.t(NEEDS_SUPERVISOR)}
                 />
               ),
