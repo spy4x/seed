@@ -263,9 +263,9 @@ VLOGS_SHIP=false
 - **Logs.** The host's own shipper (promtail in rostok's stack) already stores every container's
   log, labelled with `project`, the Compose project name. `VLOGS_SHIP=false` stops Vector from
   sending them a second time; it still reads them and makes the API and website counters and the
-  backup's gauge for vmagent. Query them in the host's Grafana as `project:<project>`, with the lower-case
-  `PROJECT`, because Compose lower-cases its project name. Any value of
-  `VLOGS_SHIP` but empty, `true` or `false` stops Vector at its start.
+  backup's gauge for vmagent. Query them in the host's Grafana as `project:<project>`, with the
+  lower-case `PROJECT`, because Compose lower-cases its project name. Any value of `VLOGS_SHIP`
+  but empty, `true` or `false` stops Vector at its start.
 - **Alerts.** Copy `infra/configs/alerts.yml` once per host into the stack's alert folder (rostok:
   `configs/victoria-metrics/alerts/` on the server), deploy it, and restart `hl-vmalert`. Both disk
   rules need metrics labelled with `project`. Keep `host-monitoring` off and check that the
