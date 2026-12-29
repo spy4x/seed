@@ -23,6 +23,7 @@ import { selectionStore } from "../state/selection.ts"
 import { demoMode } from "../state/demo.ts"
 import { UserMFAStatus, UserRole } from "@domain/identity"
 import { sessionState, type SessionUser } from "../state/session.ts"
+import { configureModules } from "../modules.ts"
 import { OnboardingView } from "./OnboardingView.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
@@ -329,6 +330,123 @@ describe("OnboardingView for a guest", () => {
     await press("Dismiss")
 
     expect(details()?.open).toBe(true)
+  })
+
+  it("keeps the row open through the tour taken after a refused Dismiss, and gives focus to its heading", async () => {
+    signIn(new Date())
+    demoMode.value = true
+    await mount(storeOver(fresh, { refuse: true }).store)
+    await press("Dismiss")
+
+    await press("Take the tour")
+    expect(details()?.open).toBe(true)
+    expect(focused().textContent).toBe("Notes")
+
+    await press("Skip tour")
+    expect(details()?.open).toBe(true)
+    expect(focused().textContent).toBe("Get started")
+  })
+
+  describe("with no steps left to draw (notes off)", () => {
+    beforeAll(() => {
+      configureModules({ notes: false })
+      signIn(new Date())
+    })
+    afterAll(() => configureModules({}))
+
+    const offer = () => root!.querySelector("[data-e2e=onboarding-tour-offer]")
+    const start = async (store = storeOver(fresh).store) => {
+      signIn(new Date())
+      demoMode.value = true
+      await mount(store)
+      return store
+    }
+    /** Presses one of the offer's two buttons, which must be on the page. */
+    const answer = async (name: string) => {
+      expect(offer()?.textContent).toContain(name)
+      await press(name)
+    }
+
+    it("draws the tour offer alone, with both buttons and no folded row", async () => {
+      await start()
+
+      expect(offer()?.textContent).toContain("Take the tour")
+      expect(offer()?.textContent).toContain("Skip the tour")
+      expect(root!.querySelector("[data-e2e=onboarding-tour-start]")).not.toBe(null)
+      expect(root!.querySelector("[data-e2e=onboarding-tour-skip]")).not.toBe(null)
+      expect(details()).toBe(null)
+    })
+
+    it("draws no box once the tour is no longer offered", async () => {
+      await start(storeOver({ ...fresh, tourSeen: true }).store)
+
+      // The card's column, above the tour, holds nothing.
+      const column = root!.querySelector("[data-e2e=onboarding]")!.firstElementChild!
+      expect(column.childElementCount).toBe(0)
+    })
+
+    it("opens the tour on Take the tour", async () => {
+      const store = await start()
+
+      await answer("Take the tour")
+
+      expect(store.tourOpen.value).toBe(true)
+      expect(focused().textContent).toBe("Groups")
+    })
+
+    it("removes the offer on Skip the tour and moves focus to the page's heading", async () => {
+      const store = await start()
+
+      await answer("Skip the tour")
+
+      expect(store.tourOffered.value).toBe(false)
+      expect(offer()).toBe(null)
+      expect(focused().tagName).toBe("H1")
+    })
+
+    for (const way of ["Done", "Close", "Escape"] as const) {
+      it(`moves focus to the page's heading when the tour ends by ${way}`, async () => {
+        const store = await start()
+        await answer("Take the tour")
+
+        if (way === "Done") {
+          await act(() => void (store.tourIndex.value = 2))
+          await press("Done")
+        } else if (way === "Close") {
+          const close = window.document.querySelector(`button[aria-label="Close"]`)!
+          await act(() => void (close as unknown as HTMLButtonElement).click())
+        } else {
+          const key = new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+          await act(() => void window.document.activeElement!.dispatchEvent(key))
+        }
+
+        expect(store.tourOpen.value).toBe(false)
+        expect(offer()).toBe(null)
+        expect(focused().tagName).toBe("H1")
+      })
+    }
+
+    it("brings the offer back with the error when the end is not saved, with focus still shown", async () => {
+      let refuse = (_: Error) => {}
+      const store = createOnboardingStore({
+        query: () => Promise.resolve(fresh) as Promise<never>,
+        command: () => new Promise<never>((_, reject) => refuse = reject),
+      })
+      await start(store)
+      await answer("Skip the tour")
+      expect(offer()).toBe(null)
+
+      await act(async () => {
+        refuse(new Error("offline"))
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+
+      expect(offer()).not.toBe(null)
+      expect(root!.querySelector("[data-e2e=onboarding-error]")?.textContent).toContain(
+        "Could not save that. Try again.",
+      )
+      expect(focused().tagName).toBe("H1")
+    })
   })
 })
 
