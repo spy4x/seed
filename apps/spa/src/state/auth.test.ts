@@ -710,46 +710,48 @@ describe("two-factor enrolment", () => {
     expect(sessionState.value.user?.mfa).toBe(UserMFAStatus.CONFIGURED)
   })
 
-  it("marks the user's authenticator app as removed after disabling", async () => {
-    sessionState.value = {
-      ...sessionState.value,
-      user: { ...user, mfa: UserMFAStatus.CONFIGURED } as unknown as User,
-    }
-    apiSucceeds()
-
-    expect(await totpDisconnect({ password: "correct-horse" })).toEqual({ ok: true })
-
-    expect(sessionState.value.user?.mfa).toBe(UserMFAStatus.NOT_CONFIGURED)
-  })
-
-  for (const proof of [{ password: "correct-horse" }, { otp: "123456" }]) {
-    it(`sends the ${Object.keys(proof)[0]} as the proof for disabling`, async () => {
+  for (
+    const [name, proof] of [
+      ["password", { password: "correct-horse" }],
+      ["current authenticator code", { otp: "123456" }],
+      ["recent passkey sign-in", {}],
+    ] as const
+  ) {
+    it(`removes the authenticator with a ${name}`, async () => {
+      sessionState.value = {
+        ...sessionState.value,
+        user: { ...user, mfa: UserMFAStatus.CONFIGURED } as unknown as User,
+      }
+      const expectedBody = JSON.stringify(proof)
       const sent: unknown[] = []
       globalThis.fetch = (_input, init) => {
-        sent.push(JSON.parse(String(init?.body)))
+        sent.push(init?.body)
         return Promise.resolve(Response.json({ success: true }))
       }
 
-      await totpDisconnect(proof)
-
-      expect(sent).toEqual([proof])
+      expect(await totpDisconnect(proof)).toEqual({ ok: true })
+      expect(sent).toEqual([expectedBody])
+      expect(sessionState.value.user?.mfa).toBe(UserMFAStatus.NOT_CONFIGURED)
     })
   }
 
-  it("keeps the authenticator app and hands back the refusal when the proof is wrong", async () => {
-    sessionState.value = {
-      ...sessionState.value,
-      user: { ...user, mfa: UserMFAStatus.CONFIGURED } as unknown as User,
-    }
-    globalThis.fetch = () =>
-      Promise.resolve(Response.json({ error: "Invalid password" }, { status: 400 }))
+  for (
+    const [proof, error] of [
+      [{ password: "wrong-horse" }, "Invalid password"],
+      [{}, "Sign in again with your passkey"],
+    ] as const
+  ) {
+    it(`keeps the authenticator and returns the refusal: ${error}`, async () => {
+      sessionState.value = {
+        ...sessionState.value,
+        user: { ...user, mfa: UserMFAStatus.CONFIGURED } as unknown as User,
+      }
+      globalThis.fetch = () => Promise.resolve(Response.json({ error }, { status: 400 }))
 
-    expect(await totpDisconnect({ password: "wrong-horse" })).toEqual({
-      ok: false,
-      error: "Invalid password",
+      expect(await totpDisconnect(proof)).toEqual({ ok: false, error })
+      expect(sessionState.value.user?.mfa).toBe(UserMFAStatus.CONFIGURED)
     })
-    expect(sessionState.value.user?.mfa).toBe(UserMFAStatus.CONFIGURED)
-  })
+  }
 })
 
 describe("deleteAccount", () => {
