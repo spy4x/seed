@@ -75,11 +75,14 @@ Deno.test("the purge of deleted notes against Postgres", async (t) => {
         UPDATE notes SET deleted_at = now() - make_interval(days => ${NOTE_RESTORE_DAYS + 1})
         WHERE id = ${old.id}
       `
-      const processor = createOutboxProcessor(sql, {
-        store: createPostgresAuthStore(sql),
-        sender: null,
-        brand: { webAppUrl: "http://app.localhost" },
-        log: () => {},
+      const processor = createOutboxProcessor({
+        sql,
+        mail: {
+          store: createPostgresAuthStore(sql),
+          sender: null,
+          brand: { webAppUrl: "http://app.localhost" },
+          log: () => {},
+        },
       })
 
       // Started two days ago: its first 03:00 UTC run is due, and the next one it writes differs.

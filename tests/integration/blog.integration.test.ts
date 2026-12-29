@@ -165,22 +165,13 @@ function processorFor(
   sender: EmailSender | null = null,
   crosspost: BlogCrosspostSetup | null = null,
 ) {
-  return createOutboxProcessor(
+  return createOutboxProcessor({
     sql,
-    { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
-    null,
-    SETUP,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
+    mail: { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
+    subscribers: SETUP,
     crosspost,
-    liveSite(sql),
-  )
+    fetcher: liveSite(sql),
+  })
 }
 
 /** Runs every due outbox row once, as the worker does, with the newsletter set up. */

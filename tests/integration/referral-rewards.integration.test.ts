@@ -684,24 +684,14 @@ Deno.test("the worker's processor runs the job with the referrals switch it was 
     await referral(sql, stripe)
     const run = async (referrals: boolean) => {
       await enqueueJob(sql, REFERRAL_REWARDS_JOB, uuidV7(), { inMs: 0 })
-      const settings = [undefined, undefined, undefined, undefined, undefined] as const
-      await createOutboxProcessor(
+      await createOutboxProcessor({
         sql,
-        { store: {} as never, sender: {} as never, brand: { webAppUrl: `` }, log: () => {} },
-        stripe.provider,
-        null,
-        0,
-        true,
-        null,
-        JOBS_ON_TEST_PLANS,
-        ...settings,
-        ...settings,
-        null,
-        undefined,
-        capturingLogger().log,
-        undefined,
+        mail: { store: {} as never, sender: {} as never, brand: { webAppUrl: `` }, log: () => {} },
+        provider: stripe.provider,
+        jobs: JOBS_ON_TEST_PLANS,
+        log: capturingLogger().log,
         referrals,
-      ).drainOnce()
+      }).drainOnce()
     }
     await run(false)
     expect(stripe.balances()).toEqual({})
