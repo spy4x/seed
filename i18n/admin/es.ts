@@ -2371,7 +2371,7 @@ export default {
   "AdminJobs.keepIt": "Mantenerla",
   "AdminNotFound.title": "Página no encontrada",
   "AdminNotFound.description":
-    "Esta dirección no lleva a ninguna página de administración. Revisa si tiene una errata o empieza desde el panel.",
+    "Esta dirección no lleva a ninguna página de administración. Comprueba que esté bien escrita o empieza desde el panel.",
   "AdminNotFound.toDashboard": "Ir al panel",
   "AdminNav.dashboard": "Panel",
   "AdminNav.stats": "Estadísticas",
