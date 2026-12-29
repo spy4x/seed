@@ -2,7 +2,6 @@
 import { expect } from "@std/expect"
 import postgres from "postgres"
 import { postgresFakePayments } from "@server/billing/fake-payments.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import {
   FAKE_COUNTS,
   fakeDemoData,
@@ -34,6 +33,10 @@ import {
   listAdminNewsletterSends,
   readAdminNewsletterStats,
 } from "@server/subscribers/admin-newsletter.ts"
+import {
+  announceNotificationChange,
+  listenForNotificationChanges,
+} from "@server/notifications/notification-hint.ts"
 import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
 import {
   count,
@@ -49,11 +52,12 @@ import {
   withSchema,
   workspaceOf,
 } from "./demo.ts"
+import { waitUntilBlockedBy } from "./wait-until-blocked.ts"
 
 /** The public demo's history, audit order, billing and notes switch (docs/demo.md), against a real Postgres. */
 
-const withDemo = populatedOnce((sql) => seedDemo(new AppDbBase({ sql }), sql, OPTIONS))
-const withDevelopment = populatedOnce((sql) => seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS))
+const withDemo = populatedOnce((sql) => seedDemo(sql, OPTIONS))
+const withDevelopment = populatedOnce((sql) => seedDemo(sql, DEV_OPTIONS))
 
 Deno.test("the demo seed's history fills the admin panel's screens", async (t) => {
   await withDemo(async (sql) => {
@@ -172,11 +176,58 @@ async function outOfOrder(
   return rows
 }
 
+Deno.test("the demo seed publishes both histories together and keeps concurrent audit ids", async () => {
+  await withSchema(async (sql) => {
+    const visitor = await signUpVisitor(sql, "visitor@example.net")
+    const visible = () =>
+      sql`
+      SELECT (SELECT count(*) FROM audit_events) AS activity,
+             (SELECT count(*) FROM auth_audits) AS sign_ins
+    `
+    const before = await visible()
+    const { seed, during, published } = await sql.begin(async (tx) => {
+      // Stop the seed after it writes both histories, before it orders them.
+      await tx`LOCK TABLE search_counts IN SHARE MODE`
+      const [{ pid }] = await tx`SELECT pg_backend_pid() AS pid`
+      const seed = seedDemo(sql, OPTIONS)
+      await waitUntilBlockedBy(sql, pid, seed)
+      const during = await visible()
+
+      // These older rows would move to the front if the seed sorted them too.
+      const [activity] = await tx`
+        INSERT INTO audit_events (event_kind, created_at)
+        VALUES ('visitor.action', '2000-01-01') RETURNING id
+      `
+      const [signIn] = await tx`
+        INSERT INTO auth_audits (user_id, event_type, created_at)
+        VALUES (${visitor}, ${AuthAuditEventType.SIGNED_IN}, '2000-01-01') RETURNING id
+      `
+      return { seed, during, published: { activity, signIn } }
+    })
+    expect(await seed).toBe(true)
+    expect(during).toEqual(before)
+    const [activity] = await sql`SELECT id FROM audit_events WHERE event_kind = 'visitor.action'`
+    const [signIn] = await sql`
+      SELECT id FROM auth_audits WHERE user_id = ${visitor} AND created_at = '2000-01-01'
+    `
+    expect({ activity, signIn }).toEqual(published)
+  })
+})
+
+Deno.test("a failed demo seed leaves neither audit history behind", async () => {
+  await withSchema(async (sql) => {
+    await sql`ALTER TABLE search_counts ADD CONSTRAINT refuse_search CHECK (false)`
+    await expect(seedDemo(sql, OPTIONS)).rejects.toThrow("refuse_search")
+    expect(await sql`SELECT id FROM audit_events LIMIT 1`).toHaveLength(0)
+    expect(await sql`SELECT id FROM auth_audits LIMIT 1`).toHaveLength(0)
+  })
+})
+
 Deno.test("the seeds' audit rows are never after now and have ids in the order of their times", async () => {
   // A Friday that passed, and the Tuesday that dated a GitHub link 50 minutes after now.
   for (const now of [new Date("2026-10-23T12:00:00Z"), new Date("2026-10-27T18:25:59Z")]) {
     await withSchema(async (sql) => {
-      await seedDemo(new AppDbBase({ sql }), sql, { ...DEV_OPTIONS, now })
+      await seedDemo(sql, { ...DEV_OPTIONS, now })
       for (const table of ["audit_events", "auth_audits"]) {
         const [{ latest }] = await sql<{ latest: Date }[]>`
           SELECT max(created_at) AS latest FROM ${sql(table)}
@@ -330,8 +381,7 @@ const NO_NOTES = { notes: 0, tags: 0, noteTags: 0, attachments: 0, imports: 0, a
 
 Deno.test("with notes off, the demo seed writes every person and group but no notes, tags or attachments", async () => {
   await withSchema(async (sql) => {
-    expect(await seedDemo(new AppDbBase({ sql }), sql, { ...DEV_OPTIONS, notes: NOTES_OFF }))
-      .toBe(true)
+    expect(await seedDemo(sql, { ...DEV_OPTIONS, notes: NOTES_OFF })).toBe(true)
 
     expect(await notesRows(sql)).toEqual(NO_NOTES)
     const counts = await count(sql)
@@ -351,8 +401,7 @@ Deno.test("with notes off, the demo seed writes every person and group but no no
 
 Deno.test("with notes off, a visitor's sample groups have members but no notes, tags or files", async () => {
   await withSchema(async (sql) => {
-    const db = new AppDbBase({ sql })
-    await seedDemo(db, sql, { ...OPTIONS, notes: NOTES_OFF })
+    await seedDemo(sql, { ...OPTIONS, notes: NOTES_OFF })
     const userId = await signUpVisitor(sql, "visitor@example.net")
     const files = fakeFiles()
 
@@ -425,11 +474,52 @@ Deno.test("a group's first log row is dated when the group was made: hours or we
   })
 })
 
+Deno.test("the sample groups tell the person's open pages once, after the write is saved", async () => {
+  await withSchema(async (sql) => {
+    await seedDemo(sql, OPTIONS)
+    const userId = await signUpVisitor(sql, "visitor@example.net")
+    const markerId = userId + 1_000_000
+    const told: Promise<number>[] = []
+    let markers = 0
+    // Other runs share the database's channels, so only this visitor and the marker count.
+    const stop = await listenForNotificationChanges(sql, (change) => {
+      if (change.userId === markerId) markers++
+      if (change.userId !== userId) return
+      told.push(workspaceOf(sql, userId).then(({ groups }) => groups.length))
+    }, () => {})
+    /** Postgres delivers in order: once the marker is here, everything before it is too. */
+    const delivered = async () => {
+      const wanted = markers + 1
+      await announceNotificationChange(sql, markerId)
+      const until = Date.now() + 10_000
+      while (markers < wanted && Date.now() < until) await new Promise((r) => setTimeout(r, 10))
+      expect(markers).toBe(wanted)
+    }
+    try {
+      const broken = {
+        put: () => Promise.reject(new Error("storage is down")),
+        delete: () => Promise.resolve(),
+      }
+      await expect(seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), broken))
+        .rejects.toThrow("storage is down")
+      await delivered()
+      expect(told).toEqual([])
+
+      await seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), fakeFiles())
+      await delivered()
+      expect(await Promise.all(told))
+        .toEqual([fakeWorkspace(OPTIONS.dataSeed).length + 1])
+    } finally {
+      await stop()
+    }
+  })
+})
+
 Deno.test("a sample group write that fails halfway leaves nothing, and the next try writes it all", async () => {
   await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+    await seedDemo(sql, OPTIONS)
     const userId = await signUpVisitor(sql, "visitor@example.net")
-    const broken = { put: () => Promise.reject(new Error("storage is down")) }
+    const broken = { ...fakeFiles(), put: () => Promise.reject(new Error("storage is down")) }
 
     await expect(seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), broken))
       .rejects.toThrow("storage is down")

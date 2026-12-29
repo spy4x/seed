@@ -442,6 +442,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "Nothing recorded.",
   "AdminBillingCustomer.historyNote":
     "Operator actions only. Invoices, payments and plan changes are in Stripe.",
+  "AdminBillingCustomer.founding": "{plan} · founding rate",
   "AdminBillingCustomer.planLine": {
     "one": "{plan}, {count} member",
     "other": "{plan}, {count} members",
@@ -510,6 +511,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "At the end of the period",
   "AdminBillingCustomer.alreadySet": "Already set to end then.",
   "AdminBillingCustomer.now": "Now",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} is already on Free. The current period isn't refunded. Refund it separately if needed. The owner isn't notified.",
   "AdminBillingCustomer.nowHelp":
     "{group} moves to Free right away. The current period isn't refunded; refund it separately if needed. The owner isn't notified.",
   "AdminBillingCustomer.undoTitle": "Keep {group}'s subscription?",
@@ -1032,9 +1035,9 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Sharing checklist",
   "AdminBlogEditor.videoLink": "Video and Short",
   "AdminBlogEditor.publishedUpdated": "Published {date} · Updated {updated}.",
-  "AdminBlogEditor.emailedTo": {
-    "one": "Emailed to {count} on {date}",
-    "other": "Emailed to {count} on {date}",
+  "AdminBlogEditor.emailQueued": {
+    "one": "Email queued on {date} for {count} subscriber.",
+    "other": "Email queued on {date} for {count} subscribers.",
   },
   "AdminBlogEditor.willEmail": "Emailed to the <list>{list}</list> list when it goes live.",
   "AdminBlogEditor.significant":
@@ -1593,7 +1596,7 @@ export default {
   "AdminContactLinks.notFoundHint": "It may have been removed.",
   "AdminContactLinks.loadingLink": "Loading the link",
   "AdminContactLinks.newLink": "New contact link",
-  "AdminContactLinks.channel": "Channel",
+  "AdminContactLinks.channel": "Type",
   "AdminContactLinks.opens": "Opens <href>{href}</href>",
   "AdminContactLinks.suchAs": "Such as <example>{example}</example>",
   "AdminContactLinks.label": "Label (optional)",

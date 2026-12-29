@@ -50,6 +50,8 @@ const PRO: GroupBilling = {
   subscribed: true,
   hasCustomer: true,
   seatPrice: null,
+  founding: false,
+  foundingOffer: null,
   period: null,
   gift: null,
   referralCode: null,
@@ -232,7 +234,9 @@ describe("keeping a guest account with a passkey", () => {
         expect(reads).toBe(typeof status === "string" ? 0 : 1)
         expect(sessionState.value.user).toEqual(expected)
         expect(sessionState.value.isMfaRequired).toBe(status === 202)
-        if (expected === guest) expect(seen.every((user) => user === guest)).toBe(true)
+        if (expected === guest) {
+          for (const user of seen) expect(user).toEqual(guest)
+        }
         if (switchTo !== undefined) expect(seen.slice(1)).not.toContain(guest)
       } finally {
         unsubscribe()

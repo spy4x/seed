@@ -1,5 +1,9 @@
 import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
+import { ReadRefused } from "@spy4x/realtime/read-cache"
+import { configureModules, startModules, stopChanges } from "../modules.ts"
+import { onlineTags } from "../state/tags.ts"
 import type { User } from "@domain/identity"
 import {
   ClientTransport,
@@ -99,6 +103,12 @@ class FakeWebSocket {
 
   close() {
     this.readyState = 3
+  }
+
+  /** Closes the socket as the server does, or, without a code, as a lost connection does. */
+  drop(code = 1006) {
+    this.close()
+    this.#emit("close", { code, reason: "", wasClean: code !== 1006 })
   }
 
   #emit(type: string, event: unknown) {
@@ -404,7 +414,126 @@ describe("updateCheck", () => {
   })
 })
 
+describe(`online tag lists`, () => {
+  let restore: () => void
+  const requests: string[] = []
+  beforeEach(() => {
+    restore = installLocalStorage().restore
+    FakeWebSocket.opened = []
+    globals.location = { protocol: `https:`, host: `app.example.test` }
+    globals.WebSocket = FakeWebSocket
+    visiblePage()
+    sessionState.value = { ...signedOut, user: { id: 7 } as User }
+    requests.length = 0
+    globalThis.fetch = (input, init) => {
+      const user = new Headers(init?.headers).get(`x-realtime-user`)
+      requests.push(`${init?.method ?? `GET`} ${input} as ${user}`)
+      return Promise.resolve(Response.json({ tags: [{ id: `rest` }] }))
+    }
+  })
+  afterEach(() => {
+    stopChanges()
+    configureModules({})
+    restore()
+  })
+
+  const reads = { pull: () => {}, check: () => Promise.resolve() }
+
+  it(`queries each group on the open socket and never retries a refusal over REST`, async () => {
+    configureModules({ realtime: true, offline: false })
+    startModules(7, reads)
+    const socket = FakeWebSocket.opened[0]
+    socket.accept()
+    await settled()
+    const sync = socket.sent.find((frame) => frame.kind === `client.sync`)
+    socket.receive({ kind: `server.ack`, ackId: sync?.id })
+    await settled()
+
+    const first = onlineTags.fetchList(`g1`)
+    const empty = onlineTags.fetchList(`g2`)
+    const denied = onlineTags.fetchList(`g3`).catch((error) => error)
+    await settled()
+    expect(requests).toEqual([])
+    const queries = socket.sent.filter((frame) => frame.kind === `client.query`)
+    expect(queries.map(({ name, payload }) => [name, payload])).toEqual([
+      [`tag.list`, { groupId: `g1` }],
+      [`tag.list`, { groupId: `g2` }],
+      [`tag.list`, { groupId: `g3` }],
+    ])
+    socket.receive({
+      kind: `server.error`,
+      requestId: queries[2].id,
+      code: `forbidden`,
+      message: `Not allowed`,
+      reason: `FORBIDDEN`,
+    })
+    socket.receive({ kind: `server.result`, requestId: queries[1].id, payload: { tags: [] } })
+    const tags = [{ id: `t1`, groupId: `g1`, noteCount: 2 }]
+    socket.receive({ kind: `server.result`, requestId: queries[0].id, payload: { tags } })
+    expect(await first).toEqual(tags)
+    expect(await empty).toEqual([])
+    expect(await denied).toBeInstanceOf(RealtimeRequestError)
+    expect(await denied).toMatchObject({ code: `forbidden`, reason: `FORBIDDEN` })
+    expect(requests).toEqual([])
+  })
+
+  for (const state of [`off`, `connecting`, `closed`]) {
+    it(`uses REST while the socket is ${state}`, async () => {
+      configureModules({ realtime: state !== `off`, offline: false })
+      startModules(7, reads)
+      if (state === `closed`) FakeWebSocket.opened[0].drop()
+      expect(await onlineTags.fetchList(`g1`)).toEqual([{ id: `rest` }])
+      expect(requests).toEqual([`GET /api/groups/g1/tags as 7`])
+      meAnswers(403, { error: { code: `forbidden`, message: `Denied`, reason: `FORBIDDEN` } })
+      const error = await onlineTags.fetchList(`g1`).catch((error) => error)
+      expect(error).toBeInstanceOf(ReadRefused)
+      expect(error).toMatchObject({ status: 403, code: `FORBIDDEN`, failure: `Denied` })
+    })
+  }
+})
+
 describe("connectRealtime", () => {
+  it("waits longer before each reconnect while the server keeps closing the socket for its message size", async () => {
+    const storage = installLocalStorage()
+    const time = new FakeTime()
+    try {
+      FakeWebSocket.opened = []
+      globals.location = { protocol: "https:", host: "app.example.test" }
+      globals.WebSocket = FakeWebSocket
+      visiblePage()
+      sessionState.value = { ...signedOut, user: { id: 7 } as User }
+      meAnswers(200, { id: 7 })
+
+      connectRealtime(7, () => {})
+      const openedAt: number[] = []
+      // Two minutes in which every socket opens, is answered and is closed at once with 1009.
+      for (let step = 0; step < 1_200; step++) {
+        if (FakeWebSocket.opened.length > openedAt.length) {
+          openedAt.push(Date.now())
+          const socket = FakeWebSocket.opened.at(-1)!
+          socket.accept()
+          await time.tickAsync(0)
+          const sync = socket.sent.find((frame) => frame.kind === "client.sync")
+          socket.receive({ kind: "server.ack", ackId: sync?.id })
+          socket.drop(1009)
+        }
+        await time.tickAsync(100)
+      }
+
+      const waits = openedAt.slice(1).map((at, index) => at - openedAt[index])
+      // It keeps trying; the waits double from half a second up to 30 seconds, each cut by up to
+      // half at random.
+      expect(waits.length).toBeGreaterThanOrEqual(6)
+      expect(waits.length).toBeLessThanOrEqual(13)
+      expect(waits[0]).toBeGreaterThanOrEqual(250)
+      expect(waits[5]).toBeGreaterThanOrEqual(8_000)
+    } finally {
+      disconnectRealtime({ forget: true })
+      time.restore()
+      storage.restore()
+    }
+  })
+
   it("wires the version-aware codec so an undecodable server frame triggers a service worker update", async () => {
     const storage = installLocalStorage()
     try {

@@ -336,6 +336,7 @@ AdminBillingCustomer.doneTimeUntil	a8b0f286980615bd
 AdminBillingCustomer.doneUndo	97f8ee341ff8e259
 AdminBillingCustomer.doneUndoOn	8735cca05dd567e7
 AdminBillingCustomer.duringTrial	fe80c6268cdfd5a7
+AdminBillingCustomer.founding	402b8a54b8b72cb1
 AdminBillingCustomer.giftEnded	09ff9fb5ae67f273
 AdminBillingCustomer.giftExpired	dd5a74b35a467aa9
 AdminBillingCustomer.giveTime	22f859d02a593354
@@ -375,6 +376,7 @@ AdminBillingCustomer.noteHint	ff8e93c9ade22422
 AdminBillingCustomer.noteLabel	b3e2c94b53fb9543
 AdminBillingCustomer.nothingRecorded	000b3ce1f9af47af
 AdminBillingCustomer.now	fe18013d93d22f4f
+AdminBillingCustomer.nowAlreadyFree	98f588ca87efd0ff
 AdminBillingCustomer.nowHelp	21e3bf8e0ea2d848
 AdminBillingCustomer.onEndDate	31a7e702b141766e
 AdminBillingCustomer.openStripe	d1f9c67395944322
@@ -650,7 +652,7 @@ AdminBlogEditor.doneUnpublished	4254e40737701c34
 AdminBlogEditor.doneUnscheduled	b4fe218b581d5493
 AdminBlogEditor.doneUrl	16faa13086d03c45
 AdminBlogEditor.editPost	a1933147e7c8088f
-AdminBlogEditor.emailedTo	e10591d2a6321121
+AdminBlogEditor.emailQueued	5e851237b1c43c63
 AdminBlogEditor.emptyPost	52c2633063e51a41
 AdminBlogEditor.figureHidden	b9f4f461fbe30979
 AdminBlogEditor.goToLine	f818f5b7e993e924
@@ -1265,7 +1267,7 @@ AdminContactLinks.addLink	dfe9ca4d0f96ed0a
 AdminContactLinks.address	56ef8f20955f2564
 AdminContactLinks.back	41c0c0cd38688568
 AdminContactLinks.cancel	19766ed6ccb2f4a3
-AdminContactLinks.channel	ce4683e7013a18cd
+AdminContactLinks.channel	baaddf70fb5d432b
 AdminContactLinks.doneAdded	16c7e883f7a64cae
 AdminContactLinks.doneRemoved	dc5c29272d7aea15
 AdminContactLinks.doneSaved	1658b234f5209acd

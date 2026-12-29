@@ -8,7 +8,6 @@ const productKind = (kind: string, adminNumbers: string[]): ProductActivityKind 
   label: `x`,
   adminNumbers,
   message: () => ({ key: `x`, values: {} }),
-  describe: () => `x`,
 })
 
 describe("numericDetails", () => {

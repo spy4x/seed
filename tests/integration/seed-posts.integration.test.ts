@@ -102,6 +102,51 @@ async function posts(sql: postgres.Sql): Promise<Row[]> {
   `
 }
 
+Deno.test(`seed posts: two workers inserting the same slug write and announce it once (#2126)`, async () => {
+  await withSchema(async (sql) => {
+    const files = [seedPost(`hello`)]
+    let workers: Promise<PromiseSettledResult<number>[]>
+    await sql.begin(async (tx) => {
+      // Allow both lookups, but hold both INSERTs until neither worker can see the other's post.
+      await tx`LOCK TABLE blog_posts IN SHARE MODE`
+      workers = Promise.allSettled([upsertSeedPosts(sql, files), upsertSeedPosts(sql, files)])
+      for (let attempt = 0; attempt < 200; attempt++) {
+        const waiting = await tx`
+          SELECT pid FROM pg_locks WHERE relation = 'blog_posts'::regclass
+            AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+            AND mode = 'RowExclusiveLock' AND NOT granted
+        `
+        if (waiting.length === 2) return
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+      throw new Error(`Both seed workers did not reach INSERT within 10 seconds`)
+    })
+    const counts = (await workers!).map((result) => {
+      if (result.status === `rejected`) throw result.reason
+      return result.value
+    })
+    expect(counts.sort()).toEqual([0, 1])
+    const rows = await posts(sql)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ slug: `hello`, version: 1 })
+    const jobs =
+      await sql`SELECT aggregate_id FROM outbox_events WHERE event_kind = 'blog.indexnow'`
+    expect(jobs.map((job) => job.aggregateId)).toEqual([rows[0].id])
+  })
+})
+
+Deno.test(`seed posts: an unrelated translation conflict rolls back the load (#2126)`, async () => {
+  await withSchema(async (sql) => {
+    expect(await upsertSeedPosts(sql, [])).toBe(0)
+    await expect(upsertSeedPosts(sql, [
+      seedPost(`hello`),
+      seedPost(`hallo`, { language: `de` }, `hello`),
+      seedPost(`guten-tag`, { language: `de` }, `hello`),
+    ])).rejects.toThrow(`blog_posts_translation_language_unique`)
+    expect(await posts(sql)).toHaveLength(0)
+  })
+})
+
 Deno.test(`seed posts: only live originals take their creation date from publication (#2315)`, async () => {
   await withSchema(async (sql) => {
     const published = new Date(`2025-01-01`)

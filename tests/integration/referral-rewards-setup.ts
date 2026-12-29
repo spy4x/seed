@@ -191,3 +191,21 @@ export async function creditsOf(sql: postgres.Sql, id: string) {
     WHERE referral_id = ${id} ORDER BY side
   `
 }
+
+/** Waits until `count` connections wait for a lock, or `isOver` says nothing is left to wait for. */
+export async function lockWaiters(
+  sql: postgres.Sql,
+  count: number,
+  isOver: () => boolean = () => false,
+): Promise<void> {
+  const deadline = Date.now() + 15_000
+  while (!isOver()) {
+    const rows = await sql`
+      SELECT 1 FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock'
+    `
+    if (rows.length >= count) return
+    if (Date.now() > deadline) throw new Error(`${count} connections never waited for a lock`)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}

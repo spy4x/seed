@@ -68,6 +68,7 @@ export function createNoteMcpTools(
         },
         annotations: { readOnlyHint: true },
       },
+      large: true,
       run: async (args, { actor, groupId }) => {
         const input = listArguments(args)
         if (input instanceof type.errors) {

@@ -514,6 +514,12 @@ Past a limit the answer is `429`, in the same body as every other error:
 Wait for the number of seconds in the `Retry-After` header, then try again. Every answer also
 carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`.
 
+You may also have at most four large answers open at once: a page of changes, a list of notes or an
+export. Every token and browser of yours counts together, and an answer counts until you have read
+it. One more gets a `429` with "Too many large reads are open. Wait a moment", so read each answer
+to its end before you ask for the next. A page must be read within 60 seconds and an export within
+10 minutes, or the connection breaks off.
+
 ## Errors
 
 Every other error answers with this body:

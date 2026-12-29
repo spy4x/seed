@@ -58,14 +58,26 @@ migrations on every start.
 
 Keep `created_by_user_id` and `updated_by_user_id` nullable with `ON DELETE SET NULL`. When a
 person deletes their account, rows in surviving groups keep their content and lose only the
-references to that person. Extend the notes queries in two files:
+references to that person.
 
-- In `libs/server/auth/account-deletion.ts`, include the table in `lockOwnedAndAuthoredGroups`
-  and both the group lookup and row update in `stampAuthoredRows`. Clear the matching author
-  fields and set `change_sequence` to the group's new sequence so devices pull the changes.
-- In `libs/server/auth/guests.ts`, extend `moveGuestGroups` to reassign both author fields where
-  they match the guest and stamp those rows with the move's sequence. Check for rows in
-  `dueToCleanUp` so early cleanup skips guests whose only data is in this table.
+**Add your table to the list** in `libs/server/auth/authored-tables.ts`. Without it, the nightly
+clean-up deletes a week-old guest whose only rows are in your table, and neither a guest's move nor
+a deleted account moves the table's sequences. A row of the list names:
+
+- `table` and `authorColumns`, the columns naming a user. The rows name their group in `group_id`.
+- `hasChangeSequence`: whether a change of author also moves `change_sequence` on.
+- `keepsGuest`: `true` if a row keeps a guest from the early clean-up, `false` if it never does, or
+  the SQL condition of the rows that do not count, such as starter content the product wrote in the
+  guest's name.
+- `deletedWithUser: true` when the author column is `ON DELETE CASCADE`: a deleted account then
+  leaves the row to the foreign key, and a guest's move still gives it to the account.
+
+`tests/integration/authored-tables.integration.test.ts` checks the migrated schema, even for empty
+tables. Register every table with `group_id` and every user column on a table that references a
+group. For a table without authored content, add its reason to `NOT_AUTHORED` in that test.
+Separately, a foreign key to `users` or `auth_users` must allow account deletion, even outside a
+group. Use nullable `ON DELETE SET NULL` or `ON DELETE CASCADE`. The test excepts only the specific
+restrictive keys that `hardDeleteAccount` handles before deleting the user.
 
 **Naming a migration.**
 

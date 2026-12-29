@@ -464,6 +464,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "Записей нет.",
   "AdminBillingCustomer.historyNote":
     "Здесь только действия операторов. Счета, платежи и смена тарифа — в Stripe.",
+  "AdminBillingCustomer.founding": "{plan} · цена для первых клиентов",
   "AdminBillingCustomer.planLine": {
     "one": "{plan}, {count} участник",
     "few": "{plan}, {count} участника",
@@ -534,6 +535,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "В конце периода",
   "AdminBillingCustomer.alreadySet": "Уже настроено: подписка закончится в этот день.",
   "AdminBillingCustomer.now": "Сейчас",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "Группа {group} уже на бесплатном тарифе. Деньги за текущий период не вернутся — при необходимости сделайте возврат отдельно. Владельцу ничего не придёт.",
   "AdminBillingCustomer.nowHelp":
     "Группа {group} сразу перейдёт на бесплатный тариф. Деньги за текущий период не вернутся — при необходимости сделайте возврат отдельно. Владельцу ничего не придёт.",
   "AdminBillingCustomer.undoTitle": "Сохранить подписку группы {group}?",
@@ -1111,11 +1114,11 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Чек-лист размещения",
   "AdminBlogEditor.videoLink": "Видео и Short",
   "AdminBlogEditor.publishedUpdated": "Опубликован: {date} · Обновлён: {updated}",
-  "AdminBlogEditor.emailedTo": {
-    "one": "Разослан {date}: {count} подписчику",
-    "few": "Разослан {date}: {count} подписчикам",
-    "many": "Разослан {date}: {count} подписчикам",
-    "other": "Разослан {date}: {count} подписчика",
+  "AdminBlogEditor.emailQueued": {
+    "one": "Письмо поставлено в очередь {date} для {count} подписчика.",
+    "few": "Письмо поставлено в очередь {date} для {count} подписчиков.",
+    "many": "Письмо поставлено в очередь {date} для {count} подписчиков.",
+    "other": "Письмо поставлено в очередь {date} для {count} подписчика.",
   },
   "AdminBlogEditor.willEmail": "Уйдёт подписчикам списка <list>{list}</list>, когда выйдет.",
   "AdminBlogEditor.significant":
@@ -1709,7 +1712,7 @@ export default {
   "AdminContactLinks.notFoundHint": "Возможно, его убрали.",
   "AdminContactLinks.loadingLink": "Загружаем контакт",
   "AdminContactLinks.newLink": "Новый контакт",
-  "AdminContactLinks.channel": "Канал связи",
+  "AdminContactLinks.channel": "Тип",
   "AdminContactLinks.opens": "Откроется <href>{href}</href>",
   "AdminContactLinks.suchAs": "Например, <example>{example}</example>",
   "AdminContactLinks.label": "Подпись (необязательно)",

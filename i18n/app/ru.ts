@@ -920,6 +920,24 @@ export default {
   "GroupBillingPanel.unitYear": "в год",
   "GroupBillingPanel.unitMemberMonth": "в месяц за участника",
   "GroupBillingPanel.unitMemberYear": "в год за участника",
+  "FoundingPrice.offer": "Цена для первых клиентов: осталось мест — {count} из {places}.",
+  "FoundingPrice.offerKept": "Действует, пока вы не меняете период оплаты.",
+  "FoundingPrice.regular": "обычная цена",
+  "FoundingPrice.month": "{price} в месяц",
+  "FoundingPrice.year": "{price} в год",
+  "FoundingPrice.memberMonth": "{price} в месяц за участника",
+  "FoundingPrice.memberYear": "{price} в год за участника",
+  "FoundingPrice.keptMonth": "Цена для первых клиентов. Действует, пока вы платите помесячно.",
+  "FoundingPrice.keptYear": "Цена для первых клиентов. Действует, пока вы платите за год.",
+  "FoundingPrice.soldOutTitle": "Мест для первых клиентов не осталось",
+  "FoundingPrice.soldOutText":
+    "Последнее место заняли до того, как открылась ваша оплата. Теперь тариф {plan} стоит {amount}. Деньги не списаны.",
+  "FoundingPrice.holdFailed": "Не удалось забронировать место. Попробуйте ещё раз.",
+  "FoundingPrice.continueAt": "Продолжить за {amount}",
+  "FoundingPrice.periodMonthly": "Вы платите помесячно. Оплата за год — {price}.",
+  "FoundingPrice.switchWarning": "После перехода цена для первых клиентов пропадёт навсегда.",
+  "FoundingPrice.cancelWarning": "Если позже подписаться снова, цена будет обычной.",
+  "FoundingPrice.renew": "Продлите подписку до {date}, чтобы сохранить цену: {amount}.",
   "GroupBillingPanel.wholeGroup": {
     "one": "За всю группу, до {count} участника.",
     "few": "За всю группу, до {count} участников.",
@@ -1083,6 +1101,8 @@ export default {
   "OnboardingCard.noteText": "Приветственную заметку написали мы. Теперь ваша очередь.",
   "OnboardingCard.noteAction": "Написать заметку",
   "OnboardingCard.inviteTitle": "Пригласите кого-нибудь в группу",
+  "OnboardingCard.inviteDemoTitle":
+    "Пригласите кого-нибудь в группу. В вашей демо-группе уже есть участники.",
   "OnboardingCard.inviteText":
     "Приглашённые будут видеть те же заметки в реальном времени — с той ролью, которую вы им дадите.",
   "OnboardingCard.inviteTextPlain":
@@ -1267,6 +1287,8 @@ export default {
   "GuestScreens.offText": "Здесь нельзя попробовать приложение без аккаунта.",
   "GuestScreens.terms":
     "Продолжая, вы соглашаетесь с <terms>условиями использования</terms> и <privacy>политикой конфиденциальности</privacy>.",
+  "GuestScreens.termsForBoth":
+    "Пробуя приложение или создавая аккаунт, вы соглашаетесь с <terms>условиями использования</terms> и <privacy>политикой конфиденциальности</privacy>.",
   "GuestScreens.privacyOnly":
     "О том, как используются ваши данные, читайте в <privacy>политике конфиденциальности</privacy>.",
   "GuestScreens.tryNow": "Попробовать",
@@ -1279,6 +1301,7 @@ export default {
     "Вы получите новый аккаунт с демо-данными, чтобы всё попробовать.",
   "GuestScreens.demoWipe": "Открытое демо, очистка каждый день в {time}.",
   "GuestScreens.createRealAccount": "Создать настоящий аккаунт",
+  "GuestScreens.demoTask": "Попробуйте: <task>открыть пример заметки</task>",
   "GuestScreens.banner":
     "Этот аккаунт хранится только в этом браузере и пропадёт, если очистить данные браузера. Добавьте способ входа, чтобы его сохранить.",
   "GuestScreens.hide": "Скрыть сообщение",
@@ -1589,6 +1612,9 @@ export default {
   "Notes.deletedLoading": "Загружаем удалённые заметки…",
   "Notes.deletedEmpty": "Удалённых заметок нет",
   "Notes.loading": "Загружаем заметки…",
+  "Notes.offlineUnavailable": "Заметки пока недоступны офлайн",
+  "Notes.offlineHint":
+    "Подключитесь к интернету, чтобы загрузить заметки этой группы на устройство.",
   "Notes.empty": "Заметок пока нет",
   "Notes.emptyHint": "Заметки, которые вы здесь напишете, увидят все в группе {group}.",
   "Notes.tickToMove": "Отметьте заметки для переноса",
@@ -2119,12 +2145,40 @@ export default {
   "SignInMethods.passkeyName": "Название ключа доступа",
   "SignInMethods.addedUsed": "Добавлен <added></added> · последний вход <used></used>",
   "SignInMethods.addedUnused": "Добавлен <added></added> · ещё не использовался",
+  "SignInMethods.addedLinked": "Добавлен <added></added>",
   "SignInMethods.usedHere": "Использован на этом устройстве",
   "SignInMethods.linkedAccount": "Привязанный аккаунт",
   "SignInMethods.onlyPasskey": "Это ваш единственный способ входа, поэтому его нельзя убрать.",
   "SignInMethods.onlyLinked": "Это ваш единственный способ входа, поэтому его нельзя отвязать.",
   "SignInMethods.passkeyNotSaved": "Не удалось сохранить ключ доступа. Попробуйте ещё раз.",
   "SignInMethods.passkeyOnDevice": "На этом устройстве уже есть ключ доступа к вашему аккаунту.",
+  "SignInReview.notice":
+    "Вы сбросили пароль. Другие способы входа в ваш аккаунт по-прежнему работают.",
+  "SignInReview.review": "Проверить",
+  "SignInReview.title": "Другие способы входа",
+  "SignInReview.intro":
+    "<date></date> вы сбросили пароль. Всё, что есть в этом списке, по-прежнему даёт доступ к вашему аккаунту без него. Если всё это добавили вы сами, можете оставить. Если нет, уберите.",
+  "SignInReview.someInSecurity": "Убрать только некоторые в разделе «Безопасность»",
+  "SignInReview.removing":
+    "Если убрать, сеанс завершится на всех устройствах, где входили любым из этих способов. Пароль продолжит работать. Чтобы снова пользоваться ключом доступа или привязанным аккаунтом, добавьте его заново в профиле.",
+  "SignInReview.removingCurrent":
+    "Если убрать, сеанс завершится на всех устройствах, где входили любым из этих способов, и на этом тоже. Войдите снова с паролем. Чтобы опять пользоваться ключом доступа или привязанным аккаунтом, добавьте его заново в профиле.",
+  "SignInReview.passkeysToo": "Удалите убранные ключи доступа и из менеджера паролей.",
+  "SignInReview.telegramToo":
+    "Вместе со всем остальным будет отвязан и ваш чат Telegram: он получает ваши уведомления и может действовать от вашего имени. Чтобы отвязать только чат, откройте «Уведомления» в профиле.",
+  "SignInReview.passwordHint":
+    "Введите новый пароль. Он нужен в обоих случаях, чтобы никто другой не решил за вас.",
+  "SignInReview.removeAll": "Убрать все",
+  "SignInReview.removeBusy": "Убираем…",
+  "SignInReview.keepAll": "Оставить все",
+  "SignInReview.keepBusy": "Сохраняем…",
+  "SignInReview.failed": "Не удалось сохранить ваш выбор. Попробуйте ещё раз.",
+  "SignInReview.removed": "Убрано из вашего аккаунта",
+  "SignInReview.removedBody":
+    "На устройствах, где входили этими способами, сеанс завершён. Пароль по-прежнему работает.",
+  "SignInReview.removedHere": "На этом устройстве сеанс тоже завершён. Войдите с паролем.",
+  "SignInReview.kept": "Ничего не убрано",
+  "SignInReview.keptBody": "Убрать способ входа можно в любой момент в профиле.",
   "SignUpCodeScreen.checkFailed": "Не удалось проверить код",
   "SignUpCodeScreen.offline": "Сервер недоступен. Попробуйте ещё раз.",
   "SignUpCodeScreen.title": "Проверьте почту",
@@ -2551,7 +2605,7 @@ export default {
   },
   "AccountDelete.copyFirst": "Хотите сначала сохранить копию? <link>Скачайте свои данные</link>.",
   "AccountDelete.deleteHidden": "Удалить<hidden> мой аккаунт</hidden>",
-  "AccountDelete.checking": "Проверяем ваши группы…",
+  "AccountDelete.checking": "Проверяем ваш аккаунт…",
   "AccountDelete.explain": {
     "one":
       "Вы сразу выйдете из аккаунта на всех устройствах. Аккаунт и группы, которыми пользуетесь только вы, удалятся навсегда через {count} день. Чтобы восстановить аккаунт, войдите до этого срока. Заметки, которые вы писали в чужих группах, останутся там с подписью «Удалённый пользователь».",
@@ -2563,8 +2617,12 @@ export default {
       "Вы сразу выйдете из аккаунта на всех устройствах. Аккаунт и группы, которыми пользуетесь только вы, удалятся навсегда через {count} дня. Чтобы восстановить аккаунт, войдите до этого срока. Заметки, которые вы писали в чужих группах, останутся там с подписью «Удалённый пользователь».",
   },
   "AccountDelete.deleting": "Удаляем…",
-  "AccountDelete.blocked":
-    "У вас есть группы, которыми пользуются или за которые платят другие люди. Сначала разберитесь с каждой из них, а потом возвращайтесь.",
+  "AccountDelete.blocked": "Прежде чем удалить аккаунт, разберитесь с каждым пунктом ниже.",
+  "AccountDelete.personalPlan": "Ваш личный тариф",
+  "AccountDelete.personalSubscription": "Сначала отмените личный тариф.",
+  "AccountDelete.personalEnding":
+    "Ваш тариф отменён, но действует до {day} — дождитесь его окончания.",
+  "AccountDelete.personalEndingPeriod": "Ваш тариф отменён. Дождитесь конца оплаченного периода.",
   "ApprovalPage.pageTitle": "Подключение {app} · {product}",
   "ApprovalPage.title": "Подключить {app} к {product}?",
   "ApprovalPage.selfNamed":
@@ -2692,6 +2750,8 @@ export default {
   "AuthScreen.lostDevice": "Потеряли устройство? <link>Вернуться ко входу</link>",
   "AuthScreen.sending": "Отправляем…",
   "AuthScreen.orCreate": "или создайте аккаунт",
+  "AuthScreen.price": "Вы начинаете с бесплатного тарифа.",
+  "AuthScreen.seePricing": "Посмотреть цены",
   "AuthScreen.createAccount": "Создать аккаунт",
   "AuthScreen.connectSignIn": "Войдите, чтобы продолжить подключение приложения.",
   "AuthScreen.connectSignUp": "Создайте аккаунт, чтобы продолжить подключение приложения.",

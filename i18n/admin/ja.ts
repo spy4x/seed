@@ -439,6 +439,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "記録はありません。",
   "AdminBillingCustomer.historyNote":
     "オペレーターの操作のみを表示します。請求書、支払い、プランの変更はStripeで確認できます。",
+  "AdminBillingCustomer.founding": "{plan}・創業メンバー価格",
   "AdminBillingCustomer.planLine": {
     "other": "{plan}、メンバー{count}人",
   },
@@ -506,6 +507,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "期間の終わり",
   "AdminBillingCustomer.alreadySet": "すでにその時点で終了するよう設定されています。",
   "AdminBillingCustomer.now": "今すぐ",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group}はすでに無料プランです。現在の期間分は返金されないため、必要であれば別途返金してください。オーナーには通知されません。",
   "AdminBillingCustomer.nowHelp":
     "{group}はすぐに無料プランに移行します。現在の期間分は返金されないため、必要であれば別途返金してください。オーナーには通知されません。",
   "AdminBillingCustomer.undoTitle": "{group}のサブスクリプションを継続しますか？",
@@ -1013,8 +1016,8 @@ export default {
   "AdminBlogEditor.sharingChecklist": "共有チェックリスト",
   "AdminBlogEditor.videoLink": "動画とショート",
   "AdminBlogEditor.publishedUpdated": "{date}に公開 · {updated}に更新。",
-  "AdminBlogEditor.emailedTo": {
-    "other": "{date}に{count}人へメール送信済み",
+  "AdminBlogEditor.emailQueued": {
+    "other": "{date}に購読者{count}人宛てのメールを送信キューに追加しました。",
   },
   "AdminBlogEditor.willEmail": "公開時に<list>{list}</list>リストへメールで送信されます。",
   "AdminBlogEditor.significant": "大きな更新：次の保存で記事の更新日が今日になります",
@@ -1565,7 +1568,7 @@ export default {
   "AdminContactLinks.notFoundHint": "削除された可能性があります。",
   "AdminContactLinks.loadingLink": "リンクを読み込み中",
   "AdminContactLinks.newLink": "新しい連絡先リンク",
-  "AdminContactLinks.channel": "チャネル",
+  "AdminContactLinks.channel": "種類",
   "AdminContactLinks.opens": "<href>{href}</href>を開きます",
   "AdminContactLinks.suchAs": "例：<example>{example}</example>",
   "AdminContactLinks.label": "ラベル（任意）",

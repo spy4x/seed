@@ -828,6 +828,24 @@ export default {
   "GroupBillingPanel.unitYear": "im Jahr",
   "GroupBillingPanel.unitMemberMonth": "pro Mitglied und Monat",
   "GroupBillingPanel.unitMemberYear": "pro Mitglied und Jahr",
+  "FoundingPrice.offer": "Gründerpreis: noch {count} von {places} Plätzen frei.",
+  "FoundingPrice.offerKept": "Er bleibt, solange du bei diesem Abrechnungszeitraum bleibst.",
+  "FoundingPrice.regular": "regulärer Preis",
+  "FoundingPrice.month": "{price} im Monat",
+  "FoundingPrice.year": "{price} im Jahr",
+  "FoundingPrice.memberMonth": "{price} pro Mitglied und Monat",
+  "FoundingPrice.memberYear": "{price} pro Mitglied und Jahr",
+  "FoundingPrice.keptMonth": "Gründerpreis. Er bleibt, solange du monatlich zahlst.",
+  "FoundingPrice.keptYear": "Gründerpreis. Er bleibt, solange du jährlich zahlst.",
+  "FoundingPrice.soldOutTitle": "Keine Gründerplätze mehr frei",
+  "FoundingPrice.soldOutText":
+    "Der letzte Platz wurde vergeben, bevor sich deine Zahlung öffnete. {plan} kostet jetzt {amount}. Dir wurde nichts berechnet.",
+  "FoundingPrice.holdFailed": "Wir konnten keinen Platz reservieren. Versuch es noch einmal.",
+  "FoundingPrice.continueAt": "Weiter für {amount}",
+  "FoundingPrice.periodMonthly": "Du zahlst monatlich. Jährlich kostet es {price} im Jahr.",
+  "FoundingPrice.switchWarning": "Mit dem Wechsel verlierst du den Gründerpreis endgültig.",
+  "FoundingPrice.cancelWarning": "Wenn du später neu abonnierst, zahlst du den regulären Preis.",
+  "FoundingPrice.renew": "Verlängere vor dem {date}, um {amount} zu behalten.",
   "GroupBillingPanel.wholeGroup": {
     "one": "Für die ganze Gruppe, bis zu {count} Mitglied.",
     "other": "Für die ganze Gruppe, bis zu {count} Mitglieder.",
@@ -977,6 +995,8 @@ export default {
   "OnboardingCard.noteText": "Die Willkommensnotiz ist von uns. Schreib jetzt eine eigene.",
   "OnboardingCard.noteAction": "Notiz schreiben",
   "OnboardingCard.inviteTitle": "Lade jemanden in deine Gruppe ein",
+  "OnboardingCard.inviteDemoTitle":
+    "Lade jemanden in deine Gruppe ein. Deine Beispielgruppe hat schon Mitglieder.",
   "OnboardingCard.inviteText":
     "Die Person sieht dieselben Notizen live, mit der Rolle, die du ihr gibst.",
   "OnboardingCard.inviteTextPlain":
@@ -1151,6 +1171,8 @@ export default {
   "GuestScreens.offText": "Ohne Konto ausprobieren geht hier nicht.",
   "GuestScreens.terms":
     "Wenn du fortfährst, stimmst du den <terms>Nutzungsbedingungen</terms> und der <privacy>Datenschutzerklärung</privacy> zu.",
+  "GuestScreens.termsForBoth":
+    "Wenn du die App ausprobierst oder ein Konto erstellst, stimmst du den <terms>Nutzungsbedingungen</terms> und der <privacy>Datenschutzerklärung</privacy> zu.",
   "GuestScreens.privacyOnly":
     "Wie deine Daten verwendet werden, steht in der <privacy>Datenschutzerklärung</privacy>.",
   "GuestScreens.tryNow": "Jetzt ausprobieren",
@@ -1163,6 +1185,7 @@ export default {
     "Du bekommst ein neues Konto mit Beispieldaten zum Ausprobieren.",
   "GuestScreens.demoWipe": "Öffentliche Demo, wird täglich um {time} gelöscht.",
   "GuestScreens.createRealAccount": "Echtes Konto erstellen",
+  "GuestScreens.demoTask": "Zum Testen: <task>Beispielnotiz öffnen</task>",
   "GuestScreens.banner":
     "Dieses Konto gibt es nur in diesem Browser. Werden die Browserdaten gelöscht, ist es weg. Füge eine Anmeldemethode hinzu, um es zu behalten.",
   "GuestScreens.hide": "Diese Meldung ausblenden",
@@ -1457,6 +1480,8 @@ export default {
   "Notes.deletedLoading": "Gelöschte Notizen werden geladen …",
   "Notes.deletedEmpty": "Keine gelöschten Notizen",
   "Notes.loading": "Notizen werden geladen …",
+  "Notes.offlineUnavailable": "Notizen sind offline noch nicht verfügbar",
+  "Notes.offlineHint": "Geh online, um die Notizen dieser Gruppe auf dieses Gerät zu laden.",
   "Notes.empty": "Noch keine Notizen",
   "Notes.emptyHint": "Notizen, die du hier schreibst, sehen alle in {group}.",
   "Notes.tickToMove": "Wähle die Notizen zum Verschieben aus",
@@ -1971,6 +1996,7 @@ export default {
   "SignInMethods.passkeyName": "Name des Passkeys",
   "SignInMethods.addedUsed": "Hinzugefügt <added></added> · Zuletzt genutzt <used></used>",
   "SignInMethods.addedUnused": "Hinzugefügt <added></added> · Noch nicht genutzt",
+  "SignInMethods.addedLinked": "Hinzugefügt <added></added>",
   "SignInMethods.usedHere": "Auf diesem Gerät genutzt",
   "SignInMethods.linkedAccount": "Verknüpftes Konto",
   "SignInMethods.onlyPasskey":
@@ -1980,6 +2006,34 @@ export default {
   "SignInMethods.passkeyNotSaved":
     "Der Passkey konnte nicht gespeichert werden. Versuche es noch einmal.",
   "SignInMethods.passkeyOnDevice": "Dieses Gerät hat schon einen Passkey für dein Konto.",
+  "SignInReview.notice":
+    "Du hast dein Passwort zurückgesetzt. Andere Anmeldemethoden für dein Konto funktionieren weiterhin.",
+  "SignInReview.review": "Prüfen",
+  "SignInReview.title": "Andere Anmeldemethoden",
+  "SignInReview.intro":
+    "Du hast dein Passwort am <date></date> zurückgesetzt. Alles, was hier steht, hat weiterhin ohne Passwort Zugriff auf dein Konto. Wenn du alles selbst hinzugefügt hast, kannst du es behalten. Wenn nicht, entferne es.",
+  "SignInReview.someInSecurity": "Nur einzelne unter „Sicherheit“ entfernen",
+  "SignInReview.removing":
+    "Beim Entfernen werden alle Geräte abgemeldet, die sich mit etwas aus dieser Liste angemeldet haben. Dein Passwort funktioniert weiterhin. Wenn du einen Passkey oder ein verknüpftes Konto wieder nutzen möchtest, füge es in deinem Profil neu hinzu.",
+  "SignInReview.removingCurrent":
+    "Beim Entfernen werden alle Geräte abgemeldet, die sich mit etwas aus dieser Liste angemeldet haben – auch dieses. Melde dich danach mit deinem Passwort wieder an. Wenn du einen Passkey oder ein verknüpftes Konto wieder nutzen möchtest, füge es in deinem Profil neu hinzu.",
+  "SignInReview.passkeysToo": "Lösche entfernte Passkeys auch aus deinem Passwortmanager.",
+  "SignInReview.telegramToo":
+    "Beim Entfernen wird auch dein Telegram-Chat getrennt, der deine Benachrichtigungen erhält und in deinem Namen handeln kann. Um nur den Chat zu trennen, öffne „Benachrichtigungen“ in deinem Profil.",
+  "SignInReview.passwordHint":
+    "Gib dein neues Passwort ein. Beides geht nur damit, damit niemand sonst für dich entscheiden kann.",
+  "SignInReview.removeAll": "Alle entfernen",
+  "SignInReview.removeBusy": "Wird entfernt …",
+  "SignInReview.keepAll": "Alle behalten",
+  "SignInReview.keepBusy": "Wird gespeichert …",
+  "SignInReview.failed": "Deine Auswahl konnte nicht gespeichert werden. Versuche es noch einmal.",
+  "SignInReview.removed": "Aus deinem Konto entfernt",
+  "SignInReview.removedBody":
+    "Die Geräte, die sich damit angemeldet hatten, wurden abgemeldet. Dein Passwort funktioniert weiterhin.",
+  "SignInReview.removedHere":
+    "Auch dieses Gerät wurde abgemeldet. Melde dich mit deinem Passwort an.",
+  "SignInReview.kept": "Nichts wurde entfernt",
+  "SignInReview.keptBody": "Du kannst Anmeldemethoden jederzeit in deinem Profil entfernen.",
   "SignUpCodeScreen.checkFailed": "Der Code konnte nicht geprüft werden",
   "SignUpCodeScreen.offline": "Der Server ist nicht erreichbar. Versuche es noch einmal.",
   "SignUpCodeScreen.title": "Schau in dein Postfach",
@@ -2384,7 +2438,7 @@ export default {
   },
   "AccountDelete.copyFirst": "Willst du vorher eine Kopie? <link>Lade deine Daten herunter</link>.",
   "AccountDelete.deleteHidden": "Löschen<hidden>: mein Konto</hidden>",
-  "AccountDelete.checking": "Deine Gruppen werden geprüft …",
+  "AccountDelete.checking": "Dein Konto wird geprüft …",
   "AccountDelete.explain": {
     "one":
       "Du wirst sofort auf allen Geräten abgemeldet. Dein Konto und die Gruppen, die nur du nutzt, werden in {count} Tag endgültig gelöscht. Melde dich vorher an, um dein Konto wiederherzustellen. Notizen, die du in Gruppen anderer geschrieben hast, bleiben dort und werden „Gelöschter Nutzer“ zugeordnet.",
@@ -2392,8 +2446,13 @@ export default {
       "Du wirst sofort auf allen Geräten abgemeldet. Dein Konto und die Gruppen, die nur du nutzt, werden in {count} Tagen endgültig gelöscht. Melde dich vorher an, um dein Konto wiederherzustellen. Notizen, die du in Gruppen anderer geschrieben hast, bleiben dort und werden „Gelöschter Nutzer“ zugeordnet.",
   },
   "AccountDelete.deleting": "Wird gelöscht …",
-  "AccountDelete.blocked":
-    "Dir gehören Gruppen, die andere noch nutzen oder für die noch bezahlt wird. Kläre zuerst jede davon und komm dann zurück.",
+  "AccountDelete.blocked": "Kläre die folgenden Punkte, bevor du dein Konto löschst.",
+  "AccountDelete.personalPlan": "Dein persönlicher Tarif",
+  "AccountDelete.personalSubscription": "Kündige zuerst deinen persönlichen Tarif.",
+  "AccountDelete.personalEnding":
+    "Dein Tarif ist gekündigt, läuft aber noch bis {day}. Warte, bis er endet.",
+  "AccountDelete.personalEndingPeriod":
+    "Dein Tarif ist gekündigt. Warte, bis der bezahlte Zeitraum endet.",
   "ApprovalPage.pageTitle": "{app} verbinden · {product}",
   "ApprovalPage.title": "{app} mit {product} verbinden?",
   "ApprovalPage.selfNamed":
@@ -2528,6 +2587,8 @@ export default {
   "AuthScreen.lostDevice": "Gerät verloren? <link>Zurück zur Anmeldung</link>",
   "AuthScreen.sending": "Wird gesendet …",
   "AuthScreen.orCreate": "oder ein Konto erstellen",
+  "AuthScreen.price": "Du startest im kostenlosen Tarif.",
+  "AuthScreen.seePricing": "Preise ansehen",
   "AuthScreen.createAccount": "Konto erstellen",
   "AuthScreen.connectSignIn": "Melde dich an, um die App weiter zu verbinden.",
   "AuthScreen.connectSignUp": "Erstelle ein Konto, um die App weiter zu verbinden.",

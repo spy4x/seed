@@ -17,6 +17,8 @@ function harness(
     settings?: string | null
     importing?: string | null
     tags?: string | null
+    /** The selected group the server answers; left out, "home". */
+    selected?: string
     /** The copy pull of a group that is not open; omitted, the pull has no `copies`. */
     copy?: (groupId: string) => Promise<void>
   },
@@ -29,12 +31,20 @@ function harness(
   }])
   const advanced: [string, number][] = []
   const open = signal(options.open)
+  const selected = signal<string | null>("home")
   const pull = createPull({
     advance: (id, sequence) => advanced.push([id, sequence]),
     userId: USER,
     flushOutbox: () => Promise.resolve(void calls.push("flush")),
     profile: { refresh: () => Promise.resolve(void calls.push("profile")) },
-    selection: { refresh: () => Promise.resolve(void calls.push("selection")) },
+    selection: {
+      groupId: selected,
+      refresh: () => {
+        calls.push("selection")
+        selected.value = options.selected ?? "home"
+        return Promise.resolve()
+      },
+    },
     groups: {
       groups,
       refresh: () => {
@@ -95,6 +105,25 @@ function copyRecorder(fail: string[] = []) {
 }
 
 describe("the device copies of the groups that are not open", () => {
+  it("on recovery reads only listed views and copies, advancing each after its read", async () => {
+    const { copy, pulled, finish } = copyRecorder()
+    const { pull, calls, advanced } = harness({
+      open: "home",
+      tags: "home",
+      settings: "team",
+      importing: "home",
+      groupsAfterRead: ["home", "work"],
+      copy,
+    })
+
+    await pull({ groupId: "groups:recovery" })
+    expect(calls).toEqual(["flush", "selection", "groups", "notes", "tags", "imports"])
+    expect(advanced).toEqual([["home", 7]])
+    await finish()
+    expect(pulled).toEqual(["work"])
+    expect(advanced).toEqual([["home", 7], ["work", 7]])
+  })
+
   it("pulls the copy of a hinted group that is not open, once, and leaves the open notes alone", async () => {
     const { copy, pulled, finish } = copyRecorder()
     const { pull, calls } = harness({ open: "home", groupsAfterRead: ["home", "team"], copy })
@@ -263,6 +292,19 @@ describe("the pull after a hint", () => {
     expect([...calls].sort()).toEqual(["profile", "selection"])
   })
 
+  it("reads the groups for this person's own hint when the selected group is not in the list", async () => {
+    const { pull, calls } = harness({
+      open: null,
+      selected: "sample",
+      groupsAfterRead: ["home", "team", "sample"],
+    })
+
+    await pull({ groupId: userChangeGroupId(USER) })
+
+    expect(calls.filter((call) => call === "groups")).toHaveLength(1)
+    expect(calls.indexOf("groups")).toBeGreaterThan(calls.indexOf("selection"))
+  })
+
   it("reads the first-steps checklist again for the person's own hint, and not for a group's", async () => {
     const own = harness({ open: null, groupsAfterRead: ["home"] })
     await own.pull({ groupId: userChangeGroupId(USER) })
@@ -332,7 +374,10 @@ function checkHarness(
     userId: USER,
     flushOutbox: () => Promise.resolve(void calls.push("flush")),
     profile: { refresh: () => Promise.resolve(void calls.push("profile")) },
-    selection: { refresh: () => Promise.resolve(void calls.push("selection")) },
+    selection: {
+      groupId: signal<string | null>(null),
+      refresh: () => Promise.resolve(void calls.push("selection")),
+    },
     groups: {
       groups,
       refresh: () => {

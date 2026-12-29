@@ -162,6 +162,7 @@ services:
       DB_HOST: ${PROJECT}-pgbouncer
       API_HOST: 0.0.0.0
       API_PORT: 8000
+      API_WS_PORT: 8001
       HEALTHCHECK_PORT: 8000
       DB_DIRECT_HOST: ${PROJECT}-db
       DB_DIRECT_PORT: 5432
@@ -195,6 +196,13 @@ services:
       - 'traefik.http.routers.api-${PROJECT}.entrypoints=websecure'
       - 'traefik.http.routers.api-${PROJECT}.service=api-${PROJECT}'
       - 'traefik.http.services.api-${PROJECT}.loadbalancer.server.port=8000'
+      # The socket has a port of its own. The priority beats the router above, which takes this path
+      # too.
+      - 'traefik.http.routers.api-ws-${PROJECT}.rule=Host(`${DOMAIN}`) && Path(`/api/ws`)'
+      - 'traefik.http.routers.api-ws-${PROJECT}.priority=1000'
+      - 'traefik.http.routers.api-ws-${PROJECT}.entrypoints=websecure'
+      - 'traefik.http.routers.api-ws-${PROJECT}.service=api-ws-${PROJECT}'
+      - 'traefik.http.services.api-ws-${PROJECT}.loadbalancer.server.port=8001'
       - 'traefik.docker.network=${PROXY_NETWORK:-proxy}'
       - 'traefik.http.routers.assetlinks-${PROJECT}.rule=Host(`${DOMAIN}`) && Path(`/.well-known/assetlinks.json`)'
       - 'traefik.http.routers.assetlinks-${PROJECT}.priority=1000'
@@ -209,6 +217,8 @@ services:
       - 'traefik.http.routers.oauth-${PROJECT}.middlewares=api-prefix-${PROJECT}'
       - 'traefik.http.routers.api-${PROJECT}.tls=true'
       - 'traefik.http.routers.api-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
+      - 'traefik.http.routers.api-ws-${PROJECT}.tls=true'
+      - 'traefik.http.routers.api-ws-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
       - 'traefik.http.routers.assetlinks-${PROJECT}.tls=true'
       - 'traefik.http.routers.assetlinks-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
       - 'traefik.http.routers.oauth-${PROJECT}.tls=true'

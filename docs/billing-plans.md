@@ -47,6 +47,10 @@ A plan's `subject` says who pays for it, and so whom it lifts:
   page does not list it, and a group whose subscription or gift names it is on Free. A plan a person
   pays for is never per member: a test fails for any plan in `PLANS` that is both.
 
+A personal plan blocks both the request to delete an account and permanent deletion after the
+waiting period. Cancel the plan first. If it runs until the end of the period, the API shows the
+end date when known. Deletion can proceed once the provider reports the plan as cancelled.
+
 Do not sell a plan a person pays for yet. The API takes the payment and stores the plan, but these
 parts are missing:
 
@@ -56,8 +60,6 @@ parts are missing:
   [jobs](https://github.com/spy4x/seed/issues/3086)
   and [billing view](https://github.com/spy4x/seed/issues/3087) still need wiring.
 - No screen offers it or shows it ([#2247](https://github.com/spy4x/seed/issues/2247)).
-- Deleting an account does not stop for a live personal plan, so Stripe goes on charging
-  ([#2790](https://github.com/spy4x/seed/issues/2790)).
 - The person gets no mail about their trial, a failed payment or a cancellation
   ([#3117](https://github.com/spy4x/seed/issues/3117)).
 
@@ -100,6 +102,9 @@ passing. They do not read `PLANS`:
 Keep the ids `free` and `pro` (`FREE_PLAN_ID` and `PRO_PLAN_ID`): the code names the free plan and
 the development provider maps its prices to `pro`. To rename the paid plan, change its `name`.
 
+Sign-up tells people they start on the free plan. A product that starts them otherwise
+[replaces that sentence](start-a-product.md#seeds-own-pages-and-copy).
+
 A plan can also be sold for one payment, through a product:
 [A plan for one payment](billing.md#a-plan-for-one-payment).
 
@@ -122,7 +127,7 @@ no seat; accepting it does.
   count. That catches a sync the outbox gave up on, and a count that moved without a group change,
   such as a deleted account.
 
-**The owner confirms the price.** In a group billed per member, the invitation form shows what one
+**The inviter confirms the price.** In a group billed per member, the invitation form shows what one
 more member adds to the bill, with a box to accept it. A create without `acceptSeatPrice: true` is
 refused with `SEAT_PRICE_NOT_ACCEPTED`, so the rule holds without JavaScript too. Only the owner and
 admins create invitations, so nobody else learns about the bill.

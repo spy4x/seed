@@ -18,6 +18,7 @@ import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import type { AdminIntegrationSettings, SignUpMode } from "@domain/identity"
 import type { BlogChannelKind } from "@domain/blog"
 import type { APIContext } from "../../_types.ts"
+import type { OpenUploads } from "../../middlewares/open-uploads.ts"
 
 /** The answer to anyone below operator, on every path: the area does not exist for them. */
 export const ADMIN_NOT_FOUND = "Not found"
@@ -36,6 +37,8 @@ export interface AdminModuleContext {
   subscribers: SubscribersSetup | null
   /** The normal per-user budget the session routes spend too. Every module route spends it. */
   limit: MiddlewareHandler<APIContext>
+  /** The upload limit every route that reads a file shares, the product's own included. */
+  uploads: OpenUploads
   /** The groups module's image tiles' own per-user budget (`createAuthRateLimits().thumbnail`). */
   thumbnailLimit: MiddlewareHandler<APIContext>
   /**

@@ -30,6 +30,7 @@ import {
   type TagsCache,
 } from "./tags-cache.ts"
 import { type TagsCollection, tagsCollection } from "./tags-collection.ts"
+import { whileBusy } from "../state/while-busy.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { TagItem } from "../state/tags.ts"
 import type { Message } from "@ui/shell/message.ts"
@@ -95,6 +96,8 @@ export interface OfflineLayer {
   reads: ReadCache
   /** The device's copy of the notes and tags, and the pull that keeps it in step. */
   copy: DeviceCopy
+  /** Drops missing groups under the same lock as pulls, while this list still applies. */
+  pruneCopies(listed: ReadonlySet<string>, current: () => boolean): Promise<void>
   /** The device's copy of the notes. */
   cache: NotesCache
   /** The device's copy of the tags. */
@@ -317,14 +320,17 @@ export function startOffline(
 ): OfflineLayer {
   if (layer?.userId === userId) return layer
   if (layer) void stopOffline({ forget: true }).catch(() => {})
+  const lock = changesLock(userId)
   const device = deviceCopy({
     copy: storage.openCopy(userId),
     fetch: (groupId, after, { full }) =>
-      transport.calls.query(
-        "group.changes",
-        full && window > 0 ? { groupId, after, window } : { groupId, after },
+      whileBusy(() =>
+        transport.calls.query(
+          "group.changes",
+          full && window > 0 ? { groupId, after, window } : { groupId, after },
+        )
       ),
-    lock: changesLock(userId),
+    lock,
   })
   deviceVersion++
   const channels: TabChannel[] = []
@@ -395,6 +401,13 @@ export function startOffline(
     userId,
     reads: storage.openReads(userId),
     copy,
+    pruneCopies: (listed, current) =>
+      lock(async () => {
+        for (const id of await copy.groupIds()) {
+          if (layer !== started || !current()) return
+          if (!listed.has(id)) await copy.drop(id)
+        }
+      }),
     cache,
     tagsCache,
     collections,

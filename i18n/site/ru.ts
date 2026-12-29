@@ -257,6 +257,18 @@ export default {
   "HomeWho.issues": "Issues на GitHub",
   "HomeFaq.eyebrow": "Вопросы",
   "HomeFaq.title": "Прежде чем начать",
+  "Founding.month": "{price} в месяц",
+  "Founding.year": "{price} в год",
+  "Founding.memberMonth": "{price} в месяц за участника",
+  "Founding.memberYear": "{price} в год за участника",
+  "Founding.either": "{month} или {year}",
+  "Founding.orYear": "или {price}",
+  "Founding.regular": "обычная цена",
+  "Founding.offer": "Цена для первых клиентов: осталось мест — {count} из {places}.",
+  "Founding.kept": "Эта цена сохраняется, пока вы подписаны с тем же периодом оплаты",
+  "Founding.faqQuestion": "Что такое цена для первых клиентов?",
+  "Founding.faqAnswer":
+    "Первые платящие группы (мест: {places}) платят {price} вместо {regular}. Цена сохраняется, пока действует подписка. Она пропадает навсегда, если подписка закончится или вы смените помесячную оплату на годовую или обратно. Число оставшихся мест настоящее. Открытая оплата удерживает место {minutes} минут, поэтому число может снова вырасти.",
   "Pricing.title": "Цены Seed: бесплатный стартер SaaS под MIT",
   "Pricing.description":
     "Seed бесплатный, под MIT, платной версии нет. Чтобы его запустить, нужен один Linux-сервер по цене вашего хостинга и сервисы, которые вы подключите сами.",

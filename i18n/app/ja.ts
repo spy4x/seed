@@ -737,6 +737,24 @@ export default {
   "GroupBillingPanel.unitYear": "/年",
   "GroupBillingPanel.unitMemberMonth": "メンバー1人あたり/月",
   "GroupBillingPanel.unitMemberYear": "メンバー1人あたり/年",
+  "FoundingPrice.offer": "創業メンバー価格：残り{count}枠（全{places}枠）。",
+  "FoundingPrice.offerKept": "この支払い周期を続ける限り適用されます。",
+  "FoundingPrice.regular": "通常価格",
+  "FoundingPrice.month": "月額{price}",
+  "FoundingPrice.year": "年額{price}",
+  "FoundingPrice.memberMonth": "メンバー1人あたり月額{price}",
+  "FoundingPrice.memberYear": "メンバー1人あたり年額{price}",
+  "FoundingPrice.keptMonth": "創業メンバー価格です。月払いを続ける限り適用されます。",
+  "FoundingPrice.keptYear": "創業メンバー価格です。年払いを続ける限り適用されます。",
+  "FoundingPrice.soldOutTitle": "創業メンバー枠は埋まりました",
+  "FoundingPrice.soldOutText":
+    "お支払い画面が開く前に最後の枠が埋まりました。{plan}は現在{amount}です。料金は請求されていません。",
+  "FoundingPrice.holdFailed": "枠を確保できませんでした。もう一度お試しください。",
+  "FoundingPrice.continueAt": "{amount}で続ける",
+  "FoundingPrice.periodMonthly": "現在は月払いです。年払いは年額{price}です。",
+  "FoundingPrice.switchWarning": "切り替えると、創業メンバー価格は二度と使えなくなります。",
+  "FoundingPrice.cancelWarning": "後で再び登録する場合は、通常価格になります。",
+  "FoundingPrice.renew": "{date}より前に更新すると、{amount}のまま利用できます。",
   "GroupBillingPanel.wholeGroup": {
     "other": "グループ全体の料金です（メンバー{count}人まで）。",
   },
@@ -873,6 +891,8 @@ export default {
     "ウェルカムメモは私たちが用意したものです。自分のメモを書いてみましょう。",
   "OnboardingCard.noteAction": "メモを書く",
   "OnboardingCard.inviteTitle": "グループに誰かを招待する",
+  "OnboardingCard.inviteDemoTitle":
+    "グループに誰かを招待する。サンプルのグループにはすでにメンバーがいます。",
   "OnboardingCard.inviteText":
     "招待した人は、割り当てたロールで同じメモをリアルタイムに見られます。",
   "OnboardingCard.inviteTextPlain":
@@ -1036,6 +1056,8 @@ export default {
   "GuestScreens.offText": "ここでは、アカウントなしでアプリを試すことはできません。",
   "GuestScreens.terms":
     "続行すると、<terms>利用規約</terms>と<privacy>プライバシーポリシー</privacy>に同意したことになります。",
+  "GuestScreens.termsForBoth":
+    "アプリを試すかアカウントを作成すると、<terms>利用規約</terms>と<privacy>プライバシーポリシー</privacy>に同意したことになります。",
   "GuestScreens.privacyOnly":
     "データの利用方法については、<privacy>プライバシーポリシー</privacy>をご覧ください。",
   "GuestScreens.tryNow": "今すぐ試す",
@@ -1048,6 +1070,7 @@ export default {
     "自由に試せるサンプルデータ入りの新しいアカウントが作られます。",
   "GuestScreens.demoWipe": "公開デモです。毎日{time}に消去されます。",
   "GuestScreens.createRealAccount": "本番のアカウントを作成",
+  "GuestScreens.demoTask": "お試し：<task>サンプルのメモを開く</task>",
   "GuestScreens.banner":
     "このアカウントはこのブラウザの中にしかありません。ブラウザのデータが消去されると、なくなってしまいます。残すには、ログイン方法を追加してください。",
   "GuestScreens.hide": "このメッセージを非表示",
@@ -1319,6 +1342,9 @@ export default {
   "Notes.deletedLoading": "削除したメモを読み込んでいます…",
   "Notes.deletedEmpty": "削除したメモはありません",
   "Notes.loading": "メモを読み込んでいます…",
+  "Notes.offlineUnavailable": "メモはまだオフラインで利用できません",
+  "Notes.offlineHint":
+    "インターネットに接続して、このグループのメモをこの端末に読み込んでください。",
   "Notes.empty": "まだメモがありません",
   "Notes.emptyHint": "ここに書いたメモは、{group}の全員と共有されます。",
   "Notes.tickToMove": "移動するメモを選択してください",
@@ -1801,12 +1827,41 @@ export default {
   "SignInMethods.passkeyName": "パスキーの名前",
   "SignInMethods.addedUsed": "<added></added>に追加 · 最終使用<used></used>",
   "SignInMethods.addedUnused": "<added></added>に追加 · 未使用",
+  "SignInMethods.addedLinked": "<added></added>に追加",
   "SignInMethods.usedHere": "このデバイスで使用中",
   "SignInMethods.linkedAccount": "連携済みのアカウント",
   "SignInMethods.onlyPasskey": "これが唯一のログイン方法のため、削除できません。",
   "SignInMethods.onlyLinked": "これが唯一のログイン方法のため、連携を解除できません。",
   "SignInMethods.passkeyNotSaved": "パスキーを保存できませんでした。もう一度お試しください。",
   "SignInMethods.passkeyOnDevice": "このデバイスには、このアカウントのパスキーがすでにあります。",
+  "SignInReview.notice":
+    "パスワードを再設定しました。このアカウントの他のログイン方法は引き続き使えます。",
+  "SignInReview.review": "確認",
+  "SignInReview.title": "他のログイン方法",
+  "SignInReview.intro":
+    "<date></date>にパスワードを再設定しました。ここにあるものを使うと、パスワードなしで今もこのアカウントにアクセスできます。すべて自分で追加したものであれば、そのまま残せます。そうでなければ削除してください。",
+  "SignInReview.someInSecurity": "「セキュリティ」で一部だけ削除",
+  "SignInReview.removing":
+    "削除すると、ここにあるものでログインしていたすべてのデバイスがログアウトされます。パスワードは引き続き使えます。パスキーや連携アカウントをもう一度使うには、プロフィールで追加し直してください。",
+  "SignInReview.removingCurrent":
+    "削除すると、このデバイスを含め、ここにあるものでログインしていたすべてのデバイスがログアウトされます。パスワードでもう一度ログインしてください。パスキーや連携アカウントをもう一度使うには、プロフィールで追加し直してください。",
+  "SignInReview.passkeysToo": "削除したパスキーは、パスワードマネージャーからも削除してください。",
+  "SignInReview.telegramToo":
+    "削除すると、通知を受け取り、あなたの代わりに操作できるTelegramチャットの連携も解除されます。チャットの連携だけを解除するには、プロフィールの「通知」を開いてください。",
+  "SignInReview.passwordHint":
+    "新しいパスワードを入力してください。他の人が代わりに決められないよう、どちらを選ぶ場合も必要です。",
+  "SignInReview.removeAll": "すべて削除",
+  "SignInReview.removeBusy": "削除しています…",
+  "SignInReview.keepAll": "すべて残す",
+  "SignInReview.keepBusy": "保存しています…",
+  "SignInReview.failed": "選択内容を保存できませんでした。もう一度お試しください。",
+  "SignInReview.removed": "アカウントから削除しました",
+  "SignInReview.removedBody":
+    "この方法でログインしていたデバイスはログアウトされました。パスワードは引き続き使えます。",
+  "SignInReview.removedHere":
+    "このデバイスもログアウトされました。パスワードでログインしてください。",
+  "SignInReview.kept": "何も削除していません",
+  "SignInReview.keptBody": "ログイン方法はプロフィールでいつでも削除できます。",
   "SignUpCodeScreen.checkFailed": "コードを確認できませんでした",
   "SignUpCodeScreen.offline": "サーバーに接続できません。もう一度お試しください。",
   "SignUpCodeScreen.title": "受信トレイを確認してください",
@@ -2188,14 +2243,19 @@ export default {
   },
   "AccountDelete.copyFirst": "先にコピーを残しますか？<link>データをダウンロード</link>。",
   "AccountDelete.deleteHidden": "<hidden>アカウントを</hidden>削除",
-  "AccountDelete.checking": "グループを確認しています…",
+  "AccountDelete.checking": "アカウントを確認しています…",
   "AccountDelete.explain": {
     "other":
       "すべてのデバイスからすぐにログアウトされます。アカウントと、自分だけが使っているグループは{count}日後に完全に削除されます。それまでにログインすれば、アカウントを復元できます。他の人のグループに書いたメモはそのまま残り、作成者は「削除されたユーザー」と表示されます。",
   },
   "AccountDelete.deleting": "削除しています…",
-  "AccountDelete.blocked":
-    "他の人がまだ使っている、または料金を支払っているグループのオーナーになっています。それぞれのグループを先に整理してから、ここに戻ってください。",
+  "AccountDelete.blocked": "アカウントを削除する前に、以下の各項目に対応してください。",
+  "AccountDelete.personalPlan": "個人プラン",
+  "AccountDelete.personalSubscription": "先に個人プランを解約してください。",
+  "AccountDelete.personalEnding":
+    "プランは解約済みですが、{day}まで有効です。終了までお待ちください。",
+  "AccountDelete.personalEndingPeriod":
+    "プランは解約済みです。お支払い済みの期間が終了するまでお待ちください。",
   "ApprovalPage.pageTitle": "{app}を接続 · {product}",
   "ApprovalPage.title": "{app}を{product}に接続しますか？",
   "ApprovalPage.selfNamed":
@@ -2320,6 +2380,8 @@ export default {
   "AuthScreen.lostDevice": "デバイスをなくしましたか？<link>ログインに戻る</link>",
   "AuthScreen.sending": "送信しています…",
   "AuthScreen.orCreate": "またはアカウントを作成",
+  "AuthScreen.price": "無料プランから始まります。",
+  "AuthScreen.seePricing": "料金を見る",
   "AuthScreen.createAccount": "アカウントを作成",
   "AuthScreen.connectSignIn": "アプリの接続を続けるにはログインしてください。",
   "AuthScreen.connectSignUp": "アプリの接続を続けるにはアカウントを作成してください。",

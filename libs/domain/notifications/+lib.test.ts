@@ -20,6 +20,38 @@ function codeOf(run: () => unknown): string | undefined {
 }
 
 describe("notificationMessage", () => {
+  const firstNote = `Keep the note you just wrote`
+  for (
+    const [scenario, payload, sentence] of [
+      [`kind 1`, { kind: 1 }, `reminderFirstNote`],
+      [`kind 2`, { kind: 2 }, `reminderThirdVisit`],
+      [`kind 3`, { kind: 3 }, `reminderInvite`],
+      [`kind over a conflicting title`, { kind: 2, title: firstNote }, `reminderThirdVisit`],
+      [`kind with edited wording`, { kind: 3, title: `Invite a friend` }, `reminderInvite`],
+      [`original note title`, { title: firstNote }, `reminderFirstNote`],
+      [
+        `original visit title`,
+        { title: `Open this account on your other devices` },
+        `reminderThirdVisit`,
+      ],
+      [
+        `original invite title`,
+        { title: `Add a sign-in method to invite people` },
+        `reminderInvite`,
+      ],
+      [`unknown kind with original title`, { kind: 4, title: firstNote }, `reminderFirstNote`],
+      [`unknown kind and title`, { kind: 4, title: `New reminder` }, `reminderKeep`],
+      [`empty payload`, {}, `reminderKeep`],
+      [`string kind`, { kind: `1` }, `reminderKeep`],
+      [`prototype name as title`, { title: `constructor` }, `reminderKeep`],
+    ] as const
+  ) {
+    it(`reads a guest reminder with ${scenario}`, () => {
+      expect(notificationMessage({ kind: NotificationKind.GuestReminder, payload }))
+        .toEqual({ key: `NotificationsScreen.${sentence}` })
+    })
+  }
+
   it("picks the invitation's sentence by its role, with the group's name", () => {
     expect(notificationMessage({
       kind: NotificationKind.InvitationReceived,

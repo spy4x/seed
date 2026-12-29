@@ -456,6 +456,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "Nada registrado.",
   "AdminBillingCustomer.historyNote":
     "Só ações de operadores. Faturas, pagamentos e mudanças de plano ficam no Stripe.",
+  "AdminBillingCustomer.founding": "{plan} · preço de fundador",
   "AdminBillingCustomer.planLine": {
     "one": "{plan}, {count} membro",
     "many": "{plan}, {count} membros",
@@ -525,6 +526,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "No fim do período",
   "AdminBillingCustomer.alreadySet": "Já está agendada para terminar nessa data.",
   "AdminBillingCustomer.now": "Agora",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} já está no plano Gratuito. O período atual não é reembolsado. Se precisar, reembolse à parte. O dono não é avisado.",
   "AdminBillingCustomer.nowHelp":
     "{group} passa para o plano Gratuito na hora. O período atual não é reembolsado; se precisar, reembolse à parte. O dono não é avisado.",
   "AdminBillingCustomer.undoTitle": "Manter a assinatura de {group}?",
@@ -1089,10 +1092,10 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Checklist de divulgação",
   "AdminBlogEditor.videoLink": "Vídeo e Short",
   "AdminBlogEditor.publishedUpdated": "Publicado em {date} · Atualizado em {updated}.",
-  "AdminBlogEditor.emailedTo": {
-    "one": "Enviado por e-mail a {count} em {date}",
-    "many": "Enviado por e-mail a {count} em {date}",
-    "other": "Enviado por e-mail a {count} em {date}",
+  "AdminBlogEditor.emailQueued": {
+    "one": "E-mail incluído na fila em {date} para {count} assinante.",
+    "many": "E-mail incluído na fila em {date} para {count} assinantes.",
+    "other": "E-mail incluído na fila em {date} para {count} assinantes.",
   },
   "AdminBlogEditor.willEmail": "Será enviado à lista <list>{list}</list> quando for ao ar.",
   "AdminBlogEditor.significant":
@@ -1678,7 +1681,7 @@ export default {
   "AdminContactLinks.notFoundHint": "Talvez ele tenha sido removido.",
   "AdminContactLinks.loadingLink": "Carregando o link",
   "AdminContactLinks.newLink": "Novo link de contato",
-  "AdminContactLinks.channel": "Canal",
+  "AdminContactLinks.channel": "Tipo",
   "AdminContactLinks.opens": "Abre <href>{href}</href>",
   "AdminContactLinks.suchAs": "Por exemplo, <example>{example}</example>",
   "AdminContactLinks.label": "Rótulo (opcional)",

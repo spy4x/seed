@@ -92,7 +92,7 @@ Deno.test("a new account gets one welcome note from the worker, however often th
     )
 
     await t.step("the worker creates the note in the first group, by the person", async () => {
-      const result = await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+      const result = await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
       expect(result.failed).toBe(0)
       const notes = await notesOf(sql, groupId)
       expect(notes.map((note) => note.title)).toEqual([WELCOME_NOTE_TITLE])
@@ -110,7 +110,7 @@ Deno.test("a new account gets one welcome note from the worker, however often th
       // The outbox row put back as unprocessed, as a crash after the commit would leave it.
       await sql`UPDATE outbox_events SET processed_at = NULL, available_at = now()
         WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${request.id}`
-      await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+      await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
       expect(await notesOf(sql, groupId)).toHaveLength(1)
     })
 
@@ -134,7 +134,7 @@ Deno.test("the welcome note goes in the person's first group, and a request with
       const second = uuidV7()
       await new PostgresGroupRepository(sql).create({ id: second, name: "Team" }, first.userId)
       await sql.begin((tx) => scheduleStarterData(tx, first.userId))
-      await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+      await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
       expect(await notesOf(sql, first.groupId)).toHaveLength(1)
       expect(await notesOf(sql, second)).toHaveLength(0)
     })
@@ -151,7 +151,7 @@ Deno.test("the welcome note goes in the person's first group, and a request with
         const newcomer = await signedUpPerson(sql)
         await joinAsEditor(team.groupId, newcomer.userId, team.userId)
         await sql.begin((tx) => scheduleStarterData(tx, newcomer.userId))
-        await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+        await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
         expect(await notesOf(sql, newcomer.groupId)).toHaveLength(1)
         expect(await notesOf(sql, team.groupId)).toHaveLength(0)
       },
@@ -165,7 +165,7 @@ Deno.test("the welcome note goes in the person's first group, and a request with
         await joinAsEditor(team.groupId, member.userId, team.userId)
         await sql`UPDATE groups SET deleted_at = now() WHERE id = ${member.groupId}`
         await sql.begin((tx) => scheduleStarterData(tx, member.userId))
-        const result = await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+        const result = await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
         expect(result.failed).toBe(0)
         expect(await notesOf(sql, team.groupId)).toHaveLength(0)
         const [row] = await sql<{ doneAt: Date | null }[]>`
@@ -180,7 +180,7 @@ Deno.test("the welcome note goes in the person's first group, and a request with
         const person = await signedUpPerson(sql)
         await sql`UPDATE groups SET deleted_at = now() WHERE id = ${person.groupId}`
         await sql.begin((tx) => scheduleStarterData(tx, person.userId))
-        const result = await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+        const result = await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
         expect(result.failed).toBe(0)
         expect(await notesOf(sql, person.groupId)).toHaveLength(0)
         const [row] = await sql<{ doneAt: Date | null }[]>`
@@ -306,7 +306,7 @@ Deno.test("the welcome note respects the group's plan cap", async (t) => {
   })
 })
 
-Deno.test("the welcome note is written after the sample data, so the page hears of it once the demo selected the sample group", async () => {
+Deno.test("the welcome note is written after the sample data", async () => {
   // The public demo's sample data selects the busy sample group (docs/demo.md). The page reads the
   // selection again on the next group change it hears of, which is the welcome note.
   await withSchema(async (sql) => {

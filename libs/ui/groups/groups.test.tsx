@@ -722,9 +722,7 @@ describe("GroupEditorScreen header", () => {
       expect(changed.calls).toHaveLength(1)
       // The refusal is still passed in, but it was Archive's: no notice names or links Home.
       expect(has("[data-e2e=plan-refusal]")).toBe(false)
-      expect(find("[data-e2e=group-move-all-dialog]").textContent).not.toContain(
-        "\u2068Home\u2069 has reached",
-      )
+      expect(find("[data-e2e=group-move-all-dialog]").textContent).not.toContain("has reached")
       await choose("[data-e2e=group-move-all-to]", "g2")
       expect(find("[data-e2e=plan-refusal]").textContent).toContain(
         "\u2068Archive\u2069 has reached",
@@ -2403,6 +2401,17 @@ describe("GroupEditorScreen form", () => {
     expect(focused()).not.toBe("group-name")
     await rerender(<GroupEditorScreen {...settings} value={changed} />)
     expect(focused()).toBe("group-name")
+  })
+
+  it("keeps focus on More actions when a group save finishes", async () => {
+    const changed = { ...saved, name: "Crew" }
+    await mount(<GroupEditorScreen {...settings} value={changed} dirty />)
+    find("[data-e2e=group-save]").focus()
+    await rerender(<GroupEditorScreen {...settings} value={changed} saving />)
+    find("[data-e2e=group-menu]").focus()
+    expect(focused()).toBe("group-menu")
+    await rerender(<GroupEditorScreen {...settings} value={changed} />)
+    expect(focused()).toBe("group-menu")
   })
 
   it("leaves focus in the fields when typing puts the saved value back", async () => {

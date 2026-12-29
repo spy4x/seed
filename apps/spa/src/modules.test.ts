@@ -624,7 +624,7 @@ describe("the start-up reads of a page whose socket module is on", () => {
       groups,
       advance: advanceGroupCursor,
       flushOutbox: refresh,
-      selection: { refresh },
+      selection: { refresh, groupId: signal<string | null>(null) },
       notifications: { refresh },
       profile: { refresh: () => Promise.resolve(void marker++) },
       members: { groupId: signal(null), refresh },
@@ -648,7 +648,7 @@ describe("the start-up reads of a page whose socket module is on", () => {
       async send(ids: string[], hint = 7, reject = false) {
         requests.length = 0
         fail = reject
-        sequence = Math.max(sequence, hint)
+        if (ids.some((id) => id === "a" || id === "b")) sequence = Math.max(sequence, hint)
         const next = marker + 1
         for (const groupId of ids) socket.receive({ kind: "change.hint", groupId, sequence: hint })
         socket.receive({ kind: "change.hint", groupId: userChangeGroupId(7), sequence: next })
@@ -681,6 +681,16 @@ describe("the start-up reads of a page whose socket module is on", () => {
     const hints = groupHints()
     await hints.ready
     expect(await hints.send(["a", "b"])).toEqual(["groups", "groups", "notes"])
+  })
+
+  it("recovers open notes through the socket without swallowing the next group hint", async () => {
+    const hints = groupHints()
+    await hints.ready
+    expect(await hints.send(["groups:recovery"], 100)).toEqual(["groups", "notes"])
+    expect(await hints.send(["b"], 7)).toEqual([])
+    expect(await hints.send(["b"], 8)).toEqual(["groups", "notes"])
+    expect(await hints.send(["groups:recovery"], 101)).toEqual(["groups", "notes"])
+    expect(await hints.send(["groups:recovery:other"], 102)).toEqual(["groups"])
   })
 
   it("retries B's hint after its notes failed", async () => {

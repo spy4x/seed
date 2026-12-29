@@ -456,6 +456,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "No hay nada registrado.",
   "AdminBillingCustomer.historyNote":
     "Solo acciones de operadores. Las facturas, los pagos y los cambios de plan están en Stripe.",
+  "AdminBillingCustomer.founding": "{plan} · precio fundador",
   "AdminBillingCustomer.planLine": {
     "one": "{plan}, {count} miembro",
     "many": "{plan}, {count} miembros",
@@ -526,6 +527,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "Al final del periodo",
   "AdminBillingCustomer.alreadySet": "Ya está programada para terminar entonces.",
   "AdminBillingCustomer.now": "Ahora",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} ya está en el plan Gratis. El periodo actual no se reembolsa. Si hace falta, reembólsalo por separado. No se avisa al propietario.",
   "AdminBillingCustomer.nowHelp":
     "{group} pasa al plan Gratis al instante. El periodo actual no se reembolsa; si hace falta, reembólsalo por separado. No se avisa al propietario.",
   "AdminBillingCustomer.undoTitle": "¿Mantener la suscripción de {group}?",
@@ -1094,10 +1097,10 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Lista para compartir",
   "AdminBlogEditor.videoLink": "Video y Short",
   "AdminBlogEditor.publishedUpdated": "Publicada el {date} · Actualizada el {updated}.",
-  "AdminBlogEditor.emailedTo": {
-    "one": "Enviada por correo a {count} persona el {date}",
-    "many": "Enviada por correo a {count} personas el {date}",
-    "other": "Enviada por correo a {count} personas el {date}",
+  "AdminBlogEditor.emailQueued": {
+    "one": "Correo en cola el {date} para {count} suscriptor.",
+    "many": "Correo en cola el {date} para {count} suscriptores.",
+    "other": "Correo en cola el {date} para {count} suscriptores.",
   },
   "AdminBlogEditor.willEmail":
     "Se enviará por correo a la lista <list>{list}</list> cuando se publique.",
@@ -1685,7 +1688,7 @@ export default {
   "AdminContactLinks.notFoundHint": "Puede que se haya quitado.",
   "AdminContactLinks.loadingLink": "Cargando el enlace",
   "AdminContactLinks.newLink": "Nuevo enlace de contacto",
-  "AdminContactLinks.channel": "Canal",
+  "AdminContactLinks.channel": "Tipo",
   "AdminContactLinks.opens": "Abre <href>{href}</href>",
   "AdminContactLinks.suchAs": "Por ejemplo, <example>{example}</example>",
   "AdminContactLinks.label": "Texto (opcional)",

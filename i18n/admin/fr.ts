@@ -460,6 +460,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "Rien d’enregistré.",
   "AdminBillingCustomer.historyNote":
     "Actions des opérateurs uniquement. Les factures, les paiements et les changements de forfait sont dans Stripe.",
+  "AdminBillingCustomer.founding": "{plan} · tarif fondateur",
   "AdminBillingCustomer.planLine": {
     "one": "{plan}, {count} membre",
     "many": "{plan}, {count} membres",
@@ -530,6 +531,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "À la fin de la période",
   "AdminBillingCustomer.alreadySet": "La fin est déjà programmée à cette date.",
   "AdminBillingCustomer.now": "Maintenant",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} est déjà au forfait Gratuit. La période en cours n’est pas remboursée. Remboursez-la séparément si besoin. Le propriétaire n’est pas prévenu.",
   "AdminBillingCustomer.nowHelp":
     "{group} passe au forfait Gratuit immédiatement. La période en cours n’est pas remboursée ; remboursez-la séparément si besoin. Le propriétaire n’est pas prévenu.",
   "AdminBillingCustomer.undoTitle": "Conserver l’abonnement de {group} ?",
@@ -1104,10 +1107,10 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Liste de partage",
   "AdminBlogEditor.videoLink": "Vidéo et Short",
   "AdminBlogEditor.publishedUpdated": "Publié le {date} · Mis à jour le {updated}.",
-  "AdminBlogEditor.emailedTo": {
-    "one": "Envoyé par e-mail à {count} le {date}",
-    "many": "Envoyé par e-mail à {count} le {date}",
-    "other": "Envoyé par e-mail à {count} le {date}",
+  "AdminBlogEditor.emailQueued": {
+    "one": "E-mail mis en file d’attente le {date} pour {count} abonné.",
+    "many": "E-mail mis en file d’attente le {date} pour {count} abonnés.",
+    "other": "E-mail mis en file d’attente le {date} pour {count} abonnés.",
   },
   "AdminBlogEditor.willEmail":
     "Sera envoyé par e-mail à la liste <list>{list}</list> à sa mise en ligne.",
@@ -1705,7 +1708,7 @@ export default {
   "AdminContactLinks.notFoundHint": "Il a peut-être été retiré.",
   "AdminContactLinks.loadingLink": "Chargement du lien",
   "AdminContactLinks.newLink": "Nouveau lien de contact",
-  "AdminContactLinks.channel": "Canal",
+  "AdminContactLinks.channel": "Type",
   "AdminContactLinks.opens": "Ouvre <href>{href}</href>",
   "AdminContactLinks.suchAs": "Par exemple <example>{example}</example>",
   "AdminContactLinks.label": "Libellé (facultatif)",

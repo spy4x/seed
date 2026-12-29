@@ -85,28 +85,7 @@ function processorWith(
   lane?: (typeof OUTBOX_LANES)[number],
   sender: EmailSender | null = null,
 ) {
-  return createOutboxProcessor(
-    sql,
-    { ...mailOff(sql), sender },
-    null,
-    null,
-    0,
-    true,
-    null,
-    undefined,
-    null,
-    null,
-    null,
-    null,
-    null,
-    globalThis.fetch,
-    null,
-    undefined,
-    undefined,
-    undefined,
-    push,
-    lane,
-  )
+  return createOutboxProcessor({ sql, mail: { ...mailOff(sql), sender }, push, lane })
 }
 
 async function addDevice(sql: postgres.Sql, userId: number): Promise<string> {
@@ -218,6 +197,18 @@ Deno.test(`push notification: the worker pushes the sentence in the saved langua
       url: `/groups`,
     }])
     expect(await pushRows(sql)).toHaveLength(0)
+  })
+})
+
+Deno.test(`push notification: Automatic follows the first device's language`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await insertUser(sql)
+    await sql`INSERT INTO user_preferences (user_id, first_locale) VALUES (${ada}, 'de-DE')`
+    await addDevice(sql, ada)
+    await notify(sql, ada, { push: true })
+    const { push, messages } = await pushVia(sql)
+    await runJobs(sql, pushNotificationJob({ sql, push, log: () => {} }))
+    expect(messages[0].title).toBe(`Du bist jetzt Betrachter in „Team“.`)
   })
 })
 

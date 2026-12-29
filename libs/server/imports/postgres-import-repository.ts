@@ -95,11 +95,14 @@ function columns(sql: postgres.Sql | postgres.TransactionSql) {
   `
 }
 
-/** An import as the API answers it, with the kind's fields; the preview only when asked for. */
+/**
+ * An import as the API answers it, with the kind's fields. Only a read of one import takes the
+ * preview: it can be large, and no page draws it from a list or from the answer to a write.
+ */
 export function toSummary(
   row: ImportRow,
   kinds: readonly ImportKind[],
-  withPreview = true,
+  withPreview = false,
 ): ImportSummary {
   const kind = kinds.find((one) => one.id === row.kind)
   return {
@@ -267,7 +270,7 @@ export class PostgresImportRepository {
     const [row] = await this.sql<ImportRow[]>`
       SELECT ${columns(this.sql)} FROM imports WHERE id = ${id} AND group_id = ${groupId}
     `
-    return row ? toSummary(row, this.kinds) : null
+    return row ? toSummary(row, this.kinds, true) : null
   }
 
   /** The person's own imports in the group, newest first, without previews. */
@@ -278,7 +281,7 @@ export class PostgresImportRepository {
       ORDER BY created_at DESC, id DESC
       LIMIT ${IMPORT_LIST_MAX}
     `
-    return rows.map((row) => toSummary(row, this.kinds, false))
+    return rows.map((row) => toSummary(row, this.kinds))
   }
 
   /**

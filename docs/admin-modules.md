@@ -43,6 +43,11 @@ as in `:asset{captions|thumbnail}`, and the test checks each of them.
 | `system`        | `/system`                                                   | `/system*`             |
 | `api-tokens`    | `/api-tokens`, `/api-tokens/upload` and `/upload/new`, `/api-tokens/operator` and `/operator/new`, `/api-tokens/apps` | `/api-tokens*`, `/app-credentials*`, `/blog/upload-tokens*`, `/operator-tokens*` |
 
+The feedback API lists new messages by default. `GET /api/admin/feedback?status=approved` lists
+approved testimonials across new and done messages. Each item includes `testimonialApproved`.
+Operators use `POST /api/admin/feedback/:id/approve` or `POST /api/admin/feedback/:id/withdraw`.
+Approval requires the sender's consent. Both calls return `{ changed }` and log only changes.
+
 The `api-tokens` module lists every token and every app a person approved, with one filter for the
 state and one for the kind (any, token or app). An app carries an "App" badge, and revoking it
 writes the same audit row as revoking a token.
@@ -138,10 +143,14 @@ and any a product registers), not the notes: they are mounted, and shown, while 
 served, and `GET /api/admin/modules` lists the id `attachments` then. Each file row carries its
 record's title, whatever the kind. With the notes on, the kind is served, so nothing changes.
 
-With the notes off (`NOTES=false`), the group's overview widget route is not mounted and answers
-404, since every widget counts notes. `GET /api/admin/modules` lists the id `notes` only while they
-are on, so the admin app then asks for no widget: the group page shows the member overview's empty
-card and no note count (the tag count stays). With no other kind served, the file routes answer 404
+Operators can read daily [token API calls](token-api.md) at
+`GET /api/admin/groups/:id/widgets/api.calls?from=YYYY-MM-DD&to=YYYY-MM-DD`. The dates are
+inclusive UTC days regardless of `timeZone`. The range can cover up to 366 days.
+
+With the notes off (`NOTES=false`), note widgets answer 404 and API calls remain available.
+`GET /api/admin/modules` lists the id `notes` only while they are on. With notes off, the admin
+app skips note widgets. The group page shows the member overview's empty card and no note count
+(the tag count stays). With no other kind served, the file routes answer 404
 too, and the page shows no Files tab or file count, and an address with `?tab=files` opens Members;
 with a product's own kind served, the Files tab stays and lists that kind's files, which the
 operator can open, download and remove, audited as ever. The dashboard, the

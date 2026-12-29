@@ -449,6 +449,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "Noch keine Einträge.",
   "AdminBillingCustomer.historyNote":
     "Nur was Operatoren hier getan haben. Rechnungen, Zahlungen und Tarifwechsel findest du in Stripe.",
+  "AdminBillingCustomer.founding": "{plan} · Gründerpreis",
   "AdminBillingCustomer.planLine": {
     "one": "{plan}, {count} Mitglied",
     "other": "{plan}, {count} Mitglieder",
@@ -518,6 +519,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "Zum Ende des Zeitraums",
   "AdminBillingCustomer.alreadySet": "Das Abo endet bereits zu diesem Zeitpunkt.",
   "AdminBillingCustomer.now": "Sofort",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} nutzt schon den kostenlosen Tarif. Der laufende Zeitraum wird nicht erstattet. Erstatte ihn bei Bedarf separat. Der Inhaber bekommt keine Benachrichtigung.",
   "AdminBillingCustomer.nowHelp":
     "{group} wechselt sofort in den kostenlosen Tarif. Der laufende Zeitraum wird nicht erstattet; erstatte ihn bei Bedarf separat. Der Inhaber bekommt keine Benachrichtigung.",
   "AdminBillingCustomer.undoTitle": "Abo von {group} behalten?",
@@ -1071,9 +1074,9 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Checkliste zum Teilen",
   "AdminBlogEditor.videoLink": "Video und Short",
   "AdminBlogEditor.publishedUpdated": "Veröffentlicht am {date} · Aktualisiert am {updated}.",
-  "AdminBlogEditor.emailedTo": {
-    "one": "Am {date} per E-Mail an {count} Person gesendet",
-    "other": "Am {date} per E-Mail an {count} Personen gesendet",
+  "AdminBlogEditor.emailQueued": {
+    "one": "E-Mail am {date} für {count} Abonnenten in die Warteschlange gestellt.",
+    "other": "E-Mail am {date} für {count} Abonnenten in die Warteschlange gestellt.",
   },
   "AdminBlogEditor.willEmail":
     "Geht per E-Mail an den Verteiler <list>{list}</list>, sobald der Beitrag erscheint.",
@@ -1661,7 +1664,7 @@ export default {
   "AdminContactLinks.notFoundHint": "Vielleicht wurde er entfernt.",
   "AdminContactLinks.loadingLink": "Link wird geladen",
   "AdminContactLinks.newLink": "Neuer Kontaktlink",
-  "AdminContactLinks.channel": "Kanal",
+  "AdminContactLinks.channel": "Typ",
   "AdminContactLinks.opens": "Öffnet <href>{href}</href>",
   "AdminContactLinks.suchAs": "Zum Beispiel <example>{example}</example>",
   "AdminContactLinks.label": "Beschriftung (optional)",

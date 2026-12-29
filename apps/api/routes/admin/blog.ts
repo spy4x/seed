@@ -372,6 +372,7 @@ export const blogAdminModule: AdminApiModule = {
       files,
       subscribers,
       limit,
+      uploads,
       now,
       siteUrl,
       websiteStats,
@@ -409,6 +410,9 @@ export const blogAdminModule: AdminApiModule = {
         limit,
         approval: createBlogVideoApproval({ db, sql, files }),
       }),
-    ).route(`/`, createAdminBlogImageRoutes({ limit, images: createAdminBlogImages(sql, files) }))
+    ).route(
+      `/`,
+      createAdminBlogImageRoutes({ limit, uploads, images: createAdminBlogImages(sql, files) }),
+    )
   },
 }

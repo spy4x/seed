@@ -353,7 +353,7 @@ function Editor(props: WithGroup): JSX.Element {
   }, [request])
   return (
     <ScreenForm
-      pending={saving}
+      pending={saving || props.moving}
       onSubmit={onSave}
     >
       <EditorPage>
@@ -517,7 +517,7 @@ function Editor(props: WithGroup): JSX.Element {
         <ConfirmDialog
           title={t.t(`NoteEditor.deleteTitle`)}
           message={t.t(`NoteEditor.deleteMessage`, {
-            title: isolate(value.title),
+            title: isolate(note.savedTitle),
             group: isolate(group.name),
           })}
           confirmLabel={t.t(`NoteEditor.deleteConfirm`)}

@@ -285,6 +285,95 @@ async function restoreBesideDelete(
   return { restore, delete: deleted }
 }
 
+Deno.test("personal plans and account deletion", async (t) => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const end = "2030-05-17T09:30:00.123Z"
+    const plans = [
+      ["renewing", BillingStatus.Active, false, end, AccountDeletionBlockReason.Subscription],
+      ["undated", BillingStatus.Incomplete, false, null, AccountDeletionBlockReason.Subscription],
+      ["unknown", BillingStatus.Paused, true, null, AccountDeletionBlockReason.Subscription],
+      ["ending", BillingStatus.Trialing, true, end, AccountDeletionBlockReason.PlanEnding],
+    ] as const
+    for (const [name, status, cancel, date, reason] of plans) {
+      await t.step(`refuses deletion for a personal plan (${name}) and keeps access`, async () => {
+        const user = await signUp(app, name)
+        await sql`
+          INSERT INTO user_subscriptions (user_id, provider_subscription_id, status,
+            provider_event_at, provider_event_rank, cancel_at_period_end, current_period_end)
+          VALUES (${user.id}, ${`sub_${name}`}, ${status}, now(), 1, ${cancel}, ${date})
+        `
+        const response = await app.request("/delete", { body: {}, cookie: user.cookie })
+        expect(await response.json()).toEqual({
+          blockers: [{
+            groupId: null,
+            name: null,
+            reason,
+            endsAt: reason === AccountDeletionBlockReason.PlanEnding ? end : null,
+          }],
+        })
+        expect((await app.request("/me", { cookie: user.cookie })).status).toBe(200)
+        expect(await sql`SELECT 1 FROM account_deletions WHERE user_id = ${user.id}`).toEqual([])
+      })
+    }
+
+    await t.step("lists groups by name before the personal plan", async () => {
+      const user = await signUp(app, "mixed")
+      const groups = ["Alpha", "Bravo"].map((name) => ({ id: uuidV7(), name }))
+      for (const group of groups.toReversed()) {
+        await app.db.group.create(group, user.id)
+        await sql`
+          INSERT INTO subscriptions (group_id, provider_subscription_id, status,
+            provider_event_at, provider_event_rank)
+          VALUES (${group.id}, ${`sub_${group.name}`}, ${BillingStatus.Active}, now(), 1)
+        `
+      }
+      await sql`
+        INSERT INTO user_subscriptions (user_id, provider_subscription_id, status,
+          provider_event_at, provider_event_rank)
+        VALUES (${user.id}, 'sub_mixed', ${BillingStatus.Active}, now(), 1)
+      `
+      const response = await app.request("/delete", { body: {}, cookie: user.cookie })
+      const plan = { reason: AccountDeletionBlockReason.Subscription, endsAt: null }
+      expect(await response.json()).toEqual({
+        blockers: [
+          ...groups.map(({ id, name }) => ({ groupId: id, name, ...plan })),
+          { groupId: null, name: null, ...plan },
+        ],
+      })
+    })
+
+    await t.step("allows a cancelled personal plan even when another person pays", async () => {
+      const user = await signUp(app, "cancelled")
+      const other = await insertAccount(sql, "other@example.com")
+      await sql`
+        INSERT INTO user_subscriptions (user_id, provider_subscription_id, status,
+          provider_event_at, provider_event_rank)
+        VALUES (${user.id}, 'sub_cancelled', ${BillingStatus.Canceled}, now(), 1),
+               (${other.id}, 'sub_other', ${BillingStatus.Active}, now(), 1)
+      `
+      await requestDeletion(app, sql, user)
+    })
+
+    await t.step("a plan added during the wait blocks deletion until cancelled", async () => {
+      const user = await signUp(app, "waiting")
+      await requestDeletion(app, sql, user)
+      await sql`
+        INSERT INTO user_subscriptions (user_id, provider_subscription_id, status,
+          provider_event_at, provider_event_rank)
+        VALUES (${user.id}, 'sub_waiting', ${BillingStatus.Active}, now(), 1)
+      `
+      const id = await makeDue(sql, user.id)
+      expect(await hardDeleteAccount(sql, id)).toBe(HardDeleteOutcome.Blocked)
+      expect(await sql`SELECT 1 FROM auth_users WHERE id = ${user.id}`).toHaveLength(1)
+      await sql`
+        UPDATE user_subscriptions SET status = ${BillingStatus.Canceled} WHERE user_id = ${user.id}
+      `
+      expect(await hardDeleteAccount(sql, id)).toBe(HardDeleteOutcome.Deleted)
+    })
+  })
+})
+
 Deno.test("deleting one's own account", async (t) => {
   await withSchema(async (sql) => {
     const app = buildApp(sql)
@@ -585,7 +674,7 @@ Deno.test("deleting one's own account", async (t) => {
         }
         expect(await state()).toEqual({ request: id, live: false, restores: 0 })
 
-        // The new password signs in, owade the code and restores nothing on its own.
+        // The new password signs in, owes the code and restores nothing on its own.
         const response = await app.request("/sign-in", {
           body: { login: "wade@example.com", password },
         })

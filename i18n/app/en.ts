@@ -781,6 +781,24 @@ export default {
   "GroupBillingPanel.unitYear": "a year",
   "GroupBillingPanel.unitMemberMonth": "per member a month",
   "GroupBillingPanel.unitMemberYear": "per member a year",
+  "FoundingPrice.offer": "Founding price: {count} of {places} places left.",
+  "FoundingPrice.offerKept": "Kept while you stay on this billing period.",
+  "FoundingPrice.regular": "regular price",
+  "FoundingPrice.month": "{price} a month",
+  "FoundingPrice.year": "{price} a year",
+  "FoundingPrice.memberMonth": "{price} per member a month",
+  "FoundingPrice.memberYear": "{price} per member a year",
+  "FoundingPrice.keptMonth": "Founding price, kept while you stay on monthly billing.",
+  "FoundingPrice.keptYear": "Founding price, kept while you stay on yearly billing.",
+  "FoundingPrice.soldOutTitle": "No founding places left",
+  "FoundingPrice.soldOutText":
+    "The last place was taken before your checkout opened. {plan} now costs {amount}. You have not been charged.",
+  "FoundingPrice.holdFailed": "We couldn't hold a place. Try again.",
+  "FoundingPrice.continueAt": "Continue at {amount}",
+  "FoundingPrice.periodMonthly": "You pay monthly. Yearly costs {price} a year.",
+  "FoundingPrice.switchWarning": "Switching ends your founding price for good.",
+  "FoundingPrice.cancelWarning": "If you subscribe again later, you pay the regular price.",
+  "FoundingPrice.renew": "Renew before {date} to keep {amount}.",
   "GroupBillingPanel.wholeGroup": {
     "one": "For the whole group, up to {count} member.",
     "other": "For the whole group, up to {count} members.",
@@ -927,6 +945,8 @@ export default {
   "OnboardingCard.noteText": "The welcome note is ours. Write one of your own.",
   "OnboardingCard.noteAction": "Write a note",
   "OnboardingCard.inviteTitle": "Invite someone to your group",
+  "OnboardingCard.inviteDemoTitle":
+    "Invite someone to your group. Your sample group already has members.",
   "OnboardingCard.inviteText": "They'll see the same notes live, with the role you give them.",
   "OnboardingCard.inviteTextPlain":
     "They'll see the group's changes live, with the role you give them.",
@@ -1090,6 +1110,8 @@ export default {
   "GuestScreens.offText": "Trying the app without an account isn't available here.",
   "GuestScreens.terms":
     "By continuing you agree to the <terms>terms</terms> and <privacy>privacy notice</privacy>.",
+  "GuestScreens.termsForBoth":
+    "By trying the app or creating an account, you agree to the <terms>terms</terms> and <privacy>privacy notice</privacy>.",
   "GuestScreens.privacyOnly":
     "Read the <privacy>privacy notice</privacy> to see how your data is used.",
   "GuestScreens.tryNow": "Try it now",
@@ -1100,6 +1122,7 @@ export default {
   "GuestScreens.tryFromSignInDemo": "You'll get a fresh account with demo data to play with.",
   "GuestScreens.demoWipe": "Public demo, wiped every day at {time}.",
   "GuestScreens.createRealAccount": "Create your real account",
+  "GuestScreens.demoTask": "Try it: <task>Open a sample note</task>",
   "GuestScreens.banner":
     "This account lives only in this browser. If the browser's data is cleared, it's gone. Add a sign-in method to keep it.",
   "GuestScreens.hide": "Hide this message",
@@ -1378,6 +1401,8 @@ export default {
   "Notes.deletedLoading": "Loading deleted notes…",
   "Notes.deletedEmpty": "No deleted notes",
   "Notes.loading": "Loading notes…",
+  "Notes.offlineUnavailable": "Notes aren’t available offline yet",
+  "Notes.offlineHint": "Go online to load this group’s notes on this device.",
   "Notes.empty": "No notes yet",
   "Notes.emptyHint": "Notes you write here are shared with everyone in {group}.",
   "Notes.tickToMove": "Select the notes to move",
@@ -1860,12 +1885,40 @@ export default {
   "SignInMethods.passkeyName": "Passkey name",
   "SignInMethods.addedUsed": "Added <added></added> · Last used <used></used>",
   "SignInMethods.addedUnused": "Added <added></added> · Not used yet",
+  "SignInMethods.addedLinked": "Added <added></added>",
   "SignInMethods.usedHere": "Used on this device",
   "SignInMethods.linkedAccount": "Linked account",
   "SignInMethods.onlyPasskey": "This is your only way to sign in, so you can't remove it.",
   "SignInMethods.onlyLinked": "This is your only way to sign in, so you can't unlink it.",
   "SignInMethods.passkeyNotSaved": "Could not save the passkey. Try again.",
   "SignInMethods.passkeyOnDevice": "This device already has a passkey for your account.",
+  "SignInReview.notice":
+    "You reset your password. Other ways to sign in to your account still work.",
+  "SignInReview.review": "Review",
+  "SignInReview.title": "Other ways to sign in",
+  "SignInReview.intro":
+    "You reset your password on <date></date>. Everything listed here still gives access to your account without it. If you added all of it yourself, you can keep it. If not, remove it.",
+  "SignInReview.someInSecurity": "Remove only some in Security",
+  "SignInReview.removing":
+    "Removing signs out every device that signed in with anything listed here. Your password still works. To use a passkey or linked account again, add it again in your profile.",
+  "SignInReview.removingCurrent":
+    "Removing signs out every device that signed in with anything listed here, this one included. Sign in again with your password. To use a passkey or linked account again, add it again in your profile.",
+  "SignInReview.passkeysToo": "Delete removed passkeys from your password manager too.",
+  "SignInReview.telegramToo":
+    "Removing also unlinks your Telegram chat, which gets your notifications and can act for you. To unlink only the chat, go to Notifications in your profile.",
+  "SignInReview.passwordHint":
+    "Use your new password. Both choices need it, so nobody else can decide for you.",
+  "SignInReview.removeAll": "Remove all",
+  "SignInReview.removeBusy": "Removing…",
+  "SignInReview.keepAll": "Keep all",
+  "SignInReview.keepBusy": "Saving…",
+  "SignInReview.failed": "Could not save your choice. Try again.",
+  "SignInReview.removed": "Removed from your account",
+  "SignInReview.removedBody":
+    "The devices that signed in this way were signed out. Your password still works.",
+  "SignInReview.removedHere": "This device was signed out too. Sign in with your password.",
+  "SignInReview.kept": "Nothing was removed",
+  "SignInReview.keptBody": "You can remove a sign-in method anytime in your profile.",
   "SignUpCodeScreen.checkFailed": "Could not check the code",
   "SignUpCodeScreen.offline": "Can't reach the server. Try again.",
   "SignUpCodeScreen.title": "Check your inbox",
@@ -2249,7 +2302,7 @@ export default {
   },
   "AccountDelete.copyFirst": "Want a copy first? <link>Download your data</link>.",
   "AccountDelete.deleteHidden": "Delete<hidden> my account</hidden>",
-  "AccountDelete.checking": "Checking your groups…",
+  "AccountDelete.checking": "Checking your account…",
   "AccountDelete.explain": {
     "one":
       "You'll be signed out on every device right away. Your account and the groups only you use are deleted for good in {count} day. Sign in before then to restore your account. Notes you wrote in other people's groups stay there, credited to “Deleted user”.",
@@ -2257,8 +2310,12 @@ export default {
       "You'll be signed out on every device right away. Your account and the groups only you use are deleted for good in {count} days. Sign in before then to restore your account. Notes you wrote in other people's groups stay there, credited to “Deleted user”.",
   },
   "AccountDelete.deleting": "Deleting…",
-  "AccountDelete.blocked":
-    "You own groups that other people still use or pay for. Sort out each one first, then come back.",
+  "AccountDelete.blocked": "Before you can delete your account, resolve each item below.",
+  "AccountDelete.personalPlan": "Your personal plan",
+  "AccountDelete.personalSubscription": "Cancel your personal plan first.",
+  "AccountDelete.personalEnding":
+    "Your plan is cancelled but runs until {day}. Wait for it to end.",
+  "AccountDelete.personalEndingPeriod": "Your plan is cancelled. Wait for the paid period to end.",
   "ApprovalPage.pageTitle": "Connect {app} · {product}",
   "ApprovalPage.title": "Connect {app} to {product}?",
   "ApprovalPage.selfNamed":
@@ -2381,6 +2438,8 @@ export default {
   "AuthScreen.lostDevice": "Lost your device? <link>Back to sign in</link>",
   "AuthScreen.sending": "Sending…",
   "AuthScreen.orCreate": "or create an account",
+  "AuthScreen.price": "You start on the free plan.",
+  "AuthScreen.seePricing": "See pricing",
   "AuthScreen.createAccount": "Create account",
   "AuthScreen.connectSignIn": "Sign in to continue connecting the app.",
   "AuthScreen.connectSignUp": "Create an account to continue connecting the app.",

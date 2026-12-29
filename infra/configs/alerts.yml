@@ -5,6 +5,16 @@
 # host"): every rule fires per project, for each Seed project on the host, and never on a series
 # without `project`, such as the host's own disks, which the host's own rules watch.
 groups:
+  - name: monitoring
+    rules:
+      - alert: VectorDown
+        expr: min by (project) (up{job="vector",project!=""}) == 0
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: vmagent cannot scrape Vector'
+          description: 'Check the Vector container and connectivity from vmagent to vector:9598.'
+
   - name: api
     rules:
       # api_requests_total is counted by Vector from the API's request log (infra/configs/vector.yml).

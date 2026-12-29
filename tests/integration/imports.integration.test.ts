@@ -304,7 +304,7 @@ Deno.test("imports: saving writes every valid row as one batch, drops the file, 
 
     await importCommitJob(sql, NO_BILLING)(job(id))
     // Asking again once saved answers the import as it is and queues nothing.
-    await handlers(sql).commit(
+    const again = await handlers(sql).commit(
       new ImportCommitCommand({
         actor: actor(editor),
         groupId,
@@ -312,6 +312,7 @@ Deno.test("imports: saving writes every valid row as one batch, drops the file, 
         mapping: { title: 0 },
       }),
     )
+    expect(again).toMatchObject({ status: ImportStatus.COMMITTED, preview: null })
     await importCommitJob(sql, NO_BILLING)(job(id))
     expect(await liveTitles(sql, groupId)).toEqual([`Alpha`, `Beta`])
     const kinds = await sql<{ eventKind: string }[]>`
@@ -435,7 +436,7 @@ Deno.test("imports: undo moves only its own batch to the trash, and a second und
     const api = handlers(sql)
     const undo = new ImportUndoCommand({ actor: actor(editor), groupId, importId: first })
 
-    expect((await api.undo(undo)).status).toBe(ImportStatus.UNDONE)
+    expect(await api.undo(undo)).toMatchObject({ status: ImportStatus.UNDONE, preview: null })
     expect(await liveTitles(sql, groupId)).toEqual([`Second A`, `Typed by hand`])
     const trashed = await sql<{ title: string }[]>`
       SELECT title FROM notes WHERE group_id = ${groupId} AND deleted_at IS NOT NULL ORDER BY title
@@ -633,7 +634,7 @@ Deno.test("imports with options: an option naming a note of another group is ref
   })
 })
 
-Deno.test("imports with options: the stored options come back on the import, and the notes kind has none", async () => {
+Deno.test("imports with options: stored options come back and automatic notes settings stay null", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor } = await team(sql)
     const parentNoteId = await parentNote(sql, groupId, editor, `Parent`)
@@ -653,7 +654,7 @@ Deno.test("imports with options: the stored options come back on the import, and
   })
 })
 
-Deno.test("imports with options: a notes upload with options is refused before anything is stored", async () => {
+Deno.test("imports with options: unknown notes settings and invalid values are refused before storage", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor } = await team(sql)
     const create = () =>
@@ -668,17 +669,15 @@ Deno.test("imports with options: a notes upload with options is refused before a
         }),
       )
     expect(await codeOf(create)).toBe(`INVALID_REQUEST`)
-    // The repository refuses too, without the handler in front of it.
     const repository = new PostgresImportRepository(sql, KINDS)
-    expect(
-      await codeOf(() =>
-        repository.create(
-          { id: uuidV7(), groupId, kind: `notes`, fileName: `n.csv`, file: csv(`A`), options: {} },
-          editor,
-          noteImportKind,
-        )
-      ),
-    ).toBe(`INVALID_REQUEST`)
+    const input = { id: uuidV7(), groupId, kind: `notes`, fileName: `n.csv`, file: csv(`A`) }
+    const invalid = { ...input, options: { header: `yes` } }
+    expect(await codeOf(() => repository.create(invalid, editor, noteImportKind)))
+      .toBe(`INVALID_REQUEST`)
+    // A kind without readOptions still refuses even an empty options object.
+    const plain = { ...noteImportKind, readOptions: undefined }
+    expect(await codeOf(() => repository.create({ ...input, options: {} }, editor, plain)))
+      .toBe(`INVALID_REQUEST`)
     expect((await sql`SELECT id FROM imports`).length).toBe(0)
   })
 })
@@ -1155,7 +1154,7 @@ Deno.test("imports asking for input: new options read the file again and reach t
   })
 })
 
-Deno.test("imports asking for input: nobody but the uploader and an admin can answer, and the notes kind takes no answer", async () => {
+Deno.test("imports asking for input: only the uploader and an admin can answer, and ready notes refuse changes", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor, onlyHere, viewer, stranger } = await team(sql)
     const kinds = [askingKind([]), noteImportKind]
@@ -1194,7 +1193,7 @@ Deno.test("imports asking for input: nobody but the uploader and an admin can an
           }),
         )
       ),
-    ).toBe(`INVALID_REQUEST`)
+    ).toBe(`VERSION_CONFLICT`)
   })
 })
 

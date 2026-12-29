@@ -35,8 +35,9 @@ Point the app's DNS at that server.
    fails, check `docker compose logs migrate`. Visit your app over HTTPS and sign up.
 
 Keep `PROJECT` stable and back up `.env` and the `postgres` and `vapid` named volumes. Changing
-`TAG` and running `docker compose up -d` again reuses those volumes. File storage is off in this
-stack. The remaining instructions cover a deployment from source.
+`TAG` and running `docker compose up -d` again reuses those volumes. Take the new release's
+`compose.images.yml` with its `TAG`, because a release can add a route or a setting. File storage
+is off in this stack. The remaining instructions cover a deployment from source.
 
 ## The server
 

@@ -859,6 +859,24 @@ export default {
   "GroupBillingPanel.unitYear": "al año",
   "GroupBillingPanel.unitMemberMonth": "por miembro al mes",
   "GroupBillingPanel.unitMemberYear": "por miembro al año",
+  "FoundingPrice.offer": "Precio fundador: quedan {count} de {places} plazas.",
+  "FoundingPrice.offerKept": "Se mantiene mientras sigas con este periodo de facturación.",
+  "FoundingPrice.regular": "precio normal",
+  "FoundingPrice.month": "{price} al mes",
+  "FoundingPrice.year": "{price} al año",
+  "FoundingPrice.memberMonth": "{price} por miembro al mes",
+  "FoundingPrice.memberYear": "{price} por miembro al año",
+  "FoundingPrice.keptMonth": "Precio fundador: lo conservas mientras sigas con el pago mensual.",
+  "FoundingPrice.keptYear": "Precio fundador: lo conservas mientras sigas con el pago anual.",
+  "FoundingPrice.soldOutTitle": "No quedan plazas de fundador",
+  "FoundingPrice.soldOutText":
+    "Alguien ocupó la última plaza antes de que se abriera tu pago. {plan} ahora cuesta {amount}. No se te ha cobrado nada.",
+  "FoundingPrice.holdFailed": "No hemos podido reservar una plaza. Inténtalo de nuevo.",
+  "FoundingPrice.continueAt": "Continuar por {amount}",
+  "FoundingPrice.periodMonthly": "Pagas cada mes. El pago anual cuesta {price} al año.",
+  "FoundingPrice.switchWarning": "Si cambias, pierdes el precio fundador para siempre.",
+  "FoundingPrice.cancelWarning": "Si vuelves a suscribirte más adelante, pagarás el precio normal.",
+  "FoundingPrice.renew": "Renueva antes del {date} para mantener {amount}.",
   "GroupBillingPanel.wholeGroup": {
     "one": "Para todo el grupo, hasta {count} miembro.",
     "many": "Para todo el grupo, hasta {count} miembros.",
@@ -1016,6 +1034,8 @@ export default {
   "OnboardingCard.noteText": "La nota de bienvenida es nuestra. Escribe una tuya.",
   "OnboardingCard.noteAction": "Escribir una nota",
   "OnboardingCard.inviteTitle": "Invita a alguien a tu grupo",
+  "OnboardingCard.inviteDemoTitle":
+    "Invita a alguien a tu grupo. Tu grupo de ejemplo ya tiene miembros.",
   "OnboardingCard.inviteText": "Verá las mismas notas en tiempo real, con el rol que le des.",
   "OnboardingCard.inviteTextPlain":
     "Verá los cambios del grupo en tiempo real, con el rol que le des.",
@@ -1190,6 +1210,8 @@ export default {
   "GuestScreens.offText": "Aquí no se puede probar la app sin una cuenta.",
   "GuestScreens.terms":
     "Al continuar, aceptas los <terms>términos</terms> y el <privacy>aviso de privacidad</privacy>.",
+  "GuestScreens.termsForBoth":
+    "Al probar la app o crear una cuenta, aceptas los <terms>términos</terms> y el <privacy>aviso de privacidad</privacy>.",
   "GuestScreens.privacyOnly":
     "Lee el <privacy>aviso de privacidad</privacy> para saber cómo se usan tus datos.",
   "GuestScreens.tryNow": "Pruébala ahora",
@@ -1201,6 +1223,7 @@ export default {
   "GuestScreens.tryFromSignInDemo": "Tendrás una cuenta nueva con datos de ejemplo para explorar.",
   "GuestScreens.demoWipe": "Demo pública, se borra cada día a las {time}.",
   "GuestScreens.createRealAccount": "Crea tu cuenta real",
+  "GuestScreens.demoTask": "Pruébalo: <task>abre una nota de ejemplo</task>",
   "GuestScreens.banner":
     "Esta cuenta solo existe en este navegador. Si se borran los datos del navegador, se pierde. Añade un método de inicio de sesión para conservarla.",
   "GuestScreens.hide": "Ocultar este mensaje",
@@ -1502,6 +1525,9 @@ export default {
   "Notes.deletedLoading": "Cargando las notas eliminadas…",
   "Notes.deletedEmpty": "No hay notas eliminadas",
   "Notes.loading": "Cargando las notas…",
+  "Notes.offlineUnavailable": "Las notas aún no están disponibles sin conexión",
+  "Notes.offlineHint":
+    "Conéctate a internet para cargar las notas de este grupo en este dispositivo.",
   "Notes.empty": "Todavía no hay notas",
   "Notes.emptyHint": "Las notas que escribas aquí se comparten con todos los miembros de {group}.",
   "Notes.tickToMove": "Selecciona las notas que quieres mover",
@@ -2026,6 +2052,7 @@ export default {
   "SignInMethods.passkeyName": "Nombre de la llave de acceso",
   "SignInMethods.addedUsed": "Añadida el <added></added> · Último uso <used></used>",
   "SignInMethods.addedUnused": "Añadida el <added></added> · Sin usar todavía",
+  "SignInMethods.addedLinked": "Añadida el <added></added>",
   "SignInMethods.usedHere": "Usada en este dispositivo",
   "SignInMethods.linkedAccount": "Cuenta vinculada",
   "SignInMethods.onlyPasskey":
@@ -2034,6 +2061,36 @@ export default {
     "Es tu único método de inicio de sesión, así que no puedes desvincularlo.",
   "SignInMethods.passkeyNotSaved": "No se pudo guardar la llave de acceso. Vuelve a intentarlo.",
   "SignInMethods.passkeyOnDevice": "Este dispositivo ya tiene una llave de acceso para tu cuenta.",
+  "SignInReview.notice":
+    "Restableciste tu contraseña. Las otras formas de iniciar sesión en tu cuenta siguen funcionando.",
+  "SignInReview.review": "Revisar",
+  "SignInReview.title": "Otras formas de iniciar sesión",
+  "SignInReview.intro":
+    "Restableciste tu contraseña el <date></date>. Todo lo que aparece aquí aún da acceso a tu cuenta sin ella. Si añadiste todo tú, puedes conservarlo. Si no, quítalo.",
+  "SignInReview.someInSecurity": "Quitar solo algunas en Seguridad",
+  "SignInReview.removing":
+    "Al quitarlas, se cerrará la sesión en todos los dispositivos que entraron con algo de esta lista. Tu contraseña sigue funcionando. Para volver a usar una llave de acceso o una cuenta vinculada, añádela otra vez en tu perfil.",
+  "SignInReview.removingCurrent":
+    "Al quitarlas, se cerrará la sesión en todos los dispositivos que entraron con algo de esta lista, incluido este. Vuelve a iniciar sesión con tu contraseña. Para volver a usar una llave de acceso o una cuenta vinculada, añádela otra vez en tu perfil.",
+  "SignInReview.passkeysToo":
+    "Borra también de tu gestor de contraseñas las llaves de acceso que quites.",
+  "SignInReview.telegramToo":
+    "Al quitar todo también se desvincula tu chat de Telegram, que recibe tus notificaciones y puede actuar en tu nombre. Para desvincular solo el chat, ve a Notificaciones en tu perfil.",
+  "SignInReview.passwordHint":
+    "Usa tu contraseña nueva. La pedimos en ambos casos para que nadie más pueda decidir por ti.",
+  "SignInReview.removeAll": "Quitar todas",
+  "SignInReview.removeBusy": "Quitando…",
+  "SignInReview.keepAll": "Conservar todas",
+  "SignInReview.keepBusy": "Guardando…",
+  "SignInReview.failed": "No se pudo guardar tu decisión. Vuelve a intentarlo.",
+  "SignInReview.removed": "Quitadas de tu cuenta",
+  "SignInReview.removedBody":
+    "Se cerró la sesión en los dispositivos que entraron así. Tu contraseña sigue funcionando.",
+  "SignInReview.removedHere":
+    "También se cerró la sesión en este dispositivo. Inicia sesión con tu contraseña.",
+  "SignInReview.kept": "No se quitó nada",
+  "SignInReview.keptBody":
+    "Puedes quitar un método de inicio de sesión cuando quieras desde tu perfil.",
   "SignUpCodeScreen.checkFailed": "No se pudo comprobar el código",
   "SignUpCodeScreen.offline": "No se puede conectar con el servidor. Vuelve a intentarlo.",
   "SignUpCodeScreen.title": "Revisa tu bandeja de entrada",
@@ -2442,7 +2499,7 @@ export default {
   },
   "AccountDelete.copyFirst": "¿Quieres una copia antes? <link>Descarga tus datos</link>.",
   "AccountDelete.deleteHidden": "Eliminar<hidden> mi cuenta</hidden>",
-  "AccountDelete.checking": "Revisando tus grupos…",
+  "AccountDelete.checking": "Revisando tu cuenta…",
   "AccountDelete.explain": {
     "one":
       "Se cerrará tu sesión en todos los dispositivos al instante. Tu cuenta y los grupos que solo usas tú se eliminarán para siempre en {count} día. Inicia sesión antes para restaurar tu cuenta. Las notas que escribiste en grupos de otras personas se quedan allí, firmadas como «Usuario eliminado».",
@@ -2452,8 +2509,13 @@ export default {
       "Se cerrará tu sesión en todos los dispositivos al instante. Tu cuenta y los grupos que solo usas tú se eliminarán para siempre en {count} días. Inicia sesión antes para restaurar tu cuenta. Las notas que escribiste en grupos de otras personas se quedan allí, firmadas como «Usuario eliminado».",
   },
   "AccountDelete.deleting": "Eliminando…",
-  "AccountDelete.blocked":
-    "Tienes grupos que otras personas todavía usan o pagan. Resuelve cada uno primero y luego vuelve.",
+  "AccountDelete.blocked": "Antes de eliminar tu cuenta, resuelve cada punto de la lista.",
+  "AccountDelete.personalPlan": "Tu plan personal",
+  "AccountDelete.personalSubscription": "Primero cancela tu plan personal.",
+  "AccountDelete.personalEnding":
+    "Tu plan está cancelado, pero sigue activo hasta el {day}. Espera a que termine.",
+  "AccountDelete.personalEndingPeriod":
+    "Tu plan está cancelado. Espera a que termine el periodo pagado.",
   "ApprovalPage.pageTitle": "Conectar {app} · {product}",
   "ApprovalPage.title": "¿Conectar {app} a {product}?",
   "ApprovalPage.selfNamed":
@@ -2581,6 +2643,8 @@ export default {
   "AuthScreen.lostDevice": "¿Perdiste tu dispositivo? <link>Volver a iniciar sesión</link>",
   "AuthScreen.sending": "Enviando…",
   "AuthScreen.orCreate": "o crea una cuenta",
+  "AuthScreen.price": "Empiezas en el plan gratuito.",
+  "AuthScreen.seePricing": "Ver precios",
   "AuthScreen.createAccount": "Crear cuenta",
   "AuthScreen.connectSignIn": "Inicia sesión para seguir conectando la app.",
   "AuthScreen.connectSignUp": "Crea una cuenta para seguir conectando la app.",

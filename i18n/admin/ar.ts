@@ -468,6 +468,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "لم يُسجَّل شيء.",
   "AdminBillingCustomer.historyNote":
     "إجراءات المشغّلين فقط. الفواتير والدفعات وتغييرات الخطة موجودة في Stripe.",
+  "AdminBillingCustomer.founding": "{plan} · السعر التأسيسي",
   "AdminBillingCustomer.planLine": {
     "zero": "{plan}، بلا أعضاء",
     "one": "{plan}، عضو واحد",
@@ -538,6 +539,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "في نهاية الفترة",
   "AdminBillingCustomer.alreadySet": "مضبوط مسبقًا لينتهي حينها.",
   "AdminBillingCustomer.now": "الآن",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} على الخطة المجانية أصلًا. لا تُسترد الفترة الحالية؛ استردّها منفصلةً إن لزم. ولن يُبلَّغ المالك.",
   "AdminBillingCustomer.nowHelp":
     "تنتقل {group} إلى الخطة المجانية فورًا. لا تُسترد الفترة الحالية؛ استردّها منفصلةً إن لزم. ولن يُبلَّغ المالك.",
   "AdminBillingCustomer.undoTitle": "الإبقاء على اشتراك {group}؟",
@@ -1140,13 +1143,13 @@ export default {
   "AdminBlogEditor.sharingChecklist": "قائمة المشاركة",
   "AdminBlogEditor.videoLink": "الفيديو والـ Short",
   "AdminBlogEditor.publishedUpdated": "نُشرت {date} · حُدّثت {updated}.",
-  "AdminBlogEditor.emailedTo": {
-    "zero": "أُرسلت إلى {count} مشترك في {date}",
-    "one": "أُرسلت إلى مشترك واحد في {date}",
-    "two": "أُرسلت إلى مشتركَين في {date}",
-    "few": "أُرسلت إلى {count} مشتركين في {date}",
-    "many": "أُرسلت إلى {count} مشتركًا في {date}",
-    "other": "أُرسلت إلى {count} مشترك في {date}",
+  "AdminBlogEditor.emailQueued": {
+    "zero": "أُضيف البريد إلى قائمة الانتظار في {date} لـ {count} مشتركين.",
+    "one": "أُضيف البريد إلى قائمة الانتظار في {date} لمشترك واحد.",
+    "two": "أُضيف البريد إلى قائمة الانتظار في {date} لمشتركَين.",
+    "few": "أُضيف البريد إلى قائمة الانتظار في {date} لـ {count} مشتركين.",
+    "many": "أُضيف البريد إلى قائمة الانتظار في {date} لـ {count} مشتركًا.",
+    "other": "أُضيف البريد إلى قائمة الانتظار في {date} لـ {count} مشترك.",
   },
   "AdminBlogEditor.willEmail": "تُرسل إلى قائمة <list>{list}</list> عند نشرها.",
   "AdminBlogEditor.significant": "تحديث كبير: الحفظ التالي يجعل تاريخ «آخر تحديث» للتدوينة اليوم",
@@ -1750,7 +1753,7 @@ export default {
   "AdminContactLinks.notFoundHint": "ربما أُزيل.",
   "AdminContactLinks.loadingLink": "جارٍ تحميل الرابط",
   "AdminContactLinks.newLink": "رابط تواصل جديد",
-  "AdminContactLinks.channel": "القناة",
+  "AdminContactLinks.channel": "النوع",
   "AdminContactLinks.opens": "يفتح <href>{href}</href>",
   "AdminContactLinks.suchAs": "مثل <example>{example}</example>",
   "AdminContactLinks.label": "التسمية (اختيارية)",

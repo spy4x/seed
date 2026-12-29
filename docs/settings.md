@@ -165,6 +165,7 @@ since that is Grafana's built-in password.
 | `APP_RUNTIME`                            | The runtime of the API, the worker, the migration and the website: `deno` (the default), `node` or `bun`. | `deno`            | [The three apps](apps.md#runtime)         |
 | `API_CPU_LIMIT`, `API_MEM_LIMIT`         | The API's CPU and memory limit.                                                                   | `1`, `512M`      | [Capacity](capacity.md)                   |
 | `API_PORT`                               | The port the API listens on inside its container.                                                 | `8000`           |                                           |
+| `API_WS_PORT`                            | The port the API's WebSocket, `/api/ws`, listens on inside its container.                         | `8001`           | [Products](products.md)                   |
 | `WORKER_CPU_LIMIT`, `WORKER_MEM_LIMIT`   | The worker's CPU and memory limit. The memory must cover the worker and one picture being decoded. | `0.5`, `1G`      | [Memory](file-uploads.md#memory)          |
 | `MIGRATE_CPU_LIMIT`, `MIGRATE_MEM_LIMIT` | The one-shot migration's CPU and memory limit.                                                    | `0.5`, `256M`    |                                           |
 | `MPA_CPU_LIMIT`, `MPA_MEM_LIMIT`         | The website's CPU and memory limit, with the `mpa` profile.                                       | `1`, `512M`      |                                           |
@@ -219,6 +220,8 @@ The worker sends the mail, such as sign-in and password reset codes.
 | `STRIPE_WEBHOOK_SECRET`       | The webhook's signing secret.                                                                                  | empty   | [Billing](billing.md) |
 | `STRIPE_PRICE_PRO`            | The Pro plan's price id.                                                                                       | empty   | [Billing](billing.md) |
 | `STRIPE_PRICE_PRO_YEARLY`     | The Pro plan's yearly price id. Required when Pro has a yearly price, refused when it has none.               | empty   | [Billing](billing.md) |
+| `STRIPE_PRICE_PRO_FOUNDING`   | Pro's founding monthly price id. Required when Pro has `founding`, refused when it has none.                  | empty   | [Billing](billing.md) |
+| `STRIPE_PRICE_PRO_FOUNDING_YEARLY` | Pro's founding yearly price id. Required when `founding` has a yearly amount, else refused.                   | empty   | [Billing](billing.md) |
 | `BILLING_GRACE_DAYS`          | Days a group whose payment failed keeps its plan, 0 to 90. Empty: 7.                                           | empty   | [Billing](billing.md) |
 | `BILLING_TRIAL_REQUIRES_CARD` | Whether a trial asks for a card. Empty: `true`. With `false`, a trial that ends without one goes back to Free. | empty   | [Billing](billing.md) |
 | `BILLING_PROMOTION_CODES` | Whether checkout takes a promotion code made in Stripe. Empty: `false`. | empty | [Billing](billing.md#promotion-codes) |
@@ -257,6 +260,7 @@ straight to the item, still tagged with `utm_source`.
 | `SIGNALS_MAIN_TABLE`   | The table, or `schema.table`, whose new rows count; needs `created_at`. Empty: none. | `notes`        | [Self-improving](self-improving.md)      |
 | `SIGNALS_DATABASE_URL` | A read-only Postgres URL for the review. A secret. Empty: the `DB_*` values.         | empty          | [Self-improving](self-improving.md)      |
 | `SIGNALS_DIRECTION_FILE` | Absolute path of the owner's private direction file, outside the repository. Empty: none. | empty | [Self-improving](self-improving.md#the-direction-file) |
+| `SIGNALS_GITHUB_REPO`  | The one repository the review agent reads and posts to, as `owner/name`. Empty: no review runs. | `owner/app` | [Self-improving](self-improving.md#reach-github) |
 | `SIGNALS_NOTIFY`       | Where `signals:notify` sends: `ntfy`, through the `ALERT_NTFY_*` values. Empty: off. | `ntfy`         | [Self-improving](self-improving.md#tell-the-owner) |
 
 Each [operations source](self-improving.md#operations) is optional. Use base URLs without

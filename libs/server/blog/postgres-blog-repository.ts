@@ -58,6 +58,7 @@ export interface BlogPostRow {
   authorUrl: string | null
   newsletterList: string | null
   newsletterSentAt: Date | null
+  newsletterSkipped: boolean
   newsletterRecipients: number | null
   crosspostedAt: Date | null
   devtoUrl: string | null
@@ -109,6 +110,17 @@ function slugTaken(error: unknown): unknown {
   return error
 }
 
+type Original = Pick<BlogPostRow, `language` | `translationOf`>
+
+/** Lock the original before its translation, in the same order as delete. */
+async function lockOriginal(tx: postgres.TransactionSql, id: string, original: string | null) {
+  if (original === null || original === id) return
+  const [target] = await tx<Original[]>`
+    SELECT language, translation_of FROM blog_posts WHERE id = ${original} FOR SHARE
+  `
+  return target
+}
+
 /**
  * Checks, in the write's transaction, that post `id` may be in `fields.language` and translate
  * `fields.translationOf`. A translation points at a post of its own (not at another translation,
@@ -120,6 +132,7 @@ async function checkTranslation(
   tx: postgres.TransactionSql,
   id: string,
   fields: Pick<BlogPostFields, `language` | `translationOf`>,
+  target: Original | undefined,
 ): Promise<void> {
   const original = fields.translationOf
   if (original === null) {
@@ -130,11 +143,6 @@ async function checkTranslation(
     return
   }
   if (original === id) throw translationInvalid(`A post cannot translate itself.`)
-  // Held until the write ends, so a save that makes the original a translation itself waits for
-  // this one, and this one waits for it, and the two never build a chain.
-  const [target] = await tx<Pick<BlogPostRow, `language` | `translationOf`>[]>`
-    SELECT language, translation_of FROM blog_posts WHERE id = ${original} FOR SHARE
-  `
   if (!target) throw translationInvalid(`The post this translates does not exist any more.`)
   if (target.translationOf !== null) {
     throw translationInvalid(`Pick the original post, not one of its translations.`)
@@ -245,12 +253,12 @@ export class PostgresBlogRepository {
   }
 
   /**
-   * Creates a draft by `actor`, who becomes its author. A create retried with the same id and slug
-   * by the same operator answers the post the first one made, and writes nothing more.
+   * Creates a draft by `actor`. Only the author's identical retry at version one returns the
+   * existing post without another write.
    */
   async create(id: string, fields: BlogPostFields, actor: BlogActor): Promise<BlogPost> {
     return await this.write(async (tx) => {
-      await checkTranslation(tx, id, fields)
+      await checkTranslation(tx, id, fields, await lockOriginal(tx, id, fields.translationOf))
       // A taken id answers the post already there, so a retry is told apart without a second read.
       const [{ created, ...row }] = await tx<(BlogPostRow & { created: boolean })[]>`
         INSERT INTO blog_posts (
@@ -268,7 +276,19 @@ export class PostgresBlogRepository {
         RETURNING *, old.id IS NULL AS created
       `
       if (!created) {
-        if (row.version === 1 && row.slug === fields.slug && row.authorId === actor.userId) {
+        if (
+          row.version === 1 && row.authorId === actor.userId &&
+          row.slug === fields.slug && row.title === fields.title &&
+          row.description === fields.description && row.seoTitle === fields.seoTitle &&
+          row.tldr.length === fields.tldr.length &&
+          row.tldr.every((point, i) => point === fields.tldr[i]) &&
+          row.topic === fields.topic && row.coverUrl === fields.coverUrl &&
+          row.coverAlt === fields.coverAlt && row.authorUrl === fields.authorUrl &&
+          row.intro === fields.intro && row.relatedFeature === fields.relatedFeature &&
+          row.language === fields.language &&
+          row.translationOf === (fields.translationOf?.toLowerCase() ?? null) &&
+          row.bodyMd === fields.bodyMd
+        ) {
           return toBlogPost(row)
         }
         throw new BlogError(`ID_ALREADY_EXISTS`, `A post with this id exists already.`)
@@ -292,6 +312,15 @@ export class PostgresBlogRepository {
     actor: BlogActor,
   ): Promise<BlogPost> {
     return await this.write(async (tx) => {
+      // An omitted link stays as it was. The version check below catches any intervening edit.
+      let original = edit.translationOf
+      if (original === undefined) {
+        const [post] = await tx<{ translationOf: string | null }[]>`
+          SELECT translation_of FROM blog_posts WHERE id = ${id}
+        `
+        original = post?.translationOf ?? null
+      }
+      const target = await lockOriginal(tx, id, original)
       const current = await lock(tx, id, version)
       const fields: BlogPostFields = {
         ...edit,
@@ -310,7 +339,7 @@ export class PostgresBlogRepository {
           `slug`,
         )
       }
-      await checkTranslation(tx, id, fields)
+      await checkTranslation(tx, id, fields, target)
       const [row] = await tx<BlogPostRow[]>`
         UPDATE blog_posts
         SET slug = ${fields.slug}, title = ${fields.title}, seo_title = ${fields.seoTitle},
@@ -463,7 +492,7 @@ export class PostgresBlogRepository {
   async delete(id: string, version: number, actor: BlogActor): Promise<void> {
     await this.write(async (tx) => {
       const current = await lock(tx, id, version)
-      await tx`
+      const changed = await tx<Pick<BlogPostRow, `id` | `slug` | `translationOf`>[]>`
         WITH heir AS (
           SELECT id FROM blog_posts WHERE translation_of = ${id}
           ORDER BY language = ${DEFAULT_LANGUAGE} DESC, id
@@ -473,7 +502,14 @@ export class PostgresBlogRepository {
         SET translation_of = NULLIF((SELECT id FROM heir), blog_posts.id),
           updated_at = now(), version = version + 1
         WHERE translation_of = ${id}
+        RETURNING id, slug, translation_of
       `
+      for (const post of changed) {
+        await audit(tx, actor, BLOG_AUDIT_KINDS.updated, post, {
+          previousTranslationOf: id,
+          translationOf: post.translationOf,
+        })
+      }
       await tx`DELETE FROM blog_posts WHERE id = ${id}`
       await audit(tx, actor, BLOG_AUDIT_KINDS.deleted, current, { title: current.title })
     })

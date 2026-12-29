@@ -427,6 +427,7 @@ export default {
   "AdminBillingCustomer.nothingRecorded": "暂无记录。",
   "AdminBillingCustomer.historyNote":
     "这里只显示运营人员的操作。发票、付款和套餐变更请在 Stripe 中查看。",
+  "AdminBillingCustomer.founding": "{plan} · 创始价",
   "AdminBillingCustomer.planLine": {
     "other": "{plan}，{count} 位成员",
   },
@@ -491,6 +492,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "周期结束时",
   "AdminBillingCustomer.alreadySet": "已设为届时结束。",
   "AdminBillingCustomer.now": "立即",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group}已在使用免费版。当前周期的费用不会退还，如有需要请单独退款。系统不会通知所有者。",
   "AdminBillingCustomer.nowHelp":
     "{group}会立即改为免费版。当前周期的费用不会退还，如有需要请单独退款。系统不会通知所有者。",
   "AdminBillingCustomer.undoTitle": "保留{group}的订阅？",
@@ -967,8 +970,8 @@ export default {
   "AdminBlogEditor.sharingChecklist": "分享清单",
   "AdminBlogEditor.videoLink": "视频和短视频",
   "AdminBlogEditor.publishedUpdated": "发布于{date} · 更新于{updated}。",
-  "AdminBlogEditor.emailedTo": {
-    "other": "已于{date}发送给 {count} 人",
+  "AdminBlogEditor.emailQueued": {
+    "other": "已于{date}将发给 {count} 位订阅者的邮件加入发送队列。",
   },
   "AdminBlogEditor.willEmail": "发布时将发送给<list>{list}</list>邮件列表。",
   "AdminBlogEditor.significant": "重大更新：下次保存时，文章的更新日期会改为今天",
@@ -1486,7 +1489,7 @@ export default {
   "AdminContactLinks.notFoundHint": "它可能已被移除。",
   "AdminContactLinks.loadingLink": "正在加载链接",
   "AdminContactLinks.newLink": "新建联系方式链接",
-  "AdminContactLinks.channel": "渠道",
+  "AdminContactLinks.channel": "类型",
   "AdminContactLinks.opens": "打开 <href>{href}</href>",
   "AdminContactLinks.suchAs": "例如 <example>{example}</example>",
   "AdminContactLinks.label": "显示文字（选填）",

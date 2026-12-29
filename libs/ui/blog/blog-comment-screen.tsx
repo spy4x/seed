@@ -259,7 +259,7 @@ function GuestRefusal(
         title={t.t(GUEST_REFUSALS.comment.title)}
         description={t.t(GUEST_REFUSALS.comment.text)}
         action={
-          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+          <div class="flex flex-col gap-2 sm:flex-row sm:justify-center">
             {postHref && <BackToPost href={postHref} />}
             <Button
               href={GUEST_PATHS.keep}

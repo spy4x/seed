@@ -173,7 +173,10 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
   }
 
   return new Hono<APIContext>()
-    .get(`/`, (c) => c.json({ enabled: deps.setup !== null }))
+    .get(`/`, (c) => {
+      noStore(c)
+      return c.json({ enabled: deps.setup !== null })
+    })
     .use(`*`, async (c, next) => {
       if (!deps.setup) {
         return errorResponse(c, `internal`, { message: SUBSCRIBERS_OFF, status: 503 })

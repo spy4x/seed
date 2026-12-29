@@ -19,7 +19,12 @@ import {
   CATALOG_SOURCE_TONE_MAX_LENGTH,
   type CatalogLinkSource,
 } from "@domain/catalog"
-import { ADMIN_CATALOG_PATHS, catalogFieldId, type CatalogFormErrors } from "./catalog.tsx"
+import {
+  ADMIN_CATALOG_PATHS,
+  catalogFieldId,
+  type CatalogFormErrors,
+  CatalogReadError,
+} from "./catalog.tsx"
 import { useAdminText } from "../shell/i18n.ts"
 import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/notes-screen.tsx"
 import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
@@ -240,6 +245,7 @@ export interface AdminCatalogSourceEditorScreenProps {
   /** The source as saved, or `null` on the create page. */
   source: CatalogLinkSource | null
   loading: boolean
+  onRetry?: () => void
   notFound: boolean
   value: CatalogSourceDraft
   onChange: (value: CatalogSourceDraft) => void
@@ -266,7 +272,7 @@ export function AdminCatalogSourceEditorScreen(
     if (first) root.current?.querySelector<HTMLElement>(`#${catalogFieldId(first)}`)?.focus()
   }, [errors])
 
-  if (props.notFound || (props.loading && !source)) {
+  if (props.notFound || props.onRetry || (props.loading && !source)) {
     return (
       <Stack gap="xl">
         <PageHeader back={back} navigate={navigate} title={t.t(`AdminCatalogSource.title`)} />
@@ -284,6 +290,8 @@ export function AdminCatalogSourceEditorScreen(
               />
             </div>
           )
+          : props.onRetry
+          ? <CatalogReadError onRetry={props.onRetry} />
           : (
             <div role="status" aria-label={t.t(`AdminCatalogSource.loading`)}>
               <LoadingSkeleton rows={2} class="max-w-md" />

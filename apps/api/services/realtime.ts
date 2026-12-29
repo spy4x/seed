@@ -27,6 +27,7 @@ import { PlanError, toPlanRefusal } from "@domain/billing"
 import { FeedbackError } from "@domain/feedback"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import { FilesOffError } from "@server/files/files.ts"
+import { PushRegistrationLimitError } from "@server/push/push-token-store.ts"
 import { actorFromAuth } from "../cqrs/actor.ts"
 import type { OperationCaller } from "../middlewares/operation-rate-limits.ts"
 import type { AppAuthState } from "./sign-in.ts"
@@ -48,9 +49,9 @@ export interface RealtimeOptions {
    * access stops getting the group's hints.
    */
   memberUserIds(groupId: string): Promise<readonly number[]>
-  /** The table the socket serves; the call route is given the same object. */
+  /** The table the socket serves: the call route's, with the large answers counted. */
   operations: Operations<Actor>
-  /** Tells the operation budget who sent each call (`OperationRateLimits.identify`). */
+  /** Tells the operation budget and the open reads limit who sent each call. */
   identify?(actor: Actor, caller: OperationCaller): Actor
   /** Called with every failure the socket hides from the client. */
   log(...data: unknown[]): void
@@ -133,6 +134,9 @@ export function toRequestError(error: unknown): RealtimeRequestError | null {
   if (error instanceof GuestRefusalError) {
     const { error: refusal } = guestRefusal(error.action)
     return new RealtimeRequestError(refusal.code, refusal.message, refusal.details, refusal)
+  }
+  if (error instanceof PushRegistrationLimitError) {
+    return new RealtimeRequestError("rate_limited", error.message)
   }
   if (error instanceof AccessError) {
     // A view-as session stays signed in: only the write is refused.
@@ -501,7 +505,8 @@ export class Realtime {
     }
     const actor = actorFromAuth({ ...auth, viewAs: live.viewAs })
     if (live.client === undefined) return actor
-    const caller = { guest: Boolean(auth.user.guestSince), client: live.client }
+    const guest = Boolean(auth.user.guestSince)
+    const caller = { guest, client: live.client, socket: live.socket }
     return this.#options.identify?.(actor, caller) ?? actor
   }
 }
