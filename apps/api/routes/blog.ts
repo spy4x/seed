@@ -11,6 +11,7 @@ import {
   type PublicBlogPost,
   type PublicBlogPostSummary,
 } from "@domain/blog"
+import { DEFAULT_LANGUAGE, isSiteLanguage, type Language } from "@domain/identity"
 import {
   createPublicFeed,
   listPublicPosts,
@@ -33,7 +34,7 @@ export interface PublicBlogReads {
   /** Where a live post that moved away from `slug` lives now, or `null`. */
   moved(slug: string): Promise<BlogTranslation | null>
   topics(): Promise<BlogTopic[]>
-  feed(): Promise<PublicBlogFeedItem[]>
+  feed(language: Language): Promise<PublicBlogFeedItem[]>
   /** One width of an uploaded image (`readBlogImageFile`), or `null`. */
   image(id: string, file: string): Promise<BlogImageFile | null>
   /** The approved comments of the live post at `slug`, oldest first; `null` when it is not live. */
@@ -55,7 +56,9 @@ export interface PublicBlogReads {
  *   or removed comment is never in it; a post that is not live is 404. Writing one is
  *   `POST` of the same path (`blog-comments.ts`).
  * - `GET /topics` lists the topics of live posts with their counts.
- * - `GET /feed` answers the newest posts with their full HTML, for the RSS feed.
+ * - `GET /feed?language=` answers the newest posts of one language with their full HTML, for that
+ *   language's RSS feed: the default language's without `language`, and none, without a read, for a
+ *   value the website does not serve.
  * - `GET /images/:id/:file` answers one width the worker made of an image uploaded from the
  *   editor: `960.webp` exactly, or `widest.webp`, the widest WebP so far, which a body names. Never
  *   the original. An image unknown, refused or with no width yet answers 404. `widest.webp` is
@@ -93,7 +96,11 @@ export function createPublicBlogRoute(reads: PublicBlogReads, limit?: Middleware
       return c.json({ comments })
     })
     .get(`/topics`, async (c) => c.json({ topics: await reads.topics() }))
-    .get(`/feed`, async (c) => c.json({ posts: await reads.feed() }))
+    .get(`/feed`, async (c) => {
+      const language = c.req.query(`language`) ?? DEFAULT_LANGUAGE
+      if (!isSiteLanguage(language)) return c.json({ posts: [] })
+      return c.json({ posts: await reads.feed(language) })
+    })
     .get(`/images/:id/:file`, async (c) => {
       const id = c.req.param(`id`)
       const image = isUuid(id) ? await reads.image(id.toLowerCase(), c.req.param(`file`)) : null
@@ -110,8 +117,8 @@ export function createPublicBlogRoute(reads: PublicBlogReads, limit?: Middleware
 }
 
 /**
- * The reads over the app's database and file store; the feed keeps its last render while no post
- * in it changed.
+ * The reads over the app's database and file store; each language's feed keeps its last render
+ * while no post in it changed.
  */
 export function createPublicBlogReads(
   sql: postgres.Sql,

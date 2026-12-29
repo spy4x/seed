@@ -193,36 +193,42 @@ interface FeedRow extends SummaryRow {
 }
 
 /**
- * The {@link BLOG_FEED_COUNT} newest live posts with their full body, for the RSS feed, as one
- * function per API process that keeps the last feed it rendered. Each call first reads the
- * id and version of the feed's posts, a few bytes per post; while they are the same as last time,
- * the kept feed is answered without reading or rendering a body. A write to a post bumps its
- * version, and a post that goes live, is taken back or is deleted changes the list, so the feed is
- * read and rendered again exactly when it changed.
+ * The {@link BLOG_FEED_COUNT} newest live posts of one language with their full body, for its RSS
+ * feed, as one function per API process that keeps the last feed it rendered in each language.
+ * Each call first reads the id and version of the feed's posts, a few bytes per post; while they
+ * are the same as last time, the kept feed is answered without reading or rendering a body. A write
+ * to a post bumps its version, and a post that goes live, is taken back or is deleted changes the
+ * list, so a language's feed is read and rendered again exactly when it changed.
  */
-export function createPublicFeed(sql: postgres.Sql): () => Promise<PublicBlogFeedItem[]> {
-  let kept: { key: string; feed: PublicBlogFeedItem[] } | null = null
-  return async () => {
+export function createPublicFeed(
+  sql: postgres.Sql,
+): (language: Language) => Promise<PublicBlogFeedItem[]> {
+  const kept = new Map<Language, { key: string; feed: PublicBlogFeedItem[] }>()
+  return async (language) => {
     const versions = await sql<{ id: string; version: number }[]>`
       SELECT id, version FROM blog_posts
-      WHERE ${live(sql)}
+      WHERE ${live(sql)} AND language = ${language}
       ORDER BY published_at DESC, id DESC
       LIMIT ${BLOG_FEED_COUNT}
     `
     const key = versions.map(({ id, version }) => `${id}:${version}`).join(`,`)
-    if (kept?.key === key) return kept.feed
-    const feed = await listPublicFeed(sql)
-    kept = { key, feed }
+    const last = kept.get(language)
+    if (last?.key === key) return last.feed
+    const feed = await listPublicFeed(sql, language)
+    kept.set(language, { key, feed })
     return feed
   }
 }
 
-/** The {@link BLOG_FEED_COUNT} newest live posts with their full body, rendered. */
-export async function listPublicFeed(sql: postgres.Sql): Promise<PublicBlogFeedItem[]> {
+/** The {@link BLOG_FEED_COUNT} newest live posts of `language` with their full body, rendered. */
+export async function listPublicFeed(
+  sql: postgres.Sql,
+  language: Language,
+): Promise<PublicBlogFeedItem[]> {
   const rows = await sql<FeedRow[]>`
     SELECT ${summaryColumns(sql)}, body_md, author_name
     FROM blog_posts
-    WHERE ${live(sql)}
+    WHERE ${live(sql)} AND language = ${language}
     ORDER BY published_at DESC, id DESC
     LIMIT ${BLOG_FEED_COUNT}
   `
