@@ -2590,7 +2590,16 @@ export default {
     "Vuelve a escribir tu contraseña y el código de tu app de autenticación.",
   "ApprovalPage.codeInvalid":
     "Ese código no funcionó. Vuelve a escribir tu contraseña y un código nuevo.",
-  "ApprovalPage.locked": "Demasiados intentos fallidos. Espera un rato y vuelve a intentarlo.",
+  "ApprovalPage.lockedMinutes": {
+    "one": "Demasiados intentos fallidos. Vuelve a intentarlo dentro de {count} minuto.",
+    "many": "Demasiados intentos fallidos. Vuelve a intentarlo dentro de {count} minutos.",
+    "other": "Demasiados intentos fallidos. Vuelve a intentarlo dentro de {count} minutos.",
+  },
+  "ApprovalPage.lockedHours": {
+    "one": "Demasiados intentos fallidos. Vuelve a intentarlo dentro de {count} hora.",
+    "many": "Demasiados intentos fallidos. Vuelve a intentarlo dentro de {count} horas.",
+    "other": "Demasiados intentos fallidos. Vuelve a intentarlo dentro de {count} horas.",
+  },
   "ApprovalPage.failed": "Algo falló de nuestro lado. No se aprobó nada. Vuelve a intentarlo.",
   "ApprovalPage.expiredTitle": "Esta solicitud ha caducado",
   "ApprovalPage.expiredText": "Aquí no se aprobó nada. Vuelve a la app y conéctala de nuevo.",
@@ -2600,6 +2609,9 @@ export default {
   "ApprovalPage.unreachableTitle": "No pudimos comprobar esta app",
   "ApprovalPage.unreachableText":
     "{app} no envió los datos que necesitamos. Espera unos minutos y vuelve a conectar desde la app.",
+  "ApprovalPage.untrustedTitle": "Esta app no se puede conectar así",
+  "ApprovalPage.untrustedText":
+    "{app} no está en la lista de apps de confianza de este servidor. Si te permite introducir un Client ID y un Client secret, crea credenciales para ella en tu perfil.",
   "ApprovalPage.redirectTitle": "La dirección de redirección no coincide",
   "ApprovalPage.redirectText":
     "Nos detuvimos aquí para proteger tus datos. Vuelve a conectar desde la app. Si sigue pasando, avisa a quienes la desarrollan.",

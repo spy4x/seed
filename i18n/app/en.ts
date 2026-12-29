@@ -2388,7 +2388,14 @@ export default {
   "ApprovalPage.codeMissing":
     "Enter your password again, and the code from your authenticator app.",
   "ApprovalPage.codeInvalid": "That code didn't work. Enter your password again and a new code.",
-  "ApprovalPage.locked": "Too many wrong attempts. Wait a while and try again.",
+  "ApprovalPage.lockedMinutes": {
+    "one": "Too many wrong attempts. Try again in {count} minute.",
+    "other": "Too many wrong attempts. Try again in {count} minutes.",
+  },
+  "ApprovalPage.lockedHours": {
+    "one": "Too many wrong attempts. Try again in {count} hour.",
+    "other": "Too many wrong attempts. Try again in {count} hours.",
+  },
   "ApprovalPage.failed": "Something went wrong on our side. Nothing was approved. Try again.",
   "ApprovalPage.expiredTitle": "This request has expired",
   "ApprovalPage.expiredText": "Nothing was approved here. Go back to the app and connect again.",
@@ -2398,6 +2405,9 @@ export default {
   "ApprovalPage.unreachableTitle": "We couldn't check this app",
   "ApprovalPage.unreachableText":
     "{app} didn't send the details we need. Wait a few minutes, then connect again from the app.",
+  "ApprovalPage.untrustedTitle": "This app can't connect this way",
+  "ApprovalPage.untrustedText":
+    "{app} isn't on this server's list of trusted apps. If it lets you enter a Client ID and a Client secret, create credentials for it in your profile.",
   "ApprovalPage.redirectTitle": "The redirect address doesn't match",
   "ApprovalPage.redirectText":
     "We stopped here to keep your data safe. Connect again from the app. If this keeps happening, tell the people who make it.",

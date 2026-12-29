@@ -105,6 +105,9 @@ from these steps.
    The level 2 stores then read from the server and keep nothing, with no change to them or their
    tests. The `null` closes the benchmark page, which measures this layer.
 5. In `apps/spa/src/app.tsx`, change `bootstrapSession(recallUser)` to `bootstrapSession()`.
+   In `apps/spa/src/views/GuestViews.tsx`, change `startGuest(recallUser)` to `startGuest()`, and
+   in `apps/spa/src/views/try-view.test.tsx`, delete the test about the guest this device remembers
+   and the `rememberUser` import.
    In `apps/spa/src/app-session.ts`, drop `rememberUser` and set `cleanup` to the promise
    returned by `api.clearBrowserStorage()` where the app wipes the device on
    ordinary sign-out. Keep the support view exempt. Give `reads` a no-op `flushOutbox` and

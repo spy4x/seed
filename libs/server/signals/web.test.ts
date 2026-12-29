@@ -21,6 +21,7 @@ const RECORDED = {
   path: [{ x: `/`, y: 7 }, { x: `/de/blog`, y: 7 }, { x: `/pt-BR/blog`, y: 7 }],
   event: [{ x: `internal-link`, y: 10 }, { x: `github`, y: 2 }, { x: `not-found`, y: 2 }],
   goal: [{ x: `try-demo`, y: 8 }],
+  missing: [{ value: `/contact`, total: 1 }, { value: `/submit`, total: 1 }],
   empty: [],
 }
 
@@ -32,22 +33,31 @@ interface Seen {
 
 /**
  * A fake Umami that answers the recorded bodies, routed by path and `type`; `fail` names the
- * metric types (or `stats`) it answers with a 500 instead.
+ * metric types (or `stats`, or `missing` for the event values) it answers with a 500 instead, and
+ * `missing` replaces the recorded event values.
  */
-function umami(goal: string | null, fail: string[] = []): { setup: WebSetup; seen: Seen[] } {
+function umami(
+  goal: string | null,
+  fail: string[] = [],
+  missing: { value: string; total: number }[] = RECORDED.missing,
+): { setup: WebSetup; seen: Seen[] } {
   const seen: Seen[] = []
   const fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(String(input))
     seen.push({ url, auth: new Headers(init?.headers).get(`Authorization`) })
     const kind = url.pathname.endsWith(`/stats`)
       ? `stats`
+      : url.pathname.endsWith(`/event-data/values`)
+      ? `missing`
       : url.searchParams.has(`event`)
       ? `goal`
       : url.searchParams.get(`type`) ?? ``
     if (fail.includes(kind)) {
       return Promise.resolve(Response.json({ error: `boom` }, { status: 500 }))
     }
-    const body = RECORDED[kind as keyof typeof RECORDED] ?? RECORDED.empty
+    const body = kind === `missing`
+      ? missing
+      : RECORDED[kind as keyof typeof RECORDED] ?? RECORDED.empty
     return Promise.resolve(Response.json(body))
   }
   return { setup: { baseUrl: BASE, token: TOKEN, websiteId: WEBSITE, goal, fetch }, seen }
@@ -101,6 +111,7 @@ Deno.test(`reads totals and the period before for the period, 7 and 28 days, and
     `entryPages`,
     `exitPages`,
     `events`,
+    `missingPages`,
   ])
   expect(week.breakdowns!.pages).toEqual([
     { value: `/`, count: 7 },
@@ -119,8 +130,8 @@ Deno.test(`a period of 7 days is read once, not twice`, async () => {
 Deno.test(`asks each window from its own start to now, with the token only to the configured Umami`, async () => {
   const { setup, seen } = umami(`try-demo`)
   await readWebSignals(setup, 1, NOW, failures().fail)
-  // 3 totals, 3 goals and 5 breakdowns for each of 2 windows.
-  expect(seen.length).toBe(16)
+  // 3 totals, 3 goals, and 5 breakdowns and the missing pages for each of 2 windows.
+  expect(seen.length).toBe(18)
   for (const request of seen) {
     expect(request.url.origin).toBe(BASE)
     expect(request.url.pathname.startsWith(`/api/websites/${WEBSITE}/`)).toBe(true)
@@ -165,6 +176,64 @@ Deno.test(`a read Umami refuses leaves its numbers out, is passed to fail, and n
   expect(failed[0]).toMatch(/^1d totals: /)
   expect(failed.some((line) => line.startsWith(`7d referrers: `))).toBe(true)
   for (const line of failed) expect(line).not.toContain(TOKEN)
+})
+
+Deno.test(`reads the missing pages from the not-found event's paths for 7 and 28 days, not 1`, async () => {
+  const { setup, seen } = umami(null)
+  const web = await readWebSignals(setup, 1, NOW, failures().fail)
+  const asked = seen.filter((request) => request.url.pathname.endsWith(`/event-data/values`))
+  expect(
+    asked.map((request) => (NOW.getTime() - Number(request.url.searchParams.get(`startAt`))) / DAY)
+      .sort((a, b) => a - b),
+  ).toEqual([7, 28])
+  for (const request of asked) {
+    const params = Object.fromEntries(request.url.searchParams)
+    expect(Object.keys(params).sort()).toEqual([`endAt`, `eventName`, `propertyName`, `startAt`])
+    expect(params.eventName).toBe(`not-found`)
+    expect(params.propertyName).toBe(`path`)
+  }
+  for (const window of web.windows.slice(1)) {
+    expect(window.breakdowns!.missingPages).toEqual([
+      { value: `/contact`, count: 1 },
+      { value: `/submit`, count: 1 },
+    ])
+  }
+})
+
+Deno.test(`no not-found event gives an empty list of missing pages`, async () => {
+  const { fail, failed } = failures()
+  const web = await readWebSignals(umami(null, [], []).setup, 1, NOW, fail)
+  expect(web.windows[1].breakdowns!.missingPages).toEqual([])
+  expect(failed).toEqual([])
+})
+
+Deno.test(`a refused missing pages read leaves that list out alone and is passed to fail`, async () => {
+  const { fail, failed } = failures()
+  const web = await readWebSignals(umami(null, [`missing`]).setup, 1, NOW, fail)
+  expect(failed.map((line) => line.slice(0, line.indexOf(`:`))).sort()).toEqual([
+    `28d missingPages`,
+    `7d missingPages`,
+  ])
+  expect(web.windows[1].totals!.visits).toBe(586)
+  expect(Object.keys(web.windows[1].breakdowns!)).toEqual([
+    `pages`,
+    `referrers`,
+    `entryPages`,
+    `exitPages`,
+    `events`,
+  ])
+})
+
+Deno.test(`keeps the first 10 missing pages and names an empty path (none)`, async () => {
+  const values = Array.from(
+    { length: 12 },
+    (_, i) => ({ value: i ? `/gone-${i}` : ``, total: 12 - i }),
+  )
+  const web = await readWebSignals(umami(null, [], values).setup, 1, NOW, failures().fail)
+  const rows = web.windows[1].breakdowns!.missingPages ?? []
+  expect(rows.length).toBe(10)
+  expect(rows[0]).toEqual({ value: `(none)`, count: 12 })
+  expect(rows[9]).toEqual({ value: `/gone-9`, count: 3 })
 })
 
 Deno.test(`rate is null without both numbers or with no visitors, else rounded to 4 places`, () => {

@@ -22,7 +22,7 @@ import { I18nContext } from "@spy4x/preact-ui/i18n"
 import app from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
 import appAr from "@i18n/app/ar.ts"
-import { seedAutomaticLocale } from "@platform/i18n.ts"
+import { seedAutomaticLocale } from "@platform/automatic-locale.ts"
 
 /** The `app` catalog's English, as a screen without a provider reads it. */
 const EN = createTranslator({ language: `en`, catalogs: [{ source: app }] })

@@ -2,7 +2,7 @@ import { computed, signal } from "@preact/signals"
 import type { StoredSettings } from "@spy4x/platform/universal/settings"
 import { type Language, type Preferences, preferencesDefinition } from "@domain/identity"
 import { createFormatters } from "@spy4x/time/format"
-import { seedAutomaticLocale } from "@platform/i18n.ts"
+import { seedAutomaticLocale } from "@platform/automatic-locale.ts"
 import type { AdminFetch } from "./state.ts"
 
 /** What "Automatic" region format is read from. Injected so tests need no browser. */
