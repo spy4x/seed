@@ -291,6 +291,7 @@ export default {
   "AdminBilling.planKeptUntil": "Tarif läuft bis zum {date}",
   "AdminBilling.onFreeSince": "Seit {date} kostenlos",
   "AdminBilling.wouldBe": "regulär {amount}",
+  "AdminBilling.noPaymentYet": "Noch keine Zahlung",
   "AdminBilling.seatPrice": "{seats} × {price}",
   "AdminBilling.billedYearly": "{amount} jährlich abgerechnet",
   "AdminBilling.title": "Abrechnung",
@@ -320,7 +321,7 @@ export default {
   "AdminBilling.keyNumbers": "Kennzahlen",
   "AdminBilling.mrr": "Monatlich wiederkehrender Umsatz",
   "AdminBilling.mrrHint":
-    "Aktive und überfällige Abos zum Listenpreis. Ein Jahresabo zählt mit einem Zwölftel seines Preises. Testphasen zählen mit 0.",
+    "Aktive und überfällige Abos, für die schon gezahlt wurde, zum Listenpreis. Ein Jahresabo zählt mit einem Zwölftel seines Preises. Testphasen zählen mit 0.",
   "AdminBilling.payingGroups": "Zahlende Gruppen",
   "AdminBilling.pastDueCount": "{count} überfällig",
   "AdminBilling.inTrial": "In der Testphase",
@@ -458,6 +459,7 @@ export default {
   "AdminBillingCustomer.unknownPrice":
     "Unbekannter Preis: Stripe bucht einen Preis ab, der zu keinem Tarif hier passt",
   "AdminBillingCustomer.duringTrial": "{amount} in der Testphase, {detail}",
+  "AdminBillingCustomer.noPaymentYet": "{amount}, noch keine Zahlung",
   "AdminBillingCustomer.seatsTotal": "{detail} = {amount}",
   "AdminBillingCustomer.loadingLastPayment": "Letzte Zahlung wird geladen",
   "AdminBillingCustomer.noneYet": "Noch keine",

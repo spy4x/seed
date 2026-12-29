@@ -302,6 +302,7 @@ export default {
   "AdminBilling.planKeptUntil": "Тариф действует до {date}",
   "AdminBilling.onFreeSince": "На бесплатном тарифе с {date}",
   "AdminBilling.wouldBe": "после пробного — {amount}",
+  "AdminBilling.noPaymentYet": "Платежей ещё не было",
   "AdminBilling.seatPrice": "{seats} × {price}",
   "AdminBilling.billedYearly": "{amount} за год",
   "AdminBilling.title": "Оплата",
@@ -332,7 +333,7 @@ export default {
   "AdminBilling.keyNumbers": "Ключевые показатели",
   "AdminBilling.mrr": "Ежемесячная выручка (MRR)",
   "AdminBilling.mrrHint":
-    "Активные подписки и подписки с просроченным платежом, по прейскуранту. Годовая считается как её цена, делённая на 12. Пробные периоды считаются как 0.",
+    "Активные подписки и подписки с просроченным платежом, по которым уже была оплата, по прейскуранту. Годовая считается как её цена, делённая на 12. Пробные периоды считаются как 0.",
   "AdminBilling.payingGroups": "Платящие группы",
   "AdminBilling.pastDueCount": "Просрочено: {count}",
   "AdminBilling.inTrial": "На пробном периоде",
@@ -475,6 +476,7 @@ export default {
   "AdminBillingCustomer.unknownPrice":
     "Цена неизвестна: Stripe списывает сумму, которой нет ни в одном здешнем тарифе",
   "AdminBillingCustomer.duringTrial": "{amount} на пробном периоде, {detail}",
+  "AdminBillingCustomer.noPaymentYet": "{amount}, платежей ещё не было",
   "AdminBillingCustomer.seatsTotal": "{detail} = {amount}",
   "AdminBillingCustomer.loadingLastPayment": "Загружаем последний платёж",
   "AdminBillingCustomer.noneYet": "Пока нет",

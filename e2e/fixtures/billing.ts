@@ -213,18 +213,18 @@ export async function proWebhook(
 }
 
 /**
- * The signed webhook for `groupId`'s subscription, `active` (a created event) or `canceled` (a
- * deleted one). The subscription and customer ids come from the group's, so specs that pay side by
+ * The signed webhook for `groupId`'s subscription, `active` or `past_due` (a created event) or
+ * `canceled` (a deleted one). The subscription and customer ids come from the group's, so specs that pay side by
  * side never share one, and the cancellation finds the subscription the payment made; each event
  * is later than the last, so a payment after a cancellation is not older.
  */
 export async function subscriptionWebhook(
   groupId: string,
-  status: `active` | `canceled`,
+  status: `active` | `past_due` | `canceled`,
 ): Promise<{ data: string; headers: Record<string, string> }> {
   const id = groupId.replaceAll(`-`, ``)
   const data = subscriptionEvent({
-    type: status === `active` ? `customer.subscription.created` : `customer.subscription.deleted`,
+    type: status === `canceled` ? `customer.subscription.deleted` : `customer.subscription.created`,
     reference: groupId,
     subscriptionId: `sub_${id}`,
     customerId: `cus_${id}`,

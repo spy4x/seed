@@ -296,6 +296,7 @@ export default {
   "AdminBilling.planKeptUntil": "Plano mantido até {date}",
   "AdminBilling.onFreeSince": "No plano Gratuito desde {date}",
   "AdminBilling.wouldBe": "seria {amount}",
+  "AdminBilling.noPaymentYet": "Nenhum pagamento ainda",
   "AdminBilling.seatPrice": "{seats} × {price}",
   "AdminBilling.billedYearly": "{amount} cobrados por ano",
   "AdminBilling.title": "Cobrança",
@@ -325,7 +326,7 @@ export default {
   "AdminBilling.keyNumbers": "Números principais",
   "AdminBilling.mrr": "Receita recorrente mensal",
   "AdminBilling.mrrHint":
-    "Assinaturas ativas e em atraso, pelo preço de tabela. Uma anual conta como o preço dividido por 12. Testes contam como 0.",
+    "Assinaturas ativas e em atraso que já foram pagas alguma vez, pelo preço de tabela. Uma anual conta como o preço dividido por 12. Testes contam como 0.",
   "AdminBilling.payingGroups": "Grupos pagantes",
   "AdminBilling.pastDueCount": "{count} em atraso",
   "AdminBilling.inTrial": "Em teste",
@@ -466,6 +467,7 @@ export default {
   "AdminBillingCustomer.unknownPrice":
     "Preço desconhecido: o Stripe cobra um preço que não corresponde a nenhum plano daqui",
   "AdminBillingCustomer.duringTrial": "{amount} durante o teste, {detail}",
+  "AdminBillingCustomer.noPaymentYet": "{amount}, nenhum pagamento ainda",
   "AdminBillingCustomer.seatsTotal": "{detail} = {amount}",
   "AdminBillingCustomer.loadingLastPayment": "Carregando o último pagamento",
   "AdminBillingCustomer.noneYet": "Nenhum ainda",

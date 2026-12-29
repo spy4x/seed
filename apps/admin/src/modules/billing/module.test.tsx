@@ -72,6 +72,7 @@ function detail(groupId: string, groupName: string): AdminBillingDetail {
       trialEnd: null,
       pastDueSince: null,
       everActive: true,
+      hasPaid: true,
       handedOver: false,
       founding: false,
       previousOwner: null,

@@ -284,6 +284,7 @@ export default {
   "AdminBilling.planKeptUntil": "{date}までプランを維持",
   "AdminBilling.onFreeSince": "{date}から無料プラン",
   "AdminBilling.wouldBe": "本来は{amount}",
+  "AdminBilling.noPaymentYet": "まだ支払いなし",
   "AdminBilling.seatPrice": "{seats} × {price}",
   "AdminBilling.billedYearly": "年額 {amount} で請求",
   "AdminBilling.title": "請求",
@@ -311,7 +312,7 @@ export default {
   "AdminBilling.keyNumbers": "主な指標",
   "AdminBilling.mrr": "月間経常収益（MRR）",
   "AdminBilling.mrrHint":
-    "有効および支払い期限超過のサブスクリプションを定価で計算します。年額プランは価格を12で割った額として数えます。無料トライアルは0として扱います。",
+    "支払い実績のある、有効および支払い期限超過のサブスクリプションを定価で計算します。年額プランは価格を12で割った額として数えます。無料トライアルは0として扱います。",
   "AdminBilling.payingGroups": "有料のグループ",
   "AdminBilling.pastDueCount": "{count}件が支払い期限超過",
   "AdminBilling.inTrial": "無料トライアル中",
@@ -447,6 +448,7 @@ export default {
   "AdminBillingCustomer.unknownPrice":
     "不明な料金：Stripeがここにあるどのプランとも一致しない料金を請求しています",
   "AdminBillingCustomer.duringTrial": "無料トライアル中は{amount}、{detail}",
+  "AdminBillingCustomer.noPaymentYet": "{amount}、まだ支払いなし",
   "AdminBillingCustomer.seatsTotal": "{detail} = {amount}",
   "AdminBillingCustomer.loadingLastPayment": "直近の支払いを読み込み中",
   "AdminBillingCustomer.noneYet": "まだありません",
