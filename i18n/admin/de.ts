@@ -2682,6 +2682,8 @@ export default {
   "AdminUser.doneRoleAdmin": "{name} ist jetzt Administrator.",
   "AdminUser.donePasswordReset":
     "{name} bekommt gleich eine E-Mail zum Zurücksetzen des Passworts.",
+  "AdminUser.doneResetTotp":
+    "Der Zwei-Faktor-Schutz für {name} ist aus. Die Person ist überall abgemeldet.",
   "AdminUser.doneDeleteGuest": "Gastkonto {name} gelöscht.",
   "AdminUser.doneUnlinkTelegram": "{name} ist nicht mehr mit Telegram verknüpft.",
   "AdminUser.doneRemovePicture": "Das Profilbild von {name} ist entfernt.",
@@ -2693,6 +2695,7 @@ export default {
   "AdminUser.endAllSessions": "Alle Sitzungen beenden",
   "AdminUser.sendReset": "E-Mail zum Zurücksetzen des Passworts senden",
   "AdminUser.noResetAddress": "Nur mit Passwort-Anmeldung und E-Mail-Adresse möglich",
+  "AdminUser.resetTotp": "Zwei-Faktor-Schutz ausschalten",
   "AdminUser.unlinkTelegram": "Telegram trennen",
   "AdminUser.removePicture": "Profilbild entfernen",
   "AdminUser.deleteGuest": "Gastkonto löschen",
@@ -2779,6 +2782,10 @@ export default {
     "Die Person bekommt eine E-Mail, die erklärt, wie sie ihr Passwort über „Passwort vergessen?“ mit einem Code zurücksetzt. Bis dahin funktioniert ihr bisheriges Passwort weiter.",
   "AdminUser.sendLink": "E-Mail senden",
   "AdminUser.sending": "Wird gesendet …",
+  "AdminUser.resetTotpTitle": "Zwei-Faktor-Schutz für {name} ausschalten?",
+  "AdminUser.resetTotpText":
+    "Vergewissere dich zuerst, dass die Anfrage wirklich von der Person kommt. Sie wird sofort auf allen Geräten abgemeldet und kann sich danach ohne Code anmelden. Hat sie eine bestätigte E-Mail-Adresse, schicken wir dorthin einen Hinweis. Den Zwei-Faktor-Schutz kann sie in ihrem Profil wieder einrichten.",
+  "AdminUser.turningOff": "Wird ausgeschaltet …",
   "AdminUser.deleteGuestTitle": "Gastkonto {name} löschen?",
   "AdminUser.deleteGuestText":
     "Das Konto und alles darin werden sofort gelöscht, ohne Frist. Wiederherstellen lässt es sich nicht: Ohne Anmeldemethode kann niemand beweisen, wem es gehörte.",

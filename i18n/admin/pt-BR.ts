@@ -2741,6 +2741,8 @@ export default {
   "AdminUser.doneRoleSupervisor": "{name} agora tem a função de supervisor.",
   "AdminUser.doneRoleAdmin": "{name} agora tem a função de administrador.",
   "AdminUser.donePasswordReset": "Enviamos a {name} um e-mail para redefinir a senha.",
+  "AdminUser.doneResetTotp":
+    "A verificação em duas etapas de {name} está desativada. A pessoa foi desconectada de todos os dispositivos.",
   "AdminUser.doneDeleteGuest": "Conta de visitante {name} excluída.",
   "AdminUser.doneUnlinkTelegram": "A conta do Telegram de {name} foi desvinculada.",
   "AdminUser.doneRemovePicture": "A foto de perfil de {name} foi removida.",
@@ -2752,6 +2754,7 @@ export default {
   "AdminUser.endAllSessions": "Encerrar todas as sessões",
   "AdminUser.sendReset": "Enviar e-mail para redefinir a senha",
   "AdminUser.noResetAddress": "Precisa de login com senha e um e-mail",
+  "AdminUser.resetTotp": "Desativar a verificação em duas etapas",
   "AdminUser.unlinkTelegram": "Desvincular o Telegram",
   "AdminUser.removePicture": "Remover foto de perfil",
   "AdminUser.deleteGuest": "Excluir conta de visitante",
@@ -2838,6 +2841,10 @@ export default {
     "A pessoa recebe um e-mail explicando como redefinir a senha em “Esqueceu a senha?”, que envia um código. A senha atual continua funcionando até ela trocar.",
   "AdminUser.sendLink": "Enviar e-mail",
   "AdminUser.sending": "Enviando…",
+  "AdminUser.resetTotpTitle": "Desativar a verificação em duas etapas de {name}?",
+  "AdminUser.resetTotpText":
+    "Antes, confirme que o pedido vem mesmo dessa pessoa. Ela é desconectada de todos os dispositivos na hora e depois pode entrar sem código. Se ela tiver um e-mail verificado, enviamos um aviso para ele. Ela pode configurar a verificação em duas etapas de novo no perfil.",
+  "AdminUser.turningOff": "Desativando…",
   "AdminUser.deleteGuestTitle": "Excluir a conta de visitante {name}?",
   "AdminUser.deleteGuestText":
     "A conta e tudo o que há nela são excluídos na hora, sem prazo de carência. Não dá para restaurar: sem nenhuma forma de entrar, ninguém consegue provar de quem ela era.",
