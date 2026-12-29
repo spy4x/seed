@@ -515,7 +515,7 @@ export function AuthScreen(
       {screen === "sign-in" && <LastSignIn last={lastSignIn} onForget={onForgetLastSignIn} />}
       {tryFirst && (
         <>
-          <TryItNow navigate={navigate} next={next} legal={legal} />
+          <TryItNow demo={demo} navigate={navigate} next={next} legal={legal} />
           <WordDivider>{t.t(`AuthScreen.orCreate`)}</WordDivider>
         </>
       )}

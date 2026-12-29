@@ -545,6 +545,15 @@ const screens: Record<string, VNode> = {
     <GuestBanner wipeAt={null} signUpUrl={null} onDismiss={nothing} />
   ),
   "guest sign-out": <GuestSignOutDialog onKeep={nothing} onSignOut={nothing} onCancel={nothing} />,
+  "demo guest sign-out": (
+    <GuestSignOutDialog
+      demo
+      signUpUrl="https://app.example.com/sign-up"
+      onKeep={nothing}
+      onSignOut={nothing}
+      onCancel={nothing}
+    />
+  ),
   "guest refusal": <GuestRefusalDialog action="invite" onClose={nothing} />,
   "guest profile": (
     <>

@@ -970,6 +970,8 @@ export default {
     "试用应用或创建账号，即表示你同意<terms>服务条款</terms>和<privacy>隐私声明</privacy>。",
   "GuestScreens.privacyOnly": "请阅读<privacy>隐私声明</privacy>，了解你的数据会如何使用。",
   "GuestScreens.tryNow": "立即试用",
+  "GuestScreens.dailyWipe": "我们每天都会清除所有演示数据。",
+  "GuestScreens.noTransfer": "你在演示中完成的工作不会转移到正式账号。",
   "GuestScreens.tryLine": "无需账号。之后添加一种登录方式，即可保留你的内容。",
   "GuestScreens.noAccount": "还没有账号？",
   "GuestScreens.tryWithout": "免账号试用",
