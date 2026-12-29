@@ -104,6 +104,17 @@ Nothing changes until the person picks one of three choices on `/keep/taken`:
 
 Nothing is ever merged without that choice. By e-mail address, the move asks for that account's
 password first, and for its two-factor code when it has one.
+
+Both changes first look for edits this device has not sent yet, such as text written offline:
+
+- A move asks before it sends them to the guest account, and moves the groups only once none is
+  left, so the newest text comes along. When the send fails, the edits cannot be read or one of
+  them conflicts with a newer version, nothing is moved and the page says how to try again.
+- A delete sends nothing. Its confirmation says that unsent edits go too, or that they could not be
+  checked.
+
+Cancelling either keeps the guest account, the form and the edits.
+
 The preview and the move include groups the guest owns that are active or still within the
 30-day restore window. Deleted groups stay deleted. The new owner can restore them until the
 original deadline. If the other account already belongs to any of these groups, the move is
