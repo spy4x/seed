@@ -278,7 +278,7 @@ Run `gh workflow run hourly.yml --ref main` from the repository. This workflow h
 Both jobs check out the commit from the dispatch, even if `main` moves while they wait.
 Use the run ID from Actions in `gh run view RUN_ID --json headBranch,headSha,jobs`. Check that
 `headBranch` is `main`, `headSha` (the API's `head_sha`) matches the intended commit and both
-`shell-tests` and `file-store` report `success`. A missing or skipped job leaves the commit unchecked.
+`shell-tests` and `file-store` report `success`. Missing or skipped jobs leave the commit unchecked.
 
 To roll back, disable `hourly.yml` in Actions and cancel any active runs of that workflow.
 The pull request checks and Woodpecker runs are independent.
