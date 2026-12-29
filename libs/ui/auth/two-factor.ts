@@ -23,14 +23,14 @@ export function twoFactorStep(
 export enum TwoFactorProof {
   /** The account's password. */
   Password = 1,
-  /** A current code from the authenticator app: an account with no password has only this. */
+  /** A current code from the authenticator app. */
   Code = 2,
+  /** A recent passkey sign-in. */
+  Passkey = 3,
 }
 
-/**
- * Picks the proof to ask for: the password, or the code for an account that signs in only with a
- * provider and so has no password.
- */
-export function twoFactorProof(hasNoPassword: boolean): TwoFactorProof {
-  return hasNoPassword ? TwoFactorProof.Code : TwoFactorProof.Password
+/** Accounts without a password use a code unless the person chooses passkey proof. */
+export function twoFactorProof(hasNoPassword: boolean, passkeyChosen = false): TwoFactorProof {
+  if (!hasNoPassword) return TwoFactorProof.Password
+  return passkeyChosen ? TwoFactorProof.Passkey : TwoFactorProof.Code
 }
