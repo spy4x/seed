@@ -24,7 +24,7 @@ export const FOCUSABLE = [
 
 /** Whether focus is inside `box` as the page stands, before the render under way changes it. */
 function holdsFocus(box: RefObject<HTMLElement>): boolean {
-  return box.current?.contains(document.activeElement) ?? false
+  return box.current?.contains(box.current.ownerDocument.activeElement) ?? false
 }
 
 /**
