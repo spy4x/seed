@@ -13,6 +13,7 @@ import {
   ADMIN_NO_FILTER,
   ADMIN_PICTURE_PATH,
   type AdminUserDetail,
+  type AdminUserFilter,
   type AdminUserRow,
   AuthAuditEventType,
   DEFAULT_PREFERENCES,
@@ -147,6 +148,52 @@ function listProps(props: Partial<AdminUsersScreenProps> = {}) {
 }
 
 describe("the admin user list, with the people actions", () => {
+  it("sorts from the phone menu on page one, keeping secondary rules only for direction changes", async () => {
+    const filter: AdminUserFilter = {
+      query: "ada",
+      blocked: "blocked",
+      account: "full",
+      role: UserRole.OPERATOR,
+      page: 3,
+      sort: [],
+    }
+    const calls: AdminUserFilter[] = []
+    const onSearch = (next: AdminUserFilter) => calls.push(next)
+    await mount(<AdminUsersScreen {...listProps({ filter, onSearch })} />)
+    const trigger = "[data-e2e=filter-sort]"
+    expect(find(trigger).textContent).toContain("Created, Newest first")
+    await click(trigger)
+    async function choose(label: string) {
+      const item = [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")]
+        .find((button) => button.textContent === label)
+      if (!item) throw new Error(`Missing sort choice: ${label}`)
+      await act(() => item.click())
+    }
+    await choose("Oldest first")
+    await choose("Person")
+    await choose("Last seen")
+    await choose("Role")
+    const first = { ...filter, page: 1 }
+    expect(calls).toEqual([
+      { ...first, sort: [{ key: "createdAt", direction: "asc" }] },
+      { ...first, sort: [{ key: "name", direction: "asc" }] },
+      { ...first, sort: [{ key: "lastSeenAt", direction: "desc" }] },
+      { ...first, sort: [{ key: "role", direction: "asc" }] },
+    ])
+    const tie = { key: "name", direction: "desc" } as const
+    const sorted = { ...filter, sort: [...calls[3].sort, tie] }
+    await mount(<AdminUsersScreen {...listProps({ filter: sorted, onSearch })} />)
+    expect(find(trigger).textContent).toContain("Role, Viewer first")
+    await choose("Role")
+    await choose("Viewer first")
+    await choose("Admin first")
+    await choose("Created")
+    expect(calls.slice(4)).toEqual([
+      { ...first, sort: [{ key: "role", direction: "desc" }, tie] },
+      { ...first, sort: [{ key: "createdAt", direction: "desc" }] },
+    ])
+  })
+
   it("shows a person who set no name by their address once, and a named one with both", async () => {
     await mount(<AdminUsersScreen {...listProps()} />)
 

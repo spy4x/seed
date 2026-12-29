@@ -272,7 +272,7 @@ straight to the item, still tagged with `utm_source`.
 
 | Variable               | What it does                                                                         | Example        | Guide                                    |
 | ---------------------- | ------------------------------------------------------------------------------------ | -------------- | ---------------------------------------- |
-| `SIGNALS_GOAL_EVENT`   | The Umami event that counts as the goal. Empty: no goal.                             | `signup-click` | [Self-improving](self-improving.md)      |
+| `SIGNALS_GOAL_EVENT`   | The Umami event that counts as the goal. Empty: no goal.                             | `try-demo` | [Self-improving](self-improving.md)      |
 | `SIGNALS_MAIN_TABLE`   | The table, or `schema.table`, whose new rows count; needs `created_at`. Empty: none. | `notes`        | [Self-improving](self-improving.md)      |
 | `SIGNALS_DATABASE_URL` | A read-only Postgres URL for the review. A secret. Empty: the `DB_*` values.         | empty          | [Self-improving](self-improving.md)      |
 | `SIGNALS_DIRECTION_FILE` | Absolute path of the owner's private direction file, outside the repository. Empty: none. | empty | [Self-improving](self-improving.md#the-direction-file) |
@@ -353,6 +353,7 @@ link, and the API accepts the app's passkeys.
 | `GLITCHTIP_DB_PASS`, `GLITCHTIP_SECRET_KEY` | With the `errors` profile: the password of GlitchTip's database user, and its signing key. Secret; `deno task init` generates them. | [The stack](stack.md#error-tracking) |
 | `GLITCHTIP_ADMIN_PASSWORD`       | With the `errors` profile: the first password of GlitchTip's superuser, `DEV_EMAIL`. Secret; `deno task init` generates it. | [The stack](stack.md#error-tracking) |
 | `GLITCHTIP_CPU_LIMIT`, `GLITCHTIP_MEM_LIMIT` | GlitchTip's CPU and memory limit. Example: `1`, `1G`. |  |
+| `EMAIL_URL` | With the `errors` profile: the SMTP server for GlitchTip's alert mail, sent from `SMTP_FROM`. Secret. Empty: no alert mail. | [The stack](stack.md#error-tracking) |
 | `SOURCEMAPS_URL`, `SOURCEMAPS_TOKEN` | Production: the tracker's public address and an API token with the `project:releases` scope, for the upload of the SPA's source maps on each deploy. The token is secret. Either empty: nothing is uploaded. | [The stack](stack.md#error-tracking) |
 | `SOURCEMAPS_ORG`, `SOURCEMAPS_PROJECT` | The organization's slug and the SPA's project slug (empty: `spa`) the maps go to. | [The stack](stack.md#error-tracking) |
 | `SPA_REALTIME`                   | `false` or `0` turns the WebSocket off: the page uses HTTP and checks for changes every 30 seconds. | [Offline](offline.md)                |

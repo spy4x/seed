@@ -163,6 +163,11 @@ same transaction that queues the issue. It locks the post and checks the timesta
 concurrent runs and republishing never queue a second issue. The newsletter's
 `subscribers.send-issue` job uses its send log to mail each address at most once.
 
+Below the queue count, the editor shows the worker's latest sent, skipped and failed totals.
+Failures on the last attempt can overlap the failed total. Never add the two. A missing count
+is unknown, even after processing finishes. Only `completedAt` confirms the worker finished.
+Saving keeps the report for that mailing. Reopen the post to see the latest results after a retry.
+
 Emailing needs mail subscriptions on and `MPA_DOMAIN` set; otherwise the admin API refuses a list
 with `NEWSLETTER_OFF`, and `GET /api/admin/blog/newsletter` says `enabled: false`.
 

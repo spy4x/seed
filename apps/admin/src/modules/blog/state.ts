@@ -271,9 +271,15 @@ export function createBlogState(
     } else history.value = { ...history.value, selectedError: result.error.message }
   }
 
-  /** Puts a saved or changed post in the editor, keeping nothing typed since: there was none. */
-  const show = (saved: BlogPost) => {
-    editor.value = savedEditor(saved)
+  /** Writes omit delivery results. Keep the detail read only for the same mailing. */
+  const showWrite = (saved: BlogPost) => {
+    const prior = editor.value.post
+    const keep = !saved.newsletterOutcome && prior?.newsletterOutcome &&
+      prior.id === saved.id && prior.newsletterList === saved.newsletterList &&
+      prior.newsletterSentAt === saved.newsletterSentAt
+    editor.value = savedEditor(
+      keep ? { ...saved, newsletterOutcome: prior.newsletterOutcome } : saved,
+    )
   }
 
   /**
@@ -300,7 +306,7 @@ export function createBlogState(
       return null
     }
     dialog.value = NO_DIALOG
-    show(result.data.post)
+    showWrite(result.data.post)
     return result.data.post
   }
 
@@ -361,7 +367,7 @@ export function createBlogState(
       editor.value = { ...editor.value, loading: true, loadError: null }
       const result = await request<{ post: BlogPost }>(`${API}/posts/${id}`)
       if (!current(id)) return
-      if (result.ok) show(result.data.post)
+      if (result.ok) editor.value = savedEditor(result.data.post)
       else if (result.status === 404) editor.value = { ...freshEditor(id), notFound: true }
       else editor.value = { ...editor.value, loading: false, loadError: result.error.message }
     },
@@ -466,7 +472,7 @@ export function createBlogState(
         return null
       }
       beforeShow?.(result.data.post)
-      show(result.data.post)
+      showWrite(result.data.post)
       return result.data.post
     },
 
