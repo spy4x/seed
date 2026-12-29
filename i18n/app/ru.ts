@@ -1101,6 +1101,8 @@ export default {
   "OnboardingCard.noteText": "Приветственную заметку написали мы. Теперь ваша очередь.",
   "OnboardingCard.noteAction": "Написать заметку",
   "OnboardingCard.inviteTitle": "Пригласите кого-нибудь в группу",
+  "OnboardingCard.inviteDemoTitle":
+    "Пригласите кого-нибудь в группу. В вашей демо-группе уже есть участники.",
   "OnboardingCard.inviteText":
     "Приглашённые будут видеть те же заметки в реальном времени — с той ролью, которую вы им дадите.",
   "OnboardingCard.inviteTextPlain":

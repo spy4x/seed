@@ -1034,6 +1034,8 @@ export default {
   "OnboardingCard.noteText": "La nota de bienvenida es nuestra. Escribe una tuya.",
   "OnboardingCard.noteAction": "Escribir una nota",
   "OnboardingCard.inviteTitle": "Invita a alguien a tu grupo",
+  "OnboardingCard.inviteDemoTitle":
+    "Invita a alguien a tu grupo. Tu grupo de ejemplo ya tiene miembros.",
   "OnboardingCard.inviteText": "Verá las mismas notas en tiempo real, con el rol que le des.",
   "OnboardingCard.inviteTextPlain":
     "Verá los cambios del grupo en tiempo real, con el rol que le des.",
