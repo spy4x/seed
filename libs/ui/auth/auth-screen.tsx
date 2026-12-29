@@ -18,7 +18,14 @@ import {
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "../shell/i18n.ts"
 import { useHoneypot } from "../shell/honeypot.tsx"
-import { NoAccountYet, TryItNow, type TryLegalLinks, WordDivider } from "./guest-screens.tsx"
+import {
+  NewTabLink,
+  NoAccountYet,
+  TermsLine,
+  TryItNow,
+  type TryLegalLinks,
+  WordDivider,
+} from "./guest-screens.tsx"
 
 /**
  * The public demo's note on sign-in and sign-up (docs/demo.md): one short sentence, so the form
@@ -156,10 +163,17 @@ export interface AuthScreenProps {
    */
   demo?: boolean
   /**
-   * The website's terms and privacy notice, which the line under "Try it now" links to.
-   * Left out, as without a website, the line names them without links.
+   * The website's terms and privacy notice, which sign-up links to: under "Try it now" while
+   * guests are on, else above "Create account". Left out, as without a website, the line under
+   * "Try it now" names them without links, and the form has no line.
    */
   legal?: TryLegalLinks | null
+  /**
+   * Billing is on: sign-up says what an account costs, with a link to the website's pricing page,
+   * or without one when `href` is `null`. Left out: no price. The demo and an invited person,
+   * whose group pays, never see it.
+   */
+  price?: { href: string | null } | null
   /**
    * Signs in with a passkey: "Sign in with a passkey" is the first of the other ways in on
    * the sign-in screen. Left out, as in a browser without passkeys, there is no such button.
@@ -377,6 +391,7 @@ export function AuthScreen(
     onForgetLastSignIn,
     demo = false,
     legal = null,
+    price = null,
     onPasskey,
     passkeyBusy = false,
     passkeyAutofill = false,
@@ -467,6 +482,8 @@ export function AuthScreen(
   // A passkey signs in to an account that exists: sign-up offers none.
   const passkeyButton = screen === "sign-in" && onPasskey !== undefined
   const widget = screen !== "one-time-code" && botCheck ? <Turnstile {...botCheck} /> : null
+  // With "Try it now" on the page, the one line under it covers both choices.
+  const terms = legal && !tryFirst ? <TermsLine legal={legal} /> : null
   const linkButton = screen !== "one-time-code" && onEmailLink !== undefined && (
     <li>
       <Button
@@ -505,40 +522,58 @@ export function AuthScreen(
           <WordDivider>{t.t(`AuthScreen.orCreate`)}</WordDivider>
         </>
       )}
-      <AuthForm
-        submitVariant={tryFirst ? "secondary" : "primary"}
-        mode={screen === "one-time-code" ? "sign-in" : screen}
-        step={screen === "one-time-code" ? "one-time-code" : "credentials"}
-        busy={busy}
-        error={error}
-        labels={{
-          login: t.t(LOGIN_LABELS[screen]),
-          signUp: t.t(`AuthScreen.createAccount`),
-          submitCode: t.t(`AuthScreen.continue`),
-          codeHint: t.t(`AuthScreen.codeHint`),
-        }}
-        names={FIELD_NAMES[screen]}
-        passkeyAutofill={passkeyAutofill}
-        defaultLogin={defaultLogin}
-        onLoginInput={(value) => (login.current = value)}
-        onSignIn={onSignIn}
-        onSignUp={onSignUp && ((credentials) => onSignUp(credentials, honeypot.value()))}
-        onOneTimeCode={onOneTimeCode}
-        beforeSubmit={screen === "sign-up" ? widget : null}
-        footer={screen === "sign-in"
-          ? (
-            <p class="text-center text-sm">
-              <Link
-                href={withNext(SCREEN_PATHS.forgotPassword, next)}
-                navigate={navigate}
-                class="pc-link"
-              >
-                {t.t(`AuthScreen.forgotPassword`)}
-              </Link>
-            </p>
-          )
-          : undefined}
-      />
+      {/* One box, so the price sits close to the email it stands above. */}
+      <div class="flex flex-col gap-1">
+        {screen === "sign-up" && price && !demo && !invited && (
+          <p class="text-pretty text-sm text-muted" data-e2e="price-line">
+            {t.t(`AuthScreen.price`)}
+            {price.href && (
+              <>
+                {" "}
+                <NewTabLink href={price.href} class="pc-link inline-block">
+                  {t.t(`AuthScreen.seePricing`)}
+                </NewTabLink>
+              </>
+            )}
+          </p>
+        )}
+        <AuthForm
+          submitVariant={tryFirst ? "secondary" : "primary"}
+          mode={screen === "one-time-code" ? "sign-in" : screen}
+          step={screen === "one-time-code" ? "one-time-code" : "credentials"}
+          busy={busy}
+          error={error}
+          labels={{
+            login: t.t(LOGIN_LABELS[screen]),
+            signUp: t.t(`AuthScreen.createAccount`),
+            submitCode: t.t(`AuthScreen.continue`),
+            codeHint: t.t(`AuthScreen.codeHint`),
+          }}
+          names={FIELD_NAMES[screen]}
+          passkeyAutofill={passkeyAutofill}
+          defaultLogin={defaultLogin}
+          onLoginInput={(value) => (login.current = value)}
+          onSignIn={onSignIn}
+          onSignUp={onSignUp && ((credentials) => onSignUp(credentials, honeypot.value()))}
+          onOneTimeCode={onOneTimeCode}
+          beforeSubmit={screen === "sign-up" && (widget || terms)
+            ? <div class="flex flex-col gap-4">{widget}{terms}</div>
+            : null}
+          footer={screen === "sign-in"
+            ? (
+              <p class="text-center text-sm">
+                <Link
+                  href={withNext(SCREEN_PATHS.forgotPassword, next)}
+                  navigate={navigate}
+                  class="pc-link"
+                >
+                  {t.t(`AuthScreen.forgotPassword`)}
+                </Link>
+              </p>
+            )
+            : undefined}
+        />
+      </div>
       {
         // Beside the form, not in its footer: the footer's box would add a gap under the submit.
         // Sign-up and "Email me a code" send its value; a sign-in by password ignores it.
