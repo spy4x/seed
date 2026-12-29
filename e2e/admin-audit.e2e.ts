@@ -13,6 +13,7 @@ import { signUpWithCode } from "./fixtures/sign-up.ts"
 const appBase = "http://app.localhost"
 const adminBase = "http://admin.localhost"
 const headers = { origin: appBase, "sec-fetch-site": "same-origin" }
+const userAgent = `AuditBrowser/${"1234567890".repeat(10)}`
 const password = "Passw0rd!"
 const OPERATOR = 2
 
@@ -30,7 +31,7 @@ async function cleanup(request: APIRequestContext, email: string) {
 /** Creates `email`'s account over the API and signs that request out again. */
 async function signUp(request: APIRequestContext, email: string) {
   const response = await signUpWithCode(request, `${appBase}/api/auth/password/sign-up`, {
-    headers,
+    headers: { ...headers, "user-agent": userAgent },
     data: { email, password },
   })
   expect(response.ok(), await response.text()).toBe(true)
@@ -102,6 +103,23 @@ test.describe("the admin audit log", () => {
       await expect(rows).toHaveCount(1)
       await expect(rows.first()).toContainText("Signed up")
 
+      // The full address and browser fit in the visible cell without hovering or scrolling.
+      for (const width of [390, 1440]) {
+        await ops.setViewportSize({ width, height: 800 })
+        const cells = rows.first().getByRole("cell")
+        await expect(cells).toHaveCount(width === 390 ? 2 : 6)
+        const detail = cells.nth(width === 390 ? 1 : 4).locator("[data-e2e=admin-audit-detail]")
+        await expect(detail).toBeVisible()
+        await expect(detail).toContainText(targetEmail)
+        await expect(detail).toContainText(userAgent)
+        const fits = await detail.evaluate((box) =>
+          [...box.children].every((line) =>
+            line.scrollHeight <= line.clientHeight && line.scrollWidth <= line.clientWidth
+          )
+        )
+        expect(fits).toBe(true)
+      }
+
       // The timeline shows the same entry; the view is part of the address too.
       await ops.locator("[data-e2e=admin-audit-view]").getByRole("button", { name: "Timeline" })
         .click()
@@ -157,7 +175,7 @@ test.describe("the admin audit log", () => {
       await rows.first().getByRole("link", { name: targetEmail }).first().click()
       await expect(ops.locator("[data-e2e=admin-user-title]")).toContainText(targetEmail)
 
-      // On a phone the page itself never scrolls sideways; the table does.
+      // On a phone the page and the row fit without scrolling sideways.
       await ops.goBack()
       await expect(rows.first()).toBeVisible()
       await ops.setViewportSize({ width: 390, height: 800 })
