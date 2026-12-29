@@ -1,3 +1,4 @@
+import { RealtimeRequestError } from "@spy4x/realtime"
 import {
   type Collection,
   type CollectionDefinition,
@@ -101,7 +102,10 @@ export function aggregateCollection<P extends { groupId: string }, S extends Que
       }),
     applyEdit: o.applyEdit,
     dependencies: o.dependencies,
-    inScope: (entry, groupId) => entry.payload.groupId === groupId,
+    // A refused delete stays in the queue for resolution, but must no longer hide the row.
+    inScope: (entry, groupId) =>
+      entry.payload.groupId === groupId &&
+      !(entry.kind === "delete" && entry.status === "conflict"),
   })
 }
 
@@ -204,6 +208,16 @@ export function aggregateOps<
         version: input.version,
       })
       if (outcome.kind === "failed") throw outcome.error
+      if (outcome.kind === "conflict") {
+        if (outcome.reason === "version") {
+          throw new RealtimeRequestError("conflict", "Changed", { code: "VERSION_CONFLICT" })
+        }
+        if (outcome.reason === "gone") {
+          const code = `${o.label.toUpperCase()}_NOT_FOUND`
+          throw new RealtimeRequestError("not_found", "Not found", { code }, { reason: code })
+        }
+        throw new Error(`The server refused to delete the ${o.label}`)
+      }
       // A refused create can also be dropped. Only a pending create belongs in Undo.
       if (outcome.kind === "dropped" && entry?.kind === "create" && entry.status === "pending") {
         return entry.payload
