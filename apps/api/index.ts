@@ -447,9 +447,7 @@ mountFeatureRoutes(app, {
   commandBus,
   queryBus,
   cursorSecret: config.authCookieSecret,
-  expectedOrigin,
   notes: config.notes,
-  remindGuest: (userId, kind) => signIn.guests.remind(userId, kind),
 })
 mountTokenApi(app, {
   sql,
@@ -655,7 +653,10 @@ app.route(
 )
 app.route(
   "/testimonials",
-  createPublicTestimonialsRoute(() => db.feedback.publicTestimonials(), publicReadLimit),
+  createPublicTestimonialsRoute(() => db.feedback.publicTestimonials(), publicReadLimit, {
+    picture: (pictureId) => db.pictures.any(pictureId),
+    readFile: serverFiles.read,
+  }),
 )
 // The public website shows how many places each founding rate has left.
 app.route(

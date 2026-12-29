@@ -55,7 +55,6 @@ interface LargeRoute {
 const LARGE_ROUTES: LargeRoute[] = [
   { method: `GET`, path: `/groups/:groupId/changes`, time: `pageMs` },
   { method: `GET`, path: `/groups/:groupId/notes`, time: `pageMs` },
-  { method: `POST`, path: `/groups/:groupId/notes/move`, time: `pageMs` },
   { method: `GET`, path: `/groups/:groupId/imports/:importId`, time: `pageMs` },
   { method: `POST`, path: `/groups/:groupId/imports/:importId/check`, time: `pageMs` },
   { method: `GET`, path: `/groups/:groupId/export`, time: `fileMs` },

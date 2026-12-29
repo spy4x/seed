@@ -36,6 +36,7 @@ import type { LedgerUpload, UploadRefusal } from "@server/files/upload-ledger.ts
 import { UserProfileUpdatedEvent } from "../../cqrs/events.ts"
 import type { AppDbBase } from "../../services/db-base.ts"
 import type { OperationBuses } from "../operation-buses.ts"
+import { operationRequest } from "../../cqrs/actor.ts"
 
 /** The `users` rows and signed uploads the picture handlers write (`AppDbBase.pictures`). */
 export interface PictureStore {
@@ -300,8 +301,9 @@ export function createPictureOperations(
       kind: `command`,
       handle: async ({ actor, requestId, payload, idempotencyKey }) => {
         const input = parsePictureRequest(pictureUploadPayloadSchema, payload)
+        const request = operationRequest({ actor, requestId })
         return await dependencies.confirm(
-          new PictureConfirmCommand({ actor, ...input, request: { requestId }, idempotencyKey }),
+          new PictureConfirmCommand({ actor, ...input, request, idempotencyKey }),
         )
       },
     },
@@ -316,8 +318,9 @@ export function createPictureOperations(
       kind: `command`,
       handle: async ({ actor, requestId, payload, idempotencyKey }) => {
         expectNoPayload(payload)
+        const request = operationRequest({ actor, requestId })
         return await dependencies.remove(
-          new PictureRemoveCommand({ actor, request: { requestId }, idempotencyKey }),
+          new PictureRemoveCommand({ actor, request, idempotencyKey }),
         )
       },
     },

@@ -77,8 +77,10 @@ methods, sessions, groups and audit trail.
 
 From there the operator blocks or unblocks the person, or ends all their sessions. A block refuses
 every way in (password, Google, GitHub and API tokens), ends the person's sessions and closes their
-open pages. Each action is confirmed in a dialog, asks for no password, and writes an audit event
-naming the operator. Nobody acts on themselves, or on someone whose role is theirs or higher.
+open pages. For a person who lost their phone, "Turn off two-factor" removes their authenticator
+and ends their sessions. Each action is confirmed in a dialog, asks for no password, and writes an
+audit event naming the operator. Nobody acts on themselves, or on someone whose role is theirs or
+higher.
 
 The admin app runs on a host of its own, `ADMIN_DOMAIN`, so its session cookie belongs to that host
 alone. It signs in with a password and a code only, never Google or GitHub. The API answers the

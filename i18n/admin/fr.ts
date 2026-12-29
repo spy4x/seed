@@ -2788,6 +2788,8 @@ export default {
   "AdminUser.doneRoleAdmin": "{name} est maintenant administrateur.",
   "AdminUser.donePasswordReset":
     "Un e-mail de réinitialisation du mot de passe a été envoyé à {name}.",
+  "AdminUser.doneResetTotp":
+    "La double authentification de {name} est désactivée. Cette personne est déconnectée partout.",
   "AdminUser.doneDeleteGuest": "Compte invité {name} supprimé.",
   "AdminUser.doneUnlinkTelegram": "Le compte Telegram de {name} a été dissocié.",
   "AdminUser.doneRemovePicture": "La photo de profil de {name} a été retirée.",
@@ -2799,6 +2801,7 @@ export default {
   "AdminUser.endAllSessions": "Fermer toutes les sessions",
   "AdminUser.sendReset": "Envoyer un e-mail de réinitialisation",
   "AdminUser.noResetAddress": "Nécessite une connexion par mot de passe avec une adresse e-mail",
+  "AdminUser.resetTotp": "Désactiver la double authentification",
   "AdminUser.unlinkTelegram": "Dissocier Telegram",
   "AdminUser.removePicture": "Retirer la photo de profil",
   "AdminUser.deleteGuest": "Supprimer le compte invité",
@@ -2885,6 +2888,10 @@ export default {
     "Cette personne reçoit un e-mail qui lui explique comment réinitialiser son mot de passe via « Mot de passe oublié ? » : elle recevra alors un code par e-mail. Son mot de passe actuel reste valable d’ici là.",
   "AdminUser.sendLink": "Envoyer l’e-mail",
   "AdminUser.sending": "Envoi…",
+  "AdminUser.resetTotpTitle": "Désactiver la double authentification de {name} ?",
+  "AdminUser.resetTotpText":
+    "Vérifiez d’abord que la demande vient bien de cette personne. Elle est immédiatement déconnectée sur tous ses appareils et peut ensuite se connecter sans code. Si elle a une adresse e-mail vérifiée, nous y envoyons un avis. Elle peut réactiver la double authentification depuis son profil.",
+  "AdminUser.turningOff": "Désactivation…",
   "AdminUser.deleteGuestTitle": "Supprimer le compte invité {name} ?",
   "AdminUser.deleteGuestText":
     "Le compte et tout son contenu sont supprimés immédiatement, sans délai de grâce. Il ne peut pas être restauré : sans méthode de connexion, personne ne peut prouver à qui il appartenait.",
@@ -2934,6 +2941,12 @@ export default {
   "AdminUsers.lastSeen": "Dernière visite",
   "AdminUsers.never": "Jamais",
   "AdminUsers.created": "Création",
+  "AdminUsers.newestFirst": "Plus récentes d’abord",
+  "AdminUsers.oldestFirst": "Plus anciennes d’abord",
+  "AdminUsers.aToZ": "De A à Z",
+  "AdminUsers.zToA": "De Z à A",
+  "AdminUsers.viewerFirst": "Lecteurs d’abord",
+  "AdminUsers.adminFirst": "Administrateurs d’abord",
   "AdminUsers.guest": "Invité",
   "AdminUsers.you": "Vous",
   "AdminUsers.noName": "Sans nom",

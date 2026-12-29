@@ -71,7 +71,8 @@ aggregate to one module.
 page: another tab signs out and someone else signs in. So every call carries the id of the user the
 page was started for, and both adapters refuse a call whose session belongs to anyone else with
 `unauthorized`. An `unauthorized` answer over either module signs the page out, which is how a page
-with no socket learns its session ended. The outbox may send only when "the calls port is reachable
+with no socket learns its session ended. A refusal of a request sent before the current sign-in is
+ignored. The outbox may send only when "the calls port is reachable
 as this user" (`canSend`), never merely "the socket is open". The queue of one person can therefore
 not be sent as another over either transport.
 

@@ -157,7 +157,6 @@ async function fillFreePlan(notes: MemoryNoteRepository) {
   notes.writes = 0
 }
 
-/** REST, for the list and read routes: the only note routes the session API keeps (ADR 003). */
 /** The owner deletes the seeded note (version 2), leaving it at version 3, deleted. */
 async function seedDeleted(notes: MemoryNoteRepository) {
   await seedNote(notes)
@@ -165,6 +164,7 @@ async function seedDeleted(notes: MemoryNoteRepository) {
   notes.writes = 0
 }
 
+/** REST, for the list and read routes: the only note routes the session API keeps (ADR 003). */
 function rest(buses: ReturnType<typeof stack>["buses"], userId: number) {
   const app = new Hono<APIContext>()
   app.use("*", async (c, next) => {
