@@ -5,7 +5,7 @@ import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
 import { API_TOKEN_OFFLINE, ApiTokenNewScreen } from "@ui/tokens/api-token-new-screen.tsx"
 import { profilePath } from "@ui/shell/progressive.tsx"
 import { useAppText } from "@ui/shell/i18n.ts"
-import { siteOrigin } from "../state/demo.ts"
+import { demoMode, demoSignUpUrl, siteOrigin } from "../state/demo.ts"
 import { apiDocsHref } from "./api-docs-href.ts"
 import { apiTokensHttp, type ApiTokensStore, createApiTokensStore } from "../state/api-tokens.ts"
 import { groupsStore } from "../state/groups.ts"
@@ -58,6 +58,8 @@ export function ApiTokenNewView(
   if (isGuestSession()) {
     return (
       <GuestRefusalDialog
+        demo={demoMode.value}
+        signUpUrl={demoSignUpUrl.value}
         action="api-token"
         navigate={navigate}
         onClose={() => navigate(profilePath("api-tokens"), { replace: true })}

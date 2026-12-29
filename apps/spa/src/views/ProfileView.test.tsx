@@ -26,6 +26,7 @@ import appDe from "@i18n/app/de.ts"
 import { emailStore } from "../state/email.ts"
 import { profileStore } from "../state/profile.ts"
 import { onboardingStore } from "../state/onboarding.ts"
+import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { sessionState } from "../state/session.ts"
 import { toasts } from "../state/toasts.ts"
 import { ProfileView } from "./ProfileView.tsx"
@@ -214,6 +215,36 @@ async function confirmCode(routes: Record<string, () => Response>) {
 }
 
 describe("ProfileView", () => {
+  for (const section of ["account", "security"]) {
+    for (const url of [null, "", "https://app.example.com/sign-up"]) {
+      it(`shows demo guests the reset and only configured signup in ${section} (${url})`, async () => {
+        const session = sessionState.value
+        try {
+          demoMode.value = true
+          demoSignUpUrl.value = url
+          sessionState.value = {
+            ...session,
+            user: { ...session.user!, guestSince: new Date("2026-10-21T00:00:00Z") },
+          }
+          await open(`/profile/${section}`, ROUTED)
+          const page = root!.querySelector("[data-e2e=settings-section]")!
+          expect(page.querySelectorAll('a[href="/keep"]').length).toBe(0)
+          expect(page.textContent).toContain("every day")
+          expect(page.textContent).not.toContain("Keep your account")
+          expect(page.textContent?.includes("doesn't transfer")).toBe(Boolean(url))
+          const links = Array.from(page.querySelectorAll("a")).filter((a) =>
+            a.textContent === "Create your real account"
+          )
+          expect(links.map((a) => a.getAttribute("href"))).toEqual(url ? [url] : [])
+        } finally {
+          sessionState.value = session
+          demoMode.value = false
+          demoSignUpUrl.value = null
+        }
+      })
+    }
+  }
+
   it("opens the section its address names, alone, and shows no first-steps card", async () => {
     await open("/profile/security", <ProfileView section="security" />)
 
