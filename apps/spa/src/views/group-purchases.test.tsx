@@ -17,7 +17,9 @@ import {
   type GroupPurchase,
   PRO_PLAN_ID,
 } from "@domain/billing"
+import { GroupRole } from "@domain/groups"
 import { billingStore } from "../state/billing.ts"
+import { groupsStore } from "../state/groups.ts"
 import { toasts } from "../state/toasts.ts"
 import { billingAddress, GroupBillingView } from "./BillingViews.tsx"
 
@@ -99,6 +101,7 @@ afterAll(async () => {
 
 afterEach(async () => {
   await leave()
+  groupsStore.groups.value = []
   served = OWNER
   offline = false
   opening = null
@@ -152,15 +155,41 @@ describe(`the Billing tab`, () => {
     expect(root!.textContent).toContain(`Can't reach the server. Try again.`)
   })
 
-  it(`shows the UTC gift end date even when it is still the previous day locally`, async () => {
+  it(`shows the local cutoff on grant and returns to free on revocation without reopening`, async () => {
+    const group = {
+      id: GROUP,
+      name: `Home`,
+      role: GroupRole.OWNER,
+      authorizationRevision: `1`,
+      changeSequence: `1`,
+      updatedAt: `2026-10-02T00:00:00.000Z`,
+    }
+    groupsStore.groups.value = [group]
+    await visit(PAGE)
+    const state = () => root!.querySelector(`[data-e2e=billing-plan]`)?.getAttribute(`data-state`)
+    expect(state()).toBe(`free`)
+
     served = {
       ...OWNER,
       planId: PRO_PLAN_ID,
       gift: { planId: PRO_PLAN_ID, endsAt: new Date(`2027-01-01T00:01:00Z`) },
     }
-    await visit(PAGE)
+    await act(() => {
+      groupsStore.groups.value = [{ ...group, changeSequence: `2` }]
+    })
+    await settle()
+    expect(state()).toBe(`gift`)
+    expect(root!.querySelector(`[data-e2e=billing-gift]`)!.textContent).toContain(
+      `31 December 2026 at 16:01`,
+    )
 
-    expect(root!.querySelector(`[data-e2e=billing-gift]`)!.textContent).toContain(`1 January 2027`)
+    served = OWNER
+    await act(() => {
+      groupsStore.groups.value = [{ ...group, changeSequence: `3` }]
+    })
+    await settle()
+    expect(state()).toBe(`free`)
+    expect(root!.querySelector(`[data-e2e=billing-gift]`)).toBeNull()
   })
 })
 

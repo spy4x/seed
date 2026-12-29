@@ -278,13 +278,10 @@ describe("one person in the admin app, with the people actions", () => {
     expect(calls).toEqual([["open", "change-role"]])
   })
 
-  it(`names the user, labels the available role chips, marks the current role and sends the pick`, async () => {
+  it("marks the current role and sends the selected role only once while pending", async () => {
     const calls: unknown[][] = []
-    await mount(
-      <AdminUserScreen
-        {...userProps(calls, { operator: administrator, dialog: "change-role" })}
-      />,
-    )
+    const props = userProps(calls, { operator: administrator, dialog: "change-role" })
+    await mount(<AdminUserScreen {...props} />)
     expect(find(`[data-e2e=admin-action-dialog] h2`).textContent).toBe(`Change Ada Lovelace's role`)
     const radios = [...document.querySelectorAll<HTMLInputElement>("[name=role]")]
     // Drawn as choice chips: each radio hides inside a chip a thumb can hit.
@@ -308,18 +305,33 @@ describe("one person in the admin app, with the people actions", () => {
     expect(find<HTMLButtonElement>("[data-e2e=admin-action-submit]").disabled).toBe(false)
     await submit("[data-e2e=admin-action-submit]")
     expect(calls).toEqual([["action", "change-role", { role: UserRole.SUPERVISOR }]])
+
+    await mount(<AdminUserScreen {...props} pending />)
+    const button = find<HTMLButtonElement>("[data-e2e=admin-action-submit]")
+    await submit("[data-e2e=admin-action-submit]")
+    expect(calls).toHaveLength(1)
+    expect(button.textContent).toBe("Changing…")
+    expect(button.getAttribute("aria-busy")).toBe("true")
   })
 
-  it("offers a reset link to a person with a password address, naming where it goes", async () => {
+  it("names the reset address and refuses to send a second link while pending", async () => {
     const calls: unknown[][] = []
     await mount(<AdminUserScreen {...userProps(calls)} />)
     await click("[data-e2e=admin-password-reset-open]")
     expect(calls).toEqual([["open", "password-reset"]])
 
-    await mount(<AdminUserScreen {...userProps(calls, { dialog: "password-reset" })} />)
+    const props = userProps(calls, { dialog: "password-reset" })
+    await mount(<AdminUserScreen {...props} />)
     expect(find("[data-e2e=admin-action-dialog]").textContent).toContain("ada@example.com")
     await click("[data-e2e=admin-action-submit]")
-    expect(calls.at(-1)).toEqual(["action", "password-reset", undefined])
+    expect(calls).toEqual([["open", "password-reset"], ["action", "password-reset", undefined]])
+
+    await mount(<AdminUserScreen {...props} pending />)
+    const button = find<HTMLButtonElement>("[data-e2e=admin-action-submit]")
+    await act(() => button.click())
+    expect(calls).toHaveLength(2)
+    expect(button.textContent).toBe("Sending…")
+    expect(button.getAttribute("aria-busy")).toBe("true")
   })
 
   it("offers to remove a profile picture only when there is one, and sends the removal", async () => {

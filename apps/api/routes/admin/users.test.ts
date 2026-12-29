@@ -128,6 +128,8 @@ const PICTURE = "0190a000-0000-7000-8000-0000000000a1"
 /** A WebP's first bytes, as the store would answer them. */
 const PICTURE_BYTES = new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80])
 
+const resetTotp = { method: "POST", path: "/admin/users/42/totp/reset" }
+
 /** Every people-action path, and the profile picture's. */
 const ROUTES = [
   { method: "POST", path: "/admin/users/42/sessions/9/end" },
@@ -137,6 +139,7 @@ const ROUTES = [
   { method: "GET", path: "/admin/users/42/data-exports" },
   { method: "POST", path: "/admin/users/42/picture/remove" },
   { method: "GET", path: `/admin/users/pictures/${PICTURE}` },
+  resetTotp,
 ]
 
 function send(
@@ -288,6 +291,17 @@ describe("the people actions of the operator area", () => {
       const missing = await send(app, { method: "GET", path: `/admin/users/pictures/${id}` })
       expect([id, missing.status]).toEqual([id, 404])
     }
+  })
+
+  it("explains a missing authenticator without closing sockets", async () => {
+    const { app, emitted } = buildApp(administrator(), { outcome: AdminActOutcome.Unchanged })
+    const response = await send(app, resetTotp)
+    expect(response.status).toBe(409)
+    expect(await apiError(response)).toMatchObject({
+      code: `conflict`,
+      message: "This user has no confirmed authenticator",
+    })
+    expect(emitted).toEqual([])
   })
 
   it("sends a reset link through the service and closes no socket", async () => {

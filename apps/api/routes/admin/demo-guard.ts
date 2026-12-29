@@ -20,7 +20,7 @@ export const DEMO_REFUSED = `Not available in the public demo`
  *   gift of a plan, which calls no provider, is refused with the rest of the billing area;
  * - the newsletter's remove and resend drop or mail real subscribers;
  * - a job retried, run now or cancelled can send mail;
- * - a password-reset mail reaches a real visitor's inbox, and a new operator makes the worker wipe
+ * - a password or authenticator reset mails a real visitor, and a new operator makes the worker wipe
  *   the demo. A view would let a visitor read another person's account;
  * - an operator token would let an agent into the operator area from anywhere;
  * - feedback marked done or new is every visitor's shared list: one visitor would empty it for the
@@ -34,7 +34,7 @@ const REFUSED_PATHS: readonly RegExp[] = [
   /^\/billing(\/|$)/,
   /^\/newsletter\/subscribers\/(remove|resend)$/,
   /^\/jobs(\/|$)/,
-  /^\/users\/[^/]+\/(role|password-reset|view-as)$/,
+  /^\/users\/[^/]+\/(role|password-reset|totp\/reset|view-as)$/,
   /^\/operator-tokens(\/|$)/,
 ]
 

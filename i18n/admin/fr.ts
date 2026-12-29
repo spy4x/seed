@@ -1116,6 +1116,8 @@ export default {
   "AdminBlogEditor.unknownCount": "inconnu",
   "AdminBlogEditor.deliveryCounts": "Envoyés {sent} · Ignorés {skipped} · Échecs {failed}",
   "AdminBlogEditor.lastAttemptFailed": "Échecs lors de la dernière tentative {failures}",
+  "AdminBlogEditor.newsletterSkipped":
+    "L’envoi de la newsletter a été ignoré. Le service de messagerie ou la liste choisie était indisponible.",
   "AdminBlogEditor.emailQueued": {
     "one": "E-mail mis en file d’attente le {date} pour {count} abonné.",
     "many": "E-mail mis en file d’attente le {date} pour {count} abonnés.",
@@ -2136,6 +2138,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used} sur {max}",
   "AdminGroup.deletedAccount": "Un compte supprimé",
+  "AdminGroup.openUploader": "Voir le compte de la personne qui a ajouté le fichier",
   "AdminGroup.fileInNote": "{uploader} · {date} · dans « {title} »",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · dans « {title} » (dans la corbeille)",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · dans une note sans titre",

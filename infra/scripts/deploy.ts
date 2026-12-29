@@ -477,6 +477,8 @@ export function planDeploy(
     "--exclude=.env*",
     "--exclude=*.env",
     `--exclude=/${envFilePath.replace(/^\.\//, "")}`,
+    // Keep the directory for the separate env copy, but skip backups whatever their names.
+    `--exclude=/infra/envs/**`,
     // The private key is made on the server and stays there, whatever this machine holds.
     `--exclude=/${VAPID_PATH}`,
     `--include-from=${root}infra/deploy/include.txt`,

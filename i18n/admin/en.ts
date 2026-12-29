@@ -1044,6 +1044,8 @@ export default {
   "AdminBlogEditor.unknownCount": "unknown",
   "AdminBlogEditor.deliveryCounts": "Sent {sent} · Skipped {skipped} · Failed {failed}",
   "AdminBlogEditor.lastAttemptFailed": "Failed on last attempt {failures}",
+  "AdminBlogEditor.newsletterSkipped":
+    "Newsletter skipped. Email or the selected list was unavailable.",
   "AdminBlogEditor.emailQueued": {
     "one": "Email queued on {date} for {count} subscriber.",
     "other": "Email queued on {date} for {count} subscribers.",
@@ -1986,6 +1988,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used} of {max}",
   "AdminGroup.deletedAccount": "A deleted account",
+  "AdminGroup.openUploader": "Open uploader",
   "AdminGroup.fileInNote": "{uploader} · {date} · in “{title}”",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · in “{title}” (in trash)",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · in an untitled note",

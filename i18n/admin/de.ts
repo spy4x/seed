@@ -1084,6 +1084,8 @@ export default {
   "AdminBlogEditor.deliveryCounts":
     "Gesendet {sent} · Übersprungen {skipped} · Fehlgeschlagen {failed}",
   "AdminBlogEditor.lastAttemptFailed": "Beim letzten Versuch fehlgeschlagen {failures}",
+  "AdminBlogEditor.newsletterSkipped":
+    "Newsletter übersprungen. Der E-Mail-Versand oder die ausgewählte Liste war nicht verfügbar.",
   "AdminBlogEditor.emailQueued": {
     "one": "E-Mail am {date} für {count} Abonnenten in die Warteschlange gestellt.",
     "other": "E-Mail am {date} für {count} Abonnenten in die Warteschlange gestellt.",
@@ -2067,6 +2069,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used} von {max}",
   "AdminGroup.deletedAccount": "Ein gelöschtes Konto",
+  "AdminGroup.openUploader": "Konto der hochladenden Person öffnen",
   "AdminGroup.fileInNote": "{uploader} · {date} · in „{title}“",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · in „{title}“ (im Papierkorb)",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · in einer Notiz ohne Titel",

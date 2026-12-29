@@ -53,11 +53,30 @@ import {
   workspaceOf,
 } from "./demo.ts"
 import { waitUntilBlockedBy } from "./wait-until-blocked.ts"
+import { wipeDatabase } from "../../apps/worker/demo/wipe.ts"
 
 /** The public demo's history, audit order, billing and notes switch (docs/demo.md), against a real Postgres. */
 
 const withDemo = populatedOnce((sql) => seedDemo(sql, OPTIONS))
 const withDevelopment = populatedOnce((sql) => seedDemo(sql, DEV_OPTIONS))
+
+Deno.test("the demo seed gives each successful payment a receipt until the wipe", async () => {
+  await withDemo(async (sql) => {
+    const receipts = await sql`
+      SELECT i.invoice_id FROM billing_events e
+      JOIN billing_invoices i ON i.event_id = e.id AND i.occurred_at = e.received_at
+      JOIN subscriptions s ON s.provider_subscription_id = i.subscription_id
+        AND s.provider_customer_id = i.customer_id
+      WHERE e.event_type = 4 AND i.amount > 0
+    `
+    expect(receipts.length).toBeGreaterThan(0)
+    expect(await sql`SELECT 1 FROM billing_events WHERE event_type = 4`).toHaveLength(
+      receipts.length,
+    )
+    await wipeDatabase(sql)
+    expect(await sql`SELECT 1 FROM billing_invoices`).toHaveLength(0)
+  })
+})
 
 Deno.test("the demo seed's history fills the admin panel's screens", async (t) => {
   await withDemo(async (sql) => {

@@ -1123,6 +1123,8 @@ export default {
   "AdminBlogEditor.unknownCount": "нет данных",
   "AdminBlogEditor.deliveryCounts": "Отправлено {sent} · Пропущено {skipped} · Ошибок {failed}",
   "AdminBlogEditor.lastAttemptFailed": "Ошибок при последней попытке {failures}",
+  "AdminBlogEditor.newsletterSkipped":
+    "Рассылка пропущена. Отправка почты или выбранный список были недоступны.",
   "AdminBlogEditor.emailQueued": {
     "one": "Письмо поставлено в очередь {date} для {count} подписчика.",
     "few": "Письмо поставлено в очередь {date} для {count} подписчиков.",
@@ -2159,6 +2161,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used} из {max}",
   "AdminGroup.deletedAccount": "Удалённый аккаунт",
+  "AdminGroup.openUploader": "Открыть профиль загрузившего файл",
   "AdminGroup.fileInNote": "{uploader} · {date} · в заметке «{title}»",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · в заметке «{title}» (в корзине)",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · в заметке без названия",

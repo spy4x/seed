@@ -979,6 +979,7 @@ export default {
   "AdminBlogEditor.unknownCount": "未知",
   "AdminBlogEditor.deliveryCounts": "已发送 {sent} · 已跳过 {skipped} · 失败 {failed}",
   "AdminBlogEditor.lastAttemptFailed": "上次尝试失败数 {failures}",
+  "AdminBlogEditor.newsletterSkipped": "已跳过简报发送。邮件服务或所选列表不可用。",
   "AdminBlogEditor.emailQueued": {
     "other": "已于{date}将发给 {count} 位订阅者的邮件加入发送队列。",
   },
@@ -1845,6 +1846,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used}/{max}",
   "AdminGroup.deletedAccount": "已删除的账号",
+  "AdminGroup.openUploader": "查看上传者",
   "AdminGroup.fileInNote": "{uploader} · {date} · 位于“{title}”",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · 位于“{title}”（在回收站中）",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · 位于一条无标题笔记",
