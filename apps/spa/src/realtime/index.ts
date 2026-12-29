@@ -13,7 +13,7 @@ import {
 } from "@spy4x/realtime"
 import { type AvailableCallPort, createSocketCallPort } from "@spy4x/realtime/calls"
 import { watchPageResume } from "@spy4x/realtime/page-lifecycle"
-import { browserStorage } from "@spy4x/platform/browser/storage"
+import { browserStorage, memoryStorage } from "@spy4x/platform/browser/storage"
 import { SOCKET_USER_PROTOCOL, userChangeGroupId } from "@domain/identity"
 import { apiFetch } from "../state/api.ts"
 import { asUser } from "../state/realtime-call.ts"
@@ -137,6 +137,7 @@ const checkForNewVersion = updateCheck()
 
 interface Connection {
   userId: number
+  operatorId?: number
   transport: ClientTransport
   /** The calls the open socket carries. */
   calls: AvailableCallPort
@@ -179,30 +180,27 @@ function socketFactoryFor(userId: number): SocketFactory {
   return (url) => adaptWebSocket(new WebSocket(url, [`${SOCKET_USER_PROTOCOL}${userId}`]))
 }
 
-function cursorsFor(userId: number): PersistentCursorStore {
-  // One namespace per user, so a second person on this browser never inherits a cursor.
-  return new PersistentCursorStore({
-    storage: browserStorage(),
-    namespace: `realtime:user:${userId}`,
-    clock: createSystemClock(),
-  })
-}
-
 /**
  * Opens the socket for a signed-in user and keeps it open. `pull` is the REST read that brings the
  * page up to date: the transport calls it for every group this browser holds a cursor for after
  * the first handshake outcome and after every reconnect, and for every hint that is news.
  * `onOpenChange` hears whether the socket is open, every time its status changes.
- * Calling it again for the same user does nothing.
+ * Calling it again for the same user and operator does nothing.
  */
 export function connectRealtime(
   userId: number,
   pull: (gap?: GapReport) => void | Promise<void>,
   onOpenChange?: (open: boolean) => void,
 ) {
-  if (current?.userId === userId) return
+  const operatorId = sessionState.value.viewAs?.operatorId
+  if (current?.userId === userId && current.operatorId === operatorId) return
   disconnectRealtime()
-  const cursors = cursorsFor(userId)
+  // Support can resume across socket retries, but leaves no group history on the device.
+  const cursors = new PersistentCursorStore({
+    storage: operatorId === undefined ? browserStorage() : memoryStorage(),
+    namespace: `realtime:user:${userId}`,
+    clock: createSystemClock(),
+  })
   // The socket receives hints only once the server has adopted it, so a change made after the
   // start-up read and before that moment reaches this page by no hint. The transport covers that
   // gap: after the first handshake outcome it pulls the groups this browser holds cursors for. The
@@ -302,6 +300,7 @@ export function connectRealtime(
   }
   current = {
     userId,
+    operatorId,
     transport,
     calls: createSocketCallPort(transport),
     firstOpen,

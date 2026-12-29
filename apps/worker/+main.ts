@@ -234,20 +234,20 @@ const push = await readWebPushService(
 // sockets, turns it into a hint for the group's members. The same table holds jobs: a row that
 // belongs to no group and runs when its time has come.
 const outboxLane = (kinds: OutboxKindFilter) =>
-  createOutboxProcessor(
+  createOutboxProcessor({
     sql,
-    {
+    mail: {
       store: createPostgresAuthStore(sql),
       sender: createMailSender(mailSetup, sql),
       // The API's own rule (apps/api/services/config.ts): plain HTTP only in development.
       brand: { webAppUrl: `http${processEnv.get("ENV") === "dev" ? "" : "s"}://${domain}` },
       log: (line) => log.error(line),
     },
-    billingSetup.provider,
-    subscribersSetup,
-    billingSetup.graceDays,
-    billingSetup.trialRequiresCard,
-    demo
+    provider: billingSetup.provider,
+    subscribers: subscribersSetup,
+    graceDays: billingSetup.graceDays,
+    trialRequiresCard: billingSetup.trialRequiresCard,
+    sampleData: demo
       ? (userId) =>
         seedWorkspace(
           sql,
@@ -258,25 +258,23 @@ const outboxLane = (kinds: OutboxKindFilter) =>
           notes,
         )
       : null,
-    undefined,
     files,
     telegram,
     imageScratch,
     indexNow,
     crosspost,
-    undefined,
     shareResults,
     autoPost,
     catalogPages,
     // The API reads the same switch: with the notes off, no import job creates a note, and a data
     // export holds no notes.
-    readNotesSetup(processEnv),
+    notes: readNotesSetup(processEnv),
     push,
-    kinds,
+    lane: kinds,
     log,
     videoSenders,
-    billingSetup.referrals,
-  )
+    referrals: billingSetup.referrals,
+  })
 
 // Each lane runs one row at a time, so image processing (about ten seconds a photo), bulk work (a
 // newsletter send, a data export) and web pushes get a lane each, beside every other job and group

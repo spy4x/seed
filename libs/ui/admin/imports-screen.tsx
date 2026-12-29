@@ -76,13 +76,15 @@ export interface AdminImportsScreenProps {
   navigate?: Navigate
 }
 
-/** An import's status as a badge. */
-function StatusBadge({ status }: { status: ImportStatus }): JSX.Element {
+/** An import's status as a badge; one the plan refused says so, though it is `READY` again. */
+function StatusBadge({ row: { status, refusedLimit } }: { row: AdminImportRow }): JSX.Element {
   const t = useAdminText()
   const view = STATUSES[status] ?? STATUSES[ImportStatus.READING]
   return (
     <span data-e2e="admin-import-status" data-status={ImportStatus[status]?.toLowerCase()}>
-      <Badge text={t.t(view.key)} tone={view.color} variant={view.type} />
+      {refusedLimit === null
+        ? <Badge text={t.t(view.key)} tone={view.color} variant={view.type} />
+        : <Badge text={t.t(`AdminImports.refused`)} tone="warning" variant="outline" />}
     </span>
   )
 }
@@ -168,8 +170,16 @@ function columns(
               />
             </span>
           )}
+          {row.refusedLimit && (
+            <span class="text-sm text-muted wrap-anywhere" data-e2e="admin-import-refused">
+              <Rich
+                parts={t.parts(`AdminImports.refusedLimit`, { reason: row.refusedLimit })}
+                tags={{ reason: (text) => <bdi>{text}</bdi> }}
+              />
+            </span>
+          )}
           <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted sm:hidden">
-            <StatusBadge status={row.status} />
+            <StatusBadge row={row} />
             <Counts row={row} />
             <When at={row.createdAt} />
           </span>
@@ -179,7 +189,7 @@ function columns(
     {
       id: `status`,
       header: t.t(`AdminImports.status`),
-      render: (row) => <StatusBadge status={row.status} />,
+      render: (row) => <StatusBadge row={row} />,
     },
     { id: `rows`, header: t.t(`AdminImports.rows`), render: (row) => <Counts row={row} /> },
     { id: `timing`, header: t.t(`AdminImports.timing`), render: (row) => <Timing row={row} /> },

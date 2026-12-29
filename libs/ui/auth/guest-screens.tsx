@@ -148,44 +148,50 @@ export interface TryLegalLinks {
   privacy: string
 }
 
-/** The line under "Try it now", with the legal pages as links when the website is known. */
-function TryTermsLine({ legal }: { legal: TryLegalLinks | null }): JSX.Element {
+/** A link to the website from sign-up: a new tab keeps what is typed, and its name says so. */
+export function NewTabLink(
+  { href, class: className, children }: { href: string; class: string; children: string },
+): JSX.Element {
   const t = useAppText()
-  if (!legal) {
-    return (
-      <p class="text-xs text-muted">
-        <Rich parts={t.parts(`GuestScreens.terms`)} tags={{ terms: plain, privacy: plain }} />
-      </p>
-    )
-  }
-  const link = (href: string) => (text: string) => (
-    <a href={href} class="underline hover:text-foreground">{text}</a>
-  )
   return (
-    <p class="text-xs text-muted" data-e2e="try-terms">
-      {legal.terms === null
-        ? (
-          <Rich
-            parts={t.parts(`GuestScreens.privacyOnly`)}
-            tags={{ privacy: link(legal.privacy) }}
-          />
-        )
-        : (
-          <Rich
-            parts={t.parts(`GuestScreens.terms`)}
-            tags={{ terms: link(legal.terms), privacy: link(legal.privacy) }}
-          />
-        )}
+    <a href={href} target="_blank" rel="noopener noreferrer" class={className}>
+      {children}
+      <span class="sr-only">{t.t(`ApiDocsLink.newTab`)}</span>
+    </a>
+  )
+}
+
+/**
+ * What a person agrees to on sign-up, with the legal pages as links when the website is known.
+ * `guest` words it for both choices, trying the app and creating an account, so it shows once.
+ */
+export function TermsLine(
+  { legal, guest = false }: { legal: TryLegalLinks | null; guest?: boolean },
+): JSX.Element {
+  const t = useAppText()
+  const link = (href: string | null | undefined) => (text: string) =>
+    href
+      ? <NewTabLink href={href} class="underline hover:text-foreground">{text}</NewTabLink>
+      : text
+  const key = legal?.terms === null
+    ? `GuestScreens.privacyOnly`
+    : guest
+    ? `GuestScreens.termsForBoth`
+    : `GuestScreens.terms`
+  return (
+    <p class="text-pretty text-xs leading-5 text-muted" data-e2e="terms-line">
+      <Rich
+        parts={t.parts(key)}
+        tags={{ terms: link(legal?.terms), privacy: link(legal?.privacy) }}
+      />
     </p>
   )
 }
 
-/** A tag's text with nothing around it. */
-const plain = (text: string) => text
-
 /** The "Try it now" block at the top of the sign-up card: the page's one accent button. */
 export function TryItNow(
-  { navigate, next = null, legal = null }: {
+  { demo = false, navigate, next = null, legal = null }: {
+    demo?: boolean
     navigate?: Navigate
     next?: string | null
     legal?: TryLegalLinks | null
@@ -197,8 +203,10 @@ export function TryItNow(
       <Button href={withNext(GUEST_PATHS.try, next)} navigate={navigate} class="w-full">
         {t.t(`GuestScreens.tryNow`)}
       </Button>
-      <p class="text-sm text-muted">{t.t(`GuestScreens.tryLine`)}</p>
-      <TryTermsLine legal={legal} />
+      <p class="text-sm text-muted">
+        {t.t(demo ? `GuestScreens.dailyWipe` : `GuestScreens.tryLine`)}
+      </p>
+      <TermsLine legal={legal} guest />
     </div>
   )
 }
@@ -347,10 +355,12 @@ export function GuestBanner(
 
 /**
  * Asked before a guest signs out: a guest account has no sign-in method, so signing out
- * loses it. "Keep your account" is the primary way out; "Sign out anyway" does what was asked.
+ * loses it. On the demo, a real account starts fresh.
  */
 export function GuestSignOutDialog(
-  { onKeep, onSignOut, onCancel }: {
+  { demo = false, signUpUrl, onKeep, onSignOut, onCancel }: {
+    demo?: boolean
+    signUpUrl?: string | null
     onKeep: () => void
     onSignOut: () => void
     onCancel: () => void
@@ -378,13 +388,21 @@ export function GuestSignOutDialog(
           >
             {t.t(`GuestScreens.signOutAnyway`)}
           </Button>
-          <Button type="button" onClick={onKeep} data-e2e="guest-sign-out-keep">
-            {t.t(`GuestScreens.keep`)}
-          </Button>
+          {demo
+            ? signUpUrl && <Button href={signUpUrl}>{t.t(`GuestScreens.createRealAccount`)}</Button>
+            : (
+              <Button type="button" onClick={onKeep} data-e2e="guest-sign-out-keep">
+                {t.t(`GuestScreens.keep`)}
+              </Button>
+            )}
         </>
       }
     >
-      <p id="guest-sign-out-text">{t.t(`GuestScreens.signOutText`)}</p>
+      <p id="guest-sign-out-text">
+        {t.t(`GuestScreens.signOutText`)}
+        {demo && ` ${t.t(`GuestScreens.dailyWipe`)}`}
+        {demo && signUpUrl && ` ${t.t(`GuestScreens.noTransfer`)}`}
+      </p>
     </Modal>
   )
 }

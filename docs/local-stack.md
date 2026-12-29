@@ -102,10 +102,15 @@ ENV=dev DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=<user> DB_PASS=<password> DB_NAME
 ```
 
 `SEED_PASSWORD` is the administrator's password. For the product itself, sign up with your own
-address. Run again, the seed only puts the administrator's role and proven address right. When it
+address. Running the seed again restores the administrator's role and proven address. When it
 cannot create an account, it says so and exits with 1.
 
-The public demo runs the same seed every night, without the administrator ([demo](demo.md)).
+`db:seed` requires `ENV=dev` even with `DEMO_MODE=true`. The [public demo](demo.md) worker
+creates a new population every night. Development always uses the same population.
+
+If the first fake person's address already exists, `db:seed` skips the entire population, even
+when an older seed left it incomplete. To rebuild it, save anything you need first.
+[Run `db:reset`](#reset-the-database) only if you can lose **all data in the development database**.
 
 ## Reset the database
 

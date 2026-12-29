@@ -13,6 +13,7 @@ import {
 import type { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { AdminActionKind, AdminActOutcome, type AdminService } from "@api/services/admin.ts"
 import type { APIContext } from "../../_types.ts"
+import { OpenUploads } from "../../middlewares/open-uploads.ts"
 import { buildAuthData } from "../../_testing/fake-auth.ts"
 import {
   API_URL,
@@ -107,6 +108,7 @@ function buildApp(
   }
   const context = {
     limit: passThrough,
+    uploads: new OpenUploads(),
     emit: (event: UserSignedOutEvent) => emitted.push(event),
     now: () => new Date(stats.generatedAt),
     catalog: { on: true, settings: CATALOG_DEFAULT_SETTINGS },

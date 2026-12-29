@@ -6,6 +6,42 @@ rule_files:
 evaluation_interval: 1h
 
 tests:
+  - interval: 1h
+    input_series:
+      - series: 'up{project="east",job="vector",instance="vector:9598"}'
+        values: '_ 0 1'
+      - series: 'up{project="west",job="vector"}'
+        values: '_ 0 1'
+      - series: 'up{project="healthy",job="vector"}'
+        values: '_ 1 1'
+      - series: 'up{job="vector"}'
+        values: '_ 0 0'
+      - series: 'up{project="",job="vector",instance="other"}'
+        values: '_ 0 0'
+      - series: 'up{project="healthy",job="postgres"}'
+        values: '_ 0 0'
+    alert_rule_test:
+      - eval_time: 0h
+        groupname: monitoring
+        alertname: VectorDown
+        exp_alerts: []
+      - eval_time: 1h
+        groupname: monitoring
+        alertname: VectorDown
+        exp_alerts:
+          - exp_labels: { project: east, severity: critical }
+            exp_annotations:
+              summary: 'east: vmagent cannot scrape Vector'
+              description: 'Check the Vector container and connectivity from vmagent to vector:9598.'
+          - exp_labels: { project: west, severity: critical }
+            exp_annotations:
+              summary: 'west: vmagent cannot scrape Vector'
+              description: 'Check the Vector container and connectivity from vmagent to vector:9598.'
+      - eval_time: 2h
+        groupname: monitoring
+        alertname: VectorDown
+        exp_alerts: []
+
   # A stopped worker leaves due jobs behind. The exporter still reports their age.
   - interval: 1h
     input_series:

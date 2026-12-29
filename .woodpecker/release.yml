@@ -1,4 +1,4 @@
-# Publishes the template's images to Docker Hub when a v<digit>* tag is pushed. A product copied
+# Publishes images to Docker Hub and downloads to GitHub for a v<digit>* tag. A product copied
 # from the template changes `IMAGE_PREFIX` below and the secrets in Woodpecker, nothing else.
 #
 # The images, each named `$IMAGE_PREFIX-<name>`:
@@ -93,6 +93,13 @@ steps:
             exit 1
           fi
           echo "$${CI_COMMIT_TAG} ($${CI_COMMIT_SHA}) is on main."
+          if [ "$${CI_REPO:?}" = spy4x/seed ]; then
+            timeout 120 apk add --no-cache bash curl jq
+            bash infra/scripts/seed-hourly.sh --release || {
+              echo "Check the annotated tag and both hourly runs in docs/releases.md before retrying." >&2
+              exit 1
+            }
+          fi
 
   changelog:
     # Writes apps/mpa/changelog.json from the history of the tagged commit, for the website's
@@ -342,3 +349,58 @@ steps:
       DOCKERHUB_TOKEN:
         from_secret: DOCKERHUB_TOKEN
     commands: *publish_commands
+
+  render-assets:
+    image: alpine/git:2.52.0@sha256:4a0e72d49596a1f5d3701aeedafdadc5c0da4062be4657c7bdc4017387f591cc
+    depends_on:
+      - publish-base
+      - publish-db
+      - publish-api
+      - publish-api-node
+      - publish-api-bun
+      - publish-spa
+      - publish-admin
+      - publish-mpa
+      - publish-mpa-node
+      - publish-mpa-bun
+    environment: *image_env
+    commands:
+      - |
+          set -eu
+          case "$$CI_COMMIT_TAG" in *[!a-zA-Z0-9_.-]*|'') exit 1 ;; esac
+          case "$$IMAGE_PREFIX" in *[!a-z0-9_./-]*|'') exit 1 ;; esac
+          mkdir release-assets
+          sed -e 's|$${IMAGE_PREFIX:?Set IMAGE_PREFIX}|'"$$IMAGE_PREFIX"'|g' \
+              -e 's|$${TAG:?Set TAG}|'"$$CI_COMMIT_TAG"'|g' \
+              infra/compose/compose.images.yml > release-assets/compose.images.yml
+          sed -e "s|^IMAGE_PREFIX=.*|IMAGE_PREFIX=$$IMAGE_PREFIX|" \
+              -e "s|^TAG=.*|TAG=$$CI_COMMIT_TAG|" \
+              infra/envs/images.env.example > release-assets/images.env.example
+
+  github-release:
+    image: ghcr.io/supportpal/github-gh-cli:2.106.1@sha256:73aa2c7db55f4344c6f6d80a4a190e6d6f8525ffcdbed99e440b8f5216d3501a
+    depends_on: [render-assets]
+    environment:
+      GH_TOKEN:
+        from_secret: github_release_token
+    commands:
+      - |
+          set -eu
+          files="$$PWD/release-assets"
+          # Keep gh outside the checkout and accept only the two regular files.
+          cd /tmp
+          test ! -L "$$files"
+          set -- "$$files/compose.images.yml" "$$files/images.env.example"
+          for file do
+            test ! -L "$$file"
+            test -f "$$file"
+            test -s "$$file"
+          done
+          tag="$$CI_COMMIT_TAG"
+          if ! gh release view "$$tag" --repo "$$CI_REPO" >/dev/null; then
+            gh release create "$$tag" --repo "$$CI_REPO" --verify-tag --draft --notes "$$tag"
+          fi
+          gh release upload "$$tag" --repo "$$CI_REPO" --clobber "$$@"
+          set --
+          case "$$tag" in *-*) set -- --prerelease --latest=false ;; esac
+          gh release edit "$$tag" --repo "$$CI_REPO" --draft=false "$$@"

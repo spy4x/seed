@@ -14,27 +14,35 @@ import {
   postFigures,
   readFigureFolder,
   resolveBody,
-} from "./post-figures.tsx"
+} from "@ui/blog/post-figures.tsx"
 import { figureCatalog, siteTranslator } from "./languages.ts"
 import {
   fallback as costFallback,
   monthlyCost,
   PRO_MAX_MEMBERS,
   PRO_PRICE,
-} from "./islands/post/CostCalculator.tsx"
+} from "@ui/blog/islands/CostCalculator.tsx"
 import HostingCost, {
   fallback as hostingFallback,
   managedMonthly,
   savings,
   seedMonthly,
   toEuro,
-} from "./islands/post/HostingCost.tsx"
+} from "@ui/blog/islands/HostingCost.tsx"
 import OfflineSyncDemo, {
   MAX_NOTES,
   reconnect,
   START,
   writeNote,
-} from "./islands/post/OfflineSyncDemo.tsx"
+} from "@ui/blog/islands/OfflineSyncDemo.tsx"
+
+const runtimeImport = /^\s*import\b(?!\s+type\s+(?!from\b))[^"'`;]*["']arktype["']/m
+
+async function checkIsland(file: URL) {
+  if (runtimeImport.test(await Deno.readTextFile(file))) {
+    throw new Error(`${file.pathname} imports arktype at runtime, use import type or plain props.`)
+  }
+}
 
 describe(`the figure folder`, () => {
   it(`finds a new file by its name, with no list to edit, and skips files that are no tag`, async () => {
@@ -50,13 +58,31 @@ describe(`the figure folder`, () => {
   })
 
   it(`keeps arktype out of every island, which the browser loads with all its exports`, async () => {
-    for await (const entry of Deno.readDir(new URL(`./islands/post/`, import.meta.url))) {
+    for await (
+      const entry of Deno.readDir(new URL(`../../libs/ui/blog/islands/`, import.meta.url))
+    ) {
       if (!entry.name.endsWith(`.tsx`)) continue
-      const source = await Deno.readTextFile(
-        new URL(`./islands/post/${entry.name}`, import.meta.url),
-      )
-      expect(source).not.toMatch(/^import (?!type )[^\n]*from "arktype"/m)
+      await checkIsland(new URL(`../../libs/ui/blog/islands/${entry.name}`, import.meta.url))
     }
+  })
+
+  it(`recognizes runtime arktype imports across lines and allows type imports`, () => {
+    const cases = [
+      [`import { type } from "arktype"`, true],
+      [`import type from "arktype"`, true],
+      [`import {\n  type,\n} from "arktype"`, true],
+      [`import type { Type } from "arktype"`, false],
+      [`import { h } from "preact"\nimport type { Type } from "arktype"`, false],
+      [`export const props = {}`, false],
+    ] as const
+    for (const [source, forbidden] of cases) {
+      expect(runtimeImport.test(source), source).toBe(forbidden)
+    }
+  })
+
+  it(`propagates a missing island file instead of passing the import check`, async () => {
+    await expect(checkIsland(new URL(`../../libs/ui/blog/islands/Missing.tsx`, import.meta.url)))
+      .rejects.toThrow(Deno.errors.NotFound)
   })
 
   it(`compiles a file's props definition, so its tags are checked`, () => {
@@ -69,8 +95,29 @@ describe(`the figure folder`, () => {
     expect(check({ value: 400 })).toBeInstanceOf(type.errors)
   })
 
-  it(`holds every file of islands/post`, async () => {
+  it(`holds every file of the shared islands folder`, async () => {
     expect([...(await postFigures()).keys()]).toContain(`CostCalculator`)
+  })
+
+  it(`rejects an unknown prop on every registered figure`, async () => {
+    for (const [tag, { props }] of await postFigures()) {
+      const result = props({ unexpected: true })
+      const rejected = result instanceof type.errors &&
+        result.some((e) => e.path[0] === `unexpected`)
+      expect(rejected, `${tag}.tsx must reject extra props with "+": "reject"`).toBe(true)
+    }
+  })
+})
+
+it(`islandProps keeps ordinary props but replaces a supplied figure with the page frame`, async () => {
+  const figure = (await postFigures()).get(`CostCalculator`)!
+  const messages = {}
+  const props = { members: 4, figure: { id: `wrong` } }
+  const part = { kind: `figure`, tag: `CostCalculator`, id: `cost`, figure, props } as const
+
+  expect(islandProps(part, `en`, messages)).toEqual({
+    members: 4,
+    figure: { id: `cost`, language: `en`, messages },
   })
 })
 
@@ -92,9 +139,9 @@ describe(`feedHtml`, () => {
       figures,
     )
 
-    expect(feedHtml(parts, `https://www.example.com/blog/a`, t)).toBe(
-      `<p>Try it on the website: <a href="https://www.example.com/blog/a#plain">` +
-        `https://www.example.com/blog/a#plain</a></p>\n`,
+    expect(feedHtml(parts, `https://www.example.com/blog/a?x=1&y=2`, t)).toBe(
+      `<p>Try it on the website: <a href="https://www.example.com/blog/a?x=1&amp;y=2#plain">` +
+        `https://www.example.com/blog/a?x=1&amp;y=2#plain</a></p>\n`,
     )
   })
 

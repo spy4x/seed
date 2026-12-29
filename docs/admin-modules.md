@@ -43,6 +43,16 @@ as in `:asset{captions|thumbnail}`, and the test checks each of them.
 | `system`        | `/system`                                                   | `/system*`             |
 | `api-tokens`    | `/api-tokens`, `/api-tokens/upload` and `/upload/new`, `/api-tokens/operator` and `/operator/new`, `/api-tokens/apps` | `/api-tokens*`, `/app-credentials*`, `/blog/upload-tokens*`, `/operator-tokens*` |
 
+In **Feedback**, choose **Preview testimonial** on a message marked **May quote**. The preview
+shows the message and only the name and picture the sender agreed to share. Approving a
+testimonial makes it eligible for public display and leaves its New or Done status unchanged.
+Open **Approved** to review testimonials or withdraw approval. The demo only allows previews.
+
+`GET /api/testimonials` returns up to three of the newest approved quotes without sign-in.
+It excludes seeded feedback. Each item has only `message`, `quoteName` and `quotePictureId`.
+The name and picture ID can be null. Withdrawing approval or deleting a quote removes it
+from the next response.
+
 The feedback API lists new messages by default. `GET /api/admin/feedback?status=approved` lists
 approved testimonials across new and done messages. Each item includes `testimonialApproved`.
 Operators use `POST /api/admin/feedback/:id/approve` or `POST /api/admin/feedback/:id/withdraw`.
@@ -52,9 +62,9 @@ The `api-tokens` module lists every token and every app a person approved, with 
 state and one for the kind (any, token or app). An app carries an "App" badge, and revoking it
 writes the same audit row as revoking a token.
 
-The `api-tokens` module also adds three tabs to a person's page: API tokens, Devices and
+The `api-tokens` module also adds three tabs to a person's page: API tokens and apps, Devices and
 Notifications. It answers them under `/api/admin/users/:id/`. Its blog upload tokens page
-(`/api-tokens/upload`, from the API tokens page's "More actions") lists, creates and revokes the
+(`/api-tokens/upload`, under "More actions" on "API tokens and apps") lists, creates and revokes the
 tokens of [blog.md](blog.md#the-upload-token), whose API is `/api/admin/blog/upload-tokens`. Its
 operator tokens page (`/api-tokens/operator`, from the same menu) does the same for the tokens of
 [operator-access.md](operator-access.md#operator-tokens), whose API is
@@ -138,18 +148,21 @@ One exception helps the operator remove abusive content. A group's Files tab sho
 and the title of its record (a note, or a product's own kind). The operator can open or
 download the file through the admin API, since
 the admin host's `img-src 'self'` cannot load the file store.
-The group's file routes and Files tab follow the attachment kinds the API serves (the notes' kind
-and any a product registers), not the notes: they are mounted, and shown, while at least one kind is
-served, and `GET /api/admin/modules` lists the id `attachments` then. Each file row carries its
-record's title, whatever the kind. With the notes on, the kind is served, so nothing changes.
+The API mounts the group's file routes and lists `attachments` in `GET /api/admin/modules` when
+it serves at least one attachment kind (notes or a kind the product registers). The Files tab
+needs both `attachments` and `files` in that list. Each file row carries its record's title.
 
-With the notes off (`NOTES=false`), the group's overview widget route is not mounted and answers
-404, since every widget counts notes. `GET /api/admin/modules` lists the id `notes` only while they
-are on, so the admin app then asks for no widget: the group page shows the member overview's empty
-card and no note count (the tag count stays). With no other kind served, the file routes answer 404
+Operators can read daily [token API calls](token-api.md) at
+`GET /api/admin/groups/:id/widgets/api.calls?from=YYYY-MM-DD&to=YYYY-MM-DD`. The dates are
+inclusive UTC days regardless of `timeZone`. The range can cover up to 366 days.
+
+With the notes off (`NOTES=false`), note widgets answer 404 and API calls remain available.
+`GET /api/admin/modules` lists the id `notes` only while they are on. With notes off, the admin
+app skips note widgets. The group page shows daily token API calls and no note count
+(the tag count stays). With no other kind served, the file routes answer 404
 too, and the page shows no Files tab or file count, and an address with `?tab=files` opens Members;
-with a product's own kind served, the Files tab stays and lists that kind's files, which the
-operator can open, download and remove, audited as ever. The dashboard, the
+with a product's own kind served and `files` enabled, the Files tab stays and lists that kind's
+files, which the operator can open, download and remove, audited as ever. The dashboard, the
 group list and the audit log's event filter leave the notes out too; the filter keeps the tag
 events. Until that list is read, the group page draws the note widgets as
 loading and asks for nothing of the notes, and every page draws as with the notes on.

@@ -42,6 +42,7 @@ export function onboardingSteps(
   guest = false,
   notes = true,
   refused: Partial<PlanRefusals> = {},
+  demo = false,
 ): OnboardingStep[] {
   const every: OnboardingStep[] = [
     {
@@ -60,7 +61,9 @@ export function onboardingSteps(
     },
     {
       id: "invite",
-      title: t.t(`OnboardingCard.inviteTitle`),
+      title: demo && steps.memberInvited
+        ? t.t(`OnboardingCard.inviteDemoTitle`)
+        : t.t(`OnboardingCard.inviteTitle`),
       description: t.t(notes ? `OnboardingCard.inviteText` : `OnboardingCard.inviteTextPlain`),
       done: steps.memberInvited,
       action: {
@@ -163,7 +166,7 @@ export interface OnboardingCardProps {
   navigate?: Navigate
   /** The person is a guest: the steps lead to keeping the account first. */
   guest?: boolean
-  /** The public demo: a guest's card starts collapsed, with no step that keeps the account. */
+  /** The demo explains the completed invite. A guest's card starts collapsed without a keep step. */
   demo?: boolean
   /** Whether the notes example is on; left out, it is. Off, no step or tour stop names notes. */
   notes?: boolean
@@ -238,7 +241,7 @@ export function OnboardingCard(
     card.current?.querySelector<HTMLElement>(`[role="region"] h2`)?.focus()
   }, [tourOffered, tourOpen])
 
-  const list = onboardingSteps(t, steps, groupId, navigate, guest, notes, refused)
+  const list = onboardingSteps(t, steps, groupId, navigate, guest, notes, refused, demo)
     .filter((step) => !(demo && step.id === "keep"))
   const checklist = (
     <OnboardingChecklist

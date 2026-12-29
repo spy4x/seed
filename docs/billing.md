@@ -438,13 +438,35 @@ have one.
    switch to them. A subscriber who switches period in the portal moves to a regular price and
    loses the rate.
 
+**What a buyer sees.** Setting `founding` and its price settings turns the screens on; there is
+no other switch. While a place is left:
+
+- Billing shows the group's owner the founding price with the regular one struck, the places left,
+  and that the price is kept only on the same billing period.
+- `/features` shows the same on its plan cards. The website reads the count once while rendering,
+  and `/pricing` adds the question "What is the founding price?". Search descriptions and
+  structured data keep the regular prices.
+- A checkout that finds the last place gone charges nothing. Billing says so, shows the regular
+  price and waits for the owner to press again.
+
+**Say it in your terms before you turn it on.** Name the two founding prices and how many groups
+get them, that a group keeps its price while it stays subscribed on the same billing period, and
+that it loses the price for good when the subscription ends or it switches between monthly and
+yearly. If your terms let you raise prices with notice, say whether that covers founding groups.
+
+A founding member sees their own price with the regular one struck. The switch and cancel rows say
+that the price is lost for good. Members who do not own the group, the native apps and a deployment
+with billing off show nothing of the offer. With no place left, or when the website cannot read the
+count within 300 ms, the regular prices show with no mention of it.
+
 A checkout holds a place for 40 minutes. The worker's job `billing.founding-releases` frees a
 place nobody paid for. A place whose subscription was ever active stays used for good: **the count
 never goes back up for a group that left**, and that group pays the regular price if it returns.
 A trial that ends unpaid frees its place.
 
-To stop selling early, lower `places`, to 0 if need be. **Keep the `founding` object and both
-price settings while anyone pays the rate**, or their price maps to no plan.
+To stop selling early, lower `places` to the number taken plus the number held by open checkouts,
+never below it: pages and terms that name the number then stay true. **Keep the `founding` object
+and both price settings while anyone pays the rate**, or their price maps to no plan.
 
 `GET /api/billing/offers` answers each rate's `places` and `remaining` without a session. The
 billing figures of the admin API list each rate's taken, reserved and remaining places.

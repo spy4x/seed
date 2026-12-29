@@ -29,6 +29,7 @@ interface Raw {
   skippedCount: number | null
   failure: string | null
   inputReason: string | null
+  refusedLimit: string | null
   createdAt: Date
   readAt: Date | null
   failedAt: Date | null
@@ -56,6 +57,7 @@ export function toAdminImportRow(raw: Raw): AdminImportRow {
     skippedCount: raw.skippedCount,
     failure: raw.failure,
     inputReason: raw.inputReason,
+    refusedLimit: raw.refusedLimit,
     createdAt: raw.createdAt.toISOString(),
     readAt: iso(raw.readAt),
     failedAt: iso(raw.failedAt),
@@ -94,8 +96,10 @@ export async function listAdminImports(
     SELECT imports.id, imports.group_id::text AS group_id, groups.name AS group_name,
       imports.kind, imports.status, imports.user_id AS uploader_id, imports.row_count,
       imports.saved_count, imports.error_count, imports.skipped_count, imports.failure,
-      imports.input_reason, imports.created_at, imports.read_at, imports.failed_at, imports.commit_requested_at,
-      imports.committed_at, imports.undone_at
+      imports.input_reason, imports.created_at, imports.read_at, imports.failed_at,
+      imports.commit_requested_at, imports.committed_at, imports.undone_at,
+      CASE WHEN imports.status = ${ImportStatus.READY} THEN imports.refusal->>'entitlement' END
+        AS refused_limit
     FROM imports JOIN groups ON groups.id = imports.group_id
     WHERE ${wanted === null ? sql`TRUE` : sql`imports.status = ${wanted}`}
     ORDER BY imports.created_at DESC, imports.id DESC

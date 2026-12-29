@@ -17,7 +17,8 @@ The nightly run adds two workflows: `e2e-switched.yml`, the browser specs that n
 with a switch, and `nightly-notice.yml`, which [reports a red night](#the-notice-of-a-red-night).
 
 `ci.yml` runs on every pull request, every push to `main` and every release tag `v<digit>*`.
-It also runs nightly on `main` (below). `ci-browser.yml` runs on each except pushes to `main`. A tag
+It also accepts `nightly` and `hourly` on `main` (below). `ci-browser.yml` runs on each except
+pushes to `main`. A tag
 `ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). The `image-scan` cron runs
 only `image-scan.yml` ([The weekly image scan](#the-weekly-image-scan)). A push to `main` runs
 `install` and `audit`. It also runs `check`, `secrets`, `android` and every image step but
@@ -52,16 +53,16 @@ secrets                                     ready
 install ─┬── check                          browser (                e2e-smoke
          ├── integration                      e2e-mpa, e2e-spa)      (pull request, tag)
          ├── backup-restore                     └──────────┬───────────┘
-         ├── alert-rules                    lighthouse (website changes, nightly, tag)
+         ├── alert-rules                    lighthouse (website changes, nightly, hourly, tag)
          └── runtimes                                  │
-image-node, image-bun,                      e2e-full (nightly)
+image-node, image-bun,                      e2e-full (nightly or hourly)
 image-mpa-node, image-mpa-bun,
 image-base ── image-api, image-spa,
               image-mpa, image-admin
 image-backup, image-db (pull request: backup, database or ci.yml changes)
 android (Android app changes, main)
 
-e2e-switched.yml (nightly, its own Postgres and Valkey)    e2e-switched
+e2e-switched.yml (nightly or hourly, own Postgres and Valkey)    e2e-switched
 nightly-notice.yml (nightly, after the three others)       nightly-notice
 ```
 
@@ -233,13 +234,13 @@ the host with it.
   `admin-jobs.e2e.ts`. A pull request that breaks sign-in, the profile, notes, the groups pages or
   the admin app's Jobs screen in a browser fails here. Then `deno task e2e:switched --changed` runs
   each changed spec that needs a switch, on a stack started with it.
-- `e2e-full` runs every `e2e/*.e2e.ts` in the nightly run only: `deno task e2e:local
+- `e2e-full` runs every `e2e/*.e2e.ts` on `nightly` and `hourly`: `deno task e2e:local
   --max-failures=10`, with the built SPA in the container's own nginx for the specs that start the
   app with no network (`E2E_BUILT=nginx`). It runs after a failed `browser` or `lighthouse` too. It
   is not part of the pull-request check, so it blocks no merge; a red `e2e-full` says a merge broke
   a screen outside the smoke set.
 - `e2e-switched` runs the specs that `e2e-full` skips because they need a switch
-  (`SWITCHED_SPECS` in `infra/scripts/e2e-local-plan.ts`), in the nightly run only:
+  (`SWITCHED_SPECS` in `infra/scripts/e2e-local-plan.ts`), on `nightly` and `hourly`:
   `deno task e2e:switched` starts a stack of its own for each, the second also after the first
   failed.
 - The five browser steps run in the CI image ("The CI image" below), built on
@@ -271,11 +272,93 @@ requires approval for forks.
 Every Deno step runs `deno install --frozen` first, or after `install` has, so a `deno.lock` that
 does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 
+## The hourly check on Seed main
+
+One user timer on the merge workstation checks the latest main commit each hour. It also
+checks once after a missed tick. Keep the user manager running between logins. Use the same
+account as `merge-seed.sh` so a merge cannot start between dispatches. The timer
+needs Bash, jq, flock, GNU coreutils and `gh` signed in as `spy4x` with Actions and Issues
+write access. The workstation's Woodpecker API helper needs permission to run repository
+15's crons.
+
+First check the repository's **Crons** settings. Create `hourly` once, **disabled**.
+Woodpecker accepts manual runs of a disabled cron. Enabling it would bypass the commit check.
+
+```sh
+~/sync/code/dotfiles/tools/woodpecker-api.sh repos/15/cron -X POST --json \
+  '{"name":"hourly","branch":"main","schedule":"0 * * * *","enabled":false}'
+```
+
+Verify the saved name, branch and disabled switch. Install from reviewed main, outside any
+working checkout. Repeat the install and reload after scheduler updates.
+
+```sh
+install -Dm700 infra/scripts/seed-hourly.sh ~/.local/lib/seed-hourly.sh
+install -Dm644 -t ~/.config/systemd/user infra/ci/seed-hourly.service infra/ci/seed-hourly.timer
+systemctl --user daemon-reload
+systemctl --user enable --now seed-hourly.timer
+systemctl --user list-timers seed-hourly.timer
+```
+
+After the first tick, inspect `journalctl --user -u seed-hourly.service` and
+`jq '.main as $sha | {$sha, run:.runs[$sha]}' ~/.local/state/seed-hourly/runs.json`.
+Follow both links and compare both commits with the recorded SHA. Only `pass` means all
+three Woodpecker workflows, their required steps and both GitHub jobs succeeded for that SHA.
+The timer rechecks the same commit without dispatching again. It also follows earlier
+`pending` runs and read errors after main moves, for up to a day. A null main means the
+tick could not confirm the tip. A service exit of zero can still mean work is pending.
+
+On the scheduler workstation, use the installed script to select a tested commit.
+
+```sh
+sha=$(~/.local/lib/seed-hourly.sh --latest) || exit 1
+~/.local/lib/seed-hourly.sh --verify "$sha" || exit 1
+```
+
+`--latest` selects the most recently dispatched recorded pass, even if a newer run is
+pending. `--verify` requires that exact full lowercase SHA. Both print only the SHA after
+rechecking both providers. Neither dispatches work, reports failures or changes state.
+A busy timer, missing evidence, a dispatch over 24 hours old or a failed live check
+returns nonzero with no SHA. Retry later. Neither command falls back to another commit.
+Before reinstalling a version without these options, stop all callers that pass arguments.
+Older versions ignore arguments and run the timer.
+
+When a run fails or times out, the timer posts its SHA and both links to one open
+`p1-critical` issue titled **Hourly checks failed on main**. Keep its title and label until
+both providers pass on main, then close it. The next failed commit opens a new issue.
+The timer retries `report: pending` on later ticks even after main moves. A lost response
+after GitHub accepts a write can repeat the report. If 100 or more critical issues or PRs by
+`spy4x` are open, the timer stops reporting until it can confirm the complete list.
+
+If a dispatch response is lost or the service stops between requests, `unknown` keeps the
+claim. Inspect both providers before manually starting any missing work. Keep the state file
+across restarts and reinstalls. A new main commit gets a separate pair of runs.
+
+To roll back reporting alone, reinstall the previous scheduler after the active service
+finishes. Keep `runs.json` to preserve dispatch claims and pending reports.
+To roll back the timer, run `systemctl --user disable --now seed-hourly.timer`, let any active
+service finish and remove only the disabled `hourly` cron. Leave `nightly` in place.
+
+## Running the two GitHub suites on main
+
+Run `gh workflow run hourly.yml --ref main` from the repository. This workflow has no schedule.
+Both jobs check out the commit from the dispatch, even if `main` moves while they wait.
+Use the run ID from Actions in `gh run view RUN_ID --json headBranch,headSha,jobs`. Check that
+`headBranch` is `main`, `headSha` (the API's `head_sha`) matches the intended commit and both
+`shell-tests` and `file-store` report `success`. Missing or skipped jobs leave the commit unchecked.
+
+To roll back, disable `hourly.yml` in Actions and cancel any active runs of that workflow.
+The pull request checks and Woodpecker runs are independent.
+
 ## The nightly run
 
-Only the `nightly` schedule runs the full suite on `main` (02:00 UTC in Seed). Its four
-workflows filter cron events by that name, so Seed's `nightly-deploy` schedule (06:30 UTC) starts
-none. The demo deploy is paused and accepts only manual runs on `main`.
+Seed runs the full suite on `main` at 02:00 UTC with the `nightly` schedule. The same three test
+workflows also accept a cron named `hourly` on `main` only. Only `nightly` starts the notice.
+Neither `nightly-deploy` nor `image-scan` starts the suite. The demo deploy is paused and accepts
+only manual runs on `main`.
+
+The workflow files create no schedule. Seed's [hourly check](#the-hourly-check-on-seed-main)
+uses a separate timer.
 
 The `nightly` job runs `ci.yml`, `ci-browser.yml` and `e2e-switched.yml` at the same time, then
 `nightly-notice.yml`. `ci.yml` runs `install`, `audit` and `check`. It also runs
@@ -302,10 +385,13 @@ Woodpecker keeps crons on the server, not in the workflow files, so create it on
   ```
 
 The schedule takes five fields (minute, hour, day of month, month, day of week) or a descriptor such
-as `@daily`, with no seconds field, in the cron's time zone, UTC unless set. A product that copies
-the workflows creates its own cron the same way, but at its own hour, one that no
-other repository on the same CI agent uses: the nightly run takes about an hour, and two at once on
-one agent make the browser suites time out. 02:00 UTC is Seed's.
+as `@daily`, with no seconds field, in the cron's time zone, UTC unless set. Seed schedules its
+nightly run for 02:00 UTC.
+
+If you copy the workflows, create your own cron. Choose a quiet hour by checking when recent runs
+across repositories on the shared CI agent actually started and finished. Staggering schedules
+reduces overlap, but queued runs can start late and overlap the next run. Allow for slower nights
+when setting browser test timeouts.
 
 ### The notice of a red night
 
@@ -335,8 +421,8 @@ does.
 ## The weekly image scan
 
 New CVEs land in the OS packages of the Docker images while the code stays the same, so
-`.woodpecker/image-scan.yml` runs every Sunday at 04:00 UTC (after the nightly run, so the two do
-not share the agent). It builds the images with kaniko, scans each with
+`.woodpecker/image-scan.yml` is scheduled for Sundays at 04:00 UTC, two hours after the nightly
+run's scheduled start. It builds the images with kaniko, scans each with
 [osv-scanner](https://github.com/google/osv-scanner) and runs `deno audit`. Only the `image-scan`
 cron starts it: no pull request or push does, so they take no longer.
 
@@ -461,13 +547,26 @@ pushed. Setup:
 2. Set `IMAGE_PREFIX` at the top of `release.yml` (the Docker Hub name, without the image suffix).
 3. Keep `<IMAGE_PREFIX>-base` public: the product images start from the published base image,
    which kaniko pulls without a login. The other nine may be private ([releases](releases.md)).
+4. Add `github_release_token` as a Woodpecker repository secret for the `tag` event only.
+   Use a fine-grained GitHub token for this repository alone with **Contents** read and write.
+   This permission also allows changes to repository files. Restrict who can push release tags.
+
+For `spy4x/seed` only, install the hourly scheduler above and follow the
+[annotated tag instructions](releases.md). Allow the guard outbound access to
+Alpine packages, `ci.antonshubin.com` and `api.github.com`. It installs Bash, curl and jq
+and reads the public runs without a token. A missing or incomplete pass stops publication.
 
 Steps: `guard` (the tagged commit must be an ancestor of `main`), then one `build-*` per
 image, each followed by its `publish-*`. `build-api`, `build-spa`, `build-mpa` and `build-admin`
 wait for `publish-base`, and the website's builds for `changelog`. Kaniko builds
-into a tar file without any secret, and crane, the only step with the token, pushes it. A version
+into a tar file without any secret, and only crane gets the Docker Hub token to push it. A version
 without a pre-release suffix also gets `latest`. The worker and the migration run the API image, so
 there is no worker image. How to cut a release: [Publish a release](releases.md).
+
+After all pushes, `render-assets` fills in the image prefix and tag in `compose.images.yml`
+and `images.env.example` without secrets. Only `github-release` receives `github_release_token`.
+It runs GitHub CLI outside the checkout, uploads both files to a draft and publishes it.
+Retrying reuses the release for that tag and replaces the two files.
 
 ## The CI image
 

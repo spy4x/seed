@@ -72,8 +72,12 @@ a deleted account moves the table's sequences. A row of the list names:
 - `deletedWithUser: true` when the author column is `ON DELETE CASCADE`: a deleted account then
   leaves the row to the foreign key, and a guest's move still gives it to the account.
 
-`tests/integration/authored-tables.integration.test.ts` fails when a table with a group and a user
-is neither in the list nor among its exceptions.
+`tests/integration/authored-tables.integration.test.ts` checks the migrated schema, even for empty
+tables. Register every table with `group_id` and every user column on a table that references a
+group. For a table without authored content, add its reason to `NOT_AUTHORED` in that test.
+Separately, a foreign key to `users` or `auth_users` must allow account deletion, even outside a
+group. Use nullable `ON DELETE SET NULL` or `ON DELETE CASCADE`. The test excepts only the specific
+restrictive keys that `hardDeleteAccount` handles before deleting the user.
 
 **Naming a migration.**
 
@@ -216,7 +220,8 @@ keeps it out of the address, the history and the device cache.
 | `views/NotesView.tsx`         | Passes the store and the role to `NotesScreen`                         |
 | `views/NoteEditorView.tsx`    | Passes the store and the role to `NoteEditorScreen`                    |
 | `views/spa-paths.ts`          | The route table. Every row says whether a signed-out person may open it |
-| `app.tsx`                     | What each route draws (`PAGES`), and the re-read on a hint             |
+| `app.tsx`                     | What each route draws (`PAGES`)                                        |
+| `app-session.ts`              | Which stores reset on a session change and read again on a hint        |
 | `modules.ts`                  | The only file that imports the socket module and the offline layer     |
 | `offline/notes-collection.ts` | Only for an offline-writable aggregate: its own parts over `aggregate-collection.ts` |
 

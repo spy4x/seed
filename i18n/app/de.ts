@@ -49,6 +49,10 @@ export default {
   "BlogComment.loadFailed":
     "Der Beitrag konnte nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "BlogComment.retry": "Erneut versuchen",
+  "BlogComment.limited": "Zu viele Anfragen. Warte einen Moment und versuche es erneut.",
+  "BlogComment.blog": "Zum Blog",
+  "BlogComment.copyDraft":
+    "Kopiere deinen Kommentar, bevor du die Seite verlässt. Füge dann deinem Konto eine Anmeldemethode hinzu.",
   "BlogComment.gone": "Diesen Beitrag gibt es nicht mehr.",
   "BlogComment.field": "Dein Kommentar",
   "BlogComment.hint": "Ein Mensch liest jeden Kommentar, bevor er erscheint.",
@@ -408,6 +412,7 @@ export default {
   "Import.recent": "Deine letzten Importe",
   "Import.statusReading": "Wird gelesen",
   "Import.statusReady": "Spalten zuordnen",
+  "Import.statusRefused": "Noch nicht importiert",
   "Import.statusFailed": "Fehlgeschlagen",
   "Import.statusNeedsInput": "Wartet auf dich",
   "Import.statusCommitting": "Wird importiert",
@@ -480,6 +485,10 @@ export default {
   "Import.undone": "Import rückgängig gemacht",
   "Import.gone": "Diesen Import gibt es nicht mehr",
   "Import.goneText": "Eine Datei, die nie importiert wurde, wird nach einem Tag entfernt.",
+  "Import.keptUntil": "Deine Datei und deine Auswahl bleiben bis {time} gespeichert.",
+  "WaitingImport.title": "Dein Import wartet",
+  "WaitingImport.text": "{file} kann jetzt importiert werden.",
+  "WaitingImport.open": "Import fortsetzen",
   "Import.viewer":
     "Du bist Betrachter in {group}. Bitte einen Admin oder den Eigentümer um die Rolle Bearbeiter.",
   "Import.offline": "Du bist offline. Zum Importieren einer Datei brauchst du eine Verbindung.",
@@ -828,6 +837,24 @@ export default {
   "GroupBillingPanel.unitYear": "im Jahr",
   "GroupBillingPanel.unitMemberMonth": "pro Mitglied und Monat",
   "GroupBillingPanel.unitMemberYear": "pro Mitglied und Jahr",
+  "FoundingPrice.offer": "Gründerpreis: noch {count} von {places} Plätzen frei.",
+  "FoundingPrice.offerKept": "Er bleibt, solange du bei diesem Abrechnungszeitraum bleibst.",
+  "FoundingPrice.regular": "regulärer Preis",
+  "FoundingPrice.month": "{price} im Monat",
+  "FoundingPrice.year": "{price} im Jahr",
+  "FoundingPrice.memberMonth": "{price} pro Mitglied und Monat",
+  "FoundingPrice.memberYear": "{price} pro Mitglied und Jahr",
+  "FoundingPrice.keptMonth": "Gründerpreis. Er bleibt, solange du monatlich zahlst.",
+  "FoundingPrice.keptYear": "Gründerpreis. Er bleibt, solange du jährlich zahlst.",
+  "FoundingPrice.soldOutTitle": "Keine Gründerplätze mehr frei",
+  "FoundingPrice.soldOutText":
+    "Der letzte Platz wurde vergeben, bevor sich deine Zahlung öffnete. {plan} kostet jetzt {amount}. Dir wurde nichts berechnet.",
+  "FoundingPrice.holdFailed": "Wir konnten keinen Platz reservieren. Versuch es noch einmal.",
+  "FoundingPrice.continueAt": "Weiter für {amount}",
+  "FoundingPrice.periodMonthly": "Du zahlst monatlich. Jährlich kostet es {price} im Jahr.",
+  "FoundingPrice.switchWarning": "Mit dem Wechsel verlierst du den Gründerpreis endgültig.",
+  "FoundingPrice.cancelWarning": "Wenn du später neu abonnierst, zahlst du den regulären Preis.",
+  "FoundingPrice.renew": "Verlängere vor dem {date}, um {amount} zu behalten.",
   "GroupBillingPanel.wholeGroup": {
     "one": "Für die ganze Gruppe, bis zu {count} Mitglied.",
     "other": "Für die ganze Gruppe, bis zu {count} Mitglieder.",
@@ -977,6 +1004,8 @@ export default {
   "OnboardingCard.noteText": "Die Willkommensnotiz ist von uns. Schreib jetzt eine eigene.",
   "OnboardingCard.noteAction": "Notiz schreiben",
   "OnboardingCard.inviteTitle": "Lade jemanden in deine Gruppe ein",
+  "OnboardingCard.inviteDemoTitle":
+    "Lade jemanden in deine Gruppe ein. Deine Beispielgruppe hat schon Mitglieder.",
   "OnboardingCard.inviteText":
     "Die Person sieht dieselben Notizen live, mit der Rolle, die du ihr gibst.",
   "OnboardingCard.inviteTextPlain":
@@ -1072,6 +1101,14 @@ export default {
     "other":
       "Ihr Tarif erlaubt höchstens {count} Notizen. Bestehende Notizen kannst du weiterhin lesen und bearbeiten.",
   },
+  "PlanRefusalNotice.tooManyNotesTitle":
+    "Diese Datei hat mehr Notizen, als in den Tarif von {group} passen",
+  "PlanRefusalNotice.tooManyNotesTitleUnnamed":
+    "Diese Datei hat mehr Notizen, als in den Tarif dieser Gruppe passen",
+  "PlanRefusalNotice.tooManyNotesText": {
+    "one": "Der Tarif erlaubt höchstens {count} Notiz. Es wurde nichts importiert.",
+    "other": "Der Tarif erlaubt höchstens {count} Notizen. Es wurde nichts importiert.",
+  },
   "PlanRefusalNotice.membersText": {
     "one": "Ihr Tarif erlaubt höchstens {count} Mitglied.",
     "other": "Ihr Tarif erlaubt höchstens {count} Mitglieder.",
@@ -1151,9 +1188,13 @@ export default {
   "GuestScreens.offText": "Ohne Konto ausprobieren geht hier nicht.",
   "GuestScreens.terms":
     "Wenn du fortfährst, stimmst du den <terms>Nutzungsbedingungen</terms> und der <privacy>Datenschutzerklärung</privacy> zu.",
+  "GuestScreens.termsForBoth":
+    "Wenn du die App ausprobierst oder ein Konto erstellst, stimmst du den <terms>Nutzungsbedingungen</terms> und der <privacy>Datenschutzerklärung</privacy> zu.",
   "GuestScreens.privacyOnly":
     "Wie deine Daten verwendet werden, steht in der <privacy>Datenschutzerklärung</privacy>.",
   "GuestScreens.tryNow": "Jetzt ausprobieren",
+  "GuestScreens.dailyWipe": "Wir löschen jeden Tag alle Demodaten.",
+  "GuestScreens.noTransfer": "Deine Arbeit in der Demo wird nicht in ein echtes Konto übernommen.",
   "GuestScreens.tryLine":
     "Kein Konto nötig. Füge später eine Anmeldemethode hinzu, um deine Arbeit zu behalten.",
   "GuestScreens.noAccount": "Noch kein Konto?",
@@ -1458,6 +1499,8 @@ export default {
   "Notes.deletedLoading": "Gelöschte Notizen werden geladen …",
   "Notes.deletedEmpty": "Keine gelöschten Notizen",
   "Notes.loading": "Notizen werden geladen …",
+  "Notes.offlineUnavailable": "Notizen sind offline noch nicht verfügbar",
+  "Notes.offlineHint": "Geh online, um die Notizen dieser Gruppe auf dieses Gerät zu laden.",
   "Notes.empty": "Noch keine Notizen",
   "Notes.emptyHint": "Notizen, die du hier schreibst, sehen alle in {group}.",
   "Notes.tickToMove": "Wähle die Notizen zum Verschieben aus",
@@ -1798,7 +1841,7 @@ export default {
     "Zur Anmeldung mit Passwort brauchst du eine E-Mail-Adresse, und dieses Konto hat noch keine. Füge zuerst eine hinzu und komm dann hierher zurück, um ein Passwort festzulegen.",
   "ProfileSecurity.setNeedsCode":
     "Zur Anmeldung mit Passwort brauchst du deine E-Mail-Adresse. Bestätige zuerst <email>{email}</email> mit dem Code, den wir dir dorthin geschickt haben, und komm dann hierher zurück, um ein Passwort festzulegen.",
-  "ProfileSecurity.addEmail": "E-Mail-Adresse hinzufügen",
+  "ProfileSecurity.addEmail": "E-Mail hinzufügen",
   "ProfileSecurity.codeFromAuthenticator": "Code aus deiner Authenticator-App",
   "ProfileSecurity.updating": "Wird aktualisiert …",
   "ProfileSecurity.setButton": "Passwort festlegen",
@@ -2414,7 +2457,7 @@ export default {
   },
   "AccountDelete.copyFirst": "Willst du vorher eine Kopie? <link>Lade deine Daten herunter</link>.",
   "AccountDelete.deleteHidden": "Löschen<hidden>: mein Konto</hidden>",
-  "AccountDelete.checking": "Deine Gruppen werden geprüft …",
+  "AccountDelete.checking": "Dein Konto wird geprüft …",
   "AccountDelete.explain": {
     "one":
       "Du wirst sofort auf allen Geräten abgemeldet. Dein Konto und die Gruppen, die nur du nutzt, werden in {count} Tag endgültig gelöscht. Melde dich vorher an, um dein Konto wiederherzustellen. Notizen, die du in Gruppen anderer geschrieben hast, bleiben dort und werden „Gelöschter Nutzer“ zugeordnet.",
@@ -2422,8 +2465,13 @@ export default {
       "Du wirst sofort auf allen Geräten abgemeldet. Dein Konto und die Gruppen, die nur du nutzt, werden in {count} Tagen endgültig gelöscht. Melde dich vorher an, um dein Konto wiederherzustellen. Notizen, die du in Gruppen anderer geschrieben hast, bleiben dort und werden „Gelöschter Nutzer“ zugeordnet.",
   },
   "AccountDelete.deleting": "Wird gelöscht …",
-  "AccountDelete.blocked":
-    "Dir gehören Gruppen, die andere noch nutzen oder für die noch bezahlt wird. Kläre zuerst jede davon und komm dann zurück.",
+  "AccountDelete.blocked": "Kläre die folgenden Punkte, bevor du dein Konto löschst.",
+  "AccountDelete.personalPlan": "Dein persönlicher Tarif",
+  "AccountDelete.personalSubscription": "Kündige zuerst deinen persönlichen Tarif.",
+  "AccountDelete.personalEnding":
+    "Dein Tarif ist gekündigt, läuft aber noch bis {day}. Warte, bis er endet.",
+  "AccountDelete.personalEndingPeriod":
+    "Dein Tarif ist gekündigt. Warte, bis der bezahlte Zeitraum endet.",
   "ApprovalPage.pageTitle": "{app} verbinden · {product}",
   "ApprovalPage.title": "{app} mit {product} verbinden?",
   "ApprovalPage.selfNamed":
@@ -2558,6 +2606,8 @@ export default {
   "AuthScreen.lostDevice": "Gerät verloren? <link>Zurück zur Anmeldung</link>",
   "AuthScreen.sending": "Wird gesendet …",
   "AuthScreen.orCreate": "oder ein Konto erstellen",
+  "AuthScreen.price": "Du startest im kostenlosen Tarif.",
+  "AuthScreen.seePricing": "Preise ansehen",
   "AuthScreen.createAccount": "Konto erstellen",
   "AuthScreen.connectSignIn": "Melde dich an, um die App weiter zu verbinden.",
   "AuthScreen.connectSignUp": "Erstelle ein Konto, um die App weiter zu verbinden.",

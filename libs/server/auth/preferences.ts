@@ -9,6 +9,7 @@
  */
 
 import type postgres from "postgres"
+import { automaticLocale } from "@spy4x/platform/universal/i18n"
 import type { SettingsStore, StoredSettings } from "@spy4x/platform/universal/settings"
 import {
   type AdminUserPreferences,
@@ -78,9 +79,8 @@ export function preferencesStore(sql: postgres.Sql): SettingsStore {
 
 /**
  * Keeps the zone and region format of the first device that reports them, which operators see on
- * the person's account. A later device changes nothing, so this is the zone the person signed up
- * in. A zone this runtime does not know, or a format outside the
- * picker's list, is kept as `NULL`.
+ * the person's account. A bare language gets its likely region. A later device can fill a
+ * missing zone or format when the runtime did not know the zone or the picker lacked the format.
  *
  * When this report is the one that fills the zone, in the same transaction, the person's groups
  * that nobody has edited yet leave UTC for that zone
@@ -93,7 +93,12 @@ export async function recordFirstDevice(
   device: PreferencesDevice,
 ): Promise<void> {
   const timeZone = canonicalValidTimeZoneOrNull(device.timeZone)
-  const locale = REGION_FORMAT_LOCALES.includes(device.locale) ? device.locale : null
+  // Maximizing `und` (undetermined) would guess English and block a later valid report.
+  const reported = device.locale
+  const format = /^[a-z]{2,3}$/i.test(reported) && reported.toLowerCase() !== `und`
+    ? automaticLocale(reported, [])
+    : reported
+  const locale = REGION_FORMAT_LOCALES.includes(format) ? format : null
   await sql.begin(async (transaction: postgres.TransactionSql) => {
     // `old` is the row before this statement, all NULL on an insert (Postgres 18). The SPA reports
     // on every start, so only the report that fills the zone may move groups: a later one would

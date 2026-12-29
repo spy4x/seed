@@ -26,6 +26,7 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
 import { ReferralLink } from "@ui/billing/referral-link.tsx"
 import { referralLink } from "../state/referral.ts"
+import { WaitingImport } from "./waiting-import.tsx"
 
 /** The query the checkout's success address carries, so the tab knows the owner just paid. */
 export const CHECKOUT_DONE = "checkout=done"
@@ -101,10 +102,14 @@ function useGroupBilling(groupId: string) {
   useEffect(() => {
     void billingStore.load(groupId)
   }, [groupId, sequence])
+  useEffect(() => () => billingStore.dismissSoldOut(), [groupId])
   const current = billingStore.current.value
   const failure = billingStore.error.value
+  const lost = billingStore.soldOut.value
   return {
     billing: current?.groupId === groupId ? current.billing : null,
+    stale: current?.groupId === groupId && current.stale === true,
+    soldOut: lost?.groupId === groupId ? lost.id : undefined,
     error: failure?.groupId === groupId ? failure.message : null,
     errorId: failure?.groupId === groupId ? failure.id : undefined,
   }
@@ -137,7 +142,7 @@ export function GroupBillingView(
 ) {
   const [, navigate] = useLocation()
   const search = useSearch()
-  const { billing, error, errorId } = useGroupBilling(groupId)
+  const { billing, stale, soldOut, error, errorId } = useGroupBilling(groupId)
   const t = useAppText()
   useEffect(() => void billingStore.loadTrial(), [])
   const waiting = useRef(new URLSearchParams(search).get("checkout") === "done")
@@ -184,10 +189,13 @@ export function GroupBillingView(
   const buying = billingStore.buying.value
   return (
     <Stack gap="lg">
+      {billing?.enabled && <WaitingImport key={groupId} groupId={groupId} />}
       <GroupBillingPanel
         groupId={groupId}
         groupName={groupName}
         billing={billing}
+        stale={stale}
+        soldOut={soldOut}
         memberCount={memberCount}
         ownerName={ownerName}
         trial={billingStore.trial.value}
@@ -197,7 +205,8 @@ export function GroupBillingView(
         pending={billingStore.pending.value && buying === null}
         period={period}
         onPeriod={choose}
-        onCheckout={(planId, chosen) => void billingStore.checkout(groupId, planId, chosen)}
+        onCheckout={(planId, chosen, founding) =>
+          void billingStore.checkout(groupId, planId, chosen, founding)}
         onPortal={() => void billingStore.portal(groupId)}
         buying={buying}
         onBuy={(productId) => void billingStore.purchase(groupId, productId)}

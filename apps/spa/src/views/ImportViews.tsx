@@ -1,6 +1,7 @@
 import { useEffect } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
+import { canManageBilling } from "@domain/groups"
 import { importKindView, withLinkedOptions } from "@ui/imports/import-kinds.ts"
 import {
   ImportGoneScreen,
@@ -15,6 +16,7 @@ import { importsStore } from "../state/imports.ts"
 import { selectionStore } from "../state/selection.ts"
 import { notesOn } from "../modules.ts"
 import { useImportKindApp } from "./import-kind-app.ts"
+import { useImportRefusal } from "./plan-refusals.ts"
 
 const network = createOnlineStatus()
 
@@ -46,13 +48,16 @@ export function ImportNewView() {
     store.startNew()
     if (groupId && kind) void store.loadRecent(groupId)
   }, [groupId, kind?.limits.id])
+  const plan = useImportRefusal(groupId, kind?.limits.planLimits, store.uploadRefusal)
   if (!kind) return <NotFoundScreen audience="member" navigate={navigate} notes={notesOn()} />
   const forbidden = store.forbidden.value || (membership ? !kind.canCreate(membership.role) : false)
   return (
     <ImportNewScreen
       kind={kind}
+      groupId={groupId ?? undefined}
       groupName={membership?.name ?? ``}
       forbidden={forbidden}
+      plan={plan}
       offline={!network.online.value}
       navigate={navigate}
       uploading={store.uploading.value}
@@ -99,6 +104,7 @@ export function ImportView({ importId }: { importId: string }) {
       offline={!network.online.value}
       navigate={navigate}
       summary={summary}
+      mayUpgrade={membership !== undefined && canManageBilling(membership.role)}
       mapping={store.mapping.value}
       onMap={store.map}
       check={store.check.value}

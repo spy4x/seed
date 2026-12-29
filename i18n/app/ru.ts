@@ -46,6 +46,10 @@ export default {
   "BlogComment.loadFailed":
     "Не удалось загрузить пост. Проверьте подключение и попробуйте ещё раз.",
   "BlogComment.retry": "Повторить",
+  "BlogComment.limited": "Слишком много запросов. Подождите немного и попробуйте ещё раз.",
+  "BlogComment.blog": "Перейти в блог",
+  "BlogComment.copyDraft":
+    "Скопируйте комментарий, прежде чем покинуть эту страницу. Затем добавьте способ входа в аккаунт.",
   "BlogComment.gone": "Этого поста больше нет.",
   "BlogComment.field": "Ваш комментарий",
   "BlogComment.hint": "Каждый комментарий перед публикацией читает человек.",
@@ -449,6 +453,7 @@ export default {
   "Import.recent": "Ваши недавние импорты",
   "Import.statusReading": "Читаем",
   "Import.statusReady": "Нужно сопоставить столбцы",
+  "Import.statusRefused": "Ещё не импортировано",
   "Import.statusFailed": "Ошибка",
   "Import.statusNeedsInput": "Ждёт вашего ответа",
   "Import.statusCommitting": "Импортируем",
@@ -531,6 +536,10 @@ export default {
   "Import.undone": "Импорт отменён",
   "Import.gone": "Этого импорта больше нет",
   "Import.goneText": "Файл, который так и не импортировали, удаляется через сутки.",
+  "Import.keptUntil": "Файл и ваш выбор сохранятся до {time}.",
+  "WaitingImport.title": "Ваш импорт ждёт",
+  "WaitingImport.text": "Файл {file} готов к импорту.",
+  "WaitingImport.open": "Продолжить импорт",
   "Import.viewer":
     "В группе «{group}» у вас роль читателя. Попросите администратора или владельца дать вам роль редактора.",
   "Import.offline": "Нет сети. Чтобы импортировать файл, нужно подключение.",
@@ -920,6 +929,24 @@ export default {
   "GroupBillingPanel.unitYear": "в год",
   "GroupBillingPanel.unitMemberMonth": "в месяц за участника",
   "GroupBillingPanel.unitMemberYear": "в год за участника",
+  "FoundingPrice.offer": "Цена для первых клиентов: осталось мест — {count} из {places}.",
+  "FoundingPrice.offerKept": "Действует, пока вы не меняете период оплаты.",
+  "FoundingPrice.regular": "обычная цена",
+  "FoundingPrice.month": "{price} в месяц",
+  "FoundingPrice.year": "{price} в год",
+  "FoundingPrice.memberMonth": "{price} в месяц за участника",
+  "FoundingPrice.memberYear": "{price} в год за участника",
+  "FoundingPrice.keptMonth": "Цена для первых клиентов. Действует, пока вы платите помесячно.",
+  "FoundingPrice.keptYear": "Цена для первых клиентов. Действует, пока вы платите за год.",
+  "FoundingPrice.soldOutTitle": "Мест для первых клиентов не осталось",
+  "FoundingPrice.soldOutText":
+    "Последнее место заняли до того, как открылась ваша оплата. Теперь тариф {plan} стоит {amount}. Деньги не списаны.",
+  "FoundingPrice.holdFailed": "Не удалось забронировать место. Попробуйте ещё раз.",
+  "FoundingPrice.continueAt": "Продолжить за {amount}",
+  "FoundingPrice.periodMonthly": "Вы платите помесячно. Оплата за год — {price}.",
+  "FoundingPrice.switchWarning": "После перехода цена для первых клиентов пропадёт навсегда.",
+  "FoundingPrice.cancelWarning": "Если позже подписаться снова, цена будет обычной.",
+  "FoundingPrice.renew": "Продлите подписку до {date}, чтобы сохранить цену: {amount}.",
   "GroupBillingPanel.wholeGroup": {
     "one": "За всю группу, до {count} участника.",
     "few": "За всю группу, до {count} участников.",
@@ -1083,6 +1110,8 @@ export default {
   "OnboardingCard.noteText": "Приветственную заметку написали мы. Теперь ваша очередь.",
   "OnboardingCard.noteAction": "Написать заметку",
   "OnboardingCard.inviteTitle": "Пригласите кого-нибудь в группу",
+  "OnboardingCard.inviteDemoTitle":
+    "Пригласите кого-нибудь в группу. В вашей демо-группе уже есть участники.",
   "OnboardingCard.inviteText":
     "Приглашённые будут видеть те же заметки в реальном времени — с той ролью, которую вы им дадите.",
   "OnboardingCard.inviteTextPlain":
@@ -1184,6 +1213,16 @@ export default {
     "other":
       "Тариф группы позволяет до {count} заметки. Существующие заметки по-прежнему можно читать и редактировать.",
   },
+  "PlanRefusalNotice.tooManyNotesTitle":
+    "В этом файле больше заметок, чем вмещает тариф группы {group}",
+  "PlanRefusalNotice.tooManyNotesTitleUnnamed":
+    "В этом файле больше заметок, чем вмещает тариф этой группы",
+  "PlanRefusalNotice.tooManyNotesText": {
+    "one": "Тариф позволяет до {count} заметки. Ничего не импортировано.",
+    "few": "Тариф позволяет до {count} заметок. Ничего не импортировано.",
+    "many": "Тариф позволяет до {count} заметок. Ничего не импортировано.",
+    "other": "Тариф позволяет до {count} заметки. Ничего не импортировано.",
+  },
   "PlanRefusalNotice.membersText": {
     "one": "Тариф группы позволяет до {count} участника.",
     "few": "Тариф группы позволяет до {count} участников.",
@@ -1267,9 +1306,13 @@ export default {
   "GuestScreens.offText": "Здесь нельзя попробовать приложение без аккаунта.",
   "GuestScreens.terms":
     "Продолжая, вы соглашаетесь с <terms>условиями использования</terms> и <privacy>политикой конфиденциальности</privacy>.",
+  "GuestScreens.termsForBoth":
+    "Пробуя приложение или создавая аккаунт, вы соглашаетесь с <terms>условиями использования</terms> и <privacy>политикой конфиденциальности</privacy>.",
   "GuestScreens.privacyOnly":
     "О том, как используются ваши данные, читайте в <privacy>политике конфиденциальности</privacy>.",
   "GuestScreens.tryNow": "Попробовать",
+  "GuestScreens.dailyWipe": "Мы каждый день удаляем все данные демоверсии.",
+  "GuestScreens.noTransfer": "Результаты работы в демоверсии не переносятся в настоящий аккаунт.",
   "GuestScreens.tryLine":
     "Аккаунт не нужен. Чтобы не потерять свою работу, позже добавьте способ входа.",
   "GuestScreens.noAccount": "Ещё нет аккаунта?",
@@ -1590,6 +1633,9 @@ export default {
   "Notes.deletedLoading": "Загружаем удалённые заметки…",
   "Notes.deletedEmpty": "Удалённых заметок нет",
   "Notes.loading": "Загружаем заметки…",
+  "Notes.offlineUnavailable": "Заметки пока недоступны офлайн",
+  "Notes.offlineHint":
+    "Подключитесь к интернету, чтобы загрузить заметки этой группы на устройство.",
   "Notes.empty": "Заметок пока нет",
   "Notes.emptyHint": "Заметки, которые вы здесь напишете, увидят все в группе {group}.",
   "Notes.tickToMove": "Отметьте заметки для переноса",
@@ -2580,7 +2626,7 @@ export default {
   },
   "AccountDelete.copyFirst": "Хотите сначала сохранить копию? <link>Скачайте свои данные</link>.",
   "AccountDelete.deleteHidden": "Удалить<hidden> мой аккаунт</hidden>",
-  "AccountDelete.checking": "Проверяем ваши группы…",
+  "AccountDelete.checking": "Проверяем ваш аккаунт…",
   "AccountDelete.explain": {
     "one":
       "Вы сразу выйдете из аккаунта на всех устройствах. Аккаунт и группы, которыми пользуетесь только вы, удалятся навсегда через {count} день. Чтобы восстановить аккаунт, войдите до этого срока. Заметки, которые вы писали в чужих группах, останутся там с подписью «Удалённый пользователь».",
@@ -2592,8 +2638,12 @@ export default {
       "Вы сразу выйдете из аккаунта на всех устройствах. Аккаунт и группы, которыми пользуетесь только вы, удалятся навсегда через {count} дня. Чтобы восстановить аккаунт, войдите до этого срока. Заметки, которые вы писали в чужих группах, останутся там с подписью «Удалённый пользователь».",
   },
   "AccountDelete.deleting": "Удаляем…",
-  "AccountDelete.blocked":
-    "У вас есть группы, которыми пользуются или за которые платят другие люди. Сначала разберитесь с каждой из них, а потом возвращайтесь.",
+  "AccountDelete.blocked": "Прежде чем удалить аккаунт, разберитесь с каждым пунктом ниже.",
+  "AccountDelete.personalPlan": "Ваш личный тариф",
+  "AccountDelete.personalSubscription": "Сначала отмените личный тариф.",
+  "AccountDelete.personalEnding":
+    "Ваш тариф отменён, но действует до {day} — дождитесь его окончания.",
+  "AccountDelete.personalEndingPeriod": "Ваш тариф отменён. Дождитесь конца оплаченного периода.",
   "ApprovalPage.pageTitle": "Подключение {app} · {product}",
   "ApprovalPage.title": "Подключить {app} к {product}?",
   "ApprovalPage.selfNamed":
@@ -2721,6 +2771,8 @@ export default {
   "AuthScreen.lostDevice": "Потеряли устройство? <link>Вернуться ко входу</link>",
   "AuthScreen.sending": "Отправляем…",
   "AuthScreen.orCreate": "или создайте аккаунт",
+  "AuthScreen.price": "Вы начинаете с бесплатного тарифа.",
+  "AuthScreen.seePricing": "Посмотреть цены",
   "AuthScreen.createAccount": "Создать аккаунт",
   "AuthScreen.connectSignIn": "Войдите, чтобы продолжить подключение приложения.",
   "AuthScreen.connectSignUp": "Создайте аккаунт, чтобы продолжить подключение приложения.",

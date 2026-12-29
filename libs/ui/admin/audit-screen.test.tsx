@@ -17,7 +17,7 @@ import {
   AuthAuditEventType,
   parseAuditEvent,
 } from "@domain/identity"
-import { BILLING_AUDIT_EVENTS } from "@domain/billing"
+import { BILLING_AUDIT_EVENTS, billingAuditIdentifier } from "@domain/billing"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
 import {
@@ -200,26 +200,105 @@ describe("audit log screen", () => {
     expect(rows[1].textContent).toContain("Deleted account")
   })
 
-  it("names the group, not a deleted account, as what an operator's billing action is about", async () => {
-    const refunded: AdminAuditEntry = {
-      ...blocked,
-      key: "account-7",
-      event: accountAuditEvent(BILLING_AUDIT_EVENTS.paymentRefunded),
-      person: null,
-      group: { id: "0199c3a0-0000-7000-8000-000000000001", name: "Acme Studio" },
-    }
-    await mount(<AdminAuditScreen {...props([], { entries: [refunded] })} />)
-    const [row] = [...find("[data-e2e=admin-audit-table]").querySelectorAll("tbody tr")]
-    const about = row.querySelectorAll("td")[2]
+  const group = { id: "0199c3a0-0000-7000-8000-000000000001", name: "Northwind".repeat(10) }
+  const refunded: AdminAuditEntry = {
+    ...blocked,
+    event: accountAuditEvent(BILLING_AUDIT_EVENTS.paymentRefunded),
+    person: null,
+    group,
+    identifier: billingAuditIdentifier({
+      groupId: group.id,
+      objectId: "re_123",
+      amount: { amount: 2500, currency: "USD", decimals: 2 },
+      note: "Duplicate charge",
+    }),
+  }
+  for (const view of ["table", "timeline"] as const) {
+    const row = view === "table" ? "tbody tr" : "[data-e2e=admin-audit-timeline] li"
+    const about = view === "table" ? `${row} td:nth-child(3)` : row
+    const detail = view === "table" ? `${row} td:nth-child(5)` : row
 
-    expect(about.textContent).toBe("Acme Studio")
-    expect(about.querySelector("a")?.getAttribute("href")).toBe(
-      "/groups/0199c3a0-0000-7000-8000-000000000001",
-    )
-    expect(row.textContent).not.toContain("Deleted account")
-    expect(find("[data-e2e=admin-audit-people-phone]").textContent).toBe(
-      "About Acme Studio · by Grace Hopper",
-    )
+    it(`shows the refund amount and note without stored ids in the ${view}`, async () => {
+      await mount(<AdminAuditScreen {...props([], { view, entries: [refunded] })} />)
+      expect(find(detail).textContent).toContain("$25.00")
+      expect(find(detail).textContent).toContain("Duplicate charge")
+      expect(find(row).textContent).not.toContain(group.id)
+      expect(find(row).textContent).not.toContain("re_123")
+      expect(find(row).textContent).toContain("Grace Hopper")
+    })
+
+    it(`lets the refund group link receive focus in the ${view}`, async () => {
+      await mount(<AdminAuditScreen {...props([], { view, entries: [refunded] })} />)
+      const link = find(`${about} a`)
+      expect(link.getAttribute("href")).toBe(`/groups/${group.id}`)
+      expect(link.textContent).toBe(group.name)
+      link.focus()
+      expect(document.activeElement === link).toBe(true)
+    })
+
+    it(`names a deleted billing group and keeps the refund in the ${view}`, async () => {
+      const entries = [{ ...refunded, group: null }]
+      await mount(<AdminAuditScreen {...props([], { view, entries })} />)
+      expect(find(about).textContent).toContain("Deleted group")
+      expect(find(row).textContent).not.toContain("Deleted account")
+      expect(find(detail).textContent).toContain("$25.00")
+      expect(has(`${row} a[href^="/groups/"]`)).toBe(false)
+    })
+
+    it(`omits unreadable billing facts but keeps the event and actor in the ${view}`, async () => {
+      const entries = [
+        "bad identifier",
+        "group:g obj:r amount:1 USD 21 until:bad note:Keep this",
+        "group:g obj:r amount:9007199254740992 USD 2 note:Still here",
+      ].map((identifier, i) => ({ ...refunded, key: `account-${i}`, identifier }))
+      await mount(<AdminAuditScreen {...props([], { view, entries })} />)
+      const rows = [...document.querySelectorAll(row)]
+      expect(rows).toHaveLength(3)
+      for (const item of rows) {
+        expect(item.textContent).not.toMatch(/bad identifier|obj:r|Invalid Date|\$/)
+        expect(item.textContent).toContain("Payment refunded")
+        expect(item.textContent).toContain("Grace Hopper")
+        expect(item.textContent).toContain(group.name)
+      }
+      expect(rows[1].textContent).toContain("Keep this")
+      expect(rows[2].textContent).toContain("Still here")
+    })
+
+    it(`keeps the owner and end date of an expired gift in the ${view}`, async () => {
+      const entries = [{
+        ...signedIn,
+        group,
+        event: accountAuditEvent(BILLING_AUDIT_EVENTS.giftExpired),
+        identifier: billingAuditIdentifier({
+          groupId: group.id,
+          objectId: "gift_1",
+          until: "2026-11-20T12:00:00.000Z",
+          note: "",
+        }),
+      }]
+      await mount(<AdminAuditScreen {...props([], { view, entries })} />)
+      expect(find(detail).textContent).toContain("2026")
+      expect(find(detail).textContent).not.toContain("until:")
+      expect(find(row).textContent).not.toContain("by Ada Lovelace")
+      expect(find(about).textContent).toContain("Ada Lovelace")
+      if (view === "table") {
+        expect(find("tbody tr td:nth-child(4)").textContent).toBe("—")
+        expect(find("[data-e2e=admin-audit-people-phone]").textContent).toBe(
+          `About ${group.name} · Ada Lovelace · by —`,
+        )
+      }
+      expect(has(`${row} a[href="/groups/${group.id}"]`)).toBe(true)
+    })
+  }
+
+  it("links the group and shows the refund under Event on a phone", async () => {
+    await mount(<AdminAuditScreen {...props([], { entries: [refunded] })} />)
+    const phone = find("[data-e2e=admin-audit-people-phone]")
+    expect(phone.textContent).toBe(`About ${group.name} · by Grace Hopper`)
+    expect(phone.querySelector("a")?.getAttribute("href")).toBe(`/groups/${group.id}`)
+    const event = find("tbody tr td:nth-child(2)")
+    expect(event.textContent).toContain("$25.00")
+    expect(event.textContent).toContain("Duplicate charge")
   })
 
   it("names a person's address once when they set no name", async () => {
@@ -322,19 +401,27 @@ describe("audit log screen", () => {
     expect(address.getAttribute("title")).toBe("ada@example.com")
   })
 
-  it("fits the detail in a narrow column on two lines, the whole detail in its tooltip", async () => {
+  it("marks a missing system actor with the same dash on a phone and desktop", async () => {
+    const system = { ...retried, actor: null, byOperator: false, group }
+    await mount(<AdminAuditScreen {...props([], { entries: [system] })} />)
+    expect(find("tbody td:nth-child(4)").textContent).toBe("—")
+    expect(find("tbody td:nth-child(2)").textContent).toContain(`About ${group.name} · by —`)
+  })
+
+  it("puts the full detail and browser after the people in Event on a phone", async () => {
+    await mount(<AdminAuditScreen {...props([], { entries: [signedIn] })} />)
+    const event = find("tbody td:nth-child(2)")
+    expect(event.textContent).toContain("ada@example.com")
+    expect(event.textContent).toContain("Firefox on Linux")
+  })
+
+  it("shows the complete detail and browser without hover tooltips on desktop", async () => {
     const token = "01a1486e-38d4-74c2-a049-94b2bdd90d1d group=01a1486e-35ed access=write name=CI"
     const created = { ...signedIn, key: "account-5", identifier: token }
     await mount(<AdminAuditScreen {...props([], { entries: [created] })} />)
-    const detail = find("[data-e2e=admin-audit-detail]")
-    const text = detail.firstElementChild!
-
-    expect(detail.className).toContain("sm:w-28")
-    expect(text.textContent).toBe(token)
-    expect(text.className).toContain("line-clamp-2")
-    expect(text.getAttribute("title")).toBe(token)
-    const table = find("[data-e2e=admin-audit-table]").firstElementChild!
-    expect(table.className.split(" ")).toContain("[&_:is(th,td)]:px-3")
+    const detail = find("tbody td:nth-child(5)")
+    expect(detail.textContent).toBe(token + "Firefox on Linux")
+    expect(has("tbody td:nth-child(5) [title]")).toBe(false)
   })
 
   it("reads a passkey rename as from the old name to the new one, in the table and the timeline", async () => {
@@ -348,7 +435,7 @@ describe("audit log screen", () => {
     const entries = [renamed, passkeySignIn, signedIn]
     const mounted = await mount(<AdminAuditScreen {...props([], { entries })} />)
     const details = () =>
-      [...document.querySelectorAll("[data-e2e=admin-audit-detail]")].map((cell) =>
+      [...document.querySelectorAll("td:nth-child(5) [data-e2e=admin-audit-detail]")].map((cell) =>
         cell.firstElementChild!.textContent
       )
 
@@ -501,7 +588,6 @@ describe("a product's own activity kind in the audit log", () => {
     kind: `household.base_currency_changed`,
     label: `AdminAuditEvent.baseCurrencyChanged`,
     message: () => ({ key: `GroupActivity.baseCurrencyChanged`, values: {} }),
-    describe: (who) => `${who} changed the main currency`,
   }
   // The product's key sits in its own copy of the `admin` catalog; this translator stands in for it.
   const t = createTranslator({

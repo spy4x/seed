@@ -307,10 +307,10 @@ describe("TryItNow", () => {
         }}
       />,
     )
-    const links = [...find("[data-e2e=try-terms]").querySelectorAll("a")]
+    const links = [...find("[data-e2e=terms-line]").querySelectorAll("a")]
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["terms", "https://www.example.com/terms"],
-      ["privacy notice", "https://www.example.com/privacy"],
+      ["terms, opens in a new tab", "https://www.example.com/terms"],
+      ["privacy notice, opens in a new tab", "https://www.example.com/privacy"],
     ])
 
     await act(() => render(<TryItNow />, root!))
@@ -320,11 +320,11 @@ describe("TryItNow", () => {
 
   it("names and links only the privacy notice when the website has no terms page", async () => {
     await mount(<TryItNow legal={{ terms: null, privacy: "https://www.example.com/privacy" }} />)
-    const line = find("[data-e2e=try-terms]")
+    const line = find("[data-e2e=terms-line]")
     expect(line.textContent).not.toMatch(/terms/i)
     expect(
       [...line.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]),
-    ).toEqual([["privacy notice", "https://www.example.com/privacy"]])
+    ).toEqual([["privacy notice, opens in a new tab", "https://www.example.com/privacy"]])
   })
 })
 
@@ -491,15 +491,46 @@ describe("demoWipeLine", () => {
 })
 
 describe("GuestSignOutDialog", () => {
+  for (const signUpUrl of [null, "https://app.example.com/sign-up"]) {
+    it(`warns about daily wipes and offers only the configured demo exit (${signUpUrl})`, async () => {
+      const calls: string[] = []
+      await mount(
+        <GuestSignOutDialog
+          demo
+          signUpUrl={signUpUrl}
+          onKeep={() => calls.push("keep")}
+          onSignOut={() => calls.push("sign-out")}
+          onCancel={() => calls.push("cancel")}
+        />,
+      )
+      const dialog = find("[data-e2e=guest-sign-out]")
+      expect(dialog.textContent).toContain("won't be able to sign back in")
+      expect(dialog.textContent).toContain("every day")
+      expect(dialog.textContent).not.toContain("Keep your account")
+      expect(dialog.textContent?.includes("doesn't transfer")).toBe(Boolean(signUpUrl))
+      const link = dialog.querySelector("a")
+      if (signUpUrl) {
+        expect(link?.getAttribute("href")).toBe(signUpUrl)
+        expect(link?.textContent).toBe("Create your real account")
+        expect(link?.target).toBe("")
+      } else expect(Boolean(link)).toBe(false)
+      await click("[data-e2e=guest-sign-out-cancel]")
+      await click("[data-e2e=guest-sign-out-anyway]")
+      expect(calls).toEqual(["cancel", "sign-out"])
+    })
+  }
+
   it("offers keeping the account first, and signs out only from Sign out anyway", async () => {
     const calls: string[] = []
     await mount(
       <GuestSignOutDialog
+        signUpUrl="https://app.example.com/sign-up"
         onKeep={() => calls.push("keep")}
         onSignOut={() => calls.push("sign-out")}
         onCancel={() => calls.push("cancel")}
       />,
     )
+    expect(Boolean(find("[data-e2e=guest-sign-out]").querySelector("a"))).toBe(false)
     await click("[data-e2e=guest-sign-out-cancel]")
     await click("[data-e2e=guest-sign-out-keep]")
     await click("[data-e2e=guest-sign-out-anyway]")

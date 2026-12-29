@@ -241,6 +241,18 @@ export default {
   "HomeWho.issues": "GitHub issues",
   "HomeFaq.eyebrow": "常见问题",
   "HomeFaq.title": "开始之前",
+  "Founding.month": "每月 {price}",
+  "Founding.year": "每年 {price}",
+  "Founding.memberMonth": "每位成员每月 {price}",
+  "Founding.memberYear": "每位成员每年 {price}",
+  "Founding.either": "{month}或{year}",
+  "Founding.orYear": "或{price}",
+  "Founding.regular": "原价",
+  "Founding.offer": "创始价：{places} 个名额还剩 {count} 个。",
+  "Founding.kept": "只要保持同一付款周期持续订阅，就一直享受此价格",
+  "Founding.faqQuestion": "什么是创始价？",
+  "Founding.faqAnswer":
+    "前 {places} 个付费群组支付{price}，而不是{regular}。只要持续订阅，就保持这个价格。订阅结束，或在按月和按年付款之间切换后，创始价将永久失效。剩余名额是真实数量。打开的付款页面会保留一个名额 {minutes} 分钟，所以数量可能再次增加。",
   "Pricing.title": "Seed 价格：免费、MIT 许可的 SaaS 启动模板",
   "Pricing.description":
     "Seed 基于 MIT 许可证免费提供，没有付费版。运行成本只有一台 Linux 服务器（按你的服务商价格），以及你开启的其他服务。",

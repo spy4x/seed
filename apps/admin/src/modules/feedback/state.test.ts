@@ -179,9 +179,139 @@ it(`ignores a second send while one runs, and says above the list what a closed 
 })
 
 it(`reads the status and page from the address, and leaves the defaults out of it`, () => {
+  const approved = { status: `approved`, page: 2 } as const
+  expect(feedbackViewOf(`?status=approved&page=2`)).toEqual(approved)
+  expect(feedbackHref(approved)).toBe(`/feedback?status=approved&page=2`)
   expect(feedbackViewOf(``)).toEqual({ status: `new`, page: 1 })
   expect(feedbackViewOf(`?status=done&page=3`)).toEqual({ status: `done`, page: 3 })
   expect(feedbackViewOf(`?status=all&page=-2`)).toEqual({ status: `new`, page: 1 })
   expect(feedbackHref({ status: `new`, page: 1 })).toBe(`/feedback`)
   expect(feedbackHref({ status: `done`, page: 2 })).toBe(`/feedback?status=done&page=2`)
+})
+
+it(`approves once, reloads, and leaves the inbox status alone`, async () => {
+  const approved = { ...ITEM, testimonialApproved: true }
+  const page = pageOf(1, [approved], 1)
+  const { state, calls, toasts } = build([page, page])
+  state.preview(ITEM)
+  const first = state.changeApproval(false)
+  expect(state.saving.value).toBe(true)
+  await state.changeApproval(false)
+  await first
+  expect(calls).toEqual([
+    `POST /api/admin/feedback/${A}/approve`,
+    `GET /api/admin/feedback?status=new&page=1`,
+  ])
+  expect(state.list.value?.items).toEqual([approved])
+  expect(state.previewing.value).toBeNull()
+  expect(toasts.list.value[0].body).toBe(`Approved as a testimonial.`)
+})
+
+it(`withdraws the last approval on a page and loads the previous approved page`, async () => {
+  const approved = { ...ITEM, testimonialApproved: true }
+  const { state, calls, toasts } = build([
+    pageOf(2, [approved], 26),
+    pageOf(2, [], 25),
+    pageOf(1, [B], 25),
+  ])
+  await state.load({ status: `approved`, page: 2 })
+  state.preview(approved)
+  await state.changeApproval(false)
+  expect(calls.slice(1)).toEqual([
+    `POST /api/admin/feedback/${A}/withdraw`,
+    `GET /api/admin/feedback?status=approved&page=2`,
+    `GET /api/admin/feedback?status=approved&page=1`,
+  ])
+  expect(state.list.value?.items).toEqual([B])
+  expect(toasts.list.value[0].body).toBe(`Approval withdrawn.`)
+})
+
+it(`refuses changes without consent, in the demo and before demo status arrives`, async () => {
+  const { state, calls } = build([pageOf(1, [ITEM], 1)])
+  state.preview({ ...ITEM, mayQuote: false })
+  await state.changeApproval(false)
+  state.preview(ITEM)
+  await state.changeApproval(true)
+  await state.changeApproval(undefined)
+  expect(calls).toEqual([])
+})
+
+for (const testimonialApproved of [true, false]) {
+  it(`keeps a refused ${testimonialApproved ? `withdrawal` : `approval`} open for retry`, async () => {
+    const item = { ...ITEM, testimonialApproved }
+    let refused = true
+    const { state } = build(
+      [pageOf(1, [], 0)],
+      () => refused ? fail(403, `private`) : ok({ changed: false }),
+    )
+    state.preview(item)
+    await state.changeApproval(false)
+    expect(state.previewing.value).toEqual(item)
+    expect(state.approvalError.value).toBe(
+      testimonialApproved
+        ? `Couldn’t withdraw approval. Try again.`
+        : `Couldn’t approve this testimonial. Try again.`,
+    )
+    expect(state.saving.value).toBe(false)
+    refused = false
+    await state.changeApproval(false)
+    expect(state.approvalError.value).toBeNull()
+    expect(state.previewing.value).toBeNull()
+  })
+}
+
+it(`offers a list retry instead of an obsolete decision after a failed reload`, async () => {
+  let first = true
+  const state = createFeedbackState(
+    ((_path: string, init?: RequestInit) => {
+      if (init?.method === `POST`) return Promise.resolve(ok({ changed: true }))
+      if (!first) return Promise.resolve(fail(503, `offline`))
+      first = false
+      return Promise.resolve(ok(pageOf(1, [ITEM], 1)))
+    }) as AdminFetch,
+    createToastStore(),
+  )
+  await state.load()
+  state.preview(ITEM)
+  await state.changeApproval(false)
+  expect(state.error.value).toBe(`offline`)
+  expect(state.list.value).toBeNull()
+  expect(state.previewing.value).toBeNull()
+})
+
+it(`leaves the next filter and preview alone when an earlier approval fails`, async () => {
+  const write = Promise.withResolvers<AdminApiResult<unknown>>()
+  const { state, calls } = build([pageOf(1, [B], 1)], () => write.promise)
+  state.preview(ITEM)
+  const saving = state.changeApproval(false)
+  await state.load({ status: `done`, page: 1 })
+  expect(state.previewing.value).toBeNull()
+  state.preview(B)
+  write.resolve(fail(403, `refused`))
+  await saving
+  expect(calls).toEqual([
+    `POST /api/admin/feedback/${A}/approve`,
+    `GET /api/admin/feedback?status=done&page=1`,
+  ])
+  expect(state.previewing.value).toEqual(B)
+  expect(state.approvalError.value).toBeNull()
+  expect(state.error.value).toBeNull()
+})
+
+it(`ignores a stale list after a second load of the same view`, async () => {
+  const slow = Promise.withResolvers<AdminApiResult<AdminFeedbackListResponse>>()
+  let first = true
+  const state = createFeedbackState(
+    (() => {
+      if (!first) return Promise.resolve(ok(pageOf(1, [B], 1)))
+      first = false
+      return slow.promise
+    }) as AdminFetch,
+    createToastStore(),
+  )
+  const old = state.load()
+  await state.load()
+  slow.resolve(ok(pageOf(1, [ITEM], 1)))
+  await old
+  expect(state.list.value?.items).toEqual([B])
 })

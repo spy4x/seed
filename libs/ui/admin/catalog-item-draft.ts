@@ -183,6 +183,7 @@ export interface AdminCatalogItemScreenProps {
   settings: CatalogSettings
   categories: readonly CatalogCategory[]
   loading: boolean
+  onRetry?: () => void
   notFound: boolean
   value: CatalogItemDraft
   onChange: (value: CatalogItemDraft) => void
@@ -220,6 +221,8 @@ export interface CatalogShareLinksState {
   posts: boolean
   /** The source whose post is being written. */
   writing: string | null
+  /** The source of the last successful post, cleared when the next attempt starts. */
+  postReady: string | null
   /** The post written for each source, by source id. */
   texts: Readonly<Record<string, string>>
   /** Writes the item's post for the source. */

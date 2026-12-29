@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { configureModules, startModules, stopChanges } from "../modules.ts"
 import { onlineTags } from "../state/tags.ts"
@@ -21,6 +22,7 @@ import {
 import { createJsonCodec as createJsonCodec1910 } from "@spy4x/realtime-1.91.0/protocol"
 import { installLocalStorage } from "@spy4x/platform/browser/testing"
 import {
+  advanceGroupCursor,
   connectionDisplay,
   connectRealtime,
   disconnectRealtime,
@@ -104,9 +106,10 @@ class FakeWebSocket {
     this.readyState = 3
   }
 
-  drop() {
+  /** Closes the socket as the server does, or, without a code, as a lost connection does. */
+  drop(code = 1006) {
     this.close()
-    this.#emit(`close`, { code: 1006, reason: ``, wasClean: false })
+    this.#emit("close", { code, reason: "", wasClean: code !== 1006 })
   }
 
   #emit(type: string, event: unknown) {
@@ -490,7 +493,151 @@ describe(`online tag lists`, () => {
   }
 })
 
+describe("realtime cursors", () => {
+  let storage: ReturnType<typeof installLocalStorage>
+  let time: FakeTime
+  let accesses: number
+
+  beforeEach(() => {
+    storage = installLocalStorage()
+    accesses = 0
+    Object.defineProperty(globalThis, `localStorage`, {
+      configurable: true,
+      get() {
+        accesses++
+        return storage.kept
+      },
+    })
+    time = new FakeTime()
+    FakeWebSocket.opened = []
+    globals.location = { protocol: `https:`, host: `app.example.test` }
+    globals.WebSocket = FakeWebSocket
+    visiblePage()
+  })
+
+  afterEach(() => {
+    disconnectRealtime({ forget: true })
+    time.restore()
+    storage.restore()
+  })
+
+  function connect(id: number, operatorId?: number) {
+    const viewAs = operatorId === undefined ? undefined : { operatorId, operatorName: null }
+    sessionState.value = { ...signedOut, user: { id } as User, viewAs }
+    meAnswers(200, { id, viewAs })
+    connectRealtime(id, () => {})
+  }
+
+  async function handshake() {
+    const socket = FakeWebSocket.opened.at(-1)!
+    socket.accept()
+    await time.tickAsync(0)
+    const sync = socket.sent.find((frame) => frame.kind === `client.sync`)!
+    socket.receive({ kind: `server.ack`, ackId: sync.id })
+    await time.tickAsync(0)
+    return sync.cursors
+  }
+
+  for (const id of [1, 2]) {
+    it(`never accesses browser storage during support for user ${id}, even on forget`, async () => {
+      connect(1)
+      advanceGroupCursor(`ordinary`, 3)
+      accesses = 0
+      connect(id, 7)
+      expect(await handshake()).toEqual([])
+      advanceGroupCursor(`support`, 5)
+      disconnectRealtime({ forget: true })
+      expect(accesses).toBe(0)
+    })
+  }
+
+  it(`resumes ordinary cursors after a disconnect until forgotten`, async () => {
+    connect(1)
+    advanceGroupCursor(`ordinary`, 3)
+    disconnectRealtime()
+    connect(1)
+    expect(await handshake()).toEqual([{ groupId: `ordinary`, sequence: 3 }])
+    disconnectRealtime({ forget: true })
+    connect(1)
+    expect(await handshake()).toEqual([])
+  })
+
+  it(`resumes in memory on a socket reconnect for the same operator`, async () => {
+    connect(1, 7)
+    await handshake()
+    advanceGroupCursor(`support`, 5)
+    FakeWebSocket.opened[0].drop()
+    for (let step = 0; step < 10; step++) await time.tickAsync(100)
+    expect(FakeWebSocket.opened).toHaveLength(2)
+    expect(await handshake()).toEqual([{ groupId: `support`, sequence: 5 }])
+    expect(accesses).toBe(0)
+  })
+
+  it(`starts fresh when another operator views the same user`, async () => {
+    connect(1, 7)
+    advanceGroupCursor(`support`, 5)
+    connect(1, 8)
+    expect(await handshake()).toEqual([])
+  })
+
+  it(`restores the ordinary cursor on leaving support for the same user`, async () => {
+    connect(1)
+    advanceGroupCursor(`ordinary`, 3)
+    connect(1, 7)
+    advanceGroupCursor(`support`, 5)
+    connect(1)
+    expect(await handshake()).toEqual([{ groupId: `ordinary`, sequence: 3 }])
+  })
+
+  it(`keeps the socket when the user and operator repeat`, () => {
+    connect(1, 7)
+    connect(1, 7)
+    expect(FakeWebSocket.opened).toHaveLength(1)
+  })
+})
+
 describe("connectRealtime", () => {
+  it("waits longer before each reconnect while the server keeps closing the socket for its message size", async () => {
+    const storage = installLocalStorage()
+    const time = new FakeTime()
+    try {
+      FakeWebSocket.opened = []
+      globals.location = { protocol: "https:", host: "app.example.test" }
+      globals.WebSocket = FakeWebSocket
+      visiblePage()
+      sessionState.value = { ...signedOut, user: { id: 7 } as User }
+      meAnswers(200, { id: 7 })
+
+      connectRealtime(7, () => {})
+      const openedAt: number[] = []
+      // Two minutes in which every socket opens, is answered and is closed at once with 1009.
+      for (let step = 0; step < 1_200; step++) {
+        if (FakeWebSocket.opened.length > openedAt.length) {
+          openedAt.push(Date.now())
+          const socket = FakeWebSocket.opened.at(-1)!
+          socket.accept()
+          await time.tickAsync(0)
+          const sync = socket.sent.find((frame) => frame.kind === "client.sync")
+          socket.receive({ kind: "server.ack", ackId: sync?.id })
+          socket.drop(1009)
+        }
+        await time.tickAsync(100)
+      }
+
+      const waits = openedAt.slice(1).map((at, index) => at - openedAt[index])
+      // It keeps trying; the waits double from half a second up to 30 seconds, each cut by up to
+      // half at random.
+      expect(waits.length).toBeGreaterThanOrEqual(6)
+      expect(waits.length).toBeLessThanOrEqual(13)
+      expect(waits[0]).toBeGreaterThanOrEqual(250)
+      expect(waits[5]).toBeGreaterThanOrEqual(8_000)
+    } finally {
+      disconnectRealtime({ forget: true })
+      time.restore()
+      storage.restore()
+    }
+  })
+
   it("wires the version-aware codec so an undecodable server frame triggers a service worker update", async () => {
     const storage = installLocalStorage()
     try {

@@ -33,6 +33,7 @@ import { PostgresBillingRepository } from "@server/billing/postgres-billing-repo
 import { emailChanges } from "@server/auth/email-verification.ts"
 import type { Lockout } from "@spy4x/server/lockout"
 import { createPasswordCheckFailures } from "./password-locked.ts"
+import { DemoResetError } from "./error-response.ts"
 import { createTotpFailures } from "./totp-failures.ts"
 import { scheduleStarterData } from "@server/jobs/starter-data.ts"
 import { enqueueApiTokenCreatedMail } from "@server/jobs/api-token-mail.ts"
@@ -142,6 +143,8 @@ const noCache: RowCache<User> = {
 /** Options for {@link AppDbBase}. */
 export interface AppDbBaseOptions {
   sql: Sql
+  /** Only the public API waits for the demo seed. The worker creates accounts during it. */
+  demo?: boolean
   /**
    * Cache for `users` rows, read only through `user.findOneCached` (display data). Defaults to
    * none. Nothing that decides authentication or a role reads it: see `user.findOne`.
@@ -172,11 +175,13 @@ export class AppDbBase extends DbServiceBase {
   private readonly userCache: RowCache<User>
   /** Not `#private` either, for the same reason. */
   private readonly notes: NotesSetup
+  private readonly demo: boolean
 
   constructor(options: AppDbBaseOptions) {
     super({ sql: options.sql })
     this.userCache = options.userCache ?? noCache
     this.notes = options.notes ?? NOTES_ON
+    this.demo = options.demo ?? false
   }
 
   /**
@@ -618,8 +623,13 @@ export class AppDbBase extends DbServiceBase {
         `
       },
       /** Creates the profile row of a new auth user; `users.id` is the auth user's id. */
-      createForAuthUser: async (id: number, data: UserBase): Promise<User> =>
-        withoutReviewTime(
+      createForAuthUser: async (id: number, data: UserBase): Promise<User> => {
+        // The wipe truncates demo_seeds and auth_users together. Check in the transaction
+        // that inserted the auth user, so a failed reset's retry cannot erase a new visitor.
+        if (this.demo && !(await this.sql`SELECT 1 FROM demo_seeds LIMIT 1`).length) {
+          throw new DemoResetError()
+        }
+        return withoutReviewTime(
           await this.createOne<User>(
             cache,
             this.sql<User[]>`
@@ -627,7 +637,8 @@ export class AppDbBase extends DbServiceBase {
               RETURNING *
             `,
           ),
-        ),
+        )
+      },
     }
   }
 

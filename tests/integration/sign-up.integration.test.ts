@@ -270,7 +270,10 @@ async function withFixture(body: (fixture: Fixture) => Promise<void>): Promise<v
     })
     const sender = recordingSender()
     const store = createPostgresAuthStore(sql)
-    const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+    const processor = createOutboxProcessor({
+      sql,
+      mail: { store, sender, brand: BRAND, log: () => {} },
+    })
     const mailTo = async (email: string) => {
       await processor.drainOnce()
       const mail = sender.sent.findLast((sent) => sent.to === email)

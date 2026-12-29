@@ -1,5 +1,7 @@
-/** The Billing tab around a one-time purchase: the return from Stripe, and the button pressed. */
+/** The Billing tab on first read, on purchase and on return from Stripe. */
 import "@preact/signals"
+import { FormatContext } from "@spy4x/preact-ui/format"
+import { createFormatters } from "@spy4x/time/format"
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
@@ -15,7 +17,9 @@ import {
   type GroupPurchase,
   PRO_PLAN_ID,
 } from "@domain/billing"
+import { GroupRole } from "@domain/groups"
 import { billingStore } from "../state/billing.ts"
+import { groupsStore } from "../state/groups.ts"
 import { toasts } from "../state/toasts.ts"
 import { billingAddress, GroupBillingView } from "./BillingViews.tsx"
 
@@ -28,6 +32,7 @@ const realFetch = globalThis.fetch
 
 const GROUP = "0199f1a2-0000-7000-8000-00000000e2e0"
 const PAGE = `/groups/${GROUP}/billing`
+const FORMAT = createFormatters({ locale: `en-GB`, timeZone: `America/Los_Angeles` })
 const purchase = (n: number): GroupPurchase => ({
   id: `019b0000-0000-7000-8000-00000000000${n}`,
   productId: "credits",
@@ -65,6 +70,7 @@ const OWNER: GroupBilling = {
 
 let root: HTMLElement | null = null
 let served: GroupBilling = OWNER
+let offline = false
 /** Set to keep Stripe's page from opening, so the pressed button stays busy. */
 let opening: Promise<Response> | null = null
 
@@ -77,6 +83,7 @@ beforeAll(() => {
   )
   globalThis.fetch = (input) => {
     const url = String(input)
+    if (offline && url.endsWith(`/billing`)) return Promise.reject(new TypeError(`Offline`))
     if (url.endsWith(`/purchase`) && opening) return opening
     return Promise.resolve(
       url.endsWith(`/billing`)
@@ -94,7 +101,9 @@ afterAll(async () => {
 
 afterEach(async () => {
   await leave()
+  groupsStore.groups.value = []
   served = OWNER
+  offline = false
   opening = null
   billingStore.reset()
   toasts.clear()
@@ -116,7 +125,9 @@ async function visit(path: string): Promise<string[]> {
   await act(() =>
     render(
       <Router hook={hook}>
-        <GroupBillingView groupId={GROUP} groupName="Home" memberCount={1} ownerName={null} />
+        <FormatContext.Provider value={FORMAT}>
+          <GroupBillingView groupId={GROUP} groupName="Home" memberCount={1} ownerName={null} />
+        </FormatContext.Provider>
       </Router>,
       root!,
     )
@@ -135,6 +146,52 @@ async function arrives(...purchases: GroupPurchase[]) {
 const waits = () => root!.querySelector("[data-e2e=purchase-confirming]") !== null
 const historyToasts = () =>
   toasts.list.value.filter((toast) => toast.dataE2E === "purchase-confirmed").length
+
+describe(`the Billing tab`, () => {
+  it(`shows the offline message when the first billing read fails`, async () => {
+    offline = true
+    await visit(PAGE)
+
+    expect(root!.textContent).toContain(`Can't reach the server. Try again.`)
+  })
+
+  it(`shows the local cutoff on grant and returns to free on revocation without reopening`, async () => {
+    const group = {
+      id: GROUP,
+      name: `Home`,
+      role: GroupRole.OWNER,
+      authorizationRevision: `1`,
+      changeSequence: `1`,
+      updatedAt: `2026-10-02T00:00:00.000Z`,
+    }
+    groupsStore.groups.value = [group]
+    await visit(PAGE)
+    const state = () => root!.querySelector(`[data-e2e=billing-plan]`)?.getAttribute(`data-state`)
+    expect(state()).toBe(`free`)
+
+    served = {
+      ...OWNER,
+      planId: PRO_PLAN_ID,
+      gift: { planId: PRO_PLAN_ID, endsAt: new Date(`2027-01-01T00:01:00Z`) },
+    }
+    await act(() => {
+      groupsStore.groups.value = [{ ...group, changeSequence: `2` }]
+    })
+    await settle()
+    expect(state()).toBe(`gift`)
+    expect(root!.querySelector(`[data-e2e=billing-gift]`)!.textContent).toContain(
+      `31 December 2026 at 16:01`,
+    )
+
+    served = OWNER
+    await act(() => {
+      groupsStore.groups.value = [{ ...group, changeSequence: `3` }]
+    })
+    await settle()
+    expect(state()).toBe(`free`)
+    expect(root!.querySelector(`[data-e2e=billing-gift]`)).toBeNull()
+  })
+})
 
 describe("the Billing tab after a one-time purchase", () => {
   it("points to history without confirming payment when a forged marker matches an old purchase", async () => {

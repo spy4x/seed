@@ -32,8 +32,9 @@ Guest accounts are on by default. To turn them off:
 account yet?". A guest made before the switch can still keep their account.
 
 Compose passes the same value to the SPA as `SPA_GUEST`, so you set it once. The line under "Try
-it now" links to the terms and the privacy notice on the website at `MPA_DOMAIN`. Without a
-website, it names them without links.
+it now" covers both trying the app and creating an account, and links to the terms and the privacy
+notice on the website at `MPA_DOMAIN`. Without a website, it names them without links. With guests
+off, the line stands above "Create account" instead, and only when there is a website.
 
 ## What a visitor gets
 
@@ -67,6 +68,8 @@ socket alike, and `GUEST_LIMITED_PATHS` (`apps/api/middlewares/guest-limits.ts`)
 that send no command.
 
 Signing out of a guest account asks first, because nobody can open that account again.
+On the [public demo](demo.md), "Try it now" and the sign-out dialog warn about the daily wipe.
+The dialog omits "Keep your account" and links to real sign-up only when configured.
 
 ## Keep the account
 

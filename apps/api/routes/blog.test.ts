@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import type { PublicBlogComment, PublicBlogPost } from "@domain/blog"
 import { BLOG_POST_NOT_FOUND, createPublicBlogRoute, type PublicBlogReads } from "./blog.ts"
 import { apiError } from "../_testing/api-error.ts"
+import { createStagedApi } from "../staged.ts"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
 import {
   createPublicReadRateLimit,
@@ -99,8 +100,26 @@ function buildApp(limit?: Parameters<typeof createPublicBlogRoute>[1]) {
       slug,
     ) => (calls.push([`comments`, slug]), Promise.resolve(slug === post.slug ? [comment] : null)),
   }
-  return { app: createPublicBlogRoute(reads, limit), calls }
+  return { app: createPublicBlogRoute(reads, limit), calls, reads }
 }
+
+it(`staged blog serves a published post and hides missing posts and drafts`, async () => {
+  const { reads, calls } = buildApp()
+  const app = createStagedApi(reads, () => Promise.resolve(true))
+  const response = await app.request(`/api/blog/posts/hello-world`)
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ post, readNext: [] })
+  for (const slug of [`missing`, `draft`]) {
+    expect((await app.request(`/api/blog/posts/${slug}`)).status).toBe(404)
+  }
+  expect(calls).toEqual([
+    [`get`, `hello-world`],
+    [`get`, `missing`],
+    [`moved`, `missing`],
+    [`get`, `draft`],
+    [`moved`, `draft`],
+  ])
+})
 
 describe(`public blog routes`, () => {
   it(`answers the approved comments of a live post`, async () => {

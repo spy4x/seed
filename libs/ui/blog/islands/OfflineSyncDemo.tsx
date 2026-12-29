@@ -4,7 +4,7 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
 import { SegmentedControl } from "@spy4x/preact-ui/segmented-control"
-import { type FigureFrame, figureTranslator, PostFigure } from "../../components/post-figure.tsx"
+import { type FigureFrame, figureTranslator, PostFigure } from "../post-figure.tsx"
 
 /**
  * `<OfflineSyncDemo />`: a model of the SPA's outbox (`docs/offline-writes.md`, "Writes: the

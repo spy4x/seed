@@ -226,6 +226,10 @@ export interface AdminAuditEntry {
   jobKind: string | null
   /** The file an operator opened or downloaded, for each of {@link ADMIN_FILE_AUDIT_KINDS}. */
   fileName: string | null
+  /** Catalog source name recorded at creation, update or deletion, when available. */
+  sourceName?: string
+  /** Names in the recorded catalog source order, including an empty reorder. */
+  sourceNames?: string[]
 }
 
 /** One page of the log, and the cursor of the next one, or `null` at the oldest entry. */

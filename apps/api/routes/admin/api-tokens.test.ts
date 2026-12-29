@@ -5,6 +5,7 @@ import { UserRole } from "@domain/identity"
 import { type AdminApiToken, ApiTokenAccess } from "@domain/api-tokens"
 import type { PushDevicesUpdatedEvent, UserSignedOutEvent } from "@api/cqrs/events.ts"
 import type { APIContext } from "../../_types.ts"
+import { OpenUploads } from "../../middlewares/open-uploads.ts"
 import { buildAuthData } from "../../_testing/fake-auth.ts"
 import {
   API_URL,
@@ -107,6 +108,7 @@ function buildApp(
   }
   const context = {
     limit: passThrough,
+    uploads: new OpenUploads(),
     emit: (event: PushDevicesUpdatedEvent | UserSignedOutEvent) => emitted.push(event),
     now: () => new Date("2026-10-16T09:00:00.000Z"),
     catalog: { on: true, settings: CATALOG_DEFAULT_SETTINGS },

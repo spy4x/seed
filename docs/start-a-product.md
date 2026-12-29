@@ -64,7 +64,7 @@ The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
 | Delete  | The link cards of Seed's posts         | `libs/server/blog/seed-posts/og/`, drawn by `screenshots/blog-og.ts`, `screenshots/blog-og-card.ts` and `screenshots/blog-og.html`, tested by `e2e/mpa/og-card.mpa.ts` |
 | Replace | Home, features, admin and pricing copy | `routes/index.tsx`, `[[lang]]/features.tsx`, `[[lang]]/admin.tsx`, `[[lang]]/pricing.tsx` |
 | Rewrite | Every feature and feature page         | `features-data.tsx`, `feature-tiers.tsx`, `[[lang]]/features/[slug].tsx`      |
-| Replace | The admin page's list of modules       | `admin-modules.ts`, checked by `admin-modules.test.ts`   |
+| Replace | The admin page's list of modules       | `admin-modules.ts`, checked by `tests/admin-modules.test.ts` |
 | Delete  | The `/features/admin` redirect, with `/admin` | `routes/features/admin.ts`                        |
 | Replace | The blog's name and its one line       | `BLOG_NAME`, `BLOG_INTRO` in `blog.ts`: `Blog.name`, `Blog.intro` in `i18n/site/` |
 | Replace | The `llms.txt` summary                 | `HOME_HEAD` in `routes/index.tsx`                        |
@@ -101,6 +101,16 @@ A product sells its own, so it removes `<FeatureDemoPlans />` and its `billing` 
 plans from `libs/domain/billing`. Point the `FeatureBilling.catalog` link in `feature-tiers.tsx`
 back at `/pricing`. In every language, change that message to name the pricing page instead of
 "the plans table below".
+
+A product that sells a [founding rate](billing.md#sell-a-founding-rate) passes the offers its
+`/pricing` handler already reads, `<PricingDemoPlans offers={data?.offers} />`, and removes the
+`GET` handler from `features.tsx`, which then shows no price.
+
+**The price on sign-up.** While billing is on, sign-up says "You start on the free plan." above the
+email field, with a link to `/pricing`. A product whose accounts start differently, such as with a
+trial, replaces that sentence: `AuthScreen.price` in every file of `i18n/app/`, then
+`deno task i18n:stamp`. The link's text is a message of its own, `AuthScreen.seePricing`. The line
+never shows with billing off, in the demo, to an invited person or in the iOS and Android apps.
 
 **The try buttons.** Every "try" button of the website opens `/try`, which starts a guest account.
 It works while guests are on ([guests](guests.md)) or `DEMO_ORIGIN` names a demo on its own host
@@ -315,11 +325,11 @@ does: the profile, the palette and `/tokens/new` still offer them. The notes imp
 the notes menu and the palette offer no "Import notes…", and `/imports/new?kind=notes` shows the
 not-found page. The demo still names notes.
 
-Create the first operator on the server; it needs no mail
-([The first operator](operator-access.md#the-first-operator)):
+Create [the first operator](operator-access.md#the-first-operator) from the server checkout
+in `PATH_ON_SERVER`. Replace `seller@example.com` with your address. No mail is needed.
 
 ```sh
-deno task operator:create <address>
+deno task compose exec worker deno task operator:create seller@example.com
 ```
 
 ## The repository's own files

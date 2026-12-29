@@ -21,7 +21,12 @@ import {
   catalogLanguageName,
   catalogText,
 } from "@domain/catalog"
-import { ADMIN_CATALOG_PATHS, catalogFieldId, CatalogStatusBadge } from "./catalog.tsx"
+import {
+  ADMIN_CATALOG_PATHS,
+  catalogFieldId,
+  CatalogReadError,
+  CatalogStatusBadge,
+} from "./catalog.tsx"
 import type { AdminCatalogItemScreenProps, CatalogItemDraft } from "./catalog-item-draft.ts"
 import { Photos } from "./catalog-item-photos.tsx"
 import { ShareLinks } from "./catalog-item-share.tsx"
@@ -59,7 +64,7 @@ function fieldOrder(draft: CatalogItemDraft, languages: readonly string[]): stri
 export function AdminCatalogItemScreen(props: AdminCatalogItemScreenProps): JSX.Element {
   const { item, navigate } = props
   const t = useAdminText()
-  if (props.notFound || (props.loading && !item)) {
+  if (props.notFound || props.onRetry || (props.loading && !item)) {
     const back = { href: BACK_HREF, label: t.t(`AdminCatalogItem.back`) }
     return (
       <Stack gap="xl">
@@ -78,6 +83,8 @@ export function AdminCatalogItemScreen(props: AdminCatalogItemScreenProps): JSX.
               />
             </div>
           )
+          : props.onRetry
+          ? <CatalogReadError onRetry={props.onRetry} />
           : (
             <div role="status" aria-label={t.t(`AdminCatalogItem.loading`)}>
               <LoadingSkeleton rows={6} />

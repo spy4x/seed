@@ -12,6 +12,7 @@ import {
   ImportError,
   ImportGetQuery,
   ImportListQuery,
+  ImportMayCreateQuery,
   ImportOptionsCommand,
   ImportStatus,
   type ImportSummary,
@@ -27,6 +28,7 @@ import {
   kindOf,
 } from "@server/imports/import-kind.ts"
 import {
+  assertMayAct,
   noOptions,
   type PostgresImportRepository,
 } from "@server/imports/postgres-import-repository.ts"
@@ -37,6 +39,7 @@ export interface ImportHandlerDependencies {
   roleOf(groupId: string, userId: number): Promise<GroupRole | null>
   imports: Pick<
     PostgresImportRepository,
+    | "assertRoom"
     | "create"
     | "get"
     | "listForUser"
@@ -128,6 +131,21 @@ export function createImportCreateHandler(
       data.actor.userId,
       kind,
     )
+  }
+}
+
+/**
+ * The kind, role and plan checks of {@link createImportCreateHandler} on their own, for the upload
+ * route to ask before it reads the file. The role comes first: only a member who may import learns
+ * what the group's plan allows.
+ */
+export function createImportMayCreateHandler(
+  { roleOf, kinds, imports }: Pick<ImportHandlerDependencies, "roleOf" | "kinds" | "imports">,
+): QueryHandler<ImportMayCreateQuery> {
+  return async ({ data: { actor: { userId }, groupId, kind: id } }) => {
+    const kind = kindOf(kinds, id)
+    const role = assertMayAct(await roleOf(groupId, userId), kind, userId, userId)
+    await imports.assertRoom(kind, groupId, role)
   }
 }
 

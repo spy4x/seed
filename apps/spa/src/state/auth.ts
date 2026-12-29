@@ -18,6 +18,7 @@ import type { ErrorAnswer } from "@ui/shell/message.ts"
 import { languages } from "../i18n.ts"
 import { track } from "../analytics.ts"
 import { apiFetch } from "./api.ts"
+import { asUser } from "./realtime-call.ts"
 import { spendBotCheck } from "./bot-check.ts"
 import {
   forgetOwedSignOut,
@@ -415,6 +416,32 @@ async function dropPushSubscription(): Promise<void> {
     // A browser that refuses has nothing this page can do about it; the profile page's device
     // list still removes the stored subscription.
   }
+}
+
+const leaving = new WeakSet<NonNullable<SessionState["viewAs"]>>()
+
+/** Only end the current support view once the server confirms it is gone. */
+export async function leaveSupportView(): Promise<boolean> {
+  const { user, viewAs } = sessionState.value
+  if (!user || !viewAs || leaving.has(viewAs)) return false
+  leaving.add(viewAs)
+  try {
+    // Bind explicitly so a late 401 cannot sign out a replacement before we check the view.
+    const result = await apiFetch<ApiSuccessResponse>(`/api/auth/sign-out`, {
+      method: `POST`,
+      headers: asUser(user.id),
+    })
+    if (result.ok ? result.data?.success !== true : result.status !== 401) return false
+  } catch (_unreachable) {
+    return false
+  } finally {
+    leaving.delete(viewAs)
+  }
+  const current = sessionState.value
+  if (current.user?.id !== user.id || current.viewAs !== viewAs) return false
+  signOutChosen.value = true
+  clearSession()
+  return true
 }
 
 export async function signOut(): Promise<void> {

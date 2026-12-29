@@ -166,7 +166,7 @@ const mail = {
 
 /** The worker's processor over every job, with `provider`. */
 function worker(sql: postgres.Sql, provider: BillingProvider) {
-  return { processor: createOutboxProcessor(sql, mail, provider) }
+  return { processor: createOutboxProcessor({ sql, mail, provider }) }
 }
 
 /** A group whose renewing subscription was handed over, with its cancel queued. */

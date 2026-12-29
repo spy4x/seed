@@ -1,10 +1,14 @@
-AccountDelete.blocked	f49b299a80bb3670
-AccountDelete.checking	c91e0dba125ce92a
+AccountDelete.blocked	585ee3f1e9e50442
+AccountDelete.checking	caea68eeb986ae1f
 AccountDelete.copyFirst	0fb18d7dda70fc1c
 AccountDelete.deleteHidden	d4761ca2be420d1a
 AccountDelete.deleting	43b5894c3e4e2b24
 AccountDelete.explain	f070cd0978bf56e1
 AccountDelete.members	04a7f6b0b890000e
+AccountDelete.personalEnding	a265bf3ff61a3c45
+AccountDelete.personalEndingPeriod	bde10d2fcd250a72
+AccountDelete.personalPlan	faea178cd99e2ec3
+AccountDelete.personalSubscription	3341b376793b95fe
 AccountDelete.planEnding	1a64627e78f15a14
 AccountDelete.planEndingPeriod	a2f29dcef829c0cf
 AccountDelete.subscription	bc78a3973fc23003
@@ -263,6 +267,8 @@ AuthScreen.openProfile	c930598e1dfe77dd
 AuthScreen.orCreate	015a33d5cec38f3b
 AuthScreen.otherWays	479fa1db429a740f
 AuthScreen.passkey	b09700bcd53283b4
+AuthScreen.price	0af69d6f4cdc2f1e
+AuthScreen.seePricing	e64f4839ef20fc55
 AuthScreen.sending	b8ed5279e897be5d
 AuthScreen.signIn	bfd402b2f6f38125
 AuthScreen.signInDescription	a7b099976a02ac29
@@ -349,6 +355,8 @@ Benchmark.title	1fa330e271ba9b77
 Benchmark.unavailableDetail	dfc75b8f9f53b31b
 Benchmark.within	6d99b67376c97161
 BlogComment.back	370d565b33f70344
+BlogComment.blog	145071f2d2b44d26
+BlogComment.copyDraft	ff3f59757e025594
 BlogComment.discardLeave	e8898f769c31d287
 BlogComment.discardMessage	3879cf624a6e3397
 BlogComment.discardStay	8fb50c872f60e8f0
@@ -356,6 +364,7 @@ BlogComment.discardTitle	defbbcdc17da7454
 BlogComment.field	9fc732f8f02d5e31
 BlogComment.gone	0241005ebeffbf45
 BlogComment.hint	c41ba84921648160
+BlogComment.limited	fa85b24314476ee7
 BlogComment.loadFailed	9c960b444add1c81
 BlogComment.loading	d1b4cc4cc5655e6b
 BlogComment.offline	ea48d9aa2aad42d1
@@ -433,6 +442,23 @@ Feedback.sent	ec60843eb175fc94
 Feedback.showPicture	80db5c7a9fb93951
 Feedback.title	8235980b80addfc7
 FirstGroup.name	845f9286400f4269
+FoundingPrice.cancelWarning	ec67af63b0b4ef82
+FoundingPrice.continueAt	34ee7ea91014e88f
+FoundingPrice.holdFailed	ee00f25f7300bfe8
+FoundingPrice.keptMonth	db564e9ab00012e3
+FoundingPrice.keptYear	4be983b33c395b0c
+FoundingPrice.memberMonth	c3ef912d3c305c6c
+FoundingPrice.memberYear	ff1d8baf5c99e762
+FoundingPrice.month	abab8490f00beebb
+FoundingPrice.offer	366cb184545757f1
+FoundingPrice.offerKept	8d0069e245463f2c
+FoundingPrice.periodMonthly	84da0b79b9cff088
+FoundingPrice.regular	9642f9776087ce95
+FoundingPrice.renew	b65a16d251206b87
+FoundingPrice.soldOutText	5f7f15ffd664e2f6
+FoundingPrice.soldOutTitle	048ef474275c4044
+FoundingPrice.switchWarning	0dcde2c86d1100b8
+FoundingPrice.year	8abf5961f33e6bd1
 Frame.activity	38da1505ca837328
 Frame.groups	39bbb719fa2b9d22
 Frame.notes	8a7525b1492fb848
@@ -899,6 +925,7 @@ GuestScreens.confirmEmail	32871d69d18c7078
 GuestScreens.createAccount	86033f75a4c0876a
 GuestScreens.createInstead	3e813e794177914d
 GuestScreens.createRealAccount	a3e5827cc558d85c
+GuestScreens.dailyWipe	ae721bf1badf8e3f
 GuestScreens.delete	f9ffbce43309e64e
 GuestScreens.deleteAndSwitch	fc3988c4212f8439
 GuestScreens.deleteHint	4c0300bc16a80a88
@@ -928,6 +955,7 @@ GuestScreens.moveMany	b85e32f64ee4095b
 GuestScreens.moveOne	6c07ff7a045b1251
 GuestScreens.noAccount	7316cc510f9ce37f
 GuestScreens.noPasskey	42bc92b2f0bf66eb
+GuestScreens.noTransfer	b5207f9fbc7435a0
 GuestScreens.notes	5919666aa1168829
 GuestScreens.nothing	4f7c73feba1b407c
 GuestScreens.nothingText	a1be6ddfbc4de2d4
@@ -957,6 +985,7 @@ GuestScreens.takenEmail	f72024479f7587b1
 GuestScreens.takenProvider	f7b8f469146f0a51
 GuestScreens.takenRest	b79cb662a419ba5d
 GuestScreens.terms	fa9aea9a5166e001
+GuestScreens.termsForBoth	4eacbec3843bc3a0
 GuestScreens.tryAgain	d8b8392e2c542950
 GuestScreens.tryFromSignIn	35e01029df913975
 GuestScreens.tryFromSignInDemo	8ca906a0102a6c3e
@@ -993,6 +1022,7 @@ Import.goneText	5d7bc8a7981ef66d
 Import.importAnother	60850b365662615c
 Import.keep	e06eac7e7960029a
 Import.keepLine	3e6c41d964119bc8
+Import.keptUntil	4f795046c8fec28e
 Import.leave	5d542ffb50e11423
 Import.leftOut	6fba46c222136d08
 Import.line	d7852cd0d2453e8c
@@ -1022,6 +1052,7 @@ Import.statusFailed	031a8f0f659df890
 Import.statusNeedsInput	b677d376cb8f6983
 Import.statusReading	463816d07097e1a7
 Import.statusReady	ff5726a3168b4412
+Import.statusRefused	a05409ab6f752433
 Import.statusUndone	dcccf568dff915d9
 Import.title	2cff9baabf56ca00
 Import.toImport	54a2a9c35d9743c6
@@ -1228,6 +1259,8 @@ Notes.noFilterMatch	b611ed5e2ab44a20
 Notes.noFilterMatchHint	c5ab40b2a1e7fa2b
 Notes.noMatch	b12bf76b1de4f737
 Notes.noMatchHint	fb9fda84cebb8a3a
+Notes.offlineHint	12eb9221ab45cb49
+Notes.offlineUnavailable	234dd4ff16d6f948
 Notes.open	ed077f3d8125d60d
 Notes.readOnly	792b11c2f1ca4240
 Notes.restore	a76e13b9839270eb
@@ -1340,6 +1373,7 @@ OnboardingCard.firstSteps	ba8770cfc02c053e
 OnboardingCard.goTo	2745d2702385bcbb
 OnboardingCard.goToHighlighted	dd4e9b3b30b69a80
 OnboardingCard.inviteAction	9b7639e8de286c00
+OnboardingCard.inviteDemoTitle	38e360e7a14bcfb1
 OnboardingCard.inviteText	a64a504ccf41a164
 OnboardingCard.inviteTextPlain	33f4394774d15a4a
 OnboardingCard.inviteTitle	0a46f5a639ca5571
@@ -1465,6 +1499,9 @@ PlanRefusalNotice.rolesTitle	1bf105c29eef4b3b
 PlanRefusalNotice.storageText	4e96693ef78ba54f
 PlanRefusalNotice.storageTitle	6c8ba2393aae3283
 PlanRefusalNotice.storageTitleUnnamed	9915cbb5cb27175c
+PlanRefusalNotice.tooManyNotesText	6f3e606e386236d2
+PlanRefusalNotice.tooManyNotesTitle	29f10abbaa924f12
+PlanRefusalNotice.tooManyNotesTitleUnnamed	dcd26fba8ba53b8c
 Preferences.automatic	c044e100ce55ec00
 Preferences.automaticSearch	f74ea8715a05f0f9
 Preferences.changeLanguage	009ed110badf6e7b
@@ -1960,3 +1997,6 @@ UndoToast.deletedUntitled	749d488eaedd15b3
 UndoToast.keyHint	316e656da381105d
 UndoToast.title	81f7d1888d5a03be
 UndoToast.undo	a8283ade31856f71
+WaitingImport.open	7fc3896d2c01a6bc
+WaitingImport.text	c0777a0599a51c62
+WaitingImport.title	e406f3fde4a10227

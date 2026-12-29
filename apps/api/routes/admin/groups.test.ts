@@ -254,7 +254,7 @@ describe(`operator area group routes`, () => {
     })
   }
 
-  it(`answers 404 on every widget and file route with the notes and the attachments off, reading nothing`, async () => {
+  it(`answers 404 on note widgets and file routes with notes and attachments off, reading nothing`, async () => {
     const { app, calls } = buildApp(operator(), { notes: NOTES_OFF, attachments: false })
     const noteReads = ROUTES.filter(({ path }) => /\/(widgets|files)\b/.test(path))
     expect(noteReads).toHaveLength(6)
@@ -268,7 +268,7 @@ describe(`operator area group routes`, () => {
     expect((await send(app, ROUTES[2])).status).toBe(200)
   })
 
-  it(`mounts the file routes but not the widget route with the notes off and a kind served`, async () => {
+  it(`serves files but hides note widgets with the notes off and a kind served`, async () => {
     const { app } = buildApp(operator(), { notes: NOTES_OFF, attachments: true })
     const status = async (route: Route) => (await send(app, route)).status
     for (const route of ROUTES.filter(({ path }) => /\/files\b/.test(path))) {
@@ -278,7 +278,7 @@ describe(`operator area group routes`, () => {
     expect(await status(widget)).toBe(404)
   })
 
-  it(`mounts the widget route but not the file routes with the notes on and no kind served`, async () => {
+  it(`serves note widgets but hides files with the notes on and no kind served`, async () => {
     const { app } = buildApp(operator(), { attachments: false })
     const widget = ROUTES.find(({ path }) => /\/widgets\b/.test(path))!
     expect((await send(app, widget)).status).toBe(200)

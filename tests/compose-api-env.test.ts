@@ -62,8 +62,8 @@ Deno.test("the worker container receives the notes switch", async () => {
 Deno.test("the worker hands the notes switch from its environment to its jobs", async () => {
   const worker = await Deno.readTextFile(new URL("../apps/worker/+main.ts", import.meta.url))
   const processor = worker.slice(worker.indexOf(`createOutboxProcessor(`))
-  expect(processor.slice(0, processor.indexOf(`\n)\n`))).toMatch(
-    /^\s+readNotesSetup\(processEnv\),$/m,
+  expect(processor.slice(0, processor.indexOf(`\n  })\n`))).toMatch(
+    /^\s+notes: readNotesSetup\(processEnv\),$/m,
   )
 })
 
@@ -284,6 +284,32 @@ Deno.test("the api container listens on the port its healthcheck, Traefik and th
     `traefik.http.services.api-\${PROJECT}.loadbalancer.server.port=${port}`,
   )
   expect(mpa.environment).toContain(`API_URL=http://\${PROJECT}-api:${port}`)
+})
+
+// The API serves WebSockets on API_WS_PORT, 8001 by default, and refuses them on API_PORT
+// (apps/api/start.ts). The API's own router takes /api/ws too, so the socket's must outrank it.
+Deno.test("Traefik sends the socket's path, and only that, to the api container's socket port", async () => {
+  const router = "traefik.http.routers.api-ws-${PROJECT}"
+  const api = await checkedService("compose.shared.yml", "api")
+  const prod = await checkedService("compose.prod.yml", "api")
+
+  expect(api.environment).toContain("API_WS_PORT=${API_WS_PORT:-8001}")
+  for (
+    const label of [
+      `${router}.rule=Host(\`\${DOMAIN}\`) && Path(\`/api/ws\`)`,
+      `${router}.priority=1000`,
+      `${router}.entrypoints=web`,
+      `${router}.service=api-ws-\${PROJECT}`,
+      "traefik.http.services.api-ws-${PROJECT}.loadbalancer.server.port=${API_WS_PORT:-8001}",
+    ]
+  ) expect(api.labels).toContain(label)
+  for (const setting of ["entrypoints", "tls", "tls.certresolver"]) {
+    const of = (name: string) =>
+      prod.labels?.find((label) => label.startsWith(`traefik.http.routers.${name}.${setting}=`))
+        ?.split("=")[1]
+    expect(of("api-ws-${PROJECT}"), setting).toBeDefined()
+    expect(of("api-ws-${PROJECT}"), setting).toBe(of("api-${PROJECT}"))
+  }
 })
 
 // Outside a container the API listens on 127.0.0.1 only (apps/api/+main.ts). In the container it

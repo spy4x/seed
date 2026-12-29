@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { absoluteAddresses } from "./post-figures.tsx"
+import { absoluteAddresses } from "@ui/blog/post-figures.tsx"
 
 describe("absoluteAddresses", () => {
   it("resolves relative addresses and leaves scheme addresses byte-for-byte", () => {

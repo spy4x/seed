@@ -25,9 +25,12 @@ A group's page shows its plan, seats, dates and last payment, and offers five ac
 | -------------------- | ---------------------------------------------------- | -------------------- |
 | Refund               | Refunds the group's last payment in full.            | Supervisor and above |
 | Give time            | Moves the trial's end, from 7 days to 12 months.     | Any operator         |
-| Cancel at period end | The plan ends when the paid period ends.             | Any operator         |
+| Cancel at period end | Ends the subscription when the paid period ends.     | Any operator         |
 | Cancel now           | Ends the subscription at once.                       | Supervisor and above |
 | Undo cancellation    | Takes back a cancellation that waits for period end. | Any operator         |
+
+Access to the plan can end sooner if the trial or payment grace period expires first. If the group
+is already on Free, either cancellation leaves it there.
 
 Every action takes an optional note of up to 200 characters, and writes it to the audit log. A
 retried action acts once. The same action sent again while its first try is still running is
@@ -139,6 +142,9 @@ keeps both actions hidden until it can rule out that account. The panel calls th
 ## Who may do what in the product
 
 - Every member sees the group's plan and its one-time purchases on the Billing tab.
+- Only the owner can read the subscription status, dates, billing period, cancellation,
+  founding rate and customer flags. Owners and admins also get the seat price, including its
+  period and seat count, to confirm the cost of inviting a member.
 - Only the owner may open a checkout, for the plan or a one-time purchase, or the Stripe customer
   portal. Another member gets 403
   `ROLE_INSUFFICIENT`, and a person outside the group gets 404.

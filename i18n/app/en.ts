@@ -40,6 +40,10 @@ export default {
   "BlogComment.loading": "Loading the post…",
   "BlogComment.loadFailed": "We couldn't load the post. Check your connection and try again.",
   "BlogComment.retry": "Try again",
+  "BlogComment.limited": "Too many requests. Wait a moment and try again.",
+  "BlogComment.blog": "Go to the blog",
+  "BlogComment.copyDraft":
+    "Copy your comment before leaving this page. Then add a sign-in method to your account.",
   "BlogComment.gone": "This post is not there any more.",
   "BlogComment.field": "Your comment",
   "BlogComment.hint": "A person reads each comment before it appears.",
@@ -378,6 +382,7 @@ export default {
   "Import.recent": "Your recent imports",
   "Import.statusReading": "Reading",
   "Import.statusReady": "Columns to match",
+  "Import.statusRefused": "Not imported yet",
   "Import.statusFailed": "Failed",
   "Import.statusNeedsInput": "Needs your input",
   "Import.statusCommitting": "Importing",
@@ -448,6 +453,10 @@ export default {
   "Import.undone": "Import undone",
   "Import.gone": "This import is gone",
   "Import.goneText": "A file that was never imported is removed after a day.",
+  "Import.keptUntil": "Your file and choices are kept until {time}.",
+  "WaitingImport.title": "Your import is waiting",
+  "WaitingImport.text": "{file} is ready to import.",
+  "WaitingImport.open": "Continue your import",
   "Import.viewer": "You're a viewer in {group}. Ask an admin or the owner for the editor role.",
   "Import.offline": "You're offline. You need a connection to import a file.",
   "Import.failed": "Something went wrong, and nothing changed. Try again.",
@@ -781,6 +790,24 @@ export default {
   "GroupBillingPanel.unitYear": "a year",
   "GroupBillingPanel.unitMemberMonth": "per member a month",
   "GroupBillingPanel.unitMemberYear": "per member a year",
+  "FoundingPrice.offer": "Founding price: {count} of {places} places left.",
+  "FoundingPrice.offerKept": "Kept while you stay on this billing period.",
+  "FoundingPrice.regular": "regular price",
+  "FoundingPrice.month": "{price} a month",
+  "FoundingPrice.year": "{price} a year",
+  "FoundingPrice.memberMonth": "{price} per member a month",
+  "FoundingPrice.memberYear": "{price} per member a year",
+  "FoundingPrice.keptMonth": "Founding price, kept while you stay on monthly billing.",
+  "FoundingPrice.keptYear": "Founding price, kept while you stay on yearly billing.",
+  "FoundingPrice.soldOutTitle": "No founding places left",
+  "FoundingPrice.soldOutText":
+    "The last place was taken before your checkout opened. {plan} now costs {amount}. You have not been charged.",
+  "FoundingPrice.holdFailed": "We couldn't hold a place. Try again.",
+  "FoundingPrice.continueAt": "Continue at {amount}",
+  "FoundingPrice.periodMonthly": "You pay monthly. Yearly costs {price} a year.",
+  "FoundingPrice.switchWarning": "Switching ends your founding price for good.",
+  "FoundingPrice.cancelWarning": "If you subscribe again later, you pay the regular price.",
+  "FoundingPrice.renew": "Renew before {date} to keep {amount}.",
   "GroupBillingPanel.wholeGroup": {
     "one": "For the whole group, up to {count} member.",
     "other": "For the whole group, up to {count} members.",
@@ -927,6 +954,8 @@ export default {
   "OnboardingCard.noteText": "The welcome note is ours. Write one of your own.",
   "OnboardingCard.noteAction": "Write a note",
   "OnboardingCard.inviteTitle": "Invite someone to your group",
+  "OnboardingCard.inviteDemoTitle":
+    "Invite someone to your group. Your sample group already has members.",
   "OnboardingCard.inviteText": "They'll see the same notes live, with the role you give them.",
   "OnboardingCard.inviteTextPlain":
     "They'll see the group's changes live, with the role you give them.",
@@ -1015,6 +1044,14 @@ export default {
     "one": "Its plan allows up to {count} note. Existing notes stay readable and editable.",
     "other": "Its plan allows up to {count} notes. Existing notes stay readable and editable.",
   },
+  "PlanRefusalNotice.tooManyNotesTitle":
+    "This file has more notes than {group}'s plan has room for",
+  "PlanRefusalNotice.tooManyNotesTitleUnnamed":
+    "This file has more notes than this group's plan has room for",
+  "PlanRefusalNotice.tooManyNotesText": {
+    "one": "The plan allows up to {count} note. Nothing was imported.",
+    "other": "The plan allows up to {count} notes. Nothing was imported.",
+  },
   "PlanRefusalNotice.membersText": {
     "one": "Its plan allows up to {count} member.",
     "other": "Its plan allows up to {count} members.",
@@ -1090,9 +1127,13 @@ export default {
   "GuestScreens.offText": "Trying the app without an account isn't available here.",
   "GuestScreens.terms":
     "By continuing you agree to the <terms>terms</terms> and <privacy>privacy notice</privacy>.",
+  "GuestScreens.termsForBoth":
+    "By trying the app or creating an account, you agree to the <terms>terms</terms> and <privacy>privacy notice</privacy>.",
   "GuestScreens.privacyOnly":
     "Read the <privacy>privacy notice</privacy> to see how your data is used.",
   "GuestScreens.tryNow": "Try it now",
+  "GuestScreens.dailyWipe": "We delete all demo data every day.",
+  "GuestScreens.noTransfer": "Your demo work doesn't transfer to a real account.",
   "GuestScreens.tryLine": "No account needed. Add a sign-in method later to keep your work.",
   "GuestScreens.noAccount": "No account yet?",
   "GuestScreens.tryWithout": "Try it without an account",
@@ -1379,6 +1420,8 @@ export default {
   "Notes.deletedLoading": "Loading deleted notes…",
   "Notes.deletedEmpty": "No deleted notes",
   "Notes.loading": "Loading notes…",
+  "Notes.offlineUnavailable": "Notes aren’t available offline yet",
+  "Notes.offlineHint": "Go online to load this group’s notes on this device.",
   "Notes.empty": "No notes yet",
   "Notes.emptyHint": "Notes you write here are shared with everyone in {group}.",
   "Notes.tickToMove": "Select the notes to move",
@@ -2278,7 +2321,7 @@ export default {
   },
   "AccountDelete.copyFirst": "Want a copy first? <link>Download your data</link>.",
   "AccountDelete.deleteHidden": "Delete<hidden> my account</hidden>",
-  "AccountDelete.checking": "Checking your groups…",
+  "AccountDelete.checking": "Checking your account…",
   "AccountDelete.explain": {
     "one":
       "You'll be signed out on every device right away. Your account and the groups only you use are deleted for good in {count} day. Sign in before then to restore your account. Notes you wrote in other people's groups stay there, credited to “Deleted user”.",
@@ -2286,8 +2329,12 @@ export default {
       "You'll be signed out on every device right away. Your account and the groups only you use are deleted for good in {count} days. Sign in before then to restore your account. Notes you wrote in other people's groups stay there, credited to “Deleted user”.",
   },
   "AccountDelete.deleting": "Deleting…",
-  "AccountDelete.blocked":
-    "You own groups that other people still use or pay for. Sort out each one first, then come back.",
+  "AccountDelete.blocked": "Before you can delete your account, resolve each item below.",
+  "AccountDelete.personalPlan": "Your personal plan",
+  "AccountDelete.personalSubscription": "Cancel your personal plan first.",
+  "AccountDelete.personalEnding":
+    "Your plan is cancelled but runs until {day}. Wait for it to end.",
+  "AccountDelete.personalEndingPeriod": "Your plan is cancelled. Wait for the paid period to end.",
   "ApprovalPage.pageTitle": "Connect {app} · {product}",
   "ApprovalPage.title": "Connect {app} to {product}?",
   "ApprovalPage.selfNamed":
@@ -2410,6 +2457,8 @@ export default {
   "AuthScreen.lostDevice": "Lost your device? <link>Back to sign in</link>",
   "AuthScreen.sending": "Sending…",
   "AuthScreen.orCreate": "or create an account",
+  "AuthScreen.price": "You start on the free plan.",
+  "AuthScreen.seePricing": "See pricing",
   "AuthScreen.createAccount": "Create account",
   "AuthScreen.connectSignIn": "Sign in to continue connecting the app.",
   "AuthScreen.connectSignUp": "Create an account to continue connecting the app.",

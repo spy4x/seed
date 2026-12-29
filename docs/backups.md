@@ -110,7 +110,10 @@ means the backup is still broken. A project that never turned the profile on get
 
 You can leave the `backup` profile off and save the server with a tool you already run, such as
 borg, your host's snapshots or a restic job of your own. Run every command below on the server, in
-the app's directory. `<db>` is `DB_NAME` from the env file. Your tool must save:
+the app's directory. `<db>` is `DB_NAME` from the env file. A deploy with pending migrations then
+needs `--allow-no-backup`
+([Pending migrations need a backup](deploy-updates.md#pending-migrations-need-a-backup)). Your tool
+must save:
 
 1. **The database**, as a `pg_dump` in Postgres's custom format, which `pg_restore` can load. Write
    it inside the `db` container, then copy it out, since `deno task compose` prints its own lines

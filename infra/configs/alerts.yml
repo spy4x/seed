@@ -2,9 +2,19 @@
 # file. In the external mode the same file can be given to the vmalert of the other server: every
 # series this project sends carries a `project` label. In the shared-host mode, copy it once per
 # host into the monitoring stack's `alerts/` folder (docs/stack.md, "Shared stack on the same
-# host"): every rule fires per project, for each Seed project on the host, and never on a series
-# without `project`, such as the host's own disks, which the host's own rules watch.
+# host"). Both disk rules require a nonempty `project` label. The shared scrape list omits
+# disk metrics, so check that the host's own rules watch the data disk.
 groups:
+  - name: monitoring
+    rules:
+      - alert: VectorDown
+        expr: min by (project) (up{job="vector",project!=""}) == 0
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: vmagent cannot scrape Vector'
+          description: 'Check the Vector container and connectivity from vmagent to vector:9598.'
+
   - name: api
     rules:
       # api_requests_total is counted by Vector from the API's request log (infra/configs/vector.yml).

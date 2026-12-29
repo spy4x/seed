@@ -48,6 +48,10 @@ export default {
   "BlogComment.loadFailed":
     "Não foi possível carregar o post. Confira sua conexão e tente de novo.",
   "BlogComment.retry": "Tentar de novo",
+  "BlogComment.limited": "Muitas solicitações. Aguarde um momento e tente novamente.",
+  "BlogComment.blog": "Ir para o blog",
+  "BlogComment.copyDraft":
+    "Copie seu comentário antes de sair desta página. Depois, adicione uma forma de entrar na sua conta.",
   "BlogComment.gone": "Este post não está mais aqui.",
   "BlogComment.field": "Seu comentário",
   "BlogComment.hint": "Uma pessoa lê cada comentário antes de ele aparecer.",
@@ -414,6 +418,7 @@ export default {
   "Import.recent": "Suas importações recentes",
   "Import.statusReading": "Lendo",
   "Import.statusReady": "Colunas a associar",
+  "Import.statusRefused": "Ainda não importado",
   "Import.statusFailed": "Falhou",
   "Import.statusNeedsInput": "Precisa da sua resposta",
   "Import.statusCommitting": "Importando",
@@ -490,6 +495,10 @@ export default {
   "Import.undone": "Importação desfeita",
   "Import.gone": "Esta importação não existe mais",
   "Import.goneText": "Um arquivo que nunca foi importado é removido depois de um dia.",
+  "Import.keptUntil": "Seu arquivo e suas escolhas ficam guardados até {time}.",
+  "WaitingImport.title": "Sua importação está esperando",
+  "WaitingImport.text": "{file} está pronto para importar.",
+  "WaitingImport.open": "Continuar a importação",
   "Import.viewer":
     "Você é leitor em {group}. Peça a um administrador ou ao dono o papel de editor.",
   "Import.offline": "Você está offline. É preciso conexão para importar um arquivo.",
@@ -853,6 +862,26 @@ export default {
   "GroupBillingPanel.unitYear": "por ano",
   "GroupBillingPanel.unitMemberMonth": "por membro por mês",
   "GroupBillingPanel.unitMemberYear": "por membro por ano",
+  "FoundingPrice.offer": "Preço de fundador: restam {count} de {places} vagas.",
+  "FoundingPrice.offerKept": "Mantido enquanto você continuar neste período de cobrança.",
+  "FoundingPrice.regular": "preço normal",
+  "FoundingPrice.month": "{price} por mês",
+  "FoundingPrice.year": "{price} por ano",
+  "FoundingPrice.memberMonth": "{price} por membro por mês",
+  "FoundingPrice.memberYear": "{price} por membro por ano",
+  "FoundingPrice.keptMonth":
+    "Preço de fundador, mantido enquanto você continuar no pagamento mensal.",
+  "FoundingPrice.keptYear":
+    "Preço de fundador, mantido enquanto você continuar no pagamento anual.",
+  "FoundingPrice.soldOutTitle": "Não há mais vagas de fundador",
+  "FoundingPrice.soldOutText":
+    "A última vaga foi preenchida antes de o seu pagamento abrir. O {plan} agora custa {amount}. Nada foi cobrado.",
+  "FoundingPrice.holdFailed": "Não foi possível reservar uma vaga. Tente de novo.",
+  "FoundingPrice.continueAt": "Continuar por {amount}",
+  "FoundingPrice.periodMonthly": "Você paga por mês. O plano anual custa {price} por ano.",
+  "FoundingPrice.switchWarning": "A troca encerra seu preço de fundador para sempre.",
+  "FoundingPrice.cancelWarning": "Se você assinar de novo depois, pagará o preço normal.",
+  "FoundingPrice.renew": "Renove antes de {date} para manter {amount}.",
   "GroupBillingPanel.wholeGroup": {
     "one": "Para o grupo todo, até {count} membro.",
     "many": "Para o grupo todo, até {count} de membros.",
@@ -1007,6 +1036,8 @@ export default {
   "OnboardingCard.noteText": "A nota de boas-vindas é nossa. Agora escreva uma sua.",
   "OnboardingCard.noteAction": "Escrever uma nota",
   "OnboardingCard.inviteTitle": "Convide alguém para o seu grupo",
+  "OnboardingCard.inviteDemoTitle":
+    "Convide alguém para o seu grupo. Seu grupo de exemplo já tem membros.",
   "OnboardingCard.inviteText":
     "A pessoa vê as mesmas notas em tempo real, com a função que você der a ela.",
   "OnboardingCard.inviteTextPlain":
@@ -1105,6 +1136,15 @@ export default {
     "other":
       "O plano dele permite até {count} notas. As notas existentes continuam disponíveis para ler e editar.",
   },
+  "PlanRefusalNotice.tooManyNotesTitle":
+    "Este arquivo tem mais notas do que cabem no plano de {group}",
+  "PlanRefusalNotice.tooManyNotesTitleUnnamed":
+    "Este arquivo tem mais notas do que cabem no plano deste grupo",
+  "PlanRefusalNotice.tooManyNotesText": {
+    "one": "O plano permite até {count} nota. Nada foi importado.",
+    "many": "O plano permite até {count} de notas. Nada foi importado.",
+    "other": "O plano permite até {count} notas. Nada foi importado.",
+  },
   "PlanRefusalNotice.membersText": {
     "one": "O plano dele permite até {count} membro.",
     "many": "O plano dele permite até {count} de membros.",
@@ -1184,9 +1224,13 @@ export default {
   "GuestScreens.offText": "Aqui não dá para experimentar o app sem conta.",
   "GuestScreens.terms":
     "Ao continuar, você aceita os <terms>termos de uso</terms> e o <privacy>aviso de privacidade</privacy>.",
+  "GuestScreens.termsForBoth":
+    "Ao experimentar o app ou criar uma conta, você aceita os <terms>termos de uso</terms> e o <privacy>aviso de privacidade</privacy>.",
   "GuestScreens.privacyOnly":
     "Leia o <privacy>aviso de privacidade</privacy> para saber como seus dados são usados.",
   "GuestScreens.tryNow": "Experimentar agora",
+  "GuestScreens.dailyWipe": "Apagamos todos os dados da demonstração todos os dias.",
+  "GuestScreens.noTransfer": "Seu trabalho na demonstração não é transferido para uma conta real.",
   "GuestScreens.tryLine":
     "Não precisa de conta. Depois, adicione uma forma de entrar para não perder o que fez.",
   "GuestScreens.noAccount": "Ainda não tem conta?",
@@ -1494,6 +1538,9 @@ export default {
   "Notes.deletedLoading": "Carregando as notas excluídas…",
   "Notes.deletedEmpty": "Nenhuma nota excluída",
   "Notes.loading": "Carregando as notas…",
+  "Notes.offlineUnavailable": "As notas ainda não estão disponíveis offline",
+  "Notes.offlineHint":
+    "Conecte-se à internet para carregar as notas deste grupo neste dispositivo.",
   "Notes.empty": "Nenhuma nota ainda",
   "Notes.emptyHint": "As notas que você escreve aqui são compartilhadas com todos em {group}.",
   "Notes.tickToMove": "Selecione as notas que quer mover",
@@ -2455,7 +2502,7 @@ export default {
   },
   "AccountDelete.copyFirst": "Quer uma cópia antes? <link>Baixe seus dados</link>.",
   "AccountDelete.deleteHidden": "Excluir<hidden> minha conta</hidden>",
-  "AccountDelete.checking": "Verificando seus grupos…",
+  "AccountDelete.checking": "Verificando sua conta…",
   "AccountDelete.explain": {
     "one":
       "Você vai sair da conta na hora, em todos os dispositivos. Sua conta e os grupos que só você usa serão excluídos de vez em {count} dia. Entre antes disso para recuperar sua conta. As notas que você escreveu em grupos de outras pessoas continuam lá, assinadas como “Usuário excluído”.",
@@ -2465,8 +2512,12 @@ export default {
       "Você vai sair da conta na hora, em todos os dispositivos. Sua conta e os grupos que só você usa serão excluídos de vez em {count} dias. Entre antes disso para recuperar sua conta. As notas que você escreveu em grupos de outras pessoas continuam lá, assinadas como “Usuário excluído”.",
   },
   "AccountDelete.deleting": "Excluindo…",
-  "AccountDelete.blocked":
-    "Você é dono de grupos que outras pessoas ainda usam ou pagam. Resolva cada um deles primeiro e depois volte aqui.",
+  "AccountDelete.blocked": "Antes de excluir sua conta, resolva cada item abaixo.",
+  "AccountDelete.personalPlan": "Seu plano pessoal",
+  "AccountDelete.personalSubscription": "Cancele primeiro seu plano pessoal.",
+  "AccountDelete.personalEnding":
+    "Seu plano foi cancelado, mas continua ativo até {day}. Aguarde o fim do plano.",
+  "AccountDelete.personalEndingPeriod": "Seu plano foi cancelado. Aguarde o fim do período pago.",
   "ApprovalPage.pageTitle": "Conectar {app} · {product}",
   "ApprovalPage.title": "Conectar {app} a {product}?",
   "ApprovalPage.selfNamed":
@@ -2591,6 +2642,8 @@ export default {
   "AuthScreen.lostDevice": "Perdeu seu dispositivo? <link>Voltar para o login</link>",
   "AuthScreen.sending": "Enviando…",
   "AuthScreen.orCreate": "ou crie uma conta",
+  "AuthScreen.price": "Você começa no plano gratuito.",
+  "AuthScreen.seePricing": "Ver preços",
   "AuthScreen.createAccount": "Criar conta",
   "AuthScreen.connectSignIn": "Entre para continuar conectando o app.",
   "AuthScreen.connectSignUp": "Crie uma conta para continuar conectando o app.",

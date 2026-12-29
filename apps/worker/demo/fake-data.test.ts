@@ -17,6 +17,7 @@ import {
   withStandIns,
 } from "./fake-data.ts"
 import { SMALL_THEMES } from "./fake-content.ts"
+import { randomTools } from "./fake-types.ts"
 
 /** A Tuesday noon: the weekdays below count back from it. */
 const NOW = new Date("2026-10-20T12:00:00Z")
@@ -29,21 +30,34 @@ Deno.test("fake demo data is the same for the same seed and moment, and differs 
   expect(fakeDemoData(42, NOW)).not.toEqual(fakeDemoData(43, NOW))
 })
 
+Deno.test("between clamps only negative minutes ago to zero", () => {
+  const { between } = randomTools(7)
+  for (const early of [false, true]) {
+    expect(between(-1, 20, early)).toBe(0)
+    expect(between(0, 20, early)).toBe(0)
+    expect(between(5, 20, early)).toBe(5)
+  }
+})
+
 Deno.test("no fake time lies after now, on any day of the week", () => {
-  /** Every `…Ago` or `ago` number in `value` below 0 minutes, by its path. */
-  const future = (value: unknown, path = ``): string[] =>
-    Array.isArray(value)
-      ? value.flatMap((item, i) => future(item, `${path}[${i}]`))
-      : value && typeof value === `object`
-      ? Object.entries(value).flatMap(([key, item]) =>
-        /ago$/i.test(key) && typeof item === `number`
-          ? item < 0 ? [`${path}.${key}`] : []
-          : future(item, `${path}.${key}`)
-      )
-      : []
+  function check(value: unknown, path: string) {
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => check(item, `${path}[${i}]`))
+    } else if (value && typeof value === `object`) {
+      for (const [key, item] of Object.entries(value)) check(item, `${path}.${key}`)
+    } else if (
+      typeof value === `number` && value < 0 && /(?:ago|operator\.signIns)(?:\[\d+\])?$/i.test(path)
+    ) {
+      throw new Error(`${path} is ${value} minutes ago`)
+    }
+  }
   for (let day = 0; day < 7; day++) {
-    const now = new Date(NOW.getTime() + day * 24 * 60 * 60_000)
-    for (const seed of [7, 42]) expect(future(fakeDemoData(seed, now))).toEqual([])
+    for (const minute of [0, DAY / 2, DAY - 1]) {
+      const now = new Date(NOW.getTime() + (day * DAY + minute - DAY / 2) * 60_000)
+      for (const seed of [7, 42, 20261020 + day, 1000 + day * DAY + minute]) {
+        check(fakeDemoData(seed, now), `seed ${seed} at ${now.toISOString()}`)
+      }
+    }
   }
 })
 
@@ -404,5 +418,7 @@ Deno.test("a visitor's sample groups on another day's population are written onl
 })
 
 Deno.test("sample groups whose members all have accounts keep every author as drawn", () => {
-  for (const group of fakeWorkspace(7)) expect(withStandIns(group, () => true)).toEqual(group)
+  for (let seed = 1; seed <= 300; seed++) {
+    for (const group of fakeWorkspace(seed)) expect(withStandIns(group, () => true)).toEqual(group)
+  }
 })

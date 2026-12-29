@@ -100,18 +100,21 @@ Deno.test("forwardedHead refuses a head that hides a header behind a bare line f
   }
 })
 
-Deno.test("upstreamFor sends /api to the API, the bucket to the file store and the rest to the SPA", () => {
-  const upstreams = { api: 1, spa: 2, files: { port: 3, bucket: "e2e-files" } }
+Deno.test("upstreamFor sends /api to the API, its socket to the socket port, the bucket to the file store and the rest to the SPA", () => {
+  const upstreams = { api: 1, apiSocket: 4, spa: 2, files: { port: 3, bucket: "e2e-files" } }
+  expect(
+    ["/api/ws", "/api/ws?a=1", "/api/ws/a", "/api/wsx"].map((path) => upstreamFor(path, upstreams)),
+  ).toEqual([4, 4, 1, 1])
   expect(upstreamFor("/api/health", upstreams)).toBe(1)
   expect(upstreamFor("/e2e-files/uploads/tmp/a?X-Amz-Signature=x", upstreams)).toBe(3)
   expect(upstreamFor("/e2e-files?list-type=2", upstreams)).toBe(3)
   expect(upstreamFor("/e2e-filesystem", upstreams)).toBe(2)
   expect(upstreamFor("/profile/account", upstreams)).toBe(2)
-  expect(upstreamFor("/e2e-files/a", { api: 1, spa: 2 })).toBe(2)
+  expect(upstreamFor("/e2e-files/a", { api: 1, apiSocket: 4, spa: 2 })).toBe(2)
 })
 
 Deno.test("an OAuth path goes to the API with /api in front, and a path that only begins like one to the SPA", () => {
-  const upstreams = { api: 1, spa: 2, files: { port: 3, bucket: "e2e-files" } }
+  const upstreams = { api: 1, apiSocket: 4, spa: 2, files: { port: 3, bucket: "e2e-files" } }
   const sent = (path: string) => [
     upstreamFor(path, upstreams),
     forwardedHead(head(`GET ${path} HTTP/1.1`), "127.0.0.1")?.split("\r\n")[0],

@@ -340,6 +340,21 @@ CREATE OR REPLACE TRIGGER erase_group_audit_details
     FOR EACH ROW WHEN (OLD.group_id IS NOT NULL AND NEW.group_id IS NULL)
     EXECUTE FUNCTION erase_group_audit_details();
 
+-- An older API can still write a destination name during rollout or after rollback.
+CREATE OR REPLACE FUNCTION omit_move_destination() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.details := NEW.details - 'groupName';
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER omit_move_destination
+    BEFORE INSERT ON audit_events
+    FOR EACH ROW WHEN (NEW.event_kind IN ('note.moved_out', 'group.data_moved_out')
+        AND NEW.details ? 'groupName')
+    EXECUTE FUNCTION omit_move_destination();
+
 CREATE TABLE outbox_events (
     id UUID PRIMARY KEY,
     event_kind VARCHAR(64) NOT NULL,
@@ -660,6 +675,17 @@ CREATE TABLE billing_events (
     event_type INT2 NOT NULL,
     received_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT billing_events_event_type_check CHECK (event_type BETWEEN 1 AND 7)
+);
+
+CREATE TABLE billing_invoices (
+    invoice_id TEXT PRIMARY KEY,
+    event_id VARCHAR(255) NOT NULL UNIQUE REFERENCES billing_events(id),
+    occurred_at TIMESTAMPTZ NOT NULL,
+    customer_id TEXT,
+    subscription_id TEXT,
+    amount BIGINT NOT NULL,
+    currency TEXT NOT NULL,
+    decimals SMALLINT NOT NULL
 );
 
 -- Invitations to a group. See the migration for the why.
@@ -1220,6 +1246,7 @@ CREATE TABLE blog_posts (
     cover_file VARCHAR(120),
     crossposted_at TIMESTAMPTZ,
     devto_url VARCHAR(2000),
+    newsletter_skipped BOOLEAN DEFAULT FALSE NOT NULL,
     CONSTRAINT blog_posts_slug_unique UNIQUE (slug),
     CONSTRAINT blog_posts_slug_check CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     CONSTRAINT blog_posts_status_check CHECK (status IN ('draft', 'scheduled', 'published')),
@@ -1793,6 +1820,7 @@ CREATE TABLE imports (
     keep JSONB,
     input_reason VARCHAR(64),
     input_payload JSONB,
+    refusal JSONB,
     CONSTRAINT imports_status_check CHECK (status BETWEEN 1 AND 7),
     CONSTRAINT imports_file_size_check CHECK (file_size >= 0),
     CONSTRAINT imports_failure_check CHECK ((failure IS NULL) = (failed_at IS NULL)),

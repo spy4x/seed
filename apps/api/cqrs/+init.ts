@@ -160,6 +160,7 @@ import {
   createImportCreateHandler,
   createImportGetHandler,
   createImportListHandler,
+  createImportMayCreateHandler,
   createImportOptionsHandler,
   createImportUndoHandler,
 } from "../features/imports/handlers.ts"
@@ -238,6 +239,7 @@ import {
   ImportCreateCommand,
   ImportGetQuery,
   ImportListQuery,
+  ImportMayCreateQuery,
   ImportOptionsCommand,
   ImportUndoCommand,
 } from "@domain/imports"
@@ -380,6 +382,7 @@ commandBus.register(ImportOptionsCommand, createImportOptionsHandler(importDepen
 commandBus.register(ImportUndoCommand, createImportUndoHandler(importDependencies))
 commandBus.register(ImportCancelCommand, createImportCancelHandler(importDependencies))
 queryBus.register(ImportGetQuery, createImportGetHandler(importDependencies))
+queryBus.register(ImportMayCreateQuery, createImportMayCreateHandler(importDependencies))
 queryBus.register(ImportListQuery, createImportListHandler(importDependencies))
 queryBus.register(ImportCheckQuery, createImportCheckHandler(importDependencies))
 commandBus.register(BillingCheckoutCommand, createBillingCheckoutHandler(billingDependencies))

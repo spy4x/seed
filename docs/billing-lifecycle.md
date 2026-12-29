@@ -23,6 +23,22 @@ owner gets on the way.
 
 Later changes, such as a renewal, a failed payment or a cancellation, arrive the same way.
 
+### Invoice history
+
+The migration history row for `2027_02_10_0012_billing_invoices` records when storage became
+available in `migrations.created_at`. Only the updated API writes receipts. Older deliveries,
+including any handled by an older API during deployment or rollback, have unknown amounts.
+There is no backfill.
+
+For each successful invoice, `billing_invoices` keeps the first accepted event's provider time,
+actual amount in minor units, currency and decimals. A free or trial invoice can have a known
+zero amount. Failed attempts create no receipt. The event guard and receipt commit together.
+Several event ids can describe one invoice, so count receipts by invoice id.
+
+Customer and subscription references stay inside billing and can be absent. A receipt alone
+never links a customer to a person or group, grants access or changes a plan. One-time purchases
+and refunds keep their own records. The demo seeds synthetic receipts and wipes them nightly.
+
 The webhook keeps these rules:
 
 - A repeated event id changes nothing, so Stripe's retries are safe.

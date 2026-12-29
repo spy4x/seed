@@ -399,10 +399,26 @@ export const apiTokensModule: AdminModule = {
       title: `AdminAppCredentials.title`,
       View: AppCredentialsView,
     },
-    { path: ADMIN_BLOG_UPLOAD_TOKENS_PATH, View: UploadTokensView },
-    { path: ADMIN_BLOG_UPLOAD_TOKEN_NEW_PATH, View: UploadTokenNewView },
-    { path: ADMIN_OPERATOR_TOKENS_PATH, View: OperatorTokensView },
-    { path: ADMIN_OPERATOR_TOKEN_NEW_PATH, View: OperatorTokenNewView },
+    {
+      path: ADMIN_BLOG_UPLOAD_TOKENS_PATH,
+      title: `AdminBlogUploadTokens.title`,
+      View: UploadTokensView,
+    },
+    {
+      path: ADMIN_BLOG_UPLOAD_TOKEN_NEW_PATH,
+      title: `AdminBlogUploadTokens.newTitle`,
+      View: UploadTokenNewView,
+    },
+    {
+      path: ADMIN_OPERATOR_TOKENS_PATH,
+      title: `AdminOperatorTokens.title`,
+      View: OperatorTokensView,
+    },
+    {
+      path: ADMIN_OPERATOR_TOKEN_NEW_PATH,
+      title: `AdminOperatorTokens.newTitle`,
+      View: OperatorTokenNewView,
+    },
   ],
   personTabs: [
     {

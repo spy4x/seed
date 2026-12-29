@@ -16,14 +16,17 @@ The SPA's two pages name no kind, so a product's kind reuses them:
 - `/imports/new?kind=notes` picks the file, refusing a wrong type or a file past the kind's size
   before the upload, and lists the person's recent imports of that kind in the selected group.
 - `/imports/:importId` follows the import through its steps. While it is ready, the person matches
-  columns to fields; every change checks all the rows again 400 ms later. One check runs at a
-  time: a change while one runs waits for its answer, drops it and checks again with the latest
-  mapping. Problems show on the
-  20 preview rows, and the refused rows further down are listed by line, counted as a spreadsheet
-  counts them (the header is line 1). The save button names the count of rows a save writes. A
-  ready import, and one that asks the person for something, offers "Cancel import" behind a
-  confirmation: it deletes the import with its file and returns to the kind's picker. A saved
-  import offers the kind's list and an undo behind a confirmation.
+  columns to fields; every change checks all the rows again 400 ms later. One check runs at a time:
+  a change while one runs waits for its answer, drops it and checks again with the latest mapping.
+  Problems show on the 20 preview rows, and the refused rows further down are listed by line,
+  counted as a spreadsheet counts them (the header is line 1). The save button names the count of
+  rows a save writes. A ready import, and one that asks the person for something, offers "Cancel
+  import" behind a confirmation: it deletes the import with its file and returns to the kind's
+  picker. A saved import offers the kind's list and an undo behind a confirmation. After a reload
+  the page shows the mapping, choices and kept rows of the last save asked for, from the import's
+  `preview`.
+
+What both pages say when the group's plan has no room is under "Plan limits" below.
 
 A kind's `ImportKindView` may add two parts. The notes kind adds neither, yet its server review
 shows the "Check the rows" section below, with no choice fields:
@@ -57,17 +60,18 @@ or above with the notes on. The screens are `libs/ui/imports/import-screen.tsx`,
 kind are `libs/ui/imports/import-kinds.ts`, and the state is `apps/spa/src/state/imports.ts`.
 
 The admin app's Imports module (`/imports`) lists every group's imports by status: the group, the
-kind, the uploader's id, the counts, how long the read and the save took, and why one failed. It
-never shows the file, its name, its cells, or the options and choices a person gave.
+kind, the uploader's id, the counts, how long the read and the save took, and why one failed or
+which plan limit refused its save. It never shows the file, its name, its cells, or the options and
+choices a person gave.
 
 ## The steps
 
 | Status       | What happened                                                                   |
 | ------------ | ------------------------------------------------------------------------------- |
 | `READING`    | Uploaded. The read job has not finished.                                        |
-| `READY`      | Read: the header, the first 20 rows, the row count and a guessed mapping.       |
+| `READY`      | Read: the header, the first 20 rows, the row count and a guessed mapping. Also after a save the plan refused: `refusal` says which limit. |
 | `NEEDS_INPUT` | The kind's read asked the person for something. `input` says what; the file stays. |
-| `FAILED`     | The file could not be read, or the save was refused. `failure` says why.        |
+| `FAILED`     | The file could not be read, or a save was refused for a reason other than the plan. `failure` says why. |
 | `COMMITTING` | The person saved it. The commit job is writing the records.                     |
 | `COMMITTED`  | The records are written, as one batch. Rows left out are counted.               |
 | `UNDONE`     | The batch was removed the way its kind removes records (notes go to the trash). |
@@ -75,10 +79,11 @@ never shows the file, its name, its cells, or the options and choices a person g
 The file's bytes are kept in `imports.file` only while they are needed. They are dropped, with the
 preview's first 20 rows (`imports.sample`), when the import is saved or fails. Nightly cleanup
 deletes unsaved imports and their files more than a day after upload, including those waiting in
-`NEEDS_INPUT`. Once a save is accepted, cleanup counts that day from the save request instead.
-A `READY` or `NEEDS_INPUT` import the person cancels is deleted at once,
-with its file; no job waits on either status, so none is left behind. Saved and undone imports stay
-until their group or their uploader goes.
+`NEEDS_INPUT`. Once a save is accepted, cleanup counts that day from the save request instead, so an
+import the plan refused stays a day from its last save. `keptUntil` in the API's answer is that
+time, or `null` for an import with no file left. A `READY` or `NEEDS_INPUT` import the person
+cancels is deleted at once, with its file; no job waits on either status, so none is left behind.
+Saved and undone imports stay until their group or their uploader goes.
 
 ## The API
 
@@ -90,9 +95,9 @@ Under `/api/groups/:groupId/imports`, over HTTP only, because a file is an uploa
 | `GET /`                                              | The person's own imports in the group, newest first, up to 50. |
 | `GET /:importId`                                     | One import, with its preview.                                  |
 | `POST /:importId/check`, `{ mapping }`               | Every refused row (up to 100, 10 errors each). Saves nothing. 429 `IMPORT_BUSY` while another check of the import runs. |
-| `POST /:importId/commit`, `{ mapping, choices?, keep? }` | 202 with the import. The commit job saves it. 429 `IMPORT_BUSY` while another save of the import reads it. |
+| `POST /:importId/commit`, `{ mapping, choices?, keep? }` | 202 with the import, without its preview. The commit job saves it. 429 `IMPORT_BUSY` while another save of the import reads it. |
 | `POST /:importId/options`, `{ options }`             | 202 with the import, reading again. Only from `NEEDS_INPUT`.   |
-| `POST /:importId/undo`                               | The import, undone, in the same request.                       |
+| `POST /:importId/undo`                               | The import, undone, in the same request, without its preview.  |
 | `DELETE /:importId`                                  | 204. Cancels a `READY` or `NEEDS_INPUT` import: deletes it and its file. |
 
 A mapping is the field's key to the zero-based column: `{ "title": 0, "body": 1 }`. A field the
@@ -106,13 +111,20 @@ save read per import at a time, and at most `IMPORT_READS_MAX` (4) file reads pe
 request past either cap is refused at once with 429 `IMPORT_BUSY` and `Retry-After: 1`, before the
 file is read. A check and a save of the same import may run together.
 
+An upload asks whether the person may add the kind's records to the group, then whether the group's
+plan has room for one more, before it reads the file, so a refusal costs no memory. The API then
+takes one upload at a time from a person and four per API process, counted together with a group's
+file and the admin panel's blog images and catalog photos (`apps/api/middlewares/open-uploads.ts`).
+One more is refused at once with 429 `rate_limited` and `Retry-After: 1`. A file has three minutes
+to arrive; its place is free again when the request ends, however it ends.
+
 A group may hold at most `IMPORT_PENDING_MAX` (5) imports that still keep their file, and
 `IMPORT_PENDING_BYTES_MAX` (20 MiB) of those files. An upload past either is refused with 409
 `UPLOADS_PENDING` before its file is stored; saving, failing or cancelling an import frees its room.
 
 Every step records a change on the group's change log (`import.created`, `import.read`,
 `import.needs-input`, `import.rereading`, `import.failed`, `import.committing`,
-`import.committed`, `import.undone`, `import.cancelled`). Each member's socket
+`import.refused`, `import.committed`, `import.undone`, `import.cancelled`). Each member's socket
 gets the hint; the import's screen then reads the import again with `GET /:importId`. Imports are
 not part of the changes pull, because it would show them to every member.
 
@@ -120,7 +132,8 @@ Errors keep the API's one shape (`docs/api-errors.md`) and reuse reasons the app
 words for: `GROUP_NOT_FOUND` and `ITEM_NOT_FOUND` (404), `INVALID_REQUEST` (400, also an unknown
 kind), `IMPORT_REFUSED` (422, a file that cannot be read), `FILE_TOO_LARGE` (413),
 `VERSION_CONFLICT` (409, a step the import's status does not allow), `UPLOADS_PENDING` (409, the
-group's cap on waiting imports) and `ROLE_INSUFFICIENT` (403).
+group's cap on waiting imports), `ROLE_INSUFFICIENT` (403) and `PLAN_LIMIT_REACHED` (402, an upload
+to a group whose plan has no room).
 The one reason of their own is `IMPORT_BUSY` (429, a check or save past the read cap above). The
 message names the exact problem.
 
@@ -138,14 +151,54 @@ message names the exact problem.
 ## A save is whole or nothing
 
 The commit job reads the stored file again, checks every row under the saved mapping and writes
-every valid row in one transaction. It also writes the batch to `import_records` and drops the
-file. If the group's plan has no room, or the uploader lost their role, nothing is written and the
-import is marked `FAILED` with the reason in words. Any other fault rolls the transaction back and
-the job is tried again. Both jobs run only on an import in the step they finish, so a rerun writes
-nothing twice.
+every valid row in one transaction. It also writes the batch to `import_records` and drops the file.
+If the group's plan has no room, nothing is written and the import goes back to `READY` with its
+file, mapping, choices and kept rows ("Plan limits" below). If the uploader lost their role or the
+kind refuses the rows, nothing is written and the import is marked `FAILED` with the reason in
+words. Any other fault rolls the transaction back and the job is tried again. Both jobs run only on
+an import in the step they finish, so a rerun writes nothing twice.
 
 Undo runs in the request, in one transaction. It hands the batch's ids to the kind's `undo`, which
 removes them through the aggregate's own delete. An id already gone is skipped.
+
+## Plan limits
+
+A kind names the plan limits its records count against in `planLimits`, on its `ImportKindLimits`
+(`docs/billing-plans.md`), and when each is checked:
+
+```ts
+planLimits: { maxNotes: "upload" } // the notes kind
+planLimits: { maxOrders: "upload", maxCustomers: "save" } // a product's kind with two limits
+```
+
+- **`upload`**: every saved row adds a record of this limit, so a group with no room for one more is
+  refused before the file is read. The upload's own transaction asks again.
+- **`save`**: a row may add such a record or reuse one, so only the save can tell.
+
+A kind without `planLimits` is never refused for the plan at the upload. The kind's `commit` still
+checks every limit itself, from `context.allowances`: `planLimits` is what the screens and the
+upload ask, never the guard of the save. Each limit named needs a count in `LIMIT_USAGE`
+(`libs/server/billing/limit-usage.ts`); without one the API and the worker refuse to start. With
+billing off nothing is checked and no notice shows.
+
+**Before the upload.** `/imports/new` shows the plan's notice in place of the options and the
+picker. The page asks the group's billing, which counts notes and members; a limit it has no count
+for is noticed there only when the plan's cap is 0. The upload's 402 brings the same notice in every
+other case. The notice leaves by itself once the plan or the count changes.
+
+**At the save.** When `commit` throws a `PlanError`, the job rolls the rows back, stores the refusal
+in `imports.refusal` and returns the import to `READY`. Everything the person did stays on the
+server: the file, the mapping, the choices and the kept rows. The import answers
+`refusal: { code, entitlement, limit, tooMany, cleared }`:
+
+- `tooMany`: the group had room, but less than the file's rows need.
+- `cleared`: the plan has room now, so the notice leaves. After `tooMany` only a larger cap clears
+  it, since the server does not count the rows again.
+
+The save button stays enabled under the notice: a press is a new save that sends the latest choices
+and drops the stored refusal. Nothing is saved by itself after a payment. The Billing tab shows the
+person "Your import is waiting", with a link, for their newest import whose refusal is cleared. The
+import still counts towards the group's cap on waiting imports ("The API" above).
 
 ## Options, review and choices
 
@@ -248,8 +301,10 @@ aggregate's table. Its rows go when the import goes; the records stay.
      `context.choices`, and answers the new ids;
    - `undo(tx, ids, context)`: removes them through the aggregate's own delete.
 2. List it in `importKinds` (`libs/server/imports/registry.ts`).
-3. Put its `id`, `accept`, `maxBytes` and `maxRows` in `libs/domain` (`ImportKindLimits`, as
-   `NOTE_IMPORT_KIND`), so the server kind and the SPA's picker read the same limits.
+3. Put its `id`, `accept`, `maxBytes`, `maxRows` and `planLimits` ("Plan limits" above) in
+   `libs/domain` (`ImportKindLimits`, as `NOTE_IMPORT_KIND`), so the server kind and the SPA's
+   picker read the same limits. Give each plan limit its "too many rows" words in `TOO_MANY_KEYS`
+   (`libs/ui/billing/plan-refusal.tsx`); without them the notice says the limit is used up.
 4. Add its case to `importKindView` (`libs/ui/imports/import-kinds.ts`), with its words as catalog
    keys, `href` (where "Go to" leads) and `removed`: the address that lists the records an undo
    removed, and an optional `show` step before going there (the notes turn on their deleted notes).

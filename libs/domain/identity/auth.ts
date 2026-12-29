@@ -249,7 +249,7 @@ export const accountDeleteSchema = type({
 })
 export type AccountDelete = typeof accountDeleteSchema.infer
 
-/** Why a group stops its owner from deleting their account. */
+/** Why a group or personal plan stops someone from deleting their account. */
 export enum AccountDeletionBlockReason {
   /** Other people are still members: hand the group over or remove them first. */
   Members = 1,
@@ -259,10 +259,10 @@ export enum AccountDeletionBlockReason {
   PlanEnding = 3,
 }
 
-/** A group the person owns that must be dealt with before their account can be deleted. */
+/** A group the person owns, or their personal plan when both group fields are null. */
 export interface AccountDeletionBlocker {
-  groupId: string
-  name: string
+  groupId: string | null
+  name: string | null
   reason: AccountDeletionBlockReason
   /** When its plan ends, as an ISO timestamp, for {@link AccountDeletionBlockReason.PlanEnding}. */
   endsAt: string | null

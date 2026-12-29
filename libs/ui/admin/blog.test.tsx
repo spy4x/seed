@@ -5,6 +5,7 @@
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { stub } from "@std/testing/mock"
 import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
@@ -20,6 +21,7 @@ import { BLOG_SEARCH_MAX_LENGTH, BLOG_SLUG_MAX_LENGTH } from "@domain/blog"
 import { useState } from "preact/hooks"
 import { type Language, LANGUAGES, SITE_LANGUAGES } from "@domain/identity"
 import { languageName } from "@spy4x/preact-ui/language-picker"
+import { createFormatters } from "@spy4x/time/format"
 import {
   ADMIN_BLOG_NO_FILTER,
   AdminBlogListScreen,
@@ -47,6 +49,7 @@ const window = new Window({ url: "http://admin.localhost/blog" })
 const own = {
   document: globalThis.document,
   FormData: globalThis.FormData,
+  DataTransfer: globalThis.DataTransfer,
   getComputedStyle: globalThis.getComputedStyle,
 }
 
@@ -54,6 +57,7 @@ beforeAll(() => {
   Object.assign(globalThis, {
     document: window.document,
     FormData: window.FormData,
+    DataTransfer: window.DataTransfer,
     getComputedStyle: window.getComputedStyle.bind(window),
   })
 })
@@ -158,6 +162,7 @@ const listed: AdminBlogListResponse = {
       updatedAt: "2026-10-02T10:00:00.000Z",
       coverUrl: null,
       coverAlt: null,
+      coverFile: null,
     },
   ],
   counts: { all: 3, draft: 1, scheduled: 1, published: 1 },
@@ -545,6 +550,47 @@ describe("the blog editor", () => {
     expect(document.querySelector("[data-e2e=admin-blog-insert-image]")?.textContent).toBe(
       "Insert image",
     )
+  })
+
+  it(`keeps the selection when the body loses focus before Insert image becomes available`, async () => {
+    const props = editorProps([])
+    await mount(<AdminBlogEditorScreen {...props} />)
+    const body = find<HTMLTextAreaElement>(`[data-e2e=admin-blog-body]`)
+    body.focus()
+    body.setSelectionRange(0, 6)
+    body.blur()
+
+    const calls: unknown[] = []
+    let open = false
+    const image: NonNullable<AdminBlogEditorScreenProps[`image`]> = {
+      image: NO_BLOG_IMAGE_DIALOG,
+      onOpen: () => {
+        open = true
+      },
+      onClose: () => {},
+      onInsert: (_file, _alt, selection) => {
+        calls.push(selection)
+        return Promise.resolve(null)
+      },
+    }
+    await mount(<AdminBlogEditorScreen {...props} image={image} />)
+    expect(find(`[data-e2e=admin-blog-body]`)).toBe(body)
+    await clickOn(find(`[data-e2e=admin-blog-insert-image]`))
+    const opened = { ...image, image: { ...NO_BLOG_IMAGE_DIALOG, open } }
+    await mount(<AdminBlogEditorScreen {...props} image={opened} />)
+    const input = find<HTMLInputElement>(`#blog-image-file`)
+    // Deno's object URLs only accept its own Blob, not the page's File.
+    using _preview = stub(URL, `createObjectURL`, () => `blob:http://admin.localhost/preview`)
+    const file = new window.File([`x`], `shot.png`, { type: `image/png` })
+    Object.defineProperty(input, `files`, { configurable: true, writable: true, value: [file] })
+    await act(() => {
+      input.dispatchEvent(new window.Event(`change`, { bubbles: true }) as unknown as Event)
+    })
+    await settle()
+    await type(`[data-e2e=admin-blog-image-alt]`, `A`)
+    await submit(`[data-e2e=admin-blog-image-submit]`)
+    await settle()
+    expect(calls).toEqual([{ start: 0, end: 6 }])
   })
 
   it("passes each typed field up and saves on submit", async () => {
@@ -1065,24 +1111,27 @@ describe("the blog editor", () => {
     expect(document.body.textContent).toContain("Pick a time in the future.")
   })
 
-  it("offers no email once the post was sent, and says when it went", async () => {
-    const sent: BlogPost = {
+  it("shows the queue time and subscriber count and offers no resend (#2843)", async () => {
+    const queuedAt = "2026-10-01T09:17:00.000Z"
+    const queued: BlogPost = {
       ...saved,
       status: "published",
       publishAt: "2026-10-01T09:00:00.000Z",
       publishedAt: "2026-10-01T09:00:00.000Z",
       newsletterList: "news",
-      newsletterSentAt: "2026-10-01T09:00:05.000Z",
+      newsletterSentAt: queuedAt,
       newsletterRecipients: 312,
       crosspostedAt: null,
       devtoUrl: null,
     }
-    await mount(<AdminBlogEditorScreen {...editorProps([], { post: sent })} />)
-    expect(find("[data-e2e=admin-blog-emailed]").textContent).toContain("Emailed to 312 on")
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: queued })} />)
+    expect(find("[data-e2e=admin-blog-emailed]").textContent).toBe(
+      `Email queued on ${createFormatters().dateTime(queuedAt)} for 312 subscribers.`,
+    )
     expect(find<HTMLInputElement>("[data-e2e=admin-blog-slug]").readOnly).toBe(true)
     await mount(
       <AdminBlogEditorScreen
-        {...editorProps([], { post: { ...sent, status: "scheduled" }, dialog: "publish-now" })}
+        {...editorProps([], { post: { ...queued, status: "scheduled" }, dialog: "publish-now" })}
       />,
     )
     expect(has("[data-e2e=admin-blog-email]")).toBe(false)

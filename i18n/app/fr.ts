@@ -51,6 +51,10 @@ export default {
   "BlogComment.loadFailed":
     "Impossible de charger l’article. Vérifiez votre connexion et réessayez.",
   "BlogComment.retry": "Réessayer",
+  "BlogComment.limited": "Trop de requêtes. Patientez un instant et réessayez.",
+  "BlogComment.blog": "Aller au blog",
+  "BlogComment.copyDraft":
+    "Copiez votre commentaire avant de quitter cette page. Ajoutez ensuite un moyen de connexion à votre compte.",
   "BlogComment.gone": "Cet article n’est plus disponible.",
   "BlogComment.field": "Votre commentaire",
   "BlogComment.hint": "Une personne lit chaque commentaire avant qu’il apparaisse.",
@@ -439,6 +443,7 @@ export default {
   "Import.recent": "Vos imports récents",
   "Import.statusReading": "Lecture",
   "Import.statusReady": "Colonnes à associer",
+  "Import.statusRefused": "Pas encore importé",
   "Import.statusFailed": "Échec",
   "Import.statusNeedsInput": "Attend votre réponse",
   "Import.statusCommitting": "Import en cours",
@@ -515,6 +520,10 @@ export default {
   "Import.undone": "Import annulé",
   "Import.gone": "Cet import n’existe plus",
   "Import.goneText": "Un fichier jamais importé est supprimé au bout d’un jour.",
+  "Import.keptUntil": "Votre fichier et vos choix sont conservés jusqu’au {time}.",
+  "WaitingImport.title": "Votre import vous attend",
+  "WaitingImport.text": "{file} est prêt à être importé.",
+  "WaitingImport.open": "Reprendre l’import",
   "Import.viewer":
     "Vous êtes lecteur dans {group}. Demandez le rôle d’éditeur à un administrateur ou au propriétaire.",
   "Import.offline": "Vous êtes hors ligne. Il faut une connexion pour importer un fichier.",
@@ -886,6 +895,24 @@ export default {
   "GroupBillingPanel.unitYear": "par an",
   "GroupBillingPanel.unitMemberMonth": "par membre et par mois",
   "GroupBillingPanel.unitMemberYear": "par membre et par an",
+  "FoundingPrice.offer": "Tarif fondateur : places restantes, {count} sur {places}.",
+  "FoundingPrice.offerKept": "Conservé tant que vous gardez ce rythme de facturation.",
+  "FoundingPrice.regular": "prix normal",
+  "FoundingPrice.month": "{price} par mois",
+  "FoundingPrice.year": "{price} par an",
+  "FoundingPrice.memberMonth": "{price} par membre et par mois",
+  "FoundingPrice.memberYear": "{price} par membre et par an",
+  "FoundingPrice.keptMonth": "Tarif fondateur, conservé tant que vous payez au mois.",
+  "FoundingPrice.keptYear": "Tarif fondateur, conservé tant que vous payez à l’année.",
+  "FoundingPrice.soldOutTitle": "Plus aucune place fondateur",
+  "FoundingPrice.soldOutText":
+    "La dernière place a été prise avant l’ouverture de votre paiement. {plan} coûte désormais {amount}. Rien ne vous a été débité.",
+  "FoundingPrice.holdFailed": "Nous n’avons pas pu réserver de place. Réessayez.",
+  "FoundingPrice.continueAt": "Continuer à {amount}",
+  "FoundingPrice.periodMonthly": "Vous payez chaque mois. À l’année, c’est {price} par an.",
+  "FoundingPrice.switchWarning": "Changer met fin définitivement à votre tarif fondateur.",
+  "FoundingPrice.cancelWarning": "Si vous vous réabonnez plus tard, vous paierez le prix normal.",
+  "FoundingPrice.renew": "Renouvelez avant le {date} pour garder {amount}.",
   "GroupBillingPanel.wholeGroup": {
     "one": "Pour tout le groupe, jusqu’à {count} membre.",
     "many": "Pour tout le groupe, jusqu’à {count} membres.",
@@ -1048,6 +1075,8 @@ export default {
   "OnboardingCard.noteText": "La note de bienvenue vient de nous. Écrivez la vôtre.",
   "OnboardingCard.noteAction": "Écrire une note",
   "OnboardingCard.inviteTitle": "Invitez quelqu’un dans votre groupe",
+  "OnboardingCard.inviteDemoTitle":
+    "Invitez quelqu’un dans votre groupe. Votre groupe d’exemple compte déjà des membres.",
   "OnboardingCard.inviteText":
     "Cette personne verra les mêmes notes en direct, avec le rôle que vous lui donnez.",
   "OnboardingCard.inviteTextPlain":
@@ -1147,6 +1176,15 @@ export default {
     "other":
       "Son forfait autorise jusqu’à {count} notes. Les notes existantes restent lisibles et modifiables.",
   },
+  "PlanRefusalNotice.tooManyNotesTitle":
+    "Ce fichier contient plus de notes que le forfait du groupe {group} ne peut en accueillir",
+  "PlanRefusalNotice.tooManyNotesTitleUnnamed":
+    "Ce fichier contient plus de notes que le forfait de ce groupe ne peut en accueillir",
+  "PlanRefusalNotice.tooManyNotesText": {
+    "one": "Le forfait autorise jusqu’à {count} note. Rien n’a été importé.",
+    "many": "Le forfait autorise jusqu’à {count} notes. Rien n’a été importé.",
+    "other": "Le forfait autorise jusqu’à {count} notes. Rien n’a été importé.",
+  },
   "PlanRefusalNotice.membersText": {
     "one": "Son forfait autorise jusqu’à {count} membre.",
     "many": "Son forfait autorise jusqu’à {count} membres.",
@@ -1228,9 +1266,14 @@ export default {
   "GuestScreens.offText": "Il n’est pas possible d’essayer l’application sans compte ici.",
   "GuestScreens.terms":
     "En continuant, vous acceptez les <terms>conditions d’utilisation</terms> et la <privacy>politique de confidentialité</privacy>.",
+  "GuestScreens.termsForBoth":
+    "En essayant l’application ou en créant un compte, vous acceptez les <terms>conditions d’utilisation</terms> et la <privacy>politique de confidentialité</privacy>.",
   "GuestScreens.privacyOnly":
     "Lisez la <privacy>politique de confidentialité</privacy> pour savoir comment vos données sont utilisées.",
   "GuestScreens.tryNow": "Essayer maintenant",
+  "GuestScreens.dailyWipe": "Nous supprimons toutes les données de la démo chaque jour.",
+  "GuestScreens.noTransfer":
+    "Votre travail dans la démo ne sera pas transféré vers un compte réel.",
   "GuestScreens.tryLine":
     "Aucun compte nécessaire. Ajoutez une méthode de connexion plus tard pour garder votre travail.",
   "GuestScreens.noAccount": "Pas encore de compte ?",
@@ -1553,6 +1596,9 @@ export default {
   "Notes.deletedLoading": "Chargement des notes supprimées…",
   "Notes.deletedEmpty": "Aucune note supprimée",
   "Notes.loading": "Chargement des notes…",
+  "Notes.offlineUnavailable": "Les notes ne sont pas encore disponibles hors ligne",
+  "Notes.offlineHint":
+    "Connectez-vous à Internet pour charger les notes de ce groupe sur cet appareil.",
   "Notes.empty": "Aucune note pour l’instant",
   "Notes.emptyHint":
     "Les notes que vous écrivez ici sont partagées avec tous les membres de {group}.",
@@ -2545,7 +2591,7 @@ export default {
   "AccountDelete.copyFirst":
     "Vous voulez d’abord une copie ? <link>Téléchargez vos données</link>.",
   "AccountDelete.deleteHidden": "Supprimer<hidden> mon compte</hidden>",
-  "AccountDelete.checking": "Vérification de vos groupes…",
+  "AccountDelete.checking": "Vérification de votre compte…",
   "AccountDelete.explain": {
     "one":
       "Vous serez déconnecté immédiatement sur tous vos appareils. Votre compte et les groupes que vous êtes seul à utiliser seront supprimés définitivement dans {count} jour. Connectez-vous avant pour restaurer votre compte. Les notes que vous avez écrites dans les groupes d’autres personnes y restent, attribuées à « Utilisateur supprimé ».",
@@ -2555,8 +2601,13 @@ export default {
       "Vous serez déconnecté immédiatement sur tous vos appareils. Votre compte et les groupes que vous êtes seul à utiliser seront supprimés définitivement dans {count} jours. Connectez-vous avant pour restaurer votre compte. Les notes que vous avez écrites dans les groupes d’autres personnes y restent, attribuées à « Utilisateur supprimé ».",
   },
   "AccountDelete.deleting": "Suppression…",
-  "AccountDelete.blocked":
-    "Vous êtes propriétaire de groupes que d’autres personnes utilisent ou paient encore. Réglez d’abord la situation de chacun, puis revenez.",
+  "AccountDelete.blocked": "Avant de supprimer votre compte, réglez chaque point ci-dessous.",
+  "AccountDelete.personalPlan": "Votre forfait personnel",
+  "AccountDelete.personalSubscription": "Résiliez d’abord votre forfait personnel.",
+  "AccountDelete.personalEnding":
+    "Votre forfait est résilié mais reste actif jusqu’au {day}. Attendez qu’il prenne fin.",
+  "AccountDelete.personalEndingPeriod":
+    "Votre forfait est résilié. Attendez la fin de la période payée.",
   "ApprovalPage.pageTitle": "Associer {app} · {product}",
   "ApprovalPage.title": "Associer {app} à {product} ?",
   "ApprovalPage.selfNamed":
@@ -2692,6 +2743,8 @@ export default {
   "AuthScreen.lostDevice": "Appareil perdu ? <link>Retour à la connexion</link>",
   "AuthScreen.sending": "Envoi…",
   "AuthScreen.orCreate": "ou créez un compte",
+  "AuthScreen.price": "Vous démarrez avec le forfait Gratuit.",
+  "AuthScreen.seePricing": "Voir les tarifs",
   "AuthScreen.createAccount": "Créer un compte",
   "AuthScreen.connectSignIn": "Connectez-vous pour continuer à associer l’application.",
   "AuthScreen.connectSignUp": "Créez un compte pour continuer à associer l’application.",

@@ -459,10 +459,11 @@ function planLine(
   customer: AdminBillingCustomer,
   plans?: readonly Plan[],
 ): string {
-  return t.t(`AdminBillingCustomer.planLine`, {
+  const line = t.t(`AdminBillingCustomer.planLine`, {
     plan: billingPlanName(t, customer.planId, plans),
     count: seatsOf(customer),
   })
+  return customer.founding ? t.t(`AdminBillingCustomer.founding`, { plan: line }) : line
 }
 
 /** `4 × €9.00 = €36.00`, or what a trial would pay. */

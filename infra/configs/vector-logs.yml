@@ -17,6 +17,11 @@ sinks:
   victorialogs:
     type: elasticsearch
     inputs: [logs]
+    # A slow log store must not stall the counters that read the same container lines.
+    buffer:
+      type: memory
+      max_events: 500
+      when_full: drop_newest
     endpoints: ['${VLOGS_URL}/insert/elasticsearch/']
     api_version: v8
     compression: gzip

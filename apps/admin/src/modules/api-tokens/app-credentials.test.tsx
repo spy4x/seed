@@ -163,15 +163,15 @@ describe(`the operator's app credentials page`, () => {
     )
   })
 
-  it(`names the tab after the page, not after the section it is under`, () => {
-    const route = apiTokensModule.routes.find((route) => route.path === `/api-tokens/apps`)!
-    expect(ADMIN_ENGLISH.t(route.title!)).toBe(`App credentials`)
-  })
-
-  it(`offers Delete on other people's credentials only`, async () => {
+  it(`offers Delete for others' credentials and directs the operator to their profile for their own`, async () => {
     await open()
     expect(has(deleteOf(theirs))).toBe(true)
     expect(has(deleteOf(mine))).toBe(false)
+    const cells = document.querySelectorAll(`tbody td:last-child`)
+    expect([...cells].map((cell) => cell.textContent)).toEqual([
+      `Delete`,
+      `Manage this in your app profile.`,
+    ])
   })
 
   it(`deletes after the confirm, says so, reads the page again and moves focus to the list`, async () => {

@@ -14,6 +14,7 @@ import { addBlogImage, type BlogImageFile, readBlogImageFile } from "@server/blo
 import type { BlogActor } from "@server/blog/postgres-blog-repository.ts"
 import type { ServerFiles } from "@server/files/files.ts"
 import type { APIContext } from "../../_types.ts"
+import type { OpenUploads } from "../../middlewares/open-uploads.ts"
 import { codeForStatus, errorResponse } from "../../services/error-response.ts"
 
 /** What the image routes call. */
@@ -50,7 +51,11 @@ const TOO_LARGE = `An image can be up to ${BLOG_IMAGE_MAX_BYTES / 1024 / 1024} M
  *   the first exists.
  */
 export function createAdminBlogImageRoutes(
-  { limit, images }: { limit: MiddlewareHandler; images: AdminBlogImages },
+  { limit, uploads, images }: {
+    limit: MiddlewareHandler
+    uploads: OpenUploads
+    images: AdminBlogImages
+  },
 ): Hono<APIContext> {
   const route = new Hono<APIContext>()
   route.onError((error, c) => {
@@ -63,7 +68,7 @@ export function createAdminBlogImageRoutes(
     })
   })
   return route
-    .post(`/blog/images`, limit, async (c) => {
+    .post(`/blog/images`, limit, uploads.limit, async (c) => {
       const id = c.req.query(`id`) ?? ``
       if (!isUuid(id)) {
         throw new BlogImageError(`INVALID_REQUEST`, `Name the image with a UUID in "id".`)
@@ -74,7 +79,10 @@ export function createAdminBlogImageRoutes(
       }
       let bytes: Uint8Array
       try {
-        bytes = await readBoundedBody(c.req.raw, { maxBytes: BLOG_IMAGE_MAX_BYTES })
+        bytes = await readBoundedBody(c.req.raw, {
+          maxBytes: BLOG_IMAGE_MAX_BYTES,
+          deadlineMs: uploads.deadlineMs,
+        })
       } catch (error) {
         if (error instanceof PayloadTooLargeError) {
           throw new BlogImageError(`PHOTO_TOO_LARGE`, TOO_LARGE)

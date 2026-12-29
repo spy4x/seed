@@ -25,6 +25,7 @@ import {
   ImportStatus,
   type ImportSummary,
 } from "@domain/imports"
+import type { PlanRefusal } from "@domain/billing"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
 import type { ImportKindView, ImportKindWords, ImportOptions } from "./import-kinds.ts"
@@ -39,6 +40,7 @@ import {
   RefusedRows,
   toSave,
 } from "./import-ready.tsx"
+import { FOCUSABLE, ImportPlanSwitch } from "./import-plan.tsx"
 
 export { IMPORT_MAPPER_ID, IMPORT_REVIEW_PAGE, RefusedRows, toSave }
 
@@ -55,6 +57,12 @@ interface ImportPageProps {
 }
 
 export interface ImportNewScreenProps extends ImportPageProps {
+  groupId?: string
+  /**
+   * Why the group's plan would refuse the file, known before one is chosen, or why it refused the
+   * last one (`refused`). The notice takes the place of the form and the picker.
+   */
+  plan?: { refusal: PlanRefusal; refused: boolean } | null
   /** The name of the file being uploaded, or `null`. */
   uploading?: string | null
   /** Why the server refused the last file, in words; `null` when nothing was refused. */
@@ -71,20 +79,12 @@ export interface ImportNewScreenProps extends ImportPageProps {
   onOptions?: (value: ImportOptions) => void
 }
 
-/** The controls a person can move focus to: where a file chosen too early sends it. */
-const FOCUSABLE = [
-  `input:not([type="hidden"]):not(:disabled)`,
-  `select:not(:disabled)`,
-  `textarea:not(:disabled)`,
-  `button:not(:disabled)`,
-  `[tabindex]:not([tabindex="-1"])`,
-].join(`, `)
-
 /**
  * `/imports/new?kind=`: one file picker that uploads the file it is given at once, with the kind's
  * limits in its hint, and "Your recent imports" under it. The picker refuses a wrong type or an
  * oversized file itself, so the API never sees one. A viewer sees why they cannot import instead.
- * A kind with upload options draws its form above the picker. A file chosen before the form is
+ * A group whose plan has no room sees the plan's notice instead, except offline, where the offline
+ * line alone is said. A kind with upload options draws its form above the picker. A file chosen before the form is
  * ready is not uploaded: the picker says to fill in the form, and focus moves into it.
  */
 export function ImportNewScreen(props: ImportNewScreenProps): JSX.Element {
@@ -126,7 +126,12 @@ export function ImportNewScreen(props: ImportNewScreenProps): JSX.Element {
       />
       <Stack class="max-w-xl">
         {props.forbidden ? <Viewer {...props} words={words} /> : (
-          <>
+          <ImportPlanSwitch
+            groupId={props.groupId ?? ``}
+            groupName={props.groupName}
+            plan={offline ? null : props.plan ?? null}
+            navigate={props.navigate}
+          >
             {offline && <Offline />}
             {options && (
               <div ref={form} class="flex flex-col gap-4" data-e2e="import-options">
@@ -160,7 +165,7 @@ export function ImportNewScreen(props: ImportNewScreenProps): JSX.Element {
             <p role="status" aria-live="polite" class="text-sm text-muted" data-e2e="import-upload">
               {uploading !== null && t.t(`Import.uploading`, { file: uploading })}
             </p>
-          </>
+          </ImportPlanSwitch>
         )}
         {mine.length > 0 && (
           <section aria-labelledby="import-recent" class="mt-6" data-e2e="import-recent">
@@ -178,7 +183,7 @@ export function ImportNewScreen(props: ImportNewScreenProps): JSX.Element {
                   >
                     <bdi class="min-w-0 truncate font-medium text-foreground">{item.fileName}</bdi>
                     <span class="flex shrink-0 gap-2 text-sm text-muted">
-                      <span>{statusWord(t, item.status)}</span>
+                      <span>{statusWord(t, item)}</span>
                       <span aria-hidden="true">·</span>
                       <When at={item.createdAt} />
                     </span>
@@ -196,6 +201,8 @@ export function ImportNewScreen(props: ImportNewScreenProps): JSX.Element {
 export interface ImportScreenProps extends ImportPageProps {
   /** The import as the server last said it is, or `null` while the first read runs. */
   summary: ImportSummary | null
+  /** The person may choose the group's plan: its owner. Anyone else is told to ask the owner. */
+  mayUpgrade?: boolean
   /** Which column each field reads, as the person set it. */
   mapping: ColumnMap
   onMap?: (key: string, column: number | null) => void
@@ -238,7 +245,8 @@ export interface ImportScreenProps extends ImportPageProps {
  * skeleton; a ready import shows the column mapper with the check's problems on its preview rows,
  * the refused rows further down the file, and "Import N notes"; a save in progress says the person
  * can leave; a saved one offers "Go to notes" and an undo behind a confirmation. Each step moves
- * focus to its heading and says it in a polite live region.
+ * focus to its heading and says it in a polite live region, except the step back after a save the
+ * plan refused: the plan's notice takes focus there, so the refusal is heard once.
  */
 export function ImportScreen(props: ImportScreenProps): JSX.Element {
   const { kind, summary } = props
@@ -246,6 +254,16 @@ export function ImportScreen(props: ImportScreenProps): JSX.Element {
   const words = kind.words(t)
   const heading = useRef<HTMLHeadingElement>(null)
   const status = summary === null ? null : stepOf(summary)
+  // The step on the page, and whether a save the plan just refused led to it.
+  const step = useRef<{ status: string | null; refused: boolean }>({ status: null, refused: false })
+  const before = step.current.status
+  if (status !== before) {
+    step.current = {
+      status,
+      refused: before === `COMMITTING` && status === `READY` && !!summary?.refusal,
+    }
+  }
+  const refused = step.current.refused
   const first = useRef(true)
   useEffect(() => {
     // The page's first step is the page itself; only a change of step moves focus.
@@ -254,7 +272,7 @@ export function ImportScreen(props: ImportScreenProps): JSX.Element {
       first.current = false
       return
     }
-    heading.current?.focus()
+    if (!refused) heading.current?.focus()
   }, [status])
   const title = summary === null ? `` : headingOf(t, words, summary, props.check, props.keep ?? [])
   return (
@@ -268,7 +286,9 @@ export function ImportScreen(props: ImportScreenProps): JSX.Element {
         back={{ href: kind.href, label: words.goTo }}
         navigate={props.navigate}
       />
-      <p role="status" aria-live="polite" class="sr-only" data-e2e="import-status">{title}</p>
+      <p role="status" aria-live="polite" class="sr-only" data-e2e="import-status">
+        {refused ? `` : title}
+      </p>
       {summary === null
         ? <LoadingSkeleton rows={4} />
         : (
@@ -282,9 +302,15 @@ export function ImportScreen(props: ImportScreenProps): JSX.Element {
               {title}
             </h2>
             {props.offline && <Offline />}
-            {props.forbidden
-              ? <Viewer {...props} words={words} />
-              : <Step {...props} summary={summary} words={words} heading={heading} />}
+            {props.forbidden ? <Viewer {...props} words={words} /> : (
+              <Step
+                {...props}
+                summary={summary}
+                words={words}
+                heading={heading}
+                refused={refused}
+              />
+            )}
           </Stack>
         )}
     </Stack>
@@ -357,6 +383,7 @@ function Step(
     summary: ImportSummary
     words: ImportKindWords
     heading: RefObject<HTMLHeadingElement>
+    refused: boolean
   },
 ): JSX.Element {
   const { summary, words, kind } = props
@@ -509,12 +536,12 @@ function Offline(): JSX.Element {
 }
 
 /** A status as the recent list says it. */
-function statusWord(t: Translator<string>, status: ImportStatus): string {
-  switch (status) {
+function statusWord(t: Translator<string>, item: ImportSummary): string {
+  switch (item.status) {
     case ImportStatus.READING:
       return t.t(`Import.statusReading`)
     case ImportStatus.READY:
-      return t.t(`Import.statusReady`)
+      return item.refusal ? t.t(`Import.statusRefused`) : t.t(`Import.statusReady`)
     case ImportStatus.FAILED:
       return t.t(`Import.statusFailed`)
     case ImportStatus.COMMITTING:

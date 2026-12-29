@@ -150,6 +150,98 @@ Deno.test("billing events against Postgres", async (t) => {
     const billing = new PostgresBillingRepository(sql)
 
     await t.step(
+      "paid invoices keep the actual charge and provider time once per invoice",
+      async () => {
+        const { groupId, owner } = await seedGroup(sql)
+        await sql`
+          INSERT INTO user_billing_customers (user_id, provider_customer_id)
+          VALUES (${owner}, 'cus_person')
+        `
+        await sql`
+          INSERT INTO billing_customers (group_id, provider_customer_id)
+          VALUES (${groupId}, 'cus_team')
+        `
+        const discounted = {
+          id: "evt_discount",
+          type: BillingEventType.PaymentSucceeded,
+          occurredAt: T0,
+          payment: {
+            invoiceId: "in_discount",
+            customerId: "cus_team",
+            subscriptionId: "sub_team",
+            amount: 735,
+            currency: "KWD",
+            decimals: 3,
+          },
+        } as const
+        const trial = {
+          ...discounted,
+          id: "evt_trial",
+          occurredAt: new Date(T0.getTime() - 1000),
+          payment: { ...discounted.payment, invoiceId: "in_trial", amount: 0 },
+        }
+        const personal = {
+          ...discounted,
+          id: "evt_person",
+          payment: {
+            invoiceId: "in_person",
+            customerId: "cus_person",
+            subscriptionId: null,
+            amount: 1500,
+            currency: "JPY",
+            decimals: 0,
+          },
+        }
+        const free = {
+          ...personal,
+          id: "evt_free",
+          payment: { ...personal.payment, invoiceId: "in_free", customerId: null, amount: 0 },
+        }
+        await sql`INSERT INTO billing_events (id, event_type) VALUES ('evt_old', 4)`
+        expect(
+          (await Promise.all([billing.applyEvent(discounted), billing.applyEvent(discounted)]))
+            .sort(),
+        )
+          .toEqual(["duplicate", "ignored"])
+        const replay = { ...discounted, id: "evt_again", occurredAt: new Date(T0.getTime() + 1000) }
+        expect(await billing.applyEvent(replay)).toBe("ignored")
+        expect(await billing.applyEvent(replay)).toBe("duplicate")
+        for (const invoice of [trial, free, personal]) {
+          expect(await billing.applyEvent(invoice)).toBe("ignored")
+        }
+        await billing.applyEvent({
+          ...personal,
+          id: "evt_failed",
+          type: BillingEventType.PaymentFailed,
+          payment: { ...personal.payment, invoiceId: "in_failed" },
+        })
+        const rows = await sql`
+          SELECT invoice_id, customer_id, subscription_id, amount::int, currency, decimals, occurred_at
+          FROM billing_invoices ORDER BY invoice_id
+        `
+        expect([...rows]).toEqual(
+          [discounted, free, personal, trial].map(({ payment, occurredAt }) => ({
+            ...payment,
+            occurredAt,
+          })),
+        )
+        await sql`
+          ALTER TABLE billing_invoices ADD CONSTRAINT reject_payment CHECK (invoice_id <> 'in_retry')
+        `
+        const retry = {
+          ...personal,
+          id: "evt_retry",
+          payment: { ...personal.payment, invoiceId: "in_retry" },
+        }
+        await expect(billing.applyEvent(retry)).rejects.toThrow("reject_payment")
+        await sql`ALTER TABLE billing_invoices DROP CONSTRAINT reject_payment`
+        expect(await billing.applyEvent(retry)).toBe("ignored")
+        expect(await sql`SELECT 1 FROM billing_invoices WHERE invoice_id = 'in_retry'`)
+          .toHaveLength(1)
+      },
+    )
+
+    await t.step(
       "a checkout's subscription puts the group on its plan and writes one plan-changed event",
       async () => {
         const { groupId, owner } = await seedGroup(sql)
@@ -312,6 +404,9 @@ Deno.test("billing events against Postgres", async (t) => {
       expect(outcome).toBe("ignored")
       expect(await billing.applyEvent(payment)).toBe("ignored")
       expect(await billing.applyEvent(payment)).toBe("duplicate")
+      const [receipt] =
+        await sql`SELECT customer_id FROM billing_invoices WHERE event_id = 'evt_g2'`
+      expect(receipt.customerId).toBe("cus_unknown")
     })
 
     const YEARLY = {
@@ -1661,19 +1756,16 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
           WHERE aggregate_type = ${JOB_AGGREGATE}
         `
         const sender = recordingSender()
-        const processor = createOutboxProcessor(
+        const processor = createOutboxProcessor({
           sql,
-          {
+          mail: {
             store: createPostgresAuthStore(sql),
             sender,
             brand: { webAppUrl: "http://app.localhost" },
             log: () => {},
           },
-          null,
-          null,
-          0,
-          false,
-        )
+          trialRequiresCard: false,
+        })
 
         expect((await processor.drainOnce()).failed).toBe(0)
 
@@ -1703,18 +1795,16 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
           UPDATE outbox_events SET available_at = now() WHERE aggregate_type = ${JOB_AGGREGATE}
         `
         const sender = recordingSender()
-        const processor = createOutboxProcessor(
+        const processor = createOutboxProcessor({
           sql,
-          {
+          mail: {
             store: createPostgresAuthStore(sql),
             sender,
             brand: { webAppUrl: "http://app.localhost" },
             log: () => {},
           },
-          null,
-          null,
-          7,
-        )
+          graceDays: 7,
+        })
 
         expect((await processor.drainOnce()).failed).toBe(0)
 

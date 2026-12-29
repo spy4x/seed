@@ -1,14 +1,14 @@
 import { computed, type ReadonlySignal, signal } from "@preact/signals"
 import type { SyncRunner, SyncRunnerState } from "@spy4x/realtime/sync-runner"
 import type { OfflineLayer } from "./index.ts"
-import { TAGS_COLLECTION } from "./tags-collection.ts"
+import type { Collections, CollectionsOptions } from "@spy4x/realtime/collections"
 
 /**
  * What a sign-out must know about the writes that have not reached the server: how many there are,
  * how many wait on the person's choice, and where that choice is made.
  */
 export interface UnsentCounts {
-  /** Every queued write, notes and tags, those that wait on a choice included. */
+  /** Every queued write, including those that wait on a choice. */
   unsent: number
   /**
    * The writes that never send by themselves: the server refused them (a conflict), or they are
@@ -22,23 +22,30 @@ export interface UnsentCounts {
   reviewGroupId: string | null
 }
 
+/** Read only the fields common to the registered outboxes, in parent-first order. */
+export function queuedWrites(
+  collections: Collections,
+  definitions: CollectionsOptions[`collections`],
+) {
+  const held = new Set(
+    collections.waiting().filter((entry) => entry.onPerson)
+      .map((entry) => `${entry.collection}\0${entry.entityId}`),
+  )
+  return definitions.flatMap((definition) =>
+    collections.get(definition).outbox.entries().map((entry) => ({
+      collection: definition.name,
+      payload: entry.payload as { groupId: string; name?: string; title?: string },
+      conflict: entry.status === `conflict` || held.has(`${definition.name}\0${entry.entityId}`),
+    }))
+  )
+}
+
 /** Counts the layer's queued writes as {@link UnsentCounts}. */
 export function countUnsent(layer: OfflineLayer): UnsentCounts {
-  const notes = layer.entries.value
-  const tags = layer.tagEntries.value
-  const refused = [...tags, ...notes].filter((entry) => entry.status === "conflict")
-  // A write held back by a refused parent is still `pending` in its own queue, so it is not counted
-  // twice.
-  const held = layer.collections.waiting().filter((waiting) => waiting.onPerson)
-    .map((waiting) =>
-      (waiting.collection === TAGS_COLLECTION ? tags : notes).find((entry) =>
-        entry.entityId === waiting.entityId && entry.status === "pending"
-      )
-    )
-    .filter((entry) => entry !== undefined)
-  const stuck = [...refused, ...held]
+  const writes = layer.queued.value
+  const stuck = writes.filter((write) => write.conflict)
   return {
-    unsent: notes.length + tags.length,
+    unsent: writes.length,
     conflicts: stuck.length,
     reviewGroupId: stuck[0]?.payload.groupId ?? null,
   }

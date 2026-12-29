@@ -437,11 +437,14 @@ Deno.test("an account made with Google unlinks it once another method holds a pr
       [HONEYPOT_FIELD_NAME]: "",
     })
     expect(asked.status).toBe(200)
-    await createOutboxProcessor(sql, {
-      store: app.db.authStore,
-      sender,
-      brand: { webAppUrl: ORIGIN },
-      log: () => {},
+    await createOutboxProcessor({
+      sql,
+      mail: {
+        store: app.db.authStore,
+        sender,
+        brand: { webAppUrl: ORIGIN },
+        log: () => {},
+      },
     }).drainOnce()
     const mail = sent.findLast((message) => message.to === "ada@new.example")
     const code = mail?.text?.match(/^([A-Za-z0-9_-]{8})$/m)?.[1]

@@ -31,7 +31,7 @@ import { offlineNotes as notesOverLayer } from "./offline/notes-collection.ts"
 import { offlineTags as tagsOverLayer } from "./offline/tags-collection.ts"
 import { conflictsToReview, OfflineStatus as OfflineStatusLine } from "./offline/OfflineStatus.tsx"
 import { benchmarkLocalData as benchmarkOverLayer } from "./offline/benchmark.ts"
-import { type QueueDatabases, refusedMessage, sendQueueOnce } from "./offline/send-once.ts"
+import { type QueueDatabases, sendQueueOnce, warnRefused } from "./offline/send-once.ts"
 import type { UnsentView, UnsentWait } from "./offline/unsent.ts"
 import { checkGuestWrites, watchUnsentSession } from "./offline/watch-unsent.ts"
 import { clearBrowserStorage } from "./browser-storage.ts"
@@ -40,7 +40,6 @@ import { canCallAs, createAppCallPort } from "./state/realtime-call.ts"
 import { type SessionState, sessionState, type SessionUser } from "./state/session.ts"
 import type { NoteItem } from "./state/notes.ts"
 import type { TagItem } from "./state/tags.ts"
-import { toasts } from "./state/toasts.ts"
 
 /**
  * The composition root (ADR 003): the one file that imports the WebSocket module
@@ -124,6 +123,7 @@ export const POLL_INTERVAL_MS = 30_000
 
 interface Session {
   userId: number
+  operatorId?: number
   /**
    * The calls port of this user: HTTP always, the socket in front of it while the WebSocket module
    * runs and its socket is open.
@@ -143,6 +143,11 @@ interface Session {
 let session: Session | null = null
 // App stops the session before wiping. With local data off there is no stored sign-in hint.
 let queueOwner: number | undefined
+
+/** The live marker can change before the app restarts the modules, even for the same user. */
+function ownsDevice(opened: Session): boolean {
+  return session === opened && opened.operatorId === undefined && !sessionState.value.viewAs
+}
 
 /** The signed-in session. Before sign-in every call fails as a dropped connection. */
 function sessionOrThrow(): Session {
@@ -202,7 +207,10 @@ export interface ChangeReads {
  * network. So one person's queue is never sent as another.
  */
 export function offlineTransportFor(userId: number, port: CallPort): OfflineTransport {
-  return { calls: port, canSend: () => session?.userId === userId && canCallAs(userId) }
+  return {
+    calls: port,
+    canSend: () => session?.userId === userId && ownsDevice(session) && canCallAs(userId),
+  }
 }
 
 /** Options of {@link startModules}. */
@@ -237,13 +245,17 @@ export const QUEUE_READ_DEADLINE_MS = 3_000
  * While no socket is open (the WebSocket module is off, or its socket is connecting, dropped or
  * blocked) the page triggers it itself: at the start, when the browser is back online, when the
  * tab is shown again, after its own write, and on a timer while the tab is visible. Calling it
- * again for the same user does nothing.
+ * again for the same user and operator does nothing. A support view uses only the server.
  */
 export function startModules(userId: number, reads: ChangeReads, options: StartOptions = {}): void {
-  if (session?.userId === userId) return
-  // A sign-in ends what a chosen sign-out decided: a later session end keeps the queue again.
-  deviceMemory.clearChosenSignOut()
+  const operatorId = sessionState.value.viewAs?.operatorId
+  if (session?.userId === userId && session.operatorId === operatorId) return
   stopChanges()
+  // A sign-in ends what a chosen sign-out decided: a later session end keeps the queue again.
+  if (operatorId === undefined) {
+    deviceMemory.clearChosenSignOut()
+    queueOwner = userId
+  }
   const port = createAppCallPort(
     switches.realtime ? { userId, socket: socketCalls, socketFirstOpen } : { userId },
   )
@@ -274,6 +286,7 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
   })
   const opened: Session = {
     userId,
+    operatorId,
     port,
     runner,
     polling: false,
@@ -282,9 +295,11 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
     options,
   }
   session = opened
-  queueOwner = userId
   let stopQueue = () => {}
-  if (switches.offline) {
+  if (operatorId !== undefined) {
+    // stopChanges leaves the previous layer running. Detach it without deleting its copies.
+    void stopOfflineLayer()
+  } else if (switches.offline) {
     const start = () => {
       // A queue kept when this person's session ended is theirs again: the layer opens and sends it.
       deviceMemory.claimKeptQueue(userId)
@@ -304,7 +319,7 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
     else {
       void settled.then(() => {
         if (
-          session === opened && !deviceMemory.owedIds().includes(userId) &&
+          ownsDevice(opened) && !deviceMemory.owedIds().includes(userId) &&
           !deviceMemory.discarding(userId)
         ) start()
       })
@@ -351,14 +366,14 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
 /**
  * The queue an earlier visit left while the local-data module is now off: sent once, at the start
  * and again whenever the browser comes back online, until the device holds none. Writes the server
- * refused are dropped, and one warning that stays until dismissed names them. Returns the way to
- * stop trying.
+ * refused are dropped. The warning names them only while this session owns the device.
  */
 function sendLeftQueue(opened: Session, options: StartOptions): () => void {
   let done = false
   let running = false
+  let hideTitles: (() => void) | undefined
   const run = async () => {
-    if (done || running || session !== opened || deviceMemory.discarding(opened.userId)) return
+    if (done || running || !ownsDevice(opened) || deviceMemory.discarding(opened.userId)) return
     running = true
     try {
       const result = await sendQueueOnce({
@@ -368,13 +383,7 @@ function sendLeftQueue(opened: Session, options: StartOptions): () => void {
         databases: options.databases,
       })
       done = result.done
-      if (result.refused.length > 0) {
-        toasts.warning({
-          body: refusedMessage(result.refused),
-          duration: 0,
-          dataE2E: `offline-queue-refused`,
-        })
-      }
+      hideTitles = warnRefused(ownsDevice(opened) ? result.refused : result.refused.length)
     } catch (error) {
       // The queue stays on the device; the next start or reconnect tries again.
       console.warn(`The offline queue could not be sent. The next start tries again.`, error)
@@ -384,7 +393,10 @@ function sendLeftQueue(opened: Session, options: StartOptions): () => void {
   }
   addEventListener(`online`, run)
   void run()
-  return () => removeEventListener(`online`, run)
+  return () => {
+    removeEventListener(`online`, run)
+    hideTitles?.()
+  }
 }
 
 /**
@@ -484,13 +496,13 @@ export function watchNotesQueue(listener: () => void): () => void {
  * device owes, or the device refused it) it reads the queue from the device: either way a sign-out
  * never deletes unsent writes without asking. A deletion the device owes runs first: one an earlier,
  * chosen sign-out left deletes this person's queue, and asking about it, or sending it, while it
- * goes would race it. Each wait ends after `queueReadDeadlineMs`: a read that stalls makes
- * it ask with the count the device gives, and with none in time either, the sign-out goes on. The
- * caller disposes it when the dialog closes.
+ * goes would race it. Each wait ends after `queueReadDeadlineMs`. A known queue that stalls still
+ * prompts. With no layer or database list in time, sign-out goes on. The caller disposes the
+ * watch when the dialog closes.
  */
 export function watchUnsentChanges(): Promise<UnsentWait | null> {
   const opened = session
-  if (!opened) return Promise.resolve(null)
+  if (!opened || !ownsDevice(opened)) return Promise.resolve(null)
   return watchUnsentSession({
     userId: opened.userId,
     transport: offlineTransportFor(opened.userId, opened.port),
@@ -498,8 +510,8 @@ export function watchUnsentChanges(): Promise<UnsentWait | null> {
     databases: opened.options.databases,
     deadlineMs: opened.options.queueReadDeadlineMs ?? QUEUE_READ_DEADLINE_MS,
     online: network.online,
-    canSend: () => canCallAs(opened.userId),
-    isCurrent: () => session === opened && !deviceMemory.discarding(opened.userId),
+    canSend: () => ownsDevice(opened) && canCallAs(opened.userId),
+    isCurrent: () => ownsDevice(opened) && !deviceMemory.discarding(opened.userId),
     forgetting: deviceMemory.whenForgettingSettled(),
   })
 }
@@ -510,7 +522,7 @@ export function watchUnsentChanges(): Promise<UnsentWait | null> {
  */
 export async function checkGuestQueue(guestId: number, action: `inspect` | `send`) {
   const opened = session
-  if (opened?.userId !== guestId) return `blocked` as const
+  if (opened?.userId !== guestId || !ownsDevice(opened)) return `blocked` as const
   const { storage, databases, queueReadDeadlineMs } = opened.options
   return await checkGuestWrites({
     userId: guestId,
@@ -519,9 +531,9 @@ export async function checkGuestQueue(guestId: number, action: `inspect` | `send
     deadlineMs: queueReadDeadlineMs ?? QUEUE_READ_DEADLINE_MS,
     forgetting: deviceMemory.whenForgettingSettled(),
     online: network.online,
-    canSend: () => canCallAs(guestId),
+    canSend: () => ownsDevice(opened) && canCallAs(guestId),
     isCurrent: () =>
-      session === opened && sessionState.value.user?.id === guestId &&
+      ownsDevice(opened) && sessionState.value.user?.id === guestId &&
       isGuest(sessionState.value.user) && !sessionState.value.isMfaRequired,
   }, action)
 }
@@ -587,7 +599,7 @@ export function rememberUser(
   storage?: OfflineStorage,
   databases?: QueueDatabases,
 ): void {
-  deviceMemory.rememberUser(user, storage, databases)
+  if (!sessionState.value.viewAs) deviceMemory.rememberUser(user, storage, databases)
 }
 
 /**

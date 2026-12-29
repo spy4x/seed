@@ -303,6 +303,8 @@ const screens: Record<string, VNode> = {
       busy={false}
       error={null}
       providers={[`google`]}
+      legal={{ terms: `https://www.example.com/terms`, privacy: `https://www.example.com/privacy` }}
+      price={{ href: `https://www.example.com/pricing` }}
     />
   ),
   "one-time code": (
@@ -543,6 +545,15 @@ const screens: Record<string, VNode> = {
     <GuestBanner wipeAt={null} signUpUrl={null} onDismiss={nothing} />
   ),
   "guest sign-out": <GuestSignOutDialog onKeep={nothing} onSignOut={nothing} onCancel={nothing} />,
+  "demo guest sign-out": (
+    <GuestSignOutDialog
+      demo
+      signUpUrl="https://app.example.com/sign-up"
+      onKeep={nothing}
+      onSignOut={nothing}
+      onCancel={nothing}
+    />
+  ),
   "guest refusal": <GuestRefusalDialog action="invite" onClose={nothing} />,
   "guest profile": (
     <>

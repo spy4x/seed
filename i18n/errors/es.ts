@@ -171,8 +171,7 @@ export default {
   "Reason.LINK_NOT_FOUND": "Este enlace ya no existe.",
   "Reason.MEMBER_NOT_FOUND": "Esta persona no es miembro del grupo.",
   "Reason.MFA_REQUIRED": "Primero escribe tu código de un solo uso.",
-  "Reason.FOUNDING_SOLD_OUT":
-    "El precio fundador está agotado. Recarga la página para ver el precio actual.",
+  "Reason.FOUNDING_SOLD_OUT": "No quedan plazas de fundador. Ahora se aplica el precio normal.",
   "Reason.PLAN_OWNED": "Este grupo ya es dueño de su plan, así que no hay nada más que pagar.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "Ese precio no está a la venta ahora. Recarga la página para ver el actual.",
@@ -260,7 +259,7 @@ export default {
   "Reason.AI_OFF":
     "Para escribir publicaciones hace falta un modelo de lenguaje, y este servidor no tiene ninguno.",
   "Reason.AI_BUDGET_SPENT":
-    "Se agotaron los tokens de este mes para escribir publicaciones. Inténtalo más tarde.",
+    "El catálogo alcanzó el límite de redacción de publicaciones para 30 días. Inténtalo más tarde.",
   "Reason.AI_FAILED": "El modelo no escribió la publicación. Inténtalo más tarde.",
   "Reason.UNKNOWN_PLAN": "Este plan no existe.",
   "Reason.UNKNOWN_PRODUCT":

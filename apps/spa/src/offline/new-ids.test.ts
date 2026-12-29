@@ -62,7 +62,11 @@ function device(state: { socket: boolean }) {
     now: () => "2026-10-03T00:00:00.000Z",
   })
   // No network: the pull of a group's changes cannot reach the server.
-  const copy = { pull: unreachable, drop: () => Promise.resolve() }
+  const copy = {
+    pull: unreachable,
+    drop: () => Promise.resolve(),
+    cursor: () => Promise.resolve(undefined),
+  }
   return {
     sent,
     notesLayer: { copy, cache, notes: collections.get(notesDefinition) },

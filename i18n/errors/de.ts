@@ -172,7 +172,7 @@ export default {
   "Reason.MEMBER_NOT_FOUND": "Diese Person ist kein Mitglied der Gruppe.",
   "Reason.MFA_REQUIRED": "Gib zuerst deinen Einmalcode ein.",
   "Reason.FOUNDING_SOLD_OUT":
-    "Der Gründerpreis ist ausverkauft. Lade die Seite neu, um den aktuellen Preis zu sehen.",
+    "Es sind keine Gründerplätze mehr frei. Jetzt gilt der reguläre Preis.",
   "Reason.PLAN_OWNED": "Dieser Gruppe gehört ihr Tarif schon, es gibt nichts mehr zu bezahlen.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "Dieser Preis gilt gerade nicht. Lade die Seite neu, um den aktuellen zu sehen.",
@@ -269,7 +269,7 @@ export default {
   "Reason.AI_OFF":
     "Zum Schreiben von Beiträgen braucht es ein Sprachmodell, und auf diesem Server ist keins eingerichtet.",
   "Reason.AI_BUDGET_SPENT":
-    "Die Tokens dieses Monats für Beiträge sind aufgebraucht. Versuch es später noch einmal.",
+    "Das 30-Tage-Limit für Beiträge in diesem Katalog ist erreicht. Versuch es später noch einmal.",
   "Reason.AI_FAILED":
     "Das Modell hat den Beitrag nicht geschrieben. Versuch es später noch einmal.",
   "Reason.UNKNOWN_PLAN": "Diesen Tarif gibt es nicht.",

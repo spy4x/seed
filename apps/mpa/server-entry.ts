@@ -17,7 +17,9 @@ const build = __WEBSITE_BUILD__
 
 registerIslands(
   // @ts-ignore: Vite replaces `import.meta.glob`; Deno's types do not know it.
-  import.meta.glob([`./islands/**/*.tsx`, `!**/*.test.*`], { eager: true }),
+  import.meta.glob([`./islands/**/*.tsx`, `../../libs/ui/blog/islands/*.tsx`, `!**/*.test.*`], {
+    eager: true,
+  }),
 )
 setAssets(
   build ? { ...build, devScripts: [] } : {

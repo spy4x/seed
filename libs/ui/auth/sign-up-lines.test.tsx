@@ -1,0 +1,210 @@
+/**
+ * What sign-up says before a person gives an email: the price line and the terms line, drawn in a
+ * browser DOM (happy-dom). Which line shows in each case, where its links go, and the order Tab
+ * meets them in.
+ */
+import { expect } from "@std/expect"
+import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { Window } from "happy-dom"
+import { render } from "preact"
+import { act } from "preact/test-utils"
+import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
+import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
+
+const window = new Window({ url: "http://app.localhost/" })
+const own = {
+  document: globalThis.document,
+  FormData: globalThis.FormData,
+  location: globalThis.location,
+}
+
+beforeAll(() => {
+  Object.assign(globalThis, {
+    document: window.document,
+    FormData: window.FormData,
+    location: window.location,
+  })
+})
+
+afterAll(async () => {
+  Object.assign(globalThis, own)
+  await window.happyDOM.close()
+})
+
+let root: HTMLElement | null = null
+
+afterEach(async () => {
+  if (root) await act(() => render(null, root!))
+  document.body.innerHTML = ""
+  root = null
+})
+
+const SITE = "https://www.example.com"
+const LEGAL = { terms: `${SITE}/terms`, privacy: `${SITE}/privacy` }
+const PRICE = { href: `${SITE}/pricing` }
+
+const PRICE_LINE = "You start on the free plan. See pricing, opens in a new tab"
+const FORM_TERMS = "By continuing you agree to the terms, opens in a new tab and " +
+  "privacy notice, opens in a new tab."
+const GUEST_TERMS = "By trying the app or creating an account, you agree to the " +
+  "terms, opens in a new tab and privacy notice, opens in a new tab."
+const PRIVACY_ONLY = "Read the privacy notice, opens in a new tab to see how your data is used."
+
+async function signUp(props: Partial<AuthScreenProps>): Promise<HTMLElement> {
+  if (root) await act(() => render(null, root!))
+  root?.remove()
+  root = document.createElement("div")
+  document.body.append(root)
+  await act(() =>
+    render(
+      <AuthScreen
+        screen="sign-up"
+        isSignedIn={false}
+        isMfaRequired={false}
+        busy={false}
+        error={null}
+        {...props}
+      />,
+      root!,
+    )
+  )
+  return root
+}
+
+/** The text of every line `selector` matches, so a second copy of a line fails the check too. */
+function lines(selector: string): string[] {
+  return [...root!.querySelectorAll(selector)].map((line) => line.textContent ?? "")
+}
+
+const terms = () => lines("[data-e2e=terms-line]")
+const price = () => lines("[data-e2e=price-line]")
+
+/** Each link of the two lines: its address, and how it opens. */
+function links(): (string | null)[][] {
+  return [...root!.querySelectorAll("[data-e2e=price-line] a, [data-e2e=terms-line] a")]
+    .map((link) => [link.getAttribute("href"), link.getAttribute("target")])
+}
+
+/** What Tab stops at in the card up to the submit button, in the page's order. */
+function tabStops(): string[] {
+  const stops = [...root!.querySelectorAll("a[href], button, input")]
+    .filter((stop) => stop.getAttribute("name") !== HONEYPOT_FIELD_NAME)
+  // A positive tabindex would take a stop out of the page's order.
+  expect(stops.filter((stop) => Number(stop.getAttribute("tabindex") ?? 0) !== 0)).toHaveLength(0)
+  const names = stops.map((stop) =>
+    stop.getAttribute("name") ?? stop.getAttribute("href") ?? stop.getAttribute("type") ?? ""
+  )
+  return names.slice(0, names.indexOf("submit") + 1)
+}
+
+describe("the price and terms lines on sign-up", () => {
+  it("says the price and the terms once each, with the guest option off", async () => {
+    await signUp({ legal: LEGAL, price: PRICE })
+    expect(price()).toEqual([PRICE_LINE])
+    expect(terms()).toEqual([FORM_TERMS])
+  })
+
+  it("says one set of terms for both choices with the guest option on", async () => {
+    await signUp({ legal: LEGAL, price: PRICE, guest: true })
+    expect(price()).toEqual([PRICE_LINE])
+    expect(terms()).toEqual([GUEST_TERMS])
+  })
+
+  it("names the privacy notice alone when the product has no terms page", async () => {
+    for (const guest of [false, true]) {
+      await signUp({ legal: { ...LEGAL, terms: null }, guest })
+      expect(terms()).toEqual([PRIVACY_ONLY])
+    }
+  })
+
+  it("says no price with billing off, in the demo or to an invited person, and keeps the terms", async () => {
+    for (
+      const props of [
+        { price: null },
+        { price: PRICE, demo: true },
+        { price: PRICE, next: "/invite/AbC_9" },
+      ]
+    ) {
+      await signUp({ legal: LEGAL, ...props })
+      expect(price()).toEqual([])
+      expect(terms()).toEqual([FORM_TERMS])
+    }
+  })
+
+  it("keeps an invited person's terms by the form with the guest option on", async () => {
+    await signUp({ legal: LEGAL, guest: true, next: "/invite/AbC_9" })
+    expect(terms()).toEqual([FORM_TERMS])
+  })
+
+  it("draws no terms and no link without a website, and leaves the slot before the button empty", async () => {
+    await signUp({ legal: null, price: { href: null } })
+    expect(price()).toEqual(["You start on the free plan."])
+    expect(terms()).toEqual([])
+    expect(links()).toEqual([])
+    expect(root!.querySelectorAll("[data-e2e=auth-form-before-submit]").length).toBe(0)
+  })
+
+  it("says the terms of both choices without links on a guest server without a website", async () => {
+    await signUp({ legal: null, guest: true })
+    expect(terms()).toEqual([
+      "By trying the app or creating an account, you agree to the terms and privacy notice.",
+    ])
+    expect(links()).toEqual([])
+  })
+
+  it("says neither while sign-up is closed, nor on the other screens", async () => {
+    for (
+      const props of [
+        { inviteOnly: true },
+        { screen: "sign-in" },
+        { screen: "one-time-code", isMfaRequired: true },
+      ] as const
+    ) {
+      await signUp({ legal: LEGAL, price: PRICE, ...props })
+      expect([...price(), ...terms()]).toEqual([])
+    }
+  })
+
+  it("opens every link in a new tab, so what was typed stays", async () => {
+    const all = [[PRICE.href, "_blank"], [LEGAL.terms, "_blank"], [LEGAL.privacy, "_blank"]]
+    await signUp({ legal: LEGAL, price: PRICE })
+    expect(links()).toEqual(all)
+    await signUp({ legal: LEGAL, price: PRICE, guest: true })
+    expect(links()).toEqual([all[1], all[2], all[0]])
+  })
+
+  it("meets the price before the email and the terms before the button on the way through with Tab", async () => {
+    await signUp({ legal: LEGAL, price: PRICE })
+    expect(tabStops()).toEqual([
+      PRICE.href,
+      "email",
+      "password",
+      "button",
+      LEGAL.terms,
+      LEGAL.privacy,
+      "submit",
+    ])
+  })
+
+  it("meets the guest's choice and its terms before the price with the guest option on", async () => {
+    await signUp({ legal: LEGAL, price: PRICE, guest: true })
+    expect(tabStops()).toEqual([
+      "/try",
+      LEGAL.terms,
+      LEGAL.privacy,
+      PRICE.href,
+      "email",
+      "password",
+      "button",
+      "submit",
+    ])
+  })
+
+  it("puts the terms after the bot check", async () => {
+    await signUp({ legal: LEGAL, botCheck: { siteKey: "1x00000000000000000000AA" } })
+    const slot = root!.querySelector("[data-e2e=auth-form-before-submit]")!
+    const order = [...slot.querySelectorAll("[role=group], [data-e2e=terms-line]")]
+    expect(order.map((part) => part.getAttribute("data-e2e") ?? "bot check"))
+      .toEqual(["bot check", "terms-line"])
+  })
+})

@@ -244,7 +244,7 @@ export function createBillingCheckoutHandler(
       })
       : null
     if (!reservation && data.founding) {
-      throw new BillingError("FOUNDING_SOLD_OUT", "The founding price is sold out")
+      throw new BillingError("FOUNDING_SOLD_OUT", "No founding places are left")
     }
     const result = await provider.createCheckout({
       planId: data.planId,

@@ -160,8 +160,7 @@ export default {
   "Reason.LINK_NOT_FOUND": "This link no longer exists.",
   "Reason.MEMBER_NOT_FOUND": "This person isn't a member of the group.",
   "Reason.MFA_REQUIRED": "Enter your one-time code first.",
-  "Reason.FOUNDING_SOLD_OUT":
-    "The founding price is sold out. Reload the page to see the current price.",
+  "Reason.FOUNDING_SOLD_OUT": "No founding places are left. The regular price applies now.",
   "Reason.PLAN_OWNED": "This group already owns its plan, so there's nothing more to pay.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "That price isn't on sale now. Reload the page to see the current one.",
@@ -243,7 +242,8 @@ export default {
     "Files aren't set up on this server, so nothing can be uploaded or downloaded.",
   "Reason.TRACKING_OFF": "Tracking links need the website's address.",
   "Reason.AI_OFF": "Writing posts needs a language model, and none is set up on this server.",
-  "Reason.AI_BUDGET_SPENT": "This month's tokens for writing posts are spent. Try again later.",
+  "Reason.AI_BUDGET_SPENT":
+    "The catalog has reached its 30-day limit for writing posts. Try again later.",
   "Reason.AI_FAILED": "The model didn't write the post. Try again later.",
   "Reason.UNKNOWN_PLAN": "This plan doesn't exist.",
   "Reason.UNKNOWN_PRODUCT":

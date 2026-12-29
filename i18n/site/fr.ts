@@ -266,6 +266,18 @@ export default {
   "HomeWho.issues": "Issues GitHub",
   "HomeFaq.eyebrow": "Questions",
   "HomeFaq.title": "Avant de commencer",
+  "Founding.month": "{price} par mois",
+  "Founding.year": "{price} par an",
+  "Founding.memberMonth": "{price} par membre et par mois",
+  "Founding.memberYear": "{price} par membre et par an",
+  "Founding.either": "{month} ou {year}",
+  "Founding.orYear": "ou {price}",
+  "Founding.regular": "prix normal",
+  "Founding.offer": "Tarif fondateur : places restantes, {count} sur {places}.",
+  "Founding.kept": "Gardez ce tarif tant que vous restez abonné avec le même rythme de facturation",
+  "Founding.faqQuestion": "Qu’est-ce que le tarif fondateur ?",
+  "Founding.faqAnswer":
+    "Les {places} premiers groupes payants paient {price}, au lieu de {regular}. Ils gardent ce tarif tant qu’ils restent abonnés. Il prend fin définitivement si l’abonnement s’arrête ou s’ils passent du mensuel à l’annuel ou l’inverse. Le nombre de places restantes est le vrai. Un paiement en cours réserve une place pendant {minutes} minutes ; le nombre peut donc remonter.",
   "Pricing.title": "Tarifs de Seed : un starter SaaS gratuit sous licence MIT",
   "Pricing.description":
     "Seed est gratuit sous licence MIT, sans offre payante. Le faire tourner coûte un serveur Linux au prix de votre hébergeur, plus les services que vous activez.",
