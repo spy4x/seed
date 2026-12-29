@@ -17,8 +17,8 @@ own, and only when you set its own website id ([The app's events](#the-apps-even
 
    Set both or neither: the website refuses to start with one alone. The id is written into every
    page, so it is not a secret.
-3. Create the goals and funnels below in Umami (Reports). Their names are the convention; Umami
-   matches nothing by name.
+3. [Preview the website goal and funnel](#configure-website-reports). Add any other reports
+   you need in Umami.
 4. Update the privacy page (`apps/mpa/routes/[[lang]]/privacy.tsx`) if your setup differs: it
    describes this one.
 
@@ -95,6 +95,36 @@ compare-source) -->
 section's own name. For a link `/analytics.js` names, it is `header`, `footer`, or the `id` of the
 nearest element that has one.
 
+## Configure website reports
+
+1. In the operator's ignored `infra/envs/.env.signals`, set `UMAMI_API_URL` to your trusted
+   Umami origin, `MPA_UMAMI_WEBSITE_ID` to the public site's id, `UMAMI_API_TOKEN` to a token
+   with permission to list its reports, and `SIGNALS_GOAL_EVENT` to `try-demo`. Environment
+   values take precedence. Keep the token out of the browser and command line.
+2. For a product, edit `websiteLinks` in `libs/server/signals/reports.ts` to match the header,
+   hero and closing banner. Use public destination labels or paths and the exact
+   `data-umami-event` names. Omit origins, queries, personal data and secrets. This list
+   describes the links and never changes tracking. Set the goal to one listed event.
+3. Run `deno task signals:reports`. It reads saved reports and previews changes. Check which
+   clicks count. If three links lead to sign-up but only the banner sends `sign-up`, that
+   goal misses the other two. Every occurrence of the selected event on the website counts,
+   including links outside the list. A click shows intent. Account creation (`signed-up`)
+   and upgrades (`upgraded`) belong to the separate app id. Verify payments in billing.
+4. Reserve the distinct names `Signals website goal` and `Signals website funnel`. An existing
+   match will be edited, even if created by hand. Resolve collisions first. Keep the names
+   stable when changing events. The funnel starts on any page and allows 60 minutes for the
+   goal. Other names stay untouched and nothing is deleted.
+5. Only to save, use a token allowed to edit this site's reports for this run and run
+   `deno task signals:reports --apply`. Run one operator at a time. A failure can leave earlier
+   writes in place. Preview again before retrying. After success both should be unchanged.
+   The daily review never applies reports.
+
+To verify tracking, use a consenting test visit with Do Not Track off. Open the home page,
+click the header demo link once and check for `try-demo` in Umami's website events for that
+period. Check the goal and funnel after processing. With Do Not Track on, expect no event.
+Missing credentials skip web collection. An unset goal leaves the count unknown. A successful
+read with no matching events gives zero. A quiet period alone cannot validate the setup.
+
 ## Goals and funnels
 
 These exist in the Umami of seedsaas.com. A product built on Seed creates its own.
@@ -129,7 +159,7 @@ MPA_UMAMI_WEBSITE_ID=<the website id, the same as above>
 
 `UMAMI_API_URL` and `UMAMI_API_TOKEN` are the ones tracking links use, with an optional
 `UMAMI_PUBLIC_URL` for the address visitors are sent to ([catalog.md](catalog.md)); the token is a
-secret, read by the API only and never sent to the browser. The page also names a refused token and
+secret, never sent to the browser. The page also names a refused token and
 an unknown website id.
 
 The app's steps need `SPA_UMAMI_WEBSITE_ID` ([The app's events](#the-apps-events)) in place of

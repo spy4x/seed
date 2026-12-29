@@ -27,7 +27,8 @@ Each collector is optional and runs only when its settings are there
 | Ops       | Any [operations source](settings.md#self-improving-review) | Error logs, slow requests, failed pipelines, firing alerts, unresolved issues and failing checks |
 
 - **Web.** The same Umami values as the admin app's Stats page ([analytics](analytics.md)).
-  `SIGNALS_GOAL_EVENT` names the event that counts as the goal, such as `signup-click`.
+  `SIGNALS_GOAL_EVENT` names the event that counts as the goal, such as `try-demo`.
+  [Preview the website reports and verify a click](analytics.md#configure-website-reports).
 - **Product.** It reads counts only, never a row, inside a read-only transaction. A table this
   database lacks is left out. For a separate database user, give it `SELECT` on `users`,
   `auth_audits`, `billing_events`, `outbox_events` and your main table, and pass its address as
