@@ -8,7 +8,9 @@ import { type FieldErrors, fieldErrors } from "@spy4x/validation"
 import type { ApiErrorBody, ErrorCode, ErrorReason } from "@domain/errors"
 import { AccessError, guestRefusal, GuestRefusalError } from "@domain/identity"
 import { FilesOffError } from "@server/files/files.ts"
-import { DemoResetError } from "./sign-up-gate.ts"
+
+/** The demo cannot keep a new account until its reset has finished. */
+export class DemoResetError extends Error {}
 
 /** What an error answer says besides its code. */
 export interface ErrorResponseOptions {

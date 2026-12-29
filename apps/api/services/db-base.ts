@@ -33,7 +33,7 @@ import { PostgresBillingRepository } from "@server/billing/postgres-billing-repo
 import { emailChanges } from "@server/auth/email-verification.ts"
 import type { Lockout } from "@spy4x/server/lockout"
 import { createPasswordCheckFailures } from "./password-locked.ts"
-import { DemoResetError } from "./sign-up-gate.ts"
+import { DemoResetError } from "./error-response.ts"
 import { createTotpFailures } from "./totp-failures.ts"
 import { scheduleStarterData } from "@server/jobs/starter-data.ts"
 import { enqueueApiTokenCreatedMail } from "@server/jobs/api-token-mail.ts"
