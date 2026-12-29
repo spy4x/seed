@@ -1038,6 +1038,8 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Sharing checklist",
   "AdminBlogEditor.videoLink": "Video and Short",
   "AdminBlogEditor.publishedUpdated": "Published {date} · Updated {updated}.",
+  "AdminBlogEditor.newsletterSkipped":
+    "Newsletter skipped. Email or the selected list was unavailable.",
   "AdminBlogEditor.emailQueued": {
     "one": "Email queued on {date} for {count} subscriber.",
     "other": "Email queued on {date} for {count} subscribers.",

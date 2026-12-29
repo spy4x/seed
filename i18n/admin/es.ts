@@ -1100,6 +1100,8 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Lista para compartir",
   "AdminBlogEditor.videoLink": "Video y Short",
   "AdminBlogEditor.publishedUpdated": "Publicada el {date} · Actualizada el {updated}.",
+  "AdminBlogEditor.newsletterSkipped":
+    "Se omitió el boletín. El envío de correo o la lista seleccionada no estaba disponible.",
   "AdminBlogEditor.emailQueued": {
     "one": "Correo en cola el {date} para {count} suscriptor.",
     "many": "Correo en cola el {date} para {count} suscriptores.",
