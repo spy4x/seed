@@ -66,6 +66,7 @@ async function draw(node: VNode, selling = true): Promise<void> {
 }
 
 const find = (name: string) => document.querySelector<HTMLElement>(`[data-e2e="${name}"]`)
+const has = (name: string) => find(name) !== null
 const text = (name: string) => find(name)?.textContent ?? null
 /** Which `data-e2e` element holds focus, or `null`. */
 const focused = () => document.activeElement?.closest("[data-e2e]")?.getAttribute("data-e2e")
@@ -94,8 +95,8 @@ describe("the picker of a group whose plan has no room", () => {
   it("gives way to the notice, the recent imports staying under it", async () => {
     const refused = summary({ kind: `bank`, refusal: REFUSAL })
     await draw(picker({ recent: [refused, summary({ kind: `bank` })] }))
-    expect(find("import-options")).toBeNull()
-    expect(document.querySelector("#import-file")).toBeNull()
+    expect(has("import-options")).toBe(false)
+    expect(document.querySelector("#import-file") === null).toBe(true)
     expect(billing()?.getAttribute("href")).toContain("/billing")
     const words = [...document.querySelectorAll(`[data-e2e="import-recent-item"]`)]
       .map((item) => item.textContent)
@@ -109,9 +110,9 @@ describe("the picker of a group whose plan has no room", () => {
     expect(region.getAttribute("role")).toBe("status")
     expect(region.textContent).toBe("")
     await draw(picker())
-    expect(find("import-plan")).toBe(region)
+    expect(find("import-plan") === region).toBe(true)
     expect(region.contains(find("plan-refusal"))).toBe(true)
-    expect(document.activeElement).toBe(document.body)
+    expect(document.activeElement === document.body).toBe(true)
   })
 
   it("takes the focus of the form it replaces, and gives it back to the first field", async () => {
@@ -135,22 +136,22 @@ describe("the picker of a group whose plan has no room", () => {
     const link = document.querySelector<HTMLElement>(`[data-e2e="import-recent-item"]`)!
     link.focus()
     await draw(picker({ recent, plan: { refusal: { ...NONE }, refused: false } }))
-    expect(document.activeElement).toBe(link)
+    expect(document.activeElement === link).toBe(true)
   })
 
   it("tells a member who does not own the group to ask the owner, with no way to Billing", async () => {
     await draw(picker({ plan: { refusal: { ...NONE, canUpgrade: false }, refused: false } }))
-    expect(find("plan-refusal-ask-owner")).not.toBeNull()
-    expect(billing()).toBeNull()
+    expect(has("plan-refusal-ask-owner")).toBe(true)
+    expect(billing() === null).toBe(true)
   })
 
   it("says only the viewer's line to a viewer and only the offline line offline", async () => {
     await draw(picker({ forbidden: true }))
-    expect(find("import-viewer")).not.toBeNull()
-    expect(find("plan-refusal")).toBeNull()
+    expect(has("import-viewer")).toBe(true)
+    expect(has("plan-refusal")).toBe(false)
     await draw(picker({ offline: true }))
-    expect(find("import-offline")).not.toBeNull()
-    expect(find("plan-refusal")).toBeNull()
+    expect(has("import-offline")).toBe(true)
+    expect(has("plan-refusal")).toBe(false)
   })
 
   it("says only its title where the app may not sell", async () => {
@@ -160,7 +161,7 @@ describe("the picker of a group whose plan has no room", () => {
       expect(said).toContain("Family")
       expect(said).not.toContain(". ")
       expect(said.endsWith(".")).toBe(false)
-      expect(billing()).toBeNull()
+      expect(billing() === null).toBe(true)
     }
   })
 })
@@ -220,7 +221,7 @@ describe("an import whose save the plan refused", () => {
 
   it("leaves focus alone when the page opens on it", async () => {
     await draw(screen({ summary: waiting() }))
-    expect(document.activeElement).toBe(document.body)
+    expect(document.activeElement === document.body).toBe(true)
     expect(text("import-status")).not.toBe("")
   })
 
@@ -234,31 +235,31 @@ describe("an import whose save the plan refused", () => {
     await draw(screen({ summary: waiting(), mayUpgrade: true }))
     billing()!.focus()
     await draw(screen({ summary: waiting({ cleared: true }), mayUpgrade: true }))
-    expect(find("plan-refusal")).toBeNull()
+    expect(has("plan-refusal")).toBe(false)
     expect(focused()).toBe("import-submit")
   })
 
   it("keeps the notice offline without its button", async () => {
     await draw(screen({ summary: waiting(), mayUpgrade: true, offline: true }))
-    expect(find("plan-refusal")).not.toBeNull()
-    expect(billing()).toBeNull()
+    expect(has("plan-refusal")).toBe(true)
+    expect(billing() === null).toBe(true)
   })
 
   it("asks a member who does not own the group to ask the owner", async () => {
     await draw(screen({ summary: waiting() }))
-    expect(find("plan-refusal-ask-owner")).not.toBeNull()
-    expect(find("plan-refusal-kept")).not.toBeNull()
+    expect(has("plan-refusal-ask-owner")).toBe(true)
+    expect(has("plan-refusal-kept")).toBe(true)
   })
 
   it("says its title and the kept line only where the app may not sell", async () => {
     await draw(screen({ summary: waiting(), mayUpgrade: true }), false)
     const kept = text("plan-refusal-kept")!
     expect(text("plan-refusal")!.replace(kept, "")).not.toContain("Nothing was imported")
-    expect(billing()).toBeNull()
+    expect(billing() === null).toBe(true)
   })
 
   it("shows nothing for an import no plan refused", async () => {
     await draw(screen({ kind: NOTES }))
-    expect(find("import-plan")).toBeNull()
+    expect(has("import-plan")).toBe(false)
   })
 })

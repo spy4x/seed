@@ -172,6 +172,6 @@ describe("the import that waits on the Billing tab", () => {
   it("is not shown when the list is refused", async () => {
     const list = () => Promise.resolve({ ok: false as const, status: 403, error: "" })
     await draw(<WaitingImport groupId={HOME} list={list} />)
-    expect(document.querySelector(`[data-e2e="waiting-import"]`)).toBeNull()
+    expect(link()).toBeNull()
   })
 })
