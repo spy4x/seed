@@ -186,16 +186,16 @@ it("keeps the dialog with the message when two-factor was already off", async ()
 })
 
 it("sends one two-factor reset however often it is confirmed while on its way", async () => {
-  let answer: (value: AdminApiResult<unknown>) => void = () => {}
+  const answers: ((value: AdminApiResult<unknown>) => void)[] = []
   const { request, calls } = fakeRequest((_path, init) =>
-    init?.method === "POST" ? new Promise((resolve) => answer = resolve) : undefined
+    init?.method === "POST" ? new Promise((resolve) => answers.push(resolve)) : undefined
   )
   const { state } = await withDialog(request)
   state.openDialog("reset-totp")
-  const first = state.act()
-  await state.act()
-  answer(ok({ user: grace }))
-  await first
+  const both = [state.act(), state.act()]
+  // Every request that was sent is answered, so a second one fails the count and hangs nothing.
+  for (const answer of answers) answer(ok({ user: grace }))
+  await Promise.all(both)
   expect(calls.filter((call) => call.startsWith("POST"))).toEqual([
     `POST /api/admin/users/42/totp/reset`,
   ])
