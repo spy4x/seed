@@ -1220,6 +1220,7 @@ CREATE TABLE blog_posts (
     cover_file VARCHAR(120),
     crossposted_at TIMESTAMPTZ,
     devto_url VARCHAR(2000),
+    newsletter_skipped BOOLEAN DEFAULT FALSE NOT NULL,
     CONSTRAINT blog_posts_slug_unique UNIQUE (slug),
     CONSTRAINT blog_posts_slug_check CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     CONSTRAINT blog_posts_status_check CHECK (status IN ('draft', 'scheduled', 'published')),
