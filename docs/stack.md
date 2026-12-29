@@ -15,6 +15,18 @@ what is running and how it is deployed.
 | `apps/mpa` | Preact, `@spy4x/preact-server` built with Vite ([website-server.md](website-server.md)) | The public website; REST to the API for the newsletter, the blog, the catalog and the contact links |
 | `apps/worker` | Deno, Node or Bun (`APP_RUNTIME`) | No inbound transport; drains `outbox_events` |
 
+### Private release probes
+
+In a separate container of the Deno API image, override the command with
+`deno run --allow-all apps/api/staged.ts`. Use a private network with no published port, public
+router or live API alias. Set `API_HOST` to `0.0.0.0` for a peer container (`API_PORT` defaults to
+8000). Supply the API's database settings and read-only access to the image store, or set
+`FILES=false` when files are off. Use read-only database credentials.
+
+Probe `GET /api/health` for database connectivity and `GET /api/blog/posts/<published-slug>` for
+the expected article. Only health and public blog reads are served. This process has no public
+rate limit, session handling, socket listener, migrations or background jobs.
+
 ## Services in compose
 
 Defined in `infra/compose/`:
