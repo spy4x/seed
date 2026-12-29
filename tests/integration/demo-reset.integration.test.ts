@@ -39,7 +39,7 @@ import { approveOAuthClient } from "./oauth-approval.ts"
 
 Deno.test("the wipe empties every table but the kept ones, keeps the blog, its old addresses, its earlier versions, where it was shared and the contact links, queues every stored file for deletion, and never reuses an id", async () => {
   await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+    await seedDemo(sql, OPTIONS)
     await sql`INSERT INTO backup_status (target, succeeded_at) VALUES ('database', now())`
     const [{ before }] = await sql<{ before: number }[]>`SELECT max(id) AS before FROM users`
     // The website's real posts, loaded from their files.
@@ -175,7 +175,7 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     const images = await sql<{ id: string }[]>`SELECT id FROM images`
     expect(images.map((row) => row.id)).toEqual([blogImage])
 
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+    await seedDemo(sql, OPTIONS)
     const [{ after }] = await sql<{ after: number }[]>`SELECT min(id) AS after FROM users`
     expect(after).toBeGreaterThan(before)
   })
@@ -336,7 +336,7 @@ Deno.test("a real newsletter subscriber survives two nightly resets, which leave
 Deno.test("an operator account left in the demo makes the worker seed it again", async () => {
   await withSchema(async (sql) => {
     // What a development seed of the same day leaves: the population and an administrator.
-    await seedDemo(new AppDbBase({ sql }), sql, { ...DEV_OPTIONS, dataSeed: 20261020 })
+    await seedDemo(sql, { ...DEV_OPTIONS, dataSeed: 20261020 })
     expect(await isDemoSeeded(sql, DAY)).toBe(false)
 
     await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)
