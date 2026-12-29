@@ -2,7 +2,7 @@
 import { BillingPeriod, FOUNDING_HOLD_MS, type Plan, PLANS, priceOf } from "@domain/billing"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { SaleOffer } from "../founding.ts"
-import { sitePrice } from "../site-price.ts"
+import { sitePrice } from "@ui/blog/site-price.ts"
 
 /** "$3 a month", or per member for a plan billed that way. */
 export function periodPrice(

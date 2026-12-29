@@ -438,8 +438,12 @@ export async function writeBilling(
 ): Promise<(SeededSubscription | null)[]> {
   const seeded: (SeededSubscription | null)[] = []
   const events: { id: string; eventType: number; receivedAt: Date }[] = []
-  const event = (eventType: number, ago: number) =>
-    events.push({ id: fakeProviderId(`evt`), eventType, receivedAt: at(ago) })
+  const invoices = []
+  const event = (eventType: number, ago: number) => {
+    const row = { id: fakeProviderId(`evt`), eventType, receivedAt: at(ago) }
+    events.push(row)
+    return row
+  }
   for (const subscription of data.subscriptions) {
     const groupId = groupIds[subscription.group]
     if (!groupId) {
@@ -451,7 +455,20 @@ export async function writeBilling(
     const since = at(subscription.customerSinceAgo)
     const ahead = (minutes: number) => at(-minutes)
     event(1, subscription.customerSinceAgo)
-    for (const ago of subscription.paymentsAgo) event(4, ago)
+    for (const ago of subscription.paymentsAgo) {
+      const paid = event(4, ago)
+      const pro = findPlan(PRO_PLAN_ID)!
+      invoices.push({
+        invoiceId: fakeProviderId(`in`),
+        eventId: paid.id,
+        occurredAt: paid.receivedAt,
+        customerId,
+        subscriptionId,
+        amount: periodCharge(pro, BillingPeriod.Monthly, subscription.seats)!,
+        currency: pro.currency,
+        decimals: currencyDecimals(pro.currency),
+      })
+    }
     let lastAgo = Math.min(subscription.customerSinceAgo, ...subscription.paymentsAgo)
     let rank = subscription.paymentsAgo.length > 0 ? 2 : 1
     if (subscription.pastDueSinceAgo !== null) {
@@ -499,6 +516,7 @@ export async function writeBilling(
     seeded.push({ groupId, customerId, subscriptionId })
   }
   if (events.length > 0) await sql`INSERT INTO billing_events ${sql(events)}`
+  if (invoices.length > 0) await sql`INSERT INTO billing_invoices ${sql(invoices)}`
   return seeded
 }
 

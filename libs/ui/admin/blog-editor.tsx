@@ -184,7 +184,7 @@ export interface AdminBlogEditorScreenProps {
   now: Date
   navigate?: Navigate
   /** "Insert image" beside the body, omitted for the demo admin or when Files is off. */
-  image?: Omit<AdminBlogImageProps, `textarea`>
+  image?: AdminBlogImageProps
 }
 
 /**
@@ -554,11 +554,7 @@ function Editor(props: AdminBlogEditorScreenProps): JSX.Element {
                       label: t.t(`AdminBlogEditor.write`),
                       content: (
                         <Stack gap="sm">
-                          {props.image && (
-                            <div class="flex justify-end">
-                              <AdminBlogImage {...props.image} textarea={body} />
-                            </div>
-                          )}
+                          <AdminBlogImage control={props.image} textarea={body} />
                           <Field
                             id={blogFieldId(`bodyMd`)}
                             label={<span class="sr-only">{t.t(`AdminBlogEditor.bodyLabel`)}</span>}

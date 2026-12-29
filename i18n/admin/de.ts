@@ -1077,6 +1077,8 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Checkliste zum Teilen",
   "AdminBlogEditor.videoLink": "Video und Short",
   "AdminBlogEditor.publishedUpdated": "Veröffentlicht am {date} · Aktualisiert am {updated}.",
+  "AdminBlogEditor.newsletterSkipped":
+    "Newsletter übersprungen. Der E-Mail-Versand oder die ausgewählte Liste war nicht verfügbar.",
   "AdminBlogEditor.emailQueued": {
     "one": "E-Mail am {date} für {count} Abonnenten in die Warteschlange gestellt.",
     "other": "E-Mail am {date} für {count} Abonnenten in die Warteschlange gestellt.",
@@ -2060,6 +2062,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used} von {max}",
   "AdminGroup.deletedAccount": "Ein gelöschtes Konto",
+  "AdminGroup.openUploader": "Konto der hochladenden Person öffnen",
   "AdminGroup.fileInNote": "{uploader} · {date} · in „{title}“",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · in „{title}“ (im Papierkorb)",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · in einer Notiz ohne Titel",

@@ -157,7 +157,7 @@ Deno.test(`counts the main table's new rows by its name, and refuses a name with
 
 Deno.test(`leaves out a count whose table this database does not have`, async () => {
   await withSchema(async (sql) => {
-    await sql`DROP TABLE billing_events`
+    await sql`ALTER TABLE billing_events RENAME TO hidden_billing_events`
     const signals = await readProductSignals(sql, period, previous, null, () => {})
     expect(Object.keys(signals).sort()).toEqual([`failedJobs`, `signIns`, `signUps`])
   })

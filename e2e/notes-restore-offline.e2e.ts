@@ -1,3 +1,4 @@
+import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { signIn } from "./fixtures/app.ts"
@@ -54,11 +55,12 @@ test.describe("restoring deleted notes", () => {
       expect(created.status(), await created.text()).toBe(201)
       await payForGroup(page.request, apiBase, groupId)
       const noteId = uuidV7()
-      const note = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-        headers,
-        data: { id: noteId, title: "Trip", body: "passport" },
+      await seedNote(page.request, headers, {
+        groupId,
+        id: noteId,
+        title: "Trip",
+        body: "passport",
       })
-      expect(note.status(), await note.text()).toBe(201)
       await openNotes(page, "Restore offline team")
       const titles = page.locator("[data-e2e=note-item-title]")
       await expect(titles).toHaveText(["Trip"])

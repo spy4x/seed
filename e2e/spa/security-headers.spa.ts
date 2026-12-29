@@ -1,3 +1,4 @@
+import { seedNote } from "../fixtures/notes.ts"
 import { type APIResponse, expect, test } from "@playwright/test"
 import { gotoApp, signIn } from "../fixtures/app.ts"
 import { refusalSource, watchCspViolations } from "../fixtures/csp.ts"
@@ -167,11 +168,12 @@ test("a signed-in walk through the app meets no refusal under the content securi
     const selected = await page.request.get("/api/groups/selected")
     const { groupId } = await selected.json()
     const noteId = uuidV7()
-    const note = await page.request.post(`/api/groups/${groupId}/notes`, {
-      headers,
-      data: { id: noteId, title: "Under the policy", body: "" },
+    await seedNote(page.request, headers, {
+      groupId,
+      id: noteId,
+      title: "Under the policy",
+      body: "",
     })
-    expect(note.status(), await note.text()).toBe(201)
     await gotoApp(page, "/groups", page.locator("[data-e2e=shell-ws-status]"))
     await gotoApp(page, `/groups/${groupId}`, page.locator("[data-e2e=group-general-name]"))
     await gotoApp(page, "/notes", page.locator("[data-e2e=note-new]"))

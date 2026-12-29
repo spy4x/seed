@@ -39,7 +39,6 @@ const DOMAIN_USES_SHARED_LIBRARY =
   `the domain reuses the shared library's error codes and wire types; moving them needs a ts-libs change`
 const SHARED_DATABASE_WIRING =
   `the worker shares the API's database wiring; apps/api/services moves out in seed#2143`
-const BLOG_FIGURES = `the admin preview draws the website's figures; they move in seed#2129`
 const CHECKS_APPS_AGREE = `the test's job is to check that two apps agree`
 
 const EXCEPTIONS: Exception[] = [
@@ -57,16 +56,6 @@ const EXCEPTIONS: Exception[] = [
     file: `libs/domain/identity/user.ts`,
     specifier: `@spy4x/server/sign-in`,
     reason: DOMAIN_USES_SHARED_LIBRARY,
-  },
-  {
-    file: `apps/admin/src/modules/blog/figure-preview.tsx`,
-    specifier: `../../../../mpa/post-figures.tsx`,
-    reason: BLOG_FIGURES,
-  },
-  {
-    file: `apps/admin/src/modules/blog/figure-preview.test.tsx`,
-    specifier: `../../../../mpa/post-figures.tsx`,
-    reason: BLOG_FIGURES,
   },
   {
     file: `apps/admin/src/modules/registry.test.ts`,

@@ -20,6 +20,7 @@ import { APP_CREDENTIALS_MESSAGES } from "@ui/tokens/app-credentials.tsx"
 import { createAppCredentialsStore } from "../state/app-credentials.ts"
 import { groupsStore } from "../state/groups.ts"
 import { leaveGuard } from "../state/leave.ts"
+import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { sessionState } from "../state/session.ts"
 import type { SignInMethodsHttp } from "../state/sign-in-methods.ts"
 import { AppNewView } from "./AppNewView.tsx"
@@ -311,11 +312,17 @@ describe(`AppNewView`, () => {
       user: { id: 7, guestSince: new Date(`2026-10-21T00:00:00.000Z`) } as User,
     }
     try {
+      demoMode.value = true
+      demoSignUpUrl.value = "https://app.example.com/sign-up"
+
       const { location } = await page()
+      expect(find("[data-e2e=guest-refusal] a").getAttribute("href")).toBe(demoSignUpUrl.value)
       expect(count(`[data-e2e=app-password]`)).toBe(0)
       await click(find(`[data-e2e=guest-refusal-close]`))
       expect(location.history.at(-1)).toBe(`/profile/api-tokens`)
     } finally {
+      demoMode.value = false
+      demoSignUpUrl.value = null
       sessionState.value = { ...sessionState.value, user: null }
     }
   })

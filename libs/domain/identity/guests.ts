@@ -152,12 +152,13 @@ export interface GuestSwitchResult {
 }
 
 /** What `POST /api/auth/guest` did: `started` (201), or nothing because a session is already open. */
-export type GuestStartAnswer = "started" | "already-guest" | "signed-in"
+export type GuestStartAnswer = GuestStartResponse["guest"]
 
 /** The body of `POST /api/auth/guest`'s answer. */
-export interface GuestStartResponse {
-  guest: GuestStartAnswer
-}
+export type GuestStartResponse =
+  | { guest: "started" }
+  | { guest: "already-guest"; userId: number }
+  | { guest: "signed-in" }
 
 /** The body of `GET /api/auth/guest/switch`: the choice that waits, or `null`. */
 export interface GuestSwitchResponse {

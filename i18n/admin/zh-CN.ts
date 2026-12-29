@@ -973,6 +973,7 @@ export default {
   "AdminBlogEditor.sharingChecklist": "分享清单",
   "AdminBlogEditor.videoLink": "视频和短视频",
   "AdminBlogEditor.publishedUpdated": "发布于{date} · 更新于{updated}。",
+  "AdminBlogEditor.newsletterSkipped": "已跳过简报发送。邮件服务或所选列表不可用。",
   "AdminBlogEditor.emailQueued": {
     "other": "已于{date}将发给 {count} 位订阅者的邮件加入发送队列。",
   },
@@ -1839,6 +1840,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used}/{max}",
   "AdminGroup.deletedAccount": "已删除的账号",
+  "AdminGroup.openUploader": "查看上传者",
   "AdminGroup.fileInNote": "{uploader} · {date} · 位于“{title}”",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · 位于“{title}”（在回收站中）",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · 位于一条无标题笔记",

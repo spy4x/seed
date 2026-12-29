@@ -47,7 +47,7 @@ afterEach(async () => {
   root = null
 })
 
-const FORMAT = createFormatters({ locale: `en-GB`, timeZone: `UTC`, hourCycle: null })
+const FORMAT = createFormatters({ locale: `en-GB`, timeZone: `Asia/Bangkok`, hourCycle: null })
 
 async function mount(node: VNode): Promise<void> {
   if (!root) {
@@ -143,7 +143,7 @@ const gift: AdminBillingGift = {
   reason: `Family and friends`,
   givenBy: `Olga Operator`,
   givenAt: `2026-10-20T10:00:00.000Z`,
-  endsAt: `2027-01-15T00:00:00.000Z`,
+  endsAt: `2027-01-14T17:00:00.000Z`,
 }
 
 const viewer = { id: 7, role: UserRole.VIEWER }
@@ -357,7 +357,7 @@ describe(`the gift dialogs`, () => {
       kind: `gift`,
       planId: `pro`,
       reason: `Family and friends`,
-      endsAt: `2027-01-15T00:00:00.000Z`,
+      endsAt: `2027-01-14T17:00:00.000Z`,
     }]])
   })
 

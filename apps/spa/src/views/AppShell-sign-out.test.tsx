@@ -17,6 +17,7 @@ import { UserMFAStatus, UserRole } from "@domain/identity"
 import { configureModules, startModules, stopChanges } from "../modules.ts"
 import { noteAttachmentsStore } from "../state/attachments.ts"
 import { demoMode, demoSignUpUrl } from "../state/demo.ts"
+import { guestRefusal } from "../state/guest-refusal.ts"
 import { groupsStore } from "../state/groups.ts"
 import { membersStore } from "../state/members.ts"
 import { type NoteItem, notesStore } from "../state/notes.ts"
@@ -239,6 +240,22 @@ const seen = () => ({
   signOuts,
 })
 const NOTHING = { leave: 0, guest: 0, queue: 0, signOuts: 0 }
+
+it("offers real signup after the API refuses a demo guest", async () => {
+  demoMode.value = true
+  demoSignUpUrl.value = "https://app.example.com/sign-up"
+  await draw({ user: GUEST })
+  try {
+    await act(() => {
+      guestRefusal.value = "push"
+    })
+    expect(find("[data-e2e=guest-refusal] a")?.getAttribute("href")).toBe(demoSignUpUrl.value)
+    await press(find("[data-e2e=guest-refusal-close]"), "Not now")
+    expect(guestRefusal.value).toBeNull()
+  } finally {
+    guestRefusal.value = null
+  }
+})
 
 it("links demo guests to the configured real sign-up page at sign-out", async () => {
   demoMode.value = true

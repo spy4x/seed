@@ -52,7 +52,8 @@ export enum GuestStartOutcome {
 /** The answer of {@link GuestOperations.start}. */
 export type GuestStart =
   | { outcome: GuestStartOutcome.Started; signedIn: SignedIn }
-  | { outcome: GuestStartOutcome.AlreadyGuest | GuestStartOutcome.SignedIn | GuestStartOutcome.Off }
+  | { outcome: GuestStartOutcome.AlreadyGuest; userId: number }
+  | { outcome: GuestStartOutcome.SignedIn | GuestStartOutcome.Off }
 
 /** What {@link GuestOperations.switchTo} did. */
 export enum GuestSwitchOutcome {
@@ -233,11 +234,9 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
 
     async start(c, current, firstGroupId = uuidV7()) {
       if (current) {
-        return {
-          outcome: current.user.guestSince
-            ? GuestStartOutcome.AlreadyGuest
-            : GuestStartOutcome.SignedIn,
-        }
+        return current.user.guestSince
+          ? { outcome: GuestStartOutcome.AlreadyGuest, userId: current.user.id }
+          : { outcome: GuestStartOutcome.SignedIn }
       }
       if (!own.enabled) return { outcome: GuestStartOutcome.Off }
       const created = await db.begin(async (tx) => {
