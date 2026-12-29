@@ -169,16 +169,22 @@ export function GroupForm(
               error={messageText(t, errors.name)}
               required
             >
-              <Input
-                data-e2e="group-name"
-                name="name"
-                autocomplete="off"
-                // The server counts code points (100); a code point is at most two UTF-16 units.
-                maxLength={200}
-                value={value.name}
-                onInput={(e) => change({ name: e.currentTarget.value })}
-                required
-              />
+              {/* Native required would stop submission before the editor can show its error. */}
+              {(wiring) => (
+                <Input
+                  data-e2e="group-name"
+                  id={wiring.id}
+                  aria-describedby={wiring["aria-describedby"]}
+                  aria-invalid={Boolean(errors.name)}
+                  aria-required="true"
+                  name="name"
+                  autocomplete="off"
+                  // The server counts code points (100); a code point is at most two UTF-16 units.
+                  maxLength={200}
+                  value={value.name}
+                  onInput={(e) => change({ name: e.currentTarget.value })}
+                />
+              )}
             </Field>
             <Field
               id="group-description"
