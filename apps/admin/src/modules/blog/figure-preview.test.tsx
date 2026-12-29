@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { it } from "@std/testing/bdd"
 import { type } from "arktype"
 import type { BlogPreviewBody } from "@domain/blog"
-import type { PostFigureModule } from "../../../../mpa/post-figures.tsx"
+import type { PostFigureModule } from "@ui/blog/post-figures.tsx"
 import { checkPreview } from "./figure-preview.tsx"
 
 const Gauge: PostFigureModule = {

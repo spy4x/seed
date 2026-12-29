@@ -8,7 +8,7 @@ import { LookGrid } from "@spy4x/preact-ui/look-grid"
 import { LookTile } from "@spy4x/preact-ui/look-tile"
 import { CATALOG_PATH, catalogText, categoryPath, itemPath, photoVariants } from "../catalog.ts"
 import { listSeparator } from "../languages.ts"
-import { sitePrice } from "../site-price.ts"
+import { sitePrice } from "@ui/blog/site-price.ts"
 import { useSite } from "../use-site.tsx"
 
 /**
