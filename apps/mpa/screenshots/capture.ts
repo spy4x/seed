@@ -17,6 +17,7 @@ import { currentStep, totpCode } from "../../../e2e/fixtures/totp.ts"
 import { signUpWithCode } from "../../../e2e/fixtures/sign-up.ts"
 import { readEnvFile } from "../../../infra/scripts/env-file.ts"
 import { OG_CARDS } from "./og-cards.ts"
+import { ensureGeist, waitForShot, withPeople } from "./capture-run.ts"
 
 /**
  * The host the development stack serves the SPA on: `DOMAIN` of the repository's env file, as
@@ -47,9 +48,15 @@ const OG = `${MPA}static/og`
  */
 const GEIST = {
   url: "https://registry.npmjs.org/geist/-/geist-1.7.2.tgz",
-  integrity:
-    "sha512-Gu5lDFa3pLRyoBlBPf0QIFHVdWAnpco7fS1bJm41jyLPFoguBgiubseUN2oLXMgqZ7uxAxDoXcHMhCY/fOTTgg==",
+  archive:
+    "Gu5lDFa3pLRyoBlBPf0QIFHVdWAnpco7fS1bJm41jyLPFoguBgiubseUN2oLXMgqZ7uxAxDoXcHMhCY/fOTTgg==",
   files: {
+    "geist-sans.woff2":
+      "2fLLeeUhF4tjH53NkYJlxyFY7LKiXk+3ivHe7ieDVTe3s60dEXv8mDSS2akr2/LiV1ppA6g6tFw1LWg/kQNo1A==",
+    "geist-mono.woff2":
+      "ZjejkHHCXN5zlpXpuYMC8Yni18/nKGuHfI5PMyEW97B94Q3AKTGehHsllOx3M+bMqZzKcW7AawFg8saKu30J3g==",
+  },
+  paths: {
     "geist-sans.woff2": "package/dist/fonts/geist-sans/Geist-Variable.woff2",
     "geist-mono.woff2": "package/dist/fonts/geist-mono/GeistMono-Variable.woff2",
   },
@@ -650,26 +657,25 @@ async function encodeShots(): Promise<void> {
 
 /** Downloads the pinned `geist` package once, checks its integrity and unpacks the two fonts. */
 export async function geistFonts(): Promise<void> {
-  const fontsReady = await Promise.all(
-    Object.keys(GEIST.files).map((name) =>
-      Deno.stat(`${CACHE}/${name}`).then(() => true, () => false)
-    ),
+  await ensureGeist(
+    GEIST,
+    (name) =>
+      Deno.readFile(`${CACHE}/${name}`).catch((error) => {
+        if (!(error instanceof Deno.errors.NotFound)) throw error
+        return undefined
+      }),
+    () => fetch(GEIST.url),
+    async (bytes) => {
+      const archive = `${CACHE}/geist.tgz`
+      await Deno.writeFile(archive, bytes)
+      await run("tar", ["-xzf", archive, "-C", CACHE, ...Object.values(GEIST.paths)])
+      for (const [name, path] of Object.entries(GEIST.paths)) {
+        await Deno.rename(`${CACHE}/${path}`, `${CACHE}/${name}`)
+      }
+      await Deno.remove(`${CACHE}/package`, { recursive: true })
+      await Deno.remove(archive)
+    },
   )
-  if (fontsReady.every(Boolean)) return
-  const response = await fetch(GEIST.url)
-  if (!response.ok) throw new Error(`${GEIST.url}: ${response.status}`)
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-512", bytes))
-  const integrity = `sha512-${btoa(String.fromCharCode(...digest))}`
-  if (integrity !== GEIST.integrity) throw new Error(`${GEIST.url} does not match its integrity`)
-  const archive = `${CACHE}/geist.tgz`
-  await Deno.writeFile(archive, bytes)
-  await run("tar", ["-xzf", archive, "-C", CACHE, ...Object.values(GEIST.files)])
-  for (const [name, path] of Object.entries(GEIST.files)) {
-    await Deno.rename(`${CACHE}/${path}`, `${CACHE}/${name}`)
-  }
-  await Deno.remove(`${CACHE}/package`, { recursive: true })
-  await Deno.remove(archive)
 }
 
 /**
@@ -705,8 +711,8 @@ async function renderOgImages(browser: Browser, contexts: BrowserContext[]): Pro
           shot: card.shot ? `/static/${card.shot}` : "",
         })
         await page.goto(`${origin}/screenshots/og.html?${query}`)
+        await waitForShot((selector) => page.locator(selector))
         await page.evaluate(() => document.fonts.ready)
-        await page.locator("body[data-ready]").waitFor({ state: "attached" })
         const master = `${MASTERS}/og-${card.file}.png`
         await page.screenshot({ path: master })
         await page.close()
@@ -740,13 +746,10 @@ async function main(): Promise<void> {
       const adaContext = await browser.newContext({ baseURL: APP })
       contexts.push(adaContext)
       const ada = await adaContext.newPage()
-      await cleanupPeople(ada)
-      try {
+      await withPeople(() => cleanupPeople(ada), async () => {
         const seeded = await seed(browser, contexts, ada)
         await captureScreens(browser, contexts, seeded)
-      } finally {
-        await cleanupPeople(ada)
-      }
+      }, failures)
       await encodeShots()
     }
     await renderOgImages(browser, contexts)
