@@ -7,6 +7,7 @@ import type { Actor } from "@domain/identity"
 import type { Operations } from "@spy4x/realtime/operations"
 import { expectNoPayload, parsePayload } from "@spy4x/realtime"
 import type { OperationBuses } from "../operation-buses.ts"
+import { operationRequest } from "../../cqrs/actor.ts"
 
 /** What the profile socket requests need from the app. */
 export interface ProfileOperationDependencies {
@@ -52,7 +53,7 @@ export function createProfileOperations(
             actor,
             firstName,
             lastName,
-            request: { requestId },
+            request: operationRequest({ actor, requestId }),
             idempotencyKey,
           }),
         )
