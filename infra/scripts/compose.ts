@@ -458,10 +458,20 @@ export async function askEngine(
 }
 
 /**
- * The real host's `run` and `ask`. Both add `env` to the engine's environment, so the dry run and
- * `config` see the same definitions as the start.
+ * Compose gives shell variables precedence over --env-file. Keep the migration check and the
+ * live start on the project, database and profiles the backup decision used.
  */
-export function engineCalls(env: Record<string, string>): Pick<ComposeHost, "run" | "ask"> {
+export function engineCalls(
+  hashes: Record<string, string>,
+  file: Record<string, string>,
+): Pick<ComposeHost, "run" | "ask"> {
+  const env = {
+    ...hashes,
+    PROJECT: file.PROJECT ?? ``,
+    COMPOSE_PROJECT_NAME: file.PROJECT ?? ``,
+    DB_NAME: file.DB_NAME ?? ``,
+    COMPOSE_PROFILES: file.COMPOSE_PROFILES ?? ``,
+  }
   return {
     // stdin too, so `exec -T worker … < file` and an interactive prompt reach the container.
     run: async (engine, args) =>
@@ -477,8 +487,9 @@ export function engineCalls(env: Record<string, string>): Pick<ComposeHost, "run
 }
 
 if (import.meta.main) {
+  const env = await readEnvFile(envFilePath)
   const code = await runCompose(Deno.args, {
-    readEnv: readEnvFile,
+    readEnv: () => Promise.resolve(env),
     facts: () => readPostgresDataFacts(),
     exists: async (path) => {
       try {
@@ -489,7 +500,7 @@ if (import.meta.main) {
       }
     },
     ensureProxyNetwork: (plan) => ensureProxyNetwork(plan.engine, runContainerCli),
-    ...engineCalls(await settingsHashes("./infra/configs")),
+    ...engineCalls(await settingsHashes("./infra/configs"), env),
     portInUse: async (hostname, port) => {
       try {
         // Asked first, so a host address the task was not allowed never opens a prompt.
