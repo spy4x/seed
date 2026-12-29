@@ -6,6 +6,7 @@ import {
   candidateModel,
   expectedConfig,
   type Model,
+  readAction,
   type StagedHost,
   type StageOptions,
   startCandidate,
@@ -30,6 +31,8 @@ function live(): Model {
     healthcheck: { test: [`CMD`, `true`] },
     deploy: { resources: { limits: { cpus: 1 } } },
     logging: { driver: `json-file` },
+    cap_drop: [`ALL`],
+    security_opt: [`no-new-privileges:true`],
     restart: `unless-stopped`,
   }
   return {
@@ -96,6 +99,10 @@ interface Fake {
   printed?: string
   image?: string
   extraNetwork?: boolean
+  /** What `compose config` prints. */
+  config?: string
+  /** The service Compose lists no container for. */
+  absent?: string
 }
 
 function host(fake: Fake = {}) {
@@ -113,10 +120,14 @@ function host(fake: Fake = {}) {
         return Promise.reject(new Error(`docker did not answer within 480 seconds`))
       }
       if (fake.fails && line.includes(fake.fails)) return answer(``, 1, `boom: ${fake.fails}`)
-      if (line.includes(`config --format json`)) return answer(JSON.stringify(model))
+      if (line.includes(`config --format json`)) return answer(fake.config ?? JSON.stringify(model))
       if (args[0] === `image`) return answer(`sha256:${args.at(-1)}\n`)
       const candidate = candidateModel(model)
-      if (args.includes(`-q`)) return answer(Object.keys(candidate.services).join(`\n`))
+      if (args.includes(`-q`)) {
+        return answer(
+          Object.keys(candidate.services).filter((name) => name !== fake.absent).join(`\n`),
+        )
+      }
       if (args[0] === `inspect`) {
         return answer(JSON.stringify(
           args.slice(1).map((name) => ({
@@ -166,6 +177,8 @@ Deno.test(`the candidate has none of the live release's routes, names, ports or 
     expect(service.healthcheck).toEqual({ test: [`CMD`, `true`] })
     expect(service.deploy).toEqual({ resources: { limits: { cpus: 1 } } })
     expect(service.logging).toEqual({ driver: `json-file` })
+    expect(service.cap_drop).toEqual([`ALL`])
+    expect(service.security_opt).toEqual([`no-new-privileges:true`])
   }
   expect(model.services[`candidate-api`].image).toBe(`app-api`)
   expect(model.services[`candidate-spa`].image).toBe(`registry.example.com/spa:2`)
@@ -296,6 +309,62 @@ Deno.test(`an absent live network is refused before the candidate is touched`, a
   expect(fake.ran(`up`)).toHaveLength(0)
 })
 
+Deno.test(`a leftover that cannot be removed stops the start before up`, async () => {
+  const fake = host({ fails: `down` })
+  const { success, error } = await start(fake)
+  expect(success).toBe(false)
+  expect(error).toContain(`Could not remove the candidate`)
+  expect(fake.ran(`up`)).toHaveLength(0)
+})
+
+Deno.test(`an unreadable live model is refused without quoting it`, async () => {
+  const fake = host({ config: `DB_PASS: hidden` })
+  const { success, error } = await start(fake)
+  expect(success).toBe(false)
+  expect(error).toBe(`Could not read the live model: Compose printed no JSON.`)
+  expect(fake.calls).toHaveLength(1)
+})
+
+for (
+  const [name, change] of [
+    [`api service`, (model: Model) => delete model.services.api],
+    [`default network`, (model: Model) => delete model.networks.default],
+  ] as const
+) {
+  Deno.test(`a live model without its ${name} is refused before any change`, async () => {
+    const model = live()
+    change(model)
+    const fake = host({ config: JSON.stringify(model) })
+    const { success, error } = await start(fake)
+    expect(success).toBe(false)
+    expect(error).toBe(`The live model has no api service or no default network`)
+    expect(fake.calls).toHaveLength(1)
+  })
+}
+
+Deno.test(`without PROJECT nothing is removed`, async () => {
+  const fake = host()
+  await expect(stopCandidate({ ENV: `prod` }, fake)).rejects.toThrow(`Set PROJECT`)
+  expect(fake.calls).toHaveLength(0)
+})
+
+Deno.test(`the command line takes start, start --article <slug> and stop only`, () => {
+  expect(readAction([`start`])).toEqual({ action: `start` })
+  expect(readAction([`start`, `--article`, `tea`])).toEqual({ action: `start`, article: `tea` })
+  expect(readAction([`stop`])).toEqual({ action: `stop` })
+  for (
+    const args of [
+      [],
+      [`restart`],
+      [`stop`, `--article`, `tea`],
+      [`start`, `tea`],
+      [`start`, `--article`],
+      [`start`, `--article`, ``],
+      [`start`, `--article`, `tea`, `more`],
+    ]
+  ) expect(readAction(args)).toBeUndefined()
+})
+
 Deno.test(`a leftover candidate is removed before the new one starts`, async () => {
   const fake = host()
   await start(fake)
@@ -309,6 +378,7 @@ for (
   const [name, fake, cause] of [
     [`another image id`, { image: `sha256:old` }, `does not run the intended image app-api`],
     [`an extra network`, { extraNetwork: true }, `candidate-api is on the networks`],
+    [`a missing container`, { absent: `candidate-mpa` }, `candidate-mpa has 0 containers, not 1`],
     [`a failed up`, { fails: ` up ` }, `The candidate did not start (exit 1): boom`],
     [`a hung up`, { hangs: `up` }, `did not answer within`],
     [`a failed probe`, { fails: `staged-probe` }, `The probe failed`],

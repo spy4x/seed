@@ -31,6 +31,19 @@ const API_VARIABLES = [
   `FILES`,
 ]
 
+/** What a candidate service keeps of the live one, beside its image. */
+const KEPT = [
+  `user`,
+  `healthcheck`,
+  `deploy`,
+  `logging`,
+  `cap_drop`,
+  `security_opt`,
+  `pids_limit`,
+  `read_only`,
+  `tmpfs`,
+]
+
 /** A service as `docker compose config --format json` prints it: `$` is escaped as `$$`. */
 export interface Service {
   image?: string
@@ -85,7 +98,7 @@ export function candidateProject(env: Record<string, string>): string {
 
 /**
  * The candidate's Compose model, made from the live one. It keeps each service's image, user,
- * health check, limits and logging, and nothing that would give it a route, a name, a port or a
+ * health check, limits, hardening and logging, and nothing that would give it a route, a name, a port or a
  * volume of the live release. Only the API joins the live project's network, to reach the database
  * and the file store; the website and the SPA have no way out of the candidate's own.
  */
@@ -100,10 +113,7 @@ export function candidateModel(live: Model): Model {
     image: from.image ?? `${live.name}-${name}`,
     pull_policy: `never`,
     restart: `no`,
-    ...(from.user ? { user: from.user } : {}),
-    ...(from.healthcheck ? { healthcheck: from.healthcheck } : {}),
-    ...(from.deploy ? { deploy: from.deploy } : {}),
-    ...(from.logging ? { logging: from.logging } : {}),
+    ...Object.fromEntries(KEPT.filter((key) => key in from).map((key) => [key, from[key]])),
     ...extra,
   })
 
@@ -413,19 +423,27 @@ export function stagedHost(env: Record<string, string>): StagedHost {
   return { ask: calls.ask, log: (message) => console.log(message) }
 }
 
+/** What the command line asks for; undefined when it is not one of the two usages. */
+export function readAction(
+  args: string[],
+): { action: `start` | `stop`; article?: string } | undefined {
+  const [action, flag, article] = args
+  if ((action === `start` || action === `stop`) && args.length === 1) return { action }
+  if (action === `start` && flag === `--article` && article && args.length === 3) {
+    return { action, article }
+  }
+}
+
 if (import.meta.main) {
-  const [action, flag, article, ...rest] = Deno.args
-  const stops = action === `stop` && flag === undefined
-  const starts = action === `start` &&
-    (flag === undefined || (flag === `--article` && !!article && rest.length === 0))
-  if (!stops && !starts) {
+  const asked = readAction(Deno.args)
+  if (!asked) {
     console.error(`Usage: deno task staged start [--article <slug>] | deno task staged stop`)
     Deno.exit(2)
   }
   const env = await readEnvFile(ENV_FILE)
   const host = stagedHost(env)
-  const result = stops ? await stopCandidate(env, host) : await startCandidate(
-    { env, article, publicEnvAllow: await Deno.readTextFile(ALLOW_FILE) },
+  const result = asked.action === `stop` ? await stopCandidate(env, host) : await startCandidate(
+    { env, article: asked.article, publicEnvAllow: await Deno.readTextFile(ALLOW_FILE) },
     host,
   )
   if (!result.success) {
