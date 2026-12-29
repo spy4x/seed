@@ -1213,6 +1213,8 @@ export default {
   "GuestScreens.privacyOnly":
     "Lee el <privacy>aviso de privacidad</privacy> para saber cómo se usan tus datos.",
   "GuestScreens.tryNow": "Pruébala ahora",
+  "GuestScreens.dailyWipe": "Borramos todos los datos de la demo cada día.",
+  "GuestScreens.noTransfer": "Tu trabajo en la demo no se transfiere a una cuenta real.",
   "GuestScreens.tryLine":
     "No necesitas cuenta. Más tarde, añade un método de inicio de sesión para conservar tu trabajo.",
   "GuestScreens.noAccount": "¿Todavía no tienes cuenta?",

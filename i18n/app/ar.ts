@@ -1353,6 +1353,8 @@ export default {
     "بالمتابعة، أنت توافق على <terms>الشروط</terms> و<privacy>إشعار الخصوصية</privacy>.",
   "GuestScreens.privacyOnly": "اقرأ <privacy>إشعار الخصوصية</privacy> لتعرف كيف تُستخدم بياناتك.",
   "GuestScreens.tryNow": "جرّبه الآن",
+  "GuestScreens.dailyWipe": "نحذف جميع بيانات العرض التجريبي كل يوم.",
+  "GuestScreens.noTransfer": "لن ينتقل عملك في العرض التجريبي إلى حساب حقيقي.",
   "GuestScreens.tryLine": "لا حاجة إلى حساب. أضف طريقة تسجيل دخول لاحقًا لتحتفظ بعملك.",
   "GuestScreens.noAccount": "ليس لديك حساب بعد؟",
   "GuestScreens.tryWithout": "جرّبه دون حساب",
