@@ -88,7 +88,7 @@ Log retention does not change.
 
 To trace a burst, replace `192.0.2.4` with the sender's address. Match the whole field so the
 search skips addresses such as `192.0.2.44`. To narrow the results to a route, append
-`| grep -F '/api/health'` with the path you need.
+`| grep -F '/api/webhooks/billing'` with the path you need.
 
 ```sh
 deno task compose logs --no-log-prefix api | grep -F '"data":"ip=192.0.2.4"'
