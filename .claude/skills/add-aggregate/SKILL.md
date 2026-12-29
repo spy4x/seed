@@ -21,11 +21,14 @@ description: Add a new kind of thing the product keeps (an aggregate, such as ta
 
 An aggregate that skips one builds and runs, but its records are lost or left behind.
 
-- **Authors.** Register the table in `libs/server/auth/authored-tables.ts`, as "Database" in
-  [docs/aggregates.md](../../../docs/aggregates.md#2-database-libsserverdb) says. It keeps guests who
-  have records and lets an author delete their account.
-- **[Purge](../../../docs/aggregate-lifecycle.md#delete-restore-and-purge).** The nightly cleanup
-  hard-deletes old deleted rows and what hangs off them.
+- **Authors.** Register the table in `libs/server/auth/authored-tables.ts`, or give its reason in
+  `NOT_AUTHORED`, as "Database" in
+  [docs/aggregates.md](../../../docs/aggregates.md#2-database-libsserverdb) says. Without it, the
+  nightly cleanup can delete a guest who has records, and a guest's move or a deleted account does
+  not update the rows' sequences for devices.
+- **[Delete, restore and purge](../../../docs/aggregate-lifecycle.md#delete-restore-and-purge).** Add
+  a `purgeDeleted<Kind>` to the nightly cleanup, so old deleted rows and what hangs off them go for
+  good.
 - **[Personal data export](../../../docs/aggregate-lifecycle.md#put-it-in-the-persons-data-export).**
   A person's export holds every row they made or that is about them.
 - **[Move all data](../../../docs/aggregate-lifecycle.md#register-it-for-move-all-data).** Without it,
