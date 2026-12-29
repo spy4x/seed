@@ -690,6 +690,7 @@ describe("the start-up reads of a page whose socket module is on", () => {
     expect(await hints.send(["b"], 7)).toEqual([])
     expect(await hints.send(["b"], 8)).toEqual(["groups", "notes"])
     expect(await hints.send(["groups:recovery"], 101)).toEqual(["groups", "notes"])
+    expect(await hints.send(["groups:recovery:other"], 102)).toEqual(["groups"])
   })
 
   it("retries B's hint after its notes failed", async () => {
