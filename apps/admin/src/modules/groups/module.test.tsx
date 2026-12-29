@@ -1,7 +1,7 @@
 /**
  * One group's page in the admin app with the notes and files on, off and not known yet, driven in a
- * browser DOM (happy-dom): which API calls it makes and what it draws. With the notes off the API
- * mounts no widget or file route, so the page must ask for none; with files off there is no store,
+ * browser DOM (happy-dom): which API calls it makes and what it draws. With the notes off the page
+ * must ask for no note widgets. With files off there is no store,
  * so the page shows no Files tab and asks for no files.
  */
 import { expect } from "@std/expect"
