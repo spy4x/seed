@@ -671,6 +671,7 @@ Deno.test("unrelated apps do not invalidate the nginx bundles", async () => {
       // The editor previews the website's live figures. A missing glob silently drops them.
       inputs.push(
         `apps/mpa/post-figures.tsx`,
+        `apps/mpa/site-price.ts`,
         `apps/mpa/components/post-figure.tsx`,
         `apps/mpa/islands/post`,
       )

@@ -1,10 +1,9 @@
 import type { JSX } from "preact"
 import { useMemo, useState } from "preact/hooks"
-import { formatMoney } from "@spy4x/platform/universal/money-core"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { MoneyDisplay } from "@spy4x/preact-ui/money-display"
 import { Slider } from "@spy4x/preact-ui/slider"
 import { type FigureFrame, figureTranslator, PostFigure } from "../../components/post-figure.tsx"
+import { sitePrice } from "../../site-price.ts"
 
 /**
  * The demo's Pro plan (`PLANS` in `libs/domain/billing`): its price per member a month, in cents.
@@ -35,7 +34,7 @@ export function monthlyCost(members: number): number {
 
 /** The RSS feed's sentence: what the post's team size pays, at the plan's price. */
 export function fallback({ members = 4 }: Props, t: Translator<string>): string {
-  const money = (amount: number) => formatMoney(amount, PRO_PRICE.currency, t.language)
+  const money = (amount: number) => sitePrice(amount, PRO_PRICE.currency, t.language)
   return t.t(`PostFigure.CostCalculator.fallback`, {
     members,
     total: money(monthlyCost(members)),
@@ -52,9 +51,7 @@ export default function CostCalculator(
 ): JSX.Element {
   const t = useMemo(() => figureTranslator(figure), [figure])
   const [team, setTeam] = useState(members)
-  const money = (amount: number) => (
-    <MoneyDisplay amount={amount} currency={PRO_PRICE.currency} locale={figure.language} />
-  )
+  const money = (amount: number) => sitePrice(amount, PRO_PRICE.currency, figure.language)
   return (
     <PostFigure
       frame={figure}
