@@ -10,7 +10,6 @@ import {
   yearlySavingOf,
 } from "@domain/billing"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { BillingInterval, PlanCard, type PricingPlan, PricingTable } from "@spy4x/preact-ui/billing"
 import { Button } from "@spy4x/preact-ui/button"
 import { Notice } from "@spy4x/preact-ui/notice"
@@ -19,6 +18,7 @@ import { Band } from "./band.tsx"
 import { SectionIntro } from "./section-intro.tsx"
 import { periodPrice } from "./founding-words.ts"
 import type { SaleOffer } from "../founding.ts"
+import { sitePrice } from "../site-price.ts"
 
 /**
  * The website's words for the demo's plans, by plan id, as keys of the `site` catalog: the plan
@@ -93,7 +93,7 @@ export function demoSavings(t: Translator<string>, catalog: readonly Plan[] = PL
     const saving = yearlySavingOf(plan)
     if (plan.yearlyAmount === null || saving === 0) return []
     const money = (amount: number) =>
-      formatMoney(amount, plan.currency, t.language, { trailingZeroDisplay: `stripIfInteger` })
+      sitePrice(amount, plan.currency, t.language, { trailingZeroDisplay: `stripIfInteger` })
     return [t.t(`Pricing.saving`, {
       plan: plan.name,
       monthly: money(plan.amount),
@@ -136,18 +136,18 @@ function FoundingCards(
             planName={plan.name}
             description={description}
             price={free
-              ? formatMoney(0, plan.currency, t.language, { trailingZeroDisplay: `stripIfInteger` })
+              ? sitePrice(0, plan.currency, t.language, { trailingZeroDisplay: `stripIfInteger` })
               : price(BillingPeriod.Monthly)}
             priceNote={!free && yearly ? orYear(founding) : undefined}
             compare={offer && {
-              price: formatMoney(
+              price: sitePrice(
                 priceOf(plan, BillingPeriod.Monthly)!,
                 plan.currency,
                 t.language,
                 { trailingZeroDisplay: `stripIfInteger` },
               ),
               priceNote: yearly
-                ? formatMoney(plan.yearlyAmount!, plan.currency, t.language, {
+                ? sitePrice(plan.yearlyAmount!, plan.currency, t.language, {
                   trailingZeroDisplay: `stripIfInteger`,
                 })
                 : undefined,

@@ -1,8 +1,8 @@
 /** A plan's price as the website's sentences name it, for the founding cards and their question. */
 import { BillingPeriod, FOUNDING_HOLD_MS, type Plan, PLANS, priceOf } from "@domain/billing"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { formatMoney } from "@spy4x/platform/universal/money-core"
 import type { SaleOffer } from "../founding.ts"
+import { sitePrice } from "../site-price.ts"
 
 /** "$3 a month", or per member for a plan billed that way. */
 export function periodPrice(
@@ -15,11 +15,10 @@ export function periodPrice(
   const key = plan.perSeat
     ? (yearly ? `Founding.memberYear` : `Founding.memberMonth`)
     : (yearly ? `Founding.year` : `Founding.month`)
-  return t.t(key, {
-    price: formatMoney(priceOf(plan, period, founding)!, plan.currency, t.language, {
-      trailingZeroDisplay: `stripIfInteger`,
-    }),
+  const price = sitePrice(priceOf(plan, period, founding)!, plan.currency, t.language, {
+    trailingZeroDisplay: `stripIfInteger`,
   })
+  return t.t(key, { price })
 }
 
 /** The "What is the founding price?" question for the plan `offer` is on. */
