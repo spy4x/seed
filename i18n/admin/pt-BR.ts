@@ -526,6 +526,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "No fim do período",
   "AdminBillingCustomer.alreadySet": "Já está agendada para terminar nessa data.",
   "AdminBillingCustomer.now": "Agora",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} já está no plano Gratuito. O período atual não é reembolsado. Se precisar, reembolse à parte. O dono não é avisado.",
   "AdminBillingCustomer.nowHelp":
     "{group} passa para o plano Gratuito na hora. O período atual não é reembolsado; se precisar, reembolse à parte. O dono não é avisado.",
   "AdminBillingCustomer.undoTitle": "Manter a assinatura de {group}?",
