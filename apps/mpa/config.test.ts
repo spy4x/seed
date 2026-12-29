@@ -19,6 +19,7 @@ describe("readMpaConfig", () => {
       apiUrl: "http://api:8000",
       webAppOrigin: "https://www.example.com",
       apiOrigin: "https://app.example.com",
+      guestMode: true,
       notes: true,
       referrals: false,
     })

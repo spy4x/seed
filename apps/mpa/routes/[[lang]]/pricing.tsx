@@ -21,8 +21,6 @@ import {
   type SitePageHead,
   softwareJsonLd,
   spaLinks,
-  TRY_ENTRY,
-  TRY_REL,
   webPageJsonLd,
 } from "../../site.tsx"
 import { useSite } from "../../use-site.tsx"
@@ -98,7 +96,7 @@ export const handler = define.handlers<Data>({
     return page<Data>({ offers: await readFoundingOffers(ctx.state.api) })
   },
   POST(ctx) {
-    return ctx.redirect(spaLinks(ctx.state).try, 303)
+    return ctx.redirect(spaLinks(ctx.state).primary.href, 303)
   },
 })
 
@@ -129,14 +127,12 @@ export default define.page<Data | undefined>(function Pricing({ state, data }) {
       >
         <div class="flex w-full flex-col gap-4 pt-2 sm:w-auto sm:flex-row">
           <Button
-            href={spa.try}
-            rel={TRY_REL}
+            {...spa.primary}
             size="lg"
-            data-e2e="pricing-try-demo"
-            data-umami-event="try-demo"
+            data-e2e={spa.try ? "pricing-try-demo" : undefined}
             data-umami-event-from="hero"
           >
-            {t.t(TRY_ENTRY.label)}
+            {t.t(spa.label)}
           </Button>
           <Button
             href={REPOSITORY_URL}
@@ -182,7 +178,7 @@ export default define.page<Data | undefined>(function Pricing({ state, data }) {
           />
         </div>
       </Band>
-      <CtaBand demoHref={spa.try} lead={t.t(`CtaBand.seedLead`)} />
+      <CtaBand {...spa.cta} lead={spa.try ? t.t(`CtaBand.seedLead`) : undefined} />
     </SiteFrame>
   )
 })

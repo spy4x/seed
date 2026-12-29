@@ -56,9 +56,10 @@ import {
   readDoc,
 } from "./docs-site.ts"
 import { AUTHOR_URL, SITE_NAME } from "./brand.ts"
+import { COMPARE_PAGES, comparePath } from "./compare-data.tsx"
 import { ADMIN_VIDEO } from "./admin-video.ts"
 import { localePath, pathLanguage, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
-import type { MpaConfig } from "./config.ts"
+import { type MpaConfig, readMpaConfig } from "./config.ts"
 import siteDe from "@i18n/site/de.ts"
 import type { State } from "./utils.ts"
 
@@ -2678,7 +2679,88 @@ describe("the public website", () => {
 
 describe("a demo on its own host (DEMO_ORIGIN)", () => {
   const demo = "https://demo.example.com"
-  const withDemo = siteWith(() => true, { ...config, demoOrigin: demo })
+  const withDemo = siteWith(() => true, { ...config, demoOrigin: demo, guestMode: false })
+
+  for (
+    const [guest, origin, target] of [
+      [undefined, undefined, spa],
+      ["", "", spa],
+      ["true", undefined, spa],
+      ["false", undefined, undefined],
+      ["false", "", undefined],
+      ["false", demo, demo],
+      ["true", demo, demo],
+    ]
+  ) {
+    it(`routes try links with GUEST_MODE=${guest} and DEMO_ORIGIN=${origin}`, async () => {
+      const env = new Map(Object.entries({
+        ENV: "prod",
+        DOMAIN: "app.example.com",
+        MPA_DOMAIN: "www.example.com",
+        API_URL: config.apiUrl,
+        GUEST_MODE: guest,
+        DEMO_ORIGIN: origin,
+      }))
+      const app = siteWith(() => true, readMpaConfig(env))
+      const links = await tryLinks(app)
+      if (target) {
+        expect(links).toContain(`${target}/try`)
+        expect(links).toContain(`${target}/try?next=%2Fprofile%2Fsecurity`)
+      } else {
+        expect(links).toEqual([])
+      }
+    })
+  }
+
+  const closed = siteWith(() => true, { ...config, guestMode: false })
+
+  it("offers signup without trial links or promises when guests are off", async () => {
+    for (
+      const path of [
+        "/",
+        "/features",
+        "/features/sign-in",
+        "/features/billing",
+        "/compare",
+        comparePath(COMPARE_PAGES[0].slug),
+        "/for-founders",
+        "/pricing",
+        "/ar",
+      ]
+    ) {
+      const { html, status } = await page(path, closed)
+      expect(status, path).toBe(200)
+      expect(
+        html.match(
+          /href="[^"]*\/try\b|try-demo|Try the live demo|without signing up|faq-try|Try in the demo|#demo-plans/g,
+        ),
+        path,
+      ).toBeNull()
+      expect(html.match(/href="https:\/\/app.example.com\/sign-up"/g)?.length, path)
+        .toBeGreaterThanOrEqual(2)
+      expect(html.includes(`href="${spa}/sign-in"`), path).toBe(true)
+    }
+  })
+
+  it("omits the secondary trial action when subscriptions and guests are off", async () => {
+    const app = siteWith(() => false, { ...config, guestMode: false })
+    const { html } = await page("/subscribe", app)
+    expect(html.includes("newsletter-off-releases")).toBe(true)
+    expect(html.includes("Try the live demo")).toBe(false)
+  })
+
+  it("redirects a plan POST to signup without guests or a demo", async () => {
+    const response = await closed(
+      new Request(`${site}/pricing`, {
+        method: "POST",
+        headers: { origin: site, "sec-fetch-site": "same-origin" },
+        body: new URLSearchParams({ planId: PLANS[0].id }),
+      }),
+      info,
+    )
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe(`${spa}/sign-up`)
+  })
 
   /** Every link to a `/try`, on any host, of the home page and a feature page that names a screen. */
   async function tryLinks(app: typeof handler): Promise<string[]> {
