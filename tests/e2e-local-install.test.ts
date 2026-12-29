@@ -36,7 +36,7 @@ case "$*" in
     ;;
   run*e2e-local-plan.ts*) log plan; echo "pass \${E2E_SPA:-dev} all" ;;
   *npm:playwright@*" test"*) log playwright; exit "$FAKE_PLAYWRIGHT_STATUS" ;;
-  run*"e2e-local-ports.ts 7") log ports; echo "40001 40002 40003 40004 40005 40006 40007" ;;
+  run*"e2e-local-ports.ts 8") log ports; echo "40001 40002 40003 40004 40005 40006 40007 40008" ;;
   run*"stack-database.ts create "*) log create; echo fake_db ;;
   run*"stack-database.ts drop fake_db") log drop ;;
   eval*) log eval ;;

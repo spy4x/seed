@@ -2300,7 +2300,7 @@ export default {
   },
   "AccountDelete.copyFirst": "Want a copy first? <link>Download your data</link>.",
   "AccountDelete.deleteHidden": "Delete<hidden> my account</hidden>",
-  "AccountDelete.checking": "Checking your groups…",
+  "AccountDelete.checking": "Checking your account…",
   "AccountDelete.explain": {
     "one":
       "You'll be signed out on every device right away. Your account and the groups only you use are deleted for good in {count} day. Sign in before then to restore your account. Notes you wrote in other people's groups stay there, credited to “Deleted user”.",
@@ -2308,8 +2308,12 @@ export default {
       "You'll be signed out on every device right away. Your account and the groups only you use are deleted for good in {count} days. Sign in before then to restore your account. Notes you wrote in other people's groups stay there, credited to “Deleted user”.",
   },
   "AccountDelete.deleting": "Deleting…",
-  "AccountDelete.blocked":
-    "You own groups that other people still use or pay for. Sort out each one first, then come back.",
+  "AccountDelete.blocked": "Before you can delete your account, resolve each item below.",
+  "AccountDelete.personalPlan": "Your personal plan",
+  "AccountDelete.personalSubscription": "Cancel your personal plan first.",
+  "AccountDelete.personalEnding":
+    "Your plan is cancelled but runs until {day}. Wait for it to end.",
+  "AccountDelete.personalEndingPeriod": "Your plan is cancelled. Wait for the paid period to end.",
   "ApprovalPage.pageTitle": "Connect {app} · {product}",
   "ApprovalPage.title": "Connect {app} to {product}?",
   "ApprovalPage.selfNamed":

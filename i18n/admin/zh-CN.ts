@@ -1487,7 +1487,7 @@ export default {
   "AdminContactLinks.notFoundHint": "它可能已被移除。",
   "AdminContactLinks.loadingLink": "正在加载链接",
   "AdminContactLinks.newLink": "新建联系方式链接",
-  "AdminContactLinks.channel": "渠道",
+  "AdminContactLinks.channel": "类型",
   "AdminContactLinks.opens": "打开 <href>{href}</href>",
   "AdminContactLinks.suchAs": "例如 <example>{example}</example>",
   "AdminContactLinks.label": "显示文字（选填）",

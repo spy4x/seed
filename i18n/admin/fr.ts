@@ -1706,7 +1706,7 @@ export default {
   "AdminContactLinks.notFoundHint": "Il a peut-être été retiré.",
   "AdminContactLinks.loadingLink": "Chargement du lien",
   "AdminContactLinks.newLink": "Nouveau lien de contact",
-  "AdminContactLinks.channel": "Canal",
+  "AdminContactLinks.channel": "Type",
   "AdminContactLinks.opens": "Ouvre <href>{href}</href>",
   "AdminContactLinks.suchAs": "Par exemple <example>{example}</example>",
   "AdminContactLinks.label": "Libellé (facultatif)",

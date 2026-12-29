@@ -424,6 +424,14 @@ describe("a blog post", () => {
     )
   })
 
+  it("names the post's topic once above its title, as a link to that topic", async () => {
+    const { body } = await blogSite(answers(FULL)).then(({ get }) => get("/blog/cron-jobs"))
+
+    const article = body.match(/<article[^>]*data-e2e="blog-post"[\s\S]*?<h1/)?.[0] ?? ``
+    expect(textOf(article).split(`Engineering`).length - 1).toBe(1)
+    expect(linkNamed(article, `Engineering`)).toContain(`href="/blog?topic=Engineering"`)
+  })
+
   it("edges a body picture in dark mode, as its text chunk is the body's Prose child (#807)", async () => {
     const css = await Deno.readTextFile(new URL(`./styles.css`, import.meta.url))
     const { body } = await blogSite(answers(FULL)).then(({ get }) => get("/blog/cron-jobs"))

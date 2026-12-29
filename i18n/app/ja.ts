@@ -2241,14 +2241,19 @@ export default {
   },
   "AccountDelete.copyFirst": "先にコピーを残しますか？<link>データをダウンロード</link>。",
   "AccountDelete.deleteHidden": "<hidden>アカウントを</hidden>削除",
-  "AccountDelete.checking": "グループを確認しています…",
+  "AccountDelete.checking": "アカウントを確認しています…",
   "AccountDelete.explain": {
     "other":
       "すべてのデバイスからすぐにログアウトされます。アカウントと、自分だけが使っているグループは{count}日後に完全に削除されます。それまでにログインすれば、アカウントを復元できます。他の人のグループに書いたメモはそのまま残り、作成者は「削除されたユーザー」と表示されます。",
   },
   "AccountDelete.deleting": "削除しています…",
-  "AccountDelete.blocked":
-    "他の人がまだ使っている、または料金を支払っているグループのオーナーになっています。それぞれのグループを先に整理してから、ここに戻ってください。",
+  "AccountDelete.blocked": "アカウントを削除する前に、以下の各項目に対応してください。",
+  "AccountDelete.personalPlan": "個人プラン",
+  "AccountDelete.personalSubscription": "先に個人プランを解約してください。",
+  "AccountDelete.personalEnding":
+    "プランは解約済みですが、{day}まで有効です。終了までお待ちください。",
+  "AccountDelete.personalEndingPeriod":
+    "プランは解約済みです。お支払い済みの期間が終了するまでお待ちください。",
   "ApprovalPage.pageTitle": "{app}を接続 · {product}",
   "ApprovalPage.title": "{app}を{product}に接続しますか？",
   "ApprovalPage.selfNamed":
