@@ -23,6 +23,9 @@ import type { AppDbBase } from "./db-base.ts"
 
 export type { SignUpMode }
 
+/** The demo cannot keep a new account until its reset has finished. */
+export class DemoResetError extends Error {}
+
 /** What the link a person signed up from carries: an invitation's token and a referral code. */
 export interface SignUpLink {
   invitation: string | null

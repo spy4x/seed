@@ -8,6 +8,7 @@ import { type FieldErrors, fieldErrors } from "@spy4x/validation"
 import type { ApiErrorBody, ErrorCode, ErrorReason } from "@domain/errors"
 import { AccessError, guestRefusal, GuestRefusalError } from "@domain/identity"
 import { FilesOffError } from "@server/files/files.ts"
+import { DemoResetError } from "./sign-up-gate.ts"
 
 /** What an error answer says besides its code. */
 export interface ErrorResponseOptions {
@@ -137,6 +138,12 @@ export const UNEXPECTED_ERROR_MESSAGE = `Request failed`
  * sentence that says nothing about the failure.
  */
 export function unhandledErrorResponse(c: Context, error: unknown): Response {
+  if (error instanceof DemoResetError) {
+    return errorResponse(c, `internal`, {
+      message: `The demo is resetting. Try again in a minute.`,
+      status: 503,
+    })
+  }
   const refusedGuest = guestRefusalResponse(c, error)
   if (refusedGuest) return refusedGuest
   if (error instanceof AccessError && error.code === `VIEW_ONLY`) return viewOnlyResponse(c)
