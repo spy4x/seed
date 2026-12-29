@@ -13,6 +13,7 @@ The error reporter itself moved to `@spy4x/platform` too (docs/stack.md, "Error 
 wiring of it stays here. What is left here, imported as `@platform/…`, is shared by the SPA and the
 admin app:
 
+- `automatic-locale.ts`: the region format picked when a person pins none. The mails use it too.
 - `error-reporting.ts`: starts the reporter with this template's settings and reports caught errors.
 - `i18n.ts`: the interface language, the choice the device keeps, and the translator.
 - `leave.ts`: `guardNavigate`, a `navigate` that asks first while a page holds unsaved changes.
