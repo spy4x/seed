@@ -55,6 +55,18 @@ function html(props: Partial<GroupActivityPanelProps>): string {
 }
 
 describe("group activity panel", () => {
+  it("describes both moves with counts when the destination is private", () => {
+    const page = html({
+      events: [
+        row(2, { kind: "note.moved_out", details: { count: 3 } }),
+        row(1, { kind: "group.data_moved_out", details: { count: 2, notes: 2 } }),
+      ],
+    })
+    const text = page.replaceAll(/<\/?bdi[^>]*>/g, "").replaceAll("&#39;", "'")
+    expect(text).toContain("Ada moved 3 notes to another group")
+    expect(text).toContain("Ada moved all the group's data (2 items) to another group")
+  })
+
   it("writes each event as a sentence with when it happened", () => {
     const page = html({
       events: [

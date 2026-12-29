@@ -170,7 +170,7 @@ Deno.test("moving all of a group's data", async (t) => {
           SELECT details, request_id FROM audit_events
           WHERE group_id = ${from} AND event_kind = 'group.data_moved_out'
         `
-        expect(audit.details).toEqual({ notes: 2, count: 2, groupName: "Target" })
+        expect(audit.details).toEqual({ notes: 2, count: 2 })
         expect(audit.requestId).toBe("req-1")
         const [stamp] = await sql<{ changeSequence: string }[]>`
           SELECT change_sequence::text AS change_sequence FROM notes WHERE id = ${ids[0]}
