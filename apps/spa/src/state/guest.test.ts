@@ -8,8 +8,9 @@ import {
   isGuestTaskDone,
   markGuestTaskDone,
   nextPacificMidnight,
+  startGuest,
 } from "./guest.ts"
-import { sessionState, signOutChosen } from "./session.ts"
+import { sessionState, type SessionUser, signOutChosen } from "./session.ts"
 
 /** A `Storage` in memory, or one whose every call throws, as a blocked one does. */
 function memoryStorage(blocked = false): Storage {
@@ -74,6 +75,159 @@ describe("the guest banner's task", () => {
     const blocked = memoryStorage(true)
     markGuestTaskDone(7, blocked)
     expect(isGuestTaskDone(7, blocked)).toBe(false)
+  })
+})
+
+describe("starting a guest when the device remembers a user", () => {
+  const person = (id: number, guestSince: Date | null = new Date(0)) =>
+    ({ id, guestSince, firstName: "Old" }) as SessionUser
+  const guest = person(7)
+  const fresh = { id: 7, guestSince: "1970-01-01T00:00:00.000Z", firstName: "Fresh" }
+  const already = { guest: "already-guest", userId: 7 }
+  const failed = { kind: "failed", user: null }
+  const kept = { kind: "already-guest", user: guest }
+
+  interface Case {
+    name: string
+    /** What `POST /api/auth/guest` answers. */
+    post: unknown
+    /** The status `/api/auth/me` answers with; 0 is a network failure. */
+    me: number
+    remembered: SessionUser | null
+    /** Whom the device remembers once `/api/auth/me` is in flight, when that changed. */
+    later?: SessionUser | null
+    expected: { kind: string; user: unknown }
+  }
+  const cases: Case[] = [
+    {
+      name: "keeps the same guest offline",
+      post: already,
+      me: 0,
+      remembered: guest,
+      expected: kept,
+    },
+    {
+      name: "keeps the same guest on a 500",
+      post: already,
+      me: 500,
+      remembered: guest,
+      expected: kept,
+    },
+    {
+      name: "keeps the same guest on a 502",
+      post: already,
+      me: 502,
+      remembered: guest,
+      expected: kept,
+    },
+    {
+      name: "refuses another guest",
+      post: already,
+      me: 0,
+      remembered: person(8),
+      expected: failed,
+    },
+    {
+      name: "refuses a full account",
+      post: already,
+      me: 0,
+      remembered: person(7, null),
+      expected: failed,
+    },
+    {
+      name: "fails with nobody remembered",
+      post: already,
+      me: 0,
+      remembered: null,
+      expected: failed,
+    },
+    {
+      name: "fails when an older server names no user",
+      post: { guest: "already-guest" },
+      me: 0,
+      remembered: guest,
+      expected: failed,
+    },
+    {
+      name: "respects an account change during the read",
+      post: already,
+      me: 0,
+      remembered: guest,
+      later: person(8),
+      expected: failed,
+    },
+    {
+      name: "respects a sign-out during the read",
+      post: already,
+      me: 0,
+      remembered: guest,
+      later: null,
+      expected: failed,
+    },
+    {
+      name: "never recalls for a new guest",
+      post: { guest: "started" },
+      me: 0,
+      remembered: guest,
+      expected: failed,
+    },
+    { name: "refuses on a 401", post: already, me: 401, remembered: guest, expected: failed },
+    {
+      name: "refuses while the second factor is pending",
+      post: already,
+      me: 202,
+      remembered: guest,
+      expected: failed,
+    },
+    {
+      name: "prefers the server's profile",
+      post: already,
+      me: 200,
+      remembered: guest,
+      expected: { kind: "already-guest", user: fresh },
+    },
+  ]
+  /** Runs `startGuest` against a faked API; `reads` counts the calls to `/api/auth/me`. */
+  async function start({ post, me, remembered, later }: Omit<Case, "name" | "expected">) {
+    const realFetch = globalThis.fetch
+    let reads = 0
+    globalThis.fetch = (input) => {
+      if (String(input).endsWith("/auth/guest")) return Promise.resolve(Response.json(post))
+      reads++
+      if (later !== undefined) remembered = later
+      if (me === 0) return Promise.reject(new TypeError("offline"))
+      const body = me === 200 ? fresh : me === 202 ? { secondFactor: "Pending" } : {}
+      return Promise.resolve(Response.json(body, { status: me }))
+    }
+    try {
+      const { kind } = await startGuest(() => remembered)
+      return { kind, user: sessionState.value.user, reads }
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  }
+
+  for (const { name, expected, ...answers } of cases) {
+    it(name, async () => {
+      const initial = sessionState.value
+      try {
+        expect(await start(answers)).toEqual({ ...expected, reads: 1 })
+      } finally {
+        sessionState.value = initial
+      }
+    })
+  }
+
+  it("leaves a full account's session as it is, without reading it", async () => {
+    const initial = sessionState.value
+    const user = person(3, null)
+    sessionState.value = { ...initial, user }
+    try {
+      expect(await start({ post: { guest: "signed-in" }, me: 0, remembered: guest }))
+        .toEqual({ kind: "signed-in", user, reads: 0 })
+    } finally {
+      sessionState.value = initial
+    }
   })
 })
 
