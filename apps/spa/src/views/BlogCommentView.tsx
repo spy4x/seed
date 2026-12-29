@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
+import { type Language, siteLanguage, sitePath } from "@domain/identity"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
 import { BlogCommentScreen } from "@ui/blog/blog-comment-screen.tsx"
@@ -26,8 +27,6 @@ export function BlogCommentView(
   useEffect(() => void store.load(), [])
 
   const offline = !network.online.value
-  // A press while offline sends nothing and says why under the form, in the notice's words.
-  const [refusedOffline, setRefusedOffline] = useState(false)
   const post = store.post.value
 
   return (
@@ -35,24 +34,24 @@ export function BlogCommentView(
       <BlogCommentScreen
         status={store.status.value}
         postTitle={post?.title ?? null}
+        blogHref={siteOrigin.value &&
+          `${siteOrigin.value}${sitePath(siteLanguage(t.language as Language), `/blog`)}`}
         // The website opens the post in its own language, whatever the app's is.
         postHref={siteOrigin.value && post &&
           `${siteOrigin.value}/blog/${encodeURIComponent(post.slug)}`}
         guest={isGuestSession()}
         sent={store.sent.value}
         draft={store.draft.value}
-        onDraftChange={(draft) => (store.draft.value = draft)}
+        onDraftChange={(draft) => {
+          store.draft.value = draft
+          store.fieldError.value = null
+        }}
         sending={store.sending.value}
         fieldError={store.fieldError.value}
-        formError={refusedOffline && offline
-          ? { key: `BlogComment.offline` }
-          : store.formError.value}
+        formError={store.formError.value}
         guestRefused={store.guestRefused.value}
         offline={offline}
-        onSend={() => {
-          setRefusedOffline(offline)
-          if (!offline) void store.send()
-        }}
+        onSend={() => void store.send()}
         retrying={store.reading.value}
         onRetry={() => void store.load()}
         navigate={navigate}

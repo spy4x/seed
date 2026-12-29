@@ -355,6 +355,8 @@ Benchmark.title	1fa330e271ba9b77
 Benchmark.unavailableDetail	dfc75b8f9f53b31b
 Benchmark.within	6d99b67376c97161
 BlogComment.back	370d565b33f70344
+BlogComment.blog	145071f2d2b44d26
+BlogComment.copyDraft	ff3f59757e025594
 BlogComment.discardLeave	e8898f769c31d287
 BlogComment.discardMessage	3879cf624a6e3397
 BlogComment.discardStay	8fb50c872f60e8f0
@@ -362,6 +364,7 @@ BlogComment.discardTitle	defbbcdc17da7454
 BlogComment.field	9fc732f8f02d5e31
 BlogComment.gone	0241005ebeffbf45
 BlogComment.hint	c41ba84921648160
+BlogComment.limited	fa85b24314476ee7
 BlogComment.loadFailed	9c960b444add1c81
 BlogComment.loading	d1b4cc4cc5655e6b
 BlogComment.offline	ea48d9aa2aad42d1
