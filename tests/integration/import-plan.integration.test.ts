@@ -281,6 +281,8 @@ Deno.test("import plan: a save past the cap keeps the file and every choice, and
       records: 3,
       hasFile: false,
     })
+    const [stored] = await sql`SELECT refusal FROM imports WHERE id = ${read.id}`
+    expect(stored.refusal).toBeNull()
   })
 })
 

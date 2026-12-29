@@ -168,7 +168,9 @@ export function PlanRefusalNotice(
             {t.t(`PlanRefusalNotice.askOwner`)}
           </span>
         )}
-        {file?.kept && <span class="block" data-e2e="plan-refusal-kept">{file.kept}</span>}
+        {file?.kept && (
+          <span class="mt-1 block text-pretty" data-e2e="plan-refusal-kept">{file.kept}</span>
+        )}
       </Notice>
     </div>
   )
