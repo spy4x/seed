@@ -167,6 +167,7 @@ export type AdminBlogPostRow = Pick<
   | `updatedAt`
   | `coverUrl`
   | `coverAlt`
+  | `coverFile`
 >
 
 /** How many posts each status chip of the admin list counts. */
