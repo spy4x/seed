@@ -272,6 +272,48 @@ requires approval for forks.
 Every Deno step runs `deno install --frozen` first, or after `install` has, so a `deno.lock` that
 does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 
+## The hourly check on Seed main
+
+One user timer on the merge workstation checks the latest main commit each hour. It also
+checks once after a missed tick. Keep the user manager running between logins. Use the same
+account as `merge-seed.sh` so a merge cannot start between dispatches. The timer
+needs Bash, jq, flock, GNU coreutils, a signed-in `gh` with Actions write access and the
+workstation's Woodpecker API helper with permission to run repository 15's crons.
+
+First check the repository's **Crons** settings. Create `hourly` once, **disabled**.
+Woodpecker accepts manual runs of a disabled cron. Enabling it would bypass the commit check.
+
+```sh
+~/sync/code/dotfiles/tools/woodpecker-api.sh repos/15/cron -X POST --json \
+  '{"name":"hourly","branch":"main","schedule":"0 * * * *","enabled":false}'
+```
+
+Verify the saved name, branch and disabled switch. Install from reviewed main, outside any
+working checkout. Repeat the install and reload after scheduler updates.
+
+```sh
+install -Dm700 infra/scripts/seed-hourly.sh ~/.local/lib/seed-hourly.sh
+install -Dm644 -t ~/.config/systemd/user infra/ci/seed-hourly.service infra/ci/seed-hourly.timer
+systemctl --user daemon-reload
+systemctl --user enable --now seed-hourly.timer
+systemctl --user list-timers seed-hourly.timer
+```
+
+After the first tick, inspect `journalctl --user -u seed-hourly.service` and
+`jq '.main as $sha | {$sha, run:.runs[$sha]}' ~/.local/state/seed-hourly/runs.json`.
+Follow both links and compare both commits with the recorded SHA. Only `pass` means all
+three Woodpecker workflows, their required steps and both GitHub jobs succeeded for that SHA.
+The timer rechecks the same commit without dispatching again. It also follows earlier
+`pending` runs and read errors after main moves, for up to a day. A null main means the
+tick could not confirm the tip. A service exit of zero can still mean work is pending.
+
+If a dispatch response is lost or the service stops between requests, `unknown` keeps the
+claim. Inspect both providers before manually starting any missing work. Keep the state file
+across restarts and reinstalls. A new main commit gets a separate pair of runs.
+
+To roll back, run `systemctl --user disable --now seed-hourly.timer`, let any active
+service finish and remove only the disabled `hourly` cron. Leave `nightly` in place.
+
 ## Running the two GitHub suites on main
 
 Run `gh workflow run hourly.yml --ref main` from the repository. This workflow has no schedule.
@@ -290,8 +332,8 @@ workflows also accept a cron named `hourly` on `main` only. Only `nightly` start
 Neither `nightly-deploy` nor `image-scan` starts the suite. The demo deploy is paused and accepts
 only manual runs on `main`.
 
-The workflow files create no schedule. If you enable `hourly` in Woodpecker, remove that cron in
-the repository's **Crons** settings to stop hourly runs. Leave `nightly` in place.
+The workflow files create no schedule. Seed's [hourly check](#the-hourly-check-on-seed-main)
+uses a separate timer.
 
 The `nightly` job runs `ci.yml`, `ci-browser.yml` and `e2e-switched.yml` at the same time, then
 `nightly-notice.yml`. `ci.yml` runs `install`, `audit` and `check`. It also runs
