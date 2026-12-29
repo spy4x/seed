@@ -145,6 +145,7 @@ export function PlanRefusalNotice(
     <div
       ref={box}
       tabIndex={-1}
+      class="rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
       data-e2e="plan-refusal"
       data-entitlement={refusal.entitlement}
     >
