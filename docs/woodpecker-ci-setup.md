@@ -302,10 +302,13 @@ Woodpecker keeps crons on the server, not in the workflow files, so create it on
   ```
 
 The schedule takes five fields (minute, hour, day of month, month, day of week) or a descriptor such
-as `@daily`, with no seconds field, in the cron's time zone, UTC unless set. A product that copies
-the workflows creates its own cron the same way, but at its own hour, one that no
-other repository on the same CI agent uses: the nightly run takes about an hour, and two at once on
-one agent make the browser suites time out. 02:00 UTC is Seed's.
+as `@daily`, with no seconds field, in the cron's time zone, UTC unless set. Seed schedules its
+nightly run for 02:00 UTC.
+
+If you copy the workflows, create your own cron. Choose a quiet hour by checking when recent runs
+across repositories on the shared CI agent actually started and finished. Staggering schedules
+reduces overlap, but queued runs can start late and overlap the next run. Allow for slower nights
+when setting browser test timeouts.
 
 ### The notice of a red night
 
@@ -335,8 +338,8 @@ does.
 ## The weekly image scan
 
 New CVEs land in the OS packages of the Docker images while the code stays the same, so
-`.woodpecker/image-scan.yml` runs every Sunday at 04:00 UTC (after the nightly run, so the two do
-not share the agent). It builds the images with kaniko, scans each with
+`.woodpecker/image-scan.yml` is scheduled for Sundays at 04:00 UTC, two hours after the nightly
+run's scheduled start. It builds the images with kaniko, scans each with
 [osv-scanner](https://github.com/google/osv-scanner) and runs `deno audit`. Only the `image-scan`
 cron starts it: no pull request or push does, so they take no longer.
 
