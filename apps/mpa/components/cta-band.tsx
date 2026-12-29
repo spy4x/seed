@@ -41,7 +41,7 @@ interface AccountAsk extends CtaBandText {
 
 export type CtaBandProps = DemoAsk | CodeAsk | AccountAsk
 
-/** The closing call to action of a page: try the demo, read the code, or create an account or sign in. */
+/** The closing call to action of a page: try the demo, read the code, or sign up or sign in. */
 export function CtaBand(props: CtaBandProps): JSX.Element {
   const { t } = useSite()
   const { title = t.t(`CtaBand.title`), lead = t.t(`CtaBand.lead`), from = `cta` } = props
