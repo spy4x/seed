@@ -23,7 +23,6 @@ const LARGE: [method: string, path: string][] = [
   [`GET`, CHANGES],
   [`GET`, `${GROUP}/notes`],
   [`GET`, `${GROUP}/export`],
-  [`POST`, `${GROUP}/notes/move`],
   [`GET`, IMPORT],
   [`POST`, `${IMPORT}/check`],
   [`GET`, `/api/admin/audit/export.csv`],
@@ -67,6 +66,7 @@ function stack(settings: Partial<OpenReadsSettings> = {}) {
   const operations: Operations<Actor> = {
     "group.changes": { kind: `query`, handle: () => ({ ran: ++ran }) },
     "note.get": { kind: `query`, handle: () => ({ ran: ++ran }) },
+    "note.move": { kind: `query`, handle: () => ({ ran: ++ran }) },
   }
   const people = new Map<string, Who>()
   const app = new Hono<APIContext>().basePath(`/api`)
@@ -209,7 +209,7 @@ describe(`the open large reads of a person`, () => {
   })
 
   it(`counts every large route and call together, and no small one`, async () => {
-    const calls = [`group.changes`, `group%2Echanges`, `x/../group.changes`]
+    const calls = [`group.changes`, `group%2Echanges`, `x/../group.changes`, `note.move`]
     for (
       const [method, path] of [...LARGE, ...calls.map((name) => [`POST`, `/api/call/${name}`])]
     ) {

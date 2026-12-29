@@ -2,6 +2,7 @@ import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
+import { enrolTotp } from "./fixtures/totp.ts"
 
 /**
  * The people actions of the admin app: an administrator finds their own row marked "You",
@@ -189,6 +190,80 @@ test.describe("the people actions of the admin app", () => {
         }
       })
       expect(overflow).toEqual({ page: 0, rows: [] })
+    } finally {
+      await admin?.close()
+      await cleanup(request, targetEmail)
+      await cleanup(request, adminEmail)
+    }
+  })
+
+  test("an administrator turns off a person's two-factor on a phone", async ({ browser, playwright, request }) => {
+    const adminEmail = address("totp-admin")
+    const targetEmail = address("totp-ada")
+    let admin: BrowserContext | null = null
+    try {
+      await signUp(request, adminEmail)
+      await signUp(request, targetEmail)
+      const promoted = await request.post(`${appBase}/api/test/set-role`, {
+        data: { login: adminEmail, role: ADMINISTRATOR },
+      })
+      expect(promoted.ok(), await promoted.text()).toBe(true)
+
+      // The person signs in on one device and connects an authenticator app there.
+      const device = await playwright.request.newContext()
+      const signedIn = await device.post(`${appBase}/api/auth/password/check`, {
+        headers,
+        data: { login: targetEmail, password },
+      })
+      expect(signedIn.ok(), await signedIn.text()).toBe(true)
+      await enrolTotp(device, appBase, password)
+      await device.dispose()
+
+      admin = await browser.newContext({ baseURL: adminBase })
+      const ops = await openAdmin(admin, adminEmail)
+      await search(ops, targetEmail)
+      await ops.locator("[data-e2e=admin-users-list] tbody tr a").first().click()
+      await expect(ops.locator("[data-e2e=admin-user-title]")).toHaveText(targetEmail)
+      await ops.setViewportSize({ width: 390, height: 800 })
+
+      const status = ops.locator("[data-e2e=admin-user-two-factor]")
+      const sessions = ops.locator("[data-e2e=admin-user-sessions] li")
+      const menu = ops.locator("[data-e2e=admin-user-menu]")
+      const entry = ops.locator("[data-e2e=admin-reset-totp-open]")
+      const dialog = ops.locator("[data-e2e=admin-action-dialog]")
+      const openDialog = async () => {
+        await menu.press("Enter")
+        await expect(ops.locator("[role=menuitem]:focus")).toBeVisible()
+        await expect(entry).toBeVisible()
+        await entry.press("Enter")
+        await expect(dialog).toBeVisible()
+      }
+
+      await ops.getByRole("tab", { name: /Sessions/ }).click()
+      await expect(sessions).toHaveCount(1)
+      await ops.getByRole("tab", { name: "Overview" }).click()
+      await expect(status).toContainText("On")
+
+      // Escape changes nothing.
+      await openDialog()
+      await ops.keyboard.press("Escape")
+      await expect(dialog).toHaveCount(0)
+      await expect(menu).toBeFocused()
+      await expect(status).toContainText("On")
+      await ops.getByRole("tab", { name: /Sessions/ }).click()
+      await expect(sessions).toHaveCount(1)
+      await ops.getByRole("tab", { name: "Overview" }).click()
+
+      await openDialog()
+      await ops.locator("[data-e2e=admin-action-submit]").press("Enter")
+      await expect(dialog).toHaveCount(0)
+      await expect(menu).toBeFocused()
+      await expect(status).toContainText("Off")
+      await ops.getByRole("tab", { name: /Sessions/ }).click()
+      await expect(sessions).toHaveCount(0)
+      await menu.press("Enter")
+      await expect(ops.locator("[role=menuitem]:focus")).toBeVisible()
+      await expect(entry).toHaveCount(0)
     } finally {
       await admin?.close()
       await cleanup(request, targetEmail)

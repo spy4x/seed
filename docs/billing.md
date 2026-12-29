@@ -373,6 +373,10 @@ for every checkout, subscriptions and one-time purchases alike.
   every checkout.
 - It replaces `BILLING_TAX`: with Managed Payments on, checkout does not turn on Stripe Tax or ask
   for the billing address and tax ID, whatever `BILLING_TAX` says.
+- Each price's tax behaviour must be inclusive for the website's price to be the price paid. Stripe
+  adds tax on top of a price that is exclusive, and by default of one with no tax behaviour set. Set
+  it as step 3 of [Tax](#tax-eu-and-uk-vat) says, before you sell. A used price that is exclusive
+  needs a new price in its place.
 - `BILLING_MANAGED_PAYMENTS` must be `true` or `false`. Unset or empty means `false`; any other
   value stops the API from starting.
 
