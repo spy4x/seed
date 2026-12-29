@@ -52,7 +52,10 @@ async function signedInOperator(open: (baseURL: string) => Promise<Page>) {
 
   const ops = await open(adminBase)
   const login = ops.locator("[data-e2e=auth-form-login]")
-  await gotoApp(ops, `${adminBase}/sign-in`, login)
+  const signIn = `${adminBase}/sign-in`
+  // The warm-up opens only the main app. On a busy host the first load of the admin app's new dev
+  // server can take longer than the default 30 s.
+  await gotoApp(ops, signIn, login, () => ops.goto(signIn, { timeout: 90_000 }))
   await login.fill(operator)
   await ops.locator("[data-e2e=auth-form-password]").fill(password)
   await ops.locator("[data-e2e=auth-form-submit]").click()
