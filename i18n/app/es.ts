@@ -2111,6 +2111,16 @@ export default {
   "SignInReview.kept": "No se quitó nada",
   "SignInReview.keptBody":
     "Puedes quitar un método de inicio de sesión cuando quieras desde tu perfil.",
+  "SupportView.viewing": "Cuenta que estás viendo: <person>{person}</person>",
+  "SupportView.user": "usuario n.º {id}",
+  "SupportView.by":
+    "Vista de solo lectura abierta por <operator>{operator}</operator>. No se puede cambiar nada.",
+  "SupportView.byId":
+    "Vista de solo lectura abierta por el operador n.º {id}. No se puede cambiar nada.",
+  "SupportView.leave": "Salir de la vista",
+  "SupportView.leaving": "Saliendo…",
+  "SupportView.leaveFailed":
+    "No se pudo salir de la vista. Comprueba tu conexión y vuelve a intentarlo.",
   "SignUpCodeScreen.checkFailed": "No se pudo comprobar el código",
   "SignUpCodeScreen.offline": "No se puede conectar con el servidor. Vuelve a intentarlo.",
   "SignUpCodeScreen.title": "Revisa tu bandeja de entrada",

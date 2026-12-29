@@ -2200,6 +2200,15 @@ export default {
   "SignInReview.removedHere": "На этом устройстве сеанс тоже завершён. Войдите с паролем.",
   "SignInReview.kept": "Ничего не убрано",
   "SignInReview.keptBody": "Убрать способ входа можно в любой момент в профиле.",
+  "SupportView.viewing": "Открыт аккаунт: <person>{person}</person>",
+  "SupportView.user": "пользователь №{id}",
+  "SupportView.by":
+    "Только просмотр, оператор: <operator>{operator}</operator>. Ничего изменить нельзя.",
+  "SupportView.byId": "Только просмотр, оператор №{id}. Ничего изменить нельзя.",
+  "SupportView.leave": "Выйти из просмотра",
+  "SupportView.leaving": "Выходим…",
+  "SupportView.leaveFailed":
+    "Не удалось выйти из просмотра. Проверьте подключение и попробуйте ещё раз.",
   "SignUpCodeScreen.checkFailed": "Не удалось проверить код",
   "SignUpCodeScreen.offline": "Сервер недоступен. Попробуйте ещё раз.",
   "SignUpCodeScreen.title": "Проверьте почту",

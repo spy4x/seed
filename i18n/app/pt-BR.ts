@@ -2097,6 +2097,16 @@ export default {
   "SignInReview.removedHere": "Este dispositivo também foi desconectado. Entre com sua senha.",
   "SignInReview.kept": "Nada foi removido",
   "SignInReview.keptBody": "Você pode remover uma forma de entrar quando quiser no seu perfil.",
+  "SupportView.viewing": "Conta que você está vendo: <person>{person}</person>",
+  "SupportView.user": "usuário nº {id}",
+  "SupportView.by":
+    "Visualização somente leitura aberta por <operator>{operator}</operator>. Nada pode ser alterado.",
+  "SupportView.byId":
+    "Visualização somente leitura aberta pelo operador nº {id}. Nada pode ser alterado.",
+  "SupportView.leave": "Sair da visualização",
+  "SupportView.leaving": "Saindo…",
+  "SupportView.leaveFailed":
+    "Não foi possível sair da visualização. Verifique sua conexão e tente de novo.",
   "SignUpCodeScreen.checkFailed": "Não foi possível verificar o código",
   "SignUpCodeScreen.offline": "Não foi possível falar com o servidor. Tente de novo.",
   "SignUpCodeScreen.title": "Confira seu e-mail",

@@ -2053,6 +2053,15 @@ export default {
     "Auch dieses Gerät wurde abgemeldet. Melde dich mit deinem Passwort an.",
   "SignInReview.kept": "Nichts wurde entfernt",
   "SignInReview.keptBody": "Du kannst Anmeldemethoden jederzeit in deinem Profil entfernen.",
+  "SupportView.viewing": "Geöffnetes Konto: <person>{person}</person>",
+  "SupportView.user": "Nutzer Nr. {id}",
+  "SupportView.by":
+    "Nur-Lese-Ansicht von <operator>{operator}</operator>. Es kann nichts geändert werden.",
+  "SupportView.byId": "Nur-Lese-Ansicht von Betreiber Nr. {id}. Es kann nichts geändert werden.",
+  "SupportView.leave": "Ansicht verlassen",
+  "SupportView.leaving": "Wird verlassen …",
+  "SupportView.leaveFailed":
+    "Die Ansicht konnte nicht verlassen werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "SignUpCodeScreen.checkFailed": "Der Code konnte nicht geprüft werden",
   "SignUpCodeScreen.offline": "Der Server ist nicht erreichbar. Versuche es noch einmal.",
   "SignUpCodeScreen.title": "Schau in dein Postfach",
