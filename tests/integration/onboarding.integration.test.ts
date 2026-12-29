@@ -50,11 +50,14 @@ async function newAccount(sql: postgres.Sql, email: string) {
     await new PostgresGroupRepository(tx).createFirst({ id: groupId, name: "Personal" }, userId)
     await scheduleStarterData(tx, userId)
   })
-  const drained = await createOutboxProcessor(sql, {
-    store: createPostgresAuthStore(sql),
-    sender: null,
-    brand: { webAppUrl: "http://app.localhost" },
-    log: () => {},
+  const drained = await createOutboxProcessor({
+    sql,
+    mail: {
+      store: createPostgresAuthStore(sql),
+      sender: null,
+      brand: { webAppUrl: "http://app.localhost" },
+      log: () => {},
+    },
   }).drainOnce()
   expect(drained.failed).toBe(0)
   return { userId, groupId }

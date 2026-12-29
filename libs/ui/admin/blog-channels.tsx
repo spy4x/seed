@@ -85,7 +85,7 @@ const ADDRESS_HINTS: Record<BlogChannelKind, string> = {
   bluesky: `AdminBlogChannels.addressBluesky`,
   hashnode: `AdminBlogChannels.addressProfile`,
   linkedin: `AdminBlogChannels.addressProfile`,
-  youtube: `AdminBlogChannels.addressProfile`,
+  youtube: `AdminBlogChannels.addressYoutube`,
   x: `AdminBlogChannels.addressProfile`,
   reddit: `AdminBlogChannels.addressReddit`,
   hackernews: `AdminBlogChannels.addressHackernews`,
@@ -95,7 +95,7 @@ const ADDRESS_HINTS: Record<BlogChannelKind, string> = {
 
 /** A value inside a sentence: code-like, isolated, never machine-translated. */
 function literal(text: string): JSX.Element {
-  return <code class="font-mono text-xs" translate={false}>{text}</code>
+  return <code dir="ltr" class="font-mono text-xs wrap-anywhere" translate={false}>{text}</code>
 }
 
 /**
@@ -653,7 +653,7 @@ export function AdminBlogChannelScreen(props: AdminBlogChannelScreenProps): JSX.
             <Field
               id={blogChannelFieldId(`address`)}
               label={t.t(`AdminBlogChannels.address`)}
-              hint={t.t(ADDRESS_HINTS[value.kind])}
+              hint={<Rich parts={t.parts(ADDRESS_HINTS[value.kind])} tags={{ example: literal }} />}
               error={errors.address}
               required={!hackerNews}
             >

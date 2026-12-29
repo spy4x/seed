@@ -122,7 +122,56 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
       }
       if (!db.stdout.split("\n").includes(`${env.PROJECT}-db`)) return 0
     }
-    return await host.run(plan.engine, plan.command)
+    let check
+    try {
+      check = await host.ask(plan.engine, plan.command, ASK_TIMEOUT_MS)
+    } catch (error) {
+      host.error(`Could not check migrations. Deployment stopped. ${error}`)
+      return 1
+    }
+    if (check.stdout) host.log(check.stdout.trimEnd())
+    if (check.stderr) host.error(check.stderr.trimEnd())
+    // The runner can still fail while releasing the migration lock after printing its count.
+    if (check.code !== 0) return check.code
+    const markers = check.stdout.split(/\r?\n/).filter((line) =>
+      line.includes("MIGRATION_PENDING_COUNT")
+    )
+    const count = Number(/^MIGRATION_PENDING_COUNT=(0|[1-9]\d*)$/.exec(markers[0])?.[1])
+    if (markers.length !== 1 || !Number.isSafeInteger(count)) {
+      host.error(
+        "Expected one valid MIGRATION_PENDING_COUNT from the migration check. Deployment stopped.",
+      )
+      return 1
+    }
+    if (count === 0) return 0
+
+    const profiles = (env.COMPOSE_PROFILES ?? "").split(",").map((profile) => profile.trim())
+    if (!profiles.includes("backup") && !profiles.includes("*")) {
+      const approved = args.includes("--allow-no-backup")
+      host.error(
+        "Backups are off. There will be no new backup before applying pending migrations. " +
+          (approved
+            ? "Continuing with --allow-no-backup."
+            : "Deployment stopped. Enable backups, or check that a copy made another way is recent " +
+              "and add --allow-no-backup to the command you ran: `deno task deploy` or " +
+              "`deno task compose check-migrations`."),
+      )
+      return approved ? 0 : 1
+    }
+    if (!env.DB_NAME) {
+      host.error("Set DB_NAME before backing up the database. Deployment stopped.")
+      return 1
+    }
+    // Exec keeps the live network, file store and VAPID mount. The staged database name can
+    // differ from the running container's default. A backup can outlast the read-only deadline.
+    return await host.run(plan.engine, [
+      "exec",
+      "-e",
+      `PGDATABASE=${env.DB_NAME}`,
+      `${env.PROJECT}-backup`,
+      "backup",
+      "once",
+    ])
   }
   /**
    * What a read-only command printed, or `undefined` when it failed, timed out or could not run;
@@ -411,10 +460,20 @@ export async function askEngine(
 }
 
 /**
- * The real host's `run` and `ask`. Both add `env` to the engine's environment, so the dry run and
- * `config` see the same definitions as the start.
+ * Compose gives shell variables precedence over --env-file. Keep the migration check and the
+ * live start on the project, database and profiles the backup decision used.
  */
-export function engineCalls(env: Record<string, string>): Pick<ComposeHost, "run" | "ask"> {
+export function engineCalls(
+  hashes: Record<string, string>,
+  file: Record<string, string>,
+): Pick<ComposeHost, "run" | "ask"> {
+  const env = {
+    ...hashes,
+    PROJECT: file.PROJECT ?? ``,
+    COMPOSE_PROJECT_NAME: file.PROJECT ?? ``,
+    DB_NAME: file.DB_NAME ?? ``,
+    COMPOSE_PROFILES: file.COMPOSE_PROFILES ?? ``,
+  }
   return {
     // stdin too, so `exec -T worker … < file` and an interactive prompt reach the container.
     run: async (engine, args) =>
@@ -430,8 +489,9 @@ export function engineCalls(env: Record<string, string>): Pick<ComposeHost, "run
 }
 
 if (import.meta.main) {
+  const env = await readEnvFile(envFilePath)
   const code = await runCompose(Deno.args, {
-    readEnv: readEnvFile,
+    readEnv: () => Promise.resolve(env),
     facts: () => readPostgresDataFacts(),
     exists: async (path) => {
       try {
@@ -442,7 +502,7 @@ if (import.meta.main) {
       }
     },
     ensureProxyNetwork: (plan) => ensureProxyNetwork(plan.engine, runContainerCli),
-    ...engineCalls(await settingsHashes("./infra/configs")),
+    ...engineCalls(await settingsHashes("./infra/configs"), env),
     portInUse: async (hostname, port) => {
       try {
         // Asked first, so a host address the task was not allowed never opens a prompt.

@@ -107,7 +107,7 @@ function GroupView(
     [fileQuery],
   )
   // Whether the notes are on (`GET /api/admin/modules` lists `notes`), `null` until that list is
-  // read. Off, the API mounts no widget route, so none is asked for. Until it is read the page
+  // read. Off, the page asks for no note widgets. Until it is read the page
   // draws as with the notes on but asks for nothing, so neither setting sees a failed request and
   // the notes-on page does not change shape when the list arrives.
   // Attachments (a kind is served) and files (a store) the same way: off, there is no file route

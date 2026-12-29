@@ -17,7 +17,8 @@ The nightly run adds two workflows: `e2e-switched.yml`, the browser specs that n
 with a switch, and `nightly-notice.yml`, which [reports a red night](#the-notice-of-a-red-night).
 
 `ci.yml` runs on every pull request, every push to `main` and every release tag `v<digit>*`.
-It also runs nightly on `main` (below). `ci-browser.yml` runs on each except pushes to `main`. A tag
+It also accepts `nightly` and `hourly` on `main` (below). `ci-browser.yml` runs on each except
+pushes to `main`. A tag
 `ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). The `image-scan` cron runs
 only `image-scan.yml` ([The weekly image scan](#the-weekly-image-scan)). A push to `main` runs
 `install` and `audit`. It also runs `check`, `secrets`, `android` and every image step but
@@ -52,16 +53,16 @@ secrets                                     ready
 install ─┬── check                          browser (                e2e-smoke
          ├── integration                      e2e-mpa, e2e-spa)      (pull request, tag)
          ├── backup-restore                     └──────────┬───────────┘
-         ├── alert-rules                    lighthouse (website changes, nightly, tag)
+         ├── alert-rules                    lighthouse (website changes, nightly, hourly, tag)
          └── runtimes                                  │
-image-node, image-bun,                      e2e-full (nightly)
+image-node, image-bun,                      e2e-full (nightly or hourly)
 image-mpa-node, image-mpa-bun,
 image-base ── image-api, image-spa,
               image-mpa, image-admin
 image-backup, image-db (pull request: backup, database or ci.yml changes)
 android (Android app changes, main)
 
-e2e-switched.yml (nightly, its own Postgres and Valkey)    e2e-switched
+e2e-switched.yml (nightly or hourly, own Postgres and Valkey)    e2e-switched
 nightly-notice.yml (nightly, after the three others)       nightly-notice
 ```
 
@@ -233,13 +234,13 @@ the host with it.
   `admin-jobs.e2e.ts`. A pull request that breaks sign-in, the profile, notes, the groups pages or
   the admin app's Jobs screen in a browser fails here. Then `deno task e2e:switched --changed` runs
   each changed spec that needs a switch, on a stack started with it.
-- `e2e-full` runs every `e2e/*.e2e.ts` in the nightly run only: `deno task e2e:local
+- `e2e-full` runs every `e2e/*.e2e.ts` on `nightly` and `hourly`: `deno task e2e:local
   --max-failures=10`, with the built SPA in the container's own nginx for the specs that start the
   app with no network (`E2E_BUILT=nginx`). It runs after a failed `browser` or `lighthouse` too. It
   is not part of the pull-request check, so it blocks no merge; a red `e2e-full` says a merge broke
   a screen outside the smoke set.
 - `e2e-switched` runs the specs that `e2e-full` skips because they need a switch
-  (`SWITCHED_SPECS` in `infra/scripts/e2e-local-plan.ts`), in the nightly run only:
+  (`SWITCHED_SPECS` in `infra/scripts/e2e-local-plan.ts`), on `nightly` and `hourly`:
   `deno task e2e:switched` starts a stack of its own for each, the second also after the first
   failed.
 - The five browser steps run in the CI image ("The CI image" below), built on
@@ -273,9 +274,13 @@ does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 
 ## The nightly run
 
-Only the `nightly` schedule runs the full suite on `main` (02:00 UTC in Seed). Its four
-workflows filter cron events by that name, so Seed's `nightly-deploy` schedule (06:30 UTC) starts
-none. The demo deploy is paused and accepts only manual runs on `main`.
+Seed runs the full suite on `main` at 02:00 UTC with the `nightly` schedule. The same three test
+workflows also accept a cron named `hourly` on `main` only. Only `nightly` starts the notice.
+Neither `nightly-deploy` nor `image-scan` starts the suite. The demo deploy is paused and accepts
+only manual runs on `main`.
+
+The workflow files create no schedule. If you enable `hourly` in Woodpecker, remove that cron in
+the repository's **Crons** settings to stop hourly runs. Leave `nightly` in place.
 
 The `nightly` job runs `ci.yml`, `ci-browser.yml` and `e2e-switched.yml` at the same time, then
 `nightly-notice.yml`. `ci.yml` runs `install`, `audit` and `check`. It also runs
@@ -302,10 +307,13 @@ Woodpecker keeps crons on the server, not in the workflow files, so create it on
   ```
 
 The schedule takes five fields (minute, hour, day of month, month, day of week) or a descriptor such
-as `@daily`, with no seconds field, in the cron's time zone, UTC unless set. A product that copies
-the workflows creates its own cron the same way, but at its own hour, one that no
-other repository on the same CI agent uses: the nightly run takes about an hour, and two at once on
-one agent make the browser suites time out. 02:00 UTC is Seed's.
+as `@daily`, with no seconds field, in the cron's time zone, UTC unless set. Seed schedules its
+nightly run for 02:00 UTC.
+
+If you copy the workflows, create your own cron. Choose a quiet hour by checking when recent runs
+across repositories on the shared CI agent actually started and finished. Staggering schedules
+reduces overlap, but queued runs can start late and overlap the next run. Allow for slower nights
+when setting browser test timeouts.
 
 ### The notice of a red night
 
@@ -335,8 +343,8 @@ does.
 ## The weekly image scan
 
 New CVEs land in the OS packages of the Docker images while the code stays the same, so
-`.woodpecker/image-scan.yml` runs every Sunday at 04:00 UTC (after the nightly run, so the two do
-not share the agent). It builds the images with kaniko, scans each with
+`.woodpecker/image-scan.yml` is scheduled for Sundays at 04:00 UTC, two hours after the nightly
+run's scheduled start. It builds the images with kaniko, scans each with
 [osv-scanner](https://github.com/google/osv-scanner) and runs `deno audit`. Only the `image-scan`
 cron starts it: no pull request or push does, so they take no longer.
 

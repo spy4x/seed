@@ -511,6 +511,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "At the end of the period",
   "AdminBillingCustomer.alreadySet": "Already set to end then.",
   "AdminBillingCustomer.now": "Now",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} is already on Free. The current period isn't refunded. Refund it separately if needed. The owner isn't notified.",
   "AdminBillingCustomer.nowHelp":
     "{group} moves to Free right away. The current period isn't refunded; refund it separately if needed. The owner isn't notified.",
   "AdminBillingCustomer.undoTitle": "Keep {group}'s subscription?",
@@ -661,6 +663,8 @@ export default {
   "AdminBlogChannels.addressMastodon": "Your account, such as @you@mastodon.social.",
   "AdminBlogChannels.addressBluesky": "Your handle, such as you.bsky.social.",
   "AdminBlogChannels.addressProfile": "Your profile or blog address.",
+  "AdminBlogChannels.addressYoutube":
+    "Your channel link, such as <example>https://example.com/@yourchannel</example>.",
   "AdminBlogChannels.addressNewsletter": "The page where you suggest a link.",
   "AdminBlogChannels.addressHackernews": "Filled in for you: news.ycombinator.com.",
   "AdminBlogChannels.addressOther": "The page where you post, such as a forum or a submit form.",
@@ -1622,6 +1626,21 @@ export default {
   "AdminFeedback.noName": "No name",
   "AdminFeedback.rating": "{rating} / 5",
   "AdminFeedback.mayQuote": "May quote",
+  "AdminFeedback.approved": "Approved",
+  "AdminFeedback.noneApproved":
+    "No approved testimonials yet. Look for ‘May quote’ in New or Done.",
+  "AdminFeedback.preview": "Preview testimonial",
+  "AdminFeedback.previewTitle": "Testimonial preview",
+  "AdminFeedback.approve": "Approve as testimonial",
+  "AdminFeedback.withdraw": "Withdraw approval",
+  "AdminFeedback.approving": "Approving…",
+  "AdminFeedback.withdrawing": "Withdrawing approval…",
+  "AdminFeedback.approvedToast": "Approved as a testimonial.",
+  "AdminFeedback.withdrawn": "Approval withdrawn.",
+  "AdminFeedback.approveError": "Couldn’t approve this testimonial. Try again.",
+  "AdminFeedback.withdrawError": "Couldn’t withdraw approval. Try again.",
+  "AdminFeedback.demo":
+    "You can preview testimonials in the demo. Approval changes are unavailable.",
   "AdminFeedback.quoteName": "Name to show: {name}",
   "AdminFeedback.noQuoteName": "No name to show",
   "AdminFeedback.withPicture": "With picture",

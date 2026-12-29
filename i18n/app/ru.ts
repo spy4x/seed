@@ -1287,6 +1287,8 @@ export default {
   "GuestScreens.offText": "Здесь нельзя попробовать приложение без аккаунта.",
   "GuestScreens.terms":
     "Продолжая, вы соглашаетесь с <terms>условиями использования</terms> и <privacy>политикой конфиденциальности</privacy>.",
+  "GuestScreens.termsForBoth":
+    "Пробуя приложение или создавая аккаунт, вы соглашаетесь с <terms>условиями использования</terms> и <privacy>политикой конфиденциальности</privacy>.",
   "GuestScreens.privacyOnly":
     "О том, как используются ваши данные, читайте в <privacy>политике конфиденциальности</privacy>.",
   "GuestScreens.tryNow": "Попробовать",
@@ -2748,6 +2750,8 @@ export default {
   "AuthScreen.lostDevice": "Потеряли устройство? <link>Вернуться ко входу</link>",
   "AuthScreen.sending": "Отправляем…",
   "AuthScreen.orCreate": "или создайте аккаунт",
+  "AuthScreen.price": "Вы начинаете с бесплатного тарифа.",
+  "AuthScreen.seePricing": "Посмотреть цены",
   "AuthScreen.createAccount": "Создать аккаунт",
   "AuthScreen.connectSignIn": "Войдите, чтобы продолжить подключение приложения.",
   "AuthScreen.connectSignUp": "Создайте аккаунт, чтобы продолжить подключение приложения.",

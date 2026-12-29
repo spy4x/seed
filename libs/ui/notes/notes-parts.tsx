@@ -347,7 +347,7 @@ export function NoteItem(
   const summary = (
     <div class="flex min-w-0 flex-1 gap-4">
       <div class="flex min-w-0 flex-1 flex-col gap-1">
-        <h2 class={ROW_TITLE} data-e2e="note-item-title" translate={false}>
+        <h2 class={ROW_TITLE} data-e2e="note-item-title" dir="auto" translate={false}>
           {selecting ? note.title : (
             <Link
               href={NOTE_PATHS.note(note.id)}

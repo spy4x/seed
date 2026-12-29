@@ -1,8 +1,8 @@
 # The weekly image scan (#1615, a step of #495): new CVEs land in the OS packages of the images
 # while the code stays the same, so this run builds the images, scans them with osv-scanner and
 # runs `deno audit`. It fails on a high or critical CVE that a newer package version fixes
-# (infra/scripts/osv-gate.ts). It runs only on the `image-scan` cron, Sunday 04:00 UTC, after the
-# nightly run is over; no pull request or push starts it. Creating the cron:
+# (infra/scripts/osv-gate.ts). Only the `image-scan` cron, scheduled for Sundays at 04:00 UTC,
+# starts it. No pull request or push does. Creating the cron:
 # docs/woodpecker-ci-setup.md, "The weekly image scan".
 #
 # Images built here, with kaniko as in ci.yml (`--no-push`, no secret, no volume, not privileged):

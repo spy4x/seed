@@ -15,12 +15,15 @@ import {
   testSessionGuards,
 } from "../../_testing/mutation-requests.ts"
 import { createAdminRoute } from "./+routes.ts"
+import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
+import type { AdminModuleContext } from "./module.ts"
 import {
   ADMIN_GROUP_NOT_FOUND,
   type AdminWidgetReader,
   type AdminWidgets,
   createAdminGroups,
   createAdminGroupsRoutes,
+  groupsAdminModule,
   noteAdminReaders,
 } from "./groups.ts"
 import type { AppDbBase } from "@api/services/db-base.ts"
@@ -31,6 +34,80 @@ const GROUP_ID = `0199c3a0-0000-7000-8000-000000000001`
 const passThrough: MiddlewareHandler<APIContext> = async (_c, next) => await next()
 
 const operator = () => buildAuthData({ user: { id: 7, role: UserRole.OPERATOR } })
+
+describe(`the operator's daily API calls`, () => {
+  const range = `from=2026-10-01&to=2026-10-02`
+  const path = `${API_URL}/admin/groups/${GROUP_ID}/widgets`
+
+  /** Exercise the production wiring down to the SQL client. */
+  function build(notes: NotesSetup, auth = operator(), failure?: Error) {
+    const reads: unknown[][] = []
+    const sql = async (_query: TemplateStringsArray, ...values: unknown[]) => {
+      reads.push(values)
+      if (failure) throw failure
+      return values.includes(GROUP_ID) ? [{ comparable: true, day: `2026-10-02`, calls: 7 }] : []
+    }
+    const context = { notes, sql, limit: passThrough, thumbnailLimit: passThrough }
+    const route = createAdminRoute({
+      auth: testSessionGuards(),
+      mutationGuards: testMutationGuards,
+      modules: [groupsAdminModule.routes(context as unknown as AdminModuleContext)],
+    })
+    const app = mountRoute(`/admin`, route, auth)
+    const get = (url: string) => app.request(url, { headers: { ...sameOriginHeaders } })
+    return { get, reads, app }
+  }
+
+  for (const notes of [NOTES_ON, NOTES_OFF]) {
+    it(`serves the selected group's UTC days with notes ${notes.on ? "on" : "off"}`, async () => {
+      const { get, reads } = build(notes)
+      const response = await get(`${path}/api.calls?${range}&timeZone=Invalid/Zone`)
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({
+        days: [`2026-10-01`, `2026-10-02`],
+        current: [0, 7],
+        previous: [0, 0],
+      })
+      expect(reads).toHaveLength(1)
+      expect(reads[0]).toContain(`2026-09-29`)
+      expect(reads[0]).toContain(`2026-10-02`)
+    })
+  }
+
+  it(`answers 404 when the selected group is missing`, async () => {
+    const { get, reads } = build(NOTES_OFF)
+    const missing = path.replace(GROUP_ID, `0199c3a0-0000-7000-8000-000000000002`)
+    expect((await get(`${missing}/api.calls?${range}`)).status).toBe(404)
+    expect(reads).toHaveLength(1)
+  })
+
+  it(`rejects invalid days and hides disabled or unknown widgets before reading`, async () => {
+    const { get, reads } = build(NOTES_OFF)
+    expect((await get(`${path}/notes.total`)).status).toBe(404)
+    expect((await get(`${path}/unknown?${range}&timeZone=UTC`)).status).toBe(404)
+    expect((await get(`${path}/api.calls?from=2026-10-02&to=2026-10-01`)).status).toBe(400)
+    expect(reads).toEqual([])
+  })
+
+  it(`hides API calls from a viewer without querying the database`, async () => {
+    const { get, reads } = build(
+      NOTES_ON,
+      buildAuthData({ user: { id: 7, role: UserRole.VIEWER } }),
+    )
+    expect((await get(`${path}/api.calls?${range}&timeZone=UTC`)).status).toBe(404)
+    expect(reads).toEqual([])
+  })
+
+  it(`passes database failures to the error handler`, async () => {
+    const failure = new Error(`Database unavailable`)
+    const { app, get } = build(NOTES_ON, operator(), failure)
+    app.onError((error, c) => {
+      expect(error).toBe(failure)
+      return c.body(null, 500)
+    })
+    expect((await get(`${path}/api.calls?${range}&timeZone=UTC`)).status).toBe(500)
+  })
+})
 
 describe(`admin group widgets: what the operator may read`, () => {
   const widget = (
@@ -60,6 +137,7 @@ describe(`admin group widgets: what the operator may read`, () => {
       () => Promise.resolve({ maxFiles: null, maxBytes: null }),
       () => Promise.resolve(null),
       { definitions, readers },
+      {} as AdminModuleContext["sql"],
     )
     const route = createAdminRoute({
       auth: testSessionGuards(),

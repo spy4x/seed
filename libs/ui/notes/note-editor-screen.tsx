@@ -156,10 +156,10 @@ export function NoteEditorScreen(props: NoteEditorScreenProps): JSX.Element {
             <>
               <p role="alert">{t.t(`NoteEditor.lostAccess`)}</p>
               <Field id="note-title" label={t.t(`NoteEditor.titleLabel`)}>
-                <Textarea readOnly rows={2} value={props.value.title} />
+                <Textarea dir="auto" readOnly rows={2} value={props.value.title} />
               </Field>
               <Field id="note-body" label={t.t(`NoteEditor.text`)}>
-                <Textarea readOnly rows={8} value={props.value.body} />
+                <Textarea dir="auto" readOnly rows={8} value={props.value.body} />
               </Field>
             </>
           )
@@ -309,6 +309,7 @@ function ReadOnlyNote(
         <p
           class="whitespace-pre-wrap break-words text-base"
           data-e2e="note-read-body"
+          dir="auto"
           translate={false}
         >
           {value.body}
@@ -353,7 +354,7 @@ function Editor(props: WithGroup): JSX.Element {
   }, [request])
   return (
     <ScreenForm
-      pending={saving}
+      pending={saving || props.moving}
       onSubmit={onSave}
     >
       <EditorPage>
@@ -367,6 +368,7 @@ function Editor(props: WithGroup): JSX.Element {
               rows={1}
               id="note-title"
               data-e2e="note-title"
+              dir="auto"
               name="title"
               aria-label={t.t(`NoteEditor.titleLabel`)}
               aria-invalid={errors.title ? "true" : undefined}
@@ -517,7 +519,7 @@ function Editor(props: WithGroup): JSX.Element {
         <ConfirmDialog
           title={t.t(`NoteEditor.deleteTitle`)}
           message={t.t(`NoteEditor.deleteMessage`, {
-            title: isolate(value.title),
+            title: isolate(note.savedTitle),
             group: isolate(group.name),
           })}
           confirmLabel={t.t(`NoteEditor.deleteConfirm`)}
@@ -555,6 +557,7 @@ function NoteFields(
       <Field id="note-body" label={t.t(`NoteEditor.text`)}>
         <Textarea
           data-e2e="note-body"
+          dir="auto"
           name="body"
           rows={8}
           class="min-h-48 field-sizing-content"

@@ -535,6 +535,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "В конце периода",
   "AdminBillingCustomer.alreadySet": "Уже настроено: подписка закончится в этот день.",
   "AdminBillingCustomer.now": "Сейчас",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "Группа {group} уже на бесплатном тарифе. Деньги за текущий период не вернутся — при необходимости сделайте возврат отдельно. Владельцу ничего не придёт.",
   "AdminBillingCustomer.nowHelp":
     "Группа {group} сразу перейдёт на бесплатный тариф. Деньги за текущий период не вернутся — при необходимости сделайте возврат отдельно. Владельцу ничего не придёт.",
   "AdminBillingCustomer.undoTitle": "Сохранить подписку группы {group}?",
@@ -699,6 +701,8 @@ export default {
   "AdminBlogChannels.addressMastodon": "Ваш аккаунт, например @you@mastodon.social.",
   "AdminBlogChannels.addressBluesky": "Ваш ник, например you.bsky.social.",
   "AdminBlogChannels.addressProfile": "Адрес вашего профиля или блога.",
+  "AdminBlogChannels.addressYoutube":
+    "Ссылка на ваш канал, например <example>https://example.com/@yourchannel</example>.",
   "AdminBlogChannels.addressNewsletter": "Страница, где можно предложить ссылку.",
   "AdminBlogChannels.addressHackernews": "Заполняется автоматически: news.ycombinator.com.",
   "AdminBlogChannels.addressOther":
@@ -1740,6 +1744,20 @@ export default {
   "AdminFeedback.noName": "Без имени",
   "AdminFeedback.rating": "{rating} / 5",
   "AdminFeedback.mayQuote": "Можно цитировать",
+  "AdminFeedback.approved": "Одобренные",
+  "AdminFeedback.noneApproved":
+    "Одобренных отзывов пока нет. Ищите «Можно цитировать» во вкладках «Новые» и «Обработанные».",
+  "AdminFeedback.preview": "Посмотреть отзыв",
+  "AdminFeedback.previewTitle": "Предпросмотр отзыва",
+  "AdminFeedback.approve": "Одобрить как отзыв",
+  "AdminFeedback.withdraw": "Отозвать одобрение",
+  "AdminFeedback.approving": "Одобряем…",
+  "AdminFeedback.withdrawing": "Отзываем одобрение…",
+  "AdminFeedback.approvedToast": "Одобрено как отзыв.",
+  "AdminFeedback.withdrawn": "Одобрение отозвано.",
+  "AdminFeedback.approveError": "Не удалось одобрить отзыв. Попробуйте ещё раз.",
+  "AdminFeedback.withdrawError": "Не удалось отозвать одобрение. Попробуйте ещё раз.",
+  "AdminFeedback.demo": "В демоверсии можно просматривать отзывы. Изменять одобрение нельзя.",
   "AdminFeedback.quoteName": "Имя для показа: {name}",
   "AdminFeedback.noQuoteName": "Имя не показывать",
   "AdminFeedback.withPicture": "С фото",

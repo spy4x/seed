@@ -526,6 +526,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "No fim do período",
   "AdminBillingCustomer.alreadySet": "Já está agendada para terminar nessa data.",
   "AdminBillingCustomer.now": "Agora",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} já está no plano Gratuito. O período atual não é reembolsado. Se precisar, reembolse à parte. O dono não é avisado.",
   "AdminBillingCustomer.nowHelp":
     "{group} passa para o plano Gratuito na hora. O período atual não é reembolsado; se precisar, reembolse à parte. O dono não é avisado.",
   "AdminBillingCustomer.undoTitle": "Manter a assinatura de {group}?",
@@ -686,6 +688,8 @@ export default {
   "AdminBlogChannels.addressMastodon": "Sua conta, como @voce@mastodon.social.",
   "AdminBlogChannels.addressBluesky": "Seu identificador, como voce.bsky.social.",
   "AdminBlogChannels.addressProfile": "O endereço do seu perfil ou blog.",
+  "AdminBlogChannels.addressYoutube":
+    "O link do seu canal, como <example>https://example.com/@yourchannel</example>.",
   "AdminBlogChannels.addressNewsletter": "A página onde você sugere um link.",
   "AdminBlogChannels.addressHackernews": "Já preenchido para você: news.ycombinator.com.",
   "AdminBlogChannels.addressOther":
@@ -1709,6 +1713,21 @@ export default {
   "AdminFeedback.noName": "Sem nome",
   "AdminFeedback.rating": "{rating} / 5",
   "AdminFeedback.mayQuote": "Pode citar",
+  "AdminFeedback.approved": "Aprovados",
+  "AdminFeedback.noneApproved":
+    "Ainda não há depoimentos aprovados. Procure “Pode citar” em “Novos” ou “Resolvidos”.",
+  "AdminFeedback.preview": "Ver depoimento",
+  "AdminFeedback.previewTitle": "Prévia do depoimento",
+  "AdminFeedback.approve": "Aprovar como depoimento",
+  "AdminFeedback.withdraw": "Retirar aprovação",
+  "AdminFeedback.approving": "Aprovando…",
+  "AdminFeedback.withdrawing": "Retirando aprovação…",
+  "AdminFeedback.approvedToast": "Aprovado como depoimento.",
+  "AdminFeedback.withdrawn": "Aprovação retirada.",
+  "AdminFeedback.approveError": "Não foi possível aprovar o depoimento. Tente de novo.",
+  "AdminFeedback.withdrawError": "Não foi possível retirar a aprovação. Tente de novo.",
+  "AdminFeedback.demo":
+    "Você pode ver os depoimentos na demonstração. Não é possível alterar as aprovações.",
   "AdminFeedback.quoteName": "Nome a exibir: {name}",
   "AdminFeedback.noQuoteName": "Nenhum nome a exibir",
   "AdminFeedback.withPicture": "Com foto",

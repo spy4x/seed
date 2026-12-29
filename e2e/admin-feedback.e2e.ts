@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
-import { signIn } from "./fixtures/app.ts"
+import { gotoApp, signIn } from "./fixtures/app.ts"
+import { expectFitsInLanguages, expectNotCovered } from "@jsr/spy4x__preact-playwright"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { lastMail, signUpWithCode } from "./fixtures/sign-up.ts"
 
@@ -23,8 +24,9 @@ function address(name: string): string {
 /** Opens the Feedback page on the admin host, signed in as `email`. */
 async function openFeedback(admin: BrowserContext, email: string): Promise<Page> {
   const ops = await admin.newPage()
-  await ops.goto(`${adminBase}/sign-in`)
-  await ops.locator("[data-e2e=auth-form-login]").fill(email)
+  const login = ops.locator("[data-e2e=auth-form-login]")
+  await gotoApp(ops, `${adminBase}/sign-in`, login)
+  await login.fill(email)
   await ops.locator("[data-e2e=auth-form-password]").fill(password)
   await ops.locator("[data-e2e=auth-form-submit]").click()
   await expect(ops).toHaveURL(`${adminBase}/`)
@@ -39,7 +41,7 @@ test("an operator answers feedback sent from the app, marks it done, then new ag
   const operatorEmail = address("ops")
   const senderEmail = address("sender")
   // A message of this run only, so other runs' feedback on the same stack is left out.
-  const text = `The export is quick ${uuidV7().slice(-8)}`
+  const text = `The export is quick ${uuidV7().slice(-8)} مرحبا ${`x`.repeat(180)}`
   let admin: BrowserContext | null = null
   try {
     for (const email of [operatorEmail, senderEmail]) {
@@ -123,6 +125,27 @@ test("an operator answers feedback sent from the app, marks it done, then new ag
       return mail?.text.includes(reply) && mail.text.includes(text)
     }, { timeout: 20_000, message: "the worker mails the reply" }).toBe(true)
 
+    // Review the exact quote by keyboard. Neither the reply nor the account is part of it.
+    await ops.setViewportSize({ width: 390, height: 844 })
+    const preview = item.locator(`[data-e2e=admin-feedback-preview]`)
+    const testimonial = ops.locator(`[data-e2e=admin-feedback-testimonial]`)
+    const action = testimonial.locator(`[data-e2e=admin-feedback-approval]`)
+    const approved = ops.getByRole(`radio`, { name: `Approved` })
+    await expectNotCovered(preview)
+    await preview.press(`Enter`)
+    await expect(testimonial.locator(`blockquote`)).toHaveText(text)
+    await expect(testimonial.locator(`figcaption`)).toHaveText(`Maria Lopez`)
+    await expect(testimonial).not.toContainText(senderEmail)
+    await expect(testimonial).not.toContainText(reply)
+    await ops.keyboard.press(`Escape`)
+    await expect(preview).toBeFocused()
+    await ops.keyboard.press(`Enter`)
+    await expectNotCovered(action)
+    expect(await action.innerText()).toBe(`Approve as testimonial`)
+    await action.press(`Enter`)
+    await expect(item).toContainText(`Approved`)
+    await expect(preview).toBeFocused()
+
     // Mark done moves it from New to Done.
     await item.locator("[data-e2e=admin-feedback-mark]").click()
     await expect(ops.locator("[data-e2e=toasts]")).toContainText("Marked done.")
@@ -130,6 +153,40 @@ test("an operator answers feedback sent from the app, marks it done, then new ag
     await ops.getByRole("radio", { name: "Done" }).click()
     await expect(item).toHaveCount(1)
     await expect(item.locator("[data-e2e=admin-feedback-mark]")).toHaveText("Mark as new")
+
+    // Approval is independent of Done. Check the narrow controls in each translation.
+    await expectNotCovered(approved)
+    await approved.press(`Space`)
+    await expect(ops).toHaveURL(`${adminBase}/feedback?status=approved`)
+    await expect(item).toContainText(`Done`)
+    await expectFitsInLanguages(ops, {
+      languages: [`ar`, `de`, `es`, `fr`, `ja`, `pt-BR`, `ru`, `zh-CN`, `en`],
+      open: async (language) => {
+        await ops.keyboard.press(`Escape`)
+        await ops.locator(`[data-e2e=rail-shell-more]`).click()
+        await ops.locator(`[data-e2e=app-shell-sheet-language]`).click()
+        const picker = ops.locator(`[data-e2e=language-dialog]`)
+        await picker.locator(`[role=option][data-value="${language}"]`).click()
+        await expect(ops.locator(`html`)).toHaveAttribute(`lang`, language)
+        await picker.locator(`[data-e2e=language-dialog-done]`).click()
+        for (const control of [ops.getByRole(`radio`, { checked: true }), preview]) {
+          await expectFitsInLanguages(ops, {
+            languages: [language],
+            open: () => {},
+            target: () => control,
+          })
+        }
+        await preview.press(`Enter`)
+      },
+      target: () => action,
+    })
+    await expectNotCovered(action)
+    await expect(action).toHaveText(`Withdraw approval`)
+    await action.press(`Enter`)
+    await expect(item).toHaveCount(0)
+    await expect(ops.locator(`[data-e2e=admin-feedback-empty]`)).toBeFocused()
+    await ops.getByRole(`radio`, { name: `Done` }).click()
+    await expect(item).not.toContainText(`Approved`)
 
     // Mark as new moves it back.
     await item.locator("[data-e2e=admin-feedback-mark]").click()

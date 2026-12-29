@@ -303,6 +303,8 @@ const screens: Record<string, VNode> = {
       busy={false}
       error={null}
       providers={[`google`]}
+      legal={{ terms: `https://www.example.com/terms`, privacy: `https://www.example.com/privacy` }}
+      price={{ href: `https://www.example.com/pricing` }}
     />
   ),
   "one-time code": (

@@ -507,6 +507,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "期間の終わり",
   "AdminBillingCustomer.alreadySet": "すでにその時点で終了するよう設定されています。",
   "AdminBillingCustomer.now": "今すぐ",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group}はすでに無料プランです。現在の期間分は返金されないため、必要であれば別途返金してください。オーナーには通知されません。",
   "AdminBillingCustomer.nowHelp":
     "{group}はすぐに無料プランに移行します。現在の期間分は返金されないため、必要であれば別途返金してください。オーナーには通知されません。",
   "AdminBillingCustomer.undoTitle": "{group}のサブスクリプションを継続しますか？",
@@ -651,6 +653,8 @@ export default {
   "AdminBlogChannels.addressMastodon": "アカウントです（例：@you@mastodon.social）。",
   "AdminBlogChannels.addressBluesky": "ハンドルです（例：you.bsky.social）。",
   "AdminBlogChannels.addressProfile": "プロフィールまたはブログのアドレスです。",
+  "AdminBlogChannels.addressYoutube":
+    "チャンネルのリンクです（例：<example>https://example.com/@yourchannel</example>）。",
   "AdminBlogChannels.addressNewsletter": "リンクを提案するページです。",
   "AdminBlogChannels.addressHackernews": "自動で入力されます：news.ycombinator.com",
   "AdminBlogChannels.addressOther": "投稿する場所のページです（例：フォーラムや投稿フォーム）。",
@@ -1595,6 +1599,20 @@ export default {
   "AdminFeedback.noName": "名前なし",
   "AdminFeedback.rating": "{rating} / 5",
   "AdminFeedback.mayQuote": "引用可",
+  "AdminFeedback.approved": "承認済み",
+  "AdminFeedback.noneApproved":
+    "承認済みの体験談はまだありません。「新規」か「対応済み」で「引用可」を探してください。",
+  "AdminFeedback.preview": "体験談をプレビュー",
+  "AdminFeedback.previewTitle": "体験談のプレビュー",
+  "AdminFeedback.approve": "体験談として承認",
+  "AdminFeedback.withdraw": "承認を取り消す",
+  "AdminFeedback.approving": "承認中…",
+  "AdminFeedback.withdrawing": "承認を取り消し中…",
+  "AdminFeedback.approvedToast": "体験談として承認しました。",
+  "AdminFeedback.withdrawn": "承認を取り消しました。",
+  "AdminFeedback.approveError": "体験談を承認できませんでした。もう一度お試しください。",
+  "AdminFeedback.withdrawError": "承認を取り消せませんでした。もう一度お試しください。",
+  "AdminFeedback.demo": "デモでは体験談をプレビューできます。承認状態は変更できません。",
   "AdminFeedback.quoteName": "表示する名前: {name}",
   "AdminFeedback.noQuoteName": "表示する名前なし",
   "AdminFeedback.withPicture": "写真あり",

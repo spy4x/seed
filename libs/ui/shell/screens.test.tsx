@@ -490,13 +490,13 @@ describe("the bot check's widget", () => {
     expect(at(html, `type="submit"`)).toBeGreaterThan(at(html, WIDGET))
   })
 
-  it("sits on sign-in right before the button that mails a code, outside the password form", () => {
+  it(`stays off password sign-in when the email code button is offered`, () => {
     const html = renderToString(
       <AuthScreen {...authDefaults} botCheck={botCheck} onEmailLink={() => {}} />,
     )
     expect(html).not.toContain(`data-e2e="auth-form-before-submit"`)
-    expect(at(html, `data-e2e="link-sign-in"`)).toBeGreaterThan(at(html, WIDGET))
-    expect(at(html, WIDGET)).toBeGreaterThan(at(html, `</form>`))
+    expect(html).toContain(`data-e2e="link-sign-in"`)
+    expect(html).not.toContain(WIDGET)
   })
 
   it("stays off sign-in without a mailed code and off the one-time code step", () => {

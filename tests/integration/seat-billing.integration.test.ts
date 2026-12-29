@@ -149,16 +149,12 @@ const NO_MAIL = {
 Deno.test("seats of a group billed per member follow its members", async (t) => {
   await withSchema(async (sql) => {
     const { provider, calls, state } = fakeProvider()
-    const processor = createOutboxProcessor(
+    const processor = createOutboxProcessor({
       sql,
-      NO_MAIL,
+      mail: NO_MAIL,
       provider,
-      null,
-      0,
-      true,
-      null,
-      JOBS_ON_TEST_PLANS,
-    )
+      jobs: JOBS_ON_TEST_PLANS,
+    })
     // Owner, admin, editor, viewer and "onlyHere": five members.
     const { repository, groupId, owner, editor, viewer } = await team(sql)
 

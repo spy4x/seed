@@ -211,6 +211,50 @@ Each app also has tasks of its own, in its `deno.json`. Run one from the root wi
 `deno task --cwd apps/<app> <task>`. The website's `screenshots` and `loops` tasks record its
 pictures and videos.
 
+## Recovering an empty installed module
+
+If a test reports a missing export, check the JavaScript file named in the error before changing
+the import. From the worktree root on Linux, replace this happy-dom path with the reported path.
+
+```sh
+module=node_modules/.deno/happy-dom@21.0.4/node_modules/happy-dom/lib/nodes/character-data/CharacterDataUtility.js
+stat -Lc '%s bytes, %h hard links' "$module"
+git status --short
+git hash-object deno.lock
+```
+
+Continue only if the file should define the export but has zero bytes. Never edit it in place.
+Multiple hard links mean a write changes the same file through every link, possibly in other
+worktrees or the cache.
+
+Stop local processes using this install. If `node_modules` is shared, mounted or a symlink, leave
+it alone. Otherwise, in the same shell, move it to a unique sibling directory and use a fresh
+Deno cache for both the frozen install and the failing test. Substitute your test path below.
+
+```sh
+(
+  set -e
+  test -d node_modules
+  test ! -L node_modules
+  test -f "$module"
+  test ! -s "$module"
+  backup=$(mktemp -d ../seed-recovery.XXXXXXXX)
+  echo "$backup"
+  mv node_modules "$backup/node_modules"
+  export DENO_DIR="$PWD/$backup/cache"
+  deno install --frozen
+  stat -Lc '%s bytes, %h hard links' "$module"
+  test -s "$module"
+  deno task test apps/admin/src/app.test.tsx
+)
+git status --short
+git hash-object deno.lock
+```
+
+Compare the status and lockfile hash with the original output. Both should be unchanged.
+If any step fails, keep the printed directory for diagnosis. Once the file has content and the
+test passes, you can discard that directory, including the temporary cache.
+
 ## Profiling integration tests
 
 Use a successful full nightly run. Save the integration step's plain text output as

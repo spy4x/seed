@@ -165,22 +165,13 @@ function processorFor(
   sender: EmailSender | null = null,
   crosspost: BlogCrosspostSetup | null = null,
 ) {
-  return createOutboxProcessor(
+  return createOutboxProcessor({
     sql,
-    { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
-    null,
-    SETUP,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
+    mail: { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
+    subscribers: SETUP,
     crosspost,
-    liveSite(sql),
-  )
+    fetcher: liveSite(sql),
+  })
 }
 
 /** Runs every due outbox row once, as the worker does, with the newsletter set up. */
@@ -1083,6 +1074,74 @@ Deno.test(`blog: newer posts in unserved languages take no place in the feed (#2
   })
 })
 
+Deno.test(`blog: newsletter outcomes follow the worker across retries (#3390)`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const id = uuidV7()
+    expect(await blog.get(id)).toBeNull()
+    await blog.create(id, fields(`outcome`), await operator(sql))
+    await sql`UPDATE blog_posts SET newsletter_list = 'news' WHERE id = ${id}`
+    await sql`INSERT INTO subscriber_sends (list_id, issue, subject, started_at)
+      VALUES ('news', ${id}, 'Post', now())`
+    expect((await blog.get(id))?.newsletterOutcome).toBeUndefined()
+    await sql`UPDATE subscriber_sends SET list_id = 'other' WHERE issue = ${id}`
+    await sql`UPDATE blog_posts SET newsletter_sent_at = now(), newsletter_recipients = 99
+      WHERE id = ${id}`
+    expect((await blog.get(id))?.newsletterOutcome).toBeUndefined()
+
+    await sql`INSERT INTO subscriber_sends (list_id, issue, subject, started_at)
+      VALUES ('news', ${id}, 'Post', now())`
+    expect((await blog.get(id))?.newsletterOutcome).toEqual({
+      sent: null,
+      failed: null,
+      lastAttemptFailed: null,
+      skipped: null,
+      completedAt: null,
+    })
+    await sql`UPDATE subscriber_sends SET audience = '{}', recipients = '{}' WHERE list_id = 'news'`
+    expect((await blog.get(id))?.newsletterOutcome).toEqual({
+      sent: 0,
+      failed: 0,
+      lastAttemptFailed: null,
+      skipped: null,
+      completedAt: null,
+    })
+    await sql`UPDATE subscriber_sends SET audience = '{a,b,c,d,d,e,f}', recipients = '{a,f}',
+      sent = 1, failed = 3 WHERE issue = ${id} AND list_id = 'news'`
+    await sql`INSERT INTO subscriber_send_recipients VALUES
+      ('news', ${id}, 'a'), ('news', ${id}, 'b')`
+    await sql`INSERT INTO subscriber_send_failures (list_id, issue, mark, kind) VALUES
+      ('news', ${id}, 'a', 'permanent'), ('news', ${id}, 'b', 'temporary'),
+      ('news', ${id}, 'c', 'permanent'), ('news', ${id}, 'd', 'temporary')`
+    expect((await blog.get(id))?.newsletterOutcome).toEqual({
+      sent: 3,
+      failed: 2,
+      lastAttemptFailed: 3,
+      skipped: null,
+      completedAt: null,
+    })
+
+    // The retry delivered e. The worker no longer sends to d, whose old failure mark remains.
+    await sql`INSERT INTO subscriber_send_recipients VALUES ('news', ${id}, 'e')`
+    const completedAt = new Date()
+    await sql`UPDATE subscriber_sends SET sent = 4, failed = 0, completed_at = ${completedAt}
+      WHERE issue = ${id} AND list_id = 'news'`
+    const post = await blog.get(id)
+    expect(post?.newsletterRecipients).toBe(99)
+    expect(post?.newsletterOutcome).toEqual({
+      sent: 4,
+      failed: 1,
+      lastAttemptFailed: 0,
+      skipped: 1,
+      completedAt: completedAt.toISOString(),
+    })
+    await sql`UPDATE subscriber_sends SET audience = NULL WHERE issue = ${id}`
+    expect((await blog.get(id))?.newsletterOutcome?.skipped).toBeNull()
+    await sql`DELETE FROM subscriber_sends WHERE issue = ${id}`
+    expect((await blog.get(id))?.newsletterOutcome).toBeUndefined()
+  })
+})
+
 Deno.test(`blog: a scheduled post goes live through its job, and is emailed once ever`, async (t) => {
   await withSchema(async (sql) => {
     const blog = new PostgresBlogRepository(sql)
@@ -1111,7 +1170,12 @@ Deno.test(`blog: a scheduled post goes live through its job, and is emailed once
       await processorFor(sql).drainOnce()
 
       const post = (await blog.get(id))!
-      expect(post).toMatchObject({ status: `published`, newsletterRecipients: 2, version: 3 })
+      expect(post).toMatchObject({
+        status: `published`,
+        newsletterRecipients: 2,
+        newsletterSkipped: false,
+        version: 3,
+      })
       expect(post.newsletterSentAt).not.toBeNull()
       expect((await listPublicPosts(sql, null)).map((row) => row.slug)).toEqual([`launch`])
     })
@@ -1179,7 +1243,9 @@ Deno.test(`blog: two runs of a post's job at once queue its newsletter once`, as
 
     expect(runs.map((run) => run.status)).toEqual([`fulfilled`, `fulfilled`])
     expect(await issues(sql, id)).toEqual({ rows: 1, jobs: 1 })
-    expect((await blog.get(id))!.newsletterSentAt).not.toBeNull()
+    const post = (await blog.get(id))!
+    expect(post).toMatchObject({ newsletterSkipped: false })
+    expect(post.newsletterSentAt).not.toBeNull()
   })
 })
 
@@ -1280,9 +1346,44 @@ Deno.test(`blog: with the newsletter off the post goes live and no issue is queu
       jobEvent(id),
     )
 
-    expect(await blog.get(id)).toMatchObject({ status: `published`, newsletterList: null })
+    expect(await blog.get(id)).toMatchObject({
+      status: `published`,
+      newsletterList: null,
+      newsletterSkipped: true,
+    })
     expect(await issues(sql, id)).toEqual({ rows: 0, jobs: 0 })
     expect(lines.filter((line) => line.includes(`newsletter`))).toHaveLength(1)
+  })
+})
+
+Deno.test(`blog: a missing site or removed list records a skipped newsletter only on commit`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const { secret, previousSecrets } = SETUP
+    for (const list of [`news`, `removed`]) {
+      const id = uuidV7()
+      await blog.create(id, fields(list), maya)
+      await blog.publish(id, 1, null, list, maya)
+      const setup = list === `news` ? { secret, previousSecrets } : SETUP
+      const deps = { sql, fetch: liveSite(sql), brand: BRAND, setup }
+      await expect(
+        blogPublishJob({
+          ...deps,
+          log: () => {
+            throw new Error(`abort settlement`)
+          },
+        })(jobEvent(id)),
+      ).rejects.toThrow(`abort settlement`)
+      expect(await blog.get(id)).toMatchObject({
+        newsletterList: list,
+        newsletterSentAt: null,
+        newsletterSkipped: false,
+      })
+      await blogPublishJob({ ...deps, log: () => {} })(jobEvent(id))
+      expect(await blog.get(id)).toMatchObject({ newsletterList: null, newsletterSkipped: true })
+      expect(await issues(sql, id)).toEqual({ rows: 0, jobs: 0 })
+    }
   })
 })
 
@@ -1308,7 +1409,9 @@ Deno.test(`blog: a post that went live while the newsletter was off is not email
     await drain(sql)
 
     expect(await issues(sql, id)).toEqual({ rows: 0, jobs: 0 })
-    expect((await blog.get(id))!.newsletterSentAt).not.toBeNull()
+    const post = (await blog.get(id))!
+    expect(post).toMatchObject({ newsletterSkipped: true })
+    expect(post.newsletterSentAt).not.toBeNull()
   })
 })
 
@@ -1334,6 +1437,7 @@ Deno.test(`blog: publishing a scheduled post now without naming a list keeps its
       expect((await blog.publish(dropped, 2, null, null, maya)).newsletterList).toBeNull()
       await drain(sql)
       expect((await issues(sql, dropped)).rows).toBe(0)
+      expect(await blog.get(dropped)).toMatchObject({ newsletterSkipped: false })
     })
   })
 })
@@ -1537,6 +1641,9 @@ Deno.test(`blog: a post file is emailed once, and only when it asks for the news
 
     await t.step(`the other is recorded as mailed, with no list, and never emailed`, async () => {
       expect(quiet).toMatchObject({ newsletterList: null })
+      expect(await new PostgresBlogRepository(sql).get(quiet.id)).toMatchObject({
+        newsletterSkipped: false,
+      })
       expect(quiet.newsletterSentAt).not.toBeNull()
       expect((await issues(sql, quiet.id)).rows).toBe(0)
     })

@@ -531,6 +531,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "À la fin de la période",
   "AdminBillingCustomer.alreadySet": "La fin est déjà programmée à cette date.",
   "AdminBillingCustomer.now": "Maintenant",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} est déjà au forfait Gratuit. La période en cours n’est pas remboursée. Remboursez-la séparément si besoin. Le propriétaire n’est pas prévenu.",
   "AdminBillingCustomer.nowHelp":
     "{group} passe au forfait Gratuit immédiatement. La période en cours n’est pas remboursée ; remboursez-la séparément si besoin. Le propriétaire n’est pas prévenu.",
   "AdminBillingCustomer.undoTitle": "Conserver l’abonnement de {group} ?",
@@ -696,6 +698,8 @@ export default {
   "AdminBlogChannels.addressMastodon": "Votre compte, par exemple @you@mastodon.social.",
   "AdminBlogChannels.addressBluesky": "Votre identifiant, par exemple you.bsky.social.",
   "AdminBlogChannels.addressProfile": "L’adresse de votre profil ou de votre blog.",
+  "AdminBlogChannels.addressYoutube":
+    "Le lien vers votre chaîne, par exemple <example>https://example.com/@yourchannel</example>.",
   "AdminBlogChannels.addressNewsletter": "La page où vous proposez un lien.",
   "AdminBlogChannels.addressHackernews": "Rempli pour vous : news.ycombinator.com.",
   "AdminBlogChannels.addressOther":
@@ -1739,6 +1743,21 @@ export default {
   "AdminFeedback.noName": "Sans nom",
   "AdminFeedback.rating": "{rating} / 5",
   "AdminFeedback.mayQuote": "Citation permise",
+  "AdminFeedback.approved": "Approuvés",
+  "AdminFeedback.noneApproved":
+    "Aucun témoignage approuvé. Cherchez « Citation permise » dans « Nouveaux » ou « Traités ».",
+  "AdminFeedback.preview": "Voir le témoignage",
+  "AdminFeedback.previewTitle": "Aperçu du témoignage",
+  "AdminFeedback.approve": "Approuver comme témoignage",
+  "AdminFeedback.withdraw": "Retirer l’approbation",
+  "AdminFeedback.approving": "Approbation en cours…",
+  "AdminFeedback.withdrawing": "Retrait en cours…",
+  "AdminFeedback.approvedToast": "Témoignage approuvé.",
+  "AdminFeedback.withdrawn": "Approbation retirée.",
+  "AdminFeedback.approveError": "Impossible d’approuver le témoignage. Réessayez.",
+  "AdminFeedback.withdrawError": "Impossible de retirer l’approbation. Réessayez.",
+  "AdminFeedback.demo":
+    "La démo permet de consulter les témoignages. Vous ne pouvez pas modifier les approbations.",
   "AdminFeedback.quoteName": "Nom à afficher : {name}",
   "AdminFeedback.noQuoteName": "Aucun nom à afficher",
   "AdminFeedback.withPicture": "Avec photo",

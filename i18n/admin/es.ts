@@ -527,6 +527,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "Al final del periodo",
   "AdminBillingCustomer.alreadySet": "Ya está programada para terminar entonces.",
   "AdminBillingCustomer.now": "Ahora",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} ya está en el plan Gratis. El periodo actual no se reembolsa. Si hace falta, reembólsalo por separado. No se avisa al propietario.",
   "AdminBillingCustomer.nowHelp":
     "{group} pasa al plan Gratis al instante. El periodo actual no se reembolsa; si hace falta, reembólsalo por separado. No se avisa al propietario.",
   "AdminBillingCustomer.undoTitle": "¿Mantener la suscripción de {group}?",
@@ -688,6 +690,8 @@ export default {
   "AdminBlogChannels.addressMastodon": "Tu cuenta, por ejemplo @tunombre@mastodon.social.",
   "AdminBlogChannels.addressBluesky": "Tu usuario, por ejemplo tunombre.bsky.social.",
   "AdminBlogChannels.addressProfile": "La dirección de tu perfil o de tu blog.",
+  "AdminBlogChannels.addressYoutube":
+    "El enlace de tu canal, por ejemplo <example>https://example.com/@yourchannel</example>.",
   "AdminBlogChannels.addressNewsletter": "La página donde propones un enlace.",
   "AdminBlogChannels.addressHackernews": "Ya está puesta: news.ycombinator.com.",
   "AdminBlogChannels.addressOther":
@@ -1719,6 +1723,20 @@ export default {
   "AdminFeedback.noName": "Sin nombre",
   "AdminFeedback.rating": "{rating} / 5",
   "AdminFeedback.mayQuote": "Se puede citar",
+  "AdminFeedback.approved": "Aprobados",
+  "AdminFeedback.noneApproved":
+    "Aún no hay testimonios aprobados. Busca «Se puede citar» en «Nuevos» o «Hechos».",
+  "AdminFeedback.preview": "Ver testimonio",
+  "AdminFeedback.previewTitle": "Vista previa del testimonio",
+  "AdminFeedback.approve": "Aprobar como testimonio",
+  "AdminFeedback.withdraw": "Retirar aprobación",
+  "AdminFeedback.approving": "Aprobando…",
+  "AdminFeedback.withdrawing": "Retirando aprobación…",
+  "AdminFeedback.approvedToast": "Se aprobó como testimonio.",
+  "AdminFeedback.withdrawn": "Se retiró la aprobación.",
+  "AdminFeedback.approveError": "No se pudo aprobar el testimonio. Inténtalo de nuevo.",
+  "AdminFeedback.withdrawError": "No se pudo retirar la aprobación. Inténtalo de nuevo.",
+  "AdminFeedback.demo": "En la demo puedes ver los testimonios. No puedes cambiar su aprobación.",
   "AdminFeedback.quoteName": "Nombre que se mostrará: {name}",
   "AdminFeedback.noQuoteName": "Sin nombre que mostrar",
   "AdminFeedback.withPicture": "Con foto",
@@ -2353,7 +2371,7 @@ export default {
   "AdminJobs.keepIt": "Mantenerla",
   "AdminNotFound.title": "Página no encontrada",
   "AdminNotFound.description":
-    "Esta dirección no lleva a ninguna página de administración. Revisa si tiene una errata o empieza desde el panel.",
+    "Esta dirección no lleva a ninguna página de administración. Comprueba que esté bien escrita o empieza desde el panel.",
   "AdminNotFound.toDashboard": "Ir al panel",
   "AdminNav.dashboard": "Panel",
   "AdminNav.stats": "Estadísticas",
