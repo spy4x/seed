@@ -21,15 +21,17 @@ const DIR = fromFileUrl(new URL(`../.woodpecker/`, import.meta.url))
 const read = (name: string) => Deno.readTextFile(`${DIR}${name}.yml`)
 const workflow = async (name: string) => parse(await read(name)) as Workflow
 
-/** The names of the workflows the nightly cron creates. */
-async function nightly(): Promise<string[]> {
+/** The workflows selected by a named cron on a branch. */
+async function scheduled(schedule: string, branch = `main`): Promise<string[]> {
   const names: string[] = []
   for await (const { name: file } of Deno.readDir(DIR)) {
     if (!file.endsWith(`.yml`)) continue
     const name = file.slice(0, -`.yml`.length)
-    const starts = list((await workflow(name)).when).some(({ event, cron }) =>
-      list(event).includes(`cron`) && (cron ?? `nightly`) === `nightly`
-    )
+    const conditions = list((await workflow(name)).when)
+    const starts = !conditions.length ||
+      conditions.some((when) =>
+        (!when.cron || when.cron === schedule) && runsFor({ when }, `cron`, branch)
+      )
     if (starts) names.push(name)
   }
   return names.sort()
@@ -40,11 +42,55 @@ Deno.test(`e2e-full runs on the nightly run whether or not an earlier step faile
     .toEqual([{ event: `cron`, status: [`success`, `failure`] }])
 })
 
-Deno.test(`only the nightly cron creates the switched specs' workflow and the notice's`, async () => {
+const suite = [`ci`, `ci-browser`, `e2e-switched`]
+
+Deno.test(`hourly runs the full suite on main alone and nightly adds the notice`, async () => {
+  expect(await scheduled(`hourly`), `In .woodpecker, run only the suite for hourly on main.`)
+    .toEqual(suite)
+  expect(await scheduled(`hourly`, `feature`), `Restrict hourly to main in .woodpecker.`).toEqual(
+    [],
+  )
+  expect(await scheduled(`nightly`), `Restore the suite and notice for nightly in .woodpecker.`)
+    .toEqual([...suite, `nightly-notice`])
+})
+
+Deno.test(`image-scan runs alone and other cron names start no test workflows`, async () => {
+  expect(await scheduled(`image-scan`), `Limit image-scan to .woodpecker/image-scan.yml.`).toEqual([
+    `image-scan`,
+  ])
+  for (const schedule of [`nightly-deploy`, `other`, ``]) {
+    expect(await scheduled(schedule), `Exclude "${schedule}" from the test crons in .woodpecker.`)
+      .toEqual([])
+  }
+})
+
+Deno.test(`each suite workflow names only nightly and hourly on main`, async () => {
+  for (const name of suite) {
+    const { when, steps } = await workflow(name)
+    const schedules = list(when).filter(({ event }) =>
+      name === `e2e-switched` || !list(event).length || list(event).includes(`cron`)
+    )
+    expect(
+      schedules,
+      `In .woodpecker/${name}.yml, restrict only hourly to main and name both crons.`,
+    )
+      .toEqual([{ event: `cron`, cron: `nightly` }, {
+        event: `cron`,
+        cron: `hourly`,
+        branch: `main`,
+      }])
+    for (const [step, config] of Object.entries(steps)) {
+      expect(
+        list(config.when).some(({ cron }) => cron !== undefined),
+        `In .woodpecker/${name}.yml, let both schedules run the same steps at ${step}.`,
+      ).toBe(false)
+    }
+  }
+})
+
+Deno.test(`the switched specs and notice skip pull requests, edits, pushes and tags`, async () => {
   for (const name of [`e2e-switched`, `nightly-notice`]) {
     const { when } = await workflow(name)
-    expect(list(when).map(({ event, cron }) => ({ event, cron })))
-      .toEqual([{ event: `cron`, cron: `nightly` }])
     for (const event of [`pull_request`, `pull_request_metadata`, `push`, `tag`]) {
       expect({ name, event, runs: runsFor({ when }, event, `main`) })
         .toEqual({ name, event, runs: false })
@@ -68,7 +114,7 @@ Deno.test(`the switched specs run nightly as e2e-full does, on copies of ci.yml'
 
 Deno.test(`the notice waits for every other nightly workflow and runs after a red or a green one`, async () => {
   const { when, depends_on } = await workflow(`nightly-notice`)
-  const others = (await nightly()).filter((name) => name !== `nightly-notice`)
+  const others = (await scheduled(`nightly`)).filter((name) => name !== `nightly-notice`)
   expect(list(depends_on), `Name every nightly workflow in nightly-notice.yml's depends_on.`)
     .toEqual(others)
   // With `failure` alone, Woodpecker skips it as soon as one of these workflows succeeded.
@@ -82,7 +128,7 @@ Deno.test(`the notice waits for every other nightly workflow and runs after a re
 
 Deno.test(`of the nightly workflows only the notice holds secrets, with no checkout and no shared agent`, async () => {
   const withSecrets: string[] = []
-  for (const name of await nightly()) {
+  for (const name of await scheduled(`nightly`)) {
     if ((await read(name)).includes(`from_secret`)) withSecrets.push(name)
   }
   expect(withSecrets).toEqual([`nightly-notice`])

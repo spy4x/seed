@@ -152,7 +152,9 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
         "Backups are off. There will be no new backup before applying pending migrations. " +
           (approved
             ? "Continuing with --allow-no-backup."
-            : "Deployment stopped. Enable backups or pass --allow-no-backup to check-migrations."),
+            : "Deployment stopped. Enable backups, or check that a copy made another way is recent " +
+              "and add --allow-no-backup to the command you ran: `deno task deploy` or " +
+              "`deno task compose check-migrations`."),
       )
       return approved ? 0 : 1
     }
