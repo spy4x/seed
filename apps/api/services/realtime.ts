@@ -28,7 +28,7 @@ import { FeedbackError } from "@domain/feedback"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import { FilesOffError } from "@server/files/files.ts"
 import { PushRegistrationLimitError } from "@server/push/push-token-store.ts"
-import { actorFromAuth } from "../cqrs/actor.ts"
+import { actorFromAuth, type Connection, rememberConnection } from "../cqrs/actor.ts"
 import type { OperationCaller } from "../middlewares/operation-rate-limits.ts"
 import type { AppAuthState } from "./sign-in.ts"
 
@@ -64,6 +64,8 @@ interface LiveSocket {
   userId: number
   /** The client address the upgrade came from, as `signUpClient` reads it. */
   client?: string
+  /** The address and browser the upgrade came from, for the audit of what the socket changes. */
+  connection?: Connection
   socket: ManagedSocket
   /** The operator, when the socket's session is a read-only "view as" session: read at attach. */
   viewAs?: { operatorId: number }
@@ -329,15 +331,22 @@ export class Realtime {
   /**
    * Adopts a socket that passed the upgrade checks. Returns `false` when the user already holds
    * the most sockets the registry allows; the socket is then closed. `client` is the address the
-   * upgrade came from; a guest's calls spend that address's operation budget.
+   * upgrade came from; a guest's calls spend that address's operation budget. `connection` is what
+   * the commands sent on this socket record of their sender.
    */
-  attach(socket: ManagedSocket, auth: AppAuthState, client?: string): boolean {
+  attach(
+    socket: ManagedSocket,
+    auth: AppAuthState,
+    client?: string,
+    connection?: Connection,
+  ): boolean {
     const handle = this.registry.attach(String(auth.user.id), socket)
     if (!handle) return false
     this.#live.set(handle.id, {
       sessionId: auth.session.id,
       userId: auth.user.id,
       client,
+      connection,
       socket,
       viewAs: auth.viewAs,
     })
@@ -504,6 +513,7 @@ export class Realtime {
       return null
     }
     const actor = actorFromAuth({ ...auth, viewAs: live.viewAs })
+    if (live.connection) rememberConnection(actor, live.connection)
     if (live.client === undefined) return actor
     const guest = Boolean(auth.user.guestSince)
     const caller = { guest, client: live.client, socket: live.socket }
