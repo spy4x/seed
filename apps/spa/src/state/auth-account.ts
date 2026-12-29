@@ -137,11 +137,12 @@ export async function totpConnectFinish(otp: string): Promise<{ ok: boolean; err
 }
 
 /**
- * Turns two-factor off. The API asks for proof that it is the account's owner: the password, or a
- * current authenticator code for an account that has no password.
+ * Turns two-factor off with a password or a current authenticator code. For a passwordless
+ * account, send `{}` to let the API verify a passkey sign-in on this session less than five
+ * minutes ago.
  */
 export async function totpDisconnect(
-  proof: { password: string } | { otp: string },
+  proof: { password: string } | { otp: string } | Record<string, never>,
 ): Promise<{ ok: boolean; error?: string }> {
   const result = await reach<ApiSuccessResponse>(`/api/auth/totp/disconnect`, {
     method: `POST`,
