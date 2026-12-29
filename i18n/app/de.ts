@@ -412,6 +412,7 @@ export default {
   "Import.recent": "Deine letzten Importe",
   "Import.statusReading": "Wird gelesen",
   "Import.statusReady": "Spalten zuordnen",
+  "Import.statusRefused": "Noch nicht importiert",
   "Import.statusFailed": "Fehlgeschlagen",
   "Import.statusNeedsInput": "Wartet auf dich",
   "Import.statusCommitting": "Wird importiert",
@@ -484,6 +485,10 @@ export default {
   "Import.undone": "Import rückgängig gemacht",
   "Import.gone": "Diesen Import gibt es nicht mehr",
   "Import.goneText": "Eine Datei, die nie importiert wurde, wird nach einem Tag entfernt.",
+  "Import.keptUntil": "Deine Datei und deine Auswahl bleiben bis {time} gespeichert.",
+  "WaitingImport.title": "Dein Import wartet",
+  "WaitingImport.text": "{file} kann jetzt importiert werden.",
+  "WaitingImport.open": "Import fortsetzen",
   "Import.viewer":
     "Du bist Betrachter in {group}. Bitte einen Admin oder den Eigentümer um die Rolle Bearbeiter.",
   "Import.offline": "Du bist offline. Zum Importieren einer Datei brauchst du eine Verbindung.",
@@ -1095,6 +1100,14 @@ export default {
       "Ihr Tarif erlaubt höchstens {count} Notiz. Bestehende Notizen kannst du weiterhin lesen und bearbeiten.",
     "other":
       "Ihr Tarif erlaubt höchstens {count} Notizen. Bestehende Notizen kannst du weiterhin lesen und bearbeiten.",
+  },
+  "PlanRefusalNotice.tooManyNotesTitle":
+    "Diese Datei hat mehr Notizen, als in den Tarif von {group} passen",
+  "PlanRefusalNotice.tooManyNotesTitleUnnamed":
+    "Diese Datei hat mehr Notizen, als in den Tarif dieser Gruppe passen",
+  "PlanRefusalNotice.tooManyNotesText": {
+    "one": "Der Tarif erlaubt höchstens {count} Notiz. Es wurde nichts importiert.",
+    "other": "Der Tarif erlaubt höchstens {count} Notizen. Es wurde nichts importiert.",
   },
   "PlanRefusalNotice.membersText": {
     "one": "Ihr Tarif erlaubt höchstens {count} Mitglied.",

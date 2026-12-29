@@ -382,6 +382,7 @@ export default {
   "Import.recent": "Your recent imports",
   "Import.statusReading": "Reading",
   "Import.statusReady": "Columns to match",
+  "Import.statusRefused": "Not imported yet",
   "Import.statusFailed": "Failed",
   "Import.statusNeedsInput": "Needs your input",
   "Import.statusCommitting": "Importing",
@@ -452,6 +453,10 @@ export default {
   "Import.undone": "Import undone",
   "Import.gone": "This import is gone",
   "Import.goneText": "A file that was never imported is removed after a day.",
+  "Import.keptUntil": "Your file and choices are kept until {time}.",
+  "WaitingImport.title": "Your import is waiting",
+  "WaitingImport.text": "{file} is ready to import.",
+  "WaitingImport.open": "Continue your import",
   "Import.viewer": "You're a viewer in {group}. Ask an admin or the owner for the editor role.",
   "Import.offline": "You're offline. You need a connection to import a file.",
   "Import.failed": "Something went wrong, and nothing changed. Try again.",
@@ -1038,6 +1043,14 @@ export default {
   "PlanRefusalNotice.notesText": {
     "one": "Its plan allows up to {count} note. Existing notes stay readable and editable.",
     "other": "Its plan allows up to {count} notes. Existing notes stay readable and editable.",
+  },
+  "PlanRefusalNotice.tooManyNotesTitle":
+    "This file has more notes than {group}'s plan has room for",
+  "PlanRefusalNotice.tooManyNotesTitleUnnamed":
+    "This file has more notes than this group's plan has room for",
+  "PlanRefusalNotice.tooManyNotesText": {
+    "one": "The plan allows up to {count} note. Nothing was imported.",
+    "other": "The plan allows up to {count} notes. Nothing was imported.",
   },
   "PlanRefusalNotice.membersText": {
     "one": "Its plan allows up to {count} member.",

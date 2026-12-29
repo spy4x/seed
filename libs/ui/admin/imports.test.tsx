@@ -216,6 +216,21 @@ describe("the admin imports list", () => {
     expect(find(`[data-e2e="admin-imports-chip-needs-input"]`)).toBeTruthy()
   })
 
+  it("shows an import its plan refused as not imported yet, with the limit that refused it", async () => {
+    const refused: AdminImportRow = {
+      ...saved,
+      status: ImportStatus.READY,
+      savedCount: null,
+      refusedLimit: `maxNotes`,
+    }
+    await mount(page({ list: { ...LIST, imports: [refused] } }).node)
+    const row = find(`[data-e2e="admin-import-${refused.id}"]`).closest("tr")!
+    expect(row.querySelector(`[data-e2e="admin-import-status"]`)?.textContent)
+      .toBe("Not imported yet")
+    expect(row.querySelector(`[data-e2e="admin-import-refused"] bdi`)?.textContent)
+      .toBe("maxNotes")
+  })
+
   it("offers every import again when a status has none", async () => {
     const empty = { ...LIST, imports: [], total: 0 }
     const { node, filters } = page({ filter: { status: `undone`, page: 1 }, list: empty })

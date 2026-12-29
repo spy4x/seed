@@ -9,6 +9,7 @@ import {
   ImportStatus,
   type ImportSummary,
 } from "@domain/imports"
+import { type PlanRefusal, readPlanRefusal } from "@domain/billing"
 import { GUEST_REFUSAL_CODE } from "@domain/identity"
 import type { ErrorAnswer, Message } from "@ui/shell/message.ts"
 import { apiFetch } from "./api.ts"
@@ -26,7 +27,7 @@ export type ImportsResult<T> = { ok: true; data: T } | {
   /** The API's error code, such as `ROLE_INSUFFICIENT`. */
   code?: string
   /** The API's structured refusal, kept so the screen can re-translate on a language switch. */
-  refusal?: ErrorAnswer
+  refusal?: ErrorAnswer & { details?: unknown }
 }
 
 /** What the person answered to a review, as a save sends it: both left out when empty. */
@@ -171,6 +172,8 @@ export function createImportsStore(
   const recent = signal<readonly ImportSummary[] | null>(null)
   const uploading = signal<string | null>(null)
   const uploadError = signal<Message | null>(null)
+  /** The plan refused the last upload: the page's notice says so in the picker's place. */
+  const uploadRefusal = signal<PlanRefusal | null>(null)
   const current = signal<ImportSummary | null>(null)
   const gone = signal(false)
   const forbidden = signal(false)
@@ -211,11 +214,19 @@ export function createImportsStore(
     cancel: null as string | null,
   }
 
-  /** Shows `summary`; a newly read import gets its saved or guessed mapping and its first check. */
+  /**
+   * Shows `summary`; a newly read import gets its saved or guessed mapping and its first check. An
+   * import just opened also gets the choices and kept rows of its last save. A later read leaves
+   * them alone: the ones on the page may be newer.
+   */
   function show(summary: ImportSummary): void {
     const before = current.value
     current.value = summary
     gone.value = false
+    if (before === null) {
+      choices.value = summary.preview?.choices ?? {}
+      keep.value = summary.preview?.keep ?? []
+    }
     if (
       summary.status === ImportStatus.READY &&
       (before?.id !== summary.id || before.status !== ImportStatus.READY)
@@ -333,6 +344,7 @@ export function createImportsStore(
     recent,
     uploading,
     uploadError,
+    uploadRefusal,
     current,
     gone,
     forbidden,
@@ -362,6 +374,7 @@ export function createImportsStore(
     startNew(): void {
       recentReads++
       uploadError.value = null
+      uploadRefusal.value = null
       forbidden.value = false
       recent.value = null
       options.value = null
@@ -374,8 +387,8 @@ export function createImportsStore(
 
     /**
      * Uploads `file` as a `kind` import into `group`, with the kind's `options` when it has them.
-     * Resolves to the new import's id, or `null` with `uploadError` set; a guest's refusal is the
-     * app frame's to say, so it sets nothing here.
+     * Resolves to the new import's id, or `null` with `uploadError` set, or `uploadRefusal` when
+     * the plan refused it; a guest's refusal is the app frame's to say, so it sets nothing here.
      */
     async upload(
       group: string,
@@ -386,6 +399,7 @@ export function createImportsStore(
       if (uploading.value !== null) return null
       uploading.value = file.name
       uploadError.value = null
+      uploadRefusal.value = null
       keys.upload ??= uuidV7()
       const result = await transport.upload(group, kind, file, keys.upload, sentOptions)
       uploading.value = null
@@ -395,6 +409,8 @@ export function createImportsStore(
       }
       if (result.status !== 0) keys.upload = null
       if (result.code === GUEST_REFUSAL_CODE) return null
+      uploadRefusal.value = readPlanRefusal(result.refusal?.details)
+      if (uploadRefusal.value) return null
       if (result.status === 403 && result.code === `ROLE_INSUFFICIENT`) forbidden.value = true
       else if (result.status === 0) uploadError.value = { key: `Import.uploadFailed` }
       else {
