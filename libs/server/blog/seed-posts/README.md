@@ -12,7 +12,8 @@ none of them: it measures a fixture post in the same format (`apps/mpa/lighthous
 
 One Markdown file per post and language, named `<slug>.md`. The file is the source: a load
 updates the post to match its file, and an edit made in the admin app to one of these posts is
-overwritten at the next start. A post whose file is deleted stays in the database.
+overwritten at the next start. A post whose file is deleted stays in the database. A post deleted
+in the admin app comes back until its file is deleted too, and is not mailed a second time.
 
 ```markdown
 ---
