@@ -22,7 +22,8 @@ const network = createOnlineStatus()
  * closes: the new token's secret lives only there, never in the address, the history, a log or a
  * store that outlives the page. Done forgets the secret before it goes back to the profile. Leaving
  * earlier asks first: with the form filled in, "Discard your changes?"; with the secret on screen,
- * "Leave without copying?".
+ * "Leave without copying?". Switching the selected group in the shell does not leave: the page,
+ * its form (which has a group field of its own) and the secret stay.
  */
 export function ApiTokenNewView(
   { store: given }: { store?: ApiTokensStore } = {},

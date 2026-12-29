@@ -22,6 +22,7 @@ const ACTION_PATHS: Record<AdminAction, (input: AdminActionInput) => string> = {
   "end-session": (input) => `sessions/${input.sessionId}/end`,
   "change-role": () => "role",
   "password-reset": () => "password-reset",
+  "reset-totp": () => "totp/reset",
   "delete-guest": () => "guest/delete",
   "unlink-telegram": () => "telegram/unlink",
   "remove-picture": () => "picture/remove",
@@ -44,6 +45,7 @@ const ACTION_DONE: Record<AdminAction, (input: AdminActionInput) => string> = {
   "change-role": (input) =>
     (input.role === undefined ? undefined : ROLE_DONE[input.role]) ?? `AdminUser.doneRole`,
   "password-reset": () => `AdminUser.donePasswordReset`,
+  "reset-totp": () => `AdminUser.doneResetTotp`,
   "delete-guest": () => `AdminUser.doneDeleteGuest`,
   "unlink-telegram": () => `AdminUser.doneUnlinkTelegram`,
   "remove-picture": () => `AdminUser.doneRemovePicture`,
