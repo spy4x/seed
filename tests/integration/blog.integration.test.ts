@@ -1074,6 +1074,74 @@ Deno.test(`blog: newer posts in unserved languages take no place in the feed (#2
   })
 })
 
+Deno.test(`blog: newsletter outcomes follow the worker across retries (#3390)`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const id = uuidV7()
+    expect(await blog.get(id)).toBeNull()
+    await blog.create(id, fields(`outcome`), await operator(sql))
+    await sql`UPDATE blog_posts SET newsletter_list = 'news' WHERE id = ${id}`
+    await sql`INSERT INTO subscriber_sends (list_id, issue, subject, started_at)
+      VALUES ('news', ${id}, 'Post', now())`
+    expect((await blog.get(id))?.newsletterOutcome).toBeUndefined()
+    await sql`UPDATE subscriber_sends SET list_id = 'other' WHERE issue = ${id}`
+    await sql`UPDATE blog_posts SET newsletter_sent_at = now(), newsletter_recipients = 99
+      WHERE id = ${id}`
+    expect((await blog.get(id))?.newsletterOutcome).toBeUndefined()
+
+    await sql`INSERT INTO subscriber_sends (list_id, issue, subject, started_at)
+      VALUES ('news', ${id}, 'Post', now())`
+    expect((await blog.get(id))?.newsletterOutcome).toEqual({
+      sent: null,
+      failed: null,
+      lastAttemptFailed: null,
+      skipped: null,
+      completedAt: null,
+    })
+    await sql`UPDATE subscriber_sends SET audience = '{}', recipients = '{}' WHERE list_id = 'news'`
+    expect((await blog.get(id))?.newsletterOutcome).toEqual({
+      sent: 0,
+      failed: 0,
+      lastAttemptFailed: null,
+      skipped: null,
+      completedAt: null,
+    })
+    await sql`UPDATE subscriber_sends SET audience = '{a,b,c,d,d,e,f}', recipients = '{a,f}',
+      sent = 1, failed = 3 WHERE issue = ${id} AND list_id = 'news'`
+    await sql`INSERT INTO subscriber_send_recipients VALUES
+      ('news', ${id}, 'a'), ('news', ${id}, 'b')`
+    await sql`INSERT INTO subscriber_send_failures (list_id, issue, mark, kind) VALUES
+      ('news', ${id}, 'a', 'permanent'), ('news', ${id}, 'b', 'temporary'),
+      ('news', ${id}, 'c', 'permanent'), ('news', ${id}, 'd', 'temporary')`
+    expect((await blog.get(id))?.newsletterOutcome).toEqual({
+      sent: 3,
+      failed: 2,
+      lastAttemptFailed: 3,
+      skipped: null,
+      completedAt: null,
+    })
+
+    // The retry delivered e. The worker no longer sends to d, whose old failure mark remains.
+    await sql`INSERT INTO subscriber_send_recipients VALUES ('news', ${id}, 'e')`
+    const completedAt = new Date()
+    await sql`UPDATE subscriber_sends SET sent = 4, failed = 0, completed_at = ${completedAt}
+      WHERE issue = ${id} AND list_id = 'news'`
+    const post = await blog.get(id)
+    expect(post?.newsletterRecipients).toBe(99)
+    expect(post?.newsletterOutcome).toEqual({
+      sent: 4,
+      failed: 1,
+      lastAttemptFailed: 0,
+      skipped: 1,
+      completedAt: completedAt.toISOString(),
+    })
+    await sql`UPDATE subscriber_sends SET audience = NULL WHERE issue = ${id}`
+    expect((await blog.get(id))?.newsletterOutcome?.skipped).toBeNull()
+    await sql`DELETE FROM subscriber_sends WHERE issue = ${id}`
+    expect((await blog.get(id))?.newsletterOutcome).toBeUndefined()
+  })
+})
+
 Deno.test(`blog: a scheduled post goes live through its job, and is emailed once ever`, async (t) => {
   await withSchema(async (sql) => {
     const blog = new PostgresBlogRepository(sql)
