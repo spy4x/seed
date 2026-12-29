@@ -431,7 +431,8 @@ function PublishingFacts(props: AdminBlogEditorScreenProps): JSX.Element | null 
   const t = useAdminText()
   // A post settled without a list has a timestamp even though no email was queued.
   const queuedAt = post?.newsletterList != null ? post.newsletterSentAt : null
-  if (!post || post.status === `draft` && queuedAt === null) return null
+  const skipped = post && `newsletterSkipped` in post && post.newsletterSkipped === true
+  if (!post || post.status === `draft` && queuedAt === null && !skipped) return null
   return (
     <section
       aria-label={t.t(`AdminBlogEditor.publishing`)}
@@ -451,6 +452,7 @@ function PublishingFacts(props: AdminBlogEditorScreenProps): JSX.Element | null 
             : t.t(`AdminBlogEditor.publishedOn`, { date: format.date(post.publishedAt) })}
         </p>
       )}
+      {skipped && <p>{t.t(`AdminBlogEditor.newsletterSkipped`)}</p>}
       {queuedAt !== null
         ? (
           <p data-e2e="admin-blog-emailed">

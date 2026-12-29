@@ -1117,6 +1117,8 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Чек-лист размещения",
   "AdminBlogEditor.videoLink": "Видео и Short",
   "AdminBlogEditor.publishedUpdated": "Опубликован: {date} · Обновлён: {updated}",
+  "AdminBlogEditor.newsletterSkipped":
+    "Рассылка пропущена. Отправка почты или выбранный список были недоступны.",
   "AdminBlogEditor.emailQueued": {
     "one": "Письмо поставлено в очередь {date} для {count} подписчика.",
     "few": "Письмо поставлено в очередь {date} для {count} подписчиков.",

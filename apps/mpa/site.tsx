@@ -104,14 +104,29 @@ export const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const
  * ({@link TRY_REL}), and the app's `robots.txt` keeps crawlers off it.
  */
 export function spaLinks(
-  { spaOrigin, demoOrigin = spaOrigin }: Pick<State, "spaOrigin" | "demoOrigin">,
-): { signIn: string; signUp: string; try: string } {
+  { spaOrigin, demoOrigin, canTry }: Pick<State, "spaOrigin" | "demoOrigin" | "canTry">,
+  next?: string,
+) {
+  const origin = demoOrigin ?? spaOrigin
+  const demo = canTry
+    ? `${origin}/try${next ? `?${new URLSearchParams({ next })}` : ""}`
+    : undefined
+  const signUp = `${spaOrigin}${SCREEN_PATHS.signUp}`
   return {
     signIn: `${spaOrigin}${SCREEN_PATHS.signIn}`,
-    signUp: `${spaOrigin}${SCREEN_PATHS.signUp}`,
-    try: `${demoOrigin}/try`,
+    signUp,
+    try: demo,
+    primary: {
+      href: demo ?? signUp,
+      rel: demo ? TRY_REL : undefined,
+      "data-umami-event": demo ? "try-demo" : "sign-up",
+    },
+    label: demo ? TRY_ENTRY.label : "CtaBand.signUp",
+    cta: demo ? { demoHref: demo } : { ask: "account" as const, signUpHref: signUp },
   }
 }
+
+export type SpaLinks = ReturnType<typeof spaLinks>
 
 /** The `rel` of every link to the app's `/try`: opening it makes an account, so no crawler should. */
 export const TRY_REL = `nofollow`
@@ -280,6 +295,7 @@ export interface SiteFrameProps {
     | "webAppOrigin"
     | "spaOrigin"
     | "demoOrigin"
+    | "canTry"
     | "newsletter"
     | "formTicket"
     | "blog"
@@ -412,7 +428,9 @@ export function SiteFrame(
                 searchPage={`${href(SEARCH_PAGE_PATH)}?q=`}
                 groupOrder={Object.values(searchGroups(t))}
                 links={[
-                  { id: `try`, label: t.t(`SiteFrame.tryDemo`), href: spa.try },
+                  ...(spa.try
+                    ? [{ id: `try`, label: t.t(`SiteFrame.tryDemo`), href: spa.try }]
+                    : []),
                   { id: `docs`, label: t.t(`SiteSearchCommand.docs`), href: href(DOCS_PATH) },
                   { id: `sign-in`, label: t.t(`SiteFooter.signIn`), href: spa.signIn },
                   { id: `sign-up`, label: t.t(`SiteSearchCommand.signUp`), href: spa.signUp },
@@ -425,18 +443,23 @@ export function SiteFrame(
                 }}
               />
               <Button
-                href={spa.try}
-                rel={TRY_REL}
+                {...spa.primary}
                 size="sm"
                 // The home page's hero has the one primary demo button.
                 variant={path === `/` ? `outline` : `primary`}
-                data-e2e="site-try-demo"
-                data-umami-event="try-demo"
+                data-e2e={spa.try ? "site-try-demo" : undefined}
                 data-umami-event-from="header"
               >
-                {/* The full label breaks into two lines on a phone. */}
-                <span class="whitespace-nowrap sm:hidden">{t.t(`SiteFrame.tryDemoShort`)}</span>
-                <span class="max-sm:hidden">{t.t(`SiteFrame.tryDemo`)}</span>
+                {spa.try
+                  ? (
+                    <>
+                      <span class="whitespace-nowrap sm:hidden">
+                        {t.t(`SiteFrame.tryDemoShort`)}
+                      </span>
+                      <span class="max-sm:hidden">{t.t(`SiteFrame.tryDemo`)}</span>
+                    </>
+                  )
+                  : t.t(`SiteSearchCommand.signUp`)}
               </Button>
             </div>
           </>
@@ -652,7 +675,7 @@ function footerGroups(
   t: Translator<string>,
   href: (path: string) => string,
   path: string,
-  spa: { signIn: string; try: string },
+  spa: SpaLinks,
   blog: boolean,
   contactLinks: readonly PublicContactLink[],
 ): SiteFooterGroup[] {
@@ -676,7 +699,7 @@ function footerGroups(
         { label: t.t(`SiteNav.pricing`), href: href(`/pricing`) },
         { label: t.t(`GetApp.navLink`), href: href(`/app`) },
         // The library's footer links take no `rel`; the app's robots.txt keeps crawlers off `/try`.
-        { label: t.t(`SiteFrame.tryDemo`), href: spa.try },
+        ...(spa.try ? [{ label: t.t(`SiteFrame.tryDemo`), href: spa.try }] : []),
         { label: t.t(`SiteFooter.signIn`), href: spa.signIn },
       ],
     },

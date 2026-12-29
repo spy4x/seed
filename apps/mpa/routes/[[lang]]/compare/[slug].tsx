@@ -25,7 +25,14 @@ import {
   useCheckedOn,
 } from "../../../compare-data.tsx"
 import { localePath, pathLanguage, siteTranslator } from "../../../languages.ts"
-import { PERSON_JSON_LD, SITE_NAME, SiteFrame, softwareId, spaLinks } from "../../../site.tsx"
+import {
+  PERSON_JSON_LD,
+  SITE_NAME,
+  SiteFrame,
+  softwareId,
+  type SpaLinks,
+  spaLinks,
+} from "../../../site.tsx"
 import { useSite } from "../../../use-site.tsx"
 import { define, type State } from "../../../utils.ts"
 
@@ -50,7 +57,7 @@ export const handler = define.handlers({
           jsonLd: pageJsonLd(t, ctx.state.webAppOrigin, page, language),
         }}
       >
-        <ComparePageBody page={page} demoHref={spaLinks(ctx.state).try} />
+        <ComparePageBody page={page} spa={spaLinks(ctx.state)} />
       </SiteFrame>,
     )
   },
@@ -94,7 +101,7 @@ const LINK =
  * starter and every feature, and the way into the demo. Server-rendered; it needs no JavaScript.
  */
 function ComparePageBody(
-  { page, demoHref }: { page: ComparePage; demoHref: string },
+  { page, spa }: { page: ComparePage; spa: SpaLinks },
 ): JSX.Element {
   const site = useSite()
   const { t, rich, href } = site
@@ -106,7 +113,7 @@ function ComparePageBody(
       <CompareHero
         title={vs}
         lead={t.t(`ComparePage.lead`, { product: page.product })}
-        demoHref={demoHref}
+        spa={spa}
         checkedOn={page.checkedOn}
       />
       <Band id="table" labelledBy="table-title">
@@ -162,9 +169,9 @@ function ComparePageBody(
         </div>
       </Band>
       <CtaBand
-        demoHref={demoHref}
+        {...spa.cta}
         title={t.t(`Compare.ctaTitle`)}
-        lead={t.t(`Compare.ctaLead`)}
+        lead={spa.try ? t.t(`Compare.ctaLead`) : undefined}
       />
     </>
   )
