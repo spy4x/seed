@@ -281,7 +281,12 @@ describe("audit log screen", () => {
       await mount(<AdminAuditScreen {...props([], { view, entries })} />)
       expect(find(detail).textContent).toContain("2026")
       expect(find(detail).textContent).not.toContain("until:")
-      expect(find(row).textContent).toContain("Ada Lovelace")
+      expect(find(row).textContent).not.toContain("by Ada Lovelace")
+      expect(find(about).textContent).toContain("Ada Lovelace")
+      if (view === "table") {
+        expect(find("tbody tr td:nth-child(4)").textContent).toBe("—")
+        expect(find("[data-e2e=admin-audit-people-phone]").textContent).toContain("Ada Lovelace")
+      }
       expect(has(`${row} a[href="/groups/${group.id}"]`)).toBe(true)
     })
   }

@@ -1,5 +1,6 @@
 import type { JSX } from "preact"
 import { isolate } from "@spy4x/preact-ui/bdi"
+import { useFormat } from "@spy4x/preact-ui/format"
 import { Link } from "@spy4x/preact-ui/link"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
 import type { Translator } from "@spy4x/platform/universal/i18n"
@@ -75,5 +76,32 @@ export function AuditGroup(
     >
       <bdi class="min-w-0 wrap-anywhere">{group.name}</bdi>
     </Link>
+  )
+}
+
+/**
+ * Billing facts wrap in full. Other details and the browser take two lines each, with the full
+ * text in the tooltip. A token's detail names three ids, which would otherwise
+ * make the row tall and push the IP address column off the page.
+ */
+export function DetailCell({ entry }: { entry: AdminAuditEntry }): JSX.Element {
+  const t = useAdminText()
+  const format = useFormat()
+  const billing = isBilling(entry)
+  const detail = detailOf(t, format, entry)
+  return (
+    <div class="flex flex-col gap-1 text-sm sm:w-28" data-e2e="admin-audit-detail">
+      <span
+        class={billing ? "wrap-anywhere" : "line-clamp-2 wrap-anywhere"}
+        title={detail ?? undefined}
+      >
+        {detail ?? "—"}
+      </span>
+      {entry.userAgent && (
+        <span class="line-clamp-2 text-xs text-muted wrap-anywhere" title={entry.userAgent}>
+          {entry.userAgent}
+        </span>
+      )}
+    </div>
   )
 }
