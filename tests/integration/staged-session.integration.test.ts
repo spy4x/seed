@@ -13,10 +13,10 @@ Deno.test(`the staged API's session is refused a write by Postgres`, async () =>
   try {
     const [session] = await sql`
       SELECT current_setting('application_name') AS name,
-        current_setting('default_transaction_read_only') AS read_only
+        current_setting('default_transaction_read_only') AS access
     `
     expect(session.name).toBe(`app-staged`)
-    expect(session.read_only).toBe(`on`)
+    expect(session.access).toBe(`on`)
     await expect(sql`CREATE TABLE staged_session_write (id INT4)`).rejects.toThrow(
       `read-only transaction`,
     )
