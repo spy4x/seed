@@ -277,8 +277,9 @@ does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 One user timer on the merge workstation checks the latest main commit each hour. It also
 checks once after a missed tick. Keep the user manager running between logins. Use the same
 account as `merge-seed.sh` so a merge cannot start between dispatches. The timer
-needs Bash, jq, flock, GNU coreutils, a signed-in `gh` with Actions write access and the
-workstation's Woodpecker API helper with permission to run repository 15's crons.
+needs Bash, jq, flock, GNU coreutils and `gh` signed in as `spy4x` with Actions and Issues
+write access. The workstation's Woodpecker API helper needs permission to run repository
+15's crons.
 
 First check the repository's **Crons** settings. Create `hourly` once, **disabled**.
 Woodpecker accepts manual runs of a disabled cron. Enabling it would bypass the commit check.
@@ -307,11 +308,20 @@ The timer rechecks the same commit without dispatching again. It also follows ea
 `pending` runs and read errors after main moves, for up to a day. A null main means the
 tick could not confirm the tip. A service exit of zero can still mean work is pending.
 
+When a run fails or times out, the timer posts its SHA and both links to one open
+`p1-critical` issue titled **Hourly checks failed on main**. Keep its title and label until
+both providers pass on main, then close it. The next failed commit opens a new issue.
+The timer retries `report: pending` on later ticks even after main moves. A lost response
+after GitHub accepts a write can repeat the report. If 100 or more critical issues or PRs by
+`spy4x` are open, the timer stops reporting until it can confirm the complete list.
+
 If a dispatch response is lost or the service stops between requests, `unknown` keeps the
 claim. Inspect both providers before manually starting any missing work. Keep the state file
 across restarts and reinstalls. A new main commit gets a separate pair of runs.
 
-To roll back, run `systemctl --user disable --now seed-hourly.timer`, let any active
+To roll back reporting alone, reinstall the previous scheduler after the active service
+finishes. Keep `runs.json` to preserve dispatch claims and pending reports.
+To roll back the timer, run `systemctl --user disable --now seed-hourly.timer`, let any active
 service finish and remove only the disabled `hourly` cron. Leave `nightly` in place.
 
 ## Running the two GitHub suites on main

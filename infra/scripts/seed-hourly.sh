@@ -103,9 +103,35 @@ while read -r sha; do
   number=$(jq -er .number <<< "$record")
   run=$(jq -er .run <<< "$record")
   result=$(poll) || result=error
-  save --arg sha "$sha" --arg result "$result" '.runs[$sha] |=
+  save --arg sha "$sha" --arg result "$result" '.runs[$sha] |= (
     if ($result=="pending" or $result=="error") and now-.since>86400
-    then .result="failed" else .result=$result end'
+    then .result="failed" else .result=$result end |
+    if .result=="failed" and .report==null then .report="pending" else . end)'
   jq -c --arg sha "$sha" '{$sha}+.runs[$sha]' "$state"
 done <<< "$outstanding"
+
+# Batch outstanding failures under the scheduler lock, even after main moves.
+failures=$(jq -r '.runs | to_entries[] | select(.value.report=="pending") |
+  "- \(.key) · [Woodpecker](\(.value.woodpecker)) · [GitHub Actions](\(.value.github))"' "$state")
+if [[ -n $failures ]]; then
+  title="Hourly checks failed on main"
+  # A truncated or malformed list cannot establish that the issue is absent.
+  issue=$(gh api 'repos/spy4x/seed/issues?creator=spy4x&labels=p1-critical&state=open&per_page=100' |
+    jq -ser --arg title "$title" '
+      select(length==1) | .[0] | select(type=="array" and length<100 and
+        all((.title|type=="string") and (.number|type=="number" and .>0 and floor==.))) |
+      map(select(.title==$title and (has("pull_request")|not))) | .[0].number // 0')
+  if [[ $issue == 0 ]]; then
+    {
+      echo '<!-- agent -->'
+      echo '<!-- issue-origin {"v":1,"provider":"unknown","model":"unknown","effort":"unknown","actor":"issuemill","trigger":"other","why":"The hourly scheduler recorded a failed check on main."} -->'
+      printf '\nHourly checks failed or timed out on main. The full suite has not confirmed these commits.\n\n'
+      printf 'Inspect both runs and fix the failing checks. Close this issue when both providers pass on main.\n\n%s\n' "$failures"
+    } | gh issue create --repo spy4x/seed --label p1-critical --title "$title" --body-file -
+  else
+    printf '<!-- agent -->\n\n%s\n' "$failures" |
+      gh issue comment "$issue" --repo spy4x/seed --body-file -
+  fi
+  save '(.runs[] | select(.report=="pending")).report="sent"'
+fi
 jq -e '.runs[.main].result | .=="pass" or .=="pending"' "$state" >/dev/null

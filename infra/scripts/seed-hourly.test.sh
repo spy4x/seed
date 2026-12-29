@@ -1,11 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Both fake clients accept only the dispatch and read endpoints used by this timer.
+title="Hourly checks failed on main"
+# Both fake clients accept only the endpoints used by this timer.
 if [[ $0 == */gh || $0 == */woodpecker-api.sh ]]; then
   [[ -z ${FAKE_CLIENT:-} ]] || exit 2
   export FAKE_CLIENT=1
   case "$*" in
+    "api repos/spy4x/seed/issues?creator=spy4x&labels=p1-critical&state=open&per_page=100")
+      flock -n "$HOME/.local/state/seed-merge" true || exit 2
+      flock -n "$HOME/.local/state/seed-hourly" true && exit 2
+      echo list >> "$HOME/issues"
+      case $fault in
+        lookup) echo '[]'; exit 1 ;;
+        malformed) echo '[{"number":9}]' ;;
+        truncated) jq -n '[range(1;101)|{number:.,title:"Unrelated"}]' ;;
+        *) cat "$HOME/open" ;;
+      esac ;;
+    "issue create --repo spy4x/seed --label p1-critical --title $title --body-file -"|\
+    "issue comment 42 --repo spy4x/seed --body-file -")
+      echo "$2" >> "$HOME/issues"
+      cat > "$HOME/body"
+      [[ $fault != "$2" ]] || exit 1
+      jq -n --arg title "$title" '[{number:9,title:"Unrelated"},{number:42,$title}]' > "$HOME/open" ;;
     "api repos/spy4x/seed/git/ref/heads/main")
       flock -n "$HOME/.local/state/seed-merge" true && exit 2
       jq -n --arg sha "$tip" '{ref:"refs/heads/main",object:{type:"commit",$sha}}' ;;
@@ -41,6 +58,25 @@ chmod +x "$HOME/gh"
 ln -s "$HOME/gh" "$HOME/sync/code/dotfiles/tools/woodpecker-api.sh"
 export PATH="$HOME:$PATH" fault='' tip=''
 state=$HOME/.local/state/seed-hourly/runs.json
+jq -n --arg title "$title" '[{number:9,title:"Unrelated"},{number:8,$title,pull_request:{}}]' > "$HOME/open"
+: > "$HOME/issues"
+issues() {
+  [[ $(paste -sd ' ' "$HOME/issues") == "$*" ]] ||
+    { echo "$scenario: expected '$*', got '$(paste -sd ' ' "$HOME/issues")'"; exit 1; }
+  : > "$HOME/issues"
+}
+report() {
+  local sha
+  printf -v sha '%040d' "$1"
+  if [[ $(head -1 "$HOME/body") != '<!-- agent -->' ]] ||
+    ! grep -Fq "$sha" "$HOME/body" ||
+    ! grep -Fq "https://ci.antonshubin.com/repos/15/pipeline/$1" "$HOME/body" ||
+    ! grep -Fq "https://github.com/spy4x/seed/actions/runs/$1" "$HOME/body" ||
+    grep -q 'provider-text' "$HOME/body"; then
+    echo "$scenario: expected only the failed SHA and both links as evidence"
+    exit 1
+  fi
+}
 run() ( export scheduler=$BASHPID; exec bash infra/scripts/seed-hourly.sh >/dev/null )
 expect() {
   jq -e --arg sha "$tip" --arg result "$1" '
@@ -100,6 +136,23 @@ expect pass
 jq -e --arg first "$first" '.runs[$first].result=="pass"' "$state" >/dev/null ||
   { echo "Earlier pending run was lost"; exit 1; }
 
+issues
+scenario="a transient read error sends no report"
+fault=outage run && exit 1
+expect error
+issues
+scenario="a failed run opens one critical issue"
+jq '.conclusion="failure" | .message="provider-text"' "$HOME/git-2" > "$HOME/red"
+mv "$HOME/red" "$HOME/git-2"
+run && exit 1
+expect failed
+issues list create
+report 2
+grep -q '^<!-- issue-origin .*"actor":"issuemill"' "$HOME/body"
+scenario="a repeat failure sends no report"
+run && exit 1
+issues
+
 # Start from green for each corrupt response. No previous green can survive.
 for scenario in 'wood .workflows|=.[1:]' 'wood .workflows+=.workflows' \
   'wood .workflows[0].children|=.[0:5]' 'wood .workflows[1].children[-1].state="skipped"' \
@@ -136,4 +189,53 @@ fault=crash run || true
 run || true
 expect unknown
 [[ $(wc -l < "$HOME/posts") == 7 ]] || { cat "$HOME/posts"; exit 1; }
+issues
+scenario="an older pending run fails alongside a green tip"
+fixture 5
+jq '.status="running"' "$HOME/wood-5" > "$HOME/queued"
+mv "$HOME/queued" "$HOME/wood-5"
+run
+expect pending
+issues
+jq '.status="failure"' "$HOME/wood-5" > "$HOME/red"
+mv "$HOME/red" "$HOME/wood-5"
+fixture 6
+run
+expect pass
+issues list comment
+report 5
+
+scenario="a timeout after closure needs a new issue"
+echo '[]' > "$HOME/open"
+jq '.runs[.main].since=1' "$state" > "$HOME/old"
+mv "$HOME/old" "$state"
+fault=outage run && exit 1
+expect failed
+issues list create
+report 6
+
+i=10
+for fault in lookup malformed truncated create comment; do
+  scenario="$fault failure retries after main moves"
+  if [[ $fault != comment ]]; then echo '[]' > "$HOME/open"; fi
+  ((++i))
+  fixture "$i"
+  failed=$tip
+  jq '.status="failure"' "$HOME/wood-$i" > "$HOME/red"
+  mv "$HOME/red" "$HOME/wood-$i"
+  flock "$(dirname "$state")" bash infra/scripts/seed-hourly.sh
+  issues
+  run && exit 1
+  expect failed
+  case $fault in
+    lookup|malformed|truncated) issues list ;;
+    *) issues list "$fault" ;;
+  esac
+  fixture "$((20 + i))"
+  fault='' run
+  expect pass
+  jq -e --arg failed "$failed" '.runs[$failed].result=="failed"' "$state" >/dev/null
+  if [[ $fault == comment ]]; then issues list comment; else issues list create; fi
+  report "$i"
+done
 echo "Seed hourly scheduler passed"
