@@ -86,6 +86,7 @@ const saved: AdminImportRow = {
   skippedCount: null,
   failure: null,
   inputReason: null,
+  refusedLimit: null,
   createdAt: "2026-11-15T10:00:00.000Z",
   readAt: "2026-11-15T10:00:02.000Z",
   failedAt: null,

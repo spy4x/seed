@@ -1,5 +1,5 @@
 import type postgres from "postgres"
-import { PlanError, UNLIMITED } from "@domain/billing"
+import { UNLIMITED } from "@domain/billing"
 import type { GroupRole } from "@domain/groups"
 import {
   assertCanSeeImport,
@@ -7,11 +7,13 @@ import {
   IMPORT_LIST_MAX,
   IMPORT_PENDING_BYTES_MAX,
   IMPORT_PENDING_MAX,
+  IMPORT_STALE_MS,
   type ImportChoices,
   ImportError,
   type ImportMapping,
   ImportStatus,
   type ImportSummary,
+  type StoredImportRefusal,
 } from "@domain/imports"
 import {
   GroupNotActiveError,
@@ -29,6 +31,12 @@ import {
   readRows,
   reviewValues,
 } from "./import-kind.ts"
+import {
+  assertPlanLimitsCounted,
+  assertUploadRoom,
+  type ImportPlanSetup,
+  refusalCleared,
+} from "./import-plan.ts"
 
 /** The job that reads an uploaded file. Its row's `aggregateId` is the import's id. */
 export const IMPORT_READ_JOB = "imports.read"
@@ -55,6 +63,9 @@ interface ImportRow extends postgres.Row {
   optionsJson: string | null
   inputReason: string | null
   inputPayloadJson: string | null
+  choicesJson: string | null
+  keepJson: string | null
+  refusalJson: string | null
   failure: string | null
   createdAt: Date
   readAt: Date | null
@@ -88,11 +99,26 @@ function columns(sql: postgres.Sql | postgres.TransactionSql) {
     imports.saved_count AS "savedCount", imports.error_count AS "errorCount",
     imports.skipped_count AS "skippedCount", imports.options::text AS "optionsJson",
     imports.input_reason AS "inputReason", imports.input_payload::text AS "inputPayloadJson",
-    imports.failure,
+    imports.choices::text AS "choicesJson", imports.keep::text AS "keepJson",
+    imports.refusal::text AS "refusalJson", imports.failure,
     imports.created_at AS "createdAt", imports.read_at AS "readAt", imports.failed_at AS "failedAt",
     imports.commit_requested_at AS "commitRequestedAt", imports.committed_at AS "committedAt",
     imports.undone_at AS "undoneAt"
   `
+}
+
+/** The statuses whose import still has its file, which the nightly cleanup drops with it. */
+const UNSAVED: ReadonlySet<ImportStatus> = new Set([
+  ImportStatus.READING,
+  ImportStatus.NEEDS_INPUT,
+  ImportStatus.READY,
+  ImportStatus.COMMITTING,
+])
+
+/** The refusal a ready import waits under. Any later status has left it behind. */
+function refusalOf(row: ImportRow): ImportSummary["refusal"] {
+  if (row.status !== ImportStatus.READY || row.refusalJson === null) return null
+  return { ...JSON.parse(row.refusalJson) as StoredImportRefusal, cleared: false }
 }
 
 /**
@@ -119,6 +145,8 @@ export function toSummary(
         columns: JSON.parse(row.columnsJson ?? `null`),
         sample: JSON.parse(row.sampleJson ?? `[]`),
         mapping: JSON.parse(row.mappingJson),
+        choices: JSON.parse(row.choicesJson ?? `{}`),
+        keep: JSON.parse(row.keepJson ?? `[]`),
       }
       : null,
     rowCount: row.rowCount,
@@ -130,6 +158,10 @@ export function toSummary(
       ? null
       : { reason: row.inputReason, payload: JSON.parse(row.inputPayloadJson ?? `null`) },
     failure: row.failure,
+    refusal: refusalOf(row),
+    keptUntil: UNSAVED.has(row.status)
+      ? new Date((row.commitRequestedAt ?? row.createdAt).getTime() + IMPORT_STALE_MS)
+      : null,
     createdAt: row.createdAt,
     readAt: row.readAt,
     failedAt: row.failedAt,
@@ -193,12 +225,8 @@ export function assertMayAct(
   return role!
 }
 
-/** Why a save or an undo stopped, in words, or `null` for a fault worth another try. */
-export function refusalText(error: unknown, label: string): string | null {
-  if (error instanceof PlanError) {
-    return `The group's plan has no room for these ${label.toLowerCase()}` +
-      (error.limit === null ? `.` : ` (it allows ${error.limit}).`)
-  }
+/** Why a save stopped, in words, or `null` for a fault worth another try. */
+export function refusalText(error: unknown): string | null {
   if (error instanceof ImportError) return error.message
   return null
 }
@@ -212,7 +240,18 @@ export class PostgresImportRepository {
   constructor(
     private readonly sql: postgres.Sql,
     private readonly kinds: readonly ImportKind[],
-  ) {}
+    private readonly plan: ImportPlanSetup,
+  ) {
+    assertPlanLimitsCounted(kinds)
+  }
+
+  /**
+   * Throws a `PlanError` when the group's plan has no room for even one record of `kind`: asked
+   * before an upload's body is read, and again when it is stored. The caller has checked `role`.
+   */
+  async assertRoom(kind: ImportKind, groupId: string, role: GroupRole): Promise<void> {
+    await assertUploadRoom(this.sql, kind, groupId, role, this.plan)
+  }
 
   /**
    * Stores an upload with its file and queues its read. A kind with `readOptions` reads the
@@ -225,6 +264,7 @@ export class PostgresImportRepository {
   ): Promise<ImportSummary> {
     return await this.sql.begin(async (tx) => {
       const role = assertMayAct(await lockRole(tx, input.groupId, actorId), kind, actorId, actorId)
+      await assertUploadRoom(tx, kind, input.groupId, role, this.plan)
       // The group row is locked, so uploads to one group count one after the other.
       const [waiting] = await tx<{ count: number; bytes: number }[]>`
         SELECT count(*)::int AS count, coalesce(sum(file_size), 0)::int AS bytes
@@ -270,7 +310,15 @@ export class PostgresImportRepository {
     const [row] = await this.sql<ImportRow[]>`
       SELECT ${columns(this.sql)} FROM imports WHERE id = ${id} AND group_id = ${groupId}
     `
-    return row ? toSummary(row, this.kinds, true) : null
+    return row ? await this.withPlan(toSummary(row, this.kinds, true)) : null
+  }
+
+  /** `summary` with its refusal checked against the plan and the counts the group has now. */
+  private async withPlan(summary: ImportSummary): Promise<ImportSummary> {
+    const { refusal } = summary
+    if (!refusal) return summary
+    const cleared = await refusalCleared(this.sql, summary.groupId, refusal, this.plan)
+    return { ...summary, refusal: { ...refusal, cleared } }
   }
 
   /** The person's own imports in the group, newest first, without previews. */
@@ -281,7 +329,7 @@ export class PostgresImportRepository {
       ORDER BY created_at DESC, id DESC
       LIMIT ${IMPORT_LIST_MAX}
     `
-    return rows.map((row) => toSummary(row, this.kinds))
+    return await Promise.all(rows.map((row) => this.withPlan(toSummary(row, this.kinds))))
   }
 
   /**
@@ -370,7 +418,7 @@ export class PostgresImportRepository {
         UPDATE imports SET status = ${ImportStatus.COMMITTING}, mapping = ${tx.json(mapping)},
           choices = ${choices === undefined ? null : tx.json(choices)},
           keep = ${keep === undefined ? null : tx.json([...keep])},
-          commit_requested_at = CURRENT_TIMESTAMP
+          commit_requested_at = CURRENT_TIMESTAMP, refusal = NULL
         WHERE id = ${id}
         RETURNING ${columns(tx)}
       `

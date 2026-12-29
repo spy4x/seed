@@ -60,6 +60,7 @@ export const noteImportKind = importKind<{ title: string; body: string }>({
   label: `Notes`,
   accept: NOTE_IMPORT_KIND.accept,
   maxBytes: NOTE_IMPORT_MAX_BYTES,
+  planLimits: NOTE_IMPORT_KIND.planLimits,
   fields: [
     { key: `title`, label: `Title`, required: true },
     { key: `body`, label: `Body` },

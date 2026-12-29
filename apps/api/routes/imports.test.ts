@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Hono } from "hono"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { assertRoomFor, readPlanRefusal } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import type { Actor } from "@domain/identity"
 import {
@@ -81,7 +82,13 @@ function readImport(): ImportSummary {
     fileName: `notes.csv`,
     fileSize: FILE.byteLength,
     fields: [...noteImportKind.fields],
-    preview: { columns: [`title`, `body`], sample: [], mapping: { title: 0, body: 1 } },
+    preview: {
+      columns: [`title`, `body`],
+      sample: [],
+      mapping: { title: 0, body: 1 },
+      choices: {},
+      keep: [],
+    },
     rowCount: 2,
     savedCount: null,
     errorCount: null,
@@ -89,6 +96,8 @@ function readImport(): ImportSummary {
     options: null,
     input: null,
     failure: null,
+    refusal: null,
+    keptUntil: at,
     createdAt: at,
     readAt: at,
     failedAt: null,
@@ -104,7 +113,7 @@ function app(
   kind = noteImportKind,
   readLimit = importReadLimit(),
   refuseCreate?: ImportError,
-  { uploads = new OpenUploads(), guest = false } = {},
+  { uploads = new OpenUploads(), guest = false, noRoom = false } = {},
 ) {
   const writes: string[] = []
   const stored = readImport()
@@ -113,6 +122,10 @@ function app(
     kinds: [kind],
     readLimit,
     imports: {
+      assertRoom: (_kind, _groupId, role) => {
+        if (noRoom) assertRoomFor(`maxNotes`, 10, 10, role)
+        return Promise.resolve()
+      },
       create: (input) => {
         if (refuseCreate) return Promise.reject(refuseCreate)
         writes.push(`create ${input.fileName} ${input.file.byteLength}`)
@@ -207,6 +220,46 @@ describe("uploading a file", () => {
       expect((await apiError(response)).reason).toBe(reason)
       expect(file.wasRead()).toBe(false)
       expect(writes).toEqual([])
+    }
+  })
+
+  it("answers 402 with the plan's refusal before the file is read", async () => {
+    const { hono, writes } = app(STARTER, noteImportKind, importReadLimit(), undefined, {
+      noRoom: true,
+    })
+    const file = slowBody(FILE)
+    const response = await hono.request(`${base}?kind=notes&name=notes.csv`, {
+      method: `POST`,
+      headers: origin,
+      body: file.body,
+    })
+    expect(response.status).toBe(402)
+    const error = await apiError(response)
+    expect(error.reason).toBe(`PLAN_LIMIT_REACHED`)
+    expect(readPlanRefusal(error.details)).toEqual({
+      code: `PLAN_LIMIT_REACHED`,
+      entitlement: `maxNotes`,
+      limit: 10,
+      canUpgrade: false,
+    })
+    expect(file.wasRead()).toBe(false)
+    expect(writes).toEqual([])
+  })
+
+  it("answers a stranger and a viewer about their role, never about the group's plan", async () => {
+    const viewer = { ...noteImportKind, canCreate: () => false }
+    const cases: [number, typeof noteImportKind, string][] = [
+      [STRANGER, noteImportKind, `GROUP_NOT_FOUND`],
+      [STARTER, viewer, `ROLE_INSUFFICIENT`],
+    ]
+    for (const [user, kind, reason] of cases) {
+      const { hono } = app(user, kind, importReadLimit(), undefined, { noRoom: true })
+      const response = await hono.request(`${base}?kind=notes&name=notes.csv`, {
+        method: `POST`,
+        headers: origin,
+        body: FILE,
+      })
+      expect((await apiError(response)).reason).toBe(reason)
     }
   })
 

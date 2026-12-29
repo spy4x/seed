@@ -1,8 +1,10 @@
 import { type Type, type } from "arktype"
 import { encodeHex } from "@std/encoding/hex"
 import type { Command, Query } from "@spy4x/platform/cqrs"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { hasUnsafeTextCharacters } from "@spy4x/platform/universal/text"
 import { type FieldErrors, fieldErrors } from "@spy4x/validation"
+import type { LimitKey, PlanRefusal } from "@domain/billing"
 import type { Actor } from "@domain/identity"
 import { canRead, GroupRole } from "@domain/groups"
 
@@ -62,6 +64,12 @@ export const IMPORT_FILE_MAX_BYTES = 5 * 1024 * 1024
  */
 export const IMPORT_PENDING_MAX = 5
 
+/**
+ * How long an unsaved import and its file are kept, from the last save asked for, or from the
+ * upload before one. The nightly cleanup then deletes them.
+ */
+export const IMPORT_STALE_MS = ONE_DAY_IN_MILLISECONDS
+
 /** The most bytes the waiting imports of one group may hold, the new file included. */
 export const IMPORT_PENDING_BYTES_MAX = 20 * 1024 * 1024
 
@@ -105,6 +113,8 @@ export const IMPORT_EVENTS = {
   failed: "import.failed",
   committing: "import.committing",
   committed: "import.committed",
+  /** The group's plan refused the save: the import is ready again, with its file. */
+  refused: "import.refused",
   undone: "import.undone",
   needsInput: "import.needs-input",
   /** New options were given and the file is read again. */
@@ -114,9 +124,17 @@ export const IMPORT_EVENTS = {
 } as const
 
 /**
- * What the apps know of a kind before a file is chosen: its id and the files it takes. The server
- * kind reads its own limits from the same value, so the picker refuses exactly what the API
- * would.
+ * The plan limits a kind's records count against, each with the first moment it can refuse an
+ * import: `upload` before the file is taken, `save` only at the save, for records that some files
+ * make and others do not. A kind that names none never meets a plan (`docs/imports.md`, "Plan
+ * limits").
+ */
+export type ImportPlanLimits = Readonly<Partial<Record<LimitKey, "upload" | "save">>>
+
+/**
+ * What the apps know of a kind before a file is chosen: its id, the files it takes and the plan
+ * limits it counts against. The server kind reads its own limits from the same value, so the picker
+ * refuses exactly what the API would.
  */
 export interface ImportKindLimits {
   /** The kind's id in the upload, such as `notes`. */
@@ -127,6 +145,7 @@ export interface ImportKindLimits {
   maxBytes: number
   /** The most rows a file may hold, the header not counted. */
   maxRows: number
+  planLimits?: ImportPlanLimits
 }
 
 /** One field a row of a kind can map to. */
@@ -161,6 +180,22 @@ export interface ImportPreview {
   sample: string[][]
   /** The guessed mapping, or the one the person saved. */
   mapping: ImportMapping
+  /** The per-row choices of the last save asked for; empty before the first. */
+  choices: ImportChoices
+  /** The skipped rows the last save asked to keep; empty before the first. */
+  keep: number[]
+}
+
+/** What the plan refused a save for, as `imports.refusal` stores it. The rows it wrote are gone. */
+export interface StoredImportRefusal extends Pick<PlanRefusal, "code" | "entitlement" | "limit"> {
+  /** Some of the rows would have fitted: the group still has room, only not for all of them. */
+  tooMany: boolean
+}
+
+/** A stored refusal, as an answer carries it. */
+export interface ImportRefusal extends StoredImportRefusal {
+  /** The plan the group has now no longer refuses it, so another save may go through. */
+  cleared: boolean
 }
 
 /** One import, as its starter and the group's admins see it. Never the file's bytes. */
@@ -191,6 +226,10 @@ export interface ImportSummary {
   input: ImportInputRequest | null
   /** Why reading or saving failed, in words. */
   failure: string | null
+  /** What the plan refused the last save for, while the import waits for another; else `null`. */
+  refusal: ImportRefusal | null
+  /** Until when an unsaved import and its file are kept; `null` once it is saved or failed. */
+  keptUntil: Date | null
   createdAt: Date
   readAt: Date | null
   failedAt: Date | null
@@ -597,6 +636,8 @@ export interface AdminImportRow {
   failure: string | null
   /** The kind's reason code while it waits for the person; never its payload, the group's data. */
   inputReason: string | null
+  /** The plan limit that refused the last save, while the import waits for another. */
+  refusedLimit: string | null
   createdAt: string
   readAt: string | null
   failedAt: string | null
