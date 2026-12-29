@@ -122,7 +122,12 @@ function Sides({ view }: { view: ConflictView }) {
       {said && <p class="text-sm sm:col-span-2" data-e2e="conflict-message">{said}</p>}
       <div>
         <h3 class="text-sm font-semibold">{t.t(`OfflineStatus.mine`)}</h3>
-        <p class="whitespace-pre-wrap text-sm" data-e2e="conflict-mine" translate={false}>
+        <p
+          class="whitespace-pre-wrap text-sm"
+          data-e2e="conflict-mine"
+          dir="auto"
+          translate={false}
+        >
           {view.mine}
         </p>
       </div>
@@ -131,6 +136,7 @@ function Sides({ view }: { view: ConflictView }) {
         <p
           class={`whitespace-pre-wrap text-sm${view.theirsUnknown ? " text-muted" : ""}`}
           data-e2e="conflict-theirs"
+          dir="auto"
           translate={false}
         >
           {view.theirs}
