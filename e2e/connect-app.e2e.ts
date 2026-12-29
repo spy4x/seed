@@ -1,6 +1,6 @@
 /**
- * An app connects to the MCP endpoint over OAuth, with nothing stubbed: the client is the MCP
- * project's own. In the first test it knows the endpoint's address alone, and it names itself with
+ * An app connects to the MCP endpoint over OAuth using the MCP project's own client.
+ * In the first test it knows the endpoint's address alone, and it names itself with
  * the metadata document Claude Code publishes, which the API loads from claude.ai (so that test
  * needs the internet). There the person has used the app before, so a service worker answers their
  * navigations: the approval page has to reach the API through it, both on the way out and back from
@@ -165,7 +165,7 @@ test("a person creates credentials for an app, it connects with them, and deleti
   const api = await playwright.request.newContext()
   // One long word, which has to wrap on a phone.
   const name = `Assistant${"x".repeat(51)}`
-  // Credentials take an https address only. Nothing answers there: the request itself has the code.
+  // App credentials require an HTTPS callback.
   const redirectUrl = "https://assistant.invalid/oauth/callback"
   const state = uuidV7()
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: appBase })
@@ -203,9 +203,12 @@ test("a person creates credentials for an app, it connects with them, and deleti
     await page.goto(String(kept.opens))
     await expect(page.getByRole("heading", { level: 1 })).toContainText(name)
     await page.locator("[data-e2e=approval-password]").fill(password)
-    const sentBack = page.waitForRequest((request) => request.url().startsWith(redirectUrl))
+    // Let the redirect finish so a browser error page cannot interrupt the next navigation.
+    const isCallback = (url: URL) => url.origin + url.pathname === redirectUrl
+    await page.route(isCallback, (route) => route.fulfill({ contentType: "text/html", body: "" }))
     await page.locator("[data-e2e=approval-approve]").click()
-    const answer = new URL((await sentBack).url())
+    await page.waitForURL(isCallback, { waitUntil: "commit" })
+    const answer = new URL(page.url())
     expect(answer.searchParams.get("state")).toBe(state)
     await first.transport.finishAuth(answer.searchParams.get("code") ?? "")
 
