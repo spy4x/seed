@@ -16,41 +16,17 @@ import {
   useSearch,
 } from "wouter-preact"
 import { pageHeading, useRouteAnnouncer } from "@spy4x/preact-system/route-announcer"
-import { canSignOut, sessionState, signOutChosen } from "./state/session.ts"
-import { isGuest } from "@domain/identity"
+import { canSignOut, sessionState } from "./state/session.ts"
 import { bootstrapSession, settleOwedSignOut } from "./state/auth.ts"
-import { rememberSignIn } from "./state/last-sign-in.ts"
-import { forgetReferral, keepReferral } from "./state/referral.ts"
-import { groupsStore } from "./state/groups.ts"
-import { notesStore } from "./state/notes.ts"
-import { tagsStore } from "./state/tags.ts"
+import { keepReferral } from "./state/referral.ts"
 import { selectionStore } from "./state/selection.ts"
 import { benchmarkOpen } from "./state/demo.ts"
 import { UnbrokenClientIds } from "@ui/shell/client-id.tsx"
 import { useAppText } from "@ui/shell/i18n.ts"
 import { useSiteText } from "@ui/newsletter/site-text.ts"
 import { profileStore } from "./state/profile.ts"
-import { membersStore } from "./state/members.ts"
-import { importsStore } from "./state/imports.ts"
-import { overviewStore } from "./state/overview.ts"
-import { createChangeCheck, createPull } from "./state/pull.ts"
-import { emailStore } from "./state/email.ts"
-import { signInReviewStore } from "./state/sign-in-review.ts"
-import {
-  advanceGroupCursor,
-  connectionDisplay,
-  flushOutbox,
-  forgetModules,
-  notesOn,
-  pullCopy,
-  recallUser,
-  referralsOn,
-  rememberUser,
-  startModules,
-  stopChanges,
-  wipeDevice,
-  wipeDeviceKeepingQueue,
-} from "./modules.ts"
+import { connectionDisplay, notesOn, recallUser, referralsOn } from "./modules.ts"
+import { watchAppSession } from "./app-session.ts"
 import { toasts } from "./state/toasts.ts"
 import { AuthView } from "./views/AuthView.tsx"
 import { ConfirmSignUpView } from "./views/ConfirmSignUpView.tsx"
@@ -71,13 +47,7 @@ import { OverviewRedirect, OverviewView } from "./views/OverviewView.tsx"
 import { HomeView } from "./views/HomeView.tsx"
 import { InstallOffer } from "./views/InstallOffer.tsx"
 import { InvitationView } from "./views/InvitationView.tsx"
-import { notificationsStore } from "./state/notifications.ts"
-import { invitationsStore } from "./state/invitations.ts"
-import { onboardingStore } from "./state/onboarding.ts"
 import { preferencesState } from "./state/preferences.ts"
-import { newNoteStore } from "./state/new-note.ts"
-import { feedbackStore } from "./state/feedback.ts"
-import { billingStore, refusalsBillingStore } from "./state/billing.ts"
 import { NoteEditorView } from "./views/NoteEditorView.tsx"
 import { NotesView } from "./views/NotesView.tsx"
 import { TagsView } from "./views/TagsView.tsx"
@@ -346,15 +316,6 @@ function RouteAnnouncer({ path }: { path: string }) {
   return null
 }
 
-/**
- * Clears the device once nobody is signed in. After the person's own sign-out or account deletion
- * nothing of theirs stays; when the server ended the session (it expired, or was ended
- * elsewhere), their queue of unsent writes stays for their next sign-in.
- */
-function wipeSignedOut(): Promise<void> {
-  return signOutChosen.value ? wipeDevice() : wipeDeviceKeepingQueue()
-}
-
 export function App() {
   const [ready, setReady] = useState(false)
   const [, navigate] = useLocation()
@@ -363,11 +324,12 @@ export function App() {
     if (appSignInAvailable()) listenForAppLinks(navigate)
   }, [])
   useEffect(() => {
+    const app = watchAppSession()
     bootstrapSession(recallUser)
-      // A start that found no session deletes what the app kept on the device before the sign-in
-      // page shows: the next person on this device must not find it.
-      .then(() => sessionState.value.user ? undefined : wipeSignedOut())
+      // Finish any signed-out device cleanup before showing the sign-in page.
+      .then(() => app.cleanup)
       .finally(() => setReady(true))
+    return app.stop
   }, [])
 
   useEffect(() => {
@@ -377,92 +339,9 @@ export function App() {
     return () => removeEventListener("online", settle)
   }, [])
 
-  useEffect(() => {
-    // The user is remembered for the next start with no network. Signed out, the device keeps
-    // nothing of anyone but the unsent queue of a session the server ended.
-    const { user, isReady, isMfaRequired } = sessionState.value
-    if (user && !isMfaRequired) {
-      signOutChosen.value = false
-      rememberUser(user)
-      // Signed up or signed in: a kept referral code was sent, or no longer counts.
-      forgetReferral()
-    } else if (isReady && !user) void wipeSignedOut()
-  }, [sessionState.value.user, sessionState.value.isReady, sessionState.value.isMfaRequired])
-
-  // The sign-in page of this browser later says which method the person used.
-  useEffect(() => void rememberSignIn(sessionState.value), [
-    sessionState.value.user?.id,
-    sessionState.value.isMfaRequired,
-  ])
-
   // A change made in another tab while this socket was down is read when it opens again.
   useEffect(() => profileStore.onSocketStatus(sessionState.value.wsStatus), [
     sessionState.value.wsStatus,
-  ])
-
-  useEffect(() => {
-    const userId = sessionState.value.user?.id
-    signInReviewStore.reset()
-    if (userId === undefined || sessionState.value.isMfaRequired) {
-      // Signed out, or the second factor is still owed: drop the socket, the cursors and the data.
-      forgetModules()
-      groupsStore.reset()
-      membersStore.reset()
-      notesStore.reset()
-      tagsStore.reset()
-      profileStore.reset()
-      selectionStore.reset()
-      emailStore.reset()
-      billingStore.reset()
-      refusalsBillingStore.reset()
-      invitationsStore.reset()
-      notificationsStore.reset()
-      onboardingStore.reset()
-      preferencesState.reset()
-      newNoteStore.reset()
-      feedbackStore.reset()
-      importsStore.reset()
-      overviewStore.reset()
-      return
-    }
-    // The REST read is the pull: it runs at start-up, after every reconnect and for every push
-    // that is news, so a missed frame costs one read and never leaves the list wrong. A note
-    // change moves its group's sequence, so the open group's notes are read again too, and the
-    // device copy of every other group follows in the background.
-    const reads = {
-      userId,
-      advance(groupId: string, sequence: number) {
-        if (sessionState.value.user?.id === userId) advanceGroupCursor(groupId, sequence)
-      },
-      flushOutbox,
-      profile: profileStore,
-      selection: selectionStore,
-      groups: groupsStore,
-      notes: notesStore,
-      tags: tagsStore,
-      members: membersStore,
-      imports: importsStore,
-      notifications: notificationsStore,
-      onboarding: onboardingStore,
-      preferences: preferencesState,
-      copies: { pull: pullCopy },
-    }
-    selectionStore.start(userId)
-    // The banner asks for a code while the address waits for one.
-    void emailStore.refresh()
-    void signInReviewStore.refresh()
-    // The calls port, the device copy, and what triggers the pull: the socket's hints, or without
-    // the socket the page's own events and a timer (`modules.ts`).
-    startModules(userId, { pull: createPull(reads), check: createChangeCheck(reads) })
-    // After the calls port exists: the server keeps the first device's zone, as the sign-up one.
-    preferencesState.start()
-    return () => stopChanges()
-  }, [
-    sessionState.value.user?.id,
-    sessionState.value.isMfaRequired,
-    // Keeping a guest account ends the guest's session and starts a new one: the socket,
-    // still open on the old one, is opened again on the new cookie.
-    isGuest(sessionState.value.user),
   ])
 
   // Every date and time on every screen is written in the person's own settings, and every word in
@@ -477,7 +356,11 @@ export function App() {
                 <LoadingSpinner size="lg" label="Loading…" class="min-h-dvh bg-canvas" />
               </main>
             )
-            : <Frame />}
+            : (
+              <Frame
+                key={`${sessionState.value.user?.id}:${sessionState.value.viewAs?.operatorId}`}
+              />
+            )}
           <Toastr
             toasts={toasts.list.value.map((toast) => ({
               ...toast,
