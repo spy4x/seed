@@ -387,4 +387,28 @@ PGDATABASE=$SHARED "$BACKUP" restore latest
 check "with another project's newer snapshot in the repository, restore latest loads this project's" \
   "$(notes "$SOURCE")" "$(notes "$SHARED")"
 
+# The file store stays without a snapshot: each hourly try saves a database that is marked
+# `incomplete`, and only marked snapshots are thinned. Ten older ones stand in for earlier days.
+run_backup "$SOURCE"
+run_tag=$(restic snapshots --json --host "$PROJECT" --tag db latest | grep -o 'run-[0-9]*' | head -n 1)
+for day in 01 02 03 04 05 06 07 08 09 10; do
+  echo "old" | restic backup --quiet --host "$PROJECT" --tag db --tag incomplete --stdin \
+    --stdin-filename db.dump --time "2025-01-$day 12:00:00"
+done
+mv "$FILES_DIR/meta/snapshots" "$work/snapshots"
+failed=0
+for attempt in 1 2 3 4; do
+  run_backup "$SOURCE" || failed=$((failed + 1))
+done
+incomplete=$(restic snapshots --json --host "$PROJECT" --tag db,incomplete | grep -o '"short_id"' | wc -l)
+# 14 without the clean-up; 7 with it, or 8 when the four tries span a midnight that ends a week.
+check "hourly tries with an incomplete store fail and keep the incomplete database snapshots bounded" \
+  "4 failed, bounded" \
+  "$failed failed, $([ "$incomplete" -le 8 ] && echo bounded || echo "$incomplete snapshots")"
+check "they keep the database, web push keys and files of the last complete backup" \
+  "3" "$(restic snapshots --json --host "$PROJECT" --tag "$run_tag" | grep -o '"short_id"' | wc -l)"
+mv "$work/snapshots" "$FILES_DIR/meta/snapshots"
+if run_backup "$SOURCE"; then completed=completed; else completed=failed; fi
+check "once the store has a snapshot again, the next run completes" completed "$completed"
+
 echo "Backup and restore: all checks passed."

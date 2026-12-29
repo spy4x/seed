@@ -85,15 +85,23 @@ old. The `BackupMissing` alert ([stack.md](stack.md#alerts)) sends the same news
 | "The repository is locked by another restic process."     | A run killed half-way left its lock. Every run removes stale locks first, so the retry after an hour succeeds without your help. |
 | "No repository answers at the address yet; creating one." | Expected on the first run only. Later, check `BACKUP_RESTIC_REPOSITORY`.                                                         |
 | "The repository could not be read"                        | A wrong password, a wrong key or a network failure. restic's own message is above it.                                            |
+| "Waiting for Garage's first metadata snapshot."          | Expected once on a new install. The service tries again in an hour.                                                              |
 
 With the `files` profile, a run counts as complete only when Garage's `data` directory exists and
 the newest folder under `meta/snapshots` holds a nonempty `db.sqlite`. Allow an hour for Garage's
 first snapshot. If it is missing, check Garage's logs and permissions on `.volumes/garage`.
+While `meta/snapshots` is still empty, the service's first wait logs no failure, so it raises no
+alert. A second miss an hour later does, and so does every other fault of the store at once.
 
 The service retries after an hour if the store is incomplete, snapshots rotate during the copy
 or the repository was locked. Other failures are retried after 24 hours. A lock
 is stale at once when its process is gone from the same container, and 30 minutes after its last
 refresh when it comes from another container, such as the one before a deploy.
+
+The snapshots a failed run did save are tagged `incomplete`. They are kept at one per day for a
+week, one per week for a month and one per month for half a year, so hourly retries do not fill the
+repository. A run that was killed, or could not tag them, leaves them untagged until the next
+complete run thins them with the rest.
 
 Remove stale locks by hand only when you know no other backup runs. This removes the same stale
 locks and no others:
