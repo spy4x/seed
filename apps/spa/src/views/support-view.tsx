@@ -22,18 +22,20 @@ export function useSupportView(
   const view = sessionState.value.viewAs
   if (!view) return null
 
+  function goToSignIn() {
+    const target = signOutRedirect(location, search)
+    if (target) navigate(target, { replace: true })
+  }
+
   async function leave() {
     if (pending.value) return
     pending.value = true
     failed.value = false
-    const left = await leaveSupportView()
+    const left = await leaveSupportView(goToSignIn)
     pending.value = false
+    if (left) return
     const now = sessionState.value
-    if (left || !now.user) {
-      const target = signOutRedirect(location, search)
-      if (target) navigate(target, { replace: true })
-      return
-    }
+    if (!now.user) return goToSignIn()
     // Another tab may have opened another view meanwhile: nothing failed for that one.
     failed.value = now.user.id === user.id && now.viewAs?.operatorId === view!.operatorId
   }

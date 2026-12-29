@@ -3,7 +3,7 @@
  * leaving from the banner, the account menu and the palette. The test answers the sign-out itself;
  * every other call the shell starts is refused, so it never reaches a server.
  */
-import "@preact/signals"
+import { effect } from "@preact/signals"
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
@@ -211,6 +211,18 @@ describe(`the support view on the shell`, () => {
       expect(page.history).toEqual([`/sign-in`])
     })
   }
+
+  // The sign-in gate reads the address once the session is empty and would keep it as `next`.
+  it(`is on plain sign-in by the time the session is cleared`, async () => {
+    await openShell()
+    const at: (string | undefined)[] = []
+    const stop = effect(() => {
+      if (!sessionState.value.user) at.push(page.history.at(-1))
+    })
+    await click(leaveButton())
+    stop()
+    expect(at).toEqual([`/sign-in`])
+  })
 
   it(`sends one sign-out while leaving, whichever way out is pressed again`, async () => {
     const reply = Promise.withResolvers<Response>()

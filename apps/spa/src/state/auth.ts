@@ -420,8 +420,11 @@ async function dropPushSubscription(): Promise<void> {
 
 const leaving = new WeakSet<NonNullable<SessionState["viewAs"]>>()
 
-/** Only end the current support view once the server confirms it is gone. */
-export async function leaveSupportView(): Promise<boolean> {
+/**
+ * Only end the current support view once the server confirms it is gone. `onLeft` runs just before
+ * the session is cleared, so a page can move away while the sign-in gate still sees a session.
+ */
+export async function leaveSupportView(onLeft?: () => void): Promise<boolean> {
   const { user, viewAs } = sessionState.value
   if (!user || !viewAs || leaving.has(viewAs)) return false
   leaving.add(viewAs)
@@ -440,6 +443,7 @@ export async function leaveSupportView(): Promise<boolean> {
   const current = sessionState.value
   if (current.user?.id !== user.id || current.viewAs !== viewAs) return false
   signOutChosen.value = true
+  onLeft?.()
   clearSession()
   return true
 }
