@@ -553,7 +553,12 @@ function AddressRefusalNotice(
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => box.current?.focus(), [message])
   return (
-    <div ref={box} tabIndex={-1} data-e2e="invitation-error">
+    <div
+      ref={box}
+      tabIndex={-1}
+      class="rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
+      data-e2e="invitation-error"
+    >
       <Notice
         tone="danger"
         urgent
