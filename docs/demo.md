@@ -335,7 +335,7 @@ They are reviewed in pull requests like code, and a product built on Seed delete
 - **Mailed only when asked.** `newsletter: true` stores the `news` list, and the `blog.publish`
   job emails the post once when it is live. `newsletter: false`, the default, stores no list and
   sets `newsletter_sent_at`, so the post is never mailed, also when a list is added later. A
-  mailed post deleted in the admin app comes back from its file unmailed by this load or any later.
+  mailed post deleted in the admin app and loaded again is not mailed a second time.
 - **Translations** name their original's slug in `translationOf`, and are linked through
   `translation_of`.
 - **Cross-posted only when asked.** `devto: true` copies an original to Dev.to once it is live,
