@@ -860,6 +860,8 @@ export default {
   "AdminBlogDialogs.deleteTitle": "Excluir “{title}”?",
   "AdminBlogDialogs.deletePost": "Excluir post",
   "AdminBlogDialogs.deleteText": "O post é excluído para sempre. Não dá para desfazer.",
+  "AdminBlogDialogs.deleteFileText":
+    "Este post vem de um arquivo do repositório. Ele vai voltar após uma reinicialização até você remover esse arquivo também.",
   "AdminBlogDialogs.addSlug": "Adicione um slug.",
   "AdminBlogDialogs.slugRule": "Use só letras minúsculas, números e hifens.",
   "AdminBlogDialogs.changeUrlTitle": "Mudar a URL deste post?",

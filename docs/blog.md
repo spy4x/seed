@@ -10,6 +10,9 @@ A product can also keep its posts as Markdown files in `libs/server/blog/seed-po
 published as yours, then set `BLOG_POST_FILES=true` in your own production env file. It is off by
 default, so people who self-host your product do not get your marketing posts.
 
+A post deleted in the admin app comes back at the next start until its file is removed too; a
+mailed one is not mailed again.
+
 ## Where it lives
 
 | Where                                      | What                                                                                  |
@@ -161,7 +164,9 @@ issue and how many confirmed subscribers matched the list and language then. The
 not confirm delivery. The job records `newsletter_sent_at` and `newsletter_recipients` in the
 same transaction that queues the issue. It locks the post and checks the timestamp so retries,
 concurrent runs and republishing never queue a second issue. The newsletter's
-`subscribers.send-issue` job uses its send log to mail each address at most once.
+`subscribers.send-issue` job uses its send log to mail each address at most once. Deleting a post
+whose newsletter was settled records its slugs in `blog_mailed_slugs`, and a post file loaded at
+one of them is not mailed. A new post written in the admin app can still be mailed.
 
 Below the queue count, the editor shows the worker's latest sent, skipped and failed totals.
 Failures on the last attempt can overlap the failed total. Never add the two. A missing count
@@ -854,8 +859,8 @@ After Send it says that the comment waits for approval, never that it is publish
 
 ## Demo and development
 
-The public demo's nightly wipe keeps `blog_posts`, `blog_slug_redirects` and the sharing tables
-([demo.md](demo.md)); the demo seeds no posts and no channels.
+The public demo's nightly wipe keeps `blog_posts`, `blog_slug_redirects`, `blog_mailed_slugs` and
+the sharing tables ([demo.md](demo.md)); the demo seeds no posts and no channels.
 In development, `deno task db:seed` loads Seed's own posts, adds a draft and a scheduled post by
 `admin@example.com` (`libs/server/blog/sample-posts.ts`), and adds four sample channels
 (`libs/server/blog/sample-sharing.ts`).

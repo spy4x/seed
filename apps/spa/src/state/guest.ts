@@ -10,7 +10,7 @@ import type { GuestBannerTask } from "@ui/auth/guest-screens.tsx"
 import type { Message } from "@ui/shell/message.ts"
 import { apiFetch } from "./api.ts"
 import { bootstrapSession } from "./auth.ts"
-import { clearSession, sessionState, signOutChosen } from "./session.ts"
+import { clearSession, sessionState, type SessionUser, signOutChosen } from "./session.ts"
 import { addDays, isoDateInTz, resolveWallClock } from "@spy4x/time/tz"
 
 /**
@@ -42,9 +42,11 @@ export type TryAnswer =
 
 /**
  * Starts a guest account with one `POST` (never on a `GET`: a link prefetcher must not make
- * accounts), then reads the new session, so the app opens as the guest.
+ * accounts), then reads the session, so the app opens as the guest. When that read fails and the
+ * server named the guest already here, `recall` may give the user this device remembers; only that
+ * same user, still a guest, is used.
  */
-export async function startGuest(): Promise<TryAnswer> {
+export async function startGuest(recall?: () => SessionUser | null): Promise<TryAnswer> {
   let result
   try {
     result = await apiFetch<GuestStartResponse>("/api/auth/guest", { method: "POST" })
@@ -56,11 +58,15 @@ export async function startGuest(): Promise<TryAnswer> {
     if (result.status === 404) return { kind: "off" }
     return { kind: "failed" }
   }
-  const answer = result.data.guest
-  if (answer === "signed-in") return { kind: "signed-in" }
-  await bootstrapSession()
+  const answer = result.data
+  if (answer.guest === "signed-in") return { kind: "signed-in" }
+  await bootstrapSession(() => {
+    if (answer.guest !== "already-guest") return null
+    const user = recall?.() ?? null
+    return user?.id === answer.userId && isGuestSession(user) ? user : null
+  })
   if (!sessionState.value.user) return { kind: "failed" }
-  return { kind: answer === "already-guest" ? "already-guest" : "started" }
+  return { kind: answer.guest === "already-guest" ? "already-guest" : "started" }
 }
 
 /** The choice that waits on `/keep/taken`; `null` when none does, `undefined` when unreachable. */
