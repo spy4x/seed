@@ -8,6 +8,21 @@ A server reads `infra/envs/.env.prod`, which the deploy copies there
 "Empty" means the line is there with no value. A value in the example column is a placeholder or a
 default, never a value to keep for a secret.
 
+## Change a setting after launch
+
+- **`DOMAIN`**. Passkeys belong to the app's hostname. Before moving, ask anyone who uses
+  only a passkey to add and test another sign-in method on the old host. On the new host,
+  sign in that way and register a new passkey.
+- **`DB_PASS`**. Postgres uses the env file's password only when it initializes the database.
+  Changing it in the file alone locks clients out. Plan a maintenance window. First change the
+  `DB_USER` role's password in Postgres with `ALTER ROLE` (use the `\password` prompt in
+  `psql` to keep it out of shell history). Then set the same `DB_PASS` and redeploy PgBouncer
+  and all database clients together.
+- **`AUTH_PEPPER`**. Leave it alone unless it leaked. Changing it invalidates every password
+  and personal token. Before rotating it, verify password reset mail and arrange another way
+  in for accounts without mail. Afterward, have people reset their passwords and create
+  replacement personal tokens for their integrations.
+
 ## Project and hosts
 
 | Variable               | What it does                                                                                                 | Example            | Guide                                          |
@@ -225,6 +240,7 @@ The worker sends the mail, such as sign-in and password reset codes.
 | `BILLING_GRACE_DAYS`          | Days a group whose payment failed keeps its plan, 0 to 90. Empty: 7.                                           | empty   | [Billing](billing.md) |
 | `BILLING_TRIAL_REQUIRES_CARD` | Whether a trial asks for a card. Empty: `true`. With `false`, a trial that ends without one goes back to Free. | empty   | [Billing](billing.md) |
 | `BILLING_PROMOTION_CODES` | Whether checkout takes a promotion code made in Stripe. Empty: `false`. | empty | [Billing](billing.md#promotion-codes) |
+| `BILLING_REFERRALS` | `true` enables referral links and a month's credit for both groups on a qualifying referral. Requires billing. Unset or empty means `false`. | empty | [Billing](billing.md#referrals) |
 | `BILLING_TAX` | Whether checkout collects EU and UK VAT with Stripe Tax. Empty: `false`. | empty | [Billing](billing.md#tax-eu-and-uk-vat) |
 | `STRIPE_PRICE_CREDITS` | The one-time `credits` product's price id. Empty: it cannot be bought. | empty | [Billing](billing.md#one-time-purchases) |
 | `BILLING_MANAGED_PAYMENTS` | Whether Stripe sells as merchant of record. Empty: `false`. Replaces `BILLING_TAX`. | empty | [Billing](billing.md#managed-payments) |
@@ -285,6 +301,16 @@ credentials or query strings. Tokens are secret read-only bearer tokens.
 Unset in production, the secret turns subscriptions off. With `ENV=dev`, unset signs with a public
 development value.
 
+## Bot check
+
+Set both keys to enable the [bot check](bot-check.md). Leaving both unset or empty turns it off.
+The API refuses to start with only one key.
+
+| Variable | What it does |
+| -------- | ------------ |
+| `TURNSTILE_SITE_KEY` | Public key for the Turnstile widget on the website and in the app. |
+| `TURNSTILE_SECRET_KEY` | Secret the API uses to verify the widget's response. |
+
 ## Sign-in providers
 
 A provider is on only when both of its values are set. Otherwise its button is hidden and its
@@ -331,6 +357,7 @@ link, and the API accepts the app's passkeys.
 | `SOURCEMAPS_ORG`, `SOURCEMAPS_PROJECT` | The organization's slug and the SPA's project slug (empty: `spa`) the maps go to. | [The stack](stack.md#error-tracking) |
 | `SPA_REALTIME`                   | `false` or `0` turns the WebSocket off: the page uses HTTP and checks for changes every 30 seconds. | [Offline](offline.md)                |
 | `SPA_OFFLINE`                    | `false` or `0` turns the offline layer off: no device copy and no queue of writes.                  | [Offline](offline.md)                |
+| `SPA_OFFLINE_WINDOW` | How many of each group's newest notes the device keeps, from 1 to 100000. Unset or empty keeps them all. | [Offline data](offline-data.md#a-window-of-the-newest-notes) |
 | `SPA_NOTES`                      | `false` or `0` hides the notes example's screens, with the API's `NOTES=false`.                     | [Start a product](start-a-product.md#settings) |
 | `SPA_CPU_LIMIT`, `SPA_MEM_LIMIT` | The SPA container's limits. Example: `4`, `4G`, which the development Vite server needs. On a server, `1` and `512M`: Docker refuses more CPUs than the server has. |                                      |
 | `ADMIN_DEV_MEM_LIMIT` | The development admin container's memory limit, for its Vite server. `1G` when empty. |  |

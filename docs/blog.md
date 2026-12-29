@@ -481,7 +481,7 @@ website does not show them yet.
 ### The upload token
 
 An operator creates one in the admin panel, on the Blog upload tokens page
-(`/api-tokens/upload`): open API tokens in the rail, then "Blog upload tokens" in its "More
+(`/api-tokens/upload`): open "API tokens and apps", then "Blog upload tokens" in its "More
 actions" menu, then New token. It asks for a name, a lifetime and the operator's password, and
 shows the token once, with a copy button. The same page lists the live tokens with who made each,
 when, when it was last used and when it expires, and revokes one after a confirm. The public
