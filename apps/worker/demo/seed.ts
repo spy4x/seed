@@ -104,13 +104,17 @@ export function populationMarker(dataSeed: number): string {
  *
  * @throws {SeedRefusedError} When sign-up refuses an account that does not exist.
  */
-export async function seedDemo(
-  db: AppDbBase,
-  sql: postgres.Sql,
-  options: DemoSeedOptions,
-): Promise<boolean> {
+export async function seedDemo(pool: postgres.Sql, options: DemoSeedOptions): Promise<boolean> {
+  // Publish only the final ids. A fixed snapshot keeps concurrent writers' rows out of
+  // both sorts even when their ids are above our starting cutoffs.
+  return await pool.begin("isolation level repeatable read", (tx) => populate(asPool(tx), options))
+}
+
+/** Write and date the population through the same transaction as its repositories. */
+async function populate(sql: postgres.Sql, options: DemoSeedOptions): Promise<boolean> {
   const now = options.now ?? new Date()
   const notes = options.notes ?? NOTES_ON
+  const db = new AppDbBase({ sql })
   const at: At = (ago) => new Date(now.getTime() - ago * 60_000)
   const firstAudit = await lastId(sql, `audit_events`)
   const firstSignInAudit = await lastId(sql, `auth_audits`)

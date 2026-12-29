@@ -519,6 +519,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "Zum Ende des Zeitraums",
   "AdminBillingCustomer.alreadySet": "Das Abo endet bereits zu diesem Zeitpunkt.",
   "AdminBillingCustomer.now": "Sofort",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} nutzt schon den kostenlosen Tarif. Der laufende Zeitraum wird nicht erstattet. Erstatte ihn bei Bedarf separat. Der Inhaber bekommt keine Benachrichtigung.",
   "AdminBillingCustomer.nowHelp":
     "{group} wechselt sofort in den kostenlosen Tarif. Der laufende Zeitraum wird nicht erstattet; erstatte ihn bei Bedarf separat. Der Inhaber bekommt keine Benachrichtigung.",
   "AdminBillingCustomer.undoTitle": "Abo von {group} behalten?",

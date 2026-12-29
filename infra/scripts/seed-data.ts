@@ -35,7 +35,6 @@ import { seedSampleSharing } from "@server/blog/sample-sharing.ts"
 import { readSeedPosts, upsertSeedPosts } from "@server/blog/seed-posts.ts"
 import { seedSampleContactLinks } from "@server/contact-links/sample-links.ts"
 import { type NotesSetup, readNotesSetup } from "@server/notes/setup.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { readSeedOptions, type SeedOptions } from "../../apps/worker/demo/options.ts"
 import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
 
@@ -63,7 +62,7 @@ export async function seedDatabase(
   sql: postgres.Sql,
   { dev, options, subscribers, notes, now }: SeedDatabaseOptions,
 ): Promise<boolean> {
-  const created = await seedDemo(new AppDbBase({ sql }), sql, {
+  const created = await seedDemo(sql, {
     pepper: options.pepper,
     // The public demo has no administrator: its password would be public (docs/demo.md).
     adminPassword: dev ? options.password : null,

@@ -283,7 +283,7 @@ Deno.test("what a visitor can start with a seeded address between the wipe and t
     }
 
     await createAdmin(db, sql, PEPPER, PASSWORD)
-    expect(await seedDemo(db, sql, options)).toBe(true)
+    expect(await seedDemo(sql, options)).toBe(true)
     await sql`INSERT INTO demo_seeds (data_seed) VALUES (${options.dataSeed})`
 
     // The day's population, the private administrator and the marker are there: the worker is done.
