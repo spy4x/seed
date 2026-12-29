@@ -258,7 +258,6 @@ function PostBody(
                   : []),
               ]}
             />
-            {post.topic && <p class="font-mono text-sm font-medium text-primary">{post.topic}</p>}
             <h1 class="text-3xl font-semibold tracking-tight text-balance lg:text-4xl">
               {post.title}
             </h1>

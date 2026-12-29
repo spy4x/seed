@@ -2568,7 +2568,7 @@ export default {
   "AccountDelete.copyFirst":
     "Vous voulez d’abord une copie ? <link>Téléchargez vos données</link>.",
   "AccountDelete.deleteHidden": "Supprimer<hidden> mon compte</hidden>",
-  "AccountDelete.checking": "Vérification de vos groupes…",
+  "AccountDelete.checking": "Vérification de votre compte…",
   "AccountDelete.explain": {
     "one":
       "Vous serez déconnecté immédiatement sur tous vos appareils. Votre compte et les groupes que vous êtes seul à utiliser seront supprimés définitivement dans {count} jour. Connectez-vous avant pour restaurer votre compte. Les notes que vous avez écrites dans les groupes d’autres personnes y restent, attribuées à « Utilisateur supprimé ».",
@@ -2578,8 +2578,13 @@ export default {
       "Vous serez déconnecté immédiatement sur tous vos appareils. Votre compte et les groupes que vous êtes seul à utiliser seront supprimés définitivement dans {count} jours. Connectez-vous avant pour restaurer votre compte. Les notes que vous avez écrites dans les groupes d’autres personnes y restent, attribuées à « Utilisateur supprimé ».",
   },
   "AccountDelete.deleting": "Suppression…",
-  "AccountDelete.blocked":
-    "Vous êtes propriétaire de groupes que d’autres personnes utilisent ou paient encore. Réglez d’abord la situation de chacun, puis revenez.",
+  "AccountDelete.blocked": "Avant de supprimer votre compte, réglez chaque point ci-dessous.",
+  "AccountDelete.personalPlan": "Votre forfait personnel",
+  "AccountDelete.personalSubscription": "Résiliez d’abord votre forfait personnel.",
+  "AccountDelete.personalEnding":
+    "Votre forfait est résilié mais reste actif jusqu’au {day}. Attendez qu’il prenne fin.",
+  "AccountDelete.personalEndingPeriod":
+    "Votre forfait est résilié. Attendez la fin de la période payée.",
   "ApprovalPage.pageTitle": "Associer {app} · {product}",
   "ApprovalPage.title": "Associer {app} à {product} ?",
   "ApprovalPage.selfNamed":

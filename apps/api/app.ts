@@ -38,13 +38,14 @@ function withClientIp(write: (...data: unknown[]) => void): (...data: unknown[])
 /**
  * Drops a client's `X-Request-Id` before the base middleware reads it, so every request id is one
  * the server made (a version 7 UUID): a caller cannot give many requests, or the mails they cause,
- * one id of its choosing. The request is copied, since an incoming request's headers are read-only.
+ * one id of its choosing. An incoming request's headers are read-only, so the request gets a copy of
+ * them; it stays the same object, because a WebSocket opens only on the request `serve` handed in.
  */
 const dropClientRequestId: MiddlewareHandler = async (c, next) => {
   if (c.req.raw.headers.has(`x-request-id`)) {
     const headers = new Headers(c.req.raw.headers)
     headers.delete(`x-request-id`)
-    c.req.raw = new Request(c.req.raw, { headers })
+    Object.defineProperty(c.req.raw, `headers`, { value: headers })
   }
   await next()
 }
