@@ -1,4 +1,3 @@
-import { GuestReminderKind } from "@domain/identity"
 import { createNoteListCursor, type NoteListCursor } from "@server/notes/note-list-cursor.ts"
 import { createNotesRoute } from "../../routes/notes.ts"
 import type { FeatureRoute } from "../feature-routes.ts"
@@ -23,20 +22,10 @@ function createLazyNoteListCursor(cookieSecret: string): NoteListCursor {
 export const notesFeatureRoute: FeatureRoute = {
   path: `/groups/:groupId/notes`,
   enabled: ({ notes }) => notes.on,
-  routes: ({ commandBus, queryBus, cursorSecret, expectedOrigin, remindGuest }) =>
+  routes: ({ queryBus, cursorSecret }) =>
     createNotesRoute({
-      create: async (command) => {
-        const created = await commandBus.execute(command)
-        await remindGuest(command.data.actor.userId, GuestReminderKind.FirstNote)
-        return created
-      },
-      update: (command) => commandBus.execute(command),
-      delete: (command) => commandBus.execute(command),
-      restore: (command) => commandBus.execute(command),
-      move: (command) => commandBus.execute(command),
       list: (query) => queryBus.execute(query),
       get: (query) => queryBus.execute(query),
       cursor: createLazyNoteListCursor(cursorSecret),
-      expectedOrigin,
     }),
 }

@@ -41,6 +41,7 @@ function onlyGroup(realtime: Realtime, groupId: string) {
       lost.push(sequence)
       return reached
     },
+    refreshGroups: () => realtime.refreshGroups(),
   }
   return { target, announced, lost }
 }
@@ -112,7 +113,7 @@ Deno.test("a committed group change reaches its members' sockets as a hint", asy
       const heard = next<{ groupId: string; sequence: number }>()
       const stop = await listenForGroupChanges(sql, (change) => {
         if (change.groupId === groupId) heard.push(change)
-      })
+      }, () => {})
       try {
         await repository.create({ id: groupId, name: "Pushed" }, owner)
         const result = await processor.drainOnce()
@@ -130,7 +131,7 @@ Deno.test("a committed group change reaches its members' sockets as a hint", asy
       const announced: unknown[] = []
       const stop = await listenForGroupChanges(sql, (change) => {
         if (change.groupId === rolledBackId) announced.push(change)
-      })
+      }, () => {})
       try {
         await expect(sql.begin(async (transaction: postgres.TransactionSql) => {
           await new PostgresGroupRepository(transaction).createFirst(
@@ -187,6 +188,49 @@ Deno.test("a committed group change reaches its members' sockets as a hint", asy
         realtime.shutdown()
       }
     })
+
+    await t.step(
+      "a terminated listening connection comes back with the recovery hint",
+      async () => {
+        const clock = new FakeClock()
+        const realtime = new Realtime({
+          clock,
+          entitledSession: () => Promise.resolve(null),
+          memberUserIds: () => Promise.resolve([]),
+          operations: {},
+          log: () => {},
+        })
+        const socket = new FakeSocket("wss://app.example.com/api/ws")
+        socket.openFromPeer()
+        realtime.attach(socket, buildAuthData({ user: { id: owner } }))
+        let recoveries = 0
+        const stop = await listenForGroupNews(sql, {
+          ...onlyGroup(realtime, uuidV7()).target,
+          refreshGroups() {
+            recoveries++
+            realtime.refreshGroups()
+          },
+        }, () => {})
+        try {
+          expect(recoveries).toBe(0)
+          const terminated = await sql`
+          SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+          WHERE datname = current_database() AND query ILIKE 'listen %'
+        `
+          expect(terminated.length).toBe(1)
+          // Both channels share the connection, so both come back.
+          await until(() => recoveries === 2, "both listeners to subscribe again")
+          await clock.advance(3_000)
+
+          expect(socket.frames()).toEqual([
+            { kind: "change.hint", groupId: "groups:recovery", aggregate: "group", sequence: 100 },
+          ])
+        } finally {
+          await stop()
+          realtime.shutdown()
+        }
+      },
+    )
   })
 })
 

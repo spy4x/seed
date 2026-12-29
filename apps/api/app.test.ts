@@ -32,11 +32,6 @@ async function buildApp(auth: Auth = buildAuthData({ user: { id: 7 } })) {
   })
   const unused = () => Promise.reject(new Error("not part of this test"))
   const notes: NotesRouteDependencies = {
-    create: unused,
-    update: unused,
-    delete: unused,
-    restore: unused,
-    move: unused,
     list: () => {
       effects.push("note list")
       return Promise.resolve({ notes: [], nextPageKey: null })

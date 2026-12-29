@@ -16,6 +16,7 @@ import { GroupRole } from "@domain/groups"
 import { UserMFAStatus, UserRole } from "@domain/identity"
 import { configureModules, startModules, stopChanges } from "../modules.ts"
 import { noteAttachmentsStore } from "../state/attachments.ts"
+import { type ApiTokensStore, createApiTokensStore } from "../state/api-tokens.ts"
 import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { guestRefusal } from "../state/guest-refusal.ts"
 import { groupsStore } from "../state/groups.ts"
@@ -24,6 +25,7 @@ import { type NoteItem, notesStore } from "../state/notes.ts"
 import { selectionStore } from "../state/selection.ts"
 import { sessionState, type SessionUser, signOutChosen } from "../state/session.ts"
 import { tagsStore } from "../state/tags.ts"
+import { ApiTokenNewView } from "./ApiTokenNewView.tsx"
 import { AppShell } from "./AppShell.tsx"
 import { GroupEditorView } from "./GroupEditorView.tsx"
 import { NoteEditorView } from "./NoteEditorView.tsx"
@@ -157,12 +159,13 @@ const settle = () =>
     for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0))
   })
 
-/** Draws the shell around the requested editor. */
+/** Draws the shell around the requested editor, the API token page over `tokens`. */
 async function draw(
-  { noteId = null, user = ADA, editor = "notes" }: {
+  { noteId = null, user = ADA, editor = "notes", tokens }: {
     noteId?: string | null
     user?: SessionUser
-    editor?: "notes" | "tags" | "groups"
+    editor?: "notes" | "tags" | "groups" | "tokens"
+    tokens?: ApiTokensStore
   },
 ) {
   sessionState.value = { ...signedOut, isReady: true, user }
@@ -187,7 +190,9 @@ async function draw(
     render(
       <Router hook={hook}>
         <AppShell user={user} wsStatus="open">
-          {editor === "groups"
+          {editor === "tokens"
+            ? <ApiTokenNewView store={tokens} />
+            : editor === "groups"
             ? <GroupEditorView />
             : editor === "tags"
             ? <TagEditorView />
@@ -214,6 +219,20 @@ async function press(control: HTMLElement | null | undefined, name: string) {
   if (!control) throw new Error(`the page has no ${name}`)
   await act(() => control.click())
   await settle()
+}
+
+/** Types `query` in the shell's palette and presses the first row whose text matches `label`. */
+async function pickInPalette(query: string, label: RegExp) {
+  await press(find("[data-e2e=search-root] button"), "palette button")
+  await type(query, find<HTMLInputElement>("[data-e2e=search] [role=combobox]")!)
+  // The list answers a moment after the typing.
+  const row = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-e2e=search] [role=option]")]
+      .find((option) => label.test(option.textContent?.trim() ?? ""))
+  for (let turn = 0; turn < 50 && !row(); turn++) {
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+  }
+  await press(row(), `${label} row`)
 }
 
 /** Picks "Sign out" in the account menu. */
@@ -310,6 +329,119 @@ it("switching groups keeps a new group name without asking, then Profile and sig
   await signOut()
   expect(seen()).toEqual({ ...NOTHING, leave: 1 })
 })
+
+const WORK = "0190a000-0000-7000-8000-0000000000a2"
+const SIDE = "0190a000-0000-7000-8000-0000000000a3"
+const SECRET = "tpl_shown-once-secret0000"
+
+const field = (hook: string) => find<HTMLInputElement>(`[data-e2e=${hook}]`)!
+const secretShown = () => find("[data-e2e=api-token-secret]")?.textContent?.includes(SECRET)
+
+/**
+ * The shell around `/tokens/new`, over a token store with a fake API, with Home selected and the
+ * form filled in for Side: neither the group switched from nor the one switched to.
+ */
+async function drawToken() {
+  const [home] = groupsStore.groups.value
+  groupsStore.groups.value = [
+    home,
+    { ...home, id: WORK, name: "Work" },
+    { ...home, id: SIDE, name: "Side" },
+  ]
+  const store = createApiTokensStore({
+    list: () => Promise.resolve({ ok: true, data: { tokens: [] } }),
+    create: ({ name, groupId, access }) =>
+      Promise.resolve({
+        ok: true,
+        data: {
+          token: {
+            id: "0190a000-0000-7000-8000-0000000000c1",
+            name,
+            groupId,
+            groupName: "Side",
+            access,
+            createdAt: "2026-10-01T00:00:00.000Z",
+            expiresAt: null,
+            lastUsedAt: null,
+          },
+          secret: SECRET,
+        },
+      }),
+    revoke: () => Promise.resolve({ ok: true, data: {} }),
+  })
+  await draw({ editor: "tokens", tokens: store })
+  await type("Zapier", field("api-token-name"))
+  await type("correct horse battery", field("api-token-password"))
+  await press(find(`[data-e2e=api-token-group] input[value="${SIDE}"]`), "Side chip")
+  return store
+}
+
+/** The two places in the shell that switch the selected group. */
+const SWITCHES = {
+  picker: async () => {
+    await press(find("[data-e2e=group-picker]"), "group picker")
+    await press(find(`[data-e2e=group-picker-${WORK}]`), "Work")
+  },
+  // The row reads as the group name and role; "Switch to …" is one of the words that finds it.
+  palette: () => pickInPalette("Switch to Work", /^Work/),
+}
+
+async function openProfile() {
+  await press(find("[data-e2e=account-menu-button]"), "account menu")
+  await press(find('a[href="/profile"]'), "Profile")
+}
+
+for (const [way, switchToWork] of Object.entries(SWITCHES)) {
+  it(`switching groups in the ${way} keeps a new API token form without asking`, async () => {
+    const store = await drawToken()
+    const form = () => ({
+      name: field("api-token-name").value,
+      password: field("api-token-password").value,
+      groupId: store.values.value.groupId,
+    })
+    const filled = { name: "Zapier", password: "correct horse battery", groupId: SIDE }
+    expect(form()).toEqual(filled)
+
+    await switchToWork()
+    expect(leaveQuestions().length).toBe(0)
+    expect(selectionStore.groupId.value).toBe(WORK)
+    expect(form()).toEqual(filled)
+
+    await openProfile()
+    expect(leaveQuestions().length).toBe(1)
+    await answerLeave("Keep editing")
+    expect(leaveQuestions().length).toBe(0)
+    expect(form()).toEqual(filled)
+
+    await signOut()
+    expect(seen()).toEqual({ ...NOTHING, leave: 1 })
+  })
+
+  it(`switching groups in the ${way} keeps a new token's secret until Done`, async () => {
+    const store = await drawToken()
+    await press(find("[data-e2e=api-token-create]"), "Create button")
+    expect(secretShown()).toBe(true)
+
+    await switchToWork()
+    expect(leaveQuestions().length).toBe(0)
+    expect(selectionStore.groupId.value).toBe(WORK)
+    expect(secretShown()).toBe(true)
+
+    await openProfile()
+    expect(leaveQuestions().length).toBe(1)
+    await answerLeave("Stay")
+    expect(secretShown()).toBe(true)
+
+    await signOut()
+    expect(seen()).toEqual({ ...NOTHING, leave: 1 })
+    await answerLeave("Stay")
+    expect(seen()).toEqual(NOTHING)
+
+    await press(find("[data-e2e=api-token-done]"), "Done button")
+    expect(secretShown()).toBeUndefined()
+    expect(store.created.value).toBeNull()
+  })
+}
 
 describe("Sign out in the account menu", () => {
   for (const noteId of [NOTE.id, null]) {
@@ -418,20 +550,7 @@ describe("Sign out in the palette", () => {
     await draw({})
     await type("Half a thought")
 
-    await press(find("[data-e2e=search-root] button"), "palette button")
-    const search = find<HTMLInputElement>("[data-e2e=search] [role=combobox]")!
-    await act(() => {
-      search.value = "sign out"
-      search.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
-    })
-    // The list answers a moment after the typing.
-    const row = () =>
-      [...document.querySelectorAll<HTMLElement>("[data-e2e=search] [role=option]")]
-        .find((option) => /^Sign out(?! of)/.test(option.textContent?.trim() ?? ""))
-    for (let turn = 0; turn < 50 && !row(); turn++) {
-      await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
-    }
-    await press(row(), "Sign out row")
+    await pickInPalette("sign out", /^Sign out(?! of)/)
 
     expect(seen()).toEqual({ ...NOTHING, leave: 1 })
   })
