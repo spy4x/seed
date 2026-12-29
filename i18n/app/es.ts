@@ -48,6 +48,10 @@ export default {
   "BlogComment.loadFailed":
     "No se pudo cargar la entrada. Revisa tu conexión y vuelve a intentarlo.",
   "BlogComment.retry": "Reintentar",
+  "BlogComment.limited": "Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.",
+  "BlogComment.blog": "Ir al blog",
+  "BlogComment.copyDraft":
+    "Copia tu comentario antes de salir de esta página. Luego añade un método de inicio de sesión a tu cuenta.",
   "BlogComment.gone": "Esta entrada ya no está disponible.",
   "BlogComment.field": "Tu comentario",
   "BlogComment.hint": "Una persona lee cada comentario antes de que aparezca.",
@@ -1215,6 +1219,8 @@ export default {
   "GuestScreens.privacyOnly":
     "Lee el <privacy>aviso de privacidad</privacy> para saber cómo se usan tus datos.",
   "GuestScreens.tryNow": "Pruébala ahora",
+  "GuestScreens.dailyWipe": "Borramos todos los datos de la demo cada día.",
+  "GuestScreens.noTransfer": "Tu trabajo en la demo no se transfiere a una cuenta real.",
   "GuestScreens.tryLine":
     "No necesitas cuenta. Más tarde, añade un método de inicio de sesión para conservar tu trabajo.",
   "GuestScreens.noAccount": "¿Todavía no tienes cuenta?",

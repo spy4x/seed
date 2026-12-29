@@ -104,12 +104,11 @@ from these steps.
 
    The level 2 stores then read from the server and keep nothing, with no change to them or their
    tests. The `null` closes the benchmark page, which measures this layer.
-5. In `apps/spa/src/app.tsx`:
-   - `bootstrapSession(recallUser)` becomes `bootstrapSession()` and loses its `wipeSignedOut`
-     step;
-   - in the effect that remembers the user, drop `rememberUser`, and call `clearBrowserStorage()`
-     where it called `wipeSignedOut()`;
-   - delete `wipeSignedOut`, and the `flushOutbox` line of `reads`.
+5. In `apps/spa/src/app.tsx`, change `bootstrapSession(recallUser)` to `bootstrapSession()`.
+   In `apps/spa/src/app-session.ts`, drop `rememberUser` and set `cleanup` to the promise
+   returned by `api.clearBrowserStorage()` where the app wipes the device on
+   ordinary sign-out. Keep the support view exempt. Give `reads` a no-op `flushOutbox` and
+   remove `copies`.
 6. In `apps/spa/src/state/notes.ts`, delete the `currentLayer` and `offlineNotes` imports, and
    export `createNotesStore(onlineNotes)`. Delete `offlineDependencies` and `readNotesOnDevice`.
    The optional `readLocal` dependency and its `showLocal` call can go too, and so can the

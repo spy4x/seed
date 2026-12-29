@@ -206,7 +206,20 @@ describe("AuthScreen in the browser", () => {
     expect(root!.querySelector("[data-e2e=invite-only]")).toBeNull()
 
     await rerender(<AuthScreen {...authDefaults} screen="sign-up" guest />)
-    expect(root!.querySelector("[data-e2e=try-it-now]")).not.toBeNull()
+    expect(find("[data-e2e=try-it-now]").textContent).toContain("keep your work")
+  })
+
+  it("warns about the daily wipe instead of promising retention on demo sign-up", async () => {
+    const legal = { terms: "/terms", privacy: "/privacy" }
+    await mount(<AuthScreen {...authDefaults} screen="sign-up" guest demo legal={legal} />)
+    const offer = find("[data-e2e=try-it-now]")
+    expect(offer.textContent).toContain("every day")
+    expect(offer.textContent).not.toContain("keep your work")
+    expect([...offer.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
+      "/try",
+      "/terms",
+      "/privacy",
+    ])
   })
 
   it("offers an account but no guest while sign-up is open and guests are off", async () => {

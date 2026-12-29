@@ -343,7 +343,9 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
           class={`flex min-h-14 items-center gap-3 px-4 py-3 sm:px-6 ${place.class}`}
         >
           <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 class={ROW_TITLE} data-e2e="note-item-title" translate={false}>{note.title}</h2>
+            <h2 class={ROW_TITLE} data-e2e="note-item-title" dir="auto" translate={false}>
+              {note.title}
+            </h2>
             {note.updatedAt && (
               <p class="text-sm text-muted">
                 <Rich

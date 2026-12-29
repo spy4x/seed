@@ -59,7 +59,10 @@ async function page() {
     "/api/blog/posts/cron-jobs": { post: { slug: "cron-jobs", title: "Cron jobs" } },
   }
   const store = createBlogCommentStore("crons", (url, init) => {
-    if (init?.method !== "POST") return Promise.resolve(Response.json(answers[url]))
+    if (init?.method !== "POST") {
+      const answer = answers[url]
+      return Promise.resolve(answer instanceof Response ? answer : Response.json(answer))
+    }
     sent.push(url)
     return Promise.resolve(Response.json({ comment: { status: "pending" } }, { status: 201 }))
   })
@@ -81,12 +84,17 @@ async function page() {
 
 const query = (name: string) => document.querySelector<HTMLElement>(`[data-e2e=${name}]`)
 
-async function writeAndSend(text: string): Promise<void> {
+async function write(text: string): Promise<void> {
   const field = query("blog-comment-body") as HTMLTextAreaElement
   field.value = text
   await act(() => {
     field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
   })
+}
+
+async function writeAndSend(text: string): Promise<void> {
+  await write(text)
+  const field = query("blog-comment-body")!
   await act(async () => {
     field.closest("form")!.dispatchEvent(
       new window.SubmitEvent("submit", { bubbles: true, cancelable: true }) as unknown as Event,
@@ -125,9 +133,59 @@ describe("BlogCommentView", () => {
     await writeAndSend("Nice post")
 
     expect(sent).toEqual([])
-    expect(query("blog-comment-refusal")?.textContent).toContain("You need a connection")
+    expect(document.body.textContent?.match(/You need a connection/g)?.length).toBe(1)
+    expect(document.activeElement === query("blog-comment-offline")).toBe(true)
     expect(store.draft.value).toBe("Nice post")
     expect(asksBeforeLeaving()).toBe(true)
+  })
+
+  it("keeps focus in the draft on a second network drop after an offline Send", async () => {
+    await page()
+    await act(() => {
+      window.dispatchEvent(new window.Event("offline"))
+    })
+    await writeAndSend("Nice post")
+    await act(() => {
+      window.dispatchEvent(new window.Event("online"))
+    })
+    const field = query("blog-comment-body")!
+    field.focus()
+    await act(() => {
+      window.dispatchEvent(new window.Event("offline"))
+    })
+    expect(document.activeElement === field).toBe(true)
+  })
+
+  it("clears the length error as soon as the writer edits the draft", async () => {
+    await page()
+    await writeAndSend("a".repeat(2001))
+    const field = query("blog-comment-body")!
+    expect(field.getAttribute("aria-invalid")).toBe("true")
+    await write("a".repeat(1900))
+    expect(field.getAttribute("aria-invalid")).not.toBe("true")
+  })
+
+  it("links a missing post to the blog only when the website address is known", async () => {
+    const { store, answers } = await page()
+    answers["/api/blog/posts/crons"] = new Response(null, { status: 404 })
+    await act(() => store.load())
+    const gone = query("blog-comment-gone")!
+    expect(gone.querySelector("a")).toBe(null)
+    await act(() => {
+      siteOrigin.value = "https://example.com"
+    })
+    expect(gone.querySelector("a")?.href).toBe("https://example.com/blog")
+    expect(gone.textContent).toContain("Go to the blog")
+  })
+
+  it("explains a rate limit on the redirected read and offers a retry", async () => {
+    const { store, answers } = await page()
+    answers["/api/blog/posts/cron-jobs"] = new Response(null, { status: 429 })
+    await act(() => store.load())
+    expect(query("blog-comment-failed")?.textContent).toContain(
+      "Too many requests. Wait a moment and try again.",
+    )
+    expect(query("blog-comment-retry")).not.toBe(null)
   })
 
   it("reads the post again on Try again, busy meanwhile, then moves focus to the field", async () => {

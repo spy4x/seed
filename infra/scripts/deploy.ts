@@ -2,8 +2,8 @@
 /**
  * Copies the app to a server over SSH and starts it there with Compose.
  *
- * Usage: `deno task deploy [--allow-dirty] [--allow-missing-migrations] [env file]`. Defaults to
- * `infra/envs/.env.prod` and must live under `infra/`. It reads:
+ * Usage: `deno task deploy [--allow-dirty] [--allow-missing-migrations] [--allow-no-backup]
+ * [env file]`. Defaults to `infra/envs/.env.prod` and must live under `infra/`. It reads:
  *
  * - `SSH_TO_SERVER` (required): the SSH destination, `user@host` or a `Host` alias from
  *   `~/.ssh/config`.
@@ -36,8 +36,10 @@
  * the web push keys, replaces every staged file that differs from this checkout's, a newer one
  * too, and deletes staged files under those paths that are gone here. Copy the chosen env file to
  * `infra/envs/.env` in the staging directory, readable by its owner only. Build the images there
- * with `deno task compose build`, then check migration history with the staged image. A failed
- * build or check leaves the app's directory and its containers untouched. Switch: rsync the
+ * with `deno task compose build`, then check migration history with the staged image and back the
+ * database up when files are pending. With backups off that stops the deploy, unless
+ * `--allow-no-backup` accepts, for this deploy only, that no new copy exists. A failed build, check
+ * or backup leaves the app's directory and its containers untouched. Switch: rsync the
  * staging directory into the app's directory on the server with the
  * same filters and `--delete` (excluded files, `.volumes` and the web push keys among them, are
  * never deleted, so a file placed by hand under `apps/`, `libs/` or `infra/` survives only if it
@@ -254,6 +256,7 @@ export async function planFromEnvFile(
   read: (path: string) => Promise<Record<string, string>> = readEnvFile,
   commit?: string,
   allowMissing = false,
+  allowNoBackup = false,
 ): Promise<DeployStep[]> {
   const values = await read(envFilePath)
   let example: Record<string, string>
@@ -270,33 +273,38 @@ export async function planFromEnvFile(
   refuseLoopbackProxy(values, envFilePath)
   refuseExampleSecrets(values, example, envFilePath)
   refuseMpaMismatch(values, envFilePath)
-  return planDeploy(values, envFilePath, commit, allowMissing)
+  return planDeploy(values, envFilePath, commit, allowMissing, allowNoBackup)
 }
 
 /** The flag that lets a deploy send a working tree with uncommitted changes. */
 export const ALLOW_DIRTY_FLAG = "--allow-dirty"
 const ALLOW_MISSING = "--allow-missing-migrations"
+const ALLOW_NO_BACKUP = "--allow-no-backup"
 
 /** What the command line of `deno task deploy` asks for. */
 export interface DeployArgs {
   envFilePath: string
   allowDirty: boolean
   allowMissing: boolean
+  allowNoBackup: boolean
 }
 
 /**
- * Reads the optional dirty tree and reviewed rollback flags and an env file, in any order.
+ * Reads the optional dirty tree, reviewed rollback and no backup flags and an env file, in any
+ * order.
  *
  * @throws {Error} On an unknown flag or a second env file, so a typo never deploys by accident.
  */
 export function parseDeployArgs(args: readonly string[]): DeployArgs {
   const allowDirty = args.includes(ALLOW_DIRTY_FLAG)
   const allowMissing = args.includes(ALLOW_MISSING)
-  const rest = args.filter((arg) => arg !== ALLOW_DIRTY_FLAG && arg !== ALLOW_MISSING)
+  const allowNoBackup = args.includes(ALLOW_NO_BACKUP)
+  const flags = [ALLOW_DIRTY_FLAG, ALLOW_MISSING, ALLOW_NO_BACKUP]
+  const rest = args.filter((arg) => !flags.includes(arg))
   const unknown = rest.find((arg) => arg.startsWith("-"))
   if (unknown) throw new Error(`Unknown option ${unknown}.`)
   if (rest.length > 1) throw new Error(`Name at most one env file, not ${rest.join(" and ")}.`)
-  return { envFilePath: rest[0] ?? DEFAULT_ENV_FILE, allowDirty, allowMissing }
+  return { envFilePath: rest[0] ?? DEFAULT_ENV_FILE, allowDirty, allowMissing, allowNoBackup }
 }
 
 /**
@@ -433,6 +441,7 @@ export function planDeploy(
   envFilePath: string,
   commit?: string,
   allowMissing = false,
+  allowNoBackup = false,
 ): DeployStep[] {
   const { server, path } = readDeployTarget(values)
   // A sibling of the live directory, which no container mounts. It stays between deploys, so the
@@ -454,7 +463,7 @@ export function planDeploy(
   const checkCommand = [
     `if ${data}; then set -- --existing-data; else set --; fi`,
     `cd ${shellQuote(staging)}`,
-    `${compose} check-migrations "$@"`,
+    `${compose} check-migrations "$@"${allowNoBackup ? ` ${ALLOW_NO_BACKUP}` : ""}`,
   ].join(" && ")
   const remoteCommand = [
     `cd ${shellQuote(path)}`,
@@ -587,13 +596,13 @@ export async function prepareDeploy(
   read: (path: string) => Promise<Record<string, string>> = readEnvFile,
   cwd?: string,
 ): Promise<DeployStep[]> {
-  const { envFilePath, allowDirty, allowMissing } = parseDeployArgs(argv)
+  const { envFilePath, allowDirty, allowMissing, allowNoBackup } = parseDeployArgs(argv)
   await refuseUncommittedChanges(allowDirty, cwd)
   await refuseOutdatedEnv(envFilePath, cwd)
   const commit = await readHeadCommit(cwd)
   if (!commit) log(`No commit found, so the SPA reports no release and no source map is uploaded.`)
   try {
-    return await planFromEnvFile(envFilePath, read, commit, allowMissing)
+    return await planFromEnvFile(envFilePath, read, commit, allowMissing, allowNoBackup)
   } catch (err) {
     throw new Error(describeEnvFileError(err, envFilePath), { cause: err })
   }

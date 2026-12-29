@@ -16,41 +16,45 @@ export const UNIT_ENV = { ...LOCALE_ENV, DENO_JOBS: `4` }
 /** The variable `capture()` names a run's processes with. */
 const MARK = /^SEED_TEST_GROUP_[0-9a-f]{8}(_[0-9a-f]{4}){3}_[0-9a-f]{12}$/
 
-/** The running processes that have the variable `mark` in the environment they started with. */
-function marked(mark: string): number[] {
-  return Array.from(Deno.readDirSync(`/proc`), ({ name }) => Number(name)).filter((pid) => {
-    if (!pid) return false
-    try {
-      return Deno.readTextFileSync(`/proc/${pid}/environ`).split(`\0`).includes(`${mark}=1`)
-    } catch {
-      return false // It has ended, or it belongs to another user.
-    }
-  })
+const processes = {
+  pids: () => Array.from(Deno.readDirSync(`/proc`), ({ name }) => Number(name)).filter(Boolean),
+  environ: (pid: number) => Deno.readTextFileSync(`/proc/${pid}/environ`),
+  kill: Deno.kill,
+  wait: () => new Promise<void>((done) => setTimeout(done, 100)),
 }
 
 /**
  * Sends `SIGTERM` to every process that has `mark`, and `SIGKILL` to those still running after
  * five seconds. It looks again until none is left, because one can start another between two looks.
  */
-async function stopMarked(mark: string): Promise<void> {
+export async function stopMarked(mark: string, proc = processes): Promise<void> {
   // Any other variable, such as `CI`, could be set to 1 in a process no test group started.
   if (!MARK.test(mark)) throw new Error(`not a test group's variable: ${mark}`)
+  function hasMark(pid: number) {
+    try {
+      return proc.environ(pid).split(`\0`).includes(`${mark}=1`)
+    } catch {
+      return false // It has ended, or it belongs to another user.
+    }
+  }
   const asked = new Set<number>()
   for (let look = 0; look < 100; look++) {
-    const pids = marked(mark)
+    const pids = proc.pids().filter(hasMark)
     if (!pids.length) return
     for (const pid of pids) {
       if (look < 50 && asked.has(pid)) continue
+      // A PID can be reused during the scan. Rechecking narrows the race with kill.
+      if (!hasMark(pid)) continue
       asked.add(pid)
       try {
-        Deno.kill(pid, look < 50 ? `SIGTERM` : `SIGKILL`)
+        proc.kill(pid, look < 50 ? `SIGTERM` : `SIGKILL`)
       } catch {
         // It has ended.
       }
     }
-    await new Promise((done) => setTimeout(done, 100))
+    await proc.wait()
   }
-  throw new Error(`still running after SIGKILL: ${marked(mark).join(`, `)}`)
+  throw new Error(`still running after SIGKILL: ${proc.pids().filter(hasMark).join(`, `)}`)
 }
 
 /**

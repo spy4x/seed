@@ -122,6 +122,13 @@ function rowFor(channel: BlogChannel): HTMLElement {
 }
 
 describe("the sharing checklist", () => {
+  it("keeps the channel address left to right with the full link in its title (#2515)", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    const address = find(`[title="${TELEGRAM.address}"]`, rowFor(TELEGRAM))
+    expect(address.textContent).toBe(TELEGRAM.address)
+    expect(address.dir).toBe("ltr")
+  })
+
   it("counts the shares in its subtitle and groups the rows by their next step", async () => {
     await mount(<AdminBlogSharingScreen {...props([])} />)
     expect(find("[data-e2e=blog-sharing-subtitle]").textContent).toBe(

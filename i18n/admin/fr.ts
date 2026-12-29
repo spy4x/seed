@@ -29,7 +29,7 @@ export default {
   "AdminApiTokens.noneHint":
     "Les utilisateurs créent des jetons et approuvent des applications depuis leur compte.",
   "AdminApiTokens.pages": "Pages de jetons",
-  "AdminApiTokens.token": "Jeton",
+  "AdminApiTokens.token": "Jeton ou application",
   "AdminApiTokens.selfNamed": "Se présente sous le nom « <name>{selfName}</name> »",
   "AdminApiTokens.deletedGroup": "Groupe supprimé",
   "AdminApiTokens.created": "Créé le <day></day>",
@@ -38,6 +38,7 @@ export default {
   "AdminApiTokens.expires": "Expiration",
   "AdminApiTokens.revokedOn": "Révoqué le <day></day>",
   "AdminApiTokens.actions": "Actions",
+  "AdminApiTokens.manageInProfile": "Gérez cet élément depuis votre profil dans l’application.",
   "AdminApiTokens.revokeLabel": "Révoquer {name}",
   "AdminApiTokens.revoke": "Révoquer",
   "AdminApiTokens.owner": "Propriétaire",
@@ -698,6 +699,8 @@ export default {
   "AdminBlogChannels.addressMastodon": "Votre compte, par exemple @you@mastodon.social.",
   "AdminBlogChannels.addressBluesky": "Votre identifiant, par exemple you.bsky.social.",
   "AdminBlogChannels.addressProfile": "L’adresse de votre profil ou de votre blog.",
+  "AdminBlogChannels.addressYoutube":
+    "Le lien vers votre chaîne, par exemple <example>https://example.com/@yourchannel</example>.",
   "AdminBlogChannels.addressNewsletter": "La page où vous proposez un lien.",
   "AdminBlogChannels.addressHackernews": "Rempli pour vous : news.ycombinator.com.",
   "AdminBlogChannels.addressOther":
@@ -2469,7 +2472,7 @@ export default {
   "AdminImports.noMatch": "Aucun import n'a ce statut",
   "AdminImports.showAll": "Tout afficher",
   "AdminImports.pages": "Pages d'imports",
-  "AdminNav.apiTokens": "Jetons d’API",
+  "AdminNav.apiTokens": "Jetons d’API et applications",
   "AdminNav.catalog": "Catalogue",
   "AdminNewsletter.doneRemove": "{email} ne reçoit plus la newsletter.",
   "AdminNewsletter.doneResend": "Un nouvel e-mail de confirmation est en route vers {email}.",
@@ -2564,7 +2567,7 @@ export default {
   "AdminNewsletter.sendingState": "Envoi en cours",
   "AdminNewsletter.close": "Fermer",
   "AdminNewsletter.cancel": "Annuler",
-  "AdminPersonTab.apiTokens": "Jetons d’API",
+  "AdminPersonTab.apiTokens": "Jetons d’API et applications",
   "AdminPersonTab.devices": "Appareils",
   "AdminPersonTab.notifications": "Notifications",
   "AdminPersonTab.dataExports": "Exports de données",
