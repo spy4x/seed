@@ -925,6 +925,7 @@ GuestScreens.confirmEmail	32871d69d18c7078
 GuestScreens.createAccount	86033f75a4c0876a
 GuestScreens.createInstead	3e813e794177914d
 GuestScreens.createRealAccount	a3e5827cc558d85c
+GuestScreens.dailyWipe	ae721bf1badf8e3f
 GuestScreens.delete	f9ffbce43309e64e
 GuestScreens.deleteAndSwitch	fc3988c4212f8439
 GuestScreens.deleteHint	4c0300bc16a80a88
@@ -954,6 +955,7 @@ GuestScreens.moveMany	b85e32f64ee4095b
 GuestScreens.moveOne	6c07ff7a045b1251
 GuestScreens.noAccount	7316cc510f9ce37f
 GuestScreens.noPasskey	42bc92b2f0bf66eb
+GuestScreens.noTransfer	b5207f9fbc7435a0
 GuestScreens.notes	5919666aa1168829
 GuestScreens.nothing	4f7c73feba1b407c
 GuestScreens.nothingText	a1be6ddfbc4de2d4

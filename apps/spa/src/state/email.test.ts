@@ -38,6 +38,19 @@ const refused = (message: string): ApiResult<unknown> => ({
   error: { status: 400, message },
 })
 
+it(`ignores a previous session's email and failure after reset`, async () => {
+  const { store, goOffline } = harness()
+  const late = store.refresh()
+  store.reset()
+  await late
+  expect(store.status.value).toBeNull()
+  goOffline()
+  const failed = store.refresh()
+  store.reset()
+  await failed
+  expect(store.loadFailed.value).toBe(false)
+})
+
 describe("email store", () => {
   it("reads the status, and keeps it when the API is out of reach", async () => {
     const { store, goOffline } = harness()

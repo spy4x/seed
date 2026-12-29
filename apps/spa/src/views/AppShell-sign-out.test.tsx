@@ -16,6 +16,7 @@ import { GroupRole } from "@domain/groups"
 import { UserMFAStatus, UserRole } from "@domain/identity"
 import { configureModules, startModules, stopChanges } from "../modules.ts"
 import { noteAttachmentsStore } from "../state/attachments.ts"
+import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { groupsStore } from "../state/groups.ts"
 import { membersStore } from "../state/members.ts"
 import { type NoteItem, notesStore } from "../state/notes.ts"
@@ -137,6 +138,8 @@ afterEach(async () => {
   selectionStore.reset()
   sessionState.value = signedOut
   signOutChosen.value = false
+  demoMode.value = false
+  demoSignUpUrl.value = null
 })
 
 afterAll(async () => {
@@ -236,6 +239,17 @@ const seen = () => ({
   signOuts,
 })
 const NOTHING = { leave: 0, guest: 0, queue: 0, signOuts: 0 }
+
+it("links demo guests to the configured real sign-up page at sign-out", async () => {
+  demoMode.value = true
+  demoSignUpUrl.value = "https://app.example.com/sign-up"
+  await draw({ user: GUEST })
+  await signOut()
+  const link = find("[data-e2e=guest-sign-out] a")
+  expect(link?.getAttribute("href")).toBe("https://app.example.com/sign-up")
+  await press(find("[data-e2e=guest-sign-out-cancel]"), "Cancel")
+  expect(seen()).toEqual(NOTHING)
+})
 
 it("switching groups keeps a new tag without asking, then sign-out still asks", async () => {
   const work = "0190a000-0000-7000-8000-0000000000a2"

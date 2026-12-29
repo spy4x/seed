@@ -1296,6 +1296,8 @@ export default {
   "GuestScreens.privacyOnly":
     "О том, как используются ваши данные, читайте в <privacy>политике конфиденциальности</privacy>.",
   "GuestScreens.tryNow": "Попробовать",
+  "GuestScreens.dailyWipe": "Мы каждый день удаляем все данные демоверсии.",
+  "GuestScreens.noTransfer": "Результаты работы в демоверсии не переносятся в настоящий аккаунт.",
   "GuestScreens.tryLine":
     "Аккаунт не нужен. Чтобы не потерять свою работу, позже добавьте способ входа.",
   "GuestScreens.noAccount": "Ещё нет аккаунта?",
