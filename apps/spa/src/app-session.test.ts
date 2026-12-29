@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import { watchAppSession } from "./app-session.ts"
 import * as modules from "./modules.ts"
+import { signIn } from "./state/auth.ts"
 import { groupsStore } from "./state/groups.ts"
+import { apiAsUser } from "./state/realtime-call.ts"
 import { selectionStore } from "./state/selection.ts"
-import { sessionState, type SessionUser, signOutChosen } from "./state/session.ts"
+import { clearSession, sessionState, type SessionUser, signOutChosen } from "./state/session.ts"
 
 const initial = sessionState.value
 const user = { id: 1, firstName: `Ada`, lastName: `L` } as SessionUser
@@ -160,5 +162,26 @@ describe(`app session changes (#3429)`, () => {
     sessionState.value = { ...ordinary, isMfaRequired: true }
     expect(events).toContain(`forget`)
     expect(starts.length).toBe(1)
+  })
+
+  it(`keeps the device data when a refusal from before the sign-in arrives late (#2928)`, async () => {
+    const waiting = Promise.withResolvers<void>()
+    const others = globalThis.fetch
+    globalThis.fetch = async (url, init) => {
+      if (url === `/api/auth/password/check`) return Response.json(user)
+      if (url !== `/api/late`) return others(url, init)
+      await waiting.promise
+      return Response.json({ error: { code: `unauthorized`, message: `ended` } }, { status: 401 })
+    }
+    sessionState.value = ordinary
+    const late = apiAsUser(`/api/late`)
+    clearSession()
+    await signIn(`ada`, `secret`)
+    events.length = 0
+    waiting.resolve()
+    expect((await late).ok).toBe(false)
+    expect(sessionState.value.user?.id).toBe(1)
+    expect(events).not.toContain(`forget`)
+    expect(events).not.toContain(`keep queue`)
   })
 })
