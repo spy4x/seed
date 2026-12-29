@@ -159,6 +159,7 @@ const listed: AdminBlogListResponse = {
       updatedAt: "2026-10-02T10:00:00.000Z",
       coverUrl: null,
       coverAlt: null,
+      coverFile: null,
     },
   ],
   counts: { all: 3, draft: 1, scheduled: 1, published: 1 },

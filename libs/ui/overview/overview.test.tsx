@@ -620,7 +620,7 @@ describe("the admin group page's overview widgets", () => {
 
     expect(text("[data-e2e=admin-group-overview] h2")).toBe("Overview widgets")
     expect(text("[data-e2e=admin-group-overview]")).toContain(
-      "their own layouts aren't shown here.",
+      "Only operators see token API calls.",
     )
     expect(document.querySelectorAll("[data-widget-status=ready]")).toHaveLength(3)
     expect(document.querySelectorAll("[data-widget-status] button[aria-haspopup]").length).toBe(0)
@@ -652,7 +652,7 @@ describe("the admin group page's overview widgets", () => {
     )
   })
 
-  it("shows a member overview's empty card under the title when there is no widget at all, as with the notes off", async () => {
+  it("shows a member overview's empty card under the title when there is no widget at all", async () => {
     await mountAdmin([])
 
     expect(text("[data-e2e=admin-group-overview] h2")).toBe("Overview widgets")

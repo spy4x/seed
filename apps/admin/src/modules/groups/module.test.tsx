@@ -20,7 +20,8 @@ import { type AdminGroupDetail, GroupRole } from "@domain/groups"
 import { type User, UserRole } from "@domain/identity"
 import { BillingStatus } from "@domain/billing"
 import { planLabel } from "@ui/admin/groups-list.tsx"
-import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { I18nContext } from "@spy4x/preact-ui/i18n"
+import { ADMIN_ENGLISH, ENGLISH } from "@ui/shell/i18n-testing.ts"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import type { AdminContext } from "../types.ts"
 import { TEST_PLANS, TEST_PRO_PLAN } from "../../../../../libs/domain/billing/test-plans.ts"
@@ -107,24 +108,26 @@ const settle = () =>
 
 /**
  * The group page on `/groups/:id?tab=files`, wired as `app.tsx` wires it, with `moduleIds` as the
- * API's module list (`null`: not read yet). Every path the page asks for lands in `paths`; only the
- * group answers, so a widget or the files show their failure, which these tests do not look at.
+ * API's module list (`null`: not read yet). Every path the page asks for lands in `paths`; the
+ * group answers and other reads fail unless the test supplies their answers.
  */
 async function openGroup(
   moduleIds: ReadonlySet<string> | null,
-  { opened, groupFails = false, gift, demoAdmin, answer = detail }: {
+  { opened, groupFails = false, gift, calls, demoAdmin, answer = detail }: {
     /** The group's answer, {@link detail} unless a test needs other figures. */
     answer?: AdminGroupDetail
     demoAdmin?: AdminContext["demoAdmin"]
     opened?: AdminContext["opened"]
     groupFails?: boolean
     /** The answer to the gift's read; left out, it fails like any other path. */
+    calls?: () => AdminApiResult<unknown>
     gift?: AdminApiResult<unknown>
   } = {},
 ) {
   const paths: string[] = []
   const request = ((path: string) => {
     paths.push(path)
+    if (calls && path.includes(`/widgets/api.calls?`)) return Promise.resolve(calls())
     if (gift && path === `/api/admin/billing/${GROUP_ID}/gift`) return Promise.resolve(gift)
     return Promise.resolve(
       path === `/api/admin/groups/${GROUP_ID}` && !groupFails
@@ -155,11 +158,13 @@ async function openGroup(
       <FormatContext.Provider
         value={createFormatters({ locale: `en-GB`, timeZone: `UTC`, hourCycle: null })}
       >
-        <Router hook={memory.hook}>
-          <Route path="/groups/:id">
-            {(params) => <View context={context} params={params as Record<string, string>} />}
-          </Route>
-        </Router>
+        <I18nContext.Provider value={ADMIN_ENGLISH}>
+          <Router hook={memory.hook}>
+            <Route path="/groups/:id">
+              {(params) => <View context={context} params={params as Record<string, string>} />}
+            </Route>
+          </Router>
+        </I18nContext.Provider>
       </FormatContext.Provider>,
       root!,
     )
@@ -173,7 +178,7 @@ const asked = (paths: string[], part: string) => paths.filter((path) => path.inc
 const widgetIds = (paths: string[]) =>
   [...new Set(asked(paths, `/widgets/`).map((path) => path.split(`/widgets/`)[1].split(`?`)[0]))]
     .sort()
-const NOTE_WIDGET_IDS = [`notes.added`, `notes.over-time`, `notes.total`]
+const WIDGET_IDS = [`api.calls`, `notes.added`, `notes.over-time`, `notes.total`]
 const tabNames = () => [...document.querySelectorAll(`[role=tab]`)].map((tab) => tab.textContent)
 const hasFilesTab = () => tabNames().some((name) => name?.startsWith(`Files`))
 const commandIds = () => pageCommands.value.map((command) => command.id)
@@ -183,12 +188,13 @@ const noWidgetsCard = () =>
   document.querySelector(`[data-e2e=admin-group-overview] [data-e2e=overview-no-widgets]`)
 
 describe(`one group's page in the admin app`, () => {
-  it(`asks for no widget and no files with the notes off, and shows the empty overview, no Files tab, no note counts and the tag count`, async () => {
+  it(`shows only token calls with notes off, no Files tab, no note counts and the tag count`, async () => {
     const { paths } = await openGroup(new Set([`groups`, `files`]))
 
-    expect(paths).toEqual([`/api/admin/groups/${GROUP_ID}`])
-    expect(noWidgetsCard()).not.toBe(null)
-    expect(document.querySelectorAll(`[data-widget-status]`)).toHaveLength(0)
+    expect(widgetIds(paths)).toEqual([`api.calls`])
+    expect(asked(paths, `/files`)).toHaveLength(0)
+    expect(noWidgetsCard()).toBe(null)
+    expect(document.querySelectorAll(`[data-widget-status]`)).toHaveLength(1)
     expect(hasFilesTab()).toBe(false)
     expect(commandIds()).not.toContain(`group-tab-files`)
     expect(document.querySelector(`[role=tabpanel] [data-e2e=admin-group-members]`)).not.toBe(null)
@@ -197,10 +203,48 @@ describe(`one group's page in the admin app`, () => {
     expect(countTerms()).toContain(`Tags`)
   })
 
+  it(`retries the UTC chart and shows the peak, zero days and previous counts`, async () => {
+    let failed = true
+    const days = [`2026-10-01`, `2026-10-02`, `2026-10-03`]
+    await openGroup(new Set([`groups`]), {
+      calls: () =>
+        failed
+          ? { ok: false, status: 500, error: { status: 500, message: `failure` } }
+          : { ok: true, status: 200, data: { days, current: [0, 428, 0], previous: [3, 2, 1] } },
+    })
+    const card = document.querySelector(`[data-widget-status=error]`)!
+    expect(card?.textContent).toContain(`Daily token API calls (UTC)`)
+    failed = false
+    await act(() => card.querySelector(`button`)!.click())
+    await settle()
+    const ready = document.querySelector(`[data-widget-status=ready]`)!
+    expect(ready.textContent).toContain(`Peak on 2 Oct · 428`)
+    expect(ready.querySelector(`[aria-label*="428"]`)).not.toBeNull()
+    const rows = ready.querySelectorAll(`[data-chart-table] tbody tr`)
+    expect(
+      [...rows].map((row) =>
+        [...row.querySelectorAll(`td`)].map((cell) => cell.textContent).slice(-2)
+      ),
+    )
+      .toEqual([[`0`, `3`], [`428`, `2`], [`0`, `1`]])
+  })
+
+  it(`says when no token calls were made in the selected period`, async () => {
+    await openGroup(new Set([`groups`, `notes`]), {
+      calls: () => ({
+        ok: true,
+        status: 200,
+        data: { days: [`2026-10-01`], current: [0], previous: [7] },
+      }),
+    })
+    expect(document.querySelector(`[data-widget-status]`)?.textContent)
+      .toContain(`No token API calls in this period.`)
+  })
+
   it(`asks for every note widget and the files with the notes on, and counts notes, tags and files`, async () => {
     const { paths } = await openGroup(new Set([`groups`, `notes`, `attachments`, `files`]))
 
-    expect(widgetIds(paths)).toEqual(NOTE_WIDGET_IDS)
+    expect(widgetIds(paths)).toEqual(WIDGET_IDS)
     expect(asked(paths, `/files`)).toHaveLength(1)
     expect(noWidgetsCard()).toBe(null)
     expect(hasFilesTab()).toBe(true)
@@ -210,9 +254,9 @@ describe(`one group's page in the admin app`, () => {
   it(`asks for the files and shows the Files tab and count but no note widget or count with the notes off and a kind served`, async () => {
     const { paths } = await openGroup(new Set([`groups`, `attachments`, `files`]))
 
-    expect(widgetIds(paths)).toEqual([])
+    expect(widgetIds(paths)).toEqual([`api.calls`])
     expect(asked(paths, `/files`)).toHaveLength(1)
-    expect(noWidgetsCard()).not.toBe(null)
+    expect(noWidgetsCard()).toBe(null)
     expect(hasFilesTab()).toBe(true)
     expect(commandIds()).toContain(`group-tab-files`)
     expect(countTerms()).toEqual(expect.arrayContaining([`Tags`, `Files`]))
@@ -222,7 +266,7 @@ describe(`one group's page in the admin app`, () => {
   it(`asks for no files and shows no Files tab with files off, keeping the notes and their counts`, async () => {
     const { paths } = await openGroup(new Set([`groups`, `notes`, `attachments`]))
 
-    expect(widgetIds(paths)).toEqual(NOTE_WIDGET_IDS)
+    expect(widgetIds(paths)).toEqual(WIDGET_IDS)
     expect(asked(paths, `/files`)).toHaveLength(0)
     expect(hasFilesTab()).toBe(false)
     expect(document.querySelector(`[role=tabpanel] [data-e2e=admin-group-members]`)).not.toBe(null)
@@ -233,7 +277,7 @@ describe(`one group's page in the admin app`, () => {
     const { paths, modules } = await openGroup(null)
 
     expect(paths).toEqual([`/api/admin/groups/${GROUP_ID}`])
-    expect(document.querySelectorAll(`[data-widget-status=loading]`)).toHaveLength(3)
+    expect(document.querySelectorAll(`[data-widget-status=loading]`)).toHaveLength(4)
     expect(hasFilesTab()).toBe(true)
     expect(countTerms()).toEqual(expect.arrayContaining([`Notes`, `Tags`, `Files`]))
 
@@ -242,9 +286,9 @@ describe(`one group's page in the admin app`, () => {
     })
     await settle()
 
-    expect(widgetIds(paths)).toEqual(NOTE_WIDGET_IDS)
+    expect(widgetIds(paths)).toEqual(WIDGET_IDS)
     expect(asked(paths, `/files`)).toHaveLength(1)
-    expect(document.querySelectorAll(`[data-widget-status]`)).toHaveLength(3)
+    expect(document.querySelectorAll(`[data-widget-status]`)).toHaveLength(4)
   })
 
   it(`still asks for nothing of the notes once the list arrives without them`, async () => {
@@ -255,8 +299,9 @@ describe(`one group's page in the admin app`, () => {
     })
     await settle()
 
-    expect(paths).toEqual([`/api/admin/groups/${GROUP_ID}`])
-    expect(noWidgetsCard()).not.toBe(null)
+    expect(widgetIds(paths)).toEqual([`api.calls`])
+    expect(asked(paths, `/files`)).toHaveLength(0)
+    expect(noWidgetsCard()).toBe(null)
     expect(hasFilesTab()).toBe(false)
   })
 

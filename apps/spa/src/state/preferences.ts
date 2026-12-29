@@ -211,6 +211,7 @@ export function createPreferencesState(dependencies: PreferencesDependencies) {
    * only (the sign-up device), to show operators. The pull that follows the start reads the record.
    */
   function start(): void {
+    kept.value = dependencies.keptZone.read()
     void dependencies.command(`preferences.device`, dependencies.device()).catch(() => {})
   }
 
@@ -291,8 +292,8 @@ export function createPreferencesState(dependencies: PreferencesDependencies) {
     dependencies.keptZone.write(kept.value)
   }
 
-  /** Signing out: nothing of the person stays in memory or on the device but the theme. */
-  function reset(): void {
+  /** A support view leaves the device's zone choice alone. Ordinary sign-out removes it. */
+  function reset({ keepCache = false } = {}): void {
     person++
     store.reset()
     own.clear()
@@ -301,7 +302,7 @@ export function createPreferencesState(dependencies: PreferencesDependencies) {
     draftConflict.value = null
     announcement.value = ``
     kept.value = null
-    dependencies.keptZone.write(null)
+    if (!keepCache) dependencies.keptZone.write(null)
   }
 
   return {

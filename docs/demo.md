@@ -38,9 +38,9 @@ of its own, with its own database. The website's try links then go to that demo:
 `DEMO_ORIGIN` must be an `https://` origin with no path; anything else stops the website at
 start. Sign-in and sign-up links stay on the production app.
 
-`DEMO_SIGN_UP_URL`, set on the demo to the full address of the production sign-up page, ends a
-guest's banner there with a link, "Create your real account". Unset means no link. Anything but an
-http(s) address stops the API at start.
+`DEMO_SIGN_UP_URL` is the full address of the production sign-up page. When set, the demo shows
+"Create your real account" in the guest banner and sign-out dialog. The dialog explains that demo
+work does not transfer. Unset means no link. Anything but an http(s) address stops the API at start.
 
 The demo's banner also gives a guest one thing to try, "Try it: Open a sample note" (from
 `apps/spa/src/guest-task.ts`), once the group's notes are loaded. Opening a note hides that line in
@@ -56,6 +56,11 @@ that browser for good.
 | Sign-in and sign-up pages | `libs/ui/auth/auth-screen.tsx` (`DemoNotice`), `apps/spa/src/state/demo.ts` | One short sentence above the form: the demo is public and wiped every day, and other visitors can see your email address. The rest is folded under "More about the demo", so the form stays on a phone's first screen: every new account, guest or not, starts with sample data, and the admin panel is public, so other visitors can see your email address and IP address until the next wipe. These texts say "every day", because midnight Pacific time is daytime for many visitors. A guest's banner gives the wipe's time in the visitor's own time zone. The SPA reads `demo` from its `/config.json` (`SPA_DEMO` in `apps/spa/public-env.allow`, which compose sets from `DEMO_MODE`). |
 | Wipe | `apps/worker/demo/wipe.ts` | Empties every table except `KEPT_TABLES` (the migration history, the backup status, the blog's posts, their videos, images and where they were shared, the contact links, the newsletter's subscribers, unsubscribes, issue content and send log, and the queue of file deletions) in one transaction. It restores pending blog and newsletter jobs. It queues every attached file's object, every profile picture and every image but a post's, which the worker's nightly clean-up then deletes from the file store. Ids are not restarted, so nothing cached under an old id describes a new row. |
 | Nightly reset | `apps/worker/demo/reset.ts`, `run.ts`, started in `apps/worker/+main.ts` | Checks every minute. When the date in `America/Los_Angeles` changes, it wipes, seeds the population, gives the welcome post its video and Short (when files are on) and schedules the nightly cleanup again. After a deploy it seeds at once only when the day's `demo_seeds` row is missing, the public administrator (`demo-admin@example.com`) is missing or no longer an administrator, an operator account other than the public and the private administrator exists, or `DEMO_ADMIN_PASSWORD` is set and the private administrator is missing. A visitor cannot make it fail by taking a seeded address between the wipe and the seed: every way to claim an address (a password sign-up, a sign-in code, an address change, Google or GitHub) waits for a code mailed there, or for the provider to vouch for it, and `example.com` takes no mail. It refuses to wipe a database that has accounts and no fake person (`mayWipeForDemo`). A failed reset is tried again a minute later; a worker that restarts in between seeds again at once, because the reset writes a `demo_seeds` row for the day's seed as its last step and the check looks for it. |
+
+**Signing up during a reset.** From the wipe until the worker writes the final `demo_seeds` row,
+the API refuses new accounts, including guests, with HTTP 503. Try again in a minute. The check
+runs in the sign-up transaction, so a failed reset can retry without deleting a new visitor's
+account. The worker can still create the fake accounts.
 
 **A product without notes.** With `NOTES=false` ([Start a product](start-a-product.md#settings)),
 the population and the sample groups get no notes, tags or attachments: no group's notes, nobody's

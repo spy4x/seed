@@ -65,6 +65,25 @@ describe("the last sign-in of this browser", () => {
     expect(lastSignInHint(kept)).toBe(null)
   })
 
+  it(`never looks up a support sign-in or remembers an earlier session's late reply (#3429)`, async () => {
+    const { kept } = store()
+    kept.remember(`github`, `ada@example.com`)
+    let asked = 0
+    const list = () => {
+      asked++
+      return Promise.resolve({ ok: true, methods: [method(`google`, true, `bob@example.com`)] })
+    }
+    const support = { ...signedIn, viewAs: { operatorId: 7, operatorName: null } }
+    await rememberSignIn(support, list, kept)
+    expect(asked).toBe(0)
+    const controller = new AbortController()
+    const late = rememberSignIn({ ...signedIn, signal: controller.signal }, list, kept)
+    controller.abort()
+    await late
+    expect(asked).toBe(1)
+    expect(lastSignInHint(kept)).toEqual({ method: `github`, email: `a***@example.com` })
+  })
+
   it("keeps what it had when the methods cannot be read", async () => {
     const { kept } = store()
     kept.remember("github", "ada@example.com")

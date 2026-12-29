@@ -7,11 +7,21 @@ app](apps.md#deploy-the-admin-app)).
 
 ## The first operator
 
-1. On the server, in `PATH_ON_SERVER`, run the command in the worker container:
+1. On the server, replace `seller@example.com` with your address. From a source checkout
+   in `PATH_ON_SERVER`, run:
 
    ```sh
    deno task compose exec worker deno task operator:create seller@example.com
    ```
+
+   If you installed the published images, run this from the directory with `compose.yml` and `.env`:
+
+   ```sh
+   docker compose exec worker deno task operator:create seller@example.com
+   ```
+
+   Both commands run the task inside the worker, where it has the database settings and
+   the API's `AUTH_PEPPER`.
 
 2. Type the password twice. It is 8 to 50 characters, and nothing you type is shown.
 3. Sign in at `ADMIN_DOMAIN` with the address and that password.
@@ -97,8 +107,8 @@ the operator MCP server ([below](#connect-an-agent)).
 The routes, behind the operator's session: `GET /api/admin/operator-tokens` (the live tokens of
 every operator), `POST /api/admin/operator-tokens`
 (`{ name, role, access, expiresInDays, password }` → 201 `{ token, secret }`, or 403
-`ROLE_TOO_HIGH`), and `DELETE /api/admin/operator-tokens/:id`. In the admin app, the API tokens
-page's "More actions" menu opens "Operator tokens" (`/api-tokens/operator`): it lists the live
+`ROLE_TOO_HIGH`), and `DELETE /api/admin/operator-tokens/:id`. In the admin app, open "API tokens
+and apps", then "More actions" → "Operator tokens" (`/api-tokens/operator`). It lists the live
 tokens and revokes one after a confirmation, and its "New token" page (`/api-tokens/operator/new`)
 offers only the roles up to your own and shows the secret once.
 
