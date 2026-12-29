@@ -156,7 +156,9 @@ export function pageMiddleware(
     ctx.state.spaOrigin = config.apiOrigin
     ctx.state.demoAdminOrigin = config.demoAdminOrigin
     ctx.state.demoOrigin = config.demoOrigin
-    ctx.state.canTry = !!config.demoOrigin || config.guestMode !== false
+    ctx.state.inviteOnly = config.inviteOnly
+    // The API turns guest accounts off while sign-up is by invitation; a demo of its own stays.
+    ctx.state.canTry = !!config.demoOrigin || (config.guestMode !== false && !config.inviteOnly)
     ctx.state.api = createApi({
       apiUrl: config.apiUrl,
       request: ctx.req,
