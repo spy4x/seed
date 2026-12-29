@@ -137,7 +137,7 @@ export default {
   "BillingNoticeMail.trialWithCard":
     "終了後はサブスクリプションが始まり、カードに請求されます。止めるには、それまでにグループのページで解約してください。",
   "BillingNoticeMail.trialWithoutCard":
-    "プランを続けるには、それまでにグループのページでカードを登録してください。登録するとサブスクリプションが始まり、カードに請求されます。カードを登録しない場合、グループは無料プランに切り替わります。",
+    "プランを続けるには、それまでにグループのページでカードを登録してください。カードを登録した場合、無料トライアルの終了時にサブスクリプションが始まり、カードに請求されます。カードを登録しない場合、グループは無料プランに切り替わります。",
   "BillingNoticeMail.paymentSubject": "{plan}プランのお支払いに失敗しました",
   "BillingNoticeMail.paymentWhat": "「{group}」の{plan}プランのお支払いに失敗しました。",
   "BillingNoticeMail.paymentKept":
