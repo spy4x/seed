@@ -483,6 +483,7 @@ describe("the person's tabs", () => {
     await mount(panel(NO_CONFIRM))
     const count = find(`[data-e2e="admin-person-api-tokens-count"]`)
     expect(count.textContent).toBe("2 tokens and apps")
+    expect(count.getAttribute("tabindex")).toBe("-1")
     expect(document.activeElement === count).toBe(true)
   })
 
@@ -506,6 +507,7 @@ describe("the person's tabs", () => {
     await mount(panel(NO_CONFIRM))
     const count = find(`[data-e2e="admin-person-devices-count"]`)
     expect(count.textContent).toBe("1 device")
+    expect(count.getAttribute("tabindex")).toBe("-1")
     expect(document.activeElement === count).toBe(true)
   })
 
