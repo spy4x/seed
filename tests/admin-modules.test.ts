@@ -1,7 +1,8 @@
+/// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { siteEnglishText } from "@ui/newsletter/site-text.ts"
-import { ADMIN_MODULES } from "../admin/src/modules/registry.ts"
-import { ADMIN_TOUR_MODULES } from "./admin-modules.ts"
+import { ADMIN_MODULES } from "../apps/admin/src/modules/registry.ts"
+import { ADMIN_TOUR_MODULES } from "../apps/mpa/admin-modules.ts"
 
 Deno.test("the site shows a card for every admin module, in the rail's order, with its icon", () => {
   expect(ADMIN_TOUR_MODULES.map(({ id, Icon }) => ({ id, Icon }))).toEqual(
