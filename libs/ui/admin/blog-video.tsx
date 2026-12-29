@@ -103,7 +103,8 @@ export interface AdminBlogVideoScreenProps {
   pending: AdminBlogVideoAction | null
   /** The server's reason for each asset's last refused upload. */
   assetErrors: Partial<Record<PostVideoAsset, string>>
-  onUpload: (asset: PostVideoAsset, file: File) => void
+  /** Omit when Files is off to hide uploads and thumbnail candidates. */
+  onUpload?: (asset: PostVideoAsset, file: File) => void
   onChoose: (name: PostVideoThumbnailCandidate) => void
   /** Why the last confirmed withdraw was refused, shown in its dialog. */
   withdrawError: string | null

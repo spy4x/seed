@@ -40,6 +40,10 @@ export default {
   "BlogComment.loading": "Loading the post…",
   "BlogComment.loadFailed": "We couldn't load the post. Check your connection and try again.",
   "BlogComment.retry": "Try again",
+  "BlogComment.limited": "Too many requests. Wait a moment and try again.",
+  "BlogComment.blog": "Go to the blog",
+  "BlogComment.copyDraft":
+    "Copy your comment before leaving this page. Then add a sign-in method to your account.",
   "BlogComment.gone": "This post is not there any more.",
   "BlogComment.field": "Your comment",
   "BlogComment.hint": "A person reads each comment before it appears.",

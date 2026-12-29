@@ -48,6 +48,10 @@ export default {
   "BlogComment.loadFailed":
     "No se pudo cargar la entrada. Revisa tu conexión y vuelve a intentarlo.",
   "BlogComment.retry": "Reintentar",
+  "BlogComment.limited": "Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.",
+  "BlogComment.blog": "Ir al blog",
+  "BlogComment.copyDraft":
+    "Copia tu comentario antes de salir de esta página. Luego añade un método de inicio de sesión a tu cuenta.",
   "BlogComment.gone": "Esta entrada ya no está disponible.",
   "BlogComment.field": "Tu comentario",
   "BlogComment.hint": "Una persona lee cada comentario antes de que aparezca.",

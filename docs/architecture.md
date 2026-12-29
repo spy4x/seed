@@ -52,6 +52,8 @@ Rewriting rows must be idempotent. Rolling back code never restores dropped data
 To target older code, restore the application and its migration files on a branch that retains
 the current deploy and migration tools. Review compatibility with the live schema before using
 `--allow-missing-migrations` for one deploy. Edited and renamed migrations still fail.
+Pending files need a new backup first. `--allow-no-backup` skips it for one deploy, when backups
+are made outside the bundled service.
 See `docs/deploy-updates.md`, “Roll back”.
 
 ## The libraries

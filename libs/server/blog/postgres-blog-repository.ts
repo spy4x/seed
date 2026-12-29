@@ -369,9 +369,10 @@ export class PostgresBlogRepository {
       const current = await lock(tx, id, version)
       const fields: BlogPostFields = {
         ...edit,
-        // A post file's cover (`cover_file`) needs its description, which the admin app never
-        // edits: the parser drops the description of a post with no cover address.
-        coverAlt: edit.coverAlt ?? (current.coverFile === null ? null : current.coverAlt),
+        // A file cover still needs its previous description when the editor leaves it blank.
+        coverAlt: current.coverFile === null
+          ? (edit.coverUrl === null ? null : edit.coverAlt)
+          : edit.coverAlt ?? current.coverAlt,
         language: edit.language ?? current.language,
         translationOf: edit.translationOf === undefined
           ? current.translationOf
