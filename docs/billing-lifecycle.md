@@ -49,9 +49,11 @@ The webhook keeps these rules:
 - A new subscription replaces the held one when it pays (trialing or active) and the held one does
   not, or when the held one is cancelled. One that does not pay never replaces a live one.
   When a group or person replaces a cancelled subscription, the webhook records its Stripe id in
-  `billing_replaced_subscriptions`. A late payment event for that id queues no refund. An earlier
-  payment time alone cannot rule out a second checkout. The history starts at deployment because
-  previous replacements left no subscription id in `billing_events`.
+  `billing_replaced_subscriptions`. The duplicate check queues no refund for a late payment event
+  on that id. The separate checks for a former owner's checkout, a deleted group and a plan bought
+  outright do not read this history. An earlier payment time alone cannot rule out a second
+  checkout. The history starts at deployment because previous replacements left no subscription id
+  in `billing_events`.
 - A new subscription that pays while the held one pays too is a duplicate, such as two checkouts
   paid side by side. The group keeps the held subscription and its Stripe customer. The duplicate
   is recorded in `billing_duplicate_subscriptions`, and the worker's job

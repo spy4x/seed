@@ -483,7 +483,7 @@ export class Realtime {
     return sockets
   }
 
-  /** Closes every socket and stops the registry's timers. */
+  /** Closes every socket, cancels pending inbox hints and stops the registry's timers. */
   shutdown(): void {
     if (this.#inboxTimer) this.#clock.clearInterval(this.#inboxTimer)
     this.#pendingInboxes.clear()
