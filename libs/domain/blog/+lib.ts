@@ -517,12 +517,7 @@ export function isHttpsUrl(url: string): boolean {
     parsed.password === ``
 }
 
-/**
- * Trims and checks a post's fields. Throws {@link BlogError} with the field it is about: a
- * missing title or description, a slug that is no slug, more than {@link BLOG_TLDR_MAX} key
- * points, a cover or author link that is not `https:`, a cover with no description, a related
- * feature that is no slug, a text past its column, or a NUL or broken character anywhere.
- */
+/** Trims and validates a new post. Throws {@link BlogError} naming the first invalid field. */
 export function parseBlogPostFields(
   input: Pick<BlogPostCreateRequest, Exclude<keyof BlogPostCreateRequest, `id`>>,
 ): BlogPostFields {
@@ -692,10 +687,7 @@ function parseFields(input: Parameters<typeof parseBlogPostFields>[0]): BlogPost
   return fields
 }
 
-/**
- * A save's fields: {@link BlogPostFields} with `language` and `translationOf` only when the request
- * named them, so a save that leaves them out keeps the post's language and its link.
- */
+/** A save keeps the post's language and translation link when the request omits them. */
 export type BlogPostEdit =
   & Omit<BlogPostFields, `language` | `translationOf`>
   & Partial<Pick<BlogPostFields, `language` | `translationOf`>>
