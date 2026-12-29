@@ -109,8 +109,12 @@ dialog asks next. It says how many changes are unsent, and that signing out now 
 
 Offline, "Send, then sign out" waits and says so. It signs out once the queue is empty.
 
-Right after start, the check waits up to 3 seconds for the layer to read the queue
-(`QUEUE_READ_DEADLINE_MS`). A device that cannot read its queue in time signs out.
+The check includes every registered writable collection. Right after start, it waits up to
+3 seconds for the layer to read the queue (`QUEUE_READ_DEADLINE_MS`), then checks the device.
+With no layer, a browser that cannot list its databases in time signs out. If a known queue
+cannot be read, the dialog shows one unresolved change until the queue can be read again.
+With local data off, Send drops writes the server refuses, as at startup. A warning stays on
+the sign-in page with the number of lost changes and no private titles.
 
 The two-factor step's sign-out and "sign out other devices" never ask. Neither does a sign-out by
 the server: nobody chose it, and the queue stays for the person's next sign-in.
