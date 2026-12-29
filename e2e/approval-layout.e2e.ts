@@ -47,6 +47,11 @@ const PAGES = [
   { kind: "claude-ai", url: approval(CLAUDE_AI), hook: "approval-approve" },
   { kind: "this-computer", url: approval(CLAUDE_CODE), hook: "approval-approve" },
   { kind: "dead-end", url: approval(), hook: "approval-unknown" },
+  {
+    kind: "untrusted",
+    url: approval("https://other.example.org/client.json"),
+    hook: "approval-untrusted",
+  },
 ]
 
 /** Runs `check` for a person with two groups, one with a long name, in a browser of their own. */
