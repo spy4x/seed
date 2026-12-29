@@ -211,6 +211,7 @@ export function createPreferencesState(dependencies: PreferencesDependencies) {
    * only (the sign-up device), to show operators. The pull that follows the start reads the record.
    */
   function start(): void {
+    kept.value = dependencies.keptZone.read()
     void dependencies.command(`preferences.device`, dependencies.device()).catch(() => {})
   }
 
