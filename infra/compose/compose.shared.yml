@@ -761,6 +761,11 @@ services:
       - ENABLE_ORGANIZATION_CREATION=false
       # Uptime checks are Gatus' job.
       - GLITCHTIP_ENABLE_UPTIME=false
+      # Alert mail. GlitchTip turns mail on when EMAIL_URL is merely present, even empty, so
+      # EMAIL_ENABLED says off (empty) unless EMAIL_URL is set.
+      - EMAIL_URL=${EMAIL_URL:-}
+      - EMAIL_ENABLED=${EMAIL_URL:+true}
+      - DEFAULT_FROM_EMAIL=${SMTP_FROM:-webmaster@localhost}
     depends_on:
       errors-db:
         condition: service_completed_successfully
