@@ -72,8 +72,7 @@ const browserWorkflow = () => workflow(BROWSER)
 
 /**
  * The steps the three test workflows here run for `event` on `main` when `changed` files changed,
- * as one list. A workflow whose own `when` does not hold for the event is not created and runs
- * nothing.
+ * as one list. A workflow whose own `when` does not hold for the event runs nothing.
  */
 async function ranInCi(event: string, changed: string[] = []): Promise<string[]> {
   const ran: string[] = []
