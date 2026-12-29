@@ -122,7 +122,54 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
       }
       if (!db.stdout.split("\n").includes(`${env.PROJECT}-db`)) return 0
     }
-    return await host.run(plan.engine, plan.command)
+    let check
+    try {
+      check = await host.ask(plan.engine, plan.command, ASK_TIMEOUT_MS)
+    } catch (error) {
+      host.error(`Could not check migrations. Deployment stopped. ${error}`)
+      return 1
+    }
+    if (check.stdout) host.log(check.stdout.trimEnd())
+    if (check.stderr) host.error(check.stderr.trimEnd())
+    // The runner can still fail while releasing the migration lock after printing its count.
+    if (check.code !== 0) return check.code
+    const markers = check.stdout.split(/\r?\n/).filter((line) =>
+      line.includes("MIGRATION_PENDING_COUNT")
+    )
+    const count = Number(/^MIGRATION_PENDING_COUNT=(0|[1-9]\d*)$/.exec(markers[0])?.[1])
+    if (markers.length !== 1 || !Number.isSafeInteger(count)) {
+      host.error(
+        "Expected one valid MIGRATION_PENDING_COUNT from the migration check. Deployment stopped.",
+      )
+      return 1
+    }
+    if (count === 0) return 0
+
+    const profiles = (env.COMPOSE_PROFILES ?? "").split(",").map((profile) => profile.trim())
+    if (!profiles.includes("backup") && !profiles.includes("*")) {
+      const approved = args.includes("--allow-no-backup")
+      host.error(
+        "Backups are off. There will be no new backup before applying pending migrations. " +
+          (approved
+            ? "Continuing with --allow-no-backup."
+            : "Deployment stopped. Enable backups or pass --allow-no-backup to check-migrations."),
+      )
+      return approved ? 0 : 1
+    }
+    if (!env.DB_NAME) {
+      host.error("Set DB_NAME before backing up the database. Deployment stopped.")
+      return 1
+    }
+    // Exec keeps the live network, file store and VAPID mount. The staged database name can
+    // differ from the running container's default. A backup can outlast the read-only deadline.
+    return await host.run(plan.engine, [
+      "exec",
+      "-e",
+      `PGDATABASE=${env.DB_NAME}`,
+      `${env.PROJECT}-backup`,
+      "backup",
+      "once",
+    ])
   }
   /**
    * What a read-only command printed, or `undefined` when it failed, timed out or could not run;
