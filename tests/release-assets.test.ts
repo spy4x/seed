@@ -59,9 +59,7 @@ const status = (name: string, state: string, seconds = 60) => ({
 
 /** Run the wait. Each poll gets the next answer, and the last one repeats. */
 async function poll(answers: (object[] | string)[], env?: Record<string, string>) {
-  const bodies = answers.map((answer) =>
-    typeof answer === `string` ? answer : `echo '${JSON.stringify(answer)}'`
-  )
+  const bodies = answers.map((answer) => typeof answer === `string` ? answer : printed(answer))
   // Each poll is a subshell, so the turn comes from the clock the fake sleep moves.
   const cases = bodies.map((body, turn) => `${turn === bodies.length - 1 ? `*` : turn}) ${body} ;;`)
   const { calls, ...result } = await run(
@@ -71,9 +69,19 @@ async function poll(answers: (object[] | string)[], env?: Record<string, string>
   )
   const polls = calls.filter((call) => call.startsWith(`gh `))
   for (const call of polls) {
-    expect(call).toBe(`gh api repos/example/app/commits/abc123/statuses?per_page=100`)
+    expect(call).toBe(
+      `gh api repos/example/app/commits/abc123/statuses?per_page=100 ` +
+        `--jq .[] | "\\(.created_at) \\(.state) \\(.context)"`,
+    )
   }
   return { ...result, polls: polls.length }
+}
+
+/** The command that prints what the wait's `--jq` filter makes of a list of statuses. */
+function printed(statuses: object[]) {
+  const lines = (statuses as ReturnType<typeof status>[])
+    .map(({ created_at, state, context }) => `${created_at} ${state} ${context}\n`)
+  return `printf %s '${lines.join(``)}'`
 }
 
 const DONE = [status(`release`, `success`, 90), status(`release`, `pending`)]
@@ -106,7 +114,17 @@ for (const name of [`ci`, `ci-browser`, `release`]) {
 
 Deno.test(`the wait ignores the failure of a workflow the release does not need`, async () => {
   const other = { ...status(`ci`, `failure`), context: `ci/woodpecker/push/ci` }
-  expect((await poll([[other, status(`ci-image`, `error`), ...DONE]])).success).toBe(true)
+  const spaced = { ...status(`ci`, `failure`), context: `ci/woodpecker/tag/ci of another tool` }
+  expect((await poll([[other, spaced, status(`ci-image`, `error`), ...DONE]])).success).toBe(true)
+})
+
+Deno.test(`a failure of ci wins over a published release, in either list order`, async () => {
+  const both = [status(`ci`, `failure`), status(`release`, `success`)]
+  for (const answer of [both, both.toReversed()]) {
+    const { success, output, polls } = await poll([answer])
+    expect({ success, polls }).toEqual({ success: false, polls: 1 })
+    expect(output).toContain(`::error::Woodpecker's tag workflow ci failed.`)
+  }
 })
 
 for (const [form, pushedAt] of [[`a Unix number`, PUSHED_AT], [`an ISO string`, at(0)]]) {
@@ -141,8 +159,9 @@ Deno.test(`the wait fails after three hours of polls a minute apart, before the 
 })
 
 Deno.test(`an API read that fails or returns no list is tried again at the next poll`, async () => {
-  const failed = `echo '${JSON.stringify(DONE)}'; return 1`
-  const answers = [failed, `echo '{"message":"Server Error"}'`, `echo '<html>'`, DONE]
+  // gh exits 1 when its filter does not fit the answer, such as an object in place of the list.
+  const failed = `${printed(DONE)}; return 1`
+  const answers = [failed, `echo '{"message":"Server Error"}'; return 1`, `echo '<html>'`, DONE]
   expect(await poll(answers)).toEqual({ success: true, output: ``, polls: 4 })
 })
 

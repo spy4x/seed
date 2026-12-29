@@ -33,23 +33,31 @@ jobs:
         run: |
           set -euo pipefail
           # A status belongs to the commit, so an earlier tag on it left statuses of the same names.
-          if ! since=$(jq -nr 'env.PUSHED_AT |
-            if test("^[0-9]{10}$") then tonumber else fromdateiso8601 end'); then
+          # No jq: the CI image that tests this script has none.
+          since=$PUSHED_AT
+          if [[ $since =~ ^[0-9]{10}$ ]]; then since=$(date -u -d "@$since" +%FT%TZ); fi
+          if ! [[ $since =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
             echo "::error::Cannot read the time of the tag's push: '$PUSHED_AT'."
             exit 1
           fi
           while true; do
-            # GitHub lists the newest status first, and unique_by keeps the first of each context.
-            verdict=$(gh api "repos/$REPO/commits/$SHA/statuses?per_page=100" |
-              jq -r --argjson since "$since" '
-                map(select((.created_at | fromdateiso8601) >= $since)
-                  | .context |= ltrimstr("ci/woodpecker/tag/")
-                  | select(.context | IN("ci", "ci-browser", "release")))
-                | unique_by(.context)
-                | map(select(.state | IN("pending", "success") | not))[0] as $failed
-                | if $failed then "failed \($failed.context)"
-                  elif any(.context == "release" and .state == "success") then "published"
-                  else "waiting" end') || verdict="waiting"
+            verdict=waiting seen=" "
+            # A failed read counts as no answer, so the next poll tries again.
+            if statuses=$(gh api "repos/$REPO/commits/$SHA/statuses?per_page=100" \
+              --jq '.[] | "\(.created_at) \(.state) \(.context)"'); then
+              # GitHub lists the newest status first, so only the first of each context counts. A
+              # status belongs to the commit, so an earlier tag on it left statuses of the same names.
+              while read -r created state context; do
+                context=${context#ci/woodpecker/tag/}
+                [[ $context =~ ^(ci|ci-browser|release)$ && $seen != *" $context "* && ! $created < $since ]] || continue
+                seen+="$context "
+                case "$context $state" in
+                  "release success") [ "$verdict" != waiting ] || verdict=published ;;
+                  *" success" | *" pending") ;;
+                  *) verdict="failed $context" ;;
+                esac
+              done <<< "$statuses"
+            fi
             case "$verdict" in
               published) exit 0 ;;
               failed*)
