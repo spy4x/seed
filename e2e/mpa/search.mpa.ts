@@ -1,5 +1,14 @@
 import { expect, type Page, test } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
+import en from "../../i18n/site/en.ts"
+import ru from "../../i18n/site/ru.ts"
+import es from "../../i18n/site/es.ts"
+import de from "../../i18n/site/de.ts"
+import ptBr from "../../i18n/site/pt-BR.ts"
+import ar from "../../i18n/site/ar.ts"
+import fr from "../../i18n/site/fr.ts"
+import ja from "../../i18n/site/ja.ts"
+import zhCn from "../../i18n/site/zh-CN.ts"
 
 /** The header's search trigger: a link to `/search` before hydration, a button after. */
 const TRIGGER = `[data-e2e=site-search-open]`
@@ -82,7 +91,8 @@ test.describe(`the header's search trigger`, () => {
     await expect(page.locator(`${TRIGGER} kbd`).first()).toBeVisible()
   })
 
-  for (const language of [`en`, `ru`, `es`, `de`, `pt-BR`, `ar`, `fr`, `ja`, `zh-CN`]) {
+  const catalogs = { en, ru, es, de, "pt-BR": ptBr, ar, fr, ja, "zh-CN": zhCn }
+  for (const [language, catalog] of Object.entries(catalogs)) {
     const prefix = language === `en` ? `` : `/${language}`
 
     test(`keeps every header item on one line at 1024, 1280 and 1440 px in ${language}`, async ({ page }) => {
@@ -91,6 +101,15 @@ test.describe(`the header's search trigger`, () => {
           const where = `${path} at ${width} px`
           await page.setViewportSize({ width, height: 800 })
           await ready(page, path)
+          // A site with posts, as the deployed one is, also links the blog; this stack has none.
+          await page.evaluate((label) => {
+            const nav = document.querySelector(`header:has([data-e2e=site-brand]) nav`)!
+            if (nav.querySelector(`a[href$="/blog"]`)) return
+            const docs = nav.querySelector(`a[href$="/docs"]`)!
+            const blog = docs.cloneNode() as HTMLAnchorElement
+            blog.textContent = label
+            docs.after(blog)
+          }, catalog[`SiteNav.blog`])
           const sizes = await page.evaluate(measureHeader)
           expect(sizes.links.length, where).toBeGreaterThan(3)
           expect(sizes.links.filter(({ lines }) => lines !== 1), where).toEqual([])
