@@ -540,6 +540,7 @@ LAUNCH=""
 cat >"$COPY_DIR/playwright.config.ts" <<CONFIG
 import { defineConfig, devices } from "@playwright/test"
 import { playwrightBaseConfig } from "@jsr/spy4x__preact-system/playwright"
+import "./fixtures/trace-streams.ts"
 
 export default defineConfig({
   ...playwrightBaseConfig({

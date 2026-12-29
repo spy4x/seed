@@ -9,6 +9,7 @@
 import { expect } from "@std/expect"
 import { walk } from "@std/fs"
 import { fromFileUrl, relative } from "@std/path"
+import { getDefaultHighWaterMark, setDefaultHighWaterMark } from "node:stream"
 import { playwrightBaseConfig } from "@jsr/spy4x__preact-system/playwright"
 import { SKIPPED_PATHS } from "../infra/scripts/skipped-paths.ts"
 
@@ -69,6 +70,36 @@ Deno.test("the configuration e2e-local.sh writes records no trace in CI and keep
     writtenTrace(body, undefined),
     `A local run keeps the trace of a failed test; leave trace at "retain-on-failure" without CI in the configuration that infra/scripts/e2e-local.sh writes.`,
   ).toBe("retain-on-failure")
+})
+
+Deno.test("browser workers can buffer a large trace entry during the archive merge (#3308)", async () => {
+  const defaults = getDefaultHighWaterMark(false)
+  const worker = Deno.env.get(`TEST_WORKER_INDEX`)
+  try {
+    // e2e-local.sh copies e2e/fixtures next to its generated configuration.
+    const configs = new Map([[`e2e/local`, await writtenConfig()]])
+    for (const path of Object.keys(await loadConfigs())) {
+      configs.set(path, await Deno.readTextFile(ROOT + path))
+    }
+    for (const [path, config] of configs) {
+      const setup = config.match(/^import "([^"]*trace-streams\.ts)"/m)?.[1]
+      expect(setup, `Load the trace stream settings in ${path}`).toBeDefined()
+      const url = new URL(setup!, new URL(`../${path}`, import.meta.url))
+      // Reload the shared setup as both the runner and a worker, as separate processes would.
+      setDefaultHighWaterMark(false, defaults)
+      Deno.env.delete(`TEST_WORKER_INDEX`)
+      await import(`${url}?runner=${path}`)
+      expect(getDefaultHighWaterMark(false), path).toBe(defaults)
+      Deno.env.set(`TEST_WORKER_INDEX`, `0`)
+      await import(`${url}?worker=${path}`)
+      // The network entry of a recorded two-session test expands to 5,023,817 bytes.
+      expect(getDefaultHighWaterMark(false), path).toBeGreaterThan(5_023_817)
+    }
+  } finally {
+    setDefaultHighWaterMark(false, defaults)
+    if (worker === undefined) Deno.env.delete(`TEST_WORKER_INDEX`)
+    else Deno.env.set(`TEST_WORKER_INDEX`, worker)
+  }
 })
 
 Deno.test("the configuration e2e-local.sh writes sets retries to 0", async () => {
