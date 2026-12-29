@@ -15,9 +15,9 @@ import type { AuthRouteDependencies } from "./auth.ts"
 import { accountDeleteSchema, UserMFAStatus } from "@domain/identity"
 import { checkUnderFailureCount, PROVIDER_PROOF_REQUIRED } from "./auth-answers.ts"
 
-/** The answer when groups stop the account from being deleted. */
+/** The answer when groups or plans stop the account from being deleted. */
 export const ACCOUNT_DELETE_BLOCKED =
-  "You own groups other people still use or pay for. Deal with them first."
+  "A shared group or a subscription plan prevents account deletion."
 
 /** The answer when the account has two-factor on and the request carries no code. */
 export const ACCOUNT_DELETE_CODE_REQUIRED = "Enter the code from your authenticator app"

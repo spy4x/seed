@@ -47,6 +47,10 @@ A plan's `subject` says who pays for it, and so whom it lifts:
   page does not list it, and a group whose subscription or gift names it is on Free. A plan a person
   pays for is never per member: a test fails for any plan in `PLANS` that is both.
 
+A personal plan blocks both the request to delete an account and permanent deletion after the
+waiting period. Cancel the plan first. If it runs until the end of the period, the API shows the
+end date when known. Deletion can proceed once the provider reports the plan as cancelled.
+
 Do not sell a plan a person pays for yet. The API takes the payment and stores the plan, but these
 parts are missing:
 
@@ -56,8 +60,6 @@ parts are missing:
   [jobs](https://github.com/spy4x/seed/issues/3086)
   and [billing view](https://github.com/spy4x/seed/issues/3087) still need wiring.
 - No screen offers it or shows it ([#2247](https://github.com/spy4x/seed/issues/2247)).
-- Deleting an account does not stop for a live personal plan, so Stripe goes on charging
-  ([#2790](https://github.com/spy4x/seed/issues/2790)).
 - The person gets no mail about their trial, a failed payment or a cancellation
   ([#3117](https://github.com/spy4x/seed/issues/3117)).
 
