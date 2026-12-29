@@ -814,7 +814,7 @@ export default {
   "AdminTour.groups": "المجموعات",
   "AdminTour.groupsText": "الأعضاء والدعوات والملفات. احذف ملفًا أو غيّر المالك.",
   "AdminTour.billing": "الفوترة",
-  "AdminTour.billingText": "من يدفع وكم تربح. استرد المبلغ أو امنح وقتًا مجانيًا أو ألغِ.",
+  "AdminTour.billingText": "من يدفع وكم تربح. رُدّ المبلغ أو امنح وقتًا مجانيًا أو ألغِ.",
   "AdminTour.newsletter": "النشرة البريدية",
   "AdminTour.newsletterText": "من اشترك وما الذي أُرسل. صدّر القائمة بصيغة CSV.",
   "AdminTour.blog": "المدونة",
