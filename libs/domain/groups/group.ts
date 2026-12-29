@@ -15,6 +15,12 @@ import type { FieldErrors } from "@spy4x/validation"
 export const GROUP_AGGREGATE = "group"
 
 /**
+ * The `groupId` of the `change.hint` that names no group: group news may have been missed, so the
+ * client reads its groups again.
+ */
+export const GROUPS_RECOVERY_ID = "groups:recovery"
+
+/**
  * How long a deleted group can be restored. After this many days the worker removes the group and
  * its data for good, and the group is gone for its owner too.
  */

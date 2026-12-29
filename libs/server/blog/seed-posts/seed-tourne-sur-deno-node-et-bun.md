@@ -79,13 +79,9 @@ que par son conteneur et son utilisateur non root.
 
 ## J'ai déjà un produit sur Seed. Que dois-je faire ?
 
-Récupérez le changement comme d'habitude, selon [le guide des produits](/fr/docs/products) :
+Récupérez le changement comme d'habitude, selon
+[le guide des produits](/fr/docs/products#manual-sync) :
 récupérez Seed, appliquez le patch et notez le commit.
-
-```sh
-git fetch https://github.com/spy4x/seed main
-git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
-```
 
 Lancez ensuite `deno task check` avant d'ouvrir la pull request. J'ai essayé cette synchronisation
 sur une copie de Seed datant de juste avant le changement de runtime, et le patch est passé sans

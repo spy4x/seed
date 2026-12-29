@@ -139,6 +139,68 @@ it("a second confirm while the action is on its way sends nothing more", async (
   ])
 })
 
+it("turns two-factor off, toasts and shows the person without it or any session", async () => {
+  let enrolled = true
+  const { request, calls } = fakeRequest((path, init) => {
+    if (init?.method === "POST") {
+      enrolled = false
+      return undefined
+    }
+    return path.endsWith(`/users/42`)
+      ? Promise.resolve(
+        ok({ user: grace, twoFactorOn: enrolled, sessions: enrolled ? [{ id: 9 }] : [] }),
+      )
+      : undefined
+  })
+  const { state, toasts } = await withDialog(request)
+  state.openDialog("reset-totp")
+  await state.act()
+  expect(calls).toEqual([
+    `GET /api/admin/users/42`,
+    `POST /api/admin/users/42/totp/reset`,
+    `GET /api/admin/users/42`,
+  ])
+  expect(state.dialog.value).toEqual({ action: null, sessionId: null, error: null, pending: false })
+  expect(toasts.list.value.map((toast) => toast.body)).toEqual([
+    "Two-factor is off for Grace Hopper. They're signed out everywhere.",
+  ])
+  expect(state.person.value.detail?.twoFactorOn).toBe(false)
+  expect(state.person.value.detail?.sessions).toEqual([])
+})
+
+it("keeps the dialog with the message when two-factor was already off", async () => {
+  const message = "This user has no confirmed authenticator"
+  const { request } = fakeRequest((_path, init) =>
+    init?.method === "POST" ? Promise.resolve(fail(409, message)) : undefined
+  )
+  const { state, toasts } = await withDialog(request)
+  state.openDialog("reset-totp")
+  await state.act()
+  expect(state.dialog.value).toEqual({
+    action: "reset-totp",
+    sessionId: null,
+    error: message,
+    pending: false,
+  })
+  expect(toasts.list.value).toEqual([])
+})
+
+it("sends one two-factor reset however often it is confirmed while on its way", async () => {
+  const answers: ((value: AdminApiResult<unknown>) => void)[] = []
+  const { request, calls } = fakeRequest((_path, init) =>
+    init?.method === "POST" ? new Promise((resolve) => answers.push(resolve)) : undefined
+  )
+  const { state } = await withDialog(request)
+  state.openDialog("reset-totp")
+  const both = [state.act(), state.act()]
+  // Every request that was sent is answered, so a second one fails the count and hangs nothing.
+  for (const answer of answers) answer(ok({ user: grace }))
+  await Promise.all(both)
+  expect(calls.filter((call) => call.startsWith("POST"))).toEqual([
+    `POST /api/admin/users/42/totp/reset`,
+  ])
+})
+
 it("ends the one session the dialog was opened for, and toasts it", async () => {
   const { request, calls } = fakeRequest()
   const { state, toasts } = await withDialog(request)
