@@ -196,23 +196,12 @@ Deno.test(`telegram: the outbox processor sends a queued notification through th
 
     const telegram = fakeTelegram()
     await notify()
-    await createOutboxProcessor(
-      sql,
-      mail,
-      null,
-      null,
-      0,
-      true,
-      null,
-      undefined,
-      null,
-      telegram.client,
-    ).drainOnce()
+    await createOutboxProcessor({ sql, mail, telegram: telegram.client }).drainOnce()
     expect(telegram.sent()).toEqual([`You're now a viewer in “Team”.`])
     expect(await sql`SELECT 1 FROM telegram_messages`).toHaveLength(0)
 
     await notify()
-    await createOutboxProcessor(sql, mail).drainOnce()
+    await createOutboxProcessor({ sql, mail }).drainOnce()
     expect(telegram.sent()).toHaveLength(1)
     expect(await sql`SELECT 1 FROM telegram_messages`).toHaveLength(0)
   })

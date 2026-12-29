@@ -392,11 +392,14 @@ Deno.test("retention: the worker's nightly cleanup job deletes events past a yea
       UPDATE audit_events SET created_at = now() - interval '400 days'
       WHERE group_id = ${groupId} AND event_kind = 'group.created'
     `
-    const processor = createOutboxProcessor(sql, {
-      store: {} as never,
-      sender: { send: () => Promise.reject(new Error("no mail in this test")) },
-      brand: { webAppUrl: "http://app.localhost" },
-      log: () => {},
+    const processor = createOutboxProcessor({
+      sql,
+      mail: {
+        store: {} as never,
+        sender: { send: () => Promise.reject(new Error("no mail in this test")) },
+        brand: { webAppUrl: "http://app.localhost" },
+        log: () => {},
+      },
     })
 
     // Started two days ago: its first 03:00 UTC run is due, and the next one it writes differs.

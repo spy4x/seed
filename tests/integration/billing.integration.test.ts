@@ -1661,19 +1661,16 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
           WHERE aggregate_type = ${JOB_AGGREGATE}
         `
         const sender = recordingSender()
-        const processor = createOutboxProcessor(
+        const processor = createOutboxProcessor({
           sql,
-          {
+          mail: {
             store: createPostgresAuthStore(sql),
             sender,
             brand: { webAppUrl: "http://app.localhost" },
             log: () => {},
           },
-          null,
-          null,
-          0,
-          false,
-        )
+          trialRequiresCard: false,
+        })
 
         expect((await processor.drainOnce()).failed).toBe(0)
 
@@ -1703,18 +1700,16 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
           UPDATE outbox_events SET available_at = now() WHERE aggregate_type = ${JOB_AGGREGATE}
         `
         const sender = recordingSender()
-        const processor = createOutboxProcessor(
+        const processor = createOutboxProcessor({
           sql,
-          {
+          mail: {
             store: createPostgresAuthStore(sql),
             sender,
             brand: { webAppUrl: "http://app.localhost" },
             log: () => {},
           },
-          null,
-          null,
-          7,
-        )
+          graceDays: 7,
+        })
 
         expect((await processor.drainOnce()).failed).toBe(0)
 

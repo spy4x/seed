@@ -18,24 +18,18 @@ export function capturingLogger() {
  */
 export function loggingProcessor(
   sql: postgres.Sql,
-  mail: Parameters<typeof createOutboxProcessor>[1],
+  mail: Parameters<typeof createOutboxProcessor>[0]["mail"],
   log: ReturnType<typeof capturingLogger>["log"],
   jobs: readonly JobDefinition[] = JOBS,
   setup: { subscribers?: SubscribersSetup; graceDays?: number; provider?: BillingProvider } = {},
 ) {
-  return createOutboxProcessor(
+  return createOutboxProcessor({
     sql,
     mail,
-    setup.provider ?? null,
-    setup.subscribers ?? null,
-    setup.graceDays ?? 0,
-    true,
-    null,
+    provider: setup.provider ?? null,
+    subscribers: setup.subscribers ?? null,
+    graceDays: setup.graceDays ?? 0,
     jobs,
-    ...[undefined, undefined, undefined, undefined, undefined] as const,
-    ...[undefined, undefined, undefined, undefined, undefined] as const,
-    null,
-    undefined,
     log,
-  )
+  })
 }
