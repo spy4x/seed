@@ -32,8 +32,8 @@ Guest accounts are on by default. To turn them off:
 account yet?". A guest made before the switch can still keep their account.
 
 Compose passes the same value to the SPA as `SPA_GUEST` and the website as `GUEST_MODE`.
-With guests off, the website offers sign-up instead of a trial unless `DEMO_ORIGIN` points to a
-[separate demo](demo.md#a-demo-on-its-own-host).
+With guests off, the website offers sign-up instead of a trial, or sign-in with `SIGN_UP=invite`,
+unless `DEMO_ORIGIN` points to a [separate demo](demo.md#a-demo-on-its-own-host).
 
 The line under "Try it now" covers both trying the app and creating an account, and links to the
 terms and the privacy
@@ -48,9 +48,12 @@ off, the line stands above "Create account" instead, and only when there is a we
 3. The browser gets a session cookie that lasts 365 days. Each day of use pushes it back, at most
    once a day.
 
-A browser that already has a session gets nothing new. One network address can start five guests
-an hour; the sixth gets 429 with the wait in `Retry-After`. The app's `robots.txt` disallows `/try`,
-and the website's links to it carry `rel="nofollow"`.
+A browser that already has a session gets nothing new. When it is a guest's and the profile cannot
+be read, `/try` opens the app as the guest this device remembers, if the server named the same one.
+
+One network address can start five guests an hour; the sixth gets 429 with the wait in
+`Retry-After`. The app's `robots.txt` disallows `/try`, and the website's links to it carry
+`rel="nofollow"`.
 
 ## What a guest cannot do
 

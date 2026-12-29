@@ -209,7 +209,8 @@ Deno.test("the demo seed publishes both histories together and keeps concurrent 
       await tx`LOCK TABLE search_counts IN SHARE MODE`
       const [{ pid }] = await tx`SELECT pg_backend_pid() AS pid`
       const seed = seedDemo(sql, OPTIONS)
-      await waitUntilBlockedBy(sql, pid, seed)
+      // The seed writes for about 30 s before it meets the lock when the CI host is busy.
+      await waitUntilBlockedBy(sql, pid, seed, 120)
       const during = await visible()
 
       // These older rows would move to the front if the seed sorted them too.

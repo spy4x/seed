@@ -1313,6 +1313,12 @@ CREATE TRIGGER blog_posts_slug_update
     FOR EACH ROW WHEN (OLD.slug IS DISTINCT FROM NEW.slug)
     EXECUTE FUNCTION keep_blog_slug_redirect();
 
+-- #3026: the slugs of deleted mailed posts. See migration 2027_02_10_0013_blog_mailed_slugs.sql.
+CREATE TABLE blog_mailed_slugs (
+    slug VARCHAR(100) PRIMARY KEY,
+    sent_at TIMESTAMPTZ NOT NULL
+);
+
 -- #418: a post's earlier versions. See migration 2026_12_14_0001_blog_post_revisions.sql.
 CREATE TABLE blog_post_revisions (
     id UUID PRIMARY KEY,

@@ -317,6 +317,10 @@ Deno.test("Vector turns the backup's failure lines into the gauge BackupNeverSuc
   }
   expect(`2026-10-17T03:00:00Z Backup done.`).not.toMatch(new RegExp(pattern))
   expect(`2026-10-17T03:00:00Z Dumping db.`).not.toMatch(new RegExp(pattern))
+  // The first wait for Garage on a new install is not a failure.
+  const waiting = script.match(/^\s*log "(Waiting for [^"]+)"$/m)?.[1]
+  expect(waiting).toBeDefined()
+  expect(`2026-10-17T03:00:00Z ${waiting}`).not.toMatch(new RegExp(pattern))
 
   const compose = parse(
     await Deno.readTextFile(new URL("../compose/compose.shared.yml", CONFIGS)),

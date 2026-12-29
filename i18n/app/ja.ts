@@ -2317,7 +2317,12 @@ export default {
   "ApprovalPage.codeMissing": "パスワードをもう一度入力し、認証アプリのコードも入力してください。",
   "ApprovalPage.codeInvalid":
     "コードが正しくありません。パスワードをもう一度入力し、新しいコードを入力してください。",
-  "ApprovalPage.locked": "間違いが続きました。しばらく待ってから、もう一度お試しください。",
+  "ApprovalPage.lockedMinutes": {
+    "other": "間違いが続きました。{count}分後にもう一度お試しください。",
+  },
+  "ApprovalPage.lockedHours": {
+    "other": "間違いが続きました。{count}時間後にもう一度お試しください。",
+  },
   "ApprovalPage.failed":
     "サーバー側で問題が発生しました。何も承認されていません。もう一度お試しください。",
   "ApprovalPage.expiredTitle": "このリクエストは期限切れです",
@@ -2328,6 +2333,9 @@ export default {
   "ApprovalPage.unreachableTitle": "アプリの情報を取得できませんでした",
   "ApprovalPage.unreachableText":
     "{app}から必要な情報が届きませんでした。数分待ってから、アプリからもう一度接続してください。",
+  "ApprovalPage.untrustedTitle": "このアプリはこの方法では接続できません",
+  "ApprovalPage.untrustedText":
+    "{app}は、このサーバーの信頼済みアプリの一覧にありません。アプリにClient IDとClient secretを入力できる場合は、プロフィールでこのアプリ用の認証情報を作成してください。",
   "ApprovalPage.redirectTitle": "リダイレクト先のアドレスが一致しません",
   "ApprovalPage.redirectText":
     "データを守るため、ここで処理を止めました。アプリからもう一度接続してください。何度も起こる場合は、アプリの開発元にお知らせください。",

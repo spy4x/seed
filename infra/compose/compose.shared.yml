@@ -1420,6 +1420,8 @@ services:
       # A demo on its own host (docs/demo.md): the try links go to its /try. Empty: the app's.
       - GUEST_MODE=${GUEST_MODE:-}
       - DEMO_ORIGIN=${DEMO_ORIGIN:-}
+      # Who may sign up (docs/deploy.md): `invite` turns the sign-up and guest links into sign-in.
+      - SIGN_UP=${SIGN_UP:-}
       # The notes example (docs/start-a-product.md): `false` takes the notes' token-API reference away.
       - NOTES=${NOTES:-}
       # Referrals (docs/billing.md): with both on, the pages and the search name the reward.

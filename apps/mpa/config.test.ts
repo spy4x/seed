@@ -20,9 +20,23 @@ describe("readMpaConfig", () => {
       webAppOrigin: "https://www.example.com",
       apiOrigin: "https://app.example.com",
       guestMode: true,
+      inviteOnly: false,
       notes: true,
       referrals: false,
     })
+  })
+
+  it("closes sign-up only for SIGN_UP=invite exactly, as the SPA reads it", () => {
+    for (
+      const [value, expected] of [["invite", true], ["", false], ["open", false], [
+        "Invite",
+        false,
+      ]] as const
+    ) {
+      const config = readMpaConfig(env({ ...prod, SIGN_UP: value }))
+      expect(!!config.inviteOnly, value).toBe(expected)
+    }
+    expect(!!readMpaConfig(env(prod)).inviteOnly).toBe(false)
   })
 
   it("names the referral reward only when referrals and billing are on, as the API reads them", () => {
