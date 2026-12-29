@@ -156,7 +156,13 @@ export function ActionDialog(
   const periodEnd = customer.currentPeriodEnd
     ? billingDate(customer.currentPeriodEnd, format)
     : null
-  const keptUntil = planEndsIfCancelledAt(customer, detail.graceDays)
+  // A past period only ended access if cancellation was already scheduled.
+  const stalePeriod = !customer.cancelAtPeriodEnd && customer.currentPeriodEnd !== null &&
+    Date.parse(customer.currentPeriodEnd) <= props.now.getTime()
+  const keptUntil = planEndsIfCancelledAt(
+    stalePeriod ? { ...customer, currentPeriodEnd: null } : customer,
+    detail.graceDays,
+  )
   const alreadyFree = keptUntil !== null && keptUntil.getTime() <= props.now.getTime()
   const payment = props.payment.payment ?? null
 
@@ -259,7 +265,7 @@ export function ActionDialog(
               disabled: !periodAllowed,
               label: (
                 <OptionLabel
-                  title={periodEnd
+                  title={periodEnd && !stalePeriod
                     ? t.t(`AdminBillingCustomer.atPeriodEndOn`, { date: periodEnd })
                     : t.t(`AdminBillingCustomer.atPeriodEnd`)}
                   help={periodAllowed

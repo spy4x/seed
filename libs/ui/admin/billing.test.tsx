@@ -842,6 +842,47 @@ describe(`one customer in the admin app`, () => {
     expect(dialog).not.toContain(`keeps Pro until then`)
   })
 
+  const inGrace = customer({
+    status: BillingStatus.PastDue,
+    pastDueSince: `2026-10-16T12:00:00.000Z`,
+    currentPeriodEnd: `2026-10-16T12:00:00.000Z`,
+  })
+  for (const currentPeriodEnd of [inGrace.currentPeriodEnd, NOW.toISOString()]) {
+    it(`keeps grace when the period ended at ${currentPeriodEnd} without cancellation`, async () => {
+      const props = customerProps([], {
+        dialog: `cancel`,
+        operator: supervisor,
+        detail: detail({ customer: { ...inGrace, currentPeriodEnd } }),
+      })
+      await mount(<AdminBillingCustomerScreen {...props} />)
+      const graceEnd = day(`2026-10-23T12:00:00.000Z`)
+      expect(find(`[data-e2e=admin-billing-status]`).textContent).toContain(
+        `Plan kept until ${graceEnd}`,
+      )
+      const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+      expect(dialog).toContain(
+        `Acme Studio keeps Pro until ${graceEnd} and won't be charged again.`,
+      )
+      expect(dialog).toContain(`At the end of the period`)
+      expect(dialog).not.toContain(`At the end of the period, on`)
+      expect(dialog).toContain(`The owner can renew`)
+      expect(dialog).toContain(`moves to Free right away`)
+    })
+  }
+
+  it(`shows Free when a scheduled cancellation cut grace short`, async () => {
+    const props = customerProps([], {
+      dialog: `cancel`,
+      operator: supervisor,
+      detail: detail({ customer: { ...inGrace, cancelAtPeriodEnd: true } }),
+    })
+    await mount(<AdminBillingCustomerScreen {...props} />)
+    expect(find(`[data-e2e=admin-billing-status]`).textContent).toContain(`On Free since`)
+    const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+    expect(dialog).toContain(`Already set to end then.`)
+    expect(dialog).toContain(`is already on Free. The current period isn't refunded.`)
+  })
+
   const grace = customer({
     status: BillingStatus.PastDue,
     pastDueSince: `2026-10-10T12:00:00.000Z`,
