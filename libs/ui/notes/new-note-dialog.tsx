@@ -221,6 +221,7 @@ export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
                   ref={title}
                   name="title"
                   data-e2e="new-note-title"
+                  dir="auto"
                   autocomplete="off"
                   autofocus={groups.length === 1 || chosen !== undefined}
                   maxLength={NOTE_TITLE_MAX_LENGTH}

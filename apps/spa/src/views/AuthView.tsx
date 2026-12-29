@@ -49,7 +49,7 @@ import { rememberSentCode } from "../state/sign-in-code.ts"
 import { codeFailureMessage } from "./SignInCodeView.tsx"
 import { listProviders } from "../state/sign-in-methods.ts"
 import { lastSignIn, lastSignInHint } from "../state/last-sign-in.ts"
-import { takeHandedOffAddress } from "../state/address-handoff.ts"
+import { handOffAddress, takeHandedOffAddress } from "../state/address-handoff.ts"
 import { sessionState } from "../state/session.ts"
 import { billingMode, demoMode, guestMode, signUpMode, siteOrigin } from "../state/demo.ts"
 import { sellingOn } from "../native-app.ts"
@@ -259,17 +259,16 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     )
   }
 
-  /**
-   * "Email me a sign-in code": with an address in the field it sends the code and
-   * opens the code step; with a username or nothing, it opens the code page with the field to fill.
-   */
   const [linkBusy, setLinkBusy] = useState(false)
-  // The screen's one widget: "Email me a code" spends its token, so a refusal belongs to it.
   const botCheckAction = screen === `sign-up`
     ? BOT_CHECK_ACTIONS.signUp
     : BOT_CHECK_ACTIONS.signInCode
+  const botCheck = screen === `one-time-code` ? null : botCheckProps(botCheckAction, t)
+  /** Password sign-in has no widget. When a check is required, ask on the code form. */
   const emailLink = async (login: string, honeypot: string) => {
-    if (!login.includes("@")) {
+    const hasAddress = login.includes("@")
+    if (!hasAddress || (screen === `sign-in` && botCheck)) {
+      if (hasAddress) handOffAddress(login)
       navigate(withNext(SCREEN_PATHS.signInCode, next))
       return
     }
@@ -322,7 +321,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       passkeyAutofill={autofill}
       onEmailLink={(login, honeypot) => void emailLink(login, honeypot)}
       linkBusy={linkBusy}
-      botCheck={screen === `one-time-code` ? null : botCheckProps(botCheckAction, t)}
+      botCheck={botCheck}
       defaultLogin={handed ?? undefined}
       onSignIn={({ login, password }: AuthCredentials) => attempt(() => signIn(login, password))}
       onSignUp={({ login, password }: AuthCredentials, honeypot) =>

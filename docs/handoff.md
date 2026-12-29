@@ -302,6 +302,14 @@ and migration files on a branch with the current deployment tools. Review traps 
 and each schema change before using `--allow-missing-migrations` for that deploy
 ([Roll back](deploy-updates.md#roll-back)). Edits and renames still fail.
 
+When files are pending, the same check first saves a backup, and a failed one stops the deploy.
+With `backup` off it stops too, unless you pass `--allow-no-backup` for that deploy: check first
+that your own tool's last copy is recent
+([Pending migrations](deploy-updates.md#pending-migrations-need-a-backup)). Other deploys to the
+same directory wait meanwhile, up to 30 minutes. To find that copy and go back to it, which loses
+every write made since, see
+[Restore the copy](deploy-updates.md#restore-the-copy-from-before-the-migrations).
+
 Compose checks again under the migration lock and applies migrations itself. The one-shot
 `migrate` service runs `deno task db:migrate` on every `up`. The new API and worker start only
 after it exits with 0.
@@ -322,9 +330,18 @@ fails the start when the file is missing; `deno task deploy` generates it on the
 
 Live updates between tabs need the worker too: without it a group created in one tab shows in
 another only after a reconnect or a reload, and the e2e test "a group created in one tab appears in
-the other tab without a reload or reconnect" fails. Compose runs it as `worker`; outside compose,
-start it with `deno run --allow-sys -E -N apps/worker/+main.ts` and the API's `DB_*`, `ENV` and
-`DOMAIN` values. It also sends the password reset mails.
+the other tab without a reload or reconnect" fails. Compose runs it as `worker`. Outside Compose,
+export the API's `DB_*`, `ENV`, `DOMAIN` and `DEV_EMAIL` values and use the same web push keys
+as above. From the repository root, with the keys in `./vapid.json`, run:
+
+```sh
+deno run --allow-sys --allow-env --allow-net \
+  --allow-read=/tmp/images,libs/server/blog/seed-posts,vapid.json \
+  --allow-write=/tmp/images --allow-run=vips,vipsheader apps/worker/+main.ts
+```
+
+If you set `VAPID_KEYS_PATH`, replace `vapid.json` in `--allow-read` with that path.
+Image jobs need `vips` and `vipsheader` on `PATH`. The worker also sends password reset mail.
 
 ## Where to find a pattern
 

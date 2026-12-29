@@ -49,6 +49,10 @@ export default {
   "BlogComment.loadFailed":
     "Der Beitrag konnte nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "BlogComment.retry": "Erneut versuchen",
+  "BlogComment.limited": "Zu viele Anfragen. Warte einen Moment und versuche es erneut.",
+  "BlogComment.blog": "Zum Blog",
+  "BlogComment.copyDraft":
+    "Kopiere deinen Kommentar, bevor du die Seite verlässt. Füge dann deinem Konto eine Anmeldemethode hinzu.",
   "BlogComment.gone": "Diesen Beitrag gibt es nicht mehr.",
   "BlogComment.field": "Dein Kommentar",
   "BlogComment.hint": "Ein Mensch liest jeden Kommentar, bevor er erscheint.",
@@ -1176,6 +1180,8 @@ export default {
   "GuestScreens.privacyOnly":
     "Wie deine Daten verwendet werden, steht in der <privacy>Datenschutzerklärung</privacy>.",
   "GuestScreens.tryNow": "Jetzt ausprobieren",
+  "GuestScreens.dailyWipe": "Wir löschen jeden Tag alle Demodaten.",
+  "GuestScreens.noTransfer": "Deine Arbeit in der Demo wird nicht in ein echtes Konto übernommen.",
   "GuestScreens.tryLine":
     "Kein Konto nötig. Füge später eine Anmeldemethode hinzu, um deine Arbeit zu behalten.",
   "GuestScreens.noAccount": "Noch kein Konto?",
@@ -1822,7 +1828,7 @@ export default {
     "Zur Anmeldung mit Passwort brauchst du eine E-Mail-Adresse, und dieses Konto hat noch keine. Füge zuerst eine hinzu und komm dann hierher zurück, um ein Passwort festzulegen.",
   "ProfileSecurity.setNeedsCode":
     "Zur Anmeldung mit Passwort brauchst du deine E-Mail-Adresse. Bestätige zuerst <email>{email}</email> mit dem Code, den wir dir dorthin geschickt haben, und komm dann hierher zurück, um ein Passwort festzulegen.",
-  "ProfileSecurity.addEmail": "E-Mail-Adresse hinzufügen",
+  "ProfileSecurity.addEmail": "E-Mail hinzufügen",
   "ProfileSecurity.codeFromAuthenticator": "Code aus deiner Authenticator-App",
   "ProfileSecurity.updating": "Wird aktualisiert …",
   "ProfileSecurity.setButton": "Passwort festlegen",

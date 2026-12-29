@@ -414,7 +414,8 @@ file up to 20 MB, and a required description that becomes the image's alt text. 
 another type or a larger file in words before anything is sent. Submit uploads the image and puts
 `![description](/blog/images/<id>/widest.webp)` in a paragraph of its own: over the selection, at
 the cursor, or at the end when the body never had focus. The dialog then closes and the cursor
-stands just after the image. The public demo's admin does not see the control.
+stands just after the image. The control is hidden from the public demo's admin and when
+[Files is off](files.md).
 
 - **Upload.** The app makes the image's id (a UUID v7) and sends the raw bytes to
   `POST /api/admin/blog/images?id=<id>` with the type as `content-type`. The API checks that the
@@ -480,7 +481,7 @@ website does not show them yet.
 ### The upload token
 
 An operator creates one in the admin panel, on the Blog upload tokens page
-(`/api-tokens/upload`): open API tokens in the rail, then "Blog upload tokens" in its "More
+(`/api-tokens/upload`): open "API tokens and apps", then "Blog upload tokens" in its "More
 actions" menu, then New token. It asks for a name, a lifetime and the operator's password, and
 shows the token once, with a copy button. The same page lists the live tokens with who made each,
 when, when it was last used and when it expires, and revokes one after a confirm. The public
@@ -687,7 +688,8 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
   replacement makes it a draft again; once a channel sent the cut, or it is published, the
   buttons go and the files are locked. A long cut with thumbnail candidates shows them under the
   thumbnail, the chosen one marked: pressing another makes it the thumbnail, and locked files show
-  them without buttons.
+  them without buttons. With [Files off](files.md), only the Added or Missing badges and any
+  lock notice remain in this section.
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
@@ -806,6 +808,9 @@ Nothing else lists the figures. The file exports:
   browser loads an island's whole file, every export, so importing arktype there would add about
   190 KB and break the website's Content Security Policy.
 - `fallback` (optional): `(props, t) => string`, the sentence the RSS feed shows instead.
+
+A price in any of them goes through `sitePrice` (`apps/mpa/site-price.ts`), never `formatMoney` or
+`MoneyDisplay`, which an Arabic page draws as `$US`.
 
 Its words go in `i18n/site/` under `PostFigure.<Tag>.*`, in every language. `CostCalculator.tsx`
 is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file in the folder.

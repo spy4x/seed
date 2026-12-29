@@ -67,9 +67,10 @@ nginx serves the SPA, so the library's middleware cannot run there. Two files ca
   the built `index.html`, one `add_header … always;` line per header. The hashes therefore always
   match that build's inline blocks. The file is not committed.
 - **At container start:** `apps/spa/csp-connect.sh` sets the error tracker's origin from
-  `SPA_ERROR_REPORT_DSN`, the only part of the policy that differs between environments. It accepts
+  `SPA_ERROR_REPORT_DSN`. For the tracker it accepts
   an `http` or `https` address of letters, digits and `.:/@_-` only. Anything else stops the
-  container, naming the variable but not its value. The same script allows Cloudflare's origin in
+  container, naming the variable but not its value. The script adds the origin of `SPA_UMAMI_ORIGIN`
+  to `connect-src` when `SPA_UMAMI_WEBSITE_ID` is also set. It allows Cloudflare's origin in
   `script-src` and `frame-src` when `SPA_TURNSTILE_SITE_KEY` is set ([Bot check](bot-check.md)).
 
 nginx drops every inherited `add_header` in a block that has one of its own. So a new `location`

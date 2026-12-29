@@ -190,7 +190,8 @@ export function TermsLine(
 
 /** The "Try it now" block at the top of the sign-up card: the page's one accent button. */
 export function TryItNow(
-  { navigate, next = null, legal = null }: {
+  { demo = false, navigate, next = null, legal = null }: {
+    demo?: boolean
     navigate?: Navigate
     next?: string | null
     legal?: TryLegalLinks | null
@@ -202,7 +203,9 @@ export function TryItNow(
       <Button href={withNext(GUEST_PATHS.try, next)} navigate={navigate} class="w-full">
         {t.t(`GuestScreens.tryNow`)}
       </Button>
-      <p class="text-sm text-muted">{t.t(`GuestScreens.tryLine`)}</p>
+      <p class="text-sm text-muted">
+        {t.t(demo ? `GuestScreens.dailyWipe` : `GuestScreens.tryLine`)}
+      </p>
       <TermsLine legal={legal} guest />
     </div>
   )
@@ -352,10 +355,12 @@ export function GuestBanner(
 
 /**
  * Asked before a guest signs out: a guest account has no sign-in method, so signing out
- * loses it. "Keep your account" is the primary way out; "Sign out anyway" does what was asked.
+ * loses it. On the demo, a real account starts fresh.
  */
 export function GuestSignOutDialog(
-  { onKeep, onSignOut, onCancel }: {
+  { demo = false, signUpUrl, onKeep, onSignOut, onCancel }: {
+    demo?: boolean
+    signUpUrl?: string | null
     onKeep: () => void
     onSignOut: () => void
     onCancel: () => void
@@ -383,13 +388,21 @@ export function GuestSignOutDialog(
           >
             {t.t(`GuestScreens.signOutAnyway`)}
           </Button>
-          <Button type="button" onClick={onKeep} data-e2e="guest-sign-out-keep">
-            {t.t(`GuestScreens.keep`)}
-          </Button>
+          {demo
+            ? signUpUrl && <Button href={signUpUrl}>{t.t(`GuestScreens.createRealAccount`)}</Button>
+            : (
+              <Button type="button" onClick={onKeep} data-e2e="guest-sign-out-keep">
+                {t.t(`GuestScreens.keep`)}
+              </Button>
+            )}
         </>
       }
     >
-      <p id="guest-sign-out-text">{t.t(`GuestScreens.signOutText`)}</p>
+      <p id="guest-sign-out-text">
+        {t.t(`GuestScreens.signOutText`)}
+        {demo && ` ${t.t(`GuestScreens.dailyWipe`)}`}
+        {demo && signUpUrl && ` ${t.t(`GuestScreens.noTransfer`)}`}
+      </p>
     </Modal>
   )
 }

@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
   BLOG_AUTHOR_URL_MAX_LENGTH,
+  BLOG_COVER_ALT_MAX_LENGTH,
   BLOG_INTRO_MAX_LENGTH,
   BLOG_TLDR_MAX,
   BlogError,
@@ -207,6 +208,21 @@ describe(`parseBlogStatusFilter`, () => {
 })
 
 describe(`parseBlogPostEdit`, () => {
+  it(`keeps a trimmed description for a possible file cover (#3098)`, () => {
+    expect(parseBlogPostEdit({ ...FIELDS, coverAlt: `  A chart  ` }).coverAlt).toBe(`A chart`)
+  })
+
+  it(`requires a description for a URL cover`, () => {
+    const coverUrl = `https://images.example.com/cover.png`
+    expect(() => parseBlogPostEdit({ ...FIELDS, coverUrl })).toThrow(BlogError)
+  })
+
+  it(`rejects invalid and overlong descriptions even without a URL`, () => {
+    for (const coverAlt of [`a\0b`, `a`.repeat(BLOG_COVER_ALT_MAX_LENGTH + 1)]) {
+      expect(() => parseBlogPostEdit({ ...FIELDS, coverAlt })).toThrow(BlogError)
+    }
+  })
+
   it(`leaves out the language and the link a save did not name, so the post keeps its own (#530)`, () => {
     const edit = parseBlogPostEdit(FIELDS)
     expect(`language` in edit).toBe(false)

@@ -9,7 +9,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/t
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
-import { Router } from "wouter-preact"
+import { Route, Router } from "wouter-preact"
+import { stub } from "@std/testing/mock"
+import { startBotCheck } from "../state/bot-check.ts"
 import { memoryLocation } from "wouter-preact/memory-location"
 import appEn from "@i18n/app/en.ts"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
@@ -371,6 +373,52 @@ describe(`signing in on the way to an app's approval`, () => {
       await act(() => render(null, root))
       root.remove()
     }
+  })
+})
+
+describe(`Turnstile on mail forms`, () => {
+  beforeEach(() => {
+    Object.assign(globalThis, { window })
+    startBotCheck(`test-key`)
+  })
+  afterEach(() => {
+    startBotCheck(undefined)
+    Reflect.deleteProperty(globalThis, `window`)
+    Reflect.deleteProperty(globalThis, `turnstile`)
+  })
+
+  it(`loads no script on password sign-in and hands the email to the code form`, async () => {
+    using append = stub(document.head, `append`)
+    const signIn = () => <AuthView screen="sign-in" />
+    const history = await open(
+      <>
+        <Route path="/sign-in" component={signIn} />
+        <Route path="/sign-in/code" component={SignInCodeView} />
+      </>,
+      withNext(`/sign-in`, APPROVAL),
+    )
+    await type(`input[name=login]`, `ada@example.com`)
+    expect(append.calls).toHaveLength(0)
+    await press(`[data-e2e=link-sign-in]`)
+    expect(posted).toEqual({})
+    expect(history.at(-1)).toBe(withNext(`/sign-in/code`, APPROVAL))
+    const email = find(`[data-e2e=sign-in-code-email]`) as HTMLInputElement
+    expect(email.value).toBe(`ada@example.com`)
+    const script = append.calls[0].args[0] as HTMLScriptElement
+    expect(script.src).toContain(`challenges.cloudflare.com`)
+  })
+
+  it(`renders Send a new code with the password-reset action after expiry`, async () => {
+    const actions: string[] = []
+    const render = (_: HTMLElement, { action }: { action: string }) => void actions.push(action)
+    Object.assign(globalThis, { turnstile: { render } })
+    await open(<ForgotPasswordView />, `/forgot-password`, {
+      "GET /api/auth/password/reset": waiting(`ada@example.com`),
+      "POST /api/auth/password/reset/verify": () => Response.json({}, { status: 410 }),
+    })
+    actions.length = 0
+    await type(`[data-e2e=mailed-code-step-code]`, `Ab3_-x9Z`)
+    expect(actions).toEqual([`password-reset`])
   })
 })
 

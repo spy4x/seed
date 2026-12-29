@@ -8,7 +8,8 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
-import type { AdminFeedbackItem, AdminFeedbackReply, FeedbackStatus } from "@domain/feedback"
+import type { AdminFeedbackItem, AdminFeedbackReply, FeedbackFilter } from "@domain/feedback"
+import { ADMIN_PICTURE_PATH, pictureUrl } from "@domain/identity"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import type { AdminFeedbackReplyDialogProps } from "./feedback-reply-dialog.tsx"
 import { AdminFeedbackScreen, type AdminFeedbackScreenProps } from "./feedback-screen.tsx"
@@ -105,13 +106,19 @@ const closed: AdminFeedbackReplyDialogProps = {
 function props(
   items: AdminFeedbackItem[],
   more: Partial<AdminFeedbackScreenProps> = {},
-  status: FeedbackStatus = `new`,
+  status: FeedbackFilter = `new`,
 ): AdminFeedbackScreenProps {
   return {
     status,
     list: { items, status, page: 1, pageSize: 25, total: items.length },
     error: null,
     marking: null,
+    preview: null,
+    onPreview: () => {},
+    onApproval: () => {},
+    demo: false,
+    saving: false,
+    approvalError: null,
     onStatus: () => {},
     onPage: () => {},
     onMark: () => {},
@@ -124,6 +131,74 @@ function props(
 }
 
 describe("the admin feedback page", () => {
+  it(`offers preview only with consent and never substitutes account details`, async () => {
+    const quoted = item(`b`, { mayQuote: true, message: `مرحبا\n${`a`.repeat(2000)}` })
+    const opened: (AdminFeedbackItem | null)[] = []
+    await mount(
+      <AdminFeedbackScreen {...props([item(`a`), quoted], { onPreview: (i) => opened.push(i) })} />,
+    )
+    const open = all(`[data-e2e=admin-feedback-preview]`)
+    expect(open).toHaveLength(1)
+    await clickOn(open[0])
+    expect(opened).toEqual([quoted])
+    for (const quoteName of [null, `Lina`]) {
+      for (const quotePictureId of [null, `picture-id`]) {
+        const preview = { ...quoted, quoteName, quotePictureId }
+        await mount(<AdminFeedbackScreen {...props([preview], { preview })} />)
+        const modal = all(`[data-e2e=admin-feedback-testimonial]`)[0]
+        expect(modal.querySelector(`blockquote`)?.textContent).toBe(quoted.message)
+        expect(modal.querySelector(`figcaption`)?.textContent ?? ``).toBe(quoteName ?? ``)
+        expect(modal.querySelector(`img`)?.getAttribute(`src`) ?? null).toBe(
+          quotePictureId ? pictureUrl(quotePictureId, ADMIN_PICTURE_PATH) : null,
+        )
+        expect(modal.textContent).not.toContain(`Maya`)
+        expect(modal.textContent).not.toContain(`maya@example.com`)
+      }
+    }
+  })
+
+  it(`hides the approval action until the operator is known to be outside the demo`, async () => {
+    const preview = item(`b`, { mayQuote: true })
+    for (const demo of [true, undefined]) {
+      await mount(<AdminFeedbackScreen {...props([preview], { preview, demo })} />)
+      expect(all(`[data-e2e=admin-feedback-approval]`)).toHaveLength(0)
+      if (demo) {
+        expect(all(`[data-e2e=admin-feedback-testimonial]`)[0].textContent).toContain(
+          `You can preview testimonials in the demo.`,
+        )
+      }
+    }
+  })
+
+  it(`focuses the retry action and then the next preview or empty state after withdrawal`, async () => {
+    const preview = item(`a`, { mayQuote: true, testimonialApproved: true })
+    const next = { ...preview, id: `b`, doneAt: preview.createdAt }
+    let changes = 0
+    const options = { preview, onApproval: () => changes++ }
+    await mount(<AdminFeedbackScreen {...props([preview, next], options, `approved`)} />)
+    expect(all(`[data-e2e=admin-feedback-item]`)[1].textContent).toContain(`Done`)
+    const action = all(`[data-e2e=admin-feedback-approval]`)[0]
+    expect(action.textContent).toContain(`Withdraw approval`)
+    await clickOn(action)
+    expect(changes).toBe(1)
+    await mount(
+      <AdminFeedbackScreen {...props([preview, next], { ...options, saving: true }, `approved`)} />,
+    )
+    expect(action.getAttribute(`aria-busy`)).toBe(`true`)
+    await mount(
+      <AdminFeedbackScreen
+        {...props([preview, next], { ...options, approvalError: `Retry` }, `approved`)}
+      />,
+    )
+    expect(document.activeElement === action).toBe(true)
+    await clickOn(action)
+    await mount(<AdminFeedbackScreen {...props([next], {}, `approved`)} />)
+    expect(document.activeElement === all(`[data-e2e=admin-feedback-preview]`)[0]).toBe(true)
+    await mount(<AdminFeedbackScreen {...props([next], { preview: next }, `approved`)} />)
+    await clickOn(all(`[data-e2e=admin-feedback-approval]`)[0])
+    await mount(<AdminFeedbackScreen {...props([], {}, `approved`)} />)
+    expect(document.activeElement === all(`[data-e2e=admin-feedback-empty]`)[0]).toBe(true)
+  })
   it("shows an item's message as written, its sender, rating, consent, page and time", async () => {
     const message = `Line one\nLine two <b>not bold</b> ${`a`.repeat(120)}`
     await mount(
@@ -171,7 +246,7 @@ describe("the admin feedback page", () => {
   })
 
   it("switches between New and Done through its callback", async () => {
-    const asked: FeedbackStatus[] = []
+    const asked: FeedbackFilter[] = []
     await mount(<AdminFeedbackScreen {...props([], { onStatus: (s) => asked.push(s) })} />)
     const done = all(`button, [role=radio], label`).find((el) => el.textContent?.trim() === `Done`)
     if (!done) throw new Error(`no "Done" option`)
@@ -214,8 +289,8 @@ describe("the admin feedback page", () => {
     )
     const lines = all(`[data-e2e=admin-feedback-quote]`)
     expect(lines.map((line) => Array.from(line.children, (part) => part.textContent))).toEqual([
-      [`May quote`, `Name to show: Maria Lopez`, `With picture`],
-      [`May quote`, `No name to show`, `No picture`],
+      [`May quote`, `Name to show: Maria Lopez`, `With picture`, `Preview testimonial`],
+      [`May quote`, `No name to show`, `No picture`, `Preview testimonial`],
     ])
     expect(lines[0].querySelector(`bdi`)?.textContent).toBe(`Maria Lopez`)
     expect(lines[0].querySelector(`bdi`)?.getAttribute(`translate`)).toBe(`no`)

@@ -494,7 +494,16 @@ describe("the channel form", () => {
     expect(document.querySelectorAll("[data-e2e=blog-channel-auto-post]")).toHaveLength(0)
     const address = find("[data-e2e=blog-channel-address]")
     const hint = document.getElementById(address.getAttribute("aria-describedby")!)
-    expect(hint?.textContent).toBe("Your profile or blog address.")
+    expect(hint?.textContent).toContain("https://example.com/@yourchannel")
+    expect(hint?.querySelector("code")?.dir).toBe("ltr")
+  })
+
+  it("keeps the entire source query left to right (#2515)", async () => {
+    const value = { ...blankChannelForm(), utmSource: "seed-on-youtube" }
+    await mount(<AdminBlogChannelScreen {...formProps([], { value })} />)
+    const preview = find("code")
+    expect(preview.textContent).toBe("?utm_source=seed-on-youtube")
+    expect(preview.dir).toBe("ltr")
   })
 
   it("saves through its callback on submit", async () => {
