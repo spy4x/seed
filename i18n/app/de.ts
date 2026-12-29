@@ -1822,7 +1822,7 @@ export default {
     "Zur Anmeldung mit Passwort brauchst du eine E-Mail-Adresse, und dieses Konto hat noch keine. Füge zuerst eine hinzu und komm dann hierher zurück, um ein Passwort festzulegen.",
   "ProfileSecurity.setNeedsCode":
     "Zur Anmeldung mit Passwort brauchst du deine E-Mail-Adresse. Bestätige zuerst <email>{email}</email> mit dem Code, den wir dir dorthin geschickt haben, und komm dann hierher zurück, um ein Passwort festzulegen.",
-  "ProfileSecurity.addEmail": "E-Mail-Adresse hinzufügen",
+  "ProfileSecurity.addEmail": "E-Mail hinzufügen",
   "ProfileSecurity.codeFromAuthenticator": "Code aus deiner Authenticator-App",
   "ProfileSecurity.updating": "Wird aktualisiert …",
   "ProfileSecurity.setButton": "Passwort festlegen",
