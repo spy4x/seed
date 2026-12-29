@@ -1,4 +1,4 @@
-# The nightly browser specs that need a stack started with a switch (`SWITCHED_SPECS` in
+# The scheduled browser specs that need a stack started with a switch (`SWITCHED_SPECS` in
 # infra/scripts/e2e-local-plan.ts), which `e2e-full` in ci-browser.yml skips. A workflow of its own:
 # the two stacks would not fit into ci-browser's 90 minutes, and one of them builds the website into
 # apps/mpa/dist, which `browser` builds too. A pull request that changes one of these specs runs it
@@ -7,6 +7,9 @@
 when:
   - event: cron
     cron: nightly
+  - event: cron
+    cron: hourly
+    branch: main
 
 # No secret reaches this step, so any agent may take it (the labels in ci-browser.yml say more).
 labels:

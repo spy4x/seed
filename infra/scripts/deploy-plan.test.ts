@@ -122,6 +122,26 @@ Deno.test("only an explicit reviewed rollback approves both the check and the st
   }
 })
 
+Deno.test("only --allow-no-backup approves a missing backup, and only for the staged check", () => {
+  const flag = "--allow-no-backup"
+  const rollback = "--allow-missing-migrations"
+  expect(() => parseDeployArgs([flag + "=true"])).toThrow("Unknown option")
+  expect(parseDeployArgs([flag, ENV_FILE])).toEqual({
+    envFilePath: ENV_FILE,
+    allowDirty: false,
+    allowMissing: false,
+    allowNoBackup: true,
+  })
+  expect(parseDeployArgs([rollback])).toMatchObject({ allowMissing: true, allowNoBackup: false })
+  const values = { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }
+  const naming = (word: string, allowMissing: boolean, allowNoBackup: boolean) =>
+    planDeploy(values, ENV_FILE, COMMIT, allowMissing, allowNoBackup)
+      .filter(({ args }) => args.some((arg) => arg.includes(word))).map(({ label }) => label)
+  expect(naming(flag, false, true)).toEqual(["Checking migrations"])
+  expect(naming(rollback, false, true)).toEqual([])
+  expect(naming(flag, true, false)).toEqual([])
+})
+
 Deno.test("a failed build stops the deploy before the switch", async () => {
   const ran: string[] = []
   const steps = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }, ENV_FILE)

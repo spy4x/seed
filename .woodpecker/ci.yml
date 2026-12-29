@@ -1,5 +1,5 @@
 # Continuous integration: runs on every pull request, every push to main, every release tag
-# `v<digit>*` (release.yml waits for it) and the nightly cron run on main
+# `v<digit>*` (release.yml waits for it) and the nightly and hourly crons on main
 # (docs/woodpecker-ci-setup.md, "The nightly run").
 # A push to main runs only `install`, `audit`, `check`, `secrets`, the images (but `image-backup`
 # and `image-db`) and `android`: its pull request already ran the rest. The browser steps
@@ -66,6 +66,9 @@ when:
     ref: refs/tags/v[0-9]*
   - event: cron
     cron: nightly
+  - event: cron
+    cron: hourly
+    branch: main
 
 # One row, so the status keeps its name. Its values turn the last line of `labels` into a merge of
 # the event's `route_` anchor.
