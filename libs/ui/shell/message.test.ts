@@ -200,6 +200,11 @@ describe(`errors`, () => {
     ] as const
   ) {
     const t = createTranslator({ language, catalogs: [{ source: errors, translation }] })
+    it(`${language} explains the 30-day post limit without token jargon`, () => {
+      const text = errorText(t, { reason: `AI_BUDGET_SPENT`, message: `` })
+      expect(text).toContain(`30`)
+      expect(text).not.toMatch(/token|رموز|jeton|トークン|токен|令牌/i)
+    })
     for (const reason of [`TOKEN_INVALID`, `TOO_MANY_TOKENS`]) {
       it(`${language} names both tokens and apps for ${reason} (#2618)`, () => {
         const text = errorText(t, { reason, message: `` })

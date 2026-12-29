@@ -217,7 +217,7 @@ export default {
   "Reason.FILES_OFF": "此服务器未设置文件功能，无法上传或下载文件。",
   "Reason.TRACKING_OFF": "追踪链接需要先设置网站地址。",
   "Reason.AI_OFF": "撰写帖子需要语言模型，但此服务器尚未设置。",
-  "Reason.AI_BUDGET_SPENT": "本月用于撰写帖子的 token 已用完。请稍后再试。",
+  "Reason.AI_BUDGET_SPENT": "商品目录已达到 30 天内撰写帖子的上限。请稍后再试。",
   "Reason.AI_FAILED": "模型没能写出这篇帖子。请稍后再试。",
   "Reason.UNKNOWN_PLAN": "这个套餐不存在。",
   "Reason.UNKNOWN_PRODUCT": "这个商品已停售。请刷新页面，查看可以购买的商品。",

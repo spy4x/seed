@@ -259,7 +259,7 @@ export default {
   "Reason.AI_OFF":
     "Para escribir publicaciones hace falta un modelo de lenguaje, y este servidor no tiene ninguno.",
   "Reason.AI_BUDGET_SPENT":
-    "Se agotaron los tokens de este mes para escribir publicaciones. Inténtalo más tarde.",
+    "El catálogo alcanzó el límite de redacción de publicaciones para 30 días. Inténtalo más tarde.",
   "Reason.AI_FAILED": "El modelo no escribió la publicación. Inténtalo más tarde.",
   "Reason.UNKNOWN_PLAN": "Este plan no existe.",
   "Reason.UNKNOWN_PRODUCT":
