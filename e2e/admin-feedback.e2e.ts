@@ -24,8 +24,9 @@ function address(name: string): string {
 /** Opens the Feedback page on the admin host, signed in as `email`. */
 async function openFeedback(admin: BrowserContext, email: string): Promise<Page> {
   const ops = await admin.newPage()
-  await ops.goto(`${adminBase}/sign-in`)
-  await ops.locator("[data-e2e=auth-form-login]").fill(email)
+  const login = ops.locator("[data-e2e=auth-form-login]")
+  await gotoApp(ops, `${adminBase}/sign-in`, login)
+  await login.fill(email)
   await ops.locator("[data-e2e=auth-form-password]").fill(password)
   await ops.locator("[data-e2e=auth-form-submit]").click()
   await expect(ops).toHaveURL(`${adminBase}/`)
@@ -161,9 +162,13 @@ test("an operator answers feedback sent from the app, marks it done, then new ag
     await expectFitsInLanguages(ops, {
       languages: [`ar`, `de`, `es`, `fr`, `ja`, `pt-BR`, `ru`, `zh-CN`, `en`],
       open: async (language) => {
-        await ops.evaluate((lang) => localStorage.setItem(`language`, lang), language)
-        await gotoApp(ops, ops.url(), preview)
+        await ops.keyboard.press(`Escape`)
+        await ops.locator(`[data-e2e=rail-shell-more]`).click()
+        await ops.locator(`[data-e2e=app-shell-sheet-language]`).click()
+        const picker = ops.locator(`[data-e2e=language-dialog]`)
+        await picker.locator(`[role=option][data-value="${language}"]`).click()
         await expect(ops.locator(`html`)).toHaveAttribute(`lang`, language)
+        await picker.locator(`[data-e2e=language-dialog-done]`).click()
         for (const control of [ops.getByRole(`radio`, { checked: true }), preview]) {
           await expectFitsInLanguages(ops, {
             languages: [language],
