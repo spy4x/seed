@@ -312,7 +312,7 @@ Deno.test("try it now makes a guest with a first group, starter data and a year-
   await withFixture(async (fixture) => {
     const browser = fixture.browser()
     const started = await browser.call("POST", "/auth/guest")
-    expect(started).toMatchObject({ status: 201, body: { guest: "started" } })
+    expect([started.status, started.body]).toEqual([201, { guest: "started" }])
     const session = started.setCookies.find((line) => /max-age=\d+/i.test(line))!
     const maxAge = Number(/max-age=(\d+)/i.exec(session)![1])
     expect(maxAge).toBeGreaterThan((GUEST_SESSION_DAYS - 1) * 24 * 60 * 60)
@@ -354,9 +354,9 @@ for (const [header, expected] of [["de", "Persönlich"], [undefined, "Personal"]
 
 Deno.test("a browser that already has a session makes no second account", async () => {
   await withFixture(async (fixture) => {
-    const { browser } = await startGuest(fixture)
+    const { browser, userId } = await startGuest(fixture)
     const again = await browser.call("POST", "/auth/guest")
-    expect(again).toMatchObject({ status: 200, body: { guest: "already-guest" } })
+    expect([again.status, again.body]).toEqual([200, { guest: "already-guest", userId }])
 
     await fixture.account("ada@example.com")
     const full = fixture.browser()
@@ -366,7 +366,7 @@ Deno.test("a browser that already has a session makes no second account", async 
     })
     expect(signedIn.status).toBe(200)
     const tried = await full.call("POST", "/auth/guest")
-    expect(tried).toMatchObject({ status: 200, body: { guest: "signed-in" } })
+    expect([tried.status, tried.body]).toEqual([200, { guest: "signed-in" }])
     const [{ users }] = await fixture.sql<{ users: number }[]>`
       SELECT count(*)::int AS users FROM users
     `
