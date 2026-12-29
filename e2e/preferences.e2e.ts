@@ -1,3 +1,4 @@
+import { seedNote } from "./fixtures/notes.ts"
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { openProfile, signIn } from "./fixtures/app.ts"
@@ -143,11 +144,12 @@ test.describe("preferences across devices", () => {
       expect(group.status(), await group.text()).toBe(201)
       await payForGroup(page.request, appBase, groupId)
       const noteId = uuidV7()
-      const note = await page.request.post(`${appBase}/api/groups/${groupId}/notes`, {
-        headers,
-        data: { id: noteId, title: "Trip", body: "passport" },
+      await seedNote(page.request, headers, {
+        groupId,
+        id: noteId,
+        title: "Trip",
+        body: "passport",
       })
-      expect(note.status(), await note.text()).toBe(201)
       const example = page.locator("[data-e2e=preferences-example]")
       await expect(example).toContainText(ENGLISH_FULL)
 

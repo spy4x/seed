@@ -1839,6 +1839,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used}/{max}",
   "AdminGroup.deletedAccount": "已删除的账号",
+  "AdminGroup.openUploader": "查看上传者",
   "AdminGroup.fileInNote": "{uploader} · {date} · 位于“{title}”",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · 位于“{title}”（在回收站中）",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · 位于一条无标题笔记",

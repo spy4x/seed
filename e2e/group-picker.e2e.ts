@@ -1,3 +1,4 @@
+import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -45,11 +46,7 @@ async function welcomeNoteIn(page: Page, groupId: string): Promise<string[]> {
 
 /** One group of the person's, with a note in it. */
 async function noteIn(page: Page, groupId: string, title: string): Promise<void> {
-  const note = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-    headers,
-    data: { id: uuidV7(), title, body: "" },
-  })
-  expect(note.status(), await note.text()).toBe(201)
+  await seedNote(page.request, headers, { groupId, id: uuidV7(), title, body: "" })
 }
 
 async function sharedGroup(page: Page, name: string): Promise<string> {

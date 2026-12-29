@@ -1,3 +1,4 @@
+import { seedNote } from "./fixtures/notes.ts"
 import type { APIRequestContext, Browser, BrowserContext, Locator, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { signIn } from "./fixtures/app.ts"
@@ -113,11 +114,12 @@ test.describe("right-to-left layouts", () => {
       const selected = await page.request.get(`${appBase}/api/groups/selected`)
       const { groupId } = await selected.json() as { groupId: string | null }
       expect(groupId, "sign-up selects a group").not.toBeNull()
-      const note = await page.request.post(`${appBase}/api/groups/${groupId}/notes`, {
-        headers,
-        data: { id: uuidV7(), title: "ملاحظة اختبار الاتجاه", body: "" },
+      await seedNote(page.request, headers, {
+        groupId: groupId!,
+        id: uuidV7(),
+        title: "ملاحظة اختبار الاتجاه",
+        body: "",
       })
-      expect(note.status(), await note.text()).toBe(201)
       await page.goto(`${appBase}/notes`)
       await expectMirrored(page, [page.locator("[data-e2e=note-item-title]").first()])
     } finally {

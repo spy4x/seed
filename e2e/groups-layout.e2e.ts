@@ -1,3 +1,4 @@
+import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
 import { expect, test } from "./fixtures/stack.ts"
@@ -135,11 +136,7 @@ test.describe("group screens in the shared column", () => {
         },
       })
       expect(invited.status(), await invited.text()).toBe(201)
-      const note = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-        headers,
-        data: { id: uuidV7(), title: "Plan", body: "" },
-      })
-      expect(note.status(), await note.text()).toBe(201)
+      await seedNote(page.request, headers, { groupId, id: uuidV7(), title: "Plan", body: "" })
 
       // The pending invitation loads after the members: axe waits for it.
       const members = {
