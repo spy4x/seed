@@ -55,6 +55,8 @@ export const SUBSCRIBE_MAX_BYTES = 4 * 1024
 export const SUBSCRIBE_INVALID_ADDRESS = `Enter a valid e-mail address`
 export const SUBSCRIBE_UNKNOWN_LIST = `There is no such mailing list`
 export const SUBSCRIBERS_OFF = `Mail subscriptions are off`
+const SUBSCRIBE_TICKET_REFUSED =
+  `This form wasn't ready, so nothing was sent. Wait a few seconds, then try again.`
 
 export interface SubscribersRouteDependencies {
   /**
@@ -99,12 +101,12 @@ export interface SubscribersRouteDependencies {
  *   offers its form. It is the one route that answers when they are off.
  * - `GET /ticket` answers `{ ticket }`, uncached: the signed ticket a page puts in its subscribe
  *   form ({@link createFormTickets}).
- * - `POST /` takes `{ email, list, language?, ticket?, "hp-field" }` and answers 202 for any valid
- *   address, listed, new, over its own limit or over the site's, with the same writes, so the
- *   answer tells nothing about the list. It mails only for a ticket at least two seconds old and
- *   not used three times this hour; without one the 202 is the same. A body without the empty
- *   honeypot field gets the validation answer. Spending the site's last mail of the hour logs a
- *   warning.
+ * - `POST /` takes `{ email, list, language?, ticket?, "hp-field" }`. It needs a ticket at least
+ *   two seconds old, not expired and not used three times this hour; without one it answers 400
+ *   with reason `SUBSCRIBE_TICKET_REFUSED`, whatever the address. With one it answers 202 for any
+ *   valid address, listed, new, over its own limit or over the site's, with the same writes, so the
+ *   answer tells nothing about the list. A body without the empty honeypot field gets the
+ *   validation answer. Spending the site's last mail of the hour logs a warning.
  * - `GET /confirm` previews a confirm link; `POST /confirm` adds the address, and keeps the
  *   language of the page it was confirmed on (`{ list, token, language? }`) for its mails.
  * - `GET /unsubscribe` is the link in every mail: it redirects a person to the unsubscribe page,
@@ -201,11 +203,16 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
       }
       // A post without a ticket from a page opened a moment ago, or with one used up, mails
       // nothing and spends no other budget, so a script that skips the page cannot use up the
-      // site's share. The answer is the same 202.
+      // site's share. The refusal depends on the ticket alone, so it says nothing about the list.
       const ticket = checked.data.ticket ?? ``
       const ticketWorks = ticket !== `` && await (await formTickets()).accepts(ticket) &&
         (await deps.rateLimits.mailByTicket(ticket)).allowed
-      if (!ticketWorks) return c.json({}, 202)
+      if (!ticketWorks) {
+        return errorResponse(c, `bad_request`, {
+          message: SUBSCRIBE_TICKET_REFUSED,
+          reason: `SUBSCRIBE_TICKET_REFUSED`,
+        })
+      }
       // Spent for every address, listed or not. Over either budget, the answer is the same and
       // nothing is written, so an inbox gets at most a few confirm mails an hour, whoever asks, and
       // the whole site mails only so many strangers an hour, however many IPs ask.

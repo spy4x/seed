@@ -353,6 +353,14 @@
       "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts --down",
       "description": "Stops Traefik"
     },
+    "staged": {
+      "command": "deno run -R=./infra,./apps/spa/public-env.allow --allow-run=docker ./infra/scripts/staged-release.ts",
+      "description": "Starts and proves a replacement of the running release without traffic: start [--article <slug>], or stop (docs/stack.md)"
+    },
+    "staged:rehearse": {
+      "command": "deno run -R -W --allow-run=docker --allow-env ./infra/scripts/staged-release-rehearsal.ts",
+      "description": "Rehearses the staged release against real Docker in a throwaway project"
+    },
     // the server builds the MPA image from the files sent, so the changelog is written first
     "deploy": {
       "command": "deno task changelog && deno run -R \"-W=$HOME/.local/state/seed-deploy\" --allow-env=HOME --allow-run=git,rsync,ssh ./infra/scripts/deploy.ts",

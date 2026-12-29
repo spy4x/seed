@@ -69,6 +69,8 @@ export default {
     "还差一步：下方的验证通过后，本页会自动提交订阅。如果没有反应，请点击“订阅”。",
   "SubscribeForm.botCheckRefused": "请先完成人机验证，然后重试。",
   "SubscribeForm.botCheckNoScript": "人机验证需要 JavaScript。请在浏览器中启用它后再订阅。",
+  "SubscribeForm.ticketRefused":
+    "表单尚未准备好，因此没有发送任何内容。请等几秒钟后再次点击“订阅”。",
   "SubscriptionConfirm.askAgain": "重新获取链接",
   "SubscriptionConfirm.doneTitle": "订阅成功",
   "SubscriptionConfirm.doneText": "谢谢！欢迎邮件正在路上，里面附有退订链接。",

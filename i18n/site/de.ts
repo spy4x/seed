@@ -78,6 +78,8 @@ export default {
     "Bestätige, dass du ein Mensch bist, und versuche es noch einmal.",
   "SubscribeForm.botCheckNoScript":
     "Die Bot-Prüfung braucht JavaScript. Schalte es in deinem Browser ein, um zu abonnieren.",
+  "SubscribeForm.ticketRefused":
+    "Das Formular war noch nicht bereit, deshalb wurde nichts gesendet. Warte ein paar Sekunden und klicke dann noch einmal auf „Abonnieren“.",
   "SubscriptionConfirm.askAgain": "Neuen Link anfordern",
   "SubscriptionConfirm.doneTitle": "Du bist dabei",
   "SubscriptionConfirm.doneText":

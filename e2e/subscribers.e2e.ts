@@ -25,8 +25,7 @@ test("a visitor subscribes, confirms through the mailed link and unsubscribes fr
 
   await gotoApp(page, "/subscribe", page.locator("[data-e2e=subscribe-email]"))
   await page.locator("[data-e2e=subscribe-email]").fill(email)
-  // The API mails only for a form opened at least two seconds before its post.
-  await page.waitForTimeout(2_000)
+  // No wait here: the app itself holds the press until its ticket is old enough.
   await page.locator("[data-e2e=subscribe-submit]").click()
   await expect(page.locator("[data-e2e=subscribe-sent]")).toBeVisible()
 

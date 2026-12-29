@@ -228,6 +228,8 @@ export default {
     "記事を公開するとアドレスは固定されます。変更するには「URLを変更」を使ってください。",
   "Reason.SLUG_TAKEN": "このアドレスはすでに使われています。別のものを選んでください。",
   "Reason.SLUG_UNCHANGED": "すでにそのアドレスになっています。",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "フォームの準備ができていなかったため、何も送信されませんでした。数秒待ってから、もう一度お試しください。",
   "Reason.SOURCE_NOT_FOUND": "このソースはもう存在しません。",
   "Reason.TAG_LIMIT_REACHED":
     "このグループにはこれ以上タグを追加できません。先に1つ削除してください。",

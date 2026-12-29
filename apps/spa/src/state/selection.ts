@@ -2,6 +2,7 @@ import { signal } from "@preact/signals"
 import type { SelectedGroup } from "@domain/groups"
 import { apiAsUser } from "./realtime-call.ts"
 import { callCommand } from "../modules.ts"
+import { sessionState } from "./session.ts"
 import { isUnknownOutcome } from "@spy4x/realtime/calls"
 
 /** What this device keeps of the selection, so the app opens on the right group with no network. */
@@ -19,6 +20,8 @@ export interface SelectionDependencies {
   send(groupId: string): Promise<SelectedGroup>
   readCache(userId: number): SelectionCache | null
   writeCache(userId: number, cache: SelectionCache | null): void
+  /** An operator is looking as the person, and the server refuses every command. */
+  viewing(): boolean
 }
 
 /**
@@ -45,6 +48,8 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
    */
   let choices = 0
   let session = 0
+  /** A group was chosen in a support view: it lives on this page only, and no read replaces it. */
+  let chosen = false
 
   function show(next: string | null, isPending: boolean): void {
     known.value = true
@@ -102,7 +107,7 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
       const server = await dependencies.fetch()
       // A choice made while this read was out is newer than the answer, which may predate it: the
       // choice stays.
-      if (started !== session || choices !== seen || pending.value) return
+      if (started !== session || choices !== seen || pending.value || chosen) return
       show(server.groupId, false)
     } catch (error) {
       if (!isUnknownOutcome(error)) throw error
@@ -118,6 +123,12 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
    */
   async function select(next: string): Promise<void> {
     if (groupId.value === next && !pending.value) return
+    if (dependencies.viewing()) {
+      chosen = true
+      known.value = true
+      groupId.value = next
+      return
+    }
     const started = session
     choices++
     show(next, true)
@@ -142,6 +153,7 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
     session++
     if (!keepCache && userId !== null) dependencies.writeCache(userId, null)
     userId = null
+    chosen = false
     groupId.value = null
     pending.value = false
     known.value = false
@@ -182,6 +194,7 @@ const onlineSelection: SelectionDependencies = {
   send: (groupId) => callCommand("group.select", { groupId }, { attempts: 1 }),
   readCache: readBrowserCache,
   writeCache: writeBrowserCache,
+  viewing: () => Boolean(sessionState.value.viewAs),
 }
 
 /** The page's own store. */

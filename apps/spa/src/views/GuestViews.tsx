@@ -44,6 +44,7 @@ import { createSignInMethodsStore, listProviders } from "../state/sign-in-method
 import { sessionState } from "../state/session.ts"
 import { rememberSentCode } from "../state/sign-in-code.ts"
 import { checkGuestQueue, notesOn, recallUser } from "../modules.ts"
+import { refusedInView } from "./view-only.ts"
 
 /** Where a new guest lands: the notes, where the starter note waits, or the overview without them. */
 const guestHome = () => homePath(notesOn())
@@ -308,12 +309,14 @@ export function GuestTakenView() {
       error={messageText(t, error)}
       navigate={navigate}
       onKeep={async () => {
+        if (refusedInView()) return
         setBusy(true)
         await cancelGuestSwitch()
         setBusy(false)
         navigate(withNext(GUEST_PATHS.keep, next), { replace: true })
       }}
       onSwitch={(choice, password, otp) => {
+        if (refusedInView()) return
         const guestId = sessionState.value.user?.id
         if (guestId !== undefined) void run({ guestId, choice, password, otp }, false)
       }}

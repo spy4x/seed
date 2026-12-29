@@ -63,6 +63,8 @@ export function createDataExportStore(dependencies: DataExportDependencies = dat
         const retryAt = current.value?.nextRequestAt ??
           new Date(Date.now() + ONE_DAY_IN_MILLISECONDS)
         error.value = { kind: "too-soon", retryAt }
+      } else if (result.code === "VIEW_ONLY") {
+        error.value = { kind: "view-only" }
       } else {
         error.value = { kind: "network" }
       }

@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { createThemeStore, ThemeValue } from "@spy4x/preact-signals/theme"
+import { RealtimeRequestError } from "@spy4x/realtime"
 import {
   saveSettings,
   type SettingsStore,
@@ -30,9 +31,12 @@ function server({ lateHints = false, racingHints = false } = {}) {
   }
   const devices: { refresh(): Promise<void> }[] = []
   const told: unknown[] = []
+  const refused: { error: Error | null } = { error: null }
   const hint = () => Promise.all(devices.map((device) => device.refresh()))
   return {
     devices,
+    /** What every later save is refused with, when set. */
+    refused,
     told,
     hint,
     get row() {
@@ -45,6 +49,7 @@ function server({ lateHints = false, racingHints = false } = {}) {
         return row
       }
       if (name === `preferences.save`) {
+        if (refused.error) throw refused.error
         const result = await saveSettings(preferencesDefinition, store, `7`, payload)
         // A late hint reaches the devices after the saving one has its answer.
         if (result.ok) {
@@ -342,6 +347,19 @@ describe(`saving from the dialog`, () => {
 
     expect(outcome).toEqual({ ok: false, reason: `offline` })
     expect(backend.row).toBeNull()
+  })
+
+  it(`says a support view is read-only when it refuses the save`, async () => {
+    const backend = server()
+    const phone = device(backend)
+    await open(phone)
+    backend.refused.error = new RealtimeRequestError(`forbidden`, `no`, undefined, {
+      reason: `VIEW_ONLY`,
+    })
+
+    const outcome = await phone.state.saveDraft(0, DEFAULT_PREFERENCES)
+
+    expect(outcome).toEqual({ ok: false, reason: `viewOnly` })
   })
 })
 
