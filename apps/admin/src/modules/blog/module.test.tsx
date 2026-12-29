@@ -128,6 +128,7 @@ const request = (path: string, demo: boolean) => {
   if (path.endsWith(`/topics`)) return ok({ topics: [] })
   if (path.endsWith(`/newsletter`)) return ok({ enabled: false, lists: [], siteUrl: null })
   if (path.endsWith(`/videos`)) return ok({ videos })
+  if (path.endsWith(`/sharing`)) return ok({ post, rows: [] })
   if (/\/posts(\?|$)/.test(path)) {
     return ok({ posts: [], counts: { all: 0, draft: 0, scheduled: 0, published: 0 } })
   }
@@ -244,6 +245,36 @@ async function click(element: Element): Promise<void> {
     )
   })
 }
+
+it(`shows delivery counts when a scheduled post goes live while away (#3470)`, async () => {
+  let detail: BlogPost = {
+    ...post,
+    status: `scheduled`,
+    publishAt: post.updatedAt,
+    newsletterList: `news`,
+  }
+  const { memory } = await openEditor(`/blog/${ID}`, false, () => detail)
+  const facts = () => document.querySelector(`[data-e2e=admin-blog-publishing]`)?.textContent
+  expect(facts()).toContain(`Goes live`)
+  await act(() => memory.navigate(`/users`))
+  detail = {
+    ...detail,
+    status: `published`,
+    publishedAt: post.updatedAt,
+    newsletterSentAt: post.updatedAt,
+    newsletterRecipients: 4,
+    newsletterOutcome: {
+      sent: 4,
+      skipped: 0,
+      failed: 0,
+      lastAttemptFailed: 0,
+      completedAt: post.updatedAt,
+    },
+  }
+  await act(() => memory.navigate(`/blog/${ID}`))
+  await settleEditor()
+  expect(facts()).toContain(`Sent 4 · Skipped 0 · Failed 0`)
+})
 
 it(`keeps delivery counts on save and replaces them on reopen after a retry (#3470)`, async () => {
   const queued = {

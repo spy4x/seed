@@ -1,5 +1,5 @@
 import type { JSX } from "preact"
-import { useEffect, useMemo } from "preact/hooks"
+import { useEffect, useMemo, useRef } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
 import { IconPencilSquare } from "@spy4x/preact-icons"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
@@ -107,6 +107,7 @@ function BlogEditorView(
   const t = useAdminText()
   const state = blogState(context)
   const id = params.id === `new` ? undefined : params.id
+  const created = useRef<string>()
   // The router's own navigate, for the guard's "Leave" and for moves that keep or drop nothing
   // unsaved: the create page's address change after a save, and the list after a delete. Anything
   // else goes through `context.navigate`, which asks first while edits are unsaved.
@@ -129,11 +130,9 @@ function BlogEditorView(
       return
     }
     const open = state.editor.value
-    // Keep the create redirect and edits intact. Reopening a saved mailing refreshes its report.
+    // A scheduled mailing can go live while away, before we have a queue timestamp.
     if (id !== undefined && open.id === id && open.post !== null) {
-      if (!open.post.newsletterSentAt || !open.post.newsletterList || open.saveStatus !== `saved`) {
-        return
-      }
+      if (created.current === id || !open.post.newsletterList || open.saveStatus !== `saved`) return
     }
     if (id === undefined) state.openNew()
     else void state.openPost(id)
@@ -161,6 +160,7 @@ function BlogEditorView(
   /** After the create page's first save, the page moves to the post's own address. */
   const settle = (saved: { id: string } | null) => {
     if (saved && id === undefined) {
+      created.current = saved.id
       go(ADMIN_BLOG_PATHS.post(saved.id), { replace: true })
     }
   }
