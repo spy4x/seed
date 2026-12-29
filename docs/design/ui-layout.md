@@ -101,8 +101,9 @@ All on the theme scale (`tests/spacing.test.ts`):
 - `gap-2` inside a list or a card, or `divide-y` rows with `px-4 py-3 sm:px-6`.
 
 The e-mail banner and any other notice above the page sit at the top of the same column, never in
-a width of their own. A page shows one of them at a time: the guest's, then the review of other ways
-in after a password reset, then the e-mail banner.
+a width of their own. A page shows one of them at a time: the support view's, then the guest's, then
+the review of other ways in after a password reset, then the e-mail banner. In a support view the
+banner is on every signed-in page and the install offer is hidden.
 
 ## Lists, chips and empty states
 

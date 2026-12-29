@@ -75,6 +75,8 @@ export default {
   "SubscribeForm.botCheckRefused": "Confirmez que vous êtes une personne, puis réessayez.",
   "SubscribeForm.botCheckNoScript":
     "La vérification anti-robot a besoin de JavaScript. Activez-le dans votre navigateur pour vous abonner.",
+  "SubscribeForm.ticketRefused":
+    "Le formulaire n’était pas prêt, rien n’a donc été envoyé. Patientez quelques secondes, puis appuyez de nouveau sur le bouton S’abonner.",
   "SubscriptionConfirm.askAgain": "Demander un nouveau lien",
   "SubscriptionConfirm.doneTitle": "Vous êtes abonné",
   "SubscriptionConfirm.doneText":

@@ -715,7 +715,7 @@ The website (`apps/mpa`) renders every blog page on its server, with no JavaScri
 | -------------- | ------------------------------------------------------------------------------------------------------ |
 | `/blog`        | Every live post in the page's language, newest first; topics as `?topic=` links, whose canonical address stays `/blog`. `/<language>/blog` is the same for that language. |
 | `/blog/<slug>` | One post: trail, dates, reading time, the related feature's link, "In short", cover, the body, one call to action and "Read next". |
-| `/rss.xml`     | RSS 2.0 of the newest posts with their full HTML.                                                      |
+| `/rss.xml`     | RSS 2.0 of the newest English posts with their full HTML; `/<language>/rss.xml` is the same for that language.                                                      |
 
 `apps/mpa/blog.ts` reads the public API and checks each answer's shape. A post that is not live
 answers 404 "This post is not here". With no live post, `/blog` says so and keeps out of search

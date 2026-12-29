@@ -31,7 +31,7 @@ export type GroupImportState =
   /** The file does not fit the plan a new group starts on. */
   | { step: "plan"; refusal: PlanRefusal; notes: number }
   /** The check did not answer: the network, or the server. The same file can be checked again. */
-  | { step: "unchecked" }
+  | { step: "unchecked"; viewOnly?: boolean }
 
 export interface GroupImportScreenProps {
   state: GroupImportState
@@ -301,7 +301,7 @@ function Step(
               </Button>
             }
           >
-            {t.t(`GroupImport.uncheckedHint`)}
+            {t.t(state.viewOnly ? `Reason.VIEW_ONLY` : `GroupImport.uncheckedHint`)}
           </Notice>
         </Stack>
       )
