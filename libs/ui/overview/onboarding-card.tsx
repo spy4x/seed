@@ -263,12 +263,19 @@ export function OnboardingCard(
         <Button
           variant="secondary"
           size="sm"
+          class="min-h-11 sm:min-h-8"
           onClick={onTourStart}
           data-e2e="onboarding-tour-start"
         >
           {t.t(`OnboardingCard.tourStart`)}
         </Button>
-        <Button variant="ghost" size="sm" onClick={end} data-e2e="onboarding-tour-skip">
+        <Button
+          variant="ghost"
+          size="sm"
+          class="min-h-11 sm:min-h-8"
+          onClick={end}
+          data-e2e="onboarding-tour-skip"
+        >
           {t.t(`OnboardingCard.tourSkip`)}
         </Button>
       </span>

@@ -372,8 +372,12 @@ describe("OnboardingView for a guest", () => {
 
       expect(offer()?.textContent).toContain("Take the tour")
       expect(offer()?.textContent).toContain("Skip the tour")
-      expect(root!.querySelector("[data-e2e=onboarding-tour-start]")).not.toBe(null)
-      expect(root!.querySelector("[data-e2e=onboarding-tour-skip]")).not.toBe(null)
+      for (const name of ["start", "skip"]) {
+        const button = root!.querySelector(`[data-e2e=onboarding-tour-${name}]`)!
+        // A thumb-sized target on a phone, the small button's own height from there up.
+        expect([...button.classList]).toContain("min-h-11")
+        expect([...button.classList]).toContain("sm:min-h-8")
+      }
       expect(details()).toBe(null)
     })
 
