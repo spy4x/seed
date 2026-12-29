@@ -710,10 +710,11 @@ describe("two-factor enrolment", () => {
     expect(sessionState.value.user?.mfa).toBe(UserMFAStatus.CONFIGURED)
   })
 
+  const otp: string = "123456"
   for (
     const [name, proof] of [
       ["password", { password: "correct-horse" }],
-      ["current authenticator code", { otp: "123456" }],
+      ["current authenticator code", { otp }],
       ["recent passkey sign-in", {}],
     ] as const
   ) {

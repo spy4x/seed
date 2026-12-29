@@ -2,7 +2,6 @@ import {
   type AccountDeletionBlocker,
   type AccountDeletionStatus,
   type ApiSuccessResponse,
-  type AuthTotpDisconnect,
   type SignedInDevice,
   type SignedInDevicesResponse,
   type TotpConnectStartResponse,
@@ -143,7 +142,7 @@ export async function totpConnectFinish(otp: string): Promise<{ ok: boolean; err
  * minutes ago.
  */
 export async function totpDisconnect(
-  proof: AuthTotpDisconnect,
+  proof: { password: string } | { otp: string } | Record<string, never>,
 ): Promise<{ ok: boolean; error?: string }> {
   const result = await reach<ApiSuccessResponse>(`/api/auth/totp/disconnect`, {
     method: `POST`,
