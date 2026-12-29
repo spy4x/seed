@@ -11,7 +11,7 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
-import { seedAutomaticLocale } from "@platform/i18n.ts"
+import { seedAutomaticLocale } from "@platform/automatic-locale.ts"
 import { ReferralStatus } from "@domain/billing"
 import {
   ADMIN_GROUP_NO_FILTER,

@@ -55,8 +55,9 @@ apps/android  Capacitor 8 wrapper that opens the hosted SPA (docs/android.md). I
               package.json and lockfile, outside the Deno workspace; not in compose.
 apps/ios      The same wrapper for iOS (docs/ios.md), built on macOS with Xcode only.
 
-libs/platform  what the SPA and the admin app share: error-reporting.ts (starts the error
-               reporter), i18n.ts (the interface language and its catalogs), leave.ts (asks
+libs/platform  what the SPA and the admin app share: automatic-locale.ts (the region format
+               when none is pinned, which the mails use too), error-reporting.ts (starts the
+               error reporter), i18n.ts (the interface language and its catalogs), leave.ts (asks
                before unsaved changes are dropped), palette-recent.ts (the search palette's
                recent picks) and shortcuts.ts (keyboard shortcuts). Every other primitive comes
                from spy4x/ts-libs on JSR (@spy4x/platform, @spy4x/server, @spy4x/realtime and
