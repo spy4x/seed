@@ -1110,6 +1110,8 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Liste de partage",
   "AdminBlogEditor.videoLink": "Vidéo et Short",
   "AdminBlogEditor.publishedUpdated": "Publié le {date} · Mis à jour le {updated}.",
+  "AdminBlogEditor.newsletterSkipped":
+    "L’envoi de la newsletter a été ignoré. Le service de messagerie ou la liste choisie était indisponible.",
   "AdminBlogEditor.emailQueued": {
     "one": "E-mail mis en file d’attente le {date} pour {count} abonné.",
     "many": "E-mail mis en file d’attente le {date} pour {count} abonnés.",

@@ -1095,6 +1095,8 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Checklist de divulgação",
   "AdminBlogEditor.videoLink": "Vídeo e Short",
   "AdminBlogEditor.publishedUpdated": "Publicado em {date} · Atualizado em {updated}.",
+  "AdminBlogEditor.newsletterSkipped":
+    "O envio da newsletter foi ignorado. O serviço de e-mail ou a lista selecionada estava indisponível.",
   "AdminBlogEditor.emailQueued": {
     "one": "E-mail incluído na fila em {date} para {count} assinante.",
     "many": "E-mail incluído na fila em {date} para {count} assinantes.",

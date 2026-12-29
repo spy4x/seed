@@ -173,7 +173,8 @@ has. The job publishes it and settles it as never emailed: it clears `newsletter
 timestamp but leaves the flag false. Older posts keep the default false because the timestamp
 alone cannot tell those cases apart. Turning the
 newsletter on later emails only the posts that go live after that, never one that went live while
-it was off. The editor shows no "Email queued" line for such a post.
+it was off. The editor shows “Newsletter skipped” in Publishing only when the flag is true,
+even after the post returns to draft.
 
 The publish call's `newsletterList` names the list to email, or `null` for none. Left out, the post
 keeps the list it has, so an API client that publishes a scheduled post now without naming the
