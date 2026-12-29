@@ -1,6 +1,7 @@
 /** The website's founding price: what `/features` and `/pricing` show for each offer answer. */
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { App } from "@spy4x/preact-server"
 import { PLANS, PRO_PLAN_ID } from "@domain/billing"
 import { pageMiddleware } from "./middleware.ts"
@@ -98,6 +99,19 @@ describe("the website's founding price", () => {
     )
     expect(text).toContain(`holds a place for 40 minutes`)
     expect(jsonLd).not.toContain(`founding`)
+  })
+
+  it("keeps each founding price in one piece in right-to-left text", async () => {
+    answer = offering(63)
+    const arabic = (await page(`/ar/pricing`)).text
+    const price = (amount: number) =>
+      formatMoney(amount, PRO.currency, `ar`, { trailingZeroDisplay: `stripIfInteger` })
+        .replace(/\s+/g, ` `)
+
+    for (const amount of [300, 3000, 400, 4000]) {
+      expect(arabic).toContain(`\u2066${price(amount)}\u2069`)
+    }
+    expect((await page(`/pricing`)).text).not.toContain(`\u2066`)
   })
 
   const without: [string, typeof answer][] = [

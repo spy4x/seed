@@ -1,6 +1,6 @@
 /** A plan's price as the website's sentences name it, for the founding cards and their question. */
 import { BillingPeriod, FOUNDING_HOLD_MS, type Plan, PLANS, priceOf } from "@domain/billing"
-import type { Translator } from "@spy4x/platform/universal/i18n"
+import { textDirection, type Translator } from "@spy4x/platform/universal/i18n"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
 import type { SaleOffer } from "../founding.ts"
 
@@ -15,10 +15,12 @@ export function periodPrice(
   const key = plan.perSeat
     ? (yearly ? `Founding.memberYear` : `Founding.memberMonth`)
     : (yearly ? `Founding.year` : `Founding.month`)
+  const price = formatMoney(priceOf(plan, period, founding)!, plan.currency, t.language, {
+    trailingZeroDisplay: `stripIfInteger`,
+  })
+  // Isolated, or a right-to-left sentence moves the currency sign away from its number.
   return t.t(key, {
-    price: formatMoney(priceOf(plan, period, founding)!, plan.currency, t.language, {
-      trailingZeroDisplay: `stripIfInteger`,
-    }),
+    price: textDirection(t.language) === `rtl` ? `\u2066${price}\u2069` : price,
   })
 }
 
