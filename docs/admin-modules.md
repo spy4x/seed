@@ -52,6 +52,8 @@ Open **Approved** to review testimonials or withdraw approval. The demo only all
 It excludes seeded feedback. Each item has only `message`, `quoteName` and `quotePictureId`.
 The name and picture ID can be null. Withdrawing approval or deleting a quote removes it
 from the next response.
+`GET /api/testimonials/pictures/:pictureId` answers the bytes of a picture, without sign-in, only
+while a quote in that list shows it, and 404 for anything else. Neither answer is cached.
 
 The feedback API lists new messages by default. `GET /api/admin/feedback?status=approved` lists
 approved testimonials across new and done messages. Each item includes `testimonialApproved`.

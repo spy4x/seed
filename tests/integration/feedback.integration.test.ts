@@ -19,6 +19,8 @@ import { DEV_ADMIN_EMAIL, PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.t
 import { FAKE_FEEDBACK, writeFeedback } from "../../apps/worker/demo/feedback.ts"
 import { FeedbackSendCommand } from "../../apps/api/cqrs/commands.ts"
 import { createFeedbackSendHandler } from "../../apps/api/features/feedback/handlers.ts"
+import { anyPicture } from "@server/auth/profile-pictures.ts"
+import { createPublicTestimonialsRoute } from "../../apps/api/routes/testimonials.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -253,6 +255,45 @@ Deno.test(`public testimonials show the agreed picture only while it is the send
       WHERE id = ${maya}
     `
     expect(await feedback.publicTestimonials()).toEqual(withoutPicture)
+  })
+})
+
+Deno.test(`public testimonials serve a picture's bytes only while a listed quote shows it`, async () => {
+  await withSchema(async (sql) => {
+    const feedback = new PostgresFeedback(sql)
+    const maya = await person(sql, `Maya`, `maya@example.com`)
+    const actor = { userId: await person(sql, `Olga`, `olga@example.com`), requestId: null }
+    const own = await picture(sql, maya)
+    const id = uuidV7()
+    await feedback.add(id, maya, fields(`Hi`, { mayQuote: true, quotePictureId: own }))
+    const app = createPublicTestimonialsRoute(
+      () => feedback.publicTestimonials(),
+      (_, next) => next(),
+      {
+        picture: (pictureId) => anyPicture(sql, pictureId),
+        readFile: () => Promise.resolve(new Uint8Array([1])),
+      },
+    )
+    const status = async () => (await app.request(`/pictures/${own}`)).status
+    const setState = (state: number) =>
+      sql`UPDATE users SET picture_state = ${state} WHERE id = ${maya}`
+
+    expect(await status()).toBe(404)
+    await feedback.setTestimonialApproval(id, true, actor)
+    expect(await status()).toBe(200)
+    await feedback.setTestimonialApproval(id, false, actor)
+    expect(await status()).toBe(404)
+    await feedback.setTestimonialApproval(id, true, actor)
+    await setState(1)
+    expect(await status()).toBe(404)
+    await setState(2)
+    expect(await status()).toBe(200)
+    await picture(sql, maya)
+    expect(await status()).toBe(404)
+    await sql`UPDATE users SET picture_id = ${own} WHERE id = ${maya}`
+    expect(await status()).toBe(200)
+    await sql`DELETE FROM users WHERE id = ${maya}`
+    expect(await status()).toBe(404)
   })
 })
 
