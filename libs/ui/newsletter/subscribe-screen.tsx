@@ -111,8 +111,8 @@ export interface SubscribeFormProps {
   /** The page's language, posted as a hidden field: the mails are written in it. */
   language?: string
   /**
-   * The signed ticket the page got from the API, posted as a hidden field: the API mails only
-   * for a form opened at least a moment before. Left out when the page could not get one.
+   * The signed ticket the page got from the API, posted as a hidden field: the API refuses a
+   * post without one, or with one under a moment old. Left out when the page could not get one.
    */
   ticket?: string
   /**
