@@ -605,6 +605,15 @@ describe("AdminBlogVideoScreen", () => {
   ]
   const tile = (name: string) => `[data-e2e=admin-blog-video-candidate-${name}]`
 
+  it(`keeps badges without the replacement warning or candidate images when Files is off`, async () => {
+    const cut = { ...approved, captions: true, thumbnail: false, thumbnailCandidates: candidates }
+    await mount(<AdminBlogVideoScreen {...read(cut, { onUpload: undefined })} />)
+    expect(find("[data-e2e=admin-blog-video-captions-state]").textContent).toBe("Added")
+    expect(find("[data-e2e=admin-blog-video-thumbnail-state]").textContent).toBe("Missing")
+    expect(find("[data-e2e=admin-blog-video-assets]").textContent).not.toContain("draft again")
+    expect(has("[data-e2e=admin-blog-video-candidates]")).toBe(false)
+  })
+
   it("shows each thumbnail candidate of the cut, the chosen one pressed", async () => {
     await mount(
       <AdminBlogVideoScreen
