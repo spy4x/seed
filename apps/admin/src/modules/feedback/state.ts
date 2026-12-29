@@ -1,6 +1,6 @@
 import { signal } from "@preact/signals"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
-import type { AdminFeedbackItem, AdminFeedbackListResponse, FeedbackStatus } from "@domain/feedback"
+import type { AdminFeedbackItem, AdminFeedbackListResponse, FeedbackFilter } from "@domain/feedback"
 import type { FeedbackReplyErrors } from "@ui/admin/feedback-reply-dialog.tsx"
 import { fieldText } from "@ui/shell/message.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -9,7 +9,7 @@ import { adminText } from "../../i18n.ts"
 
 /** Which list the page shows: the status and the page number, as the address carries them. */
 export interface FeedbackView {
-  status: FeedbackStatus
+  status: FeedbackFilter
   page: number
 }
 
@@ -28,6 +28,10 @@ export function createFeedbackState(request: AdminFetch, toasts: ToastStore) {
   const list = signal<AdminFeedbackListResponse | null>(null)
   const error = signal<string | null>(null)
   const marking = signal<string | null>(null)
+  const previewing = signal<AdminFeedbackItem | null>(null)
+  const saving = signal(false)
+  const approvalError = signal<string | null>(null)
+  let read = 0
   const replying = signal<AdminFeedbackItem | null>(null)
   const drafts = signal<Record<string, string>>({})
   const sending = signal(false)
@@ -39,6 +43,9 @@ export function createFeedbackState(request: AdminFetch, toasts: ToastStore) {
     list,
     error,
     marking,
+    previewing,
+    saving,
+    approvalError,
     /** The item whose reply dialog is open, or `null`. */
     replying,
     /** The unsent replies by item id. */
@@ -48,13 +55,18 @@ export function createFeedbackState(request: AdminFetch, toasts: ToastStore) {
 
     /** Reads `view`; a list of another view is dropped first, so it never shows under its tab. */
     async load(view: FeedbackView = shown): Promise<void> {
-      if (view.status !== shown.status || view.page !== shown.page) list.value = null
+      const current = ++read
+      if (view.status !== shown.status || view.page !== shown.page) {
+        list.value = null
+        error.value = null
+        state.preview(null)
+      }
       shown = view
       const result = await request<AdminFeedbackListResponse>(
         `/api/admin/feedback?status=${view.status}&page=${view.page}`,
       )
       // An answer for a view left meanwhile is not shown.
-      if (view !== shown) return
+      if (current !== read) return
       // A page past the last, such as after marking the last item of one, shows the last page.
       if (result.ok && result.data.items.length === 0 && result.data.total > 0) {
         const last = Math.ceil(result.data.total / result.data.pageSize)
@@ -64,6 +76,41 @@ export function createFeedbackState(request: AdminFetch, toasts: ToastStore) {
         list.value = result.data
         error.value = null
       } else error.value = result.error.message
+    },
+
+    preview(item: AdminFeedbackItem | null): void {
+      previewing.value = item?.mayQuote ? item : null
+      approvalError.value = null
+    },
+
+    /** Commit only the decision shown in the preview, then reconcile the current page. */
+    async changeApproval(demo: boolean | undefined): Promise<void> {
+      const item = previewing.value
+      if (!item || saving.value || demo !== false) return
+      const withdraw = item.testimonialApproved
+      const view = shown
+      saving.value = true
+      approvalError.value = null
+      const result = await request(
+        `/api/admin/feedback/${item.id}/${withdraw ? `withdraw` : `approve`}`,
+        post({}),
+      )
+      if (!result.ok) {
+        const message = adminText().t(
+          withdraw ? `AdminFeedback.withdrawError` : `AdminFeedback.approveError`,
+        )
+        if (previewing.value === item) approvalError.value = message
+        else if (shown === view) error.value = message
+      } else {
+        toasts.success({
+          body: adminText().t(withdraw ? `AdminFeedback.withdrawn` : `AdminFeedback.approvedToast`),
+          dataE2E: `admin-feedback-toast`,
+        })
+        await state.load()
+        if (error.value) list.value = null
+        if (previewing.value === item) state.preview(null)
+      }
+      saving.value = false
     },
 
     /** Marks `item` done, or new again; answers whether it went through. */
