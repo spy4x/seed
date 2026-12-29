@@ -257,6 +257,39 @@ test.describe("first steps", () => {
     })
   }
 
+  for (
+    const [language, next, goTo, signOut] of [
+      ["en", "Next", "Go to Account", "Sign out"],
+      ["ar", "التالي", "الحساب", "تسجيل الخروج"],
+    ]
+  ) {
+    test(`double-clicking Go to Account keeps the menu open and the user signed in (${language})`, async ({ page, request }) => {
+      const email = `e2e_onboarding_double_${language}@example.com`
+      await cleanup(request, email)
+      try {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await page.addInitScript((lang) => localStorage.setItem("language", lang), language)
+        await signUpInPage(page, email, password, card(page))
+        await page.locator("[data-e2e=onboarding-tour-start]").click()
+        const tour = page.getByRole("dialog")
+        for (let step = 1; step < 4; step++) {
+          await tour.getByRole("button", { name: next }).click()
+        }
+
+        await tour.getByRole("button", { name: goTo }).dblclick({ delay: 75 })
+        // Let the 400 ms repeat-click guard expire before deliberately clicking Sign out.
+        await page.waitForTimeout(500)
+        expect((await page.request.get("/api/auth/me")).status()).toBe(200)
+        await expect(page.locator("[data-e2e=account-menu-header]")).toBeFocused()
+        await page.getByRole("menuitem", { name: signOut }).click()
+        await expect(page.locator("[data-e2e=auth-form-login]")).toBeVisible()
+        expect((await page.request.get("/api/auth/me")).status()).toBe(401)
+      } finally {
+        await cleanup(request, email)
+      }
+    })
+  }
+
   test("on a phone, no tour step offers Go to, since its target is hidden", async ({ page, request }) => {
     const email = "e2e_onboarding_phone_goto@example.com"
     await cleanup(request, email)

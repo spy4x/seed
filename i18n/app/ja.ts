@@ -41,6 +41,10 @@ export default {
   "BlogComment.loading": "記事を読み込んでいます…",
   "BlogComment.loadFailed": "記事を読み込めませんでした。接続を確認して、もう一度お試しください。",
   "BlogComment.retry": "再試行",
+  "BlogComment.limited": "リクエストが多すぎます。少し待ってからもう一度お試しください。",
+  "BlogComment.blog": "ブログへ移動",
+  "BlogComment.copyDraft":
+    "このページを離れる前にコメントをコピーしてください。その後、アカウントにログイン方法を追加してください。",
   "BlogComment.gone": "この記事はもうありません。",
   "BlogComment.field": "コメント",
   "BlogComment.hint": "コメントは、担当者が1件ずつ読んでから表示されます。",

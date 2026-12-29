@@ -176,6 +176,37 @@ Deno.test(`only a push to a pull request starts the workflow, which can only rea
   }
 })
 
+Deno.test(`hourly dispatch runs both suites on the main event commit and propagates failures`, async () => {
+  const path = `.github/workflows/hourly.yml`
+  const hourly = parse(await read(path)) as typeof github
+  expect(hourly.on, `${path}: allow only dispatch without inputs`).toEqual({
+    workflow_dispatch: null,
+  })
+  expect(hourly.permissions, `${path}: grant only contents read`).toEqual({ contents: `read` })
+  const suites = [FILE_STORE, SHELL_TESTS]
+  expect(Object.keys(hourly.jobs).sort(), `${path}: run both suites`).toEqual(suites)
+  for (const name of suites) {
+    const job = hourly.jobs[name]
+    const fix = `${path}: run ${name} unconditionally on main with browser.yml's steps`
+    expect(job.if, fix).toBe(`github.ref == 'refs/heads/main'`)
+    expect(job, fix).not.toHaveProperty(`needs`)
+    expect(job, fix).not.toHaveProperty(`continue-on-error`)
+    expect(job, fix).not.toHaveProperty(`permissions`)
+    const [guard, ...steps] = job.steps
+    expect(guard, `${path}: check main's exact case before checkout`).toEqual({
+      run: `test "$GITHUB_REF" = refs/heads/main`,
+    })
+    expect(steps, fix).toEqual(github.jobs[name].steps)
+    for (const step of steps) {
+      if (step.uses?.startsWith(`actions/checkout@`)) {
+        expect(step.with, `${path}: check out the event commit without credentials`).toEqual({
+          "persist-credentials": false,
+        })
+      }
+    }
+  }
+})
+
 Deno.test(`browser needs every other job, runs always, and only the planned jobs can be skipped`, () => {
   const names = Object.keys(github.jobs)
   const jobs = [...JOBS.map(({ job }) => job), SHELL_TESTS, FILE_STORE]
