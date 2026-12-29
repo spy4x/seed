@@ -7,10 +7,12 @@ const PEPPER = "p".repeat(32)
 const DEV = { ENV: "dev", AUTH_PEPPER: PEPPER, SEED_PASSWORD: "12345678" }
 
 Deno.test("readSeedOptions accepts the API's pepper and a sign-up-sized password", () => {
-  expect(readSeedOptions(DEV)).toEqual({
-    pepper: PEPPER,
-    password: "12345678",
-  })
+  for (const DEMO_MODE of [undefined, `true`]) {
+    expect(readSeedOptions({ ...DEV, DEMO_MODE })).toEqual({
+      pepper: PEPPER,
+      password: `12345678`,
+    })
+  }
 })
 
 Deno.test("readSeedOptions refuses a missing or short AUTH_PEPPER", () => {
@@ -24,17 +26,16 @@ Deno.test("readSeedOptions refuses a password sign-up would refuse", () => {
   }
 })
 
-Deno.test("readSeedOptions refuses to seed unless ENV is dev or the public demo is on", () => {
-  for (const ENV of ["prod", "test", "", undefined]) {
-    for (const DEMO_MODE of [undefined, "", "1", "TRUE", "yes"]) {
-      expect(() => readSeedOptions({ ...DEV, ENV, DEMO_MODE })).toThrow(
-        new SeedConfigError(
-          "ENV must be dev, or DEMO_MODE true: seeding is for a development database or the public demo only",
-        ),
-      )
+Deno.test(`db:seed refuses non-dev environments before checking secrets, even in demo mode`, () => {
+  const refusal = new SeedConfigError(
+    `ENV must be dev for db:seed. The worker seeds the public demo.`,
+  )
+  for (const ENV of [`prod`, `test`, ``, undefined]) {
+    for (const DEMO_MODE of [`true`, `false`, undefined, ``, `1`, `TRUE`, `yes`]) {
+      expect(() => readSeedOptions({ ...DEV, ENV, DEMO_MODE })).toThrow(refusal)
+      expect(() => readSeedOptions({ ENV, DEMO_MODE })).toThrow(refusal)
     }
   }
-  expect(readSeedOptions({ ...DEV, ENV: "prod", DEMO_MODE: "true" }).password).toBe("12345678")
 })
 
 Deno.test("the development administrator's address is on a domain reserved for examples", () => {
