@@ -547,9 +547,8 @@ pushed. Setup:
 2. Set `IMAGE_PREFIX` at the top of `release.yml` (the Docker Hub name, without the image suffix).
 3. Keep `<IMAGE_PREFIX>-base` public: the product images start from the published base image,
    which kaniko pulls without a login. The other nine may be private ([releases](releases.md)).
-4. Add `github_release_token` as a Woodpecker repository secret for the `tag` event only.
-   Use a fine-grained GitHub token for this repository alone with **Contents** read and write.
-   This permission also allows changes to repository files. Restrict who can push release tags.
+4. Keep GitHub Actions enabled for the GitHub release. It needs no GitHub secret. Restrict who can
+   push release tags.
 
 For `spy4x/seed` only, install the hourly scheduler above and follow the
 [annotated tag instructions](releases.md). Allow the guard outbound access to
@@ -563,10 +562,12 @@ into a tar file without any secret, and only crane gets the Docker Hub token to 
 without a pre-release suffix also gets `latest`. The worker and the migration run the API image, so
 there is no worker image. How to cut a release: [Publish a release](releases.md).
 
-After all pushes, `render-assets` fills in the image prefix and tag in `compose.images.yml`
-and `images.env.example` without secrets. Only `github-release` receives `github_release_token`.
-It runs GitHub CLI outside the checkout, uploads both files to a draft and publishes it.
-Retrying reuses the release for that tag and replaces the two files.
+The GitHub release comes from `.github/workflows/release.yml`, which the same tag starts. It waits
+until Woodpecker reports `ci/woodpecker/tag/release` as passed on the commit, and fails when that
+workflow, `ci` or `ci-browser` fails. Then it fills in the image prefix and tag in
+`compose.images.yml` and `images.env.example`, uploads both to a draft and publishes it. It uses
+GitHub's own token for the job, which may write repository contents, so it runs no repository code.
+What to do when it fails: [Retry a release](releases.md#retry-a-release).
 
 ## The CI image
 
