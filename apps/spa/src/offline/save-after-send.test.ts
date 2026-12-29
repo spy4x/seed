@@ -129,6 +129,7 @@ function device(held: { notes?: NoteItem[]; tags?: TagItem[] } = {}) {
   }
   return {
     server,
+    calls,
     net,
     writes,
     layer,
@@ -180,6 +181,60 @@ async function editedOffline() {
   await page.store.open(groupId, note.id)
   return { dev, ...page, id: note.id }
 }
+
+describe("deleting a row while its offline edit is queued", () => {
+  it("keeps a refused note visible for resolution without offering Undo", async () => {
+    const { dev, store, id } = await editedOffline()
+    dev.others()
+    dev.net.up = true
+
+    expect(await store.remove({ id, version: store.editing.value!.version })).toBe(false)
+    expect(store.listError.value).toBe(NOTE_MESSAGES.deleteConflict)
+    expect(store.undo.value).toBeNull()
+    expect(store.notes.value.map((n) => n.id)).toEqual([id])
+    const { outbox } = dev.layer.notes
+    expect(outbox.entries()[0]).toMatchObject({ kind: "delete", status: "conflict" })
+    await outbox.useTheirs(outbox.entries()[0])
+    await store.refresh()
+    expect(store.notes.value.map((n) => n.body)).toEqual(["theirs"])
+  })
+
+  it("keeps a refused tag visible for resolution", async () => {
+    const { dev, store, id } = await tagEditedOffline()
+    dev.others()
+    dev.net.up = true
+
+    expect(await store.remove(id)).toBe(false)
+    expect(store.listError.value).toBe(TAG_MESSAGES.conflict)
+    expect(store.tags.value.map((t) => t.id)).toEqual([id])
+    const { outbox } = dev.layer.tags
+    expect(outbox.entries()[0]).toMatchObject({ kind: "delete", status: "conflict" })
+    await outbox.useTheirs(outbox.entries()[0])
+    await store.refresh()
+    expect(store.tags.value.map((t) => t.name)).toEqual(["Theirs"])
+  })
+
+  it("reports a tag that disappeared while checking a refused delete", async () => {
+    const { dev, store, id } = await tagEditedOffline()
+    dev.others()
+    dev.net.up = true
+    dev.calls.query = () => Promise.resolve({})
+
+    expect(await store.remove(id)).toBe(false)
+    expect(store.listError.value).toBe(TAG_MESSAGES.gone)
+    expect(dev.layer.tags.outbox.entries()[0].conflict?.reason).toBe("gone")
+  })
+
+  it("reports a rejected delete without claiming the note changed", async () => {
+    const { dev, store, id } = await editedOffline()
+    dev.net.up = true
+    dev.calls.command = () => Promise.reject(new RealtimeRequestError("forbidden", "Denied"))
+
+    expect(await store.remove({ id, version: store.editing.value!.version })).toBe(false)
+    expect(store.listError.value).toBe(NOTE_MESSAGES.delete)
+    expect(dev.layer.notes.outbox.entries()[0].conflict?.message).toBe("Denied")
+  })
+})
 
 const origins = [["created", createdOffline], ["edited", editedOffline]] as const
 
