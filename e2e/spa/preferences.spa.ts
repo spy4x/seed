@@ -1,3 +1,4 @@
+import { seedNote } from "../fixtures/notes.ts"
 import { expect, type Page, test } from "@playwright/test"
 import { gotoApp, openProfile, signIn } from "../fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
@@ -38,11 +39,7 @@ test("a region format, clock and first day saved on the profile reach the server
     const selected = await page.request.get("/api/groups/selected")
     const { groupId } = await selected.json()
     const noteId = uuidV7()
-    const note = await page.request.post(`/api/groups/${groupId}/notes`, {
-      headers,
-      data: { id: noteId, title: "Trip", body: "passport" },
-    })
-    expect(note.status(), await note.text()).toBe(201)
+    await seedNote(page.request, headers, { groupId, id: noteId, title: "Trip", body: "passport" })
 
     await openProfile(page, "region")
     const example = page.locator("[data-e2e=preferences-example]")
