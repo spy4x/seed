@@ -7,6 +7,81 @@ api=$HOME/sync/code/dotfiles/tools/woodpecker-api.sh
 dir=$HOME/.local/state/seed-hourly
 merge=$HOME/.local/state/seed-merge
 state=$dir/runs.json
+
+# Read only the two returned IDs. A newer main cannot displace outstanding runs.
+poll() {
+  local wood git jobs
+  wood=$("$api" "repos/15/pipelines/$number" | jq -cs 'if length==1 then .[0] else null end') || return 1
+  git=$(gh api "repos/spy4x/seed/actions/runs/$run" | jq -cs 'if length==1 then .[0] else null end') || return 1
+  jobs=$(gh api "repos/spy4x/seed/actions/runs/$run/jobs" | jq -cs 'if length==1 then .[0] else null end') || return 1
+  printf '%s\n' "$wood" "$git" "$jobs" | jq -ser --arg sha "$sha" --argjson record "$record" '
+    def fresh: type=="number" and . >= $record.since and . <= now+60;
+    def complete: .status=="completed" and .conclusion=="success";
+    def steps:
+      {"ci":["clone","postgres","valkey","install","audit","secrets","check","integration",
+             "backup-restore","alert-rules","runtimes"],
+       "ci-browser":["clone","postgres","valkey","valkey-smoke","ready","browser","lighthouse","e2e-full"],
+       "e2e-switched":["clone","postgres","valkey","e2e-switched"]};
+    def workflow:
+      .name as $name | .state=="success" and .pipeline_id==$record.id and
+      (.children|type=="array" and (map(.name)|sort)==(steps[$name]|sort) and
+        all(.pipeline_id==$record.id and .state=="success" and .exit_code==0 and (.finished|fresh)));
+    def wood:
+      .number==$record.number and .id==$record.id and .commit==$sha and (.created|fresh) and
+      .branch=="main" and .ref=="refs/heads/main" and .event=="cron" and .cron=="hourly";
+    def github:
+      .id==$record.run and .event=="workflow_dispatch" and .path==".github/workflows/hourly.yml" and
+      .head_sha==$sha and .head_branch=="main" and (.created_at|fromdateiso8601|fresh);
+    def jobs($attempt):
+      .total_count==2 and (.jobs|type=="array" and (map(.name)|sort)==["file-store","shell-tests"]
+      and all(.run_id==$record.run and .head_sha==$sha and .head_branch=="main" and
+        .run_attempt==$attempt and complete));
+    try (
+      . as [$w,$g,$j] |
+      if length!=3 or ($w|wood|not) or ($g|github|not) then "failed"
+      elif ($w.status=="pending" or $w.status=="running" or $w.status=="blocked" or
+            $g.status=="queued" or $g.status=="in_progress" or $g.status=="waiting") then "pending"
+      elif ($w|.status=="success" and (.finished|fresh) and
+            (.workflows|type=="array" and (map(.name)|sort)==(steps|keys) and all(workflow)))
+        and ($g|complete and (.run_attempt|type=="number" and .>0))
+        and ($j|jobs($g.run_attempt)) then "pass"
+      else "failed" end
+    ) catch "failed"'
+}
+
+if (( $# )); then
+  if [[ $# == 1 && $1 == --latest ]]; then
+    requested=''
+  elif [[ $# == 2 && $1 == --verify && $2 =~ ^[0-9a-f]{40}$ ]]; then
+    requested=$2
+  else
+    echo "Usage: $0 [--latest | --verify SHA]" >&2
+    exit 2
+  fi
+
+  # Keep the snapshot stable through both live reads. Never dispatch or report.
+  exec 8< "$dir"
+  flock -sn 8
+  record=$(jq -cse --arg requested "$requested" '
+    def positive: type=="number" and .>0 and floor==.;
+    select(length==1) | .[0].runs | select(type=="object") | to_entries |
+    map(select(.value.result=="pass" and ($requested=="" or .key==$requested))) |
+    max_by(.value.since) | select(.!=null) | select(.key|test("^[0-9a-f]{40}\\z")) |
+    .value + {sha:.key} |
+    select([.number,.id,.run,.since]|all(positive)) |
+    select(.since<=now and now-.since<=86400)' "$state") || {
+      echo "No fresh pass found. Check the hourly scheduler and retry after a successful run." >&2
+      exit 1
+    }
+  sha=$(jq -er .sha <<< "$record")
+  number=$(jq -er .number <<< "$record")
+  run=$(jq -er .run <<< "$record")
+  result=$(poll)
+  [[ $result == pass ]]
+  echo "$sha"
+  exit 0
+fi
+
 mkdir -p "$dir" "$merge"
 exec 8< "$dir"
 flock -n 8 || exit 0
@@ -52,47 +127,6 @@ else
   save '.runs[.main] |= if .run and .number then .result="pending" else . end'
 fi
 exec 9<&-
-
-# Read only the two returned IDs. A newer main cannot displace outstanding runs.
-poll() {
-  local wood git jobs
-  wood=$("$api" "repos/15/pipelines/$number" | jq -cs 'if length==1 then .[0] else null end') || return 1
-  git=$(gh api "repos/spy4x/seed/actions/runs/$run" | jq -cs 'if length==1 then .[0] else null end') || return 1
-  jobs=$(gh api "repos/spy4x/seed/actions/runs/$run/jobs" | jq -cs 'if length==1 then .[0] else null end') || return 1
-  printf '%s\n' "$wood" "$git" "$jobs" | jq -ser --arg sha "$sha" --argjson record "$record" '
-    def fresh: type=="number" and . >= $record.since and . <= now+60;
-    def complete: .status=="completed" and .conclusion=="success";
-    def steps:
-      {"ci":["clone","postgres","valkey","install","audit","secrets","check","integration",
-             "backup-restore","alert-rules","runtimes"],
-       "ci-browser":["clone","postgres","valkey","valkey-smoke","ready","browser","lighthouse","e2e-full"],
-       "e2e-switched":["clone","postgres","valkey","e2e-switched"]};
-    def workflow:
-      .name as $name | .state=="success" and .pipeline_id==$record.id and
-      (.children|type=="array" and (map(.name)|sort)==(steps[$name]|sort) and
-        all(.pipeline_id==$record.id and .state=="success" and .exit_code==0 and (.finished|fresh)));
-    def wood:
-      .number==$record.number and .id==$record.id and .commit==$sha and (.created|fresh) and
-      .branch=="main" and .ref=="refs/heads/main" and .event=="cron" and .cron=="hourly";
-    def github:
-      .id==$record.run and .event=="workflow_dispatch" and .path==".github/workflows/hourly.yml" and
-      .head_sha==$sha and .head_branch=="main" and (.created_at|fromdateiso8601|fresh);
-    def jobs($attempt):
-      .total_count==2 and (.jobs|type=="array" and (map(.name)|sort)==["file-store","shell-tests"]
-      and all(.run_id==$record.run and .head_sha==$sha and .head_branch=="main" and
-        .run_attempt==$attempt and complete));
-    try (
-      . as [$w,$g,$j] |
-      if length!=3 or ($w|wood|not) or ($g|github|not) then "failed"
-      elif ($w.status=="pending" or $w.status=="running" or $w.status=="blocked" or
-            $g.status=="queued" or $g.status=="in_progress" or $g.status=="waiting") then "pending"
-      elif ($w|.status=="success" and (.finished|fresh) and
-            (.workflows|type=="array" and (map(.name)|sort)==(steps|keys) and all(workflow)))
-        and ($g|complete and (.run_attempt|type=="number" and .>0))
-        and ($j|jobs($g.run_attempt)) then "pass"
-      else "failed" end
-    ) catch "failed"'
-}
 
 outstanding=$(jq -r '.main as $main | .runs|to_entries[] |
   select(.value.result!="unknown" and (.key==$main or

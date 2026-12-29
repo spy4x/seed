@@ -37,6 +37,7 @@ if [[ $0 == */gh || $0 == */woodpecker-api.sh ]]; then
       [[ $fault != ambiguous ]] || exit 1
       jq '{workflow_run_id:.id,html_url:("https://github.com/spy4x/seed/actions/runs/"+(.id|tostring))}' "$HOME/git-$tip" ;;
     repos/15/pipelines/*)
+      echo "$1" >> "$HOME/reads"
       flock -n "$HOME/.local/state/seed-merge" true || exit 2
       cat "$HOME/wood-${1##*/}" ;;
     "api repos/spy4x/seed/actions/runs/"*/jobs)
@@ -102,6 +103,81 @@ fixture() {
   ln -sf "wood-$1" "$HOME/wood-$tip"
   ln -sf "git-$1" "$HOME/git-$tip"
 }
+
+# Exercise selectors before the timer creates state.
+dir=${state%/*}
+errors=0
+query() {
+  local want=$1 got='' status=0
+  shift
+  got=$(bash infra/scripts/seed-hourly.sh "$@" 2>"$HOME/query-error") || status=$?
+  if [[ $got != "$want" || ( -z $want && $status == 0 ) || ( -n $want && $status != 0 ) ]]; then
+    echo "$scenario: $* expected '$want', got '$got' (exit $status)"
+    errors=$((errors + 1))
+  fi
+}
+fixture 1
+newest=$tip
+fixture 2
+older=$tip
+fixture 3
+scenario="missing state stays absent"
+query '' --latest
+[[ ! -e $dir ]] || { echo "$scenario: created directory"; errors=$((errors + 1)); }
+mkdir -p "$dir" "$HOME/.local/state/seed-merge"
+jq -n --arg a "$newest" --arg b "$older" --arg c "$tip" '
+  def pass($id;$age): {$id,number:$id,run:$id,since:((now|floor)-$age),result:"pass"};
+  {main:$c,runs:{($a):pass(1;60),($b):pass(2;120),($c):(pass(3;0)|.result="pending")}}' > "$HOME/base"
+cp "$HOME/base" "$state"
+scenario="invalid arguments never run the timer"
+query '' --other
+query '' --latest extra
+query '' --verify
+query '' --verify ''
+query '' --verify "$newest" extra
+query '' --verify short
+scenario="newest pass wins despite newer pending and later entries"
+query "$newest" --latest
+query "$newest" --latest
+scenario="verify selects only the requested pass"
+query "$older" --verify "$older"
+query '' --verify "$tip"
+query '' --verify "f${tip:1}"
+grep -q 'No fresh pass' "$HOME/query-error" || { echo "Missing guidance for an absent run"; exit 1; }
+scenario="busy scheduler fails closed"
+exec 7< "$dir"
+flock 7
+query '' --latest
+exec 7<&-
+scenario="reads preserve the state file"
+cmp "$HOME/base" "$state" || { echo "$scenario"; errors=$((errors + 1)); }
+for scenario in 'wood .commit="other"' 'wood .workflows|=.[1:]' 'git .head_sha="other"' \
+  'git .status="queued"' 'jobs .jobs|=.[1:]'; do
+  fixture 1
+  file=$HOME/${scenario%% *}-1
+  jq "${scenario#* }" "$file" > "$HOME/bad"
+  mv "$HOME/bad" "$file"
+  query '' --latest
+  query '' --verify "$newest"
+done
+fixture 1
+scenario="provider outage"
+fault=outage query '' --latest
+: > "$HOME/reads"
+for scenario in '.result="unknown"' '.result="error"' '.result="pending"' '.result="failed"' \
+  '.since-=86400' '.since=(now+10|floor)' '.since=null' '.number=0' '.id=-1' '.run="1"'; do
+  jq --arg a "$newest" ".runs={(\$a):.runs[\$a]} | .runs[\$a] |= ($scenario)" "$HOME/base" > "$state"
+  query '' --latest
+  query '' --verify "$newest"
+done
+for scenario in 'empty' '.,.' '.runs=[]' '.runs={bad:(.runs|first(.[]))}'; do
+  jq "$scenario" "$HOME/base" > "$state"
+  query '' --latest
+done
+[[ ! -e $HOME/posts && ! -s $HOME/issues ]] || { echo "Query performed a write"; exit 1; }
+(( errors == 0 ))
+[[ ! -s $HOME/reads ]] || { echo "Invalid state reached a provider"; exit 1; }
+mv "$state" "$HOME/queried"
 
 scenario="new main runs both once, records both links and survives restart"
 fixture 1
