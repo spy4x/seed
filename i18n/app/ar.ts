@@ -1177,6 +1177,7 @@ export default {
   "OnboardingCard.noteText": "ملاحظة الترحيب كتبناها نحن. اكتب واحدة خاصة بك.",
   "OnboardingCard.noteAction": "كتابة ملاحظة",
   "OnboardingCard.inviteTitle": "ادعُ شخصًا إلى مجموعتك",
+  "OnboardingCard.inviteDemoTitle": "ادعُ شخصًا إلى مجموعتك. تضمّ مجموعتك التجريبية أعضاء بالفعل.",
   "OnboardingCard.inviteText": "سيرى الملاحظات نفسها مباشرة، بالدور الذي تمنحه إياه.",
   "OnboardingCard.inviteTextPlain": "سيرى تغييرات المجموعة مباشرة، بالدور الذي تمنحه إياه.",
   "OnboardingCard.inviteAction": "دعوة شخص",
@@ -2666,7 +2667,7 @@ export default {
   },
   "AccountDelete.copyFirst": "تريد نسخة أولًا؟ <link>نزّل بياناتك</link>.",
   "AccountDelete.deleteHidden": "حذف<hidden> حسابي</hidden>",
-  "AccountDelete.checking": "جارٍ التحقق من مجموعاتك…",
+  "AccountDelete.checking": "جارٍ التحقق من حسابك…",
   "AccountDelete.explain": {
     "zero":
       "سيُسجَّل خروجك من كل الأجهزة فورًا، ويُحذف حسابك والمجموعات التي تستخدمها وحدك نهائيًا. الملاحظات التي كتبتها في مجموعات الآخرين تبقى هناك، منسوبةً إلى «مستخدم محذوف».",
@@ -2682,8 +2683,11 @@ export default {
       "سيُسجَّل خروجك من كل الأجهزة فورًا. يُحذف حسابك والمجموعات التي تستخدمها وحدك نهائيًا بعد {count} يوم، وإن سجّلت الدخول قبل ذلك يُستعاد حسابك. الملاحظات التي كتبتها في مجموعات الآخرين تبقى هناك، منسوبةً إلى «مستخدم محذوف».",
   },
   "AccountDelete.deleting": "جارٍ الحذف…",
-  "AccountDelete.blocked":
-    "أنت تملك مجموعات ما زال آخرون يستخدمونها أو يدفعون مقابلها. عالج كل واحدة منها أولًا، ثم عُد إلى هنا.",
+  "AccountDelete.blocked": "قبل حذف حسابك، عالج كل بند أدناه.",
+  "AccountDelete.personalPlan": "خطتك الشخصية",
+  "AccountDelete.personalSubscription": "ألغِ خطتك الشخصية أولًا.",
+  "AccountDelete.personalEnding": "أُلغيت خطتك لكنها تستمر حتى {day}. انتظر حتى تنتهي.",
+  "AccountDelete.personalEndingPeriod": "أُلغيت خطتك. انتظر حتى تنتهي الفترة المدفوعة.",
   "ApprovalPage.pageTitle": "توصيل {app} · {product}",
   "ApprovalPage.title": "هل تريد توصيل {app} بـ {product}؟",
   "ApprovalPage.selfNamed": "يسمّي التطبيق نفسه «<name>{selfName}</name>». لم نتحقق من هذا الاسم.",

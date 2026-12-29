@@ -995,6 +995,8 @@ export default {
   "OnboardingCard.noteText": "Die Willkommensnotiz ist von uns. Schreib jetzt eine eigene.",
   "OnboardingCard.noteAction": "Notiz schreiben",
   "OnboardingCard.inviteTitle": "Lade jemanden in deine Gruppe ein",
+  "OnboardingCard.inviteDemoTitle":
+    "Lade jemanden in deine Gruppe ein. Deine Beispielgruppe hat schon Mitglieder.",
   "OnboardingCard.inviteText":
     "Die Person sieht dieselben Notizen live, mit der Rolle, die du ihr gibst.",
   "OnboardingCard.inviteTextPlain":
@@ -2434,7 +2436,7 @@ export default {
   },
   "AccountDelete.copyFirst": "Willst du vorher eine Kopie? <link>Lade deine Daten herunter</link>.",
   "AccountDelete.deleteHidden": "Löschen<hidden>: mein Konto</hidden>",
-  "AccountDelete.checking": "Deine Gruppen werden geprüft …",
+  "AccountDelete.checking": "Dein Konto wird geprüft …",
   "AccountDelete.explain": {
     "one":
       "Du wirst sofort auf allen Geräten abgemeldet. Dein Konto und die Gruppen, die nur du nutzt, werden in {count} Tag endgültig gelöscht. Melde dich vorher an, um dein Konto wiederherzustellen. Notizen, die du in Gruppen anderer geschrieben hast, bleiben dort und werden „Gelöschter Nutzer“ zugeordnet.",
@@ -2442,8 +2444,13 @@ export default {
       "Du wirst sofort auf allen Geräten abgemeldet. Dein Konto und die Gruppen, die nur du nutzt, werden in {count} Tagen endgültig gelöscht. Melde dich vorher an, um dein Konto wiederherzustellen. Notizen, die du in Gruppen anderer geschrieben hast, bleiben dort und werden „Gelöschter Nutzer“ zugeordnet.",
   },
   "AccountDelete.deleting": "Wird gelöscht …",
-  "AccountDelete.blocked":
-    "Dir gehören Gruppen, die andere noch nutzen oder für die noch bezahlt wird. Kläre zuerst jede davon und komm dann zurück.",
+  "AccountDelete.blocked": "Kläre die folgenden Punkte, bevor du dein Konto löschst.",
+  "AccountDelete.personalPlan": "Dein persönlicher Tarif",
+  "AccountDelete.personalSubscription": "Kündige zuerst deinen persönlichen Tarif.",
+  "AccountDelete.personalEnding":
+    "Dein Tarif ist gekündigt, läuft aber noch bis {day}. Warte, bis er endet.",
+  "AccountDelete.personalEndingPeriod":
+    "Dein Tarif ist gekündigt. Warte, bis der bezahlte Zeitraum endet.",
   "ApprovalPage.pageTitle": "{app} verbinden · {product}",
   "ApprovalPage.title": "{app} mit {product} verbinden?",
   "ApprovalPage.selfNamed":

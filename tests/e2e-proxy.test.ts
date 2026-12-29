@@ -19,13 +19,19 @@ function sparePort(): number {
   return listener.addr.port
 }
 
-Deno.test("the browser tests' proxy sends an OAuth path to the API, as production does", async () => {
+Deno.test("the browser tests' proxy sends an OAuth path to the API and the socket's to its port, as production does", async () => {
   const api = echo(`api`)
+  const sockets = echo(`sockets`)
   const site = echo(`site`)
   const front = sparePort()
   const proxy = new Deno.Command(`deno`, {
     args: [`run`, `--allow-net`, `--allow-env`, `e2e/mpa/proxy.ts`],
-    env: { FRONT_PORT: `${front}`, API_PORT: `${api.port}`, SITE_PORT: `${site.port}` },
+    env: {
+      FRONT_PORT: `${front}`,
+      API_PORT: `${api.port}`,
+      API_WS_PORT: `${sockets.port}`,
+      SITE_PORT: `${site.port}`,
+    },
     stdout: `null`,
     stderr: `piped`,
   }).spawn()
@@ -38,10 +44,12 @@ Deno.test("the browser tests' proxy sends an OAuth path to the API, as productio
 
     expect(await ask(`/authorize?client_id=a`)).toBe(`api /api/authorize?client_id=a`)
     expect(await ask(`/authorized`)).toBe(`site /authorized`)
+    expect(await ask(`/api/ws?a=1`)).toBe(`sockets /api/ws?a=1`)
+    expect(await ask(`/api/ws/a`)).toBe(`api /api/ws/a`)
     await reader.cancel()
   } finally {
     proxy.kill()
     await proxy.status
-    await Promise.all([api.server.shutdown(), site.server.shutdown()])
+    await Promise.all([api, sockets, site].map(({ server }) => server.shutdown()))
   }
 })

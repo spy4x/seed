@@ -1,10 +1,14 @@
-AccountDelete.blocked	f49b299a80bb3670
-AccountDelete.checking	c91e0dba125ce92a
+AccountDelete.blocked	585ee3f1e9e50442
+AccountDelete.checking	caea68eeb986ae1f
 AccountDelete.copyFirst	0fb18d7dda70fc1c
 AccountDelete.deleteHidden	d4761ca2be420d1a
 AccountDelete.deleting	43b5894c3e4e2b24
 AccountDelete.explain	f070cd0978bf56e1
 AccountDelete.members	04a7f6b0b890000e
+AccountDelete.personalEnding	a265bf3ff61a3c45
+AccountDelete.personalEndingPeriod	bde10d2fcd250a72
+AccountDelete.personalPlan	faea178cd99e2ec3
+AccountDelete.personalSubscription	3341b376793b95fe
 AccountDelete.planEnding	1a64627e78f15a14
 AccountDelete.planEndingPeriod	a2f29dcef829c0cf
 AccountDelete.subscription	bc78a3973fc23003
@@ -1359,6 +1363,7 @@ OnboardingCard.firstSteps	ba8770cfc02c053e
 OnboardingCard.goTo	2745d2702385bcbb
 OnboardingCard.goToHighlighted	dd4e9b3b30b69a80
 OnboardingCard.inviteAction	9b7639e8de286c00
+OnboardingCard.inviteDemoTitle	38e360e7a14bcfb1
 OnboardingCard.inviteText	a64a504ccf41a164
 OnboardingCard.inviteTextPlain	33f4394774d15a4a
 OnboardingCard.inviteTitle	0a46f5a639ca5571

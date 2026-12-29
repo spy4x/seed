@@ -253,8 +253,8 @@ export class PostgresBlogRepository {
   }
 
   /**
-   * Creates a draft by `actor`, who becomes its author. A create retried with the same id and slug
-   * by the same operator answers the post the first one made, and writes nothing more.
+   * Creates a draft by `actor`. Only the author's identical retry at version one returns the
+   * existing post without another write.
    */
   async create(id: string, fields: BlogPostFields, actor: BlogActor): Promise<BlogPost> {
     return await this.write(async (tx) => {
@@ -276,7 +276,19 @@ export class PostgresBlogRepository {
         RETURNING *, old.id IS NULL AS created
       `
       if (!created) {
-        if (row.version === 1 && row.slug === fields.slug && row.authorId === actor.userId) {
+        if (
+          row.version === 1 && row.authorId === actor.userId &&
+          row.slug === fields.slug && row.title === fields.title &&
+          row.description === fields.description && row.seoTitle === fields.seoTitle &&
+          row.tldr.length === fields.tldr.length &&
+          row.tldr.every((point, i) => point === fields.tldr[i]) &&
+          row.topic === fields.topic && row.coverUrl === fields.coverUrl &&
+          row.coverAlt === fields.coverAlt && row.authorUrl === fields.authorUrl &&
+          row.intro === fields.intro && row.relatedFeature === fields.relatedFeature &&
+          row.language === fields.language &&
+          row.translationOf === (fields.translationOf?.toLowerCase() ?? null) &&
+          row.bodyMd === fields.bodyMd
+        ) {
           return toBlogPost(row)
         }
         throw new BlogError(`ID_ALREADY_EXISTS`, `A post with this id exists already.`)

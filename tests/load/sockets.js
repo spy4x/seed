@@ -6,7 +6,6 @@ import { check, sleep } from "k6"
 import { Counter, Rate } from "k6/metrics"
 import { WebSocket } from "k6/websockets"
 import {
-  BASE_URL,
   compactSummary,
   createNote,
   deleteUsers,
@@ -72,8 +71,7 @@ export function holdSocket({ users }) {
   const user = users[(__VU - 1) % users.length]
   const wait = Math.random() * RAMP_S
   sleep(wait)
-  const url = `${BASE_URL.replace(/^http/, `ws`)}/api/ws`
-  const socket = new WebSocket(url, [`user.${user.userId}`], {
+  const socket = new WebSocket(__ENV.SOCKET_URL, [`user.${user.userId}`], {
     headers: { cookie: user.cookie, origin: pageHeaders().origin },
   })
   let opened = false

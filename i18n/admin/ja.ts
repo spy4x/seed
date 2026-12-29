@@ -1566,7 +1566,7 @@ export default {
   "AdminContactLinks.notFoundHint": "削除された可能性があります。",
   "AdminContactLinks.loadingLink": "リンクを読み込み中",
   "AdminContactLinks.newLink": "新しい連絡先リンク",
-  "AdminContactLinks.channel": "チャネル",
+  "AdminContactLinks.channel": "種類",
   "AdminContactLinks.opens": "<href>{href}</href>を開きます",
   "AdminContactLinks.suchAs": "例：<example>{example}</example>",
   "AdminContactLinks.label": "ラベル（任意）",

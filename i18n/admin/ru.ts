@@ -1710,7 +1710,7 @@ export default {
   "AdminContactLinks.notFoundHint": "Возможно, его убрали.",
   "AdminContactLinks.loadingLink": "Загружаем контакт",
   "AdminContactLinks.newLink": "Новый контакт",
-  "AdminContactLinks.channel": "Канал связи",
+  "AdminContactLinks.channel": "Тип",
   "AdminContactLinks.opens": "Откроется <href>{href}</href>",
   "AdminContactLinks.suchAs": "Например, <example>{example}</example>",
   "AdminContactLinks.label": "Подпись (необязательно)",

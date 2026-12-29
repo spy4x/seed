@@ -21,8 +21,9 @@
 # browser Playwright can start. Run it from the repository root.
 # The tests do not run in `DB_NAME`: the script connects there, creates its own database
 # `template_e2e_spa_<id>` (one per run), runs the stack against that and drops it at the end.
-# `FRONT_PORT` and `API_PORT` default to 8090 and 8000. `SITE_PORT`, where nginx answers, defaults
-# to 8002 for the container; the installed nginx listens on 8080, as `nginx.conf` says.
+# `FRONT_PORT`, `API_PORT` and `API_WS_PORT` default to 8090, 8000 and 8001. `SITE_PORT`, where
+# nginx answers, defaults to 8002 for the container; the installed nginx listens on 8080, as
+# `nginx.conf` says.
 # Arguments go to `playwright test` as they are: `e2e/spa/run.sh --repeat-each 5 preferences`.
 # A killed run removes nothing itself; the next one first removes what finished runs left
 # (infra/scripts/e2e-local-reclaim.sh), not its database.
@@ -31,6 +32,7 @@ set -euo pipefail
 SPA_SERVER=${SPA_SERVER:-container}
 FRONT_PORT=${FRONT_PORT:-8090}
 API_PORT=${API_PORT:-8000}
+API_WS_PORT=${API_WS_PORT:-8001}
 case "$SPA_SERVER" in
   container) SITE_PORT=${SITE_PORT:-8002} ;;
   nginx)
@@ -40,7 +42,7 @@ case "$SPA_SERVER" in
     ;;
   *) echo "SPA_SERVER is \"$SPA_SERVER\"; it must be container or nginx"; exit 1 ;;
 esac
-export FRONT_PORT API_PORT SITE_PORT
+export FRONT_PORT API_PORT API_WS_PORT SITE_PORT
 
 DENO_VERSION=${DENO_VERSION:-2.9.7}
 CONTAINER=${CONTAINER_PROVIDER:-podman}
