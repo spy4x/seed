@@ -28,12 +28,29 @@ export function createStagedApi(reads: PublicBlogReads, database: () => Promise<
     .route(`/api/blog`, createPublicBlogRoute(reads))
 }
 
+/**
+ * The candidate's pool: two connections of Postgres' few, under a name of its own, in sessions that
+ * refuse writes unless a statement asks otherwise.
+ */
+export function stagedPoolOptions(env: Record<string, string | undefined>) {
+  const options = apiPoolOptions(env)
+  return {
+    ...options,
+    max: 2,
+    connection: {
+      ...options.connection,
+      application_name: `app-staged`,
+      default_transaction_read_only: true,
+    },
+  }
+}
+
 if (import.meta.main) {
   const { hostname, port } = apiListenAddress(processEnv)
   const setup = isFilesOn(processEnv) ? readServerFilesSetup(processEnv) : null
   if (setup && !setup.success) throw new Error(setup.error)
   const files = setup ? s3ServerFiles(setup.output) : FILES_OFF_STORE
-  const sql = postgres(apiPoolOptions(postgresEnv()))
+  const sql = postgres(stagedPoolOptions(postgresEnv()))
   const app = createStagedApi(createPublicBlogReads(sql, files.read), async () => {
     await sql`SELECT 1`
     return true
