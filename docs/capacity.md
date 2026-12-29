@@ -18,8 +18,8 @@ scenario opens its sockets over 30 seconds and holds them until 150 seconds have
 Before a scenario starts, it signs its people up the way a person does, with a mailed code. At the
 end it deletes them. Neither part is in the numbers.
 
-The requests go to the API's REST routes (`/api/groups/:groupId/notes`) and its socket (`/api/ws`).
-The SPA makes the same reads and writes over the socket, which runs the same handlers.
+The scenarios read note lists and individual notes over REST, search and write notes through
+`POST /api/call/note.<operation>`, and listen for changes on `/api/ws`.
 [Run the load tests](load-tests.md) says how to run them.
 
 ## Results

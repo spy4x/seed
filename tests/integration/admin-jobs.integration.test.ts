@@ -288,7 +288,7 @@ Deno.test("jobs: the nightly cleanup run now, or cancelled and restarted, waits 
     const op = await operator(sql)
     const db = new AppDbBase({ sql })
     const mail = { store: createPostgresAuthStore(sql), sender: null, brand: { webAppUrl: `` } }
-    const processor = createOutboxProcessor(sql, { ...mail, log: () => {} })
+    const processor = createOutboxProcessor({ sql, mail: { ...mail, log: () => {} } })
     const waiting = () =>
       sql<{ id: string; kind: string; at3: boolean; ahead: boolean }[]>`
         SELECT id, event_kind AS kind,

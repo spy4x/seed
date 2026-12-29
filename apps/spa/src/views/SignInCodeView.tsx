@@ -105,8 +105,9 @@ export function SignInCodeView() {
   const [, navigate] = useLocation()
   const next = readNext(useQuery(), homePath(notesOn()))
   const t = useAppText()
-  const [sent, setSent] = useState(readSentCode)
-  const [email, setEmail] = useState(() => takeHandedOffAddress() ?? sent?.email ?? "")
+  const [handed] = useState(takeHandedOffAddress)
+  const [sent, setSent] = useState(() => handed ? null : readSentCode())
+  const [email, setEmail] = useState(handed ?? sent?.email ?? "")
   const [dead, setDead] = useState(false)
   const [fieldError, setFieldError] = useState<Message | null>(null)
   const [error, setError] = useState<Message | null>(null)
@@ -136,6 +137,8 @@ export function SignInCodeView() {
   }, [proving])
 
   useEffect(() => {
+    // A fresh address from password sign-in takes precedence over a previous request.
+    if (handed) return
     // The tab's memory may be stale or missing: the server decides whether a code waits here.
     void readWaitingSignInCode().then((waiting) => {
       if (waiting === undefined) return

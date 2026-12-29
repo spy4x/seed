@@ -2378,7 +2378,7 @@ describe("the public website", () => {
       "/built-with": "2026-12-07T00:00:00.000Z",
       "/saas-launch-checklist": "2026-12-08T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
-      "/privacy": "2026-12-27T00:00:00.000Z",
+      "/privacy": "2026-12-29T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
     })
   })
@@ -2406,6 +2406,20 @@ describe("the public website", () => {
     expect(statusOf((await page("/features")).html)).toContain(
       `Guest accounts: try the app with one click`,
     )
+  })
+
+  it("warns about public admin access and daily deletion before every privacy page’s demo list", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const path = localePath(language, "/privacy")
+      const { html } = await page(path)
+      const warning = html.split('id="stores"')[1]?.split("<ul>")[0]
+      expect(warning, path).toContain(
+        "Anyone can open the demo’s admin panel and see your IP address",
+      )
+      expect(warning, path).toContain("and any email address you add to your account")
+      expect(warning, path).toContain("Use made-up details")
+      expect(warning, path).toContain("We delete demo accounts and their data every day")
+    }
   })
 
   it("explains who can restore a group in the bin after account deletion on every privacy page", async () => {

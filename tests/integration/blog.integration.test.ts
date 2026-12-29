@@ -165,22 +165,13 @@ function processorFor(
   sender: EmailSender | null = null,
   crosspost: BlogCrosspostSetup | null = null,
 ) {
-  return createOutboxProcessor(
+  return createOutboxProcessor({
     sql,
-    { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
-    null,
-    SETUP,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
+    mail: { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
+    subscribers: SETUP,
     crosspost,
-    liveSite(sql),
-  )
+    fetcher: liveSite(sql),
+  })
 }
 
 /** Runs every due outbox row once, as the worker does, with the newsletter set up. */
@@ -1080,6 +1071,74 @@ Deno.test(`blog: newer posts in unserved languages take no place in the feed (#2
     const newestFirst = served.toReversed()
     expect((await listPublicFeed(sql)).map((post) => post.slug)).toEqual(newestFirst)
     expect((await createPublicFeed(sql)()).map((post) => post.slug)).toEqual(newestFirst)
+  })
+})
+
+Deno.test(`blog: newsletter outcomes follow the worker across retries (#3390)`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const id = uuidV7()
+    expect(await blog.get(id)).toBeNull()
+    await blog.create(id, fields(`outcome`), await operator(sql))
+    await sql`UPDATE blog_posts SET newsletter_list = 'news' WHERE id = ${id}`
+    await sql`INSERT INTO subscriber_sends (list_id, issue, subject, started_at)
+      VALUES ('news', ${id}, 'Post', now())`
+    expect((await blog.get(id))?.newsletterOutcome).toBeUndefined()
+    await sql`UPDATE subscriber_sends SET list_id = 'other' WHERE issue = ${id}`
+    await sql`UPDATE blog_posts SET newsletter_sent_at = now(), newsletter_recipients = 99
+      WHERE id = ${id}`
+    expect((await blog.get(id))?.newsletterOutcome).toBeUndefined()
+
+    await sql`INSERT INTO subscriber_sends (list_id, issue, subject, started_at)
+      VALUES ('news', ${id}, 'Post', now())`
+    expect((await blog.get(id))?.newsletterOutcome).toEqual({
+      sent: null,
+      failed: null,
+      lastAttemptFailed: null,
+      skipped: null,
+      completedAt: null,
+    })
+    await sql`UPDATE subscriber_sends SET audience = '{}', recipients = '{}' WHERE list_id = 'news'`
+    expect((await blog.get(id))?.newsletterOutcome).toEqual({
+      sent: 0,
+      failed: 0,
+      lastAttemptFailed: null,
+      skipped: null,
+      completedAt: null,
+    })
+    await sql`UPDATE subscriber_sends SET audience = '{a,b,c,d,d,e,f}', recipients = '{a,f}',
+      sent = 1, failed = 3 WHERE issue = ${id} AND list_id = 'news'`
+    await sql`INSERT INTO subscriber_send_recipients VALUES
+      ('news', ${id}, 'a'), ('news', ${id}, 'b')`
+    await sql`INSERT INTO subscriber_send_failures (list_id, issue, mark, kind) VALUES
+      ('news', ${id}, 'a', 'permanent'), ('news', ${id}, 'b', 'temporary'),
+      ('news', ${id}, 'c', 'permanent'), ('news', ${id}, 'd', 'temporary')`
+    expect((await blog.get(id))?.newsletterOutcome).toEqual({
+      sent: 3,
+      failed: 2,
+      lastAttemptFailed: 3,
+      skipped: null,
+      completedAt: null,
+    })
+
+    // The retry delivered e. The worker no longer sends to d, whose old failure mark remains.
+    await sql`INSERT INTO subscriber_send_recipients VALUES ('news', ${id}, 'e')`
+    const completedAt = new Date()
+    await sql`UPDATE subscriber_sends SET sent = 4, failed = 0, completed_at = ${completedAt}
+      WHERE issue = ${id} AND list_id = 'news'`
+    const post = await blog.get(id)
+    expect(post?.newsletterRecipients).toBe(99)
+    expect(post?.newsletterOutcome).toEqual({
+      sent: 4,
+      failed: 1,
+      lastAttemptFailed: 0,
+      skipped: 1,
+      completedAt: completedAt.toISOString(),
+    })
+    await sql`UPDATE subscriber_sends SET audience = NULL WHERE issue = ${id}`
+    expect((await blog.get(id))?.newsletterOutcome?.skipped).toBeNull()
+    await sql`DELETE FROM subscriber_sends WHERE issue = ${id}`
+    expect((await blog.get(id))?.newsletterOutcome).toBeUndefined()
   })
 })
 
@@ -2263,7 +2322,53 @@ Deno.test(`blog: a post file's cover, intro and related feature are written with
   })
 })
 
-Deno.test(`blog: an admin save of a post file with a cover keeps the cover and its description (#733)`, async () => {
+Deno.test(`blog: an admin save corrects a file cover description in each language (#3098)`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    await upsertSeedPosts(sql, [
+      seedPost(`covered`, {
+        fields: fields(`covered`, { coverAlt: `A seedling` }),
+        coverFile: `covered.webp`,
+      }),
+      seedPost(`bedeckt`, {
+        fields: fields(`bedeckt`, { language: `de`, coverAlt: `Ein Keimling` }),
+        translationOf: `covered`,
+        coverFile: `covered.webp`,
+      }),
+    ])
+    const original = await bySlug(sql, `covered`)
+    const translation = await bySlug(sql, `bedeckt`)
+    for (
+      const [post, slug, alt] of [
+        [original, `covered`, `Two leaves`],
+        [translation, `bedeckt`, `Zwei Blätter`],
+      ] as const
+    ) {
+      const edit = parseBlogPostEdit({
+        title: `Covered, edited`,
+        slug,
+        description: `About covered.`,
+        bodyMd: `Hello.`,
+        coverUrl: null,
+        coverAlt: `  ${alt}  `,
+      })
+      const saved = await blog.update(post.id, post.version, edit, false, maya)
+      expect(saved).toMatchObject({
+        title: `Covered, edited`,
+        coverFile: `covered.webp`,
+        coverAlt: alt,
+      })
+    }
+    expect((await blog.get(original.id))!.coverAlt).toBe(`Two leaves`)
+    expect(await blog.get(translation.id)).toMatchObject({
+      translationOf: original.id,
+      coverAlt: `Zwei Blätter`,
+    })
+  })
+})
+
+Deno.test(`blog: an admin save keeps a file cover's description when absent or blank (#733)`, async () => {
   await withSchema(async (sql) => {
     const blog = new PostgresBlogRepository(sql)
     const maya = await operator(sql)
@@ -2274,21 +2379,27 @@ Deno.test(`blog: an admin save of a post file with a cover keeps the cover and i
       }),
     ])
     const { id, version } = await bySlug(sql, `covered`)
-    // What the editor sends for this post, parsed as `POST /admin/blog/posts/:id` parses it.
-    const edit = parseBlogPostEdit({
-      title: `Covered, edited`,
-      slug: `covered`,
-      description: `About covered.`,
-      bodyMd: `Hello.`,
-      coverUrl: null,
-      coverAlt: `A seedling`,
-    })
-    const saved = await blog.update(id, version, edit, false, maya)
+    const { coverAlt: _, ...input } = fields(`covered`)
+    let current = version
+    for (const change of [{}, { coverAlt: null }, { coverAlt: `   ` }]) {
+      const edit = parseBlogPostEdit({ ...input, ...change })
+      const saved = await blog.update(id, current, edit, false, maya)
+      expect(saved).toMatchObject({ coverFile: `covered.webp`, coverAlt: `A seedling` })
+      current = saved.version
+    }
+  })
+})
 
-    expect([saved.title, saved.coverFile, saved.coverAlt]).toEqual([
-      `Covered, edited`,
-      `covered.webp`,
-      `A seedling`,
-    ])
+Deno.test(`blog: an admin save discards a stale description when removing a URL cover`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const post = await blog.create(uuidV7(), fields(`chart`), maya)
+    const input = fields(`chart`, { coverAlt: `A chart` })
+    const edit = parseBlogPostEdit({ ...input, coverUrl: `https://images.example.com/chart.png` })
+    const saved = await blog.update(post.id, post.version, edit, false, maya)
+    expect(saved.coverAlt).toBe(`A chart`)
+    const removed = await blog.update(post.id, saved.version, parseBlogPostEdit(input), false, maya)
+    expect(removed.coverAlt).toBeNull()
   })
 })

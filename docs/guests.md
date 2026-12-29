@@ -68,6 +68,8 @@ socket alike, and `GUEST_LIMITED_PATHS` (`apps/api/middlewares/guest-limits.ts`)
 that send no command.
 
 Signing out of a guest account asks first, because nobody can open that account again.
+On the [public demo](demo.md), "Try it now" and the sign-out dialog warn about the daily wipe.
+The dialog omits "Keep your account" and links to real sign-up only when configured.
 
 ## Keep the account
 

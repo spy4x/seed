@@ -421,11 +421,14 @@ Deno.test("notifications: the worker's nightly cleanup runs the purge of old not
     await sql`UPDATE notifications SET read_at = now() - interval '91 days' WHERE kind = 'old-read'`
     await sql`UPDATE notifications SET created_at = now() - interval '366 days'
       WHERE kind = 'old-unread'`
-    const processor = createOutboxProcessor(sql, {
-      store: {} as never,
-      sender: { send: () => Promise.reject(new Error("no mail in this test")) },
-      brand: { webAppUrl: "http://app.localhost" },
-      log: () => {},
+    const processor = createOutboxProcessor({
+      sql,
+      mail: {
+        store: {} as never,
+        sender: { send: () => Promise.reject(new Error("no mail in this test")) },
+        brand: { webAppUrl: "http://app.localhost" },
+        log: () => {},
+      },
     })
 
     // Started two days ago: its first 03:00 UTC run is due, and the next one it writes differs.

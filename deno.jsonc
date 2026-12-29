@@ -621,6 +621,7 @@
     "@modelcontextprotocol/sdk": "npm:@modelcontextprotocol/sdk@1.32.3",
     // The npm name of `@spy4x/preact-system` above, for Playwright's loader; it moves with the seven.
     "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@20.6.0",
+    "@jsr/spy4x__preact-playwright": "npm:@jsr/spy4x__preact-playwright@20.6.0",
     // The npm name of `@spy4x/platform` above, for the same reason: every e2e spec takes `uuidV7`
     // from it. It moves with the `@spy4x/*` packages.
     "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.167.0",

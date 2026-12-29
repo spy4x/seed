@@ -491,15 +491,46 @@ describe("demoWipeLine", () => {
 })
 
 describe("GuestSignOutDialog", () => {
+  for (const signUpUrl of [null, "https://app.example.com/sign-up"]) {
+    it(`warns about daily wipes and offers only the configured demo exit (${signUpUrl})`, async () => {
+      const calls: string[] = []
+      await mount(
+        <GuestSignOutDialog
+          demo
+          signUpUrl={signUpUrl}
+          onKeep={() => calls.push("keep")}
+          onSignOut={() => calls.push("sign-out")}
+          onCancel={() => calls.push("cancel")}
+        />,
+      )
+      const dialog = find("[data-e2e=guest-sign-out]")
+      expect(dialog.textContent).toContain("won't be able to sign back in")
+      expect(dialog.textContent).toContain("every day")
+      expect(dialog.textContent).not.toContain("Keep your account")
+      expect(dialog.textContent?.includes("doesn't transfer")).toBe(Boolean(signUpUrl))
+      const link = dialog.querySelector("a")
+      if (signUpUrl) {
+        expect(link?.getAttribute("href")).toBe(signUpUrl)
+        expect(link?.textContent).toBe("Create your real account")
+        expect(link?.target).toBe("")
+      } else expect(Boolean(link)).toBe(false)
+      await click("[data-e2e=guest-sign-out-cancel]")
+      await click("[data-e2e=guest-sign-out-anyway]")
+      expect(calls).toEqual(["cancel", "sign-out"])
+    })
+  }
+
   it("offers keeping the account first, and signs out only from Sign out anyway", async () => {
     const calls: string[] = []
     await mount(
       <GuestSignOutDialog
+        signUpUrl="https://app.example.com/sign-up"
         onKeep={() => calls.push("keep")}
         onSignOut={() => calls.push("sign-out")}
         onCancel={() => calls.push("cancel")}
       />,
     )
+    expect(Boolean(find("[data-e2e=guest-sign-out]").querySelector("a"))).toBe(false)
     await click("[data-e2e=guest-sign-out-cancel]")
     await click("[data-e2e=guest-sign-out-keep]")
     await click("[data-e2e=guest-sign-out-anyway]")

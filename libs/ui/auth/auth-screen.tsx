@@ -206,14 +206,11 @@ export interface AuthScreenProps {
   /**
    * Sends a sign-in code: "Email me a sign-in code" on sign-in, "Email me a sign-up
    * code" on sign-up, in the other ways in. Called with what the login field holds, as typed, and
-   * the honeypot field's value: the app sends the code when it is an address and opens the code
-   * page otherwise. Left out: no such button.
+   * the honeypot field's value. The app opens the code page first if it needs an address or
+   * a bot check there. Left out: no such button.
    */
   onEmailLink?: (login: string, honeypot: string) => void
-  /**
-   * The bot check (docs/bot-check.md) for the requests that mail the address: on sign-up before
-   * the submit button, on sign-in before "Email me a sign-in code". Left out: no widget.
-   */
+  /** The bot check before the sign-up button (docs/bot-check.md). */
   botCheck?: TurnstileProps | null
   /** The code is being sent: its button says so. */
   linkBusy?: boolean
@@ -481,7 +478,7 @@ export function AuthScreen(
 
   // A passkey signs in to an account that exists: sign-up offers none.
   const passkeyButton = screen === "sign-in" && onPasskey !== undefined
-  const widget = screen !== "one-time-code" && botCheck ? <Turnstile {...botCheck} /> : null
+  const widget = screen === "sign-up" && botCheck ? <Turnstile {...botCheck} /> : null
   // With "Try it now" on the page, the one line under it covers both choices.
   const terms = legal && !tryFirst ? <TermsLine legal={legal} /> : null
   const linkButton = screen !== "one-time-code" && onEmailLink !== undefined && (
@@ -518,7 +515,7 @@ export function AuthScreen(
       {screen === "sign-in" && <LastSignIn last={lastSignIn} onForget={onForgetLastSignIn} />}
       {tryFirst && (
         <>
-          <TryItNow navigate={navigate} next={next} legal={legal} />
+          <TryItNow demo={demo} navigate={navigate} next={next} legal={legal} />
           <WordDivider>{t.t(`AuthScreen.orCreate`)}</WordDivider>
         </>
       )}
@@ -601,10 +598,6 @@ export function AuthScreen(
               </Button>
             </li>
           )}
-          {
-            // A sign-in by password mails nothing: only "Email me a sign-in code" needs the check.
-            screen === "sign-in" && linkButton && widget && <li>{widget}</li>
-          }
           {screen === "sign-in" && linkButton}
           {providers.map((provider) => (
             <li key={provider}>

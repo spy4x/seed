@@ -187,19 +187,25 @@ function columns(
       header: t.t(`AdminApiTokens.actions`),
       align: `right`,
       render: (row) =>
-        row.owner.id === operatorId ? null : (
-          <Button
-            variant="ghost"
-            size="sm"
-            // 44 px tall on a phone, the touch target of the house accessibility rules.
-            class="max-sm:min-h-11"
-            data-e2e={`admin-app-credentials-delete-${row.id}`}
-            aria-label={t.t(`AdminAppCredentials.deleteLabel`, { name: row.name })}
-            onClick={() => onAsk(row)}
-          >
-            {t.t(`AdminAppCredentials.delete`)}
-          </Button>
-        ),
+        row.owner.id === operatorId
+          ? (
+            <span class="block max-w-40 text-sm whitespace-normal text-muted wrap-anywhere">
+              {t.t(`AdminApiTokens.manageInProfile`)}
+            </span>
+          )
+          : (
+            <Button
+              variant="ghost"
+              size="sm"
+              // 44 px tall on a phone, the touch target of the house accessibility rules.
+              class="max-sm:min-h-11"
+              data-e2e={`admin-app-credentials-delete-${row.id}`}
+              aria-label={t.t(`AdminAppCredentials.deleteLabel`, { name: row.name })}
+              onClick={() => onAsk(row)}
+            >
+              {t.t(`AdminAppCredentials.delete`)}
+            </Button>
+          ),
     },
   ]
 }

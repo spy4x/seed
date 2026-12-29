@@ -190,7 +190,10 @@ Deno.test("password reset mails go through the worker's queue", async (t) => {
       "a code is made for every address, mailed only to an account's, and never stored",
       async () => {
         const sender = recordingSender()
-        const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+        const processor = createOutboxProcessor({
+          sql,
+          mail: { store, sender, brand: BRAND, log: () => {} },
+        })
         await askForCode("ann@example.com")
         await askForCode("nobody@example.com")
         expectVersion7Ids(await sql<{ id: string }[]>`SELECT id FROM password_reset_requests`)
@@ -225,7 +228,10 @@ Deno.test("password reset mails go through the worker's queue", async (t) => {
       "an operator's reset mails a way to the reset page, with no code, to an account only",
       async () => {
         const sender = recordingSender()
-        const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+        const processor = createOutboxProcessor({
+          sql,
+          mail: { store, sender, brand: BRAND, log: () => {} },
+        })
         await enqueuePasswordResetMail(sql, "ann@example.com")
         await enqueuePasswordResetMail(sql, "nobody@example.com")
 
@@ -244,7 +250,10 @@ Deno.test("password reset mails go through the worker's queue", async (t) => {
 
     await t.step("a browser request ten minutes old issues and mails no code", async () => {
       const sender = recordingSender()
-      const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+      const processor = createOutboxProcessor({
+        sql,
+        mail: { store, sender, brand: BRAND, log: () => {} },
+      })
       await askForCode("ann@example.com")
       await ageResetRequests(sql, 10 * 60_000)
 
@@ -256,7 +265,10 @@ Deno.test("password reset mails go through the worker's queue", async (t) => {
 
     await t.step("an expired or missing operator request sends nothing", async () => {
       const sender = recordingSender()
-      const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+      const processor = createOutboxProcessor({
+        sql,
+        mail: { store, sender, brand: BRAND, log: () => {} },
+      })
       await enqueuePasswordResetMail(sql, "ann@example.com")
       await sql`DELETE FROM password_reset_requests`
       await enqueuePasswordResetMail(sql, "ann@example.com")
@@ -272,11 +284,14 @@ Deno.test("password reset mails go through the worker's queue", async (t) => {
       const sender = recordingSender()
       sender.failing = true
       const logged: string[] = []
-      const processor = createOutboxProcessor(sql, {
-        store,
-        sender,
-        brand: BRAND,
-        log: (line) => logged.push(line),
+      const processor = createOutboxProcessor({
+        sql,
+        mail: {
+          store,
+          sender,
+          brand: BRAND,
+          log: (line) => logged.push(line),
+        },
       })
       await enqueuePasswordResetMail(sql, "ann@example.com")
 
@@ -297,7 +312,8 @@ Deno.test("password reset mails go through the worker's queue", async (t) => {
         await sql`DELETE FROM auth_challenges`
         await enqueuePasswordResetMail(sql, "ann@example.com")
 
-        expect((await createOutboxProcessor(sql, mailOff(sql)).drainOnce()).published).toBe(1)
+        expect((await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()).published)
+          .toBe(1)
 
         expect(await count("auth_challenges")).toBe(0)
         expect(await count("password_reset_requests")).toBe(0)
@@ -333,7 +349,10 @@ Deno.test("e-mail code mails go through the worker's queue", async (t) => {
 
     await t.step("the address to prove gets a code, and only its hash is stored", async () => {
       const sender = recordingSender()
-      const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+      const processor = createOutboxProcessor({
+        sql,
+        mail: { store, sender, brand: BRAND, log: () => {} },
+      })
       await enqueueEmailCodeMail(sql, user.id, "ann@example.com")
       expectVersion7Ids(await sql<{ id: string }[]>`SELECT id FROM email_code_requests`)
 
@@ -354,7 +373,10 @@ Deno.test("e-mail code mails go through the worker's queue", async (t) => {
 
     await t.step("a request for an address that no longer needs a code sends nothing", async () => {
       const sender = recordingSender()
-      const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+      const processor = createOutboxProcessor({
+        sql,
+        mail: { store, sender, brand: BRAND, log: () => {} },
+      })
       // The person asked to move to a new address since: the old one is no longer the one to prove.
       await emailChanges(sql).save(user.id, "new@example.com")
       await enqueueEmailCodeMail(sql, user.id, "ann@example.com")
@@ -371,11 +393,14 @@ Deno.test("e-mail code mails go through the worker's queue", async (t) => {
       const sender = recordingSender()
       sender.failing = true
       const logged: string[] = []
-      const processor = createOutboxProcessor(sql, {
-        store,
-        sender,
-        brand: BRAND,
-        log: (line) => logged.push(line),
+      const processor = createOutboxProcessor({
+        sql,
+        mail: {
+          store,
+          sender,
+          brand: BRAND,
+          log: (line) => logged.push(line),
+        },
       })
       await enqueueEmailCodeMail(sql, user.id, "ann@example.com")
 
@@ -395,7 +420,10 @@ Deno.test("e-mail code mails go through the worker's queue", async (t) => {
       async () => {
         const sender = recordingSender()
         sender.failing = true
-        const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+        const processor = createOutboxProcessor({
+          sql,
+          mail: { store, sender, brand: BRAND, log: () => {} },
+        })
         const trace = { requestId: uuidV7(), ip: "192.0.2.44" }
         await enqueueEmailCodeMail(sql, user.id, "ann@example.com", trace)
 
@@ -414,7 +442,9 @@ Deno.test("e-mail code mails go through the worker's queue", async (t) => {
       await sql`DELETE FROM auth_challenges`
       await enqueueEmailCodeMail(sql, user.id, "ann@example.com")
 
-      expect((await createOutboxProcessor(sql, mailOff(sql)).drainOnce()).published).toBe(1)
+      expect((await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()).published).toBe(
+        1,
+      )
 
       expect(await count("auth_challenges")).toBe(0)
       expect(await count("email_code_requests")).toBe(0)
@@ -530,7 +560,7 @@ Deno.test("delayed and repeating jobs in Postgres", async (t) => {
         expect(queued).toBe(1)
 
         await advanceClock(sql, 25 * 60)
-        const result = await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+        const result = await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
         expect(result.failed).toBe(0)
 
         const versions = await sql<{ version: string }[]>`
@@ -638,7 +668,7 @@ Deno.test("delayed and repeating jobs in Postgres", async (t) => {
         const recent = await insertDeleted("recent", 29)
 
         await advanceClock(sql, 25 * 60)
-        const result = await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+        const result = await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
         expect(result.failed).toBe(0)
 
         const names = await sql<{ name: string; id: string }[]>`
@@ -673,7 +703,7 @@ Deno.test("delayed and repeating jobs in Postgres", async (t) => {
         const recent = await insertExpired(29)
 
         await advanceClock(sql, 25 * 60)
-        const result = await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+        const result = await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
         expect(result.failed).toBe(0)
 
         const left = await sql<{ id: string }[]>`SELECT id FROM group_invitations`
@@ -693,7 +723,7 @@ Deno.test("delayed and repeating jobs in Postgres", async (t) => {
         await insertCode("waiting", 10)
 
         await advanceClock(sql, 25 * 60)
-        const result = await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+        const result = await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
         expect(result.failed).toBe(0)
 
         const left = await sql<{ subject: string }[]>`SELECT subject FROM auth_challenges`
@@ -790,7 +820,7 @@ Deno.test("the nightly cleanup and its fixed job id", async (t) => {
         await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
         expect(await waitingCleanups()).toEqual([{ aggregateId: LEGACY_JOB_AGGREGATE_ID }])
 
-        const result = await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+        const result = await createOutboxProcessor({ sql, mail: mailOff(sql) }).drainOnce()
         expect(result).toEqual({ claimed: 1, published: 1, failed: 0 })
 
         // The next night's run keeps the stored id, and a later start still adds nothing.
@@ -841,7 +871,10 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
     await t.step("an operator reset notice survives a mail server down for an hour", async () => {
       const sender = recordingSender()
       sender.failing = true
-      const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+      const processor = createOutboxProcessor({
+        sql,
+        mail: { store, sender, brand: BRAND, log: () => {} },
+      })
       await enqueuePasswordResetMail(sql, "ann@example.com")
 
       // Every retry while the server is down fails; the clock jumps to each next one.
@@ -1027,7 +1060,10 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
 
         await skipWait(sql)
         const sender = recordingSender()
-        const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+        const processor = createOutboxProcessor({
+          sql,
+          mail: { store, sender, brand: BRAND, log: () => {} },
+        })
 
         // Bob's mail and the fresh cleanup run; Ann's stays unsent.
         expect(await processor.drainOnce()).toEqual({ claimed: 2, published: 2, failed: 0 })
@@ -1072,20 +1108,7 @@ function recordingJobs(seen: string[], slow?: () => Promise<void>) {
 
 /** The worker's processor for one of {@link OUTBOX_LANES}, over `jobs`. */
 function lane(sql: postgres.Sql, jobs: ReturnType<typeof recordingJobs>, index: number) {
-  return createOutboxProcessor(
-    sql,
-    mailOff(sql),
-    null,
-    null,
-    0,
-    true,
-    null,
-    jobs,
-    ...[undefined, undefined, undefined, undefined, undefined] as const,
-    ...[undefined, undefined, undefined, undefined, undefined] as const,
-    null,
-    OUTBOX_LANES[index],
-  )
+  return createOutboxProcessor({ sql, mail: mailOff(sql), jobs, lane: OUTBOX_LANES[index] })
 }
 
 Deno.test("the worker's lanes", async (t) => {
@@ -1337,21 +1360,16 @@ Deno.test("the worker hands every job the settings it was given, and the default
       await processor.drainOnce()
     }
 
-    await run(createOutboxProcessor(sql, mailOff(sql), null, null, 0, true, null, [job]))
+    await run(createOutboxProcessor({ sql, mail: mailOff(sql), jobs: [job] }))
     await run(
-      createOutboxProcessor(
+      createOutboxProcessor({
         sql,
-        mailOff(sql),
-        null,
-        null,
-        0,
-        true,
-        null,
-        [job],
-        ...[null, client, null, null, null, undefined, null, undefined, undefined] as const,
-        NOTES_OFF,
+        mail: mailOff(sql),
+        jobs: [job],
+        telegram: client,
+        notes: NOTES_OFF,
         push,
-      ),
+      }),
     )
 
     expect(seen).toEqual([

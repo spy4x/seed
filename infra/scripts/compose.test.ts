@@ -282,6 +282,10 @@ Deno.test("only backup approval allows pending migrations without a copy, indepe
       const args = [...approval, ...existing, ...(bypass ? ["--allow-no-backup"] : [])]
       expect(await runCompose(args, h)).toBe(bypass ? 0 : 1)
       expect(h.errors.join("\n")).toContain("no new backup")
+      // A deploy prints this too, so the refusal names both commands an operator can type.
+      for (const command of ["`deno task deploy`", "`deno task compose check-migrations`"]) {
+        expect(h.errors.join("\n").includes(command)).toBe(!bypass)
+      }
       expect(h.asked).toEqual([check])
       expect(h.ran).toEqual([])
     }

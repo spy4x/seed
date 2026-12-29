@@ -59,8 +59,9 @@ The deploy stops when one of the first two is empty.
 - It builds the images there and checks the staged migration files against the running database.
   The check runs no pending SQL and starts no dependencies. A first install with no database
   container or data directory skips it. If the database is stopped or unreachable, start it from
-  the live release before retrying. A failed build or check leaves the live files and services
-  alone.
+  the live release before retrying. When files are pending, it
+  [backs up the database](#pending-migrations-need-a-backup) first. A failed build, check or backup
+  leaves the live files and services alone.
 - It switches the app's directory to the new files. Every server file that differs is replaced, one
   edited on the server included, and files your checkout no longer has are deleted. Env files, the
   web push keys and `.volumes` are never touched, and the env file is copied in.
@@ -99,6 +100,25 @@ still fails, and its last lines name the services that are not up. With `podman-
 A deploy never restarts the proxy. To restart the existing container on the server, run
 `docker restart traefik` or `podman restart traefik`.
 
+## Pending migrations need a backup
+
+With `backup` in `COMPOSE_PROFILES`, the deploy runs one backup before it applies pending
+migrations, and stops when that backup fails. With nothing pending it makes none.
+
+With `backup` off, a deploy with pending migrations stops and says that there will be no new
+backup. If you [use your own backup tool](backups.md#using-your-own-backup-tool), check that its
+last copy is recent, or make one now, then allow this one deploy:
+
+```sh
+deno task deploy --allow-no-backup
+```
+
+The flag does not replace a bundled backup that is on, and `--allow-missing-migrations` never
+implies it.
+
+The deploy keeps its lock during the backup. Another deploy to the same directory waits up to 30
+minutes, then stops without changing anything. After a longer backup, run that deploy again.
+
 ## Roll back
 
 Rolling back code never reverses migrations or Valkey changes. Read traps 10, 11 and 14 in
@@ -128,6 +148,38 @@ accidentally omitted files. Review each intentional omission against the live sc
 the old code is safe with every change, run `deno task deploy --allow-missing-migrations` for
 that deploy. The flag allows missing files only. Edited or renamed migrations still fail, and
 pending files still run at startup. Prefer a forward fix if compatibility is uncertain.
+
+### Restore the copy from before the migrations
+
+When the older code cannot use today's schema, go back to the database as it was before the
+migrations. **This loses every write made since that copy**, so prefer a forward fix.
+
+1. Find the copy. In the failed or unwanted deploy's output, under "Checking migrations", it is the
+   first `snapshot <id> saved` after `Dumping <db>.` Without that output, list the database
+   snapshots on the server, in the app's directory:
+
+   ```sh
+   deno task compose run --rm backup restore
+   ```
+
+   Choose the last one from before the migrations ran. The newest can be wrong: the backup service
+   also saves one whenever it starts, which can be right after the migrations.
+2. Keep users out and pause other deploys. Follow [Restore](restore.md#restore) steps 1 to 5 with
+   that id. For your own tool's copy, follow
+   [its steps](restore.md#from-a-copy-made-by-another-tool) 1 to 3 instead. Then restart Valkey as
+   step 6 of Restore says, but **skip its `migrate`**: the server still has the new files and would
+   apply them again.
+
+   The copy also brings back old access: people blocked, demoted or removed since then have it
+   again. The deploy in step 4 starts the app, so compare access and block people again now, as
+   [What a restore undoes](restore.md#what-a-restore-undoes) says. Files deleted since the copy stay
+   missing until you put [the file store](restore.md#the-file-store) back too.
+3. [Reconcile mail](restore.md#reconcile-mail) now, since the next deploy starts the worker. If you
+   use Stripe, also resolve stale billing jobs in `outbox_events` first.
+4. Make the rollback branch above and run `deno task deploy`. The restored database has no record of
+   the removed migrations, so it needs no `--allow-missing-migrations`.
+5. If you use Stripe, run `deno task compose stop worker` on the server at once, then
+   [recover payments](restore.md#recover-payments) before you start it again.
 
 ## A server deployed with an older Seed
 

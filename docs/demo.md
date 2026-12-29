@@ -38,9 +38,9 @@ of its own, with its own database. The website's try links then go to that demo:
 `DEMO_ORIGIN` must be an `https://` origin with no path; anything else stops the website at
 start. Sign-in and sign-up links stay on the production app.
 
-`DEMO_SIGN_UP_URL`, set on the demo to the full address of the production sign-up page, ends a
-guest's banner there with a link, "Create your real account". Unset means no link. Anything but an
-http(s) address stops the API at start.
+`DEMO_SIGN_UP_URL` is the full address of the production sign-up page. When set, the demo shows
+"Create your real account" in the guest banner and sign-out dialog. The dialog explains that demo
+work does not transfer. Unset means no link. Anything but an http(s) address stops the API at start.
 
 The demo's banner also gives a guest one thing to try, "Try it: Open a sample note" (from
 `apps/spa/src/guest-task.ts`), once the group's notes are loaded. Opening a note hides that line in

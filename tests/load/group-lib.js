@@ -13,11 +13,6 @@ export function joinGroup(user, groupId) {
   }
 }
 
-/** The headers of `POST /api/call/<name>` for `user`. */
-export function searchHeaders(user) {
-  return { ...pageHeaders(user.cookie), "x-realtime-user": String(user.userId) }
-}
-
 /**
  * Reads the whole group the way the SPA fills its device copy (`docs/offline.md`): the changes
  * pull from cursor 0, one page after the other, until a page says there is no more. Answers the

@@ -252,7 +252,7 @@ export function NoteEditorView(
           version: editing.version,
           conflict: editing.conflict,
           // The heading names the note as saved, so typing a new title does not rename the page.
-          savedTitle: saved?.title ?? editing.title,
+          savedTitle: saved?.title ?? editing.base.title,
         }}
         authorship={saved && {
           createdAt: saved.createdAt,

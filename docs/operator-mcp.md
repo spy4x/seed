@@ -8,7 +8,7 @@ production database.
 
 ## Make a token
 
-1. In the admin app, open the **API tokens** page.
+1. In the admin app, open the **API tokens and apps** page.
 2. Open **More actions → Operator tokens**, then **New token**.
 3. Pick a name, a role up to your own, read or write access, and a lifetime.
 4. Type your password, then copy the secret. It starts with `tpo_` and is shown once.
