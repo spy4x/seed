@@ -13,6 +13,7 @@ import { refusedInView } from "./view-only.ts"
  */
 export function usePreferencesProps(): PreferencesProps {
   const [pending, setPending] = useState(false)
+  const [, redraw] = useState({})
   const [error, setError] = useState<PreferencesFailure | null>(null)
   const calls = useRef({ latest: 0, open: 0 })
   const state = preferencesState
@@ -31,7 +32,9 @@ export function usePreferencesProps(): PreferencesProps {
     now: new Date(),
     language: languageChoice(),
     onTheme: (theme) => {
-      if (!refusedInView()) themeStore.set(theme as Parameters<typeof themeStore.set>[0])
+      // Drawn again, so the radio the browser just checked goes back to the theme in use.
+      if (refusedInView()) return redraw({})
+      themeStore.set(theme as Parameters<typeof themeStore.set>[0])
     },
     onSave: async (next, baseVersion) => {
       // Saves overlap: pending lasts until the last one answers, and only the newest one's failure

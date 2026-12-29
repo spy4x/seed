@@ -19,6 +19,7 @@ import { signInReviewStore } from "../state/sign-in-review.ts"
 import { themeStore } from "../state/theme.ts"
 import { toasts } from "../state/toasts.ts"
 import { AppShell } from "./AppShell.tsx"
+import { GuestTakenView } from "./GuestViews.tsx"
 
 const window = new Window({ url: `http://app.localhost/` })
 const NAMES = [
@@ -58,9 +59,23 @@ const USER: User = {
 /** What the server says to the next sign-out, and how many it was sent. */
 let answers: () => Promise<Response>
 let sent = 0
+let guestSwitch: string[] = []
 
-function answer(input: RequestInfo | URL): Promise<Response> {
+function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = input instanceof Request ? input.url : String(input)
+  if (url.endsWith(`/api/auth/guest/switch`)) {
+    guestSwitch.push(init?.method ?? `GET`)
+    return Promise.resolve(Response.json({
+      switch: {
+        method: `google`,
+        maskedEmail: null,
+        needsPassword: false,
+        needsCode: false,
+        groups: [],
+        notes: 0,
+      },
+    }))
+  }
   if (url.endsWith(`/api/auth/sign-out`)) {
     sent++
     return answers()
@@ -91,6 +106,7 @@ beforeAll(() => {
 beforeEach(() => {
   answers = ended
   sent = 0
+  guestSwitch = []
   emailStore.status.value = UNPROVEN
 })
 
@@ -110,7 +126,7 @@ afterAll(async () => {
 
 async function openShell(
   path = `/notes`,
-  { viewAs = VIEW as SessionState["viewAs"] | null, user = USER } = {},
+  { viewAs = VIEW as SessionState["viewAs"] | null, user = USER, page: body = <h1>Page</h1> } = {},
 ): Promise<void> {
   sessionState.value = { ...signedOut, isReady: true, user, viewAs: viewAs ?? undefined }
   page = memoryLocation({ path, record: true })
@@ -120,7 +136,7 @@ async function openShell(
     render(
       <Router hook={page.hook}>
         <AppShell user={user} wsStatus="open">
-          <h1>Page</h1>
+          {body}
         </AppShell>
       </Router>,
       root,
@@ -276,8 +292,21 @@ describe(`the support view on the shell`, () => {
     const before = themeStore.preference.value
     await openShell()
     await searchFor(`dark`)
+    expect(find(`dialog[open]`)).not.toBeNull()
     await click(paletteRow(`ark`))
     expect(themeStore.preference.value).toBe(before)
+    expect(toasts.list.value.map((toast) => toast.dataE2E)).toEqual([`view-only`])
+    expect(find(`dialog[open]`)).toBeNull()
+    toasts.clear()
+  })
+
+  it(`says the view is read-only when a guest's waiting switch is cancelled`, async () => {
+    await openShell(`/keep/taken`, { page: <GuestTakenView /> })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    await click(find(`[name=choice][value=keep]`)!)
+    await click(byText(`button`, `Keep the guest account`))
+    expect(guestSwitch).toEqual([`GET`])
+    expect(page.history).toEqual([`/keep/taken`])
     expect(toasts.list.value.map((toast) => toast.dataE2E)).toEqual([`view-only`])
     toasts.clear()
   })

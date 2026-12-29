@@ -419,7 +419,7 @@ export function AppShell(
     shortcuts: rows,
     activityGroupId,
     billingGroupId,
-    canInstall: install.mode.value === "prompt",
+    canInstall: install.mode.value === "prompt" && !supportView,
     slashKey: singleKeys.on.value,
     guest,
     twoFactor: user.mfa === UserMFAStatus.CONFIGURED,

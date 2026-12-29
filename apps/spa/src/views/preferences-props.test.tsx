@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/t
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
-import type { PreferencesProps } from "@ui/profile/preferences.tsx"
+import { AppearanceSection, type PreferencesProps } from "@ui/profile/preferences.tsx"
 import { preferencesState } from "../state/preferences.ts"
 import type { DraftSaveOutcome } from "../state/preferences.ts"
 import { pageLanguage } from "../state/page-language.ts"
@@ -24,6 +24,10 @@ let props: PreferencesProps
 function Probe() {
   props = usePreferencesProps()
   return null
+}
+
+function Appearance() {
+  return <AppearanceSection {...usePreferencesProps()} />
 }
 
 let root: HTMLElement | null = null
@@ -144,6 +148,26 @@ describe("the preferences props in a support view", () => {
       expect(themeStore.preference.value).toBe(theme)
     })
   }
+
+  it("puts the theme back on screen, and closes a dialog that would cover the message", async () => {
+    sessionState.value = { ...session, viewAs: { operatorId: 2, operatorName: null } }
+    root = window.document.createElement("div") as unknown as HTMLElement
+    window.document.body.appendChild(root as never)
+    await act(() => render(<Appearance />, root!))
+    const dialog = window.document.createElement("dialog")
+    window.document.body.appendChild(dialog)
+    dialog.showModal()
+
+    const radio = (name: string) =>
+      root!.querySelector<HTMLInputElement>(`[data-e2e=preferences-theme-${name}]`)!
+    await act(() => radio("dark").click())
+
+    expect(toasts.list.value.length).toBe(1)
+    expect(radio("dark").checked).toBe(false)
+    expect(radio("system").checked).toBe(true)
+    expect(dialog.open).toBe(false)
+    dialog.remove()
+  })
 
   it("applies every choice in an ordinary session, with no message", async () => {
     await open()
