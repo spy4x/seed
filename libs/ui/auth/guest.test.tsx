@@ -513,7 +513,7 @@ describe("GuestSignOutDialog", () => {
         expect(link?.getAttribute("href")).toBe(signUpUrl)
         expect(link?.textContent).toBe("Create your real account")
         expect(link?.target).toBe("")
-      } else expect(link).toBeNull()
+      } else expect(Boolean(link)).toBe(false)
       await click("[data-e2e=guest-sign-out-cancel]")
       await click("[data-e2e=guest-sign-out-anyway]")
       expect(calls).toEqual(["cancel", "sign-out"])
@@ -530,7 +530,7 @@ describe("GuestSignOutDialog", () => {
         onCancel={() => calls.push("cancel")}
       />,
     )
-    expect(find("[data-e2e=guest-sign-out]").querySelector("a")).toBeNull()
+    expect(Boolean(find("[data-e2e=guest-sign-out]").querySelector("a"))).toBe(false)
     await click("[data-e2e=guest-sign-out-cancel]")
     await click("[data-e2e=guest-sign-out-keep]")
     await click("[data-e2e=guest-sign-out-anyway]")
