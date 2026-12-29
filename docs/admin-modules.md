@@ -43,6 +43,11 @@ as in `:asset{captions|thumbnail}`, and the test checks each of them.
 | `system`        | `/system`                                                   | `/system*`             |
 | `api-tokens`    | `/api-tokens`, `/api-tokens/upload` and `/upload/new`, `/api-tokens/operator` and `/operator/new`, `/api-tokens/apps` | `/api-tokens*`, `/app-credentials*`, `/blog/upload-tokens*`, `/operator-tokens*` |
 
+In **Feedback**, choose **Preview testimonial** on a message marked **May quote**. The preview
+shows the message and only the name and picture the sender agreed to share. Approving a
+testimonial doesn’t publish it or change its New or Done status. Open **Approved** to review
+testimonials or withdraw approval. The demo only allows previews.
+
 The feedback API lists new messages by default. `GET /api/admin/feedback?status=approved` lists
 approved testimonials across new and done messages. Each item includes `testimonialApproved`.
 Operators use `POST /api/admin/feedback/:id/approve` or `POST /api/admin/feedback/:id/withdraw`.
