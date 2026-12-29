@@ -247,6 +247,8 @@ export default {
     "L’adresse est verrouillée une fois l’article publié. Utilisez « Changer l’URL » pour la changer.",
   "Reason.SLUG_TAKEN": "Cette adresse est déjà prise. Choisissez-en une autre.",
   "Reason.SLUG_UNCHANGED": "C’est déjà l’adresse actuelle.",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "Le formulaire n’était pas prêt, rien n’a donc été envoyé. Patientez quelques secondes, puis réessayez.",
   "Reason.SOURCE_NOT_FOUND": "Cette source n’existe plus.",
   "Reason.TAG_LIMIT_REACHED":
     "Ce groupe a atteint le nombre maximal d’étiquettes. Supprimez-en une d’abord.",
