@@ -139,7 +139,7 @@ describe("the notes page's offline status", () => {
     expect(status).not.toBe(null)
     expect(heading).not.toBe(null)
     expect(heading!.compareDocumentPosition(status!) & 4).toBe(4)
-    // The page's own gap spaces it there; the gap it brings above a header would double it.
+    // The page's gap, narrowed by the strip, spaces it there: a margin below would widen it.
     expect(status!.classList.contains("mb-8")).toBe(false)
   })
 })
