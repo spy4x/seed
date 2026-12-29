@@ -782,9 +782,91 @@ describe("TagEditorScreen", () => {
     expect(find("[data-e2e=tag-read-only]").textContent).toBe(
       "Only editors can change tags in this group.",
     )
-    expect(find<HTMLInputElement>("[data-e2e=tag-name]").closest("fieldset")?.disabled).toBe(true)
+    expect(count("form")).toBe(0)
+    expect(count("input")).toBe(0)
     expect(count("[data-e2e=tag-save]")).toBe(0)
     expect(count("[data-e2e=tag-editor-menu]")).toBe(0)
+  })
+
+  it("shows a viewer the saved name and colour, not the draft, and a refused save's message", async () => {
+    const value = { name: "Draft", color: "#facc15" as const }
+    const errors = { name: null, form: "The save was refused." }
+    await mount(
+      <TagEditorScreen {...editHome} group={viewerOfTeam} value={value} errors={errors} dirty />,
+    )
+    expect(find("[data-e2e=tag-read-name] dt").textContent).toBe("Name")
+    expect(find("[data-e2e=tag-read-name] dd bdi").textContent).toBe("Home")
+    expect(find("[data-e2e=tag-read-color] dt").textContent).toBe("Colour")
+    expect(find("[data-e2e=tag-read-color] dd [aria-hidden=true] [title=Home]").textContent)
+      .toBe("Home")
+    expect(find("[data-e2e=tag-read-color] dd bdi[dir=ltr]").textContent).toBe("#1d4ed8")
+    expect(document.body.textContent).not.toContain("Draft")
+    expect(document.body.textContent).toContain("The save was refused.")
+  })
+
+  it("shows a viewer the hex code of the colour the chip is drawn in", async () => {
+    const cases = { "#123abc": "#123abc", "red": DEFAULT_TAG_COLOR }
+    await mount(<div />)
+    for (const [color, drawn] of Object.entries(cases)) {
+      const tag = { ...home, color: color as typeof DEFAULT_TAG_COLOR }
+      await rerender(<TagEditorScreen {...editHome} group={viewerOfTeam} tag={tag} />)
+      expect(find("[data-e2e=tag-read-color] dd bdi[dir=ltr]").textContent, color).toBe(drawn)
+    }
+  })
+
+  it("shows a viewer of the create page the read-only line and nothing to fill in", async () => {
+    await mount(<TagEditorScreen {...tagEditorDefaults} group={viewerOfTeam} />)
+    expect(count("[data-e2e=tag-read-only]")).toBe(1)
+    expect(count("form")).toBe(0)
+    expect(count("[data-e2e=fact-list]")).toBe(0)
+  })
+
+  it("links the blank-name error to the field, and clears it once a name is typed", async () => {
+    const errors = { name: "TagMessages.nameRequired", form: null }
+    const blank = { name: "  ", color: home.color }
+    await mount(<TagEditorScreen {...editHome} value={blank} errors={errors} dirty />)
+    const input = find<HTMLInputElement>("[data-e2e=tag-name]")
+    const described = () =>
+      (input.getAttribute("aria-describedby") ?? "").split(" ")
+        .map((id) => document.getElementById(id)?.textContent ?? "").join(" ")
+    expect(input.hasAttribute("required")).toBe(false)
+    expect(input.getAttribute("aria-required")).toBe("true")
+    expect(input.getAttribute("aria-invalid")).toBe("true")
+    expect(described()).toContain("Enter a name.")
+    expect(focused()).toBe("tag-name")
+    // The saved name typed back: nothing is unsaved, so the footer goes and so does the error.
+    await rerender(<TagEditorScreen {...editHome} errors={errors} />)
+    expect(document.body.textContent).not.toContain("Enter a name.")
+    expect(input.getAttribute("aria-invalid")).toBe("false")
+    expect(count("[data-e2e=tag-save]")).toBe(0)
+    expect(focused()).toBe("tag-name")
+  })
+
+  it("keeps a taken name and a server's words under the field while the person types", async () => {
+    const refusals = {
+      "TagMessages.nameTaken": "This group already has a tag with that name.",
+      "The server said no.": "The server said no.",
+    }
+    await mount(<div />)
+    for (const [name, words] of Object.entries(refusals)) {
+      const value = { name: "Errands", color: home.color }
+      await rerender(
+        <TagEditorScreen {...tagEditorDefaults} value={value} errors={{ name, form: null }} />,
+      )
+      expect(find("[data-e2e=tag-name]").getAttribute("aria-invalid"), name).toBe("true")
+      expect(document.body.textContent).toContain(words)
+    }
+  })
+
+  it("moves focus to the name field again on a second blank submit", async () => {
+    const save = spy<[]>()
+    await mount(<TagEditorScreen {...tagEditorDefaults} onSave={save.fn} />)
+    const errors = { name: "TagMessages.nameRequired", form: null }
+    await rerender(<TagEditorScreen {...tagEditorDefaults} errors={errors} onSave={save.fn} />)
+    expect(focused()).toBe("tag-name")
+    await submit("[data-e2e=tag-name]")
+    expect(save.calls).toHaveLength(1)
+    expect(focused()).toBe("tag-name")
   })
 
   it("says the changes stay on the device while it is offline", async () => {
