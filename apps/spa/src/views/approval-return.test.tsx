@@ -17,6 +17,7 @@ import appEn from "@i18n/app/en.ts"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import { withNext } from "@ui/shell/progressive.tsx"
 import { ResetPasswordScreen } from "@ui/auth/password-reset-screen.tsx"
+import { configureModules, startModules, stopChanges } from "../modules.ts"
 import { sessionState, type SessionUser } from "../state/session.ts"
 import { forgetSentCode } from "../state/sign-in-code.ts"
 import { rememberKeep } from "../state/guest.ts"
@@ -101,6 +102,8 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => render(null, root))
   root.remove()
+  stopChanges()
+  configureModules({})
   sessionState.value = signedOut
   globalThis.fetch = own.fetch
   forgetApprovalSignIn()
@@ -115,6 +118,29 @@ const GUEST = { id: 2, email: null, guestSince: `2026-12-01T00:00:00Z` } as unkn
 
 function signedInAs(user: SessionUser): void {
   sessionState.value = { ...sessionState.value, user }
+}
+
+/** A guest whose device holds no unsent edits, so `/keep/taken` switches without asking. */
+function guestWithNothingUnsent(): void {
+  configureModules({ realtime: false, offline: false })
+  signedInAs(GUEST)
+  const databases = { list: () => Promise.resolve([]), delete: () => Promise.resolve() }
+  startModules(GUEST.id, { pull: () => {}, check: () => Promise.resolve() }, { databases })
+}
+
+/** The Google account the guest tried belongs to someone else, with nothing left to prove. */
+const TAKEN = {
+  "GET /api/auth/guest/switch": () =>
+    Response.json({
+      switch: {
+        method: `google`,
+        maskedEmail: `a***@example.com`,
+        needsPassword: false,
+        needsCode: false,
+        groups: [],
+        notes: 0,
+      },
+    }),
 }
 
 /** Opens `view` at `path` over an API that answers `answers` by `<method> <path>`, else `{}`. */
@@ -710,19 +736,9 @@ describe(`a guest on the way to an app's approval`, () => {
   })
 
   it(`loads the approval after switching to that account`, async () => {
-    signedInAs(GUEST)
+    guestWithNothingUnsent()
     await open(<GuestTakenView />, withNext(`/keep/taken`, APPROVAL), {
-      "GET /api/auth/guest/switch": () =>
-        Response.json({
-          switch: {
-            method: `google`,
-            maskedEmail: `a***@example.com`,
-            needsPassword: false,
-            needsCode: false,
-            groups: [],
-            notes: 0,
-          },
-        }),
+      ...TAKEN,
       "POST /api/auth/guest/switch": () =>
         Response.json({ secondFactorPending: false, movedGroups: 0 }),
       "GET /api/auth/me": () => Response.json(ACCOUNT),
@@ -733,20 +749,10 @@ describe(`a guest on the way to an app's approval`, () => {
   })
 
   it(`loads the approval after a provider said the account is taken, whose way back has no query`, async () => {
-    signedInAs(GUEST)
+    guestWithNothingUnsent()
     rememberKeep({ method: `google`, next: APPROVAL })
     await open(<GuestTakenView />, `/keep/taken`, {
-      "GET /api/auth/guest/switch": () =>
-        Response.json({
-          switch: {
-            method: `google`,
-            maskedEmail: `a***@example.com`,
-            needsPassword: false,
-            needsCode: false,
-            groups: [],
-            notes: 0,
-          },
-        }),
+      ...TAKEN,
       "POST /api/auth/guest/switch": () =>
         Response.json({ secondFactorPending: true, movedGroups: 0 }),
     })
@@ -756,20 +762,10 @@ describe(`a guest on the way to an app's approval`, () => {
   })
 
   it(`leaves out an approval kept for another provider's attempt`, async () => {
-    signedInAs(GUEST)
+    guestWithNothingUnsent()
     rememberKeep({ method: `github`, next: APPROVAL })
     await open(<GuestTakenView />, `/keep/taken`, {
-      "GET /api/auth/guest/switch": () =>
-        Response.json({
-          switch: {
-            method: `google`,
-            maskedEmail: `a***@example.com`,
-            needsPassword: false,
-            needsCode: false,
-            groups: [],
-            notes: 0,
-          },
-        }),
+      ...TAKEN,
       "POST /api/auth/guest/switch": () =>
         Response.json({ secondFactorPending: true, movedGroups: 0 }),
     })

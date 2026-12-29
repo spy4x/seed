@@ -77,3 +77,22 @@ it("keeps the group link and instructions even for an empty group name", () => {
   expect(mail.text).toContain(link)
   expect(mail.html).toContain(`href="${link}">Open the group</a>`)
 })
+
+it("tells a Japanese payer that a card added to a group trial is charged when the trial ends", () => {
+  const link = "https://app.example.com/groups/7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002/billing"
+  const mail = billingNoticeMail(brand, {
+    ...personal,
+    kind: BillingNoticeKind.TrialEnding,
+    reader: { ...reader, language: "ja", locale: "ja-JP" },
+    groupName: "Tea club",
+    link,
+    trialHasCard: false,
+  })
+  for (const body of [mail.text, mail.html!]) {
+    expect(body).toContain(
+      "無料トライアルの終了時にサブスクリプションが始まり、カードに請求されます。",
+    )
+    expect(body).toContain("カードを登録しない場合、グループは無料プランに切り替わります。")
+    expect(body).toContain(link)
+  }
+})
