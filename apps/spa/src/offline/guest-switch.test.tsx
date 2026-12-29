@@ -183,7 +183,7 @@ function press(selector: string, times = 1): void {
 /** Lets the queue and the requests answer, and the page draw what follows. */
 const settle = () => act(() => pause(20))
 
-/** Chooses, types the other account's password and code, and submits `times` in one tick. */
+/** Chooses, types the other account's password and code, and submits `times` before a redraw. */
 async function choose(choice: `move` | `delete`, times = 1): Promise<void> {
   await act(() => press(`input[value=${choice}]`))
   query<HTMLInputElement>(`[data-e2e=taken-password]`)!.value = `their password`
@@ -193,8 +193,10 @@ async function choose(choice: `move` | `delete`, times = 1): Promise<void> {
 
 async function submitAgain(times = 1): Promise<void> {
   const form = query(`form`)!
-  await act(() => {
+  await act(async () => {
     for (let i = 0; i < times; i++) {
+      // The form itself refuses a second submit until its handler returns; let it return.
+      if (i > 0) await pause(0)
       form.dispatchEvent(
         new window.SubmitEvent(`submit`, { bubbles: true, cancelable: true }) as unknown as Event,
       )
@@ -206,6 +208,14 @@ async function submitAgain(times = 1): Promise<void> {
 async function answer(name: `confirm` | `cancel`, times = 1): Promise<void> {
   await act(() => press(`[data-e2e=confirm-dialog-${name}]`, times))
   await settle()
+}
+
+/** Keeps the switch unanswered, so a second one would go out too, until the returned call. */
+function holdSwitch(): () => void {
+  const reply = answers[SWITCH]
+  const held = Promise.withResolvers<void>()
+  answers[SWITCH] = () => held.promise.then(reply)
+  return held.resolve
 }
 
 function formKept(choice: string) {
@@ -237,7 +247,7 @@ describe(`a guest with unsent edits who moves their groups`, () => {
     expect(writes).toEqual([])
     expect(text(MOVE_DIALOG)).toContain(`Send your latest changes first?`)
     await answer(`cancel`)
-    expect(query(MOVE_DIALOG)).toBeNull()
+    expect(text(MOVE_DIALOG)).toBeNull()
     expect(writes).toEqual([])
     expect(formKept(`move`)).toEqual(KEPT)
     expect(sessionState.value.user?.id).toBe(101)
@@ -269,7 +279,7 @@ describe(`a guest with unsent edits who moves their groups`, () => {
     expect(await storage.of(103).queue.readOutbox()).toHaveLength(1)
     answers[SEND] = sent
     await submitAgain()
-    expect(query(`[data-e2e=taken-error]`)).toBeNull()
+    expect(text(`[data-e2e=taken-error]`)).toBeNull()
     await answer(`confirm`)
     expect(writes.slice(-2)).toEqual([`${SEND} as 103`, `${SWITCH} as 103`])
     expect(loads).toEqual([`/profile?moved=1`])
@@ -279,7 +289,7 @@ describe(`a guest with unsent edits who moves their groups`, () => {
     await open(104, await deviceWithConflict(104))
     await choose(`move`)
     expect(text(`[data-e2e=taken-error]`)).toBe(CONFLICT)
-    expect(query(MOVE_DIALOG)).toBeNull()
+    expect(text(MOVE_DIALOG)).toBeNull()
     expect(writes).toEqual([])
     expect(formKept(`move`)).toEqual(KEPT)
   })
@@ -303,7 +313,7 @@ describe(`a guest with unsent edits who moves their groups`, () => {
     await open(106, storage)
     await choose(`move`)
     expect(text(`[data-e2e=taken-error]`)).toBe(BLOCKED)
-    expect(query(MOVE_DIALOG)).toBeNull()
+    expect(text(MOVE_DIALOG)).toBeNull()
     expect(writes).toEqual([])
     queue.readOutbox = read
     await submitAgain()
@@ -314,7 +324,10 @@ describe(`a guest with unsent edits who moves their groups`, () => {
     await open(107, await deviceWithQueue(107))
     await choose(`move`)
     expect(writes).toEqual([])
+    const reply = holdSwitch()
     await answer(`confirm`, 2)
+    reply()
+    await settle()
     expect(writes).toEqual([`${SEND} as 107`, `${SWITCH} as 107`])
     expect(loads).toEqual([`/profile?moved=1`])
   })
@@ -355,7 +368,7 @@ describe(`a guest with unsent edits who moves their groups`, () => {
       expect(writes).toEqual([`${SEND} as ${id}`])
       expect(loads).toEqual([])
       if (root) {
-        expect(query(`[data-e2e=taken-error]`)).toBeNull()
+        expect(text(`[data-e2e=taken-error]`)).toBeNull()
         expect(formKept(`move`)).toEqual(KEPT)
       }
     })
@@ -363,9 +376,12 @@ describe(`a guest with unsent edits who moves their groups`, () => {
 })
 
 describe(`a guest with nothing unsent`, () => {
-  it(`switches once when the form is submitted twice in one tick`, async () => {
+  it(`switches once when the form is submitted again before the page is drawn busy`, async () => {
     await open(121, createMemoryStorage())
+    const reply = holdSwitch()
     await choose(`move`, 2)
+    reply()
+    await settle()
     expect(writes).toEqual([`${SWITCH} as 121`])
     expect(loads).toEqual([`/profile?moved=1`])
   })
@@ -437,7 +453,7 @@ describe(`a guest with unsent edits who deletes the guest account`, () => {
     expect(formKept(`delete`)).toEqual(KEPT)
     expect(await storage.of(134).queue.readOutbox()).toHaveLength(1)
     await choose(`move`)
-    expect(query(DELETE_DIALOG)).toBeNull()
+    expect(text(DELETE_DIALOG)).toBeNull()
     await answer(`confirm`)
     expect(writes).toEqual([`${SEND} as 134`, `${SWITCH} as 134`])
     expect(switched).toEqual(MOVED)
