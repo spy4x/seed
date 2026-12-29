@@ -90,6 +90,7 @@ async function buildApp(
             : undefined,
         ),
     },
+    trustedHosts: ["assistant.example.org"],
     signIn,
     tokens,
     totpFailures: createTotpFailures({ sql }),
@@ -196,6 +197,14 @@ async function formOf(app: App, path: string, { cookie, groupId }: Person) {
 /** The `data-e2e` names of what the page shows. */
 const shown = async (response: Response) =>
   [...(await response.text()).matchAll(/data-e2e="([^"]+)"/g)].map(([, name]) => name)
+
+/** The refusal shows the wait its `Retry-After` names, for waits under two hours. */
+async function expectWait(refused: Response) {
+  const minutes = Math.ceil(Number(refused.headers.get("retry-after")) / 60)
+  expect([refused.status, minutes > 0]).toEqual([429, true])
+  const wait = `Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`
+  expect((await refused.text()).match(/Too many wrong attempts\. ([^<]*)/)?.[1]).toBe(wait)
+}
 
 /** Everything an approval writes, so a refusal can be shown to have written none of it. */
 async function written(sql: postgres.Sql) {
@@ -398,9 +407,7 @@ Deno.test("wrong passwords here and in personal tokens share one lock", async ()
     }
     expect(statuses).toEqual([400, 400, 400, 400, 400, 400])
     const locked = await post(app, path, fields, ada)
-    expect(locked.status).toBe(429)
-    expect(Number(locked.headers.get("retry-after"))).toBeGreaterThan(0)
-    expect(await shown(locked)).toContain("approval-error")
+    await expectWait(locked)
     expect(await written(sql)).toEqual(NOTHING)
     // The sign-in's own check of the same account stands behind the same lock.
     await expect(
@@ -459,9 +466,7 @@ Deno.test("wrong codes end in a lock that refuses the right code too", async () 
     expect([status, attempts]).toEqual([429, 7])
 
     const locked = await send(totpCode(secret, Date.now()))
-    expect(locked.status).toBe(429)
-    expect(Number(locked.headers.get("retry-after"))).toBeGreaterThan(0)
-    expect(await shown(locked)).toContain("approval-error")
+    await expectWait(locked)
     expect(await written(sql)).toEqual(NOTHING)
   })
 })
@@ -601,7 +606,12 @@ Deno.test("an unknown app or redirect address is a dead end, never a redirect", 
     const ada = await person(sql, "ada@example.com")
     for (
       const [changes, hook] of [
-        [{ client_id: "https://other.example.org/client.json" }, "approval-unreachable"],
+        [{ client_id: "https://assistant.example.org/gone.json" }, "approval-unreachable"],
+        [{ client_id: "https://assistant.example.org:8443/client.json" }, "approval-unreachable"],
+        [{ client_id: "https://sub.assistant.example.org/client.json" }, "approval-untrusted"],
+        [{ client_id: "https://other.example.org/client.json" }, "approval-untrusted"],
+        [{ client_id: "https://other.example.org/a.json", redirect_uri: null }, "approval-broken"],
+        [{ client_id: "not-a-uuid" }, "approval-unknown"],
         [{ client_id: uuidV7() }, "approval-unknown"],
         [{ client_id: null }, "approval-broken"],
         [{ redirect_uri: null }, "approval-broken"],
@@ -743,15 +753,14 @@ Deno.test("anonymous callers of /authorize, /token and /revoke are counted by ad
 
 Deno.test("password checks on the page spend the budget every password check has", async () => {
   await withSchema(async (sql) => {
-    const app = await buildApp(sql, { strictLimit: 1 })
+    const app = await buildApp(sql, { strictLimit: 1, windowMs: 300_000 })
     const ada = await person(sql, "ada@example.com")
     const path = await query()
     const fields = await formOf(app, path, ada)
     const wrong = { ...fields, [APPROVAL_FIELDS.password]: "nope" }
     expect((await post(app, path, wrong, ada)).status).toBe(400)
     const spent = await post(app, path, fields, ada)
-    expect(spent.status).toBe(429)
-    expect(await shown(spent)).toContain("approval-error")
+    await expectWait(spent)
     expect(await written(sql)).toEqual(NOTHING)
   })
 })

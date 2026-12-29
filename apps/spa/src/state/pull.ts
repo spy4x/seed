@@ -1,5 +1,6 @@
 import type { ReadonlySignal } from "@preact/signals"
 import { userChangeGroupId } from "@domain/identity"
+import { GROUPS_RECOVERY_ID } from "@domain/groups"
 
 /** What the pull reads and flushes: the stores, as far as the pull needs them. */
 export interface PullDependencies {
@@ -123,7 +124,7 @@ export function createPull(
   } = dependencies
   return async (hint?: { groupId: string }): Promise<void> => {
     if (dependencies.signal?.aborted) return
-    const gap = hint?.groupId === "groups:recovery" ? undefined : hint
+    const gap = hint?.groupId === GROUPS_RECOVERY_ID ? undefined : hint
     // The hint for this person's own changes (profile, push devices, selected group, inbox, the
     // first-steps checklist, preferences), sent after a change in another tab or a notification.
     if (gap?.groupId === userChangeGroupId(userId)) {

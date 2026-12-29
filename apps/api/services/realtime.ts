@@ -11,7 +11,7 @@ import {
   type TimerHandle,
 } from "@spy4x/realtime"
 import { createOperationDispatcher, type Operations } from "@spy4x/realtime/operations"
-import { GROUP_AGGREGATE, GroupError } from "@domain/groups"
+import { GROUP_AGGREGATE, GroupError, GROUPS_RECOVERY_ID } from "@domain/groups"
 import {
   AccessError,
   type Actor,
@@ -261,6 +261,48 @@ const TAG_ERROR_CODES: Record<
 }
 
 /**
+ * Users owed a recovery hint, sent in batches every 100 ms over up to three seconds, on one timer.
+ * Adding again keeps those still waiting in place and puts served ones back at the end.
+ */
+class RecoveryQueue {
+  readonly #pending = new Set<string>()
+  #timer?: TimerHandle
+  #batch = 0
+
+  constructor(
+    private readonly clock: Clock,
+    private readonly send: (userId: string) => void,
+  ) {}
+
+  add(userIds: Iterable<string>): void {
+    const pending = this.#pending
+    for (const id of userIds) pending.add(id)
+    this.#batch = Math.ceil(pending.size / 30)
+    if (!pending.size || this.#timer) return
+
+    const users = pending.values()
+    const timer = this.clock.setInterval(() => {
+      for (let i = 0; i < this.#batch; i++) {
+        const { value: id, done } = users.next()
+        if (done) break
+        pending.delete(id)
+        this.send(id)
+      }
+      if (!pending.size) {
+        this.clock.clearInterval(timer)
+        this.#timer = undefined
+      }
+    }, 100)
+    this.#timer = timer
+  }
+
+  cancel(): void {
+    if (this.#timer) this.clock.clearInterval(this.#timer)
+    this.#pending.clear()
+  }
+}
+
+/**
  * The template's side of the realtime socket, a thin adapter over `@spy4x/realtime`.
  *
  * The socket authenticates once, at the upgrade (`routes/ws.ts`), and this class remembers which
@@ -282,6 +324,8 @@ const TAG_ERROR_CODES: Record<
  *   is authorized again anyway.
  * - **A user's own change reaches their other tabs.** {@link notifyUserChange} sends a hint for the
  *   profile or push devices to every socket of that user.
+ * - **A gap in Postgres notifications is made up.** {@link refreshInboxes} and {@link refreshGroups}
+ *   tell every connected user's pages to read again, spread over a few seconds.
  */
 export class Realtime {
   readonly registry: ConnectionRegistry
@@ -289,13 +333,22 @@ export class Realtime {
   readonly #clock: Clock
   readonly #live = new Map<string, LiveSocket>()
   readonly #notifier: AggregateNotifier
-  readonly #pendingInboxes = new Set<string>()
-  #inboxTimer?: TimerHandle
-  #inboxBatch = 0
+  readonly #inboxes: RecoveryQueue
+  readonly #groups: RecoveryQueue
 
   constructor(options: RealtimeOptions) {
     this.#options = options
     this.#clock = options.clock ?? createSystemClock()
+    this.#inboxes = new RecoveryQueue(this.#clock, (id) => this.notifyUserChange(Number(id)))
+    this.#groups = new RecoveryQueue(this.#clock, (id) =>
+      this.registry.sendToUser(
+        id,
+        createHint({
+          groupId: GROUPS_RECOVERY_ID,
+          aggregate: GROUP_AGGREGATE,
+          sequence: this.#clock.now(),
+        }),
+      ))
     this.registry = new ConnectionRegistry({
       clock: this.#clock,
       onRequestError: (error, context) =>
@@ -456,25 +509,16 @@ export class Realtime {
    * those still waiting. The registry delivers only to sockets still open at send time.
    */
   refreshInboxes(): void {
-    const pending = this.#pendingInboxes
-    for (const id of this.registry.userIds()) pending.add(id)
-    this.#inboxBatch = Math.ceil(pending.size / 30)
-    if (!pending.size || this.#inboxTimer) return
+    this.#inboxes.add(this.registry.userIds())
+  }
 
-    const users = pending.values()
-    const timer = this.#clock.setInterval(() => {
-      for (let i = 0; i < this.#inboxBatch; i++) {
-        const { value: id, done } = users.next()
-        if (done) break
-        pending.delete(id)
-        this.notifyUserChange(Number(id))
-      }
-      if (!pending.size) {
-        this.#clock.clearInterval(timer)
-        this.#inboxTimer = undefined
-      }
-    }, 100)
-    this.#inboxTimer = timer
+  /**
+   * The same for the group listeners: each connected user's pages are told to read their groups
+   * again. Membership is never consulted, because a person removed during the gap must hear it too,
+   * and the hint names no group.
+   */
+  refreshGroups(): void {
+    this.#groups.add(this.registry.userIds())
   }
 
   /**
@@ -494,8 +538,8 @@ export class Realtime {
 
   /** Closes every socket and stops the registry's timers. */
   shutdown(): void {
-    if (this.#inboxTimer) this.#clock.clearInterval(this.#inboxTimer)
-    this.#pendingInboxes.clear()
+    this.#inboxes.cancel()
+    this.#groups.cancel()
     this.registry.shutdown()
   }
 

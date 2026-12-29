@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Backs the database up into a restic repository, and restores it from there. docs/backups.md.
 #
-#   backup             a backup now, then one every 24 hours (what the `backup` service runs)
+#   backup             a backup now, then one every 24 hours, or an hour after a run that met a
+#                      lock or a file store that was not ready (what the `backup` service runs)
 #   backup once        one backup, then old snapshots are thinned out
 #   backup restore <snapshot> [--keep-sign-ins]
 #                      loads the snapshot with that id (`latest` for the newest) into the database
@@ -19,7 +20,8 @@
 # push keys (infra/configs/vapid.json), saved with the database in every run. FILES_DIR, when set,
 # names the bundled file store's directory (Garage's, .volumes/garage, docs/files.md): its data and
 # its metadata snapshots are required. Compose mounts it unconditionally, so there the files
-# profile decides whether to save it.
+# profile decides whether to save it. A run that fails once the dump has begun has its snapshots
+# tagged `incomplete` and thinned apart from those of complete runs.
 set -euo pipefail
 
 # The dump's name inside every snapshot.
@@ -36,6 +38,8 @@ LOCKED=11
 # minutes after its last refresh, so the next try can remove it.
 RETRY_SECONDS=3600
 FILES_NOT_READY=75
+# The file store has no metadata snapshot at all, as on a new install. Quiet on the service's first run.
+FILES_STARTING=76
 # libpq waits forever for a database that takes the connection and never answers; psql and pg_dump
 # give up after this many seconds instead, so a stuck database fails the run rather than hangs it.
 export PGCONNECT_TIMEOUT="${PGCONNECT_TIMEOUT:-10}"
@@ -66,8 +70,18 @@ explain_lock() {
   return "$code"
 }
 
-# One backup. Every step returns its failure, with restic's exit code, itself: the caller runs this
-# inside `if`, where `set -e` is off.
+# Marks the snapshots of a run that did not finish and thins out all marked ones, so hourly tries do
+# not fill the repository. It cannot remove a snapshot of a complete run, which is never marked. A
+# failure here only logs, so the run keeps its own exit code.
+thin_incomplete() {
+  { restic tag --host "$PROJECT" --tag "$1" --add incomplete &&
+    restic forget --host "$PROJECT" --tag incomplete --group-by host,paths --keep-daily 7 \
+      --keep-weekly 4 --keep-monthly 6 --prune; } ||
+    log "Could not thin out the snapshots of incomplete runs; see restic's message above."
+}
+
+# One backup. Every step returns its failure, with restic's exit code, itself: the callers run this
+# and save_run inside `if` or `||`, where `set -e` is off.
 backup_once() {
   local code=0
   # restic answers 10 when no repository is at the address, and 11 when an exclusive lock, such as
@@ -89,43 +103,13 @@ backup_once() {
   # of a process that is gone on this host, and those of another host that nobody refreshed for
   # 30 minutes.
   restic unlock || explain_lock || return
-  # restic runs pg_dump itself and saves nothing when pg_dump fails, so a half dump never becomes a
-  # snapshot. The dump is not compressed: restic compresses, and finds what did not change since
-  # the last snapshot only in plain data.
-  log "Dumping ${PGDATABASE}."
-  restic backup --host "$PROJECT" --tag db --stdin-filename "$DUMP_NAME" --stdin-from-command -- \
-    pg_dump --format=custom --compress=0 --no-password || explain_lock || return
-  # Without the web push keys every stored push subscription is dead after a restore.
-  if [ -n "${VAPID_FILE:-}" ]; then
-    restic backup --host "$PROJECT" --tag vapid --stdin-filename "$VAPID_NAME" --stdin \
-      <"$VAPID_FILE" || explain_lock || return
-  fi
-  # The files: Garage's blocks, and the snapshots of its metadata it writes every hour. The live
-  # metadata database changes under a copy, so it is left out; a restore takes the newest snapshot.
-  if [[ ${COMPOSE_PROFILES:-} =~ (^|,)[[:space:]]*(files|\*)[[:space:]]*(,|$) ]] ||
-    [[ ! -v COMPOSE_PROFILES && -n ${FILES_DIR:-} ]]; then
-    if [[ -z ${FILES_DIR:-} || ! -d $FILES_DIR/data || -L $FILES_DIR/data ]]; then
-      log "Garage data directory missing. Check the file store mount and permissions."
-      return "$FILES_NOT_READY"
-    fi
-    local snapshots=("$FILES_DIR"/meta/snapshots/*) latest db
-    latest=${snapshots[-1]}
-    db=$latest/db.sqlite
-    if [[ ! -f $db || ! -s $db || -L $db || -L $latest || -L $FILES_DIR/meta/snapshots ]]; then
-      log "Garage needs a nonempty db.sqlite in the newest metadata snapshot." \
-        "Allow an hour for the first snapshot, then check Garage's logs and permissions."
-      return "$FILES_NOT_READY"
-    fi
-    log "Saving the file store."
-    restic backup --host "$PROJECT" --tag files -- "$FILES_DIR/data" "$FILES_DIR/meta/snapshots" ||
-      explain_lock || return
-    # A new snapshot could have been only partly written when restic read it.
-    snapshots=("$FILES_DIR"/meta/snapshots/*)
-    if [[ ${snapshots[-1]} != "$latest" || ! -s $db ]]; then
-      log "Garage rotated its metadata snapshots during the backup. Retry after rotation."
-      return "$FILES_NOT_READY"
-    fi
-  fi
+  local run
+  run=run-$(date +%s%N)
+  save_run "$run" || {
+    code=$?
+    thin_incomplete "$run"
+    return "$code"
+  }
   # Grouped by the project and the file, so this project's database, its keys and every other
   # host's snapshots are thinned apart. Every snapshot of the last two days stays (a restart makes
   # an extra one), then one per day.
@@ -134,6 +118,54 @@ backup_once() {
   log "Backup done."
   record_success
   touch "$OK_FILE"
+}
+
+# Saves the database, the web push keys and the files, each snapshot tagged with the run's tag $1.
+save_run() {
+  # restic runs pg_dump itself and saves nothing when pg_dump fails, so a half dump never becomes a
+  # snapshot. The dump is not compressed: restic compresses, and finds what did not change since
+  # the last snapshot only in plain data.
+  log "Dumping ${PGDATABASE}."
+  restic backup --host "$PROJECT" --tag db --tag "$1" --stdin-filename "$DUMP_NAME" \
+    --stdin-from-command -- \
+    pg_dump --format=custom --compress=0 --no-password || explain_lock || return
+  # Without the web push keys every stored push subscription is dead after a restore.
+  if [ -n "${VAPID_FILE:-}" ]; then
+    restic backup --host "$PROJECT" --tag vapid --tag "$1" --stdin-filename "$VAPID_NAME" --stdin \
+      <"$VAPID_FILE" || explain_lock || return
+  fi
+  # The files: Garage's blocks, and the snapshots of its metadata it writes every hour. The live
+  # metadata database changes under a copy, so it is left out; a restore takes the newest snapshot.
+  if [[ ${COMPOSE_PROFILES:-} =~ (^|,)[[:space:]]*(files|\*)[[:space:]]*(,|$) ]] ||
+    [[ ! -v COMPOSE_PROFILES && -n ${FILES_DIR:-} ]]; then
+    local absent=$FILES_NOT_READY
+    # Nothing under meta/snapshots yet, and Garage may not even have made its data directory.
+    if [[ -n ${FILES_DIR:-} && ! -L $FILES_DIR/data && ! -L $FILES_DIR/meta/snapshots &&
+      -z $(ls -A "$FILES_DIR/meta/snapshots" 2>/dev/null) ]]; then
+      absent=$FILES_STARTING
+    fi
+    if [[ -z ${FILES_DIR:-} || ! -d $FILES_DIR/data || -L $FILES_DIR/data ]]; then
+      log "Garage data directory missing. Check the file store mount and permissions."
+      return "$absent"
+    fi
+    local snapshots=("$FILES_DIR"/meta/snapshots/*) latest db
+    latest=${snapshots[-1]}
+    db=$latest/db.sqlite
+    if [[ ! -f $db || ! -s $db || -L $db || -L $latest || -L $FILES_DIR/meta/snapshots ]]; then
+      log "Garage needs a nonempty db.sqlite in the newest metadata snapshot." \
+        "Allow an hour for the first snapshot, then check Garage's logs and permissions."
+      return "$absent"
+    fi
+    log "Saving the file store."
+    restic backup --host "$PROJECT" --tag files --tag "$1" -- "$FILES_DIR/data" \
+      "$FILES_DIR/meta/snapshots" || explain_lock || return
+    # A new snapshot could have been only partly written when restic read it.
+    snapshots=("$FILES_DIR"/meta/snapshots/*)
+    if [[ ${snapshots[-1]} != "$latest" || ! -s $db ]]; then
+      log "Garage rotated its metadata snapshots during the backup. Retry after rotation."
+      return "$FILES_NOT_READY"
+    fi
+  fi
 }
 
 # Tells the operator area's System page (#429) when the last backup finished. Never fails the
@@ -149,17 +181,21 @@ record_success() {
 schedule() {
   # Without a handler the first process of a container ignores SIGTERM and a stop waits to kill it.
   trap 'exit 0' TERM INT
-  local code wait_seconds
+  local code wait_seconds first_run=yes
   while true; do
     code=0
     wait_seconds=$INTERVAL_SECONDS
     backup_once || code=$?
-    if [ "$code" = "$LOCKED" ] || [ "$code" = "$FILES_NOT_READY" ]; then
+    if [ "$code" = "$FILES_STARTING" ] && [ -n "$first_run" ]; then
+      wait_seconds=$RETRY_SECONDS
+      log "Waiting for Garage's first metadata snapshot. The next try is in an hour."
+    elif [[ $code == "$LOCKED" || $code == "$FILES_NOT_READY" || $code == "$FILES_STARTING" ]]; then
       wait_seconds=$RETRY_SECONDS
       log "BACKUP FAILED. The next try is in an hour."
     elif [ "$code" != 0 ]; then
       log "BACKUP FAILED. The next try is in $((INTERVAL_SECONDS / 3600)) hours."
     fi
+    first_run=
     sleep "$wait_seconds" &
     wait $!
   done
