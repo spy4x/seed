@@ -283,7 +283,9 @@ describe("audit log screen", () => {
       expect(find(about).textContent).toContain("Ada Lovelace")
       if (view === "table") {
         expect(find("tbody tr td:nth-child(4)").textContent).toBe("—")
-        expect(find("[data-e2e=admin-audit-people-phone]").textContent).toContain("Ada Lovelace")
+        expect(find("[data-e2e=admin-audit-people-phone]").textContent).toBe(
+          `About ${group.name} · Ada Lovelace · by —`,
+        )
       }
       expect(has(`${row} a[href="/groups/${group.id}"]`)).toBe(true)
     })
@@ -399,19 +401,27 @@ describe("audit log screen", () => {
     expect(address.getAttribute("title")).toBe("ada@example.com")
   })
 
-  it("fits the detail in a narrow column on two lines, the whole detail in its tooltip", async () => {
+  it("marks a missing system actor with the same dash on a phone and desktop", async () => {
+    const system = { ...retried, actor: null, byOperator: false, group }
+    await mount(<AdminAuditScreen {...props([], { entries: [system] })} />)
+    expect(find("tbody td:nth-child(4)").textContent).toBe("—")
+    expect(find("tbody td:nth-child(2)").textContent).toContain(`About ${group.name} · by —`)
+  })
+
+  it("puts the full detail and browser after the people in Event on a phone", async () => {
+    await mount(<AdminAuditScreen {...props([], { entries: [signedIn] })} />)
+    const event = find("tbody td:nth-child(2)")
+    expect(event.textContent).toContain("ada@example.com")
+    expect(event.textContent).toContain("Firefox on Linux")
+  })
+
+  it("shows the complete detail and browser without hover tooltips on desktop", async () => {
     const token = "01a1486e-38d4-74c2-a049-94b2bdd90d1d group=01a1486e-35ed access=write name=CI"
     const created = { ...signedIn, key: "account-5", identifier: token }
     await mount(<AdminAuditScreen {...props([], { entries: [created] })} />)
-    const detail = find("[data-e2e=admin-audit-detail]")
-    const text = detail.firstElementChild!
-
-    expect(detail.className).toContain("sm:w-28")
-    expect(text.textContent).toBe(token)
-    expect(text.className).toContain("line-clamp-2")
-    expect(text.getAttribute("title")).toBe(token)
-    const table = find("[data-e2e=admin-audit-table]").firstElementChild!
-    expect(table.className.split(" ")).toContain("[&_:is(th,td)]:px-3")
+    const detail = find("tbody td:nth-child(5)")
+    expect(detail.textContent).toBe(token + "Firefox on Linux")
+    expect(has("tbody td:nth-child(5) [title]")).toBe(false)
   })
 
   it("reads a passkey rename as from the old name to the new one, in the table and the timeline", async () => {
@@ -425,7 +435,7 @@ describe("audit log screen", () => {
     const entries = [renamed, passkeySignIn, signedIn]
     const mounted = await mount(<AdminAuditScreen {...props([], { entries })} />)
     const details = () =>
-      [...document.querySelectorAll("[data-e2e=admin-audit-detail]")].map((cell) =>
+      [...document.querySelectorAll("td:nth-child(5) [data-e2e=admin-audit-detail]")].map((cell) =>
         cell.firstElementChild!.textContent
       )
 

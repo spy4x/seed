@@ -79,29 +79,15 @@ export function AuditGroup(
   )
 }
 
-/**
- * Billing facts wrap in full. Other details and the browser take two lines each, with the full
- * text in the tooltip. A token's detail names three ids, which would otherwise
- * make the row tall and push the IP address column off the page.
- */
+/** Wrap long identifiers and browser strings inside Event on phones and Detail on desktop. */
 export function DetailCell({ entry }: { entry: AdminAuditEntry }): JSX.Element {
   const t = useAdminText()
   const format = useFormat()
-  const billing = isBilling(entry)
   const detail = detailOf(t, format, entry)
   return (
     <div class="flex flex-col gap-1 text-sm sm:w-28" data-e2e="admin-audit-detail">
-      <span
-        class={billing ? "wrap-anywhere" : "line-clamp-2 wrap-anywhere"}
-        title={detail ?? undefined}
-      >
-        {detail ?? "—"}
-      </span>
-      {entry.userAgent && (
-        <span class="line-clamp-2 text-xs text-muted wrap-anywhere" title={entry.userAgent}>
-          {entry.userAgent}
-        </span>
-      )}
+      <span class="wrap-anywhere">{detail ?? "—"}</span>
+      {entry.userAgent && <span class="text-xs text-muted wrap-anywhere">{entry.userAgent}</span>}
     </div>
   )
 }

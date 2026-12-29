@@ -600,7 +600,7 @@ function PhonePeople(
     : name(entry.person)
   const subject = billing ? () => <AuditGroup group={entry.group} navigate={navigate} /> : who
   const owner = entry.event === GIFT_EXPIRED && name(entry.person)
-  const by = owner || selfDone(entry) ? null : name(entry.actor)
+  const by = owner ? "—" : selfDone(entry) ? null : name(entry.actor) ?? "—"
   if (!about && !by) return null
   return (
     <span class="text-muted wrap-break-word sm:hidden" data-e2e="admin-audit-people-phone">
@@ -610,8 +610,9 @@ function PhonePeople(
           tags={{ who: subject }}
         />
       )}
-      {about && (owner || by) && " · "}
+      {owner && " · "}
       {owner && who(owner)}
+      {about && by && " · "}
       {by && <Rich parts={t.parts(`AdminAudit.phoneBy`, { by })} tags={{ who }} />}
     </span>
   )
@@ -633,7 +634,6 @@ function AuditTable(
   { entries, navigate }: { entries: readonly AdminAuditEntry[]; navigate?: Navigate },
 ): JSX.Element {
   const t = useAdminText()
-  const format = useFormat()
   const columns: DataTableColumn<AdminAuditEntry, never>[] = [
     { id: "at", header: t.t(`AdminAudit.when`), render: (entry) => <When at={entry.at} /> },
     {
@@ -650,9 +650,9 @@ function AuditTable(
             </span>
           )}
           <PhonePeople entry={entry} navigate={navigate} />
-          {isBilling(entry) && (
-            <span class="text-muted wrap-anywhere sm:hidden">{detailOf(t, format, entry)}</span>
-          )}
+          <div class="text-muted sm:hidden">
+            <DetailCell entry={entry} />
+          </div>
         </Cell>
       ),
     },
