@@ -316,6 +316,7 @@ export function GuestTakenView() {
         navigate(withNext(GUEST_PATHS.keep, next), { replace: true })
       }}
       onSwitch={(choice, password, otp) => {
+        if (refusedInView()) return
         const guestId = sessionState.value.user?.id
         if (guestId !== undefined) void run({ guestId, choice, password, otp }, false)
       }}

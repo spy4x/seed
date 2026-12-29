@@ -117,6 +117,7 @@ afterEach(async () => {
   emailStore.reset()
   sessionState.value = signedOut
   signOutChosen.value = false
+  toasts.clear()
 })
 
 afterAll(async () => {
@@ -297,7 +298,6 @@ describe(`the support view on the shell`, () => {
     expect(themeStore.preference.value).toBe(before)
     expect(toasts.list.value.map((toast) => toast.dataE2E)).toEqual([`view-only`])
     expect(find(`dialog[open]`) === null).toBe(true)
-    toasts.clear()
   })
 
   it(`frees the page after a refused language, and the dialog opens again`, async () => {
@@ -315,19 +315,21 @@ describe(`the support view on the shell`, () => {
     expect(document.documentElement.style.overflow).toBe(``)
     await openLanguages()
     expect(dialogOpen()).toBe(true)
-    toasts.clear()
   })
 
-  it(`says the view is read-only when a guest's waiting switch is cancelled`, async () => {
-    await openShell(`/keep/taken`, { page: <GuestTakenView /> })
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-    await click(find(`[name=choice][value=keep]`)!)
-    await click(byText(`button`, `Keep the guest account`))
-    expect(guestSwitch).toEqual([`GET`])
-    expect(page.history).toEqual([`/keep/taken`])
-    expect(toasts.list.value.map((toast) => toast.dataE2E)).toEqual([`view-only`])
-    toasts.clear()
-  })
+  for (const choice of [`keep`, `move`, `delete`]) {
+    it(`says the view is read-only when a guest's waiting switch is answered with ${choice}`, async () => {
+      const guest = { ...USER, guestSince: new Date(`2026-12-01T00:00:00Z`) }
+      await openShell(`/keep/taken`, { user: guest, page: <GuestTakenView /> })
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+      await click(find(`[name=choice][value=${choice}]`)!)
+      await click(find(`[data-e2e=taken-submit]`)!)
+      expect(guestSwitch).toEqual([`GET`])
+      expect(page.history).toEqual([`/keep/taken`])
+      expect(shows(`taken-error`) || shows(`taken-confirm`)).toBe(false)
+      expect(toasts.list.value.map((toast) => toast.dataE2E)).toEqual([`view-only`])
+    })
+  }
 
   it(`asks nothing about unsaved text`, async () => {
     // A page with unsaved text holds every way through the guard until the person answers.
