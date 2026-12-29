@@ -105,6 +105,25 @@ function copyRecorder(fail: string[] = []) {
 }
 
 describe("the device copies of the groups that are not open", () => {
+  it("on recovery reads only listed views and copies, advancing each after its read", async () => {
+    const { copy, pulled, finish } = copyRecorder()
+    const { pull, calls, advanced } = harness({
+      open: "home",
+      tags: "home",
+      settings: "team",
+      importing: "home",
+      groupsAfterRead: ["home", "work"],
+      copy,
+    })
+
+    await pull({ groupId: "groups:recovery" })
+    expect(calls).toEqual(["flush", "selection", "groups", "notes", "tags", "imports"])
+    expect(advanced).toEqual([["home", 7]])
+    await finish()
+    expect(pulled).toEqual(["work"])
+    expect(advanced).toEqual([["home", 7], ["work", 7]])
+  })
+
   it("pulls the copy of a hinted group that is not open, once, and leaves the open notes alone", async () => {
     const { copy, pulled, finish } = copyRecorder()
     const { pull, calls } = harness({ open: "home", groupsAfterRead: ["home", "team"], copy })

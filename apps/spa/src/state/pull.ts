@@ -96,7 +96,7 @@ function createCopyQueue({ copies, advance, notes, tags, members, imports }: Pul
  * removed never asks for the members of a group they left.
  *
  * The device copy of every other group in the list is pulled in the background, one group at a
- * time, for a group's hint (that group only) and for a start-up or a reconnect (all of them). The
+ * time, for a group's hint (that group only) and for start-up, reconnect or recovery (all). The
  * returned promise does not wait for them. The groups the notes and tags stores hold are left out:
  * their own refresh pulls the copy.
  */
@@ -117,7 +117,8 @@ export function createPull(
     onboarding,
     preferences,
   } = dependencies
-  return async (gap?: { groupId: string }): Promise<void> => {
+  return async (hint?: { groupId: string }): Promise<void> => {
+    const gap = hint?.groupId === "groups:recovery" ? undefined : hint
     // The hint for this person's own changes (profile, push devices, selected group, inbox, the
     // first-steps checklist, preferences), sent after a change in another tab or a notification.
     if (gap?.groupId === userChangeGroupId(userId)) {
@@ -138,8 +139,7 @@ export function createPull(
     }
     // Writes made offline go out before anything is read, so the read shows their result.
     await dependencies.flushOutbox()
-    // A group hint is not about the inbox or the preferences; a start-up or a reconnect may have
-    // missed one.
+    // A full read also catches up on missed inbox and preference changes.
     if (!gap) {
       void notifications.refresh()
       void preferences?.refresh().catch(() => {})

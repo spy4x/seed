@@ -42,6 +42,11 @@ An edit of a note's title, from one tab until another tab of a member shows it.
    loses its Postgres connection, a group change can stay invisible until the next hint, page
    reconnect or refresh. The page's socket can stay open through the database outage.
 
+The SPA accepts a `change.hint` with `groupId: "groups:recovery"` to catch up on that socket.
+Its sequence increases with each recovery and is independent of every group's sequence.
+The SPA reads the group list again, refreshes open views and queues background copies only for
+groups still listed. Each group advances to its listed sequence after its read succeeds.
+
 ## How the inbox and profile picture catch up
 
 The API sends a hint to the user's open tabs when their inbox changes or the worker marks their
