@@ -861,7 +861,8 @@ export default {
   "AdminTour.feedbackText":
     "O que as pessoas mandam pelo app, com a página e a nota. Dá para responder por e-mail.",
   "AdminTour.catalog": "Catálogo",
-  "AdminTour.catalogText": "Uma loja opcional: itens, preços, tamanhos, fotos e links curtos.",
+  "AdminTour.catalogText":
+    "Uma loja opcional: itens, preços, tamanhos, fotos e links para compartilhar.",
   "AdminTour.audit": "Registro de auditoria",
   "AdminTour.auditText": "Cada acesso, alteração e ação de operador. Exporte em CSV.",
   "AdminTour.jobs": "Tarefas",
