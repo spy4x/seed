@@ -1,15 +1,14 @@
 // 50 signed-in people writing at once: each creates a note, edits it, and deletes it again, with a
 // second or two of typing between steps. Deleting keeps every group under the Free plan's cap of
 // 10 notes, so the run measures writes and never the cap's 402. Run with `deno task load write`.
-import http from "k6/http"
 import { check, sleep } from "k6"
 import {
-  BASE_URL,
   compactSummary,
   createNote,
   deleteUsers,
   markPhase,
-  pageHeaders,
+  noteCommand,
+  noteCreated,
   runPrefix,
   signUpUsers,
 } from "./lib.js"
@@ -44,22 +43,21 @@ export function setup() {
 
 export default function ({ users }) {
   const user = users[(__VU - 1) % users.length]
-  const headers = pageHeaders(user.cookie)
   const created = createNote(user, `Draft`)
-  if (!check(created, { "create is 201": (r) => r.status === 201 })) return sleep(1)
-  const note = created.json(`note`)
-  const url = `${BASE_URL}/api/groups/${user.groupId}/notes/${note.id}`
+  if (!check(created, { "note created": noteCreated })) return sleep(1)
+  const note = created.json(`result.note`)
   sleep(0.5 + Math.random())
-  const body = {
+  const updated = noteCommand(user, `note.update`, {
+    groupId: user.groupId,
+    id: note.id,
     title: `Edited`,
     body: `Edited by the load test. `.repeat(12),
     version: note.version,
-  }
-  const updated = http.patch(url, JSON.stringify(body), { headers })
+  })
   if (!check(updated, { "update is 200": (r) => r.status === 200 })) return sleep(1)
   sleep(0.5 + Math.random())
-  const version = updated.json(`note.version`)
-  const deleted = http.del(url, JSON.stringify({ version }), { headers })
+  const version = updated.json(`result.note.version`)
+  const deleted = noteCommand(user, `note.delete`, { groupId: user.groupId, id: note.id, version })
   check(deleted, { "delete is 200": (r) => r.status === 200 })
   sleep(0.5 + Math.random())
 }

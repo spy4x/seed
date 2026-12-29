@@ -1,7 +1,6 @@
 // 1,000 idle WebSockets with occasional pushes: 50 people keep 20 tabs open each, every socket
 // idles for about two minutes, and once a second one of those people creates and deletes a note,
 // so each change reaches that person's 20 sockets as a hint. Run with `deno task load sockets`.
-import http from "k6/http"
 import { check, sleep } from "k6"
 import { Counter, Rate } from "k6/metrics"
 import { WebSocket } from "k6/websockets"
@@ -10,6 +9,8 @@ import {
   createNote,
   deleteUsers,
   markPhase,
+  noteCommand,
+  noteCreated,
   pageHeaders,
   runPrefix,
   signUpUsers,
@@ -106,13 +107,9 @@ export function holdSocket({ users }) {
 export function push({ users }) {
   const user = users[Math.floor(Math.random() * users.length)]
   const created = createNote(user, `Pushed`)
-  if (!check(created, { "create is 201": (r) => r.status === 201 })) return
-  const note = created.json(`note`)
-  const deleted = http.del(
-    `${BASE_URL}/api/groups/${user.groupId}/notes/${note.id}`,
-    JSON.stringify({ version: note.version }),
-    { headers: pageHeaders(user.cookie) },
-  )
+  if (!check(created, { "note created": noteCreated })) return
+  const { id, version } = created.json(`result.note`)
+  const deleted = noteCommand(user, `note.delete`, { groupId: user.groupId, id, version })
   check(deleted, { "delete is 200": (r) => r.status === 200 })
 }
 
