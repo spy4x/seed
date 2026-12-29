@@ -690,6 +690,8 @@ export default {
   "AdminBlogChannels.addressMastodon": "Tu cuenta, por ejemplo @tunombre@mastodon.social.",
   "AdminBlogChannels.addressBluesky": "Tu usuario, por ejemplo tunombre.bsky.social.",
   "AdminBlogChannels.addressProfile": "La dirección de tu perfil o de tu blog.",
+  "AdminBlogChannels.addressYoutube":
+    "El enlace de tu canal, por ejemplo <example>https://example.com/@yourchannel</example>.",
   "AdminBlogChannels.addressNewsletter": "La página donde propones un enlace.",
   "AdminBlogChannels.addressHackernews": "Ya está puesta: news.ycombinator.com.",
   "AdminBlogChannels.addressOther":
