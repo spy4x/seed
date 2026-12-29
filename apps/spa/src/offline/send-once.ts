@@ -156,8 +156,17 @@ export function refusedMessage(refused: readonly string[] | number): string {
   return `${warning}: ${shown}${more}.`
 }
 
-/** Name refused edits at startup, or pass only their count when signing out. */
-export function warnRefused(refused: readonly string[] | number): void {
+/** Return a way to hide titles when the session ends, unless the warning was dismissed. */
+export function warnRefused(refused: readonly string[] | number): (() => void) | undefined {
   const body = refusedMessage(refused)
-  if (body) toasts.warning({ body, duration: 0, dataE2E: `offline-queue-refused` })
+  if (!body) return
+  const options = { duration: 0, dataE2E: `offline-queue-refused` }
+  const id = toasts.warning({ ...options, body })
+  if (typeof refused === `number`) return
+  const count = refused.length
+  return () => {
+    if (toasts.list.peek().some((toast) => toast.id === id)) {
+      toasts.warning({ ...options, id, body: refusedMessage(count) })
+    }
+  }
 }

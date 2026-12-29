@@ -366,12 +366,12 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
 /**
  * The queue an earlier visit left while the local-data module is now off: sent once, at the start
  * and again whenever the browser comes back online, until the device holds none. Writes the server
- * refused are dropped, and one warning that stays until dismissed names them. Returns the way to
- * stop trying.
+ * refused are dropped. The warning names them only while this session owns the device.
  */
 function sendLeftQueue(opened: Session, options: StartOptions): () => void {
   let done = false
   let running = false
+  let hideTitles: (() => void) | undefined
   const run = async () => {
     if (done || running || !ownsDevice(opened) || deviceMemory.discarding(opened.userId)) return
     running = true
@@ -383,7 +383,7 @@ function sendLeftQueue(opened: Session, options: StartOptions): () => void {
         databases: options.databases,
       })
       done = result.done
-      warnRefused(result.refused)
+      hideTitles = warnRefused(ownsDevice(opened) ? result.refused : result.refused.length)
     } catch (error) {
       // The queue stays on the device; the next start or reconnect tries again.
       console.warn(`The offline queue could not be sent. The next start tries again.`, error)
@@ -393,7 +393,10 @@ function sendLeftQueue(opened: Session, options: StartOptions): () => void {
   }
   addEventListener(`online`, run)
   void run()
-  return () => removeEventListener(`online`, run)
+  return () => {
+    removeEventListener(`online`, run)
+    hideTitles?.()
+  }
 }
 
 /**

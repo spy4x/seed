@@ -130,7 +130,7 @@ describe(`a product queue`, () => {
     })
 
     // Start without a usable cookie so the startup sync cannot take the edit.
-    async function start(offline: boolean, storage = createMemoryStorage()) {
+    async function start(offline: boolean, storage = createMemoryStorage(), onDelete?: () => void) {
       configureModules({ realtime: false, offline })
       const names = new Set([database])
       startModules(15, { pull: () => {}, check: () => Promise.resolve() }, {
@@ -138,7 +138,10 @@ describe(`a product queue`, () => {
         queueReadDeadlineMs: 50,
         databases: {
           list: () => Promise.resolve([...names]),
-          delete: (name) => Promise.resolve(void names.delete(name)),
+          async delete(name) {
+            names.delete(name)
+            onDelete?.()
+          },
         },
       })
       await currentLayer()?.loaded
@@ -188,6 +191,8 @@ describe(`a product queue`, () => {
         } finally {
           wait.dispose()
         }
+        stopChanges()
+        expect(toasts.list.value).toEqual([])
       })
 
       it(`finds a guest's edit without sending it (offline=${offline})`, async () => {
@@ -268,6 +273,46 @@ describe(`a product queue`, () => {
       sessionState.value = signedOut
       expect(toasts.list.value.map(({ type, body, duration }) => [type, body, duration])).toEqual([
         [`warning`, `1 change you made offline couldn't be saved.`, 0],
+      ])
+    })
+
+    for (const dismissed of [false, true]) {
+      it(`hides reconnect refusal titles on sign-out (dismissed=${dismissed})`, async () => {
+        const [entry] = await tasks.readOutbox()
+        await tasks.putEntry({ ...entry, status: `conflict` })
+        await start(false)
+        const wait = (await watchUnsentChanges())!
+        try {
+          dispatchEvent(new Event(`online`))
+          wait.send()
+          await until(() => wait.view.value.unsent === 0)
+        } finally {
+          wait.dispose()
+        }
+        const [warning] = toasts.list.value
+        expect(warning.body).toContain(`"Plan"`)
+        if (dismissed) toasts.remove(warning.id)
+        stopChanges()
+        sessionState.value = signedOut
+        expect(toasts.list.value).toEqual(
+          dismissed ? [] : [
+            { ...warning, body: `1 change you made offline couldn't be saved.` },
+          ],
+        )
+      })
+    }
+
+    it(`shows only the count when a reconnect refusal arrives after sign-out`, async () => {
+      const [entry] = await tasks.readOutbox()
+      await tasks.putEntry({ ...entry, status: `conflict` })
+      await start(false, undefined, () => {
+        stopChanges()
+        sessionState.value = signedOut
+      })
+      dispatchEvent(new Event(`online`))
+      await until(() => toasts.list.value.length > 0)
+      expect(toasts.list.value.map(({ body }) => body)).toEqual([
+        `1 change you made offline couldn't be saved.`,
       ])
     })
 
