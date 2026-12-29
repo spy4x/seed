@@ -322,21 +322,17 @@ Deno.test(`auto-post: the worker delivers a queued post only to the configured c
     const postId = await livePost(sql, await operator(sql), `worker`)
     await queue(sql, postId)
     const fake = posters()
-    const processor = createOutboxProcessor(
+    const processor = createOutboxProcessor({
       sql,
-      {
+      mail: {
         store: createPostgresAuthStore(sql),
         sender: null,
         brand: { webAppUrl: SITE },
         log: () => {},
       },
-      ...[undefined, undefined, undefined, undefined, undefined] as const,
-      ...[undefined, undefined, undefined, undefined, undefined] as const,
-      undefined,
-      () => Promise.resolve(new Response(`Post worker`)),
-      undefined,
-      { siteUrl: SITE, posters: { telegram: fake.made.telegram } },
-    )
+      fetcher: () => Promise.resolve(new Response(`Post worker`)),
+      autoPost: { siteUrl: SITE, posters: { telegram: fake.made.telegram } },
+    })
 
     expect((await processor.drainOnce()).failed).toBe(0)
 

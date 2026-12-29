@@ -17,6 +17,7 @@ import { gotoApp } from "../../../e2e/fixtures/app.ts"
 import { clickLike, type Point } from "../../../media/demo/recipe/human-mouse.ts"
 import { concatList, Recorder } from "../../../docs/screenshots/screencast.ts"
 import { APP, cleanupPeople, NOTES, saveTitle, seed, type Seeded } from "./capture.ts"
+import { withPeople } from "./capture-run.ts"
 import { LOOP_NAMES, LOOP_SIZE, type LoopName } from "../loops.ts"
 
 const MPA = new URL("..", import.meta.url).pathname
@@ -439,13 +440,10 @@ async function main(): Promise<void> {
     const adaContext = await browser.newContext({ baseURL: APP })
     contexts.push(adaContext)
     const ada = await adaContext.newPage()
-    await cleanupPeople(ada)
-    try {
+    await withPeople(() => cleanupPeople(ada), async () => {
       const seeded = await seed(browser, contexts, ada)
       for (const loop of loops) await record(browser, seeded, loop)
-    } finally {
-      await cleanupPeople(ada)
-    }
+    }, [])
   } finally {
     for (const context of contexts) await context.close().catch(() => {})
     await browser.close()

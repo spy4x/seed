@@ -32,8 +32,9 @@ Guest accounts are on by default. To turn them off:
 account yet?". A guest made before the switch can still keep their account.
 
 Compose passes the same value to the SPA as `SPA_GUEST`, so you set it once. The line under "Try
-it now" links to the terms and the privacy notice on the website at `MPA_DOMAIN`. Without a
-website, it names them without links.
+it now" covers both trying the app and creating an account, and links to the terms and the privacy
+notice on the website at `MPA_DOMAIN`. Without a website, it names them without links. With guests
+off, the line stands above "Create account" instead, and only when there is a website.
 
 ## What a visitor gets
 

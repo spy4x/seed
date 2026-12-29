@@ -206,16 +206,12 @@ Deno.test("transfer of a subscribed group moves its billing to the new owner", a
     })
 
     await t.step("the worker cancels the old subscription at its period's end", async () => {
-      const processor = createOutboxProcessor(
+      const processor = createOutboxProcessor({
         sql,
-        NO_MAIL,
+        mail: NO_MAIL,
         provider,
-        null,
-        0,
-        true,
-        null,
-        JOBS_ON_TEST_PLANS,
-      )
+        jobs: JOBS_ON_TEST_PLANS,
+      })
 
       expect((await processor.drainOnce()).failed).toBe(0)
 
@@ -245,16 +241,12 @@ Deno.test("transfer of a subscribed group moves its billing to the new owner", a
     })
 
     await t.step("a member who leaves changes nothing on the old owner's bill", async () => {
-      const processor = createOutboxProcessor(
+      const processor = createOutboxProcessor({
         sql,
-        NO_MAIL,
+        mail: NO_MAIL,
         provider,
-        null,
-        0,
-        true,
-        null,
-        JOBS_ON_TEST_PLANS,
-      )
+        jobs: JOBS_ON_TEST_PLANS,
+      })
 
       expect(await repository.leave(groupId, viewer)).toBe(true)
       // The leave queues a seat sync when the worker publishes it; the nightly drift check queues

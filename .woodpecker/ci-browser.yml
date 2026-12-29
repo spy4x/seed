@@ -1,8 +1,8 @@
 # The browser steps of continuous integration: `browser`, `lighthouse`, `e2e-smoke` and the
-# nightly `e2e-full`, split out of ci.yml so they run at the same time as its steps, each workflow
+# scheduled `e2e-full`, split out of ci.yml so they run at the same time as its steps, each workflow
 # in its own checkout with its own services (https://github.com/spy4x/ringmaster-prototype/issues/297).
 # Runs on every pull request, every release tag `v<digit>*` (release.yml waits for it) and the
-# nightly cron run on `main` (docs/woodpecker-ci-setup.md, "The nightly run"). A push to `main`
+# nightly and hourly crons (docs/woodpecker-ci-setup.md, "The nightly run"). A push to `main`
 # runs no browser step, so it does not create this workflow, and a deploy on a push (deploy.yml.example) waits for
 # ci.yml alone. The nightly run takes the slow steps, `e2e-full` and the full Lighthouse run; a
 # pull request and a tag skip `e2e-full`.
@@ -49,6 +49,9 @@ when:
     ref: refs/tags/v[0-9]*
   - event: cron
     cron: nightly
+  - event: cron
+    cron: hourly
+    branch: main
 
 # One row, so the status keeps its name. Its values turn the last line of `labels` into a merge of
 # the event's `route_` anchor.
@@ -368,7 +371,7 @@ steps:
       - sh infra/scripts/linked.sh gate
 
   e2e-full:
-    # Every browser test of the product (`e2e/*.e2e.ts`): only the nightly run on `main` runs it,
+    # Every browser test of the product (`e2e/*.e2e.ts`): only scheduled runs use it,
     # so it never stands between a pull request and its merge, nor between a tag and its images,
     # and no push cancels it. A red run here is the sign that a merge broke a screen the smoke set
     # does not open. The specs that need a switch skip here and run in e2e-switched.yml.

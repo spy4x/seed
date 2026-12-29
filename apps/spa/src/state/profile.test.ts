@@ -156,6 +156,70 @@ describe("profile store", () => {
     expect(store.pushDevices.value.map((d) => d.deviceId)).toEqual(["phone"])
   })
 
+  // https://github.com/spy4x/seed/issues/2932
+  for (const next of [null, { ...user("Other"), id: 8 }, user("Signed in again")]) {
+    it(`ignores a late refresh before reset after switching to ${next?.firstName ?? "signed out"}`, async () => {
+      sessionState.value = { ...sessionState.value, user: user("Ada") }
+      const { store } = harness({ devices: [device("phone")] })
+      const pending = store.refresh()
+      if (next?.id === 7) sessionState.value = { ...sessionState.value, user: null }
+      sessionState.value = { ...sessionState.value, user: next }
+      await pending
+
+      expect([sessionState.value.user, store.pushDevices.value]).toEqual([next, []])
+    })
+  }
+
+  it("clears guest devices immediately and skips late saves and push reads", async () => {
+    const guest = { ...user("Guest"), guestSince: new Date(0) }
+    const next = { ...user("Other"), id: 8 }
+    sessionState.value = { ...sessionState.value, user: guest }
+    const { store, queries } = harness({ user: guest, devices: [device("phone")] })
+    await store.refresh()
+    expect(store.pushDevices.value).toHaveLength(1)
+    queries.length = 0
+    const saved = store.saveProfile("Grace", "Lovelace")
+    const registered = store.registerPush("phone", subscription)
+    const removed = store.removePush("tablet")
+    sessionState.value = { ...sessionState.value, user: next }
+    const visible = store.pushDevices.value
+    await Promise.all([saved, registered, removed])
+
+    expect([visible, sessionState.value.user, queries]).toEqual([[], next, []])
+  })
+
+  it("ignores an early device copy delivered after an account switch", async () => {
+    const cache = memoryReads()
+    const answer = { user: user("Ada"), devices: [device("phone")] }
+    const query = () => Promise.resolve(answer) as Promise<never>
+    await createProfileStore({ query, command: query }, cache).refresh()
+    const store = createProfileStore({ query, command: query }, cache)
+    const seen: UserPushTokenPublic[][] = []
+    const stop = store.pushDevices.subscribe((devices) => seen.push(devices))
+    try {
+      const pending = store.refresh()
+      sessionState.value = { ...sessionState.value, user: { ...user("Other"), id: 8 } }
+      await pending
+      expect(seen.flat()).toEqual([])
+    } finally {
+      stop()
+    }
+  })
+
+  it("keeps reads and saves across name and socket changes for the same user", async () => {
+    sessionState.value = { ...sessionState.value, user: user("Ada") }
+    const { store } = harness({ user: user("Fresh"), devices: [device("phone")] })
+    const read = store.refresh()
+    sessionState.value = { ...sessionState.value, user: user("Edited"), wsStatus: "open" }
+    await read
+    expect(sessionState.value.user?.firstName).toBe("Fresh")
+    const saved = store.saveProfile("Grace", "Lovelace")
+    sessionState.value = { ...sessionState.value, user: user("Edited"), wsStatus: "idle" }
+    await saved
+    expect(sessionState.value.user?.firstName).toBe("Grace")
+    expect(store.pushDevices.value).toHaveLength(1)
+  })
+
   // https://github.com/spy4x/seed/issues/2841
   for (const next of [null, user("Signed in again")]) {
     it(`ignores a late refresh after ${next ? "the same user signs back in" : "sign-out"}`, async () => {
@@ -203,6 +267,7 @@ describe("profile store", () => {
   }
 
   it("keeps commands active when another read starts in the same session", async () => {
+    sessionState.value = { ...sessionState.value, user: user("Ada") }
     const { store, queries } = harness()
     const saved = store.saveProfile("Grace", "Lovelace")
     const registered = store.registerPush("phone", subscription)

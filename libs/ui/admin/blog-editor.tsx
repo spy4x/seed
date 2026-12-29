@@ -183,7 +183,7 @@ export interface AdminBlogEditorScreenProps {
   /** The time a schedule must lie after. */
   now: Date
   navigate?: Navigate
-  /** "Insert image" beside the body; left out where the operator may not upload (the demo). */
+  /** "Insert image" beside the body, omitted for the demo admin or when Files is off. */
   image?: Omit<AdminBlogImageProps, `textarea`>
 }
 

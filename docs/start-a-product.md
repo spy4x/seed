@@ -106,6 +106,12 @@ A product that sells a [founding rate](billing.md#sell-a-founding-rate) passes t
 `/pricing` handler already reads, `<PricingDemoPlans offers={data?.offers} />`, and removes the
 `GET` handler from `features.tsx`, which then shows no price.
 
+**The price on sign-up.** While billing is on, sign-up says "You start on the free plan." above the
+email field, with a link to `/pricing`. A product whose accounts start differently, such as with a
+trial, replaces that sentence: `AuthScreen.price` in every file of `i18n/app/`, then
+`deno task i18n:stamp`. The link's text is a message of its own, `AuthScreen.seePricing`. The line
+never shows with billing off, in the demo, to an invited person or in the iOS and Android apps.
+
 **The try buttons.** Every "try" button of the website opens `/try`, which starts a guest account.
 It works while guests are on ([guests](guests.md)) or `DEMO_ORIGIN` names a demo on its own host
 ([demo](demo.md#a-demo-on-its-own-host)). The band that closes a page is `CtaBand`

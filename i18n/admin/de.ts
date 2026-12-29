@@ -678,6 +678,8 @@ export default {
   "AdminBlogChannels.addressMastodon": "Dein Konto, etwa @du@mastodon.social.",
   "AdminBlogChannels.addressBluesky": "Dein Handle, etwa du.bsky.social.",
   "AdminBlogChannels.addressProfile": "Die Adresse deines Profils oder Blogs.",
+  "AdminBlogChannels.addressYoutube":
+    "Der Link zu deinem Kanal, etwa <example>https://example.com/@yourchannel</example>.",
   "AdminBlogChannels.addressNewsletter": "Die Seite, auf der du einen Link vorschlägst.",
   "AdminBlogChannels.addressHackernews": "Schon für dich ausgefüllt: news.ycombinator.com.",
   "AdminBlogChannels.addressOther":
@@ -1694,6 +1696,21 @@ export default {
   "AdminFeedback.noName": "Kein Name",
   "AdminFeedback.rating": "{rating} / 5",
   "AdminFeedback.mayQuote": "Zitieren erlaubt",
+  "AdminFeedback.approved": "Freigegeben",
+  "AdminFeedback.noneApproved":
+    "Noch keine Kundenstimmen freigegeben. Suche unter „Neu“ oder „Erledigt“ nach „Zitieren erlaubt“.",
+  "AdminFeedback.preview": "Kundenstimme ansehen",
+  "AdminFeedback.previewTitle": "Vorschau der Kundenstimme",
+  "AdminFeedback.approve": "Als Kundenstimme freigeben",
+  "AdminFeedback.withdraw": "Freigabe zurückziehen",
+  "AdminFeedback.approving": "Wird freigegeben…",
+  "AdminFeedback.withdrawing": "Freigabe wird zurückgezogen…",
+  "AdminFeedback.approvedToast": "Als Kundenstimme freigegeben.",
+  "AdminFeedback.withdrawn": "Freigabe zurückgezogen.",
+  "AdminFeedback.approveError": "Freigabe fehlgeschlagen. Versuche es erneut.",
+  "AdminFeedback.withdrawError": "Freigabe konnte nicht zurückgezogen werden. Versuche es erneut.",
+  "AdminFeedback.demo":
+    "In der Demo kannst du Kundenstimmen ansehen. Freigaben lassen sich nicht ändern.",
   "AdminFeedback.quoteName": "Angezeigter Name: {name}",
   "AdminFeedback.noQuoteName": "Kein Name zum Anzeigen",
   "AdminFeedback.withPicture": "Mit Bild",

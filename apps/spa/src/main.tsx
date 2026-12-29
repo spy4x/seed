@@ -8,12 +8,13 @@ import { App } from "./app.tsx"
 import { ErrorBoundary } from "@spy4x/preact-ui/error-boundary"
 import { reportCaughtError, startErrorReporting } from "@platform/error-reporting.ts"
 import { configureAnalytics } from "./analytics.ts"
-import { loadRuntimeConfig } from "./runtime-config.ts"
+import { billingOn, loadRuntimeConfig } from "./runtime-config.ts"
 import { install } from "./install.ts"
 import { configureModules } from "./modules.ts"
 import { themeStore } from "./state/theme.ts"
 import { startBotCheck } from "./state/bot-check.ts"
 import {
+  billingMode,
   demoMode,
   demoSignUpUrl,
   devBuild,
@@ -46,6 +47,7 @@ devBuild.value = import.meta.env.DEV === true
 signUpMode.value = config.signUp ?? `open`
 guestMode.value = guestsOffered(config)
 siteOrigin.value = siteOriginOf(config.site, config.env)
+billingMode.value = billingOn(config)
 // Cloudflare Turnstile on the forms that mail a typed address, when a site key is set.
 startBotCheck(config.turnstileSiteKey)
 

@@ -51,6 +51,10 @@ export default {
   "BlogComment.loadFailed":
     "Impossible de charger l’article. Vérifiez votre connexion et réessayez.",
   "BlogComment.retry": "Réessayer",
+  "BlogComment.limited": "Trop de requêtes. Patientez un instant et réessayez.",
+  "BlogComment.blog": "Aller au blog",
+  "BlogComment.copyDraft":
+    "Copiez votre commentaire avant de quitter cette page. Ajoutez ensuite un moyen de connexion à votre compte.",
   "BlogComment.gone": "Cet article n’est plus disponible.",
   "BlogComment.field": "Votre commentaire",
   "BlogComment.hint": "Une personne lit chaque commentaire avant qu’il apparaisse.",
@@ -1248,6 +1252,8 @@ export default {
   "GuestScreens.offText": "Il n’est pas possible d’essayer l’application sans compte ici.",
   "GuestScreens.terms":
     "En continuant, vous acceptez les <terms>conditions d’utilisation</terms> et la <privacy>politique de confidentialité</privacy>.",
+  "GuestScreens.termsForBoth":
+    "En essayant l’application ou en créant un compte, vous acceptez les <terms>conditions d’utilisation</terms> et la <privacy>politique de confidentialité</privacy>.",
   "GuestScreens.privacyOnly":
     "Lisez la <privacy>politique de confidentialité</privacy> pour savoir comment vos données sont utilisées.",
   "GuestScreens.tryNow": "Essayer maintenant",
@@ -2723,6 +2729,8 @@ export default {
   "AuthScreen.lostDevice": "Appareil perdu ? <link>Retour à la connexion</link>",
   "AuthScreen.sending": "Envoi…",
   "AuthScreen.orCreate": "ou créez un compte",
+  "AuthScreen.price": "Vous démarrez avec le forfait Gratuit.",
+  "AuthScreen.seePricing": "Voir les tarifs",
   "AuthScreen.createAccount": "Créer un compte",
   "AuthScreen.connectSignIn": "Connectez-vous pour continuer à associer l’application.",
   "AuthScreen.connectSignUp": "Créez un compte pour continuer à associer l’application.",

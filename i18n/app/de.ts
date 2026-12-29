@@ -49,6 +49,10 @@ export default {
   "BlogComment.loadFailed":
     "Der Beitrag konnte nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "BlogComment.retry": "Erneut versuchen",
+  "BlogComment.limited": "Zu viele Anfragen. Warte einen Moment und versuche es erneut.",
+  "BlogComment.blog": "Zum Blog",
+  "BlogComment.copyDraft":
+    "Kopiere deinen Kommentar, bevor du die Seite verlässt. Füge dann deinem Konto eine Anmeldemethode hinzu.",
   "BlogComment.gone": "Diesen Beitrag gibt es nicht mehr.",
   "BlogComment.field": "Dein Kommentar",
   "BlogComment.hint": "Ein Mensch liest jeden Kommentar, bevor er erscheint.",
@@ -1171,6 +1175,8 @@ export default {
   "GuestScreens.offText": "Ohne Konto ausprobieren geht hier nicht.",
   "GuestScreens.terms":
     "Wenn du fortfährst, stimmst du den <terms>Nutzungsbedingungen</terms> und der <privacy>Datenschutzerklärung</privacy> zu.",
+  "GuestScreens.termsForBoth":
+    "Wenn du die App ausprobierst oder ein Konto erstellst, stimmst du den <terms>Nutzungsbedingungen</terms> und der <privacy>Datenschutzerklärung</privacy> zu.",
   "GuestScreens.privacyOnly":
     "Wie deine Daten verwendet werden, steht in der <privacy>Datenschutzerklärung</privacy>.",
   "GuestScreens.tryNow": "Jetzt ausprobieren",
@@ -1822,7 +1828,7 @@ export default {
     "Zur Anmeldung mit Passwort brauchst du eine E-Mail-Adresse, und dieses Konto hat noch keine. Füge zuerst eine hinzu und komm dann hierher zurück, um ein Passwort festzulegen.",
   "ProfileSecurity.setNeedsCode":
     "Zur Anmeldung mit Passwort brauchst du deine E-Mail-Adresse. Bestätige zuerst <email>{email}</email> mit dem Code, den wir dir dorthin geschickt haben, und komm dann hierher zurück, um ein Passwort festzulegen.",
-  "ProfileSecurity.addEmail": "E-Mail-Adresse hinzufügen",
+  "ProfileSecurity.addEmail": "E-Mail hinzufügen",
   "ProfileSecurity.codeFromAuthenticator": "Code aus deiner Authenticator-App",
   "ProfileSecurity.updating": "Wird aktualisiert …",
   "ProfileSecurity.setButton": "Passwort festlegen",
@@ -2587,6 +2593,8 @@ export default {
   "AuthScreen.lostDevice": "Gerät verloren? <link>Zurück zur Anmeldung</link>",
   "AuthScreen.sending": "Wird gesendet …",
   "AuthScreen.orCreate": "oder ein Konto erstellen",
+  "AuthScreen.price": "Du startest im kostenlosen Tarif.",
+  "AuthScreen.seePricing": "Preise ansehen",
   "AuthScreen.createAccount": "Konto erstellen",
   "AuthScreen.connectSignIn": "Melde dich an, um die App weiter zu verbinden.",
   "AuthScreen.connectSignUp": "Erstelle ein Konto, um die App weiter zu verbinden.",

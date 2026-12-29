@@ -355,7 +355,11 @@ export function SiteFrame(
           noindex={head.noindex}
           jsonLd={head.jsonLd}
           alternates={languageAlternates(origin, path, head)
-            .map(({ hreflang, href }) => ({ lang: hreflang, url: href }))}
+            .map(({ hreflang, href }) => ({
+              lang: hreflang,
+              url: href,
+              ogLocale: isSiteLanguage(hreflang) ? ogLocale(hreflang) : undefined,
+            }))}
         />
         {head.markdown && (
           <link rel="alternate" type="text/markdown" href={`${origin}${head.markdown}`} />

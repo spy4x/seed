@@ -48,6 +48,10 @@ export default {
   "BlogComment.loadFailed":
     "No se pudo cargar la entrada. Revisa tu conexión y vuelve a intentarlo.",
   "BlogComment.retry": "Reintentar",
+  "BlogComment.limited": "Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.",
+  "BlogComment.blog": "Ir al blog",
+  "BlogComment.copyDraft":
+    "Copia tu comentario antes de salir de esta página. Luego añade un método de inicio de sesión a tu cuenta.",
   "BlogComment.gone": "Esta entrada ya no está disponible.",
   "BlogComment.field": "Tu comentario",
   "BlogComment.hint": "Una persona lee cada comentario antes de que aparezca.",
@@ -1210,6 +1214,8 @@ export default {
   "GuestScreens.offText": "Aquí no se puede probar la app sin una cuenta.",
   "GuestScreens.terms":
     "Al continuar, aceptas los <terms>términos</terms> y el <privacy>aviso de privacidad</privacy>.",
+  "GuestScreens.termsForBoth":
+    "Al probar la app o crear una cuenta, aceptas los <terms>términos</terms> y el <privacy>aviso de privacidad</privacy>.",
   "GuestScreens.privacyOnly":
     "Lee el <privacy>aviso de privacidad</privacy> para saber cómo se usan tus datos.",
   "GuestScreens.tryNow": "Pruébala ahora",
@@ -2643,6 +2649,8 @@ export default {
   "AuthScreen.lostDevice": "¿Perdiste tu dispositivo? <link>Volver a iniciar sesión</link>",
   "AuthScreen.sending": "Enviando…",
   "AuthScreen.orCreate": "o crea una cuenta",
+  "AuthScreen.price": "Empiezas en el plan gratuito.",
+  "AuthScreen.seePricing": "Ver precios",
   "AuthScreen.createAccount": "Crear cuenta",
   "AuthScreen.connectSignIn": "Inicia sesión para seguir conectando la app.",
   "AuthScreen.connectSignUp": "Crea una cuenta para seguir conectando la app.",

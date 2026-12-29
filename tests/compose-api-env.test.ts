@@ -62,8 +62,8 @@ Deno.test("the worker container receives the notes switch", async () => {
 Deno.test("the worker hands the notes switch from its environment to its jobs", async () => {
   const worker = await Deno.readTextFile(new URL("../apps/worker/+main.ts", import.meta.url))
   const processor = worker.slice(worker.indexOf(`createOutboxProcessor(`))
-  expect(processor.slice(0, processor.indexOf(`\n)\n`))).toMatch(
-    /^\s+readNotesSetup\(processEnv\),$/m,
+  expect(processor.slice(0, processor.indexOf(`\n  })\n`))).toMatch(
+    /^\s+notes: readNotesSetup\(processEnv\),$/m,
   )
 })
 

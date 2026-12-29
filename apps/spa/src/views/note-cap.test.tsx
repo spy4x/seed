@@ -21,6 +21,7 @@ import {
   TEST_PRO_PLAN,
   testLimits,
 } from "../../../../libs/domain/billing/test-plans.ts"
+import { noteAttachmentsStore } from "../state/attachments.ts"
 import { groupsStore } from "../state/groups.ts"
 import { leaveGuard } from "../state/leave.ts"
 import { membersStore } from "../state/members.ts"
@@ -205,6 +206,56 @@ const notices = () =>
   [...document.querySelectorAll("[data-e2e=plan-refusal]")].map((box) => box.textContent ?? "")
 const open = () => act(() => newNoteStore.show())
 
+describe("moving and deleting an existing note", () => {
+  beforeEach(() => {
+    notesStore.editing.value = {
+      ...NOTE,
+      conflict: false,
+      base: { title: NOTE.title, body: NOTE.body, tagIds: NOTE.tagIds },
+    }
+  })
+
+  it("locks the title, body and tags during a move and unlocks them on refusal", async () => {
+    tagsStore.tags.value = [{ ...NOTE, name: "Food", color: "#123456" }]
+    await draw(editor(NOTE.id))
+    const locked = () =>
+      ["#note-title", "#note-body", "[data-e2e=note-tags-picker] button"].map((selector) =>
+        document.querySelector(selector)!.closest("fieldset[disabled]") !== null
+      )
+    await act(() => {
+      notesStore.moving.value = true
+    })
+    expect(locked()).toEqual([true, true, true])
+    await act(() => {
+      notesStore.moveError.value = "NoteMessages.move"
+      notesStore.moving.value = false
+    })
+    expect(locked()).toEqual([false, false, false])
+  })
+
+  afterEach(() => {
+    tagsStore.tags.value = []
+  })
+
+  for (const listed of [true, false]) {
+    it(`Delete names the saved note ${listed ? "on" : "off"} the list after a draft rename`, async () => {
+      if (listed) notesStore.notes.value = [{ ...NOTE, title: "Updated groceries" }]
+      await draw(editor(NOTE.id))
+      await act(() => {
+        const title = document.querySelector<HTMLTextAreaElement>("#note-title")!
+        title.value = "Unsaved"
+        title.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+      expect(notesStore.editing.value!.title).toBe("Unsaved")
+      await act(() => document.querySelector<HTMLElement>("[data-e2e=note-menu]")!.click())
+      await act(() => document.querySelector<HTMLElement>("[data-e2e=note-delete]")!.click())
+      const dialog = document.querySelector("[data-e2e=note-delete-dialog]")!
+      expect(dialog.textContent).toContain(listed ? "Updated groceries" : "Groceries")
+      expect(dialog.textContent).not.toContain("Unsaved")
+    })
+  }
+})
+
 describe("leaving an existing note", () => {
   let stub: typeof notesStore.open
   const other = { ...NOTE, id: "0190a000-0000-7000-8000-0000000000b2" }
@@ -252,6 +303,30 @@ describe("leaving an existing note", () => {
     await discard()
     expect(notesStore.editing.value?.title).toBe("Keep this")
   })
+})
+
+it(`offers Billing at the file cap only while the editor owns the group`, async () => {
+  await draw(editor())
+  await act(() => {
+    noteAttachmentsStore.usage.value = {
+      files: 1,
+      maxFiles: 1,
+      bytes: 100,
+      maxBytes: null,
+      maxPerRecord: 10,
+      maxFileBytes: 1024,
+    }
+  })
+  const notice = `[data-entitlement=maxAttachments]`
+  expect(document.querySelector(`${notice} a`)?.getAttribute(`href`)).toContain(HOME)
+  await act(() => {
+    groupsStore.groups.value = groupsStore.groups.value.map((group) => ({
+      ...group,
+      role: GroupRole.EDITOR,
+    }))
+  })
+  expect(document.querySelector(`${notice} a`) === null).toBe(true)
+  expect(document.querySelector(`${notice} [data-e2e=plan-refusal-ask-owner]`) !== null).toBe(true)
 })
 
 describe("the New note page of a group at its note cap", () => {

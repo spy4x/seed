@@ -302,6 +302,14 @@ and migration files on a branch with the current deployment tools. Review traps 
 and each schema change before using `--allow-missing-migrations` for that deploy
 ([Roll back](deploy-updates.md#roll-back)). Edits and renames still fail.
 
+When files are pending, the same check first saves a backup, and a failed one stops the deploy.
+With `backup` off it stops too, unless you pass `--allow-no-backup` for that deploy: check first
+that your own tool's last copy is recent
+([Pending migrations](deploy-updates.md#pending-migrations-need-a-backup)). Other deploys to the
+same directory wait meanwhile, up to 30 minutes. To find that copy and go back to it, which loses
+every write made since, see
+[Restore the copy](deploy-updates.md#restore-the-copy-from-before-the-migrations).
+
 Compose checks again under the migration lock and applies migrations itself. The one-shot
 `migrate` service runs `deno task db:migrate` on every `up`. The new API and worker start only
 after it exits with 0.

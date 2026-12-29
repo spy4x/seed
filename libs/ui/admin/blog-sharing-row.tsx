@@ -94,6 +94,7 @@ export function ShareRow(
           <h3 class="line-clamp-2 font-medium wrap-anywhere" translate={false}>{name}</h3>
           <span
             class="truncate font-mono text-xs text-muted"
+            dir="ltr"
             title={channel.address}
             translate={false}
           >

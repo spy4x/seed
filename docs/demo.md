@@ -183,7 +183,9 @@ updates the demo in the same PR:
   one. A post keeps its author's name in `author_name`, and the page it links to in `author_url`,
   with no foreign key to `users`, so the wipe never takes them along. The wipe restores pending
   global `blog.*` and `subscribers.send-issue` jobs with their schedules, claims and retry counts.
-  The worker fills gaps with `queueDueBlogJobs`. The wipe clears the audit log, so the operators'
+  The worker fills gaps with `queueDueBlogJobs`. The wipe keeps `newsletter_skipped` with the post.
+  Seeded posts default to false, and reloading a file preserves the worker's decision.
+  The wipe clears the audit log, so the operators'
   audit rows about posts last a day. A
   post's `language` and `translation_of` stay with it; a subscriber keeps their `language`
   too, and the seeded subscribers have none, so they count as the main language's. A post's

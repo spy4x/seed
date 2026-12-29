@@ -47,6 +47,9 @@ export default {
   "BlogComment.loading": "جارٍ تحميل المقال…",
   "BlogComment.loadFailed": "تعذّر تحميل المقال. تحقّق من اتصالك وحاول مجددًا.",
   "BlogComment.retry": "حاول مجددًا",
+  "BlogComment.limited": "طلبات كثيرة جدًا. انتظر قليلًا ثم حاول مجددًا.",
+  "BlogComment.blog": "انتقل إلى المدونة",
+  "BlogComment.copyDraft": "انسخ تعليقك قبل مغادرة الصفحة، ثم أضف طريقة لتسجيل الدخول إلى حسابك.",
   "BlogComment.gone": "لم يعد هذا المقال موجودًا.",
   "BlogComment.field": "تعليقك",
   "BlogComment.hint": "يقرأ شخص كل تعليق قبل ظهوره.",
@@ -1351,6 +1354,8 @@ export default {
   "GuestScreens.offText": "تجربة التطبيق دون حساب غير متاحة هنا.",
   "GuestScreens.terms":
     "بالمتابعة، أنت توافق على <terms>الشروط</terms> و<privacy>إشعار الخصوصية</privacy>.",
+  "GuestScreens.termsForBoth":
+    "بتجربة التطبيق أو إنشاء حساب، أنت توافق على <terms>الشروط</terms> و<privacy>إشعار الخصوصية</privacy>.",
   "GuestScreens.privacyOnly": "اقرأ <privacy>إشعار الخصوصية</privacy> لتعرف كيف تُستخدم بياناتك.",
   "GuestScreens.tryNow": "جرّبه الآن",
   "GuestScreens.dailyWipe": "نحذف جميع بيانات العرض التجريبي كل يوم.",
@@ -2808,6 +2813,8 @@ export default {
   "AuthScreen.lostDevice": "فقدت جهازك؟ <link>العودة إلى تسجيل الدخول</link>",
   "AuthScreen.sending": "جارٍ الإرسال…",
   "AuthScreen.orCreate": "أو أنشئ حسابًا",
+  "AuthScreen.price": "تبدأ على الخطة المجانية.",
+  "AuthScreen.seePricing": "عرض الأسعار",
   "AuthScreen.createAccount": "إنشاء حساب",
   "AuthScreen.connectSignIn": "سجّل الدخول لمتابعة توصيل التطبيق.",
   "AuthScreen.connectSignUp": "أنشئ حسابًا لمتابعة توصيل التطبيق.",

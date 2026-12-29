@@ -267,6 +267,8 @@ AuthScreen.openProfile	c930598e1dfe77dd
 AuthScreen.orCreate	015a33d5cec38f3b
 AuthScreen.otherWays	479fa1db429a740f
 AuthScreen.passkey	b09700bcd53283b4
+AuthScreen.price	0af69d6f4cdc2f1e
+AuthScreen.seePricing	e64f4839ef20fc55
 AuthScreen.sending	b8ed5279e897be5d
 AuthScreen.signIn	bfd402b2f6f38125
 AuthScreen.signInDescription	a7b099976a02ac29
@@ -353,6 +355,8 @@ Benchmark.title	1fa330e271ba9b77
 Benchmark.unavailableDetail	dfc75b8f9f53b31b
 Benchmark.within	6d99b67376c97161
 BlogComment.back	370d565b33f70344
+BlogComment.blog	145071f2d2b44d26
+BlogComment.copyDraft	ff3f59757e025594
 BlogComment.discardLeave	e8898f769c31d287
 BlogComment.discardMessage	3879cf624a6e3397
 BlogComment.discardStay	8fb50c872f60e8f0
@@ -360,6 +364,7 @@ BlogComment.discardTitle	defbbcdc17da7454
 BlogComment.field	9fc732f8f02d5e31
 BlogComment.gone	0241005ebeffbf45
 BlogComment.hint	c41ba84921648160
+BlogComment.limited	fa85b24314476ee7
 BlogComment.loadFailed	9c960b444add1c81
 BlogComment.loading	d1b4cc4cc5655e6b
 BlogComment.offline	ea48d9aa2aad42d1
@@ -980,6 +985,7 @@ GuestScreens.takenEmail	f72024479f7587b1
 GuestScreens.takenProvider	f7b8f469146f0a51
 GuestScreens.takenRest	b79cb662a419ba5d
 GuestScreens.terms	fa9aea9a5166e001
+GuestScreens.termsForBoth	4eacbec3843bc3a0
 GuestScreens.tryAgain	d8b8392e2c542950
 GuestScreens.tryFromSignIn	35e01029df913975
 GuestScreens.tryFromSignInDemo	8ca906a0102a6c3e

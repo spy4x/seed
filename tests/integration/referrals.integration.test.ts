@@ -191,11 +191,14 @@ async function withFixture(
       ),
     } as unknown as EmailSender
     const store = createPostgresAuthStore(sql)
-    const processor = createOutboxProcessor(sql, {
-      store,
-      sender,
-      brand: { webAppUrl: WEB_APP_URL },
-      log: () => {},
+    const processor = createOutboxProcessor({
+      sql,
+      mail: {
+        store,
+        sender,
+        brand: { webAppUrl: WEB_APP_URL },
+        log: () => {},
+      },
     })
     let ip = 0
     const account = async (email: string) => {

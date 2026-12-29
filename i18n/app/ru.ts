@@ -46,6 +46,10 @@ export default {
   "BlogComment.loadFailed":
     "Не удалось загрузить пост. Проверьте подключение и попробуйте ещё раз.",
   "BlogComment.retry": "Повторить",
+  "BlogComment.limited": "Слишком много запросов. Подождите немного и попробуйте ещё раз.",
+  "BlogComment.blog": "Перейти в блог",
+  "BlogComment.copyDraft":
+    "Скопируйте комментарий, прежде чем покинуть эту страницу. Затем добавьте способ входа в аккаунт.",
   "BlogComment.gone": "Этого поста больше нет.",
   "BlogComment.field": "Ваш комментарий",
   "BlogComment.hint": "Каждый комментарий перед публикацией читает человек.",
@@ -1287,6 +1291,8 @@ export default {
   "GuestScreens.offText": "Здесь нельзя попробовать приложение без аккаунта.",
   "GuestScreens.terms":
     "Продолжая, вы соглашаетесь с <terms>условиями использования</terms> и <privacy>политикой конфиденциальности</privacy>.",
+  "GuestScreens.termsForBoth":
+    "Пробуя приложение или создавая аккаунт, вы соглашаетесь с <terms>условиями использования</terms> и <privacy>политикой конфиденциальности</privacy>.",
   "GuestScreens.privacyOnly":
     "О том, как используются ваши данные, читайте в <privacy>политике конфиденциальности</privacy>.",
   "GuestScreens.tryNow": "Попробовать",
@@ -2750,6 +2756,8 @@ export default {
   "AuthScreen.lostDevice": "Потеряли устройство? <link>Вернуться ко входу</link>",
   "AuthScreen.sending": "Отправляем…",
   "AuthScreen.orCreate": "или создайте аккаунт",
+  "AuthScreen.price": "Вы начинаете с бесплатного тарифа.",
+  "AuthScreen.seePricing": "Посмотреть цены",
   "AuthScreen.createAccount": "Создать аккаунт",
   "AuthScreen.connectSignIn": "Войдите, чтобы продолжить подключение приложения.",
   "AuthScreen.connectSignUp": "Создайте аккаунт, чтобы продолжить подключение приложения.",

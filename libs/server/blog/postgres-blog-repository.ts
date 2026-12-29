@@ -58,6 +58,7 @@ export interface BlogPostRow {
   authorUrl: string | null
   newsletterList: string | null
   newsletterSentAt: Date | null
+  newsletterSkipped: boolean
   newsletterRecipients: number | null
   crosspostedAt: Date | null
   devtoUrl: string | null
@@ -207,10 +208,55 @@ export class PostgresBlogRepository {
     }
   }
 
-  /** One post, or `null` when there is none with `id`. */
+  /**
+   * One post, or `null` when there is none with `id`. Read the worker's marks together because
+   * the last finished attempt can predate a partial retry.
+   */
   async get(id: string): Promise<BlogPost | null> {
     const [row] = await this.sql<BlogPostRow[]>`SELECT * FROM blog_posts WHERE id = ${id}`
-    return row ? toBlogPost(row) : null
+    if (!row) return null
+    const post = toBlogPost(row)
+    if (!post.newsletterSentAt || !post.newsletterList) return post
+
+    const [send] = await this.sql<{
+      sent: number | null
+      failed: number | null
+      lastAttemptFailed: number | null
+      audience: number | null
+      completedAt: Date | null
+    }[]>`
+      SELECT s.completed_at, s.failed AS last_attempt_failed,
+        CASE WHEN s.audience IS NOT NULL THEN
+          (SELECT count(DISTINCT mark)::int FROM unnest(s.audience) mark) END AS audience,
+        CASE WHEN s.recipients IS NOT NULL OR counts.sent > 0 THEN counts.sent ELSE s.sent END AS sent,
+        CASE WHEN s.recipients IS NOT NULL OR counts.failed > 0 THEN counts.failed END AS failed
+      FROM subscriber_sends s
+      CROSS JOIN LATERAL (
+        WITH delivered AS (
+          SELECT mark FROM subscriber_send_recipients WHERE list_id = s.list_id AND issue = s.issue
+          UNION SELECT unnest(s.recipients)
+        )
+        SELECT (SELECT count(*)::int FROM delivered) AS sent, count(*)::int AS failed
+        FROM subscriber_send_failures f
+        WHERE f.list_id = s.list_id AND f.issue = s.issue
+          AND (s.completed_at IS NULL OR f.kind = 'permanent')
+          AND NOT EXISTS (SELECT FROM delivered d WHERE d.mark = f.mark)
+      ) counts
+      WHERE s.list_id = ${post.newsletterList} AND s.issue = ${id}
+    `
+    if (send) {
+      const { sent, failed, lastAttemptFailed, audience, completedAt } = send
+      post.newsletterOutcome = {
+        sent,
+        failed,
+        lastAttemptFailed,
+        skipped: completedAt && audience !== null && sent !== null && failed !== null
+          ? Math.max(0, audience - sent - failed)
+          : null,
+        completedAt: completedAt?.toISOString() ?? null,
+      }
+    }
+    return post
   }
 
   /**
@@ -323,9 +369,10 @@ export class PostgresBlogRepository {
       const current = await lock(tx, id, version)
       const fields: BlogPostFields = {
         ...edit,
-        // A post file's cover (`cover_file`) needs its description, which the admin app never
-        // edits: the parser drops the description of a post with no cover address.
-        coverAlt: edit.coverAlt ?? (current.coverFile === null ? null : current.coverAlt),
+        // A file cover still needs its previous description when the editor leaves it blank.
+        coverAlt: current.coverFile === null
+          ? (edit.coverUrl === null ? null : edit.coverAlt)
+          : edit.coverAlt ?? current.coverAlt,
         language: edit.language ?? current.language,
         translationOf: edit.translationOf === undefined
           ? current.translationOf
