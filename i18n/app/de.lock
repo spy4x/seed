@@ -1245,6 +1245,8 @@ Notes.noFilterMatch	b611ed5e2ab44a20
 Notes.noFilterMatchHint	c5ab40b2a1e7fa2b
 Notes.noMatch	b12bf76b1de4f737
 Notes.noMatchHint	fb9fda84cebb8a3a
+Notes.offlineHint	12eb9221ab45cb49
+Notes.offlineUnavailable	234dd4ff16d6f948
 Notes.open	ed077f3d8125d60d
 Notes.readOnly	792b11c2f1ca4240
 Notes.restore	a76e13b9839270eb
@@ -1357,6 +1359,7 @@ OnboardingCard.firstSteps	ba8770cfc02c053e
 OnboardingCard.goTo	2745d2702385bcbb
 OnboardingCard.goToHighlighted	dd4e9b3b30b69a80
 OnboardingCard.inviteAction	9b7639e8de286c00
+OnboardingCard.inviteDemoTitle	38e360e7a14bcfb1
 OnboardingCard.inviteText	a64a504ccf41a164
 OnboardingCard.inviteTextPlain	33f4394774d15a4a
 OnboardingCard.inviteTitle	0a46f5a639ca5571

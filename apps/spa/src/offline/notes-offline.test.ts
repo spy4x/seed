@@ -93,8 +93,8 @@ function layerWith(online: { socket: boolean }, net?: Network) {
   const entries = signal<readonly NoteEntry[]>([])
   notes.outbox.subscribe((all) => entries.value = all)
   /** Puts `held` on the device as the copy of `group`, as a pull would have. */
-  const seed = (held: NoteItem[], group = groupId) =>
-    changes.replace(group, { notes: held, tags: [] }, 1)
+  const seed = (held: NoteItem[], group = groupId, through = 1) =>
+    changes.replace(group, { notes: held, tags: [] }, through)
   return { copy, cache, notes, entries, seed }
 }
 
@@ -127,6 +127,54 @@ function network(pages: NoteItem[][]) {
 }
 
 describe("offline notes reads", () => {
+  it(`distinguishes a missing offline copy from a downloaded empty group`, async () => {
+    const { state, online, net } = network([[]])
+    const layer = layerWith({ socket: false }, net)
+    const store = createNotesStore(offlineNotes(online, () => layer))
+    state.up = false
+    await store.open(groupId, null)
+    expect(store.offlineUnavailable.value).toBe(true)
+    expect(store.listError.value).toBeNull()
+    await expect(store.refresh()).rejects.toThrow()
+    state.up = true
+    await store.refresh()
+    expect(store.offlineUnavailable.value).toBe(false)
+    state.up = false
+    await store.open(`other`, null)
+    expect(store.offlineUnavailable.value).toBe(true)
+    await store.open(groupId, null)
+    expect(store.offlineUnavailable.value).toBe(false)
+    expect(store.notes.value).toEqual([])
+    await layer.seed([], `zero`, 0)
+    await store.open(`zero`, null)
+    expect(store.offlineUnavailable.value).toBe(false)
+  })
+
+  it(`shows a queued note before the first download`, async () => {
+    const { online } = network([[]])
+    const layer = layerWith({ socket: false })
+    const deps = offlineNotes(online, () => layer)
+    await deps.create({ groupId, id: `mine`, title: `Offline note`, body: ``, tagIds: [] })
+    const store = createNotesStore(deps)
+    await store.open(groupId, null)
+    expect(store.notes.value.map((n) => n.title)).toEqual([`Offline note`])
+    expect(store.offlineUnavailable.value).toBe(false)
+  })
+
+  it(`ignores a late missing copy after switching groups`, async () => {
+    const { online } = network([[]])
+    const pending = Promise.withResolvers<NotePage>()
+    const store = createNotesStore({
+      ...online,
+      fetchPage: (id) => id === groupId ? pending.promise : online.fetchPage(id, null),
+    })
+    const first = store.open(groupId, null)
+    await store.open(`other`, null)
+    pending.resolve({ notes: [], nextCursor: null, offlineUnavailable: true })
+    await first
+    expect(store.offlineUnavailable.value).toBe(false)
+  })
+
   it("answers from the device when the network is down", async () => {
     const { state, online, net } = network([[note("a"), note("b")]])
     const layer = layerWith({ socket: false }, net)

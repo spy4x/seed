@@ -287,6 +287,7 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/e2e-local-reclaim.test.ts`,
       `tests/run-throwaway.test.ts`,
       `tests/reclaim-run-scripts.test.ts`,
+      `tests/release-assets.test.ts`,
     ],
   },
   {

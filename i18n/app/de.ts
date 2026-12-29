@@ -995,6 +995,8 @@ export default {
   "OnboardingCard.noteText": "Die Willkommensnotiz ist von uns. Schreib jetzt eine eigene.",
   "OnboardingCard.noteAction": "Notiz schreiben",
   "OnboardingCard.inviteTitle": "Lade jemanden in deine Gruppe ein",
+  "OnboardingCard.inviteDemoTitle":
+    "Lade jemanden in deine Gruppe ein. Deine Beispielgruppe hat schon Mitglieder.",
   "OnboardingCard.inviteText":
     "Die Person sieht dieselben Notizen live, mit der Rolle, die du ihr gibst.",
   "OnboardingCard.inviteTextPlain":
@@ -1476,6 +1478,8 @@ export default {
   "Notes.deletedLoading": "Gelöschte Notizen werden geladen …",
   "Notes.deletedEmpty": "Keine gelöschten Notizen",
   "Notes.loading": "Notizen werden geladen …",
+  "Notes.offlineUnavailable": "Notizen sind offline noch nicht verfügbar",
+  "Notes.offlineHint": "Geh online, um die Notizen dieser Gruppe auf dieses Gerät zu laden.",
   "Notes.empty": "Noch keine Notizen",
   "Notes.emptyHint": "Notizen, die du hier schreibst, sehen alle in {group}.",
   "Notes.tickToMove": "Wähle die Notizen zum Verschieben aus",

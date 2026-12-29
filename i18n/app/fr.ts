@@ -1066,6 +1066,8 @@ export default {
   "OnboardingCard.noteText": "La note de bienvenue vient de nous. Écrivez la vôtre.",
   "OnboardingCard.noteAction": "Écrire une note",
   "OnboardingCard.inviteTitle": "Invitez quelqu’un dans votre groupe",
+  "OnboardingCard.inviteDemoTitle":
+    "Invitez quelqu’un dans votre groupe. Votre groupe d’exemple compte déjà des membres.",
   "OnboardingCard.inviteText":
     "Cette personne verra les mêmes notes en direct, avec le rôle que vous lui donnez.",
   "OnboardingCard.inviteTextPlain":
@@ -1571,6 +1573,9 @@ export default {
   "Notes.deletedLoading": "Chargement des notes supprimées…",
   "Notes.deletedEmpty": "Aucune note supprimée",
   "Notes.loading": "Chargement des notes…",
+  "Notes.offlineUnavailable": "Les notes ne sont pas encore disponibles hors ligne",
+  "Notes.offlineHint":
+    "Connectez-vous à Internet pour charger les notes de ce groupe sur cet appareil.",
   "Notes.empty": "Aucune note pour l’instant",
   "Notes.emptyHint":
     "Les notes que vous écrivez ici sont partagées avec tous les membres de {group}.",

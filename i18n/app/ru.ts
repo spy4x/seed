@@ -1101,6 +1101,8 @@ export default {
   "OnboardingCard.noteText": "Приветственную заметку написали мы. Теперь ваша очередь.",
   "OnboardingCard.noteAction": "Написать заметку",
   "OnboardingCard.inviteTitle": "Пригласите кого-нибудь в группу",
+  "OnboardingCard.inviteDemoTitle":
+    "Пригласите кого-нибудь в группу. В вашей демо-группе уже есть участники.",
   "OnboardingCard.inviteText":
     "Приглашённые будут видеть те же заметки в реальном времени — с той ролью, которую вы им дадите.",
   "OnboardingCard.inviteTextPlain":
@@ -1608,6 +1610,9 @@ export default {
   "Notes.deletedLoading": "Загружаем удалённые заметки…",
   "Notes.deletedEmpty": "Удалённых заметок нет",
   "Notes.loading": "Загружаем заметки…",
+  "Notes.offlineUnavailable": "Заметки пока недоступны офлайн",
+  "Notes.offlineHint":
+    "Подключитесь к интернету, чтобы загрузить заметки этой группы на устройство.",
   "Notes.empty": "Заметок пока нет",
   "Notes.emptyHint": "Заметки, которые вы здесь напишете, увидят все в группе {group}.",
   "Notes.tickToMove": "Отметьте заметки для переноса",

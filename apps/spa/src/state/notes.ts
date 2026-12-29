@@ -42,6 +42,7 @@ export const UNDO_MS = 8_000
 export interface NotePage {
   notes: NoteItem[]
   nextCursor: string | null
+  offlineUnavailable?: boolean
 }
 
 /** What the notes store needs from the outside. Injected so tests need no network. */
@@ -156,6 +157,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
   const groupId = signal<string | null>(null)
   const notes = signal<readonly NoteItem[]>([])
   const loading = signal(false)
+  const offlineUnavailable = signal(false)
   const listError = signal<Message | null>(null)
   const draftId = signal(dependencies.newId())
   const draft = signal<Draft>(EMPTY_DRAFT)
@@ -208,7 +210,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
   let inFlight: Promise<void> | null = null
   let queued: Promise<void> | null = null
 
-  async function readPages(id: string, deleted: boolean, allowCached = false): Promise<NoteItem[]> {
+  async function readPages(id: string, deleted: boolean, allowCached = false): Promise<NotePage> {
     const all: NoteItem[] = []
     let cursor: string | null = null
     // Every page, however many notes the group has. A cursor the server sends twice would loop for
@@ -216,21 +218,25 @@ export function createNotesStore(dependencies: NotesDependencies) {
     for (;;) {
       const result: NotePage = await dependencies.fetchPage(id, cursor, deleted, allowCached)
       all.push(...result.notes)
-      if (result.nextCursor === null || result.nextCursor === cursor) return all
+      if (result.nextCursor === null || result.nextCursor === cursor) {
+        return { ...result, notes: all }
+      }
       cursor = result.nextCursor
     }
   }
 
   async function readAll(forGroup: string, allowCached: boolean): Promise<void> {
-    const all = await readPages(forGroup, false, allowCached)
-    // The person may have opened another group while this read ran.
-    if (groupId.value === forGroup) notes.value = all
+    const mine = session
+    const page = await readPages(forGroup, false, allowCached)
+    if (mine !== session) return
+    notes.value = page.notes
+    offlineUnavailable.value = page.offlineUnavailable ?? false
     if (showDeleted.value) await readDeleted(forGroup)
   }
 
   async function readDeleted(forGroup: string): Promise<void> {
-    const all = await readPages(forGroup, true)
-    if (groupId.value === forGroup) deletedNotes.value = all
+    const page = await readPages(forGroup, true)
+    if (groupId.value === forGroup) deletedNotes.value = page.notes
   }
 
   function start(allowCached = false): Promise<void> {
@@ -666,6 +672,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
     session++
     groupId.value = null
     notes.value = []
+    offlineUnavailable.value = false
     loading.value = false
     listError.value = null
     draft.value = EMPTY_DRAFT
@@ -697,6 +704,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
     groupId,
     notes,
     loading,
+    offlineUnavailable,
     listError,
     draftId,
     draft,

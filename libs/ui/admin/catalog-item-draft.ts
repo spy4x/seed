@@ -183,6 +183,7 @@ export interface AdminCatalogItemScreenProps {
   settings: CatalogSettings
   categories: readonly CatalogCategory[]
   loading: boolean
+  onRetry?: () => void
   notFound: boolean
   value: CatalogItemDraft
   onChange: (value: CatalogItemDraft) => void

@@ -306,7 +306,7 @@ Deno.test("the welcome note respects the group's plan cap", async (t) => {
   })
 })
 
-Deno.test("the welcome note is written after the sample data, so the page hears of it once the demo selected the sample group", async () => {
+Deno.test("the welcome note is written after the sample data", async () => {
   // The public demo's sample data selects the busy sample group (docs/demo.md). The page reads the
   // selection again on the next group change it hears of, which is the welcome note.
   await withSchema(async (sql) => {

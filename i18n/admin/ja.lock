@@ -651,7 +651,7 @@ AdminBlogEditor.doneUnpublished	4254e40737701c34
 AdminBlogEditor.doneUnscheduled	b4fe218b581d5493
 AdminBlogEditor.doneUrl	16faa13086d03c45
 AdminBlogEditor.editPost	a1933147e7c8088f
-AdminBlogEditor.emailedTo	e10591d2a6321121
+AdminBlogEditor.emailQueued	5e851237b1c43c63
 AdminBlogEditor.emptyPost	52c2633063e51a41
 AdminBlogEditor.figureHidden	b9f4f461fbe30979
 AdminBlogEditor.goToLine	f818f5b7e993e924

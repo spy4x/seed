@@ -156,11 +156,12 @@ queued with `subscribers:send` in the worker container
 ([Mailing list issues](development.md#mailing-list-issues)) has no language and goes to the whole
 list.
 
-A post is emailed **once ever**. The job sets `newsletter_sent_at` and `newsletter_recipients` (the
-confirmed subscribers of its language at that moment) in the same transaction that queues the issue,
-and never queues one for a post where it is set: not on a retried job, not after unpublishing and
-publishing again, not when two runs race (the post is locked). The send itself is the newsletter's
-`subscribers.send-issue` job, whose send log mails each address at most once.
+A post enters the newsletter queue **at most once**. The editor shows when the job queued the
+issue and how many confirmed subscribers matched the list and language then. The count does
+not confirm delivery. The job records `newsletter_sent_at` and `newsletter_recipients` in the
+same transaction that queues the issue. It locks the post and checks the timestamp so retries,
+concurrent runs and republishing never queue a second issue. The newsletter's
+`subscribers.send-issue` job uses its send log to mail each address at most once.
 
 Emailing needs mail subscriptions on and `MPA_DOMAIN` set; otherwise the admin API refuses a list
 with `NEWSLETTER_OFF`, and `GET /api/admin/blog/newsletter` says `enabled: false`.
@@ -170,7 +171,7 @@ post scheduled with a list before the newsletter was turned off, or to a list th
 has. The job publishes it and settles it as never emailed: it clears `newsletter_list` and sets
 `newsletter_sent_at`, as for a post file that does not ask for the newsletter. Turning the
 newsletter on later emails only the posts that go live after that, never one that went live while
-it was off. The editor shows no "Emailed" line for such a post.
+it was off. The editor shows no "Email queued" line for such a post.
 
 The publish call's `newsletterList` names the list to email, or `null` for none. Left out, the post
 keeps the list it has, so an API client that publishes a scheduled post now without naming the
@@ -240,9 +241,10 @@ The video list shows each send's address or failure.
 
 - **A copy that lands** marks the row posted with its address, the date and "automatic", so
   [Sharing results](#sharing-results) reads its numbers. The checklist shows "Posting…" while the
-  job waits or runs, and reads itself again every 5 seconds until it is done. Every automatic row
-  also shows "Posting…" while the post's `blog.publish` job still waits for the website to show the
-  post. Its "Mark posted" waits meanwhile.
+  job waits or runs, and reads itself again every 5 seconds until it is done. While `blog.publish`
+  waits for the website to show the post, only the rows it would queue show "Posting…" for that
+  job. These are automatic rows still to do, excluding Dev.to on translations. "Mark posted" waits
+  meanwhile.
 - **A row with nothing queued**, such as a channel added or switched to automatic after the post
   went live, or a row put back to "to do", says so and offers "Post now", which works like "Try
   again" below. A LinkedIn row whose sign-in has expired shows only that.

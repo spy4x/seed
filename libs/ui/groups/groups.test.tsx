@@ -722,9 +722,7 @@ describe("GroupEditorScreen header", () => {
       expect(changed.calls).toHaveLength(1)
       // The refusal is still passed in, but it was Archive's: no notice names or links Home.
       expect(has("[data-e2e=plan-refusal]")).toBe(false)
-      expect(find("[data-e2e=group-move-all-dialog]").textContent).not.toContain(
-        "\u2068Home\u2069 has reached",
-      )
+      expect(find("[data-e2e=group-move-all-dialog]").textContent).not.toContain("has reached")
       await choose("[data-e2e=group-move-all-to]", "g2")
       expect(find("[data-e2e=plan-refusal]").textContent).toContain(
         "\u2068Archive\u2069 has reached",

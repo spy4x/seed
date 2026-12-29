@@ -72,8 +72,12 @@ a deleted account moves the table's sequences. A row of the list names:
 - `deletedWithUser: true` when the author column is `ON DELETE CASCADE`: a deleted account then
   leaves the row to the foreign key, and a guest's move still gives it to the account.
 
-`tests/integration/authored-tables.integration.test.ts` fails when a table with a group and a user
-is neither in the list nor among its exceptions.
+`tests/integration/authored-tables.integration.test.ts` checks the migrated schema, even for empty
+tables. Register every table with `group_id` and every user column on a table that references a
+group. For a table without authored content, add its reason to `NOT_AUTHORED` in that test.
+Separately, a foreign key to `users` or `auth_users` must allow account deletion, even outside a
+group. Use nullable `ON DELETE SET NULL` or `ON DELETE CASCADE`. The test excepts only the specific
+restrictive keys that `hardDeleteAccount` handles before deleting the user.
 
 **Naming a migration.**
 

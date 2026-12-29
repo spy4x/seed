@@ -142,6 +142,16 @@ const targets = [
 const MB = 1024 * 1024
 
 describe(`the notes, tags, search and shortcuts screens in en-XA`, () => {
+  it(`explain a missing offline copy without offering the empty list action`, async () => {
+    await mount(
+      <NotesScreen group={team} notes={[]} loading={false} listError={null} offlineUnavailable />,
+    )
+    expectReached([`Notes.offlineUnavailable`, `Notes.offlineHint`])
+    expect(document.body.textContent).not.toContain(PSEUDO.t(`Notes.empty`))
+    expect(document.querySelector(`[data-e2e=note-new-empty]`)).toBeNull()
+    expect(english()).toEqual([])
+  })
+
   it(`show no English outside the catalogs on the notes list`, async () => {
     await mount(
       <NotesScreen

@@ -461,13 +461,21 @@ pushed. Setup:
 2. Set `IMAGE_PREFIX` at the top of `release.yml` (the Docker Hub name, without the image suffix).
 3. Keep `<IMAGE_PREFIX>-base` public: the product images start from the published base image,
    which kaniko pulls without a login. The other nine may be private ([releases](releases.md)).
+4. Add `github_release_token` as a Woodpecker repository secret for the `tag` event only.
+   Use a fine-grained GitHub token for this repository alone with **Contents** read and write.
+   This permission also allows changes to repository files. Restrict who can push release tags.
 
 Steps: `guard` (the tagged commit must be an ancestor of `main`), then one `build-*` per
 image, each followed by its `publish-*`. `build-api`, `build-spa`, `build-mpa` and `build-admin`
 wait for `publish-base`, and the website's builds for `changelog`. Kaniko builds
-into a tar file without any secret, and crane, the only step with the token, pushes it. A version
+into a tar file without any secret, and only crane gets the Docker Hub token to push it. A version
 without a pre-release suffix also gets `latest`. The worker and the migration run the API image, so
 there is no worker image. How to cut a release: [Publish a release](releases.md).
+
+After all pushes, `render-assets` fills in the image prefix and tag in `compose.images.yml`
+and `images.env.example` without secrets. Only `github-release` receives `github_release_token`.
+It runs GitHub CLI outside the checkout, uploads both files to a draft and publishes it.
+Retrying reuses the release for that tag and replaces the two files.
 
 ## The CI image
 

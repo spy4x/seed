@@ -891,6 +891,8 @@ export default {
     "ウェルカムメモは私たちが用意したものです。自分のメモを書いてみましょう。",
   "OnboardingCard.noteAction": "メモを書く",
   "OnboardingCard.inviteTitle": "グループに誰かを招待する",
+  "OnboardingCard.inviteDemoTitle":
+    "グループに誰かを招待する。サンプルのグループにはすでにメンバーがいます。",
   "OnboardingCard.inviteText":
     "招待した人は、割り当てたロールで同じメモをリアルタイムに見られます。",
   "OnboardingCard.inviteTextPlain":
@@ -1338,6 +1340,9 @@ export default {
   "Notes.deletedLoading": "削除したメモを読み込んでいます…",
   "Notes.deletedEmpty": "削除したメモはありません",
   "Notes.loading": "メモを読み込んでいます…",
+  "Notes.offlineUnavailable": "メモはまだオフラインで利用できません",
+  "Notes.offlineHint":
+    "インターネットに接続して、このグループのメモをこの端末に読み込んでください。",
   "Notes.empty": "まだメモがありません",
   "Notes.emptyHint": "ここに書いたメモは、{group}の全員と共有されます。",
   "Notes.tickToMove": "移動するメモを選択してください",

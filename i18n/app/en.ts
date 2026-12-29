@@ -945,6 +945,8 @@ export default {
   "OnboardingCard.noteText": "The welcome note is ours. Write one of your own.",
   "OnboardingCard.noteAction": "Write a note",
   "OnboardingCard.inviteTitle": "Invite someone to your group",
+  "OnboardingCard.inviteDemoTitle":
+    "Invite someone to your group. Your sample group already has members.",
   "OnboardingCard.inviteText": "They'll see the same notes live, with the role you give them.",
   "OnboardingCard.inviteTextPlain":
     "They'll see the group's changes live, with the role you give them.",
@@ -1397,6 +1399,8 @@ export default {
   "Notes.deletedLoading": "Loading deleted notes…",
   "Notes.deletedEmpty": "No deleted notes",
   "Notes.loading": "Loading notes…",
+  "Notes.offlineUnavailable": "Notes aren’t available offline yet",
+  "Notes.offlineHint": "Go online to load this group’s notes on this device.",
   "Notes.empty": "No notes yet",
   "Notes.emptyHint": "Notes you write here are shared with everyone in {group}.",
   "Notes.tickToMove": "Select the notes to move",
