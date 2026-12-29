@@ -57,6 +57,7 @@ export interface Tier extends Omit<FeatureTierProps, "children"> {
 export function tiers(
   { t, href, rich, language }: Site,
   referrals: boolean,
+  showPlans = true,
 ): readonly Tier[] {
   return [
     {
@@ -150,13 +151,19 @@ export function tiers(
             t.t(`FeatureBilling.fact3`),
             t.t(`FeatureBilling.fact4`),
             ...(referrals ? [t.t(`FeatureBilling.referral`)] : []),
-            <span key="catalog">
-              {rich(`FeatureBilling.catalog`, {
-                pricing: (text) => (
-                  <a href={href(`/features#demo-plans`)} class="text-primary underline">{text}</a>
-                ),
-              })}
-            </span>,
+            ...(showPlans
+              ? [
+                <span key="catalog">
+                  {rich(`FeatureBilling.catalog`, {
+                    pricing: (text) => (
+                      <a href={href(`/features#demo-plans`)} class="text-primary underline">
+                        {text}
+                      </a>
+                    ),
+                  })}
+                </span>,
+              ]
+              : []),
           ],
           notYet: [{ label: t.t(`FeatureBilling.notYet1`) }],
           code: { label: t.t(`FeatureBilling.code`), href: href(`/docs/billing`) },
