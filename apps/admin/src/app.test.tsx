@@ -61,6 +61,9 @@ async function withApp(
         if (password === `otp`) {
           return Promise.resolve({ ok: true, status: 202, data: { secondFactor: `Pending` } })
         }
+        if (password === `demoted`) {
+          return Promise.resolve({ ok: true, status: 200, data: { ...viewer, id: operator.id } })
+        }
         const data = password === `other` ? { ...operator, id: 9 } : operator
         return Promise.resolve({ ok: true, status: 200, data })
       },
@@ -181,7 +184,7 @@ it(`expiry with a clean editor leaves the next sign-in on the dashboard`, async 
   })
 })
 
-for (const reason of [`logout`, `OTP logout`, `another operator`, `another route`]) {
+for (const reason of [`logout`, `OTP logout`, `another operator`, `lost access`, `another route`]) {
   it(`${reason} discards an unsaved blog draft even on returning`, async () => {
     await withApp(async (window, store, memory) => {
       await act(() => store.signIn(credentials))
@@ -202,11 +205,13 @@ for (const reason of [`logout`, `OTP logout`, `another operator`, `another route
         await act(() => store.signIn({ ...credentials, password: `otp` }))
         await act(() => store.signOut())
       }
-      if (reason === `another operator`) {
-        await act(() => store.signIn({ ...credentials, password: `other` }))
+      if (reason === `another operator` || reason === `lost access`) {
+        const password = reason === `lost access` ? `demoted` : `other`
+        await act(() => store.signIn({ ...credentials, password }))
         expect(memory.history.at(-1)).toBe(`/`)
         await act(() => memory.navigate(`/blog/new`))
-        expect(titleField(window).value).toBe(``)
+        if (reason === `lost access`) expect(titleField(window)).toBeNull()
+        else expect(titleField(window).value).toBe(``)
         await act(() => store.signedOut())
       }
       await act(async () => {
