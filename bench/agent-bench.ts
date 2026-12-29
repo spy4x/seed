@@ -241,8 +241,8 @@ export async function processesOf(dir: string): Promise<number[]> {
 }
 
 /**
- * Stops every process that carries the marker of `dir`: SIGTERM, then SIGKILL after 10 s. They
- * count as gone after five scans in a row found none, because a single scan can miss one.
+ * Stops every process that carries the marker of `dir`: SIGTERM, then SIGKILL after 100 scans.
+ * After five empty scans, check whether a previously seen process could still be running.
  */
 export async function stopRun(dir: string, find = processesOf) {
   const send = (pids: number[], signal: Deno.Signal) => {
@@ -252,12 +252,30 @@ export async function stopRun(dir: string, find = processesOf) {
       } catch { /* already gone */ }
     }
   }
-  send(await find(dir), `SIGTERM`)
-  for (let scan = 1, empty = 0; scan <= 150 && empty < 5; scan++) {
+  const initial = await find(dir)
+  const seen = new Set(initial)
+  send(initial, `SIGTERM`)
+  for (let scan = 1, empty = 0; scan <= 150; scan++) {
     await new Promise((resolve) => setTimeout(resolve, 100))
     const pids = await find(dir)
-    empty = pids.length === 0 ? empty + 1 : 0
+    for (const pid of pids) seen.add(pid)
     if (scan > 100) send(pids, `SIGKILL`)
+    empty = pids.length === 0 ? empty + 1 : 0
+    if (empty < 5) continue
+    if (!seen.size) break
+    // A reused PID may prolong the search, but only a fresh marker match may receive a signal.
+    const { code } = await runCommand([
+      `sh`,
+      `-c`,
+      `for file do
+         if [ -e "$file" ] && ! grep -qs '^State:[[:space:]]*Z' "$file"; then exit 0; fi
+       done
+       exit 1`,
+      `sh`,
+      ...Array.from(seen, (pid) => `/proc/${pid}/status`),
+    ])
+    if (code === 1) break // Every PID has disappeared or is a zombie.
+    empty = 0
   }
 }
 

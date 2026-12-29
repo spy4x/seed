@@ -121,6 +121,7 @@ import {
   createPublicContactLinksRead,
   createPublicContactLinksRoute,
 } from "./routes/contact-links.ts"
+import { createPublicTestimonialsRoute } from "./routes/testimonials.ts"
 import { createSubscriberRateLimits } from "./middlewares/subscriber-rate-limits.ts"
 import { createPublicReadRateLimit } from "./middlewares/public-read-rate-limit.ts"
 import { DEFAULT_PROXY_HOSTS } from "./middlewares/proxy-peer.ts"
@@ -622,7 +623,7 @@ app.route(
     expectedOrigin,
   }),
 )
-// One budget per client IP for the blog, the contact links and the catalog.
+// Public reads share one budget per client IP.
 const publicReadLimit = createPublicReadRateLimit({
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
   onStoreError: (error) =>
@@ -651,6 +652,10 @@ app.route(
 app.route(
   "/contact-links",
   createPublicContactLinksRoute(createPublicContactLinksRead(sql), publicReadLimit),
+)
+app.route(
+  "/testimonials",
+  createPublicTestimonialsRoute(() => db.feedback.publicTestimonials(), publicReadLimit),
 )
 // The public website shows how many places each founding rate has left.
 app.route(

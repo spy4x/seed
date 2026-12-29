@@ -1,3 +1,4 @@
+import { seedNote } from "./fixtures/notes.ts"
 import type { APIRequestContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp } from "./fixtures/app.ts"
@@ -25,11 +26,7 @@ async function accountWithNote(api: APIRequestContext, email: string): Promise<s
   expect(signUp.ok(), await signUp.text()).toBe(true)
   const { groupId } = await (await api.get(`${apiBase}/api/groups/selected`)).json()
   const noteId = uuidV7()
-  const note = await api.post(`${apiBase}/api/groups/${groupId}/notes`, {
-    headers,
-    data: { id: noteId, title: "Shared link", body: "" },
-  })
-  expect(note.status(), await note.text()).toBe(201)
+  await seedNote(api, headers, { groupId, id: noteId, title: "Shared link", body: "" })
   return noteId
 }
 

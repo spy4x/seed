@@ -1,3 +1,4 @@
+import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -30,11 +31,12 @@ async function smallGroup(page: Page, name: string, count: number): Promise<stri
   expect(created.status(), await created.text()).toBe(201)
   await payForGroup(page.request, apiBase, id)
   for (let index = 1; index <= count; index++) {
-    const note = await page.request.post(`${apiBase}/api/groups/${id}/notes`, {
-      headers,
-      data: { id: uuidV7(), title: `Bench note ${index}`, body: `Body ${index}` },
+    await seedNote(page.request, headers, {
+      groupId: id,
+      id: uuidV7(),
+      title: `Bench note ${index}`,
+      body: `Body ${index}`,
     })
-    expect(note.status(), await note.text()).toBe(201)
   }
   return id
 }

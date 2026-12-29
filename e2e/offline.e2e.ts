@@ -1,3 +1,4 @@
+import { callNote, seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type BrowserContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -40,11 +41,7 @@ async function groupWithNote(page: Page, name: string, title: string) {
   })
   expect(group.status(), await group.text()).toBe(201)
   await payForGroup(page.request, apiBase, groupId)
-  const note = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-    headers,
-    data: { id: noteId, title, body: "" },
-  })
-  expect(note.status(), await note.text()).toBe(201)
+  await seedNote(page.request, headers, { groupId, id: noteId, title, body: "" })
   return { groupId, noteId }
 }
 
@@ -170,11 +167,7 @@ test.describe("offline notes", () => {
       await signInOnline(page, user)
       const { groupId } = await groupWithNote(page, "Edit team", "Keep as it is")
       for (const title of ["Edit me", "Delete me", "Undo me"]) {
-        const created = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-          headers,
-          data: { id: uuidV7(), title, body: "" },
-        })
-        expect(created.status(), await created.text()).toBe(201)
+        await seedNote(page.request, headers, { groupId, id: uuidV7(), title, body: "" })
       }
       await openNotesAndCacheShell(page, groupId, "Keep as it is")
       await reloadOffline(context, page)
@@ -390,9 +383,12 @@ test.describe("offline notes", () => {
       await first.getByRole("link", { name: "Shared note" }).click()
       await first.locator("[data-e2e=note-title]").fill("Edited on B")
       await saveOffline(first)
-      const changed = await a.request.patch(`${apiBase}/api/groups/${groupId}/notes/${noteId}`, {
-        headers,
-        data: { title: "Edited on A", body: "", version: 1 },
+      const changed = await callNote(a.request, headers, `note.update`, {
+        groupId,
+        id: noteId,
+        title: "Edited on A",
+        body: "",
+        version: 1,
       })
       expect(changed.status(), await changed.text()).toBe(200)
       await contextB.setOffline(false)
@@ -439,9 +435,12 @@ test.describe("offline notes", () => {
       await saveOffline(b)
 
       // Device A, online, changes the note first.
-      const changed = await a.request.patch(`${apiBase}/api/groups/${groupId}/notes/${noteId}`, {
-        headers,
-        data: { title: "Edited on A", body: "", version: 1 },
+      const changed = await callNote(a.request, headers, `note.update`, {
+        groupId,
+        id: noteId,
+        title: "Edited on A",
+        body: "",
+        version: 1,
       })
       expect(changed.status(), await changed.text()).toBe(200)
 

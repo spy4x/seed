@@ -41,6 +41,7 @@ import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft, ZONE_LABEL } from "../shell/i
 const window = new Window({ url: `http://admin.localhost/` })
 const own = {
   document: globalThis.document,
+  location: globalThis.location,
   FormData: globalThis.FormData,
   getComputedStyle: globalThis.getComputedStyle,
 }
@@ -48,6 +49,7 @@ const own = {
 beforeAll(() => {
   Object.assign(globalThis, {
     document: window.document,
+    location: window.location,
     FormData: window.FormData,
     getComputedStyle: window.getComputedStyle.bind(window),
   })
@@ -971,6 +973,26 @@ describe(`one group in the admin app`, () => {
     expect(has(`[role=search]`)).toBe(false)
     expect(has(`[data-e2e=admin-group-files-count]`)).toBe(false)
     expect(find(`[data-e2e=admin-group-files-usage]`).textContent).toBe(`0 files · 0 B`)
+  })
+
+  it(`opens the uploader's account from the file menu`, async () => {
+    const visits: string[] = []
+    const props = groupProps([], { tab: `files`, navigate: (href) => visits.push(href) })
+    await mount(<AdminGroupScreen {...props} />)
+    await click(`button[aria-label='Actions for receipt.pdf']`)
+    const link = `[data-e2e=admin-group-files] a[role=menuitem]`
+    expect(find(link).textContent).toContain(`Open uploader`)
+    expect(find(link).getAttribute(`href`)).toBe(`/users/43`)
+    await click(link)
+    expect(visits).toEqual([`/users/43`])
+  })
+
+  it(`omits the uploader link when the account was deleted`, async () => {
+    await mount(<AdminGroupScreen {...groupProps([], { tab: `files` })} />)
+    await click(`button[aria-label='Actions for IMG_0001.png']`)
+    const menu = find(`[data-e2e=admin-group-files] li:nth-child(2) [role=menu]`)
+    expect(menu.textContent).toContain(`Download`)
+    expect(menu.querySelector(`a`) === null).toBe(true)
   })
 
   it(`downloads a file from its row and from its menu`, async () => {
