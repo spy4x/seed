@@ -1079,6 +1079,13 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Checkliste zum Teilen",
   "AdminBlogEditor.videoLink": "Video und Short",
   "AdminBlogEditor.publishedUpdated": "Veröffentlicht am {date} · Aktualisiert am {updated}.",
+  "AdminBlogEditor.noReport": "Noch kein Versandbericht.",
+  "AdminBlogEditor.deliverySoFar": "Bisheriger Versand",
+  "AdminBlogEditor.processingFinished": "Verarbeitung abgeschlossen",
+  "AdminBlogEditor.unknownCount": "unbekannt",
+  "AdminBlogEditor.deliveryCounts":
+    "Gesendet {sent} · Übersprungen {skipped} · Fehlgeschlagen {failed}",
+  "AdminBlogEditor.lastAttemptFailed": "Beim letzten Versuch fehlgeschlagen {failures}",
   "AdminBlogEditor.newsletterSkipped":
     "Newsletter übersprungen. Der E-Mail-Versand oder die ausgewählte Liste war nicht verfügbar.",
   "AdminBlogEditor.emailQueued": {
@@ -2831,6 +2838,12 @@ export default {
   "AdminUsers.lastSeen": "Zuletzt gesehen",
   "AdminUsers.never": "Nie",
   "AdminUsers.created": "Erstellt",
+  "AdminUsers.newestFirst": "Neueste zuerst",
+  "AdminUsers.oldestFirst": "Älteste zuerst",
+  "AdminUsers.aToZ": "A bis Z",
+  "AdminUsers.zToA": "Z bis A",
+  "AdminUsers.viewerFirst": "Betrachter zuerst",
+  "AdminUsers.adminFirst": "Administratoren zuerst",
   "AdminUsers.guest": "Gast",
   "AdminUsers.you": "Du",
   "AdminUsers.noName": "Ohne Namen",
