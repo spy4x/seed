@@ -4,7 +4,7 @@
  *
  * - **Deleting the account.** `deleteAccount` soft-deletes the profile, writes the waiting
  *   request with its two jobs and signs out every session, in one transaction, after checking
- *   again under row locks that no group stops it (`@server/auth/account-deletion.ts`). A correct
+ *   again under row locks for groups and plans (`@server/auth/account-deletion.ts`). A correct
  *   password during the wait restores the account before the sign-in goes on as usual, second
  *   factor included: the password alone cancels the deletion but still lets nobody in who lacks
  *   the second factor.
@@ -20,12 +20,12 @@ import type { SignInParts } from "./sign-in-parts.ts"
 export type AccountDeleteResult =
   /** The account waits to be deleted until `deleteAfter`; every session is signed out. */
   | { deleteAfter: Date; blockers?: undefined }
-  /** These groups stop it; nothing changed. */
+  /** These groups or plans stop it; nothing changed. */
   | { deleteAfter?: undefined; blockers: AccountDeletionBlocker[] }
 
 /** The account-deletion operations the routes call. */
 export interface AccountDeletionOperations {
-  /** The groups that stop the user from deleting their account now. */
+  /** The groups or plans that stop the user from deleting their account now. */
   accountDeletionBlockers(state: AppAuthState): Promise<AccountDeletionBlocker[]>
   /**
    * Starts the deletion of the user's account, in one transaction under row locks: checks the

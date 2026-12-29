@@ -213,7 +213,7 @@ export function authAuditAccess(sql: Sql) {
  */
 export function accountDeletionAccess(sql: Sql) {
   return {
-    /** The groups that stop the user from deleting their account. */
+    /** The groups or plans that stop the user from deleting their account. */
     blockers: (userId: number): Promise<AccountDeletionBlocker[]> =>
       accountDeletionBlockers(sql, userId),
     /** Locks the live user row and their groups; `false` when the user is not live. */
