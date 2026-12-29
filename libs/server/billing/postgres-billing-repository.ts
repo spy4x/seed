@@ -1,6 +1,7 @@
 import type postgres from "postgres"
 import {
   type BillingEvent,
+  BillingEventType,
   type PurchaseEvent,
   type SubscriptionEvent,
   SubscriptionStatus,
@@ -288,6 +289,18 @@ export class PostgresBillingRepository implements BillingRepository {
           RETURNING id
         `
         if (stored.length === 0) return "duplicate"
+      }
+      if (event.type === BillingEventType.PaymentSucceeded) {
+        const payment = event.payment
+        await transaction`
+          INSERT INTO billing_invoices (
+            invoice_id, event_id, occurred_at, customer_id, subscription_id, amount, currency, decimals
+          ) VALUES (
+            ${payment.invoiceId}, ${event.id}, ${event.occurredAt}, ${payment.customerId},
+            ${payment.subscriptionId}, ${payment.amount}, ${payment.currency}, ${payment.decimals}
+          ) ON CONFLICT (invoice_id) DO NOTHING
+        `
+        return "ignored"
       }
       if ("purchase" in event) {
         return await recordPurchase(transaction, event, this.plans, this.products)

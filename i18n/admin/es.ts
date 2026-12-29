@@ -2105,6 +2105,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used} de {max}",
   "AdminGroup.deletedAccount": "Una cuenta eliminada",
+  "AdminGroup.openUploader": "Abrir la cuenta de quien subió el archivo",
   "AdminGroup.fileInNote": "{uploader} · {date} · en «{title}»",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · en «{title}» (en la papelera)",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · en una nota sin título",

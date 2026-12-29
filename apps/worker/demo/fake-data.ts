@@ -243,7 +243,7 @@ function fakeUsers(tools: Tools, now: Date): FakeUser[] {
     if (!user.verified || !tools.chance(0.55)) continue
     user.ownNotes = tools.sample(PERSONAL_NOTES, tools.int(1, 4))
       // Most right after they joined, fewer as time goes on.
-      .map((note) => ({ ...note, ago: Math.max(0, tools.between(user.joinedAgo - 30, 20, true)) }))
+      .map((note) => ({ ...note, ago: tools.between(user.joinedAgo - 30, 20, true) }))
       .sort((a, b) => b.ago - a.ago)
   }
   return users
@@ -328,7 +328,7 @@ function fakeNewsletter(
     failed: n === 1 ? 1 : 0,
   }))
   const readerDay = () =>
-    chance(0.25) ? Math.max(0, pick(SENT_ISSUES).daysAgo - int(0, 2)) : recentDay(tools, now, 120)
+    chance(0.25) ? pick(SENT_ISSUES).daysAgo - int(0, 2) : recentDay(tools, now, 120)
   const members = sample(groupPeople(users).filter((i) => users[i].blockedAgo === null), 28)
   const subscribers = members.map((i) => ({
     email: users[i].email,
@@ -343,7 +343,7 @@ function fakeNewsletter(
   }
   const unsubscribed = Array.from({ length: 5 }, () => ({
     email: uniquePerson(tools, names, taken).email,
-    ago: minuteOf(tools, Math.max(0, pick(SENT_ISSUES).daysAgo - int(0, 3))),
+    ago: minuteOf(tools, pick(SENT_ISSUES).daysAgo - int(0, 3)),
   }))
   return { subscribers, unsubscribed, issues }
 }

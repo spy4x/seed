@@ -1,3 +1,4 @@
+import { seedNote } from "./notes.ts"
 import {
   type APIRequestContext,
   type Browser,
@@ -27,13 +28,7 @@ async function browseApp(context: BrowserContext, email: string, headers: Record
   const noteId = apiNotesOff() ? null : uuidV7()
   if (noteId) {
     // Sign-up put the group on the paid plan when the free plan holds no note.
-    const note = await page.request.post(`/api/groups/${groupId}/notes`, {
-      headers,
-      data: { id: noteId, title: "Warm-up", body: "" },
-    })
-    if (note.status() !== 201) {
-      throw new Error(`warm-up note failed: ${note.status()} ${await note.text()}`)
-    }
+    await seedNote(page.request, headers, { groupId, id: noteId, title: "Warm-up", body: "" })
   }
   await gotoApp(page, "/groups", page.locator("[data-e2e=shell-ws-status]"))
   await gotoApp(page, `/groups/${groupId}`, page.locator("[data-e2e=group-general-name]"))

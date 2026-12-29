@@ -2,7 +2,7 @@ import { rssXml } from "@spy4x/platform/universal/seo"
 import { BLOG_INTRO, BLOG_NAME, BLOG_PATH, postAddress, readFeed, RSS_PATH } from "../blog.ts"
 import { define } from "../utils.ts"
 import { siteTranslator } from "../languages.ts"
-import { feedHtml, postFigures, resolveBody } from "../post-figures.tsx"
+import { feedHtml, postFigures, resolveBody } from "@ui/blog/post-figures.tsx"
 
 /**
  * The blog's RSS 2.0 feed: its newest live posts in every language, each with its full HTML and a

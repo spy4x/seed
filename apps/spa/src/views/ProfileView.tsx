@@ -413,17 +413,27 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const disableTotp = async (proof: TwoFactorProof) => {
     setTotpError(null)
     const typed = values.twoFactorProof
-    // The API calls them `password` and `otp`; the dialog has one field for either.
-    const problems = proof === TwoFactorProof.Code
-      ? refusedFields(t, authOTPSchema, { otp: typed })?.otp
-      : refusedFields(t, authPasswordSchema, { password: typed })?.password
+    let body: Parameters<typeof totpDisconnect>[0]
+    let problems: string | undefined
+    switch (proof) {
+      case TwoFactorProof.Code:
+        body = { otp: typed }
+        problems = refusedFields(t, authOTPSchema, body)?.otp
+        break
+      case TwoFactorProof.Password:
+        body = { password: typed }
+        problems = refusedFields(t, authPasswordSchema, body)?.password
+        break
+      case TwoFactorProof.Passkey:
+        // The server checks the recent sign-in on this session.
+        body = {}
+        break
+    }
     if (!fieldsPass(problems ? { twoFactorProof: problems } : null)) return
     setTotpBusy(true)
     let result
     try {
-      result = await totpDisconnect(
-        proof === TwoFactorProof.Code ? { otp: typed } : { password: typed },
-      )
+      result = await totpDisconnect(body)
     } finally {
       setTotpBusy(false)
     }

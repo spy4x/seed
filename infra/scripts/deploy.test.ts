@@ -86,7 +86,7 @@ function excludedBeforeIncludes(args: string[], path: string): boolean {
   })
 }
 
-Deno.test("planDeploy's file copy excludes every env file and the web push keys", () => {
+Deno.test("planDeploy's file copy excludes env files, backups in infra/envs and web push keys", () => {
   const envFile = "infra/secrets/home-server"
   const [files] = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }, envFile)
   for (
@@ -97,6 +97,9 @@ Deno.test("planDeploy's file copy excludes every env file and the web push keys"
       "infra/envs/.env",
       "infra/envs/.env.prod",
       "infra/envs/home.env",
+      "infra/envs/env.prod.bak",
+      "infra/envs/.backup",
+      "infra/envs/old/credentials",
       "infra/secrets/home-server",
       "infra/configs/vapid.json",
     ]
@@ -104,7 +107,8 @@ Deno.test("planDeploy's file copy excludes every env file and the web push keys"
     expect({ path, excluded: excludedBeforeIncludes(files.args, path) })
       .toEqual({ path, excluded: true })
   }
-  for (const path of ["apps/api/index.ts", "infra/compose/compose.prod.yml", "deno.jsonc"]) {
+  const kept = ["apps/api/index.ts", "infra/compose/compose.prod.yml", "deno.jsonc", "infra/envs"]
+  for (const path of kept) {
     expect({ path, excluded: excludedBeforeIncludes(files.args, path) })
       .toEqual({ path, excluded: false })
   }

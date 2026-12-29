@@ -18,7 +18,7 @@ import { Band } from "./band.tsx"
 import { SectionIntro } from "./section-intro.tsx"
 import { periodPrice } from "./founding-words.ts"
 import type { SaleOffer } from "../founding.ts"
-import { sitePrice } from "../site-price.ts"
+import { sitePrice } from "@ui/blog/site-price.ts"
 
 /**
  * The website's words for the demo's plans, by plan id, as keys of the `site` catalog: the plan

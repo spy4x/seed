@@ -126,6 +126,30 @@ describe(`renderBlogBody`, () => {
 })
 
 describe(`renderBlogPreview`, () => {
+  it(`keeps an authored BlogProblem and later figures on their original lines (#3361)`, () => {
+    const { segments } = renderBlogPreview(
+      [
+        `<BlogProblem at={3} />`,
+        `<Chart year=2026 />`,
+        `> <Chart />`,
+        `<CostCalculator members={4} />`,
+      ].join(`\r\n\r\n`),
+    )
+
+    expect(segments).toEqual([
+      { kind: `component`, tag: `BlogProblem`, props: { at: 3 }, line: 1 },
+      { kind: `problem`, line: 3 },
+      { kind: `problem`, line: 5 },
+      { kind: `component`, tag: `CostCalculator`, props: { members: 4 }, line: 7 },
+    ])
+  })
+
+  it(`matches the public render for empty and problem-free bodies`, () => {
+    for (const markdown of [``, `Intro.\n\n<BlogProblem at={3} />`]) {
+      expect(renderBlogPreview(markdown)).toEqual(renderBlogBody(markdown))
+    }
+  })
+
   it(`links a picture in a body that also holds an unusable tag line (#2322)`, () => {
     const { segments, problems } = renderBlogPreview(`<Chart year=2026 />\n\n![Alt](/shots/a.webp)`)
 

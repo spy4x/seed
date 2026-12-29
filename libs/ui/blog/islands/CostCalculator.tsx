@@ -2,8 +2,8 @@ import type { JSX } from "preact"
 import { useMemo, useState } from "preact/hooks"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { Slider } from "@spy4x/preact-ui/slider"
-import { type FigureFrame, figureTranslator, PostFigure } from "../../components/post-figure.tsx"
-import { sitePrice } from "../../site-price.ts"
+import { type FigureFrame, figureTranslator, PostFigure } from "../post-figure.tsx"
+import { sitePrice } from "../site-price.ts"
 
 /**
  * The demo's Pro plan (`PLANS` in `libs/domain/billing`): its price per member a month, in cents.
