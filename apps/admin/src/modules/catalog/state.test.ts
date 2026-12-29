@@ -612,18 +612,18 @@ it(`says the model failed with the refusal's own text`, async () => {
 })
 
 it(`writes one post at a time and replaces a source's text when it is written again`, async () => {
-  let text = `One`
-  const { state, calls } = build({ [POSTS]: () => ok({ text }) })
+  const texts = [`One`, `One`, `Two`]
+  const { state, calls } = build({ [POSTS]: () => ok({ text: texts.shift() }) })
   await state.openItem(ID)
   calls.length = 0
   const [first, second] = await Promise.all([state.writePost(SOURCE), state.writePost(OTHER)])
   expect([first, second]).toEqual([true, false])
   expect(calls).toHaveLength(1)
-  text = `Two`
   const retry = state.writePost(SOURCE)
   expect(state.itemEditor.value.postReady).toBeNull()
   await retry
   expect(state.itemEditor.value.postReady).toBe(SOURCE)
+  await state.writePost(SOURCE)
   expect(state.itemEditor.value.texts).toEqual({ [SOURCE]: `Two` })
 })
 
