@@ -191,12 +191,15 @@ export function ApprovalScreen(props: ApprovalScreenProps): JSX.Element {
                     ? <span class="text-danger" data-e2e="approval-group-error">{groupError}</span>
                     : t.t(`ApprovalPage.groupHint`)}
                   name={APPROVAL_FIELDS.group}
-                  // Long names shrink to the row, as on the page of a new token.
                   class="min-w-0"
                   optionsClass="[&>label]:max-w-full"
                   options={groups.map(({ id, name, replaces }, index) => ({
                     value: id,
-                    label: <bdi class="min-w-0 truncate" title={name}>{name}</bdi>,
+                    label: (
+                      <bdi class="min-w-0 whitespace-normal wrap-anywhere" title={name}>
+                        {name}
+                      </bdi>
+                    ),
                     inputAttributes: {
                       required: "",
                       ...(replaces ? { "aria-describedby": `approval-replaces-${id}` } : {}),
