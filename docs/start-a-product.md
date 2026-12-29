@@ -120,9 +120,9 @@ It works while guests are on ([guests](guests.md)) or `DEMO_ORIGIN` names a demo
 - With guests or a demo,
   `<CtaBand ask="account" demoHref={spa.try} signUpHref={spa.signUp} />` shows the demo first and
   the sign-up second.
-- With neither, leave `demoHref` out: the sign-up is then the only button. For the other try
-  buttons, make `try` in `spaLinks` (`site.tsx`) the sign-up address, and change the words of
-  `TryEntry.label`, `SiteFrame.tryDemo` and `SiteFrame.tryDemoShort` in `i18n/site/`.
+- With `GUEST_MODE=false` and no `DEMO_ORIGIN`, `spaLinks` leaves `spa.try` undefined. The
+  website offers sign-up instead and omits secondary demo links. The same band above then shows
+  only the sign-up button.
 
 The band's own lead promises nothing about a demo. Seed's pages pass `CtaBand.seedLead`, which
 promises a guest account with sample data: drop it, or pass your own `lead`.
