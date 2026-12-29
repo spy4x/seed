@@ -49,9 +49,7 @@ function routesApp(setup: NotesSetup) {
     commandBus: dependencies.commandBus,
     queryBus: dependencies.queryBus,
     cursorSecret: `test-cookie-secret-for-notes-switch-0123456789`,
-    expectedOrigin: WEB_APP_URL,
     notes: setup,
-    remindGuest: (userId) => dependencies.noteCreated(userId),
   }, [notesFeatureRoute])
   return { app, dispatched }
 }
@@ -62,12 +60,7 @@ function routesApp(setup: NotesSetup) {
  */
 const NOTE_ROUTES: ReadonlyArray<[string, string]> = [
   [`GET`, `/groups/${GROUP}/notes`],
-  [`POST`, `/groups/${GROUP}/notes`],
-  [`POST`, `/groups/${GROUP}/notes/move`],
   [`GET`, `/groups/${GROUP}/notes/${NOTE}`],
-  [`PATCH`, `/groups/${GROUP}/notes/${NOTE}`],
-  [`DELETE`, `/groups/${GROUP}/notes/${NOTE}`],
-  [`POST`, `/groups/${GROUP}/notes/${NOTE}/restore`],
 ]
 
 /** One request to `path`, signed in and from the app's own page. */
@@ -75,12 +68,15 @@ function send(app: Hono<APIContext>, method: string, path: string) {
   return app.request(`${API_URL}${path}`, {
     method,
     headers: { ...sameOriginHeaders, authorization: `Bearer not-a-token` },
-    body: method === `GET` || method === `DELETE` ? undefined : JSON.stringify({ title: `x` }),
   })
 }
 
 /** `POST /api/call/<name>` over `operations`, as the page sends it; answers status and body. */
-async function call(operations: Operations<Actor>, name: string) {
+async function call(
+  operations: Operations<Actor>,
+  name: string,
+  payload: object = { groupId: GROUP },
+) {
   const app = new Hono<APIContext>().basePath(`/api`)
   app.use(`*`, async (c, next) => {
     c.set(`auth`, buildAuthData({ user: { id: USER }, session: { userId: USER } }))
@@ -98,7 +94,7 @@ async function call(operations: Operations<Actor>, name: string) {
   const response = await app.request(`${API_URL}/call/${name}`, {
     method: `POST`,
     headers: { ...sameOriginHeaders, "x-realtime-user": String(USER), "idempotency-key": `key-1` },
-    body: JSON.stringify({ groupId: GROUP }),
+    body: JSON.stringify(payload),
   })
   return { status: response.status, body: await response.json() }
 }
@@ -123,6 +119,24 @@ describe(`the notes switch`, () => {
       })
     }
     expect(dispatched).toEqual([])
+  })
+
+  it(`reports the creator of a note made over the call route, for the guest reminder`, async () => {
+    const { dependencies } = fakeBuses()
+    const reported: number[] = []
+    dependencies.noteCreated = (userId) => {
+      reported.push(userId)
+      return Promise.resolve()
+    }
+
+    const { status } = await call(
+      createNotesOperations(NOTES_ON, dependencies),
+      `note.create`,
+      { groupId: GROUP, id: NOTE, title: `Plan`, body: `` },
+    )
+
+    expect(status).toBe(200)
+    expect(reported).toEqual([USER])
   })
 
   it(`refuses every note and widget operation as an unknown one with the notes off`, async () => {

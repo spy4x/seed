@@ -1851,7 +1851,9 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
 })
 
 function longDate(ms: number): string {
-  return new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" }).format(new Date(ms))
+  return new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(
+    new Date(ms),
+  )
 }
 
 Deno.test("one billing trial per person against Postgres", async (t) => {

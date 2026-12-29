@@ -2560,7 +2560,16 @@ export default {
   "ApprovalPage.codeMissing": "Digite sua senha de novo e o código do seu app autenticador.",
   "ApprovalPage.codeInvalid":
     "Esse código não funcionou. Digite sua senha de novo e um código novo.",
-  "ApprovalPage.locked": "Muitas tentativas erradas. Espere um pouco e tente de novo.",
+  "ApprovalPage.lockedMinutes": {
+    "one": "Muitas tentativas erradas. Tente de novo em {count} minuto.",
+    "many": "Muitas tentativas erradas. Tente de novo em {count} de minutos.",
+    "other": "Muitas tentativas erradas. Tente de novo em {count} minutos.",
+  },
+  "ApprovalPage.lockedHours": {
+    "one": "Muitas tentativas erradas. Tente de novo em {count} hora.",
+    "many": "Muitas tentativas erradas. Tente de novo em {count} de horas.",
+    "other": "Muitas tentativas erradas. Tente de novo em {count} horas.",
+  },
   "ApprovalPage.failed": "Algo deu errado do nosso lado. Nada foi aprovado. Tente de novo.",
   "ApprovalPage.expiredTitle": "Esta solicitação expirou",
   "ApprovalPage.expiredText": "Nada foi aprovado aqui. Volte ao app e conecte de novo.",
@@ -2570,6 +2579,9 @@ export default {
   "ApprovalPage.unreachableTitle": "Não conseguimos verificar este app",
   "ApprovalPage.unreachableText":
     "{app} não enviou os dados de que precisamos. Espere alguns minutos e conecte de novo pelo app.",
+  "ApprovalPage.untrustedTitle": "Não dá para conectar este app assim",
+  "ApprovalPage.untrustedText":
+    "{app} não está na lista de apps confiáveis deste servidor. Se ele permitir que você digite um Client ID e um Client secret, crie credenciais para ele no seu perfil.",
   "ApprovalPage.redirectTitle": "O endereço de redirecionamento não confere",
   "ApprovalPage.redirectText":
     "Paramos aqui para proteger seus dados. Conecte de novo pelo app. Se isso continuar, avise quem desenvolve o app.",

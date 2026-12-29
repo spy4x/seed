@@ -2837,6 +2837,8 @@ export default {
   "AdminUser.doneRoleSupervisor": "{name}: теперь роль «Старший оператор».",
   "AdminUser.doneRoleAdmin": "{name}: теперь роль «Администратор».",
   "AdminUser.donePasswordReset": "{name}: письмо для сброса пароля отправлено.",
+  "AdminUser.doneResetTotp":
+    "{name}: двухфакторная защита отключена. Сеансы завершены на всех устройствах.",
   "AdminUser.doneDeleteGuest": "Гостевой аккаунт {name} удалён.",
   "AdminUser.doneUnlinkTelegram": "{name}: Telegram отвязан.",
   "AdminUser.doneRemovePicture": "{name}: фото профиля убрано.",
@@ -2848,6 +2850,7 @@ export default {
   "AdminUser.endAllSessions": "Завершить все сеансы",
   "AdminUser.sendReset": "Отправить письмо для сброса пароля",
   "AdminUser.noResetAddress": "Нужен вход по паролю с e-mail",
+  "AdminUser.resetTotp": "Отключить двухфакторную защиту",
   "AdminUser.unlinkTelegram": "Отвязать Telegram",
   "AdminUser.removePicture": "Убрать фото профиля",
   "AdminUser.deleteGuest": "Удалить гостевой аккаунт",
@@ -2933,6 +2936,10 @@ export default {
     "Придёт письмо о том, как сбросить пароль через «Забыли пароль?»: там пользователь получит код на почту. Пока новый пароль не задан, старый продолжает работать.",
   "AdminUser.sendLink": "Отправить письмо",
   "AdminUser.sending": "Отправляем…",
+  "AdminUser.resetTotpTitle": "Отключить двухфакторную защиту пользователю {name}?",
+  "AdminUser.resetTotpText":
+    "Сначала убедитесь, что просьба действительно исходит от этого человека. Сеансы сразу завершатся на всех устройствах, и потом можно будет войти без кода. Если есть подтверждённая почта, мы отправим на неё уведомление. Двухфакторную защиту можно снова включить в профиле.",
+  "AdminUser.turningOff": "Отключаем…",
   "AdminUser.deleteGuestTitle": "Удалить гостевой аккаунт {name}?",
   "AdminUser.deleteGuestText":
     "Аккаунт и всё, что в нём есть, удалятся сразу, без отсрочки. Восстановить его не получится: способа входа нет, и никто не сможет доказать, чей он был.",

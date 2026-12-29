@@ -95,6 +95,7 @@ export async function buildApp(sql: postgres.Sql) {
         )
       },
     },
+    trustedHosts: ["client.example.org"],
     signIn,
     tokens,
     totpFailures: createTotpFailures({ sql }),

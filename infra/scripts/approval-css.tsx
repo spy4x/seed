@@ -56,7 +56,7 @@ function pages(): string[] {
     { ...FORM, loopback: true, groups: SEVERAL, error: `groupMissing` as const },
     { ...FORM, chosen: { access: ApiTokenAccess.WRITE }, error: `passwordInvalid` as const },
     { ...FORM, error: `codeInvalid` as const },
-    { ...FORM, error: `locked` as const },
+    { ...FORM, error: { retryAfterSeconds: 60 } },
   ].map((props) => approvalPage(props, reader)).concat(
     (Object.keys(APPROVAL_DEAD_ENDS) as ApprovalDeadEndKind[])
       .map((kind) => approvalDeadEndPage(kind, FORM.app, reader)),

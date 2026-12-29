@@ -30,6 +30,7 @@ function onlyGroups(realtime: Realtime, groupIds: readonly string[]) {
       return status
     },
     notifyAccessLoss: () => 0,
+    refreshGroups: () => realtime.refreshGroups(),
   }
   return { target, announced }
 }
