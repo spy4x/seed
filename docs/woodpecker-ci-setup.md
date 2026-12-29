@@ -280,10 +280,12 @@ does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 
 One user timer on the merge workstation checks the latest main commit each hour. It also
 checks once after a missed tick. Keep the user manager running between logins. Use the same
-account as `merge-seed.sh` so a merge cannot start between dispatches. The timer
-needs Bash, jq, flock, GNU coreutils and `gh` signed in as `spy4x` with Actions and Issues
-write access. The workstation's Woodpecker API helper needs permission to run repository
-15's crons.
+account as `merge-seed.sh`, which refuses to merge while the timer starts both runs; a direct
+merge can still land between them. When a provider then runs another commit, the timer drops
+that record and reports nothing. It checks the same commit again if it is still main's tip,
+else the newer one. The timer needs Bash, jq, flock, GNU coreutils and `gh` signed in as
+`spy4x` with Actions and Issues write access. The workstation's Woodpecker API helper needs
+permission to run repository 15's crons.
 
 First check the repository's **Crons** settings. Create `hourly` once, **disabled**.
 Woodpecker accepts manual runs of a disabled cron. Enabling it would bypass the commit check.
@@ -308,7 +310,7 @@ After the first tick, inspect `journalctl --user -u seed-hourly.service` and
 `jq '.main as $sha | {$sha, run:.runs[$sha]}' ~/.local/state/seed-hourly/runs.json`.
 Follow both links and compare both commits with the recorded SHA. Only `pass` means all
 four Woodpecker workflows, their required steps and both GitHub jobs succeeded for that SHA.
-The timer rechecks the same commit without dispatching again. It also follows earlier
+The timer rechecks a recorded commit without dispatching again. It also follows earlier
 `pending` runs and read errors after main moves, for up to a day. A null main means the
 tick could not confirm the tip. A service exit of zero can still mean work is pending.
 

@@ -73,6 +73,27 @@ transforms:
         tags:
           status: '{{billing}}'
 
+  # The website prints `website status=<code>` once per response (apps/mpa/middleware.ts). One
+  # counter per status class, website_requests_total{status="2xx"} to "5xx", read by the
+  # WebsiteErrors alert.
+  website_requests:
+    type: remap
+    inputs: [containers]
+    source: |
+      if .container_name != "${PROJECT}-mpa" { abort }
+      parsed, err = parse_regex(string!(.message), r'^website status=(?<class>[1-5])\d\d$')
+      if err != null { abort }
+      . = { "status": string!(parsed.class) + "xx" }
+  website_request_metrics:
+    type: log_to_metric
+    inputs: [website_requests]
+    metrics:
+      - type: counter
+        field: status
+        name: website_requests_total
+        tags:
+          status: '{{status}}'
+
   # The backup service writes `Backup done.` at the end of every complete run
   # (infra/backup/backup.sh). backup_last_success_timestamp_seconds is the time of the newest such
   # line, and the BackupMissing alert reads its age. A project without the backup profile writes
@@ -115,7 +136,12 @@ sinks:
   # Scraped by vmagent (infra/configs/vmagent.yml).
   metrics:
     type: prometheus_exporter
-    inputs: [api_request_metrics, billing_metrics, backup_metrics, backup_failure_metrics]
+    inputs:
+      - api_request_metrics
+      - billing_metrics
+      - website_request_metrics
+      - backup_metrics
+      - backup_failure_metrics
     address: 0.0.0.0:9598
     # Keep a counter that no request has moved for a day, so a quiet API does not lose its series.
     # The backup's gauge, set once a day, may still drop out between two runs or at a restart:

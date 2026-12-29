@@ -39,12 +39,13 @@ poll() {
       .name as $name | .state=="success" and .pipeline_id==$record.id and
       (.children|type=="array" and (map(.name)|sort)==(steps[$name]|sort) and
         all(.pipeline_id==$record.id and .state=="success" and .exit_code==0 and (.finished|fresh)));
+    def commit: type=="string" and test("^[0-9a-f]{40}\\z");
     def wood:
-      .number==$record.number and .id==$record.id and .commit==$sha and (.created|fresh) and
+      .number==$record.number and .id==$record.id and (.commit|commit) and (.created|fresh) and
       .branch=="main" and .ref=="refs/heads/main" and .event=="cron" and .cron=="hourly";
     def github:
       .id==$record.run and .event=="workflow_dispatch" and .path==".github/workflows/hourly.yml" and
-      .head_sha==$sha and .head_branch=="main" and (.created_at|fromdateiso8601|fresh);
+      (.head_sha|commit) and .head_branch=="main" and (.created_at|fromdateiso8601|fresh);
     def jobs($attempt):
       .total_count==2 and (.jobs|type=="array" and (map(.name)|sort)==["file-store","shell-tests"]
       and all(.run_id==$record.run and .head_sha==$sha and .head_branch=="main" and
@@ -52,6 +53,7 @@ poll() {
     try (
       . as [$w,$g,$j] |
       if length!=3 or ($w|wood|not) or ($g|github|not) then "failed"
+      elif $w.commit!=$sha or $g.head_sha!=$sha then "moved"
       elif ($w.status=="pending" or $w.status=="running" or $w.status=="blocked" or
             $g.status=="queued" or $g.status=="in_progress" or $g.status=="waiting") then "pending"
       elif ($w|.status=="success" and (.finished|fresh) and
@@ -167,6 +169,11 @@ while read -r sha; do
   number=$(jq -er .number <<< "$record")
   run=$(jq -er .run <<< "$record")
   result=$(poll) || result=error
+  if [[ $result == moved ]]; then
+    echo "Dropped $sha: a provider ran another commit, so these runs cannot confirm it."
+    save --arg sha "$sha" 'del(.runs[$sha])'
+    continue
+  fi
   save --arg sha "$sha" --arg result "$result" '.runs[$sha] |= (
     if ($result=="pending" or $result=="error") and now-.since>86400
     then .result="failed" else .result=$result end |
@@ -198,4 +205,5 @@ if [[ -n $failures ]]; then
   fi
   save '(.runs[] | select(.report=="pending")).report="sent"'
 fi
-jq -e '.runs[.main].result | .=="pass" or .=="pending"' "$state" >/dev/null
+# A record dropped above has no result left, which is not a failure.
+jq -e '.runs[.main].result | .==null or .=="pass" or .=="pending"' "$state" >/dev/null
