@@ -75,7 +75,8 @@ Deno.test("the configuration e2e-local.sh writes disables retries and traces in 
 })
 
 Deno.test("browser workers can buffer a large trace entry during the archive merge (#3308)", async () => {
-  const defaults = getDefaultHighWaterMark(false)
+  const original = getDefaultHighWaterMark(false)
+  const defaults = 64 * 1024
   const worker = Deno.env.get(`TEST_WORKER_INDEX`)
   try {
     const configs = new Map([["e2e-local.sh", await writtenConfig()]])
@@ -91,7 +92,7 @@ Deno.test("browser workers can buffer a large trace entry during the archive mer
       expect(getDefaultHighWaterMark(false), path).toBeGreaterThan(5_023_817)
     }
   } finally {
-    setDefaultHighWaterMark(false, defaults)
+    setDefaultHighWaterMark(false, original)
     if (worker === undefined) Deno.env.delete(`TEST_WORKER_INDEX`)
     else Deno.env.set(`TEST_WORKER_INDEX`, worker)
   }
