@@ -476,6 +476,8 @@ export function AppShell(
       {dialog}
       {guestRefusal.value && (
         <GuestRefusalDialog
+          demo={demoMode.value}
+          signUpUrl={demoSignUpUrl.value}
           action={guestRefusal.value}
           navigate={navigate}
           onClose={() => guestRefusal.value = null}

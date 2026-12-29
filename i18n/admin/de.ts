@@ -1077,6 +1077,15 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Checkliste zum Teilen",
   "AdminBlogEditor.videoLink": "Video und Short",
   "AdminBlogEditor.publishedUpdated": "Veröffentlicht am {date} · Aktualisiert am {updated}.",
+  "AdminBlogEditor.noReport": "Noch kein Versandbericht.",
+  "AdminBlogEditor.deliverySoFar": "Bisheriger Versand",
+  "AdminBlogEditor.processingFinished": "Verarbeitung abgeschlossen",
+  "AdminBlogEditor.unknownCount": "unbekannt",
+  "AdminBlogEditor.deliveryCounts":
+    "Gesendet {sent} · Übersprungen {skipped} · Fehlgeschlagen {failed}",
+  "AdminBlogEditor.lastAttemptFailed": "Beim letzten Versuch fehlgeschlagen {failures}",
+  "AdminBlogEditor.newsletterSkipped":
+    "Newsletter übersprungen. Der E-Mail-Versand oder die ausgewählte Liste war nicht verfügbar.",
   "AdminBlogEditor.emailQueued": {
     "one": "E-Mail am {date} für {count} Abonnenten in die Warteschlange gestellt.",
     "other": "E-Mail am {date} für {count} Abonnenten in die Warteschlange gestellt.",

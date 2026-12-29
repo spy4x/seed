@@ -1110,6 +1110,14 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Liste de partage",
   "AdminBlogEditor.videoLink": "Vidéo et Short",
   "AdminBlogEditor.publishedUpdated": "Publié le {date} · Mis à jour le {updated}.",
+  "AdminBlogEditor.noReport": "Aucun rapport d’envoi pour le moment.",
+  "AdminBlogEditor.deliverySoFar": "Bilan provisoire des envois",
+  "AdminBlogEditor.processingFinished": "Traitement terminé",
+  "AdminBlogEditor.unknownCount": "inconnu",
+  "AdminBlogEditor.deliveryCounts": "Envoyés {sent} · Ignorés {skipped} · Échecs {failed}",
+  "AdminBlogEditor.lastAttemptFailed": "Échecs lors de la dernière tentative {failures}",
+  "AdminBlogEditor.newsletterSkipped":
+    "L’envoi de la newsletter a été ignoré. Le service de messagerie ou la liste choisie était indisponible.",
   "AdminBlogEditor.emailQueued": {
     "one": "E-mail mis en file d’attente le {date} pour {count} abonné.",
     "many": "E-mail mis en file d’attente le {date} pour {count} abonnés.",

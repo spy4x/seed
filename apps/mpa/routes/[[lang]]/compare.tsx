@@ -207,15 +207,15 @@ export default define.page(function Compare({ state }) {
       <CompareHero
         title={t.t(`Compare.heroTitle`)}
         lead={t.t(`Compare.heroLead`)}
-        demoHref={spa.try}
+        spa={spa}
       />
       <Table />
       <Alternatives />
       <Questions />
       <CtaBand
-        demoHref={spa.try}
+        {...spa.cta}
         title={t.t(`Compare.ctaTitle`)}
-        lead={t.t(`Compare.ctaLead`)}
+        lead={spa.try ? t.t(`Compare.ctaLead`) : undefined}
       />
     </SiteFrame>
   )

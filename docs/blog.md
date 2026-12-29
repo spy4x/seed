@@ -163,6 +163,11 @@ same transaction that queues the issue. It locks the post and checks the timesta
 concurrent runs and republishing never queue a second issue. The newsletter's
 `subscribers.send-issue` job uses its send log to mail each address at most once.
 
+Below the queue count, the editor shows the worker's latest sent, skipped and failed totals.
+Failures on the last attempt can overlap the failed total. Never add the two. A missing count
+is unknown, even after processing finishes. Only `completedAt` confirms the worker finished.
+Saving keeps the report for that mailing. Reopen the post to see the latest results after a retry.
+
 Emailing needs mail subscriptions on and `MPA_DOMAIN` set; otherwise the admin API refuses a list
 with `NEWSLETTER_OFF`, and `GET /api/admin/blog/newsletter` says `enabled: false`.
 
@@ -173,7 +178,8 @@ has. The job publishes it and settles it as never emailed: it clears `newsletter
 timestamp but leaves the flag false. Older posts keep the default false because the timestamp
 alone cannot tell those cases apart. Turning the
 newsletter on later emails only the posts that go live after that, never one that went live while
-it was off. The editor shows no "Email queued" line for such a post.
+it was off. The editor shows “Newsletter skipped” in Publishing only when the flag is true,
+even after the post returns to draft.
 
 The publish call's `newsletterList` names the list to email, or `null` for none. Left out, the post
 keeps the list it has, so an API client that publishes a scheduled post now without naming the

@@ -22,6 +22,8 @@ export interface MpaConfig {
    * `DEMO_ORIGIN`: every "try it" link goes to its `/try`. `undefined` keeps them on the app.
    */
   demoOrigin?: string
+  /** Only a literal GUEST_MODE=false turns off guest accounts on the app. */
+  guestMode?: boolean
   /** Where page views and events go, or `undefined` when the website runs without analytics. */
   analytics?: AnalyticsConfig
   /**
@@ -117,6 +119,7 @@ export function readMpaConfig(env: { get(name: string): string | undefined }): M
       ? new URL(`${scheme}://${env.get("ADMIN_DOMAIN")}`).origin
       : undefined,
     demoOrigin: readDemoOrigin(env.get("DEMO_ORIGIN")),
+    guestMode: env.get("GUEST_MODE") !== "false",
     notes: readNotesSetup(env).on,
     botCheckSiteKey: env.get("TURNSTILE_SITE_KEY")?.trim() || undefined,
     referrals: readReferrals(env),

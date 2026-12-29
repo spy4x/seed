@@ -21,6 +21,8 @@ export interface State {
   demoAdminOrigin?: string
   /** The origin of a demo on its own host, as `MpaConfig.demoOrigin`: the try links go there. */
   demoOrigin?: string
+  /** Whether a demo or guest account is available. */
+  canTry: boolean
   /** Whether the API takes newsletter subscriptions; `false` hides every newsletter form. */
   newsletter: boolean
   /** The bot check's public site key, as `MpaConfig.botCheckSiteKey`; `undefined` while off. */

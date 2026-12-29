@@ -36,9 +36,8 @@ import {
   type SitePageHead,
   softwareId,
   softwareJsonLd,
+  type SpaLinks,
   spaLinks,
-  TRY_ENTRY,
-  TRY_REL,
 } from "../site.tsx"
 import { SITE_LANGUAGES } from "../languages.ts"
 import { plainText, useSite } from "../use-site.tsx"
@@ -101,8 +100,8 @@ function faqValues(t: Translator<string>) {
 }
 
 /** The questions in the language of `t`, each answer as plain text for the structured data. */
-function faqItems(t: Translator<string>) {
-  return FAQ.map(({ id, question, answer }) => ({
+function faqItems(t: Translator<string>, faq: readonly (typeof FAQ)[number][]) {
+  return faq.map(({ id, question, answer }) => ({
     id,
     question: t.t(question),
     answerText: plainText(t, answer, faqValues(t)),
@@ -117,6 +116,7 @@ function homeJsonLd(
   t: Translator<string>,
   origin: string,
   contactLinks: readonly PublicContactLink[],
+  faq: readonly (typeof FAQ)[number][],
 ): unknown[] {
   const organization = organizationJsonLd(origin, contactLinks)
   const video = homeVideoText(t)
@@ -146,7 +146,7 @@ function homeJsonLd(
       about: { "@id": softwareId(origin) },
     },
     PERSON_JSON_LD,
-    faqPageJsonLd(faqItems(t)),
+    faqPageJsonLd(faqItems(t, faq)),
     ...(organization ? [organization] : []),
   ]
 }
@@ -188,7 +188,7 @@ function HeroPosterPreload(): JSX.Element {
 /** A text link in the primary colour, underlined. */
 const TEXT_LINK = `text-primary underline`
 
-function Hero({ demoHref }: { demoHref: string }): JSX.Element {
+function Hero({ spa }: { spa: SpaLinks }): JSX.Element {
   const { t, rich, href } = useSite()
   return (
     <section id="hero" aria-labelledby="hero-title" class="relative overflow-hidden">
@@ -206,14 +206,12 @@ function Hero({ demoHref }: { demoHref: string }): JSX.Element {
             <p class="text-lg text-muted text-pretty">{t.t(`HomeHero.lead`)}</p>
             <div class="flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
               <Button
-                href={demoHref}
-                rel={TRY_REL}
+                {...spa.primary}
                 size="lg"
-                data-e2e="home-try-demo"
-                data-umami-event="try-demo"
+                data-e2e={spa.try ? "home-try-demo" : undefined}
                 data-umami-event-from="hero"
               >
-                {t.t(TRY_ENTRY.label)}
+                {t.t(spa.label)}
               </Button>
               <Button
                 href={REPOSITORY_URL}
@@ -372,7 +370,7 @@ function Features(): JSX.Element {
   )
 }
 
-function Questions(): JSX.Element {
+function Questions({ faq }: { faq: readonly (typeof FAQ)[number][] }): JSX.Element {
   const { t, href, rich } = useSite()
   const link = (to: string, from?: string) => (text: string) => (
     <a
@@ -392,7 +390,7 @@ function Questions(): JSX.Element {
           title={t.t(`HomeFaq.title`)}
         />
         <FaqList
-          items={FAQ.map(({ id, question, answer }) => ({
+          items={faq.map(({ id, question, answer }) => ({
             id,
             question: t.t(question),
             answer: (
@@ -423,14 +421,15 @@ function Questions(): JSX.Element {
 export default define.page(function Home({ state }) {
   const { t, href } = useSite()
   const spa = spaLinks(state)
+  const faq = spa.try ? FAQ : FAQ.filter(({ id }) => id !== `faq-try`)
   const head: SitePageHead = {
     ...homeHead(t),
     og: `home`,
-    jsonLd: homeJsonLd(t, state.webAppOrigin, state.contactLinks ?? []),
+    jsonLd: homeJsonLd(t, state.webAppOrigin, state.contactLinks ?? [], faq),
   }
   return (
     <SiteFrame state={state} path="/" head={head}>
-      <Hero demoHref={spa.try} />
+      <Hero spa={spa} />
       {/* Seed's own site: see docs/start-a-product.md */}
       <BuiltOnSeed id="status" />
       <TwoPaths />
@@ -454,8 +453,8 @@ export default define.page(function Home({ state }) {
           { label: t.t(`HomeWho.issues`), href: `${REPOSITORY_URL}/issues` },
         ]}
       />
-      <Questions />
-      <CtaBand demoHref={spa.try} lead={t.t(`CtaBand.seedLead`)} />
+      <Questions faq={faq} />
+      <CtaBand {...spa.cta} lead={spa.try ? t.t(`CtaBand.seedLead`) : undefined} />
     </SiteFrame>
   )
 })
