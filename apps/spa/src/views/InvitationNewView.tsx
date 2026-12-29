@@ -11,6 +11,7 @@ import { InvitationNewScreen } from "@ui/groups/invitation-new-screen.tsx"
 import { GuestRefusalDialog } from "@ui/profile/guest-profile.tsx"
 import { GROUP_PATHS } from "@ui/shell/progressive.tsx"
 import { billingStore } from "../state/billing.ts"
+import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { groupsStore } from "../state/groups.ts"
 import { leaveGuard } from "../state/leave.ts"
 import { invitationsStore } from "../state/invitations.ts"
@@ -82,6 +83,8 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   if (isGuestSession()) {
     return (
       <GuestRefusalDialog
+        demo={demoMode.value}
+        signUpUrl={demoSignUpUrl.value}
         action="invite"
         navigate={navigate}
         onClose={() => navigate(GROUP_PATHS.members(groupId), { replace: true })}

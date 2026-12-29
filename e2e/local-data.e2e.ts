@@ -1,3 +1,4 @@
+import { callNote, seedNote } from "./fixtures/notes.ts"
 import {
   type APIRequestContext,
   type Browser,
@@ -58,11 +59,7 @@ async function createGroup(api: APIRequestContext, name: string): Promise<string
 
 async function createNote(api: APIRequestContext, groupId: string, title: string) {
   const noteId = uuidV7()
-  const note = await api.post(`${apiBase}/api/groups/${groupId}/notes`, {
-    headers,
-    data: { id: noteId, title, body: "" },
-  })
-  expect(note.status(), await note.text()).toBe(201)
+  await seedNote(api, headers, { groupId, id: noteId, title, body: "" })
   return noteId
 }
 
@@ -623,11 +620,14 @@ test.describe("what a device keeps", () => {
     try {
       const { page, groupId, noteId, userId } = await deviceWithNote(context, request, user)
       // The note moves on to version 2, so an edit made on version 1 is refused.
-      const moved = await page.request.patch(`${apiBase}/api/groups/${groupId}/notes/${noteId}`, {
-        headers,
-        data: { title: "Changed elsewhere", body: "", version: 1 },
+      const moved = await callNote(page.request, headers, `note.update`, {
+        groupId,
+        id: noteId,
+        title: "Changed elsewhere",
+        body: "",
+        version: 1,
       })
-      expect(moved.ok(), await moved.text()).toBe(true)
+      expect(moved.status(), await moved.text()).toBe(200)
       await queueAsEarlierVersion(page, userId, editQueuedLastWeek(groupId, noteId))
       await context.unroute("**/config.json")
       await context.route(

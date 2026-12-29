@@ -1,3 +1,4 @@
+import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { signIn } from "./fixtures/app.ts"
@@ -79,11 +80,12 @@ test.describe("moving notes to another group", () => {
         expect(added.status(), await added.text()).toBe(200)
       }
       for (const title of ["One", "Two", "Three", "Four"]) {
-        const created = await ownerPage.request.post(
-          `${apiBase}/api/groups/${groups.Source}/notes`,
-          { headers, data: { id: uuidV7(), title, body: "" } },
-        )
-        expect(created.status(), await created.text()).toBe(201)
+        await seedNote(ownerPage.request, headers, {
+          groupId: groups.Source,
+          id: uuidV7(),
+          title,
+          body: "",
+        })
       }
 
       await signInOnline(sourcePage, inSource)

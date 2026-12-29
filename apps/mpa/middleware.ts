@@ -156,6 +156,7 @@ export function pageMiddleware(
     ctx.state.spaOrigin = config.apiOrigin
     ctx.state.demoAdminOrigin = config.demoAdminOrigin
     ctx.state.demoOrigin = config.demoOrigin
+    ctx.state.canTry = !!config.demoOrigin || config.guestMode !== false
     ctx.state.api = createApi({
       apiUrl: config.apiUrl,
       request: ctx.req,

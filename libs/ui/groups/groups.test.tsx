@@ -1690,18 +1690,25 @@ describe("InviteForm", () => {
   it("shows a refusal for the creator's unverified address as a focused notice that leads to the profile", async () => {
     const message = "Verify your e-mail address in your profile before you invite anyone."
     const went: string[] = []
-    await mount(<InviteForm {...defaults} navigate={(to) => went.push(to)} />)
-    await rerender(
-      <InviteForm {...defaults} navigate={(to) => went.push(to)} addressRefusal={message} />,
-    )
+    const props = { ...defaults, navigate: (to: string) => went.push(to) }
+    await mount(<InviteForm {...props} />)
+    find("[data-e2e=invitation-create]").focus()
+    expect(focused()).toBe("invitation-create")
+    expect(has("[data-e2e=invitation-error]")).toBe(false)
+    await rerender(<InviteForm {...props} addressRefusal={message} />)
     expect(focused()).toBe("invitation-error")
-    expect(find("[data-e2e=invitation-error]").textContent).toContain(message)
+    const notice = find("[data-e2e=invitation-error]")
+    expect(notice.getAttribute("tabindex")).toBe("-1")
+    expect(notice.textContent).toContain(message)
     expect(find("[data-e2e=invitation-verify-email]").textContent).toBe("Verify email")
     // A phone-sized touch target, as tall as the form's own controls.
     expect(find("[data-e2e=invitation-verify-email]").classList.contains("min-h-11")).toBe(true)
     // The address field is not blamed, and the form stays to send once the address is verified.
     expect(find("[data-e2e=invitation-email]").getAttribute("aria-invalid")).toBe(null)
     expect(has("[data-e2e=invitation-create]")).toBe(true)
+    find("[data-e2e=invitation-verify-email]").focus()
+    await rerender(<InviteForm {...props} addressRefusal={message} />)
+    expect(focused()).toBe("invitation-verify-email")
     await click("[data-e2e=invitation-verify-email]")
     expect(went).toEqual([SCREEN_PATHS.email])
   })
@@ -2426,6 +2433,24 @@ describe("GroupEditorScreen form", () => {
     expect(root!.textContent).toContain("8 of 500 characters")
     await rerender(<GroupEditorScreen {...settings} value={{ ...saved, description: "🏠🏠🏠" }} />)
     expect(root!.textContent).toContain("3 of 500 characters")
+  })
+
+  it("clears only the required name error when the saved name is restored", async () => {
+    const errors = { name: { key: `GroupEditor.nameRequired` }, emoji: "Use a single emoji." }
+    await mount(
+      <GroupEditorScreen {...settings} dirty value={{ ...saved, name: "  " }} errors={errors} />,
+    )
+    const name = find("#group-name")
+    const errorId = name.getAttribute("aria-describedby")
+    expect(find(`#${errorId}`).textContent).toContain("Enter a name.")
+    expect(name.getAttribute("aria-invalid")).toBe("true")
+
+    await rerender(<GroupEditorScreen {...settings} errors={errors} />)
+    expect(root!.textContent).not.toContain("Enter a name.")
+    expect(name.hasAttribute("aria-describedby")).toBe(false)
+    expect(name.getAttribute("aria-invalid")).not.toBe("true")
+    expect(root!.textContent).toContain("Use a single emoji.")
+    expect(focused()).toBe("group-name")
   })
 
   it("shows each refusal under its field and moves focus to the first one", async () => {

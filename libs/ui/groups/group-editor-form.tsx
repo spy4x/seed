@@ -100,8 +100,12 @@ export function GroupForm(
   }: GroupFormProps,
 ): JSX.Element {
   const box = useRef<HTMLDivElement>(null)
+  const nameError = errors.name && typeof errors.name === `object` && `key` in errors.name &&
+      errors.name.key === `GroupEditor.nameRequired` && value.name.trim()
+    ? null
+    : errors.name
   useEffect(() => {
-    const first = errors.name
+    const first = nameError
       ? "[name=name]"
       : errors.description
       ? "[name=description]"
@@ -166,19 +170,25 @@ export function GroupForm(
             <Field
               id="group-name"
               label={t.t(`GroupEditor.name`)}
-              error={messageText(t, errors.name)}
+              error={messageText(t, nameError)}
               required
             >
-              <Input
-                data-e2e="group-name"
-                name="name"
-                autocomplete="off"
-                // The server counts code points (100); a code point is at most two UTF-16 units.
-                maxLength={200}
-                value={value.name}
-                onInput={(e) => change({ name: e.currentTarget.value })}
-                required
-              />
+              {/* Native required would stop submission before the editor can show its error. */}
+              {(wiring) => (
+                <Input
+                  data-e2e="group-name"
+                  id={wiring.id}
+                  aria-describedby={wiring["aria-describedby"]}
+                  aria-invalid={Boolean(nameError)}
+                  aria-required="true"
+                  name="name"
+                  autocomplete="off"
+                  // The server counts code points (100); a code point is at most two UTF-16 units.
+                  maxLength={200}
+                  value={value.name}
+                  onInput={(e) => change({ name: e.currentTarget.value })}
+                />
+              )}
             </Field>
             <Field
               id="group-description"
