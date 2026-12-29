@@ -3,9 +3,21 @@ set -euo pipefail
 
 title="Hourly checks failed on main"
 # Both fake clients accept only the endpoints used by this timer.
-if [[ $0 == */gh || $0 == */woodpecker-api.sh ]]; then
+if [[ $0 == */gh || $0 == */woodpecker-api.sh || $0 == */curl || $0 == */apk ]]; then
   [[ -z ${FAKE_CLIENT:-} ]] || exit 2
   export FAKE_CLIENT=1
+  if [[ $0 == */apk ]]; then exit 0; fi
+  if [[ $0 == */curl ]]; then
+    case ${!#} in
+      https://ci.antonshubin.com/api/repos/15/pipelines/1) cat "$HOME/wood-1" ;;
+      https://api.github.com/repos/spy4x/seed/actions/runs/1) cat "$HOME/git-1" ;;
+      https://api.github.com/repos/spy4x/seed/actions/runs/1/jobs)
+        cat "$HOME/jobs-1"
+        [[ $fault != outage ]] ;;
+      *) exit 2 ;;
+    esac
+    exit
+  fi
   case "$*" in
     "api repos/spy4x/seed/issues?creator=spy4x&labels=p1-critical&state=open&per_page=100")
       flock -n "$HOME/.local/state/seed-merge" true || exit 2
@@ -86,6 +98,7 @@ expect() {
 }
 fixture() {
   printf -v tip '%040d' "$1"
+  tip=${2:-$tip}
   jq -n --arg sha "$tip" --argjson id "$1" '
     def workflow($name;$steps): {$name,state:"success",children:($steps|split(" ")|map(
       {name:.,state:"success",finished:(now+15|floor),exit_code:0,pipeline_id:$id})),pipeline_id:$id};
@@ -103,6 +116,66 @@ fixture() {
   ln -sf "wood-$1" "$HOME/wood-$tip"
   ln -sf "git-$1" "$HOME/git-$tip"
 }
+
+# Run the release guard as a shell step against local refs and public API fixtures.
+(
+  ln -s "$HOME/gh" "$HOME/curl"
+  ln -s "$HOME/gh" "$HOME/apk"
+  sed -n '/^  guard:$/,/^  changelog:$/p' .woodpecker/release.yml |
+    sed -n -e 's/^      - git /git /p' -e 's/^          //p' |
+    sed 's/\$\$/\$/g' > "$HOME/guard"
+  mkdir -p "$HOME/repo/infra/scripts"
+  cp infra/scripts/seed-hourly.sh "$HOME/repo/infra/scripts/"
+  cd "$HOME/repo"
+  git init -q -b main
+  git remote add origin .
+  export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.org
+  export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.org
+  git commit -qm main --allow-empty
+  export CI_REPO=spy4x/seed CI_COMMIT_TAG=v1 CI_COMMIT_SHA
+  CI_COMMIT_SHA=$(git rev-parse HEAD)
+  fixture 1 "$CI_COMMIT_SHA"
+  guard() {
+    local actual=allow
+    sh -e "$HOME/guard" > "$HOME/log" 2>&1 || actual=deny
+    if [[ $actual != "$1" ]]; then
+      cat "$HOME/log"
+      echo "$2: expected $1, got $actual"
+      exit 1
+    fi
+  }
+  guard deny "Seed release without tag evidence"
+  git tag v1
+  guard deny "lightweight tag"
+  CI_REPO=spy4x/product guard allow "product release"
+  since=$(date +%s)
+  for proof in "1 1" "1 1 abc $since" "1 2 1 $since" "1 1 1 1" "1 1 1 $((since+100))"; do
+    git tag -f -m "seed-hourly $proof" v1 >/dev/null
+    guard deny "$proof"
+  done
+  git tag -f -m "seed-hourly 1 1 1 $since" v1 >/dev/null
+  guard allow "fresh full pass"
+  guard allow "retry"
+  fault=outage guard deny "transport failure after valid body"
+  for failure in 'wood .commit="other"' 'wood .ref="refs/heads/other"' 'wood .event="push"' \
+    'wood .workflows|=.[1:]' 'wood .status="failure"' 'wood .created=1' 'git .head_sha="other"' \
+    'git .status="queued"' 'git .id=2' 'git .created_at=(now+600|todate)' 'jobs .jobs|=.[1:]'; do
+    fixture 1 "$CI_COMMIT_SHA"
+    file=$HOME/${failure%% *}-1
+    jq "${failure#* }" "$file" > "$HOME/bad"
+    mv "$HOME/bad" "$file"
+    guard deny "$failure"
+  done
+  git checkout -qb side
+  git commit -qm side --allow-empty
+  CI_COMMIT_SHA=$(git rev-parse HEAD)
+  fixture 1 "$CI_COMMIT_SHA"
+  git branch -f main HEAD
+  guard deny "tag does not point at the build"
+  git branch -f main HEAD^
+  git tag -f -m "seed-hourly 1 1 1 $since" v1 >/dev/null
+  guard deny "tag outside main"
+)
 
 # Exercise selectors before the timer creates state.
 dir=${state%/*}
