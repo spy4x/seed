@@ -586,21 +586,18 @@ it(`explains the 30-day limit and keeps the earlier text without announcing succ
   const { state, toasts } = build({ [POSTS]: () => answer })
   await state.openItem(ID)
   await state.writePost(SOURCE)
-  answer = fail(
-    429,
-    translatedError(adminText(), {
-      status: 429,
-      code: `conflict`,
-      reason: `AI_BUDGET_SPENT`,
-      message: `Raise CATALOG_AI_MONTHLY_TOKENS or wait.`,
-    }).message,
-  )
+  const limit = translatedError(adminText(), {
+    status: 429,
+    code: `conflict`,
+    reason: `AI_BUDGET_SPENT`,
+    message: `Raise CATALOG_AI_MONTHLY_TOKENS or wait.`,
+  })
+  answer = fail(429, limit.message)
   expect(await state.writePost(SOURCE)).toBe(false)
   const toast = toasts.list.value.at(-1)
   expect(toast?.title).toBe(`The post wasn't written`)
-  expect(toast?.body).toBe(
-    `The catalog has reached its 30-day limit for writing posts. Try again later.`,
-  )
+  const message = `The catalog has reached its 30-day limit for writing posts. Try again later.`
+  expect(toast?.body).toBe(message)
   expect(state.itemEditor.value.postReady).toBeNull()
   expect(state.itemEditor.value.texts).toEqual({ [SOURCE]: `First` })
   expect(state.itemEditor.value.writing).toBeNull()
@@ -622,12 +619,11 @@ it(`writes one post at a time and replaces a source's text when it is written ag
   const [first, second] = await Promise.all([state.writePost(SOURCE), state.writePost(OTHER)])
   expect([first, second]).toEqual([true, false])
   expect(calls).toHaveLength(1)
+  text = `Two`
   const retry = state.writePost(SOURCE)
   expect(state.itemEditor.value.postReady).toBeNull()
   await retry
   expect(state.itemEditor.value.postReady).toBe(SOURCE)
-  text = `Two`
-  await state.writePost(SOURCE)
   expect(state.itemEditor.value.texts).toEqual({ [SOURCE]: `Two` })
 })
 

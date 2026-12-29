@@ -1122,6 +1122,7 @@ AdminCatalogItem.coloursEmpty	7f029aef63e4019d
 AdminCatalogItem.copyLink	dbf362d4f210c780
 AdminCatalogItem.copyLinkFor	489d791dcd83aa8e
 AdminCatalogItem.copyText	b0ac9cea86878b84
+AdminCatalogItem.copyTextFor	991f2b377fe38576
 AdminCatalogItem.copying	d250fad8b1a28a6f
 AdminCatalogItem.cover	fa8d84566676ee2e
 AdminCatalogItem.coverLabel	38df63e5b68f6011
@@ -1173,6 +1174,7 @@ AdminCatalogItem.photos	5e3147ab51e0084c
 AdminCatalogItem.photosLater	895edd2f66039253
 AdminCatalogItem.photosRule	f5e1c40e3d70025f
 AdminCatalogItem.postFor	4f4650dcff7f3d8b
+AdminCatalogItem.postReadyFor	dc304becdec2f0c0
 AdminCatalogItem.preparing	5d1fa38bcf0d88ca
 AdminCatalogItem.price	f05208031283d819
 AdminCatalogItem.priceAndPlace	f266353abf116c39
@@ -1225,9 +1227,12 @@ AdminCatalogItem.views	5df83a0fd30be9d5
 AdminCatalogItem.visits	eaca6b77d468ad08
 AdminCatalogItem.weightFrom	ca64e81f0946e055
 AdminCatalogItem.weightTo	a3b1db728628204e
+AdminCatalogItem.writeAgain	0042e4c546557dba
+AdminCatalogItem.writeAgainFor	9dc0544ef4d97ed5
 AdminCatalogItem.writePost	bc4e4709f0357968
 AdminCatalogItem.writePostFor	6c376b7ae577bb02
 AdminCatalogItem.writing	e52fe93bbbf38750
+AdminCatalogItem.writingFor	ca3086bb5200db10
 AdminCatalogSource.back	938a4d2ccab55de5
 AdminCatalogSource.cancel	19766ed6ccb2f4a3
 AdminCatalogSource.linksNote	ff9cfaab03411fcf
