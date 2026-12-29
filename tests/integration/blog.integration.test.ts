@@ -2434,3 +2434,100 @@ Deno.test(`blog: an admin save discards a stale description when removing a URL 
     expect(removed.coverAlt).toBeNull()
   })
 })
+
+Deno.test(`blog: a mailed post that is deleted is never mailed again (#3026)`, async (t) => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    await sql`INSERT INTO subscribers (list_id, email, key, subscribed_at)
+      VALUES ('news', 'ada@example.com', 'k1', now())`
+    // A fixed date, so loading the same file twice finds it unchanged.
+    const mail = { newsletter: true, publishAt: new Date(Date.now() - DAY_MS) }
+    const load = (slug: string, extra: Partial<SeedPost> = mail) =>
+      upsertSeedPosts(sql, [seedPost(slug, extra)])
+    /** Every issue ever queued: a post loaded again has a new id. */
+    const queued = async () => {
+      await drain(sql)
+      const [{ rows }] = await sql<{ rows: number }[]>`
+        SELECT COUNT(*)::int AS rows FROM subscriber_issue_content
+      `
+      return rows
+    }
+    const remove = async (slug: string) => {
+      const post = await bySlug(sql, slug)
+      await blog.delete(post.id, post.version, maya)
+    }
+
+    await t.step(`a file post comes back settled, also after a second deletion`, async () => {
+      await load(`again`)
+      expect(await queued()).toBe(1)
+      for (let deletion = 0; deletion < 2; deletion++) {
+        await remove(`again`)
+        expect(await load(`again`)).toBe(1)
+        expect(await queued()).toBe(1)
+        const post = await bySlug(sql, `again`)
+        expect(post).toMatchObject({ status: `published`, newsletterList: null })
+        expect(post.newsletterSentAt).not.toBeNull()
+        expect(await load(`again`)).toBe(0)
+      }
+    })
+
+    await t.step(`a renamed post's file, at the old slug, sends nothing`, async () => {
+      await load(`old-address`)
+      const before = await queued()
+      const post = await bySlug(sql, `old-address`)
+      await blog.changeUrl(post.id, post.version, `new-address`, maya)
+      await remove(`new-address`)
+      await load(`old-address`)
+      expect(await queued()).toBe(before)
+    })
+
+    await t.step(`a post whose language was changed sends nothing`, async () => {
+      await load(`translated`)
+      const before = await queued()
+      const post = await bySlug(sql, `translated`)
+      await blog.update(
+        post.id,
+        post.version,
+        fields(`translated`, { language: `de` }),
+        false,
+        maya,
+      )
+      await remove(`translated`)
+      await load(`translated`)
+      expect(await queued()).toBe(before)
+    })
+
+    await t.step(`a post deleted before it was mailed is still mailed, once`, async () => {
+      const before = await queued()
+      await load(`unsent`)
+      await remove(`unsent`)
+      await load(`unsent`)
+      expect(await queued()).toBe(before + 1)
+    })
+
+    await t.step(`a refused deletion records nothing`, async () => {
+      await load(`refused`)
+      await queued()
+      const post = await bySlug(sql, `refused`)
+      await expect(blog.delete(post.id, post.version - 1, maya)).rejects.toThrow(BlogError)
+      expect(await sql`SELECT slug FROM blog_mailed_slugs WHERE slug = 'refused'`).toHaveLength(0)
+    })
+
+    await t.step(`an operator's own mailed post, later kept as a file, sends nothing`, async () => {
+      const post = await blog.create(uuidV7(), fields(`by-hand`), maya)
+      await blog.publish(post.id, post.version, null, `news`, maya)
+      const before = await queued()
+      await remove(`by-hand`)
+      await load(`by-hand`)
+      expect(await queued()).toBe(before)
+    })
+
+    await t.step(`an operator's new post at a recorded slug is mailed`, async () => {
+      const before = await queued()
+      const post = await blog.create(uuidV7(), fields(`new-address`), maya)
+      await blog.publish(post.id, post.version, null, `news`, maya)
+      expect(await queued()).toBe(before + 1)
+    })
+  })
+})
