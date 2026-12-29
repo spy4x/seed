@@ -51,6 +51,10 @@ export default {
   "BlogComment.loadFailed":
     "Impossible de charger l’article. Vérifiez votre connexion et réessayez.",
   "BlogComment.retry": "Réessayer",
+  "BlogComment.limited": "Trop de requêtes. Patientez un instant et réessayez.",
+  "BlogComment.blog": "Aller au blog",
+  "BlogComment.copyDraft":
+    "Copiez votre commentaire avant de quitter cette page. Ajoutez ensuite un moyen de connexion à votre compte.",
   "BlogComment.gone": "Cet article n’est plus disponible.",
   "BlogComment.field": "Votre commentaire",
   "BlogComment.hint": "Une personne lit chaque commentaire avant qu’il apparaisse.",

@@ -34,8 +34,8 @@ export function createBlogCommentStore(
   fetcher: (url: string, init?: RequestInit) => Promise<Response> = globalThis.fetch,
 ) {
   /** `gone` is a post that is not live; `failed` a read that got no answer to trust. */
-  const status = signal<`loading` | `ready` | `gone` | `failed`>(`loading`)
-  /** A read is on its way; a retry leaves `status` at `failed` until it answers. */
+  const status = signal<`loading` | `ready` | `gone` | `limited` | `failed`>(`loading`)
+  /** A retry keeps the previous failure visible until it answers. */
   const reading = signal(false)
   const post = signal<CommentedPost | null>(null)
   const draft = signal(``)
@@ -63,7 +63,11 @@ export function createBlogCommentStore(
         post.value = { slug: answer.post.slug, title: answer.post.title }
         status.value = `ready`
       } else {
-        status.value = response.status === 404 ? `gone` : `failed`
+        status.value = response.status === 404
+          ? `gone`
+          : response.status === 429
+          ? `limited`
+          : `failed`
       }
     } catch {
       status.value = `failed`

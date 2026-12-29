@@ -48,6 +48,10 @@ export default {
   "BlogComment.loadFailed":
     "Não foi possível carregar o post. Confira sua conexão e tente de novo.",
   "BlogComment.retry": "Tentar de novo",
+  "BlogComment.limited": "Muitas solicitações. Aguarde um momento e tente novamente.",
+  "BlogComment.blog": "Ir para o blog",
+  "BlogComment.copyDraft":
+    "Copie seu comentário antes de sair desta página. Depois, adicione uma forma de entrar na sua conta.",
   "BlogComment.gone": "Este post não está mais aqui.",
   "BlogComment.field": "Seu comentário",
   "BlogComment.hint": "Uma pessoa lê cada comentário antes de ele aparecer.",
