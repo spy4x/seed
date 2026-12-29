@@ -37,7 +37,7 @@ Right after you create the repository, in its first pull request:
 
 ```sh
 git fetch https://github.com/spy4x/seed +main:refs/seed/main &&
-  TREE=$(git rev-parse "$(git rev-list --max-parents=0 HEAD)^{tree}") && # your first commit's files
+  TREE=$(git rev-parse "$(git rev-list --max-parents=0 HEAD)^{tree}") &&
   mkdir -p .seed &&
   git log --format='%H %T' refs/seed/main \
   | awk -v t="$TREE" '$2 == t { print $1; exit }' > .seed/commit
