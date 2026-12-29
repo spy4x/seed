@@ -9,6 +9,7 @@ import {
   FREE_PLAN_ID,
   freePlanAllowsNothing,
   isGroupPlan,
+  type LimitKey,
   type Plan,
   PLANS,
   priceOf,
@@ -264,6 +265,34 @@ export function noteCapRefusalOf(
     code: "PLAN_LIMIT_REACHED",
     entitlement: "maxNotes",
     limit,
+    canUpgrade: billing.canManage,
+  }
+}
+
+/**
+ * The first of `limits` that leaves the group no room for one more record, as the refusal the
+ * server would send, or `null` while each has room. A cap of 0 needs no count; a cap whose count
+ * {@link GroupBilling} does not carry refuses nothing here, as the server still does. `plans` is
+ * the catalog, {@link PLANS} unless a test passes its own.
+ */
+export function roomRefusalOf(
+  billing: Pick<GroupBilling, "enabled" | "planId" | "canManage" | "notesUsed" | "membersUsed">,
+  limits: readonly LimitKey[],
+  plans: readonly Plan[] = PLANS,
+): PlanRefusal | null {
+  const caps = entitlementsOf(billing.planId, billing.enabled, plans).limits
+  const used: Partial<Record<LimitKey, number | null>> = {
+    maxNotes: billing.notesUsed,
+    maxMembers: billing.membersUsed,
+  }
+  const entitlement = limits.find((key) => {
+    const cap = caps[key]
+    return cap !== null && (cap === 0 || (used[key] ?? 0) >= cap)
+  })
+  return entitlement === undefined ? null : {
+    code: "PLAN_LIMIT_REACHED",
+    entitlement,
+    limit: caps[entitlement],
     canUpgrade: billing.canManage,
   }
 }

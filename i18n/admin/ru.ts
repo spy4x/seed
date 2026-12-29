@@ -2463,6 +2463,8 @@ export default {
   "AdminImports.chip": "{status} {count}",
   "AdminImports.reading": "Чтение",
   "AdminImports.ready": "Готов",
+  "AdminImports.refused": "Ещё не импортировано",
+  "AdminImports.refusedLimit": "Лимит тарифа: <reason>{reason}</reason>",
   "AdminImports.failed": "Ошибка",
   "AdminImports.needsInput": "Ждёт ответа",
   "AdminImports.inputReason": "Ожидает: <reason>{reason}</reason>",

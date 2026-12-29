@@ -2399,6 +2399,8 @@ export default {
   "AdminImports.chip": "{status} {count}",
   "AdminImports.reading": "Lendo",
   "AdminImports.ready": "Pronta",
+  "AdminImports.refused": "Ainda não importado",
+  "AdminImports.refusedLimit": "Limite do plano: <reason>{reason}</reason>",
   "AdminImports.failed": "Com falha",
   "AdminImports.needsInput": "Aguarda resposta",
   "AdminImports.inputReason": "Aguardando: <reason>{reason}</reason>",

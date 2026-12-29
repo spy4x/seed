@@ -418,6 +418,7 @@ export default {
   "Import.recent": "Suas importações recentes",
   "Import.statusReading": "Lendo",
   "Import.statusReady": "Colunas a associar",
+  "Import.statusRefused": "Ainda não importado",
   "Import.statusFailed": "Falhou",
   "Import.statusNeedsInput": "Precisa da sua resposta",
   "Import.statusCommitting": "Importando",
@@ -494,6 +495,10 @@ export default {
   "Import.undone": "Importação desfeita",
   "Import.gone": "Esta importação não existe mais",
   "Import.goneText": "Um arquivo que nunca foi importado é removido depois de um dia.",
+  "Import.keptUntil": "Seu arquivo e suas escolhas ficam guardados até {time}.",
+  "WaitingImport.title": "Sua importação está esperando",
+  "WaitingImport.text": "{file} está pronto para importar.",
+  "WaitingImport.open": "Continuar a importação",
   "Import.viewer":
     "Você é leitor em {group}. Peça a um administrador ou ao dono o papel de editor.",
   "Import.offline": "Você está offline. É preciso conexão para importar um arquivo.",
@@ -1130,6 +1135,15 @@ export default {
       "O plano dele permite até {count} de notas. As notas existentes continuam disponíveis para ler e editar.",
     "other":
       "O plano dele permite até {count} notas. As notas existentes continuam disponíveis para ler e editar.",
+  },
+  "PlanRefusalNotice.tooManyNotesTitle":
+    "Este arquivo tem mais notas do que cabem no plano de {group}",
+  "PlanRefusalNotice.tooManyNotesTitleUnnamed":
+    "Este arquivo tem mais notas do que cabem no plano deste grupo",
+  "PlanRefusalNotice.tooManyNotesText": {
+    "one": "O plano permite até {count} nota. Nada foi importado.",
+    "many": "O plano permite até {count} de notas. Nada foi importado.",
+    "other": "O plano permite até {count} notas. Nada foi importado.",
   },
   "PlanRefusalNotice.membersText": {
     "one": "O plano dele permite até {count} membro.",

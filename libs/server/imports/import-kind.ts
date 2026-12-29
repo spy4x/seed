@@ -13,6 +13,7 @@ import {
   type ImportField,
   type ImportInputRequest,
   type ImportMapping,
+  type ImportPlanLimits,
 } from "@domain/imports"
 import type { Result } from "@spy4x/platform/universal/result"
 
@@ -169,6 +170,11 @@ export interface ImportKind<V = unknown> {
   accept: readonly string[]
   /** The largest file it takes, at most {@link IMPORT_FILE_MAX_BYTES}. */
   maxBytes: number
+  /**
+   * The plan limits its records count against; none for a kind no plan limits. `commit` still
+   * asserts each one itself, against `allowances`.
+   */
+  planLimits?: ImportPlanLimits
   /** The fields a row can map to. A required one must be mapped before a check or a save. */
   fields: readonly ImportField[]
   /** Whether a member with `role` may create these records in the group. */

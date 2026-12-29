@@ -361,6 +361,7 @@ export default {
   "Import.recent": "最近のインポート",
   "Import.statusReading": "読み込み中",
   "Import.statusReady": "列の対応付け待ち",
+  "Import.statusRefused": "未インポート",
   "Import.statusFailed": "失敗",
   "Import.statusNeedsInput": "入力待ち",
   "Import.statusCommitting": "インポート中",
@@ -427,6 +428,10 @@ export default {
   "Import.undone": "インポートを取り消しました",
   "Import.gone": "このインポートはもうありません",
   "Import.goneText": "インポートされなかったファイルは 1 日後に削除されます。",
+  "Import.keptUntil": "ファイルと選択内容は {time} まで保存されます。",
+  "WaitingImport.title": "インポートが完了していません",
+  "WaitingImport.text": "{file} をインポートできます。",
+  "WaitingImport.open": "インポートを続ける",
   "Import.viewer":
     "{group} でのあなたの役割は閲覧者です。管理者かオーナーに編集者の役割を頼んでください。",
   "Import.offline": "オフラインです。ファイルをインポートするには接続が必要です。",
@@ -985,6 +990,13 @@ export default {
   "PlanRefusalNotice.notesText": {
     "other":
       "このプランで保存できるメモは{count}件までです。既存のメモはこれまでどおり閲覧・編集できます。",
+  },
+  "PlanRefusalNotice.tooManyNotesTitle":
+    "このファイルのメモは、{group}のプランの空きを超えています",
+  "PlanRefusalNotice.tooManyNotesTitleUnnamed":
+    "このファイルのメモは、このグループのプランの空きを超えています",
+  "PlanRefusalNotice.tooManyNotesText": {
+    "other": "このプランで保存できるメモは{count}件までです。何もインポートされていません。",
   },
   "PlanRefusalNotice.membersText": {
     "other": "このプランのメンバーは{count}人までです。",

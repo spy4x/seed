@@ -56,6 +56,7 @@ export const NOTE_IMPORT_KIND: ImportKindLimits = {
   accept: [`.csv`, `.txt`],
   maxBytes: 2 * 1024 * 1024,
   maxRows: 5_000,
+  planLimits: { maxNotes: `upload` },
 }
 
 /** The most notes one move takes: a request for more is refused, not cut short. */

@@ -1809,6 +1809,7 @@ CREATE TABLE imports (
     keep JSONB,
     input_reason VARCHAR(64),
     input_payload JSONB,
+    refusal JSONB,
     CONSTRAINT imports_status_check CHECK (status BETWEEN 1 AND 7),
     CONSTRAINT imports_file_size_check CHECK (file_size >= 0),
     CONSTRAINT imports_failure_check CHECK ((failure IS NULL) = (failed_at IS NULL)),

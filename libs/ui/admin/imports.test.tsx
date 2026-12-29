@@ -86,6 +86,7 @@ const saved: AdminImportRow = {
   skippedCount: null,
   failure: null,
   inputReason: null,
+  refusedLimit: null,
   createdAt: "2026-11-15T10:00:00.000Z",
   readAt: "2026-11-15T10:00:02.000Z",
   failedAt: null,
@@ -213,6 +214,21 @@ describe("the admin imports list", () => {
     expect(row.querySelector(`[data-e2e="admin-import-input"] bdi`)?.textContent)
       .toBe("pick-account")
     expect(find(`[data-e2e="admin-imports-chip-needs-input"]`)).toBeTruthy()
+  })
+
+  it("shows an import its plan refused as not imported yet, with the limit that refused it", async () => {
+    const refused: AdminImportRow = {
+      ...saved,
+      status: ImportStatus.READY,
+      savedCount: null,
+      refusedLimit: `maxNotes`,
+    }
+    await mount(page({ list: { ...LIST, imports: [refused] } }).node)
+    const row = find(`[data-e2e="admin-import-${refused.id}"]`).closest("tr")!
+    expect(row.querySelector(`[data-e2e="admin-import-status"]`)?.textContent)
+      .toBe("Not imported yet")
+    expect(row.querySelector(`[data-e2e="admin-import-refused"] bdi`)?.textContent)
+      .toBe("maxNotes")
   })
 
   it("offers every import again when a status has none", async () => {

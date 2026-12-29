@@ -12,6 +12,7 @@ import {
 } from "@domain/imports"
 import type { ImportKind } from "@server/imports/import-kind.ts"
 import { importCommitJob, type ImportJobSetup, importReadJob } from "@server/imports/import-jobs.ts"
+import type { ImportPlanSetup } from "@server/imports/import-plan.ts"
 import { PostgresImportRepository } from "@server/imports/postgres-import-repository.ts"
 import { noteImportKind } from "@server/notes/note-import.ts"
 import {
@@ -21,6 +22,7 @@ import {
   createImportCreateHandler,
   createImportGetHandler,
   createImportListHandler,
+  createImportMayCreateHandler,
   createImportOptionsHandler,
   createImportUndoHandler,
   type ImportHandlerDependencies,
@@ -33,17 +35,22 @@ export const KINDS = [noteImportKind]
 export const NO_BILLING: ImportJobSetup = { kinds: KINDS, billingEnabled: false, graceDays: 0 }
 
 /** The handlers the API registers, on this database. */
-export function handlers(sql: postgres.Sql, kinds: readonly ImportKind[] = KINDS) {
+export function handlers(
+  sql: postgres.Sql,
+  kinds: readonly ImportKind[] = KINDS,
+  plan: ImportPlanSetup = NO_BILLING,
+) {
   const dependencies: ImportHandlerDependencies = {
     roleOf: async (groupId, userId) =>
       (await sql<{ role: GroupRole }[]>`
         SELECT role FROM group_members WHERE group_id = ${groupId} AND user_id = ${userId}
       `)[0]?.role ?? null,
-    imports: new PostgresImportRepository(sql, kinds),
+    imports: new PostgresImportRepository(sql, kinds, plan),
     kinds,
     readLimit: importReadLimit(),
   }
   return {
+    mayCreate: createImportMayCreateHandler(dependencies),
     create: createImportCreateHandler(dependencies),
     get: createImportGetHandler(dependencies),
     list: createImportListHandler(dependencies),

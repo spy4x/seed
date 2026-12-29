@@ -37,7 +37,13 @@ function summary(overrides: Partial<ImportSummary> = {}): ImportSummary {
       { key: `title`, label: `Title`, required: true },
       { key: `body`, label: `Body` },
     ],
-    preview: { columns: [`Title`, `Body`], sample: [[`A`, `a`]], mapping: { title: 0 } },
+    preview: {
+      columns: [`Title`, `Body`],
+      sample: [[`A`, `a`]],
+      mapping: { title: 0 },
+      choices: {},
+      keep: [],
+    },
     rowCount: 1,
     savedCount: null,
     errorCount: null,
@@ -45,6 +51,8 @@ function summary(overrides: Partial<ImportSummary> = {}): ImportSummary {
     options: null,
     input: null,
     failure: null,
+    refusal: null,
+    keptUntil: null,
     createdAt: new Date(),
     readAt: new Date(),
     failedAt: null,
@@ -153,6 +161,55 @@ describe(`the imports store`, () => {
     expect(of(`check`).map((c) => c.args[2])).toEqual([{ title: 0 }])
     expect(store.check.value).toEqual(CHECK)
     expect(store.groupId.value).toBe(GROUP)
+  })
+
+  it(`opens an import on the choices and kept rows its last save asked for`, async () => {
+    const { transport, of } = fake({
+      get: [ok(summary({
+        preview: { ...summary().preview!, choices: { 2: { tag: `home` } }, keep: [3] },
+      }))],
+    })
+    const store = createImportsStore(transport, manualTimer().timer)
+    await store.open(GROUP, ID)
+    expect(store.choices.value).toEqual({ 2: { tag: `home` } })
+    expect(store.keep.value).toEqual([3])
+    await store.commit()
+    expect(of(`commit`)[0].args[4]).toEqual({ choices: { 2: { tag: `home` } }, keep: [3] })
+  })
+
+  it(`keeps what the person chose when the open import is read again`, async () => {
+    const { transport } = fake()
+    const store = createImportsStore(transport, manualTimer().timer)
+    await store.open(GROUP, ID)
+    store.choose(1, `tag`, `home`)
+    store.setKeep(3, true)
+    await store.refresh()
+    expect(store.choices.value).toEqual({ 1: { tag: `home` } })
+    expect(store.keep.value).toEqual([3])
+  })
+
+  it(`keeps an upload's plan refusal apart from its error, until the next upload`, async () => {
+    const plan = {
+      code: `PLAN_LIMIT_REACHED`,
+      entitlement: `maxNotes`,
+      limit: 10,
+      canUpgrade: true,
+    }
+    const { transport } = fake({
+      upload: [{
+        ok: false,
+        status: 402,
+        error: `Full`,
+        refusal: { message: `Full`, details: plan },
+      }],
+    })
+    const store = createImportsStore(transport, manualTimer().timer)
+    const file = new File([`a`], `notes.csv`)
+    expect(await store.upload(GROUP, `notes`, file)).toBeNull()
+    expect(store.uploadRefusal.value).toEqual(plan)
+    expect(store.uploadError.value).toBeNull()
+    await store.upload(GROUP, `notes`, file)
+    expect(store.uploadRefusal.value).toBeNull()
   })
 
   it(`checks once, ${IMPORT_CHECK_DELAY_MS} ms after the last of several column changes`, async () => {

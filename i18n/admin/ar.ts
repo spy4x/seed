@@ -2548,6 +2548,8 @@ export default {
   "AdminImports.chip": "{status} {count}",
   "AdminImports.reading": "قيد القراءة",
   "AdminImports.ready": "جاهزة",
+  "AdminImports.refused": "لم يُستورد بعد",
+  "AdminImports.refusedLimit": "حدّ الخطة: <reason>{reason}</reason>",
   "AdminImports.failed": "فشلت",
   "AdminImports.needsInput": "بانتظار إدخال",
   "AdminImports.inputReason": "بانتظار: <reason>{reason}</reason>",

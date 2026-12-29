@@ -1,16 +1,15 @@
 import type postgres from "postgres"
-import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
-import { entitlementsOf, groupPlanId, type LimitKey, type Plan, UNLIMITED } from "@domain/billing"
+import { PlanError } from "@domain/billing"
 import {
   IMPORT_EVENTS,
   IMPORT_SAMPLE_ROWS,
+  IMPORT_STALE_MS,
   type ImportChoices,
   ImportError,
   type ImportMapping,
   ImportStatus,
 } from "@domain/imports"
 import type { JobHandler } from "@server/jobs/jobs.ts"
-import { PostgresBillingRepository } from "../billing/postgres-billing-repository.ts"
 import {
   assertMapping,
   checkInputRequest,
@@ -22,6 +21,7 @@ import {
   reviewValues,
   valuesToSave,
 } from "./import-kind.ts"
+import { type ImportPlanSetup, planCapsOf, storedRefusalOf } from "./import-plan.ts"
 import {
   announceImport,
   assertMayAct,
@@ -29,18 +29,12 @@ import {
   refusalText,
 } from "./postgres-import-repository.ts"
 
-/** How long an import may wait unsaved before the nightly cleanup deletes it with its file. */
-export const IMPORT_STALE_MS = ONE_DAY_IN_MILLISECONDS
-
 /** The longest failure text kept, as `imports.failure` holds it. */
 const FAILURE_MAX = 500
 
 /** What the commit job needs to read the group's caps; billing off when `provider` is false. */
-export interface ImportJobSetup {
+export interface ImportJobSetup extends ImportPlanSetup {
   kinds: readonly ImportKind[]
-  billingEnabled: boolean
-  graceDays: number
-  plans?: readonly Plan[]
 }
 
 /**
@@ -107,16 +101,16 @@ export function importReadJob(sql: postgres.Sql, kinds: readonly ImportKind[]): 
  * transaction, then drops the file and its preview rows (`sample`). Rows with errors are left out and counted. A kind with a
  * `review` is asked again here, in this transaction, and the rows it skips are left out and
  * counted too, unless the review marks the skip overridable and the person kept the row; each value
- * goes to `commit` with its suggestions overlaid with the person's choices. A refusal (the
- * uploader lost the role, the plan is full, the file no longer reads) saves nothing and marks the
- * import `FAILED` with why; any other fault rolls back and the job is tried again. A rerun on a
- * saved import finds it `COMMITTED` and stops, so no row is written twice.
+ * goes to `commit` with its suggestions overlaid with the person's choices. A plan with no room
+ * for the rows saves nothing and makes the import `READY` again, with its file, its choices and the
+ * refusal. Any other refusal (the uploader lost the role, the file no longer reads) saves nothing
+ * and marks the import `FAILED` with why; any other fault rolls back and the job is tried again. A
+ * rerun on a saved import finds it `COMMITTED` and stops, so no row is written twice.
  */
 export function importCommitJob(sql: postgres.Sql, setup: ImportJobSetup): JobHandler {
-  const billing = new PostgresBillingRepository(sql)
   return async (event) => {
     const id = event.aggregateId
-    let refused = null as { text: string; groupId: string; userId: number } | null
+    let refused = null as { why: string | PlanError; groupId: string; userId: number } | null
     await sql.begin(async (tx) => {
       const row = await lockImport(tx, id)
       if (!row || row.status !== ImportStatus.COMMITTING) return
@@ -167,7 +161,7 @@ export function importCommitJob(sql: postgres.Sql, setup: ImportJobSetup): JobHa
           options,
           choices,
           changeSequence: sequence,
-          allowances: await allowancesOf(billing, row.groupId, setup),
+          allowances: await planCapsOf(tx, row.groupId, setup),
         })
         if (ids.length > 0) {
           await tx`
@@ -183,9 +177,9 @@ export function importCommitJob(sql: postgres.Sql, setup: ImportJobSetup): JobHa
           WHERE id = ${id}
         `
       } catch (error) {
-        const text = refusalText(error, kind?.label ?? row.kind)
-        if (text === null) throw error
-        refused = { text, groupId: row.groupId, userId: row.userId }
+        const why = error instanceof PlanError ? error : refusalText(error)
+        if (why === null) throw error
+        refused = { why, groupId: row.groupId, userId: row.userId }
         // Rolls back every row the kind wrote; the failure is stored below, on its own.
         throw new Refused()
       }
@@ -193,11 +187,20 @@ export function importCommitJob(sql: postgres.Sql, setup: ImportJobSetup): JobHa
       if (!(error instanceof Refused)) throw error
     })
     if (!refused) return
-    const { text, groupId, userId } = refused
+    const { why, groupId, userId } = refused
     await sql.begin(async (tx) => {
       const row = await lockImport(tx, id)
       if (row?.status !== ImportStatus.COMMITTING) return
-      await fail(tx, id, text)
+      if (why instanceof PlanError) {
+        await tx`
+          UPDATE imports SET status = ${ImportStatus.READY},
+            refusal = ${tx.json({ ...await storedRefusalOf(tx, groupId, why) })}
+          WHERE id = ${id}
+        `
+        await announceImport(tx, groupId, userId, IMPORT_EVENTS.refused)
+        return
+      }
+      await fail(tx, id, why)
       await announceImport(tx, groupId, userId, IMPORT_EVENTS.failed)
     })
   }
@@ -278,15 +281,4 @@ async function fail(tx: postgres.TransactionSql, id: string, text: string): Prom
       failure = ${Array.from(text).slice(0, FAILURE_MAX).join(``)}, failed_at = CURRENT_TIMESTAMP
     WHERE id = ${id}
   `
-}
-
-/** The group plan's caps, as the API's gate reads them: none while billing is off. */
-async function allowancesOf(
-  billing: PostgresBillingRepository,
-  groupId: string,
-  setup: ImportJobSetup,
-): Promise<Readonly<Record<LimitKey, number | null>>> {
-  if (!setup.billingEnabled) return UNLIMITED.limits
-  const plan = await groupPlanId(billing, groupId, new Date(), setup.graceDays, setup.plans)
-  return entitlementsOf(plan, true, setup.plans).limits
 }

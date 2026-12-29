@@ -26,6 +26,7 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
 import { ReferralLink } from "@ui/billing/referral-link.tsx"
 import { referralLink } from "../state/referral.ts"
+import { WaitingImport } from "./waiting-import.tsx"
 
 /** The query the checkout's success address carries, so the tab knows the owner just paid. */
 export const CHECKOUT_DONE = "checkout=done"
@@ -188,6 +189,7 @@ export function GroupBillingView(
   const buying = billingStore.buying.value
   return (
     <Stack gap="lg">
+      {billing?.enabled && <WaitingImport key={groupId} groupId={groupId} />}
       <GroupBillingPanel
         groupId={groupId}
         groupName={groupName}
