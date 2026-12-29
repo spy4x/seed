@@ -1,4 +1,3 @@
-// deno-lint-ignore-file ui-text/no-literal
 /** The banner of a read-only support view, driven in a browser DOM (happy-dom). */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
