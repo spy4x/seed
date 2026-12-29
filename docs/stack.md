@@ -501,8 +501,14 @@ names `ERRORS_DOMAIN`. Apply the DSNs with `deno task compose up -d`. On a serve
 the deployed checkout, then copy the two lines into `infra/envs/.env.prod`: the next
 `deno task deploy` replaces the server's env file with it.
 
-Not bundled: email (GlitchTip sends no alert mail until you set its `EMAIL_URL`), and GlitchTip's
-database is not in the backup, which covers the app's database only.
+GlitchTip sends no alert mail until you turn it on. Set `EMAIL_URL` to your mail server:
+`smtp+tls://` for STARTTLS (usually port 587), `smtp+ssl://` for TLS (usually 465) or `smtp://`
+for no encryption, followed by `<user>:<password>@<host>:<port>`, with special characters in the
+user and password percent-encoded. The sender is `SMTP_FROM`. Apply it as you would the DSNs
+above, then add an alert with an email recipient in the settings of each GlitchTip project:
+`errors:setup` creates none.
+
+GlitchTip's database is not in the backup, which covers the app's database only.
 
 **Source maps.** A browser error shows source file names and lines, not the minified bundle's,
 once the deploy uploads the SPA's source maps. How it works:
