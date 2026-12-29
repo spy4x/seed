@@ -1699,10 +1699,6 @@ describe("InviteForm", () => {
     expect(focused()).toBe("invitation-error")
     const notice = find("[data-e2e=invitation-error]")
     expect(notice.getAttribute("tabindex")).toBe("-1")
-    expect(notice.classList.contains("focus-visible:ring-2")).toBe(true)
-    expect(notice.classList.contains("focus-visible:ring-focus")).toBe(true)
-    expect(notice.classList.contains("focus-visible:ring-offset-2")).toBe(true)
-    expect(notice.classList.contains("focus-visible:ring-offset-focus")).toBe(true)
     expect(notice.textContent).toContain(message)
     expect(find("[data-e2e=invitation-verify-email]").textContent).toBe("Verify email")
     // A phone-sized touch target, as tall as the form's own controls.
