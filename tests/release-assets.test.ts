@@ -294,3 +294,15 @@ Deno.test(`the images are published without a GitHub token`, async () => {
   expect(await Deno.readTextFile(PIPELINE), `${PIPELINE}: ${PATH} makes the GitHub release`)
     .not.toMatch(/github_release_token|GH_TOKEN/)
 })
+
+Deno.test(`the release pipeline fails when any image is not published`, async () => {
+  const { steps } = parse(await Deno.readTextFile(PIPELINE)) as { steps: Record<string, object> }
+  const pushes = Object.entries(steps).filter(([name]) => name.startsWith(`publish-`))
+  expect(pushes).toHaveLength(10)
+  for (const [name, step] of pushes) {
+    const fix =
+      `${PIPELINE}: never skip ${name} or ignore its failure, the GitHub release trusts it`
+    expect(step, fix).not.toHaveProperty(`when`)
+    expect(step, fix).not.toHaveProperty(`failure`)
+  }
+})
