@@ -508,7 +508,7 @@ user and password percent-encoded. The sender is `SMTP_FROM`. Apply it as you wo
 above, then add an alert with an email recipient in the settings of each GlitchTip project:
 `errors:setup` creates none.
 
-Not bundled: GlitchTip's database is not in the backup, which covers the app's database only.
+GlitchTip's database is not in the backup, which covers the app's database only.
 
 **Source maps.** A browser error shows source file names and lines, not the minified bundle's,
 once the deploy uploads the SPA's source maps. How it works:
