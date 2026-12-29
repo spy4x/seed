@@ -155,10 +155,11 @@ const listing = (posts: PublicBlogPostSummary[]): Answers => ({
 /** The website's blog routes behind its middleware, the home page beside them for the header. */
 async function blogSite(
   answers: Answers,
-  { newsletter = true, demoOrigin, guestMode }: {
+  { newsletter = true, demoOrigin, guestMode, inviteOnly }: {
     newsletter?: boolean
     demoOrigin?: string
     guestMode?: boolean
+    inviteOnly?: boolean
   } = {},
 ) {
   const api = fakeApi({
@@ -166,7 +167,9 @@ async function blogSite(
     ...answers,
   })
   const handler = new App<State>()
-    .use(pageMiddleware({ ...config, demoOrigin, guestMode }, api.fetch, () => newsletter))
+    .use(
+      pageMiddleware({ ...config, demoOrigin, guestMode, inviteOnly }, api.fetch, () => newsletter),
+    )
     .use(await blogLinkMiddleware(config, api.fetch))
     .appWrapper(view(AppWrapper))
     .layout("*", view(Layout))
@@ -990,6 +993,18 @@ describe("a blog post", () => {
     const { get } = await blogSite(answers(FULL), { newsletter: false, guestMode: false })
     const { body } = await get("/blog/cron-jobs")
     expect(body).toContain("Create an account")
+    expect(body).not.toContain("/try")
+  })
+
+  it("ends with sign-in while sign-up is by invitation", async () => {
+    const { get } = await blogSite(answers(FULL), {
+      newsletter: false,
+      guestMode: true,
+      inviteOnly: true,
+    })
+    const { body } = await get("/blog/cron-jobs")
+    expect(body).toContain(`data-umami-event="sign-in" data-umami-event-from=`)
+    expect(body).not.toContain("/sign-up")
     expect(body).not.toContain("/try")
   })
 

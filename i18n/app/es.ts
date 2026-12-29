@@ -1318,6 +1318,17 @@ export default {
     "Se eliminarán sus {notes} y {groups}, y se iniciará sesión en <email>{email}</email>. No se puede deshacer.",
   "GuestScreens.confirmAccount":
     "Se eliminarán sus {notes} y {groups}, y se iniciará sesión en esa cuenta. No se puede deshacer.",
+  "GuestScreens.sendTitle": "¿Enviar primero tus últimos cambios?",
+  "GuestScreens.sendText":
+    "Algunos cambios están guardados solo en este dispositivo. Los enviaremos a tu cuenta de invitado y después cambiaremos de cuenta y moveremos tus grupos.",
+  "GuestScreens.sendAndSwitch": "Enviar y cambiar",
+  "GuestScreens.moveConflict":
+    "Algunos de tus cambios entran en conflicto con otros más recientes, así que no se ha movido nada. Elige en tus notas o etiquetas qué versión conservar y vuelve a intentarlo.",
+  "GuestScreens.moveBlocked":
+    "No pudimos confirmar que se enviaran tus últimos cambios, así que no se ha movido nada. Revisa tu conexión y vuelve a intentarlo. Si sigue pasando, recarga la página.",
+  "GuestScreens.deleteUnsent": "También perderás los cambios que aún no se han enviado.",
+  "GuestScreens.deleteUnchecked":
+    "No pudimos comprobar si quedan cambios sin enviar. Si los hay, los perderás.",
   "GuestScreens.signOutTitle": "¿Cerrar sesión en una cuenta de invitado?",
   "GuestScreens.signOutAnyway": "Cerrar sesión igualmente",
   "GuestScreens.signOutText":
