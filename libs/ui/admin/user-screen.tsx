@@ -45,6 +45,7 @@ export type AdminAction =
   | "end-session"
   | "change-role"
   | "password-reset"
+  | "reset-totp"
   | "delete-guest"
   | "unlink-telegram"
   | "remove-picture"
@@ -195,9 +196,9 @@ export interface AdminUserScreenProps {
  * One person in the admin app: a header card with their avatar, name, badges and the one
  * "More actions" menu, then tabs for their account, how they sign in, their sessions, their groups
  * and their activity, plus any tab a module adds. The menu blocks, unblocks, ends every session,
- * sends a password-reset email and, for an administrator, changes the role; the Sessions tab
- * ends one session or all. Each is confirmed in a dialog. No password is asked: the audit trail
- * records who acted.
+ * sends a password-reset email, turns off two-factor when it is on and, for an administrator,
+ * changes the role; the Sessions tab ends one session or all. Each is confirmed in a dialog. No
+ * password is asked: the audit trail records who acted.
  */
 export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
   const { detail, error, operator, dialog, navigate } = props
@@ -253,6 +254,14 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
           )}
         </span>
       </DropdownItem>
+      {detail.twoFactorOn && (
+        <DropdownItem
+          dataE2E="admin-reset-totp-open"
+          onClick={() => props.onOpenDialog("reset-totp")}
+        >
+          {t.t(`AdminUser.resetTotp`)}
+        </DropdownItem>
+      )}
       {telegramOf(detail) && (
         <DropdownItem
           dataE2E="admin-unlink-telegram-open"

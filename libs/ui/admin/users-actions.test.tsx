@@ -448,6 +448,93 @@ describe("one person in the admin app, with the people actions", () => {
     expect(item.textContent).toContain("Needs a password sign-in with an email")
   })
 
+  const enrolled = { ...detail, twoFactorOn: true }
+
+  for (
+    const [target, screen, shown] of [
+      ["a lower role with two-factor on", { detail: enrolled }, true],
+      ["a lower role with two-factor off", {}, false],
+      [
+        "a blocked lower role with two-factor on",
+        { detail: { ...enrolled, user: { ...ada, blockedAt: "2026-10-10T10:00:00.000Z" } } },
+        true,
+      ],
+      [
+        "the operator's own role",
+        { detail: { ...enrolled, user: { ...ada, role: UserRole.OPERATOR } } },
+        false,
+      ],
+      [
+        "a higher role",
+        { detail: { ...enrolled, user: { ...ada, role: UserRole.ADMIN } } },
+        false,
+      ],
+      ["the operator themselves", { detail: { ...enrolled, user: { ...ada, id: 7 } } }, false],
+    ] as const
+  ) {
+    it(`${shown ? "offers" : "does not offer"} Turn off two-factor for ${target}`, async () => {
+      await mount(<AdminUserScreen {...userProps([], screen)} />)
+      expect(has("[data-e2e=admin-reset-totp-open]")).toBe(shown)
+    })
+  }
+
+  it("opens the Turn off two-factor dialog from the entry after the password reset", async () => {
+    const calls: unknown[][] = []
+    await mount(<AdminUserScreen {...userProps(calls, { detail: enrolled })} />)
+    const entries = [...document.querySelectorAll("[data-e2e$=-open]")]
+      .map((entry) => entry.getAttribute("data-e2e"))
+    expect(entries[entries.indexOf("admin-password-reset-open") + 1]).toBe("admin-reset-totp-open")
+
+    await click("[data-e2e=admin-reset-totp-open]")
+    expect(calls).toEqual([["open", "reset-totp"]])
+  })
+
+  it("says whose two-factor is turned off, by name and address, and sends the action once", async () => {
+    const calls: unknown[][] = []
+    const actionError = "This user has no confirmed authenticator"
+    await mount(
+      <AdminUserScreen
+        {...userProps(calls, { detail: enrolled, dialog: "reset-totp", actionError })}
+      />,
+    )
+
+    const dialog = find("[data-e2e=admin-action-dialog]")
+    expect(dialog.querySelector("h2")?.textContent).toBe("Turn off two-factor for Ada Lovelace?")
+    expect(dialog.textContent).toContain("They're signed out everywhere right away")
+    expect(dialog.textContent).toContain(actionError)
+    const person = dialog.querySelector("[data-e2e=admin-action-person]")
+    expect(person?.textContent).toBe("ada@example.com")
+
+    await click("[data-e2e=admin-action-submit]")
+    expect(calls).toEqual([["action", "reset-totp", undefined]])
+  })
+
+  it("repeats no address in the dialog for a person shown by their address", async () => {
+    await mount(
+      <AdminUserScreen
+        {...userProps([], { detail: { ...enrolled, user: nameless }, dialog: "reset-totp" })}
+      />,
+    )
+    expect(has("[data-e2e=admin-action-dialog]")).toBe(true)
+    expect(has("[data-e2e=admin-action-person]")).toBe(false)
+  })
+
+  it("neither sends again nor cancels while two-factor is being turned off", async () => {
+    const calls: unknown[][] = []
+    await mount(
+      <AdminUserScreen
+        {...userProps(calls, { detail: enrolled, dialog: "reset-totp", pending: true })}
+      />,
+    )
+    const submit = find("[data-e2e=admin-action-submit]")
+    expect(submit.getAttribute("aria-busy")).toBe("true")
+    expect(submit.textContent).toContain("Turning off…")
+
+    await click("[data-e2e=admin-action-submit]")
+    await click("[data-e2e=confirm-dialog-cancel]")
+    expect(calls).toEqual([])
+  })
+
   it("ends one session from its row, or all of them, from the Sessions tab", async () => {
     const calls: unknown[][] = []
     await mount(<AdminUserScreen {...userProps(calls, { tab: "sessions" })} />)
@@ -538,6 +625,9 @@ describe("the person's actions in en-XA", () => {
         <AdminUserScreen {...userProps([], { dialog: "end-session", dialogSessionId: 9 })} />
         <AdminUserScreen {...userProps([], { dialog: "block" })} />
         <AdminUserScreen {...userProps([], { dialog: "end-sessions" })} />
+        <AdminUserScreen
+          {...userProps([], { detail: { ...detail, twoFactorOn: true }, dialog: "reset-totp" })}
+        />
       </I18nContext.Provider>,
     )
     expect(
