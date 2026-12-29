@@ -173,6 +173,22 @@ Deno.test("time zone: a second report of the zone changes nothing", async () => 
   })
 })
 
+Deno.test("time zone: filling in a missing locale leaves a new UTC group in UTC", async () => {
+  await withSchema(async (sql) => {
+    const { userId, groupId } = await signUp(sql)
+    await recordFirstDevice(sql, userId, { ...BERLIN_DEVICE, locale: "xx-YY" })
+    expect(await zoneOf(sql, groupId)).toBe("Europe/Berlin")
+
+    const { group } = await new PostgresGroupRepository(sql).create(
+      { id: uuidV7(), name: "Ops", timeZone: "UTC" },
+      userId,
+    )
+    await recordFirstDevice(sql, userId, { timeZone: "Asia/Bangkok", locale: "th-TH" })
+
+    expect(await zoneOf(sql, group.id)).toBe("UTC")
+  })
+})
+
 Deno.test("time zone: a group made or imported in UTC after the first report keeps UTC on the next one", async () => {
   await withSchema(async (sql) => {
     const repository = new PostgresGroupRepository(sql)
