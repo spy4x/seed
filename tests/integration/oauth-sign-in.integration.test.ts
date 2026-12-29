@@ -53,6 +53,9 @@ import { EmailChangeOutcome, EmailVerifyOutcome } from "../../apps/api/services/
 import { sendEmailCode } from "../../libs/server/auth/email-verification.ts"
 import { notified, sessionsOfRows, subscribeNewest } from "./push-rows.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { fakeWorkspace } from "../../apps/worker/demo/fake-data.ts"
+import { seedDemo } from "../../apps/worker/demo/seed.ts"
+import { drainJobs, OPTIONS, workspaceOf } from "./demo.ts"
 
 /**
  * Sign-in with Google and GitHub and the question before a provider signs anyone up,
@@ -364,6 +367,29 @@ Deno.test("only a provider with credentials is listed and can be started", async
     const provider = new URL(started.headers.get("location")!)
     expect(provider.origin).toBe("https://accounts.google.com")
     expect(provider.searchParams.get("redirect_uri")).toBe(`${ORIGIN}/api/auth/google/callback`)
+  })
+})
+
+Deno.test("demo visitors get sample groups after provider sign-up", async (t) => {
+  await withSchema(async (sql) => {
+    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+    const app = buildApp(sql, {
+      google: { sub: "1001", email: "google-visitor@example.com", verified: true },
+      github: { sub: "1002", email: "github-visitor@example.com", verified: true },
+    })
+    const samples = fakeWorkspace(OPTIONS.dataSeed).map((group) => group.name)
+    for (const provider of ["google", "github"] as const) {
+      await t.step(provider, async () => {
+        const visitor = browser(app)
+        expect(target(await visitor.through(provider, provider))).toBe("/sign-up/confirm")
+        const confirmed = await visitor.post("/auth/sign-up/confirm")
+        expect(confirmed.status).toBe(201)
+        const { id } = await confirmed.json()
+        await drainJobs(sql)
+        const { groups } = await workspaceOf(sql, id)
+        expect(groups.map((group) => group.name)).toEqual(["Personal", ...samples])
+      })
+    }
   })
 })
 

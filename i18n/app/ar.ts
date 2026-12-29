@@ -1177,6 +1177,7 @@ export default {
   "OnboardingCard.noteText": "ملاحظة الترحيب كتبناها نحن. اكتب واحدة خاصة بك.",
   "OnboardingCard.noteAction": "كتابة ملاحظة",
   "OnboardingCard.inviteTitle": "ادعُ شخصًا إلى مجموعتك",
+  "OnboardingCard.inviteDemoTitle": "ادعُ شخصًا إلى مجموعتك. تضمّ مجموعتك التجريبية أعضاء بالفعل.",
   "OnboardingCard.inviteText": "سيرى الملاحظات نفسها مباشرة، بالدور الذي تمنحه إياه.",
   "OnboardingCard.inviteTextPlain": "سيرى تغييرات المجموعة مباشرة، بالدور الذي تمنحه إياه.",
   "OnboardingCard.inviteAction": "دعوة شخص",

@@ -816,6 +816,7 @@ export default {
   "OnboardingCard.noteText": "欢迎笔记是我们写的，来写一条你自己的吧。",
   "OnboardingCard.noteAction": "写笔记",
   "OnboardingCard.inviteTitle": "邀请他人加入你的群组",
+  "OnboardingCard.inviteDemoTitle": "邀请他人加入你的群组。你的示例群组里已经有成员了。",
   "OnboardingCard.inviteText": "对方会按你分配的角色，实时看到同样的笔记。",
   "OnboardingCard.inviteTextPlain": "对方会按你分配的角色，实时看到群组里的变化。",
   "OnboardingCard.inviteAction": "邀请他人",
