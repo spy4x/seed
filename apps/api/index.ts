@@ -447,9 +447,7 @@ mountFeatureRoutes(app, {
   commandBus,
   queryBus,
   cursorSecret: config.authCookieSecret,
-  expectedOrigin,
   notes: config.notes,
-  remindGuest: (userId, kind) => signIn.guests.remind(userId, kind),
 })
 mountTokenApi(app, {
   sql,
