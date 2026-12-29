@@ -2011,8 +2011,14 @@ export default {
   "AdminGroup.candidate": "{name}（{role}）",
   "AdminGroup.cancel": "キャンセル",
   "AdminGroupOverview.title": "概要ウィジェット",
-  "AdminGroupOverview.description":
-    "メンバーの概要ページに表示されるデフォルトのレイアウトです。メンバーはこれらを非表示にしたり並べ替えたりできますが、各自のレイアウトはここには表示されません。",
+  "AdminGroupOverview.description": "トークンを使った API 呼び出しは運用担当者だけが確認できます。",
+  "AdminGroupOverview.calls": "トークンを使った日別 API 呼び出し数（UTC）",
+  "AdminGroupOverview.callsLoading": "トークンを使った API 呼び出し数を読み込み中",
+  "AdminGroupOverview.callsError":
+    "トークンを使った API 呼び出し数を読み込めませんでした。接続を確認して再試行してください。",
+  "AdminGroupOverview.callsEmpty": "この期間にトークンを使った API 呼び出しはありません。",
+  "AdminGroupOverview.callsPeak": "ピークは{date} · {value}",
+  "AdminGroupOverview.callsLabel": "トークンを使った日別 API 呼び出し数（UTC） · {summary}",
   "AdminGroupOverview.gridLabel": "{group}の概要ウィジェット",
   "AdminGroupOverview.membersOnly":
     "グループ自身の数値を表示するウィジェットは、そのメンバーだけが見られます。",

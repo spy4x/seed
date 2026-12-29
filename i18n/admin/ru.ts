@@ -2243,8 +2243,14 @@ export default {
   "AdminGroup.candidate": "{name} ({role})",
   "AdminGroup.cancel": "Отмена",
   "AdminGroupOverview.title": "Виджеты обзора",
-  "AdminGroupOverview.description":
-    "Что участники видят на странице «Обзор» при стандартной раскладке. Участники могут скрывать виджеты и менять их порядок, но их собственные раскладки здесь не показаны.",
+  "AdminGroupOverview.description": "Вызовы API по токену видны только операторам.",
+  "AdminGroupOverview.calls": "Вызовы API по токену за день (UTC)",
+  "AdminGroupOverview.callsLoading": "Загружаем вызовы API по токену",
+  "AdminGroupOverview.callsError":
+    "Не удалось загрузить вызовы API по токену. Проверьте подключение и повторите попытку.",
+  "AdminGroupOverview.callsEmpty": "За этот период вызовов API по токену не было.",
+  "AdminGroupOverview.callsPeak": "Пик {date} · {value}",
+  "AdminGroupOverview.callsLabel": "Вызовы API по токену за день (UTC) · {summary}",
   "AdminGroupOverview.gridLabel": "Виджеты обзора группы {group}",
   "AdminGroupOverview.membersOnly": "Виджеты с данными самой группы видны только её участникам.",
   "AdminGroupOverview.noneShown":

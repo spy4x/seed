@@ -2185,8 +2185,14 @@ export default {
   "AdminGroup.candidate": "{name} ({role})",
   "AdminGroup.cancel": "Cancelar",
   "AdminGroupOverview.title": "Widgets da visão geral",
-  "AdminGroupOverview.description":
-    "O que os membros veem na página Visão geral, no layout padrão. Eles podem ocultar e reordenar esses widgets; os layouts pessoais deles não aparecem aqui.",
+  "AdminGroupOverview.description": "Só os operadores veem as chamadas à API com token.",
+  "AdminGroupOverview.calls": "Chamadas diárias à API com token (UTC)",
+  "AdminGroupOverview.callsLoading": "Carregando chamadas à API com token",
+  "AdminGroupOverview.callsError":
+    "Não foi possível carregar as chamadas à API com token. Verifique sua conexão e tente de novo.",
+  "AdminGroupOverview.callsEmpty": "Nenhuma chamada à API com token neste período.",
+  "AdminGroupOverview.callsPeak": "Pico em {date} · {value}",
+  "AdminGroupOverview.callsLabel": "Chamadas diárias à API com token (UTC) · {summary}",
   "AdminGroupOverview.gridLabel": "Widgets da visão geral de {group}",
   "AdminGroupOverview.membersOnly":
     "Widgets com os números do próprio grupo só aparecem para os membros dele.",
