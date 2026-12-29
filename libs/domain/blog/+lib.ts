@@ -12,6 +12,7 @@ import {
   sitePath,
 } from "../identity/preferences.ts"
 import type { BlogPreviewSegment, BlogProblem, BlogSegment } from "./figures.ts"
+import type { BlogPostNewsletter } from "./newsletter.ts"
 import type { AdminBlogSharingSummary } from "./sharing.ts"
 
 export * from "./comments.ts"
@@ -97,7 +98,7 @@ export type BlogPostStatus = `draft` | `scheduled` | `published`
 export const BLOG_POST_STATUSES: readonly BlogPostStatus[] = [`draft`, `scheduled`, `published`]
 
 /** One post as the admin app reads it. */
-export interface BlogPost {
+export interface BlogPost extends BlogPostNewsletter {
   id: string
   slug: string
   title: string
@@ -141,23 +142,6 @@ export interface BlogPost {
   authorName: string | null
   /** An `https:` page about the author, which the name on the post links to; `null` for none. */
   authorUrl: string | null
-  /** The mailing list the post is emailed to when it goes live, or `null` for none. */
-  newsletterList: string | null
-  /** When its newsletter issue was queued; set once ever. */
-  newsletterSentAt: string | null
-  /** How many confirmed subscribers the list had when the issue was queued. */
-  newsletterRecipients: number | null
-  /** Worker results on the admin detail read, once sending starts. Older logs can lack counts. */
-  newsletterOutcome?: {
-    sent: number | null
-    /** Distinct failure marks without a success. Temporary marks expire on completion. */
-    failed: number | null
-    /** Includes unclassified errors and temporary failures. Never add this to failed. */
-    lastAttemptFailed: number | null
-    /** Remaining worker audience, known only after completion. */
-    skipped: number | null
-    completedAt: string | null
-  }
   /** When the Dev.to cross-post was settled, once ever: made, or skipped. */
   crosspostedAt: string | null
   /** The Dev.to article's address, when the cross-post was made. */
