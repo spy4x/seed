@@ -88,6 +88,7 @@ it("a session that owes its code asks for it, and a missing one asks for the pas
   )
   await none.start()
   expect(none.session.value.step).toBe("credentials")
+  expect(none.session.value.error).toBeNull()
 })
 
 it("a refused sign-in stays on the password step and shows the API's message", async () => {
@@ -112,6 +113,24 @@ it("a 401 from any module's call signs the page out, as when the operator was bl
   expect(result.ok).toBe(false)
   expect(store.session.value.step).toBe("credentials")
   expect(store.session.value.user).toBe(null)
+  expect(store.session.value.error).toBe(`Your session expired. Sign in again.`)
+})
+
+it(`late module and export failures cannot expire the next session`, async () => {
+  const late = Promise.withResolvers<AdminApiResult<never>>()
+  const store = createAdminStore(fakeApi({ fetch: () => late.promise }).api)
+  await store.start()
+  const expired = store.signedOut
+  const request = store.request(`/api/admin/stats`)
+  expired()
+  expect(store.session.value.error).toBe(`Your session expired. Sign in again.`)
+  expired()
+  expect(store.session.value.error).toBe(`Your session expired. Sign in again.`)
+  await store.signIn({ login: `ops@example.com`, password: `right` })
+  late.resolve(fail(401, `Expired`))
+  await request
+  expired()
+  expect(store.session.value.step).toBe(`signed-in`)
 })
 
 it("a module's failed call keeps the session and answers the API's message", async () => {

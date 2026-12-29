@@ -6,7 +6,7 @@ import type { User } from "@domain/identity"
 import type { Formatters } from "@spy4x/time/format"
 import type { LeaveGuard } from "@spy4x/preact-ui/unsaved-guard"
 import type { OpenedRecord } from "@platform/palette-recent.ts"
-import type { AdminFetch } from "../state.ts"
+import type { AdminDraftRecovery, AdminFetch } from "../state.ts"
 
 /**
  * What every module's page gets from the app: the API, the toasts, the operator and the router.
@@ -17,6 +17,7 @@ export interface AdminContext {
   request: AdminFetch
   /** Signs the app out, as `request` does on a 401, for a call that reads bytes with `fetch`. */
   signedOut: () => void
+  drafts?: AdminDraftRecovery
   toasts: ToastStore
   /** The signed-in operator. */
   operator: User
