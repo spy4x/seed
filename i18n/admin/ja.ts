@@ -2523,6 +2523,8 @@ export default {
   "AdminUser.doneRoleSupervisor": "{name}はスーパーバイザーになりました。",
   "AdminUser.doneRoleAdmin": "{name}は管理者になりました。",
   "AdminUser.donePasswordReset": "{name}にパスワード再設定メールを送信しています。",
+  "AdminUser.doneResetTotp":
+    "{name}の2段階認証をオフにしました。このユーザーはすべてのデバイスからログアウトされています。",
   "AdminUser.doneDeleteGuest": "ゲストアカウント{name}を削除しました。",
   "AdminUser.doneUnlinkTelegram": "{name}のTelegramアカウントの連携を解除しました。",
   "AdminUser.doneRemovePicture": "{name}のプロフィール写真を削除しました。",
@@ -2534,6 +2536,7 @@ export default {
   "AdminUser.endAllSessions": "すべてのセッションを終了",
   "AdminUser.sendReset": "パスワード再設定メールを送信",
   "AdminUser.noResetAddress": "メールアドレスとパスワードでのログインが必要です",
+  "AdminUser.resetTotp": "2段階認証をオフにする",
   "AdminUser.unlinkTelegram": "Telegramの連携を解除",
   "AdminUser.removePicture": "プロフィール写真を削除",
   "AdminUser.deleteGuest": "ゲストアカウントを削除",
@@ -2620,6 +2623,10 @@ export default {
     "「パスワードを忘れた場合」からコードを受け取ってパスワードを再設定する方法を案内するメールが届きます。設定するまでは、現在のパスワードも使えます。",
   "AdminUser.sendLink": "メールを送信",
   "AdminUser.sending": "送信中…",
+  "AdminUser.resetTotpTitle": "{name}の2段階認証をオフにしますか？",
+  "AdminUser.resetTotpText":
+    "まず、本人からの依頼であることを確認してください。このユーザーはすぐにすべてのデバイスからログアウトされ、その後はコードなしでログインできます。確認済みのメールアドレスがある場合は、そのアドレスに通知を送ります。2段階認証はプロフィールから再び設定できます。",
+  "AdminUser.turningOff": "オフにしています…",
   "AdminUser.deleteGuestTitle": "ゲストアカウント{name}を削除しますか？",
   "AdminUser.deleteGuestText":
     "アカウントとその中身はすべて、猶予期間なしですぐに削除されます。ログイン方法がないため誰のアカウントか証明できず、復元はできません。",

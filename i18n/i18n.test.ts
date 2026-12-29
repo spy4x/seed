@@ -131,6 +131,7 @@ const CONFIRM_TITLES = [
   `AdminUser.endSessionsTitle`,
   `AdminUser.endSessionTitle`,
   `AdminUser.resetTitle`,
+  `AdminUser.resetTotpTitle`,
   `AdminUser.deleteGuestTitle`,
   `AdminUser.unlinkTelegramTitle`,
   `AdminUser.removePictureTitle`,

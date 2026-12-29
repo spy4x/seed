@@ -38,14 +38,21 @@ An edit of a note's title, from one tab until another tab of a member shows it.
    `notifyGroupChange` (`apps/api/services/realtime.ts`) sends a `change.hint` with the sequence to
    every member's open socket.
 9. **Pull.** The other tab's socket module (`apps/spa/src/realtime/index.ts`) takes the hint and
-   calls the pull (`apps/spa/src/state/pull.ts`), which reads the group's notes again. If the API
-   loses its Postgres connection, a group change can stay invisible until the next hint, page
-   reconnect or refresh. The page's socket can stay open through the database outage.
+   calls the pull (`apps/spa/src/state/pull.ts`), which reads the group's notes again.
 
-The SPA accepts a `change.hint` with `groupId: "groups:recovery"` to catch up on that socket.
-Its sequence increases with each recovery and is independent of every group's sequence.
-The SPA reads the group list again, refreshes open views and queues background copies only for
-groups still listed. Each group advances to its listed sequence after its read succeeds.
+## How a page catches up on groups
+
+Postgres does not replay what was announced while the API was disconnected from it, and the page's
+socket can stay open through such an outage. When the listener for group changes or the one for
+lost access subscribes again, `refreshGroups` (`apps/api/services/realtime.ts`) sends every
+connected user a `change.hint` with `groupId: "groups:recovery"`, in batches over up to three
+seconds. Every connected user gets it, whether or not they belong to any group, so a person removed
+during the outage hears it too. It names no real group. The first subscription sends no hint.
+
+The hint's sequence is the API's clock, so it increases with each recovery and is independent of
+every group's sequence. The SPA reads the group list again, refreshes open views and queues
+background copies only for groups still listed. Each group advances to its listed sequence after its
+read succeeds.
 
 ## How the inbox and profile picture catch up
 
