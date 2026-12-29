@@ -842,21 +842,104 @@ describe(`one customer in the admin app`, () => {
     expect(dialog).not.toContain(`keeps Pro until then`)
   })
 
-  it(`says a group past its grace period is already on Free, not that it keeps Pro`, async () => {
-    const calls: unknown[][] = []
-    const lapsed = customer({
-      status: BillingStatus.PastDue,
-      pastDueSince: `2026-10-01T12:00:00.000Z`,
+  const inGrace = customer({
+    status: BillingStatus.PastDue,
+    pastDueSince: `2026-10-16T12:00:00.000Z`,
+    currentPeriodEnd: `2026-10-16T12:00:00.000Z`,
+  })
+  for (const currentPeriodEnd of [inGrace.currentPeriodEnd, NOW.toISOString()]) {
+    it(`keeps grace when the period ended at ${currentPeriodEnd} without cancellation`, async () => {
+      const props = customerProps([], {
+        dialog: `cancel`,
+        operator: supervisor,
+        detail: detail({ customer: { ...inGrace, currentPeriodEnd } }),
+      })
+      await mount(<AdminBillingCustomerScreen {...props} />)
+      const graceEnd = day(`2026-10-23T12:00:00.000Z`)
+      expect(find(`[data-e2e=admin-billing-status]`).textContent).toContain(
+        `Plan kept until ${graceEnd}`,
+      )
+      const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+      expect(dialog).toContain(
+        `Acme Studio keeps Pro until ${graceEnd} and won't be charged again.`,
+      )
+      expect(dialog).toContain(`At the end of the period`)
+      expect(dialog).not.toContain(`At the end of the period, on`)
+      expect(dialog).toContain(`The owner can renew`)
+      expect(dialog).toContain(`moves to Free right away`)
     })
-    await mount(
-      <AdminBillingCustomerScreen
-        {...customerProps(calls, { dialog: `cancel`, detail: detail({ customer: lapsed }) })}
-      />,
-    )
+  }
+
+  it(`shows Free when a scheduled cancellation cut grace short`, async () => {
+    const props = customerProps([], {
+      dialog: `cancel`,
+      operator: supervisor,
+      detail: detail({ customer: { ...inGrace, cancelAtPeriodEnd: true } }),
+    })
+    await mount(<AdminBillingCustomerScreen {...props} />)
     expect(find(`[data-e2e=admin-billing-status]`).textContent).toContain(`On Free since`)
     const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
-    expect(dialog).toContain(`Acme Studio is already on Free and won't be charged again.`)
-    expect(dialog).not.toContain(`keeps Pro`)
+    expect(dialog).toContain(`Already set to end then.`)
+    expect(dialog).toContain(`is already on Free. The current period isn't refunded.`)
+  })
+
+  const grace = customer({
+    status: BillingStatus.PastDue,
+    pastDueSince: `2026-10-10T12:00:00.000Z`,
+  })
+  for (const [state, now] of [[`at`, NOW], [`after`, new Date(+NOW + 1)]] as const) {
+    it(`says both cancellation choices leave the group on Free ${state} grace expiry`, async () => {
+      const props = customerProps([], {
+        dialog: `cancel`,
+        operator: supervisor,
+        detail: detail({ customer: grace }),
+        now,
+      })
+      await mount(<AdminBillingCustomerScreen {...props} />)
+      expect(find(`[data-e2e=admin-billing-status]`).textContent).toContain(`On Free since`)
+      const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+      expect(dialog).toContain(`Acme Studio is already on Free and won't be charged again.`)
+      expect(dialog).not.toContain(`keeps Pro`)
+      expect(dialog).not.toContain(`The owner can renew`)
+      expect(dialog).not.toContain(`moves to Free`)
+      expect(dialog).toContain(
+        `\u2068Acme Studio\u2069 is already on Free. The current period isn't refunded. Refund it separately if needed. The owner isn't notified.`,
+      )
+    })
+  }
+
+  for (
+    const [state, subscription] of [
+      [`just before grace expires`, grace],
+      [`during a trial`, customer({ status: BillingStatus.Trialing, trialEnd: NOW.toISOString() })],
+      [`during a paid period`, customer()],
+      [`without a period end`, customer({ currentPeriodEnd: null })],
+    ] as const
+  ) {
+    it(`explains renewal and immediate loss of access ${state}`, async () => {
+      const props = customerProps([], {
+        dialog: `cancel`,
+        operator: supervisor,
+        detail: detail({ customer: subscription }),
+        now: new Date(+NOW - 1),
+      })
+      await mount(<AdminBillingCustomerScreen {...props} />)
+      const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+      expect(dialog).toContain(`Acme Studio keeps Pro until`)
+      expect(dialog).toContain(`The owner can renew`)
+      expect(dialog).toContain(`moves to Free right away`)
+    })
+  }
+
+  it(`keeps the disabled choice reasons when grace expires`, async () => {
+    const props = customerProps([], {
+      dialog: `cancel`,
+      detail: detail({ customer: { ...grace, cancelAtPeriodEnd: true } }),
+    })
+    await mount(<AdminBillingCustomerScreen {...props} />)
+    const dialog = find(`[data-e2e=admin-billing-dialog]`).textContent
+    expect(dialog).toContain(`Already set to end then.`)
+    expect(dialog).toContain(`Needs a supervisor`)
   })
 
   it(`offers the lengths as choice chips, shows the new end as one changes, and sends it`, async () => {

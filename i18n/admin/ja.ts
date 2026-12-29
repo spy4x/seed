@@ -507,6 +507,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "期間の終わり",
   "AdminBillingCustomer.alreadySet": "すでにその時点で終了するよう設定されています。",
   "AdminBillingCustomer.now": "今すぐ",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group}はすでに無料プランです。現在の期間分は返金されないため、必要であれば別途返金してください。オーナーには通知されません。",
   "AdminBillingCustomer.nowHelp":
     "{group}はすぐに無料プランに移行します。現在の期間分は返金されないため、必要であれば別途返金してください。オーナーには通知されません。",
   "AdminBillingCustomer.undoTitle": "{group}のサブスクリプションを継続しますか？",
