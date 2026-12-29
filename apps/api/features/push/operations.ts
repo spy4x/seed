@@ -7,6 +7,7 @@ import type { Actor } from "@domain/identity"
 import type { Operations } from "@spy4x/realtime/operations"
 import { expectNoPayload, parsePayload } from "@spy4x/realtime"
 import type { OperationBuses } from "../operation-buses.ts"
+import { operationRequest } from "../../cqrs/actor.ts"
 
 /** What the push socket requests need from the app. */
 export interface PushOperationDependencies {
@@ -45,7 +46,7 @@ export function createPushOperations(dependencies: PushOperationDependencies): O
             actor,
             subscription,
             deviceId,
-            request: { requestId },
+            request: operationRequest({ actor, requestId }),
             idempotencyKey,
           }),
         )
@@ -59,7 +60,12 @@ export function createPushOperations(dependencies: PushOperationDependencies): O
           payload,
         )
         return await dependencies.remove(
-          new PushRemoveCommand({ actor, deviceId, request: { requestId }, idempotencyKey }),
+          new PushRemoveCommand({
+            actor,
+            deviceId,
+            request: operationRequest({ actor, requestId }),
+            idempotencyKey,
+          }),
         )
       },
     },

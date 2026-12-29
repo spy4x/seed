@@ -25,8 +25,8 @@ import {
   siteBreadcrumbsJsonLd,
   SiteFrame,
   type SitePageHead,
+  type SpaLinks,
   spaLinks,
-  TRY_ENTRY,
   TRY_REL,
 } from "../../site.tsx"
 import { plainText, type Site, useSite } from "../../use-site.tsx"
@@ -108,7 +108,12 @@ const FAQ = [
  * The page's structured data: the service, offered by the owner from his starting price, the owner
  * himself, the questions and the page's place.
  */
-function forFoundersJsonLd(t: Translator<string>, origin: string, language: Language): unknown[] {
+function forFoundersJsonLd(
+  t: Translator<string>,
+  origin: string,
+  language: Language,
+  faq: readonly (typeof FAQ)[number][],
+): unknown[] {
   return [
     {
       "@type": `Service`,
@@ -128,7 +133,7 @@ function forFoundersJsonLd(t: Translator<string>, origin: string, language: Lang
     },
     PERSON_JSON_LD,
     faqPageJsonLd(
-      FAQ.map(({ id, question, answer }) => ({
+      faq.map(({ id, question, answer }) => ({
         id,
         question: t.t(question),
         answerText: plainText(t, answer),
@@ -180,7 +185,7 @@ function Ticks({ items }: { items: readonly JSX.Element[] }): JSX.Element {
 /** The bold start of a tick: the `<b>` span of its message. */
 const bold = { b: (text: string) => <strong class="font-semibold">{text}</strong> }
 
-function Hero({ demoHref }: { demoHref: string }): JSX.Element {
+function Hero({ spa }: { spa: SpaLinks }): JSX.Element {
   const { t } = useSite()
   return (
     <PageHero
@@ -195,13 +200,11 @@ function Hero({ demoHref }: { demoHref: string }): JSX.Element {
       <div class="flex w-full flex-col gap-4 sm:w-auto sm:flex-row sm:items-center">
         <BookCall from="top" />
         <a
-          href={demoHref}
-          rel={TRY_REL}
+          {...spa.primary}
           class="inline-flex min-h-11 items-center justify-center gap-1 font-medium text-primary hover:underline"
-          data-umami-event="try-demo"
           data-umami-event-from="hero"
         >
-          {t.t(TRY_ENTRY.label)} <IconArrowRight class="size-4" aria-hidden="true" />
+          {t.t(spa.label)} <IconArrowRight class="size-4" aria-hidden="true" />
         </a>
       </div>
       <p class="flex items-center gap-3 pt-2 text-sm text-muted">
@@ -317,7 +320,9 @@ function WhoBuilds(): JSX.Element {
   )
 }
 
-function Questions({ demoHref }: { demoHref: string }): JSX.Element {
+function Questions(
+  { faq, demoHref }: { faq: readonly (typeof FAQ)[number][]; demoHref?: string },
+): JSX.Element {
   const site: Site = useSite()
   const { t, rich } = site
   const link = (href: string, rel?: string) => (text: string) => (
@@ -328,12 +333,15 @@ function Questions({ demoHref }: { demoHref: string }): JSX.Element {
       <div class="flex flex-col gap-8">
         <SectionIntro id="faq-title" title={t.t(`ForFounders.faqTitle`)} />
         <FaqList
-          items={FAQ.map(({ id, question, answer }) => ({
+          items={faq.map(({ id, question, answer }) => ({
             id,
             question: t.t(question),
             answer: (
               <p>
-                {rich(answer, { demo: link(demoHref, TRY_REL), pursekin: link(PURSEKIN.demo) })}
+                {rich(answer, {
+                  ...(demoHref ? { demo: link(demoHref, TRY_REL) } : {}),
+                  pursekin: link(PURSEKIN.demo),
+                })}
               </p>
             ),
           }))}
@@ -368,20 +376,21 @@ function End(): JSX.Element {
 export default define.page(function ForFounders({ state }) {
   const { t, language } = useSite()
   const spa = spaLinks(state)
+  const faq = spa.try ? FAQ : FAQ.filter(({ id }) => id !== `faq-real`)
   const head: SitePageHead = {
     ...forFoundersHead(t),
     og: `founders`,
-    jsonLd: forFoundersJsonLd(t, state.webAppOrigin, language),
+    jsonLd: forFoundersJsonLd(t, state.webAppOrigin, language, faq),
   }
   return (
     <SiteFrame state={state} path="/for-founders" head={head}>
-      <Hero demoHref={spa.try} />
+      <Hero spa={spa} />
       <Gets />
       <Offer />
       <BuiltOnSeed tone="plain" />
       <HowWeStart />
       <WhoBuilds />
-      <Questions demoHref={spa.try} />
+      <Questions faq={faq} demoHref={spa.try} />
       <End />
     </SiteFrame>
   )
