@@ -75,7 +75,9 @@ leaves out `files`:
   delete card, no Attachments section in the note editor, and no "Change profile picture",
   "Download your data" or "Attach files" command in the palette.
 - **The admin app** shows no photo upload on a catalog item and no Files tab on a group's page.
-  Photos an item already has stay listed. Until the module list is read, it draws as with files on.
+  Photos an item already has stay listed. The blog editor hides "Insert image". Video and Short
+  keep the captions and thumbnail badges but hide uploads, replacements and thumbnail candidates.
+  Until the module list is read, the app draws as with files on.
 
 ## Settings
 

@@ -701,6 +701,8 @@ export default {
   "AdminBlogChannels.addressMastodon": "Ваш аккаунт, например @you@mastodon.social.",
   "AdminBlogChannels.addressBluesky": "Ваш ник, например you.bsky.social.",
   "AdminBlogChannels.addressProfile": "Адрес вашего профиля или блога.",
+  "AdminBlogChannels.addressYoutube":
+    "Ссылка на ваш канал, например <example>https://example.com/@yourchannel</example>.",
   "AdminBlogChannels.addressNewsletter": "Страница, где можно предложить ссылку.",
   "AdminBlogChannels.addressHackernews": "Заполняется автоматически: news.ycombinator.com.",
   "AdminBlogChannels.addressOther":

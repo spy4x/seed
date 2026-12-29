@@ -9,7 +9,7 @@
 import { expect } from "@std/expect"
 import { walk } from "@std/fs"
 import { fromFileUrl, relative } from "@std/path"
-import { playwrightBaseConfig } from "@jsr/spy4x__preact-system/playwright"
+import { getDefaultHighWaterMark, setDefaultHighWaterMark } from "node:stream"
 import { SKIPPED_PATHS } from "../infra/scripts/skipped-paths.ts"
 
 const ROOT = fromFileUrl(new URL("../", import.meta.url))
@@ -35,7 +35,7 @@ Deno.test("no browser test configuration retries a failed test in CI", async () 
   }
 })
 
-/** The configuration e2e-local.sh writes, as the text of its heredoc. */
+/** The configuration e2e-local.sh writes, as an importable module. */
 async function writtenConfig(): Promise<string> {
   const script = await Deno.readTextFile(`${ROOT}infra/scripts/e2e-local.sh`)
   const body = script.match(/<<CONFIG\n([\s\S]*?)\nCONFIG\n/)?.[1]
@@ -43,40 +43,59 @@ async function writtenConfig(): Promise<string> {
     body,
     `infra/scripts/e2e-local.sh must write its Playwright configuration in a <<CONFIG heredoc; this test reads it.`,
   ).toBeDefined()
-  return body!
+  // Resolve the local imports as if the script had copied e2e/fixtures beside the config.
+  const code = body!.replace("$LAUNCH", "")
+    .replace("./fixtures/", new URL("../e2e/fixtures/", import.meta.url).href)
+  return `data:text/javascript,${encodeURIComponent(code)}`
 }
 
-/** Runs that configuration's code with `CI` as given, and returns the `trace` it sets. */
-function writtenTrace(body: string, ci: string | undefined): unknown {
-  const code = body.replace(/^import .*$/gm, "").replace("export default", "return")
-    .replace("$LAUNCH", "")
-  const load = new Function("defineConfig", "devices", "playwrightBaseConfig", "Deno", code)
-  return load(
-    (config: unknown) => config,
-    { "Desktop Chrome": {} },
-    playwrightBaseConfig,
-    { env: { get: () => ci } },
-  ).use.trace
-}
-
-Deno.test("the configuration e2e-local.sh writes records no trace in CI and keeps a failed test's trace locally", async () => {
-  const body = await writtenConfig()
-  expect(
-    writtenTrace(body, "true"),
-    `CI records no browser trace, which costs seconds per page load and is thrown away; set trace to "off" under CI inside the use option that infra/scripts/e2e-local.sh passes to playwrightBaseConfig.`,
-  ).toBe("off")
-  expect(
-    writtenTrace(body, undefined),
-    `A local run keeps the trace of a failed test; leave trace at "retain-on-failure" without CI in the configuration that infra/scripts/e2e-local.sh writes.`,
-  ).toBe("retain-on-failure")
+Deno.test("the configuration e2e-local.sh writes disables retries and traces in CI and keeps a failed test's trace locally", async () => {
+  const url = await writtenConfig()
+  const ci = Deno.env.get("CI")
+  try {
+    Deno.env.set("CI", "true")
+    const config = (await import(`${url}#ci`)).default
+    expect(
+      config.use.trace,
+      `CI records no browser trace, which costs seconds per page load and is thrown away; set trace to "off" under CI inside the use option that infra/scripts/e2e-local.sh passes to playwrightBaseConfig.`,
+    ).toBe("off")
+    expect(
+      config.retries,
+      `CI never retries a failed browser test (docs/woodpecker-ci-setup.md); set retries to 0 in the configuration that infra/scripts/e2e-local.sh writes.`,
+    ).toBe(0)
+    Deno.env.delete("CI")
+    expect(
+      (await import(`${url}#local`)).default.use.trace,
+      `A local run keeps the trace of a failed test; leave trace at "retain-on-failure" without CI in the configuration that infra/scripts/e2e-local.sh writes.`,
+    ).toBe("retain-on-failure")
+  } finally {
+    if (ci === undefined) Deno.env.delete("CI")
+    else Deno.env.set("CI", ci)
+  }
 })
 
-Deno.test("the configuration e2e-local.sh writes sets retries to 0", async () => {
-  const body = await writtenConfig()
-  expect(
-    body,
-    `CI never retries a failed browser test (docs/woodpecker-ci-setup.md); add retries: 0 to the configuration that infra/scripts/e2e-local.sh writes.`,
-  ).toMatch(/^\s*retries:\s*0,?\s*$/m)
+Deno.test("browser workers can buffer a large trace entry during the archive merge (#3308)", async () => {
+  const original = getDefaultHighWaterMark(false)
+  const defaults = 64 * 1024
+  const worker = Deno.env.get(`TEST_WORKER_INDEX`)
+  try {
+    const configs = new Map([["e2e-local.sh", await writtenConfig()]])
+    for (const path of Object.keys(await loadConfigs())) configs.set(path, `../${path}`)
+    for (const [path, url] of configs) {
+      setDefaultHighWaterMark(false, defaults)
+      Deno.env.delete(`TEST_WORKER_INDEX`)
+      await import(`${url}#runner`)
+      expect(getDefaultHighWaterMark(false), path).toBe(defaults)
+      Deno.env.set(`TEST_WORKER_INDEX`, `0`)
+      await import(`${url}#worker`)
+      // The network entry of a recorded two-session test expands to 5,023,817 bytes.
+      expect(getDefaultHighWaterMark(false), path).toBeGreaterThan(5_023_817)
+    }
+  } finally {
+    setDefaultHighWaterMark(false, original)
+    if (worker === undefined) Deno.env.delete(`TEST_WORKER_INDEX`)
+    else Deno.env.set(`TEST_WORKER_INDEX`, worker)
+  }
 })
 
 Deno.test("every Playwright configuration of the repository is checked", async () => {

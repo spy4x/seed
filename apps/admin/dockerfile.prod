@@ -9,6 +9,7 @@ USER root
 COPY --chown=1000:1000 libs libs
 COPY --chown=1000:1000 i18n i18n
 COPY --chown=1000:1000 apps/mpa/post-figures.tsx apps/mpa/post-figures.tsx
+COPY --chown=1000:1000 apps/mpa/site-price.ts apps/mpa/site-price.ts
 COPY --chown=1000:1000 apps/mpa/components/post-figure.tsx apps/mpa/components/post-figure.tsx
 COPY --chown=1000:1000 apps/mpa/islands/post apps/mpa/islands/post
 COPY --chown=1000:1000 apps/admin apps/admin

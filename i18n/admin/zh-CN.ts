@@ -632,6 +632,8 @@ export default {
   "AdminBlogChannels.addressMastodon": "你的账号，比如 @you@mastodon.social。",
   "AdminBlogChannels.addressBluesky": "你的用户名，比如 you.bsky.social。",
   "AdminBlogChannels.addressProfile": "你的个人主页或博客地址。",
+  "AdminBlogChannels.addressYoutube":
+    "你的频道链接，比如 <example>https://example.com/@yourchannel</example>。",
   "AdminBlogChannels.addressNewsletter": "用来投稿链接的页面。",
   "AdminBlogChannels.addressHackernews": "已为你填好：news.ycombinator.com。",
   "AdminBlogChannels.addressOther": "你发帖的页面，比如论坛或投稿表单。",

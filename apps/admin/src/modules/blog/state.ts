@@ -503,7 +503,7 @@ export function createBlogState(
 
     /**
      * Learns once whether the operator is the public demo's admin, as the upload tokens do. Outside
-     * the demo, or when either read fails, "Insert image" shows and the API's refusal says the rest.
+     * the demo, or when either read fails, "Insert image" shows if Files is on.
      */
     async readDemo(): Promise<void> {
       if (demo.value !== null) return
