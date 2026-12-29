@@ -74,11 +74,6 @@ const EXCEPTIONS: Exception[] = [
     reason: CHECKS_APPS_AGREE,
   },
   {
-    file: `apps/mpa/admin-modules.test.ts`,
-    specifier: `../admin/src/modules/registry.ts`,
-    reason: CHECKS_APPS_AGREE,
-  },
-  {
     file: `apps/mpa/lighthouse/blog-api.ts`,
     specifier: `../../api/routes/blog.ts`,
     reason: `the Lighthouse helper serves the real blog route, so the budget measures what ships`,

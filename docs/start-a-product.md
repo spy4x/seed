@@ -64,7 +64,7 @@ The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
 | Delete  | The link cards of Seed's posts         | `libs/server/blog/seed-posts/og/`, drawn by `screenshots/blog-og.ts`, `screenshots/blog-og-card.ts` and `screenshots/blog-og.html`, tested by `e2e/mpa/og-card.mpa.ts` |
 | Replace | Home, features, admin and pricing copy | `routes/index.tsx`, `[[lang]]/features.tsx`, `[[lang]]/admin.tsx`, `[[lang]]/pricing.tsx` |
 | Rewrite | Every feature and feature page         | `features-data.tsx`, `feature-tiers.tsx`, `[[lang]]/features/[slug].tsx`      |
-| Replace | The admin page's list of modules       | `admin-modules.ts`, checked by `admin-modules.test.ts`   |
+| Replace | The admin page's list of modules       | `admin-modules.ts`, checked by `tests/admin-modules.test.ts` |
 | Delete  | The `/features/admin` redirect, with `/admin` | `routes/features/admin.ts`                        |
 | Replace | The blog's name and its one line       | `BLOG_NAME`, `BLOG_INTRO` in `blog.ts`: `Blog.name`, `Blog.intro` in `i18n/site/` |
 | Replace | The `llms.txt` summary                 | `HOME_HEAD` in `routes/index.tsx`                        |
