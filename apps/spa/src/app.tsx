@@ -283,7 +283,11 @@ function Frame() {
     <>
       {session.user && !session.isMfaRequired
         ? (
-          <AppShell user={session.user} wsStatus={connectionDisplay(session)}>
+          <AppShell
+            key={`${session.user.id}:${session.viewAs?.operatorId}`}
+            user={session.user}
+            wsStatus={connectionDisplay(session)}
+          >
             <InstallOffer />
             <Routes />
           </AppShell>
@@ -356,11 +360,7 @@ export function App() {
                 <LoadingSpinner size="lg" label="Loading…" class="min-h-dvh bg-canvas" />
               </main>
             )
-            : (
-              <Frame
-                key={`${sessionState.value.user?.id}:${sessionState.value.viewAs?.operatorId}`}
-              />
-            )}
+            : <Frame />}
           <Toastr
             toasts={toasts.list.value.map((toast) => ({
               ...toast,
