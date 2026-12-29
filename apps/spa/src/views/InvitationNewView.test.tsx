@@ -27,6 +27,7 @@ import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { leaveGuard } from "../state/leave.ts"
 import { invitationsStore } from "../state/invitations.ts"
+import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { sessionState } from "../state/session.ts"
 import { InvitationNewView } from "./InvitationNewView.tsx"
 import { configureSelling } from "../native-app.ts"
@@ -84,7 +85,12 @@ describe("InvitationNewView", () => {
       expect(html).toContain("Inviting needs a sign-in method")
       expect(html).toContain(`href="/keep"`)
       expect(html).not.toContain("invitation-form")
+      demoMode.value = true
+      demoSignUpUrl.value = "https://app.example.com/sign-up"
+      expect(renderInvite()).toContain(`href="https://app.example.com/sign-up"`)
     } finally {
+      demoMode.value = false
+      demoSignUpUrl.value = null
       sessionState.value = { ...sessionState.value, user: null }
     }
   })

@@ -36,6 +36,7 @@ import {
   SiteFrame,
   softwareId,
   softwareJsonLd,
+  type SpaLinks,
   spaLinks,
 } from "../../../site.tsx"
 import { useSite } from "../../../use-site.tsx"
@@ -80,19 +81,13 @@ export const handler = define.handlers({
       >
         <FeaturePageBody
           page={page}
-          demo={demoAddress(ctx.state, page)}
+          spa={spaLinks(ctx.state, page.demo)}
           referrals={ctx.state.referrals}
         />
       </SiteFrame>,
     )
   },
 })
-
-/** The demo's `/try`, opening on the screen where the feature shows when the page names one. */
-function demoAddress(state: Parameters<typeof spaLinks>[0], page: FeaturePage): string {
-  const start = spaLinks(state).try
-  return page.demo ? `${start}?${new URLSearchParams({ next: page.demo })}` : start
-}
 
 /** The page's structured data: the page about the software, its trail and its questions. */
 function pageJsonLd(
@@ -127,8 +122,8 @@ function pageJsonLd(
 }
 
 /** The feature `slug` as `/features` draws it, in the page's language. */
-function useFeature(slug: string, referrals: boolean): Feature {
-  const feature = tiers(useSite(), referrals).flatMap((tier) => tier.features)
+function useFeature(slug: string, referrals: boolean, canTry: boolean): Feature {
+  const feature = tiers(useSite(), referrals, canTry).flatMap((tier) => tier.features)
     .find((f) => f.id === slug)
   if (!feature) throw new Error(`The feature page "${slug}" has no feature in tiers()`)
   return feature
@@ -197,10 +192,10 @@ function Section(
  * features. From 1280 px "On this page" stands beside the body, in the blog post's grid.
  */
 function FeaturePageBody(
-  { page, demo, referrals }: { page: FeaturePage; demo: string; referrals: boolean },
+  { page, spa, referrals }: { page: FeaturePage; spa: SpaLinks; referrals: boolean },
 ): JSX.Element {
   const { t, href, rich } = useSite()
-  const feature = useFeature(page.feature ?? page.slug, referrals)
+  const feature = useFeature(page.feature ?? page.slug, referrals, !!spa.try)
   const format = useFormat().utc()
   const sections = featurePageSections(t, page, feature)
   const code = page.code ?? feature.code.href
@@ -292,7 +287,7 @@ function FeaturePageBody(
           )}
         </div>
       </article>
-      <CtaBand demoHref={demo} lead={t.t(`CtaBand.seedLead`)} />
+      <CtaBand {...spa.cta} lead={spa.try ? t.t(`CtaBand.seedLead`) : undefined} />
       <OtherFeatures current={page.slug} />
       {drawn.has(`how`) && feature.shots && <ShotViewer />}
     </>

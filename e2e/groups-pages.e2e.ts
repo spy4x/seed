@@ -167,9 +167,21 @@ test.describe("group list and settings pages", () => {
 
       // The footer shows once the name differs from the saved one.
       await expect(page.locator("[data-e2e=group-save]")).toHaveCount(0)
-      await page.locator("[data-e2e=group-name]").fill("Trip 2027")
+      // https://github.com/spy4x/seed/issues/3338 — native validation used to hide the field error.
+      const name = page.locator("[data-e2e=group-name]")
+      const error = page.getByText("Enter a name.", { exact: true })
+      await name.fill("")
       await page.locator("[data-e2e=group-save]").click()
+      await expect(error).toBeVisible()
+      await expect(name).toHaveAttribute("aria-required", "true")
+      await expect(name).toHaveAttribute("aria-invalid", "true")
+      await expect(name).toHaveAccessibleDescription("Enter a name.")
+      await expect(name).toBeFocused()
+      await name.fill("Trip 2027")
+      await name.press("Enter")
       await expect(page.locator("[data-e2e=group-general-name]")).toHaveText("Trip 2027")
+      await expect(error).toBeHidden()
+      await expect(name).not.toHaveAttribute("aria-invalid", "true")
       await expect(page.locator("[data-e2e=group-saved]")).toContainText("Trip 2027")
       await expect(page.locator("[data-e2e=group-save]")).toHaveCount(0)
 

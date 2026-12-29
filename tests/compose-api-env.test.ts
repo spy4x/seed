@@ -147,8 +147,9 @@ Deno.test("the api container receives each sign-in provider's client id and secr
 })
 
 // Without it `GUEST_MODE=false` in `.env` would leave guest accounts on: the API never sees it.
-Deno.test("the api container receives the guest mode switch", async () => {
+Deno.test("the api and mpa containers receive the guest mode switch", async () => {
   expect(await environmentOf("api")).toContain("GUEST_MODE")
+  expect(await environmentOf("mpa")).toContain("GUEST_MODE")
 })
 
 // Without it `SIGN_UP=invite` in `.env` would leave sign-up open to anyone: the API never sees it.

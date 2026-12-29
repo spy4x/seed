@@ -155,14 +155,18 @@ const listing = (posts: PublicBlogPostSummary[]): Answers => ({
 /** The website's blog routes behind its middleware, the home page beside them for the header. */
 async function blogSite(
   answers: Answers,
-  { newsletter = true, demoOrigin }: { newsletter?: boolean; demoOrigin?: string } = {},
+  { newsletter = true, demoOrigin, guestMode }: {
+    newsletter?: boolean
+    demoOrigin?: string
+    guestMode?: boolean
+  } = {},
 ) {
   const api = fakeApi({
     "/api/subscribers/ticket": () => Response.json({ ticket: "page-ticket" }),
     ...answers,
   })
   const handler = new App<State>()
-    .use(pageMiddleware({ ...config, demoOrigin }, api.fetch, () => newsletter))
+    .use(pageMiddleware({ ...config, demoOrigin, guestMode }, api.fetch, () => newsletter))
     .use(await blogLinkMiddleware(config, api.fetch))
     .appWrapper(view(AppWrapper))
     .layout("*", view(Layout))
@@ -980,6 +984,13 @@ describe("a blog post", () => {
     const heading = body.match(/<h2 id="post-news" class="([^"]*)"/)?.[1] ?? ``
     expect(heading).toContain(`text-2xl`)
     expect(heading).not.toMatch(/text-[3-9]xl/)
+  })
+
+  it("ends with signup without a newsletter, guests or a demo", async () => {
+    const { get } = await blogSite(answers(FULL), { newsletter: false, guestMode: false })
+    const { body } = await get("/blog/cron-jobs")
+    expect(body).toContain("Create an account")
+    expect(body).not.toContain("/try")
   })
 
   it("ends with the demo's call to action while the newsletter is off", async () => {

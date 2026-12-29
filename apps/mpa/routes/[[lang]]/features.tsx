@@ -33,9 +33,8 @@ import {
   SiteFrame,
   type SitePageHead,
   softwareJsonLd,
+  type SpaLinks,
   spaLinks,
-  TRY_ENTRY,
-  TRY_REL,
   webPageJsonLd,
 } from "../../site.tsx"
 import { type Site, useSite } from "../../use-site.tsx"
@@ -113,7 +112,7 @@ function pageLink({ href, language }: Site, id: string): FeatureSectionProps["mo
   return page && { href: featurePath(page.slug, language) }
 }
 
-function Hero({ demoHref }: { demoHref: string }): JSX.Element {
+function Hero({ spa }: { spa: SpaLinks }): JSX.Element {
   const { t } = useSite()
   return (
     <PageHero
@@ -127,14 +126,12 @@ function Hero({ demoHref }: { demoHref: string }): JSX.Element {
     >
       <div class="flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
         <Button
-          href={demoHref}
-          rel={TRY_REL}
+          {...spa.primary}
           size="lg"
-          data-e2e="features-try-demo"
-          data-umami-event="try-demo"
+          data-e2e={spa.try ? "features-try-demo" : undefined}
           data-umami-event-from="hero"
         >
-          {t.t(TRY_ENTRY.label)}
+          {t.t(spa.label)}
         </Button>
         <Button
           href={REPOSITORY_URL}
@@ -220,7 +217,7 @@ export default define.page<Data | undefined>(function Features({ state, data }) 
     og: `features`,
     jsonLd: featuresJsonLd(site, state.webAppOrigin, state.referrals),
   }
-  const sections = tiers(site, state.referrals)
+  const sections = tiers(site, state.referrals, !!spa.try)
   const nav = [
     ...sections.flatMap((tier) =>
       tier.features.map((feature) => ({ label: feature.nav, href: `#${feature.id}` }))
@@ -231,7 +228,7 @@ export default define.page<Data | undefined>(function Features({ state, data }) 
   ]
   return (
     <SiteFrame state={state} path="/features" head={head}>
-      <Hero demoHref={spa.try} />
+      <Hero spa={spa} />
       <div class="mx-auto grid w-full max-w-6xl gap-12 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-16">
         <div class="lg:col-span-3 xl:col-span-2">
           <OnThisPage links={sectionLinks(nav)} />
@@ -245,7 +242,7 @@ export default define.page<Data | undefined>(function Features({ state, data }) 
                   {...feature}
                   // The demo's plans sit under billing: here they read as an example, never as
                   // Seed's own price. They join here, not in `feature-tiers.tsx`.
-                  below={feature.id === `billing`
+                  below={spa.try && feature.id === `billing`
                     ? <FeatureDemoPlans offers={data?.offers} />
                     : feature.below}
                   more={pageLink(site, feature.id)}
@@ -282,7 +279,7 @@ export default define.page<Data | undefined>(function Features({ state, data }) 
           />
         </div>
       </Band>
-      <CtaBand demoHref={spa.try} lead={t.t(`CtaBand.seedLead`)} />
+      <CtaBand {...spa.cta} lead={spa.try ? t.t(`CtaBand.seedLead`) : undefined} />
       <ShotViewer />
     </SiteFrame>
   )
