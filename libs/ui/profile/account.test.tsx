@@ -1852,8 +1852,68 @@ describe("deleting the account from the profile", () => {
     expect(opened.calls).toHaveLength(1)
     expect(isOpen("account-delete-dialog")).toBe(true)
     expect(find("[data-e2e=account-delete-dialog] [role=status]").textContent)
-      .toBe("Checking your groups…")
+      .toBe("Checking your account…")
     expect(document.querySelector("[data-e2e=account-delete-password]")).toBeNull()
+  })
+
+  for (
+    const [endsAt, hint] of [
+      [
+        "2026-11-20T12:00:00.000Z",
+        `Your plan is cancelled but runs until ${
+          createFormatters().date("2026-11-20T12:00:00.000Z", "long")
+        }. Wait for it to end.`,
+      ],
+      [null, "Your plan is cancelled. Wait for the paid period to end."],
+    ] as const
+  ) {
+    it(`explains when to retry deletion ${endsAt ? "with" : "without"} a personal plan end date`, async () => {
+      const blockers = [
+        { groupId: null, name: null, reason: AccountDeletionBlockReason.PlanEnding, endsAt },
+      ]
+      await mount(withDeletion({ blockers }))
+      await openDeletion()
+
+      const dialog = find("[data-e2e=account-delete-dialog]")
+      expect(dialog.textContent).toContain(
+        "Before you can delete your account, resolve each item below.",
+      )
+      const item = find("[data-e2e=account-delete-blockers] li")
+      expect(item.textContent).toBe(`Your personal plan${hint}`)
+      expect(item.querySelector("a")).toBeNull()
+      expect(dialog.querySelector("form")).toBeNull()
+    })
+  }
+
+  const personal = {
+    groupId: null,
+    name: null,
+    reason: AccountDeletionBlockReason.Subscription,
+    endsAt: null,
+  }
+
+  it("keeps the personal cancellation hint between the Members and Billing links", async () => {
+    const blockers = [
+      { groupId: "g-1", name: "Family", reason: AccountDeletionBlockReason.Members, endsAt: null },
+      personal,
+      {
+        groupId: "g-2",
+        name: "Shop",
+        reason: AccountDeletionBlockReason.Subscription,
+        endsAt: null,
+      },
+    ]
+    await mount(withDeletion({ blockers }))
+    await openDeletion()
+
+    const items = [...document.querySelectorAll("[data-e2e=account-delete-blockers] li")]
+    expect(items.map((item) => item.querySelector("a")?.getAttribute("href"))).toEqual([
+      GROUP_PATHS.members("g-1"),
+      undefined,
+      GROUP_PATHS.billing("g-2"),
+    ])
+    expect(items[1].textContent).toBe("Your personal planCancel your personal plan first.")
+    expect(document.querySelector("[data-e2e=account-delete-dialog] form")).toBeNull()
   })
 
   it("lists each blocking group as a link to the tab that deals with it, with what it needs, and asks for no password", async () => {
@@ -1901,6 +1961,7 @@ describe("deleting the account from the profile", () => {
 
   it("names a group its plan holds without a link where the screens may not sell, and keeps what it needs", async () => {
     const blockers = [
+      personal,
       { groupId: "g-1", name: "Family", reason: AccountDeletionBlockReason.Members, endsAt: null },
       {
         groupId: "g-2",
@@ -1916,10 +1977,12 @@ describe("deleting the account from the profile", () => {
 
     const items = [...document.querySelectorAll("[data-e2e=account-delete-blockers] li")]
     expect(items.map((item) => item.querySelector("a")?.getAttribute("href") ?? null)).toEqual([
+      null,
       GROUP_PATHS.members("g-1"),
       null,
     ])
-    expect(items[1].textContent).toBe("ShopIt still has a paid plan. Cancel the plan first.")
+    expect(items[0].textContent).toBe("Your personal planCancel your personal plan first.")
+    expect(items[2].textContent).toBe("ShopIt still has a paid plan. Cancel the plan first.")
     expect(document.querySelector(`a[href="${GROUP_PATHS.billing("g-2")}"]`)).toBeNull()
   })
 
