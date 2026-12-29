@@ -16,14 +16,15 @@ The SPA's two pages name no kind, so a product's kind reuses them:
 - `/imports/new?kind=notes` picks the file, refusing a wrong type or a file past the kind's size
   before the upload, and lists the person's recent imports of that kind in the selected group.
 - `/imports/:importId` follows the import through its steps. While it is ready, the person matches
-  columns to fields; every change checks all the rows again 400 ms later. One check runs at a
-  time: a change while one runs waits for its answer, drops it and checks again with the latest
-  mapping. Problems show on the 20 preview rows, and the refused rows further down are listed by line, counted as a spreadsheet
-  counts them (the header is line 1). The save button names the count of rows a save writes. A
-  ready import, and one that asks the person for something, offers "Cancel import" behind a
-  confirmation: it deletes the import with its file and returns to the kind's picker. A saved
-  import offers the kind's list and an undo behind a confirmation. After a reload the page shows
-  the mapping, choices and kept rows of the last save asked for, from the import's `preview`.
+  columns to fields; every change checks all the rows again 400 ms later. One check runs at a time:
+  a change while one runs waits for its answer, drops it and checks again with the latest mapping.
+  Problems show on the 20 preview rows, and the refused rows further down are listed by line,
+  counted as a spreadsheet counts them (the header is line 1). The save button names the count of
+  rows a save writes. A ready import, and one that asks the person for something, offers "Cancel
+  import" behind a confirmation: it deletes the import with its file and returns to the kind's
+  picker. A saved import offers the kind's list and an undo behind a confirmation. After a reload
+  the page shows the mapping, choices and kept rows of the last save asked for, from the import's
+  `preview`.
 
 What both pages say when the group's plan has no room is under "Plan limits" below.
 
@@ -60,7 +61,8 @@ kind are `libs/ui/imports/import-kinds.ts`, and the state is `apps/spa/src/state
 
 The admin app's Imports module (`/imports`) lists every group's imports by status: the group, the
 kind, the uploader's id, the counts, how long the read and the save took, and why one failed or
-which plan limit refused its save. It never shows the file, its name, its cells, or the options and choices a person gave.
+which plan limit refused its save. It never shows the file, its name, its cells, or the options and
+choices a person gave.
 
 ## The steps
 
@@ -77,11 +79,11 @@ which plan limit refused its save. It never shows the file, its name, its cells,
 The file's bytes are kept in `imports.file` only while they are needed. They are dropped, with the
 preview's first 20 rows (`imports.sample`), when the import is saved or fails. Nightly cleanup
 deletes unsaved imports and their files more than a day after upload, including those waiting in
-`NEEDS_INPUT`. Once a save is accepted, cleanup counts that day from the save request instead, so
-an import the plan refused stays a day from its last save. `keptUntil` in the API's answer is that
-time, or `null` for an import with no file left. A `READY` or `NEEDS_INPUT` import the person cancels is deleted at once,
-with its file; no job waits on either status, so none is left behind. Saved and undone imports stay
-until their group or their uploader goes.
+`NEEDS_INPUT`. Once a save is accepted, cleanup counts that day from the save request instead, so an
+import the plan refused stays a day from its last save. `keptUntil` in the API's answer is that
+time, or `null` for an import with no file left. A `READY` or `NEEDS_INPUT` import the person
+cancels is deleted at once, with its file; no job waits on either status, so none is left behind.
+Saved and undone imports stay until their group or their uploader goes.
 
 ## The API
 
@@ -110,11 +112,11 @@ request past either cap is refused at once with 429 `IMPORT_BUSY` and `Retry-Aft
 file is read. A check and a save of the same import may run together.
 
 An upload asks whether the person may add the kind's records to the group, then whether the group's
-plan has room for one more, before it reads the file, so a refusal costs no memory. The API then takes one upload at a time from a person and four per API
-process, counted together with a group's file and the admin panel's blog images and catalog photos
-(`apps/api/middlewares/open-uploads.ts`). One more is refused at once with 429 `rate_limited` and
-`Retry-After: 1`. A file has three minutes to arrive; its place is free again when the request ends,
-however it ends.
+plan has room for one more, before it reads the file, so a refusal costs no memory. The API then
+takes one upload at a time from a person and four per API process, counted together with a group's
+file and the admin panel's blog images and catalog photos (`apps/api/middlewares/open-uploads.ts`).
+One more is refused at once with 429 `rate_limited` and `Retry-After: 1`. A file has three minutes
+to arrive; its place is free again when the request ends, however it ends.
 
 A group may hold at most `IMPORT_PENDING_MAX` (5) imports that still keep their file, and
 `IMPORT_PENDING_BYTES_MAX` (20 MiB) of those files. An upload past either is refused with 409
@@ -149,12 +151,12 @@ message names the exact problem.
 ## A save is whole or nothing
 
 The commit job reads the stored file again, checks every row under the saved mapping and writes
-every valid row in one transaction. It also writes the batch to `import_records` and drops the
-file. If the group's plan has no room, nothing is written and the import goes back to `READY` with
-its file, mapping, choices and kept rows ("Plan limits" below). If the uploader lost their role or
-the kind refuses the rows, nothing is written and the import is marked `FAILED` with the reason in
-words. Any other fault rolls the transaction back and the job is tried again. Both jobs run only on an import in the step they finish, so a rerun writes
-nothing twice.
+every valid row in one transaction. It also writes the batch to `import_records` and drops the file.
+If the group's plan has no room, nothing is written and the import goes back to `READY` with its
+file, mapping, choices and kept rows ("Plan limits" below). If the uploader lost their role or the
+kind refuses the rows, nothing is written and the import is marked `FAILED` with the reason in
+words. Any other fault rolls the transaction back and the job is tried again. Both jobs run only on
+an import in the step they finish, so a rerun writes nothing twice.
 
 Undo runs in the request, in one transaction. It hands the batch's ids to the kind's `undo`, which
 removes them through the aggregate's own delete. An id already gone is skipped.
