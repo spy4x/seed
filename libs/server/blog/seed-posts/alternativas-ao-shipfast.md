@@ -23,7 +23,7 @@ Se cada cliente paga a própria conta, a alternativa grátis ao ShipFast que eu 
 ShipFree. Se a empresa paga pela equipe inteira, eu testaria o Seed para cobrar por membro.
 
 Imagine que o cliente convide a contadora para conferir as contas. Ela consegue consultar os
-lançamentos sem poder alterá-los? Quanto a empresa passa a pagar?
+lançamentos sem poder alterá-los? A empresa paga por mais uma pessoa mesmo assim?
 
 Eu desenvolvo o Seed. Os preços, inclusive os do resumo, e os números das comunidades são os que
 encontrei em 3 de novembro de 2026. Se algo mudou,
@@ -110,7 +110,10 @@ Estes eram os números de cada comunidade em 3 de novembro de 2026.
 ## Que acesso dar à contadora?
 
 No Seed eu daria a ela o papel de leitora. Cada pessoa recebe um grupo ao se cadastrar, com papéis
-que vão até proprietário. O Stripe cobra pelo número de membros.
+que vão até proprietário.
+
+No Pro, o envio do convite não muda a cobrança. Só quando a contadora aceita é que o Stripe passa
+a contar mais um membro, mesmo que ela só possa ler.
 
 Entre os pagos, Makerkit e Supastarter incluem organizações. O Supastarter aceita cinco provedores,
 entre eles Stripe e Lemon Squeezy.
@@ -146,7 +149,6 @@ Anote quem paga. Se for uma equipe com administrador, descarte os kits em que vo
 grupos e papéis do zero. Escolha uma hospedagem que caiba no orçamento e uma tecnologia que você
 saiba depurar de madrugada.
 
-Antes de comprar, teste o cadastro na demo ou rode o código do repositório. Na
-[demo do Seed](https://app.seedsaas.com), abra o grupo que você administra como proprietário e
-confira os papéis dos membros fictícios. Para convidar a contadora, você precisa de uma conta
-cadastrada.
+Antes de comprar, teste a demo ou rode o código do repositório. Na tela de login do
+[Seed](https://app.seedsaas.com), escolha testar como convidado. Abra a lista de membros do seu
+grupo. Quem tem o papel que você daria à contadora?

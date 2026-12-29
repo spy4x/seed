@@ -23,7 +23,7 @@ Zahlt jeder Kunde für sein eigenes Konto, würde ich ShipFree als kostenlose Al
 ausprobieren. Zahlt eine Firma für das ganze Team, würde ich mit Seed pro Mitglied abrechnen.
 
 Ihr Kunde lädt seine Buchhalterin ein. Kann sie die Buchungen einsehen, ohne sie ändern zu dürfen?
-Wie viel mehr zahlt die Firma jetzt?
+Zahlt die Firma auch für einen reinen Lesezugang?
 
 Ich entwickle Seed. Die Preise, auch die in der Kurzfassung, und die Angaben zur Community stammen
 vom 3. November 2026. Hat sich etwas geändert?
@@ -113,7 +113,10 @@ Diese Zahlen habe ich am 3. November 2026 gefunden.
 ## Welche Rechte bekommt die Buchhalterin?
 
 In Seed würde ich ihr Leserechte geben. Bei der Registrierung erhält jeder eine Gruppe mit Rollen
-vom Leser bis zum Eigentümer. Stripe berechnet den Preis nach der Mitgliederzahl.
+vom Betrachter bis zum Eigentümer.
+
+Im Pro-Tarif ändert sich durch den Versand der Einladung nichts am Preis. Erst wenn die
+Buchhalterin annimmt, zählt Stripe ein weiteres Mitglied mit, auch wenn sie nur lesen darf.
 
 Unter den kostenpflichtigen Vorlagen unterstützen Makerkit und Supastarter Organisationen.
 Supastarter bietet fünf Zahlungsdienste an, darunter Stripe und Lemon Squeezy.
@@ -149,6 +152,6 @@ Schreiben Sie auf, wer zahlt. Bei einem Team mit Administrator streichen Sie all
 denen Sie Gruppen und Rollen erst entwickeln müssen. Wählen Sie bezahlbares Hosting und einen Stack,
 in dem Sie auch nachts Fehler finden.
 
-Testen Sie vor dem Kauf die Registrierung in der Demo oder starten Sie den Code aus dem Repository.
-Öffnen Sie in der [Seed-Demo](https://app.seedsaas.com) Ihre eigene Gruppe und prüfen Sie die Rollen
-der Beispielmitglieder. Um die Buchhalterin einzuladen, brauchen Sie ein registriertes Konto.
+Probieren Sie vor dem Kauf die Demo aus oder starten Sie den Code aus dem Repository. Wählen Sie
+auf der [Anmeldeseite von Seed](https://app.seedsaas.com) den Gastzugang zur Demo. Öffnen Sie die
+Mitgliederliste Ihrer eigenen Gruppe. Wer hat die Rolle, die Sie der Buchhalterin geben würden?

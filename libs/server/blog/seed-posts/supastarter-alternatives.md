@@ -24,7 +24,7 @@ For a team that pays by the seat, I'd try Seed as a free Supastarter alternative
 groups, roles and per-member billing through Stripe. Makerkit is the closest paid option.
 
 Suppose you build the app alone and sell it to an agency. You need a licence for one developer.
-When the agency invites another designer, it's the agency's subscription that needs to change.
+When another designer joins the team, the agency needs an extra seat. Your licence stays the same.
 
 I build Seed. I checked prices and GitHub stars on 4 November 2026, including the prices
 in the summary. If anything has changed,
@@ -81,11 +81,14 @@ My [comparison table](/compare) covers 20 features across six starters.
 
 ## How far can I get for free?
 
-In Seed the agency owner gets a group at sign-up. They can give the designer the editor role.
-The other roles are viewer, admin and owner.
+Seed's code is free. The agency owner gets a group at sign-up.
 
-Stripe bills per member. There's a free plan and a 14-day trial. A failed payment starts
-a grace period.
+If you turn on billing and keep the default plans, the agency can invite only viewers on
+Free. To invite the designer as an editor, it needs Pro. The 14-day trial counts.
+
+On Pro, sending an invitation adds no seat. Once the designer accepts, Stripe counts one
+more seat, even if the designer only has viewer access. A failed payment starts a grace
+period.
 
 You can sign in with a password, passkey, email code, Google or GitHub and add an authenticator
 app as a second factor. To issue a refund, look up the customer in the admin app. It runs on
@@ -149,6 +152,5 @@ If you sell individual accounts, the [ShipFast alternatives](/blog/shipfast-alte
 comparison covers seven options. For the agency, here's the two-minute test I'd run before
 cloning [Seed](https://github.com/spy4x/seed).
 
-One click opens the [live demo](https://app.seedsaas.com) as a guest with sample data.
-Open the group you own and check the sample members' roles. To invite the designer, you'll
-need a full account. Then open billing and check what the agency will owe.
+On [Seed's sign-in page](https://app.seedsaas.com), choose the guest demo. Open the member
+list in the group you own. Who can edit the team's work and who can only read it?

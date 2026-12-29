@@ -25,7 +25,7 @@ testen. Gruppen, Rollen und die Abrechnung pro Mitglied über Stripe sind dabei.
 kostenpflichtigen Vorlagen kommt Makerkit Supastarter am nächsten.
 
 Sie entwickeln die App allein und verkaufen sie an eine Agentur. Dafür brauchen Sie eine Lizenz für
-einen Entwickler. Stellt die Agentur eine weitere Designerin ein, ändert sich das Abo der Agentur.
+einen Entwickler. Kommt eine Designerin ins Team, braucht die Agentur einen weiteren Platz im Abo.
 
 Ich entwickle Seed. Die Preise, auch die in der Kurzfassung, und die GitHub-Sterne stammen vom 4.
 November 2026. Hat sich etwas geändert?
@@ -96,11 +96,15 @@ gesondert prüfen. Eine Rechtsberatung kann ich Ihnen hier nicht geben.
 
 ## Wie weit komme ich kostenlos?
 
-In Seed bekommt jeder bei der Registrierung eine Gruppe. Die Agentur kann der Designerin die Rolle
-einer Bearbeiterin geben. Die übrigen Rollen sind Leser, Administrator und Eigentümer.
+Der Code von Seed ist kostenlos. Bei der Registrierung bekommt die Agentur eine eigene Gruppe.
 
-Stripe rechnet pro Mitglied ab. Es gibt einen kostenlosen Tarif und eine Testphase von 14 Tagen.
-Schlägt eine Zahlung fehl, beginnt eine Nachfrist.
+Wenn Sie die Abrechnung einschalten und die voreingestellten Tarife beibehalten, kann die Agentur
+im Tarif Free nur Betrachter einladen. Um die Designerin als Bearbeiterin einzuladen, braucht die
+Agentur Pro. Das geht schon während der 14 Tage Probezeit.
+
+Im Pro-Tarif belegt die Einladung selbst keinen Platz. Erst wenn die Designerin annimmt, zählt
+Stripe ein weiteres Mitglied mit, auch bei reinem Lesezugriff. Schlägt eine Zahlung fehl,
+beginnt eine Nachfrist.
 
 Zur Anmeldung dienen Passwort, Passkey, E-Mail-Code, Google oder GitHub, als zweiter Faktor eine
 Authenticator-App. Für eine Rückerstattung suchen Sie den Kunden im Adminbereich, der unter einer
@@ -161,6 +165,6 @@ Für Einzelkunden habe ich sieben [Alternativen zu ShipFast](/de/blog/shipfast-a
 verglichen. Für die Agentur würde ich mir vor dem Klonen des
 [Repositorys](https://github.com/spy4x/seed) zwei Minuten Zeit nehmen.
 
-Ein Klick öffnet die [Demo](https://app.seedsaas.com) als Gast. Prüfen Sie in Ihrer eigenen Gruppe
-die Rollen der Beispielmitglieder. Um die Designerin einzuladen, brauchen Sie ein registriertes
-Konto. Sehen Sie dann in der Abrechnung nach, was die Agentur zahlen wird.
+Wählen Sie auf der [Anmeldeseite von Seed](https://app.seedsaas.com) den Gastzugang zur Demo.
+Öffnen Sie die Mitgliederliste Ihrer eigenen Gruppe. Wer darf die Notizen bearbeiten und wer darf
+sie nur lesen?

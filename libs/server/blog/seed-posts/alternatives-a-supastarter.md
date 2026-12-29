@@ -89,11 +89,15 @@ Makerkit proposait une remise et sa FAQ reprenait encore les prix barrés. Le
 
 ## Que peut-on faire gratuitement ?
 
-Dans Seed, chaque personne reçoit un groupe à l’inscription. L’agence peut donner à la graphiste le
-rôle de rédactrice. Les autres rôles sont lecteur, administrateur et propriétaire.
+Le code de Seed est gratuit. L’agence obtient son propre groupe à l’inscription.
 
-Stripe facture par membre. Il existe une formule gratuite et un essai de 14 jours. En cas d’échec du
-paiement, le client dispose d’un délai de grâce.
+Si vous activez la facturation et gardez les formules par défaut, l’agence ne peut inviter que
+des lecteurs avec Free. Pour inviter la graphiste avec le rôle d’éditeur, il lui faut Pro.
+Elle peut le faire pendant les 14 jours d’essai.
+
+Avec Pro, l’envoi de l’invitation n’ajoute aucune place. Dès que la graphiste accepte, Stripe
+compte une place de plus, même pour un accès en lecture seule. En cas d’échec du paiement,
+le client dispose d’un délai de grâce.
 
 Vous pouvez vous connecter par mot de passe, clé d’accès, code par e-mail, Google ou GitHub et
 ajouter une application d’authentification comme second facteur. Pour rembourser un client, cherchez
@@ -156,6 +160,6 @@ Si vous vendez aux particuliers, j’ai comparé sept
 [alternatives à ShipFast](/fr/blog/alternatives-a-shipfast). Pour l’agence, je prendrais deux
 minutes avant de cloner [le dépôt](https://github.com/spy4x/seed).
 
-Un clic ouvre la [démo](https://app.seedsaas.com) en mode invité. Ouvrez le groupe dont vous êtes
-propriétaire et regardez les rôles des membres fictifs. Pour inviter la graphiste, créez un compte.
-Consultez ensuite la facturation pour savoir combien l’agence devra payer.
+Sur la page de connexion de [Seed](https://app.seedsaas.com), choisissez la démo en mode invité.
+Ouvrez la liste des membres du groupe dont vous êtes propriétaire. Qui peut modifier les notes
+et qui peut seulement les lire ?

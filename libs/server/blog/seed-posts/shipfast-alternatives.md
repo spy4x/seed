@@ -100,10 +100,13 @@ were neck and neck on GitHub.
 
 ## What happens when the accountant joins?
 
-In Seed I'd give her the viewer role. Everyone gets a group at sign-up, roles go up to owner
-and Stripe bills by the number of members. If I wanted a paid kit with organizations, I'd
-compare Makerkit with Supastarter, which supports five payment providers including Stripe and
-Lemon Squeezy.
+In Seed I'd give her the viewer role so she can read the books without editing them. On Pro,
+sending the invitation adds no seat. Once she accepts, the company pays for one more seat,
+even for read-only access.
+
+Everyone gets a group at sign-up, and roles go up to owner. If I wanted a paid kit with
+organizations, I'd compare Makerkit with Supastarter, which supports five payment providers
+including Stripe and Lemon Squeezy.
 
 For sign-in, Seed offers passwords, passkeys, email codes, Google and GitHub. You can add an
 authenticator app as a second factor.
@@ -138,7 +141,6 @@ Write down who pays. If it's a team with an admin, drop any kit where you still 
 build groups and roles. Pick hosting you're willing to pay for and a stack you can debug at
 2 a.m.
 
-Before buying, try signing up in the demo or run the repository locally. In
-[Seed's demo](https://app.seedsaas.com) you get the app as it ships, with sample accounts
-and data. Open the group you own and check which role you'd give the accountant. To send
-an invitation you'll need a full account.
+Before buying, try the demo or run the repository locally. On
+[Seed's sign-in page](https://app.seedsaas.com), choose the guest demo. Open the member list
+in the group you own. Who has the role you'd give the accountant?

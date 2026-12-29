@@ -95,11 +95,14 @@ fecha.
 
 ## ¿Qué incluye la opción gratuita?
 
-En Seed, quien se registra recibe un grupo. La agencia puede darle a la diseñadora el rol de
-editora. Los demás roles son lector, administrador y propietario.
+El código de Seed es gratuito. Al registrarse, la agencia recibe su propio grupo.
 
-Stripe cobra por miembro. Hay un plan gratuito y una prueba de 14 días. Si falla el cobro, hay un
-periodo de gracia.
+Si activas la facturación y mantienes los planes predeterminados, en Free solo se puede invitar a
+lectores. Para invitar a la diseñadora como editora, la agencia necesita Pro. Basta con la prueba
+de 14 días.
+
+En Pro, enviar la invitación no añade ninguna plaza. Cuando la diseñadora acepta, Stripe cuenta
+una plaza más, incluso si se une como lectora. Si falla el cobro, hay un periodo de gracia.
 
 Puedes entrar con contraseña, clave de acceso, código por correo, Google o GitHub y añadir una
 aplicación de autenticación como segundo factor. Para devolver un pago busca al cliente en el panel
@@ -156,6 +159,5 @@ Si vendes a particulares, en [alternativas a ShipFast](/es/blog/alternativas-a-s
 siete opciones. Para la agencia dedicaría dos minutos a esta prueba antes de clonar
 [el repositorio](https://github.com/spy4x/seed).
 
-Con un clic entras en la [demo](https://app.seedsaas.com) como invitado. Abre el grupo del que eres
-propietario y revisa los roles de los miembros de ejemplo. Para invitar a la diseñadora necesitas
-una cuenta registrada. Después abre la página de facturación y comprueba cuánto pagará la agencia.
+En la pantalla de acceso a [Seed](https://app.seedsaas.com), elige la demo como invitado. Abre la
+lista de miembros del grupo del que eres propietario. ¿Quién puede editar y quién solo puede leer?

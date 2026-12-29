@@ -90,11 +90,14 @@ como merchant of record e vendem por você. No Seed, incluir esse serviço ainda
 
 ## O que já vem de graça?
 
-No Seed, quem se cadastra recebe um grupo. A agência pode dar à designer o papel de editora. Os
-outros são leitor, administrador e proprietário.
+O código do Seed é grátis. Ao se cadastrar, a agência ganha um grupo próprio.
 
-O Stripe cobra por membro. Há um plano grátis e um teste de 14 dias. Se o pagamento falhar, há um
-prazo de tolerância.
+Se você ativar a cobrança e mantiver os planos padrão, a agência só poderá convidar leitores no
+Free. Para convidar a designer como editora, a agência precisa do Pro. Já dá para fazer isso nos
+14 dias de teste.
+
+No Pro, o envio do convite não muda a cobrança. Quando a designer aceita, o Stripe conta mais um
+membro, mesmo que ela entre como leitora. Se o pagamento falhar, há um prazo de tolerância.
 
 Você entra com senha, chave de acesso, código por e-mail, Google ou GitHub e pode adicionar um app
 autenticador como segundo fator. Para reembolsar um cliente, procure o cadastro dele no painel de
@@ -152,6 +155,5 @@ Para quem vende a pessoas físicas, comparei sete
 [alternativas ao ShipFast](/pt-BR/blog/alternativas-ao-shipfast). Para a agência, eu faria este
 teste de dois minutos antes de clonar [o repositório](https://github.com/spy4x/seed).
 
-Entre na [demo](https://app.seedsaas.com) como convidado com um clique. Abra o grupo do qual você é
-proprietário e confira os papéis dos membros fictícios. Para convidar a designer é preciso se
-cadastrar. Depois abra a área de cobrança e confira quanto a agência vai pagar.
+Na tela de login do [Seed](https://app.seedsaas.com), escolha testar como convidado. Abra a lista
+de membros do grupo do qual você é proprietário. Quem pode editar e quem só pode ler?

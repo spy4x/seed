@@ -23,7 +23,7 @@ Si cada cliente paga su cuenta, la alternativa gratuita a ShipFast que probaría
 Si la empresa paga por todo el equipo, probaría Seed para cobrar por miembro.
 
 Imagina que tu cliente invita a su contable a revisar las cuentas. ¿Puede consultarlas sin tocar las
-cifras? ¿Cuánto sube la factura al añadirla?
+cifras? ¿La empresa paga por otra plaza aunque la contable solo pueda leer?
 
 Yo desarrollo Seed. Los precios, incluidos los del resumen, y las cifras de las comunidades son los
 que encontré el 3 de noviembre de 2026. Si algo ha cambiado,
@@ -109,7 +109,10 @@ Estas eran las cifras de cada comunidad el 3 de noviembre de 2026.
 ## ¿Qué permisos le doy a la contable?
 
 En Seed le daría el rol de lectora. Cada persona recibe un grupo al registrarse, con roles que
-llegan hasta propietario. Stripe cobra según el número de miembros.
+llegan hasta propietario.
+
+En Pro, enviar la invitación no añade ninguna plaza. Cuando la contable acepta, Stripe cobra a la
+empresa una plaza más, aunque ella solo tenga permiso de lectura.
 
 Si prefieres una plantilla de pago con organizaciones, compara Makerkit con Supastarter. Este último
 admite cinco proveedores, entre ellos Stripe y Lemon Squeezy.
@@ -146,6 +149,6 @@ Anota quién paga. Si es un equipo con administrador, descarta las opciones dond
 grupos y roles desde cero. Elige un alojamiento que puedas pagar y tecnologías que sepas depurar de
 madrugada.
 
-Antes de comprar, prueba el registro en la demo o ejecuta el código del repositorio. En la
-[demo de Seed](https://app.seedsaas.com) abre el grupo del que eres propietario y mira los roles de
-los miembros de ejemplo. Para invitar a la contable necesitas una cuenta registrada.
+Antes de comprar, prueba la demo o ejecuta el código del repositorio. En la pantalla de acceso a
+[Seed](https://app.seedsaas.com), elige la demo como invitado. Abre la lista de miembros de tu grupo.
+¿Quién tiene el rol que le darías a la contable?

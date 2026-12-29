@@ -24,7 +24,7 @@ j’essaierais est ShipFree. Si une entreprise paie pour toute son équipe, je c
 facturer par membre.
 
 Votre client invite sa comptable à vérifier ses dépenses. Peut-elle les consulter sans pouvoir les
-modifier ? Combien cette invitation va-t-elle lui coûter ?
+modifier ? Faut-il payer une place de plus pour un accès en lecture seule ?
 
 Je développe Seed. Les tarifs, y compris ceux du résumé, et les chiffres des communautés datent de
 ma visite du 3 novembre 2026. Si quelque chose a changé,
@@ -112,7 +112,10 @@ Voici les chiffres que j’ai relevés le 3 novembre 2026.
 ## Quel rôle donner à la comptable ?
 
 Dans Seed, je lui donnerais le rôle de lectrice. Chaque personne obtient un groupe à l’inscription,
-avec des rôles allant jusqu’à celui de propriétaire. Stripe facture selon le nombre de membres.
+avec des rôles allant jusqu’à celui de propriétaire.
+
+Avec Pro, l’envoi de l’invitation n’ajoute aucune place. Dès que la comptable accepte, Stripe
+compte une place de plus, même si elle n’a accès qu’à la lecture.
 
 Parmi les offres payantes, Makerkit et Supastarter gèrent les organisations. Supastarter propose
 cinq prestataires de paiement, dont Stripe et Lemon Squeezy.
@@ -149,6 +152,6 @@ Notez qui paie. Pour une équipe avec un administrateur, écartez les modèles o
 pour les groupes et les rôles. Choisissez un hébergement dans vos moyens et des outils que vous
 saurez déboguer en pleine nuit.
 
-Avant d’acheter, testez l’inscription dans la démo ou lancez le code du dépôt. Dans la
-[démo de Seed](https://app.seedsaas.com), ouvrez le groupe dont vous êtes propriétaire et regardez
-les rôles des membres fictifs. Pour inviter la comptable, il faudra créer un compte.
+Avant d’acheter, essayez la démo ou lancez le code du dépôt. Sur la page de connexion de
+[Seed](https://app.seedsaas.com), choisissez la démo en mode invité. Ouvrez la liste des membres
+de votre groupe. Qui a le rôle que vous donneriez à la comptable ?
