@@ -147,6 +147,17 @@ export interface BlogPost {
   newsletterSentAt: string | null
   /** How many confirmed subscribers the list had when the issue was queued. */
   newsletterRecipients: number | null
+  /** Worker results on the admin detail read, once sending starts. Older logs can lack counts. */
+  newsletterOutcome?: {
+    sent: number | null
+    /** Distinct failure marks without a success. Temporary marks expire on completion. */
+    failed: number | null
+    /** Includes unclassified errors and temporary failures. Never add this to failed. */
+    lastAttemptFailed: number | null
+    /** Remaining worker audience, known only after completion. */
+    skipped: number | null
+    completedAt: string | null
+  }
   /** When the Dev.to cross-post was settled, once ever: made, or skipped. */
   crosspostedAt: string | null
   /** The Dev.to article's address, when the cross-post was made. */
