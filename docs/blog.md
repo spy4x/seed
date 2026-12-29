@@ -414,7 +414,8 @@ file up to 20 MB, and a required description that becomes the image's alt text. 
 another type or a larger file in words before anything is sent. Submit uploads the image and puts
 `![description](/blog/images/<id>/widest.webp)` in a paragraph of its own: over the selection, at
 the cursor, or at the end when the body never had focus. The dialog then closes and the cursor
-stands just after the image. The public demo's admin does not see the control.
+stands just after the image. The control is hidden from the public demo's admin and when
+[Files is off](files.md).
 
 - **Upload.** The app makes the image's id (a UUID v7) and sends the raw bytes to
   `POST /api/admin/blog/images?id=<id>` with the type as `content-type`. The API checks that the
@@ -687,7 +688,8 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
   replacement makes it a draft again; once a channel sent the cut, or it is published, the
   buttons go and the files are locked. A long cut with thumbnail candidates shows them under the
   thumbnail, the chosen one marked: pressing another makes it the thumbnail, and locked files show
-  them without buttons.
+  them without buttons. With [Files off](files.md), only the Added or Missing badges and any
+  lock notice remain in this section.
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
