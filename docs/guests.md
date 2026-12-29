@@ -32,8 +32,8 @@ Guest accounts are on by default. To turn them off:
 account yet?". A guest made before the switch can still keep their account.
 
 Compose passes the same value to the SPA as `SPA_GUEST` and the website as `GUEST_MODE`.
-With guests off, the website offers sign-up instead of a trial unless `DEMO_ORIGIN` points to a
-[separate demo](demo.md#a-demo-on-its-own-host).
+With guests off, the website offers sign-up instead of a trial, or sign-in with `SIGN_UP=invite`,
+unless `DEMO_ORIGIN` points to a [separate demo](demo.md#a-demo-on-its-own-host).
 
 The line under "Try it now" covers both trying the app and creating an account, and links to the
 terms and the privacy

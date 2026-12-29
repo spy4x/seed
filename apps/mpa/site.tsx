@@ -102,27 +102,35 @@ export const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const
  * website has no session, the product signs people in. `/try` is the demo's when `DEMO_ORIGIN`
  * puts the demo on a host of its own. A link to `try` carries `rel="nofollow"`
  * ({@link TRY_REL}), and the app's `robots.txt` keeps crawlers off it.
+ *
+ * With `inviteOnly` there is no `signUp`: every ask for an account is an ask to sign in.
  */
 export function spaLinks(
-  { spaOrigin, demoOrigin, canTry }: Pick<State, "spaOrigin" | "demoOrigin" | "canTry">,
+  { spaOrigin, demoOrigin, canTry, inviteOnly }: Pick<
+    State,
+    "spaOrigin" | "demoOrigin" | "canTry" | "inviteOnly"
+  >,
   next?: string,
 ) {
   const origin = demoOrigin ?? spaOrigin
   const demo = canTry
     ? `${origin}/try${next ? `?${new URLSearchParams({ next })}` : ""}`
     : undefined
-  const signUp = `${spaOrigin}${SCREEN_PATHS.signUp}`
+  const signIn = `${spaOrigin}${SCREEN_PATHS.signIn}`
+  const signUp = inviteOnly ? undefined : `${spaOrigin}${SCREEN_PATHS.signUp}`
   return {
-    signIn: `${spaOrigin}${SCREEN_PATHS.signIn}`,
+    signIn,
     signUp,
     try: demo,
     primary: {
-      href: demo ?? signUp,
+      href: demo ?? signUp ?? signIn,
       rel: demo ? TRY_REL : undefined,
-      "data-umami-event": demo ? "try-demo" : "sign-up",
+      "data-umami-event": demo ? "try-demo" : signUp ? "sign-up" : "sign-in",
     },
-    label: demo ? TRY_ENTRY.label : "CtaBand.signUp",
-    cta: demo ? { demoHref: demo } : { ask: "account" as const, signUpHref: signUp },
+    label: demo ? TRY_ENTRY.label : signUp ? "CtaBand.signUp" : "SiteFooter.signIn",
+    cta: demo
+      ? { demoHref: demo }
+      : { ask: "account" as const, signUpHref: signUp, signInHref: signIn },
   }
 }
 
@@ -296,6 +304,7 @@ export interface SiteFrameProps {
     | "spaOrigin"
     | "demoOrigin"
     | "canTry"
+    | "inviteOnly"
     | "newsletter"
     | "formTicket"
     | "blog"
@@ -433,7 +442,9 @@ export function SiteFrame(
                     : []),
                   { id: `docs`, label: t.t(`SiteSearchCommand.docs`), href: href(DOCS_PATH) },
                   { id: `sign-in`, label: t.t(`SiteFooter.signIn`), href: spa.signIn },
-                  { id: `sign-up`, label: t.t(`SiteSearchCommand.signUp`), href: spa.signUp },
+                  ...(spa.signUp
+                    ? [{ id: `sign-up`, label: t.t(`SiteSearchCommand.signUp`), href: spa.signUp }]
+                    : []),
                   { id: `star`, label: t.t(`SiteSearchCommand.star`), href: REPOSITORY_URL },
                 ]}
                 theme={{
@@ -459,7 +470,7 @@ export function SiteFrame(
                       <span class="max-sm:hidden">{t.t(`SiteFrame.tryDemo`)}</span>
                     </>
                   )
-                  : t.t(`SiteSearchCommand.signUp`)}
+                  : t.t(spa.signUp ? `SiteSearchCommand.signUp` : `SiteFooter.signIn`)}
               </Button>
             </div>
           </>
