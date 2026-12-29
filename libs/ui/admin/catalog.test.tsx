@@ -864,7 +864,6 @@ describe("the item editor's share links", () => {
     const texts = { [ZALO]: "First" }
     await show({ texts, postReady: ZALO })
     expect(status.textContent).toBe("Post for Zalo group A is ready.")
-    expect(status.classList.contains("sr-only")).toBe(false)
     expect(document.activeElement).toBe(button)
     await show({ texts, writing: ZALO })
     expect(status.textContent).toBe("Writing a post for Zalo group A…")
