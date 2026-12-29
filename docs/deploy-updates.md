@@ -169,6 +169,11 @@ migrations. **This loses every write made since that copy**, so prefer a forward
    [its steps](restore.md#from-a-copy-made-by-another-tool) 1 to 3 instead. Then restart Valkey as
    step 6 of Restore says, but **skip its `migrate`**: the server still has the new files and would
    apply them again.
+
+   The copy also brings back old access: people blocked, demoted or removed since then have it
+   again. The deploy in step 4 starts the app, so compare access and block people again now, as
+   [What a restore undoes](restore.md#what-a-restore-undoes) says. Files deleted since the copy stay
+   missing until you put [the file store](restore.md#the-file-store) back too.
 3. [Reconcile mail](restore.md#reconcile-mail) now, since the next deploy starts the worker. If you
    use Stripe, also resolve stale billing jobs in `outbox_events` first.
 4. Make the rollback branch above and run `deno task deploy`. The restored database has no record of
