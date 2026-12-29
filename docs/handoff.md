@@ -330,9 +330,18 @@ fails the start when the file is missing; `deno task deploy` generates it on the
 
 Live updates between tabs need the worker too: without it a group created in one tab shows in
 another only after a reconnect or a reload, and the e2e test "a group created in one tab appears in
-the other tab without a reload or reconnect" fails. Compose runs it as `worker`; outside compose,
-start it with `deno run --allow-sys -E -N apps/worker/+main.ts` and the API's `DB_*`, `ENV` and
-`DOMAIN` values. It also sends the password reset mails.
+the other tab without a reload or reconnect" fails. Compose runs it as `worker`. Outside Compose,
+export the API's `DB_*`, `ENV`, `DOMAIN` and `DEV_EMAIL` values and use the same web push keys
+as above. From the repository root, with the keys in `./vapid.json`, run:
+
+```sh
+deno run --allow-sys --allow-env --allow-net \
+  --allow-read=/tmp/images,libs/server/blog/seed-posts,vapid.json \
+  --allow-write=/tmp/images --allow-run=vips,vipsheader apps/worker/+main.ts
+```
+
+If you set `VAPID_KEYS_PATH`, replace `vapid.json` in `--allow-read` with that path.
+Image jobs need `vips` and `vipsheader` on `PATH`. The worker also sends password reset mail.
 
 ## Where to find a pattern
 
