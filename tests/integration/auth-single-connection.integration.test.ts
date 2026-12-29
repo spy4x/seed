@@ -271,11 +271,14 @@ async function mailedCode(setup: postgres.Sql, email: string): Promise<string> {
       return Promise.resolve({ ok: true, accepted: [email], duplicates: [] })
     },
   }
-  await createOutboxProcessor(setup, {
-    store: createPostgresAuthStore(setup),
-    sender,
-    brand: { webAppUrl: ORIGIN },
-    log: () => {},
+  await createOutboxProcessor({
+    sql: setup,
+    mail: {
+      store: createPostgresAuthStore(setup),
+      sender,
+      brand: { webAppUrl: ORIGIN },
+      log: () => {},
+    },
   }).drainOnce()
   const mail = sent.findLast((message) => message.to === email)
   if (!mail) throw new Error(`no code mail to ${email}`)

@@ -408,16 +408,12 @@ Deno.test("a group's second paying subscription is cancelled and refunded", asyn
     await t.step("the worker cancels the duplicate at once and refunds its payment", async () => {
       const { groupId, row } = await paidTwice(sql, billing, "worker")
       const { provider, cancels, refunds } = recordingProvider()
-      const processor = createOutboxProcessor(
+      const processor = createOutboxProcessor({
         sql,
-        NO_MAIL,
+        mail: NO_MAIL,
         provider,
-        null,
-        0,
-        true,
-        null,
-        JOBS_ON_TEST_PLANS,
-      )
+        jobs: JOBS_ON_TEST_PLANS,
+      })
 
       expect((await processor.drainOnce()).failed).toBe(0)
 

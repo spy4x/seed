@@ -175,11 +175,14 @@ async function withFixture(
         return Promise.resolve({ ok: true, accepted: [], duplicates: [] })
       },
     }
-    const processor = createOutboxProcessor(sql, {
-      store: createPostgresAuthStore(sql),
-      sender,
-      brand: { webAppUrl: WEB_APP_URL },
-      log: () => {},
+    const processor = createOutboxProcessor({
+      sql,
+      mail: {
+        store: createPostgresAuthStore(sql),
+        sender,
+        brand: { webAppUrl: WEB_APP_URL },
+        log: () => {},
+      },
     })
     let ip = 0
     await body({
