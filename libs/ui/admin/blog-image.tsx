@@ -2,7 +2,7 @@
 // picks an image and says what it shows; the app uploads it and the body gets its Markdown.
 import type { JSX } from "preact"
 import { createPortal } from "preact/compat"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
 import { BLOG_IMAGE_MAX_BYTES, BLOG_IMAGE_TYPES } from "@domain/blog"
 import { Button } from "@spy4x/preact-ui/button"
 import { DialogActions } from "@spy4x/preact-ui/dialog-actions"
@@ -103,7 +103,7 @@ export function AdminBlogImage(props: AdminBlogImageProps): JSX.Element {
   const portal = useRef<HTMLElement>(null)
   const selection = useRef<BlogImageSelection | null>(null)
   const [caret, setCaret] = useState<number | null>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const body = props.textarea()
     const mark = () => focused.current = true
     body?.addEventListener(`focus`, mark)

@@ -189,6 +189,20 @@ describe(`insertBlogImage`, () => {
 })
 
 describe(`the Insert image dialog`, () => {
+  it(`inserts at the start when the body gets focus immediately after render`, async () => {
+    await act(async () => {
+      await mount()
+      textarea().focus()
+      textarea().setSelectionRange(0, 0)
+    })
+    await open()
+    await chooseFile(png())
+    await describeAs(`A`)
+    await submit()
+
+    expect(textarea().value).toBe(`![A](${ADDRESS})\n\n${BODY}`)
+  })
+
   it(`inserts at the cursor, closes, and puts focus back in the body just after the image`, async () => {
     const { calls, postSaves } = await mount()
     await act(() => {
