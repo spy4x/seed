@@ -19,33 +19,43 @@ publishAt: 2026-11-02T09:00:00Z
 newsletter: false
 ---
 
-The main alternatives to ShipFast are free, MIT-licensed starters (Seed, Open SaaS, ShipFree, the
-Next.js SaaS Starter and Ixartz's SaaS Boilerplate) and pricier paid kits (Makerkit and
-Supastarter). Which one beats ShipFast depends on one question: do you sell to single people or to
-teams? ShipFast is built for the first; most of the alternatives below differ in how far they go
-on the second.
+If each customer pays for their own account, ShipFree is the free ShipFast alternative I'd try
+first. If a company pays for everyone on the team, I'd try Seed for per-member billing.
 
-I build Seed, one of the seven, so I am not neutral. That is why every fact about another product
-links to the page it came from, and why there is a section on when ShipFast is the better pick.
-I read every page on 3 November 2026. A fact is out of date?
-[Open an issue](https://github.com/spy4x/seed/issues) and I will fix it.
+Say your customer invites an accountant to read the books. Can she look without changing a
+thing? Does the customer pay for another seat? A Stripe checkout answers neither question.
 
-## What does ShipFast give you for the money?
+I build Seed. I checked the linked pages on 3 November 2026. That's the date of the prices and
+community counts here, including the prices at the top. If something has changed,
+[open an issue](https://github.com/spy4x/seed/issues) and I'll fix it.
 
-ShipFast is a Next.js boilerplate by Marc Lou. Its [sales page](https://shipfa.st/) lists $199
-for Starter and $249 for All-in, paid once, and $299 with his CodeFast course. You get sign-in with
-Google or magic links (NextAuth), MongoDB or Supabase, Stripe or Lemon Squeezy, Mailgun or Resend
-for email, a blog and SEO helpers. The page counts about 8,400 makers and a Discord of 5,000+.
+## What did a ShipFast licence cover?
 
-The [licence](https://shipfa.st/license) lets you build unlimited projects, commercial ones too,
-but you may not resell or redistribute the boilerplate, and ShipFast keeps the rights to its code.
-The licence says nothing about open-sourcing, so ask ShipFast before you publish code built on it.
+Marc Lou's [ShipFast page](https://shipfa.st/) showed these one-time prices on 3 November 2026.
 
-What the page does not list: groups or organizations, roles, a second sign-in factor, passkeys, an
-admin panel or translations. For a tool one person pays for, you may never miss them. For a B2B
-product, they are the first month of work.
+| Edition                            | Price |
+| ---------------------------------- | ----- |
+| Starter                            | $199  |
+| All-in                             | $249  |
+| Bundle with Marc's CodeFast course | $299  |
 
-## The alternatives side by side
+The [licence](https://shipfa.st/license) lets you build as many commercial projects as you like.
+ShipFast keeps the rights to the boilerplate. You can't resell it or pass it on.
+
+I'd ask before publishing the source of my app. The licence doesn't address that case.
+
+For a Next.js app, you get Google sign-in and magic links through NextAuth. Pick MongoDB or
+Supabase for data, Stripe or Lemon Squeezy for payments and Mailgun or Resend for email.
+There's a blog and help with SEO.
+
+I couldn't find groups, organizations or roles on the page. I didn't see a second sign-in
+factor, passkeys, an admin panel or translations either. On a B2B app I could easily spend my
+first month building those.
+
+## Which kits handle teams?
+
+I took these prices and features from the linked pages on 3 November 2026. “Not listed” means
+I couldn't find it there. You can still build it.
 
 | Starter                                                               | Price               | Licence                 | Stack                                   | Teams and roles              | Hosting                             |
 | --------------------------------------------------------------------- | ------------------- | ----------------------- | --------------------------------------- | ---------------------------- | ----------------------------------- |
@@ -58,59 +68,77 @@ product, they are the first month of work.
 | [Makerkit](https://makerkit.dev/pricing)                              | $299 or $599 once   | Paid; Lite kit is MIT   | Next.js, React Router or TanStack Start | Yes                          | Vercel, Cloudflare, Docker or a VPS |
 | [Supastarter](https://supastarter.dev/)                               | $349 to $1,499 once | Paid                    | Next.js, Nuxt or TanStack Start         | Yes, seat-based billing      | Vercel, serverless or Docker        |
 
-"Not listed" means the product's own pages do not mention it, not that it can never be added.
-Makerkit's prices are its discounted ones; the list prices are $349 and $649. The free edition of
-Ixartz's boilerplate has no Stripe: payments come with its paid Pro and Max editions.
+Makerkit showed these discounts on 3 November 2026. With Ixartz, you need Pro or Max for Stripe
+payments.
 
-## Which free ShipFast alternative is closest?
+| Makerkit list price | Discounted price |
+| ------------------- | ---------------- |
+| $349                | $299             |
+| $649                | $599             |
 
-**ShipFree** is the closest copy of the idea: a free Next.js kit that calls itself an alternative
-to ShipFast, now on Bun, Drizzle and Better Auth, with Stripe and five other payment providers and
-English, French and Spanish. About 1,700 GitHub stars.
+## Which free kit comes closest to ShipFast?
 
-**Open SaaS** is the most popular free kit here, with about 16,200 stars. It runs on the Wasp
-framework and brings an admin dashboard, file uploads to S3, Stripe, Polar or Lemon Squeezy, and
-a docs site.
+ShipFree pitches itself as a ShipFast alternative. You stay on Next.js and get Better Auth
+alongside Bun and Drizzle. It supports Stripe and five other payment providers, and comes in
+English, French and Spanish.
 
-**The Next.js SaaS Starter**, also about 16,200 stars, is deliberately small: email sign-in,
-Stripe Checkout, teams with Owner and Member roles. A base to read in an afternoon, then build on.
+I'd pick Open SaaS for an admin dashboard and S3 uploads on Wasp. It includes a docs site and
+takes payments through Stripe, Polar or Lemon Squeezy.
 
-## Which alternative fits a product for teams?
+I'd pick the Next.js SaaS Starter if I wanted to read the whole thing in an afternoon.
+It covers email sign-in, Stripe Checkout and teams with Owner and Member roles.
 
-This is where Seed is strongest, and where I would look before buying anything. In Seed, every
-person gets a group at sign-up, groups have roles from viewer to owner, and Stripe bills per
-member, so the price follows the team. Sign-in is done: password, passkeys, sign-in links, Google
-and GitHub, and an authenticator app as a second factor. An admin panel on its own host finds a
-person, refunds a payment and writes every action to an audit log. The app works offline and
-updates in real time, and the whole product speaks nine languages.
+Here's how big those communities were on 3 November 2026. Open SaaS and the Next.js starter
+were neck and neck on GitHub.
 
-All of it runs on one server you rent, with Docker Compose, Postgres and monitoring included, so
-the bill is a fixed price per month, not one that grows with traffic. Seed is free and
-MIT-licensed: you can sell, fork or open-source what you build. The [comparison table](/compare) lists 19 capabilities across six starters.
+| Project              | Community                                 |
+| -------------------- | ----------------------------------------- |
+| ShipFast             | About 8,400 makers, over 5,000 on Discord |
+| ShipFree             | About 1,700 GitHub stars                  |
+| Open SaaS            | About 16,200 GitHub stars                 |
+| Next.js SaaS Starter | About 16,200 GitHub stars                 |
 
-Among the paid kits, **Supastarter** and **Makerkit** have organizations too, and Supastarter
-offers five payment providers, Stripe and Lemon Squeezy among them.
+## What happens when the accountant joins?
 
-## When is ShipFast still the better pick?
+In Seed I'd give her the viewer role. Everyone gets a group at sign-up, roles go up to owner
+and Stripe bills by the number of members. If I wanted a paid kit with organizations, I'd
+compare Makerkit with Supastarter, which supports five payment providers including Stripe and
+Lemon Squeezy.
 
-- You want Next.js and React, and want to stay in that ecosystem.
-- You sell to single users, and want a landing page, payments and a blog live this weekend.
-- You want a large community to ask: ShipFast's Discord and its course are part of what you buy.
-- You need Lemon Squeezy today. Seed bills through Stripe only; a merchant-of-record provider is
-  an open idea ([#584](https://github.com/spy4x/seed/issues/584)), not a plan.
-- You deploy to Vercel or serverless functions. Seed needs a server you control.
+For sign-in, Seed offers passwords, passkeys, email codes, Google and GitHub. You can add an
+authenticator app as a second factor.
 
-And be honest with yourself about Seed's risks: it is a young project with one maintainer.
-The runtime is not one of them: the API, the worker, the migration and the website run unchanged on
-Deno, Node.js and Bun.
+If you need to refund a payment, look up the customer in the admin panel on its own host.
+Every action goes into the audit log. The app works offline, updates in real time and comes
+in nine languages.
 
-## How to choose in ten minutes
-
-1. Write down who pays: one person, or a team with an admin.
-2. If a team: cross out every kit without groups and roles in the table.
-3. Pick the stack you can debug at 2 a.m., and the hosting you want to pay for.
-4. Open the demo or the repository and click through sign-up before you spend a cent.
-
-Seed's demo is the app you get on day one, with made-up people and data:
-[try it at app.seedsaas.com](https://app.seedsaas.com), then see
+I run the whole thing on one rented Linux server. Docker Compose includes Postgres and
+monitoring, so the monthly rent stays the same when traffic jumps. Here's
 [what running it costs](/pricing).
+
+The MIT licence lets you fork Seed, sell your product or publish its source. The
+[comparison table](/compare) covers 20 features across six starters.
+
+## When would I stick with ShipFast?
+
+If I already knew Next.js and React and wanted to sell to individuals this weekend, I'd
+use ShipFast for the landing page, payments and blog. Its Discord gives you somewhere to ask for
+help, and you can buy the course with the kit.
+
+I'd also take ShipFast for Lemon Squeezy or a deployment to Vercel or serverless functions.
+Seed needs a server you control and bills through Stripe alone. Adding a merchant of record
+is [an idea](https://github.com/spy4x/seed/issues/584). I haven't scheduled it.
+
+Seed is young and I'm its only maintainer. You do have a choice of runtime. The API, worker,
+migration and website run unchanged on Deno, Node.js and Bun.
+
+## What would I check in ten minutes?
+
+Write down who pays. If it's a team with an admin, drop any kit where you still have to
+build groups and roles. Pick hosting you're willing to pay for and a stack you can debug at
+2 a.m.
+
+Before buying, try signing up in the demo or run the repository locally. In
+[Seed's demo](https://app.seedsaas.com) you get the app as it ships, with sample accounts
+and data. Open the group you own and check which role you'd give the accountant. To send
+an invitation you'll need a full account.
