@@ -19,16 +19,20 @@ export function createEmailStore(request: EmailFetch = apiFetch) {
   /** The last read failed. The page shows it, with a retry, while it has no status to show. */
   const loadFailed = signal(false)
 
+  let reads = 0
+
   /** Reads the status again. Keeps the last one when the API cannot answer. */
   async function refresh(): Promise<void> {
+    const read = ++reads
     loadFailed.value = false
     try {
       const result = await request<EmailStatus>("/api/auth/email")
+      if (read !== reads) return
       if (result.ok) status.value = result.data
       else loadFailed.value = true
     } catch (_unreachable) {
       // Offline: the banner keeps what it showed.
-      loadFailed.value = true
+      if (read === reads) loadFailed.value = true
     }
   }
 
@@ -72,6 +76,7 @@ export function createEmailStore(request: EmailFetch = apiFetch) {
   }
 
   function reset(): void {
+    reads++
     status.value = null
     loadFailed.value = false
   }

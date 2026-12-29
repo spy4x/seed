@@ -220,7 +220,8 @@ keeps it out of the address, the history and the device cache.
 | `views/NotesView.tsx`         | Passes the store and the role to `NotesScreen`                         |
 | `views/NoteEditorView.tsx`    | Passes the store and the role to `NoteEditorScreen`                    |
 | `views/spa-paths.ts`          | The route table. Every row says whether a signed-out person may open it |
-| `app.tsx`                     | What each route draws (`PAGES`), and the re-read on a hint             |
+| `app.tsx`                     | What each route draws (`PAGES`)                                        |
+| `app-session.ts`              | Which stores reset on a session change and read again on a hint        |
 | `modules.ts`                  | The only file that imports the socket module and the offline layer     |
 | `offline/notes-collection.ts` | Only for an offline-writable aggregate: its own parts over `aggregate-collection.ts` |
 

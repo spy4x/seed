@@ -35,6 +35,19 @@ function harness(options: { server?: SelectedGroup; cache?: SelectionCache } = {
 }
 
 describe("selection store", () => {
+  it(`detaches a pending choice and ignores the previous session's delayed read`, async () => {
+    const { cache, store } = harness({ cache: { groupId: `team`, pending: true } })
+    store.reset({ keepCache: true })
+    expect(cache.get(USER)).toEqual({ groupId: `team`, pending: true })
+    const late = store.refresh()
+    await Promise.resolve()
+    store.reset()
+    await late
+    expect(store.known.value).toBe(false)
+    expect(store.groupId.value).toBeNull()
+    expect(cache.get(USER)).toEqual({ groupId: `team`, pending: true })
+  })
+
   it("shows what the device cached until the server answers, then the server's group", async () => {
     const { store, cache } = harness({ cache: { groupId: "team", pending: false } })
     expect(store.groupId.value).toBe("team")
