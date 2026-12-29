@@ -713,6 +713,8 @@ export default {
   "AdminBlogChannels.addressMastodon": "حسابك، مثل @you@mastodon.social.",
   "AdminBlogChannels.addressBluesky": "اسم المستخدم، مثل you.bsky.social.",
   "AdminBlogChannels.addressProfile": "عنوان ملفك الشخصي أو مدونتك.",
+  "AdminBlogChannels.addressYoutube":
+    "رابط قناتك، مثل <example>https://example.com/@yourchannel</example>.",
   "AdminBlogChannels.addressNewsletter": "الصفحة التي تقترح فيها رابطًا.",
   "AdminBlogChannels.addressHackernews": "يُملأ تلقائيًا: news.ycombinator.com.",
   "AdminBlogChannels.addressOther": "الصفحة التي تنشر فيها، مثل منتدى أو نموذج إرسال.",
