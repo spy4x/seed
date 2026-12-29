@@ -3,13 +3,17 @@
  * screen keeps `pending` until the last answer, and shows only the newest save's failure.
  */
 import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
 import type { PreferencesProps } from "@ui/profile/preferences.tsx"
 import { preferencesState } from "../state/preferences.ts"
 import type { DraftSaveOutcome } from "../state/preferences.ts"
+import { pageLanguage } from "../state/page-language.ts"
+import { sessionState } from "../state/session.ts"
+import { themeStore } from "../state/theme.ts"
+import { toasts } from "../state/toasts.ts"
 import { usePreferencesProps } from "./preferences-props.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
@@ -95,5 +99,57 @@ describe("the preferences props with overlapping saves", () => {
 
     expect(props.error).toBe("network")
     expect(props.pending).toBe(false)
+  })
+})
+
+describe("the preferences props in a support view", () => {
+  const session = sessionState.peek()
+  const { choose } = pageLanguage
+  const { useDeviceZone } = preferencesState
+  const theme = themeStore.preference.peek()
+  let sent: string[] = []
+
+  const choices: Record<string, () => void> = {
+    theme: () => props.onTheme("dark"),
+    language: () => props.language!.onSelect!("de"),
+    zone: () => props.onUseDeviceZone(),
+  }
+
+  beforeEach(() => {
+    sent = []
+    pageLanguage.choose = () => Promise.resolve(sent.push("language") > 0)
+    preferencesState.useDeviceZone = () => {
+      sent.push("zone")
+      return Promise.resolve({ ok: false, reason: "failed", error: null })
+    }
+  })
+
+  afterEach(() => {
+    sessionState.value = session
+    pageLanguage.choose = choose
+    preferencesState.useDeviceZone = useDeviceZone
+    themeStore.preference.value = theme
+    toasts.clear()
+  })
+
+  for (const [name, choice] of Object.entries(choices)) {
+    it(`says the view is read-only and leaves the ${name} alone`, async () => {
+      sessionState.value = { ...session, viewAs: { operatorId: 2, operatorName: null } }
+      await open()
+      await act(choice)
+      expect(toasts.list.value.map((toast) => toast.body)).toEqual([
+        "You are viewing this account as its owner, so you cannot change it.",
+      ])
+      expect(sent).toEqual([])
+      expect(themeStore.preference.value).toBe(theme)
+    })
+  }
+
+  it("applies every choice in an ordinary session, with no message", async () => {
+    await open()
+    for (const choice of Object.values(choices)) await act(choice)
+    expect(sent).toEqual(["language", "zone"])
+    expect(themeStore.preference.value).toBe("dark")
+    expect(toasts.list.value).toEqual([])
   })
 })

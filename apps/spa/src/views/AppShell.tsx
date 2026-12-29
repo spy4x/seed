@@ -64,6 +64,7 @@ import {
 } from "../modules.ts"
 import { signOutRedirect } from "./sign-in-gate.ts"
 import { useSupportView } from "./support-view.tsx"
+import { refusedInView } from "./view-only.ts"
 import { languageChoice } from "./language-choice.ts"
 import { shellUser } from "./shell-user.ts"
 import { UnsentSignOut } from "./UnsentSignOut.tsx"
@@ -390,7 +391,9 @@ export function AppShell(
       },
       runPageCommand,
       // The profile's Appearance section sets it the same way.
-      setTheme: (theme) => themeStore.set(theme as Parameters<typeof themeStore.set>[0]),
+      setTheme: (theme) => {
+        if (!refusedInView()) themeStore.set(theme as Parameters<typeof themeStore.set>[0])
+      },
       openShortcuts: () => shortcutsOpen.value = true,
       openFeedback: feedbackStore.show,
       signOut: onSignOut,

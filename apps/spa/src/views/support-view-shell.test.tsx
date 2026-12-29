@@ -16,6 +16,8 @@ import { emailStore } from "../state/email.ts"
 import { leaveGuard } from "../state/leave.ts"
 import { type SessionState, sessionState, signOutChosen } from "../state/session.ts"
 import { signInReviewStore } from "../state/sign-in-review.ts"
+import { themeStore } from "../state/theme.ts"
+import { toasts } from "../state/toasts.ts"
 import { AppShell } from "./AppShell.tsx"
 
 const window = new Window({ url: `http://app.localhost/` })
@@ -143,15 +145,20 @@ const ENTRIES: Record<string, () => Promise<void>> = {
   "the banner": () => click(leaveButton()),
   "the account menu": () => click(accountMenuSignOut()),
   "the palette": async () => {
-    await click(find(`[data-e2e=search-root] button[aria-haspopup=dialog]`)!)
-    const field = find(`[data-e2e=search] input`) as HTMLInputElement
-    await act(async () => {
-      field.value = `sign out`
-      field.dispatchEvent(new window.Event(`input`, { bubbles: true }) as unknown as Event)
-      await new Promise((resolve) => setTimeout(resolve, 300))
-    })
-    await click(paletteSignOut())
+    await searchFor(`sign out`)
+    await click(paletteRow(`Sign out`))
   },
+}
+
+/** Opens the palette and types `text`. */
+async function searchFor(text: string): Promise<void> {
+  await click(find(`[data-e2e=search-root] button[aria-haspopup=dialog]`)!)
+  const field = find(`[data-e2e=search] input`) as HTMLInputElement
+  await act(async () => {
+    field.value = text
+    field.dispatchEvent(new window.Event(`input`, { bubbles: true }) as unknown as Event)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+  })
 }
 
 function byText(selector: string, text: string): HTMLElement {
@@ -162,10 +169,10 @@ function byText(selector: string, text: string): HTMLElement {
 }
 
 const accountMenuSignOut = () => byText(`[role=menuitem]`, `Sign out`)
-const paletteSignOut = () => {
+const paletteRow = (text: string) => {
   const found = [...document.querySelectorAll<HTMLElement>(`[role=option]`)]
-    .find((option) => option.textContent?.includes(`Sign out`))
-  if (!found) throw new Error(`the palette offers no Sign out`)
+    .find((option) => option.textContent?.includes(text))
+  if (!found) throw new Error(`the palette offers no ${text}`)
   return found
 }
 
@@ -263,6 +270,16 @@ describe(`the support view on the shell`, () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
     expect(page.history).toEqual([`/sign-in`])
+  })
+
+  it(`says the view is read-only when the palette is asked for a theme`, async () => {
+    const before = themeStore.preference.value
+    await openShell()
+    await searchFor(`dark`)
+    await click(paletteRow(`ark`))
+    expect(themeStore.preference.value).toBe(before)
+    expect(toasts.list.value.map((toast) => toast.dataE2E)).toEqual([`view-only`])
+    toasts.clear()
   })
 
   it(`asks nothing about unsaved text`, async () => {
