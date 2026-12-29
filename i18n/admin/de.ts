@@ -2060,6 +2060,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used} von {max}",
   "AdminGroup.deletedAccount": "Ein gelöschtes Konto",
+  "AdminGroup.openUploader": "Konto der hochladenden Person öffnen",
   "AdminGroup.fileInNote": "{uploader} · {date} · in „{title}“",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · in „{title}“ (im Papierkorb)",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · in einer Notiz ohne Titel",
