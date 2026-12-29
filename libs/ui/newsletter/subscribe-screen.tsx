@@ -182,6 +182,8 @@ export function SubscribeForm(
               value={email}
               onInput={(e) => onEmailChange(e.currentTarget.value)}
               required
+              // The website's page is loaded anew with its error, where the focus hook never runs.
+              autofocus={Boolean(error)}
             />
           </Field>
           {botCheck}

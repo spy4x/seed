@@ -27,11 +27,15 @@ test("a visitor without JavaScript subscribes, confirms and unsubscribes through
   // A fresh address each run: the per-address limit allows three confirm mails an hour.
   const email = `mpa-subscribe-${uuidV7().slice(-8)}@example.com`
 
+  // A small phone, where the form is below the fold.
+  await page.setViewportSize({ width: 375, height: 667 })
   await page.goto("/subscribe")
   await page.locator("[data-e2e=subscribe-email]").fill(email)
   // At once: the form is too young, so the page says so, keeps the address and offers it again.
   await page.locator("[data-e2e=subscribe-submit]").click()
-  await expect(page.getByText("This form wasn't ready, so nothing was sent.")).toBeVisible()
+  await expect(page.getByText("This form wasn't ready, so nothing was sent."))
+    .toBeInViewport({ ratio: 1 })
+  await expect(page.locator("[data-e2e=subscribe-email]")).toBeFocused()
   await expect(page.locator("[data-e2e=subscribe-email]")).toHaveValue(email)
   // The API mails only for a form opened at least two seconds before its post.
   await page.waitForTimeout(2_000)

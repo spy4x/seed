@@ -56,6 +56,8 @@ describe("a subscribe form whose ticket the API refuses", () => {
     const page = await response.text()
     expect(page).toContain("deshalb wurde nichts gesendet")
     expect(page).toContain(`value="ada@example.com"`)
+    // The page reloads at the top: focus brings the field and the message under it into view.
+    expect(page).toMatch(/<input(?=[^>]*name="email")[^>]*\sautofocus/)
     expect(page).toMatch(/<input[^>]*name="ticket"[^>]*value="fresh"/)
     expect(page).not.toContain("posted-ticket")
   })
