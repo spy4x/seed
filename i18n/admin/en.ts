@@ -2064,8 +2064,14 @@ export default {
   "AdminGroup.candidate": "{name} ({role})",
   "AdminGroup.cancel": "Cancel",
   "AdminGroupOverview.title": "Overview widgets",
-  "AdminGroupOverview.description":
-    "What members see on their Overview page, in the default layout. Members can hide and reorder these; their own layouts aren't shown here.",
+  "AdminGroupOverview.description": "Only operators see token API calls.",
+  "AdminGroupOverview.calls": "Daily token API calls (UTC)",
+  "AdminGroupOverview.callsLoading": "Loading token API calls",
+  "AdminGroupOverview.callsError":
+    "We could not load token API calls. Check your connection and try again.",
+  "AdminGroupOverview.callsEmpty": "No token API calls in this period.",
+  "AdminGroupOverview.callsPeak": "Peak on {date} · {value}",
+  "AdminGroupOverview.callsLabel": "Daily token API calls (UTC) · {summary}",
   "AdminGroupOverview.gridLabel": "Overview widgets of {group}",
   "AdminGroupOverview.membersOnly":
     "Widgets that show this group's own figures are visible to its members only.",

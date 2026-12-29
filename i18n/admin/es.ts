@@ -2193,8 +2193,14 @@ export default {
   "AdminGroup.candidate": "{name} ({role})",
   "AdminGroup.cancel": "Cancelar",
   "AdminGroupOverview.title": "Widgets del resumen",
-  "AdminGroupOverview.description":
-    "Lo que ven los miembros en su página Resumen, con la disposición predeterminada. Cada miembro puede ocultarlos y reordenarlos; sus disposiciones personales no se muestran aquí.",
+  "AdminGroupOverview.description": "Solo los operadores ven las llamadas a la API con token.",
+  "AdminGroupOverview.calls": "Llamadas diarias a la API con token (UTC)",
+  "AdminGroupOverview.callsLoading": "Cargando llamadas a la API con token",
+  "AdminGroupOverview.callsError":
+    "No se pudieron cargar las llamadas a la API con token. Comprueba tu conexión y vuelve a intentarlo.",
+  "AdminGroupOverview.callsEmpty": "No hubo llamadas a la API con token en este período.",
+  "AdminGroupOverview.callsPeak": "Máximo el {date} · {value}",
+  "AdminGroupOverview.callsLabel": "Llamadas diarias a la API con token (UTC) · {summary}",
   "AdminGroupOverview.gridLabel": "Widgets del resumen de {group}",
   "AdminGroupOverview.membersOnly":
     "Los widgets con las cifras propias del grupo solo los ven sus miembros.",

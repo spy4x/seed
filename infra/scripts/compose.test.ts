@@ -167,6 +167,7 @@ function host(
 Deno.test("a fresh deploy has no database or data to check", async () => {
   const h = host({}, { ps: "other-app-db\n" })
   expect(await runCompose(["check-migrations"], h)).toBe(0)
+  expect(h.logs).toEqual([])
   expect(h.asked).toEqual(["ps -a --format {{.Names}}"])
   expect(h.ran).toEqual([])
 })
@@ -202,8 +203,10 @@ Deno.test("pending migrations wait for one live backup of the checked database",
     expect(await Promise.race([started.promise, result])).toBeUndefined()
     expect(h.asked).toEqual(["ps -a --format {{.Names}}", check])
     expect(await Promise.race([result, Promise.resolve("pending")])).toBe("pending")
+    expect(h.logs.join("\n")).toBe("migration log\nfinished")
     backup.resolve(0)
     expect(await result).toBe(0)
+    expect(h.logs.join("\n")).toBe(`migration log\nfinished\n${marker}2`)
     expect(calls).toEqual([[
       provider,
       "exec",
@@ -221,6 +224,7 @@ Deno.test("backup failure stops pending migrations even with both approvals", as
   h.readEnv = () => Promise.resolve({ ...ENV, COMPOSE_PROFILES: "backup", DB_NAME: "app" })
   expect(await runCompose(["--allow-missing-migrations", ...existing, "--allow-no-backup"], h))
     .toBe(7)
+  expect(h.logs.join("\n")).not.toContain(marker)
   expect(h.ran).toEqual(["exec -e PGDATABASE=app app-backup backup once"])
 })
 
@@ -228,16 +232,19 @@ Deno.test("a missing staged database name cannot fall back to the live default",
   const h = host({}, { count: "1" })
   h.readEnv = () => Promise.resolve({ ...ENV, COMPOSE_PROFILES: "backup" })
   expect(await runCompose(existing, h)).toBe(1)
+  expect(h.logs.join("\n")).not.toContain(marker)
   expect(h.ran).toEqual([])
 })
 
 Deno.test("a failed check stops the switch even after printing a count and diagnostics", async () => {
-  const h = host({}, { count: "1", checkCode: 2 })
-  expect(await runCompose([...existing, "--allow-no-backup"], h)).toBe(2)
-  expect(h.asked).toEqual([check])
-  expect(h.ran).toEqual([])
-  expect(h.errors.join("\n")).toContain("runner diagnostic")
-  expect(h.logs.join("\n")).toContain("migration log")
+  for (const count of ["0", "1"]) {
+    const h = host({}, { count, checkCode: 2 })
+    expect(await runCompose([...existing, "--allow-no-backup"], h)).toBe(2)
+    expect(h.asked).toEqual([check])
+    expect(h.ran).toEqual([])
+    expect(h.errors.join("\n")).toContain("runner diagnostic")
+    expect(h.logs.join("\n")).toBe("migration log\nfinished")
+  }
 })
 
 Deno.test("an unreachable migration runner stops the switch", async () => {
@@ -245,6 +252,7 @@ Deno.test("an unreachable migration runner stops the switch", async () => {
   h.ask = () => Promise.reject(new Error("runner timed out"))
   expect(await runCompose(existing, h)).toBe(1)
   expect(h.errors.join("\n")).toContain("runner timed out")
+  expect(h.logs).toEqual([])
   expect(h.ran).toEqual([])
 })
 
@@ -263,6 +271,7 @@ Deno.test("only a single valid safe count on stdout can authorize a migration", 
   ) {
     const h = host({}, { count })
     expect(await runCompose([...existing, "--allow-no-backup"], h)).toBe(1)
+    expect(h.logs.join("\n")).not.toContain(marker)
     expect(h.ran).toEqual([])
   }
 })
@@ -270,6 +279,7 @@ Deno.test("only a single valid safe count on stdout can authorize a migration", 
 Deno.test("an empty plan amid logs needs neither a backup nor approval", async () => {
   const h = host({}, { count: "0" })
   expect(await runCompose(existing, h)).toBe(0)
+  expect(h.logs.join("\n")).toBe(`migration log\nfinished\n${marker}0`)
   expect(h.asked).toEqual([check])
   expect(h.ran).toEqual([])
 })
@@ -282,6 +292,7 @@ Deno.test("only backup approval allows pending migrations without a copy, indepe
       const args = [...approval, ...existing, ...(bypass ? ["--allow-no-backup"] : [])]
       expect(await runCompose(args, h)).toBe(bypass ? 0 : 1)
       expect(h.errors.join("\n")).toContain("no new backup")
+      expect(h.logs.join("\n")).toBe(`migration log\nfinished${bypass ? `\n${marker}1` : ""}`)
       // A deploy prints this too, so the refusal names both commands an operator can type.
       for (const command of ["`deno task deploy`", "`deno task compose check-migrations`"]) {
         expect(h.errors.join("\n").includes(command)).toBe(!bypass)
@@ -324,6 +335,7 @@ Deno.test("only the staged check joins the live network, even on a reviewed roll
 Deno.test("a failed database lookup never counts as a fresh install", async () => {
   const h = host({}, { psFails: true })
   expect(await runCompose(["check-migrations"], h)).toBe(1)
+  expect(h.logs).toEqual([])
   expect(h.ran).toEqual([])
 })
 

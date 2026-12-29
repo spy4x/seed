@@ -2147,8 +2147,14 @@ export default {
   "AdminGroup.candidate": "{name} ({role})",
   "AdminGroup.cancel": "Abbrechen",
   "AdminGroupOverview.title": "Widgets der Übersicht",
-  "AdminGroupOverview.description":
-    "Was Mitglieder auf ihrer Übersichtsseite im Standardlayout sehen. Mitglieder können diese Widgets ausblenden und umsortieren; ihre eigenen Layouts sind hier nicht zu sehen.",
+  "AdminGroupOverview.description": "Nur das Betriebsteam sieht API-Aufrufe mit Token.",
+  "AdminGroupOverview.calls": "Tägliche API-Aufrufe mit Token (UTC)",
+  "AdminGroupOverview.callsLoading": "API-Aufrufe mit Token werden geladen",
+  "AdminGroupOverview.callsError":
+    "Die API-Aufrufe mit Token konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
+  "AdminGroupOverview.callsEmpty": "Keine API-Aufrufe mit Token in diesem Zeitraum.",
+  "AdminGroupOverview.callsPeak": "Höchstwert am {date} · {value}",
+  "AdminGroupOverview.callsLabel": "Tägliche API-Aufrufe mit Token (UTC) · {summary}",
   "AdminGroupOverview.gridLabel": "Widgets der Übersicht von {group}",
   "AdminGroupOverview.membersOnly":
     "Widgets mit den eigenen Zahlen der Gruppe sehen nur ihre Mitglieder.",
