@@ -79,6 +79,12 @@ describe(`data export store`, () => {
     expect(data.error.value).toEqual({ kind: `network` })
   })
 
+  it(`says a support view is read-only when it refuses a request`, async () => {
+    const { data } = store({ request: [{ ok: false, status: 403, code: `VIEW_ONLY` }] })
+    await data.request()
+    expect(data.error.value).toEqual({ kind: `view-only` })
+  })
+
   it(`sends one request while another is on its way`, async () => {
     const { data, calls } = store({ request: [{ ok: true, export: preparing }] })
     await Promise.all([data.request(), data.request()])
