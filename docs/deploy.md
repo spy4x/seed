@@ -212,6 +212,10 @@ invitation link lands on the sign-up page with the invitation in `next`: there t
 provider buttons stay, and every way of signing up sends the invitation's token. The new account
 then opens the app with the invitation's group selected.
 
+The website gets the same value. With `invite` it links to no sign-up page: a button that asked for
+an account says "Sign in" instead. Its "try" links go too, unless `DEMO_ORIGIN` names a
+[demo on its own host](demo.md#a-demo-on-its-own-host).
+
 Any value other than `open` or `invite` stops the API at start-up with a message naming `SIGN_UP`.
 
 To confirm which mode a running server has, open the admin app's System page: its "API build"

@@ -130,7 +130,11 @@ export function Dialogs(props: DialogsProps): JSX.Element | null {
           onConfirm={props.onDelete}
         >
           <DialogBody error={props.dialogError}>
-            {t.t(`AdminBlogDialogs.deleteText`)}
+            {t.t(
+              post?.authorId === null
+                ? `AdminBlogDialogs.deleteFileText`
+                : `AdminBlogDialogs.deleteText`,
+            )}
           </DialogBody>
         </ConfirmDialog>
       )

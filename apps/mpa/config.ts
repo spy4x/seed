@@ -22,8 +22,16 @@ export interface MpaConfig {
    * `DEMO_ORIGIN`: every "try it" link goes to its `/try`. `undefined` keeps them on the app.
    */
   demoOrigin?: string
-  /** Only a literal GUEST_MODE=false turns off guest accounts on the app. */
+  /**
+   * Only a literal GUEST_MODE=false makes this false. Guest accounts are off on the app then, and
+   * also while {@link inviteOnly}.
+   */
   guestMode?: boolean
+  /**
+   * Whether only invited people may make an account: true only for `SIGN_UP=invite`, as the SPA
+   * reads it. The website then asks visitors to sign in, and turns guest accounts off with the API.
+   */
+  inviteOnly?: boolean
   /** Where page views and events go, or `undefined` when the website runs without analytics. */
   analytics?: AnalyticsConfig
   /**
@@ -92,7 +100,7 @@ export const ROBOTS_POLICY: RobotsPolicy = {
  * Reads the configuration from the environment: `ENV`, `DOMAIN` (as the API reads them), `API_URL`
  * and `MPA_DOMAIN`, the optional pair `MPA_UMAMI_ORIGIN` and `MPA_UMAMI_WEBSITE_ID`, and the
  * optional `INDEXNOW_KEY` and `DEMO_ORIGIN`, `DEMO_MODE` with `ADMIN_DOMAIN`, `NOTES` and
- * `TURNSTILE_SITE_KEY`, `BILLING_PROVIDER` and `BILLING_REFERRALS`. Throws when a
+ * `TURNSTILE_SITE_KEY`, `SIGN_UP`, `BILLING_PROVIDER` and `BILLING_REFERRALS`. Throws when a
  * required one is missing, when `MPA_DOMAIN` carries a scheme (it would become the host `https`),
  * when only one of the Umami pair is set, when the IndexNow key is malformed, or when `DEMO_ORIGIN`
  * is not a bare `https:` origin, so a misconfigured MPA refuses to start. A bad billing value only
@@ -120,6 +128,7 @@ export function readMpaConfig(env: { get(name: string): string | undefined }): M
       : undefined,
     demoOrigin: readDemoOrigin(env.get("DEMO_ORIGIN")),
     guestMode: env.get("GUEST_MODE") !== "false",
+    inviteOnly: env.get("SIGN_UP") === "invite",
     notes: readNotesSetup(env).on,
     botCheckSiteKey: env.get("TURNSTILE_SITE_KEY")?.trim() || undefined,
     referrals: readReferrals(env),
