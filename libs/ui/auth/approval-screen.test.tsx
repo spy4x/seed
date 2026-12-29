@@ -7,6 +7,7 @@ import { afterAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import type { VNode } from "preact"
 import { render } from "preact-render-to-string"
+import { compile } from "tailwindcss"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { ApiTokenAccess } from "@domain/api-tokens"
 import {
@@ -87,6 +88,31 @@ describe("the approval page", () => {
     expect(only.querySelectorAll("[type=radio][name=groupId]")).toHaveLength(0)
     expect(only.querySelector("[name=groupId]")!.getAttribute("value")).toBe("g1")
     expect(only.querySelector("[data-e2e=approval-group]")!.textContent).toContain("Home")
+  })
+
+  it(`lets long group names wrap and selects the group whose name was clicked`, async () => {
+    const prefix = `Research`.repeat(8)
+    const groups = TWO.map(({ id, name }) => ({ id, name: prefix + name }))
+    const root = screen({ groups })
+    const css = await compile(`@tailwind utilities;`)
+    const style = window.document.createElement(`style`)
+    window.document.body.append(style, root)
+    try {
+      for (const { id, name } of groups) {
+        const radio = root.querySelector(`input[name=groupId][value=${id}]`)!
+        const text = radio.closest(`label`)!.querySelector(`bdi`)!
+        expect(text.textContent).toBe(name)
+        text.click()
+        expect(new window.FormData(root.querySelector(`form`)!).get(`groupId`)).toBe(id)
+        style.textContent = css.build([...text.classList])
+        const computed = window.getComputedStyle(text)
+        expect(computed.whiteSpace).toBe(`normal`)
+        expect(computed.overflowWrap).toBe(`anywhere`)
+      }
+    } finally {
+      root.remove()
+      style.remove()
+    }
   })
 
   it("dates the earlier approval beside each group it belongs to", () => {
