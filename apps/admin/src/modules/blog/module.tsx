@@ -28,6 +28,9 @@ import { createVideoState, type VideoState } from "./video-state.ts"
 /** How long after the last keystroke the Problems panel checks the body again, in ms. */
 const PROBLEMS_CHECK_DELAY = 1_000
 
+/** As in the catalog editor, show file actions until the module list rules them out. */
+const filesEnabled = (context: AdminContext) => context.moduleIds.value?.has(`files`) ?? true
+
 /** One blog state per signed-in session: a new session starts with nothing loaded. */
 const states = new WeakMap<AdminContext, BlogState>()
 
@@ -190,7 +193,7 @@ function BlogEditorView(
         now={state.now()}
         navigate={context.navigate}
         // The demo's admin may not upload, so it does not see "Insert image" (docs/demo.md).
-        image={state.demo.value === false
+        image={state.demo.value === false && filesEnabled(context)
           ? {
             image: state.image.value,
             onOpen: state.openImage,
@@ -373,7 +376,9 @@ function BlogVideoView(
         onChange={(form) => state.edit(kind, form)}
         onSave={() => void state.save(kind)}
         onApprove={() => void state.approve(kind)}
-        onUpload={(asset, file) => void state.upload(kind, asset, file)}
+        onUpload={filesEnabled(context)
+          ? (asset, file) => void state.upload(kind, asset, file)
+          : undefined}
         onChoose={(name) => void state.choose(kind, name)}
         onWithdraw={() => void state.withdraw(kind)}
         onWithdrawClose={state.closeWithdraw}

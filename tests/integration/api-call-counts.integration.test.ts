@@ -12,6 +12,7 @@ import {
   readApiCallSeries,
 } from "@server/api-tokens/api-call-counts.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
+import { cleanupSteps } from "@server/jobs/cleanup.ts"
 import { insertUser } from "./group-team.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
@@ -133,6 +134,26 @@ Deno.test("the purge keeps twice the overview's longest range and deletes older 
       1,
     ])
     expect(await purgeOldApiCallCounts(sql)).toBe(0)
+  })
+})
+
+Deno.test(`API count cleanup logs only when it removes expired counts`, async () => {
+  await withDatabase(async (sql) => {
+    const [group] = await twoGroups(sql)
+    const ago = API_CALL_RETENTION_DAYS + 1
+    await sql`
+      INSERT INTO api_calls_daily (group_id, day, calls)
+      VALUES (${group}, (now() AT TIME ZONE 'UTC')::date - ${ago}::int, 3)
+    `
+    const lines: string[] = []
+    const [, purge] = cleanupSteps(sql, null, (line) => lines.push(line)).find(([name]) =>
+      name === `purge old API call counts`
+    )!
+
+    await purge()
+    expect(lines).toEqual([`Removed 1 API call count(s) past their retention`])
+    await purge()
+    expect(lines).toHaveLength(1)
   })
 })
 
