@@ -82,7 +82,9 @@ export const handler = define.handlers({
             <section class="flex flex-col items-start gap-2" data-e2e="search-page-none">
               <p class="text-pretty">{t.t(`SearchPage.none`, { query })}</p>
               <a href={href(DOCS_PATH)} class={LINK}>{t.t(`SiteSearchCommand.docs`)}</a>
-              <a href={spa.try} rel={TRY_REL} class={LINK}>{t.t(`SiteFrame.tryDemo`)}</a>
+              {spa.try && (
+                <a href={spa.try} rel={TRY_REL} class={LINK}>{t.t(`SiteFrame.tryDemo`)}</a>
+              )}
             </section>
           )}
         </div>

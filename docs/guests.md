@@ -31,8 +31,12 @@ Guest accounts are on by default. To turn them off:
 `GUEST_MODE` says, and the SPA, which reads it as `SPA_SIGN_UP`, hides "Try it now" and "No
 account yet?". A guest made before the switch can still keep their account.
 
-Compose passes the same value to the SPA as `SPA_GUEST`, so you set it once. The line under "Try
-it now" covers both trying the app and creating an account, and links to the terms and the privacy
+Compose passes the same value to the SPA as `SPA_GUEST` and the website as `GUEST_MODE`.
+With guests off, the website offers sign-up instead of a trial unless `DEMO_ORIGIN` points to a
+[separate demo](demo.md#a-demo-on-its-own-host).
+
+The line under "Try it now" covers both trying the app and creating an account, and links to the
+terms and the privacy
 notice on the website at `MPA_DOMAIN`. Without a website, it names them without links. With guests
 off, the line stands above "Create account" instead, and only when there is a website.
 

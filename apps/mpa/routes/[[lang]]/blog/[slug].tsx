@@ -124,7 +124,7 @@ export const handler = define.handlers({
         {ctx.state.formTicket ? <NewsletterBand ticket={ctx.state.formTicket} /> : (
           <CtaBand
             title={t.t(`Blog.ctaTitle`, { site: SITE_NAME })}
-            demoHref={spaLinks(ctx.state).try}
+            {...spaLinks(ctx.state).cta}
           />
         )}
         <ReadNext posts={readNext} />
