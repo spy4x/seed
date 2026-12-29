@@ -57,9 +57,9 @@ The `api-tokens` module lists every token and every app a person approved, with 
 state and one for the kind (any, token or app). An app carries an "App" badge, and revoking it
 writes the same audit row as revoking a token.
 
-The `api-tokens` module also adds three tabs to a person's page: API tokens, Devices and
+The `api-tokens` module also adds three tabs to a person's page: API tokens and apps, Devices and
 Notifications. It answers them under `/api/admin/users/:id/`. Its blog upload tokens page
-(`/api-tokens/upload`, from the API tokens page's "More actions") lists, creates and revokes the
+(`/api-tokens/upload`, under "More actions" on "API tokens and apps") lists, creates and revokes the
 tokens of [blog.md](blog.md#the-upload-token), whose API is `/api/admin/blog/upload-tokens`. Its
 operator tokens page (`/api-tokens/operator`, from the same menu) does the same for the tokens of
 [operator-access.md](operator-access.md#operator-tokens), whose API is
