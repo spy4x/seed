@@ -1360,6 +1360,18 @@ export default {
     "Cette action supprime ses {notes} et ses {groups}, puis vous connecte à <email>{email}</email>. Elle est irréversible.",
   "GuestScreens.confirmAccount":
     "Cette action supprime ses {notes} et ses {groups}, puis vous connecte à ce compte. Elle est irréversible.",
+  "GuestScreens.sendTitle": "Envoyer d’abord vos dernières modifications ?",
+  "GuestScreens.sendText":
+    "Certaines modifications ne sont enregistrées que sur cet appareil. Nous les enverrons à votre compte invité, puis nous changerons de compte et déplacerons vos groupes.",
+  "GuestScreens.sendAndSwitch": "Envoyer et changer",
+  "GuestScreens.moveConflict":
+    "Certaines de vos modifications sont en conflit avec d’autres plus récentes : rien n’a été déplacé. Choisissez la version à garder dans vos notes ou vos étiquettes, puis réessayez.",
+  "GuestScreens.moveBlocked":
+    "Impossible de confirmer l’envoi de vos dernières modifications : rien n’a été déplacé. Vérifiez votre connexion et réessayez. Si le problème persiste, rechargez la page.",
+  "GuestScreens.deleteUnsent":
+    "Vous perdrez aussi les modifications qui n’ont pas encore été envoyées.",
+  "GuestScreens.deleteUnchecked":
+    "Impossible de vérifier s’il reste des modifications non envoyées. S’il y en a, vous les perdrez.",
   "GuestScreens.signOutTitle": "Se déconnecter d’un compte invité ?",
   "GuestScreens.signOutAnyway": "Se déconnecter quand même",
   "GuestScreens.signOutText":

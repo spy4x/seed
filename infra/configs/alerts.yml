@@ -37,6 +37,18 @@ groups:
           summary: '{{ $labels.project }}: billing webhook returned HTTP {{ $labels.status }}'
           description: 'Check payment deliveries and the API log for POST /api/webhooks/billing.'
 
+  - name: website
+    rules:
+      # increase_pure: Vector first exposes the series on the first failure, and `increase` ignores
+      # a large first sample.
+      - alert: WebsiteErrors
+        expr: sum by (project) (increase_pure(website_requests_total{project!="",status="5xx"}[5m])) >= 5
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: {{ $value | printf "%.0f" }} website failures in 5 minutes (HTTP 5xx)'
+          description: 'Read the website log in Grafana (VictoriaLogs, container_name: the mpa container).'
+
   - name: queue
     rules:
       - alert: QueueStalled
