@@ -153,6 +153,7 @@ export const GROUPS: TestGroup[] = [
       `tests/release-images.test.ts`,
       `tests/restore-access.test.ts`,
       `tests/self-improve-brief.test.ts`,
+      `tests/settings-guide.test.ts`,
       `tests/spa-reads.test.ts`,
       `tests/spacing.test.ts`,
       `tests/tasks-doc.test.ts`,

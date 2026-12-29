@@ -973,6 +973,7 @@ export default {
   "AdminBlogEditor.sharingChecklist": "分享清单",
   "AdminBlogEditor.videoLink": "视频和短视频",
   "AdminBlogEditor.publishedUpdated": "发布于{date} · 更新于{updated}。",
+  "AdminBlogEditor.newsletterSkipped": "已跳过简报发送。邮件服务或所选列表不可用。",
   "AdminBlogEditor.emailQueued": {
     "other": "已于{date}将发给 {count} 位订阅者的邮件加入发送队列。",
   },

@@ -261,6 +261,26 @@ describe("/search", () => {
     expect(body).toContain(`Type what you are looking for`)
   })
 
+  it("indexes trial plans only when visitors can open them", async () => {
+    for (
+      const [guestMode, demoOrigin, available] of [
+        [true, undefined, true],
+        [false, undefined, false],
+        [false, "https://demo.example.com", true],
+      ] as const
+    ) {
+      const app = siteWith(true, { ...config, guestMode, demoOrigin })
+      const { body } = await get("/search.json", app)
+      expect(body.includes("Try in the demo")).toBe(available)
+    }
+  })
+
+  it("keeps only the docs in empty results without guests or a demo", async () => {
+    const { body } = await get("/search?q=zzqqxx", siteWith(true, { ...config, guestMode: false }))
+    expect(body).toContain(`href="${DOCS_PATH}"`)
+    expect(body).not.toContain("/try")
+  })
+
   it("offers the docs and the demo when nothing matches", async () => {
     const { body } = await get(`/search?q=zzqqxx`)
     const none = body.match(/data-e2e="search-page-none"[\s\S]*?<\/section>/)?.[0] ?? ``

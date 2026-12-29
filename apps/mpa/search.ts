@@ -122,10 +122,7 @@ export function pageSections(html: string): PageSection[] {
   })
 }
 
-/**
- * The state the indexed pages render with, besides the language and the referral switch, the only
- * two their texts depend on.
- */
+/** The part of the indexed pages’ state that does not affect their text. */
 const RENDER_STATE = {
   webAppOrigin: `https://www.example.com`,
   spaOrigin: `https://app.example.com`,
@@ -133,17 +130,17 @@ const RENDER_STATE = {
   notes: true,
 } as State
 
-/** Each section page's sections, rendered once per language and referral switch. */
+/** Each section page's sections, rendered once per language and combination of switches. */
 const renderedSections = new Map<string, { page: SectionPage; sections: PageSection[] }[]>()
 
 /** {@link SECTION_PAGES} with their sections as `scope` words them, rendered on its first call. */
 function sectionPages(
-  { language, referrals }: SiteSearchScope,
+  { language, referrals, canTry = true }: SiteSearchScope,
 ): { page: SectionPage; sections: PageSection[] }[] {
-  const key = `${language}|${referrals}`
+  const key = `${language}|${referrals}|${canTry}`
   let rendered = renderedSections.get(key)
   if (!rendered) {
-    const state = { ...RENDER_STATE, language, referrals }
+    const state = { ...RENDER_STATE, language, referrals, canTry }
     rendered = SECTION_PAGES.map((page) => ({
       page,
       sections: pageSections(
@@ -166,6 +163,7 @@ export interface SiteSearchScope {
   newsletter: boolean
   notes: boolean
   referrals: boolean
+  canTry?: boolean
 }
 
 /**
@@ -224,7 +222,9 @@ const built = new Map<string, { index: SearchIndex; json: string }>()
  * @param scope The visitor's language and the switches the request state holds.
  */
 export function siteSearchIndex(scope: SiteSearchScope): { index: SearchIndex; json: string } {
-  const key = `${scope.language}|${scope.newsletter}|${scope.notes}|${scope.referrals}`
+  const key = `${scope.language}|${scope.newsletter}|${scope.notes}|${scope.referrals}|${
+    scope.canTry ?? true
+  }`
   let found = built.get(key)
   if (!found) {
     const index = createIndex(siteSearchEntries(scope))
