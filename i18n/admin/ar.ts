@@ -2305,7 +2305,14 @@ export default {
   "AdminGroup.cancel": "إلغاء",
   "AdminGroupOverview.title": "أدوات النظرة العامة",
   "AdminGroupOverview.description":
-    "ما يراه الأعضاء في صفحة «نظرة عامة» بالترتيب الافتراضي. يستطيع الأعضاء إخفاء هذه الأدوات وإعادة ترتيبها، ولا تظهر ترتيباتهم الخاصة هنا.",
+    "لا يرى طلبات واجهة API باستخدام رمز الوصول إلا المشغّلون. يمكن للأعضاء تخصيص صفحة النظرة العامة الخاصة بهم.",
+  "AdminGroupOverview.calls": "طلبات API اليومية باستخدام رمز الوصول (UTC)",
+  "AdminGroupOverview.callsLoading": "جارٍ تحميل طلبات API باستخدام رمز الوصول",
+  "AdminGroupOverview.callsError":
+    "تعذّر تحميل طلبات API باستخدام رمز الوصول. تحقّق من اتصالك وحاول مرة أخرى.",
+  "AdminGroupOverview.callsEmpty": "لم تُسجّل طلبات API باستخدام رمز الوصول في هذه الفترة.",
+  "AdminGroupOverview.callsPeak": "الذروة في {date} · {value}",
+  "AdminGroupOverview.callsLabel": "طلبات API اليومية باستخدام رمز الوصول (UTC) · {summary}",
   "AdminGroupOverview.gridLabel": "أدوات النظرة العامة في {group}",
   "AdminGroupOverview.membersOnly": "الأدوات التي تعرض أرقام المجموعة الخاصة لا يراها إلا أعضاؤها.",
   "AdminGroupOverview.noneShown":

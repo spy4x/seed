@@ -13,13 +13,12 @@ import {
 } from "@domain/groups"
 import { ADMIN_GROUP_PATHS, AdminGroupsListScreen } from "@ui/admin/groups-list.tsx"
 import { adminGroupPageCommands, AdminGroupScreen } from "@ui/admin/groups-detail.tsx"
-import { AdminGroupOverview } from "@ui/admin/group-overview.tsx"
+import { ADMIN_OVERVIEW_VIEWS, AdminGroupOverview } from "@ui/admin/group-overview.tsx"
 import { OVERVIEW_DEFAULT_PRESET } from "@ui/overview/overview-screen.tsx"
-import { OVERVIEW_VIEWS, overviewWidgets } from "@ui/overview/overview-widgets.ts"
 import type { DateRangeChoice } from "@spy4x/preact-ui/date-range-search"
 import { rangeForPreset } from "@spy4x/preact-ui/date-range"
 import { useFormat } from "@spy4x/preact-ui/format"
-import { createAdminOverviewState } from "./overview.ts"
+import { adminWidgets, createAdminOverviewState } from "./overview.ts"
 import { operatorOf } from "../../state.ts"
 import { usePageCommands } from "../../page-commands.ts"
 import { useAdminText } from "@ui/shell/i18n.ts"
@@ -116,7 +115,7 @@ function GroupView(
   const notes = moduleIds === null ? null : moduleIds.has(`notes`)
   const attachments = moduleIds === null ? null : moduleIds.has(`attachments`)
   const filesOn = moduleIds === null ? null : moduleIds.has(`files`)
-  const widgets = overviewWidgets(notes !== false)
+  const widgets = adminWidgets(notes !== false)
   useEffect(() => {
     if (groupId !== null && attachments === true && filesOn === true) {
       state.loadFiles(groupId, fileFilter)
@@ -145,7 +144,7 @@ function GroupView(
     goFiles({ query: page.query, page: Math.ceil(page.total / page.pageSize) }, true)
   }, [page])
   const overview = overviewState(context)
-  // The overview counts the group's days, in the group's zone, as its members see them.
+  // The group's zone sets the range. The API always counts token calls in UTC.
   const viewerTimeZone = useFormat().timeZone
   const shownGroup = current ? group.detail?.group : undefined
   const timeZone = shownGroup ? groupTimeZone(shownGroup, viewerTimeZone) : viewerTimeZone
@@ -228,7 +227,7 @@ function GroupView(
             operatorView: widget.operatorView,
             load: loads[widget.id] ?? { status: `loading` },
           }))}
-          views={OVERVIEW_VIEWS}
+          views={ADMIN_OVERVIEW_VIEWS}
           onRetry={overview.retry}
         />
       )}

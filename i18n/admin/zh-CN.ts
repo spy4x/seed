@@ -1903,7 +1903,13 @@ export default {
   "AdminGroup.cancel": "取消",
   "AdminGroupOverview.title": "概览小组件",
   "AdminGroupOverview.description":
-    "成员在“概览”页面上看到的内容（默认布局）。成员可以隐藏和调整这些小组件的顺序；他们各自的布局不会显示在这里。",
+    "只有运营人员可以查看使用令牌的 API 调用次数。成员可以自定义自己的概览页面。",
+  "AdminGroupOverview.calls": "每日令牌 API 调用次数（UTC）",
+  "AdminGroupOverview.callsLoading": "正在加载令牌 API 调用次数",
+  "AdminGroupOverview.callsError": "无法加载令牌 API 调用次数。请检查网络连接后重试。",
+  "AdminGroupOverview.callsEmpty": "此期间没有使用令牌的 API 调用。",
+  "AdminGroupOverview.callsPeak": "峰值出现在{date} · {value}",
+  "AdminGroupOverview.callsLabel": "每日令牌 API 调用次数（UTC） · {summary}",
   "AdminGroupOverview.gridLabel": "{group}的概览小组件",
   "AdminGroupOverview.membersOnly": "显示群组自身数据的小组件仅对其成员可见。",
   "AdminGroupOverview.noneShown":

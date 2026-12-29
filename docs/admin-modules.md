@@ -149,7 +149,7 @@ inclusive UTC days regardless of `timeZone`. The range can cover up to 366 days.
 
 With the notes off (`NOTES=false`), note widgets answer 404 and API calls remain available.
 `GET /api/admin/modules` lists the id `notes` only while they are on. With notes off, the admin
-app skips note widgets. The group page shows the member overview's empty card and no note count
+app skips note widgets. The group page shows daily token API calls and no note count
 (the tag count stays). With no other kind served, the file routes answer 404
 too, and the page shows no Files tab or file count, and an address with `?tab=files` opens Members;
 with a product's own kind served, the Files tab stays and lists that kind's files, which the

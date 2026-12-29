@@ -2202,7 +2202,14 @@ export default {
   "AdminGroup.cancel": "Annuler",
   "AdminGroupOverview.title": "Widgets de la vue d’ensemble",
   "AdminGroupOverview.description":
-    "Ce que les membres voient sur leur page Vue d’ensemble, dans la disposition par défaut. Les membres peuvent masquer et réordonner ces widgets ; leurs propres dispositions ne sont pas affichées ici.",
+    "Seuls les opérateurs voient les appels à l’API par jeton. Les membres peuvent personnaliser leur vue d’ensemble.",
+  "AdminGroupOverview.calls": "Appels quotidiens à l’API par jeton (UTC)",
+  "AdminGroupOverview.callsLoading": "Chargement des appels à l’API par jeton",
+  "AdminGroupOverview.callsError":
+    "Impossible de charger les appels à l’API par jeton. Vérifiez votre connexion et réessayez.",
+  "AdminGroupOverview.callsEmpty": "Aucun appel à l’API par jeton sur cette période.",
+  "AdminGroupOverview.callsPeak": "Pic le {date} · {value}",
+  "AdminGroupOverview.callsLabel": "Appels quotidiens à l’API par jeton (UTC) · {summary}",
   "AdminGroupOverview.gridLabel": "Widgets de la vue d’ensemble de {group}",
   "AdminGroupOverview.membersOnly":
     "Les widgets qui affichent les chiffres propres au groupe ne sont visibles que par ses membres.",
