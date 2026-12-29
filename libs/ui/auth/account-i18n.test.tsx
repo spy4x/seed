@@ -39,6 +39,7 @@ import {
   GuestBanner,
   GuestSignOutDialog,
   GuestTakenScreen,
+  type GuestTakenScreenProps,
   KeepScreen,
   type KeepScreenProps,
   TryScreen,
@@ -268,6 +269,17 @@ const TAKEN: GuestSwitchState = {
   needsCode: true,
   groups: [{ id: `g1`, name: `Personal` }, { id: `g2`, name: `Family` }],
   notes: 3,
+}
+
+const taken: GuestTakenScreenProps = {
+  state: TAKEN,
+  busy: false,
+  error: null,
+  confirming: null,
+  onSwitch: nothing,
+  onConfirm: nothing,
+  onCancel: nothing,
+  onKeep: nothing,
 }
 
 const keep: KeepScreenProps = {
@@ -523,21 +535,23 @@ const screens: Record<string, VNode> = {
   keep: <KeepScreen {...keep} />,
   "keep, kept": <KeepScreen {...keep} kept="passkey" />,
   "keep, not a guest": <KeepScreen {...keep} isGuest={false} />,
-  "keep, taken": (
-    <GuestTakenScreen state={TAKEN} busy={false} error={null} onSwitch={nothing} onKeep={nothing} />
-  ),
+  "keep, taken": <GuestTakenScreen {...taken} />,
   "keep, taken by Google": (
     <GuestTakenScreen
+      {...taken}
       state={{ ...TAKEN, method: `google`, groups: [TAKEN.groups[0]] }}
-      busy={false}
-      error={null}
-      onSwitch={nothing}
-      onKeep={nothing}
     />
   ),
-  "keep, nothing waits": (
-    <GuestTakenScreen state={null} busy={false} error={null} onSwitch={nothing} onKeep={nothing} />
+  "keep, taken, sends first": (
+    <GuestTakenScreen {...taken} confirming={{ choice: `move`, queue: `pending` }} />
   ),
+  "keep, taken, deletes unsent edits": (
+    <GuestTakenScreen {...taken} confirming={{ choice: `delete`, queue: `pending` }} />
+  ),
+  "keep, taken, deletes unchecked edits": (
+    <GuestTakenScreen {...taken} confirming={{ choice: `delete`, queue: `blocked` }} />
+  ),
+  "keep, nothing waits": <GuestTakenScreen {...taken} state={null} />,
   "guest banner": (
     <GuestBanner wipeAt={NOW} signUpUrl="https://app.example.com/sign-up" onDismiss={nothing} />
   ),
