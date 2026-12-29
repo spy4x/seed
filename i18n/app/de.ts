@@ -49,6 +49,10 @@ export default {
   "BlogComment.loadFailed":
     "Der Beitrag konnte nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "BlogComment.retry": "Erneut versuchen",
+  "BlogComment.limited": "Zu viele Anfragen. Warte einen Moment und versuche es erneut.",
+  "BlogComment.blog": "Zum Blog",
+  "BlogComment.copyDraft":
+    "Kopiere deinen Kommentar, bevor du die Seite verlässt. Füge dann deinem Konto eine Anmeldemethode hinzu.",
   "BlogComment.gone": "Diesen Beitrag gibt es nicht mehr.",
   "BlogComment.field": "Dein Kommentar",
   "BlogComment.hint": "Ein Mensch liest jeden Kommentar, bevor er erscheint.",
