@@ -183,7 +183,7 @@ describe(`createOutboxProcessor`, () => {
     const job = defineJob({ kind: `reports.daily`, label: `Daily report`, handler: noop })
     const sql = {} as postgres.Sql
     const mail = { store: {} as never, sender: null, brand: { webAppUrl: `` }, log: () => {} }
-    expect(() => createOutboxProcessor(sql, mail, null, null, 0, true, null, [job, job]))
+    expect(() => createOutboxProcessor({ sql, mail, jobs: [job, job] }))
       .toThrow(`Two jobs share a kind: reports.daily`)
   })
 })

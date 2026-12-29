@@ -241,11 +241,14 @@ Deno.test("purge: the worker's nightly cleanup deletes long-expired tokens and a
       "just-expired": RECENT,
       "live": -30,
     })
-    const processor = createOutboxProcessor(sql, {
-      store: {} as never,
-      sender: { send: () => Promise.reject(new Error("no mail in this test")) },
-      brand: { webAppUrl: "http://app.localhost" },
-      log: () => {},
+    const processor = createOutboxProcessor({
+      sql,
+      mail: {
+        store: {} as never,
+        sender: { send: () => Promise.reject(new Error("no mail in this test")) },
+        brand: { webAppUrl: "http://app.localhost" },
+        log: () => {},
+      },
     })
 
     // Started two days ago: its first 03:00 UTC run is due, and the next one it writes differs.
