@@ -432,6 +432,18 @@ describe(`starting a session`, () => {
 })
 
 describe(`signing out`, () => {
+  it(`keeps the device's zone choice when returning from a support view`, async () => {
+    const laptop = device(server(), { locale: `en-GB`, timeZone: `Asia/Bangkok` })
+    await open(laptop)
+    await laptop.state.save({ timeZone: `Europe/Berlin` })
+    laptop.state.keepZone()
+    laptop.state.reset({ keepCache: true })
+    laptop.state.reset({ keepCache: true })
+    expect(laptop.kept()).toBe(`Asia/Bangkok`)
+    await open(laptop)
+    expect(laptop.state.otherZone.value).toBeNull()
+  })
+
   it(`forgets the person's preferences and what this device kept`, async () => {
     const backend = server()
     const laptop = device(backend, { locale: `en-GB`, timeZone: `Asia/Bangkok` })
