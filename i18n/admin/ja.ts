@@ -653,6 +653,8 @@ export default {
   "AdminBlogChannels.addressMastodon": "アカウントです（例：@you@mastodon.social）。",
   "AdminBlogChannels.addressBluesky": "ハンドルです（例：you.bsky.social）。",
   "AdminBlogChannels.addressProfile": "プロフィールまたはブログのアドレスです。",
+  "AdminBlogChannels.addressYoutube":
+    "チャンネルのリンクです（例：<example>https://example.com/@yourchannel</example>）。",
   "AdminBlogChannels.addressNewsletter": "リンクを提案するページです。",
   "AdminBlogChannels.addressHackernews": "自動で入力されます：news.ycombinator.com",
   "AdminBlogChannels.addressOther": "投稿する場所のページです（例：フォーラムや投稿フォーム）。",
