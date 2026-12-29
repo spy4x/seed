@@ -86,7 +86,7 @@ export function aggregateCollection<P extends { groupId: string }, S extends Que
     messages: o.messages,
     cache: {
       put: (item) => o.cache.put(item),
-      remove: (id) => o.cache.remove(id),
+      remove: (id, payload) => o.cache.remove(id, payload.groupId),
     },
     itemId: (item) => item.id,
     queuedItem: (entry) =>

@@ -298,7 +298,7 @@ describe("the version of the notes on the device", () => {
     const put = changed()
     await layer.copy.pull("g-1").catch(() => {})
     const pulled = changed()
-    await layer.copy.notes.remove(`n-1`)
+    await layer.copy.notes.remove(`n-1`, `g-1`)
     const removed = changed()
     await layer.copy.drop(`g-1`)
     const dropped = changed()

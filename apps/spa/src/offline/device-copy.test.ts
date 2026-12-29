@@ -44,6 +44,16 @@ async function held(notes: NoteItem[], tags: TagItem[] = []) {
   return { copy, reads, titles }
 }
 
+it("reports a failed removal even before the group has been read", async () => {
+  const memory = createMemoryChangesCopy()
+  await memory.replace("g-1", { notes: [note("a", 1)], tags: [] }, 1)
+  const copy = deviceCopy({
+    copy: { ...memory, apply: () => Promise.reject(new Error("write failed")) },
+    fetch: () => Promise.reject(new Error("unexpected fetch")),
+  })
+  await expect(copy.notes.remove("a", "g-1")).rejects.toThrow("write failed")
+})
+
 describe("putting a row in the device copy", () => {
   it("stores a row the copy does not hold", async () => {
     const { copy, titles } = await held([])

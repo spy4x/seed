@@ -115,7 +115,9 @@ describe("the generic memory cache", () => {
     await cache.put({ ...tag("a"), version: 2 })
 
     expect((await cache.read(groupId)).map((t) => [t.id, t.version])).toEqual([["b", 1], ["a", 2]])
-    await cache.remove("b")
+    await cache.remove("b", "g-2")
+    expect((await cache.read(groupId)).map((t) => t.id)).toEqual(["b", "a"])
+    await cache.remove("b", groupId)
     expect((await cache.read(groupId)).map((t) => t.id)).toEqual(["a"])
     await cache.clear()
     expect(await cache.read(groupId)).toEqual([])
