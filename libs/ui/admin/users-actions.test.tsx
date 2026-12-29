@@ -185,6 +185,7 @@ describe("the admin user list, with the people actions", () => {
     await mount(<AdminUsersScreen {...listProps({ filter: sorted, onSearch })} />)
     expect(find(trigger).textContent).toContain("Role, Viewer first")
     await choose("Role")
+    await choose("Viewer first")
     await choose("Admin first")
     await choose("Created")
     expect(calls.slice(4)).toEqual([
