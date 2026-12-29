@@ -850,6 +850,8 @@ export default {
   "AdminBlogDialogs.deletePost": "Beitrag löschen",
   "AdminBlogDialogs.deleteText":
     "Der Beitrag wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
+  "AdminBlogDialogs.deleteFileText":
+    "Dieser Beitrag stammt aus einer Datei im Repository. Nach einem Neustart ist er wieder da, bis du auch diese Datei entfernst.",
   "AdminBlogDialogs.addSlug": "Gib einen Slug ein.",
   "AdminBlogDialogs.slugRule": "Nur Kleinbuchstaben, Ziffern und Bindestriche.",
   "AdminBlogDialogs.changeUrlTitle": "URL des Beitrags ändern?",
