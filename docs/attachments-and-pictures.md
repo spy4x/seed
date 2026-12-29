@@ -57,6 +57,8 @@ another record. It then stops counting as waiting at once.
   and `group.moveAll`): a move that would take the target group over either cap is refused whole,
   while moving notes with no files is still allowed. Its `attachments` rule sets `maxFileBytes` for
   one file and `maxPerRecord` for one record. A full record refuses with `RECORD_FULL`.
+  When the group's file count or storage is full, editors see the limit before picking a file.
+  Owners can open Billing. Other editors are directed to the owner.
 - **Billing off.** The group's caps are lifted like every other cap. The file and record rules
   stay.
 - **Many groups (accepted trade-off).** Plan caps are per group, as billing and `maxNotes` are:
@@ -140,6 +142,7 @@ caps, the clean-up, the admin's files list and the data export take every kind f
      usage={receiptsStore.usage.value}
      refusals={receiptsStore.refusals.value}
      plan={receiptsStore.plan.value}
+     canUpgrade={canManageBilling(membership.role)}
      onAdd={receiptsStore.add}
      onCancel={receiptsStore.cancel}
      onRetry={(id) => void receiptsStore.retry(id)}
