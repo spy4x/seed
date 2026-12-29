@@ -190,6 +190,55 @@ tests:
               summary: 'http: 5 API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
               description: *api_description
 
+  # Five website failures in the last five minutes alert. "first" has no series before its first
+  # failures and "reset" restarts its counter. "spread" has five failures, one of them six minutes ago.
+  - interval: 1m
+    input_series:
+      - series: 'website_requests_total{project="five",status="5xx"}'
+        values: '0x59 5'
+      - series: 'website_requests_total{project="first",status="5xx"}'
+        values: '_x60 50'
+      - series: 'website_requests_total{project="reset",status="5xx"}'
+        values: '7x59 5'
+      - series: 'website_requests_total{project="four",status="5xx"}'
+        values: '0x59 4'
+      - series: 'website_requests_total{project="spread",status="5xx"}'
+        values: '0x53 1x5 5'
+      - series: 'website_requests_total{project="refused",status="4xx"}'
+        values: '0x59 10'
+      - series: 'website_requests_total{project="healthy",status="2xx"}'
+        values: '0x59 10'
+      - series: 'api_requests_total{project="apionly",status="5xx"}'
+        values: '0x59 5'
+      - series: 'website_requests_total{status="5xx"}'
+        values: '0x59 5'
+    alert_rule_test:
+      - eval_time: 1h
+        groupname: website
+        alertname: WebsiteErrors
+        exp_alerts:
+          - exp_labels: { project: five, severity: critical }
+            exp_annotations:
+              summary: 'five: 5 website failures in 5 minutes (HTTP 5xx)'
+              description: &website_description 'Read the website log in Grafana (VictoriaLogs, container_name: the mpa container).'
+          - exp_labels: { project: first, severity: critical }
+            exp_annotations:
+              summary: 'first: 50 website failures in 5 minutes (HTTP 5xx)'
+              description: *website_description
+          - exp_labels: { project: reset, severity: critical }
+            exp_annotations:
+              summary: 'reset: 5 website failures in 5 minutes (HTTP 5xx)'
+              description: *website_description
+      # Website failures are not API failures: only the project with its own shows up.
+      - eval_time: 1h
+        groupname: api
+        alertname: ApiErrors
+        exp_alerts:
+          - exp_labels: { project: apionly, severity: critical }
+            exp_annotations:
+              summary: 'apionly: 5 API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
+              description: 'Read the API log in Grafana (VictoriaLogs, container_name: the api container) and the error tracker.'
+
   # The backup service completes a run every 24 hours. Vector keeps the gauge while it runs.
   - interval: 1h
     input_series:
