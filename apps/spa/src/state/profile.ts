@@ -1,4 +1,4 @@
-import { signal } from "@preact/signals"
+import { computed, signal } from "@preact/signals"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import type { PushSubscribeRequest } from "@spy4x/platform/model"
 import type { User, UserPushTokenPublic } from "@domain/identity"
@@ -22,6 +22,11 @@ function failure(cause: unknown): ProfileOutcome {
   return { ok: false, error: cause instanceof RealtimeRequestError ? cause.message : "" }
 }
 
+// Count transitions even if the same person signs back in before a reply arrives.
+// One subscription serves all stores without retaining any of them.
+const session = signal(0)
+computed(() => sessionState.value.user?.id).subscribe(() => session.value++)
+
 /**
  * The profile page's data: the person's name (kept in the session) and their push devices. Reads
  * and writes go over the socket. {@link refresh} is also the pull for the hint the server sends
@@ -31,11 +36,15 @@ export function createProfileStore(
   dependencies: ProfileDependencies,
   device: LocalReads = noLocalReads,
 ) {
-  const pushDevices = signal<UserPushTokenPublic[]>([])
+  const devices = signal({ session: session.peek(), list: [] as UserPushTokenPublic[] })
+  const pushDevices = computed(() =>
+    devices.value.session === session.value ? devices.value.list : []
+  )
 
   let reads = 0
-  // Another read can supersede an early copy, but only a reset invalidates commands.
-  let generation = 0
+  // Another read can supersede an early copy, but only a reset or sign-in change cancels commands.
+  let resets = 0
+  const generation = () => resets + session.peek()
 
   /**
    * Reads the profile and the push devices again. When the server is unreachable the device's copy
@@ -44,7 +53,7 @@ export function createProfileStore(
    */
   async function refresh(): Promise<void> {
     const read = ++reads
-    const started = generation
+    const started = generation()
     const answer = await device.through(
       READ_KEYS.profile,
       async () => {
@@ -55,24 +64,24 @@ export function createProfileStore(
         return { user, devices }
       },
       (copy) => {
-        if (read !== reads) return false
+        if (read !== reads || started !== generation()) return false
         if (copy && pushDevices.value.length > 0) return false
-        pushDevices.value = copy ? copy.value.devices : []
+        devices.value = { session: session.peek(), list: copy ? copy.value.devices : [] }
       },
     )
-    if (started !== generation) return
+    if (started !== generation()) return
     if (answer.fresh) sessionState.value = { ...sessionState.value, user: answer.value.user }
-    pushDevices.value = answer.value.devices
+    devices.value = { session: session.peek(), list: answer.value.devices }
   }
 
   async function saveProfile(firstName: string, lastName: string): Promise<ProfileOutcome> {
-    const started = generation
+    const started = generation()
     try {
       const { user } = await dependencies.command<{ user: User }>("profile.update", {
         firstName,
         lastName,
       })
-      if (started === generation) sessionState.value = { ...sessionState.value, user }
+      if (started === generation()) sessionState.value = { ...sessionState.value, user }
       return { ok: true }
     } catch (cause) {
       return failure(cause)
@@ -84,10 +93,10 @@ export function createProfileStore(
     deviceId: string,
     subscription: PushSubscribeRequest["subscription"],
   ): Promise<ProfileOutcome> {
-    const started = generation
+    const started = generation()
     try {
       await dependencies.command("push.register", { deviceId, subscription })
-      if (started === generation) await refresh()
+      if (started === generation()) await refresh()
       return { ok: true }
     } catch (cause) {
       return failure(cause)
@@ -95,10 +104,10 @@ export function createProfileStore(
   }
 
   async function removePush(deviceId: string): Promise<ProfileOutcome> {
-    const started = generation
+    const started = generation()
     try {
       await dependencies.command("push.remove", { deviceId })
-      if (started === generation) await refresh()
+      if (started === generation()) await refresh()
       return { ok: true }
     } catch (cause) {
       return failure(cause)
@@ -124,9 +133,9 @@ export function createProfileStore(
   }
 
   function reset(): void {
-    generation++
+    resets++
     reads++
-    pushDevices.value = []
+    devices.value = { session: session.peek(), list: [] }
     wasOpen = false
     dropped = false
   }
