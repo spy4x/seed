@@ -73,6 +73,11 @@ async function createInCurrentTransaction(
   if (
     existing?.group.createdByUserId === actorId &&
     existing.group.name === input.name &&
+    existing.group.description === (input.description ?? ``) &&
+    existing.group.color === (input.color ?? null) &&
+    existing.group.emoji === (input.emoji ?? null) &&
+    // An omitted zone took the creator's preference, which may have changed since: not compared.
+    (input.timeZone === undefined || existing.group.timeZone === input.timeZone) &&
     existing.role === GroupRole.OWNER
   ) {
     return {
