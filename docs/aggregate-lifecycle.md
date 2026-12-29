@@ -12,9 +12,9 @@ You need:
 A delete keeps the row and sets `deleted_at`, so it can come back. Copy the notes files that
 mention `restore`.
 
-1. **Domain.** Add an empty restore request schema: nothing but a restore changes a deleted row, so
-   it needs no version. Add a socket payload with the group and the id, a command, a
-   `<kind>.restored` event, an audit and activity kind, and a `deleted` flag on the list query.
+1. **Domain.** Add a socket payload with the group and the id, and no version: nothing but a
+   restore changes a deleted row. Add a command, a `<kind>.restored` event, an audit and activity
+   kind, and a `deleted` flag on the list query.
 2. **Repository.** `restore` runs in one transaction. It checks the role on the locked membership
    row and clears `deleted_at` only where it is set; a live or missing row is `NOT_FOUND`. It raises
    the version, counts the plan's cap with the restored row, writes the audit row and records one
@@ -22,9 +22,9 @@ mention `restore`.
 3. **Handler and gate.** A restore needs edit rights, like a delete. `needsRoom` reserves room for
    one row, because a restore adds a live row as a create does.
 4. **Transports.** Add these:
-   - `POST /:id/restore` with an empty body.
-   - `?deleted=true` on the list.
+   - `?deleted=true` on the list route.
    - The socket command `<kind>.restore` and the `deleted` flag of `<kind>.list`.
+   - `POST /:id/restore` in the token API, for an aggregate it serves.
 5. **Purge.** The worker's nightly cleanup (`libs/server/jobs/cleanup.ts`) calls a
    `purgeDeleted<Kind>`. It hard-deletes rows deleted longer ago than the restore window, and takes
    `now` as a parameter so a test sets the clock. Notes keep 30 days (`NOTE_RESTORE_DAYS`).
@@ -43,9 +43,9 @@ behind.
 
 A note can move to another group (`NoteMoveCommand`). Copy the notes files that mention `move`.
 
-1. **Domain.** Add a request schema (`toGroupId` and 1 to `NOTE_MOVE_MAX` ids) and a socket payload
-   that adds the source `groupId`. `parseNoteMoveRequest` refuses repeats, and a move into the same
-   group with `SAME_GROUP`. Add the command and the `<kind>.moved_out` and `<kind>.moved_in` events.
+1. **Domain.** Add a socket payload: the source `groupId`, `toGroupId` and 1 to `NOTE_MOVE_MAX`
+   ids. `parseNoteMoveRequest` refuses repeats, and a move into the same group with `SAME_GROUP`.
+   Add the command and the `<kind>.moved_out` and `<kind>.moved_in` events.
 2. **Repository.** One transaction:
    - Lock both groups in id order, so two opposite moves wait instead of deadlocking.
    - Check the actor's role on both locked membership rows.
@@ -58,7 +58,7 @@ A note can move to another group (`NoteMoveCommand`). Copy the notes files that 
 3. **Handler and gate.** The handler asks for edit rights in the source, then in the target. The
    entitlement gate judges the target (`needsRoom` with `toGroupId`), but only for someone who can
    write in the source. So a viewer of the source gets 403, not 402.
-4. **Transports.** `POST /move`, registered before `POST /`, and the socket command `<kind>.move`.
+4. **Transports.** The socket command `<kind>.move`, which the call route serves too.
 5. **Screens.** The list gets a tick box per row and one move form. It sends
    `{ toGroupId, noteIds }` from the ticks the screen holds, since only the rows in view are in the
    page. The editor gets a form posting `{ toGroupId }`. Targets are the groups where the person
