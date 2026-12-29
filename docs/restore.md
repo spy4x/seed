@@ -359,9 +359,11 @@ The steps above read restic snapshots. With a copy your own tool made, as
    sudo install -m 600 -o 1000 -g 1000 vapid.json infra/configs/vapid.json
    ```
 
-4. Keep the worker stopped. Follow [Restore](#restore) steps 6 and 7, including migrations,
+4. Compare access and block people again, as [What a restore undoes](#what-a-restore-undoes) says,
+   before the app starts.
+5. Keep the worker stopped. Follow [Restore](#restore) steps 6 and 7, including migrations,
    mail reconciliation and payment recovery, before starting it last.
-5. Put the file store back as [The file store](#the-file-store) steps 1, 4 and 5 say, with your
+6. Put the file store back as [The file store](#the-file-store) steps 1, 4 and 5 say, with your
    copy in place of `restored-files/run/files`: the blocks go to `.volumes/garage/data`, and the
    newest `meta/snapshots/*/db.sqlite` to `.volumes/garage/meta/db.sqlite`. Leave out the
    `rm -r restored-files` there, and delete your copy once the files have proven right.
