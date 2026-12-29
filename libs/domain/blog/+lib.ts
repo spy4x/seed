@@ -107,7 +107,7 @@ export interface BlogPost {
   /** The key points shown as "In short", at most {@link BLOG_TLDR_MAX}. */
   tldr: string[]
   topic: string | null
-  /** An `https:` address, or `null` for no cover. */
+  /** An `https:` address, or `null` for a file cover or no cover. */
   coverUrl: string | null
   /** Set whenever `coverUrl` or `coverFile` is. */
   coverAlt: string | null
@@ -526,6 +526,13 @@ export function isHttpsUrl(url: string): boolean {
 export function parseBlogPostFields(
   input: Pick<BlogPostCreateRequest, Exclude<keyof BlogPostCreateRequest, `id`>>,
 ): BlogPostFields {
+  const fields = parseFields(input)
+  if (fields.coverUrl === null) fields.coverAlt = null
+  return fields
+}
+
+/** An edit can describe a file cover that only the stored post knows about. */
+function parseFields(input: Parameters<typeof parseBlogPostFields>[0]): BlogPostFields {
   const fail = (field: BlogField, message: string, failed: FieldError): never => {
     throw new BlogError(`INVALID_REQUEST`, message, field, failed)
   }
@@ -643,7 +650,6 @@ export function parseBlogPostFields(
       tooLong(BLOG_COVER_ALT_MAX_LENGTH),
     )
   }
-  if (fields.coverUrl === null) fields.coverAlt = null
   if (fields.authorUrl !== null) {
     if (!isHttpsUrl(fields.authorUrl)) {
       fail(`authorUrl`, `Enter a full https:// link to the author's page.`, { code: `httpsUrl` })
@@ -698,7 +704,7 @@ export type BlogPostEdit =
 export function parseBlogPostEdit(
   input: Parameters<typeof parseBlogPostFields>[0],
 ): BlogPostEdit {
-  const { language, translationOf, ...fields } = parseBlogPostFields(input)
+  const { language, translationOf, ...fields } = parseFields(input)
   return {
     ...fields,
     ...(input.language === undefined ? {} : { language }),
