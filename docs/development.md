@@ -214,7 +214,7 @@ pictures and videos.
 ## Recovering an empty installed module
 
 If a test reports a missing export, check the JavaScript file named in the error before changing
-the import. From the worktree root on Linux, substitute the reported path for this happy-dom example.
+the import. From the worktree root on Linux, replace this happy-dom path with the reported path.
 
 ```sh
 module=node_modules/.deno/happy-dom@21.0.4/node_modules/happy-dom/lib/nodes/character-data/CharacterDataUtility.js
