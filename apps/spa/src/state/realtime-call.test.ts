@@ -399,13 +399,13 @@ describe("a refusal and the sign-in its request started under (#2928)", () => {
     })
 
     it(`${name}: two refusals of the current sign-in sign the page out once`, async () => {
-      const users: (number | undefined)[] = []
-      const stop = sessionState.subscribe(({ user }) => void users.push(user?.id))
+      const users: (number | null)[] = []
+      const stop = sessionState.subscribe(({ user }) => void users.push(user?.id ?? null))
 
       await refuse(start(), start())
       stop()
 
-      expect(users).toEqual([7, undefined])
+      expect(users).toEqual([7, null])
     })
   }
 
