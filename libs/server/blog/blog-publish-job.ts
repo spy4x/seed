@@ -156,7 +156,7 @@ export function blogTeaserIssue(
  *
  * With mail subscriptions off, without the public website's address (`MPA_DOMAIN`) or with a list
  * the app no longer has, the post still goes live and is settled as never emailed: its list is
- * cleared and `newsletter_sent_at` set, as for a post file that does not ask for the newsletter.
+ * cleared and `newsletter_sent_at` set. A skipped request also sets `newsletter_skipped`.
  * Turning the newsletter on later then emails only posts that go live after that, never a post
  * that went live months before.
  */
@@ -225,7 +225,8 @@ async function queueNewsletter(
   const siteUrl = deps.setup?.siteUrl
   if (!siteUrl || !isSubscriberList(list)) {
     await tx`
-      UPDATE blog_posts SET newsletter_list = NULL, newsletter_sent_at = now()
+      UPDATE blog_posts
+      SET newsletter_list = NULL, newsletter_sent_at = now(), newsletter_skipped = true
       WHERE id = ${post.id}
     `
     deps.log(
