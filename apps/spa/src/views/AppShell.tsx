@@ -7,6 +7,7 @@ import { canManageBilling, canViewActivity, canWrite } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
 import {
+  API_TOKEN_PATHS,
   GROUP_PATHS,
   NOTE_PATHS,
   profilePath,
@@ -337,8 +338,10 @@ export function AppShell(
   })
   useShortcuts(rows, singleKeys.on.value)
   const switchGroup = (groupId: string) => {
-    // Both creation forms keep their draft on the page when the selection changes.
+    // These three creation pages stay as they are when the selection changes: a new tag, group or
+    // API token keeps its draft, and a new token its secret, so nothing is asked.
     if (
+      matchRoute(parser, API_TOKEN_PATHS.new, location)[0] ||
       matchRoute(parser, TAG_PATHS.new, location)[0] ||
       matchRoute(parser, GROUP_PATHS.new, location)[0]
     ) return void selectionStore.select(groupId)

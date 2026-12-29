@@ -176,7 +176,8 @@ ApprovalPage.groupHint	b1e3655e1224acc6
 ApprovalPage.groupMissing	46fbd82107898684
 ApprovalPage.limitText	da7a86684ac1a44e
 ApprovalPage.limitTitle	1ebb2e506243ed22
-ApprovalPage.locked	be5d1bd3a64e835d
+ApprovalPage.lockedHours	ba6b56e695f99afc
+ApprovalPage.lockedMinutes	247b0046ade26629
 ApprovalPage.loopback	965fb1f03deb1b7e
 ApprovalPage.loopbackTitle	32141d7b7b782c91
 ApprovalPage.noGroupText	47790182987e1e6f
@@ -213,6 +214,8 @@ ApprovalPage.unknownText	f28e6cd0af51cf11
 ApprovalPage.unknownTitle	7cfe9d3151dc5834
 ApprovalPage.unreachableText	2c36c6ed51afe144
 ApprovalPage.unreachableTitle	671b089fa56d13e6
+ApprovalPage.untrustedText	f53271aaaed50e60
+ApprovalPage.untrustedTitle	ff1d40206860acf7
 AttachmentMessages.budget	c18c4cf9e9615a66
 AttachmentMessages.linkExpired	f53bd3c01f1a7194
 AttachmentMessages.load	77da0092e28eaf94

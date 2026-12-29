@@ -2664,7 +2664,16 @@ export default {
     "Saisissez de nouveau votre mot de passe, puis le code de votre application d’authentification.",
   "ApprovalPage.codeInvalid":
     "Ce code n’a pas fonctionné. Saisissez de nouveau votre mot de passe, puis un nouveau code.",
-  "ApprovalPage.locked": "Trop de tentatives incorrectes. Patientez un peu, puis réessayez.",
+  "ApprovalPage.lockedMinutes": {
+    "one": "Trop de tentatives incorrectes. Réessayez dans {count} minute.",
+    "many": "Trop de tentatives incorrectes. Réessayez dans {count} minutes.",
+    "other": "Trop de tentatives incorrectes. Réessayez dans {count} minutes.",
+  },
+  "ApprovalPage.lockedHours": {
+    "one": "Trop de tentatives incorrectes. Réessayez dans {count} heure.",
+    "many": "Trop de tentatives incorrectes. Réessayez dans {count} heures.",
+    "other": "Trop de tentatives incorrectes. Réessayez dans {count} heures.",
+  },
   "ApprovalPage.failed": "Un problème est survenu de notre côté. Rien n’a été approuvé. Réessayez.",
   "ApprovalPage.expiredTitle": "Cette demande a expiré",
   "ApprovalPage.expiredText":
@@ -2675,6 +2684,9 @@ export default {
   "ApprovalPage.unreachableTitle": "Nous n’avons pas pu vérifier cette application",
   "ApprovalPage.unreachableText":
     "{app} n’a pas envoyé les informations nécessaires. Patientez quelques minutes, puis recommencez depuis l’application.",
+  "ApprovalPage.untrustedTitle": "Cette application ne peut pas être associée ainsi",
+  "ApprovalPage.untrustedText":
+    "{app} ne figure pas dans la liste des applications de confiance de ce serveur. Si elle vous permet de saisir un Client ID et un Client secret, créez des identifiants pour elle dans votre profil.",
   "ApprovalPage.redirectTitle": "L’adresse de redirection ne correspond pas",
   "ApprovalPage.redirectText":
     "Nous nous sommes arrêtés ici pour protéger vos données. Recommencez depuis l’application. Si le problème persiste, prévenez ses développeurs.",

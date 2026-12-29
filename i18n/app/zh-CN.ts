@@ -2110,7 +2110,12 @@ export default {
   "ApprovalPage.passwordMissing": "请输入密码以批准访问。",
   "ApprovalPage.codeMissing": "请重新输入密码，以及身份验证器应用中的验证码。",
   "ApprovalPage.codeInvalid": "验证码不正确。请重新输入密码，并输入新的验证码。",
-  "ApprovalPage.locked": "错误次数过多。请稍等片刻再试。",
+  "ApprovalPage.lockedMinutes": {
+    "other": "错误次数过多。请在 {count} 分钟后重试。",
+  },
+  "ApprovalPage.lockedHours": {
+    "other": "错误次数过多。请在 {count} 小时后重试。",
+  },
   "ApprovalPage.failed": "我们这边出了点问题。没有批准任何内容。请重试。",
   "ApprovalPage.expiredTitle": "此请求已过期",
   "ApprovalPage.expiredText": "这里没有批准任何内容。请返回应用重新连接。",
@@ -2119,6 +2124,9 @@ export default {
     "请检查你在应用中输入的 Client ID。如果你删除了它的凭据，请创建新的。",
   "ApprovalPage.unreachableTitle": "我们无法核实这个应用",
   "ApprovalPage.unreachableText": "{app} 没有发送我们需要的信息。请等几分钟，再从应用中重新连接。",
+  "ApprovalPage.untrustedTitle": "这个应用无法用这种方式连接",
+  "ApprovalPage.untrustedText":
+    "{app} 不在这台服务器的受信任应用列表中。如果它允许你填写 Client ID 和 Client secret，请在个人资料中为它创建凭据。",
   "ApprovalPage.redirectTitle": "重定向地址不匹配",
   "ApprovalPage.redirectText":
     "为了保护你的数据，我们在这里停止了。请从应用中重新连接。如果问题一直出现，请告知应用的开发者。",

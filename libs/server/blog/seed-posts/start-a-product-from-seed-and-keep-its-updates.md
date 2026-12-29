@@ -20,8 +20,8 @@ newsletter: false
 
 To start a product from Seed and keep getting its updates, create your repository from the
 template, save the Seed commit you started from in `.seed/commit`, and list the files that are
-entirely yours in `.seed/skip`. Later, one command takes the difference between that commit and
-Seed's current `main` and applies it to your product as a patch. You review it in a pull request
+entirely yours in `.seed/skip`. Later, one short script takes the difference between that commit
+and Seed's current `main` and applies it to your product as a patch. You review it in a pull request
 like any other.
 
 Why bother? "Use this template" gives you a copy with a fresh history. Git does not know your
@@ -36,12 +36,15 @@ way, so I need this to work too.
 Right after you create the repository, in its first pull request:
 
 ```sh
-git fetch --quiet https://github.com/spy4x/seed main
-TREE=$(git rev-parse "$(git rev-list --max-parents=0 HEAD)^{tree}")  # your first commit's files
-mkdir -p .seed && git log --format='%H %T' FETCH_HEAD \
+git fetch https://github.com/spy4x/seed +main:refs/seed/main &&
+  TREE=$(git rev-parse "$(git rev-list --max-parents=0 HEAD)^{tree}") &&
+  mkdir -p .seed &&
+  git log --format='%H %T' refs/seed/main \
   | awk -v t="$TREE" '$2 == t { print $1; exit }' > .seed/commit
 touch .seed/skip
 ```
+
+The fetch keeps Seed's `main` under its own name, `refs/seed/main`, so another fetch cannot move it.
 
 `.seed/commit` holds one commit id: the Seed version your copy matches. The script finds it as the
 Seed commit whose files are exactly those of your first commit. Seed's newest commit is not always
@@ -54,9 +57,10 @@ then.
 `.seed/skip` starts empty. It lists Seed's paths, one per line, that your product never takes
 changes for.
 
-In the same pull request, keep `AGENTS.md` and add your product's own rules to it; a sync never
-touches it. Delete `AGENTS.seed.md`, which holds the rules of Seed's own repository, and the lines
-in `AGENTS.md` and `CLAUDE.md` that name it. Then list `AGENTS.seed.md` in `.seed/skip`.
+In the same pull request, keep `AGENTS.md` and add your product's own rules in a section at its
+end; a sync merges Seed's later changes to the rest. Delete `AGENTS.seed.md`, which holds the rules
+of Seed's own repository, and the lines in `AGENTS.md` and `CLAUDE.md` that name it. Then list
+`AGENTS.seed.md` and `CLAUDE.md` in `.seed/skip`.
 
 Also go through [what belongs to Seed's own website](/docs/start-a-product). Seed's repository is
 also seedsaas.com, so it carries my prices, my blog posts and a comparison page. Your product should
@@ -64,20 +68,32 @@ not go live with any of them.
 
 ## Step 2: take Seed's changes
 
-Each sync is one branch and one pull request in your product:
+Each sync is one branch and one pull request in your product. Run the whole block in bash or zsh:
 
 ```sh
-git fetch https://github.com/spy4x/seed main
-git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) \
-  | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
+(
+  set -o pipefail
+  git fetch https://github.com/spy4x/seed +main:refs/seed/main || exit 1
+  base=$(cat .seed/commit) &&
+    [ "${#base}" = 40 ] && printf '%s\n' "$base" | grep -Eq '^[0-9a-f]{40}$' &&
+    [ "$(git cat-file -t "$base")" = commit ] &&
+    git merge-base --is-ancestor "$base" refs/seed/main || {
+      echo "Restore the full Seed commit last taken in .seed/commit before syncing." >&2
+      exit 1
+    }
+  paths=$(printf '.\n'; sed '/^$/d; s/^/:!/' .seed/skip) || exit 1
+  printf '%s\n' "$paths" | tr '\n' '\0' |
+    xargs -0 git diff --binary "$base" refs/seed/main -- | git apply --3way &&
+    git rev-parse refs/seed/main > .seed/commit
+)
 ```
 
-Read it right to left. It fetches Seed's `main` and makes a diff from your recorded commit to it.
-It leaves out `AGENTS.md` and every path in `.seed/skip`. Then it applies the result with a
-three-way merge, so a file you changed gets conflict markers instead of a refusal.
+It fetches Seed's `main` into its own ref. It stops if the fetch fails, or if `.seed/commit` is not
+a full commit from Seed's history. Then it makes a diff from that commit, leaving out every path in
+`.seed/skip`, and applies it with a three-way merge, so a file you changed gets conflict markers
+instead of a refusal.
 
-When the patch applies, the new Seed commit is written to `.seed/commit`, and the next sync starts
-from there.
+It records the new Seed commit only when the patch applies, and the next sync starts from there.
 
 Run `deno task check` before you open the pull request, and read the diff. It is Seed's changes
 landing in your code, and you are the one shipping them.
@@ -99,8 +115,10 @@ changed its screens and its copy, and that is where conflicts come from.
 Keep your version of a file you changed on purpose: your own aggregates, screens, brand, website
 copy. Take Seed's version of anything else.
 
-Then record the synced commit yourself, since the `&&` in the command skipped it:
-`git rev-parse FETCH_HEAD > .seed/commit`.
+After you resolve and stage every conflict, record the synced commit yourself, because the script
+stopped before that: `git rev-parse refs/seed/main > .seed/commit`. Do not fetch Seed again until
+then, since the fetch would move `refs/seed/main` past what you applied. For other cases, see
+[when the patch does not apply](/docs/products#when-the-patch-does-not-apply).
 
 A patch refused with "does not exist in index" touches a file you deleted without saying so. Add
 that path to `.seed/skip` and run the sync again. The same goes for a file you take over

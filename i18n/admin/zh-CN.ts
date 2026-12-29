@@ -2416,6 +2416,7 @@ export default {
   "AdminUser.doneRoleSupervisor": "{name}现在是主管。",
   "AdminUser.doneRoleAdmin": "{name}现在是管理员。",
   "AdminUser.donePasswordReset": "重置密码邮件正在发往{name}。",
+  "AdminUser.doneResetTotp": "已关闭{name}的双重验证。对方已在所有设备上退出登录。",
   "AdminUser.doneDeleteGuest": "访客账号{name}已删除。",
   "AdminUser.doneUnlinkTelegram": "已取消关联{name}的 Telegram 账号。",
   "AdminUser.doneRemovePicture": "已移除{name}的头像。",
@@ -2427,6 +2428,7 @@ export default {
   "AdminUser.endAllSessions": "结束所有会话",
   "AdminUser.sendReset": "发送重置密码邮件",
   "AdminUser.noResetAddress": "需要有绑定邮箱的密码登录方式",
+  "AdminUser.resetTotp": "关闭双重验证",
   "AdminUser.unlinkTelegram": "取消关联 Telegram",
   "AdminUser.removePicture": "移除头像",
   "AdminUser.deleteGuest": "删除访客账号",
@@ -2508,6 +2510,10 @@ export default {
     "对方会收到一封邮件，说明如何通过“忘记密码”获取验证码来重置密码。在对方设置新密码之前，当前密码仍然有效。",
   "AdminUser.sendLink": "发送邮件",
   "AdminUser.sending": "正在发送…",
+  "AdminUser.resetTotpTitle": "关闭{name}的双重验证？",
+  "AdminUser.resetTotpText":
+    "请先确认该请求确实来自对方本人。对方会立即在所有设备上退出登录，之后无需验证码即可登录。如果对方有已验证的邮箱，我们会向该邮箱发送通知。对方可以在个人资料中重新设置双重验证。",
+  "AdminUser.turningOff": "正在关闭…",
   "AdminUser.deleteGuestTitle": "删除访客账号{name}？",
   "AdminUser.deleteGuestText":
     "该账号及其中的所有内容会立即删除，没有宽限期，也无法恢复：因为没有登录方式，没人能证明它属于谁。",

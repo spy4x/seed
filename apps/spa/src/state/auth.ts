@@ -30,6 +30,7 @@ import {
 import {
   clearSession,
   type PendingSecondFactor,
+  replaceSignIn,
   type SessionState,
   sessionState,
   type SessionUser,
@@ -84,13 +85,13 @@ export async function bootstrapSession(
   const owed = await settleOwedSignOut()
   if (owed !== `none` && owed !== `refused`) {
     signOutChosen.value = true
-    sessionState.value = {
+    replaceSignIn({
       ...sessionState.value,
       isReady: true,
       user: null,
       viewAs: undefined,
       isMfaRequired: false,
-    }
+    })
     return
   }
   type Profile = User & Pick<SessionState, "viewAs">
@@ -105,13 +106,13 @@ export async function bootstrapSession(
   // Earlier versions may have remembered the whole response, including the operator.
   const user = person && { ...person }
   if (user) delete user.viewAs
-  sessionState.value = {
+  replaceSignIn({
     ...sessionState.value,
     user,
     viewAs: confirmed ? profile.viewAs : undefined,
     isMfaRequired,
     isReady: true,
-  }
+  })
 }
 
 async function handleAuthResponse(
@@ -131,13 +132,13 @@ async function handleAuthResponse(
   // The mark is about this sign-up, not the person, so the kept profile leaves it out.
   const { invitationAccepted, ...user } = (result.data ?? {}) as User & InvitationMark
   forgetOwedSignOut()
-  sessionState.value = {
+  replaceSignIn({
     ...sessionState.value,
     viewAs: undefined,
     user: mfaRequired || !result.data ? null : user,
     isMfaRequired: mfaRequired,
     isReady: true,
-  }
+  })
   return { ok: true, mfaRequired, invitationAccepted }
 }
 
@@ -485,11 +486,11 @@ export async function checkTotp(
     return { ok: false, error: result.error.message, refusal: result.error }
   }
   forgetOwedSignOut()
-  sessionState.value = {
+  replaceSignIn({
     ...sessionState.value,
     user: result.data,
     viewAs: undefined,
     isMfaRequired: false,
-  }
+  })
   return { ok: true }
 }
