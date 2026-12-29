@@ -308,6 +308,21 @@ The timer rechecks the same commit without dispatching again. It also follows ea
 `pending` runs and read errors after main moves, for up to a day. A null main means the
 tick could not confirm the tip. A service exit of zero can still mean work is pending.
 
+On the scheduler workstation, use the installed script to select a tested commit.
+
+```sh
+sha=$(~/.local/lib/seed-hourly.sh --latest) || exit 1
+~/.local/lib/seed-hourly.sh --verify "$sha" || exit 1
+```
+
+`--latest` selects the most recently dispatched recorded pass, even if a newer run is
+pending. `--verify` requires that exact full lowercase SHA. Both print only the SHA after
+rechecking both providers. Neither dispatches work, reports failures or changes state.
+A busy timer, missing evidence, a dispatch over 24 hours old or a failed live check
+returns nonzero with no SHA. Retry later. Neither command falls back to another commit.
+Before reinstalling a version without these options, stop all callers that pass arguments.
+Older versions ignore arguments and run the timer.
+
 When a run fails or times out, the timer posts its SHA and both links to one open
 `p1-critical` issue titled **Hourly checks failed on main**. Keep its title and label until
 both providers pass on main, then close it. The next failed commit opens a new issue.
