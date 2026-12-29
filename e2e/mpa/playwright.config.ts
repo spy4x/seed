@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test"
 import { playwrightBaseConfig } from "@jsr/spy4x__preact-system/playwright"
-import "../fixtures/trace-streams.ts"
+import { configureTraceStreams } from "../fixtures/trace-streams.ts"
+
+configureTraceStreams()
 
 /**
  * Playwright configuration for the MPA (`apps/mpa`), apart from the SPA's: the root configuration
