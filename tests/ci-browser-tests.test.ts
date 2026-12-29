@@ -362,7 +362,7 @@ Deno.test("pull requests, title edits and tags run the smoke set on two workers"
   }
 })
 
-Deno.test("only the nightly run runs the whole suite, and it skips the smoke set", async () => {
+Deno.test("only scheduled runs run the whole suite, and they skip the smoke set", async () => {
   const ci = await browserWorkflow()
   expect(blockingSteps(ci, SUITE, "cron", "main")).toEqual(["e2e-full"])
   expect(blockingSteps(ci, SMOKE, "cron", "main")).toEqual([])
@@ -536,21 +536,18 @@ ${inCi?.replaceAll(` && `, `\n`)}`
   }
 })
 
-Deno.test("ci-browser runs on a pull request, its title edit, a tag and the nightly run, and never on a push", async () => {
-  // A push to main runs no browser step, and deploy.yml.example waits for ci alone.
-  const events = list((await browserWorkflow()).when).flatMap(({ event }) => list(event)).sort()
-  expect(events).toEqual([`cron`, `pull_request`, `pull_request_metadata`, `tag`])
-})
-
-Deno.test("the nightly run on main runs every check and test step but no image and no smoke set", async () => {
+Deno.test("both CI workflows accept pull requests, edits and tags, and only ci accepts pushes to main", async () => {
   for (const path of [CI, BROWSER]) {
     const ci = await workflow(path)
-    expect(runsFor(ci, `cron`, `main`)).toBe(true)
-    const schedules = list(ci.when).filter(({ event }) => !event || list(event).includes(`cron`))
-    if (schedules.length !== 1 || schedules[0].cron !== `nightly`) {
-      throw new Error(`In ${path}, set cron: nightly under event: cron to skip nightly-deploy.`)
-    }
+    const events = list(ci.when).flatMap(({ event }) => list(event)).filter((e) => e !== `cron`)
+    const expected = [`pull_request`, `pull_request_metadata`, `tag`]
+    if (path === CI) expected.push(`push`)
+    expect(events.sort(), `Restore the non-cron events in ${path}.`).toEqual(expected.sort())
+    expect(runsFor(ci, `push`, `feature`), `Exclude feature pushes in ${path}.`).toBe(false)
   }
+})
+
+Deno.test("hourly and nightly run every check and test step but no image and no smoke set", async () => {
   expect((await ranInCi(`cron`)).sort()).toEqual([
     `alert-rules`,
     `audit`,
