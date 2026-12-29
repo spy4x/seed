@@ -104,8 +104,8 @@ export function importReadJob(sql: postgres.Sql, kinds: readonly ImportKind[]): 
  * goes to `commit` with its suggestions overlaid with the person's choices. A plan with no room
  * for the rows saves nothing and makes the import `READY` again, with its file, its choices and the
  * refusal. Any other refusal (the uploader lost the role, the file no longer reads) saves nothing
- * and marks the import `FAILED` with why; any other fault rolls back and the job is tried again. A rerun on a
- * saved import finds it `COMMITTED` and stops, so no row is written twice.
+ * and marks the import `FAILED` with why; any other fault rolls back and the job is tried again. A
+ * rerun on a saved import finds it `COMMITTED` and stops, so no row is written twice.
  */
 export function importCommitJob(sql: postgres.Sql, setup: ImportJobSetup): JobHandler {
   return async (event) => {

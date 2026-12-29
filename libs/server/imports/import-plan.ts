@@ -24,7 +24,10 @@ import type { ImportKind } from "./import-kind.ts"
 
 type Db = postgres.Sql | postgres.TransactionSql
 
-/** What the imports need to read a group's caps; `plans` is the catalog, `PLANS` unless a test passes its own. */
+/**
+ * What the imports need to read a group's caps. `plans` is the catalog, `PLANS` unless a test passes
+ * its own.
+ */
 export interface ImportPlanSetup {
   billingEnabled: boolean
   graceDays: number
