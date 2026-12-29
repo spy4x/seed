@@ -33,8 +33,9 @@ never overwritten.
    ```
 
 4. Choose one by its date. The newest is not always right: a snapshot made after the damage holds
-   the damage. A snapshot tagged `incomplete` comes from a run that did not finish, so its files may
-   be missing. The snapshots of one run share a `run-…` tag, which pairs the database with the files.
+   the damage. A snapshot tagged `incomplete` comes from a run that did not finish, so its files
+   may be missing. The snapshots of one run share a `run-…` tag, which pairs the database with the
+   files.
 5. Restore it by its id. It names the snapshot and its time before it changes anything:
 
    ```sh
