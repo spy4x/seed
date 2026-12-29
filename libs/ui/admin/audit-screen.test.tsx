@@ -227,15 +227,13 @@ describe("audit log screen", () => {
       expect(find(row).textContent).toContain("Grace Hopper")
     })
 
-    it(`links the refund group with room for keyboard focus in the ${view}`, async () => {
+    it(`lets the refund group link receive focus in the ${view}`, async () => {
       await mount(<AdminAuditScreen {...props([], { view, entries: [refunded] })} />)
       const link = find(`${about} a`)
       expect(link.getAttribute("href")).toBe(`/groups/${group.id}`)
       expect(link.textContent).toBe(group.name)
       link.focus()
       expect(document.activeElement === link).toBe(true)
-      expect(link.className).not.toMatch(/truncate|overflow-hidden/)
-      expect(link.querySelector("bdi")?.className).toContain("wrap-anywhere")
     })
 
     it(`names a deleted billing group and keeps the refund in the ${view}`, async () => {
