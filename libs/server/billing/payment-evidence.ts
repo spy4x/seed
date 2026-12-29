@@ -42,30 +42,27 @@ export function hasPaid(sql: postgres.Sql) {
  * zero of its current or handed-over customer or of a subscription a later one replaced, and no
  * one-time purchase above zero. A refund does not erase a purchase. A replaced subscription needs
  * the receipt, because a trial that was cancelled before it paid is kept there too.
+ *
+ * The groups that paid are collected once, as `NOT IN`: with a `NOT EXISTS` per group, Postgres
+ * read every receipt again for each group it listed. No branch may answer a null group, which
+ * would empty the list.
  */
 export function neverPaid(sql: postgres.Sql) {
-  return sql`(
-    NOT EXISTS (
-      SELECT 1 FROM subscriptions s ${joinReceipts(sql)}
-      WHERE s.group_id = g.id AND ${hasPaid(sql)}
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM billing_customers c
-      JOIN billing_invoices i ON i.customer_id = c.provider_customer_id
-      WHERE c.group_id = g.id AND i.amount > 0
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM billing_handed_over_customers h
-      JOIN billing_invoices i ON i.customer_id = h.provider_customer_id
-      WHERE h.group_id = g.id AND i.amount > 0
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM billing_replaced_subscriptions old
-      JOIN billing_invoices i ON i.subscription_id = old.provider_subscription_id
-      WHERE old.group_id = g.id AND i.amount > 0
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM billing_purchases b WHERE b.group_id = g.id AND b.amount > 0
-    )
+  return sql`g.id NOT IN (
+    SELECT s.group_id FROM subscriptions s ${joinReceipts(sql)} WHERE ${hasPaid(sql)}
+    UNION ALL
+    SELECT c.group_id FROM billing_customers c
+    JOIN billing_invoices i ON i.customer_id = c.provider_customer_id
+    WHERE i.amount > 0
+    UNION ALL
+    SELECT h.group_id FROM billing_handed_over_customers h
+    JOIN billing_invoices i ON i.customer_id = h.provider_customer_id
+    WHERE i.amount > 0
+    UNION ALL
+    SELECT old.group_id FROM billing_replaced_subscriptions old
+    JOIN billing_invoices i ON i.subscription_id = old.provider_subscription_id
+    WHERE old.group_id IS NOT NULL AND i.amount > 0
+    UNION ALL
+    SELECT b.group_id FROM billing_purchases b WHERE b.amount > 0
   )`
 }

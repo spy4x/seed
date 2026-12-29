@@ -640,7 +640,11 @@ function customerColumns(
             <div class="flex flex-col items-end text-end" data-e2e="admin-billing-row-amount">
               <span class="whitespace-nowrap font-medium tabular-nums">{amount.amount}</span>
               {amount.detail && (
-                <span class="whitespace-nowrap text-xs text-muted tabular-nums">
+                <span
+                  class={`text-xs text-muted tabular-nums ${
+                    // "No payment yet" is long in some languages, so it wraps on a phone.
+                    customer.hasPaid ? `whitespace-nowrap` : `sm:whitespace-nowrap`}`}
+                >
                   {amount.detail}
                 </span>
               )}

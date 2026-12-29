@@ -330,6 +330,12 @@ Deno.test(`admin billing: who has never paid, by what else the group bought`, as
     })
     // A cancelled trial is recorded there too, so the row alone proves no payment.
     await step(`a replaced subscription with no receipt is none`, true, replaced)
+    // It has a person and no group, and must not hide the groups that never paid.
+    await step(`the owner's replaced personal subscription that paid is none`, true, async () => {
+      await sql`INSERT INTO billing_replaced_subscriptions (user_id, provider_subscription_id)
+        VALUES (${owner}, 'sub_personal')`
+      await receipt(sql, { amount: PRO_PRICE, at: START }, { subscriptionId: `sub_personal` })
+    })
   })
 })
 
