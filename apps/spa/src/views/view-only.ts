@@ -10,7 +10,12 @@ import { toasts } from "../state/toasts.ts"
  */
 export function refusedInView(): boolean {
   if (!sessionState.peek().viewAs) return false
-  document.querySelector<HTMLDialogElement>(`dialog[open]`)?.close()
+  const dialog = document.querySelector<HTMLDialogElement>(`dialog[open]`)
+  // `Modal` never hears of a native close: the page would stay locked and the dialog could not open
+  // again. Its own close button tells it. The palette has none and does hear a native close.
+  const closeButton = dialog?.querySelector<HTMLElement>(`:scope > header > button`)
+  if (closeButton) closeButton.click()
+  else dialog?.close()
   toasts.error({ body: languages.translator.peek().t(`Reason.VIEW_ONLY`), dataE2E: `view-only` })
   return true
 }

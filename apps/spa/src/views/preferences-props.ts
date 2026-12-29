@@ -50,6 +50,6 @@ export function usePreferencesProps(): PreferencesProps {
       setError(outcome.reason === `failed` ? `network` : outcome.reason)
     },
     onUseDeviceZone: () => void (refusedInView() || state.useDeviceZone()),
-    onKeepZone: state.keepZone,
+    onKeepZone: () => void (refusedInView() || state.keepZone()),
   }
 }

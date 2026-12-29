@@ -109,7 +109,7 @@ describe("the preferences props with overlapping saves", () => {
 describe("the preferences props in a support view", () => {
   const session = sessionState.peek()
   const { choose } = pageLanguage
-  const { useDeviceZone } = preferencesState
+  const { useDeviceZone, keepZone } = preferencesState
   const theme = themeStore.preference.peek()
   let sent: string[] = []
 
@@ -117,6 +117,7 @@ describe("the preferences props in a support view", () => {
     theme: () => props.onTheme("dark"),
     language: () => props.language!.onSelect!("de"),
     zone: () => props.onUseDeviceZone(),
+    "kept zone": () => props.onKeepZone(),
   }
 
   beforeEach(() => {
@@ -126,12 +127,13 @@ describe("the preferences props in a support view", () => {
       sent.push("zone")
       return Promise.resolve({ ok: false, reason: "failed", error: null })
     }
+    preferencesState.keepZone = () => void sent.push("kept zone")
   })
 
   afterEach(() => {
     sessionState.value = session
     pageLanguage.choose = choose
-    preferencesState.useDeviceZone = useDeviceZone
+    Object.assign(preferencesState, { useDeviceZone, keepZone })
     themeStore.preference.value = theme
     toasts.clear()
   })
@@ -172,7 +174,7 @@ describe("the preferences props in a support view", () => {
   it("applies every choice in an ordinary session, with no message", async () => {
     await open()
     for (const choice of Object.values(choices)) await act(choice)
-    expect(sent).toEqual(["language", "zone"])
+    expect(sent).toEqual(["language", "zone", "kept zone"])
     expect(themeStore.preference.value).toBe("dark")
     expect(toasts.list.value).toEqual([])
   })

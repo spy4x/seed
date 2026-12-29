@@ -292,11 +292,29 @@ describe(`the support view on the shell`, () => {
     const before = themeStore.preference.value
     await openShell()
     await searchFor(`dark`)
-    expect(find(`dialog[open]`)).not.toBeNull()
+    expect(find(`dialog[open]`) !== null).toBe(true)
     await click(paletteRow(`ark`))
     expect(themeStore.preference.value).toBe(before)
     expect(toasts.list.value.map((toast) => toast.dataE2E)).toEqual([`view-only`])
-    expect(find(`dialog[open]`)).toBeNull()
+    expect(find(`dialog[open]`) === null).toBe(true)
+    toasts.clear()
+  })
+
+  it(`frees the page after a refused language, and the dialog opens again`, async () => {
+    const openLanguages = () => click(find(`[role=menuitem][data-e2e$=-language]`)!)
+    const dialogOpen = () => find(`dialog[data-e2e=language-dialog][open]`) !== null
+    await openShell()
+    await openLanguages()
+    expect(dialogOpen()).toBe(true)
+    expect(document.documentElement.style.overflow).toBe(`hidden`)
+
+    await click(find(`dialog[data-e2e=language-dialog] [data-value=de]`)!)
+
+    expect(toasts.list.value.map((toast) => toast.dataE2E)).toEqual([`view-only`])
+    expect(dialogOpen()).toBe(false)
+    expect(document.documentElement.style.overflow).toBe(``)
+    await openLanguages()
+    expect(dialogOpen()).toBe(true)
     toasts.clear()
   })
 
