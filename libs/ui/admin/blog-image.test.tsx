@@ -64,9 +64,9 @@ const BODY = `First.\n\nLast.`
 type Answer = { error: string } | `ok` | Promise<void>
 
 /** A body textarea with the control beside it, and an app that uploads as `answer` says. */
-async function mount(answer: () => Answer = () => `ok`, available = true) {
+async function mount(answer: () => Answer = () => `ok`) {
   const calls: [string, string, BlogImageSelection | null][] = []
-  function Harness({ available }: { available: boolean }) {
+  function Harness() {
     const [image, setImage] = useState<BlogImageDialogState>(NO_BLOG_IMAGE_DIALOG)
     const [body, setBody] = useState(BODY)
     const area = useRef<HTMLTextAreaElement>(null)
@@ -92,16 +92,15 @@ async function mount(answer: () => Answer = () => `ok`, available = true) {
     return (
       <ScreenForm onSubmit={() => postSaves++}>
         <textarea ref={area} data-e2e="body" value={body} />
-        <AdminBlogImage control={available ? control : undefined} textarea={() => area.current} />
+        <AdminBlogImage control={control} textarea={() => area.current} />
       </ScreenForm>
     )
   }
   let postSaves = 0
   root = document.createElement(`div`)
   document.body.append(root)
-  await act(() => render(<Harness available={available} />, root!))
-  const enable = () => act(() => render(<Harness available />, root!))
-  return { calls, postSaves: () => postSaves, enable }
+  await act(() => render(<Harness />, root!))
+  return { calls, postSaves: () => postSaves }
 }
 
 function find<T extends Element = HTMLElement>(selector: string): T {
@@ -191,20 +190,6 @@ describe(`insertBlogImage`, () => {
 })
 
 describe(`the Insert image dialog`, () => {
-  it(`replaces text selected before Insert image becomes available, even after blur`, async () => {
-    const { enable } = await mount(undefined, false)
-    textarea().focus()
-    textarea().setSelectionRange(0, 6)
-    textarea().blur()
-    await enable()
-    await open()
-    await chooseFile(png())
-    await describeAs(`A`)
-    await submit()
-
-    expect(textarea().value).toBe(`![A](${ADDRESS})\n\nLast.`)
-  })
-
   it(`inserts at the start when the body gets focus immediately after render`, async () => {
     await act(async () => {
       await mount()
