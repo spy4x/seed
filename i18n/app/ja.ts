@@ -1153,6 +1153,17 @@ export default {
     "{notes}と{groups}を削除し、<email>{email}</email>でログインします。この操作は元に戻せません。",
   "GuestScreens.confirmAccount":
     "{notes}と{groups}を削除し、そのアカウントでログインします。この操作は元に戻せません。",
+  "GuestScreens.sendTitle": "先に最新の変更を送信しますか？",
+  "GuestScreens.sendText":
+    "一部の変更はこのデバイスにのみ保存されています。ゲストアカウントに送信してから、アカウントを切り替えてグループを移動します。",
+  "GuestScreens.sendAndSwitch": "送信して切り替える",
+  "GuestScreens.moveConflict":
+    "一部の変更が新しい変更と競合しているため、何も移動されていません。メモまたはタグで残すバージョンを選んでから、もう一度お試しください。",
+  "GuestScreens.moveBlocked":
+    "最新の変更が送信されたことを確認できなかったため、何も移動されていません。接続を確認して、もう一度お試しください。繰り返し発生する場合は、ページを再読み込みしてください。",
+  "GuestScreens.deleteUnsent": "まだ送信されていない変更も失われます。",
+  "GuestScreens.deleteUnchecked":
+    "まだ送信されていない変更があるか確認できませんでした。ある場合は失われます。",
   "GuestScreens.signOutTitle": "ゲストアカウントからログアウトしますか？",
   "GuestScreens.signOutAnyway": "ログアウトする",
   "GuestScreens.signOutText":
@@ -2317,7 +2328,12 @@ export default {
   "ApprovalPage.codeMissing": "パスワードをもう一度入力し、認証アプリのコードも入力してください。",
   "ApprovalPage.codeInvalid":
     "コードが正しくありません。パスワードをもう一度入力し、新しいコードを入力してください。",
-  "ApprovalPage.locked": "間違いが続きました。しばらく待ってから、もう一度お試しください。",
+  "ApprovalPage.lockedMinutes": {
+    "other": "間違いが続きました。{count}分後にもう一度お試しください。",
+  },
+  "ApprovalPage.lockedHours": {
+    "other": "間違いが続きました。{count}時間後にもう一度お試しください。",
+  },
   "ApprovalPage.failed":
     "サーバー側で問題が発生しました。何も承認されていません。もう一度お試しください。",
   "ApprovalPage.expiredTitle": "このリクエストは期限切れです",
@@ -2328,6 +2344,9 @@ export default {
   "ApprovalPage.unreachableTitle": "アプリの情報を取得できませんでした",
   "ApprovalPage.unreachableText":
     "{app}から必要な情報が届きませんでした。数分待ってから、アプリからもう一度接続してください。",
+  "ApprovalPage.untrustedTitle": "このアプリはこの方法では接続できません",
+  "ApprovalPage.untrustedText":
+    "{app}は、このサーバーの信頼済みアプリの一覧にありません。アプリにClient IDとClient secretを入力できる場合は、プロフィールでこのアプリ用の認証情報を作成してください。",
   "ApprovalPage.redirectTitle": "リダイレクト先のアドレスが一致しません",
   "ApprovalPage.redirectText":
     "データを守るため、ここで処理を止めました。アプリからもう一度接続してください。何度も起こる場合は、アプリの開発元にお知らせください。",

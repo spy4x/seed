@@ -823,6 +823,8 @@ export default {
   "AdminBlogDialogs.deleteTitle": 'Delete "{title}"?',
   "AdminBlogDialogs.deletePost": "Delete post",
   "AdminBlogDialogs.deleteText": "The post is deleted for good. You can't undo this.",
+  "AdminBlogDialogs.deleteFileText":
+    "This post comes from a file in the repository. It will come back after a restart until you remove that file too.",
   "AdminBlogDialogs.addSlug": "Add a slug.",
   "AdminBlogDialogs.slugRule": "Use lowercase letters, digits and hyphens only.",
   "AdminBlogDialogs.changeUrlTitle": "Change this post's URL?",
@@ -2595,6 +2597,7 @@ export default {
   "AdminUser.doneRoleSupervisor": "{name} is now a supervisor.",
   "AdminUser.doneRoleAdmin": "{name} is now an administrator.",
   "AdminUser.donePasswordReset": "A password-reset email is on its way to {name}.",
+  "AdminUser.doneResetTotp": "Two-factor is off for {name}. They're signed out everywhere.",
   "AdminUser.doneDeleteGuest": "Guest account {name} deleted.",
   "AdminUser.doneUnlinkTelegram": "Unlinked {name}'s Telegram account.",
   "AdminUser.doneRemovePicture": "Removed {name}'s profile picture.",
@@ -2606,6 +2609,7 @@ export default {
   "AdminUser.endAllSessions": "End all sessions",
   "AdminUser.sendReset": "Send password-reset email",
   "AdminUser.noResetAddress": "Needs a password sign-in with an email",
+  "AdminUser.resetTotp": "Turn off two-factor",
   "AdminUser.unlinkTelegram": "Unlink Telegram",
   "AdminUser.removePicture": "Remove profile picture",
   "AdminUser.deleteGuest": "Delete guest account",
@@ -2691,6 +2695,10 @@ export default {
     'They get an email that tells them how to reset their password with "Forgot password", which mails them a code. Their current password keeps working until they do.',
   "AdminUser.sendLink": "Send email",
   "AdminUser.sending": "Sending…",
+  "AdminUser.resetTotpTitle": "Turn off two-factor for {name}?",
+  "AdminUser.resetTotpText":
+    "First make sure the request really comes from them. They're signed out everywhere right away and can then sign in without a code. If they have a verified email address, we send a notice there. They can set two-factor up again from their profile.",
+  "AdminUser.turningOff": "Turning off…",
   "AdminUser.deleteGuestTitle": "Delete guest account {name}?",
   "AdminUser.deleteGuestText":
     "The account and everything in it are deleted right away, with no grace period. It can't be restored: with no sign-in method, nobody can prove whose it was.",

@@ -1211,6 +1211,17 @@ export default {
     "This deletes its {notes} and {groups} and signs you in to <email>{email}</email>. You can't undo this.",
   "GuestScreens.confirmAccount":
     "This deletes its {notes} and {groups} and signs you in to that account. You can't undo this.",
+  "GuestScreens.sendTitle": "Send your latest changes first?",
+  "GuestScreens.sendText":
+    "Some changes are saved only on this device. We'll send them to your guest account, then switch and move your groups.",
+  "GuestScreens.sendAndSwitch": "Send and switch",
+  "GuestScreens.moveConflict":
+    "Some of your changes conflict with newer ones, so nothing was moved. Choose which version to keep in your notes or tags, then try again.",
+  "GuestScreens.moveBlocked":
+    "Couldn't confirm that your latest changes were sent, so nothing was moved. Check your connection and try again. If it keeps happening, reload the page.",
+  "GuestScreens.deleteUnsent": "You'll also lose changes that haven't been sent yet.",
+  "GuestScreens.deleteUnchecked":
+    "We couldn't check for changes that haven't been sent yet. You'll lose any there are.",
   "GuestScreens.signOutTitle": "Sign out of a guest account?",
   "GuestScreens.signOutAnyway": "Sign out anyway",
   "GuestScreens.signOutText":
@@ -2377,7 +2388,14 @@ export default {
   "ApprovalPage.codeMissing":
     "Enter your password again, and the code from your authenticator app.",
   "ApprovalPage.codeInvalid": "That code didn't work. Enter your password again and a new code.",
-  "ApprovalPage.locked": "Too many wrong attempts. Wait a while and try again.",
+  "ApprovalPage.lockedMinutes": {
+    "one": "Too many wrong attempts. Try again in {count} minute.",
+    "other": "Too many wrong attempts. Try again in {count} minutes.",
+  },
+  "ApprovalPage.lockedHours": {
+    "one": "Too many wrong attempts. Try again in {count} hour.",
+    "other": "Too many wrong attempts. Try again in {count} hours.",
+  },
   "ApprovalPage.failed": "Something went wrong on our side. Nothing was approved. Try again.",
   "ApprovalPage.expiredTitle": "This request has expired",
   "ApprovalPage.expiredText": "Nothing was approved here. Go back to the app and connect again.",
@@ -2387,6 +2405,9 @@ export default {
   "ApprovalPage.unreachableTitle": "We couldn't check this app",
   "ApprovalPage.unreachableText":
     "{app} didn't send the details we need. Wait a few minutes, then connect again from the app.",
+  "ApprovalPage.untrustedTitle": "This app can't connect this way",
+  "ApprovalPage.untrustedText":
+    "{app} isn't on this server's list of trusted apps. If it lets you enter a Client ID and a Client secret, create credentials for it in your profile.",
   "ApprovalPage.redirectTitle": "The redirect address doesn't match",
   "ApprovalPage.redirectText":
     "We stopped here to keep your data safe. Connect again from the app. If this keeps happening, tell the people who make it.",

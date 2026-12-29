@@ -176,7 +176,8 @@ ApprovalPage.groupHint	b1e3655e1224acc6
 ApprovalPage.groupMissing	46fbd82107898684
 ApprovalPage.limitText	da7a86684ac1a44e
 ApprovalPage.limitTitle	1ebb2e506243ed22
-ApprovalPage.locked	be5d1bd3a64e835d
+ApprovalPage.lockedHours	ba6b56e695f99afc
+ApprovalPage.lockedMinutes	247b0046ade26629
 ApprovalPage.loopback	965fb1f03deb1b7e
 ApprovalPage.loopbackTitle	32141d7b7b782c91
 ApprovalPage.noGroupText	47790182987e1e6f
@@ -213,6 +214,8 @@ ApprovalPage.unknownText	f28e6cd0af51cf11
 ApprovalPage.unknownTitle	7cfe9d3151dc5834
 ApprovalPage.unreachableText	2c36c6ed51afe144
 ApprovalPage.unreachableTitle	671b089fa56d13e6
+ApprovalPage.untrustedText	f53271aaaed50e60
+ApprovalPage.untrustedTitle	ff1d40206860acf7
 AttachmentMessages.budget	c18c4cf9e9615a66
 AttachmentMessages.linkExpired	f53bd3c01f1a7194
 AttachmentMessages.load	77da0092e28eaf94
@@ -929,6 +932,8 @@ GuestScreens.dailyWipe	ae721bf1badf8e3f
 GuestScreens.delete	f9ffbce43309e64e
 GuestScreens.deleteAndSwitch	fc3988c4212f8439
 GuestScreens.deleteHint	4c0300bc16a80a88
+GuestScreens.deleteUnchecked	3d57508656ed98b9
+GuestScreens.deleteUnsent	79e7b0a5e61fdb14
 GuestScreens.demoTask	b7e92970735214e5
 GuestScreens.demoWipe	77743f54105d2179
 GuestScreens.didNotWork	d010a8621f3358d1
@@ -951,6 +956,8 @@ GuestScreens.legend	05f513abd9af0a85
 GuestScreens.linked	18993a546d40eb81
 GuestScreens.loading	ba3bbbe10d8bef66
 GuestScreens.move	b17daac5a768be23
+GuestScreens.moveBlocked	84e58eafe2e1238e
+GuestScreens.moveConflict	bfe47ca9b550f56a
 GuestScreens.moveMany	b85e32f64ee4095b
 GuestScreens.moveOne	6c07ff7a045b1251
 GuestScreens.noAccount	7316cc510f9ce37f
@@ -974,6 +981,9 @@ GuestScreens.privacyOnly	5d7fb2a2215606a0
 GuestScreens.providerFailed	dceff7211df7c15c
 GuestScreens.rateLimited	ab98a5196b019baf
 GuestScreens.saving	23e39291d6135814
+GuestScreens.sendAndSwitch	2555e16575344c7c
+GuestScreens.sendText	b60ac55352f6681b
+GuestScreens.sendTitle	3077008745125919
 GuestScreens.signOutAnyway	bb14a8b64e824f9c
 GuestScreens.signOutText	2948579f7691c860
 GuestScreens.signOutTitle	21e9e0dafa358e58

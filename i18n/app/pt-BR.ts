@@ -1316,6 +1316,17 @@ export default {
     "Isso exclui {notes} e {groups} desta conta e faz você entrar como <email>{email}</email>. Não dá para desfazer.",
   "GuestScreens.confirmAccount":
     "Isso exclui {notes} e {groups} desta conta e faz você entrar naquela conta. Não dá para desfazer.",
+  "GuestScreens.sendTitle": "Enviar suas últimas alterações primeiro?",
+  "GuestScreens.sendText":
+    "Algumas alterações estão salvas só neste dispositivo. Vamos enviá-las para sua conta de visitante e, depois, trocar de conta e levar seus grupos.",
+  "GuestScreens.sendAndSwitch": "Enviar e trocar",
+  "GuestScreens.moveConflict":
+    "Algumas das suas alterações estão em conflito com outras mais recentes, então nada foi movido. Escolha nas suas notas ou etiquetas qual versão manter e tente de novo.",
+  "GuestScreens.moveBlocked":
+    "Não deu para confirmar que suas últimas alterações foram enviadas, então nada foi movido. Confira sua conexão e tente de novo. Se continuar acontecendo, recarregue a página.",
+  "GuestScreens.deleteUnsent": "Você também vai perder as alterações que ainda não foram enviadas.",
+  "GuestScreens.deleteUnchecked":
+    "Não deu para verificar se há alterações ainda não enviadas. Se houver, elas serão perdidas.",
   "GuestScreens.signOutTitle": "Sair de uma conta de visitante?",
   "GuestScreens.signOutAnyway": "Sair mesmo assim",
   "GuestScreens.signOutText":
@@ -2560,7 +2571,16 @@ export default {
   "ApprovalPage.codeMissing": "Digite sua senha de novo e o código do seu app autenticador.",
   "ApprovalPage.codeInvalid":
     "Esse código não funcionou. Digite sua senha de novo e um código novo.",
-  "ApprovalPage.locked": "Muitas tentativas erradas. Espere um pouco e tente de novo.",
+  "ApprovalPage.lockedMinutes": {
+    "one": "Muitas tentativas erradas. Tente de novo em {count} minuto.",
+    "many": "Muitas tentativas erradas. Tente de novo em {count} de minutos.",
+    "other": "Muitas tentativas erradas. Tente de novo em {count} minutos.",
+  },
+  "ApprovalPage.lockedHours": {
+    "one": "Muitas tentativas erradas. Tente de novo em {count} hora.",
+    "many": "Muitas tentativas erradas. Tente de novo em {count} de horas.",
+    "other": "Muitas tentativas erradas. Tente de novo em {count} horas.",
+  },
   "ApprovalPage.failed": "Algo deu errado do nosso lado. Nada foi aprovado. Tente de novo.",
   "ApprovalPage.expiredTitle": "Esta solicitação expirou",
   "ApprovalPage.expiredText": "Nada foi aprovado aqui. Volte ao app e conecte de novo.",
@@ -2570,6 +2590,9 @@ export default {
   "ApprovalPage.unreachableTitle": "Não conseguimos verificar este app",
   "ApprovalPage.unreachableText":
     "{app} não enviou os dados de que precisamos. Espere alguns minutos e conecte de novo pelo app.",
+  "ApprovalPage.untrustedTitle": "Não dá para conectar este app assim",
+  "ApprovalPage.untrustedText":
+    "{app} não está na lista de apps confiáveis deste servidor. Se ele permitir que você digite um Client ID e um Client secret, crie credenciais para ele no seu perfil.",
   "ApprovalPage.redirectTitle": "O endereço de redirecionamento não confere",
   "ApprovalPage.redirectText":
     "Paramos aqui para proteger seus dados. Conecte de novo pelo app. Se isso continuar, avise quem desenvolve o app.",

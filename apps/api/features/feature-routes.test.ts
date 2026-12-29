@@ -1,14 +1,13 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Hono } from "hono"
-import { GuestReminderKind } from "@domain/identity"
-import { NoteCreateCommand, NoteListQuery } from "@domain/notes"
+import { NoteListQuery } from "@domain/notes"
 import { TagListQuery } from "@domain/tags"
 import { createNoteListCursor } from "@server/notes/note-list-cursor.ts"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import type { APIContext } from "../_types.ts"
 import { buildAuthData } from "../_testing/fake-auth.ts"
-import { API_URL, sameOriginHeaders, WEB_APP_URL } from "../_testing/mutation-requests.ts"
+import { API_URL } from "../_testing/mutation-requests.ts"
 import {
   FEATURE_ROUTES,
   type FeatureRoute,
@@ -27,16 +26,14 @@ function buildApp(
     notes?: NotesSetup
     features?: readonly FeatureRoute[]
     onQuery?: (query: unknown) => unknown
-    onCommand?: (command: unknown) => unknown
   } = {},
 ) {
   const dispatched: unknown[] = []
-  const reminders: Array<{ userId: number; kind: GuestReminderKind }> = []
   const context: FeatureRouteContext = {
     commandBus: {
       execute: (command: unknown) => {
         dispatched.push(command)
-        return Promise.resolve((options.onCommand ? options.onCommand(command) : {}) as never)
+        return Promise.resolve({} as never)
       },
     },
     queryBus: {
@@ -46,12 +43,7 @@ function buildApp(
       },
     },
     cursorSecret: TEST_SECRET,
-    expectedOrigin: WEB_APP_URL,
     notes: options.notes ?? NOTES_ON,
-    remindGuest: (userId, kind) => {
-      reminders.push({ userId, kind })
-      return Promise.resolve()
-    },
   }
   const app = new Hono<APIContext>().basePath(`/api`)
   app.use(`*`, async (c, next) => {
@@ -60,22 +52,18 @@ function buildApp(
     await next()
   })
   mountFeatureRoutes(app, context, options.features)
-  return { app, dispatched, reminders }
+  return { app, dispatched }
 }
 
 describe(`feature routes registry`, () => {
   it(`mounts tags and notes routes when notes are on`, async () => {
-    const { app, dispatched, reminders } = buildApp({
+    const { app } = buildApp({
       notes: NOTES_ON,
       onQuery: (query) => {
         if (query instanceof TagListQuery) return { tags: [] }
         if (query instanceof NoteListQuery) return { notes: [], nextPageKey: null }
         return {}
       },
-      onCommand: () => ({
-        created: true,
-        note: { id: NOTE, groupId: GROUP, title: `Hello`, body: ``, version: 1 },
-      }),
     })
 
     const tags = await app.request(`${API_URL}/groups/${GROUP}/tags`)
@@ -85,15 +73,6 @@ describe(`feature routes registry`, () => {
     const notes = await app.request(`${API_URL}/groups/${GROUP}/notes`)
     expect(notes.status).toBe(200)
     expect(await notes.json()).toEqual({ notes: [], nextCursor: null })
-
-    const created = await app.request(`${API_URL}/groups/${GROUP}/notes`, {
-      method: `POST`,
-      headers: sameOriginHeaders,
-      body: JSON.stringify({ id: NOTE, title: `Hello`, body: `` }),
-    })
-    expect(created.status).toBe(201)
-    expect(dispatched.some((m) => m instanceof NoteCreateCommand)).toBe(true)
-    expect(reminders).toEqual([{ userId: USER, kind: GuestReminderKind.FirstNote }])
   })
 
   it(`decodes note cursors signed with cursorSecret`, async () => {

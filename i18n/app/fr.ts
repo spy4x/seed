@@ -1360,6 +1360,18 @@ export default {
     "Cette action supprime ses {notes} et ses {groups}, puis vous connecte à <email>{email}</email>. Elle est irréversible.",
   "GuestScreens.confirmAccount":
     "Cette action supprime ses {notes} et ses {groups}, puis vous connecte à ce compte. Elle est irréversible.",
+  "GuestScreens.sendTitle": "Envoyer d’abord vos dernières modifications ?",
+  "GuestScreens.sendText":
+    "Certaines modifications ne sont enregistrées que sur cet appareil. Nous les enverrons à votre compte invité, puis nous changerons de compte et déplacerons vos groupes.",
+  "GuestScreens.sendAndSwitch": "Envoyer et changer",
+  "GuestScreens.moveConflict":
+    "Certaines de vos modifications sont en conflit avec d’autres plus récentes : rien n’a été déplacé. Choisissez la version à garder dans vos notes ou vos étiquettes, puis réessayez.",
+  "GuestScreens.moveBlocked":
+    "Impossible de confirmer l’envoi de vos dernières modifications : rien n’a été déplacé. Vérifiez votre connexion et réessayez. Si le problème persiste, rechargez la page.",
+  "GuestScreens.deleteUnsent":
+    "Vous perdrez aussi les modifications qui n’ont pas encore été envoyées.",
+  "GuestScreens.deleteUnchecked":
+    "Impossible de vérifier s’il reste des modifications non envoyées. S’il y en a, vous les perdrez.",
   "GuestScreens.signOutTitle": "Se déconnecter d’un compte invité ?",
   "GuestScreens.signOutAnyway": "Se déconnecter quand même",
   "GuestScreens.signOutText":
@@ -2655,7 +2667,16 @@ export default {
     "Saisissez de nouveau votre mot de passe, puis le code de votre application d’authentification.",
   "ApprovalPage.codeInvalid":
     "Ce code n’a pas fonctionné. Saisissez de nouveau votre mot de passe, puis un nouveau code.",
-  "ApprovalPage.locked": "Trop de tentatives incorrectes. Patientez un peu, puis réessayez.",
+  "ApprovalPage.lockedMinutes": {
+    "one": "Trop de tentatives incorrectes. Réessayez dans {count} minute.",
+    "many": "Trop de tentatives incorrectes. Réessayez dans {count} minutes.",
+    "other": "Trop de tentatives incorrectes. Réessayez dans {count} minutes.",
+  },
+  "ApprovalPage.lockedHours": {
+    "one": "Trop de tentatives incorrectes. Réessayez dans {count} heure.",
+    "many": "Trop de tentatives incorrectes. Réessayez dans {count} heures.",
+    "other": "Trop de tentatives incorrectes. Réessayez dans {count} heures.",
+  },
   "ApprovalPage.failed": "Un problème est survenu de notre côté. Rien n’a été approuvé. Réessayez.",
   "ApprovalPage.expiredTitle": "Cette demande a expiré",
   "ApprovalPage.expiredText":
@@ -2666,6 +2687,9 @@ export default {
   "ApprovalPage.unreachableTitle": "Nous n’avons pas pu vérifier cette application",
   "ApprovalPage.unreachableText":
     "{app} n’a pas envoyé les informations nécessaires. Patientez quelques minutes, puis recommencez depuis l’application.",
+  "ApprovalPage.untrustedTitle": "Cette application ne peut pas être associée ainsi",
+  "ApprovalPage.untrustedText":
+    "{app} ne figure pas dans la liste des applications de confiance de ce serveur. Si elle vous permet de saisir un Client ID et un Client secret, créez des identifiants pour elle dans votre profil.",
   "ApprovalPage.redirectTitle": "L’adresse de redirection ne correspond pas",
   "ApprovalPage.redirectText":
     "Nous nous sommes arrêtés ici pour protéger vos données. Recommencez depuis l’application. Si le problème persiste, prévenez ses développeurs.",

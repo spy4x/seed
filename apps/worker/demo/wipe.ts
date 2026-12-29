@@ -19,6 +19,8 @@ export const KEPT_TABLES: readonly string[] = [
   `backup_status`,
   `blog_posts`,
   `blog_slug_redirects`,
+  // The posts stay, so the record of the deleted ones that were mailed stays too.
+  `blog_mailed_slugs`,
   `blog_post_revisions`,
   `blog_channels`,
   `blog_post_shares`,

@@ -1356,6 +1356,21 @@ describe("the blog editor", () => {
     expect(calls).toEqual([["delete"]])
   })
 
+  it("tells the operator that a post from a file comes back until the file is removed", async () => {
+    const post = { ...saved, authorId: null }
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post, dialog: "delete" })} />)
+    expect(document.body.textContent).toContain(
+      "This post comes from a file in the repository. It will come back after a restart until you remove that file too.",
+    )
+    expect(document.body.textContent).not.toContain("deleted for good")
+  })
+
+  it("says that an operator's own post is deleted for good", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([], { dialog: "delete" })} />)
+    expect(document.body.textContent).toContain("The post is deleted for good.")
+    expect(document.body.textContent).not.toContain("comes from a file")
+  })
+
   it("holds back saving and publishing while someone else's change is not reloaded", async () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogEditorScreen {...editorProps(calls, { conflict: true })} />)
@@ -1863,6 +1878,9 @@ describe("the blog screens in en-XA", () => {
         <AdminBlogListScreen {...listProps([])} />
         <AdminBlogEditorScreen {...editorProps([], { dialog: "publish" })} />
         <AdminBlogEditorScreen {...editorProps([], { post: skipped, dialog: "delete" })} />
+        <AdminBlogEditorScreen
+          {...editorProps([], { post: { ...saved, authorId: null }, dialog: "delete" })}
+        />
       </I18nContext.Provider>,
     )
     // A language is named in its own language, as every language picker does: data, not English.

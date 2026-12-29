@@ -581,6 +581,7 @@ AdminBlogDialogs.cancel	19766ed6ccb2f4a3
 AdminBlogDialogs.changeUrl	fc1a80e1869c826c
 AdminBlogDialogs.changeUrlTitle	414abf972fef276f
 AdminBlogDialogs.dateTime	a079c3bbe23a4253
+AdminBlogDialogs.deleteFileText	53ea5105644bc218
 AdminBlogDialogs.deletePost	cac927004c6140fc
 AdminBlogDialogs.deleteText	5becd342ac674fcd
 AdminBlogDialogs.deleteTitle	e0943ce0540253ff
@@ -2180,6 +2181,7 @@ AdminUser.doneEndSession	84bda720a54b7565
 AdminUser.doneEndSessions	6d5af81cb3714003
 AdminUser.donePasswordReset	d9ca83f22d16f7ae
 AdminUser.doneRemovePicture	7f77c678dd15d537
+AdminUser.doneResetTotp	f0dd4b1b9e490b82
 AdminUser.doneRole	cae07fb6a1243de7
 AdminUser.doneRoleAdmin	e50fc22fcda70c32
 AdminUser.doneRoleOperator	f5896cddd550ac2f
@@ -2238,6 +2240,9 @@ AdminUser.removePictureTitle	e044ed9115c2b3f0
 AdminUser.removing	d4b09919ec929f15
 AdminUser.resetText	a0e5317b1c5fc054
 AdminUser.resetTitle	821fd9f824f95d4a
+AdminUser.resetTotp	97c24979c539bf2e
+AdminUser.resetTotpText	ee89c4700697aa77
+AdminUser.resetTotpTitle	419f01f7b9b7812e
 AdminUser.role	14736a2eb9f4159f
 AdminUser.roleNow	be2257fa1ce60ead
 AdminUser.sendLink	e0622cb6890a96e7
@@ -2254,6 +2259,7 @@ AdminUser.title	b512d97e7cbf97c2
 AdminUser.trial	887b814344dafb31
 AdminUser.trialNotUsed	dccafe55abe3dd98
 AdminUser.trialUsed	6bb46e68528cf71d
+AdminUser.turningOff	c62412a208e1fbbd
 AdminUser.twoFactor	378404cde636c901
 AdminUser.twoFactorOff	ca7981b46ecf2c17
 AdminUser.twoFactorOn	130011756125313c

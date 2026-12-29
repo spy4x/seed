@@ -1,4 +1,6 @@
 /// <reference lib="deno.ns" />
+// The website's middleware reads `import.meta.env`, which a check of this file alone cannot type.
+/// <reference types="vite/client" />
 /**
  * The ApiErrors alert has no metric of the API's own to read: Vector counts the API's answers from
  * its request log (infra/configs/vector.yml) and the rule asks for the failure statuses
@@ -15,6 +17,9 @@ import { drainMicrotasks, FakeSocket } from "@spy4x/realtime/testing"
 import { GroupError } from "@domain/groups"
 import { buildAuthData } from "../apps/api/_testing/fake-auth.ts"
 import { Realtime } from "../apps/api/services/realtime.ts"
+import { App } from "@spy4x/preact-server"
+import { securityHeadersMiddleware } from "../apps/mpa/middleware.ts"
+import type { State } from "../apps/mpa/utils.ts"
 
 const CONFIGS = new URL("../infra/configs/", import.meta.url)
 
@@ -186,6 +191,67 @@ Deno.test("Vector counts the lines of the container the API runs as", async () =
   expect(counted).toBe(compose.services.api.container_name)
 })
 
+/** The `website status=` lines the website's own middleware prints, one per response. */
+async function websiteLogLines(): Promise<string[]> {
+  const origin = `https://app.example.com`
+  const headers = await securityHeadersMiddleware(
+    { apiUrl: `http://api:8000`, webAppOrigin: origin, apiOrigin: origin },
+  )
+  const app = new App<State>()
+    .use(headers)
+    .get(`/page`, () => new Response(`page`))
+    .get(`/redirect`, () => Response.redirect(origin))
+    .get(`/unavailable`, () => new Response(`busy`, { status: 503 }))
+    .get(`/broken`, () => {
+      throw new Error(`broken on purpose`)
+    })
+    .handler()
+  const info = {
+    remoteAddr: { transport: `tcp`, hostname: `192.0.2.44`, port: 40000 },
+    completed: Promise.resolve(),
+  } as Parameters<typeof app>[1]
+  const lines: string[] = []
+  const printed = console.log
+  console.log = (line: string) => void lines.push(line)
+  try {
+    for (const path of [`/page`, `/redirect`, `/missing`, `/unavailable`, `/broken`]) {
+      await app(new Request(`${origin}${path}`), info)
+    }
+  } finally {
+    console.log = printed
+  }
+  return lines
+}
+
+Deno.test("the WebsiteErrors rule counts what Vector makes of the website's own log lines", async () => {
+  const vector = parse(await Deno.readTextFile(new URL("vector.yml", CONFIGS))) as {
+    transforms: {
+      website_requests: { source: string }
+      website_request_metrics: { metrics: { name: string; tags: Record<string, string> }[] }
+    }
+    sinks: { metrics: { inputs: string[] } }
+  }
+  const { source } = vector.transforms.website_requests
+  const pattern = source.match(/parse_regex\(string!\(\.message\), r'([^']+)'\)/)?.[1]
+  const suffix = source.match(/string!\(parsed\.class\) \+ "([^"]+)"/)?.[1]
+  if (!pattern || !suffix) throw new Error(`vector.yml: the website_requests pattern was not found`)
+  const classes = (await websiteLogLines()).map((line) => {
+    const digit = line.match(new RegExp(pattern))?.groups?.class
+    return digit ? digit + suffix : null
+  })
+  expect(classes).toEqual([`2xx`, `3xx`, `4xx`, `5xx`, `5xx`])
+
+  const [metric] = vector.transforms.website_request_metrics.metrics
+  expect(metric.tags).toEqual({ status: `{{status}}` })
+  expect(vector.sinks.metrics.inputs).toContain(`website_request_metrics`)
+
+  const rules = parse(await Deno.readTextFile(new URL("alerts.yml", CONFIGS))) as AlertRules
+  const rule = rules.groups.flatMap((group) => group.rules).find((r) => r.alert === `WebsiteErrors`)
+  const asked = rule?.expr.match(/([a-z_]+)\{[^}]*status="([^"]+)"\}/)
+  expect(asked?.[1]).toBe(metric.name)
+  expect(classes).toContain(asked?.[2])
+})
+
 Deno.test("Vector turns the backup's own last line into the gauge BackupMissing reads", async () => {
   const vector = parse(await Deno.readTextFile(new URL("vector.yml", CONFIGS))) as {
     transforms: {
@@ -251,6 +317,10 @@ Deno.test("Vector turns the backup's failure lines into the gauge BackupNeverSuc
   }
   expect(`2026-10-17T03:00:00Z Backup done.`).not.toMatch(new RegExp(pattern))
   expect(`2026-10-17T03:00:00Z Dumping db.`).not.toMatch(new RegExp(pattern))
+  // The first wait for Garage on a new install is not a failure.
+  const waiting = script.match(/^\s*log "(Waiting for [^"]+)"$/m)?.[1]
+  expect(waiting).toBeDefined()
+  expect(`2026-10-17T03:00:00Z ${waiting}`).not.toMatch(new RegExp(pattern))
 
   const compose = parse(
     await Deno.readTextFile(new URL("../compose/compose.shared.yml", CONFIGS)),

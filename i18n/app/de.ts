@@ -1276,6 +1276,17 @@ export default {
     "Damit werden seine {notes} und {groups} gelöscht, und du wirst bei <email>{email}</email> angemeldet. Das lässt sich nicht rückgängig machen.",
   "GuestScreens.confirmAccount":
     "Damit werden seine {notes} und {groups} gelöscht, und du wirst bei diesem Konto angemeldet. Das lässt sich nicht rückgängig machen.",
+  "GuestScreens.sendTitle": "Erst deine letzten Änderungen senden?",
+  "GuestScreens.sendText":
+    "Einige Änderungen sind nur auf diesem Gerät gespeichert. Wir senden sie an dein Gastkonto, dann wechselst du und nimmst deine Gruppen mit.",
+  "GuestScreens.sendAndSwitch": "Senden und wechseln",
+  "GuestScreens.moveConflict":
+    "Einige deiner Änderungen stehen im Konflikt mit neueren, deshalb wurde nichts verschoben. Wähle in deinen Notizen oder Tags, welche Version bleiben soll, und versuche es dann noch einmal.",
+  "GuestScreens.moveBlocked":
+    "Wir konnten nicht bestätigen, dass deine letzten Änderungen gesendet wurden, deshalb wurde nichts verschoben. Prüfe deine Verbindung und versuche es noch einmal. Wenn das immer wieder passiert, lade die Seite neu.",
+  "GuestScreens.deleteUnsent": "Auch Änderungen, die noch nicht gesendet wurden, gehen verloren.",
+  "GuestScreens.deleteUnchecked":
+    "Wir konnten nicht prüfen, ob es noch nicht gesendete Änderungen gibt. Falls ja, gehen sie verloren.",
   "GuestScreens.signOutTitle": "Vom Gastkonto abmelden?",
   "GuestScreens.signOutAnyway": "Trotzdem abmelden",
   "GuestScreens.signOutText":
@@ -2516,7 +2527,14 @@ export default {
     "Gib dein Passwort noch einmal ein und dazu den Code aus deiner Authenticator-App.",
   "ApprovalPage.codeInvalid":
     "Der Code hat nicht funktioniert. Gib dein Passwort noch einmal ein und dazu einen neuen Code.",
-  "ApprovalPage.locked": "Zu viele falsche Versuche. Warte eine Weile und versuche es noch einmal.",
+  "ApprovalPage.lockedMinutes": {
+    "one": "Zu viele falsche Eingaben. Versuche es in {count} Minute noch einmal.",
+    "other": "Zu viele falsche Eingaben. Versuche es in {count} Minuten noch einmal.",
+  },
+  "ApprovalPage.lockedHours": {
+    "one": "Zu viele falsche Eingaben. Versuche es in {count} Stunde noch einmal.",
+    "other": "Zu viele falsche Eingaben. Versuche es in {count} Stunden noch einmal.",
+  },
   "ApprovalPage.failed":
     "Bei uns ist etwas schiefgegangen. Es wurde nichts freigegeben. Versuche es noch einmal.",
   "ApprovalPage.expiredTitle": "Diese Anfrage ist abgelaufen",
@@ -2528,6 +2546,9 @@ export default {
   "ApprovalPage.unreachableTitle": "Wir konnten diese App nicht prüfen",
   "ApprovalPage.unreachableText":
     "{app} hat die nötigen Angaben nicht gesendet. Warte ein paar Minuten und verbinde dich dann in der App noch einmal.",
+  "ApprovalPage.untrustedTitle": "Diese App lässt sich so nicht verbinden",
+  "ApprovalPage.untrustedText":
+    "{app} steht nicht auf der Liste vertrauenswürdiger Apps dieses Servers. Wenn du in der App eine Client ID und ein Client secret eingeben kannst, erstelle in deinem Profil Zugangsdaten für sie.",
   "ApprovalPage.redirectTitle": "Die Weiterleitungsadresse stimmt nicht überein",
   "ApprovalPage.redirectText":
     "Wir haben hier angehalten, um deine Daten zu schützen. Verbinde dich in der App noch einmal. Passiert das öfter, sag den Entwicklern der App Bescheid.",

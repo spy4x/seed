@@ -862,6 +862,8 @@ export default {
   "AdminBlogDialogs.deleteTitle": "¿Eliminar «{title}»?",
   "AdminBlogDialogs.deletePost": "Eliminar entrada",
   "AdminBlogDialogs.deleteText": "La entrada se elimina para siempre. No se puede deshacer.",
+  "AdminBlogDialogs.deleteFileText":
+    "Esta entrada viene de un archivo del repositorio. Volverá a aparecer tras un reinicio hasta que elimines también ese archivo.",
   "AdminBlogDialogs.addSlug": "Añade un slug.",
   "AdminBlogDialogs.slugRule": "Usa solo minúsculas, números y guiones.",
   "AdminBlogDialogs.changeUrlTitle": "¿Cambiar la URL de esta entrada?",
@@ -2758,6 +2760,8 @@ export default {
   "AdminUser.doneRoleSupervisor": "{name} ahora tiene el rol de supervisor.",
   "AdminUser.doneRoleAdmin": "{name} ahora tiene el rol de administrador.",
   "AdminUser.donePasswordReset": "Enviamos a {name} un correo para restablecer la contraseña.",
+  "AdminUser.doneResetTotp":
+    "La verificación en dos pasos de {name} está desactivada. Se cerraron sus sesiones en todas partes.",
   "AdminUser.doneDeleteGuest": "Cuenta de invitado {name} eliminada.",
   "AdminUser.doneUnlinkTelegram": "Se desvinculó la cuenta de Telegram de {name}.",
   "AdminUser.doneRemovePicture": "Se quitó la foto de perfil de {name}.",
@@ -2769,6 +2773,7 @@ export default {
   "AdminUser.endAllSessions": "Cerrar todas las sesiones",
   "AdminUser.sendReset": "Enviar correo para restablecer la contraseña",
   "AdminUser.noResetAddress": "Requiere inicio de sesión con contraseña y un correo electrónico",
+  "AdminUser.resetTotp": "Desactivar la verificación en dos pasos",
   "AdminUser.unlinkTelegram": "Desvincular Telegram",
   "AdminUser.removePicture": "Quitar la foto de perfil",
   "AdminUser.deleteGuest": "Eliminar la cuenta de invitado",
@@ -2855,6 +2860,10 @@ export default {
     "Recibirá un correo que le explica cómo restablecer la contraseña con «¿Olvidaste tu contraseña?», que le envía un código. Su contraseña actual sigue funcionando hasta que la cambie.",
   "AdminUser.sendLink": "Enviar correo",
   "AdminUser.sending": "Enviando…",
+  "AdminUser.resetTotpTitle": "¿Desactivar la verificación en dos pasos de {name}?",
+  "AdminUser.resetTotpText":
+    "Antes, asegúrate de que la solicitud viene realmente de esa persona. Se cierran al instante sus sesiones en todos los dispositivos y después puede iniciar sesión sin código. Si tiene un correo verificado, le enviamos allí un aviso. Puede volver a configurar la verificación en dos pasos desde su perfil.",
+  "AdminUser.turningOff": "Desactivando…",
   "AdminUser.deleteGuestTitle": "¿Eliminar la cuenta de invitado {name}?",
   "AdminUser.deleteGuestText":
     "La cuenta y todo su contenido se eliminan al instante, sin periodo de gracia. No se puede restaurar: sin método de inicio de sesión, nadie puede demostrar de quién era.",
