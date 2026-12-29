@@ -73,9 +73,9 @@
 
 /* A page loaded with a refused field focuses it, and the browser scrolls no further than the field.
    The padding brings the message under it on screen. It is the page's, not a margin of the field,
-   because older Chromium ignores that margin on focus. */
+   because older Chromium ignores that margin on focus. Two steps, 112 px, hold a three-line message. */
 html:has(input[autofocus][aria-invalid="true"]) {
-  scroll-padding-bottom: --spacing(32);
+  scroll-padding-bottom: calc(--spacing(16) + --spacing(12));
 }
 
 /* Motion only for readers who did not ask for less of it. No smooth scrolling on the page: it
