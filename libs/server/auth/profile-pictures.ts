@@ -100,7 +100,7 @@ export async function readablePicture(
   return row ?? null
 }
 
-/** The picture `pictureId` of a live person, whoever it is: for the operator area only. */
+/** The picture `pictureId` of a live person, whoever it is: the caller decides who may see it. */
 export async function anyPicture(
   sql: postgres.Sql,
   pictureId: string,
