@@ -45,8 +45,13 @@ as in `:asset{captions|thumbnail}`, and the test checks each of them.
 
 In **Feedback**, choose **Preview testimonial** on a message marked **May quote**. The preview
 shows the message and only the name and picture the sender agreed to share. Approving a
-testimonial doesn’t publish it or change its New or Done status. Open **Approved** to review
-testimonials or withdraw approval. The demo only allows previews.
+testimonial makes it eligible for public display and leaves its New or Done status unchanged.
+Open **Approved** to review testimonials or withdraw approval. The demo only allows previews.
+
+`GET /api/testimonials` returns up to three of the newest approved quotes without sign-in.
+It excludes seeded feedback. Each item has only `message`, `quoteName` and `quotePictureId`.
+The name and picture ID can be null. Withdrawing approval or deleting a quote removes it
+from the next response.
 
 The feedback API lists new messages by default. `GET /api/admin/feedback?status=approved` lists
 approved testimonials across new and done messages. Each item includes `testimonialApproved`.
