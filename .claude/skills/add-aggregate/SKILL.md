@@ -14,8 +14,24 @@ description: Add a new kind of thing the product keeps (an aggregate, such as ta
 1. A new aggregate follows "The files, in order" of that guide, copying notes file by file. Do not
    invent a second shape.
 2. Only a new field on an existing aggregate follows "Add a field to an existing aggregate" instead.
-3. For offline use, relations, delete and restore, export or settings, open the page that "More for
-   an aggregate" names.
+3. A new aggregate also needs every step under "Lifecycle steps" below, in the same pull request.
+4. For offline use, relations or settings, open the page that "More for an aggregate" names.
+
+## Lifecycle steps
+
+An aggregate that skips one builds and runs, but its records are lost or left behind.
+
+- **Authors.** Register the table in `libs/server/auth/authored-tables.ts`, as "Database" in
+  [docs/aggregates.md](../../../docs/aggregates.md#2-database-libsserverdb) says. It keeps guests who
+  have records and lets an author delete their account.
+- **[Purge](../../../docs/aggregate-lifecycle.md#delete-restore-and-purge).** The nightly cleanup
+  hard-deletes old deleted rows and what hangs off them.
+- **[Personal data export](../../../docs/aggregate-lifecycle.md#put-it-in-the-persons-data-export).**
+  A person's export holds every row they made or that is about them.
+- **[Move all data](../../../docs/aggregate-lifecycle.md#register-it-for-move-all-data).** Without it,
+  the records stay in the old group and are destroyed when that group is deleted.
+- **[Group file](../../../docs/aggregate-lifecycle.md#make-it-exportable).** Without it, the group's
+  export and import leave the records out.
 
 ## Easy to miss
 
