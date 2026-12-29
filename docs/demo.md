@@ -108,9 +108,9 @@ The account is shared, so the API keeps visitors from taking it over or reaching
   cancel (a production server's provider is Stripe or off, never the fake one) and its gifts of a
   plan, with the rest of the billing area, the newsletter's
   remove and resend, background jobs, role changes, password resets and authenticator resets.
-  Blocking people, ending sessions, removing devices and tokens, and the groups' actions work on the demo's data,
-  which the wipe empties. Visitors' accounts are in that data, so removing a member from a group
-  or transferring a group sends that person an in-app notification
+  Blocking people, ending sessions, removing devices and tokens, and the groups' actions work on
+  the demo's data, which the wipe empties. Visitors' accounts are in that data, so removing a member
+  from a group or transferring a group sends that person an in-app notification
   (`libs/server/groups/admin-groups.ts`), and a visitor may be the one who gets it.
 - Reading a group's last payment (`GET /billing/:groupId/payment` in
   `apps/api/routes/admin/billing.ts`) is a read, so the guard lets it through, and it asks the
