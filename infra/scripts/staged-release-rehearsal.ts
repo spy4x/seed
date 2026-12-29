@@ -66,6 +66,8 @@ for (const [name, value] of Object.entries(settings)) {
 await Deno.writeTextFile(envFile, envText)
 await writeVapidKeys(`${folder}/vapid.json`)
 await Deno.copyFile(`./infra/configs/garage.toml`, `${folder}/garage.toml`)
+// A checkout made under umask 077 has it at 0600, which Garage, without capabilities, cannot read.
+await Deno.chmod(`${folder}/garage.toml`, 0o644)
 
 const vapid = `
       - type: bind
@@ -328,10 +330,13 @@ try {
 
   // Rows that would show a migration or a startup sweep, had the candidate run one. The live
   // worker swept when it started and next sweeps an hour later.
-  await sql(`INSERT INTO users (id) VALUES (999999)`)
   await sql(
-    `INSERT INTO idempotency_keys (user_id, key, command_name, request_hash, status, created_at)
-     VALUES (999999, 'rehearsal', 'rehearsal', 'x', 1, now() - interval '90 days')`,
+    `WITH account AS (INSERT INTO auth_users DEFAULT VALUES RETURNING id),
+       person AS (INSERT INTO users (id) SELECT id FROM account RETURNING id)
+     INSERT INTO idempotency_keys
+       (user_id, key, command_name, request_hash, status, claim_token, created_at)
+     SELECT id, 'rehearsal', 'rehearsal', 'x', 1, '${uuidV7()}', now() - interval '90 days'
+     FROM person`,
   )
   await sql(
     `DELETE FROM migrations WHERE ctid = (SELECT ctid FROM migrations ORDER BY 1 DESC LIMIT 1)`,
