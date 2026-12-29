@@ -2322,6 +2322,37 @@ Deno.test(`blog: a post file's cover, intro and related feature are written with
   })
 })
 
+Deno.test(`blog: the admin list preserves file, URL and absent covers (#3100)`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const coverUrl = `https://images.example.com/chart.png`
+    await upsertSeedPosts(sql, [
+      seedPost(`covered`, {
+        fields: fields(`covered`, { coverAlt: `A seedling` }),
+        coverFile: `seedling.webp`,
+      }),
+      seedPost(`linked`, { fields: fields(`linked`, { coverUrl, coverAlt: `A chart` }) }),
+      seedPost(`plain`),
+    ])
+    const { posts } = await blog.list({ status: null, query: `` })
+    expect(posts.find((post) => post.slug === `covered`)).toMatchObject({
+      coverFile: `seedling.webp`,
+      coverUrl: null,
+      coverAlt: `A seedling`,
+    })
+    expect(posts.find((post) => post.slug === `linked`)).toMatchObject({
+      coverFile: null,
+      coverUrl,
+      coverAlt: `A chart`,
+    })
+    expect(posts.find((post) => post.slug === `plain`)).toMatchObject({
+      coverFile: null,
+      coverUrl: null,
+      coverAlt: null,
+    })
+  })
+})
+
 Deno.test(`blog: an admin save corrects a file cover description in each language (#3098)`, async () => {
   await withSchema(async (sql) => {
     const blog = new PostgresBlogRepository(sql)
