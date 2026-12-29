@@ -138,6 +138,8 @@ export function AdminUsersScreen(
   const heading = useRef<HTMLDivElement>(null)
   const filters = useRef<HTMLDivElement>(null)
   const t = useAdminText()
+  const primary = filter.sort[0] ?? ADMIN_DEFAULT_SORT[0]
+  const dates = { asc: t.t(`AdminUsers.oldestFirst`), desc: t.t(`AdminUsers.newestFirst`) }
 
   // When the person turns the page, the reader starts again at the list once that page
   // arrives. A search or a filter also lands on page 1, but focus stays in the field they used.
@@ -189,6 +191,45 @@ export function AdminUsersScreen(
       />
       <div ref={filters} data-e2e="admin-users-filters">
         <FilterBar
+          class="max-sm:[&_[data-filter-controls]]:flex-wrap"
+          sort={{
+            options: [
+              {
+                value: "name",
+                label: t.t(`AdminUsers.person`),
+                directions: { asc: t.t(`AdminUsers.aToZ`), desc: t.t(`AdminUsers.zToA`) },
+              },
+              {
+                value: "role",
+                label: t.t(`AdminUsers.role`),
+                directions: {
+                  asc: t.t(`AdminUsers.viewerFirst`),
+                  desc: t.t(`AdminUsers.adminFirst`),
+                },
+              },
+              { value: "lastSeenAt", label: t.t(`AdminUsers.lastSeen`), directions: dates },
+              { value: "createdAt", label: t.t(`AdminUsers.created`), directions: dates },
+            ],
+            value: primary.key,
+            direction: primary.direction,
+            onChange: (value) => {
+              if (value === primary.key) return
+              const direction = value === "name" || value === "role" ? "asc" : "desc"
+              onSearch({
+                ...filter,
+                sort: [{ key: value as AdminUserSortKey, direction }],
+                page: 1,
+              })
+            },
+            onDirectionChange: (direction) => {
+              if (direction === primary.direction) return
+              onSearch({
+                ...filter,
+                sort: [{ ...primary, direction }, ...filter.sort.slice(1)],
+                page: 1,
+              })
+            },
+          }}
           search={{
             value: filter.query,
             label: t.t(`AdminUsers.search`),
