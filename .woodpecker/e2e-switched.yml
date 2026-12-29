@@ -1,8 +1,8 @@
 # The scheduled browser specs that need a stack started with a switch (`SWITCHED_SPECS` in
-# infra/scripts/e2e-local-plan.ts), which `e2e-full` in ci-browser.yml skips. A workflow of its own:
-# the two stacks would not fit into ci-browser's 90 minutes, and one of them builds the website into
-# apps/mpa/dist, which `browser` builds too. A pull request that changes one of these specs runs it
-# in `e2e-smoke` instead (docs/browser-tests.md, "What CI runs").
+# infra/scripts/e2e-local-plan.ts), which `e2e-full` (e2e-full.yml) skips. A workflow of its own:
+# the two would not fit into one workflow's 90 minutes, and one of these stacks builds the website
+# into apps/mpa/dist, which `browser` builds too. A pull request that changes one of these specs
+# runs it in `e2e-smoke` instead (docs/browser-tests.md, "What CI runs").
 
 when:
   - event: cron

@@ -3,9 +3,10 @@
 # (docs/woodpecker-ci-setup.md, "The nightly run").
 # A push to main runs only `install`, `audit`, `check`, `secrets`, the images (but `image-backup`
 # and `image-db`) and `android`: its pull request already ran the rest. The browser steps
-# (`browser`, `lighthouse`, `e2e-smoke`, `e2e-full`) are in ci-browser.yml, a workflow of its own
-# that runs at the same time as this one, in its own checkout with its own services, on every event
-# here but a push to main (https://github.com/spy4x/ringmaster-prototype/issues/297).
+# (`browser`, `lighthouse`, `e2e-smoke`) are in ci-browser.yml, a workflow of its own that runs at
+# the same time as this one, in its own checkout with its own services, on every event here but a
+# push to main (https://github.com/spy4x/ringmaster-prototype/issues/297). The scheduled browser
+# suites are in e2e-full.yml and e2e-switched.yml.
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead (`install`, `check` and
 # `secrets` only, #1058; in spy4x/seed `secrets` only), and neither this workflow nor ci-browser.yml. Woodpecker sets

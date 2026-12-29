@@ -105,7 +105,8 @@ fixture() {
     {number:$id,$id,created:(now+15|floor),finished:(now+15|floor),ref:"refs/heads/main",branch:"main",
      event:"cron",cron:"hourly",commit:$sha,status:"success",workflows:[
       workflow("ci";"clone postgres valkey install audit secrets check integration backup-restore alert-rules runtimes"),
-      workflow("ci-browser";"clone postgres valkey valkey-smoke ready browser lighthouse e2e-full"),
+      workflow("ci-browser";"clone postgres valkey valkey-smoke ready browser lighthouse"),
+      workflow("e2e-full";"clone postgres valkey e2e-full"),
       workflow("e2e-switched";"clone postgres valkey e2e-switched")]}' > "$HOME/wood-$1"
   jq -n --arg sha "$tip" --argjson id "$1" '
     {$id,head_sha:$sha,head_branch:"main",path:".github/workflows/hourly.yml",run_attempt:1,
