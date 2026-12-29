@@ -173,6 +173,7 @@ describe(`a product queue`, () => {
           },
         })()
         expect({ asked, left }).toEqual({ asked: 1, left: false })
+        await pause(0)
         expect(await tasks.readOutbox()).toEqual(before)
         expect(sent).toEqual([])
         const wait = (await watchUnsentChanges())!
@@ -220,6 +221,26 @@ describe(`a product queue`, () => {
         }
       })
     }
+
+    it(`sends once when reconnect races Send in a tab without Web Locks`, async () => {
+      const locks = Object.getOwnPropertyDescriptor(navigator, `locks`)
+      Object.defineProperty(navigator, `locks`, { configurable: true, value: undefined })
+      try {
+        await start(false)
+        const wait = (await watchUnsentChanges())!
+        try {
+          wait.send()
+          dispatchEvent(new Event(`online`))
+          await until(() => wait.view.value.unsent === 0)
+          expect(sent).toEqual([`/api/call/note.update`])
+        } finally {
+          wait.dispose()
+        }
+      } finally {
+        if (locks) Object.defineProperty(navigator, `locks`, locks)
+        else Reflect.deleteProperty(navigator, `locks`)
+      }
+    })
 
     it(`asks when a listed product queue stalls past the read deadline`, async () => {
       await start(false)

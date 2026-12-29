@@ -257,12 +257,24 @@ export const browserStorage: OfflineStorage & { writableCollections: typeof writ
   }
 
 let layer: OfflineLayer | null = null
+const tabLocks = new Map<number, { lock: OutboxLock; pending: number }>()
 
 /** One lock per user across all tabs of the browser; one tab's chain where locks are missing. */
 export function withBrowserLock(userId: number): OutboxLock {
-  return typeof navigator !== "undefined" && navigator.locks
-    ? createWebLock(navigator.locks, `offline-outbox:${userId}`)
-    : createPromiseLock()
+  if (typeof navigator !== `undefined` && navigator.locks) {
+    return createWebLock(navigator.locks, `offline-outbox:${userId}`)
+  }
+  // Startup and sign-out can each open a sender. Share the chain until its last step settles.
+  return async (work) => {
+    const chain = tabLocks.get(userId) ?? { lock: createPromiseLock(), pending: 0 }
+    tabLocks.set(userId, chain)
+    chain.pending++
+    try {
+      return await chain.lock(work)
+    } finally {
+      if (--chain.pending === 0) tabLocks.delete(userId)
+    }
+  }
 }
 
 /**
