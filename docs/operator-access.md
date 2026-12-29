@@ -97,8 +97,8 @@ the operator MCP server ([below](#connect-an-agent)).
 The routes, behind the operator's session: `GET /api/admin/operator-tokens` (the live tokens of
 every operator), `POST /api/admin/operator-tokens`
 (`{ name, role, access, expiresInDays, password }` → 201 `{ token, secret }`, or 403
-`ROLE_TOO_HIGH`), and `DELETE /api/admin/operator-tokens/:id`. In the admin app, the API tokens
-page's "More actions" menu opens "Operator tokens" (`/api-tokens/operator`): it lists the live
+`ROLE_TOO_HIGH`), and `DELETE /api/admin/operator-tokens/:id`. In the admin app, open "API tokens
+and apps", then "More actions" → "Operator tokens" (`/api-tokens/operator`). It lists the live
 tokens and revokes one after a confirmation, and its "New token" page (`/api-tokens/operator/new`)
 offers only the roles up to your own and shows the secret once.
 
