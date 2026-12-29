@@ -42,7 +42,7 @@ import {
 import { createSignInMethodsStore, listProviders } from "../state/sign-in-methods.ts"
 import { sessionState } from "../state/session.ts"
 import { rememberSentCode } from "../state/sign-in-code.ts"
-import { notesOn } from "../modules.ts"
+import { notesOn, recallUser } from "../modules.ts"
 
 /** Where a new guest lands: the notes, where the starter note waits, or the overview without them. */
 const guestHome = () => homePath(notesOn())
@@ -59,7 +59,7 @@ export function TryView() {
   const started = useRef(false)
   const run = async () => {
     setState({ kind: "working" })
-    const answer = await startGuest()
+    const answer = await startGuest(recallUser)
     // A reload, as every sign-in does, so the app starts its modules for the new account; replacing
     // this page keeps Back from landing on `/try` again.
     if (answer.kind === "started" || answer.kind === "already-guest") {
