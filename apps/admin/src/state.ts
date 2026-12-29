@@ -5,6 +5,7 @@ import type { AuthCredentials } from "@spy4x/preact-system/auth-form"
 import type { AdminOperator } from "@ui/admin/user-screen.tsx"
 import { type ErrorAnswer, errorText, translatedError } from "@ui/shell/message.ts"
 import { adminText } from "./i18n.ts"
+import type { BlogEditorState } from "./modules/blog/state.ts"
 import { type PaletteRecent, paletteRecent } from "@platform/palette-recent.ts"
 import { browserStorage } from "@spy4x/platform/browser/storage"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
@@ -93,6 +94,17 @@ export interface AdminSessionState {
   error: string | null
 }
 
+interface AdminDraft {
+  path: string
+  editor: BlogEditorState
+}
+
+/** Only the mounted editor can supply an unsaved draft when the session expires. */
+export interface AdminDraftRecovery {
+  capture?: () => AdminDraft | undefined
+  resume?: AdminDraft
+}
+
 /** The operator the person page needs: who they are and their role. */
 export function operatorOf(user: User): AdminOperator {
   return { id: user.id, role: user.role }
@@ -177,9 +189,20 @@ export function createAdminStore(
     error: null,
   })
 
+  let drafts: AdminDraftRecovery = {}
+  let expired: { owner: number; draft: AdminDraft } | undefined
+
   function signedOut(error: string | null = null): void {
+    drafts = {}
     recent.forget()
     session.value = { step: "credentials", user: null, busy: false, error }
+  }
+
+  function expire(started: AdminSessionState): void {
+    if (started !== session.peek() || started.busy || !started.user) return
+    const draft = drafts.capture?.()
+    expired = draft && { owner: started.user.id, draft }
+    signedOut(adminText().t(`AdminApp.signInExpired`))
   }
 
   /**
@@ -225,13 +248,17 @@ export function createAdminStore(
       session.value = { step: "one-time-code", user: null, busy: false, error: null }
       return
     }
-    session.value = { step: "signed-in", user: result.data as User, busy: false, error: null }
+    const user = result.data as User
+    drafts = expired?.owner === user.id && hasAdminAccess(user) ? { resume: expired.draft } : {}
+    expired = undefined
+    session.value = { step: "signed-in", user, busy: false, error: null }
   }
 
   /** One call to the API for a module. A failed call answers its message; a 401 signs out. */
   const request: AdminFetch = async <T>(path: string, init?: RequestInit) => {
+    const started = session.peek()
     const result = await attempt(() => api.fetch<T>(path, init))
-    if (!result.ok && result.status === 401) signedOut()
+    if (!result.ok && result.status === 401) expire(started)
     return result
   }
 
@@ -239,7 +266,13 @@ export function createAdminStore(
     session,
     request,
     /** Signs the app out after a 401 to a call that did not go through `request`. */
-    signedOut: () => signedOut(),
+    get signedOut() {
+      const started = session.peek()
+      return () => expire(started)
+    },
+    get drafts() {
+      return drafts
+    },
 
     /** Sends an owed sign-out first, then reads the session the cookie holds, if any. */
     async start(): Promise<void> {
@@ -261,8 +294,7 @@ export function createAdminStore(
       session.value = { ...session.value, busy: true, error: null }
       const result = await attempt(() => api.oneTimeCode(otp))
       if (result.ok) {
-        flags.removeItem(SIGN_OUT_OWED)
-        session.value = { step: "signed-in", user: result.data, busy: false, error: null }
+        applySignIn(result)
       } else if (result.status === 401) {
         signedOut(adminText().t(`AdminApp.signInExpired`))
       } else {
@@ -278,6 +310,8 @@ export function createAdminStore(
      * groups opened, so the next operator on the device sees none.
      */
     async signOut(): Promise<void> {
+      session.value = { ...session.value, busy: true }
+      expired = undefined
       // Forgotten before the call too, so a page closed while it runs keeps no picks.
       recent.forget()
       const userId = session.value.user?.id

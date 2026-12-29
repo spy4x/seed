@@ -110,8 +110,24 @@ function BlogEditorView(
   // The router's own navigate, for the guard's "Leave" and for moves that keep or drop nothing
   // unsaved: the create page's address change after a save, and the list after a delete. Anything
   // else goes through `context.navigate`, which asks first while edits are unsaved.
-  const [, go] = useLocation()
+  const [path, go] = useLocation()
   useEffect(() => {
+    const drafts = context.drafts
+    if (!drafts) return
+    drafts.capture = () => {
+      if (!state.unsaved()) return
+      return { path, editor: { ...state.editor.value, saveStatus: `unsaved`, errors: {} } }
+    }
+    return () => {
+      delete drafts.capture
+    }
+  }, [path, context])
+  useEffect(() => {
+    if (context.drafts?.resume) {
+      state.editor.value = context.drafts.resume.editor
+      delete context.drafts.resume
+      return
+    }
     const open = state.editor.value
     // The create page just saved this post and moved to its address: it is open already.
     if (id !== undefined && open.id === id && open.post !== null) return
