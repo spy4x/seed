@@ -252,8 +252,9 @@ group. When the read fails, no notice shows and the server still refuses.
    refused.
 3. List each command that needs it in `ENTITLEMENT_NEEDS` (`apps/api/cqrs/entitlement-needs.ts`),
    with `needsFeature` or `needsRoom`.
-4. For a limit, add a usage count to `usage` in `apps/api/cqrs/entitlements.ts`. The gate refuses
-   to start without one.
+4. For a limit, add a usage count to `LIMIT_USAGE` in `libs/server/billing/limit-usage.ts`. The
+   gate refuses to start without one, and so do the imports when a kind counts against the limit
+   (`planLimits`, [Imports](imports.md#plan-limits)).
 5. For a limit, count again inside the write's transaction, as the note repository does.
 6. For a limit on an aggregate that "move all of a group's data" moves, its `MovableAggregate`
    counts what it moves against `context.allowances.<key>`, every cap of the target's plan, which
