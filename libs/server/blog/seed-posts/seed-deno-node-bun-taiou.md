@@ -81,13 +81,8 @@ Deno と動きが違う点が2つあるので、切り替える前に知って�
 
 ## すでに Seed でプロダクトを動かしている場合は？
 
-[プロダクトのガイド](/ja/docs/products)のとおり、いつもの方法で変更を取り込みます。Seed を
+[プロダクトのガイド](/ja/docs/products#manual-sync)のとおり、いつもの方法で変更を取り込みます。Seed を
 取得し、パッチを当て、コミットを記録します。
-
-```sh
-git fetch https://github.com/spy4x/seed main
-git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
-```
 
 そのあと、プルリクエストを開く前に `deno task check` を実行します。ランタイム対応の直前の Seed の
 コピーでこの同期を試したところ、パッチは衝突なしで当たりました。あなたのプロダクトでは、Seed の
