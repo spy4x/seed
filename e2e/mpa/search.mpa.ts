@@ -13,6 +13,45 @@ async function ready(page: Page, path = `/`) {
 }
 
 /**
+ * Runs in the page: how many lines the visible text of each shown header link, of the demo button
+ * and of the language menu's button takes, and how far the page scrolls sideways. Text read only
+ * by a screen reader sits in a 1 px box and is not counted.
+ */
+async function measureHeader() {
+  await document.fonts.ready
+  const header = document.querySelector(`header:has([data-e2e=site-brand])`)!
+  const lines = (element: Element) => {
+    const rects: DOMRect[] = []
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      const box = node.parentElement!
+      if (!node.textContent!.trim() || !box.checkVisibility()) continue
+      if (box.getBoundingClientRect().width <= 1) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      rects.push(...range.getClientRects())
+    }
+    // A rect starts a new line when it begins below the line before it.
+    let count = 0
+    let bottom = -Infinity
+    for (const rect of rects.sort((a, b) => a.top - b.top)) {
+      if (rect.top < bottom - rect.height / 2) continue
+      count++
+      bottom = rect.bottom
+    }
+    return count
+  }
+  const shown = (selector: string) =>
+    [...header.querySelectorAll(selector)].filter((element) => element.checkVisibility())
+  return {
+    links: shown(`nav a`).map((link) => ({ text: link.textContent, lines: lines(link) })),
+    demo: shown(`[data-e2e=site-try-demo]`).map(lines),
+    language: shown(`[data-e2e=site-header-languages] summary`).map(lines),
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }
+}
+
+/**
  * Types `query` into the palette and clicks the result named `label`. Pages list above sections,
  * so a section is not always the first row.
  */
@@ -44,9 +83,41 @@ test.describe(`the header's search trigger`, () => {
   })
 
   for (const language of [`en`, `ru`, `es`, `de`, `pt-BR`, `ar`, `fr`, `ja`, `zh-CN`]) {
-    test(`shows its whole placeholder and fits the header at 1024 px in ${language}`, async ({ page }) => {
-      await page.setViewportSize({ width: 1024, height: 768 })
-      await ready(page, language === `en` ? `/` : `/${language}`)
+    const prefix = language === `en` ? `` : `/${language}`
+
+    test(`keeps every header item on one line at 1024, 1280 and 1440 px in ${language}`, async ({ page }) => {
+      for (const path of [prefix || `/`, `${prefix}/pricing`]) {
+        for (const width of [1024, 1280, 1440]) {
+          const where = `${path} at ${width} px`
+          await page.setViewportSize({ width, height: 800 })
+          await ready(page, path)
+          const sizes = await page.evaluate(measureHeader)
+          expect(sizes.links.length, where).toBeGreaterThan(3)
+          expect(sizes.links.filter(({ lines }) => lines !== 1), where).toEqual([])
+          expect(sizes.demo, where).toEqual([1])
+          // The language button is its icon alone at some widths.
+          expect(sizes.language, where).toHaveLength(1)
+          expect(sizes.language[0], where).toBeLessThanOrEqual(1)
+          expect(sizes.overflow, where).toBe(0)
+          if (path.endsWith(`/pricing`)) {
+            await expect(page.locator(`[data-e2e=site-try-demo]`), where).toHaveClass(
+              /\bbg-primary\b/,
+            )
+          }
+          if (width === 1024) {
+            const trigger = page.locator(TRIGGER)
+            expect((await trigger.boundingBox())!.width, where).toBeLessThanOrEqual(44)
+            await expect(trigger, where).toHaveAccessibleName(
+              (await trigger.locator(`span`).first().textContent())!,
+            )
+          }
+        }
+      }
+    })
+
+    test(`shows its whole placeholder and fits the header at 1280 px in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await ready(page, prefix || `/`)
       const sizes = await page.evaluate((trigger) => {
         const label = document.querySelector(`${trigger} span`)!
         const header = document.querySelector(`header`)!
