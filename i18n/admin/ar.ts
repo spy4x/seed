@@ -1146,6 +1146,8 @@ export default {
   "AdminBlogEditor.sharingChecklist": "قائمة المشاركة",
   "AdminBlogEditor.videoLink": "الفيديو والـ Short",
   "AdminBlogEditor.publishedUpdated": "نُشرت {date} · حُدّثت {updated}.",
+  "AdminBlogEditor.newsletterSkipped":
+    "لم تُرسل النشرة البريدية لأن خدمة البريد الإلكتروني أو القائمة المحددة لم تكن متاحة.",
   "AdminBlogEditor.emailQueued": {
     "zero": "أُضيف البريد إلى قائمة الانتظار في {date} لـ {count} مشتركين.",
     "one": "أُضيف البريد إلى قائمة الانتظار في {date} لمشترك واحد.",
@@ -2229,6 +2231,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used} من {max}",
   "AdminGroup.deletedAccount": "حساب محذوف",
+  "AdminGroup.openUploader": "فتح حساب من رفع الملف",
   "AdminGroup.fileInNote": "{uploader} · {date} · في «{title}»",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · في «{title}» (في سلة المهملات)",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · في ملاحظة بلا عنوان",

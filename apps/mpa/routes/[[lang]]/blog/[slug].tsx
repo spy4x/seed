@@ -44,7 +44,7 @@ import {
   resolveBody,
   type ResolvedBody,
   warnHiddenFigures,
-} from "../../../post-figures.tsx"
+} from "@ui/blog/post-figures.tsx"
 import { PostComments } from "../../../components/post-comments.tsx"
 import { PostSegments } from "../../../components/post-segments.tsx"
 import { useSite } from "../../../use-site.tsx"

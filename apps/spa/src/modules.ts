@@ -31,7 +31,7 @@ import { offlineNotes as notesOverLayer } from "./offline/notes-collection.ts"
 import { offlineTags as tagsOverLayer } from "./offline/tags-collection.ts"
 import { conflictsToReview, OfflineStatus as OfflineStatusLine } from "./offline/OfflineStatus.tsx"
 import { benchmarkLocalData as benchmarkOverLayer } from "./offline/benchmark.ts"
-import { type QueueDatabases, refusedMessage, sendQueueOnce } from "./offline/send-once.ts"
+import { type QueueDatabases, sendQueueOnce, warnRefused } from "./offline/send-once.ts"
 import type { UnsentView, UnsentWait } from "./offline/unsent.ts"
 import { checkGuestWrites, watchUnsentSession } from "./offline/watch-unsent.ts"
 import { clearBrowserStorage } from "./browser-storage.ts"
@@ -40,7 +40,6 @@ import { canCallAs, createAppCallPort } from "./state/realtime-call.ts"
 import { type SessionState, sessionState, type SessionUser } from "./state/session.ts"
 import type { NoteItem } from "./state/notes.ts"
 import type { TagItem } from "./state/tags.ts"
-import { toasts } from "./state/toasts.ts"
 
 /**
  * The composition root (ADR 003): the one file that imports the WebSocket module
@@ -367,12 +366,12 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
 /**
  * The queue an earlier visit left while the local-data module is now off: sent once, at the start
  * and again whenever the browser comes back online, until the device holds none. Writes the server
- * refused are dropped, and one warning that stays until dismissed names them. Returns the way to
- * stop trying.
+ * refused are dropped. The warning names them only while this session owns the device.
  */
 function sendLeftQueue(opened: Session, options: StartOptions): () => void {
   let done = false
   let running = false
+  let hideTitles: (() => void) | undefined
   const run = async () => {
     if (done || running || !ownsDevice(opened) || deviceMemory.discarding(opened.userId)) return
     running = true
@@ -384,13 +383,7 @@ function sendLeftQueue(opened: Session, options: StartOptions): () => void {
         databases: options.databases,
       })
       done = result.done
-      if (result.refused.length > 0) {
-        toasts.warning({
-          body: refusedMessage(result.refused),
-          duration: 0,
-          dataE2E: `offline-queue-refused`,
-        })
-      }
+      hideTitles = warnRefused(ownsDevice(opened) ? result.refused : result.refused.length)
     } catch (error) {
       // The queue stays on the device; the next start or reconnect tries again.
       console.warn(`The offline queue could not be sent. The next start tries again.`, error)
@@ -400,7 +393,10 @@ function sendLeftQueue(opened: Session, options: StartOptions): () => void {
   }
   addEventListener(`online`, run)
   void run()
-  return () => removeEventListener(`online`, run)
+  return () => {
+    removeEventListener(`online`, run)
+    hideTitles?.()
+  }
 }
 
 /**
@@ -500,9 +496,9 @@ export function watchNotesQueue(listener: () => void): () => void {
  * device owes, or the device refused it) it reads the queue from the device: either way a sign-out
  * never deletes unsent writes without asking. A deletion the device owes runs first: one an earlier,
  * chosen sign-out left deletes this person's queue, and asking about it, or sending it, while it
- * goes would race it. Each wait ends after `queueReadDeadlineMs`: a read that stalls makes
- * it ask with the count the device gives, and with none in time either, the sign-out goes on. The
- * caller disposes it when the dialog closes.
+ * goes would race it. Each wait ends after `queueReadDeadlineMs`. A known queue that stalls still
+ * prompts. With no layer or database list in time, sign-out goes on. The caller disposes the
+ * watch when the dialog closes.
  */
 export function watchUnsentChanges(): Promise<UnsentWait | null> {
   const opened = session

@@ -1100,6 +1100,8 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Lista para compartir",
   "AdminBlogEditor.videoLink": "Video y Short",
   "AdminBlogEditor.publishedUpdated": "Publicada el {date} · Actualizada el {updated}.",
+  "AdminBlogEditor.newsletterSkipped":
+    "Se omitió el boletín. El envío de correo o la lista seleccionada no estaba disponible.",
   "AdminBlogEditor.emailQueued": {
     "one": "Correo en cola el {date} para {count} suscriptor.",
     "many": "Correo en cola el {date} para {count} suscriptores.",
@@ -2105,6 +2107,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{used} de {max}",
   "AdminGroup.deletedAccount": "Una cuenta eliminada",
+  "AdminGroup.openUploader": "Abrir la cuenta de quien subió el archivo",
   "AdminGroup.fileInNote": "{uploader} · {date} · en «{title}»",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · en «{title}» (en la papelera)",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · en una nota sin título",

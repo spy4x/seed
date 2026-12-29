@@ -1019,6 +1019,8 @@ export default {
   "AdminBlogEditor.sharingChecklist": "共有チェックリスト",
   "AdminBlogEditor.videoLink": "動画とショート",
   "AdminBlogEditor.publishedUpdated": "{date}に公開 · {updated}に更新。",
+  "AdminBlogEditor.newsletterSkipped":
+    "メール配信または選択したリストが利用できなかったため、ニュースレターの配信をスキップしました。",
   "AdminBlogEditor.emailQueued": {
     "other": "{date}に購読者{count}人宛てのメールを送信キューに追加しました。",
   },
@@ -1929,6 +1931,7 @@ export default {
   },
   "AdminGroup.usageBytesOf": "{max}中{used}",
   "AdminGroup.deletedAccount": "削除されたアカウント",
+  "AdminGroup.openUploader": "アップロードしたユーザーを開く",
   "AdminGroup.fileInNote": "{uploader} · {date} · 「{title}」内",
   "AdminGroup.fileInNoteTrash": "{uploader} · {date} · 「{title}」内（ゴミ箱）",
   "AdminGroup.fileInUntitled": "{uploader} · {date} · 無題のメモ内",

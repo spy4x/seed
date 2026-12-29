@@ -50,7 +50,7 @@ import { SESSIONS_FAILURE } from "@ui/profile/signed-in-devices.tsx"
 import { SIGN_IN_METHODS_FAILURE, signInMethodName } from "@ui/auth/sign-in-methods.tsx"
 import { apiTokensHttp, createApiTokensStore } from "../state/api-tokens.ts"
 import { appCredentialsHttp, createAppCredentialsStore } from "../state/app-credentials.ts"
-import { siteOrigin } from "../state/demo.ts"
+import { demoMode, demoSignUpUrl, siteOrigin } from "../state/demo.ts"
 import { apiDocsHref } from "./api-docs-href.ts"
 import { createDataExportStore, DATA_EXPORT_DOWNLOAD_PATH } from "../state/data-export.ts"
 import { notificationsStore } from "../state/notifications.ts"
@@ -413,17 +413,27 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const disableTotp = async (proof: TwoFactorProof) => {
     setTotpError(null)
     const typed = values.twoFactorProof
-    // The API calls them `password` and `otp`; the dialog has one field for either.
-    const problems = proof === TwoFactorProof.Code
-      ? refusedFields(t, authOTPSchema, { otp: typed })?.otp
-      : refusedFields(t, authPasswordSchema, { password: typed })?.password
+    let body: Parameters<typeof totpDisconnect>[0]
+    let problems: string | undefined
+    switch (proof) {
+      case TwoFactorProof.Code:
+        body = { otp: typed }
+        problems = refusedFields(t, authOTPSchema, body)?.otp
+        break
+      case TwoFactorProof.Password:
+        body = { password: typed }
+        problems = refusedFields(t, authPasswordSchema, body)?.password
+        break
+      case TwoFactorProof.Passkey:
+        // The server checks the recent sign-in on this session.
+        body = {}
+        break
+    }
     if (!fieldsPass(problems ? { twoFactorProof: problems } : null)) return
     setTotpBusy(true)
     let result
     try {
-      result = await totpDisconnect(
-        proof === TwoFactorProof.Code ? { otp: typed } : { password: typed },
-      )
+      result = await totpDisconnect(body)
     } finally {
       setTotpBusy(false)
     }
@@ -436,6 +446,8 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
 
   return (
     <ProfileScreen
+      demo={demoMode.value}
+      signUpUrl={demoSignUpUrl.value}
       section={section ?? null}
       user={session.user}
       guest={deletion.guest}

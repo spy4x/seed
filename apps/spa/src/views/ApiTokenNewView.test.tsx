@@ -17,6 +17,7 @@ import { API_TOKEN_OFFLINE } from "@ui/tokens/api-token-new-screen.tsx"
 import { createApiTokensStore } from "../state/api-tokens.ts"
 import { groupsStore } from "../state/groups.ts"
 import { leaveGuard } from "../state/leave.ts"
+import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { sessionState } from "../state/session.ts"
 import { ENGLISH } from "@ui/shell/i18n-testing.ts"
 import { ApiTokenNewView } from "./ApiTokenNewView.tsx"
@@ -174,7 +175,11 @@ describe("ApiTokenNewView", () => {
       user: { id: 7, guestSince: new Date("2026-10-21T00:00:00.000Z") } as User,
     }
     try {
+      demoMode.value = true
+      demoSignUpUrl.value = "https://app.example.com/sign-up"
+
       const { location } = await page()
+      expect(find("[data-e2e=guest-refusal] a").getAttribute("href")).toBe(demoSignUpUrl.value)
       expect(document.body.textContent).toContain("API tokens need a sign-in method")
       expect(document.querySelectorAll("[data-e2e=api-token-password]").length).toBe(0)
       await act(() => {
@@ -182,6 +187,8 @@ describe("ApiTokenNewView", () => {
       })
       expect(location.history.at(-1)).toBe("/profile/api-tokens")
     } finally {
+      demoMode.value = false
+      demoSignUpUrl.value = null
       sessionState.value = { ...sessionState.value, user: null }
     }
   })

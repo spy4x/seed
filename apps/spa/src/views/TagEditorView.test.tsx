@@ -10,6 +10,7 @@ import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
 import { GroupRole } from "@domain/groups"
+import { isolate } from "@spy4x/preact-ui/bdi"
 import { groupsStore } from "../state/groups.ts"
 import { leaveGuard } from "../state/leave.ts"
 import { selectionStore } from "../state/selection.ts"
@@ -156,6 +157,20 @@ describe("TagEditorView", () => {
     expect(root!.textContent).toContain(`Create refused`)
   })
 
+  for (const removed of [true, false]) {
+    it(`names the ${removed ? "removed" : "renamed"} tag in the discard prompt`, async () => {
+      await mount(home.id)
+      await typeName(`Draft`)
+      await act(() => {
+        tagsStore.tags.value = removed ? [] : [{ ...home, name: `House` }]
+      })
+      await act(() => leaveGuard.navigate(() => {}))
+      expect(document.querySelector(`dialog[open]`)?.textContent).toContain(
+        `You haven't saved your changes to "${isolate(removed ? home.name : `House`)}".`,
+      )
+    })
+  }
+
   it(`asks before a shortcut or the palette leaves an unsaved tag`, async () => {
     await mount(null)
     await typeName(`Home`)
@@ -163,6 +178,9 @@ describe("TagEditorView", () => {
     const leave = () => act(() => leaveGuard.navigate(() => visits.push(`/profile`)))
     await leave()
     expect(visits).toEqual([])
+    expect(document.querySelector(`dialog[open]`)?.textContent).toContain(
+      `You haven't created this tag yet.`,
+    )
 
     await act(() =>
       document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-cancel]`)!.click()

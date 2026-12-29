@@ -144,6 +144,25 @@ const TAG_CONFLICT = {
 }
 
 describe("OfflineStatus", () => {
+  it("lets each conflict version set its own text direction", async () => {
+    const storage = createMemoryStorage()
+    await storage.of(7).tagsQueue.putEntry({
+      ...TAG_CONFLICT,
+      conflict: {
+        reason: "version",
+        message: `TagSync.version`,
+        server: { ...SERVER_TAG, name: "أزرق" },
+      },
+    })
+
+    await mountStrip(storage)
+
+    expect([
+      root!.querySelector("p[data-e2e=conflict-mine]")?.getAttribute("dir"),
+      root!.querySelector("p[data-e2e=conflict-theirs]")?.getAttribute("dir"),
+    ]).toEqual(["auto", "auto"])
+  })
+
   it("shows a tag the server refused with both sides, so the person can choose", async () => {
     const storage = createMemoryStorage()
     await storage.of(7).tagsQueue.putEntry({

@@ -73,7 +73,9 @@ that send no command.
 
 Signing out of a guest account asks first, because nobody can open that account again.
 On the [public demo](demo.md), "Try it now" and the sign-out dialog warn about the daily wipe.
-The dialog omits "Keep your account" and links to real sign-up only when configured.
+Profile and guest refusal dialogs also warn about the daily wipe. These screens and the sign-out
+dialog omit "Keep your account". When real sign-up is configured, they link to it and explain
+that demo work does not transfer.
 
 ## Keep the account
 

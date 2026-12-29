@@ -1,3 +1,4 @@
+import { seedNote } from "./fixtures/notes.ts"
 import { AxeBuilder } from "@axe-core/playwright"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import type { APIRequestContext, Page } from "@playwright/test"
@@ -49,11 +50,12 @@ test("draws only the rows in view, reaches the last note by scroll and by Tab, a
     // Every fifth title takes two lines on a phone, so the rows' heights differ.
     for (let index = 1; index <= COUNT; index++) {
       const long = index % 5 === 0 ? ", with every open question of the quarter in one place" : ""
-      const note = await page.request.post(`${apiBase}/api/groups/${source}/notes`, {
-        headers,
-        data: { id: uuidV7(), title: `Window note ${index}${long}`, body: "" },
+      await seedNote(page.request, headers, {
+        groupId: source,
+        id: uuidV7(),
+        title: `Window note ${index}${long}`,
+        body: "",
       })
-      expect(note.status(), await note.text()).toBe(201)
     }
 
     await openNotes(page, "Window source")

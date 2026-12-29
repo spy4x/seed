@@ -103,7 +103,7 @@ test.describe("group billing", () => {
     }
   })
 
-  test("a group an operator gives the paid plan shows the gift and no checkout, until the gift ends", async ({ page, request, browser }) => {
+  test("an open Billing tab shows a gift's local cutoff and returns to free when revoked", async ({ request, browser }) => {
     test.setTimeout(120_000)
     const email = "e2e_billing_gifted@example.com"
     const operator = "e2e_billing_gift_operator@example.com"
@@ -114,6 +114,11 @@ test.describe("group billing", () => {
         expect.soft(response.status(), await response.text()).toBe(200)
       }
     }
+    const recipient = await browser.newContext({
+      baseURL: apiBase,
+      locale: `en-GB`,
+      timezoneId: `Asia/Bangkok`,
+    })
     const admin = await browser.newContext({ baseURL: "http://admin.localhost" })
     await cleanup()
     try {
@@ -129,6 +134,7 @@ test.describe("group billing", () => {
       })
       expect(promoted.ok(), await promoted.text()).toBe(true)
 
+      const page = await recipient.newPage()
       await signIn(page, email, password)
       await page.getByRole("navigation", { name: "Main navigation" })
         .getByRole("link", { name: "Groups" }).click()
@@ -154,21 +160,26 @@ test.describe("group billing", () => {
           },
           [`/api/admin/billing/${groupId}/${path}`, { idempotencyKey: uuidV7(), ...body }] as const,
         )
-      const endsAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+      await openGroupTab(page, "Billing")
+      const plan = page.locator("[data-e2e=billing-plan]")
+      await expect(plan).toHaveAttribute("data-state", "free")
+      const year = new Date().getUTCFullYear() + 1
+      const endsAt = `${year}-01-14T17:00:00.000Z`
       expect(await post("gift", { planId: "pro", reason: "Family", endsAt })).toMatch(/^200 /)
 
-      await openGroupTab(page, "Billing")
-      await expect(page.locator("[data-e2e=billing-plan]")).toHaveAttribute("data-state", "gift")
-      await expect(page.locator("[data-e2e=billing-gift]")).toContainText(
-        "This plan is a gift until",
+      await expect(plan).toHaveAttribute("data-state", "gift")
+      await expect(page.locator("[data-e2e=billing-plan-name]")).toHaveText(`Pro`)
+      await expect(page.locator("[data-e2e=billing-gift]")).toHaveText(
+        `This plan is a gift until 15 January ${year} at 00:00.`,
       )
       await expect(page.locator("[data-e2e=billing-checkout]")).toHaveCount(0)
 
       expect(await post("end-gift", {})).toMatch(/^200 /)
-      await page.reload()
-      await expect(page.locator("[data-e2e=billing-plan]")).toHaveAttribute("data-state", "free")
+      await expect(plan).toHaveAttribute("data-state", "free")
+      await expect(page.locator("[data-e2e=billing-gift]")).toHaveCount(0)
       await expect(page.locator("[data-e2e=billing-checkout]")).toBeVisible()
     } finally {
+      await recipient.close()
       await admin.close()
       await cleanup()
     }
