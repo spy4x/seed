@@ -248,11 +248,10 @@ export default {
   "Reason.FILES_OFF":
     "Os arquivos não estão configurados neste servidor, então não dá para enviar nem baixar nada.",
   "Reason.TRACKING_OFF": "Links de rastreamento precisam do endereço do site.",
-  "Reason.AI_OFF":
-    "Escrever publicações precisa de um modelo de linguagem, e nenhum está configurado neste servidor.",
+  "Reason.AI_OFF": "Para escrever posts, configure um modelo de linguagem neste servidor.",
   "Reason.AI_BUDGET_SPENT":
-    "Os tokens deste mês para escrever publicações acabaram. Tente novamente mais tarde.",
-  "Reason.AI_FAILED": "O modelo não escreveu a publicação. Tente novamente mais tarde.",
+    "O catálogo atingiu o limite de 30 dias para escrever posts. Tente novamente mais tarde.",
+  "Reason.AI_FAILED": "O modelo não escreveu o post. Tente novamente mais tarde.",
   "Reason.UNKNOWN_PLAN": "Este plano não existe.",
   "Reason.UNKNOWN_PRODUCT":
     "Este produto não está mais à venda. Recarregue a página para ver o que você pode comprar.",

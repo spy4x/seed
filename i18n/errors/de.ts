@@ -269,7 +269,7 @@ export default {
   "Reason.AI_OFF":
     "Zum Schreiben von Beiträgen braucht es ein Sprachmodell, und auf diesem Server ist keins eingerichtet.",
   "Reason.AI_BUDGET_SPENT":
-    "Die Tokens dieses Monats für Beiträge sind aufgebraucht. Versuch es später noch einmal.",
+    "Das 30-Tage-Limit für Beiträge in diesem Katalog ist erreicht. Versuch es später noch einmal.",
   "Reason.AI_FAILED":
     "Das Modell hat den Beitrag nicht geschrieben. Versuch es später noch einmal.",
   "Reason.UNKNOWN_PLAN": "Diesen Tarif gibt es nicht.",

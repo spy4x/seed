@@ -65,6 +65,8 @@ export interface CatalogItemEditorState {
   texts: Record<string, string>
   /** The source whose post is being written. */
   writing: string | null
+  /** The source of the last successful post, cleared when the next attempt starts. */
+  postReady: string | null
   /** The item's numbers for its share links, `loading` until {@link readItemStats} has them. */
   stats: WebsiteItemStatsResponse | `loading`
 }
@@ -155,6 +157,7 @@ export function createCatalogState(
       copying: null,
       texts: {},
       writing: null,
+      postReady: null,
       stats: `loading`,
     }
   }
@@ -294,7 +297,7 @@ export function createCatalogState(
     async writePost(sourceId: string): Promise<boolean> {
       const { id, writing } = itemEditor.value
       if (id === null || writing !== null) return false
-      patchItem(id, { writing: sourceId })
+      patchItem(id, { writing: sourceId, postReady: null })
       const result = await request<{ text: string }>(`${API}/items/${id}/posts`, post({ sourceId }))
       if (!result.ok) {
         patchItem(id, { writing: null })
@@ -307,6 +310,7 @@ export function createCatalogState(
       }
       patchItem(id, {
         writing: null,
+        postReady: sourceId,
         texts: { ...itemEditor.value.texts, [sourceId]: result.data.text },
       })
       return true

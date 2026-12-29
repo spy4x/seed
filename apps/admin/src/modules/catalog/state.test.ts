@@ -581,7 +581,7 @@ it(`writes a post for a source, keeps its text and sends only the source`, async
   expect(state.itemEditor.value.writing).toBeNull()
 })
 
-it(`says the spent monthly limit in its own words, and keeps the earlier text`, async () => {
+it(`explains the 30-day limit and keeps the earlier text without announcing success`, async () => {
   let answer: AdminApiResult<unknown> = ok({ text: `First` })
   const { state, toasts } = build({ [POSTS]: () => answer })
   await state.openItem(ID)
@@ -598,7 +598,10 @@ it(`says the spent monthly limit in its own words, and keeps the earlier text`, 
   expect(await state.writePost(SOURCE)).toBe(false)
   const toast = toasts.list.value.at(-1)
   expect(toast?.title).toBe(`The post wasn't written`)
-  expect(toast?.body).toBe(`This month's tokens for writing posts are spent. Try again later.`)
+  expect(toast?.body).toBe(
+    `The catalog has reached its 30-day limit for writing posts. Try again later.`,
+  )
+  expect(state.itemEditor.value.postReady).toBeNull()
   expect(state.itemEditor.value.texts).toEqual({ [SOURCE]: `First` })
   expect(state.itemEditor.value.writing).toBeNull()
 })
@@ -619,6 +622,10 @@ it(`writes one post at a time and replaces a source's text when it is written ag
   const [first, second] = await Promise.all([state.writePost(SOURCE), state.writePost(OTHER)])
   expect([first, second]).toEqual([true, false])
   expect(calls).toHaveLength(1)
+  const retry = state.writePost(SOURCE)
+  expect(state.itemEditor.value.postReady).toBeNull()
+  await retry
+  expect(state.itemEditor.value.postReady).toBe(SOURCE)
   text = `Two`
   await state.writePost(SOURCE)
   expect(state.itemEditor.value.texts).toEqual({ [SOURCE]: `Two` })

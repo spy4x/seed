@@ -139,6 +139,7 @@ function ItemView(
             onCopy: (sourceId) => void state.copyLink(sourceId),
             posts: catalog.posts,
             writing: editor.writing,
+            postReady: editor.postReady,
             texts: editor.texts,
             onWrite: (sourceId) => void state.writePost(sourceId),
             onCopyText: (sourceId) => void state.copyPost(sourceId),
