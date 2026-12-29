@@ -108,7 +108,7 @@ export interface BlogPost extends BlogPostNewsletter {
   /** The key points shown as "In short", at most {@link BLOG_TLDR_MAX}. */
   tldr: string[]
   topic: string | null
-  /** An `https:` address, or `null` for no cover. */
+  /** An `https:` address, or `null` for a file cover or no cover. */
   coverUrl: string | null
   /** Set whenever `coverUrl` or `coverFile` is. */
   coverAlt: string | null
@@ -512,15 +512,17 @@ export function isHttpsUrl(url: string): boolean {
     parsed.password === ``
 }
 
-/**
- * Trims and checks a post's fields. Throws {@link BlogError} with the field it is about: a
- * missing title or description, a slug that is no slug, more than {@link BLOG_TLDR_MAX} key
- * points, a cover or author link that is not `https:`, a cover with no description, a related
- * feature that is no slug, a text past its column, or a NUL or broken character anywhere.
- */
+/** Trims and validates a new post. Throws {@link BlogError} naming the first invalid field. */
 export function parseBlogPostFields(
   input: Pick<BlogPostCreateRequest, Exclude<keyof BlogPostCreateRequest, `id`>>,
 ): BlogPostFields {
+  const fields = parseFields(input)
+  if (fields.coverUrl === null) fields.coverAlt = null
+  return fields
+}
+
+/** An edit can describe a file cover that only the stored post knows about. */
+function parseFields(input: Parameters<typeof parseBlogPostFields>[0]): BlogPostFields {
   const fail = (field: BlogField, message: string, failed: FieldError): never => {
     throw new BlogError(`INVALID_REQUEST`, message, field, failed)
   }
@@ -638,7 +640,6 @@ export function parseBlogPostFields(
       tooLong(BLOG_COVER_ALT_MAX_LENGTH),
     )
   }
-  if (fields.coverUrl === null) fields.coverAlt = null
   if (fields.authorUrl !== null) {
     if (!isHttpsUrl(fields.authorUrl)) {
       fail(`authorUrl`, `Enter a full https:// link to the author's page.`, { code: `httpsUrl` })
@@ -681,10 +682,7 @@ export function parseBlogPostFields(
   return fields
 }
 
-/**
- * A save's fields: {@link BlogPostFields} with `language` and `translationOf` only when the request
- * named them, so a save that leaves them out keeps the post's language and its link.
- */
+/** A save keeps the post's language and translation link when the request omits them. */
 export type BlogPostEdit =
   & Omit<BlogPostFields, `language` | `translationOf`>
   & Partial<Pick<BlogPostFields, `language` | `translationOf`>>
@@ -693,7 +691,7 @@ export type BlogPostEdit =
 export function parseBlogPostEdit(
   input: Parameters<typeof parseBlogPostFields>[0],
 ): BlogPostEdit {
-  const { language, translationOf, ...fields } = parseBlogPostFields(input)
+  const { language, translationOf, ...fields } = parseFields(input)
   return {
     ...fields,
     ...(input.language === undefined ? {} : { language }),
