@@ -253,8 +253,8 @@ VLOGS_SHIP=false
   `VLOGS_SHIP` but empty, `true` or `false` stops Vector at its start.
 - **Alerts.** Copy `infra/configs/alerts.yml` once per host into the stack's alert folder (rostok:
   `configs/victoria-metrics/alerts/` on the server), deploy it, and restart `hl-vmalert`. Both disk
-  rules need metrics labelled with `project`. Keep `host-monitoring` off and check that the host's own
-  disk alert covers the filesystem holding `.volumes` (see [Alerts](#alerts)).
+  rules need metrics labelled with `project`. Keep `host-monitoring` off and check that the
+  host's own disk alert covers the filesystem holding `.volumes` (see [Alerts](#alerts)).
 
 Check each part (`app` is `PROJECT`):
 
