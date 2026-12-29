@@ -101,17 +101,20 @@ describe("the website's founding price", () => {
     expect(jsonLd).not.toContain(`founding`)
   })
 
-  it("keeps each founding price in one piece in right-to-left text", async () => {
+  it("keeps the currency sign beside the letters of every price in Arabic", async () => {
     answer = offering(63)
-    const arabic = (await page(`/ar/pricing`)).text
     const price = (amount: number) =>
       formatMoney(amount, PRO.currency, `ar`, { trailingZeroDisplay: `stripIfInteger` })
         .replace(/\s+/g, ` `)
 
-    for (const amount of [300, 3000, 400, 4000]) {
-      expect(arabic).toContain(`\u2066${price(amount)}\u2069`)
+    for (const path of [`/ar/pricing`, `/ar/features`]) {
+      const text = (await page(path)).text
+      for (const amount of [300, 3000, 400, 4000]) {
+        const [, ...after] = text.split(price(amount))
+        expect(after.length, `${path} ${amount}`).toBeGreaterThan(0)
+        for (const rest of after) expect(rest.startsWith(`\u200e`), `${path} ${amount}`).toBe(true)
+      }
     }
-    expect((await page(`/pricing`)).text).not.toContain(`\u2066`)
   })
 
   const without: [string, typeof answer][] = [

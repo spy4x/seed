@@ -464,9 +464,9 @@ place nobody paid for. A place whose subscription was ever active stays used for
 never goes back up for a group that left**, and that group pays the regular price if it returns.
 A trial that ends unpaid frees its place.
 
-To stop selling early, lower `places` to the number already taken, never below it: pages and terms
-that name the number then stay true. **Keep the `founding` object and both price settings while
-anyone pays the rate**, or their price maps to no plan.
+To stop selling early, lower `places` to the number taken plus the number held by open checkouts,
+never below it: pages and terms that name the number then stay true. **Keep the `founding` object
+and both price settings while anyone pays the rate**, or their price maps to no plan.
 
 `GET /api/billing/offers` answers each rate's `places` and `remaining` without a session. The
 billing figures of the admin API list each rate's taken, reserved and remaining places.
