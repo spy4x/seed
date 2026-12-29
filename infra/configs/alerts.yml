@@ -2,8 +2,8 @@
 # file. In the external mode the same file can be given to the vmalert of the other server: every
 # series this project sends carries a `project` label. In the shared-host mode, copy it once per
 # host into the monitoring stack's `alerts/` folder (docs/stack.md, "Shared stack on the same
-# host"): every rule fires per project, for each Seed project on the host, and never on a series
-# without `project`, such as the host's own disks, which the host's own rules watch.
+# host"). Rules only match series with a nonempty `project` label. The shared scrape list omits
+# disk metrics, so check that the host's own rules watch the data disk.
 groups:
   - name: monitoring
     rules:
