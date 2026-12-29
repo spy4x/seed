@@ -100,8 +100,12 @@ export function GroupForm(
   }: GroupFormProps,
 ): JSX.Element {
   const box = useRef<HTMLDivElement>(null)
+  const nameError = errors.name && typeof errors.name === `object` && `key` in errors.name &&
+      errors.name.key === `GroupEditor.nameRequired` && value.name.trim()
+    ? null
+    : errors.name
   useEffect(() => {
-    const first = errors.name
+    const first = nameError
       ? "[name=name]"
       : errors.description
       ? "[name=description]"
@@ -166,7 +170,7 @@ export function GroupForm(
             <Field
               id="group-name"
               label={t.t(`GroupEditor.name`)}
-              error={messageText(t, errors.name)}
+              error={messageText(t, nameError)}
               required
             >
               {/* Native required would stop submission before the editor can show its error. */}
@@ -175,7 +179,7 @@ export function GroupForm(
                   data-e2e="group-name"
                   id={wiring.id}
                   aria-describedby={wiring["aria-describedby"]}
-                  aria-invalid={Boolean(errors.name)}
+                  aria-invalid={Boolean(nameError)}
                   aria-required="true"
                   name="name"
                   autocomplete="off"

@@ -2428,6 +2428,24 @@ describe("GroupEditorScreen form", () => {
     expect(root!.textContent).toContain("3 of 500 characters")
   })
 
+  it("clears only the required name error when the saved name is restored", async () => {
+    const errors = { name: { key: `GroupEditor.nameRequired` }, emoji: "Use a single emoji." }
+    await mount(
+      <GroupEditorScreen {...settings} dirty value={{ ...saved, name: "  " }} errors={errors} />,
+    )
+    const name = find("#group-name")
+    const errorId = name.getAttribute("aria-describedby")
+    expect(find(`#${errorId}`).textContent).toContain("Enter a name.")
+    expect(name.getAttribute("aria-invalid")).toBe("true")
+
+    await rerender(<GroupEditorScreen {...settings} errors={errors} />)
+    expect(root!.textContent).not.toContain("Enter a name.")
+    expect(name.hasAttribute("aria-describedby")).toBe(false)
+    expect(name.getAttribute("aria-invalid")).not.toBe("true")
+    expect(root!.textContent).toContain("Use a single emoji.")
+    expect(focused()).toBe("group-name")
+  })
+
   it("shows each refusal under its field and moves focus to the first one", async () => {
     await mount(<GroupEditorScreen {...settings} dirty />)
     await rerender(
