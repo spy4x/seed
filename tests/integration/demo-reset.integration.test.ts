@@ -156,6 +156,8 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       { posts: number }[]
     >`SELECT COUNT(*)::int AS posts FROM blog_posts`
     expect(posts).toBe(seedPosts.length)
+    // Without the record, a deleted post's file would be mailed again after the night's wipe.
+    expect(wiped).not.toContain(`blog_mailed_slugs`)
     const [{ redirects }] = await sql<
       { redirects: number }[]
     >`SELECT COUNT(*)::int AS redirects FROM blog_slug_redirects`
