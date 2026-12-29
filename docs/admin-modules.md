@@ -143,10 +143,9 @@ One exception helps the operator remove abusive content. A group's Files tab sho
 and the title of its record (a note, or a product's own kind). The operator can open or
 download the file through the admin API, since
 the admin host's `img-src 'self'` cannot load the file store.
-The group's file routes and Files tab follow the attachment kinds the API serves (the notes' kind
-and any a product registers), not the notes: they are mounted, and shown, while at least one kind is
-served, and `GET /api/admin/modules` lists the id `attachments` then. Each file row carries its
-record's title, whatever the kind. With the notes on, the kind is served, so nothing changes.
+The API mounts the group's file routes and lists `attachments` in `GET /api/admin/modules` when
+it serves at least one attachment kind (notes or a kind the product registers). The Files tab
+needs both `attachments` and `files` in that list. Each file row carries its record's title.
 
 Operators can read daily [token API calls](token-api.md) at
 `GET /api/admin/groups/:id/widgets/api.calls?from=YYYY-MM-DD&to=YYYY-MM-DD`. The dates are
@@ -157,8 +156,8 @@ With the notes off (`NOTES=false`), note widgets answer 404 and API calls remain
 app skips note widgets. The group page shows the member overview's empty card and no note count
 (the tag count stays). With no other kind served, the file routes answer 404
 too, and the page shows no Files tab or file count, and an address with `?tab=files` opens Members;
-with a product's own kind served, the Files tab stays and lists that kind's files, which the
-operator can open, download and remove, audited as ever. The dashboard, the
+with a product's own kind served and `files` enabled, the Files tab stays and lists that kind's
+files, which the operator can open, download and remove, audited as ever. The dashboard, the
 group list and the audit log's event filter leave the notes out too; the filter keeps the tag
 events. Until that list is read, the group page draws the note widgets as
 loading and asks for nothing of the notes, and every page draws as with the notes on.

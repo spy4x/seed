@@ -325,11 +325,11 @@ does: the profile, the palette and `/tokens/new` still offer them. The notes imp
 the notes menu and the palette offer no "Import notes…", and `/imports/new?kind=notes` shows the
 not-found page. The demo still names notes.
 
-Create the first operator on the server; it needs no mail
-([The first operator](operator-access.md#the-first-operator)):
+Create [the first operator](operator-access.md#the-first-operator) from the server checkout
+in `PATH_ON_SERVER`. Replace `seller@example.com` with your address. No mail is needed.
 
 ```sh
-deno task operator:create <address>
+deno task compose exec worker deno task operator:create seller@example.com
 ```
 
 ## The repository's own files
