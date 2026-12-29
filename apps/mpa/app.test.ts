@@ -270,6 +270,13 @@ describe("securityHeadersMiddleware", () => {
     expect(response.headers.get("cache-control")).toBe("no-cache")
   })
 
+  it("offers signup on a missing page when guests are off", async () => {
+    const app = await securedApp({ ...config, guestMode: false })
+    const page = await (await app(new Request(`${config.webAppOrigin}/nope`), info)).text()
+    expect(page).toContain("Create an account")
+    expect(page).not.toContain("/try")
+  })
+
   it("sends them with the 404 of an unknown address, inside the site's frame", async () => {
     const response = await (await securedApp())(new Request(`${config.webAppOrigin}/nope`), info)
 

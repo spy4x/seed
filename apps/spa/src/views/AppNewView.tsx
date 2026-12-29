@@ -17,7 +17,7 @@ import {
   type AppCredentialsStore,
   createAppCredentialsStore,
 } from "../state/app-credentials.ts"
-import { siteOrigin } from "../state/demo.ts"
+import { demoMode, demoSignUpUrl, siteOrigin } from "../state/demo.ts"
 import { groupsStore } from "../state/groups.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { leaveGuard } from "../state/leave.ts"
@@ -64,6 +64,8 @@ export function AppNewView(
   if (guest) {
     return (
       <GuestRefusalDialog
+        demo={demoMode.value}
+        signUpUrl={demoSignUpUrl.value}
         action="api-token"
         navigate={navigate}
         onClose={() => navigate(profilePath(`api-tokens`), { replace: true })}

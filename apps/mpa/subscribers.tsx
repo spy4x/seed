@@ -326,9 +326,11 @@ function FollowElsewhere({ ctx }: { ctx: Context<State> }) {
         <Button href={`${REPOSITORY_URL}/releases`} data-e2e="newsletter-off-releases">
           <IconGitHub class="size-5" /> {t.t(`NewsletterOff.releases`)}
         </Button>
-        <Button href={spa.try} rel={TRY_REL} variant="outline">
-          {t.t(TRY_ENTRY.label)}
-        </Button>
+        {spa.try && (
+          <Button href={spa.try} rel={TRY_REL} variant="outline">
+            {t.t(TRY_ENTRY.label)}
+          </Button>
+        )}
       </div>
     </>
   )
