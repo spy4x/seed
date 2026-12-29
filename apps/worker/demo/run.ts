@@ -122,7 +122,7 @@ export async function resetDemo(
     await createAdmin(db, sql, admins.pepper, PUBLIC_DEMO_ADMIN.password, PUBLIC_DEMO_ADMIN)
     if (admins.privatePassword) await createAdmin(db, sql, admins.pepper, admins.privatePassword)
   }
-  await seedDemo(db, sql, {
+  await seedDemo(sql, {
     // Nobody signs in as a fake person, so the pepper that hashes their passwords is random too.
     pepper: randomBase64Url(32),
     adminPassword: null,

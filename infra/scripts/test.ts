@@ -94,7 +94,7 @@ export const GROUPS: TestGroup[] = [
       `--allow-env=DENO_DEPLOYMENT_ID,GITHUB_SHA,CI_COMMIT_SHA`,
       `--allow-read=.`,
     ],
-    paths: [`apps/mpa`],
+    paths: [`apps/mpa`, `tests/admin-modules.test.ts`],
     ignore: [`apps/mpa/changelog-start.test.ts`],
   },
   {
