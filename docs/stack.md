@@ -584,7 +584,8 @@ CI is Woodpecker: `.woodpecker/ci.yml` on every pull request, push to `main`, ve
 nightly cron run on `main`, and the browser steps in `.woodpecker/ci-browser.yml`, at the same
 time, on all of them but a push to `main`. Their steps are listed once, in
 [woodpecker-ci-setup.md](woodpecker-ci-setup.md). A `v*` tag also publishes the images
-(`.woodpecker/release.yml`). A product can deploy every push to `main`
+(`.woodpecker/release.yml`), then GitHub Actions creates the GitHub release
+(`.github/workflows/release.yml`). A product can deploy every push to `main`
 (`.woodpecker/deploy.yml.example`). A weekly cron scans the images for CVEs
 (`.woodpecker/image-scan.yml`). In Seed's own repository, a pull request's `browser` and
 `e2e-smoke` run in GitHub Actions instead (`.github/workflows/browser.yml`).
