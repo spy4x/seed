@@ -25,9 +25,27 @@ Deno.test("askEngine returns what a command printed and its exit code", async ()
 })
 
 Deno.test("a start and a read-only call both run with the settings hashes", async () => {
-  const engine = engineCalls({ SETTINGS_VECTOR_YML: `abc123` })
+  const engine = engineCalls({ SETTINGS_VECTOR_YML: `abc123` }, {})
   // `run` prints to the terminal, so only its exit code tells: 1 when the variable is unset.
   expect(await engine.run(`printenv`, [`SETTINGS_VECTOR_YML`])).toBe(0)
   const asked = await engine.ask(`printenv`, [`SETTINGS_VECTOR_YML`], 5_000)
   expect(asked.stdout).toBe(`abc123\n`)
+})
+
+Deno.test("Compose uses the file's project, database and profiles over conflicting overrides", async () => {
+  const overrides = {
+    PROJECT: `other`,
+    COMPOSE_PROJECT_NAME: `other`,
+    DB_NAME: `other_db`,
+    COMPOSE_PROFILES: `backup`,
+    SPA: `false`,
+  }
+  const file = { PROJECT: `example`, DB_NAME: `app_dev`, SPA: `true` }
+  const engine = engineCalls(overrides, file)
+  const asked = await engine.ask(`printenv`, Object.keys(overrides), 5_000)
+  expect(asked.stdout).toBe(`example\nexample\napp_dev\n\nfalse\n`)
+  const enabled = engineCalls({}, { ...file, COMPOSE_PROFILES: `backup` })
+  const names = [`PROJECT`, `COMPOSE_PROJECT_NAME`, `DB_NAME`, `COMPOSE_PROFILES`]
+  expect(await enabled.run(`printenv`, names)).toBe(0)
+  expect((await enabled.ask(`printenv`, [`COMPOSE_PROFILES`], 5_000)).stdout).toBe(`backup\n`)
 })
