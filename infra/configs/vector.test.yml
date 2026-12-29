@@ -152,3 +152,81 @@ tests:
           container_name: ${PROJECT}-api
           message: '{"level":"error","msg":"--> POST /api/webhooks/billing 500 1ms"}'
     no_outputs_from: [billing_metrics]
+  - name: Website responses count by status class alone
+    inputs:
+      - &website
+        insert_at: website_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=200
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=302
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=404
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=503
+    outputs:
+      - extract_from: website_request_metrics
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.name, "website_requests_total"); assert_eq!(.tags, {"status": "2xx"})'
+          - type: vrl
+            source: 'assert_eq!(.name, "website_requests_total"); assert_eq!(.tags, {"status": "3xx"})'
+          - type: vrl
+            source: 'assert_eq!(.name, "website_requests_total"); assert_eq!(.tags, {"status": "4xx"})'
+          - type: vrl
+            source: 'assert_eq!(.name, "website_requests_total"); assert_eq!(.tags, {"status": "5xx"})'
+  - name: Only the website container's own complete status line counts for the website
+    inputs:
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: website status=500
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=5000
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=50
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=999
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: 'error: website status=500'
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=500 /path?token=x
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: '{"msg":"website status=500"}'
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: ''
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: '--> GET / 500 1ms'
+    no_outputs_from: [website_requests]
+  - name: A website failure does not count as an API response
+    inputs:
+      - insert_at: api_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=500
+    no_outputs_from: [api_requests]

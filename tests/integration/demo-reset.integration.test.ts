@@ -81,6 +81,8 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       SELECT ${uuidV7()}, v.id, c.id, 1, 3
       FROM post_videos v, blog_channels c ORDER BY c.id LIMIT 1
     `
+    // The record of a deleted mailed post: the seed writes none.
+    await sql`INSERT INTO blog_mailed_slugs (slug, sent_at) VALUES ('deleted-post', now())`
     // A website reader who left: the seed writes no unsubscribes, so this is the kept row.
     await websiteReader(sql, `left@seed.test`, { leaves: true })
     // An address the mail server refused for an issue: the seed writes none.
@@ -154,6 +156,8 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       { posts: number }[]
     >`SELECT COUNT(*)::int AS posts FROM blog_posts`
     expect(posts).toBe(seedPosts.length)
+    // Without the record, a deleted post's file would be mailed again after the night's wipe.
+    expect(wiped).not.toContain(`blog_mailed_slugs`)
     const [{ redirects }] = await sql<
       { redirects: number }[]
     >`SELECT COUNT(*)::int AS redirects FROM blog_slug_redirects`

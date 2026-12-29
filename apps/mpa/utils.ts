@@ -23,6 +23,8 @@ export interface State {
   demoOrigin?: string
   /** Whether a demo or guest account is available. */
   canTry: boolean
+  /** Whether sign-up is by invitation only, as `MpaConfig.inviteOnly`: no link to sign-up. */
+  inviteOnly?: boolean
   /** Whether the API takes newsletter subscriptions; `false` hides every newsletter form. */
   newsletter: boolean
   /** The bot check's public site key, as `MpaConfig.botCheckSiteKey`; `undefined` while off. */

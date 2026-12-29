@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { Field } from "@spy4x/preact-ui/field"
@@ -248,8 +248,17 @@ export interface GuestTakenScreenProps {
   busy: boolean
   /** Why the last answer was refused. */
   error: string | null
-  /** Switch: with that account's password and code when the page asked for them. */
+  /** The switch waiting for a yes, and what the queue of unsent edits said before it. */
+  confirming: {
+    choice: "move" | "delete"
+    queue: "empty" | "pending" | "conflict" | "blocked"
+  } | null
+  /** The form was sent: with that account's password and code when the page asked for them. */
   onSwitch: (choice: "move" | "delete", password?: string, otp?: string) => void
+  /** Yes to `confirming`. */
+  onConfirm: () => void
+  /** No to `confirming`: the form keeps what was typed. */
+  onCancel: () => void
   /** "Keep the guest account": nothing changes. */
   onKeep: () => void
   navigate?: Navigate
@@ -296,18 +305,24 @@ function MoveHint({ state }: { state: GuestSwitchState }): JSX.Element {
  * was changed, and nothing is chosen for them: switch and move the guest's groups there, switch
  * and delete the guest's data (confirmed with the real counts), or keep the guest account. For an
  * address the person still proves that account with its password, and its code when it has one.
+ * `confirming` opens the question before a move that must send edits first, or before a delete.
  */
 export function GuestTakenScreen(props: GuestTakenScreenProps): JSX.Element {
-  const { state, busy, error, navigate } = props
+  const { state, busy, error, confirming, navigate } = props
   const t = useAppText()
   const [choice, setChoice] = useState<GuestTakenChoice | null>(null)
   const [missing, setMissing] = useState(false)
   const choiceGroup = useRef<HTMLDivElement>(null)
-  const [confirming, setConfirming] = useState<{ password?: string; otp?: string } | null>(null)
   const failure = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (error) failure.current?.focus()
   }, [error])
+  const submitButton = useRef<HTMLButtonElement>(null)
+  // The form was disabled while the queue was read, which dropped focus. Back on the button before
+  // the dialog opens, since a closing dialog returns focus to where it found it.
+  useLayoutEffect(() => {
+    if (confirming) submitButton.current?.focus()
+  }, [confirming])
 
   if (state === undefined) {
     return (
@@ -346,8 +361,7 @@ export function GuestTakenScreen(props: GuestTakenScreenProps): JSX.Element {
     }
     if (choice === "keep") return props.onKeep()
     const given = proof(data)
-    if (choice === "delete") return setConfirming(given)
-    props.onSwitch("move", given.password, given.otp)
+    props.onSwitch(choice, given.password, given.otp)
   }
   const options = [
     {
@@ -454,6 +468,7 @@ export function GuestTakenScreen(props: GuestTakenScreenProps): JSX.Element {
           )}
           <Cluster>
             <Button
+              ref={submitButton}
               type="submit"
               variant={choice === "delete" ? "danger" : choice === "keep" ? "secondary" : "primary"}
               busy={busy}
@@ -465,7 +480,18 @@ export function GuestTakenScreen(props: GuestTakenScreenProps): JSX.Element {
           </Cluster>
         </Stack>
       </ScreenForm>
-      {confirming && (
+      {confirming?.choice === "move" && (
+        <ConfirmDialog
+          title={t.t(`GuestScreens.sendTitle`)}
+          message={t.t(`GuestScreens.sendText`)}
+          confirmLabel={t.t(`GuestScreens.sendAndSwitch`)}
+          cancelLabel={t.t(`EmailScreen.cancel`)}
+          dataE2E="taken-send"
+          onCancel={props.onCancel}
+          onConfirm={props.onConfirm}
+        />
+      )}
+      {confirming?.choice === "delete" && (
         <ConfirmDialog
           title={t.t(`GuestProfile.deleteTitle`)}
           tone="danger"
@@ -473,24 +499,31 @@ export function GuestTakenScreen(props: GuestTakenScreenProps): JSX.Element {
           cancelLabel={t.t(`EmailScreen.cancel`)}
           busy={busy}
           dataE2E="taken-confirm"
-          onCancel={() => setConfirming(null)}
-          onConfirm={() => {
-            const given = confirming
-            setConfirming(null)
-            props.onSwitch("delete", given.password, given.otp)
-          }}
+          onCancel={props.onCancel}
+          onConfirm={props.onConfirm}
           message={
-            <Rich
-              parts={t.parts(
-                state.maskedEmail ? `GuestScreens.confirmEmail` : `GuestScreens.confirmAccount`,
-                {
-                  notes: t.t(`GuestScreens.notes`, { count: state.notes }),
-                  groups: t.t(`GuestScreens.groups`, { count: state.groups.length }),
-                  email: state.maskedEmail ?? ``,
-                },
+            <>
+              <Rich
+                parts={t.parts(
+                  state.maskedEmail ? `GuestScreens.confirmEmail` : `GuestScreens.confirmAccount`,
+                  {
+                    notes: t.t(`GuestScreens.notes`, { count: state.notes }),
+                    groups: t.t(`GuestScreens.groups`, { count: state.groups.length }),
+                    email: state.maskedEmail ?? ``,
+                  },
+                )}
+                tags={{ email: address }}
+              />
+              {confirming.queue !== "empty" && (
+                <span class="mt-2 block" data-e2e="taken-unsent">
+                  {t.t(
+                    confirming.queue === "blocked"
+                      ? `GuestScreens.deleteUnchecked`
+                      : `GuestScreens.deleteUnsent`,
+                  )}
+                </span>
               )}
-              tags={{ email: address }}
-            />
+            </>
           }
         />
       )}
