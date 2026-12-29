@@ -1,5 +1,5 @@
 /// <reference lib="deno.ns" />
-import { type APIRequestContext, expect, test } from "@playwright/test"
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 
 /** The app's origin, another host than the website's (`e2e/mpa/run.sh`). `/api` is served there. */
@@ -18,8 +18,32 @@ async function mailedLink(request: APIRequestContext, email: string, subject: st
   return new URL(text.match(/https?:\/\/\S+/)![0])
 }
 
+/** Submits the form with a ticket the API refuses, however long the page took to load. */
+async function submitRefused(page: Page) {
+  await page.locator("form:has([data-e2e=subscribe-email]) [name=ticket]")
+    .evaluate((input: HTMLInputElement) => input.value = "refused")
+  await page.locator("[data-e2e=subscribe-submit]").click()
+}
+
 // The subscription pages are plain forms: the whole flow runs without a single script.
 test.use({ javaScriptEnabled: false })
+
+test("a refused form shows its whole message on phones of any height", async ({ page }) => {
+  test.slow()
+  for (const [width, height] of [[375, 667], [390, 750], [412, 732], [390, 800]]) {
+    await page.setViewportSize({ width, height })
+    for (const path of ["/subscribe", "/de/subscribe", "/fr/subscribe"]) {
+      await page.goto(path)
+      const field = page.locator("[data-e2e=subscribe-email]")
+      await field.fill("refused@example.com")
+      await submitRefused(page)
+      await expect(field).toHaveAttribute("aria-invalid", "true")
+      const message = await field.getAttribute("aria-describedby")
+      await expect(page.locator(`[id="${message}"]`), `${path} at ${width}x${height}`)
+        .toBeInViewport({ ratio: 1 })
+    }
+  }
+})
 
 test("a visitor without JavaScript subscribes, confirms and unsubscribes through the mailed links, which open the website and not the app", async ({ page, request, baseURL }) => {
   const site = new URL(baseURL!).origin
@@ -27,14 +51,11 @@ test("a visitor without JavaScript subscribes, confirms and unsubscribes through
   // A fresh address each run: the per-address limit allows three confirm mails an hour.
   const email = `mpa-subscribe-${uuidV7().slice(-8)}@example.com`
 
-  // A small phone, where the form is below the fold.
-  await page.setViewportSize({ width: 375, height: 667 })
   await page.goto("/subscribe")
   await page.locator("[data-e2e=subscribe-email]").fill(email)
-  // At once: the form is too young, so the page says so, keeps the address and offers it again.
-  await page.locator("[data-e2e=subscribe-submit]").click()
-  await expect(page.getByText("This form wasn't ready, so nothing was sent."))
-    .toBeInViewport({ ratio: 1 })
+  // The page says so, keeps the address and offers the form again.
+  await submitRefused(page)
+  await expect(page.getByText("This form wasn't ready, so nothing was sent.")).toBeVisible()
   await expect(page.locator("[data-e2e=subscribe-email]")).toBeFocused()
   await expect(page.locator("[data-e2e=subscribe-email]")).toHaveValue(email)
   // The API mails only for a form opened at least two seconds before its post.
