@@ -272,6 +272,17 @@ requires approval for forks.
 Every Deno step runs `deno install --frozen` first, or after `install` has, so a `deno.lock` that
 does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 
+## Running the two GitHub suites on main
+
+Run `gh workflow run hourly.yml --ref main` from the repository. This workflow has no schedule.
+Both jobs check out the commit from the dispatch, even if `main` moves while they wait.
+Use the run ID from Actions in `gh run view RUN_ID --json headBranch,headSha,jobs`. Check that
+`headBranch` is `main`, `headSha` (the API's `head_sha`) matches the intended commit and both
+`shell-tests` and `file-store` report `success`. A missing or skipped job leaves the commit unchecked.
+
+To roll back, disable `hourly.yml` in Actions and cancel any active runs of that workflow.
+The pull request checks and Woodpecker runs are independent.
+
 ## The nightly run
 
 Seed runs the full suite on `main` at 02:00 UTC with the `nightly` schedule. The same three test
