@@ -45,7 +45,7 @@ import siteAr from "@i18n/site/ar.ts"
 import siteFr from "@i18n/site/fr.ts"
 import siteJa from "@i18n/site/ja.ts"
 import siteZhCn from "@i18n/site/zh-CN.ts"
-import { figureMessages } from "./post-figures.tsx"
+import { figureMessages } from "@ui/blog/post-figures.tsx"
 
 /**
  * The language served without a prefix, and the one `x-default` points at: the product's main

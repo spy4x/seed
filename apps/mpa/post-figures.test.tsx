@@ -14,27 +14,27 @@ import {
   postFigures,
   readFigureFolder,
   resolveBody,
-} from "./post-figures.tsx"
+} from "@ui/blog/post-figures.tsx"
 import { figureCatalog, siteTranslator } from "./languages.ts"
 import {
   fallback as costFallback,
   monthlyCost,
   PRO_MAX_MEMBERS,
   PRO_PRICE,
-} from "./islands/post/CostCalculator.tsx"
+} from "@ui/blog/islands/CostCalculator.tsx"
 import HostingCost, {
   fallback as hostingFallback,
   managedMonthly,
   savings,
   seedMonthly,
   toEuro,
-} from "./islands/post/HostingCost.tsx"
+} from "@ui/blog/islands/HostingCost.tsx"
 import OfflineSyncDemo, {
   MAX_NOTES,
   reconnect,
   START,
   writeNote,
-} from "./islands/post/OfflineSyncDemo.tsx"
+} from "@ui/blog/islands/OfflineSyncDemo.tsx"
 
 const runtimeImport = /^\s*import\b(?!\s+type\s+(?!from\b))[^"'`;]*["']arktype["']/m
 
@@ -58,9 +58,11 @@ describe(`the figure folder`, () => {
   })
 
   it(`keeps arktype out of every island, which the browser loads with all its exports`, async () => {
-    for await (const entry of Deno.readDir(new URL(`./islands/post/`, import.meta.url))) {
+    for await (
+      const entry of Deno.readDir(new URL(`../../libs/ui/blog/islands/`, import.meta.url))
+    ) {
       if (!entry.name.endsWith(`.tsx`)) continue
-      await checkIsland(new URL(`./islands/post/${entry.name}`, import.meta.url))
+      await checkIsland(new URL(`../../libs/ui/blog/islands/${entry.name}`, import.meta.url))
     }
   })
 
@@ -79,7 +81,7 @@ describe(`the figure folder`, () => {
   })
 
   it(`propagates a missing island file instead of passing the import check`, async () => {
-    await expect(checkIsland(new URL(`./islands/post/Missing.tsx`, import.meta.url)))
+    await expect(checkIsland(new URL(`../../libs/ui/blog/islands/Missing.tsx`, import.meta.url)))
       .rejects.toThrow(Deno.errors.NotFound)
   })
 
@@ -93,7 +95,7 @@ describe(`the figure folder`, () => {
     expect(check({ value: 400 })).toBeInstanceOf(type.errors)
   })
 
-  it(`holds every file of islands/post`, async () => {
+  it(`holds every file of the shared islands folder`, async () => {
     expect([...(await postFigures()).keys()]).toContain(`CostCalculator`)
   })
 
