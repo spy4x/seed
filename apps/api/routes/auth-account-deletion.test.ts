@@ -73,6 +73,25 @@ describe("deleting one's own account", () => {
     expect(calls).toEqual([])
   })
 
+  it("explains a personal plan conflict before checking the password", async () => {
+    const personal = {
+      groupId: null,
+      name: null,
+      reason: AccountDeletionBlockReason.Subscription,
+      endsAt: null,
+    }
+    const { app, calls } = buildApp(undefined, {
+      signIn: { accountDeletionBlockers: () => Promise.resolve([personal]) },
+    })
+    const response = await send(app, deleteRoute, sameOriginHeaders)
+
+    expect(response.status).toBe(409)
+    const error = await apiError(response)
+    expect(error.message).toContain("plan")
+    expect(error.details).toEqual({ blockers: [personal] })
+    expect(calls).toEqual([])
+  })
+
   it("refuses a wrong password with 400 and deletes nothing", async () => {
     const { app, calls, emitted } = buildApp(undefined, { succeed: false })
     const response = await send(app, deleteRoute, sameOriginHeaders)
