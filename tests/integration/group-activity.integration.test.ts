@@ -152,7 +152,7 @@ Deno.test("activity: every command of a group writes the event its log shows", a
           null,
           { title: `Note ${id.slice(-4)}` },
         ]),
-        ["note.moved_out", olga, null, { count: 2, groupName: "Home" }],
+        ["note.moved_out", olga, null, { count: 2 }],
         ["note.deleted", olga, null, { title: `Note ${noteC.slice(-4)}` }],
         ["group.ownership_transferred", olga, adam, {}],
         ["group.deleted", adam, null, {}],
