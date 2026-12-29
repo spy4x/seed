@@ -5,7 +5,7 @@
  */
 import { expect } from "@std/expect"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { capture } from "./test-capture.ts"
+import { capture, stopMarked } from "./test-capture.ts"
 import { stoppedOf } from "./test-stopped.ts"
 
 /** `capture()` of a child that runs `code`. */
@@ -41,6 +41,44 @@ const spawns = (code: string, options = ``) =>
 const LIVES_ON = `console.log("pid " + Deno.pid); await new Promise((r) => setTimeout(r, 40_000))`
 
 const PASSED_LINE = `./a.test.ts => first ok ... ok (3ms)`
+
+for (const signal of [`SIGTERM`, `SIGKILL`]) {
+  for (const state of [`still marked`, `reused`, `unreadable`]) {
+    Deno.test(`group cleanup before ${signal} when a discovered PID is ${state}`, async () => {
+      const mark = `SEED_TEST_GROUP_${uuidV7().replaceAll(`-`, `_`)}`
+      const sent: string[] = []
+      const round = signal === `SIGTERM` ? 0 : 50
+      let look = 0
+      let discovered = false
+      await stopMarked(mark, {
+        // PID 22 keeps the group alive until PID 11 appears on the target round.
+        pids: () => look < round ? [22] : look === round ? [11, 22] : [],
+        environ(pid) {
+          if (pid === 11) {
+            if (discovered && state === `reused`) return `OTHER_${mark}=1\0`
+            if (discovered && state === `unreadable`) throw new Error(`gone`)
+            discovered = true
+          }
+          return `${mark}=1\0`
+        },
+        kill(pid, sig) {
+          sent.push(`${pid} ${sig}`)
+          if (pid === 11) throw new Error(`exited before delivery`)
+        },
+        wait() {
+          look++
+          return Promise.resolve()
+        },
+      })
+      expect(discovered).toBe(true)
+      expect(sent).toEqual([
+        ...(signal === `SIGKILL` ? [`22 SIGTERM`] : []),
+        ...(state === `still marked` ? [`11 ${signal}`] : []),
+        `22 ${signal}`,
+      ])
+    })
+  }
+}
 
 Deno.test(`unit groups limit parallel test files to four`, async () => {
   const run = await fake(`console.log(Deno.env.get("DENO_JOBS"))`)
