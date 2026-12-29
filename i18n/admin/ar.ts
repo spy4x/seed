@@ -1751,7 +1751,7 @@ export default {
   "AdminContactLinks.notFoundHint": "ربما أُزيل.",
   "AdminContactLinks.loadingLink": "جارٍ تحميل الرابط",
   "AdminContactLinks.newLink": "رابط تواصل جديد",
-  "AdminContactLinks.channel": "القناة",
+  "AdminContactLinks.channel": "النوع",
   "AdminContactLinks.opens": "يفتح <href>{href}</href>",
   "AdminContactLinks.suchAs": "مثل <example>{example}</example>",
   "AdminContactLinks.label": "التسمية (اختيارية)",
