@@ -122,7 +122,9 @@ let videos: PostVideoDetail[] = []
 
 const ok = <T,>(data: T) => Promise.resolve({ ok: true, status: 200, data } as AdminApiResult<T>)
 
-const request = ((path: string) => {
+const request = (path: string, demo: boolean) => {
+  if (demo && path === `/api/auth/demo`) return ok({ admin: { email: `demo@example.com` } })
+  if (demo && path === `/api/auth/email`) return ok({ email: `demo@example.com` })
   if (path.endsWith(`/topics`)) return ok({ topics: [] })
   if (path.endsWith(`/newsletter`)) return ok({ enabled: false, lists: [], siteUrl: null })
   if (path.endsWith(`/videos`)) return ok({ videos })
@@ -130,7 +132,7 @@ const request = ((path: string) => {
     return ok({ posts: [], counts: { all: 0, draft: 0, scheduled: 0, published: 0 } })
   }
   return ok({ post })
-}) as AdminFetch
+}
 
 /** A second module, so `g u` has somewhere to go. */
 const users: AdminModule = {
@@ -163,23 +165,24 @@ function Shell({ context }: { context: AdminContext }) {
  * The editor of one post on `initialPath`, wired as the app wires it (`app.tsx`): one leave guard,
  * the context's `navigate` and the shortcuts both through `guardNavigate`.
  */
-async function openEditor(initialPath = `/blog/${ID}`) {
+async function openEditor(initialPath = `/blog/${ID}`, demo = false) {
+  const moduleIds = signal<ReadonlySet<string> | null>(null)
   const memory = memoryLocation({ path: initialPath, record: true })
   const leaveGuard = createLeaveGuard()
   const navigate = guardNavigate(leaveGuard, memory.navigate)
   const requests: string[] = []
   const context: AdminContext = {
-    request: (path, init) => {
+    request: ((path: string) => {
       requests.push(path)
-      return request(path, init)
-    },
+      return request(path, demo)
+    }) as AdminFetch,
     signedOut: () => {},
     toasts: createToastStore(),
     operator: { id: 7 } as User,
     navigate,
     leaveGuard,
     personTabs: [],
-    moduleIds: signal(null),
+    moduleIds,
     format: () => ({}) as Formatters,
   }
   root = document.createElement("div")
@@ -204,7 +207,7 @@ async function openEditor(initialPath = `/blog/${ID}`) {
     focusListFilter: () => {},
   })
   const goToUsers = rows.find((row) => row.keys === `g u`)!
-  return { memory, requests, pressGoToUsers: () => act(() => goToUsers.run!()) }
+  return { memory, requests, moduleIds, pressGoToUsers: () => act(() => goToUsers.run!()) }
 }
 
 function titleField(id = `admin-blog-title-field`): HTMLInputElement {
@@ -303,6 +306,54 @@ it(`puts focus in Title when opening /blog/new after editing an existing post (#
   await act(() => memory.navigate(`/blog/new`))
   expect(document.activeElement?.getAttribute(`data-e2e`)).toBe(`admin-blog-title-field`)
 })
+
+const hasInsertImage = () => document.querySelector(`[data-e2e=admin-blog-insert-image]`) !== null
+
+for (const path of [`/blog/new`, `/blog/${ID}`]) {
+  it(`hides Insert image on ${path} only once Files is known to be off (#3459)`, async () => {
+    const { moduleIds } = await openEditor(path)
+    expect(hasInsertImage()).toBe(true)
+    await act(() => {
+      moduleIds.value = new Set([`blog`])
+    })
+    expect(hasInsertImage()).toBe(false)
+    expect(titleField()).not.toBeNull()
+    await act(() => {
+      moduleIds.value = new Set([`blog`, `files`])
+    })
+    expect(hasInsertImage()).toBe(true)
+  })
+}
+
+it(`keeps Insert image hidden from the demo admin with Files on`, async () => {
+  const { moduleIds } = await openEditor(`/blog/new`, true)
+  await act(() => {
+    moduleIds.value = new Set([`blog`, `files`])
+  })
+  expect(titleField()).not.toBeNull()
+  expect(hasInsertImage()).toBe(false)
+})
+
+for (const kind of [PostVideoKind.VIDEO, PostVideoKind.SHORT]) {
+  const tab = kind === PostVideoKind.VIDEO ? `video` : `short`
+  it(`hides both file actions on ${tab} when Files is off and keeps the title editable`, async () => {
+    const present = kind === PostVideoKind.SHORT
+    videos = [{ ...video, kind, captions: present, thumbnail: present }]
+    const { moduleIds } = await openEditor(`/blog/${ID}/video?kind=${tab}`)
+    const actions = () =>
+      document.querySelectorAll(`#blog-video-captions, #blog-video-thumbnail`).length
+    expect(actions()).toBe(2)
+    await act(() => {
+      moduleIds.value = new Set([`blog`])
+    })
+    expect(actions()).toBe(0)
+    expect(titleField(`admin-blog-video-title-field`).disabled).toBe(false)
+    await act(() => {
+      moduleIds.value = new Set([`blog`, `files`])
+    })
+    expect(actions()).toBe(2)
+  })
+}
 
 it(`opens a post's video page on the tab its address names, and keeps a tab change in the address`, async () => {
   const { memory } = await openEditor(`/blog/${ID}/video?kind=short`)
