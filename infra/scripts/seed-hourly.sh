@@ -8,12 +8,24 @@ dir=$HOME/.local/state/seed-hourly
 merge=$HOME/.local/state/seed-merge
 state=$dir/runs.json
 
+# The release step has no workstation state or API credentials.
+read_run() {
+  if [[ $mode == --release ]]; then
+    curl -fsS --max-time 30 "$1/$2"
+  elif [[ $1 == https://api.github.com ]]; then
+    gh api "$2"
+  else
+    "$api" "$2"
+  fi | jq -cs 'if length==1 then .[0] else null end'
+}
+
 # Read only the two returned IDs. A newer main cannot displace outstanding runs.
+mode=${1:-}
 poll() {
   local wood git jobs
-  wood=$("$api" "repos/15/pipelines/$number" | jq -cs 'if length==1 then .[0] else null end') || return 1
-  git=$(gh api "repos/spy4x/seed/actions/runs/$run" | jq -cs 'if length==1 then .[0] else null end') || return 1
-  jobs=$(gh api "repos/spy4x/seed/actions/runs/$run/jobs" | jq -cs 'if length==1 then .[0] else null end') || return 1
+  wood=$(read_run https://ci.antonshubin.com/api "repos/15/pipelines/$number") || return 1
+  git=$(read_run https://api.github.com "repos/spy4x/seed/actions/runs/$run") || return 1
+  jobs=$(read_run https://api.github.com "repos/spy4x/seed/actions/runs/$run/jobs") || return 1
   printf '%s\n' "$wood" "$git" "$jobs" | jq -ser --arg sha "$sha" --argjson record "$record" '
     def fresh: type=="number" and . >= $record.since and . <= now+60;
     def complete: .status=="completed" and .conclusion=="success";
@@ -48,6 +60,23 @@ poll() {
       else "failed" end
     ) catch "failed"'
 }
+
+if [[ $# == 1 && $mode == --release ]]; then
+  sha=${CI_COMMIT_SHA:?}
+  git fetch --no-tags origin "refs/tags/${CI_COMMIT_TAG:?}"
+  [[ $(git rev-parse 'FETCH_HEAD^{commit}') == "$sha" ]]
+  proof=$(git cat-file tag FETCH_HEAD | sed '1,/^$/d')
+  positive='([1-9][0-9]{0,14})'
+  [[ $proof =~ ^seed-hourly\ $positive\ $positive\ $positive\ $positive$ ]]
+  number=${BASH_REMATCH[1]}
+  run=${BASH_REMATCH[3]}
+  record=$(jq -ne --argjson number "$number" --argjson id "${BASH_REMATCH[2]}" \
+    --argjson run "$run" --argjson since "${BASH_REMATCH[4]}" \
+    'select($since<=now and now-$since<=86400) | {$number,$id,$run,$since}')
+  result=$(poll)
+  [[ $result == pass ]]
+  exit 0
+fi
 
 if (( $# )); then
   if [[ $# == 1 && $1 == --latest ]]; then

@@ -551,6 +551,11 @@ pushed. Setup:
    Use a fine-grained GitHub token for this repository alone with **Contents** read and write.
    This permission also allows changes to repository files. Restrict who can push release tags.
 
+For `spy4x/seed` only, install the hourly scheduler above and follow the
+[annotated tag instructions](releases.md). Allow the guard outbound access to
+Alpine packages, `ci.antonshubin.com` and `api.github.com`. It installs Bash, curl and jq
+and reads the public runs without a token. A missing or incomplete pass stops publication.
+
 Steps: `guard` (the tagged commit must be an ancestor of `main`), then one `build-*` per
 image, each followed by its `publish-*`. `build-api`, `build-spa`, `build-mpa` and `build-admin`
 wait for `publish-base`, and the website's builds for `changelog`. Kaniko builds
