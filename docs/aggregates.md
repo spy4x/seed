@@ -151,7 +151,7 @@ The session gate and the idempotency middleware need nothing from you: a command
 | `apps/api/features/notes/list.ts`       | One page of the list, with its cursor. Both transports call it     |
 | `apps/api/features/notes/errors.ts`     | REST error codes and statuses ([API errors](api-errors.md))        |
 | `apps/api/features/notes/routes.ts`     | The `FeatureRoute`: mount path, optional switch and Hono router    |
-| `apps/api/routes/notes.ts`              | The REST routes under `/api/groups/:groupId/notes`                 |
+| `apps/api/routes/notes.ts`              | The REST reads under `/api/groups/:groupId/notes`                  |
 | `apps/api/services/list-cursors.ts`     | The lists' paging cursors, keyed from the cookie secret; a new list adds its own here |
 | `apps/api/features/notes/switch.ts`     | The notes' operations behind the `NOTES` switch. Optional: only for a feature a product can turn off |
 | `libs/server/notes/setup.ts`            | `readNotesSetup`: reads the `NOTES` switch. Needed only with a switch |
@@ -169,10 +169,8 @@ The notes operations are:
 
 The socket (`/api/ws`) and `POST /api/call/<name>` serve the one list through one dispatcher. The
 call route takes the payload as the JSON body and the key in the `Idempotency-Key` header. So a new
-aggregate writes only a list route (`GET`).
-
-The notes routes for single writes are older; do not
-copy them. Every route under `/api` refuses a request whose page names another user.
+aggregate writes only a list route (`GET`). Every route under `/api` refuses a request whose page
+names another user.
 
 Wire it up:
 
@@ -240,7 +238,7 @@ list) or 3 offline-writable. [Make an aggregate work offline](aggregate-offline.
 | `apps/api/features/notes/transports.test.ts`            | Every scenario through the socket and the call route            |
 | `apps/api/features/notes/operations.test.ts`            | Parsing and dispatch of the operations                          |
 | `apps/api/features/operation-buses.test.ts`             | Each operation reaches its own bus: add the aggregate's function and a row per operation |
-| `apps/api/routes/notes.test.ts`, `routes/call.test.ts`  | Parsing and dispatch of the REST routes                         |
+| `apps/api/routes/notes.test.ts`, `routes/call.test.ts`  | Parsing and dispatch of the REST reads and the call route       |
 | `tests/integration/notes.integration.test.ts`           | Postgres: one sequence step and outbox row per write, conflicts, paging |
 | `e2e/notes.e2e.ts`                                      | Two members: one edits, the other's tab follows without a reload |
 
