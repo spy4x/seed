@@ -197,6 +197,134 @@ it(`says a save that never reached the server was not saved`, async () => {
   expect(state.unsaved()).toBe(true)
 })
 
+const lost = fail(0, `No reply.`)
+const exists = fail(409, `Already exists.`, `ID_ALREADY_EXISTS`)
+const edited = { ...post, bodyMd: `Edited.` }
+
+/** The operator changes the body after the first create got no reply. */
+async function lostCreate(...answers: AdminApiResult<unknown>[]) {
+  const replies = [lost, ...answers]
+  const { state, calls } = build(() => Promise.resolve(replies.shift() ?? lost))
+  state.openNew()
+  state.edit({
+    ...state.editor.value.value,
+    title: post.title,
+    description: post.description,
+    bodyMd: post.bodyMd,
+  })
+  expect(await state.save()).toBe(null)
+  expect(state.editor.value.saveStatus).toBe(`failed`)
+  state.edit({ ...state.editor.value.value, bodyMd: edited.bodyMd })
+  return { state, calls }
+}
+
+it(`saves edits after lost create replies only after verifying the first draft (#2890)`, async () => {
+  const saved = { ...edited, version: 2 }
+  const { state, calls } = await lostCreate(lost, exists, ok({ post }), ok({ post: saved }))
+  expect(await state.save()).toBe(null)
+  const shown: BlogPost[] = []
+  const saving = state.save((value) => shown.push(value))
+  expect(await state.save()).toBe(null)
+  expect(await saving).toEqual(saved)
+  expect(calls).toHaveLength(5)
+  expect(calls[3]).toBe(calls[0])
+  expect(calls[4]).toContain(`POST /api/admin/blog/posts/${ID} `)
+  expect(calls[4]).toContain(`"version":1`)
+  expect(calls[4]).toContain(`"bodyMd":"Edited."`)
+  expect(shown).toEqual([saved])
+  expect(state.editor.value.post).toEqual(saved)
+  expect(state.unsaved()).toBe(false)
+})
+
+it(`creates the edited draft directly when the first save never arrived`, async () => {
+  const { state, calls } = await lostCreate(ok({ post: edited }))
+  expect(await state.save()).toEqual(edited)
+  expect(calls).toHaveLength(2)
+  expect(calls[1]).toContain(`POST /api/admin/blog/posts {"id":"${ID}"`)
+  expect(calls[1]).toContain(`"bodyMd":"Edited."`)
+})
+
+function unexpectedSuccess(): never {
+  throw new Error(`Unexpected success`)
+}
+
+it(`keeps edits and stops when the original create no longer matches`, async () => {
+  const { state, calls } = await lostCreate(exists, exists)
+  expect(await state.save(unexpectedSuccess)).toBe(null)
+  expect(calls).toHaveLength(3)
+  expect(calls[2]).toBe(calls[0])
+  expect(state.editor.value.errors).toEqual({ form: `Already exists.` })
+  expect(state.editor.value.value.bodyMd).toBe(edited.bodyMd)
+  expect(state.unsaved()).toBe(true)
+})
+
+it(`keeps edits in conflict if the post changes after verification`, async () => {
+  const race = fail(409, `Changed.`, `VERSION_CONFLICT`)
+  const { state, calls } = await lostCreate(exists, ok({ post }), race)
+  expect(await state.save(unexpectedSuccess)).toBe(null)
+  expect(state.editor.value.conflict).toBe(true)
+  expect(state.editor.value.value.bodyMd).toBe(edited.bodyMd)
+  expect(state.unsaved()).toBe(true)
+  expect(await state.save()).toBe(null)
+  expect(calls).toHaveLength(4)
+})
+
+it(`does not replay a lost create from another editor`, async () => {
+  const { state, calls } = await lostCreate(exists)
+  state.openNew()
+  state.edit({ ...state.editor.value.value, title: `Other`, description: post.description })
+  expect(await state.save()).toBe(null)
+  expect(calls).toHaveLength(2)
+  expect(state.editor.value.errors).toEqual({ form: `Already exists.` })
+})
+
+it(`does not retry an unchanged draft again when the id is taken`, async () => {
+  const { state, calls } = await lostCreate(exists)
+  state.edit({ ...state.editor.value.value, bodyMd: post.bodyMd })
+  expect(await state.save()).toBe(null)
+  expect(calls).toEqual([calls[0], calls[0]])
+  expect(state.editor.value.errors).toEqual({ form: `Already exists.` })
+})
+
+it(`accepts an unchanged retry without writing a second version`, async () => {
+  const { state, calls } = await lostCreate(ok({ post }))
+  state.edit({ ...state.editor.value.value, bodyMd: post.bodyMd })
+  expect(await state.save()).toEqual(post)
+  expect(calls).toEqual([calls[0], calls[0]])
+})
+
+it(`shows a refused update on its field and keeps the edited draft`, async () => {
+  const taken = fail(409, `Taken.`, `SLUG_TAKEN`)
+  const { state, calls } = await lostCreate(exists, ok({ post }), taken)
+  expect(await state.save(unexpectedSuccess)).toBe(null)
+  expect(calls).toHaveLength(4)
+  expect(state.editor.value.errors).toEqual({ slug: `AdminBlogEditor.slugTaken` })
+  expect(state.editor.value.value.bodyMd).toBe(edited.bodyMd)
+  expect(state.unsaved()).toBe(true)
+})
+
+it(`does not replay a create after leaving the editor during the retry`, async () => {
+  const other = ok({ post: { ...post, id: `other` } })
+  const { state, calls } = await lostCreate(exists, other, ok({ post }))
+  const saving = state.save(unexpectedSuccess)
+  await state.openPost(`other`)
+  expect(await saving).toBe(null)
+  expect(calls).toHaveLength(3)
+  expect(state.editor.value.id).toBe(`other`)
+})
+
+it(`stops before updating if another post opens during verification`, async () => {
+  const other = ok({ post: { ...post, id: `other` } })
+  const { state, calls } = await lostCreate(exists, ok({ post }), other)
+  const saving = state.save()
+  await Promise.resolve()
+  await state.openPost(`other`)
+  expect(await saving).toBe(null)
+  expect(calls).toHaveLength(4)
+  expect(calls[2]).toBe(calls[0])
+  expect(state.editor.value.id).toBe(`other`)
+})
+
 it(`shows a taken slug on the slug field`, async () => {
   const { state } = build((_path, init) =>
     init?.method === `POST`

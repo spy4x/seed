@@ -1056,6 +1056,8 @@ export default {
   "GuestScreens.offText": "ここでは、アカウントなしでアプリを試すことはできません。",
   "GuestScreens.terms":
     "続行すると、<terms>利用規約</terms>と<privacy>プライバシーポリシー</privacy>に同意したことになります。",
+  "GuestScreens.termsForBoth":
+    "アプリを試すかアカウントを作成すると、<terms>利用規約</terms>と<privacy>プライバシーポリシー</privacy>に同意したことになります。",
   "GuestScreens.privacyOnly":
     "データの利用方法については、<privacy>プライバシーポリシー</privacy>をご覧ください。",
   "GuestScreens.tryNow": "今すぐ試す",
@@ -2378,6 +2380,8 @@ export default {
   "AuthScreen.lostDevice": "デバイスをなくしましたか？<link>ログインに戻る</link>",
   "AuthScreen.sending": "送信しています…",
   "AuthScreen.orCreate": "またはアカウントを作成",
+  "AuthScreen.price": "無料プランから始まります。",
+  "AuthScreen.seePricing": "料金を見る",
   "AuthScreen.createAccount": "アカウントを作成",
   "AuthScreen.connectSignIn": "アプリの接続を続けるにはログインしてください。",
   "AuthScreen.connectSignUp": "アプリの接続を続けるにはアカウントを作成してください。",

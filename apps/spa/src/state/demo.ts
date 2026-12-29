@@ -45,10 +45,13 @@ export function guestsOffered(config: Pick<RuntimeConfig, `guest` | `signUp`>): 
 
 /**
  * The public website's origin, such as `https://www.example.com`, from `/config.json`'s `site`
- * (`MPA_DOMAIN`), or `null` without a website. The line under "Try it now" links to its terms and
- * privacy notice.
+ * (`MPA_DOMAIN`), or `null` without a website. Sign-up links to its terms, privacy notice and
+ * pricing page.
  */
 export const siteOrigin = signal<string | null>(null)
+
+/** Whether this server sells plans (`billingOn`), so sign-up says what an account costs. */
+export const billingMode = signal(false)
 
 /**
  * The website's origin from its host and the environment: plain HTTP only in development, as the
