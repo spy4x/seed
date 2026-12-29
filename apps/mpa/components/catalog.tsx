@@ -1,6 +1,6 @@
 import type { JSX } from "preact"
 import type { PublicCatalogResponse } from "@domain/catalog"
-import { formatMoney, type MoneyOptions } from "@spy4x/platform/universal/money-core"
+import type { MoneyOptions } from "@spy4x/platform/universal/money-core"
 import type { ResponsiveImageVariant } from "@spy4x/platform/universal/srcset"
 import { IconCheck } from "@spy4x/preact-icons"
 import { badgeClasses } from "@spy4x/preact-ui/badge"
@@ -8,6 +8,7 @@ import { LookGrid } from "@spy4x/preact-ui/look-grid"
 import { LookTile } from "@spy4x/preact-ui/look-tile"
 import { CATALOG_PATH, catalogText, categoryPath, itemPath, photoVariants } from "../catalog.ts"
 import { listSeparator } from "../languages.ts"
+import { sitePrice } from "../site-price.ts"
 import { useSite } from "../use-site.tsx"
 
 /**
@@ -45,9 +46,7 @@ export function Swatch(
 
 /**
  * A price in the catalog's currency, as the page's language writes it: `$19.99`, `250.000 ₫`.
- * English is British English, like the rest of the site. A right-to-left price (one `Intl` starts
- * with a right-to-left mark, as Arabic's `8,000 US$`) ends with a left-to-right mark, so the
- * browser keeps a closing symbol beside the Latin letters before it instead of drawing `$US`.
+ * English is British English, like the rest of the site.
  */
 export function catalogPrice(
   price: number,
@@ -55,8 +54,7 @@ export function catalogPrice(
   language: string,
   options?: MoneyOptions,
 ): string {
-  const text = formatMoney(price, currency, language === `en` ? `en-GB` : language, options)
-  return text.startsWith(`\u200f`) ? `${text}\u200e` : text
+  return sitePrice(price, currency, language === `en` ? `en-GB` : language, options)
 }
 
 /**

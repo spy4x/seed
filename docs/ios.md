@@ -53,6 +53,7 @@ and:
 - a plan refusal says only what the plan allows: no "Open the Billing tab" button, no "Ask the
   owner to upgrade", and no "Choose a plan" under a plan that allows nothing, neither in a refusal
   nor in the empty notes list;
+- sign-up says nothing about the price of an account;
 - the create page says nothing about a trial, and the invitation form does not ask for a paid plan
   when it offers viewers only;
 - in account deletion, a group held by its plan is named without a link to its Billing tab;

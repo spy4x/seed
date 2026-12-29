@@ -74,6 +74,8 @@ export function createCallRoute(dependencies: CallRouteDependencies): Hono<APICo
       actors.set(c.req.raw, dependencies.identify?.(actor, caller) ?? actor)
     }
     const response = await handle(c.req.raw)
+    const requestId = c.get("requestId")
+    if (requestId) response.headers.set("X-Request-Id", requestId)
     if (retryAfterMs !== undefined) {
       response.headers.set(`Retry-After`, String(Math.ceil(retryAfterMs / 1000)))
     }

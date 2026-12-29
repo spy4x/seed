@@ -169,7 +169,9 @@ with `NEWSLETTER_OFF`, and `GET /api/admin/blog/newsletter` says `enabled: false
 **A post that goes live while the newsletter is off is never emailed** (#414). That happens to a
 post scheduled with a list before the newsletter was turned off, or to a list the app no longer
 has. The job publishes it and settles it as never emailed: it clears `newsletter_list` and sets
-`newsletter_sent_at`, as for a post file that does not ask for the newsletter. Turning the
+`newsletter_sent_at`. It also sets `newsletter_skipped` to true. A file that opts out also has a
+timestamp but leaves the flag false. Older posts keep the default false because the timestamp
+alone cannot tell those cases apart. Turning the
 newsletter on later emails only the posts that go live after that, never one that went live while
 it was off. The editor shows no "Email queued" line for such a post.
 

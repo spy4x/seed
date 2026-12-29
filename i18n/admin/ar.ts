@@ -539,6 +539,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "في نهاية الفترة",
   "AdminBillingCustomer.alreadySet": "مضبوط مسبقًا لينتهي حينها.",
   "AdminBillingCustomer.now": "الآن",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} على الخطة المجانية أصلًا. لا تُسترد الفترة الحالية؛ استردّها منفصلةً إن لزم. ولن يُبلَّغ المالك.",
   "AdminBillingCustomer.nowHelp":
     "تنتقل {group} إلى الخطة المجانية فورًا. لا تُسترد الفترة الحالية؛ استردّها منفصلةً إن لزم. ولن يُبلَّغ المالك.",
   "AdminBillingCustomer.undoTitle": "الإبقاء على اشتراك {group}؟",

@@ -132,8 +132,9 @@ export interface Plan {
   refundDays?: number
   /**
    * A cheaper rate for the first {@link FoundingRate.places} paying groups. Only Pro, a plan a
-   * group pays for, can have one. To stop selling it, lower `places`, to 0 if need be, and keep
-   * the object for as long as anyone pays the rate: without it their price maps to no plan.
+   * group pays for, can have one. To stop selling it, lower `places` to the number
+   * taken plus the number held by open checkouts, never below it. Keep the object for as long as
+   * anyone pays the rate: without it their price maps to no plan.
    */
   founding?: FoundingRate
 }

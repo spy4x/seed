@@ -492,6 +492,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "周期结束时",
   "AdminBillingCustomer.alreadySet": "已设为届时结束。",
   "AdminBillingCustomer.now": "立即",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group}已在使用免费版。当前周期的费用不会退还，如有需要请单独退款。系统不会通知所有者。",
   "AdminBillingCustomer.nowHelp":
     "{group}会立即改为免费版。当前周期的费用不会退还，如有需要请单独退款。系统不会通知所有者。",
   "AdminBillingCustomer.undoTitle": "保留{group}的订阅？",

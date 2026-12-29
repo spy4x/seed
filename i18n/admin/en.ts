@@ -511,6 +511,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "At the end of the period",
   "AdminBillingCustomer.alreadySet": "Already set to end then.",
   "AdminBillingCustomer.now": "Now",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} is already on Free. The current period isn't refunded. Refund it separately if needed. The owner isn't notified.",
   "AdminBillingCustomer.nowHelp":
     "{group} moves to Free right away. The current period isn't refunded; refund it separately if needed. The owner isn't notified.",
   "AdminBillingCustomer.undoTitle": "Keep {group}'s subscription?",

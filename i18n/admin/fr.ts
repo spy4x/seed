@@ -531,6 +531,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "À la fin de la période",
   "AdminBillingCustomer.alreadySet": "La fin est déjà programmée à cette date.",
   "AdminBillingCustomer.now": "Maintenant",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "{group} est déjà au forfait Gratuit. La période en cours n’est pas remboursée. Remboursez-la séparément si besoin. Le propriétaire n’est pas prévenu.",
   "AdminBillingCustomer.nowHelp":
     "{group} passe au forfait Gratuit immédiatement. La période en cours n’est pas remboursée ; remboursez-la séparément si besoin. Le propriétaire n’est pas prévenu.",
   "AdminBillingCustomer.undoTitle": "Conserver l’abonnement de {group} ?",

@@ -21,6 +21,7 @@ import {
   TEST_PRO_PLAN,
   testLimits,
 } from "../../../../libs/domain/billing/test-plans.ts"
+import { noteAttachmentsStore } from "../state/attachments.ts"
 import { groupsStore } from "../state/groups.ts"
 import { leaveGuard } from "../state/leave.ts"
 import { membersStore } from "../state/members.ts"
@@ -252,6 +253,30 @@ describe("leaving an existing note", () => {
     await discard()
     expect(notesStore.editing.value?.title).toBe("Keep this")
   })
+})
+
+it(`offers Billing at the file cap only while the editor owns the group`, async () => {
+  await draw(editor())
+  await act(() => {
+    noteAttachmentsStore.usage.value = {
+      files: 1,
+      maxFiles: 1,
+      bytes: 100,
+      maxBytes: null,
+      maxPerRecord: 10,
+      maxFileBytes: 1024,
+    }
+  })
+  const notice = `[data-entitlement=maxAttachments]`
+  expect(document.querySelector(`${notice} a`)?.getAttribute(`href`)).toContain(HOME)
+  await act(() => {
+    groupsStore.groups.value = groupsStore.groups.value.map((group) => ({
+      ...group,
+      role: GroupRole.EDITOR,
+    }))
+  })
+  expect(document.querySelector(`${notice} a`) === null).toBe(true)
+  expect(document.querySelector(`${notice} [data-e2e=plan-refusal-ask-owner]`) !== null).toBe(true)
 })
 
 describe("the New note page of a group at its note cap", () => {

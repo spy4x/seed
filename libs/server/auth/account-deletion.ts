@@ -7,8 +7,8 @@
  *   `delete_after` {@link ACCOUNT_DELETION_GRACE_DAYS} days ahead, on the database clock. A
  *   soft-deleted person is hidden from every group query and refused by sign-in, except that a
  *   group's members list shows them, and its owner or an admin may remove them.
- * - **What stops it.** A group the person owns that other active people still use, and any group
- *   of theirs whose subscription is not cancelled: deleting it would drop the others' content or
+ * - **What stops it.** A group the person owns that other active people still use, or a personal
+ *   or owned group plan that is not cancelled: deletion would drop the others' content or
  *   leave the provider charging a card nobody can reach. The person hands the group over, removes
  *   the members or cancels the plan first. The same check runs again under row locks inside the
  *   request, and once more before the delete for good.
@@ -75,8 +75,8 @@ export enum HardDeleteOutcome {
 }
 
 /**
- * The groups that stop `userId` from deleting their account, by name. A live group they own counts
- * while another person is a member who is active or waiting to be deleted, since a sign-in may
+ * Lists blocking groups by name, then the person's own plan until cancelled.
+ * A live group counts while another member is active or waiting to be deleted, since a sign-in may
  * still restore that one; any group they own, deleted ones included, counts while
  * its subscription is not cancelled, since the delete for good would remove that group too, even one
  * cancelled at the end of its period: that one names the day it ends. A group with both reasons is
@@ -118,6 +118,11 @@ export async function accountDeletionBlockers(
         ) AS ends_at
       FROM groups
       WHERE groups.owner_user_id = ${userId}
+      UNION ALL
+      SELECT NULL, NULL, false, status <> ${BillingStatus.Canceled},
+        NOT (cancel_at_period_end AND current_period_end IS NOT NULL), current_period_end
+      FROM user_subscriptions
+      WHERE user_id = ${userId}
     )
     SELECT
       id AS "groupId",
@@ -130,7 +135,7 @@ export async function accountDeletionBlockers(
       END AS "endsAt"
     FROM owned
     WHERE shared OR paid
-    ORDER BY name, id
+    ORDER BY name NULLS LAST, id
   `
 }
 

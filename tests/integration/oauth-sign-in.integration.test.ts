@@ -372,7 +372,7 @@ Deno.test("only a provider with credentials is listed and can be started", async
 
 Deno.test("demo visitors get sample groups after provider sign-up", async (t) => {
   await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+    await seedDemo(sql, OPTIONS)
     const app = buildApp(sql, {
       google: { sub: "1001", email: "google-visitor@example.com", verified: true },
       github: { sub: "1002", email: "github-visitor@example.com", verified: true },

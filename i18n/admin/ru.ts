@@ -535,6 +535,8 @@ export default {
   "AdminBillingCustomer.atPeriodEnd": "В конце периода",
   "AdminBillingCustomer.alreadySet": "Уже настроено: подписка закончится в этот день.",
   "AdminBillingCustomer.now": "Сейчас",
+  "AdminBillingCustomer.nowAlreadyFree":
+    "Группа {group} уже на бесплатном тарифе. Деньги за текущий период не вернутся — при необходимости сделайте возврат отдельно. Владельцу ничего не придёт.",
   "AdminBillingCustomer.nowHelp":
     "Группа {group} сразу перейдёт на бесплатный тариф. Деньги за текущий период не вернутся — при необходимости сделайте возврат отдельно. Владельцу ничего не придёт.",
   "AdminBillingCustomer.undoTitle": "Сохранить подписку группы {group}?",
