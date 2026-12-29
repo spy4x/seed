@@ -307,10 +307,10 @@ describe("TryItNow", () => {
         }}
       />,
     )
-    const links = [...find("[data-e2e=try-terms]").querySelectorAll("a")]
+    const links = [...find("[data-e2e=terms-line]").querySelectorAll("a")]
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["terms", "https://www.example.com/terms"],
-      ["privacy notice", "https://www.example.com/privacy"],
+      ["terms, opens in a new tab", "https://www.example.com/terms"],
+      ["privacy notice, opens in a new tab", "https://www.example.com/privacy"],
     ])
 
     await act(() => render(<TryItNow />, root!))
@@ -320,11 +320,11 @@ describe("TryItNow", () => {
 
   it("names and links only the privacy notice when the website has no terms page", async () => {
     await mount(<TryItNow legal={{ terms: null, privacy: "https://www.example.com/privacy" }} />)
-    const line = find("[data-e2e=try-terms]")
+    const line = find("[data-e2e=terms-line]")
     expect(line.textContent).not.toMatch(/terms/i)
     expect(
       [...line.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]),
-    ).toEqual([["privacy notice", "https://www.example.com/privacy"]])
+    ).toEqual([["privacy notice, opens in a new tab", "https://www.example.com/privacy"]])
   })
 })
 

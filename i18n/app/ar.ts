@@ -1351,6 +1351,8 @@ export default {
   "GuestScreens.offText": "تجربة التطبيق دون حساب غير متاحة هنا.",
   "GuestScreens.terms":
     "بالمتابعة، أنت توافق على <terms>الشروط</terms> و<privacy>إشعار الخصوصية</privacy>.",
+  "GuestScreens.termsForBoth":
+    "بتجربة التطبيق أو إنشاء حساب، أنت توافق على <terms>الشروط</terms> و<privacy>إشعار الخصوصية</privacy>.",
   "GuestScreens.privacyOnly": "اقرأ <privacy>إشعار الخصوصية</privacy> لتعرف كيف تُستخدم بياناتك.",
   "GuestScreens.tryNow": "جرّبه الآن",
   "GuestScreens.tryLine": "لا حاجة إلى حساب. أضف طريقة تسجيل دخول لاحقًا لتحتفظ بعملك.",
@@ -2803,6 +2805,8 @@ export default {
   "AuthScreen.lostDevice": "فقدت جهازك؟ <link>العودة إلى تسجيل الدخول</link>",
   "AuthScreen.sending": "جارٍ الإرسال…",
   "AuthScreen.orCreate": "أو أنشئ حسابًا",
+  "AuthScreen.price": "تبدأ على الخطة المجانية.",
+  "AuthScreen.seePricing": "عرض الأسعار",
   "AuthScreen.createAccount": "إنشاء حساب",
   "AuthScreen.connectSignIn": "سجّل الدخول لمتابعة توصيل التطبيق.",
   "AuthScreen.connectSignUp": "أنشئ حسابًا لمتابعة توصيل التطبيق.",

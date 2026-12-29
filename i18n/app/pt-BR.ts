@@ -1206,6 +1206,8 @@ export default {
   "GuestScreens.offText": "Aqui não dá para experimentar o app sem conta.",
   "GuestScreens.terms":
     "Ao continuar, você aceita os <terms>termos de uso</terms> e o <privacy>aviso de privacidade</privacy>.",
+  "GuestScreens.termsForBoth":
+    "Ao experimentar o app ou criar uma conta, você aceita os <terms>termos de uso</terms> e o <privacy>aviso de privacidade</privacy>.",
   "GuestScreens.privacyOnly":
     "Leia o <privacy>aviso de privacidade</privacy> para saber como seus dados são usados.",
   "GuestScreens.tryNow": "Experimentar agora",
@@ -2616,6 +2618,8 @@ export default {
   "AuthScreen.lostDevice": "Perdeu seu dispositivo? <link>Voltar para o login</link>",
   "AuthScreen.sending": "Enviando…",
   "AuthScreen.orCreate": "ou crie uma conta",
+  "AuthScreen.price": "Você começa no plano gratuito.",
+  "AuthScreen.seePricing": "Ver preços",
   "AuthScreen.createAccount": "Criar conta",
   "AuthScreen.connectSignIn": "Entre para continuar conectando o app.",
   "AuthScreen.connectSignUp": "Crie uma conta para continuar conectando o app.",

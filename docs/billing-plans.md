@@ -100,6 +100,9 @@ passing. They do not read `PLANS`:
 Keep the ids `free` and `pro` (`FREE_PLAN_ID` and `PRO_PLAN_ID`): the code names the free plan and
 the development provider maps its prices to `pro`. To rename the paid plan, change its `name`.
 
+Sign-up tells people they start on the free plan. A product that starts them otherwise
+[replaces that sentence](start-a-product.md#seeds-own-pages-and-copy).
+
 A plan can also be sold for one payment, through a product:
 [A plan for one payment](billing.md#a-plan-for-one-payment).
 

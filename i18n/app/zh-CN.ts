@@ -963,6 +963,8 @@ export default {
   "GuestScreens.off": "创建账号即可开始",
   "GuestScreens.offText": "这里不支持免账号试用。",
   "GuestScreens.terms": "继续即表示你同意<terms>服务条款</terms>和<privacy>隐私声明</privacy>。",
+  "GuestScreens.termsForBoth":
+    "试用应用或创建账号，即表示你同意<terms>服务条款</terms>和<privacy>隐私声明</privacy>。",
   "GuestScreens.privacyOnly": "请阅读<privacy>隐私声明</privacy>，了解你的数据会如何使用。",
   "GuestScreens.tryNow": "立即试用",
   "GuestScreens.tryLine": "无需账号。之后添加一种登录方式，即可保留你的内容。",
@@ -2156,6 +2158,8 @@ export default {
   "AuthScreen.lostDevice": "设备丢了？<link>返回登录</link>",
   "AuthScreen.sending": "正在发送…",
   "AuthScreen.orCreate": "或创建账号",
+  "AuthScreen.price": "你将从免费版开始使用。",
+  "AuthScreen.seePricing": "查看价格",
   "AuthScreen.createAccount": "创建账号",
   "AuthScreen.connectSignIn": "登录后即可继续连接应用。",
   "AuthScreen.connectSignUp": "创建账号后即可继续连接应用。",

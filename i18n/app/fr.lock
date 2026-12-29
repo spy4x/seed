@@ -263,6 +263,8 @@ AuthScreen.openProfile	c930598e1dfe77dd
 AuthScreen.orCreate	015a33d5cec38f3b
 AuthScreen.otherWays	479fa1db429a740f
 AuthScreen.passkey	b09700bcd53283b4
+AuthScreen.price	0af69d6f4cdc2f1e
+AuthScreen.seePricing	e64f4839ef20fc55
 AuthScreen.sending	b8ed5279e897be5d
 AuthScreen.signIn	bfd402b2f6f38125
 AuthScreen.signInDescription	a7b099976a02ac29
@@ -974,6 +976,7 @@ GuestScreens.takenEmail	f72024479f7587b1
 GuestScreens.takenProvider	f7b8f469146f0a51
 GuestScreens.takenRest	b79cb662a419ba5d
 GuestScreens.terms	fa9aea9a5166e001
+GuestScreens.termsForBoth	4eacbec3843bc3a0
 GuestScreens.tryAgain	d8b8392e2c542950
 GuestScreens.tryFromSignIn	35e01029df913975
 GuestScreens.tryFromSignInDemo	8ca906a0102a6c3e
