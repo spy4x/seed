@@ -2226,8 +2226,7 @@ export default {
   "AdminGroup.candidate": "{name} ({role})",
   "AdminGroup.cancel": "Отмена",
   "AdminGroupOverview.title": "Виджеты обзора",
-  "AdminGroupOverview.description":
-    "Вызовы API по токену видны только операторам. Участники могут настроить свой обзор.",
+  "AdminGroupOverview.description": "Вызовы API по токену видны только операторам.",
   "AdminGroupOverview.calls": "Вызовы API по токену за день (UTC)",
   "AdminGroupOverview.callsLoading": "Загружаем вызовы API по токену",
   "AdminGroupOverview.callsError":

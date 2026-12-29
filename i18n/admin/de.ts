@@ -2129,8 +2129,7 @@ export default {
   "AdminGroup.candidate": "{name} ({role})",
   "AdminGroup.cancel": "Abbrechen",
   "AdminGroupOverview.title": "Widgets der Übersicht",
-  "AdminGroupOverview.description":
-    "Nur das Betriebsteam sieht API-Aufrufe mit Token. Mitglieder können ihre eigene Übersicht anpassen.",
+  "AdminGroupOverview.description": "Nur das Betriebsteam sieht API-Aufrufe mit Token.",
   "AdminGroupOverview.calls": "Tägliche API-Aufrufe mit Token (UTC)",
   "AdminGroupOverview.callsLoading": "API-Aufrufe mit Token werden geladen",
   "AdminGroupOverview.callsError":

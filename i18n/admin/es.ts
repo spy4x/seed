@@ -2176,8 +2176,7 @@ export default {
   "AdminGroup.candidate": "{name} ({role})",
   "AdminGroup.cancel": "Cancelar",
   "AdminGroupOverview.title": "Widgets del resumen",
-  "AdminGroupOverview.description":
-    "Solo los operadores ven las llamadas a la API con token. Los miembros pueden personalizar su resumen.",
+  "AdminGroupOverview.description": "Solo los operadores ven las llamadas a la API con token.",
   "AdminGroupOverview.calls": "Llamadas diarias a la API con token (UTC)",
   "AdminGroupOverview.callsLoading": "Cargando llamadas a la API con token",
   "AdminGroupOverview.callsError":

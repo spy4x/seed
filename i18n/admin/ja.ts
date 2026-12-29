@@ -1994,8 +1994,7 @@ export default {
   "AdminGroup.candidate": "{name}（{role}）",
   "AdminGroup.cancel": "キャンセル",
   "AdminGroupOverview.title": "概要ウィジェット",
-  "AdminGroupOverview.description":
-    "トークンを使った API 呼び出しは運用担当者だけが確認できます。メンバーは自分の概要ページをカスタマイズできます。",
+  "AdminGroupOverview.description": "トークンを使った API 呼び出しは運用担当者だけが確認できます。",
   "AdminGroupOverview.calls": "トークンを使った日別 API 呼び出し数（UTC）",
   "AdminGroupOverview.callsLoading": "トークンを使った API 呼び出し数を読み込み中",
   "AdminGroupOverview.callsError":

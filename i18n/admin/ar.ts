@@ -2304,8 +2304,7 @@ export default {
   "AdminGroup.candidate": "{name} ({role})",
   "AdminGroup.cancel": "إلغاء",
   "AdminGroupOverview.title": "أدوات النظرة العامة",
-  "AdminGroupOverview.description":
-    "لا يرى طلبات واجهة API باستخدام رمز الوصول إلا المشغّلون. يمكن للأعضاء تخصيص صفحة النظرة العامة الخاصة بهم.",
+  "AdminGroupOverview.description": "لا يرى طلبات واجهة API باستخدام رمز الوصول إلا المشغّلون.",
   "AdminGroupOverview.calls": "طلبات API اليومية باستخدام رمز الوصول (UTC)",
   "AdminGroupOverview.callsLoading": "جارٍ تحميل طلبات API باستخدام رمز الوصول",
   "AdminGroupOverview.callsError":

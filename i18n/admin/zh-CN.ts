@@ -1902,8 +1902,7 @@ export default {
   "AdminGroup.candidate": "{name}（{role}）",
   "AdminGroup.cancel": "取消",
   "AdminGroupOverview.title": "概览小组件",
-  "AdminGroupOverview.description":
-    "只有运营人员可以查看使用令牌的 API 调用次数。成员可以自定义自己的概览页面。",
+  "AdminGroupOverview.description": "只有运营人员可以查看使用令牌的 API 调用次数。",
   "AdminGroupOverview.calls": "每日令牌 API 调用次数（UTC）",
   "AdminGroupOverview.callsLoading": "正在加载令牌 API 调用次数",
   "AdminGroupOverview.callsError": "无法加载令牌 API 调用次数。请检查网络连接后重试。",

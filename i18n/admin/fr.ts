@@ -2201,8 +2201,7 @@ export default {
   "AdminGroup.candidate": "{name} ({role})",
   "AdminGroup.cancel": "Annuler",
   "AdminGroupOverview.title": "Widgets de la vue d’ensemble",
-  "AdminGroupOverview.description":
-    "Seuls les opérateurs voient les appels à l’API par jeton. Les membres peuvent personnaliser leur vue d’ensemble.",
+  "AdminGroupOverview.description": "Seuls les opérateurs voient les appels à l’API par jeton.",
   "AdminGroupOverview.calls": "Appels quotidiens à l’API par jeton (UTC)",
   "AdminGroupOverview.callsLoading": "Chargement des appels à l’API par jeton",
   "AdminGroupOverview.callsError":

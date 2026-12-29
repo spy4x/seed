@@ -2046,8 +2046,7 @@ export default {
   "AdminGroup.candidate": "{name} ({role})",
   "AdminGroup.cancel": "Cancel",
   "AdminGroupOverview.title": "Overview widgets",
-  "AdminGroupOverview.description":
-    "Only operators see token API calls. Members can personalise their own overview.",
+  "AdminGroupOverview.description": "Only operators see token API calls.",
   "AdminGroupOverview.calls": "Daily token API calls (UTC)",
   "AdminGroupOverview.callsLoading": "Loading token API calls",
   "AdminGroupOverview.callsError":
