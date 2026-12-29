@@ -8,7 +8,8 @@ export interface AggregateCache<Item extends { id: string; groupId: string }> {
   read(groupId: string): Promise<Item[]>
   /** Keeps a row a write or a read answered with, in its own group and in no other. */
   put(item: Item): Promise<void>
-  remove(id: string): Promise<void>
+  /** Removes only the queued group's copy. The row may have moved since the edit. */
+  remove(id: string, groupId: string): Promise<void>
   /**
    * Drops every row. The queue is another database and stays. The copy is finished after this: a
    * write that arrives later saves nothing, so an answer still on its way at sign-out cannot put
@@ -37,8 +38,8 @@ export function createMemoryCache<Item extends { id: string; groupId: string }>(
       else items[at] = { ...item }
       return Promise.resolve()
     },
-    remove(id) {
-      items = items.filter((item) => item.id !== id)
+    remove(id, groupId) {
+      items = items.filter((item) => item.id !== id || item.groupId !== groupId)
       return Promise.resolve()
     },
     clear() {

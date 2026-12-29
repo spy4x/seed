@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import { IDBFactory } from "fake-indexeddb"
+import { RealtimeRequestError } from "@spy4x/realtime"
 import { createMemoryOutboxStore } from "@spy4x/realtime/outbox"
 import { createReadCache } from "@spy4x/realtime/read-cache"
 import { createNotesStore, type NoteItem, type NotesDependencies } from "../state/notes.ts"
@@ -223,7 +224,7 @@ describe("the notes and tags a device keeps in IndexedDB", () => {
     expect((await notesOf(7)).map((n) => n.version)).toEqual([2])
   })
 
-  it("removes a note and a tag whatever group holds them", async () => {
+  it("removes only the named note and tag in their group, even on retry", async () => {
     const { copyOf, notesOf, tagsOf } = browser()
     const copy = copyOf(7, [
       changes(0, 1, {
@@ -233,8 +234,11 @@ describe("the notes and tags a device keeps in IndexedDB", () => {
     ])
     await copy.pull("g-2")
 
-    await copy.notes.remove("a")
-    await copy.tags.remove("t")
+    for (const group of ["g-2", "g-2", "absent"]) {
+      await copy.notes.remove("a", group)
+      await copy.tags.remove("t", group)
+    }
+    expect(await copy.cursor("absent")).toBeUndefined()
 
     expect((await notesOf(7, "g-2")).map((n) => n.id)).toEqual(["b"])
     expect((await tagsOf(7, "g-2")).map((t) => t.id)).toEqual(["u"])
@@ -270,6 +274,61 @@ describe("device reads across sync and sign-out", () => {
   afterEach(async () => {
     await stopOffline()
     delete globals.document
+  })
+
+  it("keeps a moved note and tag after discarding old edits and pulling no changes", async () => {
+    const moved = "g-2"
+    const answers = [
+      changes(0, 1, { notes: [note("a")], tags: [tag("t")] }),
+      changes(0, 2, { notes: [note("a", moved)], tags: [tag("t", moved)] }),
+      changes(2, 2),
+    ]
+    let online = false
+    const refuse = (name: string) => {
+      const code = name.startsWith("note.") ? "NOTE_NOT_FOUND" : "TAG_NOT_FOUND"
+      return Promise.reject(new RealtimeRequestError("conflict", "refused", { code }))
+    }
+    const { copy, notes, tags, collections } = startOffline(7, {
+      calls: {
+        command: refuse,
+        query: (name) => name === "group.changes" ? Promise.resolve(answers.shift()) : refuse(name),
+      },
+      canSend: () => online,
+    }, browser().storage)
+    await copy.pull(groupId)
+    await notes.outbox.submit({
+      kind: "update",
+      entityId: "a",
+      version: 1,
+      payload: { groupId, title: "Mine", body: "" },
+    })
+    await tags.outbox.submit({
+      kind: "update",
+      entityId: "t",
+      version: 1,
+      payload: { groupId, name: "Mine", color: "#4b5563" },
+    })
+    await copy.pull(moved)
+    online = true
+    await collections.flush()
+    const [edit] = notes.outbox.entries()
+    const [rename] = tags.outbox.entries()
+    expect(edit.conflict?.reason).toBe("gone")
+    expect(rename.conflict?.reason).toBe("gone")
+    await notes.outbox.useTheirs(edit)
+    await tags.outbox.useTheirs(rename)
+
+    expect(await copy.cursor(groupId)).toBe(1)
+    expect(await copy.cursor(moved)).toBe(2)
+    expect(await copy.notes.read(groupId)).toEqual([])
+    expect(await copy.tags.read(groupId)).toEqual([])
+    expect(await copy.notes.read(moved)).toEqual([note("a", moved)])
+    expect(await copy.tags.read(moved)).toEqual([{ ...tag("t", moved), noteCount: 0 }])
+    await copy.pull(moved)
+    expect(await copy.notes.read(groupId)).toEqual([])
+    expect(await copy.tags.read(groupId)).toEqual([])
+    expect(await copy.notes.read(moved)).toEqual([note("a", moved)])
+    expect(await copy.tags.read(moved)).toEqual([{ ...tag("t", moved), noteCount: 0 }])
   })
 
   describe("pruning after a groups read", () => {
