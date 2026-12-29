@@ -124,8 +124,8 @@ demo on its own host
 - With `GUEST_MODE=false` and no `DEMO_ORIGIN`, `spaLinks` leaves `spa.try` undefined. The
   website offers sign-up instead and omits secondary demo links. The same band above then shows
   only the sign-up button.
-- With `SIGN_UP=invite`, `spaLinks` leaves `spa.signUp` undefined, so the same band offers sign-in in
-  the sign-up's place.
+- With `SIGN_UP=invite`, `spaLinks` leaves `spa.signUp` undefined, so the same band offers
+  sign-in in the sign-up's place.
 
 The band's own lead promises nothing about a demo. Seed's pages pass `CtaBand.seedLead`, which
 promises a guest account with sample data: drop it, or pass your own `lead`.
