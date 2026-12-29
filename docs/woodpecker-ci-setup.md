@@ -374,8 +374,8 @@ end than with all three in one workflow, since `e2e-full` waits for `ci-browser`
 The nightly job skips the images, which the push to `main` built (`image-backup` and `image-db`
 run on pull requests only), and
 `e2e-smoke`, whose specs `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes, more
-than 45 on a busy host) and the full Lighthouse run (about 15), run nightly. A new push cannot cancel a cron run, and keeping these
-steps off the push pipeline saves about 55 minutes for a deploy that waits for `ci.yml`. A red
+than 45 on a busy host) and the full Lighthouse run (about 15), run nightly. A new push cannot
+cancel a cron run, and keeping these steps off the push pipeline saves about 55 minutes for a deploy that waits for `ci.yml`. A red
 nightly run is the sign that a merge broke something pull requests do not test. It blocks nothing.
 
 Woodpecker keeps crons on the server, not in the workflow files, so create it once per repository:

@@ -4,8 +4,8 @@
 # that need a switch skip here and run in e2e-switched.yml.
 #
 # A workflow of its own, so it has the whole of a workflow's 90 minutes: after `browser` and
-# `lighthouse`, which took up to 38 of ci-browser's, it missed its deadline on a busy host. It starts
-# after ci-browser has ended, because Lighthouse measures alone on a host they may share.
+# `lighthouse`, which took up to 38 of ci-browser's, it missed its deadline on a busy host. It
+# starts after ci-browser has ended, because Lighthouse measures alone on a host they may share.
 
 depends_on: [ci-browser]
 

@@ -3,7 +3,8 @@
  * Holds what the nightly run does beside `ci.yml` and `ci-browser.yml`: `e2e-full.yml` runs the
  * whole browser suite after `ci-browser`, `e2e-switched.yml` runs the specs that need a switch, and
  * `nightly-notice.yml` sends one notice when a step failed and none when all passed. The notice's
- * script is taken from the workflow file and run against a server that stands for both Woodpecker and ntfy.
+ * script is taken from the workflow file and run against a server that stands for both Woodpecker
+ * and ntfy.
  */
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
