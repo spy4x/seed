@@ -29,6 +29,10 @@ test("a visitor without JavaScript subscribes, confirms and unsubscribes through
 
   await page.goto("/subscribe")
   await page.locator("[data-e2e=subscribe-email]").fill(email)
+  // At once: the form is too young, so the page says so, keeps the address and offers it again.
+  await page.locator("[data-e2e=subscribe-submit]").click()
+  await expect(page.getByText("This form wasn't ready, so nothing was sent.")).toBeVisible()
+  await expect(page.locator("[data-e2e=subscribe-email]")).toHaveValue(email)
   // The API mails only for a form opened at least two seconds before its post.
   await page.waitForTimeout(2_000)
   await page.locator("[data-e2e=subscribe-submit]").click()
