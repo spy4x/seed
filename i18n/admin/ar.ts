@@ -1146,6 +1146,12 @@ export default {
   "AdminBlogEditor.sharingChecklist": "قائمة المشاركة",
   "AdminBlogEditor.videoLink": "الفيديو والـ Short",
   "AdminBlogEditor.publishedUpdated": "نُشرت {date} · حُدّثت {updated}.",
+  "AdminBlogEditor.noReport": "لا يوجد تقرير إرسال بعد.",
+  "AdminBlogEditor.deliverySoFar": "نتائج الإرسال حتى الآن",
+  "AdminBlogEditor.processingFinished": "اكتملت المعالجة",
+  "AdminBlogEditor.unknownCount": "غير معروف",
+  "AdminBlogEditor.deliveryCounts": "تم الإرسال {sent} · تم التخطي {skipped} · فشل الإرسال {failed}",
+  "AdminBlogEditor.lastAttemptFailed": "حالات الفشل في المحاولة الأخيرة {failures}",
   "AdminBlogEditor.emailQueued": {
     "zero": "أُضيف البريد إلى قائمة الانتظار في {date} لـ {count} مشتركين.",
     "one": "أُضيف البريد إلى قائمة الانتظار في {date} لمشترك واحد.",

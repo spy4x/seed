@@ -973,6 +973,12 @@ export default {
   "AdminBlogEditor.sharingChecklist": "分享清单",
   "AdminBlogEditor.videoLink": "视频和短视频",
   "AdminBlogEditor.publishedUpdated": "发布于{date} · 更新于{updated}。",
+  "AdminBlogEditor.noReport": "暂无发送报告。",
+  "AdminBlogEditor.deliverySoFar": "当前发送情况",
+  "AdminBlogEditor.processingFinished": "处理已完成",
+  "AdminBlogEditor.unknownCount": "未知",
+  "AdminBlogEditor.deliveryCounts": "已发送 {sent} · 已跳过 {skipped} · 失败 {failed}",
+  "AdminBlogEditor.lastAttemptFailed": "上次尝试失败数 {failures}",
   "AdminBlogEditor.emailQueued": {
     "other": "已于{date}将发给 {count} 位订阅者的邮件加入发送队列。",
   },

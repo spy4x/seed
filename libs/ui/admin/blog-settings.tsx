@@ -432,6 +432,9 @@ function PublishingFacts(props: AdminBlogEditorScreenProps): JSX.Element | null 
   // A post settled without a list has a timestamp even though no email was queued.
   const queuedAt = post?.newsletterList != null ? post.newsletterSentAt : null
   if (!post || post.status === `draft` && queuedAt === null) return null
+  const outcome = post.newsletterOutcome
+  const count = (value: number | null) =>
+    value === null ? t.t(`AdminBlogEditor.unknownCount`) : format.number(value)
   return (
     <section
       aria-label={t.t(`AdminBlogEditor.publishing`)}
@@ -468,6 +471,29 @@ function PublishingFacts(props: AdminBlogEditorScreenProps): JSX.Element | null 
             />
           </p>
         )}
+      {queuedAt !== null && (outcome
+        ? (
+          <div>
+            <p>
+              {outcome.completedAt === null
+                ? t.t(`AdminBlogEditor.deliverySoFar`)
+                : t.t(`AdminBlogEditor.processingFinished`)}
+            </p>
+            <p>
+              {t.t(`AdminBlogEditor.deliveryCounts`, {
+                sent: count(outcome.sent),
+                skipped: count(outcome.skipped),
+                failed: count(outcome.failed),
+              })}
+            </p>
+            <p>
+              {t.t(`AdminBlogEditor.lastAttemptFailed`, {
+                failures: count(outcome.lastAttemptFailed),
+              })}
+            </p>
+          </div>
+        )
+        : <p>{t.t(`AdminBlogEditor.noReport`)}</p>)}
       {post.status === `published` && props.sharing && props.sharing.total > 0 && (
         <p class="flex flex-wrap gap-x-2" data-e2e="admin-blog-shared">
           <span>

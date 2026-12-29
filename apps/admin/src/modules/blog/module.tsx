@@ -129,8 +129,12 @@ function BlogEditorView(
       return
     }
     const open = state.editor.value
-    // The create page just saved this post and moved to its address: it is open already.
-    if (id !== undefined && open.id === id && open.post !== null) return
+    // Keep the create redirect and edits intact. Reopening a saved mailing refreshes its report.
+    if (id !== undefined && open.id === id && open.post !== null) {
+      if (!open.post.newsletterSentAt || !open.post.newsletterList || open.saveStatus !== `saved`) {
+        return
+      }
+    }
     if (id === undefined) state.openNew()
     else void state.openPost(id)
   }, [id, context])

@@ -1084,6 +1084,9 @@ describe("the blog editor", () => {
     expect(find("[data-e2e=admin-blog-emailed]").textContent).toBe(
       `Email queued on ${createFormatters().dateTime(queuedAt)} for 312 subscribers.`,
     )
+    expect(find("[data-e2e=admin-blog-publishing]").textContent).toContain(
+      "No delivery report yet.",
+    )
     expect(find<HTMLInputElement>("[data-e2e=admin-blog-slug]").readOnly).toBe(true)
     await mount(
       <AdminBlogEditorScreen

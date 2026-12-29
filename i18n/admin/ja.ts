@@ -1019,6 +1019,12 @@ export default {
   "AdminBlogEditor.sharingChecklist": "共有チェックリスト",
   "AdminBlogEditor.videoLink": "動画とショート",
   "AdminBlogEditor.publishedUpdated": "{date}に公開 · {updated}に更新。",
+  "AdminBlogEditor.noReport": "送信レポートはまだありません。",
+  "AdminBlogEditor.deliverySoFar": "これまでの送信結果",
+  "AdminBlogEditor.processingFinished": "処理完了",
+  "AdminBlogEditor.unknownCount": "不明",
+  "AdminBlogEditor.deliveryCounts": "送信済み {sent} · スキップ {skipped} · 失敗 {failed}",
+  "AdminBlogEditor.lastAttemptFailed": "前回の試行での失敗 {failures}",
   "AdminBlogEditor.emailQueued": {
     "other": "{date}に購読者{count}人宛てのメールを送信キューに追加しました。",
   },

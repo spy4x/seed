@@ -1038,6 +1038,12 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Sharing checklist",
   "AdminBlogEditor.videoLink": "Video and Short",
   "AdminBlogEditor.publishedUpdated": "Published {date} · Updated {updated}.",
+  "AdminBlogEditor.noReport": "No delivery report yet.",
+  "AdminBlogEditor.deliverySoFar": "Delivery so far",
+  "AdminBlogEditor.processingFinished": "Processing finished",
+  "AdminBlogEditor.unknownCount": "unknown",
+  "AdminBlogEditor.deliveryCounts": "Sent {sent} · Skipped {skipped} · Failed {failed}",
+  "AdminBlogEditor.lastAttemptFailed": "Failed on last attempt {failures}",
   "AdminBlogEditor.emailQueued": {
     "one": "Email queued on {date} for {count} subscriber.",
     "other": "Email queued on {date} for {count} subscribers.",
