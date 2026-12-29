@@ -126,7 +126,7 @@ test.describe("plan limits", () => {
       await title.focus()
       await page.keyboard.type("One too many")
       release()
-      // The form says so as it opens, before anything is saved.
+      // The form says so once the plan is read, before anything is saved.
       const early = page.locator("[data-e2e=note-full]")
       await expect(early).toContainText(
         freeNotes > 0 ? `up to ${freeNotes} note` : "Choose a plan to start adding",
@@ -145,6 +145,8 @@ test.describe("plan limits", () => {
       const ringColours: string[] = []
       for (const colorScheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme })
+        // The app repaints when its theme store hears of the change, a moment later.
+        await expect(page.locator(`html.dark`)).toHaveCount(colorScheme === "dark" ? 1 : 0)
         const { shadow, outline, ring, gap } = await focusRingOf(refusal)
         expect.soft(shadow, `${colorScheme} ring`).toContain(
           `${gap} 0px 0px 0px 2px, ${ring} 0px 0px 0px 4px`,
