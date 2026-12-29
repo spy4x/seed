@@ -219,9 +219,8 @@ export class OpenReads {
    * without this: its answers are counted as responses.
    *
    * A socket tells how much of what it was given still waits, so an answer counts until nothing
-   * does. It has no deadline: closing a socket whose client does not read frees nothing, because the
-   * runtime keeps the frame until the connection itself ends. The count says so rather than call the
-   * memory free, so such an answer keeps its place until the client reads it or is gone.
+   * does. It has no deadline: the frame stays in memory until the connection ends, so such an answer
+   * keeps its place until the client reads it or is gone.
    */
   limit(operations: Operations<Actor>): Operations<Actor> {
     return Object.fromEntries(

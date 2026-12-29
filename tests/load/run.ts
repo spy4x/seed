@@ -130,6 +130,8 @@ async function main(args: string[]): Promise<number> {
       `-e`,
       `BASE_URL=http://api:8000`,
       `-e`,
+      `SOCKET_URL=ws://api:8001/api/ws`,
+      `-e`,
       `ORIGIN=http://${env.DOMAIN}`,
       ...groupEnv,
       K6_IMAGE,

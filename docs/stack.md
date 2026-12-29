@@ -10,7 +10,7 @@ what is running and how it is deployed.
 
 | App | Stack | Transport |
 | --- | ----- | --------- |
-| `apps/api` | Deno, Node or Bun (`APP_RUNTIME`, [apps.md](apps.md#runtime)), Hono | REST, `POST /api/call/<name>` for group calls, plus the optional `/api/ws` socket (ADR 003) |
+| `apps/api` | Deno, Node or Bun (`APP_RUNTIME`, [apps.md](apps.md#runtime)), Hono | REST, `POST /api/call/<name>` for group calls, plus the optional `/api/ws` socket on a port of its own, `API_WS_PORT` (ADR 003) |
 | `apps/spa` | Preact, Vite, PWA | Group, note, profile and push calls over `POST /api/call/<name>` or the socket when open; REST for auth, bootstrap and the pull |
 | `apps/mpa` | Preact, `@spy4x/preact-server` built with Vite ([website-server.md](website-server.md)) | The public website; REST to the API for the newsletter, the blog, the catalog and the contact links |
 | `apps/worker` | Deno, Node or Bun (`APP_RUNTIME`) | No inbound transport; drains `outbox_events` |
