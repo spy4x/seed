@@ -264,6 +264,13 @@ draws them on the website: replace both with the product's own clips, or delete 
 The browser specs read `PRODUCT_NAME`, so they pass unchanged after a rename. These unit tests
 check the name: `libs/ui/admin/frame.test.tsx` and `libs/ui/profile/account.test.tsx`.
 
+**MCP server names.** Changing `PRODUCT_NAME` leaves `MCP_SERVER_INFO.name` in
+`apps/api/routes/token-api.ts` at `seed`. Change it to your product's name, for example
+`orchard`. The [operator server](operator-mcp.md) adds `-operator` automatically.
+Use an MCP client to connect locally to [`/api/v1/mcp`](mcp.md) with a personal token and
+to `/api/admin/mcp` with an operator token. Check `result.serverInfo.name` in the `initialize`
+responses. Expect `orchard` for the personal server and `orchard-operator` for the operator.
+
 The pictures carry no mark. Replace each with the product's own, at the same size and name:
 
 | Picture                       | Files                                                          |
