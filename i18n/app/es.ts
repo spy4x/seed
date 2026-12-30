@@ -1070,7 +1070,7 @@ export default {
     "Tu cuenta: tu nombre, tu contraseña, la verificación en dos pasos y los dispositivos, el tema y «Cerrar sesión».",
   "OnboardingCard.goTo": "Ir a {place}",
   "OnboardingCard.goToHighlighted": "Ir al control resaltado",
-  "OnboardingCard.title": "Primeros pasos",
+  "OnboardingCard.title": "Para empezar",
   "OnboardingCard.firstSteps": "Primeros pasos",
   "OnboardingCard.tourOffer": "¿Primera vez aquí? Haz un recorrido rápido.",
   "OnboardingCard.tourStart": "Hacer el recorrido",

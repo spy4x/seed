@@ -2,6 +2,7 @@ import type { JSX } from "preact"
 import { useLayoutEffect, useRef } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
+import { IconChevronDown } from "@spy4x/preact-icons"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { OnboardingChecklist, type OnboardingStep } from "@spy4x/preact-ui/onboarding-checklist"
 import { Tour, type TourStep } from "@spy4x/preact-ui/tour"
@@ -9,7 +10,7 @@ import type { PlanRefusals } from "@domain/billing"
 import type { OnboardingSteps } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "../shell/i18n.ts"
-import { GUEST_PATHS } from "../auth/guest-screens.tsx"
+import { focusPageHeading, GUEST_PATHS } from "../auth/guest-screens.tsx"
 import {
   GROUP_PATHS,
   type Navigate,
@@ -205,6 +206,9 @@ export interface OnboardingCardProps {
  * focus back to "Take the tour", which leaves with the offer, or to the step's target, which a
  * narrow window hides, so focus would be lost there. Go to also ends the tour, but leaves focus
  * where its click on the target put it: taking it away would close the account menu it opened.
+ *
+ * With no step to list the checklist draws nothing, so the tour offer stands in a box of its own,
+ * and where focus would move to the card's heading it moves to the page's.
  */
 export function OnboardingCard(
   {
@@ -226,6 +230,7 @@ export function OnboardingCard(
   }: OnboardingCardProps,
 ): JSX.Element {
   const card = useRef<HTMLDivElement>(null)
+  const row = useRef<HTMLDetailsElement>(null)
   const t = useAppText()
   /** Set when the person ends the tour: the control that had focus is about to leave the page. */
   const ended = useRef(false)
@@ -238,57 +243,72 @@ export function OnboardingCard(
   useLayoutEffect(() => {
     if (!ended.current || tourOpen) return
     ended.current = false
-    card.current?.querySelector<HTMLElement>(`[role="region"] h2`)?.focus()
+    const heading = card.current?.querySelector<HTMLElement>(`[role="region"] h2`)
+    if (heading) heading.focus()
+    else if (card.current) focusPageHeading(card.current.ownerDocument)
   }, [tourOffered, tourOpen])
+
+  // A Dismiss that was not saved brings the card back: the row opens, so the card is seen. A
+  // cleared error never closes it, which would hide the button the person just pressed.
+  useLayoutEffect(() => {
+    if (error !== null && row.current) row.current.open = true
+  }, [error])
 
   const list = onboardingSteps(t, steps, groupId, navigate, guest, notes, refused, demo)
     .filter((step) => !(demo && step.id === "keep"))
-  const checklist = (
-    <OnboardingChecklist
-      title={t.t(`OnboardingCard.title`)}
-      steps={list}
-      onDismiss={onDismiss}
-      // The card never takes the screen's one primary action: on the notes list that is the
-      // page header's "New note".
-      actionVariant="secondary"
-      description={tourOffered
-        ? (
-          <span
-            class="inline-flex flex-wrap items-center gap-2"
-            data-e2e="onboarding-tour-offer"
-          >
-            {t.t(`OnboardingCard.tourOffer`)}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={onTourStart}
-              data-e2e="onboarding-tour-start"
-            >
-              {t.t(`OnboardingCard.tourStart`)}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={end}
-              data-e2e="onboarding-tour-skip"
-            >
-              {t.t(`OnboardingCard.tourSkip`)}
-            </Button>
-          </span>
-        )
-        : undefined}
-    />
-  )
+  const offer = tourOffered
+    ? (
+      <span class="inline-flex flex-wrap items-center gap-2" data-e2e="onboarding-tour-offer">
+        {t.t(`OnboardingCard.tourOffer`)}
+        <Button
+          variant="secondary"
+          size="sm"
+          class="min-h-11 sm:min-h-8"
+          onClick={onTourStart}
+          data-e2e="onboarding-tour-start"
+        >
+          {t.t(`OnboardingCard.tourStart`)}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="min-h-11 sm:min-h-8"
+          onClick={end}
+          data-e2e="onboarding-tour-skip"
+        >
+          {t.t(`OnboardingCard.tourSkip`)}
+        </Button>
+      </span>
+    )
+    : undefined
+  const checklist = list.length > 0
+    ? (
+      <OnboardingChecklist
+        title={t.t(`OnboardingCard.title`)}
+        steps={list}
+        onDismiss={onDismiss}
+        // The card never takes the screen's one primary action: on the notes list that is the
+        // page header's "New note".
+        actionVariant="secondary"
+        description={offer}
+      />
+    )
+    : offer && (
+      <div class="rounded-xl border border-subtle bg-surface px-4 py-3 text-sm">{offer}</div>
+    )
 
   return (
     <div ref={card} data-e2e="onboarding">
       <Stack gap="sm">
         {demo && guest && list.length > 0
           ? (
-            // A Dismiss that was not saved brings the card back: it opens, so the card is seen.
-            <details class="group" open={error !== null || undefined}>
-              <summary class="cursor-pointer rounded-xl border border-subtle bg-surface px-4 py-3 text-sm font-medium group-open:mb-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus">
+            <details ref={row} class="group/steps">
+              <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-subtle bg-surface px-4 py-3 text-sm font-medium group-open/steps:mb-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus [&::-webkit-details-marker]:hidden">
                 {t.t(`OnboardingCard.firstSteps`)}
+                <IconChevronDown
+                  aria-hidden="true"
+                  class="size-4 shrink-0 transition-transform group-open/steps:rotate-180"
+                />
               </summary>
               {checklist}
             </details>

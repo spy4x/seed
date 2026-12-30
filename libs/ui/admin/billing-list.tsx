@@ -162,9 +162,10 @@ export function BillingStatusLine(
 
 /**
  * What the customer pays a month now, and how it is made up: `€36.00` over `4 × €9.00`. During a
- * trial it pays nothing, and the second line says what it would pay. A yearly subscription counts
- * its twelfth, so every row keeps one scale, and `yearly` says what the year bills. `null` for an
- * unknown price. `catalog` is the plan catalog, `PLANS` unless a test passes its own.
+ * trial it pays nothing, and the second line says what it would pay. An active or past-due one that
+ * has not paid says so. A yearly subscription counts its twelfth, so every row keeps one scale, and
+ * `yearly` says what the year bills. `null` for an unknown price. `catalog` is the plan catalog,
+ * `PLANS` unless a test passes its own.
  */
 export function perMonth(
   t: Translator<string>,
@@ -180,6 +181,11 @@ export function perMonth(
     ? t.t(`AdminBilling.billedYearly`, { amount: money(billed) })
     : null
   const seats = seatsOf(customer)
+  const billing = customer.status === BillingStatus.Active ||
+    customer.status === BillingStatus.PastDue
+  if (billing && !customer.hasPaid) {
+    return { amount: money(now), detail: t.t(`AdminBilling.noPaymentYet`), yearly: null }
+  }
   if (now.amount === 0) {
     const trial = customer.status === BillingStatus.Trialing
     return {
@@ -634,7 +640,11 @@ function customerColumns(
             <div class="flex flex-col items-end text-end" data-e2e="admin-billing-row-amount">
               <span class="whitespace-nowrap font-medium tabular-nums">{amount.amount}</span>
               {amount.detail && (
-                <span class="whitespace-nowrap text-xs text-muted tabular-nums">
+                <span
+                  class={`text-xs text-muted tabular-nums ${
+                    // "No payment yet" is long in some languages, so it wraps on a phone.
+                    customer.hasPaid ? `whitespace-nowrap` : `sm:whitespace-nowrap`}`}
+                >
                   {amount.detail}
                 </span>
               )}
