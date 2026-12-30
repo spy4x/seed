@@ -32,7 +32,8 @@ poll() {
     def steps:
       {"ci":["clone","postgres","valkey","install","audit","secrets","check","integration",
              "backup-restore","alert-rules","runtimes"],
-       "ci-browser":["clone","postgres","valkey","valkey-smoke","ready","browser","lighthouse","e2e-full"],
+       "ci-browser":["clone","postgres","valkey","valkey-smoke","ready","browser","lighthouse"],
+       "e2e-full":["clone","postgres","valkey","e2e-full"],
        "e2e-switched":["clone","postgres","valkey","e2e-switched"]};
     def workflow:
       .name as $name | .state=="success" and .pipeline_id==$record.id and

@@ -2,7 +2,7 @@
 # (docs/woodpecker-ci-setup.md, "The notice of a red night"). It holds a secret, so it runs no
 # repository code: there is no checkout, and the script is in this file.
 
-depends_on: [ci, ci-browser, e2e-switched]
+depends_on: [ci, ci-browser, e2e-full, e2e-switched]
 skip_clone: true
 
 when:

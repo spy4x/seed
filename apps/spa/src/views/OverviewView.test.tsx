@@ -11,6 +11,7 @@ import { render } from "preact"
 import { act } from "preact/test-utils"
 import { Route, Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
+import { RealtimeRequestError } from "@spy4x/realtime"
 import { GroupRole } from "@domain/groups"
 import type { Preferences } from "@domain/identity"
 import { configureModules } from "../modules.ts"
@@ -215,6 +216,19 @@ describe("the Undo message of an overview", () => {
 
     await undo()
     expect(cards()).toEqual(["total", "over-time"])
+  })
+
+  it("says a support view is read-only when it refuses a hidden card", async () => {
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+    const error = new RealtimeRequestError("forbidden", "no", undefined, { reason: "VIEW_ONLY" })
+    Object.assign(preferencesState, {
+      save: () => Promise.resolve({ ok: false, reason: "failed", error }),
+    })
+
+    await hide("added", "Notes added")
+
+    // With no language provider the shared message shows as its key.
+    expect(bodies()).toEqual(["Reason.VIEW_ONLY"])
   })
 
   it("keeps a card hidden after the message appeared when Undo is pressed", async () => {

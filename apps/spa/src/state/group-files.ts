@@ -150,12 +150,14 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
         state.value = { step: "checked", summary }
         return
       }
-      const refused = refusal(readApiError(body))
+      const error = readApiError(body)
+      const refused = refusal(error)
       if (refused?.step === "plan") {
         // The plan's refusal names the cap; the page says how many notes the file has too.
         refused.notes = countNotes(file.text)
       }
-      state.value = refused ?? { step: "unchecked" }
+      state.value = refused ??
+        { step: "unchecked", ...(error?.reason === "VIEW_ONLY" && { viewOnly: true }) }
     } catch {
       if (mine === ticket) state.value = { step: "unchecked" }
     }
