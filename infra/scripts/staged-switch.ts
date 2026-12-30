@@ -229,8 +229,9 @@ const fail = (error: unknown): Result => ({
 const done = (output: string): Result => ({ success: true, output, error: `` })
 
 /**
- * Sends public reads to the running candidate. A failure leaves the live release serving as before,
- * unless the routes were already on, which it leaves on. Running it again changes nothing.
+ * Sends public reads to the running candidate. A failure removes the routes this run turned on,
+ * though reads went to them meanwhile; routes that were on before stay. Running it again changes
+ * nothing.
  */
 export async function switchReads(
   options: Pick<StageOptions, `env` | `envFile`>,

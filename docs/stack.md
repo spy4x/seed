@@ -72,8 +72,9 @@ deno task staged finish         # reads go back, the candidate is removed
   whose Docker labels take `server.url`
   ([changelog, #11374](https://github.com/traefik/traefik/pull/11374)). `CATALOG=true` is refused:
   the candidate's API serves no catalog, so its pages would answer 404.
-- `switch` checks that the proxy shows the candidate, and otherwise leaves the live release as it
-  was. `finish` first checks that the website, the SPA and `/api/health` of the live release answer
+- `switch` checks that the proxy shows the candidate, and otherwise removes the routes again. The
+  routes are already on during that check, so public reads fail for about a minute when the
+  candidate does not answer. `finish` first checks that the website, the SPA and `/api/health` of the live release answer
   through the proxy, and otherwise changes nothing.
 
 **Recovery.**
