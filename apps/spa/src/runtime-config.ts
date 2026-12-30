@@ -38,6 +38,8 @@ const RuntimeConfigSchema = type({
   // The API accepts `invite` only in lower case and refuses to start on anything but it and `open`.
   "signUp?": type("unknown").pipe((value): SignUpMode => value === `invite` ? `invite` : `open`),
   "site?": "string",
+  // The website's page on how data is protected (`SECURITY_PAGE`); `AuthView` checks the path.
+  "securityPage?": "string",
   "offlineWindow?": offlineWindow(),
   // Cloudflare Turnstile's public site key (docs/bot-check.md); unset or blank is off.
   "turnstileSiteKey?": "string",

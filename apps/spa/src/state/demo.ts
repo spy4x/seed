@@ -50,6 +50,12 @@ export function guestsOffered(config: Pick<RuntimeConfig, `guest` | `signUp`>): 
  */
 export const siteOrigin = signal<string | null>(null)
 
+/**
+ * `/config.json`'s `securityPage` (`SECURITY_PAGE`) as it was written: the website's page on how
+ * data is protected, or `null` without one. Sign-up links to it when `securityPagePath` takes it.
+ */
+export const securityPage = signal<string | null>(null)
+
 /** Whether this server sells plans (`billingOn`), so sign-up says what an account costs. */
 export const billingMode = signal(false)
 

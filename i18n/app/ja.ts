@@ -2427,6 +2427,7 @@ export default {
   "AuthScreen.orCreate": "またはアカウントを作成",
   "AuthScreen.price": "無料プランから始まります。",
   "AuthScreen.seePricing": "料金を見る",
+  "AuthScreen.dataProtection": "データの保護について",
   "AuthScreen.createAccount": "アカウントを作成",
   "AuthScreen.connectSignIn": "アプリの接続を続けるにはログインしてください。",
   "AuthScreen.connectSignUp": "アプリの接続を続けるにはアカウントを作成してください。",

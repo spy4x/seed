@@ -2866,6 +2866,7 @@ export default {
   "AuthScreen.orCreate": "أو أنشئ حسابًا",
   "AuthScreen.price": "تبدأ على الخطة المجانية.",
   "AuthScreen.seePricing": "عرض الأسعار",
+  "AuthScreen.dataProtection": "كيف نحمي بياناتك",
   "AuthScreen.createAccount": "إنشاء حساب",
   "AuthScreen.connectSignIn": "سجّل الدخول لمتابعة توصيل التطبيق.",
   "AuthScreen.connectSignUp": "أنشئ حسابًا لمتابعة توصيل التطبيق.",

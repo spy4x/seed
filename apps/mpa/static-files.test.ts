@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import { App, asset, setStaticFiles } from "@spy4x/preact-server"
 import {
   indexNowKeyMiddleware,
+  securityTxtMiddleware,
   staticFilesMiddleware,
   UNVERSIONED_FILE_CACHE,
 } from "./middleware.ts"
@@ -83,6 +84,77 @@ describe("indexNowKeyMiddleware", () => {
     ) {
       const response = await app(new Request(`${origin}${path}`), info)
       expect(response.status, path).toBe(404)
+      await response.body?.cancel()
+    }
+  })
+})
+
+describe(`securityTxtMiddleware`, () => {
+  const PATH = `/.well-known/security.txt`
+  const NOW = Date.parse(`2026-03-01T10:00:00.000Z`)
+  const CONTACT = `mailto:security@example.com`
+
+  function securityApp(
+    config: { securityContact?: string; securityPage?: string },
+    now: () => number = () => NOW,
+  ) {
+    const handler = new App<State>()
+      .use(securityTxtMiddleware({ webAppOrigin: origin, ...config }, now))
+      .all(`/*`, () => new Response(`not found`, { status: 404 }))
+      .handler()
+    return (path = PATH, method = `GET`) =>
+      handler(new Request(`${origin}${path}`, { method }), info)
+  }
+
+  it(`serves the contact, the expiry 180 days on and the main language as plain text`, async () => {
+    const response = await securityApp({ securityContact: CONTACT })()
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get(`content-type`)).toBe(`text/plain; charset=utf-8`)
+    expect(await response.text()).toBe(
+      `Contact: ${CONTACT}\nExpires: 2026-08-28T10:00:00.000Z\nPreferred-Languages: en\n`,
+    )
+  })
+
+  it(`puts Expires ahead of the clock at each request`, async () => {
+    let now = NOW
+    const get = securityApp({ securityContact: CONTACT }, () => now)
+    const expiry = async () => Date.parse(/^Expires: (.+)$/m.exec(await (await get()).text())![1])
+
+    expect(await expiry()).toBeGreaterThan(now)
+    now += 86_400_000
+    expect(await expiry()).toBe(NOW + 181 * 86_400_000)
+  })
+
+  it(`names the data protection page as the policy only when there is one`, async () => {
+    const withPage = await securityApp({ securityContact: CONTACT, securityPage: `/security` })()
+    const without = await securityApp({ securityContact: CONTACT })()
+
+    expect(await withPage.text()).toContain(`\nPolicy: ${origin}/security\n`)
+    expect(await without.text()).not.toContain(`Policy`)
+  })
+
+  it(`answers HEAD with the headers and no body`, async () => {
+    const response = await securityApp({ securityContact: CONTACT })(PATH, `HEAD`)
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get(`content-type`)).toBe(`text/plain; charset=utf-8`)
+    expect(response.body).toBeNull()
+  })
+
+  it(`is a 404 without a contact, and passes on every other method and address`, async () => {
+    const served = securityApp({ securityContact: CONTACT })
+    for (
+      const response of [
+        await securityApp({})(),
+        await securityApp({ securityPage: `/security` })(),
+        await served(PATH, `POST`),
+        await served(`/security.txt`),
+        await served(`${PATH}/x`),
+        await served(`/de${PATH}`),
+      ]
+    ) {
+      expect(response.status).toBe(404)
       await response.body?.cancel()
     }
   })

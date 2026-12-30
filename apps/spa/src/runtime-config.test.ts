@@ -160,6 +160,11 @@ describe("the SPA's runtime configuration", () => {
     expect(await loadRuntimeConfig(serving(`{}`).fetcher)).toEqual({})
   })
 
+  it(`keeps the data protection page as written`, async () => {
+    expect(await loadRuntimeConfig(serving(`{"securityPage":"/security"}`).fetcher))
+      .toEqual({ securityPage: `/security` })
+  })
+
   it("reads the module switches, written as booleans or as the container's text", async () => {
     const asBooleans = await loadRuntimeConfig(serving(`{"realtime":false,"offline":true}`).fetcher)
     const asText = await loadRuntimeConfig(serving(`{"realtime":"false","offline":"true"}`).fetcher)

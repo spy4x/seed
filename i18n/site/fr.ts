@@ -1,7 +1,7 @@
 import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
-  "TryEntry.label": "Essayer la démo en ligne",
+  "TryEntry.label": "Voir la démo",
   "SiteNav.features": "Fonctionnalités",
   "SiteNav.docs": "Docs",
   "SiteNav.blog": "Blog",
@@ -11,7 +11,7 @@ export default {
   "SiteNav.hireHint": "(ouvre antonshubin.com)",
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Aller au contenu",
-  "SiteFrame.tryDemo": "Essayer la démo",
+  "SiteFrame.tryDemo": "Voir la démo",
   "SiteFrame.tryDemoShort": "Voir la démo",
   "SiteFooter.pitch": "Les fondations de votre SaaS, open source sous licence MIT.",
   "SiteFooter.builtBy": "Développé en public par <author>{name}</author>. Licence MIT.",
@@ -187,7 +187,7 @@ export default {
   "Testimonials.pictureAlt": "Photo de profil de la personne citée",
   "HomeFaq.tryQuestion": "Puis-je l’essayer sans compte ?",
   "HomeFaq.tryAnswer":
-    "Oui. « Essayer la démo en ligne » ouvre l’application dans un compte invité avec des données d’exemple, sans adresse e-mail ni mot de passe. Vous pouvez ajouter une méthode de connexion, mais la démo est quand même effacée chaque jour. Seed lui-même ne demande aucun compte : clonez-le depuis GitHub.",
+    "Oui. « Voir la démo » ouvre l’application dans un compte invité avec des données d’exemple, sans adresse e-mail ni mot de passe. Vous pouvez ajouter une méthode de connexion, mais la démo est quand même effacée chaque jour. Seed lui-même ne demande aucun compte : clonez-le depuis GitHub.",
   "HomeFaq.fastQuestion": "Pourquoi une application Seed paraît-elle si rapide ?",
   "HomeFaq.fastAnswer":
     "Une fois ouverte, elle n’attend pas le serveur pour vous montrer ce que vous avez déjà vu. L’application garde une copie de chaque liste sur l’appareil, affiche un écran à partir d’elle tout de suite, puis la remplace par la réponse du serveur dès qu’elle arrive. La recherche et les filtres de la liste des notes tournent sur l’appareil. À l’ouverture, l’application vérifie d’abord votre session auprès du serveur, la première visite télécharge les données, et l’enregistrement d’une modification attend le serveur.",
