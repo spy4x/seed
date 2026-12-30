@@ -288,6 +288,7 @@ export default {
   "AdminBilling.planKeptUntil": "Plan kept until {date}",
   "AdminBilling.onFreeSince": "On Free since {date}",
   "AdminBilling.wouldBe": "would be {amount}",
+  "AdminBilling.noPaymentYet": "No payment yet",
   "AdminBilling.seatPrice": "{seats} × {price}",
   "AdminBilling.billedYearly": "{amount} billed yearly",
   "AdminBilling.title": "Billing",
@@ -315,7 +316,7 @@ export default {
   "AdminBilling.keyNumbers": "Key numbers",
   "AdminBilling.mrr": "Monthly recurring revenue",
   "AdminBilling.mrrHint":
-    "Active and past-due subscriptions at list price. A yearly one counts as its price divided by 12. Trials count as 0.",
+    "Active and past-due subscriptions that have paid, at list price. A yearly one counts as its price divided by 12. Trials count as 0.",
   "AdminBilling.payingGroups": "Paying groups",
   "AdminBilling.pastDueCount": "{count} past due",
   "AdminBilling.inTrial": "In trial",
@@ -451,6 +452,7 @@ export default {
   "AdminBillingCustomer.unknownPrice":
     "Unknown price: Stripe charges a price that matches no plan here",
   "AdminBillingCustomer.duringTrial": "{amount} during the trial, {detail}",
+  "AdminBillingCustomer.noPaymentYet": "{amount}, no payment yet",
   "AdminBillingCustomer.seatsTotal": "{detail} = {amount}",
   "AdminBillingCustomer.loadingLastPayment": "Loading the last payment",
   "AdminBillingCustomer.noneYet": "None yet",

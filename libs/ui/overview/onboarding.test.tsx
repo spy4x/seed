@@ -604,6 +604,45 @@ describe("first steps under a plan that refuses actions", () => {
   })
 })
 
+describe("a demo guest's folded first-steps row", () => {
+  const row = () => document.querySelector("details")!
+  const guest = { demo: true, guest: true }
+
+  it("opens when a Dismiss was not saved, and stays open once the error clears", async () => {
+    const { update } = await mount(guest)
+    expect(row().open).toBe(false)
+
+    await update({ error: "Try again later" })
+    expect(row().open).toBe(true)
+
+    await update({ error: null })
+    expect(row().open).toBe(true)
+  })
+
+  it("is open from the first render when the card comes back with an error", async () => {
+    await mount({ ...guest, error: "Try again later" })
+
+    expect(row().open).toBe(true)
+  })
+
+  it("stays closed after the person closes it, while no new error arrives", async () => {
+    const { update } = await mount({ ...guest, error: "Try again later" })
+    row().open = false
+
+    await update({ tourIndex: 1 })
+
+    expect(row().open).toBe(false)
+  })
+
+  it("shows a decorative chevron in its summary that turns when the row opens", async () => {
+    await mount(guest)
+
+    const chevron = row().querySelector("summary svg")
+    expect(chevron?.getAttribute("aria-hidden")).toBe("true")
+    expect(chevron?.getAttribute("class")).toContain("group-open/steps:rotate-180")
+  })
+})
+
 describe("first-steps card in another language", () => {
   it("shows no English outside the catalogs: an en-XA render of the card and the tour is all pseudo-language", async () => {
     await mount({ tourOpen: true, error: ONBOARDING_FAILURE }, PSEUDO)

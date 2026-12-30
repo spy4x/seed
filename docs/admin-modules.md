@@ -50,8 +50,8 @@ Open **Approved** to review testimonials or withdraw approval. The demo only all
 
 `GET /api/testimonials` returns up to three of the newest approved quotes without sign-in.
 It excludes seeded feedback. Each item has only `message`, `quoteName` and `quotePictureId`.
-The name and picture ID can be null. Withdrawing approval or deleting a quote removes it
-from the next response.
+The name and picture ID can be null. Withdrawing approval, deleting a quote or deleting the
+sender's account removes it from the next response. Restoring the account brings the quote back.
 `GET /api/testimonials/pictures/:pictureId` answers the bytes of a picture, without sign-in, only
 while a quote in that list shows it, and 404 for anything else. Neither answer is cached.
 
