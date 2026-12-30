@@ -93,6 +93,7 @@ describe("CtaBand asking a visitor to sign in", () => {
       />,
     )
     expect(linksOf(beside)[1]).toEqual({ ...signIn, primary: false })
+    expect(beside).not.toContain("You need an invitation to create an account.")
   })
 
   it("draws no second button without an account or a sign-in address", () => {

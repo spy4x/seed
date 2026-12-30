@@ -129,6 +129,8 @@ export default {
     "{site}の変更を知りたい場合は、GitHubでリリースをウォッチしてください。今できることを見ることもできます。",
   "NewsletterOff.releases": "GitHubのリリース",
   "CtaBand.title": "1分で動くところを見てみましょう",
+  "CtaBand.signInTitle": "すでにアカウントをお持ちですか？",
+  "CtaBand.invitation": "アカウントの作成には招待が必要です。",
   "CtaBand.lead": "実際に触って、自分に合うか確かめてみてください。",
   "CtaBand.seedLead":
     "デモは、初日から手に入るアプリそのものです。登録なしで開けて、ゲストアカウントには最初からサンプルデータが入っています。",

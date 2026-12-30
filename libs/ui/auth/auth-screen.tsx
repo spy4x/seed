@@ -526,13 +526,13 @@ export function AuthScreen(
         </>
       )}
       {/* One box, so the price sits close to the email it stands above. */}
-      <div class="flex flex-col gap-1">
+      <div class={`flex flex-col ${error ? `gap-2` : `gap-1`}`}>
         {screen === "sign-up" && price && !demo && !invited && (
-          <p class="text-pretty text-sm text-muted" data-e2e="price-line">
+          <p class="text-sm text-muted" data-e2e="price-line">
             {t.t(`AuthScreen.price`)}
             {price.href && (
               <>
-                {" "}
+                {t.language === `ja` ? `` : ` `}
                 <NewTabLink href={price.href} class="pc-link inline-block">
                   {t.t(`AuthScreen.seePricing`)}
                 </NewTabLink>
