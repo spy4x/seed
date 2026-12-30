@@ -228,7 +228,7 @@ export function FeatureDemoPlans(
   return (
     <div
       id="demo-plans"
-      class="flex scroll-mt-16 flex-col gap-6 border-t border-subtle pt-8"
+      class="flex flex-col gap-6 border-t border-subtle pt-8"
       data-e2e="demo-plans"
     >
       <div class="flex flex-col gap-2">

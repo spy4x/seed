@@ -61,8 +61,9 @@ kind are `libs/ui/imports/import-kinds.ts`, and the state is `apps/spa/src/state
 
 The admin app's Imports module (`/imports`) lists every group's imports by status: the group, the
 kind, the uploader's id, the counts, how long the read and the save took, and why one failed or
-which plan limit refused its save. It never shows the file, its name, its cells, or the options and
-choices a person gave.
+which plan limit refused its save. A file waiting after a plan refusal appears under "Not imported
+yet" until the person tries again. It still has status `READY`, but the Ready count excludes it.
+The list never shows the file, its name, its cells, or the options and choices a person gave.
 
 ## The steps
 
@@ -185,6 +186,11 @@ billing off nothing is checked and no notice shows.
 picker. The page asks the group's billing, which counts notes and members; a limit it has no count
 for is noticed there only when the plan's cap is 0. The upload's 402 brings the same notice in every
 other case. The notice leaves by itself once the plan or the count changes.
+
+An owner who opens Billing here and buys a plan gets a link back to this picker with its linked
+options once payment confirms. The return lasts for that visit in the same tab and requires the
+same group to be selected. If the browser blocks session storage, the owner can still pay and
+reopen the picker from the usual menu.
 
 **At the save.** When `commit` throws a `PlanError`, the job rolls the rows back, stores the refusal
 in `imports.refusal` and returns the import to `READY`. Everything the person did stays on the

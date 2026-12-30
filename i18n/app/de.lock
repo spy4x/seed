@@ -413,6 +413,11 @@ DigestUnsubscribe.submit	1160ac5dc178be43
 DigestUnsubscribe.title	eae6e735a6783fd1
 DigestUnsubscribe.unavailable	bba79febc0030093
 DigestUnsubscribe.unsubscribing	bbe8574175aba84f
+EditorSave.failed	d3b788f828c40402
+EditorSave.local	ade5400f2170d79f
+EditorSave.note	52bde285af7e9c76
+EditorSave.review	f90382070058e444
+EditorSave.tag	3a407d676ca03ca2
 EmailScreen.addTitle	ca8aa4030a3408ff
 EmailScreen.banner	395bae84621159d7
 EmailScreen.cancel	19766ed6ccb2f4a3
@@ -678,10 +683,10 @@ GroupEditor.emojiHint	755e3a9428bb3f95
 GroupEditor.emojiInvalid	54168f8f0efb6630
 GroupEditor.export	b72e86288cdf889e
 GroupEditor.exportFailed	a0256962b70f5aaf
-GroupEditor.exportHint	5c423cdb45bfe4c8
+GroupEditor.exportHint	d82ef2a891d18f18
 GroupEditor.exportRetry	d8b8392e2c542950
 GroupEditor.exportSpreadsheets	c37c0a7278793538
-GroupEditor.exportSpreadsheetsHint	9ccfa875909169d3
+GroupEditor.exportSpreadsheetsHint	c740b2a69b3bf528
 GroupEditor.exporting	5d1fa38bcf0d88ca
 GroupEditor.invite	1fd9ae1607aa3d80
 GroupEditor.leave	3475393dbebd81d9
@@ -726,12 +731,14 @@ GroupEditor.trial	efca8554e96db6e3
 GroupEditor.trialUsed	6fc0b0c35a675331
 GroupImport.back	033bcce2e9e63734
 GroupImport.browse	3e10c3cd6e0d1448
+GroupImport.checkGroups	d9449414c1077d35
 GroupImport.checking	9fd57213b23b8c9a
 GroupImport.chooseAnother	26eac8f8c95b6a86
 GroupImport.contains	d2e66dfa48c50aeb
 GroupImport.failed	b4d57654d96b5f7e
 GroupImport.file	d9d979c63132b44e
 GroupImport.fileHint	832f14b3d3a25c3a
+GroupImport.fileHintAnySize	76851e09bc6b7581
 GroupImport.imported	a82ec193d2251a20
 GroupImport.importedBody	0849f72e2f1bd747
 GroupImport.importing	c01c4324f1fa14fc
@@ -747,6 +754,7 @@ GroupImport.offlineTitle	050be7950a638d06
 GroupImport.plan	5a19de113f520955
 GroupImport.planFiles	06452b249eda9944
 GroupImport.planMembers	3f2571bc81c117aa
+GroupImport.planNotes	566b149375767ded
 GroupImport.planStorage	1cd62d9c168d6d10
 GroupImport.planTitle	3190cf89a969135a
 GroupImport.refused	9a463f9fdafe1faf
@@ -757,8 +765,10 @@ GroupImport.submit	501b4e188eea4834
 GroupImport.tags	8e6c534bd60862b0
 GroupImport.title	45a975796dd81277
 GroupImport.tooLarge	acdcb46e3120582e
+GroupImport.uncertain	dcc635f83e21dfd0
 GroupImport.unchecked	e8668d07ac7dcb1c
 GroupImport.uncheckedHint	d6d1d9b8e73ab448
+GroupImport.uploading	4d96ce0c4cb37159
 GroupInvitations.accept	7e17aadc3039da77
 GroupInvitations.acceptNamed	f505e75c62e3ca9b
 GroupInvitations.acceptShort	89713b9c9c1b8f65
@@ -1461,6 +1471,7 @@ OverviewView.undo	a8283ade31856f71
 OverviewView.widget	7dd7a28c2ff9e308
 OwnedPlan.cancel	a80e7489353785e3
 OwnedPlan.ending	44f96d521104a204
+OwnedPlan.pastDue	b135dd374c951760
 OwnedPlan.text	78d92e6cfc571fa5
 PasswordResetScreen.choose	842138f57a9461c1
 PasswordResetScreen.chooseTitle	833b8512168fcc88
@@ -1661,6 +1672,7 @@ ProfileSecurity.noPassword	6bbef8024ab08f3f
 ProfileSecurity.off	ca7981b46ecf2c17
 ProfileSecurity.on	130011756125313c
 ProfileSecurity.onText	715d73b4dc576ce6
+ProfileSecurity.passkeyRetry	8b4d9ea6917f47c6
 ProfileSecurity.passwordAsked	52b1144ad3d58f82
 ProfileSecurity.preparing	5d1fa38bcf0d88ca
 ProfileSecurity.qr	def58af9fd6b3bf5
@@ -1678,6 +1690,7 @@ ProfileSecurity.turnOffCode	b28b37a918d32af0
 ProfileSecurity.turnOffHidden	53bdba9fe9dd2f92
 ProfileSecurity.turnOffPassword	1c192074fdb80650
 ProfileSecurity.turnOffTitle	80576371c47cd110
+ProfileSecurity.turnOffWarning	2907f2dd094f74f7
 ProfileSecurity.turnOn	5a1f096a0d8d7674
 ProfileSecurity.turnOnHidden	58f719584fe3af25
 ProfileSecurity.turnOnPassword	a7e4bf151d215945
@@ -1688,6 +1701,7 @@ ProfileSecurity.turningOn	63fd4df43f4f97e6
 ProfileSecurity.twoFactor	378404cde636c901
 ProfileSecurity.twoFactorText	e7859f8ada26de55
 ProfileSecurity.updating	dfe40efe921fe88e
+ProfileSecurity.usePasskey	ed4b1a2fd54997e6
 ProfileTelegram.chat	460b3a7da007b7af
 ProfileTelegram.codeFailed	49e5bcedfb9317d8
 ProfileTelegram.copied	ed112278453ffe77

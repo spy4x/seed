@@ -12,6 +12,9 @@
 import { expect } from "@std/expect"
 import { parse } from "@std/yaml"
 import { createApiApp } from "../apps/api/app.ts"
+import { createBillingWebhookRoute } from "../apps/api/routes/billing-webhook.ts"
+import { createFakeBilling, FAKE_PRO_PRICE_ID } from "@server/billing/setup.ts"
+import { purchaseEvent, stripeSignature, subscriptionEvent } from "../e2e/fixtures/billing.ts"
 import { log } from "../apps/api/services/log.ts"
 import { drainMicrotasks, FakeSocket } from "@spy4x/realtime/testing"
 import { GroupError } from "@domain/groups"
@@ -105,6 +108,48 @@ Deno.test("Vector identifies billing failures in the API log even with a query s
   expect(entries.map(({ msg }) => msg.match(new RegExp(pattern!))?.groups.code))
     .toEqual([undefined, undefined, undefined, "500", "400"])
   expect(vector.sinks.metrics.inputs).toContain("billing_metrics")
+})
+
+Deno.test("Vector exports the payment outcomes logged by the billing webhook", async () => {
+  const vector = parse(await Deno.readTextFile(new URL("vector.yml", CONFIGS))) as VectorConfig
+  const fixtures = parse(await Deno.readTextFile(new URL("vector.test.yml", CONFIGS))) as {
+    tests: { inputs: { insert_at: string; log_fields: { message: string } }[] }[]
+  }
+  const payments = fixtures.tests.find((test) => test.inputs[0].insert_at === `billing_payments`)!
+  const provider = createFakeBilling(FAKE_PRO_PRICE_ID)
+  const outcomes = [`unknown_price`, `refused`, `bought_twice`] as const
+  for (const [i, outcome] of outcomes.entries()) {
+    const app = await createApiApp({ write: log, isProxyPeer: () => Promise.resolve(false) })
+    app.route(
+      "/webhooks/billing",
+      createBillingWebhookRoute({
+        provider,
+        applyEvent: () => Promise.resolve(outcome),
+        log,
+      }),
+    )
+    const body = outcome === `bought_twice`
+      ? purchaseEvent({ reference: "group-1", checkoutId: "example" })
+      : subscriptionEvent({ reference: "group-1", subscriptionId: "example", priceId: "example" })
+    const lines: string[] = []
+    const printed = [console.log, console.error]
+    console.log = console.error = (line: string) => void lines.push(line)
+    try {
+      const response = await app.request("/api/webhooks/billing", {
+        method: "POST",
+        body,
+        headers: { "stripe-signature": await stripeSignature(body) },
+      })
+      expect(response.status).toBe(200)
+    } finally {
+      ;[console.log, console.error] = printed
+    }
+    const expected = JSON.parse(payments.inputs[i].log_fields.message)
+    expected.data.eventId = JSON.parse(body).id
+    const entries = lines.map((line) => JSON.parse(line))
+    expect(entries).toContainEqual(expect.objectContaining(expected))
+  }
+  expect(vector.sinks.metrics.inputs).toContain(`billing_payment_metrics`)
 })
 
 Deno.test("only an unexpected socket failure writes a line Vector counts for ApiErrors", async () => {

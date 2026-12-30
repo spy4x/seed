@@ -556,6 +556,8 @@ export default {
   "AdminBillingCustomer.noteLabel": "ملاحظة لسجل التدقيق (اختيارية)",
   "AdminBillingCustomer.noteHint": "لماذا فعلت ذلك. يراها المشغّلون الآخرون في سجل التدقيق.",
   "AdminBillingCustomer.resultUnknown": "النتيجة غير معروفة",
+  "AdminBillingCustomer.retryStripe":
+    "تحقّق من النتيجة في Stripe. فقط إذا تأكدت من أن الإجراء لم يُنفَّذ، أغلق مربع الحوار هذا وافتحه مجددًا للمحاولة مرة أخرى.",
   "AdminBlog.listError": "تعذّر تحميل التدوينات. حاول مرة أخرى بعد قليل.",
   "AdminBlog.subtitle": "تدوينات الموقع العام، من المسودة إلى النشر.",
   "AdminBlog.draft": "مسودة",
@@ -2567,6 +2569,8 @@ export default {
   "AdminImports.ready": "جاهزة",
   "AdminImports.refused": "لم يُستورد بعد",
   "AdminImports.refusedLimit": "حدّ الخطة: <reason>{reason}</reason>",
+  "AdminImports.attachments": "المرفقات",
+  "AdminImports.storage": "مساحة التخزين",
   "AdminImports.failed": "فشلت",
   "AdminImports.needsInput": "بانتظار إدخال",
   "AdminImports.inputReason": "بانتظار: <reason>{reason}</reason>",

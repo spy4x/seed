@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 /**
  * Stages a replacement of the running release beside it and proves it ready, without sending it any
- * traffic (docs/stack.md, "Private release probes"). The candidate is generated from the model
+ * traffic; `staged-switch.ts` moves public reads to it (docs/stack.md, "Private release probes"). The candidate is generated from the model
  * Compose resolves for the live project, so it has the product's real settings; the model goes to
  * Compose on stdin, so no secret reaches the disk or a command line.
  *
@@ -12,13 +12,14 @@ import { ASK_TIMEOUT_MS, engineCalls, HEALTH_WAIT_MS } from "./compose.ts"
 import { readEnvFile } from "./env-file.ts"
 import { containerProvider } from "./proxy-network.ts"
 import type { Probe, ProbeRequest } from "./staged-probe.ts"
+import { finishSwitch, routesContainer, stopSwitch, switchReads } from "./staged-switch.ts"
 
 const ENV_FILE = `./infra/envs/.env`
 const ALLOW_FILE = `./apps/spa/public-env.allow`
 /** Compose gets this long past its own `--wait-timeout` before its process is stopped. */
 const UP_GRACE_MS = 60_000
-const DOWN_TIMEOUT_MS = 120_000
-const PROBE_TIMEOUT_MS = 120_000
+export const DOWN_TIMEOUT_MS = 120_000
+export const PROBE_TIMEOUT_MS = 120_000
 
 /** The candidate API's variables, beside `DB_*` and `S3_*`: it gets no other secret. */
 const API_VARIABLES = [
@@ -235,7 +236,7 @@ export function probeProblems(
 const tail = (text: string) => text.trim().split(`\n`).slice(-5).join(`\n`)
 
 /** Runs the engine and returns what it printed; throws when it exits non-zero. */
-async function must(
+export async function must(
   host: StagedHost,
   args: string[],
   timeoutMs: number,
@@ -348,31 +349,45 @@ async function verify(
     : `The candidate is ready. No article is published, so none was checked.`
 }
 
+/** Why this release cannot be staged, or undefined. */
+export function stagingRefusal(env: Record<string, string>): string | undefined {
+  if (containerProvider(env) !== `docker`) return `Staging needs Docker.`
+  if (appRuntime(env) !== `deno`) return `Staging needs APP_RUNTIME=deno.`
+  if (env.ENV !== `prod`) return `Staging needs ENV=prod.`
+}
+
+/** The live release's model as Compose resolves it. */
+export async function liveModel(
+  env: Record<string, string>,
+  envFile = ENV_FILE,
+  host: StagedHost,
+): Promise<Model> {
+  const printed = await must(
+    host,
+    planCompose(env, [`config`, `--format`, `json`], envFile).command,
+    ASK_TIMEOUT_MS,
+    `Could not read the live model`,
+  )
+  try {
+    return JSON.parse(printed)
+  } catch {
+    // The parser's message quotes its input, which holds secrets.
+    throw new Error(`Could not read the live model: Compose printed no JSON.`)
+  }
+}
+
 /**
  * Starts the candidate of the release the env file describes and resolves with success once all of
  * it is proven ready; it then stays running. On any failure or timeout the candidate is removed and
  * the live release is left as it was.
  */
 export async function startCandidate(options: StageOptions, host: StagedHost): Promise<Result> {
-  const { env, envFile = ENV_FILE } = options
+  const { env, envFile } = options
   const refuse = (error: string): Result => ({ success: false, output: ``, error })
   try {
-    if (containerProvider(env) !== `docker`) return refuse(`Staging needs Docker.`)
-    if (appRuntime(env) !== `deno`) return refuse(`Staging needs APP_RUNTIME=deno.`)
-    if (env.ENV !== `prod`) return refuse(`Staging needs ENV=prod.`)
-    const printed = await must(
-      host,
-      planCompose(env, [`config`, `--format`, `json`], envFile).command,
-      ASK_TIMEOUT_MS,
-      `Could not read the live model`,
-    )
-    let live: Model
-    try {
-      live = JSON.parse(printed)
-    } catch {
-      // The parser's message quotes its input, which holds secrets.
-      return refuse(`Could not read the live model: Compose printed no JSON.`)
-    }
+    const refusal = stagingRefusal(env)
+    if (refusal) return refuse(refusal)
+    const live = await liveModel(env, envFile, host)
     const model = candidateModel(live)
     const network = model.networks.live.name!
     await must(
@@ -391,6 +406,12 @@ export async function startCandidate(options: StageOptions, host: StagedHost): P
       )).trim()
     }
 
+    if (await routesContainer(env, host)) {
+      return refuse(
+        `Public reads go to the running candidate. Run deno task staged finish, or ` +
+          `deno task staged stop, first.`,
+      )
+    }
     const leftover = await stopCandidate(env, host)
     if (!leftover.success) return leftover
 
@@ -423,12 +444,15 @@ export function stagedHost(env: Record<string, string>): StagedHost {
   return { ask: calls.ask, log: (message) => console.log(message) }
 }
 
-/** What the command line asks for; undefined when it is not one of the two usages. */
+/** What the command line asks for; undefined when it is not one of the usages. */
 export function readAction(
   args: string[],
-): { action: `start` | `stop`; article?: string } | undefined {
+): { action: `start` | `stop` | `switch` | `finish`; article?: string } | undefined {
   const [action, flag, article] = args
-  if ((action === `start` || action === `stop`) && args.length === 1) return { action }
+  if (
+    (action === `start` || action === `stop` || action === `switch` || action === `finish`) &&
+    args.length === 1
+  ) return { action }
   if (action === `start` && flag === `--article` && article && args.length === 3) {
     return { action, article }
   }
@@ -437,15 +461,18 @@ export function readAction(
 if (import.meta.main) {
   const asked = readAction(Deno.args)
   if (!asked) {
-    console.error(`Usage: deno task staged start [--article <slug>] | deno task staged stop`)
+    console.error(`Usage: deno task staged start [--article <slug>] | switch | finish | stop`)
     Deno.exit(2)
   }
   const env = await readEnvFile(ENV_FILE)
   const host = stagedHost(env)
-  const result = asked.action === `stop` ? await stopCandidate(env, host) : await startCandidate(
-    { env, article: asked.article, publicEnvAllow: await Deno.readTextFile(ALLOW_FILE) },
-    host,
-  )
+  const actions = { stop: stopSwitch, switch: switchReads, finish: finishSwitch }
+  const result = asked.action !== `start`
+    ? await actions[asked.action]({ env }, host)
+    : await startCandidate(
+      { env, article: asked.article, publicEnvAllow: await Deno.readTextFile(ALLOW_FILE) },
+      host,
+    )
   if (!result.success) {
     console.error(result.error)
     Deno.exit(1)

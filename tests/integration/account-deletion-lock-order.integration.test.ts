@@ -341,12 +341,17 @@ Deno.test(`deletions of a group's creator and of its owner at once both finish`,
   await withSchema(async (sql) => {
     const groups = new PostgresGroupRepository(sql)
     const [creator, owner] = [await insertUser(sql), await insertUser(sql)]
-    const groupId = uuidV7()
+    const [groupId, auditOnly] = [uuidV7(), uuidV7()].sort()
     await groups.ensureFirst({ id: groupId, name: `Team` }, creator)
     // The creator handed the group over and left; their note stayed.
     await sql`UPDATE groups SET owner_user_id = ${owner} WHERE id = ${groupId}`
     await sql`UPDATE group_members SET user_id = ${owner} WHERE group_id = ${groupId}`
     await insertNote(sql, groupId, creator, creator)
+    // A second handover left only an audit event, so the creator must be cleared here too.
+    await sql`INSERT INTO groups (id, name, owner_user_id, created_by_user_id)
+      VALUES (${auditOnly}, 'Other', ${owner}, ${creator})`
+    await sql`INSERT INTO audit_events (event_kind, actor_user_id, group_id)
+      VALUES ('note.created', ${creator}, ${groupId}), ('group.created', ${creator}, ${auditOnly})`
     const requests = [await dueForDeletion(sql, creator), await dueForDeletion(sql, owner)]
 
     const settled = await runBlockedOnLock(sql, groupId, [
