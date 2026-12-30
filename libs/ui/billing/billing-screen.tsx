@@ -375,13 +375,17 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     const trialUsed = (trial?.used ?? false) && trial?.groupId !== groupId
     const withTrial = paid.trialDays > 0 && !trialUsed && !billing.hasCustomer
     const price = priceOf(paid, chosen, !!founding) ?? paid.amount
-    const saving = yearlySavingOf(paid, !!founding)
+    const quantity = paid.perSeat ? memberCount : 1
+    const saving = yearlySavingOf(paid, !!founding) * (quantity ?? 1)
     const yearlyAmount = priceOf(paid, BillingPeriod.Yearly, !!founding)
     const savingText = yearly && saving > 0 && (
       <>
         {" "}
         <span data-e2e="billing-saving">
-          {t.t(`GroupBillingPanel.saving`, { amount: money(saving) })}
+          {t.t(
+            quantity === null ? `GroupBillingPanel.savingMember` : `GroupBillingPanel.saving`,
+            { amount: money(saving) },
+          )}
         </span>
       </>
     )
@@ -390,9 +394,11 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     const offer = !yearly && saving > 0 && yearlyAmount !== null && (
       <span class="block text-muted" data-e2e="billing-yearly-offer">
         {t.t(
-          paid.perSeat ? `GroupBillingPanel.yearlyOfferMember` : `GroupBillingPanel.yearlyOffer`,
+          quantity === null
+            ? `GroupBillingPanel.yearlyOfferMember`
+            : `GroupBillingPanel.yearlyOffer`,
           {
-            price: money(yearlyAmount),
+            price: money(yearlyAmount * (quantity ?? 1)),
             amount: money(saving),
           },
         )}
@@ -517,13 +523,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     )
     // What a yearly checkout takes and renews at, the amount named twice; a per-member plan whose
     // members are not read yet has no total to name.
-    const yearTotal = !yearly || holding
-      ? null
-      : !paid.perSeat
-      ? price
-      : memberCount === null
-      ? null
-      : price * memberCount
+    const yearTotal = yearly && !holding && quantity !== null ? price * quantity : null
     fine = !billing.subscribed && !confirming && (
       <>
         {yearTotal !== null && (

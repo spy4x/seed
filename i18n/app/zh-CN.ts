@@ -670,6 +670,7 @@ export default {
     "other": "按 {count} 位成员计算，<group>{group}</group>每年需支付 {total}。",
   },
   "GroupBillingPanel.saving": "比按月付款少 {amount}。",
+  "GroupBillingPanel.savingMember": "每位成员比按月付款少付 {amount}。",
   "GroupBillingPanel.finePrintYear": "按成员数每年计费。可随时取消，{plan} 会保留到当期结束。",
   "GroupBillingPanel.trialThenYear": "之后，除非你取消，<group>{group}</group>每年需支付 {total}。",
   "GroupBillingPanel.seatsYear": {
@@ -716,7 +717,7 @@ export default {
     "other": "改变主意了？{count} 天内申请即可全额退款。",
   },
   "GroupBillingPanel.yearlyOffer": "或按年付款每年 {price}，可省 {amount}。",
-  "GroupBillingPanel.yearlyOfferMember": "或按年付款每位成员每年 {price}，可省 {amount}。",
+  "GroupBillingPanel.yearlyOfferMember": "或按年付款，每位成员每年 {price}，每人可省 {amount}。",
   "GroupBillingPanel.continueToPaymentYear": "继续按年付款",
   "GroupBillingPanel.upgradeYear": "按年升级到 {plan}",
   "GroupBillingPanel.renewsYear": "今天支付 {amount}，之后每年支付 {amount}，直到你取消。",
