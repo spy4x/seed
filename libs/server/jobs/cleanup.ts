@@ -146,7 +146,7 @@ export function cleanupSteps(
       if (accounts.deleted > 0) log(`Deleted ${accounts.deleted} account(s) for good`)
       if (accounts.blocked > 0) {
         log(
-          `warn: Kept ${accounts.blocked} account(s) due for deletion: a shared or paid group`,
+          `warn: Kept ${accounts.blocked} account(s) due for deletion because of a shared group or a subscription`,
         )
       }
       if (accounts.failed > 0) {
