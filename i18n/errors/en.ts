@@ -155,6 +155,8 @@ export default {
   "Reason.ITEM_NOT_FOUND": "This item no longer exists.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "You already own as many groups as the Free plan allows. Upgrade one of them or delete one to make another.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "You have imported as many groups as the Free plan allows. A deleted group counts for 30 days. Choose a plan for one of them, or try again later.",
   "Reason.LAST_GROUP": "You need at least one group. Create another one first.",
   "Reason.LAST_OWNER": "A group needs an owner. Transfer ownership to another member first.",
   "Reason.LINK_NOT_FOUND": "This link no longer exists.",

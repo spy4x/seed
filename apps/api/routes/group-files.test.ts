@@ -361,25 +361,24 @@ describe("group import routes", () => {
     expect(given!.name).toBe("Ours")
   })
 
-  it("refuses an import past the Free plan's group cap with 402 and creates nothing", async () => {
-    let imported = false
-    const response = await app({
-      freeGroupCap: () =>
-        Promise.reject(
-          new GroupError("FREE_GROUP_LIMIT_REACHED", "The Free plan's groups are used"),
-        ),
-      porter: {
-        importGroup: () => {
-          imported = true
-          return Promise.resolve({ group: { id: GROUP_ID } as never, parts: [], skipped: [] })
+  for (const code of ["FREE_GROUP_LIMIT_REACHED", "FREE_IMPORT_LIMIT_REACHED"] as const) {
+    it(`refuses an import with 402 ${code} and creates nothing`, async () => {
+      let imported = false
+      const response = await app({
+        freeGroupCap: () => Promise.reject(new GroupError(code, "The Free plan's room is used")),
+        porter: {
+          importGroup: () => {
+            imported = true
+            return Promise.resolve({ group: { id: GROUP_ID } as never, parts: [], skipped: [] })
+          },
         },
-      },
-    }).request(post("/import", JSON.stringify({ file: exportFile([]) })))
+      }).request(post("/import", JSON.stringify({ file: exportFile([]) })))
 
-    expect(response.status).toBe(402)
-    expect((await apiError(response)).reason).toBe("FREE_GROUP_LIMIT_REACHED")
-    expect(imported).toBe(false)
-  })
+      expect(response.status).toBe(402)
+      expect((await apiError(response)).reason).toBe(code)
+      expect(imported).toBe(false)
+    })
+  }
 
   const slowPost = (path: string, body: ReadableStream) =>
     new Request(`http://local/groups${path}`, { method: "POST", headers: sameOrigin, body })

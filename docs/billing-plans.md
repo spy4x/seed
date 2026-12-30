@@ -189,8 +189,8 @@ a paying owner's own export included. Instead the import skips the plan's caps o
 (`importLimitsOf` in `libs/domain/billing/plans.ts`), and the group arrives like one that stopped
 paying: it can be read, edited and exported, and adding anything asks for the plan. The caps on
 uploaded files (`maxAttachments`, `storageBytes`) still hold, as do the file's size limit
-(`GROUP_IMPORT_MAX_BYTES`) and the free groups per person. A free plan with any cap above 0 refuses
-a file over its caps, and the import page names the cap.
+(`GROUP_IMPORT_MAX_BYTES`), the free groups per person and the stored imports per person. A free
+plan with any cap above 0 refuses a file over its caps, and the import page names the cap.
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.
@@ -204,6 +204,14 @@ groups do not count, and restoring one skips this check. A person's first group,
 transfer and an accepted invitation are not checked. With billing off there is no such cap. The
 count runs outside the write's transaction, so two requests at the same moment can both take the
 last place.
+
+**Stored imports per person.** A deleted group leaves that count at once, but its rows stay until it
+is purged after 30 days, so importing, deleting and importing again would fill the disk. An import
+is therefore also refused with **402** `FREE_IMPORT_LIMIT_REACHED` when the person already has
+`FREE_IMPORTS_STORED_MAX` (10, in the same file) imported groups on Free still stored. A deleted
+group counts until its purge, and so does one the person transferred away. Paid and gifted groups
+and groups made by hand do not count. Only an import checks this, after the free groups per person,
+and it shares that check's rules on billing off and on requests at the same moment.
 
 ## The refusal
 

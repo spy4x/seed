@@ -132,6 +132,10 @@ class FakeGroupRepository implements GroupRepository {
     throw new Error("Not used")
   }
 
+  listImportedIds(): Promise<string[]> {
+    throw new Error("Not used")
+  }
+
   selectedUserId: number | null = null
 
   getSelected(userId: number): Promise<SelectedGroup> {

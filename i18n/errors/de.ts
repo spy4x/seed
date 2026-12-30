@@ -165,6 +165,8 @@ export default {
   "Reason.ITEM_NOT_FOUND": "Diesen Artikel gibt es nicht mehr.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "Du hast schon so viele Gruppen, wie der Free-Tarif erlaubt. Upgrade eine davon oder lösche eine, um eine neue zu erstellen.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "Du hast schon so viele Gruppen importiert, wie der Free-Tarif erlaubt. Eine gelöschte Gruppe zählt noch 30 Tage mit. Wähle für eine davon einen bezahlten Tarif oder versuche es später noch einmal.",
   "Reason.LAST_GROUP": "Du brauchst mindestens eine Gruppe. Erstelle zuerst eine neue.",
   "Reason.LAST_OWNER":
     "Eine Gruppe braucht einen Inhaber. Übertrage die Gruppe zuerst an ein anderes Mitglied.",
