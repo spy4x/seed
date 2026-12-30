@@ -2752,8 +2752,8 @@ describe("a demo on its own host (DEMO_ORIGIN)", () => {
         ),
         path,
       ).toBeNull()
-      expect(html.match(/href="https:\/\/app.example.com\/sign-up"/g)?.length, path)
-        .toBeGreaterThanOrEqual(2)
+      expect(html.split(`href="${spa}/sign-up${path === "/ar" ? "?lang=ar" : ""}"`).length, path)
+        .toBeGreaterThanOrEqual(3)
       expect(html.includes(`href="${spa}/sign-in"`), path).toBe(true)
     }
   })
