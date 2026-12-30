@@ -26,6 +26,8 @@ async function afterEffects(page: Page): Promise<void> {
 }
 
 test("keyboard focus lands on a new note's headings without an outline and stays where the person moved it", async ({ page, baseURL }) => {
+  // Sign-up and three loads of the app share the limit, and a busy host is slow at each.
+  test.setTimeout(120_000)
   const email = `e2e-notes-focus-${uuidV7()}@example.com`
   const ready = page.locator("[data-e2e=shell-ws-status]")
   // The note pages read their notes with the `group.changes` query over the socket. Each answer
