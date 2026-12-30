@@ -239,11 +239,8 @@ test.describe("the app with no network, after one visit online", () => {
       const userId: number = members.members.find((m: { email?: string }) =>
         m.email === user
       ).userId
-      const changed = await callCommand(otherApi, headers, `group.setRole`, {
-        groupId: theirs,
-        userId,
-        role: VIEWER,
-      })
+      const data = { groupId: theirs, userId, role: VIEWER }
+      const changed = await callCommand(otherApi, headers, `group.setRole`, data)
       expect(changed.status(), await changed.text()).toBe(200)
 
       // The one visit online, under the service worker, to every list screen.
