@@ -229,7 +229,34 @@ describe("NotesView", () => {
       })
     }
 
-    it("waits for the end of a filtered list before requesting another page", async () => {
+    it("lets you load each page without scrolling when no notes match", async () => {
+      const original = { loadMore: notesStore.loadMore, cursor: notesStore.nextCursor.value }
+      const more = () => root!.querySelector<HTMLButtonElement>("[data-e2e=notes-more]")
+      let reads = 0
+      try {
+        notesStore.nextCursor.value = "page-two"
+        notesStore.loadMore = () => {
+          reads++
+          notesStore.nextCursor.value = reads === 1 ? "page-three" : null
+          return Promise.resolve()
+        }
+        await mountAt("/notes?q=missing")
+        expect(more()?.textContent).toBe("Load more")
+        expect(reads).toBe(0)
+        more()!.focus()
+        await act(() => more()!.click())
+        expect(reads).toBe(1)
+        expect(document.activeElement).toBe(more())
+        await act(() => more()!.click())
+        expect(reads).toBe(2)
+        expect(more()).toBeNull()
+      } finally {
+        notesStore.loadMore = original.loadMore
+        notesStore.nextCursor.value = original.cursor
+      }
+    })
+
+    it("requests another page at the end of the unfiltered list", async () => {
       const original = { loadMore: notesStore.loadMore, cursor: notesStore.nextCursor.value }
       const Observer = globalThis.IntersectionObserver
       let reachEnd: (() => void) | undefined
@@ -251,17 +278,17 @@ describe("NotesView", () => {
           reads++
           return Promise.resolve()
         }
-        await mountAt("/notes?q=plan")
+        await mountAt("/notes")
+        expect(root!.querySelector("[data-e2e=notes-more]")).toBeNull()
         expect(reads).toBe(0)
         expect(reachEnd).toBeDefined()
         reachEnd!()
         expect(reads).toBe(1)
-        // A narrow filter may never fill the viewport. A new cursor alone must not rearm it.
         const first = reachEnd
         await act(() => {
           notesStore.nextCursor.value = "page-three"
         })
-        expect(reachEnd).toBe(first)
+        expect(reachEnd).not.toBe(first)
       } finally {
         globalThis.IntersectionObserver = Observer
         notesStore.loadMore = original.loadMore

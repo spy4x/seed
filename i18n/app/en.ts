@@ -1441,6 +1441,7 @@ export default {
   "Notes.deletedLoading": "Loading deleted notes…",
   "Notes.deletedEmpty": "No deleted notes",
   "Notes.loading": "Loading notes…",
+  "Notes.loadMore": "Load more",
   "Notes.offlineUnavailable": "Notes aren’t available offline yet",
   "Notes.olderOffline": "Connect to see older notes.",
   "Notes.offlineHint": "Go online to load this group’s notes on this device.",

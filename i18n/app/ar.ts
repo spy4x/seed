@@ -1733,6 +1733,7 @@ export default {
   "Notes.deletedLoading": "جارٍ تحميل الملاحظات المحذوفة…",
   "Notes.deletedEmpty": "لا ملاحظات محذوفة",
   "Notes.loading": "جارٍ تحميل الملاحظات…",
+  "Notes.loadMore": "عرض المزيد",
   "Notes.offlineUnavailable": "الملاحظات غير متاحة بلا اتصال بعد",
   "Notes.olderOffline": "اتصل بالإنترنت لرؤية الملاحظات الأقدم.",
   "Notes.offlineHint": "اتصل بالإنترنت لتحميل ملاحظات هذه المجموعة على هذا الجهاز.",

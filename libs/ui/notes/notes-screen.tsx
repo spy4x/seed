@@ -85,6 +85,8 @@ export interface NotesScreenProps {
   offlineUnavailable?: boolean
   /** The app observes this marker to request another page as the list ends. */
   endRef?: Ref<HTMLDivElement>
+  /** Request another page even when the filtered results do not fill the screen. */
+  onLoadMore?: () => void
   /** The error of the list itself, such as a failed read. */
   listError: Message | null
   /**
@@ -588,6 +590,18 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
           )
           : list}
         {!deletedMode && props.endRef && <div ref={props.endRef} aria-hidden="true" />}
+        {!deletedMode && props.onLoadMore && (
+          <div class="flex justify-center">
+            <Button
+              variant="secondary"
+              class="min-h-11 sm:min-h-9"
+              onClick={props.onLoadMore}
+              data-e2e="notes-more"
+            >
+              {t.t(`Notes.loadMore`)}
+            </Button>
+          </div>
+        )}
       </Stack>
       {moving && (
         <MoveNoteDialog

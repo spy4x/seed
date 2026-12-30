@@ -1256,6 +1256,7 @@ export default {
   "Notes.deletedLoading": "正在加载已删除的笔记…",
   "Notes.deletedEmpty": "没有已删除的笔记",
   "Notes.loading": "正在加载笔记…",
+  "Notes.loadMore": "加载更多",
   "Notes.offlineUnavailable": "暂时无法离线查看笔记",
   "Notes.olderOffline": "联网后可查看更早的笔记。",
   "Notes.offlineHint": "请联网，将此群组的笔记加载到这台设备上。",

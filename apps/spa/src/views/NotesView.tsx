@@ -148,10 +148,9 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
     : undefined
   const end = useRef<HTMLDivElement>(null)
   const cursor = membership && !store.showDeleted.value ? store.nextCursor.value : null
-  // A filtered list might never fill the screen. Wait for another scroll there instead of
-  // chasing every server page while the end stays in view.
+  // A filtered list may never fill the screen, so offer a button instead of waiting for a scroll.
   const filtered = filters.q || filters.tagIds.length || filters.author || filters.mine
-  const watch = filtered ? !!cursor : cursor
+  const watch = filtered ? null : cursor
   useEffect(() => {
     if (!watch || !end.current) return
     const observer = new IntersectionObserver(([entry]) => {
@@ -210,7 +209,8 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
         ? { id: membership.id, name: membership.name, canWrite: canWrite(membership.role) }
         : null}
       notes={notes}
-      endRef={cursor ? end : undefined}
+      endRef={watch ? end : undefined}
+      onLoadMore={filtered && cursor ? store.loadMore : undefined}
       tags={tagsStore.tags.value}
       // `n` is bound while the notes are on (`shortcutRows`), and only then is this page routed.
       singleKeys={singleKeys.on.value}

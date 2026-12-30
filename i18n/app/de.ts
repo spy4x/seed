@@ -1522,6 +1522,7 @@ export default {
   "Notes.deletedLoading": "Gelöschte Notizen werden geladen …",
   "Notes.deletedEmpty": "Keine gelöschten Notizen",
   "Notes.loading": "Notizen werden geladen …",
+  "Notes.loadMore": "Mehr laden",
   "Notes.offlineUnavailable": "Notizen sind offline noch nicht verfügbar",
   "Notes.olderOffline": "Geh online, um ältere Notizen zu sehen.",
   "Notes.offlineHint": "Geh online, um die Notizen dieser Gruppe auf dieses Gerät zu laden.",

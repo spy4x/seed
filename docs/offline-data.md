@@ -133,9 +133,10 @@ and `group.changes` `{ groupId, after, window }` take the same value; out of ran
 `INVALID_REQUEST`.
 
 When the copy reaches the window size, the online list also reads the first REST page and asks
-for more as you scroll. It starts at the top because REST sorts by update time and the window
-uses change sequence. It merges by note id and applies queued writes. Paging never adds those
-rows to the saved copy. With three of five notes saved, you see all five online. Offline you see
+for more as you scroll. When you search or filter, choose “Load more” to check the next page,
+even if nothing matches yet. The list starts at the top because REST sorts by update time and
+the window uses change sequence. It merges by note id and applies queued writes. Paging leaves
+the saved copy unchanged. With three of five notes saved, you see all five online. Offline you see
 three and “Connect to see older notes.” Search labels results “Notes on this device” and tells
 you when nothing saved matches. Tag counts still use local notes
 ([#3798](https://github.com/spy4x/seed/issues/3798)).
