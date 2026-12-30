@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import { stub } from "@std/testing/mock"
 import { App, registerIslands } from "@spy4x/preact-server"
 import { h } from "preact"
+import { isSiteLanguage } from "@domain/identity"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
 import { handler as subscriptionConfirm } from "./routes/[[lang]]/subscribe/confirm.ts"
 import { handler as unsubscribe } from "./routes/[[lang]]/unsubscribe.ts"
@@ -225,7 +226,8 @@ describe("securityHeadersMiddleware", () => {
       return response.headers.get("content-security-policy")?.match(/img-src [^;]*/)?.[0]
     }
 
-    for (const path of ["/blog", "/de/blog", "/blog/a-post", "/de/blog/a-post"]) {
+    const german = isSiteLanguage("de") ? ["/de/blog", "/de/blog/a-post"] : []
+    for (const path of ["/blog", "/blog/a-post", ...german]) {
       expect(await imgSrc(path)).toBe("img-src 'self' data: https:")
     }
     for (const path of ["/", "/page", "/pricing", "/blogs/a-post"]) {
@@ -437,22 +439,25 @@ describe("the subscription pages", () => {
         : Response.json({}, { status: 202 })
     )
     const app = appWith(fetch)
+    const pages = ([["en", "/subscribe"], ["de", "/de/subscribe"]] as const)
+      .filter(([language]) => isSiteLanguage(language))
+    for (const [language, path] of pages) {
+      const request = new Request(`${config.webAppOrigin}${path}`, {
+        headers: { accept: "text/html" },
+      })
+      const page = await (await app(request, info)).text()
+      expect(page).toMatch(new RegExp(`<input[^>]*name="language"[^>]*value="${language}"`))
+      await app(formPost(path, { email: "ada@example.com", list: "news", language }), info)
+    }
 
-    const request = new Request(`${config.webAppOrigin}/de/subscribe`, {
-      headers: { accept: "text/html" },
-    })
-    const page = await (await app(request, info)).text()
-    expect(page).toMatch(/<input[^>]*name="language"[^>]*value="de"/)
-    await app(
-      formPost("/de/subscribe", { email: "ada@example.com", list: "news", language: "de" }),
-      info,
-    )
-
-    expect(apiCalls()).toEqual([{ method: "GET", url: "/api/subscribers/ticket", body: null }, {
-      method: "POST",
-      url: "/api/subscribers",
-      body: { email: "ada@example.com", list: "news", language: "de" },
-    }])
+    expect(apiCalls()).toEqual(pages.flatMap(([language]) => [
+      { method: "GET", url: "/api/subscribers/ticket", body: null },
+      {
+        method: "POST",
+        url: "/api/subscribers",
+        body: { email: "ada@example.com", list: "news", language },
+      },
+    ]))
   })
 
   const refusals: { status: number; code: string; error: string; retryAfter: string | null }[] = [
@@ -548,7 +553,8 @@ describe("the subscription pages", () => {
     const { fetch } = subscribersApi(() => Response.json({ state: "confirm" }))
     const app = appWith(fetch)
 
-    for (const path of ["/subscribe/confirm", "/unsubscribe", "/es/unsubscribe"]) {
+    const spanish = isSiteLanguage("es") ? ["/es/unsubscribe"] : []
+    for (const path of ["/subscribe/confirm", "/unsubscribe", ...spanish]) {
       const response = await app(new Request(`${config.webAppOrigin}${path}/?${tokenQuery}`), info)
 
       expect(response.status, path).toBe(301)
@@ -601,16 +607,15 @@ describe("the subscription pages", () => {
   it("keeps the page's language prefix in the address each finished step redirects to", async () => {
     const { fetch } = subscribersApi(() => Response.json({ state: "done" }, { status: 202 }))
     const app = appWith(fetch)
+    const subscription = { email: "ada@example.com", list: "news" }
     const steps = [
-      [
-        formPost("/de/subscribe", { email: "ada@example.com", list: "news" }),
-        "/de/subscribe?state=sent",
-      ],
-      [formPost("/ar/subscribe/confirm", token), "/ar/subscribe/confirm?state=done"],
-      [formPost("/pt-BR/unsubscribe", token), "/pt-BR/unsubscribe?state=done"],
+      ["en", formPost("/subscribe", subscription), "/subscribe?state=sent"],
+      ["de", formPost("/de/subscribe", subscription), "/de/subscribe?state=sent"],
+      ["ar", formPost("/ar/subscribe/confirm", token), "/ar/subscribe/confirm?state=done"],
+      ["pt-BR", formPost("/pt-BR/unsubscribe", token), "/pt-BR/unsubscribe?state=done"],
     ] as const
 
-    for (const [request, location] of steps) {
+    for (const [, request, location] of steps.filter(([language]) => isSiteLanguage(language))) {
       const response = await app(request, info)
       expect(response.status, request.url).toBe(303)
       expect(response.headers.get("location"), request.url).toBe(location)
