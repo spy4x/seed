@@ -25,6 +25,14 @@ export const PRO_PLAN_ID = "pro"
  */
 export const FREE_GROUPS_PER_OWNER = 3
 
+/**
+ * How many groups on the {@link FREE_PLAN_ID free plan} that one person imported from a file may be
+ * stored at once while billing is on. It bounds the disk that importing, deleting and importing
+ * again can fill: a deleted group counts until it is purged, and one given to another owner counts
+ * for the person who imported it. Only an import checks it.
+ */
+export const FREE_IMPORTS_STORED_MAX = 10
+
 // #region Entitlements
 /**
  * A feature a plan may include. A product adds its own keys here, and TypeScript then asks for the

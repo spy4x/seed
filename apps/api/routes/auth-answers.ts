@@ -56,18 +56,19 @@ export function tooMany(c: Context<APIContext>, retryAfterMs: number, error: str
 /**
  * Runs one one-time-code check under the failure counter. While the user is locked the check does
  * not run at all, so not even a correct code gets through, and the answer is 429 with
- * `Retry-After`. A wrong code is recorded, a correct one gives its slot back.
+ * `Retry-After`. A wrong code (`false`) is recorded; a correct one gives its slot back and returns
+ * what the check returned.
  */
-export async function checkUnderFailureCount(
+export async function checkUnderFailureCount<T>(
   c: Context<APIContext>,
   totpFailures: Lockout,
   userId: number,
-  check: () => Promise<boolean>,
+  check: () => Promise<T | false>,
   wrongAnswer: () => Response,
-): Promise<Response | true> {
+): Promise<Response | T> {
   const { waitMs, valid } = await checkCounted(totpFailures, userId, check)
   if (waitMs > 0) return tooMany(c, waitMs, TOO_MANY_WRONG_CODES)
-  return valid ? true : wrongAnswer()
+  return valid === false ? wrongAnswer() : valid
 }
 
 /** The answer while the user's one-time-code checks are locked. */

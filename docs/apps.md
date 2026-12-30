@@ -13,7 +13,8 @@ Seed ships two web apps over the same API, with different jobs.
   [the website's server](website-server.md)) is the product's public website. It holds the home
   page, pricing, the privacy and terms pages, the blog, the newsletter, the site search,
   `robots.txt`, `sitemap.xml`, `llms.txt` and `llms-full.txt`. Its sign-in and sign-up links open
-  the SPA.
+  the SPA. On a translated page the sign-up and demo links carry its language (`?lang=de`), which
+  the SPA keeps unless the device already has a language chosen.
 
 In the SPA, people see each other's changes live over a WebSocket
 ([ADR 002](decisions/002-realtime-transport-and-sync.md)). It also works offline
@@ -91,8 +92,10 @@ methods, sessions, groups and audit trail.
 
 From there the operator blocks or unblocks the person, or ends all their sessions. A block refuses
 every way in (password, Google, GitHub and API tokens), ends the person's sessions and closes their
-open pages. For a person who lost their phone, "Turn off two-factor" removes their authenticator
-and ends their sessions. "View as this person" opens the app as them, read-only
+open pages. People who lose their phone can use a saved recovery code in the main app
+([sign-in-providers.md](sign-in-providers.md)). Operators cannot see these codes. If the person
+has none, "Turn off two-factor" removes their authenticator and ends their sessions.
+"View as this person" opens the app as them, read-only
 ([operator-access.md](operator-access.md#open-a-read-only-view)). Each action is confirmed in a
 dialog, asks for no password, and writes an audit event naming the operator. Nobody acts on
 themselves, or on someone whose role is theirs or higher.

@@ -4,6 +4,9 @@ import { type AuthCredentials, AuthForm, type AuthMode } from "@spy4x/preact-sys
 import { IconChevronDown } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
+import { Field } from "@spy4x/preact-ui/field"
+import { Input } from "@spy4x/preact-ui/input"
+import { Stack } from "@spy4x/preact-ui/layout"
 import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { Turnstile, type TurnstileProps } from "@spy4x/preact-ui/turnstile"
@@ -13,6 +16,7 @@ import {
   isInvitationPath,
   type Navigate,
   SCREEN_PATHS,
+  ScreenForm,
   withNext,
 } from "../shell/progressive.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
@@ -133,6 +137,9 @@ export interface AuthScreenProps {
   onSignIn?: (credentials: AuthCredentials) => void
   /** Called with the honeypot field's value too, which the sign-up carries (`../shell/honeypot.tsx`). */
   onSignUp?: (credentials: AuthCredentials, honeypot: string) => void
+  recovery?: boolean
+  recoveryRejected?: boolean
+  onRecoveryChange?: (recovery: boolean) => void
   onOneTimeCode?: (code: string) => void
   navigate?: Navigate
   /**
@@ -371,9 +378,8 @@ export function SignedInCard(
 }
 
 /**
- * Sign-in, sign-up and the second-factor step: one `AuthForm` from `@spy4x/preact-system` in an
- * {@link AuthCard}, with the link to the other mode under the card. The app takes each submit over
- * with its callback; the form names no route of its own.
+ * Sign-in, sign-up and the second factor share an {@link AuthCard}. Recovery uses a text field
+ * because the authenticator step of `AuthForm` asks for digits. Switching keeps the same route.
  */
 export function AuthScreen(
   {
@@ -384,6 +390,9 @@ export function AuthScreen(
     error,
     onSignIn,
     onSignUp,
+    recovery = false,
+    recoveryRejected,
+    onRecoveryChange,
     onOneTimeCode,
     navigate,
     next = null,
@@ -420,6 +429,27 @@ export function AuthScreen(
   // What the login field holds, as typed: the link button sends it.
   const login = useRef(defaultLogin ?? "")
   const honeypot = useHoneypot()
+  const credentials = useRef<HTMLDivElement>(null)
+  const recoveryField = useRef<HTMLInputElement>(null)
+  const [missing, setMissing] = useState(false)
+  const previousMethod = useRef(recovery)
+  useEffect(() => {
+    if (recovery && !busy) recoveryField.current?.focus()
+    if (!recovery && previousMethod.current) {
+      credentials.current?.querySelector<HTMLInputElement>("input[name=otp]")?.focus()
+    }
+    previousMethod.current = recovery
+  }, [recovery, busy, error])
+  useEffect(() => {
+    const field = recoveryField.current
+    if (!field) return
+    const page = field.ownerDocument.defaultView
+    const forget = () => {
+      field.value = ""
+    }
+    page?.addEventListener("pagehide", forget)
+    return () => page?.removeEventListener("pagehide", forget)
+  }, [recovery, isMfaRequired])
   // An invitation is answered with an account, so no guest entry competes with the form.
   const tryFirst = guest && screen === "sign-up" && !invited
 
@@ -444,6 +474,68 @@ export function AuthScreen(
     return <SignedInCard next={next} navigate={navigate} />
   }
 
+  const changeMethod = screen === "one-time-code" && (
+    <button
+      type="button"
+      class="pc-link min-h-11 font-medium wrap-anywhere"
+      data-e2e={recovery ? "use-authenticator" : "use-recovery"}
+      disabled={busy}
+      onClick={() => {
+        setMissing(false)
+        onRecoveryChange?.(!recovery)
+      }}
+    >
+      {t.t(recovery ? `AuthScreen.useAuthenticator` : `AuthScreen.lostDevice`)}
+    </button>
+  )
+  if (screen === "one-time-code" && recovery) {
+    return (
+      <AuthCard
+        title={t.t(`AuthScreen.recoveryTitle`)}
+        description={t.t(`AuthScreen.recoveryHint`)}
+        after={changeMethod}
+      >
+        <ScreenForm
+          pending={busy}
+          onSubmit={(data) => {
+            const code = String(data.get("code")).trim()
+            if (!code) {
+              setMissing(true)
+              recoveryField.current?.focus()
+              return
+            }
+            setMissing(false)
+            onOneTimeCode?.(code)
+          }}
+        >
+          <Stack>
+            <Field
+              id="recovery-code"
+              label={t.t(`AuthScreen.recoveryCode`)}
+              error={missing ? t.t(`AuthScreen.recoveryMissing`) : recoveryRejected ? error : null}
+            >
+              <Input
+                ref={recoveryField}
+                aria-required="true"
+                name="code"
+                dir="ltr"
+                autocomplete="off"
+                spellcheck={false}
+                maxLength={64}
+                data-e2e="recovery-code"
+                onInput={() => setMissing(false)}
+              />
+            </Field>
+            <Button type="submit" busy={busy}>{t.t(`AuthScreen.signIn`)}</Button>
+            {!missing && !recoveryRejected && error && (
+              <Notice tone="danger" urgent>{error}</Notice>
+            )}
+          </Stack>
+        </ScreenForm>
+      </AuthCard>
+    )
+  }
+
   const linkTo = (path: string, key: string) => (
     <Rich
       parts={t.parts(key)}
@@ -462,7 +554,7 @@ export function AuthScreen(
       : linkTo(SCREEN_PATHS.signUp, `AuthScreen.newHere`))
     : screen === "sign-up"
     ? linkTo(SCREEN_PATHS.signIn, `AuthScreen.haveAccount`)
-    : linkTo(SCREEN_PATHS.signIn, `AuthScreen.lostDevice`)
+    : changeMethod
 
   if (screen === "sign-up" && closed) {
     // No form and no provider: an account made here, or at a provider, would only be refused.
@@ -526,13 +618,13 @@ export function AuthScreen(
         </>
       )}
       {/* One box, so the price sits close to the email it stands above. */}
-      <div class="flex flex-col gap-1">
+      <div ref={credentials} class={`flex flex-col ${error ? `gap-2` : `gap-1`}`}>
         {screen === "sign-up" && price && !demo && !invited && (
-          <p class="text-pretty text-sm text-muted" data-e2e="price-line">
+          <p class="text-sm text-muted" data-e2e="price-line">
             {t.t(`AuthScreen.price`)}
             {price.href && (
               <>
-                {" "}
+                {t.language === `ja` ? `` : ` `}
                 <NewTabLink href={price.href} class="pc-link inline-block">
                   {t.t(`AuthScreen.seePricing`)}
                 </NewTabLink>

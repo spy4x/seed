@@ -109,6 +109,36 @@ async function audits(sql: postgres.Sql) {
   `
 }
 
+Deno.test("jobs: hide a decode marker only while the worker holds the lease", async () => {
+  await withSchema(async (sql) => {
+    const db = new AppDbBase({ sql })
+    const image = { ...running, kind: "files.image-process", error: "ImageDecodeLost1" }
+    const rows: [Row, AdminJobState, string | null][] = [
+      [image, AdminJobState.Running, null],
+      [
+        { ...image, kind: "files.image-widths", error: "ImageDecodeLost2" },
+        AdminJobState.Running,
+        null,
+      ],
+      [
+        { ...image, claimed: "-2 minutes", available: "-1 minute" },
+        AdminJobState.Retrying,
+        image.error,
+      ],
+      [{ ...image, available: "2 minutes" }, AdminJobState.Retrying, image.error],
+      [{ ...image, processed: "0 seconds" }, AdminJobState.Failed, image.error],
+      [{ ...image, error: "Boom" }, AdminJobState.Running, "Boom"],
+      [{ ...running, error: image.error }, AdminJobState.Running, image.error],
+    ]
+    for (const [row, state, errorCode] of rows) {
+      const id = await outbox(sql, row)
+      const { jobs } = await db.adminJobs.list(ADMIN_JOB_NO_FILTER, null)
+      expect(jobs.find((job) => job.id === id)).toMatchObject({ state, errorCode })
+      expect(await readJob(sql, id)).toMatchObject({ state, errorCode })
+    }
+  })
+})
+
 Deno.test("jobs: reads each row's state from its columns", async () => {
   await withSchema(async (sql) => {
     const rows: [Row, AdminJobState][] = [

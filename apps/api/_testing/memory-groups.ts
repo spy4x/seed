@@ -177,6 +177,11 @@ export class MemoryGroupRepository implements GroupRepository {
     )
   }
 
+  /** The group was made by hand. */
+  listImportedIds(_userId: number): Promise<string[]> {
+    return Promise.resolve([])
+  }
+
   #member(userId: number, actorId: number): GroupMemberSummary {
     return {
       userId,

@@ -385,6 +385,7 @@ function ExistingGroup({ groupId, tab }: { groupId: string; tab: GroupTab }) {
       onMoveAllClose={() => store.forgetMoveAll()}
       billing={group && (
         <GroupBillingView
+          key={groupId}
           groupId={groupId}
           groupName={group.name}
           memberCount={ours ? team.memberCount.value ?? memberRows?.length ?? null : null}

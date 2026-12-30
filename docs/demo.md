@@ -165,6 +165,8 @@ updates the demo in the same PR:
   no guests, because every visitor who presses "Try it now" makes one). A table that must
   survive the night goes into `KEPT_TABLES`, with the reason, and references no table the wipe
   empties: `TRUNCATE ... CASCADE` would empty it too.
+- **Deleted members' activity** (`groups.deleted_actor_active` and `groups.deleted_actors_together`)
+  goes with the groups on wipe. The seed leaves both empty because its actors still have accounts.
 - **MCP OAuth** records (`mcp_oauth`) and the approvals they belong to (rows of `api_tokens` with an
   `oauth_client_id`) are wiped every night. The seed writes neither, because only a visitor can
   authorize an assistant. App credentials (`app_credentials`) are wiped too, and the seed writes
@@ -172,6 +174,8 @@ updates the demo in the same PR:
 - **The sign-in review** (`users.sign_in_review_since`, set by a password reset until the person
   reviews their other ways in) goes with the users. The seed writes none, because no seeded person
   reset a password.
+- **Recovery codes** (`user_totp.recovery_code_hashes`) go with the authenticator apps. The seed
+  gives each fake person with one ten hashes and keeps no code, so nobody can use them.
 - **Replaced subscriptions** (`billing_replaced_subscriptions`) are wiped with their holders.
   The seed gives nobody a previous subscription.
 - **Founding places** (`billing_founding_places`) are wiped like the rest, and the seed writes

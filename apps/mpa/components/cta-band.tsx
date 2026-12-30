@@ -64,10 +64,16 @@ export function CtaBand(props: CtaBandProps): JSX.Element {
     : props.signInHref
     ? { href: props.signInHref, label: `SiteFooter.signIn`, event: `sign-in` }
     : undefined
+  const signInOnly = props.ask === "account" && !props.demoHref && account?.event === "sign-in"
   return (
     <Band tone="glow" labelledBy="cta-title" class="border-t border-subtle">
       <div class="flex flex-col items-center gap-8">
-        <SectionIntro id="cta-title" title={title} lead={lead} center />
+        <SectionIntro
+          id="cta-title"
+          title={signInOnly ? t.t(`CtaBand.signInTitle`) : title}
+          lead={signInOnly ? t.t(`CtaBand.invitation`) : lead}
+          center
+        />
         {props.ask === "code"
           ? (
             <div class="flex w-full flex-col items-center gap-4 sm:w-auto sm:flex-row">

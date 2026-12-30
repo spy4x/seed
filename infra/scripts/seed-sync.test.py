@@ -64,6 +64,19 @@ class Product(unittest.TestCase):
         taken = git("commit-tree", tree, "-p", self.ours, "-m", "done")
         self.assertEqual(sync["plan"](taken, self.tip, self.tip, [], True), (tree, []))
 
+    def test_skip_future_seed_posts_and_artwork_but_update_the_loader(self):
+        posts = "libs/server/blog/seed-posts"
+        loader = "libs/server/blog/seed-posts.ts"
+        self.histories({posts+"/old.md": "old", posts+"/README.md": "guide", loader: "old"},
+                       {posts+"/new.md": "new", posts+"/covers/new.svg": "cover",
+                        posts+"/og/new.png": "card", loader: "updated"},
+                       {posts+"/old.md": None, posts+"/local.md": "mine"}, posts+"/\n")
+        tree, conflicts = self.plan()
+        self.assertFalse(conflicts)
+        self.assertEqual(git("ls-tree", "-r", tree+":"+posts),
+                         git("ls-tree", "-r", self.ours+":"+posts))
+        self.assertEqual(git("show", tree+":"+loader), "updated")
+
     def test_do_not_turn_a_lockfile_symlink_into_a_regular_file(self):
         self.histories({"deno.lock": "old"}, {"deno.lock": "new"}, {"deno.lock": None})
         Path("deno.lock").symlink_to("elsewhere")

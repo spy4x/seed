@@ -162,6 +162,8 @@ export default {
   "Reason.ITEM_NOT_FOUND": "Este item não existe mais.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "Você já tem todos os grupos que o plano Gratuito permite. Mude um deles para um plano pago ou exclua um para criar outro.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "Você já importou todos os grupos que o plano Gratuito permite. Um grupo excluído ainda conta por 30 dias. Escolha um plano pago para um deles ou tente de novo mais tarde.",
   "Reason.LAST_GROUP": "Você precisa ter pelo menos um grupo. Crie outro antes.",
   "Reason.LAST_OWNER": "Um grupo precisa de um dono. Passe a posse para outro membro antes.",
   "Reason.LINK_NOT_FOUND": "Este link não existe mais.",

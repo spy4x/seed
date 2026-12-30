@@ -22,8 +22,9 @@
  * Before anything is sent, the deploy stops when the working tree has uncommitted changes,
  * untracked files included, because the copy sends the files as they are on disk and what runs on
  * the server would then match no commit. `--allow-dirty` sends them anyway. It stops when the env
- * file's `.age` file is newer and its values differ or cannot be compared (env-age.ts), with that
- * flag too. It stops when the env file does not set `ENV=prod`. It also stops when a
+ * file's `.age` file is newer and a key is present but comparison fails or finds differences, even
+ * with that flag. Without a key it warns and uses the local file (env-age.ts).
+ * It stops when the env file does not set `ENV=prod`. It also stops when a
  * password or secret in the env file equals one that `infra/envs/.env.example` prints, or when one
  * that the example file sets is empty or left out, or when it is a service's built-in password
  * (`GRAFANA_PASS=admin`). The message names each such variable and never prints a value. It stops
@@ -214,6 +215,10 @@ export function refuseLoopbackProxy(values: Record<string, string>, envFilePath:
   )
 }
 
+function hasProfile(values: Record<string, string>, name: string): boolean {
+  return values.COMPOSE_PROFILES?.split(`,`).some((profile) => profile.trim() === name) ?? false
+}
+
 /**
  * Stops a deploy whose `MPA_DOMAIN` and `mpa` profile disagree. With the domain set and the profile
  * off, the API and the worker mail links to a website that is not running; with the profile on and
@@ -223,8 +228,7 @@ export function refuseLoopbackProxy(values: Record<string, string>, envFilePath:
  * @throws {Error} Naming the env file and both variables.
  */
 export function refuseMpaMismatch(values: Record<string, string>, envFilePath: string): void {
-  const profiles = (values.COMPOSE_PROFILES ?? ``).split(`,`).map((profile) => profile.trim())
-  const mpaOn = profiles.includes(`mpa`)
+  const mpaOn = hasProfile(values, `mpa`)
   const domainSet = (values.MPA_DOMAIN ?? ``) !== ``
   if (domainSet && !mpaOn) {
     throw new Error(
@@ -273,6 +277,9 @@ export async function planFromEnvFile(
   refuseLoopbackProxy(values, envFilePath)
   refuseExampleSecrets(values, example, envFilePath)
   refuseMpaMismatch(values, envFilePath)
+  if (hasProfile(values, `monitoring`) && !values.ALERT_NTFY_URL?.trim()) {
+    log(`Warning: monitoring sends no alerts. Set ALERT_NTFY_URL in ${envFilePath}.`)
+  }
   return planDeploy(values, envFilePath, commit, allowMissing, allowNoBackup)
 }
 

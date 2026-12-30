@@ -194,6 +194,8 @@ CREATE TABLE groups (
     imported_at TIMESTAMPTZ,
     changes_oldest_sequence BIGINT DEFAULT 0 NOT NULL,
     time_zone VARCHAR(64) DEFAULT 'UTC' NOT NULL,
+    deleted_actor_active TSTZMULTIRANGE DEFAULT '{}' NOT NULL,
+    deleted_actors_together TSTZMULTIRANGE DEFAULT '{}' NOT NULL,
     CONSTRAINT groups_name_check CHECK (length(btrim(name)) BETWEEN 1 AND 100),
     CONSTRAINT groups_description_check CHECK (char_length(description) <= 500),
     CONSTRAINT groups_color_check CHECK (color ~ '^#[0-9a-f]{6}$'),
@@ -207,6 +209,7 @@ CREATE INDEX idx_groups_updated_id_active
     WHERE deleted_at IS NULL;
 CREATE INDEX idx_groups_deleted_at ON groups (deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX idx_groups_created_by ON groups (created_by_user_id);
+CREATE INDEX idx_groups_deleted_actor_active ON groups (id) WHERE deleted_actor_active <> '{}';
 
 CREATE TABLE group_members (
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -237,6 +240,7 @@ CREATE TABLE user_totp (
     failed_attempts INT4 DEFAULT 0 NOT NULL,
     locked_until TIMESTAMPTZ,
     last_failure_at TIMESTAMPTZ,
+    recovery_code_hashes TEXT[] DEFAULT '{}' NOT NULL,
     CONSTRAINT user_totp_secret_check CHECK (length(secret) BETWEEN 1 AND 256),
     CONSTRAINT user_totp_last_accepted_step_check CHECK (last_accepted_step >= 0),
     CONSTRAINT user_totp_failed_attempts_check CHECK (failed_attempts >= 0)

@@ -1,4 +1,4 @@
-import type { APIRequestContext } from "@playwright/test"
+import type { APIRequestContext, Locator } from "@playwright/test"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { expectTabStaysIn, gotoApp, openProfile, signIn } from "./fixtures/app.ts"
 import { mailedCode, signUpWithCode } from "./fixtures/sign-up.ts"
@@ -26,27 +26,28 @@ test("after a reset a person reviews their other ways in and removes them all", 
     })
     expect(signUp.ok(), await signUp.text()).toBe(true)
 
-    // Chromium's virtual authenticator, a device that verifies the person at once. It leaves again
-    // before the sign-in page, whose autofill would sign in with the passkey by itself.
+    // Two devices expose the link to review individual methods in Security.
     const cdp = await page.context().newCDPSession(page)
     await cdp.send("WebAuthn.enable")
-    const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
-      options: {
-        protocol: "ctap2",
-        transport: "internal",
-        hasResidentKey: true,
-        hasUserVerification: true,
-        isUserVerified: true,
-        automaticPresenceSimulation: true,
-      },
-    })
     await signIn(page, email, password)
     await openProfile(page, "security")
-    await page.locator("[data-e2e=sign-in-method-add-passkey]").click()
-    await page.locator("[data-e2e=sign-in-method-link-password]").fill(password)
-    await page.locator("[data-e2e=sign-in-method-link-submit]").click()
-    await expect(page.locator("[data-e2e=sign-in-method-passkey]")).toBeVisible()
-    await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId })
+    for (const count of [1, 2]) {
+      const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+        options: {
+          protocol: "ctap2",
+          transport: "internal",
+          hasResidentKey: true,
+          hasUserVerification: true,
+          isUserVerified: true,
+          automaticPresenceSimulation: true,
+        },
+      })
+      await page.locator("[data-e2e=sign-in-method-add-passkey]").click()
+      await page.locator("[data-e2e=sign-in-method-link-password]").fill(password)
+      await page.locator("[data-e2e=sign-in-method-link-submit]").click()
+      await expect(page.locator("[data-e2e=sign-in-method-passkey]")).toHaveCount(count)
+      await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId })
+    }
 
     const notice = page.locator("[data-e2e=sign-in-review-notice]")
     await expect(notice).toHaveCount(0)
@@ -74,9 +75,18 @@ test("after a reset a person reviews their other ways in and removes them all", 
     const review = notice.locator("[data-e2e=sign-in-review-open]")
     const dialog = page.locator("[data-e2e=sign-in-review-dialog]")
     const field = dialog.locator("[data-e2e=sign-in-review-password]")
+    const intro = dialog.locator("[data-e2e=sign-in-review-intro]")
+    for (let visit = 0; visit < 2; visit++) {
+      await review.press("Enter")
+      await dialog.locator("[data-e2e=sign-in-review-security]").press("Enter")
+      await expect(dialog).toBeHidden()
+      await expect(page).toHaveURL("/profile/security")
+      await expect(page.locator("main h1")).toBeFocused()
+    }
+    await gotoApp(page, "/notes", review)
     await review.press("Enter")
-    await expect(dialog.locator("[data-e2e=sign-in-review-intro]")).toBeFocused()
-    await expect(dialog.locator("[data-e2e=sign-in-review-list] li")).toHaveCount(1)
+    await expect(intro).toBeFocused()
+    await expect(dialog.locator("[data-e2e=sign-in-review-list] li")).toHaveCount(2)
     await expect(dialog.locator("[data-e2e=sign-in-review-list]")).toContainText("Passkey")
     await expectTabStaysIn(page, "[data-e2e=sign-in-review-dialog]")
 
@@ -88,16 +98,42 @@ test("after a reset a person reviews their other ways in and removes them all", 
     await review.press("Enter")
     await expect(field).toHaveValue("")
 
+    const keep = dialog.locator("[data-e2e=sign-in-review-keep]")
+    const remove = dialog.locator("[data-e2e=sign-in-review-remove]")
+    /** Hold the request until focus has settled with the controls disabled. */
+    const answer = async (choice: Locator) => {
+      await expect(choice).toBeFocused()
+      const held = Promise.withResolvers<void>()
+      await page.route("**/api/auth/methods/review", async (route) => {
+        await held.promise
+        await route.continue()
+      }, { times: 1 })
+      try {
+        await page.keyboard.press("Enter")
+        await expect(choice).toBeDisabled()
+        await expect(intro).toBeFocused()
+      } finally {
+        held.resolve()
+      }
+    }
+    await keep.press("Enter")
+    await expect(field).toBeFocused()
     await field.fill("not the password")
-    await dialog.locator("[data-e2e=sign-in-review-remove]").click()
+    await page.keyboard.press("Tab")
+    await answer(keep)
     await expect(dialog.getByRole("alert")).toBeVisible()
     await expect(field).toBeFocused()
     await expect(field).toHaveValue("not the password")
 
     await field.fill(newPassword)
-    await field.press("Enter")
-    await expect(dialog.locator("[data-e2e=sign-in-review-keep]")).toBeFocused()
-    await dialog.locator("[data-e2e=sign-in-review-remove]").press("Enter")
+    await page.keyboard.press("Enter")
+    await expect(field).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(field).toBeFocused()
+    await page.keyboard.press("Tab")
+    await expect(keep).toBeFocused()
+    await page.keyboard.press("Tab")
+    await answer(remove)
     await expect(page.locator("[data-e2e=sign-in-review-removed]")).toBeVisible()
     await expect(dialog).toBeHidden()
     await expect(notice).toHaveCount(0)

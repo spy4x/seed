@@ -26,7 +26,7 @@ import appEn from "@i18n/app/en.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { leaveGuard } from "../state/leave.ts"
-import { invitationsStore } from "../state/invitations.ts"
+import { createInvitationsStore, invitationsStore } from "../state/invitations.ts"
 import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { sessionState } from "../state/session.ts"
 import { InvitationNewView } from "./InvitationNewView.tsx"
@@ -443,12 +443,43 @@ describe("InvitationNewView in the browser", () => {
     invitationsStore.reset()
   })
 
-  async function mount(): Promise<void> {
+  async function mount(beforeEffects?: () => Promise<void>): Promise<void> {
     groupsStore.groups.value = [known]
     root = window.document.createElement("div") as unknown as HTMLElement
     window.document.body.appendChild(root as never)
-    await act(() => draw(<InvitationNewView groupId={known.id} />, root!))
+    await act(() => {
+      draw(<InvitationNewView groupId={known.id} />, root!)
+      return beforeEffects?.()
+    })
   }
+
+  it("creates a link for this group on the first click before passive effects run", async () => {
+    const own = { ...invitationsStore }
+    const posts: string[] = []
+    const store = createInvitationsStore({
+      fetch: (url, init) => {
+        if (init?.method === "POST") {
+          posts.push(url)
+          return Promise.resolve(Response.json({ token: "first", mailSent: false }))
+        }
+        return Promise.resolve(Response.json({ invitations: [] }))
+      },
+    })
+    Object.assign(invitationsStore, store)
+    try {
+      await mount(async () => {
+        root!.querySelector<HTMLButtonElement>("[data-e2e=invitation-create]")!.click()
+        // EnhancedForm calls onSubmit in a microtask, before the browser runs passive effects.
+        await Promise.resolve()
+      })
+      expect(posts).toEqual([`/api/groups/${known.id}/invitations`])
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+      expect(root!.textContent).toContain("http://app.localhost/invite/first")
+    } finally {
+      await act(() => draw(null, root!))
+      Object.assign(invitationsStore, own)
+    }
+  })
 
   it("keeps the draft and focus when the group fills, then focuses only the server refusal", async () => {
     await mount()

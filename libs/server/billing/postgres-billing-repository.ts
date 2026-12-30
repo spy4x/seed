@@ -77,9 +77,11 @@ export class PostgresBillingRepository implements BillingRepository {
     return purchasedProductsOf(this.sql, groupId)
   }
 
-  async get(groupId: string): Promise<StoredSubscription | null> {
+  /** A trial reminder locks the subscription until it has released a skipped job's slot. */
+  async get(groupId: string, lock?: postgres.TransactionSql): Promise<StoredSubscription | null> {
+    const sql = lock ?? this.sql
     const row = (
-      await this.sql<SubscriptionRow[]>`
+      await sql<SubscriptionRow[]>`
         SELECT
           group_id,
           provider_subscription_id,
@@ -95,6 +97,7 @@ export class PostgresBillingRepository implements BillingRepository {
           founding
         FROM subscriptions
         WHERE group_id = ${groupId}
+        ${lock ? sql`FOR UPDATE` : sql``}
       `
     )[0]
     return row
@@ -238,9 +241,9 @@ export class PostgresBillingRepository implements BillingRepository {
   /**
    * Applies one verified webhook event in a single transaction: the event id is stored first, so a
    * second delivery finds it and changes nothing; then the group's subscription is replaced only
-   * when the event is not older than the one it holds, and the change is recorded on the group
-   * (`group.plan.changed` in the outbox). A failure rolls back the event id too, so the provider's
-   * retry is applied in full.
+   * when the event is not older than the one it holds. The first subscription or a change to its
+   * plan, status, billing period or cancellation flag records `group.plan.changed` in the outbox.
+   * A failure rolls back the event id too, so the provider's retry is applied in full.
    *
    * A different subscription that pays (trialing or active) while the group's held one pays too is
    * a duplicate, such as two checkouts paid side by side: the group keeps the held subscription
@@ -321,14 +324,19 @@ export class PostgresBillingRepository implements BillingRepository {
         return await applyPersonalEvent(transaction, userId, event, unknownPrice)
       }
 
-      const [{ held, refused }] = await transaction<{ held: boolean; refused: boolean }[]>`
+      const [{ held, refused, replaced }] = await transaction<
+        { held: boolean; refused: boolean; replaced: boolean }[]
+      >`
         SELECT EXISTS (
           SELECT 1 FROM subscriptions
           WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
         ) AS held, EXISTS (
           SELECT 1 FROM billing_duplicate_subscriptions
           WHERE provider_subscription_id = ${subscription.id}
-        ) AS refused
+        ) AS refused, EXISTS (
+          SELECT 1 FROM billing_replaced_subscriptions
+          WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
+        ) AS replaced
       `
       if (!held && refused) {
         return PLAN_GRANTING_STATUSES.includes(subscription.status) ? "canceling" : "stale"
@@ -361,6 +369,8 @@ export class PostgresBillingRepository implements BillingRepository {
           PLAN_GRANTING_STATUSES.includes(subscription.status) &&
           handedOver?.providerSubscriptionId !== subscription.id
         ) {
+          // A payment for a canceled plan the group replaced predates the transfer or deletion.
+          if (replaced) return "stale"
           await recordDuplicateSubscription(
             transaction,
             { key: "group_id", id: group.id },
@@ -441,11 +451,12 @@ export class PostgresBillingRepository implements BillingRepository {
       ) {
         await queueSeatSync(transaction, group.id)
       }
-      // Only a new plan, status or billing period is news to the group's pages; a renewal
-      // that moves the period's end is not. The owner pays, so the change is theirs; a deleted
-      // group still records it, so a restore shows the plan the provider reported meanwhile.
+      // Scheduling or undoing cancellation changes the date label on open Billing tabs.
+      // A renewal that only moves the date stays quiet. The owner pays, so the change is theirs.
+      // A deleted group still records it so a restore shows the plan the provider reported.
       const changed = before === undefined || before.planId !== planId ||
-        before.status !== subscription.status || before.billingPeriod !== period
+        before.status !== subscription.status || before.billingPeriod !== period ||
+        before.cancelAtPeriodEnd !== subscription.cancelAtPeriodEnd
       if (!changed) return applied
       await recordGroupChange(
         transaction,
@@ -466,7 +477,7 @@ export class PostgresBillingRepository implements BillingRepository {
 
 /**
  * Queues the owner's mails this change calls for: a payment that just failed, a cancellation just
- * made, and, for a trial whose end is new, the notice {@link trialNoticeAt} before that end. Each
+ * made or revealed by payment recovery, and the notice before a new, moved or resumed trial. Each
  * job checks again when it runs that its notice still holds.
  */
 async function scheduleNotices(
@@ -476,18 +487,24 @@ async function scheduleNotices(
   before: HeldRow | undefined,
   after: SubscriptionEvent["subscription"],
 ): Promise<void> {
-  const live = after.status !== SubscriptionStatus.Canceled
-  if (
-    after.status === SubscriptionStatus.PastDue && before?.status !== SubscriptionStatus.PastDue
-  ) {
+  const same = before?.providerSubscriptionId === after.id
+  const pastDue = after.status === SubscriptionStatus.PastDue
+  if (pastDue && (!same || before.status !== SubscriptionStatus.PastDue)) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PaymentFailed, groupId, occurredAt)
   }
-  if (live && after.cancelAtPeriodEnd && !before?.cancelAtPeriodEnd) {
+  // Payment failure takes priority. Queue the cancellation only once it can be mailed.
+  const recovered = before?.status === SubscriptionStatus.PastDue &&
+    (after.status === SubscriptionStatus.Active || after.status === SubscriptionStatus.Trialing)
+  if (
+    after.cancelAtPeriodEnd && !pastDue && after.status !== SubscriptionStatus.Canceled &&
+    (!same || !before.cancelAtPeriodEnd || recovered)
+  ) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PlanEnding, groupId, occurredAt)
   }
   if (
     after.status === SubscriptionStatus.Trialing && after.trialEnd !== null &&
-    before?.trialEnd?.getTime() !== after.trialEnd.getTime()
+    (before?.trialEnd?.getTime() !== after.trialEnd.getTime() ||
+      (before.cancelAtPeriodEnd && !after.cancelAtPeriodEnd))
   ) {
     await scheduleBillingNotice(
       sql,
