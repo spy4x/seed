@@ -119,6 +119,16 @@ exit \${FAIL:-0}
     const fake = `#!/bin/sh
 [ -z "$IN_FAKE" ] || exit 99
 export IN_FAKE=1 TOOL=\${0##*/}
+if [ "$TOOL" = rsync ] && [ -n "$EDIT_ENV" ]; then
+  for arg do prev=$last; last=$arg; done
+  if [ "$last" = deploy@home.example.net:app.next ]; then
+    echo "DEMO_MODE=$EDIT_ENV" > "${repo}/infra/envs/.env.prod"
+  else
+    cp -p "$prev" "${server}/received" || exit 96
+    printf %s "$prev" > "${server}/path"
+    [ "$RUN" != failure ] || exit 7
+  fi
+fi
 if [ "$TOOL" = rsync ] && [ "$SNAPSHOT" = yes ]; then
   for arg do prev=$last; last=$arg; done
   if [ "$last" = deploy@home.example.net:app.next ]; then
@@ -387,6 +397,26 @@ esac
     { mode: 0o755 },
   )
   return selector
+}
+
+for (const run of ["ordinary", "demo", "failure"]) {
+  Deno.test(`env snapshot survives a mid-copy edit and is removed after ${run} transfer`, async () => {
+    await inSandbox(async (sandbox) => {
+      if (run === "demo") await demo(sandbox)
+      const file = join(sandbox.repo, "infra/envs/.env.prod")
+      const original = await Deno.readFile(file)
+      const edit = run === "demo" ? "false" : "true"
+      const deploy = sandbox.deploy(run, { env: { EDIT_ENV: edit } })
+      expect(await deploy.done, deploy.output()).toBe(run === "failure" ? 7 : 0)
+      expect(await Deno.readTextFile(file)).toBe(`DEMO_MODE=${edit}\n`)
+      const received = join(sandbox.server, "received")
+      expect(await Deno.readFile(received)).toEqual(original)
+      expect((await Deno.stat(received)).mode! & 0o777).toBe(0o600)
+      const path = await Deno.readTextFile(join(sandbox.server, "path"))
+      expect(path.startsWith(sandbox.home + "/.local/state/seed-deploy/")).toBe(true)
+      await expect(Deno.stat(path)).rejects.toThrow(Deno.errors.NotFound)
+    })
+  })
 }
 
 Deno.test("a product's own demo deploys without the Seed scheduler", async () => {

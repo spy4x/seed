@@ -31,6 +31,10 @@ scheduler is busy, the pass is older than 24 hours or either provider cannot con
 for a fresh pass and retry. The copy uses a temporary checkout plus the generated changelog
 and sends the env file separately. Local edits and `--allow-dirty` cannot override this check.
 
+Every deploy sends a private copy of the env file it validated after taking the server lock.
+Edits during the copy take effect on the next deploy. The deploy removes the temporary copy
+on success or failure.
+
 For other deployments, `--allow-dirty` sends uncommitted changes. The server then runs code
 that matches no commit:
 

@@ -68,7 +68,7 @@ import { createEnvReader, readEnvVar } from "@spy4x/server/config"
 import { shellQuote } from "@spy4x/platform/universal/shell"
 import { deployLockPath, type DeployTarget, withDeployLock, withServerLock } from "./deploy-lock.ts"
 import { refuseOutdatedEnv } from "./env-age.ts"
-import { describeEnvFileError, readEnvFile } from "./env-file.ts"
+import { describeEnvFileError, parseEnvValues, readEnvFile } from "./env-file.ts"
 import { DATA_DIR, dataDir, OLDER_MAJORS } from "./postgres-data.ts"
 import { containerProvider } from "./proxy-network.ts"
 
@@ -694,16 +694,17 @@ async function main(): Promise<void> {
   let code: number
   try {
     const { local, target, envFilePath, home, demo } = await lockPathFor(Deno.args)
+    let envBytes: Uint8Array
     const read = async (file: string) => {
-      const values = await readEnvFile(file)
-      if (file === envFilePath) {
-        const current = readDeployTarget(values)
-        if (
-          current.path !== target.path || current.server !== target.server ||
-          (values.DEMO_MODE === "true") !== demo
-        ) {
-          throw new Error("The deploy target changed while waiting. Run the deploy again.")
-        }
+      if (file !== envFilePath) return await readEnvFile(file)
+      envBytes = await Deno.readFile(file)
+      const values = parseEnvValues(new TextDecoder().decode(envBytes), file)
+      const current = readDeployTarget(values)
+      if (
+        current.path !== target.path || current.server !== target.server ||
+        (values.DEMO_MODE === "true") !== demo
+      ) {
+        throw new Error("The deploy target changed while waiting. Run the deploy again.")
       }
       return values
     }
@@ -732,11 +733,13 @@ async function main(): Promise<void> {
       await prepare()
       return await withServerLock(target, async (guard) => {
         const steps = await prepare()
-        const dir = commit
-          ? await Deno.makeTempDir({ dir: join(home, ".local/state/seed-deploy") })
-          : undefined
+        const dir = await Deno.makeTempDir({ dir: join(home, ".local/state/seed-deploy") })
         try {
-          const source = dir && commit ? await demoSource(dir, commit) : undefined
+          // Only replace the second rsync's source. The first still excludes the original path.
+          const snapshot = join(dir, ".env")
+          await Deno.writeFile(snapshot, envBytes, { mode: 0o600 })
+          steps[1].args.splice(-2, 1, snapshot)
+          const source = commit ? await demoSource(dir, commit) : undefined
           return await runSteps(steps, (step) => {
             const args = step.command === "ssh"
               ? [target.server, `${guard()} && sh -c ${shellQuote(step.args[1])}`]
@@ -744,7 +747,7 @@ async function main(): Promise<void> {
             return run({ ...step, args }, step === steps[0] ? source : undefined)
           })
         } finally {
-          if (dir) await Deno.remove(dir, { recursive: true })
+          await Deno.remove(dir, { recursive: true })
         }
       })
     })
