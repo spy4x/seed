@@ -193,6 +193,17 @@ The app's steps need `SPA_UMAMI_WEBSITE_ID` ([The app's events](#the-apps-events
 - **Freshness**: the API keeps each answer for 5 minutes, one copy for every operator, and shows the
   last one with a warning while Umami does not answer. "Refresh numbers" reads past it.
 
+## Completed sign-ups
+
+The weekly report and the operator dashboard count a sign-up when someone registers directly
+(`SIGNED_UP`) or keeps a guest account (`GUEST_KEPT`). They use the time of the event in
+`auth_audits`. Starting a guest session and signing in again add nothing to this count.
+The dashboard tracks guest starts separately.
+
+These counts cover only retained audit events. Periods before recording began or with missing
+events can show too few sign-ups. The account creation date cannot fill those gaps because a
+guest may register weeks later.
+
 ## The app's events
 
 The app (the SPA) sends four events, so a founder can see whether people who sign up reach a first

@@ -306,6 +306,8 @@ Deno.test("the dashboard counts people, sign-ups and activity, and carries no co
       WHERE id = ${alan.id}`
     await sql`INSERT INTO auth_audits (user_id, event_type, created_at)
       VALUES (${ada.id}, ${AuthAuditEventType.SIGNED_IN}, ${now}),
+        (${ada.id}, ${AuthAuditEventType.SIGNED_UP}, ${now}),
+        (${linus.id}, ${AuthAuditEventType.SIGNED_UP}, ${daysAgo(10)}),
         (${grace.id}, ${AuthAuditEventType.SIGNED_IN}, ${daysAgo(1)})`
     await sql`UPDATE users SET last_seen_at = NULL WHERE id IN (${ada.id}, ${grace.id})`
     const [before] = await sql<{ groups: number; notes: number }[]>`
@@ -326,7 +328,7 @@ Deno.test("the dashboard counts people, sign-ups and activity, and carries no co
     expect(stats).toMatchObject({
       people: 3,
       blocked: 1,
-      newThisWeek: { current: 2, previous: 1 },
+      newThisWeek: { current: 1, previous: 1 },
       activeToday: { current: 1, previous: 1 },
       activeThisWeek: { current: 2, previous: 1 },
       groups: before.groups + 1,
@@ -336,10 +338,10 @@ Deno.test("the dashboard counts people, sign-ups and activity, and carries no co
     expect(stats.signUpsPerDay.at(-1)!.day).toBe(day(now))
     expect(nonZero(stats.signUpsPerDay)).toEqual([
       { day: day(daysAgo(10)), count: 1 },
-      { day: day(daysAgo(3)), count: 1 },
       { day: day(now), count: 1 },
     ])
     expect(nonZero(stats.activePerDay)).toEqual([
+      { day: day(daysAgo(10)), count: 1 },
       { day: day(daysAgo(9)), count: 1 },
       { day: day(daysAgo(1)), count: 1 },
       { day: day(now), count: 1 },
