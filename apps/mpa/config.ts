@@ -117,8 +117,9 @@ export const ROBOTS_POLICY: RobotsPolicy = {
  * and `MPA_DOMAIN`, the optional pair `MPA_UMAMI_ORIGIN` and `MPA_UMAMI_WEBSITE_ID`, and the
  * optional `INDEXNOW_KEY` and `DEMO_ORIGIN`, `DEMO_MODE` with `ADMIN_DOMAIN`, `NOTES` and
  * `TURNSTILE_SITE_KEY`, `SIGN_UP`, `BILLING_PROVIDER` and `BILLING_REFERRALS`, `SECURITY_CONTACT`
- * and `SECURITY_PAGE`. Throws when either of those two is malformed, when a required one is missing, when `MPA_DOMAIN` carries a scheme (it would become the host `https`),
- * when only one of the Umami pair is set, when the IndexNow key is malformed, or when `DEMO_ORIGIN`
+ * and `SECURITY_PAGE`. Throws when either of those two is malformed, when a required one is
+ * missing, when `MPA_DOMAIN` carries a scheme (it would become the host `https`), when only one of
+ * the Umami pair is set, when the IndexNow key is malformed, or when `DEMO_ORIGIN`
  * is not a bare `https:` origin, so a misconfigured MPA refuses to start. A bad billing value only
  * leaves the referral reward unnamed: the API is the one that refuses it.
  */
