@@ -78,6 +78,19 @@ Deno.test("the demo seed gives each successful payment a receipt until the wipe"
   })
 })
 
+Deno.test("everyone in the demo with two-factor on has ten stored recovery codes", async () => {
+  await withDemo(async (sql) => {
+    const rows = await sql<{ hashes: string[] }[]>`
+      SELECT recovery_code_hashes AS hashes FROM user_totp
+    `
+    expect(rows.length).toBeGreaterThan(0)
+    for (const { hashes } of rows) {
+      expect(hashes.filter((hash) => /^[0-9a-f]{64}$/.test(hash))).toHaveLength(10)
+    }
+    expect(new Set(rows.flatMap(({ hashes }) => hashes)).size).toBe(rows.length * 10)
+  })
+})
+
 Deno.test("the demo seed's history fills the admin panel's screens", async (t) => {
   await withDemo(async (sql) => {
     await t.step(

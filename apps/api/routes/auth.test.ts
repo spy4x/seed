@@ -133,7 +133,7 @@ describe("auth routes rate-limit", () => {
     onStoreError: () => {},
   }
 
-  const otpPaths = ["/auth/totp/check", "/auth/totp/connect/finish"]
+  const otpPaths = ["/auth/totp/check", "/auth/totp/recover", "/auth/totp/connect/finish"]
   const strictByIpRoutes = anonymousRoutes.filter((route) => route.body)
   const otpRoutes = sessionRoutes.filter((route) => otpPaths.includes(route.path))
   const strictByUserRoutes = sessionRoutes.filter((route) =>
@@ -285,14 +285,14 @@ describe("auth routes rate-limit", () => {
     expect(statuses).toEqual([401, 401, 200, 401, 200, 401, 401, 429, 429])
   })
 
-  it("counts totp/check and totp/connect/finish against one one-time-code budget", async () => {
+  it("counts every one-time-code route against one one-time-code budget", async () => {
     const { app, calls } = buildApp(undefined, {
       rateLimits: createAuthRateLimits(tightLimits),
       succeed: false,
     })
     const statuses = []
     for (let attempt = 0; attempt < 6; attempt++) {
-      statuses.push((await send(app, otpRoutes[attempt % 2], sameOriginHeaders)).status)
+      statuses.push((await send(app, otpRoutes[attempt % 3], sameOriginHeaders)).status)
     }
 
     expect(statuses.slice(5)).toEqual([429])

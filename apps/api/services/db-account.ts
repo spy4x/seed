@@ -390,12 +390,18 @@ export function userTotpAccess(sql: Sql) {
     /**
      * Finishes enrolment with the step of the code that proved `secret`. Conditional, so a step
      * that is not later than the last accepted one changes nothing, and neither does a code for a
-     * secret that a new start replaced meanwhile.
+     * secret that a new start replaced meanwhile. The recovery codes' hashes are stored with it.
      */
-    confirm: async (userId: number, secret: string, step: number): Promise<boolean> =>
+    confirm: async (
+      userId: number,
+      secret: string,
+      step: number,
+      recoveryCodeHashes: string[],
+    ): Promise<boolean> =>
       (await sql`
         UPDATE user_totp
-        SET confirmed_at = NOW(), last_accepted_step = ${step}, updated_at = NOW()
+        SET confirmed_at = NOW(), last_accepted_step = ${step}, updated_at = NOW(),
+          recovery_code_hashes = ${recoveryCodeHashes}
         WHERE user_id = ${userId} AND secret = ${secret} AND confirmed_at IS NULL
           AND (last_accepted_step IS NULL OR last_accepted_step < ${step})
         RETURNING user_id
@@ -409,6 +415,18 @@ export function userTotpAccess(sql: Sql) {
         UPDATE user_totp SET last_accepted_step = ${step}, updated_at = NOW()
         WHERE user_id = ${userId} AND confirmed_at IS NOT NULL
           AND (last_accepted_step IS NULL OR last_accepted_step < ${step})
+        RETURNING user_id
+      `).length === 1,
+    /**
+     * Removes a recovery code's hash from a confirmed enrolment. Conditional, so of two requests
+     * carrying the same code only one succeeds.
+     */
+    spendRecoveryCode: async (userId: number, hash: string): Promise<boolean> =>
+      (await sql`
+        UPDATE user_totp
+        SET recovery_code_hashes = array_remove(recovery_code_hashes, ${hash}), updated_at = NOW()
+        WHERE user_id = ${userId} AND confirmed_at IS NOT NULL
+          AND ${hash} = ANY(recovery_code_hashes)
         RETURNING user_id
       `).length === 1,
     /** Removes the enrolment, finished or not. */
