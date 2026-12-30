@@ -176,6 +176,11 @@ export default {
   "HomeStatus.languages": "アプリ、管理画面、このWebサイトが9言語に対応：{languages}",
   "HomeStatus.notBuiltAndroid": "Playストアで配信するAndroidアプリ",
   "HomeStatus.notBuiltDesktop": "Windows、macOS、Linux向けのデスクトップアプリ",
+  "Testimonials.eyebrow": "利用者の声",
+  "Testimonials.title": "Seedを試した人たちの感想",
+  "Testimonials.lead":
+    "Seedのアプリから送られたフィードバックの中から選び、書いた人の許可を得て全文を掲載しています。",
+  "Testimonials.pictureAlt": "感想を寄せた人のプロフィール写真",
   "HomeFaq.tryQuestion": "アカウントなしで試せますか？",
   "HomeFaq.tryAnswer":
     "はい。「ライブデモを試す」を押すと、サンプルデータ入りのゲストアカウントでアプリが開きます。メールアドレスもパスワードも不要です。ログイン方法を追加することもできますが、デモのデータは毎日消去されます。Seed自体にはアカウントが一切不要で、GitHubからクローンするだけです。",
