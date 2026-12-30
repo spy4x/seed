@@ -1523,6 +1523,7 @@ export default {
   "Notes.deletedEmpty": "Keine gelöschten Notizen",
   "Notes.loading": "Notizen werden geladen …",
   "Notes.offlineUnavailable": "Notizen sind offline noch nicht verfügbar",
+  "Notes.olderOffline": "Geh online, um ältere Notizen zu sehen.",
   "Notes.offlineHint": "Geh online, um die Notizen dieser Gruppe auf dieses Gerät zu laden.",
   "Notes.empty": "Noch keine Notizen",
   "Notes.emptyHint": "Notizen, die du hier schreibst, sehen alle in {group}.",

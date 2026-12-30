@@ -9,7 +9,7 @@ import type { NoteItem, NotePage, NotesDependencies } from "../state/notes.ts"
 import { TAGS_COLLECTION } from "./tags-collection.ts"
 import { databasePrefix, type NoteEntry, type NotePayload, type NotesCache } from "./notes-cache.ts"
 import { aggregateCollection, aggregateOps } from "./aggregate-collection.ts"
-import { type DeviceCopy, pullOrKeep } from "./device-copy.ts"
+import { type DeviceCopy, keepCopyOnFailure, pullOrKeep } from "./device-copy.ts"
 import { whileBusy } from "../state/while-busy.ts"
 
 /**
@@ -101,6 +101,7 @@ export function notesCollection(
 
 /** What the notes dependencies need of the running layer. */
 export interface NotesLayer {
+  window?: number
   /** The pull that brings a group's copy up to date, and the drop for a group refused. */
   copy: Pick<DeviceCopy, "pull" | "drop" | "cursor">
   /** The device's copy of the notes. */
@@ -142,17 +143,39 @@ export function offlineNotes(
 
   return {
     ...online,
-    async fetchPage(groupId, _cursor, deleted, allowCached = true): Promise<NotePage> {
+    async fetchPage(groupId, cursor, deleted, allowCached = true): Promise<NotePage> {
       const layer = current()
       // The deleted notes are read from the server only: the device keeps no copy of them.
       if (!layer || deleted) {
-        return await whileBusy(() => online.fetchPage(groupId, _cursor, deleted))
+        return await whileBusy(() => online.fetchPage(groupId, cursor, deleted))
       }
-      const pulled = await pullOrKeep(layer, groupId, allowCached)
-      const notes = await ops.list(layer, groupId)
+      const pulled = cursor !== null || await pullOrKeep(layer, groupId, allowCached)
+      // Count saved rows before the queue hides deletes or adds unsent notes. The pull orders by
+      // sequence, the list by update time, so only a server cursor can continue the list.
+      const saved = cursor === null ? await layer.cache.read(groupId) : []
+      const windowed = cursor !== null || !!layer.window && saved.length >= layer.window
+      if (windowed && pulled) {
+        let page: NotePage
+        try {
+          page = await whileBusy(() => online.fetchPage(groupId, cursor))
+        } catch (error) {
+          await keepCopyOnFailure(layer, groupId, error, allowCached)
+          return { notes: await ops.list(layer, groupId), nextCursor: null, windowState: "saved" }
+        }
+        const rows = new Map(saved.map((note) => [note.id, note]))
+        for (const note of page.notes) rows.set(note.id, note)
+        const notes = await layer.notes.overlay([...rows.values()], groupId)
+        return { notes, nextCursor: page.nextCursor, windowState: "online" }
+      }
+      const notes = await layer.notes.overlay(saved, groupId)
       const offlineUnavailable = !pulled && notes.length === 0 &&
         await layer.copy.cursor(groupId) === undefined
-      return { notes, nextCursor: null, offlineUnavailable }
+      return {
+        notes,
+        nextCursor: null,
+        offlineUnavailable,
+        windowState: windowed ? "saved" : undefined,
+      }
     },
     async get(groupId, id, allowCached = true) {
       const layer = current()

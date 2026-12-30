@@ -59,8 +59,8 @@ A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
    downloads every note body. A group past L needs its first read to bring the recent notes first,
    which is a product decision as much as a query. The server now answers a full read for only the
    newest N notes (`window`, [offline data](offline-data.md#a-window-of-the-newest-notes)); it is
-   off by default (`SPA_OFFLINE_WINDOW`). The list past the window and tag counts come in
-   [#2198](https://github.com/spy4x/seed/issues/2198).
+   off by default (`SPA_OFFLINE_WINDOW`). The online list pages past the window on scroll.
+   Tag counts still use local notes ([#3798](https://github.com/spy4x/seed/issues/3798)).
 4. **More CPU is not the answer yet.** At S and M the API's one core fills first, from 8 readers.
    From L on, Postgres's two cores fill with one or two readers. Item 1 (fixed) should move L and
    XL back to the S and M pattern; the parallel reads were not measured again.

@@ -1257,6 +1257,7 @@ export default {
   "Notes.deletedEmpty": "没有已删除的笔记",
   "Notes.loading": "正在加载笔记…",
   "Notes.offlineUnavailable": "暂时无法离线查看笔记",
+  "Notes.olderOffline": "联网后可查看更早的笔记。",
   "Notes.offlineHint": "请联网，将此群组的笔记加载到这台设备上。",
   "Notes.empty": "还没有笔记",
   "Notes.emptyHint": "你在这里写的笔记会与{group}的所有人共享。",

@@ -1734,6 +1734,7 @@ export default {
   "Notes.deletedEmpty": "لا ملاحظات محذوفة",
   "Notes.loading": "جارٍ تحميل الملاحظات…",
   "Notes.offlineUnavailable": "الملاحظات غير متاحة بلا اتصال بعد",
+  "Notes.olderOffline": "اتصل بالإنترنت لرؤية الملاحظات الأقدم.",
   "Notes.offlineHint": "اتصل بالإنترنت لتحميل ملاحظات هذه المجموعة على هذا الجهاز.",
   "Notes.empty": "لا ملاحظات بعد",
   "Notes.emptyHint": "الملاحظات التي تكتبها هنا يراها كل أعضاء {group}.",

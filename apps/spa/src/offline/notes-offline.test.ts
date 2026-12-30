@@ -9,6 +9,7 @@ import {
 import type { CallPort } from "@spy4x/realtime/calls"
 import { createCollections } from "@spy4x/realtime/collections"
 import { RealtimeRequestError } from "@spy4x/realtime"
+import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { createMemoryOutboxStore } from "@spy4x/realtime/outbox"
 import { signal } from "@preact/signals"
 import { FakeChannel } from "@spy4x/realtime/testing"
@@ -100,7 +101,7 @@ function layerWith(online: { socket: boolean }, net?: Network) {
 
 /**
  * Server-side dependencies whose network the test switches off and on. `pages` are the pages of the
- * notes list, which only a read with no layer pages through; the layer pulls them all at once.
+ * notes list. The pull can serve a smaller window through `server.notes`.
  */
 function network(pages: NoteItem[][]) {
   const state: Network["state"] = { up: true, reads: 0 }
@@ -127,6 +128,130 @@ function network(pages: NoteItem[][]) {
 }
 
 describe("offline notes reads", () => {
+  it(`reads five notes online with three saved and keeps only three offline`, async () => {
+    const saved = [note("a"), note("b"), note("c")]
+    const { online, net, state } = network([[note("d"), ...saved, note("e")]])
+    net.server.notes = saved
+    const layer = { ...layerWith({ socket: false }, net), window: 3 }
+    const store = createNotesStore(offlineNotes(online, () => layer))
+    await store.open(groupId, null)
+    expect(store.notes.value.map((n) => n.id).sort()).toEqual(["a", "b", "c", "d", "e"])
+    expect((await layer.cache.read(groupId)).length).toBe(3)
+    state.up = false
+    await store.open("other", null)
+    await store.open(groupId, null)
+    expect(store.notes.value.map((n) => n.id).sort()).toEqual(["a", "b", "c"])
+    expect(store.windowState.value).toBe("saved")
+    state.up = true
+    await store.refresh()
+    expect(store.windowState.value).toBe("online")
+    expect(store.notes.value.length).toBe(5)
+  })
+
+  it(`pages only on demand, preserving queued edits and deletes across overlaps`, async () => {
+    const { online, net, state } = network([[note("b"), note("c")], [
+      note("c"),
+      note("a"),
+      note("d"),
+    ]])
+    net.server.notes = [note("a"), note("b")]
+    const layer = { ...layerWith({ socket: false }, net), window: 2 }
+    await layer.seed(net.server.notes)
+    const deps = offlineNotes(online, () => layer)
+    await deps.update({ groupId, id: "b", version: 1, title: "mine", body: "", tagIds: [] })
+    await deps.delete({ groupId, id: "a", version: 1 })
+    const store = createNotesStore(deps)
+    await store.open(groupId, null)
+    expect(store.notes.value.map((n) => n.title).sort()).toEqual(["c", "mine"])
+    expect(state.reads).toBe(2)
+    await Promise.all([store.loadMore(), store.loadMore()])
+    expect(store.notes.value.map((n) => n.title).sort()).toEqual(["c", "d", "mine"])
+    expect(state.reads).toBe(3)
+  })
+
+  it(`uses only saved notes when REST fails, but drops a refused copy`, async () => {
+    const { online, net } = network([[note("a")]])
+    const layer = { ...layerWith({ socket: false }, net), window: 1 }
+    let failure: Error = new TypeError("Failed to fetch")
+    online.fetchPage = () => Promise.reject(failure)
+    const deps = offlineNotes(online, () => layer)
+    const page = await deps.fetchPage(groupId, null)
+    expect(page.notes).toEqual([note("a")])
+    expect(page.windowState).toBe("saved")
+    failure = new ReadRefused("denied", 403, "forbidden")
+    await expect(deps.fetchPage(groupId, null)).rejects.toThrow("denied")
+    expect(await layer.cache.read(groupId)).toEqual([])
+  })
+
+  it(`continues when a queued delete hides the entire first page`, async () => {
+    const { online, net } = network([[note("a")], [note("b")]])
+    net.server.notes = [note("a")]
+    const layer = { ...layerWith({ socket: false }, net), window: 1 }
+    await layer.seed(net.server.notes)
+    const deps = offlineNotes(online, () => layer)
+    await deps.delete({ groupId, id: "a", version: 1 })
+    const store = createNotesStore(deps)
+    await store.open(groupId, null)
+    expect(store.notes.value).toEqual([])
+    await store.loadMore()
+    expect(store.notes.value).toEqual([note("b")])
+  })
+
+  it(`ignores a page that arrives after switching groups`, async () => {
+    const { online, net } = network([[note("a")], [note("b")]])
+    net.server.notes = [note("a")]
+    const layer = { ...layerWith({ socket: false }, net), window: 1 }
+    const store = createNotesStore(offlineNotes(online, () => layer))
+    await store.open(groupId, null)
+    const late = Promise.withResolvers<NotePage>()
+    online.fetchPage = () => late.promise
+    const pending = store.loadMore()
+    await store.open("other", null)
+    late.resolve({ notes: [note("b")], nextCursor: "more" })
+    await pending
+    expect(store.notes.value).toEqual([])
+    expect(store.nextCursor.value).toBeNull()
+    expect(store.windowState.value).toBeUndefined()
+  })
+
+  it(`falls back to the saved copy if the next page cannot be reached`, async () => {
+    const { online, net, state } = network([[note("b")], [note("c")]])
+    net.server.notes = [note("a")]
+    const layer = { ...layerWith({ socket: false }, net), window: 1 }
+    const store = createNotesStore(offlineNotes(online, () => layer))
+    await store.open(groupId, null)
+    expect(store.notes.value.length).toBe(2)
+    state.up = false
+    await store.loadMore()
+    expect(store.notes.value).toEqual([note("a")])
+    expect(store.nextCursor.value).toBeNull()
+    expect(store.windowState.value).toBe("saved")
+  })
+
+  it(`rejects a failed sync but removes server-only rows and shows the offline limit`, async () => {
+    const { online, net, state } = network([[note("a"), note("b")]])
+    net.server.notes = [note("a")]
+    const layer = { ...layerWith({ socket: false }, net), window: 1 }
+    const store = createNotesStore(offlineNotes(online, () => layer))
+    await store.open(groupId, null)
+    state.up = false
+    await expect(store.refresh()).rejects.toThrow("Failed to fetch")
+    expect(store.notes.value).toEqual([note("a")])
+    expect(store.windowState.value).toBe("saved")
+    state.up = true
+    await store.refresh()
+    expect(store.notes.value.length).toBe(2)
+    expect(store.windowState.value).toBe("online")
+  })
+
+  it(`leaves smaller groups on the device path`, async () => {
+    const { online, net, state } = network([[note("a")]])
+    const layer = { ...layerWith({ socket: false }, net), window: 2 }
+    const page = await offlineNotes(online, () => layer).fetchPage(groupId, null)
+    expect(page.windowState).toBeUndefined()
+    expect(state.reads).toBe(1)
+  })
+
   it(`distinguishes a missing offline copy from a downloaded empty group`, async () => {
     const { state, online, net } = network([[]])
     const layer = layerWith({ socket: false }, net)

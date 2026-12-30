@@ -1623,6 +1623,7 @@ export default {
   "Notes.deletedEmpty": "Aucune note supprimée",
   "Notes.loading": "Chargement des notes…",
   "Notes.offlineUnavailable": "Les notes ne sont pas encore disponibles hors ligne",
+  "Notes.olderOffline": "Connectez-vous à Internet pour voir les notes plus anciennes.",
   "Notes.offlineHint":
     "Connectez-vous à Internet pour charger les notes de ce groupe sur cet appareil.",
   "Notes.empty": "Aucune note pour l’instant",

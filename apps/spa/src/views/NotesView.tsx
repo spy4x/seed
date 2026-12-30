@@ -1,5 +1,5 @@
 import { batch, useSignal } from "@preact/signals"
-import { useEffect, useMemo } from "preact/hooks"
+import { useEffect, useMemo, useRef } from "preact/hooks"
 import { useUrlFilters } from "@spy4x/preact-signals/use-url-filters"
 import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
 import { useLocation, useSearch } from "wouter-preact"
@@ -56,6 +56,18 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
   const groupId = selectionStore.groupId.value
   const refused = usePlanRefusals(groupId, planSources)
   useUndoToast(store, !refused.notes)
+  useEffect(() => {
+    const update = () => {
+      if (store.windowState.value) void store.refresh().catch(() => {})
+    }
+    addEventListener("offline", update)
+    addEventListener("online", update)
+    if (navigator.onLine === false && store.windowState.value === "online") update()
+    return () => {
+      removeEventListener("offline", update)
+      removeEventListener("online", update)
+    }
+  }, [])
   useEffect(() => {
     if (groupId) {
       void store.open(groupId, null)
@@ -134,6 +146,20 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
   const membership = groupId
     ? groupsStore.groups.value.find((group) => group.id === groupId)
     : undefined
+  const end = useRef<HTMLDivElement>(null)
+  const cursor = membership && !store.showDeleted.value ? store.nextCursor.value : null
+  // A filtered list might never fill the screen. Wait for another scroll there instead of
+  // chasing every server page while the end stays in view.
+  const filtered = filters.q || filters.tagIds.length || filters.author || filters.mine
+  const watch = filtered ? !!cursor : cursor
+  useEffect(() => {
+    if (!watch || !end.current) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) void store.loadMore()
+    })
+    observer.observe(end.current)
+    return () => observer.disconnect()
+  }, [watch, groupId])
   const user = sessionState.value.user
   const youId = user?.id ?? null
   const members = membersStore.groupId.value === groupId ? membersStore.members.value : null
@@ -171,6 +197,10 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
               onReview={(id) => reviewChanges(id, navigate)}
             />
           )}
+          {groupId && groupId === store.groupId.value && !store.showDeleted.value &&
+            store.windowState.value === "saved" && (
+            <p class="text-sm text-muted">{t.t(`Notes.olderOffline`)}</p>
+          )}
           <OnboardingView planSources={planSources} />
         </>
       }
@@ -180,6 +210,7 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
         ? { id: membership.id, name: membership.name, canWrite: canWrite(membership.role) }
         : null}
       notes={notes}
+      endRef={cursor ? end : undefined}
       tags={tagsStore.tags.value}
       // `n` is bound while the notes are on (`shortcutRows`), and only then is this page routed.
       singleKeys={singleKeys.on.value}

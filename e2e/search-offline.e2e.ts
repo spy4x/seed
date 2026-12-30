@@ -63,6 +63,60 @@ test.describe("search with no network", () => {
   // Signs up, loads the app twice so the service worker holds it, and starts it again offline.
   test.describe.configure({ timeout: 60_000 })
 
+  test("reads five online and searches only the three saved notes offline", async ({ browser, request }) => {
+    const user = `e2e_window_${uuidV7()}@example.com`
+    const context = await browser.newContext({
+      baseURL: test.info().project.use.baseURL,
+      serviceWorkers: "block",
+    })
+    try {
+      // Seed before the first app load, or the changes feed could save all five incrementally.
+      await signUp(context.request, user)
+      const groupId = uuidV7()
+      const group = await context.request.post(`${apiBase}/api/groups`, {
+        headers,
+        data: { id: groupId, name: "Field trip" },
+      })
+      expect(group.status(), await group.text()).toBe(201)
+      await payForGroup(context.request, apiBase, groupId)
+      for (const title of ["Snorkel", "Map", "Shoes", "Tent", "Jacket"]) {
+        await seedNote(context.request, headers, { groupId, id: uuidV7(), title, body: "" })
+      }
+      const selected = await context.request.put(`${apiBase}/api/groups/selected`, {
+        headers,
+        data: { groupId },
+      })
+      expect(selected.ok(), await selected.text()).toBe(true)
+      const page = await context.newPage()
+      await page.route("**/config.json", async (route) => {
+        const config = await (await route.fetch()).json()
+        await route.fulfill({ json: { ...config, offlineWindow: 3 } })
+      })
+      const titles = page.locator("[data-e2e=note-item-title]")
+      await gotoApp(page, "/notes", page.locator("[data-e2e=note-list]"))
+      await expect(titles).toHaveCount(5)
+      await context.setOffline(true)
+      const hint = page.getByText("Connect to see older notes.")
+      await expect(hint).toBeVisible()
+      await expect(titles).toHaveCount(3)
+      const palette = page.locator("[data-e2e=search]")
+      const field = palette.getByRole("combobox")
+      await page.locator("[data-e2e=shell-search-rail] button").click()
+      await field.fill("jacket")
+      await expect(palette.getByRole("group").first()).toContainText("Notes on this device")
+      await expect(palette.getByRole("option").filter({ hasText: "Jacket" })).toBeVisible()
+      await field.fill("snorkel")
+      await expect(palette.getByText(/Nothing on this device matches/)).toBeVisible()
+      await field.press("Escape")
+      await context.setOffline(false)
+      await expect(titles).toHaveCount(5)
+      await expect(hint).toBeHidden()
+    } finally {
+      await context.close()
+      await cleanup(request, user)
+    }
+  })
+
   test("searches the notes on this device and says so, and offers to create what nothing matches", async ({ browser, request }) => {
     const user = "e2e_search_offline@example.com"
     await cleanup(request, user)

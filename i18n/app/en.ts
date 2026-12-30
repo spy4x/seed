@@ -1442,6 +1442,7 @@ export default {
   "Notes.deletedEmpty": "No deleted notes",
   "Notes.loading": "Loading notes…",
   "Notes.offlineUnavailable": "Notes aren’t available offline yet",
+  "Notes.olderOffline": "Connect to see older notes.",
   "Notes.offlineHint": "Go online to load this group’s notes on this device.",
   "Notes.empty": "No notes yet",
   "Notes.emptyHint": "Notes you write here are shared with everyone in {group}.",

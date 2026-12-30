@@ -83,6 +83,8 @@ export interface NotesScreenProps {
   notes: readonly NoteRow[]
   loading: boolean
   offlineUnavailable?: boolean
+  /** The app observes this marker to request another page as the list ends. */
+  endRef?: Ref<HTMLDivElement>
   /** The error of the list itself, such as a failed read. */
   listError: Message | null
   /**
@@ -585,6 +587,7 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
             </ScreenForm>
           )
           : list}
+        {!deletedMode && props.endRef && <div ref={props.endRef} aria-hidden="true" />}
       </Stack>
       {moving && (
         <MoveNoteDialog

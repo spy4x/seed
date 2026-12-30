@@ -229,6 +229,61 @@ describe("NotesView", () => {
       })
     }
 
+    it("waits for the end of a filtered list before requesting another page", async () => {
+      const original = { loadMore: notesStore.loadMore, cursor: notesStore.nextCursor.value }
+      const Observer = globalThis.IntersectionObserver
+      let reachEnd: (() => void) | undefined
+      let reads = 0
+      try {
+        Object.assign(globalThis, {
+          IntersectionObserver: class {
+            constructor(private receive: (entries: { isIntersecting: boolean }[]) => void) {}
+            observe(element: Element) {
+              if (element.getAttribute("aria-hidden") === "true") {
+                reachEnd = () => this.receive([{ isIntersecting: true }])
+              }
+            }
+            disconnect() {}
+          },
+        })
+        notesStore.nextCursor.value = "page-two"
+        notesStore.loadMore = () => {
+          reads++
+          return Promise.resolve()
+        }
+        await mountAt("/notes?q=plan")
+        expect(reads).toBe(0)
+        expect(reachEnd).toBeDefined()
+        reachEnd!()
+        expect(reads).toBe(1)
+        // A narrow filter may never fill the viewport. A new cursor alone must not rearm it.
+        const first = reachEnd
+        await act(() => {
+          notesStore.nextCursor.value = "page-three"
+        })
+        expect(reachEnd).toBe(first)
+      } finally {
+        globalThis.IntersectionObserver = Observer
+        notesStore.loadMore = original.loadMore
+        notesStore.nextCursor.value = original.cursor
+      }
+    })
+
+    it("explains the saved window until online notes return", async () => {
+      const original = notesStore.windowState.value
+      try {
+        notesStore.windowState.value = "saved"
+        await mountAt("/notes")
+        expect(root!.textContent).toContain("Connect to see older notes.")
+        await act(() => {
+          notesStore.windowState.value = "online"
+        })
+        expect(root!.textContent).not.toContain("Connect to see older notes.")
+      } finally {
+        notesStore.windowState.value = original
+      }
+    })
+
     it("reuses the notes while typing and searches changed notes immediately", async () => {
       const saved = notesStore.notes.value
       let reads = 0
