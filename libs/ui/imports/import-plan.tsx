@@ -1,6 +1,6 @@
 /**
  * What the import pages say when the group's plan has no room for the file (`docs/imports.md`,
- * "Plan limits"): in the picker's place before an upload, and over the buttons after a save.
+ * "Plan limits"): in the picker's place before an upload, and before the preview after a save.
  *
  * @module
  */
