@@ -772,6 +772,7 @@ export default {
     "other": "With {count} members, <group>{group}</group> would pay {total} a year.",
   },
   "GroupBillingPanel.saving": "{amount} less than paying monthly.",
+  "GroupBillingPanel.savingMember": "{amount} less per member than paying monthly.",
   "GroupBillingPanel.finePrintYear":
     "Billed yearly per member. Cancel anytime and keep {plan} until the period ends.",
   "GroupBillingPanel.trialThenYear":
@@ -825,7 +826,7 @@ export default {
     "other": "Changed your mind? Ask within {count} days for a full refund.",
   },
   "GroupBillingPanel.yearlyOffer": "Or {price} a year, {amount} less.",
-  "GroupBillingPanel.yearlyOfferMember": "Or {price} per member a year, {amount} less.",
+  "GroupBillingPanel.yearlyOfferMember": "Or {price} per member a year, {amount} less per member.",
   "GroupBillingPanel.continueToPaymentYear": "Continue to yearly payment",
   "GroupBillingPanel.upgradeYear": "Upgrade to {plan} yearly",
   "GroupBillingPanel.renewsYear": "{amount} today, then {amount} every year until you cancel.",

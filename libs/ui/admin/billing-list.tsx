@@ -567,17 +567,6 @@ interface CustomerRow {
 /** The server keeps one order (past due first, then trials ending soonest), so no column sorts. */
 const NO_SORT: [] = []
 
-/** When the customer is charged next: the renewal, or the end of a trial; `None` otherwise. */
-function nextCharge(
-  t: Translator<string>,
-  view: AdminBillingStatusView,
-  format: Pick<Formatters, "date">,
-): string {
-  return view.date?.kind === `renews` || view.date?.kind === `trial_ends`
-    ? billingDate(view.date.at, format)
-    : t.t(`AdminBilling.none`)
-}
-
 /** The table's columns, in the order the server sorts: past due first, then trials ending soonest. */
 function customerColumns(
   t: Translator<string>,
@@ -663,11 +652,16 @@ function customerColumns(
     {
       id: `nextCharge`,
       header: t.t(`AdminBilling.nextCharge`),
-      render: ({ customer }) => (
-        <span class="whitespace-nowrap text-sm">
-          {nextCharge(t, adminBillingStatus(customer, now, graceDays), format)}
-        </span>
-      ),
+      render: ({ customer }) => {
+        const { date } = adminBillingStatus(customer, now, graceDays)
+        const charge = date?.kind === `renews` ||
+          (date?.kind === `trial_ends` && !customer.cancelAtPeriodEnd)
+        return (
+          <span class="whitespace-nowrap text-sm">
+            {charge ? billingDate(date.at, format) : t.t(`AdminBilling.none`)}
+          </span>
+        )
+      },
     },
   ]
 }
