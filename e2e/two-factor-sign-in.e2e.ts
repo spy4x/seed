@@ -7,9 +7,10 @@ import { signUpWithCode } from "./fixtures/sign-up.ts"
 
 const apiBase = "http://app.localhost"
 
+// A trace or failure screenshot could include a setup secret or a recovery code.
+test.use({ trace: "off", screenshot: "off", video: "off" })
+
 test.describe("two-factor sign-in", () => {
-  // A trace or failure screenshot could include a setup secret or a recovery code.
-  test.use({ trace: "off", screenshot: "off", video: "off" })
   test("signs in with a one-time code after the password step", async ({ page, request }) => {
     // A fresh address each run, so the code mail read below is this run's.
     const email = `e2e-two-factor-${uuidV7().slice(-8)}@example.com`
