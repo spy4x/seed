@@ -186,9 +186,9 @@ async function forgetLastStep(sql: postgres.Sql, userId: number): Promise<void> 
 
 /** Expects the one refusal every unusable code gets. */
 async function expectRefused(response: Response): Promise<void> {
+  expect(response.status).toBe(401)
   const { code, message, reason } = checkedError(await response.json())
-  expect({ status: response.status, code, message, reason }).toEqual({
-    status: 401,
+  expect({ code, message, reason }).toEqual({
     code: "unauthorized",
     message: "Invalid token",
     reason: "CODE_INCORRECT",
