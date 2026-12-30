@@ -271,6 +271,20 @@ Deno.test("audit log: filters by event", async () => {
       "ada@example.com",
     ])
     expect(notes.entries.map((entry) => entry.event)).toEqual(["activity:note.created"])
+
+    await sql`
+      INSERT INTO audit_events (event_kind) VALUES
+        ('feedback.testimonial_approved'), ('feedback.testimonial_withdrawn')
+    `
+    for (
+      const event of [
+        "activity:feedback.testimonial_approved",
+        "activity:feedback.testimonial_withdrawn",
+      ]
+    ) {
+      const page = await listAdminAudit(sql, filter({ event }), 50, null)
+      expect(page.entries.map((entry) => entry.event)).toEqual([event])
+    }
   })
 })
 
