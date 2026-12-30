@@ -1558,6 +1558,10 @@ export default {
   "ProfileSecurity.turningOn": "正在开启…",
   "ProfileSecurity.turnOn": "开启",
   "ProfileSecurity.turnOffTitle": "关闭双重验证？",
+  "ProfileSecurity.usePasskey": "使用我最近的通行密钥登录记录",
+  "ProfileSecurity.turnOffWarning": "登录时将不再需要验证码。",
+  "ProfileSecurity.passkeyRetry":
+    "如果你上次使用了其他方式登录，或距离上次登录已超过五分钟，请重新使用通行密钥登录。然后在五分钟内回到这里重试。",
   "ProfileSecurity.turnOffCode":
     "登录时将不再需要验证码。请输入身份验证器应用中的验证码确认是你本人。你可以随时重新开启双重验证。",
   "ProfileSecurity.turnOffPassword":

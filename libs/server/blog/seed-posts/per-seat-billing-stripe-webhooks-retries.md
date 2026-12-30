@@ -6,7 +6,7 @@ seoTitle: "Per-seat Stripe billing with webhooks that survive retries"
 description: "How Seed bills a team per member with Stripe: the seat count follows the member list through a retried job, and every webhook is applied once, never out of order."
 tldr:
   - "In Seed, a group's Stripe quantity is its member count, owner included. Stripe prorates the change; the app computes no money."
-  - "The member joins first and the bill follows: a worker job asks Stripe for the new count and retries with the same idempotency key while Stripe is down."
+  - "The member joins right away. On each attempt the worker sends Stripe the current member count with a fresh idempotency key."
   - "Each webhook's event id is stored in the transaction that applies it, so a repeat changes nothing and a failure rolls both back for Stripe to retry."
   - "An older event never rolls a plan back, and a nightly job corrects any seat count that drifted."
 topic: Deep dive
@@ -68,8 +68,8 @@ if (members < 1 || row.quantity === members) return
 const result = await provider.updateQuantity({
   subscriptionId: row.providerSubscriptionId,
   quantity: members,
-  // A retry of this row asks for the same count with the same key; a later count gets its own.
-  idempotencyKey: `seats:${event.id}:${members}`,
+  // Stripe can replay a cached 500. Each attempt sets the total with a fresh key.
+  idempotencyKey: `seats:${event.id}:${members}:${uuidV7()}`,
 })
 if (!result.ok) {
   throw new Error(`seat sync of group ${groupId} failed: ${result.error.code} ...`)
@@ -80,9 +80,8 @@ Three details carry the weight:
 
 1. The job reads the count when it runs, so each call sends the count at that moment, never an
    older one.
-2. The idempotency key names the job and the count. If Stripe applied the change and the answer got
-   lost, the retry sends the same key, and Stripe returns the first result without applying the
-   change again.
+2. Reuse a key and Stripe can send back the 500 it saved the first time. So each attempt gets
+   a fresh key. Set the seat count to five twice and you still have five seats.
 3. A failure throws, and the job system retries it on this schedule
    ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)):
 

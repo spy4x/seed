@@ -16,6 +16,7 @@ import {
   catalogPhotoObjectKey,
   CatalogVersionConflictError,
 } from "@domain/catalog"
+import { SITE_LANGUAGES } from "@domain/identity"
 import { type CatalogActor, PostgresCatalog } from "@server/catalog/postgres-catalog.ts"
 import {
   readPublicCatalog,
@@ -1222,7 +1223,7 @@ async function publishedJacket(sql: postgres.Sql, actor: CatalogActor) {
 
 const JACKET_PAGES = [
   `https://www.example.com/jackets/zip-jacket`,
-  `https://www.example.com/de/jackets/zip-jacket`,
+  ...(SITE_LANGUAGES.includes(`de`) ? [`https://www.example.com/de/jackets/zip-jacket`] : []),
 ]
 
 Deno.test(`IndexNow hears an item's page once when it is published, and again when it is hidden (#898)`, async () => {

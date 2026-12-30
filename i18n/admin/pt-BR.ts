@@ -2418,6 +2418,8 @@ export default {
   "AdminImports.ready": "Pronta",
   "AdminImports.refused": "Ainda não importado",
   "AdminImports.refusedLimit": "Limite do plano: <reason>{reason}</reason>",
+  "AdminImports.attachments": "Anexos",
+  "AdminImports.storage": "Armazenamento",
   "AdminImports.failed": "Com falha",
   "AdminImports.needsInput": "Aguarda resposta",
   "AdminImports.inputReason": "Aguardando: <reason>{reason}</reason>",

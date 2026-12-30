@@ -122,6 +122,7 @@ const LIST: AdminImportListResponse = {
     "needs-input": 0,
     reading: 0,
     ready: 0,
+    refused: 0,
     committing: 0,
     committed: 1,
     undone: 0,
@@ -216,20 +217,37 @@ describe("the admin imports list", () => {
     expect(find(`[data-e2e="admin-imports-chip-needs-input"]`)).toBeTruthy()
   })
 
-  it("shows an import its plan refused as not imported yet, with the limit that refused it", async () => {
-    const refused: AdminImportRow = {
-      ...saved,
-      status: ImportStatus.READY,
-      savedCount: null,
-      refusedLimit: `maxNotes`,
-    }
-    await mount(page({ list: { ...LIST, imports: [refused] } }).node)
-    const row = find(`[data-e2e="admin-import-${refused.id}"]`).closest("tr")!
-    expect(row.querySelector(`[data-e2e="admin-import-status"]`)?.textContent)
-      .toBe("Not imported yet")
-    expect(row.querySelector(`[data-e2e="admin-import-refused"] bdi`)?.textContent)
-      .toBe("maxNotes")
+  const ready = { ...saved, status: ImportStatus.READY, savedCount: null }
+  it(`separates Not imported yet from Ready and opens its first page`, async () => {
+    const { node, filters } = page({
+      filter: { status: `ready`, page: 2 },
+      list: { ...LIST, imports: [ready], counts: { ...LIST.counts, ready: 51, refused: 2 } },
+    })
+    await mount(node)
+    expect(text(`[data-e2e="admin-import-status"]`)).toBe(`Ready`)
+    expect(document.querySelector(`[data-e2e="admin-import-refused"]`)).toBeNull()
+    const chip = find(`[data-e2e="admin-imports-chip-refused"]`)
+    expect(chip.closest(`label`)?.textContent).toContain(`Not imported yet 2`)
+    await click(chip)
+    expect(filters).toEqual([{ status: `refused`, page: 1 }])
   })
+
+  for (
+    const [refusedLimit, label] of Object.entries({
+      maxNotes: `Notes`,
+      maxMembers: `Members`,
+      maxAttachments: `Attachments`,
+      storageBytes: `Storage`,
+      futureLimit: `Unknown`,
+    })
+  ) {
+    it(`shows Not imported yet with a readable reason for ${refusedLimit}`, async () => {
+      const list = { ...LIST, imports: [{ ...ready, refusedLimit }] }
+      await mount(page({ list }).node)
+      expect(text(`[data-e2e="admin-import-status"]`)).toBe(`Not imported yet`)
+      expect(text(`[data-e2e="admin-import-refused"] bdi`)).toBe(label)
+    })
+  }
 
   it("offers every import again when a status has none", async () => {
     const empty = { ...LIST, imports: [], total: 0 }

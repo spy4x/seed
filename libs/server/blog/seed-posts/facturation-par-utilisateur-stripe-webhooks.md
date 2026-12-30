@@ -7,7 +7,7 @@ seoTitle: "Facturation par utilisateur Stripe : webhooks sûrs face aux renvois"
 description: "Comment Seed facture une équipe par membre avec Stripe : le nombre de sièges suit la liste des membres grâce à une tâche relancée, et chaque webhook est appliqué une seule fois, jamais à rebours."
 tldr:
   - "Dans Seed, la quantité de l’abonnement Stripe est le nombre de membres du groupe, propriétaire compris. Stripe calcule le prorata ; l’application ne calcule aucun montant."
-  - "Le membre rejoint d’abord, la facture suit : une tâche du worker transmet le nouveau nombre à Stripe et réessaie avec la même clé d’idempotence tant que Stripe est indisponible."
+  - "Le membre rejoint le groupe tout de suite. À chaque tentative, le worker envoie à Stripe le nombre actuel de membres avec une nouvelle clé d’idempotence."
   - "L’id de chaque événement est enregistré dans la transaction qui l’applique : un renvoi ne change rien, et un échec annule les deux pour que Stripe réessaie."
   - "Un événement plus ancien ne fait jamais reculer un plan, et une tâche de nuit corrige tout nombre de sièges qui a dérivé."
 topic: En détail
@@ -73,8 +73,8 @@ if (members < 1 || row.quantity === members) return
 const result = await provider.updateQuantity({
   subscriptionId: row.providerSubscriptionId,
   quantity: members,
-  // A retry of this row asks for the same count with the same key; a later count gets its own.
-  idempotencyKey: `seats:${event.id}:${members}`,
+  // Stripe can replay a cached 500. Each attempt sets the total with a fresh key.
+  idempotencyKey: `seats:${event.id}:${members}:${uuidV7()}`,
 })
 if (!result.ok) {
   throw new Error(`seat sync of group ${groupId} failed: ${result.error.code} ...`)
@@ -85,9 +85,9 @@ Trois détails portent tout :
 
 1. La tâche lit le nombre au moment où elle s’exécute. Chaque appel envoie donc le nombre de cet
    instant, jamais un plus ancien.
-2. La clé d’idempotence nomme la tâche et le nombre. Si Stripe a appliqué le changement et que la
-   réponse s’est perdue, la nouvelle tentative envoie la même clé, et Stripe renvoie le premier
-   résultat sans appliquer le changement une seconde fois.
+2. Avec la même clé, Stripe peut renvoyer l’erreur 500 qu’il a gardée en mémoire. Chaque
+   tentative a donc sa propre clé. Fixez deux fois le nombre de places à cinq, vous en aurez
+   toujours cinq.
 3. Un échec lève une erreur, et le système de tâches réessaie selon ce calendrier
    ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)) :
 

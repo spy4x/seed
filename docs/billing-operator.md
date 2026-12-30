@@ -212,6 +212,20 @@ owner's customer, and never charges the old owner's card again without their say
 For a subscribed group, the transfer dialog tells the owner when their subscription ends and
 that the new owner chooses a plan.
 
+## Rejected signatures
+
+The API logs `billing webhook signature rejected` at error level and returns 400 without
+applying the event.
+Check Stripe's delivery history for `/api/webhooks/billing`. If Stripe shows a matching failure,
+check that `STRIPE_WEBHOOK_SECRET` matches that endpoint's signing secret in the right mode.
+Before replaying a payment, check for a change of owner or a second subscription. Seed can
+[cancel and refund a duplicate](billing-lifecycle.md#checkout-and-webhooks).
+After correcting the configuration,
+[resend the missed events](https://docs.stripe.com/webhooks#manual-retries) oldest first.
+Use the Stripe Dashboard for events up to 15 days old or the Stripe CLI for up to
+30 days. A repeated event id changes nothing. Confirm a 200 response and verify the customer's
+plan in the admin panel.
+
 ## Fix it in the Stripe dashboard
 
 The app cannot reach these cases. Fix each one in the Stripe dashboard:

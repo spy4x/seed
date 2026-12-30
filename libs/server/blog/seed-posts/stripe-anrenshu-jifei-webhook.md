@@ -7,7 +7,7 @@ seoTitle: "Stripe 按人数计费：经得起重复投递的 Webhook 怎么写"
 description: "Seed 如何用 Stripe 按成员数向团队收费：席位数通过一个会重试的任务跟随成员名单，每个 Webhook 只生效一次，也绝不会让套餐倒退。"
 tldr:
   - "在 Seed 里，Stripe 订阅的数量就是群组的成员数，包括所有者。按比例计费由 Stripe 计算，应用自己不算钱。"
-  - "成员先加入，账单随后跟上：worker 任务把新人数告诉 Stripe，Stripe 不可用时用同一个幂等键重试。"
+  - "成员先加入，账单随后跟上。worker 每次都用新的幂等键把当前成员总数发给 Stripe。"
   - "每个事件的 id 和应用它的改动在同一个事务里保存：重复投递什么也不改，失败则一起回滚，让 Stripe 再发一次。"
   - "旧事件永远不会让套餐倒退，每晚的任务会修正任何偏离的席位数。"
 topic: 深入解析
@@ -53,8 +53,8 @@ if (members < 1 || row.quantity === members) return
 const result = await provider.updateQuantity({
   subscriptionId: row.providerSubscriptionId,
   quantity: members,
-  // A retry of this row asks for the same count with the same key; a later count gets its own.
-  idempotencyKey: `seats:${event.id}:${members}`,
+  // Stripe can replay a cached 500. Each attempt sets the total with a fresh key.
+  idempotencyKey: `seats:${event.id}:${members}:${uuidV7()}`,
 })
 if (!result.ok) {
   throw new Error(`seat sync of group ${groupId} failed: ${result.error.code} ...`)
@@ -64,7 +64,7 @@ if (!result.ok) {
 关键在三个细节：
 
 1. 任务在执行时读取人数，所以每次调用发送的都是当时的人数，绝不会是旧的。
-2. 幂等键包含任务和人数。如果 Stripe 已经应用了改动但响应丢了，重试会带上同一个键，Stripe 返回第一次的结果，不会再应用一遍。
+2. 重复使用同一个键，Stripe 可能会返回上次缓存的 500 错误。所以每次尝试都用新键。把席位总数设为 5，哪怕设两次，也还是 5 个席位。
 3. 失败就抛错，任务系统按下面的节奏重试（[jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)）：
 
 | 重试           | 数值           |

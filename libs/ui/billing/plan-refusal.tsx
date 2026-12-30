@@ -108,7 +108,7 @@ export interface PlanRefusalNoticeProps {
    * `kept` says until when the file waits, after the text. Where the screens may not sell, only the
    * title and `kept` are said.
    */
-  file?: { tooMany?: boolean; kept?: string }
+  file?: { tooMany?: boolean; kept?: string; picker?: string }
   /** The device has no network, so the Billing tab cannot be opened: its button is left out. */
   offline?: boolean
   navigate?: Navigate
@@ -154,7 +154,8 @@ export function PlanRefusalNotice(
         title={title}
         action={selling && refusal.canUpgrade && !offline && (
           <Button
-            href={GROUP_PATHS.billing(groupId)}
+            href={GROUP_PATHS.billing(groupId) +
+              (file?.picker ? `?${new URLSearchParams({ picker: file.picker })}` : "")}
             navigate={navigate}
             size="sm"
             class="max-sm:min-h-11"
