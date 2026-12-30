@@ -117,6 +117,14 @@ describe("the founding offer", () => {
     expect(text(`[data-e2e="billing-founding"]`)).toContain(`63 of 100 places left`)
   })
 
+  it("compares the whole group's founding prices in both periods", async () => {
+    const plan = { ...FOUNDING_PLAN, perSeat: true }
+    await mount(panel(OFFERED, { plan }))
+    expect(text("[data-e2e=billing-yearly-offer]")).toBe("Or $60 a year, $12 less.")
+    await mount(panel(OFFERED, { plan, period: BillingPeriod.Yearly }))
+    expect(text("[data-e2e=billing-price]")).toContain("$60 a year. $12 less than paying monthly.")
+  })
+
   it("offers the yearly founding price when yearly is chosen", async () => {
     await mount(panel(OFFERED, { period: BillingPeriod.Yearly }))
 

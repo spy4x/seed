@@ -287,6 +287,8 @@ export default {
   "Pricing.description":
     "Seed es gratis con licencia MIT, sin versión de pago. Ejecutarlo cuesta un servidor Linux al precio de tu proveedor, más los servicios que actives.",
   "Pricing.crumb": "Precios",
+  "Pricing.savingMember":
+    "{plan} cuesta {monthly} al mes o {yearly} al año por miembro. Cada miembro ahorra {saving} frente al pago mensual.",
   "Pricing.saving":
     "{plan} cuesta {monthly} al mes o {yearly} al año: {saving} menos que pagando cada mes.",
   "PricingFaq.paidQuestion": "¿Hay una versión de pago de Seed?",
