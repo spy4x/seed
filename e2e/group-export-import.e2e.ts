@@ -68,7 +68,10 @@ test.describe("exporting and importing a group", () => {
       await expect(page.locator("[data-e2e=group-import-name]")).toHaveValue("Family")
       await page.locator("[data-e2e=group-import-name]").fill("Family copy")
       await page.route("**/api/groups/import", async (route) => {
-        const committed = await route.fetch()
+        // Playwright forwards provisional headers, before the browser adds fetch metadata.
+        const committed = await route.fetch({
+          headers: { ...route.request().headers(), ...headers },
+        })
         expect(committed.status()).toBe(201)
         await route.abort()
       }, { times: 1 })
