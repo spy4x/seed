@@ -49,7 +49,8 @@ Deno.test("a person adds a passkey, named after the browser, and signs in with i
 
     const added = await addPasskey(visitor, passkey)
     expect(added.status).toBe(201)
-    const { keyId, name } = await added.json()
+    const { keyId, name, kept } = await added.json()
+    expect(kept).toBeUndefined()
     expect(name).toBe("Firefox on Linux")
     const passkeyRow = (await methodsOf(visitor)).methods.find((method) => method.id === keyId)
     expect(passkeyRow).toMatchObject({
@@ -139,6 +140,7 @@ Deno.test("a guest's first passkey refuses the guest's old token and signs this 
     const passkey = new SoftPasskey(ORIGIN)
     const added = await guest.post("/auth/passkeys", await passkey.create(await options.json()))
     expect(added.status).toBe(201)
+    expect((await added.json()).kept).toBe(true)
 
     expect(guest.cookies.get(name)).not.toBe(guestToken)
     expect((await guest.get("/auth/methods")).status).toBe(200)
