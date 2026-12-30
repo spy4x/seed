@@ -45,8 +45,9 @@ as in `:asset{captions|thumbnail}`, and the test checks each of them.
 
 In **Feedback**, choose **Preview testimonial** on a message marked **May quote**. The preview
 shows the message and only the name and picture the sender agreed to share. Approving a
-testimonial makes it eligible for public display and leaves its New or Done status unchanged.
-Open **Approved** to review testimonials or withdraw approval. The demo only allows previews.
+testimonial shows it on the website's home page and leaves its New or Done status unchanged. The
+page asks for the quotes on every visit, serves their pictures from `/testimonials/pictures/<id>`
+on the website, and has no testimonials section while there is no quote. Open **Approved** to review testimonials or withdraw approval. The demo only allows previews.
 
 `GET /api/testimonials` returns up to three of the newest approved quotes without sign-in.
 It excludes seeded feedback. Each item has only `message`, `quoteName` and `quotePictureId`.
