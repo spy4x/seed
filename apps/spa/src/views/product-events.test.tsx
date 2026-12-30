@@ -188,7 +188,7 @@ describe("keeping a guest account with a passkey", () => {
   const cases = [
     ["keeps the guest offline", 0, guest],
     ["keeps the guest on a server error", 503, guest],
-    ["counts a passkey signup once and accepts the refreshed profile", 200, kept],
+    ["accepts the refreshed profile", 200, kept],
     ["does not count an ordinary addition from a stale guest tab", 200, kept, undefined, false],
     ["signs out on refusal", 401, null],
     ["requires the second factor", 202, null],
