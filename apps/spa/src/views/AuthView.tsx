@@ -229,7 +229,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
         result.offline
           ? { key: SIGN_UP_OFFLINE }
           : recovery && result.refusal?.reason === `CODE_INCORRECT`
-          ? { key: `AuthScreen.recoveryRejected` }
+          ? `AuthScreen.recoveryRejected`
           : result.refusal
           ? { error: result.refusal }
           : result.error
@@ -342,6 +342,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       onSignUp={({ login, password }: AuthCredentials, honeypot) =>
         void requestSignUp(login, password, honeypot)}
       recovery={recovery}
+      recoveryRejected={error === `AuthScreen.recoveryRejected`}
       onRecoveryChange={(useRecovery) => {
         setError(null)
         setRecovery(useRecovery)

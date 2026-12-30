@@ -138,6 +138,7 @@ export interface AuthScreenProps {
   /** Called with the honeypot field's value too, which the sign-up carries (`../shell/honeypot.tsx`). */
   onSignUp?: (credentials: AuthCredentials, honeypot: string) => void
   recovery?: boolean
+  recoveryRejected?: boolean
   onRecoveryChange?: (recovery: boolean) => void
   onOneTimeCode?: (code: string) => void
   navigate?: Navigate
@@ -390,6 +391,7 @@ export function AuthScreen(
     onSignIn,
     onSignUp,
     recovery = false,
+    recoveryRejected,
     onRecoveryChange,
     onOneTimeCode,
     navigate,
@@ -510,7 +512,7 @@ export function AuthScreen(
             <Field
               id="recovery-code"
               label={t.t(`AuthScreen.recoveryCode`)}
-              error={missing ? t.t(`AuthScreen.recoveryMissing`) : error}
+              error={missing ? t.t(`AuthScreen.recoveryMissing`) : recoveryRejected ? error : null}
             >
               <Input
                 ref={recoveryField}
@@ -525,6 +527,9 @@ export function AuthScreen(
               />
             </Field>
             <Button type="submit" busy={busy}>{t.t(`AuthScreen.signIn`)}</Button>
+            {!missing && !recoveryRejected && error && (
+              <Notice tone="danger" urgent>{error}</Notice>
+            )}
           </Stack>
         </ScreenForm>
       </AuthCard>
