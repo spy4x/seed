@@ -2741,6 +2741,7 @@ export default {
   "AdminSystem.reason.unavailable": "O servidor não informou essa configuração.",
   "AdminUser.notFound": "Usuário não encontrado",
   "AdminUser.thePerson": "A pessoa",
+  "AdminUser.doneViewAs": "A visualização de {name} foi aberta em uma nova aba.",
   "AdminUser.doneBlock": "A conta de {name} foi bloqueada e desconectada de todos os dispositivos.",
   "AdminUser.doneUnblock": "{name} pode entrar de novo.",
   "AdminUser.doneEndSessions": "A conta de {name} foi desconectada de todos os dispositivos.",
@@ -2760,6 +2761,10 @@ export default {
   "AdminUser.title": "Usuário",
   "AdminUser.loading": "Carregando a pessoa",
   "AdminUser.unblock": "Desbloquear",
+  "AdminUser.viewAs": "Ver como esta pessoa",
+  "AdminUser.viewAsOperator": "Indisponível para operadores e funções superiores",
+  "AdminUser.viewAsBlocked": "Indisponível enquanto a conta estiver bloqueada",
+  "AdminUser.viewAsDemo": "Indisponível na demo pública",
   "AdminUser.block": "Bloquear",
   "AdminUser.endAllSessions": "Encerrar todas as sessões",
   "AdminUser.sendReset": "Enviar e-mail para redefinir a senha",
@@ -2826,6 +2831,16 @@ export default {
   "AdminUser.methodEmailCode": "Código por e-mail",
   "AdminUser.methodPasskey": "Chave de acesso",
   "AdminUser.methodEmailLink": "Código por e-mail",
+  "AdminUser.viewAsTitle": "Ver o app como {name}?",
+  "AdminUser.viewAsText":
+    "O app abre em uma nova aba como esta pessoa, somente leitura, por 30 minutos. Isso substitui a conta conectada ao app neste navegador; você continua conectado a este painel de administração. O início e o fim ficam registrados na atividade da pessoa.",
+  "AdminUser.viewAsSubmit": "Abrir visualização",
+  "AdminUser.viewAsBusy": "Abrindo…",
+  "AdminUser.viewAsOpening": "Abrindo a visualização…",
+  "AdminUser.viewAsPopupBlocked":
+    "Seu navegador bloqueou a nova aba. Permita pop-ups neste site e tente de novo.",
+  "AdminUser.viewAsTabClosed":
+    "A nova aba foi fechada antes de a visualização abrir. Tente de novo.",
   "AdminUser.blockTitle": "Bloquear {name}?",
   "AdminUser.blockText":
     "A pessoa é desconectada de todos os dispositivos na hora, e toda forma de entrar passa a ser recusada: senha, Google, GitHub e tokens de API. Os dados dela continuam guardados. Você pode desbloquear depois.",

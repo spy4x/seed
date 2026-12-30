@@ -2750,6 +2750,7 @@ export default {
   "AdminSystem.reason.unavailable": "El servidor no informó del valor de este ajuste.",
   "AdminUser.notFound": "Usuario no encontrado",
   "AdminUser.thePerson": "La persona",
+  "AdminUser.doneViewAs": "La vista de {name} se abrió en una pestaña nueva.",
   "AdminUser.doneBlock": "Se bloqueó a {name} y se cerraron todas sus sesiones.",
   "AdminUser.doneUnblock": "{name} ya puede volver a iniciar sesión.",
   "AdminUser.doneEndSessions": "Se cerraron todas las sesiones de {name}.",
@@ -2769,6 +2770,10 @@ export default {
   "AdminUser.title": "Usuario",
   "AdminUser.loading": "Cargando la persona",
   "AdminUser.unblock": "Desbloquear",
+  "AdminUser.viewAs": "Ver como esta persona",
+  "AdminUser.viewAsOperator": "No disponible para operadores ni roles superiores",
+  "AdminUser.viewAsBlocked": "No disponible mientras la cuenta esté bloqueada",
+  "AdminUser.viewAsDemo": "No disponible en la demo pública",
   "AdminUser.block": "Bloquear",
   "AdminUser.endAllSessions": "Cerrar todas las sesiones",
   "AdminUser.sendReset": "Enviar correo para restablecer la contraseña",
@@ -2835,6 +2840,16 @@ export default {
   "AdminUser.methodEmailCode": "Código por correo",
   "AdminUser.methodPasskey": "Llave de acceso",
   "AdminUser.methodEmailLink": "Código por correo",
+  "AdminUser.viewAsTitle": "¿Ver la app como {name}?",
+  "AdminUser.viewAsText":
+    "La app se abre en una pestaña nueva como esta persona, en modo de solo lectura, durante 30 minutos. Reemplaza la cuenta que tenga la sesión iniciada en la app en este navegador; tu sesión en este panel de administración sigue abierta. El inicio y el final quedan registrados en la actividad de la persona.",
+  "AdminUser.viewAsSubmit": "Abrir la vista",
+  "AdminUser.viewAsBusy": "Abriendo…",
+  "AdminUser.viewAsOpening": "Abriendo la vista…",
+  "AdminUser.viewAsPopupBlocked":
+    "Tu navegador bloqueó la pestaña nueva. Permite las ventanas emergentes de este sitio y vuelve a intentarlo.",
+  "AdminUser.viewAsTabClosed":
+    "La pestaña nueva se cerró antes de que se abriera la vista. Vuelve a intentarlo.",
   "AdminUser.blockTitle": "¿Bloquear a {name}?",
   "AdminUser.blockText":
     "Se cierran al instante todas sus sesiones y se le niega cualquier forma de entrar: contraseña, Google, GitHub y tokens de API. Sus datos se conservan. Puedes desbloquear la cuenta más adelante.",

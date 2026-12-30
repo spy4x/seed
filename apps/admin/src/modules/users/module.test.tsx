@@ -1,7 +1,7 @@
 /**
  * One person's page in the admin app, driven in a browser DOM (happy-dom): what it keeps for the
- * palette's "Recent" once the person has loaded, and that a bad address or a failed load keeps
- * nothing.
+ * palette's "Recent" once the person has loaded, that a bad address or a failed load keeps nothing,
+ * and what the session says about "View as this person".
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
@@ -91,7 +91,11 @@ const settle = () =>
  * The person page at `path`, wired as `app.tsx` wires it. Only `/api/admin/users/42` answers, and
  * only while `fails` is off. Returns the records the page kept for the palette.
  */
-async function openUser(path: string, fails = false): Promise<OpenedRecord[]> {
+async function openUser(
+  path: string,
+  fails = false,
+  session: Partial<AdminContext> = {},
+): Promise<OpenedRecord[]> {
   const opened: OpenedRecord[] = []
   const request = ((asked: string) =>
     Promise.resolve(
@@ -111,6 +115,7 @@ async function openUser(path: string, fails = false): Promise<OpenedRecord[]> {
     moduleIds: signal(new Set([`users`])),
     format: () => ({}) as Formatters,
     opened: (record) => void opened.push(record),
+    ...session,
   }
   const View = usersModule.routes.find((route) => route.path === `/users/:id`)!.View
   root = document.createElement(`div`)
@@ -140,5 +145,59 @@ describe(`one person's page in the admin app`, () => {
 
   it(`keeps nothing when the person fails to load`, async () => {
     expect(await openUser(`/users/42`, true)).toEqual([])
+  })
+
+  for (
+    const [name, session, state] of [
+      [`absent until the modules are read`, { moduleIds: signal(null) }, `absent`],
+      [`absent while they do not list it`, {}, `absent`],
+      [`enabled once they do`, { moduleIds: signal(new Set([`view-as`])) }, `enabled`],
+      [
+        `disabled for the public demo's account`,
+        { moduleIds: signal(new Set([`view-as`])), demoAdmin: signal(true) },
+        `disabled`,
+      ],
+    ] as [string, Partial<AdminContext>, string][]
+  ) {
+    it(`has "View as this person" ${name}`, async () => {
+      await openUser(`/users/42`, false, session)
+      const entry = document.querySelector<HTMLButtonElement>(`[data-e2e=admin-view-as-open]`)
+      expect(!entry ? `absent` : entry.disabled ? `disabled` : `enabled`).toBe(state)
+    })
+  }
+
+  it(`opens no view when the operator leaves the page before the answer`, async () => {
+    const answered = Promise.withResolvers<AdminApiResult<unknown>>()
+    const events: string[] = []
+    const blank = new Window()
+    const open = () => ({
+      document: blank.document,
+      closed: false,
+      close: () => void events.push(`close`),
+    })
+    const request =
+      ((asked: string) =>
+        asked.endsWith(`/view-as`)
+          ? answered.promise
+          : Promise.resolve({ ok: true, status: 200, data: detail })) as AdminFetch
+    const ownWindow = globalThis.window
+    Object.assign(globalThis, { window: { open } })
+    window.HTMLAnchorElement.prototype.click = () => void events.push(`go`)
+    try {
+      await openUser(`/users/42`, false, { request, moduleIds: signal(new Set([`view-as`])) })
+      for (const name of [`admin-view-as-open`, `admin-action-submit`]) {
+        await act(() => document.querySelector<HTMLElement>(`[data-e2e=${name}]`)!.click())
+      }
+      await act(() => render(null, root!))
+      answered.resolve(
+        { ok: true, status: 200, data: { url: `http://app.localhost/x` } } as AdminApiResult<
+          unknown
+        >,
+      )
+      await settle()
+      expect(events).toEqual([`close`])
+    } finally {
+      Object.assign(globalThis, { window: ownWindow })
+    }
   })
 })
