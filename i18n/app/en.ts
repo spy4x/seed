@@ -1772,6 +1772,10 @@ export default {
   "ProfileSecurity.turningOn": "Turning on…",
   "ProfileSecurity.turnOn": "Turn on",
   "ProfileSecurity.turnOffTitle": "Turn off two-factor sign-in?",
+  "ProfileSecurity.usePasskey": "Use my recent passkey sign-in",
+  "ProfileSecurity.turnOffWarning": "Signing in will no longer ask for a code.",
+  "ProfileSecurity.passkeyRetry":
+    "If you last signed in another way or more than five minutes ago, sign in again with your passkey. Then come back and try again within five minutes.",
   "ProfileSecurity.turnOffCode":
     "Signing in will no longer ask for a code. Enter a code from your authenticator app to confirm it's you. You can turn two-factor back on anytime.",
   "ProfileSecurity.turnOffPassword":

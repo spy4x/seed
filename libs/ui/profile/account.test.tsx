@@ -1560,6 +1560,72 @@ describe("ProfileScreen", () => {
     expect(disable.calls).toEqual([[TwoFactorProof.Password]])
   })
 
+  const passkey = { ...google, id: 3, kind: "passkey" } as const
+  const withPasskey = {
+    ...profileDefaults,
+    user: twoFactorOn,
+    methods: { ...googleOnly, methods: [google, passkey] },
+  }
+  const choice = "[data-e2e=totp-disable-passkey]"
+
+  it("offers recent passkey proof only without a password and with a registered passkey", async () => {
+    await mount(<ProfileScreen {...withPasskey} methods={undefined} />)
+    await click("[data-e2e=totp-disable]")
+    expect(document.querySelector(choice)).toBeNull()
+    const password = { ...google, id: 1, kind: "password" } as const
+    await rerender(
+      <ProfileScreen {...withPasskey} methods={{ ...googleOnly, methods: [password, passkey] }} />,
+    )
+    expect(document.querySelector(choice)).toBeNull()
+    expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").type).toBe("password")
+    await rerender(<ProfileScreen {...withPasskey} methods={googleOnly} />)
+    expect(document.querySelector(choice)).toBeNull()
+    await rerender(<ProfileScreen {...withPasskey} />)
+    expect(find<HTMLInputElement>(choice).checked).toBe(false)
+    expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").required).toBe(true)
+  })
+
+  it("uses a recent passkey only on explicit submit and keeps retry guidance after refusal", async () => {
+    const disable = spy<[TwoFactorProof]>()
+    const reset = spy<[]>()
+    const props = { ...withPasskey, onDisableTotp: disable.fn, onCancelDisableTotp: reset.fn }
+    await mount(<ProfileScreen {...props} />)
+    await click("[data-e2e=totp-disable]")
+    find(choice).focus()
+    await click(choice)
+    expect(focused()).toBe("totp-disable-passkey")
+    expect(reset.calls).toHaveLength(1)
+    expect(document.querySelector("[data-e2e=totp-disable-proof]")).toBeNull()
+    expect(disable.calls).toEqual([])
+    await submit("[data-e2e=totp-disable-submit]")
+    expect(disable.calls).toEqual([[TwoFactorProof.Passkey]])
+    await rerender(<ProfileScreen {...props} pending={{ ...props.pending, totp: true }} />)
+    await submit("[data-e2e=totp-disable-submit]")
+    expect(disable.calls).toHaveLength(1)
+    await rerender(<ProfileScreen {...props} errors={{ ...props.errors, totp: "Expired" }} />)
+    const dialog = find("[data-e2e=totp-disable-confirm]")
+    expect(isOpen("totp-disable-confirm")).toBe(true)
+    expect(dialog.textContent).toContain("Expired")
+    expect(dialog.textContent).toContain("sign in again with your passkey")
+    expect(dialog.textContent).toContain("within five minutes")
+    await click(choice)
+    expect(reset.calls).toHaveLength(2)
+    await submit("[data-e2e=totp-disable-proof]")
+    expect(disable.calls[1]).toEqual([TwoFactorProof.Code])
+  })
+
+  it("returns to the code after cancelling a passkey confirmation", async () => {
+    await mount(<ProfileScreen {...withPasskey} />)
+    find("[data-e2e=totp-disable]").focus()
+    await click("[data-e2e=totp-disable]")
+    await click(choice)
+    await clickInDialog("totp-disable-confirm", "Cancel")
+    expect(focused()).toBe("totp-disable")
+    await click("[data-e2e=totp-disable]")
+    expect(find<HTMLInputElement>(choice).checked).toBe(false)
+    expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").name).toBe("otp")
+  })
+
   it("asks an account with no password for a code from the authenticator app instead", async () => {
     const disable = spy<[TwoFactorProof]>()
     await mount(
