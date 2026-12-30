@@ -37,6 +37,7 @@ export const OFFLINE_SPECS = [
 export const SWITCHED_SPECS: Record<string, Record<string, string>> = {
   "notes-off.e2e.ts": { NOTES: `false`, SPA_NOTES: `false` },
   "blog-comment-write.e2e.ts": { E2E_SITE: `1` },
+  "i18n.e2e.ts": { E2E_SITE: `1` },
 }
 
 /**
