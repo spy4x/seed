@@ -1049,6 +1049,8 @@ export default {
   "PlanOffer.buy": "Купить: {product}",
   "OwnedPlan.text": "Тариф оплачен один раз, продление не нужно.",
   "OwnedPlan.ending": "Подписка закончится {date}, и деньги больше не спишутся.",
+  "OwnedPlan.pastDue":
+    "Подписка закончится {date} и не продлится. До этого Stripe может ещё пытаться списать платёж, который не прошёл.",
   "OwnedPlan.cancel": "Тариф {plan} куплен, поэтому отмена подписки ничего у вас не отнимет.",
   "PurchaseList.quantity": "Количество: {count}",
   "PurchaseList.limit": {
