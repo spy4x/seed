@@ -67,10 +67,10 @@ startErrorReporting(
 configureAnalytics({ origin: config.umamiOrigin, websiteId: config.umamiWebsiteId })
 
 // The first frame is already in the person's language: the one this device keeps (which a link's
-// `?lang=` may just have set, `state/page-language.ts`), else the browser's. The stored preference takes over once the person's preferences are read
-// (`state/page-language.ts`). A language that cannot load (offline, not cached) leaves English, and
-// one that stalls is waited for a few seconds only: the page renders in English and the language
-// switches in when it arrives.
+// `?lang=` may just have set, `state/page-language.ts`), else the browser's. The stored preference
+// takes over once the person's preferences are read (`state/page-language.ts`). A language that
+// cannot load (offline, not cached) leaves English, and one that stalls is waited for a few seconds
+// only: the page renders in English and the language switches in when it arrives.
 await firstLanguage(
   languages.use(pickLanguage(LANGUAGES, null, kept.read(), navigator.languages)),
 )
