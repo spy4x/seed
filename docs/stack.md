@@ -19,7 +19,7 @@ what is running and how it is deployed.
 
 `deno task staged start` starts a candidate of the release in `infra/envs/.env` beside the running
 one and proves it ready. `start` sends the candidate no traffic; `switch` and `finish` move public
-reads to it and back. `deno task deploy` runs none of them.
+reads to it and back. [Ordinary deploys](deploy-updates.md) do this automatically when safe.
 
 ```sh
 deno task staged start                  # build the release's images first

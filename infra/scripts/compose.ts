@@ -10,6 +10,7 @@ import {
   servicesNotUp,
   servicesStarting,
   startsWholeProject,
+  storesStay,
 } from "./compose-checks.ts"
 import { type ComposePlan, planCompose } from "./compose-plan.ts"
 import { settingsHashes } from "./compose-settings.ts"
@@ -20,6 +21,8 @@ import {
   readPostgresDataFacts,
 } from "./postgres-data.ts"
 import { ensureProxyNetwork, runContainerCli } from "./proxy-network.ts"
+import { stagingRefusal, startCandidate } from "./staged-release.ts"
+import { finishSwitch, routesContainer, switchReads } from "./staged-switch.ts"
 
 const envFilePath = `./infra/envs/.env`
 /**
@@ -48,6 +51,7 @@ const vapidPath = `./infra/configs/vapid.json`
 /** What `deno task compose` touches outside itself, replaceable so the order is tested. */
 export interface ComposeHost {
   readEnv(path: string): Promise<Record<string, string>>
+  readPublicEnvAllow(): Promise<string>
   facts(): Promise<PostgresDataFacts>
   /** Whether a file exists at that path. */
   exists(path: string): Promise<boolean>
@@ -56,13 +60,14 @@ export interface ComposeHost {
   /** Runs the engine with its output on the terminal and resolves with its exit code. */
   run(engine: string, args: string[]): Promise<number>
   /**
-   * Runs the engine and returns what it printed; a command that changes nothing. The engine is
+   * Runs the engine with optional stdin and returns what it printed. The engine is
    * stopped once `timeoutMs` has passed, and the call throws.
    */
   ask(
     engine: string,
     args: string[],
     timeoutMs: number,
+    input?: string,
   ): Promise<{ code: number; stdout: string; stderr: string }>
   /**
    * Whether something listens on that TCP port of this machine. `undefined` when it cannot be
@@ -107,6 +112,9 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
   const env = await host.readEnv(envFilePath)
   const allowMissing = args[0] === "--allow-missing-migrations"
   if (allowMissing) args = args.slice(1)
+  const deployStart = args.length === 3 && args[0] === `up` && args[1] === `-d` &&
+    args[2] === `--deploy`
+  if (deployStart) args = args.slice(0, 2)
   const plan = planCompose(env, args, envFilePath, allowMissing)
   const compose = (...rest: string[]) => planCompose(env, rest, envFilePath, allowMissing).command
 
@@ -175,13 +183,41 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
       if (!approved) return 1
     }
     host.log(`MIGRATION_PENDING_COUNT=${count}`)
+    const live = args.find((arg) => arg.startsWith(`--deploy=`))?.slice(`--deploy=`.length)
+    if (
+      !live || count !== 0 || stagingRefusal(env) || env.CATALOG === `true` ||
+      (env.SPA === `false` && !profiles.includes(`mpa`) && !profiles.includes(`*`))
+    ) return 0
+    // A previous start failed. Its candidate keeps serving until a successful live start.
+    if (await routesContainer(env, host)) return 0
+    // Stage the new definitions and settings hashes, but resolve bind mounts against the
+    // live tree. Otherwise even unchanged Postgres and Garage volumes look different.
+    const preview = await ask([`--project-directory`, live, `--dry-run`, `up`, `-d`])
+    const garage = profiles.includes(`files`) || profiles.includes(`*`)
+    if (
+      !preview ||
+      !storesStay(`${preview.stdout}\n${preview.stderr}`, env.PROJECT, garage)
+    ) {
+      host.log(`Compose could not confirm the stores and network will stay up. Starting directly.`)
+      return 0
+    }
+    const candidate = await startCandidate(
+      { env, publicEnvAllow: await host.readPublicEnvAllow() },
+      host,
+    )
+    const result = candidate.success ? await switchReads({ env }, host) : candidate
+    if (!result.success) {
+      host.error(result.error)
+      return 1
+    }
+    host.log(result.output)
     return 0
   }
   /**
    * What a read-only command printed, or `undefined` when it failed, timed out or could not run;
    * that is logged once, and the start goes on without it.
    */
-  const ask = async (rest: string[]) => {
+  async function ask(rest: string[]) {
     let reason: string
     try {
       const result = await host.ask(plan.engine, compose(...rest), ASK_TIMEOUT_MS)
@@ -267,11 +303,25 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
   }
   if (args.includes("up")) await ownVolumes()
 
+  /** Only a deploy hands traffic back, including after a previous deploy failed. */
+  async function finish(): Promise<number> {
+    if (deployStart && plan.engine === `docker` && await routesContainer(env, host)) {
+      const result = await finishSwitch({ env }, host)
+      if (!result.success) {
+        host.error(result.error)
+        return 1
+      }
+      host.log(result.output)
+    }
+    return 0
+  }
+
   if (!project) {
     const code = await run(plan.command)
     if (code === 0) {
       host.log("Compose command executed successfully")
       if (args.includes("down")) await ownVolumes()
+      return await finish()
     } else {
       host.error("Error executing compose command")
     }
@@ -438,7 +488,7 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
       return 1
     }
     host.log("Compose command executed successfully")
-    return 0
+    return await finish()
   }
   if (!single) await reportFailure()
   return code
@@ -517,6 +567,7 @@ if (import.meta.main) {
   const env = await readEnvFile(envFilePath)
   const code = await runCompose(Deno.args, {
     readEnv: () => Promise.resolve(env),
+    readPublicEnvAllow: () => Deno.readTextFile(`./apps/spa/public-env.allow`),
     facts: () => readPostgresDataFacts(),
     exists: async (path) => {
       try {

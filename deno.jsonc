@@ -330,7 +330,7 @@
     },
     // reads .volumes to refuse starting the current Postgres beside an older version's unmoved data; binds the host ports the project publishes, for a moment, to refuse a start when one is taken
     "compose": {
-      "command": "deno run -R=./infra,./.volumes --allow-run=docker,podman --allow-net=127.0.0.1,0.0.0.0 ./infra/scripts/compose.ts",
+      "command": "deno run -R=./infra,./.volumes,./apps/spa/public-env.allow --allow-run=docker,podman --allow-net=127.0.0.1,0.0.0.0 ./infra/scripts/compose.ts",
       "description": "Runs Compose for the project; refuses a start when a host port it needs is taken"
     },
     "errors:setup": {
