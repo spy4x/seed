@@ -280,6 +280,8 @@ export default {
   "Pricing.description":
     "Seed is free under MIT, with no paid tier. Running it costs one Linux server at your host's price, plus any services you turn on.",
   "Pricing.crumb": "Pricing",
+  "Pricing.savingMember":
+    "{plan} costs {monthly} a month or {yearly} a year per member. Each member saves {saving} compared with paying monthly.",
   "Pricing.saving":
     "{plan} costs {monthly} a month or {yearly} a year: {saving} less than paying monthly.",
   "PricingFaq.paidQuestion": "Is there a paid version of Seed?",
