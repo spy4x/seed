@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { Buffer } from "node:buffer"
 import { type APIRequestContext, type BrowserContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
@@ -46,11 +47,7 @@ async function editorWithGroup(page: Page, request: APIRequestContext, email: st
   expect(signedUp.ok(), await signedUp.text()).toBe(true)
   await signIn(page, email, password)
   const groupId = uuidV7()
-  const created = await page.request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id: groupId, name: groupName },
-  })
-  expect(created.status(), await created.text()).toBe(201)
+  await seedGroup(page.request, headers, { id: groupId, name: groupName })
   await payForGroup(page.request, apiBase, groupId)
   return { groupName, groupId }
 }
