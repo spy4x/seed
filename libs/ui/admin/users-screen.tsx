@@ -1,5 +1,6 @@
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
+import { IconDownload } from "@spy4x/preact-icons"
 import type { SortRule } from "@spy4x/platform/universal/sort"
 import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Badge } from "@spy4x/preact-ui/badge"
@@ -11,7 +12,7 @@ import { FilterBar } from "@spy4x/preact-ui/filter-bar"
 import { Link } from "@spy4x/preact-ui/link"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
-import { PageHeader } from "@spy4x/preact-ui/page-header"
+import { PageHeader, TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import {
   ADMIN_DEFAULT_SORT,
   ADMIN_PICTURE_PATH,
@@ -183,9 +184,11 @@ export function AdminUsersScreen(
             href={exportHref}
             download
             variant="secondary"
+            class={TOUCH_TARGET}
             data-e2e="admin-users-export"
           >
-            {t.t(`AdminUsers.export`)}
+            <IconDownload class="size-5 shrink-0" aria-hidden="true" />
+            <span class="wrap-anywhere">{t.t(`AdminUsers.export`)}</span>
           </Button>
         )}
       />
