@@ -391,7 +391,22 @@ function Editor(props: WithGroup): JSX.Element {
               required
             />
           }
-          subtitle={group.name}
+          // The title's error goes first, so it sits right under its field.
+          subtitle={errors.title
+            ? (
+              <>
+                <span
+                  id="note-title-error"
+                  class="block text-danger"
+                  data-e2e="note-title-error"
+                  dir="auto"
+                >
+                  {messageText(t, errors.title)}
+                </span>
+                <span class="block" dir="auto">{group.name}</span>
+              </>
+            )
+            : group.name}
           subtitleDataE2E="notes-group"
           menuDataE2E="note-menu"
           menu={hasMenu && (
@@ -421,11 +436,6 @@ function Editor(props: WithGroup): JSX.Element {
         {props.intro}
         <Stack>
           {note && props.authorship && <AuthorshipLine authorship={props.authorship} />}
-          {errors.title && (
-            <p id="note-title-error" class="text-sm text-danger" data-e2e="note-title-error">
-              {messageText(t, errors.title)}
-            </p>
-          )}
           {!note && (
             // Out of the flow while empty, so it adds no gap.
             <div role="status" class="empty:absolute" data-e2e="note-full">
