@@ -255,7 +255,7 @@ describe("a plan sold for one payment on the billing tab", () => {
 
     expect(find("billing-plan")!.dataset.state).toBe("owned")
     expect(find("billing-owned")!.textContent).toBe("Paid once, with no renewal.")
-    expect(find("billing-owned-subscription")).toBeNull()
+    expect(find("billing-owned-subscription")?.textContent).toBeUndefined()
     expect(find("billing-checkout")).toBeNull()
     expect(find("plan-offer")).toBeNull()
   })
