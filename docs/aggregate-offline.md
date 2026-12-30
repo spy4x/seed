@@ -56,7 +56,8 @@ Only for an aggregate a person must change with no network. It costs a conflict 
    group scope, the calls).
 2. Give it a cache: `AggregateCache<Item>` from `offline/aggregate-cache.ts`, with its own read in
    `device-copy.ts` and `createMemoryCache` for the tests. A kind that needs more extends the
-   interface.
+   interface. The optional `readOne` answers one row without reading the group; leave it out when a
+   row depends on the whole group, as a tag's count of notes does.
 3. Add it to the `collections` list in `offline/index.ts`.
 4. Wrap the store's dependencies with `aggregateOps`, as `offlineNotes` and `offlineTags` do: it
    submits a create, an update and a delete and answers with the row as the person sees it. The
