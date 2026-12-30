@@ -78,7 +78,9 @@ and deletes them after a confirmation through `/api/admin/app-credentials`.
 **Optional modules.** An optional module is on only when the product turns it on. Its API module
 has `enabled(context)`, and its admin module has `optional: true`. When it is off, its routes are
 not mounted and `GET /api/admin/modules` leaves it out. The catalog is the one optional module
-(`CATALOG=true`, [catalog.md](catalog.md)).
+(`CATALOG=true`, [catalog.md](catalog.md)). The list also carries `view-as` while the API can open
+[a read-only view](operator-access.md#open-a-read-only-view); without it the person page has no
+"View as this person".
 
 ## The files of a module
 
