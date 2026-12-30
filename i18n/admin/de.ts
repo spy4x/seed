@@ -538,6 +538,8 @@ export default {
   "AdminBillingCustomer.noteHint":
     "Warum du das getan hast. Andere Operatoren sehen die Notiz im Protokoll.",
   "AdminBillingCustomer.resultUnknown": "Ergebnis unbekannt",
+  "AdminBillingCustomer.retryStripe":
+    "Prüfe das Ergebnis in Stripe. Nur wenn du sicher bist, dass die Aktion nicht ausgeführt wurde, schließe diesen Dialog und öffne ihn erneut, um es noch einmal zu versuchen.",
   "AdminBlog.listError":
     "Die Beiträge konnten nicht geladen werden. Versuche es gleich noch einmal.",
   "AdminBlog.subtitle":

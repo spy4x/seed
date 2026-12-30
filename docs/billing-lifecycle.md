@@ -51,12 +51,15 @@ The webhook keeps these rules:
 - A subscription event reads the current subscription from Stripe. A failed read gets 500, so
   Stripe retries. After a missed event the plan can stay stale until another event for that
   subscription arrives or [an operator resends the event](billing-operator.md#rejected-signatures).
-- An older event never rolls the plan back. Events are ordered by Stripe's `created` second, then by
-  kind: created, updated, deleted.
-- A new subscription replaces the held one when it pays (trialing or active) and the held one does
-  not, or when the held one is cancelled. One that does not pay never replaces a live one.
+- Events of one subscription are ordered by Stripe's `created` second, then by kind (created,
+  updated, deleted). An older event cannot roll that subscription back.
+- When the held subscription no longer pays, a new trial or active subscription on a known price
+  takes over even if its event predates the held subscription's cancellation or failed payment.
+  Other subscriptions can replace a cancelled one only with a newer or equally ranked event,
+  and a cancellation never replaces another id.
   When a group or person replaces a cancelled subscription, the webhook records its Stripe id in
-  `billing_replaced_subscriptions`. A late payment event for that id queues no refund. An earlier
+  `billing_replaced_subscriptions`. A late payment for that id stays stale and queues no refund
+  even after the replacement ends. An earlier
   payment time alone cannot rule out a second checkout. The history starts at deployment because
   previous replacements left no subscription id in `billing_events`.
 - A new subscription that pays while the held one pays too is a duplicate, such as two checkouts
@@ -177,6 +180,10 @@ says the group no longer has a plan.
 The webhook queues each mail in the outbox, in the transaction that stores the event. A repeated or
 reordered event queues nothing twice. When a mail's job runs, the worker sends it only if it still
 holds: a payment that went through, an undone cancellation or a converted trial sends nothing.
+
+While payment is past due, the payment failure takes priority. If the plan is still set to end
+when the subscription becomes active or returns to a trial, the owner gets a plan-ending mail.
+Each new recovery can trigger that reminder.
 
 If the owner cancels a trial, the plan-ending mail replaces the charge warning. Undoing the
 cancellation restores the warning on its original date, or on the next worker run if it is already

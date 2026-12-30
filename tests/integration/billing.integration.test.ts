@@ -558,7 +558,7 @@ Deno.test("billing events against Postgres", async (t) => {
           .toBe(FREE_PLAN_ID)
         expect(await planChanges(sql, groupId)).toHaveLength(2)
 
-        // Another failed charge an hour later, then a cancellation sent twice: one mail each.
+        // A cancellation sent twice while past due waits for payment to recover.
         const later = {
           type: BillingEventType.SubscriptionUpdated as const,
           reference: groupId,
@@ -578,12 +578,25 @@ Deno.test("billing events against Postgres", async (t) => {
         })
         await billing.applyEvent(ending)
         await billing.applyEvent(ending)
-        const mails = await sql<{ eventKind: string }[]>`
+        const mails = () =>
+          sql<{ eventKind: string }[]>`
           SELECT event_kind FROM outbox_events
           WHERE aggregate_id = ${groupId} AND aggregate_type = ${JOB_AGGREGATE}
           ORDER BY available_at
         `
-        expect(mails.map((mail) => mail.eventKind)).toEqual([
+        expect(await mails()).toEqual([{
+          eventKind: BILLING_NOTICE_JOBS[BillingNoticeKind.PaymentFailed],
+        }])
+        const recovered = event({
+          ...later,
+          id: "evt_unknown_due_5",
+          at: new Date(failedAt.getTime() + 3 * HOUR),
+          status: SubscriptionStatus.Active,
+          cancelAtPeriodEnd: true,
+        })
+        await billing.applyEvent(recovered)
+        await billing.applyEvent(recovered)
+        expect((await mails()).map((mail) => mail.eventKind)).toEqual([
           BILLING_NOTICE_JOBS[BillingNoticeKind.PaymentFailed],
           BILLING_NOTICE_JOBS[BillingNoticeKind.PlanEnding],
         ])
@@ -1204,7 +1217,7 @@ Deno.test("billing events against Postgres", async (t) => {
         // Subscription A's payment, from before its cancellation, is delivered only now.
         const late = await apply("evt_tx5", "sub_tx_a", updated, SubscriptionStatus.Active, day(14))
 
-        expect(late).toBe("refused")
+        expect(late).toBe("stale")
         expect(await billing.get(groupId)).toMatchObject({
           providerSubscriptionId: "sub_tx_b",
           status: SubscriptionStatus.PastDue,
@@ -1742,6 +1755,11 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
           ["trial@example.com", `Your ${PRO_NAME} trial ends on ${longDate(trialEnd.getTime())}`],
         ])
         const textTo = (to: string) => sender.sent.find((mail) => mail.to === to)?.text
+        const endingMail = sender.sent.find((mail) => mail.to === "ending@example.com")!
+        for (const body of [endingMail.text, endingMail.html!]) {
+          expect(body).toContain("Renew it on the group")
+          expect(body).toContain(`http://app.localhost/groups/${ending.groupId}/billing`)
+        }
         expect(textTo("failed@example.com")).toContain("The group is now on the free plan.")
         const [{ pastDueSince }] = await sql<{ pastDueSince: Date }[]>`
           SELECT past_due_since FROM subscriptions WHERE group_id = ${renewal.groupId}
@@ -1817,6 +1835,7 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
     await t.step("a replacement gets its own ending notice even if both plans end", async () => {
       const { groupId } = await seedOwnerWithAddress(sql, "replacement@example.com")
       const kind = BillingNoticeKind.PlanEnding
+      await apply(groupId, { cancelAtPeriodEnd: true })
       await apply(groupId, { status: SubscriptionStatus.PastDue, cancelAtPeriodEnd: true })
       const first = await pendingNotice(groupId, kind)
       await apply(groupId, { subscriptionId: "sub_replacement", cancelAtPeriodEnd: true })
@@ -1833,7 +1852,6 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
       expect(sender.sent.map((message) => message.to)).toEqual(["replacement@example.com"])
     })
 
-    // #3599: the plan-ending mail replaces the trial warning until the owner resumes.
     const sender = recordingSender()
     const worker = () =>
       createOutboxProcessor({
@@ -1850,6 +1868,7 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
     const cancelled = { ...trial, cancelAtPeriodEnd: true }
     const warning = `Your ${PRO_NAME} trial ends on ${longDate(trialEnd.getTime())}`
 
+    // #3599: the plan-ending mail replaces the trial warning until the owner resumes.
     await t.step(
       "resuming a cancelled trial restores the skipped charge warning once",
       async () => {
@@ -1898,6 +1917,58 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
           AND processed_at IS NULL
       `
       expect(jobs.map((job) => job.availableAt)).toEqual([new Date(start.getTime() + 7 * DAY)])
+    })
+
+    // #2743: payment failure hides a cancellation until the subscription recovers.
+    const due = { status: SubscriptionStatus.PastDue, cancelAtPeriodEnd: true }
+    for (const drainFirst of [true, false]) {
+      for (const status of [SubscriptionStatus.Active, SubscriptionStatus.Trialing]) {
+        const timing = drainFirst ? "before" : "after"
+        await t.step(
+          `one plan mail when the worker runs ${timing} recovery to ${SubscriptionStatus[status]}`,
+          async () => {
+            const to = `retry-${timing}-${status}@example.com`
+            const { groupId } = await seedOwnerWithAddress(sql, to)
+            await apply(groupId, { status: SubscriptionStatus.PastDue })
+            await apply(groupId, due)
+            await apply(groupId, due)
+            const subjects = () =>
+              sender.sent.filter((mail) => mail.to === to).map((mail) => mail.subject)
+            const failed = `A payment for ${PRO_NAME} failed`
+            if (drainFirst) {
+              expect((await worker().drainOnce()).failed).toBe(0)
+              expect(subjects()).toEqual([failed])
+            }
+            const recovered = { status, cancelAtPeriodEnd: true, trialEnd }
+            await apply(groupId, recovered)
+            expect((await worker().drainOnce()).failed).toBe(0)
+            // A later update must not send again after the first job has finished.
+            await apply(groupId, recovered)
+            expect((await worker().drainOnce()).failed).toBe(0)
+            const end = status === SubscriptionStatus.Trialing
+              ? trialEnd.getTime()
+              : start.getTime() + 20 * DAY
+            expect(subjects()).toEqual([
+              ...(drainFirst ? [failed] : []),
+              `Your ${PRO_NAME} plan ends on ${longDate(end)}`,
+            ])
+          },
+        )
+      }
+    }
+
+    await t.step("no plan job after cancellation is undone or the subscription ends", async () => {
+      const { groupId } = await seedOwnerWithAddress(sql, "stopped@example.com")
+      await apply(groupId, due)
+      await apply(groupId, { cancelAtPeriodEnd: false })
+      await apply(groupId, due)
+      await apply(groupId, { status: SubscriptionStatus.Canceled, cancelAtPeriodEnd: true })
+      expect(
+        await sql`
+          SELECT 1 FROM outbox_events WHERE aggregate_id = ${groupId}
+            AND event_kind = ${BILLING_NOTICE_JOBS[BillingNoticeKind.PlanEnding]}
+        `,
+      ).toHaveLength(0)
     })
 
     await t.step(

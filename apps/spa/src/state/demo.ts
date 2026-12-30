@@ -8,6 +8,9 @@ import type { RuntimeConfig, SignUpMode } from "../runtime-config.ts"
  */
 export const demoMode = signal(false)
 
+/** Without the runtime config, guest entry cannot tell whether to show the demo notice. */
+export const configUnavailable = signal(false)
+
 /** The real product's sign-up page, from `/config.json`, which the demo's guest banner links to. */
 export const demoSignUpUrl = signal<string | null>(null)
 

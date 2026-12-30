@@ -90,6 +90,8 @@ export class Config {
   adminDomain = env.ADMIN_DOMAIN || null
   /** Whether the public demo is on (docs/demo.md): its public admin account then works. */
   demo = isDemoMode({ DEMO_MODE: env.DEMO_MODE })
+  /** `LARGE_IMPORTS`, read by `largeImportsOn`. */
+  largeImports = env.LARGE_IMPORTS
   adminAppUrl = this.adminDomain ? `http${this.isDev ? "" : "s"}://${this.adminDomain}` : null
   /** The proxies allowed to name the client in `X-Real-IP` (`@spy4x/server/http/trusted-proxy`). */
   proxyHosts = (env.PROXY_HOSTS ?? "").split(",").map((host) => host.trim()).filter(Boolean)

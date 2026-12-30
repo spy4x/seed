@@ -525,6 +525,8 @@ export default {
   "AdminBillingCustomer.noteHint":
     "この操作をした理由です。ほかのオペレーターが監査ログで確認できます。",
   "AdminBillingCustomer.resultUnknown": "結果が不明です",
+  "AdminBillingCustomer.retryStripe":
+    "Stripe で結果を確認してください。操作が実行されていないことを確認できた場合に限り、このダイアログを閉じてから開き直し、もう一度お試しください。",
   "AdminBlog.listError": "記事を読み込めませんでした。少し待ってから、もう一度お試しください。",
   "AdminBlog.subtitle": "公開サイトの記事を、下書きから公開まで管理します。",
   "AdminBlog.draft": "下書き",

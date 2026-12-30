@@ -95,7 +95,7 @@ function layerWith(online: { socket: boolean }, net?: Network) {
   /** Puts `held` on the device as the copy of `group`, as a pull would have. */
   const seed = (held: NoteItem[], group = groupId, through = 1) =>
     changes.replace(group, { notes: held, tags: [] }, through)
-  return { copy, cache, notes, entries, seed }
+  return { copy, cache, notes, entries, seed, calls }
 }
 
 /**
@@ -127,6 +127,57 @@ function network(pages: NoteItem[][]) {
 }
 
 describe("offline notes reads", () => {
+  it(`keeps a new note through two limit refusals and saves it once when a slot opens`, async () => {
+    const connection = { socket: false }
+    const layer = layerWith(connection)
+    const { online } = network([[]])
+    online.get = () => Promise.reject(new RealtimeRequestError(`not_found`, `No such note`))
+    const deps = offlineNotes(online, () => layer)
+    const attempts: unknown[] = []
+    const accepted: string[] = []
+    let count = 9
+    layer.calls.command = (name, payload) => {
+      attempts.push({ name, payload })
+      const input = payload as NotePayload & { id: string }
+      if (count === 10) {
+        return Promise.reject(
+          new RealtimeRequestError(`forbidden`, `Full`, {
+            code: `PLAN_LIMIT_REACHED`,
+            entitlement: `maxNotes`,
+            limit: 10,
+            canUpgrade: false,
+          }),
+        )
+      }
+      count++
+      accepted.push(`${name}:${input.id}`)
+      return Promise.resolve({ note: { ...note(input.id), ...input } })
+    }
+    const draft = { groupId, id: `second`, title: `Shopping`, body: `Bread`, tagIds: [] }
+    await deps.create({ ...draft, id: `first` })
+    await deps.create(draft)
+    connection.socket = true
+    await layer.notes.outbox.flush()
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const [entry] = layer.entries.value
+      expect(entry).toMatchObject({
+        kind: `create`,
+        entityId: draft.id,
+        status: `conflict`,
+        conflict: { reason: `rejected`, message: `NoteSync.limit` },
+      })
+      const { note: saved } = await deps.get(groupId, draft.id)
+      expect(saved).toMatchObject(draft)
+      if (attempt === 1) count--
+      const { id, title, body, tagIds, version } = saved
+      await deps.update({ groupId, id, title, body, tagIds, version })
+    }
+    await layer.notes.outbox.flush()
+    expect(accepted).toEqual([`note.create:first`, `note.create:second`])
+    expect(layer.entries.value).toEqual([])
+    expect(attempts.slice(1)).toEqual(Array(3).fill({ name: `note.create`, payload: draft }))
+  })
+
   it(`distinguishes a missing offline copy from a downloaded empty group`, async () => {
     const { state, online, net } = network([[]])
     const layer = layerWith({ socket: false }, net)

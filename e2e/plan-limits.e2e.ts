@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { callNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Locator, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
@@ -183,11 +184,7 @@ test.describe("plan limits", () => {
       await signIn(page, owner, password)
       await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
       const groupId = uuidV7()
-      const created = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(page.request, headers, { id: groupId, name: "Team" })
       const added = await request.post(`${apiBase}/api/test/add-member`, {
         data: { login: member, groupId, role: EDITOR },
       })

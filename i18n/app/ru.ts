@@ -377,6 +377,7 @@ export default {
     "Файл сделан в более новой версии приложения. Обновите приложение или сделайте экспорт в подходящей версии.",
   "GroupImport.notExport": "Это не файл экспорта группы.",
   "GroupImport.tooLarge": "Файл больше {size} МБ.",
+  "GroupImport.uploading": "Загружаем файл…",
   "GroupImport.checking": "Проверяем файл…",
   "GroupImport.contains": "Внутри: {contents}.",
   "GroupImport.skipped":
@@ -391,9 +392,13 @@ export default {
     "Чтобы проверить и импортировать файл, нужен интернет. Выбранный файл никуда не денется.",
   "GroupImport.file": "Файл экспорта",
   "GroupImport.fileHint": "Файл .json, выгруженный из группы, до {size} МБ.",
+  "GroupImport.fileHintAnySize": "Файл .json, выгруженный из группы, любого размера.",
   "GroupImport.browse": "Выбрать файл",
   "GroupImport.chooseAnother": "Выбрать другой файл",
   "GroupImport.retry": "Повторить",
+  "GroupImport.uncertain":
+    "Не удалось подтвердить импорт. Возможно, «{name}» уже есть в ваших группах.",
+  "GroupImport.checkGroups": "Проверить группы",
   "GroupImport.uncheckedHint":
     "Проверьте подключение к интернету и попробуйте ещё раз. Ничего не сохранено.",
   "GroupImport.more": {
@@ -412,6 +417,16 @@ export default {
       "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} заметок. В файле — {notes}.",
     "other":
       "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} заметки. В файле — {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} заметки. В файле — больше.",
+    "few":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} заметок. В файле — больше.",
+    "many":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} заметок. В файле — больше.",
+    "other":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} заметки. В файле — больше.",
   },
   "GroupImport.planMembers": {
     "one":
@@ -1037,6 +1052,8 @@ export default {
   "PlanOffer.buy": "Купить: {product}",
   "OwnedPlan.text": "Тариф оплачен один раз, продление не нужно.",
   "OwnedPlan.ending": "Подписка закончится {date}, и деньги больше не спишутся.",
+  "OwnedPlan.pastDue":
+    "Подписка закончится {date} и не продлится. До этого Stripe может ещё пытаться списать платёж, который не прошёл.",
   "OwnedPlan.cancel": "Тариф {plan} куплен, поэтому отмена подписки ничего у вас не отнимет.",
   "PurchaseList.quantity": "Количество: {count}",
   "PurchaseList.limit": {
@@ -1572,6 +1589,11 @@ export default {
   "NoteEditor.deleteConfirm": "Удалить заметку",
   "NoteEditor.text": "Текст",
   "NoteEditor.tags": "Метки",
+  "EditorSave.local": "Сохранено на этом устройстве",
+  "EditorSave.note": "Заметка ожидает синхронизации.",
+  "EditorSave.tag": "Метка ожидает синхронизации.",
+  "EditorSave.failed": "Не удалось синхронизировать изменения",
+  "EditorSave.review": "Проверьте изменения вверху страницы.",
   "NoteEditorView.createdTitle": "Заметка добавлена",
   "NoteEditorView.created": "«{title}» теперь в списке заметок.",
   "NoteEditorView.copyTitle": "{title} (копия)",
@@ -1606,6 +1628,8 @@ export default {
   "NotePeople.former": "Бывший участник",
   "NotePeople.unnamed": "Участник без имени",
   "NoteSync.gone": "Пока вы были не в сети, эту заметку удалили или перенесли в другую группу.",
+  "NoteSync.limit":
+    "В этой группе достигнут лимит заметок по тарифу. Ваша заметка сохранена на этом устройстве. Удалите другую заметку в этой группе, затем откройте эту заметку и сохраните её ещё раз.",
   "NoteSync.version": "Пока вы были не в сети, кто-то изменил эту заметку.",
   "NotFound.title": "Страница не найдена",
   "NotFound.description":

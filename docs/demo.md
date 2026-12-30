@@ -20,10 +20,21 @@ Set `DEMO_MODE=true` in the server's env file (`infra/envs/.env.prod`, which `de
 copies). The worker, the SPA, the API and the website read it (`infra/compose/compose.shared.yml`);
 the API and the website need it only for the admin panel's public administrator.
 
+For [Seed's own demo](deploy-updates.md#deploy), deploy a clean main commit from the hourly
+scheduler workstation after both providers pass. Products remove `AGENTS.seed.md` when they
+[start from Seed](products.md), so their own demos need no Seed scheduler.
+
 The worker gets `AUTH_PEPPER` in every product, not only when `DEMO_MODE=true`, because
 `operator:create` ([Operator access](operator-access.md)) runs in its container and hashes the new
 administrator's password with the API's pepper. On the demo, the reset hashes the demo
 administrators' passwords with it too (`readDemoAdmins` in `apps/worker/demo/options.ts`).
+
+## Going from demo to production
+
+Never turn a demo into production by switching `DEMO_MODE` off. Set up a new deployment with an
+empty database, and create your administrator with `operator:create`
+([Operator access](operator-access.md)). A demo database contains an administrator whose password
+is public, and the limits on that account hold only while the demo is on.
 
 ## A demo on its own host
 

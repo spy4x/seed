@@ -300,10 +300,10 @@ export function notesOnDeviceVersion(): number {
 }
 
 /** `write` that runs `settled` when it settles, so a later read sees it. */
-function bumping<A extends unknown[]>(write: (...args: A) => Promise<void>, settled: () => void) {
-  return async (...args: A): Promise<void> => {
+function bumping<A extends unknown[], T>(write: (...args: A) => Promise<T>, settled: () => void) {
+  return async (...args: A): Promise<T> => {
     try {
-      await write(...args)
+      return await write(...args)
     } finally {
       settled()
     }
@@ -354,7 +354,10 @@ export function startOffline(
   const copyChannel = storage.openChannel?.(userId, `notes-copy`)
   if (copyChannel) channels.push(copyChannel)
   const tabs = copyChannel && closedPostsDropped(copyChannel)
-  tabs?.addEventListener(`message`, () => deviceVersion++)
+  tabs?.addEventListener(`message`, () => {
+    device.invalidate()
+    deviceVersion++
+  })
   const settled = () => {
     deviceVersion++
     tabs?.postMessage(`changed`)
@@ -370,6 +373,12 @@ export function startOffline(
       put: bumping(device.notes.put, settled),
       remove: bumping(device.notes.remove, settled),
       clear: bumping(device.notes.clear, settled),
+    },
+    tags: {
+      ...device.tags,
+      put: bumping(device.tags.put, settled),
+      remove: bumping(device.tags.remove, settled),
+      clear: bumping(device.tags.clear, settled),
     },
   }
   const cache = copy.notes

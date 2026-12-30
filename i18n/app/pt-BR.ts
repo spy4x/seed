@@ -349,6 +349,7 @@ export default {
     "Este arquivo vem de uma versão mais nova do app. Atualize o app ou exporte de novo a partir de uma versão compatível.",
   "GroupImport.notExport": "Este não é um arquivo de exportação de grupo.",
   "GroupImport.tooLarge": "O arquivo tem mais de {size} MB.",
+  "GroupImport.uploading": "Enviando o arquivo…",
   "GroupImport.checking": "Verificando o arquivo…",
   "GroupImport.contains": "Contém: {contents}.",
   "GroupImport.skipped": "Não será importado, porque está desativado neste app: {contents}.",
@@ -363,9 +364,13 @@ export default {
     "Você precisa de conexão para verificar e importar um arquivo. O arquivo continua selecionado.",
   "GroupImport.file": "Arquivo exportado",
   "GroupImport.fileHint": "Um arquivo .json exportado de um grupo, de até {size} MB.",
+  "GroupImport.fileHintAnySize": "Um arquivo .json exportado de um grupo, de qualquer tamanho.",
   "GroupImport.browse": "Escolher arquivo",
   "GroupImport.chooseAnother": "Escolher outro arquivo",
   "GroupImport.retry": "Tentar de novo",
+  "GroupImport.uncertain":
+    "Não foi possível confirmar a importação. “{name}” talvez já esteja nos seus grupos.",
+  "GroupImport.checkGroups": "Verificar grupos",
   "GroupImport.uncheckedHint": "Confira sua conexão e tente de novo. Nada foi salvo.",
   "GroupImport.more": {
     "one": "e mais {count}",
@@ -380,6 +385,14 @@ export default {
       "Todo grupo novo começa no plano gratuito, que aceita até {count} de notas. Este arquivo tem {notes}.",
     "other":
       "Todo grupo novo começa no plano gratuito, que aceita até {count} notas. Este arquivo tem {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} nota. Este arquivo tem mais.",
+    "many":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} de notas. Este arquivo tem mais.",
+    "other":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} notas. Este arquivo tem mais.",
   },
   "GroupImport.planMembers": {
     "one":
@@ -964,6 +977,8 @@ export default {
   "PlanOffer.buy": "Comprar {product}",
   "OwnedPlan.text": "Pago uma única vez, sem renovação.",
   "OwnedPlan.ending": "Sua assinatura termina em {date} e não é cobrada de novo.",
+  "OwnedPlan.pastDue":
+    "Sua assinatura termina em {date} e não se renova. Até lá, a Stripe ainda pode tentar cobrar o pagamento que falhou.",
   "OwnedPlan.cancel": "Você já comprou o {plan}, então não perde nada ao cancelar.",
   "PurchaseList.quantity": "Quantidade: {count}",
   "PurchaseList.limit": {
@@ -1477,6 +1492,11 @@ export default {
   "NoteEditor.deleteConfirm": "Excluir nota",
   "NoteEditor.text": "Texto",
   "NoteEditor.tags": "Etiquetas",
+  "EditorSave.local": "Salvo neste dispositivo",
+  "EditorSave.note": "Esta nota está aguardando sincronização.",
+  "EditorSave.tag": "Esta etiqueta está aguardando sincronização.",
+  "EditorSave.failed": "Não foi possível sincronizar as alterações",
+  "EditorSave.review": "Revise suas alterações no topo da página.",
   "NoteEditorView.createdTitle": "Nota criada",
   "NoteEditorView.created": "“{title}” foi criada.",
   "NoteEditorView.copyTitle": "{title} (cópia)",
@@ -1511,6 +1531,8 @@ export default {
   "NotePeople.unnamed": "Membro sem nome",
   "NoteSync.gone":
     "Esta nota foi excluída ou movida para outro grupo enquanto você estava offline.",
+  "NoteSync.limit":
+    "Este grupo atingiu o limite de notas do plano. Sua nota está salva neste dispositivo. Exclua outra nota deste grupo, abra esta nota e salve-a novamente.",
   "NoteSync.version": "Alguém alterou esta nota enquanto você estava offline.",
   "NotFound.title": "Página não encontrada",
   "NotFound.description":

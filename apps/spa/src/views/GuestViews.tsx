@@ -41,6 +41,7 @@ import {
   takeKeep,
 } from "../state/guest.ts"
 import { createSignInMethodsStore, listProviders } from "../state/sign-in-methods.ts"
+import { configUnavailable, demoMode } from "../state/demo.ts"
 import { sessionState } from "../state/session.ts"
 import { rememberSentCode } from "../state/sign-in-code.ts"
 import { checkGuestQueue, notesOn, recallUser } from "../modules.ts"
@@ -50,16 +51,23 @@ import { refusedInView } from "./view-only.ts"
 const guestHome = () => homePath(notesOn())
 
 /**
- * `/try`: starts a guest account with a `POST` as the page opens, then replaces itself
+ * `/try` needs the config before starting a guest, so the public demo can ask first. It replaces itself
  * with the app, so Back never lands here again. A browser that already has a guest goes straight
  * in; one with a full account is told so and nothing is made.
  */
 export function TryView() {
   const [, navigate] = useLocation()
   const next = readNext(useQuery(), homePath(notesOn()))
-  const [state, setState] = useState<TryState>({ kind: "working" })
+  const [state, setState] = useState<TryState>(() => {
+    if (sessionState.value.user) return { kind: `working` }
+    if (configUnavailable.value) return { kind: `failed` }
+    return { kind: demoMode.value ? `notice` : `working` }
+  })
   const started = useRef(false)
   const run = async () => {
+    if (configUnavailable.value) return location.reload()
+    if (started.current) return
+    started.current = true
     setState({ kind: "working" })
     const answer = await startGuest(recallUser)
     // A reload, as every sign-in does, so the app starts its modules for the new account; replacing
@@ -68,18 +76,16 @@ export function TryView() {
       location.replace(next ?? guestHome())
       return
     }
+    started.current = false
     setState(answer.kind === "rate-limited" ? answer : { kind: answer.kind })
   }
   useEffect(() => {
     const user = sessionState.value.user
     if (user && !isGuestSession(user)) return setState({ kind: "signed-in" })
     if (user) return location.replace(next ?? guestHome())
-    // Once, even when a development build runs effects twice.
-    if (started.current) return
-    started.current = true
-    void run()
+    if (state.kind === `working`) void run()
   }, [])
-  return <TryScreen state={state} onRetry={() => void run()} navigate={navigate} />
+  return <TryScreen state={state} onStart={() => void run()} navigate={navigate} />
 }
 
 /** "your e-mail address", "Google": what the kept method was, for the success line. */

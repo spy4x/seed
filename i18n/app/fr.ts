@@ -374,6 +374,7 @@ export default {
     "Ce fichier provient d’une version plus récente de l’application. Mettez l’application à jour, ou exportez à nouveau depuis une version correspondante.",
   "GroupImport.notExport": "Ce n’est pas un fichier d’export de groupe.",
   "GroupImport.tooLarge": "Le fichier dépasse {size} Mo.",
+  "GroupImport.uploading": "Envoi du fichier…",
   "GroupImport.checking": "Vérification du fichier…",
   "GroupImport.contains": "Contenu : {contents}.",
   "GroupImport.skipped": "Non importé, car désactivé dans cette application : {contents}.",
@@ -388,9 +389,14 @@ export default {
     "Il vous faut une connexion pour vérifier et importer un fichier. Votre fichier reste sélectionné.",
   "GroupImport.file": "Fichier d’export",
   "GroupImport.fileHint": "Un fichier .json exporté depuis un groupe, jusqu’à {size} Mo.",
+  "GroupImport.fileHintAnySize":
+    "Un fichier .json exporté depuis un groupe, de n’importe quelle taille.",
   "GroupImport.browse": "Choisir un fichier",
   "GroupImport.chooseAnother": "Choisir un autre fichier",
   "GroupImport.retry": "Réessayer",
+  "GroupImport.uncertain":
+    "Impossible de confirmer l’importation. « {name} » figure peut-être déjà dans vos groupes.",
+  "GroupImport.checkGroups": "Vérifier les groupes",
   "GroupImport.uncheckedHint": "Vérifiez votre connexion et réessayez. Rien n’a été enregistré.",
   "GroupImport.more": {
     "one": "et {count} autre",
@@ -405,6 +411,14 @@ export default {
       "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} notes. Ce fichier en contient {notes}.",
     "other":
       "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} notes. Ce fichier en contient {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} note. Ce fichier en contient plus.",
+    "many":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} notes. Ce fichier en contient plus.",
+    "other":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} notes. Ce fichier en contient plus.",
   },
   "GroupImport.planMembers": {
     "one":
@@ -999,6 +1013,8 @@ export default {
   "PlanOffer.buy": "Acheter {product}",
   "OwnedPlan.text": "Payé une seule fois, sans renouvellement.",
   "OwnedPlan.ending": "Votre abonnement prend fin le {date} et ne sera plus débité.",
+  "OwnedPlan.pastDue":
+    "Votre abonnement prend fin le {date} et n’est pas renouvelé. D’ici là, Stripe peut encore tenter d’encaisser le paiement qui a échoué.",
   "OwnedPlan.cancel": "Vous avez déjà acheté {plan}, vous ne perdez donc rien en résiliant.",
   "PurchaseList.quantity": "Quantité\u00a0: {count}",
   "PurchaseList.limit": {
@@ -1528,6 +1544,11 @@ export default {
   "NoteEditor.deleteConfirm": "Supprimer la note",
   "NoteEditor.text": "Texte",
   "NoteEditor.tags": "Étiquettes",
+  "EditorSave.local": "Enregistré sur cet appareil",
+  "EditorSave.note": "Cette note est en attente de synchronisation.",
+  "EditorSave.tag": "Cette étiquette est en attente de synchronisation.",
+  "EditorSave.failed": "Impossible de synchroniser les modifications",
+  "EditorSave.review": "Vérifiez vos modifications en haut de la page.",
   "NoteEditorView.createdTitle": "Note ajoutée",
   "NoteEditorView.created": "« {title} » a été créée.",
   "NoteEditorView.copyTitle": "{title} (copie)",
@@ -1565,6 +1586,8 @@ export default {
   "NotePeople.unnamed": "Membre sans nom",
   "NoteSync.gone":
     "Cette note a été supprimée, ou déplacée vers un autre groupe, pendant que vous étiez hors ligne.",
+  "NoteSync.limit":
+    "Ce groupe a atteint la limite de notes de son forfait. Votre note est enregistrée sur cet appareil. Supprimez une autre note de ce groupe, puis ouvrez cette note et enregistrez-la à nouveau.",
   "NoteSync.version": "Quelqu’un a modifié cette note pendant que vous étiez hors ligne.",
   "NotFound.title": "Page introuvable",
   "NotFound.description":

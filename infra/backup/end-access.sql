@@ -1,6 +1,7 @@
 -- The last step of a restore (docs/restore.md): ends every session, token, code and open request
 -- in the restored database, so nothing that was taken away after the backup works again. People
--- sign in again. `backup restore` runs it; after a plain `pg_restore`, run it with psql.
+-- sign in again and devices refresh their group copies. `backup restore` runs it; after a plain
+-- `pg_restore`, run it with psql.
 --
 -- One transaction, safe to run again. It leaves each row as the app leaves one it ends, and no
 -- audit row is changed or deleted. The app's migrations run later, so a table that came after the
@@ -18,7 +19,20 @@ DO $$
 DECLARE
     step RECORD;
     ended BIGINT;
+    restored_at BIGINT := (extract(epoch FROM now()) * 1000000)::bigint;
 BEGIN
+    -- A device can be ahead of the backup. Give each restore a fresh position in microseconds
+    -- so the next hint reaches it, and require a full read even after writes catch up.
+    -- Older backups gain the history floor in migration 2026_12_11_0002.
+    IF EXISTS (
+        SELECT FROM pg_attribute
+        WHERE attrelid = to_regclass('groups') AND attname = 'changes_oldest_sequence'
+    ) THEN
+        UPDATE groups
+        SET next_change_sequence = GREATEST(next_change_sequence, restored_at) + 1,
+            changes_oldest_sequence = GREATEST(next_change_sequence, restored_at);
+    END IF;
+
     FOR step IN
         SELECT * FROM (VALUES
             -- Before the sessions: its trigger ends the session and writes the audit row.

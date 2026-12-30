@@ -155,6 +155,10 @@ export default {
   "Reason.IMPORT_BUSY":
     "Cette importation est encore en cours de traitement. Réessayez dans un instant.",
   "Reason.IMPORT_REFUSED": "Impossible d’importer ce fichier. Rien n’a été modifié.",
+  "Reason.IMPORT_UPLOAD_FINISHED":
+    "Ce fichier a déjà été importé. Cherchez le groupe dans votre liste.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE":
+    "Le fichier n’est pas arrivé en entier. Choisissez-le à nouveau.",
   "Reason.INTERNAL_ERROR": "Un problème est survenu de notre côté. Réessayez.",
   "Reason.INVALID_CURSOR": "La liste a changé. Rechargez la page.",
   "Reason.INVALID_REQUEST": "Quelque chose n’est pas valide. Vérifiez et réessayez.",
