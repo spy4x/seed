@@ -188,7 +188,8 @@ describe("keeping a guest account with a passkey", () => {
   const cases = [
     ["keeps the guest offline", 0, guest],
     ["keeps the guest on a server error", 503, guest],
-    ["accepts the refreshed profile", 200, kept],
+    ["counts a passkey signup once and accepts the refreshed profile", 200, kept],
+    ["does not count an ordinary addition from a stale guest tab", 200, kept, undefined, false],
     ["signs out on refusal", 401, null],
     ["requires the second factor", 202, null],
     ["respects sign-out during a failed refresh", 503, null, null],
@@ -196,7 +197,7 @@ describe("keeping a guest account with a passkey", () => {
     ["does not refresh after cancellation", "cancel", guest],
     ["does not refresh after enrollment fails", "error", guest],
   ] as const
-  for (const [name, status, expected, switchTo] of cases) {
+  for (const [name, status, expected, switchTo, converted = true] of cases) {
     it(name, async () => {
       const previous = globalThis.fetch
       sessionState.value = { ...initial, isReady: true, user: guest }
@@ -212,7 +213,8 @@ describe("keeping a guest account with a passkey", () => {
         const path = String(input)
         if (path.endsWith("/passkeys/add/options")) return Promise.resolve(Response.json({}))
         if (path.endsWith("/passkeys")) {
-          return Promise.resolve(Response.json({ keyId: 1, name: "Key" }, {
+          const added = { keyId: 1, name: "Key", kept: converted || undefined }
+          return Promise.resolve(Response.json(added, {
             status: status === "error" ? 400 : 200,
           }))
         }
@@ -230,6 +232,8 @@ describe("keeping a guest account with a passkey", () => {
         await act(() => root!.querySelector<HTMLButtonElement>("[data-e2e=keep-passkey]")!.click())
         await settle()
         await settle()
+        const events = converted && typeof status === "number" ? ["signed-up"] : []
+        expect(sentEvents).toEqual(events)
         expect(attempts).toBe(1)
         expect(reads).toBe(typeof status === "string" ? 0 : 1)
         expect(sessionState.value.user).toEqual(expected)
@@ -238,6 +242,12 @@ describe("keeping a guest account with a passkey", () => {
           for (const user of seen) expect(user).toEqual(guest)
         }
         if (switchTo !== undefined) expect(seen.slice(1)).not.toContain(guest)
+        if (status === 200) {
+          await act(() => render(null, root!))
+          root!.remove()
+          await mount("/keep", <KeepView />)
+          expect(sentEvents).toEqual(events)
+        }
       } finally {
         unsubscribe()
         globalThis.fetch = previous

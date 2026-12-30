@@ -212,7 +212,7 @@ Do Not Track (`navigator.doNotTrack` is `1`), as the website's tracker does.
 
 | Event            | Fires                                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------------------------- |
-| `signed-up`      | A sign-up succeeds: a sign-in code that makes an account (or keeps a guest's), a password sign-up's code, a provider's "Create a new account", or a guest's account kept through a provider. Not a guest start, not a sign-in. |
+| `signed-up`      | A sign-in code creates an account or keeps a guest account, a password sign-up succeeds, a provider creates or keeps an account, or a first passkey keeps a guest account. Guest starts and sign-ins do not count. |
 | `first-note`     | This tab reads the onboarding answer and the "note created" step (the welcome note does not count) is done now, and the tab's last answer for the same person had it open. |
 | `invited-member` | The same for the "member invited" step.                                                                 |
 | `upgraded`       | The Billing tab shows the "You're on Pro" toast after the checkout (`?checkout=done`). A reload does not send it again, because the query is gone. |
@@ -226,7 +226,9 @@ A guest sends neither onboarding event, because a guest may never sign up and th
 `signed-up` would pass 100%. A guest who keeps the account with a sign-in code or a password
 sends `signed-up` then, and so does one who keeps it through Google or GitHub: the keep page
 (`/keep`) reads the server's notice `kept` on arrival and removes it from the address, so a reload
-sends nothing.
+sends nothing. When a first passkey keeps a guest account, the app sends `signed-up` as soon as
+`POST /api/auth/passkeys` returns `kept: true`, even if the profile refresh fails. Adding a passkey
+to an existing permanent account sends nothing.
 
 Known limit: the two onboarding events compare the answers of one tab. Two tabs of the same person
 that both saw the step open each send the event once, so `first-note` and `invited-member` can count
