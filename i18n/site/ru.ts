@@ -1535,6 +1535,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "Отправляйте чеки и счета за каждый платёж.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Компании не могут провести платёж без счёта, и они его попросят.",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "В Stripe проверьте, включены ли уведомления по электронной почте об успешных платежах и возвратах, затем проверьте историю счетов на портале клиента.",
   "LaunchChecklistItem.securityHttpsHsts": "Отдавайте каждую страницу по HTTPS с HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS запрещает браузеру пробовать обычный HTTP, и никто в сети не сможет снять шифрование.",

@@ -110,6 +110,24 @@ way ([failed payments](billing-lifecycle.md#failed-payments)).
 
 To test, open a group's **Billing** tab as its owner and press **Start 14-day free trial**.
 
+## Verify receipts and invoice history
+
+Stripe sends [payment and refund receipts](https://docs.stripe.com/receipts). Seed sends
+[trial, failed payment and plan ending notices](billing-lifecycle.md#notices). Leave receipts
+to Stripe so customers get only one copy.
+
+1. In the Stripe Dashboard, open **Settings → Business → Customer emails → Payments**. Turn on
+   **Successful payments** and **Refunds**. Check the business's public contact details and
+   confirm Stripe has the intended recipient's email address for the payment.
+2. In the [customer portal settings](https://docs.stripe.com/customer-management/configure-portal),
+   check **Invoice history visible**. As a test group owner with a paid subscription invoice,
+   open the portal from **Billing** and download that invoice. Stripe creates subscription
+   invoices automatically. A one-time Checkout payment needs invoice creation enabled separately
+   to produce an invoice.
+3. In test mode, make a test payment and refund it. Send both receipts manually from the
+   Dashboard to your own test inbox and check the amounts. Test payments never trigger automatic
+   receipt emails, so this leaves live delivery unverified.
+
 ## Sell a yearly price
 
 A plan sells a year too once its entry in `PLANS` has a `yearlyAmount`, in the currency's smallest
@@ -388,6 +406,9 @@ for every checkout, subscriptions and one-time purchases alike.
 
 1. In the Stripe dashboard, in live mode, create the same product and price, and set up the
    portal and failed payments as in steps 8 and 9 above.
+   Recheck the live [receipt and portal settings](#verify-receipts-and-invoice-history).
+   Keep payment and refund email delivery marked unverified until you have evidence of each
+   from normal live activity. Never make a live charge or refund to test delivery.
 2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` on the API release
    `2026-09-30.endive` (step 4 above says why), with these eight events:
    `customer.subscription.created`, `customer.subscription.updated`,

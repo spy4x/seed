@@ -1534,6 +1534,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "Verschick Belege und Rechnungen zu jeder Zahlung.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Geschäftskunden können eine Zahlung ohne Rechnung nicht verbuchen, und sie werden danach fragen.",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "Prüfe in Stripe die E-Mails für erfolgreiche Zahlungen und Rückerstattungen und anschließend den Rechnungsverlauf im Kundenportal.",
   "LaunchChecklistItem.securityHttpsHsts": "Liefere jede Seite über HTTPS aus, mit HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS sagt Browsern, nie unverschlüsseltes HTTP zu versuchen, damit niemand im Netz die Verschlüsselung entfernen kann.",
