@@ -120,6 +120,8 @@ export default {
     "To hear when {site} changes, watch its releases on GitHub. Or see what it does today.",
   "NewsletterOff.releases": "Releases on GitHub",
   "CtaBand.title": "See it working in a minute",
+  "CtaBand.signInTitle": "Already have an account?",
+  "CtaBand.invitation": "You need an invitation to create an account.",
   "CtaBand.lead": "Take a look around and see whether it suits you.",
   "CtaBand.seedLead":
     "The demo is the app you get on day one. Open it without signing up: your guest account starts with sample data.",
