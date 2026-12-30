@@ -444,7 +444,7 @@ Answers `{ "members": [...], "memberCount": 2 }`, in the order they joined. Each
 
 ## Changes since a sequence
 
-`GET /api/v1/groups/{groupId}/changes?after=<sequence>[&window=<n>]`
+`GET /api/v1/groups/{groupId}/changes?after=<sequence>[&window=<n>][&fullReadSince=<sequence>]`
 
 Answers the notes and tags created, changed or deleted after `after`, so a script can keep a copy
 of the group without reading it whole each time. Start with `after=0` and an empty copy: the first
@@ -467,6 +467,11 @@ out of the group. Store `through` and ask again with `after=<through>` while `mo
 answer of `{ "status": "too-old", "current": 43 }` means the server no longer knows what changed
 since `after`: read the group in full again from `after=0`. `after` must be a whole number from 0 to
 9007199254740991, with no sign or leading zero; anything else answers `400` `INVALID_REQUEST`.
+When starting from `after=0`, save the first page's `current` and send it as `fullReadSince` on
+every following page of that full read. It has the same format as `after`. This lets the read
+finish even when deletions expired before it began. Omit it on the first page and on incremental
+reads. If a page returns `too-old`, discard the partial read and restart from `0`.
+
 `window`, optional, keeps a read of the whole group to the newest `n` notes when sent on every
 page of a read from `after=0`. Use a whole number from 1 to 100000. You always get all tags, and
 notes written together may add a few extra notes. An out-of-range value returns `400`
