@@ -207,8 +207,10 @@ it("rereads a write from another tab even when its cursor did not move", async (
   expect(work.notes).toBe(1)
 })
 
-it("a delayed list joins the latest hint when its sibling already pulled the earlier one", async () => {
-  const { layer, hint, server, notes, work } = await opened()
+/** Hold a notes refresh so a hint reaches tags before notes. */
+async function delayedNotes() {
+  const views = await opened()
+  const { layer, notes } = views
   const started = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
   const overlay = layer.notes.overlay
@@ -219,6 +221,27 @@ it("a delayed list joins the latest hint when its sibling already pulled the ear
   }
   const first = notes.refresh()
   await started.promise
+  return { ...views, first, release }
+}
+
+it("a delayed list sees a write after its sibling read the hint", async () => {
+  const { layer, hint, notes, first, release } = await delayedNotes()
+  const read = Promise.withResolvers<void>()
+  const overlay = layer.tags.overlay
+  layer.tags.overlay = (...args) => {
+    read.resolve()
+    return overlay(...args)
+  }
+  const second = hint()
+  await read.promise
+  await layer.cache.put({ ...note, id: "0", version: 2, title: "Updated" })
+  release.resolve()
+  await Promise.all([first, second])
+  expect(notes.notes.value[0].title).toBe("Updated")
+})
+
+it("a delayed list joins the latest hint when its sibling already pulled the earlier one", async () => {
+  const { hint, server, notes, work, first, release } = await delayedNotes()
   const secondRead = Promise.withResolvers<void>()
   const thirdRead = Promise.withResolvers<void>()
   server.wait = () => {

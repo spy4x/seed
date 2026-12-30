@@ -134,9 +134,10 @@ export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy
   // Keep only the most recent group's lists, before queue overlays. The cursor detects
   // another tab's pull. Invalidate on local writes too, since those keep the same cursor.
   let last: { groupId: string; cursor: number; lists: GroupLists } | undefined
-  let revision = 0
+  let refreshes = new WeakMap<object, { groupId: string; read: Promise<GroupLists> }>()
   function invalidate() {
-    revision++
+    // A delayed list must not join a sibling's read from before the write.
+    refreshes = new WeakMap()
     last = undefined
   }
 
@@ -162,8 +163,6 @@ export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy
     invalidate()
   }
 
-  const refreshes = new WeakMap<object, { groupId: string; read: Promise<GroupLists> }>()
-
   /** Read both views together. Never retain a read overtaken by a write. */
   async function refresh(groupId: string): Promise<GroupLists> {
     const result = await pullGroup(groupId)
@@ -171,10 +170,10 @@ export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy
       result.mode === "incremental" && !result.upserts && !result.tombstones &&
       last?.groupId === groupId && last.cursor === result.cursor
     ) return last.lists
-    const before = revision
+    const before = refreshes
     const [notes, tags] = await readRows(groupId)
     const lists = { notes: liveNotes(notes, tags), tags: countedTags(notes, tags) }
-    if (revision === before) last = { groupId, cursor: result.cursor, lists }
+    if (refreshes === before) last = { groupId, cursor: result.cursor, lists }
     return lists
   }
 
