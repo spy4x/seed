@@ -156,7 +156,10 @@ export function OwnedPlanText({ billing }: { billing: GroupBilling }): JSX.Eleme
       <p data-e2e="billing-owned">{t.t(`OwnedPlan.text`)}</p>
       {billing.canManage && billing.subscribed && billing.cancelAtPeriodEnd && end && (
         <p data-e2e="billing-owned-subscription">
-          {t.t(`OwnedPlan.ending`, { date: format.utc().date(end, `long`) })}
+          {t.t(
+            billing.status === BillingStatus.PastDue ? `OwnedPlan.pastDue` : `OwnedPlan.ending`,
+            { date: format.utc().date(end, `long`) },
+          )}
         </p>
       )}
     </>
