@@ -545,6 +545,8 @@ export default {
   "AdminBillingCustomer.noteHint":
     "Por qué lo hiciste. Los demás operadores la verán en el registro de auditoría.",
   "AdminBillingCustomer.resultUnknown": "Resultado desconocido",
+  "AdminBillingCustomer.retryStripe":
+    "Comprueba el resultado en Stripe. Solo si confirmas que la acción no se realizó, cierra este cuadro de diálogo y vuelve a abrirlo para intentarlo de nuevo.",
   "AdminBlog.listError": "No se pudieron cargar las entradas. Inténtalo de nuevo en un momento.",
   "AdminBlog.subtitle": "Las entradas del sitio web público, del borrador a la publicación.",
   "AdminBlog.draft": "Borrador",

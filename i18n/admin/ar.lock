@@ -412,6 +412,7 @@ AdminBillingCustomer.renews	c9b9c9224da1af42
 AdminBillingCustomer.renewsOn	9a55b5db2c777899
 AdminBillingCustomer.resultUnknown	9bab3b565ae7325e
 AdminBillingCustomer.retry	d8b8392e2c542950
+AdminBillingCustomer.retryStripe	e96f291fee59904c
 AdminBillingCustomer.saving	23e39291d6135814
 AdminBillingCustomer.seatsTotal	480dac93c84bfbc8
 AdminBillingCustomer.setToCancel	69ba41030e48ac79

@@ -509,6 +509,8 @@ export default {
   "AdminBillingCustomer.noteLabel": "审计日志备注（选填）",
   "AdminBillingCustomer.noteHint": "说明操作原因。其他运营人员可以在审计日志中看到。",
   "AdminBillingCustomer.resultUnknown": "结果未知",
+  "AdminBillingCustomer.retryStripe":
+    "请在 Stripe 中查看结果。只有确认操作未执行后，才可关闭并重新打开此对话框再试。",
   "AdminBlog.listError": "无法加载文章，请稍后重试。",
   "AdminBlog.subtitle": "公开网站上的文章，从草稿到发布。",
   "AdminBlog.draft": "草稿",
