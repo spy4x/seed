@@ -234,8 +234,9 @@ The app cannot reach these cases. Fix each one in the Stripe dashboard:
   The refusal tells them to cancel in the portal, which they cannot open.
 - After a transfer, the new owner's trial notice says the trial ends three days before the old
   plan would have.
-- The old owner can no longer see past invoices through the app. Stripe's receipts reach them by
-  mail.
+- The old owner can no longer see past invoices through the app. Rely on emailed receipts only
+  if you have [verified delivery](billing.md#verify-receipts-and-invoice-history) and Stripe
+  has that owner's email address for the payment.
 - One worker drains the outbox, so a group's seat syncs run one after another. With two workers, an
   older count could reach Stripe last, and only a later webhook would correct it.
 

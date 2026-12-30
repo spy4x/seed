@@ -1478,6 +1478,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "Send receipts and invoices for every payment.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Business customers can't expense a payment without an invoice, and they will ask.",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "In Stripe, check emails for successful payments and refunds, then check invoice history in the customer portal.",
   "LaunchChecklistItem.securityHttpsHsts": "Serve every page over HTTPS, with HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS tells browsers never to try plain HTTP, so no one on the network can strip the encryption.",

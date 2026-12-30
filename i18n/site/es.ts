@@ -1542,6 +1542,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "Envía recibos y facturas de cada pago.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Las empresas no pueden deducir un pago sin factura, y te la van a pedir.",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "En Stripe, revisa los correos de pagos realizados y reembolsos. Luego, consulta el historial de facturas en el portal del cliente.",
   "LaunchChecklistItem.securityHttpsHsts": "Sirve todas las páginas por HTTPS, con HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS indica al navegador que nunca use HTTP sin cifrar, así nadie en la red puede quitar el cifrado.",

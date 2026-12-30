@@ -195,6 +195,12 @@ export const CHECKLIST: readonly ChecklistSection[] = [
         id: `billing-receipts`,
         title: `LaunchChecklistItem.billingReceipts`,
         why: `LaunchChecklistItem.billingReceiptsWhy`,
+        seed: {
+          coverage: Coverage.Partial,
+          path: `docs/billing.md#verify-receipts-and-invoice-history`,
+          title: `Set up billing`,
+          left: `LaunchChecklistItem.billingReceiptsLeft`,
+        },
       },
     ],
   },

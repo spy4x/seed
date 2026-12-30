@@ -1532,6 +1532,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "Envie recibos e notas para cada pagamento.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Clientes empresariais não conseguem lançar um pagamento sem nota, e vão pedir.",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "Na Stripe, confira os e-mails de pagamentos bem-sucedidos e reembolsos. Depois, confira o histórico de faturas no portal do cliente.",
   "LaunchChecklistItem.securityHttpsHsts": "Sirva todas as páginas por HTTPS, com HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "O HSTS diz ao navegador para nunca tentar HTTP sem criptografia, então ninguém na rede consegue tirar a criptografia.",

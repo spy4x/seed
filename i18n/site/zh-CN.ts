@@ -1359,6 +1359,8 @@ export default {
     "Seed 通过 BILLING_TAX 设置在结账时开启 Stripe Tax；税务登记和申报由你负责。",
   "LaunchChecklistItem.billingReceipts": "为每笔付款发送收据和发票。",
   "LaunchChecklistItem.billingReceiptsWhy": "企业客户没有发票就无法报销，他们一定会来要。",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "在 Stripe 中，检查付款成功和退款的邮件通知设置，然后查看客户门户中的发票历史记录。",
   "LaunchChecklistItem.securityHttpsHsts": "所有页面都通过 HTTPS 提供，并启用 HSTS。",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS 让浏览器永远不尝试明文 HTTP，网络上的任何人都无法剥掉加密。",
