@@ -234,9 +234,11 @@ export default {
   "GroupEditor.switch": "Zu dieser Gruppe wechseln",
   "GroupEditor.transfer": "Inhaberschaft übertragen",
   "GroupEditor.export": "Als JSON exportieren",
-  "GroupEditor.exportHint": "Nur diese Datei kannst du wieder importieren",
+  "GroupEditor.exportHint":
+    "Nur diese Datei kannst du wieder importieren. Angehängte Dateien sind nicht enthalten.",
   "GroupEditor.exportSpreadsheets": "Als Tabellen exportieren",
-  "GroupEditor.exportSpreadsheetsHint": "ZIP-Datei für Tabellen-Apps oder die Buchhaltung",
+  "GroupEditor.exportSpreadsheetsHint":
+    "ZIP-Datei für Tabellen-Apps oder die Buchhaltung. Angehängte Dateien sind nicht enthalten.",
   "GroupEditor.exporting": "Wird vorbereitet …",
   "GroupEditor.offline": "Du bist offline",
   "GroupEditor.moveAll": "Alle Daten verschieben …",

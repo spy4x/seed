@@ -19,7 +19,7 @@ import { type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.ts
 import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import { type Message, messageText, say } from "../shell/message.ts"
 import { fieldText, known } from "../shell/message.ts"
 
 /** Where the import page stands: nothing chosen, a file being checked, checked, or refused. */
@@ -42,8 +42,11 @@ export interface GroupImportScreenProps {
   nameError?: Message | null
   /** The import is being written. */
   importing?: boolean
-  /** The import stopped: nothing was saved, and the same file can be imported again. */
-  importFailed?: boolean
+  /**
+   * `true` when the import stopped: nothing was saved, and the same file can be imported again. A
+   * message when the server refused it for a reason the person should read.
+   */
+  importFailed?: boolean | Message
   /** The device has no network: the file cannot be checked or imported. */
   offline?: boolean
   /** The largest file the server takes, in bytes. */
@@ -375,7 +378,10 @@ function Step(
               props.importFailed && !offline && (
                 <div data-e2e="group-import-failed">
                   <Notice tone="danger" urgent>
-                    {t.t(`GroupImport.failed`)}
+                    {say(
+                      t,
+                      props.importFailed === true ? `GroupImport.failed` : props.importFailed,
+                    )}
                   </Notice>
                 </div>
               )

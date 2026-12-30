@@ -245,9 +245,11 @@ export default {
   "GroupEditor.switch": "Перейти в эту группу",
   "GroupEditor.transfer": "Передать права владельца",
   "GroupEditor.export": "Экспортировать в JSON",
-  "GroupEditor.exportHint": "Только этот файл можно импортировать",
+  "GroupEditor.exportHint":
+    "Только этот файл можно импортировать. Прикреплённые файлы в него не входят.",
   "GroupEditor.exportSpreadsheets": "Экспортировать в таблицы",
-  "GroupEditor.exportSpreadsheetsHint": "ZIP для табличного редактора или бухгалтера",
+  "GroupEditor.exportSpreadsheetsHint":
+    "ZIP для табличного редактора или бухгалтера. Прикреплённые файлы в него не входят.",
   "GroupEditor.exporting": "Готовим файл…",
   "GroupEditor.offline": "Нет сети",
   "GroupEditor.moveAll": "Перенести все данные…",
