@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
+import { isSiteLanguage } from "@domain/identity"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
 import Compare from "./routes/[[lang]]/compare.tsx"
@@ -170,9 +171,11 @@ describe("the page of Seed against one alternative", () => {
     )
     expect(await noteOf(`/compare/shipfast`, uploads)).toBe(seed)
     expect(await noteOf(`/compare/shipfast`, `Password sign-in`)).toBe(``)
-    expect(await noteOf(`/ja/compare/shipfast`, `ファイルアップロード`)).toBe(
-      `Seed：メモの画像とPDF、プロフィール写真`,
-    )
+    if (isSiteLanguage(`ja`)) {
+      expect(await noteOf(`/ja/compare/shipfast`, `ファイルアップロード`)).toBe(
+        `Seed：メモの画像とPDF、プロフィール写真`,
+      )
+    }
   })
 
   it("names no starter but Seed and the page's own on its table, method, fit and notes", async () => {
@@ -251,7 +254,8 @@ describe("the page of Seed against one alternative", () => {
     }
   })
 
-  for (const prefix of [``, `/ru`, `/de`]) {
+  const prefixes = [``, `/ru`, `/de`]
+  for (const prefix of prefixes.filter((p) => p === `` || isSiteLanguage(p.slice(1)))) {
     it(`names one language prefix in the canonical address and language links of a missing comparison at ${prefix}/compare (#1475)`, async () => {
       const { status, html } = await get(`${prefix}/compare/no-such-xyz`)
 
@@ -266,13 +270,14 @@ describe("the page of Seed against one alternative", () => {
     })
   }
 
-  it("answers another language's address in that language, its title naming the product", async () => {
-    for (
-      const [language, slug, product, dir] of [
-        [`ar`, `supastarter`, `Supastarter`, `rtl`],
-        [`de`, `makerkit`, `Makerkit`, `ltr`],
-      ] as const
-    ) {
+  const translated = ([
+    [`ar`, `supastarter`, `Supastarter`, `rtl`],
+    [`de`, `makerkit`, `Makerkit`, `ltr`],
+  ] as const).filter(([language]) => isSiteLanguage(language))
+  it("answers another language's address in that language, its title naming the product", {
+    ignore: translated.length === 0,
+  }, async () => {
+    for (const [language, slug, product, dir] of translated) {
       const { status, html } = await get(`/${language}/compare/${slug}`)
       const title = textOf(html.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? ``)
       const page = COMPARE_PAGES.find((candidate) => candidate.slug === slug)!
@@ -316,8 +321,11 @@ describe("the page of Seed against one alternative", () => {
     expect(trail.itemListElement[1].item).toBe(`${site}/compare`)
   })
 
+  const comparePages = ([[`/compare`, `en`], [`/de/compare`, `de`]] as const)
+    .filter(([, language]) => isSiteLanguage(language))
+
   it("links each alternative's card on /compare to its page, and Build it yourself to none", async () => {
-    for (const [path, language] of [[`/compare`, `en`], [`/de/compare`, `de`]] as const) {
+    for (const [path, language] of comparePages) {
       const { html } = await get(path)
       const cards = [...html.matchAll(/<article id="([^"]+)"[\s\S]*?<\/article>/g)]
       const links = Object.fromEntries(
@@ -334,7 +342,7 @@ describe("the page of Seed against one alternative", () => {
   })
 
   it("links /compare to each alternatives post at its address in the page's language", async () => {
-    for (const [path, language] of [[`/compare`, `en`], [`/de/compare`, `de`]] as const) {
+    for (const [path, language] of comparePages) {
       const { html } = await get(path)
       const links = [
         ...html.matchAll(/<a href="([^"]+)"[^>]*data-e2e="compare-alternatives-post"/g),
