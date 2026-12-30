@@ -1571,15 +1571,15 @@ describe("ProfileScreen", () => {
   it("offers recent passkey proof only without a password and with a registered passkey", async () => {
     await mount(<ProfileScreen {...withPasskey} methods={undefined} />)
     await click("[data-e2e=totp-disable]")
-    expect(document.querySelector(choice)).toBeNull()
+    expect(document.querySelectorAll(choice)).toHaveLength(0)
     const password = { ...google, id: 1, kind: "password" } as const
     await rerender(
       <ProfileScreen {...withPasskey} methods={{ ...googleOnly, methods: [password, passkey] }} />,
     )
-    expect(document.querySelector(choice)).toBeNull()
+    expect(document.querySelectorAll(choice)).toHaveLength(0)
     expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").type).toBe("password")
     await rerender(<ProfileScreen {...withPasskey} methods={googleOnly} />)
-    expect(document.querySelector(choice)).toBeNull()
+    expect(document.querySelectorAll(choice)).toHaveLength(0)
     await rerender(<ProfileScreen {...withPasskey} />)
     expect(find<HTMLInputElement>(choice).checked).toBe(false)
     expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").required).toBe(true)
@@ -1595,7 +1595,7 @@ describe("ProfileScreen", () => {
     await click(choice)
     expect(focused()).toBe("totp-disable-passkey")
     expect(reset.calls).toHaveLength(1)
-    expect(document.querySelector("[data-e2e=totp-disable-proof]")).toBeNull()
+    expect(document.querySelectorAll("[data-e2e=totp-disable-proof]")).toHaveLength(0)
     expect(disable.calls).toEqual([])
     await submit("[data-e2e=totp-disable-submit]")
     expect(disable.calls).toEqual([[TwoFactorProof.Passkey]])
@@ -1620,6 +1620,7 @@ describe("ProfileScreen", () => {
     await click("[data-e2e=totp-disable]")
     await click(choice)
     await clickInDialog("totp-disable-confirm", "Cancel")
+    expect(isOpen("totp-disable-confirm")).toBe(false)
     expect(focused()).toBe("totp-disable")
     await click("[data-e2e=totp-disable]")
     expect(find<HTMLInputElement>(choice).checked).toBe(false)
