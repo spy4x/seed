@@ -376,8 +376,8 @@ const upLive = (waitSeconds = 900) =>
     16 * MINUTE,
   )
 
-async function switched(change?: (model: Model) => void) {
-  const result = await switchReads({ env, envFile }, rehearsalHost(change))
+async function switched(host = rehearsalHost()) {
+  const result = await switchReads({ env, envFile }, host)
   log(`switch: success=${result.success}: ${result.output || result.error}`)
   return result
 }
@@ -504,22 +504,21 @@ console.log(r.headers.get("x-release-switch") ?? "live")`,
   await pause(3000)
   check((await noFailures(`recovered`)).answered.at(-1) === `live`, `the live release answers`)
 
-  log(`Switch 4: routes that lead nowhere`)
+  log(`Switch 4: a healthy candidate the proxy's network does not reach`)
   check((await start(undefined, ARTICLE)).success, `its candidate is ready`)
   const liveBefore = await containersOf(PROJECT)
-  const broken = await switched((model) => {
-    const labels = model.services.routes?.labels
-    for (const name of Object.keys(labels ?? {}).filter((n) => n.endsWith(`.server.url`))) {
-      labels![name] = labels![name].replace(/\d+$/, `9`)
-    }
+  const host = rehearsalHost()
+  const broken = await switched({
+    ...host,
+    ask: (name, args, ...rest) =>
+      args[1] === `connect`
+        ? Promise.resolve({ code: 0, stdout: ``, stderr: `` })
+        : host.ask(name, args, ...rest),
   })
   check(!broken.success, `the switch fails`)
-  await pause(3000)
   check(await containersOf(PROJECT) === liveBefore, `the live containers are the same`)
   check(await containersOf(SWITCH) === ``, `no switch container is left`)
-  // The routes led nowhere for as long as the switch waited, so only the end state is checked.
-  const state = await loaded()
-  log(`loader after ${state.rounds} rounds: ${JSON.stringify(state.failures)}`)
+  check((await noFailures(`failed switch`)).answered.at(-1) === `live`, `reads stayed live`)
   const stopped = await stopSwitch({ env, envFile }, rehearsalHost())
   check(stopped.success, `stop removes the candidate`)
   await candidateGone(`after stop`)

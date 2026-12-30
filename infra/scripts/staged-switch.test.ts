@@ -181,8 +181,10 @@ interface Fake {
   candidate?: `none` | `unhealthy` | `exited`
   routes?: boolean
   attached?: boolean
-  /** The states the proxy never shows. */
-  never?: Want[]
+  /** The checks that never pass; `direct` asks the candidate's containers. */
+  never?: (Want | `direct`)[]
+  /** `network connect` fails. */
+  detached?: boolean
 }
 
 /** The engine; `steps` names each change and probe in the order it happened. */
@@ -211,9 +213,10 @@ function host(fake: Fake = {}) {
       else if (line.endsWith(`ps -a -q`)) stdout = fake.candidate === `none` ? `` : `a\nb\nc`
       else if (args[0] === `inspect`) stdout = JSON.stringify(containers)
       else if (args.includes(`exec`)) {
-        const { want } = JSON.parse(args.at(-1)!) as SwitchRequest
-        steps.push(want)
-        stdout = JSON.stringify({ ok: !fake.never?.includes(want), answers: [] })
+        const { want, direct } = JSON.parse(args.at(-1)!) as SwitchRequest
+        const check = direct ? `direct` : want
+        steps.push(check)
+        stdout = JSON.stringify({ ok: !fake.never?.includes(check), answers: [] })
       } else if (args.includes(`up`)) {
         if (args.at(-1) === `routes`) routes = true
         steps.push(`up ${args.at(-1)}`)
@@ -221,7 +224,10 @@ function host(fake: Fake = {}) {
         routes = false
         steps.push(`rm routes`)
       } else if (args.includes(`down`)) steps.push(`down ${args[2]}`)
-      else if (args[1] === `connect`) steps.push(`connect ${args.at(-1)}`)
+      else if (args[1] === `connect`) {
+        steps.push(`connect ${args.at(-1)}`)
+        if (fake.detached) return Promise.resolve({ code: 1, stdout, stderr: `no such network` })
+      }
       return Promise.resolve({ code: 0, stdout, stderr: `` })
     },
   }
@@ -240,18 +246,46 @@ for (const candidate of [`none`, `unhealthy`, `exited`] as const) {
   })
 }
 
-Deno.test(`switch proves the proxy, attaches the fronts, then turns the routes on`, async () => {
+Deno.test(`switch proves the proxy, attaches the fronts, asks them, then turns the routes on`, async () => {
   const fake = host()
   expect((await switchReads({ env: ENV }, fake)).success).toBe(true)
-  expect(fake.steps).toEqual([`up probe`, `reachable`, ...CONNECTS, `up routes`, `candidate`])
+  expect(fake.steps).toEqual([
+    `up probe`,
+    `reachable`,
+    ...CONNECTS,
+    `direct`,
+    `up routes`,
+    `candidate`,
+  ])
   const request = fake.calls.find((args) => args.includes(`exec`))!.at(-1)!
   expect(JSON.parse(request).urls).toEqual([`https://www.test/`, `https://app.test/config.json`])
+  const requests = fake.calls.filter((args) => args.includes(`exec`))
+    .map((args) => JSON.parse(args.at(-1)!) as SwitchRequest)
+  expect(requests.map((r) => r.direct)).toEqual([
+    undefined,
+    { "www.test": `http://${NAMES.mpa}:8080`, "app.test": `http://${NAMES.spa}:8080` },
+    undefined,
+  ])
+})
+
+Deno.test(`a candidate that does not answer itself never gets the routes`, async () => {
+  const fake = host({ never: [`direct`] })
+  const result = await switchReads({ env: ENV }, fake)
+  expect(result.error).toContain(`left as it was`)
+  expect(fake.steps).toEqual([`up probe`, `reachable`, ...CONNECTS, `direct`, `down app-switch`])
+})
+
+Deno.test(`a front that cannot join the proxy network never gets the routes`, async () => {
+  const fake = host({ detached: true })
+  const result = await switchReads({ env: ENV }, fake)
+  expect(result.error).toContain(`Could not attach ${NAMES.mpa}`)
+  expect(fake.steps).toEqual([`up probe`, `reachable`, CONNECTS[0], `down app-switch`])
 })
 
 Deno.test(`switch attaches no front that is on the proxy network already`, async () => {
   const fake = host({ attached: true })
   await switchReads({ env: ENV }, fake)
-  expect(fake.steps).toEqual([`up probe`, `reachable`, `up routes`, `candidate`])
+  expect(fake.steps).toEqual([`up probe`, `reachable`, `direct`, `up routes`, `candidate`])
 })
 
 Deno.test(`an unreachable proxy removes the switch and never turns the routes on`, async () => {

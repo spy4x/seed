@@ -6,6 +6,7 @@
  *
  * @module
  */
+import { type IncomingMessage, request as httpRequest } from "node:http"
 import { request as httpsRequest } from "node:https"
 
 /**
@@ -18,6 +19,8 @@ export type Want = `reachable` | `candidate` | `live` | `back`
 export interface SwitchRequest {
   urls: string[]
   want: Want
+  /** The container that serves each host name, as `http://<name>:<port>`: asked instead of the proxy. */
+  direct?: Record<string, string>
   timeoutMs?: number
 }
 
@@ -36,20 +39,21 @@ export interface SwitchReport {
 
 export type Ask = (url: string, headers: Record<string, string>) => Promise<SwitchAnswer>
 
-const askProxy: Ask = (url, headers) =>
+/** Asks the proxy, or the container `direct` names for the address's host. */
+const asker = (direct: Record<string, string> = {}): Ask => (url, headers) =>
   new Promise((resolve) => {
     const { hostname, pathname } = new URL(url)
     const none = () => resolve({ url, status: 0, candidate: false })
-    const request = httpsRequest({
-      host: `traefik`,
-      port: 443,
-      servername: hostname,
+    const container = direct[hostname] ? new URL(direct[hostname]) : undefined
+    const options = {
+      host: container?.hostname ?? `traefik`,
+      port: container?.port ?? 443,
       path: pathname,
-      headers: { ...headers, host: hostname },
-      rejectUnauthorized: false,
+      headers: { ...headers, host: hostname, "x-forwarded-proto": `https` },
       agent: false,
       timeout: 5_000,
-    }, (response) => {
+    }
+    const answered = (response: IncomingMessage) => {
       response.on(`error`, none)
       response.on(`end`, () =>
         resolve({
@@ -58,7 +62,10 @@ const askProxy: Ask = (url, headers) =>
           candidate: response.headers[`x-release-switch`] === `candidate`,
         }))
       response.resume()
-    })
+    }
+    const request = container
+      ? httpRequest(options, answered)
+      : httpsRequest({ ...options, servername: hostname, rejectUnauthorized: false }, answered)
     request.on(`timeout`, () => request.destroy(new Error(`timeout`)))
     request.on(`error`, none)
     request.end()
@@ -66,8 +73,8 @@ const askProxy: Ask = (url, headers) =>
 
 /** Polls until the wanted state holds 3 times in a row for every address, or the deadline passes. */
 export async function waitFor(
-  { urls, want, timeoutMs = 60_000 }: SwitchRequest,
-  ask: Ask = askProxy,
+  { urls, want, direct, timeoutMs = 60_000 }: SwitchRequest,
+  ask: Ask = asker(direct),
   pauseMs = 500,
 ): Promise<SwitchReport> {
   const headers: Record<string, string> = want === `live` ? { "X-Release-Live": `1` } : {}

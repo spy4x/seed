@@ -183,20 +183,23 @@ const down = (host: StagedHost, env: Record<string, string>) =>
     `Could not remove the switch; run: docker compose -p ${switchProject(env)} down`,
   )
 
-/** Waits, from the `probe` container, for the proxy to answer the fronts' addresses as `want`. */
+/**
+ * Waits, from the `probe` container, for the proxy, or the containers in `direct`, to answer the
+ * fronts' addresses as `want`.
+ */
 async function proxy(
   env: Record<string, string>,
   fronts: Front[],
   want: Want,
   host: StagedHost,
-  timeoutMs?: number,
+  { direct, timeoutMs }: Pick<SwitchRequest, `direct` | `timeoutMs`> = {},
 ): Promise<SwitchReport & { seen: string }> {
   const urls = fronts.map((front) =>
     front === `mpa` ? `https://${env.MPA_DOMAIN}/` : `https://${env.DOMAIN}/config.json`
   )
   // The fronts can answer while the API is down, and a failed `up` leaves them running.
   if (want === `live`) urls.push(`https://${env.DOMAIN}/api/health`)
-  const request: SwitchRequest = { urls, want, timeoutMs }
+  const request: SwitchRequest = { urls, want, direct, timeoutMs }
   const printed = await must(
     host,
     [
@@ -229,9 +232,9 @@ const fail = (error: unknown): Result => ({
 const done = (output: string): Result => ({ success: true, output, error: `` })
 
 /**
- * Sends public reads to the running candidate. A failure removes the routes this run turned on,
- * though reads went to them meanwhile; routes that were on before stay. Running it again changes
- * nothing.
+ * Sends public reads to the running candidate, once its containers answer over the proxy's network.
+ * A failure removes the routes this run turned on; routes that were on before stay. Running it again
+ * changes nothing.
  */
 export async function switchReads(
   options: Pick<StageOptions, `env` | `envFile`>,
@@ -308,7 +311,17 @@ export async function switchReads(
           `Could not attach ${names[front]} to ${network}`,
         )
       }
-      if (!on) await up(host, model, `routes`)
+      if (!on) {
+        // Before the routes: once they are on, a candidate that does not answer is a public 502.
+        const urls = Object.values(model.services.routes.labels!)
+        const direct = Object.fromEntries(fronts.map((front) => [
+          front === `mpa` ? env.MPA_DOMAIN : env.DOMAIN,
+          urls.find((url) => url.startsWith(`http://${names[front]}:`))!,
+        ]))
+        const serving = await proxy(env, fronts, `reachable`, host, { direct })
+        if (!serving.ok) return await giveUp(`The candidate does not answer: ${serving.seen}`)
+        await up(host, model, `routes`)
+      }
       const moved = await proxy(env, fronts, `candidate`, host)
       if (!moved.ok) return await giveUp(`The candidate does not answer: ${moved.seen}`)
     } catch (error) {
@@ -381,7 +394,7 @@ export async function stopSwitch(
         const fronts = ([`mpa`, `spa`] as const).filter((f) =>
           `candidate-${f}` in candidate.services
         )
-        await proxy(env, fronts, `back`, host, NOTICE_MS)
+        await proxy(env, fronts, `back`, host, { timeoutMs: NOTICE_MS })
       } catch (error) {
         host.log(`Could not tell whether the proxy noticed: ${fail(error).error}`)
       }
