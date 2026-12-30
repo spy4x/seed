@@ -281,30 +281,34 @@ describe(`SignInReviewDialog`, () => {
     expect(find<HTMLInputElement>(PASSWORD).required).toBe(true)
 
     await typePassword(`New-passw0rd`)
-    await click(KEEP)
-    expect(asked).toEqual([[`keep`, `New-passw0rd`]])
-
-    asked = []
-    await dispatch(
-      `dialog form`,
-      new window.SubmitEvent(`submit`, { bubbles: true, cancelable: true }),
-    )
+    find(PASSWORD).focus()
+    for (let i = 0; i < 2; i++) {
+      await dispatch(
+        `dialog form`,
+        new window.SubmitEvent(`submit`, { bubbles: true, cancelable: true }),
+      )
+      expect(focused()).toBe(`sign-in-review-password`)
+    }
     expect(asked).toEqual([])
-    expect(focused()).toBe(`sign-in-review-keep`)
     expect(find(KEEP).getAttribute(`type`)).toBe(`button`)
     expect(find(REMOVE).getAttribute(`type`)).toBe(`button`)
-    await click(REMOVE)
-    expect(asked).toEqual([[`remove`, `New-passw0rd`]])
   })
 
-  it(`names the answer being saved and takes no second one`, async () => {
-    await open()
-    for (const [pending, busy] of [[`keep`, `Saving…`], [`remove`, `Removing…`]] as const) {
+  for (const [pending, busy] of [[`keep`, `Saving…`], [`remove`, `Removing…`]] as const) {
+    it(`focuses the intro before disabling the controls for ${pending}`, async () => {
+      await open()
+      await typePassword(`New-passw0rd`)
+      const button = pending === `keep` ? KEEP : REMOVE
+      find(button).focus()
+      await click(button)
+      expect(asked).toEqual([[pending, `New-passw0rd`]])
+      expect(focused()).toBe(`sign-in-review-intro`)
       await show({ pending })
+      expect(focused()).toBe(`sign-in-review-intro`)
       expect(dialogText()).toContain(busy)
       expect(find(`dialog fieldset`).hasAttribute(`disabled`)).toBe(true)
-    }
-  })
+    })
+  }
 
   it(`shows a refusal above the answers, keeps the password and puts focus on it`, async () => {
     await open()
@@ -339,6 +343,12 @@ describe(`SignInReviewDialog`, () => {
     await open()
     await click(`[data-e2e=sign-in-review-security]`)
     expect(asked).toEqual([`close`, `/profile/security`])
+    await show({ open: false })
+    expect(focused()).toBe(`H1`)
+
+    await open()
+    await show({ open: false })
+    expect(focused()).toBe(`sign-in-review-open`)
   })
 
   it(`moves focus to the page's heading once nothing is left to review`, async () => {
