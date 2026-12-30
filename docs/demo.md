@@ -107,7 +107,8 @@ The account is shared, so the API keeps visitors from taking it over or reaching
   (its published items and tracking links show on the website), billing's refund, free time and
   cancel (a production server's provider is Stripe or off, never the fake one) and its gifts of a
   plan, with the rest of the billing area, the newsletter's
-  remove and resend, background jobs, role changes, password resets and authenticator resets.
+  remove and resend, background jobs, role changes, password resets, authenticator resets and
+  opening a read-only view of a person.
   Blocking people, ending sessions, removing devices and tokens, and the groups' actions work on
   the demo's data, which the wipe empties. Visitors' accounts are in that data, so removing a member
   from a group or transferring a group sends that person an in-app notification
@@ -188,7 +189,8 @@ updates the demo in the same PR:
   one. A post keeps its author's name in `author_name`, and the page it links to in `author_url`,
   with no foreign key to `users`, so the wipe never takes them along. The wipe restores pending
   global `blog.*` and `subscribers.send-issue` jobs with their schedules, claims and retry counts.
-  The worker fills gaps with `queueDueBlogJobs`. The wipe keeps `newsletter_skipped` with the post.
+  `queueDueBlogJobs` fills gaps, an earlier time included.
+  The wipe keeps `newsletter_skipped` with the post.
   Seeded posts default to false, and reloading a file preserves the worker's decision. So is
   `blog_mailed_slugs`, the slugs of deleted mailed posts, or a file would be mailed again.
   The wipe clears the audit log, so the operators'

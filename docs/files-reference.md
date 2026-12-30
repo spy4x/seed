@@ -35,6 +35,9 @@ Seed pins `@spy4x/server` 1.168.0, and the fix
 The public testimonial picture route sends the same headers on the picture, except
 `Cache-Control: no-store`, which its 404 carries too.
 
+The public website serves that picture from its own host, at `/testimonials/pictures/<id>`, with
+`nosniff` and `Cache-Control: no-store`.
+
 ## Upload ledger and clean-up
 
 | Part                | Where                                | What it does                                                                                        |

@@ -21,9 +21,10 @@ import { CtaBand } from "../components/cta-band.tsx"
 import { TwoPaths } from "../components/two-paths.tsx"
 import { WhoBuilds } from "../components/who-builds.tsx"
 import { SectionIntro } from "../components/section-intro.tsx"
+import { readTestimonials, type Testimonial, Testimonials } from "../components/testimonials.tsx"
 import { HeroDemo } from "../islands/videos.tsx"
 import { shotSrcset } from "../components/shot.tsx"
-import { asset, Head } from "@spy4x/preact-server"
+import { asset, Head, page } from "@spy4x/preact-server"
 import { organizationId, organizationJsonLd } from "../contact-links.ts"
 import { HIRE_PRICES, hirePrice } from "../hire.ts"
 import {
@@ -54,7 +55,7 @@ export function homeHead(t: Translator<string>): { title: string; description: s
 }
 
 /** The day the home page's content last changed: the sitemap's `lastmod`. Change it with it. */
-export const HOME_UPDATED = `2026-12-03`
+export const HOME_UPDATED = `2026-12-30`
 
 /** The home page's head in English, for the page list and `llms.txt`. */
 export const HOME_HEAD = homeHead(siteEnglishText())
@@ -370,7 +371,9 @@ function Features(): JSX.Element {
   )
 }
 
-function Questions({ faq }: { faq: readonly (typeof FAQ)[number][] }): JSX.Element {
+function Questions(
+  { faq, tone }: { faq: readonly (typeof FAQ)[number][]; tone: "plain" | "alt" },
+): JSX.Element {
   const { t, href, rich } = useSite()
   const link = (to: string, from?: string) => (text: string) => (
     <a
@@ -382,7 +385,7 @@ function Questions({ faq }: { faq: readonly (typeof FAQ)[number][] }): JSX.Eleme
     </a>
   )
   return (
-    <Band id="faq" labelledBy="faq-title" width="3xl" tone="alt">
+    <Band id="faq" labelledBy="faq-title" width="3xl" tone={tone}>
       <div class="flex flex-col gap-8">
         <SectionIntro
           id="faq-title"
@@ -411,15 +414,26 @@ function Questions({ faq }: { faq: readonly (typeof FAQ)[number][] }): JSX.Eleme
   )
 }
 
+interface Data {
+  testimonials: Testimonial[]
+}
+
+export const handler = define.handlers<Data>({
+  async GET(ctx) {
+    return page<Data>({ testimonials: await readTestimonials(ctx.state.api) })
+  },
+})
+
 /**
  * The home page: what Seed is and the way into the demo first, then the products that run on it,
- * the two ways to start, the features, who builds it and the questions. One filled button
- * throughout: try the demo. `/` in the default language and `/<language>` in every other
+ * the two ways to start, the features, who builds it, the approved quotes while there are any,
+ * and the questions. One filled button throughout: try the demo. `/` in the default language and `/<language>` in every other
  * (`routes/[lang]/index.tsx`). How fast it is, how it runs and the full status list are on
  * `/features` (`#fast`, `#deploy`, `#status`); the newsletter form is the footer's.
  */
-export default define.page(function Home({ state }) {
+export default define.page<Data | undefined>(function Home({ state, data }) {
   const { t, href } = useSite()
+  const testimonials = data?.testimonials ?? []
   const spa = spaLinks(state)
   const faq = spa.try ? FAQ : FAQ.filter(({ id }) => id !== `faq-try`)
   const head: SitePageHead = {
@@ -453,7 +467,8 @@ export default define.page(function Home({ state }) {
           { label: t.t(`HomeWho.issues`), href: `${REPOSITORY_URL}/issues` },
         ]}
       />
-      <Questions faq={faq} />
+      {testimonials.length > 0 && <Testimonials testimonials={testimonials} />}
+      <Questions faq={faq} tone={testimonials.length > 0 ? `plain` : `alt`} />
       <CtaBand {...spa.cta} lead={spa.try ? t.t(`CtaBand.seedLead`) : undefined} />
     </SiteFrame>
   )

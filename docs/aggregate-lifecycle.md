@@ -137,11 +137,15 @@ it is for a person to open.
    part its own `read(sql, groupId, { t })` that yields pages of its own row type: names instead of
    ids, values worked out at export time (a balance today, a converted amount), a fixed value in
    the person's language with `t`. Its columns then read that row, and the type requires the `read`.
+7. **Names on the import page.** Add to `i18n/errors/*.ts` in every language
+   (`i18n/TRANSLATING.md`): `ImportKind.<kind>` for the count (a plural message with `{count}`),
+   and for a refusal `ImportPlace.<kind>` for the list and `ImportPlace.<kind>Entry` for one entry
+   (`{index}`).
 
 | Part                           | What it does                                                               |
 | ------------------------------ | -------------------------------------------------------------------------- |
 | `kind`                         | The key in the file. Never rename it: files people keep name it            |
-| `one`, `other`                 | The nouns the import page counts it with                                   |
+| `one`, `other`                 | English nouns for the import page when the catalog lacks the kind          |
 | `limit`                        | The plan cap it counts against, if any                                     |
 | `parse`, `check`               | One entry, and what is wrong across entries, such as a duplicate name      |
 | `read(sql, groupId)`           | The group's live rows, in keyset pages (after the last id), never OFFSET   |

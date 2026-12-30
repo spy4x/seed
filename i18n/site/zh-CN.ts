@@ -157,6 +157,10 @@ export default {
   "HomeStatus.languages": "应用、管理后台和本网站支持九种语言：{languages}",
   "HomeStatus.notBuiltAndroid": "上架 Play 商店的 Android 应用",
   "HomeStatus.notBuiltDesktop": "适用于 Windows、macOS 和 Linux 的桌面应用",
+  "Testimonials.eyebrow": "听听他们怎么说",
+  "Testimonials.title": "试用过 Seed 的人这样评价",
+  "Testimonials.lead": "从 Seed 应用里收到的反馈中挑选，经作者同意后全文刊出。",
+  "Testimonials.pictureAlt": "评价者的头像",
   "HomeFaq.tryQuestion": "不注册账号能试用吗？",
   "HomeFaq.tryAnswer":
     "可以。点击“体验在线演示”，就会用一个带示例数据的访客账号打开应用，不需要邮箱或密码。你可以添加登录方式，但演示数据仍然每天清空。使用 Seed 本身完全不需要账号：直接从 GitHub 克隆即可。",

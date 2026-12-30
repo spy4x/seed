@@ -122,15 +122,17 @@ describe("MyInvitationsView", () => {
   })
 
   it("keeps focus on Try again after another failure and allows another retry", async () => {
-    const { held } = await page([], 200, 503)
+    const { held, store } = await page([], 200, 503)
     const retry = document.querySelector<HTMLButtonElement>("[data-e2e=my-invitations-retry]")!
     retry.focus()
     retry.click()
     await settle()
+    await until(() => held.reads.length === 2 && !store.mineLoading.value)
     expect(focused()).toBe("my-invitations-retry")
     held.readStatus = 200
     retry.click()
     await settle()
+    await until(() => document.querySelector("[data-e2e=my-invitations]") === null)
     expect(held.reads).toHaveLength(3)
     expect(document.querySelectorAll("[data-e2e=my-invitations]")).toHaveLength(0)
   })
@@ -149,15 +151,16 @@ describe("MyInvitationsView", () => {
       retry.click()
       retry.click()
       await settle()
+      const next = rows.length ? "Decline the invitation to Team" : "page-action"
+      await until(() => focused() === next)
       expect(held.reads).toEqual(["/api/invitations/mine", "/api/invitations/mine"])
       expect(document.querySelectorAll(`${section} [role=alert]`)).toHaveLength(0)
       if (rows.length) {
         expect(document.querySelector(section)?.textContent).toContain("Team")
-        expect(focused()).toBe("Decline the invitation to Team")
       } else {
         expect(document.querySelectorAll(section)).toHaveLength(0)
-        expect(focused()).toBe("page-action")
       }
+      expect(focused()).toBe(next)
     })
   }
 
@@ -166,6 +169,7 @@ describe("MyInvitationsView", () => {
     held.readStatus = 503
     await act(() => store.loadMine())
     await press("Decline the invitation to Team")
+    await until(() => focused() === "invitation-answer-error")
     expect(document.querySelector("[data-e2e=my-invitations-retry]")).not.toBeNull()
     expect(focused()).toBe("invitation-answer-error")
     held.readStatus = 200

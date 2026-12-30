@@ -82,10 +82,16 @@ const ACTIONS: Record<AdminAction, { title: string; text: string; submit: string
       submit: `AdminUser.removePictureSubmit`,
       busy: `AdminUser.removing`,
     },
+    "view-as": {
+      title: `AdminUser.viewAsTitle`,
+      text: `AdminUser.viewAsText`,
+      submit: `AdminUser.viewAsSubmit`,
+      busy: `AdminUser.viewAsBusy`,
+    },
   }
 
 /** The actions that change nothing the person could lose: their dialog is not red. */
-const CALM_ACTIONS: readonly AdminAction[] = ["unblock", "change-role", "password-reset"]
+const CALM_ACTIONS: readonly AdminAction[] = ["unblock", "change-role", "password-reset", "view-as"]
 
 /**
  * The dialog of one action: what it does to whom, why the API refused it, and its button. A
