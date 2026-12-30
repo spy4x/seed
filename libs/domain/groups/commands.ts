@@ -135,6 +135,8 @@ export interface GroupChangesPayload {
   after: number
   /** Keep the newest `window` notes only; see `readGroupChanges`. Absent: every note. */
   window?: number
+  /** The first page's current sequence, only on later pages of a full read. */
+  fullReadSince?: number
 }
 
 /**
@@ -149,7 +151,12 @@ export class GroupChangesQuery implements Query<GroupChangesPayload, ChangesAnsw
 
 /** Reads a page of a group's changes; `null` when the group is missing or deleted. */
 export interface GroupChangesReader {
-  read(groupId: string, after: number, window?: number): Promise<ChangesAnswer | null>
+  read(
+    groupId: string,
+    after: number,
+    window?: number,
+    fullReadSince?: number,
+  ): Promise<ChangesAnswer | null>
 }
 
 export interface GroupMemberRolePayload {
