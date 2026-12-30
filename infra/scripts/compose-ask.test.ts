@@ -24,6 +24,13 @@ Deno.test("askEngine returns what a command printed and its exit code", async ()
   expect(result).toEqual({ code: 0, stdout: "", stderr: "" })
 })
 
+Deno.test("askEngine answers when a command ends without reading its input", async () => {
+  // More than a pipe holds, so the write is still open when `printenv` exits.
+  const input = "x".repeat(4_000_000)
+  const asked = await askEngine("printenv", ["MARK"], 5_000, { MARK: "yes" }, input)
+  expect(asked).toEqual({ code: 0, stdout: "yes\n", stderr: "" })
+})
+
 Deno.test("a start and a read-only call both run with the settings hashes", async () => {
   const engine = engineCalls({ SETTINGS_VECTOR_YML: `abc123` }, {})
   // `run` prints to the terminal, so only its exit code tells: 1 when the variable is unset.

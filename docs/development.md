@@ -69,6 +69,8 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `ios:build`                  | Builds the iOS app for the simulator, on macOS with Xcode ([guide](ios.md))                     |
 | **Operate**                  |                                                                                                 |
 | `deploy`                     | Copies the production files to the server and starts them ([deploy](deploy.md))                 |
+| `staged`                     | Starts and proves a replacement of the release without traffic, or removes it ([guide](stack.md#private-release-probes)) |
+| `staged:rehearse`            | Runs `staged` against real Docker in a throwaway project of its own                             |
 | `user:role`                  | Gives a person a role by their address ([apps](apps.md#the-admin-app))                          |
 | `operator:create`            | Creates an administrator without mail ([access](operator-access.md#the-first-operator))         |
 | `signals`                    | Writes the day's scrubbed signals to `.signals/<date>/` ([guide](self-improving.md))            |

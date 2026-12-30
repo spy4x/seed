@@ -236,6 +236,8 @@ export default {
     "La dirección ya no se puede editar una vez publicada la entrada. Usa «Cambiar URL» para cambiarla.",
   "Reason.SLUG_TAKEN": "Esta dirección ya está en uso. Elige otra.",
   "Reason.SLUG_UNCHANGED": "Esa ya es la dirección actual.",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "El formulario aún no estaba listo, así que no se ha enviado nada. Espera unos segundos y vuelve a intentarlo.",
   "Reason.SOURCE_NOT_FOUND": "Esta fuente ya no existe.",
   "Reason.TAG_LIMIT_REACHED": "Este grupo no admite más etiquetas. Elimina una primero.",
   "Reason.TAG_NAME_TAKEN": "Ya existe una etiqueta con este nombre.",

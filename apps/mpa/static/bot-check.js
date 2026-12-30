@@ -18,11 +18,11 @@
       // Not an address the visitor is changing, which may be half typed: the button sends it.
       if (email.value === sent) form.requestSubmit()
     }
-    // The API mails nothing for a form ticket under two seconds old (SUBSCRIBE_TICKET_MIN_AGE_MS).
+    // The API refuses a form ticket under two seconds old (SUBSCRIBE_TICKET_MIN_AGE_MS).
     // The ticket came with the page before this one, so it is older than this page.
     const wait = 2_000 - performance.now()
     if (wait <= 0) return send()
-    // A press meanwhile would mail nothing either: it is sent when the wait ends.
+    // A press meanwhile would be refused too: it is sent when the wait ends.
     const hold = (event) => {
       event.preventDefault()
       sent = email.value

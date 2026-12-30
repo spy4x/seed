@@ -562,7 +562,7 @@ Deno.test(`blog: the public reads show live posts only`, async () => {
     expect((await listPublicPosts(sql, null)).map((post) => post.slug)).toEqual([`live`])
     expect(await listPublicPosts(sql, `Product`)).toEqual([])
     expect(await listPublicTopics(sql)).toEqual([{ topic: `Engineering`, count: 1 }])
-    expect((await listPublicFeed(sql)).map((post) => post.slug)).toEqual([`live`])
+    expect((await listPublicFeed(sql, `en`)).map((post) => post.slug)).toEqual([`live`])
     for (const slug of [`draft`, `scheduled`, `unpublished`]) {
       expect(await readPublicPost(sql, slug)).toBeNull()
     }
@@ -604,7 +604,7 @@ Deno.test(`blog: a live post's old slugs lead to its current address, and only w
 
     await t.step(`lists only the current address in the index and the feed`, async () => {
       expect((await listPublicPosts(sql, null)).map(({ slug }) => slug)).toEqual([`third`])
-      expect((await listPublicFeed(sql)).map(({ slug }) => slug)).toEqual([`third`])
+      expect((await listPublicFeed(sql, `de`)).map(({ slug }) => slug)).toEqual([`third`])
     })
 
     await t.step(`keeps no row for the slug a post moves back to`, async () => {
@@ -701,7 +701,7 @@ Deno.test(`blog: every writer stores the reading minutes the renderer counts, an
       expect(post.readingMinutes).toBe(minutes[post.slug])
     }
     expect((await readPublicPost(sql, `post-4`))!.post.readingMinutes).toBe(minutes[`post-4`])
-    for (const post of await listPublicFeed(sql)) {
+    for (const post of await listPublicFeed(sql, `en`)) {
       expect(post.readingMinutes).toBe(minutes[post.slug])
     }
   })
@@ -711,7 +711,8 @@ Deno.test(`blog: the feed is read and rendered again only when a post in it chan
   await withSchema(async (sql) => {
     const blog = new PostgresBlogRepository(sql)
     const maya = await operator(sql)
-    const feed = createPublicFeed(sql)
+    const read = createPublicFeed(sql)
+    const feed = () => read(`en`)
     const first = uuidV7()
     await blog.create(first, fields(`first`), maya)
     await blog.publish(first, 1, null, null, maya)
@@ -1049,7 +1050,7 @@ Deno.test(`blog: the public reads leave out a post in a language the apps no lon
     expect((await listPublicPosts(sql, null)).map((post) => post.slug)).toEqual([`hello`])
     expect(await readPublicPost(sql, `moin`)).toBeNull()
     expect((await readPublicPost(sql, `hello`))!.post.translations).toEqual([])
-    expect((await listPublicFeed(sql)).map((post) => post.slug)).toEqual([`hello`])
+    expect((await listPublicFeed(sql, `en`)).map((post) => post.slug)).toEqual([`hello`])
   })
 })
 
@@ -1069,8 +1070,53 @@ Deno.test(`blog: newer posts in unserved languages take no place in the feed (#2
     for (const language of unserved) await publish(`other-${language.toLowerCase()}`, language)
 
     const newestFirst = served.toReversed()
-    expect((await listPublicFeed(sql)).map((post) => post.slug)).toEqual(newestFirst)
-    expect((await createPublicFeed(sql)()).map((post) => post.slug)).toEqual(newestFirst)
+    expect((await listPublicFeed(sql, DEFAULT_LANGUAGE)).map((post) => post.slug))
+      .toEqual(newestFirst)
+    expect((await createPublicFeed(sql)(DEFAULT_LANGUAGE)).map((post) => post.slug))
+      .toEqual(newestFirst)
+  })
+})
+
+Deno.test(`blog: newer posts in another language take no place in a language's feed`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const publish = async (slug: string, language: Language) => {
+      const id = uuidV7()
+      await blog.create(id, fields(slug, { language }), maya)
+      await blog.publish(id, 1, null, null, maya)
+    }
+    await publish(`hallo`, `de`)
+    const english = Array.from({ length: BLOG_FEED_COUNT }, (_, n) => `english-${n}`)
+    for (const slug of english) await publish(slug, `en`)
+
+    expect((await listPublicFeed(sql, `de`)).map((post) => post.slug)).toEqual([`hallo`])
+    expect((await createPublicFeed(sql)(`de`)).map((post) => post.slug)).toEqual([`hallo`])
+    expect((await listPublicFeed(sql, `en`)).map((post) => post.slug))
+      .toEqual(english.toReversed())
+  })
+})
+
+Deno.test(`blog: each language's feed is kept and rendered again on its own`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const feed = createPublicFeed(sql)
+    const [english, german] = [uuidV7(), uuidV7()]
+    await blog.create(english, fields(`hello`), maya)
+    await blog.create(german, fields(`hallo`, { language: `de` }), maya)
+    for (const id of [english, german]) await blog.publish(id, 1, null, null, maya)
+
+    const en = await feed(`en`)
+    const de = await feed(`de`)
+    expect(await feed(`en`)).toBe(en)
+    expect(await feed(`de`)).toBe(de)
+
+    await blog.update(german, 2, fields(`hallo`, { language: `de`, title: `Neu` }), false, maya)
+    expect(await feed(`en`)).toBe(en)
+    const edited = await feed(`de`)
+    expect(edited).not.toBe(de)
+    expect(edited[0].title).toBe(`Neu`)
   })
 })
 

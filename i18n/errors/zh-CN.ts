@@ -198,6 +198,7 @@ export default {
   "Reason.SLUG_LOCKED": "文章发布后地址就会锁定。如需修改，请使用“更改 URL”。",
   "Reason.SLUG_TAKEN": "这个地址已被占用，请换一个。",
   "Reason.SLUG_UNCHANGED": "地址已经是这个了。",
+  "Reason.SUBSCRIBE_TICKET_REFUSED": "表单尚未准备好，因此没有发送任何内容。请等几秒钟后重试。",
   "Reason.SOURCE_NOT_FOUND": "这个来源已不存在。",
   "Reason.TAG_LIMIT_REACHED": "这个群组不能再添加标签了，请先删除一个。",
   "Reason.TAG_NAME_TAKEN": "已有同名标签。",

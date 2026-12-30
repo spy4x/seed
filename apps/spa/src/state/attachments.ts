@@ -11,7 +11,7 @@ import {
   type SignedAttachmentUpload,
 } from "@domain/attachments"
 import type { KeyedMessage, Message } from "@ui/shell/message.ts"
-import { describeMessage } from "../i18n.ts"
+import { describeMessage, viewOnlyRefusal } from "../i18n.ts"
 import { callCommand, callQuery, canCall, currentLayer } from "../modules.ts"
 import { preferencesState } from "./preferences.ts"
 
@@ -523,7 +523,8 @@ export function createAttachmentsStore(
         : undefined
       // Someone else removed it a moment ago: the row goes all the same.
       if (code !== `ATTACHMENT_NOT_FOUND`) {
-        return { key: `AttachmentMessages.remove`, values: { name: row.name } }
+        return viewOnlyRefusal(cause) ??
+          { key: `AttachmentMessages.remove`, values: { name: row.name } }
       }
     }
     if (loading.value) removed.add(row.fileId ?? id)

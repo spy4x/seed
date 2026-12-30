@@ -9,7 +9,7 @@ import { deriveSecret, MIN_SECRET_LENGTH } from "@spy4x/platform/tokens"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { type } from "arktype"
-import type { SubscriberList } from "@domain/subscribers"
+import { SUBSCRIBE_TICKET_MIN_AGE_MS, type SubscriberList } from "@domain/subscribers"
 
 /**
  * Signs the subscriber links of a development stack that sets no `SUBSCRIBERS_SECRET`. Public on
@@ -147,9 +147,6 @@ export async function createRecipientLimitKey(
   })
   return (email) => crypto.subscriberKey(email)
 }
-
-/** A form ticket younger than this is refused: a person types an address, a script posts at once. */
-export const SUBSCRIBE_TICKET_MIN_AGE_MS = 2_000
 
 /** How long a form ticket works: a day, so a page left open still subscribes. */
 export const SUBSCRIBE_TICKET_TTL_MS = ONE_DAY_IN_MILLISECONDS

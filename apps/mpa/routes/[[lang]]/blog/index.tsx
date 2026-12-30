@@ -94,7 +94,7 @@ export const handler = define.handlers({
               </h1>
               {!empty && (
                 <a
-                  href={RSS_PATH}
+                  href={href(RSS_PATH)}
                   aria-label={t.t(`Blog.rssLabel`)}
                   class="inline-flex min-h-11 items-center gap-2 rounded-control font-medium text-primary hover:underline"
                   data-e2e="blog-rss"

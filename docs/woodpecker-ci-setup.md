@@ -4,7 +4,7 @@
 
 The pipeline is two workflows: `.woodpecker/ci.yml` (`install`, `audit`, `check`, `secrets`, the
 steps that start the stack and the eleven image steps) and `.woodpecker/ci-browser.yml` (`browser`,
-`lighthouse`, `e2e-smoke`, `e2e-full`). Woodpecker reads every `*.yml` file in the `.woodpecker/`
+`lighthouse`, `e2e-smoke`). Woodpecker reads every `*.yml` file in the `.woodpecker/`
 folder at the repository root as its own workflow and runs them at the same time, each in its own
 checkout with its own services, with no setting to change in its web interface. Every product copied
 from the template gets the pipeline the moment its repository is activated in Woodpecker. They
@@ -13,8 +13,9 @@ protection requires both. In `spy4x/seed` itself, a pull request's `check`, `lig
 `browser`, `e2e-smoke`, `integration` and `runtimes` run
 [on GitHub](#pull-request-steps-on-github).
 
-The nightly run adds two workflows: `e2e-switched.yml`, the browser specs that need a stack started
-with a switch, and `nightly-notice.yml`, which [reports a red night](#the-notice-of-a-red-night).
+The nightly run adds three workflows: `e2e-full.yml`, the whole browser suite, `e2e-switched.yml`,
+the browser specs that need a stack started with a switch, and `nightly-notice.yml`, which
+[reports a red night](#the-notice-of-a-red-night).
 
 `ci.yml` runs on every pull request, every push to `main` and every release tag `v<digit>*`.
 It also accepts `nightly` and `hourly` on `main` (below). `ci-browser.yml` runs on each except
@@ -54,16 +55,17 @@ install ─┬── check                          browser (                e2e
          ├── integration                      e2e-mpa, e2e-spa)      (pull request, tag)
          ├── backup-restore                     └──────────┬───────────┘
          ├── alert-rules                    lighthouse (website changes, nightly, hourly, tag)
-         └── runtimes                                  │
-image-node, image-bun,                      e2e-full (nightly or hourly)
+         └── runtimes
+image-node, image-bun,
 image-mpa-node, image-mpa-bun,
 image-base ── image-api, image-spa,
               image-mpa, image-admin
 image-backup, image-db (pull request: backup, database or ci.yml changes)
 android (Android app changes, main)
 
+e2e-full.yml (nightly or hourly, after ci-browser, own Postgres and Valkey)    e2e-full
 e2e-switched.yml (nightly or hourly, own Postgres and Valkey)    e2e-switched
-nightly-notice.yml (nightly, after the three others)       nightly-notice
+nightly-notice.yml (nightly, after the four others)        nightly-notice
 ```
 
 A [linked library](development.md#trying-a-library-change-before-its-release) adds
@@ -236,14 +238,16 @@ the host with it.
   each changed spec that needs a switch, on a stack started with it.
 - `e2e-full` runs every `e2e/*.e2e.ts` on `nightly` and `hourly`: `deno task e2e:local
   --max-failures=10`, with the built SPA in the container's own nginx for the specs that start the
-  app with no network (`E2E_BUILT=nginx`). It runs after a failed `browser` or `lighthouse` too. It
-  is not part of the pull-request check, so it blocks no merge; a red `e2e-full` says a merge broke
+  app with no network (`E2E_BUILT=nginx`). It has a workflow of its own, `e2e-full.yml`, so it has
+  a workflow's whole 90 minutes. It starts after `ci-browser` has ended, also when that failed or
+  was killed, because Lighthouse measures alone on a host they may share. It is not part of the
+  pull-request check, so it blocks no merge; a red `e2e-full` says a merge broke
   a screen outside the smoke set.
 - `e2e-switched` runs the specs that `e2e-full` skips because they need a switch
   (`SWITCHED_SPECS` in `infra/scripts/e2e-local-plan.ts`), on `nightly` and `hourly`:
   `deno task e2e:switched` starts a stack of its own for each, the second also after the first
   failed.
-- The five browser steps run in the CI image ("The CI image" below), built on
+- The browser steps run in the CI image ("The CI image" below), built on
   `mcr.microsoft.com/playwright`, which ships Chromium and its system libraries, with the pinned
   Deno release in it. Playwright's own browser download, run through Deno in the plain Deno image,
   hangs. The Playwright tag in `infra/ci/playwright.dockerfile` must equal the Playwright version in
@@ -252,9 +256,9 @@ the host with it.
   scripts keep the API's `vapid.json` in the checkout's root and use the `valkey` service;
   `e2e-smoke` keeps its keys in a scratch folder (`VAPID_KEYS_PATH`) and uses `valkey-smoke`, so
   neither worker takes the other's jobs. Both build into `apps/spa/dist` when a pull request
-  changes a spec that needs the built SPA, so there the two builds can meet. `e2e-full` runs after
-  `browser`, on `valkey`. `ci.yml`'s steps have a checkout and services of their own, so they never
-  meet.
+  changes a spec that needs the built SPA, so there the two builds can meet. `ci.yml`,
+  `e2e-full.yml` and `e2e-switched.yml` have a checkout and services of their own, so their steps
+  never meet these.
 - The services (`postgres`, `valkey`, `valkey-smoke`) set an `entrypoint` list, never `commands`.
   A `commands` list runs under a shell that ignores the stop signal, so the run killed the service
   after 20 s (exit 137) and showed it failed on a green pipeline. Without the shell, a service
@@ -305,7 +309,7 @@ systemctl --user list-timers seed-hourly.timer
 After the first tick, inspect `journalctl --user -u seed-hourly.service` and
 `jq '.main as $sha | {$sha, run:.runs[$sha]}' ~/.local/state/seed-hourly/runs.json`.
 Follow both links and compare both commits with the recorded SHA. Only `pass` means all
-three Woodpecker workflows, their required steps and both GitHub jobs succeeded for that SHA.
+four Woodpecker workflows, their required steps and both GitHub jobs succeeded for that SHA.
 The timer rechecks a recorded commit without dispatching again. It also follows earlier
 `pending` runs and read errors after main moves, for up to a day. A null main means the
 tick could not confirm the tip. A service exit of zero can still mean work is pending.
@@ -354,7 +358,7 @@ The pull request checks and Woodpecker runs are independent.
 
 ## The nightly run
 
-Seed runs the full suite on `main` at 02:00 UTC with the `nightly` schedule. The same three test
+Seed runs the full suite on `main` at 02:00 UTC with the `nightly` schedule. The same four test
 workflows also accept a cron named `hourly` on `main` only. Only `nightly` starts the notice.
 Neither `nightly-deploy` nor `image-scan` starts the suite. The demo deploy is paused and accepts
 only manual runs on `main`.
@@ -362,16 +366,19 @@ only manual runs on `main`.
 The workflow files create no schedule. Seed's [hourly check](#the-hourly-check-on-seed-main)
 uses a separate timer.
 
-The `nightly` job runs `ci.yml`, `ci-browser.yml` and `e2e-switched.yml` at the same time, then
-`nightly-notice.yml`. `ci.yml` runs `install`, `audit` and `check`. It also runs
+The `nightly` job runs `ci.yml`, `ci-browser.yml` and `e2e-switched.yml` at the same time,
+`e2e-full.yml` after `ci-browser.yml`, then `nightly-notice.yml`. `ci.yml` runs `install`, `audit`
+and `check`. It also runs
 `secrets` and the stack's steps. The stack runs `integration` and `backup-restore`.
 It also runs `alert-rules` and `runtimes`. The browser workflow is `ci-browser.yml`.
-It runs `browser`, the full `lighthouse` run and `e2e-full`.
+It runs `browser` and the full `lighthouse` run. A full scheduled run takes longer from start to
+end than with all three in one workflow, since `e2e-full` waits for `ci-browser`.
 The nightly job skips the images, which the push to `main` built (`image-backup` and `image-db`
 run on pull requests only), and
-`e2e-smoke`, whose specs `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes) and the
-full Lighthouse run (about 15), run nightly. A new push cannot cancel a cron run, and keeping these
-steps off the push pipeline saves about 55 minutes for a deploy that waits for `ci.yml`. A red
+`e2e-smoke`, whose specs `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes, more
+than 45 on a busy host) and the full Lighthouse run (about 15), run nightly. A new push cannot
+cancel a cron run, and keeping these steps off the push pipeline saves about 55 minutes for a
+deploy that waits for `ci.yml`. A red
 nightly run is the sign that a merge broke something pull requests do not test. It blocks nothing.
 
 Woodpecker keeps crons on the server, not in the workflow files, so create it once per repository:
@@ -576,9 +583,10 @@ What to do when it fails: [Retry a release](releases.md#retry-a-release).
 The browser image (`infra/ci/playwright.dockerfile`) adds `unzip`, `nginx`, `vips` with HEIC and
 AVIF support for the worker, Deno and a Deno cache (`DENO_DIR=/opt/deno`) with Lighthouse CI to
 the Playwright image. The Dockerfile sets the versions of Playwright, Deno and Lighthouse CI.
-Update the browser image tag and digest in all six workflows together:
+Update the browser image tag and digest in all seven workflows together:
 
-- `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`, `e2e-full`)
+- `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`)
+- `.woodpecker/e2e-full.yml`
 - `.woodpecker/e2e-switched.yml`
 - `.woodpecker/ci.yml` (`check`, `integration`)
 - `.woodpecker/release.yml` (`changelog`)
