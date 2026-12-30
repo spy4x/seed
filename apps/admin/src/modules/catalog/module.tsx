@@ -142,13 +142,14 @@ function ItemView(
   return (
     <>
       <AdminCatalogItemScreen
-        item={editor.item}
+        item={catalog ? editor.item : null}
         settings={catalog?.settings ?? { currency: `USD`, languages: [`en`] }}
         categories={catalog?.categories ?? []}
         loading={editor.loading || catalog === null}
         notFound={editor.notFound}
-        onRetry={!editor.item &&
-            (catalog === null ? state.error.value : id !== null && editor.errors.form)
+        onRetry={(catalog === null
+            ? state.error.value
+            : !editor.item && id !== null && editor.errors.form)
           ? () => void (state.itemUnsaved() ? state.load() : state.openItem(id))
           : undefined}
         value={editor.value}

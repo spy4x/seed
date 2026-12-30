@@ -55,6 +55,7 @@ async function withApp(
     const error = { status: 404, message: `Unavailable` }
     const unavailable = () => Promise.resolve({ ok: false, status: 404, error } as const)
     const writes: string[] = []
+    let failCatalogReload = false
     const store = createAdminStore({
       me: () => Promise.resolve({ ok: true, status: 200, data: viewer }),
       signIn: ({ password }) => {
@@ -77,6 +78,7 @@ async function withApp(
         if (path.startsWith(`/api/admin/catalog`)) {
           if (init?.method === `POST`) {
             writes.push(`${path} ${init.body}`)
+            failCatalogReload = true
             return Promise.resolve({ ok: false, status: 401, error } as const)
           }
           const saved = {
@@ -86,6 +88,10 @@ async function withApp(
             version: writes.length + 3,
           }
           if (path === `/api/admin/catalog`) {
+            if (failCatalogReload) {
+              failCatalogReload = false
+              return unavailable()
+            }
             return ok({
               settings: { currency: `USD`, languages: [`en`] },
               items: [],
@@ -191,6 +197,12 @@ for (const [kind, prefix] of [[`item`, ``], [`category`, `categories/`], [`sourc
         await act(() => store.signIn(credentials))
         await act(settle)
         expect(memory.history.at(-1)).toBe(path)
+        const retry = Array.from(document.querySelectorAll(`button`)).find((button) =>
+          button.textContent?.trim() === `Try again`
+        )
+        expect(retry).toBeDefined()
+        await act(() => retry!.click())
+        await act(settle)
         expect(name().value).toBe(`My edits`)
         expect(writes).toHaveLength(1)
         await save()
