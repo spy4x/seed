@@ -5,7 +5,7 @@ import { ipHint } from "@spy4x/net/ip"
 import { randomBase64Url, sha256Hex } from "@spy4x/platform/tokens"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
-import { SecondFactorStatus, SessionStatus } from "@spy4x/server/sign-in"
+import { generateRecoveryCodes, SecondFactorStatus, SessionStatus } from "@spy4x/server/sign-in"
 import {
   BILLING_AUDIT_EVENTS,
   billingAuditIdentifier,
@@ -298,6 +298,8 @@ export async function writePeople(
         confirmedAt: enrolled,
         createdAt: enrolled,
         updatedAt: enrolled,
+        // The codes themselves are dropped: nobody holds one.
+        recoveryCodeHashes: (await generateRecoveryCodes(String(id))).hashes,
       })
     }
     for (const session of user.sessions) {
