@@ -245,6 +245,22 @@ describe("group import store", () => {
     expect(store.importFailed.value).toBe(false)
   })
 
+  for (const reason of ["FREE_IMPORT_LIMIT_REACHED", "FREE_GROUP_LIMIT_REACHED"]) {
+    it(`keeps the reason of a ${reason} refusal for the page to say`, async () => {
+      const { ports } = harness({
+        "POST /api/groups/import/check": [200, summary],
+        "POST /api/groups/import": [402, {
+          error: { code: "forbidden", message: "Refused.", reason },
+        }],
+      })
+      const store = createGroupImportStore(ports)
+      await store.choose(file())
+      expect(await store.importNow()).toBe(null)
+      expect(store.importFailed.value).toMatchObject({ error: { reason } })
+      expect(store.state.value.step).toBe("checked")
+    })
+  }
+
   it("starts over on Choose another file, with a fresh picker", async () => {
     const store = createGroupImportStore(
       harness({ "POST /api/groups/import/check": [200, summary] }).ports,

@@ -260,6 +260,33 @@ describe("GroupImportScreen", () => {
     )
   })
 
+  it("says which limit of the Free plan refused the import, not to try again", async () => {
+    const translator = createTranslator({
+      language: `en`,
+      catalogs: [{ source: appEn }, { source: errorsEn }],
+    })
+    for (
+      const [reason, sentence] of [
+        ["FREE_IMPORT_LIMIT_REACHED", "Deleted groups count for 30 days."],
+        ["FREE_GROUP_LIMIT_REACHED", "Free plan"],
+      ]
+    ) {
+      await mount(
+        <I18nContext.Provider value={translator}>
+          <GroupImportScreen
+            {...defaults}
+            state={checked}
+            name="F"
+            importFailed={{ error: { message: "Refused.", reason } }}
+          />
+        </I18nContext.Provider>,
+      )
+      const text = find("[data-e2e=group-import-failed]").textContent
+      expect(text).toContain(sentence)
+      expect(text).not.toContain("The import stopped")
+    }
+  })
+
   it("lists why a file was refused, five at most and how many more, with Choose another file", async () => {
     const problems = Array.from({ length: 7 }, (_, index) => ({
       kind: "invalid" as const,
