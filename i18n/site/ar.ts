@@ -1136,7 +1136,7 @@ export default {
   "PostFigure.HostingCost.lead":
     "اختر خادمًا من Hetzner وعدد المطوّرين الذين يحتاجون إلى مقعد في Vercel.",
   "PostFigure.HostingCost.server": "خادم Hetzner",
-  "PostFigure.HostingCost.serverOption": "{name}: {cores} vCPU، {memory} GB",
+  "PostFigure.HostingCost.serverOption": "\u2066{name}: {cores} vCPU، {memory} GB\u2069",
   "PostFigure.HostingCost.developers": "مطوّرون لهم مقعد في Vercel",
   "PostFigure.HostingCost.seed": "Seed على Hetzner، شهريًا",
   "PostFigure.HostingCost.managed": "Vercel Pro وSupabase Pro، شهريًا",
