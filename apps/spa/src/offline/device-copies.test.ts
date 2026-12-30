@@ -261,6 +261,41 @@ describe("the notes and tags a device keeps in IndexedDB", () => {
   })
 })
 
+describe("opening a note with the server unreachable", () => {
+  const globals = globalThis as { document?: unknown }
+  // The page as the layer's sync runner reads it: a visible tab.
+  beforeEach(() => {
+    globals.document = {
+      visibilityState: "visible",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }
+  })
+  afterEach(async () => {
+    await stopOffline()
+    delete globals.document
+  })
+
+  it("reads that note from the device, not the group", async () => {
+    const { storage, copyOf } = browser()
+    await copyOf(7, [changes(0, 3, { notes: [note("a"), note("b")] })]).pull(groupId)
+    const reads: string[] = []
+    await signIn({
+      ...storage,
+      openCopy: (userId) => {
+        const copy = storage.openCopy(userId)
+        return { ...copy, read: (kind, group) => (reads.push(kind), copy.read(kind, group)) }
+      },
+    })
+    const unreachable = { ...pendingServer().notes, get: () => settleNever() }
+    const notes = offlineNotes(unreachable, () => currentLayer())
+    reads.length = 0
+
+    expect((await notes.get(groupId, "a")).note).toEqual(note("a"))
+    expect(reads).toEqual(["tags"])
+  })
+})
+
 describe("device reads across sync and sign-out", () => {
   const globals = globalThis as { document?: unknown }
   // The page as the layer's sync runner reads it: a visible tab.

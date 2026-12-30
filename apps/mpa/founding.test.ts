@@ -4,6 +4,7 @@ import { describe, it } from "@std/testing/bdd"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { App } from "@spy4x/preact-server"
 import { PLANS, PRO_PLAN_ID } from "@domain/billing"
+import { isSiteLanguage } from "@domain/identity"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
 import AppWrapper from "./routes/_app.tsx"
@@ -101,7 +102,9 @@ describe("the website's founding price", () => {
     expect(jsonLd).not.toContain(`founding`)
   })
 
-  it("keeps the currency sign beside the letters of every price in Arabic", async () => {
+  it("keeps the currency sign beside the letters of every price in Arabic", {
+    ignore: !isSiteLanguage(`ar`),
+  }, async () => {
     answer = offering(63)
     const price = (amount: number) =>
       formatMoney(amount, PRO.currency, `ar`, { trailingZeroDisplay: `stripIfInteger` })
