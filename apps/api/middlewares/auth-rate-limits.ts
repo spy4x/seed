@@ -224,8 +224,9 @@ export interface AuthRateLimits {
    */
   strictByUser: MiddlewareHandler<APIContext>
   /**
-   * Slow limit per signed-in user, for checking a six-digit one-time code: `/totp/check` and
-   * `/totp/connect/finish` share one budget. Only failed checks (status 400 and above) spend it.
+   * Slow limit per signed-in user, for checking a six-digit one-time code or a recovery code:
+   * `/totp/check`, `/totp/recover` and `/totp/connect/finish` share one budget. Only failed checks
+   * (status 400 and above) spend it.
    */
   otpByUser: MiddlewareHandler<APIContext>
   /**
@@ -366,9 +367,9 @@ export interface AuthRateLimitSettings {
  * spends the client's share of the address's reset mails and the address's reset total
  * (`resetCode`), so a stranger who keeps asking runs out of their own share, not of its owner's,
  * and many networks together still cannot flood one inbox; the admin's reset mail spends only that
- * total (`resetByAddress`). `/totp/check` and `/totp/connect/finish` spend one user's one-time-code
- * budget, so switching routes buys no extra guesses. The e-mail address routes (asking for a code,
- * checking one, changing the address) spend the user's strict budget. A code mail to the account's
+ * total (`resetByAddress`). `/totp/check`, `/totp/recover` and `/totp/connect/finish` spend one
+ * user's one-time-code budget, so switching routes buys no extra guesses. The e-mail address routes
+ * (asking for a code, checking one, changing the address) spend the user's strict budget. A code mail to the account's
  * own address also spends that address's budget (`emailCodeByAddress`). A code mail to an address
  * the account wants to move to spends the account's budget (`emailChangeByUser`) and a separate
  * budget of that address for change mails (`emailChangeByAddress`) instead: the address may be

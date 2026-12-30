@@ -27,10 +27,13 @@ export interface TotpFailuresOptions {
   clock?: Clock
 }
 
-/** What {@link checkCounted} saw: a running lock (`waitMs` over 0, nothing checked) or the result. */
-export interface CountedCheck {
+/**
+ * What {@link checkCounted} saw: a running lock (`waitMs` over 0, nothing checked) or the check's
+ * result, `false` for a wrong code.
+ */
+export interface CountedCheck<T> {
   waitMs: number
-  valid: boolean
+  valid: T | false
 }
 
 /**
@@ -38,11 +41,11 @@ export interface CountedCheck {
  * does not run at all, so not even a right code gets through. A wrong code is recorded, a right one
  * gives its slot back. Call it on the pool, outside any transaction: each update commits alone.
  */
-export async function checkCounted(
+export async function checkCounted<T>(
   failures: Lockout,
   userId: number,
-  check: () => Promise<boolean>,
-): Promise<CountedCheck> {
+  check: () => Promise<T | false>,
+): Promise<CountedCheck<T>> {
   const waitMs = await failures.begin(userId)
   if (waitMs > 0) return { waitMs, valid: false }
   const valid = await check()

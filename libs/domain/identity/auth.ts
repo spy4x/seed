@@ -1,6 +1,6 @@
 /**
- * Authentication schemas and types: sign-up, sign-in, passwords, TOTP codes, mailed sign-in and
- * reset codes, e-mail verification status, signed-in devices, and account deletion.
+ * Authentication schemas and types: sign-up, sign-in, passwords, TOTP and recovery codes, mailed
+ * sign-in and reset codes, e-mail verification status, signed-in devices, and account deletion.
  *
  * This module imports nothing from `+lib.ts` at run time: `+lib.ts` re-exports it.
  *
@@ -20,6 +20,10 @@ export const authOTPSchema = type({
   otp: "/^[0-9]{6}$/",
 })
 export type AuthOTP = typeof authOTPSchema.infer
+
+/** A recovery code as typed: the server ignores its case, spaces and dashes. */
+export const authRecoveryCodeSchema = type({ code: "string <= 64" })
+export type AuthRecoveryCode = typeof authRecoveryCodeSchema.infer
 
 /**
  * Longest address a form accepts before the server normalises it: the 254 characters

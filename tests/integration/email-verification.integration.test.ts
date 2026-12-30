@@ -84,7 +84,7 @@ function client(signIn: SignIn) {
   })
   app.post("/totp/finish", signIn.auth.isAuthenticated1FA, async (c) => {
     const { otp } = await c.req.json()
-    return c.json({ ok: await signIn.connectTotpFinish(c.get("auth")!, otp) })
+    return c.json({ ok: await signIn.connectTotpFinish(c.get("auth")!, otp) !== false })
   })
 
   const cookies = new Map<string, string>()

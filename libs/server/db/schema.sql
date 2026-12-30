@@ -237,6 +237,7 @@ CREATE TABLE user_totp (
     failed_attempts INT4 DEFAULT 0 NOT NULL,
     locked_until TIMESTAMPTZ,
     last_failure_at TIMESTAMPTZ,
+    recovery_code_hashes TEXT[] DEFAULT '{}' NOT NULL,
     CONSTRAINT user_totp_secret_check CHECK (length(secret) BETWEEN 1 AND 256),
     CONSTRAINT user_totp_last_accepted_step_check CHECK (last_accepted_step >= 0),
     CONSTRAINT user_totp_failed_attempts_check CHECK (failed_attempts >= 0)
