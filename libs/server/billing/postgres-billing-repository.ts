@@ -487,8 +487,9 @@ async function scheduleNotices(
   before: HeldRow | undefined,
   after: SubscriptionEvent["subscription"],
 ): Promise<void> {
+  const same = before?.providerSubscriptionId === after.id
   const pastDue = after.status === SubscriptionStatus.PastDue
-  if (pastDue && before?.status !== SubscriptionStatus.PastDue) {
+  if (pastDue && (!same || before.status !== SubscriptionStatus.PastDue)) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PaymentFailed, groupId, occurredAt)
   }
   // Payment failure takes priority. Queue the cancellation only once it can be mailed.
@@ -496,7 +497,7 @@ async function scheduleNotices(
     (after.status === SubscriptionStatus.Active || after.status === SubscriptionStatus.Trialing)
   if (
     after.cancelAtPeriodEnd && !pastDue && after.status !== SubscriptionStatus.Canceled &&
-    (!before?.cancelAtPeriodEnd || recovered)
+    (!same || !before.cancelAtPeriodEnd || recovered)
   ) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PlanEnding, groupId, occurredAt)
   }
