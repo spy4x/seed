@@ -45,6 +45,9 @@ Keep `PROJECT` stable and back up `.env` and the `postgres` and `vapid` named vo
 This stack leaves out billing, file storage, Google and GitHub sign-in, Turnstile, analytics
 and the monitoring and backup services. The remaining instructions cover a deployment from source.
 
+Before your first deploy from source, follow the [product checklist](start-a-product.md).
+Replace Seed's branding, site content and MCP server name before you set up the server.
+
 ## The server
 
 1. Run `getent passwd 1000` as root. If it names a user (often `ubuntu`), deploy as that user:
@@ -145,7 +148,15 @@ If neither `example.com` nor any subdomain sends mail, publish TXT records
 
 ## The env file
 
-1. On your machine, copy the example:
+**Existing installation:** Reuse the product's key and local `infra/envs/.env.prod`, including
+all its secrets. If the file is missing, restore the original key in a fresh checkout of the
+product and run `deno task env:decrypt` there. It overwrites every matching plaintext env file.
+Skip the new product steps below.
+
+**New product only:**
+
+1. On your machine, remove only the [encrypted files inherited from Seed](development.md#env-files).
+   Copy the example:
 
    ```sh
    cp infra/envs/.env.example infra/envs/.env.prod
@@ -160,6 +171,8 @@ If neither `example.com` nor any subdomain sends mail, publish TXT records
    | `DB_NAME`                              | `app`. Not the development name, or `db:reset` refuses to run.      |
    | `DOMAIN`, `MPA_DOMAIN`, `ADMIN_DOMAIN` | The hosts from the DNS step.                                        |
    | `TRAEFIK_ACME_EMAIL`                   | A real address for certificate notices.                             |
+   | `DEV_EMAIL`                            | Your product's contact address for web push.                        |
+   | `ALERT_NTFY_URL`                       | Optional ntfy URL for `monitoring`. Empty sends alerts nowhere.     |
    | `SSH_TO_SERVER`                        | `deploy@192.0.2.10`                                                 |
    | `PATH_ON_SERVER`                       | The app's directory on the server.                                  |
    | `PROXY_HTTPS_HOST_PORT`                | `443`                                                               |
@@ -180,11 +193,14 @@ If neither `example.com` nor any subdomain sends mail, publish TXT records
    | `KV_PASSWORD`, `GRAFANA_PASS`                                                               | `openssl rand -hex 24`          |
    | `S3_ACCESS_KEY_ID`                                                                          | `GK` and `openssl rand -hex 12` |
 
-5. Encrypt the file into the repository, and keep its key in a password manager:
+5. Run `deno task env:keygen` once for the product. Back up the key in a password manager,
+   then encrypt the file:
 
    ```sh
    deno task env:encrypt
    ```
+
+   Commit only `infra/envs/.env.prod.age` for production. Never commit the plaintext or the key.
 
 Set up mail ([Mail](settings.md#mail)) before anyone signs up. A password sign-up, a sign-in code,
 a password reset and an address change all wait for a code mailed to the address, so without mail
