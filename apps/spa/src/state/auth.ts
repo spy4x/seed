@@ -325,15 +325,19 @@ export async function signUp(
 }
 
 /**
- * The sign-up that waits for its code, `null` when none does, or `undefined` when the API could not
- * be reached and the page should keep asking.
+ * Reads the sign-up that waits for its code: `pending` is `null` when none does. A failed read says
+ * nothing about the sign-up, so the page offers to read it again.
  */
-export async function readWaitingSignUp(): Promise<WaitingPasswordSignUp | null | undefined> {
+export async function readWaitingSignUp(): Promise<
+  { ok: true; pending: WaitingPasswordSignUp | null } | Extract<SignUpStepAnswer, { ok: false }>
+> {
   try {
     const result = await apiFetch<WaitingPasswordSignUpResponse>(`/api/auth/password/sign-up`)
-    return result.ok ? result.data.pending : undefined
+    return result.ok
+      ? { ok: true, pending: result.data.pending }
+      : { ok: false, error: result.error.message, refusal: result.error }
   } catch (_unreachable) {
-    return undefined
+    return UNREACHED
   }
 }
 
