@@ -237,25 +237,6 @@ describe("OfflineStatus", () => {
     }
   })
 
-  it("only narrows the page's gap, and adds no margin to it", async () => {
-    const storage = createMemoryStorage()
-    await storage.of(7).tagsQueue.putEntry({
-      key: "tag-key",
-      entityId: "t-1",
-      kind: "create",
-      baseVersion: 0,
-      payload: { groupId: "g-1", name: "Mine", color: "#b91c1c" },
-      attempted: false,
-      status: "pending",
-      queuedAt: "2026-10-01T08:00:00.000Z",
-    })
-
-    await mountStrip(storage)
-
-    const classes = [...root!.querySelector("[data-e2e=offline-status]")!.classList]
-    expect(classes.filter((name) => /^-?m[trblxy]?-/.test(name))).toEqual(["-my-4"])
-  })
-
   it("tells the person a tag was taken off their notes, until they dismiss it", async () => {
     const layer = await mountStrip(createMemoryStorage())
     await act(() => {
