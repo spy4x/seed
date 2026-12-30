@@ -451,7 +451,7 @@ describe("operator area: newsletter page", () => {
       .toBe("1 subscriber")
   })
 
-  it("exports from the header's one primary action, which waits while a file is on its way", async () => {
+  it("exports from the header's action, which waits while a file is on its way", async () => {
     const calls: unknown[][] = []
     await mount(<AdminNewsletterScreen {...props(calls)} />)
 

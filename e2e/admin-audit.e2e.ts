@@ -61,6 +61,13 @@ async function chooseDays(page: Page, from: string, to: string) {
   await page.locator("[data-e2e=date-range-apply]").click()
 }
 
+/** Whether every line of a detail cell shows whole, none of it cut off. */
+function fits(box: Element): boolean {
+  return [...box.children].every((line) =>
+    line.scrollHeight <= line.clientHeight && line.scrollWidth <= line.clientWidth
+  )
+}
+
 test.describe("the admin audit log", () => {
   test("an operator filters the log by a person, opens them and exports the CSV", async ({ browser, request }) => {
     const operatorEmail = address("ops")
@@ -112,13 +119,62 @@ test.describe("the admin audit log", () => {
         await expect(detail).toBeVisible()
         await expect(detail).toContainText(targetEmail)
         await expect(detail).toContainText(userAgent)
-        const fits = await detail.evaluate((box) =>
-          [...box.children].every((line) =>
-            line.scrollHeight <= line.clientHeight && line.scrollWidth <= line.clientWidth
-          )
-        )
-        expect(fits).toBe(true)
+        expect(await detail.evaluate(fits)).toBe(true)
       }
+
+      // The longest address wraps inside its column: all of it shows, and the detail beside it
+      // keeps the wider share. The sign-up came from this machine, so the log's answer is
+      // rewritten to carry the address.
+      const auditList = /\/api\/admin\/audit\?/
+      const showAddress = async (ip: string) => {
+        await ops.unroute(auditList)
+        await ops.route(auditList, async (route) => {
+          const response = await route.fetch()
+          const log = await response.json()
+          for (const entry of log.entries) entry.ip = ip
+          await route.fulfill({ response, json: log })
+        })
+        await ops.reload()
+      }
+      /** How the address cell's text is drawn: its lines, whether any is cut, and the room. */
+      const measureAddress = () =>
+        rows.first().evaluate((row) => {
+          const [detail, cell] = [...row.querySelectorAll("td")].slice(-2)
+          const text = cell.querySelector("span")!
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          const scroller = row.closest("table")!.parentElement!
+          return {
+            lines: range.getClientRects().length,
+            cut: text.scrollWidth > text.clientWidth || text.scrollHeight > text.clientHeight,
+            width: text.getBoundingClientRect().width,
+            detailWidth: detail.getBoundingClientRect().width,
+            scrollsSideways: scroller.scrollWidth > scroller.clientWidth,
+          }
+        })
+      const ipv6 = "2001:0db8:85a3:1234:5678:8a2e:0370:7334"
+      const addressCell = rows.first().getByRole("cell").nth(5)
+      await showAddress(ipv6)
+      await expect(addressCell).toHaveText(ipv6)
+      const long = await measureAddress()
+      expect(long.width).toBeLessThan(long.detailWidth)
+      expect(long.lines).toBeGreaterThan(1)
+      expect(long.cut).toBe(false)
+      expect(long.scrollsSideways).toBe(false)
+      expect(
+        await rows.first().getByRole("cell").nth(4).locator("[data-e2e=admin-audit-detail]")
+          .evaluate(fits),
+      ).toBe(true)
+
+      // A full IPv4 address stays on one line, on the narrowest screen that shows its column.
+      await ops.setViewportSize({ width: 768, height: 800 })
+      await showAddress("192.0.2.123")
+      await expect(addressCell).toHaveText("192.0.2.123")
+      expect((await measureAddress()).lines).toBe(1)
+      await ops.setViewportSize({ width: 1440, height: 800 })
+      await ops.unroute(auditList)
+      await ops.reload()
+      await expect(rows).toHaveCount(1)
 
       // The timeline shows the same entry; the view is part of the address too.
       await ops.locator("[data-e2e=admin-audit-view]").getByRole("button", { name: "Timeline" })

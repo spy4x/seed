@@ -125,8 +125,8 @@ export interface AdminNewsletterScreenProps {
  * The newsletter page of the operator area: the list's numbers and its growth over 30 days,
  * then two tabs. "Subscribers" searches, filters and pages every confirmed and pending address,
  * each with Remove, and Resend while it waits for its confirm mail. "Sent issues" lists each issue
- * with how many it was for, how many got it and how many failed. The page's one primary action is
- * the CSV export.
+ * with how many it was for, how many got it and how many failed. The header exports the list as
+ * CSV.
  */
 export function AdminNewsletterScreen(props: AdminNewsletterScreenProps): JSX.Element {
   const t = useAdminText()
@@ -154,6 +154,7 @@ export function AdminNewsletterScreen(props: AdminNewsletterScreenProps): JSX.El
             Icon={IconDownload}
             onClick={props.onExport}
             disabled={props.exporting}
+            variant="secondary"
             dataE2E="admin-newsletter-export"
           />
         }
