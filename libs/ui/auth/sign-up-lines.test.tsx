@@ -62,21 +62,26 @@ const GUEST_TERMS = "By trying the app or creating an account, you agree to the 
   "terms, opens in a new tab and privacy notice, opens in a new tab."
 const PRIVACY_ONLY = "Read the privacy notice, opens in a new tab to see how your data is used."
 
-async function signUp(props: Partial<AuthScreenProps>): Promise<HTMLElement> {
+async function signUp(
+  props: Partial<AuthScreenProps>,
+  translator = createTranslator({ language: `en`, catalogs: [{ source: appEn as Catalog }] }),
+): Promise<HTMLElement> {
   if (root) await act(() => render(null, root!))
   root?.remove()
   root = document.createElement("div")
   document.body.append(root)
   await act(() =>
     render(
-      <AuthScreen
-        screen="sign-up"
-        isSignedIn={false}
-        isMfaRequired={false}
-        busy={false}
-        error={null}
-        {...props}
-      />,
+      <I18nContext.Provider value={translator}>
+        <AuthScreen
+          screen="sign-up"
+          isSignedIn={false}
+          isMfaRequired={false}
+          busy={false}
+          error={null}
+          {...props}
+        />
+      </I18nContext.Provider>,
       root!,
     )
   )
@@ -94,7 +99,7 @@ const price = () => lines("[data-e2e=price-line]")
 /** Each link of the two lines: its address, and how it opens. */
 function links(): (string | null)[][] {
   return [...root!.querySelectorAll("[data-e2e=price-line] a, [data-e2e=terms-line] a")]
-    .map((link) => [link.getAttribute("href"), link.getAttribute("target")])
+    .map((a) => [a.getAttribute(`href`), a.getAttribute(`target`), a.getAttribute(`rel`)])
 }
 
 /** What Tab stops at in the card up to the submit button, in the page's order. */
@@ -110,6 +115,15 @@ function tabStops(): string[] {
 }
 
 describe("the price and terms lines on sign-up", () => {
+  it(`puts the pricing link immediately after the Japanese full stop`, async () => {
+    const ja = createTranslator({
+      language: `ja`,
+      catalogs: [{ source: appEn as Catalog, translation: appJa }],
+    })
+    await signUp({ price: PRICE }, ja)
+    expect(price()).toEqual([`無料プランから始まります。料金を見る（新しいタブで開きます）`])
+  })
+
   it("says the price and the terms once each, with the guest option off", async () => {
     await signUp({ legal: LEGAL, price: PRICE })
     expect(price()).toEqual([PRICE_LINE])
@@ -178,7 +192,11 @@ describe("the price and terms lines on sign-up", () => {
   })
 
   it("opens every link in a new tab, so what was typed stays", async () => {
-    const all = [[PRICE.href, "_blank"], [LEGAL.terms, "_blank"], [LEGAL.privacy, "_blank"]]
+    const all = [PRICE.href, LEGAL.terms, LEGAL.privacy].map((href) => [
+      href,
+      `_blank`,
+      `noopener noreferrer`,
+    ])
     await signUp({ legal: LEGAL, price: PRICE })
     expect(links()).toEqual(all)
     await signUp({ legal: LEGAL, price: PRICE, guest: true })
@@ -233,6 +251,7 @@ describe(`the data protection line on sign-up`, () => {
       expect(line()).toEqual([DATA_LINE])
       const link = root!.querySelector(`[data-e2e=data-protection-line] a`)!
       expect([link.getAttribute(`href`), link.getAttribute(`target`)]).toEqual([HREF, `_blank`])
+      expect(link.getAttribute(`rel`)).toBe(`noopener noreferrer`)
     }
   })
 
@@ -276,23 +295,7 @@ describe(`the data protection line on sign-up`, () => {
         language,
         catalogs: [{ source: appEn as Catalog, translation: catalogs[language] }],
       })
-      if (root) await act(() => render(null, root!))
-      root ??= document.body.appendChild(document.createElement(`div`))
-      await act(() =>
-        render(
-          <I18nContext.Provider value={translator}>
-            <AuthScreen
-              screen="sign-up"
-              isSignedIn={false}
-              isMfaRequired={false}
-              busy={false}
-              error={null}
-              dataProtectionHref={HREF}
-            />
-          </I18nContext.Provider>,
-          root!,
-        )
-      )
+      await signUp({ dataProtectionHref: HREF }, translator)
       texts.push(
         root!.querySelector(`[data-e2e=data-protection-line] a`)!.firstChild!.textContent!,
       )
