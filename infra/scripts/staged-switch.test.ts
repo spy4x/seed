@@ -312,6 +312,9 @@ for (const candidate of [undefined, `exited`] as const) {
     const fake = host({ routes: true, candidate })
     expect((await finishSwitch({ env: ENV }, fake)).success).toBe(true)
     expect(fake.steps).toEqual([`up probe`, `live`, `rm routes`, `back`, ...DOWNS])
+    // The API too: the fronts alone can answer while it is down.
+    const asked = fake.calls.find((args) => args.includes(`exec`))!.at(-1)!
+    expect(JSON.parse(asked).urls).toContain(`https://app.test/api/health`)
   })
 }
 

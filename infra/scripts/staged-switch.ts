@@ -194,6 +194,8 @@ async function proxy(
   const urls = fronts.map((front) =>
     front === `mpa` ? `https://${env.MPA_DOMAIN}/` : `https://${env.DOMAIN}/config.json`
   )
+  // The fronts can answer while the API is down, and a failed `up` leaves them running.
+  if (want === `live`) urls.push(`https://${env.DOMAIN}/api/health`)
   const request: SwitchRequest = { urls, want, timeoutMs }
   const printed = await must(
     host,
