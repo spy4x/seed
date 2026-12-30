@@ -1980,6 +1980,11 @@ export default {
   "ProfileSecurity.noPassword": "Нет. Вы входите через {names}.",
   "ProfileSecurity.passwordAsked": "Нужен при входе на новом устройстве.",
   "ProfileSecurity.twoFactor": "Двухфакторная защита",
+  "ProfileSecurity.saveCodes": "Сохраните резервные коды",
+  "ProfileSecurity.codesHint":
+    "Если потеряете доступ к приложению-аутентификатору, войдите с помощью одного из этих кодов. Каждый код можно использовать только один раз. Сохраните коды в надёжном месте. Больше вы их не увидите.",
+  "ProfileSecurity.downloadCodes": "Скачать коды",
+  "ProfileSecurity.savedCodes": "Коды у меня",
   "ProfileSecurity.twoFactorText":
     "При входе нужен ещё и код из приложения-аутентификатора, так что одного украденного пароля мало.",
   "ProfileSecurity.app": "Приложение-аутентификатор",
@@ -2805,7 +2810,15 @@ export default {
   "AuthScreen.signedInText": "Здесь ничего делать не нужно.",
   "AuthScreen.newHere": "Впервые здесь? <link>Создайте аккаунт</link>",
   "AuthScreen.haveAccount": "Уже есть аккаунт? <link>Войти</link>",
-  "AuthScreen.lostDevice": "Потеряли устройство? <link>Вернуться ко входу</link>",
+  "AuthScreen.lostDevice": "Потеряли устройство? Войти по резервному коду",
+  "AuthScreen.recoveryTitle": "Вход по резервному коду",
+  "AuthScreen.recoveryHint":
+    "Введите один из кодов, которые вы сохранили при настройке двухфакторной защиты. Каждый код можно использовать только один раз.",
+  "AuthScreen.recoveryCode": "Резервный код",
+  "AuthScreen.recoveryMissing": "Введите резервный код.",
+  "AuthScreen.recoveryRejected":
+    "Код неверный или его уже использовали. Проверьте код или попробуйте другой резервный код.",
+  "AuthScreen.useAuthenticator": "Войти по коду из приложения-аутентификатора",
   "AuthScreen.sending": "Отправляем…",
   "AuthScreen.orCreate": "или создайте аккаунт",
   "AuthScreen.price": "Вы начинаете с бесплатного тарифа.",

@@ -100,6 +100,8 @@ export function parsePasskeyName(body: unknown): string | null {
 export interface PasskeyAdded {
   keyId: number
   name: string
+  /** Present only when this passkey kept a guest account. */
+  kept?: true
 }
 
 /** What a passkey row adds to a {@link SignInMethod}. Dates are ISO 8601. */

@@ -2058,6 +2058,8 @@ export default {
   "AdminFrame.codeTitle": "Saisissez votre code",
   "AdminFrame.codeText":
     "Ouvrez votre application d’authentification et saisissez les six chiffres affichés.",
+  "AdminFrame.recovery":
+    "Appareil perdu ? Vous pouvez vous connecter à l’application principale avec un code de récupération. L’accès à l’espace d’administration exige un code de votre application d’authentification.",
   "AdminFrame.login": "Adresse e-mail ou nom d’utilisateur",
   "AdminFrame.continue": "Continuer",
   "AdminFrame.codeHint": "Six chiffres de votre application d’authentification.",

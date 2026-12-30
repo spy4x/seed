@@ -1680,6 +1680,11 @@ export default {
   "ProfileSecurity.noPassword": "なし。{names}でログインしています。",
   "ProfileSecurity.passwordAsked": "新しいデバイスでログインするときに入力を求められます。",
   "ProfileSecurity.twoFactor": "2段階認証",
+  "ProfileSecurity.saveCodes": "リカバリーコードを保存",
+  "ProfileSecurity.codesHint":
+    "認証アプリが使えなくなったら、以下のコードのいずれかを使ってログインしてください。各コードは1回だけ使えます。この画面を閉じるとコードは再表示できません。安全な場所に保管してください。",
+  "ProfileSecurity.downloadCodes": "コードをダウンロード",
+  "ProfileSecurity.savedCodes": "コードを保存しました",
   "ProfileSecurity.twoFactorText":
     "ログイン時に認証アプリのコードも求められるため、パスワードが漏れただけではログインされません。",
   "ProfileSecurity.app": "認証アプリ",
@@ -2423,7 +2428,15 @@ export default {
   "AuthScreen.signedInText": "ここで行う操作はありません。",
   "AuthScreen.newHere": "はじめてですか？<link>アカウントを作成</link>",
   "AuthScreen.haveAccount": "すでにアカウントをお持ちですか？<link>ログイン</link>",
-  "AuthScreen.lostDevice": "デバイスをなくしましたか？<link>ログインに戻る</link>",
+  "AuthScreen.lostDevice": "デバイスをなくしましたか？リカバリーコードを使う",
+  "AuthScreen.recoveryTitle": "リカバリーコードを使う",
+  "AuthScreen.recoveryHint":
+    "2段階認証の設定時に保存したコードを1つ入力してください。各コードは1回だけ使えます。",
+  "AuthScreen.recoveryCode": "リカバリーコード",
+  "AuthScreen.recoveryMissing": "リカバリーコードを入力してください。",
+  "AuthScreen.recoveryRejected":
+    "このコードは正しくないか、すでに使用済みです。入力内容を確認するか、別のリカバリーコードをお試しください。",
+  "AuthScreen.useAuthenticator": "認証アプリのコードを使う",
   "AuthScreen.sending": "送信しています…",
   "AuthScreen.orCreate": "またはアカウントを作成",
   "AuthScreen.price": "無料プランから始まります。",
