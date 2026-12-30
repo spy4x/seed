@@ -183,6 +183,7 @@ Two parts ship them, in the bundled and the external mode:
   for unexpected WebSocket request failures (`status="socket_error"`). Successful socket calls
   and expected errors such as edit conflicts do not increment the counter.
   `billing_webhook_failures_total` also counts billing webhook failures by status (400 or 500).
+  `billing_unapplied_payments_total` counts payments that need attention by outcome alone.
   The website's answers are counted from its `website status=<code>` line as
   `website_requests_total`, one series per status class.
   `tests/monitoring-alerts.test.ts` holds the patterns to the lines the API's logger and the
@@ -319,7 +320,17 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
 - **WebsiteErrors** - a project's website answered at least 5 requests with HTTP 5xx in 5
   minutes. Check the website's log.
 - **BillingWebhookFailures** - in 5 minutes, a project's `POST /api/webhooks/billing` returned
-  HTTP 500 at least once or HTTP 400 at least twice. Check payment deliveries and the API log.
+  HTTP 500 at least once (critical). Check payment deliveries and the API log.
+- **BillingSignatureFailures** - two or more HTTP 400 responses in 5 minutes are a warning.
+  Check the endpoint and signing secret if Stripe shows rejected deliveries.
+- **BillingPaymentUnapplied** - one payment needing intervention in 5 minutes is critical,
+  even though the webhook returned HTTP 200. Find the event in the API log and check Stripe.
+  For `unknown_price`, check the price mapping and reconcile the plan. For `refused`, cancel
+  the unhandled subscription and check whether a refund is due. For `bought_twice`, refund
+  the duplicate payment. Check for an existing refund first.
+  All three billing rules carry the last counter sample forward for up to a day at 30-second
+  intervals. After a longer gap the next sample can count from zero. A reset that returns
+  to the same value between scrapes is invisible.
 - **QueueStalled** - the oldest due job has waited over five minutes. The Postgres exporter
   reads the queue even when the worker stops. Check the worker logs and the System page.
 - **QueueUnreadable** - vmagent reports the Postgres target but the queue gauge has been

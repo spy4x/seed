@@ -73,6 +73,31 @@ transforms:
         tags:
           status: '{{billing}}'
 
+  # These webhook outcomes return HTTP 200 but need an operator (apps/api/routes/billing-webhook.ts).
+  billing_payments:
+    type: remap
+    inputs: [containers]
+    source: |
+      if .container_name != "${PROJECT}-api" { abort }
+      entry = parse_json(.message) ?? {}
+      if entry.service != "api" || entry.method != "POST" || entry.route != "/api/webhooks/billing" { abort }
+      if entry.level == "warn" && entry.msg == "billing event bills a price no plan maps to" {
+        . = { "outcome": "unknown_price" }
+      } else if entry.level == "error" && entry.msg == "billing refused a paying subscription that nothing cancels; cancel it in Stripe" {
+        . = { "outcome": "refused" }
+      } else if entry.level == "error" && entry.msg == "billing plan was bought twice; refund this payment in Stripe" {
+        . = { "outcome": "bought_twice" }
+      } else { abort }
+  billing_payment_metrics:
+    type: log_to_metric
+    inputs: [billing_payments]
+    metrics:
+      - type: counter
+        field: outcome
+        name: billing_unapplied_payments_total
+        tags:
+          outcome: '{{outcome}}'
+
   # The website prints `website status=<code>` once per response (apps/mpa/middleware.ts). One
   # counter per status class, website_requests_total{status="2xx"} to "5xx", read by the
   # WebsiteErrors alert.
@@ -139,6 +164,7 @@ sinks:
     inputs:
       - api_request_metrics
       - billing_metrics
+      - billing_payment_metrics
       - website_request_metrics
       - backup_metrics
       - backup_failure_metrics
