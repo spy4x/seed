@@ -744,6 +744,7 @@ if (config.isDev) {
     "/test",
     createDevRoute({
       isDev: config.isDev,
+      expectedOrigin,
       db,
       sql,
       billingOn: billingSetup.provider !== null,
