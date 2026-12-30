@@ -118,6 +118,9 @@ const DATA = [
   `Firefox on Linux`,
   `Safari on iPhone`,
   `ada@example.com`,
+  // MethodDetails allows a line break before the domain.
+  `ada@`,
+  `example.com`,
   `a***@example.com`,
   `Ada Lovelace`,
   `Personal`,

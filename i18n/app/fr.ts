@@ -2164,35 +2164,39 @@ export default {
   "SignInMethods.passkeyNotSaved": "Impossible d’enregistrer la clé d’accès. Réessayez.",
   "SignInMethods.passkeyOnDevice": "Cet appareil possède déjà une clé d’accès pour votre compte.",
   "SignInReview.notice":
-    "Vous avez réinitialisé votre mot de passe. Les autres méthodes de connexion à votre compte fonctionnent toujours.",
+    "Vous avez réinitialisé votre mot de passe. Il reste d’autres moyens d’accéder à votre compte.",
   "SignInReview.review": "Vérifier",
-  "SignInReview.title": "Autres méthodes de connexion",
+  "SignInReview.title": "Autres accès à votre compte",
   "SignInReview.intro":
-    "Vous avez réinitialisé votre mot de passe le <date></date>. Tout ce qui figure ici donne encore accès à votre compte sans lui. Si vous avez tout ajouté vous-même, vous pouvez le garder. Sinon, retirez-le.",
-  "SignInReview.someInSecurity": "N’en retirer que certaines dans Sécurité",
+    "Vous avez réinitialisé votre mot de passe le <date></date>. Gardez ce que vous avez ajouté vous-même. Un doute ? Retirez-le. Vous pourrez le rajouter.",
+  "SignInReview.someInSecurity": "Gérer les méthodes de connexion dans Sécurité",
   "SignInReview.removing":
-    "Le retrait déconnecte tous les appareils qui se sont connectés avec un élément de cette liste. Votre mot de passe fonctionne toujours. Pour réutiliser une clé d’accès ou un compte associé, ajoutez-le de nouveau dans votre profil.",
+    "Le retrait déconnecte tous les appareils qui ont utilisé ces méthodes de connexion. Votre mot de passe reste valide.",
   "SignInReview.removingCurrent":
-    "Le retrait déconnecte tous les appareils qui se sont connectés avec un élément de cette liste, y compris celui-ci. Reconnectez-vous avec votre mot de passe. Pour réutiliser une clé d’accès ou un compte associé, ajoutez-le de nouveau dans votre profil.",
+    "Le retrait déconnecte tous les appareils qui ont utilisé ces méthodes de connexion, y compris celui-ci. Reconnectez-vous avec votre mot de passe.",
   "SignInReview.passkeysToo":
     "Dans votre gestionnaire de mots de passe, supprimez aussi les clés d’accès que vous avez retirées de votre compte.",
   "SignInReview.telegramToo":
-    "Tout retirer dissocie aussi votre conversation Telegram, qui reçoit vos notifications et peut agir en votre nom. Pour ne dissocier que la conversation, ouvrez Notifications dans votre profil.",
-  "SignInReview.passwordHint":
-    "Utilisez votre nouveau mot de passe. Il est demandé dans les deux cas, pour que personne d’autre ne puisse décider à votre place.",
+    "Cela dissocie aussi votre conversation Telegram, qui peut agir en votre nom. Pour ne dissocier que la conversation, ouvrez Notifications dans votre profil.",
+  "SignInReview.telegramOnly":
+    "Le retrait dissocie votre conversation Telegram, qui reçoit vos notifications et peut agir en votre nom. Votre mot de passe reste valide. Pour réutiliser la conversation, associez-la dans la rubrique Notifications de votre profil.",
+  "SignInReview.password": "Votre nouveau mot de passe",
+  "SignInReview.passwordHint": "Les deux choix nécessitent votre mot de passe.",
   "SignInReview.removeAll": "Tout retirer",
   "SignInReview.removeBusy": "Retrait…",
   "SignInReview.keepAll": "Tout garder",
   "SignInReview.keepBusy": "Enregistrement…",
   "SignInReview.failed": "Impossible d’enregistrer votre choix. Réessayez.",
-  "SignInReview.removed": "Méthodes retirées de votre compte",
+  "SignInReview.removed": "Retrait effectué",
   "SignInReview.removedBody":
     "Les appareils connectés de cette façon ont été déconnectés. Votre mot de passe fonctionne toujours.",
   "SignInReview.removedHere":
     "Cet appareil a aussi été déconnecté. Connectez-vous avec votre mot de passe.",
   "SignInReview.kept": "Rien n’a été retiré",
+  "SignInReview.telegramRemoved":
+    "Votre conversation Telegram a été dissociée. Votre mot de passe reste valide.",
   "SignInReview.keptBody":
-    "Vous pouvez retirer une méthode de connexion à tout moment dans votre profil.",
+    "Vous pouvez retirer chacun de ces accès à tout moment dans votre profil.",
   "SupportView.viewing": "Compte consulté\u00a0: <person>{person}</person>",
   "SupportView.user": "utilisateur nº {id}",
   "SupportView.by":
