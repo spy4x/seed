@@ -7,7 +7,7 @@ seoTitle: "Cobrança por usuário no Stripe com webhooks à prova de reenvio"
 description: "Como o Seed cobra uma equipe por membro com Stripe: o número de assentos acompanha a lista de membros por meio de uma tarefa que se repete, e cada webhook é aplicado uma vez só, nunca para trás."
 tldr:
   - "No Seed, a quantidade da assinatura no Stripe é o número de membros do grupo, dono incluído. O Stripe faz o rateio; o app não calcula dinheiro."
-  - "O membro entra primeiro e a cobrança vem depois: uma tarefa do worker informa a nova quantidade ao Stripe e repete com a mesma chave de idempotência enquanto o Stripe estiver fora."
+  - "O membro entra na hora. A cada tentativa, o worker envia ao Stripe o total atual de membros com uma nova chave de idempotência."
   - "O id de cada evento é salvo na mesma transação que o aplica: um reenvio não muda nada, e uma falha desfaz as duas coisas para o Stripe tentar de novo."
   - "Um evento antigo nunca volta um plano para trás, e uma tarefa noturna corrige qualquer número de assentos que tenha divergido."
 topic: Em detalhe
@@ -70,8 +70,8 @@ if (members < 1 || row.quantity === members) return
 const result = await provider.updateQuantity({
   subscriptionId: row.providerSubscriptionId,
   quantity: members,
-  // A retry of this row asks for the same count with the same key; a later count gets its own.
-  idempotencyKey: `seats:${event.id}:${members}`,
+  // Stripe can replay a cached 500. Each attempt sets the total with a fresh key.
+  idempotencyKey: `seats:${event.id}:${members}:${uuidV7()}`,
 })
 if (!result.ok) {
   throw new Error(`seat sync of group ${groupId} failed: ${result.error.code} ...`)
@@ -82,9 +82,8 @@ Três detalhes seguram tudo:
 
 1. A tarefa lê a quantidade na hora em que roda. Assim, cada chamada envia a quantidade daquele
    momento, nunca uma mais antiga.
-2. A chave de idempotência nomeia a tarefa e a quantidade. Se o Stripe aplicou a mudança e a
-   resposta se perdeu, a nova tentativa manda a mesma chave, e o Stripe devolve o primeiro resultado
-   sem aplicar a mudança de novo.
+2. Se você repetir a chave, o Stripe pode devolver o erro 500 que guardou. Por isso, cada
+   tentativa usa uma chave nova. Definir o total de usuários duas vezes como cinco ainda dá cinco.
 3. Uma falha lança erro, e o sistema de tarefas tenta de novo neste ritmo
    ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)):
 
