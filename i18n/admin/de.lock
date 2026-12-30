@@ -242,6 +242,8 @@ AdminAuditEvent.tagDeleted	6d4f1ec37b2c0a14
 AdminAuditEvent.tagUpdated	516729f406d40c7e
 AdminAuditEvent.telegramLinked	575ca5bb2ec55840
 AdminAuditEvent.telegramUnlinked	7d1ae606aeadecac
+AdminAuditEvent.testimonialApproved	c47b105350e01b6c
+AdminAuditEvent.testimonialWithdrawn	66feebe3d2afccd9
 AdminAuditEvent.timeGiven	90c72ab0d27f61da
 AdminAuditEvent.uploadTokenCreated	f9a7740c1b86f0c7
 AdminAuditEvent.uploadTokenRefused	c92fbbfd9a749db7
@@ -1439,6 +1441,7 @@ AdminFrame.login	2a347f1933d48350
 AdminFrame.noAccess	9b1f0823459d06f7
 AdminFrame.noAccessDescription	f32a44c230cca297
 AdminFrame.noAccessHint	54ab87bbeac6ba39
+AdminFrame.recovery	eeffb539d0e7f3b6
 AdminFrame.sections	94683bc66f53f383
 AdminFrame.shortcuts	e9bef0b0f3c25e6e
 AdminFrame.signInText	3e784d58f1c1e609

@@ -48,6 +48,7 @@ const SECRETS = {
   password: `argon2id$secret-password-hash`,
   session: `a1`.repeat(32),
   totp: `JBSWY3DPEHPK3PXPSECRET`,
+  recoveryCode: `e5`.repeat(32),
   apiToken: `b2`.repeat(32),
   appSecret: `d4`.repeat(32),
   invitation: `c3`.repeat(32),
@@ -95,7 +96,10 @@ async function signInRows(sql: postgres.Sql, userId: number, groupId: string) {
     VALUES (${userId}, ${key.id}, ${SECRETS.session}, 1, 1, now() + interval '1 day',
       'Firefox on Linux')
   `
-  await sql`INSERT INTO user_totp (user_id, secret, confirmed_at) VALUES (${userId}, ${SECRETS.totp}, now())`
+  await sql`
+    INSERT INTO user_totp (user_id, secret, confirmed_at, recovery_code_hashes)
+    VALUES (${userId}, ${SECRETS.totp}, now(), ${[SECRETS.recoveryCode]})
+  `
   await sql`
     INSERT INTO api_tokens (id, user_id, group_id, name, token_hash, access)
     VALUES (${uuidV7()}, ${userId}, ${groupId}, 'Zapier', ${SECRETS.apiToken}, 1)

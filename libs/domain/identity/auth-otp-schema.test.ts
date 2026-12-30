@@ -1,7 +1,14 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { validate } from "@spy4x/validation"
-import { authOTPSchema } from "@domain/identity"
+import { authOTPSchema, authRecoveryCodeSchema } from "@domain/identity"
+
+Deno.test("authRecoveryCodeSchema: accepts text up to 64 characters, as a string only", () => {
+  expect(validate(authRecoveryCodeSchema, { code: "a".repeat(64) }).error).toBeNull()
+  expect(validate(authRecoveryCodeSchema, { code: "a".repeat(65) }).error).not.toBeNull()
+  expect(validate(authRecoveryCodeSchema, { code: 1234567812345678 }).error).not.toBeNull()
+  expect(validate(authRecoveryCodeSchema, {}).error).not.toBeNull()
+})
 
 Deno.test("authOTPSchema: accepts a code with a leading zero", () => {
   const result = validate(authOTPSchema, { otp: "012345" })

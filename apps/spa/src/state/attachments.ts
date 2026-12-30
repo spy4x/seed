@@ -204,6 +204,9 @@ export function createAttachmentsStore(
   /** The signed upload of each row that has one and is not confirmed yet. */
   const signedUploads = new Map<string, string>()
   const removed = new Set<string>()
+  // Keep the same baseline across failed reads. Uploads confirmed since then can be
+  // missing from a retry's snapshot even though their rows are already ready.
+  let beforeRead = new Set<string>()
   let opened = 0
   let opening: Promise<void> | null = null
   /** The record {@link created} just named: the page that opens it next keeps its uploads. */
@@ -273,6 +276,9 @@ export function createAttachmentsStore(
 
   /** Merge the list with files chosen or confirmed while the request was outstanding. */
   async function load(read: number, group: string, record: string): Promise<void> {
+    if (!error.value) {
+      beforeRead = new Set(rows.value.filter((row) => row.status === `ready`).map((row) => row.id))
+    }
     loading.value = true
     try {
       const result = await dependencies.list({ groupId: group, recordId: record })
@@ -288,7 +294,7 @@ export function createAttachmentsStore(
         room.bytes -= file.size
       }
       removed.clear()
-      const local = rows.value.map((row) => {
+      const local = rows.value.flatMap((row) => {
         // The list can see a confirmed upload before its reply reaches this page.
         const signed = signedUploads.get(row.id)
         const confirmed = signed && listed.get(signed)
@@ -298,6 +304,7 @@ export function createAttachmentsStore(
           return { ...confirmed, id: row.id }
         }
         if (row.fileId && !listed.delete(row.fileId)) {
+          if (beforeRead.has(row.id)) return []
           room.files++
           room.bytes += row.size
         }
@@ -333,9 +340,9 @@ export function createAttachmentsStore(
     const flushed = sendWaiting()
     try {
       const result = await dependencies.list({ groupId: group, recordId: record })
-      if (isCurrent(read)) usage.value = result.usage
+      if (isCurrent(read) && usage.value === null) usage.value = result.usage
     } catch {
-      // The quota line waits for the next open.
+      // The quota line waits for the next reconnect or open.
     }
     await flushed
   }
@@ -378,15 +385,16 @@ export function createAttachmentsStore(
     void sendWaiting()
   }
 
-  /** A reconnect can arrive before the offline read has rejected. Retry only a failed list. */
-  async function flush(): Promise<void> {
+  /** Reconnect refreshes a loaded list. Queue changes and Try again only retry a failed read. */
+  async function flush(reason?: `online`): Promise<void> {
     const read = opened
     const group = groupId.value
     const record = recordId.value
     if (group === null || record === null || !dependencies.canCall()) return
     const sending = sendWaiting()
+    const refresh = reason === `online` && !opening
     if (opening) await opening
-    if (isCurrent(read) && error.value && !loading.value && dependencies.canCall()) {
+    if (isCurrent(read) && (refresh || error.value) && !loading.value && dependencies.canCall()) {
       await load(read, group, record)
     }
     await sending
@@ -512,12 +520,14 @@ export function createAttachmentsStore(
    * when the server could not be reached or refused.
    */
   async function remove(id: string): Promise<Message | null> {
+    const read = opened
     const row = rows.value.find((item) => item.id === id)
     const group = groupId.value
     if (!row || row.status !== `ready` || group === null) return null
     try {
       await dependencies.remove({ groupId: group, id: row.fileId ?? id })
     } catch (cause) {
+      if (!isCurrent(read)) return null
       const code = cause instanceof RealtimeRequestError
         ? (cause.details as { code?: unknown } | undefined)?.code
         : undefined
@@ -527,6 +537,8 @@ export function createAttachmentsStore(
           { key: `AttachmentMessages.remove`, values: { name: row.name } }
       }
     }
+    // A refresh may already have dropped the row and accounted for the freed space.
+    if (!isCurrent(read) || !rows.value.some((item) => item.id === id)) return null
     if (loading.value) removed.add(row.fileId ?? id)
     drop(id)
     if (usage.value) {

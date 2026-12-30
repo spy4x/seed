@@ -1,5 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
+import { stub } from "@std/testing/mock"
 import { encryptEnvFiles, generateAgeKey } from "@spy4x/server/env-age64"
 import { ALLOW_DIRTY_FLAG, prepareDeploy } from "./deploy.ts"
 import { refuseOutdatedEnv } from "./env-age.ts"
@@ -75,10 +76,12 @@ Deno.test("an .age file as old as the env file or older goes on without the key"
   await withEncryptedEnv(`A=one\n`, async ({ dir, write, date }) => {
     await write(`A=two\n`)
     await Deno.remove(`${dir}/.age/key.txt`)
+    using warning = stub(console, "warn")
     await date(NEWER, OLDER)
     await refuseOutdatedEnv(ENV_FILE, dir)
     await date(NEWER, NEWER)
     await refuseOutdatedEnv(ENV_FILE, dir)
+    expect(warning.calls).toHaveLength(0)
   })
 })
 
@@ -113,12 +116,37 @@ Deno.test("a newer .age file with a name only one side has stops and names it", 
   })
 })
 
-Deno.test("a newer .age file stops the deploy when the key is missing or wrong", async () => {
+Deno.test("a self-hosted upgrade without a key warns and continues with local settings", async () => {
+  await withEncryptedEnv(`A=private-value\n`, async ({ dir }) => {
+    await Deno.remove(`${dir}/.age/key.txt`)
+    using warning = stub(console, "warn")
+    await refuseOutdatedEnv(ENV_FILE, dir)
+    expect(warning.calls.map(({ args }) => args)).toEqual([
+      [`No age key found. Using local ${ENV_FILE} without comparing it to the newer ${ENV_FILE}.age.`],
+    ])
+  })
+})
+
+Deno.test("a newer .age file stops the deploy when the key is wrong", async () => {
   await withEncryptedEnv(`A=one\n`, async ({ dir }) => {
     await Deno.remove(`${dir}/.age/key.txt`)
-    expect(await refusal(dir)).toContain(`cannot compare them: age key not found`)
     await generateAgeKey(dir)
     expect(await refusal(dir)).toContain(`cannot compare them: no identity matched`)
+  })
+})
+
+Deno.test("a malformed key stops the deploy", async () => {
+  await withEncryptedEnv(`A=one\n`, async ({ dir, write }) => {
+    await write(`invalid-key`, `.age/key.txt`)
+    expect(await refusal(dir)).toContain(`cannot compare them: `)
+  })
+})
+
+Deno.test("an unreadable key stops the deploy", async () => {
+  await withEncryptedEnv(`A=one\n`, async ({ dir }) => {
+    await Deno.remove(`${dir}/.age/key.txt`)
+    await Deno.mkdir(`${dir}/.age/key.txt`)
+    expect(await refusal(dir)).toContain(`cannot compare them: `)
   })
 })
 

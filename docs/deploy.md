@@ -28,16 +28,25 @@ Point the app's DNS at that server.
    `docker.io/`), the exact release `TAG`, your `DOMAIN` and `DEV_EMAIL`. Generate a separate
    value with `openssl rand -hex 32` for each of `DB_PASS`, `KV_PASSWORD`, `AUTH_COOKIE_SECRET`
    and `AUTH_PEPPER`. Fill in all five `SMTP_*` settings so new users receive their sign-up codes.
+   Set up [mail authentication](#mail-authentication) for the sender's domain.
 3. Optionally set `COMPOSE_PROFILES=mpa,admin` for the website and operator area, or name just
    one. Give each enabled app a separate host (`MPA_DOMAIN` or `ADMIN_DOMAIN`) and DNS record.
 4. Run `docker compose up -d`. The `migrate` service creates the Web Push keys once and applies
    pending database migrations. The API and worker start only after it exits successfully. If it
    fails, check `docker compose logs migrate`. Visit your app over HTTPS and sign up.
+5. Once you have your first account, set [`SIGN_UP=invite`](#who-may-sign-up) in `.env` to
+   require invitations and disable guest accounts. To keep sign-up open but disable guests,
+   set `GUEST_MODE=false` instead. Run `docker compose up -d` again to apply the change.
 
 Keep `PROJECT` stable and back up `.env` and the `postgres` and `vapid` named volumes. Changing
 `TAG` and running `docker compose up -d` again reuses those volumes. Take the new release's
-`compose.images.yml` with its `TAG`, because a release can add a route or a setting. File storage
-is off in this stack. The remaining instructions cover a deployment from source.
+`compose.images.yml` with its `TAG`, because a release can add a route or a setting.
+
+This stack leaves out billing, file storage, Google and GitHub sign-in, Turnstile, analytics
+and the monitoring and backup services. The remaining instructions cover a deployment from source.
+
+Before your first deploy from source, follow the [product checklist](start-a-product.md).
+Replace Seed's branding, site content and MCP server name before you set up the server.
 
 ## The server
 
@@ -122,9 +131,32 @@ Create an `A` record, and an `AAAA` record for IPv6, pointing at the server for 
 Let's Encrypt checks each host over port 80, so the records must resolve before the first deploy.
 `dig +short app.example.com` must answer `192.0.2.10`.
 
+### Mail authentication
+
+For mail from `example.com`, use your SMTP provider's DNS values:
+
+- **SPF.** Authorize the provider in the one SPF TXT record at the envelope sender's domain
+  (Return-Path), for example `v=spf1 include:spf.example.net -all`. Keep any other senders you use.
+- **DKIM.** Enable signing and publish the provider's TXT or CNAME record at its selector,
+  for example `s1._domainkey.example.com`.
+- **DMARC.** Start with a TXT record at `_dmarc.example.com` containing
+  `v=DMARC1; p=none; rua=mailto:dmarc@example.com`. Use a mailbox you monitor. Send a test
+  message and check that SPF or DKIM passes with a domain aligned with the visible From address.
+
+If neither `example.com` nor any subdomain sends mail, publish TXT records
+`v=spf1 -all` at `example.com` and `v=DMARC1; p=reject` at `_dmarc.example.com` instead.
+
 ## The env file
 
-1. On your machine, copy the example:
+**Existing installation:** Reuse the product's key and local `infra/envs/.env.prod`, including
+all its secrets. If the file is missing, restore the original key in a fresh checkout of the
+product and run `deno task env:decrypt` there. It overwrites every matching plaintext env file.
+Skip the new product steps below.
+
+**New product only:**
+
+1. On your machine, remove only the [encrypted files inherited from Seed](development.md#env-files).
+   Copy the example:
 
    ```sh
    cp infra/envs/.env.example infra/envs/.env.prod
@@ -139,6 +171,8 @@ Let's Encrypt checks each host over port 80, so the records must resolve before 
    | `DB_NAME`                              | `app`. Not the development name, or `db:reset` refuses to run.      |
    | `DOMAIN`, `MPA_DOMAIN`, `ADMIN_DOMAIN` | The hosts from the DNS step.                                        |
    | `TRAEFIK_ACME_EMAIL`                   | A real address for certificate notices.                             |
+   | `DEV_EMAIL`                            | Your product's contact address for web push.                        |
+   | `ALERT_NTFY_URL`                       | Optional ntfy URL for `monitoring`. Empty sends alerts nowhere.     |
    | `SSH_TO_SERVER`                        | `deploy@192.0.2.10`                                                 |
    | `PATH_ON_SERVER`                       | The app's directory on the server.                                  |
    | `PROXY_HTTPS_HOST_PORT`                | `443`                                                               |
@@ -159,11 +193,14 @@ Let's Encrypt checks each host over port 80, so the records must resolve before 
    | `KV_PASSWORD`, `GRAFANA_PASS`                                                               | `openssl rand -hex 24`          |
    | `S3_ACCESS_KEY_ID`                                                                          | `GK` and `openssl rand -hex 12` |
 
-5. Encrypt the file into the repository, and keep its key in a password manager:
+5. Run `deno task env:keygen` once for the product. Back up the key in a password manager,
+   then encrypt the file:
 
    ```sh
    deno task env:encrypt
    ```
+
+   Commit only `infra/envs/.env.prod.age` for production. Never commit the plaintext or the key.
 
 Set up mail ([Mail](settings.md#mail)) before anyone signs up. A password sign-up, a sign-in code,
 a password reset and an address change all wait for a code mailed to the address, so without mail

@@ -202,6 +202,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "عُلّمت ملاحظة كمنجزة",
   "AdminAuditEvent.feedbackMarkedNew": "أُعيدت ملاحظة إلى الجديدة",
   "AdminAuditEvent.feedbackReplied": "الرد على ملاحظات",
+  "AdminAuditEvent.testimonialApproved": "تم اعتماد الشهادة",
+  "AdminAuditEvent.testimonialWithdrawn": "تم سحب اعتماد الشهادة",
   "AdminAuditEvent.signedUp": "أنشأ حسابًا",
   "AdminAuditEvent.signedIn": "سجّل الدخول",
   "AdminAuditEvent.signedOut": "سجّل الخروج",
@@ -2152,6 +2154,8 @@ export default {
   "AdminFrame.demoCopyFailed": "تعذّر النسخ",
   "AdminFrame.codeTitle": "أدخل الرمز",
   "AdminFrame.codeText": "افتح تطبيق المصادقة وأدخل الأرقام الستة التي يعرضها.",
+  "AdminFrame.recovery":
+    "فقدت جهازك؟ يمكنك استخدام رمز استرداد لتسجيل الدخول إلى التطبيق الرئيسي. أما تسجيل الدخول إلى لوحة الإدارة فيتطلب رمزًا من تطبيق المصادقة.",
   "AdminFrame.login": "البريد الإلكتروني أو اسم المستخدم",
   "AdminFrame.continue": "متابعة",
   "AdminFrame.codeHint": "ستة أرقام من تطبيق المصادقة.",

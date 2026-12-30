@@ -176,6 +176,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "フィードバックを対応済みに",
   "AdminAuditEvent.feedbackMarkedNew": "フィードバックを新規に戻した",
   "AdminAuditEvent.feedbackReplied": "フィードバックに返信した",
+  "AdminAuditEvent.testimonialApproved": "体験談を承認した",
+  "AdminAuditEvent.testimonialWithdrawn": "体験談の承認を取り消した",
   "AdminAuditEvent.signedUp": "新規登録",
   "AdminAuditEvent.signedIn": "ログイン",
   "AdminAuditEvent.signedOut": "ログアウト",
@@ -1861,6 +1863,8 @@ export default {
   "AdminFrame.demoCopyFailed": "コピーできませんでした",
   "AdminFrame.codeTitle": "コードを入力",
   "AdminFrame.codeText": "認証アプリを開き、表示されている6桁の数字を入力してください。",
+  "AdminFrame.recovery":
+    "デバイスをなくしましたか？メインのアプリにはリカバリーコードでログインできます。管理画面へのログインには認証アプリのコードが必要です。",
   "AdminFrame.login": "メールアドレスまたはユーザー名",
   "AdminFrame.continue": "続ける",
   "AdminFrame.codeHint": "認証アプリに表示される6桁の数字。",

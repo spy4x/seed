@@ -226,9 +226,15 @@ export class PostgresInvitationRepository {
    * invitation is found by its token alone, so knowing an id lets nobody in.
    */
   async preview(ref: InvitationLookup, userId: number): Promise<InvitationPreview> {
-    const [row] = await this.sql<PreviewRow[]>`
+    const [row] = await this.sql<(PreviewRow & { currentRole: GroupRole | null })[]>`
       SELECT
         group_invitations.*,
+        (
+          SELECT m.role FROM group_invitation_acceptances a
+          JOIN group_members m ON m.group_id = group_invitations.group_id AND m.user_id = a.user_id
+          JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
+          WHERE a.invitation_id = group_invitations.id AND a.user_id = ${userId}
+        ) AS current_role,
         groups.name AS group_name,
         btrim(concat_ws(' ', inviter.first_name, inviter.last_name)) AS inviter_name,
         (
@@ -244,9 +250,10 @@ export class PostgresInvitationRepository {
       WHERE ${refFilter(this.sql, ref)}
     `
     if (!row) throw notFound()
-    const refusal = invitationRefusal(row, new Date())
+    const role = row.forYou ? row.currentRole : null
+    const refusal = joinRefusal(row, role !== null)
     if (refusal) throw refusal
-    return toPreview(row)
+    return toPreview({ ...row, role: role ?? row.role })
   }
 
   /**
@@ -315,7 +322,8 @@ export class PostgresInvitationRepository {
    * plan allows its role and that the group has room. It adds the membership with the invitation's
    * role, records who accepted, counts the use, writes the audit row, records the group's change
    * and makes the group the person's selected one. Built over a transaction (a sign-up by
-   * invitation, `apps/api/services/sign-up-gate.ts`), it runs in a savepoint of it.
+   * invitation, `apps/api/services/sign-up-gate.ts`), it runs in a savepoint of it. A retry by
+   * the same member only selects the group again, with their current role.
    */
   async accept(
     ref: InvitationLookup,
@@ -335,18 +343,23 @@ export class PostgresInvitationRepository {
       const [invitation] = await tx<InvitationRow[]>`
         SELECT * FROM group_invitations WHERE id = ${target.id} FOR UPDATE
       `
-      const refusal = invitationRefusal(invitation, new Date())
-      if (refusal) throw refusal
-      if (await lockRole(tx, invitation.groupId, userId) !== null) {
-        throw new InvitationError("ALREADY_MEMBER", "You are already a member of this group")
-      }
-      if (invitation.email !== null && !await ownsAddress(tx, invitation.email, userId)) {
-        throw wrongAccount()
-      }
+      const role = await lockRole(tx, invitation.groupId, userId)
+      const forYou = invitation.email === null || await ownsAddress(tx, invitation.email, userId)
       const [acceptedBefore] = await tx`
         SELECT 1 FROM group_invitation_acceptances
         WHERE invitation_id = ${invitation.id} AND user_id = ${userId}
       `
+      const retry = !!acceptedBefore && role !== null && forYou
+      const refusal = joinRefusal(invitation, retry)
+      if (refusal) throw refusal
+      if (retry) {
+        const selected = await storeSelection(tx, userId, invitation.groupId)
+        return { groupId: invitation.groupId, role, selected }
+      }
+      if (role !== null) {
+        throw new InvitationError("ALREADY_MEMBER", "You are already a member of this group")
+      }
+      if (!forYou) throw wrongAccount()
       if (acceptedBefore) {
         throw new InvitationError(
           "INVITATION_ALREADY_USED",
@@ -557,6 +570,14 @@ async function listInvitations(
     createdAt: row.createdAt,
     createdBy: { userId: row.createdByUserId, name: row.createdByName },
   }))
+}
+
+/** A retry needs no spare use. Preserve the usual refusal order even for an expired spent link. */
+function joinRefusal(row: InvitationState, retry: boolean): InvitationError | null {
+  const now = new Date()
+  const refusal = invitationRefusal(row, now)
+  if (retry && refusal?.code === "INVITATION_USED_UP" && row.expiresAt > now) return null
+  return refusal
 }
 
 function toPreview(row: PreviewRow): InvitationPreview {

@@ -180,6 +180,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "Feedback marked done",
   "AdminAuditEvent.feedbackMarkedNew": "Feedback marked as new",
   "AdminAuditEvent.feedbackReplied": "Feedback answered",
+  "AdminAuditEvent.testimonialApproved": "Testimonial approved",
+  "AdminAuditEvent.testimonialWithdrawn": "Testimonial approval withdrawn",
   "AdminAuditEvent.signedUp": "Signed up",
   "AdminAuditEvent.signedIn": "Signed in",
   "AdminAuditEvent.signedOut": "Signed out",
@@ -1911,6 +1913,8 @@ export default {
   "AdminFrame.demoCopyFailed": "Couldn't copy",
   "AdminFrame.codeTitle": "Enter your code",
   "AdminFrame.codeText": "Open your authenticator app and enter the six digits it shows.",
+  "AdminFrame.recovery":
+    "Lost your device? You can use a recovery code to sign in to the main app. The admin area requires an authenticator code.",
   "AdminFrame.login": "Email or username",
   "AdminFrame.continue": "Continue",
   "AdminFrame.codeHint": "Six digits from your authenticator app.",

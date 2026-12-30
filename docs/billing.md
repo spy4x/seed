@@ -260,8 +260,10 @@ that opens Stripe's checkout for one of it. Every member sees what the group has
 20 purchases first. The API takes a quantity from 1 to 100: the owner sends
 `POST /api/groups/<id>/billing/purchase` with the product id and the quantity, and gets Stripe's
 checkout page. On return, the owner sees how long confirmation can take. Once a purchase newer
-than the one in the return address appears, a message points to the group's history. The address
-cannot tell which checkout produced that purchase. The admin panel lists the same purchases
+than the one in the return address appears, a message points to the group's history. For a return
+that names a plan, the tab waits until a newer, unrefunded purchase grants that plan and the
+group owns it as its current plan. The address alone cannot confirm a payment.
+The admin panel lists the same purchases
 ([Billing for operators](billing-operator.md#the-admin-panels-billing-pages)). The Android and iOS
 apps show no Billing tab.
 

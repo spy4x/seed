@@ -52,8 +52,8 @@ for _ in $(seq 1 1000); do [ -e "$FAKE/printed-$name" ] && exit 0; "$REAL_SLEEP"
 exit 1`,
   // Returns once the awaited process has written its log, and has ended if the case says so, so
   // the script's polling never outruns a fake on a busy machine.
-  sleep: `name=$(cat "$FAKE/current" 2>/dev/null || echo api)
-for _ in $(seq 1 1000); do
+  sleep: `read -r name 2>/dev/null <"$FAKE/current" || name=api
+for ((i=0; i<1000; i++)); do
   if [ -e "$FAKE/printed-$name" ]; then
     [ "$EXITS" = $name ] && kill -0 "$(cat "$FAKE/pid-$name")" 2>/dev/null || exit 0
   fi
@@ -98,7 +98,14 @@ async function smoke({
     const result = await new Deno.Command(`bash`, {
       args: [
         `-c`,
-        `REAL_SLEEP=$(command -v sleep) PATH="$1:$PATH" exec timeout 60 bash "$2"`,
+        // Exercise retries and exhaustion without launching 120 probes for a silent process.
+        `if [ -n "$SILENT" ]; then
+          seq() {
+            if [[ "$*" == "1 120" ]]; then echo 1 2 3; else command seq "$@"; fi
+          }
+          export -f seq
+        fi
+        REAL_SLEEP=$(command -v sleep) PATH="$1:$PATH" exec timeout 60 bash "$2"`,
         `_`,
         `${dir}/bin`,
         SCRIPT,
@@ -179,12 +186,10 @@ for (const { title, log, reason, ...fault } of FAILURES) {
         reason,
       )
     }
-    for (const line of [`${log} line 1`, `${log} line ${LINES}`]) {
-      expect(
-        lines,
-        `tests/runtimes/smoke.sh must print all of ${log}.log with "cat" for ${title}: "${line}" is missing.`,
-      ).toContain(line)
-    }
+    expect(
+      lines.filter((line) => line.startsWith(`${log} line `)),
+      `tests/runtimes/smoke.sh must print all of ${log}.log in order for ${title}.`,
+    ).toEqual(Array.from({ length: LINES }, (_, i) => `${log} line ${i + 1}`))
   })
 }
 

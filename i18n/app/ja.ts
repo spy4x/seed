@@ -728,6 +728,7 @@ export default {
     "other": "メンバー{count}人の場合、<group>{group}</group>のお支払いは年額{total}です。",
   },
   "GroupBillingPanel.saving": "月払いより{amount}お得です。",
+  "GroupBillingPanel.savingMember": "月払いよりメンバー1人あたり{amount}お得です。",
   "GroupBillingPanel.finePrintYear":
     "メンバー1人ごとに毎年請求されます。いつでも解約でき、期間の終わりまで{plan}を使えます。",
   "GroupBillingPanel.trialThenYear":
@@ -780,7 +781,7 @@ export default {
   },
   "GroupBillingPanel.yearlyOffer": "年払いなら年額{price}で、{amount}お得です。",
   "GroupBillingPanel.yearlyOfferMember":
-    "年払いならメンバー1人あたり年額{price}で、{amount}お得です。",
+    "年払いならメンバー1人あたり年額{price}で、1人あたり{amount}お得です。",
   "GroupBillingPanel.continueToPaymentYear": "年払いで支払いに進む",
   "GroupBillingPanel.upgradeYear": "{plan}に年払いでアップグレード",
   "GroupBillingPanel.renewsYear": "本日{amount}、その後は解約するまで毎年{amount}が請求されます。",
@@ -1679,6 +1680,11 @@ export default {
   "ProfileSecurity.noPassword": "なし。{names}でログインしています。",
   "ProfileSecurity.passwordAsked": "新しいデバイスでログインするときに入力を求められます。",
   "ProfileSecurity.twoFactor": "2段階認証",
+  "ProfileSecurity.saveCodes": "リカバリーコードを保存",
+  "ProfileSecurity.codesHint":
+    "認証アプリが使えなくなったら、以下のコードのいずれかを使ってログインしてください。各コードは1回だけ使えます。この画面を閉じるとコードは再表示できません。安全な場所に保管してください。",
+  "ProfileSecurity.downloadCodes": "コードをダウンロード",
+  "ProfileSecurity.savedCodes": "コードを保存しました",
   "ProfileSecurity.twoFactorText":
     "ログイン時に認証アプリのコードも求められるため、パスワードが漏れただけではログインされません。",
   "ProfileSecurity.app": "認証アプリ",
@@ -2422,11 +2428,20 @@ export default {
   "AuthScreen.signedInText": "ここで行う操作はありません。",
   "AuthScreen.newHere": "はじめてですか？<link>アカウントを作成</link>",
   "AuthScreen.haveAccount": "すでにアカウントをお持ちですか？<link>ログイン</link>",
-  "AuthScreen.lostDevice": "デバイスをなくしましたか？<link>ログインに戻る</link>",
+  "AuthScreen.lostDevice": "デバイスをなくしましたか？リカバリーコードを使う",
+  "AuthScreen.recoveryTitle": "リカバリーコードを使う",
+  "AuthScreen.recoveryHint":
+    "2段階認証の設定時に保存したコードを1つ入力してください。各コードは1回だけ使えます。",
+  "AuthScreen.recoveryCode": "リカバリーコード",
+  "AuthScreen.recoveryMissing": "リカバリーコードを入力してください。",
+  "AuthScreen.recoveryRejected":
+    "このコードは正しくないか、すでに使用済みです。入力内容を確認するか、別のリカバリーコードをお試しください。",
+  "AuthScreen.useAuthenticator": "認証アプリのコードを使う",
   "AuthScreen.sending": "送信しています…",
   "AuthScreen.orCreate": "またはアカウントを作成",
   "AuthScreen.price": "無料プランから始まります。",
   "AuthScreen.seePricing": "料金を見る",
+  "AuthScreen.dataProtection": "データの保護について",
   "AuthScreen.createAccount": "アカウントを作成",
   "AuthScreen.connectSignIn": "アプリの接続を続けるにはログインしてください。",
   "AuthScreen.connectSignUp": "アプリの接続を続けるにはアカウントを作成してください。",

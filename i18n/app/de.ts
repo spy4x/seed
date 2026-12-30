@@ -818,6 +818,7 @@ export default {
     "other": "Mit {count} Mitgliedern würde <group>{group}</group> {total} im Jahr zahlen.",
   },
   "GroupBillingPanel.saving": "{amount} weniger als bei monatlicher Zahlung.",
+  "GroupBillingPanel.savingMember": "{amount} weniger pro Mitglied als bei monatlicher Zahlung.",
   "GroupBillingPanel.finePrintYear":
     "Jährliche Abrechnung pro Mitglied. Jederzeit kündbar, {plan} bleibt bis zum Ende des Zeitraums.",
   "GroupBillingPanel.trialThenYear":
@@ -874,7 +875,8 @@ export default {
       "Anders überlegt? Melde dich innerhalb von {count} Tagen und du bekommst den vollen Betrag zurück.",
   },
   "GroupBillingPanel.yearlyOffer": "Oder {price} im Jahr, {amount} weniger.",
-  "GroupBillingPanel.yearlyOfferMember": "Oder {price} pro Mitglied und Jahr, {amount} weniger.",
+  "GroupBillingPanel.yearlyOfferMember":
+    "Oder {price} pro Mitglied und Jahr, also {amount} weniger pro Mitglied.",
   "GroupBillingPanel.continueToPaymentYear": "Weiter zur jährlichen Zahlung",
   "GroupBillingPanel.upgradeYear": "Jährlich auf {plan} upgraden",
   "GroupBillingPanel.renewsYear": "Heute {amount}, danach {amount} jedes Jahr, bis du kündigst.",
@@ -1835,6 +1837,11 @@ export default {
   "ProfileSecurity.noPassword": "Keins. Du meldest dich mit {names} an.",
   "ProfileSecurity.passwordAsked": "Wird abgefragt, wenn du dich auf einem neuen Gerät anmeldest.",
   "ProfileSecurity.twoFactor": "Zwei-Faktor-Schutz",
+  "ProfileSecurity.saveCodes": "Wiederherstellungscodes speichern",
+  "ProfileSecurity.codesHint":
+    "Wenn du keinen Zugriff mehr auf deine Authenticator-App hast, kannst du dich mit einem dieser Codes anmelden. Jeder Code gilt nur einmal. Bewahre die Codes sicher auf. Du kannst sie später nicht mehr einsehen.",
+  "ProfileSecurity.downloadCodes": "Codes herunterladen",
+  "ProfileSecurity.savedCodes": "Ich habe die Codes gespeichert",
   "ProfileSecurity.twoFactorText":
     "Bei der Anmeldung wird zusätzlich ein Code aus einer Authenticator-App abgefragt – ein geleaktes Passwort allein reicht dann nicht.",
   "ProfileSecurity.app": "Authenticator-App",
@@ -2633,11 +2640,20 @@ export default {
   "AuthScreen.signedInText": "Hier gibt es nichts zu tun.",
   "AuthScreen.newHere": "Neu hier? <link>Konto erstellen</link>",
   "AuthScreen.haveAccount": "Du hast schon ein Konto? <link>Anmelden</link>",
-  "AuthScreen.lostDevice": "Gerät verloren? <link>Zurück zur Anmeldung</link>",
+  "AuthScreen.lostDevice": "Gerät verloren? Wiederherstellungscode verwenden",
+  "AuthScreen.recoveryTitle": "Wiederherstellungscode verwenden",
+  "AuthScreen.recoveryHint":
+    "Gib einen der Codes ein, die du beim Einrichten des Zwei-Faktor-Schutzes gespeichert hast. Jeder Code gilt nur einmal.",
+  "AuthScreen.recoveryCode": "Wiederherstellungscode",
+  "AuthScreen.recoveryMissing": "Gib einen Wiederherstellungscode ein.",
+  "AuthScreen.recoveryRejected":
+    "Dieser Code ist falsch oder wurde schon verwendet. Prüfe ihn oder versuche es mit einem anderen Wiederherstellungscode.",
+  "AuthScreen.useAuthenticator": "Stattdessen Code aus der Authenticator-App verwenden",
   "AuthScreen.sending": "Wird gesendet …",
   "AuthScreen.orCreate": "oder ein Konto erstellen",
   "AuthScreen.price": "Du startest im kostenlosen Tarif.",
   "AuthScreen.seePricing": "Preise ansehen",
+  "AuthScreen.dataProtection": "So werden deine Daten geschützt",
   "AuthScreen.createAccount": "Konto erstellen",
   "AuthScreen.connectSignIn": "Melde dich an, um die App weiter zu verbinden.",
   "AuthScreen.connectSignUp": "Erstelle ein Konto, um die App weiter zu verbinden.",

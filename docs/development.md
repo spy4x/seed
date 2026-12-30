@@ -364,7 +364,8 @@ without `init`.
 | `env:keygen`  | Makes a new key in `.age/key.txt`. It never overwrites one                       |
 | `env:status`  | Lists the plain and encrypted env files, and whether a key is present            |
 
-`deno task deploy` stops when its env file's `.age` file is newer and their values differ.
+When the `.age` file is newer, `deno task deploy` warns and uses the local env file if no key is
+available. With a key, it stops if comparison fails or the values differ.
 
 A product made from Seed cannot read Seed's files. Delete them, then make its own:
 

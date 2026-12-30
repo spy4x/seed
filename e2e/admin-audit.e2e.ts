@@ -104,7 +104,10 @@ test.describe("the admin audit log", () => {
       await chooseEvent(ops, "signed up")
       await expect(ops).toHaveURL(/[?&]event=account%3A1(&|$)/)
       const lastDay = utcDay()
-      await chooseDays(ops, firstDay, lastDay)
+      const [response] = await Promise.all([
+        ops.waitForResponse(/\/api\/admin\/audit\?.*&from=/),
+        chooseDays(ops, firstDay, lastDay),
+      ])
       await expect(ops).toHaveURL(new RegExp(`[?&]from=${firstDay}&to=${lastDay}(&|$)`))
       const rows = ops.locator("[data-e2e=admin-audit-table] tbody tr")
       await expect(rows).toHaveCount(1)
@@ -125,15 +128,13 @@ test.describe("the admin audit log", () => {
       // The longest address wraps inside its column: all of it shows, and the detail beside it
       // keeps the wider share. The sign-up came from this machine, so the log's answer is
       // rewritten to carry the address.
-      const auditList = /\/api\/admin\/audit\?/
+      // Reuse Chromium's filtered response because the runner cannot resolve admin.localhost.
+      const auditList = response.url()
+      const log = await response.json()
       const showAddress = async (ip: string) => {
         await ops.unroute(auditList)
-        await ops.route(auditList, async (route) => {
-          const response = await route.fetch()
-          const log = await response.json()
-          for (const entry of log.entries) entry.ip = ip
-          await route.fulfill({ response, json: log })
-        })
+        for (const entry of log.entries) entry.ip = ip
+        await ops.route(auditList, (route) => route.fulfill({ json: log }))
         await ops.reload()
       }
       /** How the address cell's text is drawn: its lines, whether any is cut, and the room. */

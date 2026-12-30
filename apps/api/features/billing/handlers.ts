@@ -101,6 +101,7 @@ export function createBillingGetHandler(
     catalog = PRODUCTS,
   }: BillingHandlerDependencies,
 ): QueryHandler<BillingGetQuery> {
+  const grants = new Map(catalog.map(({ id, grantsPlan }) => [id, grantsPlan]))
   return async ({ data }) => {
     const role = await groups.roleOf(data.groupId, data.actor.userId)
     assertCanReadBilling(role)
@@ -164,7 +165,10 @@ export function createBillingGetHandler(
             plans,
           })
           : [],
-        purchases,
+        purchases: purchases.map((purchase) => {
+          const grantsPlan = grants.get(purchase.productId)
+          return grantsPlan === undefined ? purchase : { ...purchase, grantsPlan }
+        }),
       },
     }
   }
@@ -385,11 +389,13 @@ export function createBillingPurchaseHandler(
       productId: data.productId,
       quantity: data.quantity,
       // The app waits for a purchase newer than `after`, so one that lands first is recognised too,
-      // and `for=plan` has it wait on the plan card.
+      // and a plan checkout waits for a receipt granting that plan.
       successUrl: appUrl(
         dependencies,
         `/groups/${data.groupId}/billing?purchase=done` +
-          (product.grantsPlan === undefined ? `` : `&for=plan`) +
+          (product.grantsPlan === undefined
+            ? ``
+            : `&for=plan&plan=${encodeURIComponent(product.grantsPlan)}`) +
           (newest ? `&after=${newest.id}` : ``),
       ),
       cancelUrl: appUrl(dependencies, `/groups/${data.groupId}/billing`),

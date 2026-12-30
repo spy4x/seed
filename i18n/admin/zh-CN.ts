@@ -172,6 +172,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "将反馈标为已处理",
   "AdminAuditEvent.feedbackMarkedNew": "将反馈标回新反馈",
   "AdminAuditEvent.feedbackReplied": "回复了反馈",
+  "AdminAuditEvent.testimonialApproved": "已批准用户评价",
+  "AdminAuditEvent.testimonialWithdrawn": "已撤销对用户评价的批准",
   "AdminAuditEvent.signedUp": "注册",
   "AdminAuditEvent.signedIn": "登录",
   "AdminAuditEvent.signedOut": "退出登录",
@@ -1771,6 +1773,8 @@ export default {
   "AdminFrame.demoCopyFailed": "无法复制",
   "AdminFrame.codeTitle": "输入验证码",
   "AdminFrame.codeText": "打开你的身份验证器应用，输入它显示的6 位数字。",
+  "AdminFrame.recovery":
+    "设备丢了？你可以用恢复码登录主应用。登录管理后台仍需输入身份验证器应用中的验证码。",
   "AdminFrame.login": "邮箱或用户名",
   "AdminFrame.continue": "继续",
   "AdminFrame.codeHint": "身份验证器应用中的6 位数字。",

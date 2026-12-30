@@ -6,6 +6,11 @@ import type { AdminOperator } from "@ui/admin/user-screen.tsx"
 import { type ErrorAnswer, errorText, translatedError } from "@ui/shell/message.ts"
 import { adminText } from "./i18n.ts"
 import type { BlogEditorState } from "./modules/blog/state.ts"
+import type {
+  CatalogCategoryEditorState,
+  CatalogItemEditorState,
+  CatalogSourceEditorState,
+} from "./modules/catalog/state.ts"
 import { type PaletteRecent, paletteRecent } from "@platform/palette-recent.ts"
 import { browserStorage } from "@spy4x/platform/browser/storage"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
@@ -94,10 +99,15 @@ export interface AdminSessionState {
   error: string | null
 }
 
-interface AdminDraft {
-  path: string
-  editor: BlogEditorState
-}
+type AdminDraft =
+  | { path: string; kind: `blog`; editor: BlogEditorState }
+  | {
+    path: string
+    kind: `item`
+    editor: Pick<CatalogItemEditorState, `id` | `createId` | `item` | `value` | `links`>
+  }
+  | { path: string; kind: `category`; editor: CatalogCategoryEditorState }
+  | { path: string; kind: `source`; editor: CatalogSourceEditorState }
 
 /** Only the mounted editor can supply an unsaved draft when the session expires. */
 export interface AdminDraftRecovery {

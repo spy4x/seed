@@ -140,13 +140,23 @@ const checked: GroupImportState = {
   step: "checked",
   summary: { name: "Family", parts, skipped: [] },
 }
+const noTags = { kind: "tags", count: 0, one: "tag", other: "tags" }
 const notesOff: GroupImportState = {
   step: "checked",
   summary: {
     name: "Family",
-    parts: [{ kind: "tags", count: 1, one: "tag", other: "tags" }],
-    skipped: [{ kind: "notes", count: 3, one: "note", other: "notes" }],
+    parts: [noTags],
+    skipped: [{ kind: "notes", count: 3, one: "note", other: "notes" }, noTags],
   },
+}
+
+function expectSkippedWarning(heading: string, warning: string) {
+  const paragraph = find("[data-e2e=group-import-skipped]")
+  expect(paragraph.textContent).toBe(warning)
+  expect(find("[data-e2e=group-import-heading]").textContent).toBe(heading)
+  expect(find("[data-e2e=group-import-submit]").getAttribute("aria-describedby")).toBe(paragraph.id)
+  expect(paragraph.id).not.toBe("")
+  expect(find("[data-e2e=group-import-status]").textContent).toBe(`${heading} ${warning}`)
 }
 
 describe("GroupImportScreen", () => {
@@ -199,14 +209,30 @@ describe("GroupImportScreen", () => {
     expect(has("[data-e2e=group-import-skipped]")).toBe(false)
   })
 
-  it("says under what the file holds which of its notes this app will not import", async () => {
+  it("announces skipped notes and describes Import group with the same warning", async () => {
     await mount(<GroupImportScreen {...defaults} state={notesOff} name="Family" />)
-    expect(find("[data-e2e=group-import-heading]").textContent).toBe(
-      "Contains: 1 tag, settings.",
+    const warning = "Not imported, because this app has them turned off: 3 notes."
+    expectSkippedWarning("Contains: settings.", warning)
+    const summary = { ...notesOff.summary, parts: [{ ...noTags, count: 1 }] }
+    await rerender(
+      <GroupImportScreen {...defaults} state={{ step: "checked", summary }} name="Family" />,
     )
-    expect(find("[data-e2e=group-import-skipped]").textContent).toBe(
-      "Not imported, because this app has them turned off: 3 notes.",
-    )
+    expectSkippedWarning("Contains: 1 tag, settings.", warning)
+  })
+
+  it("clears the warning when the next file skips zero items or none", async () => {
+    await mount(<GroupImportScreen {...defaults} state={notesOff} name="Family" />)
+    for (const skipped of [[noTags], []]) {
+      const summary = { ...checked.summary, skipped }
+      await rerender(
+        <GroupImportScreen {...defaults} state={{ step: "checked", summary }} name="Family" />,
+      )
+      expect(has("[data-e2e=group-import-skipped]")).toBe(false)
+      expect(find("[data-e2e=group-import-submit]").hasAttribute("aria-describedby")).toBe(false)
+      expect(find("[data-e2e=group-import-status]").textContent).toBe(
+        "Contains: 124 notes, 1 tag, settings.",
+      )
+    }
   })
 
   it("says the skipped notes in Arabic with their count whole, before the full stop", async () => {
@@ -226,6 +252,10 @@ describe("GroupImportScreen", () => {
     // keeps "3 notes" in its own order.
     expect(line.endsWith(`⁨${contents}⁩.`)).toBe(true)
     expect(line).not.toContain(`{contents}`)
+    expectSkippedWarning(
+      AR.t(`GroupImport.contains`, { contents: AR.t(`GroupImport.settings`) }),
+      AR.t(`GroupImport.skipped`, { contents }),
+    )
   })
 
   it("imports through the app's callback with the name the person typed", async () => {

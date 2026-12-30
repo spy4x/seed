@@ -172,6 +172,8 @@ updates the demo in the same PR:
 - **The sign-in review** (`users.sign_in_review_since`, set by a password reset until the person
   reviews their other ways in) goes with the users. The seed writes none, because no seeded person
   reset a password.
+- **Recovery codes** (`user_totp.recovery_code_hashes`) go with the authenticator apps. The seed
+  gives each fake person with one ten hashes and keeps no code, so nobody can use them.
 - **Replaced subscriptions** (`billing_replaced_subscriptions`) are wiped with their holders.
   The seed gives nobody a previous subscription.
 - **Founding places** (`billing_founding_places`) are wiped like the rest, and the seed writes
