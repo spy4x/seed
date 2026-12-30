@@ -2,6 +2,7 @@ import { type } from "arktype"
 import {
   type ChangesCopy,
   type ChangesKinds,
+  type ChangesPullOptions,
   createChangesCopy,
   createChangesPull,
 } from "@spy4x/realtime/changes"
@@ -77,7 +78,7 @@ export interface DeviceCopyOptions {
    * Asks the server for `group.changes` after `after`; a refusal rejects. `full` is true on every
    * page of a full read, the one a window of notes applies to.
    */
-  fetch: (groupId: string, after: number, options: { full: boolean }) => Promise<unknown>
+  fetch: ChangesPullOptions<ChangesRows>["fetch"]
   /** One pull at a time across the tabs that share the copy. */
   lock?: OutboxLock
 }
