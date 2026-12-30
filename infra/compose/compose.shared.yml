@@ -1356,6 +1356,8 @@ services:
       # The app's events (docs/analytics.md): the website's Umami, under a website id of its own.
       - SPA_UMAMI_ORIGIN=${MPA_UMAMI_ORIGIN:-}
       - SPA_UMAMI_WEBSITE_ID=${SPA_UMAMI_WEBSITE_ID:-}
+      # The website's page on how data is protected, which sign-up links to.
+      - SPA_SECURITY_PAGE=${SECURITY_PAGE:-}
     user: "1000:1000"
     deploy:
       resources:
@@ -1411,6 +1413,9 @@ services:
       - MPA_UMAMI_WEBSITE_ID=${MPA_UMAMI_WEBSITE_ID:-}
       # IndexNow (docs/blog.md): served at /<key>.txt, the same key the worker pings with.
       - INDEXNOW_KEY=${INDEXNOW_KEY:-}
+      # Optional: /.well-known/security.txt and the page it names as policy (docs/apps.md).
+      - SECURITY_CONTACT=${SECURITY_CONTACT:-}
+      - SECURITY_PAGE=${SECURITY_PAGE:-}
       # The bot check's public key, for the subscribe form (docs/bot-check.md).
       - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
       # The public demo (docs/demo.md): the `/admin` page publishes the demo's admin account and

@@ -2807,6 +2807,7 @@ export default {
   "AuthScreen.orCreate": "или создайте аккаунт",
   "AuthScreen.price": "Вы начинаете с бесплатного тарифа.",
   "AuthScreen.seePricing": "Посмотреть цены",
+  "AuthScreen.dataProtection": "Как защищены ваши данные",
   "AuthScreen.createAccount": "Создать аккаунт",
   "AuthScreen.connectSignIn": "Войдите, чтобы продолжить подключение приложения.",
   "AuthScreen.connectSignUp": "Создайте аккаунт, чтобы продолжить подключение приложения.",

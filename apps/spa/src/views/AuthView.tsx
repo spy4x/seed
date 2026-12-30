@@ -33,6 +33,7 @@ import {
   OAUTH_NOTICE_PARAM,
   oauthNotice,
   type OAuthProviderId,
+  securityPagePath,
   siteLanguage,
   sitePath,
 } from "@domain/identity"
@@ -51,7 +52,14 @@ import { listProviders } from "../state/sign-in-methods.ts"
 import { lastSignIn, lastSignInHint } from "../state/last-sign-in.ts"
 import { handOffAddress, takeHandedOffAddress } from "../state/address-handoff.ts"
 import { sessionState } from "../state/session.ts"
-import { billingMode, demoMode, guestMode, signUpMode, siteOrigin } from "../state/demo.ts"
+import {
+  billingMode,
+  demoMode,
+  guestMode,
+  securityPage,
+  signUpMode,
+  siteOrigin,
+} from "../state/demo.ts"
 import { sellingOn } from "../native-app.ts"
 import { notesOn } from "../modules.ts"
 import { appSignInAvailable, startAppSignIn, takeAppSignInRefusal } from "../app-sign-in.ts"
@@ -289,6 +297,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
   /** A page of the website in the reader's language, or the main one where it has no such page. */
   const site = (path: string) =>
     `${siteOrigin.value}${sitePath(siteLanguage(t.language as Language), path)}`
+  const dataProtectionPath = securityPagePath(securityPage.value ?? ``)
 
   return (
     <AuthScreen
@@ -309,6 +318,9 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       guest={guestMode.value}
       inviteOnly={signUpMode.value === `invite`}
       legal={siteOrigin.value ? { terms: site(`/terms`), privacy: site(`/privacy`) } : null}
+      dataProtectionHref={siteOrigin.value && dataProtectionPath
+        ? site(dataProtectionPath)
+        : undefined}
       price={billingMode.value && sellingOn()
         ? { href: siteOrigin.value && site(`/pricing`) }
         : null}
