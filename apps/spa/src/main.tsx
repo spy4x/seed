@@ -20,6 +20,7 @@ import {
   devBuild,
   guestMode,
   guestsOffered,
+  securityPage,
   signUpMode,
   siteOrigin,
   siteOriginOf,
@@ -48,6 +49,7 @@ signUpMode.value = config.signUp ?? `open`
 guestMode.value = guestsOffered(config)
 siteOrigin.value = siteOriginOf(config.site, config.env)
 billingMode.value = billingOn(config)
+securityPage.value = config.securityPage ?? null
 // Cloudflare Turnstile on the forms that mail a typed address, when a site key is set.
 startBotCheck(config.turnstileSiteKey)
 

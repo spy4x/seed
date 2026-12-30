@@ -9,6 +9,18 @@ import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
+import { type Catalog, createTranslator } from "@spy4x/platform/universal/i18n"
+import { I18nContext } from "@spy4x/preact-ui/i18n"
+import appAr from "@i18n/app/ar.ts"
+import appDe from "@i18n/app/de.ts"
+import appEn from "@i18n/app/en.ts"
+import appEs from "@i18n/app/es.ts"
+import appFr from "@i18n/app/fr.ts"
+import appJa from "@i18n/app/ja.ts"
+import appPtBr from "@i18n/app/pt-BR.ts"
+import appRu from "@i18n/app/ru.ts"
+import appZhCn from "@i18n/app/zh-CN.ts"
+import { type Language, LANGUAGES } from "@domain/identity"
 import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
@@ -206,5 +218,86 @@ describe("the price and terms lines on sign-up", () => {
     const order = [...slot.querySelectorAll("[role=group], [data-e2e=terms-line]")]
     expect(order.map((part) => part.getAttribute("data-e2e") ?? "bot check"))
       .toEqual(["bot check", "terms-line"])
+  })
+})
+
+const HREF = `${SITE}/security`
+const DATA_LINE = `How your data is protected, opens in a new tab`
+
+describe(`the data protection line on sign-up`, () => {
+  const line = () => lines(`[data-e2e=data-protection-line]`)
+
+  it(`links to the page once, in a new tab, with the guest option on and off`, async () => {
+    for (const guest of [false, true]) {
+      await signUp({ dataProtectionHref: HREF, guest })
+      expect(line()).toEqual([DATA_LINE])
+      const link = root!.querySelector(`[data-e2e=data-protection-line] a`)!
+      expect([link.getAttribute(`href`), link.getAttribute(`target`)]).toEqual([HREF, `_blank`])
+    }
+  })
+
+  it(`is drawn only on a sign-up with a form and a page to link to`, async () => {
+    for (
+      const props of [
+        { dataProtectionHref: undefined },
+        { dataProtectionHref: HREF, screen: `sign-in` },
+        { dataProtectionHref: HREF, screen: `one-time-code`, isMfaRequired: true },
+        { dataProtectionHref: HREF, inviteOnly: true },
+      ] as const
+    ) {
+      await signUp(props)
+      expect(line(), JSON.stringify(props)).toEqual([])
+    }
+  })
+
+  it(`is met with Tab right after the submit button`, async () => {
+    await signUp({ dataProtectionHref: HREF, providers: [`google`] })
+    const stops = [...root!.querySelectorAll(`a[href], button, input`)]
+      .filter((stop) => stop.getAttribute(`name`) !== HONEYPOT_FIELD_NAME)
+    const submit = stops.findIndex((stop) => stop.getAttribute(`type`) === `submit`)
+    expect(stops[submit + 1]?.getAttribute(`href`)).toBe(HREF)
+  })
+
+  it(`is translated in every language`, async () => {
+    const catalogs: Record<Language, Catalog> = {
+      en: appEn,
+      ru: appRu,
+      es: appEs,
+      de: appDe,
+      "pt-BR": appPtBr,
+      ar: appAr,
+      fr: appFr,
+      ja: appJa,
+      "zh-CN": appZhCn,
+    }
+    const texts: string[] = []
+    for (const language of LANGUAGES) {
+      const translator = createTranslator({
+        language,
+        catalogs: [{ source: appEn as Catalog, translation: catalogs[language] }],
+      })
+      if (root) await act(() => render(null, root!))
+      root ??= document.body.appendChild(document.createElement(`div`))
+      await act(() =>
+        render(
+          <I18nContext.Provider value={translator}>
+            <AuthScreen
+              screen="sign-up"
+              isSignedIn={false}
+              isMfaRequired={false}
+              busy={false}
+              error={null}
+              dataProtectionHref={HREF}
+            />
+          </I18nContext.Provider>,
+          root!,
+        )
+      )
+      texts.push(
+        root!.querySelector(`[data-e2e=data-protection-line] a`)!.firstChild!.textContent!,
+      )
+    }
+    expect(texts[0]).toBe(`How your data is protected`)
+    expect(new Set(texts).size).toBe(LANGUAGES.length)
   })
 })

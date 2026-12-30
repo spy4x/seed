@@ -14,7 +14,7 @@ import { I18nContext } from "@spy4x/preact-ui/i18n"
 import type { Language } from "@domain/identity"
 import { languages } from "../i18n.ts"
 import { configureSelling } from "../native-app.ts"
-import { billingMode, siteOrigin } from "../state/demo.ts"
+import { billingMode, securityPage, siteOrigin } from "../state/demo.ts"
 import { AuthView } from "./AuthView.tsx"
 
 const window = new Window({ url: "http://app.localhost/sign-up" })
@@ -57,6 +57,7 @@ async function close(): Promise<void> {
 afterEach(async () => {
   await close()
   siteOrigin.value = null
+  securityPage.value = null
   billingMode.value = false
   configureSelling()
   await languages.use("en")
@@ -110,5 +111,26 @@ describe("the sign-up page's links to the website", () => {
     billingMode.value = true
     expect(await siteLinks()).toEqual([])
     expect(root!.querySelectorAll("[data-e2e=price-line]").length).toBe(1)
+  })
+
+  it(`lead to the data protection page only with a website and a good page path`, async () => {
+    const line = () =>
+      [...root!.querySelectorAll("[data-e2e=data-protection-line] a")]
+        .map((link) => link.getAttribute("href"))
+    siteOrigin.value = SITE
+    securityPage.value = `/security`
+    await siteLinks()
+    expect(line()).toEqual([`${SITE}/security`])
+    await siteLinks("de")
+    expect(line()).toEqual([`${SITE}/de/security`])
+
+    for (
+      const [site, page] of [[null, `/security`], [SITE, null], [SITE, `//evil.example`]] as const
+    ) {
+      siteOrigin.value = site
+      securityPage.value = page
+      await siteLinks()
+      expect(line(), `${site} ${page}`).toEqual([])
+    }
   })
 })

@@ -169,6 +169,11 @@ export interface AuthScreenProps {
    */
   legal?: TryLegalLinks | null
   /**
+   * The website's page on how data is protected (`SECURITY_PAGE`): sign-up links to it under the
+   * form. Left out: no line.
+   */
+  dataProtectionHref?: string
+  /**
    * Billing is on: sign-up says what an account costs, with a link to the website's pricing page,
    * or without one when `href` is `null`. Left out: no price. The demo and an invited person,
    * whose group pays, never see it.
@@ -388,6 +393,7 @@ export function AuthScreen(
     onForgetLastSignIn,
     demo = false,
     legal = null,
+    dataProtectionHref,
     price = null,
     onPasskey,
     passkeyBusy = false,
@@ -566,6 +572,17 @@ export function AuthScreen(
                 >
                   {t.t(`AuthScreen.forgotPassword`)}
                 </Link>
+              </p>
+            )
+            : screen === "sign-up" && dataProtectionHref
+            ? (
+              <p class="text-center text-sm" data-e2e="data-protection-line">
+                <NewTabLink
+                  href={dataProtectionHref}
+                  class="inline-flex min-h-11 items-center text-muted underline hover:text-foreground sm:min-h-9"
+                >
+                  {t.t(`AuthScreen.dataProtection`)}
+                </NewTabLink>
               </p>
             )
             : undefined}
