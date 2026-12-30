@@ -182,7 +182,18 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
     async resetPassword(rawEmail, code, newPassword, c) {
       const email = normalizeEmail(rawEmail)
       if (email === null) return false
-      // Hashed before the transaction, as at sign-up, so no pool connection waits on PBKDF2.
+      // A first check, so a wrong token counts and costs no hash. A live one is rolled back: only
+      // the last transaction spends it, so a refused password leaves it working.
+      const live = new Error("the reset token is live")
+      try {
+        await db.begin(async (tx) => {
+          if (await consumePasswordReset(tx.authStore, email, code, new Date())) throw live
+        })
+        return false
+      } catch (error) {
+        if (error !== live) throw error
+      }
+      // Hashed between the transactions, so no pool connection or lock waits on PBKDF2.
       let secret: string
       try {
         secret = await hasher.hash(newPassword)
