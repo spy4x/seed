@@ -171,6 +171,8 @@ export default {
   "Reason.ITEM_NOT_FOUND": "Cet article n’existe plus.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "Vous avez déjà autant de groupes que le permet le forfait Gratuit. Passez l’un d’eux à un forfait payant ou supprimez-en un pour en créer un autre.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "Vous avez déjà importé autant de groupes que le permet le forfait Gratuit. Un groupe supprimé compte encore pendant 30 jours. Choisissez un forfait payant pour l’un d’eux ou réessayez plus tard.",
   "Reason.LAST_GROUP": "Vous devez avoir au moins un groupe. Créez-en d’abord un autre.",
   "Reason.LAST_OWNER":
     "Un groupe doit avoir un propriétaire. Transférez d’abord la propriété à un autre membre.",

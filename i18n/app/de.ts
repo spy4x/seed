@@ -234,9 +234,11 @@ export default {
   "GroupEditor.switch": "Zu dieser Gruppe wechseln",
   "GroupEditor.transfer": "Inhaberschaft übertragen",
   "GroupEditor.export": "Als JSON exportieren",
-  "GroupEditor.exportHint": "Nur diese Datei kannst du wieder importieren",
+  "GroupEditor.exportHint":
+    "Nur diese Datei kannst du wieder importieren. Angehängte Dateien sind nicht enthalten.",
   "GroupEditor.exportSpreadsheets": "Als Tabellen exportieren",
-  "GroupEditor.exportSpreadsheetsHint": "ZIP-Datei für Tabellen-Apps oder die Buchhaltung",
+  "GroupEditor.exportSpreadsheetsHint":
+    "ZIP-Datei für Tabellen-Apps oder die Buchhaltung. Angehängte Dateien sind nicht enthalten.",
   "GroupEditor.exporting": "Wird vorbereitet …",
   "GroupEditor.offline": "Du bist offline",
   "GroupEditor.moveAll": "Alle Daten verschieben …",
@@ -1877,6 +1879,10 @@ export default {
   "ProfileSecurity.turningOn": "Wird eingeschaltet …",
   "ProfileSecurity.turnOn": "Einschalten",
   "ProfileSecurity.turnOffTitle": "Zwei-Faktor-Schutz ausschalten?",
+  "ProfileSecurity.usePasskey": "Meine letzte Anmeldung mit Passkey verwenden",
+  "ProfileSecurity.turnOffWarning": "Die Anmeldung fragt dann nicht mehr nach einem Code.",
+  "ProfileSecurity.passkeyRetry":
+    "Wenn du dich zuletzt anders oder vor mehr als fünf Minuten angemeldet hast, melde dich erneut mit deinem Passkey an. Komm dann zurück und versuche es innerhalb von fünf Minuten noch einmal.",
   "ProfileSecurity.turnOffCode":
     "Die Anmeldung fragt dann nicht mehr nach einem Code. Gib einen Code aus deiner Authenticator-App ein, um zu bestätigen, dass du es bist. Du kannst den Zwei-Faktor-Schutz jederzeit wieder einschalten.",
   "ProfileSecurity.turnOffPassword":

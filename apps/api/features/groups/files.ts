@@ -17,7 +17,10 @@ export interface GroupFileHandlerDependencies {
   porter: GroupFilePorter
   /** The caps an imported file must fit (`importLimitsOf` of `@domain/billing`). */
   newGroupAllowances(): MoveAllAllowances
-  /** An imported group starts on the free plan, so the importer must have room for one more. */
+  /**
+   * An imported group starts on the free plan, so the importer must have room for one more: among
+   * the Free groups they own, then among their stored Free imports.
+   */
   freeGroupCap: FreeGroupCap
 }
 

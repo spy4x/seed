@@ -52,6 +52,11 @@ const ERROR_DEFINITIONS: Record<GroupFeatureErrorCode, ErrorDefinition> = {
     message:
       "You own the most groups the Free plan allows; upgrade one or delete one to make another",
   },
+  FREE_IMPORT_LIMIT_REACHED: {
+    status: 402,
+    message:
+      "You imported the most groups the Free plan allows; choose a plan for one or try again later",
+  },
   GROUP_NOT_FOUND: { status: 404, message: "Group not found" },
   ID_ALREADY_EXISTS: { status: 409, message: "Group id is already in use" },
   IDEMPOTENCY_IN_PROGRESS: {

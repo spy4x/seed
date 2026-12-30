@@ -245,9 +245,11 @@ export default {
   "GroupEditor.switch": "Перейти в эту группу",
   "GroupEditor.transfer": "Передать права владельца",
   "GroupEditor.export": "Экспортировать в JSON",
-  "GroupEditor.exportHint": "Только этот файл можно импортировать",
+  "GroupEditor.exportHint":
+    "Только этот файл можно импортировать. Прикреплённые файлы в него не входят.",
   "GroupEditor.exportSpreadsheets": "Экспортировать в таблицы",
-  "GroupEditor.exportSpreadsheetsHint": "ZIP для табличного редактора или бухгалтера",
+  "GroupEditor.exportSpreadsheetsHint":
+    "ZIP для табличного редактора или бухгалтера. Прикреплённые файлы в него не входят.",
   "GroupEditor.exporting": "Готовим файл…",
   "GroupEditor.offline": "Нет сети",
   "GroupEditor.moveAll": "Перенести все данные…",
@@ -2018,6 +2020,10 @@ export default {
   "ProfileSecurity.turningOn": "Включаем…",
   "ProfileSecurity.turnOn": "Включить",
   "ProfileSecurity.turnOffTitle": "Отключить двухфакторную защиту?",
+  "ProfileSecurity.usePasskey": "Использовать недавний вход с ключом доступа",
+  "ProfileSecurity.turnOffWarning": "Код при входе больше не понадобится.",
+  "ProfileSecurity.passkeyRetry":
+    "Если в последний раз вы вошли другим способом или больше пяти минут назад, войдите снова с ключом доступа. Затем вернитесь сюда и повторите попытку в течение пяти минут.",
   "ProfileSecurity.turnOffCode":
     "Код при входе больше не понадобится. Чтобы подтвердить, что это вы, введите код из приложения-аутентификатора. Включить защиту снова можно в любой момент.",
   "ProfileSecurity.turnOffPassword":

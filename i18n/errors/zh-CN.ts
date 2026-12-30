@@ -138,6 +138,8 @@ export default {
   "Reason.ITEM_NOT_FOUND": "这个商品已不存在。",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "你拥有的群组已达到免费版的上限。请升级其中一个或删除一个，再创建新群组。",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "你导入的群组已达到免费版的上限。已删除的群组在 30 天内仍会计入。请为其中一个选择付费套餐，或稍后再试。",
   "Reason.LAST_GROUP": "你至少需要保留一个群组，请先创建另一个群组。",
   "Reason.LAST_OWNER": "群组需要一位所有者，请先将所有权转让给其他成员。",
   "Reason.LINK_NOT_FOUND": "这个链接已不存在。",

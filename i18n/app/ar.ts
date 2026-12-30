@@ -246,9 +246,9 @@ export default {
   "GroupEditor.switch": "التبديل إلى هذه المجموعة",
   "GroupEditor.transfer": "نقل الملكية",
   "GroupEditor.export": "تصدير بصيغة JSON",
-  "GroupEditor.exportHint": "الملف الوحيد الذي يمكنك إعادة استيراده",
+  "GroupEditor.exportHint": "الملف الوحيد الذي يمكنك إعادة استيراده. لا يشمل المرفقات.",
   "GroupEditor.exportSpreadsheets": "تصدير إلى جداول بيانات",
-  "GroupEditor.exportSpreadsheetsHint": "ملف ZIP لتطبيق جداول بيانات أو لمحاسبك",
+  "GroupEditor.exportSpreadsheetsHint": "ملف ZIP لتطبيق جداول بيانات أو لمحاسبك. لا يشمل المرفقات.",
   "GroupEditor.exporting": "جارٍ التجهيز…",
   "GroupEditor.offline": "أنت دون اتصال",
   "GroupEditor.moveAll": "نقل كل البيانات…",
@@ -2079,6 +2079,10 @@ export default {
   "ProfileSecurity.turningOn": "جارٍ التفعيل…",
   "ProfileSecurity.turnOn": "تفعيل",
   "ProfileSecurity.turnOffTitle": "إيقاف التحقق بخطوتين؟",
+  "ProfileSecurity.usePasskey": "استخدام تسجيلي الأخير للدخول بمفتاح مرور",
+  "ProfileSecurity.turnOffWarning": "لن يُطلب رمز عند تسجيل الدخول بعد الآن.",
+  "ProfileSecurity.passkeyRetry":
+    "إذا سجّلت الدخول آخر مرة بطريقة أخرى أو قبل أكثر من خمس دقائق، فسجّل الدخول مجددًا بمفتاح المرور. ثم عُد وحاول مرة أخرى خلال خمس دقائق.",
   "ProfileSecurity.turnOffCode":
     "لن يُطلب رمز عند تسجيل الدخول بعد الآن. أدخل رمزًا من تطبيق المصادقة لنتأكد أنه أنت. يمكنك إعادة تفعيل التحقق بخطوتين متى شئت.",
   "ProfileSecurity.turnOffPassword":

@@ -233,9 +233,11 @@ export default {
   "GroupEditor.switch": "Cambiar a este grupo",
   "GroupEditor.transfer": "Transferir la propiedad",
   "GroupEditor.export": "Exportar como JSON",
-  "GroupEditor.exportHint": "El único que puedes volver a importar",
+  "GroupEditor.exportHint":
+    "El único que puedes volver a importar. No incluye los archivos adjuntos.",
   "GroupEditor.exportSpreadsheets": "Exportar como hojas de cálculo",
-  "GroupEditor.exportSpreadsheetsHint": "Un ZIP para hojas de cálculo o contabilidad",
+  "GroupEditor.exportSpreadsheetsHint":
+    "Un ZIP para hojas de cálculo o contabilidad. No incluye los archivos adjuntos.",
   "GroupEditor.exporting": "Preparando…",
   "GroupEditor.offline": "Estás sin conexión",
   "GroupEditor.moveAll": "Mover todos los datos…",
@@ -1927,6 +1929,10 @@ export default {
   "ProfileSecurity.turningOn": "Activando…",
   "ProfileSecurity.turnOn": "Activar",
   "ProfileSecurity.turnOffTitle": "¿Desactivar la verificación en dos pasos?",
+  "ProfileSecurity.usePasskey": "Usar mi inicio de sesión reciente con llave de acceso",
+  "ProfileSecurity.turnOffWarning": "Al iniciar sesión ya no se pedirá un código.",
+  "ProfileSecurity.passkeyRetry":
+    "Si la última vez iniciaste sesión de otra forma o hace más de cinco minutos, vuelve a iniciar sesión con tu llave de acceso. Luego regresa e inténtalo de nuevo en los siguientes cinco minutos.",
   "ProfileSecurity.turnOffCode":
     "Al iniciar sesión ya no se pedirá un código. Escribe un código de tu app de autenticación para confirmar que eres tú. Puedes volver a activar la verificación en dos pasos cuando quieras.",
   "ProfileSecurity.turnOffPassword":

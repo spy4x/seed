@@ -181,9 +181,9 @@ export default {
   "GroupEditor.switch": "切换到这个群组",
   "GroupEditor.transfer": "转让所有权",
   "GroupEditor.export": "导出为 JSON",
-  "GroupEditor.exportHint": "只有这种文件可以重新导入",
+  "GroupEditor.exportHint": "只有这种文件可以重新导入，不包含附件。",
   "GroupEditor.exportSpreadsheets": "导出为电子表格",
-  "GroupEditor.exportSpreadsheetsHint": "ZIP 压缩包，适合表格软件或会计使用",
+  "GroupEditor.exportSpreadsheetsHint": "ZIP 压缩包，适合表格软件或会计使用，不包含附件。",
   "GroupEditor.exporting": "正在准备…",
   "GroupEditor.offline": "你已离线",
   "GroupEditor.moveAll": "移动全部数据…",
@@ -1558,6 +1558,10 @@ export default {
   "ProfileSecurity.turningOn": "正在开启…",
   "ProfileSecurity.turnOn": "开启",
   "ProfileSecurity.turnOffTitle": "关闭双重验证？",
+  "ProfileSecurity.usePasskey": "使用我最近的通行密钥登录记录",
+  "ProfileSecurity.turnOffWarning": "登录时将不再需要验证码。",
+  "ProfileSecurity.passkeyRetry":
+    "如果你上次使用了其他方式登录，或距离上次登录已超过五分钟，请重新使用通行密钥登录。然后在五分钟内回到这里重试。",
   "ProfileSecurity.turnOffCode":
     "登录时将不再需要验证码。请输入身份验证器应用中的验证码确认是你本人。你可以随时重新开启双重验证。",
   "ProfileSecurity.turnOffPassword":

@@ -11,7 +11,7 @@ import {
 import type { GroupImportState } from "@ui/groups/group-import-screen.tsx"
 import { downloadResponseAsFile } from "@spy4x/platform/browser/download"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import type { Message } from "@ui/shell/message.ts"
+import type { Message, RefusalMessage } from "@ui/shell/message.ts"
 import { fetchAsUser } from "./realtime-call.ts"
 
 /** What the export and import stores need from the platform; tests pass fakes. */
@@ -41,6 +41,9 @@ function exportUrl(groupId: string, format: GroupExportFormat, language: string)
   const url = `/api/groups/${encodeURIComponent(groupId)}/export`
   return format === "csv" ? `${url}?format=csv&language=${encodeURIComponent(language)}` : url
 }
+
+/** The refusals of an import that a retry does not fix, so the page says their reason. */
+const FREE_LIMITS = new Set([`FREE_GROUP_LIMIT_REACHED`, `FREE_IMPORT_LIMIT_REACHED`])
 
 /** Reads a JSON body, or `null` when there is none. */
 async function bodyOf(response: Response): Promise<Record<string, unknown> | null> {
@@ -110,7 +113,8 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   const name = signal("")
   const nameError = signal<Message | null>(null)
   const importing = signal(false)
-  const importFailed = signal(false)
+  /** `true` for an import that stopped, or the refusal whose reason the page says. */
+  const importFailed = signal<boolean | RefusalMessage>(false)
   /** Counts the page's fresh starts, so the picker forgets its file. */
   const attempt = signal(0)
   let file: { text: string } | null = null
@@ -212,7 +216,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
       }
       const refused = refusal(error)
       if (refused) state.value = refused
-      else importFailed.value = true
+      else importFailed.value = error && FREE_LIMITS.has(error.reason ?? ``) ? { error } : true
       return null
     } catch {
       if (mine === ticket) importFailed.value = true

@@ -324,14 +324,19 @@ export class PostgresBillingRepository implements BillingRepository {
         return await applyPersonalEvent(transaction, userId, event, unknownPrice)
       }
 
-      const [{ held, refused }] = await transaction<{ held: boolean; refused: boolean }[]>`
+      const [{ held, refused, replaced }] = await transaction<
+        { held: boolean; refused: boolean; replaced: boolean }[]
+      >`
         SELECT EXISTS (
           SELECT 1 FROM subscriptions
           WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
         ) AS held, EXISTS (
           SELECT 1 FROM billing_duplicate_subscriptions
           WHERE provider_subscription_id = ${subscription.id}
-        ) AS refused
+        ) AS refused, EXISTS (
+          SELECT 1 FROM billing_replaced_subscriptions
+          WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
+        ) AS replaced
       `
       if (!held && refused) {
         return PLAN_GRANTING_STATUSES.includes(subscription.status) ? "canceling" : "stale"
@@ -364,6 +369,8 @@ export class PostgresBillingRepository implements BillingRepository {
           PLAN_GRANTING_STATUSES.includes(subscription.status) &&
           handedOver?.providerSubscriptionId !== subscription.id
         ) {
+          // A payment for a canceled plan the group replaced predates the transfer or deletion.
+          if (replaced) return "stale"
           await recordDuplicateSubscription(
             transaction,
             { key: "group_id", id: group.id },
@@ -481,12 +488,14 @@ async function scheduleNotices(
   after: SubscriptionEvent["subscription"],
 ): Promise<void> {
   const live = after.status !== SubscriptionStatus.Canceled
+  const same = before?.providerSubscriptionId === after.id
   if (
-    after.status === SubscriptionStatus.PastDue && before?.status !== SubscriptionStatus.PastDue
+    after.status === SubscriptionStatus.PastDue &&
+    (!same || before.status !== SubscriptionStatus.PastDue)
   ) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PaymentFailed, groupId, occurredAt)
   }
-  if (live && after.cancelAtPeriodEnd && !before?.cancelAtPeriodEnd) {
+  if (live && after.cancelAtPeriodEnd && (!same || !before.cancelAtPeriodEnd)) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PlanEnding, groupId, occurredAt)
   }
   if (

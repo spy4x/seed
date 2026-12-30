@@ -101,7 +101,7 @@ sized for `DB_MEM_LIMIT=2048m`. Raise them together with the limit.
 | `PROXY_LOG_LEVEL`                    | Traefik's log level. `debug` logs every request: use it on your own machine only.      | `info`          |                                                                   |
 | `PROXY_HTTPS_HOST_PORT`              | Where the proxy listens for HTTPS. A server sets `443`.                                | `127.0.0.1:443` | [Deploy](deploy.md#the-env-file)                                  |
 | `PROXY_HTTP_HOST_PORT`               | Where the proxy listens for HTTP. A server sets `80`.                                  | `127.0.0.1:80`  | [Deploy](deploy.md#the-env-file)                                  |
-| `TRAEFIK_ACME_EMAIL`                 | Where Let's Encrypt sends expiry notices. It refuses `example.com`; empty sends none.  | empty           | [Certificates](certificates.md)                                   |
+| `TRAEFIK_ACME_EMAIL`                 | Contact address for the Let's Encrypt account. It refuses `example.com`.              | empty           | [Certificates](certificates.md)                                   |
 | `TRAEFIK_CERT_RESOLVER`              | The resolver the production routes use. Set your shared Traefik's name, if it has one. | `myresolver`    | [Several projects](several-projects.md#a-traefik-you-already-run) |
 
 Keep the two proxy ports on `127.0.0.1` on your own machine: in development the proxy serves routes

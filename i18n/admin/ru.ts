@@ -2482,6 +2482,8 @@ export default {
   "AdminImports.ready": "Готов",
   "AdminImports.refused": "Ещё не импортировано",
   "AdminImports.refusedLimit": "Лимит тарифа: <reason>{reason}</reason>",
+  "AdminImports.attachments": "Вложения",
+  "AdminImports.storage": "Хранилище",
   "AdminImports.failed": "Ошибка",
   "AdminImports.needsInput": "Ждёт ответа",
   "AdminImports.inputReason": "Ожидает: <reason>{reason}</reason>",

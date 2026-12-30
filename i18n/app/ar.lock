@@ -678,10 +678,10 @@ GroupEditor.emojiHint	755e3a9428bb3f95
 GroupEditor.emojiInvalid	54168f8f0efb6630
 GroupEditor.export	b72e86288cdf889e
 GroupEditor.exportFailed	a0256962b70f5aaf
-GroupEditor.exportHint	5c423cdb45bfe4c8
+GroupEditor.exportHint	d82ef2a891d18f18
 GroupEditor.exportRetry	d8b8392e2c542950
 GroupEditor.exportSpreadsheets	c37c0a7278793538
-GroupEditor.exportSpreadsheetsHint	9ccfa875909169d3
+GroupEditor.exportSpreadsheetsHint	c740b2a69b3bf528
 GroupEditor.exporting	5d1fa38bcf0d88ca
 GroupEditor.invite	1fd9ae1607aa3d80
 GroupEditor.leave	3475393dbebd81d9
@@ -1660,6 +1660,7 @@ ProfileSecurity.noPassword	6bbef8024ab08f3f
 ProfileSecurity.off	ca7981b46ecf2c17
 ProfileSecurity.on	130011756125313c
 ProfileSecurity.onText	715d73b4dc576ce6
+ProfileSecurity.passkeyRetry	8b4d9ea6917f47c6
 ProfileSecurity.passwordAsked	52b1144ad3d58f82
 ProfileSecurity.preparing	5d1fa38bcf0d88ca
 ProfileSecurity.qr	def58af9fd6b3bf5
@@ -1677,6 +1678,7 @@ ProfileSecurity.turnOffCode	b28b37a918d32af0
 ProfileSecurity.turnOffHidden	53bdba9fe9dd2f92
 ProfileSecurity.turnOffPassword	1c192074fdb80650
 ProfileSecurity.turnOffTitle	80576371c47cd110
+ProfileSecurity.turnOffWarning	2907f2dd094f74f7
 ProfileSecurity.turnOn	5a1f096a0d8d7674
 ProfileSecurity.turnOnHidden	58f719584fe3af25
 ProfileSecurity.turnOnPassword	a7e4bf151d215945
@@ -1687,6 +1689,7 @@ ProfileSecurity.turningOn	63fd4df43f4f97e6
 ProfileSecurity.twoFactor	378404cde636c901
 ProfileSecurity.twoFactorText	e7859f8ada26de55
 ProfileSecurity.updating	dfe40efe921fe88e
+ProfileSecurity.usePasskey	ed4b1a2fd54997e6
 ProfileTelegram.chat	460b3a7da007b7af
 ProfileTelegram.codeFailed	49e5bcedfb9317d8
 ProfileTelegram.copied	ed112278453ffe77

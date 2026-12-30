@@ -209,9 +209,10 @@ export default {
   "GroupEditor.switch": "Switch to this group",
   "GroupEditor.transfer": "Transfer ownership",
   "GroupEditor.export": "Export as JSON",
-  "GroupEditor.exportHint": "The only file you can import back",
+  "GroupEditor.exportHint": "The only file you can import back. Attachments are not included.",
   "GroupEditor.exportSpreadsheets": "Export as spreadsheets",
-  "GroupEditor.exportSpreadsheetsHint": "A ZIP for a spreadsheet app or an accountant",
+  "GroupEditor.exportSpreadsheetsHint":
+    "A ZIP for a spreadsheet app or an accountant. Attachments are not included.",
   "GroupEditor.exporting": "Preparing…",
   "GroupEditor.offline": "You're offline",
   "GroupEditor.moveAll": "Move all data…",
@@ -1772,6 +1773,10 @@ export default {
   "ProfileSecurity.turningOn": "Turning on…",
   "ProfileSecurity.turnOn": "Turn on",
   "ProfileSecurity.turnOffTitle": "Turn off two-factor sign-in?",
+  "ProfileSecurity.usePasskey": "Use my recent passkey sign-in",
+  "ProfileSecurity.turnOffWarning": "Signing in will no longer ask for a code.",
+  "ProfileSecurity.passkeyRetry":
+    "If you last signed in another way or more than five minutes ago, sign in again with your passkey. Then come back and try again within five minutes.",
   "ProfileSecurity.turnOffCode":
     "Signing in will no longer ask for a code. Enter a code from your authenticator app to confirm it's you. You can turn two-factor back on anytime.",
   "ProfileSecurity.turnOffPassword":
