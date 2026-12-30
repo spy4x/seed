@@ -82,6 +82,32 @@ async function expectFooterRow(page: Page, width: number, dialog: string, button
   }
 }
 
+test("a phone visitor sees guest entry on demo sign-in before scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route("**/config.json", async (route) => {
+    const config = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...config, demo: true, guest: true } })
+  })
+  const entry = page.locator("[data-e2e=try-from-sign-in]")
+  await gotoApp(page, "/", entry)
+  await expect(entry).toBeInViewport({ ratio: 1 })
+  await entry.click()
+  await expect(page.locator("[data-e2e=try-start]")).toBeVisible()
+})
+
+for (const billingProvider of ["fake", "off"]) {
+  test(`sign-up shows the price only with billing on (${billingProvider})`, async ({ page }) => {
+    await page.route("**/config.json", async (route) => {
+      const config = await (await route.fetch()).json()
+      await route.fulfill({ json: { ...config, demo: false, billingProvider } })
+    })
+    await gotoApp(page, "/sign-up", page.locator("[data-e2e=auth-form-login]"))
+    await expect(page.locator("[data-e2e=price-line]")).toHaveCount(
+      billingProvider === "off" ? 0 : 1,
+    )
+  })
+}
+
 for (const key of [`Enter`, `Space`]) {
   test(`a demo visitor reads the notice and starts by pressing ${key}`, async ({ page }) => {
     await page.route(`**/config.json`, async (route) => {
