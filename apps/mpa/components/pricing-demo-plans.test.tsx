@@ -65,8 +65,11 @@ describe("demoPlans", () => {
 })
 
 describe("demoSavings", () => {
-  it("gives both prices and the saving for a plan sold yearly", () => {
+  it("labels both prices and the saving per member only for per-seat plans", () => {
     expect(demoSavings(t, YEARLY)).toEqual([
+      `Pro costs $4 a month or $40 a year per member. Each member saves $8 compared with paying monthly.`,
+    ])
+    expect(demoSavings(t, YEARLY.map((plan) => ({ ...plan, perSeat: false })))).toEqual([
       `Pro costs $4 a month or $40 a year: $8 less than paying monthly.`,
     ])
   })

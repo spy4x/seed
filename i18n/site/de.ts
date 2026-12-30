@@ -293,6 +293,8 @@ export default {
   "Pricing.description":
     "Seed ist kostenlos unter MIT, ohne Bezahlversion. Für den Betrieb brauchst du einen Linux-Server zum Preis deines Hosters, plus die Dienste, die du einschaltest.",
   "Pricing.crumb": "Preise",
+  "Pricing.savingMember":
+    "{plan} kostet pro Mitglied {monthly} im Monat oder {yearly} im Jahr. Jedes Mitglied spart {saving} gegenüber der monatlichen Zahlung.",
   "Pricing.saving":
     "{plan} kostet {monthly} im Monat oder {yearly} im Jahr: {saving} weniger als bei monatlicher Zahlung.",
   "PricingFaq.paidQuestion": "Gibt es eine Bezahlversion von Seed?",
