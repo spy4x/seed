@@ -1316,6 +1316,17 @@ export default {
     "Isso exclui {notes} e {groups} desta conta e faz você entrar como <email>{email}</email>. Não dá para desfazer.",
   "GuestScreens.confirmAccount":
     "Isso exclui {notes} e {groups} desta conta e faz você entrar naquela conta. Não dá para desfazer.",
+  "GuestScreens.sendTitle": "Enviar suas últimas alterações primeiro?",
+  "GuestScreens.sendText":
+    "Algumas alterações estão salvas só neste dispositivo. Vamos enviá-las para sua conta de visitante e, depois, trocar de conta e levar seus grupos.",
+  "GuestScreens.sendAndSwitch": "Enviar e trocar",
+  "GuestScreens.moveConflict":
+    "Algumas das suas alterações estão em conflito com outras mais recentes, então nada foi movido. Escolha nas suas notas ou etiquetas qual versão manter e tente de novo.",
+  "GuestScreens.moveBlocked":
+    "Não deu para confirmar que suas últimas alterações foram enviadas, então nada foi movido. Confira sua conexão e tente de novo. Se continuar acontecendo, recarregue a página.",
+  "GuestScreens.deleteUnsent": "Você também vai perder as alterações que ainda não foram enviadas.",
+  "GuestScreens.deleteUnchecked":
+    "Não deu para verificar se há alterações ainda não enviadas. Se houver, elas serão perdidas.",
   "GuestScreens.signOutTitle": "Sair de uma conta de visitante?",
   "GuestScreens.signOutAnyway": "Sair mesmo assim",
   "GuestScreens.signOutText":
@@ -2097,6 +2108,16 @@ export default {
   "SignInReview.removedHere": "Este dispositivo também foi desconectado. Entre com sua senha.",
   "SignInReview.kept": "Nada foi removido",
   "SignInReview.keptBody": "Você pode remover uma forma de entrar quando quiser no seu perfil.",
+  "SupportView.viewing": "Conta que você está vendo: <person>{person}</person>",
+  "SupportView.user": "usuário nº {id}",
+  "SupportView.by":
+    "Visualização somente leitura aberta por <operator>{operator}</operator>. Nada pode ser alterado.",
+  "SupportView.byId":
+    "Visualização somente leitura aberta pelo operador nº {id}. Nada pode ser alterado.",
+  "SupportView.leave": "Sair da visualização",
+  "SupportView.leaving": "Saindo…",
+  "SupportView.leaveFailed":
+    "Não foi possível sair da visualização. Verifique sua conexão e tente de novo.",
   "SignUpCodeScreen.checkFailed": "Não foi possível verificar o código",
   "SignUpCodeScreen.offline": "Não foi possível falar com o servidor. Tente de novo.",
   "SignUpCodeScreen.title": "Confira seu e-mail",

@@ -864,6 +864,8 @@ export default {
   "AdminBlogDialogs.deleteTitle": "¿Eliminar «{title}»?",
   "AdminBlogDialogs.deletePost": "Eliminar entrada",
   "AdminBlogDialogs.deleteText": "La entrada se elimina para siempre. No se puede deshacer.",
+  "AdminBlogDialogs.deleteFileText":
+    "Esta entrada viene de un archivo del repositorio. Volverá a aparecer tras un reinicio hasta que elimines también ese archivo.",
   "AdminBlogDialogs.addSlug": "Añade un slug.",
   "AdminBlogDialogs.slugRule": "Usa solo minúsculas, números y guiones.",
   "AdminBlogDialogs.changeUrlTitle": "¿Cambiar la URL de esta entrada?",

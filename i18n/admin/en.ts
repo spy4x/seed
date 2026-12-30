@@ -825,6 +825,8 @@ export default {
   "AdminBlogDialogs.deleteTitle": 'Delete "{title}"?',
   "AdminBlogDialogs.deletePost": "Delete post",
   "AdminBlogDialogs.deleteText": "The post is deleted for good. You can't undo this.",
+  "AdminBlogDialogs.deleteFileText":
+    "This post comes from a file in the repository. It will come back after a restart until you remove that file too.",
   "AdminBlogDialogs.addSlug": "Add a slug.",
   "AdminBlogDialogs.slugRule": "Use lowercase letters, digits and hyphens only.",
   "AdminBlogDialogs.changeUrlTitle": "Change this post's URL?",

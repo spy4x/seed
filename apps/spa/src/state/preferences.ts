@@ -14,7 +14,7 @@ import { createFormatters, type DeviceFormat, deviceFormat } from "@spy4x/time/f
 import { isLanguage, LANGUAGES, type Preferences, preferencesDefinition } from "@domain/identity"
 import { type KeptLanguage, pickLanguage } from "@platform/i18n.ts"
 import { seedAutomaticLocale } from "@platform/automatic-locale.ts"
-import { kept as keptLanguage } from "../i18n.ts"
+import { kept as keptLanguage, viewOnlyRefusal } from "../i18n.ts"
 import { callCommand, callQuery, network } from "../modules.ts"
 import { themeStore } from "./theme.ts"
 
@@ -32,7 +32,7 @@ export type RegionDraft = Pick<Preferences, `locale` | `timeZone` | `hourCycle` 
 export type DraftSaveOutcome =
   | { ok: true }
   | { ok: false; reason: `conflict`; current: VersionedSettings<Preferences> }
-  | { ok: false; reason: `invalid` | `offline` | `failed` }
+  | { ok: false; reason: `invalid` | `offline` | `failed` | `viewOnly` }
 
 /** What the preferences store needs from the outside. Injected so tests need no socket. */
 export interface PreferencesDependencies {
@@ -262,8 +262,8 @@ export function createPreferencesState(dependencies: PreferencesDependencies) {
         version,
         value,
       })
-    } catch (_error) {
-      return { ok: false, reason: `failed` }
+    } catch (error) {
+      return { ok: false, reason: viewOnlyRefusal(error) ? `viewOnly` : `failed` }
     }
     if (signedIn !== person) return { ok: false, reason: `failed` }
     if (answer.ok) {

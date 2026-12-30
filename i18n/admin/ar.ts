@@ -889,6 +889,8 @@ export default {
   "AdminBlogDialogs.deleteTitle": "حذف «{title}»؟",
   "AdminBlogDialogs.deletePost": "حذف التدوينة",
   "AdminBlogDialogs.deleteText": "ستُحذف التدوينة نهائيًا. لا يمكن التراجع عن ذلك.",
+  "AdminBlogDialogs.deleteFileText":
+    "هذه التدوينة مصدرها ملف في المستودع. ستعود بعد إعادة التشغيل ما لم تُزِل ذلك الملف أيضًا.",
   "AdminBlogDialogs.addSlug": "أضف مسارًا.",
   "AdminBlogDialogs.slugRule": "استخدم أحرفًا لاتينية صغيرة وأرقامًا وشرطات فقط.",
   "AdminBlogDialogs.changeUrlTitle": "تغيير رابط هذه التدوينة؟",

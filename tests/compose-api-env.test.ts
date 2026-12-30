@@ -152,9 +152,11 @@ Deno.test("the api and mpa containers receive the guest mode switch", async () =
   expect(await environmentOf("mpa")).toContain("GUEST_MODE")
 })
 
-// Without it `SIGN_UP=invite` in `.env` would leave sign-up open to anyone: the API never sees it.
-Deno.test("the api container receives the sign-up mode", async () => {
+// Without it `SIGN_UP=invite` in `.env` would leave sign-up open to anyone: the API never sees it,
+// and the website would keep asking everyone to sign up.
+Deno.test("the api and mpa containers receive the sign-up mode", async () => {
   expect(await environmentOf("api")).toContain("SIGN_UP")
+  expect(await environmentOf("mpa")).toContain("SIGN_UP")
 })
 
 // Without it `FILES=false` in `.env` would leave the API demanding S3_* and probing a store nobody

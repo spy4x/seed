@@ -109,7 +109,7 @@ export const GROUPS: TestGroup[] = [
       `infra/deploy/include.txt,infra/compose,infra/configs/garage.toml,infra/postgres,` +
       `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
       `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
-      `.woodpecker/e2e-switched.yml,` +
+      `.woodpecker/e2e-full.yml,.woodpecker/e2e-switched.yml,` +
       `.woodpecker/release.yml,.woodpecker/deploy.yml.example,tests,playwright.config.ts`,
     ],
     paths: [

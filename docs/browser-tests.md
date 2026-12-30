@@ -119,7 +119,9 @@ A merge needs the pull-request check, so that check runs a smoke set when the pu
 a file the smoke set reads (`smoke_paths` in `.woodpecker/ci-browser.yml`), plus every
 `e2e/*.e2e.ts` the pull request itself changes (`--changed`, which reads `CI_PIPELINE_FILES`). Past
 500 changed files Woodpecker does not set that list, and the smoke set runs alone. The whole suite
-runs on `main` for the `nightly` and optional `hourly` schedules.
+runs on `main` for the `nightly` and optional `hourly` schedules, in a workflow of its own
+(`.woodpecker/e2e-full.yml`) that starts after `ci-browser` has ended, also when that failed. So a
+full scheduled run takes longer from start to end.
 
 `notes-off` and `blog-comment-write` need a stack started with a switch, and skip those tests on
 any other. `deno task e2e:switched` runs each on a stack of its own with its switch

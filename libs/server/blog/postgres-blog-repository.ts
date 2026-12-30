@@ -533,7 +533,8 @@ export class PostgresBlogRepository {
   /**
    * Deletes the post for good, whatever its status. A job waiting for it finds nothing. An
    * original's translations stay linked: the one in the main language, else the oldest,
-   * becomes the original, and the others translate it.
+   * becomes the original, and the others translate it. A post whose newsletter was settled leaves
+   * its slugs, old ones too, in `blog_mailed_slugs`, so its file loaded again is never mailed.
    */
   async delete(id: string, version: number, actor: BlogActor): Promise<void> {
     await this.write(async (tx) => {
@@ -555,6 +556,17 @@ export class PostgresBlogRepository {
           previousTranslationOf: id,
           translationOf: post.translationOf,
         })
+      }
+      if (current.newsletterSentAt !== null) {
+        // Before the DELETE, which takes the old slugs' rows with it.
+        await tx`
+          INSERT INTO blog_mailed_slugs (slug, sent_at)
+          SELECT slug, ${current.newsletterSentAt}::timestamptz FROM (
+            SELECT slug FROM blog_posts WHERE id = ${id}
+            UNION SELECT slug FROM blog_slug_redirects WHERE post_id = ${id}
+          ) AS slugs
+          ON CONFLICT (slug) DO NOTHING
+        `
       }
       await tx`DELETE FROM blog_posts WHERE id = ${id}`
       await audit(tx, actor, BLOG_AUDIT_KINDS.deleted, current, { title: current.title })

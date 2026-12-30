@@ -874,6 +874,8 @@ export default {
   "AdminBlogDialogs.deleteTitle": "Удалить «{title}»?",
   "AdminBlogDialogs.deletePost": "Удалить пост",
   "AdminBlogDialogs.deleteText": "Пост удалится навсегда. Отменить это нельзя.",
+  "AdminBlogDialogs.deleteFileText":
+    "Этот пост загружен из файла в репозитории. Он будет появляться снова после перезапуска, пока вы не удалите и этот файл.",
   "AdminBlogDialogs.addSlug": "Укажите адрес.",
   "AdminBlogDialogs.slugRule": "Только строчные латинские буквы, цифры и дефисы.",
   "AdminBlogDialogs.changeUrlTitle": "Изменить адрес поста?",

@@ -1318,6 +1318,17 @@ export default {
     "Se eliminarán sus {notes} y {groups}, y se iniciará sesión en <email>{email}</email>. No se puede deshacer.",
   "GuestScreens.confirmAccount":
     "Se eliminarán sus {notes} y {groups}, y se iniciará sesión en esa cuenta. No se puede deshacer.",
+  "GuestScreens.sendTitle": "¿Enviar primero tus últimos cambios?",
+  "GuestScreens.sendText":
+    "Algunos cambios están guardados solo en este dispositivo. Los enviaremos a tu cuenta de invitado y después cambiaremos de cuenta y moveremos tus grupos.",
+  "GuestScreens.sendAndSwitch": "Enviar y cambiar",
+  "GuestScreens.moveConflict":
+    "Algunos de tus cambios entran en conflicto con otros más recientes, así que no se ha movido nada. Elige en tus notas o etiquetas qué versión conservar y vuelve a intentarlo.",
+  "GuestScreens.moveBlocked":
+    "No pudimos confirmar que se enviaran tus últimos cambios, así que no se ha movido nada. Revisa tu conexión y vuelve a intentarlo. Si sigue pasando, recarga la página.",
+  "GuestScreens.deleteUnsent": "También perderás los cambios que aún no se han enviado.",
+  "GuestScreens.deleteUnchecked":
+    "No pudimos comprobar si quedan cambios sin enviar. Si los hay, los perderás.",
   "GuestScreens.signOutTitle": "¿Cerrar sesión en una cuenta de invitado?",
   "GuestScreens.signOutAnyway": "Cerrar sesión igualmente",
   "GuestScreens.signOutText":
@@ -2111,6 +2122,16 @@ export default {
   "SignInReview.kept": "No se quitó nada",
   "SignInReview.keptBody":
     "Puedes quitar un método de inicio de sesión cuando quieras desde tu perfil.",
+  "SupportView.viewing": "Cuenta que estás viendo: <person>{person}</person>",
+  "SupportView.user": "usuario n.º {id}",
+  "SupportView.by":
+    "Vista de solo lectura abierta por <operator>{operator}</operator>. No se puede cambiar nada.",
+  "SupportView.byId":
+    "Vista de solo lectura abierta por el operador n.º {id}. No se puede cambiar nada.",
+  "SupportView.leave": "Salir de la vista",
+  "SupportView.leaving": "Saliendo…",
+  "SupportView.leaveFailed":
+    "No se pudo salir de la vista. Comprueba tu conexión y vuelve a intentarlo.",
   "SignUpCodeScreen.checkFailed": "No se pudo comprobar el código",
   "SignUpCodeScreen.offline": "No se puede conectar con el servidor. Vuelve a intentarlo.",
   "SignUpCodeScreen.title": "Revisa tu bandeja de entrada",

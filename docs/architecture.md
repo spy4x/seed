@@ -103,10 +103,11 @@ and the worker drops subscriber jobs.
   client's post passes, and a cross-site browser post gets 403. It accepts only the version 2
   tokens Seed signs.
 - **Rate limits.** Per address on subscribing and on every token check, three confirm mails an
-  hour per e-mail address, three per form ticket, and 30 an hour for the whole site. Over a mail
-  limit the answer is the same 202, and nothing is sent. Valkey keys the address budget by an
-  HMAC and the ticket budget by a hash, so it holds no address and no ticket. The request that
-  spends the site's last mail of the hour logs a warning, without the address.
+  hour per e-mail address, three per form ticket, and 30 an hour for the whole site. Over the
+  address's or the site's limit the answer is the same 202, and nothing is sent; a ticket used
+  three times is refused (below). Valkey keys the address budget by an HMAC and the ticket budget
+  by a hash, so it holds no address and no ticket. The request that spends the site's last mail of
+  the hour logs a warning, without the address.
 - **Bots.** Every public form that mails an address nobody has confirmed yet (the newsletter,
   password sign-up, the sign-in code and forgot password) carries a honeypot field. A post with
   the field missing or filled gets the usual 400 and no mail. **A new form of that kind needs it
@@ -118,9 +119,11 @@ and the worker drops subscriber jobs.
   and pauses ticket requests for five seconds. A client that does not ask for `text/html` by name,
   such as a crawler, gets `/subscribe` with its text and no form. The MPA never caches or reuses a
   ticket response.
-  The ticket is signed with a key derived from `SUBSCRIBERS_SECRET` and lasts a day. The API mails
-  only for a ticket at least two seconds old, so a script that posts without opening the form
-  gets a 202 and no mail.
+  The ticket is signed with a key derived from `SUBSCRIBERS_SECRET` and lasts a day. The API takes
+  only a ticket at least two seconds old. A post without a usable one (missing, too young,
+  expired, forged or used three times) gets a 400 with the reason `SUBSCRIBE_TICKET_REFUSED` and
+  no mail, whatever the address. The SPA holds a press until its ticket is old enough; the MPA
+  says nothing was sent and offers the form again with a fresh ticket.
 - **Cleanup.** The nightly cleanup removes requests older than a day.
 
 **Issues.** `subscribers:send` runs in the worker container and reads `{ id, subject, preheader?,

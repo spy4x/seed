@@ -1153,6 +1153,17 @@ export default {
     "{notes}と{groups}を削除し、<email>{email}</email>でログインします。この操作は元に戻せません。",
   "GuestScreens.confirmAccount":
     "{notes}と{groups}を削除し、そのアカウントでログインします。この操作は元に戻せません。",
+  "GuestScreens.sendTitle": "先に最新の変更を送信しますか？",
+  "GuestScreens.sendText":
+    "一部の変更はこのデバイスにのみ保存されています。ゲストアカウントに送信してから、アカウントを切り替えてグループを移動します。",
+  "GuestScreens.sendAndSwitch": "送信して切り替える",
+  "GuestScreens.moveConflict":
+    "一部の変更が新しい変更と競合しているため、何も移動されていません。メモまたはタグで残すバージョンを選んでから、もう一度お試しください。",
+  "GuestScreens.moveBlocked":
+    "最新の変更が送信されたことを確認できなかったため、何も移動されていません。接続を確認して、もう一度お試しください。繰り返し発生する場合は、ページを再読み込みしてください。",
+  "GuestScreens.deleteUnsent": "まだ送信されていない変更も失われます。",
+  "GuestScreens.deleteUnchecked":
+    "まだ送信されていない変更があるか確認できませんでした。ある場合は失われます。",
   "GuestScreens.signOutTitle": "ゲストアカウントからログアウトしますか？",
   "GuestScreens.signOutAnyway": "ログアウトする",
   "GuestScreens.signOutText":
@@ -1880,6 +1891,14 @@ export default {
     "このデバイスもログアウトされました。パスワードでログインしてください。",
   "SignInReview.kept": "何も削除していません",
   "SignInReview.keptBody": "ログイン方法はプロフィールでいつでも削除できます。",
+  "SupportView.viewing": "<person>{person}</person>のアカウントを表示中",
+  "SupportView.user": "ユーザー #{id}",
+  "SupportView.by":
+    "<operator>{operator}</operator>が開いた閲覧専用の表示です。何も変更できません。",
+  "SupportView.byId": "オペレーター #{id} が開いた閲覧専用の表示です。何も変更できません。",
+  "SupportView.leave": "表示を終了",
+  "SupportView.leaving": "終了しています…",
+  "SupportView.leaveFailed": "表示を終了できませんでした。接続を確認して、もう一度お試しください。",
   "SignUpCodeScreen.checkFailed": "コードを確認できませんでした",
   "SignUpCodeScreen.offline": "サーバーに接続できません。もう一度お試しください。",
   "SignUpCodeScreen.title": "受信トレイを確認してください",

@@ -1468,6 +1468,16 @@ export default {
     "سيُحذف ما فيه من {notes} و{groups}، وستسجّل الدخول إلى <email>{email}</email>. لا يمكن التراجع عن ذلك.",
   "GuestScreens.confirmAccount":
     "سيُحذف ما فيه من {notes} و{groups}، وستسجّل الدخول إلى ذلك الحساب. لا يمكن التراجع عن ذلك.",
+  "GuestScreens.sendTitle": "هل تريد إرسال أحدث تغييراتك أولًا؟",
+  "GuestScreens.sendText":
+    "بعض التغييرات محفوظة على هذا الجهاز فقط. سنرسلها إلى حساب الضيف، ثم نبدّل الحساب وننقل مجموعاتك.",
+  "GuestScreens.sendAndSwitch": "إرسال وتبديل",
+  "GuestScreens.moveConflict":
+    "بعض تغييراتك تتعارض مع تغييرات أحدث، لذا لم يُنقل أي شيء. اختر النسخة التي تريد الاحتفاظ بها في ملاحظاتك أو وسومك، ثم حاول مجددًا.",
+  "GuestScreens.moveBlocked":
+    "تعذّر التأكد من إرسال أحدث تغييراتك، لذا لم يُنقل أي شيء. تحقّق من اتصالك وحاول مجددًا. إذا تكرر ذلك، فأعد تحميل الصفحة.",
+  "GuestScreens.deleteUnsent": "ستفقد أيضًا التغييرات التي لم تُرسَل بعد.",
+  "GuestScreens.deleteUnchecked": "تعذّر التحقق من وجود تغييرات لم تُرسَل بعد. إن وُجدت، فستفقدها.",
   "GuestScreens.signOutTitle": "تسجيل الخروج من حساب ضيف؟",
   "GuestScreens.signOutAnyway": "تسجيل الخروج على أي حال",
   "GuestScreens.signOutText":
@@ -2265,6 +2275,13 @@ export default {
   "SignInReview.removedHere": "سُجّل خروج هذا الجهاز أيضًا. سجّل الدخول بكلمة المرور.",
   "SignInReview.kept": "لم يُزَل شيء",
   "SignInReview.keptBody": "يمكنك إزالة أي طريقة لتسجيل الدخول متى شئت من ملفك الشخصي.",
+  "SupportView.viewing": "أنت تعرض حساب <person>{person}</person>",
+  "SupportView.user": "المستخدم رقم {id}",
+  "SupportView.by": "عرض للقراءة فقط فتحه <operator>{operator}</operator>. لا يمكن تغيير أي شيء.",
+  "SupportView.byId": "عرض للقراءة فقط فتحه المشغّل رقم {id}. لا يمكن تغيير أي شيء.",
+  "SupportView.leave": "مغادرة العرض",
+  "SupportView.leaving": "جارٍ المغادرة…",
+  "SupportView.leaveFailed": "تعذّرت مغادرة العرض. تحقق من اتصالك وحاول مجددًا.",
   "SignUpCodeScreen.checkFailed": "تعذّر التحقق من الرمز",
   "SignUpCodeScreen.offline": "تعذّر الوصول إلى الخادم. حاول مجددًا.",
   "SignUpCodeScreen.title": "تفقّد بريدك الوارد",

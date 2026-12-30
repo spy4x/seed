@@ -875,6 +875,8 @@ export default {
   "AdminBlogDialogs.deletePost": "Supprimer l’article",
   "AdminBlogDialogs.deleteText":
     "L’article est supprimé définitivement. Cette action est irréversible.",
+  "AdminBlogDialogs.deleteFileText":
+    "Cet article provient d’un fichier du dépôt. Il réapparaîtra après un redémarrage tant que vous n’aurez pas supprimé aussi ce fichier.",
   "AdminBlogDialogs.addSlug": "Ajoutez un slug.",
   "AdminBlogDialogs.slugRule": "Utilisez uniquement des minuscules, des chiffres et des tirets.",
   "AdminBlogDialogs.changeUrlTitle": "Changer l’URL de cet article ?",

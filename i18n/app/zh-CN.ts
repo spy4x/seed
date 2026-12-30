@@ -1047,6 +1047,16 @@ export default {
     "这会删除其中的 {notes} 和 {groups}，并让你登录 <email>{email}</email>。此操作无法撤销。",
   "GuestScreens.confirmAccount":
     "这会删除其中的 {notes} 和 {groups}，并让你登录那个账号。此操作无法撤销。",
+  "GuestScreens.sendTitle": "要先发送最新的修改吗？",
+  "GuestScreens.sendText":
+    "有些修改只保存在这台设备上。我们会先把它们发送到你的访客账号，再切换账号并移动你的群组。",
+  "GuestScreens.sendAndSwitch": "发送并切换",
+  "GuestScreens.moveConflict":
+    "你的一些修改与更新的版本有冲突，因此没有移动任何内容。请在笔记或标签中选择要保留的版本，然后重试。",
+  "GuestScreens.moveBlocked":
+    "无法确认最新的修改是否已发送，因此没有移动任何内容。请检查网络连接后重试。如果问题仍然存在，请重新加载页面。",
+  "GuestScreens.deleteUnsent": "尚未发送的修改也会丢失。",
+  "GuestScreens.deleteUnchecked": "无法检查是否还有未发送的修改。如果有，它们将会丢失。",
   "GuestScreens.signOutTitle": "退出访客账号？",
   "GuestScreens.signOutAnyway": "仍然退出",
   "GuestScreens.signOutText":
@@ -1705,6 +1715,13 @@ export default {
   "SignInReview.removedHere": "这台设备也已退出登录。请用密码登录。",
   "SignInReview.kept": "没有移除任何内容",
   "SignInReview.keptBody": "你可以随时在个人资料中移除登录方式。",
+  "SupportView.viewing": "正在查看<person>{person}</person>的账号",
+  "SupportView.user": "用户 #{id}",
+  "SupportView.by": "<operator>{operator}</operator>开启的只读查看。无法更改任何内容。",
+  "SupportView.byId": "操作员 #{id} 开启的只读查看。无法更改任何内容。",
+  "SupportView.leave": "退出查看",
+  "SupportView.leaving": "正在退出…",
+  "SupportView.leaveFailed": "无法退出查看。请检查网络连接后重试。",
   "SignUpCodeScreen.checkFailed": "无法验证验证码",
   "SignUpCodeScreen.offline": "无法连接服务器，请重试。",
   "SignUpCodeScreen.title": "查看你的收件箱",

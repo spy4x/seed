@@ -815,6 +815,8 @@ export default {
   "AdminBlogDialogs.deleteTitle": "「{title}」を削除しますか？",
   "AdminBlogDialogs.deletePost": "記事を削除",
   "AdminBlogDialogs.deleteText": "記事は完全に削除されます。この操作は元に戻せません。",
+  "AdminBlogDialogs.deleteFileText":
+    "この記事はリポジトリ内のファイルから読み込まれています。そのファイルも削除しないかぎり、再起動後に再び表示されます。",
   "AdminBlogDialogs.addSlug": "スラッグを入力してください。",
   "AdminBlogDialogs.slugRule": "小文字の英字、数字、ハイフンのみ使用できます。",
   "AdminBlogDialogs.changeUrlTitle": "この記事のURLを変更しますか？",

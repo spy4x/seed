@@ -1211,6 +1211,17 @@ export default {
     "This deletes its {notes} and {groups} and signs you in to <email>{email}</email>. You can't undo this.",
   "GuestScreens.confirmAccount":
     "This deletes its {notes} and {groups} and signs you in to that account. You can't undo this.",
+  "GuestScreens.sendTitle": "Send your latest changes first?",
+  "GuestScreens.sendText":
+    "Some changes are saved only on this device. We'll send them to your guest account, then switch and move your groups.",
+  "GuestScreens.sendAndSwitch": "Send and switch",
+  "GuestScreens.moveConflict":
+    "Some of your changes conflict with newer ones, so nothing was moved. Choose which version to keep in your notes or tags, then try again.",
+  "GuestScreens.moveBlocked":
+    "Couldn't confirm that your latest changes were sent, so nothing was moved. Check your connection and try again. If it keeps happening, reload the page.",
+  "GuestScreens.deleteUnsent": "You'll also lose changes that haven't been sent yet.",
+  "GuestScreens.deleteUnchecked":
+    "We couldn't check for changes that haven't been sent yet. You'll lose any there are.",
   "GuestScreens.signOutTitle": "Sign out of a guest account?",
   "GuestScreens.signOutAnyway": "Sign out anyway",
   "GuestScreens.signOutText":
@@ -1938,6 +1949,13 @@ export default {
   "SignInReview.removedHere": "This device was signed out too. Sign in with your password.",
   "SignInReview.kept": "Nothing was removed",
   "SignInReview.keptBody": "You can remove a sign-in method anytime in your profile.",
+  "SupportView.viewing": "Viewing <person>{person}</person>’s account",
+  "SupportView.user": "user #{id}",
+  "SupportView.by": "Read-only view by <operator>{operator}</operator>. Nothing can be changed.",
+  "SupportView.byId": "Read-only view by operator #{id}. Nothing can be changed.",
+  "SupportView.leave": "Leave view",
+  "SupportView.leaving": "Leaving…",
+  "SupportView.leaveFailed": "Could not leave the view. Check your connection and try again.",
   "SignUpCodeScreen.checkFailed": "Could not check the code",
   "SignUpCodeScreen.offline": "Can't reach the server. Try again.",
   "SignUpCodeScreen.title": "Check your inbox",

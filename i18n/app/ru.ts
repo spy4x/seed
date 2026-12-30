@@ -1402,6 +1402,17 @@ export default {
     "Из гостевого аккаунта удалятся {notes} и {groups}, а вы войдёте в <email>{email}</email>. Отменить это нельзя.",
   "GuestScreens.confirmAccount":
     "Из гостевого аккаунта удалятся {notes} и {groups}, а вы войдёте в тот аккаунт. Отменить это нельзя.",
+  "GuestScreens.sendTitle": "Сначала отправить последние изменения?",
+  "GuestScreens.sendText":
+    "Часть изменений сохранена только на этом устройстве. Мы отправим их в гостевой аккаунт, а затем вы войдёте в другой аккаунт и ваши группы перенесутся туда.",
+  "GuestScreens.sendAndSwitch": "Отправить и войти",
+  "GuestScreens.moveConflict":
+    "Некоторые ваши изменения конфликтуют с более новыми, поэтому ничего не перенесено. Выберите в заметках или метках, какую версию оставить, и попробуйте ещё раз.",
+  "GuestScreens.moveBlocked":
+    "Не удалось убедиться, что последние изменения отправлены, поэтому ничего не перенесено. Проверьте подключение к интернету и попробуйте ещё раз. Если это повторяется, обновите страницу.",
+  "GuestScreens.deleteUnsent": "Изменения, которые ещё не отправлены, тоже пропадут.",
+  "GuestScreens.deleteUnchecked":
+    "Не удалось проверить, остались ли неотправленные изменения. Если они есть, они пропадут.",
   "GuestScreens.signOutTitle": "Выйти из гостевого аккаунта?",
   "GuestScreens.signOutAnyway": "Всё равно выйти",
   "GuestScreens.signOutText":
@@ -2200,6 +2211,15 @@ export default {
   "SignInReview.removedHere": "На этом устройстве сеанс тоже завершён. Войдите с паролем.",
   "SignInReview.kept": "Ничего не убрано",
   "SignInReview.keptBody": "Убрать способ входа можно в любой момент в профиле.",
+  "SupportView.viewing": "Открыт аккаунт: <person>{person}</person>",
+  "SupportView.user": "пользователь №{id}",
+  "SupportView.by":
+    "Только просмотр, оператор: <operator>{operator}</operator>. Ничего изменить нельзя.",
+  "SupportView.byId": "Только просмотр, оператор №{id}. Ничего изменить нельзя.",
+  "SupportView.leave": "Выйти из просмотра",
+  "SupportView.leaving": "Выходим…",
+  "SupportView.leaveFailed":
+    "Не удалось выйти из просмотра. Проверьте подключение и попробуйте ещё раз.",
   "SignUpCodeScreen.checkFailed": "Не удалось проверить код",
   "SignUpCodeScreen.offline": "Сервер недоступен. Попробуйте ещё раз.",
   "SignUpCodeScreen.title": "Проверьте почту",

@@ -17,15 +17,37 @@ what is running and how it is deployed.
 
 ### Private release probes
 
-In a separate container of the Deno API image, override the command with
-`deno run --allow-all apps/api/staged.ts`. Use a private network with no published port, public
-router or live API alias. Set `API_HOST` to `0.0.0.0` for a peer container (`API_PORT` defaults to
-8000). Supply the API's database settings and read-only access to the image store, or set
-`FILES=false` when files are off. Use read-only database credentials.
+`deno task staged start` starts a candidate of the release in `infra/envs/.env` beside the running
+one and proves it ready. It sends the candidate no traffic, and `deno task deploy` does not run it.
 
-Probe `GET /api/health` for database connectivity and `GET /api/blog/posts/<published-slug>` for
-the expected article. Only health and public blog reads are served. This process has no public
-rate limit, session handling, socket listener, migrations or background jobs.
+```sh
+deno task staged start                  # build the release's images first
+deno task staged start --article <slug> # also require this published article
+deno task staged stop                   # remove the candidate
+```
+
+It needs Docker, `ENV=prod`, `APP_RUNTIME=deno` and the live release running.
+
+- The candidate is a Compose project of its own, `<PROJECT>-candidate`: the API, the website with
+  the `mpa` profile, and the SPA unless `SPA=false`. It is generated from the model Compose
+  resolves for the live project and goes to Compose on stdin, so no secret reaches the disk or a
+  command line.
+- It has no Traefik label, published port or container name of the live release. It joins an
+  internal network of its own; its API also joins the live project's network for the database and
+  the file store.
+- Its API runs `apps/api/staged.ts`: health and public blog reads only, two database connections in
+  sessions that are read-only by default, and no sessions, socket, migrations or background jobs.
+  It connects to Postgres directly, not through PgBouncer.
+- Ready means each container runs the built image on the planned networks, the API's health
+  answers, the newest published article is served by the API and shown by the website, and the SPA's
+  `/config.json` equals what the env file says.
+- A failure or a timeout removes the candidate and nothing else. A ready candidate stays running
+  until `deno task staged stop` or the next `start`.
+
+While it runs, the server holds a second API, website and SPA, with the live ones' memory limits.
+
+`deno task staged:rehearse` runs all of this against real Docker, in a throwaway project with its
+own Traefik, proxy network and storage, and removes what it created. It builds the images first.
 
 ## Services in compose
 
@@ -161,7 +183,10 @@ Two parts ship them, in the bundled and the external mode:
   for unexpected WebSocket request failures (`status="socket_error"`). Successful socket calls
   and expected errors such as edit conflicts do not increment the counter.
   `billing_webhook_failures_total` also counts billing webhook failures by status (400 or 500).
-  `tests/monitoring-alerts.test.ts` holds the patterns to the lines the API's logger writes.
+  The website's answers are counted from its `website status=<code>` line as
+  `website_requests_total`, one series per status class.
+  `tests/monitoring-alerts.test.ts` holds the patterns to the lines the API's logger and the
+  website write.
   If VictoriaLogs falls behind or goes offline, Vector retries delivery and queues up to 500
   log events in memory. While the queue is full, Vector drops new copies destined for VictoriaLogs
   so the counters keep updating. Those lines stay missing from VictoriaLogs after recovery.
@@ -259,10 +284,10 @@ VLOGS_SHIP=false
   joins the network.
 - **Logs.** The host's own shipper (promtail in rostok's stack) already stores every container's
   log, labelled with `project`, the Compose project name. `VLOGS_SHIP=false` stops Vector from
-  sending them a second time; it still reads them and makes the API counters and the backup's
-  gauge for vmagent. Query them in the host's Grafana as `project:<project>`, with the lower-case
-  `PROJECT`, because Compose lower-cases its project name. Any value of
-  `VLOGS_SHIP` but empty, `true` or `false` stops Vector at its start.
+  sending them a second time; it still reads them and makes the API and website counters and the
+  backup's gauge for vmagent. Query them in the host's Grafana as `project:<project>`, with the
+  lower-case `PROJECT`, because Compose lower-cases its project name. Any value of `VLOGS_SHIP`
+  but empty, `true` or `false` stops Vector at its start.
 - **Alerts.** Copy `infra/configs/alerts.yml` once per host into the stack's alert folder (rostok:
   `configs/victoria-metrics/alerts/` on the server), deploy it, and restart `hl-vmalert`. Both disk
   rules need metrics labelled with `project`. Keep `host-monitoring` off and check that the
@@ -291,6 +316,8 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
   `up` sample. It cannot detect a stopped vmagent or lost log deliveries.
 - **ApiErrors** - a project had at least 5 API failures in 5 minutes, counting HTTP 5xx
   responses and unexpected WebSocket request failures together.
+- **WebsiteErrors** - a project's website answered at least 5 requests with HTTP 5xx in 5
+  minutes. Check the website's log.
 - **BillingWebhookFailures** - in 5 minutes, a project's `POST /api/webhooks/billing` returned
   HTTP 500 at least once or HTTP 400 at least twice. Check payment deliveries and the API log.
 - **QueueStalled** - the oldest due job has waited over five minutes. The Postgres exporter
@@ -579,7 +606,8 @@ CI is Woodpecker: `.woodpecker/ci.yml` on every pull request, push to `main`, ve
 nightly cron run on `main`, and the browser steps in `.woodpecker/ci-browser.yml`, at the same
 time, on all of them but a push to `main`. Their steps are listed once, in
 [woodpecker-ci-setup.md](woodpecker-ci-setup.md). A `v*` tag also publishes the images
-(`.woodpecker/release.yml`). A product can deploy every push to `main`
+(`.woodpecker/release.yml`), then GitHub Actions creates the GitHub release
+(`.github/workflows/release.yml`). A product can deploy every push to `main`
 (`.woodpecker/deploy.yml.example`). A weekly cron scans the images for CVEs
 (`.woodpecker/image-scan.yml`). In Seed's own repository, a pull request's `browser` and
 `e2e-smoke` run in GitHub Actions instead (`.github/workflows/browser.yml`).

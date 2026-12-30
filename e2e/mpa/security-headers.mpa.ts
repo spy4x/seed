@@ -94,6 +94,8 @@ test("a visitor walks the website and its forms without a refusal under the cont
   const email = `mpa-csp-${uuidV7().slice(-8)}@example.com`
   await page.goto("/privacy")
   await page.locator("[data-e2e=footer-subscribe-email]").fill(email)
+  // The API mails only for a form opened at least two seconds before its post.
+  await page.waitForTimeout(2_000)
   await page.locator("[data-e2e=footer-subscribe-submit]").click()
   await expect(page.locator("[data-e2e=subscribe-sent]")).toBeVisible()
 

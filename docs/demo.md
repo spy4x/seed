@@ -54,7 +54,7 @@ that browser for good.
 | Sample groups | `fake-data.ts` (`fakeWorkspace`), `seed.ts` (`seedWorkspace`), started by the starter-data job (`libs/server/jobs/starter-data.ts`) | Every new account gets three themed groups, with the population's people as members, tags, notes, invitations and a few attached images and PDFs (`sample-files.ts`, put in the file store by the worker), and opens the one it owns. |
 | Get-started checklist | `apps/spa/src/views/OnboardingView.tsx` | The Notes page's "Get started" checklist starts with "Invite someone to your group" already done, because every sample group already has members. A guest's checklist starts collapsed under "First steps" and has no "Keep your account" step. |
 | Sign-in and sign-up pages | `libs/ui/auth/auth-screen.tsx` (`DemoNotice`), `apps/spa/src/state/demo.ts` | One short sentence above the form: the demo is public and wiped every day, and other visitors can see your email address. The rest is folded under "More about the demo", so the form stays on a phone's first screen: every new account, guest or not, starts with sample data, and the admin panel is public, so other visitors can see your email address and IP address until the next wipe. These texts say "every day", because midnight Pacific time is daytime for many visitors. A guest's banner gives the wipe's time in the visitor's own time zone. The SPA reads `demo` from its `/config.json` (`SPA_DEMO` in `apps/spa/public-env.allow`, which compose sets from `DEMO_MODE`). |
-| Wipe | `apps/worker/demo/wipe.ts` | Empties every table except `KEPT_TABLES` (the migration history, the backup status, the blog's posts, their videos, images and where they were shared, the contact links, the newsletter's subscribers, unsubscribes, issue content and send log, and the queue of file deletions) in one transaction. It restores pending blog and newsletter jobs. It queues every attached file's object, every profile picture and every image but a post's, which the worker's nightly clean-up then deletes from the file store. Ids are not restarted, so nothing cached under an old id describes a new row. |
+| Wipe | `apps/worker/demo/wipe.ts` | Empties every table except `KEPT_TABLES` (the migration history, the backup status, the blog's posts, the slugs of deleted mailed posts, the posts' videos, images and where they were shared, the contact links, the newsletter's subscribers, unsubscribes, issue content and send log, and the queue of file deletions) in one transaction. It restores pending blog and newsletter jobs. It queues every attached file's object, every profile picture and every image but a post's, which the worker's nightly clean-up then deletes from the file store. Ids are not restarted, so nothing cached under an old id describes a new row. |
 | Nightly reset | `apps/worker/demo/reset.ts`, `run.ts`, started in `apps/worker/+main.ts` | Checks every minute. When the date in `America/Los_Angeles` changes, it wipes, seeds the population, gives the welcome post its video and Short (when files are on) and schedules the nightly cleanup again. After a deploy it seeds at once only when the day's `demo_seeds` row is missing, the public administrator (`demo-admin@example.com`) is missing or no longer an administrator, an operator account other than the public and the private administrator exists, or `DEMO_ADMIN_PASSWORD` is set and the private administrator is missing. A visitor cannot make it fail by taking a seeded address between the wipe and the seed: every way to claim an address (a password sign-up, a sign-in code, an address change, Google or GitHub) waits for a code mailed there, or for the provider to vouch for it, and `example.com` takes no mail. It refuses to wipe a database that has accounts and no fake person (`mayWipeForDemo`). A failed reset is tried again a minute later; a worker that restarts in between seeds again at once, because the reset writes a `demo_seeds` row for the day's seed as its last step and the check looks for it. |
 
 **Signing up during a reset.** From the wipe until the worker writes the final `demo_seeds` row,
@@ -189,7 +189,8 @@ updates the demo in the same PR:
   with no foreign key to `users`, so the wipe never takes them along. The wipe restores pending
   global `blog.*` and `subscribers.send-issue` jobs with their schedules, claims and retry counts.
   The worker fills gaps with `queueDueBlogJobs`. The wipe keeps `newsletter_skipped` with the post.
-  Seeded posts default to false, and reloading a file preserves the worker's decision.
+  Seeded posts default to false, and reloading a file preserves the worker's decision. So is
+  `blog_mailed_slugs`, the slugs of deleted mailed posts, or a file would be mailed again.
   The wipe clears the audit log, so the operators'
   audit rows about posts last a day. A
   post's `language` and `translation_of` stay with it; a subscriber keeps their `language`
@@ -333,7 +334,8 @@ They are reviewed in pull requests like code, and a product built on Seed delete
   future schedules it, and the `blog.publish` job publishes it then.
 - **Mailed only when asked.** `newsletter: true` stores the `news` list, and the `blog.publish`
   job emails the post once when it is live. `newsletter: false`, the default, stores no list and
-  sets `newsletter_sent_at`, so the post is never mailed, also when a list is added later.
+  sets `newsletter_sent_at`, so the post is never mailed, also when a list is added later. A
+  mailed post deleted in the admin app and loaded again is not mailed a second time.
 - **Translations** name their original's slug in `translationOf`, and are linked through
   `translation_of`.
 - **Cross-posted only when asked.** `devto: true` copies an original to Dev.to once it is live,

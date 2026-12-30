@@ -932,6 +932,8 @@ GuestScreens.dailyWipe	ae721bf1badf8e3f
 GuestScreens.delete	f9ffbce43309e64e
 GuestScreens.deleteAndSwitch	fc3988c4212f8439
 GuestScreens.deleteHint	4c0300bc16a80a88
+GuestScreens.deleteUnchecked	3d57508656ed98b9
+GuestScreens.deleteUnsent	79e7b0a5e61fdb14
 GuestScreens.demoTask	b7e92970735214e5
 GuestScreens.demoWipe	77743f54105d2179
 GuestScreens.didNotWork	d010a8621f3358d1
@@ -954,6 +956,8 @@ GuestScreens.legend	05f513abd9af0a85
 GuestScreens.linked	18993a546d40eb81
 GuestScreens.loading	ba3bbbe10d8bef66
 GuestScreens.move	b17daac5a768be23
+GuestScreens.moveBlocked	84e58eafe2e1238e
+GuestScreens.moveConflict	bfe47ca9b550f56a
 GuestScreens.moveMany	b85e32f64ee4095b
 GuestScreens.moveOne	6c07ff7a045b1251
 GuestScreens.noAccount	7316cc510f9ce37f
@@ -977,6 +981,9 @@ GuestScreens.privacyOnly	5d7fb2a2215606a0
 GuestScreens.providerFailed	dceff7211df7c15c
 GuestScreens.rateLimited	ab98a5196b019baf
 GuestScreens.saving	23e39291d6135814
+GuestScreens.sendAndSwitch	2555e16575344c7c
+GuestScreens.sendText	b60ac55352f6681b
+GuestScreens.sendTitle	3077008745125919
 GuestScreens.signOutAnyway	bb14a8b64e824f9c
 GuestScreens.signOutText	2948579f7691c860
 GuestScreens.signOutTitle	21e9e0dafa358e58
@@ -1915,6 +1922,13 @@ SignedInDevices.signOutOthers	8a3fd19c2f42ea22
 SignedInDevices.signingOut	08c6bd357b7d7b81
 SignedInDevices.thisDevice	d052579c6a317b1b
 SignedInDevices.title	d223f894cb678848
+SupportView.by	1354e56fab591a4b
+SupportView.byId	3a96c121743bf9f3
+SupportView.leave	212a078a9ee22568
+SupportView.leaveFailed	7c85e0c773b5419a
+SupportView.leaving	a4c0ef6539b250c0
+SupportView.user	0f02542b66b935b1
+SupportView.viewing	176f1b9c2552dba9
 TagEditor.back	95f5713e8694ce05
 TagEditor.create	7af189a2b3f03017
 TagEditor.creating	c79ed9492e3c1719

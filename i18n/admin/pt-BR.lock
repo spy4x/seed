@@ -583,6 +583,7 @@ AdminBlogDialogs.cancel	19766ed6ccb2f4a3
 AdminBlogDialogs.changeUrl	fc1a80e1869c826c
 AdminBlogDialogs.changeUrlTitle	414abf972fef276f
 AdminBlogDialogs.dateTime	a079c3bbe23a4253
+AdminBlogDialogs.deleteFileText	53ea5105644bc218
 AdminBlogDialogs.deletePost	cac927004c6140fc
 AdminBlogDialogs.deleteText	5becd342ac674fcd
 AdminBlogDialogs.deleteTitle	e0943ce0540253ff

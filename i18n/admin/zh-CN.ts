@@ -784,6 +784,8 @@ export default {
   "AdminBlogDialogs.deleteTitle": "删除“{title}”？",
   "AdminBlogDialogs.deletePost": "删除文章",
   "AdminBlogDialogs.deleteText": "文章将被永久删除，此操作无法撤销。",
+  "AdminBlogDialogs.deleteFileText":
+    "这篇文章来自仓库中的一个文件。除非你同时移除该文件，否则重启后它会再次出现。",
   "AdminBlogDialogs.addSlug": "请填写网址别名。",
   "AdminBlogDialogs.slugRule": "只能使用小写字母、数字和连字符。",
   "AdminBlogDialogs.changeUrlTitle": "更改这篇文章的网址？",

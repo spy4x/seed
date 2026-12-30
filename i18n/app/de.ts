@@ -1276,6 +1276,17 @@ export default {
     "Damit werden seine {notes} und {groups} gelöscht, und du wirst bei <email>{email}</email> angemeldet. Das lässt sich nicht rückgängig machen.",
   "GuestScreens.confirmAccount":
     "Damit werden seine {notes} und {groups} gelöscht, und du wirst bei diesem Konto angemeldet. Das lässt sich nicht rückgängig machen.",
+  "GuestScreens.sendTitle": "Erst deine letzten Änderungen senden?",
+  "GuestScreens.sendText":
+    "Einige Änderungen sind nur auf diesem Gerät gespeichert. Wir senden sie an dein Gastkonto, dann wechselst du und nimmst deine Gruppen mit.",
+  "GuestScreens.sendAndSwitch": "Senden und wechseln",
+  "GuestScreens.moveConflict":
+    "Einige deiner Änderungen stehen im Konflikt mit neueren, deshalb wurde nichts verschoben. Wähle in deinen Notizen oder Tags, welche Version bleiben soll, und versuche es dann noch einmal.",
+  "GuestScreens.moveBlocked":
+    "Wir konnten nicht bestätigen, dass deine letzten Änderungen gesendet wurden, deshalb wurde nichts verschoben. Prüfe deine Verbindung und versuche es noch einmal. Wenn das immer wieder passiert, lade die Seite neu.",
+  "GuestScreens.deleteUnsent": "Auch Änderungen, die noch nicht gesendet wurden, gehen verloren.",
+  "GuestScreens.deleteUnchecked":
+    "Wir konnten nicht prüfen, ob es noch nicht gesendete Änderungen gibt. Falls ja, gehen sie verloren.",
   "GuestScreens.signOutTitle": "Vom Gastkonto abmelden?",
   "GuestScreens.signOutAnyway": "Trotzdem abmelden",
   "GuestScreens.signOutText":
@@ -2053,6 +2064,15 @@ export default {
     "Auch dieses Gerät wurde abgemeldet. Melde dich mit deinem Passwort an.",
   "SignInReview.kept": "Nichts wurde entfernt",
   "SignInReview.keptBody": "Du kannst Anmeldemethoden jederzeit in deinem Profil entfernen.",
+  "SupportView.viewing": "Geöffnetes Konto: <person>{person}</person>",
+  "SupportView.user": "Nutzer Nr. {id}",
+  "SupportView.by":
+    "Nur-Lese-Ansicht von <operator>{operator}</operator>. Es kann nichts geändert werden.",
+  "SupportView.byId": "Nur-Lese-Ansicht von Betreiber Nr. {id}. Es kann nichts geändert werden.",
+  "SupportView.leave": "Ansicht verlassen",
+  "SupportView.leaving": "Wird verlassen …",
+  "SupportView.leaveFailed":
+    "Die Ansicht konnte nicht verlassen werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "SignUpCodeScreen.checkFailed": "Der Code konnte nicht geprüft werden",
   "SignUpCodeScreen.offline": "Der Server ist nicht erreichbar. Versuche es noch einmal.",
   "SignUpCodeScreen.title": "Schau in dein Postfach",

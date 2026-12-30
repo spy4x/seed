@@ -1,5 +1,5 @@
 import type { MpaConfig } from "./config.ts"
-import { type Api, createApi } from "./api.ts"
+import { createApi, formTicket } from "./api.ts"
 import { renderErrorPage } from "./error-page.tsx"
 import { DEFAULT_LANGUAGE, pathLanguage, segmentLanguage } from "./languages.ts"
 import { createNewsletterStatus } from "./newsletter.ts"
@@ -156,7 +156,9 @@ export function pageMiddleware(
     ctx.state.spaOrigin = config.apiOrigin
     ctx.state.demoAdminOrigin = config.demoAdminOrigin
     ctx.state.demoOrigin = config.demoOrigin
-    ctx.state.canTry = !!config.demoOrigin || config.guestMode !== false
+    ctx.state.inviteOnly = config.inviteOnly
+    // The API turns guest accounts off while sign-up is by invitation; a demo of its own stays.
+    ctx.state.canTry = !!config.demoOrigin || (config.guestMode !== false && !config.inviteOnly)
     ctx.state.api = createApi({
       apiUrl: config.apiUrl,
       request: ctx.req,
@@ -211,13 +213,6 @@ function remoteAddress(info: ServeInfo): string {
 const READS = [`GET`, `HEAD`]
 
 const NEWSLETTER_PATHS: string[] = Object.values(FORM_ACTIONS)
-
-/** A fresh form ticket from the API, or `undefined` when it gives none: the page then omits signup. */
-async function formTicket(api: Api): Promise<string | undefined> {
-  const answer = await api.call(`GET`, `/api/subscribers/ticket`)
-  const ticket = answer.status === 200 && (answer.body as { ticket?: unknown } | null)?.ticket
-  return typeof ticket === `string` && ticket.trim() ? ticket : undefined
-}
 
 function withPageHeaders(response: Response, pathname: string): Response {
   const headers = new Headers(response.headers)

@@ -282,10 +282,11 @@ export function OfflineStatus(
   }
 
   return (
-    // Under the page header, in the screen's `intro` slot: the page's own gap spaces it.
+    // Under the page header, in the screen's `intro` slot. `-my-4` leaves a section's 16 px of the
+    // page's 32 px gap on each side; here, since the slot's other content keeps the whole gap.
     <section
       ref={strip}
-      class="w-full"
+      class="-my-4 w-full"
       aria-label={t.t(`OfflineStatus.sync`)}
       data-e2e="offline-status"
     >

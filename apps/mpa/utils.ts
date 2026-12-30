@@ -23,13 +23,15 @@ export interface State {
   demoOrigin?: string
   /** Whether a demo or guest account is available. */
   canTry: boolean
+  /** Whether sign-up is by invitation only, as `MpaConfig.inviteOnly`: no link to sign-up. */
+  inviteOnly?: boolean
   /** Whether the API takes newsletter subscriptions; `false` hides every newsletter form. */
   newsletter: boolean
   /** The bot check's public site key, as `MpaConfig.botCheckSiteKey`; `undefined` while off. */
   botCheckSiteKey?: string
   /**
-   * The signed ticket a page view's newsletter forms post (`pageMiddleware`): the API mails only
-   * for a form opened at least a moment before. Missing when the API gave none.
+   * The signed ticket a page view's newsletter forms post (`pageMiddleware`): the API refuses a
+   * post with one under a moment old. Missing when the API gave none.
    */
   formTicket?: string
   /**

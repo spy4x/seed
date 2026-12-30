@@ -11,7 +11,8 @@ You need:
 Seed's repository is also the home of seedsaas.com. A product that goes live with that content
 would carry someone else's offer and prices, and claims about competitors it never checked.
 
-Keep `.github/workflows/seed-sync.yml` and the browser workflow. Add the product's
+Keep `.github/workflows/seed-sync.yml`, the browser workflow and `.github/workflows/release.yml`,
+which [attaches the downloads to a release](releases.md). Add the product's
 [`SEED_SYNC_TOKEN` secret](products.md#take-seeds-changes) for nightly updates.
 
 ## Find what is left
@@ -113,16 +114,19 @@ trial, replaces that sentence: `AuthScreen.price` in every file of `i18n/app/`, 
 never shows with billing off, in the demo, to an invited person or in the iOS and Android apps.
 
 **The try buttons.** Every "try" button of the website opens `/try`, which starts a guest account.
-It works while guests are on ([guests](guests.md)) or `DEMO_ORIGIN` names a demo on its own host
+It works while guests are on ([guests](guests.md)) and sign-up is open, or `DEMO_ORIGIN` names a
+demo on its own host
 ([demo](demo.md#a-demo-on-its-own-host)). The band that closes a page is `CtaBand`
 (`components/cta-band.tsx`):
 
 - With guests or a demo,
-  `<CtaBand ask="account" demoHref={spa.try} signUpHref={spa.signUp} />` shows the demo first and
-  the sign-up second.
+  `<CtaBand ask="account" demoHref={spa.try} signUpHref={spa.signUp} signInHref={spa.signIn} />`
+  shows the demo first and the sign-up second.
 - With `GUEST_MODE=false` and no `DEMO_ORIGIN`, `spaLinks` leaves `spa.try` undefined. The
   website offers sign-up instead and omits secondary demo links. The same band above then shows
   only the sign-up button.
+- With `SIGN_UP=invite`, `spaLinks` leaves `spa.signUp` undefined, so the same band offers
+  sign-in in the sign-up's place.
 
 The band's own lead promises nothing about a demo. Seed's pages pass `CtaBand.seedLead`, which
 promises a guest account with sample data: drop it, or pass your own `lead`.
