@@ -125,6 +125,8 @@ export default {
     "Para enterarte de los cambios en {site}, sigue sus versiones en GitHub. O mira lo que ya hace hoy.",
   "NewsletterOff.releases": "Versiones en GitHub",
   "CtaBand.title": "Míralo funcionar en un minuto",
+  "CtaBand.signInTitle": "¿Ya tienes una cuenta?",
+  "CtaBand.invitation": "Necesitas una invitación para crear una cuenta.",
   "CtaBand.lead": "Échale un vistazo y comprueba si es lo que buscas.",
   "CtaBand.seedLead":
     "La demo es la aplicación que tienes desde el primer día. Ábrela sin registrarte: tu cuenta de invitado empieza con datos de ejemplo.",
