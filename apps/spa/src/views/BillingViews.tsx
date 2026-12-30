@@ -47,8 +47,10 @@ export function billingAddress(groupId: string, period: BillingPeriod, search = 
   const query = new URLSearchParams()
   if (current.get("purchase") === "done") {
     query.set("purchase", "done")
-    const after = current.get("after")
-    if (after !== null) query.set("after", after)
+    for (const key of ["for", "plan", "after"]) {
+      const value = current.get(key)
+      if (value !== null) query.set(key, value)
+    }
   }
   if (period === BillingPeriod.Yearly) query.set("period", "year")
   const path = GROUP_PATHS.billing(groupId)
@@ -129,8 +131,8 @@ export function checkoutLanded(billing: GroupBilling | null): boolean {
  * checkout (`?checkout=done`), the address loses its query at once, so a reload does not say it
  * again, and a toast says "You're on Pro" as soon as the provider's webhook has landed the
  * checkout (`checkoutLanded`). Back from a one-time purchase (`?purchase=done`), the address keeps
- * its query across reloads until a purchase newer than the marker appears. The marker cannot
- * identify a checkout, so the toast only points to the group's history.
+ * its query across reloads until a newer purchase appears. Confirm a named plan only when the
+ * group owns it and the receipt grants it. Other returns point to history.
  */
 export function GroupBillingView(
   { groupId, groupName, memberCount, ownerName }: {
@@ -154,11 +156,14 @@ export function GroupBillingView(
     navigate(billingAddress(groupId, next, search), { replace: true })
   const query = new URLSearchParams(search)
   const purchaseReturn = query.get("purchase") === "done" && billing?.canManage === true
-  const newerPurchase = purchaseReturn && purchaseLanded(billing.purchases, query.get("after"))
   const planPurchase = query.get("for") === "plan"
+  const plan = planPurchase ? query.get("plan") : null
+  const newerPurchase = purchaseReturn &&
+    (plan === null || (billing.owned && billing.planId === plan)) &&
+    purchaseLanded(billing.purchases, query.get("after"), plan)
   useEffect(() => {
     if (!newerPurchase) return
-    if (planPurchase && billing.planId !== FREE_PLAN_ID) {
+    if (plan !== null) {
       toasts.success({
         title: t.t(`PlanOffer.done`),
         body: t.t(`PlanOffer.doneText`, {

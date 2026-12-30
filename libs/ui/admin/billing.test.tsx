@@ -26,6 +26,7 @@ import {
 import { UserRole } from "@domain/identity"
 import { AdminBillingListScreen, type AdminBillingListScreenProps } from "./billing-list.tsx"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
+import { subscriptionDates } from "./subscription-dates.testing.ts"
 import {
   AdminBillingCustomerScreen,
   type AdminBillingCustomerScreenProps,
@@ -223,6 +224,19 @@ function listProps(calls: unknown[][], props: Partial<AdminBillingListScreenProp
 }
 
 describe(`the admin billing list`, () => {
+  for (const { name, billing, status, date, charge } of subscriptionDates) {
+    it(`shows the status date and next charge for ${name}`, async () => {
+      const list = page([customer(billing)])
+      await mount(<AdminBillingListScreen {...listProps([], { list })} />)
+      expect(find(`[data-e2e=admin-billing-row-status]`).textContent).toBe(
+        date ? `${status} ${day(date)}` : status,
+      )
+      expect(find(`[data-e2e=admin-billing-list] tbody td:last-child`).textContent).toBe(
+        charge ? day(charge) : `None`,
+      )
+    })
+  }
+
   it(`leaves announcing the count to the filter bar, not to the table as well`, async () => {
     await mount(<AdminBillingListScreen {...listProps([])} />)
     expect(document.querySelector(`table`) !== null).toBe(true)
