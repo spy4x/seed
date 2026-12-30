@@ -42,6 +42,7 @@ import {
   lockOwnedAndAuthoredGroups,
   stampAuthoredRows,
 } from "./account-deletion.ts"
+import { keepDeletedActorActivity } from "./admin-group-stats.ts"
 import { expireAccountDataExports } from "./data-export.ts"
 
 /** The auth user and the guest key of a new guest, made by {@link createGuestIdentity}. */
@@ -396,6 +397,7 @@ export async function deleteGuest(
   await tx`DELETE FROM groups WHERE owner_user_id = ${userId}`
   await expireAccountDataExports(tx, userId)
   await stampAuthoredRows(tx, userId, tables)
+  await keepDeletedActorActivity(tx, userId)
   await tx`DELETE FROM auth_users WHERE id = ${userId}`
   return true
 }

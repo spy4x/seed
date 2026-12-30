@@ -185,6 +185,8 @@ CREATE TABLE groups (
     created_by_user_id INT4 REFERENCES users(id) ON DELETE SET NULL,
     authorization_revision BIGINT DEFAULT 1 NOT NULL,
     next_change_sequence BIGINT DEFAULT 1 NOT NULL,
+    deleted_actor_active TSTZMULTIRANGE DEFAULT '{}' NOT NULL,
+    deleted_actors_together TSTZMULTIRANGE DEFAULT '{}' NOT NULL,
     created_at TIMESTAMPTZ(3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMPTZ(3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
@@ -207,6 +209,7 @@ CREATE INDEX idx_groups_updated_id_active
     WHERE deleted_at IS NULL;
 CREATE INDEX idx_groups_deleted_at ON groups (deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX idx_groups_created_by ON groups (created_by_user_id);
+CREATE INDEX idx_groups_deleted_actor_active ON groups (id) WHERE deleted_actor_active <> '{}';
 
 CREATE TABLE group_members (
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,

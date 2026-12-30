@@ -10,6 +10,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { groupStats } from "@server/auth/admin-group-stats.ts"
 import { readAdminStats } from "@server/auth/admin-stats.ts"
 import { hardDeleteAccount, HardDeleteOutcome } from "@server/auth/account-deletion.ts"
+import { deleteGuest } from "@server/auth/guests.ts"
 import { createGroup } from "@server/groups/group-lifecycle.ts"
 import { purgeDeletedGroups } from "@server/groups/purge-deleted-groups.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
@@ -430,6 +431,105 @@ async function counts(sql: postgres.Sql, start: Date) {
   return { groups, active }
 }
 
+Deno.test(`a deleted member keeps week one active through owner deletion`, async () => {
+  await withSchema(async (sql) => {
+    const owner = await person(sql)
+    const member = await person(sql)
+    const id = await group(sql, owner, JOINED)
+    await sql`INSERT INTO group_members (group_id, user_id, role)
+      VALUES (${id}, ${member}, ${GroupRole.ADMIN})`
+    await act(sql, id, member, at(JOINED, WEEK))
+    await act(sql, id, member, at(JOINED, 2 * WEEK - 1))
+    const expected = { groups: 1, active: [1, 0, 0, 0] }
+    expect(await counts(sql, JOINED)).toEqual(expected)
+    expect(await deleteAccount(sql, member)).toBe(HardDeleteOutcome.Deleted)
+    expect(await sql`SELECT 1 FROM audit_events WHERE actor_user_id IS NOT NULL`).toHaveLength(0)
+    expect(await counts(sql, JOINED)).toEqual(expected)
+    expect(await deleteAccount(sql, owner)).toBe(HardDeleteOutcome.Deleted)
+    expect(await counts(sql, JOINED)).toEqual(expected)
+  })
+})
+
+Deno.test(`deleted members count once each in both rolling weeks until their acts expire`, async () => {
+  await withSchema(async (sql) => {
+    const id = await group(sql, await person(sql), JOINED)
+    const first = await person(sql)
+    const second = await person(sql)
+    for (const age of [WEEK, 2 * WEEK]) {
+      await act(sql, id, first, ago(age))
+      await act(sql, id, first, ago(age - 1))
+    }
+    expect(await deleteAccount(sql, first)).toBe(HardDeleteOutcome.Deleted)
+    const both = { current: 1, previous: 1 }
+    const alone = await groupStats(sql, NOW)
+    expect(alone.active).toEqual(both)
+    expect(alone.activeTogether).toEqual({ current: 0, previous: 0 })
+    await act(sql, id, second, NOW)
+    expect((await groupStats(sql, NOW)).activeTogether.current).toBe(0)
+    await act(sql, id, second, ago(WEEK))
+    expect((await groupStats(sql, NOW)).activeTogether).toEqual({ current: 1, previous: 0 })
+    await act(sql, id, second, ago(2 * WEEK))
+    expect((await groupStats(sql, NOW)).activeTogether).toEqual(both)
+    expect(await deleteAccount(sql, second)).toBe(HardDeleteOutcome.Deleted)
+    expect((await groupStats(sql, NOW)).activeTogether).toEqual(both)
+    expect((await groupStats(sql, at(NOW, 2))).activeTogether).toEqual({ current: 0, previous: 1 })
+    expect((await groupStats(sql, at(NOW, 2 * WEEK + 1))).active).toEqual({
+      current: 0,
+      previous: 0,
+    })
+  })
+})
+
+Deno.test(`deleted members leave no activity from guests, operators, file reads or system acts`, async () => {
+  await withSchema(async (sql) => {
+    const id = await group(sql, await person(sql), JOINED)
+    const guestGroup = await group(sql, await person(sql, true), JOINED)
+    const actor = await person(sql)
+    for (const when of [at(JOINED, WEEK), ago(DAY)]) {
+      await act(sql, guestGroup, actor, when)
+      await act(sql, id, null, when)
+      await act(sql, id, actor, when, { details: { [OPERATOR_DETAIL]: actor } })
+      for (const kind of ADMIN_FILE_AUDIT_KINDS) await act(sql, id, actor, when, { kind })
+    }
+    expect(await deleteAccount(sql, actor)).toBe(HardDeleteOutcome.Deleted)
+    expect((await groupStats(sql, NOW)).active.current).toBe(0)
+    expect(await counts(sql, JOINED)).toEqual({ groups: 1, active: [0, 0, 0, 0] })
+    const guest = await person(sql, true)
+    await act(sql, id, guest, ago(DAY))
+    expect(await sql.begin((tx) => deleteGuest(tx, guest))).toBe(true)
+    expect((await groupStats(sql, NOW)).active.current).toBe(1)
+  })
+})
+
+Deno.test(`live and deleted members count once in a cohort week`, async () => {
+  await withSchema(async (sql) => {
+    const owner = await person(sql)
+    const id = await group(sql, owner, JOINED)
+    const member = await person(sql)
+    await act(sql, id, owner, at(JOINED, WEEK))
+    await act(sql, id, member, at(JOINED, WEEK))
+    expect(await deleteAccount(sql, member)).toBe(HardDeleteOutcome.Deleted)
+    expect(await counts(sql, JOINED)).toEqual({ groups: 1, active: [1, 0, 0, 0] })
+  })
+})
+
+Deno.test(`concurrently deleted members keep shared activity until purge and cohort counts after`, async () => {
+  await withSchema(async (sql) => {
+    const id = await group(sql, await person(sql), JOINED, { deletedAt: ago(DAY) })
+    const members = [await person(sql), await person(sql)]
+    for (const member of members) {
+      await act(sql, id, member, at(JOINED, WEEK))
+      await act(sql, id, member, ago(2 * DAY))
+    }
+    const outcomes = await Promise.all(members.map((member) => deleteAccount(sql, member)))
+    expect(outcomes).toEqual([HardDeleteOutcome.Deleted, HardDeleteOutcome.Deleted])
+    expect((await groupStats(sql, NOW)).activeTogether.current).toBe(1)
+    expect((await purgeDeletedGroups(sql)).removed).toBe(1)
+    expect((await groupStats(sql, NOW)).active.current).toBe(0)
+    expect(await counts(sql, JOINED)).toEqual({ groups: 1, active: [1, 0, 0, 0] })
+  })
+})
+
 Deno.test(`a purged group stays in its sign-up week, with the weeks it was active in`, async () => {
   await withSchema(async (sql) => {
     const ada = await person(sql)
@@ -465,12 +565,19 @@ Deno.test(`a blocked account deletion counts nothing twice`, async () => {
     const id = await group(sql, ada, at(JOINED, HOUR))
     await subscribe(sql, id, BillingStatus.Active)
 
+    const other = await group(sql, await person(sql), cohortStart(0))
+    await act(sql, other, ada, ago(DAY))
     expect(await deleteAccount(sql, ada)).toBe(HardDeleteOutcome.Blocked)
+    expect((await groupStats(sql, NOW)).activeTogether.current).toBe(0)
     expect((await counts(sql, JOINED)).groups).toBe(1)
 
     await sql`UPDATE subscriptions SET status = ${BillingStatus.Canceled}`
     const [{ id: request }] = await sql<{ id: string }[]>`SELECT id FROM account_deletions`
     expect(await hardDeleteAccount(sql, request)).toBe(HardDeleteOutcome.Deleted)
+    expect(await hardDeleteAccount(sql, request)).toBe(HardDeleteOutcome.NothingDue)
+    const stats = await groupStats(sql, NOW)
+    expect(stats.active.current).toBe(1)
+    expect(stats.activeTogether.current).toBe(0)
     expect((await counts(sql, JOINED)).groups).toBe(1)
   })
 })
