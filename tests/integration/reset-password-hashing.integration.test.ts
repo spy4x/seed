@@ -227,8 +227,9 @@ Deno.test("a reset token that expires while the password is hashed is refused", 
   await withUma(async ({ sql, hook, issue, reset, signsIn }) => {
     const token = await issue()
     hook.beforeHash = async () => {
+      // Later than any time read before the hash, and over long before the hash ends.
       await sql`
-        UPDATE auth_challenges SET expires_at = ${new Date()}
+        UPDATE auth_challenges SET expires_at = ${new Date(Date.now() + 1)}
         WHERE purpose = ${PASSWORD_RESET_PURPOSE}
       `
     }
