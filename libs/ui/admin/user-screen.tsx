@@ -138,9 +138,9 @@ const USER_COMMAND_ALIASES: Readonly<Record<string, readonly string[]>> = {
  * The person page's commands for the admin palette: one per tab, the page's own and then the
  * modules' (`extraTabs`, each named by its catalog key), and the "More actions" menu's View as this
  * person, Block or Unblock, End all sessions, Change role and Send password reset. Each runs what
- * its tab or menu entry runs, so an action only opens its confirmation dialog. The tabs come first, so an empty
- * query preselects a tab and Enter opens no confirmation. The actions follow the menu's own
- * rules: none for the operator themselves or a role at or above theirs, Change role for an
+ * its tab or menu entry runs, so an action only opens its confirmation dialog. The tabs come
+ * first, so an empty query preselects a tab and Enter opens no confirmation. The actions follow the
+ * menu's own rules: none for the operator themselves or a role at or above theirs, Change role for an
  * administrator only, Send password reset only with an address to send it to, and View as this
  * person only while its entry is enabled. None while the person is not shown.
  */
@@ -231,8 +231,8 @@ export interface AdminUserScreenProps {
  * "More actions" menu, then tabs for their account, how they sign in, their sessions, their groups
  * and their activity, plus any tab a module adds. The menu opens a read-only view of the person's
  * app, blocks, unblocks, ends every session, sends a password-reset email, turns off two-factor when
- * it is on and, for an administrator, changes the role; the Sessions tab ends one session or all. Each is confirmed in a dialog. No
- * password is asked: the audit trail records who acted.
+ * it is on and, for an administrator, changes the role; the Sessions tab ends one session or all.
+ * Each is confirmed in a dialog. No password is asked: the audit trail records who acted.
  */
 export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
   const { detail, error, operator, dialog, navigate } = props
