@@ -186,6 +186,11 @@ picker. The page asks the group's billing, which counts notes and members; a lim
 for is noticed there only when the plan's cap is 0. The upload's 402 brings the same notice in every
 other case. The notice leaves by itself once the plan or the count changes.
 
+An owner who opens Billing here and buys a plan gets a link back to this picker with its linked
+options once payment confirms. The return lasts for that visit in the same tab and requires the
+same group to be selected. If the browser blocks session storage, the owner can still pay and
+reopen the picker from the usual menu.
+
 **At the save.** When `commit` throws a `PlanError`, the job rolls the rows back, stores the refusal
 in `imports.refusal` and returns the import to `READY`. Everything the person did stays on the
 server: the file, the mapping, the choices and the kept rows. The import answers
