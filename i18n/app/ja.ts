@@ -204,9 +204,10 @@ export default {
   "GroupEditor.switch": "このグループに切り替える",
   "GroupEditor.transfer": "オーナー権限を譲渡",
   "GroupEditor.export": "JSONでエクスポート",
-  "GroupEditor.exportHint": "再インポートできるのはこれだけです",
+  "GroupEditor.exportHint": "再インポートできるのはこれだけです。添付ファイルは含まれません。",
   "GroupEditor.exportSpreadsheets": "表計算ファイルでエクスポート",
-  "GroupEditor.exportSpreadsheetsHint": "表計算アプリや会計士向けのZIP",
+  "GroupEditor.exportSpreadsheetsHint":
+    "表計算アプリや会計士向けのZIPです。添付ファイルは含まれません。",
   "GroupEditor.exporting": "準備しています…",
   "GroupEditor.offline": "オフラインです",
   "GroupEditor.moveAll": "すべてのデータを移動…",

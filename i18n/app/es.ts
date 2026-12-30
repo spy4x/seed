@@ -233,9 +233,11 @@ export default {
   "GroupEditor.switch": "Cambiar a este grupo",
   "GroupEditor.transfer": "Transferir la propiedad",
   "GroupEditor.export": "Exportar como JSON",
-  "GroupEditor.exportHint": "El único que puedes volver a importar",
+  "GroupEditor.exportHint":
+    "El único que puedes volver a importar. No incluye los archivos adjuntos.",
   "GroupEditor.exportSpreadsheets": "Exportar como hojas de cálculo",
-  "GroupEditor.exportSpreadsheetsHint": "Un ZIP para hojas de cálculo o contabilidad",
+  "GroupEditor.exportSpreadsheetsHint":
+    "Un ZIP para hojas de cálculo o contabilidad. No incluye los archivos adjuntos.",
   "GroupEditor.exporting": "Preparando…",
   "GroupEditor.offline": "Estás sin conexión",
   "GroupEditor.moveAll": "Mover todos los datos…",

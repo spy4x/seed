@@ -217,6 +217,10 @@ export function refuseLoopbackProxy(values: Record<string, string>, envFilePath:
   )
 }
 
+function hasProfile(values: Record<string, string>, name: string): boolean {
+  return values.COMPOSE_PROFILES?.split(`,`).some((profile) => profile.trim() === name) ?? false
+}
+
 /**
  * Stops a deploy whose `MPA_DOMAIN` and `mpa` profile disagree. With the domain set and the profile
  * off, the API and the worker mail links to a website that is not running; with the profile on and
@@ -226,8 +230,7 @@ export function refuseLoopbackProxy(values: Record<string, string>, envFilePath:
  * @throws {Error} Naming the env file and both variables.
  */
 export function refuseMpaMismatch(values: Record<string, string>, envFilePath: string): void {
-  const profiles = (values.COMPOSE_PROFILES ?? ``).split(`,`).map((profile) => profile.trim())
-  const mpaOn = profiles.includes(`mpa`)
+  const mpaOn = hasProfile(values, `mpa`)
   const domainSet = (values.MPA_DOMAIN ?? ``) !== ``
   if (domainSet && !mpaOn) {
     throw new Error(
@@ -276,6 +279,9 @@ export async function planFromEnvFile(
   refuseLoopbackProxy(values, envFilePath)
   refuseExampleSecrets(values, example, envFilePath)
   refuseMpaMismatch(values, envFilePath)
+  if (hasProfile(values, `monitoring`) && !values.ALERT_NTFY_URL?.trim()) {
+    log(`Warning: monitoring sends no alerts. Set ALERT_NTFY_URL in ${envFilePath}.`)
+  }
   return planDeploy(values, envFilePath, commit, allowMissing, allowNoBackup)
 }
 

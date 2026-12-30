@@ -357,6 +357,10 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
 - **VectorDown** - vmagent reports a failed scrape of a project's Vector metrics endpoint.
   Check the Vector container and whether vmagent can reach `vector:9598`. This rule needs an
   `up` sample. It cannot detect a stopped vmagent or lost log deliveries.
+- **ApiDown** - Vector checks the project's internal `/api/health` every 30 seconds. A 200
+  response counts even when degraded. A missing success or one older than two minutes starts
+  a three-minute timer. If it expires while Vector is reachable, check the API and database.
+  [Monitor public HTTPS separately](deploy.md#get-outage-alerts) to catch a host outage.
 - **ApiErrors** - a project had at least 5 API failures in 5 minutes, counting HTTP 5xx
   responses and unexpected WebSocket request failures together.
 - **WebsiteErrors** - a project's website answered at least 5 requests with HTTP 5xx in 5
@@ -568,7 +572,7 @@ has an env file, set them by hand. The profile runs:
 - `errors`, GlitchTip 7 pinned by digest: one process serves the site, takes the events and runs the
   background jobs. It runs its own migrations on start, keeps its queue in Valkey database 1 (the
   app uses 0), and opens at most 4 Postgres connections. Sign-up, new organizations and uptime
-  checks are off: Gatus watches uptime.
+  checks are off. [Check uptime from another server](deploy.md#get-outage-alerts).
 
 `deno task errors:setup` signs nothing in and opens no port: it runs
 `infra/configs/glitchtip-setup.py` inside the `errors` container. That makes the superuser
