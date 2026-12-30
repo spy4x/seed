@@ -48,8 +48,9 @@ and refunds keep their own records. The demo seeds synthetic receipts and wipes 
 The webhook keeps these rules:
 
 - A repeated event id changes nothing, so Stripe's retries are safe.
-- A subscription event stores the subscription as Stripe reads it now, not the event's copy, so a
-  late or lost event leaves no stale state. A failed read gets 500, so Stripe retries.
+- A subscription event reads the current subscription from Stripe. A failed read gets 500, so
+  Stripe retries. After a missed event the plan can stay stale until another event for that
+  subscription arrives or [an operator resends the event](billing-operator.md#rejected-signatures).
 - An older event never rolls the plan back. Events are ordered by Stripe's `created` second, then by
   kind: created, updated, deleted.
 - A new subscription replaces the held one when it pays (trialing or active) and the held one does
