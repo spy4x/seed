@@ -2,6 +2,11 @@ import type postgres from "postgres"
 import { BillingEventType, type SubscriptionEvent, SubscriptionStatus } from "@spy4x/billing"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
 
+/** The verified status at occurredAt when a fresh read replaced the event's subscription. */
+export interface SubscriptionHistory {
+  eventStatus?: SubscriptionStatus
+}
+
 /**
  * Whose subscription an event is about, and the table that keeps it. The names go into the SQL as
  * they are, so they only ever come from this type.
@@ -85,7 +90,7 @@ export async function refusalOf(
 export async function storeSubscription(
   sql: postgres.TransactionSql,
   holder: SubscriptionHolder,
-  event: SubscriptionEvent,
+  event: SubscriptionEvent & SubscriptionHistory,
   { unknownPrice, handedOver }: { unknownPrice: boolean; handedOver: boolean },
 ): Promise<StoredChange | Refusal> {
   const table = sql(holder.table)
@@ -98,13 +103,11 @@ export async function storeSubscription(
   // plan of the one held. Nor does one on a price no plan maps to: the plan the held one still
   // pays for would be lost.
   const paying = PAYING_STATUSES.includes(subscription.status) && !unknownPrice
-  // The grace period counts from the first past-due event of this subscription: a later one
-  // (Stripe's `unpaid` arrives as past due too) keeps the stored start, and any other status
-  // clears it.
-  const pastDue = subscription.status === SubscriptionStatus.PastDue
-  // Only a subscription that has paid gets the grace period: `ever_active` turns true at
-  // its first active event and stays true while the same subscription is held.
-  const active = subscription.status === SubscriptionStatus.Active
+  // Only the event proves what happened at occurredAt. If the read alone shows a failure,
+  // start grace at observation until the failure event supplies an earlier date.
+  const eventStatus = event.eventStatus ?? subscription.status
+  const active = eventStatus === SubscriptionStatus.Active
+  const failure = eventStatus === SubscriptionStatus.PastDue ? event.occurredAt : new Date()
   const before = (
     await sql<HeldRow[]>`
       SELECT provider_subscription_id, plan_id, status, billing_period, cancel_at_period_end,
@@ -169,7 +172,7 @@ export async function storeSubscription(
       ${subscription.cancelAtPeriodEnd},
       ${event.occurredAt},
       ${rank},
-      ${pastDue ? event.occurredAt : null},
+      ${subscription.status === SubscriptionStatus.PastDue ? failure : null},
       ${subscription.trialEnd},
       ${subscription.quantity},
       ${active},
@@ -189,7 +192,7 @@ export async function storeSubscription(
       past_due_since = CASE
         WHEN EXCLUDED.past_due_since IS NULL THEN NULL
         WHEN held.provider_subscription_id = EXCLUDED.provider_subscription_id
-          THEN COALESCE(held.past_due_since, EXCLUDED.past_due_since)
+          THEN LEAST(held.past_due_since, EXCLUDED.past_due_since)
         ELSE EXCLUDED.past_due_since
       END,
       trial_end = EXCLUDED.trial_end,
