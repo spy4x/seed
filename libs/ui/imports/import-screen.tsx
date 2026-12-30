@@ -181,7 +181,9 @@ export function ImportNewScreen(props: ImportNewScreenProps): JSX.Element {
                     class="flex min-h-11 flex-col gap-1 px-4 py-3 hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                     data-e2e="import-recent-item"
                   >
-                    <bdi class="min-w-0 truncate font-medium text-foreground">{item.fileName}</bdi>
+                    <span class="min-w-0 truncate font-medium text-foreground">
+                      <bdi>{item.fileName}</bdi>
+                    </span>
                     <span class="flex shrink-0 gap-2 text-sm text-muted">
                       <span>{statusWord(t, item)}</span>
                       <span aria-hidden="true">·</span>

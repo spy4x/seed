@@ -161,7 +161,7 @@ migrations. **This loses every write made since that copy**, so prefer a forward
    snapshots on the server, in the app's directory:
 
    ```sh
-   deno task compose run --rm backup restore
+   deno task compose run --build --rm backup restore
    ```
 
    Choose the last one from before the migrations ran. The newest can be wrong: the backup service

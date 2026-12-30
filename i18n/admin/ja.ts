@@ -176,6 +176,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "フィードバックを対応済みに",
   "AdminAuditEvent.feedbackMarkedNew": "フィードバックを新規に戻した",
   "AdminAuditEvent.feedbackReplied": "フィードバックに返信した",
+  "AdminAuditEvent.testimonialApproved": "体験談を承認した",
+  "AdminAuditEvent.testimonialWithdrawn": "体験談の承認を取り消した",
   "AdminAuditEvent.signedUp": "新規登録",
   "AdminAuditEvent.signedIn": "ログイン",
   "AdminAuditEvent.signedOut": "ログアウト",
