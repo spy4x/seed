@@ -281,7 +281,7 @@ describe("AuthScreen in the browser", () => {
       ] as const
     ) {
       await mount(<AuthScreen {...authDefaults} demo guest {...props} />)
-      expect(root!.querySelector("[data-e2e=try-from-sign-in]")).toBeNull()
+      expect(root!.querySelectorAll("[data-e2e=try-from-sign-in]").length).toBe(0)
     }
   })
 
