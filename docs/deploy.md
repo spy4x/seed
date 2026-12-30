@@ -133,8 +133,9 @@ Let's Encrypt checks each host over port 80, so the records must resolve before 
 ## The env file
 
 **Existing installation:** Reuse the product's key and local `infra/envs/.env.prod`, including
-all its secrets. If the file is missing, restore the original key and run `deno task env:decrypt`
-with the product's encrypted files. Skip the new product steps below.
+all its secrets. If the file is missing, restore the original key in a fresh checkout of the
+product and run `deno task env:decrypt` there. It overwrites every matching plaintext env file.
+Skip the new product steps below.
 
 **New product only:**
 
