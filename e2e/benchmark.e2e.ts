@@ -81,7 +81,12 @@ test("retries a failed benchmark load, runs every measure on a small group with 
     )
     await page.locator("[data-e2e=benchmark-group]").selectOption(groupId)
     // `r` presses Run while the single keys are on, as the button's key hint says.
-    await expect(page.locator("[data-e2e=benchmark-run] [data-hotkey-hint]")).toHaveText("R")
+    const run = page.locator("[data-e2e=benchmark-run]")
+    const hint = page.locator("[data-e2e=benchmark-run] + [role=tooltip] [data-hotkey-hint]")
+    await expect(run).toHaveAttribute("aria-keyshortcuts", "R")
+    await run.hover()
+    await expect(hint).toBeVisible()
+    expect(await hint.textContent()).toBe("R")
     await pressOnPage(page, "r")
     await expect(page.locator("[data-e2e=benchmark-stop]")).toBeFocused()
 
@@ -108,12 +113,18 @@ test("retries a failed benchmark load, runs every measure on a small group with 
     await list.getByRole("switch", { name: "Single-key shortcuts" }).click()
     await page.keyboard.press("Escape")
     await expect(list).toBeHidden()
-    await expect(page.locator("[data-e2e=benchmark-run-again] [data-hotkey-hint]")).toHaveCount(0)
+    const again = page.locator("[data-e2e=benchmark-run-again]")
+    await again.hover()
+    const againHint = page.locator(
+      "[data-e2e=benchmark-run-again] + [role=tooltip] [data-hotkey-hint]",
+    )
+    expect(await againHint.count()).toBe(0)
+    expect(await again.getAttribute("aria-keyshortcuts")).toBeNull()
     await pressOnPage(page, "r")
     // A run would draw Stop in the same task as the key press; give it a frame to show.
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
     await expect(page.locator("[data-e2e=benchmark-stop]")).toHaveCount(0)
-    await expect(page.locator("[data-e2e=benchmark-run-again]")).toBeVisible()
+    await expect(again).toBeVisible()
   } finally {
     await cleanup(request, email)
   }
