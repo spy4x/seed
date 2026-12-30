@@ -127,6 +127,7 @@ export function ImportNewScreen(props: ImportNewScreenProps): JSX.Element {
       <Stack class="max-w-xl">
         {props.forbidden ? <Viewer {...props} words={words} /> : (
           <ImportPlanSwitch
+            picker={new URLSearchParams({ ...options?.initial, kind: kind.limits.id }).toString()}
             groupId={props.groupId ?? ``}
             groupName={props.groupName}
             plan={offline ? null : props.plan ?? null}

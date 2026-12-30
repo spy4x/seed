@@ -46,7 +46,8 @@ function useSameRefusal(refusal: PlanRefusal | null): PlanRefusal | null {
  * form's first control.
  */
 export function ImportPlanSwitch(
-  { groupId, groupName, plan, navigate, children }: {
+  { groupId, groupName, picker, plan, navigate, children }: {
+    picker: string
     groupId: string
     groupName: string
     plan: { refusal: PlanRefusal; refused: boolean } | null
@@ -71,7 +72,7 @@ export function ImportPlanSwitch(
         groupName={groupName}
         refusal={refusal}
         advance={!takesFocus.current}
-        file={{}}
+        file={{ picker }}
         navigate={navigate}
       />
     </div>
