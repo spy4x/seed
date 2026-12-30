@@ -83,6 +83,23 @@ test.describe("restoring deleted notes", () => {
       await expect(titles).toHaveText(["Trip"])
       // Offline, with nothing waiting: the taken-back delete left no queued write.
       await expect(page.locator(WAITING)).toHaveText("Offline")
+      // The offline line sits a section's 16 px from the header above and the content below.
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 844 })
+        const gaps = await page.locator("[data-e2e=offline-status]").evaluate((strip) => {
+          const box = strip.getBoundingClientRect()
+          let next = strip.nextElementSibling!
+          while (next.getBoundingClientRect().height === 0) next = next.nextElementSibling!
+          return {
+            above: box.top - strip.previousElementSibling!.getBoundingClientRect().bottom,
+            below: next.getBoundingClientRect().top - box.bottom,
+          }
+        })
+        expect.soft(Math.abs(gaps.above - 16), `${width}px above: ${gaps.above}`)
+          .toBeLessThanOrEqual(1)
+        expect.soft(Math.abs(gaps.below - 16), `${width}px below: ${gaps.below}`)
+          .toBeLessThanOrEqual(1)
+      }
       await context.setOffline(false)
       // The taken-back delete never reached the server.
       const server = await page.request.get(`${apiBase}/api/groups/${groupId}/notes`)

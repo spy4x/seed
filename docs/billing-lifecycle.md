@@ -35,6 +35,10 @@ actual amount in minor units, currency and decimals. A free or trial invoice can
 zero amount. Failed attempts create no receipt. The event guard and receipt commit together.
 Several event ids can describe one invoice, so count receipts by invoice id.
 
+The operator's paying groups, revenue and "Never paid" list, and the dashboard's paying numbers,
+read these receipts ([billing-operator.md](billing-operator.md)). A subscription with no receipt
+from its first day has an unknown history and counts as paid if it was ever active.
+
 Customer and subscription references stay inside billing and can be absent. A receipt alone
 never links a customer to a person or group, grants access or changes a plan. One-time purchases
 and refunds keep their own records. The demo seeds synthetic receipts and wipes them nightly.

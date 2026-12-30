@@ -83,6 +83,8 @@ deno task screens /groups/:group --state member        # a group the account is 
 - `gift`: the account owns a new group that an operator gave the paid plan; `:group` is its id.
 - `purchases`: the account owns a new group on the paid plan, with a long name and several one-time
   purchases; `:group` is its id.
+- `unpaid`: the account owns a new group whose first charge failed, so it is past due and has never
+  paid; `:group` is its id.
 - `member`: the account is an editor, not the owner, of another new account's group; `:group` is
   its id.
 - `marks`: the account also owns three groups: one with a colour and an emoji, one with a colour

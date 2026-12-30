@@ -14,10 +14,20 @@ the guide's path in the product repository, `docs/billing.md`. To link to a host
 
 The list shows:
 
-- Figures: monthly revenue at list price per currency, paying and past-due groups, trials, trials
-  ending within 7 days, and subscriptions set to end.
-- A status filter: paying (the default), all, trial, past due, ending, cancelled.
+- Figures: monthly revenue at list price per currency, paying groups and the past-due ones among
+  them, trials, trials ending within 7 days, and subscriptions set to end.
+- A status filter: paying (the default), all, trial, past due, ending, cancelled. Past due also
+  holds a group whose first charge failed, which is not a paying group.
 - A search, and 25 groups per page.
+
+**Paying** means active or past due, and paid at least once. A trial whose first charge failed and
+a subscription that is free through a full discount show "No payment yet" and add nothing to
+revenue. A subscription from before
+[receipts were kept](billing-lifecycle.md#invoice-history) counts as paid once Stripe reported it
+active.
+
+**Never paid** lists the groups, outside the trash, with no payment at all: no paid subscription,
+now or earlier, and no one-time purchase above zero. A refund does not put a group back on it.
 
 A group's page shows its plan, seats, dates and last payment, and offers five actions:
 
