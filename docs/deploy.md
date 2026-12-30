@@ -33,11 +33,16 @@ Point the app's DNS at that server.
 4. Run `docker compose up -d`. The `migrate` service creates the Web Push keys once and applies
    pending database migrations. The API and worker start only after it exits successfully. If it
    fails, check `docker compose logs migrate`. Visit your app over HTTPS and sign up.
+5. Once you have your first account, set [`SIGN_UP=invite`](#who-may-sign-up) in `.env` to
+   require invitations and disable guest accounts. To keep sign-up open but disable guests,
+   set `GUEST_MODE=false` instead. Run `docker compose up -d` again to apply the change.
 
 Keep `PROJECT` stable and back up `.env` and the `postgres` and `vapid` named volumes. Changing
 `TAG` and running `docker compose up -d` again reuses those volumes. Take the new release's
-`compose.images.yml` with its `TAG`, because a release can add a route or a setting. File storage
-is off in this stack. The remaining instructions cover a deployment from source.
+`compose.images.yml` with its `TAG`, because a release can add a route or a setting.
+
+This stack leaves out billing, file storage, Google and GitHub sign-in, Turnstile, analytics
+and the monitoring and backup services. The remaining instructions cover a deployment from source.
 
 ## The server
 
