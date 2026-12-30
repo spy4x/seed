@@ -2,6 +2,7 @@ import type postgres from "postgres"
 import {
   type BillingEvent,
   BillingEventType,
+  type DisputeEvent,
   type PurchaseEvent,
   type SubscriptionEvent,
   SubscriptionStatus,
@@ -72,6 +73,18 @@ export class PostgresBillingRepository implements BillingRepository {
     private readonly plans: readonly Plan[] = PLANS,
     private readonly products: readonly Product[] = PRODUCTS,
   ) {}
+
+  /** One immutable row per phase, even when Stripe delivers it under a second event id. */
+  async applyDispute(event: DisputeEvent): Promise<void> {
+    await this.sql`
+      INSERT INTO billing_dispute_events (
+        event_id, dispute_id, phase, occurred_at, charge_id, payment_intent_id, status, evidence_due_by
+      ) VALUES (
+        ${event.id}, ${event.disputeId}, ${event.phase}, ${event.occurredAt}, ${event.chargeId},
+        ${event.paymentIntentId}, ${event.status}, ${event.evidenceDueBy}
+      ) ON CONFLICT DO NOTHING
+    `
+  }
 
   purchasedProductsOf(groupId: string): Promise<string[]> {
     return purchasedProductsOf(this.sql, groupId)

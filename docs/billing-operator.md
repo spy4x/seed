@@ -86,6 +86,17 @@ Both ask for a reason of up to 200 characters and write it to the audit log. An 
 or belongs to either of the two groups is refused. When the referral changed since the page opened,
 nothing is done and the panel says to reload the page.
 
+## Chargebacks
+
+Watch Stripe for disputes and submit evidence there before the deadline. Seed does not send
+alerts or change plan access when a dispute opens or closes.
+
+Enable `charge.dispute.created` and `charge.dispute.closed` on the
+[billing webhook](billing.md). Seed keeps one row per dispute and phase in
+`billing_dispute_events`. The `billing_disputes` view shows the final outcome even if the
+opening arrives last. It includes the charge id, the payment intent id when available and the
+response deadline when Stripe gives one for an open dispute.
+
 ## Give a paid plan free
 
 A gift gives a group a paid plan with no subscription and no charge: for a partner, a school or a
