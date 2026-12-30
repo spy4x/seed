@@ -808,6 +808,40 @@ describe(`one customer in the admin app`, () => {
     }
   })
 
+  it(`confirms only the remaining refund and keeps the original payment in history`, async () => {
+    const calls: unknown[][] = []
+    const partial = { ...payment, id: `pi_partial`, amount: 900, amountRefunded: 325 }
+    const props = customerProps(calls, {
+      operator: supervisor,
+      dialog: `refund`,
+      payment: { payment: partial, error: null },
+    })
+    await mount(<AdminBillingCustomerScreen {...props} />)
+    expect(item(`refund`).disabled).toBe(false)
+    expect(find(`[data-e2e=admin-billing-payment]`).textContent).toContain(`€9.00`)
+    const dialog = find(`[data-e2e=admin-billing-dialog]`)
+    expect(dialog.textContent).toContain(`Refund €5.75 to Acme Studio?`)
+    expect(dialog.textContent).toContain(`Stripe returns the €5.75`)
+    expect(find(`[data-e2e=admin-billing-action-submit]`).textContent).toBe(`Refund €5.75`)
+    find<HTMLInputElement>(`[data-e2e=admin-billing-note]`).value = ` ticket 4411 `
+    await submit(`[data-e2e=admin-billing-action-submit]`)
+    expect(calls).toEqual([[`action`, {
+      kind: `refund`,
+      paymentId: `pi_partial`,
+      note: `ticket 4411`,
+    }]])
+  })
+
+  it(`hides the refund action after a full refund`, async () => {
+    const refunded = { ...payment, amountRefunded: payment.amount, refunded: true }
+    const props = customerProps([], {
+      operator: supervisor,
+      payment: { payment: refunded, error: null },
+    })
+    await mount(<AdminBillingCustomerScreen {...props} />)
+    expect(has(`[data-e2e=admin-billing-open-refund]`)).toBe(false)
+  })
+
   it(`names the amount in the refund's title and button, and sends the payment it showed`, async () => {
     const calls: unknown[][] = []
     await mount(

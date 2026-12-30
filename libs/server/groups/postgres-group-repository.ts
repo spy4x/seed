@@ -306,6 +306,13 @@ export class PostgresGroupRepository implements GroupRepository {
     return rows.map((row) => row.id)
   }
 
+  async listImportedIds(userId: number): Promise<string[]> {
+    const rows = await this.sql<{ id: string }[]>`
+      SELECT id FROM groups WHERE created_by_user_id = ${userId} AND imported_at IS NOT NULL
+    `
+    return rows.map((row) => row.id)
+  }
+
   async getRestorableForMember(groupId: string, userId: number): Promise<GroupAccess | null> {
     const row = (
       await this.sql<GroupAccessRow[]>`

@@ -58,6 +58,11 @@ export const envSchema = type({
     URL.canParse(url) || ctx.mustBe("an http(s) address")
   ),
   /**
+   * Imports of any size (docs/billing-plans.md): `true` or `false`; unset or empty, on only with
+   * billing and the demo off. Anything else stops the API at start.
+   */
+  "LARGE_IMPORTS?": "'' | 'true' | 'false'",
+  /**
    * Who may make an account (docs/deploy.md, "Who may sign up"): `open`, anyone, or `invite`, only
    * people a member invited. Unset or empty: `open`. Anything else stops the API at start.
    */

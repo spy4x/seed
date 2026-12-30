@@ -260,6 +260,20 @@ describe(`HostingCost`, () => {
     )
   })
 
+  it(`isolates each Arabic server label left to right (#3497)`, () => {
+    const html = renderToString(
+      <HostingCost
+        server={`cx23`}
+        developers={1}
+        figure={{ id: `hosting-cost`, language: `ar`, messages: figureCatalog(`ar`) }}
+      />,
+    )
+
+    expect(html).toContain(`\u2066\u2068CX23\u2069: \u20682\u2069 vCPU، \u20684\u2069 GB\u2069`)
+    expect(html).toContain(`\u2066\u2068CPX32\u2069: \u20684\u2069 vCPU، \u20688\u2069 GB\u2069`)
+    expect(html).toContain(`\u2066\u2068CPX42\u2069: \u20688\u2069 vCPU، \u206816\u2069 GB\u2069`)
+  })
+
   it(`names the cheaper side and its saving, never a negative amount`, () => {
     expect(savings(`cx23`, 1)).toEqual({ cheaper: `seed`, monthly: 2764 })
     expect(savings(`cpx42`, 1)).toEqual({ cheaper: `managed`, monthly: 3636 })

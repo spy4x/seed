@@ -550,6 +550,8 @@ export default {
   "AdminBillingCustomer.noteHint":
     "Pourquoi vous l’avez fait. Les autres opérateurs la voient dans le journal d’audit.",
   "AdminBillingCustomer.resultUnknown": "Résultat inconnu",
+  "AdminBillingCustomer.retryStripe":
+    "Vérifiez le résultat dans Stripe. Fermez puis rouvrez cette boîte de dialogue pour réessayer uniquement si vous avez confirmé que l’action n’a pas abouti.",
   "AdminBlog.listError": "Impossible de charger les articles. Réessayez dans un instant.",
   "AdminBlog.subtitle": "Les articles du site public, du brouillon à la publication.",
   "AdminBlog.draft": "Brouillon",
@@ -2455,6 +2457,8 @@ export default {
   "AdminImports.ready": "Prêt",
   "AdminImports.refused": "Pas encore importé",
   "AdminImports.refusedLimit": "Limite du forfait : <reason>{reason}</reason>",
+  "AdminImports.attachments": "Pièces jointes",
+  "AdminImports.storage": "Stockage",
   "AdminImports.failed": "Échec",
   "AdminImports.needsInput": "Réponse attendue",
   "AdminImports.inputReason": "En attente : <reason>{reason}</reason>",

@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 /**
  * Sign-up through an invitation link, on both sign-up modes (docs/deploy.md, "Who may sign up").
  *
@@ -170,11 +171,7 @@ async function groupWithLink(
   })
   expect(signedUp.ok(), await signedUp.text()).toBe(true)
   const groupId = uuidV7()
-  const created = await request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id: groupId, name: "Invited team" },
-  })
-  expect(created.status(), await created.text()).toBe(201)
+  await seedGroup(request, headers, { id: groupId, name: "Invited team" })
   const invite = () =>
     request.post(`${apiBase}/api/groups/${groupId}/invitations`, {
       headers,

@@ -400,7 +400,11 @@ export function createBillingState(
           pending: false,
           error: {
             unknown,
-            message: result.status === 0 ? adminText().t(NO_ANSWER) : result.error.message,
+            message: result.status === 0
+              ? adminText().t(NO_ANSWER)
+              : result.error.reason === `result_unknown` && action.kind !== `time`
+              ? adminText().t(`AdminBillingCustomer.retryStripe`)
+              : result.error.message,
           },
         }
         return

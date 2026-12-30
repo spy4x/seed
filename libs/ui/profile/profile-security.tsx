@@ -116,7 +116,13 @@ export function SecuritySection(props: SecuritySectionProps): JSX.Element {
   const hidden = (text: string) => <span class="sr-only">{text}</span>
   const cancel = t.t(`EmailScreen.cancel`)
   const close = t.t(`EmailScreen.close`)
-  const proof = twoFactorProof(providerOnly !== null)
+  const [confirmingDisable, setConfirmingDisable] = useState<"typed" | "passkey" | null>(null)
+  const canUsePasskey = providerOnly !== null &&
+    methods?.methods?.some((method) => method.kind === "passkey")
+  const proof = twoFactorProof(
+    providerOnly !== null,
+    canUsePasskey && confirmingDisable === "passkey",
+  )
   const fieldRefs = {
     currentPassword: useRef<HTMLInputElement>(null),
     newPassword: useRef<HTMLInputElement>(null),
@@ -133,7 +139,6 @@ export function SecuritySection(props: SecuritySectionProps): JSX.Element {
   const [changingPassword, setChangingPassword] = useState(false)
   const addEmailButton = useRef<HTMLButtonElement>(null)
   const [confirmingEnable, setConfirmingEnable] = useState(false)
-  const [confirmingDisable, setConfirmingDisable] = useState(false)
   const cancelPassword = () => {
     setChangingPassword(false)
     props.onCancelPassword?.()
@@ -143,7 +148,7 @@ export function SecuritySection(props: SecuritySectionProps): JSX.Element {
     props.onCancelStartTotp?.()
   }
   const cancelDisable = () => {
-    setConfirmingDisable(false)
+    setConfirmingDisable(null)
     props.onCancelDisableTotp?.()
   }
 
@@ -157,7 +162,7 @@ export function SecuritySection(props: SecuritySectionProps): JSX.Element {
     Boolean(errors.totp || errors.fields.twoFactorProof || errors.fields.totpPassword),
     () => {
       setConfirmingEnable(false)
-      setConfirmingDisable(false)
+      setConfirmingDisable(null)
     },
   )
 
@@ -277,7 +282,7 @@ export function SecuritySection(props: SecuritySectionProps): JSX.Element {
                   id={TOTP_DISABLE_BUTTON_ID}
                   data-e2e="totp-disable"
                   disabled={pending.totp}
-                  onClick={() => setConfirmingDisable(true)}
+                  onClick={() => setConfirmingDisable("typed")}
                 >
                   <Rich parts={t.parts(`ProfileSecurity.turnOffHidden`)} tags={{ hidden }} />
                 </Button>
@@ -636,7 +641,7 @@ export function SecuritySection(props: SecuritySectionProps): JSX.Element {
       )}
 
       <Modal
-        open={confirmingDisable && step === TwoFactorStep.Disable}
+        open={confirmingDisable !== null && step === TwoFactorStep.Disable}
         onClose={cancelDisable}
         title={t.t(`ProfileSecurity.turnOffTitle`)}
         cancelLabel={close}
@@ -647,47 +652,69 @@ export function SecuritySection(props: SecuritySectionProps): JSX.Element {
           <Stack>
             <p class="text-sm text-muted">
               {t.t(
-                proof === TwoFactorProof.Code
+                proof === TwoFactorProof.Passkey
+                  ? `ProfileSecurity.turnOffWarning`
+                  : proof === TwoFactorProof.Code
                   ? `ProfileSecurity.turnOffCode`
                   : `ProfileSecurity.turnOffPassword`,
               )}
             </p>
-            <Field
-              id="totp-disable-proof"
-              label={t.t(
-                proof === TwoFactorProof.Code
-                  ? `ProfileSecurity.codeFromApp`
-                  : `SignInMethods.password`,
+            {canUsePasskey && (
+              <div class="flex min-h-11 items-center">
+                <Checkbox
+                  name="usePasskey"
+                  value="true"
+                  data-e2e="totp-disable-passkey"
+                  checked={proof === TwoFactorProof.Passkey}
+                  onChange={(event) => {
+                    setConfirmingDisable(event.currentTarget.checked ? "passkey" : "typed")
+                    props.onCancelDisableTotp?.()
+                  }}
+                >
+                  {t.t(`ProfileSecurity.usePasskey`)}
+                </Checkbox>
+              </div>
+            )}
+            {proof === TwoFactorProof.Passkey
+              ? <p class="text-sm text-muted">{t.t(`ProfileSecurity.passkeyRetry`)}</p>
+              : (
+                <Field
+                  id="totp-disable-proof"
+                  label={t.t(
+                    proof === TwoFactorProof.Code
+                      ? `ProfileSecurity.codeFromApp`
+                      : `SignInMethods.password`,
+                  )}
+                  error={errors.fields.twoFactorProof}
+                  required
+                >
+                  {proof === TwoFactorProof.Code
+                    ? (
+                      <Input
+                        ref={fieldRefs.twoFactorProof}
+                        data-e2e="totp-disable-proof"
+                        name="otp"
+                        inputMode="numeric"
+                        autocomplete="one-time-code"
+                        value={values.twoFactorProof}
+                        onInput={(e) => onValueChange("twoFactorProof", e.currentTarget.value)}
+                        required
+                      />
+                    )
+                    : (
+                      <Input
+                        ref={fieldRefs.twoFactorProof}
+                        data-e2e="totp-disable-proof"
+                        name="password"
+                        type="password"
+                        autocomplete="current-password"
+                        value={values.twoFactorProof}
+                        onInput={(e) => onValueChange("twoFactorProof", e.currentTarget.value)}
+                        required
+                      />
+                    )}
+                </Field>
               )}
-              error={errors.fields.twoFactorProof}
-              required
-            >
-              {proof === TwoFactorProof.Code
-                ? (
-                  <Input
-                    ref={fieldRefs.twoFactorProof}
-                    data-e2e="totp-disable-proof"
-                    name="otp"
-                    inputMode="numeric"
-                    autocomplete="one-time-code"
-                    value={values.twoFactorProof}
-                    onInput={(e) => onValueChange("twoFactorProof", e.currentTarget.value)}
-                    required
-                  />
-                )
-                : (
-                  <Input
-                    ref={fieldRefs.twoFactorProof}
-                    data-e2e="totp-disable-proof"
-                    name="password"
-                    type="password"
-                    autocomplete="current-password"
-                    value={values.twoFactorProof}
-                    onInput={(e) => onValueChange("twoFactorProof", e.currentTarget.value)}
-                    required
-                  />
-                )}
-            </Field>
             <ErrorState message={errors.totp} />
             <DialogActions>
               <Button type="button" variant="ghost" onClick={cancelDisable}>

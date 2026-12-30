@@ -112,7 +112,11 @@ test.describe(`the website in every language, without JavaScript`, () => {
       await page.goto(path)
 
       expect(await page.evaluate(() => document.documentElement.scrollWidth), language).toBe(320)
-      await expect(page.locator(`[data-e2e=site-languages]`)).toBeVisible()
+      const picker = page.locator(`[data-e2e=site-languages]`)
+      await expect(picker).toBeVisible()
+      const offered = await picker.locator(`a[hreflang]`)
+        .evaluateAll((links) => links.map((link) => link.getAttribute(`hreflang`)!))
+      expect(offered.sort(), language).toEqual(PAGES.map((page) => page.language).sort())
     })
   }
 

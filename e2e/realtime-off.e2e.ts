@@ -1,3 +1,4 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
 import {
   type APIRequestContext,
   type Browser,
@@ -156,11 +157,7 @@ test.describe("the app with the WebSocket module switched off", () => {
       }
       await signInBrowser(first.page, owner)
       const groupId = uuidV7()
-      const created = await first.page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Polling team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(first.page.request, headers, { id: groupId, name: "Polling team" })
       await payForGroup(first.page.request, apiBase, groupId)
       const added = await request.post(`${apiBase}/api/test/add-member`, {
         data: { login: member, groupId, role: EDITOR },
@@ -199,10 +196,11 @@ test.describe("the app with the WebSocket module switched off", () => {
         `${apiBase}/api/groups/${groupId}/members`,
       )).json()
       const { userId } = members.find((m: { email?: string }) => m.email === member)
-      const changed = await first.page.request.patch(
-        `${apiBase}/api/groups/${groupId}/members/${userId}`,
-        { headers, data: { role: VIEWER } },
-      )
+      const changed = await callCommand(first.page.request, headers, `group.setRole`, {
+        groupId,
+        userId,
+        role: VIEWER,
+      })
       expect(changed.status(), await changed.text()).toBe(200)
 
       await Promise.all([

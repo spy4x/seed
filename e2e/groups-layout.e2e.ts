@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
@@ -114,11 +115,10 @@ test.describe("group screens in the shared column", () => {
       await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
 
       const groupId = uuidV7()
-      const created = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "A team with a long name that has to wrap on a phone" },
+      await seedGroup(page.request, headers, {
+        id: groupId,
+        name: "A team with a long name that has to wrap on a phone",
       })
-      expect(created.status(), await created.text()).toBe(201)
       await payForGroup(page.request, apiBase, groupId)
       const added = await request.post(`${apiBase}/api/test/add-member`, {
         data: { login: admin, groupId, role: ADMIN },
@@ -200,8 +200,7 @@ test.describe("group screens in the shared column", () => {
           { id: unstyled, name: "Unstyled" },
         ]
       ) {
-        const created = await page.request.post(`${apiBase}/api/groups`, { headers, data })
-        expect(created.status(), await created.text()).toBe(201)
+        await seedGroup(page.request, headers, data)
       }
 
       await page.setViewportSize({ width: 390, height: 844 })

@@ -1,0 +1,7 @@
+[Unit]
+Description=Release the latest tested Seed commit and deploy the demo
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/lib/seed-ship.sh
+TimeoutStartSec=2h
