@@ -11,7 +11,7 @@ export interface ViewTab {
 /** Opens an empty tab that says the view is on its way, or answers `null` when blocked. */
 export function openViewTab(): ViewTab | null {
   const name = `view-as-${uuidV7()}`
-  const tab = window.open(``, name)
+  const tab = globalThis.open(``, name)
   if (!tab) return null
   const { documentElement: page, body } = tab.document
   page.lang = document.documentElement.lang

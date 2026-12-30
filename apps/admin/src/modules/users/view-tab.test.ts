@@ -4,7 +4,7 @@ import { Window } from "happy-dom"
 import { openViewTab } from "./view-tab.ts"
 
 const LINK = `https://app.example.com/api/auth/view-as?code=secret`
-const own = { window: globalThis.window, document: globalThis.document }
+const own = { open: globalThis.open, document: globalThis.document }
 let page: Window
 let tab: { document: unknown; closed: boolean; opener: unknown; close(): void }
 let opened: unknown[][]
@@ -22,7 +22,7 @@ beforeEach(() => {
     opened.push(asked)
     return blocked ? null : tab
   }
-  Object.assign(globalThis, { window: { open }, document: page.document })
+  Object.assign(globalThis, { open, document: page.document })
 })
 
 afterEach(async () => {
