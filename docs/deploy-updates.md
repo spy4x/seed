@@ -44,8 +44,10 @@ The deploy stops when one of the first two is empty.
 - It waits for other deploys to the same directory, including those from CI. Check the
   [server lock requirements](deploy.md) before updating an older server.
 
-- It refuses an env file whose `.age` file is newer and holds other values, or cannot be read with
-  your key, and names what differs. Run `deno task env:decrypt`, which overwrites the plain files.
+- If the `.age` file is newer and you have no age key, the deploy warns and uses your local env
+  file. With a key, it stops if it cannot compare the files or if values differ. It names the
+  variables that differ. Save local edits before running `deno task env:decrypt`, which overwrites
+  the plain files.
 - It refuses an env file that does not set `ENV=prod`. It also refuses one where a secret is empty
   or equals the public value of `infra/envs/.env.example`, or is a service's built-in password
   (`GRAFANA_PASS=admin`), and names each. Keep the example file: the check reads it.
