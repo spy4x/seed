@@ -73,8 +73,9 @@ deno task staged finish         # reads go back, the candidate is removed
   ([changelog, #11374](https://github.com/traefik/traefik/pull/11374)). `CATALOG=true` is refused:
   the candidate's API serves no catalog, so its pages would answer 404.
 - `switch` turns the routes on only after the candidate's website and SPA answer over the proxy's
-  network, then checks that the proxy shows them, and otherwise removes the routes again. `finish` first checks that the website, the SPA and `/api/health` of
-  the live release answer through the proxy, and otherwise changes nothing.
+  network, then checks that the proxy shows them, and otherwise removes the routes again.
+- `finish` first checks that the website, the SPA and `/api/health` of the live release answer
+  through the proxy, and otherwise changes nothing.
 
 **Recovery.**
 
