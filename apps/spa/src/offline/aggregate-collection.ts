@@ -170,6 +170,18 @@ export function aggregateOps<
     return item
   }
 
+  /**
+   * A new write of a row whose delete was refused answers that conflict: drop the refused delete
+   * first, or the queue ignores the write.
+   */
+  async function dropRefusedDelete(layer: L, id: string): Promise<void> {
+    const { outbox } = o.parts(layer).collection
+    const refused = outbox.entries().find((e) =>
+      e.entityId === id && e.kind === "delete" && e.status === "conflict"
+    )
+    if (refused) await outbox.useTheirs(refused)
+  }
+
   return {
     list,
     find,
@@ -195,6 +207,7 @@ export function aggregateOps<
       return await answer(outcome, layer, input.groupId, input.id)
     },
     async update(layer: L, input: I & { version: number }): Promise<S> {
+      await dropRefusedDelete(layer, input.id)
       const outcome = await o.parts(layer).collection.outbox.submit({
         kind: "update",
         entityId: input.id,
@@ -205,6 +218,7 @@ export function aggregateOps<
     },
     async delete(layer: L, input: { groupId: string; id: string; version: number }) {
       const known = await find(layer, input.groupId, input.id)
+      await dropRefusedDelete(layer, input.id)
       const { outbox } = o.parts(layer).collection
       const entry = outbox.entries().find((e) => e.entityId === input.id)
       const outcome = await outbox.submit({
