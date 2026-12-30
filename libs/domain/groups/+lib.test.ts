@@ -600,6 +600,18 @@ describe("a group request's shape and limits", () => {
     }
   })
 
+  it("accepts only safe non-negative fullReadSince sequences", () => {
+    const request = { groupId, after: 1 }
+    for (const fullReadSince of [0, Number.MAX_SAFE_INTEGER]) {
+      const payload = { ...request, fullReadSince }
+      expect(parseGroupChangesRequest(payload)).toEqual(payload)
+    }
+    for (const fullReadSince of [-1, 1.5, "5", null, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(codeOf(() => parseGroupChangesRequest({ ...request, fullReadSince })))
+        .toBe("INVALID_REQUEST")
+    }
+  })
+
   it("reads `window` as an optional integer from 1 to the cap", () => {
     expect(CHANGES_WINDOW_MAX).toBe(100_000)
     expect(parseGroupChangesRequest({ groupId, after: 0 })).toEqual({ groupId, after: 0 })

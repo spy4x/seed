@@ -196,11 +196,12 @@ export function BenchmarkView() {
         await local.pullFresh({
           userId,
           groupId,
-          async readPage(group, after) {
+          async readPage(group, after, { full: _full, ...continuation }) {
             signal.throwIfAborted()
             const page = await callQuery<{ upserts?: { notes?: unknown[] } }>(`group.changes`, {
               groupId: group,
               after,
+              ...continuation,
             })
             rows += page.upserts?.notes?.length ?? 0
             lastPage = performance.now()
