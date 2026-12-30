@@ -263,6 +263,9 @@ function buildApp(
     attachments: () => attachments,
     groups,
     files: files.store,
+    recordFileAccess: () => {
+      throw new Error(`A personal token cannot act as an operator`)
+    },
     plans: {
       of: () =>
         Promise.resolve({

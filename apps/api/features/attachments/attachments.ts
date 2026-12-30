@@ -39,6 +39,7 @@ import {
   type FileStore,
 } from "@server/files/files.ts"
 import type { OperationBuses } from "../operation-buses.ts"
+import type { adminGroupRows } from "@server/groups/admin-groups.ts"
 
 /** The group's plan, as the attachment handlers need it. */
 export interface AttachmentPlans {
@@ -52,6 +53,7 @@ export interface AttachmentHandlerDependencies {
   /** Where the kind `kind` keeps its files. */
   attachments(kind: string): AttachmentRepository
   groups: GroupRoleLookup
+  recordFileAccess: ReturnType<typeof adminGroupRows>["recordFileAccess"]
   files: FileStore
   plans: AttachmentPlans
   /** What one person may sign per hour, whatever the plan. */
@@ -291,6 +293,20 @@ export function createAttachmentDownloadHandler(
       contentType: attachment.contentType,
       filename: attachment.name,
     })
+    if (data.actor.viewAs) {
+      await dependencies.recordFileAccess(
+        { id: data.actor.viewAs.operatorId },
+        data.groupId,
+        {
+          id: attachment.id,
+          name: attachment.name,
+          kind: kind.name,
+          recordId: attachment.recordId,
+        },
+        `open`,
+        data.requestId ?? null,
+      )
+    }
     return { url }
   }
 }
@@ -407,9 +423,11 @@ function kindOperations(
     },
     [`${prefix}.download`]: {
       kind: "query",
-      handle: async ({ actor, payload }) => {
+      handle: async ({ actor, payload, requestId }) => {
         const input = parse(attachmentDownloadPayloadSchema, payload)
-        return await dependencies.download(new AttachmentDownloadQuery({ actor, ...input, kind }))
+        return await dependencies.download(
+          new AttachmentDownloadQuery({ actor, ...input, kind, requestId }),
+        )
       },
     },
   }
