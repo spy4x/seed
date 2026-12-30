@@ -22,8 +22,9 @@
  * Before anything is sent, the deploy stops when the working tree has uncommitted changes,
  * untracked files included, because the copy sends the files as they are on disk and what runs on
  * the server would then match no commit. `--allow-dirty` sends them anyway. It stops when the env
- * file's `.age` file is newer and its values differ or cannot be compared (env-age.ts), with that
- * flag too. It stops when the env file does not set `ENV=prod`. It also stops when a
+ * file's `.age` file is newer and a key is present but comparison fails or finds differences, even
+ * with that flag. Without a key it warns and uses the local file (env-age.ts).
+ * It stops when the env file does not set `ENV=prod`. It also stops when a
  * password or secret in the env file equals one that `infra/envs/.env.example` prints, or when one
  * that the example file sets is empty or left out, or when it is a service's built-in password
  * (`GRAFANA_PASS=admin`). The message names each such variable and never prints a value. It stops

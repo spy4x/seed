@@ -23,9 +23,8 @@ async function modifiedAt(path: string): Promise<number | undefined> {
  * The sorted names of the variables whose values differ between the env file and its `.age` file,
  * a name only one of them has included. The decrypted values stay in memory.
  */
-async function differingNames(envPath: string, cwd: string): Promise<string[]> {
+async function differingNames(envPath: string, identity: string): Promise<string[]> {
   const plain = parseEnvValues(await Deno.readTextFile(envPath), envPath)
-  const { identity } = await readAgeKey(cwd)
   const encrypted: Record<string, string> = {}
   const agePath = `${envPath}.age`
   for (const { assignment } of parseEnvFile(await Deno.readTextFile(agePath), agePath)) {
@@ -38,7 +37,8 @@ async function differingNames(envPath: string, cwd: string): Promise<string[]> {
 
 /**
  * Stops a deploy when `<envFilePath>.age` is newer than the env file and their values differ, or
- * cannot be compared. It goes on when there is no `.age` file, since a product may not encrypt, and
+ * comparison fails with a key present. Without a key, self-hosters keep their local settings.
+ * It goes on when there is no `.age` file, since a product may not encrypt, and
  * when there is no env file, which the planning reports. The dates only decide whether to decrypt:
  * `env:encrypt` rewrites the `.age` file, so it is newer after an edit that is already in it.
  *
@@ -53,7 +53,17 @@ export async function refuseOutdatedEnv(envFilePath: string, cwd = `.`): Promise
 
   let problem: string
   try {
-    const names = await differingNames(envPath, cwd)
+    const key = await readAgeKey(cwd).catch((err) => {
+      if (err instanceof Error && err.message.startsWith(`age key not found: `)) return
+      throw err
+    })
+    if (!key) {
+      console.warn(
+        `No age key found. Using local ${envFilePath} without comparing it to the newer ${envFilePath}.age.`,
+      )
+      return
+    }
+    const names = await differingNames(envPath, key.identity)
     if (names.length === 0) return
     problem = `their values differ in ${names.join(`, `)}.`
   } catch (err) {
