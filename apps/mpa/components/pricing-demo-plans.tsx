@@ -94,7 +94,7 @@ export function demoSavings(t: Translator<string>, catalog: readonly Plan[] = PL
     if (plan.yearlyAmount === null || saving === 0) return []
     const money = (amount: number) =>
       sitePrice(amount, plan.currency, t.language, { trailingZeroDisplay: `stripIfInteger` })
-    return [t.t(`Pricing.saving`, {
+    return [t.t(plan.perSeat ? `Pricing.savingMember` : `Pricing.saving`, {
       plan: plan.name,
       monthly: money(plan.amount),
       yearly: money(plan.yearlyAmount),
@@ -228,7 +228,7 @@ export function FeatureDemoPlans(
   return (
     <div
       id="demo-plans"
-      class="flex scroll-mt-16 flex-col gap-6 border-t border-subtle pt-8"
+      class="flex flex-col gap-6 border-t border-subtle pt-8"
       data-e2e="demo-plans"
     >
       <div class="flex flex-col gap-2">

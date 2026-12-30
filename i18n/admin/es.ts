@@ -188,6 +188,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "Comentario marcado como hecho",
   "AdminAuditEvent.feedbackMarkedNew": "Comentario marcado como nuevo",
   "AdminAuditEvent.feedbackReplied": "Comentario respondido",
+  "AdminAuditEvent.testimonialApproved": "Testimonio aprobado",
+  "AdminAuditEvent.testimonialWithdrawn": "Aprobación del testimonio retirada",
   "AdminAuditEvent.signedUp": "Se registró",
   "AdminAuditEvent.signedIn": "Inició sesión",
   "AdminAuditEvent.signedOut": "Cerró sesión",
@@ -543,6 +545,8 @@ export default {
   "AdminBillingCustomer.noteHint":
     "Por qué lo hiciste. Los demás operadores la verán en el registro de auditoría.",
   "AdminBillingCustomer.resultUnknown": "Resultado desconocido",
+  "AdminBillingCustomer.retryStripe":
+    "Comprueba el resultado en Stripe. Solo si confirmas que la acción no se realizó, cierra este cuadro de diálogo y vuelve a abrirlo para intentarlo de nuevo.",
   "AdminBlog.listError": "No se pudieron cargar las entradas. Inténtalo de nuevo en un momento.",
   "AdminBlog.subtitle": "Las entradas del sitio web público, del borrador a la publicación.",
   "AdminBlog.draft": "Borrador",
@@ -2034,6 +2038,8 @@ export default {
   "AdminFrame.demoCopyFailed": "No se pudo copiar",
   "AdminFrame.codeTitle": "Introduce tu código",
   "AdminFrame.codeText": "Abre tu app de autenticación e introduce los seis dígitos que muestra.",
+  "AdminFrame.recovery":
+    "¿Perdiste tu dispositivo? Puedes usar un código de recuperación para iniciar sesión en la aplicación principal. Para entrar al panel de administración necesitas un código de tu app de autenticación.",
   "AdminFrame.login": "Correo electrónico o nombre de usuario",
   "AdminFrame.continue": "Continuar",
   "AdminFrame.codeHint": "Los seis dígitos de tu app de autenticación.",
@@ -2423,6 +2429,8 @@ export default {
   "AdminImports.ready": "Lista",
   "AdminImports.refused": "Aún sin importar",
   "AdminImports.refusedLimit": "Límite del plan: <reason>{reason}</reason>",
+  "AdminImports.attachments": "Archivos adjuntos",
+  "AdminImports.storage": "Almacenamiento",
   "AdminImports.failed": "Fallida",
   "AdminImports.needsInput": "Espera respuesta",
   "AdminImports.inputReason": "Esperando: <reason>{reason}</reason>",

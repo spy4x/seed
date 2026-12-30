@@ -541,6 +541,20 @@ describe("audit log screen", () => {
     expect(find("[data-e2e=admin-audit-error]").textContent).toContain("The log is down.")
   })
 
+  it("names testimonial decisions in audit rows and operator filters", () => {
+    const options = eventOptions(T)
+    for (
+      const [kind, label] of [
+        ["feedback.testimonial_approved", "Testimonial approved"],
+        ["feedback.testimonial_withdrawn", "Testimonial approval withdrawn"],
+      ]
+    ) {
+      const event = activityAuditEvent(kind)
+      expect(options.find((option) => option.value === event)?.label).toBe(`Operator: ${label}`)
+      expect(auditEventLabel(T, event)).toBe(label)
+    }
+  })
+
   it("names each event, and shows the code of one it does not know", () => {
     expect(auditEventLabel(T, accountAuditEvent(AuthAuditEventType.SIGNED_UP))).toBe("Signed up")
     expect(auditEventLabel(T, accountAuditEvent(AuthAuditEventType.SIGNED_IN), "email-link")).toBe(

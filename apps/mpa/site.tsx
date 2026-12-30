@@ -650,7 +650,7 @@ export function LegalPage(
               <OnThisPage links={sectionLinks(sections)} label={en.t(`OnThisPage.title`)} />
             </div>
             {/* Links in the text only: a heading's anchor (Prose's `anchors`) and a link inside a heading keep their own style. */}
-            <article class="flex min-w-0 max-w-3xl flex-col gap-4 lg:order-1 lg:col-span-3 [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:text-primary [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:underline [&_h2]:mt-6 [&_h2]:scroll-mt-16 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_li]:text-pretty [&_p]:text-pretty [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:ps-6">
+            <article class="flex min-w-0 max-w-3xl flex-col gap-4 lg:order-1 lg:col-span-3 [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:text-primary [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:underline [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_li]:text-pretty [&_p]:text-pretty [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:ps-6">
               {children}
             </article>
           </div>

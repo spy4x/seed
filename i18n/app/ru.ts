@@ -245,9 +245,11 @@ export default {
   "GroupEditor.switch": "Перейти в эту группу",
   "GroupEditor.transfer": "Передать права владельца",
   "GroupEditor.export": "Экспортировать в JSON",
-  "GroupEditor.exportHint": "Только этот файл можно импортировать",
+  "GroupEditor.exportHint":
+    "Только этот файл можно импортировать. Прикреплённые файлы в него не входят.",
   "GroupEditor.exportSpreadsheets": "Экспортировать в таблицы",
-  "GroupEditor.exportSpreadsheetsHint": "ZIP для табличного редактора или бухгалтера",
+  "GroupEditor.exportSpreadsheetsHint":
+    "ZIP для табличного редактора или бухгалтера. Прикреплённые файлы в него не входят.",
   "GroupEditor.exporting": "Готовим файл…",
   "GroupEditor.offline": "Нет сети",
   "GroupEditor.moveAll": "Перенести все данные…",
@@ -375,6 +377,7 @@ export default {
     "Файл сделан в более новой версии приложения. Обновите приложение или сделайте экспорт в подходящей версии.",
   "GroupImport.notExport": "Это не файл экспорта группы.",
   "GroupImport.tooLarge": "Файл больше {size} МБ.",
+  "GroupImport.uploading": "Загружаем файл…",
   "GroupImport.checking": "Проверяем файл…",
   "GroupImport.contains": "Внутри: {contents}.",
   "GroupImport.skipped":
@@ -389,6 +392,7 @@ export default {
     "Чтобы проверить и импортировать файл, нужен интернет. Выбранный файл никуда не денется.",
   "GroupImport.file": "Файл экспорта",
   "GroupImport.fileHint": "Файл .json, выгруженный из группы, до {size} МБ.",
+  "GroupImport.fileHintAnySize": "Файл .json, выгруженный из группы, любого размера.",
   "GroupImport.browse": "Выбрать файл",
   "GroupImport.chooseAnother": "Выбрать другой файл",
   "GroupImport.retry": "Повторить",
@@ -410,6 +414,16 @@ export default {
       "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} заметок. В файле — {notes}.",
     "other":
       "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} заметки. В файле — {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} заметки. В файле — больше.",
+    "few":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} заметок. В файле — больше.",
+    "many":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} заметок. В файле — больше.",
+    "other":
+      "Новая группа начинает с бесплатного тарифа, а в нём не больше {count} заметки. В файле — больше.",
   },
   "GroupImport.planMembers": {
     "one":
@@ -907,6 +921,8 @@ export default {
     "other": "С {count} участниками группа <group>{group}</group> будет платить {total} в год.",
   },
   "GroupBillingPanel.saving": "Это на {amount} меньше, чем при помесячной оплате.",
+  "GroupBillingPanel.savingMember":
+    "Это на {amount} меньше за каждого участника, чем при помесячной оплате.",
   "GroupBillingPanel.finePrintYear":
     "Оплата раз в год за каждого участника. Отменить можно в любой момент — {plan} останется до конца оплаченного периода.",
   "GroupBillingPanel.trialThenYear":
@@ -968,7 +984,8 @@ export default {
     "other": "Передумали? Попросите о возврате в течение {count} дня — вернём всю сумму.",
   },
   "GroupBillingPanel.yearlyOffer": "Или {price} за год — на {amount} меньше.",
-  "GroupBillingPanel.yearlyOfferMember": "Или {price} в год за участника — на {amount} меньше.",
+  "GroupBillingPanel.yearlyOfferMember":
+    "Или {price} в год за участника — на {amount} меньше за каждого участника.",
   "GroupBillingPanel.continueToPaymentYear": "Перейти к оплате за год",
   "GroupBillingPanel.upgradeYear": "Перейти на {plan} с оплатой за год",
   "GroupBillingPanel.renewsYear":
@@ -1977,6 +1994,11 @@ export default {
   "ProfileSecurity.noPassword": "Нет. Вы входите через {names}.",
   "ProfileSecurity.passwordAsked": "Нужен при входе на новом устройстве.",
   "ProfileSecurity.twoFactor": "Двухфакторная защита",
+  "ProfileSecurity.saveCodes": "Сохраните резервные коды",
+  "ProfileSecurity.codesHint":
+    "Если потеряете доступ к приложению-аутентификатору, войдите с помощью одного из этих кодов. Каждый код можно использовать только один раз. Сохраните коды в надёжном месте. Больше вы их не увидите.",
+  "ProfileSecurity.downloadCodes": "Скачать коды",
+  "ProfileSecurity.savedCodes": "Коды у меня",
   "ProfileSecurity.twoFactorText":
     "При входе нужен ещё и код из приложения-аутентификатора, так что одного украденного пароля мало.",
   "ProfileSecurity.app": "Приложение-аутентификатор",
@@ -2010,6 +2032,10 @@ export default {
   "ProfileSecurity.turningOn": "Включаем…",
   "ProfileSecurity.turnOn": "Включить",
   "ProfileSecurity.turnOffTitle": "Отключить двухфакторную защиту?",
+  "ProfileSecurity.usePasskey": "Использовать недавний вход с ключом доступа",
+  "ProfileSecurity.turnOffWarning": "Код при входе больше не понадобится.",
+  "ProfileSecurity.passkeyRetry":
+    "Если в последний раз вы вошли другим способом или больше пяти минут назад, войдите снова с ключом доступа. Затем вернитесь сюда и повторите попытку в течение пяти минут.",
   "ProfileSecurity.turnOffCode":
     "Код при входе больше не понадобится. Чтобы подтвердить, что это вы, введите код из приложения-аутентификатора. Включить защиту снова можно в любой момент.",
   "ProfileSecurity.turnOffPassword":
@@ -2802,7 +2828,15 @@ export default {
   "AuthScreen.signedInText": "Здесь ничего делать не нужно.",
   "AuthScreen.newHere": "Впервые здесь? <link>Создайте аккаунт</link>",
   "AuthScreen.haveAccount": "Уже есть аккаунт? <link>Войти</link>",
-  "AuthScreen.lostDevice": "Потеряли устройство? <link>Вернуться ко входу</link>",
+  "AuthScreen.lostDevice": "Потеряли устройство? Войти по резервному коду",
+  "AuthScreen.recoveryTitle": "Вход по резервному коду",
+  "AuthScreen.recoveryHint":
+    "Введите один из кодов, которые вы сохранили при настройке двухфакторной защиты. Каждый код можно использовать только один раз.",
+  "AuthScreen.recoveryCode": "Резервный код",
+  "AuthScreen.recoveryMissing": "Введите резервный код.",
+  "AuthScreen.recoveryRejected":
+    "Код неверный или его уже использовали. Проверьте код или попробуйте другой резервный код.",
+  "AuthScreen.useAuthenticator": "Войти по коду из приложения-аутентификатора",
   "AuthScreen.sending": "Отправляем…",
   "AuthScreen.orCreate": "или создайте аккаунт",
   "AuthScreen.price": "Вы начинаете с бесплатного тарифа.",

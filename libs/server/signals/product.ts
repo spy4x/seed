@@ -28,7 +28,7 @@ export interface PeriodCount {
 
 /** What the product collector counts, each for the period and the one before. */
 export interface ProductCounts {
-  /** Accounts created. */
+  /** Completed registrations, including guests who kept their accounts. */
   signUps: PeriodCount
   /** Successful sign-ins. */
   signIns: PeriodCount
@@ -61,7 +61,12 @@ interface CountQuery {
 
 /** Every count but the main table's. Each names only its table; values are bound parameters. */
 const COUNTS: Record<keyof ProductCounts, CountQuery> = {
-  signUps: { table: `users`, column: `created_at` },
+  signUps: {
+    table: `auth_audits`,
+    column: `created_at`,
+    where: (sql) =>
+      sql`event_type IN (${AuthAuditEventType.SIGNED_UP}, ${AuthAuditEventType.GUEST_KEPT})`,
+  },
   signIns: {
     table: `auth_audits`,
     column: `created_at`,

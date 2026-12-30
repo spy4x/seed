@@ -120,6 +120,8 @@ export default {
     "To hear when {site} changes, watch its releases on GitHub. Or see what it does today.",
   "NewsletterOff.releases": "Releases on GitHub",
   "CtaBand.title": "See it working in a minute",
+  "CtaBand.signInTitle": "Already have an account?",
+  "CtaBand.invitation": "You need an invitation to create an account.",
   "CtaBand.lead": "Take a look around and see whether it suits you.",
   "CtaBand.seedLead":
     "The demo is the app you get on day one. Open it without signing up: your guest account starts with sample data.",
@@ -148,7 +150,7 @@ export default {
   "Home.description":
     "Seed is a free, MIT-licensed SaaS starter: sign-up, groups, payments, an admin panel and an offline app. Pursekin and Issuemill are built on it.",
   "HomeStatus.signIn":
-    "Sign-up, sign-in, email verification, password reset, Google and GitHub sign-in, passkeys, email sign-in codes, 2FA with an authenticator app",
+    "Sign-up, sign-in, email verification, password reset, Google and GitHub sign-in, passkeys, email sign-in codes, 2FA with an authenticator app and recovery codes",
   "HomeStatus.guests":
     "Guest accounts: try the app with one click, keep the account by adding a sign-in method",
   "HomeStatus.groups": "Groups with members, roles, invitations and ownership transfer",
@@ -218,7 +220,7 @@ export default {
   "HomeFeatures.signInAlt":
     "The security page of a profile: the password, an Add a passkey button, two-factor sign-in turned on, and the top of the list of signed-in devices.",
   "HomeFeatures.signInText":
-    "People sign in with email, Google, GitHub or a passkey. They can add a second step with an authenticator app and sign out any device.",
+    "People sign in with email, Google, GitHub or a passkey. They can set up an authenticator app, save recovery codes and sign out any device.",
   "HomeFeatures.billingTitle": "Payments",
   "HomeFeatures.billingLink": "How billing works",
   "HomeFeatures.billingText":
@@ -280,6 +282,8 @@ export default {
   "Pricing.description":
     "Seed is free under MIT, with no paid tier. Running it costs one Linux server at your host's price, plus any services you turn on.",
   "Pricing.crumb": "Pricing",
+  "Pricing.savingMember":
+    "{plan} costs {monthly} a month or {yearly} a year per member. Each member saves {saving} compared with paying monthly.",
   "Pricing.saving":
     "{plan} costs {monthly} a month or {yearly} a year: {saving} less than paying monthly.",
   "PricingFaq.paidQuestion": "Is there a paid version of Seed?",
@@ -484,7 +488,7 @@ export default {
   "FeatureSignIn.nav": "Accounts and sign-in",
   "FeatureSignIn.title": "Sign-in, done",
   "FeatureSignIn.lead":
-    "People sign up with an email and password and confirm the email with a code. They can reset a forgotten password, continue with Google or GitHub, sign in with a passkey, or get a sign-in code by email that also signs them up. Or they try the app first in a guest account and add a sign-in method later. An authenticator app adds two-factor authentication (2FA). People see every device they're signed in on and can sign the others out. Changing a sign-in method asks for proof and sends an email.",
+    "People sign up with an email and password and confirm the email with a code. They can reset a forgotten password, continue with Google or GitHub, sign in with a passkey, or get a sign-in code by email that also signs them up. Or they try the app first in a guest account and add a sign-in method later. An authenticator app adds two-factor authentication (2FA) with single-use recovery codes. People see every device they're signed in on and can sign the others out. Changing a sign-in method asks for proof and sends an email.",
   "FeatureSignIn.fact1":
     "Passwords hashed with PBKDF2-SHA-256 through Web Crypto, 600,000 rounds by default",
   "FeatureSignIn.fact2": "Signed session cookies, and an audit trail of every sign-in event",
@@ -1183,7 +1187,7 @@ export default {
   "FeaturePageSignIn.how1":
     "The API checks every sign-in itself and answers with a signed session cookie. A passkey uses the browser's own WebAuthn: the server keeps only its public key, and each sign-in challenge works once. A sign-in code by email signs in or signs up, works once, for 10 minutes, only in the browser that asked, and is stored only as a hash.",
   "FeaturePageSignIn.how2":
-    "An authenticator app adds two-factor sign-in. The profile lists every way into the account and every signed-in device, and changing a way in asks for proof and sends an email. A visitor can also start in a guest account and add a way to sign in later.",
+    "An authenticator app adds two-factor sign-in with single-use recovery codes. The profile lists every way into the account and every signed-in device, and changing a way in asks for proof and sends an email. A visitor can also start in a guest account and add a way to sign in later.",
   "FeaturePageSignIn.authServiceQuestion": "Do I need an auth service?",
   "FeaturePageSignIn.authServiceAnswer":
     "No. Seed's own API checks passwords, passkeys, sign-in codes and the answers from Google and GitHub, on your server, so nothing is billed per user.",
@@ -1192,7 +1196,7 @@ export default {
     "Yes. People add a passkey on their profile and sign in with it; the server stores only its public key, and each sign-in challenge works once.",
   "FeaturePageSignIn.twoFactorQuestion": "Does Seed have two-factor authentication?",
   "FeaturePageSignIn.twoFactorAnswer":
-    "Yes. An authenticator app adds a one-time code at sign-in, also after a sign-in with Google or GitHub.",
+    "Yes. An authenticator app adds a one-time code at sign-in, also after a sign-in with Google or GitHub. If you lose your device, use one of the ten recovery codes you saved during setup. Each works once.",
   "FeaturePageSignIn.providersOffQuestion": "Can I leave Google or GitHub sign-in out?",
   "FeaturePageSignIn.providersOffAnswer":
     "Yes. Each one is off until both of its variables are set in the env file, so leaving them out turns it off.",

@@ -125,6 +125,8 @@ export default {
     "Para enterarte de los cambios en {site}, sigue sus versiones en GitHub. O mira lo que ya hace hoy.",
   "NewsletterOff.releases": "Versiones en GitHub",
   "CtaBand.title": "Míralo funcionar en un minuto",
+  "CtaBand.signInTitle": "¿Ya tienes una cuenta?",
+  "CtaBand.invitation": "Necesitas una invitación para crear una cuenta.",
   "CtaBand.lead": "Échale un vistazo y comprueba si es lo que buscas.",
   "CtaBand.seedLead":
     "La demo es la aplicación que tienes desde el primer día. Ábrela sin registrarte: tu cuenta de invitado empieza con datos de ejemplo.",
@@ -153,7 +155,7 @@ export default {
   "Home.description":
     "Seed es un starter SaaS gratuito con licencia MIT: registro, grupos, pagos, un panel de administración y una app que funciona sin conexión. Pursekin e Issuemill están hechos con él.",
   "HomeStatus.signIn":
-    "Registro, inicio de sesión, verificación del correo electrónico, restablecimiento de contraseña, inicio de sesión con Google y GitHub, llaves de acceso, códigos de inicio de sesión por correo y 2FA con una app de autenticación",
+    "Registro, inicio de sesión, verificación del correo electrónico, restablecimiento de contraseña, inicio de sesión con Google y GitHub, llaves de acceso, códigos de inicio de sesión por correo y 2FA con una app de autenticación y códigos de recuperación",
   "HomeStatus.guests":
     "Cuentas de invitado: prueba la aplicación con un clic y conserva la cuenta añadiendo un método de inicio de sesión",
   "HomeStatus.groups": "Grupos con miembros, roles, invitaciones y traspaso de la propiedad",
@@ -224,7 +226,7 @@ export default {
   "HomeFeatures.signInAlt":
     "La página de seguridad de un perfil: la contraseña, un botón Añadir una llave de acceso, la verificación en dos pasos activada y el principio de la lista de dispositivos con sesión iniciada.",
   "HomeFeatures.signInText":
-    "Las personas inician sesión con su correo, Google, GitHub o una llave de acceso. Pueden añadir un segundo paso con una app de autenticación y cerrar la sesión de cualquier dispositivo a distancia.",
+    "Las personas inician sesión con su correo, Google, GitHub o una llave de acceso. Pueden configurar una app de autenticación, guardar códigos de recuperación y cerrar la sesión de cualquier dispositivo a distancia.",
   "HomeFeatures.billingTitle": "Pagos",
   "HomeFeatures.billingLink": "Cómo funciona la facturación",
   "HomeFeatures.billingText":
@@ -287,6 +289,8 @@ export default {
   "Pricing.description":
     "Seed es gratis con licencia MIT, sin versión de pago. Ejecutarlo cuesta un servidor Linux al precio de tu proveedor, más los servicios que actives.",
   "Pricing.crumb": "Precios",
+  "Pricing.savingMember":
+    "{plan} cuesta {monthly} al mes o {yearly} al año por miembro. Cada miembro ahorra {saving} frente al pago mensual.",
   "Pricing.saving":
     "{plan} cuesta {monthly} al mes o {yearly} al año: {saving} menos que pagando cada mes.",
   "PricingFaq.paidQuestion": "¿Hay una versión de pago de Seed?",
@@ -500,7 +504,7 @@ export default {
   "FeatureSignIn.nav": "Cuentas e inicio de sesión",
   "FeatureSignIn.title": "Inicio de sesión, resuelto",
   "FeatureSignIn.lead":
-    "La gente se registra con correo y contraseña y confirma el correo con un código. Puede restablecer una contraseña olvidada, continuar con Google o GitHub, entrar con una llave de acceso o recibir por correo un código que inicia sesión y, si hace falta, crea la cuenta. También puede probar primero la aplicación con una cuenta de invitado y añadir más tarde un método de inicio de sesión. Una app de autenticación añade la verificación en dos pasos (2FA). Cada persona ve todos los dispositivos con su sesión iniciada y puede cerrar la sesión en los demás. Cambiar un método de inicio de sesión pide una comprobación y envía un correo.",
+    "La gente se registra con correo y contraseña y confirma el correo con un código. Puede restablecer una contraseña olvidada, continuar con Google o GitHub, entrar con una llave de acceso o recibir por correo un código que inicia sesión y, si hace falta, crea la cuenta. También puede probar primero la aplicación con una cuenta de invitado y añadir más tarde un método de inicio de sesión. Una app de autenticación añade la verificación en dos pasos (2FA) con códigos de recuperación de un solo uso. Cada persona ve todos los dispositivos con su sesión iniciada y puede cerrar la sesión en los demás. Cambiar un método de inicio de sesión pide una comprobación y envía un correo.",
   "FeatureSignIn.fact1":
     "Contraseñas con hash PBKDF2-SHA-256 mediante Web Crypto, 600.000 iteraciones por defecto",
   "FeatureSignIn.fact2":
@@ -1224,7 +1228,7 @@ export default {
   "FeaturePageSignIn.how1":
     "La API comprueba cada inicio de sesión por sí misma y responde con una cookie de sesión firmada. Una llave de acceso usa el WebAuthn del propio navegador: el servidor guarda solo su clave pública, y cada desafío de inicio de sesión sirve una sola vez. Un código de inicio de sesión por correo sirve para entrar o para registrarse, funciona una sola vez durante 10 minutos, solo en el navegador que lo pidió, y se guarda solo como hash.",
   "FeaturePageSignIn.how2":
-    "Una app de autenticación añade la verificación en dos pasos. El perfil muestra cada forma de entrar en la cuenta y cada dispositivo con la sesión iniciada, y cambiar una forma de entrar pide una prueba y envía un correo. Un visitante también puede empezar con una cuenta de invitado y añadir un método de inicio de sesión más tarde.",
+    "Una app de autenticación añade la verificación en dos pasos con códigos de recuperación de un solo uso. El perfil muestra cada forma de entrar en la cuenta y cada dispositivo con la sesión iniciada, y cambiar una forma de entrar pide una prueba y envía un correo. Un visitante también puede empezar con una cuenta de invitado y añadir un método de inicio de sesión más tarde.",
   "FeaturePageSignIn.authServiceQuestion": "¿Necesito un servicio de autenticación?",
   "FeaturePageSignIn.authServiceAnswer":
     "No. La propia API de Seed comprueba las contraseñas, las llaves de acceso, los códigos de inicio de sesión y las respuestas de Google y GitHub en tu servidor, así que no se cobra nada por usuario.",
@@ -1233,7 +1237,7 @@ export default {
     "Sí. La gente añade una llave de acceso en su perfil e inicia sesión con ella; el servidor guarda solo su clave pública, y cada desafío de inicio de sesión sirve una sola vez.",
   "FeaturePageSignIn.twoFactorQuestion": "¿Seed tiene verificación en dos pasos (2FA)?",
   "FeaturePageSignIn.twoFactorAnswer":
-    "Sí. Una app de autenticación añade un código de un solo uso al iniciar sesión, también después de entrar con Google o GitHub.",
+    "Sí. Una app de autenticación añade un código de un solo uso al iniciar sesión, también después de entrar con Google o GitHub. Si pierdes tu dispositivo, usa uno de los diez códigos de recuperación que guardaste durante la configuración. Cada código solo se puede usar una vez.",
   "FeaturePageSignIn.providersOffQuestion":
     "¿Puedo prescindir del inicio de sesión con Google o GitHub?",
   "FeaturePageSignIn.providersOffAnswer":

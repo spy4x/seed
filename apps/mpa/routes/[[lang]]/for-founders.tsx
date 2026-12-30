@@ -199,13 +199,15 @@ function Hero({ spa }: { spa: SpaLinks }): JSX.Element {
       </p>
       <div class="flex w-full flex-col gap-4 sm:w-auto sm:flex-row sm:items-center">
         <BookCall from="top" />
-        <a
-          {...spa.primary}
-          class="inline-flex min-h-11 items-center justify-center gap-1 font-medium text-primary hover:underline"
-          data-umami-event-from="hero"
-        >
-          {t.t(spa.label)} <IconArrowRight class="size-4" aria-hidden="true" />
-        </a>
+        {(spa.try || spa.signUp) && (
+          <a
+            {...spa.primary}
+            class="inline-flex min-h-11 items-center justify-center gap-1 font-medium text-primary hover:underline"
+            data-umami-event-from="hero"
+          >
+            {t.t(spa.label)} <IconArrowRight class="size-4" aria-hidden="true" />
+          </a>
+        )}
       </div>
       <p class="flex items-center gap-3 pt-2 text-sm text-muted">
         <Avatar src={PHOTO.small.src} name={SITE_AUTHOR.name} alt="" size="lg" />

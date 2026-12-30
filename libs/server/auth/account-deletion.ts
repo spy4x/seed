@@ -21,6 +21,7 @@
  *   profile, settings, push devices, audit rows) or is emptied (authors, who added a member, who
  *   acted in a group's audit log), so content in shared groups stays, by "Deleted user".
  *   The dashboard's sign-up weeks keep counting the removed groups, as numbers without an id.
+ *   Surviving groups keep the windows when one or two deleted people were active, without ids.
  * - **Lock order.** Every path that meets account deletion takes its row locks in one order:
  *   the auth user, then the password key, then the deletion request (`account_deletions`), then
  *   the `users` row, then `groups` (in id order). The delete for good and a password reset take the
@@ -53,7 +54,11 @@ import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository
 import { handOverBilling } from "../billing/handover.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { AUTHORED_TABLES, type AuthoredTable } from "./authored-tables.ts"
-import { departingGroupWeeks, keepDepartedGroupWeeks } from "./admin-group-stats.ts"
+import {
+  deletedActorActivity,
+  departingGroupWeeks,
+  keepDepartedGroupWeeks,
+} from "./admin-group-stats.ts"
 import { expireAccountDataExports } from "./data-export.ts"
 import { lockAuthUserRow } from "./lock-auth-user.ts"
 
@@ -304,7 +309,7 @@ function authoredGroupIds(
 }
 
 /**
- * Locks the groups `userId` owns and those holding a row they wrote, for a delete of their
+ * Locks the groups `userId` owns and those holding their content or audit events, for a delete of their
  * account: in one statement, so all are taken in id order.
  */
 export async function lockOwnedAndAuthoredGroups(
@@ -315,7 +320,10 @@ export async function lockOwnedAndAuthoredGroups(
   const kept = tables.filter((entry) => !entry.deletedWithUser)
   await tx`
     SELECT id FROM groups
-    WHERE owner_user_id = ${userId} OR id IN (${authoredGroupIds(tx, kept, userId)})
+    WHERE owner_user_id = ${userId} OR id IN (
+      ${authoredGroupIds(tx, kept, userId)}
+      UNION SELECT group_id FROM audit_events WHERE actor_user_id = ${userId}
+    )
     ORDER BY id
     FOR UPDATE
   `
@@ -340,10 +348,15 @@ export async function stampAuthoredRows(
   const kept = tables.filter((entry) => !entry.deletedWithUser)
   const sequenced = kept.filter((entry) => entry.hasChangeSequence)
   await tx`
-    UPDATE groups
-    SET next_change_sequence = next_change_sequence + 1,
-      created_by_user_id = NULLIF(created_by_user_id, ${userId})
-    WHERE id IN (${authoredGroupIds(tx, sequenced, userId)})
+    UPDATE groups g SET
+      next_change_sequence = g.next_change_sequence + (s.group_id IS NOT NULL)::int,
+      created_by_user_id = NULLIF(g.created_by_user_id, ${userId}),
+      deleted_actor_active = g.deleted_actor_active + COALESCE(a.windows, '{}'),
+      deleted_actors_together = g.deleted_actors_together +
+        (g.deleted_actor_active * COALESCE(a.windows, '{}'))
+    FROM (${authoredGroupIds(tx, sequenced, userId)}) s(group_id)
+    FULL JOIN (${deletedActorActivity(tx, userId)}) a USING (group_id)
+    WHERE g.id = COALESCE(s.group_id, a.group_id)
   `
   for (const entry of kept) {
     const { table, authorColumns: [first, ...others], hasChangeSequence } = entry

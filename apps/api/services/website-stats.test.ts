@@ -109,8 +109,8 @@ function fakeUmami(
       if (!state.up) return down()
       if (!state.token) return refused()
       return ok({
-        ...totals(world.visits[tag(options)] ?? 0),
-        comparison: totals(world.previousVisits),
+        ...totals(isPrevious(options) ? world.previousVisits : world.visits[tag(options)] ?? 0),
+        comparison: totals(999), // Umami's implicit comparison can cover different hours.
       })
     },
     metrics: (options) => {
@@ -183,6 +183,34 @@ describe(`Stats settings`, () => {
 })
 
 describe(`Stats numbers`, () => {
+  for (const [days, end, hours] of [[7, NOW, 156], [90, Date.UTC(2026, 9, 28), 2136]] as const) {
+    it(`keeps hourly order clicks flat over matching ${hours} hours in both ${days}-day periods`, async () => {
+      const visits: number[][] = []
+      const clicks: number[][] = []
+      const { service, umami } = stats({
+        now: () => end,
+        sources: () => Promise.resolve([]),
+        items: null,
+      })
+      umami.reads.stats = ({ startAt, endAt }) => {
+        visits.push([startAt, endAt])
+        return ok({ ...totals(2 * hours), comparison: totals(999) })
+      }
+      umami.reads.metrics = ({ startAt, endAt }) => {
+        clicks.push([startAt, endAt])
+        return ok([{ x: `order-zalo`, y: Math.ceil((endAt - startAt) / 3_600_000) }])
+      }
+      const answer = await service.read({ ...QUERY, days })
+      if (answer.state !== `ready`) throw new Error(answer.state)
+      expect(answer.report.orderClicks).toEqual({ current: hours, previous: hours })
+      const start = end - hours * 3_600_000
+      const shift = days * 86_400_000
+      expect(clicks).toEqual([[start, end], [start - shift, end - shift]])
+      expect(visits).toEqual(clicks)
+      expect(answer.report.orderRate).toEqual({ current: 50, previous: 50 })
+    })
+  }
+
   it(`counts visits and order clicks per source, best first, the visits without a source last`, async () => {
     const { service } = stats()
     const answer = await service.read(QUERY)
@@ -219,13 +247,18 @@ describe(`Stats numbers`, () => {
 
   it(`says the period has few visits below the threshold`, async () => {
     const { service } = stats({
-      umami: fakeUmami({ ...WORLD, visits: { all: MIN_SOURCE_VISITS - 1 } }).reads,
+      umami: fakeUmami({
+        ...WORLD,
+        visits: { all: MIN_SOURCE_VISITS - 1 },
+        previousVisits: MIN_SOURCE_VISITS - 1,
+      }).reads,
       sources: () => Promise.resolve([]),
     })
     const answer = await service.read(QUERY)
     if (answer.state !== `ready`) throw new Error(answer.state)
     expect(answer.report.fewVisits).toBe(true)
     expect(answer.report.orderRate.current).toBeNull()
+    expect(answer.report.orderRate.previous).toBeNull()
     expect(answer.report.hasSources).toBe(false)
     expect(answer.report.sources.map((row) => row.slug)).toEqual([null])
   })
@@ -299,6 +332,17 @@ describe(`Stats numbers`, () => {
 })
 
 describe(`Stats copy and failures`, () => {
+  it(`marks a copy stale or reports an outage when only previous visits fail`, async () => {
+    const { service, umami, later } = stats()
+    const first = await service.read(QUERY)
+    if (first.state !== `ready`) throw new Error(first.state)
+    const read = umami.reads.stats
+    umami.reads.stats = (options) => options.endAt < NOW ? down() : read(options)
+    later(STATS_CACHE_MS + 1)
+    expect(await service.read(QUERY)).toEqual({ ...first, stale: true })
+    expect((await service.read({ ...QUERY, days: 7 })).state).toBe(`unreachable`)
+  })
+
   it(`keeps one copy for five minutes for every operator, and asks again after or on refresh`, async () => {
     const { service, umami, later } = stats()
     await Promise.all([service.read(QUERY), service.read(QUERY)])

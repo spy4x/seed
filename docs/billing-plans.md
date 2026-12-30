@@ -120,7 +120,8 @@ no seat; accepting it does.
 - **Stripe prorates.** By its default, the rest of the period is added to, or credited on, the next
   invoice. Nothing is charged at once, and the app computes no money.
 - **Stripe is down.** The member is added all the same. The outbox retries the sync with backoff
-  and the same idempotency key, so Stripe applies it once.
+  and a fresh idempotency key each time so Stripe won’t replay a cached 500. Each attempt sets
+  the total to the current member count, so a repeated update adds no extra seats.
 - **The webhook** stores the quantity Stripe reports. When it differs from the member count, it
   queues a seat sync in the same transaction.
 - **The nightly cleanup** queues a seat sync for every group whose stored quantity differs from its
@@ -189,8 +190,16 @@ a paying owner's own export included. Instead the import skips the plan's caps o
 (`importLimitsOf` in `libs/domain/billing/plans.ts`), and the group arrives like one that stopped
 paying: it can be read, edited and exported, and adding anything asks for the plan. The caps on
 uploaded files (`maxAttachments`, `storageBytes`) still hold, as do the file's size limit
-(`GROUP_IMPORT_MAX_BYTES`) and the free groups per person. A free plan with any cap above 0 refuses
-a file over its caps, and the import page names the cap.
+and the limits on free groups and stored imports per person. A free plan with any cap above 0
+refuses a file over its caps, and the import page names the cap.
+
+The file's size limit is `GROUP_IMPORT_MAX_BYTES` (5 MiB) where large imports are off. They are on
+when `LARGE_IMPORTS=true`, off when `false`, and by default on only with billing and the demo off.
+A large file arrives in 1 MiB parts (`/api/groups/import/uploads`). Postgres keeps the parts until
+import and saves the preview and result for retries. Nightly cleanup removes uploads and results
+after a day of inactivity. The server reads the file as a stream. One value, such as a note, takes
+at most 5 MiB.
+One person stages one file, and each API process reads one at a time.
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.
@@ -204,6 +213,14 @@ groups do not count, and restoring one skips this check. A person's first group,
 transfer and an accepted invitation are not checked. With billing off there is no such cap. The
 count runs outside the write's transaction, so two requests at the same moment can both take the
 last place.
+
+**Stored imports per person.** A deleted group leaves that count at once, but its rows stay until it
+is purged after 30 days, so importing, deleting and importing again would fill the disk. An import
+is therefore also refused with **402** `FREE_IMPORT_LIMIT_REACHED` when the person already has
+`FREE_IMPORTS_STORED_MAX` (10, in the same file) imported groups on Free still stored. A deleted
+group counts until its purge, and so does one the person transferred away. Paid and gifted groups
+and groups made by hand do not count. Only an import checks this, after the free groups per person,
+and it shares that check's rules on billing off and on requests at the same moment.
 
 ## The refusal
 

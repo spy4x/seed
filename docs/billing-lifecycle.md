@@ -48,8 +48,9 @@ and refunds keep their own records. The demo seeds synthetic receipts and wipes 
 The webhook keeps these rules:
 
 - A repeated event id changes nothing, so Stripe's retries are safe.
-- A subscription event stores the subscription as Stripe reads it now, not the event's copy, so a
-  late or lost event leaves no stale state. A failed read gets 500, so Stripe retries.
+- A subscription event reads the current subscription from Stripe. A failed read gets 500, so
+  Stripe retries. After a missed event the plan can stay stale until another event for that
+  subscription arrives or [an operator resends the event](billing-operator.md#rejected-signatures).
 - An older event never rolls the plan back. Events are ordered by Stripe's `created` second, then by
   kind: created, updated, deleted.
 - A new subscription replaces the held one when it pays (trialing or active) and the held one does
@@ -171,6 +172,14 @@ says the group no longer has a plan.
 The webhook queues each mail in the outbox, in the transaction that stores the event. A repeated or
 reordered event queues nothing twice. When a mail's job runs, the worker sends it only if it still
 holds: a payment that went through, an undone cancellation or a converted trial sends nothing.
+
+While payment is past due, the payment failure takes priority. If the plan is still set to end
+when the subscription becomes active or returns to a trial, the owner gets a plan-ending mail.
+Each new recovery can trigger that reminder.
+
+If the owner cancels a trial, the plan-ending mail replaces the charge warning. Undoing the
+cancellation restores the warning on its original date, or on the next worker run if it is already
+due. An owner who already got the warning for that trial end gets no second copy.
 
 The mail goes to the owner's first proven address. An owner with none gets no mail. With mail off,
 nothing is sent.

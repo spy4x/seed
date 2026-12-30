@@ -192,6 +192,7 @@ export function ImportReadyStep(props: ImportReadyProps): JSX.Element {
       }}
     >
       <div ref={form} class="flex flex-col gap-6">
+        <ImportSaveRefusal {...props} />
         <ImportMapper
           id={IMPORT_MAPPER_ID}
           header={preview?.columns ?? null}
@@ -232,7 +233,6 @@ export function ImportReadyStep(props: ImportReadyProps): JSX.Element {
             </Notice>
           </div>
         )}
-        <ImportSaveRefusal {...props} />
         <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
           <CancelImport
             cancelling={props.cancelling}
