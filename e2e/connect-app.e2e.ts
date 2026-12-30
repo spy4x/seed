@@ -22,7 +22,13 @@ import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp } from "./fixtures/app.ts"
-import { CLAUDE_CODE, newAccount, password, removeAccount } from "./fixtures/approval.ts"
+import {
+  CLAUDE_CODE,
+  newAccount,
+  password,
+  removeAccount,
+  waitForClient,
+} from "./fixtures/approval.ts"
 
 const appBase = "http://app.localhost"
 const endpoint = `${appBase}/api/v1/mcp`
@@ -115,6 +121,7 @@ test("an app finds the server, is approved after sign-in, works on the notes, an
     const approval = String(kept.opens)
     expect(approval.startsWith(`${appBase}/authorize?`), approval).toBe(true)
 
+    await waitForClient(api, approval)
     await page.goto(approval)
     await expect(page).toHaveURL((url) => url.pathname === "/sign-in")
     await expect(page.getByText("Sign in to continue connecting the app.")).toBeVisible()
