@@ -154,7 +154,7 @@ export default {
   "Home.description":
     "O Seed é um starter kit de SaaS gratuito, com licença MIT: cadastro, grupos, pagamentos, painel de administração e app offline. O Pursekin e o Issuemill são feitos com ele.",
   "HomeStatus.signIn":
-    "Cadastro, login, confirmação de e-mail, redefinição de senha, entrar com Google e GitHub, chaves de acesso, códigos de login por e-mail e verificação em duas etapas com app autenticador",
+    "Cadastro, login, confirmação de e-mail, redefinição de senha, entrar com Google e GitHub, chaves de acesso, códigos de login por e-mail e verificação em duas etapas com app autenticador e códigos de recuperação",
   "HomeStatus.guests":
     "Contas de visitante: experimente o app com um clique e fique com a conta adicionando uma forma de entrar",
   "HomeStatus.groups": "Grupos com membros, funções, convites e transferência de dono",
@@ -225,7 +225,7 @@ export default {
   "HomeFeatures.signInAlt":
     "A página de segurança de um perfil: a senha, um botão Adicionar chave de acesso, a verificação em duas etapas ativada e o começo da lista de dispositivos conectados.",
   "HomeFeatures.signInText":
-    "As pessoas entram com e-mail, Google, GitHub ou uma chave de acesso. Podem adicionar uma segunda etapa com um app autenticador e sair de qualquer dispositivo.",
+    "As pessoas entram com e-mail, Google, GitHub ou uma chave de acesso. Podem configurar um app autenticador, salvar códigos de recuperação e sair de qualquer dispositivo.",
   "HomeFeatures.billingTitle": "Pagamentos",
   "HomeFeatures.billingLink": "Como funciona a cobrança",
   "HomeFeatures.billingText":
@@ -499,7 +499,7 @@ export default {
   "FeatureSignIn.nav": "Contas e login",
   "FeatureSignIn.title": "Login resolvido",
   "FeatureSignIn.lead":
-    "As pessoas criam conta com e-mail e senha e confirmam o e-mail com um código. Podem redefinir uma senha esquecida, continuar com Google ou GitHub, entrar com uma chave de acesso ou receber por e-mail um código de login que também cria a conta. Ou experimentam o app primeiro numa conta de visitante e adicionam uma forma de entrar depois. Um app autenticador ativa a verificação em duas etapas (2FA). Cada pessoa vê todos os dispositivos em que está conectada e pode desconectar os outros. Mudar uma forma de entrar exige confirmação e gera um e-mail de aviso.",
+    "As pessoas criam conta com e-mail e senha e confirmam o e-mail com um código. Podem redefinir uma senha esquecida, continuar com Google ou GitHub, entrar com uma chave de acesso ou receber por e-mail um código de login que também cria a conta. Ou experimentam o app primeiro numa conta de visitante e adicionam uma forma de entrar depois. Um app autenticador ativa a verificação em duas etapas (2FA) com códigos de recuperação de uso único. Cada pessoa vê todos os dispositivos em que está conectada e pode desconectar os outros. Mudar uma forma de entrar exige confirmação e gera um e-mail de aviso.",
   "FeatureSignIn.fact1":
     "Senhas com hash PBKDF2-SHA-256 via Web Crypto, 600.000 iterações por padrão",
   "FeatureSignIn.fact2":
@@ -1217,7 +1217,7 @@ export default {
   "FeaturePageSignIn.how1":
     "A API verifica cada login por conta própria e responde com um cookie de sessão assinado. Uma chave de acesso usa o WebAuthn do próprio navegador: o servidor guarda só a chave pública, e cada desafio de login vale uma vez. Um código de login por e-mail serve para entrar ou criar a conta, vale uma vez, por 10 minutos, só no navegador que o pediu, e é guardado só como hash.",
   "FeaturePageSignIn.how2":
-    "Um app autenticador ativa a verificação em duas etapas. O perfil lista todas as formas de entrar na conta e todos os dispositivos conectados, e mudar uma forma de entrar exige confirmação e envia um e-mail. Quem chega também pode começar numa conta de visitante e adicionar uma forma de entrar depois.",
+    "Um app autenticador ativa a verificação em duas etapas com códigos de recuperação de uso único. O perfil lista todas as formas de entrar na conta e todos os dispositivos conectados, e mudar uma forma de entrar exige confirmação e envia um e-mail. Quem chega também pode começar numa conta de visitante e adicionar uma forma de entrar depois.",
   "FeaturePageSignIn.authServiceQuestion": "Preciso de um serviço de autenticação?",
   "FeaturePageSignIn.authServiceAnswer":
     "Não. A própria API do Seed verifica senhas, chaves de acesso, códigos de login e as respostas do Google e do GitHub, no seu servidor, então nada é cobrado por usuário.",
@@ -1226,7 +1226,7 @@ export default {
     "Sim. As pessoas adicionam uma chave de acesso no perfil e entram com ela; o servidor guarda só a chave pública, e cada desafio de login vale uma vez.",
   "FeaturePageSignIn.twoFactorQuestion": "O Seed tem autenticação de dois fatores (2FA)?",
   "FeaturePageSignIn.twoFactorAnswer":
-    "Sim. Um app autenticador pede um código de uso único no login, também depois de entrar com Google ou GitHub.",
+    "Sim. Ao entrar, você precisa de um código de uso único do app autenticador, mesmo se entrar com Google ou GitHub. Se perder seu dispositivo, use um dos 10 códigos de recuperação que você salvou ao ativar a verificação em duas etapas. Cada código só funciona uma vez.",
   "FeaturePageSignIn.providersOffQuestion": "Posso deixar de fora o login com Google ou GitHub?",
   "FeaturePageSignIn.providersOffAnswer":
     "Sim. Cada um fica desligado até que as duas variáveis dele estejam definidas no arquivo de ambiente; então, sem elas, ele fica desligado.",

@@ -141,7 +141,7 @@ export default {
   "Home.description":
     "Seed 是一个免费、MIT 许可的 SaaS 启动模板：注册、群组、支付、管理后台和离线应用都已具备。Pursekin 和 Issuemill 就是基于它开发的。",
   "HomeStatus.signIn":
-    "注册、登录、邮箱验证、重置密码、Google 和 GitHub 登录、通行密钥、邮箱登录验证码、基于身份验证器应用的双重验证",
+    "注册、登录、邮箱验证、重置密码、Google 和 GitHub 登录、通行密钥、邮箱登录验证码、支持身份验证器应用和恢复码的双重验证",
   "HomeStatus.guests": "访客账号：一键试用应用，添加一种登录方式即可保留账号",
   "HomeStatus.groups": "群组：成员、角色、邀请和所有权转让",
   "HomeStatus.export": "将群组导出为文件、将文件导入为新群组，以及从 CSV 导入笔记",
@@ -201,7 +201,7 @@ export default {
   "HomeFeatures.signInAlt":
     "个人资料的安全页面：密码、“添加通行密钥”按钮、已开启的双重验证，以及已登录设备列表的开头部分。",
   "HomeFeatures.signInText":
-    "用户可以用邮箱、Google、GitHub 或通行密钥登录，还可以用身份验证器应用加上第二步验证，并让任意设备退出登录。",
+    "用户可以用邮箱、Google、GitHub 或通行密钥登录，还可以设置身份验证器应用、保存恢复码，并让任意设备退出登录。",
   "HomeFeatures.billingTitle": "支付",
   "HomeFeatures.billingLink": "计费的工作原理",
   "HomeFeatures.billingText":
@@ -456,7 +456,7 @@ export default {
   "FeatureSignIn.nav": "账号与登录",
   "FeatureSignIn.title": "登录，已搞定",
   "FeatureSignIn.lead":
-    "用户用邮箱和密码注册，并通过验证码验证邮箱。忘记密码可以重置，也可以用 Google 或 GitHub 继续、用通行密钥登录，或者通过邮箱获取登录验证码（没有账号时会顺便完成注册）。也可以先用访客账号试用应用，之后再添加登录方式。身份验证器应用可以开启双重验证（2FA）。用户能看到自己登录过的每台设备，并可以让其他设备退出登录。更改登录方式时需要验证身份，并会发送邮件通知。",
+    "用户用邮箱和密码注册，并通过验证码验证邮箱。忘记密码可以重置，也可以用 Google 或 GitHub 继续、用通行密钥登录，或者通过邮箱获取登录验证码（没有账号时会顺便完成注册）。也可以先用访客账号试用应用，之后再添加登录方式。用身份验证器应用开启双重验证（2FA）后，用户会获得一组一次性恢复码。用户能看到当前登录的所有设备，并可以让其他设备退出登录。更改登录方式时需要验证身份，并会发送邮件通知。",
   "FeatureSignIn.fact1": "密码通过 Web Crypto 用 PBKDF2-SHA-256 哈希，默认 600,000 轮",
   "FeatureSignIn.fact2": "签名的会话 Cookie，每次登录事件都有审计记录",
   "FeatureSignIn.fact3": "个人 API 令牌，只以带密钥的哈希形式存储",
@@ -1094,7 +1094,7 @@ export default {
   "FeaturePageSignIn.how1":
     "每次登录都由 API 自己校验，并返回一个签名的会话 Cookie。通行密钥使用浏览器自带的 WebAuthn：服务器只保存其公钥，每个登录挑战只能使用一次。邮箱登录验证码可用于登录或注册，只能使用一次，有效期 10 分钟，仅限发起请求的浏览器使用，且只以哈希形式存储。",
   "FeaturePageSignIn.how2":
-    "身份验证器应用可以开启双重验证。个人资料页列出了进入账号的每种方式和每台已登录的设备；更改登录方式时需要验证身份，并会发送邮件通知。访客也可以先用访客账号开始，之后再添加登录方式。",
+    "用身份验证器应用开启双重验证后，用户会获得一组一次性恢复码。个人资料页列出了进入账号的每种方式和每台已登录的设备；更改登录方式时需要验证身份，并会发送邮件通知。访客也可以先用访客账号开始，之后再添加登录方式。",
   "FeaturePageSignIn.authServiceQuestion": "我需要第三方认证服务吗？",
   "FeaturePageSignIn.authServiceAnswer":
     "不需要。Seed 自己的 API 在你的服务器上校验密码、通行密钥、登录验证码以及 Google 和 GitHub 返回的结果，所以不会按用户计费。",
@@ -1103,7 +1103,7 @@ export default {
     "是的。用户可以在个人资料页添加通行密钥并用它登录；服务器只保存其公钥，每个登录挑战只能使用一次。",
   "FeaturePageSignIn.twoFactorQuestion": "Seed 支持双重验证（2FA）吗？",
   "FeaturePageSignIn.twoFactorAnswer":
-    "是的。身份验证器应用会在登录时要求输入一次性验证码，使用 Google 或 GitHub 登录后也一样。",
+    "是的。登录时需要输入身份验证器应用生成的一次性验证码，使用 Google 或 GitHub 登录后也一样。如果设备丢了，你可以用设置时保存的 10 个恢复码中的任意一个登录。每个恢复码只能使用一次。",
   "FeaturePageSignIn.providersOffQuestion": "可以不启用 Google 或 GitHub 登录吗？",
   "FeaturePageSignIn.providersOffAnswer":
     "可以。每种方式在 env 文件中设置好它的两个变量之前都处于关闭状态，不设置就等于关闭。",

@@ -286,6 +286,7 @@ export function AdminSignInScreen(
       title={t.t(credentials ? "AdminFrame.signInTitle" : "AdminFrame.codeTitle")}
       description={t.t(credentials ? "AdminFrame.signInText" : "AdminFrame.codeText")}
       e2e="admin-sign-in"
+      after={!credentials && t.t(`AdminFrame.recovery`)}
     >
       <AuthForm
         mode="sign-in"

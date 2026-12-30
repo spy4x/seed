@@ -2040,6 +2040,11 @@ export default {
   "ProfileSecurity.noPassword": "لا توجد. أنت تسجّل الدخول عبر {names}.",
   "ProfileSecurity.passwordAsked": "تُطلب عند تسجيل الدخول من جهاز جديد.",
   "ProfileSecurity.twoFactor": "التحقق بخطوتين",
+  "ProfileSecurity.saveCodes": "احفظ رموز الاسترداد",
+  "ProfileSecurity.codesHint":
+    "إذا تعذّر عليك الوصول إلى تطبيق المصادقة، فاستخدم أحد هذه الرموز لتسجيل الدخول. كل رمز صالح لمرة واحدة. احتفظ بالرموز في مكان آمن، فلن تظهر لك مرة أخرى.",
+  "ProfileSecurity.downloadCodes": "تنزيل الرموز",
+  "ProfileSecurity.savedCodes": "حفظت رموزي",
   "ProfileSecurity.twoFactorText":
     "يطلب تسجيل الدخول أيضًا رمزًا من تطبيق المصادقة، فلا تكفي كلمة مرور مسرّبة وحدها.",
   "ProfileSecurity.app": "تطبيق المصادقة",
@@ -2861,7 +2866,15 @@ export default {
   "AuthScreen.signedInText": "لا شيء مطلوب منك هنا.",
   "AuthScreen.newHere": "جديد هنا؟ <link>أنشئ حسابًا</link>",
   "AuthScreen.haveAccount": "لديك حساب بالفعل؟ <link>سجّل الدخول</link>",
-  "AuthScreen.lostDevice": "فقدت جهازك؟ <link>العودة إلى تسجيل الدخول</link>",
+  "AuthScreen.lostDevice": "فقدت جهازك؟ استخدم رمز استرداد",
+  "AuthScreen.recoveryTitle": "استخدم رمز استرداد",
+  "AuthScreen.recoveryHint":
+    "أدخل أحد الرموز التي حفظتها عند إعداد التحقق بخطوتين. كل رمز صالح لمرة واحدة.",
+  "AuthScreen.recoveryCode": "رمز الاسترداد",
+  "AuthScreen.recoveryMissing": "أدخل رمز استرداد.",
+  "AuthScreen.recoveryRejected":
+    "هذا الرمز غير صحيح أو سبق استخدامه. تحقّق منه أو جرّب رمز استرداد آخر.",
+  "AuthScreen.useAuthenticator": "استخدم رمزًا من تطبيق المصادقة بدلًا من ذلك",
   "AuthScreen.sending": "جارٍ الإرسال…",
   "AuthScreen.orCreate": "أو أنشئ حسابًا",
   "AuthScreen.price": "تبدأ على الخطة المجانية.",

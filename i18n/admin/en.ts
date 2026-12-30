@@ -1911,6 +1911,8 @@ export default {
   "AdminFrame.demoCopyFailed": "Couldn't copy",
   "AdminFrame.codeTitle": "Enter your code",
   "AdminFrame.codeText": "Open your authenticator app and enter the six digits it shows.",
+  "AdminFrame.recovery":
+    "Lost your device? You can use a recovery code to sign in to the main app. The admin area requires an authenticator code.",
   "AdminFrame.login": "Email or username",
   "AdminFrame.continue": "Continue",
   "AdminFrame.codeHint": "Six digits from your authenticator app.",

@@ -2080,6 +2080,8 @@ export default {
   "AdminFrame.demoCopyFailed": "Не удалось скопировать",
   "AdminFrame.codeTitle": "Введите код",
   "AdminFrame.codeText": "Откройте приложение-аутентификатор и введите шесть цифр оттуда.",
+  "AdminFrame.recovery":
+    "Потеряли устройство? В основное приложение можно войти по резервному коду. Для входа в админку нужен код из приложения-аутентификатора.",
   "AdminFrame.login": "E-mail или логин",
   "AdminFrame.continue": "Продолжить",
   "AdminFrame.codeHint": "Шесть цифр из приложения-аутентификатора.",

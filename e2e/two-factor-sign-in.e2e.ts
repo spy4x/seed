@@ -1,3 +1,4 @@
+import { expectFitsInLanguages, expectNotCovered } from "@jsr/spy4x__preact-playwright"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, submitAuthForm } from "./fixtures/app.ts"
 import { currentStep, totpCode } from "./fixtures/totp.ts"
@@ -7,6 +8,8 @@ import { signUpWithCode } from "./fixtures/sign-up.ts"
 const apiBase = "http://app.localhost"
 
 test.describe("two-factor sign-in", () => {
+  // A trace or failure screenshot could include a setup secret or a recovery code.
+  test.use({ trace: "off", screenshot: "off", video: "off" })
   test("signs in with a one-time code after the password step", async ({ page, request }) => {
     // A fresh address each run, so the code mail read below is this run's.
     const email = `e2e-two-factor-${uuidV7().slice(-8)}@example.com`
@@ -47,23 +50,111 @@ test.describe("two-factor sign-in", () => {
       await page.locator("[data-e2e=totp-connect-otp]").fill(await totpCode(secret, enrolStep))
       await page.locator("[data-e2e=totp-connect-finish]").click()
       await page.locator("[data-e2e=totp-connect-finish]").waitFor({ state: "detached" })
+      const list = page.locator("[data-e2e=recovery-codes]")
+      const codes = list.locator("code")
+      await expect(page.locator("[data-e2e=recovery-heading]")).toBeFocused()
+      await expect(codes).toHaveCount(10)
+      const languages = ["ar", "de", "es", "fr", "ja", "pt-BR", "ru", "zh-CN", "en"]
+      const chooseLanguage = async (language: string) => {
+        const picker = page.locator("[data-e2e=language-dialog]")
+        await picker.locator(`[role=option][data-value="${language}"]`).click()
+        await expect(page.locator("html")).toHaveAttribute("lang", language)
+        await picker.locator("[data-e2e=language-dialog-done]").click()
+        await expect(picker).toBeHidden()
+      }
+      await expectFitsInLanguages(page, {
+        languages,
+        open: async (language) => {
+          await page.keyboard.press("Escape")
+          await page.locator("[data-e2e=rail-shell-more]").click()
+          await page.locator("[data-e2e=app-shell-sheet-language]").click()
+          await chooseLanguage(language)
+          await expect(list.locator("ul")).toHaveAttribute("dir", "ltr")
+        },
+        target: () => list,
+      })
+      await page.keyboard.press("Escape")
+      await page.locator("[data-e2e=recovery-heading]").focus()
+      const saved = await codes.allTextContents()
+      expect(new Set(saved).size).toBe(10)
+      await page.keyboard.press("Tab")
+      const download = page.locator("[data-e2e=download-codes]")
+      await expect(download).toBeFocused()
+      const file = page.waitForEvent("download")
+      await page.keyboard.press("Enter")
+      const stream = await (await file).createReadStream()
+      let text = ""
+      for await (const chunk of stream) text += chunk
+      expect(text === saved.join("\n")).toBe(true)
+      await expect(codes).toHaveCount(10)
+      await page.keyboard.press("Tab")
+      await expect(page.locator("[data-e2e=saved-codes]")).toBeFocused()
+      await page.keyboard.press("Enter")
+      await expect(list).toHaveCount(0)
+      await expect(page.locator("[data-e2e=totp-disable]")).toBeFocused()
       // Once the app is connected the page offers Disable only.
       await expect(page.locator("[data-e2e=totp-disable]")).toBeVisible()
       await expect(page.locator("[data-e2e=totp-start]")).toHaveCount(0)
 
-      await page.locator("[data-e2e=account-menu-button]").click()
-      await page.getByRole("menuitem", { name: "Sign out" }).click()
-      await page.locator("[data-e2e=auth-form-login]").waitFor()
+      const startChallenge = async () => {
+        await page.locator("[data-e2e=account-menu-button]").click()
+        await page.getByRole("menuitem", { name: "Sign out" }).click()
+        await page.locator("[data-e2e=auth-form-login]").waitFor()
+        await gotoApp(page, "/sign-in", page.locator("[data-e2e=auth-form-login]"))
+        await page.locator("[data-e2e=auth-form-login]").fill(email)
+        await page.locator("[data-e2e=auth-form-password]").fill(password)
+        await submitAuthForm(page, "/totp", page.locator("[data-e2e=auth-form-code]"))
+        // A page for signed-in people sends a session that owes its code to the code page.
+        await gotoApp(page, "/profile/security", page.locator("[data-e2e=auth-form-code]"))
+        await expect(page).toHaveURL("/totp?next=%2Fprofile%2Fsecurity")
+        await page.locator("[data-e2e=use-recovery]").press("Enter")
+      }
 
-      // Password step: the app reloads onto the code screen, which must still ask for the code.
-      await gotoApp(page, "/sign-in", page.locator("[data-e2e=auth-form-login]"))
-      await page.locator("[data-e2e=auth-form-login]").fill(email)
-      await page.locator("[data-e2e=auth-form-password]").fill(password)
-      await submitAuthForm(page, "/totp", page.locator("[data-e2e=auth-form-code]"))
-      // A page for signed-in people sends a session that owes its code to the code page.
+      await startChallenge()
+      const field = page.locator("[data-e2e=recovery-code]")
+      await expect(field).toBeFocused()
+      await field.press("Enter")
+      const error = page.locator("#recovery-code-error")
+      await expect(error).toHaveText("Enter a recovery code.")
+      await expectFitsInLanguages(page, {
+        languages,
+        open: async (language) => {
+          await page.locator("[data-e2e=public-language]").click()
+          await chooseLanguage(language)
+          if (language === "ar") {
+            await expect(page.locator("html")).toHaveAttribute("dir", "rtl")
+            await expect(field).toHaveAttribute("dir", "ltr")
+          }
+          await expectNotCovered(field)
+        },
+        target: () => page.locator("main"),
+      })
+      const rejected =
+        "This code is incorrect or has already been used. Check it or try another recovery code."
+      await field.fill("wrong")
+      await field.press("Enter")
+      await expect(error).toHaveText(rejected)
+      await expect(field).toBeFocused()
+      await field.fill(saved[0])
+      await gotoApp(
+        page,
+        "/profile/security",
+        page.locator("[data-e2e=totp-disable]"),
+        async () => {
+          await field.press("Enter")
+          await page.waitForURL("/profile/security")
+        },
+      )
+      await expect(list).toHaveCount(0)
+
+      await startChallenge()
+      await field.fill(saved[0])
+      await field.press("Enter")
+      await expect(error).toHaveText(rejected)
+      await page.locator("[data-e2e=use-authenticator]").press("Enter")
+      await expect(page.locator("[data-e2e=auth-form-code]")).toBeFocused()
       await gotoApp(page, "/notes", page.locator("[data-e2e=auth-form-code]"))
       await expect(page).toHaveURL("/totp?next=%2Fnotes")
-      await gotoApp(page, "/totp", page.locator("[data-e2e=auth-form-code]"))
       await expect(page.getByRole("heading", { level: 1, name: "No code needed" }))
         .toHaveCount(0)
 

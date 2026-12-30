@@ -1990,6 +1990,8 @@ export default {
   "AdminFrame.codeTitle": "Code eingeben",
   "AdminFrame.codeText":
     "Öffne deine Authenticator-App und gib die sechs Ziffern ein, die sie anzeigt.",
+  "AdminFrame.recovery":
+    "Gerät verloren? In der Haupt-App kannst du dich mit einem Wiederherstellungscode anmelden. Für den Adminbereich brauchst du einen Code aus deiner Authenticator-App.",
   "AdminFrame.login": "E-Mail-Adresse oder Benutzername",
   "AdminFrame.continue": "Weiter",
   "AdminFrame.codeHint": "Sechs Ziffern aus deiner Authenticator-App.",
