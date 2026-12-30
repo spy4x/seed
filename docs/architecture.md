@@ -122,8 +122,9 @@ and the worker drops subscriber jobs.
   The ticket is signed with a key derived from `SUBSCRIBERS_SECRET` and lasts a day. The API takes
   only a ticket at least two seconds old. A post without a usable one (missing, too young,
   expired, forged or used three times) gets a 400 with the reason `SUBSCRIBE_TICKET_REFUSED` and
-  no mail, whatever the address. The SPA holds a press until its ticket is old enough; the MPA
-  says nothing was sent and offers the form again with a fresh ticket.
+  no mail, whatever the address. The SPA and the MPA with JavaScript hold a press until the
+  ticket is old enough. After a refusal the MPA says nothing was sent and offers the form again
+  with a fresh ticket, or a link to retry if the ticket service is unavailable.
 - **Cleanup.** The nightly cleanup removes requests older than a day.
 
 **Issues.** `subscribers:send` runs in the worker container and reads `{ id, subject, preheader?,

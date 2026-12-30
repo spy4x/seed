@@ -131,7 +131,7 @@ Deno.test(`a subscriber's mails are written in the language of the page they sig
     )
 
     await t.step(
-      `one that asked on a Spanish page gets it in Spanish, linking the Spanish page`,
+      `a Spanish confirmation links to the Spanish page when served and the default page otherwise`,
       async () => {
         await enqueueSubscriberMail(
           sql,
@@ -143,7 +143,8 @@ Deno.test(`a subscriber's mails are written in the language of the page they sig
         await processor.drainOnce()
 
         expect(sender.sent.at(-1)?.subject).toBe(`Confirma tu suscripción a app.example.com`)
-        linkIn(sender.sent.at(-1)!, `https://www.example.com/es/subscribe/confirm?`)
+        const prefix = isSiteLanguage(`es`) && DEFAULT_LANGUAGE !== `es` ? `/es` : ``
+        linkIn(sender.sent.at(-1)!, `${setup.siteUrl}${prefix}/subscribe/confirm?`)
       },
     )
 

@@ -35,6 +35,7 @@ export async function purgeDeletedGroups(sql: postgres.Sql): Promise<PurgeResult
       SELECT id
       FROM groups
       WHERE deleted_at < now() - make_interval(days => ${GROUP_RESTORE_DAYS})
+      ORDER BY id
       FOR UPDATE
     `
     if (due.length === 0) return { removed: 0, kept: 0 }

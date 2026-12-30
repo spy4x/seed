@@ -176,6 +176,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "フィードバックを対応済みに",
   "AdminAuditEvent.feedbackMarkedNew": "フィードバックを新規に戻した",
   "AdminAuditEvent.feedbackReplied": "フィードバックに返信した",
+  "AdminAuditEvent.testimonialApproved": "体験談を承認した",
+  "AdminAuditEvent.testimonialWithdrawn": "体験談の承認を取り消した",
   "AdminAuditEvent.signedUp": "新規登録",
   "AdminAuditEvent.signedIn": "ログイン",
   "AdminAuditEvent.signedOut": "ログアウト",
@@ -523,6 +525,8 @@ export default {
   "AdminBillingCustomer.noteHint":
     "この操作をした理由です。ほかのオペレーターが監査ログで確認できます。",
   "AdminBillingCustomer.resultUnknown": "結果が不明です",
+  "AdminBillingCustomer.retryStripe":
+    "Stripe で結果を確認してください。操作が実行されていないことを確認できた場合に限り、このダイアログを閉じてから開き直し、もう一度お試しください。",
   "AdminBlog.listError": "記事を読み込めませんでした。少し待ってから、もう一度お試しください。",
   "AdminBlog.subtitle": "公開サイトの記事を、下書きから公開まで管理します。",
   "AdminBlog.draft": "下書き",
@@ -1861,6 +1865,8 @@ export default {
   "AdminFrame.demoCopyFailed": "コピーできませんでした",
   "AdminFrame.codeTitle": "コードを入力",
   "AdminFrame.codeText": "認証アプリを開き、表示されている6桁の数字を入力してください。",
+  "AdminFrame.recovery":
+    "デバイスをなくしましたか？メインのアプリにはリカバリーコードでログインできます。管理画面へのログインには認証アプリのコードが必要です。",
   "AdminFrame.login": "メールアドレスまたはユーザー名",
   "AdminFrame.continue": "続ける",
   "AdminFrame.codeHint": "認証アプリに表示される6桁の数字。",
@@ -2223,6 +2229,8 @@ export default {
   "AdminImports.ready": "保存待ち",
   "AdminImports.refused": "未インポート",
   "AdminImports.refusedLimit": "プランの上限: <reason>{reason}</reason>",
+  "AdminImports.attachments": "添付ファイル",
+  "AdminImports.storage": "ストレージ",
   "AdminImports.failed": "失敗",
   "AdminImports.needsInput": "入力待ち",
   "AdminImports.inputReason": "待機中: <reason>{reason}</reason>",

@@ -2,6 +2,8 @@
 import { expect } from "@std/expect"
 import { type Context, Hono } from "hono"
 import postgres from "postgres"
+import { BillingStatus, PRO_PLAN_ID } from "@domain/billing"
+import { GroupRole } from "@domain/groups"
 import {
   AuthAuditEventType,
   GuestEventKind,
@@ -306,6 +308,8 @@ Deno.test("the dashboard counts people, sign-ups and activity, and carries no co
       WHERE id = ${alan.id}`
     await sql`INSERT INTO auth_audits (user_id, event_type, created_at)
       VALUES (${ada.id}, ${AuthAuditEventType.SIGNED_IN}, ${now}),
+        (${ada.id}, ${AuthAuditEventType.SIGNED_UP}, ${now}),
+        (${linus.id}, ${AuthAuditEventType.SIGNED_UP}, ${daysAgo(10)}),
         (${grace.id}, ${AuthAuditEventType.SIGNED_IN}, ${daysAgo(1)})`
     await sql`UPDATE users SET last_seen_at = NULL WHERE id IN (${ada.id}, ${grace.id})`
     const [before] = await sql<{ groups: number; notes: number }[]>`
@@ -326,7 +330,7 @@ Deno.test("the dashboard counts people, sign-ups and activity, and carries no co
     expect(stats).toMatchObject({
       people: 3,
       blocked: 1,
-      newThisWeek: { current: 2, previous: 1 },
+      newThisWeek: { current: 1, previous: 1 },
       activeToday: { current: 1, previous: 1 },
       activeThisWeek: { current: 2, previous: 1 },
       groups: before.groups + 1,
@@ -336,10 +340,10 @@ Deno.test("the dashboard counts people, sign-ups and activity, and carries no co
     expect(stats.signUpsPerDay.at(-1)!.day).toBe(day(now))
     expect(nonZero(stats.signUpsPerDay)).toEqual([
       { day: day(daysAgo(10)), count: 1 },
-      { day: day(daysAgo(3)), count: 1 },
       { day: day(now), count: 1 },
     ])
     expect(nonZero(stats.activePerDay)).toEqual([
+      { day: day(daysAgo(10)), count: 1 },
       { day: day(daysAgo(9)), count: 1 },
       { day: day(daysAgo(1)), count: 1 },
       { day: day(now), count: 1 },
@@ -394,6 +398,54 @@ Deno.test("the role script finds a person by the address they sign in with", asy
       .toEqual({ id, previous: UserRole.VIEWER })
     expect((await db.admin.find(id))?.role).toBe(UserRole.OPERATOR)
     expect(await db.admin.setRoleByAddress("nobody@example.com", UserRole.ADMIN, "test")).toBe(null)
+  })
+})
+
+Deno.test(`person detail flags only owned groups that can bill again`, async () => {
+  await withSchema(async (sql) => {
+    const person = await insertAccount(sql, `ada@example.com`)
+    const other = await insertAccount(sql, `peer@example.com`)
+    const { OWNER, ADMIN, EDITOR, VIEWER } = GroupRole
+    const { Active, Trialing, PastDue, Canceled, Incomplete, Paused } = BillingStatus
+    const [home] = await sql<{ id: string }[]>`
+      SELECT id FROM groups WHERE owner_user_id = ${person.id}
+    `
+    const cases = [
+      [`Active`, OWNER, Active, true],
+      [`Admin`, ADMIN, Active, false],
+      [`Canceled`, OWNER, Canceled, false],
+      [`Deleted`, OWNER, Active, false],
+      [`Editor`, EDITOR, Active, false],
+      [`Ending`, OWNER, Active, false],
+      [`Gift`, OWNER, null, false],
+      [`Home`, OWNER, null, false],
+      [`Incomplete`, OWNER, Incomplete, false],
+      [`Past due`, OWNER, PastDue, true],
+      [`Paused`, OWNER, Paused, false],
+      [`Trial`, OWNER, Trialing, true],
+      [`Viewer`, VIEWER, Active, false],
+    ] as const
+    const expected = []
+    for (const [name, role, status, billingContinues] of cases) {
+      const id = name === `Home` ? home.id : uuidV7()
+      if (name !== `Deleted`) expected.push({ id, name, role, billingContinues })
+      if (name === `Home`) continue
+      const owner = role === OWNER ? person.id : other.id
+      await sql`INSERT INTO groups (id, name, owner_user_id, deleted_at)
+        VALUES (${id}, ${name}, ${owner}, ${name === `Deleted` ? new Date() : null})`
+      await sql`INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+        VALUES (${id}, ${person.id}, ${role}, ${owner})`
+      if (status === null) {
+        await sql`INSERT INTO billing_gifts (id, group_id, plan_id, reason, given_by, given_at)
+          VALUES (${uuidV7()}, ${id}, ${PRO_PLAN_ID}, 'gift', ${other.id}, now())`
+      } else {
+        await sql`INSERT INTO subscriptions (group_id, provider_subscription_id, status,
+          cancel_at_period_end, provider_event_at, provider_event_rank, past_due_since)
+          VALUES (${id}, ${id}, ${status}, ${name === `Ending`}, now(), 1,
+            ${status === PastDue ? new Date() : null})`
+      }
+    }
+    expect((await readAdminUserParts(sql, person.id)).groups).toEqual(expected)
   })
 })
 

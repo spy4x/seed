@@ -20,6 +20,10 @@ Set `DEMO_MODE=true` in the server's env file (`infra/envs/.env.prod`, which `de
 copies). The worker, the SPA, the API and the website read it (`infra/compose/compose.shared.yml`);
 the API and the website need it only for the admin panel's public administrator.
 
+For [Seed's own demo](deploy-updates.md#deploy), deploy a clean main commit from the hourly
+scheduler workstation after both providers pass. Products remove `AGENTS.seed.md` when they
+[start from Seed](products.md), so their own demos need no Seed scheduler.
+
 The worker gets `AUTH_PEPPER` in every product, not only when `DEMO_MODE=true`, because
 `operator:create` ([Operator access](operator-access.md)) runs in its container and hashes the new
 administrator's password with the API's pepper. On the demo, the reset hashes the demo
@@ -165,6 +169,8 @@ updates the demo in the same PR:
   no guests, because every visitor who presses "Try it now" makes one). A table that must
   survive the night goes into `KEPT_TABLES`, with the reason, and references no table the wipe
   empties: `TRUNCATE ... CASCADE` would empty it too.
+- **Deleted members' activity** (`groups.deleted_actor_active` and `groups.deleted_actors_together`)
+  goes with the groups on wipe. The seed leaves both empty because its actors still have accounts.
 - **MCP OAuth** records (`mcp_oauth`) and the approvals they belong to (rows of `api_tokens` with an
   `oauth_client_id`) are wiped every night. The seed writes neither, because only a visitor can
   authorize an assistant. App credentials (`app_credentials`) are wiped too, and the seed writes

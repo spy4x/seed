@@ -26,7 +26,7 @@ import {
 } from "./auth.ts"
 import { configureAnalytics } from "../analytics.ts"
 import { startPassedBotCheck } from "./bot-check-testing.ts"
-import { sessionState, signOutChosen } from "./session.ts"
+import { replaceSignIn, sessionState, signOutChosen } from "./session.ts"
 import { forgetReferral, keepReferral, useReferralStorage } from "./referral.ts"
 
 const realFetch = globalThis.fetch
@@ -681,17 +681,6 @@ describe("a sign-up from an invitation link", () => {
   })
 })
 
-/** Makes every request answer 200 with `{ success: true }`. */
-function apiSucceeds() {
-  globalThis.fetch = () =>
-    Promise.resolve(
-      new Response(JSON.stringify({ success: true }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }),
-    )
-}
-
 describe("two-factor enrolment", () => {
   afterEach(() => {
     globalThis.fetch = realFetch
@@ -703,11 +692,26 @@ describe("two-factor enrolment", () => {
       ...sessionState.value,
       user: { ...user, mfa: UserMFAStatus.CONFIGURATION_NOT_FINISHED } as unknown as User,
     }
-    apiSucceeds()
+    const recoveryCodes = [`ABCD-EFGH-IJKL-MNOP`]
+    globalThis.fetch = () => Promise.resolve(Response.json({ success: true, recoveryCodes }))
 
-    expect(await totpConnectFinish("123456")).toEqual({ ok: true })
+    expect(await totpConnectFinish("123456")).toEqual({ ok: true, recoveryCodes })
 
     expect(sessionState.value.user?.mfa).toBe(UserMFAStatus.CONFIGURED)
+  })
+
+  it(`discards a late setup response when the signed-in account changes`, async () => {
+    const reply = Promise.withResolvers<Response>()
+    globalThis.fetch = () => reply.promise
+    sessionState.value = { ...sessionState.value, user: user as User }
+    const result = totpConnectFinish(`123456`)
+    replaceSignIn({
+      ...sessionState.value,
+      user: { ...sessionState.value.user!, id: 2, mfa: UserMFAStatus.NOT_CONFIGURED },
+    })
+    reply.resolve(Response.json({ success: true, recoveryCodes: [`previous account`] }))
+    expect(await result).toEqual({ ok: false })
+    expect(sessionState.value.user?.mfa).toBe(UserMFAStatus.NOT_CONFIGURED)
   })
 
   const otp: string = "123456"
@@ -1155,6 +1159,32 @@ describe("signing in while the server cannot be reached (#1690)", () => {
     expect(result).toEqual({ ok: false, offline: true })
     expect(sessionState.value.user).toBeNull()
     expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+
+  it(`retries a refused recovery code on the same challenge and signs in without disabling MFA`, async () => {
+    sessionState.value = { ...sessionState.value, isMfaRequired: true }
+    const calls: unknown[] = []
+    const signedIn = { ...user, mfa: UserMFAStatus.CONFIGURED }
+    globalThis.fetch = (path, init) => {
+      calls.push([String(path), init?.method, JSON.parse(String(init?.body))])
+      return Promise.resolve(
+        calls.length === 1
+          ? Response.json({
+            error: { code: `unauthorized`, reason: `CODE_INCORRECT`, message: `Invalid` },
+          }, { status: 401 })
+          : Response.json(signedIn),
+      )
+    }
+    expect((await checkTotp({ code: `wrong` })).refusal?.reason).toBe(`CODE_INCORRECT`)
+    expect(sessionState.value.isMfaRequired).toBe(true)
+    expect(sessionState.value.user).toBeNull()
+    expect(await checkTotp({ code: `ABCD-EFGH-IJKL-MNOP` })).toEqual({ ok: true })
+    expect(calls).toEqual([
+      [`/api/auth/totp/recover`, `POST`, { code: `wrong` }],
+      [`/api/auth/totp/recover`, `POST`, { code: `ABCD-EFGH-IJKL-MNOP` }],
+    ])
+    expect(sessionState.value.user).toEqual(signedIn)
+    expect(sessionState.value.isMfaRequired).toBe(false)
   })
 
   it("stays silent when the passkey options request was aborted", async () => {

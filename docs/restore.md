@@ -26,10 +26,11 @@ never overwritten.
      -c 'ALTER DATABASE "<db>" RENAME TO "<db>_before_restore"' -c 'CREATE DATABASE "<db>"'
    ```
 
-3. List this project's database snapshots:
+3. List this project's database snapshots. Keep `--build` on each run so Compose builds from
+   the current checkout. An older backup image can run an outdated restore script.
 
    ```sh
-   deno task compose run --rm backup restore
+   deno task compose run --build --rm backup restore
    ```
 
 4. Choose one by its date. The newest is not always right: a snapshot made after the damage holds
@@ -39,7 +40,7 @@ never overwritten.
 5. Restore it by its id. It names the snapshot and its time before it changes anything:
 
    ```sh
-   deno task compose run --rm backup restore <snapshot id>
+   deno task compose run --build --rm backup restore <snapshot id>
    ```
 
    Its last step signs everyone out and prints how many sessions, tokens and invitations it ended.
@@ -455,8 +456,8 @@ Restore into a spare database once, so you know the backup can be read before yo
 2. List the snapshots and restore one into it:
 
    ```sh
-   deno task compose run --rm backup restore
-   deno task compose run --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
+   deno task compose run --build --rm backup restore
+   deno task compose run --build --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
    ```
 
    To check the sessions and tokens too, add `--keep-sign-ins` after the id. Never start the app on

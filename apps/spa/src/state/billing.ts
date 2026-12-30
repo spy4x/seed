@@ -148,6 +148,7 @@ export function createBillingStore(
     action: string,
     unreachable: string,
     body?: unknown,
+    beforeLeave?: () => void,
   ): Promise<void> {
     if (pending.value) return
     pending.value = true
@@ -177,6 +178,7 @@ export function createBillingStore(
         error.value = { groupId, message: { key: UNSAFE_PAGE }, id: ++refusals }
         return
       }
+      beforeLeave?.()
       leaving = true
       leave(url)
     } catch (_unreachable) {
@@ -196,9 +198,10 @@ export function createBillingStore(
     planId: string,
     period: BillingPeriod = BillingPeriod.Monthly,
     founding = false,
+    beforeLeave?: () => void,
   ): Promise<void> {
     const body = { planId, period, ...(founding && { founding }) }
-    return open(groupId, "/checkout", CHECKOUT_UNREACHABLE, body)
+    return open(groupId, "/checkout", CHECKOUT_UNREACHABLE, body, beforeLeave)
   }
 
   /** The person left the tab: coming back shows no old refusal. */
@@ -212,10 +215,14 @@ export function createBillingStore(
   }
 
   /** Opens the provider's checkout for one of `productId`, paid once. */
-  async function purchase(groupId: string, productId: string): Promise<void> {
+  async function purchase(
+    groupId: string,
+    productId: string,
+    beforeLeave?: () => void,
+  ): Promise<void> {
     if (pending.value) return
     buying.value = productId
-    await open(groupId, "/purchase", CHECKOUT_UNREACHABLE, { productId })
+    await open(groupId, "/purchase", CHECKOUT_UNREACHABLE, { productId }, beforeLeave)
     if (!pending.value) buying.value = null
   }
 

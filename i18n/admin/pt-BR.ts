@@ -187,6 +187,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "Feedback marcado como resolvido",
   "AdminAuditEvent.feedbackMarkedNew": "Feedback marcado como novo",
   "AdminAuditEvent.feedbackReplied": "Feedback respondido",
+  "AdminAuditEvent.testimonialApproved": "Depoimento aprovado",
+  "AdminAuditEvent.testimonialWithdrawn": "Aprovação do depoimento retirada",
   "AdminAuditEvent.signedUp": "Criou a conta",
   "AdminAuditEvent.signedIn": "Entrou",
   "AdminAuditEvent.signedOut": "Saiu",
@@ -542,6 +544,8 @@ export default {
   "AdminBillingCustomer.noteHint":
     "Por que você fez isso. Outros operadores veem no registro de auditoria.",
   "AdminBillingCustomer.resultUnknown": "Resultado desconhecido",
+  "AdminBillingCustomer.retryStripe":
+    "Confira o resultado no Stripe. Somente se confirmar que a ação não foi realizada, feche e reabra esta caixa de diálogo para tentar novamente.",
   "AdminBlog.listError": "Não foi possível carregar os posts. Tente de novo daqui a pouco.",
   "AdminBlog.subtitle": "Posts do site público, do rascunho à publicação.",
   "AdminBlog.draft": "Rascunho",
@@ -2026,6 +2030,8 @@ export default {
   "AdminFrame.demoCopyFailed": "Não foi possível copiar",
   "AdminFrame.codeTitle": "Digite seu código",
   "AdminFrame.codeText": "Abra seu app autenticador e digite os seis dígitos que ele mostra.",
+  "AdminFrame.recovery":
+    "Perdeu seu dispositivo? Você pode usar um código de recuperação para entrar no app principal. Para entrar no painel de administração, você precisa de um código do app autenticador.",
   "AdminFrame.login": "E-mail ou nome de usuário",
   "AdminFrame.continue": "Continuar",
   "AdminFrame.codeHint": "Seis dígitos do seu app autenticador.",
@@ -2414,6 +2420,8 @@ export default {
   "AdminImports.ready": "Pronta",
   "AdminImports.refused": "Ainda não importado",
   "AdminImports.refusedLimit": "Limite do plano: <reason>{reason}</reason>",
+  "AdminImports.attachments": "Anexos",
+  "AdminImports.storage": "Armazenamento",
   "AdminImports.failed": "Com falha",
   "AdminImports.needsInput": "Aguarda resposta",
   "AdminImports.inputReason": "Aguardando: <reason>{reason}</reason>",

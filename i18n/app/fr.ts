@@ -248,9 +248,10 @@ export default {
   "GroupEditor.switch": "Passer à ce groupe",
   "GroupEditor.transfer": "Transférer la propriété",
   "GroupEditor.export": "Exporter en JSON",
-  "GroupEditor.exportHint": "Le seul fichier réimportable",
+  "GroupEditor.exportHint": "Le seul fichier réimportable. Les pièces jointes n’y sont pas.",
   "GroupEditor.exportSpreadsheets": "Exporter en feuilles de calcul",
-  "GroupEditor.exportSpreadsheetsHint": "Un ZIP pour un tableur ou un comptable",
+  "GroupEditor.exportSpreadsheetsHint":
+    "Un ZIP pour un tableur ou un comptable. Les pièces jointes n’y sont pas.",
   "GroupEditor.exporting": "Préparation…",
   "GroupEditor.offline": "Vous êtes hors ligne",
   "GroupEditor.moveAll": "Déplacer toutes les données…",
@@ -373,6 +374,7 @@ export default {
     "Ce fichier provient d’une version plus récente de l’application. Mettez l’application à jour, ou exportez à nouveau depuis une version correspondante.",
   "GroupImport.notExport": "Ce n’est pas un fichier d’export de groupe.",
   "GroupImport.tooLarge": "Le fichier dépasse {size} Mo.",
+  "GroupImport.uploading": "Envoi du fichier…",
   "GroupImport.checking": "Vérification du fichier…",
   "GroupImport.contains": "Contenu : {contents}.",
   "GroupImport.skipped": "Non importé, car désactivé dans cette application : {contents}.",
@@ -387,6 +389,8 @@ export default {
     "Il vous faut une connexion pour vérifier et importer un fichier. Votre fichier reste sélectionné.",
   "GroupImport.file": "Fichier d’export",
   "GroupImport.fileHint": "Un fichier .json exporté depuis un groupe, jusqu’à {size} Mo.",
+  "GroupImport.fileHintAnySize":
+    "Un fichier .json exporté depuis un groupe, de n’importe quelle taille.",
   "GroupImport.browse": "Choisir un fichier",
   "GroupImport.chooseAnother": "Choisir un autre fichier",
   "GroupImport.retry": "Réessayer",
@@ -404,6 +408,14 @@ export default {
       "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} notes. Ce fichier en contient {notes}.",
     "other":
       "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} notes. Ce fichier en contient {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} note. Ce fichier en contient plus.",
+    "many":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} notes. Ce fichier en contient plus.",
+    "other":
+      "Un nouveau groupe démarre avec le forfait Gratuit, qui contient jusqu’à {count} notes. Ce fichier en contient plus.",
   },
   "GroupImport.planMembers": {
     "one":
@@ -874,6 +886,7 @@ export default {
     "other": "Avec {count} membres, <group>{group}</group> paierait {total} par an.",
   },
   "GroupBillingPanel.saving": "{amount} de moins qu’en payant chaque mois.",
+  "GroupBillingPanel.savingMember": "{amount} de moins par membre qu’en payant chaque mois.",
   "GroupBillingPanel.finePrintYear":
     "Facturé chaque année, par membre. Résiliez à tout moment et gardez {plan} jusqu’à la fin de la période.",
   "GroupBillingPanel.trialThenYear":
@@ -932,7 +945,8 @@ export default {
     "other": "Vous avez changé d’avis ? Demandez un remboursement complet sous {count} jours.",
   },
   "GroupBillingPanel.yearlyOffer": "Ou {price} par an, soit {amount} de moins.",
-  "GroupBillingPanel.yearlyOfferMember": "Ou {price} par membre et par an, soit {amount} de moins.",
+  "GroupBillingPanel.yearlyOfferMember":
+    "Ou {price} par membre et par an, soit {amount} de moins par membre.",
   "GroupBillingPanel.continueToPaymentYear": "Passer au paiement annuel",
   "GroupBillingPanel.upgradeYear": "Passer à {plan} en annuel",
   "GroupBillingPanel.renewsYear":
@@ -1951,6 +1965,11 @@ export default {
   "ProfileSecurity.noPassword": "Aucun. Vous vous connectez avec {names}.",
   "ProfileSecurity.passwordAsked": "Demandé lorsque vous vous connectez sur un nouvel appareil.",
   "ProfileSecurity.twoFactor": "Double authentification",
+  "ProfileSecurity.saveCodes": "Enregistrez vos codes de récupération",
+  "ProfileSecurity.codesHint":
+    "Si vous perdez l’accès à votre application d’authentification, utilisez l’un de ces codes pour vous connecter. Chaque code ne fonctionne qu’une fois. Conservez-les en lieu sûr. Ils ne s’afficheront plus.",
+  "ProfileSecurity.downloadCodes": "Télécharger les codes",
+  "ProfileSecurity.savedCodes": "J’ai enregistré mes codes",
   "ProfileSecurity.twoFactorText":
     "La connexion demande aussi un code d’une application d’authentification : un mot de passe divulgué ne suffit donc pas.",
   "ProfileSecurity.app": "Application d’authentification",
@@ -1985,6 +2004,10 @@ export default {
   "ProfileSecurity.turningOn": "Activation…",
   "ProfileSecurity.turnOn": "Activer",
   "ProfileSecurity.turnOffTitle": "Désactiver la double authentification ?",
+  "ProfileSecurity.usePasskey": "Utiliser ma connexion récente par clé d’accès",
+  "ProfileSecurity.turnOffWarning": "La connexion ne demandera plus de code.",
+  "ProfileSecurity.passkeyRetry":
+    "Si votre dernière connexion remonte à plus de cinq minutes ou si vous avez utilisé une autre méthode, reconnectez-vous avec votre clé d’accès. Revenez ensuite ici et réessayez dans les cinq minutes.",
   "ProfileSecurity.turnOffCode":
     "La connexion ne demandera plus de code. Saisissez un code de votre application d’authentification pour confirmer qu’il s’agit bien de vous. Vous pourrez réactiver la double authentification à tout moment.",
   "ProfileSecurity.turnOffPassword":
@@ -2775,7 +2798,15 @@ export default {
   "AuthScreen.signedInText": "Rien à faire ici.",
   "AuthScreen.newHere": "Nouveau ici ? <link>Créer un compte</link>",
   "AuthScreen.haveAccount": "Vous avez déjà un compte ? <link>Se connecter</link>",
-  "AuthScreen.lostDevice": "Appareil perdu ? <link>Retour à la connexion</link>",
+  "AuthScreen.lostDevice": "Appareil perdu ? Utiliser un code de récupération",
+  "AuthScreen.recoveryTitle": "Utiliser un code de récupération",
+  "AuthScreen.recoveryHint":
+    "Saisissez l’un des codes enregistrés lors de l’activation de la double authentification. Chaque code ne fonctionne qu’une fois.",
+  "AuthScreen.recoveryCode": "Code de récupération",
+  "AuthScreen.recoveryMissing": "Saisissez un code de récupération.",
+  "AuthScreen.recoveryRejected":
+    "Ce code est incorrect ou a déjà été utilisé. Vérifiez-le ou essayez un autre code de récupération.",
+  "AuthScreen.useAuthenticator": "Utiliser un code de l’application d’authentification",
   "AuthScreen.sending": "Envoi…",
   "AuthScreen.orCreate": "ou créez un compte",
   "AuthScreen.price": "Vous démarrez avec le forfait Gratuit.",
