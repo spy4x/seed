@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks"
+import { useEffect, useLayoutEffect, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { useAppText } from "@ui/shell/i18n.ts"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
@@ -38,11 +38,11 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   const group = groups.find((candidate) => candidate.id === groupId) ?? null
   const allowed = group !== null && canManageInvitations(group.role)
   // The page starts from an empty form and no link, whatever an earlier page left in the store.
-  useEffect(() => {
+  useLayoutEffect(() => {
     invites.closeGroup()
     return () => invites.closeGroup()
   }, [groupId])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!allowed) return
     void invites.open(groupId)
     // The group's page has read the plan already. A second read drops it until the server answers,

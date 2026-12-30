@@ -906,11 +906,11 @@ Deno.test("finishing a set-up whose secret was replaced meanwhile changes nothin
     const newer = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
     expect(await userTotp.savePending(id, newer)).toBe(true)
 
-    expect(await userTotp.confirm(id, secret, 1)).toBe(false)
+    expect(await userTotp.confirm(id, secret, 1, [])).toBe(false)
 
     const pending = { secret: newer, confirmed: false, step: null }
     expect((await secondFactorOf(sql, id)).rows).toEqual([pending])
-    expect(await userTotp.confirm(id, newer, 1)).toBe(true)
+    expect(await userTotp.confirm(id, newer, 1, [])).toBe(true)
   })
 })
 

@@ -650,10 +650,11 @@ the endpoint's 401. `GET /authorize` only draws the approval page, without a scr
 it, after the password and an owed second factor. The password shares the lock and the per-person
 budget (`strictByUser`) of personal tokens and the other password checks of a signed-in person. The
 one-time code shares sign-in's lock on wrong codes, but not the smaller request budget of
-`/totp/check` (`otpByUser`). Whoever has no full session of their own, an operator who views as
-someone included, goes to sign-in and comes back. A guest, who has no password, cannot approve. The
-row is named after the host of the client's metadata address, never after the name the client gives
-itself. An app that connects with a person's own credentials is named as that person named them.
+`/totp/check` and `/totp/recover` (`otpByUser`). Whoever has no full session of their own, an
+operator who views as someone included, goes to sign-in and comes back. A guest, who has no
+password, cannot approve. The row is named after the host of the client's metadata address, never
+after the name the client gives itself. An app that connects with a person's own credentials is
+named as that person named them.
 
 ### Credentials for an app
 

@@ -46,9 +46,43 @@ describe("POST /auth/totp/check", () => {
   })
 })
 
+describe("recovery codes over HTTP", () => {
+  const finish = {
+    method: "POST",
+    path: "/auth/totp/connect/finish",
+    body: { otp: "123456" },
+  } as const
+
+  it("answers a finished set-up with the recovery codes and forbids storing the answer", async () => {
+    const response = await send(buildApp().app, finish, sameOriginHeaders)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      success: true,
+      recoveryCodes: ["ABCD-EFGH-IJKL-MNOP"],
+    })
+    expect(response.headers.get("cache-control")).toBe("no-store")
+  })
+
+  it("refuses a recovery code over 64 characters with 400 before counting or checking it", async () => {
+    const { app, calls, failureCalls } = buildApp()
+    const recover = {
+      method: "POST",
+      path: "/auth/totp/recover",
+      body: { code: "A".repeat(65) },
+    } as const
+    const response = await send(app, recover, sameOriginHeaders)
+
+    expect(response.status).toBe(400)
+    expect(await apiError(response)).toMatchObject({ code: "bad_request", reason: "validation" })
+    expect(calls).toEqual([])
+    expect(failureCalls).toEqual([])
+  })
+})
+
 describe("auth routes count wrong one-time codes per user", () => {
   const otpRoutes = sessionRoutes.filter((route) =>
-    ["/auth/totp/check", "/auth/totp/connect/finish"].includes(route.path)
+    ["/auth/totp/check", "/auth/totp/recover", "/auth/totp/connect/finish"].includes(route.path)
   )
 
   for (const route of otpRoutes) {
@@ -75,7 +109,7 @@ describe("auth routes count wrong one-time codes per user", () => {
       const { app, calls, failureCalls } = buildApp(undefined, { succeed: false })
       const response = await send(app, route, sameOriginHeaders)
 
-      expect(response.status).toBe(route.operation === "checkTotp" ? 401 : 400)
+      expect(response.status).toBe(route.operation === "connectTotpFinish" ? 400 : 401)
       expect((await apiError(response)).reason).toBe(`CODE_INCORRECT`)
       expect(failureCalls).toEqual(["begin", "fail"])
       expect(calls).toEqual([route.operation])
