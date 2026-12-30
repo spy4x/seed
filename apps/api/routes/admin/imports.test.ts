@@ -49,6 +49,7 @@ const COUNTS = {
   "needs-input": 0,
   reading: 0,
   ready: 0,
+  refused: 0,
   committing: 0,
   committed: 1,
   undone: 0,
@@ -106,6 +107,12 @@ describe(`the admin imports route`, () => {
       readMs: 2000,
       saveMs: 5000,
     })
+  })
+
+  it(`passes the refused chip and page to the list`, async () => {
+    const { app, calls } = buildApp()
+    await get(app, `/imports?status=refused&page=2`)
+    expect(calls).toEqual([{ status: `refused`, page: 2 }])
   })
 
   it(`reads an unknown status or page as the first page of all`, async () => {

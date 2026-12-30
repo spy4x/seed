@@ -2128,6 +2128,8 @@ export default {
   "AdminImports.ready": "待保存",
   "AdminImports.refused": "尚未导入",
   "AdminImports.refusedLimit": "套餐上限：<reason>{reason}</reason>",
+  "AdminImports.attachments": "附件",
+  "AdminImports.storage": "存储空间",
   "AdminImports.failed": "失败",
   "AdminImports.needsInput": "等待输入",
   "AdminImports.inputReason": "等待：<reason>{reason}</reason>",

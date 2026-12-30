@@ -1637,6 +1637,7 @@ AdminGroups.status	920e413c7d411b61
 AdminGroups.subtitle	484fbe19c6ca13f9
 AdminGroups.title	39bbb719fa2b9d22
 AdminImports.all	a52ace420f2175d0
+AdminImports.attachments	634de114775082f0
 AdminImports.chip	b36c149f61f50d60
 AdminImports.committed	b5c120b316c237a0
 AdminImports.committing	096b73624b092bdc
@@ -1666,6 +1667,7 @@ AdminImports.savedIn	0bb2a6d7375cc9da
 AdminImports.showAll	2150d8df37e48957
 AdminImports.skipped	c83bffd9361f452d
 AdminImports.status	920e413c7d411b61
+AdminImports.storage	a69c4dece144a46e
 AdminImports.subtitle	33a39b083abf445c
 AdminImports.timing	fc4e84255a41a3a2
 AdminImports.title	7df60b64e7ef61e3

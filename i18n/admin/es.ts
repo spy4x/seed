@@ -2429,6 +2429,8 @@ export default {
   "AdminImports.ready": "Lista",
   "AdminImports.refused": "Aún sin importar",
   "AdminImports.refusedLimit": "Límite del plan: <reason>{reason}</reason>",
+  "AdminImports.attachments": "Archivos adjuntos",
+  "AdminImports.storage": "Almacenamiento",
   "AdminImports.failed": "Fallida",
   "AdminImports.needsInput": "Espera respuesta",
   "AdminImports.inputReason": "Esperando: <reason>{reason}</reason>",
