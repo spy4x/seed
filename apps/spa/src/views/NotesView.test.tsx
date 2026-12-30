@@ -250,9 +250,70 @@ describe("NotesView", () => {
         await act(() => more()!.click())
         expect(reads).toBe(2)
         expect(more()).toBeNull()
+        expect(document.activeElement?.getAttribute("data-e2e")).toBe("filter-search")
       } finally {
         notesStore.loadMore = original.loadMore
         notesStore.nextCursor.value = original.cursor
+      }
+    })
+
+    it("focuses the first new match in display order, even on the last page", async () => {
+      const original = notesStore.notes.value
+      const cursor = notesStore.nextCursor.value
+      const load = notesStore.loadMore
+      const more = () => root!.querySelector<HTMLButtonElement>("[data-e2e=notes-more]")!
+      const alpha = { ...original[0], id: "0193a5c0-0000-7000-8000-000000000003", title: "Trip A" }
+      const beta = { ...alpha, id: "0193a5c0-0000-7000-8000-000000000004", title: "Trip B" }
+      const gamma = { ...alpha, id: "0193a5c0-0000-7000-8000-000000000005", title: "Trip C" }
+      try {
+        notesStore.nextCursor.value = "two"
+        notesStore.loadMore = () => {
+          const second = notesStore.nextCursor.value === "two"
+          const page = second ? [gamma, alpha] : [beta]
+          notesStore.notes.value = [...notesStore.notes.value, ...page]
+          notesStore.nextCursor.value = second ? "three" : null
+          return Promise.resolve()
+        }
+        await mountAt("/notes?q=trip&sort=title&dir=asc")
+        for (const note of [alpha, beta]) {
+          more().focus()
+          await act(() => more().click())
+          expect(document.activeElement?.closest("[role=listitem]")?.getAttribute("data-e2e"))
+            .toBe(`note-${note.id}`)
+        }
+      } finally {
+        notesStore.notes.value = original
+        notesStore.nextCursor.value = cursor
+        notesStore.loadMore = load
+      }
+    })
+
+    it("leaves focus where you moved it while loading and on later updates", async () => {
+      const original = notesStore.notes.value
+      const cursor = notesStore.nextCursor.value
+      const load = notesStore.loadMore
+      try {
+        notesStore.nextCursor.value = "two"
+        notesStore.loadMore = () => Promise.resolve()
+        await mountAt("/notes?q=trip")
+        const more = root!.querySelector<HTMLButtonElement>("[data-e2e=notes-more]")!
+        more.focus()
+        await act(() => more.click())
+        root!.querySelector<HTMLInputElement>("[data-e2e=filter-search]")!.focus()
+        await act(() => {
+          notesStore.notes.value = [{ ...original[0], title: "Trip" }]
+          notesStore.nextCursor.value = "three"
+        })
+        expect(document.activeElement?.getAttribute("data-e2e")).toBe("filter-search")
+        more.focus()
+        await act(() => {
+          notesStore.nextCursor.value = "four"
+        })
+        expect(document.activeElement === more).toBe(true)
+      } finally {
+        notesStore.notes.value = original
+        notesStore.nextCursor.value = cursor
+        notesStore.loadMore = load
       }
     })
 

@@ -210,7 +210,7 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
         : null}
       notes={notes}
       endRef={watch ? end : undefined}
-      onLoadMore={filtered && cursor ? store.loadMore : undefined}
+      nextPage={filtered && cursor ? { cursor, load: store.loadMore } : undefined}
       tags={tagsStore.tags.value}
       // `n` is bound while the notes are on (`shortcutRows`), and only then is this page routed.
       singleKeys={singleKeys.on.value}
