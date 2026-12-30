@@ -369,7 +369,7 @@ it(`refuses to close the dialog of an action that is on its way`, async () => {
 const sentKeys = (calls: { method: string; body: Record<string, unknown> | null }[]) =>
   calls.filter((call) => call.method === `POST`).map((call) => call.body?.idempotencyKey)
 
-// Stripe can cache a 500 by key even when the action went through (#2834).
+// Stripe can cache a 500 by key even when the action went through.
 for (
   const [name, action, applied] of [
     [`completed refund`, REFUND, true],
