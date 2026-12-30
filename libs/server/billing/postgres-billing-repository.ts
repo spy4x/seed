@@ -77,9 +77,11 @@ export class PostgresBillingRepository implements BillingRepository {
     return purchasedProductsOf(this.sql, groupId)
   }
 
-  async get(groupId: string): Promise<StoredSubscription | null> {
+  /** A trial reminder locks the subscription until it has released a skipped job's slot. */
+  async get(groupId: string, lock?: postgres.TransactionSql): Promise<StoredSubscription | null> {
+    const sql = lock ?? this.sql
     const row = (
-      await this.sql<SubscriptionRow[]>`
+      await sql<SubscriptionRow[]>`
         SELECT
           group_id,
           provider_subscription_id,
@@ -95,6 +97,7 @@ export class PostgresBillingRepository implements BillingRepository {
           founding
         FROM subscriptions
         WHERE group_id = ${groupId}
+        ${lock ? sql`FOR UPDATE` : sql``}
       `
     )[0]
     return row
@@ -467,7 +470,7 @@ export class PostgresBillingRepository implements BillingRepository {
 
 /**
  * Queues the owner's mails this change calls for: a payment that just failed, a cancellation just
- * made, and, for a trial whose end is new, the notice {@link trialNoticeAt} before that end. Each
+ * made, and, for a new, moved or resumed trial, the notice {@link trialNoticeAt} before its end. Each
  * job checks again when it runs that its notice still holds.
  */
 async function scheduleNotices(
@@ -488,7 +491,8 @@ async function scheduleNotices(
   }
   if (
     after.status === SubscriptionStatus.Trialing && after.trialEnd !== null &&
-    before?.trialEnd?.getTime() !== after.trialEnd.getTime()
+    (before?.trialEnd?.getTime() !== after.trialEnd.getTime() ||
+      (before.cancelAtPeriodEnd && !after.cancelAtPeriodEnd))
   ) {
     await scheduleBillingNotice(
       sql,
