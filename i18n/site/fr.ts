@@ -180,6 +180,11 @@ export default {
     "L’application, l’espace d’administration et ce site web en neuf langues : {languages}",
   "HomeStatus.notBuiltAndroid": "Une application Android sur le Play Store",
   "HomeStatus.notBuiltDesktop": "Une application de bureau pour Windows, macOS et Linux",
+  "Testimonials.eyebrow": "Avec leurs mots",
+  "Testimonials.title": "L’avis de personnes qui ont essayé Seed",
+  "Testimonials.lead":
+    "Une sélection des avis envoyés depuis l’application Seed, publiés en entier avec l’accord de leurs auteurs.",
+  "Testimonials.pictureAlt": "Photo de profil de la personne citée",
   "HomeFaq.tryQuestion": "Puis-je l’essayer sans compte ?",
   "HomeFaq.tryAnswer":
     "Oui. « Essayer la démo en ligne » ouvre l’application dans un compte invité avec des données d’exemple, sans adresse e-mail ni mot de passe. Vous pouvez ajouter une méthode de connexion, mais la démo est quand même effacée chaque jour. Seed lui-même ne demande aucun compte : clonez-le depuis GitHub.",
