@@ -2191,6 +2191,7 @@ AdminUser.doneRoleSupervisor	156320ec971037aa
 AdminUser.doneRoleViewer	36085296bd3aa52f
 AdminUser.doneUnblock	ee2f3d05dc2a792e
 AdminUser.doneUnlinkTelegram	3278a2a79a1e0ef7
+AdminUser.doneViewAs	0a723eec7fa6e9e5
 AdminUser.end	f4db1e48476f6075
 AdminUser.endAll	0960d35712b68807
 AdminUser.endAllSessions	8155dd5883c6fe59
@@ -2274,6 +2275,17 @@ AdminUser.unlinkTelegram	8f171ffb1ab193d4
 AdminUser.unlinkTelegramText	3b8e3c94cea6579c
 AdminUser.unlinkTelegramTitle	4c17e068cbad3c7a
 AdminUser.unlinking	2b036ab9b6569965
+AdminUser.viewAs	bc1c05b7dc22e17e
+AdminUser.viewAsBlocked	578d69d57d625a8e
+AdminUser.viewAsBusy	c926c2c50e65d5a5
+AdminUser.viewAsDemo	7a7c41e3386851d3
+AdminUser.viewAsOpening	ce7fea35663c3b6c
+AdminUser.viewAsOperator	6361b0592bef87b9
+AdminUser.viewAsPopupBlocked	96a5c6141d790bed
+AdminUser.viewAsSubmit	eb58d4dcc09cf5e9
+AdminUser.viewAsTabClosed	fd11774aeca2678e
+AdminUser.viewAsText	75352ff81506e573
+AdminUser.viewAsTitle	99dfc9ae673415dc
 AdminUser.you	08b041935798fbf6
 AdminUsers.aToZ	790e831a32e5ab6f
 AdminUsers.account	7e1b0d5641f2640c

@@ -1199,6 +1199,10 @@ SubscriptionConfirm.question	1e348602fa9a76f9
 SubscriptionConfirm.questionNoEmail	d78bfdf8d0e610f7
 SubscriptionConfirm.submit	eebdd24a77d9ad32
 SubscriptionConfirm.title	85f32e23f5b1091c
+Testimonials.eyebrow	569b459eca0da12c
+Testimonials.lead	d308ac40d5b231a9
+Testimonials.pictureAlt	761dd2a589574650
+Testimonials.title	8e7da918c008d65b
 TryEntry.label	271c3b95f099b2c7
 TwoPaths.hireAction	ab31a4889c3e7401
 TwoPaths.hireFixes	aeb531d4d5419142

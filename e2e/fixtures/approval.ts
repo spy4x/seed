@@ -13,6 +13,22 @@ export const CLAUDE_CODE = "https://claude.ai/oauth/claude-code-client-metadata"
 
 export const password = "Passw0rd!"
 
+/**
+ * Waits until the API draws the approval page at `url` for the signed-in `api`. The API loads the
+ * app's document from claude.ai on a short budget and keeps only a success, so one slow load would
+ * show the browser a dead end.
+ */
+export async function waitForClient(api: APIRequestContext, url: string): Promise<void> {
+  await expect.poll(
+    // A GET that throws would end the poll at once, without the message below.
+    () => api.get(url, { timeout: 10_000 }).then((response) => response.text()).catch(String),
+    {
+      message: `the API could not load the app's document from claude.ai: ${url}`,
+      timeout: 30_000,
+    },
+  ).toContain(`data-e2e="approval-approve"`)
+}
+
 /** Signs `email` up over the API as `api` and returns the id of its own group. */
 export async function newAccount(
   api: APIRequestContext,

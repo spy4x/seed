@@ -2358,13 +2358,13 @@ describe("the public website", () => {
 
     // Every language of a page carries the English page's date: the translation says the same.
     expect(lastmods["/de/pricing"]).toBe("2026-12-26T00:00:00.000Z")
-    expect(lastmods["/ar"]).toBe("2026-12-03T00:00:00.000Z")
+    expect(lastmods["/ar"]).toBe("2026-12-30T00:00:00.000Z")
     expect(Object.values(lastmods)).not.toContain(undefined)
     const english = Object.fromEntries(
       Object.entries(lastmods).filter(([path]) => pathLanguage(path).language === "en"),
     )
     expect(english).toEqual({
-      "/": "2026-12-03T00:00:00.000Z",
+      "/": "2026-12-30T00:00:00.000Z",
       "/features": "2026-12-26T00:00:00.000Z",
       "/features/sign-in": "2026-12-25T00:00:00.000Z",
       "/features/groups": "2026-11-01T00:00:00.000Z",
@@ -2395,7 +2395,7 @@ describe("the public website", () => {
       "/built-with": "2026-12-07T00:00:00.000Z",
       "/saas-launch-checklist": "2026-12-08T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
-      "/privacy": "2026-12-29T00:00:00.000Z",
+      "/privacy": "2026-12-30T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
     })
   })

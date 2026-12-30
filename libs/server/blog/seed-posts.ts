@@ -304,7 +304,8 @@ function postNamed(tx: postgres.TransactionSql, slug: string) {
 
 /**
  * Writes `posts` to the blog, matched by slug, in one transaction, then queues the `blog.publish`
- * jobs they need. Originals are written before their translations, which point at them.
+ * jobs they need, one at an earlier date a file now names included. Originals are written before
+ * their translations, which point at them.
  *
  * - A post a file wrote is matched by its file's slug, or by the old slug an operator's Change
  *   URL left. A renamed post keeps its new slug, so its old address still redirects to it.

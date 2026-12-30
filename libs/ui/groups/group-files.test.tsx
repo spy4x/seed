@@ -23,6 +23,12 @@ import { createTranslator } from "@spy4x/platform/universal/i18n"
 import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
 import appAr from "@i18n/app/ar.ts"
+import appDe from "@i18n/app/de.ts"
+import appEs from "@i18n/app/es.ts"
+import appFr from "@i18n/app/fr.ts"
+import appJa from "@i18n/app/ja.ts"
+import appPtBr from "@i18n/app/pt-BR.ts"
+import appZhCn from "@i18n/app/zh-CN.ts"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import errorsEn from "@i18n/errors/en.ts"
 import errorsRu from "@i18n/errors/ru.ts"
@@ -399,6 +405,38 @@ describe("group file wording", () => {
     expect(fileContents(EN, [empty, ...parts], "unit", true)).toBe("124 notes, 1 tag, settings")
     expect(fileContents(EN, [empty], "unit", true)).toBe("settings")
     expect(fileContents(EN, [empty], "list")).toBe("0 xs")
+    const none = parts.map((part) => ({ ...part, count: 0 }))
+    expect(fileContents(EN, none, "list")).toBe("0 notes and 0 tags")
+  })
+
+  it("separates every two parts of the short list in every language", () => {
+    const three = [{ ...parts[0], count: 2 }, { ...parts[1], count: 5 }]
+    const languages = [
+      ["en", appEn, "2 notes, 5 tags, settings"],
+      ["ru", appRu, "2 заметки, 5 меток, настройки"],
+      ["de", appDe, "2 Notizen, 5 Tags und Einstellungen"],
+      ["es", appEs, "2 notas, 5 etiquetas y ajustes"],
+      ["fr", appFr, "2 notes, 5 étiquettes, paramètres"],
+      ["pt-BR", appPtBr, "2 notas, 5 etiquetas, configurações"],
+      ["ar", appAr, "ملاحظتان و\u20685\u2069 وسوم والإعدادات"],
+      ["ja", appJa, "メモ2件、タグ5件、設定"],
+      ["zh-CN", appZhCn, "2 条笔记、5 个标签、设置"],
+    ] as const
+    for (const [language, translation, expected] of languages) {
+      const t = createTranslator({ language, catalogs: [{ source: appEn, translation }] })
+      expect(fileContents(t, three, "unit", true)).toBe(expected)
+    }
+  })
+
+  it("says only the settings for a checked file with no parts", async () => {
+    await mount(
+      <GroupImportScreen
+        state={{ step: "checked", summary: { name: "Family", parts: [], skipped: [] } }}
+        name="Family"
+        maxBytes={GROUP_IMPORT_MAX_BYTES}
+      />,
+    )
+    expect(find("[data-e2e=group-import-heading]").textContent).toBe("Contains: settings.")
   })
 
   it("says each refusal in words", () => {
@@ -432,6 +470,75 @@ describe("group file wording", () => {
     expect(problemText(RU, { ...tooLong, place: { part: "invoices", index: 1 } })).toBe(
       "Note 3: the title is too long.",
     )
+  })
+})
+
+describe("a kind a product adds", () => {
+  // What a product puts in its `errors` catalogs to name its `budgets`.
+  const english = {
+    "ImportKind.budgets": { one: "{count} budget", other: "{count} budgets" },
+    "ImportPlace.budgets": "Budgets",
+    "ImportPlace.budgetsEntry": "Budget {index}",
+  }
+  const russian = {
+    "ImportKind.budgets": {
+      one: "{count} бюджет",
+      few: "{count} бюджета",
+      many: "{count} бюджетов",
+      other: "{count} бюджета",
+    },
+    "ImportPlace.budgets": "Бюджеты",
+    "ImportPlace.budgetsEntry": "Бюджет {index}",
+  }
+  // The object `known()` reads.
+  const source: Record<string, unknown> = errorsEn
+  beforeAll(() => void Object.assign(source, english))
+  afterAll(() => Object.keys(english).forEach((key) => delete source[key]))
+
+  const russianText = () =>
+    createTranslator({
+      language: `ru`,
+      catalogs: [{ source: appEn, translation: appRu }, {
+        source: errorsEn,
+        translation: { ...errorsRu, ...russian },
+      }],
+    })
+  const budgets = { kind: "budgets", count: 5, one: "budget", other: "budgets" }
+
+  it("counts it in the person's language in what a file holds and what is skipped", async () => {
+    await mount(
+      <I18nContext.Provider value={russianText()}>
+        <GroupImportScreen
+          maxBytes={GROUP_IMPORT_MAX_BYTES}
+          state={{
+            step: "checked",
+            summary: { name: "Family", parts: [budgets], skipped: [{ ...budgets, count: 2 }] },
+          }}
+          name="Family"
+        />
+      </I18nContext.Provider>,
+    )
+    expect(find("[data-e2e=group-import-heading]").textContent).toBe(
+      "Внутри: 5 бюджетов, настройки.",
+    )
+    expect(find("[data-e2e=group-import-skipped]").textContent).toContain("2 бюджета")
+  })
+
+  it("keeps the file's words for a kind the catalog lacks", () => {
+    const invoices = { kind: "invoices", count: 2, one: "invoice", other: "invoices" }
+    expect(fileContents(russianText(), [invoices], "list")).toBe("2 invoices")
+  })
+
+  it("names its place in a refusal in the person's language", () => {
+    const wrong = (index?: number) => ({
+      kind: "invalid" as const,
+      where: "Budget 3",
+      problem: "not a list",
+      place: { part: "budgets", index },
+      issue: { code: "notList" },
+    })
+    expect(problemText(russianText(), wrong())).toBe("Бюджеты: Здесь должен быть список.")
+    expect(problemText(russianText(), wrong(3))).toBe("Бюджет 3: Здесь должен быть список.")
   })
 })
 
