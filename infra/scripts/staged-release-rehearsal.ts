@@ -292,8 +292,8 @@ const reads = [
   ["http://${SITE}/", 301],
 ]
 const state = { rounds: 0, failures: {}, answered: [] }
-// A read of the blog's pages spends the API's public read budget (300 a minute for one visitor), so
-// every round reads the others, and every third round also reads one of these, in turn.
+// The homepage reads testimonials from the same budget as the blog (300 reads a minute).
+// Allow at most 100 rounds a minute and rotate the blog reads every third round.
 const limited = reads.filter(([url]) => /\\/(blog\\/|rss\\.xml|sitemap\\.xml)/.test(url))
 const free = reads.filter((read) => !limited.includes(read))
 while (true) {
@@ -324,7 +324,7 @@ while (true) {
   state.rounds++
   await Deno.writeTextFile("/tmp/state.next", JSON.stringify(state))
   await Deno.rename("/tmp/state.next", "/tmp/state.json")
-  await new Promise((resolve) => setTimeout(resolve, 200))
+  await new Promise((resolve) => setTimeout(resolve, 600))
 }`
 
 interface Loaded {
