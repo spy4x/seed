@@ -1335,6 +1335,8 @@ export default {
   "NotePeople.former": "元メンバー",
   "NotePeople.unnamed": "名前のないメンバー",
   "NoteSync.gone": "オフラインの間に、このメモは削除されたか、別のグループに移動されました。",
+  "NoteSync.limit":
+    "このグループのメモ数がプランの上限に達しました。このメモはこの端末に保存されています。このグループの別のメモを削除してから、このメモを開いてもう一度保存してください。",
   "NoteSync.version": "オフラインの間に、このメモは他の人によって変更されました。",
   "NotFound.title": "ページが見つかりません",
   "NotFound.description":

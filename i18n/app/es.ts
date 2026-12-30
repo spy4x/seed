@@ -1512,6 +1512,8 @@ export default {
   "NotePeople.former": "Exmiembro",
   "NotePeople.unnamed": "Miembro sin nombre",
   "NoteSync.gone": "Esta nota se eliminó o se movió a otro grupo mientras estabas sin conexión.",
+  "NoteSync.limit":
+    "Este grupo ha alcanzado el límite de notas de su plan. Tu nota está guardada en este dispositivo. Elimina otra nota de este grupo, abre esta nota y vuelve a guardarla.",
   "NoteSync.version": "Alguien cambió esta nota mientras estabas sin conexión.",
   "NotFound.title": "Página no encontrada",
   "NotFound.description":

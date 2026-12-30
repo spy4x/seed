@@ -1215,6 +1215,8 @@ export default {
   "NotePeople.former": "前成员",
   "NotePeople.unnamed": "未命名成员",
   "NoteSync.gone": "你离线期间，这条笔记被删除或移到了另一个群组。",
+  "NoteSync.limit":
+    "此群组的笔记数量已达到套餐上限。这条笔记已保存在此设备上。请删除此群组中的另一条笔记，然后打开这条笔记并再次保存。",
   "NoteSync.version": "你离线期间，有人修改了这条笔记。",
   "NotFound.title": "找不到页面",
   "NotFound.description": "这个地址没有对应的页面。可能是输错了，或者页面已经移走。",

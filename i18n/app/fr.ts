@@ -1564,6 +1564,8 @@ export default {
   "NotePeople.unnamed": "Membre sans nom",
   "NoteSync.gone":
     "Cette note a été supprimée, ou déplacée vers un autre groupe, pendant que vous étiez hors ligne.",
+  "NoteSync.limit":
+    "Ce groupe a atteint la limite de notes de son forfait. Votre note est enregistrée sur cet appareil. Supprimez une autre note de ce groupe, puis ouvrez cette note et enregistrez-la à nouveau.",
   "NoteSync.version": "Quelqu’un a modifié cette note pendant que vous étiez hors ligne.",
   "NotFound.title": "Page introuvable",
   "NotFound.description":
