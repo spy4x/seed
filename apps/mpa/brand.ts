@@ -16,7 +16,8 @@ export const REPOSITORY_URL = `https://github.com/spy4x/seed`
 
 /**
  * The website's way into the app: every "try" button opens the app's `/try`, which starts
- * a guest account with one click. `label` is the button, a key of the `site` catalog
+ * a guest account after confirmation on the public demo and immediately elsewhere.
+ * `label` is the button, a key of the `site` catalog
  * (`i18n/site`). A product built on Seed without the public demo says `Try it now` there.
  */
 export const TRY_ENTRY = {

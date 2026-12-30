@@ -136,7 +136,7 @@ export function spaLinks(
 
 export type SpaLinks = ReturnType<typeof spaLinks>
 
-/** The `rel` of every link to the app's `/try`: opening it makes an account, so no crawler should. */
+/** Keep crawlers off `/try`, which can create a guest account on arrival outside the demo. */
 export const TRY_REL = `nofollow`
 
 // Seed's own site: see docs/start-a-product.md

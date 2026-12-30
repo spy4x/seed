@@ -82,8 +82,32 @@ async function expectFooterRow(page: Page, width: number, dialog: string, button
   }
 }
 
+for (const key of [`Enter`, `Space`]) {
+  test(`a demo visitor reads the notice and starts by pressing ${key}`, async ({ page }) => {
+    await page.route(`**/config.json`, async (route) => {
+      const config = await (await route.fetch()).json()
+      await route.fulfill({ json: { ...config, demo: true } })
+    })
+    const requests: string[] = []
+    await page.route(`**/api/auth/guest`, async (route) => {
+      requests.push(route.request().method())
+      await route.fulfill({ status: 404, json: {} })
+    })
+    const start = page.locator(`[data-e2e=try-start]`)
+    await gotoApp(page, `/try`, start)
+    await expect(page.getByText(/other visitors can see your email address and IP address/))
+      .toBeVisible()
+    await page.keyboard.press(`Tab`)
+    await expect(start).toBeFocused()
+    expect(requests).toEqual([])
+    await page.keyboard.press(key)
+    await expect(page.locator(`[data-e2e=try-off]`)).toBeVisible()
+    expect(requests).toEqual([`POST`])
+  })
+}
+
 // Back from the app is not tested: Chromium skips a history entry that navigated on without a user
-// gesture, as `/try` does, so the test could not tell `location.replace` from `assign`.
+// gesture, as ordinary sites do on `/try`, so the test could not tell `location.replace` from `assign`.
 test(`"Try it now" opens the app as a guest in one click`, async ({ page }) => {
   try {
     await tryItNow(page)
