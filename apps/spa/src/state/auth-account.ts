@@ -9,7 +9,7 @@ import {
 } from "@domain/identity"
 import { languages } from "../i18n.ts"
 import { apiFetch } from "./api.ts"
-import { clearSession, sessionState, signOutChosen } from "./session.ts"
+import { clearSession, currentSignIn, sessionState, signOutChosen } from "./session.ts"
 
 /** `apiFetch`, with `null` for a request that never got an answer (the connection dropped). */
 async function reach<T>(path: string, init?: RequestInit) {
@@ -123,8 +123,12 @@ export async function totpConnectStart(password: string | undefined): Promise<
   return { ok: true, qrcode: result.data.qrcode, secret: result.data.secret }
 }
 
-export async function totpConnectFinish(otp: string): Promise<{ ok: boolean; error?: string }> {
-  const result = await reach<ApiSuccessResponse>(`/api/auth/totp/connect/finish`, {
+/** Only the screen that finished enrolment receives the one-time list. */
+export async function totpConnectFinish(otp: string): Promise<
+  { ok: true; recoveryCodes: string[] } | { ok: false; error?: string }
+> {
+  const signIn = currentSignIn()
+  const result = await reach<{ recoveryCodes: string[] }>(`/api/auth/totp/connect/finish`, {
     method: `POST`,
     body: JSON.stringify({ otp }),
   })
@@ -132,8 +136,9 @@ export async function totpConnectFinish(otp: string): Promise<{ ok: boolean; err
   if (!result.ok) {
     return { ok: false, error: result.error.message }
   }
+  if (currentSignIn() !== signIn) return { ok: false }
   setUserMfa(UserMFAStatus.CONFIGURED)
-  return { ok: true }
+  return { ok: true, recoveryCodes: result.data.recoveryCodes }
 }
 
 /**

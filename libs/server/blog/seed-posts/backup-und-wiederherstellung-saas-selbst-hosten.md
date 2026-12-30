@@ -132,8 +132,8 @@ weiterläuft. In Seed auf dem Server, im Ordner der App (`<db>` ist Ihr `DB_NAME
 
 ```sh
 deno task compose exec db psql -d postgres -c 'CREATE DATABASE "<db>_restore_test"'
-deno task compose run --rm backup restore
-deno task compose run --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
+deno task compose run --build --rm backup restore
+deno task compose run --build --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
 deno task compose exec db psql -d <db>_restore_test -c '\dt'
 ```
 

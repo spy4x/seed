@@ -7,7 +7,7 @@ seoTitle: "الفوترة لكل مستخدم في Stripe مع webhooks آمنة
 description: "كيف يفوتر Seed الفريق عن كل عضو عبر Stripe: عدد المقاعد يتبع قائمة الأعضاء من خلال مهمة تُعاد عند الفشل، وكل webhook يُطبَّق مرة واحدة فقط ولا يعيد الخطة إلى الوراء أبدًا."
 tldr:
   - "في Seed، كمية الاشتراك في Stripe هي عدد أعضاء المجموعة، والمالك منهم. Stripe يحسب التناسب، والتطبيق لا يحسب أي مبلغ."
-  - "ينضم العضو أولًا ثم تتبعه الفاتورة: مهمة في الـworker تبلغ Stripe بالعدد الجديد، وتعيد المحاولة بمفتاح idempotency نفسه ما دام Stripe متوقفًا."
+  - "ينضم العضو فورًا. في كل محاولة يرسل الـworker عدد الأعضاء الحالي إلى Stripe بمفتاح idempotency جديد."
   - "يُحفظ معرّف كل حدث في المعاملة نفسها التي تطبّقه: التكرار لا يغيّر شيئًا، والفشل يتراجع عن الاثنين معًا ليعيد Stripe المحاولة."
   - "الحدث الأقدم لا يعيد الخطة إلى الوراء أبدًا، ومهمة ليلية تصحّح أي عدد مقاعد انحرف."
 topic: بالتفصيل
@@ -67,8 +67,8 @@ if (members < 1 || row.quantity === members) return
 const result = await provider.updateQuantity({
   subscriptionId: row.providerSubscriptionId,
   quantity: members,
-  // A retry of this row asks for the same count with the same key; a later count gets its own.
-  idempotencyKey: `seats:${event.id}:${members}`,
+  // Stripe can replay a cached 500. Each attempt sets the total with a fresh key.
+  idempotencyKey: `seats:${event.id}:${members}:${uuidV7()}`,
 })
 if (!result.ok) {
   throw new Error(`seat sync of group ${groupId} failed: ${result.error.code} ...`)
@@ -78,8 +78,8 @@ if (!result.ok) {
 ثلاث تفاصيل تحمل كل شيء:
 
 1. تقرأ المهمة العدد حين تعمل، فيرسل كل طلب العدد في تلك اللحظة، لا عددًا أقدم.
-2. مفتاح الـidempotency يسمّي المهمة والعدد. إن طبّق Stripe التغيير وضاع الرد، ترسل إعادة المحاولة
-   المفتاح نفسه، فيرد Stripe بالنتيجة الأولى دون أن يطبّق التغيير مرة أخرى.
+2. قد يعيد Stripe الخطأ 500 الذي خزّنه إذا أرسلت المفتاح نفسه. لذلك لكل محاولة مفتاح جديد.
+   إذا ضبطت عدد المقاعد على خمسة مرتين، يظل لديك خمسة مقاعد.
 3. الفشل يرمي خطأ، فيعيد نظام المهام المحاولة بهذا الجدول
    ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)):
 

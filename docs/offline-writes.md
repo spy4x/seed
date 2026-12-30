@@ -79,6 +79,8 @@ notes screen shows both sides:
 | The note was moved to another group | The same as deleted. The message says "deleted, or moved".                   |
 | The server refused the write (role) | **Discard mine**.                                                            |
 
+Editing or deleting a row again after its delete was refused replaces the refused delete.
+
 The server's side shows the server's copy of a changed note or tag. A deleted one reads "The note is
 no longer in this group." Any other conflict without a copy reads "The server's version isn't
 available."

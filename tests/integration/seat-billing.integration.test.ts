@@ -32,19 +32,18 @@ import { JOBS_ON_TEST_PLANS } from "./jobs-on-test-plans.ts"
 
 type QuantityRequest = Parameters<BillingProvider["updateQuantity"]>[0]
 
-/** A provider that records each seat change and answers it, or fails while it is down. */
+/** Stripe can apply a change before returning a 500 and replays the first answer for each key. */
 function fakeProvider() {
   const calls: QuantityRequest[] = []
-  const state = { down: false }
+  const answers = new Map<string, Awaited<ReturnType<BillingProvider["updateQuantity"]>>>()
+  const state = { down: false, quantity: 0 }
   const provider = {
     updateQuantity(request: QuantityRequest) {
       calls.push(request)
-      if (state.down) {
-        return Promise.resolve({
-          ok: false as const,
-          error: { code: "network_error" as const, message: "down", status: null },
-        })
-      }
+      if (!request.idempotencyKey) throw new Error("Missing seat sync key")
+      const cached = answers.get(request.idempotencyKey)
+      if (cached) return Promise.resolve(cached)
+      state.quantity = request.quantity
       const subscription: Subscription = {
         id: request.subscriptionId,
         customerId: "cus_1",
@@ -57,7 +56,13 @@ function fakeProvider() {
         quantity: request.quantity,
         reference: null,
       }
-      return Promise.resolve({ ok: true as const, value: subscription })
+      answers.set(
+        request.idempotencyKey,
+        state.down
+          ? { ok: false, error: { code: "provider_error", message: "Try later", status: 500 } }
+          : { ok: true, value: subscription },
+      )
+      return Promise.resolve(answers.get(request.idempotencyKey))
     },
   } as unknown as BillingProvider
   return { provider, calls, state }
@@ -189,7 +194,7 @@ Deno.test("seats of a group billed per member follow its members", async (t) => 
         expect(calls.map((call) => [call.subscriptionId, call.quantity])).toEqual([
           [`sub_${groupId}`, 6],
         ])
-        expect(calls[0].idempotencyKey).toMatch(/^seats:[0-9a-f-]{36}:6$/)
+        expect(calls[0].idempotencyKey).toMatch(/^seats:[0-9a-f-]{36}:6:[0-9a-f-]{36}$/)
         expect(await storedQuantity(sql, groupId)).toBe(6)
       },
     )
@@ -208,7 +213,7 @@ Deno.test("seats of a group billed per member follow its members", async (t) => 
     })
 
     await t.step(
-      "with the provider down the member still joins, and the quantity catches up when it is back",
+      "a member still joins after a cached 500 and a fresh key lets the same seat sync recover",
       async () => {
         calls.length = 0
         state.down = true
@@ -223,6 +228,7 @@ Deno.test("seats of a group billed per member follow its members", async (t) => 
           `).length,
         ).toBe(1)
         expect(await storedQuantity(sql, groupId)).toBe(4)
+        expect(state.quantity).toBe(5)
 
         state.down = false
         // The outbox's backoff passes.
@@ -233,7 +239,8 @@ Deno.test("seats of a group billed per member follow its members", async (t) => 
         expect(await drain(processor)).toBe(0)
 
         expect(calls.map((call) => call.quantity)).toEqual([5, 5])
-        expect(new Set(calls.map((call) => call.idempotencyKey)).size).toBe(1)
+        expect(new Set(calls.map((call) => call.idempotencyKey)).size).toBe(2)
+        expect(state.quantity).toBe(5)
         expect(await storedQuantity(sql, groupId)).toBe(5)
       },
     )

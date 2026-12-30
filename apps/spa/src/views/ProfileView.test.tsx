@@ -255,6 +255,42 @@ describe("ProfileView", () => {
     expect(root!.querySelector("[data-e2e=onboarding]")).toBe(null)
   })
 
+  it(`shows recovery codes only after successful setup and forgets them on leaving security`, async () => {
+    const session = sessionState.value
+    let accepted = false
+    const refuse = answer({
+      "/api/auth/totp/connect/start": () => Response.json({ qrcode: `<svg/>`, secret: `test` }),
+      "/api/auth/totp/connect/finish": () =>
+        accepted
+          ? Response.json({ success: true, recoveryCodes: [`test code`] })
+          : Response.json({ error: `Incorrect` }, { status: 400 }),
+    })
+    try {
+      const { go } = await open(`/profile/security`, ROUTED)
+      await settle()
+      const list = () => root!.querySelector(`[data-e2e=recovery-codes]`)?.textContent
+      await act(() => root!.querySelector<HTMLElement>(`[data-e2e=totp-start]`)!.click())
+      await typeInto(`totp-start-password`, `long enough`)
+      await submitAt(`totp-start-submit`)
+      await settle()
+      await typeInto(`totp-connect-otp`, `123456`)
+      await submitAt(`totp-connect-finish`)
+      await settle()
+      expect(list()).toBeUndefined()
+      accepted = true
+      await submitAt(`totp-connect-finish`)
+      await settle()
+      expect(list()).toContain(`test code`)
+      expect(document.activeElement?.getAttribute(`data-e2e`)).toBe(`recovery-heading`)
+      await go(`/profile/account`)
+      await go(`/profile/security`)
+      expect(list()).toBeUndefined()
+    } finally {
+      globalThis.fetch = refuse
+      sessionState.value = session
+    }
+  })
+
   it("lists the sections at /profile and draws Account in the column a phone hides", async () => {
     const { history } = await open("/profile", <ProfileView />)
 

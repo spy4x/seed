@@ -1,3 +1,4 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
 import { type APIRequestContext, type Browser, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -49,11 +50,7 @@ test.describe("group details", () => {
       await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
 
       const groupId = uuidV7()
-      const created = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Flat" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(page.request, headers, { id: groupId, name: "Flat" })
       await payForGroup(page.request, apiBase, groupId)
       const added = await request.post(`${apiBase}/api/test/add-member`, {
         data: { login: member, groupId, role: 1 },
@@ -124,11 +121,15 @@ test.describe("group details", () => {
       ).toHaveText("🏠")
 
       // The same edit, made through the API by a viewer, is refused.
-      const refused = await memberPage.request.put(`${apiBase}/api/groups/${groupId}/details`, {
-        headers: { ...headers, "idempotency-key": uuidV7() },
-        data: { description: "Mine", color: "#b91c1c", emoji: null, timeZone: "UTC" },
+      const refused = await callCommand(memberPage.request, headers, `group.updateDetails`, {
+        groupId,
+        description: "Mine",
+        color: "#b91c1c",
+        emoji: null,
+        timeZone: "UTC",
       })
       expect(refused.status()).toBe(403)
+      expect((await refused.json()).error.reason).toBe(`ROLE_INSUFFICIENT`)
     } finally {
       await memberPage?.context().close()
       await cleanup(request, owner, { soft: true })

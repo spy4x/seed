@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
@@ -48,11 +49,7 @@ test.describe("restoring deleted notes", () => {
       const page = await context.newPage()
       await signInOnline(page, owner)
       const groupId = uuidV7()
-      const created = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Restore offline team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(page.request, headers, { id: groupId, name: "Restore offline team" })
       await payForGroup(page.request, apiBase, groupId)
       const noteId = uuidV7()
       await seedNote(page.request, headers, {

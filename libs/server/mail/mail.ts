@@ -645,8 +645,8 @@ export interface BillingNoticeMailInput {
   planId: string | null
   /** When the trial or the cancelled plan ends; unused for a failed payment. */
   at: Date
-  /** The group's Billing tab or the person's profile. */
-  link: string
+  /** The group's Billing tab or the person's profile. Null when a handover prevents renewal. */
+  link: string | null
   /**
    * For a failed payment: until when the plan is kept while the payment is retried. `null` when it
    * is not kept and the free plan already applies: a trial whose first charge failed, or a
@@ -705,9 +705,12 @@ export function billingNoticeMail(
     ],
   }[kind]
   const kept = planKeptUntil ? utc.date(planKeptUntil, `long`) : ``
-  return compose(brand, w.t, to, w.t.t(subject, values), [
-    { key: what, values },
-    { key: next, values: { ...values, date: kept || values.date } },
-    { link, label: w.t.t(personal ? `Mail.openProfile` : `Mail.openGroup`) },
-  ])
+  const blocks: Block[] = [{ key: what, values }]
+  if (link !== null) {
+    blocks.push(
+      { key: next, values: { ...values, date: kept || values.date } },
+      { link, label: w.t.t(personal ? `Mail.openProfile` : `Mail.openGroup`) },
+    )
+  }
+  return compose(brand, w.t, to, w.t.t(subject, values), blocks)
 }

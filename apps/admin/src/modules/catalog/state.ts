@@ -73,6 +73,7 @@ export interface CatalogItemEditorState {
 
 export interface CatalogCategoryEditorState {
   id: string | null
+  category: CatalogCategory | null
   createId?: string
   value: CatalogCategoryDraft
   errors: CatalogFormErrors
@@ -89,6 +90,7 @@ function categoryDraft(category: CatalogCategory | null): CatalogCategoryDraft {
 
 export interface CatalogSourceEditorState {
   id: string | null
+  source: CatalogLinkSource | null
   /** The id a new source is created with, drawn on its first save and kept for every retry. */
   createId?: string
   value: CatalogSourceDraft
@@ -127,12 +129,14 @@ export function createCatalogState(
   const itemEditor = signal<CatalogItemEditorState>(blankItem(null))
   const categoryEditor = signal<CatalogCategoryEditorState>({
     id: null,
+    category: null,
     value: BLANK_CATEGORY,
     errors: {},
     saving: false,
   })
   const sourceEditor = signal<CatalogSourceEditorState>({
     id: null,
+    source: null,
     value: BLANK_SOURCE,
     errors: {},
     saving: false,
@@ -355,8 +359,8 @@ export function createCatalogState(
 
     /** Whether the fields hold something not saved, for the guard that asks before leaving. */
     itemUnsaved(): boolean {
-      const { value, item, saving } = itemEditor.value
-      return !saving && !sameCatalogItemDraft(value, catalogItemDraft(item))
+      const { value, item } = itemEditor.value
+      return !sameCatalogItemDraft(value, catalogItemDraft(item))
     },
 
     /**
@@ -585,9 +589,11 @@ export function createCatalogState(
     /** Opens the category editor on `id`, or on a new category when it is `null`. */
     openCategory(id: string | null): void {
       categoryOpened++
+      const category = id === null ? null : state.findCategory(id)
       categoryEditor.value = {
         id,
-        value: categoryDraft(id === null ? null : state.findCategory(id)),
+        category,
+        value: categoryDraft(category),
         errors: {},
         saving: false,
       }
@@ -598,9 +604,8 @@ export function createCatalogState(
     },
 
     categoryUnsaved(): boolean {
-      const { id, value, saving } = categoryEditor.value
-      if (saving) return false
-      const saved = categoryDraft(id === null ? null : state.findCategory(id))
+      const { category, value } = categoryEditor.value
+      const saved = categoryDraft(category)
       return JSON.stringify([value.name, value.slug]) !== JSON.stringify([saved.name, saved.slug])
     },
 
@@ -620,7 +625,7 @@ export function createCatalogState(
         return false
       }
       const editor = categoryOpened
-      const category = open.id === null ? null : state.findCategory(open.id)
+      const { category } = open
       const id = category?.id ?? open.createId ?? newId()
       categoryEditor.value = {
         ...open,
@@ -693,9 +698,11 @@ export function createCatalogState(
 
     /** Opens the source editor on `id`, or on a new source when it is `null`. */
     openSource(id: string | null): void {
+      const source = id === null ? null : state.findSource(id)
       sourceEditor.value = {
         id,
-        value: sourceDraft(id === null ? null : state.findSource(id)),
+        source,
+        value: sourceDraft(source),
         errors: {},
         saving: false,
       }
@@ -706,9 +713,8 @@ export function createCatalogState(
     },
 
     sourceUnsaved(): boolean {
-      const { id, value, saving } = sourceEditor.value
-      if (saving) return false
-      const saved = sourceDraft(id === null ? null : state.findSource(id))
+      const { source, value } = sourceEditor.value
+      const saved = sourceDraft(source)
       return value.name !== saved.name || value.slug !== saved.slug || value.tone !== saved.tone
     },
 
@@ -727,7 +733,7 @@ export function createCatalogState(
         }
         return false
       }
-      const source = open.id === null ? null : state.findSource(open.id)
+      const { source } = open
       // A retry after a lost answer sends the same id, so the API answers the source it made.
       const id = source?.id ?? open.createId ?? newId()
       sourceEditor.value = { ...open, createId: source ? undefined : id, errors: {}, saving: true }

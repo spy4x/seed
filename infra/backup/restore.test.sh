@@ -102,7 +102,7 @@ access() {
       where revoked_at is null and declined_at is null),
     'push=' || (select count(*) from user_push_tokens where endpoint <> ''))"
 }
-# Every value end-access.sql may write, to see that a second run writes none.
+# Access and audit marks a second run must leave alone.
 marks() {
   sql "$1" "select concat_ws(' ', (select string_agg(id || ':' || status, ',' order by id) from auth_sessions),
     (select string_agg(id || ':' || revoked_at, ',' order by id) from api_tokens),
@@ -166,6 +166,10 @@ sql "$SOURCE" "insert into auth_users default values;
     ('0190f000-0000-7000-8000-000000000014', '0190f000-0000-7000-8000-000000000001',
       'Deleted turtle', 'turtle on hauptstraße', 4, '2026-01-04')"
 sql "$SOURCE" "update notes set deleted_at = now() where title = 'Deleted turtle'"
+sql "$SOURCE" "update groups set next_change_sequence = 451;
+  insert into groups (id, name, owner_user_id, deleted_at, next_change_sequence) values
+    (uuidv7(), 'Empty', 1, null, 1),
+    (uuidv7(), 'Deleted', 1, now(), 8000000000000000)"
 searched=$(search "$SOURCE")
 # One live row of every kind of access end-access.sql ends, beside rows it must leave alone: a
 # session that had expired, an invitation that was declined and a used refresh token's marker.
@@ -245,9 +249,19 @@ check "what had ended before the backup is left as it was, and the view-as sessi
 check "a restore prints how many of each kind it ended" \
   "View-as sessions=1 Sessions=1 API tokens and connected apps=2 Blog upload tokens=1 Operator tokens=1 Records of connected apps=6 Codes=1 Password resets=1 Sign-ins by code=1 Email changes=1 Email codes=1 Sign-up codes=1 Sign-ups=1 Guest switches=1 Open invitations=1 Push subscriptions=1" \
   "$(sed -n 's/^ *\([A-Z][^|]*[^ |]\) *| *\([0-9][0-9]*\)$/\1=\2/p' "$work/restore.log" | paste -sd' ')"
+# https://github.com/spy4x/seed/issues/2650: a device saw 500 before the group went back to 450.
+check "the next change reaches a device at 500 and no group goes backwards" 3 \
+  "$(sql "$RESTORED" "select count(*) from groups where next_change_sequence between 502 and 9007199254740991
+    and (name <> 'Deleted' or next_change_sequence > 8000000000000000)")"
+check "every old cursor requires a full read, even after writes catch up" 3 \
+  "$(sql "$RESTORED" "select count(*) from groups where changes_oldest_sequence = next_change_sequence - 1")"
+position=$(sql "$RESTORED" "select changes_oldest_sequence from groups where name = 'Garden'")
 marked=$(marks "$RESTORED")
 psql --no-psqlrc --quiet --dbname "$RESTORED" --file "$END_ACCESS" >/dev/null
-check "running the last step again changes nothing" "$marked" "$(marks "$RESTORED")"
+check "running the last step again leaves access and audits alone" "$marked" "$(marks "$RESTORED")"
+check "a second run keeps the full read boundary and the next write ahead of old cursors" 3 \
+  "$(sql "$RESTORED" "select count(*) from groups where changes_oldest_sequence >= $position
+    and changes_oldest_sequence = next_change_sequence - 1")"
 
 createdb --maintenance-db=postgres "$KEPT"
 if PGDATABASE=$KEPT "$BACKUP" restore latest --keep-signins; then refused="not refused"; else refused=refused; fi
@@ -255,6 +269,11 @@ check "a restore with an option it does not know is refused and loads nothing" \
   "refused, 0 tables" "$refused, $(tables "$KEPT") tables"
 PGDATABASE=$KEPT "$BACKUP" restore latest --keep-sign-ins
 check "a restore with --keep-sign-ins keeps every kind of access" "$live_access" "$(access "$KEPT")"
+check "inspection keeps the original sync position" "451|0" \
+  "$(sql "$KEPT" "select next_change_sequence, changes_oldest_sequence from groups where name = 'Garden'")"
+psql --no-psqlrc --quiet --dbname "$KEPT" --file "$END_ACCESS" >/dev/null
+check "restoring the same snapshot again invalidates the first restore's cursor" t \
+  "$(sql "$KEPT" "select changes_oldest_sequence > $position from groups where name = 'Garden'")"
 
 # The schema of an older backup: some tables came later, and an API token had no revoked_at. The
 # app's migrations bring it up to date when it starts, after the restore.
@@ -262,7 +281,8 @@ createdb --maintenance-db=postgres "$OLDER"
 PGDATABASE=$OLDER "$BACKUP" restore latest --keep-sign-ins
 sql "$OLDER" "drop table view_as_sessions, operator_tokens, mcp_oauth;
   drop function keep_view_as_expiry, end_view_as_of_session cascade;
-  alter table api_tokens drop column revoked_at"
+  alter table api_tokens drop column revoked_at;
+  alter table groups drop column changes_oldest_sequence"
 run_backup "$OLDER" "$OLDER"
 older_snapshot=$(PROJECT=$OLDER newest short_id)
 dropdb --force --maintenance-db=postgres "$OLDER"
@@ -273,9 +293,14 @@ check "a backup from before some tables and columns existed restores, and its ac
   "$restored, $(sql "$OLDER" "select count(*) from auth_sessions where status = 1") sessions, $(
     sql "$OLDER" "select count(*) from api_tokens") tokens"
 
+sql "$OLDER" "alter table groups rename to former_groups"
+psql --no-psqlrc --quiet --dbname "$OLDER" --file "$END_ACCESS" >/dev/null
+
 # A database the last step cannot finish on: push subscriptions come last, so everything before
 # them has to roll back.
 sql "$OLDER" "update auth_sessions set status = 1 where id = 1;
+  alter table former_groups rename to groups;
+  alter table groups add column changes_oldest_sequence bigint default 0;
   alter table user_push_tokens drop column deleted_at cascade"
 run_backup "$OLDER" "$OLDER"
 older_snapshot=$(PROJECT=$OLDER newest short_id)
@@ -286,6 +311,9 @@ check "a restore whose last step fails says so, ends nothing half-way and names 
   "failed, 1 session, psql -X -d \"$OLDER\" < infra/backup/end-access.sql, 0 done" \
   "$failed, $(sql "$OLDER" "select count(*) from auth_sessions where status = 1") session, $(
     grep -o 'psql -X .*end-access.sql' <<<"$said" || true), $(grep -c 'Restore done' <<<"$said" || true) done"
+
+check "a failed restore rolls the sync position back too" "451|0" \
+  "$(sql "$OLDER" "select next_change_sequence, changes_oldest_sequence from groups where name = 'Garden'")"
 
 # One table the backup does not hold: nothing in the dump collides with it, so only the restore's
 # own check can stop this one.

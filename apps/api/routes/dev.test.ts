@@ -2,16 +2,63 @@
 import { expect } from "@std/expect"
 import { createDevRoute, type DevRouteDeps } from "./dev.ts"
 
+const expectedOrigin = "https://app.example.com"
+
 /** The development route with the billing and free plan answers and `isDev` given. */
 function devRoute(billingOn: boolean, freePlanAllowsNothing: boolean, isDev = true) {
   return createDevRoute({
     isDev,
+    expectedOrigin,
     db: {} as DevRouteDeps["db"],
     sql: {} as DevRouteDeps["sql"],
     closeSockets: () => 0,
     forgetCodeBudget: () => Promise.resolve(),
     billingOn,
     freePlanAllowsNothing,
+  })
+}
+
+const sameOrigin = { "Sec-Fetch-Site": "same-origin" }
+const foreign = { Origin: "https://other.example.com" }
+const local = { Origin: expectedOrigin }
+const crossSite = { "Sec-Fetch-Site": "cross-site" }
+
+const postPaths = [
+  "/cleanup-user",
+  "/add-member",
+  "/set-role",
+  "/starter-data",
+  "/close-sockets",
+  "/last-mail",
+]
+const originCases = [
+  ["foreign origin with same-origin metadata", { ...foreign, ...sameOrigin }, 403],
+  ["foreign origin with cross-site metadata", { ...foreign, ...crossSite }, 403],
+  ["expected origin with cross-site metadata", { ...local, ...crossSite }, 403],
+  ["origin alone", local, 403],
+  ["fetch metadata alone", sameOrigin, 403],
+  ["headerless script", {}, 400],
+  ["same-origin browser", { ...local, ...sameOrigin }, 400],
+  ["null origin with same-origin metadata", { Origin: "null", ...sameOrigin }, 400],
+] as const
+
+for (const path of postPaths) {
+  for (const [scenario, headers, status] of originCases) {
+    Deno.test(`POST ${path} (${scenario}) returns ${status} for invalid input`, async () => {
+      const request = new Request(`http://local${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: "{}",
+      })
+      const response = await devRoute(false, false).request(request)
+      expect(response.status).toBe(status)
+      expect(request.bodyUsed).toBe(status === 400)
+    })
+  }
+
+  Deno.test(`POST ${path} refuses outside development`, async () => {
+    const response = await devRoute(false, false, false).request(path, { method: "POST" })
+    expect(response.status).toBe(403)
   })
 }
 

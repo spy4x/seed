@@ -4,7 +4,13 @@ import {
   BillingPurchaseCommand,
   PersonalBillingCheckoutCommand,
 } from "@domain/billing"
-import { GroupImportCommand, GroupInvitationCreateCommand } from "@domain/groups"
+import {
+  GroupImportCommand,
+  GroupImportUploadImportCommand,
+  GroupImportUploadPartCommand,
+  GroupImportUploadStartCommand,
+  GroupInvitationCreateCommand,
+} from "@domain/groups"
 import { type GuestLimitedAction, GuestRefusalError } from "@domain/identity"
 import { ImportCreateCommand } from "@domain/imports"
 import { PushRegisterCommand } from "./commands.ts"
@@ -18,6 +24,9 @@ const GUEST_LIMITED_COMMANDS: ReadonlyMap<
   [PushRegisterCommand, "push"],
   [GroupInvitationCreateCommand, "invite"],
   [GroupImportCommand, "upload"],
+  [GroupImportUploadStartCommand, "upload"],
+  [GroupImportUploadPartCommand, "upload"],
+  [GroupImportUploadImportCommand, "upload"],
   [ImportCreateCommand, "upload"],
   [BillingCheckoutCommand, "billing"],
   [BillingPurchaseCommand, "billing"],

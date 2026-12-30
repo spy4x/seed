@@ -101,7 +101,7 @@ sized for `DB_MEM_LIMIT=2048m`. Raise them together with the limit.
 | `PROXY_LOG_LEVEL`                    | Traefik's log level. `debug` logs every request: use it on your own machine only.      | `info`          |                                                                   |
 | `PROXY_HTTPS_HOST_PORT`              | Where the proxy listens for HTTPS. A server sets `443`.                                | `127.0.0.1:443` | [Deploy](deploy.md#the-env-file)                                  |
 | `PROXY_HTTP_HOST_PORT`               | Where the proxy listens for HTTP. A server sets `80`.                                  | `127.0.0.1:80`  | [Deploy](deploy.md#the-env-file)                                  |
-| `TRAEFIK_ACME_EMAIL`                 | Where Let's Encrypt sends expiry notices. It refuses `example.com`; empty sends none.  | empty           | [Certificates](certificates.md)                                   |
+| `TRAEFIK_ACME_EMAIL`                 | Contact address for the Let's Encrypt account. It refuses `example.com`.              | empty           | [Certificates](certificates.md)                                   |
 | `TRAEFIK_CERT_RESOLVER`              | The resolver the production routes use. Set your shared Traefik's name, if it has one. | `myresolver`    | [Several projects](several-projects.md#a-traefik-you-already-run) |
 
 Keep the two proxy ports on `127.0.0.1` on your own machine: in development the proxy serves routes
@@ -195,6 +195,7 @@ since that is Grafana's built-in password.
 | `DEMO_SIGN_UP_URL`                       | With `DEMO_MODE=true`, the real sign-up page the guest banner links to. Unset: no link.           | empty            | [The public demo](demo.md)                |
 | `GUEST_MODE`                             | "Try it now" without signing up. On unless `false`.                                               | empty            | [Guests](guests.md)                       |
 | `SIGN_UP`                                | `open`: anyone may make an account. `invite`: only invited people; also turns guests off.          | empty            | [Deploy](deploy.md#who-may-sign-up)       |
+| `LARGE_IMPORTS`                          | `true` or `false`: import group files of any size. Unset: on with billing and the demo off.        | empty            | [Plans](billing-plans.md)                 |
 | `SPA`                                    | The signed-in app. On unless `false`, which also closes sign-up.                                  | empty            | [The three apps](apps.md#without-the-spa) |
 | `SEARCH_INSIGHTS`                        | Counts what people search for in the palette. On unless `false`, which leaves the route out.      | empty            | [Search insights](search-insights.md)     |
 | `NOTES` | Notes and attachments. On unless `false`, which turns their API, move, exports, welcome note and the website's API reference off; tags stay on. | empty | [Start a product](start-a-product.md#settings) |

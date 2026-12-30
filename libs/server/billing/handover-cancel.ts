@@ -33,12 +33,12 @@ export async function queueHandoverCancel(
 }
 
 /**
- * Sets the group's subscription to cancel at its period's end, through the provider, when its
- * customer was handed over by a transfer: the previous owner is never charged again for a group they
- * no longer own. A subscription that has ended, or one the new owner pays with, is left alone. One
- * stored as ending already is set again, which changes nothing at the provider unless its renewal
- * was turned back on there. The subscription row is not written here: the provider's webhook records
- * the cancel. A failed call throws, so the outbox tries again with backoff. Each call carries a new
+ * Cancels a handed-over subscription at its period's end so the previous owner stops paying.
+ * Leaves ended subscriptions and the new owner's alone. If a renewing subscription has no
+ * customer, the operator must check who pays before cancelling it.
+ * Requests the cancel even for a subscription stored as ending, in case the payer turned renewal
+ * back on at the provider. The provider's webhook records the cancel.
+ * A failed call throws, so the outbox tries again with backoff. Each call carries a new
  * key, because Stripe answers a repeated one with its first answer, an error included, for at least
  * 24 hours; setting the cancel twice changes nothing. With billing off, or a provider without the
  * call, the job logs an error and ends, since a retry would fail the same way.
@@ -53,15 +53,26 @@ export function handoverCancelJob(
   return async (event) => {
     const groupId = event.aggregateId
     const row = (
-      await sql<{ providerSubscriptionId: string }[]>`
-        SELECT provider_subscription_id FROM subscriptions
+      await sql<{ providerSubscriptionId: string; missingCustomer: boolean }[]>`
+        SELECT provider_subscription_id, provider_customer_id IS NULL AS missing_customer
+        FROM subscriptions
         WHERE group_id = ${groupId}
           AND status <> ${BillingStatus.Canceled}
-          AND NOT ${notHandedOver(sql)}
+          AND (
+            NOT ${notHandedOver(sql)}
+            OR (provider_customer_id IS NULL AND NOT cancel_at_period_end)
+          )
       `
     )[0]
     if (!row) return
     const subscriptionId = row.providerSubscriptionId
+    if (row.missingCustomer) {
+      log(
+        `error: renewing subscription ${subscriptionId} of group ${groupId} was not cancelled: ` +
+          `the provider customer is missing`,
+      )
+      return
+    }
     if (!provider?.setCancelAtPeriodEnd) {
       log(
         `error: the handed-over subscription ${subscriptionId} of group ${groupId} was not ` +
