@@ -5,10 +5,14 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { createLogger } from "@spy4x/platform/universal/logger"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import type { BlogPostFields } from "@domain/blog"
+import { BLOG_INDEXNOW_JOB, BLOG_PUBLISH_JOB, type BlogPostFields } from "@domain/blog"
+import { queueDueBlogJobs } from "@server/blog/blog-publish-job.ts"
+import { runJobNow } from "@server/jobs/admin-jobs.ts"
+import { enqueueJob } from "@server/jobs/jobs.ts"
 import { type BlogActor, PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
 import { readMovedPost } from "@server/blog/public-blog.ts"
 import { type SeedPost, upsertSeedPosts } from "@server/blog/seed-posts.ts"
+import { drainJobs } from "./demo.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -374,5 +378,173 @@ Deno.test(`seed posts: a translation whose original is skipped or missing is ski
       expect(warnings[0]).toContain(`hallo.md`)
       expect((await posts(sql)).map(({ id }) => id)).toEqual([own])
     })
+  })
+})
+
+const HOUR = 3_600_000
+const DAY = 24 * HOUR
+
+/** A `blog.publish` job waiting for a post, and what a worker has done with it. */
+interface Waiting {
+  /** When it was queued to run, from the post's time (`post`) or from now. */
+  at: { post: number } | { now: number }
+  /** A worker took it, failed and set its retry for later. */
+  retrying?: boolean
+  /** A worker took it and released it while shutting down. */
+  released?: boolean
+}
+
+/** When each unprocessed `blog.publish` job of post `id` runs, earliest first. */
+async function publishTimes(sql: postgres.Sql, id: string): Promise<Date[]> {
+  const rows = await sql<{ availableAt: Date }[]>`
+    SELECT available_at FROM outbox_events
+    WHERE aggregate_id = ${id} AND event_kind = ${BLOG_PUBLISH_JOB} AND processed_at IS NULL
+    ORDER BY available_at
+  `
+  return rows.map((row) => row.availableAt)
+}
+
+const WAITING_STATES: {
+  name: string
+  /** `due` is still scheduled although its time passed; `live` still has its newsletter ahead. */
+  post: `scheduled` | `due` | `live`
+  job: Waiting
+  queued: `none` | `at the post's time` | `now`
+}[] = [
+  {
+    name: `a job at the post's time is enough`,
+    post: `scheduled`,
+    job: { at: { post: 0 } },
+    queued: `none`,
+  },
+  {
+    name: `a job before the post's time is enough, as that run queues the later one`,
+    post: `scheduled`,
+    job: { at: { post: -DAY } },
+    queued: `none`,
+  },
+  {
+    name: `a job after the post's time gets an earlier one beside it, once`,
+    post: `scheduled`,
+    job: { at: { post: 2 * DAY } },
+    queued: `at the post's time`,
+  },
+  {
+    name: `a retry's delay past the post's time is kept`,
+    post: `due`,
+    job: { at: { post: 0 }, retrying: true },
+    queued: `none`,
+  },
+  {
+    name: `a job released by a stopping worker is enough`,
+    post: `due`,
+    job: { at: { post: 0 }, released: true },
+    queued: `none`,
+  },
+  {
+    name: `a live post's unsent newsletter does not wait for a future job`,
+    post: `live`,
+    job: { at: { now: 2 * DAY } },
+    queued: `now`,
+  },
+  {
+    name: `a live post's unsent newsletter waits for its retry`,
+    post: `live`,
+    job: { at: { now: 0 }, retrying: true },
+    queued: `none`,
+  },
+]
+
+for (const state of WAITING_STATES) {
+  Deno.test(`seed posts: lost jobs, ${state.name} (#3191)`, async () => {
+    await withSchema(async (sql) => {
+      const publishAt = new Date(Date.now() + (state.post === `scheduled` ? 2 * DAY : -HOUR))
+      const file = { ...seedPost(`later`), publishAt, newsletter: true }
+      // A clock before the file's date leaves a due post scheduled.
+      const clock = state.post === `due` ? new Date(+publishAt - HOUR) : new Date()
+      await upsertSeedPosts(sql, [file], clock)
+      const [{ id }] = await posts(sql)
+      await sql`DELETE FROM outbox_events`
+      const { at, retrying, released } = state.job
+      const jobAt = new Date(`post` in at ? +publishAt + at.post : Date.now() + at.now)
+      await enqueueJob(sql, BLOG_PUBLISH_JOB, id, { at: jobAt })
+      if (retrying) {
+        await sql`
+          UPDATE outbox_events
+          SET claimed_at = now(), attempt_count = 1, available_at = now() + interval '1 hour'
+        `
+      }
+      if (released) {
+        // The release gives the attempt back and leaves the row due since its claim.
+        const claimedAt = new Date(+jobAt + 5)
+        await sql`
+          UPDATE outbox_events
+          SET claimed_at = ${claimedAt}, attempt_count = 0, available_at = ${claimedAt}
+        `
+      }
+      const before = await publishTimes(sql, id)
+
+      const count = state.queued === `none` ? 0 : 1
+      expect(await queueDueBlogJobs(sql)).toBe(count)
+      expect(await queueDueBlogJobs(sql)).toBe(0)
+
+      const after = await publishTimes(sql, id)
+      expect(after).toHaveLength(before.length + count)
+      if (state.queued === `at the post's time`) expect(after).toEqual([publishAt, ...before])
+      if (state.queued === `now`) expect(+after[0]).toBeLessThanOrEqual(Date.now())
+    })
+  })
+}
+
+Deno.test(`seed posts: Run now after a file moved its post earlier still queues the earlier time (#3191)`, async () => {
+  await withSchema(async (sql) => {
+    const wednesday = new Date(Date.now() + DAY)
+    const friday = new Date(+wednesday + 2 * DAY)
+    await upsertSeedPosts(sql, [{ ...seedPost(`moved`), publishAt: wednesday }])
+    const [{ id }] = await posts(sql)
+    const [wednesdayJob] = await sql<{ id: string }[]>`
+      SELECT id FROM outbox_events WHERE event_kind = ${BLOG_PUBLISH_JOB}
+    `
+    await enqueueJob(sql, BLOG_PUBLISH_JOB, id, { at: friday })
+    const maya = await operator(sql)
+
+    await sql.begin((tx) => runJobNow(tx, wednesdayJob.id, maya.userId, null))
+    await drainJobs(sql)
+
+    const [post] = await sql`SELECT status FROM blog_posts WHERE id = ${id}`
+    expect(post.status).toBe(`scheduled`)
+    expect(await publishTimes(sql, id)).toEqual([wednesday, friday])
+  })
+})
+
+Deno.test(`seed posts: after a late publish an unchanged file writes nothing and a correction keeps the date (#3191)`, async () => {
+  await withSchema(async (sql) => {
+    const publishAt = new Date(Date.now() - DAY)
+    const original = { ...seedPost(`hello`), publishAt }
+    const translation = { ...seedPost(`hallo`, { language: `de` }, `hello`), publishAt }
+    await upsertSeedPosts(sql, [original, translation], new Date(+publishAt - HOUR))
+    await drainJobs(sql)
+    const stored = () =>
+      sql<{ slug: string; bodyMd: string; publishedAt: Date; version: number }[]>`
+        SELECT slug, body_md, published_at, version FROM blog_posts ORDER BY slug
+      `
+    const published = await stored()
+    expect(published.map((post) => +post.publishedAt > +publishAt)).toEqual([true, true])
+    const announced = () =>
+      sql`SELECT id FROM outbox_events WHERE event_kind = ${BLOG_INDEXNOW_JOB} ORDER BY id`
+    const before = await announced()
+
+    expect(await upsertSeedPosts(sql, [original, translation])).toBe(0)
+    expect(await stored()).toEqual(published)
+    expect(await announced()).toEqual(before)
+
+    const corrected = [original, translation].map((file) => ({
+      ...file,
+      fields: { ...file.fields, bodyMd: `Corrected.` },
+    }))
+    expect(await upsertSeedPosts(sql, corrected)).toBe(2)
+    expect(await stored()).toEqual(
+      published.map((post) => ({ ...post, bodyMd: `Corrected.`, version: post.version + 1 })),
+    )
   })
 })
