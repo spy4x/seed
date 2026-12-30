@@ -1,5 +1,22 @@
 # Run with vector test vector.yml vector.test.yml.
 tests:
+  - name: Both healthy and degraded HTTP 200 responses refresh the API heartbeat
+    inputs:
+      - insert_at: api_heartbeat
+        type: log
+        log_fields: { message: '{"status":"ok"}' }
+      - insert_at: api_heartbeat
+        type: log
+        log_fields: { message: '{"status":"degraded"}' }
+    outputs:
+      - extract_from: api_health_metrics
+        conditions:
+          - type: vrl
+            source: &heartbeat |
+              assert_eq!(.name, "api_last_success_timestamp_seconds")
+              assert_eq!(.type, "gauge")
+          - type: vrl
+            source: *heartbeat
   - name: Paid events needing intervention count only by outcome
     inputs:
       - insert_at: billing_payments
