@@ -321,10 +321,11 @@ the API and the worker from starting.
 
 - The offer is shown to the group's owner only, and not for a plan the group owns, is given or
   outranks. It states the plan's [refund](#promise-a-refund) days when it has them. Checkout for
-  such a product is refused with 409 `PLAN_OWNED`, a product outside its dates with 409
-  `PRODUCT_NOT_ON_SALE`, and a quantity above one with 400 `SINGLE_PURCHASE`. An owner of a plan
-  cannot subscribe to it or a lower one either (`PLAN_OWNED`); a higher one they can, and it is
-  billed per member as for anyone.
+  such a product is refused with 409: `PLAN_OWNED` for an owned plan, `GIFTED_PLAN` for a given
+  one and `ALREADY_SUBSCRIBED` for one below the subscription's. A product outside its dates is
+  refused with 409 `PRODUCT_NOT_ON_SALE`, and a quantity above one with 400 `SINGLE_PURCHASE`. An
+  owner of a plan cannot subscribe to it or a lower one either (`PLAN_OWNED`); a higher one they
+  can, and it is billed per member as for anyone.
 - A group that subscribes when it buys has its subscription set to cancel at the end of its paid
   period, by the worker's job `billing.owned-plan-cancel`, which retries while Stripe fails. A
   subscription that already ends is left alone. Turned back on in the portal, it is set to cancel

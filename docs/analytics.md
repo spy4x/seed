@@ -64,7 +64,7 @@ compare-source) -->
 | ------------------------- | ----------------------------- | ------------------------------------------------------------------------------------ |
 | `try-demo`                | `from`                        | A link to the demo's sign-up: header, hero, closing band, 404 page, footer           |
 | `sign-in`                 | `from`                        | The footer's sign-in link; with `SIGN_UP=invite`, also the buttons that ask to sign in |
-| `sign-up`                 | `from`                        | "Create an account" in a closing band; none with `SIGN_UP=invite`                    |
+| `sign-up`                 | `from`                        | "Create an account" in a closing band without a demo; none with `SIGN_UP=invite`     |
 | `github`                  | `from`                        | A link into the GitHub repository that names no other event                          |
 | `read-code`               | `from`                        | A link to a part of the code or its docs ("Read the code", the deploy guide)         |
 | `hire-me`                 | `from`                        | A button or link to antonshubin.com's MVP page ("The full offer" on `/for-founders`) |
