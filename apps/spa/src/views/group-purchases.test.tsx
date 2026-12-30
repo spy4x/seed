@@ -155,17 +155,31 @@ const historyToasts = () =>
 describe(`the picker after checkout`, () => {
   const link = () => root!.querySelector(`a[href^="/imports/new"]`)
   const paid = { ...OWNER, planId: PRO_PLAN_ID, subscribed: true }
-  function remember(group = GROUP, kind = `notes`, flow = `checkout`) {
+  function remember(group: string, kind: string) {
     selectionStore.groupId.value = GROUP
     sessionStorage.setItem(
       `billing-picker`,
       new URLSearchParams({
         group,
-        flow,
+        flow: `checkout`,
         plan: PRO_PLAN_ID,
         picker: `kind=${kind}&next=evil`,
       }).toString(),
     )
+  }
+
+  /** Follow the plan button through the real store, stopping at the provider navigation. */
+  async function pay(button: HTMLElement) {
+    opening = Promise.resolve(Response.json({ url: `https://checkout.stripe.com/c/pay/example` }))
+    Object.assign(globalThis, { location: { assign() {} } })
+    try {
+      await act(() => button.click())
+      await settle()
+    } finally {
+      Object.assign(globalThis, { location: window.location })
+    }
+    await leave()
+    billingStore.reset()
   }
 
   it(`offers the picker only once the subscription arrives`, async () => {
@@ -175,18 +189,9 @@ describe(`the picker after checkout`, () => {
     await act(() => checkout.click())
     await settle()
     expect(sessionStorage.getItem(`billing-picker`)).toBeNull()
-    opening = Promise.resolve(Response.json({ url: `https://checkout.stripe.com/c/pay/example` }))
-    Object.assign(globalThis, { location: { assign() {} } })
-    try {
-      await act(() => checkout.click())
-      await settle()
-    } finally {
-      Object.assign(globalThis, { location: window.location })
-    }
-    await leave()
-    billingStore.reset()
+    await pay(checkout)
     await visit(`${PAGE}?checkout=done`)
-    expect(link()).toBeNull()
+    expect(link() === null).toBe(true)
     served = paid
     await arrives()
     expect(link()?.getAttribute(`href`)).toBe(`/imports/new?kind=notes`)
@@ -194,15 +199,21 @@ describe(`the picker after checkout`, () => {
     expect(sessionStorage.getItem(`billing-picker`)).toBeNull()
     selectionStore.groupId.value = `other`
     await settle()
-    expect(link()).toBeNull()
+    expect(link() === null).toBe(true)
   })
 
   it(`offers the picker after a matching one-time plan grant`, async () => {
-    remember(GROUP, `notes`, `purchase`)
+    selectionStore.groupId.value = GROUP
+    served = {
+      ...OWNER,
+      products: [{ id: PLAN.productId, amount: 500, currency: `EUR`, grantsPlan: PRO_PLAN_ID }],
+    }
+    await visit(`${PAGE}?picker=kind%3Dnotes`)
+    await pay(root!.querySelector<HTMLElement>(`[data-e2e=plan-offer-buy]`)!)
     served = { ...OWNER, planId: PRO_PLAN_ID, owned: true }
     await visit(RETURN)
     await arrives(NEW)
-    expect(link()).toBeNull()
+    expect(link() === null).toBe(true)
     await arrives(PLAN)
     expect(link()?.getAttribute(`href`)).toBe(`/imports/new?kind=notes`)
   })
@@ -219,7 +230,7 @@ describe(`the picker after checkout`, () => {
       remember(group, kind)
       served = { ...paid, canManage: manager }
       await visit(path)
-      expect(link()).toBeNull()
+      expect(link() === null).toBe(true)
       expect(sessionStorage.getItem(`billing-picker`)).toBeNull()
     })
   }
