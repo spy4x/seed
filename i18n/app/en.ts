@@ -1412,6 +1412,8 @@ export default {
   "NotePeople.former": "Former member",
   "NotePeople.unnamed": "Unnamed member",
   "NoteSync.gone": "This note was deleted, or moved to another group, while you were offline.",
+  "NoteSync.limit":
+    "This group has reached its plan’s note limit. Your note is saved on this device. Delete another note in this group, then open this note and save it again.",
   "NoteSync.version": "Someone changed this note while you were offline.",
   "NotFound.title": "Page not found",
   "NotFound.description":

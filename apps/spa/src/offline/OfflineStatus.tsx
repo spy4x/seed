@@ -57,6 +57,7 @@ function theirsUnknown(
 
 function noteView(t: Translator<string>, entry: NoteEntry): ConflictView {
   const server = entry.conflict?.server
+  const atLimit = entry.kind === `create` && entry.conflict?.message === `NoteSync.limit`
   return {
     kind: "note",
     seq: entry.seq!,
@@ -65,7 +66,7 @@ function noteView(t: Translator<string>, entry: NoteEntry): ConflictView {
       : entry.payload.title || t.t(`OfflineStatus.untitledNote`),
     reason: entry.conflict?.reason ?? "version",
     message: entry.conflict?.message
-      ? entry.conflict.reason === "rejected"
+      ? entry.conflict.reason === "rejected" && !atLimit
         ? { text: entry.conflict.message }
         : entry.conflict.message
       : null,

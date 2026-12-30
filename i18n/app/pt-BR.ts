@@ -1531,6 +1531,8 @@ export default {
   "NotePeople.unnamed": "Membro sem nome",
   "NoteSync.gone":
     "Esta nota foi excluída ou movida para outro grupo enquanto você estava offline.",
+  "NoteSync.limit":
+    "Este grupo atingiu o limite de notas do plano. Sua nota está salva neste dispositivo. Exclua outra nota deste grupo, abra esta nota e salve-a novamente.",
   "NoteSync.version": "Alguém alterou esta nota enquanto você estava offline.",
   "NotFound.title": "Página não encontrada",
   "NotFound.description":
