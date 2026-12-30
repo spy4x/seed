@@ -1990,6 +1990,10 @@ export default {
   "ProfileSecurity.turningOn": "Activation…",
   "ProfileSecurity.turnOn": "Activer",
   "ProfileSecurity.turnOffTitle": "Désactiver la double authentification ?",
+  "ProfileSecurity.usePasskey": "Utiliser ma connexion récente par clé d’accès",
+  "ProfileSecurity.turnOffWarning": "La connexion ne demandera plus de code.",
+  "ProfileSecurity.passkeyRetry":
+    "Si votre dernière connexion remonte à plus de cinq minutes ou si vous avez utilisé une autre méthode, reconnectez-vous avec votre clé d’accès. Revenez ensuite ici et réessayez dans les cinq minutes.",
   "ProfileSecurity.turnOffCode":
     "La connexion ne demandera plus de code. Saisissez un code de votre application d’authentification pour confirmer qu’il s’agit bien de vous. Vous pourrez réactiver la double authentification à tout moment.",
   "ProfileSecurity.turnOffPassword":

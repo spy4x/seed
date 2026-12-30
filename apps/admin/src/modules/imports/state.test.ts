@@ -12,6 +12,7 @@ const EMPTY: AdminImportListResponse = {
     "needs-input": 0,
     reading: 0,
     ready: 0,
+    refused: 0,
     committing: 0,
     committed: 0,
     undone: 0,

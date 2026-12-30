@@ -1918,6 +1918,10 @@ export default {
   "ProfileSecurity.turningOn": "Ativando…",
   "ProfileSecurity.turnOn": "Ativar",
   "ProfileSecurity.turnOffTitle": "Desativar a verificação em duas etapas?",
+  "ProfileSecurity.usePasskey": "Usar meu acesso recente com chave de acesso",
+  "ProfileSecurity.turnOffWarning": "Não vamos mais pedir um código ao entrar.",
+  "ProfileSecurity.passkeyRetry":
+    "Se você entrou de outra forma na última vez ou se já se passaram mais de cinco minutos, entre novamente com sua chave de acesso. Depois, volte aqui e tente de novo em até cinco minutos.",
   "ProfileSecurity.turnOffCode":
     "Não vamos mais pedir um código ao entrar. Digite um código do seu app autenticador para confirmar que é você. Você pode reativar a verificação quando quiser.",
   "ProfileSecurity.turnOffPassword":

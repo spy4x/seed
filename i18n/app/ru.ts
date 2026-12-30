@@ -2018,6 +2018,10 @@ export default {
   "ProfileSecurity.turningOn": "Включаем…",
   "ProfileSecurity.turnOn": "Включить",
   "ProfileSecurity.turnOffTitle": "Отключить двухфакторную защиту?",
+  "ProfileSecurity.usePasskey": "Использовать недавний вход с ключом доступа",
+  "ProfileSecurity.turnOffWarning": "Код при входе больше не понадобится.",
+  "ProfileSecurity.passkeyRetry":
+    "Если в последний раз вы вошли другим способом или больше пяти минут назад, войдите снова с ключом доступа. Затем вернитесь сюда и повторите попытку в течение пяти минут.",
   "ProfileSecurity.turnOffCode":
     "Код при входе больше не понадобится. Чтобы подтвердить, что это вы, введите код из приложения-аутентификатора. Включить защиту снова можно в любой момент.",
   "ProfileSecurity.turnOffPassword":
