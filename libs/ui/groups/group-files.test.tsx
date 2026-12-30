@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
+import type { PlanRefusal } from "@domain/billing"
 import { GROUP_IMPORT_MAX_BYTES, type GroupExportFormat, GroupRole } from "@domain/groups"
 import { type GroupDraft, GroupEditorScreen } from "./group-editor-screen.tsx"
 import {
@@ -177,6 +178,45 @@ describe("GroupImportScreen", () => {
     }) as unknown as File
     await pick(file)
     expect(chosen.calls.at(-1)?.[0]?.name).toBe("family.json")
+  })
+
+  it("makes no size claim until the server answers", async () => {
+    await mount(<GroupImportScreen {...defaults} maxBytes={undefined} />)
+    expect(root!.textContent).not.toContain("up to")
+    expect(root!.textContent).not.toContain("of any size")
+  })
+
+  it("names no size when the server takes any, and shows how much of a big file is sent", async () => {
+    await mount(<GroupImportScreen {...defaults} maxBytes={null} />)
+    expect(root!.textContent).toContain("A .json file exported from a group, of any size.")
+    await rerender(
+      <GroupImportScreen
+        {...defaults}
+        maxBytes={null}
+        state={{ step: "uploading", sent: 25, total: 100 }}
+      />,
+    )
+    const heading = find("[data-e2e=group-import-heading]")
+    expect(heading.textContent).toBe("Uploading the file…")
+    expect(document.activeElement).toBe(heading)
+    const bar = find("[role=progressbar]")
+    expect(bar.getAttribute("aria-valuenow")).toBe("25")
+    expect(bar.getAttribute("aria-label")).toBe("Uploading the file…")
+    expect(find("[data-e2e=group-import-status]").textContent).toBe("Uploading the file…")
+  })
+
+  it("says a file is over the plan when nobody counted its notes", async () => {
+    await mount(
+      <GroupImportScreen
+        {...defaults}
+        state={{
+          step: "plan",
+          refusal: { entitlement: "maxNotes", limit: 50 } as PlanRefusal,
+          notes: 0,
+        }}
+      />,
+    )
+    expect(find("[data-e2e=plan-refusal]").textContent).toContain("This file holds more.")
   })
 
   it("hands a file over the limit to the app and says the size only once", async () => {

@@ -349,6 +349,7 @@ export default {
     "Este arquivo vem de uma versão mais nova do app. Atualize o app ou exporte de novo a partir de uma versão compatível.",
   "GroupImport.notExport": "Este não é um arquivo de exportação de grupo.",
   "GroupImport.tooLarge": "O arquivo tem mais de {size} MB.",
+  "GroupImport.uploading": "Enviando o arquivo…",
   "GroupImport.checking": "Verificando o arquivo…",
   "GroupImport.contains": "Contém: {contents}.",
   "GroupImport.skipped": "Não será importado, porque está desativado neste app: {contents}.",
@@ -363,6 +364,7 @@ export default {
     "Você precisa de conexão para verificar e importar um arquivo. O arquivo continua selecionado.",
   "GroupImport.file": "Arquivo exportado",
   "GroupImport.fileHint": "Um arquivo .json exportado de um grupo, de até {size} MB.",
+  "GroupImport.fileHintAnySize": "Um arquivo .json exportado de um grupo, de qualquer tamanho.",
   "GroupImport.browse": "Escolher arquivo",
   "GroupImport.chooseAnother": "Escolher outro arquivo",
   "GroupImport.retry": "Tentar de novo",
@@ -380,6 +382,14 @@ export default {
       "Todo grupo novo começa no plano gratuito, que aceita até {count} de notas. Este arquivo tem {notes}.",
     "other":
       "Todo grupo novo começa no plano gratuito, que aceita até {count} notas. Este arquivo tem {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} nota. Este arquivo tem mais.",
+    "many":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} de notas. Este arquivo tem mais.",
+    "other":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} notas. Este arquivo tem mais.",
   },
   "GroupImport.planMembers": {
     "one":

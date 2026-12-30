@@ -148,6 +148,8 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "Isto já existe. Recarregue a página e tente de novo.",
   "Reason.IMPORT_BUSY": "Ainda estamos cuidando desta importação. Tente de novo daqui a pouco.",
   "Reason.IMPORT_REFUSED": "Não conseguimos importar este arquivo. Nada foi alterado.",
+  "Reason.IMPORT_UPLOAD_FINISHED": "Este arquivo já foi importado. Procure o grupo na sua lista.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE": "O arquivo não chegou inteiro. Escolha-o de novo.",
   "Reason.INTERNAL_ERROR": "Algo deu errado do nosso lado. Tente de novo.",
   "Reason.INVALID_CURSOR": "A lista mudou. Recarregue a página.",
   "Reason.INVALID_REQUEST": "Algo aqui não é válido. Confira e tente de novo.",

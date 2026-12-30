@@ -320,6 +320,7 @@ export default {
     "This file comes from a newer version of the app. Update the app, or export again from a matching version.",
   "GroupImport.notExport": "This isn't a group export file.",
   "GroupImport.tooLarge": "The file is larger than {size} MB.",
+  "GroupImport.uploading": "Uploading the file…",
   "GroupImport.checking": "Checking the file…",
   "GroupImport.contains": "Contains: {contents}.",
   "GroupImport.skipped": "Not imported, because this app has them turned off: {contents}.",
@@ -334,6 +335,7 @@ export default {
     "You need a connection to check and import a file. Your file stays selected.",
   "GroupImport.file": "Export file",
   "GroupImport.fileHint": "A .json file exported from a group, up to {size} MB.",
+  "GroupImport.fileHintAnySize": "A .json file exported from a group, of any size.",
   "GroupImport.browse": "Choose a file",
   "GroupImport.chooseAnother": "Choose another file",
   "GroupImport.retry": "Try again",
@@ -348,6 +350,12 @@ export default {
       "A new group starts on the free plan, which holds up to {count} note. This file has {notes}.",
     "other":
       "A new group starts on the free plan, which holds up to {count} notes. This file has {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "A new group starts on the free plan, which holds up to {count} note. This file holds more.",
+    "other":
+      "A new group starts on the free plan, which holds up to {count} notes. This file holds more.",
   },
   "GroupImport.planMembers": {
     "one":

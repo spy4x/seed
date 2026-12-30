@@ -7,6 +7,7 @@ import { Input } from "@spy4x/preact-ui/input"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
+import { Progress } from "@spy4x/preact-ui/progress"
 import type { LimitKey, PlanRefusal } from "@domain/billing"
 import type {
   GroupFilePart,
@@ -25,10 +26,12 @@ import { fieldText, known } from "../shell/message.ts"
 /** Where the import page stands: nothing chosen, a file being checked, checked, or refused. */
 export type GroupImportState =
   | { step: "choose" }
+  /** A big file on its way to the server, `sent` of its `total` bytes there. */
+  | { step: "uploading"; sent: number; total: number }
   | { step: "checking" }
   | { step: "checked"; summary: GroupImportSummary }
   | { step: "refused"; problems: readonly GroupImportProblem[]; total: number }
-  /** The file does not fit the plan a new group starts on. */
+  /** The file does not fit the plan a new group starts on; `notes` is 0 when nobody counted. */
   | { step: "plan"; refusal: PlanRefusal; notes: number }
   /** The check did not answer: the network, or the server. The same file can be checked again. */
   | { step: "unchecked"; viewOnly?: boolean }
@@ -49,8 +52,8 @@ export interface GroupImportScreenProps {
   importFailed?: boolean | Message
   /** The device has no network: the file cannot be checked or imported. */
   offline?: boolean
-  /** The largest file the server takes, in bytes. */
-  maxBytes: number
+  /** The largest file in bytes, null for any size and undefined until the server answers. */
+  maxBytes: number | null | undefined
   /**
    * Changes each time the page starts over, so the file picker forgets the file it showed. The app
    * counts its attempts.
@@ -82,7 +85,11 @@ function planText(t: Translator<string>, refusal: PlanRefusal, notes: number): s
   // Only a count's cap refuses an import, never a feature.
   const limit = refusal.entitlement as LimitKey
   const count = refusal.limit ?? 0
-  if (limit === `maxNotes`) return t.t(`GroupImport.plan`, { count, notes })
+  if (limit === `maxNotes`) {
+    return notes > 0
+      ? t.t(`GroupImport.plan`, { count, notes })
+      : t.t(`GroupImport.planNotes`, { count })
+  }
   return t.t(PLAN_KEYS[limit], { count, size: megabytes(count) })
 }
 
@@ -170,6 +177,8 @@ function statusOf(t: Translator<string>, state: GroupImportState): string {
   switch (state.step) {
     case "choose":
       return ""
+    case "uploading":
+      return t.t(`GroupImport.uploading`)
     case "checking":
       return t.t(`GroupImport.checking`)
     case "checked":
@@ -236,7 +245,11 @@ export function GroupImportScreen(props: GroupImportScreenProps): JSX.Element {
             // No size limit here: the app checks the size, so the refusal is said once, in the
             // notice below.
             label={t.t(`GroupImport.file`)}
-            hint={t.t(`GroupImport.fileHint`, { size: megabytes(maxBytes) })}
+            hint={maxBytes === undefined
+              ? undefined
+              : maxBytes === null
+              ? t.t(`GroupImport.fileHintAnySize`)
+              : t.t(`GroupImport.fileHint`, { size: megabytes(maxBytes) })}
             disabled={importing}
             previews={false}
             labels={{
@@ -295,6 +308,13 @@ function Step(
     </div>
   )
   switch (state.step) {
+    case "uploading":
+      return (
+        <Stack data-e2e="group-import-uploading">
+          {title}
+          <Progress value={state.sent} max={state.total} ariaLabel={status} />
+        </Stack>
+      )
     case "checking":
       return <div data-e2e="group-import-checking">{title}</div>
     case "unchecked":

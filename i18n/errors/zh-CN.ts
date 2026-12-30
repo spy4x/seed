@@ -126,6 +126,8 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "该内容已存在，请刷新页面后重试。",
   "Reason.IMPORT_BUSY": "这次导入仍在处理中，请稍后再试。",
   "Reason.IMPORT_REFUSED": "无法导入这个文件，没有任何内容被更改。",
+  "Reason.IMPORT_UPLOAD_FINISHED": "这个文件已经导入过了，请在列表中查看该群组。",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE": "文件没有完整上传，请重新选择。",
   "Reason.INTERNAL_ERROR": "我们这边出了点问题，请重试。",
   "Reason.INVALID_CURSOR": "列表已有变化，请刷新页面。",
   "Reason.INVALID_REQUEST": "这里有内容无效，请检查后重试。",
