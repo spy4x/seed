@@ -9,7 +9,12 @@
 import type postgres from "postgres"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { recentIsoDates } from "@spy4x/time/date"
-import { ADMIN_STATS_DAYS, type AdminDailyCount, type AdminStats } from "@domain/identity"
+import {
+  ADMIN_STATS_DAYS,
+  type AdminDailyCount,
+  type AdminStats,
+  AuthAuditEventType,
+} from "@domain/identity"
 import { groupStats } from "./admin-group-stats.ts"
 import { guestStats } from "./guests.ts"
 
@@ -81,10 +86,10 @@ async function liveCounts(
 /**
  * Reads the dashboard's numbers as of `now`. People, groups and notes come from
  * {@link liveCounts}: counted while small, estimated once a table reaches `exactBelow` rows, so a
- * load never reads a large table whole. Blocked people and sign-ups read their own indexes
- * (`idx_users_blocked_at`, `idx_users_created_at`). The daily series read the last
+ * load never reads a large table whole. Blocked people use `idx_users_blocked_at`.
+ * Sign-ups count completed registrations in `auth_audits`. The daily series read the last
  * {@link ADMIN_STATS_DAYS} days from the indexed `created_at` of the two audit tables and from
- * `users.created_at` and `users.last_seen_at`.
+ * `users.last_seen_at`.
  */
 export async function readAdminStats(
   sql: postgres.Sql,
@@ -101,13 +106,15 @@ export async function readAdminStats(
   const live = await liveCounts(sql, exactBelow)
   const guests = await guestStats(sql, from)
   const groupActivity = await groupStats(sql, now)
+  const registration =
+    sql`event_type IN (${AuthAuditEventType.SIGNED_UP}, ${AuthAuditEventType.GUEST_KEPT})`
   const [counts] = await sql<{ blocked: number; newThisWeek: number; newWeekBefore: number }[]>`
     SELECT
       (SELECT COUNT(*) FROM users WHERE blocked_at IS NOT NULL AND deleted_at IS NULL)::int
         AS blocked,
-      (SELECT COUNT(*) FROM users WHERE created_at >= ${weekAgo})::int AS new_this_week,
-      (SELECT COUNT(*) FROM users WHERE created_at >= ${twoWeeksAgo} AND created_at < ${weekAgo}
-      )::int AS new_week_before
+      COUNT(*) FILTER (WHERE created_at >= ${weekAgo})::int AS new_this_week,
+      COUNT(*) FILTER (WHERE created_at < ${weekAgo})::int AS new_week_before
+    FROM auth_audits WHERE created_at >= ${twoWeeksAgo} AND ${registration}
   `
 
   const rows = await sql<
@@ -121,9 +128,9 @@ export async function readAdminStats(
       UNION ALL
       SELECT u.id, u.last_seen_at FROM users u WHERE u.last_seen_at >= ${from}
     )
-    SELECT 'sign-ups' AS series, to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+    SELECT 'sign-ups' AS series, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
       COUNT(*)::int AS count
-    FROM users u WHERE u.created_at >= ${from}
+    FROM auth_audits WHERE created_at >= ${from} AND ${registration}
     GROUP BY 2
     UNION ALL
     SELECT 'active', to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD'),

@@ -210,7 +210,8 @@ export interface ProfileScreenProps extends GuestActionProps {
   onStartTotp?: () => void
   /** Drops what was typed in the "Turn on" dialog and its errors, when the person closes it. */
   onCancelStartTotp?: () => void
-  onFinishTotp?: () => void
+  onFinishTotp?: () => Promise<string[] | undefined>
+  onDownloadCodes?: (codes: string[]) => void
   /** Drops an enrolment under way, when the person closes the set-up dialog. */
   onCancelTotp?: () => void
   /**
@@ -453,6 +454,7 @@ function ProfileSection(
           onStartTotp={props.onStartTotp}
           onCancelStartTotp={props.onCancelStartTotp}
           onFinishTotp={props.onFinishTotp}
+          onDownloadCodes={props.onDownloadCodes}
           onCancelTotp={props.onCancelTotp}
           onDisableTotp={props.onDisableTotp}
           onCancelDisableTotp={props.onCancelDisableTotp}

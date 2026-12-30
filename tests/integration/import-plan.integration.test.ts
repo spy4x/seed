@@ -251,9 +251,28 @@ Deno.test("import plan: a save past the cap keeps the file and every choice, and
     }
 
     // An operator sees the limit, never the file's name or what the person chose.
-    const { imports } = await listAdminImports(sql, { status: `ready`, page: 1 })
+    const plain = await readFile(sql, groupId, editor, csv(`Four`), small)
+    const stale = await readFile(sql, groupId, editor, csv(`Five`), small)
+    await sql`UPDATE imports SET status = ${ImportStatus.FAILED},
+      refusal = (SELECT refusal FROM imports WHERE id = ${read.id}) WHERE id = ${stale.id}`
+    const all = await listAdminImports(sql, { status: `all`, page: 1 })
+    expect(all.counts).toMatchObject({ all: 3, ready: 1, refused: 1, failed: 1 })
+    expect(all.total).toBe(3)
+    expect(all.imports.map((row) => row.id).sort()).toEqual([read.id, plain.id, stale.id].sort())
+    const ready = await listAdminImports(sql, { status: `ready`, page: 1 })
+    expect(ready.total).toBe(1)
+    expect(ready.imports.map((row) => row.id)).toEqual([plain.id])
+    const failed = await listAdminImports(sql, { status: `failed`, page: 1 })
+    expect(failed.imports).toMatchObject([{ id: stale.id, refusedLimit: null }])
+    const { imports, total } = await listAdminImports(sql, { status: `refused`, page: 1 })
+    expect(total).toBe(1)
     expect(imports).toHaveLength(1)
-    expect(imports[0]).toMatchObject({ failure: null, refusedLimit: `maxNotes` })
+    expect(imports[0]).toMatchObject({
+      id: read.id,
+      status: ImportStatus.READY,
+      failure: null,
+      refusedLimit: `maxNotes`,
+    })
     expect(JSON.stringify(imports)).not.toMatch(/notes\.csv|"red"/)
 
     // The nightly cleanup keeps it for a day from the save, and not longer.
@@ -265,7 +284,7 @@ Deno.test("import plan: a save past the cap keeps the file and every choice, and
     const roomy = handlers(sql, kinds, large)
     expect((await get(editor, roomy)).refusal?.cleared).toBe(true)
     const listed = await roomy.list(new ImportListQuery({ actor: actor(editor), groupId }))
-    expect(listed.imports[0].refusal?.cleared).toBe(true)
+    expect(listed.imports.find((row) => row.id === read.id)?.refusal?.cleared).toBe(true)
     expect((await save({ 1: { colour: `blue` } }, [])).refusal).toBeNull()
     expect((await counts(sql, groupId, read.id)).jobs).toBe(2)
     await importCommitJob(sql, large)(job(read.id))

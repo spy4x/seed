@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks"
+import { useEffect, useRef, useState } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
 import {
   BillingPeriod,
@@ -14,7 +14,11 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { Formatters } from "@spy4x/time/format"
 import { GroupBillingPanel, planName } from "@ui/billing/billing-screen.tsx"
 import { useAppText } from "@ui/shell/i18n.ts"
-import { GROUP_PATHS } from "@ui/shell/progressive.tsx"
+import { GROUP_PATHS, IMPORT_PATHS } from "@ui/shell/progressive.tsx"
+import { importKindView, withLinkedOptions } from "@ui/imports/import-kinds.ts"
+import { Button } from "@spy4x/preact-ui/button"
+import { selectionStore } from "../state/selection.ts"
+import { useImportKindApp } from "./import-kind-app.ts"
 import { GroupPurchases } from "@ui/billing/group-purchases.tsx"
 import { track } from "../analytics.ts"
 import { billingStore } from "../state/billing.ts"
@@ -39,12 +43,13 @@ export function periodFromSearch(search: string): BillingPeriod {
 }
 
 /**
- * The tab's address for `period`, so a reload keeps a yearly choice. Of the current `search` it keeps only the wait for a one-time
- * purchase, so choosing a period does not end it.
+ * The tab's address for `period`. Keep the originating picker or the wait for a one-time purchase.
  */
 export function billingAddress(groupId: string, period: BillingPeriod, search = ""): string {
   const current = new URLSearchParams(search)
   const query = new URLSearchParams()
+  const picker = current.get(`picker`)
+  if (picker) query.set(`picker`, picker)
   if (current.get("purchase") === "done") {
     query.set("purchase", "done")
     for (const key of ["for", "plan", "after"]) {
@@ -126,6 +131,30 @@ export function checkoutLanded(billing: GroupBilling | null): boolean {
   return billing !== null && billing.subscribed && billing.planId !== FREE_PLAN_ID
 }
 
+const PICKER = `billing-picker`
+
+/** Take the tab's picker once, including on cancellation. A plain visit discards it. */
+function takePicker(groupId: string, query: URLSearchParams) {
+  try {
+    const saved = new URLSearchParams(sessionStorage.getItem(PICKER) ?? ``)
+    sessionStorage.removeItem(PICKER)
+    const flow = saved.get(`flow`)
+    if (
+      saved.get(`group`) === groupId && (flow === `checkout` || flow === `purchase`) &&
+      query.get(flow) === `done`
+    ) {
+      return {
+        flow,
+        plan: saved.get(`plan`),
+        search: new URLSearchParams(saved.get(`picker`) ?? ``),
+      }
+    }
+  } catch {
+    // Storage is optional. The owner can still open the picker from the menu.
+  }
+  return null
+}
+
 /**
  * The group page's Billing tab, wired to the billing store. Back from the provider's
  * checkout (`?checkout=done`), the address loses its query at once, so a reload does not say it
@@ -155,6 +184,23 @@ export function GroupBillingView(
   const choose = (next: BillingPeriod) =>
     navigate(billingAddress(groupId, next, search), { replace: true })
   const query = new URLSearchParams(search)
+  const [origin] = useState(() => takePicker(groupId, query))
+  const app = useImportKindApp()
+  const [confirmed, setConfirmed] = useState(false)
+  const remember = (flow: string, plan?: string | null) => () => {
+    const picker = query.get(`picker`)
+    try {
+      sessionStorage.removeItem(PICKER)
+      if (picker && plan) {
+        sessionStorage.setItem(
+          PICKER,
+          new URLSearchParams({ group: groupId, flow, plan, picker }).toString(),
+        )
+      }
+    } catch {
+      // Blocked or full storage must never prevent payment.
+    }
+  }
   const purchaseReturn = query.get("purchase") === "done" && billing?.canManage === true
   const planPurchase = query.get("for") === "plan"
   const plan = planPurchase ? query.get("plan") : null
@@ -182,6 +228,14 @@ export function GroupBillingView(
     navigate(billingAddress(groupId, period), { replace: true })
   }, [newerPurchase])
   const landed = checkoutLanded(billing)
+  const matched = origin?.flow === `checkout` ? landed : newerPurchase && plan !== null
+  const eligible = billing?.enabled && billing.canManage && !stale && !error &&
+    origin?.plan === billing.planId
+  useEffect(() => {
+    if (eligible && matched) setConfirmed(true)
+  }, [eligible, matched])
+  const kind = eligible && confirmed && selectionStore.groupId.value === groupId && origin &&
+    importKindView(origin.search.get(`kind`), app)
   useEffect(() => {
     if (!waiting.current || !landed || billing === null) return
     waiting.current = false
@@ -194,6 +248,21 @@ export function GroupBillingView(
   const buying = billingStore.buying.value
   return (
     <Stack gap="lg">
+      {kind && (
+        <div>
+          <Button
+            href={IMPORT_PATHS.new(
+              kind.limits.id,
+              withLinkedOptions(kind, origin.search).options?.initial,
+            )}
+            navigate={navigate}
+            variant="secondary"
+            class="min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+          >
+            {kind.words(t).title}
+          </Button>
+        </div>
+      )}
       {billing?.enabled && <WaitingImport key={groupId} groupId={groupId} />}
       <GroupBillingPanel
         groupId={groupId}
@@ -211,10 +280,24 @@ export function GroupBillingView(
         period={period}
         onPeriod={choose}
         onCheckout={(planId, chosen, founding) =>
-          void billingStore.checkout(groupId, planId, chosen, founding)}
+          void billingStore.checkout(
+            groupId,
+            planId,
+            chosen,
+            founding,
+            remember(`checkout`, planId),
+          )}
         onPortal={() => void billingStore.portal(groupId)}
         buying={buying}
-        onBuy={(productId) => void billingStore.purchase(groupId, productId)}
+        onBuy={(productId) =>
+          void billingStore.purchase(
+            groupId,
+            productId,
+            remember(
+              `purchase`,
+              billing?.products.find((product) => product.id === productId)?.grantsPlan,
+            ),
+          )}
         purchaseConfirming={purchaseReturn && !newerPurchase}
         planConfirming={purchaseReturn && !newerPurchase && planPurchase}
       />

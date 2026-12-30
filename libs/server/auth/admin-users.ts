@@ -27,6 +27,7 @@ import {
   UserMFAStatus,
   type UserRole,
 } from "@domain/identity"
+import { BillingStatus } from "@domain/billing"
 import { likeContains } from "@spy4x/server/db"
 import { readAdminPreferences } from "./preferences.ts"
 
@@ -222,8 +223,15 @@ export async function readAdminUserParts(sql: postgres.Sql, userId: number): Pro
     FROM auth_keys k LEFT JOIN auth_passkeys p ON p.key_id = k.id
     WHERE k.user_id = ${userId} ORDER BY k.id
   `
+  const live = [BillingStatus.Trialing, BillingStatus.Active, BillingStatus.PastDue]
   const groups = await sql<AdminUserGroup[]>`
-    SELECT g.id, g.name, m.role FROM group_members m
+    SELECT g.id, g.name, m.role,
+      g.owner_user_id = m.user_id AND EXISTS (
+        SELECT 1 FROM subscriptions s
+        WHERE s.group_id = g.id AND s.status IN ${sql(live)}
+          AND NOT s.cancel_at_period_end
+      ) AS billing_continues
+    FROM group_members m
     JOIN groups g ON g.id = m.group_id AND g.deleted_at IS NULL
     WHERE m.user_id = ${userId}
     ORDER BY g.name, g.id
@@ -264,7 +272,12 @@ export async function readAdminUserParts(sql: postgres.Sql, userId: number): Pro
         ? { lastUsedAt: row.linkLastUsedAt?.toISOString() ?? null }
         : {}),
     })),
-    groups: groups.map((row) => ({ id: row.id, name: row.name, role: row.role })),
+    groups: groups.map(({ id, name, role, billingContinues }) => ({
+      id,
+      name,
+      role,
+      billingContinues,
+    })),
     audits: audits.map((row) => ({
       id: row.id,
       eventType: row.eventType,

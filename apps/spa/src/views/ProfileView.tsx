@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks"
+import { downloadResponseAsFile } from "@spy4x/platform/browser/download"
 import { Redirect, useLocation, useSearch } from "wouter-preact"
 import {
   PROFILE_FAILURES,
@@ -89,7 +90,7 @@ export function ProfileView({ section }: { section?: string }) {
   if (section !== undefined && !isProfileSection(section)) {
     return <Redirect to={SCREEN_PATHS.profile} replace />
   }
-  return <ProfileSections section={section} />
+  return <ProfileSections key={sessionState.value.user?.id} section={section} />
 }
 
 function ProfileSections({ section }: { section?: ProfileSectionId }) {
@@ -408,6 +409,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     }
     setEnrolment(null)
     setValue(`otp`, ``)
+    return result.recoveryCodes
   }
 
   const disableTotp = async (proof: TwoFactorProof) => {
@@ -578,6 +580,13 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         setValue(`totpPassword`, ``)
       }}
       onFinishTotp={finishTotp}
+      onDownloadCodes={async (codes) => {
+        try {
+          await downloadResponseAsFile(new Response(codes.join(`\n`)), `recovery-codes.txt`)
+        } catch {
+          toasts.error({ body: t.t(`ProfileExport.failed`) })
+        }
+      }}
       onCancelTotp={() => {
         setEnrolment(null)
         setTotpError(null)

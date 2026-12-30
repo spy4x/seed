@@ -1295,6 +1295,8 @@ describe("the admin sign-in", () => {
     await submit("input[name=otp]")
 
     expect(calls).toEqual([["code", "123456"]])
+    expect(document.body.textContent).toContain(`use a recovery code to sign in to the main app`)
+    expect(has(`input[name=code]`)).toBe(false)
   })
 
   it("shows the public demo's account and signs in with it in one press", async () => {

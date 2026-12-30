@@ -1,3 +1,4 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
@@ -112,11 +113,7 @@ test.describe("group list and settings pages", () => {
       await signIn(page, email, password)
       await page.setViewportSize({ width: 375, height: 812 })
       const longName = "A group with a very long name that must wrap and never push the page wider"
-      const created = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: uuidV7(), name: longName },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(page.request, headers, { id: uuidV7(), name: longName })
 
       const overflow = () =>
         page.evaluate(() =>
@@ -239,8 +236,9 @@ test.describe("group list and settings pages", () => {
 
       const groups = await page.request.get(`${apiBase}/api/groups`)
       const [only] = (await groups.json()).groups
-      const refused = await page.request.delete(`${apiBase}/api/groups/${only.id}`, { headers })
+      const refused = await callCommand(page.request, headers, `group.delete`, { groupId: only.id })
       expect(refused.status()).toBe(409)
+      expect((await refused.json()).error.reason).toBe(`LAST_GROUP`)
     } finally {
       await cleanup({ soft: true })
     }

@@ -66,6 +66,7 @@ export function createBillingWebhookRoute(
         dependencies.log("warn: billing webhook with an unreadable payload", parsed.message)
         return c.json({ received: true })
       }
+      dependencies.log(`error: billing webhook signature rejected`)
       return errorResponse(c, `bad_request`, { message: "Signature rejected" })
     }
     if (parsed.event === null) return c.json({ received: true })
