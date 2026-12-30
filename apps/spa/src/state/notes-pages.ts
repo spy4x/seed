@@ -37,7 +37,12 @@ export function notePages(
     }
   }
 
-  async function read(id: string, deleted: boolean, allowCached = false): Promise<NotePage> {
+  async function read(
+    id: string,
+    deleted: boolean,
+    allowCached = false,
+    hint?: object,
+  ): Promise<NotePage> {
     if (!deleted) {
       generation++
       loadingMore = false
@@ -49,7 +54,7 @@ export function notePages(
     for (;;) {
       let page: NotePage
       try {
-        page = await dependencies.fetchPage(id, cursor, deleted, allowCached)
+        page = await dependencies.fetchPage(id, cursor, deleted, allowCached, hint)
       } catch (error) {
         if (deleted || mine !== generation) throw error
         refused(error)

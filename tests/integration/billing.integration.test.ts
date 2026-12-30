@@ -1217,7 +1217,7 @@ Deno.test("billing events against Postgres", async (t) => {
         // Subscription A's payment, from before its cancellation, is delivered only now.
         const late = await apply("evt_tx5", "sub_tx_a", updated, SubscriptionStatus.Active, day(14))
 
-        expect(late).toBe("refused")
+        expect(late).toBe("stale")
         expect(await billing.get(groupId)).toMatchObject({
           providerSubscriptionId: "sub_tx_b",
           status: SubscriptionStatus.PastDue,

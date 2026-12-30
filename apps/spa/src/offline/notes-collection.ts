@@ -1,4 +1,5 @@
 import { RealtimeRequestError } from "@spy4x/realtime"
+import { readPlanRefusal } from "@domain/billing"
 import {
   classifyByCode,
   type Collection,
@@ -65,7 +66,16 @@ export function notesCollection(
       body,
       ...(kind === "create" ? { tagIds: tagIds ?? [] } : tagIds === undefined ? {} : { tagIds }),
     }),
-    classify: classifyNoteError,
+    classify(error) {
+      const failure = classifyNoteError(error)
+      if (failure.kind === `rejected` && error instanceof RealtimeRequestError) {
+        const plan = readPlanRefusal(error.details)
+        if (plan?.code === `PLAN_LIMIT_REACHED` && plan.entitlement === `maxNotes`) {
+          return { kind: `rejected`, message: `NoteSync.limit` }
+        }
+      }
+      return failure
+    },
     // Keys of the `app` catalog, kept with the queued write. `OfflineStatus` shows the one a
     // conflict holds through `messageText`, in the person's language at that time; an entry queued
     // before the catalog existed holds English, which it shows as it is.
@@ -143,15 +153,23 @@ export function offlineNotes(
 
   return {
     ...online,
-    async fetchPage(groupId, cursor, deleted, allowCached = true): Promise<NotePage> {
+    async fetchPage(
+      groupId,
+      cursor,
+      deleted,
+      allowCached = true,
+      refreshId = {},
+    ): Promise<NotePage> {
       const layer = current()
       // The deleted notes are read from the server only: the device keeps no copy of them.
       if (!layer || deleted) {
         return await whileBusy(() => online.fetchPage(groupId, cursor, deleted))
       }
-      const pulled = cursor !== null || await pullOrKeep(layer, groupId, allowCached)
+      const { pulled, lists } = cursor === null
+        ? await pullOrKeep(layer, groupId, allowCached, refreshId)
+        : { pulled: true, lists: undefined }
       // An incremental deletion can shrink the window without bringing in older notes.
-      const saved = cursor === null ? await layer.cache.read(groupId) : []
+      const saved = lists?.notes ?? (cursor === null ? await layer.cache.read(groupId) : [])
       const windowed = cursor !== null || (layer.window ?? 0) > 0
       if (windowed && pulled) {
         let page: NotePage
@@ -159,7 +177,11 @@ export function offlineNotes(
           page = await whileBusy(() => online.fetchPage(groupId, cursor))
         } catch (error) {
           await keepCopyOnFailure(layer, groupId, error, allowCached)
-          return { notes: await ops.list(layer, groupId), nextCursor: null, windowState: "saved" }
+          return {
+            notes: await ops.list(layer, groupId, lists?.notes),
+            nextCursor: null,
+            windowState: "saved",
+          }
         }
         const rows = new Map(saved.map((note) => [note.id, note]))
         for (const note of page.notes) rows.set(note.id, note)

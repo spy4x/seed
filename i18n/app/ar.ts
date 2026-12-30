@@ -410,6 +410,8 @@ export default {
   "GroupImport.browse": "اختيار ملف",
   "GroupImport.chooseAnother": "اختيار ملف آخر",
   "GroupImport.retry": "حاول مجددًا",
+  "GroupImport.uncertain": "تعذّر تأكيد الاستيراد. قد تكون «{name}» ضمن مجموعاتك بالفعل.",
+  "GroupImport.checkGroups": "تحقّق من المجموعات",
   "GroupImport.uncheckedHint": "تحقّق من اتصالك وحاول مجددًا. لم يُحفظ شيء.",
   "GroupImport.more": {
     "zero": "ولا شيء آخر",
@@ -1658,6 +1660,11 @@ export default {
   "NoteEditor.deleteConfirm": "حذف الملاحظة",
   "NoteEditor.text": "النص",
   "NoteEditor.tags": "الوسوم",
+  "EditorSave.local": "تم الحفظ على هذا الجهاز",
+  "EditorSave.note": "هذه الملاحظة بانتظار المزامنة.",
+  "EditorSave.tag": "هذا الوسم بانتظار المزامنة.",
+  "EditorSave.failed": "تعذرت مزامنة التغييرات",
+  "EditorSave.review": "راجع تغييراتك في أعلى الصفحة.",
   "NoteEditorView.createdTitle": "تمت إضافة الملاحظة",
   "NoteEditorView.created": "أُنشئت «{title}».",
   "NoteEditorView.copyTitle": "{title} (نسخة)",
@@ -1688,6 +1695,8 @@ export default {
   "NotePeople.former": "عضو سابق",
   "NotePeople.unnamed": "عضو بلا اسم",
   "NoteSync.gone": "حُذفت هذه الملاحظة أو نُقلت إلى مجموعة أخرى بينما كنت دون اتصال.",
+  "NoteSync.limit":
+    "بلغت هذه المجموعة الحد الأقصى لعدد الملاحظات في خطتها. ملاحظتك محفوظة على هذا الجهاز. احذف ملاحظة أخرى في هذه المجموعة، ثم افتح هذه الملاحظة واحفظها مجددًا.",
   "NoteSync.version": "عدّل أحدهم هذه الملاحظة بينما كنت دون اتصال.",
   "NotFound.title": "الصفحة غير موجودة",
   "NotFound.description":

@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { billingOn, loadRuntimeConfig } from "./runtime-config.ts"
+import { billingOn, DEFAULT_RUNTIME_CONFIG, loadRuntimeConfig } from "./runtime-config.ts"
 import { startErrorReporting } from "@platform/error-reporting.ts"
 
 function serving(
@@ -107,9 +107,14 @@ describe("the SPA's runtime configuration", () => {
     expect(await loadRuntimeConfig(fetcher)).toEqual({ env: "prod" })
   })
 
+  it("distinguishes an empty config from the fallback by identity", async () => {
+    expect(await loadRuntimeConfig(serving(`{}`).fetcher)).not.toBe(DEFAULT_RUNTIME_CONFIG)
+  })
+
   it("falls back to the defaults for a file of the wrong shape, a bad status or bad JSON", async () => {
     for (const bad of [serving(`{"env":5}`), serving(`{}`, 404), serving(`<html>`)]) {
       const { result, warnings } = await warned(() => loadRuntimeConfig(bad.fetcher))
+      expect(result).toBe(DEFAULT_RUNTIME_CONFIG)
       expect(result).toEqual({})
       expect(warnings.length).toBe(1)
     }
@@ -241,6 +246,7 @@ describe("the SPA's runtime configuration", () => {
     const fetcher = (() => Promise.reject(new TypeError("offline"))) as unknown as typeof fetch
 
     const { result, warnings } = await warned(() => loadRuntimeConfig(fetcher))
+    expect(result).toBe(DEFAULT_RUNTIME_CONFIG)
     expect(result).toEqual({})
     expect(warnings.length).toBe(1)
   })

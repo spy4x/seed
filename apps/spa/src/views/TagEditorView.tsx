@@ -17,6 +17,7 @@ import { toasts } from "../state/toasts.ts"
 import { currentLayer, notesOn, OfflineStatus } from "../modules.ts"
 import { isSpaPath } from "./spa-paths.ts"
 import { deleteAndAnnounce } from "./tag-delete.ts"
+import { announceSave } from "./editor-save.ts"
 import { useAppText } from "@ui/shell/i18n.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import { afterPalette } from "./palette-attach.ts"
@@ -119,7 +120,7 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
           const result = await store.save()
           if (!result) return
           const name = result.name
-          toasts.success({
+          announceSave(t, `tag`, result.groupId, result.id, {
             title: created ? t.t(`TagEditorView.createdTitle`) : t.t(`TagEditorView.savedTitle`),
             body: created
               ? t.t(`TagEditorView.created`, { name: isolate(name) })

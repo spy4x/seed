@@ -376,6 +376,9 @@ export default {
   "GroupImport.browse": "Elegir un archivo",
   "GroupImport.chooseAnother": "Elegir otro archivo",
   "GroupImport.retry": "Reintentar",
+  "GroupImport.uncertain":
+    "No pudimos confirmar la importación. Es posible que «{name}» ya esté en tus grupos.",
+  "GroupImport.checkGroups": "Revisar grupos",
   "GroupImport.uncheckedHint": "Revisa tu conexión y vuelve a intentarlo. No se guardó nada.",
   "GroupImport.more": {
     "one": "y {count} más",
@@ -1493,6 +1496,11 @@ export default {
   "NoteEditor.deleteConfirm": "Eliminar nota",
   "NoteEditor.text": "Texto",
   "NoteEditor.tags": "Etiquetas",
+  "EditorSave.local": "Guardado en este dispositivo",
+  "EditorSave.note": "Esta nota está pendiente de sincronización.",
+  "EditorSave.tag": "Esta etiqueta está pendiente de sincronización.",
+  "EditorSave.failed": "No se pudieron sincronizar los cambios",
+  "EditorSave.review": "Revisa tus cambios en la parte superior de la página.",
   "NoteEditorView.createdTitle": "Nota añadida",
   "NoteEditorView.created": "Se creó «{title}».",
   "NoteEditorView.copyTitle": "{title} (copia)",
@@ -1526,6 +1534,8 @@ export default {
   "NotePeople.former": "Exmiembro",
   "NotePeople.unnamed": "Miembro sin nombre",
   "NoteSync.gone": "Esta nota se eliminó o se movió a otro grupo mientras estabas sin conexión.",
+  "NoteSync.limit":
+    "Este grupo ha alcanzado el límite de notas de su plan. Tu nota está guardada en este dispositivo. Elimina otra nota de este grupo, abre esta nota y vuelve a guardarla.",
   "NoteSync.version": "Alguien cambió esta nota mientras estabas sin conexión.",
   "NotFound.title": "Página no encontrada",
   "NotFound.description":

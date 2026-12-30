@@ -368,6 +368,9 @@ export default {
   "GroupImport.browse": "Escolher arquivo",
   "GroupImport.chooseAnother": "Escolher outro arquivo",
   "GroupImport.retry": "Tentar de novo",
+  "GroupImport.uncertain":
+    "Não foi possível confirmar a importação. “{name}” talvez já esteja nos seus grupos.",
+  "GroupImport.checkGroups": "Verificar grupos",
   "GroupImport.uncheckedHint": "Confira sua conexão e tente de novo. Nada foi salvo.",
   "GroupImport.more": {
     "one": "e mais {count}",
@@ -1489,6 +1492,11 @@ export default {
   "NoteEditor.deleteConfirm": "Excluir nota",
   "NoteEditor.text": "Texto",
   "NoteEditor.tags": "Etiquetas",
+  "EditorSave.local": "Salvo neste dispositivo",
+  "EditorSave.note": "Esta nota está aguardando sincronização.",
+  "EditorSave.tag": "Esta etiqueta está aguardando sincronização.",
+  "EditorSave.failed": "Não foi possível sincronizar as alterações",
+  "EditorSave.review": "Revise suas alterações no topo da página.",
   "NoteEditorView.createdTitle": "Nota criada",
   "NoteEditorView.created": "“{title}” foi criada.",
   "NoteEditorView.copyTitle": "{title} (cópia)",
@@ -1523,6 +1531,8 @@ export default {
   "NotePeople.unnamed": "Membro sem nome",
   "NoteSync.gone":
     "Esta nota foi excluída ou movida para outro grupo enquanto você estava offline.",
+  "NoteSync.limit":
+    "Este grupo atingiu o limite de notas do plano. Sua nota está salva neste dispositivo. Exclua outra nota deste grupo, abra esta nota e salve-a novamente.",
   "NoteSync.version": "Alguém alterou esta nota enquanto você estava offline.",
   "NotFound.title": "Página não encontrada",
   "NotFound.description":

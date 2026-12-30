@@ -339,6 +339,9 @@ export default {
   "GroupImport.browse": "Choose a file",
   "GroupImport.chooseAnother": "Choose another file",
   "GroupImport.retry": "Try again",
+  "GroupImport.uncertain":
+    "We couldn’t confirm the import. “{name}” may already be in your groups.",
+  "GroupImport.checkGroups": "Check groups",
   "GroupImport.uncheckedHint": "Check your connection and try again. Nothing was saved.",
   "GroupImport.more": {
     "one": "and {count} more",
@@ -1371,6 +1374,11 @@ export default {
   "NoteEditor.deleteConfirm": "Delete note",
   "NoteEditor.text": "Text",
   "NoteEditor.tags": "Tags",
+  "EditorSave.local": "Saved on this device",
+  "EditorSave.note": "This note is waiting to sync.",
+  "EditorSave.tag": "This tag is waiting to sync.",
+  "EditorSave.failed": "Couldn't sync changes",
+  "EditorSave.review": "Review your changes at the top of the page.",
   "NoteEditorView.createdTitle": "Note added",
   "NoteEditorView.created": '"{title}" was created.',
   "NoteEditorView.copyTitle": "{title} (copy)",
@@ -1404,6 +1412,8 @@ export default {
   "NotePeople.former": "Former member",
   "NotePeople.unnamed": "Unnamed member",
   "NoteSync.gone": "This note was deleted, or moved to another group, while you were offline.",
+  "NoteSync.limit":
+    "This group has reached its plan’s note limit. Your note is saved on this device. Delete another note in this group, then open this note and save it again.",
   "NoteSync.version": "Someone changed this note while you were offline.",
   "NotFound.title": "Page not found",
   "NotFound.description":

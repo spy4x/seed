@@ -1,3 +1,4 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
 import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
@@ -36,17 +37,10 @@ async function signUp(request: APIRequestContext, email: string): Promise<void> 
  */
 async function groupOnDevice(page: Page, name: string, title: string, body: string) {
   const groupId = uuidV7()
-  const group = await page.request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id: groupId, name },
-  })
-  expect(group.status(), await group.text()).toBe(201)
+  await seedGroup(page.request, headers, { id: groupId, name })
   await payForGroup(page.request, apiBase, groupId)
   await seedNote(page.request, headers, { groupId, id: uuidV7(), title, body })
-  const selected = await page.request.put(`${apiBase}/api/groups/selected`, {
-    headers,
-    data: { groupId },
-  })
+  const selected = await callCommand(page.request, headers, `group.select`, { groupId })
   expect(selected.ok(), await selected.text()).toBe(true)
   await gotoApp(page, "/notes", page.locator("[data-e2e=shell-ws-status]"))
   await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")

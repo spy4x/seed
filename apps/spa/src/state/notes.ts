@@ -55,6 +55,7 @@ export interface NotesDependencies {
     cursor: string | null,
     deleted?: boolean,
     allowCached?: boolean,
+    refreshId?: object,
   ): Promise<NotePage>
   /**
    * Reads one note over the socket. With `allowCached` false it answers only the server's text: no
@@ -209,13 +210,13 @@ export function createNotesStore(dependencies: NotesDependencies) {
     return draft.value.title !== "" || draft.value.body !== "" || draft.value.tagIds.length > 0
   })
   let inFlight: Promise<void> | null = null
-  let queued: Promise<void> | null = null
+  let queued: { read: Promise<void>; refreshId?: object } | null = null
 
   const pages = notePages(dependencies, groupId, notes, listError)
 
-  async function readAll(forGroup: string, allowCached: boolean): Promise<void> {
+  async function readAll(forGroup: string, cached: boolean, hint?: object): Promise<void> {
     const mine = session
-    const page = await pages.read(forGroup, false, allowCached)
+    const page = await pages.read(forGroup, false, cached, hint)
     if (mine !== session) return
     notes.value = page.notes
     offlineUnavailable.value = page.offlineUnavailable ?? false
@@ -227,11 +228,11 @@ export function createNotesStore(dependencies: NotesDependencies) {
     if (groupId.value === forGroup) deletedNotes.value = page.notes
   }
 
-  function start(allowCached = false): Promise<void> {
+  function start(allowCached = false, refreshId?: object): Promise<void> {
     const forGroup = groupId.value
     if (!forGroup) return Promise.resolve()
     loading.value = true
-    const read = readAll(forGroup, allowCached).finally(() => {
+    const read = readAll(forGroup, allowCached, refreshId).finally(() => {
       // A read of a group closed meanwhile leaves the open group's read alone.
       if (inFlight !== read) return
       inFlight = null
@@ -241,22 +242,23 @@ export function createNotesStore(dependencies: NotesDependencies) {
     return read
   }
 
-  /**
-   * Reads the open group's notes. A read already running may have started before the change that
-   * asked for this one, so exactly one more read is queued behind it, shared by every call made
-   * meanwhile. Rejects when the read fails.
-   */
-  function refresh(): Promise<void> {
-    if (!inFlight) return start()
-    if (queued) return queued
+  /** A running read may predate the change. Share one more read behind it, rejecting on failure. */
+  function refresh(refreshId?: object): Promise<void> {
+    if (!inFlight) return start(false, refreshId)
+    if (queued) {
+      // The sibling list may already have pulled for the older hint.
+      queued.refreshId = refreshId
+      return queued.read
+    }
     const forGroup = groupId.value
-    // A group switch meanwhile empties the queue; this read then belongs to a closed group and
-    // leaves the new group's queue and reads alone.
+    // Switching groups clears this queue. Leave the new group's queue alone.
     const own: Promise<void> = inFlight.catch(() => {}).then(() => {
-      if (queued === own) queued = null
-      if (groupId.value === forGroup) return start()
+      if (queued?.read !== own) return
+      const latest = queued.refreshId
+      queued = null
+      if (groupId.value === forGroup) return start(false, latest)
     })
-    queued = own
+    queued = { read: own, refreshId }
     return own
   }
 

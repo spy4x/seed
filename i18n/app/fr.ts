@@ -394,6 +394,9 @@ export default {
   "GroupImport.browse": "Choisir un fichier",
   "GroupImport.chooseAnother": "Choisir un autre fichier",
   "GroupImport.retry": "Réessayer",
+  "GroupImport.uncertain":
+    "Impossible de confirmer l’importation. « {name} » figure peut-être déjà dans vos groupes.",
+  "GroupImport.checkGroups": "Vérifier les groupes",
   "GroupImport.uncheckedHint": "Vérifiez votre connexion et réessayez. Rien n’a été enregistré.",
   "GroupImport.more": {
     "one": "et {count} autre",
@@ -1541,6 +1544,11 @@ export default {
   "NoteEditor.deleteConfirm": "Supprimer la note",
   "NoteEditor.text": "Texte",
   "NoteEditor.tags": "Étiquettes",
+  "EditorSave.local": "Enregistré sur cet appareil",
+  "EditorSave.note": "Cette note est en attente de synchronisation.",
+  "EditorSave.tag": "Cette étiquette est en attente de synchronisation.",
+  "EditorSave.failed": "Impossible de synchroniser les modifications",
+  "EditorSave.review": "Vérifiez vos modifications en haut de la page.",
   "NoteEditorView.createdTitle": "Note ajoutée",
   "NoteEditorView.created": "« {title} » a été créée.",
   "NoteEditorView.copyTitle": "{title} (copie)",
@@ -1578,6 +1586,8 @@ export default {
   "NotePeople.unnamed": "Membre sans nom",
   "NoteSync.gone":
     "Cette note a été supprimée, ou déplacée vers un autre groupe, pendant que vous étiez hors ligne.",
+  "NoteSync.limit":
+    "Ce groupe a atteint la limite de notes de son forfait. Votre note est enregistrée sur cet appareil. Supprimez une autre note de ce groupe, puis ouvrez cette note et enregistrez-la à nouveau.",
   "NoteSync.version": "Quelqu’un a modifié cette note pendant que vous étiez hors ligne.",
   "NotFound.title": "Page introuvable",
   "NotFound.description":

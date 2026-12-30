@@ -368,6 +368,9 @@ export default {
   "GroupImport.browse": "Datei auswählen",
   "GroupImport.chooseAnother": "Andere Datei auswählen",
   "GroupImport.retry": "Erneut versuchen",
+  "GroupImport.uncertain":
+    "Der Import konnte nicht bestätigt werden. „{name}“ ist vielleicht schon in deinen Gruppen.",
+  "GroupImport.checkGroups": "Gruppen prüfen",
   "GroupImport.uncheckedHint":
     "Prüfe deine Verbindung und versuche es noch einmal. Es wurde nichts gespeichert.",
   "GroupImport.more": {
@@ -1446,6 +1449,11 @@ export default {
   "NoteEditor.deleteConfirm": "Notiz löschen",
   "NoteEditor.text": "Text",
   "NoteEditor.tags": "Tags",
+  "EditorSave.local": "Auf diesem Gerät gespeichert",
+  "EditorSave.note": "Diese Notiz wartet auf die Synchronisierung.",
+  "EditorSave.tag": "Dieser Tag wartet auf die Synchronisierung.",
+  "EditorSave.failed": "Änderungen konnten nicht synchronisiert werden",
+  "EditorSave.review": "Prüfe deine Änderungen oben auf der Seite.",
   "NoteEditorView.createdTitle": "Notiz hinzugefügt",
   "NoteEditorView.created": "„{title}“ wurde erstellt.",
   "NoteEditorView.copyTitle": "{title} (Kopie)",
@@ -1483,6 +1491,8 @@ export default {
   "NotePeople.unnamed": "Mitglied ohne Namen",
   "NoteSync.gone":
     "Diese Notiz wurde gelöscht oder in eine andere Gruppe verschoben, während du offline warst.",
+  "NoteSync.limit":
+    "Diese Gruppe hat das Notizlimit ihres Tarifs erreicht. Deine Notiz ist auf diesem Gerät gespeichert. Lösche eine andere Notiz in dieser Gruppe, öffne dann diese Notiz und speichere sie erneut.",
   "NoteSync.version": "Jemand hat diese Notiz geändert, während du offline warst.",
   "NotFound.title": "Seite nicht gefunden",
   "NotFound.description":

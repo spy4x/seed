@@ -396,6 +396,9 @@ export default {
   "GroupImport.browse": "Выбрать файл",
   "GroupImport.chooseAnother": "Выбрать другой файл",
   "GroupImport.retry": "Повторить",
+  "GroupImport.uncertain":
+    "Не удалось подтвердить импорт. Возможно, «{name}» уже есть в ваших группах.",
+  "GroupImport.checkGroups": "Проверить группы",
   "GroupImport.uncheckedHint":
     "Проверьте подключение к интернету и попробуйте ещё раз. Ничего не сохранено.",
   "GroupImport.more": {
@@ -1586,6 +1589,11 @@ export default {
   "NoteEditor.deleteConfirm": "Удалить заметку",
   "NoteEditor.text": "Текст",
   "NoteEditor.tags": "Метки",
+  "EditorSave.local": "Сохранено на этом устройстве",
+  "EditorSave.note": "Заметка ожидает синхронизации.",
+  "EditorSave.tag": "Метка ожидает синхронизации.",
+  "EditorSave.failed": "Не удалось синхронизировать изменения",
+  "EditorSave.review": "Проверьте изменения вверху страницы.",
   "NoteEditorView.createdTitle": "Заметка добавлена",
   "NoteEditorView.created": "«{title}» теперь в списке заметок.",
   "NoteEditorView.copyTitle": "{title} (копия)",
@@ -1620,6 +1628,8 @@ export default {
   "NotePeople.former": "Бывший участник",
   "NotePeople.unnamed": "Участник без имени",
   "NoteSync.gone": "Пока вы были не в сети, эту заметку удалили или перенесли в другую группу.",
+  "NoteSync.limit":
+    "В этой группе достигнут лимит заметок по тарифу. Ваша заметка сохранена на этом устройстве. Удалите другую заметку в этой группе, затем откройте эту заметку и сохраните её ещё раз.",
   "NoteSync.version": "Пока вы были не в сети, кто-то изменил эту заметку.",
   "NotFound.title": "Страница не найдена",
   "NotFound.description":

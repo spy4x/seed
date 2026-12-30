@@ -103,10 +103,13 @@ answers from the copy.
 - **Pages.** One page holds up to 500 changes and never splits a sequence. Deleted or moved rows
   come as tombstones (`{ kind, id }`). The device asks again until `more` is false.
 - **Tombstones** are kept for 90 days. If a deletion after the device's cursor has expired, or the
-  cursor is ahead of the group after a restore, the device starts a full read from `0`. On later
+  cursor is ahead of the group, the device starts a full read from `0`. On later
   pages of that read it sends the first page's `current` as `fullReadSince`. A deletion already
   forgotten before page one is harmless. If the server forgets a newer deletion, the device
   discards the partial copy and starts again.
+- **After a [restore](restore.md#restore)** each group gets a fresh sequence. Earlier cursors
+  require a full read, even if the server has caught up with the device. The next change has a
+  higher sequence, so the device accepts its hint after sign-in without a page reload.
 - **The device's own writes.** The server's answer to a write goes into the copy at the group's
   current cursor, never past it. Another member's change still arrives with the next pull.
 - **Refusals.** A pull the server refuses (the person left, or the group is gone) deletes that
