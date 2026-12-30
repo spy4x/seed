@@ -85,8 +85,8 @@ function useCatalogEditor(
     const state = catalogState(context)
     drafts.capture = () => {
       if (kind === `item` && state.itemUnsaved()) {
-        const { id, createId, item, value } = state.itemEditor.value
-        return { path, kind, editor: { id, createId, item, value } }
+        const { id, createId, item, value, links } = state.itemEditor.value
+        return { path, kind, editor: { id, createId, item, value, links } }
       }
       if (kind === `category` && state.categoryUnsaved()) {
         return { path, kind, editor: { ...state.categoryEditor.value, saving: false, errors: {} } }

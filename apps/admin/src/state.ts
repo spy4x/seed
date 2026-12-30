@@ -104,7 +104,7 @@ type AdminDraft =
   | {
     path: string
     kind: `item`
-    editor: Pick<CatalogItemEditorState, `id` | `createId` | `item` | `value`>
+    editor: Pick<CatalogItemEditorState, `id` | `createId` | `item` | `value` | `links`>
   }
   | { path: string; kind: `category`; editor: CatalogCategoryEditorState }
   | { path: string; kind: `source`; editor: CatalogSourceEditorState }

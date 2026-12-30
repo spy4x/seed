@@ -93,6 +93,7 @@ async function withApp(
               return unavailable()
             }
             return ok({
+              tracking: true,
               settings: { currency: `USD`, languages: [`en`] },
               items: [],
               categories: [saved],
@@ -100,6 +101,7 @@ async function withApp(
             })
           }
           return ok({
+            links: [{ sourceId: postId, url: `https://example.com/s/saved` }],
             item: {
               ...saved,
               categoryId: null,
@@ -204,6 +206,10 @@ for (const [kind, prefix] of [[`item`, ``], [`category`, `categories/`], [`sourc
         await act(() => retry!.click())
         await act(settle)
         expect(name().value).toBe(`My edits`)
+        if (kind === `item` && id !== `new`) {
+          expect(document.querySelector(`[data-e2e=catalog-item-link-url]`)?.textContent)
+            .toBe(`https://example.com/s/saved`)
+        }
         expect(writes).toHaveLength(1)
         await save()
         expect(writes).toEqual([writes[0], writes[0]])
