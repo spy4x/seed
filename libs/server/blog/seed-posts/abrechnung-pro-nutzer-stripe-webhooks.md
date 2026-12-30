@@ -7,7 +7,7 @@ seoTitle: "Stripe-Abrechnung pro Nutzer: Webhooks sicher gegen Wiederholungen"
 description: "Wie Seed ein Team pro Mitglied über Stripe abrechnet: Die Zahl der Plätze folgt der Mitgliederliste über einen wiederholten Job, und jeder Webhook wird genau einmal angewendet, nie rückwärts."
 tldr:
   - "In Seed ist die Menge des Stripe-Abos die Zahl der Gruppenmitglieder, der Eigentümer eingeschlossen. Stripe rechnet anteilig ab, die App rechnet kein Geld."
-  - "Erst tritt das Mitglied bei, dann folgt die Rechnung: Ein Worker-Job meldet Stripe die neue Zahl und wiederholt mit demselben Idempotenzschlüssel, solange Stripe nicht erreichbar ist."
+  - "Das Mitglied tritt sofort bei. Bei jedem Versuch meldet der Worker Stripe die aktuelle Mitgliederzahl mit einem neuen Idempotenzschlüssel."
   - "Die Id jedes Ereignisses wird in derselben Transaktion gespeichert, die es anwendet: Eine Wiederholung ändert nichts, und ein Fehler rollt beides zurück, damit Stripe es erneut schickt."
   - "Ein älteres Ereignis setzt nie einen Plan zurück, und ein nächtlicher Job korrigiert jede abgewichene Platzzahl."
 topic: Im Detail
@@ -72,8 +72,8 @@ if (members < 1 || row.quantity === members) return
 const result = await provider.updateQuantity({
   subscriptionId: row.providerSubscriptionId,
   quantity: members,
-  // A retry of this row asks for the same count with the same key; a later count gets its own.
-  idempotencyKey: `seats:${event.id}:${members}`,
+  // Stripe can replay a cached 500. Each attempt sets the total with a fresh key.
+  idempotencyKey: `seats:${event.id}:${members}:${uuidV7()}`,
 })
 if (!result.ok) {
   throw new Error(`seat sync of group ${groupId} failed: ${result.error.code} ...`)
@@ -84,9 +84,9 @@ Drei Details tragen das Ganze:
 
 1. Der Job liest die Zahl erst, wenn er läuft. So sendet jeder Aufruf die Zahl dieses Moments,
    nie eine ältere.
-2. Der Idempotenzschlüssel nennt Job und Zahl. Hat Stripe die Änderung angewendet und die Antwort
-   ging verloren, sendet die Wiederholung denselben Schlüssel, und Stripe gibt das erste Ergebnis
-   zurück, ohne die Änderung noch einmal anzuwenden.
+2. Stripe kann für denselben Schlüssel auch einen gespeicherten Fehler 500 zurückgeben.
+   Deshalb bekommt jeder Versuch einen neuen Schlüssel. Wer die Zahl der Plätze zweimal auf
+   fünf setzt, hat am Ende immer noch fünf Plätze.
 3. Ein Fehler wirft eine Ausnahme, und das Jobsystem wiederholt nach diesem Plan
    ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)):
 
