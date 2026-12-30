@@ -180,8 +180,8 @@ describe(`one person's page in the admin app`, () => {
         asked.endsWith(`/view-as`)
           ? answered.promise
           : Promise.resolve({ ok: true, status: 200, data: detail })) as AdminFetch
-    const ownWindow = globalThis.window
-    Object.assign(globalThis, { window: { open } })
+    const ownOpen = globalThis.open
+    Object.assign(globalThis, { open })
     window.HTMLAnchorElement.prototype.click = () => void events.push(`go`)
     try {
       await openUser(`/users/42`, false, { request, moduleIds: signal(new Set([`view-as`])) })
@@ -197,7 +197,7 @@ describe(`one person's page in the admin app`, () => {
       await settle()
       expect(events).toEqual([`close`])
     } finally {
-      Object.assign(globalThis, { window: ownWindow })
+      Object.assign(globalThis, { open: ownOpen })
     }
   })
 })
