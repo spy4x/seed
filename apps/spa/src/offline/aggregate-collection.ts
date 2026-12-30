@@ -142,9 +142,9 @@ export function aggregateOps<
   I extends { groupId: string; id: string },
 >(o: AggregateOpsOptions<L, P, S, I>) {
   /** The group's rows as this person sees them, with the queued writes applied. */
-  async function list(layer: L, groupId: string): Promise<S[]> {
+  async function list(layer: L, groupId: string, rows?: S[]): Promise<S[]> {
     const { cache, collection } = o.parts(layer)
-    const shown = await collection.overlay(await cache.read(groupId), groupId)
+    const shown = await collection.overlay(rows ?? await cache.read(groupId), groupId)
     return o.order ? shown.sort(o.order) : shown
   }
 

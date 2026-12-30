@@ -946,6 +946,8 @@ export default {
   "PlanOffer.buy": "{product} kaufen",
   "OwnedPlan.text": "Einmal bezahlt, ohne Verlängerung.",
   "OwnedPlan.ending": "Dein Abo endet am {date} und wird nicht erneut abgebucht.",
+  "OwnedPlan.pastDue":
+    "Dein Abo endet am {date} und verlängert sich nicht. Bis dahin kann Stripe noch versuchen, die fehlgeschlagene Zahlung einzuziehen.",
   "OwnedPlan.cancel": "Du hast {plan} bereits gekauft, durch eine Kündigung verlierst du nichts.",
   "PurchaseList.quantity": "Anzahl: {count}",
   "PurchaseList.limit": {

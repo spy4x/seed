@@ -1127,6 +1127,8 @@ export default {
   "PlanOffer.buy": "شراء {product}",
   "OwnedPlan.text": "دُفعت مرة واحدة، دون تجديد.",
   "OwnedPlan.ending": "ينتهي اشتراكك في {date} ولن يُخصم منك مرة أخرى.",
+  "OwnedPlan.pastDue":
+    "ينتهي اشتراكك في {date} ولا يتجدد. وحتى ذلك الحين قد تحاول Stripe تحصيل الدفعة التي فشلت.",
   "OwnedPlan.cancel": "لقد اشتريت {plan} بالفعل، فلن تخسر شيئًا بالإلغاء.",
   "PurchaseList.quantity": "الكمية: {count}",
   "PurchaseList.limit": {

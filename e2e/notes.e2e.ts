@@ -1,3 +1,4 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
 import { callNote, seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
@@ -48,11 +49,7 @@ async function sharedGroup(
   member: string,
 ): Promise<string> {
   const groupId = uuidV7()
-  const created = await owner.request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id: groupId, name },
-  })
-  expect(created.status(), await created.text()).toBe(201)
+  await seedGroup(owner.request, headers, { id: groupId, name })
   await payForGroup(owner.request, apiBase, groupId)
   const added = await request.post(`${apiBase}/api/test/add-member`, {
     data: { login: member, groupId, role: VIEWER },
@@ -264,11 +261,7 @@ test.describe("notes in a shared group", () => {
       await signInOnline(page, owner)
       const selectedBefore = await (await page.request.get(`${apiBase}/api/groups/selected`)).json()
       const otherGroup = uuidV7()
-      const created = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: otherGroup, name: "Other team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(page.request, headers, { id: otherGroup, name: "Other team" })
       await payForGroup(page.request, apiBase, otherGroup)
       const noteId = uuidV7()
       await seedNote(page.request, headers, {
@@ -313,11 +306,7 @@ test.describe("notes in a shared group", () => {
       const strangerPage = await strangerContext.newPage()
       await signInOnline(strangerPage, stranger)
       const theirGroup = uuidV7()
-      const created = await strangerPage.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: theirGroup, name: "Their secret group" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(strangerPage.request, headers, { id: theirGroup, name: "Their secret group" })
       await payForGroup(strangerPage.request, apiBase, theirGroup)
       const theirNote = uuidV7()
       await seedNote(strangerPage.request, headers, {
@@ -416,11 +405,7 @@ test.describe("notes in a shared group", () => {
     try {
       await signUp(request, owner)
       const teamId = uuidV7()
-      const team = await request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: teamId, name: "Team B" },
-      })
-      expect(team.status(), await team.text()).toBe(201)
+      await seedGroup(request, headers, { id: teamId, name: "Team B" })
       await payForGroup(request, apiBase, teamId)
       const page = await context.newPage()
       await signInOnline(page, owner)
@@ -484,11 +469,7 @@ test.describe("notes in a shared group", () => {
     try {
       await signUp(request, owner)
       const groupId = uuidV7()
-      const created = await request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Upload team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(request, headers, { id: groupId, name: "Upload team" })
       await payForGroup(request, apiBase, groupId)
       const page = await context.newPage()
       await signInOnline(page, owner)
@@ -533,11 +514,7 @@ test.describe("notes in a shared group", () => {
     try {
       await signUp(request, owner)
       const groupId = uuidV7()
-      const created = await request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Focus team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(request, headers, { id: groupId, name: "Focus team" })
       await payForGroup(request, apiBase, groupId)
       const page = await context.newPage()
       await signInOnline(page, owner)
@@ -551,9 +528,9 @@ test.describe("notes in a shared group", () => {
 
       // An upload, a removal or another member's change re-reads the person's groups. The page
       // stays drawn while that read runs, so focus stays on the control the person was on.
-      const renamed = await page.request.patch(`${apiBase}/api/groups/${groupId}`, {
-        headers,
-        data: { name: "Focus team 2" },
+      const renamed = await callCommand(page.request, headers, `group.rename`, {
+        groupId,
+        name: "Focus team 2",
       })
       expect(renamed.ok(), await renamed.text()).toBe(true)
       await expect(page.locator("[data-e2e=notes-group]")).toHaveText("Focus team 2")
@@ -688,11 +665,7 @@ test.describe("the notes list", () => {
       const { groupId } = await (await request.get(`${apiBase}/api/groups/selected`)).json()
       // A second group gives the move bar somewhere to move to, so "Select" is in the menu.
       const teamId = uuidV7()
-      const team = await request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: teamId, name: "Team B" },
-      })
-      expect(team.status(), await team.text()).toBe(201)
+      await seedGroup(request, headers, { id: teamId, name: "Team B" })
       await payForGroup(request, apiBase, teamId)
       const titles = [
         "Quarterly planning notes for the team offsite, with every open question in one place",

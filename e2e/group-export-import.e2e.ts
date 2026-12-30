@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext } from "@playwright/test"
 import { writeFile } from "node:fs/promises"
@@ -34,11 +35,7 @@ test.describe("exporting and importing a group", () => {
       await signIn(page, email, password)
 
       const groupId = uuidV7()
-      const created = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Family" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(page.request, headers, { id: groupId, name: "Family" })
       await payForGroup(page.request, apiBase, groupId)
       const titles = ["Groceries", "Holiday plan", "School run"]
       for (const title of titles) {
