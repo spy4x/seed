@@ -1,5 +1,5 @@
 /**
- * What sign-up says before a person gives an email: the price line and the terms line, drawn in a
+ * The lines sign-up shows around its form: the price, terms and data protection lines, drawn in a
  * browser DOM (happy-dom). Which line shows in each case, where its links go, and the order Tab
  * meets them in.
  */
