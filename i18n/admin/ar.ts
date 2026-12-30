@@ -202,6 +202,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "عُلّمت ملاحظة كمنجزة",
   "AdminAuditEvent.feedbackMarkedNew": "أُعيدت ملاحظة إلى الجديدة",
   "AdminAuditEvent.feedbackReplied": "الرد على ملاحظات",
+  "AdminAuditEvent.testimonialApproved": "تم اعتماد الشهادة",
+  "AdminAuditEvent.testimonialWithdrawn": "تم سحب اعتماد الشهادة",
   "AdminAuditEvent.signedUp": "أنشأ حسابًا",
   "AdminAuditEvent.signedIn": "سجّل الدخول",
   "AdminAuditEvent.signedOut": "سجّل الخروج",

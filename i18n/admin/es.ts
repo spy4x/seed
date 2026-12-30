@@ -188,6 +188,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "Comentario marcado como hecho",
   "AdminAuditEvent.feedbackMarkedNew": "Comentario marcado como nuevo",
   "AdminAuditEvent.feedbackReplied": "Comentario respondido",
+  "AdminAuditEvent.testimonialApproved": "Testimonio aprobado",
+  "AdminAuditEvent.testimonialWithdrawn": "Aprobación del testimonio retirada",
   "AdminAuditEvent.signedUp": "Se registró",
   "AdminAuditEvent.signedIn": "Inició sesión",
   "AdminAuditEvent.signedOut": "Cerró sesión",

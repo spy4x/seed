@@ -291,6 +291,8 @@ export const FEEDBACK_AUDIT_KINDS = {
   markedDone: `feedback.marked_done`,
   markedNew: `feedback.marked_new`,
   replied: `feedback.replied`,
+  testimonialApproved: `feedback.testimonial_approved`,
+  testimonialWithdrawn: `feedback.testimonial_withdrawn`,
 } as const
 
 // #endregion

@@ -181,6 +181,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "Feedback als erledigt markiert",
   "AdminAuditEvent.feedbackMarkedNew": "Feedback wieder als neu markiert",
   "AdminAuditEvent.feedbackReplied": "Feedback beantwortet",
+  "AdminAuditEvent.testimonialApproved": "Kundenstimme freigegeben",
+  "AdminAuditEvent.testimonialWithdrawn": "Freigabe der Kundenstimme zurückgezogen",
   "AdminAuditEvent.signedUp": "Registriert",
   "AdminAuditEvent.signedIn": "Angemeldet",
   "AdminAuditEvent.signedOut": "Abgemeldet",
