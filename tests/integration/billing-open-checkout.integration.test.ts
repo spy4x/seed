@@ -186,6 +186,38 @@ async function scene(sql: postgres.Sql) {
   }
 }
 
+for (const change of ["transfer", "deletion"]) {
+  Deno.test(`a late payment for a replaced subscription queues no refund after group ${change}`, async () => {
+    await withSchema(async (sql) => {
+      const s = await scene(sql)
+      expect(await s.apply("old", s.a)).toBe("applied")
+      const late = s.eventOf("old", s.a)
+      expect(await s.apply("old", s.a, { status: Canceled })).toBe("applied")
+      expect(await s.apply("new", s.a, { customer: "old" })).toBe("applied")
+      if (change === "transfer") {
+        await s.transfer(s.b, s.a)
+      } else {
+        expect(await s.apply("new", s.a, { customer: "old", status: Canceled })).toBe("applied")
+        expect(await s.repository.softDelete(s.groupId, s.a)).not.toBeNull()
+      }
+      const current = await s.billing.get(s.groupId)
+      const customer = await s.billing.customerOf(s.groupId)
+
+      const result = await s.billing.applyEvent(late)
+
+      expect(await s.refundJobs("old")).toBe(0)
+      const duplicates = await sql`
+        SELECT 1 FROM billing_duplicate_subscriptions
+        WHERE group_id = ${s.groupId} AND provider_subscription_id = ${s.idOf("old")}
+      `
+      expect(duplicates).toHaveLength(0)
+      expect(result).toBe("stale")
+      expect(await s.billing.get(s.groupId)).toEqual(current)
+      expect(await s.billing.customerOf(s.groupId)).toBe(customer)
+    })
+  })
+}
+
 Deno.test("a first checkout paid after group deletion is cancelled and refunded once", async () => {
   await withSchema(async (sql) => {
     const s = await scene(sql)
@@ -202,16 +234,12 @@ Deno.test("a first checkout paid after group deletion is cancelled and refunded 
     expect(await s.apply("late", s.a, { status: Canceled })).toBe("stale")
     expect(await s.heldId()).toBeNull()
     expect(await s.refundJobs("late")).toBe(1)
-    const processor = createOutboxProcessor(
+    const processor = createOutboxProcessor({
       sql,
-      NO_MAIL,
-      s.provider,
-      null,
-      0,
-      true,
-      null,
-      JOBS_ON_TEST_PLANS,
-    )
+      mail: NO_MAIL,
+      provider: s.provider,
+      jobs: JOBS_ON_TEST_PLANS,
+    })
     expect((await processor.drainOnce()).failed).toBe(0)
     expect(s.cancels.map((call) => call.subscriptionId)).toEqual([s.idOf("late")])
     expect(s.refunds.map((call) => call.paymentId)).toEqual([`pi_${s.idOf("late")}`])
@@ -278,16 +306,12 @@ Deno.test("a first checkout paid after a transfer is cancelled, refunded and nev
         expect(await s.billing.get(s.groupId)).toBeNull()
         expect(await s.portalAs(s.b)).toBe("NO_SUBSCRIPTION")
 
-        const processor = createOutboxProcessor(
+        const processor = createOutboxProcessor({
           sql,
-          NO_MAIL,
-          s.provider,
-          null,
-          0,
-          true,
-          null,
-          JOBS_ON_TEST_PLANS,
-        )
+          mail: NO_MAIL,
+          provider: s.provider,
+          jobs: JOBS_ON_TEST_PLANS,
+        })
         expect((await processor.drainOnce()).failed).toBe(0)
         expect(s.cancels.map((call) => call.subscriptionId)).toEqual([s.idOf("sub1")])
         expect(s.refunds.map((call) => call.paymentId)).toEqual([`pi_${s.idOf("sub1")}`])

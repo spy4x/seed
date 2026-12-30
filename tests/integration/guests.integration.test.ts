@@ -26,6 +26,7 @@ import { createGuestGate } from "../../apps/api/cqrs/guest-gate.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { openLimits, openLockout } from "../../apps/api/_testing/open-limits.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { unhandledErrorResponse } from "../../apps/api/services/error-response.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { createGuestRoute } from "../../apps/api/routes/auth-guest.ts"
 import { createAuthRoute } from "../../apps/api/routes/auth.ts"
@@ -135,13 +136,14 @@ async function withFixture(
   body: (fixture: Fixture) => Promise<void>,
   options: {
     guests?: boolean
+    demo?: boolean
     guestStarterDataWaitMs?: number
     rateLimits?: Partial<AuthRateLimits>
   } = {},
 ): Promise<void> {
   await withSchema(async (sql) => {
     const signIn = createSignIn({
-      db: new AppDbBase({ sql }),
+      db: new AppDbBase({ sql, demo: options.demo }),
       pepper: PEPPER,
       cookieSecret: COOKIE_SECRET,
       secureCookie: false,
@@ -153,6 +155,7 @@ async function withFixture(
     const rateLimits = { ...openLimits, ...options.rateLimits }
     const mutationGuards = createMutationGuards(WEB_APP_URL)
     const app = new Hono<APIContext>().basePath("/api")
+    app.onError((error, c) => unhandledErrorResponse(c, error))
     app.use("*", async (c, next) => {
       c.set("requestId", uuidV7())
       await next()
@@ -184,11 +187,14 @@ async function withFixture(
     )
     const sender = recordingSender()
     const store = createPostgresAuthStore(sql)
-    const processor = createOutboxProcessor(sql, {
-      store,
-      sender,
-      brand: { webAppUrl: WEB_APP_URL },
-      log: () => {},
+    const processor = createOutboxProcessor({
+      sql,
+      mail: {
+        store,
+        sender,
+        brand: { webAppUrl: WEB_APP_URL },
+        log: () => {},
+      },
     })
     let ip = 0
     const browser = (address?: string, extra: Record<string, string> = {}): Browser => {
@@ -283,11 +289,30 @@ async function keepByEmail(fixture: Fixture, browser: Browser, email: string): P
   })
 }
 
+Deno.test(`demo guests cannot sign up until the reset finishes`, async () => {
+  await withFixture(async ({ sql, browser: makeBrowser }) => {
+    const browser = makeBrowser()
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const answer = await browser.call(`POST`, `/auth/guest`)
+      expect(answer.status).toBe(503)
+      expect(answer.setCookies).toEqual([])
+    }
+    expect(await sql`SELECT 1 FROM auth_users`).toHaveLength(0)
+    expect(await sql`SELECT 1 FROM auth_sessions`).toHaveLength(0)
+    expect(await sql`SELECT 1 FROM groups`).toHaveLength(0)
+    expect(await sql`SELECT 1 FROM starter_data_requests`).toHaveLength(0)
+    await sql`INSERT INTO demo_seeds (data_seed) VALUES (1)`
+    expect((await browser.call(`POST`, `/auth/guest`)).status).toBe(201)
+    expect(await sql`SELECT name FROM groups`).toEqual([{ name: `Personal` }])
+    expect(await sql`SELECT 1 FROM starter_data_requests`).toHaveLength(1)
+  }, { demo: true })
+})
+
 Deno.test("try it now makes a guest with a first group, starter data and a year-long cookie", async () => {
   await withFixture(async (fixture) => {
     const browser = fixture.browser()
     const started = await browser.call("POST", "/auth/guest")
-    expect(started).toMatchObject({ status: 201, body: { guest: "started" } })
+    expect([started.status, started.body]).toEqual([201, { guest: "started" }])
     const session = started.setCookies.find((line) => /max-age=\d+/i.test(line))!
     const maxAge = Number(/max-age=(\d+)/i.exec(session)![1])
     expect(maxAge).toBeGreaterThan((GUEST_SESSION_DAYS - 1) * 24 * 60 * 60)
@@ -329,9 +354,9 @@ for (const [header, expected] of [["de", "Persönlich"], [undefined, "Personal"]
 
 Deno.test("a browser that already has a session makes no second account", async () => {
   await withFixture(async (fixture) => {
-    const { browser } = await startGuest(fixture)
+    const { browser, userId } = await startGuest(fixture)
     const again = await browser.call("POST", "/auth/guest")
-    expect(again).toMatchObject({ status: 200, body: { guest: "already-guest" } })
+    expect([again.status, again.body]).toEqual([200, { guest: "already-guest", userId }])
 
     await fixture.account("ada@example.com")
     const full = fixture.browser()
@@ -341,7 +366,7 @@ Deno.test("a browser that already has a session makes no second account", async 
     })
     expect(signedIn.status).toBe(200)
     const tried = await full.call("POST", "/auth/guest")
-    expect(tried).toMatchObject({ status: 200, body: { guest: "signed-in" } })
+    expect([tried.status, tried.body]).toEqual([200, { guest: "signed-in" }])
     const [{ users }] = await fixture.sql<{ users: number }[]>`
       SELECT count(*)::int AS users FROM users
     `

@@ -78,6 +78,8 @@ export default {
     "Bestätige, dass du ein Mensch bist, und versuche es noch einmal.",
   "SubscribeForm.botCheckNoScript":
     "Die Bot-Prüfung braucht JavaScript. Schalte es in deinem Browser ein, um zu abonnieren.",
+  "SubscribeForm.ticketRefused":
+    "Das Formular war noch nicht bereit, deshalb wurde nichts gesendet. Warte ein paar Sekunden und klicke dann noch einmal auf „Abonnieren“.",
   "SubscriptionConfirm.askAgain": "Neuen Link anfordern",
   "SubscriptionConfirm.doneTitle": "Du bist dabei",
   "SubscriptionConfirm.doneText":
@@ -128,6 +130,8 @@ export default {
     "Wenn du wissen willst, was sich bei {site} tut, folge den Releases auf GitHub. Oder schau dir an, was es heute schon kann.",
   "NewsletterOff.releases": "Releases auf GitHub",
   "CtaBand.title": "In einer Minute in Aktion sehen",
+  "CtaBand.signInTitle": "Du hast schon ein Konto?",
+  "CtaBand.invitation": "Um ein Konto zu erstellen, brauchst du eine Einladung.",
   "CtaBand.lead": "Schau dich um und finde heraus, ob es zu dir passt.",
   "CtaBand.seedLead":
     "Die Demo ist genau die App, die du am ersten Tag bekommst. Öffne sie ohne Registrierung: Dein Gastkonto startet mit Beispieldaten.",
@@ -156,7 +160,7 @@ export default {
   "Home.description":
     "Seed ist ein kostenloser SaaS-Starter unter MIT-Lizenz: Registrierung, Gruppen, Zahlungen, ein Adminbereich und eine Offline-App. Pursekin und Issuemill bauen darauf auf.",
   "HomeStatus.signIn":
-    "Registrierung, Anmeldung, Bestätigung der E-Mail-Adresse, Passwort zurücksetzen, Anmeldung mit Google und GitHub, Passkeys, Anmeldecodes per E-Mail, 2FA mit einer Authenticator-App",
+    "Registrierung, Anmeldung, Bestätigung der E-Mail-Adresse, Passwort zurücksetzen, Anmeldung mit Google und GitHub, Passkeys, Anmeldecodes per E-Mail, 2FA mit einer Authenticator-App und Wiederherstellungscodes",
   "HomeStatus.guests":
     "Gastkonten: die App mit einem Klick ausprobieren und das Konto behalten, indem man eine Anmeldemethode hinzufügt",
   "HomeStatus.groups":
@@ -181,6 +185,11 @@ export default {
     "Die App, der Adminbereich und diese Website in neun Sprachen: {languages}",
   "HomeStatus.notBuiltAndroid": "Eine Android-App im Play Store",
   "HomeStatus.notBuiltDesktop": "Eine Desktop-App für Windows, macOS und Linux",
+  "Testimonials.eyebrow": "In eigenen Worten",
+  "Testimonials.title": "Feedback von Leuten, die Seed ausprobiert haben",
+  "Testimonials.lead":
+    "Ausgewählt aus dem Feedback, das in der App von Seed eingegangen ist, und mit Erlaubnis der Verfasser vollständig abgedruckt.",
+  "Testimonials.pictureAlt": "Profilbild der zitierten Person",
   "HomeFaq.tryQuestion": "Kann ich es ohne Konto ausprobieren?",
   "HomeFaq.tryAnswer":
     "Ja. „Live-Demo testen“ öffnet die App in einem Gastkonto mit Beispieldaten, ganz ohne E-Mail-Adresse oder Passwort. Du kannst eine Anmeldemethode hinzufügen, die Demo wird aber trotzdem jeden Tag gelöscht. Seed selbst braucht überhaupt kein Konto: Klone es einfach von GitHub.",
@@ -223,7 +232,7 @@ export default {
   "HomeFeatures.signInAlt":
     "Die Sicherheitsseite eines Profils: das Passwort, ein Button „Passkey hinzufügen“, der eingeschaltete Zwei-Faktor-Schutz und der Anfang der Liste der angemeldeten Geräte.",
   "HomeFeatures.signInText":
-    "Deine Nutzer melden sich per E-Mail, mit Google, GitHub oder einem Passkey an. Sie können einen zweiten Schritt mit einer Authenticator-App hinzufügen und jedes Gerät abmelden.",
+    "Deine Nutzer melden sich per E-Mail, mit Google, GitHub oder einem Passkey an. Sie können eine Authenticator-App einrichten, Wiederherstellungscodes speichern und jedes Gerät abmelden.",
   "HomeFeatures.billingTitle": "Zahlungen",
   "HomeFeatures.billingLink": "So funktioniert die Abrechnung",
   "HomeFeatures.billingText":
@@ -269,10 +278,25 @@ export default {
   "HomeWho.issues": "GitHub-Issues",
   "HomeFaq.eyebrow": "Fragen",
   "HomeFaq.title": "Bevor du loslegst",
+  "Founding.month": "{price} im Monat",
+  "Founding.year": "{price} im Jahr",
+  "Founding.memberMonth": "{price} pro Mitglied und Monat",
+  "Founding.memberYear": "{price} pro Mitglied und Jahr",
+  "Founding.either": "{month} oder {year}",
+  "Founding.orYear": "oder {price}",
+  "Founding.regular": "regulärer Preis",
+  "Founding.offer": "Gründerpreis: noch {count} von {places} Plätzen frei.",
+  "Founding.kept":
+    "Diesen Preis behältst du, solange dein Abo mit demselben Abrechnungszeitraum läuft",
+  "Founding.faqQuestion": "Was ist der Gründerpreis?",
+  "Founding.faqAnswer":
+    "Die ersten {places} zahlenden Gruppen zahlen {price} statt {regular}. Sie behalten diesen Preis, solange ihr Abo läuft. Er endet für immer, wenn das Abo endet oder sie zwischen monatlich und jährlich wechseln. Die Zahl der freien Plätze ist echt. Eine offene Zahlung hält einen Platz {minutes} Minuten lang frei, deshalb kann die Zahl wieder steigen.",
   "Pricing.title": "Seed-Preise: ein kostenloser SaaS-Starter unter MIT-Lizenz",
   "Pricing.description":
     "Seed ist kostenlos unter MIT, ohne Bezahlversion. Für den Betrieb brauchst du einen Linux-Server zum Preis deines Hosters, plus die Dienste, die du einschaltest.",
   "Pricing.crumb": "Preise",
+  "Pricing.savingMember":
+    "{plan} kostet pro Mitglied {monthly} im Monat oder {yearly} im Jahr. Jedes Mitglied spart {saving} gegenüber der monatlichen Zahlung.",
   "Pricing.saving":
     "{plan} kostet {monthly} im Monat oder {yearly} im Jahr: {saving} weniger als bei monatlicher Zahlung.",
   "PricingFaq.paidQuestion": "Gibt es eine Bezahlversion von Seed?",
@@ -482,7 +506,7 @@ export default {
   "FeatureSignIn.nav": "Konten und Anmeldung",
   "FeatureSignIn.title": "Anmeldung, erledigt",
   "FeatureSignIn.lead":
-    "Leute registrieren sich mit E-Mail-Adresse und Passwort und bestätigen die Adresse mit einem Code. Sie können ein vergessenes Passwort zurücksetzen, mit Google oder GitHub weitermachen, sich mit einem Passkey anmelden oder sich einen Anmeldecode per E-Mail schicken lassen, der sie auch gleich registriert. Oder sie probieren die App erst in einem Gastkonto aus und fügen später eine Anmeldemethode hinzu. Mit einer Authenticator-App kommt Zwei-Faktor-Authentifizierung (2FA) dazu. Jeder sieht alle Geräte, auf denen er angemeldet ist, und kann die anderen abmelden. Wer eine Anmeldemethode ändert, muss sich ausweisen und bekommt eine E-Mail.",
+    "Leute registrieren sich mit E-Mail-Adresse und Passwort und bestätigen die Adresse mit einem Code. Sie können ein vergessenes Passwort zurücksetzen, mit Google oder GitHub weitermachen, sich mit einem Passkey anmelden oder sich einen Anmeldecode per E-Mail schicken lassen, der sie auch gleich registriert. Oder sie probieren die App erst in einem Gastkonto aus und fügen später eine Anmeldemethode hinzu. Mit einer Authenticator-App kommt Zwei-Faktor-Authentifizierung (2FA) dazu. Die zugehörigen Wiederherstellungscodes gelten jeweils nur einmal. Jeder sieht alle Geräte, auf denen er angemeldet ist, und kann die anderen abmelden. Wer eine Anmeldemethode ändert, muss sich ausweisen und bekommt eine E-Mail.",
   "FeatureSignIn.fact1":
     "Passwörter mit PBKDF2-SHA-256 über Web Crypto gehasht, standardmäßig mit 600.000 Runden",
   "FeatureSignIn.fact2": "Signierte Sitzungscookies und ein Audit-Trail für jedes Anmeldeereignis",
@@ -1202,7 +1226,7 @@ export default {
   "FeaturePageSignIn.how1":
     "Die API prüft jede Anmeldung selbst und antwortet mit einem signierten Sitzungs-Cookie. Ein Passkey nutzt das eingebaute WebAuthn des Browsers: Der Server speichert nur seinen öffentlichen Schlüssel, und jede Anmelde-Challenge gilt nur einmal. Ein Anmeldecode per E-Mail meldet an oder registriert, gilt nur einmal, 10 Minuten lang und nur im Browser, der ihn angefordert hat, und wird nur als Hash gespeichert.",
   "FeaturePageSignIn.how2":
-    "Eine Authenticator-App ergänzt die Anmeldung um einen zweiten Faktor. Das Profil listet jeden Zugang zum Konto und jedes angemeldete Gerät auf; wer einen Zugang ändert, muss sich ausweisen, und es geht eine E-Mail raus. Besucher können auch mit einem Gastkonto starten und später eine Anmeldemethode hinzufügen.",
+    "Eine Authenticator-App ergänzt die Anmeldung um einen zweiten Faktor. Die zugehörigen Wiederherstellungscodes gelten jeweils nur einmal. Das Profil listet jeden Zugang zum Konto und jedes angemeldete Gerät auf; wer einen Zugang ändert, muss sich ausweisen, und es geht eine E-Mail raus. Besucher können auch mit einem Gastkonto starten und später eine Anmeldemethode hinzufügen.",
   "FeaturePageSignIn.authServiceQuestion": "Brauche ich einen Auth-Dienst?",
   "FeaturePageSignIn.authServiceAnswer":
     "Nein. Die eigene API von Seed prüft Passwörter, Passkeys, Anmeldecodes und die Antworten von Google und GitHub auf deinem Server, deshalb fallen keine Kosten pro Nutzer an.",
@@ -1211,7 +1235,7 @@ export default {
     "Ja. Leute fügen in ihrem Profil einen Passkey hinzu und melden sich damit an; der Server speichert nur seinen öffentlichen Schlüssel, und jede Anmelde-Challenge gilt nur einmal.",
   "FeaturePageSignIn.twoFactorQuestion": "Hat Seed Zwei-Faktor-Authentifizierung?",
   "FeaturePageSignIn.twoFactorAnswer":
-    "Ja. Eine Authenticator-App verlangt bei der Anmeldung einen Einmalcode, auch nach einer Anmeldung mit Google oder GitHub.",
+    "Ja. Bei der Anmeldung brauchst du einen Einmalcode aus deiner Authenticator-App, auch wenn du dich mit Google oder GitHub anmeldest. Wenn du dein Gerät verlierst, verwende einen der zehn Wiederherstellungscodes, die du bei der Einrichtung gespeichert hast. Jeder Code gilt nur einmal.",
   "FeaturePageSignIn.providersOffQuestion":
     "Kann ich die Anmeldung mit Google oder GitHub weglassen?",
   "FeaturePageSignIn.providersOffAnswer":

@@ -92,6 +92,7 @@ const JOBS: Mirror[] = [
     // wip.yml's `check` is ci.yml's without the reuse lookup, which asks Woodpecker.
     workflow: wip,
     step: `check`,
+    minutes: 40,
     env: PULL_REQUEST,
     first: [SAFE_DIRECTORY, ...ci.steps.install.commands!],
   },
@@ -158,14 +159,49 @@ Deno.test(`only a push to a pull request starts the workflow, which can only rea
     group: "browser-${{ github.event.pull_request.number }}",
     "cancel-in-progress": true,
   })
-  expect(source).not.toMatch(/secrets\b|github\.token|continue-on-error/)
+  expect(source).not.toMatch(/secrets\b|github\.token/)
   for (const [name, job] of Object.entries(github.jobs)) {
+    expect(job).not.toHaveProperty(`continue-on-error`)
     for (const step of job.steps) {
-      expect({ name, if: step.if }).toEqual({ name, if: undefined })
+      if (name !== SHELL_TESTS || step !== job.steps[0]) {
+        expect(step).not.toHaveProperty(`continue-on-error`)
+      }
+      if (name !== SHELL_TESTS || step !== job.steps[1]) expect(step.if).toBeUndefined()
       if (!step.uses) continue
       expect(step.uses).toMatch(/@[0-9a-f]{40}$/)
       if (step.uses.startsWith(`actions/checkout@`)) {
         expect(step.with?.[`persist-credentials`]).toBe(false)
+      }
+    }
+  }
+})
+
+Deno.test(`hourly dispatch runs both suites on the main event commit and propagates failures`, async () => {
+  const path = `.github/workflows/hourly.yml`
+  const hourly = parse(await read(path)) as typeof github
+  expect(hourly.on, `${path}: allow only dispatch without inputs`).toEqual({
+    workflow_dispatch: null,
+  })
+  expect(hourly.permissions, `${path}: grant only contents read`).toEqual({ contents: `read` })
+  const suites = [FILE_STORE, SHELL_TESTS]
+  expect(Object.keys(hourly.jobs).sort(), `${path}: run both suites`).toEqual(suites)
+  for (const name of suites) {
+    const job = hourly.jobs[name]
+    const fix = `${path}: run ${name} unconditionally on main with browser.yml's steps`
+    expect(job.if, fix).toBe(`github.ref == 'refs/heads/main'`)
+    expect(job, fix).not.toHaveProperty(`needs`)
+    expect(job, fix).not.toHaveProperty(`continue-on-error`)
+    expect(job, fix).not.toHaveProperty(`permissions`)
+    const [guard, ...steps] = job.steps
+    expect(guard, `${path}: check main's exact case before checkout`).toEqual({
+      run: `test "$GITHUB_REF" = refs/heads/main`,
+    })
+    expect(steps, fix).toEqual(github.jobs[name].steps)
+    for (const step of steps) {
+      if (step.uses?.startsWith(`actions/checkout@`)) {
+        expect(step.with, `${path}: check out the event commit without credentials`).toEqual({
+          "persist-credentials": false,
+        })
       }
     }
   }
@@ -283,6 +319,32 @@ Deno.test(`a [WIP] pull request of Seed keeps only the secret scan on Woodpecker
   const ran = (repo?: string) => stages(wip, `pull_request`, `main`, [`apps/api/x.ts`], repo).flat()
   expect(ran(GITHUB_BROWSER_REPO)).toEqual([`secrets`])
   expect(ran()).toEqual([`install`, `secrets`, `check`])
+})
+
+const shell = github.jobs[SHELL_TESTS]
+const [checkout, retry, setup] = shell.steps
+
+Deno.test(`shell-tests leaves three minutes for setup and tests after two checkout timeouts`, () => {
+  expect(shell[`timeout-minutes`]).toBe(5)
+  expect(checkout).toHaveProperty(`timeout-minutes`, 1)
+  expect(retry).toHaveProperty(`timeout-minutes`, 1)
+})
+
+Deno.test(`shell-tests proceeds to Deno setup after checkout succeeds`, () => {
+  expect(checkout.uses).toMatch(/^actions\/checkout@/)
+  expect(setup.uses).toMatch(/^denoland\/setup-deno@/)
+})
+
+Deno.test(`shell-tests retries only a failure, never a success or cancellation`, () => {
+  expect(checkout.id).toBeTruthy()
+  expect(retry.if).toBe(`steps.${checkout.id}.outcome == 'failure'`)
+})
+
+Deno.test(`shell-tests retries the same checkout once after failure`, () => {
+  expect(checkout).toHaveProperty(`continue-on-error`, true)
+  expect(retry.uses).toBe(checkout.uses)
+  expect(retry.with).toEqual(checkout.with)
+  expect(shell.steps.filter((step) => step.uses?.startsWith(`actions/checkout@`))).toHaveLength(2)
 })
 
 const SHELL_RUNS: [name: string, files: Record<string, string>, passes: boolean][] = [

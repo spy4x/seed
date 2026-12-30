@@ -165,6 +165,16 @@ describe("first-steps card", () => {
     expect(control("Verify email").getAttribute("href")).toBe("/profile/account?verify")
   })
 
+  it("omits the sample group explanation for an open demo invite and a real completed invite", async () => {
+    const { update } = await mount({ demo: true })
+    expect(stepLines()[2]).toContain("To do: Invite someone to your group")
+    expect(stepLines()[2]).not.toContain("sample group")
+
+    await update({ demo: false, steps: { ...NONE, memberInvited: true } })
+    expect(stepLines()[2]).toContain("Done: Invite someone to your group")
+    expect(stepLines()[2]).not.toContain("sample group")
+  })
+
   it("draws its action as a secondary button, so the page header keeps the one filled button", async () => {
     await mount()
 
@@ -591,6 +601,45 @@ describe("first steps under a plan that refuses actions", () => {
     await press("Finish")
 
     expect(calls.log).toEqual(["dismiss"])
+  })
+})
+
+describe("a demo guest's folded first-steps row", () => {
+  const row = () => document.querySelector("details")!
+  const guest = { demo: true, guest: true }
+
+  it("opens when a Dismiss was not saved, and stays open once the error clears", async () => {
+    const { update } = await mount(guest)
+    expect(row().open).toBe(false)
+
+    await update({ error: "Try again later" })
+    expect(row().open).toBe(true)
+
+    await update({ error: null })
+    expect(row().open).toBe(true)
+  })
+
+  it("is open from the first render when the card comes back with an error", async () => {
+    await mount({ ...guest, error: "Try again later" })
+
+    expect(row().open).toBe(true)
+  })
+
+  it("stays closed after the person closes it, while no new error arrives", async () => {
+    const { update } = await mount({ ...guest, error: "Try again later" })
+    row().open = false
+
+    await update({ tourIndex: 1 })
+
+    expect(row().open).toBe(false)
+  })
+
+  it("shows a decorative chevron in its summary that turns when the row opens", async () => {
+    await mount(guest)
+
+    const chevron = row().querySelector("summary svg")
+    expect(chevron?.getAttribute("aria-hidden")).toBe("true")
+    expect(chevron?.getAttribute("class")).toContain("group-open/steps:rotate-180")
   })
 })
 

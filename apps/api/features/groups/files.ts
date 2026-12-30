@@ -26,8 +26,14 @@ export interface GroupFileHandlerDependencies {
   porter: GroupFilePorter
   /** The caps an imported file must fit (`importLimitsOf` of `@domain/billing`). */
   newGroupAllowances(): MoveAllAllowances
-  /** An imported group starts on the free plan, so the importer must have room for one more. */
+  /**
+   * An imported group starts on the free plan, so the importer must have room for one more: among
+   * the Free groups they own, then among their stored Free imports.
+   */
   freeGroupCap: FreeGroupCap
+}
+
+export interface GroupUploadHandlerDependencies extends GroupFileHandlerDependencies {
   uploads: GroupUploadPorter
   /** Whether files of any size are imported (`largeImportsOn` of `@domain/groups`). */
   largeImports(): boolean
@@ -72,21 +78,21 @@ export function createGroupImportHandler(
 }
 
 export function createGroupImportLimitsHandler(
-  dependencies: GroupFileHandlerDependencies,
+  dependencies: GroupUploadHandlerDependencies,
 ): QueryHandler<GroupImportLimitsQuery> {
   return () =>
     Promise.resolve({ maxBytes: dependencies.largeImports() ? null : GROUP_IMPORT_MAX_BYTES })
 }
 
 /** Applies the current setting even if the upload began before large imports were disabled. */
-function requireLargeImports(dependencies: GroupFileHandlerDependencies): void {
+function requireLargeImports(dependencies: GroupUploadHandlerDependencies): void {
   if (!dependencies.largeImports()) {
     throw new GroupImportError([{ kind: "too_large", maxBytes: GROUP_IMPORT_MAX_BYTES }])
   }
 }
 
 export function createGroupImportUploadStartHandler(
-  dependencies: GroupFileHandlerDependencies,
+  dependencies: GroupUploadHandlerDependencies,
 ): CommandHandler<GroupImportUploadStartCommand> {
   return async ({ data }) => {
     requireLargeImports(dependencies)
@@ -95,7 +101,7 @@ export function createGroupImportUploadStartHandler(
 }
 
 export function createGroupImportUploadPartHandler(
-  dependencies: GroupFileHandlerDependencies,
+  dependencies: GroupUploadHandlerDependencies,
 ): CommandHandler<GroupImportUploadPartCommand> {
   return async ({ data }) => {
     requireLargeImports(dependencies)
@@ -104,7 +110,7 @@ export function createGroupImportUploadPartHandler(
 }
 
 export function createGroupImportUploadCheckHandler(
-  dependencies: GroupFileHandlerDependencies,
+  dependencies: GroupUploadHandlerDependencies,
 ): QueryHandler<GroupImportUploadCheckQuery> {
   return async ({ data }) => {
     requireLargeImports(dependencies)
@@ -118,7 +124,7 @@ export function createGroupImportUploadCheckHandler(
 
 /** A finished upload answers its result before the group cap, which its own group may fill. */
 export function createGroupImportUploadImportHandler(
-  dependencies: GroupFileHandlerDependencies,
+  dependencies: GroupUploadHandlerDependencies,
 ): CommandHandler<GroupImportUploadImportCommand> {
   return async ({ data }) => {
     const { actor: { userId }, uploadId, name, requestId } = data
@@ -135,7 +141,7 @@ export function createGroupImportUploadImportHandler(
 }
 
 export function createGroupImportUploadDeleteHandler(
-  dependencies: GroupFileHandlerDependencies,
+  dependencies: GroupUploadHandlerDependencies,
 ): CommandHandler<GroupImportUploadDeleteCommand> {
   return async ({ data }) => await dependencies.uploads.remove(data.actor.userId, data.uploadId)
 }

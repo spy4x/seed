@@ -17,6 +17,7 @@ import { OVERVIEW_VIEWS, overviewWidgets } from "@ui/overview/overview-widgets.t
 import { GROUP_PATHS, OVERVIEW_PATHS, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
 import { useAppText } from "@ui/shell/i18n.ts"
 import { singleKeys } from "@platform/shortcuts.ts"
+import { viewOnlyRefusal } from "../i18n.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { isGuestSession } from "../state/guest.ts"
@@ -40,6 +41,17 @@ const RANGE_E2E = "overview-range"
 
 /** The message under the Customise list when a change did not reach the server, by its key. */
 const SAVE_FAILED = `OverviewView.saveFailed`
+
+/** The Undo message on screen, by its toast id. Kept here because the view is redrawn per group. */
+let undoToast: string | null = null
+
+/** How many hides and resets were started, so that only the newest one shows its Undo message. */
+let changes = 0
+
+function clearUndo(): void {
+  if (undoToast) toasts.remove(undoToast)
+  undoToast = null
+}
 
 /**
  * `/overview`: the selected group's overview, once the selection is known. The groups often arrive
@@ -79,6 +91,8 @@ export function OverviewView(
   const timeZone = membership ? groupTimeZone(membership, format.timeZone) : format.timeZone
   const [customising, setCustomising] = useState(false)
   const [layoutError, setLayoutError] = useState<string | null>(null)
+  /** The sentence of the last failed layout save, for its toast. */
+  const saveFailure = useRef("")
   const t = useAppText()
   // One clock per range read: a render a minute later must not move "Last 30 days" under the page.
   const now = useMemo(() => new Date(), [search, timeZone])
@@ -153,38 +167,59 @@ export function OverviewView(
   /** Saves `next` as the layout; a failure stays under the Customise list until the next save. */
   async function saveLayout(next: LayoutEntry[]): Promise<boolean> {
     const outcome = await preferencesState.save({ overview: next })
-    setLayoutError(outcome.ok ? null : t.t(SAVE_FAILED))
+    if (outcome.ok) setLayoutError(null)
+    else {
+      const refused = outcome.reason === "failed" ? viewOnlyRefusal(outcome.error) : null
+      saveFailure.current = t.t(refused?.key ?? SAVE_FAILED)
+      setLayoutError(saveFailure.current)
+    }
     return outcome.ok
   }
 
-  function offerUndo(id: string, title: string, before: LayoutEntry[]): void {
-    toasts.info({
-      id,
-      body: title,
+  /** The saved layout with every change still on its way, read now and not when this was drawn. */
+  const currentLayout = () =>
+    mergeLayout(preferencesState.value.peek().overview, available.map((widget) => widget.id))
+
+  function saveFailed(): void {
+    toasts.error({ body: saveFailure.current, dataE2E: "overview-save-failed" })
+  }
+
+  /** Shows the one Undo message in place of the last; `undone` gives the layout Undo saves. */
+  function offerUndo(body: string, undone: () => LayoutEntry[]): void {
+    clearUndo()
+    undoToast = toasts.info({
+      body,
       duration: 8000,
       dataE2E: "overview-undo-toast",
       action: {
         label: t.t(`OverviewView.undo`),
         dataE2E: "overview-undo",
-        onAction: () => void saveLayout(before),
+        onAction: async () => {
+          if (!await saveLayout(undone())) saveFailed()
+        },
       },
     })
   }
 
   async function hide(id: string): Promise<void> {
+    clearUndo()
+    const latest = ++changes
     const widget = available.find((candidate) => candidate.id === id)
     const title = widget ? t.t(widget.titleKey) : t.t(`OverviewView.widget`)
-    const before = layout
-    if (await saveLayout(setLayoutHidden(layout, id, true))) {
-      offerUndo(`overview-hidden-${id}`, t.t(`OverviewView.hidden`, { widget: title }), before)
-    } else {
-      toasts.error({ body: t.t(SAVE_FAILED), dataE2E: "overview-save-failed" })
-    }
+    if (!await saveLayout(setLayoutHidden(currentLayout(), id, true))) return saveFailed()
+    if (latest !== changes) return
+    offerUndo(
+      t.t(`OverviewView.hidden`, { widget: title }),
+      () => setLayoutHidden(currentLayout(), id, false),
+    )
   }
 
   async function reset(): Promise<void> {
-    const before = layout
-    if (await saveLayout([])) offerUndo("overview-reset", t.t(`OverviewView.restored`), before)
+    clearUndo()
+    const latest = ++changes
+    const before = currentLayout()
+    if (!await saveLayout([])) return
+    if (latest === changes) offerUndo(t.t(`OverviewView.restored`), () => before)
   }
 
   const loads = overviewStore.loads.value

@@ -1,5 +1,5 @@
 import type { JSX } from "preact"
-import { useEffect, useMemo } from "preact/hooks"
+import { useEffect, useMemo, useRef } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
 import { IconPencilSquare } from "@spy4x/preact-icons"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
@@ -27,6 +27,9 @@ import { createVideoState, type VideoState } from "./video-state.ts"
 
 /** How long after the last keystroke the Problems panel checks the body again, in ms. */
 const PROBLEMS_CHECK_DELAY = 1_000
+
+/** As in the catalog editor, show file actions until the module list rules them out. */
+const filesEnabled = (context: AdminContext) => context.moduleIds.value?.has(`files`) ?? true
 
 /** One blog state per signed-in session: a new session starts with nothing loaded. */
 const states = new WeakMap<AdminContext, BlogState>()
@@ -104,14 +107,37 @@ function BlogEditorView(
   const t = useAdminText()
   const state = blogState(context)
   const id = params.id === `new` ? undefined : params.id
+  const created = useRef<string>()
   // The router's own navigate, for the guard's "Leave" and for moves that keep or drop nothing
   // unsaved: the create page's address change after a save, and the list after a delete. Anything
   // else goes through `context.navigate`, which asks first while edits are unsaved.
-  const [, go] = useLocation()
+  const [path, go] = useLocation()
   useEffect(() => {
+    const drafts = context.drafts
+    if (!drafts) return
+    drafts.capture = () => {
+      if (!state.unsaved()) return
+      return {
+        path,
+        kind: `blog`,
+        editor: { ...state.editor.value, saveStatus: `unsaved`, errors: {} },
+      }
+    }
+    return () => {
+      delete drafts.capture
+    }
+  }, [path, context])
+  useEffect(() => {
+    if (context.drafts?.resume?.kind === `blog`) {
+      state.editor.value = context.drafts.resume.editor
+      delete context.drafts.resume
+      return
+    }
     const open = state.editor.value
-    // The create page just saved this post and moved to its address: it is open already.
-    if (id !== undefined && open.id === id && open.post !== null) return
+    // A scheduled mailing can go live while away, before we have a queue timestamp.
+    if (id !== undefined && open.id === id && open.post !== null) {
+      if (created.current === id || !open.post.newsletterList || open.saveStatus !== `saved`) return
+    }
     if (id === undefined) state.openNew()
     else void state.openPost(id)
   }, [id, context])
@@ -138,6 +164,7 @@ function BlogEditorView(
   /** After the create page's first save, the page moves to the post's own address. */
   const settle = (saved: { id: string } | null) => {
     if (saved && id === undefined) {
+      created.current = saved.id
       go(ADMIN_BLOG_PATHS.post(saved.id), { replace: true })
     }
   }
@@ -190,7 +217,7 @@ function BlogEditorView(
         now={state.now()}
         navigate={context.navigate}
         // The demo's admin may not upload, so it does not see "Insert image" (docs/demo.md).
-        image={state.demo.value === false
+        image={state.demo.value === false && filesEnabled(context)
           ? {
             image: state.image.value,
             onOpen: state.openImage,
@@ -373,7 +400,9 @@ function BlogVideoView(
         onChange={(form) => state.edit(kind, form)}
         onSave={() => void state.save(kind)}
         onApprove={() => void state.approve(kind)}
-        onUpload={(asset, file) => void state.upload(kind, asset, file)}
+        onUpload={filesEnabled(context)
+          ? (asset, file) => void state.upload(kind, asset, file)
+          : undefined}
         onChoose={(name) => void state.choose(kind, name)}
         onWithdraw={() => void state.withdraw(kind)}
         onWithdrawClose={state.closeWithdraw}

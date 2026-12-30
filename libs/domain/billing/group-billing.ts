@@ -1,6 +1,7 @@
+import type { FoundingOffer } from "./founding.ts"
 import { type } from "arktype"
 import { BillingPeriod } from "@spy4x/billing"
-import { canManageBilling, type GroupRole } from "@domain/groups"
+import { canManageBilling, canManageInvitations, type GroupRole } from "@domain/groups"
 import type { PlanRefusal } from "./errors.ts"
 import {
   entitlementsOf,
@@ -8,6 +9,7 @@ import {
   FREE_PLAN_ID,
   freePlanAllowsNothing,
   isGroupPlan,
+  type LimitKey,
   type Plan,
   PLANS,
   priceOf,
@@ -37,7 +39,10 @@ import {
  * @module
  */
 
-/** A group's billing, as the API returns it to any member. */
+/**
+ * A group's billing as the API returns it to a member. Only the owner sees the subscription
+ * status, dates, period and flags. Admins also see the seat price, including its period.
+ */
 export interface GroupBilling {
   /** `false` when this deployment takes no payments: every group is on the free plan. */
   enabled: boolean
@@ -50,7 +55,7 @@ export interface GroupBilling {
   trialEnd: Date | null
   /**
    * How often the group's live subscription bills, or `null` when it has none or its price is in no
-   * plan. Every member reads it, like the plan.
+   * plan.
    */
   period: BillingPeriod | null
   /** What the owner is told about the subscription; always `null` for anyone else. */
@@ -67,8 +72,12 @@ export interface GroupBilling {
   hasCustomer: boolean
   /** After a handover, the manager's checkout trial length. Zero means no trial. */
   handoverTrialDays?: number
-  /** What the group pays per member, while it is billed per member (see {@link isSeatBilled}). */
+  /** The per-member price for owners and admins to confirm when inviting a member. */
   seatPrice: SeatPrice | null
+  /** The subscription is on the founding rate ({@link Plan.founding}). */
+  founding: boolean
+  /** What the group would get at checkout, its own held place counted as free; else `null`. */
+  foundingOffer: FoundingOffer | null
   /**
    * The gift that gives the group its plan now, or `null`: none, ended, past its end date, its plan
    * gone from the catalog, or billing off. Every member reads it, like the plan.
@@ -125,7 +134,8 @@ export function toGroupBilling(
   ownedPlan: string | null = null,
 ): GroupBilling {
   const canManage = enabled && canManageBilling(role)
-  const live = enabled && hasLiveSubscription(subscription) ? subscription : null
+  const managed = canManage ? subscription : null
+  const live = hasLiveSubscription(managed) ? managed : null
   const planId = enabled
     ? effectivePlanId(subscription, now, graceDays, plans, gift, ownedPlan)
     : FREE_PLAN_ID
@@ -134,11 +144,12 @@ export function toGroupBilling(
   const owned = ownedRank >= 0 && planId === ownedPlan
   // The subscription's plan is one the group has bought, so nothing about its bill is said.
   const covered = enabled && ownedCovers(ownedPlan, subscription?.planId ?? null, plans)
-  const seatPlan = enabled && !covered && isSeatBilled(subscription, plans)
-    ? findPlan(subscription!.planId!, plans)
-    : null
+  const seatPlan =
+    enabled && canManageInvitations(role) && !covered && isSeatBilled(subscription, plans)
+      ? findPlan(subscription!.planId!, plans)
+      : null
   const seatPeriod = subscription?.period ?? BillingPeriod.Monthly
-  const seatAmount = seatPlan && priceOf(seatPlan, seatPeriod)
+  const seatAmount = seatPlan && priceOf(seatPlan, seatPeriod, subscription!.founding)
   const giving =
     enabled && !owned && giftIsActive(gift, now) && isGroupPlan(findPlan(gift.planId, plans))
       ? gift
@@ -146,17 +157,17 @@ export function toGroupBilling(
   return {
     enabled,
     planId,
-    status: enabled ? subscription?.status ?? null : null,
-    currentPeriodEnd: enabled ? subscription?.currentPeriodEnd ?? null : null,
-    cancelAtPeriodEnd: enabled ? subscription?.cancelAtPeriodEnd ?? false : false,
-    trialEnd: enabled ? subscription?.trialEnd ?? null : null,
+    status: managed?.status ?? null,
+    currentPeriodEnd: managed?.currentPeriodEnd ?? null,
+    cancelAtPeriodEnd: managed?.cancelAtPeriodEnd ?? false,
+    trialEnd: managed?.trialEnd ?? null,
     period: live?.period ?? null,
     notice: canManage && !handedOver && !covered
       ? billingNoticeOf(subscription, now, graceDays)
       : null,
     canManage,
-    subscribed: enabled && hasLiveSubscription(subscription) && !handedOver,
-    hasCustomer: enabled && hasCustomer,
+    subscribed: live !== null && !handedOver,
+    hasCustomer: canManage && hasCustomer,
     ...(canManage && handedOver && ownedRank < 0 && {
       handoverTrialDays: hasCustomer
         ? 0
@@ -166,6 +177,8 @@ export function toGroupBilling(
     seatPrice: seatPlan && seatAmount !== null
       ? { seats: members, amount: seatAmount, currency: seatPlan.currency, period: seatPeriod }
       : null,
+    founding: live?.founding ?? false,
+    foundingOffer: null,
     gift: giving && { planId: giving.planId, endsAt: giving.endsAt },
     referralCode: null,
     owned,
@@ -174,6 +187,13 @@ export function toGroupBilling(
     notesUsed: null,
     membersUsed: entitlementsOf(planId, enabled, plans).limits.maxMembers === null ? null : members,
   }
+}
+
+function readFoundingOffer(value: unknown): FoundingOffer | null {
+  const offer = value as Partial<FoundingOffer> | null | undefined
+  return offer && whole(offer.places) && whole(offer.remaining)
+    ? { places: offer.places, remaining: offer.remaining }
+    : null
 }
 
 /**
@@ -245,6 +265,34 @@ export function noteCapRefusalOf(
     code: "PLAN_LIMIT_REACHED",
     entitlement: "maxNotes",
     limit,
+    canUpgrade: billing.canManage,
+  }
+}
+
+/**
+ * The first of `limits` that leaves the group no room for one more record, as the refusal the
+ * server would send, or `null` while each has room. A cap of 0 needs no count; a cap whose count
+ * {@link GroupBilling} does not carry refuses nothing here, as the server still does. `plans` is
+ * the catalog, {@link PLANS} unless a test passes its own.
+ */
+export function roomRefusalOf(
+  billing: Pick<GroupBilling, "enabled" | "planId" | "canManage" | "notesUsed" | "membersUsed">,
+  limits: readonly LimitKey[],
+  plans: readonly Plan[] = PLANS,
+): PlanRefusal | null {
+  const caps = entitlementsOf(billing.planId, billing.enabled, plans).limits
+  const used: Partial<Record<LimitKey, number | null>> = {
+    maxNotes: billing.notesUsed,
+    maxMembers: billing.membersUsed,
+  }
+  const entitlement = limits.find((key) => {
+    const cap = caps[key]
+    return cap !== null && (cap === 0 || (used[key] ?? 0) >= cap)
+  })
+  return entitlement === undefined ? null : {
+    code: "PLAN_LIMIT_REACHED",
+    entitlement,
+    limit: caps[entitlement],
     canUpgrade: billing.canManage,
   }
 }
@@ -336,6 +384,9 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     hasCustomer,
     ...(typeof days === "number" && { handoverTrialDays: days }),
     seatPrice,
+    // A copy made before the founding rate has neither field.
+    founding: billing.founding === true,
+    foundingOffer: readFoundingOffer(billing.foundingOffer),
     gift,
     referralCode: typeof billing.referralCode === "string" ? billing.referralCode : null,
     // A copy made before plans could be bought has no flag.

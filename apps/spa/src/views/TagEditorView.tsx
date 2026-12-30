@@ -62,6 +62,7 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
   }, [tagId, tag, form === null])
 
   const editing = tagId !== null && form?.id === tagId ? form : null
+  const savedName = tag?.name ?? editing?.base.name
   const creating = tagId === null && form?.id === null ? form : null
   const value = editing ?? creating ?? tag ?? { name: "", color: DEFAULT_TAG_COLOR }
   const listLoading = store.loading.value || store.groupId.value !== groupId
@@ -150,8 +151,8 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
         leaveGuard={leaveGuard}
         labels={{
           title: t.t(`TagEditorView.discardTitle`),
-          message: tag
-            ? t.t(`TagEditorView.discard`, { name: isolate(tag.name) })
+          message: savedName !== undefined
+            ? t.t(`TagEditorView.discard`, { name: isolate(savedName) })
             : t.t(`TagEditorView.discardNew`),
           leave: t.t(`TagEditorView.discardLeave`),
           stay: t.t(`TagEditorView.discardStay`),

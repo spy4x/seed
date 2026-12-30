@@ -78,9 +78,13 @@ function stack(
     gift = null,
     current = null,
     now = NOW,
-    plans = TEST_PLANS,
+    plans,
     promotionCodes = false,
+    handedOver = false,
+    role = GroupRole.OWNER,
   }: {
+    handedOver?: boolean
+    role?: GroupRole
     bought?: string[]
     gift?: StoredGift | null
     current?: StoredSubscription | null
@@ -92,7 +96,7 @@ function stack(
   const purchases: PurchaseCheckoutRequest[] = []
   const checkouts: CheckoutRequest[] = []
   const logged: string[] = []
-  const groups = roles({ [`${groupId}:${OWNER}`]: GroupRole.OWNER })
+  const groups = roles({ [`${groupId}:${OWNER}`]: role })
   const billing: Partial<BillingRepository> = {
     claimTrial: () => Promise.resolve(false),
     trialOf: () => Promise.resolve(null),
@@ -100,7 +104,7 @@ function stack(
     lockedRoleOf: (id: string, userId: number) => groups.roleOf(id, userId),
     customerOf: () => Promise.resolve(current ? "cus_1" : null),
     membersOf: () => Promise.resolve(1),
-    handedOver: () => Promise.resolve(false),
+    handedOver: () => Promise.resolve(handedOver),
     giftOf: () => Promise.resolve(gift),
     purchasesOf: () => Promise.resolve([]),
     purchasedProductsOf: () => Promise.resolve(bought),
@@ -116,6 +120,13 @@ function stack(
     },
   } as unknown as BillingProvider
   const dependencies = {
+    founding: {
+      offerFor: () => Promise.resolve({ places: 1, remaining: 1 }),
+      reserve: () => Promise.resolve({ id: groupId, deadline: RAISE }),
+      recordCheckout: () => Promise.resolve(true),
+      release: () => Promise.reject(new Error("unexpected release")),
+      counts: () => Promise.reject(new Error("unexpected count")),
+    },
     billing: billing as BillingRepository,
     groups,
     provider,
@@ -170,6 +181,43 @@ function stack(
   }
 }
 
+describe("the founding rate is shown only to someone who can check out", () => {
+  const plans = TEST_PLANS.map((plan) =>
+    plan.id === "pro" ? { ...plan, founding: { places: 1, amount: 1, yearlyAmount: null } } : plan
+  )
+  const current = subscription("pro")
+  const gift = { planId: "pro", endsAt: null, endedAt: null }
+  for (
+    const [reason, options] of Object.entries({
+      gift: { gift },
+      owned: { bought: ["plan_launch"] },
+      viewer: { role: GroupRole.VIEWER },
+      subscribed: { current },
+      renewing: { current, handedOver: true },
+    })
+  ) {
+    it(`does not offer a blocked checkout (${reason})`, async () => {
+      const { read, subscribe, checkouts } = stack({ plans, ...options })
+      expect((await read()).foundingOffer).toBeNull()
+      expect(await subscribe()).not.toBeNull()
+      expect(checkouts).toEqual([])
+    })
+  }
+  for (
+    const [reason, options] of Object.entries({
+      expired: { gift: { ...gift, endsAt: NOW } },
+      handover: { current: { ...current, cancelAtPeriodEnd: true }, handedOver: true },
+    })
+  ) {
+    it(`shows an available checkout (${reason})`, async () => {
+      const { read, subscribe, checkouts } = stack({ plans, ...options })
+      expect((await read()).foundingOffer).toEqual({ places: 1, remaining: 1 })
+      expect(await subscribe()).toBeNull()
+      expect(checkouts[0].offer).toBe("founding")
+    })
+  }
+})
+
 describe("a plan sold for one payment", () => {
   it("opens one checkout for one unit", async () => {
     const { buy, purchases } = stack()
@@ -184,7 +232,7 @@ describe("a plan sold for one payment", () => {
 
     await buy("plan_launch")
 
-    expect(purchases[0].successUrl).toContain("?purchase=done&for=plan")
+    expect(purchases[0].successUrl).toContain("?purchase=done&for=plan&plan=pro")
   })
 
   it("charges a price only inside its window, by the server's clock", async () => {
@@ -223,7 +271,19 @@ describe("a plan sold for one payment", () => {
 
   it("offers the price on sale with the price that follows it, and no offer to an owner", async () => {
     const free = await stack().read()
-    const owner = await stack({ bought: ["plan_launch"] }).read()
+    const shop = stack({ bought: ["plan_launch"], now: RAISE })
+    shop.billing.purchasesOf = () =>
+      Promise.resolve([{
+        id: groupId,
+        productId: "plan_launch",
+        quantity: 1,
+        amount: 9900,
+        currency: "EUR",
+        purchasedAt: RAISE.toISOString(),
+        refundedAt: null,
+      }])
+    const owner = await shop.read()
+    expect(owner.purchases[0]).toMatchObject({ grantsPlan: "pro" })
 
     expect(free.products).toEqual([
       { id: "credits", amount: 500, currency: "EUR" },

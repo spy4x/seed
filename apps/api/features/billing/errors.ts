@@ -45,6 +45,10 @@ const ERROR_DEFINITIONS: Record<BillingFeatureErrorCode, ErrorDefinition> = {
   GIFTED_PLAN: { status: 409, message: "The group has its plan as a gift" },
   GROUP_NOT_FOUND: { status: 404, message: "Group not found" },
   PLAN_OWNED: { status: 409, message: "The group owns its plan" },
+  FOUNDING_SOLD_OUT: {
+    status: 409,
+    message: "No founding places are left. The regular price applies now.",
+  },
   PRODUCT_NOT_ON_SALE: { status: 409, message: "The product is not on sale now" },
   SINGLE_PURCHASE: { status: 400, message: "A plan is bought once, one at a time" },
   IDEMPOTENCY_IN_PROGRESS: {

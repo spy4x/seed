@@ -156,12 +156,15 @@ export default {
   "Reason.ITEM_NOT_FOUND": "このアイテムはもう存在しません。",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "無料プランで持てるグループの上限に達しています。新しく作るには、どれかをアップグレードするか削除してください。",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "無料プランでインポートできるグループの上限に達しています。削除したグループも30日間は数に含まれます。どれかを有料プランにするか、しばらくしてからもう一度お試しください。",
   "Reason.LAST_GROUP": "グループは最低1つ必要です。先に別のグループを作成してください。",
   "Reason.LAST_OWNER":
     "グループにはオーナーが必要です。先にほかのメンバーにオーナー権限を譲渡してください。",
   "Reason.LINK_NOT_FOUND": "このリンクはもう存在しません。",
   "Reason.MEMBER_NOT_FOUND": "この人はグループのメンバーではありません。",
   "Reason.MFA_REQUIRED": "先にワンタイムコードを入力してください。",
+  "Reason.FOUNDING_SOLD_OUT": "創業メンバー枠は残っていません。現在は通常価格が適用されます。",
   "Reason.PLAN_OWNED":
     "このグループはすでにプランを所有しているため、これ以上の支払いはありません。",
   "Reason.PRODUCT_NOT_ON_SALE":
@@ -231,6 +234,8 @@ export default {
     "記事を公開するとアドレスは固定されます。変更するには「URLを変更」を使ってください。",
   "Reason.SLUG_TAKEN": "このアドレスはすでに使われています。別のものを選んでください。",
   "Reason.SLUG_UNCHANGED": "すでにそのアドレスになっています。",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "フォームの準備ができていなかったため、何も送信されませんでした。数秒待ってから、もう一度お試しください。",
   "Reason.SOURCE_NOT_FOUND": "このソースはもう存在しません。",
   "Reason.TAG_LIMIT_REACHED":
     "このグループにはこれ以上タグを追加できません。先に1つ削除してください。",
@@ -255,7 +260,7 @@ export default {
   "Reason.TRACKING_OFF": "トラッキングリンクにはウェブサイトのアドレスが必要です。",
   "Reason.AI_OFF": "投稿の作成には言語モデルが必要ですが、このサーバーには設定されていません。",
   "Reason.AI_BUDGET_SPENT":
-    "今月の投稿作成用トークンを使い切りました。しばらくしてからお試しください。",
+    "カタログの30日間の投稿文作成の上限に達しました。しばらくしてからお試しください。",
   "Reason.AI_FAILED": "モデルが投稿を作成できませんでした。しばらくしてからお試しください。",
   "Reason.UNKNOWN_PLAN": "このプランは存在しません。",
   "Reason.UNKNOWN_PRODUCT":

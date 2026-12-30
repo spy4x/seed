@@ -89,6 +89,7 @@ import {
   createGroupMembersHandler,
 } from "../features/groups/handlers.ts"
 import { createTokenApiResources } from "../features/token-api-resources.ts"
+import { OpenReads } from "../middlewares/open-reads.ts"
 import { createTokenRateLimits } from "../middlewares/token-rate-limits.ts"
 import {
   createTokenApiRoute,
@@ -369,13 +370,13 @@ function buildApp(
     GroupChangesQuery,
     inGroup((repository) =>
       createGroupChangesHandler(repository, {
-        // `current` echoes the window, so a test can see the route passed it on.
-        read: (_group, after, window) =>
+        // Echo the optional paging inputs so tests can see which reached the reader.
+        read: (_group, after, window, fullReadSince) =>
           Promise.resolve({
             status: `changes`,
             after,
             through: after,
-            current: window ?? after,
+            current: fullReadSince ?? window ?? after,
             more: false,
             upserts: {},
             tombstones: [],
@@ -414,15 +415,6 @@ function buildApp(
       },
       newGroupAllowances: notUsed,
       freeGroupCap: notUsed,
-      uploads: {
-        start: notUsed,
-        putPart: notUsed,
-        check: notUsed,
-        finished: notUsed,
-        importUpload: notUsed,
-        remove: notUsed,
-      },
-      largeImports: notUsed,
     }),
   )
   const handled: string[] = []
@@ -449,6 +441,7 @@ function buildApp(
     queryBus: queries,
     limitByIp: limits.failuresByIp,
     limitByToken: limits.byToken,
+    openReads: new OpenReads(),
     auditRefusal: (_c, tokenId, reason) => (
       refusals.push(`${tokenId} ${reason}`), Promise.resolve()
     ),

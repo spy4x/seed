@@ -1,7 +1,7 @@
 import { signal, useSignal } from "@preact/signals"
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { useLocation } from "wouter-preact"
-import { canWrite } from "@domain/groups"
+import { canManageBilling, canWrite } from "@domain/groups"
 import { type NoteDialog, NoteEditorScreen } from "@ui/notes/note-editor-screen.tsx"
 import { ATTACH_BUTTON_ID } from "@ui/shell/record-attachments.tsx"
 import { noteAttachmentsStore } from "../state/attachments.ts"
@@ -121,12 +121,12 @@ export function NoteEditorView(
   // Files that waited for the network upload once it is back.
   useEffect(() => {
     if (lostAccess) return
-    const flush = () => void noteAttachmentsStore.flush()
-    addEventListener("online", flush)
-    const stop = watchNotesQueue(flush)
+    const reconnect = () => void noteAttachmentsStore.flush(`online`)
+    addEventListener("online", reconnect)
+    const stop = watchNotesQueue(() => void noteAttachmentsStore.flush())
     return () => {
       stop()
-      removeEventListener("online", flush)
+      removeEventListener("online", reconnect)
     }
   }, [lostAccess])
 
@@ -252,7 +252,7 @@ export function NoteEditorView(
           version: editing.version,
           conflict: editing.conflict,
           // The heading names the note as saved, so typing a new title does not rename the page.
-          savedTitle: saved?.title ?? editing.title,
+          savedTitle: saved?.title ?? editing.base.title,
         }}
         authorship={saved && {
           createdAt: saved.createdAt,
@@ -263,7 +263,7 @@ export function NoteEditorView(
         attachments={attachments && {
           loading: attachments.loading.value,
           listError: attachments.error.value ? t.t(`AttachmentMessages.load`) : undefined,
-          onRetryList: attachments.flush,
+          onRetryList: () => attachments.flush(),
           items: attachments.rows.value.map((row) => ({
             ...row,
             error: messageText(t, row.error) ?? undefined,
@@ -274,6 +274,7 @@ export function NoteEditorView(
           usage: attachments.usage.value,
           refusals: attachments.refusals.value,
           plan: attachments.plan.value,
+          canUpgrade: membership && canManageBilling(membership.role),
           canAttach,
           onAdd: attachments.add,
           onCancel: attachments.cancel,

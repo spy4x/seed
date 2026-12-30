@@ -100,8 +100,12 @@ export function GroupForm(
   }: GroupFormProps,
 ): JSX.Element {
   const box = useRef<HTMLDivElement>(null)
+  const nameError = errors.name && typeof errors.name === `object` && `key` in errors.name &&
+      errors.name.key === `GroupEditor.nameRequired` && value.name.trim()
+    ? null
+    : errors.name
   useEffect(() => {
-    const first = errors.name
+    const first = nameError
       ? "[name=name]"
       : errors.description
       ? "[name=description]"
@@ -116,8 +120,7 @@ export function GroupForm(
   const selling = useSelling()
   // When an existing group's footer goes away (Discard, or a save that went through), the button
   // that held focus goes with it, and the browser drops focus to the page. Focus moves to the name
-  // field instead, once the save has finished and the fields are enabled again. Focus the person
-  // put in the fields themselves stays where it is.
+  // field once the fields are enabled again, unless the person has focused another control.
   const showFooter = creating || dirty
   const shown = useRef({ footer: showFooter, groupId: group?.id })
   const refocus = useRef(false)
@@ -129,9 +132,10 @@ export function GroupForm(
     shown.current = { footer: showFooter, groupId: group?.id }
     if (!refocus.current || saving) return
     refocus.current = false
-    const active = box.current?.ownerDocument.activeElement
-    if (active && box.current?.contains(active)) return
-    box.current?.querySelector<HTMLElement>("[name=name]")?.focus()
+    if (!box.current) return
+    const { activeElement, body } = box.current.ownerDocument
+    if (activeElement && activeElement !== body) return
+    box.current.querySelector<HTMLElement>("[name=name]")?.focus()
   }, [showFooter, saving, group?.id])
   const t = useAppText()
   const change = (patch: Partial<GroupDraft>) => onChange?.({ ...value, ...patch })
@@ -166,19 +170,25 @@ export function GroupForm(
             <Field
               id="group-name"
               label={t.t(`GroupEditor.name`)}
-              error={messageText(t, errors.name)}
+              error={messageText(t, nameError)}
               required
             >
-              <Input
-                data-e2e="group-name"
-                name="name"
-                autocomplete="off"
-                // The server counts code points (100); a code point is at most two UTF-16 units.
-                maxLength={200}
-                value={value.name}
-                onInput={(e) => change({ name: e.currentTarget.value })}
-                required
-              />
+              {/* Native required would stop submission before the editor can show its error. */}
+              {(wiring) => (
+                <Input
+                  data-e2e="group-name"
+                  id={wiring.id}
+                  aria-describedby={wiring["aria-describedby"]}
+                  aria-invalid={Boolean(nameError)}
+                  aria-required="true"
+                  name="name"
+                  autocomplete="off"
+                  // The server counts code points (100); a code point is at most two UTF-16 units.
+                  maxLength={200}
+                  value={value.name}
+                  onInput={(e) => change({ name: e.currentTarget.value })}
+                />
+              )}
             </Field>
             <Field
               id="group-description"
@@ -191,6 +201,7 @@ export function GroupForm(
             >
               <Textarea
                 data-e2e="group-description"
+                dir="auto"
                 name="description"
                 rows={3}
                 placeholder={t.t(`GroupEditor.descriptionPlaceholder`)}
@@ -328,6 +339,7 @@ export function GroupDetailsText({ group, now }: { group: GroupRow; now?: Date }
       {group.description && (
         <p
           class="whitespace-pre-line break-words text-sm"
+          dir="auto"
           translate={false}
           data-e2e="group-general-description"
         >

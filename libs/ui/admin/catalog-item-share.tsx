@@ -95,6 +95,7 @@ export function ShareLinks(
                       { visits: 0, orderClicks: 0 }
                     : null
                   const writing = state.writing === source.id
+                  const ready = state.postReady === source.id
                   const text = state.posts ? state.texts[source.id] : undefined
                   return (
                     <li
@@ -122,7 +123,7 @@ export function ShareLinks(
                           </span>
                         )}
                       </div>
-                      <div class="flex flex-wrap gap-2">
+                      <div class="flex min-w-0 flex-wrap gap-2">
                         <Button
                           type="button"
                           variant="secondary"
@@ -141,10 +142,10 @@ export function ShareLinks(
                           <Button
                             type="button"
                             variant="secondary"
-                            class="min-h-11 shrink-0 sm:min-h-9"
-                            aria-label={t.t(`AdminCatalogItem.writePostFor`, {
-                              name: source.name,
-                            })}
+                            class="min-h-11 max-w-full whitespace-normal"
+                            aria-label={text === undefined
+                              ? t.t(`AdminCatalogItem.writePostFor`, { name: source.name })
+                              : t.t(`AdminCatalogItem.writeAgainFor`, { name: source.name })}
                             busy={writing}
                             busyLabel={t.t(`AdminCatalogItem.writing`)}
                             disabled={state.writing !== null && !writing}
@@ -152,16 +153,32 @@ export function ShareLinks(
                             data-e2e="catalog-item-link-write"
                           >
                             <IconSparkle class="size-4" aria-hidden="true" />
-                            {t.t(`AdminCatalogItem.writePost`)}
+                            {text === undefined
+                              ? t.t(`AdminCatalogItem.writePost`)
+                              : t.t(`AdminCatalogItem.writeAgain`)}
                           </Button>
                         )}
                       </div>
+                      {state.posts && (
+                        <span
+                          class={ready ? "w-full text-sm text-muted wrap-anywhere" : "sr-only"}
+                          role="status"
+                          aria-live="polite"
+                          aria-atomic="true"
+                        >
+                          {writing
+                            ? t.t(`AdminCatalogItem.writingFor`, { name: source.name })
+                            : ready
+                            ? t.t(`AdminCatalogItem.postReadyFor`, { name: source.name })
+                            : null}
+                        </span>
+                      )}
                       {text !== undefined && (
                         <div class="flex w-full flex-col items-start gap-2">
                           <Textarea
                             readOnly
                             dir="auto"
-                            rows={6}
+                            rows={10}
                             class="w-full"
                             aria-label={t.t(`AdminCatalogItem.postFor`, { name: source.name })}
                             value={text}
@@ -170,7 +187,8 @@ export function ShareLinks(
                           <Button
                             type="button"
                             variant="outline"
-                            class="min-h-11 sm:min-h-9"
+                            class="min-h-11 max-w-full whitespace-normal"
+                            aria-label={t.t(`AdminCatalogItem.copyTextFor`, { name: source.name })}
                             onClick={() => state.onCopyText(source.id)}
                             data-e2e="catalog-item-post-copy"
                           >

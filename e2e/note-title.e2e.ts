@@ -38,6 +38,27 @@ for (const [language, placeholder] of [["en", "Title"], ["ar", "العنوان"]
           expect.soft(size.overflow, label).toBe(false)
         }
       }
+
+      // Only spaces count as a blank title.
+      await title.fill(" ")
+      await title.press("Enter")
+      const error = page.locator("#note-title-error")
+      await expect(error).toBeVisible()
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 844 })
+        const { gap, aboveGroup } = await title.evaluate((field) => {
+          const error = document.querySelector("#note-title-error")!.getBoundingClientRect()
+          const group = document.querySelector("[data-e2e=notes-group]")!
+          const name = group.querySelector("span:last-child") ?? group
+          return {
+            gap: error.top - field.getBoundingClientRect().bottom,
+            aboveGroup: error.top < name.getBoundingClientRect().top,
+          }
+        })
+        expect.soft(gap, `${width}px: title to its error`).toBeGreaterThanOrEqual(0)
+        expect.soft(gap, `${width}px: title to its error`).toBeLessThanOrEqual(8)
+        expect.soft(aboveGroup, `${width}px: error above the group name`).toBe(true)
+      }
     } finally {
       const cleanup = await page.request.post("/api/test/cleanup-user", {
         data: { login: email },
@@ -46,3 +67,49 @@ for (const [language, placeholder] of [["en", "Title"], ["ar", "العنوان"]
     }
   })
 }
+
+test("an empty note title shows the app's error on the title, and a typed one saves", async ({ page }) => {
+  const email = `e2e-title-${uuidV7()}@example.com`
+  try {
+    await signUpInPage(page, email, "Passw0rd!", page.locator("[data-e2e=shell-ws-status]"))
+    await page.locator("[data-e2e=note-new]").click()
+    const title = page.locator("[data-e2e=note-title]")
+    const save = page.locator("[data-e2e=note-save]")
+    // A submit the browser blocks with its own bubble never reaches the app, so this text in the
+    // page proves there was no bubble.
+    const error = page.getByText("Enter a title.")
+    const expectRefused = async () => {
+      await expect(error).toBeVisible()
+      await expect(title).toBeFocused()
+      await expect(title).toHaveAttribute("aria-required", "true")
+      await expect(title).toHaveAttribute("aria-invalid", "true")
+      await expect(title).toHaveAccessibleDescription("Enter a title.")
+    }
+
+    await save.click()
+    await expectRefused()
+    await expect(page).toHaveURL("/notes/new")
+    await save.focus()
+    await save.click()
+    await expectRefused()
+    await title.fill("Groceries")
+    await expect(error).toHaveCount(0)
+    await title.press("Enter")
+    await expect(page).toHaveURL(/\/notes\/[0-9a-f-]{36}$/)
+    await expect(page.getByRole("heading", { level: 1, name: "Groceries" })).toBeFocused()
+
+    await title.fill("")
+    await save.click()
+    await expectRefused()
+    await title.fill("Groceries for Friday")
+    await expect(error).toHaveCount(0)
+    await save.click()
+    await expect(page).toHaveURL("/notes")
+    await expect(page.getByRole("link", { name: "Groceries for Friday" })).toBeVisible()
+  } finally {
+    const cleanup = await page.request.post("/api/test/cleanup-user", {
+      data: { login: email },
+    })
+    expect.soft(cleanup.status(), await cleanup.text()).toBe(200)
+  }
+})

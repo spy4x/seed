@@ -11,7 +11,7 @@ import {
   type TimerHandle,
 } from "@spy4x/realtime"
 import { createOperationDispatcher, type Operations } from "@spy4x/realtime/operations"
-import { GROUP_AGGREGATE, GroupError } from "@domain/groups"
+import { GROUP_AGGREGATE, GroupError, GROUPS_RECOVERY_ID } from "@domain/groups"
 import {
   AccessError,
   type Actor,
@@ -27,7 +27,8 @@ import { PlanError, toPlanRefusal } from "@domain/billing"
 import { FeedbackError } from "@domain/feedback"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import { FilesOffError } from "@server/files/files.ts"
-import { actorFromAuth } from "../cqrs/actor.ts"
+import { PushRegistrationLimitError } from "@server/push/push-token-store.ts"
+import { actorFromAuth, type Connection, rememberConnection } from "../cqrs/actor.ts"
 import type { OperationCaller } from "../middlewares/operation-rate-limits.ts"
 import type { AppAuthState } from "./sign-in.ts"
 
@@ -48,9 +49,9 @@ export interface RealtimeOptions {
    * access stops getting the group's hints.
    */
   memberUserIds(groupId: string): Promise<readonly number[]>
-  /** The table the socket serves; the call route is given the same object. */
+  /** The table the socket serves: the call route's, with the large answers counted. */
   operations: Operations<Actor>
-  /** Tells the operation budget who sent each call (`OperationRateLimits.identify`). */
+  /** Tells the operation budget and the open reads limit who sent each call. */
   identify?(actor: Actor, caller: OperationCaller): Actor
   /** Called with every failure the socket hides from the client. */
   log(...data: unknown[]): void
@@ -63,6 +64,8 @@ interface LiveSocket {
   userId: number
   /** The client address the upgrade came from, as `signUpClient` reads it. */
   client?: string
+  /** The address and browser the upgrade came from, for the audit of what the socket changes. */
+  connection?: Connection
   socket: ManagedSocket
   /** The operator, when the socket's session is a read-only "view as" session: read at attach. */
   viewAs?: { operatorId: number }
@@ -134,6 +137,9 @@ export function toRequestError(error: unknown): RealtimeRequestError | null {
     const { error: refusal } = guestRefusal(error.action)
     return new RealtimeRequestError(refusal.code, refusal.message, refusal.details, refusal)
   }
+  if (error instanceof PushRegistrationLimitError) {
+    return new RealtimeRequestError("rate_limited", error.message)
+  }
   if (error instanceof AccessError) {
     // A view-as session stays signed in: only the write is refused.
     const code = error.code === "VIEW_ONLY" ? "forbidden" : "unauthorized"
@@ -163,8 +169,9 @@ const GROUP_ERROR_CODES: Record<
   GroupError["code"],
   "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict"
 > = {
-  // A plan refusal, so `forbidden` as a `PlanError` is.
+  // Plan refusals, so `forbidden` as a `PlanError` is.
   FREE_GROUP_LIMIT_REACHED: "forbidden",
+  FREE_IMPORT_LIMIT_REACHED: "forbidden",
   GROUP_NOT_FOUND: "not_found",
   GROUP_SUBSCRIBED: "conflict",
   ID_ALREADY_EXISTS: "conflict",
@@ -259,6 +266,48 @@ const TAG_ERROR_CODES: Record<
 }
 
 /**
+ * Users owed a recovery hint, sent in batches every 100 ms over up to three seconds, on one timer.
+ * Adding again keeps those still waiting in place and puts served ones back at the end.
+ */
+class RecoveryQueue {
+  readonly #pending = new Set<string>()
+  #timer?: TimerHandle
+  #batch = 0
+
+  constructor(
+    private readonly clock: Clock,
+    private readonly send: (userId: string) => void,
+  ) {}
+
+  add(userIds: Iterable<string>): void {
+    const pending = this.#pending
+    for (const id of userIds) pending.add(id)
+    this.#batch = Math.ceil(pending.size / 30)
+    if (!pending.size || this.#timer) return
+
+    const users = pending.values()
+    const timer = this.clock.setInterval(() => {
+      for (let i = 0; i < this.#batch; i++) {
+        const { value: id, done } = users.next()
+        if (done) break
+        pending.delete(id)
+        this.send(id)
+      }
+      if (!pending.size) {
+        this.clock.clearInterval(timer)
+        this.#timer = undefined
+      }
+    }, 100)
+    this.#timer = timer
+  }
+
+  cancel(): void {
+    if (this.#timer) this.clock.clearInterval(this.#timer)
+    this.#pending.clear()
+  }
+}
+
+/**
  * The template's side of the realtime socket, a thin adapter over `@spy4x/realtime`.
  *
  * The socket authenticates once, at the upgrade (`routes/ws.ts`), and this class remembers which
@@ -280,6 +329,8 @@ const TAG_ERROR_CODES: Record<
  *   is authorized again anyway.
  * - **A user's own change reaches their other tabs.** {@link notifyUserChange} sends a hint for the
  *   profile or push devices to every socket of that user.
+ * - **A gap in Postgres notifications is made up.** {@link refreshInboxes} and {@link refreshGroups}
+ *   tell every connected user's pages to read again, spread over a few seconds.
  */
 export class Realtime {
   readonly registry: ConnectionRegistry
@@ -287,13 +338,22 @@ export class Realtime {
   readonly #clock: Clock
   readonly #live = new Map<string, LiveSocket>()
   readonly #notifier: AggregateNotifier
-  readonly #pendingInboxes = new Set<string>()
-  #inboxTimer?: TimerHandle
-  #inboxBatch = 0
+  readonly #inboxes: RecoveryQueue
+  readonly #groups: RecoveryQueue
 
   constructor(options: RealtimeOptions) {
     this.#options = options
     this.#clock = options.clock ?? createSystemClock()
+    this.#inboxes = new RecoveryQueue(this.#clock, (id) => this.notifyUserChange(Number(id)))
+    this.#groups = new RecoveryQueue(this.#clock, (id) =>
+      this.registry.sendToUser(
+        id,
+        createHint({
+          groupId: GROUPS_RECOVERY_ID,
+          aggregate: GROUP_AGGREGATE,
+          sequence: this.#clock.now(),
+        }),
+      ))
     this.registry = new ConnectionRegistry({
       clock: this.#clock,
       onRequestError: (error, context) =>
@@ -329,15 +389,22 @@ export class Realtime {
   /**
    * Adopts a socket that passed the upgrade checks. Returns `false` when the user already holds
    * the most sockets the registry allows; the socket is then closed. `client` is the address the
-   * upgrade came from; a guest's calls spend that address's operation budget.
+   * upgrade came from; a guest's calls spend that address's operation budget. `connection` is what
+   * the commands sent on this socket record of their sender.
    */
-  attach(socket: ManagedSocket, auth: AppAuthState, client?: string): boolean {
+  attach(
+    socket: ManagedSocket,
+    auth: AppAuthState,
+    client?: string,
+    connection?: Connection,
+  ): boolean {
     const handle = this.registry.attach(String(auth.user.id), socket)
     if (!handle) return false
     this.#live.set(handle.id, {
       sessionId: auth.session.id,
       userId: auth.user.id,
       client,
+      connection,
       socket,
       viewAs: auth.viewAs,
     })
@@ -447,25 +514,16 @@ export class Realtime {
    * those still waiting. The registry delivers only to sockets still open at send time.
    */
   refreshInboxes(): void {
-    const pending = this.#pendingInboxes
-    for (const id of this.registry.userIds()) pending.add(id)
-    this.#inboxBatch = Math.ceil(pending.size / 30)
-    if (!pending.size || this.#inboxTimer) return
+    this.#inboxes.add(this.registry.userIds())
+  }
 
-    const users = pending.values()
-    const timer = this.#clock.setInterval(() => {
-      for (let i = 0; i < this.#inboxBatch; i++) {
-        const { value: id, done } = users.next()
-        if (done) break
-        pending.delete(id)
-        this.notifyUserChange(Number(id))
-      }
-      if (!pending.size) {
-        this.#clock.clearInterval(timer)
-        this.#inboxTimer = undefined
-      }
-    }, 100)
-    this.#inboxTimer = timer
+  /**
+   * The same for the group listeners: each connected user's pages are told to read their groups
+   * again. Membership is never consulted, because a person removed during the gap must hear it too,
+   * and the hint names no group.
+   */
+  refreshGroups(): void {
+    this.#groups.add(this.registry.userIds())
   }
 
   /**
@@ -485,8 +543,8 @@ export class Realtime {
 
   /** Closes every socket and stops the registry's timers. */
   shutdown(): void {
-    if (this.#inboxTimer) this.#clock.clearInterval(this.#inboxTimer)
-    this.#pendingInboxes.clear()
+    this.#inboxes.cancel()
+    this.#groups.cancel()
     this.registry.shutdown()
   }
 
@@ -504,8 +562,10 @@ export class Realtime {
       return null
     }
     const actor = actorFromAuth({ ...auth, viewAs: live.viewAs })
+    if (live.connection) rememberConnection(actor, live.connection)
     if (live.client === undefined) return actor
-    const caller = { guest: Boolean(auth.user.guestSince), client: live.client }
+    const guest = Boolean(auth.user.guestSince)
+    const caller = { guest, client: live.client, socket: live.socket }
     return this.#options.identify?.(actor, caller) ?? actor
   }
 }

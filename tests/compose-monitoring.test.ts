@@ -116,6 +116,19 @@ Deno.test("vmagent pushes to VM_REMOTE_WRITE_URL, or to the bundled VictoriaMetr
   expect(vmagent.environment).toContain("VM_REMOTE_WRITE_PASSWORD=${VM_REMOTE_WRITE_PASSWORD:-}")
 })
 
+Deno.test("Vector probes this project's API on its configured port and exports the heartbeat", async () => {
+  const { vector } = await services()
+  expect(vector.environment).toContain("API_PORT=${API_PORT:-8000}")
+  const config = parse(await Deno.readTextFile(VECTOR_CONFIG)) as {
+    sources: { api_health: { endpoint: string } }
+    sinks: { metrics: { inputs: string[] } }
+  }
+  expect(config.sources.api_health.endpoint).toBe(
+    "http://${PROJECT}-api:${API_PORT:-8000}/api/health",
+  )
+  expect(config.sinks.metrics.inputs).toContain("api_health_metrics")
+})
+
 Deno.test("Vector ships to VLOGS_URL, or to the bundled VictoriaLogs", async () => {
   const { vector } = await services()
   expect(vector.environment).toContain("VLOGS_URL=${VLOGS_URL:-http://victorialogs:9428}")
@@ -243,6 +256,18 @@ async function runVectorEntrypoint(
   const decoder = new TextDecoder()
   return { success, stdout: decoder.decode(stdout).trimEnd(), stderr: decoder.decode(stderr) }
 }
+
+Deno.test("Vector drops new log copies when the VictoriaLogs buffer fills (#2907)", async () => {
+  expect(parse(await Deno.readTextFile(VECTOR_LOGS_CONFIG))).toMatchObject({
+    transforms: { logs: { inputs: [`containers`] } },
+    sinks: {
+      victorialogs: {
+        inputs: [`logs`],
+        buffer: { type: `memory`, max_events: 500, when_full: `drop_newest` },
+      },
+    },
+  })
+})
 
 Deno.test("Vector loads the log shipping file unless VLOGS_SHIP is false", async () => {
   const main = [`--config`, `/etc/vector/vector.yaml`]

@@ -19,6 +19,8 @@ export interface GroupPurchase {
   /** A version 7 UUID, so a purchase recorded later has a greater id. */
   id: string
   productId: string
+  /** Plan the full catalog assigns to this product, even after its sale ends. */
+  grantsPlan?: string
   quantity: number
   /** What was paid in total, in the currency's smallest unit. */
   amount: number
@@ -44,6 +46,7 @@ const productSchema = type({
 const purchaseSchema = type({
   id: "string",
   productId: "string",
+  "grantsPlan?": "string",
   quantity: "number.integer >= 1",
   amount: "number.integer >= 0",
   currency,
@@ -76,7 +79,10 @@ export function readPurchases(value: unknown): GroupPurchase[] {
     if (purchase instanceof type.errors) return []
     const { id, productId, quantity, amount, currency, purchasedAt } = purchase
     const refundedAt = purchase.refundedAt ?? null
-    return [{ id, productId, quantity, amount, currency, purchasedAt, refundedAt }]
+    const receipt = { id, productId, quantity, amount, currency, purchasedAt, refundedAt }
+    return [
+      purchase.grantsPlan === undefined ? receipt : { ...receipt, grantsPlan: purchase.grantsPlan },
+    ]
   })
 }
 
@@ -87,8 +93,15 @@ function entries(value: unknown): unknown[] {
 
 /**
  * Whether any purchase follows the marker in the address, or any exists if there is no marker.
- * The marker is untrusted text and cannot identify which checkout a purchase came from.
+ * A plan needs an unrefunded grant. The marker alone cannot identify a checkout.
  */
-export function purchaseLanded(purchases: readonly GroupPurchase[], after: string | null): boolean {
-  return purchases.some((purchase) => after === null || purchase.id > after)
+export function purchaseLanded(
+  purchases: readonly GroupPurchase[],
+  after: string | null,
+  plan: string | null = null,
+): boolean {
+  return purchases.some(({ id, grantsPlan, refundedAt }) =>
+    (after === null || id > after) &&
+    (plan === null || (grantsPlan === plan && refundedAt === null))
+  )
 }

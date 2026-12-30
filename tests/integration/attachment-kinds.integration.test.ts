@@ -513,6 +513,35 @@ Deno.test("attachments on two record kinds against Postgres", async (t) => {
       expect(await sql`SELECT 1 FROM note_attachments WHERE id = ${onNote.id}`).toEqual([])
     })
 
+    for (const role of [`editor`, `operator`]) {
+      await t.step(`an ${role} cannot remove a file through the wrong group`, async () => {
+        const { remove, editor, admin, groupId, deleted } = await setUp(sql)
+        const other = await setUp(sql)
+        const file = await other.attach(other.editor)
+        const objectKey = `attachments/${file.id}`
+
+        if (role === `editor`) {
+          await expect(remove(editor, file.id)).rejects.toMatchObject({
+            code: `ATTACHMENT_NOT_FOUND`,
+          })
+          expect(deleted).toEqual([])
+        } else {
+          await sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${admin}`
+          const operator = { id: admin, role: UserRole.OPERATOR }
+          const rows = adminGroupRows(sql, KINDS)
+          expect(await rows.removeFile(operator, groupId, file.id)).toBe(
+            AdminGroupActOutcome.NotFound,
+          )
+        }
+
+        const remaining = await sql`
+          SELECT task_id, object_key FROM task_attachments WHERE id = ${file.id}
+        `
+        expect(remaining).toEqual([{ taskId: other.task, objectKey }])
+        expect(await queued(sql)).not.toContain(objectKey)
+      })
+    }
+
     await t.step("the operator sees, opens and removes the files of both kinds", async () => {
       const { attach, editor, admin, groupId, task } = await setUp(sql)
       const onTask = await attach(editor)

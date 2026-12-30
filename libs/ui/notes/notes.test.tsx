@@ -488,6 +488,15 @@ describe("NotesScreen in the browser", () => {
   const row = (note: { id: string }) => `[data-e2e=note-${note.id}]`
   const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)))
 
+  it("sets automatic direction on linked and selectable note titles", async () => {
+    await mount(<NotesScreen {...listDefaults} />)
+    const title = `${row(trip)} [data-e2e=note-item-title]`
+    expect(find(title).getAttribute("dir")).toBe("auto")
+    await click("[data-e2e=notes-menu]")
+    await click("[data-e2e=notes-select]")
+    expect(find(title).getAttribute("dir")).toBe("auto")
+  })
+
   it("says the notes are loading, with a skeleton, only after 300 ms", async () => {
     await mount(<NotesScreen {...listDefaults} notes={[]} loading />)
     expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("")
@@ -1013,6 +1022,11 @@ describe("NotesScreen deleted notes", () => {
     expect(html).not.toContain(`data-e2e="note-menu"`)
   })
 
+  it("sets automatic direction on deleted note titles", async () => {
+    await mount(<NotesScreen {...deletedDefaults} />)
+    expect(find(`${row(plan)} [data-e2e=note-item-title]`).getAttribute("dir")).toBe("auto")
+  })
+
   it("restores a note from its row", async () => {
     const restore = spy<[{ id: string }]>()
     await mount(<NotesScreen {...deletedDefaults} onRestore={restore.fn} />)
@@ -1374,6 +1388,12 @@ describe("NoteEditorScreen", () => {
     expect(html).toMatch(/aria-describedby="note-title-error"/)
     expect(html).toContain("Enter a title")
     expect(html).toContain("The note was changed by someone else")
+    // In the header's second line, right under the title and above the group name.
+    expect(html).toMatch(
+      /data-e2e="notes-group"[^>]*><span id="note-title-error"[^>]*>Enter a title<\/span><span[^>]*>Team<\/span><\/p>/,
+    )
+    // The heading is named by the title alone.
+    expect(html.match(/<h1\b[\s\S]*?<\/h1>/)![0]).not.toContain("Enter a title")
     // The unsaved-text guard lets this link through: it acts on the page and leaves nothing.
     expect(html).toMatch(/<a\b[^>]*data-unsaved-ok="true"[^>]*>Load the latest version/)
   })
@@ -1396,6 +1416,23 @@ describe("NoteEditorScreen", () => {
 })
 
 describe("NoteEditorScreen in the browser", () => {
+  for (const field of ["title", "body"]) {
+    it(`sets automatic direction on the editable ${field}`, async () => {
+      await mount(<NoteEditorScreen {...editorDefaults} />)
+      expect(find(`#note-${field}`).getAttribute("dir")).toBe("auto")
+    })
+
+    it(`sets automatic direction on the ${field} after losing access`, async () => {
+      await mount(<NoteEditorScreen {...editing} group={null} lostAccess />)
+      expect(find(`#note-${field}`).getAttribute("dir")).toBe("auto")
+    })
+  }
+
+  it("sets automatic direction on the read-only note body", async () => {
+    await mount(<NoteEditorScreen {...editing} group={viewerOfTeam} />)
+    expect(find("[data-e2e=note-read-body]").getAttribute("dir")).toBe("auto")
+  })
+
   it("draws the form's footer in Tab order: Cancel then Save, stacked on a phone, a right-aligned row from sm up", async () => {
     await mount(<NoteEditorScreen {...editorDefaults} />)
 
@@ -1607,5 +1644,48 @@ describe("NoteEditorScreen in the browser", () => {
     await click("[data-e2e=note-menu]")
 
     expect(find<HTMLButtonElement>("[data-e2e=note-delete]").disabled).toBe(true)
+  })
+
+  it("links the blank-title error to the title, and drops it once a title is typed", async () => {
+    const errors = { title: "NoteMessages.titleRequired", form: null }
+    await mount(
+      <NoteEditorScreen {...editing} value={{ ...groceries, title: "  " }} errors={errors} />,
+    )
+    const title = find<HTMLTextAreaElement>("[data-e2e=note-title]")
+    const described = () =>
+      (title.getAttribute("aria-describedby") ?? "").split(" ")
+        .map((id) => document.getElementById(id)?.textContent ?? "").join("")
+    expect(title.hasAttribute("required")).toBe(false)
+    expect(title.getAttribute("aria-required")).toBe("true")
+    expect(title.getAttribute("aria-invalid")).toBe("true")
+    expect(described()).toBe("Enter a title.")
+    expect(focused()).toBe("note-title")
+
+    await rerender(<NoteEditorScreen {...editing} errors={errors} />)
+
+    expect(document.body.textContent).not.toContain("Enter a title.")
+    expect(title.getAttribute("aria-invalid")).toBeNull()
+    expect(title.getAttribute("aria-describedby")).toBeNull()
+  })
+
+  it("keeps a server's words about the title while the person types", async () => {
+    const errors = { title: "The server said no.", form: null }
+    await mount(<NoteEditorScreen {...editing} errors={errors} />)
+
+    expect(find("[data-e2e=note-title]").getAttribute("aria-invalid")).toBe("true")
+    expect(find("[data-e2e=note-title-error]").textContent).toBe("The server said no.")
+  })
+
+  it("moves focus to the title again on a second blank submit", async () => {
+    const save = spy<[]>()
+    const errors = { title: "NoteMessages.titleRequired", form: null }
+    await mount(<NoteEditorScreen {...editorDefaults} errors={errors} onSave={save.fn} />)
+    find("[data-e2e=note-save]").focus()
+    expect(focused()).toBe("note-save")
+
+    await submit("[data-e2e=note-title]")
+
+    expect(save.calls).toHaveLength(1)
+    expect(focused()).toBe("note-title")
   })
 })

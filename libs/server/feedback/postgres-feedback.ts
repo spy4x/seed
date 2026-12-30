@@ -11,8 +11,8 @@ import {
   FEEDBACK_ENTITY,
   FeedbackError,
   type FeedbackFields,
+  type FeedbackFilter,
   type FeedbackReplyRequest,
-  type FeedbackStatus,
 } from "@domain/feedback"
 import { PictureState } from "@domain/identity"
 
@@ -26,6 +26,7 @@ export interface FeedbackActor {
 /** One row of the admin list as Postgres answers it (camelCase through the client's transform). */
 interface ListRow extends FeedbackFields {
   id: string
+  testimonialApproved: boolean
   createdAt: Date
   doneAt: Date | null
   userId: number
@@ -73,6 +74,7 @@ function toItem(row: ListRow, replies: readonly ReplyRow[]): AdminFeedbackItem {
     message: row.message,
     rating: row.rating,
     mayQuote: row.mayQuote,
+    testimonialApproved: row.testimonialApproved,
     quoteName: row.quoteName,
     quotePictureId: row.quotePictureId,
     page: row.page,
@@ -85,7 +87,7 @@ function toItem(row: ListRow, replies: readonly ReplyRow[]): AdminFeedbackItem {
 }
 
 /**
- * Feedback's reads and writes. {@link add} is the sender's; the rest are the admin app's, which
+ * {@link add} is the sender's and {@link publicTestimonials} the website's. The admin app's methods
  * check no role: only the operator area calls them, behind its gate. A mark writes the change and
  * the operator's audit row in one transaction, and a mark that changes nothing writes neither.
  * A reply writes its row, the audit row and the mail's job the same way.
@@ -113,17 +115,33 @@ export class PostgresFeedback {
   }
 
   /**
+   * The newest approved quotes, with only the attribution their senders agreed to. A sender whose
+   * account waits to be deleted has none until they restore it.
+   */
+  async publicTestimonials() {
+    return await this.sql<Pick<FeedbackFields, `message` | `quoteName` | `quotePictureId`>[]>`
+      SELECT f.message, f.quote_name,
+        CASE WHEN u.picture_id = f.quote_picture_id AND u.picture_state = ${PictureState.Ready}
+          THEN f.quote_picture_id END AS quote_picture_id
+      FROM feedback f JOIN users u ON u.id = f.user_id
+      WHERE f.may_quote AND f.testimonial_approved AND NOT f.seeded AND u.deleted_at IS NULL
+      ORDER BY f.created_at DESC, f.id DESC
+      LIMIT 3
+    `
+  }
+
+  /**
    * One page of `status`, newest first, with its sender, its replies and how many there are in all.
    * With `seededOnly`, the public demo's administrator sees only messages the seed wrote
    * (docs/demo.md).
    */
   async list(
-    status: FeedbackStatus,
+    status: FeedbackFilter,
     page: number,
     seededOnly = false,
   ): Promise<AdminFeedbackListResponse> {
     const rows = await this.sql<ListRow[]>`
-      SELECT f.id, f.message, f.rating, f.may_quote, f.quote_name,
+      SELECT f.id, f.message, f.rating, f.may_quote, f.quote_name, f.testimonial_approved,
         CASE WHEN u.picture_id = f.quote_picture_id AND u.picture_state = ${PictureState.Ready}
           THEN f.quote_picture_id END AS quote_picture_id,
         f.page, f.created_at, f.done_at, f.user_id,
@@ -156,7 +174,7 @@ export class PostgresFeedback {
   }
 
   /** Count only the items this administrator can see. */
-  private async count(status: FeedbackStatus, seededOnly: boolean): Promise<number> {
+  private async count(status: FeedbackFilter, seededOnly: boolean): Promise<number> {
     const [{ total }] = await this.sql<{ total: number }[]>`
       SELECT COUNT(*)::int AS total ${this.shown(status, seededOnly)}
     `
@@ -164,12 +182,15 @@ export class PostgresFeedback {
   }
 
   /** The items of `status` with their sender and address: the list's and the count's `FROM`. */
-  private shown(status: FeedbackStatus, seededOnly: boolean) {
+  private shown(status: FeedbackFilter, seededOnly: boolean) {
+    const filter = status === `approved`
+      ? this.sql`f.testimonial_approved`
+      : this.sql`(f.done_at IS NULL) = ${status === `new`}`
     return this.sql`
       FROM feedback f
       JOIN users u ON u.id = f.user_id
       ${this.joinAddress(this.sql`f.user_id`)}
-      WHERE (f.done_at IS NULL) = ${status === `new`}
+      WHERE ${filter}
         AND (${!seededOnly} OR f.seeded)
     `
   }
@@ -252,7 +273,9 @@ export class PostgresFeedback {
       }
       if (item.testimonialApproved === approved) return { changed: false }
       await tx`UPDATE feedback SET testimonial_approved = ${approved} WHERE id = ${id}`
-      const kind = approved ? `feedback.testimonial_approved` : `feedback.testimonial_withdrawn`
+      const kind = approved
+        ? FEEDBACK_AUDIT_KINDS.testimonialApproved
+        : FEEDBACK_AUDIT_KINDS.testimonialWithdrawn
       await tx`
         INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, entity_id)
         VALUES (${kind}, ${actor.userId}, ${actor.requestId}, ${FEEDBACK_ENTITY}, ${id})

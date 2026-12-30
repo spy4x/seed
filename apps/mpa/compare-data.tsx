@@ -12,7 +12,7 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { Language } from "@domain/identity"
 import type { Alternative } from "./components/compare-alternatives.tsx"
 import { DEFAULT_LANGUAGE, languageList, localePath } from "./languages.ts"
-import { REPOSITORY_URL, SITE_AUTHOR, SITE_NAME, TRY_ENTRY, TRY_REL } from "./site.tsx"
+import { REPOSITORY_URL, SITE_AUTHOR, SITE_NAME, type SpaLinks } from "./site.tsx"
 import { type Site, useSite } from "./use-site.tsx"
 
 /**
@@ -530,10 +530,10 @@ export function link(href: string): (text: string) => JSX.Element {
  * where to report a wrong row, and the demo and GitHub buttons.
  */
 export function CompareHero(
-  { title, lead, demoHref, checkedOn = CHECKED_ON }: {
+  { title, lead, spa, checkedOn = CHECKED_ON }: {
     title: string
     lead: string
-    demoHref: string
+    spa: SpaLinks
     checkedOn?: string
   },
 ): JSX.Element {
@@ -551,14 +551,12 @@ export function CompareHero(
     >
       <div class="mt-2 flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
         <Button
-          href={demoHref}
-          rel={TRY_REL}
+          {...spa.primary}
           size="lg"
-          data-e2e="compare-try-demo"
-          data-umami-event="try-demo"
+          data-e2e={spa.try ? "compare-try-demo" : undefined}
           data-umami-event-from="hero"
         >
-          {t.t(TRY_ENTRY.label)}
+          {t.t(spa.label)}
         </Button>
         <Button
           href={REPOSITORY_URL}

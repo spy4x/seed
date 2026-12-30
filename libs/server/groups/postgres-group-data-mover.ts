@@ -67,18 +67,10 @@ export class PostgresGroupDataMover implements GroupDataMover {
         moved += counts[movable.kind]
       }
       if (moved === 0) throw new GroupError("NOTHING_TO_MOVE", "The group has no data to move")
-      const target = (
-        await transaction<{ name: string }[]>`SELECT name FROM groups WHERE id = ${input.toGroupId}`
-      )[0]
-      // The log of the group the data left names where it went; the other says only how much.
       for (
-        const [groupId, kind, details] of [
-          [input.fromGroupId, GROUP_DATA_EVENTS.movedOut, {
-            ...counts,
-            count: moved,
-            groupName: target.name,
-          }],
-          [input.toGroupId, GROUP_DATA_EVENTS.movedIn, { ...counts, count: moved }],
+        const [groupId, kind] of [
+          [input.fromGroupId, GROUP_DATA_EVENTS.movedOut],
+          [input.toGroupId, GROUP_DATA_EVENTS.movedIn],
         ] as const
       ) {
         await writeAuditEvent(transaction, {
@@ -86,7 +78,7 @@ export class PostgresGroupDataMover implements GroupDataMover {
           actorId,
           groupId,
           requestId: input.requestId,
-          details,
+          details: { ...counts, count: moved },
         })
       }
       return { moved, counts }

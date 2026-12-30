@@ -66,7 +66,9 @@ const REASONS: Record<ErrorReason, true> = {
   FILE_TYPE: true,
   FILES_OFF: true,
   FREE_GROUP_LIMIT_REACHED: true,
+  FREE_IMPORT_LIMIT_REACHED: true,
   GIFTED_PLAN: true,
+  FOUNDING_SOLD_OUT: true,
   PLAN_OWNED: true,
   PRODUCT_NOT_ON_SALE: true,
   SINGLE_PURCHASE: true,
@@ -165,6 +167,7 @@ const REASONS: Record<ErrorReason, true> = {
   TOO_MANY_CREDENTIALS: true,
   TOO_MANY_LINKS: true,
   TOO_MANY_TOKENS: true,
+  SUBSCRIBE_TICKET_REFUSED: true,
   TOO_SOON: true,
   TRACKING_OFF: true,
   UNKNOWN_PLAN: true,
@@ -201,6 +204,11 @@ describe(`errors`, () => {
     ] as const
   ) {
     const t = createTranslator({ language, catalogs: [{ source: errors, translation }] })
+    it(`${language} explains the 30-day post limit without token jargon`, () => {
+      const text = errorText(t, { reason: `AI_BUDGET_SPENT`, message: `` })
+      expect(text).toContain(`30`)
+      expect(text).not.toMatch(/token|رموز|jeton|トークン|токен|令牌/i)
+    })
     for (const reason of [`TOKEN_INVALID`, `TOO_MANY_TOKENS`]) {
       it(`${language} names both tokens and apps for ${reason} (#2618)`, () => {
         const text = errorText(t, { reason, message: `` })

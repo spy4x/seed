@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
-import { App, asset } from "@spy4x/preact-server"
+import { App, asset, registerIslands } from "@spy4x/preact-server"
 import { h } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { formatMoney } from "@spy4x/platform/universal/money"
@@ -36,6 +36,7 @@ import { handler as videoSitemap } from "./routes/video-sitemap.xml.ts"
 import { handler as llms } from "./routes/llms.txt.ts"
 import { handler as llmsFull } from "./routes/llms-full.txt.ts"
 import { handler as unsubscribe } from "./routes/[[lang]]/unsubscribe.ts"
+import { handler as searchPage } from "./routes/[[lang]]/search.tsx"
 import { languageMiddleware, pageMiddleware } from "./middleware.ts"
 // Seed's own site: see docs/start-a-product.md
 import { BOOK_CALL_URL, HIRE_PAGE_URL, HIRE_PRICES, hirePrice } from "./hire.ts"
@@ -56,11 +57,16 @@ import {
   readDoc,
 } from "./docs-site.ts"
 import { AUTHOR_URL, SITE_NAME } from "./brand.ts"
+import { COMPARE_PAGES, comparePath } from "./compare-data.tsx"
 import { ADMIN_VIDEO } from "./admin-video.ts"
 import { localePath, pathLanguage, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
-import type { MpaConfig } from "./config.ts"
+import { type MpaConfig, readMpaConfig } from "./config.ts"
 import siteDe from "@i18n/site/de.ts"
 import type { State } from "./utils.ts"
+import SiteSearchIsland from "./islands/site-search.tsx"
+
+// Registered as the build does, so a page carries the search palette's props, its links included.
+registerIslands({ "./islands/site-search.tsx": { default: SiteSearchIsland } })
 
 /** Every address of `pages` the sitemap lists, in its order: each language of a translated page. */
 const everyLanguage = (pages: readonly SitePage[]) =>
@@ -117,6 +123,7 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .get("/changelog.xml", changelogFeed.GET!)
     .route("{/:lang}?/terms", { component: view(Terms) })
     .get("{/:lang}?/subscribe", subscribe.GET!)
+    .get("{/:lang}?/search", searchPage.GET!)
     .get("/robots.txt", robots.GET!)
     .get("/theme.js", theme.GET!)
     .get("/sitemap.xml", sitemap.GET!)
@@ -309,6 +316,16 @@ describe("the public website", () => {
     const english = await handler(new Request(`${site}/en`), info)
     expect(english.status).toBe(301)
     expect(english.headers.get("location")).toBe("/")
+  })
+
+  it("names the demo button in the French FAQ as the French header shows it", async () => {
+    const { html } = await page("/fr")
+
+    const button = html.match(/<a[^>]*data-e2e="site-try-demo"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? ""
+    const labels = [...button.matchAll(/<span\b[^>]*>([^<]*)<\/span>/g)].map((match) => match[1])
+    const quoted = html.match(/«\s([^»<]+?)\s» ouvre/)?.[1]
+
+    expect(labels).toEqual([quoted, quoted])
   })
 
   it("answers the home page with its heading, the demo and GitHub links and its head tags", async () => {
@@ -2341,13 +2358,13 @@ describe("the public website", () => {
 
     // Every language of a page carries the English page's date: the translation says the same.
     expect(lastmods["/de/pricing"]).toBe("2026-12-26T00:00:00.000Z")
-    expect(lastmods["/ar"]).toBe("2026-12-03T00:00:00.000Z")
+    expect(lastmods["/ar"]).toBe("2026-12-30T00:00:00.000Z")
     expect(Object.values(lastmods)).not.toContain(undefined)
     const english = Object.fromEntries(
       Object.entries(lastmods).filter(([path]) => pathLanguage(path).language === "en"),
     )
     expect(english).toEqual({
-      "/": "2026-12-03T00:00:00.000Z",
+      "/": "2026-12-30T00:00:00.000Z",
       "/features": "2026-12-26T00:00:00.000Z",
       "/features/sign-in": "2026-12-25T00:00:00.000Z",
       "/features/groups": "2026-11-01T00:00:00.000Z",
@@ -2378,7 +2395,7 @@ describe("the public website", () => {
       "/built-with": "2026-12-07T00:00:00.000Z",
       "/saas-launch-checklist": "2026-12-08T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
-      "/privacy": "2026-12-27T00:00:00.000Z",
+      "/privacy": "2026-12-30T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
     })
   })
@@ -2406,6 +2423,20 @@ describe("the public website", () => {
     expect(statusOf((await page("/features")).html)).toContain(
       `Guest accounts: try the app with one click`,
     )
+  })
+
+  it("warns about public admin access and daily deletion before every privacy page’s demo list", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const path = localePath(language, "/privacy")
+      const { html } = await page(path)
+      const warning = html.split('id="stores"')[1]?.split("<ul>")[0]
+      expect(warning, path).toContain(
+        "Anyone can open the demo’s admin panel and see your IP address",
+      )
+      expect(warning, path).toContain("and any email address you add to your account")
+      expect(warning, path).toContain("Use made-up details")
+      expect(warning, path).toContain("We delete demo accounts and their data every day")
+    }
   })
 
   it("explains who can restore a group in the bin after account deletion on every privacy page", async () => {
@@ -2664,7 +2695,88 @@ describe("the public website", () => {
 
 describe("a demo on its own host (DEMO_ORIGIN)", () => {
   const demo = "https://demo.example.com"
-  const withDemo = siteWith(() => true, { ...config, demoOrigin: demo })
+  const withDemo = siteWith(() => true, { ...config, demoOrigin: demo, guestMode: false })
+
+  for (
+    const [guest, origin, target] of [
+      [undefined, undefined, spa],
+      ["", "", spa],
+      ["true", undefined, spa],
+      ["false", undefined, undefined],
+      ["false", "", undefined],
+      ["false", demo, demo],
+      ["true", demo, demo],
+    ]
+  ) {
+    it(`routes try links with GUEST_MODE=${guest} and DEMO_ORIGIN=${origin}`, async () => {
+      const env = new Map(Object.entries({
+        ENV: "prod",
+        DOMAIN: "app.example.com",
+        MPA_DOMAIN: "www.example.com",
+        API_URL: config.apiUrl,
+        GUEST_MODE: guest,
+        DEMO_ORIGIN: origin,
+      }))
+      const app = siteWith(() => true, readMpaConfig(env))
+      const links = await tryLinks(app)
+      if (target) {
+        expect(links).toContain(`${target}/try`)
+        expect(links).toContain(`${target}/try?next=%2Fprofile%2Fsecurity`)
+      } else {
+        expect(links).toEqual([])
+      }
+    })
+  }
+
+  const closed = siteWith(() => true, { ...config, guestMode: false })
+
+  it("offers signup without trial links or promises when guests are off", async () => {
+    for (
+      const path of [
+        "/",
+        "/features",
+        "/features/sign-in",
+        "/features/billing",
+        "/compare",
+        comparePath(COMPARE_PAGES[0].slug),
+        "/for-founders",
+        "/pricing",
+        "/ar",
+      ]
+    ) {
+      const { html, status } = await page(path, closed)
+      expect(status, path).toBe(200)
+      expect(
+        html.match(
+          /href="[^"]*\/try\b|try-demo|Try the live demo|without signing up|faq-try|Try in the demo|#demo-plans/g,
+        ),
+        path,
+      ).toBeNull()
+      expect(html.split(`href="${spa}/sign-up${path === "/ar" ? "?lang=ar" : ""}"`).length, path)
+        .toBeGreaterThanOrEqual(3)
+      expect(html.includes(`href="${spa}/sign-in"`), path).toBe(true)
+    }
+  })
+
+  it("omits the secondary trial action when subscriptions and guests are off", async () => {
+    const app = siteWith(() => false, { ...config, guestMode: false })
+    const { html } = await page("/subscribe", app)
+    expect(html.includes("newsletter-off-releases")).toBe(true)
+    expect(html.includes("Try the live demo")).toBe(false)
+  })
+
+  it("redirects a plan POST to signup without guests or a demo", async () => {
+    const response = await closed(
+      new Request(`${site}/pricing`, {
+        method: "POST",
+        headers: { origin: site, "sec-fetch-site": "same-origin" },
+        body: new URLSearchParams({ planId: PLANS[0].id }),
+      }),
+      info,
+    )
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe(`${spa}/sign-up`)
+  })
 
   /** Every link to a `/try`, on any host, of the home page and a feature page that names a screen. */
   async function tryLinks(app: typeof handler): Promise<string[]> {
@@ -2723,5 +2835,117 @@ describe("a demo on its own host (DEMO_ORIGIN)", () => {
     expect(html.match(/<script[^>]*src="\/analytics\.js"[^>]*>/)?.[0]).toContain(
       `data-demo-origin="${demo}"`,
     )
+  })
+})
+
+describe("sign-up by invitation (SIGN_UP=invite)", () => {
+  const demo = "https://demo.example.com"
+  const invited = (demoOrigin = "") => {
+    const env = new Map(Object.entries({
+      ENV: "prod",
+      DOMAIN: "app.example.com",
+      MPA_DOMAIN: "www.example.com",
+      API_URL: config.apiUrl,
+      SIGN_UP: "invite",
+      DEMO_ORIGIN: demoOrigin,
+    }))
+    return readMpaConfig(env)
+  }
+  const paths = [
+    ...SITE_PAGES.map((entry) => entry.path),
+    "/ar",
+    "/subscribe",
+    "/search?q=zzqqxx",
+    "/no-such-page",
+  ]
+
+  /** The paths every link of `html` goes to, on any host. */
+  const linkedPaths = (html: string) =>
+    [...html.matchAll(/<a\b[^>]*>/g)].flatMap(([tag]) => {
+      const href = hrefOf(tag)?.replaceAll("&amp;", "&")
+      return href ? [new URL(href, site).pathname] : []
+    })
+
+  /** The link of `html` that clicks from `from` are counted on. */
+  const linkFrom = (html: string, from: string) =>
+    hrefOf(
+      html.match(new RegExp(`<a\\b[^>]*data-umami-event-from="${from}"[^>]*>`))?.[0],
+    )
+
+  for (const newsletter of [true, false]) {
+    it(`links no public page to /sign-up or /try, newsletter ${newsletter ? "on" : "off"}`, async () => {
+      const app = siteWith(() => newsletter, invited())
+      for (const path of paths) {
+        const { html, status } = await page(path, app)
+        // The subscribe page answers 503 while the newsletter is off.
+        const off = !newsletter && path === "/subscribe" ? 503 : 200
+        expect(status, path).toBe(path === "/no-such-page" ? 404 : off)
+        const linked = linkedPaths(html)
+        expect(linked.filter((to) => to === "/sign-up" || to === "/try"), path).toEqual([])
+        // The search island's props carry links too, outside any <a>.
+        expect(html.includes(`${spa}/sign-up`), path).toBe(false)
+      }
+    })
+  }
+
+  const invitation = "You need an invitation to create an account."
+
+  it("explains invitations before the home hero's sign-in button", async () => {
+    const { html } = await page("/", siteWith(() => true, invited()))
+    expect(linkFrom(html, "header")).toBe(`${spa}/sign-in`)
+    expect(linkFrom(html, "hero")).toBe(`${spa}/sign-in`)
+    expect(html.slice(html.indexOf('id="hero"'), html.indexOf('data-umami-event-from="hero"')))
+      .toContain(invitation)
+  })
+
+  it("replaces the default and comparison demo promises with the invitation requirement", async () => {
+    const app = siteWith(() => true, invited())
+    for (const path of ["/", "/compare"]) {
+      const { html } = await page(path, app)
+      const band = html.slice(html.indexOf('id="cta-title"'), html.lastIndexOf("</section>"))
+      expect(band, path).toContain("Already have an account?")
+      expect(band, path).toContain(invitation)
+    }
+  })
+
+  it("keeps sign-in in the founders header and out of the booking offer", async () => {
+    const { html } = await page("/for-founders", siteWith(() => true, invited()))
+    expect(linkFrom(html, "header")).toBe(`${spa}/sign-in`)
+    expect(linkFrom(html, "hero")).toBeUndefined()
+  })
+
+  it("keeps public sign-up available without an invitation notice", async () => {
+    const app = siteWith(() => true, { ...config, guestMode: false, demoOrigin: undefined })
+    for (const path of ["/", "/for-founders"]) {
+      const { html } = await page(path, app)
+      expect(linkFrom(html, "hero"), path).toBe(`${spa}/sign-up`)
+      expect(html, path).not.toContain(invitation)
+    }
+  })
+
+  it("keeps the demo on its own host and still links no page to /sign-up", async () => {
+    const app = siteWith(() => true, invited(demo))
+    for (const path of paths) {
+      const { html } = await page(path, app)
+      expect(html.includes(`${spa}/sign-up`), path).toBe(false)
+    }
+    const { html } = await page("/", app)
+    expect(linkFrom(html, "header")).toBe(`${demo}/try`)
+    expect(linkFrom(html, "hero")).toBe(`${demo}/try`)
+    expect(html).not.toContain(invitation)
+    expect(linkFrom((await page("/for-founders", app)).html, "hero")).toBe(`${demo}/try`)
+  })
+
+  it("redirects a plan POST to sign-in", async () => {
+    const response = await siteWith(() => true, invited())(
+      new Request(`${site}/pricing`, {
+        method: "POST",
+        headers: { origin: site, "sec-fetch-site": "same-origin" },
+        body: new URLSearchParams({ planId: PLANS[0].id }),
+      }),
+      info,
+    )
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe(`${spa}/sign-in`)
   })
 })

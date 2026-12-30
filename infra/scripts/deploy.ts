@@ -2,8 +2,8 @@
 /**
  * Copies the app to a server over SSH and starts it there with Compose.
  *
- * Usage: `deno task deploy [--allow-dirty] [--allow-missing-migrations] [env file]`. Defaults to
- * `infra/envs/.env.prod` and must live under `infra/`. It reads:
+ * Usage: `deno task deploy [--allow-dirty] [--allow-missing-migrations] [--allow-no-backup]
+ * [env file]`. Defaults to `infra/envs/.env.prod` and must live under `infra/`. It reads:
  *
  * - `SSH_TO_SERVER` (required): the SSH destination, `user@host` or a `Host` alias from
  *   `~/.ssh/config`.
@@ -22,8 +22,9 @@
  * Before anything is sent, the deploy stops when the working tree has uncommitted changes,
  * untracked files included, because the copy sends the files as they are on disk and what runs on
  * the server would then match no commit. `--allow-dirty` sends them anyway. It stops when the env
- * file's `.age` file is newer and its values differ or cannot be compared (env-age.ts), with that
- * flag too. It stops when the env file does not set `ENV=prod`. It also stops when a
+ * file's `.age` file is newer and a key is present but comparison fails or finds differences, even
+ * with that flag. Without a key it warns and uses the local file (env-age.ts).
+ * It stops when the env file does not set `ENV=prod`. It also stops when a
  * password or secret in the env file equals one that `infra/envs/.env.example` prints, or when one
  * that the example file sets is empty or left out, or when it is a service's built-in password
  * (`GRAFANA_PASS=admin`). The message names each such variable and never prints a value. It stops
@@ -36,8 +37,10 @@
  * the web push keys, replaces every staged file that differs from this checkout's, a newer one
  * too, and deletes staged files under those paths that are gone here. Copy the chosen env file to
  * `infra/envs/.env` in the staging directory, readable by its owner only. Build the images there
- * with `deno task compose build`, then check migration history with the staged image. A failed
- * build or check leaves the app's directory and its containers untouched. Switch: rsync the
+ * with `deno task compose build`, then check migration history with the staged image and back the
+ * database up when files are pending. With backups off that stops the deploy, unless
+ * `--allow-no-backup` accepts, for this deploy only, that no new copy exists. A failed build, check
+ * or backup leaves the app's directory and its containers untouched. Switch: rsync the
  * staging directory into the app's directory on the server with the
  * same filters and `--delete` (excluded files, `.volumes` and the web push keys among them, are
  * never deleted, so a file placed by hand under `apps/`, `libs/` or `infra/` survives only if it
@@ -81,9 +84,9 @@ const SECRET_NAME = /PASS|SECRET|PEPPER|TOTP|KEY|TOKEN/
 
 /**
  * Secrets only a development machine uses, so a production env file may leave them out or keep the
- * example's value. `SEED_PASSWORD` is the development administrator's password: `db:seed` refuses
- * to run unless `ENV` is `dev` or `DEMO_MODE` is `true`, and `db:reset` unless `ENV` is `dev`. The
- * example's value stays public for every other variable.
+ * example's value. `SEED_PASSWORD` is the development administrator's password. Both `db:seed`
+ * and `db:reset` refuse to run unless `ENV` is `dev`. The example's value stays public for every
+ * other variable.
  */
 const DEVELOPMENT_ONLY: readonly string[] = ["SEED_PASSWORD"]
 
@@ -212,6 +215,10 @@ export function refuseLoopbackProxy(values: Record<string, string>, envFilePath:
   )
 }
 
+function hasProfile(values: Record<string, string>, name: string): boolean {
+  return values.COMPOSE_PROFILES?.split(`,`).some((profile) => profile.trim() === name) ?? false
+}
+
 /**
  * Stops a deploy whose `MPA_DOMAIN` and `mpa` profile disagree. With the domain set and the profile
  * off, the API and the worker mail links to a website that is not running; with the profile on and
@@ -221,8 +228,7 @@ export function refuseLoopbackProxy(values: Record<string, string>, envFilePath:
  * @throws {Error} Naming the env file and both variables.
  */
 export function refuseMpaMismatch(values: Record<string, string>, envFilePath: string): void {
-  const profiles = (values.COMPOSE_PROFILES ?? ``).split(`,`).map((profile) => profile.trim())
-  const mpaOn = profiles.includes(`mpa`)
+  const mpaOn = hasProfile(values, `mpa`)
   const domainSet = (values.MPA_DOMAIN ?? ``) !== ``
   if (domainSet && !mpaOn) {
     throw new Error(
@@ -254,6 +260,7 @@ export async function planFromEnvFile(
   read: (path: string) => Promise<Record<string, string>> = readEnvFile,
   commit?: string,
   allowMissing = false,
+  allowNoBackup = false,
 ): Promise<DeployStep[]> {
   const values = await read(envFilePath)
   let example: Record<string, string>
@@ -270,33 +277,41 @@ export async function planFromEnvFile(
   refuseLoopbackProxy(values, envFilePath)
   refuseExampleSecrets(values, example, envFilePath)
   refuseMpaMismatch(values, envFilePath)
-  return planDeploy(values, envFilePath, commit, allowMissing)
+  if (hasProfile(values, `monitoring`) && !values.ALERT_NTFY_URL?.trim()) {
+    log(`Warning: monitoring sends no alerts. Set ALERT_NTFY_URL in ${envFilePath}.`)
+  }
+  return planDeploy(values, envFilePath, commit, allowMissing, allowNoBackup)
 }
 
 /** The flag that lets a deploy send a working tree with uncommitted changes. */
 export const ALLOW_DIRTY_FLAG = "--allow-dirty"
 const ALLOW_MISSING = "--allow-missing-migrations"
+const ALLOW_NO_BACKUP = "--allow-no-backup"
 
 /** What the command line of `deno task deploy` asks for. */
 export interface DeployArgs {
   envFilePath: string
   allowDirty: boolean
   allowMissing: boolean
+  allowNoBackup: boolean
 }
 
 /**
- * Reads the optional dirty tree and reviewed rollback flags and an env file, in any order.
+ * Reads the optional dirty tree, reviewed rollback and no backup flags and an env file, in any
+ * order.
  *
  * @throws {Error} On an unknown flag or a second env file, so a typo never deploys by accident.
  */
 export function parseDeployArgs(args: readonly string[]): DeployArgs {
   const allowDirty = args.includes(ALLOW_DIRTY_FLAG)
   const allowMissing = args.includes(ALLOW_MISSING)
-  const rest = args.filter((arg) => arg !== ALLOW_DIRTY_FLAG && arg !== ALLOW_MISSING)
+  const allowNoBackup = args.includes(ALLOW_NO_BACKUP)
+  const flags = [ALLOW_DIRTY_FLAG, ALLOW_MISSING, ALLOW_NO_BACKUP]
+  const rest = args.filter((arg) => !flags.includes(arg))
   const unknown = rest.find((arg) => arg.startsWith("-"))
   if (unknown) throw new Error(`Unknown option ${unknown}.`)
   if (rest.length > 1) throw new Error(`Name at most one env file, not ${rest.join(" and ")}.`)
-  return { envFilePath: rest[0] ?? DEFAULT_ENV_FILE, allowDirty, allowMissing }
+  return { envFilePath: rest[0] ?? DEFAULT_ENV_FILE, allowDirty, allowMissing, allowNoBackup }
 }
 
 /**
@@ -433,6 +448,7 @@ export function planDeploy(
   envFilePath: string,
   commit?: string,
   allowMissing = false,
+  allowNoBackup = false,
 ): DeployStep[] {
   const { server, path } = readDeployTarget(values)
   // A sibling of the live directory, which no container mounts. It stays between deploys, so the
@@ -454,7 +470,7 @@ export function planDeploy(
   const checkCommand = [
     `if ${data}; then set -- --existing-data; else set --; fi`,
     `cd ${shellQuote(staging)}`,
-    `${compose} check-migrations "$@"`,
+    `${compose} check-migrations "$@"${allowNoBackup ? ` ${ALLOW_NO_BACKUP}` : ""}`,
   ].join(" && ")
   const remoteCommand = [
     `cd ${shellQuote(path)}`,
@@ -468,6 +484,8 @@ export function planDeploy(
     "--exclude=.env*",
     "--exclude=*.env",
     `--exclude=/${envFilePath.replace(/^\.\//, "")}`,
+    // Keep the directory for the separate env copy, but skip backups whatever their names.
+    `--exclude=/infra/envs/**`,
     // The private key is made on the server and stays there, whatever this machine holds.
     `--exclude=/${VAPID_PATH}`,
     `--include-from=${root}infra/deploy/include.txt`,
@@ -587,13 +605,13 @@ export async function prepareDeploy(
   read: (path: string) => Promise<Record<string, string>> = readEnvFile,
   cwd?: string,
 ): Promise<DeployStep[]> {
-  const { envFilePath, allowDirty, allowMissing } = parseDeployArgs(argv)
+  const { envFilePath, allowDirty, allowMissing, allowNoBackup } = parseDeployArgs(argv)
   await refuseUncommittedChanges(allowDirty, cwd)
   await refuseOutdatedEnv(envFilePath, cwd)
   const commit = await readHeadCommit(cwd)
   if (!commit) log(`No commit found, so the SPA reports no release and no source map is uploaded.`)
   try {
-    return await planFromEnvFile(envFilePath, read, commit, allowMissing)
+    return await planFromEnvFile(envFilePath, read, commit, allowMissing, allowNoBackup)
   } catch (err) {
     throw new Error(describeEnvFileError(err, envFilePath), { cause: err })
   }

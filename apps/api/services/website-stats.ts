@@ -307,14 +307,16 @@ export function createWebsiteStats(dependencies: WebsiteStatsDependencies) {
 
       const end = now()
       const start = periodStart(end, query.days)
-      const previousStart = start - query.days * DAY_MS
+      const shift = query.days * DAY_MS
+      const previousStart = start - shift
       const span = { ...connection, startAt: start, endAt: end }
-      const previousSpan = { ...connection, startAt: previousStart, endAt: start - 1 }
+      const previousSpan = { ...connection, startAt: previousStart, endAt: end - shift }
 
       async function loadBase(sources: StatsSource[]): Promise<Base> {
-        const [totals, events, previousEvents, items] = await Promise.all([
+        const [totals, events, previousTotals, previousEvents, items] = await Promise.all([
           ok(umami.stats(span)),
           ok(umami.metrics({ ...span, type: `event` })),
+          ok(umami.stats(previousSpan)),
           ok(umami.metrics({ ...previousSpan, type: `event` })),
           dependencies.items?.() ?? null,
         ])
@@ -362,11 +364,11 @@ export function createWebsiteStats(dependencies: WebsiteStatsDependencies) {
 
         return {
           days: query.days,
-          visits: { current: totals.visits, previous: totals.comparison.visits },
+          visits: { current: totals.visits, previous: previousTotals.visits },
           orderClicks: { current: orderClicks, previous: previousOrderClicks },
           orderRate: {
             current: orderRate(orderClicks, totals.visits, MIN_SOURCE_VISITS),
-            previous: orderRate(previousOrderClicks, totals.comparison.visits, MIN_SOURCE_VISITS),
+            previous: orderRate(previousOrderClicks, previousTotals.visits, MIN_SOURCE_VISITS),
           },
           fewVisits: totals.visits < MIN_SOURCE_VISITS,
           sources: rows,

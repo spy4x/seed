@@ -25,6 +25,14 @@ export const PRO_PLAN_ID = "pro"
  */
 export const FREE_GROUPS_PER_OWNER = 3
 
+/**
+ * How many groups on the {@link FREE_PLAN_ID free plan} that one person imported from a file may be
+ * stored at once while billing is on. It bounds the disk that importing, deleting and importing
+ * again can fill: a deleted group counts until it is purged, and one given to another owner counts
+ * for the person who imported it. Only an import checks it.
+ */
+export const FREE_IMPORTS_STORED_MAX = 10
+
 // #region Entitlements
 /**
  * A feature a plan may include. A product adds its own keys here, and TypeScript then asks for the
@@ -130,7 +138,27 @@ export interface Plan {
    * checkout button. Leave it out unless the product honours it: the page then promises nothing.
    */
   refundDays?: number
+  /**
+   * A cheaper rate for the first {@link FoundingRate.places} paying groups. Only Pro, a plan a
+   * group pays for, can have one. To stop selling it, lower `places` to the number
+   * taken plus the number held by open checkouts, never below it. Keep the object for as long as
+   * anyone pays the rate: without it their price maps to no plan.
+   */
+  founding?: FoundingRate
 }
+
+/** A limited founding rate: see {@link Plan.founding}. */
+export interface FoundingRate {
+  /** How many groups may have the rate. A group that left does not give its place back. */
+  places: number
+  /** The monthly price, below the plan's own and per member when the plan is. */
+  amount: number
+  /** The yearly price; `null` exactly when the plan has no yearly price. */
+  yearlyAmount: number | null
+}
+
+/** The provider offer under which a founding price is listed, sold and reported. */
+export const FOUNDING_OFFER = "founding"
 
 /** Every plan, free first. The paid ones are the ones a checkout may name. */
 export const PLANS: readonly Plan[] = [
@@ -218,16 +246,18 @@ export function periodsOf(plan: Plan): BillingPeriod[] {
 }
 
 /** What the plan costs for one period (per member for a per-member plan), or `null` when not sold. */
-export function priceOf(plan: Plan, period: BillingPeriod): number | null {
-  return period === BillingPeriod.Monthly ? plan.amount : plan.yearlyAmount
+export function priceOf(plan: Plan, period: BillingPeriod, founding = false): number | null {
+  const rate = (founding ? plan.founding : undefined) ?? plan
+  return period === BillingPeriod.Monthly ? rate.amount : rate.yearlyAmount
 }
 
 /**
  * What paying yearly saves over twelve monthly payments, in the currency's smallest unit; `0` when
  * the plan has no yearly price or the yearly price saves nothing.
  */
-export function yearlySavingOf(plan: Plan): number {
-  return plan.yearlyAmount === null ? 0 : Math.max(0, plan.amount * 12 - plan.yearlyAmount)
+export function yearlySavingOf(plan: Plan, founding = false): number {
+  const rate = (founding ? plan.founding : undefined) ?? plan
+  return rate.yearlyAmount === null ? 0 : Math.max(0, rate.amount * 12 - rate.yearlyAmount)
 }
 
 /** A missing or personal group plan falls back to Free. Only a personal plan can add to it. */

@@ -15,7 +15,7 @@ import Home from "./routes/index.tsx"
 import { DEFAULT_LANGUAGE, localePath, siteTranslator } from "./languages.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
-import { type Language, LANGUAGES } from "@domain/identity"
+import { isSiteLanguage, type Language, LANGUAGES, SITE_LANGUAGES } from "@domain/identity"
 import appAr from "@i18n/app/ar.ts"
 import appDe from "@i18n/app/de.ts"
 import appEn from "@i18n/app/en.ts"
@@ -122,7 +122,9 @@ describe("the website in a right-to-left language", () => {
     }
   })
 
-  it("draws every sideways arrow as an icon that flips in Arabic, and no text arrow", async () => {
+  it("draws every sideways arrow as an icon that flips in Arabic, and no text arrow", {
+    ignore: !isSiteLanguage(`ar`),
+  }, async () => {
     for (const path of ARABIC_PAGES) {
       const response = await handler(new Request(`${config.webAppOrigin}${path}`), info)
       const html = await response.text()
@@ -142,7 +144,9 @@ describe("the website in a right-to-left language", () => {
     }
   })
 
-  it("keeps ⌘K in its order in Arabic, each Mac shortcut in a left-to-right <kbd>", async () => {
+  it("keeps ⌘K in its order in Arabic, each Mac shortcut in a left-to-right <kbd>", {
+    ignore: !isSiteLanguage(`ar`),
+  }, async () => {
     for (const path of [`/ar/features`, `/ar/features/shortcuts`]) {
       const body = (await page(path)).replace(
         /<head>[\s\S]*?<\/head>|<script[\s\S]*?<\/script>/g,
@@ -157,9 +161,13 @@ describe("the website in a right-to-left language", () => {
 })
 
 describe("the website in every language", () => {
-  it("names the deploy's file store and backups in the page's language on /features/deploy", async () => {
+  const translations = SITE_LANGUAGES.filter((language) => language !== DEFAULT_LANGUAGE)
+
+  it("names the deploy's file store and backups in the page's language on /features/deploy", {
+    ignore: translations.length === 0,
+  }, async () => {
     const english = siteTranslator(DEFAULT_LANGUAGE)
-    for (const language of LANGUAGES.filter((language) => language !== DEFAULT_LANGUAGE)) {
+    for (const language of translations) {
       const html = await page(`/${language}/features/deploy`)
       const t = siteTranslator(language)
 
@@ -180,7 +188,7 @@ describe("the website in every language", () => {
   })
 
   it("gives the /admin page's video the address of the page's own language", async () => {
-    for (const language of LANGUAGES) {
+    for (const language of SITE_LANGUAGES) {
       const path = localePath(language, `/admin`)
       const html = await page(path)
       const graph = [

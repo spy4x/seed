@@ -1,4 +1,3 @@
-import "./app.css"
 import type { JSX } from "preact"
 import { useEffect, useMemo, useState } from "preact/hooks"
 import { computed, signal } from "@preact/signals"
@@ -211,7 +210,8 @@ function Operator(
     () =>
       user && {
         request: store.request,
-        signedOut: () => store.signedOut(),
+        signedOut: store.signedOut,
+        drafts: store.drafts,
         toasts,
         operator: user,
         demoAdmin: computed(() => isDemoAdmin(demoAdmin.value, address.value)),
@@ -281,8 +281,9 @@ function Operator(
   }
 
   if (path === ADMIN_PATHS.signIn || path === ADMIN_PATHS.oneTimeCode) {
-    return <Redirect to={ADMIN_PATHS.dashboard} replace />
+    return <Redirect to={context.drafts?.resume?.path ?? ADMIN_PATHS.dashboard} replace />
   }
+  if (context.drafts?.resume && context.drafts.resume.path !== path) delete context.drafts.resume
   if (!hasAdminAccess(user)) {
     return (
       <AdminFrame operatorName={operatorName(user, email)} canSignOut onSignOut={store.signOut}>

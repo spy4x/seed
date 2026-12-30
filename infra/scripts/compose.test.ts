@@ -13,6 +13,8 @@ const ENV = { ENV: "prod", PROJECT: "app" }
 
 /** What the fake engine answers, beside the Postgres facts. */
 interface Answers {
+  count?: string
+  checkCode?: number
   /** `compose config --format json`; left out, Compose does not describe the project. */
   config?: string
   /** `compose --profile * ps -a --format json`, asked before the start. */
@@ -122,6 +124,15 @@ function host(
       const line = tail(args)
       asked.push(line)
       deadlines[line] = timeoutMs
+      if (line === check) {
+        return Promise.resolve({
+          code: answers.checkCode ?? 0,
+          stdout: answers.count === undefined
+            ? ""
+            : `migration log\n${marker}${answers.count}\nfinished\n`,
+          stderr: `runner diagnostic\n${marker}0`,
+        })
+      }
       const stdout = line === "config --format json"
         ? answers.config
         : line === "config --no-interpolate --format json"
@@ -156,38 +167,155 @@ function host(
 Deno.test("a fresh deploy has no database or data to check", async () => {
   const h = host({}, { ps: "other-app-db\n" })
   expect(await runCompose(["check-migrations"], h)).toBe(0)
+  expect(h.logs).toEqual([])
   expect(h.asked).toEqual(["ps -a --format {{.Names}}"])
   expect(h.ran).toEqual([])
 })
 
-Deno.test("a deploy checks the running database without starting or replacing dependencies", async () => {
+const check = "run --no-deps --rm -e MIGRATION_CHECK_ONLY=1 migrate"
+const existing = ["check-migrations", "--existing-data"]
+const marker = "MIGRATION_PENDING_COUNT="
+
+Deno.test("pending migrations wait for one live backup of the checked database", async () => {
   for (const provider of ["docker", "podman"]) {
-    const h = host({}, { ps: "other-db\napp-db\n" })
-    h.readEnv = () => Promise.resolve({ ...ENV, CONTAINER_PROVIDER: provider })
-    const run = h.run
-    h.run = (engine, args) => {
+    const h = host({}, { ps: "other-db\napp-db\n", count: "2" })
+    h.readEnv = () =>
+      Promise.resolve({
+        ...ENV,
+        CONTAINER_PROVIDER: provider,
+        DB_NAME: "staged_db",
+        COMPOSE_PROFILES: provider === "docker" ? "files, backup" : "*",
+      })
+    const ask = h.ask
+    h.ask = (engine, args, timeout) => {
       expect(engine).toBe(provider)
-      return run(engine, args)
+      return ask(engine, args, timeout)
     }
-    expect(await runCompose(["check-migrations"], h)).toBe(0)
-    expect(h.ran).toEqual(["run --no-deps --rm -e MIGRATION_CHECK_ONLY=1 migrate"])
+    const backup = Promise.withResolvers<number>()
+    const started = Promise.withResolvers<void>()
+    const calls: string[][] = []
+    h.run = (engine, args) => {
+      calls.push([engine, ...args])
+      started.resolve()
+      return backup.promise
+    }
+    const result = runCompose(["check-migrations"], h)
+    expect(await Promise.race([started.promise, result])).toBeUndefined()
+    expect(h.asked).toEqual(["ps -a --format {{.Names}}", check])
+    expect(await Promise.race([result, Promise.resolve("pending")])).toBe("pending")
+    expect(h.logs.join("\n")).toBe("migration log\nfinished")
+    backup.resolve(0)
+    expect(await result).toBe(0)
+    expect(h.logs.join("\n")).toBe(`migration log\nfinished\n${marker}2`)
+    expect(calls).toEqual([[
+      provider,
+      "exec",
+      "-e",
+      "PGDATABASE=staged_db",
+      "app-backup",
+      "backup",
+      "once",
+    ]])
   }
 })
 
-Deno.test("a stopped or unreachable database with live data prevents the switch", async () => {
-  const h = host({}, { exit: (line) => line.startsWith("run ") ? 2 : 0 })
-  expect(await runCompose(["check-migrations", "--existing-data"], h)).toBe(2)
-  expect(h.ran).toEqual(["run --no-deps --rm -e MIGRATION_CHECK_ONLY=1 migrate"])
+Deno.test("backup failure stops pending migrations even with both approvals", async () => {
+  const h = host({}, { count: "1", exit: () => 7 })
+  h.readEnv = () => Promise.resolve({ ...ENV, COMPOSE_PROFILES: "backup", DB_NAME: "app" })
+  expect(await runCompose(["--allow-missing-migrations", ...existing, "--allow-no-backup"], h))
+    .toBe(7)
+  expect(h.logs.join("\n")).not.toContain(marker)
+  expect(h.ran).toEqual(["exec -e PGDATABASE=app app-backup backup once"])
+})
+
+Deno.test("a missing staged database name cannot fall back to the live default", async () => {
+  const h = host({}, { count: "1" })
+  h.readEnv = () => Promise.resolve({ ...ENV, COMPOSE_PROFILES: "backup" })
+  expect(await runCompose(existing, h)).toBe(1)
+  expect(h.logs.join("\n")).not.toContain(marker)
+  expect(h.ran).toEqual([])
+})
+
+Deno.test("a failed check stops the switch even after printing a count and diagnostics", async () => {
+  for (const count of ["0", "1"]) {
+    const h = host({}, { count, checkCode: 2 })
+    expect(await runCompose([...existing, "--allow-no-backup"], h)).toBe(2)
+    expect(h.asked).toEqual([check])
+    expect(h.ran).toEqual([])
+    expect(h.errors.join("\n")).toContain("runner diagnostic")
+    expect(h.logs.join("\n")).toBe("migration log\nfinished")
+  }
+})
+
+Deno.test("an unreachable migration runner stops the switch", async () => {
+  const h = host({})
+  h.ask = () => Promise.reject(new Error("runner timed out"))
+  expect(await runCompose(existing, h)).toBe(1)
+  expect(h.errors.join("\n")).toContain("runner timed out")
+  expect(h.logs).toEqual([])
+  expect(h.ran).toEqual([])
+})
+
+Deno.test("only a single valid safe count on stdout can authorize a migration", async () => {
+  for (
+    const count of [
+      undefined,
+      "",
+      "-1",
+      "1.5",
+      "0junk",
+      "9007199254740992",
+      "0\n" + marker + "0",
+      "0\n" + marker + "?",
+    ]
+  ) {
+    const h = host({}, { count })
+    expect(await runCompose([...existing, "--allow-no-backup"], h)).toBe(1)
+    expect(h.logs.join("\n")).not.toContain(marker)
+    expect(h.ran).toEqual([])
+  }
+})
+
+Deno.test("an empty plan amid logs needs neither a backup nor approval", async () => {
+  const h = host({}, { count: "0" })
+  expect(await runCompose(existing, h)).toBe(0)
+  expect(h.logs.join("\n")).toBe(`migration log\nfinished\n${marker}0`)
+  expect(h.asked).toEqual([check])
+  expect(h.ran).toEqual([])
+})
+
+Deno.test("only backup approval allows pending migrations without a copy, independently of rollback", async () => {
+  for (const approval of [[], ["--allow-missing-migrations"]]) {
+    for (const bypass of [false, true]) {
+      const h = host({}, { count: "1" })
+      h.readEnv = () => Promise.resolve({ ...ENV, COMPOSE_PROFILES: "backup-old" })
+      const args = [...approval, ...existing, ...(bypass ? ["--allow-no-backup"] : [])]
+      expect(await runCompose(args, h)).toBe(bypass ? 0 : 1)
+      expect(h.errors.join("\n")).toContain("no new backup")
+      expect(h.logs.join("\n")).toBe(`migration log\nfinished${bypass ? `\n${marker}1` : ""}`)
+      // A deploy prints this too, so the refusal names both commands an operator can type.
+      for (const command of ["`deno task deploy`", "`deno task compose check-migrations`"]) {
+        expect(h.errors.join("\n").includes(command)).toBe(!bypass)
+      }
+      expect(h.asked).toEqual([check])
+      expect(h.ran).toEqual([])
+    }
+  }
 })
 
 Deno.test("only the staged check joins the live network, even on a reviewed rollback", async () => {
-  for (const action of [["check-migrations"], ["up", "-d"], ["build"]]) {
+  for (const action of [["check-migrations", "--allow-no-backup"], ["up", "-d"], ["build"]]) {
     for (const approved of action[0] === "build" ? [false] : [true, false]) {
-      const h = host({}, { ps: "app-db" })
+      const h = host({}, { ps: "app-db", count: "0" })
       const commands: string[][] = []
       h.run = (_engine, args) => {
         commands.push(args)
         return Promise.resolve(0)
+      }
+      const ask = h.ask
+      h.ask = (engine, args, timeout) => {
+        if (args.includes("migrate")) commands.push(args)
+        return ask(engine, args, timeout)
       }
       const flag = "--allow-missing-migrations"
       expect(await runCompose(approved ? [flag, ...action] : action, h)).toBe(0)
@@ -198,6 +326,7 @@ Deno.test("only the staged check joins the live network, even on a reviewed roll
         )
         expect(args.includes("./infra/compose/compose.rollback.yml")).toBe(approved)
         expect(args).not.toContain(flag)
+        expect(args).not.toContain("--allow-no-backup")
       }
     }
   }
@@ -206,6 +335,7 @@ Deno.test("only the staged check joins the live network, even on a reviewed roll
 Deno.test("a failed database lookup never counts as a fresh install", async () => {
   const h = host({}, { psFails: true })
   expect(await runCompose(["check-migrations"], h)).toBe(1)
+  expect(h.logs).toEqual([])
   expect(h.ran).toEqual([])
 })
 

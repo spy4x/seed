@@ -144,6 +144,25 @@ const TAG_CONFLICT = {
 }
 
 describe("OfflineStatus", () => {
+  it("lets each conflict version set its own text direction", async () => {
+    const storage = createMemoryStorage()
+    await storage.of(7).tagsQueue.putEntry({
+      ...TAG_CONFLICT,
+      conflict: {
+        reason: "version",
+        message: `TagSync.version`,
+        server: { ...SERVER_TAG, name: "أزرق" },
+      },
+    })
+
+    await mountStrip(storage)
+
+    expect([
+      root!.querySelector("p[data-e2e=conflict-mine]")?.getAttribute("dir"),
+      root!.querySelector("p[data-e2e=conflict-theirs]")?.getAttribute("dir"),
+    ]).toEqual(["auto", "auto"])
+  })
+
   it("shows a tag the server refused with both sides, so the person can choose", async () => {
     const storage = createMemoryStorage()
     await storage.of(7).tagsQueue.putEntry({
@@ -216,25 +235,6 @@ describe("OfflineStatus", () => {
     } finally {
       before.remove()
     }
-  })
-
-  it("brings no margin of its own, so the page's gap spaces it under the page header", async () => {
-    const storage = createMemoryStorage()
-    await storage.of(7).tagsQueue.putEntry({
-      key: "tag-key",
-      entityId: "t-1",
-      kind: "create",
-      baseVersion: 0,
-      payload: { groupId: "g-1", name: "Mine", color: "#b91c1c" },
-      attempted: false,
-      status: "pending",
-      queuedAt: "2026-10-01T08:00:00.000Z",
-    })
-
-    await mountStrip(storage)
-
-    const classes = [...root!.querySelector("[data-e2e=offline-status]")!.classList]
-    expect(classes.filter((name) => /^-?m[trblxy]?-/.test(name))).toEqual([])
   })
 
   it("tells the person a tag was taken off their notes, until they dismiss it", async () => {

@@ -47,6 +47,10 @@ A plan's `subject` says who pays for it, and so whom it lifts:
   page does not list it, and a group whose subscription or gift names it is on Free. A plan a person
   pays for is never per member: a test fails for any plan in `PLANS` that is both.
 
+A personal plan blocks both the request to delete an account and permanent deletion after the
+waiting period. Cancel the plan first. If it runs until the end of the period, the API shows the
+end date when known. Deletion can proceed once the provider reports the plan as cancelled.
+
 Do not sell a plan a person pays for yet. The API takes the payment and stores the plan, but these
 parts are missing:
 
@@ -56,8 +60,6 @@ parts are missing:
   [jobs](https://github.com/spy4x/seed/issues/3086)
   and [billing view](https://github.com/spy4x/seed/issues/3087) still need wiring.
 - No screen offers it or shows it ([#2247](https://github.com/spy4x/seed/issues/2247)).
-- Deleting an account does not stop for a live personal plan, so Stripe goes on charging
-  ([#2790](https://github.com/spy4x/seed/issues/2790)).
 - The person gets no mail about their trial, a failed payment or a cancellation
   ([#3117](https://github.com/spy4x/seed/issues/3117)).
 
@@ -100,6 +102,9 @@ passing. They do not read `PLANS`:
 Keep the ids `free` and `pro` (`FREE_PLAN_ID` and `PRO_PLAN_ID`): the code names the free plan and
 the development provider maps its prices to `pro`. To rename the paid plan, change its `name`.
 
+Sign-up tells people they start on the free plan. A product that starts them otherwise
+[replaces that sentence](start-a-product.md#seeds-own-pages-and-copy).
+
 A plan can also be sold for one payment, through a product:
 [A plan for one payment](billing.md#a-plan-for-one-payment).
 
@@ -115,14 +120,15 @@ no seat; accepting it does.
 - **Stripe prorates.** By its default, the rest of the period is added to, or credited on, the next
   invoice. Nothing is charged at once, and the app computes no money.
 - **Stripe is down.** The member is added all the same. The outbox retries the sync with backoff
-  and the same idempotency key, so Stripe applies it once.
+  and a fresh idempotency key each time so Stripe won’t replay a cached 500. Each attempt sets
+  the total to the current member count, so a repeated update adds no extra seats.
 - **The webhook** stores the quantity Stripe reports. When it differs from the member count, it
   queues a seat sync in the same transaction.
 - **The nightly cleanup** queues a seat sync for every group whose stored quantity differs from its
   count. That catches a sync the outbox gave up on, and a count that moved without a group change,
   such as a deleted account.
 
-**The owner confirms the price.** In a group billed per member, the invitation form shows what one
+**The inviter confirms the price.** In a group billed per member, the invitation form shows what one
 more member adds to the bill, with a box to accept it. A create without `acceptSeatPrice: true` is
 refused with `SEAT_PRICE_NOT_ACCEPTED`, so the rule holds without JavaScript too. Only the owner and
 admins create invitations, so nobody else learns about the bill.
@@ -184,8 +190,8 @@ a paying owner's own export included. Instead the import skips the plan's caps o
 (`importLimitsOf` in `libs/domain/billing/plans.ts`), and the group arrives like one that stopped
 paying: it can be read, edited and exported, and adding anything asks for the plan. The caps on
 uploaded files (`maxAttachments`, `storageBytes`) still hold, as do the file's size limit
-and the free groups per person. A free plan with any cap above 0 refuses
-a file over its caps, and the import page names the cap.
+and the limits on free groups and stored imports per person. A free plan with any cap above 0
+refuses a file over its caps, and the import page names the cap.
 
 The file's size limit is `GROUP_IMPORT_MAX_BYTES` (5 MiB) where large imports are off. They are on
 when `LARGE_IMPORTS=true`, off when `false`, and by default on only with billing and the demo off.
@@ -207,6 +213,14 @@ groups do not count, and restoring one skips this check. A person's first group,
 transfer and an accepted invitation are not checked. With billing off there is no such cap. The
 count runs outside the write's transaction, so two requests at the same moment can both take the
 last place.
+
+**Stored imports per person.** A deleted group leaves that count at once, but its rows stay until it
+is purged after 30 days, so importing, deleting and importing again would fill the disk. An import
+is therefore also refused with **402** `FREE_IMPORT_LIMIT_REACHED` when the person already has
+`FREE_IMPORTS_STORED_MAX` (10, in the same file) imported groups on Free still stored. A deleted
+group counts until its purge, and so does one the person transferred away. Paid and gifted groups
+and groups made by hand do not count. Only an import checks this, after the free groups per person,
+and it shares that check's rules on billing off and on requests at the same moment.
 
 ## The refusal
 
@@ -255,8 +269,9 @@ group. When the read fails, no notice shows and the server still refuses.
    refused.
 3. List each command that needs it in `ENTITLEMENT_NEEDS` (`apps/api/cqrs/entitlement-needs.ts`),
    with `needsFeature` or `needsRoom`.
-4. For a limit, add a usage count to `usage` in `apps/api/cqrs/entitlements.ts`. The gate refuses
-   to start without one.
+4. For a limit, add a usage count to `LIMIT_USAGE` in `libs/server/billing/limit-usage.ts`. The
+   gate refuses to start without one, and so do the imports when a kind counts against the limit
+   (`planLimits`, [Imports](imports.md#plan-limits)).
 5. For a limit, count again inside the write's transaction, as the note repository does.
 6. For a limit on an aggregate that "move all of a group's data" moves, its `MovableAggregate`
    counts what it moves against `context.allowances.<key>`, every cap of the target's plan, which

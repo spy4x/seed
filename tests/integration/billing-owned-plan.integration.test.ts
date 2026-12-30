@@ -365,8 +365,8 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
   await t.step("mails an owner no payment notice for the subscription it replaced", async () => {
     await withGroup(async ({ sql, billing, groupId }) => {
       await billing.applyEvent(subscribed(groupId, { status: SubscriptionStatus.PastDue }))
-      const [notice] = await sql<{ aggregateId: string; aggregateVersion: string }[]>`
-        SELECT aggregate_id, aggregate_version FROM outbox_events
+      const [notice] = await sql`
+        SELECT id, aggregate_id, aggregate_version FROM outbox_events
         WHERE event_kind = ${BILLING_NOTICE_JOBS[BillingNoticeKind.PaymentFailed]}
       `
       // The owner has no proven address, so a notice the job means to send is logged instead.
@@ -382,7 +382,7 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
           plans: TEST_PLANS,
           products: CATALOG,
         })
-        await job(notice as unknown as Parameters<typeof job>[0])
+        await job(notice as Parameters<typeof job>[0])
         return logged.length
       }
       expect(await run()).toBe(1)

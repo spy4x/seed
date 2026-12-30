@@ -11,6 +11,7 @@ import {
   UserRole,
 } from "@domain/identity"
 import { BILLING_AUDIT_EVENTS, billingAuditIdentifier } from "@domain/billing"
+import { CATALOG_AUDIT_KINDS as catalog } from "@domain/catalog"
 import { type AdminAuditPageKey, listAdminAudit } from "@server/auth/admin-audit.ts"
 import { roleChangeIdentifier } from "@server/auth/admin-users.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
@@ -187,6 +188,63 @@ Deno.test("audit log: never sends a group entry's details, which can quote a not
   })
 })
 
+Deno.test("audit log: catalog sources keep the recorded names and reorder sequence", async () => {
+  await withSchema(async (sql) => {
+    const longest = `🌱`.repeat(60)
+    const full = Array<string>(50).fill(longest)
+    await sql`
+      INSERT INTO audit_events (event_kind, details) VALUES
+        (${catalog.sourceCreated}, ${sql.json({ name: longest })}),
+        (${catalog.sourcesReordered}, ${sql.json({ names: full })}),
+        (${catalog.sourceCreated}, '{"name":"First","names":["private"],"slug":"private"}'),
+        (${catalog.sourceUpdated}, '{"name":"Second"}'),
+        (${catalog.sourceDeleted}, '{"name":"Second","links":"private"}'),
+        (${catalog.sourcesReordered}, '{"names":["Z","A","A"],"name":"private","ids":["private"]}'),
+        (${catalog.sourcesReordered}, '{"names":[]}')
+    `
+    const { entries } = await listAdminAudit(sql, ADMIN_AUDIT_NO_FILTER, 50, null)
+    expect(entries).toMatchObject([
+      { sourceNames: [] },
+      { sourceNames: [`Z`, `A`, `A`] },
+      { sourceName: `Second` },
+      { sourceName: `Second` },
+      { sourceName: `First` },
+      { sourceNames: full },
+      { sourceName: longest },
+    ])
+    expect(JSON.stringify(entries)).not.toContain(`private`)
+  })
+})
+
+Deno.test("audit log: catalog sources omit missing, malformed and unrelated names", async () => {
+  await withSchema(async (sql) => {
+    await seed(sql)
+    const long = `a`.repeat(61)
+    await sql`
+      INSERT INTO audit_events (event_kind, details) VALUES
+        (${catalog.sourceCreated}, '{"name":""}'),
+        (${catalog.sourceUpdated}, ${sql.json({ name: long })}),
+        (${catalog.sourcesReordered}, '{"names":[""]}'),
+        (${catalog.sourcesReordered}, ${sql.json({ names: [long] })}),
+        (${catalog.sourcesReordered}, ${sql.json({ names: Array<string>(51).fill(`A`) })}),
+        (${catalog.sourceDeleted}, '{"slug":"private"}'),
+        (${catalog.sourcesReordered}, '{"ids":["private"]}'),
+        (${catalog.sourceCreated}, '{"name":{"text":"private"}}'),
+        (${catalog.sourceUpdated}, '{"name":42}'),
+        (${catalog.sourcesReordered}, '{"names":{"name":"private"}}'),
+        (${catalog.sourcesReordered}, '{"names":["private",42]}'),
+        (${catalog.itemCreated}, '{"name":"private","names":["private"]}')
+    `
+    const { entries } = await listAdminAudit(sql, ADMIN_AUDIT_NO_FILTER, 50, null)
+    expect(entries).toHaveLength(17)
+    for (const entry of entries) {
+      expect(entry).not.toHaveProperty(`sourceName`)
+      expect(entry).not.toHaveProperty(`sourceNames`)
+    }
+    expect(JSON.stringify(entries)).not.toContain(`private`)
+  })
+})
+
 Deno.test("audit log: pages of any size list every entry once, ties included", async () => {
   await withSchema(async (sql) => {
     await seed(sql)
@@ -213,6 +271,20 @@ Deno.test("audit log: filters by event", async () => {
       "ada@example.com",
     ])
     expect(notes.entries.map((entry) => entry.event)).toEqual(["activity:note.created"])
+
+    await sql`
+      INSERT INTO audit_events (event_kind) VALUES
+        ('feedback.testimonial_approved'), ('feedback.testimonial_withdrawn')
+    `
+    for (
+      const event of [
+        "activity:feedback.testimonial_approved",
+        "activity:feedback.testimonial_withdrawn",
+      ]
+    ) {
+      const page = await listAdminAudit(sql, filter({ event }), 50, null)
+      expect(page.entries.map((entry) => entry.event)).toEqual([event])
+    }
   })
 })
 

@@ -6,7 +6,7 @@ import { apiAsUser } from "./realtime-call.ts"
 import { sentVersion } from "./sent-version.ts"
 import { describeMessage, refusedField } from "../i18n.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import { callCommand, currentLayer, offlineTags } from "../modules.ts"
+import { callCommand, callQuery, currentLayer, offlineTags, socketAvailable } from "../modules.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** A tag as the API sends it: dates are ISO strings, the sequence a decimal string. */
@@ -113,6 +113,8 @@ export function createTagsStore(dependencies: TagsDependencies) {
   const deleting = signal<string | null>(null)
   /** Counts group changes: an answer that was asked in an earlier one is dropped. */
   let session = 0
+  // A lost reply may have left this exact create on the server.
+  let pendingCreate: Parameters<TagsDependencies["create"]>[0] | null = null
   /** The tag by id, for the chips a note shows. */
   const byId = computed(() => new Map(tags.value.map((tag) => [tag.id, tag])))
   /** The person changed the name or the colour, and no save has taken it yet. */
@@ -167,8 +169,7 @@ export function createTagsStore(dependencies: TagsDependencies) {
   /** Shows a group's tags. Opening the group already open does nothing. */
   async function open(nextGroupId: string): Promise<void> {
     if (groupId.value === nextGroupId) return
-    reset()
-    groupId.value = nextGroupId
+    switchGroup(nextGroupId)
     void showLocal(nextGroupId)
     listError.value = null
     try {
@@ -208,6 +209,7 @@ export function createTagsStore(dependencies: TagsDependencies) {
     if (!tag) return
     if (form.value?.id === id && unsaved.value) return
     const same = form.value?.id === id
+    pendingCreate = null
     form.value = toForm(tag)
     if (!same) formErrors.value = NO_ERRORS
   }
@@ -220,12 +222,14 @@ export function createTagsStore(dependencies: TagsDependencies) {
   function revert(): void {
     const current = form.value
     if (!current) return
+    pendingCreate = null
     form.value = { ...current, ...current.base }
     formErrors.value = NO_ERRORS
   }
 
   /** Drops the editor and what was typed into it. */
   function closeForm(): void {
+    pendingCreate = null
     form.value = null
     formErrors.value = NO_ERRORS
   }
@@ -239,7 +243,7 @@ export function createTagsStore(dependencies: TagsDependencies) {
     const forGroup = groupId.value
     const current = form.value
     if (!forGroup || !current || saving.value) return null
-    const name = current.name.trim()
+    const name = current.name.trim().slice(0, TAG_NAME_MAX_LENGTH)
     if (!name) {
       formErrors.value = { name: TAG_MESSAGES.nameRequired, form: null }
       return null
@@ -248,25 +252,23 @@ export function createTagsStore(dependencies: TagsDependencies) {
     formErrors.value = NO_ERRORS
     const mine = session
     try {
-      const { tag } = current.id === null
-        ? await dependencies.create({
-          groupId: forGroup,
-          id: dependencies.newId(),
-          name: name.slice(0, TAG_NAME_MAX_LENGTH),
-          color: current.color,
-        })
-        : await dependencies.update({
-          groupId: forGroup,
-          id: current.id,
-          name: name.slice(0, TAG_NAME_MAX_LENGTH),
-          color: current.color,
-          version: await sentVersion(
-            current.version,
-            dependencies.readSent?.(forGroup, current.id),
-            (row) => row.name === current.base.name && row.color === current.base.color,
-          ),
-        })
+      const input = { groupId: forGroup, name, color: current.color }
+      let tag: TagItem
+      if (current.id === null) {
+        if (pendingCreate?.name !== name || pendingCreate.color !== current.color) {
+          pendingCreate = { ...input, id: dependencies.newId() }
+        }
+        tag = (await dependencies.create(pendingCreate)).tag
+      } else {
+        const version = await sentVersion(
+          current.version,
+          dependencies.readSent?.(forGroup, current.id),
+          (row) => row.name === current.base.name && row.color === current.base.color,
+        )
+        tag = (await dependencies.update({ ...input, id: current.id, version })).tag
+      }
       if (mine !== session) return null
+      pendingCreate = null
       const known = byId.value.get(tag.id)?.noteCount ?? (current.id === null ? 0 : undefined)
       const saved = known === undefined ? tag : { ...tag, noteCount: known }
       tags.value = sorted([saved, ...tags.value.filter((existing) => existing.id !== tag.id)])
@@ -342,15 +344,18 @@ export function createTagsStore(dependencies: TagsDependencies) {
   }
 
   function reset(): void {
+    switchGroup(null)
+  }
+
+  /** A group switch keeps the typed create fields. Signing out forgets the whole draft. */
+  function switchGroup(nextGroupId: string | null): void {
     session++
-    groupId.value = null
+    pendingCreate = null
+    groupId.value = nextGroupId
     tags.value = []
     loading.value = false
     listError.value = null
-    // A tag being created belongs to no group yet: what the person typed stays when the group
-    // changes under the create page (a switch, or the server's selection replacing the cached
-    // one), and the tag is created in the group now shown. An edited tag belongs to the old group.
-    if (form.value?.id !== null) form.value = null
+    if (nextGroupId === null || form.value?.id !== null) form.value = null
     formErrors.value = NO_ERRORS
     saving.value = false
     deleting.value = null
@@ -388,9 +393,13 @@ function sorted(all: TagItem[]): TagItem[] {
   )
 }
 
-/** The tags as the server serves them: reads over REST, writes through the calls port. */
+/** Read over the open socket or REST. Writes always use the calls port. */
 export const onlineTags: TagsDependencies = {
   async fetchList(groupId) {
+    if (socketAvailable()) {
+      const { tags } = await callQuery<{ tags: TagItem[] }>(`tag.list`, { groupId })
+      return tags
+    }
     const result = await apiAsUser<{ tags: TagItem[] }>(`/api/groups/${groupId}/tags`)
     if (!result.ok) throw new ReadRefused(result.error.message, result.status, result.error.reason)
     return result.data.tags

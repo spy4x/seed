@@ -162,10 +162,13 @@ services:
       DB_HOST: ${PROJECT}-pgbouncer
       API_HOST: 0.0.0.0
       API_PORT: 8000
+      API_WS_PORT: 8001
       HEALTHCHECK_PORT: 8000
       DB_DIRECT_HOST: ${PROJECT}-db
       DB_DIRECT_PORT: 5432
       AUTH_COOKIE_SECRET: ${AUTH_COOKIE_SECRET?Set AUTH_COOKIE_SECRET}
+      GUEST_MODE: ${GUEST_MODE:-}
+      SIGN_UP: ${SIGN_UP:-}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:-}
       PROXY_HOSTS: traefik,${PROJECT}-mpa
       KV_HOSTNAME: ${PROJECT}-kv
@@ -195,6 +198,13 @@ services:
       - 'traefik.http.routers.api-${PROJECT}.entrypoints=websecure'
       - 'traefik.http.routers.api-${PROJECT}.service=api-${PROJECT}'
       - 'traefik.http.services.api-${PROJECT}.loadbalancer.server.port=8000'
+      # The socket has a port of its own. The priority beats the router above, which takes this path
+      # too.
+      - 'traefik.http.routers.api-ws-${PROJECT}.rule=Host(`${DOMAIN}`) && Path(`/api/ws`)'
+      - 'traefik.http.routers.api-ws-${PROJECT}.priority=1000'
+      - 'traefik.http.routers.api-ws-${PROJECT}.entrypoints=websecure'
+      - 'traefik.http.routers.api-ws-${PROJECT}.service=api-ws-${PROJECT}'
+      - 'traefik.http.services.api-ws-${PROJECT}.loadbalancer.server.port=8001'
       - 'traefik.docker.network=${PROXY_NETWORK:-proxy}'
       - 'traefik.http.routers.assetlinks-${PROJECT}.rule=Host(`${DOMAIN}`) && Path(`/.well-known/assetlinks.json`)'
       - 'traefik.http.routers.assetlinks-${PROJECT}.priority=1000'
@@ -209,6 +219,8 @@ services:
       - 'traefik.http.routers.oauth-${PROJECT}.middlewares=api-prefix-${PROJECT}'
       - 'traefik.http.routers.api-${PROJECT}.tls=true'
       - 'traefik.http.routers.api-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
+      - 'traefik.http.routers.api-ws-${PROJECT}.tls=true'
+      - 'traefik.http.routers.api-ws-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
       - 'traefik.http.routers.assetlinks-${PROJECT}.tls=true'
       - 'traefik.http.routers.assetlinks-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
       - 'traefik.http.routers.oauth-${PROJECT}.tls=true'
@@ -253,7 +265,10 @@ services:
     environment:
       SPA_ENV: prod
       SPA_FILES: "false"
+      SPA_GUEST: ${GUEST_MODE:-}
+      SPA_SIGN_UP: ${SIGN_UP:-}
       SPA_SITE: ${MPA_DOMAIN:-}
+      SPA_SECURITY_PAGE: ${SECURITY_PAGE:-}
     depends_on: [api]
     healthcheck: &web-health
       test: [CMD, wget, --spider, "http://127.0.0.1:8080"]
@@ -283,8 +298,12 @@ services:
       DOMAIN: ${DOMAIN}
       MPA_DOMAIN: ${MPA_DOMAIN:-}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:-}
+      GUEST_MODE: ${GUEST_MODE:-}
+      SIGN_UP: ${SIGN_UP:-}
       API_URL: http://${PROJECT}-api:8000
       HEALTHCHECK_PORT: 8080
+      SECURITY_CONTACT: ${SECURITY_CONTACT:-}
+      SECURITY_PAGE: ${SECURITY_PAGE:-}
     depends_on:
       api:
         condition: service_healthy

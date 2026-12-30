@@ -1,4 +1,5 @@
-import { type Signal, signal } from "@preact/signals"
+import { computed, type ReadonlySignal, type Signal, signal } from "@preact/signals"
+import { queuedWrites } from "./unsent.ts"
 import { createDataCache } from "@spy4x/platform/browser/data-cache"
 import { requestPersistentStorage } from "@spy4x/platform/browser/persistent-storage"
 import type { CallPort } from "@spy4x/realtime/calls"
@@ -30,6 +31,7 @@ import {
   type TagsCache,
 } from "./tags-cache.ts"
 import { type TagsCollection, tagsCollection } from "./tags-collection.ts"
+import { whileBusy } from "../state/while-busy.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { TagItem } from "../state/tags.ts"
 import type { Message } from "@ui/shell/message.ts"
@@ -95,12 +97,18 @@ export interface OfflineLayer {
   reads: ReadCache
   /** The device's copy of the notes and tags, and the pull that keeps it in step. */
   copy: DeviceCopy
+  /** Drops missing groups under the same lock as pulls, while this list still applies. */
+  pruneCopies(listed: ReadonlySet<string>, current: () => boolean): Promise<void>
   /** The device's copy of the notes. */
   cache: NotesCache
   /** The device's copy of the tags. */
   tagsCache: TagsCache
   /** Every offline-writable collection behind one ordered flush: tags first, then notes. */
   collections: Collections
+  /** Every registered queue, including writes held by a parent. */
+  queued: ReadonlySignal<ReturnType<typeof queuedWrites>>
+  /** A failed startup read leaves partial entries until a successful reload. */
+  queueRead: ReadonlySignal<boolean>
   /** The notes queue and its overlay. */
   notes: NotesCollection
   /** The tags queue and its overlay. */
@@ -118,8 +126,7 @@ export interface OfflineLayer {
   /** Sends the queue on start, reconnect, visibility and focus, retrying with backoff. */
   runner: SyncRunner
   /**
-   * Resolves once the queue an earlier visit left has been read, so `entries` and `tagEntries` hold
-   * it. Until then they are empty. It never rejects: a queue that could not be read stays empty.
+   * Resolves after the initial read attempt. Check `queueRead` before treating it as complete.
    */
   loaded: Promise<void>
   /** The channels to the other tabs the layer opened, one per queue; closed when it stops. */
@@ -250,12 +257,24 @@ export const browserStorage: OfflineStorage & { writableCollections: typeof writ
   }
 
 let layer: OfflineLayer | null = null
+const tabLocks = new Map<number, { lock: OutboxLock; pending: number }>()
 
 /** One lock per user across all tabs of the browser; one tab's chain where locks are missing. */
 export function withBrowserLock(userId: number): OutboxLock {
-  return typeof navigator !== "undefined" && navigator.locks
-    ? createWebLock(navigator.locks, `offline-outbox:${userId}`)
-    : createPromiseLock()
+  if (typeof navigator !== `undefined` && navigator.locks) {
+    return createWebLock(navigator.locks, `offline-outbox:${userId}`)
+  }
+  // Startup and sign-out can each open a sender. Share the chain until its last step settles.
+  return async (work) => {
+    const chain = tabLocks.get(userId) ?? { lock: createPromiseLock(), pending: 0 }
+    tabLocks.set(userId, chain)
+    chain.pending++
+    try {
+      return await chain.lock(work)
+    } finally {
+      if (--chain.pending === 0) tabLocks.delete(userId)
+    }
+  }
 }
 
 /**
@@ -317,14 +336,17 @@ export function startOffline(
 ): OfflineLayer {
   if (layer?.userId === userId) return layer
   if (layer) void stopOffline({ forget: true }).catch(() => {})
+  const lock = changesLock(userId)
   const device = deviceCopy({
     copy: storage.openCopy(userId),
-    fetch: (groupId, after, { full }) =>
-      transport.calls.query(
-        "group.changes",
-        full && window > 0 ? { groupId, after, window } : { groupId, after },
+    fetch: (groupId, after, { full, ...continuation }) =>
+      whileBusy(() =>
+        transport.calls.query(
+          "group.changes",
+          { groupId, after, ...continuation, ...(full && window > 0 ? { window } : {}) },
+        )
       ),
-    lock: changesLock(userId),
+    lock,
   })
   deviceVersion++
   const channels: TabChannel[] = []
@@ -384,20 +406,46 @@ export function startOffline(
     entries.value = all
   })
   tags.outbox.subscribe((all) => tagEntries.value = all)
-  const runner = createSyncRunner({ flush: collections.syncFlush })
-  // The queue is read first, so the runner's first flush sends what an earlier visit left. A
+  const revision = signal(0)
+  collections.subscribe(() => revision.value = revision.peek() + 1)
+  const queued = computed(() => {
+    revision.value
+    return queuedWrites(collections, Object.values(definitions))
+  })
+  const queueRead = signal(false)
+  const runner = createSyncRunner({
+    async flush() {
+      if (!queueRead.value) {
+        await collections.reload()
+        queueRead.value = true
+      }
+      return await collections.syncFlush()
+    },
+  })
+  // Read first so the runner sends what an earlier visit left. It retries a failed read. A
   // layer that was stopped meanwhile (the person signed out) does not start its runner: nothing
   // would stop it again.
   const loaded = collections.reload().then(() => {
+    queueRead.value = true
+  }, () => {}).then(() => {
     if (layer === started) runner.start()
-  }, () => {})
+  })
   const started: OfflineLayer = {
     userId,
     reads: storage.openReads(userId),
     copy,
+    pruneCopies: (listed, current) =>
+      lock(async () => {
+        for (const id of await copy.groupIds()) {
+          if (layer !== started || !current()) return
+          if (!listed.has(id)) await copy.drop(id)
+        }
+      }),
     cache,
     tagsCache,
     collections,
+    queued,
+    queueRead,
     tags,
     notes,
     entries,

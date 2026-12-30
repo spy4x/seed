@@ -38,6 +38,8 @@ them to the API and the worker.
 | `STRIPE_WEBHOOK_SECRET`       | The signing secret of the webhook endpoint, `whsec_…`.         | none                         |
 | `STRIPE_PRICE_PRO`            | The id of the Pro plan's price in Stripe, `price_…`.           | none                         |
 | `STRIPE_PRICE_PRO_YEARLY`     | Pro's yearly price id; only when Pro has a `yearlyAmount`.     | none                         |
+| `STRIPE_PRICE_PRO_FOUNDING`   | Founding monthly price id ([founding rate](#sell-a-founding-rate)). | none                    |
+| `STRIPE_PRICE_PRO_FOUNDING_YEARLY` | Founding yearly price id; only with a yearly founding amount. | none                    |
 | `BILLING_GRACE_DAYS`          | Days a group keeps its plan after a failed payment. 0 to 90.   | `7`                          |
 | `BILLING_TRIAL_REQUIRES_CARD` | `true` or `false`: whether a trial's checkout asks for a card. | `true`                       |
 | `BILLING_PROMOTION_CODES` | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes). | `false` |
@@ -258,8 +260,10 @@ that opens Stripe's checkout for one of it. Every member sees what the group has
 20 purchases first. The API takes a quantity from 1 to 100: the owner sends
 `POST /api/groups/<id>/billing/purchase` with the product id and the quantity, and gets Stripe's
 checkout page. On return, the owner sees how long confirmation can take. Once a purchase newer
-than the one in the return address appears, a message points to the group's history. The address
-cannot tell which checkout produced that purchase. The admin panel lists the same purchases
+than the one in the return address appears, a message points to the group's history. For a return
+that names a plan, the tab waits until a newer, unrefunded purchase grants that plan and the
+group owns it as its current plan. The address alone cannot confirm a payment.
+The admin panel lists the same purchases
 ([Billing for operators](billing-operator.md#the-admin-panels-billing-pages)). The Android and iOS
 apps show no Billing tab.
 
@@ -371,6 +375,10 @@ for every checkout, subscriptions and one-time purchases alike.
   every checkout.
 - It replaces `BILLING_TAX`: with Managed Payments on, checkout does not turn on Stripe Tax or ask
   for the billing address and tax ID, whatever `BILLING_TAX` says.
+- Each price's tax behaviour must be inclusive for the website's price to be the price paid. Stripe
+  adds tax on top of a price that is exclusive, and by default of one with no tax behaviour set. Set
+  it as step 3 of [Tax](#tax-eu-and-uk-vat) says, before you sell. A used price that is exclusive
+  needs a new price in its place.
 - `BILLING_MANAGED_PAYMENTS` must be `true` or `false`. Unset or empty means `false`; any other
   value stops the API from starting.
 
@@ -421,3 +429,50 @@ webhook (`e2e/fixtures/billing.ts`).
 - [Plans and limits](billing-plans.md): change the price or add a plan.
 - [Trials, failed payments and cancelling](billing-lifecycle.md).
 - [Billing for operators](billing-operator.md).
+
+## Sell a founding rate
+
+A cheaper price for the first paying groups, with a true count of the places left. Only Pro can
+have one.
+
+1. In `libs/domain/billing/plans.ts`, give Pro `founding`: `places`, `amount` below the regular
+   one, and `yearlyAmount`, set exactly when Pro has a yearly price:
+   `founding: { places: 100, amount: 300, yearlyAmount: 3000 }`.
+2. In Stripe, add the two prices to Pro's product, with the same tax behaviour as the regular ones.
+   Copy their ids into `STRIPE_PRICE_PRO_FOUNDING` and `STRIPE_PRICE_PRO_FOUNDING_YEARLY`.
+3. **Keep the founding prices out of the Stripe customer portal**: anyone who sees them there could
+   switch to them. A subscriber who switches period in the portal moves to a regular price and
+   loses the rate.
+
+**What a buyer sees.** Setting `founding` and its price settings turns the screens on; there is
+no other switch. While a place is left:
+
+- Billing shows the group's owner the founding price with the regular one struck, the places left,
+  and that the price is kept only on the same billing period.
+- `/features` shows the same on its plan cards. The website reads the count once while rendering,
+  and `/pricing` adds the question "What is the founding price?". Search descriptions and
+  structured data keep the regular prices.
+- A checkout that finds the last place gone charges nothing. Billing says so, shows the regular
+  price and waits for the owner to press again.
+
+**Say it in your terms before you turn it on.** Name the two founding prices and how many groups
+get them, that a group keeps its price while it stays subscribed on the same billing period, and
+that it loses the price for good when the subscription ends or it switches between monthly and
+yearly. If your terms let you raise prices with notice, say whether that covers founding groups.
+
+A founding member sees their own price with the regular one struck. The switch and cancel rows say
+that the price is lost for good. Members who do not own the group, the native apps and a deployment
+with billing off show nothing of the offer. With no place left, or when the website cannot read the
+count within 300 ms, the regular prices show with no mention of it.
+
+A checkout holds a place for 40 minutes. The worker's job `billing.founding-releases` frees a
+place nobody paid for. A place whose subscription was ever active stays used for good: **the count
+never goes back up for a group that left**, and that group pays the regular price if it returns.
+A trial that ends unpaid frees its place.
+
+To stop selling early, lower `places` to the number taken plus the number held by open checkouts,
+never below it: pages and terms that name the number then stay true. **Keep the `founding` object
+and both price settings while anyone pays the rate**, or their price maps to no plan.
+
+`GET /api/billing/offers` answers each rate's `places` and `remaining` without a session. The
+billing figures of the admin API list each rate's taken, reserved and remaining places.

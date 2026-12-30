@@ -19,6 +19,7 @@ import type { PortableAggregate } from "@server/groups/portable.ts"
 import { PostgresGroupPorter } from "@server/groups/postgres-group-porter.ts"
 import { PostgresGroupUploads } from "@server/groups/postgres-group-uploads.ts"
 import { notePortable } from "@server/notes/note-portable.ts"
+import { PostgresFoundingPlaces } from "@server/billing/founding-places.ts"
 import { tagPortable } from "@server/tags/tag-portable.ts"
 import { importMovable } from "@server/imports/import-movable.ts"
 import { noteMovable } from "@server/notes/note-movable.ts"
@@ -33,6 +34,7 @@ import { PostgresBillingRepository } from "@server/billing/postgres-billing-repo
 import { emailChanges } from "@server/auth/email-verification.ts"
 import type { Lockout } from "@spy4x/server/lockout"
 import { createPasswordCheckFailures } from "./password-locked.ts"
+import { DemoResetError } from "./error-response.ts"
 import { createTotpFailures } from "./totp-failures.ts"
 import { scheduleStarterData } from "@server/jobs/starter-data.ts"
 import { enqueueApiTokenCreatedMail } from "@server/jobs/api-token-mail.ts"
@@ -66,10 +68,12 @@ import {
   preferencesAccess,
   pushTokensAccess,
   signInCodeAccess,
+  signInReviewAccess,
   signUpRequestAccess,
   type UserTotp,
   userTotpAccess,
   weeklyDigestAccess,
+  withoutReviewTime,
 } from "./db-account.ts"
 import {
   adminApiTokensAccess,
@@ -140,6 +144,8 @@ const noCache: RowCache<User> = {
 /** Options for {@link AppDbBase}. */
 export interface AppDbBaseOptions {
   sql: Sql
+  /** Only the public API waits for the demo seed. The worker creates accounts during it. */
+  demo?: boolean
   /**
    * Cache for `users` rows, read only through `user.findOneCached` (display data). Defaults to
    * none. Nothing that decides authentication or a role reads it: see `user.findOne`.
@@ -170,11 +176,13 @@ export class AppDbBase extends DbServiceBase {
   private readonly userCache: RowCache<User>
   /** Not `#private` either, for the same reason. */
   private readonly notes: NotesSetup
+  private readonly demo: boolean
 
   constructor(options: AppDbBaseOptions) {
     super({ sql: options.sql })
     this.userCache = options.userCache ?? noCache
     this.notes = options.notes ?? NOTES_ON
+    this.demo = options.demo ?? false
   }
 
   /**
@@ -227,8 +235,8 @@ export class AppDbBase extends DbServiceBase {
     const { sql } = this
     const changes = changesAggregatesOf(this.notes)
     return {
-      read: (groupId, after, window) =>
-        readGroupChanges(sql, changes, groupId, after, undefined, window),
+      read: (groupId, after, window, fullReadSince) =>
+        readGroupChanges(sql, changes, groupId, after, undefined, window, fullReadSince),
     }
   }
 
@@ -276,6 +284,11 @@ export class AppDbBase extends DbServiceBase {
   /** Each group's subscription and customer. Built per access, like `group`. */
   get billing(): PostgresBillingRepository {
     return new PostgresBillingRepository(this.sql)
+  }
+
+  /** The founding rate's places. Built per access, like `group`. */
+  get founding(): PostgresFoundingPlaces {
+    return new PostgresFoundingPlaces(this.sql)
   }
 
   /** Each person's own subscription and customer. Built per access, like `group`. */
@@ -388,6 +401,11 @@ export class AppDbBase extends DbServiceBase {
   /** The passkey part of `passkey` keys. Built per access, like `group`. */
   get passkeys() {
     return passkeysAccess(this.sql)
+  }
+
+  /** The review of a person's other ways in after a password reset. Built per access, like `group`. */
+  get signInReview() {
+    return signInReviewAccess(this.sql)
   }
 
   /**
@@ -574,23 +592,34 @@ export class AppDbBase extends DbServiceBase {
   }
 
   get user() {
-    const cache = this.userCache
+    const cache: RowCache<User> = {
+      wrap: (id, compute) =>
+        this.userCache.wrap(id, async () => withoutReviewTime(await compute())),
+      set: (id, row) => this.userCache.set(id, withoutReviewTime(row)),
+      delete: (id) => this.userCache.delete(id),
+    }
     const cached = this.buildMethods<User, UserBase, Partial<UserBase>>(`users`, cache)
     const fresh = this.buildMethods<User, UserBase, Partial<UserBase>>(`users`, noCache)
+    /** The row methods answer every column; this one takes the time of the last reset off. */
+    const shown =
+      <P, R extends User | null | undefined>(run: (params: P) => Promise<R>) =>
+      async (params: P): Promise<R> => withoutReviewTime(await run(params))
     return {
-      ...cached,
+      updateOne: shown(cached.updateOne),
+      deleteOne: shown(cached.deleteOne),
+      undeleteOne: shown(cached.undeleteOne),
       /**
        * One row straight from Postgres. Everything that decides authentication or a role reads
        * through this (`mfa`, `role`): Valkey is a separate service that another process may be able
        * to write to, so what it holds must never decide who is allowed in. It costs one indexed
        * query by primary key per call.
        */
-      findOne: fresh.findOne,
+      findOne: shown(fresh.findOne),
       /**
        * The same row through the Valkey cache, up to 30 days old or forged. For display only:
        * never let `mfa` or `role` from this row decide anything.
        */
-      findOneCached: cached.findOne,
+      findOneCached: shown(cached.findOne),
       /**
        * Turns two-factor off, on a row waiting to be deleted too: `updateOne` skips a deleted row,
        * and a password reset during the wait must still reach it, or no sign-in could restore it.
@@ -602,14 +631,22 @@ export class AppDbBase extends DbServiceBase {
         `
       },
       /** Creates the profile row of a new auth user; `users.id` is the auth user's id. */
-      createForAuthUser: (id: number, data: UserBase): Promise<User> =>
-        this.createOne<User>(
-          cache,
-          this.sql<User[]>`
-            INSERT INTO users ${this.sql(this.sanitize({ id, ...data }))}
-            RETURNING *
-          `,
-        ),
+      createForAuthUser: async (id: number, data: UserBase): Promise<User> => {
+        // The wipe truncates demo_seeds and auth_users together. Check in the transaction
+        // that inserted the auth user, so a failed reset's retry cannot erase a new visitor.
+        if (this.demo && !(await this.sql`SELECT 1 FROM demo_seeds LIMIT 1`).length) {
+          throw new DemoResetError()
+        }
+        return withoutReviewTime(
+          await this.createOne<User>(
+            cache,
+            this.sql<User[]>`
+              INSERT INTO users ${this.sql(this.sanitize({ id, ...data }))}
+              RETURNING *
+            `,
+          ),
+        )
+      },
     }
   }
 

@@ -40,6 +40,10 @@ export default {
   "BlogComment.loading": "Loading the post…",
   "BlogComment.loadFailed": "We couldn't load the post. Check your connection and try again.",
   "BlogComment.retry": "Try again",
+  "BlogComment.limited": "Too many requests. Wait a moment and try again.",
+  "BlogComment.blog": "Go to the blog",
+  "BlogComment.copyDraft":
+    "Copy your comment before leaving this page. Then add a sign-in method to your account.",
   "BlogComment.gone": "This post is not there any more.",
   "BlogComment.field": "Your comment",
   "BlogComment.hint": "A person reads each comment before it appears.",
@@ -205,9 +209,10 @@ export default {
   "GroupEditor.switch": "Switch to this group",
   "GroupEditor.transfer": "Transfer ownership",
   "GroupEditor.export": "Export as JSON",
-  "GroupEditor.exportHint": "The only file you can import back",
+  "GroupEditor.exportHint": "The only file you can import back. Attachments are not included.",
   "GroupEditor.exportSpreadsheets": "Export as spreadsheets",
-  "GroupEditor.exportSpreadsheetsHint": "A ZIP for a spreadsheet app or an accountant",
+  "GroupEditor.exportSpreadsheetsHint":
+    "A ZIP for a spreadsheet app or an accountant. Attachments are not included.",
   "GroupEditor.exporting": "Preparing…",
   "GroupEditor.offline": "You're offline",
   "GroupEditor.moveAll": "Move all data…",
@@ -386,6 +391,7 @@ export default {
   "Import.recent": "Your recent imports",
   "Import.statusReading": "Reading",
   "Import.statusReady": "Columns to match",
+  "Import.statusRefused": "Not imported yet",
   "Import.statusFailed": "Failed",
   "Import.statusNeedsInput": "Needs your input",
   "Import.statusCommitting": "Importing",
@@ -456,6 +462,10 @@ export default {
   "Import.undone": "Import undone",
   "Import.gone": "This import is gone",
   "Import.goneText": "A file that was never imported is removed after a day.",
+  "Import.keptUntil": "Your file and choices are kept until {time}.",
+  "WaitingImport.title": "Your import is waiting",
+  "WaitingImport.text": "{file} is ready to import.",
+  "WaitingImport.open": "Continue your import",
   "Import.viewer": "You're a viewer in {group}. Ask an admin or the owner for the editor role.",
   "Import.offline": "You're offline. You need a connection to import a file.",
   "Import.failed": "Something went wrong, and nothing changed. Try again.",
@@ -771,6 +781,7 @@ export default {
     "other": "With {count} members, <group>{group}</group> would pay {total} a year.",
   },
   "GroupBillingPanel.saving": "{amount} less than paying monthly.",
+  "GroupBillingPanel.savingMember": "{amount} less per member than paying monthly.",
   "GroupBillingPanel.finePrintYear":
     "Billed yearly per member. Cancel anytime and keep {plan} until the period ends.",
   "GroupBillingPanel.trialThenYear":
@@ -789,6 +800,24 @@ export default {
   "GroupBillingPanel.unitYear": "a year",
   "GroupBillingPanel.unitMemberMonth": "per member a month",
   "GroupBillingPanel.unitMemberYear": "per member a year",
+  "FoundingPrice.offer": "Founding price: {count} of {places} places left.",
+  "FoundingPrice.offerKept": "Kept while you stay on this billing period.",
+  "FoundingPrice.regular": "regular price",
+  "FoundingPrice.month": "{price} a month",
+  "FoundingPrice.year": "{price} a year",
+  "FoundingPrice.memberMonth": "{price} per member a month",
+  "FoundingPrice.memberYear": "{price} per member a year",
+  "FoundingPrice.keptMonth": "Founding price, kept while you stay on monthly billing.",
+  "FoundingPrice.keptYear": "Founding price, kept while you stay on yearly billing.",
+  "FoundingPrice.soldOutTitle": "No founding places left",
+  "FoundingPrice.soldOutText":
+    "The last place was taken before your checkout opened. {plan} now costs {amount}. You have not been charged.",
+  "FoundingPrice.holdFailed": "We couldn't hold a place. Try again.",
+  "FoundingPrice.continueAt": "Continue at {amount}",
+  "FoundingPrice.periodMonthly": "You pay monthly. Yearly costs {price} a year.",
+  "FoundingPrice.switchWarning": "Switching ends your founding price for good.",
+  "FoundingPrice.cancelWarning": "If you subscribe again later, you pay the regular price.",
+  "FoundingPrice.renew": "Renew before {date} to keep {amount}.",
   "GroupBillingPanel.wholeGroup": {
     "one": "For the whole group, up to {count} member.",
     "other": "For the whole group, up to {count} members.",
@@ -806,7 +835,7 @@ export default {
     "other": "Changed your mind? Ask within {count} days for a full refund.",
   },
   "GroupBillingPanel.yearlyOffer": "Or {price} a year, {amount} less.",
-  "GroupBillingPanel.yearlyOfferMember": "Or {price} per member a year, {amount} less.",
+  "GroupBillingPanel.yearlyOfferMember": "Or {price} per member a year, {amount} less per member.",
   "GroupBillingPanel.continueToPaymentYear": "Continue to yearly payment",
   "GroupBillingPanel.upgradeYear": "Upgrade to {plan} yearly",
   "GroupBillingPanel.renewsYear": "{amount} today, then {amount} every year until you cancel.",
@@ -935,6 +964,8 @@ export default {
   "OnboardingCard.noteText": "The welcome note is ours. Write one of your own.",
   "OnboardingCard.noteAction": "Write a note",
   "OnboardingCard.inviteTitle": "Invite someone to your group",
+  "OnboardingCard.inviteDemoTitle":
+    "Invite someone to your group. Your sample group already has members.",
   "OnboardingCard.inviteText": "They'll see the same notes live, with the role you give them.",
   "OnboardingCard.inviteTextPlain":
     "They'll see the group's changes live, with the role you give them.",
@@ -1023,6 +1054,14 @@ export default {
     "one": "Its plan allows up to {count} note. Existing notes stay readable and editable.",
     "other": "Its plan allows up to {count} notes. Existing notes stay readable and editable.",
   },
+  "PlanRefusalNotice.tooManyNotesTitle":
+    "This file has more notes than {group}'s plan has room for",
+  "PlanRefusalNotice.tooManyNotesTitleUnnamed":
+    "This file has more notes than this group's plan has room for",
+  "PlanRefusalNotice.tooManyNotesText": {
+    "one": "The plan allows up to {count} note. Nothing was imported.",
+    "other": "The plan allows up to {count} notes. Nothing was imported.",
+  },
   "PlanRefusalNotice.membersText": {
     "one": "Its plan allows up to {count} member.",
     "other": "Its plan allows up to {count} members.",
@@ -1098,9 +1137,13 @@ export default {
   "GuestScreens.offText": "Trying the app without an account isn't available here.",
   "GuestScreens.terms":
     "By continuing you agree to the <terms>terms</terms> and <privacy>privacy notice</privacy>.",
+  "GuestScreens.termsForBoth":
+    "By trying the app or creating an account, you agree to the <terms>terms</terms> and <privacy>privacy notice</privacy>.",
   "GuestScreens.privacyOnly":
     "Read the <privacy>privacy notice</privacy> to see how your data is used.",
   "GuestScreens.tryNow": "Try it now",
+  "GuestScreens.dailyWipe": "We delete all demo data every day.",
+  "GuestScreens.noTransfer": "Your demo work doesn't transfer to a real account.",
   "GuestScreens.tryLine": "No account needed. Add a sign-in method later to keep your work.",
   "GuestScreens.noAccount": "No account yet?",
   "GuestScreens.tryWithout": "Try it without an account",
@@ -1108,6 +1151,7 @@ export default {
   "GuestScreens.tryFromSignInDemo": "You'll get a fresh account with demo data to play with.",
   "GuestScreens.demoWipe": "Public demo, wiped every day at {time}.",
   "GuestScreens.createRealAccount": "Create your real account",
+  "GuestScreens.demoTask": "Try it: <task>Open a sample note</task>",
   "GuestScreens.banner":
     "This account lives only in this browser. If the browser's data is cleared, it's gone. Add a sign-in method to keep it.",
   "GuestScreens.hide": "Hide this message",
@@ -1177,6 +1221,17 @@ export default {
     "This deletes its {notes} and {groups} and signs you in to <email>{email}</email>. You can't undo this.",
   "GuestScreens.confirmAccount":
     "This deletes its {notes} and {groups} and signs you in to that account. You can't undo this.",
+  "GuestScreens.sendTitle": "Send your latest changes first?",
+  "GuestScreens.sendText":
+    "Some changes are saved only on this device. We'll send them to your guest account, then switch and move your groups.",
+  "GuestScreens.sendAndSwitch": "Send and switch",
+  "GuestScreens.moveConflict":
+    "Some of your changes conflict with newer ones, so nothing was moved. Choose which version to keep in your notes or tags, then try again.",
+  "GuestScreens.moveBlocked":
+    "Couldn't confirm that your latest changes were sent, so nothing was moved. Check your connection and try again. If it keeps happening, reload the page.",
+  "GuestScreens.deleteUnsent": "You'll also lose changes that haven't been sent yet.",
+  "GuestScreens.deleteUnchecked":
+    "We couldn't check for changes that haven't been sent yet. You'll lose any there are.",
   "GuestScreens.signOutTitle": "Sign out of a guest account?",
   "GuestScreens.signOutAnyway": "Sign out anyway",
   "GuestScreens.signOutText":
@@ -1386,6 +1441,8 @@ export default {
   "Notes.deletedLoading": "Loading deleted notes…",
   "Notes.deletedEmpty": "No deleted notes",
   "Notes.loading": "Loading notes…",
+  "Notes.offlineUnavailable": "Notes aren’t available offline yet",
+  "Notes.offlineHint": "Go online to load this group’s notes on this device.",
   "Notes.empty": "No notes yet",
   "Notes.emptyHint": "Notes you write here are shared with everyone in {group}.",
   "Notes.tickToMove": "Select the notes to move",
@@ -1686,6 +1743,11 @@ export default {
   "ProfileSecurity.noPassword": "None. You sign in with {names}.",
   "ProfileSecurity.passwordAsked": "Asked for when you sign in on a new device.",
   "ProfileSecurity.twoFactor": "Two-factor sign-in",
+  "ProfileSecurity.saveCodes": "Save your recovery codes",
+  "ProfileSecurity.codesHint":
+    "If you lose access to your authenticator app, use one of these codes to sign in. Each code works once. Keep these codes somewhere safe. You won’t see them again.",
+  "ProfileSecurity.downloadCodes": "Download codes",
+  "ProfileSecurity.savedCodes": "I've saved my codes",
   "ProfileSecurity.twoFactorText":
     "Signing in also asks for a code from an authenticator app, so a leaked password isn't enough.",
   "ProfileSecurity.app": "Authenticator app",
@@ -1719,6 +1781,10 @@ export default {
   "ProfileSecurity.turningOn": "Turning on…",
   "ProfileSecurity.turnOn": "Turn on",
   "ProfileSecurity.turnOffTitle": "Turn off two-factor sign-in?",
+  "ProfileSecurity.usePasskey": "Use my recent passkey sign-in",
+  "ProfileSecurity.turnOffWarning": "Signing in will no longer ask for a code.",
+  "ProfileSecurity.passkeyRetry":
+    "If you last signed in another way or more than five minutes ago, sign in again with your passkey. Then come back and try again within five minutes.",
   "ProfileSecurity.turnOffCode":
     "Signing in will no longer ask for a code. Enter a code from your authenticator app to confirm it's you. You can turn two-factor back on anytime.",
   "ProfileSecurity.turnOffPassword":
@@ -1868,12 +1934,47 @@ export default {
   "SignInMethods.passkeyName": "Passkey name",
   "SignInMethods.addedUsed": "Added <added></added> · Last used <used></used>",
   "SignInMethods.addedUnused": "Added <added></added> · Not used yet",
+  "SignInMethods.addedLinked": "Added <added></added>",
   "SignInMethods.usedHere": "Used on this device",
   "SignInMethods.linkedAccount": "Linked account",
   "SignInMethods.onlyPasskey": "This is your only way to sign in, so you can't remove it.",
   "SignInMethods.onlyLinked": "This is your only way to sign in, so you can't unlink it.",
   "SignInMethods.passkeyNotSaved": "Could not save the passkey. Try again.",
   "SignInMethods.passkeyOnDevice": "This device already has a passkey for your account.",
+  "SignInReview.notice":
+    "You reset your password. Other ways to sign in to your account still work.",
+  "SignInReview.review": "Review",
+  "SignInReview.title": "Other ways to sign in",
+  "SignInReview.intro":
+    "You reset your password on <date></date>. Everything listed here still gives access to your account without it. If you added all of it yourself, you can keep it. If not, remove it.",
+  "SignInReview.someInSecurity": "Remove only some in Security",
+  "SignInReview.removing":
+    "Removing signs out every device that signed in with anything listed here. Your password still works. To use a passkey or linked account again, add it again in your profile.",
+  "SignInReview.removingCurrent":
+    "Removing signs out every device that signed in with anything listed here, this one included. Sign in again with your password. To use a passkey or linked account again, add it again in your profile.",
+  "SignInReview.passkeysToo": "Delete removed passkeys from your password manager too.",
+  "SignInReview.telegramToo":
+    "Removing also unlinks your Telegram chat, which gets your notifications and can act for you. To unlink only the chat, go to Notifications in your profile.",
+  "SignInReview.passwordHint":
+    "Use your new password. Both choices need it, so nobody else can decide for you.",
+  "SignInReview.removeAll": "Remove all",
+  "SignInReview.removeBusy": "Removing…",
+  "SignInReview.keepAll": "Keep all",
+  "SignInReview.keepBusy": "Saving…",
+  "SignInReview.failed": "Could not save your choice. Try again.",
+  "SignInReview.removed": "Removed from your account",
+  "SignInReview.removedBody":
+    "The devices that signed in this way were signed out. Your password still works.",
+  "SignInReview.removedHere": "This device was signed out too. Sign in with your password.",
+  "SignInReview.kept": "Nothing was removed",
+  "SignInReview.keptBody": "You can remove a sign-in method anytime in your profile.",
+  "SupportView.viewing": "Viewing <person>{person}</person>’s account",
+  "SupportView.user": "user #{id}",
+  "SupportView.by": "Read-only view by <operator>{operator}</operator>. Nothing can be changed.",
+  "SupportView.byId": "Read-only view by operator #{id}. Nothing can be changed.",
+  "SupportView.leave": "Leave view",
+  "SupportView.leaving": "Leaving…",
+  "SupportView.leaveFailed": "Could not leave the view. Check your connection and try again.",
   "SignUpCodeScreen.checkFailed": "Could not check the code",
   "SignUpCodeScreen.offline": "Can't reach the server. Try again.",
   "SignUpCodeScreen.title": "Check your inbox",
@@ -2257,7 +2358,7 @@ export default {
   },
   "AccountDelete.copyFirst": "Want a copy first? <link>Download your data</link>.",
   "AccountDelete.deleteHidden": "Delete<hidden> my account</hidden>",
-  "AccountDelete.checking": "Checking your groups…",
+  "AccountDelete.checking": "Checking your account…",
   "AccountDelete.explain": {
     "one":
       "You'll be signed out on every device right away. Your account and the groups only you use are deleted for good in {count} day. Sign in before then to restore your account. Notes you wrote in other people's groups stay there, credited to “Deleted user”.",
@@ -2265,8 +2366,12 @@ export default {
       "You'll be signed out on every device right away. Your account and the groups only you use are deleted for good in {count} days. Sign in before then to restore your account. Notes you wrote in other people's groups stay there, credited to “Deleted user”.",
   },
   "AccountDelete.deleting": "Deleting…",
-  "AccountDelete.blocked":
-    "You own groups that other people still use or pay for. Sort out each one first, then come back.",
+  "AccountDelete.blocked": "Before you can delete your account, resolve each item below.",
+  "AccountDelete.personalPlan": "Your personal plan",
+  "AccountDelete.personalSubscription": "Cancel your personal plan first.",
+  "AccountDelete.personalEnding":
+    "Your plan is cancelled but runs until {day}. Wait for it to end.",
+  "AccountDelete.personalEndingPeriod": "Your plan is cancelled. Wait for the paid period to end.",
   "ApprovalPage.pageTitle": "Connect {app} · {product}",
   "ApprovalPage.title": "Connect {app} to {product}?",
   "ApprovalPage.selfNamed":
@@ -2309,7 +2414,14 @@ export default {
   "ApprovalPage.codeMissing":
     "Enter your password again, and the code from your authenticator app.",
   "ApprovalPage.codeInvalid": "That code didn't work. Enter your password again and a new code.",
-  "ApprovalPage.locked": "Too many wrong attempts. Wait a while and try again.",
+  "ApprovalPage.lockedMinutes": {
+    "one": "Too many wrong attempts. Try again in {count} minute.",
+    "other": "Too many wrong attempts. Try again in {count} minutes.",
+  },
+  "ApprovalPage.lockedHours": {
+    "one": "Too many wrong attempts. Try again in {count} hour.",
+    "other": "Too many wrong attempts. Try again in {count} hours.",
+  },
   "ApprovalPage.failed": "Something went wrong on our side. Nothing was approved. Try again.",
   "ApprovalPage.expiredTitle": "This request has expired",
   "ApprovalPage.expiredText": "Nothing was approved here. Go back to the app and connect again.",
@@ -2319,6 +2431,9 @@ export default {
   "ApprovalPage.unreachableTitle": "We couldn't check this app",
   "ApprovalPage.unreachableText":
     "{app} didn't send the details we need. Wait a few minutes, then connect again from the app.",
+  "ApprovalPage.untrustedTitle": "This app can't connect this way",
+  "ApprovalPage.untrustedText":
+    "{app} isn't on this server's list of trusted apps. If it lets you enter a Client ID and a Client secret, create credentials for it in your profile.",
   "ApprovalPage.redirectTitle": "The redirect address doesn't match",
   "ApprovalPage.redirectText":
     "We stopped here to keep your data safe. Connect again from the app. If this keeps happening, tell the people who make it.",
@@ -2386,9 +2501,20 @@ export default {
   "AuthScreen.signedInText": "Nothing to do here.",
   "AuthScreen.newHere": "New here? <link>Create an account</link>",
   "AuthScreen.haveAccount": "Already have an account? <link>Sign in</link>",
-  "AuthScreen.lostDevice": "Lost your device? <link>Back to sign in</link>",
+  "AuthScreen.lostDevice": "Lost your device? Use a recovery code",
+  "AuthScreen.recoveryTitle": "Use a recovery code",
+  "AuthScreen.recoveryHint":
+    "Enter one of the codes you saved when you set up two-factor authentication. Each code works once.",
+  "AuthScreen.recoveryCode": "Recovery code",
+  "AuthScreen.recoveryMissing": "Enter a recovery code.",
+  "AuthScreen.recoveryRejected":
+    "This code is incorrect or has already been used. Check it or try another recovery code.",
+  "AuthScreen.useAuthenticator": "Use an authenticator code instead",
   "AuthScreen.sending": "Sending…",
   "AuthScreen.orCreate": "or create an account",
+  "AuthScreen.price": "You start on the free plan.",
+  "AuthScreen.seePricing": "See pricing",
+  "AuthScreen.dataProtection": "How your data is protected",
   "AuthScreen.createAccount": "Create account",
   "AuthScreen.connectSignIn": "Sign in to continue connecting the app.",
   "AuthScreen.connectSignUp": "Create an account to continue connecting the app.",

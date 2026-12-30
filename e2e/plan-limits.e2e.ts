@@ -1,4 +1,5 @@
-import { type APIRequestContext, type Page } from "@playwright/test"
+import { callNote } from "./fixtures/notes.ts"
+import { type APIRequestContext, type Locator, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
 import { BILLING_WEBHOOK_PATH, proWebhook } from "./fixtures/billing.ts"
@@ -35,11 +36,27 @@ async function upgrade(request: APIRequestContext, groupId: string): Promise<voi
 }
 
 async function addNote(page: Page, groupId: string, title: string): Promise<NoteAdded> {
-  const response = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-    headers,
-    data: { id: uuidV7(), title, body: "" },
+  const response = await callNote(page.request, headers, `note.create`, {
+    groupId,
+    id: uuidV7(),
+    title,
+    body: "",
   })
   return { status: response.status(), body: await response.json() }
+}
+
+/** What the browser paints round an element, beside the theme's focus ring and gap colours. */
+function focusRingOf(target: Locator) {
+  return target.evaluate((element) => {
+    const probe = element.appendChild(document.createElement("span"))
+    probe.style.color = "var(--color-ring)"
+    const ring = getComputedStyle(probe).color
+    probe.style.color = "var(--color-focus-offset)"
+    const gap = getComputedStyle(probe).color
+    probe.remove()
+    const { boxShadow: shadow, outlineStyle: outline } = getComputedStyle(element)
+    return { shadow, outline, ring, gap }
+  })
 }
 
 interface NoteAdded {
@@ -56,7 +73,8 @@ interface NoteAdded {
 async function fillToNoteCap(page: Page, groupId: string): Promise<number> {
   for (let index = 1; index <= 1000; index++) {
     const added = await addNote(page, groupId, `Note ${index}`)
-    if (added.status === 201) continue
+    if (added.status === 200) continue
+    expect(added.status, JSON.stringify(added.body)).toBe(403)
     expect(added.body.error?.details?.entitlement, JSON.stringify(added.body)).toBe("maxNotes")
     return added.body.error!.details!.limit!
   }
@@ -75,11 +93,11 @@ test.describe("plan limits", () => {
         await expect(page).toHaveURL(BILLING_LANDING)
         expect(page.url()).toContain(groupId)
         const added = await addNote(page, groupId, "Before paying")
-        expect(added.status, JSON.stringify(added.body)).toBe(402)
+        expect(added.status, JSON.stringify(added.body)).toBe(403)
         expect(added.body.error?.details).toMatchObject({ entitlement: "maxNotes", limit: 0 })
       } else {
         await expect(page).toHaveURL(/\/notes$/)
-        expect((await addNote(page, groupId, "On Free")).status).toBe(201)
+        expect((await addNote(page, groupId, "On Free")).status).toBe(200)
       }
     } finally {
       await cleanup(request, owner, { soft: true })
@@ -97,15 +115,25 @@ test.describe("plan limits", () => {
       const freeNotes = await fillToNoteCap(page, groupId)
 
       const title = page.locator("[data-e2e=note-title]")
+      // Hold the billing read, so the notice arrives while the person is already typing.
+      let release = () => {}
+      const held = new Promise<void>((resolve) => release = resolve)
+      await page.route(`${apiBase}/api/groups/${groupId}/billing`, async (route) => {
+        await held
+        await route.continue()
+      })
       await gotoApp(page, "/notes/new", title)
-      // The form says so as it opens, before anything is typed.
+      await title.focus()
+      await page.keyboard.type("One too many")
+      release()
+      // The form says so once the plan is read, before anything is saved.
       const early = page.locator("[data-e2e=note-full]")
       await expect(early).toContainText(
         freeNotes > 0 ? `up to ${freeNotes} note` : "Choose a plan to start adding",
       )
       await expect(early.locator("[data-e2e=plan-refusal]")).not.toBeFocused()
-      await title.fill("One too many")
-      await page.locator("[data-e2e=note-save]").click()
+      await expect(title).toBeFocused()
+      await page.keyboard.press("Enter")
 
       const refusal = page.locator("[data-e2e=plan-refusal]")
       await expect(refusal).toBeFocused()
@@ -114,15 +142,31 @@ test.describe("plan limits", () => {
       )
       await expect(title).toHaveValue("One too many")
       await expect(early).toBeEmpty()
+      const ringColours: string[] = []
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme })
+        // The app repaints when its theme store hears of the change, a moment later.
+        await expect(page.locator(`html.dark`)).toHaveCount(colorScheme === "dark" ? 1 : 0)
+        const { shadow, outline, ring, gap } = await focusRingOf(refusal)
+        expect.soft(shadow, `${colorScheme} ring`).toContain(
+          `${gap} 0px 0px 0px 2px, ${ring} 0px 0px 0px 4px`,
+        )
+        expect.soft(outline, `${colorScheme} outline`).toBe("none")
+        ringColours.push(ring)
+      }
+      expect(ringColours[0]).not.toBe(ringColours[1])
+      await expect(refusal).toBeFocused()
       const listed = await page.request.get(`${apiBase}/api/groups/${groupId}/notes?limit=100`)
       expect((await listed.json()).notes).toHaveLength(freeNotes)
 
       // Following it would leave the typed draft, so the unsaved-text guard would ask first.
       await expect(refusal.getByRole("link", { name: "Open the Billing tab" }))
         .toHaveAttribute("href", `/groups/${groupId}/billing`)
+      await page.keyboard.press("Tab")
+      await expect(refusal.getByRole("link", { name: "Open the Billing tab" })).toBeFocused()
 
       await upgrade(request, groupId)
-      expect((await addNote(page, groupId, "On Pro")).status).toBe(201)
+      expect((await addNote(page, groupId, "On Pro")).status).toBe(200)
     } finally {
       await cleanup(request, owner, { soft: true })
     }

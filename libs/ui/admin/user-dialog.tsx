@@ -8,7 +8,7 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { Modal } from "@spy4x/preact-ui/modal"
 import { RadioChips } from "@spy4x/preact-ui/radio-chips"
 import { adminGrantableRoles, type AdminUserDetail, type UserRole } from "@domain/identity"
-import { adminUserName, roleLabel } from "./users-screen.tsx"
+import { adminUserName, adminUserSubtitle, roleLabel } from "./users-screen.tsx"
 import { ScreenForm } from "../shell/progressive.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAdminText } from "../shell/i18n.ts"
@@ -58,6 +58,12 @@ const ACTIONS: Record<AdminAction, { title: string; text: string; submit: string
       submit: `AdminUser.sendLink`,
       busy: `AdminUser.sending`,
     },
+    "reset-totp": {
+      title: `AdminUser.resetTotpTitle`,
+      text: `AdminUser.resetTotpText`,
+      submit: `AdminUser.resetTotp`,
+      busy: `AdminUser.turningOff`,
+    },
     "delete-guest": {
       title: `AdminUser.deleteGuestTitle`,
       text: `AdminUser.deleteGuestText`,
@@ -76,10 +82,16 @@ const ACTIONS: Record<AdminAction, { title: string; text: string; submit: string
       submit: `AdminUser.removePictureSubmit`,
       busy: `AdminUser.removing`,
     },
+    "view-as": {
+      title: `AdminUser.viewAsTitle`,
+      text: `AdminUser.viewAsText`,
+      submit: `AdminUser.viewAsSubmit`,
+      busy: `AdminUser.viewAsBusy`,
+    },
   }
 
 /** The actions that change nothing the person could lose: their dialog is not red. */
-const CALM_ACTIONS: readonly AdminAction[] = ["unblock", "change-role", "password-reset"]
+const CALM_ACTIONS: readonly AdminAction[] = ["unblock", "change-role", "password-reset", "view-as"]
 
 /**
  * The dialog of one action: what it does to whom, why the API refused it, and its button. A
@@ -108,6 +120,8 @@ export function ActionDialog(
   // The person's own role is picked first, so the button changes nothing until another is picked.
   const [role, setRole] = useState<UserRole>(detail.user.role)
   const session = detail.sessions.find((one) => one.id === sessionId)
+  // Turning two-factor off says which person of this name it is.
+  const person = action === "reset-totp" ? adminUserSubtitle(detail.user) : null
 
   if (action !== "change-role") {
     const input = action === "end-session" && sessionId !== null ? { sessionId } : undefined
@@ -129,6 +143,17 @@ export function ActionDialog(
       >
         <Stack>
           <p class="text-sm text-muted">{t.t(copy.text)}</p>
+          {person && (
+            <p class="text-sm">
+              <bdi
+                class="font-medium wrap-anywhere"
+                translate={false}
+                data-e2e="admin-action-person"
+              >
+                {person}
+              </bdi>
+            </p>
+          )}
           {action === "end-session" && session && (
             <p class="text-sm font-medium" data-e2e="admin-action-session">
               <span translate={session.deviceName ? false : undefined}>

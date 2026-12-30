@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { createThemeStore, ThemeValue } from "@spy4x/preact-signals/theme"
+import { RealtimeRequestError } from "@spy4x/realtime"
 import {
   saveSettings,
   type SettingsStore,
@@ -30,9 +31,12 @@ function server({ lateHints = false, racingHints = false } = {}) {
   }
   const devices: { refresh(): Promise<void> }[] = []
   const told: unknown[] = []
+  const refused: { error: Error | null } = { error: null }
   const hint = () => Promise.all(devices.map((device) => device.refresh()))
   return {
     devices,
+    /** What every later save is refused with, when set. */
+    refused,
     told,
     hint,
     get row() {
@@ -45,6 +49,7 @@ function server({ lateHints = false, racingHints = false } = {}) {
         return row
       }
       if (name === `preferences.save`) {
+        if (refused.error) throw refused.error
         const result = await saveSettings(preferencesDefinition, store, `7`, payload)
         // A late hint reaches the devices after the saving one has its answer.
         if (result.ok) {
@@ -343,6 +348,19 @@ describe(`saving from the dialog`, () => {
     expect(outcome).toEqual({ ok: false, reason: `offline` })
     expect(backend.row).toBeNull()
   })
+
+  it(`says a support view is read-only when it refuses the save`, async () => {
+    const backend = server()
+    const phone = device(backend)
+    await open(phone)
+    backend.refused.error = new RealtimeRequestError(`forbidden`, `no`, undefined, {
+      reason: `VIEW_ONLY`,
+    })
+
+    const outcome = await phone.state.saveDraft(0, DEFAULT_PREFERENCES)
+
+    expect(outcome).toEqual({ ok: false, reason: `viewOnly` })
+  })
 })
 
 describe(`the device's own zone`, () => {
@@ -432,6 +450,18 @@ describe(`starting a session`, () => {
 })
 
 describe(`signing out`, () => {
+  it(`keeps the device's zone choice when returning from a support view`, async () => {
+    const laptop = device(server(), { locale: `en-GB`, timeZone: `Asia/Bangkok` })
+    await open(laptop)
+    await laptop.state.save({ timeZone: `Europe/Berlin` })
+    laptop.state.keepZone()
+    laptop.state.reset({ keepCache: true })
+    laptop.state.reset({ keepCache: true })
+    expect(laptop.kept()).toBe(`Asia/Bangkok`)
+    await open(laptop)
+    expect(laptop.state.otherZone.value).toBeNull()
+  })
+
   it(`forgets the person's preferences and what this device kept`, async () => {
     const backend = server()
     const laptop = device(backend, { locale: `en-GB`, timeZone: `Asia/Bangkok` })

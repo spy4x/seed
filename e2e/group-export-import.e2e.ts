@@ -1,3 +1,4 @@
+import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext } from "@playwright/test"
 import { writeFile } from "node:fs/promises"
 import { expect, test } from "./fixtures/stack.ts"
@@ -41,11 +42,7 @@ test.describe("exporting and importing a group", () => {
       await payForGroup(page.request, apiBase, groupId)
       const titles = ["Groceries", "Holiday plan", "School run"]
       for (const title of titles) {
-        const note = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-          headers,
-          data: { id: uuidV7(), title, body: "" },
-        })
-        expect(note.status(), await note.text()).toBe(201)
+        await seedNote(page.request, headers, { groupId, id: uuidV7(), title, body: "" })
       }
 
       await gotoApp(page, `/groups/${groupId}`, page.locator("[data-e2e=group-general-name]"))

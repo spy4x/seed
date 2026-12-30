@@ -1,5 +1,5 @@
 /// <reference lib="deno.ns" />
-/** What failed in one group of `test.ts`, for the list that ends a red run. */
+/** What failed in one group of `test.ts`: its trimmed output, and the list that ends a red run. */
 
 import { toFileUrl } from "@std/path"
 import { ANSI, BLOCK_START, killedBy, OUTPUT_END, type Run, SUMMARY } from "./test-stopped.ts"
@@ -63,4 +63,38 @@ export function failuresIn(run: Run, paths: string[], cwd = Deno.cwd()): string[
   if (cause) return [`${group}: ${cause}`, ...failedResults(lines)]
   const found = section(lines) ?? unloaded(lines, cwd)
   return found.length ? found : [`${group}: exit code ${run.code}`]
+}
+
+const PASSED = / \.\.\. ok \(/
+const BLOCK_END = /^----- (post-test )?output end -----$/
+
+/**
+ * The output of a failed group without what passed: the result lines of passing tests and steps,
+ * the output those tests printed, the "running N tests" headers and the "Check" lines. Failed tests,
+ * their output,
+ * the ERRORS section and anything else stay.
+ */
+export function failuresOf(output: string): string {
+  // Lines, with each output block gathered into one entry; a block belongs to the result line
+  // that follows it.
+  const entries: string[][] = []
+  let block: string[] | undefined
+  for (const line of output.split(`\n`)) {
+    const plain = line.replace(ANSI, ``)
+    if (block) {
+      block.push(line)
+      if (BLOCK_END.test(plain)) block = undefined
+    } else if (BLOCK_START.test(plain)) entries.push(block = [line])
+    else entries.push([line])
+  }
+  const kept = entries.filter((entry, index) => {
+    const plain = entry[0].replace(ANSI, ``)
+    if (entry.length > 1 || BLOCK_START.test(plain)) {
+      const result = entries.slice(index + 1).find((next) => next.length === 1)?.[0] ?? ``
+      return !PASSED.test(result.replace(ANSI, ``))
+    }
+    return !PASSED.test(plain) && !/ \.\.\.$/.test(plain) && !/^Check /.test(plain) &&
+      !/^running \d+ tests? from /.test(plain)
+  })
+  return kept.flat().join(`\n`).replace(/\n{3,}/g, `\n\n`).trim()
 }

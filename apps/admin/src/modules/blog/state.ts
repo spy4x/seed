@@ -68,6 +68,8 @@ export interface BlogEditorState {
   id: string
   /** The post as saved, or `null` until the create page saves it. */
   post: BlogPost | null
+  /** First create that may have committed without a reply, until this editor saves or closes. */
+  unconfirmedCreate?: BlogDraft
   /** What the fields show. */
   value: BlogDraft
   loading: boolean
@@ -269,9 +271,15 @@ export function createBlogState(
     } else history.value = { ...history.value, selectedError: result.error.message }
   }
 
-  /** Puts a saved or changed post in the editor, keeping nothing typed since: there was none. */
-  const show = (saved: BlogPost) => {
-    editor.value = savedEditor(saved)
+  /** Writes omit delivery results. Keep the detail read only for the same mailing. */
+  const showWrite = (saved: BlogPost) => {
+    const prior = editor.value.post
+    const keep = !saved.newsletterOutcome && prior?.newsletterOutcome &&
+      prior.id === saved.id && prior.newsletterList === saved.newsletterList &&
+      prior.newsletterSentAt === saved.newsletterSentAt
+    editor.value = savedEditor(
+      keep ? { ...saved, newsletterOutcome: prior.newsletterOutcome } : saved,
+    )
   }
 
   /**
@@ -298,7 +306,7 @@ export function createBlogState(
       return null
     }
     dialog.value = NO_DIALOG
-    show(result.data.post)
+    showWrite(result.data.post)
     return result.data.post
   }
 
@@ -359,7 +367,7 @@ export function createBlogState(
       editor.value = { ...editor.value, loading: true, loadError: null }
       const result = await request<{ post: BlogPost }>(`${API}/posts/${id}`)
       if (!current(id)) return
-      if (result.ok) show(result.data.post)
+      if (result.ok) editor.value = savedEditor(result.data.post)
       else if (result.status === 404) editor.value = { ...freshEditor(id), notFound: true }
       else editor.value = { ...editor.value, loading: false, loadError: result.error.message }
     },
@@ -427,30 +435,44 @@ export function createBlogState(
         return null
       }
       editor.value = { ...open, errors: {}, saveStatus: `saving` }
-      const result = open.post
-        ? await request<{ post: BlogPost }>(
+      const update = (post: BlogPost) =>
+        request<{ post: BlogPost }>(
           `${API}/posts/${open.id}`,
           postBody({
             ...fieldsOf(open.value),
-            version: open.post.version,
-            ...(open.post.status === `published` && { significantUpdate: open.significantUpdate }),
+            version: post.version,
+            ...(post.status === `published` && { significantUpdate: open.significantUpdate }),
           }),
         )
-        : await request<{ post: BlogPost }>(
+      const create = (draft: BlogDraft) =>
+        request<{ post: BlogPost }>(
           `${API}/posts`,
-          postBody({ id: open.id, ...fieldsOf(open.value) }),
+          postBody({ id: open.id, ...fieldsOf(draft) }),
         )
+      let result = open.post ? await update(open.post) : await create(open.value)
+      const original = open.unconfirmedCreate
+      if (
+        !result.ok && result.error.reason === `ID_ALREADY_EXISTS` && original &&
+        !sameBlogDraft(original, open.value)
+      ) {
+        // Only an exact replay confirms the author's unchanged first version.
+        if (!current(open.id)) return null
+        result = await create(original)
+        if (!current(open.id)) return null
+        if (result.ok) result = await update(result.data.post)
+      }
       if (!current(open.id)) return null
       if (!result.ok) {
         editor.value = {
           ...editor.value,
+          ...(!open.post && result.status === 0 && { unconfirmedCreate: original ?? open.value }),
           saveStatus: result.status === 0 ? `failed` : `unsaved`,
           ...refusal(result),
         }
         return null
       }
       beforeShow?.(result.data.post)
-      show(result.data.post)
+      showWrite(result.data.post)
       return result.data.post
     },
 
@@ -487,7 +509,7 @@ export function createBlogState(
 
     /**
      * Learns once whether the operator is the public demo's admin, as the upload tokens do. Outside
-     * the demo, or when either read fails, "Insert image" shows and the API's refusal says the rest.
+     * the demo, or when either read fails, "Insert image" shows if Files is on.
      */
     async readDemo(): Promise<void> {
       if (demo.value !== null) return

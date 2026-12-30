@@ -1,5 +1,6 @@
-# Publishes the template's images to Docker Hub when a v<digit>* tag is pushed. A product copied
-# from the template changes `IMAGE_PREFIX` below and the secrets in Woodpecker, nothing else.
+# Publishes images to Docker Hub for a v<digit>* tag. .github/workflows/release.yml waits for this
+# workflow, then attaches the downloads to the GitHub release. A product copied from the template
+# changes `IMAGE_PREFIX` below and the secrets in Woodpecker, nothing else.
 #
 # The images, each named `$IMAGE_PREFIX-<name>`:
 #   base  Dockerfile.base: Deno, the system packages and the installed dependencies. Not run by
@@ -93,6 +94,13 @@ steps:
             exit 1
           fi
           echo "$${CI_COMMIT_TAG} ($${CI_COMMIT_SHA}) is on main."
+          if [ "$${CI_REPO:?}" = spy4x/seed ]; then
+            timeout 120 apk add --no-cache bash curl jq
+            bash infra/scripts/seed-hourly.sh --release || {
+              echo "Check the annotated tag and both hourly runs in docs/releases.md before retrying." >&2
+              exit 1
+            }
+          fi
 
   changelog:
     # Writes apps/mpa/changelog.json from the history of the tagged commit, for the website's

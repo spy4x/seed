@@ -20,7 +20,7 @@ import { OnThisPage, type OnThisPageLink } from "@spy4x/preact-ui/on-this-page"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { breadcrumbListJsonLd } from "@spy4x/platform/universal/seo"
 import { createFormatters, type Formatters } from "@spy4x/time/format"
-import { FORM_ACTIONS, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { FORM_ACTIONS, LANGUAGE_PARAM, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
 import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { BLOG_PATH, RSS_PATH } from "./blog.ts"
 import { AUTHOR_URL, REPOSITORY_URL, SITE_ICON, SITE_NAME, TRY_ENTRY } from "./brand.ts"
@@ -97,21 +97,44 @@ export function ogImageAlt(key: OgImageKey): string {
 /** The size of every Open Graph image, in pixels. */
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const
 
+type SpaKey = "spaOrigin" | "demoOrigin" | "canTry" | "inviteOnly" | "language"
+
 /**
- * The SPA's sign-in and sign-up pages, and `/try`, which starts a guest account: the
- * website has no session, the product signs people in. `/try` is the demo's when `DEMO_ORIGIN`
- * puts the demo on a host of its own. A link to `try` carries `rel="nofollow"`
- * ({@link TRY_REL}), and the app's `robots.txt` keeps crawlers off it.
+ * The SPA's sign-in and sign-up pages (no sign-up while `inviteOnly`), and `/try`, which starts a
+ * guest account: the website has no session, the product signs people in. `/try` is the demo's when
+ * `DEMO_ORIGIN` puts the demo on a host of its own. A link to `try` carries `rel="nofollow"`
+ * ({@link TRY_REL}), and the app's `robots.txt` keeps crawlers off it. On a translated page
+ * `signUp` and `try` carry its language; `signIn` never does, since the account keeps its own.
  */
 export function spaLinks(
-  { spaOrigin, demoOrigin = spaOrigin }: Pick<State, "spaOrigin" | "demoOrigin">,
-): { signIn: string; signUp: string; try: string } {
+  { spaOrigin, demoOrigin, canTry, inviteOnly, language }: Pick<State, SpaKey>,
+  next?: string,
+) {
+  const address = (url: string, next?: string) => {
+    const query = new URLSearchParams(next ? { next } : {})
+    if (language !== DEFAULT_LANGUAGE) query.set(LANGUAGE_PARAM, language)
+    return query.size > 0 ? `${url}?${query}` : url
+  }
+  const demo = canTry ? address(`${demoOrigin ?? spaOrigin}/try`, next) : undefined
+  const signIn = `${spaOrigin}${SCREEN_PATHS.signIn}`
+  const signUp = inviteOnly ? undefined : address(`${spaOrigin}${SCREEN_PATHS.signUp}`)
   return {
-    signIn: `${spaOrigin}${SCREEN_PATHS.signIn}`,
-    signUp: `${spaOrigin}${SCREEN_PATHS.signUp}`,
-    try: `${demoOrigin}/try`,
+    signIn,
+    signUp,
+    try: demo,
+    primary: {
+      href: demo ?? signUp ?? signIn,
+      rel: demo ? TRY_REL : undefined,
+      "data-umami-event": demo ? "try-demo" : signUp ? "sign-up" : "sign-in",
+    },
+    label: demo ? TRY_ENTRY.label : signUp ? "CtaBand.signUp" : "SiteFooter.signIn",
+    cta: demo
+      ? { demoHref: demo }
+      : { ask: "account" as const, signUpHref: signUp, signInHref: signIn },
   }
 }
+
+export type SpaLinks = ReturnType<typeof spaLinks>
 
 /** The `rel` of every link to the app's `/try`: opening it makes an account, so no crawler should. */
 export const TRY_REL = `nofollow`
@@ -278,8 +301,7 @@ export interface SiteFrameProps {
   state: Pick<
     State,
     | "webAppOrigin"
-    | "spaOrigin"
-    | "demoOrigin"
+    | SpaKey
     | "newsletter"
     | "formTicket"
     | "blog"
@@ -355,7 +377,11 @@ export function SiteFrame(
           noindex={head.noindex}
           jsonLd={head.jsonLd}
           alternates={languageAlternates(origin, path, head)
-            .map(({ hreflang, href }) => ({ lang: hreflang, url: href }))}
+            .map(({ hreflang, href }) => ({
+              lang: hreflang,
+              url: href,
+              ogLocale: isSiteLanguage(hreflang) ? ogLocale(hreflang) : undefined,
+            }))}
         />
         {head.markdown && (
           <link rel="alternate" type="text/markdown" href={`${origin}${head.markdown}`} />
@@ -365,7 +391,7 @@ export function SiteFrame(
             rel="alternate"
             type="application/rss+xml"
             title={t.t(`Blog.name`, { site: SITE_NAME })}
-            href={`${origin}${RSS_PATH}`}
+            href={`${origin}${href(RSS_PATH)}`}
           />
         )}
       </Head>
@@ -408,10 +434,14 @@ export function SiteFrame(
                 searchPage={`${href(SEARCH_PAGE_PATH)}?q=`}
                 groupOrder={Object.values(searchGroups(t))}
                 links={[
-                  { id: `try`, label: t.t(`SiteFrame.tryDemo`), href: spa.try },
+                  ...(spa.try
+                    ? [{ id: `try`, label: t.t(`SiteFrame.tryDemo`), href: spa.try }]
+                    : []),
                   { id: `docs`, label: t.t(`SiteSearchCommand.docs`), href: href(DOCS_PATH) },
                   { id: `sign-in`, label: t.t(`SiteFooter.signIn`), href: spa.signIn },
-                  { id: `sign-up`, label: t.t(`SiteSearchCommand.signUp`), href: spa.signUp },
+                  ...(spa.signUp
+                    ? [{ id: `sign-up`, label: t.t(`SiteSearchCommand.signUp`), href: spa.signUp }]
+                    : []),
                   { id: `star`, label: t.t(`SiteSearchCommand.star`), href: REPOSITORY_URL },
                 ]}
                 theme={{
@@ -421,18 +451,23 @@ export function SiteFrame(
                 }}
               />
               <Button
-                href={spa.try}
-                rel={TRY_REL}
+                {...spa.primary}
                 size="sm"
                 // The home page's hero has the one primary demo button.
                 variant={path === `/` ? `outline` : `primary`}
-                data-e2e="site-try-demo"
-                data-umami-event="try-demo"
+                data-e2e={spa.try ? "site-try-demo" : undefined}
                 data-umami-event-from="header"
               >
-                {/* The full label breaks into two lines on a phone. */}
-                <span class="whitespace-nowrap sm:hidden">{t.t(`SiteFrame.tryDemoShort`)}</span>
-                <span class="max-sm:hidden">{t.t(`SiteFrame.tryDemo`)}</span>
+                {spa.try
+                  ? (
+                    <>
+                      <span class="whitespace-nowrap sm:max-lg:hidden">
+                        {t.t(`SiteFrame.tryDemoShort`)}
+                      </span>
+                      <span class="max-sm:hidden lg:hidden">{t.t(`SiteFrame.tryDemo`)}</span>
+                    </>
+                  )
+                  : t.t(spa.signUp ? `SiteSearchCommand.signUp` : `SiteFooter.signIn`)}
               </Button>
             </div>
           </>
@@ -648,7 +683,7 @@ function footerGroups(
   t: Translator<string>,
   href: (path: string) => string,
   path: string,
-  spa: { signIn: string; try: string },
+  spa: SpaLinks,
   blog: boolean,
   contactLinks: readonly PublicContactLink[],
 ): SiteFooterGroup[] {
@@ -672,7 +707,7 @@ function footerGroups(
         { label: t.t(`SiteNav.pricing`), href: href(`/pricing`) },
         { label: t.t(`GetApp.navLink`), href: href(`/app`) },
         // The library's footer links take no `rel`; the app's robots.txt keeps crawlers off `/try`.
-        { label: t.t(`SiteFrame.tryDemo`), href: spa.try },
+        ...(spa.try ? [{ label: t.t(`SiteFrame.tryDemo`), href: spa.try }] : []),
         { label: t.t(`SiteFooter.signIn`), href: spa.signIn },
       ],
     },

@@ -156,6 +156,9 @@ CREATE TABLE users (
     picture_type VARCHAR(20),
     -- #464: where the picture stands (`PictureState`): 1 preparing, 2 ready, 3 refused.
     picture_state SMALLINT,
+    -- #2718: when the password was last reset, until the person has reviewed the passkeys and
+    -- linked accounts added up to then. `NULL` when there is nothing to review.
+    sign_in_review_since TIMESTAMPTZ,
     CONSTRAINT users_role_check CHECK (role >= 1 AND role <= 4),
     CONSTRAINT users_mfa_check CHECK (mfa = ANY (ARRAY[1, 2, 3])),
     CONSTRAINT users_id_auth_users_fkey FOREIGN KEY (id) REFERENCES auth_users (id)
@@ -191,6 +194,8 @@ CREATE TABLE groups (
     imported_at TIMESTAMPTZ,
     changes_oldest_sequence BIGINT DEFAULT 0 NOT NULL,
     time_zone VARCHAR(64) DEFAULT 'UTC' NOT NULL,
+    deleted_actor_active TSTZMULTIRANGE DEFAULT '{}' NOT NULL,
+    deleted_actors_together TSTZMULTIRANGE DEFAULT '{}' NOT NULL,
     CONSTRAINT groups_name_check CHECK (length(btrim(name)) BETWEEN 1 AND 100),
     CONSTRAINT groups_description_check CHECK (char_length(description) <= 500),
     CONSTRAINT groups_color_check CHECK (color ~ '^#[0-9a-f]{6}$'),
@@ -204,6 +209,7 @@ CREATE INDEX idx_groups_updated_id_active
     WHERE deleted_at IS NULL;
 CREATE INDEX idx_groups_deleted_at ON groups (deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX idx_groups_created_by ON groups (created_by_user_id);
+CREATE INDEX idx_groups_deleted_actor_active ON groups (id) WHERE deleted_actor_active <> '{}';
 
 CREATE TABLE group_members (
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -234,6 +240,7 @@ CREATE TABLE user_totp (
     failed_attempts INT4 DEFAULT 0 NOT NULL,
     locked_until TIMESTAMPTZ,
     last_failure_at TIMESTAMPTZ,
+    recovery_code_hashes TEXT[] DEFAULT '{}' NOT NULL,
     CONSTRAINT user_totp_secret_check CHECK (length(secret) BETWEEN 1 AND 256),
     CONSTRAINT user_totp_last_accepted_step_check CHECK (last_accepted_step >= 0),
     CONSTRAINT user_totp_failed_attempts_check CHECK (failed_attempts >= 0)
@@ -336,6 +343,21 @@ CREATE OR REPLACE TRIGGER erase_group_audit_details
     BEFORE UPDATE OF group_id ON audit_events
     FOR EACH ROW WHEN (OLD.group_id IS NOT NULL AND NEW.group_id IS NULL)
     EXECUTE FUNCTION erase_group_audit_details();
+
+-- An older API can still write a destination name during rollout or after rollback.
+CREATE OR REPLACE FUNCTION omit_move_destination() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.details := NEW.details - 'groupName';
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER omit_move_destination
+    BEFORE INSERT ON audit_events
+    FOR EACH ROW WHEN (NEW.event_kind IN ('note.moved_out', 'group.data_moved_out')
+        AND NEW.details ? 'groupName')
+    EXECUTE FUNCTION omit_move_destination();
 
 CREATE TABLE outbox_events (
     id UUID PRIMARY KEY,
@@ -588,6 +610,9 @@ CREATE TABLE subscriptions (
     active_since TIMESTAMPTZ,
     -- When the provider first reported this subscription canceled; any other status clears it.
     canceled_at TIMESTAMPTZ,
+    -- Whether the provider reports this subscription on the founding rate. Added last by
+    -- migration 2027_02_10_0006_billing_founding_places.sql.
+    founding BOOLEAN DEFAULT FALSE NOT NULL,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
     CONSTRAINT subscriptions_past_due_since_check
@@ -654,6 +679,17 @@ CREATE TABLE billing_events (
     event_type INT2 NOT NULL,
     received_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT billing_events_event_type_check CHECK (event_type BETWEEN 1 AND 7)
+);
+
+CREATE TABLE billing_invoices (
+    invoice_id TEXT PRIMARY KEY,
+    event_id VARCHAR(255) NOT NULL UNIQUE REFERENCES billing_events(id),
+    occurred_at TIMESTAMPTZ NOT NULL,
+    customer_id TEXT,
+    subscription_id TEXT,
+    amount BIGINT NOT NULL,
+    currency TEXT NOT NULL,
+    decimals SMALLINT NOT NULL
 );
 
 -- Invitations to a group. See the migration for the why.
@@ -1214,6 +1250,7 @@ CREATE TABLE blog_posts (
     cover_file VARCHAR(120),
     crossposted_at TIMESTAMPTZ,
     devto_url VARCHAR(2000),
+    newsletter_skipped BOOLEAN DEFAULT FALSE NOT NULL,
     CONSTRAINT blog_posts_slug_unique UNIQUE (slug),
     CONSTRAINT blog_posts_slug_check CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     CONSTRAINT blog_posts_status_check CHECK (status IN ('draft', 'scheduled', 'published')),
@@ -1279,6 +1316,12 @@ CREATE TRIGGER blog_posts_slug_update
     AFTER UPDATE OF slug ON blog_posts
     FOR EACH ROW WHEN (OLD.slug IS DISTINCT FROM NEW.slug)
     EXECUTE FUNCTION keep_blog_slug_redirect();
+
+-- #3026: the slugs of deleted mailed posts. See migration 2027_02_10_0013_blog_mailed_slugs.sql.
+CREATE TABLE blog_mailed_slugs (
+    slug VARCHAR(100) PRIMARY KEY,
+    sent_at TIMESTAMPTZ NOT NULL
+);
 
 -- #418: a post's earlier versions. See migration 2026_12_14_0001_blog_post_revisions.sql.
 CREATE TABLE blog_post_revisions (
@@ -1787,6 +1830,7 @@ CREATE TABLE imports (
     keep JSONB,
     input_reason VARCHAR(64),
     input_payload JSONB,
+    refusal JSONB,
     CONSTRAINT imports_status_check CHECK (status BETWEEN 1 AND 7),
     CONSTRAINT imports_file_size_check CHECK (file_size >= 0),
     CONSTRAINT imports_failure_check CHECK ((failure IS NULL) = (failed_at IS NULL)),
@@ -2335,8 +2379,26 @@ CREATE TABLE departed_group_cohorts (
     CONSTRAINT departed_group_cohorts_groups_check CHECK (groups > 0)
 );
 
+-- A limited founding rate. One row is one place not available: held while its checkout is open,
+-- kept for good once the subscription has been active (`settled_at`). `checked_at` is when the
+-- release job last looked and kept it, so kept rows go to the back of its queue.
+-- See migration 2027_02_10_0006_billing_founding_places.sql.
+CREATE TABLE billing_founding_places (
+    id UUID PRIMARY KEY,
+    plan_id VARCHAR(64) NOT NULL,
+    group_id UUID REFERENCES groups(id) ON DELETE SET NULL,
+    checkout_ids TEXT[] NOT NULL DEFAULT '{}',
+    checkout_key TEXT,
+    expires_at TIMESTAMPTZ NOT NULL,
+    subscription_id TEXT UNIQUE,
+    settled_at TIMESTAMPTZ,
+    checked_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    UNIQUE (plan_id, group_id)
+);
+
 -- #2056: the parts of a large group import, its preview and its result. See migration
--- 2027_02_10_0005_group_import_uploads.sql.
+-- 2027_02_10_0018_group_import_uploads.sql.
 CREATE TABLE group_import_uploads (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,

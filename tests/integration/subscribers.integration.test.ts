@@ -107,12 +107,11 @@ Deno.test(`a subscriber's mails are written in the language of the page they sig
   await withSchema(async (sql) => {
     const setup = { ...SETUP, siteUrl: `https://www.example.com` }
     const sender = recordingSender()
-    const processor = createOutboxProcessor(
+    const processor = createOutboxProcessor({
       sql,
-      { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
-      null,
-      setup,
-    )
+      mail: { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
+      subscribers: setup,
+    })
 
     await t.step(
       `an address that asked on an English page gets the English confirm mail`,
@@ -132,7 +131,7 @@ Deno.test(`a subscriber's mails are written in the language of the page they sig
     )
 
     await t.step(
-      `one that asked on a Spanish page gets it in Spanish, linking the Spanish page`,
+      `a Spanish confirmation links to the Spanish page when served and the default page otherwise`,
       async () => {
         await enqueueSubscriberMail(
           sql,
@@ -144,7 +143,8 @@ Deno.test(`a subscriber's mails are written in the language of the page they sig
         await processor.drainOnce()
 
         expect(sender.sent.at(-1)?.subject).toBe(`Confirma tu suscripción a app.example.com`)
-        linkIn(sender.sent.at(-1)!, `https://www.example.com/es/subscribe/confirm?`)
+        const prefix = isSiteLanguage(`es`) && DEFAULT_LANGUAGE !== `es` ? `/es` : ``
+        linkIn(sender.sent.at(-1)!, `${setup.siteUrl}${prefix}/subscribe/confirm?`)
       },
     )
 
@@ -178,12 +178,11 @@ Deno.test(`a confirm link opens a page the website serves, in every language (#2
   await withSchema(async (sql) => {
     const setup = { ...SETUP, siteUrl: `https://www.example.com` }
     const sender = recordingSender()
-    const processor = createOutboxProcessor(
+    const processor = createOutboxProcessor({
       sql,
-      { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
-      null,
-      setup,
-    )
+      mail: { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
+      subscribers: setup,
+    })
     for (const language of LANGUAGES) {
       const to = `${language.toLowerCase()}@example.com`
       await enqueueSubscriberMail(sql, SUBSCRIBER_CONFIRM_MAIL_JOB, `news`, to, language)

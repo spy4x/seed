@@ -26,18 +26,21 @@ never overwritten.
      -c 'ALTER DATABASE "<db>" RENAME TO "<db>_before_restore"' -c 'CREATE DATABASE "<db>"'
    ```
 
-3. List this project's database snapshots:
+3. List this project's database snapshots. Keep `--build` on each run so Compose builds from
+   the current checkout. An older backup image can run an outdated restore script.
 
    ```sh
-   deno task compose run --rm backup restore
+   deno task compose run --build --rm backup restore
    ```
 
 4. Choose one by its date. The newest is not always right: a snapshot made after the damage holds
-   the damage.
+   the damage. A snapshot tagged `incomplete` comes from a run that did not finish, so its files
+   may be missing. The snapshots of one run share a `run-…` tag, which pairs the database with the
+   files.
 5. Restore it by its id. It names the snapshot and its time before it changes anything:
 
    ```sh
-   deno task compose run --rm backup restore <snapshot id>
+   deno task compose run --build --rm backup restore <snapshot id>
    ```
 
    Its last step signs everyone out and prints how many sessions, tokens and invitations it ended.
@@ -227,6 +230,8 @@ worker stopped until the checks below pass. Nobody needs to pay again.
    on Free unless it has another entitlement.
    Check that `billing_purchases` lists each paid one-time checkout exactly once by `checkout_id`
    for the right group, product and quantity. Check for new events during recovery too.
+   With a founding rate, compare `billing_founding_places` with the subscriptions on the founding
+   prices: a restored database can have lost places, and the count would then read too high.
    Inspect `outbox_events` and `billing_duplicate_subscriptions` for pending cancellations,
    refunds or other stale billing jobs. Resolve any mismatch before starting the worker or
    reopening the app.
@@ -357,9 +362,11 @@ The steps above read restic snapshots. With a copy your own tool made, as
    sudo install -m 600 -o 1000 -g 1000 vapid.json infra/configs/vapid.json
    ```
 
-4. Keep the worker stopped. Follow [Restore](#restore) steps 6 and 7, including migrations,
+4. Compare access and block people again, as [What a restore undoes](#what-a-restore-undoes) says,
+   before the app starts.
+5. Keep the worker stopped. Follow [Restore](#restore) steps 6 and 7, including migrations,
    mail reconciliation and payment recovery, before starting it last.
-5. Put the file store back as [The file store](#the-file-store) steps 1, 4 and 5 say, with your
+6. Put the file store back as [The file store](#the-file-store) steps 1, 4 and 5 say, with your
    copy in place of `restored-files/run/files`: the blocks go to `.volumes/garage/data`, and the
    newest `meta/snapshots/*/db.sqlite` to `.volumes/garage/meta/db.sqlite`. Leave out the
    `rm -r restored-files` there, and delete your copy once the files have proven right.
@@ -449,8 +456,8 @@ Restore into a spare database once, so you know the backup can be read before yo
 2. List the snapshots and restore one into it:
 
    ```sh
-   deno task compose run --rm backup restore
-   deno task compose run --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
+   deno task compose run --build --rm backup restore
+   deno task compose run --build --rm -e PGDATABASE=<db>_restore_test backup restore <snapshot id>
    ```
 
    To check the sessions and tokens too, add `--keep-sign-ins` after the id. Never start the app on

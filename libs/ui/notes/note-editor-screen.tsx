@@ -156,10 +156,10 @@ export function NoteEditorScreen(props: NoteEditorScreenProps): JSX.Element {
             <>
               <p role="alert">{t.t(`NoteEditor.lostAccess`)}</p>
               <Field id="note-title" label={t.t(`NoteEditor.titleLabel`)}>
-                <Textarea readOnly rows={2} value={props.value.title} />
+                <Textarea dir="auto" readOnly rows={2} value={props.value.title} />
               </Field>
               <Field id="note-body" label={t.t(`NoteEditor.text`)}>
-                <Textarea readOnly rows={8} value={props.value.body} />
+                <Textarea dir="auto" readOnly rows={8} value={props.value.body} />
               </Field>
             </>
           )
@@ -309,6 +309,7 @@ function ReadOnlyNote(
         <p
           class="whitespace-pre-wrap break-words text-base"
           data-e2e="note-read-body"
+          dir="auto"
           translate={false}
         >
           {value.body}
@@ -338,9 +339,13 @@ function Editor(props: WithGroup): JSX.Element {
   const [choosingGroup, setChoosingGroup] = useState(false)
   const hasMenu = note !== null && (moveTargets.length > 0 || props.onDelete !== undefined)
   const title = useRef<HTMLTextAreaElement>(null)
+  // The app keeps "Enter a title." while the person types, so the screen drops it once they have.
+  const titleError = errors.title === `NoteMessages.titleRequired` && value.title.trim()
+    ? null
+    : errors.title
   useEffect(() => {
-    if (errors.title) title.current?.focus()
-  }, [errors.title])
+    if (titleError) title.current?.focus()
+  }, [titleError])
   // The same checks as the menu items: a dialog opens only where the menu would offer it.
   const request = props.requestDialog
   useEffect(() => {
@@ -353,8 +358,12 @@ function Editor(props: WithGroup): JSX.Element {
   }, [request])
   return (
     <ScreenForm
-      pending={saving}
-      onSubmit={onSave}
+      pending={saving || props.moving}
+      onSubmit={() => {
+        onSave?.()
+        // The same refusal twice changes nothing above, so focus moves from here.
+        if (!value.title.trim()) title.current?.focus()
+      }}
     >
       <EditorPage>
         <PageHeader
@@ -367,10 +376,13 @@ function Editor(props: WithGroup): JSX.Element {
               rows={1}
               id="note-title"
               data-e2e="note-title"
+              dir="auto"
               name="title"
               aria-label={t.t(`NoteEditor.titleLabel`)}
-              aria-invalid={errors.title ? "true" : undefined}
-              aria-describedby={errors.title ? "note-title-error" : undefined}
+              aria-invalid={titleError ? "true" : undefined}
+              aria-describedby={titleError ? "note-title-error" : undefined}
+              // Native required would stop submission before the editor can show its error.
+              aria-required="true"
               autocomplete="off"
               placeholder={t.t(`NoteEditor.titleLabel`)}
               class="-mx-2 block w-screen max-w-full min-w-0 resize-none overflow-hidden rounded-md border-0 bg-transparent px-2 py-2 sm:py-0 text-xl font-semibold text-foreground field-sizing-content placeholder:text-muted hover:bg-hover focus:bg-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus sm:text-2xl"
@@ -386,10 +398,24 @@ function Editor(props: WithGroup): JSX.Element {
               }}
               onInput={(e) =>
                 onChange?.({ ...value, title: e.currentTarget.value.replace(/\r?\n/g, " ") })}
-              required
             />
           }
-          subtitle={group.name}
+          // The title's error goes first, so it sits right under its field.
+          subtitle={titleError
+            ? (
+              <>
+                <span
+                  id="note-title-error"
+                  class="block text-danger"
+                  data-e2e="note-title-error"
+                  dir="auto"
+                >
+                  {messageText(t, titleError)}
+                </span>
+                <span class="block" dir="auto">{group.name}</span>
+              </>
+            )
+            : group.name}
           subtitleDataE2E="notes-group"
           menuDataE2E="note-menu"
           menu={hasMenu && (
@@ -419,11 +445,6 @@ function Editor(props: WithGroup): JSX.Element {
         {props.intro}
         <Stack>
           {note && props.authorship && <AuthorshipLine authorship={props.authorship} />}
-          {errors.title && (
-            <p id="note-title-error" class="text-sm text-danger" data-e2e="note-title-error">
-              {messageText(t, errors.title)}
-            </p>
-          )}
           {!note && (
             // Out of the flow while empty, so it adds no gap.
             <div role="status" class="empty:absolute" data-e2e="note-full">
@@ -517,7 +538,7 @@ function Editor(props: WithGroup): JSX.Element {
         <ConfirmDialog
           title={t.t(`NoteEditor.deleteTitle`)}
           message={t.t(`NoteEditor.deleteMessage`, {
-            title: isolate(value.title),
+            title: isolate(note.savedTitle),
             group: isolate(group.name),
           })}
           confirmLabel={t.t(`NoteEditor.deleteConfirm`)}
@@ -555,6 +576,7 @@ function NoteFields(
       <Field id="note-body" label={t.t(`NoteEditor.text`)}>
         <Textarea
           data-e2e="note-body"
+          dir="auto"
           name="body"
           rows={8}
           class="min-h-48 field-sizing-content"

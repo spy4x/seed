@@ -4,14 +4,14 @@ language: zh-CN
 translationOf: rebuilding-financy-on-seed-part-1
 title: "用 Seed 重建 Pursekin（一）：在 SaaS 模板上做一个真实产品"
 seoTitle: "用 Seed 重建 Pursekin：在 SaaS 模板上做真实产品"
-description: "我正在用 Seed 重建 Pursekin，我的开源记账应用。第一篇：为什么推倒重来、副本是怎么开始的，以及和 Seed 的第一次同步结果如何。"
+description: "真实的产品能不能从 SaaS 模板起步，之后还一直收到模板的更新？我正拿自己的开源记账应用 Pursekin 来试。"
 tldr:
-  - "我的开源记账应用 Pursekin 以 Seed 副本的身份重新开始。旧版本冻结在一个分支里，作为它曾经能做什么的参考。"
-  - "第一个提交是 Seed 的文件，加上 Pursekin 自己的 19 个文件：许可证、README、代理规则、产品文档和两个 .seed 文件。"
-  - "第一次同步发生在复制后一天、换完品牌之后，带来了 Seed 的 19 个提交、616 个文件，没有任何冲突。"
-  - "目前还没有任何记账功能。任何产品都需要的东西先在 Seed 里做，Pursekin 再通过同步拿到。"
+  - "可以。产品能从 Seed 的副本起步，之后继续接收 Seed 的更新。我的开源记账应用 Pursekin 就是这么做的。"
+  - "到第一次同步时，Seed 已经改了 616 个文件，同步没有一处冲突，而那时 Pursekin 已经换了名字和颜色。"
+  - "任何产品都用得上的东西，先在 Seed 里做。Pursekin 只留和钱有关的部分。"
+  - "11 月 9 日时，它还没有地方录入一笔开支。现在能用了，演示也开放了。"
 topic: 公开构建
-intro: "我正在用 Seed 重建 Pursekin，一个面向个人或家庭的开源记账应用，并且边做边写。第一篇：为什么扔掉旧代码，一个产品如何从 Seed 起步，以及第一次同步是什么样子。"
+intro: "我扔掉了开源记账应用 Pursekin 的代码，从一份 Seed 的副本重新开始。到第二天，Seed 已经改了 616 个文件。我同步了一次，没有一处冲突。这里写副本是怎么来的，哪些东西改放进了 Seed，还有我在自己的教程里发现的两个坑。"
 coverAlt: "一株年轻的紫色植物从开裂的灰色花盆移进新的紫色花盆，旁边一株大的紫色植物在给它浇水。"
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -20,95 +20,75 @@ newsletter: true
 devto: false
 ---
 
-能不能在 SaaS 模板上做一个真实的产品，同时还能持续拿到模板的更新？我现在正用
-[Pursekin](https://github.com/spy4x/pursekin)（2026 年 12 月 1 日前名为 Financy）做这件事。Pursekin 是我做的免费开源（AGPL-3.0）记账应用，
-面向个人或家庭。2026 年 11 月 3 日，Pursekin 作为 Seed 的副本重新开始；11 月 4 日，它拿到了第一批 Seed
-的更新：19 个提交、616 个文件、零冲突。这个系列会跟着重建的进度一路记录。
+在 SaaS 模板上可以做出真实的产品，之后还能一直收到模板的更新。我正在用 [Pursekin](https://github.com/spy4x/pursekin) 这么做，它是我免费开源（AGPL-3.0）的记账应用，给个人或家庭用。2026 年 12 月 1 日之前，它叫 Financy。
 
-这里的一切都是公开的：每个数字都来自 GitHub 上的两个仓库，你可以自己用 git 数一遍。
+2026 年 11 月 3 日，Pursekin 以 Seed 副本的身份重新开始。到第二天，Seed 已经改了 616 个文件。第一次同步，一处冲突都没有。
+
+两个仓库都是公开的，数字对不对，你可以用 git 自己查。
 
 ## 为什么重建 Pursekin，而不是修修补补？
 
-第一版 Pursekin 从 2025 年 4 月开始，积累了 157 个提交。它能管理多种货币的账户、在货币之间换算，也有端到端
-测试。但它也有我不再信任的代码：很多是当年借助那时的 AI 模型匆忙写出来的，要变成我想要的产品，它的结构、
-状态管理和同步本来就都得重写。
+我从 2025 年 4 月开始开发第一版 Pursekin，前后一共提交了 157 次。它能管多种货币的账户，能在货币之间换算，也有端到端测试。
 
-答案的另一半，是 Pursekin 缺的东西。一个家庭记账应用需要带双因素认证的登录、带角色的群组、在所有设备上
-实时更新、能离线使用的应用、管理后台和公开网站。这些是任何 SaaS 的基础设施，不是记账本身，而我刚好用整个
-10 月把其中大部分做进了 Seed（[10 月新增内容](/blog/whats-new-in-seed-october-2026)，英文）。在 Pursekin 里再写
-一遍，恰恰是 Seed 想帮人避免的错误。
+它也有很多我不再信任的代码。不少是用当时的 AI 模型赶出来的，一看就知道。结构、状态管理和同步，全都得改。
 
-所以旧版 Pursekin 冻结在 [`legacy`](https://github.com/spy4x/pursekin/tree/legacy) 分支里。它是 Pursekin
-**做什么**的参考（功能、记账规则、边界情况），从来不是**怎么做**的参考：连一个辅助函数都不搬。从旧代码里
-拿来的记账规则只是假设：先变成测试，再写新代码。
+缺的东西也很多。一个给家庭用的记账应用，在有人记下第一笔开支之前，就需要双重验证登录、带角色的群组、实时更新、离线可用和管理后台。其中大部分，我刚好在 10 月[做进了 Seed](/blog/whats-new-in-seed-october-2026)（英文）。在 Pursekin 里再写一遍，正是 Seed 想帮人避开的错误。
+
+所以旧代码冻结在 [`legacy`](https://github.com/spy4x/pursekin/tree/legacy) 分支上。我去那里只看 Pursekin 以前能做什么，一行都不搬，连小工具函数也不搬。在那里找到的金钱规则，先写成测试，再写成新代码。
 
 ## Pursekin 是怎么从 Seed 起步的？
 
-一个拉取请求：[pursekin#83](https://github.com/spy4x/pursekin/pull/83)。内容是 Seed 的文件，加上让副本
-变成 Pursekin 的 19 个文件。这个数字是我把 Pursekin 的第一个提交和它记录的 Seed 提交对比后数出来的：
+靠一个拉取请求，[pursekin#83](https://github.com/spy4x/pursekin/pull/83)。里面是 Seed 的文件，其中 19 个不一样，让这份副本成为 Pursekin。这样可以列出来：
 
 ```sh
 git fetch https://github.com/spy4x/seed main
 git diff --stat "$(git show 3d267c6f:.seed/commit)" 3d267c6f
 ```
 
-这 19 个文件是：AGPL-3.0 许可证（Seed 的 MIT 声明单独放在一个文件里）；一份坦白说明应用还不能用的
-README；Pursekin 的 `AGENTS.md`，也就是每个参与的智能体和人都要遵守的规则；产品文档；发布流水线里的镜像名，
-保证 Pursekin 的标签永远不会覆盖 Seed 的镜像；删掉的 4 个 Seed 加密服务器配置文件；以及让同步成为可能的
-两个文件。
+大多数你都猜得到：AGPL-3.0 许可证，旁边保留 Seed 的 MIT 声明；一份承认应用还没做好的 README；产品文档；给智能体的规则。有一处很容易忘。发布流水线换了自己的镜像名，这样 Pursekin 发版永远不会覆盖 Seed 的镜像。
 
-这两个文件就是全部诀窍。`.seed/commit` 记录副本对应的 Seed 提交，`.seed/skip` 列出 Pursekin 永远不接收
-更新的 Seed 路径，比如 README。同步就是从这个提交到 Seed 当前 `main` 的 `git diff`，用三方合并应用。完整
-步骤在
-[Start a product from Seed and keep getting its updates](/blog/start-a-product-from-seed-and-keep-its-updates)
-（英文）里，这篇讲的是我真正照着做之后发生了什么。
+同步靠两个小文件。`.seed/commit` 记着副本对应的是 Seed 的哪个提交。`.seed/skip` 列出 Pursekin 永远不从 Seed 拿的路径，比如 README。
+
+之后的同步，就是从那个提交到 Seed 当前 `main` 的一次 `git diff`，再用三方合并应用进来。每一步都写在 [Start a product from Seed and keep getting its updates](/blog/start-a-product-from-seed-and-keep-its-updates)（英文）里。
 
 ## 第一次同步真的成功了吗？
 
-成功了，而且我还故意给它设了个小陷阱。同步之前，Pursekin 已经改过 Seed 的文件：
-[pursekin#123](https://github.com/spy4x/pursekin/pull/123) 给了它名字、一个钱包图标和自己的蓝色，替换掉
-Seed 的紫色，涉及 32 个文件。只能在没动过的副本上成功的同步，证明不了什么。
+成功了，而且那时 Pursekin 已经不是一份没动过的副本。[pursekin#123](https://github.com/spy4x/pursekin/pull/123) 给了它名字、钱包图标，还把 Seed 的紫色换成蓝色，一共改了 32 个文件。只有在你什么都没改时才管用的同步，说明不了什么。
 
-接着，[pursekin#127](https://github.com/spy4x/pursekin/pull/127) 把 Seed 从 `ec61062b` 升到
-`d9641f03`。这是 Seed 的 19 个拉取请求、616 个改动文件，`git apply --3way` 一次应用，没有冲突。其中包括：
+接着 [pursekin#127](https://github.com/spy4x/pursekin/pull/127) 拿来了复制之后 Seed 合并的内容，`git apply --3way` 一句怨言都没有。Pursekin 得到了：
 
 - 用邮件里的验证码登录；
-- 月付价格旁边的年付价格；
+- 可以在月价旁边再提供年价；
 - 整个群组共用的时区；
-- 除了 Deno，API 和 worker 也能在 Node 和 Bun 上运行；
+- API 和后台任务除了 Deno，也能在 Node 和 Bun 上运行；
 - 一个设置，决定产品的更新日志从哪里开始。
 
-这次同步也暴露了一个产品要手动做的步骤。Seed 刚加了 `AGENTS.seed.md`，这是 Seed 自己仓库的规则；
-Pursekin 删掉了它，并写进 `.seed/skip`，这样以后的同步不会再把它带回来。同步之后，Pursekin 和 Seed 有 59 个
-文件不同，每一个都是 Pursekin 有意改的。
+还有一步得手动做。Seed 当时刚加了 `AGENTS.seed.md`，那是它自己仓库的规则。Pursekin 把它删掉，写进 `.seed/skip`，以后的同步就不会再带回来。
+
+后来的同步并不都这么顺。[12 月 28 日那次](https://github.com/spy4x/pursekin/pull/1109)在一个浏览器测试里起了冲突，Pursekin 保留了自己的版本。
 
 ## 什么该放进 Seed，而不是 Pursekin？
 
-任何 SaaS 都需要的东西。Pursekin 的 `AGENTS.md` 规定了顺序：任何项目都能用的代码放进共享库
-`@spy4x/*`；任何基于 Seed 的产品都需要的代码放进 Seed；只有记账产品才需要的东西（账户、交易、预算、汇率）
-才留在 Pursekin。不写“以后再搬”的本地临时实现：“以后”正是分叉越走越远的原因。
+别的 SaaS 也会用到的一切。任何项目都能用的代码进共享库 `@spy4x/*`，任何基于 Seed 的产品都需要的代码进 Seed。Pursekin 只留和钱有关的：账户、交易、预算、汇率。
 
-上面列表里有三项正是这样。Pursekin 需要按年计费，一个家庭的“一个月”需要所有成员共用一个时区，它的更新日志
-也不能从旧应用好几年的提交开始。这些都和钱无关，所以都先在 Seed 里实现，再通过同步来到 Pursekin。11 月 3
-日和 4 日，Seed 新开了 31 个提到 Pursekin 的 issue，到 11 月 5 日其中 8 个已经关闭。
+我不允许“以后再搬”的临时代码。分支就是从那个“以后”开始走远的。
 
-重建还发现了我自己步骤里的漏洞。产品要从 Seed 网站上去掉的东西的清单漏了好几个文件；第 1 步记录的是 Seed
-最新的提交，而它可能比副本更新，这样第一次同步就会悄悄跳过中间的提交。两处都已在 Seed 修好
-（[seed#811](https://github.com/spy4x/seed/pull/811)），[指南](/zh-CN/docs/products)现在会告诉你如何找到
-和你的文件完全一致的那个提交。这个修复对你比对我更有用：下一个基于 Seed 的产品不会再踩这个坑。
+上面清单里有三项就是这么来的。Pursekin 需要按年收费。一家人需要同一个时区，这样每个人的月底才在同一刻。更新日志也不该用我刚扔掉的那个应用的提交来开头。
+
+重建还让我在自己的教程里发现了两个坑。教程让你记下 Seed 最新的提交，可它可能比你的副本还新，第一次同步就会一声不吭地跳过中间的提交。我列的那份“从 Seed 网站上删掉什么”的清单，也漏了好几个文件。
+
+两个都[修好了](https://github.com/spy4x/seed/pull/811)，[指南](/zh-CN/docs/products)现在写明了怎样找到你的副本真正对应的提交。
 
 ## 还有什么没做完？
 
-几乎全部。在我写这篇文章时，Financy 就是换上了 Financy 名字、许可证和颜色的 Seed。账户、交易、预算的页面都
-还没有，所以现在请先别用。连名字都还没定：[pursekin#126](https://github.com/spy4x/pursekin/issues/126) 在讨论
-上线前要不要改名。（最后改了：现在叫 Pursekin。）
+11 月 9 日时，大部分都没做完。Pursekin 有账户，也有全家的总额，却没有地方录入一笔交易。这个功能 11 月 13 日才在 [pursekin#214](https://github.com/spy4x/pursekin/pull/214) 里加上。
 
-计划是公开的：[Pursekin 的 issue](https://github.com/spy4x/pursekin/issues) 分成 7 个里程碑，从打地基到上线，
-再到上线之后。它们在 Seed 里碰到的每个缺口都会在 Seed 里修好，所以这个系列会同时展示两边：Pursekin 需要了
-什么，Seed 又从中学到了什么。
+名字也得换。[pursekin#126](https://github.com/spy4x/pursekin/issues/126) 问要不要保留 Financy。11 月 8 日我说不要，12 月 1 日起它就叫 Pursekin。
+
+到 12 月 28 日，它能用了，你可以到[演示](https://demo.pursekin.com)里随便点。正式上线的版本还在前面，挡路的东西都列在[未关闭的 issue](https://github.com/spy4x/pursekin/issues) 里。
 
 ## 继续关注
 
-[Watch Pursekin 的仓库](https://github.com/spy4x/pursekin)，就能看到每个拉取请求落地；订阅这个博客，第二篇会
-发到你的邮箱。如果你正要开始自己的产品，[指南](/zh-CN/docs/products)就是 Pursekin 在用的那一份；如果某一步在
-你那里失败了，请[提一个 issue](https://github.com/spy4x/seed/issues)：这说明步骤里还少一行。
+[关注仓库](https://github.com/spy4x/pursekin)，就能看到每个拉取请求进来。订阅博客，第二篇会用邮件发给你。
+
+准备做自己的产品？Pursekin 照着做的就是[这份指南](/zh-CN/docs/products)。哪一步走不通，就[提一个 issue](https://github.com/spy4x/seed/issues)。里面有两个坑是我自己掉进去才发现的，下一个很乐意让给你。

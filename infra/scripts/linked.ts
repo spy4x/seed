@@ -8,6 +8,7 @@ const COMMIT = /^[0-9a-f]{40}$/
 const PACKAGE = /"((?:npm|jsr):(?:@[^/"]+\/)?[^@/"]+)@([^/"]+)(\/[^"]*)?"/g
 const RELEASE = `Release the library, then run deno task unlink.`
 
+/** A failure that another attempt would only repeat. `linked.sh` does not retry it. */
 class InvalidLink extends Error {}
 
 interface Manifest {
@@ -45,7 +46,11 @@ function commit(line: string): [string, string] {
 
 async function download(url: string): Promise<Uint8Array> {
   const response = await fetch(url, { redirect: `error`, signal: AbortSignal.timeout(120_000) })
-  if (!response.ok) throw Error(`Cannot fetch ${url} (HTTP ${response.status})`)
+  if (!response.ok) {
+    const message = `Cannot fetch ${url} (HTTP ${response.status})`
+    // The library has no such commit. Any other status can pass.
+    throw response.status === 404 ? new InvalidLink(message) : Error(message)
+  }
   return new Uint8Array(await response.arrayBuffer())
 }
 
@@ -76,9 +81,11 @@ function extract(
         name.includes(`//`) ||
         name.split(`/`).some((part) => part === `..` || part === `.`)
       ) {
-        throw Error(`Unsafe library archive path: ${name}`)
+        throw new InvalidLink(`Unsafe library archive path: ${name}`)
       }
-      if ((size += originalSize) > 128 * 1024 * 1024) throw Error(`Library archive is too large`)
+      if ((size += originalSize) > 128 * 1024 * 1024) {
+        throw new InvalidLink(`Library archive is too large`)
+      }
       return !name.endsWith(`/`) &&
         !/(^|\/)(docs|media|infra|tests?|node_modules)\/|\.(test|spec)\.tsx?$/.test(name)
     },
@@ -86,7 +93,9 @@ function extract(
   const root = manifest(strFromU8(files[prefix + `deno.jsonc`]))
   const packages = new Map<string, Manifest>()
   for (const member of root.workspace ?? []) {
-    if (!/^\.\/[\w-]+$/.test(member)) throw Error(`Invalid archive workspace member: ${member}`)
+    if (!/^\.\/[\w-]+$/.test(member)) {
+      throw new InvalidLink(`Invalid archive workspace member: ${member}`)
+    }
     const folder = member.slice(2)
     const file = files[prefix + folder + `/deno.json`] ?? files[prefix + folder + `/deno.jsonc`]
     if (!file) continue

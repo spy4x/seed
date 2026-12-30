@@ -44,7 +44,7 @@ import {
   resolveBody,
   type ResolvedBody,
   warnHiddenFigures,
-} from "../../../post-figures.tsx"
+} from "@ui/blog/post-figures.tsx"
 import { PostComments } from "../../../components/post-comments.tsx"
 import { PostSegments } from "../../../components/post-segments.tsx"
 import { useSite } from "../../../use-site.tsx"
@@ -124,7 +124,7 @@ export const handler = define.handlers({
         {ctx.state.formTicket ? <NewsletterBand ticket={ctx.state.formTicket} /> : (
           <CtaBand
             title={t.t(`Blog.ctaTitle`, { site: SITE_NAME })}
-            demoHref={spaLinks(ctx.state).try}
+            {...spaLinks(ctx.state).cta}
           />
         )}
         <ReadNext posts={readNext} />
@@ -258,7 +258,6 @@ function PostBody(
                   : []),
               ]}
             />
-            {post.topic && <p class="font-mono text-sm font-medium text-primary">{post.topic}</p>}
             <h1 class="text-3xl font-semibold tracking-tight text-balance lg:text-4xl">
               {post.title}
             </h1>

@@ -1,7 +1,7 @@
 import type postgres from "postgres"
 import type { TelegramClient } from "@spy4x/integrations/telegram"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { isLanguage, TELEGRAM_METHOD } from "@domain/identity"
+import { TELEGRAM_METHOD } from "@domain/identity"
 import { notificationSentence, type SentenceRow } from "../notifications/sentence.ts"
 import { translatorFor } from "../telegram/words.ts"
 import { enqueueJob, type JobHandler, OUTBOX_RETENTION_DAYS } from "./jobs.ts"
@@ -50,21 +50,18 @@ interface MessageRow extends postgres.Row, SentenceRow {
   chatId: string | null
 }
 
-/**
- * The message and its button in the person's saved language: the inbox's sentence
- * ({@link notificationSentence}), and the button's word in the same language.
- */
+/** The button uses the same language as the sentence. */
 export function telegramText(row: SentenceRow): { text: string; open: string } {
-  const language = isLanguage(row.language) ? row.language : `en`
+  const { text, language } = notificationSentence(row)
   return {
-    text: notificationSentence(row),
+    text,
     open: translatorFor(language).t(`TelegramNotification.open`),
   }
 }
 
 /**
  * Sends the notification the row names to the chat of the person's linked Telegram account, as
- * the inbox writes it and in their saved language, with a button that opens its page. Unlinked, deleted or blocked by then,
+ * the inbox writes it, with a button that opens its page. Unlinked, deleted or blocked by then,
  * or a notification gone: nothing is sent. The row goes once the job is done. Telegram refusing
  * the chat (the person blocked the bot, 403, or the chat is gone, 400) drops the message, since a
  * retry would be refused the same way; any other failure throws, so the job is retried.
@@ -79,7 +76,8 @@ export function telegramNotificationJob(deps: TelegramNotificationDeps): JobHand
         SELECT k.subject FROM auth_keys k
         JOIN users u ON u.id = k.user_id AND u.deleted_at IS NULL AND u.blocked_at IS NULL
         WHERE k.user_id = m.user_id AND k.method = ${TELEGRAM_METHOD}
-      ) AS "chatId", p.value->>'language' AS language, p.value->>'locale' AS locale
+      ) AS "chatId", p.value->>'language' AS language, p.value->>'locale' AS locale,
+        p.first_locale AS "firstLocale"
       FROM telegram_messages m
       JOIN notifications n ON n.id = m.notification_id
       LEFT JOIN user_preferences p ON p.user_id = m.user_id

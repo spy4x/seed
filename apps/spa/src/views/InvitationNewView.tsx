@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks"
+import { useEffect, useLayoutEffect, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { useAppText } from "@ui/shell/i18n.ts"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
@@ -11,6 +11,7 @@ import { InvitationNewScreen } from "@ui/groups/invitation-new-screen.tsx"
 import { GuestRefusalDialog } from "@ui/profile/guest-profile.tsx"
 import { GROUP_PATHS } from "@ui/shell/progressive.tsx"
 import { billingStore } from "../state/billing.ts"
+import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { groupsStore } from "../state/groups.ts"
 import { leaveGuard } from "../state/leave.ts"
 import { invitationsStore } from "../state/invitations.ts"
@@ -37,11 +38,11 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   const group = groups.find((candidate) => candidate.id === groupId) ?? null
   const allowed = group !== null && canManageInvitations(group.role)
   // The page starts from an empty form and no link, whatever an earlier page left in the store.
-  useEffect(() => {
+  useLayoutEffect(() => {
     invites.closeGroup()
     return () => invites.closeGroup()
   }, [groupId])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!allowed) return
     void invites.open(groupId)
     // The group's page has read the plan already. A second read drops it until the server answers,
@@ -82,6 +83,8 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   if (isGuestSession()) {
     return (
       <GuestRefusalDialog
+        demo={demoMode.value}
+        signUpUrl={demoSignUpUrl.value}
         action="invite"
         navigate={navigate}
         onClose={() => navigate(GROUP_PATHS.members(groupId), { replace: true })}

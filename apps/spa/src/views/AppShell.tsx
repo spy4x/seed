@@ -7,6 +7,7 @@ import { canManageBilling, canViewActivity, canWrite } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
 import {
+  API_TOKEN_PATHS,
   GROUP_PATHS,
   NOTE_PATHS,
   profilePath,
@@ -41,6 +42,9 @@ import { selectionStore } from "../state/selection.ts"
 import { newNoteStore } from "../state/new-note.ts"
 import { feedbackStore } from "../state/feedback.ts"
 import { FeedbackLayer } from "./FeedbackLayer.tsx"
+import { SignInReviewNotice } from "@ui/auth/sign-in-review.tsx"
+import { signInReviewStore } from "../state/sign-in-review.ts"
+import { SignInReviewLayer } from "./SignInReviewLayer.tsx"
 import { tagsStore } from "../state/tags.ts"
 import { toasts } from "../state/toasts.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
@@ -60,13 +64,17 @@ import {
   watchUnsentChanges,
 } from "../modules.ts"
 import { signOutRedirect } from "./sign-in-gate.ts"
+import { useSupportView } from "./support-view.tsx"
+import { refusedInView } from "./view-only.ts"
 import { languageChoice } from "./language-choice.ts"
 import { shellUser } from "./shell-user.ts"
 import { UnsentSignOut } from "./UnsentSignOut.tsx"
 import { reviewChanges } from "./review-changes.ts"
 import { createSignOutCheck } from "./sign-out-check.ts"
 import { GUEST_PATHS, GuestBanner, GuestSignOutDialog } from "@ui/auth/guest-screens.tsx"
+import { guestTask } from "../guest-task.ts"
 import {
+  guestBannerTask,
   hideGuestBanner,
   isGuestBannerHidden,
   isGuestSession,
@@ -175,6 +183,8 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
     dialog: askingGuest.value
       ? (
         <GuestSignOutDialog
+          demo={demoMode.value}
+          signUpUrl={demoSignUpUrl.value}
           onCancel={() => askingGuest.value = false}
           onKeep={() => {
             askingGuest.value = false
@@ -299,7 +309,11 @@ export function AppShell(
   // The palette's registry reads it for sizes in a detail; the shortcuts dialog lists its commands.
   const { locale } = useFormat()
   const guest = isGuestSession(user)
-  const { onSignOut, dialog } = useSignOut(guest)
+  const own = useSignOut(guest)
+  // In a view every "Sign out" leaves it: nothing on this device is the person's to lose.
+  const supportView = useSupportView(user)
+  const onSignOut = supportView?.leave ?? own.onSignOut
+  const { dialog } = own
   // Hidden on this browser once dismissed; the profile keeps its own entry to the same page.
   const bannerHidden = useSignal(guest && isGuestBannerHidden(user.id))
   const groups = groupsStore.groups.value
@@ -324,8 +338,10 @@ export function AppShell(
   })
   useShortcuts(rows, singleKeys.on.value)
   const switchGroup = (groupId: string) => {
-    // Both creation forms keep their draft on the page when the selection changes.
+    // These three creation pages stay as they are when the selection changes: a new tag, group or
+    // API token keeps its draft, and a new token its secret, so nothing is asked.
     if (
+      matchRoute(parser, API_TOKEN_PATHS.new, location)[0] ||
       matchRoute(parser, TAG_PATHS.new, location)[0] ||
       matchRoute(parser, GROUP_PATHS.new, location)[0]
     ) return void selectionStore.select(groupId)
@@ -378,7 +394,9 @@ export function AppShell(
       },
       runPageCommand,
       // The profile's Appearance section sets it the same way.
-      setTheme: (theme) => themeStore.set(theme as Parameters<typeof themeStore.set>[0]),
+      setTheme: (theme) => {
+        if (!refusedInView()) themeStore.set(theme as Parameters<typeof themeStore.set>[0])
+      },
       openShortcuts: () => shortcutsOpen.value = true,
       openFeedback: feedbackStore.show,
       signOut: onSignOut,
@@ -401,9 +419,10 @@ export function AppShell(
     shortcuts: rows,
     activityGroupId,
     billingGroupId,
-    canInstall: install.mode.value === "prompt",
+    canInstall: install.mode.value === "prompt" && !supportView,
     slashKey: singleKeys.on.value,
     guest,
+    demo: demoMode.value,
     twoFactor: user.mfa === UserMFAStatus.CONFIGURED,
     benchmark: benchmarkOpen(),
     notes,
@@ -436,11 +455,15 @@ export function AppShell(
       // The profile's Account section offers the code itself; the banner would only repeat it
       // there, and `/profile` shows that section from `md` up. With nothing to show it is left
       // out, because the frame keeps a margin under any banner it gets.
-      banner={guest
+      // The support view comes first and replaces the rest: the operator can answer none of them.
+      banner={supportView
+        ? supportView.banner
+        : guest
         ? location.startsWith(GUEST_PATHS.keep) || bannerHidden.value ? undefined : (
           <GuestBanner
             wipeAt={demoMode.value ? nextPacificMidnight(new Date()) : null}
             signUpUrl={demoSignUpUrl.value}
+            task={demoMode.value ? guestBannerTask(guestTask, user.id, location) : null}
             navigate={navigate}
             onDismiss={() => {
               hideGuestBanner(user.id)
@@ -448,6 +471,8 @@ export function AppShell(
             }}
           />
         )
+        : signInReviewStore.review.value
+        ? <SignInReviewNotice onReview={() => void signInReviewStore.show()} />
         : location === profilePath("account") || location === SCREEN_PATHS.profile ||
             !showsEmailBanner(emailStore.status.value)
         ? undefined
@@ -465,6 +490,8 @@ export function AppShell(
       {dialog}
       {guestRefusal.value && (
         <GuestRefusalDialog
+          demo={demoMode.value}
+          signUpUrl={demoSignUpUrl.value}
           action={guestRefusal.value}
           navigate={navigate}
           onClose={() => guestRefusal.value = null}
@@ -472,6 +499,7 @@ export function AppShell(
       )}
       {notes && <NewNoteLayer navigate={navigate} />}
       <FeedbackLayer />
+      <SignInReviewLayer />
     </AppFrame>
   )
 }

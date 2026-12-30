@@ -22,7 +22,7 @@ import { I18nContext } from "@spy4x/preact-ui/i18n"
 import app from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
 import appAr from "@i18n/app/ar.ts"
-import { seedAutomaticLocale } from "@platform/i18n.ts"
+import { seedAutomaticLocale } from "@platform/automatic-locale.ts"
 
 /** The `app` catalog's English, as a screen without a provider reads it. */
 const EN = createTranslator({ language: `en`, catalogs: [{ source: app }] })
@@ -354,6 +354,64 @@ describe(`note attachments section`, () => {
     expect(has(`[aria-label="Retry tickets.png"]`)).toBe(false)
   })
 
+  for (
+    const [files, bytes, entitlement] of [
+      [100, 180, `maxAttachments`],
+      [101, 201, `maxAttachments`],
+      [90, 200, `storageBytes`],
+      [37, 201, `storageBytes`],
+    ] as const
+  ) {
+    it(`warns before picking at ${files} files and ${bytes} MB without moving focus (#2969)`, async () => {
+      await mount(<RecordAttachments {...base} usage={null} />)
+      const picker = find(`#${ATTACH_BUTTON_ID}`)
+      picker.focus()
+      const region = find(`[role=status]`)
+      expect(region.textContent).toBe(``)
+      const usage = { ...base.usage!, files, bytes: bytes * MB }
+      await act(() => render(<RecordAttachments {...base} usage={usage} />, root!))
+      expect(region.querySelector(`[data-entitlement=${entitlement}]`) !== null).toBe(true)
+      expect(document.activeElement === picker).toBe(true)
+      expect(find(`[data-e2e=note-attachments-quota]`).textContent).toBe(
+        `Family uses ${files} of 100 files and ${bytes} MB of 200 MB.`,
+      )
+      await act(() => render(<RecordAttachments {...base} />, root!))
+      expect(region.textContent).toBe(``)
+    })
+  }
+
+  it(`replaces the advance warning with the focused server refusal`, async () => {
+    const props = { ...base, usage: { ...base.usage!, files: 100 } }
+    await mount(<RecordAttachments {...props} />)
+    expect(find(`[data-e2e=plan-refusal]`).textContent).toContain(`100 files`)
+    const plan = {
+      code: `PLAN_LIMIT_REACHED`,
+      entitlement: `storageBytes`,
+      limit: MB,
+      canUpgrade: false,
+    } as const
+    await act(() => render(<RecordAttachments {...props} plan={plan} />, root!))
+    expect(root!.querySelectorAll(`[data-e2e=plan-refusal]`).length).toBe(1)
+    expect(document.activeElement === find(`[data-entitlement=storageBytes]`)).toBe(true)
+  })
+
+  it(`leaves out advance warnings for viewers, disabled uploads and uncapped plans`, async () => {
+    const usage = { ...base.usage!, files: 100 }
+    await mount(<RecordAttachments {...base} usage={usage} items={[pdf]} />)
+    expect(has(`[data-e2e=plan-refusal]`)).toBe(true)
+    for (
+      const props of [
+        { usage, readOnly: true },
+        { usage, canAttach: false },
+        { usage: { ...usage, maxFiles: null, maxBytes: null } },
+        { usage: { ...usage, maxFiles: 0, maxBytes: 0 } },
+      ]
+    ) {
+      await act(() => render(<RecordAttachments {...base} {...props} items={[pdf]} />, root!))
+      expect(has(`[data-e2e=plan-refusal]`)).toBe(false)
+    }
+  })
+
   it(`says in words, not only in colour, that the group's room is almost full`, async () => {
     await mount(<RecordAttachments {...base} usage={{ ...base.usage!, files: 90 }} />)
     expect(find(`[data-e2e=note-attachments-quota]`).textContent).toBe(
@@ -400,22 +458,22 @@ describe(`note attachments section`, () => {
 
   it(`announces a finished upload once, in one status region`, async () => {
     await uploads([uploading], [pdf])
-    expect(statuses()).toEqual([`scan.pdf uploaded.`])
+    expect(statuses()).toEqual([``, `scan.pdf uploaded.`])
   })
 
   it(`announces the first file attached to an empty note`, async () => {
     await uploads([], [uploading], [pdf])
-    expect(statuses()).toEqual([`scan.pdf uploaded.`])
+    expect(statuses()).toEqual([``, `scan.pdf uploaded.`])
   })
 
   it(`announces a failed upload, then its retry's success`, async () => {
     await uploads([uploading], [{ ...pdf, status: `failed` }])
-    expect(statuses()).toEqual([`scan.pdf: Upload failed.`])
+    expect(statuses()).toEqual([``, `scan.pdf: Upload failed.`])
     for (const items of [[uploading], [pdf]]) {
       await act(() => render(<RecordAttachments {...base} items={items} />, root!))
       await settle()
     }
-    expect(statuses()).toEqual([`scan.pdf uploaded.`])
+    expect(statuses()).toEqual([``, `scan.pdf uploaded.`])
   })
 })
 

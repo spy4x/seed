@@ -5,6 +5,7 @@
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { stub } from "@std/testing/mock"
 import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
@@ -20,6 +21,7 @@ import { BLOG_SEARCH_MAX_LENGTH, BLOG_SLUG_MAX_LENGTH } from "@domain/blog"
 import { useState } from "preact/hooks"
 import { type Language, LANGUAGES, SITE_LANGUAGES } from "@domain/identity"
 import { languageName } from "@spy4x/preact-ui/language-picker"
+import { createFormatters } from "@spy4x/time/format"
 import {
   ADMIN_BLOG_NO_FILTER,
   AdminBlogListScreen,
@@ -47,6 +49,7 @@ const window = new Window({ url: "http://admin.localhost/blog" })
 const own = {
   document: globalThis.document,
   FormData: globalThis.FormData,
+  DataTransfer: globalThis.DataTransfer,
   getComputedStyle: globalThis.getComputedStyle,
 }
 
@@ -54,6 +57,7 @@ beforeAll(() => {
   Object.assign(globalThis, {
     document: window.document,
     FormData: window.FormData,
+    DataTransfer: window.DataTransfer,
     getComputedStyle: window.getComputedStyle.bind(window),
   })
 })
@@ -158,6 +162,7 @@ const listed: AdminBlogListResponse = {
       updatedAt: "2026-10-02T10:00:00.000Z",
       coverUrl: null,
       coverAlt: null,
+      coverFile: null,
     },
   ],
   counts: { all: 3, draft: 1, scheduled: 1, published: 1 },
@@ -531,6 +536,9 @@ const scheduled: BlogPost = {
   newsletterList: "news",
 }
 
+const skipped = { ...saved, newsletterSentAt: "2026-10-01T09:00:05.000Z", newsletterSkipped: true }
+const skippedMessage = "Newsletter skipped. Email or the selected list was unavailable."
+
 describe("the blog editor", () => {
   it("offers Insert image beside the body only when the operator may upload, which the demo's admin may not", async () => {
     await mount(<AdminBlogEditorScreen {...editorProps([])} />)
@@ -545,6 +553,47 @@ describe("the blog editor", () => {
     expect(document.querySelector("[data-e2e=admin-blog-insert-image]")?.textContent).toBe(
       "Insert image",
     )
+  })
+
+  it(`keeps the selection when the body loses focus before Insert image becomes available`, async () => {
+    const props = editorProps([])
+    await mount(<AdminBlogEditorScreen {...props} />)
+    const body = find<HTMLTextAreaElement>(`[data-e2e=admin-blog-body]`)
+    body.focus()
+    body.setSelectionRange(0, 6)
+    body.blur()
+
+    const calls: unknown[] = []
+    let open = false
+    const image: NonNullable<AdminBlogEditorScreenProps[`image`]> = {
+      image: NO_BLOG_IMAGE_DIALOG,
+      onOpen: () => {
+        open = true
+      },
+      onClose: () => {},
+      onInsert: (_file, _alt, selection) => {
+        calls.push(selection)
+        return Promise.resolve(null)
+      },
+    }
+    await mount(<AdminBlogEditorScreen {...props} image={image} />)
+    expect(find(`[data-e2e=admin-blog-body]`)).toBe(body)
+    await clickOn(find(`[data-e2e=admin-blog-insert-image]`))
+    const opened = { ...image, image: { ...NO_BLOG_IMAGE_DIALOG, open } }
+    await mount(<AdminBlogEditorScreen {...props} image={opened} />)
+    const input = find<HTMLInputElement>(`#blog-image-file`)
+    // Deno's object URLs only accept its own Blob, not the page's File.
+    using _preview = stub(URL, `createObjectURL`, () => `blob:http://admin.localhost/preview`)
+    const file = new window.File([`x`], `shot.png`, { type: `image/png` })
+    Object.defineProperty(input, `files`, { configurable: true, writable: true, value: [file] })
+    await act(() => {
+      input.dispatchEvent(new window.Event(`change`, { bubbles: true }) as unknown as Event)
+    })
+    await settle()
+    await type(`[data-e2e=admin-blog-image-alt]`, `A`)
+    await submit(`[data-e2e=admin-blog-image-submit]`)
+    await settle()
+    expect(calls).toEqual([{ start: 0, end: 6 }])
   })
 
   it("passes each typed field up and saves on submit", async () => {
@@ -589,6 +638,8 @@ describe("the blog editor", () => {
       coverAlt: null,
     }
     const value = { ...blogDraftOf(saved), language: "de" as const }
+    // The last one, so a website that serves several never picks its default here.
+    const other = SITE_LANGUAGES.findLast((language) => language !== value.language)!
     await mount(
       <AdminBlogEditorScreen {...editorProps(calls, { value, originals: [english, german] })} />,
     )
@@ -599,7 +650,7 @@ describe("the blog editor", () => {
 
     await choose(
       "select[data-e2e=admin-blog-language]",
-      "es",
+      other,
     )
     await choose(
       "select[data-e2e=admin-blog-translation-of]",
@@ -607,7 +658,7 @@ describe("the blog editor", () => {
     )
 
     expect(calls).toEqual([
-      ["change", { ...value, language: "es" }],
+      ["change", { ...value, language: other }],
       ["change", {
         ...value,
         translationOf: english.id,
@@ -992,6 +1043,8 @@ describe("the blog editor", () => {
         {...editorProps(calls, { post: scheduled, dialog: "publish-now" })}
       />,
     )
+    expect(has("[data-e2e=admin-blog-will-email]")).toBe(true)
+    expect(document.body.textContent).not.toContain(skippedMessage)
     await clickOn(button("Publish and email 12"))
     expect(calls.at(-1)).toEqual(["publish", { at: null, list: "news" }])
     await clickOn(find("input[data-e2e=admin-blog-email], [data-e2e=admin-blog-email] input"))
@@ -1029,16 +1082,38 @@ describe("the blog editor", () => {
     }
   })
 
-  it("says nothing was emailed for a post settled with no list (#414)", async () => {
+  it("explains a skipped newsletter after publication (#3404)", async () => {
+    const post = {
+      ...skipped,
+      status: "published" as const,
+      publishedAt: "2026-10-01T09:00:00.000Z",
+    }
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post })} />)
+    expect(find("[data-e2e=admin-blog-publishing]").textContent).toContain(skippedMessage)
+    expect(has("[data-e2e=admin-blog-emailed]")).toBe(false)
+    expect(has("[data-e2e=admin-blog-will-email]")).toBe(false)
+  })
+
+  it("keeps the skip visible on a draft and offers no resend when republishing", async () => {
+    await mount(
+      <AdminBlogEditorScreen {...editorProps([], { post: skipped, dialog: "publish" })} />,
+    )
+    expect(document.body.textContent).toContain(skippedMessage)
+    expect(has("[data-e2e=admin-blog-email]")).toBe(false)
+  })
+
+  it("does not infer a skip from an older post or an opt-out timestamp (#414)", async () => {
     const settled: BlogPost = {
       ...saved,
       status: "published",
       publishedAt: "2026-10-01T09:00:00.000Z",
       newsletterSentAt: "2026-10-01T09:00:05.000Z",
     }
-    await mount(<AdminBlogEditorScreen {...editorProps([], { post: settled })} />)
-    expect(has("[data-e2e=admin-blog-publishing]")).toBe(true)
-    expect(has("[data-e2e=admin-blog-emailed]")).toBe(false)
+    for (const post of [settled, { ...settled, newsletterSkipped: false }]) {
+      await mount(<AdminBlogEditorScreen {...editorProps([], { post })} />)
+      expect(find("[data-e2e=admin-blog-publishing]").textContent).not.toContain(skippedMessage)
+      expect(has("[data-e2e=admin-blog-emailed]")).toBe(false)
+    }
   })
 
   it("links a saved post, a draft too, to its video page; a new post has none", async () => {
@@ -1047,6 +1122,7 @@ describe("the blog editor", () => {
       `/blog/${saved.id}/video`,
     )
     await mount(<AdminBlogEditorScreen {...editorProps([], { post: null })} />)
+    expect(has("[data-e2e=admin-blog-publishing]")).toBe(false)
     expect(has("[data-e2e=admin-blog-video-link]")).toBe(false)
   })
 
@@ -1065,24 +1141,31 @@ describe("the blog editor", () => {
     expect(document.body.textContent).toContain("Pick a time in the future.")
   })
 
-  it("offers no email once the post was sent, and says when it went", async () => {
-    const sent: BlogPost = {
+  it("shows the queue time and subscriber count and offers no resend (#2843)", async () => {
+    const queuedAt = "2026-10-01T09:17:00.000Z"
+    const queued: BlogPost = {
       ...saved,
       status: "published",
       publishAt: "2026-10-01T09:00:00.000Z",
       publishedAt: "2026-10-01T09:00:00.000Z",
       newsletterList: "news",
-      newsletterSentAt: "2026-10-01T09:00:05.000Z",
+      newsletterSentAt: queuedAt,
       newsletterRecipients: 312,
       crosspostedAt: null,
       devtoUrl: null,
     }
-    await mount(<AdminBlogEditorScreen {...editorProps([], { post: sent })} />)
-    expect(find("[data-e2e=admin-blog-emailed]").textContent).toContain("Emailed to 312 on")
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: queued })} />)
+    expect(document.body.textContent).not.toContain(skippedMessage)
+    expect(find("[data-e2e=admin-blog-emailed]").textContent).toBe(
+      `Email queued on ${createFormatters().dateTime(queuedAt)} for 312 subscribers.`,
+    )
+    expect(find("[data-e2e=admin-blog-publishing]").textContent).toContain(
+      "No delivery report yet.",
+    )
     expect(find<HTMLInputElement>("[data-e2e=admin-blog-slug]").readOnly).toBe(true)
     await mount(
       <AdminBlogEditorScreen
-        {...editorProps([], { post: { ...sent, status: "scheduled" }, dialog: "publish-now" })}
+        {...editorProps([], { post: { ...queued, status: "scheduled" }, dialog: "publish-now" })}
       />,
     )
     expect(has("[data-e2e=admin-blog-email]")).toBe(false)
@@ -1273,6 +1356,21 @@ describe("the blog editor", () => {
     expect(document.body.textContent).toContain(`Delete "Jobs explained"?`)
     await clickOn(button("Delete post"))
     expect(calls).toEqual([["delete"]])
+  })
+
+  it("tells the operator that a post from a file comes back until the file is removed", async () => {
+    const post = { ...saved, authorId: null }
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post, dialog: "delete" })} />)
+    expect(document.body.textContent).toContain(
+      "This post comes from a file in the repository. It will come back after a restart until you remove that file too.",
+    )
+    expect(document.body.textContent).not.toContain("deleted for good")
+  })
+
+  it("says that an operator's own post is deleted for good", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([], { dialog: "delete" })} />)
+    expect(document.body.textContent).toContain("The post is deleted for good.")
+    expect(document.body.textContent).not.toContain("comes from a file")
   })
 
   it("holds back saving and publishing while someone else's change is not reloaded", async () => {
@@ -1781,7 +1879,10 @@ describe("the blog screens in en-XA", () => {
       <I18nContext.Provider value={ADMIN_PSEUDO}>
         <AdminBlogListScreen {...listProps([])} />
         <AdminBlogEditorScreen {...editorProps([], { dialog: "publish" })} />
-        <AdminBlogEditorScreen {...editorProps([], { dialog: "delete" })} />
+        <AdminBlogEditorScreen {...editorProps([], { post: skipped, dialog: "delete" })} />
+        <AdminBlogEditorScreen
+          {...editorProps([], { post: { ...saved, authorId: null }, dialog: "delete" })}
+        />
       </I18nContext.Provider>,
     )
     // A language is named in its own language, as every language picker does: data, not English.

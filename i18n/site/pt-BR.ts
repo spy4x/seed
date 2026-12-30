@@ -77,6 +77,8 @@ export default {
   "SubscribeForm.botCheckRefused": "Confirme que você é uma pessoa e tente de novo.",
   "SubscribeForm.botCheckNoScript":
     "A verificação anti-robô precisa de JavaScript. Ative-o no navegador para se inscrever.",
+  "SubscribeForm.ticketRefused":
+    "O formulário ainda não estava pronto, então nada foi enviado. Aguarde alguns segundos e pressione “Inscrever-se” de novo.",
   "SubscriptionConfirm.askAgain": "Pedir um link novo",
   "SubscriptionConfirm.doneTitle": "Inscrição confirmada",
   "SubscriptionConfirm.doneText":
@@ -124,6 +126,8 @@ export default {
     "Para saber quando {site} mudar, acompanhe as releases no GitHub. Ou veja o que {site} já faz hoje.",
   "NewsletterOff.releases": "Releases no GitHub",
   "CtaBand.title": "Veja funcionando em um minuto",
+  "CtaBand.signInTitle": "Já tem uma conta?",
+  "CtaBand.invitation": "Você precisa de um convite para criar uma conta.",
   "CtaBand.lead": "Explore à vontade e veja se é o que você procura.",
   "CtaBand.seedLead":
     "A demo é o app que você recebe no primeiro dia. Abra sem criar conta: sua conta de visitante já começa com dados de exemplo.",
@@ -152,7 +156,7 @@ export default {
   "Home.description":
     "O Seed é um starter kit de SaaS gratuito, com licença MIT: cadastro, grupos, pagamentos, painel de administração e app offline. O Pursekin e o Issuemill são feitos com ele.",
   "HomeStatus.signIn":
-    "Cadastro, login, confirmação de e-mail, redefinição de senha, entrar com Google e GitHub, chaves de acesso, códigos de login por e-mail e verificação em duas etapas com app autenticador",
+    "Cadastro, login, confirmação de e-mail, redefinição de senha, entrar com Google e GitHub, chaves de acesso, códigos de login por e-mail e verificação em duas etapas com app autenticador e códigos de recuperação",
   "HomeStatus.guests":
     "Contas de visitante: experimente o app com um clique e fique com a conta adicionando uma forma de entrar",
   "HomeStatus.groups": "Grupos com membros, funções, convites e transferência de dono",
@@ -176,6 +180,11 @@ export default {
     "O app, o painel de administração e este site em nove idiomas: {languages}",
   "HomeStatus.notBuiltAndroid": "Um app Android na Play Store",
   "HomeStatus.notBuiltDesktop": "Um app para desktop no Windows, macOS e Linux",
+  "Testimonials.eyebrow": "Nas palavras de quem usou",
+  "Testimonials.title": "O que diz quem testou o Seed",
+  "Testimonials.lead":
+    "Escolhidos entre os comentários enviados pelo app do Seed e publicados na íntegra, com a permissão de quem escreveu.",
+  "Testimonials.pictureAlt": "Foto de perfil da pessoa citada",
   "HomeFaq.tryQuestion": "Dá para testar sem criar conta?",
   "HomeFaq.tryAnswer":
     "Dá. “Teste a demo ao vivo” abre o app numa conta de visitante com dados de exemplo, sem e-mail nem senha. Você pode adicionar uma forma de entrar, mas a demo continua sendo apagada todo dia. Já o Seed em si não pede conta nenhuma: é só clonar do GitHub.",
@@ -218,7 +227,7 @@ export default {
   "HomeFeatures.signInAlt":
     "A página de segurança de um perfil: a senha, um botão Adicionar chave de acesso, a verificação em duas etapas ativada e o começo da lista de dispositivos conectados.",
   "HomeFeatures.signInText":
-    "As pessoas entram com e-mail, Google, GitHub ou uma chave de acesso. Podem adicionar uma segunda etapa com um app autenticador e sair de qualquer dispositivo.",
+    "As pessoas entram com e-mail, Google, GitHub ou uma chave de acesso. Podem configurar um app autenticador, salvar códigos de recuperação e sair de qualquer dispositivo.",
   "HomeFeatures.billingTitle": "Pagamentos",
   "HomeFeatures.billingLink": "Como funciona a cobrança",
   "HomeFeatures.billingText":
@@ -264,10 +273,24 @@ export default {
   "HomeWho.issues": "Issues no GitHub",
   "HomeFaq.eyebrow": "Perguntas",
   "HomeFaq.title": "Antes de começar",
+  "Founding.month": "{price} por mês",
+  "Founding.year": "{price} por ano",
+  "Founding.memberMonth": "{price} por membro por mês",
+  "Founding.memberYear": "{price} por membro por ano",
+  "Founding.either": "{month} ou {year}",
+  "Founding.orYear": "ou {price}",
+  "Founding.regular": "preço normal",
+  "Founding.offer": "Preço de fundador: restam {count} de {places} vagas.",
+  "Founding.kept": "Mantenha este preço enquanto continuar assinando no mesmo período de cobrança",
+  "Founding.faqQuestion": "O que é o preço de fundador?",
+  "Founding.faqAnswer":
+    "Os primeiros {places} grupos pagantes pagam {price}, em vez de {regular}. Eles mantêm esse preço enquanto continuarem assinando. Ele acaba de vez se a assinatura terminar ou se trocarem entre mensal e anual. O número de vagas restantes é o real. Um pagamento aberto reserva uma vaga por {minutes} minutos, então o número pode voltar a subir.",
   "Pricing.title": "Preço do Seed: um starter kit de SaaS gratuito, com licença MIT",
   "Pricing.description":
     "O Seed é gratuito sob a licença MIT, sem plano pago. Para rodar, você paga um servidor Linux pelo preço do seu provedor, mais os serviços que ativar.",
   "Pricing.crumb": "Preços",
+  "Pricing.savingMember":
+    "{plan} custa {monthly} por mês ou {yearly} por ano por membro. Cada membro economiza {saving} em relação ao pagamento mensal.",
   "Pricing.saving":
     "{plan} custa {monthly} por mês ou {yearly} por ano: {saving} a menos do que pagando todo mês.",
   "PricingFaq.paidQuestion": "Existe uma versão paga do Seed?",
@@ -480,7 +503,7 @@ export default {
   "FeatureSignIn.nav": "Contas e login",
   "FeatureSignIn.title": "Login resolvido",
   "FeatureSignIn.lead":
-    "As pessoas criam conta com e-mail e senha e confirmam o e-mail com um código. Podem redefinir uma senha esquecida, continuar com Google ou GitHub, entrar com uma chave de acesso ou receber por e-mail um código de login que também cria a conta. Ou experimentam o app primeiro numa conta de visitante e adicionam uma forma de entrar depois. Um app autenticador ativa a verificação em duas etapas (2FA). Cada pessoa vê todos os dispositivos em que está conectada e pode desconectar os outros. Mudar uma forma de entrar exige confirmação e gera um e-mail de aviso.",
+    "As pessoas criam conta com e-mail e senha e confirmam o e-mail com um código. Podem redefinir uma senha esquecida, continuar com Google ou GitHub, entrar com uma chave de acesso ou receber por e-mail um código de login que também cria a conta. Ou experimentam o app primeiro numa conta de visitante e adicionam uma forma de entrar depois. Um app autenticador ativa a verificação em duas etapas (2FA) com códigos de recuperação de uso único. Cada pessoa vê todos os dispositivos em que está conectada e pode desconectar os outros. Mudar uma forma de entrar exige confirmação e gera um e-mail de aviso.",
   "FeatureSignIn.fact1":
     "Senhas com hash PBKDF2-SHA-256 via Web Crypto, 600.000 iterações por padrão",
   "FeatureSignIn.fact2":
@@ -849,7 +872,8 @@ export default {
   "AdminTour.feedbackText":
     "O que as pessoas mandam pelo app, com a página e a nota. Dá para responder por e-mail.",
   "AdminTour.catalog": "Catálogo",
-  "AdminTour.catalogText": "Uma loja opcional: itens, preços, tamanhos, fotos e links curtos.",
+  "AdminTour.catalogText":
+    "Uma loja opcional: itens, preços, tamanhos, fotos e links para compartilhar.",
   "AdminTour.audit": "Registro de auditoria",
   "AdminTour.auditText": "Cada acesso, alteração e ação de operador. Exporte em CSV.",
   "AdminTour.jobs": "Tarefas",
@@ -1197,7 +1221,7 @@ export default {
   "FeaturePageSignIn.how1":
     "A API verifica cada login por conta própria e responde com um cookie de sessão assinado. Uma chave de acesso usa o WebAuthn do próprio navegador: o servidor guarda só a chave pública, e cada desafio de login vale uma vez. Um código de login por e-mail serve para entrar ou criar a conta, vale uma vez, por 10 minutos, só no navegador que o pediu, e é guardado só como hash.",
   "FeaturePageSignIn.how2":
-    "Um app autenticador ativa a verificação em duas etapas. O perfil lista todas as formas de entrar na conta e todos os dispositivos conectados, e mudar uma forma de entrar exige confirmação e envia um e-mail. Quem chega também pode começar numa conta de visitante e adicionar uma forma de entrar depois.",
+    "Um app autenticador ativa a verificação em duas etapas com códigos de recuperação de uso único. O perfil lista todas as formas de entrar na conta e todos os dispositivos conectados, e mudar uma forma de entrar exige confirmação e envia um e-mail. Quem chega também pode começar numa conta de visitante e adicionar uma forma de entrar depois.",
   "FeaturePageSignIn.authServiceQuestion": "Preciso de um serviço de autenticação?",
   "FeaturePageSignIn.authServiceAnswer":
     "Não. A própria API do Seed verifica senhas, chaves de acesso, códigos de login e as respostas do Google e do GitHub, no seu servidor, então nada é cobrado por usuário.",
@@ -1206,7 +1230,7 @@ export default {
     "Sim. As pessoas adicionam uma chave de acesso no perfil e entram com ela; o servidor guarda só a chave pública, e cada desafio de login vale uma vez.",
   "FeaturePageSignIn.twoFactorQuestion": "O Seed tem autenticação de dois fatores (2FA)?",
   "FeaturePageSignIn.twoFactorAnswer":
-    "Sim. Um app autenticador pede um código de uso único no login, também depois de entrar com Google ou GitHub.",
+    "Sim. Ao entrar, você precisa de um código de uso único do app autenticador, mesmo se entrar com Google ou GitHub. Se perder seu dispositivo, use um dos 10 códigos de recuperação que você salvou ao ativar a verificação em duas etapas. Cada código só funciona uma vez.",
   "FeaturePageSignIn.providersOffQuestion": "Posso deixar de fora o login com Google ou GitHub?",
   "FeaturePageSignIn.providersOffAnswer":
     "Sim. Cada um fica desligado até que as duas variáveis dele estejam definidas no arquivo de ambiente; então, sem elas, ele fica desligado.",

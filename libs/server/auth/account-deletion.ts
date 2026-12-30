@@ -7,20 +7,21 @@
  *   `delete_after` {@link ACCOUNT_DELETION_GRACE_DAYS} days ahead, on the database clock. A
  *   soft-deleted person is hidden from every group query and refused by sign-in, except that a
  *   group's members list shows them, and its owner or an admin may remove them.
- * - **What stops it.** A group the person owns that other active people still use, and any group
- *   of theirs whose subscription is not cancelled: deleting it would drop the others' content or
+ * - **What stops it.** A group the person owns that other active people still use, or a personal
+ *   or owned group plan that is not cancelled: deletion would drop the others' content or
  *   leave the provider charging a card nobody can reach. The person hands the group over, removes
  *   the members or cancels the plan first. The same check runs again under row locks inside the
  *   request, and once more before the delete for good.
  * - **The delete for good.** First hands each group of theirs that sits in the bin and has another
  *   admin to that admin ({@link handOverBinnedGroups}), so its members keep it. Then removes the
- *   person's other owned groups (their notes, members, billing and invitations go with them), their
- *   outbox rows, then the auth user. Notes and tags they wrote in a remaining group lose the author
- *   and take a new change sequence, so devices pull them. Everything else that pointed
- *   at the person either goes with the auth user (keys, sessions, profile, settings, push devices,
- *   audit rows) or is emptied (authors of notes, who added a member, who acted in a group's audit
- *   log), so content in shared groups stays, by "Deleted user".
+ *   person's other owned groups (their rows, members, billing and invitations go with them), their
+ *   outbox rows, then the auth user. Rows they wrote in a remaining group, in any table of
+ *   `authored-tables.ts`, lose the author and take a new change sequence, so devices pull them.
+ *   Everything else that pointed at the person either goes with the auth user (keys, sessions,
+ *   profile, settings, push devices, audit rows) or is emptied (authors, who added a member, who
+ *   acted in a group's audit log), so content in shared groups stays, by "Deleted user".
  *   The dashboard's sign-up weeks keep counting the removed groups, as numbers without an id.
+ *   Surviving groups keep the windows when one or two deleted people were active, without ids.
  * - **Lock order.** Every path that meets account deletion takes its row locks in one order:
  *   the auth user, then the password key, then the deletion request (`account_deletions`), then
  *   the `users` row, then `groups` (in id order). The delete for good and a password reset take the
@@ -52,7 +53,12 @@ import { notifyOwnershipReceived } from "../groups/group-notifications.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
 import { handOverBilling } from "../billing/handover.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { departingGroupWeeks, keepDepartedGroupWeeks } from "./admin-group-stats.ts"
+import { AUTHORED_TABLES, type AuthoredTable } from "./authored-tables.ts"
+import {
+  deletedActorActivity,
+  departingGroupWeeks,
+  keepDepartedGroupWeeks,
+} from "./admin-group-stats.ts"
 import { expireAccountDataExports } from "./data-export.ts"
 import { lockAuthUserRow } from "./lock-auth-user.ts"
 
@@ -74,8 +80,8 @@ export enum HardDeleteOutcome {
 }
 
 /**
- * The groups that stop `userId` from deleting their account, by name. A live group they own counts
- * while another person is a member who is active or waiting to be deleted, since a sign-in may
+ * Lists blocking groups by name, then the person's own plan until cancelled.
+ * A live group counts while another member is active or waiting to be deleted, since a sign-in may
  * still restore that one; any group they own, deleted ones included, counts while
  * its subscription is not cancelled, since the delete for good would remove that group too, even one
  * cancelled at the end of its period: that one names the day it ends. A group with both reasons is
@@ -117,6 +123,11 @@ export async function accountDeletionBlockers(
         ) AS ends_at
       FROM groups
       WHERE groups.owner_user_id = ${userId}
+      UNION ALL
+      SELECT NULL, NULL, false, status <> ${BillingStatus.Canceled},
+        NOT (cancel_at_period_end AND current_period_end IS NOT NULL), current_period_end
+      FROM user_subscriptions
+      WHERE user_id = ${userId}
     )
     SELECT
       id AS "groupId",
@@ -129,7 +140,7 @@ export async function accountDeletionBlockers(
       END AS "endsAt"
     FROM owned
     WHERE shared OR paid
-    ORDER BY name, id
+    ORDER BY name NULLS LAST, id
   `
 }
 
@@ -216,7 +227,7 @@ export async function isAccountDeletionWaiting(
  * stops it again, the request is kept for the nightly run and the account stays soft-deleted.
  *
  * Locks the auth user, password key, request, then the `users` row, then, in id order, the
- * `groups` they own or wrote a note or tag in. A password change and a password reset take the key
+ * `groups` they own or wrote a row in. A password change and a password reset take the key
  * before the user's row, a reset or a sign-in removes the request before the row, and group writes
  * (`lockActorRole`) take `users` before `groups`, so each of them waits for this delete, or it for
  * them, and Postgres never has to abort one of the two as a deadlock.
@@ -224,6 +235,7 @@ export async function isAccountDeletionWaiting(
 export async function hardDeleteAccount(
   sql: postgres.Sql,
   deletionId: string,
+  tables: readonly AuthoredTable[] = AUTHORED_TABLES,
 ): Promise<HardDeleteOutcome> {
   return await sql.begin(async (tx) => {
     // Read without a lock to learn whose key to lock; checked again under the lock below.
@@ -253,7 +265,7 @@ export async function hardDeleteAccount(
       await tx`DELETE FROM account_deletions WHERE id = ${deletionId}`
       return HardDeleteOutcome.NothingDue
     }
-    await lockOwnedAndAuthoredGroups(tx, userId)
+    await lockOwnedAndAuthoredGroups(tx, userId, tables)
     if ((await accountDeletionBlockers(tx, userId)).length > 0) return HardDeleteOutcome.Blocked
     // Their group-change rows in other groups name them as actor; the rows of their own groups
     // go with those groups.
@@ -263,29 +275,54 @@ export async function hardDeleteAccount(
     const weeks = await departingGroupWeeks(tx, owned.map((group) => group.id))
     await tx`DELETE FROM groups WHERE owner_user_id = ${userId}`
     await expireAccountDataExports(tx, userId)
-    await stampAuthoredRows(tx, userId)
+    await stampAuthoredRows(tx, userId, tables)
     await tx`DELETE FROM auth_users WHERE id = ${userId}`
     await keepDepartedGroupWeeks(tx, weeks)
     return HardDeleteOutcome.Deleted
   })
 }
 
+/** The rows of `table` that name `userId` in one of its author columns. */
+function authoredBy(
+  tx: postgres.TransactionSql,
+  { table, authorColumns }: AuthoredTable,
+  userId: number,
+) {
+  return authorColumns.reduce(
+    (any, column) => tx`${any} OR ${tx(`${table}.${column}`)} = ${userId}`,
+    tx`FALSE`,
+  )
+}
+
+/** The ids of the groups holding a row of `tables` that `userId` wrote, as a subquery. */
+function authoredGroupIds(
+  tx: postgres.TransactionSql,
+  tables: readonly AuthoredTable[],
+  userId: number,
+) {
+  return tables.reduce(
+    (ids, entry) =>
+      tx`${ids} UNION SELECT group_id FROM ${tx(entry.table)}
+        WHERE ${authoredBy(tx, entry, userId)}`,
+    tx`SELECT NULL::uuid WHERE FALSE`,
+  )
+}
+
 /**
- * Locks the groups `userId` owns and those holding a note or tag they wrote, for a delete of their
+ * Locks the groups `userId` owns and those holding their content or audit events, for a delete of their
  * account: in one statement, so all are taken in id order.
  */
 export async function lockOwnedAndAuthoredGroups(
   tx: postgres.TransactionSql,
   userId: number,
+  tables: readonly AuthoredTable[],
 ): Promise<void> {
+  const kept = tables.filter((entry) => !entry.deletedWithUser)
   await tx`
     SELECT id FROM groups
     WHERE owner_user_id = ${userId} OR id IN (
-      SELECT group_id FROM notes
-      WHERE created_by_user_id = ${userId} OR updated_by_user_id = ${userId}
-      UNION
-      SELECT group_id FROM tags
-      WHERE created_by_user_id = ${userId} OR updated_by_user_id = ${userId}
+      ${authoredGroupIds(tx, kept, userId)}
+      UNION SELECT group_id FROM audit_events WHERE actor_user_id = ${userId}
     )
     ORDER BY id
     FOR UPDATE
@@ -293,49 +330,52 @@ export async function lockOwnedAndAuthoredGroups(
 }
 
 /**
- * Empties `userId` as author of every note and tag in the remaining groups and gives each row its
- * group's next sequence, one per group, so devices pull it. No outbox row, which would need a live
- * actor: devices see the higher sequence in the groups list at their next check.
+ * Empties `userId` as author of every listed row in the remaining groups and gives each row with a
+ * `change_sequence` its group's next one, one per group, so devices pull it. No outbox row, which
+ * would need a live actor: devices see the higher sequence in the groups list at their next check.
+ * Rows that go with their user are left to their foreign key.
  *
  * The author columns, `groups.created_by_user_id` included, are emptied here and not left to
  * `ON DELETE SET NULL`: Postgres rechecks every foreign key of a row its transaction updates
  * twice, which would lock another author's or the owner's `users` row after `groups` and deadlock
- * against that person's deletion.
+ * against that person's deletion. So each row is written once, all its author columns together.
  */
 export async function stampAuthoredRows(
   tx: postgres.TransactionSql,
   userId: number,
+  tables: readonly AuthoredTable[],
 ): Promise<void> {
+  const kept = tables.filter((entry) => !entry.deletedWithUser)
+  const sequenced = kept.filter((entry) => entry.hasChangeSequence)
   await tx`
-    WITH stamped AS (
-      UPDATE groups
-      SET next_change_sequence = next_change_sequence + 1,
-        created_by_user_id = NULLIF(created_by_user_id, ${userId})
-      WHERE id IN (
-        SELECT group_id FROM notes
-        WHERE created_by_user_id = ${userId} OR updated_by_user_id = ${userId}
-        UNION
-        SELECT group_id FROM tags
-        WHERE created_by_user_id = ${userId} OR updated_by_user_id = ${userId}
-      )
-      RETURNING id, next_change_sequence - 1 AS sequence
-    ), stamped_notes AS (
-      UPDATE notes
-      SET change_sequence = stamped.sequence,
-        created_by_user_id = NULLIF(created_by_user_id, ${userId}),
-        updated_by_user_id = NULLIF(updated_by_user_id, ${userId})
-      FROM stamped
-      WHERE notes.group_id = stamped.id
-        AND (notes.created_by_user_id = ${userId} OR notes.updated_by_user_id = ${userId})
-    )
-    UPDATE tags
-    SET change_sequence = stamped.sequence,
-      created_by_user_id = NULLIF(created_by_user_id, ${userId}),
-      updated_by_user_id = NULLIF(updated_by_user_id, ${userId})
-    FROM stamped
-    WHERE tags.group_id = stamped.id
-      AND (tags.created_by_user_id = ${userId} OR tags.updated_by_user_id = ${userId})
+    UPDATE groups g SET
+      next_change_sequence = g.next_change_sequence + (s.group_id IS NOT NULL)::int,
+      created_by_user_id = NULLIF(g.created_by_user_id, ${userId}),
+      deleted_actor_active = g.deleted_actor_active + COALESCE(a.windows, '{}'),
+      deleted_actors_together = g.deleted_actors_together +
+        (g.deleted_actor_active * COALESCE(a.windows, '{}'))
+    FROM (${authoredGroupIds(tx, sequenced, userId)}) s(group_id)
+    FULL JOIN (${deletedActorActivity(tx, userId)}) a USING (group_id)
+    WHERE g.id = COALESCE(s.group_id, a.group_id)
   `
+  for (const entry of kept) {
+    const { table, authorColumns: [first, ...others], hasChangeSequence } = entry
+    const cleared = (column: string) =>
+      tx`${tx(column)} = NULLIF(${tx(`${table}.${column}`)}, ${userId})`
+    const emptied = others.reduce(
+      (set, column) => tx`${set}, ${cleared(column)}`,
+      cleared(first),
+    )
+    await tx`
+      UPDATE ${tx(table)} SET ${emptied}
+      ${
+      hasChangeSequence
+        ? tx`, change_sequence = groups.next_change_sequence - 1 FROM groups
+            WHERE groups.id = ${tx(`${table}.group_id`)} AND`
+        : tx`WHERE`
+    } (${authoredBy(tx, entry, userId)})
+    `
+  }
 }
 
 /**

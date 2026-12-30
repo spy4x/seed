@@ -376,8 +376,15 @@ export function tokenColumns(
       header: t.t(`AdminApiTokens.actions`),
       align: "right",
       render: (token) =>
-        token.state === "live" && token.owner.id !== operatorId
+        token.state !== `live`
+          ? null
+          : token.owner.id === operatorId
           ? (
+            <span class="block max-w-40 text-sm whitespace-normal text-muted wrap-anywhere">
+              {t.t(`AdminApiTokens.manageInProfile`)}
+            </span>
+          )
+          : (
             <Button
               variant="ghost"
               size="sm"
@@ -389,8 +396,7 @@ export function tokenColumns(
             >
               {t.t(`AdminApiTokens.revoke`)}
             </Button>
-          )
-          : null,
+          ),
     },
   ]
   if (!withOwner) return columns

@@ -13,7 +13,8 @@ const WRITE_BATCH = 1_000
 
 /**
  * Notes in a group's export file: every live note with its text, its tags by their ids in the file
- * and its dates. Deleted notes stay behind, as they do in a move. On import each note gets a new id
+ * and its dates. A note's attachments stay behind, in both formats, and the export menu says so.
+ * Deleted notes stay behind too, as they do in a move. On import each note gets a new id
  * and keeps the tags the file holds; a tag id the file has no tag for is ignored, as a create
  * ignores one (`docs/aggregate-relations.md`). They count against the new
  * group's `maxNotes`. In the spreadsheets, `notes.csv` has a row per note, its tags as their ids.

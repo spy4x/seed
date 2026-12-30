@@ -17,7 +17,7 @@ import { CHANGES_WINDOW_MAX } from "@domain/groups"
  * when guest accounts are off (docs/guests.md); "Try it now" shows otherwise. `signUp` is the
  * API's `SIGN_UP` (docs/deploy.md, "Who may sign up"): `invite` exactly, as the API reads it, means
  * only invited people sign up and no guests; any other value, or none, means `open`. `site` is the
- * public website's host (`MPA_DOMAIN`), whose legal pages the line under "Try it now" links to.
+ * public website's host (`MPA_DOMAIN`), which sign-up links to.
  * `offlineWindow` is how many of a group's newest notes a device keeps (`SPA_OFFLINE_WINDOW`,
  * docs/offline-data.md): a positive integer up to the server's cap, and `0`, which is every
  * note, for anything else (a warning for a value that is set).
@@ -38,6 +38,8 @@ const RuntimeConfigSchema = type({
   // The API accepts `invite` only in lower case and refuses to start on anything but it and `open`.
   "signUp?": type("unknown").pipe((value): SignUpMode => value === `invite` ? `invite` : `open`),
   "site?": "string",
+  // The website's page on how data is protected (`SECURITY_PAGE`); `AuthView` checks the path.
+  "securityPage?": "string",
   "offlineWindow?": offlineWindow(),
   // Cloudflare Turnstile's public site key (docs/bot-check.md); unset or blank is off.
   "turnstileSiteKey?": "string",
@@ -93,6 +95,15 @@ export type RuntimeConfig = typeof RuntimeConfigSchema.infer
 export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = {}
 
 /**
+ * Whether this server sells plans, matching the API's `readBillingSetup`: development alone
+ * defaults to the fake provider.
+ */
+export function billingOn(config: Pick<RuntimeConfig, `billingProvider` | `env`>): boolean {
+  const provider = config.billingProvider || (config.env === `dev` ? `fake` : `off`)
+  return provider === `stripe` || provider === `fake`
+}
+
+/**
  * Fetches and validates `/config.json` with `loadRuntimeConfig` of `@spy4x/platform/browser/runtime-config`: the
  * request skips the browser's HTTP cache, and a missing, unreachable or invalid file gives the
  * defaults (and a console warning) rather than a blank page.
@@ -102,9 +113,7 @@ export async function loadRuntimeConfig(fetcher?: typeof fetch): Promise<Runtime
     defaults: DEFAULT_RUNTIME_CONFIG,
     fetcher,
   })
-  // Match readBillingSetup: development alone defaults to the fake provider.
-  const provider = config.billingProvider || (config.env === `dev` ? `fake` : `off`)
-  if (config.referrals && provider !== `stripe` && provider !== `fake`) {
+  if (config.referrals && !billingOn(config)) {
     return { ...config, referrals: false }
   }
   return config

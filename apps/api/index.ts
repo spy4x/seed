@@ -40,6 +40,7 @@ import {
   readyDataExportFile,
   requestDataExport,
 } from "@server/auth/data-export.ts"
+import { OpenUploads } from "./middlewares/open-uploads.ts"
 import { mountAdminArea } from "./routes/admin/mount.ts"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
@@ -63,6 +64,10 @@ import {
   createPersonalBillingRoute,
 } from "./routes/billing.ts"
 import { createBillingWebhookRoute } from "./routes/billing-webhook.ts"
+import {
+  createPublicBillingOffersRead,
+  createPublicBillingOffersRoute,
+} from "./routes/billing-offers.ts"
 import { billingSetup } from "./services/billing.ts"
 import { freePlanAllowsNothing } from "@domain/billing"
 import { createMutationGuards } from "./middlewares/mutation-guards.ts"
@@ -84,7 +89,8 @@ import { queryBus } from "./services/queryBus.ts"
 import { listenForInboxNews } from "./services/inbox-news.ts"
 import { listenForPictureStates } from "@server/auth/picture-state.ts"
 import { listenForGroupNews } from "./services/group-news.ts"
-import { operationRateLimits, operations, realtime } from "./services/realtimeHub.ts"
+import { openReads, operationRateLimits, operations, realtime } from "./services/realtimeHub.ts"
+import { sessionReader } from "./middlewares/open-reads.ts"
 import { toRequestError } from "./services/realtime.ts"
 import { createCallRoute } from "./routes/call.ts"
 import { createHealthRoute } from "./routes/health.ts"
@@ -115,6 +121,7 @@ import {
   createPublicContactLinksRead,
   createPublicContactLinksRoute,
 } from "./routes/contact-links.ts"
+import { createPublicTestimonialsRoute } from "./routes/testimonials.ts"
 import { createSubscriberRateLimits } from "./middlewares/subscriber-rate-limits.ts"
 import { createPublicReadRateLimit } from "./middlewares/public-read-rate-limit.ts"
 import { DEFAULT_PROXY_HOSTS } from "./middlewares/proxy-peer.ts"
@@ -187,8 +194,10 @@ app.use("*", refuseViewWrites)
 for (const [action, paths] of Object.entries(GUEST_LIMITED_PATHS)) {
   app.on("POST", [...paths], refuseGuests(action as GuestLimitedAction))
 }
-// Before every route too: a REST write spends the same budget as an operation.
-app.use("*", operationRateLimits.restWrites)
+// Before every route too: a REST request spends the same budget as an operation.
+app.use("*", operationRateLimits.rest)
+// Before every route too: a large answer counts as open until the client has it.
+openReads.guard(app, sessionReader)
 
 app.route(
   "/health",
@@ -348,6 +357,9 @@ const scopedTokenOptions = {
   logError: (message: string, error: unknown) => log(message, error),
 } satisfies BlogUploadTokensOptions
 const mcpOptions = createMcpOptions(tokenRateLimits, errorReporter)
+// One for every route that reads a file, so its limits hold across them.
+const uploads = new OpenUploads()
+const isGuest = (userId: number) => db.guests.isGuest(userId)
 const telegramSetup = readTelegramSetup(processEnv, config.isDev ? "dev" : "prod")
 // Mounts every `/admin` route. A new one goes there, where a test finds routes that hide others.
 mountAdminArea(app, {
@@ -358,6 +370,7 @@ mountAdminArea(app, {
     billing: billingSetup,
     resetByAddress: rateLimits.resetByAddress,
     limit: rateLimits.normal,
+    uploads,
     now: () => new Date(),
     cacheConnected: isCacheConnected,
     fileStoreReachable: config.files ? files.isReachable : null,
@@ -434,9 +447,7 @@ mountFeatureRoutes(app, {
   commandBus,
   queryBus,
   cursorSecret: config.authCookieSecret,
-  expectedOrigin,
   notes: config.notes,
-  remindGuest: (userId, kind) => signIn.guests.remind(userId, kind),
 })
 mountTokenApi(app, {
   sql,
@@ -447,12 +458,16 @@ mountTokenApi(app, {
   tokens: apiTokens,
   totpFailures,
   rateLimits,
+  openReads,
   notes: config.notes,
   ...mcpOptions,
 })
 app.route(
   "/groups/:groupId/imports",
   createImportsRoute({
+    uploads,
+    isGuest,
+    mayCreate: (query) => queryBus.execute(query),
     create: (command) => commandBus.execute(command),
     list: (query) => queryBus.execute(query),
     get: (query) => queryBus.execute(query),
@@ -581,6 +596,8 @@ app.route(
     importUpload: (command) => commandBus.execute(command),
     deleteUpload: (command) => commandBus.execute(command),
     rateLimits: groupFileRateLimits,
+    uploads,
+    isGuest,
     expectedOrigin,
   }),
 )
@@ -610,7 +627,7 @@ app.route(
     expectedOrigin,
   }),
 )
-// One budget per client IP for the blog, the contact links and the catalog.
+// Public reads share one budget per client IP.
 const publicReadLimit = createPublicReadRateLimit({
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
   onStoreError: (error) =>
@@ -639,6 +656,21 @@ app.route(
 app.route(
   "/contact-links",
   createPublicContactLinksRoute(createPublicContactLinksRead(sql), publicReadLimit),
+)
+app.route(
+  "/testimonials",
+  createPublicTestimonialsRoute(() => db.feedback.publicTestimonials(), publicReadLimit, {
+    picture: (pictureId) => db.pictures.any(pictureId),
+    readFile: serverFiles.read,
+  }),
+)
+// The public website shows how many places each founding rate has left.
+app.route(
+  "/billing/offers",
+  createPublicBillingOffersRoute(
+    createPublicBillingOffersRead(billingSetup.provider && db.founding),
+    publicReadLimit,
+  ),
 )
 // The public website shows the catalog's published items, while the catalog is on.
 mountPublicCatalogRoute(

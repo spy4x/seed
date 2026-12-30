@@ -26,6 +26,7 @@ import appDe from "@i18n/app/de.ts"
 import { emailStore } from "../state/email.ts"
 import { profileStore } from "../state/profile.ts"
 import { onboardingStore } from "../state/onboarding.ts"
+import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { sessionState } from "../state/session.ts"
 import { toasts } from "../state/toasts.ts"
 import { ProfileView } from "./ProfileView.tsx"
@@ -160,9 +161,19 @@ const submitAt = (hook: string) =>
     )
   })
 
+/** When the accounts here got their way in. */
+const ADDED = "2026-10-12T09:00:00.000Z"
+
 /** The sign-in methods of an account kept with a passkey, signed in with it a moment ago. */
 const PASSKEY_ONLY: SignInMethodsResponse = {
-  methods: [{ id: 7, kind: "passkey", email: null, current: true, canUnlink: false }],
+  methods: [{
+    id: 7,
+    kind: "passkey",
+    email: null,
+    current: true,
+    canUnlink: false,
+    createdAt: ADDED,
+  }],
   available: [],
   providerProofUntil: new Date(Date.now() + 4 * 60_000).toISOString(),
   emailLink: false,
@@ -204,6 +215,36 @@ async function confirmCode(routes: Record<string, () => Response>) {
 }
 
 describe("ProfileView", () => {
+  for (const section of ["account", "security"]) {
+    for (const url of [null, "", "https://app.example.com/sign-up"]) {
+      it(`shows demo guests the reset and only configured signup in ${section} (${url})`, async () => {
+        const session = sessionState.value
+        try {
+          demoMode.value = true
+          demoSignUpUrl.value = url
+          sessionState.value = {
+            ...session,
+            user: { ...session.user!, guestSince: new Date("2026-10-21T00:00:00Z") },
+          }
+          await open(`/profile/${section}`, ROUTED)
+          const page = root!.querySelector("[data-e2e=settings-section]")!
+          expect(page.querySelectorAll('a[href="/keep"]').length).toBe(0)
+          expect(page.textContent).toContain("every day")
+          expect(page.textContent).not.toContain("Keep your account")
+          expect(page.textContent?.includes("doesn't transfer")).toBe(Boolean(url))
+          const links = Array.from(page.querySelectorAll("a")).filter((a) =>
+            a.textContent === "Create your real account"
+          )
+          expect(links.map((a) => a.getAttribute("href"))).toEqual(url ? [url] : [])
+        } finally {
+          sessionState.value = session
+          demoMode.value = false
+          demoSignUpUrl.value = null
+        }
+      })
+    }
+  }
+
   it("opens the section its address names, alone, and shows no first-steps card", async () => {
     await open("/profile/security", <ProfileView section="security" />)
 
@@ -212,6 +253,42 @@ describe("ProfileView", () => {
     expect(root!.querySelector("[data-e2e=two-factor]")).not.toBe(null)
     expect(root!.querySelector("[data-e2e=danger-zone]")).toBe(null)
     expect(root!.querySelector("[data-e2e=onboarding]")).toBe(null)
+  })
+
+  it(`shows recovery codes only after successful setup and forgets them on leaving security`, async () => {
+    const session = sessionState.value
+    let accepted = false
+    const refuse = answer({
+      "/api/auth/totp/connect/start": () => Response.json({ qrcode: `<svg/>`, secret: `test` }),
+      "/api/auth/totp/connect/finish": () =>
+        accepted
+          ? Response.json({ success: true, recoveryCodes: [`test code`] })
+          : Response.json({ error: `Incorrect` }, { status: 400 }),
+    })
+    try {
+      const { go } = await open(`/profile/security`, ROUTED)
+      await settle()
+      const list = () => root!.querySelector(`[data-e2e=recovery-codes]`)?.textContent
+      await act(() => root!.querySelector<HTMLElement>(`[data-e2e=totp-start]`)!.click())
+      await typeInto(`totp-start-password`, `long enough`)
+      await submitAt(`totp-start-submit`)
+      await settle()
+      await typeInto(`totp-connect-otp`, `123456`)
+      await submitAt(`totp-connect-finish`)
+      await settle()
+      expect(list()).toBeUndefined()
+      accepted = true
+      await submitAt(`totp-connect-finish`)
+      await settle()
+      expect(list()).toContain(`test code`)
+      expect(document.activeElement?.getAttribute(`data-e2e`)).toBe(`recovery-heading`)
+      await go(`/profile/account`)
+      await go(`/profile/security`)
+      expect(list()).toBeUndefined()
+    } finally {
+      globalThis.fetch = refuse
+      sessionState.value = session
+    }
   })
 
   it("lists the sections at /profile and draws Account in the column a phone hides", async () => {
@@ -389,7 +466,14 @@ describe("ProfileView", () => {
       ...PASSKEY_ONLY,
       methods: [
         ...PASSKEY_ONLY.methods,
-        { id: 8, kind: "google", email: "ada@example.com", current: false, canUnlink: true },
+        {
+          id: 8,
+          kind: "google",
+          email: "ada@example.com",
+          current: false,
+          canUnlink: true,
+          createdAt: ADDED,
+        },
       ],
     }
     let methods = linked
@@ -424,6 +508,7 @@ describe("ProfileView", () => {
         email: "ada@example.com",
         current: true,
         canUnlink: false,
+        createdAt: ADDED,
       }],
       available: [],
       providerProofUntil: null,
@@ -466,7 +551,14 @@ describe("ProfileView", () => {
     }
     const refuse = globalThis.fetch
     const methods: SignInMethodsResponse = {
-      methods: [{ id: 7, kind: "passkey", email: null, current: true, canUnlink: false }],
+      methods: [{
+        id: 7,
+        kind: "passkey",
+        email: null,
+        current: true,
+        canUnlink: false,
+        createdAt: ADDED,
+      }],
       available: [],
       providerProofUntil: new Date(Date.now() + 4 * 60_000).toISOString(),
       emailLink: false,
@@ -528,7 +620,14 @@ describe("ProfileView", () => {
     emailStore.status.value = { email: null, proven: false, pending: null }
     const refuse = globalThis.fetch
     const methods: SignInMethodsResponse = {
-      methods: [{ id: 7, kind: "passkey", email: null, current: true, canUnlink: false }],
+      methods: [{
+        id: 7,
+        kind: "passkey",
+        email: null,
+        current: true,
+        canUnlink: false,
+        createdAt: ADDED,
+      }],
       available: [],
       providerProofUntil: new Date(Date.now() + 4 * 60_000).toISOString(),
       emailLink: false,

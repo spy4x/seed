@@ -169,12 +169,16 @@ export default {
   "Reason.ITEM_NOT_FOUND": "Diesen Artikel gibt es nicht mehr.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "Du hast schon so viele Gruppen, wie der Free-Tarif erlaubt. Upgrade eine davon oder lösche eine, um eine neue zu erstellen.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "Du hast schon so viele Gruppen importiert, wie der Free-Tarif erlaubt. Eine gelöschte Gruppe zählt noch 30 Tage mit. Wähle für eine davon einen bezahlten Tarif oder versuche es später noch einmal.",
   "Reason.LAST_GROUP": "Du brauchst mindestens eine Gruppe. Erstelle zuerst eine neue.",
   "Reason.LAST_OWNER":
     "Eine Gruppe braucht einen Inhaber. Übertrage die Gruppe zuerst an ein anderes Mitglied.",
   "Reason.LINK_NOT_FOUND": "Diesen Link gibt es nicht mehr.",
   "Reason.MEMBER_NOT_FOUND": "Diese Person ist kein Mitglied der Gruppe.",
   "Reason.MFA_REQUIRED": "Gib zuerst deinen Einmalcode ein.",
+  "Reason.FOUNDING_SOLD_OUT":
+    "Es sind keine Gründerplätze mehr frei. Jetzt gilt der reguläre Preis.",
   "Reason.PLAN_OWNED": "Dieser Gruppe gehört ihr Tarif schon, es gibt nichts mehr zu bezahlen.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "Dieser Preis gilt gerade nicht. Lade die Seite neu, um den aktuellen zu sehen.",
@@ -247,6 +251,8 @@ export default {
     "Nach dem Veröffentlichen ist die Adresse gesperrt. Ändere sie über „URL ändern“.",
   "Reason.SLUG_TAKEN": "Diese Adresse ist schon vergeben. Nimm bitte eine andere.",
   "Reason.SLUG_UNCHANGED": "Das ist schon die aktuelle Adresse.",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "Das Formular war noch nicht bereit, deshalb wurde nichts gesendet. Warte ein paar Sekunden und versuche es dann noch einmal.",
   "Reason.SOURCE_NOT_FOUND": "Diese Quelle gibt es nicht mehr.",
   "Reason.TAG_LIMIT_REACHED": "Diese Gruppe kann keine weiteren Tags haben. Lösche zuerst einen.",
   "Reason.TAG_NAME_TAKEN": "Einen Tag mit diesem Namen gibt es schon.",
@@ -271,7 +277,7 @@ export default {
   "Reason.AI_OFF":
     "Zum Schreiben von Beiträgen braucht es ein Sprachmodell, und auf diesem Server ist keins eingerichtet.",
   "Reason.AI_BUDGET_SPENT":
-    "Die Tokens dieses Monats für Beiträge sind aufgebraucht. Versuch es später noch einmal.",
+    "Das 30-Tage-Limit für Beiträge in diesem Katalog ist erreicht. Versuch es später noch einmal.",
   "Reason.AI_FAILED":
     "Das Modell hat den Beitrag nicht geschrieben. Versuch es später noch einmal.",
   "Reason.UNKNOWN_PLAN": "Diesen Tarif gibt es nicht.",

@@ -4,6 +4,9 @@ import { type AuthCredentials, AuthForm, type AuthMode } from "@spy4x/preact-sys
 import { IconChevronDown } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
+import { Field } from "@spy4x/preact-ui/field"
+import { Input } from "@spy4x/preact-ui/input"
+import { Stack } from "@spy4x/preact-ui/layout"
 import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { Turnstile, type TurnstileProps } from "@spy4x/preact-ui/turnstile"
@@ -13,12 +16,20 @@ import {
   isInvitationPath,
   type Navigate,
   SCREEN_PATHS,
+  ScreenForm,
   withNext,
 } from "../shell/progressive.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "../shell/i18n.ts"
 import { useHoneypot } from "../shell/honeypot.tsx"
-import { NoAccountYet, TryItNow, type TryLegalLinks, WordDivider } from "./guest-screens.tsx"
+import {
+  NewTabLink,
+  NoAccountYet,
+  TermsLine,
+  TryItNow,
+  type TryLegalLinks,
+  WordDivider,
+} from "./guest-screens.tsx"
 
 /**
  * The public demo's note on sign-in and sign-up (docs/demo.md): one short sentence, so the form
@@ -126,6 +137,9 @@ export interface AuthScreenProps {
   onSignIn?: (credentials: AuthCredentials) => void
   /** Called with the honeypot field's value too, which the sign-up carries (`../shell/honeypot.tsx`). */
   onSignUp?: (credentials: AuthCredentials, honeypot: string) => void
+  recovery?: boolean
+  recoveryRejected?: boolean
+  onRecoveryChange?: (recovery: boolean) => void
   onOneTimeCode?: (code: string) => void
   navigate?: Navigate
   /**
@@ -156,10 +170,22 @@ export interface AuthScreenProps {
    */
   demo?: boolean
   /**
-   * The website's terms and privacy notice, which the line under "Try it now" links to.
-   * Left out, as without a website, the line names them without links.
+   * The website's terms and privacy notice, which sign-up links to: under "Try it now" while
+   * guests are on, else above "Create account". Left out, as without a website, the line under
+   * "Try it now" names them without links, and the form has no line.
    */
   legal?: TryLegalLinks | null
+  /**
+   * The website's page on how data is protected (`SECURITY_PAGE`): sign-up links to it under the
+   * form. Left out: no line.
+   */
+  dataProtectionHref?: string
+  /**
+   * Billing is on: sign-up says what an account costs, with a link to the website's pricing page,
+   * or without one when `href` is `null`. Left out: no price. The demo and an invited person,
+   * whose group pays, never see it.
+   */
+  price?: { href: string | null } | null
   /**
    * Signs in with a passkey: "Sign in with a passkey" is the first of the other ways in on
    * the sign-in screen. Left out, as in a browser without passkeys, there is no such button.
@@ -192,14 +218,11 @@ export interface AuthScreenProps {
   /**
    * Sends a sign-in code: "Email me a sign-in code" on sign-in, "Email me a sign-up
    * code" on sign-up, in the other ways in. Called with what the login field holds, as typed, and
-   * the honeypot field's value: the app sends the code when it is an address and opens the code
-   * page otherwise. Left out: no such button.
+   * the honeypot field's value. The app opens the code page first if it needs an address or
+   * a bot check there. Left out: no such button.
    */
   onEmailLink?: (login: string, honeypot: string) => void
-  /**
-   * The bot check (docs/bot-check.md) for the requests that mail the address: on sign-up before
-   * the submit button, on sign-in before "Email me a sign-in code". Left out: no widget.
-   */
+  /** The bot check before the sign-up button (docs/bot-check.md). */
   botCheck?: TurnstileProps | null
   /** The code is being sent: its button says so. */
   linkBusy?: boolean
@@ -355,9 +378,8 @@ export function SignedInCard(
 }
 
 /**
- * Sign-in, sign-up and the second-factor step: one `AuthForm` from `@spy4x/preact-system` in an
- * {@link AuthCard}, with the link to the other mode under the card. The app takes each submit over
- * with its callback; the form names no route of its own.
+ * Sign-in, sign-up and the second factor share an {@link AuthCard}. Recovery uses a text field
+ * because the authenticator step of `AuthForm` asks for digits. Switching keeps the same route.
  */
 export function AuthScreen(
   {
@@ -368,6 +390,9 @@ export function AuthScreen(
     error,
     onSignIn,
     onSignUp,
+    recovery = false,
+    recoveryRejected,
+    onRecoveryChange,
     onOneTimeCode,
     navigate,
     next = null,
@@ -377,6 +402,8 @@ export function AuthScreen(
     onForgetLastSignIn,
     demo = false,
     legal = null,
+    dataProtectionHref,
+    price = null,
     onPasskey,
     passkeyBusy = false,
     passkeyAutofill = false,
@@ -402,6 +429,27 @@ export function AuthScreen(
   // What the login field holds, as typed: the link button sends it.
   const login = useRef(defaultLogin ?? "")
   const honeypot = useHoneypot()
+  const credentials = useRef<HTMLDivElement>(null)
+  const recoveryField = useRef<HTMLInputElement>(null)
+  const [missing, setMissing] = useState(false)
+  const previousMethod = useRef(recovery)
+  useEffect(() => {
+    if (recovery && !busy) recoveryField.current?.focus()
+    if (!recovery && previousMethod.current) {
+      credentials.current?.querySelector<HTMLInputElement>("input[name=otp]")?.focus()
+    }
+    previousMethod.current = recovery
+  }, [recovery, busy, error])
+  useEffect(() => {
+    const field = recoveryField.current
+    if (!field) return
+    const page = field.ownerDocument.defaultView
+    const forget = () => {
+      field.value = ""
+    }
+    page?.addEventListener("pagehide", forget)
+    return () => page?.removeEventListener("pagehide", forget)
+  }, [recovery, isMfaRequired])
   // An invitation is answered with an account, so no guest entry competes with the form.
   const tryFirst = guest && screen === "sign-up" && !invited
 
@@ -426,6 +474,68 @@ export function AuthScreen(
     return <SignedInCard next={next} navigate={navigate} />
   }
 
+  const changeMethod = screen === "one-time-code" && (
+    <button
+      type="button"
+      class="pc-link min-h-11 font-medium wrap-anywhere"
+      data-e2e={recovery ? "use-authenticator" : "use-recovery"}
+      disabled={busy}
+      onClick={() => {
+        setMissing(false)
+        onRecoveryChange?.(!recovery)
+      }}
+    >
+      {t.t(recovery ? `AuthScreen.useAuthenticator` : `AuthScreen.lostDevice`)}
+    </button>
+  )
+  if (screen === "one-time-code" && recovery) {
+    return (
+      <AuthCard
+        title={t.t(`AuthScreen.recoveryTitle`)}
+        description={t.t(`AuthScreen.recoveryHint`)}
+        after={changeMethod}
+      >
+        <ScreenForm
+          pending={busy}
+          onSubmit={(data) => {
+            const code = String(data.get("code")).trim()
+            if (!code) {
+              setMissing(true)
+              recoveryField.current?.focus()
+              return
+            }
+            setMissing(false)
+            onOneTimeCode?.(code)
+          }}
+        >
+          <Stack>
+            <Field
+              id="recovery-code"
+              label={t.t(`AuthScreen.recoveryCode`)}
+              error={missing ? t.t(`AuthScreen.recoveryMissing`) : recoveryRejected ? error : null}
+            >
+              <Input
+                ref={recoveryField}
+                aria-required="true"
+                name="code"
+                dir="ltr"
+                autocomplete="off"
+                spellcheck={false}
+                maxLength={64}
+                data-e2e="recovery-code"
+                onInput={() => setMissing(false)}
+              />
+            </Field>
+            <Button type="submit" busy={busy}>{t.t(`AuthScreen.signIn`)}</Button>
+            {!missing && !recoveryRejected && error && (
+              <Notice tone="danger" urgent>{error}</Notice>
+            )}
+          </Stack>
+        </ScreenForm>
+      </AuthCard>
+    )
+  }
+
   const linkTo = (path: string, key: string) => (
     <Rich
       parts={t.parts(key)}
@@ -444,7 +554,7 @@ export function AuthScreen(
       : linkTo(SCREEN_PATHS.signUp, `AuthScreen.newHere`))
     : screen === "sign-up"
     ? linkTo(SCREEN_PATHS.signIn, `AuthScreen.haveAccount`)
-    : linkTo(SCREEN_PATHS.signIn, `AuthScreen.lostDevice`)
+    : changeMethod
 
   if (screen === "sign-up" && closed) {
     // No form and no provider: an account made here, or at a provider, would only be refused.
@@ -466,7 +576,9 @@ export function AuthScreen(
 
   // A passkey signs in to an account that exists: sign-up offers none.
   const passkeyButton = screen === "sign-in" && onPasskey !== undefined
-  const widget = screen !== "one-time-code" && botCheck ? <Turnstile {...botCheck} /> : null
+  const widget = screen === "sign-up" && botCheck ? <Turnstile {...botCheck} /> : null
+  // With "Try it now" on the page, the one line under it covers both choices.
+  const terms = legal && !tryFirst ? <TermsLine legal={legal} /> : null
   const linkButton = screen !== "one-time-code" && onEmailLink !== undefined && (
     <li>
       <Button
@@ -501,44 +613,73 @@ export function AuthScreen(
       {screen === "sign-in" && <LastSignIn last={lastSignIn} onForget={onForgetLastSignIn} />}
       {tryFirst && (
         <>
-          <TryItNow navigate={navigate} next={next} legal={legal} />
+          <TryItNow demo={demo} navigate={navigate} next={next} legal={legal} />
           <WordDivider>{t.t(`AuthScreen.orCreate`)}</WordDivider>
         </>
       )}
-      <AuthForm
-        submitVariant={tryFirst ? "secondary" : "primary"}
-        mode={screen === "one-time-code" ? "sign-in" : screen}
-        step={screen === "one-time-code" ? "one-time-code" : "credentials"}
-        busy={busy}
-        error={error}
-        labels={{
-          login: t.t(LOGIN_LABELS[screen]),
-          signUp: t.t(`AuthScreen.createAccount`),
-          submitCode: t.t(`AuthScreen.continue`),
-          codeHint: t.t(`AuthScreen.codeHint`),
-        }}
-        names={FIELD_NAMES[screen]}
-        passkeyAutofill={passkeyAutofill}
-        defaultLogin={defaultLogin}
-        onLoginInput={(value) => (login.current = value)}
-        onSignIn={onSignIn}
-        onSignUp={onSignUp && ((credentials) => onSignUp(credentials, honeypot.value()))}
-        onOneTimeCode={onOneTimeCode}
-        beforeSubmit={screen === "sign-up" ? widget : null}
-        footer={screen === "sign-in"
-          ? (
-            <p class="text-center text-sm">
-              <Link
-                href={withNext(SCREEN_PATHS.forgotPassword, next)}
-                navigate={navigate}
-                class="pc-link"
-              >
-                {t.t(`AuthScreen.forgotPassword`)}
-              </Link>
-            </p>
-          )
-          : undefined}
-      />
+      {/* One box, so the price sits close to the email it stands above. */}
+      <div ref={credentials} class={`flex flex-col ${error ? `gap-2` : `gap-1`}`}>
+        {screen === "sign-up" && price && !demo && !invited && (
+          <p class="text-sm text-muted" data-e2e="price-line">
+            {t.t(`AuthScreen.price`)}
+            {price.href && (
+              <>
+                {t.language === `ja` ? `` : ` `}
+                <NewTabLink href={price.href} class="pc-link inline-block">
+                  {t.t(`AuthScreen.seePricing`)}
+                </NewTabLink>
+              </>
+            )}
+          </p>
+        )}
+        <AuthForm
+          submitVariant={tryFirst ? "secondary" : "primary"}
+          mode={screen === "one-time-code" ? "sign-in" : screen}
+          step={screen === "one-time-code" ? "one-time-code" : "credentials"}
+          busy={busy}
+          error={error}
+          labels={{
+            login: t.t(LOGIN_LABELS[screen]),
+            signUp: t.t(`AuthScreen.createAccount`),
+            submitCode: t.t(`AuthScreen.continue`),
+            codeHint: t.t(`AuthScreen.codeHint`),
+          }}
+          names={FIELD_NAMES[screen]}
+          passkeyAutofill={passkeyAutofill}
+          defaultLogin={defaultLogin}
+          onLoginInput={(value) => (login.current = value)}
+          onSignIn={onSignIn}
+          onSignUp={onSignUp && ((credentials) => onSignUp(credentials, honeypot.value()))}
+          onOneTimeCode={onOneTimeCode}
+          beforeSubmit={screen === "sign-up" && (widget || terms)
+            ? <div class="flex flex-col gap-4">{widget}{terms}</div>
+            : null}
+          footer={screen === "sign-in"
+            ? (
+              <p class="text-center text-sm">
+                <Link
+                  href={withNext(SCREEN_PATHS.forgotPassword, next)}
+                  navigate={navigate}
+                  class="pc-link"
+                >
+                  {t.t(`AuthScreen.forgotPassword`)}
+                </Link>
+              </p>
+            )
+            : screen === "sign-up" && dataProtectionHref
+            ? (
+              <p class="text-center text-sm" data-e2e="data-protection-line">
+                <NewTabLink
+                  href={dataProtectionHref}
+                  class="inline-flex min-h-11 items-center text-muted underline hover:text-foreground sm:min-h-9"
+                >
+                  {t.t(`AuthScreen.dataProtection`)}
+                </NewTabLink>
+              </p>
+            )
+            : undefined}
+        />
+      </div>
       {
         // Beside the form, not in its footer: the footer's box would add a gap under the submit.
         // Sign-up and "Email me a code" send its value; a sign-in by password ignores it.
@@ -566,10 +707,6 @@ export function AuthScreen(
               </Button>
             </li>
           )}
-          {
-            // A sign-in by password mails nothing: only "Email me a sign-in code" needs the check.
-            screen === "sign-in" && linkButton && widget && <li>{widget}</li>
-          }
           {screen === "sign-in" && linkButton}
           {providers.map((provider) => (
             <li key={provider}>

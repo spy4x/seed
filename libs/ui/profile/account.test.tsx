@@ -939,7 +939,7 @@ describe("AppFrame", () => {
     }
   })
 
-  it("makes every group row of the phone's Account sheet at least 44 px tall", async () => {
+  it("gives every group row in the phone's Account sheet a 44 px minimum height and a focus ring", async () => {
     await mount(
       <AppFrame
         user={ada}
@@ -952,8 +952,10 @@ describe("AppFrame", () => {
     for (
       const row of ["group-sheet-g-1", "group-sheet-g-2", "group-sheet-all", "group-sheet-new"]
     ) {
-      expect({ row, tall: find(`[data-e2e=${row}]`).classList.contains("min-h-11") })
-        .toEqual({ row, tall: true })
+      const classes = find(`[data-e2e=${row}]`).classList
+      const focusRing = railFocusRing.split(" ").every((name) => classes.contains(name))
+      expect({ row, tall: classes.contains("min-h-11"), focusRing })
+        .toEqual({ row, tall: true, focusRing: true })
     }
   })
 })
@@ -1056,7 +1058,14 @@ describe("ProfileScreen", () => {
     (find(selector).getAttribute("aria-describedby") ?? "").split(" ")
       .map((id) => document.getElementById(id)?.textContent)
 
-  const google = { id: 2, kind: "google", email: null, current: true, canUnlink: false } as const
+  const google = {
+    id: 2,
+    kind: "google",
+    email: null,
+    current: true,
+    canUnlink: false,
+    createdAt: "2026-10-12T09:00:00.000Z",
+  } as const
   /** The sign-in methods of an account with no password, which signs in with Google only. */
   const googleOnly = {
     methods: [google],
@@ -1166,6 +1175,7 @@ describe("ProfileScreen", () => {
       email: "ada@example.com",
       current: true,
       canUnlink: false,
+      createdAt: "2026-10-01T09:00:00.000Z",
     } as const
     await mount(
       <ProfileScreen
@@ -1479,6 +1489,38 @@ describe("ProfileScreen", () => {
     expect(start.calls).toHaveLength(1)
   })
 
+  it(`shows recovery codes once, keeps them after download and dismisses them on acknowledgement`, async () => {
+    const codes = Array.from({ length: 10 }, (_, i) => `ABCD-EFGH-IJKL-MNO${i}`)
+    const download = spy<[string[]]>()
+    const props = {
+      ...profileDefaults,
+      onFinishTotp: () => Promise.resolve(codes),
+      onDownloadCodes: download.fn,
+    }
+    await mount(<ProfileScreen {...props} enrolment={{ qrcode: `<svg/>`, secret: `ABC` }} />)
+    await submit(`[data-e2e=totp-connect-otp]`)
+    await rerender(<ProfileScreen {...props} user={twoFactorOn} />)
+    expect(focused()).toBe(`recovery-heading`)
+    await click(`[data-e2e=download-codes]`)
+    expect(download.calls).toEqual([[codes]])
+    expect(texts(`[data-e2e=recovery-codes] code`)).toEqual(codes)
+    await click(`[data-e2e=saved-codes]`)
+    expect(texts(`[data-e2e=recovery-codes] code`)).toEqual([])
+    expect(focused()).toBe(`totp-disable`)
+  })
+
+  it(`forgets recovery codes before a browser can restore the page from history`, async () => {
+    const props = { ...profileDefaults, onFinishTotp: () => Promise.resolve([`test code`]) }
+    await mount(<ProfileScreen {...props} enrolment={{ qrcode: `<svg/>`, secret: `ABC` }} />)
+    await submit(`[data-e2e=totp-connect-otp]`)
+    await rerender(<ProfileScreen {...props} user={twoFactorOn} />)
+    expect(texts(`[data-e2e=recovery-codes] code`)).toEqual([`test code`])
+    await act(() => {
+      window.dispatchEvent(new window.Event(`pagehide`))
+    })
+    expect(texts(`[data-e2e=recovery-codes] code`)).toEqual([])
+  })
+
   it("moves focus to Turn off when two-factor comes on", async () => {
     const enrolling = { qrcode: "<svg/>", secret: "ABC" }
     await mount(<ProfileScreen {...profileDefaults} enrolment={enrolling} />)
@@ -1516,6 +1558,73 @@ describe("ProfileScreen", () => {
     expect(change.calls).toEqual([["twoFactorProof", "correct-horse"]])
     expect(await submit("[data-e2e=totp-disable-proof]")).toBe(true)
     expect(disable.calls).toEqual([[TwoFactorProof.Password]])
+  })
+
+  const passkey = { ...google, id: 3, kind: "passkey" } as const
+  const withPasskey = {
+    ...profileDefaults,
+    user: twoFactorOn,
+    methods: { ...googleOnly, methods: [google, passkey] },
+  }
+  const choice = "[data-e2e=totp-disable-passkey]"
+
+  it("offers recent passkey proof only without a password and with a registered passkey", async () => {
+    await mount(<ProfileScreen {...withPasskey} methods={undefined} />)
+    await click("[data-e2e=totp-disable]")
+    expect(document.querySelectorAll(choice)).toHaveLength(0)
+    const password = { ...google, id: 1, kind: "password" } as const
+    await rerender(
+      <ProfileScreen {...withPasskey} methods={{ ...googleOnly, methods: [password, passkey] }} />,
+    )
+    expect(document.querySelectorAll(choice)).toHaveLength(0)
+    expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").type).toBe("password")
+    await rerender(<ProfileScreen {...withPasskey} methods={googleOnly} />)
+    expect(document.querySelectorAll(choice)).toHaveLength(0)
+    await rerender(<ProfileScreen {...withPasskey} />)
+    expect(find<HTMLInputElement>(choice).checked).toBe(false)
+    expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").required).toBe(true)
+  })
+
+  it("uses a recent passkey only on explicit submit and keeps retry guidance after refusal", async () => {
+    const disable = spy<[TwoFactorProof]>()
+    const reset = spy<[]>()
+    const props = { ...withPasskey, onDisableTotp: disable.fn, onCancelDisableTotp: reset.fn }
+    await mount(<ProfileScreen {...props} />)
+    await click("[data-e2e=totp-disable]")
+    find(choice).focus()
+    await click(choice)
+    expect(focused()).toBe("totp-disable-passkey")
+    expect(reset.calls).toHaveLength(1)
+    expect(document.querySelectorAll("[data-e2e=totp-disable-proof]")).toHaveLength(0)
+    expect(disable.calls).toEqual([])
+    await submit("[data-e2e=totp-disable-submit]")
+    expect(disable.calls).toEqual([[TwoFactorProof.Passkey]])
+    await rerender(<ProfileScreen {...props} pending={{ ...props.pending, totp: true }} />)
+    await submit("[data-e2e=totp-disable-submit]")
+    expect(disable.calls).toHaveLength(1)
+    await rerender(<ProfileScreen {...props} errors={{ ...props.errors, totp: "Expired" }} />)
+    const dialog = find("[data-e2e=totp-disable-confirm]")
+    expect(isOpen("totp-disable-confirm")).toBe(true)
+    expect(dialog.textContent).toContain("Expired")
+    expect(dialog.textContent).toContain("sign in again with your passkey")
+    expect(dialog.textContent).toContain("within five minutes")
+    await click(choice)
+    expect(reset.calls).toHaveLength(2)
+    await submit("[data-e2e=totp-disable-proof]")
+    expect(disable.calls[1]).toEqual([TwoFactorProof.Code])
+  })
+
+  it("returns to the code after cancelling a passkey confirmation", async () => {
+    await mount(<ProfileScreen {...withPasskey} />)
+    find("[data-e2e=totp-disable]").focus()
+    await click("[data-e2e=totp-disable]")
+    await click(choice)
+    await clickInDialog("totp-disable-confirm", "Cancel")
+    expect(isOpen("totp-disable-confirm")).toBe(false)
+    expect(focused()).toBe("totp-disable")
+    await click("[data-e2e=totp-disable]")
+    expect(find<HTMLInputElement>(choice).checked).toBe(false)
+    expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").name).toBe("otp")
   })
 
   it("asks an account with no password for a code from the authenticator app instead", async () => {
@@ -1842,8 +1951,68 @@ describe("deleting the account from the profile", () => {
     expect(opened.calls).toHaveLength(1)
     expect(isOpen("account-delete-dialog")).toBe(true)
     expect(find("[data-e2e=account-delete-dialog] [role=status]").textContent)
-      .toBe("Checking your groups…")
+      .toBe("Checking your account…")
     expect(document.querySelector("[data-e2e=account-delete-password]")).toBeNull()
+  })
+
+  for (
+    const [endsAt, hint] of [
+      [
+        "2026-11-20T12:00:00.000Z",
+        `Your plan is cancelled but runs until ${
+          createFormatters().date("2026-11-20T12:00:00.000Z", "long")
+        }. Wait for it to end.`,
+      ],
+      [null, "Your plan is cancelled. Wait for the paid period to end."],
+    ] as const
+  ) {
+    it(`explains when to retry deletion ${endsAt ? "with" : "without"} a personal plan end date`, async () => {
+      const blockers = [
+        { groupId: null, name: null, reason: AccountDeletionBlockReason.PlanEnding, endsAt },
+      ]
+      await mount(withDeletion({ blockers }))
+      await openDeletion()
+
+      const dialog = find("[data-e2e=account-delete-dialog]")
+      expect(dialog.textContent).toContain(
+        "Before you can delete your account, resolve each item below.",
+      )
+      const item = find("[data-e2e=account-delete-blockers] li")
+      expect(item.textContent).toBe(`Your personal plan${hint}`)
+      expect(item.querySelector("a")).toBeNull()
+      expect(dialog.querySelector("form")).toBeNull()
+    })
+  }
+
+  const personal = {
+    groupId: null,
+    name: null,
+    reason: AccountDeletionBlockReason.Subscription,
+    endsAt: null,
+  }
+
+  it("keeps the personal cancellation hint between the Members and Billing links", async () => {
+    const blockers = [
+      { groupId: "g-1", name: "Family", reason: AccountDeletionBlockReason.Members, endsAt: null },
+      personal,
+      {
+        groupId: "g-2",
+        name: "Shop",
+        reason: AccountDeletionBlockReason.Subscription,
+        endsAt: null,
+      },
+    ]
+    await mount(withDeletion({ blockers }))
+    await openDeletion()
+
+    const items = [...document.querySelectorAll("[data-e2e=account-delete-blockers] li")]
+    expect(items.map((item) => item.querySelector("a")?.getAttribute("href"))).toEqual([
+      GROUP_PATHS.members("g-1"),
+      undefined,
+      GROUP_PATHS.billing("g-2"),
+    ])
+    expect(items[1].textContent).toBe("Your personal planCancel your personal plan first.")
+    expect(document.querySelector("[data-e2e=account-delete-dialog] form")).toBeNull()
   })
 
   it("lists each blocking group as a link to the tab that deals with it, with what it needs, and asks for no password", async () => {
@@ -1891,6 +2060,7 @@ describe("deleting the account from the profile", () => {
 
   it("names a group its plan holds without a link where the screens may not sell, and keeps what it needs", async () => {
     const blockers = [
+      personal,
       { groupId: "g-1", name: "Family", reason: AccountDeletionBlockReason.Members, endsAt: null },
       {
         groupId: "g-2",
@@ -1906,10 +2076,12 @@ describe("deleting the account from the profile", () => {
 
     const items = [...document.querySelectorAll("[data-e2e=account-delete-blockers] li")]
     expect(items.map((item) => item.querySelector("a")?.getAttribute("href") ?? null)).toEqual([
+      null,
       GROUP_PATHS.members("g-1"),
       null,
     ])
-    expect(items[1].textContent).toBe("ShopIt still has a paid plan. Cancel the plan first.")
+    expect(items[0].textContent).toBe("Your personal planCancel your personal plan first.")
+    expect(items[2].textContent).toBe("ShopIt still has a paid plan. Cancel the plan first.")
     expect(document.querySelector(`a[href="${GROUP_PATHS.billing("g-2")}"]`)).toBeNull()
   })
 
@@ -2351,7 +2523,10 @@ describe("the profile's pending forms, focus and push devices", () => {
         {...profileDefaults}
         enrolment={enrolling}
         pending={pending}
-        onFinishTotp={finish.fn}
+        onFinishTotp={() => {
+          finish.fn()
+          return Promise.resolve(undefined)
+        }}
       />,
     )
 

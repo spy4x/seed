@@ -80,6 +80,8 @@ export interface RecordAttachmentsProps {
   refusals: readonly Message[]
   /** The group's plan refused a file. */
   plan: PlanRefusal | null
+  /** Whether the person can change the plan when the group's files fill it. */
+  canUpgrade?: boolean
   /** A viewer's page: the list only, with no "Attach files" and no "Remove". */
   readOnly?: boolean
   /**
@@ -104,17 +106,28 @@ export interface RecordAttachmentsProps {
 /**
  * The quota line: "Family uses 37 of 100 files and 41 MB of 200 MB.", as a message of the `app`
  * catalog whose `<group>` span is the group's name. A cap the plan does not set is left out.
- * `warn` is true from 90 % of either cap. Sizes are written for `language`, the interface
+ * `warn` is true from 90 % until either cap is full. Sizes are written for `language`, the interface
  * language, as the file rows above write theirs.
  */
 export function quotaLine(
   groupName: string,
   usage: AttachmentUsage,
   language: string,
-): { message: KeyedMessage; warn: boolean } {
+): {
+  message: KeyedMessage
+  warn: boolean
+  full: Pick<PlanRefusal, "entitlement" | "limit"> | null
+} {
   const bytes = formatBytes(usage.bytes, language)
+  // Signing an upload checks the group's file count before its storage.
+  const { maxFiles, maxBytes } = usage
+  const full = maxFiles !== null && maxFiles > 0 && usage.files >= maxFiles
+    ? { entitlement: "maxAttachments", limit: maxFiles } as const
+    : maxBytes !== null && maxBytes > 0 && usage.bytes >= maxBytes
+    ? { entitlement: "storageBytes", limit: maxBytes } as const
+    : null
   const near = (used: number, cap: number | null) => cap !== null && cap > 0 && used >= cap * 0.9
-  const warn = near(usage.files, usage.maxFiles) || near(usage.bytes, usage.maxBytes)
+  const warn = !full && (near(usage.files, maxFiles) || near(usage.bytes, maxBytes))
   const group = groupName
   if (usage.maxFiles === null) {
     return {
@@ -130,6 +143,7 @@ export function quotaLine(
           },
         },
       warn,
+      full,
     }
   }
   return {
@@ -149,6 +163,7 @@ export function quotaLine(
         },
       },
     warn,
+    full,
   }
 }
 
@@ -258,6 +273,23 @@ export function RecordAttachments(props: RecordAttachmentsProps): JSX.Element | 
           />
         )}
       </div>
+      {adding && (
+        <div role="status" class="empty:absolute">
+          {quota?.full && !props.plan && (
+            <PlanRefusalNotice
+              advance
+              groupId={props.groupId}
+              groupName={props.groupName}
+              refusal={{
+                ...quota.full,
+                code: "PLAN_LIMIT_REACHED",
+                canUpgrade: props.canUpgrade ?? false,
+              }}
+              navigate={props.navigate}
+            />
+          )}
+        </div>
+      )}
       {listError
         ? (
           <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center">

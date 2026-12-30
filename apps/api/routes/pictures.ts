@@ -37,7 +37,8 @@ export async function pictureRedirect(
 /**
  * The picture's bytes as the store keeps them, for a host whose page may not load the store's: its
  * confirmed type, `nosniff` and the sandbox policy the store's own answers carry, so it never runs
- * as a page. Its id changes with every new picture, so a browser may keep it for a day.
+ * as a page. Its id changes with every new picture, so a browser may keep it for a day; the public
+ * testimonial route replaces that with `no-store`.
  */
 export function pictureBody(picture: ShownPicture, bytes: Uint8Array): Response {
   return new Response(bytes as Uint8Array<ArrayBuffer>, {

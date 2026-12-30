@@ -58,6 +58,7 @@ async function mount(
       status="ready"
       postTitle="Cron jobs"
       postHref={POST}
+      blogHref={null}
       guest={false}
       sent={false}
       draft="Nice post"
@@ -171,16 +172,27 @@ describe("BlogCommentScreen", () => {
     expect(links()).toEqual(["/keep"])
   })
 
-  it("says the same to a guest only the API knew of, under the form with the draft in it", async () => {
+  it("tells a guest refused on Send to copy the draft before leaving", async () => {
     await mount()
     await mount({ guestRefused: true })
     expect((find("blog-comment-body") as HTMLTextAreaElement).value).toBe("Nice post")
     expect(description()).toContain("Comments need a sign-in method")
+    expect(description()).toContain("Copy your comment")
     expect(document.activeElement === find("blog-comment-guest")).toBe(true)
     // One way back on the page, and Send stays its one filled button.
     expect(document.querySelectorAll("[data-e2e=blog-comment-back]").length).toBe(1)
     expect(find("blog-comment-guest").querySelector("a")?.className)
       .toBe(find("blog-comment-back").className)
+  })
+
+  it("keeps the draft and links to the blog instead of the missing post on Send", async () => {
+    const formError = { key: "BlogComment.gone" }
+    const links = () => [...document.querySelectorAll("a")].map((link) => link.href)
+    await mount({ formError, blogHref: "https://example.com/de/blog" })
+    expect(links()).toEqual(["https://example.com/de/blog"])
+    expect((find("blog-comment-body") as HTMLTextAreaElement).value).toBe("Nice post")
+    await mount({ formError, blogHref: null, postHref: null })
+    expect(links()).toEqual([])
   })
 
   it("tells a post that is gone from a read that failed, which can be tried again", async () => {
@@ -251,7 +263,9 @@ describe("BlogCommentScreen", () => {
       { offline: true, formError: { key: "BlogComment.gone" } },
       { sent: true },
       { guest: true },
-      { status: "gone" },
+      { status: "gone", blogHref: "https://example.com/blog" },
+      { status: "limited" },
+      { guestRefused: true },
       { status: "failed" },
       { status: "failed", retrying: true },
     ]

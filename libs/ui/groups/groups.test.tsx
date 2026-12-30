@@ -523,7 +523,9 @@ describe("GroupEditorScreen header", () => {
       await mount(<GroupEditorScreen {...defaults} group={{ ...described, role }} dirty />)
       expect(has("[data-e2e=group-name]")).toBe(false)
       expect(has("[data-e2e=group-save]")).toBe(false)
-      expect(find("[data-e2e=group-general-description]").textContent).toBe("Our flat")
+      const description = find("[data-e2e=group-general-description]")
+      expect(description.textContent).toBe("Our flat")
+      expect(description.getAttribute(`dir`)).toBe(`auto`)
       expect(find("[data-e2e=group-read-only]").textContent).toBe(
         "Only admins and the owner can change this group's details.",
       )
@@ -722,9 +724,7 @@ describe("GroupEditorScreen header", () => {
       expect(changed.calls).toHaveLength(1)
       // The refusal is still passed in, but it was Archive's: no notice names or links Home.
       expect(has("[data-e2e=plan-refusal]")).toBe(false)
-      expect(find("[data-e2e=group-move-all-dialog]").textContent).not.toContain(
-        "\u2068Home\u2069 has reached",
-      )
+      expect(find("[data-e2e=group-move-all-dialog]").textContent).not.toContain("has reached")
       await choose("[data-e2e=group-move-all-to]", "g2")
       expect(find("[data-e2e=plan-refusal]").textContent).toContain(
         "\u2068Archive\u2069 has reached",
@@ -1692,18 +1692,25 @@ describe("InviteForm", () => {
   it("shows a refusal for the creator's unverified address as a focused notice that leads to the profile", async () => {
     const message = "Verify your e-mail address in your profile before you invite anyone."
     const went: string[] = []
-    await mount(<InviteForm {...defaults} navigate={(to) => went.push(to)} />)
-    await rerender(
-      <InviteForm {...defaults} navigate={(to) => went.push(to)} addressRefusal={message} />,
-    )
+    const props = { ...defaults, navigate: (to: string) => went.push(to) }
+    await mount(<InviteForm {...props} />)
+    find("[data-e2e=invitation-create]").focus()
+    expect(focused()).toBe("invitation-create")
+    expect(has("[data-e2e=invitation-error]")).toBe(false)
+    await rerender(<InviteForm {...props} addressRefusal={message} />)
     expect(focused()).toBe("invitation-error")
-    expect(find("[data-e2e=invitation-error]").textContent).toContain(message)
+    const notice = find("[data-e2e=invitation-error]")
+    expect(notice.getAttribute("tabindex")).toBe("-1")
+    expect(notice.textContent).toContain(message)
     expect(find("[data-e2e=invitation-verify-email]").textContent).toBe("Verify email")
     // A phone-sized touch target, as tall as the form's own controls.
     expect(find("[data-e2e=invitation-verify-email]").classList.contains("min-h-11")).toBe(true)
     // The address field is not blamed, and the form stays to send once the address is verified.
     expect(find("[data-e2e=invitation-email]").getAttribute("aria-invalid")).toBe(null)
     expect(has("[data-e2e=invitation-create]")).toBe(true)
+    find("[data-e2e=invitation-verify-email]").focus()
+    await rerender(<InviteForm {...props} addressRefusal={message} />)
+    expect(focused()).toBe("invitation-verify-email")
     await click("[data-e2e=invitation-verify-email]")
     expect(went).toEqual([SCREEN_PATHS.email])
   })
@@ -2217,7 +2224,9 @@ describe("GroupEditorScreen form", () => {
     const changes = spy<[GroupDraft]>()
     await mount(<GroupEditorScreen {...settings} onChange={changes.fn} />)
     expect(find<HTMLInputElement>("[data-e2e=group-name]").value).toBe("Team")
-    expect(find<HTMLTextAreaElement>("[data-e2e=group-description]").value).toBe("Our flat")
+    const description = find<HTMLTextAreaElement>("[data-e2e=group-description]")
+    expect(description.value).toBe("Our flat")
+    expect(description.getAttribute(`dir`)).toBe(`auto`)
     expect(find<HTMLInputElement>("input[type=radio][value='#15803d']").checked).toBe(true)
     expect(find<HTMLInputElement>("[data-e2e=group-emoji]").value).toBe("🏠")
 
@@ -2405,6 +2414,17 @@ describe("GroupEditorScreen form", () => {
     expect(focused()).toBe("group-name")
   })
 
+  it("keeps focus on More actions when a group save finishes", async () => {
+    const changed = { ...saved, name: "Crew" }
+    await mount(<GroupEditorScreen {...settings} value={changed} dirty />)
+    find("[data-e2e=group-save]").focus()
+    await rerender(<GroupEditorScreen {...settings} value={changed} saving />)
+    find("[data-e2e=group-menu]").focus()
+    expect(focused()).toBe("group-menu")
+    await rerender(<GroupEditorScreen {...settings} value={changed} />)
+    expect(focused()).toBe("group-menu")
+  })
+
   it("leaves focus in the fields when typing puts the saved value back", async () => {
     await mount(<GroupEditorScreen {...settings} value={{ ...saved, name: "Crew" }} dirty />)
     find("[data-e2e=group-description]").focus()
@@ -2417,6 +2437,24 @@ describe("GroupEditorScreen form", () => {
     expect(root!.textContent).toContain("8 of 500 characters")
     await rerender(<GroupEditorScreen {...settings} value={{ ...saved, description: "🏠🏠🏠" }} />)
     expect(root!.textContent).toContain("3 of 500 characters")
+  })
+
+  it("clears only the required name error when the saved name is restored", async () => {
+    const errors = { name: { key: `GroupEditor.nameRequired` }, emoji: "Use a single emoji." }
+    await mount(
+      <GroupEditorScreen {...settings} dirty value={{ ...saved, name: "  " }} errors={errors} />,
+    )
+    const name = find("#group-name")
+    const errorId = name.getAttribute("aria-describedby")
+    expect(find(`#${errorId}`).textContent).toContain("Enter a name.")
+    expect(name.getAttribute("aria-invalid")).toBe("true")
+
+    await rerender(<GroupEditorScreen {...settings} errors={errors} />)
+    expect(root!.textContent).not.toContain("Enter a name.")
+    expect(name.hasAttribute("aria-describedby")).toBe(false)
+    expect(name.getAttribute("aria-invalid")).not.toBe("true")
+    expect(root!.textContent).toContain("Use a single emoji.")
+    expect(focused()).toBe("group-name")
   })
 
   it("shows each refusal under its field and moves focus to the first one", async () => {

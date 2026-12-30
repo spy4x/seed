@@ -4,12 +4,51 @@
  * successful build and migration check switch the live directory over.
  */
 import { expect } from "@std/expect"
+import { stub } from "@std/testing/mock"
 import { shellQuote } from "@spy4x/platform/universal/shell"
-import { type DeployStep, parseDeployArgs, planDeploy, runSteps } from "./deploy.ts"
+import {
+  type DeployStep,
+  parseDeployArgs,
+  planDeploy,
+  planFromEnvFile,
+  runSteps,
+} from "./deploy.ts"
 
 const ENV_FILE = "infra/envs/.env.home"
 const COMMIT = "0123456789abcdef0123456789abcdef01234567"
 const DENO = `PATH="$HOME/.deno/bin:$PATH" deno`
+
+Deno.test("deploy warns once only for bundled monitoring with no alert destination", async () => {
+  for (
+    const [profiles, url, warnings] of [
+      ["monitoring", undefined, 1],
+      ["files, monitoring ,monitoring", "", 1],
+      [" monitoring ", "   ", 1],
+      ["monitoring", "https://notify.example.com", 0],
+      ["telemetry", "", 0],
+      ["host-monitoring", "", 0],
+      [undefined, undefined, 0],
+    ] as const
+  ) {
+    using logged = stub(console, "log")
+    const values: Record<string, string> = {
+      ENV: "prod",
+      SSH_TO_SERVER: "h",
+      PATH_ON_SERVER: "/srv/app",
+      PROXY_HTTP_HOST_PORT: "80",
+      PROXY_HTTPS_HOST_PORT: "443",
+    }
+    if (profiles !== undefined) values.COMPOSE_PROFILES = profiles
+    if (url !== undefined) values.ALERT_NTFY_URL = url
+    const steps = await planFromEnvFile(
+      ENV_FILE,
+      (path) => Promise.resolve(path === ENV_FILE ? values : {}),
+    )
+    expect(steps).toHaveLength(8)
+    expect(logged.calls.filter(({ args }) => args.join(" ").includes("ALERT_NTFY_URL")))
+      .toHaveLength(warnings)
+  }
+})
 
 /** The planned step with `label`. */
 function step(steps: DeployStep[], label: string): DeployStep {
@@ -63,7 +102,7 @@ Deno.test("planDeploy's switch syncs the staged tree into the live path and copi
   expect(line).toBe(
     `rsync -a --checksum --delete '--exclude-from=/srv/app.next/infra/deploy/exclude.txt' ` +
       `'--exclude=.env*' '--exclude=*.env' '--exclude=/${ENV_FILE}' ` +
-      `'--exclude=/infra/configs/vapid.json' ` +
+      `'--exclude=/infra/envs/**' '--exclude=/infra/configs/vapid.json' ` +
       `'--include-from=/srv/app.next/infra/deploy/include.txt' '--exclude=*' ` +
       `'/srv/app.next/' '/srv/app/' && ` +
       `cp -p '/srv/app.next/infra/envs/.env' '/srv/app/infra/envs/.env'`,
@@ -120,6 +159,26 @@ Deno.test("only an explicit reviewed rollback approves both the check and the st
     expect(step(approved, label).args[1]).toContain(flag)
     expect(step(normal, label).args[1]).not.toContain(flag)
   }
+})
+
+Deno.test("only --allow-no-backup approves a missing backup, and only for the staged check", () => {
+  const flag = "--allow-no-backup"
+  const rollback = "--allow-missing-migrations"
+  expect(() => parseDeployArgs([flag + "=true"])).toThrow("Unknown option")
+  expect(parseDeployArgs([flag, ENV_FILE])).toEqual({
+    envFilePath: ENV_FILE,
+    allowDirty: false,
+    allowMissing: false,
+    allowNoBackup: true,
+  })
+  expect(parseDeployArgs([rollback])).toMatchObject({ allowMissing: true, allowNoBackup: false })
+  const values = { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }
+  const naming = (word: string, allowMissing: boolean, allowNoBackup: boolean) =>
+    planDeploy(values, ENV_FILE, COMMIT, allowMissing, allowNoBackup)
+      .filter(({ args }) => args.some((arg) => arg.includes(word))).map(({ label }) => label)
+  expect(naming(flag, false, true)).toEqual(["Checking migrations"])
+  expect(naming(rollback, false, true)).toEqual([])
+  expect(naming(flag, true, false)).toEqual([])
 })
 
 Deno.test("a failed build stops the deploy before the switch", async () => {

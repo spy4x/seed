@@ -77,13 +77,8 @@ SPA и админка состоят из статических файлов, �
 
 ## У меня уже есть продукт на Seed. Что делать?
 
-Заберите изменение как обычно, по [руководству для продуктов](/ru/docs/products): получите Seed,
-примените патч и запишите коммит.
-
-```sh
-git fetch https://github.com/spy4x/seed main
-git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
-```
+Заберите изменение как обычно, по [руководству для продуктов](/ru/docs/products#manual-sync):
+получите Seed, примените патч и запишите коммит.
 
 Потом запустите `deno task check` и только после этого открывайте pull request. Я прогнал эту
 синхронизацию на копии Seed из момента прямо перед переездом, и патч лёг без единого конфликта. В

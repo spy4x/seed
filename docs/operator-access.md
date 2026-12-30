@@ -7,11 +7,21 @@ app](apps.md#deploy-the-admin-app)).
 
 ## The first operator
 
-1. On the server, in `PATH_ON_SERVER`, run the command in the worker container:
+1. On the server, replace `seller@example.com` with your address. From a source checkout
+   in `PATH_ON_SERVER`, run:
 
    ```sh
    deno task compose exec worker deno task operator:create seller@example.com
    ```
+
+   If you installed the published images, run this from the directory with `compose.yml` and `.env`:
+
+   ```sh
+   docker compose exec worker deno task operator:create seller@example.com
+   ```
+
+   Both commands run the task inside the worker, where it has the database settings and
+   the API's `AUTH_PEPPER`.
 
 2. Type the password twice. It is 8 to 50 characters, and nothing you type is shown.
 3. Sign in at `ADMIN_DOMAIN` with the address and that password.
@@ -62,18 +72,34 @@ development seed, or on the public demo by `DEMO_ADMIN_PASSWORD` ([The public de
 
 ## Open a read-only view
 
-With the SPA on and separate admin and app hostnames, a signed-in operator can send
-`POST /api/admin/users/:id/view-as` from the admin app. The public demo account cannot do this.
-The response is `{ url }`. Treat the link as a secret. It works once, for less than 60 seconds.
+On a person's page in the admin app, open **More actions**, choose **View as this person** and
+confirm. The app opens in a new tab as that person, read-only. It replaces the account signed in to
+the app in this browser; the admin panel stays signed in. If the browser blocks the new tab, the
+dialog says so and asks the API for nothing: allow pop-ups for the admin site, then try again.
 
-Open the link from the admin page in a top-level tab with an anchor that sets
-`referrerpolicy="origin"`. This sends only the admin origin despite the page's default
-`no-referrer` policy. A pasted link, an iframe or a link from another site cannot switch the
-browser's account.
+Only a person with the viewer role who is not blocked can be viewed, and the public demo account can
+view nobody. The menu then shows the entry disabled with its reason. The entry is there only with
+the SPA on and separate admin and app hostnames.
+
+The button sends `POST /api/admin/users/:id/view-as`, which answers `{ url }`. Treat the link as a
+secret. It works once, for less than 60 seconds.
+
+The API takes the link only from the admin app, in a top-level tab. The admin app's pages send no
+referrer, so the button follows the link through an anchor whose `referrerPolicy` is `origin`, which
+sends the admin origin alone, and then cuts the new tab's tie to the admin page. A pasted link, an
+iframe or a link from another site cannot switch the browser's account.
 
 The app's `GET /api/auth/view-as?code=…` replaces the app cookies and redirects to `/`.
 Every tab on that host shares the new session. The admin session stays separate. The view lasts
 30 minutes or until sign-out, and the person's audit trail records its start and end.
+
+While the view lasts, every signed-in page shows a banner that names the person and the operator
+(the operator's id when they have no name). **Leave view** in the banner, and **Sign out** in the
+account menu and the command palette, end the view, clear the person's data from the open page and
+open the sign-in page. The browser keeps the ids of recent palette picks and the last language used.
+If leaving fails, the view stays open, says so and can be left again. The app refuses every change
+in a view and says why. The group the operator picks stays in the open page: it is not saved to the
+person's account or the browser, and a reload forgets it.
 
 ## Operator tokens
 
@@ -97,8 +123,8 @@ the operator MCP server ([below](#connect-an-agent)).
 The routes, behind the operator's session: `GET /api/admin/operator-tokens` (the live tokens of
 every operator), `POST /api/admin/operator-tokens`
 (`{ name, role, access, expiresInDays, password }` → 201 `{ token, secret }`, or 403
-`ROLE_TOO_HIGH`), and `DELETE /api/admin/operator-tokens/:id`. In the admin app, the API tokens
-page's "More actions" menu opens "Operator tokens" (`/api-tokens/operator`): it lists the live
+`ROLE_TOO_HIGH`), and `DELETE /api/admin/operator-tokens/:id`. In the admin app, open "API tokens
+and apps", then "More actions" → "Operator tokens" (`/api-tokens/operator`). It lists the live
 tokens and revokes one after a confirmation, and its "New token" page (`/api-tokens/operator/new`)
 offers only the roles up to your own and shows the secret once.
 

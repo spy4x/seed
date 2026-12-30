@@ -150,8 +150,11 @@ export function fakeSignIn(
     connectTotpStart: () => (
       calls.push("connectTotpStart"), Promise.resolve({ error: null, qrcode: "qr", secret: "s" })
     ),
-    connectTotpFinish: () => (calls.push("connectTotpFinish"), Promise.resolve(succeed)),
+    connectTotpFinish: () => (
+      calls.push("connectTotpFinish"), Promise.resolve(succeed && ["ABCD-EFGH-IJKL-MNOP"])
+    ),
     checkTotp: () => (calls.push("checkTotp"), Promise.resolve(succeed)),
+    recoverTotp: () => (calls.push("recoverTotp"), Promise.resolve(succeed)),
     disconnectTotp: () => (calls.push("disconnectTotp"), Promise.resolve(true)),
     changePassword: () => (
       calls.push("changePassword"), Promise.resolve(succeed ? { revokedTokens: 2 } : null)
@@ -450,6 +453,12 @@ export function callsOf(route: SessionRoute, succeeded: boolean): string[] {
 /** Routes behind `isAuthenticated1FA` or `isAuthenticated2FA`. */
 export const sessionRoutes: SessionRoute[] = [
   { method: "POST", path: "/auth/totp/check", body: { otp: "123456" }, operation: "checkTotp" },
+  {
+    method: "POST",
+    path: "/auth/totp/recover",
+    body: { code: "ABCD-EFGH-IJKL-MNOP" },
+    operation: "recoverTotp",
+  },
   {
     method: "POST",
     path: "/auth/totp/connect/start",

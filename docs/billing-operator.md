@@ -14,10 +14,20 @@ the guide's path in the product repository, `docs/billing.md`. To link to a host
 
 The list shows:
 
-- Figures: monthly revenue at list price per currency, paying and past-due groups, trials, trials
-  ending within 7 days, and subscriptions set to end.
-- A status filter: paying (the default), all, trial, past due, ending, cancelled.
+- Figures: monthly revenue at list price per currency, paying groups and the past-due ones among
+  them, trials, trials ending within 7 days, and subscriptions set to end.
+- A status filter: paying (the default), all, trial, past due, ending, cancelled. Past due also
+  holds a group whose first charge failed, which is not a paying group.
 - A search, and 25 groups per page.
+
+**Paying** means active or past due, and paid at least once. A trial whose first charge failed and
+a subscription that is free through a full discount show "No payment yet" and add nothing to
+revenue. A subscription from before
+[receipts were kept](billing-lifecycle.md#invoice-history) counts as paid once Stripe reported it
+active.
+
+**Never paid** lists the groups, outside the trash, with no payment at all: no paid subscription,
+now or earlier, and no one-time purchase above zero. A refund does not put a group back on it.
 
 A group's page shows its plan, seats, dates and last payment, and offers five actions:
 
@@ -25,9 +35,12 @@ A group's page shows its plan, seats, dates and last payment, and offers five ac
 | -------------------- | ---------------------------------------------------- | -------------------- |
 | Refund               | Refunds the group's last payment in full.            | Supervisor and above |
 | Give time            | Moves the trial's end, from 7 days to 12 months.     | Any operator         |
-| Cancel at period end | The plan ends when the paid period ends.             | Any operator         |
+| Cancel at period end | Ends the subscription when the paid period ends.     | Any operator         |
 | Cancel now           | Ends the subscription at once.                       | Supervisor and above |
 | Undo cancellation    | Takes back a cancellation that waits for period end. | Any operator         |
+
+Access to the plan can end sooner if the trial or payment grace period expires first. If the group
+is already on Free, either cancellation leaves it there.
 
 Every action takes an optional note of up to 200 characters, and writes it to the audit log. A
 retried action acts once. The same action sent again while its first try is still running is
@@ -139,6 +152,9 @@ keeps both actions hidden until it can rule out that account. The panel calls th
 ## Who may do what in the product
 
 - Every member sees the group's plan and its one-time purchases on the Billing tab.
+- Only the owner can read the subscription status, dates, billing period, cancellation,
+  founding rate and customer flags. Owners and admins also get the seat price, including its
+  period and seat count, to confirm the cost of inviting a member.
 - Only the owner may open a checkout, for the plan or a one-time purchase, or the Stripe customer
   portal. Another member gets 403
   `ROLE_INSUFFICIENT`, and a person outside the group gets 404.
@@ -184,6 +200,20 @@ owner's customer, and never charges the old owner's card again without their say
 
 For a subscribed group, the transfer dialog tells the owner when their subscription ends and
 that the new owner chooses a plan.
+
+## Rejected signatures
+
+The API logs `billing webhook signature rejected` at error level and returns 400 without
+applying the event.
+Check Stripe's delivery history for `/api/webhooks/billing`. If Stripe shows a matching failure,
+check that `STRIPE_WEBHOOK_SECRET` matches that endpoint's signing secret in the right mode.
+Before replaying a payment, check for a change of owner or a second subscription. Seed can
+[cancel and refund a duplicate](billing-lifecycle.md#checkout-and-webhooks).
+After correcting the configuration,
+[resend the missed events](https://docs.stripe.com/webhooks#manual-retries) oldest first.
+Use the Stripe Dashboard for events up to 15 days old or the Stripe CLI for up to
+30 days. A repeated event id changes nothing. Confirm a 200 response and verify the customer's
+plan in the admin panel.
 
 ## Fix it in the Stripe dashboard
 

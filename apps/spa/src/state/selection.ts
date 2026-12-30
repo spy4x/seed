@@ -2,6 +2,7 @@ import { signal } from "@preact/signals"
 import type { SelectedGroup } from "@domain/groups"
 import { apiAsUser } from "./realtime-call.ts"
 import { callCommand } from "../modules.ts"
+import { sessionState } from "./session.ts"
 import { isUnknownOutcome } from "@spy4x/realtime/calls"
 
 /** What this device keeps of the selection, so the app opens on the right group with no network. */
@@ -19,6 +20,8 @@ export interface SelectionDependencies {
   send(groupId: string): Promise<SelectedGroup>
   readCache(userId: number): SelectionCache | null
   writeCache(userId: number, cache: SelectionCache | null): void
+  /** An operator is looking as the person, and the server refuses every command. */
+  viewing(): boolean
 }
 
 /**
@@ -44,6 +47,9 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
    * finished while it was out, and that its answer may predate the choice.
    */
   let choices = 0
+  let session = 0
+  /** A group was chosen in a support view: it lives on this page only, and no read replaces it. */
+  let chosen = false
 
   function show(next: string | null, isPending: boolean): void {
     known.value = true
@@ -73,15 +79,18 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
 
   /** Sends a choice made while the server was out of reach. The server's refusal drops it. */
   async function flushPending(): Promise<void> {
+    const started = session
     const wanted = groupId.value
     if (!pending.value || wanted === null) return
     try {
       const sent = await dependencies.send(wanted)
       // The person may have picked another group meanwhile: that pick stays.
-      if (groupId.value === wanted && pending.value) show(sent.groupId, false)
+      if (started === session && groupId.value === wanted && pending.value) {
+        show(sent.groupId, false)
+      }
     } catch (error) {
       if (isUnknownOutcome(error)) throw error
-      if (groupId.value === wanted && pending.value) pending.value = false
+      if (started === session && groupId.value === wanted && pending.value) pending.value = false
     }
   }
 
@@ -90,19 +99,21 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
    * and this resolves: a read with no network is not a failure. Any other failure rejects.
    */
   async function refresh(): Promise<void> {
+    const started = session
     const seen = choices
     try {
       await flushPending()
+      if (started !== session) return
       const server = await dependencies.fetch()
       // A choice made while this read was out is newer than the answer, which may predate it: the
       // choice stays.
-      if (choices !== seen || pending.value) return
+      if (started !== session || choices !== seen || pending.value || chosen) return
       show(server.groupId, false)
     } catch (error) {
       if (!isUnknownOutcome(error)) throw error
     } finally {
       // Even a read with no network is an answer: the device shows all it will have.
-      known.value = true
+      if (started === session) known.value = true
     }
   }
 
@@ -112,14 +123,23 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
    */
   async function select(next: string): Promise<void> {
     if (groupId.value === next && !pending.value) return
+    if (dependencies.viewing()) {
+      chosen = true
+      known.value = true
+      groupId.value = next
+      return
+    }
+    const started = session
     choices++
     show(next, true)
     try {
       const sent = await dependencies.send(next)
+      if (started !== session) return
       choices++
       // The person may have switched again while this went out: the later choice stays.
       if (groupId.value === next) show(sent.groupId, false)
     } catch (error) {
+      if (started !== session) return
       choices++
       if (isUnknownOutcome(error)) return
       // Refused: the choice is not on its way any more, so the server's answer may replace it.
@@ -128,10 +148,12 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
     }
   }
 
-  /** Signing out: nothing of the person stays on screen or on the device. */
-  function reset(): void {
-    if (userId !== null) dependencies.writeCache(userId, null)
+  /** A support view detaches the device's choice. Ordinary sign-out removes it. */
+  function reset({ keepCache = false } = {}): void {
+    session++
+    if (!keepCache && userId !== null) dependencies.writeCache(userId, null)
     userId = null
+    chosen = false
     groupId.value = null
     pending.value = false
     known.value = false
@@ -172,6 +194,7 @@ const onlineSelection: SelectionDependencies = {
   send: (groupId) => callCommand("group.select", { groupId }, { attempts: 1 }),
   readCache: readBrowserCache,
   writeCache: writeBrowserCache,
+  viewing: () => Boolean(sessionState.value.viewAs),
 }
 
 /** The page's own store. */

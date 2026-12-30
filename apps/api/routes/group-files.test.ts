@@ -31,7 +31,7 @@ import {
   createGroupImportUploadImportHandler,
   createGroupImportUploadPartHandler,
   createGroupImportUploadStartHandler,
-  type GroupFileHandlerDependencies,
+  type GroupUploadHandlerDependencies,
 } from "../features/groups/files.ts"
 import {
   createGroupFileRateLimits,
@@ -41,6 +41,10 @@ import {
 } from "../features/groups/file-rate-limits.ts"
 import { createGroupFilesRoute } from "./group-files.ts"
 import { apiError } from "../_testing/api-error.ts"
+import { slowBody } from "../_testing/slow-bodies.ts"
+import { SecondFactorStatus } from "@spy4x/server/sign-in"
+import { UserMFAStatus } from "@domain/identity"
+import { OpenUploads } from "../middlewares/open-uploads.ts"
 
 const GROUP_ID = uuidV7()
 const OWNER = 7
@@ -85,10 +89,14 @@ interface Setup {
   uploads?: Partial<GroupUploadPorter>
   largeImports?: boolean
   limits?: GroupFileRateLimits
+  openUploads?: OpenUploads
+  guest?: boolean
+  /** A session whose second factor is still to come. */
+  halfSignedIn?: boolean
   /** `null` is a request with no session. */
   userId?: number | null
   /** The Free-group cap; it lets everyone through unless a test passes its own. */
-  freeGroupCap?: GroupFileHandlerDependencies["freeGroupCap"]
+  freeGroupCap?: GroupUploadHandlerDependencies["freeGroupCap"]
 }
 
 const unused = () => Promise.reject(new Error(`Not used`))
@@ -103,7 +111,7 @@ const noUploads: GroupUploadPorter = {
 
 function app(setup: Setup = {}) {
   const real = new PostgresGroupPorter(noDatabase, [tagPortable, notePortable])
-  const dependencies: GroupFileHandlerDependencies = {
+  const dependencies: GroupUploadHandlerDependencies = {
     roleOf: (groupId, userId) =>
       Promise.resolve(groupId === GROUP_ID ? setup.roles?.[userId] ?? null : null),
     porter: {
@@ -120,7 +128,18 @@ function app(setup: Setup = {}) {
   const hono = new Hono<APIContext>()
   hono.use("*", async (c, next) => {
     c.set("requestId", "req-files-1")
-    if (setup.userId !== null) c.set("auth", buildAuthData({ user: { id: setup.userId ?? OWNER } }))
+    if (setup.userId !== null) {
+      c.set(
+        "auth",
+        buildAuthData({
+          user: {
+            id: setup.userId ?? OWNER,
+            ...(setup.halfSignedIn ? { mfa: UserMFAStatus.CONFIGURED } : {}),
+          },
+          session: setup.halfSignedIn ? { secondFactor: SecondFactorStatus.Pending } : {},
+        }),
+      )
+    }
     await next()
   })
   hono.route(
@@ -136,6 +155,8 @@ function app(setup: Setup = {}) {
       importUpload: createGroupImportUploadImportHandler(dependencies),
       deleteUpload: createGroupImportUploadDeleteHandler(dependencies),
       rateLimits: setup.limits ?? noLimits,
+      uploads: setup.openUploads ?? new OpenUploads(),
+      isGuest: () => Promise.resolve(setup.guest ?? false),
     }),
   )
   return hono
@@ -369,24 +390,72 @@ describe("group import routes", () => {
     expect(given!.name).toBe("Ours")
   })
 
-  it("refuses an import past the Free plan's group cap with 402 and creates nothing", async () => {
-    let imported = false
-    const response = await app({
-      freeGroupCap: () =>
-        Promise.reject(
-          new GroupError("FREE_GROUP_LIMIT_REACHED", "The Free plan's groups are used"),
-        ),
-      porter: {
-        importGroup: () => {
-          imported = true
-          return Promise.resolve({ group: { id: GROUP_ID } as never, parts: [], skipped: [] })
+  for (const code of ["FREE_GROUP_LIMIT_REACHED", "FREE_IMPORT_LIMIT_REACHED"] as const) {
+    it(`refuses an import with 402 ${code} and creates nothing`, async () => {
+      let imported = false
+      const response = await app({
+        freeGroupCap: () => Promise.reject(new GroupError(code, "The Free plan's room is used")),
+        porter: {
+          importGroup: () => {
+            imported = true
+            return Promise.resolve({ group: { id: GROUP_ID } as never, parts: [], skipped: [] })
+          },
         },
-      },
-    }).request(post("/import", JSON.stringify({ file: exportFile([]) })))
+      }).request(post("/import", JSON.stringify({ file: exportFile([]) })))
 
-    expect(response.status).toBe(402)
-    expect((await apiError(response)).reason).toBe("FREE_GROUP_LIMIT_REACHED")
-    expect(imported).toBe(false)
+      expect(response.status).toBe(402)
+      expect((await apiError(response)).reason).toBe(code)
+      expect(imported).toBe(false)
+    })
+  }
+
+  const slowPost = (path: string, body: ReadableStream) =>
+    new Request(`http://local/groups${path}`, { method: "POST", headers: sameOrigin, body })
+  const slowFile = (finishAfterMs?: number) =>
+    slowBody(new TextEncoder().encode(JSON.stringify(exportFile([]))), finishAfterMs)
+
+  it("refuses who may not upload before the file is read", async () => {
+    for (
+      const [setup, path, reason] of [
+        [{ halfSignedIn: true }, "/import/check", "MFA_REQUIRED"],
+        [{ halfSignedIn: true }, "/import", "MFA_REQUIRED"],
+        [{ guest: true }, "/import", "GUEST_NEEDS_SIGN_IN_METHOD"],
+      ] as const
+    ) {
+      const file = slowFile()
+      const response = await app(setup).request(slowPost(path, file.body))
+      expect((await apiError(response)).reason).toBe(reason)
+      expect(file.wasRead()).toBe(false)
+    }
+  })
+
+  it("lets a guest check a file, as before", async () => {
+    const response = await app({ guest: true })
+      .request(post("/import/check", JSON.stringify(exportFile([]))))
+    expect(response.status).toBe(200)
+  })
+
+  it("takes one file at a time from a person across both routes", async () => {
+    const groups = app()
+    for (const path of ["/import/check", "/import"]) {
+      const file = slowFile()
+      const pending = groups.request(slowPost(path, file.body))
+      await file.read
+      for (const other of ["/import/check", "/import"]) {
+        expect((await groups.request(post(other, "{}"))).status).toBe(429)
+      }
+      file.finish()
+      expect((await pending).status).not.toBe(429)
+    }
+  })
+
+  it("gives up a file still arriving at the deadline and takes the next one", async () => {
+    const groups = app({ openUploads: new OpenUploads(100) })
+    // An empty file gets each route's own answer, so it was let in.
+    for (const [path, next] of [["/import/check", 422], ["/import", 400]] as const) {
+      expect((await groups.request(slowPost(path, slowFile(2000).body))).status).toBe(422)
+      expect((await groups.request(post(path, "{}"))).status).toBe(next)
+    }
   })
 
   it("refuses an import from another origin", async () => {
@@ -451,6 +520,31 @@ describe("the routes of a large import", () => {
       headers: { ...sameOrigin, "content-type": type },
       body,
     })
+
+  it("checks the second factor and guest status before accepting upload bytes", async () => {
+    for (
+      const request of [
+        json("POST", "/uploads", { byteSize: 1 }),
+        part("0", new Uint8Array(1)),
+        json("POST", `/uploads/${id}/import`, {}),
+      ]
+    ) {
+      expect((await apiError(await app({ guest: true }).request(request.clone()))).reason)
+        .toBe("GUEST_NEEDS_SIGN_IN_METHOD")
+      expect((await apiError(await app({ halfSignedIn: true }).request(request))).reason)
+        .toBe("MFA_REQUIRED")
+    }
+  })
+
+  it("shares the upload slot and deadline with small imports while a part arrives", async () => {
+    const groups = app({ openUploads: new OpenUploads(100) })
+    const file = slowBody(new Uint8Array(1), 2000)
+    const pending = groups.request(new Request(part("0", new Uint8Array(1)), { body: file.body }))
+    await file.read
+    expect((await groups.request(json("POST", "/check", {}))).status).toBe(429)
+    expect((await pending).status).toBe(400)
+    expect((await groups.request(json("POST", "/check", {}))).status).toBe(422)
+  })
 
   it("says there is no limit where large imports are on, and 5 MiB where they are off", async () => {
     const on = await app({ userId: OWNER }).request(json("GET", "/limits"))

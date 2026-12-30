@@ -66,6 +66,7 @@ export function createBillingWebhookRoute(
         dependencies.log("warn: billing webhook with an unreadable payload", parsed.message)
         return c.json({ received: true })
       }
+      dependencies.log(`error: billing webhook signature rejected`)
       return errorResponse(c, `bad_request`, { message: "Signature rejected" })
     }
     if (parsed.event === null) return c.json({ received: true })
@@ -102,6 +103,12 @@ export function createBillingWebhookRoute(
           eventId: event.id,
           checkoutId: event.purchase.checkoutId,
         })
+      }
+      if (outcome === "founding_unreserved" && "subscription" in event) {
+        dependencies.log(
+          "error: billing founding subscription had no place reserved; it is counted past the limit",
+          { eventId: event.id, subscriptionId: event.subscription.id },
+        )
       }
       if (outcome === "unknown_price" && "subscription" in event) {
         dependencies.log("warn: billing event bills a price no plan maps to", {

@@ -19,6 +19,8 @@ import { DEV_ADMIN_EMAIL, PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.t
 import { FAKE_FEEDBACK, writeFeedback } from "../../apps/worker/demo/feedback.ts"
 import { FeedbackSendCommand } from "../../apps/api/cqrs/commands.ts"
 import { createFeedbackSendHandler } from "../../apps/api/features/feedback/handlers.ts"
+import { anyPicture } from "@server/auth/profile-pictures.ts"
+import { createPublicTestimonialsRoute } from "../../apps/api/routes/testimonials.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -158,6 +160,180 @@ Deno.test(`lists new or done items only, newest first, with the sender's name an
   })
 })
 
+Deno.test(`testimonial pages count approved new and done feedback together`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await person(sql, `Maya`, `maya@example.com`)
+    const actor = { userId: await person(sql, `Olga`, `olga@example.com`), requestId: null }
+    const repository = new PostgresFeedback(sql)
+    const done = await add(sql, maya, `Done`, 3)
+    const fresh = await add(sql, maya, `Fresh`, 2)
+    const pending = await add(sql, maya, `Pending`, 1)
+    await sql`UPDATE feedback SET may_quote = true`
+    await repository.mark(done, true, actor)
+    expect(await repository.list(`approved`, 1)).toMatchObject({ items: [], total: 0 })
+    await repository.setTestimonialApproval(done, true, actor)
+    await repository.setTestimonialApproval(fresh, true, actor)
+    const page = await repository.list(`approved`, 1)
+    expect(page.status).toBe(`approved`)
+    expect(page.total).toBe(2)
+    expect(page.items.map((item) => item.id)).toEqual([fresh, done])
+    expect(await repository.list(`approved`, 2)).toMatchObject({ items: [], total: 2 })
+    expect(
+      (await repository.list(`new`, 1)).items.map((item) => [item.id, item.testimonialApproved]),
+    )
+      .toEqual([[pending, false], [fresh, true]])
+    expect((await repository.list(`done`, 1)).items[0].testimonialApproved).toBe(true)
+  })
+})
+
+Deno.test(`public testimonials require real feedback, consent and current approval`, async () => {
+  await withSchema(async (sql) => {
+    const feedback = new PostgresFeedback(sql)
+    expect(await feedback.publicTestimonials()).toEqual([])
+    const maya = await person(sql, `Maya`, `maya@example.com`)
+    const actor = { userId: await person(sql, `Olga`, `olga@example.com`), requestId: null }
+    await add(sql, maya, `Private`, 1)
+    const id = uuidV7()
+    await feedback.add(id, maya, fields(`Anonymous`, { mayQuote: true }))
+    await writeFeedback(sql, [actor.userId], null, () => new Date(0))
+    expect(await feedback.publicTestimonials()).toEqual([])
+
+    await picture(sql, maya)
+    await feedback.setTestimonialApproval(id, true, actor)
+    expect(await feedback.publicTestimonials()).toEqual([
+      { message: `Anonymous`, quoteName: null, quotePictureId: null },
+    ])
+    await feedback.setTestimonialApproval(id, false, actor)
+    expect(await feedback.publicTestimonials()).toEqual([])
+    await feedback.setTestimonialApproval(id, true, actor)
+    await sql`DELETE FROM users WHERE id = ${maya}`
+    expect(await feedback.publicTestimonials()).toEqual([])
+  })
+})
+
+Deno.test(`public testimonials take the newest three new or done quotes, breaking ties by id`, async () => {
+  await withSchema(async (sql) => {
+    const feedback = new PostgresFeedback(sql)
+    const maya = await person(sql, `Maya`, `maya@example.com`)
+    const actor = { userId: await person(sql, `Olga`, `olga@example.com`), requestId: null }
+    const ids = [uuidV7(), uuidV7(), uuidV7(), uuidV7()].sort()
+    for (const [i, id] of ids.entries()) {
+      await feedback.add(id, maya, fields(`Quote ${i}`, { mayQuote: true }))
+    }
+    await sql`UPDATE feedback SET testimonial_approved = true, created_at = '2026-01-01'`
+    await sql`UPDATE feedback SET created_at = '2026-01-02' WHERE id = ${ids[0]}`
+    await feedback.mark(ids[3], true, actor)
+    expect(await feedback.publicTestimonials()).toEqual([
+      { message: `Quote 0`, quoteName: null, quotePictureId: null },
+      { message: `Quote 3`, quoteName: null, quotePictureId: null },
+      { message: `Quote 2`, quoteName: null, quotePictureId: null },
+    ])
+  })
+})
+
+Deno.test(`public testimonials show the agreed picture only while it is the sender's and ready`, async () => {
+  await withSchema(async (sql) => {
+    const feedback = new PostgresFeedback(sql)
+    const maya = await person(sql, `Maya`, `maya@example.com`)
+    const li = await person(sql, `Li`, `li@example.com`)
+    const own = await picture(sql, maya)
+    const id = uuidV7()
+    const attribution = { quoteName: `M. C.`, quotePictureId: own }
+    await feedback.add(id, maya, fields(`Hi`, { mayQuote: true, ...attribution }))
+    await feedback.setTestimonialApproval(id, true, { userId: li, requestId: null })
+    expect(await feedback.publicTestimonials()).toEqual([{ message: `Hi`, ...attribution }])
+
+    const withoutPicture = [{ message: `Hi`, quoteName: `M. C.`, quotePictureId: null }]
+    await sql`UPDATE users SET picture_state = 1 WHERE id = ${maya}`
+    expect(await feedback.publicTestimonials()).toEqual(withoutPicture)
+    await picture(sql, maya)
+    expect(await feedback.publicTestimonials()).toEqual(withoutPicture)
+    await sql`UPDATE feedback SET quote_picture_id = ${await picture(sql, li)}`
+    expect(await feedback.publicTestimonials()).toEqual(withoutPicture)
+    await sql`
+      UPDATE users SET picture_id = NULL, picture_type = NULL, picture_state = NULL
+      WHERE id = ${maya}
+    `
+    expect(await feedback.publicTestimonials()).toEqual(withoutPicture)
+  })
+})
+
+Deno.test(`public testimonials serve a picture's bytes only while a listed quote shows it`, async () => {
+  await withSchema(async (sql) => {
+    const feedback = new PostgresFeedback(sql)
+    const maya = await person(sql, `Maya`, `maya@example.com`)
+    const actor = { userId: await person(sql, `Olga`, `olga@example.com`), requestId: null }
+    const own = await picture(sql, maya)
+    const id = uuidV7()
+    await feedback.add(id, maya, fields(`Hi`, { mayQuote: true, quotePictureId: own }))
+    const app = createPublicTestimonialsRoute(
+      () => feedback.publicTestimonials(),
+      (_, next) => next(),
+      {
+        picture: (pictureId) => anyPicture(sql, pictureId),
+        readFile: () => Promise.resolve(new Uint8Array([1])),
+      },
+    )
+    const status = async () => (await app.request(`/pictures/${own}`)).status
+    const setState = (state: number) =>
+      sql`UPDATE users SET picture_state = ${state} WHERE id = ${maya}`
+
+    expect(await status()).toBe(404)
+    await feedback.setTestimonialApproval(id, true, actor)
+    expect(await status()).toBe(200)
+    await feedback.setTestimonialApproval(id, false, actor)
+    expect(await status()).toBe(404)
+    await feedback.setTestimonialApproval(id, true, actor)
+    await setState(1)
+    expect(await status()).toBe(404)
+    await setState(2)
+    expect(await status()).toBe(200)
+    await picture(sql, maya)
+    expect(await status()).toBe(404)
+    await sql`UPDATE users SET picture_id = ${own} WHERE id = ${maya}`
+    expect(await status()).toBe(200)
+    await sql`DELETE FROM users WHERE id = ${maya}`
+    expect(await status()).toBe(404)
+  })
+})
+
+Deno.test(`public testimonials hide a deleted account's quote until the account is restored`, async () => {
+  await withSchema(async (sql) => {
+    const feedback = new PostgresFeedback(sql)
+    const maya = await person(sql, `Maya`, `maya@example.com`)
+    const li = await person(sql, `Li`, `li@example.com`)
+    const actor = { userId: await person(sql, `Olga`, `olga@example.com`), requestId: null }
+    const own = await picture(sql, maya)
+    const quote = { message: `Hi`, quoteName: `M. C.`, quotePictureId: own }
+    const other = { message: `Hello`, quoteName: null, quotePictureId: null }
+    for (const [userId, item] of [[li, other], [maya, quote]] as const) {
+      const id = uuidV7()
+      await feedback.add(id, userId, fields(item.message, { mayQuote: true, ...item }))
+      await feedback.setTestimonialApproval(id, true, actor)
+    }
+    const app = createPublicTestimonialsRoute(
+      () => feedback.publicTestimonials(),
+      (_, next) => next(),
+      {
+        picture: (pictureId) => anyPicture(sql, pictureId),
+        readFile: () => Promise.resolve(new Uint8Array([1])),
+      },
+    )
+    const list = async () => await (await app.request(`/`)).json()
+    const pictureStatus = async () => (await app.request(`/pictures/${own}`)).status
+    expect(await list()).toEqual([quote, other])
+    expect(await pictureStatus()).toBe(200)
+
+    await sql`UPDATE users SET deleted_at = now() WHERE id = ${maya}`
+    expect(await list()).toEqual([other])
+    expect(await pictureStatus()).toBe(404)
+
+    await sql`UPDATE users SET deleted_at = NULL WHERE id = ${maya}`
+    expect(await list()).toEqual([quote, other])
+    expect(await pictureStatus()).toBe(200)
+  })
+})
+
 Deno.test(`lists and counts only seeded feedback for the public demo administrator`, async () => {
   await withSchema(async (sql) => {
     const fake = await person(sql, `Maya`, `maya@example.com`)
@@ -176,6 +352,11 @@ Deno.test(`lists and counts only seeded feedback for the public demo administrat
     expect(shown.total).toBe(1)
     expect((await repository.list(`new`, 2, true)).total).toBe(1)
     expect((await repository.list(`new`, 1)).items).toHaveLength(5)
+    await sql`UPDATE feedback SET may_quote = true, testimonial_approved = true WHERE NOT seeded`
+    const approved = await repository.list(`approved`, 1, true)
+    expect(approved.items.map((item) => item.message)).toEqual([FAKE_FEEDBACK[0].message])
+    expect(approved.total).toBe(1)
+    expect((await repository.list(`approved`, 2, true)).total).toBe(1)
   })
 })
 
@@ -325,7 +506,13 @@ Deno.test(`keeps the agreed picture only while it is the sender's own ready pict
     expect(await stored(await send(preparing))).toBeNull()
     const agreed = await send(own)
     expect([await stored(agreed), await listed(agreed)]).toEqual([own, own])
+    await feedback.setTestimonialApproval(agreed, true, { userId: li, requestId: null })
+    const approvedPicture = async () => (await feedback.list(`approved`, 1)).items[0].quotePictureId
+    expect(await approvedPicture()).toBe(own)
+    await sql`UPDATE users SET picture_state = 1 WHERE id = ${maya}`
+    expect(await approvedPicture()).toBeNull()
     await picture(sql, maya)
+    expect(await approvedPicture()).toBeNull()
     expect([await stored(agreed), await listed(agreed)]).toEqual([own, null])
     await sql`
       UPDATE users SET picture_id = NULL, picture_type = NULL, picture_state = NULL

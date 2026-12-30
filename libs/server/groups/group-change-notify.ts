@@ -23,10 +23,11 @@ export const groupChangeSchema = type({
  * Turns one committed outbox row into a Postgres notification, which is how a change reaches the
  * API process that holds the sockets (the worker holds none).
  *
- * The notification is a wake-up, not a delivery guarantee: one sent while the API is down is lost.
- * That is by design (ADR 002, "Push with sequence, pull as the authority"): a client that missed a
- * hint pulls when it reconnects or sees a gap, so a lost notification costs a pull, never
- * divergence. A row of another aggregate is not a group change and is left alone.
+ * The notification is a wake-up, not a delivery guarantee: one sent while the API is down or cut off
+ * from Postgres is lost. That is by design (ADR 002, "Push with sequence, pull as the authority"): a
+ * client pulls when its socket reconnects, when it sees a gap, or when the API's listener is back
+ * and tells it to read its groups again, so a lost notification costs a pull, never divergence. A
+ * row of another aggregate is not a group change and is left alone.
  */
 export class GroupChangeNotifier implements OutboxPublisher {
   constructor(private readonly sql: postgres.Sql) {}
@@ -44,15 +45,23 @@ export class GroupChangeNotifier implements OutboxPublisher {
 
 /**
  * Calls `onChange` for every group change announced on {@link GROUP_CHANGE_CHANNEL}. Postgres.js
- * re-listens after a dropped connection. Returns a function that stops listening.
+ * re-listens after a dropped connection, and `onReconnect` is then called, because changes announced
+ * in the gap are lost; the first subscription does not call it. Returns a function that stops
+ * listening.
  */
 export async function listenForGroupChanges(
   sql: postgres.Sql,
   onChange: (change: GroupChange) => void,
+  onReconnect: () => void,
 ): Promise<() => Promise<void>> {
+  let subscribed = false
   return await listenJson(sql, GROUP_CHANGE_CHANNEL, {
     schema: groupChangeSchema,
     onMessage: ({ groupId, sequence }) => onChange({ groupId, sequence }),
+    onListen() {
+      if (subscribed) onReconnect()
+      subscribed = true
+    },
   })
 }
 
@@ -78,15 +87,22 @@ export const groupAccessLossSchema = type({
 })
 
 /**
- * Calls `onLoss` for every access loss announced on {@link GROUP_ACCESS_LOST_CHANNEL}. Returns a
- * function that stops listening.
+ * Calls `onLoss` for every access loss announced on {@link GROUP_ACCESS_LOST_CHANNEL}, and
+ * `onReconnect` after a dropped connection is listened on again, because losses announced in the gap
+ * are lost; the first subscription does not call it. Returns a function that stops listening.
  */
 export async function listenForGroupAccessLoss(
   sql: postgres.Sql,
   onLoss: (loss: GroupAccessLoss) => void,
+  onReconnect: () => void,
 ): Promise<() => Promise<void>> {
+  let subscribed = false
   return await listenJson(sql, GROUP_ACCESS_LOST_CHANNEL, {
     schema: groupAccessLossSchema,
     onMessage: ({ groupId, sequence, userIds }) => onLoss({ groupId, sequence, userIds }),
+    onListen() {
+      if (subscribed) onReconnect()
+      subscribed = true
+    },
   })
 }

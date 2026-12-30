@@ -10,7 +10,7 @@ import { IconCheck, IconGitHub } from "@spy4x/preact-icons"
 import { BrandMark } from "@spy4x/preact-ui/brand-mark"
 import { Button } from "@spy4x/preact-ui/button"
 import { Notice } from "@spy4x/preact-ui/notice"
-import { errorMessage } from "./api.ts"
+import { errorMessage, formTicket } from "./api.ts"
 import { readFormBody } from "@spy4x/server/http/bounded-body"
 import { API_BODIES, FORM_LIMITS } from "./forms.ts"
 import {
@@ -82,7 +82,8 @@ function speech(ctx: Context<State>) {
 /**
  * `GET` shows the subscribe form; `POST` asks the API for a confirm link, in the page's language,
  * and 303s to this page, which then says the link is sent. A refusal is shown with the API's status and message, and the
- * address stays in the form. While subscriptions are off, neither shows a form. A client that is no
+ * address stays in the form; a refused form ticket is said in the page's language instead, with a
+ * fresh ticket in the form. While subscriptions are off, neither shows a form. A client that is no
  * browser, such as a crawler, has no ticket and gets the page's text without the form. With the bot check
  * on, a post without its field (the footer's form) shows this page's form, address filled in, which
  * `static/bot-check.js` sends once the check passes; the same post from this page's form means
@@ -128,13 +129,20 @@ export const subscribeHandlers = define.handlers({
     if (answer.status === 202) {
       return ctx.redirect(`${href(FORM_ACTIONS.subscribe)}${SENT_QUERY}`, 303)
     }
-    const message = errorMessage(answer, t.t(SUBSCRIBE_FAILURES.subscribe))
+    const refusal = readApiError(answer.body)
+    const ticketRefused = refusal?.reason === `SUBSCRIBE_TICKET_REFUSED`
+    // The posted ticket, already aged, so a retry right away still counts as a person's. A
+    // refused one may be expired: the form gets a fresh one.
+    const ticket = ticketRefused ? await formTicket(ctx.state.api) : body.ticket
+    if (ticketRefused && !ticket) return renderOff(ctx, FORM_ACTIONS.subscribe, subscribeHead)
+    const message = ticketRefused
+      ? t.t(`SubscribeForm.ticketRefused`)
+      : errorMessage(answer, t.t(SUBSCRIBE_FAILURES.subscribe))
     // A refused token is the widget's problem, not the address's: it shows under the widget.
-    const tokenRefused = Boolean(readApiError(answer.body)?.fields?.[BOT_CHECK_FIELD])
+    const tokenRefused = Boolean(refusal?.fields?.[BOT_CHECK_FIELD])
     return renderSubscribe(ctx, {
       email: body.email,
-      // The posted ticket, already aged: a retry right away still counts as a person's.
-      ticket: body.ticket,
+      ticket,
       sent: false,
       error: tokenRefused ? null : message,
       // The catalog's sentence: the API's message is English whatever the page's language.
@@ -312,7 +320,7 @@ function NewsletterAbout({ t }: { t: Translator<string> }) {
 }
 
 /** The other ways to follow the project, where the page has no form to offer. */
-function FollowElsewhere({ ctx }: { ctx: Context<State> }) {
+function FollowElsewhere({ ctx, secondary }: { ctx: Context<State>; secondary?: boolean }) {
   const spa = spaLinks(ctx.state)
   const { t } = speech(ctx)
   return (
@@ -323,12 +331,18 @@ function FollowElsewhere({ ctx }: { ctx: Context<State> }) {
       </p>
       <div class="flex flex-col gap-4 sm:flex-row">
         {/* Seed's own site: see docs/start-a-product.md */}
-        <Button href={`${REPOSITORY_URL}/releases`} data-e2e="newsletter-off-releases">
+        <Button
+          href={`${REPOSITORY_URL}/releases`}
+          data-e2e="newsletter-off-releases"
+          variant={secondary ? `outline` : `primary`}
+        >
           <IconGitHub class="size-5" /> {t.t(`NewsletterOff.releases`)}
         </Button>
-        <Button href={spa.try} rel={TRY_REL} variant="outline">
-          {t.t(TRY_ENTRY.label)}
-        </Button>
+        {spa.try && (
+          <Button href={spa.try} rel={TRY_REL} variant="outline">
+            {t.t(TRY_ENTRY.label)}
+          </Button>
+        )}
       </div>
     </>
   )
@@ -369,7 +383,7 @@ function renderOff(
   head: (t: Translator<string>) => SitePageHead,
   init: ResponseInit = { status: 503, headers: NO_REFERRER },
 ): Response | Promise<Response> {
-  const { t } = speech(ctx)
+  const { t, href } = speech(ctx)
   return ctx.render(
     <SiteLanguage language={ctx.state.language}>
       <SiteFrame state={ctx.state} path={path} head={{ ...head(t), noindex: true }}>
@@ -379,13 +393,18 @@ function renderOff(
               {t.t(`NewsletterOff.title`, { site: SITE_NAME })}
             </h1>
             {ctx.state.newsletter
-              ? <Notice>{t.t(`NewsletterOff.signupUnavailable`)}</Notice>
+              ? (
+                <>
+                  <Notice>{t.t(`NewsletterOff.signupUnavailable`)}</Notice>
+                  <Button href={href(path)} class="sm:self-start">{t.t(`ErrorPage.retry`)}</Button>
+                </>
+              )
               : (
                 <Notice title={t.t(`NewsletterOff.noticeTitle`)}>
                   {t.t(`NewsletterOff.notice`)}
                 </Notice>
               )}
-            <FollowElsewhere ctx={ctx} />
+            <FollowElsewhere ctx={ctx} secondary={ctx.state.newsletter} />
           </div>
         </NewsletterBand>
       </SiteFrame>

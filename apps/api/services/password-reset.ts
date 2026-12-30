@@ -12,7 +12,8 @@
  *   before, the second factor and every other sign-in method of the account go too:
  *   whoever added them never proved they own the address. An account waiting to be deleted is
  *   restored by the reset, unless it keeps a second factor: then the sign-in that gives the code
- *   restores it.
+ *   restores it. The passkeys and linked providers that stay are the person's to review: the
+ *   reset records its time for that (`@server/auth/sign-in-review.ts`).
  *
  * @module
  */
@@ -181,7 +182,18 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
     async resetPassword(rawEmail, code, newPassword, c) {
       const email = normalizeEmail(rawEmail)
       if (email === null) return false
-      // Hashed before the transaction, as at sign-up, so no pool connection waits on PBKDF2.
+      // A first check, so a wrong token counts and costs no hash. A live one is rolled back: only
+      // the last transaction spends it, so a refused password leaves it working.
+      const live = new Error("the reset token is live")
+      try {
+        await db.begin(async (tx) => {
+          if (await consumePasswordReset(tx.authStore, email, code, new Date())) throw live
+        })
+        return false
+      } catch (error) {
+        if (error !== live) throw error
+      }
+      // Hashed between the transactions, so no pool connection or lock waits on PBKDF2.
       let secret: string
       try {
         secret = await hasher.hash(newPassword)
@@ -256,6 +268,8 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
           await tx.invitationRevocation.allOf(user.id)
         }
         await tx.authStore.updateKeySecret(key.id, secret)
+        // The other ways in stay: the person is asked to review the ones added up to now.
+        await tx.signInReview.start(user.id)
         // The mailbox owner is back in control: an address change someone else asked for goes.
         await tx.emailChange.remove(user.id)
         await sessionsOver(tx.sessionStore).signOutUser(user.id)

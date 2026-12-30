@@ -5,7 +5,7 @@ import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import type { SubscriberStore } from "@spy4x/server/subscribers"
 import { createMemorySubscriberStore } from "@spy4x/server/subscribers/memory"
-import type { SubscriberList } from "@domain/subscribers"
+import { SUBSCRIBE_TICKET_MIN_AGE_MS, type SubscriberList } from "@domain/subscribers"
 import { BOT_CHECK_FIELD, BOT_CHECK_FIELD_CODE, type Language } from "@domain/identity"
 import {
   type TurnstileCheck as BotCheck,
@@ -16,7 +16,6 @@ import {
   createFormTickets,
   createListCrypto,
   createRecipientLimitKey,
-  SUBSCRIBE_TICKET_MIN_AGE_MS,
   SUBSCRIBE_TICKET_TTL_MS,
   type SubscribersSetup,
 } from "@server/subscribers/subscribers.ts"
@@ -384,11 +383,13 @@ describe(`POST /api/subscribers`, () => {
     for (let asked = 0; asked < 3; asked++) {
       const on = await app.request(`${API_URL}/subscribers`)
       expect(on.status).toBe(200)
+      expect(on.headers.get(`cache-control`)).toBe(`no-store`)
       expect(await on.json()).toEqual({ enabled: true })
     }
 
     const off = await buildApp({ setup: null }).app.request(`${API_URL}/subscribers`)
     expect(off.status).toBe(200)
+    expect(off.headers.get(`cache-control`)).toBe(`no-store`)
     expect(await off.json()).toEqual({ enabled: false })
   })
 })
@@ -483,18 +484,18 @@ describe(`the subscribe form's ticket`, () => {
     const response = await subscribe(built.app, { ...ada, ticket })
     return {
       status: response.status,
-      body: await response.json(),
+      reason: (await response.json()).error?.reason,
       mails: built.confirmMails.length,
       budgetsSpent: built.spent.filter((name) => MAIL_BUDGETS.includes(name)),
     }
   }
-  const refused = { status: 202, body: {}, mails: 0, budgetsSpent: [] }
+  const refused = { status: 400, reason: `SUBSCRIBE_TICKET_REFUSED`, mails: 0, budgetsSpent: [] }
 
-  it(`answers a post without a ticket 202 and mails nothing, spending no mail budget`, async () => {
+  it(`refuses a post without a ticket and mails nothing, spending no mail budget`, async () => {
     expect(await post(undefined)).toEqual(refused)
   })
 
-  it(`answers a malformed ticket and one signed with another secret 202 and mails nothing`, async () => {
+  it(`refuses a malformed ticket and one signed with another secret and mails nothing`, async () => {
     const foreign = await ticketAged(60_000, {
       secret: `another-subscribers-secret-0123456789abcdef`,
       previousSecrets: [],
@@ -511,16 +512,23 @@ describe(`the subscribe form's ticket`, () => {
     expect(built.spent.filter((name) => MAIL_BUDGETS.includes(name))).toEqual([])
   })
 
-  it(`answers an expired ticket 202 and mails nothing`, async () => {
+  it(`refuses a ticket expired, from the future or only a second old and mails nothing`, async () => {
     expect(await post(await ticketAged(SUBSCRIBE_TICKET_TTL_MS + 1_000))).toEqual(refused)
-  })
-
-  it(`answers a ticket stamped in the future 202 and mails nothing`, async () => {
     expect(await post(await ticketAged(-10_000))).toEqual(refused)
+    expect(await post(await ticketAged(1_000))).toEqual(refused)
   })
 
-  it(`answers a ticket one second old 202 and mails nothing: a person needs longer to type`, async () => {
-    expect(await post(await ticketAged(1_000))).toEqual(refused)
+  it(`refuses a listed and an unlisted address alike for the same ticket`, async () => {
+    const { app, store } = buildApp()
+    await listed(store, ada.email)
+    const ticket = await ticketAged(1_000)
+    const [known, unknown] = await Promise.all([ada.email, `bob@example.com`].map(async (email) => {
+      const response = await subscribe(app, { ...ada, email, ticket })
+      const { reason, message } = await apiError(response)
+      return { status: response.status, reason, message }
+    }))
+    expect(known.status).toBe(400)
+    expect(unknown).toEqual(known)
   })
 
   it(`queues the confirm mail for a ticket at least two seconds old`, async () => {
@@ -540,7 +548,7 @@ describe(`the subscribe form's ticket`, () => {
       for (let use = 0; use <= SUBSCRIBE_MAILS_PER_TICKET; use++) {
         const headers = { ...sameOriginWithoutCookieHeaders, "x-real-ip": `192.0.2.${use + 1}` }
         const body = { email: `person${index}-${use}@example.com`, list: `news`, ticket }
-        expect((await subscribe(app, body, headers)).status).toBe(202)
+        expect((await subscribe(app, body, headers)).status).toBe(use < 3 ? 202 : 400)
         expect(confirmMails.length - before).toBe(Math.min(use + 1, 3))
       }
     }

@@ -58,14 +58,26 @@ migrations on every start.
 
 Keep `created_by_user_id` and `updated_by_user_id` nullable with `ON DELETE SET NULL`. When a
 person deletes their account, rows in surviving groups keep their content and lose only the
-references to that person. Extend the notes queries in two files:
+references to that person.
 
-- In `libs/server/auth/account-deletion.ts`, include the table in `lockOwnedAndAuthoredGroups`
-  and both the group lookup and row update in `stampAuthoredRows`. Clear the matching author
-  fields and set `change_sequence` to the group's new sequence so devices pull the changes.
-- In `libs/server/auth/guests.ts`, extend `moveGuestGroups` to reassign both author fields where
-  they match the guest and stamp those rows with the move's sequence. Check for rows in
-  `dueToCleanUp` so early cleanup skips guests whose only data is in this table.
+**Add your table to the list** in `libs/server/auth/authored-tables.ts`. Without it, the nightly
+clean-up deletes a week-old guest whose only rows are in your table, and neither a guest's move nor
+a deleted account moves the table's sequences. A row of the list names:
+
+- `table` and `authorColumns`, the columns naming a user. The rows name their group in `group_id`.
+- `hasChangeSequence`: whether a change of author also moves `change_sequence` on.
+- `keepsGuest`: `true` if a row keeps a guest from the early clean-up, `false` if it never does, or
+  the SQL condition of the rows that do not count, such as starter content the product wrote in the
+  guest's name.
+- `deletedWithUser: true` when the author column is `ON DELETE CASCADE`: a deleted account then
+  leaves the row to the foreign key, and a guest's move still gives it to the account.
+
+`tests/integration/authored-tables.integration.test.ts` checks the migrated schema, even for empty
+tables. Register every table with `group_id` and every user column on a table that references a
+group. For a table without authored content, add its reason to `NOT_AUTHORED` in that test.
+Separately, a foreign key to `users` or `auth_users` must allow account deletion, even outside a
+group. Use nullable `ON DELETE SET NULL` or `ON DELETE CASCADE`. The test excepts only the specific
+restrictive keys that `hardDeleteAccount` handles before deleting the user.
 
 **Naming a migration.**
 
@@ -139,7 +151,7 @@ The session gate and the idempotency middleware need nothing from you: a command
 | `apps/api/features/notes/list.ts`       | One page of the list, with its cursor. Both transports call it     |
 | `apps/api/features/notes/errors.ts`     | REST error codes and statuses ([API errors](api-errors.md))        |
 | `apps/api/features/notes/routes.ts`     | The `FeatureRoute`: mount path, optional switch and Hono router    |
-| `apps/api/routes/notes.ts`              | The REST routes under `/api/groups/:groupId/notes`                 |
+| `apps/api/routes/notes.ts`              | The REST reads under `/api/groups/:groupId/notes`                  |
 | `apps/api/services/list-cursors.ts`     | The lists' paging cursors, keyed from the cookie secret; a new list adds its own here |
 | `apps/api/features/notes/switch.ts`     | The notes' operations behind the `NOTES` switch. Optional: only for a feature a product can turn off |
 | `libs/server/notes/setup.ts`            | `readNotesSetup`: reads the `NOTES` switch. Needed only with a switch |
@@ -157,10 +169,8 @@ The notes operations are:
 
 The socket (`/api/ws`) and `POST /api/call/<name>` serve the one list through one dispatcher. The
 call route takes the payload as the JSON body and the key in the `Idempotency-Key` header. So a new
-aggregate writes only a list route (`GET`).
-
-The notes routes for single writes are older; do not
-copy them. Every route under `/api` refuses a request whose page names another user.
+aggregate writes only a list route (`GET`). Every route under `/api` refuses a request whose page
+names another user.
 
 Wire it up:
 
@@ -208,7 +218,8 @@ keeps it out of the address, the history and the device cache.
 | `views/NotesView.tsx`         | Passes the store and the role to `NotesScreen`                         |
 | `views/NoteEditorView.tsx`    | Passes the store and the role to `NoteEditorScreen`                    |
 | `views/spa-paths.ts`          | The route table. Every row says whether a signed-out person may open it |
-| `app.tsx`                     | What each route draws (`PAGES`), and the re-read on a hint             |
+| `app.tsx`                     | What each route draws (`PAGES`)                                        |
+| `app-session.ts`              | Which stores reset on a session change and read again on a hint        |
 | `modules.ts`                  | The only file that imports the socket module and the offline layer     |
 | `offline/notes-collection.ts` | Only for an offline-writable aggregate: its own parts over `aggregate-collection.ts` |
 
@@ -227,7 +238,7 @@ list) or 3 offline-writable. [Make an aggregate work offline](aggregate-offline.
 | `apps/api/features/notes/transports.test.ts`            | Every scenario through the socket and the call route            |
 | `apps/api/features/notes/operations.test.ts`            | Parsing and dispatch of the operations                          |
 | `apps/api/features/operation-buses.test.ts`             | Each operation reaches its own bus: add the aggregate's function and a row per operation |
-| `apps/api/routes/notes.test.ts`, `routes/call.test.ts`  | Parsing and dispatch of the REST routes                         |
+| `apps/api/routes/notes.test.ts`, `routes/call.test.ts`  | Parsing and dispatch of the REST reads and the call route       |
 | `tests/integration/notes.integration.test.ts`           | Postgres: one sequence step and outbox row per write, conflicts, paging |
 | `e2e/notes.e2e.ts`                                      | Two members: one edits, the other's tab follows without a reload |
 

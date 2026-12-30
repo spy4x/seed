@@ -97,6 +97,15 @@ describe("blog comment store: the post", () => {
     expect(page.store.status.value).toBe("ready")
   })
 
+  it("distinguishes a rate limit on load from a failed connection on retry", async () => {
+    const page = open({ [POST]: refusal(429, "rate_limited") })
+    await page.store.load()
+    expect(page.store.status.value).toBe("limited")
+    delete page.routes[POST]
+    await page.store.load()
+    expect(page.store.status.value).toBe("failed")
+  })
+
   it("keeps the failure up while a retry runs, so the pressed button stays", async () => {
     const page = open({})
     await page.store.load()

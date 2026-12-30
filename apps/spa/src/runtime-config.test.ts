@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { loadRuntimeConfig } from "./runtime-config.ts"
+import { billingOn, loadRuntimeConfig } from "./runtime-config.ts"
 import { startErrorReporting } from "@platform/error-reporting.ts"
 
 function serving(
@@ -43,6 +43,23 @@ describe("the SPA's runtime configuration", () => {
     ) {
       const body = JSON.stringify({ env, billingProvider, referrals })
       expect((await loadRuntimeConfig(serving(body).fetcher)).referrals === true).toBe(expected)
+    }
+  })
+
+  it("reads billing as the API does: the fake provider in development, off elsewhere, unless named", () => {
+    for (
+      const [env, billingProvider, expected] of [
+        [`dev`, undefined, true],
+        [`dev`, ``, true],
+        [`dev`, `off`, false],
+        [`prod`, undefined, false],
+        [`prod`, `off`, false],
+        [`prod`, `stripe`, true],
+        [undefined, undefined, false],
+      ] as const
+    ) {
+      expect([env, billingProvider, billingOn({ env, billingProvider })])
+        .toEqual([env, billingProvider, expected])
     }
   })
 
@@ -141,6 +158,11 @@ describe("the SPA's runtime configuration", () => {
       expect(config).toEqual({ env: "prod", signUp })
     }
     expect(await loadRuntimeConfig(serving(`{}`).fetcher)).toEqual({})
+  })
+
+  it(`keeps the data protection page as written`, async () => {
+    expect(await loadRuntimeConfig(serving(`{"securityPage":"/security"}`).fetcher))
+      .toEqual({ securityPage: `/security` })
   })
 
   it("reads the module switches, written as booleans or as the container's text", async () => {

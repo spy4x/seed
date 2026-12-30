@@ -20,7 +20,6 @@ import {
 import { writeAuditEvent } from "@server/groups/audit.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { PostgresGroupPorter } from "@server/groups/postgres-group-porter.ts"
-import { PostgresGroupUploads } from "@server/groups/postgres-group-uploads.ts"
 import { readAdminGroup } from "@server/groups/admin-groups.ts"
 import { portable } from "@server/groups/portable.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
@@ -108,8 +107,6 @@ async function download(
     roleOf: async (id, user) => (await groups.getForMember(id, user))?.role ?? null,
     porter: new PostgresGroupPorter(sql, PORTABLE_AGGREGATES),
     newGroupAllowances: () => NO_CAP,
-    uploads: new PostgresGroupUploads(sql, PORTABLE_AGGREGATES),
-    largeImports: () => false,
     freeGroupCap: () => Promise.reject(new Error(`Not used`)),
   })
   return await handler(
@@ -432,8 +429,6 @@ Deno.test("under a free plan that allows nothing an export imports, and adding a
       roleOf: () => Promise.resolve(null),
       porter: new PostgresGroupPorter(sql, PORTABLE_AGGREGATES),
       newGroupAllowances: () => importLimitsOf(true, plans),
-      uploads: new PostgresGroupUploads(sql, PORTABLE_AGGREGATES),
-      largeImports: () => false,
       freeGroupCap: () => Promise.resolve(),
     })
 

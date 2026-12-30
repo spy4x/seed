@@ -26,6 +26,7 @@ import {
   type MessageConstructor,
   type TokenNeed,
 } from "../cqrs/token-scope.ts"
+import type { OpenReads } from "../middlewares/open-reads.ts"
 import {
   codeForStatus,
   errorResponse,
@@ -87,6 +88,8 @@ export interface TokenMcpContext {
 /** One MCP tool: its definition as `tools/list` shows it, and what a call runs. */
 export interface TokenMcpTool {
   definition: McpToolDefinition
+  /** Its result can pass 1 MiB, so a call counts as a large read (`middlewares/open-reads.ts`). */
+  large?: boolean
   /** The result, sent as JSON. Arguments are checked against the definition's keys only. */
   run(args: Record<string, unknown>, context: TokenMcpContext): Promise<unknown>
 }
@@ -120,6 +123,8 @@ export interface TokenApiDependencies extends TokenApiBuses {
    * token has a budget of its own.
    */
   limitByToken: MiddlewareHandler<TokenApiContext>
+  /** Counts the owner's large answers with the ones their browsers have open. */
+  openReads: OpenReads
   /**
    * Adds one to the count of `groupId`'s token API requests for today. Called for every request
    * with a live token, before its budget is spent, so a refused one counts too. When it rejects,
@@ -238,10 +243,11 @@ export function createTokenApiRoute(
         `Bearer resource_metadata="${dependencies.resourceMetadataUrl}"`,
       ),
       dependencies.limitByToken,
-      (c) => serveMcp(c, mcp),
+      (c) => dependencies.openReads.serve(c, () => serveMcp(c, mcp)),
     )
     .use(accept(dependencies.authenticate))
     .use(dependencies.limitByToken)
+  dependencies.openReads.guard(app, (c) => ({ userId: c.get("apiToken").userId }))
   for (const resource of resources) {
     // A Hono app's own `onError` answers for the routes it mounts: each resource's errors are its.
     app.route(
@@ -284,6 +290,8 @@ function createTokenMcpServer(
     for (const tool of resource.mcpTools?.(dependencies) ?? []) {
       server.tool(tool.definition, async (args, c) => {
         const token = c.get(`apiToken`)
+        const refusal = tool.large && dependencies.openReads.open(c, { userId: token.userId })
+        if (refusal) return await toolError(c, null, refusal, dependencies)
         try {
           return await tool.run(args, {
             actor: actorFromApiToken(token),

@@ -165,22 +165,13 @@ function processorFor(
   sender: EmailSender | null = null,
   crosspost: BlogCrosspostSetup | null = null,
 ) {
-  return createOutboxProcessor(
+  return createOutboxProcessor({
     sql,
-    { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
-    null,
-    SETUP,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
+    mail: { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
+    subscribers: SETUP,
     crosspost,
-    liveSite(sql),
-  )
+    fetcher: liveSite(sql),
+  })
 }
 
 /** Runs every due outbox row once, as the worker does, with the newsletter set up. */
@@ -276,6 +267,66 @@ async function bySlug(sql: postgres.Sql, slug: string) {
   `
   return row
 }
+
+Deno.test(`blog: a changed create retry cannot silently discard edits (#2889)`, async (t) => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const original = `0194abc0-1234-7000-8000-000000000000`
+    await blog.create(original, fields(`original`), maya)
+    const id = uuidV7()
+    const draft = fields(`translated`, {
+      language: `de`,
+      translationOf: original,
+      coverUrl: `https://images.example.com/a.png`,
+      coverAlt: `A chart`,
+    })
+    const created = await blog.create(id, draft, maya)
+    await t.step(`accepts the same normalized fields and translation UUID`, async () => {
+      const retry = parseBlogPostFields({
+        ...draft,
+        title: ` ${draft.title} `,
+        translationOf: original.toUpperCase(),
+      })
+      expect(await blog.create(id, retry, maya)).toEqual(created)
+    })
+
+    const changes: BlogPostFields = {
+      title: `New title`,
+      slug: `new-slug`,
+      description: `New description`,
+      seoTitle: `Search title`,
+      tldr: draft.tldr.toReversed(),
+      topic: null,
+      coverUrl: `https://images.example.com/b.png`,
+      coverAlt: `A diagram`,
+      authorUrl: `https://example.com/about`,
+      intro: `Why this matters`,
+      relatedFeature: `notes`,
+      bodyMd: `New body`,
+      language: `fr`,
+      translationOf: null,
+    }
+    for (const [key, value] of Object.entries(changes)) {
+      await t.step(`rejects a change to ${key}`, async () => {
+        const retry = parseBlogPostFields({ ...draft, [key]: value })
+        expect((await rejection(blog.create(id, retry, maya))).code).toBe(`ID_ALREADY_EXISTS`)
+      })
+    }
+    await t.step(`rejects an extra key point`, async () => {
+      const retry = { ...draft, tldr: [...draft.tldr, `Third point`] }
+      expect((await rejection(blog.create(id, retry, maya))).code).toBe(`ID_ALREADY_EXISTS`)
+    })
+    expect(await blog.get(id)).toEqual(created)
+    expect(await blog.revisions(id)).toHaveLength(1)
+    expect(await auditKinds(sql, id)).toEqual([BLOG_AUDIT_KINDS.created])
+
+    await t.step(`rejects identical fields after a save`, async () => {
+      await blog.update(id, 1, draft, false, maya)
+      expect((await rejection(blog.create(id, draft, maya))).code).toBe(`ID_ALREADY_EXISTS`)
+    })
+  })
+})
 
 Deno.test(`blog: writes, audit rows and the checks every write makes`, async (t) => {
   await withSchema(async (sql) => {
@@ -511,7 +562,7 @@ Deno.test(`blog: the public reads show live posts only`, async () => {
     expect((await listPublicPosts(sql, null)).map((post) => post.slug)).toEqual([`live`])
     expect(await listPublicPosts(sql, `Product`)).toEqual([])
     expect(await listPublicTopics(sql)).toEqual([{ topic: `Engineering`, count: 1 }])
-    expect((await listPublicFeed(sql)).map((post) => post.slug)).toEqual([`live`])
+    expect((await listPublicFeed(sql, `en`)).map((post) => post.slug)).toEqual([`live`])
     for (const slug of [`draft`, `scheduled`, `unpublished`]) {
       expect(await readPublicPost(sql, slug)).toBeNull()
     }
@@ -537,7 +588,8 @@ Deno.test(`blog: a live post's old slugs lead to its current address, and only w
       (await sql<{ slug: string; postId: string }[]>`
         SELECT slug, post_id FROM blog_slug_redirects ORDER BY slug
       `).map(({ slug, postId }) => `${slug} → ${postId === post ? `post` : postId}`)
-    await blog.create(post, fields(`first`, { language: `de` }), maya)
+    const language = isSiteLanguage(`de`) ? `de` : DEFAULT_LANGUAGE
+    await blog.create(post, fields(`first`, { language }), maya)
     await blog.publish(post, 1, null, null, maya)
 
     await t.step(`sends every old slug of a chain straight to the current one`, async () => {
@@ -545,7 +597,7 @@ Deno.test(`blog: a live post's old slugs lead to its current address, and only w
       await blog.changeUrl(post, 3, `third`, maya)
       for (const slug of [`first`, `second`]) {
         expect(await readPublicPost(sql, slug)).toBeNull()
-        expect(await readMovedPost(sql, slug)).toEqual({ language: `de`, slug: `third` })
+        expect(await readMovedPost(sql, slug)).toEqual({ language, slug: `third` })
       }
       expect(await readMovedPost(sql, `third`)).toBeNull()
       expect(await readMovedPost(sql, `never-was`)).toBeNull()
@@ -553,14 +605,14 @@ Deno.test(`blog: a live post's old slugs lead to its current address, and only w
 
     await t.step(`lists only the current address in the index and the feed`, async () => {
       expect((await listPublicPosts(sql, null)).map(({ slug }) => slug)).toEqual([`third`])
-      expect((await listPublicFeed(sql)).map(({ slug }) => slug)).toEqual([`third`])
+      expect((await listPublicFeed(sql, language)).map(({ slug }) => slug)).toEqual([`third`])
     })
 
     await t.step(`keeps no row for the slug a post moves back to`, async () => {
       await blog.changeUrl(post, 4, `first`, maya)
       expect(await rows()).toEqual([`second → post`, `third → post`])
       expect((await readPublicPost(sql, `first`))?.post.slug).toBe(`first`)
-      expect(await readMovedPost(sql, `third`)).toEqual({ language: `de`, slug: `first` })
+      expect(await readMovedPost(sql, `third`)).toEqual({ language, slug: `first` })
     })
 
     await t.step(`gives an old slug to the post that takes it, from its draft on`, async () => {
@@ -576,7 +628,7 @@ Deno.test(`blog: a live post's old slugs lead to its current address, and only w
       await blog.unpublish(post, 5, maya)
       expect(await readMovedPost(sql, `third`)).toBeNull()
       await blog.publish(post, 6, null, null, maya)
-      expect(await readMovedPost(sql, `third`)).toEqual({ language: `de`, slug: `first` })
+      expect(await readMovedPost(sql, `third`)).toEqual({ language, slug: `first` })
     })
 
     await t.step(`keeps no row for a slug the public never saw`, async () => {
@@ -650,7 +702,7 @@ Deno.test(`blog: every writer stores the reading minutes the renderer counts, an
       expect(post.readingMinutes).toBe(minutes[post.slug])
     }
     expect((await readPublicPost(sql, `post-4`))!.post.readingMinutes).toBe(minutes[`post-4`])
-    for (const post of await listPublicFeed(sql)) {
+    for (const post of await listPublicFeed(sql, `en`)) {
       expect(post.readingMinutes).toBe(minutes[post.slug])
     }
   })
@@ -660,7 +712,8 @@ Deno.test(`blog: the feed is read and rendered again only when a post in it chan
   await withSchema(async (sql) => {
     const blog = new PostgresBlogRepository(sql)
     const maya = await operator(sql)
-    const feed = createPublicFeed(sql)
+    const read = createPublicFeed(sql)
+    const feed = () => read(`en`)
     const first = uuidV7()
     await blog.create(first, fields(`first`), maya)
     await blog.publish(first, 1, null, null, maya)
@@ -719,22 +772,30 @@ Deno.test(`blog: a post and its live translations name each other, and read next
     await blog.create(other, fields(`anderes`, { language: `de` }), maya)
     for (const id of [english, german, other]) await blog.publish(id, 1, null, null, maya)
 
-    const original = await readPublicPost(sql, `hello`)
-    expect(original!.post.language).toBe(`en`)
-    // The Spanish one is a draft, so it is not named.
-    expect(original!.post.translations).toEqual([{ language: `de`, slug: `hallo` }])
-    expect(original!.readNext).toEqual([])
-    const translation = await readPublicPost(sql, `hallo`)
-    expect(translation!.post.translations).toEqual([{ language: `en`, slug: `hello` }])
-    expect(translation!.readNext.map((post) => post.slug)).toEqual([`anderes`])
-    expect((await readPublicPost(sql, `anderes`))!.post.translations).toEqual([])
-
     const en = { language: `en`, slug: `hello` }
     const de = { language: `de`, slug: `hallo` }
     const es = { language: `es`, slug: `hola` }
+    const germanLive = isSiteLanguage(`de`)
+    const spanishLive = isSiteLanguage(`es`)
+    const original = await readPublicPost(sql, `hello`)
+    expect(original!.post.language).toBe(`en`)
+    // The Spanish one is a draft, so it is not named.
+    expect(original!.post.translations).toEqual(germanLive ? [de] : [])
+    expect(original!.readNext).toEqual([])
+    const translation = await readPublicPost(sql, `hallo`)
+    const unrelated = await readPublicPost(sql, `anderes`)
+    if (germanLive) {
+      expect(translation!.post.translations).toEqual([en])
+      expect(translation!.readNext.map((post) => post.slug)).toEqual([`anderes`])
+      expect(unrelated!.post.translations).toEqual([])
+    } else {
+      expect(translation).toBeNull()
+      expect(unrelated).toBeNull()
+    }
+
     expect(await listPublicPosts(sql, `Engineering`)).toEqual([])
     const before = await listPublicPosts(sql, null)
-    expect(before.map((post) => post.translations)).toEqual([[], [en], [de]])
+    expect(before.map((post) => post.translations)).toEqual(germanLive ? [[], [en], [de]] : [[]])
     await blog.publish(spanish, 1, null, null, maya)
     const [future, dropped, withdrawn] = [uuidV7(), uuidV7(), uuidV7()]
     await blog.create(future, fields(`later`, { language: `fr`, translationOf: english }), maya)
@@ -752,13 +813,13 @@ Deno.test(`blog: a post and its live translations name each other, and read next
     const count = queryCount()
     const posts = await listPublicPosts(sql, null)
     expect(queryCount() - count).toBe(1)
-    expect(posts.map(({ slug, translations }) => [slug, translations])).toEqual([
-      [`hola`, [de, en]],
-      [`anderes`, []],
-      [`hallo`, [en, es]],
-      [`hello`, [de, es]],
-    ])
-    expect(await listPublicPosts(sql, `Engineering`)).toEqual([posts[0]])
+    const live = [de, en, es].filter(({ language }) => isSiteLanguage(language))
+    const expected = []
+    if (spanishLive) expected.push([`hola`, live.filter((post) => post !== es)])
+    if (germanLive) expected.push([`anderes`, []], [`hallo`, live.filter((post) => post !== de)])
+    expected.push([`hello`, live.filter((post) => post !== en)])
+    expect(posts.map(({ slug, translations }) => [slug, translations])).toEqual(expected)
+    expect(await listPublicPosts(sql, `Engineering`)).toEqual(spanishLive ? [posts[0]] : [])
     for (const post of posts) {
       expect(post).not.toHaveProperty(`id`)
       expect(post).not.toHaveProperty(`translationOf`)
@@ -834,6 +895,71 @@ Deno.test(`blog: a save that names no language or link keeps the post's (#530)`,
   })
 })
 
+const SHARE = `SELECT language, translation_of FROM blog_posts WHERE id = $1 FOR SHARE`
+const UPDATE = `SELECT * FROM blog_posts WHERE id = $1 FOR UPDATE`
+
+/** The backend waiting on this blocker for this row-lock statement. */
+async function waiter(sql: postgres.Sql, blocker: number, statement: string) {
+  const [row] = await sql<{ pid: number }[]>`
+    SELECT pid FROM pg_stat_activity
+    WHERE datname = current_database() AND wait_event_type = 'Lock'
+      AND ${blocker} = ANY(pg_blocking_pids(pid)) AND btrim(query, E' \\n') = ${statement}
+  `
+  return row?.pid
+}
+
+async function waitForLock(sql: postgres.Sql, blocker: number, statement: string) {
+  const deadline = Date.now() + 10_000
+  while (Date.now() < deadline) {
+    const pid = await waiter(sql, blocker, statement)
+    if (pid) return pid
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  throw new Error(`No waiter for ${statement} behind ${blocker}`)
+}
+
+for (const first of [`save`, `delete`]) {
+  Deno.test(`blog: deleting an original while saving a translation, ${first} first (#2261)`, async () => {
+    await withSchema(async (sql) => {
+      const blog = new PostgresBlogRepository(sql)
+      const maya = await operator(sql)
+      const [original, translation] = [uuidV7(), uuidV7()]
+      await blog.create(original, fields(`hello`), maya)
+      const post = fields(`hallo`, { language: `de`, translationOf: original })
+      await blog.create(translation, post, maya)
+      const edit = { ...post, title: `Neu`, translationOf: first === `save` ? original : undefined }
+      let result!: Promise<PromiseSettledResult<unknown>[]>
+      await sql.begin(async (tx) => {
+        // Queue both writes behind the same row, then release them in a known order.
+        const [{ pid }] = await tx`SELECT pg_backend_pid() AS pid FROM blog_posts
+          WHERE id = ${original} FOR UPDATE`
+        const save = () => blog.update(translation, 1, edit, false, maya)
+        const remove = () => blog.delete(original, 1, maya)
+        const one = first === `save` ? save() : remove()
+        const queued = await waitForLock(sql, pid, first === `save` ? SHARE : UPDATE)
+        const two = first === `save` ? remove() : save()
+        result = Promise.allSettled([one, two])
+        await waitForLock(sql, queued, first === `save` ? UPDATE : SHARE)
+      })
+      const [one, two] = await result
+      expect(one.status).toBe(`fulfilled`)
+      if (first === `save`) {
+        expect(two.status).toBe(`fulfilled`)
+        expect((await blog.get(translation))!.title).toBe(`Neu`)
+      } else {
+        expect(two).toMatchObject({ status: `rejected`, reason: { currentVersion: 2 } })
+      }
+      expect(await blog.get(original)).toBeNull()
+      expect((await blog.get(translation))!.translationOf).toBeNull()
+      expect(await auditKinds(sql, translation)).toEqual([
+        BLOG_AUDIT_KINDS.created,
+        ...(first === `save` ? [BLOG_AUDIT_KINDS.updated] : []),
+        BLOG_AUDIT_KINDS.updated,
+      ])
+    })
+  })
+}
+
 Deno.test(`blog: a save that makes an original a translation while another save makes it one waits, and is refused (#530)`, async () => {
   await withSchema(async (sql) => {
     const blog = new PostgresBlogRepository(sql)
@@ -846,16 +972,16 @@ Deno.test(`blog: a save that makes an original a translation while another save 
     // Another operator's save, half done: the German post now translates the Spanish one.
     let release!: () => void
     const held = new Promise<void>((resolve) => release = resolve)
-    let changed!: () => void
-    const isChanged = new Promise<void>((resolve) => changed = resolve)
+    const changed = Promise.withResolvers<number>()
     const other = sql.begin(async (tx) => {
       await tx`SELECT 1 FROM blog_posts WHERE id = ${german} FOR UPDATE`
       await tx`UPDATE blog_posts SET translation_of = ${spanish}, version = version + 1
         WHERE id = ${german}`
-      changed()
+      const [{ pid }] = await tx`SELECT pg_backend_pid() AS pid`
+      changed.resolve(pid)
       await held
     })
-    await isChanged
+    const blocker = await changed.promise
     // The English post to translate the German one: it must wait for the other save to end.
     const save = rejection(
       blog.update(english, 1, fields(`hello`, { translationOf: german }), false, maya),
@@ -863,17 +989,9 @@ Deno.test(`blog: a save that makes an original a translation while another save 
     // Awaited below; this only keeps a save that did not wait from failing the whole file.
     save.catch(() => {})
     try {
-      const deadline = Date.now() + 10_000
-      while (true) {
-        const [{ waiting }] = await sql<{ waiting: number }[]>`
-          SELECT COUNT(*)::int AS waiting FROM pg_stat_activity
-          WHERE datname = current_database() AND wait_event_type = 'Lock'
-            AND query LIKE '%FOR SHARE%'
-        `
-        if (waiting > 0) break
-        if (Date.now() > deadline) throw new Error(`the save did not wait for the other one`)
-        await new Promise((resolve) => setTimeout(resolve, 20))
-      }
+      await waitForLock(sql, blocker, SHARE)
+      expect(await waiter(sql, blocker, UPDATE)).toBeUndefined()
+      expect(await waiter(sql, -1, SHARE)).toBeUndefined()
     } finally {
       // Ends the other save even when the check failed, so the schema can be dropped.
       release()
@@ -898,15 +1016,35 @@ Deno.test(`blog: deleting an original keeps its translations linked, the main la
     await blog.create(french, fields(`salut`, { language: `fr`, translationOf: german }), maya)
     for (const id of [german, spanish, english, french]) await blog.publish(id, 1, null, null, maya)
 
-    await blog.delete(german, 2, maya)
+    const actor = await operator(sql, `Lee Park`)
+    await blog.delete(german, 2, actor)
+    const changes = await sql`
+      SELECT entity_id, details, actor_user_id FROM audit_events
+      WHERE request_id = ${actor.requestId} AND event_kind = ${BLOG_AUDIT_KINDS.updated}
+      ORDER BY details->>'slug'
+    `
+    expect([...changes]).toEqual([
+      [english, `hello`, null],
+      [spanish, `hola`, english],
+      [french, `salut`, english],
+    ].map(([entityId, slug, translationOf]) => ({
+      entityId,
+      actorUserId: actor.userId,
+      details: { slug, previousTranslationOf: german, translationOf },
+    })))
 
     expect((await blog.get(english))!.translationOf).toBeNull()
     expect((await blog.get(spanish))!.translationOf).toBe(english)
     expect((await blog.get(french))!.translationOf).toBe(english)
-    expect((await readPublicPost(sql, `hola`))!.post.translations).toEqual([
-      { language: `en`, slug: `hello` },
-      { language: `fr`, slug: `salut` },
-    ])
+    const hola = await readPublicPost(sql, `hola`)
+    if (isSiteLanguage(`es`)) {
+      expect(hola!.post.translations).toEqual([
+        { language: `en`, slug: `hello` },
+        ...(isSiteLanguage(`fr`) ? [{ language: `fr`, slug: `salut` }] : []),
+      ])
+    } else {
+      expect(hola).toBeNull()
+    }
   })
 })
 
@@ -926,7 +1064,7 @@ Deno.test(`blog: the public reads leave out a post in a language the apps no lon
     expect((await listPublicPosts(sql, null)).map((post) => post.slug)).toEqual([`hello`])
     expect(await readPublicPost(sql, `moin`)).toBeNull()
     expect((await readPublicPost(sql, `hello`))!.post.translations).toEqual([])
-    expect((await listPublicFeed(sql)).map((post) => post.slug)).toEqual([`hello`])
+    expect((await listPublicFeed(sql, `en`)).map((post) => post.slug)).toEqual([`hello`])
   })
 })
 
@@ -946,8 +1084,133 @@ Deno.test(`blog: newer posts in unserved languages take no place in the feed (#2
     for (const language of unserved) await publish(`other-${language.toLowerCase()}`, language)
 
     const newestFirst = served.toReversed()
-    expect((await listPublicFeed(sql)).map((post) => post.slug)).toEqual(newestFirst)
-    expect((await createPublicFeed(sql)()).map((post) => post.slug)).toEqual(newestFirst)
+    expect((await listPublicFeed(sql, DEFAULT_LANGUAGE)).map((post) => post.slug))
+      .toEqual(newestFirst)
+    expect((await createPublicFeed(sql)(DEFAULT_LANGUAGE)).map((post) => post.slug))
+      .toEqual(newestFirst)
+  })
+})
+
+Deno.test(`blog: newer posts in another language take no place in a language's feed`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const publish = async (slug: string, language: Language) => {
+      const id = uuidV7()
+      await blog.create(id, fields(slug, { language }), maya)
+      await blog.publish(id, 1, null, null, maya)
+    }
+    await publish(`hallo`, `de`)
+    const english = Array.from({ length: BLOG_FEED_COUNT }, (_, n) => `english-${n}`)
+    for (const slug of english) await publish(slug, `en`)
+
+    const german = isSiteLanguage(`de`) ? [`hallo`] : []
+    expect((await listPublicFeed(sql, `de`)).map((post) => post.slug)).toEqual(german)
+    expect((await createPublicFeed(sql)(`de`)).map((post) => post.slug)).toEqual(german)
+    expect((await listPublicFeed(sql, `en`)).map((post) => post.slug))
+      .toEqual(english.toReversed())
+  })
+})
+
+Deno.test(`blog: each language's feed is kept and rendered again on its own`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const feed = createPublicFeed(sql)
+    const [english, german] = [uuidV7(), uuidV7()]
+    await blog.create(english, fields(`hello`), maya)
+    await blog.create(german, fields(`hallo`, { language: `de` }), maya)
+    for (const id of [english, german]) await blog.publish(id, 1, null, null, maya)
+
+    const en = await feed(`en`)
+    const de = await feed(`de`)
+    expect(await feed(`en`)).toBe(en)
+    expect(await feed(`de`)).toBe(de)
+
+    await blog.update(german, 2, fields(`hallo`, { language: `de`, title: `Neu` }), false, maya)
+    expect(await feed(`en`)).toBe(en)
+    const edited = await feed(`de`)
+    if (isSiteLanguage(`de`)) {
+      expect(edited).not.toBe(de)
+      expect(edited.map((post) => post.title)).toEqual([`Neu`])
+    } else {
+      expect(edited).toBe(de)
+      expect(edited).toEqual([])
+    }
+
+    await blog.update(english, 2, fields(`hello`, { title: `New` }), false, maya)
+    const updated = await feed(`en`)
+    expect(updated).not.toBe(en)
+    expect(updated.map((post) => post.title)).toEqual([`New`])
+    expect(await feed(`de`)).toBe(edited)
+  })
+})
+
+Deno.test(`blog: newsletter outcomes follow the worker across retries (#3390)`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const id = uuidV7()
+    expect(await blog.get(id)).toBeNull()
+    await blog.create(id, fields(`outcome`), await operator(sql))
+    await sql`UPDATE blog_posts SET newsletter_list = 'news' WHERE id = ${id}`
+    await sql`INSERT INTO subscriber_sends (list_id, issue, subject, started_at)
+      VALUES ('news', ${id}, 'Post', now())`
+    expect((await blog.get(id))?.newsletterOutcome).toBeUndefined()
+    await sql`UPDATE subscriber_sends SET list_id = 'other' WHERE issue = ${id}`
+    await sql`UPDATE blog_posts SET newsletter_sent_at = now(), newsletter_recipients = 99
+      WHERE id = ${id}`
+    expect((await blog.get(id))?.newsletterOutcome).toBeUndefined()
+
+    await sql`INSERT INTO subscriber_sends (list_id, issue, subject, started_at)
+      VALUES ('news', ${id}, 'Post', now())`
+    expect((await blog.get(id))?.newsletterOutcome).toEqual({
+      sent: null,
+      failed: null,
+      lastAttemptFailed: null,
+      skipped: null,
+      completedAt: null,
+    })
+    await sql`UPDATE subscriber_sends SET audience = '{}', recipients = '{}' WHERE list_id = 'news'`
+    expect((await blog.get(id))?.newsletterOutcome).toEqual({
+      sent: 0,
+      failed: 0,
+      lastAttemptFailed: null,
+      skipped: null,
+      completedAt: null,
+    })
+    await sql`UPDATE subscriber_sends SET audience = '{a,b,c,d,d,e,f}', recipients = '{a,f}',
+      sent = 1, failed = 3 WHERE issue = ${id} AND list_id = 'news'`
+    await sql`INSERT INTO subscriber_send_recipients VALUES
+      ('news', ${id}, 'a'), ('news', ${id}, 'b')`
+    await sql`INSERT INTO subscriber_send_failures (list_id, issue, mark, kind) VALUES
+      ('news', ${id}, 'a', 'permanent'), ('news', ${id}, 'b', 'temporary'),
+      ('news', ${id}, 'c', 'permanent'), ('news', ${id}, 'd', 'temporary')`
+    expect((await blog.get(id))?.newsletterOutcome).toEqual({
+      sent: 3,
+      failed: 2,
+      lastAttemptFailed: 3,
+      skipped: null,
+      completedAt: null,
+    })
+
+    // The retry delivered e. The worker no longer sends to d, whose old failure mark remains.
+    await sql`INSERT INTO subscriber_send_recipients VALUES ('news', ${id}, 'e')`
+    const completedAt = new Date()
+    await sql`UPDATE subscriber_sends SET sent = 4, failed = 0, completed_at = ${completedAt}
+      WHERE issue = ${id} AND list_id = 'news'`
+    const post = await blog.get(id)
+    expect(post?.newsletterRecipients).toBe(99)
+    expect(post?.newsletterOutcome).toEqual({
+      sent: 4,
+      failed: 1,
+      lastAttemptFailed: 0,
+      skipped: 1,
+      completedAt: completedAt.toISOString(),
+    })
+    await sql`UPDATE subscriber_sends SET audience = NULL WHERE issue = ${id}`
+    expect((await blog.get(id))?.newsletterOutcome?.skipped).toBeNull()
+    await sql`DELETE FROM subscriber_sends WHERE issue = ${id}`
+    expect((await blog.get(id))?.newsletterOutcome).toBeUndefined()
   })
 })
 
@@ -979,7 +1242,12 @@ Deno.test(`blog: a scheduled post goes live through its job, and is emailed once
       await processorFor(sql).drainOnce()
 
       const post = (await blog.get(id))!
-      expect(post).toMatchObject({ status: `published`, newsletterRecipients: 2, version: 3 })
+      expect(post).toMatchObject({
+        status: `published`,
+        newsletterRecipients: 2,
+        newsletterSkipped: false,
+        version: 3,
+      })
       expect(post.newsletterSentAt).not.toBeNull()
       expect((await listPublicPosts(sql, null)).map((row) => row.slug)).toEqual([`launch`])
     })
@@ -1047,7 +1315,9 @@ Deno.test(`blog: two runs of a post's job at once queue its newsletter once`, as
 
     expect(runs.map((run) => run.status)).toEqual([`fulfilled`, `fulfilled`])
     expect(await issues(sql, id)).toEqual({ rows: 1, jobs: 1 })
-    expect((await blog.get(id))!.newsletterSentAt).not.toBeNull()
+    const post = (await blog.get(id))!
+    expect(post).toMatchObject({ newsletterSkipped: false })
+    expect(post.newsletterSentAt).not.toBeNull()
   })
 })
 
@@ -1148,9 +1418,44 @@ Deno.test(`blog: with the newsletter off the post goes live and no issue is queu
       jobEvent(id),
     )
 
-    expect(await blog.get(id)).toMatchObject({ status: `published`, newsletterList: null })
+    expect(await blog.get(id)).toMatchObject({
+      status: `published`,
+      newsletterList: null,
+      newsletterSkipped: true,
+    })
     expect(await issues(sql, id)).toEqual({ rows: 0, jobs: 0 })
     expect(lines.filter((line) => line.includes(`newsletter`))).toHaveLength(1)
+  })
+})
+
+Deno.test(`blog: a missing site or removed list records a skipped newsletter only on commit`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const { secret, previousSecrets } = SETUP
+    for (const list of [`news`, `removed`]) {
+      const id = uuidV7()
+      await blog.create(id, fields(list), maya)
+      await blog.publish(id, 1, null, list, maya)
+      const setup = list === `news` ? { secret, previousSecrets } : SETUP
+      const deps = { sql, fetch: liveSite(sql), brand: BRAND, setup }
+      await expect(
+        blogPublishJob({
+          ...deps,
+          log: () => {
+            throw new Error(`abort settlement`)
+          },
+        })(jobEvent(id)),
+      ).rejects.toThrow(`abort settlement`)
+      expect(await blog.get(id)).toMatchObject({
+        newsletterList: list,
+        newsletterSentAt: null,
+        newsletterSkipped: false,
+      })
+      await blogPublishJob({ ...deps, log: () => {} })(jobEvent(id))
+      expect(await blog.get(id)).toMatchObject({ newsletterList: null, newsletterSkipped: true })
+      expect(await issues(sql, id)).toEqual({ rows: 0, jobs: 0 })
+    }
   })
 })
 
@@ -1176,7 +1481,9 @@ Deno.test(`blog: a post that went live while the newsletter was off is not email
     await drain(sql)
 
     expect(await issues(sql, id)).toEqual({ rows: 0, jobs: 0 })
-    expect((await blog.get(id))!.newsletterSentAt).not.toBeNull()
+    const post = (await blog.get(id))!
+    expect(post).toMatchObject({ newsletterSkipped: true })
+    expect(post.newsletterSentAt).not.toBeNull()
   })
 })
 
@@ -1202,6 +1509,7 @@ Deno.test(`blog: publishing a scheduled post now without naming a list keeps its
       expect((await blog.publish(dropped, 2, null, null, maya)).newsletterList).toBeNull()
       await drain(sql)
       expect((await issues(sql, dropped)).rows).toBe(0)
+      expect(await blog.get(dropped)).toMatchObject({ newsletterSkipped: false })
     })
   })
 })
@@ -1348,6 +1656,33 @@ Deno.test(`blog: a post file dated in the past is published with its date, one i
   })
 })
 
+Deno.test(`blog: restarts preserve the scheduled version and the job's publication time (#2126)`, async () => {
+  await withSchema(async (sql) => {
+    // Seed before the due date on a simulated clock. The real worker clock is already past it.
+    const publishAt = new Date(Date.now() - DAY_MS)
+    const file = seedPost(`later`, { publishAt })
+    expect(await upsertSeedPosts(sql, [file], new Date(+publishAt - 2000))).toBe(1)
+    const scheduled = await bySlug(sql, `later`)
+    expect(scheduled.status).toBe(`scheduled`)
+    expect(await upsertSeedPosts(sql, [file], new Date(+publishAt - 1000))).toBe(0)
+    expect(await bySlug(sql, `later`)).toEqual(scheduled)
+
+    await drain(sql)
+    const published = await bySlug(sql, `later`)
+    expect(published.status).toBe(`published`)
+    expect(published.publishedAt!.getTime()).toBeGreaterThan(+publishAt)
+    expect(await upsertSeedPosts(sql, [file])).toBe(0)
+    expect(await bySlug(sql, `later`)).toEqual(published)
+
+    const earlier = new Date(+publishAt - DAY_MS)
+    expect(await upsertSeedPosts(sql, [{ ...file, publishAt: earlier }])).toBe(1)
+    expect(await bySlug(sql, `later`)).toMatchObject({
+      publishedAt: earlier,
+      version: published.version + 1,
+    })
+  })
+})
+
 Deno.test(`blog: a translation's file links it to its original by slug (#621)`, async () => {
   await withSchema(async (sql) => {
     // The translation comes first, as no file order is promised.
@@ -1378,6 +1713,9 @@ Deno.test(`blog: a post file is emailed once, and only when it asks for the news
 
     await t.step(`the other is recorded as mailed, with no list, and never emailed`, async () => {
       expect(quiet).toMatchObject({ newsletterList: null })
+      expect(await new PostgresBlogRepository(sql).get(quiet.id)).toMatchObject({
+        newsletterSkipped: false,
+      })
       expect(quiet.newsletterSentAt).not.toBeNull()
       expect((await issues(sql, quiet.id)).rows).toBe(0)
     })
@@ -2056,7 +2394,84 @@ Deno.test(`blog: a post file's cover, intro and related feature are written with
   })
 })
 
-Deno.test(`blog: an admin save of a post file with a cover keeps the cover and its description (#733)`, async () => {
+Deno.test(`blog: the admin list preserves file, URL and absent covers (#3100)`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const coverUrl = `https://images.example.com/chart.png`
+    await upsertSeedPosts(sql, [
+      seedPost(`covered`, {
+        fields: fields(`covered`, { coverAlt: `A seedling` }),
+        coverFile: `seedling.webp`,
+      }),
+      seedPost(`linked`, { fields: fields(`linked`, { coverUrl, coverAlt: `A chart` }) }),
+      seedPost(`plain`),
+    ])
+    const { posts } = await blog.list({ status: null, query: `` })
+    expect(posts.find((post) => post.slug === `covered`)).toMatchObject({
+      coverFile: `seedling.webp`,
+      coverUrl: null,
+      coverAlt: `A seedling`,
+    })
+    expect(posts.find((post) => post.slug === `linked`)).toMatchObject({
+      coverFile: null,
+      coverUrl,
+      coverAlt: `A chart`,
+    })
+    expect(posts.find((post) => post.slug === `plain`)).toMatchObject({
+      coverFile: null,
+      coverUrl: null,
+      coverAlt: null,
+    })
+  })
+})
+
+Deno.test(`blog: an admin save corrects a file cover description in each language (#3098)`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    await upsertSeedPosts(sql, [
+      seedPost(`covered`, {
+        fields: fields(`covered`, { coverAlt: `A seedling` }),
+        coverFile: `covered.webp`,
+      }),
+      seedPost(`bedeckt`, {
+        fields: fields(`bedeckt`, { language: `de`, coverAlt: `Ein Keimling` }),
+        translationOf: `covered`,
+        coverFile: `covered.webp`,
+      }),
+    ])
+    const original = await bySlug(sql, `covered`)
+    const translation = await bySlug(sql, `bedeckt`)
+    for (
+      const [post, slug, alt] of [
+        [original, `covered`, `Two leaves`],
+        [translation, `bedeckt`, `Zwei Blätter`],
+      ] as const
+    ) {
+      const edit = parseBlogPostEdit({
+        title: `Covered, edited`,
+        slug,
+        description: `About covered.`,
+        bodyMd: `Hello.`,
+        coverUrl: null,
+        coverAlt: `  ${alt}  `,
+      })
+      const saved = await blog.update(post.id, post.version, edit, false, maya)
+      expect(saved).toMatchObject({
+        title: `Covered, edited`,
+        coverFile: `covered.webp`,
+        coverAlt: alt,
+      })
+    }
+    expect((await blog.get(original.id))!.coverAlt).toBe(`Two leaves`)
+    expect(await blog.get(translation.id)).toMatchObject({
+      translationOf: original.id,
+      coverAlt: `Zwei Blätter`,
+    })
+  })
+})
+
+Deno.test(`blog: an admin save keeps a file cover's description when absent or blank (#733)`, async () => {
   await withSchema(async (sql) => {
     const blog = new PostgresBlogRepository(sql)
     const maya = await operator(sql)
@@ -2067,21 +2482,124 @@ Deno.test(`blog: an admin save of a post file with a cover keeps the cover and i
       }),
     ])
     const { id, version } = await bySlug(sql, `covered`)
-    // What the editor sends for this post, parsed as `POST /admin/blog/posts/:id` parses it.
-    const edit = parseBlogPostEdit({
-      title: `Covered, edited`,
-      slug: `covered`,
-      description: `About covered.`,
-      bodyMd: `Hello.`,
-      coverUrl: null,
-      coverAlt: `A seedling`,
-    })
-    const saved = await blog.update(id, version, edit, false, maya)
+    const { coverAlt: _, ...input } = fields(`covered`)
+    let current = version
+    for (const change of [{}, { coverAlt: null }, { coverAlt: `   ` }]) {
+      const edit = parseBlogPostEdit({ ...input, ...change })
+      const saved = await blog.update(id, current, edit, false, maya)
+      expect(saved).toMatchObject({ coverFile: `covered.webp`, coverAlt: `A seedling` })
+      current = saved.version
+    }
+  })
+})
 
-    expect([saved.title, saved.coverFile, saved.coverAlt]).toEqual([
-      `Covered, edited`,
-      `covered.webp`,
-      `A seedling`,
-    ])
+Deno.test(`blog: an admin save discards a stale description when removing a URL cover`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const post = await blog.create(uuidV7(), fields(`chart`), maya)
+    const input = fields(`chart`, { coverAlt: `A chart` })
+    const edit = parseBlogPostEdit({ ...input, coverUrl: `https://images.example.com/chart.png` })
+    const saved = await blog.update(post.id, post.version, edit, false, maya)
+    expect(saved.coverAlt).toBe(`A chart`)
+    const removed = await blog.update(post.id, saved.version, parseBlogPostEdit(input), false, maya)
+    expect(removed.coverAlt).toBeNull()
+  })
+})
+
+Deno.test(`blog: a mailed post that is deleted is never mailed again (#3026)`, async (t) => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    await sql`INSERT INTO subscribers (list_id, email, key, subscribed_at)
+      VALUES ('news', 'ada@example.com', 'k1', now())`
+    // A fixed date, so loading the same file twice finds it unchanged.
+    const mail = { newsletter: true, publishAt: new Date(Date.now() - DAY_MS) }
+    const load = (slug: string, extra: Partial<SeedPost> = mail) =>
+      upsertSeedPosts(sql, [seedPost(slug, extra)])
+    /** Every issue ever queued: a post loaded again has a new id. */
+    const queued = async () => {
+      await drain(sql)
+      const [{ rows }] = await sql<{ rows: number }[]>`
+        SELECT COUNT(*)::int AS rows FROM subscriber_issue_content
+      `
+      return rows
+    }
+    const remove = async (slug: string) => {
+      const post = await bySlug(sql, slug)
+      await blog.delete(post.id, post.version, maya)
+    }
+
+    await t.step(`a file post comes back settled, also after a second deletion`, async () => {
+      await load(`again`)
+      expect(await queued()).toBe(1)
+      for (let deletion = 0; deletion < 2; deletion++) {
+        await remove(`again`)
+        expect(await load(`again`)).toBe(1)
+        expect(await queued()).toBe(1)
+        const post = await bySlug(sql, `again`)
+        expect(post).toMatchObject({ status: `published`, newsletterList: null })
+        expect(post.newsletterSentAt).not.toBeNull()
+        expect(await load(`again`)).toBe(0)
+      }
+    })
+
+    await t.step(`a renamed post's file, at the old slug, sends nothing`, async () => {
+      await load(`old-address`)
+      const before = await queued()
+      const post = await bySlug(sql, `old-address`)
+      await blog.changeUrl(post.id, post.version, `new-address`, maya)
+      await remove(`new-address`)
+      await load(`old-address`)
+      expect(await queued()).toBe(before)
+    })
+
+    await t.step(`a post whose language was changed sends nothing`, async () => {
+      await load(`translated`)
+      const before = await queued()
+      const post = await bySlug(sql, `translated`)
+      await blog.update(
+        post.id,
+        post.version,
+        fields(`translated`, { language: `de` }),
+        false,
+        maya,
+      )
+      await remove(`translated`)
+      await load(`translated`)
+      expect(await queued()).toBe(before)
+    })
+
+    await t.step(`a post deleted before it was mailed is still mailed, once`, async () => {
+      const before = await queued()
+      await load(`unsent`)
+      await remove(`unsent`)
+      await load(`unsent`)
+      expect(await queued()).toBe(before + 1)
+    })
+
+    await t.step(`a refused deletion records nothing`, async () => {
+      await load(`refused`)
+      await queued()
+      const post = await bySlug(sql, `refused`)
+      await expect(blog.delete(post.id, post.version - 1, maya)).rejects.toThrow(BlogError)
+      expect(await sql`SELECT slug FROM blog_mailed_slugs WHERE slug = 'refused'`).toHaveLength(0)
+    })
+
+    await t.step(`an operator's own mailed post, later kept as a file, sends nothing`, async () => {
+      const post = await blog.create(uuidV7(), fields(`by-hand`), maya)
+      await blog.publish(post.id, post.version, null, `news`, maya)
+      const before = await queued()
+      await remove(`by-hand`)
+      await load(`by-hand`)
+      expect(await queued()).toBe(before)
+    })
+
+    await t.step(`an operator's new post at a recorded slug is mailed`, async () => {
+      const before = await queued()
+      const post = await blog.create(uuidV7(), fields(`new-address`), maya)
+      await blog.publish(post.id, post.version, null, `news`, maya)
+      expect(await queued()).toBe(before + 1)
+    })
   })
 })

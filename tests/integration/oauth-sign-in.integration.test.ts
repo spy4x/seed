@@ -53,6 +53,9 @@ import { EmailChangeOutcome, EmailVerifyOutcome } from "../../apps/api/services/
 import { sendEmailCode } from "../../libs/server/auth/email-verification.ts"
 import { notified, sessionsOfRows, subscribeNewest } from "./push-rows.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { fakeWorkspace } from "../../apps/worker/demo/fake-data.ts"
+import { seedDemo } from "../../apps/worker/demo/seed.ts"
+import { drainJobs, OPTIONS, workspaceOf } from "./demo.ts"
 
 /**
  * Sign-in with Google and GitHub and the question before a provider signs anyone up,
@@ -103,6 +106,8 @@ interface ProviderPerson {
   name?: string
   /** The provider's picture: Google's `picture`, GitHub's `avatar_url`. */
   picture?: string
+  /** What happens elsewhere while the provider answers the profile request. */
+  meanwhile?: () => Promise<unknown>
 }
 
 /** Answers Google's and GitHub's token and profile requests from `people`, keyed by code. */
@@ -122,6 +127,7 @@ function fakeProviders(people: Record<string, ProviderPerson>) {
     }
     const person = personOf(request)
     if (!person) return json({ error: "unauthorized" }, 401)
+    await person.meanwhile?.()
     if (url === GOOGLE_USERINFO_ENDPOINT) {
       return json({
         sub: person.sub,
@@ -204,8 +210,8 @@ function buildApp(
     return result ? c.json(result.user) : c.json({ error: "refused" }, 401)
   })
   app.post("/password/sign-in", async (c) => {
-    const { email } = await c.req.json()
-    const result = await signIn.signIn(c, email, PASSWORD)
+    const { email, password = PASSWORD } = await c.req.json()
+    const result = await signIn.signIn(c, email, password)
     return result ? c.json(result.user) : c.json({ error: "refused" }, 401)
   })
   // A first password and an address move, which a provider sign-in a moment ago lets through.
@@ -328,11 +334,12 @@ async function methodsOf(visitor: ReturnType<typeof browser>): Promise<SignInMet
 }
 
 /**
- * What the sign-up cookie of `visitor` says. Its holder can read it, although it is signed, and
- * can write it back saying something else under the signature it came with.
+ * What a signed cookie of `visitor` says, the sign-up's by default. Its holder can read it,
+ * although it is signed, and can write it back saying something else under the signature it came
+ * with.
  */
-function signUpCookieOf(visitor: ReturnType<typeof browser>) {
-  const [body, signature] = decodeURIComponent(visitor.cookies.get("oauth_sign_up")!).split(".")
+function signedCookieOf(visitor: ReturnType<typeof browser>, name = "oauth_sign_up") {
+  const [body, signature] = decodeURIComponent(visitor.cookies.get(name)!).split(".")
   const envelope = JSON.parse(new TextDecoder().decode(decodeBase64Url(body)))
   return {
     payload: envelope.payload as Record<string, unknown>,
@@ -360,6 +367,29 @@ Deno.test("only a provider with credentials is listed and can be started", async
     const provider = new URL(started.headers.get("location")!)
     expect(provider.origin).toBe("https://accounts.google.com")
     expect(provider.searchParams.get("redirect_uri")).toBe(`${ORIGIN}/api/auth/google/callback`)
+  })
+})
+
+Deno.test("demo visitors get sample groups after provider sign-up", async (t) => {
+  await withSchema(async (sql) => {
+    await seedDemo(sql, OPTIONS)
+    const app = buildApp(sql, {
+      google: { sub: "1001", email: "google-visitor@example.com", verified: true },
+      github: { sub: "1002", email: "github-visitor@example.com", verified: true },
+    })
+    const samples = fakeWorkspace(OPTIONS.dataSeed).map((group) => group.name)
+    for (const provider of ["google", "github"] as const) {
+      await t.step(provider, async () => {
+        const visitor = browser(app)
+        expect(target(await visitor.through(provider, provider))).toBe("/sign-up/confirm")
+        const confirmed = await visitor.post("/auth/sign-up/confirm")
+        expect(confirmed.status).toBe(201)
+        const { id } = await confirmed.json()
+        await drainJobs(sql)
+        const { groups } = await workspaceOf(sql, id)
+        expect(groups.map((group) => group.name)).toEqual(["Personal", ...samples])
+      })
+    }
   })
 })
 
@@ -616,7 +646,7 @@ Deno.test("the record of a taken address follows what was written, not what the 
     })
     owner.cookies.set(
       "oauth_sign_up",
-      await api.sign({ ...signUpCookieOf(owner).payload, verified: false }),
+      await api.sign({ ...signedCookieOf(owner).payload, verified: false }),
     )
 
     expect((await owner.post("/auth/sign-up/confirm")).status).toBe(201)
@@ -639,7 +669,7 @@ Deno.test("a sign-up the provider does not vouch for records no taken address, w
     const before = await audit(sql, bob.id)
     const eve = browser(app)
     await eve.through("google", "eve")
-    const kept = signUpCookieOf(eve).payload
+    const kept = signedCookieOf(eve).payload
     expect(kept.verified).toBe(false)
     // The same disagreement the other way round: the cookie says the provider vouched.
     const api = createSignedPayloadCodec({
@@ -672,7 +702,7 @@ Deno.test("a sign-up cookie changed by hand is no cookie: nothing is shown, crea
     // Written back as it was, the cookie is still the one the API signed.
     const honest = browser(app)
     await honest.through("google", "ada")
-    const untouched = signUpCookieOf(honest)
+    const untouched = signedCookieOf(honest)
     honest.cookies.set("oauth_sign_up", untouched.edited(untouched.payload))
     expect((await pendingOf(honest))!.unconfirmedAccount).toBe(true)
 
@@ -687,7 +717,7 @@ Deno.test("a sign-up cookie changed by hand is no cookie: nothing is shown, crea
     for (const change of changes) {
       const owner = browser(app)
       await owner.through("google", "ada")
-      const cookie = signUpCookieOf(owner)
+      const cookie = signedCookieOf(owner)
       owner.cookies.set("oauth_sign_up", cookie.edited({ ...cookie.payload, ...change }))
 
       expect(await pendingOf(owner), JSON.stringify(change)).toBe(null)
@@ -748,8 +778,8 @@ Deno.test("going back with a cookie pointed at another person's sign-up leaves t
     const bob = browser(app)
     await bob.through("google", "bob")
     // Bob's own cookie, saying his profile is held where the flow store holds Ada's.
-    const { held } = signUpCookieOf(ada).payload
-    const own = signUpCookieOf(bob)
+    const { held } = signedCookieOf(ada).payload
+    const own = signedCookieOf(bob)
     expect(own.payload.held).not.toBe(held)
     bob.cookies.set("oauth_sign_up", own.edited({ ...own.payload, held }))
 
@@ -2127,5 +2157,74 @@ Deno.test("with SIGN_UP=invite a one-use link admits one provider sign-up, who j
       FROM group_invitations INNER JOIN group_members USING (group_id)
       GROUP BY group_invitations.id`
     expect({ uses: use.uses, members: use.members }).toEqual({ uses: 1, members: 2 })
+  })
+})
+
+Deno.test("a link finishes in the session that started it, and in no other of the same person", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, { work: { sub: "2002", email: "ada@work.example", verified: true } })
+    const laptop = browser(app)
+    const id = await provenPasswordAccount(app, laptop, "ada@example.com")
+    const link = await laptop.post("/auth/methods/google/link", { password: PASSWORD })
+    const { url } = await link.json()
+    const phone = browser(app)
+    expect((await phone.post("/password/sign-in", { email: "ada@example.com" })).status).toBe(200)
+    const cookie = laptop.cookies.get("oauth_connect_google")!
+
+    phone.cookies.set("oauth_connect_google", cookie)
+    expect(target(await phone.through("google", "work", url))).toBe(
+      "/profile/security?oauth=failed",
+    )
+    // The cookie says which session it belongs to; writing another one there voids it.
+    const [{ session }] = await sql`SELECT max(id)::int AS session FROM auth_sessions`
+    const { payload, edited } = signedCookieOf(laptop, "oauth_connect_google")
+    phone.cookies.set("oauth_connect_google", edited({ ...payload, session }))
+    expect(target(await phone.through("google", "work", url))).toContain("oauth=failed")
+    expect((await app.db.authStore.listKeys(id)).length).toBe(1)
+
+    expect(target(await laptop.through("google", "work", url)))
+      .toBe("/profile/security?oauth=linked")
+  })
+})
+
+Deno.test("a password reset ends a link in progress with the session that started it", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, { work: { sub: "2002", email: "ada@work.example", verified: true } })
+    const owner = browser(app)
+    const id = await provenPasswordAccount(app, owner, "ada@example.com")
+    const link = await owner.post("/auth/methods/google/link", { password: PASSWORD })
+    const { url } = await link.json()
+    expect(await resetByLink(app, "ada@example.com")).toBe(true)
+    const again = { email: "ada@example.com", password: "N3w-Passw0rd" }
+    expect((await owner.post("/password/sign-in", again)).status).toBe(200)
+
+    expect(target(await owner.through("google", "work", url))).toBe(
+      "/profile/security?oauth=failed",
+    )
+
+    expect((await app.db.authStore.listKeys(id)).length).toBe(1)
+  })
+})
+
+Deno.test("a password reset while the provider answers ends the link", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, {
+      work: {
+        sub: "2002",
+        email: "ada@work.example",
+        verified: true,
+        meanwhile: () => resetByLink(app, "ada@example.com"),
+      },
+    })
+    const owner = browser(app)
+    const id = await provenPasswordAccount(app, owner, "ada@example.com")
+    const link = await owner.post("/auth/methods/google/link", { password: PASSWORD })
+
+    expect(target(await owner.through("google", "work", (await link.json()).url)))
+      .toBe("/profile/security?oauth=failed")
+
+    expect((await app.db.authStore.listKeys(id)).length).toBe(1)
+    expect((await audit(sql, id)).map(([type]) => type))
+      .not.toContain(AuthAuditEventType.SIGN_IN_METHOD_LINKED)
   })
 })

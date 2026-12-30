@@ -37,8 +37,9 @@ the device keeps. [aggregates.md](aggregates.md#choosing-the-offline-level) has 
 | 2. Offline-readable | The last list the server sent                      | Groups, members, invitations, notifications and the bell's count, activity, the overview's widgets, push devices, billing, API tokens, app credentials, signed-in devices |
 | 3. Offline-writable | The last list, and create, edit and delete         | Notes, tags                                                                                                                                              |
 
-Reading a note's attachments needs a network connection. If the list fails to load, the open
-page retries on reconnect. You can also choose **Try again**. Unlike saved note text, files
+Reading a note's attachments needs a network connection. On reconnect, the open note refreshes
+its file list and the group's storage usage. If the list fails to load, you can also choose
+**Try again**. Unlike saved note text, files
 chosen offline wait for upload only in the open page. If the tab closes, crashes or the browser
 evicts it before upload, you must choose the files again.
 
@@ -56,12 +57,15 @@ Every store and view takes its ports from that file. `tests/realtime-removal.tes
 
 - **Calls:** `callCommand` and `callQuery`, such as `note.create`. A call goes over the socket while
   it is open, otherwise to `POST /api/call/<name>`. A socket that drops mid-call is retried over
-  HTTP with the same idempotency key. An `unauthorized` answer signs the page out.
+  HTTP with the same idempotency key. An `unauthorized` answer signs the page out,
+  unless the call began before the current sign-in.
 - **Changes:** what triggers a fresh read. An open socket sends hints. Without one, the page reads
   on start, back online, when the tab shows again, after its own write, and every 30 seconds while
   visible. That check (`createChangeCheck`, `state/pull.ts`) reads the open group's notes
   when the group's change sequence moved. It also pulls the copy of each other group whose sequence
   moved, one at a time in the background, and asks the inbox for anything new.
+  If the server is unreachable, cached notes and tags stay visible. The next check retries the
+  same sequence for the open list or the background copy, even if nothing else changed.
 - **Local data:** `localReads` (the level 2 copies), `offlineNotes` and the sync line. With the
   module off, `localReads` reads from the server and keeps nothing, so no store has a second code
   path.
@@ -98,12 +102,22 @@ answers from the copy.
 
 - **Pages.** One page holds up to 500 changes and never splits a sequence. Deleted or moved rows
   come as tombstones (`{ kind, id }`). The device asks again until `more` is false.
-- **Tombstones** are kept for 90 days. A cursor older than that, or past the group's sequence after
-  a restore, is answered "too old", and the device reads the group in full from `0`.
+- **Tombstones** are kept for 90 days. If a deletion after the device's cursor has expired, or the
+  cursor is ahead of the group after a restore, the device starts a full read from `0`. On later
+  pages of that read it sends the first page's `current` as `fullReadSince`. A deletion already
+  forgotten before page one is harmless. If the server forgets a newer deletion, the device
+  discards the partial copy and starts again.
 - **The device's own writes.** The server's answer to a write goes into the copy at the group's
   current cursor, never past it. Another member's change still arrives with the next pull.
 - **Refusals.** A pull the server refuses (the person left, or the group is gone) deletes that
   group's copy. An unreachable server leaves the copy as it is.
+- **Lost groups.** After a complete groups list arrives over REST or the socket, the device
+  deletes the notes, tags and cursor of each missing group, including copies from earlier visits.
+  An empty list removes them all. A local list, failed read or page limit with more pages left
+  removes none. A storage failure leaves the list usable and the next complete read tries again.
+  Both queues keep unsent writes, including conflicts. Members, invitations, activity, overview
+  widgets and billing have separate saved reads. They stay until replaced, cleared on sign-out
+  or deleted when the server refuses that particular cached read.
 - **Tabs.** One pull at a time across the browser's tabs (`navigator.locks`).
 
 ### A window of the newest notes
@@ -141,6 +155,11 @@ The rule is `isForeignAnswer` in `@spy4x/realtime`. The rate limiter's 429 and t
 errors carry no reason, so with a saved copy, those show the copy too. Without one, the screen
 says the server cannot be reached for each of these answers, as it does offline (`failureMessage`
 in `apps/spa/src/i18n.ts`).
+
+The pull of changes, the notes list and an import's page first ask again after 1, 2 and 4 seconds,
+each up to half as long again, when the server answers 429, so a
+[short wait for a place](architecture.md#open-large-reads) never shows (`whileBusy` in
+`apps/spa/src/state/while-busy.ts`).
 
 ## Next
 

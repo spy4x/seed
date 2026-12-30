@@ -1,6 +1,7 @@
 import type postgres from "postgres"
 import {
   type BillingEvent,
+  BillingEventType,
   type PurchaseEvent,
   type SubscriptionEvent,
   SubscriptionStatus,
@@ -31,6 +32,7 @@ import {
 } from "@server/groups/group-change-log.ts"
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import { scheduleBillingNotice, trialNoticeAt } from "./billing-notices.ts"
+import { recordFoundingSubscription } from "./founding-places.ts"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
 import { purchasedProductsOf, queueOwnedPlanCancel, recordPurchaseRefund } from "./owned-plans.ts"
 import { readPurchasesOf } from "./purchases.ts"
@@ -62,7 +64,9 @@ interface GroupOwnerRow extends postgres.Row {
  * webhook is trusted only after its signature passes.
  */
 export class PostgresBillingRepository implements BillingRepository {
-  /** `plans` and `products` are the catalog, `PLANS` and `PRODUCTS` unless a test passes its own. */
+  /**
+   * `plans` and `products` are the catalog, `PLANS` and `PRODUCTS` unless a test passes its own.
+   */
   constructor(
     private readonly sql: postgres.Sql,
     private readonly plans: readonly Plan[] = PLANS,
@@ -73,9 +77,11 @@ export class PostgresBillingRepository implements BillingRepository {
     return purchasedProductsOf(this.sql, groupId)
   }
 
-  async get(groupId: string): Promise<StoredSubscription | null> {
+  /** A trial reminder locks the subscription until it has released a skipped job's slot. */
+  async get(groupId: string, lock?: postgres.TransactionSql): Promise<StoredSubscription | null> {
+    const sql = lock ?? this.sql
     const row = (
-      await this.sql<SubscriptionRow[]>`
+      await sql<SubscriptionRow[]>`
         SELECT
           group_id,
           provider_subscription_id,
@@ -87,9 +93,11 @@ export class PostgresBillingRepository implements BillingRepository {
           trial_end,
           quantity,
           billing_period AS period,
-          ever_active
+          ever_active,
+          founding
         FROM subscriptions
         WHERE group_id = ${groupId}
+        ${lock ? sql`FOR UPDATE` : sql``}
       `
     )[0]
     return row
@@ -105,6 +113,7 @@ export class PostgresBillingRepository implements BillingRepository {
         quantity: row.quantity,
         period: row.period,
         everActive: row.everActive,
+        ...(row.founding ? { founding: true } : {}),
       }
       : null
   }
@@ -222,7 +231,9 @@ export class PostgresBillingRepository implements BillingRepository {
     return readPurchasesOf(this.sql, groupId)
   }
 
-  /** Records `referredGroupId` as referred by the group whose link has `code`; see `referrals.ts`. */
+  /**
+   * Records `referredGroupId` as referred by the group whose link has `code`; see `referrals.ts`.
+   */
   recordReferral(code: string, referredGroupId: string): Promise<void> {
     return recordReferral(this.sql, code, referredGroupId)
   }
@@ -230,9 +241,9 @@ export class PostgresBillingRepository implements BillingRepository {
   /**
    * Applies one verified webhook event in a single transaction: the event id is stored first, so a
    * second delivery finds it and changes nothing; then the group's subscription is replaced only
-   * when the event is not older than the one it holds, and the change is recorded on the group
-   * (`group.plan.changed` in the outbox). A failure rolls back the event id too, so the provider's
-   * retry is applied in full.
+   * when the event is not older than the one it holds. The first subscription or a change to its
+   * plan, status, billing period or cancellation flag records `group.plan.changed` in the outbox.
+   * A failure rolls back the event id too, so the provider's retry is applied in full.
    *
    * A different subscription that pays (trialing or active) while the group's held one pays too is
    * a duplicate, such as two checkouts paid side by side: the group keeps the held subscription
@@ -261,7 +272,8 @@ export class PostgresBillingRepository implements BillingRepository {
    * against its payment (`recordPurchaseRefund`); a payment event is stored and ignored.
    *
    * The stored period is the one of the price the provider reports (`subscription.period`), never
-   * anything a checkout asked for. A subscription on a price no plan maps to never gets a paid plan.
+   * anything a checkout asked for. A subscription on a price no plan maps to never gets a paid
+   * plan.
    * One that has ended or does not pay (canceled, incomplete, paused) is applied with no plan, so a
    * group whose operator replaced the price still loses the plan its owner stopped paying for. One
    * that would grant a plan (trialing, active, past due) is `unknown_price`: it applies like any
@@ -280,6 +292,18 @@ export class PostgresBillingRepository implements BillingRepository {
           RETURNING id
         `
         if (stored.length === 0) return "duplicate"
+      }
+      if (event.type === BillingEventType.PaymentSucceeded) {
+        const payment = event.payment
+        await transaction`
+          INSERT INTO billing_invoices (
+            invoice_id, event_id, occurred_at, customer_id, subscription_id, amount, currency, decimals
+          ) VALUES (
+            ${payment.invoiceId}, ${event.id}, ${event.occurredAt}, ${payment.customerId},
+            ${payment.subscriptionId}, ${payment.amount}, ${payment.currency}, ${payment.decimals}
+          ) ON CONFLICT (invoice_id) DO NOTHING
+        `
+        return "ignored"
       }
       if ("purchase" in event) {
         return await recordPurchase(transaction, event, this.plans, this.products)
@@ -300,14 +324,19 @@ export class PostgresBillingRepository implements BillingRepository {
         return await applyPersonalEvent(transaction, userId, event, unknownPrice)
       }
 
-      const [{ held, refused }] = await transaction<{ held: boolean; refused: boolean }[]>`
+      const [{ held, refused, replaced }] = await transaction<
+        { held: boolean; refused: boolean; replaced: boolean }[]
+      >`
         SELECT EXISTS (
           SELECT 1 FROM subscriptions
           WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
         ) AS held, EXISTS (
           SELECT 1 FROM billing_duplicate_subscriptions
           WHERE provider_subscription_id = ${subscription.id}
-        ) AS refused
+        ) AS refused, EXISTS (
+          SELECT 1 FROM billing_replaced_subscriptions
+          WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
+        ) AS replaced
       `
       if (!held && refused) {
         return PLAN_GRANTING_STATUSES.includes(subscription.status) ? "canceling" : "stale"
@@ -322,7 +351,8 @@ export class PostgresBillingRepository implements BillingRepository {
           INSERT INTO billing_handed_over_customers (
             provider_customer_id, group_id, previous_owner_user_id
           ) VALUES (
-            ${subscription.customerId}, ${group.id}, (SELECT id FROM users WHERE id = ${payerUserId})
+            ${subscription.customerId}, ${group.id},
+            (SELECT id FROM users WHERE id = ${payerUserId})
           )
           ON CONFLICT (provider_customer_id) DO NOTHING
         `
@@ -339,6 +369,8 @@ export class PostgresBillingRepository implements BillingRepository {
           PLAN_GRANTING_STATUSES.includes(subscription.status) &&
           handedOver?.providerSubscriptionId !== subscription.id
         ) {
+          // A payment for a canceled plan the group replaced predates the transfer or deletion.
+          if (replaced) return "stale"
           await recordDuplicateSubscription(
             transaction,
             { key: "group_id", id: group.id },
@@ -374,6 +406,13 @@ export class PostgresBillingRepository implements BillingRepository {
       )
       if (typeof stored === "string") return stored
       const { before, planId, period } = stored
+      const unreserved = await recordFoundingSubscription(
+        transaction,
+        group.id,
+        event,
+        unknownPrice && before?.providerSubscriptionId === subscription.id,
+      )
+      const applied = unreserved ? "founding_unreserved" : "applied"
       const covered = ownedCovers(owned, planId, this.plans)
       // A subscription still renewing for a plan the group owns, such as one resumed in the portal.
       if (
@@ -412,12 +451,13 @@ export class PostgresBillingRepository implements BillingRepository {
       ) {
         await queueSeatSync(transaction, group.id)
       }
-      // Only a new plan, status or billing period is news to the group's pages; a renewal that moves
-      // the period's end is not. The owner pays, so the change is theirs; a deleted group still records it, so a
-      // restore shows the plan the provider reported meanwhile.
+      // Scheduling or undoing cancellation changes the date label on open Billing tabs.
+      // A renewal that only moves the date stays quiet. The owner pays, so the change is theirs.
+      // A deleted group still records it so a restore shows the plan the provider reported.
       const changed = before === undefined || before.planId !== planId ||
-        before.status !== subscription.status || before.billingPeriod !== period
-      if (!changed) return "applied"
+        before.status !== subscription.status || before.billingPeriod !== period ||
+        before.cancelAtPeriodEnd !== subscription.cancelAtPeriodEnd
+      if (!changed) return applied
       await recordGroupChange(
         transaction,
         group.id,
@@ -427,7 +467,7 @@ export class PostgresBillingRepository implements BillingRepository {
           allowDeleted: true,
         },
       )
-      return "applied"
+      return applied
     })
     return unknownPrice && outcome !== "canceling" && outcome !== "refused"
       ? "unknown_price"
@@ -437,7 +477,7 @@ export class PostgresBillingRepository implements BillingRepository {
 
 /**
  * Queues the owner's mails this change calls for: a payment that just failed, a cancellation just
- * made, and, for a trial whose end is new, the notice {@link trialNoticeAt} before that end. Each
+ * made, and, for a new, moved or resumed trial, the notice {@link trialNoticeAt} before its end. Each
  * job checks again when it runs that its notice still holds.
  */
 async function scheduleNotices(
@@ -448,17 +488,20 @@ async function scheduleNotices(
   after: SubscriptionEvent["subscription"],
 ): Promise<void> {
   const live = after.status !== SubscriptionStatus.Canceled
+  const same = before?.providerSubscriptionId === after.id
   if (
-    after.status === SubscriptionStatus.PastDue && before?.status !== SubscriptionStatus.PastDue
+    after.status === SubscriptionStatus.PastDue &&
+    (!same || before.status !== SubscriptionStatus.PastDue)
   ) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PaymentFailed, groupId, occurredAt)
   }
-  if (live && after.cancelAtPeriodEnd && !before?.cancelAtPeriodEnd) {
+  if (live && after.cancelAtPeriodEnd && (!same || !before.cancelAtPeriodEnd)) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PlanEnding, groupId, occurredAt)
   }
   if (
     after.status === SubscriptionStatus.Trialing && after.trialEnd !== null &&
-    before?.trialEnd?.getTime() !== after.trialEnd.getTime()
+    (before?.trialEnd?.getTime() !== after.trialEnd.getTime() ||
+      (before.cancelAtPeriodEnd && !after.cancelAtPeriodEnd))
   ) {
     await scheduleBillingNotice(
       sql,

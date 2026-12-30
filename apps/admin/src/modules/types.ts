@@ -6,7 +6,7 @@ import type { User } from "@domain/identity"
 import type { Formatters } from "@spy4x/time/format"
 import type { LeaveGuard } from "@spy4x/preact-ui/unsaved-guard"
 import type { OpenedRecord } from "@platform/palette-recent.ts"
-import type { AdminFetch } from "../state.ts"
+import type { AdminDraftRecovery, AdminFetch } from "../state.ts"
 
 /**
  * What every module's page gets from the app: the API, the toasts, the operator and the router.
@@ -17,6 +17,7 @@ export interface AdminContext {
   request: AdminFetch
   /** Signs the app out, as `request` does on a 401, for a call that reads bytes with `fetch`. */
   signedOut: () => void
+  drafts?: AdminDraftRecovery
   toasts: ToastStore
   /** The signed-in operator. */
   operator: User
@@ -33,8 +34,9 @@ export interface AdminContext {
   personTabs: readonly AdminPersonTab[]
   /**
    * The ids `GET /api/admin/modules` lists: the optional modules that are on, `notes` while the
-   * notes are on (`NOTES`), `attachments` while any attachment kind is served and `files` while
-   * files are on. `null` until read, once per session.
+   * notes are on (`NOTES`), `attachments` while any attachment kind is served, `files` while files
+   * are on and `view-as` while an operator can open a read-only view of a person. `null` until
+   * read, once per session.
    */
   moduleIds: ReadonlySignal<ReadonlySet<string> | null>
   /** The operator's own formatter: their region format, time zone and clock. */

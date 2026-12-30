@@ -131,13 +131,22 @@ export function blogTeaserIssue(
 }
 
 /**
+ * Whether the waiting job `o` of post `p` makes another one needless: it runs by the post's time
+ * (or now, for a post already due), or a worker has taken it, so a retry's delay is kept.
+ */
+function runsInTime(sql: postgres.Sql | postgres.TransactionSql) {
+  return sql`(o.available_at <= GREATEST(p.publish_at, now()) OR o.claimed_at IS NOT NULL)`
+}
+
+/**
  * The `blog.publish` job, about one post. It:
  *
  * 1. publishes a scheduled post whose time has come, in a transaction that locks the post. A post
  *    unscheduled, deleted or moved to a later time since the job was queued is left alone: the job
- *    of its new time publishes it. A run before the post's time with no other run waiting (the
- *    admin's Run now) queues one for that time, so the post still goes live then. A post it
- *    publishes gets its `blog.indexnow` job, which tells the search engines.
+ *    of its new time publishes it. A run before the post's time with no other run waiting that
+ *    would run by then, or that a worker has taken (the admin's Run now), queues one for that
+ *    time, so the post still goes live then. A post it publishes gets its `blog.indexnow` job,
+ *    which tells the search engines.
  * 2. when the live post still has a newsletter or a cross-post to send, checks that the public
  *    website shows it ({@link checkBlogPostLive}), outside any transaction. A post the website
  *    does not show yet fails the run, and the job system tries again later, so a subscriber never
@@ -156,7 +165,7 @@ export function blogTeaserIssue(
  *
  * With mail subscriptions off, without the public website's address (`MPA_DOMAIN`) or with a list
  * the app no longer has, the post still goes live and is settled as never emailed: its list is
- * cleared and `newsletter_sent_at` set, as for a post file that does not ask for the newsletter.
+ * cleared and `newsletter_sent_at` set. A skipped request also sets `newsletter_skipped`.
  * Turning the newsletter on later then emails only posts that go live after that, never a post
  * that went live months before.
  */
@@ -170,11 +179,12 @@ export function blogPublishJob(deps: BlogPublishJobDeps): JobHandler {
       `
       if (!post) return null
       if (post.status === `scheduled` && !post.due && post.publishAt) {
-        // Run early (the admin's Run now): queue the run at the post's time, unless one waits.
+        // Run early (the admin's Run now): queue a run at the post's time unless one waits for it.
         const [waiting] = await tx`
-          SELECT 1 FROM outbox_events
-          WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${post.id}
-            AND event_kind = ${BLOG_PUBLISH_JOB} AND processed_at IS NULL AND id <> ${event.id}
+          SELECT 1 FROM outbox_events o JOIN blog_posts p ON p.id = o.aggregate_id
+          WHERE o.aggregate_type = ${JOB_AGGREGATE} AND o.aggregate_id = ${post.id}
+            AND o.event_kind = ${BLOG_PUBLISH_JOB} AND o.processed_at IS NULL
+            AND o.id <> ${event.id} AND ${runsInTime(tx)}
         `
         if (!waiting) await enqueueJob(tx, BLOG_PUBLISH_JOB, post.id, { at: post.publishAt })
         return null
@@ -225,7 +235,8 @@ async function queueNewsletter(
   const siteUrl = deps.setup?.siteUrl
   if (!siteUrl || !isSubscriberList(list)) {
     await tx`
-      UPDATE blog_posts SET newsletter_list = NULL, newsletter_sent_at = now()
+      UPDATE blog_posts
+      SET newsletter_list = NULL, newsletter_sent_at = now(), newsletter_skipped = true
       WHERE id = ${post.id}
     `
     deps.log(
@@ -268,10 +279,11 @@ async function settleCrosspost(
 }
 
 /**
- * Queues a `blog.publish` job for every post that needs one and has none waiting: a scheduled
- * post, at its time, and a live post whose newsletter or cross-post was never settled, at once. The worker calls
- * it at start and after the public demo's nightly wipe (docs/demo.md). Running it again queues
- * nothing more. Answers how many it queued.
+ * Queues a `blog.publish` job for every post that needs one and has none waiting in time
+ * ({@link runsInTime}): a scheduled post, at its time, and a live post whose newsletter or
+ * cross-post was never settled, at once. The worker calls it at start and after the public demo's
+ * nightly wipe (docs/demo.md), and so does a load of post files. Running it again queues nothing
+ * more. Answers how many it queued.
  */
 export async function queueDueBlogJobs(sql: postgres.Sql): Promise<number> {
   const posts = await sql<{ id: string; publishAt: Date | null; status: string }[]>`
@@ -284,6 +296,7 @@ export async function queueDueBlogJobs(sql: postgres.Sql): Promise<number> {
         SELECT 1 FROM outbox_events o
         WHERE o.processed_at IS NULL AND o.event_kind = ${BLOG_PUBLISH_JOB}
           AND o.aggregate_type = ${JOB_AGGREGATE} AND o.aggregate_id = p.id
+          AND ${runsInTime(sql)}
       )
   `
   for (const post of posts) {

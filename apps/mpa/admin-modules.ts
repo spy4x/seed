@@ -33,7 +33,7 @@ export interface AdminTourModule {
 
 /**
  * Every module of the admin app, in its rail's order: `/admin`'s cards, and the count that page and
- * `/features` state. `admin-modules.test.ts` fails when this list and the admin registry differ.
+ * `/features` state. `tests/admin-modules.test.ts` fails when this list and the admin registry differ.
  */
 export const ADMIN_TOUR_MODULES: readonly AdminTourModule[] = [
   { id: `dashboard`, name: `AdminTour.dashboard`, Icon: IconHome, text: `AdminTour.dashboardText` },

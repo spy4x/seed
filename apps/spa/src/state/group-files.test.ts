@@ -197,6 +197,18 @@ describe("group import store", () => {
     expect(offline.state.value).toEqual({ step: "unchecked" })
   })
 
+  it("says a support view is read-only when it refuses the check", async () => {
+    const store = createGroupImportStore(
+      harness({
+        "POST /api/groups/import/check": [403, {
+          error: { code: "forbidden", message: "Read only", reason: "VIEW_ONLY" },
+        }],
+      }).ports,
+    )
+    await store.choose(file())
+    expect(store.state.value).toEqual({ step: "unchecked", viewOnly: true })
+  })
+
   it("ignores the answer for a file the person replaced", async () => {
     let answer: (response: Response) => void = () => {}
     const ports: GroupFilePorts = {
@@ -242,6 +254,22 @@ describe("group import store", () => {
     expect(retry.headers.get("idempotency-key")?.[14]).toBe("7")
     expect(store.importFailed.value).toBe(false)
   })
+
+  for (const reason of ["FREE_IMPORT_LIMIT_REACHED", "FREE_GROUP_LIMIT_REACHED"]) {
+    it(`keeps the reason of a ${reason} refusal for the page to say`, async () => {
+      const { ports } = harness({
+        "POST /api/groups/import/check": [200, summary],
+        "POST /api/groups/import": [402, {
+          error: { code: "forbidden", message: "Refused.", reason },
+        }],
+      })
+      const store = createGroupImportStore(ports)
+      await store.choose(file())
+      expect(await store.importNow()).toBe(null)
+      expect(store.importFailed.value).toMatchObject({ error: { reason } })
+      expect(store.state.value.step).toBe("checked")
+    })
+  }
 
   it("starts over on Choose another file, with a fresh picker", async () => {
     const store = createGroupImportStore(

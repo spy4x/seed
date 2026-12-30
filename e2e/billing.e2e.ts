@@ -1,7 +1,8 @@
 import { devices, type Page } from "@playwright/test"
+import { AxeBuilder } from "@axe-core/playwright"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { expect, test } from "./fixtures/stack.ts"
-import { signIn } from "./fixtures/app.ts"
+import { gotoApp, signIn } from "./fixtures/app.ts"
 import {
   BILLING_WEBHOOK_PATH,
   purchaseEvent,
@@ -103,7 +104,7 @@ test.describe("group billing", () => {
     }
   })
 
-  test("a group an operator gives the paid plan shows the gift and no checkout, until the gift ends", async ({ page, request, browser }) => {
+  test("an open Billing tab shows a gift's local cutoff and returns to free when revoked", async ({ request, browser }) => {
     test.setTimeout(120_000)
     const email = "e2e_billing_gifted@example.com"
     const operator = "e2e_billing_gift_operator@example.com"
@@ -114,6 +115,11 @@ test.describe("group billing", () => {
         expect.soft(response.status(), await response.text()).toBe(200)
       }
     }
+    const recipient = await browser.newContext({
+      baseURL: apiBase,
+      locale: `en-GB`,
+      timezoneId: `Asia/Bangkok`,
+    })
     const admin = await browser.newContext({ baseURL: "http://admin.localhost" })
     await cleanup()
     try {
@@ -129,6 +135,7 @@ test.describe("group billing", () => {
       })
       expect(promoted.ok(), await promoted.text()).toBe(true)
 
+      const page = await recipient.newPage()
       await signIn(page, email, password)
       await page.getByRole("navigation", { name: "Main navigation" })
         .getByRole("link", { name: "Groups" }).click()
@@ -154,21 +161,26 @@ test.describe("group billing", () => {
           },
           [`/api/admin/billing/${groupId}/${path}`, { idempotencyKey: uuidV7(), ...body }] as const,
         )
-      const endsAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+      await openGroupTab(page, "Billing")
+      const plan = page.locator("[data-e2e=billing-plan]")
+      await expect(plan).toHaveAttribute("data-state", "free")
+      const year = new Date().getUTCFullYear() + 1
+      const endsAt = `${year}-01-14T17:00:00.000Z`
       expect(await post("gift", { planId: "pro", reason: "Family", endsAt })).toMatch(/^200 /)
 
-      await openGroupTab(page, "Billing")
-      await expect(page.locator("[data-e2e=billing-plan]")).toHaveAttribute("data-state", "gift")
-      await expect(page.locator("[data-e2e=billing-gift]")).toContainText(
-        "This plan is a gift until",
+      await expect(plan).toHaveAttribute("data-state", "gift")
+      await expect(page.locator("[data-e2e=billing-plan-name]")).toHaveText(`Pro`)
+      await expect(page.locator("[data-e2e=billing-gift]")).toHaveText(
+        `This plan is a gift until 15 January ${year} at 00:00.`,
       )
       await expect(page.locator("[data-e2e=billing-checkout]")).toHaveCount(0)
 
       expect(await post("end-gift", {})).toMatch(/^200 /)
-      await page.reload()
-      await expect(page.locator("[data-e2e=billing-plan]")).toHaveAttribute("data-state", "free")
+      await expect(plan).toHaveAttribute("data-state", "free")
+      await expect(page.locator("[data-e2e=billing-gift]")).toHaveCount(0)
       await expect(page.locator("[data-e2e=billing-checkout]")).toBeVisible()
     } finally {
+      await recipient.close()
       await admin.close()
       await cleanup()
     }
@@ -217,10 +229,23 @@ test.describe("group billing", () => {
       // The development provider sends the browser straight back, as if paid. A reload keeps the
       // waiting line: the address says what it waits for.
       await expect(waiting).toBeFocused()
-      await page.reload()
-      await expect(waiting).toBeVisible()
+      await gotoApp(page, page.url(), waiting, () => page.reload())
+      await expect(waiting).toBeFocused()
+      const purchases = "[data-e2e=group-purchases]"
+      const scan = () => new AxeBuilder({ page }).include(purchases).analyze()
+      expect((await scan()).violations).toEqual([])
       await expect(rows).toHaveCount(0)
       await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
+
+      // The same return in a second tab, where the owner has moved on.
+      const other = await page.context().newPage()
+      const guidance = other.locator("[data-e2e=purchase-confirming]")
+      await gotoApp(other, page.url(), guidance)
+      await expect(guidance).toBeFocused()
+      await other.keyboard.press("Tab")
+      const buy = other.locator("[data-e2e=purchase-buy]")
+      await expect(buy).toBeFocused()
+      await expect(other.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
 
       const body = purchaseEvent({ reference: groupId, quantity: 3 })
       const delivered = await request.post(`${apiBase}${BILLING_WEBHOOK_PATH}`, {
@@ -235,9 +260,18 @@ test.describe("group billing", () => {
       // No reload: the purchase reaches the open page through the group's change hint.
       await expect(rows).toHaveCount(1)
       await expect(rows).toContainText("€15.00")
-      await expect(page.locator("[data-e2e=purchase-confirmed]")).toContainText("Beekeepers")
+      const toast = page.locator("[data-e2e=purchase-confirmed]")
+      await expect(toast).toContainText("Beekeepers")
       await expect(waiting).toHaveCount(0)
       await expect(page).toHaveURL(`/groups/${groupId}/billing`)
+      expect(await page.locator(`${purchases} :focus`).count()).toBe(1)
+      expect(await toast.count()).toBe(1)
+      await expect(toast).toHaveRole("status")
+      expect(await page.locator(purchases).getByRole("status").count()).toBe(0)
+      expect((await scan()).violations).toEqual([])
+      await expect(other.locator("[data-e2e=purchase]")).toHaveCount(1)
+      expect(await buy.evaluate((button) => button === document.activeElement)).toBe(true)
+      await other.close()
 
       const member = await theirs.newPage()
       await signIn(member, memberEmail, password)

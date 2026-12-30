@@ -291,8 +291,10 @@ CompareRow.totp	4594449f971fbf31
 CompareRow.uploads	c5811bf7c6311eec
 CompareRow.uploadsNoteMakerkit	93a6274b336b52d0
 CompareRow.uploadsNoteSeed	2a1f9e08dd7eb15a
+CtaBand.invitation	7f8d37aafcdb7e68
 CtaBand.lead	82a3acc30f2fb8b2
 CtaBand.seedLead	95738a0b1c1d48bc
+CtaBand.signInTitle	e77fea936d3e0118
 CtaBand.signUp	86033f75a4c0876a
 CtaBand.title	9c4428edad3b8050
 DemoPlan.freeDescription	54288f3b7f6a80fa
@@ -523,7 +525,7 @@ FeaturePageSignIn.authServiceQuestion	0bf660d6514b53d2
 FeaturePageSignIn.description	1829e1d5f7a2f274
 FeaturePageSignIn.h1	c2a47629c5898396
 FeaturePageSignIn.how1	3021706895c70be7
-FeaturePageSignIn.how2	abb7f2c34ff9b574
+FeaturePageSignIn.how2	63580281e2c67186
 FeaturePageSignIn.name	5bbbe53187ad8e90
 FeaturePageSignIn.passkeysAnswer	89405efb33da2aa8
 FeaturePageSignIn.passkeysQuestion	27429e62fc4f6030
@@ -531,7 +533,7 @@ FeaturePageSignIn.providersOffAnswer	d3484132620c7af6
 FeaturePageSignIn.providersOffQuestion	fe688194ae69a7f3
 FeaturePageSignIn.summary	098b960824650800
 FeaturePageSignIn.title	4866b9a1fd4bf8ba
-FeaturePageSignIn.twoFactorAnswer	a36cfc2e71ca8aaf
+FeaturePageSignIn.twoFactorAnswer	3dfd8262d44bb254
 FeaturePageSignIn.twoFactorQuestion	0cbf6f795b8e2701
 FeaturePrivacy.code	d001ed62c3b49b1b
 FeaturePrivacy.fact1	330e59aee3c30b2a
@@ -583,7 +585,7 @@ FeatureSignIn.fact4	89d411956d89f9e6
 FeatureSignIn.fact5	3f3a1df4d1ad3905
 FeatureSignIn.fact6	8df58e5eff18b7ca
 FeatureSignIn.fact7	3a963371ee254b45
-FeatureSignIn.lead	c1f1ff2675820db7
+FeatureSignIn.lead	0afd71a0442e02db
 FeatureSignIn.mcp	4d6fba65b0d26e45
 FeatureSignIn.nav	1149809719f05a60
 FeatureSignIn.title	e9d3d56a1e0a0283
@@ -708,6 +710,17 @@ ForFounders.techQuestion	5ccd678e7db877fc
 ForFounders.title	e0272b4714a6f32a
 ForFounders.whoText	47553892e68c486a
 ForFounders.whoTitle	aeb4cd7acc6a2657
+Founding.either	0517113701dc4b07
+Founding.faqAnswer	8f793b82eead6fd2
+Founding.faqQuestion	720447a8e9736e42
+Founding.kept	9148a4075660c42e
+Founding.memberMonth	c3ef912d3c305c6c
+Founding.memberYear	ff1d8baf5c99e762
+Founding.month	abab8490f00beebb
+Founding.offer	366cb184545757f1
+Founding.orYear	a8a1d2fb5c00faab
+Founding.regular	9642f9776087ce95
+Founding.year	8abf5961f33e6bd1
 GetApp.androidAlt	f2f797ee7d3b8863
 GetApp.androidChrome	c4ef2ec214f90032
 GetApp.androidDone	1ea56852abe6e6a4
@@ -801,7 +814,7 @@ HomeFeatures.realtimeText	fa3e66c0cf22e7a7
 HomeFeatures.realtimeTitle	5dfa22bdfdab3463
 HomeFeatures.signInAlt	d318f55d068d6d1f
 HomeFeatures.signInLink	a18b5a371b48646b
-HomeFeatures.signInText	1db858e59a1dda74
+HomeFeatures.signInText	1d2e6463ab3ca223
 HomeFeatures.signInTitle	5883ea8fa96fa826
 HomeFeatures.title	6bd7ebd79554275c
 HomeFeatures.websiteLink	488c42d7ab63e652
@@ -836,7 +849,7 @@ HomeStatus.notBuilt	45ecacee6d987c49
 HomeStatus.notBuiltAndroid	5186cad6b0e963fe
 HomeStatus.notBuiltDesktop	fa22c18ba1e83c9b
 HomeStatus.realtime	97cc9b606c25d718
-HomeStatus.signIn	a8d1e3329135b0b1
+HomeStatus.signIn	8d99c344b8a13d4e
 HomeStatus.telegram	9c5b0eb8a906b601
 HomeStatus.title	275601558f255912
 HomeStatus.tokens	8e90e86968710431
@@ -1085,6 +1098,7 @@ PostFigure.rssLink	bb666393ffca6a4f
 Pricing.crumb	dfe95783edfef791
 Pricing.description	5452816591ed6eb1
 Pricing.saving	268e67b52e066f25
+Pricing.savingMember	f647b928940f659b
 Pricing.title	9604388672a9d74b
 PricingFaq.mvpAnswer	e0309ea9553caf58
 PricingFaq.mvpLink	288adb9dd8ed4bb3
@@ -1174,6 +1188,7 @@ SubscribeForm.sending	b8ed5279e897be5d
 SubscribeForm.sentText	b74bc317bf6bfa2c
 SubscribeForm.sentTitle	4ee2c02184f0fe62
 SubscribeForm.submit	cc0e38da9c41790b
+SubscribeForm.ticketRefused	a61333a338de96f2
 SubscribeForm.title	b77de2b9b67ec859
 SubscriptionConfirm.askAgain	7b60613c7f6de774
 SubscriptionConfirm.confirming	b9378c00f9db9004
@@ -1187,6 +1202,10 @@ SubscriptionConfirm.question	1e348602fa9a76f9
 SubscriptionConfirm.questionNoEmail	d78bfdf8d0e610f7
 SubscriptionConfirm.submit	eebdd24a77d9ad32
 SubscriptionConfirm.title	85f32e23f5b1091c
+Testimonials.eyebrow	569b459eca0da12c
+Testimonials.lead	d308ac40d5b231a9
+Testimonials.pictureAlt	761dd2a589574650
+Testimonials.title	8e7da918c008d65b
 TryEntry.label	271c3b95f099b2c7
 TwoPaths.hireAction	ab31a4889c3e7401
 TwoPaths.hireFixes	aeb531d4d5419142

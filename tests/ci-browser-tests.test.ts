@@ -1,8 +1,9 @@
 /// <reference lib="deno.ns" />
 /**
- * Holds which browser tests CI runs. CI is two workflows that run at the same time:
- * `.woodpecker/ci.yml` (`audit`, `check`, `secrets`, the stack's steps and the images) and
- * `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`, `e2e-full`). A merge is
+ * Holds which browser tests CI runs. A pull request's CI is two workflows that run at the same
+ * time: `.woodpecker/ci.yml` (`audit`, `check`, `secrets`, the stack's steps and the images) and
+ * `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`). A scheduled run adds
+ * `.woodpecker/e2e-full.yml`, the whole suite, after ci-browser. A merge is
  * allowed on their pull-request checks alone, so ci-browser must run the smoke set (`SMOKE_SPECS` of `infra/scripts/e2e-local-plan.ts`), and the set
  * must keep the sign-in and the notes specs: without either, a pull request that breaks that
  * screen shows green again. The one exception is a pull request that changes only Markdown
@@ -57,6 +58,7 @@ const read = (path: string) => Deno.readTextFile(fromFileUrl(new URL(path, ROOT)
 
 const CI = ".woodpecker/ci.yml"
 const BROWSER = ".woodpecker/ci-browser.yml"
+const FULL = ".woodpecker/e2e-full.yml"
 // Both stop after a few failed tests: with sign-in broken every test fails slowly, and a red
 // check must not take the step's whole limit.
 const SUITE = "deno task e2e:local --max-failures=10"
@@ -69,12 +71,12 @@ const workflow = async (path = CI) => parse(await read(path)) as Workflow
 const browserWorkflow = () => workflow(BROWSER)
 
 /**
- * The steps both CI workflows run for `event` on `main` when `changed` files changed, as one list.
- * A workflow whose own `when` does not hold for the event is not created and runs nothing.
+ * The steps the three test workflows here run for `event` on `main` when `changed` files changed,
+ * as one list. A workflow whose own `when` does not hold for the event runs nothing.
  */
 async function ranInCi(event: string, changed: string[] = []): Promise<string[]> {
   const ran: string[] = []
-  for (const ci of [await workflow(), await browserWorkflow()]) {
+  for (const ci of [await workflow(), await browserWorkflow(), await workflow(FULL)]) {
     if (runsFor(ci, event, `main`, changed)) ran.push(...stages(ci, event, `main`, changed).flat())
   }
   return ran
@@ -362,16 +364,18 @@ Deno.test("pull requests, title edits and tags run the smoke set on two workers"
   }
 })
 
-Deno.test("only the nightly run runs the whole suite, and it skips the smoke set", async () => {
+Deno.test("only scheduled runs run the whole suite, and they skip the smoke set", async () => {
   const ci = await browserWorkflow()
-  expect(blockingSteps(ci, SUITE, "cron", "main")).toEqual(["e2e-full"])
+  const full = await workflow(FULL)
+  expect(blockingSteps(full, SUITE, "cron", "main")).toEqual(["e2e-full"])
+  expect(blockingSteps(ci, SUITE, "cron", "main")).toEqual([])
   expect(blockingSteps(ci, SMOKE, "cron", "main")).toEqual([])
-  // A push to main would be cancelled by the next merge before the suite ends.
-  expect(blockingSteps(ci, SUITE, "push", "main")).toEqual([])
-  expect(blockingSteps(ci, SUITE, "pull_request", "main")).toEqual([])
-  // A release waits for ci-browser: the whole suite must not stand between a tag and its images,
-  // and the smoke set must.
-  expect(blockingSteps(ci, SUITE, "tag", "main")).toEqual([])
+  // The workflow itself must not start, or a pull request would report its status. A push to main
+  // would be cancelled by the next merge before the suite ends.
+  for (const event of [`pull_request`, `pull_request_metadata`, `push`, `tag`]) {
+    expect({ event, starts: runsFor(full, event, `main`) }).toEqual({ event, starts: false })
+  }
+  // A release waits for ci-browser, where the smoke set must run.
   expect(blockingSteps(ci, SMOKE, "tag", "main")).toEqual(["e2e-smoke"])
 })
 
@@ -536,21 +540,18 @@ ${inCi?.replaceAll(` && `, `\n`)}`
   }
 })
 
-Deno.test("ci-browser runs on a pull request, its title edit, a tag and the nightly run, and never on a push", async () => {
-  // A push to main runs no browser step, and deploy.yml.example waits for ci alone.
-  const events = list((await browserWorkflow()).when).flatMap(({ event }) => list(event)).sort()
-  expect(events).toEqual([`cron`, `pull_request`, `pull_request_metadata`, `tag`])
-})
-
-Deno.test("the nightly run on main runs every check and test step but no image and no smoke set", async () => {
+Deno.test("both CI workflows accept pull requests, edits and tags, and only ci accepts pushes to main", async () => {
   for (const path of [CI, BROWSER]) {
     const ci = await workflow(path)
-    expect(runsFor(ci, `cron`, `main`)).toBe(true)
-    const schedules = list(ci.when).filter(({ event }) => !event || list(event).includes(`cron`))
-    if (schedules.length !== 1 || schedules[0].cron !== `nightly`) {
-      throw new Error(`In ${path}, set cron: nightly under event: cron to skip nightly-deploy.`)
-    }
+    const events = list(ci.when).flatMap(({ event }) => list(event)).filter((e) => e !== `cron`)
+    const expected = [`pull_request`, `pull_request_metadata`, `tag`]
+    if (path === CI) expected.push(`push`)
+    expect(events.sort(), `Restore the non-cron events in ${path}.`).toEqual(expected.sort())
+    expect(runsFor(ci, `push`, `feature`), `Exclude feature pushes in ${path}.`).toBe(false)
   }
+})
+
+Deno.test("hourly and nightly run every check and test step but no image and no smoke set", async () => {
   expect((await ranInCi(`cron`)).sort()).toEqual([
     `alert-rules`,
     `audit`,
@@ -765,7 +766,7 @@ Deno.test("a release waits for both CI workflows, and a deploy on a push for ci 
 Deno.test("no CI Valkey saves a snapshot, since the services share the checkout folder", async () => {
   // Two Valkeys saving at once in one folder collide on the same temporary file name, and the
   // loser refuses every write until its next save: the warm-up's cleanup then answered 500.
-  for (const path of [CI, BROWSER]) {
+  for (const path of [CI, BROWSER, FULL]) {
     const services = (await workflow(path)).services ?? {}
     const valkeys = Object.entries(services).filter(([name]) => name.startsWith(`valkey`))
     expect(valkeys.length).toBeGreaterThan(0)

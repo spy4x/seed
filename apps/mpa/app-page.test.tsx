@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
 import { renderToString } from "preact-render-to-string"
+import { isSiteLanguage } from "@domain/identity"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
 import GetApp, { handler as getApp, InstallPage } from "./routes/[[lang]]/app.tsx"
@@ -142,12 +143,16 @@ describe("the install page", () => {
     expect(section(html, `computer`)).toMatch(/<a[^>]*href="#iphone"[^>]*>iPhone and iPad steps</)
   })
 
-  it("renders the page in Arabic with the product name whole", async () => {
-    const { html } = await get(AGENTS.iphone, `/ar/app`)
+  it(
+    "renders the page in Arabic with the product name whole",
+    { ignore: !isSiteLanguage(`ar`) },
+    async () => {
+      const { html } = await get(AGENTS.iphone, `/ar/app`)
 
-    expect(html).toMatch(/<html lang="ar" dir="rtl"/)
-    expect(html).not.toContain(`{site}`)
-  })
+      expect(html).toMatch(/<html lang="ar" dir="rtl"/)
+      expect(html).not.toContain(`{site}`)
+    },
+  )
 
   it("shows no store section and says there is no store app while no store link is set", () => {
     const html = body({})

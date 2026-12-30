@@ -77,13 +77,8 @@ contenedor y su usuario sin privilegios de root.
 
 ## Ya tengo un producto sobre Seed. ¿Qué hago?
 
-Recibe el cambio como siempre, según [la guía de productos](/es/docs/products): trae Seed, aplica el
-parche y guarda el commit.
-
-```sh
-git fetch https://github.com/spy4x/seed main
-git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
-```
+Recibe el cambio como siempre, según [la guía de productos](/es/docs/products#manual-sync): trae
+Seed, aplica el parche y guarda el commit.
 
 Después ejecuta `deno task check` antes de abrir el pull request. Probé esta sincronización sobre
 una copia de Seed de justo antes del cambio de runtime y el parche entró sin un solo conflicto. Tu

@@ -38,9 +38,21 @@ An edit of a note's title, from one tab until another tab of a member shows it.
    `notifyGroupChange` (`apps/api/services/realtime.ts`) sends a `change.hint` with the sequence to
    every member's open socket.
 9. **Pull.** The other tab's socket module (`apps/spa/src/realtime/index.ts`) takes the hint and
-   calls the pull (`apps/spa/src/state/pull.ts`), which reads the group's notes again. If the API
-   loses its Postgres connection, a group change can stay invisible until the next hint, page
-   reconnect or refresh. The page's socket can stay open through the database outage.
+   calls the pull (`apps/spa/src/state/pull.ts`), which reads the group's notes again.
+
+## How a page catches up on groups
+
+Postgres does not replay what was announced while the API was disconnected from it, and the page's
+socket can stay open through such an outage. When the listener for group changes or the one for
+lost access subscribes again, `refreshGroups` (`apps/api/services/realtime.ts`) sends every
+connected user a `change.hint` with `groupId: "groups:recovery"`, in batches over up to three
+seconds. Every connected user gets it, whether or not they belong to any group, so a person removed
+during the outage hears it too. It names no real group. The first subscription sends no hint.
+
+The hint's sequence is the API's clock, so it increases with each recovery and is independent of
+every group's sequence. The SPA reads the group list again, refreshes open views and queues
+background copies only for groups still listed. Each group advances to its listed sequence after its
+read succeeds.
 
 ## How the inbox and profile picture catch up
 
@@ -72,11 +84,17 @@ that replaces this browser's earlier session of another person. Account deletion
 step that gives this device a new session of the same person (a password change, an address move,
 signing in again over its own session) moves its subscription to it.
 
+A person has at most 20 devices with notifications: one more replaces the device that registered
+longest ago. Twenty new ones may be added in an hour; past that `POST /api/push` and
+`push.register` answer 429 `rate_limited` and send no push. A device that registers again counts
+towards neither. Both limits are in `libs/server/push/push-token-store.ts`.
+
 ## How a group call travels
 
-1. `apps/spa/src/realtime/index.ts` opens `/api/ws`. The upgrade runs the same session gate as
-   REST and the `Origin` check, then `apps/api/services/realtime.ts` remembers which session each
-   socket belongs to.
+1. `apps/spa/src/realtime/index.ts` opens `/api/ws`, which Traefik sends to the API's socket port
+   (`API_WS_PORT`, `apps/api/start.ts`). A message over 128 KiB closes the socket that sent it
+   with code 1009. The upgrade runs the same session gate as REST and the `Origin` check, then
+   `apps/api/services/realtime.ts` remembers which session each socket belongs to.
 2. `group.create`, `group.list`, `group.get`, `group.select` and `group.selected` are dispatched on
    the same command and query buses REST uses, from `apps/api/features/groups/operations.ts`. Each
    frame reads the session again from the database, so a signed-out or expired session is refused.
@@ -177,6 +195,12 @@ signing in again over its own session) moves its subscription to it.
     audit rows. For rows with an operator marker and for operator file opens and downloads, only
     `name` and `title` are removed from the details. Handing a group in the bin to an active admin
     when its owner’s account is deleted keeps the group and its audit history.
+
+    Before permanent account deletion clears an audit actor, each surviving group keeps the
+    seven-day windows in which at least one or at least two deleted people acted. These ranges
+    contain no account ids. The dashboard combines them with live actors for activity and counts
+    each group once per cohort week, including after purge. Earlier erasures cannot be recovered
+    because rows without actors also include system events.
 
     **A note and a delete racing.** A delete can land while a note write is on its way.
     `recordGroupChange` refuses a deleted group inside the write's transaction

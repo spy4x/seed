@@ -2,10 +2,12 @@ import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import type { User } from "@domain/identity"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
+import { REALTIME_USER_HEADER } from "@spy4x/realtime/operations"
 import {
   bootstrapSession,
   checkTotp,
   deleteAccount,
+  leaveSupportView,
   settleOwedSignOut,
   signIn,
   signOut,
@@ -74,6 +76,106 @@ describe("viewing another person's session", () => {
       globalThis.fetch = () => Promise.resolve(Response.json(user))
       await action()
       expect(sessionState.value.viewAs).toBeUndefined()
+    })
+  }
+
+  for (const missing of ["user", "operator"]) {
+    it(`does not leave without a confirmed ${missing}`, async () => {
+      sessionState.value = missing === "user" ? { ...initial, viewAs } : { ...initial, user }
+      const before = sessionState.value
+      let calls = 0
+      globalThis.fetch = () => {
+        calls++
+        return Promise.resolve(Response.json({ success: true }))
+      }
+      const left = await leaveSupportView()
+      expect(calls).toBe(0)
+      expect(left).toBe(false)
+      expect(sessionState.value).toBe(before)
+      expect(signOutChosen.value).toBe(false)
+    })
+  }
+
+  for (const status of [200, 401]) {
+    it(`ends the bound view on ${status} without touching push`, async () => {
+      const requests: unknown[] = []
+      globalThis.fetch = (path, init) => {
+        requests.push([path, init?.method, new Headers(init?.headers).get(REALTIME_USER_HEADER)])
+        return Promise.resolve(Response.json({ success: status === 200 }, { status }))
+      }
+      let touched = false
+      Object.defineProperty(navigator, "serviceWorker", {
+        configurable: true,
+        get: () => touched = true,
+      })
+      try {
+        const left = await leaveSupportView()
+        expect(touched).toBe(false)
+        expect(requests).toEqual([["/api/auth/sign-out", "POST", "1"]])
+        expect(left).toBe(true)
+        expect(sessionState.value.user).toBeNull()
+        expect(sessionState.value.viewAs).toBeUndefined()
+        expect(signOutChosen.value).toBe(true)
+        expect(flags.getItem("auth:sign-out-owed")).toBeNull()
+      } finally {
+        Reflect.deleteProperty(navigator, "serviceWorker")
+      }
+    })
+  }
+
+  for (
+    const [failure, answer] of [
+      ["offline", () => Promise.reject(new TypeError("offline"))],
+      ["server error", () => Response.json({}, { status: 503 })],
+      ["unconfirmed response", () => Response.json({ success: false })],
+    ] as const
+  ) {
+    it(`keeps Leave retryable after ${failure} without owing sign-out`, async () => {
+      globalThis.fetch = () => Promise.resolve(answer())
+      const left = await leaveSupportView()
+      expect(sessionState.value.user).toEqual(user)
+      expect(sessionState.value.viewAs).toEqual(viewAs)
+      expect(signOutChosen.value).toBe(false)
+      expect(flags.getItem("auth:sign-out-owed")).toBeNull()
+      expect(left).toBe(false)
+      globalThis.fetch = () => Promise.resolve(Response.json({ success: true }))
+      expect(await leaveSupportView()).toBe(true)
+      expect(sessionState.value.user).toBeNull()
+    })
+  }
+
+  it("sends only one Leave while the request is pending", async () => {
+    const response = Promise.withResolvers<Response>()
+    let calls = 0
+    globalThis.fetch = () => {
+      calls++
+      return response.promise
+    }
+    const first = leaveSupportView()
+    const second = leaveSupportView()
+    response.resolve(Response.json({ success: true }))
+    const results = await Promise.all([first, second])
+    expect(calls).toBe(1)
+    expect(results).toEqual([true, false])
+  })
+
+  for (
+    const [replacement, next, status] of [
+      ["user", { ...initial, user: { ...user, id: 2 }, viewAs }, 200],
+      ["operator", { ...initial, user, viewAs: { operatorId: 8, operatorName: null } }, 200],
+      ["operator", { ...initial, user, viewAs: { operatorId: 8, operatorName: null } }, 401],
+    ] as const
+  ) {
+    it(`preserves a replacement ${replacement} after a late ${status}`, async () => {
+      const response = Promise.withResolvers<Response>()
+      globalThis.fetch = () => response.promise
+      const leaving = leaveSupportView()
+      sessionState.value = next
+      response.resolve(Response.json({ success: status === 200 }, { status }))
+      const left = await leaving
+      expect(sessionState.value).toBe(next)
+      expect(signOutChosen.value).toBe(false)
+      expect(left).toBe(false)
     })
   }
 

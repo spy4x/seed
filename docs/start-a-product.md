@@ -11,7 +11,8 @@ You need:
 Seed's repository is also the home of seedsaas.com. A product that goes live with that content
 would carry someone else's offer and prices, and claims about competitors it never checked.
 
-Keep `.github/workflows/seed-sync.yml` and the browser workflow. Add the product's
+Keep `.github/workflows/seed-sync.yml`, the browser workflow and `.github/workflows/release.yml`,
+which [attaches the downloads to a release](releases.md). Add the product's
 [`SEED_SYNC_TOKEN` secret](products.md#take-seeds-changes) for nightly updates.
 
 ## Find what is left
@@ -64,10 +65,11 @@ The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
 | Delete  | The link cards of Seed's posts         | `libs/server/blog/seed-posts/og/`, drawn by `screenshots/blog-og.ts`, `screenshots/blog-og-card.ts` and `screenshots/blog-og.html`, tested by `e2e/mpa/og-card.mpa.ts` |
 | Replace | Home, features, admin and pricing copy | `routes/index.tsx`, `[[lang]]/features.tsx`, `[[lang]]/admin.tsx`, `[[lang]]/pricing.tsx` |
 | Rewrite | Every feature and feature page         | `features-data.tsx`, `feature-tiers.tsx`, `[[lang]]/features/[slug].tsx`      |
-| Replace | The admin page's list of modules       | `admin-modules.ts`, checked by `admin-modules.test.ts`   |
+| Replace | The admin page's list of modules       | `admin-modules.ts`, checked by `tests/admin-modules.test.ts` |
 | Delete  | The `/features/admin` redirect, with `/admin` | `routes/features/admin.ts`                        |
 | Replace | The blog's name and its one line       | `BLOG_NAME`, `BLOG_INTRO` in `blog.ts`: `Blog.name`, `Blog.intro` in `i18n/site/` |
 | Replace | The `llms.txt` summary                 | `HOME_HEAD` in `routes/index.tsx`                        |
+| Replace | The testimonials' heading and lead, which name Seed | `Testimonials.title`, `Testimonials.lead` in `i18n/site/` |
 | Set     | The licence line of `llms.txt`         | "Source code" in `routes/llms.txt.ts`                    |
 | Replace | The privacy policy and terms           | `[[lang]]/privacy.tsx`, `[[lang]]/terms.tsx`             |
 | Set     | Icon and repository (the name is `PRODUCT_NAME` in `libs/domain/brand.ts`) | `SITE_ICON`, `REPOSITORY_URL` in `brand.ts` |
@@ -102,22 +104,40 @@ plans from `libs/domain/billing`. Point the `FeatureBilling.catalog` link in `fe
 back at `/pricing`. In every language, change that message to name the pricing page instead of
 "the plans table below".
 
+A product that sells a [founding rate](billing.md#sell-a-founding-rate) passes the offers its
+`/pricing` handler already reads, `<PricingDemoPlans offers={data?.offers} />`, and removes the
+`GET` handler from `features.tsx`, which then shows no price.
+
+**The price on sign-up.** While billing is on, sign-up says "You start on the free plan." above the
+email field, with a link to `/pricing`. A product whose accounts start differently, such as with a
+trial, replaces that sentence: `AuthScreen.price` in every file of `i18n/app/`, then
+`deno task i18n:stamp`. The link's text is a message of its own, `AuthScreen.seePricing`. The line
+never shows with billing off, in the demo, to an invited person or in the iOS and Android apps.
+
 **The try buttons.** Every "try" button of the website opens `/try`, which starts a guest account.
-It works while guests are on ([guests](guests.md)) or `DEMO_ORIGIN` names a demo on its own host
+It works while guests are on ([guests](guests.md)) and sign-up is open, or `DEMO_ORIGIN` names a
+demo on its own host
 ([demo](demo.md#a-demo-on-its-own-host)). The band that closes a page is `CtaBand`
 (`components/cta-band.tsx`):
 
 - With guests or a demo,
-  `<CtaBand ask="account" demoHref={spa.try} signUpHref={spa.signUp} />` shows the demo first and
-  the sign-up second.
-- With neither, leave `demoHref` out: the sign-up is then the only button. For the other try
-  buttons, make `try` in `spaLinks` (`site.tsx`) the sign-up address, and change the words of
-  `TryEntry.label`, `SiteFrame.tryDemo` and `SiteFrame.tryDemoShort` in `i18n/site/`.
+  `<CtaBand ask="account" demoHref={spa.try} signUpHref={spa.signUp} signInHref={spa.signIn} />`
+  shows the demo first and the sign-up second.
+- With `GUEST_MODE=false` and no `DEMO_ORIGIN`, `spaLinks` leaves `spa.try` undefined. The
+  website offers sign-up instead and omits secondary demo links. The same band above then shows
+  only the sign-up button.
+- With `SIGN_UP=invite`, `spaLinks` leaves `spa.signUp` undefined, so the same band offers
+  sign-in in the sign-up's place.
 
 The band's own lead promises nothing about a demo. Seed's pages pass `CtaBand.seedLead`, which
 promises a guest account with sample data: drop it, or pass your own `lead`.
 
-**The blog.** The posts describe Seed, so delete them. A product writes its posts in the admin app,
+**The blog.** Delete Seed's posts, covers and link cards. Keep `README.md` and your own posts.
+Whether you publish in the admin app or from files, put `libs/server/blog/seed-posts/` on its
+own line in `.seed/skip`. Skipping individual files lets later syncs bring in new Seed posts,
+covers and cards. The shared loader `libs/server/blog/seed-posts.ts` still gets updates.
+
+A product writes its posts in the admin app,
 and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script. Or it
 [keeps its posts as files](blog.md#posts-kept-as-files) in the same folder, and keeps the task and
 the script that draw their cards.
@@ -244,6 +264,13 @@ draws them on the website: replace both with the product's own clips, or delete 
 The browser specs read `PRODUCT_NAME`, so they pass unchanged after a rename. These unit tests
 check the name: `libs/ui/admin/frame.test.tsx` and `libs/ui/profile/account.test.tsx`.
 
+**MCP server names.** Changing `PRODUCT_NAME` leaves `MCP_SERVER_INFO.name` in
+`apps/api/routes/token-api.ts` at `seed`. Change it to your product's name, for example
+`orchard`. The [operator server](operator-mcp.md) adds `-operator` automatically.
+Use an MCP client to connect locally to [`/api/v1/mcp`](mcp.md) with a personal token and
+to `/api/admin/mcp` with an operator token. Check `result.serverInfo.name` in the `initialize`
+responses. Expect `orchard` for the personal server and `orchard-operator` for the operator.
+
 The pictures carry no mark. Replace each with the product's own, at the same size and name:
 
 | Picture                       | Files                                                          |
@@ -272,6 +299,7 @@ read no `oklch()`, and the newsletter's buttons take it. The newsletter's header
 | Set    | The address the Android app opens        | `server.url` in `apps/android/capacitor.config.json`: `https://` and `DOMAIN` |
 | Set    | The address the iOS app opens            | `server.url` in `apps/ios/capacitor.config.json` and `WKAppBoundDomains` in `apps/ios/ios/App/App/Info.plist` ([how](ios.md#make-it-the-products-app)) |
 | Set    | A website with no customers              | `SPA=false` ([Without the SPA](apps.md#without-the-spa)) |
+| Replace | What the demo's banner asks a guest to try | `apps/spa/src/guest-task.ts`, its test and `GuestScreens.demoTask` in `i18n/app/` |
 | Set    | A product without the notes example      | `NOTES=false` and `SPA_NOTES=false` (below)             |
 | Set    | Where release images go                  | `IMAGE_PREFIX` in `.woodpecker/release.yml`             |
 | Set    | The optional billing guide link          | `ADMIN_BILLING_SETUP_URL` in `apps/admin/src/modules/billing/module.tsx` |
@@ -314,11 +342,11 @@ does: the profile, the palette and `/tokens/new` still offer them. The notes imp
 the notes menu and the palette offer no "Import notes…", and `/imports/new?kind=notes` shows the
 not-found page. The demo still names notes.
 
-Create the first operator on the server; it needs no mail
-([The first operator](operator-access.md#the-first-operator)):
+Create [the first operator](operator-access.md#the-first-operator) from the server checkout
+in `PATH_ON_SERVER`. Replace `seller@example.com` with your address. No mail is needed.
 
 ```sh
-deno task operator:create <address>
+deno task compose exec worker deno task operator:create seller@example.com
 ```
 
 ## The repository's own files
@@ -338,6 +366,7 @@ deno task operator:create <address>
   [Seed's agent skills](products.md#seeds-agent-skills) says. Keep the other skills.
 - **Set** the product's own repository in the GitHub links of `CONTRIBUTING.md`, and create the
   `good first agent task` label there: a copy of the repository does not bring labels.
+- **Set** the product's own website address and contact in `SECURITY.md`.
 
 ## Next
 

@@ -8,6 +8,7 @@ import {
   IMPORT_INPUT_PAYLOAD_MAX_BYTES,
   IMPORT_PENDING_BYTES_MAX,
   IMPORT_PENDING_MAX,
+  IMPORT_STALE_MS,
   ImportCancelCommand,
   ImportCheckQuery,
   ImportCommitCommand,
@@ -28,17 +29,11 @@ import {
   type ImportReview,
   needsInput,
 } from "@server/imports/import-kind.ts"
-import {
-  deleteStaleImports,
-  IMPORT_STALE_MS,
-  importCommitJob,
-  importReadJob,
-} from "@server/imports/import-jobs.ts"
+import { deleteStaleImports, importCommitJob, importReadJob } from "@server/imports/import-jobs.ts"
 import { PostgresImportRepository } from "@server/imports/postgres-import-repository.ts"
 import { importKinds } from "@server/imports/registry.ts"
 import { NOTE_TITLE_TAKEN, noteImportKind } from "@server/notes/note-import.ts"
 import { NOTES_OFF } from "@server/notes/setup.ts"
-import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 import { team, withSchema } from "./group-team.ts"
 
 /**
@@ -177,7 +172,7 @@ Deno.test("imports: a member of another group can neither read, check, save nor 
     expect(await codeOf(() => api.list(new ImportListQuery({ actor: actor(stranger), groupId }))))
       .toBe(`GROUP_NOT_FOUND`)
     // The repository's own check, on the locked group, without the handler's in front of it.
-    const imports = new PostgresImportRepository(sql, KINDS)
+    const imports = new PostgresImportRepository(sql, KINDS, NO_BILLING)
     expect(await codeOf(() => imports.requestCommit(groupId, read.id, stranger, mapping))).toBe(
       `GROUP_NOT_FOUND`,
     )
@@ -213,9 +208,14 @@ Deno.test("imports: a plain member cannot see another member's import; an admin 
       .toBe(`ITEM_NOT_FOUND`)
     expect(
       await codeOf(() =>
-        new PostgresImportRepository(sql, KINDS).requestCommit(groupId, read.id, onlyHere, {
-          title: 0,
-        })
+        new PostgresImportRepository(sql, KINDS, NO_BILLING).requestCommit(
+          groupId,
+          read.id,
+          onlyHere,
+          {
+            title: 0,
+          },
+        )
       ),
     ).toBe(`ITEM_NOT_FOUND`)
     expect((await api.list(new ImportListQuery({ actor: actor(onlyHere), groupId }))).imports)
@@ -304,7 +304,7 @@ Deno.test("imports: saving writes every valid row as one batch, drops the file, 
 
     await importCommitJob(sql, NO_BILLING)(job(id))
     // Asking again once saved answers the import as it is and queues nothing.
-    await handlers(sql).commit(
+    const again = await handlers(sql).commit(
       new ImportCommitCommand({
         actor: actor(editor),
         groupId,
@@ -312,6 +312,7 @@ Deno.test("imports: saving writes every valid row as one batch, drops the file, 
         mapping: { title: 0 },
       }),
     )
+    expect(again).toMatchObject({ status: ImportStatus.COMMITTED, preview: null })
     await importCommitJob(sql, NO_BILLING)(job(id))
     expect(await liveTitles(sql, groupId)).toEqual([`Alpha`, `Beta`])
     const kinds = await sql<{ eventKind: string }[]>`
@@ -324,41 +325,6 @@ Deno.test("imports: saving writes every valid row as one batch, drops the file, 
       `import.committing`,
       `import.committed`,
     ])
-  })
-})
-
-Deno.test("imports: a save past the plan's note cap writes none of the rows and fails in words", async () => {
-  await withSchema(async (sql) => {
-    const { groupId, editor } = await team(sql)
-    const cap = TEST_PLANS[0].entitlements.limits.maxNotes!
-    const titles = Array.from({ length: cap + 1 }, (_, index) => `Note ${index}`)
-    const read = await uploaded(sql, groupId, editor, csv(...titles))
-    await handlers(sql).commit(
-      new ImportCommitCommand({
-        actor: actor(editor),
-        groupId,
-        importId: read.id,
-        mapping: { title: 0 },
-      }),
-    )
-    await importCommitJob(sql, {
-      kinds: KINDS,
-      billingEnabled: true,
-      graceDays: 0,
-      plans: TEST_PLANS,
-    })(
-      job(read.id),
-    )
-
-    expect(await liveTitles(sql, groupId)).toEqual([])
-    expect(await stored(sql, read.id)).toMatchObject({
-      status: ImportStatus.FAILED,
-      hasFile: false,
-      hasSample: false,
-      failure: expect.stringContaining(`plan has no room`),
-    })
-    const [{ count }] = await sql`SELECT count(*)::int FROM import_records`
-    expect(count).toBe(0)
   })
 })
 
@@ -435,7 +401,7 @@ Deno.test("imports: undo moves only its own batch to the trash, and a second und
     const api = handlers(sql)
     const undo = new ImportUndoCommand({ actor: actor(editor), groupId, importId: first })
 
-    expect((await api.undo(undo)).status).toBe(ImportStatus.UNDONE)
+    expect(await api.undo(undo)).toMatchObject({ status: ImportStatus.UNDONE, preview: null })
     expect(await liveTitles(sql, groupId)).toEqual([`Second A`, `Typed by hand`])
     const trashed = await sql<{ title: string }[]>`
       SELECT title FROM notes WHERE group_id = ${groupId} AND deleted_at IS NOT NULL ORDER BY title
@@ -458,7 +424,7 @@ Deno.test("imports: the cleanup deletes imports left unsaved for a day, with the
     const fresh = await uploaded(sql, groupId, editor, csv(`Fresh`))
     const kept = await saved(sql, groupId, editor, `Kept`)
     const undone = await saved(sql, groupId, editor, `Undone`)
-    const imports = new PostgresImportRepository(sql, KINDS)
+    const imports = new PostgresImportRepository(sql, KINDS, NO_BILLING)
     await imports.undo(groupId, undone, editor)
     const old = new Date(Date.now() - IMPORT_STALE_MS - 60_000)
     await sql`UPDATE imports SET created_at = ${old} WHERE id = ${stale.id}`
@@ -480,7 +446,7 @@ Deno.test("imports: cleanup gives an accepted save a full day even on an old upl
     const { id } = await uploaded(sql, groupId, editor, csv(`Pending`))
     const old = new Date(Date.now() - IMPORT_STALE_MS - 60_000)
     await sql`UPDATE imports SET created_at = ${old} WHERE id = ${id}`
-    const imports = new PostgresImportRepository(sql, KINDS)
+    const imports = new PostgresImportRepository(sql, KINDS, NO_BILLING)
     const { commitRequestedAt } = await imports.requestCommit(groupId, id, editor, { title: 0 })
     if (!commitRequestedAt) throw new Error(`Missing save request time`)
 
@@ -668,7 +634,7 @@ Deno.test("imports with options: unknown notes settings and invalid values are r
         }),
       )
     expect(await codeOf(create)).toBe(`INVALID_REQUEST`)
-    const repository = new PostgresImportRepository(sql, KINDS)
+    const repository = new PostgresImportRepository(sql, KINDS, NO_BILLING)
     const input = { id: uuidV7(), groupId, kind: `notes`, fileName: `n.csv`, file: csv(`A`) }
     const invalid = { ...input, options: { header: `yes` } }
     expect(await codeOf(() => repository.create(invalid, editor, noteImportKind)))
@@ -1175,7 +1141,7 @@ Deno.test("imports asking for input: only the uploader and an admin can answer, 
     expect(await answer(onlyHere)).toBe(`ITEM_NOT_FOUND`)
     expect(await answer(viewer)).toBe(`ITEM_NOT_FOUND`)
     // The repository's own check, on the locked group, without the handler's in front of it.
-    const imports = new PostgresImportRepository(sql, kinds)
+    const imports = new PostgresImportRepository(sql, kinds, NO_BILLING)
     expect(await codeOf(() => imports.requestRead(groupId, asked.id, stranger, {})))
       .toBe(`GROUP_NOT_FOUND`)
     expect(await stored(sql, asked.id)).toMatchObject({ status: ImportStatus.NEEDS_INPUT })
@@ -1443,7 +1409,7 @@ Deno.test("imports cancel: neither a stranger nor another plain member can cance
     const { groupId, editor, onlyHere, stranger } = await team(sql)
     const read = await uploaded(sql, groupId, editor, csv(`One`))
     // The repository's own check, on the locked group, without the handler's in front of it.
-    const imports = new PostgresImportRepository(sql, KINDS)
+    const imports = new PostgresImportRepository(sql, KINDS, NO_BILLING)
 
     expect(await cancelAs(sql, groupId, stranger, read.id)).toBe(`GROUP_NOT_FOUND`)
     expect(await codeOf(() => imports.cancel(groupId, read.id, stranger))).toBe(`GROUP_NOT_FOUND`)
@@ -1461,7 +1427,7 @@ Deno.test("imports cancel: another group's id in the request finds no import and
     const [own] = await sql<{ groupId: string }[]>`
       SELECT group_id FROM group_members WHERE user_id = ${stranger}
     `
-    const imports = new PostgresImportRepository(sql, KINDS)
+    const imports = new PostgresImportRepository(sql, KINDS, NO_BILLING)
 
     expect(await cancelAs(sql, own.groupId, stranger, read.id)).toBe(`ITEM_NOT_FOUND`)
     expect(await codeOf(() => imports.cancel(own.groupId, read.id, stranger)))

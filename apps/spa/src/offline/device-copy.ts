@@ -2,6 +2,7 @@ import { type } from "arktype"
 import {
   type ChangesCopy,
   type ChangesKinds,
+  type ChangesPullOptions,
   createChangesCopy,
   createChangesPull,
 } from "@spy4x/realtime/changes"
@@ -11,6 +12,7 @@ import type { NoteItem } from "../state/notes.ts"
 import type { TagItem } from "../state/tags.ts"
 import { databasePrefix, type NotesCache } from "./notes-cache.ts"
 import type { TagsCache } from "./tags-cache.ts"
+import { isBusy } from "../state/while-busy.ts"
 
 /**
  * The device's copy of each group's notes and tags, kept by the changes pull of
@@ -56,6 +58,9 @@ export function openChangesCopy(userId: number, indexedDB?: IDBFactory): Changes
 
 /** One user's copy as the layer uses it: the pull, and a notes and a tags view over it. */
 export interface DeviceCopy {
+  /** Includes copies kept by earlier visits, even before the first pull. */
+  groupIds(): Promise<string[]>
+  cursor: ChangesCopy<ChangesRows>["cursor"]
   /** Brings the group's copy up to the server's current sequence. A refusal rejects. */
   pull(groupId: string): Promise<void>
   /** Deletes the group's copy, for a group the person may no longer read. */
@@ -73,7 +78,7 @@ export interface DeviceCopyOptions {
    * Asks the server for `group.changes` after `after`; a refusal rejects. `full` is true on every
    * page of a full read, the one a window of notes applies to.
    */
-  fetch: (groupId: string, after: number, options: { full: boolean }) => Promise<unknown>
+  fetch: ChangesPullOptions<ChangesRows>["fetch"]
   /** One pull at a time across the tabs that share the copy. */
   lock?: OutboxLock
 }
@@ -99,7 +104,7 @@ const NO_ROWS = { notes: [], tags: [] }
  */
 export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy {
   const pullGroup = createChangesPull({ kinds: CHANGES_KINDS, copy, fetch, lock })
-  /** The groups read since the copy opened: where a removed row may be held. */
+  /** The groups read since the copy opened: where a moved row may still be held. */
   const known = new Set<string>()
 
   async function put<K extends keyof ChangesRows & string>(kind: K, row: ChangesRows[K]) {
@@ -122,11 +127,9 @@ export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy
     await copy.apply(groupId, { upserts: NO_ROWS, tombstones: [{ kind, id }], through })
   }
 
-  async function removeEverywhere(kind: keyof ChangesRows & string, id: string) {
-    for (const groupId of known) await remove(kind, id, groupId)
-  }
-
   return {
+    groupIds: () => copy.groupIds!(),
+    cursor: (groupId) => copy.cursor(groupId),
     async pull(groupId) {
       known.add(groupId)
       await pullGroup(groupId)
@@ -147,11 +150,19 @@ export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy
           .map((note) => ({ ...note, tagIds: note.tagIds.filter((id) => held.has(id)) }))
           .sort(byNewest)
       },
+      async readOne(groupId, id) {
+        known.add(groupId)
+        const note = await copy.get!("notes", groupId, id)
+        if (!note) return
+        const held = new Set((await copy.read("tags", groupId)).map((tag) => tag.id))
+        return { ...note, tagIds: note.tagIds.filter((tagId) => held.has(tagId)) }
+      },
       put: (note) => put("notes", note),
-      remove: (noteId) => removeEverywhere("notes", noteId),
+      remove: (noteId, groupId) => remove("notes", noteId, groupId),
       clear: () => copy.clear(),
     },
     tags: {
+      // No `readOne`: a tag's `noteCount` needs every note.
       async read(groupId) {
         known.add(groupId)
         const [tags, notes] = await Promise.all([
@@ -166,7 +177,7 @@ export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy
         return tags.map((tag) => ({ ...tag, noteCount: counts.get(tag.id) ?? 0 }))
       },
       put: (tag) => put("tags", tag),
-      remove: (tagId) => removeEverywhere("tags", tagId),
+      remove: (tagId, groupId) => remove("tags", tagId, groupId),
       clear: () => copy.clear(),
     },
   }
@@ -175,22 +186,26 @@ export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy
 /**
  * Pulls the group's changes into the device's copy. A refusal (the person left the group, or it is
  * gone) deletes the group's copy, so its notes and tags never come back offline, and rejects. An
- * unreachable server, or a proxy answering for it such as a 502 during a deploy, leaves the copy as
- * it is for the caller to read. A sync must still reject so the same hint can retry.
+ * unreachable server, one that is still busy after the retries (429), or a proxy answering for it
+ * such as a 502 during a deploy, leaves the copy as it is for the caller to read. A sync must still
+ * reject so the same hint can retry. Returns true when the pull succeeded.
  */
 export async function pullOrKeep(
   layer: { copy: Pick<DeviceCopy, "pull" | "drop"> },
   groupId: string,
   allowCached: boolean,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await layer.copy.pull(groupId)
+    return true
   } catch (error) {
     if (isRefusal(error)) {
       await layer.copy.drop(groupId).catch((failure) =>
         console.warn(`The saved copy of group ${groupId} could not be deleted.`, failure)
       )
     }
-    if (!allowCached || (!isUnreachable(error) && !isProxyAnswer(error))) throw error
+    const keeps = isUnreachable(error) || isProxyAnswer(error) || isBusy(error)
+    if (!allowCached || !keeps) throw error
+    return false
   }
 }

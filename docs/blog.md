@@ -10,6 +10,11 @@ A product can also keep its posts as Markdown files in `libs/server/blog/seed-po
 published as yours, then set `BLOG_POST_FILES=true` in your own production env file. It is off by
 default, so people who self-host your product do not get your marketing posts.
 
+Moving a file's `date` earlier publishes and mails the post at the new time.
+
+A post deleted in the admin app comes back at the next start until its file is removed too; a
+mailed one is not mailed again.
+
 ## Where it lives
 
 | Where                                      | What                                                                                  |
@@ -28,8 +33,8 @@ default, so people who self-host your product do not get your marketing posts.
 | `libs/server/blog/blog-indexnow-job.ts`    | The `blog.indexnow` job, which tells search engines about a post ([below](#indexnow)). |
 | `libs/server/blog/render.ts`               | Markdown to safe HTML and the reading time. The only place a body is rendered.        |
 | `libs/domain/blog/figures.ts`              | The check of a figure tag against the figures that exist, and the figures' ids.       |
-| `apps/mpa/islands/post/`                   | The interactive figures a post can hold, one file per tag ([below](#interactive-figures)). |
-| `apps/mpa/post-figures.tsx`                | The folder's registry, and a body's figures resolved for the page, the feed and the admin. |
+| `libs/ui/blog/islands/`                    | The interactive figures a post can hold, one file per tag ([below](#interactive-figures)). |
+| `libs/ui/blog/post-figures.tsx`            | The folder's registry, and a body's figures resolved for the page, the feed and the admin. |
 | `apps/mpa/body-pictures.ts`                | Adds `width` and `height` to a body's `/shots/` pictures, read from the files, so the text under one does not jump. |
 | `libs/server/blog/seed-posts.ts`, `seed-posts/` | Seed's own posts as Markdown files, loaded in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)), or a product's ([above](#posts-kept-as-files)). |
 | `apps/api/routes/admin/blog.ts`            | `/api/admin/blog/*`, behind the operator gate.                                        |
@@ -49,7 +54,8 @@ default, so people who self-host your product do not get your marketing posts.
   the old job in place: when it runs it finds the post not due, or a draft, and does nothing.
 - In the admin's Jobs module, **Run now** on a scheduled post's job publishes nothing early: the
   run finds the post not due and queues the job for the post's time again, unless another run
-  waits. **Cancel** is refused for `blog.publish`; Unschedule on the Blog page stops a post.
+  waits that would run by that time. **Cancel** is refused for `blog.publish`; Unschedule on the
+  Blog page stops a post.
 - `published_at` is set the first time a post goes live and never moves, so unpublishing and
   publishing again keeps the date readers saw. From then on the slug is locked; **Change URL**
   changes it, and the old address redirects to the new one ([below](#old-addresses)).
@@ -72,6 +78,12 @@ of translations. Deleting the original keeps its translations linked: the one in
 language, else the oldest, becomes the original, and the others translate it (#530). Changing a
 published post's language moves its address; the editor says where, and the old address
 redirects there.
+
+Two checksummed migrations describe old behaviour. Since `2026_12_13_0002_blog_slug_redirects.sql`,
+Change URL redirects old links despite the comment in `2026_11_30_0001_blog_posts.sql`. The
+independent posts described in `2026_12_10_0001_blog_language.sql` now stay linked as above. A save
+locks the original before its translation. Deleting the original records each changed post's old
+and new `translationOf` in the audit log, including the new original's null link (#2261).
 
 A post lives at its own language's address: `/blog/<slug>` in the main language,
 `/<language>/blog/<slug>` in any other (`blogPostPath`). Its address in another language answers 301
@@ -150,11 +162,19 @@ queued with `subscribers:send` in the worker container
 ([Mailing list issues](development.md#mailing-list-issues)) has no language and goes to the whole
 list.
 
-A post is emailed **once ever**. The job sets `newsletter_sent_at` and `newsletter_recipients` (the
-confirmed subscribers of its language at that moment) in the same transaction that queues the issue,
-and never queues one for a post where it is set: not on a retried job, not after unpublishing and
-publishing again, not when two runs race (the post is locked). The send itself is the newsletter's
-`subscribers.send-issue` job, whose send log mails each address at most once.
+A post enters the newsletter queue **at most once**. The editor shows when the job queued the
+issue and how many confirmed subscribers matched the list and language then. The count does
+not confirm delivery. The job records `newsletter_sent_at` and `newsletter_recipients` in the
+same transaction that queues the issue. It locks the post and checks the timestamp so retries,
+concurrent runs and republishing never queue a second issue. The newsletter's
+`subscribers.send-issue` job uses its send log to mail each address at most once. Deleting a post
+whose newsletter was settled records its slugs in `blog_mailed_slugs`, and a post file loaded at
+one of them is not mailed. A new post written in the admin app can still be mailed.
+
+Below the queue count, the editor shows the worker's latest sent, skipped and failed totals.
+Failures on the last attempt can overlap the failed total. Never add the two. A missing count
+is unknown, even after processing finishes. Only `completedAt` confirms the worker finished.
+Saving keeps the report for that mailing. Reopen the post to see the latest results after a retry.
 
 Emailing needs mail subscriptions on and `MPA_DOMAIN` set; otherwise the admin API refuses a list
 with `NEWSLETTER_OFF`, and `GET /api/admin/blog/newsletter` says `enabled: false`.
@@ -162,9 +182,12 @@ with `NEWSLETTER_OFF`, and `GET /api/admin/blog/newsletter` says `enabled: false
 **A post that goes live while the newsletter is off is never emailed** (#414). That happens to a
 post scheduled with a list before the newsletter was turned off, or to a list the app no longer
 has. The job publishes it and settles it as never emailed: it clears `newsletter_list` and sets
-`newsletter_sent_at`, as for a post file that does not ask for the newsletter. Turning the
+`newsletter_sent_at`. It also sets `newsletter_skipped` to true. A file that opts out also has a
+timestamp but leaves the flag false. Older posts keep the default false because the timestamp
+alone cannot tell those cases apart. Turning the
 newsletter on later emails only the posts that go live after that, never one that went live while
-it was off. The editor shows no "Emailed" line for such a post.
+it was off. The editor shows “Newsletter skipped” in Publishing only when the flag is true,
+even after the post returns to draft.
 
 The publish call's `newsletterList` names the list to email, or `null` for none. Left out, the post
 keeps the list it has, so an API client that publishes a scheduled post now without naming the
@@ -234,9 +257,10 @@ The video list shows each send's address or failure.
 
 - **A copy that lands** marks the row posted with its address, the date and "automatic", so
   [Sharing results](#sharing-results) reads its numbers. The checklist shows "Posting…" while the
-  job waits or runs, and reads itself again every 5 seconds until it is done. Every automatic row
-  also shows "Posting…" while the post's `blog.publish` job still waits for the website to show the
-  post. Its "Mark posted" waits meanwhile.
+  job waits or runs, and reads itself again every 5 seconds until it is done. While `blog.publish`
+  waits for the website to show the post, only the rows it would queue show "Posting…" for that
+  job. These are automatic rows still to do, excluding Dev.to on translations. "Mark posted" waits
+  meanwhile.
 - **A row with nothing queued**, such as a channel added or switched to automatic after the post
   went live, or a row put back to "to do", says so and offers "Post now", which works like "Try
   again" below. A LinkedIn row whose sign-in has expired shows only that.
@@ -404,7 +428,8 @@ file up to 20 MB, and a required description that becomes the image's alt text. 
 another type or a larger file in words before anything is sent. Submit uploads the image and puts
 `![description](/blog/images/<id>/widest.webp)` in a paragraph of its own: over the selection, at
 the cursor, or at the end when the body never had focus. The dialog then closes and the cursor
-stands just after the image. The public demo's admin does not see the control.
+stands just after the image. The control is hidden from the public demo's admin and when
+[Files is off](files.md).
 
 - **Upload.** The app makes the image's id (a UUID v7) and sends the raw bytes to
   `POST /api/admin/blog/images?id=<id>` with the type as `content-type`. The API checks that the
@@ -470,7 +495,7 @@ website does not show them yet.
 ### The upload token
 
 An operator creates one in the admin panel, on the Blog upload tokens page
-(`/api-tokens/upload`): open API tokens in the rail, then "Blog upload tokens" in its "More
+(`/api-tokens/upload`): open "API tokens and apps", then "Blog upload tokens" in its "More
 actions" menu, then New token. It asks for a name, a lifetime and the operator's password, and
 shows the token once, with a copy button. The same page lists the live tokens with who made each,
 when, when it was last used and when it expires, and revokes one after a confirm. The public
@@ -677,7 +702,8 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
   replacement makes it a draft again; once a channel sent the cut, or it is published, the
   buttons go and the files are locked. A long cut with thumbnail candidates shows them under the
   thumbnail, the chosen one marked: pressing another makes it the thumbnail, and locked files show
-  them without buttons.
+  them without buttons. With [Files off](files.md), only the Added or Missing badges and any
+  lock notice remain in this section.
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
@@ -692,7 +718,7 @@ The website (`apps/mpa`) renders every blog page on its server, with no JavaScri
 | -------------- | ------------------------------------------------------------------------------------------------------ |
 | `/blog`        | Every live post in the page's language, newest first; topics as `?topic=` links, whose canonical address stays `/blog`. `/<language>/blog` is the same for that language. |
 | `/blog/<slug>` | One post: trail, dates, reading time, the related feature's link, "In short", cover, the body, one call to action and "Read next". |
-| `/rss.xml`     | RSS 2.0 of the newest posts with their full HTML.                                                      |
+| `/rss.xml`     | RSS 2.0 of the newest English posts with their full HTML; `/<language>/rss.xml` is the same for that language.                                                      |
 
 `apps/mpa/blog.ts` reads the public API and checks each answer's shape. A post that is not live
 answers 404 "This post is not here". With no live post, `/blog` says so and keeps out of search
@@ -744,7 +770,7 @@ Both are kept in the post's earlier versions.
 A tag that will not show is listed in a Problems panel under the Write and Preview tabs, rechecked
 about a second after typing stops. Each row's "Line N" button selects that line in the body, and
 F8 and Shift+F8 in the body jump to the next and the previous problem. The Preview tab draws each
-figure live, from the website's own islands, and a warning where a tag will not show. Publishing
+figure live, from the shared islands, and a warning where a tag will not show. Publishing
 and scheduling warn about the problems and offer "Go to problems", but never refuse: a broken tag
 hides one figure and leaves the rest of the post as written.
 
@@ -775,7 +801,7 @@ What does a team pay? Move the slider.
 ```
 
 The parser (`renderMarkdownSegments`) splits the body around each tag, and the API returns the
-pieces as `segments`. The website looks each tag up in `apps/mpa/islands/post/` by its exact
+pieces as `segments`. The website looks each tag up in `libs/ui/blog/islands/` by its exact
 name, checks its props against the file's schema and draws it inside `Explorable`, as
 `figure[data-live]` with an id from its name (`cost-calculator`, `cost-calculator-2` on repeat).
 With JavaScript off the figure shows its starting numbers and a note. A tag that fails (an unknown
@@ -785,17 +811,20 @@ figure's `fallback` text, or a link to it on the post's page.
 
 ### Adding a figure
 
-Add one file to `apps/mpa/islands/post/`, named after its tag: `MyChart.tsx` is `<MyChart />`.
+Add one file to `libs/ui/blog/islands/`, named after its tag: `MyChart.tsx` is `<MyChart />`.
 Nothing else lists the figures. The file exports:
 
 - `default`: the island. It takes its props and `figure` (`FigureFrame`), and draws `PostFigure`
-  (`apps/mpa/components/post-figure.tsx`) around its content, so its root is `figure[data-live]`.
+  (`libs/ui/blog/post-figure.tsx`) around its content, so its root is `figure[data-live]`.
 - `props`: the arktype definition of its props, with `"+": "reject"`: a plain object such as
   `{ "members?": "1 <= number.integer <= 50", "+": "reject" }`, never a `type()` call. The
   server compiles it, and a tag's props reach the island only after it accepted them. The
   browser loads an island's whole file, every export, so importing arktype there would add about
   190 KB and break the website's Content Security Policy.
 - `fallback` (optional): `(props, t) => string`, the sentence the RSS feed shows instead.
+
+A figure's prices go through `sitePrice` (`libs/ui/blog/site-price.ts`), never `formatMoney` or
+`MoneyDisplay`, which an Arabic page draws as `$US`.
 
 Its words go in `i18n/site/` under `PostFigure.<Tag>.*`, in every language. `CostCalculator.tsx`
 is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file in the folder.
@@ -833,8 +862,8 @@ After Send it says that the comment waits for approval, never that it is publish
 
 ## Demo and development
 
-The public demo's nightly wipe keeps `blog_posts`, `blog_slug_redirects` and the sharing tables
-([demo.md](demo.md)); the demo seeds no posts and no channels.
+The public demo's nightly wipe keeps `blog_posts`, `blog_slug_redirects`, `blog_mailed_slugs` and
+the sharing tables ([demo.md](demo.md)); the demo seeds no posts and no channels.
 In development, `deno task db:seed` loads Seed's own posts, adds a draft and a scheduled post by
 `admin@example.com` (`libs/server/blog/sample-posts.ts`), and adds four sample channels
 (`libs/server/blog/sample-sharing.ts`).

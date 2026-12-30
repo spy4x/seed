@@ -328,8 +328,8 @@ else
 fi
 
 # After the containers start: an engine that listens on the ports it publishes holds them by now.
-PORTS=$(spare_ports 7)
-read -r API_PORT SPA_PORT FRONT_PORT ADMIN_PORT ADMIN_FRONT_PORT FILES_PORT SITE_PORT <<<"$PORTS"
+PORTS=$(spare_ports 8)
+read -r API_PORT API_WS_PORT SPA_PORT FRONT_PORT ADMIN_PORT ADMIN_FRONT_PORT FILES_PORT SITE_PORT <<<"$PORTS"
 # The installed nginx listens where apps/spa/nginx.conf says.
 [ "$BUILT_SERVER" = nginx ] && SPA_PORT=8080
 
@@ -385,7 +385,8 @@ start files env FILES_PORT="$FILES_PORT" deno run --allow-net=127.0.0.1 \
 wait_for files "${PIDS[-1]}" 30 answers "http://127.0.0.1:$FILES_PORT/$S3_BUCKET"
 
 log "starting the API on 127.0.0.1:$API_PORT"
-start api env API_HOST=127.0.0.1 API_PORT="$API_PORT" deno run --allow-all apps/api/+main.ts
+start api env API_HOST=127.0.0.1 API_PORT="$API_PORT" API_WS_PORT="$API_WS_PORT" \
+  deno run --allow-all apps/api/+main.ts
 wait_for api "${PIDS[-1]}" 60 answers "http://127.0.0.1:$API_PORT/api/health"
 
 # The worker sends the mails the specs read back and announces changes to other tabs.
@@ -497,10 +498,10 @@ start_spa() { # <dev|built>
 start_spa "${PASS_SERVER[0]}"
 
 log "starting the proxy on 127.0.0.1:$FRONT_PORT"
-start proxy env FRONT_PORT="$FRONT_PORT" API_PORT="$API_PORT" SPA_PORT="$SPA_PORT" \
-  FILES_PORT="$FILES_PORT" CONFIG_FILE="$SPA_CONFIG" \
+start proxy env FRONT_PORT="$FRONT_PORT" API_PORT="$API_PORT" API_WS_PORT="$API_WS_PORT" \
+  SPA_PORT="$SPA_PORT" FILES_PORT="$FILES_PORT" CONFIG_FILE="$SPA_CONFIG" \
   deno run --allow-net=127.0.0.1 --allow-read="$SCRATCH" \
-  --allow-env=FRONT_PORT,API_PORT,SPA_PORT,FILES_PORT,S3_BUCKET,CONFIG_FILE \
+  --allow-env=FRONT_PORT,API_PORT,API_WS_PORT,SPA_PORT,FILES_PORT,S3_BUCKET,CONFIG_FILE \
   infra/scripts/e2e-local-proxy.ts
 wait_for proxy "${PIDS[-1]}" 30 answers "http://127.0.0.1:$FRONT_PORT/api/health"
 
@@ -509,9 +510,10 @@ log "starting the admin app's dev server on 127.0.0.1:$ADMIN_PORT"
 start admin env VITE_ENV=dev deno task admin:dev --port "$ADMIN_PORT" --strictPort --host 127.0.0.1
 wait_for admin "${PIDS[-1]}" 120 answers "http://127.0.0.1:$ADMIN_PORT/"
 log "starting the admin proxy on 127.0.0.1:$ADMIN_FRONT_PORT"
-start admin-proxy env FRONT_PORT="$ADMIN_FRONT_PORT" API_PORT="$API_PORT" SPA_PORT="$ADMIN_PORT" \
+start admin-proxy env FRONT_PORT="$ADMIN_FRONT_PORT" API_PORT="$API_PORT" \
+  API_WS_PORT="$API_WS_PORT" SPA_PORT="$ADMIN_PORT" \
   deno run --allow-net=127.0.0.1 \
-  --allow-env=FRONT_PORT,API_PORT,SPA_PORT,FILES_PORT,S3_BUCKET,CONFIG_FILE \
+  --allow-env=FRONT_PORT,API_PORT,API_WS_PORT,SPA_PORT,FILES_PORT,S3_BUCKET,CONFIG_FILE \
   infra/scripts/e2e-local-proxy.ts
 wait_for admin-proxy "${PIDS[-1]}" 30 answers "http://127.0.0.1:$ADMIN_FRONT_PORT/"
 
@@ -540,6 +542,9 @@ LAUNCH=""
 cat >"$COPY_DIR/playwright.config.ts" <<CONFIG
 import { defineConfig, devices } from "@playwright/test"
 import { playwrightBaseConfig } from "@jsr/spy4x__preact-system/playwright"
+import { configureTraceStreams } from "./fixtures/trace-streams.ts"
+
+configureTraceStreams()
 
 export default defineConfig({
   ...playwrightBaseConfig({

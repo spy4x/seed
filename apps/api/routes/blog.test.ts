@@ -1,8 +1,11 @@
+/// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { PublicBlogComment, PublicBlogPost } from "@domain/blog"
+import { DEFAULT_LANGUAGE } from "@domain/identity"
 import { BLOG_POST_NOT_FOUND, createPublicBlogRoute, type PublicBlogReads } from "./blog.ts"
 import { apiError } from "../_testing/api-error.ts"
+import { createStagedApi } from "../staged.ts"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
 import {
   createPublicReadRateLimit,
@@ -87,7 +90,7 @@ function buildApp(limit?: Parameters<typeof createPublicBlogRoute>[1]) {
     ) => (calls.push([`moved`, slug]),
       Promise.resolve(slug === `old-hello` ? { language: `de`, slug: `hallo-welt` } : null)),
     topics: () => (calls.push([`topics`]), Promise.resolve([])),
-    feed: () => (calls.push([`feed`]), Promise.resolve([])),
+    feed: (language) => (calls.push([`feed`, language]), Promise.resolve([])),
     image: (id, file) => {
       calls.push([`image`, id, file])
       const final = file !== `widest.webp` || id === FINISHED
@@ -99,8 +102,42 @@ function buildApp(limit?: Parameters<typeof createPublicBlogRoute>[1]) {
       slug,
     ) => (calls.push([`comments`, slug]), Promise.resolve(slug === post.slug ? [comment] : null)),
   }
-  return { app: createPublicBlogRoute(reads, limit), calls }
+  return { app: createPublicBlogRoute(reads, limit), calls, reads }
 }
+
+it(`reads the feed of the language asked for, and the default language's without one`, async () => {
+  const { app, calls } = buildApp()
+  for (const query of [`?language=de`, ``]) await app.request(`/feed${query}`)
+  expect(calls).toEqual([[`feed`, `de`], [`feed`, DEFAULT_LANGUAGE]])
+})
+
+it(`answers an empty feed, without a read, to a language the website does not serve`, async () => {
+  const { app, calls } = buildApp()
+  for (const query of [`?language=xx`, `?language=`]) {
+    const response = await app.request(`/feed${query}`)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ posts: [] })
+  }
+  expect(calls).toEqual([])
+})
+
+it(`staged blog serves a published post and hides missing posts and drafts`, async () => {
+  const { reads, calls } = buildApp()
+  const app = createStagedApi(reads, () => Promise.resolve(true))
+  const response = await app.request(`/api/blog/posts/hello-world`)
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ post, readNext: [] })
+  for (const slug of [`missing`, `draft`]) {
+    expect((await app.request(`/api/blog/posts/${slug}`)).status).toBe(404)
+  }
+  expect(calls).toEqual([
+    [`get`, `hello-world`],
+    [`get`, `missing`],
+    [`moved`, `missing`],
+    [`get`, `draft`],
+    [`moved`, `draft`],
+  ])
+})
 
 describe(`public blog routes`, () => {
   it(`answers the approved comments of a live post`, async () => {

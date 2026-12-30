@@ -1,9 +1,10 @@
 # Publish a release
 
-How a version tag publishes your product's images to Docker Hub.
+How a version tag publishes your product's images to Docker Hub and downloads to GitHub.
 
 **You need** the release pipeline set up as [the CI guide](woodpecker-ci-setup.md#releases) says,
-and `IMAGE_PREFIX` set in [`.woodpecker/release.yml`](../.woodpecker/release.yml).
+`IMAGE_PREFIX` set in [`.woodpecker/release.yml`](../.woodpecker/release.yml), and GitHub Actions
+enabled in the repository. No GitHub secret is needed.
 
 ## Before the first release
 
@@ -22,10 +23,23 @@ Postgres and time-zone names, so it may stay public.
    git switch main && git pull --ff-only
    ```
 
-2. Tag the release:
+2. For a product copied from Seed, tag the release as usual:
 
    ```sh
    git tag v1.2.3
+   ```
+
+   For `spy4x/seed` itself, use the workstation running the
+   [hourly scheduler](woodpecker-ci-setup.md#the-hourly-check-on-seed-main).
+   Verify the exact commit and attach its Woodpecker number and ID,
+   GitHub run ID and dispatch time to the tag. Use an unused version.
+
+   ```sh
+   sha=$(git rev-parse HEAD) || exit 1
+   ~/.local/lib/seed-hourly.sh --verify "$sha" || exit 1
+   proof=$(jq -er --arg sha "$sha" '.runs[$sha] | select(.result=="pass") |
+     "seed-hourly \(.number) \(.id) \(.run) \(.since)"' ~/.local/state/seed-hourly/runs.json) || exit 1
+   git tag -a v1.2.3 "$sha" -m "$proof"
    ```
 
 3. Push the tag:
@@ -34,12 +48,44 @@ Postgres and time-zone names, so it may stay public.
    git push origin v1.2.3
    ```
 
+   Push one tag per commit at a time, and wait for its release before you push another on the same
+   commit: Woodpecker reports to the commit, so GitHub cannot tell two running tags apart.
+
 The pipeline publishes `<IMAGE_PREFIX>-base`, `-api`, `-api-node`, `-api-bun`, `-spa`, `-mpa`,
 `-mpa-node`, `-mpa-bun`, `-admin` and `-db`. The worker
 runs the API image of its runtime. It
 refuses a tag whose commit is not on `main`.
 
-A tag such as `v1.2.3-rc.1` publishes that tag only, never `latest`.
+After all images are pushed, [`.github/workflows/release.yml`](../.github/workflows/release.yml)
+creates the GitHub release with two files attached, `compose.images.yml` and
+`images.env.example`. Both use the product's Docker Hub prefix and the exact tag.
+Generate your own secrets before using the example. A tag such as `v1.2.3-rc.1` creates a
+pre-release and leaves `latest` unchanged on both GitHub and Docker Hub.
+
+The GitHub job starts with the tag and waits up to three hours for the images. A private repository
+pays Actions minutes for that wait. With GitHub Actions off, the images are still published and
+only the GitHub release with its downloads is missing.
+
+## Retry a release
+
+1. If the Woodpecker pipeline failed, restart it.
+2. Once it is running again, re-run the failed **Release** job in GitHub Actions. It waits for the
+   images, reuses the release of that tag and replaces the two files.
+
+If only the GitHub job failed, re-run it alone.
+
+## Retry a Seed release
+
+The guard checks both public APIs again before building. Both full suites must have
+passed on the tagged commit within 24 hours of dispatch. After an outage or rate limit,
+restart the same tag pipeline while the evidence is fresh, then re-run the GitHub job. This reuses
+the image tags and replaces the two downloads. Avoid retrying an older release after a newer one
+has shipped because it can move `latest`. For expired or incorrect evidence, wait for a fresh pass
+and use a new version. Never move a published tag.
+
+To roll back the guard, pause releases and revert its change on main through review.
+Resume tagging only with manual verification of both full suites until the guard is restored.
+Existing tags still run the workflow from their own commit.
 
 ## Next
 

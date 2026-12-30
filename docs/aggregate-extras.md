@@ -82,7 +82,6 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
        key: `GroupActivity.baseCurrencyChanged`,
        values: { from: details.from, to: details.to },
      }),
-     describe: (who, { from, to }) => `${who} changed the main currency from ${from} to ${to}`,
    }]
    ```
 
@@ -96,7 +95,7 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
    `decimals`. The admin app's group page receives no number of a product kind unless the entry
    lists its key in `adminNumbers`, such as `from` and `to`, so a private amount stays out of it.
 
-The panel, `describeActivity` and the admin audit log, with its event filter, then name the event.
+The panel, the admin audit log and its event filter then name the event.
 A kind Seed already has keeps Seed's sentence, and a kind nobody registered reads "changed something
 in the group".
 
@@ -161,14 +160,15 @@ A change that a person should hear about, and did not make, writes a notificatio
 
 Nothing else is needed. `createNotification` sends `user_notification` in the same transaction,
 and the API turns it into a hint on the person's sockets. The inbox and Telegram say the same
-sentence, in the person's language.
+sentence. Telegram and push use the saved language. On Automatic, they use the language of
+the first device's region format when supported, otherwise English.
 
 To also reach the person's phone or desktop, pass `{ push: true }`:
 `createNotification(tx, input, { push: true })`. When the person has a device, it writes a row of
 `push_messages` and queues the `push.notification` job (`libs/server/jobs/push-notification.ts`)
 that names it, in the same transaction, so a rollback sends nothing; the job deletes the row when
 it is done, and the nightly cleanup removes one left by a job given up. The worker then pushes the
-same sentence, in the person's saved language, to every device that has notifications on, opening
+same sentence to every device that has notifications on, opening
 the notification's link. A sentence longer than a push title's 120 characters is cut there with `…`
 and carried whole in the body. Nothing is sent when the person has no device, has been deleted or
 blocked, or the notification is gone by then. A device the push service refuses, or does not accept

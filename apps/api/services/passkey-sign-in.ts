@@ -20,6 +20,7 @@ import {
   type SessionCookie,
   type SessionDevice,
   type SessionManager,
+  SessionStatus,
   type SessionStore,
 } from "@spy4x/server/sign-in"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -131,7 +132,7 @@ export interface PasskeyOperations {
     c: Context,
     state: AppAuthState,
     response: RegistrationResponse,
-  ): Promise<{ outcome: PasskeyAddOutcome; keyId?: number; name?: string }>
+  ): Promise<{ outcome: PasskeyAddOutcome; keyId?: number; name?: string; kept?: true }>
   /**
    * Renames passkey `keyId` of the person and writes the audit row that names both names. `false`
    * when they have no such passkey.
@@ -253,6 +254,11 @@ export function createPasskeyOperations(
         const added = await db.begin(async (tx) => {
           // Two adds at once would both pick the same default name; the lock orders them.
           await tx.lockUser(user.id)
+          // As when a provider is linked: the session is read again once the lock is held.
+          const current = await tx.sessionStore.findById(session.id)
+          if (current?.status !== SessionStatus.Active) {
+            return { outcome: PasskeyAddOutcome.Expired }
+          }
           const existing = await tx.authStore.findKey(PASSKEY_METHOD, credential.id)
           if (existing) {
             return {
@@ -300,7 +306,12 @@ export function createPasskeyOperations(
             AuthAuditEventType.SIGN_IN_METHOD_LINKED,
             PASSKEY_METHOD,
           )
-          return { outcome: PasskeyAddOutcome.Added, keyId: key.id, name }
+          return {
+            outcome: PasskeyAddOutcome.Added,
+            keyId: key.id,
+            name,
+            kept: kept ? true as const : undefined,
+          }
         })
         // The guest's sessions ended with the keep: this browser goes on with the new one.
         if (kept) await own.cookie.set(c, kept.session, kept.cookieValue)

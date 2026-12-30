@@ -49,7 +49,7 @@ describe(`the Lighthouse run's blog`, () => {
     expect(post.segments).toContainEqual(
       expect.objectContaining({ kind: `component`, tag: `CostCalculator` }),
     )
-    await Deno.stat(new URL(`../islands/post/CostCalculator.tsx`, import.meta.url))
+    await Deno.stat(new URL(`../../../libs/ui/blog/islands/CostCalculator.tsx`, import.meta.url))
     expect(readNext.map((next) => [next.language, next.slug])).toEqual([[`en`, guide]])
     expect(post.translations).toEqual([{ language: `de`, slug: translation }])
     const linked = await app.request(`/api/blog/posts/${post.translations[0].slug}`)

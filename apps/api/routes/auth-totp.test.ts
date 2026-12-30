@@ -1,13 +1,88 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { Hono } from "hono"
+import { applyBaseMiddleware } from "@spy4x/server/request-log/base-middleware"
+import type { APIContext } from "../_types.ts"
+import { unhandledErrorResponse } from "../services/error-response.ts"
 import { sameOriginHeaders } from "../_testing/mutation-requests.ts"
 import { PROVIDER_PROOF_REQUIRED } from "./auth-answers.ts"
 import { apiError } from "../_testing/api-error.ts"
 import { buildApp, send, sessionRoutes } from "../_testing/auth-routes.ts"
 
+describe("POST /auth/totp/check", () => {
+  const check = { method: "POST", path: "/auth/totp/check" } as const
+
+  it("logs a database failure and returns a generic 500 (#3333)", async () => {
+    const failure = new Error("database unavailable")
+    const { app: auth, failureCalls } = buildApp(undefined, {
+      signIn: { checkTotp: () => Promise.reject(failure) },
+    })
+    const logged: unknown[] = []
+    const app = new Hono<APIContext>()
+    applyBaseMiddleware(app, { write: (...data) => logged.push(...data) })
+    app.onError((error, c) => unhandledErrorResponse(c, error))
+    app.route("/", auth)
+
+    const response = await send(app, { ...check, body: { otp: "123456" } }, sameOriginHeaders)
+
+    expect(response.status).toBe(500)
+    expect(await apiError(response)).toEqual({
+      code: "internal",
+      message: "Request failed",
+      requestId: "req-test-1",
+    })
+    expect(logged).toContain(failure)
+    expect(failureCalls).toEqual(["begin"])
+  })
+
+  it("rejects a malformed code with 400 before counting or checking it", async () => {
+    const { app, calls, failureCalls } = buildApp()
+    const response = await send(app, { ...check, body: { otp: "12345" } }, sameOriginHeaders)
+
+    expect(response.status).toBe(400)
+    expect(await apiError(response)).toMatchObject({ code: "bad_request", reason: "validation" })
+    expect(calls).toEqual([])
+    expect(failureCalls).toEqual([])
+  })
+})
+
+describe("recovery codes over HTTP", () => {
+  const finish = {
+    method: "POST",
+    path: "/auth/totp/connect/finish",
+    body: { otp: "123456" },
+  } as const
+
+  it("answers a finished set-up with the recovery codes and forbids storing the answer", async () => {
+    const response = await send(buildApp().app, finish, sameOriginHeaders)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      success: true,
+      recoveryCodes: ["ABCD-EFGH-IJKL-MNOP"],
+    })
+    expect(response.headers.get("cache-control")).toBe("no-store")
+  })
+
+  it("refuses a recovery code over 64 characters with 400 before counting or checking it", async () => {
+    const { app, calls, failureCalls } = buildApp()
+    const recover = {
+      method: "POST",
+      path: "/auth/totp/recover",
+      body: { code: "A".repeat(65) },
+    } as const
+    const response = await send(app, recover, sameOriginHeaders)
+
+    expect(response.status).toBe(400)
+    expect(await apiError(response)).toMatchObject({ code: "bad_request", reason: "validation" })
+    expect(calls).toEqual([])
+    expect(failureCalls).toEqual([])
+  })
+})
+
 describe("auth routes count wrong one-time codes per user", () => {
   const otpRoutes = sessionRoutes.filter((route) =>
-    ["/auth/totp/check", "/auth/totp/connect/finish"].includes(route.path)
+    ["/auth/totp/check", "/auth/totp/recover", "/auth/totp/connect/finish"].includes(route.path)
   )
 
   for (const route of otpRoutes) {
@@ -34,6 +109,7 @@ describe("auth routes count wrong one-time codes per user", () => {
       const { app, calls, failureCalls } = buildApp(undefined, { succeed: false })
       const response = await send(app, route, sameOriginHeaders)
 
+      expect(response.status).toBe(route.operation === "connectTotpFinish" ? 400 : 401)
       expect((await apiError(response)).reason).toBe(`CODE_INCORRECT`)
       expect(failureCalls).toEqual(["begin", "fail"])
       expect(calls).toEqual([route.operation])

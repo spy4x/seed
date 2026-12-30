@@ -26,8 +26,11 @@ import { readBoundedBody } from "@spy4x/net/bounded-body"
 import { JSON_BODY_WRONG_TYPE, readJsonBody } from "@spy4x/server/http/bounded-body"
 import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
 import { isRecord } from "@spy4x/platform/universal/is-record"
+import { GuestRefusalError } from "@domain/identity"
 import { actorFromAuth } from "../cqrs/actor.ts"
+import { assertSecondFactorSatisfied } from "../cqrs/session-gate.ts"
 import type { APIContext } from "../_types.ts"
+import type { OpenUploads } from "../middlewares/open-uploads.ts"
 import { groupErrorResponse, GroupFeatureError } from "../features/groups/errors.ts"
 import { exportFileResponse } from "../features/groups/export-response.ts"
 import type { GroupFileRateLimits } from "../features/groups/file-rate-limits.ts"
@@ -46,6 +49,8 @@ export interface GroupFilesRouteDependencies {
   importUpload(command: GroupImportUploadImportCommand): Promise<GroupImportResult>
   deleteUpload(command: GroupImportUploadDeleteCommand): Promise<void>
   rateLimits: GroupFileRateLimits
+  uploads: OpenUploads
+  isGuest(userId: number): Promise<boolean>
   /** See `GroupsRouteDependencies.expectedOrigin`. */
   expectedOrigin?: string
 }
@@ -77,6 +82,11 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
         new GroupFeatureError("REQUEST_ORIGIN_INVALID", "Mutation origin check failed"),
       ),
   })
+  const { uploads } = dependencies
+  const refuseGuest: MiddlewareHandler<APIContext> = async (c, next) => {
+    if (await dependencies.isGuest(c.get("auth")!.user.id)) throw new GuestRefusalError("upload")
+    await next()
+  }
   return new Hono<APIContext>()
     .onError((error, c) => groupErrorResponse(c, error))
     // Each route names the session check itself: this app shares `/api/groups` with the groups
@@ -109,9 +119,12 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
       "/import/check",
       requireAuthentication,
       requireSameOrigin,
+      requireSecondFactor,
+      // Before the budget, so a file refused for another in progress does not spend it.
+      uploads.limit,
       dependencies.rateLimits.checkByUser,
       async (c) => {
-        const file = await readFile(c, GROUP_IMPORT_MAX_BYTES)
+        const file = await readFile(c, GROUP_IMPORT_MAX_BYTES, uploads.deadlineMs)
         return c.json(
           await dependencies.check(
             new GroupImportCheckQuery({ actor: actorFromAuth(c.get("auth")!), file }),
@@ -123,10 +136,17 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
       "/import",
       requireAuthentication,
       requireSameOrigin,
+      requireSecondFactor,
+      refuseGuest,
+      uploads.limit,
       dependencies.rateLimits.importByUser,
       async (c) => {
         const { name, file } = parseGroupImportBody(
-          await readFile(c, GROUP_IMPORT_MAX_BYTES + IMPORT_BODY_EXTRA_BYTES),
+          await readFile(
+            c,
+            GROUP_IMPORT_MAX_BYTES + IMPORT_BODY_EXTRA_BYTES,
+            uploads.deadlineMs,
+          ),
         )
         const result = await dependencies.importGroup(
           new GroupImportCommand({
@@ -140,7 +160,7 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
         return c.json(result, 201)
       },
     )
-    .get("/import/limits", requireAuthentication, async (c) =>
+    .get("/import/limits", requireAuthentication, requireSecondFactor, async (c) =>
       c.json(
         await dependencies.limits(
           new GroupImportLimitsQuery({ actor: actorFromAuth(c.get("auth")!) }),
@@ -150,10 +170,13 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
       "/import/uploads",
       requireAuthentication,
       requireSameOrigin,
+      requireSecondFactor,
+      refuseGuest,
+      uploads.limit,
       // An upload makes at most one group, so starting one is what counts as an import.
       dependencies.rateLimits.importByUser,
       async (c) => {
-        const { byteSize } = await readFields(c, ["byteSize"])
+        const { byteSize } = await readFields(c, ["byteSize"], uploads.deadlineMs)
         if (!Number.isSafeInteger(byteSize) || (byteSize as number) < 1) {
           throw new GroupError("INVALID_REQUEST", "byteSize must be a whole number of at least 1")
         }
@@ -170,6 +193,9 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
       "/import/uploads/:id/parts/:part",
       requireAuthentication,
       requireSameOrigin,
+      requireSecondFactor,
+      refuseGuest,
+      uploads.limit,
       async (c) => {
         const part = c.req.param("part")
         if (!/^\d+$/.test(part) || !Number.isSafeInteger(Number(part) * GROUP_IMPORT_PART_BYTES)) {
@@ -180,7 +206,7 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
             actor: actorFromAuth(c.get("auth")!),
             uploadId: c.req.param("id"),
             part: Number(part),
-            bytes: await readPart(c),
+            bytes: await readPart(c, uploads.deadlineMs),
           }),
         )
         return c.body(null, 204)
@@ -190,6 +216,8 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
       "/import/uploads/:id/check",
       requireAuthentication,
       requireSameOrigin,
+      requireSecondFactor,
+      uploads.limit,
       dependencies.rateLimits.checkByUser,
       async (c) =>
         c.json(
@@ -205,10 +233,13 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
       "/import/uploads/:id/import",
       requireAuthentication,
       requireSameOrigin,
+      requireSecondFactor,
+      refuseGuest,
+      uploads.limit,
       // The app asks again while a long import runs, so asking spends the larger budget.
       dependencies.rateLimits.checkByUser,
       async (c) => {
-        const { name } = await readFields(c, ["name"])
+        const { name } = await readFields(c, ["name"], uploads.deadlineMs)
         if (name !== undefined && typeof name !== "string") {
           throw new GroupError("INVALID_REQUEST", "Group name must be a string")
         }
@@ -223,27 +254,35 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
         return c.json(result, 201)
       },
     )
-    .delete("/import/uploads/:id", requireAuthentication, requireSameOrigin, async (c) => {
-      await dependencies.deleteUpload(
-        new GroupImportUploadDeleteCommand({
-          actor: actorFromAuth(c.get("auth")!),
-          uploadId: c.req.param("id"),
-        }),
-      )
-      return c.body(null, 204)
-    })
+    .delete(
+      "/import/uploads/:id",
+      requireAuthentication,
+      requireSameOrigin,
+      requireSecondFactor,
+      async (c) => {
+        await dependencies.deleteUpload(
+          new GroupImportUploadDeleteCommand({
+            actor: actorFromAuth(c.get("auth")!),
+            uploadId: c.req.param("id"),
+          }),
+        )
+        return c.body(null, 204)
+      },
+    )
 }
 
 /** A small JSON object holding at most the keys in `allowed`. */
 async function readFields(
   c: Context<APIContext>,
   allowed: readonly string[],
+  deadlineMs: number,
 ): Promise<Record<string, unknown>> {
   const invalid = new GroupError("INVALID_REQUEST", `Expected ${allowed.join(", ")} as JSON`)
   let value: unknown
   try {
     value = await readJsonBody(c, {
       maxBytes: IMPORT_BODY_EXTRA_BYTES,
+      deadlineMs,
       requireJsonContentType: true,
       toError: () => invalid,
     })
@@ -255,7 +294,7 @@ async function readFields(
 }
 
 /** One part's bytes. The deadline is inside the proxy's 60 s, and a slow link may pause. */
-async function readPart(c: Context<APIContext>): Promise<Uint8Array> {
+async function readPart(c: Context<APIContext>, deadlineMs: number): Promise<Uint8Array> {
   if (c.req.header("content-type") !== "application/octet-stream") {
     throw new GroupError("INVALID_REQUEST", "Send the part as application/octet-stream")
   }
@@ -263,7 +302,7 @@ async function readPart(c: Context<APIContext>): Promise<Uint8Array> {
     return await readBoundedBody(c.req.raw, {
       maxBytes: GROUP_IMPORT_PART_BYTES,
       timeoutMs: 55_000,
-      deadlineMs: 55_000,
+      deadlineMs: Math.min(deadlineMs, 55_000),
     })
   } catch (_error) {
     throw new GroupError("INVALID_REQUEST", "The part is too long or did not arrive whole")
@@ -275,11 +314,16 @@ async function readPart(c: Context<APIContext>): Promise<Uint8Array> {
  * not JSON the "not an export" problem, so the page words them as it words a bad file. A body not
  * declared as JSON is `INVALID_REQUEST`, which only a client other than the app sends.
  */
-async function readFile(c: Context<APIContext>, maxBytes: number): Promise<unknown> {
+async function readFile(
+  c: Context<APIContext>,
+  maxBytes: number,
+  deadlineMs: number,
+): Promise<unknown> {
   let refused: Error | undefined
   try {
     return await readJsonBody(c, {
       maxBytes,
+      deadlineMs,
       requireJsonContentType: true,
       toError: ({ status }) =>
         refused = status === 413
@@ -307,6 +351,12 @@ const requireAppPage: MiddlewareHandler<APIContext> = async (c, next) => {
     )
   }
   return await next()
+}
+
+/** The buses' session check, asked here too so that the file of a session it refuses is not read. */
+const requireSecondFactor: MiddlewareHandler<APIContext> = async (c, next) => {
+  assertSecondFactorSatisfied(actorFromAuth(c.get("auth")!))
+  await next()
 }
 
 const requireAuthentication: MiddlewareHandler<APIContext> = async (c, next) => {

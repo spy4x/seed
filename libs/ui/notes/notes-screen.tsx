@@ -82,6 +82,7 @@ export interface NotesScreenProps {
   group: NotesGroup | null
   notes: readonly NoteRow[]
   loading: boolean
+  offlineUnavailable?: boolean
   /** The error of the list itself, such as a failed read. */
   listError: Message | null
   /**
@@ -342,7 +343,9 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
           class={`flex min-h-14 items-center gap-3 px-4 py-3 sm:px-6 ${place.class}`}
         >
           <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 class={ROW_TITLE} data-e2e="note-item-title" translate={false}>{note.title}</h2>
+            <h2 class={ROW_TITLE} data-e2e="note-item-title" dir="auto" translate={false}>
+              {note.title}
+            </h2>
             {note.updatedAt && (
               <p class="text-sm text-muted">
                 <Rich
@@ -519,6 +522,13 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
           ? emptyList
           : notes.length === 0 && loading
           ? <ListLoading label={t.t(`Notes.loading`)} />
+          : notes.length === 0 && props.offlineUnavailable
+          ? (
+            <ListEmpty
+              title={t.t(`Notes.offlineUnavailable`)}
+              description={t.t(`Notes.offlineHint`)}
+            />
+          )
           : notes.length === 0
           ? (
             <ListEmpty

@@ -180,6 +180,14 @@ Make one pull request on a branch of its own.
    If a task fails with "The lockfile is out of date", because the product's dependencies differ
    from Seed's, run `deno install --frozen=false`, commit `deno.lock` and run the check again.
 
+### The daily review
+
+A product that runs [the self-improving review](self-improving.md) starts it from a pipeline or a
+runner that no sync changes. It must start `infra/agents/self-improve.sh`, which holds the agent's
+limits: replace a `claude` command copied from an earlier version of that guide. After a sync that
+changes the guide's "Run it daily" or "Reach GitHub", compare the settings and the rights of the
+GitHub token with it again.
+
 ### Migrations
 
 Seed and the product share a counter. Never rename a migration already on the product's `main`.
@@ -188,6 +196,13 @@ Apply the suggested moves to the incoming files as one batch, in the order print
 the first file can put a table change before the file that creates the table. Update any tests
 that name the moved files and rerun the check.
 
+An incoming migration may add a column or table that the product already added in a migration of its
+own. Applying both fails, so delete the incoming file and list it in `.seed/skip`. First copy
+anything else the file does (other columns, constraints, triggers, data updates) into a new product
+migration: no check notices a lost data update. Keep the product's column when it has the same name,
+type and default as Seed's; otherwise bring it in line in that new migration, because Seed's code
+now reads that column.
+
 ## When the patch does not apply
 
 | What you see                     | What to do                                                         |
@@ -195,6 +210,10 @@ that name the moved files and rerun the check.
 | Conflicts                        | Resolve them (below), then record the commit yourself              |
 | "does not exist in index"        | The product deleted that file: add it to `.seed/skip` and rerun    |
 | "No valid patches in input"      | Every Seed change is in a skipped path: record the commit yourself |
+
+One missing file stops the whole patch: Git may print "Applied patch to …" for many others and still
+change nothing. After adding the paths, rerun the block and check that `git status` lists the
+changes.
 
 On a conflict, keep the product's version of a file it changed on purpose: its aggregates, screens,
 brand and website copy. Keep Seed's version of anything else.
@@ -208,6 +227,9 @@ git rev-parse refs/seed/main > .seed/commit
 
 When the product deletes one of Seed's files, or takes it over completely, the same pull request
 adds its path to `.seed/skip`.
+
+Skip the file's own test with it. Before skipping a file, run `git grep` for its name: when a file
+that Seed still updates imports it, keep a file at that path with the exports Seed's code uses.
 
 Some files are slots that Seed ships empty for the product to replace, such as the product's own
 kinds of group activity, `libs/domain/groups/product-activity.ts`
@@ -231,6 +253,16 @@ product's own API code that calls `requestInfoFromContext` or `userThenIp` switc
 `visitorRequestInfo`, `userThenVisitor` or `requestClientIp` from `apps/api/services/client-ip.ts`;
 `git grep -nE "requestInfoFromContext|userThenIp" apps/api` lists them. A product that changed
 Traefik's labels removes its `strip-cf-ip` middleware from every router too.
+
+The sync that brings `API_WS_PORT` moves the API's WebSocket to a port of its own, 8001 by default.
+Seed's compose files already route it. A product with a proxy or a compose file of its own sends
+the path `/api/ws` to that port and everything else under `/api` to `API_PORT`, as before. On
+`API_PORT` a WebSocket is refused with 426 and a log line that names the setting; the SPA then
+keeps working over HTTP, without live updates, so check that the app says "Online" after the
+deploy. A product whose `API_PORT` is already 8001 sets another `API_WS_PORT`: the API does not
+start with both on one port. One that starts the API with a permission list of its own, not
+`--allow-all`, adds the port to `--allow-net` and
+`WS_NO_BUFFER_UTIL,WS_NO_UTF_8_VALIDATE` to `--allow-env`.
 
 A product's own personal-token API routes go into one list,
 `apps/api/features/token-api-resources.ts` ([Adding routes for a

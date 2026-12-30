@@ -1,5 +1,6 @@
 import { asset } from "@spy4x/preact-server"
 import type { JSX } from "preact"
+import { SUBSCRIBE_TICKET_MIN_AGE_MS } from "@domain/subscribers"
 import { REPOSITORY_URL, SITE_NAME } from "../brand.ts"
 import { DARK_MEDIA } from "../components/shot.tsx"
 import { DEFAULT_LANGUAGE, pathLanguage, siteTranslator } from "../languages.ts"
@@ -45,6 +46,9 @@ export default define.page(function App({ Component, state, url }) {
             type="font/woff2"
             crossorigin="anonymous"
           />
+        )}
+        {state.newsletter && (
+          <script defer src="/newsletter.js" data-min-age={SUBSCRIBE_TICKET_MIN_AGE_MS}></script>
         )}
         <AnalyticsScripts state={state} url={url} />
       </head>

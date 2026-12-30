@@ -232,6 +232,12 @@ describe("the SPA with the notes off", () => {
     expect([keys(), keys(false)].map((rows) => rows.includes(`g t`))).toEqual([true, true])
   })
 
+  it("never registers token API calls for a member overview", () => {
+    for (const notes of [true, false]) {
+      expect(overviewWidgets(notes).map(({ id }) => id)).not.toContain(`api.calls`)
+    }
+  })
+
   it("registers no note widget on the overview", () => {
     const notes = new Set<string>(Object.values(NOTE_WIDGET_IDS))
 
@@ -407,6 +413,8 @@ describe("the billing screen with the notes off", () => {
       subscribed: false,
       hasCustomer: false,
       seatPrice: null,
+      founding: false,
+      foundingOffer: null,
       period: null,
       gift: null,
       referralCode: null,

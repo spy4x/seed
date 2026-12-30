@@ -82,16 +82,15 @@ const own = { document: globalThis.document }
 let root: HTMLElement | null = null
 
 /** The person's format, pinned, so dates and prices read the same whatever the machine's locale. */
-const FORMAT = createFormatters({ locale: `en-GB`, timeZone: `UTC`, hourCycle: null })
+const withFormat = (node: VNode, timeZone = `UTC`) => {
+  const format = createFormatters({ locale: `en-GB`, timeZone, hourCycle: null })
+  return <FormatContext.Provider value={format}>{node}</FormatContext.Provider>
+}
 
-const withFormat = (node: VNode) => (
-  <FormatContext.Provider value={FORMAT}>{node}</FormatContext.Provider>
-)
-
-async function mount(node: VNode): Promise<HTMLElement> {
+async function mount(node: VNode, timeZone?: string): Promise<HTMLElement> {
   root = document.createElement("div")
   document.body.append(root)
-  await act(() => render(withFormat(node), root!))
+  await act(() => render(withFormat(node, timeZone), root!))
   return root
 }
 
@@ -256,7 +255,7 @@ describe("GroupBillingPanel", () => {
     expect(find("h3").textContent?.trim()).toBe("Start with Pro")
     expect(find("[data-e2e=billing-amount]").textContent).toBe("€4")
     expect(find("[data-e2e=billing-price]").textContent).toBe(
-      "€4a monthFor the whole group, up to 6 members.",
+      "€4 a monthFor the whole group, up to 6 members.",
     )
     expect(find("[data-e2e=billing-checkout]").textContent).toBe(
       "Continue to payment (opens Stripe)",
@@ -362,7 +361,7 @@ describe("GroupBillingPanel", () => {
     expect(options.map((option) => option.textContent)).toEqual(["Monthly", "Yearly"])
     expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(["true", "false"])
     expect(find("[data-e2e=billing-price]").textContent).toBe(
-      "Pro costs €4 per member a month. With 6 members, Team would pay €24 a month.Or €40 per member a year, €8 less.",
+      "Pro costs €4 per member a month. With 6 members, Team would pay €24 a month.Or €240 a year, €48 less.",
     )
     await act(() => (options[1] as HTMLElement).click())
     expect(app.picked).toEqual([BillingPeriod.Yearly])
@@ -375,7 +374,7 @@ describe("GroupBillingPanel", () => {
     await mount(panel(FREE_OWNER, { ...app.props, plan: YEARLY_PRO, period: BillingPeriod.Yearly }))
     expect(find("[data-e2e=billing-price]").getAttribute("aria-live")).toBe("polite")
     expect(find("[data-e2e=billing-price]").textContent).toBe(
-      "Pro costs €40 per member a year. With 6 members, Team would pay €240 a year. €8 less than paying monthly.",
+      "Pro costs €40 per member a year. With 6 members, Team would pay €240 a year. €48 less than paying monthly.",
     )
     expect(find("[data-e2e=billing-fine-print]").textContent).toBe(
       "Free for 14 days, then €240 every year until you cancel.Billed yearly per member. Cancel anytime and keep Pro until the period ends.",
@@ -599,11 +598,11 @@ describe("GroupBillingPanel", () => {
 
   describe("a gifted plan", () => {
     it("tells the owner the plan is a gift until its end date, with no checkout, period or price", async () => {
-      await mount(panel(GIFT_OWNER, { plan: YEARLY_PRO }))
+      await mount(panel(GIFT_OWNER, { plan: YEARLY_PRO }), `Asia/Bangkok`)
       expect(find("[data-e2e=billing-plan]").getAttribute("data-state")).toBe(BillingState.GIFT)
       expect(find("[data-e2e=billing-plan-name]").textContent).toBe("Pro")
       expect(find("[data-e2e=billing-gift]").textContent).toBe(
-        "This plan is a gift until 30 November 2026.",
+        `This plan is a gift until 15 January 2027 at 00:00.`,
       )
       for (const hidden of ["billing-checkout", "billing-price", "billing-fine-print"]) {
         expect({ hidden, drawn: has(`[data-e2e=${hidden}]`) }).toEqual({ hidden, drawn: false })
@@ -621,9 +620,9 @@ describe("GroupBillingPanel", () => {
     })
 
     it("tells a member who is not the owner of the gift instead of who can change the plan", async () => {
-      await mount(panel(asMember(GIFT_OWNER)))
+      await mount(panel(asMember(GIFT_OWNER)), `America/New_York`)
       expect(find("[data-e2e=billing-gift]").textContent).toBe(
-        "This plan is a gift until 30 November 2026.",
+        `This plan is a gift until 14 January 2027 at 12:00.`,
       )
       expect(has("[data-e2e=billing-owner-only]")).toBe(false)
       expect(root!.querySelectorAll("button, a[href], form").length).toBe(0)

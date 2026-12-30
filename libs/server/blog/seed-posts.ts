@@ -304,7 +304,8 @@ function postNamed(tx: postgres.TransactionSql, slug: string) {
 
 /**
  * Writes `posts` to the blog, matched by slug, in one transaction, then queues the `blog.publish`
- * jobs they need. Originals are written before their translations, which point at them.
+ * jobs they need, one at an earlier date a file now names included. Originals are written before
+ * their translations, which point at them.
  *
  * - A post a file wrote is matched by its file's slug, or by the old slug an operator's Change
  *   URL left. A renamed post keeps its new slug, so its old address still redirects to it.
@@ -321,7 +322,9 @@ function postNamed(tx: postgres.TransactionSql, slug: string) {
  * then; one in the past publishes it with that date. `newsletter: true` stores the default list,
  * so the job emails the post once when it is live. `newsletter: false` stores no list and records
  * the post as mailed (`newsletter_sent_at`), so it is never emailed, also when an operator adds a
- * list later. A post already mailed keeps its list and record. Answers how many posts it wrote.
+ * list later. A post already mailed keeps its list and record. A post created at a slug that
+ * deleting a mailed post recorded (`blog_mailed_slugs`) gets no list and that record, so it is not
+ * mailed again. Answers how many posts it wrote.
  */
 export async function upsertSeedPosts(
   sql: postgres.Sql,
@@ -350,7 +353,9 @@ export async function upsertSeedPosts(
         skipped.add(post.fields.slug)
       }
       if (!existing) {
-        const [held] = await tx`SELECT 1 FROM blog_posts WHERE slug = ${post.fields.slug}`
+        const [held] = await tx`
+          SELECT 1 FROM blog_posts WHERE slug = ${post.fields.slug} AND author_id IS NOT NULL
+        `
         if (held) {
           skip(`an operator's own post holds the slug "${post.fields.slug}"`)
           continue
@@ -371,7 +376,17 @@ export async function upsertSeedPosts(
         translationOf = original.id
       }
       const live = post.publishAt <= now
-      const mailed = existing?.newsletterSentAt ?? null
+      // The publish job records when it ran, which can be later than the file's date.
+      const alreadyPublished = existing?.status === `published` &&
+        existing.publishAt?.getTime() === post.publishAt.getTime()
+      let mailed = existing?.newsletterSentAt ?? null
+      if (!existing) {
+        // Read after the lookup above, which waits for a delete's lock, so its record is seen.
+        const [record] = await tx<{ sentAt: Date }[]>`
+          SELECT sent_at FROM blog_mailed_slugs WHERE slug = ${post.fields.slug}
+        `
+        mailed = record?.sentAt ?? null
+      }
       const wanted: StoredPost = {
         // A renamed post keeps the operator's slug: its file's is its old address now.
         slug: existing?.slug ?? post.fields.slug,
@@ -391,7 +406,7 @@ export async function upsertSeedPosts(
         translationOf,
         status: live ? `published` : `scheduled`,
         publishAt: post.publishAt,
-        publishedAt: live ? post.publishAt : null,
+        publishedAt: live ? (alreadyPublished ? existing.publishedAt : post.publishAt) : null,
         authorName: post.author,
         newsletterList: mailed
           ? existing?.newsletterList ?? null
@@ -422,7 +437,7 @@ export async function upsertSeedPosts(
       } else {
         // A translation can arrive long after the publication date it shares with its original.
         const writtenAt = live && translationOf === null ? post.publishAt : now
-        await tx`
+        const inserted = await tx`
           INSERT INTO blog_posts (
             id, slug, title, seo_title, description, tldr, topic, cover_url, cover_alt, cover_file,
             intro, related_feature, author_url, body_md, language, translation_of, status,
@@ -436,7 +451,10 @@ export async function upsertSeedPosts(
             ${w.authorName}, ${w.newsletterList}, ${w.newsletterSentAt}, ${w.crosspostedAt},
             ${writtenAt}, ${writtenAt}
           )
+          ON CONFLICT (slug) DO NOTHING
         `
+        // Another worker created the post after our lookup. Only the winner announces it.
+        if (!inserted.count) continue
       }
       // Seed's own posts are real (seedsaas.com): a live one that changed is announced.
       if (live) await queueBlogIndexNow(tx, id)

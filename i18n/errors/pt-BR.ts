@@ -164,11 +164,14 @@ export default {
   "Reason.ITEM_NOT_FOUND": "Este item não existe mais.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "Você já tem todos os grupos que o plano Gratuito permite. Mude um deles para um plano pago ou exclua um para criar outro.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "Você já importou todos os grupos que o plano Gratuito permite. Um grupo excluído ainda conta por 30 dias. Escolha um plano pago para um deles ou tente de novo mais tarde.",
   "Reason.LAST_GROUP": "Você precisa ter pelo menos um grupo. Crie outro antes.",
   "Reason.LAST_OWNER": "Um grupo precisa de um dono. Passe a posse para outro membro antes.",
   "Reason.LINK_NOT_FOUND": "Este link não existe mais.",
   "Reason.MEMBER_NOT_FOUND": "Esta pessoa não é membro do grupo.",
   "Reason.MFA_REQUIRED": "Primeiro, digite seu código de uso único.",
+  "Reason.FOUNDING_SOLD_OUT": "Não há mais vagas de fundador. Agora vale o preço normal.",
   "Reason.PLAN_OWNED": "Este grupo já é dono do plano, então não há mais nada a pagar.",
   "Reason.PRODUCT_NOT_ON_SALE":
     "Esse preço não está à venda agora. Recarregue a página para ver o atual.",
@@ -230,6 +233,8 @@ export default {
     "O endereço fica travado depois que o post é publicado. Use Alterar URL para mudá-lo.",
   "Reason.SLUG_TAKEN": "Este endereço já está em uso. Escolha outro.",
   "Reason.SLUG_UNCHANGED": "Esse já é o endereço.",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "O formulário ainda não estava pronto, então nada foi enviado. Aguarde alguns segundos e tente de novo.",
   "Reason.SOURCE_NOT_FOUND": "Esta origem não existe mais.",
   "Reason.TAG_LIMIT_REACHED": "Este grupo não pode ter mais etiquetas. Exclua uma antes.",
   "Reason.TAG_NAME_TAKEN": "Já existe uma etiqueta com este nome.",
@@ -249,11 +254,10 @@ export default {
   "Reason.FILES_OFF":
     "Os arquivos não estão configurados neste servidor, então não dá para enviar nem baixar nada.",
   "Reason.TRACKING_OFF": "Links de rastreamento precisam do endereço do site.",
-  "Reason.AI_OFF":
-    "Escrever publicações precisa de um modelo de linguagem, e nenhum está configurado neste servidor.",
+  "Reason.AI_OFF": "Para escrever posts, configure um modelo de linguagem neste servidor.",
   "Reason.AI_BUDGET_SPENT":
-    "Os tokens deste mês para escrever publicações acabaram. Tente novamente mais tarde.",
-  "Reason.AI_FAILED": "O modelo não escreveu a publicação. Tente novamente mais tarde.",
+    "O catálogo atingiu o limite de 30 dias para escrever posts. Tente novamente mais tarde.",
+  "Reason.AI_FAILED": "O modelo não escreveu o post. Tente novamente mais tarde.",
   "Reason.UNKNOWN_PLAN": "Este plano não existe.",
   "Reason.UNKNOWN_PRODUCT":
     "Este produto não está mais à venda. Recarregue a página para ver o que você pode comprar.",

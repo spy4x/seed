@@ -8,6 +8,21 @@ A server reads `infra/envs/.env.prod`, which the deploy copies there
 "Empty" means the line is there with no value. A value in the example column is a placeholder or a
 default, never a value to keep for a secret.
 
+## Change a setting after launch
+
+- **`DOMAIN`**. Passkeys belong to the app's hostname. Before moving, ask anyone who uses
+  only a passkey to add and test another sign-in method on the old host. On the new host,
+  sign in that way and register a new passkey.
+- **`DB_PASS`**. Postgres uses the env file's password only when it initializes the database.
+  Changing it in the file alone locks clients out. Plan a maintenance window. First change the
+  `DB_USER` role's password in Postgres with `ALTER ROLE` (use the `\password` prompt in
+  `psql` to keep it out of shell history). Then set the same `DB_PASS` and redeploy PgBouncer
+  and all database clients together.
+- **`AUTH_PEPPER`**. Leave it alone unless it leaked. Changing it invalidates every password
+  and personal token. Before rotating it, verify password reset mail and arrange another way
+  in for accounts without mail. Afterward, have people reset their passwords and create
+  replacement personal tokens for their integrations.
+
 ## Project and hosts
 
 | Variable               | What it does                                                                                                 | Example            | Guide                                          |
@@ -28,6 +43,8 @@ default, never a value to keep for a secret.
 | `MPA_UMAMI_WEBSITE_ID` | The website's id in that Umami. It is public.                                                                | empty              | [Analytics](analytics.md)                      |
 | `SPA_UMAMI_WEBSITE_ID` | The app's id in the website's Umami, a second website there. The app sends its four events to `MPA_UMAMI_ORIGIN` under it, and the admin app's Stats page counts them. Empty: none. It is public. | empty | [Analytics](analytics.md#the-apps-events) |
 | `INDEXNOW_KEY`         | The website's IndexNow key, 8 to 128 letters, digits and dashes. Public. Empty turns IndexNow off.           | empty              | [Blog](blog.md#indexnow), [Catalog](catalog.md#indexnow) |
+| `SECURITY_CONTACT` | Where to report a security problem: an email address or an `https://` address. The website publishes it in `/.well-known/security.txt`. Empty: no such file. | empty | [The three apps](apps.md#reporting-a-security-problem) |
+| `SECURITY_PAGE` | The path of the website's page on how data is protected, such as `/security`. Sign-up links to it and `security.txt` names it. Empty: no link. | empty | [The three apps](apps.md#reporting-a-security-problem) |
 | `DEMO_ORIGIN` | A demo on its own host, an `https://` origin. Every try link goes to its `/try`. Empty keeps them on the app. | empty | [The public demo](demo.md#a-demo-on-its-own-host) |
 | `DEVTO_API_KEY`        | A Dev.to API key, read by the worker. Secret. Set, it copies each live post to Dev.to once. Empty turns it off. | empty              | [Blog](blog.md#the-devto-cross-post)           |
 | `BLOG_POST_FILES`      | `true` publishes the post files of `libs/server/blog/seed-posts/` at every worker start. Delete Seed's own first. | empty | [Blog](blog.md#posts-kept-as-files) |
@@ -84,7 +101,7 @@ sized for `DB_MEM_LIMIT=2048m`. Raise them together with the limit.
 | `PROXY_LOG_LEVEL`                    | Traefik's log level. `debug` logs every request: use it on your own machine only.      | `info`          |                                                                   |
 | `PROXY_HTTPS_HOST_PORT`              | Where the proxy listens for HTTPS. A server sets `443`.                                | `127.0.0.1:443` | [Deploy](deploy.md#the-env-file)                                  |
 | `PROXY_HTTP_HOST_PORT`               | Where the proxy listens for HTTP. A server sets `80`.                                  | `127.0.0.1:80`  | [Deploy](deploy.md#the-env-file)                                  |
-| `TRAEFIK_ACME_EMAIL`                 | Where Let's Encrypt sends expiry notices. It refuses `example.com`; empty sends none.  | empty           | [Certificates](certificates.md)                                   |
+| `TRAEFIK_ACME_EMAIL`                 | Contact address for the Let's Encrypt account. It refuses `example.com`.              | empty           | [Certificates](certificates.md)                                   |
 | `TRAEFIK_CERT_RESOLVER`              | The resolver the production routes use. Set your shared Traefik's name, if it has one. | `myresolver`    | [Several projects](several-projects.md#a-traefik-you-already-run) |
 
 Keep the two proxy ports on `127.0.0.1` on your own machine: in development the proxy serves routes
@@ -165,6 +182,7 @@ since that is Grafana's built-in password.
 | `APP_RUNTIME`                            | The runtime of the API, the worker, the migration and the website: `deno` (the default), `node` or `bun`. | `deno`            | [The three apps](apps.md#runtime)         |
 | `API_CPU_LIMIT`, `API_MEM_LIMIT`         | The API's CPU and memory limit.                                                                   | `1`, `512M`      | [Capacity](capacity.md)                   |
 | `API_PORT`                               | The port the API listens on inside its container.                                                 | `8000`           |                                           |
+| `API_WS_PORT`                            | The port the API's WebSocket, `/api/ws`, listens on inside its container.                         | `8001`           | [Products](products.md)                   |
 | `WORKER_CPU_LIMIT`, `WORKER_MEM_LIMIT`   | The worker's CPU and memory limit. The memory must cover the worker and one picture being decoded. | `0.5`, `1G`      | [Memory](file-uploads.md#memory)          |
 | `MIGRATE_CPU_LIMIT`, `MIGRATE_MEM_LIMIT` | The one-shot migration's CPU and memory limit.                                                    | `0.5`, `256M`    |                                           |
 | `MPA_CPU_LIMIT`, `MPA_MEM_LIMIT`         | The website's CPU and memory limit, with the `mpa` profile.                                       | `1`, `512M`      |                                           |
@@ -220,9 +238,12 @@ The worker sends the mail, such as sign-in and password reset codes.
 | `STRIPE_WEBHOOK_SECRET`       | The webhook's signing secret.                                                                                  | empty   | [Billing](billing.md) |
 | `STRIPE_PRICE_PRO`            | The Pro plan's price id.                                                                                       | empty   | [Billing](billing.md) |
 | `STRIPE_PRICE_PRO_YEARLY`     | The Pro plan's yearly price id. Required when Pro has a yearly price, refused when it has none.               | empty   | [Billing](billing.md) |
+| `STRIPE_PRICE_PRO_FOUNDING`   | Pro's founding monthly price id. Required when Pro has `founding`, refused when it has none.                  | empty   | [Billing](billing.md) |
+| `STRIPE_PRICE_PRO_FOUNDING_YEARLY` | Pro's founding yearly price id. Required when `founding` has a yearly amount, else refused.                   | empty   | [Billing](billing.md) |
 | `BILLING_GRACE_DAYS`          | Days a group whose payment failed keeps its plan, 0 to 90. Empty: 7.                                           | empty   | [Billing](billing.md) |
 | `BILLING_TRIAL_REQUIRES_CARD` | Whether a trial asks for a card. Empty: `true`. With `false`, a trial that ends without one goes back to Free. | empty   | [Billing](billing.md) |
 | `BILLING_PROMOTION_CODES` | Whether checkout takes a promotion code made in Stripe. Empty: `false`. | empty | [Billing](billing.md#promotion-codes) |
+| `BILLING_REFERRALS` | `true` enables referral links and a month's credit for both groups on a qualifying referral. Requires billing. Unset or empty means `false`. | empty | [Billing](billing.md#referrals) |
 | `BILLING_TAX` | Whether checkout collects EU and UK VAT with Stripe Tax. Empty: `false`. | empty | [Billing](billing.md#tax-eu-and-uk-vat) |
 | `STRIPE_PRICE_CREDITS` | The one-time `credits` product's price id. Empty: it cannot be bought. | empty | [Billing](billing.md#one-time-purchases) |
 | `BILLING_MANAGED_PAYMENTS` | Whether Stripe sells as merchant of record. Empty: `false`. Replaces `BILLING_TAX`. | empty | [Billing](billing.md#managed-payments) |
@@ -254,10 +275,11 @@ straight to the item, still tagged with `utm_source`.
 
 | Variable               | What it does                                                                         | Example        | Guide                                    |
 | ---------------------- | ------------------------------------------------------------------------------------ | -------------- | ---------------------------------------- |
-| `SIGNALS_GOAL_EVENT`   | The Umami event that counts as the goal. Empty: no goal.                             | `signup-click` | [Self-improving](self-improving.md)      |
+| `SIGNALS_GOAL_EVENT`   | The Umami event that counts as the goal. Empty: no goal.                             | `try-demo` | [Self-improving](self-improving.md)      |
 | `SIGNALS_MAIN_TABLE`   | The table, or `schema.table`, whose new rows count; needs `created_at`. Empty: none. | `notes`        | [Self-improving](self-improving.md)      |
 | `SIGNALS_DATABASE_URL` | A read-only Postgres URL for the review. A secret. Empty: the `DB_*` values.         | empty          | [Self-improving](self-improving.md)      |
 | `SIGNALS_DIRECTION_FILE` | Absolute path of the owner's private direction file, outside the repository. Empty: none. | empty | [Self-improving](self-improving.md#the-direction-file) |
+| `SIGNALS_GITHUB_REPO`  | The one repository the review agent reads and posts to, as `owner/name`. Empty: no review runs. | `owner/app` | [Self-improving](self-improving.md#reach-github) |
 | `SIGNALS_NOTIFY`       | Where `signals:notify` sends: `ntfy`, through the `ALERT_NTFY_*` values. Empty: off. | `ntfy`         | [Self-improving](self-improving.md#tell-the-owner) |
 
 Each [operations source](self-improving.md#operations) is optional. Use base URLs without
@@ -281,6 +303,16 @@ credentials or query strings. Tokens are secret read-only bearer tokens.
 
 Unset in production, the secret turns subscriptions off. With `ENV=dev`, unset signs with a public
 development value.
+
+## Bot check
+
+Set both keys to enable the [bot check](bot-check.md). Leaving both unset or empty turns it off.
+The API refuses to start with only one key.
+
+| Variable | What it does |
+| -------- | ------------ |
+| `TURNSTILE_SITE_KEY` | Public key for the Turnstile widget on the website and in the app. |
+| `TURNSTILE_SECRET_KEY` | Secret the API uses to verify the widget's response. |
 
 ## Sign-in providers
 
@@ -324,10 +356,12 @@ link, and the API accepts the app's passkeys.
 | `GLITCHTIP_DB_PASS`, `GLITCHTIP_SECRET_KEY` | With the `errors` profile: the password of GlitchTip's database user, and its signing key. Secret; `deno task init` generates them. | [The stack](stack.md#error-tracking) |
 | `GLITCHTIP_ADMIN_PASSWORD`       | With the `errors` profile: the first password of GlitchTip's superuser, `DEV_EMAIL`. Secret; `deno task init` generates it. | [The stack](stack.md#error-tracking) |
 | `GLITCHTIP_CPU_LIMIT`, `GLITCHTIP_MEM_LIMIT` | GlitchTip's CPU and memory limit. Example: `1`, `1G`. |  |
+| `EMAIL_URL` | With the `errors` profile: the SMTP server for GlitchTip's alert mail, sent from `SMTP_FROM`. Secret. Empty: no alert mail. | [The stack](stack.md#error-tracking) |
 | `SOURCEMAPS_URL`, `SOURCEMAPS_TOKEN` | Production: the tracker's public address and an API token with the `project:releases` scope, for the upload of the SPA's source maps on each deploy. The token is secret. Either empty: nothing is uploaded. | [The stack](stack.md#error-tracking) |
 | `SOURCEMAPS_ORG`, `SOURCEMAPS_PROJECT` | The organization's slug and the SPA's project slug (empty: `spa`) the maps go to. | [The stack](stack.md#error-tracking) |
 | `SPA_REALTIME`                   | `false` or `0` turns the WebSocket off: the page uses HTTP and checks for changes every 30 seconds. | [Offline](offline.md)                |
 | `SPA_OFFLINE`                    | `false` or `0` turns the offline layer off: no device copy and no queue of writes.                  | [Offline](offline.md)                |
+| `SPA_OFFLINE_WINDOW` | How many of each group's newest notes the device keeps, from 1 to 100000. Unset or empty keeps them all. | [Offline data](offline-data.md#a-window-of-the-newest-notes) |
 | `SPA_NOTES`                      | `false` or `0` hides the notes example's screens, with the API's `NOTES=false`.                     | [Start a product](start-a-product.md#settings) |
 | `SPA_CPU_LIMIT`, `SPA_MEM_LIMIT` | The SPA container's limits. Example: `4`, `4G`, which the development Vite server needs. On a server, `1` and `512M`: Docker refuses more CPUs than the server has. |                                      |
 | `ADMIN_DEV_MEM_LIMIT` | The development admin container's memory limit, for its Vite server. `1G` when empty. |  |

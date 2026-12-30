@@ -12,7 +12,7 @@ import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
-import type { ProductActivityKind } from "@domain/groups"
+import { GroupRole, type ProductActivityKind } from "@domain/groups"
 import app from "@i18n/app/en.ts"
 import {
   type ActivityRow,
@@ -55,6 +55,18 @@ function html(props: Partial<GroupActivityPanelProps>): string {
 }
 
 describe("group activity panel", () => {
+  it("describes both moves with counts when the destination is private", () => {
+    const page = html({
+      events: [
+        row(2, { kind: "note.moved_out", details: { count: 3 } }),
+        row(1, { kind: "group.data_moved_out", details: { count: 2, notes: 2 } }),
+      ],
+    })
+    const text = page.replaceAll(/<\/?bdi[^>]*>/g, "").replaceAll("&#39;", "'")
+    expect(text).toContain("Ada moved 3 notes to another group")
+    expect(text).toContain("Ada moved all the group's data (2 items) to another group")
+  })
+
   it("writes each event as a sentence with when it happened", () => {
     const page = html({
       events: [
@@ -87,6 +99,45 @@ describe("group activity panel", () => {
     expect(text).toContain(
       "Ada changed the time zone from UTC\u00a0· GMT+0 to Berlin, Europe\u00a0· GMT+1",
     )
+  })
+
+  it("shows roles in order and keeps member names out of page translation", async () => {
+    const events = [
+      row(2, {
+        kind: "group.member_role_changed",
+        target: { userId: 2, name: "Olga" },
+        details: { from: GroupRole.VIEWER, to: GroupRole.ADMIN },
+      }),
+      row(1, { actor: { userId: 1, name: "" } }),
+    ]
+    const root = document.createElement("div")
+    // Preact sets the browser's translate property, which happy-dom lacks.
+    const prototype = window.HTMLElement.prototype
+    const missing = !("translate" in prototype)
+    if (missing) {
+      Object.defineProperty(prototype, "translate", {
+        configurable: true,
+        writable: true,
+        value: true,
+      })
+    }
+    try {
+      await act(() =>
+        render(<GroupActivityPanel events={events} loading={false} error={null} />, root)
+      )
+      expect(root.textContent).toContain("Ada changed the role of Olga from Viewer to Admin")
+      expect([...root.querySelectorAll("bdi")].map((part) => [part.textContent, part.translate]))
+        .toEqual([
+          ["Ada", false],
+          ["Olga", false],
+          ["Someone", true],
+          ["Home", false],
+          ["Family", false],
+        ])
+    } finally {
+      if (missing) Reflect.deleteProperty(prototype, "translate")
+      await act(() => render(null, root))
+    }
   })
 
   it("links a note that is still in the group and leaves a gone one as text", () => {
@@ -206,7 +257,6 @@ describe("a product's own activity kind", () => {
       key: `GroupActivity.baseCurrencyChanged`,
       values: { from: details.from, to: details.to },
     }),
-    describe: (who) => `${who} changed the main currency`,
   }
   // The product's key sits in its own copy of the `app` catalog; this translator stands in for it.
   const t = createTranslator({
@@ -248,7 +298,6 @@ describe("a product's own activity kind", () => {
           to: { money: { amount: Number(details.to), currency: `EUR` } },
         },
       }),
-      describe: (who) => `${who} updated a value`,
     }
     const t = createTranslator({
       language: `en`,
@@ -286,7 +335,6 @@ describe("a product's own activity kind", () => {
           to: { money: { amount: Number(details.to), currency: `BTC`, decimals: 8 } },
         },
       }),
-      describe: (who) => `${who} updated a value`,
     }
     const t = createTranslator({
       language: `en`,

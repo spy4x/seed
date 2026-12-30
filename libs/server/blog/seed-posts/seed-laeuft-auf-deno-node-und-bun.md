@@ -80,13 +80,8 @@ nur sein Container und sein Benutzer ohne Root-Rechte.
 
 ## Ich betreibe schon ein Produkt auf Seed. Was muss ich tun?
 
-Hol dir die Änderung wie gewohnt, so wie es [die Produkt-Anleitung](/de/docs/products) beschreibt:
-Seed holen, den Patch anwenden und den Commit festhalten.
-
-```sh
-git fetch https://github.com/spy4x/seed main
-git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
-```
+Hol dir die Änderung wie gewohnt, so wie es [die Produkt-Anleitung](/de/docs/products#manual-sync)
+beschreibt: Seed holen, den Patch anwenden und den Commit festhalten.
 
 Dann `deno task check` laufen lassen, bevor du den Pull Request öffnest. Ich habe diesen Sync auf
 einer Kopie von Seed von kurz vor der Runtime-Arbeit ausprobiert, und der Patch ging ohne einen
