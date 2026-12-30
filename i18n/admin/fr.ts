@@ -2455,6 +2455,8 @@ export default {
   "AdminImports.ready": "Prêt",
   "AdminImports.refused": "Pas encore importé",
   "AdminImports.refusedLimit": "Limite du forfait : <reason>{reason}</reason>",
+  "AdminImports.attachments": "Pièces jointes",
+  "AdminImports.storage": "Stockage",
   "AdminImports.failed": "Échec",
   "AdminImports.needsInput": "Réponse attendue",
   "AdminImports.inputReason": "En attente : <reason>{reason}</reason>",
