@@ -320,7 +320,7 @@ function NewsletterAbout({ t }: { t: Translator<string> }) {
 }
 
 /** The other ways to follow the project, where the page has no form to offer. */
-function FollowElsewhere({ ctx }: { ctx: Context<State> }) {
+function FollowElsewhere({ ctx, secondary }: { ctx: Context<State>; secondary?: boolean }) {
   const spa = spaLinks(ctx.state)
   const { t } = speech(ctx)
   return (
@@ -331,7 +331,11 @@ function FollowElsewhere({ ctx }: { ctx: Context<State> }) {
       </p>
       <div class="flex flex-col gap-4 sm:flex-row">
         {/* Seed's own site: see docs/start-a-product.md */}
-        <Button href={`${REPOSITORY_URL}/releases`} data-e2e="newsletter-off-releases">
+        <Button
+          href={`${REPOSITORY_URL}/releases`}
+          data-e2e="newsletter-off-releases"
+          variant={secondary ? `outline` : `primary`}
+        >
           <IconGitHub class="size-5" /> {t.t(`NewsletterOff.releases`)}
         </Button>
         {spa.try && (
@@ -400,7 +404,7 @@ function renderOff(
                   {t.t(`NewsletterOff.notice`)}
                 </Notice>
               )}
-            <FollowElsewhere ctx={ctx} />
+            <FollowElsewhere ctx={ctx} secondary={ctx.state.newsletter} />
           </div>
         </NewsletterBand>
       </SiteFrame>
