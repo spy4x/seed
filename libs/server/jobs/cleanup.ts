@@ -4,6 +4,7 @@ import type { BillingProvider } from "@spy4x/billing"
 import type { Plan } from "@domain/billing"
 import { cleanUpAttachments } from "../attachments/cleanup.ts"
 import { queueSeatDrift } from "../billing/seat-sync.ts"
+import { removeOldGroupImportUploads } from "../groups/purge-import-uploads.ts"
 import { purgeDeadInvitations } from "../groups/purge-dead-invitations.ts"
 import { purgeDeletedNotes } from "../notes/purge-deleted-notes.ts"
 import { purgeDeletedGroups } from "../groups/purge-deleted-groups.ts"
@@ -69,6 +70,10 @@ export function cleanupSteps(
     ["remove imports left unsaved", async () => {
       const imports = await deleteStaleImports(sql)
       if (imports > 0) log(`Removed ${imports} import(s) left unsaved for a day`)
+    }],
+    ["remove old group import uploads", async () => {
+      const uploads = await removeOldGroupImportUploads(sql)
+      if (uploads > 0) log(`Removed ${uploads} group import upload(s) older than a day`)
     }],
     ["remove expired sign-ups", async () => {
       const signUps = await removeExpiredSignUps(sql)
@@ -146,7 +151,7 @@ export function cleanupSteps(
       if (accounts.deleted > 0) log(`Deleted ${accounts.deleted} account(s) for good`)
       if (accounts.blocked > 0) {
         log(
-          `warn: Kept ${accounts.blocked} account(s) due for deletion: a shared or paid group`,
+          `warn: Kept ${accounts.blocked} account(s) due for deletion because of a shared group or a subscription`,
         )
       }
       if (accounts.failed > 0) {

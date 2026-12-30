@@ -273,7 +273,9 @@ export class PostgresFeedback {
       }
       if (item.testimonialApproved === approved) return { changed: false }
       await tx`UPDATE feedback SET testimonial_approved = ${approved} WHERE id = ${id}`
-      const kind = approved ? `feedback.testimonial_approved` : `feedback.testimonial_withdrawn`
+      const kind = approved
+        ? FEEDBACK_AUDIT_KINDS.testimonialApproved
+        : FEEDBACK_AUDIT_KINDS.testimonialWithdrawn
       await tx`
         INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, entity_id)
         VALUES (${kind}, ${actor.userId}, ${actor.requestId}, ${FEEDBACK_ENTITY}, ${id})

@@ -242,6 +242,8 @@ AdminAuditEvent.tagDeleted	6d4f1ec37b2c0a14
 AdminAuditEvent.tagUpdated	516729f406d40c7e
 AdminAuditEvent.telegramLinked	575ca5bb2ec55840
 AdminAuditEvent.telegramUnlinked	7d1ae606aeadecac
+AdminAuditEvent.testimonialApproved	c47b105350e01b6c
+AdminAuditEvent.testimonialWithdrawn	66feebe3d2afccd9
 AdminAuditEvent.timeGiven	90c72ab0d27f61da
 AdminAuditEvent.uploadTokenCreated	f9a7740c1b86f0c7
 AdminAuditEvent.uploadTokenRefused	c92fbbfd9a749db7
@@ -410,6 +412,7 @@ AdminBillingCustomer.renews	c9b9c9224da1af42
 AdminBillingCustomer.renewsOn	9a55b5db2c777899
 AdminBillingCustomer.resultUnknown	9bab3b565ae7325e
 AdminBillingCustomer.retry	d8b8392e2c542950
+AdminBillingCustomer.retryStripe	e96f291fee59904c
 AdminBillingCustomer.saving	23e39291d6135814
 AdminBillingCustomer.seatsTotal	480dac93c84bfbc8
 AdminBillingCustomer.setToCancel	69ba41030e48ac79
@@ -1439,6 +1442,7 @@ AdminFrame.login	2a347f1933d48350
 AdminFrame.noAccess	9b1f0823459d06f7
 AdminFrame.noAccessDescription	f32a44c230cca297
 AdminFrame.noAccessHint	54ab87bbeac6ba39
+AdminFrame.recovery	eeffb539d0e7f3b6
 AdminFrame.sections	94683bc66f53f383
 AdminFrame.shortcuts	e9bef0b0f3c25e6e
 AdminFrame.signInText	3e784d58f1c1e609
@@ -1633,6 +1637,7 @@ AdminGroups.status	920e413c7d411b61
 AdminGroups.subtitle	484fbe19c6ca13f9
 AdminGroups.title	39bbb719fa2b9d22
 AdminImports.all	a52ace420f2175d0
+AdminImports.attachments	634de114775082f0
 AdminImports.chip	b36c149f61f50d60
 AdminImports.committed	b5c120b316c237a0
 AdminImports.committing	096b73624b092bdc
@@ -1662,6 +1667,7 @@ AdminImports.savedIn	0bb2a6d7375cc9da
 AdminImports.showAll	2150d8df37e48957
 AdminImports.skipped	c83bffd9361f452d
 AdminImports.status	920e413c7d411b61
+AdminImports.storage	a69c4dece144a46e
 AdminImports.subtitle	33a39b083abf445c
 AdminImports.timing	fc4e84255a41a3a2
 AdminImports.title	7df60b64e7ef61e3

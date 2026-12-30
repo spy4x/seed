@@ -246,9 +246,9 @@ export default {
   "GroupEditor.switch": "التبديل إلى هذه المجموعة",
   "GroupEditor.transfer": "نقل الملكية",
   "GroupEditor.export": "تصدير بصيغة JSON",
-  "GroupEditor.exportHint": "الملف الوحيد الذي يمكنك إعادة استيراده",
+  "GroupEditor.exportHint": "الملف الوحيد الذي يمكنك إعادة استيراده. لا يشمل المرفقات.",
   "GroupEditor.exportSpreadsheets": "تصدير إلى جداول بيانات",
-  "GroupEditor.exportSpreadsheetsHint": "ملف ZIP لتطبيق جداول بيانات أو لمحاسبك",
+  "GroupEditor.exportSpreadsheetsHint": "ملف ZIP لتطبيق جداول بيانات أو لمحاسبك. لا يشمل المرفقات.",
   "GroupEditor.exporting": "جارٍ التجهيز…",
   "GroupEditor.offline": "أنت دون اتصال",
   "GroupEditor.moveAll": "نقل كل البيانات…",
@@ -393,6 +393,7 @@ export default {
     "هذا الملف من إصدار أحدث من التطبيق. حدّث التطبيق، أو صدّر الملف مجددًا من إصدار مطابق.",
   "GroupImport.notExport": "هذا ليس ملف تصدير لمجموعة.",
   "GroupImport.tooLarge": "حجم الملف أكبر من {size} ميغابايت.",
+  "GroupImport.uploading": "جارٍ رفع الملف…",
   "GroupImport.checking": "جارٍ فحص الملف…",
   "GroupImport.contains": "يحتوي على: {contents}.",
   "GroupImport.skipped": "لن يُستورد ما يلي لأنه مُعطَّل في هذا التطبيق: {contents}.",
@@ -405,9 +406,12 @@ export default {
   "GroupImport.offline": "فحص الملف واستيراده يحتاجان إلى اتصال. سيبقى ملفك محددًا.",
   "GroupImport.file": "ملف التصدير",
   "GroupImport.fileHint": "ملف .json صُدّر من مجموعة، بحجم {size} ميغابايت كحدّ أقصى.",
+  "GroupImport.fileHintAnySize": "ملف .json صُدّر من مجموعة، بأي حجم.",
   "GroupImport.browse": "اختيار ملف",
   "GroupImport.chooseAnother": "اختيار ملف آخر",
   "GroupImport.retry": "حاول مجددًا",
+  "GroupImport.uncertain": "تعذّر تأكيد الاستيراد. قد تكون «{name}» ضمن مجموعاتك بالفعل.",
+  "GroupImport.checkGroups": "تحقّق من المجموعات",
   "GroupImport.uncheckedHint": "تحقّق من اتصالك وحاول مجددًا. لم يُحفظ شيء.",
   "GroupImport.more": {
     "zero": "ولا شيء آخر",
@@ -431,6 +435,20 @@ export default {
       "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لـ{count} ملاحظة كحدّ أقصى. يحتوي هذا الملف على {notes}.",
     "other":
       "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لـ{count} ملاحظة كحدّ أقصى. يحتوي هذا الملف على {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "zero":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي لا تتسع لأي ملاحظة. يحتوي هذا الملف على أكثر من ذلك.",
+    "one":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لملاحظة واحدة فقط. يحتوي هذا الملف على أكثر من ذلك.",
+    "two":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لملاحظتين فقط. يحتوي هذا الملف على أكثر من ذلك.",
+    "few":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لـ{count} ملاحظات كحدّ أقصى. يحتوي هذا الملف على أكثر من ذلك.",
+    "many":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لـ{count} ملاحظة كحدّ أقصى. يحتوي هذا الملف على أكثر من ذلك.",
+    "other":
+      "تبدأ المجموعة الجديدة على الخطة المجانية، وهي تتسع لـ{count} ملاحظة كحدّ أقصى. يحتوي هذا الملف على أكثر من ذلك.",
   },
   "GroupImport.planMembers": {
     "zero":
@@ -1109,6 +1127,8 @@ export default {
   "PlanOffer.buy": "شراء {product}",
   "OwnedPlan.text": "دُفعت مرة واحدة، دون تجديد.",
   "OwnedPlan.ending": "ينتهي اشتراكك في {date} ولن يُخصم منك مرة أخرى.",
+  "OwnedPlan.pastDue":
+    "ينتهي اشتراكك في {date} ولا يتجدد. وحتى ذلك الحين قد تحاول Stripe تحصيل الدفعة التي فشلت.",
   "OwnedPlan.cancel": "لقد اشتريت {plan} بالفعل، فلن تخسر شيئًا بالإلغاء.",
   "PurchaseList.quantity": "الكمية: {count}",
   "PurchaseList.limit": {
@@ -2042,6 +2062,11 @@ export default {
   "ProfileSecurity.noPassword": "لا توجد. أنت تسجّل الدخول عبر {names}.",
   "ProfileSecurity.passwordAsked": "تُطلب عند تسجيل الدخول من جهاز جديد.",
   "ProfileSecurity.twoFactor": "التحقق بخطوتين",
+  "ProfileSecurity.saveCodes": "احفظ رموز الاسترداد",
+  "ProfileSecurity.codesHint":
+    "إذا تعذّر عليك الوصول إلى تطبيق المصادقة، فاستخدم أحد هذه الرموز لتسجيل الدخول. كل رمز صالح لمرة واحدة. احتفظ بالرموز في مكان آمن، فلن تظهر لك مرة أخرى.",
+  "ProfileSecurity.downloadCodes": "تنزيل الرموز",
+  "ProfileSecurity.savedCodes": "حفظت رموزي",
   "ProfileSecurity.twoFactorText":
     "يطلب تسجيل الدخول أيضًا رمزًا من تطبيق المصادقة، فلا تكفي كلمة مرور مسرّبة وحدها.",
   "ProfileSecurity.app": "تطبيق المصادقة",
@@ -2074,6 +2099,10 @@ export default {
   "ProfileSecurity.turningOn": "جارٍ التفعيل…",
   "ProfileSecurity.turnOn": "تفعيل",
   "ProfileSecurity.turnOffTitle": "إيقاف التحقق بخطوتين؟",
+  "ProfileSecurity.usePasskey": "استخدام تسجيلي الأخير للدخول بمفتاح مرور",
+  "ProfileSecurity.turnOffWarning": "لن يُطلب رمز عند تسجيل الدخول بعد الآن.",
+  "ProfileSecurity.passkeyRetry":
+    "إذا سجّلت الدخول آخر مرة بطريقة أخرى أو قبل أكثر من خمس دقائق، فسجّل الدخول مجددًا بمفتاح المرور. ثم عُد وحاول مرة أخرى خلال خمس دقائق.",
   "ProfileSecurity.turnOffCode":
     "لن يُطلب رمز عند تسجيل الدخول بعد الآن. أدخل رمزًا من تطبيق المصادقة لنتأكد أنه أنت. يمكنك إعادة تفعيل التحقق بخطوتين متى شئت.",
   "ProfileSecurity.turnOffPassword":
@@ -2863,7 +2892,15 @@ export default {
   "AuthScreen.signedInText": "لا شيء مطلوب منك هنا.",
   "AuthScreen.newHere": "جديد هنا؟ <link>أنشئ حسابًا</link>",
   "AuthScreen.haveAccount": "لديك حساب بالفعل؟ <link>سجّل الدخول</link>",
-  "AuthScreen.lostDevice": "فقدت جهازك؟ <link>العودة إلى تسجيل الدخول</link>",
+  "AuthScreen.lostDevice": "فقدت جهازك؟ استخدم رمز استرداد",
+  "AuthScreen.recoveryTitle": "استخدم رمز استرداد",
+  "AuthScreen.recoveryHint":
+    "أدخل أحد الرموز التي حفظتها عند إعداد التحقق بخطوتين. كل رمز صالح لمرة واحدة.",
+  "AuthScreen.recoveryCode": "رمز الاسترداد",
+  "AuthScreen.recoveryMissing": "أدخل رمز استرداد.",
+  "AuthScreen.recoveryRejected":
+    "هذا الرمز غير صحيح أو سبق استخدامه. تحقّق منه أو جرّب رمز استرداد آخر.",
+  "AuthScreen.useAuthenticator": "استخدم رمزًا من تطبيق المصادقة بدلًا من ذلك",
   "AuthScreen.sending": "جارٍ الإرسال…",
   "AuthScreen.orCreate": "أو أنشئ حسابًا",
   "AuthScreen.price": "تبدأ على الخطة المجانية.",

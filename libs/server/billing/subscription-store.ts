@@ -76,7 +76,7 @@ export async function refusalOf(
 /**
  * Stores one webhook event's subscription for the group or person in `holder`, whose own row the
  * caller has locked, by the rules `PostgresBillingRepository.applyEvent` describes: an older event
- * changes nothing, and a second subscription that pays beside the held one is recorded as a
+ * of the same subscription cannot roll it back, and a second paying subscription is recorded as a
  * duplicate instead. A {@link Refusal} when the held subscription stays as it was.
  *
  * `handedOver` says the event's customer paid for a group before a transfer of ownership; never so
@@ -92,11 +92,7 @@ export async function storeSubscription(
   const key = sql(holder.key)
   const { subscription } = event
   const rank = EVENT_RANK[event.type]
-  // A different subscription than the one held takes over when it pays and the held one no longer
-  // does (a duplicate of a paying one is caught below), or when the held one has ended. One that
-  // does not pay, such as a late failed charge or the end of an old subscription, never takes the
-  // plan of the one held. Nor does one on a price no plan maps to: the plan the held one still
-  // pays for would be lost.
+  // Only a payment on a known price can take over regardless of the held event's time.
   const paying = PAYING_STATUSES.includes(subscription.status) && !unknownPrice
   // The grace period counts from the first past-due event of this subscription: a later one
   // (Stripe's `unpaid` arrives as past due too) keeps the stored start, and any other status
@@ -120,11 +116,8 @@ export async function storeSubscription(
   // and refunds the newcomer. After a transfer of ownership the held one
   // only runs out its period, so the new owner's takes over; the old owner's own events, from a
   // handed-over customer, are no newcomer.
-  if (
-    paying && !handedOver && before !== undefined &&
-    before.providerSubscriptionId !== subscription.id &&
-    PAYING_STATUSES.includes(before.status) && !before.handedOver
-  ) {
+  const different = before !== undefined && before.providerSubscriptionId !== subscription.id
+  if (different && !handedOver) {
     // A different checkout can have paid earlier too. Only a known cancellation distinguishes
     // a late payment for a subscription this holder has already replaced.
     const replaced = await sql`
@@ -132,8 +125,21 @@ export async function storeSubscription(
       WHERE ${key} = ${holder.id} AND provider_subscription_id = ${subscription.id}
     `
     if (replaced.length > 0) return "stale"
-    await recordDuplicateSubscription(sql, holder, subscription)
-    return "canceling"
+    // The group caller already checks this before resolving the owner. A personal duplicate
+    // awaiting its refund cannot take over when the held subscription stops paying either.
+    if (holder.table === "user_subscriptions" && !PAYING_STATUSES.includes(before.status)) {
+      const duplicate = await sql`
+        SELECT 1 FROM billing_duplicate_subscriptions
+        WHERE provider_subscription_id = ${subscription.id}
+      `
+      if (duplicate.length > 0) {
+        return PLAN_GRANTING_STATUSES.includes(subscription.status) ? "canceling" : "stale"
+      }
+    }
+    if (paying && PAYING_STATUSES.includes(before.status) && !before.handedOver) {
+      await recordDuplicateSubscription(sql, holder, subscription)
+      return "canceling"
+    }
   }
   // On a price no plan maps to, the held subscription keeps the plan it has. Any other one, or one
   // that has ended, gets no plan: a first subscription is still stored, so nobody can pay twice
@@ -214,11 +220,12 @@ export async function storeSubscription(
         ELSE EXCLUDED.canceled_at
       END,
       updated_at = CURRENT_TIMESTAMP
-    WHERE (held.provider_event_at, held.provider_event_rank)
-        <= (EXCLUDED.provider_event_at, EXCLUDED.provider_event_rank)
-      AND (held.provider_subscription_id = EXCLUDED.provider_subscription_id
-        OR (NOT ${handedOver}
-          AND (held.status = ${SubscriptionStatus.Canceled} OR ${paying})))
+    WHERE ${different && !handedOver && paying}
+      OR ((held.provider_event_at, held.provider_event_rank)
+          <= (EXCLUDED.provider_event_at, EXCLUDED.provider_event_rank)
+        AND (held.provider_subscription_id = EXCLUDED.provider_subscription_id
+          OR (NOT ${handedOver} AND held.status = ${SubscriptionStatus.Canceled}
+            AND EXCLUDED.status <> ${SubscriptionStatus.Canceled})))
     RETURNING ${key}
   `
   if (written.length === 0) {
@@ -237,10 +244,7 @@ export async function storeSubscription(
     if (unknownPrice && !handedOver) return "stale"
     return await refusalOf(sql, subscription)
   }
-  if (
-    before?.status === SubscriptionStatus.Canceled &&
-    before.providerSubscriptionId !== subscription.id
-  ) {
+  if (different && before.status === SubscriptionStatus.Canceled) {
     await sql`
       INSERT INTO billing_replaced_subscriptions (${key}, provider_subscription_id)
       VALUES (${holder.id}, ${before.providerSubscriptionId})

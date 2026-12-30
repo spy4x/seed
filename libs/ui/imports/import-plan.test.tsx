@@ -5,6 +5,7 @@
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
@@ -97,7 +98,9 @@ describe("the picker of a group whose plan has no room", () => {
     await draw(picker({ recent: [refused, summary({ kind: `bank` })] }))
     expect(has("import-options")).toBe(false)
     expect(document.querySelector("#import-file") === null).toBe(true)
-    expect(billing()?.getAttribute("href")).toContain("/billing")
+    expect(billing()?.getAttribute("href")).toBe(
+      "/groups/g1/billing?picker=accountId%3D%26kind%3Dbank",
+    )
     const words = [...document.querySelectorAll(`[data-e2e="import-recent-item"]`)]
       .map((item) => item.textContent)
     expect(words[0]).toContain("Not imported yet")
@@ -128,6 +131,7 @@ describe("the picker of a group whose plan has no room", () => {
     await draw(picker({ plan: null }))
     await draw(picker({ plan: { refusal: NONE, refused: true } }))
     expect(focused()).toBe("plan-refusal")
+    expect(find("plan-refusal")!.querySelector("[role=status]") !== null).toBe(true)
   })
 
   it("keeps focus where it is when the plan is read again", async () => {
@@ -181,16 +185,25 @@ const waiting = (overrides: Partial<ImportRefusal> = {}) =>
   })
 const committing = summary({ status: ImportStatus.COMMITTING })
 
+function expectRefusalBeforePreview() {
+  const form = find("import-submit")!.closest("form")!
+  const notices = form.querySelectorAll('[data-e2e="plan-refusal"]')
+  expect(notices.length).toBe(1)
+  for (const target of ["select", "tbody tr"]) {
+    expect(notices[0].compareDocumentPosition(form.querySelector(target)!) & 4).toBe(4)
+  }
+}
+
 describe("an import whose save the plan refused", () => {
-  it("says so over the buttons, with until when the file is kept, and can be saved again", async () => {
+  it("explains a reopened refusal before the mapper and preview and allows another save", async () => {
     let commits = 0
     const onCommit = () => commits++
     const mapping = { title: 0, content: 1 }
     await draw(screen({ summary: waiting(), mapping, mayUpgrade: true, onCommit }))
     expect(text("plan-refusal-kept")).toContain("30 Dec 2026, 14:05")
-    expect(billing()?.getAttribute("href")).toContain(summary().groupId)
+    expect(billing()?.getAttribute("href")).toBe(`/groups/${summary().groupId}/billing`)
     const submit = find("import-submit")!
-    expect(find("plan-refusal")!.compareDocumentPosition(submit) & 4).toBe(4)
+    expectRefusalBeforePreview()
     const press = new window.SubmitEvent("submit", { bubbles: true, cancelable: true })
     await act(() => void submit.closest("form")!.dispatchEvent(press as unknown as Event))
     expect(commits).toBe(1)
@@ -204,23 +217,45 @@ describe("an import whose save the plan refused", () => {
     expect(many).toContain("Nothing was imported")
   })
 
-  it("is heard once: the notice takes focus, not the heading, and the status stays silent", async () => {
+  it("focuses a region named by the full refusal after the mapper settles", async () => {
+    using time = new FakeTime()
     await draw(screen({ summary: committing }))
     await draw(screen({ summary: waiting() }))
+    expectRefusalBeforePreview()
+    expect(focused()).not.toBe("plan-refusal")
+    time.tick(1000)
     expect(focused()).toBe("plan-refusal")
+    const notice = find("plan-refusal")!
+    expect(notice.getAttribute("role")).toBe("region")
+    const label = document.getElementById(notice.getAttribute("aria-labelledby")!)
+    expect(label?.textContent).toBe(notice.textContent)
+    expect(notice.querySelectorAll("[role=status], [role=alert], [aria-live]").length).toBe(0)
     expect(text("import-status")).toBe("")
   })
 
+  it("leaves focus on a control reached before the announcement", async () => {
+    using time = new FakeTime()
+    await draw(screen({ summary: committing }))
+    await draw(screen({ summary: { ...waiting(), keptUntil: null } }))
+    find("import-submit")!.focus()
+    time.tick(1000)
+    expect(focused()).toBe("import-submit")
+  })
+
   it("keeps focus where it is when the page is read again", async () => {
+    using time = new FakeTime()
     await draw(screen({ summary: committing }))
     await draw(screen({ summary: waiting() }))
+    time.tick(1000)
     find("import-submit")!.focus()
     await draw(screen({ summary: waiting() }))
+    time.tick(1000)
     expect(focused()).toBe("import-submit")
   })
 
   it("leaves focus alone when the page opens on it", async () => {
     await draw(screen({ summary: waiting() }))
+    expect(find("plan-refusal")!.querySelector("[role=status]") !== null).toBe(true)
     expect(document.activeElement === document.body).toBe(true)
     expect(text("import-status")).not.toBe("")
   })

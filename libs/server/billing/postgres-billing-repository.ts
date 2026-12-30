@@ -240,8 +240,9 @@ export class PostgresBillingRepository implements BillingRepository {
 
   /**
    * Applies one verified webhook event in a single transaction: the event id is stored first, so a
-   * second delivery finds it and changes nothing; then the group's subscription is replaced only
-   * when the event is not older than the one it holds. The first subscription or a change to its
+   * second delivery finds it and changes nothing. An older event cannot roll back the same
+   * subscription. A different one can take over even if its payment predates the held one's
+   * cancellation or failed payment. The first subscription or a change to its
    * plan, status, billing period or cancellation flag records `group.plan.changed` in the outbox.
    * A failure rolls back the event id too, so the provider's retry is applied in full.
    *
@@ -324,14 +325,19 @@ export class PostgresBillingRepository implements BillingRepository {
         return await applyPersonalEvent(transaction, userId, event, unknownPrice)
       }
 
-      const [{ held, refused }] = await transaction<{ held: boolean; refused: boolean }[]>`
+      const [{ held, refused, replaced }] = await transaction<
+        { held: boolean; refused: boolean; replaced: boolean }[]
+      >`
         SELECT EXISTS (
           SELECT 1 FROM subscriptions
           WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
         ) AS held, EXISTS (
           SELECT 1 FROM billing_duplicate_subscriptions
           WHERE provider_subscription_id = ${subscription.id}
-        ) AS refused
+        ) AS refused, EXISTS (
+          SELECT 1 FROM billing_replaced_subscriptions
+          WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
+        ) AS replaced
       `
       if (!held && refused) {
         return PLAN_GRANTING_STATUSES.includes(subscription.status) ? "canceling" : "stale"
@@ -364,6 +370,8 @@ export class PostgresBillingRepository implements BillingRepository {
           PLAN_GRANTING_STATUSES.includes(subscription.status) &&
           handedOver?.providerSubscriptionId !== subscription.id
         ) {
+          // A payment for a canceled plan the group replaced predates the transfer or deletion.
+          if (replaced) return "stale"
           await recordDuplicateSubscription(
             transaction,
             { key: "group_id", id: group.id },
@@ -470,7 +478,7 @@ export class PostgresBillingRepository implements BillingRepository {
 
 /**
  * Queues the owner's mails this change calls for: a payment that just failed, a cancellation just
- * made, and, for a new, moved or resumed trial, the notice {@link trialNoticeAt} before its end. Each
+ * made or revealed by payment recovery, and the notice before a new, moved or resumed trial. Each
  * job checks again when it runs that its notice still holds.
  */
 async function scheduleNotices(
@@ -480,13 +488,18 @@ async function scheduleNotices(
   before: HeldRow | undefined,
   after: SubscriptionEvent["subscription"],
 ): Promise<void> {
-  const live = after.status !== SubscriptionStatus.Canceled
-  if (
-    after.status === SubscriptionStatus.PastDue && before?.status !== SubscriptionStatus.PastDue
-  ) {
+  const same = before?.providerSubscriptionId === after.id
+  const pastDue = after.status === SubscriptionStatus.PastDue
+  if (pastDue && (!same || before.status !== SubscriptionStatus.PastDue)) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PaymentFailed, groupId, occurredAt)
   }
-  if (live && after.cancelAtPeriodEnd && !before?.cancelAtPeriodEnd) {
+  // Payment failure takes priority. Queue the cancellation only once it can be mailed.
+  const recovered = before?.status === SubscriptionStatus.PastDue &&
+    (after.status === SubscriptionStatus.Active || after.status === SubscriptionStatus.Trialing)
+  if (
+    after.cancelAtPeriodEnd && !pastDue && after.status !== SubscriptionStatus.Canceled &&
+    (!same || !before.cancelAtPeriodEnd || recovered)
+  ) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PlanEnding, groupId, occurredAt)
   }
   if (
