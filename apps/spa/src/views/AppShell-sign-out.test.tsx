@@ -287,6 +287,13 @@ it("links demo guests to the configured real sign-up page at sign-out", async ()
   expect(seen()).toEqual(NOTHING)
 })
 
+it("links demo guests to the configured real sign-up page in the banner", async () => {
+  demoMode.value = true
+  demoSignUpUrl.value = "https://app.example.com/sign-up"
+  await draw({ user: GUEST })
+  expect(find("[data-e2e=guest-banner] a")?.getAttribute("href")).toBe(demoSignUpUrl.value)
+})
+
 it("switching groups keeps a new tag without asking, then sign-out still asks", async () => {
   const work = "0190a000-0000-7000-8000-0000000000a2"
   const [home] = groupsStore.groups.value

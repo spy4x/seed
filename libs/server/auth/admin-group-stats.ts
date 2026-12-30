@@ -16,6 +16,7 @@ import {
   ADMIN_FILE_AUDIT_KINDS,
   type AdminGroupStats,
 } from "@domain/identity"
+import { hasPaid, joinReceipts } from "../billing/payment-evidence.ts"
 
 const ONE_WEEK = 7 * ONE_DAY_IN_MILLISECONDS
 
@@ -160,7 +161,8 @@ export async function groupStats(sql: postgres.Sql, now: Date): Promise<AdminGro
   `
 
   // Paying is a subscription that has paid and still bills; a gift lives in `billing_gifts` and is
-  // never read here. A cancelled trial never paid, so it is no cancelled paying group.
+  // never read here. One that never paid is neither new nor cancelled: a trial whose first charge
+  // failed, or a full discount.
   const [paid] = await sql<
     {
       paying: number
@@ -172,20 +174,21 @@ export async function groupStats(sql: postgres.Sql, now: Date): Promise<AdminGro
   >`
     SELECT
       COUNT(*) FILTER (
-        WHERE s.ever_active AND s.status IN (${BillingStatus.Active}, ${BillingStatus.PastDue})
+        WHERE s.status IN (${BillingStatus.Active}, ${BillingStatus.PastDue})
       )::int AS paying,
       COUNT(*) FILTER (WHERE s.active_since >= ${weekAgo})::int AS new_paying,
       COUNT(*) FILTER (
         WHERE s.active_since >= ${twoWeeksAgo} AND s.active_since < ${weekAgo}
       )::int AS new_paying_before,
-      COUNT(*) FILTER (WHERE s.ever_active AND s.canceled_at >= ${weekAgo})::int AS cancelled,
+      COUNT(*) FILTER (WHERE s.canceled_at >= ${weekAgo})::int AS cancelled,
       COUNT(*) FILTER (
-        WHERE s.ever_active AND s.canceled_at >= ${twoWeeksAgo} AND s.canceled_at < ${weekAgo}
+        WHERE s.canceled_at >= ${twoWeeksAgo} AND s.canceled_at < ${weekAgo}
       )::int AS cancelled_before
     FROM subscriptions s
     JOIN groups g ON g.id = s.group_id
     JOIN users o ON o.id = g.owner_user_id
-    WHERE o.guest_since IS NULL
+    ${joinReceipts(sql)}
+    WHERE o.guest_since IS NULL AND ${hasPaid(sql)}
   `
 
   const live = cohortWeeks(
