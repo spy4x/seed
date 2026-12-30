@@ -297,6 +297,43 @@ Deno.test(`public testimonials serve a picture's bytes only while a listed quote
   })
 })
 
+Deno.test(`public testimonials hide a deleted account's quote until the account is restored`, async () => {
+  await withSchema(async (sql) => {
+    const feedback = new PostgresFeedback(sql)
+    const maya = await person(sql, `Maya`, `maya@example.com`)
+    const li = await person(sql, `Li`, `li@example.com`)
+    const actor = { userId: await person(sql, `Olga`, `olga@example.com`), requestId: null }
+    const own = await picture(sql, maya)
+    const quote = { message: `Hi`, quoteName: `M. C.`, quotePictureId: own }
+    const other = { message: `Hello`, quoteName: null, quotePictureId: null }
+    for (const [userId, item] of [[li, other], [maya, quote]] as const) {
+      const id = uuidV7()
+      await feedback.add(id, userId, fields(item.message, { mayQuote: true, ...item }))
+      await feedback.setTestimonialApproval(id, true, actor)
+    }
+    const app = createPublicTestimonialsRoute(
+      () => feedback.publicTestimonials(),
+      (_, next) => next(),
+      {
+        picture: (pictureId) => anyPicture(sql, pictureId),
+        readFile: () => Promise.resolve(new Uint8Array([1])),
+      },
+    )
+    const list = async () => await (await app.request(`/`)).json()
+    const pictureStatus = async () => (await app.request(`/pictures/${own}`)).status
+    expect(await list()).toEqual([quote, other])
+    expect(await pictureStatus()).toBe(200)
+
+    await sql`UPDATE users SET deleted_at = now() WHERE id = ${maya}`
+    expect(await list()).toEqual([other])
+    expect(await pictureStatus()).toBe(404)
+
+    await sql`UPDATE users SET deleted_at = NULL WHERE id = ${maya}`
+    expect(await list()).toEqual([quote, other])
+    expect(await pictureStatus()).toBe(200)
+  })
+})
+
 Deno.test(`lists and counts only seeded feedback for the public demo administrator`, async () => {
   await withSchema(async (sql) => {
     const fake = await person(sql, `Maya`, `maya@example.com`)

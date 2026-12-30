@@ -187,6 +187,18 @@ describe("group import store", () => {
     expect(offline.state.value).toEqual({ step: "unchecked" })
   })
 
+  it("says a support view is read-only when it refuses the check", async () => {
+    const store = createGroupImportStore(
+      harness({
+        "POST /api/groups/import/check": [403, {
+          error: { code: "forbidden", message: "Read only", reason: "VIEW_ONLY" },
+        }],
+      }).ports,
+    )
+    await store.choose(file())
+    expect(store.state.value).toEqual({ step: "unchecked", viewOnly: true })
+  })
+
   it("ignores the answer for a file the person replaced", async () => {
     let answer: (response: Response) => void = () => {}
     const ports: GroupFilePorts = {

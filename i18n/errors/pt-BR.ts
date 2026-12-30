@@ -229,6 +229,8 @@ export default {
     "O endereço fica travado depois que o post é publicado. Use Alterar URL para mudá-lo.",
   "Reason.SLUG_TAKEN": "Este endereço já está em uso. Escolha outro.",
   "Reason.SLUG_UNCHANGED": "Esse já é o endereço.",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "O formulário ainda não estava pronto, então nada foi enviado. Aguarde alguns segundos e tente de novo.",
   "Reason.SOURCE_NOT_FOUND": "Esta origem não existe mais.",
   "Reason.TAG_LIMIT_REACHED": "Este grupo não pode ter mais etiquetas. Exclua uma antes.",
   "Reason.TAG_NAME_TAKEN": "Já existe uma etiqueta com este nome.",

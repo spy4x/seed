@@ -73,6 +73,8 @@ export default {
   "SubscribeForm.botCheckRefused": "Confirm you are a person, then try again.",
   "SubscribeForm.botCheckNoScript":
     "The bot check needs JavaScript. Turn it on in your browser to subscribe.",
+  "SubscribeForm.ticketRefused":
+    "This form wasn't ready, so nothing was sent. Wait a few seconds, then press Subscribe again.",
   "SubscriptionConfirm.askAgain": "Ask for a new link",
   "SubscriptionConfirm.doneTitle": "You're subscribed",
   "SubscriptionConfirm.doneText":
