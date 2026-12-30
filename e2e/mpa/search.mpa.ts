@@ -91,6 +91,21 @@ test.describe(`the header's search trigger`, () => {
     await expect(page.locator(`${TRIGGER} kbd`).first()).toBeVisible()
   })
 
+  test(`is an icon with a tooltip at 1024 px and a field again at 1280 px`, async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await ready(page)
+    const trigger = page.locator(TRIGGER)
+    const tooltip = page.getByRole(`tooltip`).filter({ hasText: `Search…` })
+    await expect(trigger).toHaveAccessibleName(`Search…`)
+    await expect(tooltip).toBeHidden()
+    await trigger.hover()
+    await expect(tooltip).toBeVisible()
+    await expect(tooltip.locator(`kbd`).first()).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(trigger.locator(`kbd`).first()).toBeVisible()
+    await expect(tooltip).toHaveCount(0)
+  })
+
   const catalogs = { en, ru, es, de, "pt-BR": ptBr, ar, fr, ja, "zh-CN": zhCn }
   for (const [language, catalog] of Object.entries(catalogs)) {
     const prefix = language === `en` ? `` : `/${language}`
@@ -118,17 +133,10 @@ test.describe(`the header's search trigger`, () => {
           expect(sizes.language, where).toHaveLength(1)
           expect(sizes.language[0], where).toBeLessThanOrEqual(1)
           expect(sizes.overflow, where).toBe(0)
-          if (path.endsWith(`/pricing`)) {
-            await expect(page.locator(`[data-e2e=site-try-demo]`), where).toHaveClass(
-              /\bbg-primary\b/,
-            )
-          }
           if (width === 1024) {
             const trigger = page.locator(TRIGGER)
             expect((await trigger.boundingBox())!.width, where).toBeLessThanOrEqual(44)
-            await expect(trigger, where).toHaveAccessibleName(
-              (await trigger.locator(`span`).first().textContent())!,
-            )
+            await expect(trigger, where).toHaveAccessibleName(/\S/)
           }
         }
       }

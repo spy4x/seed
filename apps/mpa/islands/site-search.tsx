@@ -1,5 +1,5 @@
 import type { JSX } from "preact"
-import { useEffect } from "preact/hooks"
+import { useEffect, useState } from "preact/hooks"
 import { type Catalog, createTranslator } from "@spy4x/platform/universal/i18n"
 import { createThemeStore, ThemeValue } from "@spy4x/preact-signals/theme"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
@@ -73,6 +73,9 @@ export function reportSearch(
  */
 const theme = createThemeStore()
 
+/** From `lg` to `xl`, where the full nav leaves no room for the search field. */
+const ICON_MEDIA = `(width >= 64rem) and (width < 80rem)`
+
 /**
  * The header's search: a magnifier on a phone and from `lg` to `xl`, a field with its Ctrl/⌘+K
  * hint at other widths, and the palette it opens on a click, Ctrl/⌘+K or `/`, over the site's
@@ -80,6 +83,14 @@ const theme = createThemeStore()
  */
 export default function SiteSearchIsland(props: SiteSearchIslandProps): JSX.Element {
   useEffect(() => theme.attach(), [])
+  const [icon, setIcon] = useState(false)
+  useEffect(() => {
+    const media = matchMedia(ICON_MEDIA)
+    const follow = () => setIcon(media.matches)
+    follow()
+    media.addEventListener(`change`, follow)
+    return () => media.removeEventListener(`change`, follow)
+  }, [])
   const dark = theme.actual.value === ThemeValue.DARK
   const links: SiteSearchCommand[] = props.links.map(({ id, label, href }) => ({
     id,
@@ -111,10 +122,12 @@ export default function SiteSearchIsland(props: SiteSearchIslandProps): JSX.Elem
         groupOrder={props.groupOrder}
         onSearched={(event) => reportSearch(event, (globalThis as { umami?: UmamiTracker }).umami)}
         dataE2E="site-search"
+        // The library's magnifier has a tooltip. The classes below draw the same one until hydration.
+        trigger={icon ? `icon` : `field`}
         // A magnifier on a phone and from `lg` to `xl`, where the full nav leaves no room for a
         // field; else the field with its hint. In the magnifier the hint goes and the field's word
         // is only read, as it is the button's name.
-        class="max-sm:w-11 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent max-sm:px-0 max-sm:[&>span]:sr-only max-sm:[&>span+span]:hidden sm:w-56 lg:max-xl:w-9 lg:max-xl:justify-center lg:max-xl:border-transparent lg:max-xl:bg-transparent lg:max-xl:px-0 lg:max-xl:[&>span]:sr-only lg:max-xl:[&>span+span]:hidden"
+        class="max-sm:w-11 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent max-sm:px-0 max-sm:[&>span]:sr-only max-sm:[&>span+span]:hidden sm:w-56 lg:max-xl:w-9 lg:max-xl:justify-center lg:max-xl:border-transparent lg:max-xl:bg-transparent lg:max-xl:px-0 lg:max-xl:[&>svg]:size-5 lg:max-xl:[&>span]:sr-only lg:max-xl:[&>span+span]:hidden"
       />
     </I18nContext.Provider>
   )
