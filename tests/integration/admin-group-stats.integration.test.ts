@@ -455,6 +455,8 @@ Deno.test(`deleted members count once each in both rolling weeks until their act
     const id = await group(sql, await person(sql), JOINED)
     const first = await person(sql)
     const second = await person(sql)
+    // This other group's only act sits exactly at the excluded end.
+    await act(sql, await group(sql, await person(sql), JOINED), first, NOW)
     for (const age of [WEEK, 2 * WEEK]) {
       await act(sql, id, first, ago(age))
       await act(sql, id, first, ago(age - 1))
