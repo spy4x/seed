@@ -23,6 +23,7 @@ function detail(updatedAt: string, overrides: Partial<AdminBillingDetail[`custom
       trialEnd: null,
       pastDueSince: null,
       everActive: true,
+      hasPaid: true,
       handedOver: false,
       founding: false,
       previousOwner: null,

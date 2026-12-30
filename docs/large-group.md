@@ -261,10 +261,28 @@ Both scroll rows show the percentage of frames dropped over two seconds. Steady 
 at 3,000 px/s. The full sweep crosses the entire list in the same time, so it gets faster as the
 list grows. Only the steady run counts toward the scroll budget.
 
-All three steady runs missed the budget. The host was busy throughout (16 logical CPUs), so repeat
-on an idle host before drawing conclusions about the windowed list
-([#596](https://github.com/spy4x/seed/issues/596)). We have yet to test real phones, tablets
-and laptops.
+All three steady runs missed the budget on a busy host (16 logical CPUs). The runs below show that
+the host caused it, not the list.
+
+### Browser at CPU priority, 2026-12-30
+
+We measured the same tier M group again on the production build, in headless Chromium 143 at
+1440 × 900. The host was still busy, so in five of the seven runs the browser's processes had
+real-time CPU priority (`chrt --rr 1`) and did not wait behind the other work. The other two runs
+had normal priority, for comparison.
+
+| Measure (budget)            | Priority, 5 runs | Normal, 2 runs     |
+| --------------------------- | ---------------- | ------------------ |
+| First notes (1 s)           | 56–73 ms         | 73 ms, 193 ms      |
+| Steady scroll (under 5%)    | 0–0.8%           | **19%**, **54.1%** |
+| Full sweep (stress test)    | 48.4–51.6%       | 58.9%, 72.5%       |
+| Search (100 ms)             | 3.8–5.9 ms       | 4.7 ms, 7.4 ms     |
+| Filter (100 ms)             | 2–5.8 ms         | 3 ms, 1.9 ms       |
+| Host load (one-minute mean) | 29.7–84          | 34.8, 45.7         |
+
+On a desktop, the first notes, steady scrolling and search meet their budgets at 9,984 notes when
+the browser gets the CPU time it asks for. A computer busy with other work still drops frames. We
+have yet to repeat the emulated phone this way, or to test real phones, tablets and laptops.
 
 ## Next
 

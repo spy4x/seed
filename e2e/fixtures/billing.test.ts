@@ -104,7 +104,7 @@ Deno.test("subscriptionWebhook dates each event later than the last and keys it 
   const id = groupId.replaceAll(`-`, ``)
 
   const bodies = []
-  for (const status of [`active`, `canceled`, `active`] as const) {
+  for (const status of [`active`, `canceled`, `past_due`] as const) {
     bodies.push(JSON.parse((await subscriptionWebhook(groupId, status)).data))
   }
 
@@ -115,6 +115,7 @@ Deno.test("subscriptionWebhook dates each event later than the last and keys it 
     `customer.subscription.deleted`,
     `customer.subscription.created`,
   ])
+  expect(bodies.map((body) => body.data.object.status)).toEqual([`active`, `canceled`, `past_due`])
   for (const body of bodies) {
     expect(body.data.object.id).toBe(`sub_${id}`)
     expect(body.data.object.customer).toBe(`cus_${id}`)

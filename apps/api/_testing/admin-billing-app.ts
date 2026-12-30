@@ -57,6 +57,7 @@ export const customer: AdminBillingCustomer = {
   trialEnd: null,
   pastDueSince: null,
   everActive: true,
+  hasPaid: true,
   handedOver: false,
   founding: false,
   previousOwner: null,

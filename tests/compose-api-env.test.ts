@@ -380,3 +380,14 @@ Deno.test("the spa container takes the website's Umami origin and its own websit
     "SPA_UMAMI_WEBSITE_ID=${SPA_UMAMI_WEBSITE_ID:-}",
   )
 })
+
+// The demo's "Create your real account" links (docs/demo.md): the api and the app take one address.
+Deno.test("the api and spa containers receive the demo's sign-up address under their names", async () => {
+  const compose = parse(await Deno.readTextFile(COMPOSE)) as {
+    services?: Record<string, { environment?: string[] }>
+  }
+  expect(compose.services?.api?.environment).toContain("DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}")
+  expect(compose.services?.spa?.environment).toContain(
+    "SPA_DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}",
+  )
+})

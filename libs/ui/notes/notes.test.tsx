@@ -1645,4 +1645,47 @@ describe("NoteEditorScreen in the browser", () => {
 
     expect(find<HTMLButtonElement>("[data-e2e=note-delete]").disabled).toBe(true)
   })
+
+  it("links the blank-title error to the title, and drops it once a title is typed", async () => {
+    const errors = { title: "NoteMessages.titleRequired", form: null }
+    await mount(
+      <NoteEditorScreen {...editing} value={{ ...groceries, title: "  " }} errors={errors} />,
+    )
+    const title = find<HTMLTextAreaElement>("[data-e2e=note-title]")
+    const described = () =>
+      (title.getAttribute("aria-describedby") ?? "").split(" ")
+        .map((id) => document.getElementById(id)?.textContent ?? "").join("")
+    expect(title.hasAttribute("required")).toBe(false)
+    expect(title.getAttribute("aria-required")).toBe("true")
+    expect(title.getAttribute("aria-invalid")).toBe("true")
+    expect(described()).toBe("Enter a title.")
+    expect(focused()).toBe("note-title")
+
+    await rerender(<NoteEditorScreen {...editing} errors={errors} />)
+
+    expect(document.body.textContent).not.toContain("Enter a title.")
+    expect(title.getAttribute("aria-invalid")).toBeNull()
+    expect(title.getAttribute("aria-describedby")).toBeNull()
+  })
+
+  it("keeps a server's words about the title while the person types", async () => {
+    const errors = { title: "The server said no.", form: null }
+    await mount(<NoteEditorScreen {...editing} errors={errors} />)
+
+    expect(find("[data-e2e=note-title]").getAttribute("aria-invalid")).toBe("true")
+    expect(find("[data-e2e=note-title-error]").textContent).toBe("The server said no.")
+  })
+
+  it("moves focus to the title again on a second blank submit", async () => {
+    const save = spy<[]>()
+    const errors = { title: "NoteMessages.titleRequired", form: null }
+    await mount(<NoteEditorScreen {...editorDefaults} errors={errors} onSave={save.fn} />)
+    find("[data-e2e=note-save]").focus()
+    expect(focused()).toBe("note-save")
+
+    await submit("[data-e2e=note-title]")
+
+    expect(save.calls).toHaveLength(1)
+    expect(focused()).toBe("note-title")
+  })
 })

@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
+import { isSiteLanguage } from "@domain/identity"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
 import { NOT_FOUND_SUGGESTIONS, pathWords } from "./error-page.tsx"
@@ -98,7 +99,9 @@ describe(`the 404 page`, () => {
     expect(searchLink(body)).toBe(`/search?q=pricng`)
   })
 
-  it(`suggests in the language of a prefixed address, by the page's English address`, async () => {
+  it(`suggests in the language of a prefixed address, by the page's English address`, {
+    ignore: !isSiteLanguage(`es`),
+  }, async () => {
     const { status, body } = await get(`/es/pricng`)
 
     expect(status).toBe(404)

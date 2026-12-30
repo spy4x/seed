@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
 import { loadIndex } from "@spy4x/search"
+import { isSiteLanguage } from "@domain/identity"
 import { FORM_ACTIONS } from "@ui/shell/progressive.tsx"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
@@ -113,12 +114,16 @@ describe("the site search index", () => {
     }
   })
 
-  it("finds a German section heading in the German index", async () => {
-    const { body } = await get(`/de/search.json`)
-    const hit = loadIndex(body).search(`Produktivbetrieb`, { limit: 1 }).hits[0]?.entry
-    expect(hit?.href).toBe(`/de/pricing#way-run`)
-    expect(hit?.label).toBe(`Im Produktivbetrieb laufen lassen`)
-  })
+  it(
+    "finds a German section heading in the German index",
+    { ignore: !isSiteLanguage(`de`) },
+    async () => {
+      const { body } = await get(`/de/search.json`)
+      const hit = loadIndex(body).search(`Produktivbetrieb`, { limit: 1 }).hits[0]?.entry
+      expect(hit?.href).toBe(`/de/pricing#way-run`)
+      expect(hit?.label).toBe(`Im Produktivbetrieb laufen lassen`)
+    },
+  )
 
   it("titles a translated page in the visitor's language, and a page that is English everywhere in English", () => {
     const labels = new Map(
@@ -229,12 +234,18 @@ describe("searchQuery", () => {
 
 describe("/search.json", () => {
   it("serves an index the browser can load, cacheable, with links in the address's language", async () => {
-    const { status, headers, body } = await get(`/de/search.json`)
-    expect(status).toBe(200)
-    expect(headers.get(`content-type`)).toContain(`application/json`)
-    expect(headers.get(`cache-control`)).toBe(`public, max-age=3600`)
-    const hits = loadIndex(body).search(`stripe`, { limit: 1 }).hits
-    expect(hits[0]?.entry.href).toBe(`/de/features#billing-title`)
+    const cases = [
+      [`en`, `/search.json`, `/features#billing-title`],
+      [`de`, `/de/search.json`, `/de/features#billing-title`],
+    ] as const
+    for (const [, path, href] of cases.filter(([language]) => isSiteLanguage(language))) {
+      const { status, headers, body } = await get(path)
+      expect(status, path).toBe(200)
+      expect(headers.get(`content-type`), path).toContain(`application/json`)
+      expect(headers.get(`cache-control`), path).toBe(`public, max-age=3600`)
+      const hits = loadIndex(body).search(`stripe`, { limit: 1 }).hits
+      expect(hits[0]?.entry.href, path).toBe(href)
+    }
   })
 
   it("leaves the newsletter page out while subscriptions are off", async () => {
@@ -297,8 +308,11 @@ describe("/search", () => {
   })
 
   it("links the results to the address's language", async () => {
-    const { body } = await get(`/de/search?q=stripe`)
-    expect(results(body)[0]).toBe(`/de/features#billing-title`)
-    expect(body).toMatch(/action="\/de\/search"/)
+    const cases = [[`en`, ``], [`de`, `/de`]] as const
+    for (const [, prefix] of cases.filter(([language]) => isSiteLanguage(language))) {
+      const { body } = await get(`${prefix}/search?q=stripe`)
+      expect(results(body)[0]).toBe(`${prefix}/features#billing-title`)
+      expect(body).toContain(`action="${prefix}/search"`)
+    }
   })
 })

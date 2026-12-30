@@ -295,6 +295,52 @@ Deno.test(`the dashboard's group numbers`, async (t) => {
       },
     )
 
+    await t.step(`only groups that have paid count as paying, new or cancelled`, async () => {
+      await reset(sql)
+      await sql`DELETE FROM billing_invoices`
+      const paidIn = async (id: string, amount: number, when: Date) => {
+        const event = uuidV7()
+        await sql`INSERT INTO billing_events (id, event_type) VALUES (${event}, 4)`
+        await sql`INSERT INTO billing_invoices (invoice_id, event_id, occurred_at, subscription_id,
+            amount, currency, decimals)
+          VALUES (${event}, ${event}, ${when}, ${`sub_${id}`}, ${amount}, 'EUR', 2)`
+      }
+      const seed = async (
+        status: BillingStatus,
+        amount: number,
+        dates: { activeSince: Date; canceledAt?: Date },
+      ) => {
+        const id = await group(sql, ada, old)
+        await subscribe(sql, id, status, { everActive: true, ...dates })
+        await paidIn(id, amount, dates.activeSince)
+        // A renewal's receipt never counts its group twice.
+        await paidIn(id, amount, at(dates.activeSince, 12 * HOUR))
+      }
+      const recent = { activeSince: ago(2 * DAY) }
+      const before = { activeSince: ago(9 * DAY) }
+      // Never charged: a trial whose first charge failed, and a full discount.
+      await seed(BillingStatus.PastDue, 0, recent)
+      await seed(BillingStatus.Active, 0, recent)
+      await seed(BillingStatus.Active, 0, before)
+      await seed(BillingStatus.Canceled, 0, { ...before, canceledAt: ago(DAY) })
+      await seed(BillingStatus.Canceled, 0, { ...before, canceledAt: ago(8 * DAY) })
+      expect(await groupStats(sql, NOW)).toMatchObject({
+        paying: 0,
+        newPaying: { current: 0, previous: 0 },
+        cancelled: { current: 0, previous: 0 },
+      })
+      // Charged: one in arrears, one discounted, and two cancelled.
+      await seed(BillingStatus.PastDue, 900, recent)
+      await seed(BillingStatus.Active, 450, before)
+      await seed(BillingStatus.Canceled, 900, { ...before, canceledAt: ago(DAY) })
+      await seed(BillingStatus.Canceled, 900, { ...before, canceledAt: ago(8 * DAY) })
+      expect(await groupStats(sql, NOW)).toMatchObject({
+        paying: 2,
+        newPaying: { current: 1, previous: 3 },
+        cancelled: { current: 1, previous: 1 },
+      })
+    })
+
     await t.step(`a gifted plan without a subscription does not pay`, async () => {
       await reset(sql)
       await sql`INSERT INTO billing_gifts (id, group_id, plan_id, reason, given_by, given_at)
