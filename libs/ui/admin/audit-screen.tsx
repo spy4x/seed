@@ -128,6 +128,8 @@ const ACTIVITY_LABELS: Record<string, string> = {
   [FEEDBACK_AUDIT_KINDS.markedDone]: `AdminAuditEvent.feedbackMarkedDone`,
   [FEEDBACK_AUDIT_KINDS.markedNew]: `AdminAuditEvent.feedbackMarkedNew`,
   [FEEDBACK_AUDIT_KINDS.replied]: `AdminAuditEvent.feedbackReplied`,
+  [FEEDBACK_AUDIT_KINDS.testimonialApproved]: `AdminAuditEvent.testimonialApproved`,
+  [FEEDBACK_AUDIT_KINDS.testimonialWithdrawn]: `AdminAuditEvent.testimonialWithdrawn`,
   [CATALOG_AUDIT_KINDS.itemCreated]: `AdminAuditEvent.catalogItemCreated`,
   [CATALOG_AUDIT_KINDS.itemUpdated]: `AdminAuditEvent.catalogItemUpdated`,
   [CATALOG_AUDIT_KINDS.itemPublished]: `AdminAuditEvent.catalogItemPublished`,

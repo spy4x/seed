@@ -242,6 +242,8 @@ AdminAuditEvent.tagDeleted	6d4f1ec37b2c0a14
 AdminAuditEvent.tagUpdated	516729f406d40c7e
 AdminAuditEvent.telegramLinked	575ca5bb2ec55840
 AdminAuditEvent.telegramUnlinked	7d1ae606aeadecac
+AdminAuditEvent.testimonialApproved	c47b105350e01b6c
+AdminAuditEvent.testimonialWithdrawn	66feebe3d2afccd9
 AdminAuditEvent.timeGiven	90c72ab0d27f61da
 AdminAuditEvent.uploadTokenCreated	f9a7740c1b86f0c7
 AdminAuditEvent.uploadTokenRefused	c92fbbfd9a749db7

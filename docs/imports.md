@@ -195,7 +195,8 @@ server: the file, the mapping, the choices and the kept rows. The import answers
 - `cleared`: the plan has room now, so the notice leaves. After `tooMany` only a larger cap clears
   it, since the server does not count the rows again.
 
-The save button stays enabled under the notice: a press is a new save that sends the latest choices
+The notice appears above the column mapper and preview, even after reopening the import.
+The save button stays enabled. A press is a new save that sends the latest choices
 and drops the stored refusal. Nothing is saved by itself after a payment. The Billing tab shows the
 person "Your import is waiting", with a link, for their newest import whose refusal is cleared. The
 import still counts towards the group's cap on waiting imports ("The API" above).

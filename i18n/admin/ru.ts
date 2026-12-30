@@ -193,6 +193,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "Отзыв отмечен как обработанный",
   "AdminAuditEvent.feedbackMarkedNew": "Отзыв снова отмечен как новый",
   "AdminAuditEvent.feedbackReplied": "Отправлен ответ на отзыв",
+  "AdminAuditEvent.testimonialApproved": "Отзыв одобрен",
+  "AdminAuditEvent.testimonialWithdrawn": "Одобрение отзыва отозвано",
   "AdminAuditEvent.signedUp": "Регистрация",
   "AdminAuditEvent.signedIn": "Вход",
   "AdminAuditEvent.signedOut": "Выход",

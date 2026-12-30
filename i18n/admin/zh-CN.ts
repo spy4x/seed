@@ -172,6 +172,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "将反馈标为已处理",
   "AdminAuditEvent.feedbackMarkedNew": "将反馈标回新反馈",
   "AdminAuditEvent.feedbackReplied": "回复了反馈",
+  "AdminAuditEvent.testimonialApproved": "已批准用户评价",
+  "AdminAuditEvent.testimonialWithdrawn": "已撤销对用户评价的批准",
   "AdminAuditEvent.signedUp": "注册",
   "AdminAuditEvent.signedIn": "登录",
   "AdminAuditEvent.signedOut": "退出登录",

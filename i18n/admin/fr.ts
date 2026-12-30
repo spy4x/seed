@@ -189,6 +189,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "Avis marqué comme traité",
   "AdminAuditEvent.feedbackMarkedNew": "Avis marqué comme nouveau",
   "AdminAuditEvent.feedbackReplied": "Réponse envoyée à un avis",
+  "AdminAuditEvent.testimonialApproved": "Témoignage approuvé",
+  "AdminAuditEvent.testimonialWithdrawn": "Approbation du témoignage retirée",
   "AdminAuditEvent.signedUp": "Compte créé",
   "AdminAuditEvent.signedIn": "Connexion",
   "AdminAuditEvent.signedOut": "Déconnexion",
