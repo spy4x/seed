@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { signIn } from "./fixtures/app.ts"
@@ -105,11 +106,7 @@ test.describe("realtime when the app returns", () => {
       // down long enough that the reconnect delay has grown well past what the test waits for.
       await setVisibility(page, "hidden")
       await dropThenGoOffline(page, dropSockets)
-      const behindItsBack = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: uuidV7(), name: "Made while away" },
-      })
-      expect(behindItsBack.status()).toBe(201)
+      await seedGroup(page.request, headers, { id: uuidV7(), name: "Made while away" })
       await page.waitForTimeout(12_000)
       await expect(names.filter({ hasText: "Made while away" })).toHaveCount(0)
 
