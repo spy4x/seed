@@ -11,6 +11,7 @@ import { type User, UserRole } from "@domain/identity"
 import { createSingleKeysSetting } from "@platform/shortcuts.ts"
 import { App } from "./app.tsx"
 import { blogModule } from "./modules/blog/module.tsx"
+import { catalogModule } from "./modules/catalog/module.tsx"
 import { type AdminApiResult, type AdminStore, createAdminStore } from "./state.ts"
 import { createAdminToasts } from "./toasts.ts"
 
@@ -70,6 +71,41 @@ async function withApp(
       oneTimeCode: () => Promise.resolve({ ok: true, status: 200, data: operator }),
       signOut: unavailable,
       fetch: <T,>(path: string, init?: RequestInit) => {
+        const ok = (data: unknown) =>
+          Promise.resolve({ ok: true, status: 200, data } as AdminApiResult<T>)
+        if (path === `/api/admin/modules`) return ok({ ids: [`catalog`, `blog`] })
+        if (path.startsWith(`/api/admin/catalog`)) {
+          if (init?.method === `POST`) {
+            writes.push(`${path} ${init.body}`)
+            return Promise.resolve({ ok: false, status: 401, error } as const)
+          }
+          const saved = {
+            id: postId,
+            slug: `saved`,
+            name: { en: `Saved` },
+            version: writes.length + 3,
+          }
+          if (path === `/api/admin/catalog`) {
+            return ok({
+              settings: { currency: `USD`, languages: [`en`] },
+              items: [],
+              categories: [saved],
+              sources: [{ ...saved, name: `Saved`, tone: `Formal` }],
+            })
+          }
+          return ok({
+            item: {
+              ...saved,
+              categoryId: null,
+              price: 100,
+              colours: [],
+              sizes: [],
+              photos: [],
+              soldOut: [],
+              status: `draft`,
+            },
+          })
+        }
         if (init?.method === `POST` && path.startsWith(`/api/admin/blog/posts`)) {
           writes.push(String(init.body))
           return unavailable()
@@ -104,7 +140,7 @@ async function withApp(
             store={store}
             theme={createThemeStore()}
             toasts={createAdminToasts()}
-            modules={[blogModule]}
+            modules={[blogModule, catalogModule]}
             singleKeys={createSingleKeysSetting(memoryStorage())}
           />
         </Router>,
@@ -122,6 +158,48 @@ async function withApp(
 
 const postId = `0195f0b4-3c1e-7a00-8000-0000000000aa`
 const credentials = { login: `ops@example.com`, password: `right` }
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+// https://github.com/spy4x/seed/issues/3529
+for (const [kind, prefix] of [[`item`, ``], [`category`, `categories/`], [`source`, `sources/`]]) {
+  for (const id of [`new`, postId]) {
+    const path = `/catalog/${prefix}${id}`
+    it(`a 401 saving ${path} restores the draft for an identical manual retry`, async () => {
+      await withApp(async (window, store, memory, writes) => {
+        await act(() => store.signIn(credentials))
+        await act(() => memory.navigate(path))
+        await act(settle)
+        const name = () =>
+          window.document.querySelector<HTMLInputElement>(`[data-e2e=catalog-${kind}-name]`)!
+        const edit = (input: HTMLInputElement, value: string) =>
+          act(() => {
+            input.value = value
+            input.dispatchEvent(new window.Event(`input`, { bubbles: true }))
+          })
+        expect(name().value).toBe(id === `new` ? `` : `Saved`)
+        await edit(name(), `My edits`)
+        if (kind === `item` && id === `new`) {
+          await edit(window.document.querySelector<HTMLInputElement>(`[inputmode=decimal]`)!, `12`)
+        }
+        const save = () =>
+          act(async () => {
+            document.querySelector<HTMLElement>(`[data-e2e=catalog-${kind}-save]`)!.click()
+            await settle()
+          })
+        await save()
+        expect(store.session.value.step).toBe(`credentials`)
+        await act(() => store.signIn(credentials))
+        await act(settle)
+        expect(memory.history.at(-1)).toBe(path)
+        expect(name().value).toBe(`My edits`)
+        expect(writes).toHaveLength(1)
+        await save()
+        expect(writes).toEqual([writes[0], writes[0]])
+      })
+    })
+  }
+}
+
 const titleField = (window: Window) =>
   window.document.querySelector<HTMLInputElement>(`[data-e2e=admin-blog-title-field]`)!
 
@@ -174,15 +252,40 @@ for (const id of [`new`, postId]) {
   })
 }
 
-it(`expiry with a clean editor leaves the next sign-in on the dashboard`, async () => {
-  await withApp(async (_window, store, memory) => {
+it(`expiry before saving restores the catalog source without writing it`, async () => {
+  await withApp(async (window, store, memory, writes) => {
     await act(() => store.signIn(credentials))
-    await act(() => memory.navigate(`/blog/new`))
+    await act(() => memory.navigate(`/catalog/sources/new`))
+    const name = () =>
+      window.document.querySelector<HTMLInputElement>(`[data-e2e=catalog-source-name]`)!
+    await act(settle)
+    await act(() => {
+      name().value = `Private`
+      name().dispatchEvent(new window.Event(`input`, { bubbles: true }))
+    })
     await act(() => store.signedOut())
     await act(() => store.signIn(credentials))
-    expect(memory.history.at(-1)).toBe(`/`)
+    await act(settle)
+    expect(memory.history.at(-1)).toBe(`/catalog/sources/new`)
+    expect(name().value).toBe(`Private`)
+    expect(writes).toEqual([])
   })
 })
+
+for (
+  const path of [`/blog/new`, `/catalog/new`, `/catalog/categories/new`, `/catalog/sources/new`]
+) {
+  it(`expiry with a clean editor at ${path} leaves the next sign-in on the dashboard`, async () => {
+    await withApp(async (_window, store, memory) => {
+      await act(() => store.signIn(credentials))
+      await act(() => memory.navigate(path))
+      await act(settle)
+      await act(() => store.signedOut())
+      await act(() => store.signIn(credentials))
+      expect(memory.history.at(-1)).toBe(`/`)
+    })
+  })
+}
 
 for (const reason of [`logout`, `OTP logout`, `another operator`, `lost access`, `another route`]) {
   it(`${reason} discards an unsaved blog draft even on returning`, async () => {
