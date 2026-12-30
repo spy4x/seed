@@ -18,12 +18,13 @@ what is running and how it is deployed.
 ### Private release probes
 
 `deno task staged start` starts a candidate of the release in `infra/envs/.env` beside the running
-one and proves it ready. It sends the candidate no traffic, and `deno task deploy` does not run it.
+one and proves it ready. `start` sends the candidate no traffic; `switch` and `finish` move public
+reads to it and back. `deno task deploy` runs none of them.
 
 ```sh
 deno task staged start                  # build the release's images first
 deno task staged start --article <slug> # also require this published article
-deno task staged stop                   # remove the candidate
+deno task staged stop                   # remove the candidate and its routes
 ```
 
 It needs Docker, `ENV=prod`, `APP_RUNTIME=deno` and the live release running.
@@ -34,7 +35,7 @@ It needs Docker, `ENV=prod`, `APP_RUNTIME=deno` and the live release running.
   command line.
 - It has no Traefik label, published port or container name of the live release. It joins an
   internal network of its own; its API also joins the live project's network for the database and
-  the file store.
+  the file store. `switch` attaches its website and SPA, never its API, to the proxy's network.
 - Its API runs `apps/api/staged.ts`: health and public blog reads only, two database connections in
   sessions that are read-only by default, and no sessions, socket, migrations or background jobs.
   It connects to Postgres directly, not through PgBouncer.
@@ -42,12 +43,53 @@ It needs Docker, `ENV=prod`, `APP_RUNTIME=deno` and the live release running.
   answers, the newest published article is served by the API and shown by the website, and the SPA's
   `/config.json` equals what the env file says.
 - A failure or a timeout removes the candidate and nothing else. A ready candidate stays running
-  until `deno task staged stop` or the next `start`.
+  until `deno task staged stop`, `finish` or the next `start`, which refuses while public reads go
+  to it.
 
 While it runs, the server holds a second API, website and SPA, with the live ones' memory limits.
 
+#### Recreating the live containers without 404s
+
+A recreated website or SPA container has no route for a few seconds, and caches keep the 404s.
+Build the new images, then:
+
+```sh
+deno task staged start          # a candidate of the new images, proven ready
+deno task staged switch         # public reads go to the candidate
+deno task compose up -d         # recreate the live containers
+deno task staged finish         # reads go back, the candidate is removed
+```
+
+- **What moves:** `GET` and `HEAD` to the website and the SPA, and the redirects to their hosts. The
+  routes are Traefik labels on one container of a third project, `<PROJECT>-switch`, copied from the
+  live routers one priority higher, so routes of their own for `/api`, `/ws`, files and OAuth still
+  win.
+- **What does not:** the API, every write, the sockets and the worker stay with the live release and
+  are briefly down while it is recreated, as before. The newsletter's sign-up and token pages stay
+  live too. Optional extras that need the API, such as the newsletter form and the founding offer,
+  are hidden meanwhile.
+- **Needs:** the proxy reachable as `traefik` on its network, and Traefik 3.4 or later, the first
+  whose Docker labels take `server.url`
+  ([changelog, #11374](https://github.com/traefik/traefik/pull/11374)). `CATALOG=true` is refused:
+  the candidate's API serves no catalog, so its pages would answer 404.
+- `switch` turns the routes on only after the candidate's website and SPA answer over the proxy's
+  network, then checks that the proxy shows them, and otherwise removes the routes again.
+- `finish` first checks that the website, the SPA and `/api/health` of the live release answer
+  through the proxy, and otherwise changes nothing.
+
+**Recovery.**
+
+- `compose up` failed: the candidate keeps serving public reads. Fix the release, run
+  `deno task compose up -d`, then `deno task staged finish`.
+- To go back instead, deploy the previous commit, then `deno task staged finish`.
+- `deno task staged stop` ends it at once, at the cost of the public routes to the candidate: reads
+  then depend on the live containers.
+- A host reboot does not restart the candidate or the switch. Start the live release, then
+  `deno task staged finish` removes what is left.
+
 `deno task staged:rehearse` runs all of this against real Docker, in a throwaway project with its
 own Traefik, proxy network and storage, and removes what it created. It builds the images first.
+`deno task staged:rehearse switch` rehearses only the switch.
 
 ## Services in compose
 
