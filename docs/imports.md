@@ -61,8 +61,9 @@ kind are `libs/ui/imports/import-kinds.ts`, and the state is `apps/spa/src/state
 
 The admin app's Imports module (`/imports`) lists every group's imports by status: the group, the
 kind, the uploader's id, the counts, how long the read and the save took, and why one failed or
-which plan limit refused its save. It never shows the file, its name, its cells, or the options and
-choices a person gave.
+which plan limit refused its save. A file waiting after a plan refusal appears under "Not imported
+yet" until the person tries again. It still has status `READY`, but the Ready count excludes it.
+The list never shows the file, its name, its cells, or the options and choices a person gave.
 
 ## The steps
 
