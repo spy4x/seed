@@ -728,6 +728,7 @@ export default {
     "other": "メンバー{count}人の場合、<group>{group}</group>のお支払いは年額{total}です。",
   },
   "GroupBillingPanel.saving": "月払いより{amount}お得です。",
+  "GroupBillingPanel.savingMember": "月払いよりメンバー1人あたり{amount}お得です。",
   "GroupBillingPanel.finePrintYear":
     "メンバー1人ごとに毎年請求されます。いつでも解約でき、期間の終わりまで{plan}を使えます。",
   "GroupBillingPanel.trialThenYear":
@@ -780,7 +781,7 @@ export default {
   },
   "GroupBillingPanel.yearlyOffer": "年払いなら年額{price}で、{amount}お得です。",
   "GroupBillingPanel.yearlyOfferMember":
-    "年払いならメンバー1人あたり年額{price}で、{amount}お得です。",
+    "年払いならメンバー1人あたり年額{price}で、1人あたり{amount}お得です。",
   "GroupBillingPanel.continueToPaymentYear": "年払いで支払いに進む",
   "GroupBillingPanel.upgradeYear": "{plan}に年払いでアップグレード",
   "GroupBillingPanel.renewsYear": "本日{amount}、その後は解約するまで毎年{amount}が請求されます。",

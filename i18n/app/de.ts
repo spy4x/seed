@@ -818,6 +818,7 @@ export default {
     "other": "Mit {count} Mitgliedern würde <group>{group}</group> {total} im Jahr zahlen.",
   },
   "GroupBillingPanel.saving": "{amount} weniger als bei monatlicher Zahlung.",
+  "GroupBillingPanel.savingMember": "{amount} weniger pro Mitglied als bei monatlicher Zahlung.",
   "GroupBillingPanel.finePrintYear":
     "Jährliche Abrechnung pro Mitglied. Jederzeit kündbar, {plan} bleibt bis zum Ende des Zeitraums.",
   "GroupBillingPanel.trialThenYear":
@@ -874,7 +875,8 @@ export default {
       "Anders überlegt? Melde dich innerhalb von {count} Tagen und du bekommst den vollen Betrag zurück.",
   },
   "GroupBillingPanel.yearlyOffer": "Oder {price} im Jahr, {amount} weniger.",
-  "GroupBillingPanel.yearlyOfferMember": "Oder {price} pro Mitglied und Jahr, {amount} weniger.",
+  "GroupBillingPanel.yearlyOfferMember":
+    "Oder {price} pro Mitglied und Jahr, also {amount} weniger pro Mitglied.",
   "GroupBillingPanel.continueToPaymentYear": "Weiter zur jährlichen Zahlung",
   "GroupBillingPanel.upgradeYear": "Jährlich auf {plan} upgraden",
   "GroupBillingPanel.renewsYear": "Heute {amount}, danach {amount} jedes Jahr, bis du kündigst.",

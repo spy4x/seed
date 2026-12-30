@@ -610,6 +610,7 @@ GroupBillingPanel.renew	5b564350d8c0b3d5
 GroupBillingPanel.renewsYear	0b5d59988a5e1930
 GroupBillingPanel.renewsYearTrial	ca0f40fb68db2c9f
 GroupBillingPanel.saving	4804476bcec551be
+GroupBillingPanel.savingMember	8f71857862a6a8c5
 GroupBillingPanel.seats	a6b5fa8b5c7f4608
 GroupBillingPanel.seatsYear	083a1979b25fe8d7
 GroupBillingPanel.startHeading	0576e685dec6604f
@@ -639,7 +640,7 @@ GroupBillingPanel.wholeGroup	392dc35ff24e0219
 GroupBillingPanel.wholeGroupNoCap	ddb3a2cf1ae9715f
 GroupBillingPanel.yearly	6e69b59ed34d42ef
 GroupBillingPanel.yearlyOffer	e78a3e4e9d070e33
-GroupBillingPanel.yearlyOfferMember	2049818afbf5b841
+GroupBillingPanel.yearlyOfferMember	1c8ca8be1816155e
 GroupBillingView.paid	77c88457d5faedaf
 GroupBillingView.paidText	e78e84a6a68a97d5
 GroupBillingView.trialStarted	3951efd0fb9fbb42
