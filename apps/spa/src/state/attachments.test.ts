@@ -436,6 +436,21 @@ describe(`note attachments store`, () => {
     expect(store.usage.value).toMatchObject({ files: 2, bytes: 5 * MB - 1000 })
   })
 
+  it(`says a support view is read-only when it refuses a removal, and keeps the row`, async () => {
+    const pdf = attachment(`0199c3a0-0000-7000-8000-000000000004`, `scan.pdf`)
+    const { dependencies } = fakeCalls({
+      list: () => Promise.resolve({ attachments: [pdf], usage }),
+      remove: () =>
+        Promise.reject(
+          new RealtimeRequestError(`forbidden`, `no`, undefined, { reason: `VIEW_ONLY` }),
+        ),
+    })
+    const store = createAttachmentsStore(dependencies)
+    await store.open(GROUP, NOTE)
+    expect(await store.remove(pdf.id)).toEqual({ key: `Reason.VIEW_ONLY` })
+    expect(store.rows.value.length).toBe(1)
+  })
+
   it(`counts a file someone else removed a moment ago as removed`, async () => {
     const pdf = attachment(`0199c3a0-0000-7000-8000-000000000004`, `scan.pdf`)
     const { dependencies } = fakeCalls({

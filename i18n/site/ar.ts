@@ -72,6 +72,8 @@ export default {
   "SubscribeForm.botCheckRefused": "أكّد أنك إنسان، ثم حاول مرة أخرى.",
   "SubscribeForm.botCheckNoScript":
     "يحتاج التحقق من الروبوتات إلى JavaScript. فعّله في متصفحك لتشترك.",
+  "SubscribeForm.ticketRefused":
+    "لم يكن هذا النموذج جاهزًا، لذلك لم يُرسل شيء. انتظر بضع ثوانٍ ثم اضغط «اشترك» مرة أخرى.",
   "SubscriptionConfirm.askAgain": "اطلب رابطًا جديدًا",
   "SubscriptionConfirm.doneTitle": "تم اشتراكك",
   "SubscriptionConfirm.doneText":

@@ -21,6 +21,8 @@ export type DataExportError =
   | { kind: "too-soon"; retryAt: Date }
   /** The request did not reach the server, or it failed. */
   | { kind: "network" }
+  /** A support view is read-only. */
+  | { kind: "view-only" }
 
 /** What the "Your data" row and its error take. */
 export interface DataExportRowProps {
@@ -194,6 +196,8 @@ export function DataExportErrorState(
   let message: string | null = null
   if (error?.kind === "network") {
     message = t.t(`ProfileExport.network`)
+  } else if (error?.kind === "view-only") {
+    message = t.t(`Reason.VIEW_ONLY`)
   } else if (error?.kind === "too-soon") {
     const today = format.date(error.retryAt) === format.date(new Date())
     message = t.t(today ? `ProfileExport.tooSoonToday` : `ProfileExport.tooSoonTomorrow`, {

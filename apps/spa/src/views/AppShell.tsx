@@ -54,7 +54,7 @@ import { type PlanRefusalSources, useNoteCapRefusal, usePlanRefusals } from "./p
 import { runChoice } from "./palette-choice.ts"
 import { hasFinePointer, singleKeys, useShortcuts } from "@platform/shortcuts.ts"
 import { paletteRecent } from "@platform/palette-recent.ts"
-import { sessionState, type SessionUser } from "../state/session.ts"
+import type { SessionUser } from "../state/session.ts"
 import {
   callQuery,
   canCall,
@@ -64,6 +64,8 @@ import {
   watchUnsentChanges,
 } from "../modules.ts"
 import { signOutRedirect } from "./sign-in-gate.ts"
+import { useSupportView } from "./support-view.tsx"
+import { refusedInView } from "./view-only.ts"
 import { languageChoice } from "./language-choice.ts"
 import { shellUser } from "./shell-user.ts"
 import { UnsentSignOut } from "./UnsentSignOut.tsx"
@@ -307,7 +309,11 @@ export function AppShell(
   // The palette's registry reads it for sizes in a detail; the shortcuts dialog lists its commands.
   const { locale } = useFormat()
   const guest = isGuestSession(user)
-  const { onSignOut, dialog } = useSignOut(guest)
+  const own = useSignOut(guest)
+  // In a view every "Sign out" leaves it: nothing on this device is the person's to lose.
+  const supportView = useSupportView(user)
+  const onSignOut = supportView?.leave ?? own.onSignOut
+  const { dialog } = own
   // Hidden on this browser once dismissed; the profile keeps its own entry to the same page.
   const bannerHidden = useSignal(guest && isGuestBannerHidden(user.id))
   const groups = groupsStore.groups.value
@@ -388,7 +394,9 @@ export function AppShell(
       },
       runPageCommand,
       // The profile's Appearance section sets it the same way.
-      setTheme: (theme) => themeStore.set(theme as Parameters<typeof themeStore.set>[0]),
+      setTheme: (theme) => {
+        if (!refusedInView()) themeStore.set(theme as Parameters<typeof themeStore.set>[0])
+      },
       openShortcuts: () => shortcutsOpen.value = true,
       openFeedback: feedbackStore.show,
       signOut: onSignOut,
@@ -411,7 +419,7 @@ export function AppShell(
     shortcuts: rows,
     activityGroupId,
     billingGroupId,
-    canInstall: install.mode.value === "prompt",
+    canInstall: install.mode.value === "prompt" && !supportView,
     slashKey: singleKeys.on.value,
     guest,
     twoFactor: user.mfa === UserMFAStatus.CONFIGURED,
@@ -446,7 +454,10 @@ export function AppShell(
       // The profile's Account section offers the code itself; the banner would only repeat it
       // there, and `/profile` shows that section from `md` up. With nothing to show it is left
       // out, because the frame keeps a margin under any banner it gets.
-      banner={guest
+      // The support view comes first and replaces the rest: the operator can answer none of them.
+      banner={supportView
+        ? supportView.banner
+        : guest
         ? location.startsWith(GUEST_PATHS.keep) || bannerHidden.value ? undefined : (
           <GuestBanner
             wipeAt={demoMode.value ? nextPacificMidnight(new Date()) : null}
@@ -459,8 +470,7 @@ export function AppShell(
             }}
           />
         )
-        // An operator viewing as the person cannot answer for them.
-        : signInReviewStore.review.value && !sessionState.value.viewAs
+        : signInReviewStore.review.value
         ? <SignInReviewNotice onReview={() => void signInReviewStore.show()} />
         : location === profilePath("account") || location === SCREEN_PATHS.profile ||
             !showsEmailBanner(emailStore.status.value)

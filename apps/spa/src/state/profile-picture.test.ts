@@ -136,6 +136,18 @@ describe(`profile picture store`, () => {
     expect(store.error.value).toMatchObject({ values: { size: `12,4 MB`, max: `10 MB` } })
   })
 
+  it(`says a support view is read-only when it refuses a new picture or a removal`, async () => {
+    const refused = () =>
+      Promise.reject(
+        new RealtimeRequestError(`forbidden`, `no`, undefined, { reason: `VIEW_ONLY` }),
+      )
+    const { store } = setUp({ sign: refused, remove: refused })
+    await store.choose(file())
+    expect(store.error.value).toEqual({ key: `Reason.VIEW_ONLY` })
+    await store.remove()
+    expect(store.error.value).toEqual({ key: `Reason.VIEW_ONLY` })
+  })
+
   it(`removes the picture and says so, or says the removal failed`, async () => {
     const removed = setUp()
     await removed.store.remove()

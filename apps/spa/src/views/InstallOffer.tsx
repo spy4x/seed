@@ -2,6 +2,7 @@ import { InstallPrompt } from "@spy4x/preact-system/install-prompt"
 import type { InstallPromptStore } from "@spy4x/preact-signals/install-prompt"
 import { pageHeading } from "@spy4x/preact-system/route-announcer"
 import { install } from "../install.ts"
+import { sessionState } from "../state/session.ts"
 
 /**
  * The "install this app" offer above every signed-in page. After "Not now" or an accepted install
@@ -12,7 +13,8 @@ import { install } from "../install.ts"
 export function InstallOffer({ store = install }: { store?: InstallPromptStore }) {
   return (
     <InstallPrompt
-      mode={store.visible.value ? store.mode.value : "unavailable"}
+      // Not in a support view: the operator's browser is not the person's to install on.
+      mode={store.visible.value && !sessionState.value.viewAs ? store.mode.value : "unavailable"}
       onInstall={() => store.install()}
       onDismiss={() => store.dismiss()}
       returnFocus={pageHeading}

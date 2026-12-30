@@ -3,6 +3,7 @@ import type { PreferencesFailure, PreferencesProps } from "@ui/profile/preferenc
 import { preferencesState } from "../state/preferences.ts"
 import { themeStore } from "../state/theme.ts"
 import { languageChoice } from "./language-choice.ts"
+import { refusedInView } from "./view-only.ts"
 
 /**
  * The props of the profile's "Language and region" and "Appearance" sections, wired to the
@@ -12,6 +13,7 @@ import { languageChoice } from "./language-choice.ts"
  */
 export function usePreferencesProps(): PreferencesProps {
   const [pending, setPending] = useState(false)
+  const [, redraw] = useState({})
   const [error, setError] = useState<PreferencesFailure | null>(null)
   const calls = useRef({ latest: 0, open: 0 })
   const state = preferencesState
@@ -29,7 +31,11 @@ export function usePreferencesProps(): PreferencesProps {
     announcement: state.announcement.value,
     now: new Date(),
     language: languageChoice(),
-    onTheme: (theme) => themeStore.set(theme as Parameters<typeof themeStore.set>[0]),
+    onTheme: (theme) => {
+      // Drawn again, so the radio the browser just checked goes back to the theme in use.
+      if (refusedInView()) return redraw({})
+      themeStore.set(theme as Parameters<typeof themeStore.set>[0])
+    },
     onSave: async (next, baseVersion) => {
       // Saves overlap: pending lasts until the last one answers, and only the newest one's failure
       // shows, so an earlier save's late answer never overwrites what a later one made of the screen.
@@ -43,7 +49,7 @@ export function usePreferencesProps(): PreferencesProps {
       if (call !== calls.current.latest || outcome.ok || outcome.reason === `conflict`) return
       setError(outcome.reason === `failed` ? `network` : outcome.reason)
     },
-    onUseDeviceZone: () => void state.useDeviceZone(),
-    onKeepZone: state.keepZone,
+    onUseDeviceZone: () => void (refusedInView() || state.useDeviceZone()),
+    onKeepZone: () => void (refusedInView() || state.keepZone()),
   }
 }

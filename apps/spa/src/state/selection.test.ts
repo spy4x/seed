@@ -9,7 +9,7 @@ const USER = 7
 /** A store over fakes. `server` is what the server holds; `reachable` switches the network. */
 function harness(options: { server?: SelectedGroup; cache?: SelectionCache } = {}) {
   const server = { value: options.server ?? { groupId: "home", version: 1 } }
-  const state = { reachable: true, refuse: false }
+  const state = { reachable: true, refuse: false, viewing: false }
   const sent: string[] = []
   const cache = new Map<number, SelectionCache | null>()
   if (options.cache) cache.set(USER, options.cache)
@@ -29,12 +29,44 @@ function harness(options: { server?: SelectedGroup; cache?: SelectionCache } = {
     },
     readCache: (userId) => cache.get(userId) ?? null,
     writeCache: (userId, value) => void cache.set(userId, value),
+    viewing: () => state.viewing,
   })
   store.start(USER)
   return { store, server, state, sent, cache }
 }
 
 describe("selection store", () => {
+  it(`keeps a choice made in a support view on the page, unsent and uncached`, async () => {
+    const { cache, sent, state, store } = harness()
+    // What the app does when a view opens: the store is reset and not started.
+    store.reset({ keepCache: true })
+    state.viewing = true
+    await store.refresh()
+    expect(store.groupId.value).toBe(`home`)
+
+    await store.select(`team`)
+    await store.refresh()
+
+    expect(store.groupId.value).toBe(`team`)
+    expect(store.known.value).toBe(true)
+    expect(sent).toEqual([])
+    expect(cache.get(USER)).toBeUndefined()
+
+    store.reset({ keepCache: true })
+    await store.refresh()
+    expect(store.groupId.value).toBe(`home`)
+  })
+
+  it(`keeps a choice made in a support view while a read is out`, async () => {
+    const { state, store } = harness()
+    store.reset({ keepCache: true })
+    state.viewing = true
+    const read = store.refresh()
+    await store.select(`team`)
+    await read
+    expect(store.groupId.value).toBe(`team`)
+  })
+
   it(`detaches a pending choice and ignores the previous session's delayed read`, async () => {
     const { cache, store } = harness({ cache: { groupId: `team`, pending: true } })
     store.reset({ keepCache: true })
@@ -169,6 +201,7 @@ describe("selection store", () => {
       send: () => Promise.reject(new Error("unused")),
       readCache: () => null,
       writeCache: () => {},
+      viewing: () => false,
     })
 
     await expect(failing.refresh()).rejects.toThrow("boom")
@@ -197,6 +230,7 @@ describe("selection store", () => {
         },
         readCache: () => ({ groupId: "team", pending: true }),
         writeCache: () => {},
+        viewing: () => false,
       })
       store.start(USER)
       return { store, sends }
@@ -241,6 +275,7 @@ describe("selection store", () => {
         send: () => new Promise<SelectedGroup>((resolve) => (answerSend = resolve)),
         readCache: () => null,
         writeCache: () => {},
+        viewing: () => false,
       })
       store.start(USER)
       return {

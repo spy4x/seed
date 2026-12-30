@@ -20,14 +20,17 @@ import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 /** The blog's index page. */
 export const BLOG_PATH = `/blog`
 
-/** The RSS feed of the blog's newest posts. */
+/**
+ * The RSS feed of the newest posts in the default language; another language's is the same path
+ * under its prefix (`localePath`).
+ */
 export const RSS_PATH = `/rss.xml`
 
 // Seed's own site: see docs/start-a-product.md
-/** The blog's name in English, as the feed and the sitemap call it. */
+/** The blog's name in English, as the sitemap and `llms.txt` call it. */
 export const BLOG_NAME = siteEnglishText().t(`Blog.name`, { site: SITE_NAME })
 
-/** The one line under the blog's heading in English, for the feed and the sitemap. */
+/** The one line under the blog's heading in English, for the sitemap and `llms.txt`. */
 export const BLOG_INTRO = siteEnglishText().t(`Blog.intro`)
 
 /** A post's address on this website in the default language; {@link postAddress} adds its own. */
@@ -214,9 +217,9 @@ export async function blogPages(api: Api): Promise<BlogPage[]> {
   return [...indexes, ...pages.map(({ language: _, ...page }) => page)]
 }
 
-/** The newest live posts with their full HTML, for the RSS feed. */
-export async function readFeed(api: Api): Promise<PublicBlogFeedItem[]> {
-  return (await read(api, `/api/blog/feed`, feedAnswer)).posts
+/** The newest live posts of `language` with their full HTML, for its RSS feed. */
+export async function readFeed(api: Api, language: Language): Promise<PublicBlogFeedItem[]> {
+  return (await read(api, `/api/blog/feed?language=${language}`, feedAnswer)).posts
 }
 
 /**

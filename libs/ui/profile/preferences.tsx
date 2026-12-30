@@ -92,13 +92,14 @@ export interface PreferencesProps {
 }
 
 /** Why a save did not go through: each has its message under the form. */
-export type PreferencesFailure = `network` | `offline` | `invalid`
+export type PreferencesFailure = `network` | `offline` | `invalid` | `viewOnly`
 
 /** The message of each failure, by its key in the `app` catalog. */
 const FAILURE_KEYS: Record<PreferencesFailure, string> = {
   network: `Preferences.failedNetwork`,
   offline: `Preferences.failedOffline`,
   invalid: `Preferences.failedInvalid`,
+  viewOnly: `Reason.VIEW_ONLY`,
 }
 
 /** Each theme in one word, by its key in the `app` catalog. */
