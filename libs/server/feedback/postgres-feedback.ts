@@ -114,14 +114,17 @@ export class PostgresFeedback {
     `
   }
 
-  /** The newest approved quotes, with only the attribution their senders agreed to. */
+  /**
+   * The newest approved quotes, with only the attribution their senders agreed to. A sender whose
+   * account waits to be deleted has none until they restore it.
+   */
   async publicTestimonials() {
     return await this.sql<Pick<FeedbackFields, `message` | `quoteName` | `quotePictureId`>[]>`
       SELECT f.message, f.quote_name,
         CASE WHEN u.picture_id = f.quote_picture_id AND u.picture_state = ${PictureState.Ready}
           THEN f.quote_picture_id END AS quote_picture_id
       FROM feedback f JOIN users u ON u.id = f.user_id
-      WHERE f.may_quote AND f.testimonial_approved AND NOT f.seeded
+      WHERE f.may_quote AND f.testimonial_approved AND NOT f.seeded AND u.deleted_at IS NULL
       ORDER BY f.created_at DESC, f.id DESC
       LIMIT 3
     `
