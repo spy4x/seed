@@ -12,6 +12,7 @@ const ROOT = fromFileUrl(new URL(`../../`, import.meta.url))
 
 const NOTES_OFF = `false false - task e2e:local e2e/notes-off.e2e.ts`
 const COMMENT = `- - 1 task e2e:local e2e/blog-comment-write.e2e.ts`
+const I18N = `- - 1 task e2e:local e2e/i18n.e2e.ts`
 
 /** The runs of `e2e:local` a run of the task makes, and its exit code. `failing` names one that fails. */
 async function run(args: string[], files?: string, failing = `none`) {
@@ -49,13 +50,13 @@ async function run(args: string[], files?: string, failing = `none`) {
 }
 
 Deno.test(`e2e:switched runs every switched spec with its own variables only`, async () => {
-  expect(await run([])).toEqual({ code: 0, ran: [NOTES_OFF, COMMENT] })
+  expect(await run([])).toEqual({ code: 0, ran: [NOTES_OFF, COMMENT, I18N] })
 })
 
 Deno.test(`e2e:switched runs the second spec after the first failed, and fails when either did`, async () => {
   for (const failing of [`notes-off`, `blog-comment-write`]) {
     expect({ failing, ...await run([], undefined, failing) })
-      .toEqual({ failing, code: 1, ran: [NOTES_OFF, COMMENT] })
+      .toEqual({ failing, code: 1, ran: [NOTES_OFF, COMMENT, I18N] })
   }
 })
 

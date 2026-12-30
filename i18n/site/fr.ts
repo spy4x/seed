@@ -1,7 +1,7 @@
 import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
-  "TryEntry.label": "Essayer la démo en ligne",
+  "TryEntry.label": "Voir la démo",
   "SiteNav.features": "Fonctionnalités",
   "SiteNav.docs": "Docs",
   "SiteNav.blog": "Blog",
@@ -11,7 +11,7 @@ export default {
   "SiteNav.hireHint": "(ouvre antonshubin.com)",
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Aller au contenu",
-  "SiteFrame.tryDemo": "Essayer la démo",
+  "SiteFrame.tryDemo": "Voir la démo",
   "SiteFrame.tryDemoShort": "Voir la démo",
   "SiteFooter.pitch": "Les fondations de votre SaaS, open source sous licence MIT.",
   "SiteFooter.builtBy": "Développé en public par <author>{name}</author>. Licence MIT.",
@@ -128,6 +128,8 @@ export default {
     "Pour savoir quand {site} évolue, suivez ses versions sur GitHub. Ou découvrez ce qu’il fait aujourd’hui.",
   "NewsletterOff.releases": "Versions sur GitHub",
   "CtaBand.title": "Voyez-le fonctionner en une minute",
+  "CtaBand.signInTitle": "Vous avez déjà un compte ?",
+  "CtaBand.invitation": "Vous avez besoin d’une invitation pour créer un compte.",
   "CtaBand.lead": "Faites-en le tour et voyez si cela vous convient.",
   "CtaBand.seedLead":
     "La démo, c’est l’application que vous obtenez dès le premier jour. Ouvrez-la sans inscription : votre compte invité démarre avec des données d’exemple.",
@@ -156,7 +158,7 @@ export default {
   "Home.description":
     "Seed est un starter SaaS gratuit sous licence MIT : inscription, groupes, paiements, un espace d’administration et une application hors ligne. Pursekin et Issuemill sont construits dessus.",
   "HomeStatus.signIn":
-    "Inscription, connexion, vérification de l’adresse e-mail, réinitialisation du mot de passe, connexion avec Google et GitHub, clés d’accès, codes de connexion par e-mail, 2FA avec une application d’authentification",
+    "Inscription, connexion, vérification de l’adresse e-mail, réinitialisation du mot de passe, connexion avec Google et GitHub, clés d’accès, codes de connexion par e-mail, 2FA avec une application d’authentification et des codes de récupération",
   "HomeStatus.guests":
     "Comptes invités : essayez l’application en un clic, gardez le compte en ajoutant une méthode de connexion",
   "HomeStatus.groups": "Groupes avec membres, rôles, invitations et transfert de propriété",
@@ -187,7 +189,7 @@ export default {
   "Testimonials.pictureAlt": "Photo de profil de la personne citée",
   "HomeFaq.tryQuestion": "Puis-je l’essayer sans compte ?",
   "HomeFaq.tryAnswer":
-    "Oui. « Essayer la démo en ligne » ouvre l’application dans un compte invité avec des données d’exemple, sans adresse e-mail ni mot de passe. Vous pouvez ajouter une méthode de connexion, mais la démo est quand même effacée chaque jour. Seed lui-même ne demande aucun compte : clonez-le depuis GitHub.",
+    "Oui. « Voir la démo » ouvre l’application dans un compte invité avec des données d’exemple, sans adresse e-mail ni mot de passe. Vous pouvez ajouter une méthode de connexion, mais la démo est quand même effacée chaque jour. Seed lui-même ne demande aucun compte : clonez-le depuis GitHub.",
   "HomeFaq.fastQuestion": "Pourquoi une application Seed paraît-elle si rapide ?",
   "HomeFaq.fastAnswer":
     "Une fois ouverte, elle n’attend pas le serveur pour vous montrer ce que vous avez déjà vu. L’application garde une copie de chaque liste sur l’appareil, affiche un écran à partir d’elle tout de suite, puis la remplace par la réponse du serveur dès qu’elle arrive. La recherche et les filtres de la liste des notes tournent sur l’appareil. À l’ouverture, l’application vérifie d’abord votre session auprès du serveur, la première visite télécharge les données, et l’enregistrement d’une modification attend le serveur.",
@@ -227,7 +229,7 @@ export default {
   "HomeFeatures.signInAlt":
     "La page de sécurité d’un profil : le mot de passe, un bouton Ajouter une clé d’accès, la double authentification activée, et le haut de la liste des appareils connectés.",
   "HomeFeatures.signInText":
-    "Vos utilisateurs se connectent avec une adresse e-mail, Google, GitHub ou une clé d’accès. Ils peuvent ajouter une deuxième étape avec une application d’authentification et déconnecter n’importe quel appareil.",
+    "Vos utilisateurs se connectent avec une adresse e-mail, Google, GitHub ou une clé d’accès. Ils peuvent configurer une application d’authentification, enregistrer des codes de récupération et déconnecter n’importe quel appareil.",
   "HomeFeatures.billingTitle": "Paiements",
   "HomeFeatures.billingLink": "Comment fonctionne la facturation",
   "HomeFeatures.billingText":
@@ -289,6 +291,8 @@ export default {
   "Pricing.description":
     "Seed est gratuit sous licence MIT, sans offre payante. Le faire tourner coûte un serveur Linux au prix de votre hébergeur, plus les services que vous activez.",
   "Pricing.crumb": "Tarifs",
+  "Pricing.savingMember":
+    "{plan} coûte {monthly} par mois ou {yearly} par an et par membre. Chaque membre économise {saving} par rapport au paiement mensuel.",
   "Pricing.saving":
     "{plan} coûte {monthly} par mois ou {yearly} par an : {saving} de moins qu’en payant chaque mois.",
   "PricingFaq.paidQuestion": "Existe-t-il une version payante de Seed ?",
@@ -502,7 +506,7 @@ export default {
   "FeatureSignIn.nav": "Comptes et connexion",
   "FeatureSignIn.title": "La connexion, c’est réglé",
   "FeatureSignIn.lead":
-    "Les utilisateurs créent un compte avec une adresse e-mail et un mot de passe, puis confirment l’adresse avec un code. Ils peuvent réinitialiser un mot de passe oublié, continuer avec Google ou GitHub, se connecter avec une clé d’accès, ou recevoir par e-mail un code de connexion qui crée aussi le compte. Ils peuvent aussi essayer d’abord l’application dans un compte invité et ajouter une méthode de connexion plus tard. Une application d’authentification ajoute la double authentification (2FA). Chacun voit tous les appareils sur lesquels il est connecté et peut déconnecter les autres. Changer de méthode de connexion demande une preuve et envoie un e-mail.",
+    "Les utilisateurs créent un compte avec une adresse e-mail et un mot de passe, puis confirment l’adresse avec un code. Ils peuvent réinitialiser un mot de passe oublié, continuer avec Google ou GitHub, se connecter avec une clé d’accès, ou recevoir par e-mail un code de connexion qui crée aussi le compte. Ils peuvent aussi essayer d’abord l’application dans un compte invité et ajouter une méthode de connexion plus tard. Une application d’authentification ajoute la double authentification (2FA) avec des codes de récupération à usage unique. Chacun voit tous les appareils sur lesquels il est connecté et peut déconnecter les autres. Changer de méthode de connexion demande une preuve et envoie un e-mail.",
   "FeatureSignIn.fact1":
     "Mots de passe hachés avec PBKDF2-SHA-256 via Web Crypto, 600 000 itérations par défaut",
   "FeatureSignIn.fact2":
@@ -1246,7 +1250,7 @@ export default {
   "FeaturePageSignIn.how1":
     "L’API vérifie elle-même chaque connexion et répond avec un cookie de session signé. Une clé d’accès utilise le WebAuthn du navigateur : le serveur ne garde que sa clé publique, et chaque défi de connexion ne sert qu’une fois. Un code de connexion envoyé par e-mail connecte ou crée le compte, ne sert qu’une fois, reste valable 10 minutes, uniquement dans le navigateur qui l’a demandé, et n’est stocké que sous forme de hachage.",
   "FeaturePageSignIn.how2":
-    "Une application d’authentification ajoute la double authentification. Le profil liste chaque méthode de connexion au compte et chaque appareil connecté, et changer une méthode de connexion demande une preuve et envoie un e-mail. Un visiteur peut aussi commencer dans un compte invité et ajouter une méthode de connexion plus tard.",
+    "Une application d’authentification ajoute la double authentification avec des codes de récupération à usage unique. Le profil liste chaque méthode de connexion au compte et chaque appareil connecté, et changer une méthode de connexion demande une preuve et envoie un e-mail. Un visiteur peut aussi commencer dans un compte invité et ajouter une méthode de connexion plus tard.",
   "FeaturePageSignIn.authServiceQuestion": "Ai-je besoin d’un service d’authentification ?",
   "FeaturePageSignIn.authServiceAnswer":
     "Non. La propre API de Seed vérifie les mots de passe, les clés d’accès, les codes de connexion et les réponses de Google et de GitHub, sur votre serveur : rien n’est facturé par utilisateur.",
@@ -1255,7 +1259,7 @@ export default {
     "Oui. Les utilisateurs ajoutent une clé d’accès dans leur profil et s’en servent pour se connecter ; le serveur ne stocke que sa clé publique, et chaque défi de connexion ne sert qu’une fois.",
   "FeaturePageSignIn.twoFactorQuestion": "Seed propose-t-il la double authentification (2FA) ?",
   "FeaturePageSignIn.twoFactorAnswer":
-    "Oui. Une application d’authentification ajoute un code à usage unique à la connexion, y compris après une connexion avec Google ou GitHub.",
+    "Oui. Une application d’authentification ajoute un code à usage unique à la connexion, y compris après une connexion avec Google ou GitHub. Si vous perdez votre appareil, utilisez l’un des 10 codes de récupération enregistrés lors de la configuration. Chaque code ne fonctionne qu’une fois.",
   "FeaturePageSignIn.providersOffQuestion":
     "Puis-je me passer de la connexion avec Google ou GitHub ?",
   "FeaturePageSignIn.providersOffAnswer":

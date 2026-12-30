@@ -318,6 +318,16 @@ describe("the public website", () => {
     expect(english.headers.get("location")).toBe("/")
   })
 
+  it("names the demo button in the French FAQ as the French header shows it", async () => {
+    const { html } = await page("/fr")
+
+    const button = html.match(/<a[^>]*data-e2e="site-try-demo"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? ""
+    const labels = [...button.matchAll(/<span\b[^>]*>([^<]*)<\/span>/g)].map((match) => match[1])
+    const quoted = html.match(/«\s([^»<]+?)\s» ouvre/)?.[1]
+
+    expect(labels).toEqual([quoted, quoted])
+  })
+
   it("answers the home page with its heading, the demo and GitHub links and its head tags", async () => {
     const { status, html } = await page("/")
 
@@ -2742,8 +2752,8 @@ describe("a demo on its own host (DEMO_ORIGIN)", () => {
         ),
         path,
       ).toBeNull()
-      expect(html.match(/href="https:\/\/app.example.com\/sign-up"/g)?.length, path)
-        .toBeGreaterThanOrEqual(2)
+      expect(html.split(`href="${spa}/sign-up${path === "/ar" ? "?lang=ar" : ""}"`).length, path)
+        .toBeGreaterThanOrEqual(3)
       expect(html.includes(`href="${spa}/sign-in"`), path).toBe(true)
     }
   })
@@ -2878,10 +2888,39 @@ describe("sign-up by invitation (SIGN_UP=invite)", () => {
     })
   }
 
-  it("asks a visitor to sign in from the header and the hero", async () => {
+  const invitation = "You need an invitation to create an account."
+
+  it("explains invitations before the home hero's sign-in button", async () => {
     const { html } = await page("/", siteWith(() => true, invited()))
     expect(linkFrom(html, "header")).toBe(`${spa}/sign-in`)
     expect(linkFrom(html, "hero")).toBe(`${spa}/sign-in`)
+    expect(html.slice(html.indexOf('id="hero"'), html.indexOf('data-umami-event-from="hero"')))
+      .toContain(invitation)
+  })
+
+  it("replaces the default and comparison demo promises with the invitation requirement", async () => {
+    const app = siteWith(() => true, invited())
+    for (const path of ["/", "/compare"]) {
+      const { html } = await page(path, app)
+      const band = html.slice(html.indexOf('id="cta-title"'), html.lastIndexOf("</section>"))
+      expect(band, path).toContain("Already have an account?")
+      expect(band, path).toContain(invitation)
+    }
+  })
+
+  it("keeps sign-in in the founders header and out of the booking offer", async () => {
+    const { html } = await page("/for-founders", siteWith(() => true, invited()))
+    expect(linkFrom(html, "header")).toBe(`${spa}/sign-in`)
+    expect(linkFrom(html, "hero")).toBeUndefined()
+  })
+
+  it("keeps public sign-up available without an invitation notice", async () => {
+    const app = siteWith(() => true, { ...config, guestMode: false, demoOrigin: undefined })
+    for (const path of ["/", "/for-founders"]) {
+      const { html } = await page(path, app)
+      expect(linkFrom(html, "hero"), path).toBe(`${spa}/sign-up`)
+      expect(html, path).not.toContain(invitation)
+    }
   })
 
   it("keeps the demo on its own host and still links no page to /sign-up", async () => {
@@ -2893,6 +2932,8 @@ describe("sign-up by invitation (SIGN_UP=invite)", () => {
     const { html } = await page("/", app)
     expect(linkFrom(html, "header")).toBe(`${demo}/try`)
     expect(linkFrom(html, "hero")).toBe(`${demo}/try`)
+    expect(html).not.toContain(invitation)
+    expect(linkFrom((await page("/for-founders", app)).html, "hero")).toBe(`${demo}/try`)
   })
 
   it("redirects a plan POST to sign-in", async () => {

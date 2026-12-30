@@ -100,6 +100,7 @@ export async function readGroupChanges(
   after: number,
   limit = CHANGES_PAGE_LIMIT,
   window?: number,
+  fullReadSince?: number,
 ): Promise<ChangesAnswer | null> {
   return await sql.begin(
     "isolation level repeatable read read only",
@@ -150,6 +151,7 @@ export async function readGroupChanges(
         after,
         current,
         oldest: Number(group.oldest),
+        fullReadSince,
         boundary: boundary ? Number(boundary.boundary) : null,
       })
       if (plan.status === "too-old") return { status: "too-old", current }

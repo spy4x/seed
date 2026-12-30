@@ -164,6 +164,9 @@ export function profilePath(section: ProfileSectionId): string {
  */
 export const NEXT_PARAM = "next"
 
+/** The query parameter in which a link from the website carries its page's language to the SPA. */
+export const LANGUAGE_PARAM = "lang"
+
 /**
  * The checked `next` value: `value` when it is a page of this app, `fallback` otherwise (the notes
  * list unless the app passes its {@link homePath}). The

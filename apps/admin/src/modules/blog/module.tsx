@@ -117,14 +117,18 @@ function BlogEditorView(
     if (!drafts) return
     drafts.capture = () => {
       if (!state.unsaved()) return
-      return { path, editor: { ...state.editor.value, saveStatus: `unsaved`, errors: {} } }
+      return {
+        path,
+        kind: `blog`,
+        editor: { ...state.editor.value, saveStatus: `unsaved`, errors: {} },
+      }
     }
     return () => {
       delete drafts.capture
     }
   }, [path, context])
   useEffect(() => {
-    if (context.drafts?.resume) {
+    if (context.drafts?.resume?.kind === `blog`) {
       state.editor.value = context.drafts.resume.editor
       delete context.drafts.resume
       return

@@ -58,6 +58,39 @@ test("the first sign-up code makes a new one wait, also after a reload", async (
   }
 })
 
+test("a code page that could not load opens the code form from the keyboard, with no new mail", async ({ page, request }) => {
+  test.setTimeout(120_000)
+  const email = `e2e-sign-up-retry-${uuidV7().slice(-8)}@example.com`
+  await cleanup(request, email)
+  try {
+    const before = await lastMail(request, lastMailUrl, email)
+    await gotoApp(page, "/sign-up?next=%2Fprofile", page.locator("[data-e2e=auth-form-login]"))
+    // The form's POST passes; only the code page's read of the waiting sign-up fails.
+    await page.route(
+      "**/api/auth/password/sign-up",
+      (route) =>
+        route.request().method() === "GET" ? route.abort("internetdisconnected") : route.fallback(),
+    )
+    await page.locator("[data-e2e=auth-form-login]").fill(email)
+    await page.locator("[data-e2e=auth-form-password]").fill(password)
+    await page.locator("[data-e2e=auth-form-submit]").click()
+    await expect(page.locator("[data-e2e=sign-up-code] [role=alert]"))
+      .toHaveText("Can't reach the server. Try again.")
+    await nextCode(request, lastMailUrl, email, before)
+    const mailed = await lastMail(request, lastMailUrl, email)
+
+    await page.unroute("**/api/auth/password/sign-up")
+    await page.locator("[data-e2e=sign-up-code-retry]").focus()
+    await page.keyboard.press("Enter")
+
+    await expect(page.locator("[data-e2e=mailed-code-step-code]")).toBeFocused()
+    await expect(page).toHaveURL("/sign-up/code?next=%2Fprofile")
+    expect(await lastMail(request, lastMailUrl, email)).toEqual(mailed)
+  } finally {
+    await cleanup(request, email, true)
+  }
+})
+
 test("two sign-ups of one address: each page shows its own mail's label, the first code signs in, the second finds the account and hands the address to sign-in", async ({ browser, request }) => {
   // A fresh address each run: each sign-up spends one of the client's three code mails an hour.
   const email = `e2e-sign-up-race-${uuidV7().slice(-8)}@example.com`

@@ -558,6 +558,7 @@ export type AdminImportStatusFilter =
   | `needs-input`
   | `reading`
   | `ready`
+  | `refused`
   | `committing`
   | `committed`
   | `undone`
@@ -569,12 +570,13 @@ export const ADMIN_IMPORT_STATUS_FILTERS: readonly AdminImportStatusFilter[] = [
   `needs-input`,
   `reading`,
   `ready`,
+  `refused`,
   `committing`,
   `committed`,
   `undone`,
 ]
 
-/** The status each chip holds; `all` holds every one. */
+/** Ready and refused share a stored status. The last save's refusal tells them apart. */
 export const ADMIN_IMPORT_FILTER_STATUS: Readonly<
   Record<AdminImportStatusFilter, ImportStatus | null>
 > = {
@@ -583,6 +585,7 @@ export const ADMIN_IMPORT_FILTER_STATUS: Readonly<
   "needs-input": ImportStatus.NEEDS_INPUT,
   reading: ImportStatus.READING,
   ready: ImportStatus.READY,
+  refused: ImportStatus.READY,
   committing: ImportStatus.COMMITTING,
   committed: ImportStatus.COMMITTED,
   undone: ImportStatus.UNDONE,

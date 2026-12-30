@@ -236,7 +236,9 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
     )
   }
 
-  const { group, counts } = detail
+  const { group, counts, billing } = detail
+  const hidePeriod = billing?.status === BillingStatus.Canceled ||
+    (billing?.cancelAtPeriodEnd && !billing.currentPeriodEnd)
   const deleted = group.deletedAt !== null
   const owner = detail.members.find((member) => member.role === GroupRole.OWNER)
   const candidates = transferCandidates(operator, detail.members)
@@ -455,15 +457,15 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
                   ? <When at={group.lastActivityAt} />
                   : t.t(`AdminGroup.none`),
               },
-              {
-                label: detail.billing?.currentPeriodEnd && detail.billing.cancelAtPeriodEnd
+              ...(hidePeriod ? [] : [{
+                label: billing?.cancelAtPeriodEnd
                   // Beside a bought plan the group's plan goes on; only the subscription ends.
                   ? t.t(group.planOwned ? `AdminGroup.subscriptionEnds` : `AdminGroup.ends`)
                   : t.t(`AdminGroup.renews`),
-                value: detail.billing?.currentPeriodEnd
-                  ? format.date(detail.billing.currentPeriodEnd)
+                value: billing?.currentPeriodEnd
+                  ? format.date(billing.currentPeriodEnd)
                   : t.t(`AdminGroup.noSubscription`),
-              },
+              }]),
               ...(detail.billing
                 ? [{
                   // The same subscription the owner sees on the group's Billing tab.

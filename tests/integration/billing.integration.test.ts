@@ -848,7 +848,7 @@ Deno.test("billing events against Postgres", async (t) => {
     )
 
     await t.step(
-      "a renewal that changes neither plan nor status writes no plan-changed event",
+      "a renewal that only moves the end date writes no plan-changed event",
       async () => {
         const { groupId } = await seedGroup(sql)
         await billing.applyEvent(event({ id: "evt_j1", reference: groupId, customerId: "cus_j" }))
@@ -1373,11 +1373,17 @@ Deno.test("billing events against Postgres", async (t) => {
     )
 
     await t.step(
-      "a cancellation keeps the plan until the period ends, and undoing it keeps the plan after",
+      "scheduling and undoing cancellation each notify the group once and preserve paid access",
       async () => {
-        const { groupId } = await seedGroup(sql)
+        const { groupId, owner } = await seedGroup(sql)
+        const change = { eventKind: BILLING_EVENTS.planChanged, actorUserId: owner }
         const periodEnd = new Date("2026-11-01T10:00:00Z")
-        const update = (id: string, cancelAtPeriodEnd: boolean, minutes: number) =>
+        const update = (
+          id: string,
+          cancelAtPeriodEnd: boolean,
+          minutes: number,
+          status = SubscriptionStatus.Active,
+        ) =>
           billing.applyEvent(
             event({
               id,
@@ -1385,16 +1391,31 @@ Deno.test("billing events against Postgres", async (t) => {
               customerId: "cus_r",
               type: BillingEventType.SubscriptionUpdated,
               cancelAtPeriodEnd,
+              status,
               currentPeriodEnd: periodEnd,
               at: new Date(T0.getTime() + minutes * 60_000),
             }),
           )
         await update("evt_r1", false, 0)
+        expect(await planChanges(sql, groupId)).toEqual([change])
 
         await update("evt_r2", true, 1)
         const cancelled = await billing.get(groupId)
-        await update("evt_r3", false, 2)
+        expect(cancelled).toMatchObject({ cancelAtPeriodEnd: true, currentPeriodEnd: periodEnd })
+        expect(await planChanges(sql, groupId)).toEqual([change, change])
+        expect(await update("evt_r2", true, 1)).toBe("duplicate")
+        expect(await update("evt_r3", true, 2)).toBe("applied")
+        expect(await update("evt_r4", false, 1)).toBe("stale")
+        expect(await planChanges(sql, groupId)).toHaveLength(2)
+
+        await update("evt_r5", false, 3)
         const renewed = await billing.get(groupId)
+        expect(renewed).toMatchObject({ cancelAtPeriodEnd: false, currentPeriodEnd: periodEnd })
+        expect(await planChanges(sql, groupId)).toEqual([change, change, change])
+        expect(await update("evt_r6", false, 4)).toBe("applied")
+        expect(await planChanges(sql, groupId)).toHaveLength(3)
+        await update("evt_r7", true, 5, SubscriptionStatus.PastDue)
+        expect(await planChanges(sql, groupId)).toHaveLength(4)
 
         expect(effectivePlanId(cancelled, new Date(periodEnd.getTime() - 1), 7)).toBe(PRO_PLAN_ID)
         expect(effectivePlanId(cancelled, periodEnd, 7)).toBe(FREE_PLAN_ID)
@@ -1626,6 +1647,8 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
     const apply = (
       groupId: string,
       changes: {
+        at?: Date
+        subscriptionId?: string
         status?: SubscriptionStatus
         cancelAtPeriodEnd?: boolean
         trialEnd?: Date
@@ -1740,6 +1763,143 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
       },
     )
 
+    const pendingNotice = async (groupId: string, kind: BillingNoticeKind) => {
+      const [job] = await sql`
+        SELECT id, aggregate_id, aggregate_version FROM outbox_events
+        WHERE aggregate_id = ${groupId} AND event_kind = ${BILLING_NOTICE_JOBS[kind]}
+          AND processed_at IS NULL
+      `
+      return job as Parameters<JobHandler>[0]
+    }
+
+    // #3612: a delayed job must not mail about a later change of the same kind.
+    for (
+      const [kind, change] of [
+        [BillingNoticeKind.PaymentFailed, { status: SubscriptionStatus.PastDue }],
+        [BillingNoticeKind.PlanEnding, { cancelAtPeriodEnd: true }],
+      ] as const
+    ) {
+      const name = BILLING_NOTICE_JOBS[kind]
+      await t.step(
+        `${name} sends only the current change and still sends the next one`,
+        async () => {
+          const { groupId } = await seedOwnerWithAddress(sql, `${kind}@example.com`)
+          const sender = recordingSender()
+          const mail = {
+            store: createPostgresAuthStore(sql),
+            sender,
+            brand: { webAppUrl: "http://app.localhost" },
+            log: () => {},
+          }
+          const worker = createOutboxProcessor({ sql, mail })
+          await apply(groupId, change)
+          const first = await pendingNotice(groupId, kind)
+          await apply(groupId, {})
+          const at = new Date(start.getTime() + tick + 1)
+          await apply(groupId, { ...change, at })
+          const current = await pendingNotice(groupId, kind)
+          await apply(groupId, { ...change, at })
+          expect((await pendingNotice(groupId, kind)).id).toBe(current.id)
+          expect((await worker.drainOnce()).failed).toBe(0)
+          expect(sender.sent).toHaveLength(1)
+
+          // Replay the old job as if a worker had claimed it before the recovery.
+          await billingNoticeMailJob(kind, { sql, ...mail })(first)
+          expect(sender.sent).toHaveLength(1)
+          await apply(groupId, { at })
+          await apply(groupId, { ...change, at })
+          expect((await worker.drainOnce()).failed).toBe(0)
+          expect(sender.sent).toHaveLength(2)
+        },
+      )
+    }
+
+    await t.step("a replacement gets its own ending notice even if both plans end", async () => {
+      const { groupId } = await seedOwnerWithAddress(sql, "replacement@example.com")
+      const kind = BillingNoticeKind.PlanEnding
+      await apply(groupId, { status: SubscriptionStatus.PastDue, cancelAtPeriodEnd: true })
+      const first = await pendingNotice(groupId, kind)
+      await apply(groupId, { subscriptionId: "sub_replacement", cancelAtPeriodEnd: true })
+      const sender = recordingSender()
+      const mail = {
+        store: createPostgresAuthStore(sql),
+        sender,
+        brand: { webAppUrl: "http://app.localhost" },
+        log: () => {},
+      }
+      await billingNoticeMailJob(kind, { sql, ...mail })(first)
+      expect(sender.sent).toHaveLength(0)
+      expect((await createOutboxProcessor({ sql, mail }).drainOnce()).failed).toBe(0)
+      expect(sender.sent.map((message) => message.to)).toEqual(["replacement@example.com"])
+    })
+
+    // #3599: the plan-ending mail replaces the trial warning until the owner resumes.
+    const sender = recordingSender()
+    const worker = () =>
+      createOutboxProcessor({
+        sql,
+        mail: {
+          store: createPostgresAuthStore(sql),
+          sender,
+          brand: { webAppUrl: "http://app.localhost" },
+          log: () => {},
+        },
+      })
+    const trialEnd = new Date(start.getTime() + 2 * DAY)
+    const trial = { status: SubscriptionStatus.Trialing, trialEnd }
+    const cancelled = { ...trial, cancelAtPeriodEnd: true }
+    const warning = `Your ${PRO_NAME} trial ends on ${longDate(trialEnd.getTime())}`
+
+    await t.step(
+      "resuming a cancelled trial restores the skipped charge warning once",
+      async () => {
+        const { groupId } = await seedOwnerWithAddress(sql, "resume@example.com")
+        await apply(groupId, cancelled)
+        expect((await worker().drainOnce()).failed).toBe(0)
+        expect(sender.sent.map((mail) => mail.subject)).toEqual([
+          `Your ${PRO_NAME} plan ends on ${longDate(trialEnd.getTime())}`,
+        ])
+
+        await apply(groupId, trial)
+        await apply(groupId, trial)
+        const drains = await Promise.all([worker().drainOnce(), worker().drainOnce()])
+        expect(drains.map((result) => result.failed)).toEqual([0, 0])
+        const warnings = sender.sent.filter((mail) => mail.subject === warning)
+        expect(warnings.map((mail) => mail.to)).toEqual(["resume@example.com"])
+        expect(warnings[0].text).toContain("your card is charged")
+
+        await apply(groupId, cancelled)
+        await apply(groupId, trial)
+        expect((await worker().drainOnce()).failed).toBe(0)
+        expect(sender.sent.filter((mail) => mail.subject === warning)).toHaveLength(1)
+      },
+    )
+
+    await t.step("conversion before the restored warning runs suppresses it", async () => {
+      const { groupId } = await seedOwnerWithAddress(sql, "converted@example.com")
+      await apply(groupId, cancelled)
+      expect((await worker().drainOnce()).failed).toBe(0)
+      await apply(groupId, trial)
+      await apply(groupId, { status: SubscriptionStatus.Active, trialEnd })
+      expect((await worker().drainOnce()).failed).toBe(0)
+      expect(sender.sent.filter((mail) => mail.to === "converted@example.com")).toHaveLength(1)
+    })
+
+    await t.step("resuming early keeps only the original reminder date", async () => {
+      const { groupId } = await seedOwnerWithAddress(sql, "early@example.com")
+      const end = new Date(start.getTime() + 10 * DAY)
+      await apply(groupId, { ...cancelled, trialEnd: end })
+      await apply(groupId, { ...trial, trialEnd: end })
+      expect((await worker().drainOnce()).failed).toBe(0)
+      expect(sender.sent.some((mail) => mail.to === "early@example.com")).toBe(false)
+      const jobs = await sql<{ availableAt: Date }[]>`
+        SELECT available_at FROM outbox_events WHERE aggregate_id = ${groupId}
+          AND event_kind = ${BILLING_NOTICE_JOBS[BillingNoticeKind.TrialEnding]}
+          AND processed_at IS NULL
+      `
+      expect(jobs.map((job) => job.availableAt)).toEqual([new Date(start.getTime() + 7 * DAY)])
+    })
+
     await t.step(
       "with no grace days and trials without a card, the mails promise neither a grace nor a charge",
       async () => {
@@ -1826,6 +1986,7 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
         await apply(groupId, { status: SubscriptionStatus.Active, price })
         await apply(groupId, { status: SubscriptionStatus.PastDue, price })
         const sender = recordingSender()
+        const job = await pendingNotice(groupId, BillingNoticeKind.PaymentFailed)
         const notice = (plans?: readonly Plan[]) =>
           billingNoticeMailJob(BillingNoticeKind.PaymentFailed, {
             sql,
@@ -1834,11 +1995,7 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
             log: () => {},
             graceDays: 7,
             plans,
-          })(
-            { aggregateId: groupId, aggregateVersion: String(Date.now()) } as Parameters<
-              JobHandler
-            >[0],
-          )
+          })(job)
 
         await notice()
         await notice([...TEST_PLANS, { ...TEST_PRO_PLAN, id: "team" }])

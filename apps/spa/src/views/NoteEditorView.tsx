@@ -121,12 +121,12 @@ export function NoteEditorView(
   // Files that waited for the network upload once it is back.
   useEffect(() => {
     if (lostAccess) return
-    const flush = () => void noteAttachmentsStore.flush()
-    addEventListener("online", flush)
-    const stop = watchNotesQueue(flush)
+    const reconnect = () => void noteAttachmentsStore.flush(`online`)
+    addEventListener("online", reconnect)
+    const stop = watchNotesQueue(() => void noteAttachmentsStore.flush())
     return () => {
       stop()
-      removeEventListener("online", flush)
+      removeEventListener("online", reconnect)
     }
   }, [lostAccess])
 
@@ -263,7 +263,7 @@ export function NoteEditorView(
         attachments={attachments && {
           loading: attachments.loading.value,
           listError: attachments.error.value ? t.t(`AttachmentMessages.load`) : undefined,
-          onRetryList: attachments.flush,
+          onRetryList: () => attachments.flush(),
           items: attachments.rows.value.map((row) => ({
             ...row,
             error: messageText(t, row.error) ?? undefined,

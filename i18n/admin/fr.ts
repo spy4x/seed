@@ -189,6 +189,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "Avis marqué comme traité",
   "AdminAuditEvent.feedbackMarkedNew": "Avis marqué comme nouveau",
   "AdminAuditEvent.feedbackReplied": "Réponse envoyée à un avis",
+  "AdminAuditEvent.testimonialApproved": "Témoignage approuvé",
+  "AdminAuditEvent.testimonialWithdrawn": "Approbation du témoignage retirée",
   "AdminAuditEvent.signedUp": "Compte créé",
   "AdminAuditEvent.signedIn": "Connexion",
   "AdminAuditEvent.signedOut": "Déconnexion",
@@ -2058,6 +2060,8 @@ export default {
   "AdminFrame.codeTitle": "Saisissez votre code",
   "AdminFrame.codeText":
     "Ouvrez votre application d’authentification et saisissez les six chiffres affichés.",
+  "AdminFrame.recovery":
+    "Appareil perdu ? Vous pouvez vous connecter à l’application principale avec un code de récupération. L’accès à l’espace d’administration exige un code de votre application d’authentification.",
   "AdminFrame.login": "Adresse e-mail ou nom d’utilisateur",
   "AdminFrame.continue": "Continuer",
   "AdminFrame.codeHint": "Six chiffres de votre application d’authentification.",
@@ -2451,6 +2455,8 @@ export default {
   "AdminImports.ready": "Prêt",
   "AdminImports.refused": "Pas encore importé",
   "AdminImports.refusedLimit": "Limite du forfait : <reason>{reason}</reason>",
+  "AdminImports.attachments": "Pièces jointes",
+  "AdminImports.storage": "Stockage",
   "AdminImports.failed": "Échec",
   "AdminImports.needsInput": "Réponse attendue",
   "AdminImports.inputReason": "En attente : <reason>{reason}</reason>",
@@ -2781,6 +2787,7 @@ export default {
   "AdminSystem.reason.unavailable": "Le serveur n’a pas communiqué ce paramètre.",
   "AdminUser.notFound": "Utilisateur introuvable",
   "AdminUser.thePerson": "La personne",
+  "AdminUser.doneViewAs": "La vue de {name} s’est ouverte dans un nouvel onglet.",
   "AdminUser.doneBlock": "{name} est bloqué et déconnecté partout.",
   "AdminUser.doneUnblock": "{name} peut de nouveau se connecter.",
   "AdminUser.doneEndSessions": "{name} est déconnecté partout.",
@@ -2801,6 +2808,10 @@ export default {
   "AdminUser.title": "Utilisateur",
   "AdminUser.loading": "Chargement de l’utilisateur",
   "AdminUser.unblock": "Débloquer",
+  "AdminUser.viewAs": "Voir comme cette personne",
+  "AdminUser.viewAsOperator": "Indisponible pour les opérateurs et les rôles supérieurs",
+  "AdminUser.viewAsBlocked": "Indisponible tant que le compte est bloqué",
+  "AdminUser.viewAsDemo": "Indisponible dans la démo publique",
   "AdminUser.block": "Bloquer",
   "AdminUser.endAllSessions": "Fermer toutes les sessions",
   "AdminUser.sendReset": "Envoyer un e-mail de réinitialisation",
@@ -2867,6 +2878,16 @@ export default {
   "AdminUser.methodEmailCode": "Code par e-mail",
   "AdminUser.methodPasskey": "Clé d’accès",
   "AdminUser.methodEmailLink": "Code par e-mail",
+  "AdminUser.viewAsTitle": "Voir l’app comme {name}\u00a0?",
+  "AdminUser.viewAsText":
+    "L’app s’ouvre dans un nouvel onglet comme cette personne, en lecture seule, pendant 30 minutes. Elle remplace le compte connecté à l’app dans ce navigateur\u00a0; vous restez connecté à ce panneau d’administration. Le début et la fin sont enregistrés dans l’activité de la personne.",
+  "AdminUser.viewAsSubmit": "Ouvrir la vue",
+  "AdminUser.viewAsBusy": "Ouverture…",
+  "AdminUser.viewAsOpening": "Ouverture de la vue…",
+  "AdminUser.viewAsPopupBlocked":
+    "Votre navigateur a bloqué le nouvel onglet. Autorisez les pop-ups pour ce site, puis réessayez.",
+  "AdminUser.viewAsTabClosed":
+    "Le nouvel onglet a été fermé avant l’ouverture de la vue. Réessayez.",
   "AdminUser.blockTitle": "Bloquer {name} ?",
   "AdminUser.blockText":
     "Cette personne est immédiatement déconnectée partout, et tous ses accès sont refusés : mot de passe, Google, GitHub et jetons d’API. Ses données restent. Vous pourrez la débloquer plus tard.",

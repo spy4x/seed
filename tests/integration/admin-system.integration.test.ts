@@ -80,6 +80,27 @@ async function outbox(sql: postgres.Sql, row: Row = {}): Promise<string> {
 
 const failed = { processed: "-1 hour", error: "MailSendError", attempts: 20 }
 
+Deno.test("system: counts a live decode as running and a lost decode as retrying", async () => {
+  await withSchema(async (sql) => {
+    const image = {
+      kind: "files.image-process",
+      claimed: "0 seconds",
+      available: "60 seconds",
+      attempts: 1,
+      error: "ImageDecodeLost1",
+    }
+    await outbox(sql, image)
+    await outbox(sql, { ...image, kind: "files.image-widths", error: "ImageDecodeLost2" })
+    expect(await readQueueCounts(sql)).toMatchObject({ running: 2, retrying: 0 })
+
+    await outbox(sql, { ...image, claimed: "-2 minutes", available: "-1 minute" })
+    await outbox(sql, { ...image, available: "2 minutes" })
+    await outbox(sql, { ...image, error: "Boom" })
+    await outbox(sql, { ...image, processed: "0 seconds" })
+    expect(await readQueueCounts(sql)).toMatchObject({ running: 2, retrying: 3, failed: 1 })
+  })
+})
+
 Deno.test("system: counts the queue's rows by state", async () => {
   await withSchema(async (sql) => {
     await outbox(sql, { available: "-10 minutes" })

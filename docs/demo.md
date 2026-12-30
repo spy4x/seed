@@ -107,7 +107,8 @@ The account is shared, so the API keeps visitors from taking it over or reaching
   (its published items and tracking links show on the website), billing's refund, free time and
   cancel (a production server's provider is Stripe or off, never the fake one) and its gifts of a
   plan, with the rest of the billing area, the newsletter's
-  remove and resend, background jobs, role changes, password resets and authenticator resets.
+  remove and resend, background jobs, role changes, password resets, authenticator resets and
+  opening a read-only view of a person.
   Blocking people, ending sessions, removing devices and tokens, and the groups' actions work on
   the demo's data, which the wipe empties. Visitors' accounts are in that data, so removing a member
   from a group or transferring a group sends that person an in-app notification
@@ -164,6 +165,8 @@ updates the demo in the same PR:
   no guests, because every visitor who presses "Try it now" makes one). A table that must
   survive the night goes into `KEPT_TABLES`, with the reason, and references no table the wipe
   empties: `TRUNCATE ... CASCADE` would empty it too.
+- **Deleted members' activity** (`groups.deleted_actor_active` and `groups.deleted_actors_together`)
+  goes with the groups on wipe. The seed leaves both empty because its actors still have accounts.
 - **MCP OAuth** records (`mcp_oauth`) and the approvals they belong to (rows of `api_tokens` with an
   `oauth_client_id`) are wiped every night. The seed writes neither, because only a visitor can
   authorize an assistant. App credentials (`app_credentials`) are wiped too, and the seed writes
@@ -171,6 +174,8 @@ updates the demo in the same PR:
 - **The sign-in review** (`users.sign_in_review_since`, set by a password reset until the person
   reviews their other ways in) goes with the users. The seed writes none, because no seeded person
   reset a password.
+- **Recovery codes** (`user_totp.recovery_code_hashes`) go with the authenticator apps. The seed
+  gives each fake person with one ten hashes and keeps no code, so nobody can use them.
 - **Replaced subscriptions** (`billing_replaced_subscriptions`) are wiped with their holders.
   The seed gives nobody a previous subscription.
 - **Founding places** (`billing_founding_places`) are wiped like the rest, and the seed writes
@@ -188,7 +193,8 @@ updates the demo in the same PR:
   one. A post keeps its author's name in `author_name`, and the page it links to in `author_url`,
   with no foreign key to `users`, so the wipe never takes them along. The wipe restores pending
   global `blog.*` and `subscribers.send-issue` jobs with their schedules, claims and retry counts.
-  The worker fills gaps with `queueDueBlogJobs`. The wipe keeps `newsletter_skipped` with the post.
+  `queueDueBlogJobs` fills gaps, an earlier time included.
+  The wipe keeps `newsletter_skipped` with the post.
   Seeded posts default to false, and reloading a file preserves the worker's decision. So is
   `blog_mailed_slugs`, the slugs of deleted mailed posts, or a file would be mailed again.
   The wipe clears the audit log, so the operators'

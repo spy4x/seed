@@ -10,6 +10,8 @@ A product can also keep its posts as Markdown files in `libs/server/blog/seed-po
 published as yours, then set `BLOG_POST_FILES=true` in your own production env file. It is off by
 default, so people who self-host your product do not get your marketing posts.
 
+Moving a file's `date` earlier publishes and mails the post at the new time.
+
 A post deleted in the admin app comes back at the next start until its file is removed too; a
 mailed one is not mailed again.
 
@@ -52,7 +54,8 @@ mailed one is not mailed again.
   the old job in place: when it runs it finds the post not due, or a draft, and does nothing.
 - In the admin's Jobs module, **Run now** on a scheduled post's job publishes nothing early: the
   run finds the post not due and queues the job for the post's time again, unless another run
-  waits. **Cancel** is refused for `blog.publish`; Unschedule on the Blog page stops a post.
+  waits that would run by that time. **Cancel** is refused for `blog.publish`; Unschedule on the
+  Blog page stops a post.
 - `published_at` is set the first time a post goes live and never moves, so unpublishing and
   publishing again keeps the date readers saw. From then on the slug is locked; **Change URL**
   changes it, and the old address redirects to the new one ([below](#old-addresses)).

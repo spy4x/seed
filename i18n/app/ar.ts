@@ -980,6 +980,7 @@ export default {
     "other": "مع {count} عضو، ستدفع <group>{group}</group> {total} سنويًا.",
   },
   "GroupBillingPanel.saving": "أقل بمقدار {amount} من الدفع الشهري.",
+  "GroupBillingPanel.savingMember": "أقل بمقدار {amount} لكل عضو من الدفع الشهري.",
   "GroupBillingPanel.finePrintYear":
     "تُدفع سنويًا لكل عضو. ألغِ متى شئت، وتبقى خطة {plan} معك حتى نهاية الفترة.",
   "GroupBillingPanel.trialThenYear":
@@ -1046,7 +1047,8 @@ export default {
     "other": "غيّرت رأيك؟ اطلب استرداد المبلغ كاملًا خلال {count} يوم.",
   },
   "GroupBillingPanel.yearlyOffer": "أو {price} سنويًا، أي أقل بمقدار {amount}.",
-  "GroupBillingPanel.yearlyOfferMember": "أو {price} لكل عضو سنويًا، أي أقل بمقدار {amount}.",
+  "GroupBillingPanel.yearlyOfferMember":
+    "أو {price} لكل عضو سنويًا، أي أقل بمقدار {amount} لكل عضو.",
   "GroupBillingPanel.continueToPaymentYear": "المتابعة إلى الدفع السنوي",
   "GroupBillingPanel.upgradeYear": "الترقية إلى {plan} سنويًا",
   "GroupBillingPanel.renewsYear": "{amount} اليوم، ثم {amount} كل سنة حتى تُلغي الاشتراك.",
@@ -2040,6 +2042,11 @@ export default {
   "ProfileSecurity.noPassword": "لا توجد. أنت تسجّل الدخول عبر {names}.",
   "ProfileSecurity.passwordAsked": "تُطلب عند تسجيل الدخول من جهاز جديد.",
   "ProfileSecurity.twoFactor": "التحقق بخطوتين",
+  "ProfileSecurity.saveCodes": "احفظ رموز الاسترداد",
+  "ProfileSecurity.codesHint":
+    "إذا تعذّر عليك الوصول إلى تطبيق المصادقة، فاستخدم أحد هذه الرموز لتسجيل الدخول. كل رمز صالح لمرة واحدة. احتفظ بالرموز في مكان آمن، فلن تظهر لك مرة أخرى.",
+  "ProfileSecurity.downloadCodes": "تنزيل الرموز",
+  "ProfileSecurity.savedCodes": "حفظت رموزي",
   "ProfileSecurity.twoFactorText":
     "يطلب تسجيل الدخول أيضًا رمزًا من تطبيق المصادقة، فلا تكفي كلمة مرور مسرّبة وحدها.",
   "ProfileSecurity.app": "تطبيق المصادقة",
@@ -2072,6 +2079,10 @@ export default {
   "ProfileSecurity.turningOn": "جارٍ التفعيل…",
   "ProfileSecurity.turnOn": "تفعيل",
   "ProfileSecurity.turnOffTitle": "إيقاف التحقق بخطوتين؟",
+  "ProfileSecurity.usePasskey": "استخدام تسجيلي الأخير للدخول بمفتاح مرور",
+  "ProfileSecurity.turnOffWarning": "لن يُطلب رمز عند تسجيل الدخول بعد الآن.",
+  "ProfileSecurity.passkeyRetry":
+    "إذا سجّلت الدخول آخر مرة بطريقة أخرى أو قبل أكثر من خمس دقائق، فسجّل الدخول مجددًا بمفتاح المرور. ثم عُد وحاول مرة أخرى خلال خمس دقائق.",
   "ProfileSecurity.turnOffCode":
     "لن يُطلب رمز عند تسجيل الدخول بعد الآن. أدخل رمزًا من تطبيق المصادقة لنتأكد أنه أنت. يمكنك إعادة تفعيل التحقق بخطوتين متى شئت.",
   "ProfileSecurity.turnOffPassword":
@@ -2861,11 +2872,20 @@ export default {
   "AuthScreen.signedInText": "لا شيء مطلوب منك هنا.",
   "AuthScreen.newHere": "جديد هنا؟ <link>أنشئ حسابًا</link>",
   "AuthScreen.haveAccount": "لديك حساب بالفعل؟ <link>سجّل الدخول</link>",
-  "AuthScreen.lostDevice": "فقدت جهازك؟ <link>العودة إلى تسجيل الدخول</link>",
+  "AuthScreen.lostDevice": "فقدت جهازك؟ استخدم رمز استرداد",
+  "AuthScreen.recoveryTitle": "استخدم رمز استرداد",
+  "AuthScreen.recoveryHint":
+    "أدخل أحد الرموز التي حفظتها عند إعداد التحقق بخطوتين. كل رمز صالح لمرة واحدة.",
+  "AuthScreen.recoveryCode": "رمز الاسترداد",
+  "AuthScreen.recoveryMissing": "أدخل رمز استرداد.",
+  "AuthScreen.recoveryRejected":
+    "هذا الرمز غير صحيح أو سبق استخدامه. تحقّق منه أو جرّب رمز استرداد آخر.",
+  "AuthScreen.useAuthenticator": "استخدم رمزًا من تطبيق المصادقة بدلًا من ذلك",
   "AuthScreen.sending": "جارٍ الإرسال…",
   "AuthScreen.orCreate": "أو أنشئ حسابًا",
   "AuthScreen.price": "تبدأ على الخطة المجانية.",
   "AuthScreen.seePricing": "عرض الأسعار",
+  "AuthScreen.dataProtection": "كيف نحمي بياناتك",
   "AuthScreen.createAccount": "إنشاء حساب",
   "AuthScreen.connectSignIn": "سجّل الدخول لمتابعة توصيل التطبيق.",
   "AuthScreen.connectSignUp": "أنشئ حسابًا لمتابعة توصيل التطبيق.",

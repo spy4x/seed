@@ -850,6 +850,7 @@ export default {
     "other": "Con {count} miembros, <group>{group}</group> pagaría {total} al año.",
   },
   "GroupBillingPanel.saving": "{amount} menos que pagando cada mes.",
+  "GroupBillingPanel.savingMember": "{amount} menos por miembro que pagando cada mes.",
   "GroupBillingPanel.finePrintYear":
     "Se cobra cada año por miembro. Cancela cuando quieras y conserva {plan} hasta que termine el periodo.",
   "GroupBillingPanel.trialThenYear":
@@ -907,7 +908,8 @@ export default {
     "other": "¿Cambiaste de opinión? Pide el reembolso completo en un plazo de {count} días.",
   },
   "GroupBillingPanel.yearlyOffer": "O {price} al año, {amount} menos.",
-  "GroupBillingPanel.yearlyOfferMember": "O {price} por miembro al año, {amount} menos.",
+  "GroupBillingPanel.yearlyOfferMember":
+    "O {price} por miembro al año, {amount} menos por miembro.",
   "GroupBillingPanel.continueToPaymentYear": "Continuar al pago anual",
   "GroupBillingPanel.upgradeYear": "Pasar a {plan} anual",
   "GroupBillingPanel.renewsYear": "{amount} hoy y luego {amount} cada año hasta que canceles.",
@@ -1887,6 +1889,11 @@ export default {
   "ProfileSecurity.noPassword": "Ninguna. Inicias sesión con {names}.",
   "ProfileSecurity.passwordAsked": "Se te pide cuando inicias sesión en un dispositivo nuevo.",
   "ProfileSecurity.twoFactor": "Verificación en dos pasos",
+  "ProfileSecurity.saveCodes": "Guarda tus códigos de recuperación",
+  "ProfileSecurity.codesHint":
+    "Si pierdes el acceso a tu app de autenticación, usa uno de estos códigos para iniciar sesión. Cada código solo se puede usar una vez. Guárdalos en un lugar seguro. No volverás a verlos.",
+  "ProfileSecurity.downloadCodes": "Descargar códigos",
+  "ProfileSecurity.savedCodes": "Ya guardé mis códigos",
   "ProfileSecurity.twoFactorText":
     "Al iniciar sesión también se pide un código de una app de autenticación, así que una contraseña filtrada no basta.",
   "ProfileSecurity.app": "App de autenticación",
@@ -1922,6 +1929,10 @@ export default {
   "ProfileSecurity.turningOn": "Activando…",
   "ProfileSecurity.turnOn": "Activar",
   "ProfileSecurity.turnOffTitle": "¿Desactivar la verificación en dos pasos?",
+  "ProfileSecurity.usePasskey": "Usar mi inicio de sesión reciente con llave de acceso",
+  "ProfileSecurity.turnOffWarning": "Al iniciar sesión ya no se pedirá un código.",
+  "ProfileSecurity.passkeyRetry":
+    "Si la última vez iniciaste sesión de otra forma o hace más de cinco minutos, vuelve a iniciar sesión con tu llave de acceso. Luego regresa e inténtalo de nuevo en los siguientes cinco minutos.",
   "ProfileSecurity.turnOffCode":
     "Al iniciar sesión ya no se pedirá un código. Escribe un código de tu app de autenticación para confirmar que eres tú. Puedes volver a activar la verificación en dos pasos cuando quieras.",
   "ProfileSecurity.turnOffPassword":
@@ -2695,11 +2706,20 @@ export default {
   "AuthScreen.signedInText": "No hay nada que hacer aquí.",
   "AuthScreen.newHere": "¿Primera vez aquí? <link>Crea una cuenta</link>",
   "AuthScreen.haveAccount": "¿Ya tienes una cuenta? <link>Inicia sesión</link>",
-  "AuthScreen.lostDevice": "¿Perdiste tu dispositivo? <link>Volver a iniciar sesión</link>",
+  "AuthScreen.lostDevice": "¿Perdiste tu dispositivo? Usa un código de recuperación",
+  "AuthScreen.recoveryTitle": "Usar un código de recuperación",
+  "AuthScreen.recoveryHint":
+    "Escribe uno de los códigos que guardaste al configurar la verificación en dos pasos. Cada código solo se puede usar una vez.",
+  "AuthScreen.recoveryCode": "Código de recuperación",
+  "AuthScreen.recoveryMissing": "Escribe un código de recuperación.",
+  "AuthScreen.recoveryRejected":
+    "Este código es incorrecto o ya se usó. Revísalo o prueba con otro código de recuperación.",
+  "AuthScreen.useAuthenticator": "Usar un código de tu app de autenticación",
   "AuthScreen.sending": "Enviando…",
   "AuthScreen.orCreate": "o crea una cuenta",
   "AuthScreen.price": "Empiezas en el plan gratuito.",
   "AuthScreen.seePricing": "Ver precios",
+  "AuthScreen.dataProtection": "Cómo protegemos tus datos",
   "AuthScreen.createAccount": "Crear cuenta",
   "AuthScreen.connectSignIn": "Inicia sesión para seguir conectando la app.",
   "AuthScreen.connectSignUp": "Crea una cuenta para seguir conectando la app.",

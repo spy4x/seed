@@ -33,6 +33,7 @@ import {
   OAUTH_NOTICE_PARAM,
   oauthNotice,
   type OAuthProviderId,
+  securityPagePath,
   siteLanguage,
   sitePath,
 } from "@domain/identity"
@@ -51,7 +52,14 @@ import { listProviders } from "../state/sign-in-methods.ts"
 import { lastSignIn, lastSignInHint } from "../state/last-sign-in.ts"
 import { handOffAddress, takeHandedOffAddress } from "../state/address-handoff.ts"
 import { sessionState } from "../state/session.ts"
-import { billingMode, demoMode, guestMode, signUpMode, siteOrigin } from "../state/demo.ts"
+import {
+  billingMode,
+  demoMode,
+  guestMode,
+  securityPage,
+  signUpMode,
+  siteOrigin,
+} from "../state/demo.ts"
 import { sellingOn } from "../native-app.ts"
 import { notesOn } from "../modules.ts"
 import { appSignInAvailable, startAppSignIn, takeAppSignInRefusal } from "../app-sign-in.ts"
@@ -79,6 +87,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     return notice ? { key: OAUTH_NOTICE_KEYS[notice] } : null
   })
   const [busy, setBusy] = useState(false)
+  const [recovery, setRecovery] = useState(false)
   const [last, setLast] = useState(() => lastSignInHint())
   const [providers, setProviders] = useState<OAuthProviderId[]>([])
   // An address another page handed over: "Sign in instead" after a sign-up found its
@@ -219,6 +228,8 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       setError(
         result.offline
           ? { key: SIGN_UP_OFFLINE }
+          : recovery && result.refusal?.reason === `CODE_INCORRECT`
+          ? `AuthScreen.recoveryRejected`
           : result.refusal
           ? { error: result.refusal }
           : result.error
@@ -289,6 +300,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
   /** A page of the website in the reader's language, or the main one where it has no such page. */
   const site = (path: string) =>
     `${siteOrigin.value}${sitePath(siteLanguage(t.language as Language), path)}`
+  const dataProtectionPath = securityPagePath(securityPage.value ?? ``)
 
   return (
     <AuthScreen
@@ -309,6 +321,9 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       guest={guestMode.value}
       inviteOnly={signUpMode.value === `invite`}
       legal={siteOrigin.value ? { terms: site(`/terms`), privacy: site(`/privacy`) } : null}
+      dataProtectionHref={siteOrigin.value && dataProtectionPath
+        ? site(dataProtectionPath)
+        : undefined}
       price={billingMode.value && sellingOn()
         ? { href: siteOrigin.value && site(`/pricing`) }
         : null}
@@ -326,7 +341,13 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       onSignIn={({ login, password }: AuthCredentials) => attempt(() => signIn(login, password))}
       onSignUp={({ login, password }: AuthCredentials, honeypot) =>
         void requestSignUp(login, password, honeypot)}
-      onOneTimeCode={(code) => attempt(() => checkTotp(code))}
+      recovery={recovery}
+      recoveryRejected={error === `AuthScreen.recoveryRejected`}
+      onRecoveryChange={(useRecovery) => {
+        setError(null)
+        setRecovery(useRecovery)
+      }}
+      onOneTimeCode={(code) => attempt(() => checkTotp(recovery ? { code } : code))}
     />
   )
 }

@@ -1,5 +1,6 @@
 import type {
   ApiSuccessResponse,
+  AuthRecoveryCode,
   ExistingAccountAnswer,
   InvitationMark,
   SignUpAccountExistsResponse,
@@ -325,15 +326,19 @@ export async function signUp(
 }
 
 /**
- * The sign-up that waits for its code, `null` when none does, or `undefined` when the API could not
- * be reached and the page should keep asking.
+ * Reads the sign-up that waits for its code: `pending` is `null` when none does. A failed read says
+ * nothing about the sign-up, so the page offers to read it again.
  */
-export async function readWaitingSignUp(): Promise<WaitingPasswordSignUp | null | undefined> {
+export async function readWaitingSignUp(): Promise<
+  { ok: true; pending: WaitingPasswordSignUp | null } | Extract<SignUpStepAnswer, { ok: false }>
+> {
   try {
     const result = await apiFetch<WaitingPasswordSignUpResponse>(`/api/auth/password/sign-up`)
-    return result.ok ? result.data.pending : undefined
+    return result.ok
+      ? { ok: true, pending: result.data.pending }
+      : { ok: false, error: result.error.message, refusal: result.error }
   } catch (_unreachable) {
-    return undefined
+    return UNREACHED
   }
 }
 
@@ -470,14 +475,16 @@ export async function signOut(): Promise<void> {
   clearSession()
 }
 
+/** Both proofs complete the same pending sign-in. Only the request shape differs. */
 export async function checkTotp(
-  otp: string,
+  proof: string | AuthRecoveryCode,
 ): Promise<{ ok: boolean; error?: string; refusal?: ErrorAnswer; offline?: boolean }> {
   let result
   try {
-    result = await apiFetch<SessionUser>(`/api/auth/totp/check`, {
+    const otp = typeof proof === `string`
+    result = await apiFetch<SessionUser>(otp ? `/api/auth/totp/check` : `/api/auth/totp/recover`, {
       method: `POST`,
-      body: JSON.stringify({ otp }),
+      body: JSON.stringify(otp ? { otp: proof } : proof),
     })
   } catch (_unreachable) {
     return { ok: false, offline: true }

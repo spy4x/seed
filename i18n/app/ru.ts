@@ -909,6 +909,8 @@ export default {
     "other": "С {count} участниками группа <group>{group}</group> будет платить {total} в год.",
   },
   "GroupBillingPanel.saving": "Это на {amount} меньше, чем при помесячной оплате.",
+  "GroupBillingPanel.savingMember":
+    "Это на {amount} меньше за каждого участника, чем при помесячной оплате.",
   "GroupBillingPanel.finePrintYear":
     "Оплата раз в год за каждого участника. Отменить можно в любой момент — {plan} останется до конца оплаченного периода.",
   "GroupBillingPanel.trialThenYear":
@@ -970,7 +972,8 @@ export default {
     "other": "Передумали? Попросите о возврате в течение {count} дня — вернём всю сумму.",
   },
   "GroupBillingPanel.yearlyOffer": "Или {price} за год — на {amount} меньше.",
-  "GroupBillingPanel.yearlyOfferMember": "Или {price} в год за участника — на {amount} меньше.",
+  "GroupBillingPanel.yearlyOfferMember":
+    "Или {price} в год за участника — на {amount} меньше за каждого участника.",
   "GroupBillingPanel.continueToPaymentYear": "Перейти к оплате за год",
   "GroupBillingPanel.upgradeYear": "Перейти на {plan} с оплатой за год",
   "GroupBillingPanel.renewsYear":
@@ -1979,6 +1982,11 @@ export default {
   "ProfileSecurity.noPassword": "Нет. Вы входите через {names}.",
   "ProfileSecurity.passwordAsked": "Нужен при входе на новом устройстве.",
   "ProfileSecurity.twoFactor": "Двухфакторная защита",
+  "ProfileSecurity.saveCodes": "Сохраните резервные коды",
+  "ProfileSecurity.codesHint":
+    "Если потеряете доступ к приложению-аутентификатору, войдите с помощью одного из этих кодов. Каждый код можно использовать только один раз. Сохраните коды в надёжном месте. Больше вы их не увидите.",
+  "ProfileSecurity.downloadCodes": "Скачать коды",
+  "ProfileSecurity.savedCodes": "Коды у меня",
   "ProfileSecurity.twoFactorText":
     "При входе нужен ещё и код из приложения-аутентификатора, так что одного украденного пароля мало.",
   "ProfileSecurity.app": "Приложение-аутентификатор",
@@ -2012,6 +2020,10 @@ export default {
   "ProfileSecurity.turningOn": "Включаем…",
   "ProfileSecurity.turnOn": "Включить",
   "ProfileSecurity.turnOffTitle": "Отключить двухфакторную защиту?",
+  "ProfileSecurity.usePasskey": "Использовать недавний вход с ключом доступа",
+  "ProfileSecurity.turnOffWarning": "Код при входе больше не понадобится.",
+  "ProfileSecurity.passkeyRetry":
+    "Если в последний раз вы вошли другим способом или больше пяти минут назад, войдите снова с ключом доступа. Затем вернитесь сюда и повторите попытку в течение пяти минут.",
   "ProfileSecurity.turnOffCode":
     "Код при входе больше не понадобится. Чтобы подтвердить, что это вы, введите код из приложения-аутентификатора. Включить защиту снова можно в любой момент.",
   "ProfileSecurity.turnOffPassword":
@@ -2804,11 +2816,20 @@ export default {
   "AuthScreen.signedInText": "Здесь ничего делать не нужно.",
   "AuthScreen.newHere": "Впервые здесь? <link>Создайте аккаунт</link>",
   "AuthScreen.haveAccount": "Уже есть аккаунт? <link>Войти</link>",
-  "AuthScreen.lostDevice": "Потеряли устройство? <link>Вернуться ко входу</link>",
+  "AuthScreen.lostDevice": "Потеряли устройство? Войти по резервному коду",
+  "AuthScreen.recoveryTitle": "Вход по резервному коду",
+  "AuthScreen.recoveryHint":
+    "Введите один из кодов, которые вы сохранили при настройке двухфакторной защиты. Каждый код можно использовать только один раз.",
+  "AuthScreen.recoveryCode": "Резервный код",
+  "AuthScreen.recoveryMissing": "Введите резервный код.",
+  "AuthScreen.recoveryRejected":
+    "Код неверный или его уже использовали. Проверьте код или попробуйте другой резервный код.",
+  "AuthScreen.useAuthenticator": "Войти по коду из приложения-аутентификатора",
   "AuthScreen.sending": "Отправляем…",
   "AuthScreen.orCreate": "или создайте аккаунт",
   "AuthScreen.price": "Вы начинаете с бесплатного тарифа.",
   "AuthScreen.seePricing": "Посмотреть цены",
+  "AuthScreen.dataProtection": "Как защищены ваши данные",
   "AuthScreen.createAccount": "Создать аккаунт",
   "AuthScreen.connectSignIn": "Войдите, чтобы продолжить подключение приложения.",
   "AuthScreen.connectSignUp": "Создайте аккаунт, чтобы продолжить подключение приложения.",

@@ -34,6 +34,7 @@ import {
 } from "./groups-detail.tsx"
 import { AdminUserScreen, type AdminUserScreenProps } from "./user-screen.tsx"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
+import { subscriptionDates } from "./subscription-dates.testing.ts"
 
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft, ZONE_LABEL } from "../shell/i18n-testing.ts"
@@ -745,6 +746,7 @@ describe(`one group in the admin app`, () => {
   it(`links only a group with a subscription to its customer in Billing`, async () => {
     await mount(<AdminGroupScreen {...groupProps([])} />)
     expect(has(`[data-e2e=admin-group-billing]`)).toBe(false)
+    expect(find(`[data-e2e=admin-group-counts]`).textContent).toContain(`RenewsNo subscription`)
     await act(() => render(null, root!))
     const paying = {
       ...detail,
@@ -762,22 +764,21 @@ describe(`one group in the admin app`, () => {
       .toBe(`/billing/${family.id}`)
   })
 
-  it(`labels the period end by whether the subscription ends or renews`, async () => {
-    const end = `2026-11-04T00:00:00.000Z`
-    const row = async (cancelAtPeriodEnd: boolean | null) => {
-      const billing = cancelAtPeriodEnd === null
-        ? null
-        : { planId: `pro`, status: 2, currentPeriodEnd: end, cancelAtPeriodEnd }
-      await mount(<AdminGroupScreen {...groupProps([], { detail: { ...detail, billing } })} />)
+  for (const { name, billing, groupLabel, planOwned = false } of subscriptionDates) {
+    it(`shows the group period for ${name}`, async () => {
+      const group = { ...family, planOwned }
+      const data = { ...detail, group, billing: { planId: `pro`, ...billing } }
+      await mount(<AdminGroupScreen {...groupProps([], { detail: data })} />)
       const term = [...find(`[data-e2e=admin-group-counts]`).querySelectorAll(`dt`)]
-        .find((each) => /^(Renews|Ends)$/.test(each.textContent ?? ``))
-      return [term?.textContent, term?.nextElementSibling?.textContent]
-    }
-
-    expect(await row(true)).toEqual([`Ends`, FORMAT.date(end)])
-    expect(await row(false)).toEqual([`Renews`, FORMAT.date(end)])
-    expect(await row(null)).toEqual([`Renews`, `No subscription`])
-  })
+        .find((each) => /^(Renews|Ends|Subscription ends)$/.test(each.textContent ?? ``))
+      expect(term?.textContent ?? null).toBe(groupLabel)
+      if (groupLabel) {
+        const end = billing.currentPeriodEnd
+        const value = end ? FORMAT.date(end) : `No subscription`
+        expect(term?.nextElementSibling?.textContent).toBe(value)
+      }
+    })
+  }
 
   it(`draws the counts as plain facts, with no bordered box but badges inside the header card`, async () => {
     await mount(<AdminGroupScreen {...groupProps([])} />)

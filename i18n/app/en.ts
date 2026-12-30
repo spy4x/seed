@@ -773,6 +773,7 @@ export default {
     "other": "With {count} members, <group>{group}</group> would pay {total} a year.",
   },
   "GroupBillingPanel.saving": "{amount} less than paying monthly.",
+  "GroupBillingPanel.savingMember": "{amount} less per member than paying monthly.",
   "GroupBillingPanel.finePrintYear":
     "Billed yearly per member. Cancel anytime and keep {plan} until the period ends.",
   "GroupBillingPanel.trialThenYear":
@@ -826,7 +827,7 @@ export default {
     "other": "Changed your mind? Ask within {count} days for a full refund.",
   },
   "GroupBillingPanel.yearlyOffer": "Or {price} a year, {amount} less.",
-  "GroupBillingPanel.yearlyOfferMember": "Or {price} per member a year, {amount} less.",
+  "GroupBillingPanel.yearlyOfferMember": "Or {price} per member a year, {amount} less per member.",
   "GroupBillingPanel.continueToPaymentYear": "Continue to yearly payment",
   "GroupBillingPanel.upgradeYear": "Upgrade to {plan} yearly",
   "GroupBillingPanel.renewsYear": "{amount} today, then {amount} every year until you cancel.",
@@ -1734,6 +1735,11 @@ export default {
   "ProfileSecurity.noPassword": "None. You sign in with {names}.",
   "ProfileSecurity.passwordAsked": "Asked for when you sign in on a new device.",
   "ProfileSecurity.twoFactor": "Two-factor sign-in",
+  "ProfileSecurity.saveCodes": "Save your recovery codes",
+  "ProfileSecurity.codesHint":
+    "If you lose access to your authenticator app, use one of these codes to sign in. Each code works once. Keep these codes somewhere safe. You won’t see them again.",
+  "ProfileSecurity.downloadCodes": "Download codes",
+  "ProfileSecurity.savedCodes": "I've saved my codes",
   "ProfileSecurity.twoFactorText":
     "Signing in also asks for a code from an authenticator app, so a leaked password isn't enough.",
   "ProfileSecurity.app": "Authenticator app",
@@ -1767,6 +1773,10 @@ export default {
   "ProfileSecurity.turningOn": "Turning on…",
   "ProfileSecurity.turnOn": "Turn on",
   "ProfileSecurity.turnOffTitle": "Turn off two-factor sign-in?",
+  "ProfileSecurity.usePasskey": "Use my recent passkey sign-in",
+  "ProfileSecurity.turnOffWarning": "Signing in will no longer ask for a code.",
+  "ProfileSecurity.passkeyRetry":
+    "If you last signed in another way or more than five minutes ago, sign in again with your passkey. Then come back and try again within five minutes.",
   "ProfileSecurity.turnOffCode":
     "Signing in will no longer ask for a code. Enter a code from your authenticator app to confirm it's you. You can turn two-factor back on anytime.",
   "ProfileSecurity.turnOffPassword":
@@ -2483,11 +2493,20 @@ export default {
   "AuthScreen.signedInText": "Nothing to do here.",
   "AuthScreen.newHere": "New here? <link>Create an account</link>",
   "AuthScreen.haveAccount": "Already have an account? <link>Sign in</link>",
-  "AuthScreen.lostDevice": "Lost your device? <link>Back to sign in</link>",
+  "AuthScreen.lostDevice": "Lost your device? Use a recovery code",
+  "AuthScreen.recoveryTitle": "Use a recovery code",
+  "AuthScreen.recoveryHint":
+    "Enter one of the codes you saved when you set up two-factor authentication. Each code works once.",
+  "AuthScreen.recoveryCode": "Recovery code",
+  "AuthScreen.recoveryMissing": "Enter a recovery code.",
+  "AuthScreen.recoveryRejected":
+    "This code is incorrect or has already been used. Check it or try another recovery code.",
+  "AuthScreen.useAuthenticator": "Use an authenticator code instead",
   "AuthScreen.sending": "Sending…",
   "AuthScreen.orCreate": "or create an account",
   "AuthScreen.price": "You start on the free plan.",
   "AuthScreen.seePricing": "See pricing",
+  "AuthScreen.dataProtection": "How your data is protected",
   "AuthScreen.createAccount": "Create account",
   "AuthScreen.connectSignIn": "Sign in to continue connecting the app.",
   "AuthScreen.connectSignUp": "Create an account to continue connecting the app.",
