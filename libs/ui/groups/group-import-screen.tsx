@@ -83,18 +83,25 @@ function planText(t: Translator<string>, refusal: PlanRefusal, notes: number): s
   return t.t(PLAN_KEYS[limit], { count, size: megabytes(count) })
 }
 
-/** `124 notes`, `1 tag`: a kind this app names in the person's language, else the file's own words. */
+/**
+ * `124 notes`, `1 tag`: a kind Seed or a product (`ImportKind.<kind>` in `errors`) names in the
+ * person's language, else the file's own words.
+ */
 function counted(t: Translator<string>, part: GroupFilePart): string {
   if (part.kind === `notes`) return t.t(`GroupImport.notes`, { count: part.count })
   if (part.kind === `tags`) return t.t(`GroupImport.tags`, { count: part.count })
+  const key = `ImportKind.${part.kind}`
+  if (known(key)) return t.t(key, { count: part.count })
   return `${part.count} ${part.count === 1 ? part.one : part.other}`
 }
 
 /**
  * `124 notes, 9 tags, settings` and `124 notes and 9 tags`: the parts of a file as a sentence says
- * them, in the person's language. A `list` ends with "and"; a `unit` list, a run of amounts, does
- * not. `settings` adds the group's settings as the last part. A kind the file has none of is left
- * out, so a small file reads short; a file with nothing at all still says so (`0 notes`).
+ * them, in the person's language. A `list` ends with "and". A `unit` list is the short form: it
+ * has a separator in every language, a comma in most, and "und", "y" or "و" before the last or each
+ * part in German, Spanish and Arabic. `settings` adds the group's settings as the last part. A kind
+ * the file has none of is left out, so a small file reads short; a file with nothing at all still
+ * says so (`0 notes`).
  */
 export function fileContents(
   t: Translator<string>,
@@ -106,8 +113,8 @@ export function fileContents(
   const words = (held.length > 0 || settings ? held : parts).map((part) => counted(t, part))
   if (settings) words.push(t.t(`GroupImport.settings`))
   const format = new Intl.ListFormat(t.language, {
-    style: `long`,
-    type: type === `list` ? `conjunction` : `unit`,
+    style: type === `list` ? `long` : `narrow`,
+    type: `conjunction`,
   })
   return format.format(words)
 }

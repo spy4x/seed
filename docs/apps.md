@@ -69,6 +69,20 @@ it there ([automatic posts](blog.md#automatic-posts)). [Settings](settings.md) l
 The API accepts a form only from `DOMAIN`'s origin. The website first refuses any post that does
 not come from its own pages, then sends the post on to the API with `DOMAIN`'s origin.
 
+### Reporting a security problem
+
+Two optional settings tell people where to report a security problem and how their data is kept.
+
+- `SECURITY_CONTACT`, an email address or an `https://` address, makes the website answer
+  `/.well-known/security.txt` ([RFC 9116](https://www.rfc-editor.org/rfc/rfc9116)). The file's
+  expiry date is always 180 days ahead. Without the setting the address is a 404.
+- `SECURITY_PAGE`, a path on the website such as `/security`, puts "How your data is protected"
+  under the sign-up form, in the reader's language, and names the page as the file's policy. It
+  takes effect on sign-up only with `MPA_DOMAIN` set. Seed ships no such page: add it to the website
+  first, in every language the website serves, or the link leads to a 404.
+
+The website refuses to start with a value of either that it cannot use.
+
 ## The admin app
 
 The admin app (`apps/admin`, Preact and Vite) is the operator area. An operator finds a person by
