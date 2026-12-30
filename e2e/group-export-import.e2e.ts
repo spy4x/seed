@@ -1,5 +1,6 @@
 import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext } from "@playwright/test"
+import { writeFile } from "node:fs/promises"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
@@ -83,6 +84,59 @@ test.describe("exporting and importing a group", () => {
         .toEqual(titles)
       // The original is still there, with its notes.
       await openNotes(page, "Family")
+      await expect(page.locator("[data-e2e=note-item-title]")).toHaveCount(3)
+    } finally {
+      await cleanup(request, email, { soft: true })
+    }
+  })
+
+  test("a file over 5 MB is sent in parts and imported whole", async ({ page, request }) => {
+    const email = `e2e-group-big-${uuidV7().slice(-8)}@example.com`
+    await cleanup(request, email)
+    try {
+      const signedUp = await signUpWithCode(request, `${apiBase}/api/auth/password/sign-up`, {
+        headers,
+        data: { email, password },
+      })
+      expect(signedUp.ok(), await signedUp.text()).toBe(true)
+      await signIn(page, email, password)
+
+      // Three notes fit the free plan; the white space after them makes the file over 6 MB.
+      const at = "2026-10-01T09:00:00.000Z"
+      const notes = [0, 1, 2].map((index) => ({
+        id: uuidV7(),
+        title: `Old note ${index}`,
+        body: "",
+        tagIds: [],
+        createdAt: at,
+        updatedAt: at,
+      }))
+      const exported = JSON.stringify({
+        format: "seed.group-export",
+        version: 1,
+        exportedAt: at,
+        group: { name: "Archive", description: "", color: null, emoji: null },
+        aggregates: { tags: [], notes },
+      }) + " ".repeat(6 * 1024 * 1024)
+      const file = test.info().outputPath("archive.json")
+      await writeFile(file, exported)
+
+      const parts: string[] = []
+      page.on("request", (sent) => {
+        if (sent.method() === "PUT" && sent.url().includes("/parts/")) parts.push(sent.url())
+      })
+      await gotoApp(page, "/groups/import", page.locator("[data-e2e=group-import-title]"))
+      await expect(page.getByText("exported from a group, of any size.")).toBeVisible()
+      await page.locator("input[type=file]").setInputFiles(file)
+      await expect(page.locator("[data-e2e=group-import-heading]")).toHaveText(
+        "Contains: 3 notes, settings.",
+      )
+      expect(parts.length).toBe(Math.ceil(exported.length / (1024 * 1024)))
+      await page.locator("[data-e2e=group-import-submit]").click()
+      await expect(page.locator("[data-e2e=group-imported]")).toContainText(
+        `Imported 3 notes into "Archive".`,
+      )
+      await openNotes(page, "Archive")
       await expect(page.locator("[data-e2e=note-item-title]")).toHaveCount(3)
     } finally {
       await cleanup(request, email, { soft: true })

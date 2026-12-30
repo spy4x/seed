@@ -147,10 +147,11 @@ export async function removeMemberAsOperator(
 /**
  * Hands the group to the member `userId` the way its owner does: the old owner becomes an admin,
  * the subscription's customer is handed over (a subscription that has not ended gets its cancel at
- * its period's end queued), the new owner gets a notice, and the old owner's admin invitations are revoked. Only a supervisor or
- * an admin of the product does this, and never when either owner is the operator or outranks them,
- * nor to a blocked member or one waiting for their account's deletion. An owner waiting for
- * deletion still outranks by their role. The session's role refuses an operator early; then the
+ * its period's end queued), the new owner gets a notice, and the old owner's admin invitations
+ * are revoked. Only a supervisor or an admin of the product does this, and never when either
+ * owner is the operator or outranks them, nor to a blocked member or one waiting for their
+ * account's deletion. An owner waiting for deletion still outranks by their role.
+ * The session's role refuses an operator early; then the
  * operator's row is locked with both owners', and the role it holds now decides.
  */
 export async function transferOwnershipAsOperator(

@@ -72,17 +72,21 @@ export interface SignInReviewDialogProps {
 /**
  * Lists a person's other ways in after a password reset, and asks for one answer about all of them
  * with the password. Closing it means later. Focus returns to "Review" then, and goes to the page's
- * heading once nothing is left to review, since the notice leaves with its button.
+ * heading after following the Security link or once nothing is left to review.
  */
 export function SignInReviewDialog(
-  { open, review, loading, loadFailed, onRetry, onClose, ...answer }: SignInReviewDialogProps,
+  { open, review, loading, loadFailed, onRetry, onClose, navigate, ...answer }:
+    SignInReviewDialogProps,
 ): JSX.Element {
   const t = useAppText()
   // The document the dialog was open in, for after its content is gone.
   const page = useRef<Document | null>(null)
+  const goingToSecurity = useRef(false)
   useEffect(() => {
+    if (open) return
     // `Modal` gives focus back in its own effect, which runs before this one.
-    if (page.current && !open && !review) focusPageHeading(page.current)
+    if (page.current && (!review || goingToSecurity.current)) focusPageHeading(page.current)
+    goingToSecurity.current = false
   }, [open])
   return (
     <Modal
@@ -105,7 +109,17 @@ export function SignInReviewDialog(
               {t.t(`SignInMethods.loading`)}
             </p>
           )
-          : <ReviewForm review={review} onClose={onClose} {...answer} />}
+          : (
+            <ReviewForm
+              review={review}
+              onClose={onClose}
+              navigate={navigate && ((href) => {
+                goingToSecurity.current = true
+                navigate(href)
+              })}
+              {...answer}
+            />
+          )}
       </div>
     </Modal>
   )
@@ -148,9 +162,10 @@ function ReviewForm(
   const [password, setPassword] = useState(``)
   const intro = useRef<HTMLParagraphElement>(null)
   const passwordInput = useRef<HTMLInputElement>(null)
-  const keep = useRef<HTMLButtonElement>(null)
   function choose(answer: SignInReviewAnswer["answer"]) {
-    if (passwordInput.current?.form?.reportValidity()) onAnswer(answer, password)
+    if (!passwordInput.current?.form?.reportValidity()) return
+    intro.current?.focus()
+    onAnswer(answer, password)
   }
   // `autofocus` places focus as the dialog opens; this does once the list has been read.
   useEffect(() => intro.current?.focus(), [])
@@ -159,7 +174,7 @@ function ReviewForm(
   }, [error])
   const { methods } = review
   return (
-    <ScreenForm pending={pending !== null} onSubmit={() => keep.current?.focus()}>
+    <ScreenForm pending={pending !== null} onSubmit={() => passwordInput.current?.focus()}>
       <Stack>
         <p
           ref={intro}
@@ -241,7 +256,6 @@ function ReviewForm(
         <ErrorState message={messageText(t, error)} />
         <DialogActions>
           <Button
-            ref={keep}
             type="button"
             variant="outline"
             busy={pending === `keep`}

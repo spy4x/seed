@@ -169,11 +169,15 @@ const GROUP_ERROR_CODES: Record<
   GroupError["code"],
   "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict"
 > = {
-  // A plan refusal, so `forbidden` as a `PlanError` is.
+  // Plan refusals, so `forbidden` as a `PlanError` is.
   FREE_GROUP_LIMIT_REACHED: "forbidden",
+  FREE_IMPORT_LIMIT_REACHED: "forbidden",
   GROUP_NOT_FOUND: "not_found",
   GROUP_SUBSCRIBED: "conflict",
   ID_ALREADY_EXISTS: "conflict",
+  IMPORT_BUSY: "conflict",
+  IMPORT_UPLOAD_FINISHED: "conflict",
+  IMPORT_UPLOAD_INCOMPLETE: "conflict",
   INVALID_CURSOR: "bad_request",
   INVALID_REQUEST: "bad_request",
   LAST_GROUP: "conflict",
@@ -185,6 +189,7 @@ const GROUP_ERROR_CODES: Record<
   PROVIDER_PROOF_REQUIRED: "bad_request",
   ROLE_INSUFFICIENT: "forbidden",
   SAME_GROUP: "bad_request",
+  UPLOAD_NOT_FOUND: "not_found",
   USER_NOT_ACTIVE: "unauthorized",
 }
 

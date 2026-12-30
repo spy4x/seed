@@ -132,6 +132,10 @@ class FakeGroupRepository implements GroupRepository {
     throw new Error("Not used")
   }
 
+  listImportedIds(): Promise<string[]> {
+    throw new Error("Not used")
+  }
+
   selectedUserId: number | null = null
 
   getSelected(userId: number): Promise<SelectedGroup> {
@@ -321,10 +325,10 @@ describe("the changes handler", () => {
       },
     })
     const data = { actor: actor(42), groupId: summary.id, after: 3 }
-    await handler(new GroupChangesQuery({ ...data, window: 50 }))
+    await handler(new GroupChangesQuery({ ...data, window: 50, fullReadSince: 12 }))
     await handler(new GroupChangesQuery(data))
 
-    expect(asked).toEqual([[summary.id, 3, 50], [summary.id, 3, undefined]])
+    expect(asked).toEqual([[summary.id, 3, 50, 12], [summary.id, 3, undefined, undefined]])
   })
 })
 

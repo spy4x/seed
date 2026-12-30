@@ -1,6 +1,6 @@
 /**
  * What the import pages say when the group's plan has no room for the file (`docs/imports.md`,
- * "Plan limits"): in the picker's place before an upload, and over the buttons after a save.
+ * "Plan limits"): in the picker's place before an upload, and before the preview after a save.
  *
  * @module
  */
@@ -46,7 +46,8 @@ function useSameRefusal(refusal: PlanRefusal | null): PlanRefusal | null {
  * form's first control.
  */
 export function ImportPlanSwitch(
-  { groupId, groupName, plan, navigate, children }: {
+  { groupId, groupName, picker, plan, navigate, children }: {
+    picker: string
     groupId: string
     groupName: string
     plan: { refusal: PlanRefusal; refused: boolean } | null
@@ -71,7 +72,7 @@ export function ImportPlanSwitch(
         groupName={groupName}
         refusal={refusal}
         advance={!takesFocus.current}
-        file={{}}
+        file={{ picker }}
         navigate={navigate}
       />
     </div>
@@ -89,7 +90,7 @@ export function ImportPlanSwitch(
 }
 
 /**
- * Why the plan refused the last save, over the buttons, with until when the file is kept. `null`
+ * Why the plan refused the last save and how long the file is kept, above the mapper. `null`
  * once the plan has room again; focus that was in the notice then moves to the main button.
  */
 export function ImportSaveRefusal(

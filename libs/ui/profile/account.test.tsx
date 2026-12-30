@@ -1489,6 +1489,38 @@ describe("ProfileScreen", () => {
     expect(start.calls).toHaveLength(1)
   })
 
+  it(`shows recovery codes once, keeps them after download and dismisses them on acknowledgement`, async () => {
+    const codes = Array.from({ length: 10 }, (_, i) => `ABCD-EFGH-IJKL-MNO${i}`)
+    const download = spy<[string[]]>()
+    const props = {
+      ...profileDefaults,
+      onFinishTotp: () => Promise.resolve(codes),
+      onDownloadCodes: download.fn,
+    }
+    await mount(<ProfileScreen {...props} enrolment={{ qrcode: `<svg/>`, secret: `ABC` }} />)
+    await submit(`[data-e2e=totp-connect-otp]`)
+    await rerender(<ProfileScreen {...props} user={twoFactorOn} />)
+    expect(focused()).toBe(`recovery-heading`)
+    await click(`[data-e2e=download-codes]`)
+    expect(download.calls).toEqual([[codes]])
+    expect(texts(`[data-e2e=recovery-codes] code`)).toEqual(codes)
+    await click(`[data-e2e=saved-codes]`)
+    expect(texts(`[data-e2e=recovery-codes] code`)).toEqual([])
+    expect(focused()).toBe(`totp-disable`)
+  })
+
+  it(`forgets recovery codes before a browser can restore the page from history`, async () => {
+    const props = { ...profileDefaults, onFinishTotp: () => Promise.resolve([`test code`]) }
+    await mount(<ProfileScreen {...props} enrolment={{ qrcode: `<svg/>`, secret: `ABC` }} />)
+    await submit(`[data-e2e=totp-connect-otp]`)
+    await rerender(<ProfileScreen {...props} user={twoFactorOn} />)
+    expect(texts(`[data-e2e=recovery-codes] code`)).toEqual([`test code`])
+    await act(() => {
+      window.dispatchEvent(new window.Event(`pagehide`))
+    })
+    expect(texts(`[data-e2e=recovery-codes] code`)).toEqual([])
+  })
+
   it("moves focus to Turn off when two-factor comes on", async () => {
     const enrolling = { qrcode: "<svg/>", secret: "ABC" }
     await mount(<ProfileScreen {...profileDefaults} enrolment={enrolling} />)
@@ -1526,6 +1558,73 @@ describe("ProfileScreen", () => {
     expect(change.calls).toEqual([["twoFactorProof", "correct-horse"]])
     expect(await submit("[data-e2e=totp-disable-proof]")).toBe(true)
     expect(disable.calls).toEqual([[TwoFactorProof.Password]])
+  })
+
+  const passkey = { ...google, id: 3, kind: "passkey" } as const
+  const withPasskey = {
+    ...profileDefaults,
+    user: twoFactorOn,
+    methods: { ...googleOnly, methods: [google, passkey] },
+  }
+  const choice = "[data-e2e=totp-disable-passkey]"
+
+  it("offers recent passkey proof only without a password and with a registered passkey", async () => {
+    await mount(<ProfileScreen {...withPasskey} methods={undefined} />)
+    await click("[data-e2e=totp-disable]")
+    expect(document.querySelectorAll(choice)).toHaveLength(0)
+    const password = { ...google, id: 1, kind: "password" } as const
+    await rerender(
+      <ProfileScreen {...withPasskey} methods={{ ...googleOnly, methods: [password, passkey] }} />,
+    )
+    expect(document.querySelectorAll(choice)).toHaveLength(0)
+    expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").type).toBe("password")
+    await rerender(<ProfileScreen {...withPasskey} methods={googleOnly} />)
+    expect(document.querySelectorAll(choice)).toHaveLength(0)
+    await rerender(<ProfileScreen {...withPasskey} />)
+    expect(find<HTMLInputElement>(choice).checked).toBe(false)
+    expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").required).toBe(true)
+  })
+
+  it("uses a recent passkey only on explicit submit and keeps retry guidance after refusal", async () => {
+    const disable = spy<[TwoFactorProof]>()
+    const reset = spy<[]>()
+    const props = { ...withPasskey, onDisableTotp: disable.fn, onCancelDisableTotp: reset.fn }
+    await mount(<ProfileScreen {...props} />)
+    await click("[data-e2e=totp-disable]")
+    find(choice).focus()
+    await click(choice)
+    expect(focused()).toBe("totp-disable-passkey")
+    expect(reset.calls).toHaveLength(1)
+    expect(document.querySelectorAll("[data-e2e=totp-disable-proof]")).toHaveLength(0)
+    expect(disable.calls).toEqual([])
+    await submit("[data-e2e=totp-disable-submit]")
+    expect(disable.calls).toEqual([[TwoFactorProof.Passkey]])
+    await rerender(<ProfileScreen {...props} pending={{ ...props.pending, totp: true }} />)
+    await submit("[data-e2e=totp-disable-submit]")
+    expect(disable.calls).toHaveLength(1)
+    await rerender(<ProfileScreen {...props} errors={{ ...props.errors, totp: "Expired" }} />)
+    const dialog = find("[data-e2e=totp-disable-confirm]")
+    expect(isOpen("totp-disable-confirm")).toBe(true)
+    expect(dialog.textContent).toContain("Expired")
+    expect(dialog.textContent).toContain("sign in again with your passkey")
+    expect(dialog.textContent).toContain("within five minutes")
+    await click(choice)
+    expect(reset.calls).toHaveLength(2)
+    await submit("[data-e2e=totp-disable-proof]")
+    expect(disable.calls[1]).toEqual([TwoFactorProof.Code])
+  })
+
+  it("returns to the code after cancelling a passkey confirmation", async () => {
+    await mount(<ProfileScreen {...withPasskey} />)
+    find("[data-e2e=totp-disable]").focus()
+    await click("[data-e2e=totp-disable]")
+    await click(choice)
+    await clickInDialog("totp-disable-confirm", "Cancel")
+    expect(isOpen("totp-disable-confirm")).toBe(false)
+    expect(focused()).toBe("totp-disable")
+    await click("[data-e2e=totp-disable]")
+    expect(find<HTMLInputElement>(choice).checked).toBe(false)
+    expect(find<HTMLInputElement>("[data-e2e=totp-disable-proof]").name).toBe("otp")
   })
 
   it("asks an account with no password for a code from the authenticator app instead", async () => {
@@ -2424,7 +2523,10 @@ describe("the profile's pending forms, focus and push devices", () => {
         {...profileDefaults}
         enrolment={enrolling}
         pending={pending}
-        onFinishTotp={finish.fn}
+        onFinishTotp={() => {
+          finish.fn()
+          return Promise.resolve(undefined)
+        }}
       />,
     )
 

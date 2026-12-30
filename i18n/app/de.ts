@@ -234,9 +234,11 @@ export default {
   "GroupEditor.switch": "Zu dieser Gruppe wechseln",
   "GroupEditor.transfer": "Inhaberschaft übertragen",
   "GroupEditor.export": "Als JSON exportieren",
-  "GroupEditor.exportHint": "Nur diese Datei kannst du wieder importieren",
+  "GroupEditor.exportHint":
+    "Nur diese Datei kannst du wieder importieren. Angehängte Dateien sind nicht enthalten.",
   "GroupEditor.exportSpreadsheets": "Als Tabellen exportieren",
-  "GroupEditor.exportSpreadsheetsHint": "ZIP-Datei für Tabellen-Apps oder die Buchhaltung",
+  "GroupEditor.exportSpreadsheetsHint":
+    "ZIP-Datei für Tabellen-Apps oder die Buchhaltung. Angehängte Dateien sind nicht enthalten.",
   "GroupEditor.exporting": "Wird vorbereitet …",
   "GroupEditor.offline": "Du bist offline",
   "GroupEditor.moveAll": "Alle Daten verschieben …",
@@ -347,6 +349,7 @@ export default {
     "Diese Datei stammt aus einer neueren Version der App. Aktualisiere die App oder exportiere noch einmal aus einer passenden Version.",
   "GroupImport.notExport": "Das ist keine Exportdatei einer Gruppe.",
   "GroupImport.tooLarge": "Die Datei ist größer als {size} MB.",
+  "GroupImport.uploading": "Datei wird hochgeladen …",
   "GroupImport.checking": "Datei wird geprüft …",
   "GroupImport.contains": "Enthält: {contents}.",
   "GroupImport.skipped": "Nicht importiert, weil sie in dieser App ausgeschaltet sind: {contents}.",
@@ -361,6 +364,7 @@ export default {
     "Zum Prüfen und Importieren einer Datei brauchst du eine Verbindung. Deine Datei bleibt ausgewählt.",
   "GroupImport.file": "Exportdatei",
   "GroupImport.fileHint": "Eine aus einer Gruppe exportierte .json-Datei, bis {size} MB.",
+  "GroupImport.fileHintAnySize": "Eine aus einer Gruppe exportierte .json-Datei, egal wie groß.",
   "GroupImport.browse": "Datei auswählen",
   "GroupImport.chooseAnother": "Andere Datei auswählen",
   "GroupImport.retry": "Erneut versuchen",
@@ -376,6 +380,12 @@ export default {
       "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {count} Notiz erlaubt. Diese Datei enthält {notes}.",
     "other":
       "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {count} Notizen erlaubt. Diese Datei enthält {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {count} Notiz erlaubt. Diese Datei enthält mehr.",
+    "other":
+      "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {count} Notizen erlaubt. Diese Datei enthält mehr.",
   },
   "GroupImport.planMembers": {
     "one":
@@ -818,6 +828,7 @@ export default {
     "other": "Mit {count} Mitgliedern würde <group>{group}</group> {total} im Jahr zahlen.",
   },
   "GroupBillingPanel.saving": "{amount} weniger als bei monatlicher Zahlung.",
+  "GroupBillingPanel.savingMember": "{amount} weniger pro Mitglied als bei monatlicher Zahlung.",
   "GroupBillingPanel.finePrintYear":
     "Jährliche Abrechnung pro Mitglied. Jederzeit kündbar, {plan} bleibt bis zum Ende des Zeitraums.",
   "GroupBillingPanel.trialThenYear":
@@ -874,7 +885,8 @@ export default {
       "Anders überlegt? Melde dich innerhalb von {count} Tagen und du bekommst den vollen Betrag zurück.",
   },
   "GroupBillingPanel.yearlyOffer": "Oder {price} im Jahr, {amount} weniger.",
-  "GroupBillingPanel.yearlyOfferMember": "Oder {price} pro Mitglied und Jahr, {amount} weniger.",
+  "GroupBillingPanel.yearlyOfferMember":
+    "Oder {price} pro Mitglied und Jahr, also {amount} weniger pro Mitglied.",
   "GroupBillingPanel.continueToPaymentYear": "Weiter zur jährlichen Zahlung",
   "GroupBillingPanel.upgradeYear": "Jährlich auf {plan} upgraden",
   "GroupBillingPanel.renewsYear": "Heute {amount}, danach {amount} jedes Jahr, bis du kündigst.",
@@ -1835,6 +1847,11 @@ export default {
   "ProfileSecurity.noPassword": "Keins. Du meldest dich mit {names} an.",
   "ProfileSecurity.passwordAsked": "Wird abgefragt, wenn du dich auf einem neuen Gerät anmeldest.",
   "ProfileSecurity.twoFactor": "Zwei-Faktor-Schutz",
+  "ProfileSecurity.saveCodes": "Wiederherstellungscodes speichern",
+  "ProfileSecurity.codesHint":
+    "Wenn du keinen Zugriff mehr auf deine Authenticator-App hast, kannst du dich mit einem dieser Codes anmelden. Jeder Code gilt nur einmal. Bewahre die Codes sicher auf. Du kannst sie später nicht mehr einsehen.",
+  "ProfileSecurity.downloadCodes": "Codes herunterladen",
+  "ProfileSecurity.savedCodes": "Ich habe die Codes gespeichert",
   "ProfileSecurity.twoFactorText":
     "Bei der Anmeldung wird zusätzlich ein Code aus einer Authenticator-App abgefragt – ein geleaktes Passwort allein reicht dann nicht.",
   "ProfileSecurity.app": "Authenticator-App",
@@ -1870,6 +1887,10 @@ export default {
   "ProfileSecurity.turningOn": "Wird eingeschaltet …",
   "ProfileSecurity.turnOn": "Einschalten",
   "ProfileSecurity.turnOffTitle": "Zwei-Faktor-Schutz ausschalten?",
+  "ProfileSecurity.usePasskey": "Meine letzte Anmeldung mit Passkey verwenden",
+  "ProfileSecurity.turnOffWarning": "Die Anmeldung fragt dann nicht mehr nach einem Code.",
+  "ProfileSecurity.passkeyRetry":
+    "Wenn du dich zuletzt anders oder vor mehr als fünf Minuten angemeldet hast, melde dich erneut mit deinem Passkey an. Komm dann zurück und versuche es innerhalb von fünf Minuten noch einmal.",
   "ProfileSecurity.turnOffCode":
     "Die Anmeldung fragt dann nicht mehr nach einem Code. Gib einen Code aus deiner Authenticator-App ein, um zu bestätigen, dass du es bist. Du kannst den Zwei-Faktor-Schutz jederzeit wieder einschalten.",
   "ProfileSecurity.turnOffPassword":
@@ -2633,7 +2654,15 @@ export default {
   "AuthScreen.signedInText": "Hier gibt es nichts zu tun.",
   "AuthScreen.newHere": "Neu hier? <link>Konto erstellen</link>",
   "AuthScreen.haveAccount": "Du hast schon ein Konto? <link>Anmelden</link>",
-  "AuthScreen.lostDevice": "Gerät verloren? <link>Zurück zur Anmeldung</link>",
+  "AuthScreen.lostDevice": "Gerät verloren? Wiederherstellungscode verwenden",
+  "AuthScreen.recoveryTitle": "Wiederherstellungscode verwenden",
+  "AuthScreen.recoveryHint":
+    "Gib einen der Codes ein, die du beim Einrichten des Zwei-Faktor-Schutzes gespeichert hast. Jeder Code gilt nur einmal.",
+  "AuthScreen.recoveryCode": "Wiederherstellungscode",
+  "AuthScreen.recoveryMissing": "Gib einen Wiederherstellungscode ein.",
+  "AuthScreen.recoveryRejected":
+    "Dieser Code ist falsch oder wurde schon verwendet. Prüfe ihn oder versuche es mit einem anderen Wiederherstellungscode.",
+  "AuthScreen.useAuthenticator": "Stattdessen Code aus der Authenticator-App verwenden",
   "AuthScreen.sending": "Wird gesendet …",
   "AuthScreen.orCreate": "oder ein Konto erstellen",
   "AuthScreen.price": "Du startest im kostenlosen Tarif.",

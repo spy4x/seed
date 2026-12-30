@@ -377,11 +377,11 @@ describe("group.changes over the socket", () => {
     const { requests, seen } = reading()
     await requests["group.changes"].handle({
       ...call,
-      payload: { groupId: id, after: 4, window: 9 },
+      payload: { groupId: id, after: 4, window: 9, fullReadSince: 8 },
     })
     await requests["group.changes"].handle({ ...call, payload: { groupId: id, after: 4 } })
 
-    expect(seen).toEqual([{ actor, groupId: id, after: 4, window: 9 }, {
+    expect(seen).toEqual([{ actor, groupId: id, after: 4, window: 9, fullReadSince: 8 }, {
       actor,
       groupId: id,
       after: 4,

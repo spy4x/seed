@@ -148,6 +148,12 @@ stands in for it. With it, the person can:
 When the sign-in is older, the dialog links to the provider. Once the account has a password, it
 is asked for that, like any other account.
 
+After you turn on two-factor sign-in, save the ten recovery codes before leaving Sign-in and
+security. You can select them or download a text file. Keep them somewhere safe. The app shows
+them only once. If you lose your phone, choose “Use a recovery code” at the code step in the
+app. Each code works once and leaves two-factor sign-in on. The admin area still requires an
+authenticator code.
+
 To turn off two-factor sign-in, enter the current authenticator code or the account password.
 For an account without a password, the API also accepts an empty object (`{}`) less than five
 minutes after signing in with a passkey in the same session. Signing in with a provider or by

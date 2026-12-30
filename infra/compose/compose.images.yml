@@ -167,6 +167,9 @@ services:
       DB_DIRECT_HOST: ${PROJECT}-db
       DB_DIRECT_PORT: 5432
       AUTH_COOKIE_SECRET: ${AUTH_COOKIE_SECRET?Set AUTH_COOKIE_SECRET}
+      GUEST_MODE: ${GUEST_MODE:-}
+      SIGN_UP: ${SIGN_UP:-}
+      LARGE_IMPORTS: ${LARGE_IMPORTS:-}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:-}
       PROXY_HOSTS: traefik,${PROJECT}-mpa
       KV_HOSTNAME: ${PROJECT}-kv
@@ -263,6 +266,8 @@ services:
     environment:
       SPA_ENV: prod
       SPA_FILES: "false"
+      SPA_GUEST: ${GUEST_MODE:-}
+      SPA_SIGN_UP: ${SIGN_UP:-}
       SPA_SITE: ${MPA_DOMAIN:-}
       SPA_SECURITY_PAGE: ${SECURITY_PAGE:-}
     depends_on: [api]
@@ -294,6 +299,8 @@ services:
       DOMAIN: ${DOMAIN}
       MPA_DOMAIN: ${MPA_DOMAIN:-}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:-}
+      GUEST_MODE: ${GUEST_MODE:-}
+      SIGN_UP: ${SIGN_UP:-}
       API_URL: http://${PROJECT}-api:8000
       HEALTHCHECK_PORT: 8080
       SECURITY_CONTACT: ${SECURITY_CONTACT:-}

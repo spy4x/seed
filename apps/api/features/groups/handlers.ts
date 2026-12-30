@@ -184,7 +184,9 @@ export function createGroupChangesHandler(
 ): QueryHandler<GroupChangesQuery> {
   return async ({ data }) => {
     const member = await repository.getForMember(data.groupId, data.actor.userId)
-    const page = member ? await changes.read(data.groupId, data.after, data.window) : null
+    const page = member
+      ? await changes.read(data.groupId, data.after, data.window, data.fullReadSince)
+      : null
     if (!page) throw new GroupError("GROUP_NOT_FOUND", "Group not found")
     return page
   }

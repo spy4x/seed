@@ -71,6 +71,7 @@ export function PortalRows(
       )}
       {other !== null && (
         <SettingRow
+          stack
           label={t.t(`GroupBillingPanel.periodTitle`)}
           value={
             <>

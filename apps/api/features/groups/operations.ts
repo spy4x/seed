@@ -173,8 +173,8 @@ export function createGroupOperations(dependencies: GroupOperationDependencies):
     "group.changes": {
       kind: "query",
       handle: async ({ actor, payload }) => {
-        const { groupId, after, window } = parseGroupChangesRequest(payload)
-        return await dependencies.changes(new GroupChangesQuery({ actor, groupId, after, window }))
+        const request = parseGroupChangesRequest(payload)
+        return await dependencies.changes(new GroupChangesQuery({ actor, ...request }))
       },
     },
     "group.setRole": {

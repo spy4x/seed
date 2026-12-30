@@ -79,7 +79,12 @@ export function SoldOutNotice(
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => box.current?.focus(), [id])
   return (
-    <div ref={box} tabIndex={-1} data-e2e="billing-sold-out">
+    <div
+      ref={box}
+      tabIndex={-1}
+      class="rounded-lg focus:outline-hidden focus:ring-2 focus:ring-focus focus:ring-offset-2 focus:ring-offset-focus"
+      data-e2e="billing-sold-out"
+    >
       <Notice
         tone="warning"
         live={false}
