@@ -170,10 +170,13 @@ The app's steps need `SPA_UMAMI_WEBSITE_ID` ([The app's events](#the-apps-events
   not the same people followed from step to step, so a share can pass 100%. With no sign-ups there
   is no share. In the demo, while a setting is missing, the card shows sample numbers and says so.
 
-- **What it shows**: visits, order clicks and the order rate over 7, 30 or 90 days, each against
-  the period before; visits per day for every source or one; visits and order clicks per source,
-  with "No source" for the rest; the most-ordered items and the items viewed but not ordered; and
-  the order clicks per channel. Totals only: no visitor, session, place or address.
+- **What it shows**: visits, order clicks and the order rate over 7, 30 or 90 days, including today.
+  The comparison starts 7, 30 or 90 days earlier at midnight UTC and ends at the same UTC time
+  of day as the current period. At noon, the 7-day view compares six full days and twelve hours
+  with the same hours a week earlier.
+  The report also shows daily visits for all sources or one, visits and order clicks per source
+  (including "No source"), the most-ordered items, items viewed but never ordered and order clicks
+  per channel. Totals only: no visitor, session, place or address.
 - **Names**: a visit is an Umami session; an item's views are the visitors who opened its page; an
   order click is an `order-<channel>` event, and the channel's name comes from the event's.
 - **Small samples**: a source with fewer than 20 visits, or an item with fewer than 10 views, shows
