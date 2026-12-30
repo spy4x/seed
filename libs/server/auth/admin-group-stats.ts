@@ -50,18 +50,12 @@ function groupActivity(sql: postgres.Sql | postgres.TransactionSql, events: post
  * one of their acts. Merge their acts first, so only overlap with a different deleted actor
  * counts as two. The deletion already holds the surviving groups' locks.
  */
-export async function keepDeletedActorActivity(tx: postgres.TransactionSql, userId: number) {
-  await tx`
-    UPDATE groups g SET
-      deleted_actor_active = g.deleted_actor_active + a.windows,
-      deleted_actors_together = g.deleted_actors_together + (g.deleted_actor_active * a.windows)
-    FROM (
-      SELECT group_id, range_agg(tstzrange(created_at, created_at + interval '168 hours', '(]'))
-        AS windows
-      FROM (${groupActivity(tx, tx`e.actor_user_id = ${userId}`)}) activity
-      GROUP BY group_id
-    ) a
-    WHERE g.id = a.group_id
+export function deletedActorActivity(tx: postgres.TransactionSql, userId: number) {
+  return tx`
+    SELECT group_id, range_agg(tstzrange(created_at, created_at + interval '168 hours', '(]'))
+      AS windows
+    FROM (${groupActivity(tx, tx`e.actor_user_id = ${userId}`)}) activity
+    GROUP BY group_id
   `
 }
 

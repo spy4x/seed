@@ -55,8 +55,8 @@ import { handOverBilling } from "../billing/handover.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { AUTHORED_TABLES, type AuthoredTable } from "./authored-tables.ts"
 import {
+  deletedActorActivity,
   departingGroupWeeks,
-  keepDeletedActorActivity,
   keepDepartedGroupWeeks,
 } from "./admin-group-stats.ts"
 import { expireAccountDataExports } from "./data-export.ts"
@@ -276,7 +276,6 @@ export async function hardDeleteAccount(
     await tx`DELETE FROM groups WHERE owner_user_id = ${userId}`
     await expireAccountDataExports(tx, userId)
     await stampAuthoredRows(tx, userId, tables)
-    await keepDeletedActorActivity(tx, userId)
     await tx`DELETE FROM auth_users WHERE id = ${userId}`
     await keepDepartedGroupWeeks(tx, weeks)
     return HardDeleteOutcome.Deleted
@@ -349,10 +348,15 @@ export async function stampAuthoredRows(
   const kept = tables.filter((entry) => !entry.deletedWithUser)
   const sequenced = kept.filter((entry) => entry.hasChangeSequence)
   await tx`
-    UPDATE groups
-    SET next_change_sequence = next_change_sequence + 1,
-      created_by_user_id = NULLIF(created_by_user_id, ${userId})
-    WHERE id IN (${authoredGroupIds(tx, sequenced, userId)})
+    UPDATE groups g SET
+      next_change_sequence = g.next_change_sequence + (s.group_id IS NOT NULL)::int,
+      created_by_user_id = NULLIF(g.created_by_user_id, ${userId}),
+      deleted_actor_active = g.deleted_actor_active + COALESCE(a.windows, '{}'),
+      deleted_actors_together = g.deleted_actors_together +
+        (g.deleted_actor_active * COALESCE(a.windows, '{}'))
+    FROM (${authoredGroupIds(tx, sequenced, userId)}) s(group_id)
+    FULL JOIN (${deletedActorActivity(tx, userId)}) a USING (group_id)
+    WHERE g.id = COALESCE(s.group_id, a.group_id)
   `
   for (const entry of kept) {
     const { table, authorColumns: [first, ...others], hasChangeSequence } = entry

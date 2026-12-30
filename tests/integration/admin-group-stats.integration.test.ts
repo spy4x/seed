@@ -443,6 +443,9 @@ Deno.test(`a deleted member keeps week one active through owner deletion`, async
     const expected = { groups: 1, active: [1, 0, 0, 0] }
     expect(await counts(sql, JOINED)).toEqual(expected)
     expect(await deleteAccount(sql, member)).toBe(HardDeleteOutcome.Deleted)
+    // Only audit events named this member. No content needs to sync.
+    const [groupRow] = await sql`SELECT next_change_sequence::int FROM groups WHERE id = ${id}`
+    expect(groupRow.nextChangeSequence).toBe(1)
     expect(await sql`SELECT 1 FROM audit_events WHERE actor_user_id IS NOT NULL`).toHaveLength(0)
     expect(await counts(sql, JOINED)).toEqual(expected)
     expect(await deleteAccount(sql, owner)).toBe(HardDeleteOutcome.Deleted)
