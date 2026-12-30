@@ -91,6 +91,9 @@ function props(heard: string[], overrides: Partial<SignUpCodeScreenProps> = {}) 
   return {
     isSignedIn: false,
     pending: { email: "ada@example.com", expiresAt: "2026-10-17T10:10:00.000Z", label: "🐢🍉🍌" },
+    loadError: null,
+    loading: false,
+    onRetry: () => void heard.push("retry"),
     exists: null,
     minutes: 10,
     busy: false,
@@ -283,6 +286,46 @@ describe("SignUpCodeScreen", () => {
     expect(heard).toEqual(["start github"])
     expect(event.defaultPrevented).toBe(true)
     expect(link.getAttribute("href")).toBe("/api/auth/github/start?next=%2Fnotes")
+  })
+
+  it("says it is loading, with nothing to press, until the first read answers", async () => {
+    await mount(<SignUpCodeScreen {...props([], { pending: undefined, loading: true })} />)
+
+    expect(find("[data-e2e=sign-up-code]").textContent).toContain("Loading…")
+    expect(document.querySelector("[role=alert], button")).toBe(null)
+  })
+
+  it("says why the sign-up could not be read, and asks the app to read it again", async () => {
+    const heard: string[] = []
+    const failed = { pending: undefined, loadError: "Can't reach the server. Try again." }
+    await mount(<SignUpCodeScreen {...props(heard, failed)} />)
+
+    expect(find("[data-e2e=sign-up-code] [role=alert]").textContent).toBe(failed.loadError)
+    expect(find("[data-e2e=sign-up-code]").textContent).not.toContain("Loading…")
+    const retry = find("[data-e2e=sign-up-code-retry]")
+    expect(retry.tagName).toBe("BUTTON")
+    expect(retry.textContent).toBe("Try again")
+    await click("[data-e2e=sign-up-code-retry]")
+
+    expect(heard).toEqual(["retry"])
+  })
+
+  it("keeps the message and the focused button while a retry runs, and takes no second press", async () => {
+    const heard: string[] = []
+    const failed = { pending: undefined, loadError: "Can't reach the server. Try again." }
+    const mounted = await mount(<SignUpCodeScreen {...props(heard, failed)} />)
+    find("[data-e2e=sign-up-code-retry]").focus()
+
+    await act(() =>
+      render(<SignUpCodeScreen {...props(heard, { ...failed, loading: true })} />, mounted)
+    )
+    await click("[data-e2e=sign-up-code-retry]")
+
+    expect(focused()).toBe("sign-up-code-retry")
+    expect(find("[data-e2e=sign-up-code-retry]").getAttribute("aria-busy")).toBe("true")
+    expect(find("[data-e2e=sign-up-code-retry]").textContent).toBe("Loading…")
+    expect(find("[role=alert]").textContent).toBe(failed.loadError)
+    expect(heard).toEqual([])
   })
 
   it("says the sign-up expired when none waits, and starts again from the form", async () => {
