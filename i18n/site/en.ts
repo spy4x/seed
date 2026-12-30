@@ -171,6 +171,11 @@ export default {
     "The app, the admin panel and this website in nine languages: {languages}",
   "HomeStatus.notBuiltAndroid": "An Android app in the Play Store",
   "HomeStatus.notBuiltDesktop": "A desktop app for Windows, macOS and Linux",
+  "Testimonials.eyebrow": "In their own words",
+  "Testimonials.title": "Feedback from people who tried Seed",
+  "Testimonials.lead":
+    "Picked from the feedback sent in Seed's app, and shown in full with the writer's permission.",
+  "Testimonials.pictureAlt": "Profile picture of the person quoted",
   "HomeFaq.tryQuestion": "Can I try it without an account?",
   "HomeFaq.tryAnswer":
     "Yes. “Try the live demo” opens the app in a guest account with demo data, no email or password needed. You can add a sign-in method, but the demo is still wiped every day. Seed itself needs no account at all: clone it from GitHub.",

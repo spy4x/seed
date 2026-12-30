@@ -183,6 +183,11 @@ export default {
     "Die App, der Adminbereich und diese Website in neun Sprachen: {languages}",
   "HomeStatus.notBuiltAndroid": "Eine Android-App im Play Store",
   "HomeStatus.notBuiltDesktop": "Eine Desktop-App für Windows, macOS und Linux",
+  "Testimonials.eyebrow": "In eigenen Worten",
+  "Testimonials.title": "Feedback von Leuten, die Seed ausprobiert haben",
+  "Testimonials.lead":
+    "Ausgewählt aus dem Feedback, das in der App von Seed eingegangen ist, und mit Erlaubnis der Verfasser vollständig abgedruckt.",
+  "Testimonials.pictureAlt": "Profilbild der zitierten Person",
   "HomeFaq.tryQuestion": "Kann ich es ohne Konto ausprobieren?",
   "HomeFaq.tryAnswer":
     "Ja. „Live-Demo testen“ öffnet die App in einem Gastkonto mit Beispieldaten, ganz ohne E-Mail-Adresse oder Passwort. Du kannst eine Anmeldemethode hinzufügen, die Demo wird aber trotzdem jeden Tag gelöscht. Seed selbst braucht überhaupt kein Konto: Klone es einfach von GitHub.",

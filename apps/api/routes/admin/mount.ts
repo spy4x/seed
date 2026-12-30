@@ -75,8 +75,7 @@ export function mountAdminArea(
     `/admin`,
     createAdminRoute({
       ...gate,
-      modules: adminModuleRoutes(context).concat(
-        viewAs,
+      modules: adminModuleRoutes(context, viewAs).concat(
         createAdminBlogCommentsRoutes({ limit, comments: createAdminBlogComments(sql) }),
         createAdminBlogUploadTokensRoute({ limit, passwordLimit, tokens: blogUploadTokens }),
         createAdminOperatorTokensRoute({ limit, passwordLimit, tokens: operatorTokens }),

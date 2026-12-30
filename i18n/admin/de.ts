@@ -2684,6 +2684,7 @@ export default {
   "AdminSystem.reason.unavailable": "Der Server hat diese Einstellung nicht gemeldet.",
   "AdminUser.notFound": "Person nicht gefunden",
   "AdminUser.thePerson": "Die Person",
+  "AdminUser.doneViewAs": "Die Ansicht von {name} ist in einem neuen Tab geöffnet.",
   "AdminUser.doneBlock": "{name} ist gesperrt und überall abgemeldet.",
   "AdminUser.doneUnblock": "{name} kann sich wieder anmelden.",
   "AdminUser.doneEndSessions": "{name} ist überall abgemeldet.",
@@ -2704,6 +2705,10 @@ export default {
   "AdminUser.title": "Person",
   "AdminUser.loading": "Person wird geladen",
   "AdminUser.unblock": "Entsperren",
+  "AdminUser.viewAs": "Als diese Person ansehen",
+  "AdminUser.viewAsOperator": "Nicht für Operatoren und höhere Rollen verfügbar",
+  "AdminUser.viewAsBlocked": "Nicht verfügbar, solange die Person gesperrt ist",
+  "AdminUser.viewAsDemo": "In der öffentlichen Demo nicht verfügbar",
   "AdminUser.block": "Sperren",
   "AdminUser.endAllSessions": "Alle Sitzungen beenden",
   "AdminUser.sendReset": "E-Mail zum Zurücksetzen des Passworts senden",
@@ -2770,6 +2775,16 @@ export default {
   "AdminUser.methodEmailCode": "Code per E-Mail",
   "AdminUser.methodPasskey": "Passkey",
   "AdminUser.methodEmailLink": "Code per E-Mail",
+  "AdminUser.viewAsTitle": "Die App als {name} ansehen?",
+  "AdminUser.viewAsText":
+    "Die App öffnet sich 30 Minuten lang als diese Person in einem neuen Tab, nur zum Lesen. Das ersetzt das Konto, das in diesem Browser in der App angemeldet ist; im Admin-Bereich bleibst du angemeldet. Beginn und Ende stehen danach in der Aktivität der Person.",
+  "AdminUser.viewAsSubmit": "Ansicht öffnen",
+  "AdminUser.viewAsBusy": "Wird geöffnet …",
+  "AdminUser.viewAsOpening": "Ansicht wird geöffnet …",
+  "AdminUser.viewAsPopupBlocked":
+    "Dein Browser hat den neuen Tab blockiert. Erlaube Pop-ups für diese Website und versuche es noch einmal.",
+  "AdminUser.viewAsTabClosed":
+    "Der neue Tab wurde geschlossen, bevor sich die Ansicht geöffnet hat. Versuche es noch einmal.",
   "AdminUser.blockTitle": "{name} sperren?",
   "AdminUser.blockText":
     "Die Person wird sofort überall abgemeldet, und jeder Zugang wird abgewiesen: Passwort, Google, GitHub und API-Tokens. Ihre Daten bleiben erhalten. Du kannst sie später wieder entsperren.",
