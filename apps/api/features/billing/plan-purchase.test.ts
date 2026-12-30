@@ -232,7 +232,7 @@ describe("a plan sold for one payment", () => {
 
     await buy("plan_launch")
 
-    expect(purchases[0].successUrl).toContain("?purchase=done&for=plan")
+    expect(purchases[0].successUrl).toContain("?purchase=done&for=plan&plan=pro")
   })
 
   it("charges a price only inside its window, by the server's clock", async () => {
@@ -271,7 +271,19 @@ describe("a plan sold for one payment", () => {
 
   it("offers the price on sale with the price that follows it, and no offer to an owner", async () => {
     const free = await stack().read()
-    const owner = await stack({ bought: ["plan_launch"] }).read()
+    const shop = stack({ bought: ["plan_launch"], now: RAISE })
+    shop.billing.purchasesOf = () =>
+      Promise.resolve([{
+        id: groupId,
+        productId: "plan_launch",
+        quantity: 1,
+        amount: 9900,
+        currency: "EUR",
+        purchasedAt: RAISE.toISOString(),
+        refundedAt: null,
+      }])
+    const owner = await shop.read()
+    expect(owner.purchases[0]).toMatchObject({ grantsPlan: "pro" })
 
     expect(free.products).toEqual([
       { id: "credits", amount: 500, currency: "EUR" },
