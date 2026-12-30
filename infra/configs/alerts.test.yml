@@ -113,7 +113,7 @@ tests:
   - interval: 1m
     input_series:
       - series: 'billing_webhook_failures_total{project="first",status="500"}'
-        values: '_x60 1'
+        values: '_x60 1000'
       - series: 'billing_webhook_failures_total{project="busy",status="500"}'
         values: '7x59 8'
       - series: 'billing_webhook_failures_total{project="reset",status="500"}'
@@ -126,6 +126,26 @@ tests:
         values: '2x59 3'
       - series: 'billing_webhook_failures_total{project="twice",status="400"}'
         values: '_x59 1 2'
+      - series: 'billing_webhook_failures_total{project="gap",status="500"}'
+        values: '7x39 _x20 7'
+      - series: 'billing_webhook_failures_total{project="noise",status="400"}'
+        values: '7x39 _x20 8'
+      - series: 'billing_webhook_failures_total{project="gap",status="400"}'
+        values: '7x39 _x20 9'
+      - series: 'billing_unapplied_payments_total{project="first",outcome="unknown_price"}'
+        values: '_x60 1000'
+      - series: 'billing_unapplied_payments_total{project="first",outcome="refused"}'
+        values: '4x59 5'
+      - series: 'billing_unapplied_payments_total{project="second",outcome="bought_twice"}'
+        values: '3x59 1'
+      - series: 'billing_unapplied_payments_total{project="quiet",outcome="refused"}'
+        values: '7x59 7'
+      - series: 'billing_unapplied_payments_total{project="gap",outcome="unknown_price"}'
+        values: '7x39 _x20 7'
+      - series: 'billing_unapplied_payments_total{project="gap",outcome="refused"}'
+        values: '7x39 _x20 8'
+      - series: 'billing_unapplied_payments_total{outcome="refused"}'
+        values: '0x59 1'
       - series: 'billing_webhook_failures_total{status="500"}'
         values: '0x59 1'
       - series: 'billing_webhook_failures_total{status="400"}'
@@ -147,10 +167,39 @@ tests:
             exp_annotations:
               summary: 'reset: billing webhook returned HTTP 500'
               description: *billing_description
-          - exp_labels: { project: twice, severity: critical, status: '400' }
+      - eval_time: 1h
+        groupname: api
+        alertname: BillingSignatureFailures
+        exp_alerts:
+          - exp_labels: { project: gap, severity: warning, status: '400' }
+            exp_annotations:
+              summary: 'gap: billing webhook returned HTTP 400'
+              description: *billing_description
+          - exp_labels: { project: twice, severity: warning, status: '400' }
             exp_annotations:
               summary: 'twice: billing webhook returned HTTP 400'
               description: *billing_description
+
+      - eval_time: 1h
+        groupname: api
+        alertname: BillingPaymentUnapplied
+        exp_alerts:
+          - exp_labels: { project: first, severity: critical, outcome: unknown_price }
+            exp_annotations:
+              summary: 'first: payment gave no plan (unknown_price)'
+              description: &payment_description 'Find the event in the API log and reconcile the payment in Stripe.'
+          - exp_labels: { project: first, severity: critical, outcome: refused }
+            exp_annotations:
+              summary: 'first: payment gave no plan (refused)'
+              description: *payment_description
+          - exp_labels: { project: second, severity: critical, outcome: bought_twice }
+            exp_annotations:
+              summary: 'second: payment gave no plan (bought_twice)'
+              description: *payment_description
+          - exp_labels: { project: gap, severity: critical, outcome: refused }
+            exp_annotations:
+              summary: 'gap: payment gave no plan (refused)'
+              description: *payment_description
 
   # At the hourly evaluation only the last five minutes count. The two quiet projects
   # have five failures between them, and one had another failure six minutes ago.
