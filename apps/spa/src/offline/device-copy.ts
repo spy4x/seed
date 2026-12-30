@@ -149,11 +149,19 @@ export function deviceCopy({ copy, fetch, lock }: DeviceCopyOptions): DeviceCopy
           .map((note) => ({ ...note, tagIds: note.tagIds.filter((id) => held.has(id)) }))
           .sort(byNewest)
       },
+      async readOne(groupId, id) {
+        known.add(groupId)
+        const note = await copy.get!("notes", groupId, id)
+        if (!note) return
+        const held = new Set((await copy.read("tags", groupId)).map((tag) => tag.id))
+        return { ...note, tagIds: note.tagIds.filter((tagId) => held.has(tagId)) }
+      },
       put: (note) => put("notes", note),
       remove: (noteId, groupId) => remove("notes", noteId, groupId),
       clear: () => copy.clear(),
     },
     tags: {
+      // No `readOne`: a tag's `noteCount` needs every note.
       async read(groupId) {
         known.add(groupId)
         const [tags, notes] = await Promise.all([
