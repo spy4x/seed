@@ -103,8 +103,8 @@ type SpaKey = "spaOrigin" | "demoOrigin" | "canTry" | "inviteOnly" | "language"
  * The SPA's sign-in and sign-up pages (no sign-up while `inviteOnly`), and `/try`, which starts a
  * guest account: the website has no session, the product signs people in. `/try` is the demo's when
  * `DEMO_ORIGIN` puts the demo on a host of its own. A link to `try` carries `rel="nofollow"`
- * ({@link TRY_REL}), and the app's `robots.txt` keeps crawlers off it. On a translated page `signUp`
- * and `try` carry its language; `signIn` never does, since the account keeps its own.
+ * ({@link TRY_REL}), and the app's `robots.txt` keeps crawlers off it. On a translated page
+ * `signUp` and `try` carry its language; `signIn` never does, since the account keeps its own.
  */
 export function spaLinks(
   { spaOrigin, demoOrigin, canTry, inviteOnly, language }: Pick<State, SpaKey>,

@@ -5,9 +5,9 @@ import { type KeptLanguage, pickLanguage } from "@platform/i18n.ts"
 import { LANGUAGE_PARAM } from "@ui/shell/progressive.tsx"
 
 /**
- * Takes the language a link carries in {@link LANGUAGE_PARAM} (the website's sign-up and demo links)
- * as this device's choice, unless the device already keeps a listed one. The parameter then leaves
- * the address, so a reload after "follow this device" does not bring it back.
+ * Takes the language a link carries in {@link LANGUAGE_PARAM} (the website's sign-up and demo
+ * links) as this device's choice, unless the device already keeps a listed one. The parameter then
+ * leaves the address, so a reload after "follow this device" does not bring it back.
  */
 export function adoptLinkedLanguage(
   href: string,
