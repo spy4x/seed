@@ -4,12 +4,51 @@
  * successful build and migration check switch the live directory over.
  */
 import { expect } from "@std/expect"
+import { stub } from "@std/testing/mock"
 import { shellQuote } from "@spy4x/platform/universal/shell"
-import { type DeployStep, parseDeployArgs, planDeploy, runSteps } from "./deploy.ts"
+import {
+  type DeployStep,
+  parseDeployArgs,
+  planDeploy,
+  planFromEnvFile,
+  runSteps,
+} from "./deploy.ts"
 
 const ENV_FILE = "infra/envs/.env.home"
 const COMMIT = "0123456789abcdef0123456789abcdef01234567"
 const DENO = `PATH="$HOME/.deno/bin:$PATH" deno`
+
+Deno.test("deploy warns once only for bundled monitoring with no alert destination", async () => {
+  for (
+    const [profiles, url, warnings] of [
+      ["monitoring", undefined, 1],
+      ["files, monitoring ,monitoring", "", 1],
+      [" monitoring ", "   ", 1],
+      ["monitoring", "https://notify.example.com", 0],
+      ["telemetry", "", 0],
+      ["host-monitoring", "", 0],
+      [undefined, undefined, 0],
+    ] as const
+  ) {
+    using logged = stub(console, "log")
+    const values: Record<string, string> = {
+      ENV: "prod",
+      SSH_TO_SERVER: "h",
+      PATH_ON_SERVER: "/srv/app",
+      PROXY_HTTP_HOST_PORT: "80",
+      PROXY_HTTPS_HOST_PORT: "443",
+    }
+    if (profiles !== undefined) values.COMPOSE_PROFILES = profiles
+    if (url !== undefined) values.ALERT_NTFY_URL = url
+    const steps = await planFromEnvFile(
+      ENV_FILE,
+      (path) => Promise.resolve(path === ENV_FILE ? values : {}),
+    )
+    expect(steps).toHaveLength(8)
+    expect(logged.calls.filter(({ args }) => args.join(" ").includes("ALERT_NTFY_URL")))
+      .toHaveLength(warnings)
+  }
+})
 
 /** The planned step with `label`. */
 function step(steps: DeployStep[], label: string): DeployStep {

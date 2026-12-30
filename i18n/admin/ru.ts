@@ -554,6 +554,8 @@ export default {
   "AdminBillingCustomer.noteHint":
     "Почему вы это сделали. Другие операторы увидят комментарий в журнале аудита.",
   "AdminBillingCustomer.resultUnknown": "Результат неизвестен",
+  "AdminBillingCustomer.retryStripe":
+    "Проверьте результат в Stripe. Только если вы убедились, что действие не выполнено, закройте и снова откройте это окно, чтобы повторить попытку.",
   "AdminBlog.listError": "Не удалось загрузить посты. Попробуйте чуть позже.",
   "AdminBlog.subtitle": "Посты на сайте — от черновика до публикации.",
   "AdminBlog.draft": "Черновик",
@@ -2483,6 +2485,8 @@ export default {
   "AdminImports.ready": "Готов",
   "AdminImports.refused": "Ещё не импортировано",
   "AdminImports.refusedLimit": "Лимит тарифа: <reason>{reason}</reason>",
+  "AdminImports.attachments": "Вложения",
+  "AdminImports.storage": "Хранилище",
   "AdminImports.failed": "Ошибка",
   "AdminImports.needsInput": "Ждёт ответа",
   "AdminImports.inputReason": "Ожидает: <reason>{reason}</reason>",

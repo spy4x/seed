@@ -48,7 +48,7 @@ export function accountHardDeleteJob({ sql, log }: AccountHardDeleteDeps): JobHa
   return async (event) => {
     const outcome = await hardDeleteAccount(sql, event.aggregateId)
     if (outcome === HardDeleteOutcome.Blocked) {
-      log("warn: an account due for deletion still owns a shared or paid group; kept for now")
+      log(`warn: Kept an account due for deletion because of a shared group or a subscription`)
     }
   }
 }

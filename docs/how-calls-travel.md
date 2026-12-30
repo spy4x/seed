@@ -196,6 +196,12 @@ towards neither. Both limits are in `libs/server/push/push-token-store.ts`.
     `name` and `title` are removed from the details. Handing a group in the bin to an active admin
     when its owner’s account is deleted keeps the group and its audit history.
 
+    Before permanent account deletion clears an audit actor, each surviving group keeps the
+    seven-day windows in which at least one or at least two deleted people acted. These ranges
+    contain no account ids. The dashboard combines them with live actors for activity and counts
+    each group once per cohort week, including after purge. Earlier erasures cannot be recovered
+    because rows without actors also include system events.
+
     **A note and a delete racing.** A delete can land while a note write is on its way.
     `recordGroupChange` refuses a deleted group inside the write's transaction
     (`GroupNotActiveError`, answered as `GROUP_NOT_FOUND`), and the note write rolls back; the

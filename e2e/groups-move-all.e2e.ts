@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
@@ -55,20 +56,12 @@ test.describe("moving all of a group's data", () => {
 
       const groups = { Source: uuidV7(), Target: uuidV7() }
       for (const [name, groupId] of Object.entries(groups)) {
-        const created = await ownerPage.request.post(`${apiBase}/api/groups`, {
-          headers,
-          data: { id: groupId, name },
-        })
-        expect(created.status(), await created.text()).toBe(201)
+        await seedGroup(ownerPage.request, headers, { id: groupId, name })
         await payForGroup(ownerPage.request, apiBase, groupId)
       }
       // A group the owner can only read: it must not be offered.
       const readOnly = uuidV7()
-      const made = await strangerPage.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: readOnly, name: "Read only" },
-      })
-      expect(made.status(), await made.text()).toBe(201)
+      await seedGroup(strangerPage.request, headers, { id: readOnly, name: "Read only" })
       await payForGroup(strangerPage.request, apiBase, readOnly)
       for (const [login, groupId] of [[owner, readOnly], [watcher, groups.Target]]) {
         const added = await request.post(`${apiBase}/api/test/add-member`, {

@@ -57,12 +57,13 @@ function webhook(
 
 describe("the billing webhook", () => {
   it("applies a signed subscription event for the group its checkout named", async () => {
-    const { applied, post } = webhook()
+    const { applied, logged, post } = webhook()
     const body = subscriptionEvent({ eventId: "evt_1", reference: groupId })
 
     const response = await post(body, await stripeSignature(body))
 
     expect(response.status).toBe(200)
+    expect(logged).toEqual([])
     expect(applied).toHaveLength(1)
     expect(applied[0]).toMatchObject({
       id: "evt_1",
@@ -71,22 +72,26 @@ describe("the billing webhook", () => {
     })
   })
 
-  it("refuses an unsigned event, a forged one and a replay outside the window, and applies none", async () => {
-    const { applied, post } = webhook()
+  it(`logs only a fixed error for each unsigned, forged, stale or tampered delivery`, async () => {
     const body = subscriptionEvent({ reference: groupId })
     const forged = await stripeSignature(body, "whsec_someone_else")
     const old = await stripeSignature(body, undefined, Math.floor(Date.now() / 1000) - 3600)
     const tampered = await stripeSignature(body)
 
-    const responses = [
-      await post(body, null),
-      await post(body, forged),
-      await post(body, old),
-      await post(body.replace("active", "canceled"), tampered),
-    ]
-
-    expect(responses.map((response) => response.status)).toEqual([400, 400, 400, 400])
-    expect(applied).toEqual([])
+    const deliveries = [
+      [body, null],
+      [body, forged],
+      [body, old],
+      [body.replace("active", "canceled"), tampered],
+    ] as const
+    for (const [payload, signature] of deliveries) {
+      const { applied, logged, details, post } = webhook()
+      const response = await post(payload, signature)
+      expect(response.status).toBe(400)
+      expect(applied).toEqual([])
+      expect(logged).toEqual([`error: billing webhook signature rejected`])
+      expect(details).toEqual([undefined])
+    }
   })
 
   it("answers a signed body it cannot read with 200, so the provider stops sending it", async () => {

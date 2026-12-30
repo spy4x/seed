@@ -151,6 +151,8 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "Esto ya existe. Recarga la página y vuelve a intentarlo.",
   "Reason.IMPORT_BUSY": "Todavía estamos con esta importación. Vuelve a intentarlo en un momento.",
   "Reason.IMPORT_REFUSED": "No podemos importar este archivo. No se cambió nada.",
+  "Reason.IMPORT_UPLOAD_FINISHED": "Este archivo ya se importó. Busca el grupo en tu lista.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE": "El archivo no llegó completo. Vuelve a elegirlo.",
   "Reason.INTERNAL_ERROR": "Algo falló por nuestra parte. Vuelve a intentarlo.",
   "Reason.INVALID_CURSOR": "La lista cambió. Recarga la página.",
   "Reason.INVALID_REQUEST": "Hay algo que no es válido. Revísalo y vuelve a intentarlo.",
@@ -165,6 +167,8 @@ export default {
   "Reason.ITEM_NOT_FOUND": "Este artículo ya no existe.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "Ya tienes todos los grupos que permite el plan Gratis. Mejora el plan de uno o elimina otro para crear uno nuevo.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "Ya importaste todos los grupos que permite el plan Gratis. Un grupo eliminado sigue contando durante 30 días. Elige un plan de pago para uno de ellos o vuelve a intentarlo más tarde.",
   "Reason.LAST_GROUP": "Necesitas al menos un grupo. Crea otro primero.",
   "Reason.LAST_OWNER":
     "Un grupo necesita un propietario. Primero cede la propiedad a otro miembro.",

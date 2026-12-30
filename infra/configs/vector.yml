@@ -3,8 +3,14 @@
 # VLOGS_SHIP=false (infra/compose/compose.shared.yml). A dollar sign with a name in
 # braces is pasted in from the container's environment as text, before the file is parsed, in
 # comments too. So only values that cannot break the file come in that way: the project name, the
-# address and the credentials in base64. The user name and the password themselves never do.
+# API port, the address and the credentials in base64. The user name and password never do.
 sources:
+  # http_client emits events only for successful responses, including degraded health (200).
+  api_health:
+    type: http_client
+    endpoint: 'http://${PROJECT}-api:${API_PORT:-8000}/api/health'
+    scrape_interval_secs: 30
+    scrape_timeout_secs: 10
   containers:
     type: docker_logs
     # Not the Docker socket: the proxy in front of it, which passes on only the read calls this
@@ -19,6 +25,18 @@ sources:
     exclude_containers: ['${PROJECT}-vector']
 
 transforms:
+  api_heartbeat:
+    type: remap
+    inputs: [api_health]
+    source: '.success = to_unix_timestamp(now())'
+  api_health_metrics:
+    type: log_to_metric
+    inputs: [api_heartbeat]
+    metrics:
+      - type: gauge
+        field: success
+        name: api_last_success_timestamp_seconds
+
   # The alerts count the API's requests from its request log (Deno's own OTLP metrics are in
   # docs/stack.md, "Monitoring"): one JSON line each, whose `msg` ends like
   # `--> GET /api/groups 200 3ms` (@spy4x/server/request-log). The status is wrapped in a colour
@@ -72,6 +90,31 @@ transforms:
         name: billing_webhook_failures_total
         tags:
           status: '{{billing}}'
+
+  # These webhook outcomes return HTTP 200 but need an operator (apps/api/routes/billing-webhook.ts).
+  billing_payments:
+    type: remap
+    inputs: [containers]
+    source: |
+      if .container_name != "${PROJECT}-api" { abort }
+      entry = parse_json(.message) ?? {}
+      if entry.service != "api" || entry.method != "POST" || entry.route != "/api/webhooks/billing" { abort }
+      if entry.level == "warn" && entry.msg == "billing event bills a price no plan maps to" {
+        . = { "outcome": "unknown_price" }
+      } else if entry.level == "error" && entry.msg == "billing refused a paying subscription that nothing cancels; cancel it in Stripe" {
+        . = { "outcome": "refused" }
+      } else if entry.level == "error" && entry.msg == "billing plan was bought twice; refund this payment in Stripe" {
+        . = { "outcome": "bought_twice" }
+      } else { abort }
+  billing_payment_metrics:
+    type: log_to_metric
+    inputs: [billing_payments]
+    metrics:
+      - type: counter
+        field: outcome
+        name: billing_unapplied_payments_total
+        tags:
+          outcome: '{{outcome}}'
 
   # The website prints `website status=<code>` once per response (apps/mpa/middleware.ts). One
   # counter per status class, website_requests_total{status="2xx"} to "5xx", read by the
@@ -137,8 +180,10 @@ sinks:
   metrics:
     type: prometheus_exporter
     inputs:
+      - api_health_metrics
       - api_request_metrics
       - billing_metrics
+      - billing_payment_metrics
       - website_request_metrics
       - backup_metrics
       - backup_failure_metrics

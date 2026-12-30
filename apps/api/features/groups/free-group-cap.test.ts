@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { FREE_PLAN_ID, PRO_PLAN_ID } from "@domain/billing"
 import { GroupError } from "@domain/groups"
-import { createFreeGroupCap } from "./free-group-cap.ts"
+import { createFreeGroupCap, createFreeImportCap } from "./free-group-cap.ts"
 
 const USER = 42
 
@@ -64,5 +64,46 @@ describe("the Free plan's cap on groups one person owns", () => {
 
   it("does not count paid groups toward the cap", async () => {
     expect(await refusal(capFor(true, 2, 3).cap(USER))).toBeNull()
+  })
+})
+
+describe("the cap on one person's stored Free imports", () => {
+  /** A cap over stored imports, `free` of them on the free plan and `pro` on the paid one. */
+  function importCapFor(billingEnabled: boolean, free: number, pro = 0) {
+    const reads: number[] = []
+    const cap = createFreeImportCap({
+      billingEnabled,
+      importedGroupIds: (userId) => {
+        reads.push(userId)
+        return Promise.resolve([
+          ...Array(free).fill(FREE_PLAN_ID),
+          ...Array(pro).fill(PRO_PLAN_ID),
+        ])
+      },
+      planOf: (groupId) => Promise.resolve(groupId),
+    })
+    return { cap, reads }
+  }
+
+  it("lets anyone import while billing is off, without reading their imports", async () => {
+    const { cap, reads } = importCapFor(false, 50)
+
+    expect(await refusal(cap(USER))).toBeNull()
+    expect(reads).toEqual([])
+  })
+
+  it("lets a person with 9 stored Free imports make one more", async () => {
+    const { cap, reads } = importCapFor(true, 9)
+
+    expect(await refusal(cap(USER))).toBeNull()
+    expect(reads).toEqual([USER])
+  })
+
+  it("refuses a person with 10 stored Free imports", async () => {
+    expect(await refusal(importCapFor(true, 10).cap(USER))).toBe("FREE_IMPORT_LIMIT_REACHED")
+  })
+
+  it("does not count a stored import that is on a paid plan", async () => {
+    expect(await refusal(importCapFor(true, 9, 1).cap(USER))).toBeNull()
   })
 })

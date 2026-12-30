@@ -31,7 +31,7 @@ export interface TagItem {
 /** What the tags store needs from the outside. Injected so tests need no network. */
 export interface TagsDependencies {
   /** Reads a group's tags, over REST: the same read at start-up and after a push. */
-  fetchList(groupId: string, allowCached?: boolean): Promise<TagItem[]>
+  fetchList(groupId: string, allowCached?: boolean, refreshId?: object): Promise<TagItem[]>
   create(input: { groupId: string; id: string; name: string; color: TagColor }): Promise<
     { tag: TagItem }
   >
@@ -124,13 +124,13 @@ export function createTagsStore(dependencies: TagsDependencies) {
     return current.name !== current.base.name || current.color !== current.base.color
   })
   let inFlight: Promise<void> | null = null
-  let queued: Promise<void> | null = null
+  let queued: { read: Promise<void>; refreshId?: object } | null = null
 
-  function start(allowCached = false): Promise<void> {
+  function start(allowCached = false, refreshId?: object): Promise<void> {
     const forGroup = groupId.value
     if (!forGroup) return Promise.resolve()
     loading.value = true
-    const read = dependencies.fetchList(forGroup, allowCached).then((all) => {
+    const read = dependencies.fetchList(forGroup, allowCached, refreshId).then((all) => {
       // The person may have opened another group while this read ran.
       if (groupId.value === forGroup) tags.value = all
     }).finally(() => {
@@ -144,17 +144,23 @@ export function createTagsStore(dependencies: TagsDependencies) {
   }
 
   /** Reads the open group's tags again; exactly one more read is queued behind a running one. */
-  function refresh(): Promise<void> {
-    if (!inFlight) return start()
-    if (queued) return queued
+  function refresh(refreshId?: object): Promise<void> {
+    if (!inFlight) return start(false, refreshId)
+    if (queued) {
+      // The sibling list may already have pulled for the older hint.
+      queued.refreshId = refreshId
+      return queued.read
+    }
     const forGroup = groupId.value
     // A group switch meanwhile empties the queue; this read then belongs to a closed group and
     // leaves the new group's queue and reads alone.
     const own: Promise<void> = inFlight.catch(() => {}).then(() => {
-      if (queued === own) queued = null
-      if (groupId.value === forGroup) return start()
+      if (queued?.read !== own) return
+      const latest = queued.refreshId
+      queued = null
+      if (groupId.value === forGroup) return start(false, latest)
     })
-    queued = own
+    queued = { read: own, refreshId }
     return own
   }
 

@@ -1136,7 +1136,7 @@ export default {
   "PostFigure.HostingCost.lead":
     "اختر خادمًا من Hetzner وعدد المطوّرين الذين يحتاجون إلى مقعد في Vercel.",
   "PostFigure.HostingCost.server": "خادم Hetzner",
-  "PostFigure.HostingCost.serverOption": "{name}: {cores} vCPU، {memory} GB",
+  "PostFigure.HostingCost.serverOption": "\u2066{name}: {cores} vCPU، {memory} GB\u2069",
   "PostFigure.HostingCost.developers": "مطوّرون لهم مقعد في Vercel",
   "PostFigure.HostingCost.seed": "Seed على Hetzner، شهريًا",
   "PostFigure.HostingCost.managed": "Vercel Pro وSupabase Pro، شهريًا",
@@ -1509,6 +1509,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "أرسل إيصالات وفواتير لكل دفعة.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "لا تستطيع الشركات تسجيل دفعة في حساباتها دون فاتورة، وستطلبها.",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "في Stripe، تحقّق من رسائل البريد الإلكتروني للمدفوعات الناجحة والمبالغ المستردّة، ثم راجع سجلّ الفواتير في بوابة العملاء.",
   "LaunchChecklistItem.securityHttpsHsts": "قدّم كل صفحة عبر HTTPS مع HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "يخبر HSTS المتصفحات ألا تجرب HTTP غير المشفّر أبدًا، فلا يستطيع أحد على الشبكة نزع التشفير.",

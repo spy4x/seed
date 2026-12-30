@@ -194,6 +194,8 @@ CREATE TABLE groups (
     imported_at TIMESTAMPTZ,
     changes_oldest_sequence BIGINT DEFAULT 0 NOT NULL,
     time_zone VARCHAR(64) DEFAULT 'UTC' NOT NULL,
+    deleted_actor_active TSTZMULTIRANGE DEFAULT '{}' NOT NULL,
+    deleted_actors_together TSTZMULTIRANGE DEFAULT '{}' NOT NULL,
     CONSTRAINT groups_name_check CHECK (length(btrim(name)) BETWEEN 1 AND 100),
     CONSTRAINT groups_description_check CHECK (char_length(description) <= 500),
     CONSTRAINT groups_color_check CHECK (color ~ '^#[0-9a-f]{6}$'),
@@ -207,6 +209,7 @@ CREATE INDEX idx_groups_updated_id_active
     WHERE deleted_at IS NULL;
 CREATE INDEX idx_groups_deleted_at ON groups (deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX idx_groups_created_by ON groups (created_by_user_id);
+CREATE INDEX idx_groups_deleted_actor_active ON groups (id) WHERE deleted_actor_active <> '{}';
 
 CREATE TABLE group_members (
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -2392,4 +2395,25 @@ CREATE TABLE billing_founding_places (
     checked_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     UNIQUE (plan_id, group_id)
+);
+
+-- #2056: the parts of a large group import, its preview and its result. See migration
+-- 2027_02_10_0018_group_import_uploads.sql.
+CREATE TABLE group_import_uploads (
+    id UUID PRIMARY KEY,
+    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    byte_size BIGINT NOT NULL,
+    preview JSONB,
+    result JSONB,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT group_import_uploads_byte_size_check CHECK (byte_size > 0)
+);
+
+CREATE INDEX idx_group_import_uploads_user_id ON group_import_uploads (user_id);
+
+CREATE TABLE group_import_upload_parts (
+    upload_id UUID NOT NULL REFERENCES group_import_uploads(id) ON DELETE CASCADE,
+    part BIGINT NOT NULL,
+    data BYTEA NOT NULL,
+    PRIMARY KEY (upload_id, part)
 );

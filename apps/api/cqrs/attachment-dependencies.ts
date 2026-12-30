@@ -23,6 +23,7 @@ export const attachmentDependencies: AttachmentHandlerDependencies = {
   kinds: servedAttachmentKinds,
   attachments: (kind) => db.attachments(servedAttachmentKinds, kind),
   files,
+  recordFileAccess: db.adminGroups.recordFileAccess,
   budget: config.attachmentUploadBudget,
   groups: {
     roleOf: memberRole(db.group),
