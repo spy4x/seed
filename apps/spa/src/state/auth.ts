@@ -1,5 +1,6 @@
 import type {
   ApiSuccessResponse,
+  AuthRecoveryCode,
   ExistingAccountAnswer,
   InvitationMark,
   SignUpAccountExistsResponse,
@@ -474,14 +475,16 @@ export async function signOut(): Promise<void> {
   clearSession()
 }
 
+/** Both proofs complete the same pending sign-in. Only the request shape differs. */
 export async function checkTotp(
-  otp: string,
+  proof: string | AuthRecoveryCode,
 ): Promise<{ ok: boolean; error?: string; refusal?: ErrorAnswer; offline?: boolean }> {
   let result
   try {
-    result = await apiFetch<SessionUser>(`/api/auth/totp/check`, {
+    const otp = typeof proof === `string`
+    result = await apiFetch<SessionUser>(otp ? `/api/auth/totp/check` : `/api/auth/totp/recover`, {
       method: `POST`,
-      body: JSON.stringify({ otp }),
+      body: JSON.stringify(otp ? { otp: proof } : proof),
     })
   } catch (_unreachable) {
     return { ok: false, offline: true }

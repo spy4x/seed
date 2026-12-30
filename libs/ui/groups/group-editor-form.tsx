@@ -201,6 +201,7 @@ export function GroupForm(
             >
               <Textarea
                 data-e2e="group-description"
+                dir="auto"
                 name="description"
                 rows={3}
                 placeholder={t.t(`GroupEditor.descriptionPlaceholder`)}
@@ -338,6 +339,7 @@ export function GroupDetailsText({ group, now }: { group: GroupRow; now?: Date }
       {group.description && (
         <p
           class="whitespace-pre-line break-words text-sm"
+          dir="auto"
           translate={false}
           data-e2e="group-general-description"
         >

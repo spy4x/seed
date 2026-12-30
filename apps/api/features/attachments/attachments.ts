@@ -39,6 +39,7 @@ import {
   type FileStore,
 } from "@server/files/files.ts"
 import type { OperationBuses } from "../operation-buses.ts"
+import type { adminGroupRows } from "@server/groups/admin-groups.ts"
 
 /** The group's plan, as the attachment handlers need it. */
 export interface AttachmentPlans {
@@ -46,7 +47,7 @@ export interface AttachmentPlans {
   of(groupId: string): Promise<{ limits: Entitlements["limits"]; rules: AttachmentRules }>
 }
 
-export interface AttachmentHandlerDependencies {
+interface BaseAttachmentDependencies {
   /** Every kind the product serves; a command names one of them. */
   kinds: readonly AttachmentKindRules[]
   /** Where the kind `kind` keeps its files. */
@@ -56,6 +57,10 @@ export interface AttachmentHandlerDependencies {
   plans: AttachmentPlans
   /** What one person may sign per hour, whatever the plan. */
   budget: AttachmentUploadBudget
+}
+
+export interface AttachmentHandlerDependencies extends BaseAttachmentDependencies {
+  recordFileAccess: ReturnType<typeof adminGroupRows>["recordFileAccess"]
 }
 
 /**
@@ -105,7 +110,7 @@ function recordFull(max: number): AttachmentError {
  * person's lock.
  */
 export function createAttachmentSignHandler(
-  dependencies: AttachmentHandlerDependencies,
+  dependencies: BaseAttachmentDependencies,
 ): CommandHandler<AttachmentSignCommand> {
   const { groups, files, plans, budget } = dependencies
   return async ({ data }): Promise<SignedAttachmentUpload> => {
@@ -179,7 +184,7 @@ function isRefusal(error: unknown, kind: AttachmentKindRules): boolean {
  * deletes it if no row uses it.
  */
 export function createAttachmentConfirmHandler(
-  dependencies: AttachmentHandlerDependencies,
+  dependencies: BaseAttachmentDependencies,
 ): CommandHandler<AttachmentConfirmCommand> {
   const { groups, files, plans } = dependencies
   return async ({ data }): Promise<{ attachment: Attachment }> => {
@@ -218,7 +223,7 @@ export function createAttachmentConfirmHandler(
 
 /** `<prefix>.remove`: an editor removes a file. Its object is deleted now, or by the worker. */
 export function createAttachmentRemoveHandler(
-  dependencies: AttachmentHandlerDependencies,
+  dependencies: BaseAttachmentDependencies,
 ): CommandHandler<AttachmentRemoveCommand> {
   const { groups, files } = dependencies
   return async ({ data }) => {
@@ -249,7 +254,7 @@ export async function deleteStored(
 
 /** `<prefix>.list`: a live record's files and the group's room, for every member. */
 export function createAttachmentListHandler(
-  dependencies: AttachmentHandlerDependencies,
+  dependencies: BaseAttachmentDependencies,
 ): QueryHandler<AttachmentListQuery> {
   const { groups, plans } = dependencies
   return async ({ data }): Promise<AttachmentListResult> => {
@@ -291,6 +296,20 @@ export function createAttachmentDownloadHandler(
       contentType: attachment.contentType,
       filename: attachment.name,
     })
+    if (data.actor.viewAs) {
+      await dependencies.recordFileAccess(
+        { id: data.actor.viewAs.operatorId },
+        data.groupId,
+        {
+          id: attachment.id,
+          name: attachment.name,
+          kind: kind.name,
+          recordId: attachment.recordId,
+        },
+        `open`,
+        data.requestId ?? null,
+      )
+    }
     return { url }
   }
 }
@@ -407,9 +426,11 @@ function kindOperations(
     },
     [`${prefix}.download`]: {
       kind: "query",
-      handle: async ({ actor, payload }) => {
+      handle: async ({ actor, payload, requestId }) => {
         const input = parse(attachmentDownloadPayloadSchema, payload)
-        return await dependencies.download(new AttachmentDownloadQuery({ actor, ...input, kind }))
+        return await dependencies.download(
+          new AttachmentDownloadQuery({ actor, ...input, kind, requestId }),
+        )
       },
     },
   }

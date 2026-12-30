@@ -96,11 +96,11 @@ describe("AuthScreen links", () => {
       .toEqual(["/sign-in"])
   })
 
-  it("links the one-time code step back to sign in", () => {
-    const surface = noScriptSurface(
-      <AuthScreen {...authDefaults} screen="one-time-code" isMfaRequired />,
-    )
-    expect(surface.links).toEqual(["/sign-in"])
+  it("offers recovery without leaving the one-time code step", () => {
+    const screen = <AuthScreen {...authDefaults} screen="one-time-code" isMfaRequired />
+    expect(renderToString(screen)).toContain(appEn["AuthScreen.lostDevice"])
+    expect(renderToString(screen)).toContain('data-e2e="use-recovery"')
+    expect(noScriptSurface(screen).links).toEqual([])
   })
 
   it("keeps next on every link between the auth screens", () => {
@@ -114,7 +114,7 @@ describe("AuthScreen links", () => {
     expect(signIn.links)
       .toEqual([withNextQuery(SCREEN_PATHS.forgotPassword), withNextQuery(SCREEN_PATHS.signUp)])
     expect(signUp.links).toEqual([withNextQuery(SCREEN_PATHS.signIn)])
-    expect(code.links).toEqual([withNextQuery(SCREEN_PATHS.signIn)])
+    expect(code.links).toEqual([])
   })
 
   it("links a signed-in user on to the profile instead of asking again", () => {

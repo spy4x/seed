@@ -37,8 +37,9 @@ the device keeps. [aggregates.md](aggregates.md#choosing-the-offline-level) has 
 | 2. Offline-readable | The last list the server sent                      | Groups, members, invitations, notifications and the bell's count, activity, the overview's widgets, push devices, billing, API tokens, app credentials, signed-in devices |
 | 3. Offline-writable | The last list, and create, edit and delete         | Notes, tags                                                                                                                                              |
 
-Reading a note's attachments needs a network connection. If the list fails to load, the open
-page retries on reconnect. You can also choose **Try again**. Unlike saved note text, files
+Reading a note's attachments needs a network connection. On reconnect, the open note refreshes
+its file list and the group's storage usage. If the list fails to load, you can also choose
+**Try again**. Unlike saved note text, files
 chosen offline wait for upload only in the open page. If the tab closes, crashes or the browser
 evicts it before upload, you must choose the files again.
 

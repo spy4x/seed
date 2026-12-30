@@ -61,10 +61,7 @@ A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
    newest N notes (`window`, [offline data](offline-data.md#a-window-of-the-newest-notes)); it is
    off by default (`SPA_OFFLINE_WINDOW`). The list past the window and tag counts come in
    [#2198](https://github.com/spy4x/seed/issues/2198).
-4. **Deleting a large group slows search for everyone until autovacuum runs.** After an XL group
-   was removed, a common-word search in a 1,000-note group took 1.4 to 3.3 s until the tables were
-   vacuumed. The generator vacuums after `--remove`; the app's own group deletion does not.
-5. **More CPU is not the answer yet.** At S and M the API's one core fills first, from 8 readers.
+4. **More CPU is not the answer yet.** At S and M the API's one core fills first, from 8 readers.
    From L on, Postgres's two cores fill with one or two readers. Item 1 (fixed) should move L and
    XL back to the S and M pattern; the parallel reads were not measured again.
 

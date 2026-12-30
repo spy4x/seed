@@ -24,6 +24,7 @@ import {
 } from "@domain/billing"
 import { GroupError } from "@domain/groups"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
+import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
 import { queueSeatDrift, queueSeatSync, SEAT_SYNC_JOB } from "@server/billing/seat-sync.ts"
 import { HANDOVER_CANCEL_JOB } from "@server/billing/handover-cancel.ts"
 import { billingNoticeMailJob } from "@server/jobs/billing-notice-mail.ts"
@@ -435,12 +436,12 @@ Deno.test("a billing notice about the old owner's subscription reaches the old o
       now: () => NOW,
     })
 
-    const run = () =>
-      mail(
-        { aggregateId: groupId, aggregateVersion: String(NOW.getTime()) } as Parameters<
-          JobHandler
-        >[0],
-      )
+    const [notice] = await sql`
+      SELECT id, aggregate_id, aggregate_version FROM outbox_events
+      WHERE aggregate_id = ${groupId}
+        AND event_kind = ${BILLING_NOTICE_JOBS[BillingNoticeKind.PlanEnding]}
+    `
+    const run = () => mail(notice as Parameters<JobHandler>[0])
 
     // While the group has an active gift its plan does not end, so the notice would be untrue.
     await sql`

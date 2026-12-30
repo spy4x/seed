@@ -97,6 +97,8 @@ export interface AdminUserGroup {
   name: string
   /** The person's role in the group (`GroupRole`: 1 viewer, 2 editor, 3 admin, 4 owner). */
   role: number
+  /** The person owns this group and its subscription can bill again. */
+  billingContinues?: boolean
 }
 
 /** One row of the person's audit trail, newest first. */

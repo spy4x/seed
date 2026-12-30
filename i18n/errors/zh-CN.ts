@@ -126,6 +126,8 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "该内容已存在，请刷新页面后重试。",
   "Reason.IMPORT_BUSY": "这次导入仍在处理中，请稍后再试。",
   "Reason.IMPORT_REFUSED": "无法导入这个文件，没有任何内容被更改。",
+  "Reason.IMPORT_UPLOAD_FINISHED": "这个文件已经导入过了，请在列表中查看该群组。",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE": "文件没有完整上传，请重新选择。",
   "Reason.INTERNAL_ERROR": "我们这边出了点问题，请重试。",
   "Reason.INVALID_CURSOR": "列表已有变化，请刷新页面。",
   "Reason.INVALID_REQUEST": "这里有内容无效，请检查后重试。",
@@ -138,6 +140,8 @@ export default {
   "Reason.ITEM_NOT_FOUND": "这个商品已不存在。",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "你拥有的群组已达到免费版的上限。请升级其中一个或删除一个，再创建新群组。",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "你导入的群组已达到免费版的上限。已删除的群组在 30 天内仍会计入。请为其中一个选择付费套餐，或稍后再试。",
   "Reason.LAST_GROUP": "你至少需要保留一个群组，请先创建另一个群组。",
   "Reason.LAST_OWNER": "群组需要一位所有者，请先将所有权转让给其他成员。",
   "Reason.LINK_NOT_FOUND": "这个链接已不存在。",

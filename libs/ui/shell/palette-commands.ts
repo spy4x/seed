@@ -144,8 +144,8 @@ export interface PaletteContext {
   billingGroupId?: string | null
   /** The open page's own commands. */
   pageCommands: readonly PageCommand[]
-  /** The person is a guest: "Keep your account" leads the Account commands. */
   guest: boolean
+  demo?: boolean
   /** Whether "Open benchmark" is listed: development builds and the public demo only. */
   benchmark: boolean
   /** Whether the browser offers to install the app now. */
@@ -518,7 +518,7 @@ export function paletteCommands(
   ]
 
   const account: PaletteOption[] = [
-    ...(context.guest
+    ...(context.guest && !context.demo
       ? [command("keep", `Search.keep`, heading.account, page(`/keep`), {
         detail: { key: `Search.keepDetail` },
       })]

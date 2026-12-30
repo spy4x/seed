@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer"
 import { type APIRequestContext, type BrowserContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
-import { signIn } from "./fixtures/app.ts"
+import { gotoApp, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { openNotes } from "./fixtures/groups.ts"
 import { payForGroup, signUpWithCode } from "./fixtures/sign-up.ts"
@@ -196,6 +196,35 @@ test.describe("importing notes from a file", () => {
       expect((await titles.allInnerTexts()).toSorted()).toEqual(
         ["Groceries", "Groceries", "Holiday plan"],
       )
+    } finally {
+      await cleanup(request, email)
+    }
+  })
+
+  test("a Latin filename in Arabic starts on the right of the recent import on a phone", async ({ page, request }) => {
+    const email = `e2e-import-${uuidV7().slice(-8)}@example.com`
+    try {
+      const { groupName, groupId } = await editorWithGroup(page, request, email)
+      await openNotes(page, groupName)
+      const uploaded = await page.request.post(
+        `${apiBase}/api/groups/${groupId}/imports?kind=notes&name=plan.csv`,
+        { headers: { ...headers, "content-type": "text/csv" }, data: CSV },
+      )
+      expect(uploaded.status(), await uploaded.text()).toBe(201)
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.addInitScript(() => localStorage.setItem("language", "ar"))
+      const row = page.locator("[data-e2e=import-recent-item]")
+      await gotoApp(page, "/imports/new?kind=notes", row)
+      await expect(page.locator("html")).toHaveAttribute("dir", "rtl")
+      await expect(row.locator("bdi")).toHaveText("plan.csv")
+      expect(
+        await row.evaluate((link) => {
+          const name = document.createRange()
+          name.selectNodeContents(link.querySelector("bdi")!)
+          const bounds = link.getBoundingClientRect()
+          return name.getBoundingClientRect().left > bounds.left + bounds.width / 2
+        }),
+      ).toBe(true)
     } finally {
       await cleanup(request, email)
     }

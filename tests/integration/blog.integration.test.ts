@@ -588,7 +588,8 @@ Deno.test(`blog: a live post's old slugs lead to its current address, and only w
       (await sql<{ slug: string; postId: string }[]>`
         SELECT slug, post_id FROM blog_slug_redirects ORDER BY slug
       `).map(({ slug, postId }) => `${slug} → ${postId === post ? `post` : postId}`)
-    await blog.create(post, fields(`first`, { language: `de` }), maya)
+    const language = isSiteLanguage(`de`) ? `de` : DEFAULT_LANGUAGE
+    await blog.create(post, fields(`first`, { language }), maya)
     await blog.publish(post, 1, null, null, maya)
 
     await t.step(`sends every old slug of a chain straight to the current one`, async () => {
@@ -596,7 +597,7 @@ Deno.test(`blog: a live post's old slugs lead to its current address, and only w
       await blog.changeUrl(post, 3, `third`, maya)
       for (const slug of [`first`, `second`]) {
         expect(await readPublicPost(sql, slug)).toBeNull()
-        expect(await readMovedPost(sql, slug)).toEqual({ language: `de`, slug: `third` })
+        expect(await readMovedPost(sql, slug)).toEqual({ language, slug: `third` })
       }
       expect(await readMovedPost(sql, `third`)).toBeNull()
       expect(await readMovedPost(sql, `never-was`)).toBeNull()
@@ -604,14 +605,14 @@ Deno.test(`blog: a live post's old slugs lead to its current address, and only w
 
     await t.step(`lists only the current address in the index and the feed`, async () => {
       expect((await listPublicPosts(sql, null)).map(({ slug }) => slug)).toEqual([`third`])
-      expect((await listPublicFeed(sql, `de`)).map(({ slug }) => slug)).toEqual([`third`])
+      expect((await listPublicFeed(sql, language)).map(({ slug }) => slug)).toEqual([`third`])
     })
 
     await t.step(`keeps no row for the slug a post moves back to`, async () => {
       await blog.changeUrl(post, 4, `first`, maya)
       expect(await rows()).toEqual([`second → post`, `third → post`])
       expect((await readPublicPost(sql, `first`))?.post.slug).toBe(`first`)
-      expect(await readMovedPost(sql, `third`)).toEqual({ language: `de`, slug: `first` })
+      expect(await readMovedPost(sql, `third`)).toEqual({ language, slug: `first` })
     })
 
     await t.step(`gives an old slug to the post that takes it, from its draft on`, async () => {
@@ -627,7 +628,7 @@ Deno.test(`blog: a live post's old slugs lead to its current address, and only w
       await blog.unpublish(post, 5, maya)
       expect(await readMovedPost(sql, `third`)).toBeNull()
       await blog.publish(post, 6, null, null, maya)
-      expect(await readMovedPost(sql, `third`)).toEqual({ language: `de`, slug: `first` })
+      expect(await readMovedPost(sql, `third`)).toEqual({ language, slug: `first` })
     })
 
     await t.step(`keeps no row for a slug the public never saw`, async () => {
@@ -771,22 +772,30 @@ Deno.test(`blog: a post and its live translations name each other, and read next
     await blog.create(other, fields(`anderes`, { language: `de` }), maya)
     for (const id of [english, german, other]) await blog.publish(id, 1, null, null, maya)
 
-    const original = await readPublicPost(sql, `hello`)
-    expect(original!.post.language).toBe(`en`)
-    // The Spanish one is a draft, so it is not named.
-    expect(original!.post.translations).toEqual([{ language: `de`, slug: `hallo` }])
-    expect(original!.readNext).toEqual([])
-    const translation = await readPublicPost(sql, `hallo`)
-    expect(translation!.post.translations).toEqual([{ language: `en`, slug: `hello` }])
-    expect(translation!.readNext.map((post) => post.slug)).toEqual([`anderes`])
-    expect((await readPublicPost(sql, `anderes`))!.post.translations).toEqual([])
-
     const en = { language: `en`, slug: `hello` }
     const de = { language: `de`, slug: `hallo` }
     const es = { language: `es`, slug: `hola` }
+    const germanLive = isSiteLanguage(`de`)
+    const spanishLive = isSiteLanguage(`es`)
+    const original = await readPublicPost(sql, `hello`)
+    expect(original!.post.language).toBe(`en`)
+    // The Spanish one is a draft, so it is not named.
+    expect(original!.post.translations).toEqual(germanLive ? [de] : [])
+    expect(original!.readNext).toEqual([])
+    const translation = await readPublicPost(sql, `hallo`)
+    const unrelated = await readPublicPost(sql, `anderes`)
+    if (germanLive) {
+      expect(translation!.post.translations).toEqual([en])
+      expect(translation!.readNext.map((post) => post.slug)).toEqual([`anderes`])
+      expect(unrelated!.post.translations).toEqual([])
+    } else {
+      expect(translation).toBeNull()
+      expect(unrelated).toBeNull()
+    }
+
     expect(await listPublicPosts(sql, `Engineering`)).toEqual([])
     const before = await listPublicPosts(sql, null)
-    expect(before.map((post) => post.translations)).toEqual([[], [en], [de]])
+    expect(before.map((post) => post.translations)).toEqual(germanLive ? [[], [en], [de]] : [[]])
     await blog.publish(spanish, 1, null, null, maya)
     const [future, dropped, withdrawn] = [uuidV7(), uuidV7(), uuidV7()]
     await blog.create(future, fields(`later`, { language: `fr`, translationOf: english }), maya)
@@ -804,13 +813,13 @@ Deno.test(`blog: a post and its live translations name each other, and read next
     const count = queryCount()
     const posts = await listPublicPosts(sql, null)
     expect(queryCount() - count).toBe(1)
-    expect(posts.map(({ slug, translations }) => [slug, translations])).toEqual([
-      [`hola`, [de, en]],
-      [`anderes`, []],
-      [`hallo`, [en, es]],
-      [`hello`, [de, es]],
-    ])
-    expect(await listPublicPosts(sql, `Engineering`)).toEqual([posts[0]])
+    const live = [de, en, es].filter(({ language }) => isSiteLanguage(language))
+    const expected = []
+    if (spanishLive) expected.push([`hola`, live.filter((post) => post !== es)])
+    if (germanLive) expected.push([`anderes`, []], [`hallo`, live.filter((post) => post !== de)])
+    expected.push([`hello`, live.filter((post) => post !== en)])
+    expect(posts.map(({ slug, translations }) => [slug, translations])).toEqual(expected)
+    expect(await listPublicPosts(sql, `Engineering`)).toEqual(spanishLive ? [posts[0]] : [])
     for (const post of posts) {
       expect(post).not.toHaveProperty(`id`)
       expect(post).not.toHaveProperty(`translationOf`)
@@ -1027,10 +1036,15 @@ Deno.test(`blog: deleting an original keeps its translations linked, the main la
     expect((await blog.get(english))!.translationOf).toBeNull()
     expect((await blog.get(spanish))!.translationOf).toBe(english)
     expect((await blog.get(french))!.translationOf).toBe(english)
-    expect((await readPublicPost(sql, `hola`))!.post.translations).toEqual([
-      { language: `en`, slug: `hello` },
-      { language: `fr`, slug: `salut` },
-    ])
+    const hola = await readPublicPost(sql, `hola`)
+    if (isSiteLanguage(`es`)) {
+      expect(hola!.post.translations).toEqual([
+        { language: `en`, slug: `hello` },
+        ...(isSiteLanguage(`fr`) ? [{ language: `fr`, slug: `salut` }] : []),
+      ])
+    } else {
+      expect(hola).toBeNull()
+    }
   })
 })
 
@@ -1090,8 +1104,9 @@ Deno.test(`blog: newer posts in another language take no place in a language's f
     const english = Array.from({ length: BLOG_FEED_COUNT }, (_, n) => `english-${n}`)
     for (const slug of english) await publish(slug, `en`)
 
-    expect((await listPublicFeed(sql, `de`)).map((post) => post.slug)).toEqual([`hallo`])
-    expect((await createPublicFeed(sql)(`de`)).map((post) => post.slug)).toEqual([`hallo`])
+    const german = isSiteLanguage(`de`) ? [`hallo`] : []
+    expect((await listPublicFeed(sql, `de`)).map((post) => post.slug)).toEqual(german)
+    expect((await createPublicFeed(sql)(`de`)).map((post) => post.slug)).toEqual(german)
     expect((await listPublicFeed(sql, `en`)).map((post) => post.slug))
       .toEqual(english.toReversed())
   })
@@ -1115,8 +1130,19 @@ Deno.test(`blog: each language's feed is kept and rendered again on its own`, as
     await blog.update(german, 2, fields(`hallo`, { language: `de`, title: `Neu` }), false, maya)
     expect(await feed(`en`)).toBe(en)
     const edited = await feed(`de`)
-    expect(edited).not.toBe(de)
-    expect(edited[0].title).toBe(`Neu`)
+    if (isSiteLanguage(`de`)) {
+      expect(edited).not.toBe(de)
+      expect(edited.map((post) => post.title)).toEqual([`Neu`])
+    } else {
+      expect(edited).toBe(de)
+      expect(edited).toEqual([])
+    }
+
+    await blog.update(english, 2, fields(`hello`, { title: `New` }), false, maya)
+    const updated = await feed(`en`)
+    expect(updated).not.toBe(en)
+    expect(updated.map((post) => post.title)).toEqual([`New`])
+    expect(await feed(`de`)).toBe(edited)
   })
 })
 

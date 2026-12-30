@@ -508,9 +508,14 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
    and each main commit needs its own result. On the operator workstation, run
    `bash infra/scripts/seed-push-checks.sh` to remove only `push` and verify the saved events.
    This applies to pushes on every branch. To roll back, reselect `push` in the same setting.
-4. Check that a pull request without `[WIP]` in its title shows both statuses,
+4. If you host your own agents, set `WOODPECKER_AGENT_LABELS=size=small,lane=*` on a general
+   build agent. Keep any existing labels in the comma-separated list. The wildcard `lane=*`
+   matches every lane, including `now/` for pushes to `main`, release tags and pull requests
+   from `now/…` branches. The pipeline stays pending until an available agent matches both
+   `size` and `lane`.
+5. Check that a pull request without `[WIP]` in its title shows both statuses,
    `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` (`gh pr checks <number>`).
-5. In the forge's branch protection of `main`, require both statuses.
+6. In the forge's branch protection of `main`, require both statuses.
 
 ## Pull request steps on GitHub
 

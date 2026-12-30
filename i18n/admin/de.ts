@@ -181,6 +181,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "Feedback als erledigt markiert",
   "AdminAuditEvent.feedbackMarkedNew": "Feedback wieder als neu markiert",
   "AdminAuditEvent.feedbackReplied": "Feedback beantwortet",
+  "AdminAuditEvent.testimonialApproved": "Kundenstimme freigegeben",
+  "AdminAuditEvent.testimonialWithdrawn": "Freigabe der Kundenstimme zurückgezogen",
   "AdminAuditEvent.signedUp": "Registriert",
   "AdminAuditEvent.signedIn": "Angemeldet",
   "AdminAuditEvent.signedOut": "Abgemeldet",
@@ -536,6 +538,8 @@ export default {
   "AdminBillingCustomer.noteHint":
     "Warum du das getan hast. Andere Operatoren sehen die Notiz im Protokoll.",
   "AdminBillingCustomer.resultUnknown": "Ergebnis unbekannt",
+  "AdminBillingCustomer.retryStripe":
+    "Prüfe das Ergebnis in Stripe. Nur wenn du sicher bist, dass die Aktion nicht ausgeführt wurde, schließe diesen Dialog und öffne ihn erneut, um es noch einmal zu versuchen.",
   "AdminBlog.listError":
     "Die Beiträge konnten nicht geladen werden. Versuche es gleich noch einmal.",
   "AdminBlog.subtitle":
@@ -1990,6 +1994,8 @@ export default {
   "AdminFrame.codeTitle": "Code eingeben",
   "AdminFrame.codeText":
     "Öffne deine Authenticator-App und gib die sechs Ziffern ein, die sie anzeigt.",
+  "AdminFrame.recovery":
+    "Gerät verloren? In der Haupt-App kannst du dich mit einem Wiederherstellungscode anmelden. Für den Adminbereich brauchst du einen Code aus deiner Authenticator-App.",
   "AdminFrame.login": "E-Mail-Adresse oder Benutzername",
   "AdminFrame.continue": "Weiter",
   "AdminFrame.codeHint": "Sechs Ziffern aus deiner Authenticator-App.",
@@ -2369,6 +2375,8 @@ export default {
   "AdminImports.ready": "Bereit",
   "AdminImports.refused": "Noch nicht importiert",
   "AdminImports.refusedLimit": "Tariflimit: <reason>{reason}</reason>",
+  "AdminImports.attachments": "Anhänge",
+  "AdminImports.storage": "Speicherplatz",
   "AdminImports.failed": "Fehlgeschlagen",
   "AdminImports.needsInput": "Wartet auf Eingabe",
   "AdminImports.inputReason": "Wartet auf: <reason>{reason}</reason>",

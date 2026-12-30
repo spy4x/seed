@@ -132,7 +132,12 @@ demo on its own host
 The band's own lead promises nothing about a demo. Seed's pages pass `CtaBand.seedLead`, which
 promises a guest account with sample data: drop it, or pass your own `lead`.
 
-**The blog.** The posts describe Seed, so delete them. A product writes its posts in the admin app,
+**The blog.** Delete Seed's posts, covers and link cards. Keep `README.md` and your own posts.
+Whether you publish in the admin app or from files, put `libs/server/blog/seed-posts/` on its
+own line in `.seed/skip`. Skipping individual files lets later syncs bring in new Seed posts,
+covers and cards. The shared loader `libs/server/blog/seed-posts.ts` still gets updates.
+
+A product writes its posts in the admin app,
 and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script. Or it
 [keeps its posts as files](blog.md#posts-kept-as-files) in the same folder, and keeps the task and
 the script that draw their cards.
@@ -258,6 +263,13 @@ draws them on the website: replace both with the product's own clips, or delete 
 
 The browser specs read `PRODUCT_NAME`, so they pass unchanged after a rename. These unit tests
 check the name: `libs/ui/admin/frame.test.tsx` and `libs/ui/profile/account.test.tsx`.
+
+**MCP server names.** Changing `PRODUCT_NAME` leaves `MCP_SERVER_INFO.name` in
+`apps/api/routes/token-api.ts` at `seed`. Change it to your product's name, for example
+`orchard`. The [operator server](operator-mcp.md) adds `-operator` automatically.
+Use an MCP client to connect locally to [`/api/v1/mcp`](mcp.md) with a personal token and
+to `/api/admin/mcp` with an operator token. Check `result.serverInfo.name` in the `initialize`
+responses. Expect `orchard` for the personal server and `orchard-operator` for the operator.
 
 The pictures carry no mark. Replace each with the product's own, at the same size and name:
 

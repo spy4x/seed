@@ -205,6 +205,9 @@ function Hero({ spa }: { spa: SpaLinks }): JSX.Element {
               {t.t(`HomeHero.title`)}
             </h1>
             <p class="text-lg text-muted text-pretty">{t.t(`HomeHero.lead`)}</p>
+            {!spa.try && !spa.signUp && (
+              <p class="text-sm text-muted text-pretty">{t.t(`CtaBand.invitation`)}</p>
+            )}
             <div class="flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
               <Button
                 {...spa.primary}
