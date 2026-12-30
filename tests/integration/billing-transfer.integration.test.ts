@@ -453,5 +453,16 @@ Deno.test("a billing notice about the old owner's subscription reaches the old o
     await sql`UPDATE billing_gifts SET ended_at = ${NOW} WHERE group_id = ${groupId}`
     await run()
     expect(sent.map((message) => message.to)).toEqual(["old@example.com"])
+    // https://github.com/spy4x/seed/issues/3609 — a handed-over subscription cannot renew.
+    for (const body of [sent[0].text, sent[0].html!]) {
+      expect(body).toContain("11 October 2026")
+      expect(body).not.toContain("Renew")
+      expect(body).not.toContain("/billing")
+    }
+
+    // Returning ownership does not reopen billing for the handed-over customer.
+    expect(await repository.transferOwnership(groupId, owner, admin)).toBe(true)
+    await run()
+    expect(sent[1]).toEqual(sent[0])
   })
 })

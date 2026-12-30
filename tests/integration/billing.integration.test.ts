@@ -1719,6 +1719,11 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
           ["trial@example.com", `Your ${PRO_NAME} trial ends on ${longDate(trialEnd.getTime())}`],
         ])
         const textTo = (to: string) => sender.sent.find((mail) => mail.to === to)?.text
+        const endingMail = sender.sent.find((mail) => mail.to === "ending@example.com")!
+        for (const body of [endingMail.text, endingMail.html!]) {
+          expect(body).toContain("Renew it on the group")
+          expect(body).toContain(`http://app.localhost/groups/${ending.groupId}/billing`)
+        }
         expect(textTo("failed@example.com")).toContain("The group is now on the free plan.")
         const [{ pastDueSince }] = await sql<{ pastDueSince: Date }[]>`
           SELECT past_due_since FROM subscriptions WHERE group_id = ${renewal.groupId}

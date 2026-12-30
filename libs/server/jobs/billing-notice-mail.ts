@@ -45,6 +45,7 @@ interface OwnerRow extends postgres.Row {
   name: string
   email: string | null
   userId: number
+  handedOver: boolean
 }
 
 /**
@@ -59,7 +60,7 @@ async function readMailOwner(
 ): Promise<OwnerRow | null> {
   const [owner] = await sql<OwnerRow[]>`
     WITH payer AS (
-      SELECT groups.id, groups.name,
+      SELECT groups.name, handed.provider_customer_id IS NOT NULL AS handed_over,
         CASE WHEN ${payer}::boolean AND handed.provider_customer_id IS NOT NULL
           THEN handed.previous_owner_user_id ELSE groups.owner_user_id END AS user_id
       FROM groups
@@ -68,7 +69,7 @@ async function readMailOwner(
         ON handed.provider_customer_id = subscriptions.provider_customer_id
       WHERE groups.id = ${groupId} AND groups.deleted_at IS NULL
     )
-    SELECT payer.name, payer.user_id AS "userId", (
+    SELECT payer.name, payer.user_id AS "userId", payer.handed_over AS "handedOver", (
       SELECT auth_keys.proven_email FROM auth_keys
       WHERE auth_keys.user_id = payer.user_id AND auth_keys.proven_email IS NOT NULL
       ORDER BY auth_keys.id
@@ -133,7 +134,9 @@ export function billingNoticeMailJob(
       groupName: owner.name,
       planId: subscription.planId,
       at: accessEndsAt(subscription) ?? new Date(runAt),
-      link: new URL(`/groups/${encodeURIComponent(groupId)}/billing`, brand.webAppUrl).href,
+      link: kind === BillingNoticeKind.PlanEnding && owner.handedOver
+        ? null
+        : new URL(`/groups/${encodeURIComponent(groupId)}/billing`, brand.webAppUrl).href,
       planKeptUntil: planKeptUntil(subscription, judgedAt, graceDays, plans),
       trialHasCard: trialRequiresCard,
       reader: await readMailReader(sql, owner.userId),
