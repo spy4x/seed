@@ -1936,6 +1936,8 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
             }
             const recovered = { status, cancelAtPeriodEnd: true, trialEnd }
             await apply(groupId, recovered)
+            expect((await worker().drainOnce()).failed).toBe(0)
+            // A later update must not send again after the first job has finished.
             await apply(groupId, recovered)
             expect((await worker().drainOnce()).failed).toBe(0)
             const end = status === SubscriptionStatus.Trialing
