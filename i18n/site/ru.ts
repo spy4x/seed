@@ -280,6 +280,8 @@ export default {
   "Pricing.description":
     "Seed бесплатный, под MIT, платной версии нет. Чтобы его запустить, нужен один Linux-сервер по цене вашего хостинга и сервисы, которые вы подключите сами.",
   "Pricing.crumb": "Цены",
+  "Pricing.savingMember":
+    "{plan} стоит {monthly} в месяц или {yearly} в год за участника. Каждый участник экономит {saving} по сравнению с помесячной оплатой.",
   "Pricing.saving":
     "{plan} стоит {monthly} в месяц или {yearly} в год: на {saving} меньше, чем при оплате помесячно.",
   "PricingFaq.paidQuestion": "Есть ли платная версия Seed?",

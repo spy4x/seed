@@ -263,6 +263,8 @@ export default {
   "Pricing.description":
     "Seed 基于 MIT 许可证免费提供，没有付费版。运行成本只有一台 Linux 服务器（按你的服务商价格），以及你开启的其他服务。",
   "Pricing.crumb": "价格",
+  "Pricing.savingMember":
+    "{plan} 每位成员每月 {monthly}，或每年 {yearly}。与按月付款相比，每位成员可省 {saving}。",
   "Pricing.saving": "{plan} 每月 {monthly}，或每年 {yearly}：比按月付款少 {saving}。",
   "PricingFaq.paidQuestion": "Seed 有付费版吗？",
   "PricingFaq.paidAnswer":

@@ -907,6 +907,8 @@ export default {
     "other": "С {count} участниками группа <group>{group}</group> будет платить {total} в год.",
   },
   "GroupBillingPanel.saving": "Это на {amount} меньше, чем при помесячной оплате.",
+  "GroupBillingPanel.savingMember":
+    "Это на {amount} меньше за каждого участника, чем при помесячной оплате.",
   "GroupBillingPanel.finePrintYear":
     "Оплата раз в год за каждого участника. Отменить можно в любой момент — {plan} останется до конца оплаченного периода.",
   "GroupBillingPanel.trialThenYear":
@@ -968,7 +970,8 @@ export default {
     "other": "Передумали? Попросите о возврате в течение {count} дня — вернём всю сумму.",
   },
   "GroupBillingPanel.yearlyOffer": "Или {price} за год — на {amount} меньше.",
-  "GroupBillingPanel.yearlyOfferMember": "Или {price} в год за участника — на {amount} меньше.",
+  "GroupBillingPanel.yearlyOfferMember":
+    "Или {price} в год за участника — на {amount} меньше за каждого участника.",
   "GroupBillingPanel.continueToPaymentYear": "Перейти к оплате за год",
   "GroupBillingPanel.upgradeYear": "Перейти на {plan} с оплатой за год",
   "GroupBillingPanel.renewsYear":

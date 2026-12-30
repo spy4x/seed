@@ -842,6 +842,7 @@ export default {
     "other": "Com {count} membros, <group>{group}</group> pagaria {total} por ano.",
   },
   "GroupBillingPanel.saving": "{amount} a menos do que pagando por mês.",
+  "GroupBillingPanel.savingMember": "{amount} a menos por membro do que pagando por mês.",
   "GroupBillingPanel.finePrintYear":
     "Cobrança anual por membro. Cancele quando quiser e continue no {plan} até o fim do período.",
   "GroupBillingPanel.trialThenYear":
@@ -901,7 +902,8 @@ export default {
     "other": "Mudou de ideia? Peça o reembolso total em até {count} dias.",
   },
   "GroupBillingPanel.yearlyOffer": "Ou {price} por ano, {amount} a menos.",
-  "GroupBillingPanel.yearlyOfferMember": "Ou {price} por membro por ano, {amount} a menos.",
+  "GroupBillingPanel.yearlyOfferMember":
+    "Ou {price} por membro por ano, {amount} a menos por membro.",
   "GroupBillingPanel.continueToPaymentYear": "Ir para o pagamento anual",
   "GroupBillingPanel.upgradeYear": "Mudar para o {plan} anual",
   "GroupBillingPanel.renewsYear": "{amount} hoje e depois {amount} por ano até você cancelar.",

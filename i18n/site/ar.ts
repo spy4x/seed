@@ -272,6 +272,8 @@ export default {
   "Pricing.description":
     "Seed مجاني بترخيص MIT، ولا توجد منه نسخة مدفوعة. تشغيله يكلّفك خادم Linux واحدًا بسعر مزوّد الاستضافة، إضافة إلى أي خدمات تفعّلها.",
   "Pricing.crumb": "الأسعار",
+  "Pricing.savingMember":
+    "يكلّف {plan} كل عضو {monthly} شهريًا أو {yearly} سنويًا. يوفّر كل عضو {saving} مقارنةً بالدفع الشهري.",
   "Pricing.saving":
     "يكلّف {plan} ‏{monthly} شهريًا أو {yearly} سنويًا، أي أقل بمقدار {saving} من الدفع الشهري.",
   "PricingFaq.paidQuestion": "هل توجد نسخة مدفوعة من Seed؟",

@@ -980,6 +980,7 @@ export default {
     "other": "مع {count} عضو، ستدفع <group>{group}</group> {total} سنويًا.",
   },
   "GroupBillingPanel.saving": "أقل بمقدار {amount} من الدفع الشهري.",
+  "GroupBillingPanel.savingMember": "أقل بمقدار {amount} لكل عضو من الدفع الشهري.",
   "GroupBillingPanel.finePrintYear":
     "تُدفع سنويًا لكل عضو. ألغِ متى شئت، وتبقى خطة {plan} معك حتى نهاية الفترة.",
   "GroupBillingPanel.trialThenYear":
@@ -1046,7 +1047,8 @@ export default {
     "other": "غيّرت رأيك؟ اطلب استرداد المبلغ كاملًا خلال {count} يوم.",
   },
   "GroupBillingPanel.yearlyOffer": "أو {price} سنويًا، أي أقل بمقدار {amount}.",
-  "GroupBillingPanel.yearlyOfferMember": "أو {price} لكل عضو سنويًا، أي أقل بمقدار {amount}.",
+  "GroupBillingPanel.yearlyOfferMember":
+    "أو {price} لكل عضو سنويًا، أي أقل بمقدار {amount} لكل عضو.",
   "GroupBillingPanel.continueToPaymentYear": "المتابعة إلى الدفع السنوي",
   "GroupBillingPanel.upgradeYear": "الترقية إلى {plan} سنويًا",
   "GroupBillingPanel.renewsYear": "{amount} اليوم، ثم {amount} كل سنة حتى تُلغي الاشتراك.",
