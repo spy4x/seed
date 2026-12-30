@@ -19,9 +19,8 @@ export function figureTranslator(frame: FigureFrame): Translator<string> {
 }
 
 /**
- * The frame of every figure in a post: `Explorable` with the figure's id, a scroll margin under
- * the site header, and the note shown with JavaScript off: `noScriptNote`, else the shared one
- * about the post's numbers. Its root is `figure[data-live]`, and the components inside read their
+ * The frame of every figure in a post: `Explorable` with the figure's id, and the note shown
+ * with JavaScript off: `noScriptNote`, else the shared one about the post's numbers. Its root is `figure[data-live]`, and the components inside read their
  * labels in the post's language.
  */
 export function PostFigure(

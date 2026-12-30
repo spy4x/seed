@@ -64,19 +64,15 @@
 
 /* A target a link or the search opens lands below the header, which is sticky from `lg` and 69 px
    tall there. 96 px is where the sticky side columns (`lg:top-24`) also stand, and leaves room for
-   a product with a taller header. The padding is the page's: an element's own margin is ignored past
-   the edge of a card that clips its overflow. The margin is cleared because the library's prose
-   headings carry one, which would add to the padding. */
-html {
-  scroll-padding-top: calc(--spacing(16));
+   a product with a taller header. A margin of the targets, never a `scroll-padding-top` of the page:
+   with that, Chromium scrolls the page up on each Tab through the sticky header. */
+main [id] {
+  scroll-margin-top: calc(--spacing(16));
 }
 @media (width >= 64rem) {
-  html {
-    scroll-padding-top: calc(--spacing(16) + --spacing(8));
+  main [id] {
+    scroll-margin-top: calc(--spacing(16) + --spacing(8));
   }
-}
-main [id] {
-  scroll-margin-top: 0;
 }
 
 /* A page loaded with a refused field focuses it, and the browser scrolls no further than the field.

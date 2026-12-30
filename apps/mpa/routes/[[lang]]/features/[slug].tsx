@@ -311,6 +311,8 @@ function OtherFeatures({ current }: { current: string }): JSX.Element {
               href={featurePath(other.slug, language)}
               linkLabel={t.t(`FeaturePage.readMore`, { name: other.name })}
               headingLevel={3}
+              // Chromium ignores a target's scroll margin inside a card with `overflow: hidden`.
+              class="overflow-clip"
             >
               {other.summary}
             </FeatureCard>

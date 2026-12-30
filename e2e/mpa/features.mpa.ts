@@ -207,6 +207,24 @@ test(`a link to a section lands it below the sticky header at 1440 px`, async ({
   expect(misses).toEqual([])
 })
 
+// A `scroll-padding-top` on the page makes Chromium scroll up on each Tab inside the sticky header.
+test(`Tab through the sticky header keeps the reader's place at 1440 px`, async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/features/groups`)
+  await page.evaluate(() => scrollTo(0, 1500))
+  const start = await page.evaluate(() => scrollY)
+  expect(start).toBeGreaterThan(1000)
+  await page.locator(`[data-e2e=site-brand]`).evaluate((el) =>
+    (el as HTMLElement).focus({ preventScroll: true })
+  )
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press(`Tab`)
+    await expect(page.locator(`header:has([data-e2e=site-brand]) :focus`)).toHaveCount(1)
+    expect(await page.evaluate(() => scrollY), `after Tab ${i + 1}`).toBe(start)
+  }
+})
+
 // Through the built server's own routing: `routes/[[lang]]/admin.tsx` also fits this address, and
 // a unit test that calls the feature page's handler cannot see which route the server picks.
 test(`/features/admin answers a permanent redirect to the admin panel's page`, async ({ request }) => {
