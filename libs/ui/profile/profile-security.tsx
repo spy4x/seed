@@ -18,6 +18,7 @@ import { profilePath, ScreenForm } from "../shell/progressive.tsx"
 import type {
   ProfileErrors,
   ProfilePending,
+  ProfileScreenProps,
   ProfileValues,
   TotpEnrolment,
 } from "./profile-screen.tsx"
@@ -80,7 +81,8 @@ export interface SecuritySectionProps {
   devices?: SignedInDevicesProps
   onStartTotp?: () => void
   onCancelStartTotp?: () => void
-  onFinishTotp?: () => void
+  onFinishTotp?: ProfileScreenProps["onFinishTotp"]
+  onDownloadCodes?: ProfileScreenProps["onDownloadCodes"]
   onCancelTotp?: () => void
   onDisableTotp?: (proof: TwoFactorProof) => void
   onCancelDisableTotp?: () => void
@@ -125,6 +127,9 @@ export function SecuritySection(props: SecuritySectionProps): JSX.Element {
   }
   const enableButton = useRef<HTMLButtonElement>(null)
   const disableButton = useRef<HTMLButtonElement>(null)
+  // This section unmounts on navigation or a change of account. Never keep codes in a store.
+  const [codes, setCodes] = useState<string[]>()
+  const codesHeading = useRef<HTMLHeadingElement>(null)
   const [changingPassword, setChangingPassword] = useState(false)
   const addEmailButton = useRef<HTMLButtonElement>(null)
   const [confirmingEnable, setConfirmingEnable] = useState(false)
@@ -164,14 +169,25 @@ export function SecuritySection(props: SecuritySectionProps): JSX.Element {
 
   // Two-factor shows one control per step; when the step changes, focus moves to the new control
   // instead of being lost with the old one. The first render moves nothing.
+  const savingCodes = step === TwoFactorStep.Disable && codes
   const shownStep = useRef(step)
   useEffect(() => {
+    if (savingCodes) {
+      const heading = codesHeading.current
+      heading?.focus()
+      // A page in the back-forward cache stays mounted.
+      const page = heading?.ownerDocument.defaultView
+      const forget = () => setCodes(undefined)
+      page?.addEventListener("pagehide", forget)
+      return () => page?.removeEventListener("pagehide", forget)
+    }
+    if (step === TwoFactorStep.Enable) setCodes(undefined)
     if (shownStep.current === step) return
     shownStep.current = step
     if (step === TwoFactorStep.Enable) enableButton.current?.focus()
     if (step === TwoFactorStep.Confirm) fieldRefs.otp.current?.focus()
     if (step === TwoFactorStep.Disable) disableButton.current?.focus()
-  }, [step])
+  }, [step, savingCodes])
 
   // Only for an account with no password: one with a password changes it and needs no address.
   const needsEmail = providerProof ? passwordNeedsEmail : null
@@ -282,6 +298,43 @@ export function SecuritySection(props: SecuritySectionProps): JSX.Element {
               )}
           />
         </SettingList>
+        {savingCodes && (
+          <Stack data-e2e="recovery-codes">
+            <h3 ref={codesHeading} tabIndex={-1} data-e2e="recovery-heading" class="font-semibold">
+              {t.t(`ProfileSecurity.saveCodes`)}
+            </h3>
+            <p class="text-sm text-muted">{t.t(`ProfileSecurity.codesHint`)}</p>
+            <ul dir="ltr" translate={false} class="grid select-text gap-2 sm:grid-cols-2">
+              {savingCodes.map((code) => (
+                <li key={code}>
+                  <code class="font-mono wrap-anywhere">{code}</code>
+                </li>
+              ))}
+            </ul>
+            <div class="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                class="min-h-11 whitespace-normal"
+                data-e2e="download-codes"
+                onClick={() => props.onDownloadCodes?.(savingCodes)}
+              >
+                {t.t(`ProfileSecurity.downloadCodes`)}
+              </Button>
+              <Button
+                type="button"
+                class="min-h-11 whitespace-normal"
+                data-e2e="saved-codes"
+                onClick={() => {
+                  setCodes(undefined)
+                  disableButton.current?.focus()
+                }}
+              >
+                {t.t(`ProfileSecurity.savedCodes`)}
+              </Button>
+            </div>
+          </Stack>
+        )}
         {step !== TwoFactorStep.Confirm && !confirmingEnable && !confirmingDisable && (
           <ErrorState message={errors.totp} />
         )}
@@ -521,7 +574,10 @@ export function SecuritySection(props: SecuritySectionProps): JSX.Element {
           cancelLabel={close}
           dataE2E="totp-dialog"
         >
-          <ScreenForm pending={pending.totp} onSubmit={props.onFinishTotp}>
+          <ScreenForm
+            pending={pending.totp}
+            onSubmit={async () => setCodes(await props.onFinishTotp?.())}
+          >
             <Stack>
               <p class="text-sm text-muted">
                 {t.t(`ProfileSecurity.scan`)}

@@ -1439,6 +1439,7 @@ AdminFrame.login	2a347f1933d48350
 AdminFrame.noAccess	9b1f0823459d06f7
 AdminFrame.noAccessDescription	f32a44c230cca297
 AdminFrame.noAccessHint	54ab87bbeac6ba39
+AdminFrame.recovery	eeffb539d0e7f3b6
 AdminFrame.sections	94683bc66f53f383
 AdminFrame.shortcuts	e9bef0b0f3c25e6e
 AdminFrame.signInText	3e784d58f1c1e609

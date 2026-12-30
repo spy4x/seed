@@ -87,6 +87,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     return notice ? { key: OAUTH_NOTICE_KEYS[notice] } : null
   })
   const [busy, setBusy] = useState(false)
+  const [recovery, setRecovery] = useState(false)
   const [last, setLast] = useState(() => lastSignInHint())
   const [providers, setProviders] = useState<OAuthProviderId[]>([])
   // An address another page handed over: "Sign in instead" after a sign-up found its
@@ -227,6 +228,8 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       setError(
         result.offline
           ? { key: SIGN_UP_OFFLINE }
+          : recovery && result.refusal?.reason === `CODE_INCORRECT`
+          ? `AuthScreen.recoveryRejected`
           : result.refusal
           ? { error: result.refusal }
           : result.error
@@ -338,7 +341,13 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       onSignIn={({ login, password }: AuthCredentials) => attempt(() => signIn(login, password))}
       onSignUp={({ login, password }: AuthCredentials, honeypot) =>
         void requestSignUp(login, password, honeypot)}
-      onOneTimeCode={(code) => attempt(() => checkTotp(code))}
+      recovery={recovery}
+      recoveryRejected={error === `AuthScreen.recoveryRejected`}
+      onRecoveryChange={(useRecovery) => {
+        setError(null)
+        setRecovery(useRecovery)
+      }}
+      onOneTimeCode={(code) => attempt(() => checkTotp(recovery ? { code } : code))}
     />
   )
 }
