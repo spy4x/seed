@@ -4,12 +4,14 @@ import { PlanError } from "@domain/billing"
 import {
   GROUP_EXPORT_FORMAT,
   GROUP_EXPORT_VERSION,
+  GROUP_IMPORT_MAX_BYTES,
   GROUP_IMPORT_PART_BYTES,
   GroupError,
   GroupImportError,
 } from "@domain/groups"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { removeOldGroupImportUploads } from "@server/groups/purge-import-uploads.ts"
+import { PostgresGroupPorter } from "@server/groups/postgres-group-porter.ts"
 import { PostgresGroupUploads } from "@server/groups/postgres-group-uploads.ts"
 import type { PortableAggregate } from "@server/groups/portable.ts"
 import { PORTABLE_AGGREGATES } from "../../apps/api/services/db-base.ts"
@@ -76,6 +78,33 @@ const run = (uploads: PostgresGroupUploads, userId: number, uploadId: string) =>
 
 const reasonOf = (promise: Promise<unknown>) =>
   promise.then(() => "done", (error) => (error as GroupError).code)
+
+Deno.test("a group export over 5 MiB restores note bodies and tag links", async () => {
+  await withSchema(async (sql) => {
+    const userId = await insertUser(sql)
+    const uploads = new PostgresGroupUploads(sql, PORTABLE_AGGREGATES)
+    const source = await run(uploads, userId, await upload(uploads, userId, exportFile(900)))
+    const porter = new PostgresGroupPorter(sql, PORTABLE_AGGREGATES)
+    const file = await porter.exportGroup(source.group.id, userId)
+    let text = ""
+    for await (const chunk of file.chunks) text += chunk
+    const bytes = new TextEncoder().encode(text)
+    expect(bytes.length).toBeGreaterThan(GROUP_IMPORT_MAX_BYTES)
+
+    const id = await upload(uploads, userId, bytes)
+    const preview = await uploads.check(userId, id, NO_CAP)
+    const copy = await run(uploads, userId, id)
+    expect(copy.parts).toEqual(preview.parts)
+    expect(copy.group.id).not.toBe(source.group.id)
+    const [{ count }] = await sql`
+      SELECT count(DISTINCT n.id)::int AS count FROM notes n
+      JOIN note_tags nt ON nt.note_id = n.id
+      JOIN tags t ON t.id = nt.tag_id AND t.group_id = n.group_id
+      WHERE n.group_id = ${copy.group.id} AND n.body = repeat('x', 6144) AND t.name = 'home'
+    `
+    expect(count).toBe(900)
+  })
+})
 
 Deno.test("a file over 5 MiB is uploaded, checked and imported once, tags linked", async () => {
   await withSchema(async (sql) => {
