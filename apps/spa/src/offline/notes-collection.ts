@@ -1,4 +1,5 @@
 import { RealtimeRequestError } from "@spy4x/realtime"
+import { readPlanRefusal } from "@domain/billing"
 import {
   classifyByCode,
   type Collection,
@@ -65,7 +66,16 @@ export function notesCollection(
       body,
       ...(kind === "create" ? { tagIds: tagIds ?? [] } : tagIds === undefined ? {} : { tagIds }),
     }),
-    classify: classifyNoteError,
+    classify(error) {
+      const failure = classifyNoteError(error)
+      if (failure.kind === `rejected` && error instanceof RealtimeRequestError) {
+        const plan = readPlanRefusal(error.details)
+        if (plan?.code === `PLAN_LIMIT_REACHED` && plan.entitlement === `maxNotes`) {
+          return { kind: `rejected`, message: `NoteSync.limit` }
+        }
+      }
+      return failure
+    },
     // Keys of the `app` catalog, kept with the queued write. `OfflineStatus` shows the one a
     // conflict holds through `messageText`, in the person's language at that time; an entry queued
     // before the catalog existed holds English, which it shows as it is.
