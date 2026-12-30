@@ -54,6 +54,31 @@ it("reports a failed removal even before the group has been read", async () => {
   await expect(copy.notes.remove("a", "g-1")).rejects.toThrow("write failed")
 })
 
+describe("reading one note from the device copy", () => {
+  it("reads no whole notes kind, and drops a tag the copy no longer holds", async () => {
+    const { copy, reads } = await held(
+      [{ ...note("a", 1), tagIds: ["t", "deleted"] }, note("b", 1)],
+      [tag("t", 1)],
+    )
+
+    expect(await copy.notes.readOne?.("g-1", "a")).toEqual({ ...note("a", 1), tagIds: ["t"] })
+    expect(reads).toEqual(["tags"])
+  })
+
+  it("misses a note held in another group, without reading any whole kind", async () => {
+    const { copy, reads } = await held([note("a", 1, "g-2")], [tag("t", 1)])
+
+    expect(await copy.notes.readOne?.("g-1", "a")).toBeUndefined()
+    expect(reads).toEqual([])
+  })
+
+  it("reads no single tag, whose count of notes needs every note", async () => {
+    const { copy } = await held([], [tag("t", 1)])
+
+    expect(copy.tags.readOne).toBeUndefined()
+  })
+})
+
 describe("putting a row in the device copy", () => {
   it("stores a row the copy does not hold", async () => {
     const { copy, titles } = await held([])
