@@ -1,4 +1,4 @@
-/** `/try` in a browser that already has a guest. */
+/** Guest entry through `/try`. */
 import "@preact/signals"
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
@@ -9,6 +9,7 @@ import { act } from "preact/test-utils"
 import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
 import { rememberUser } from "../modules.ts"
+import { demoMode } from "../state/demo.ts"
 import { sessionState, type SessionUser } from "../state/session.ts"
 import { TryView } from "./GuestViews.tsx"
 
@@ -50,6 +51,7 @@ afterEach(async () => {
   await act(() => render(null, root))
   root.remove()
   restoreStorage()
+  demoMode.value = false
   sessionState.value = initial
   requests.length = 0
   replaced.length = 0
@@ -62,7 +64,7 @@ afterAll(async () => {
 })
 
 async function mount() {
-  const { hook } = memoryLocation({ path: "/try?next=/notes" })
+  const { hook } = memoryLocation({ path: "/try?next=/profile" })
   root = window.document.createElement("div") as unknown as HTMLElement
   window.document.body.appendChild(root as never)
   await act(() =>
@@ -76,7 +78,34 @@ async function mount() {
   await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 }
 
-describe("the try page in a browser that already has a guest", () => {
+describe("the try page", () => {
+  it("waits for the demo visitor to start, then opens next after a single request", async () => {
+    demoMode.value = true
+    rememberUser(guest)
+    await mount()
+    expect(requests).toEqual([])
+    const start = root.querySelector<HTMLButtonElement>("button")!
+    await act(async () => {
+      start.click()
+      start.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(requests).toEqual(["POST /api/auth/guest", "GET /api/auth/me"])
+    expect(replaced).toEqual(["/profile"])
+  })
+
+  it("lets the demo visitor retry after a failed start", async () => {
+    demoMode.value = true
+    await mount()
+    for (const selector of ["button", "[data-e2e=try-again]"]) {
+      await act(async () => {
+        root.querySelector<HTMLElement>(selector)!.click()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    }
+    expect(requests.filter((request) => request === "POST /api/auth/guest")).toHaveLength(2)
+  })
+
   it("opens the app as the guest this device remembers when the profile read fails", async () => {
     rememberUser(guest)
     await mount()
@@ -84,15 +113,25 @@ describe("the try page in a browser that already has a guest", () => {
     expect({ requests, replaced, failed: root.querySelector("[data-e2e=try-failed]") !== null })
       .toEqual({
         requests: ["POST /api/auth/guest", "GET /api/auth/me"],
-        replaced: ["/notes"],
+        replaced: ["/profile"],
         failed: false,
       })
   })
 
-  it("goes straight in, asking the server nothing, when the guest is known already", async () => {
-    sessionState.value = { ...initial, isReady: true, user: guest }
-    await mount()
+  for (const demo of [false, true]) {
+    it(`opens next without a request for a known guest (demo=${demo})`, async () => {
+      demoMode.value = demo
+      sessionState.value = { ...initial, isReady: true, user: guest }
+      await mount()
+      expect({ requests, replaced }).toEqual({ requests: [], replaced: ["/profile"] })
+    })
 
-    expect({ requests, replaced }).toEqual({ requests: [], replaced: ["/notes"] })
-  })
+    it(`keeps a full account signed in without a request (demo=${demo})`, async () => {
+      demoMode.value = demo
+      sessionState.value = { ...initial, isReady: true, user: { ...guest, guestSince: null } }
+      await mount()
+      expect(root.querySelector("[data-e2e=try-signed-in]")).not.toBeNull()
+      expect({ requests, replaced }).toEqual({ requests: [], replaced: [] })
+    })
+  }
 })

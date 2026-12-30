@@ -119,11 +119,22 @@ function focused(): string {
 }
 
 describe("TryScreen", () => {
+  it("describes the start button with daily deletion and public demo visibility", async () => {
+    await mount(<TryScreen state={{ kind: "notice" }} onStart={() => {}} />)
+    const button = find("button")
+    expect(button.textContent).toBe("Try it now")
+    const notice = document.getElementById(button.getAttribute("aria-describedby")!)
+    expect(notice?.textContent).toContain("We delete all demo data every day.")
+    expect(notice?.textContent).toContain(
+      "other visitors can see your email address and IP address until the next wipe.",
+    )
+  })
+
   it("gives the server's wait when one network made too many guests, with sign-up as the way on", async () => {
     await mount(
       <TryScreen
         state={{ kind: "rate-limited", message: "Try again in 12 minutes." }}
-        onRetry={() => {}}
+        onStart={() => {}}
       />,
     )
     expect(find("[data-e2e=try-rate-limited]").textContent).toContain("Try again in 12 minutes.")
@@ -132,7 +143,7 @@ describe("TryScreen", () => {
 
   it("retries a failed start from Try again", async () => {
     let retried = 0
-    await mount(<TryScreen state={{ kind: "failed" }} onRetry={() => retried++} />)
+    await mount(<TryScreen state={{ kind: "failed" }} onStart={() => retried++} />)
     await click("[data-e2e=try-again]")
     expect(retried).toBe(1)
   })

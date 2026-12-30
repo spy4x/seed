@@ -114,7 +114,8 @@ trial, replaces that sentence: `AuthScreen.price` in every file of `i18n/app/`, 
 `deno task i18n:stamp`. The link's text is a message of its own, `AuthScreen.seePricing`. The line
 never shows with billing off, in the demo, to an invited person or in the iOS and Android apps.
 
-**The try buttons.** Every "try" button of the website opens `/try`, which starts a guest account.
+**The try buttons.** Every "try" button of the website opens `/try`. The public demo asks a new
+visitor to confirm after reading the demo notice. Other sites start the guest account on arrival.
 It works while guests are on ([guests](guests.md)) and sign-up is open, or `DEMO_ORIGIN` names a
 demo on its own host
 ([demo](demo.md#a-demo-on-its-own-host)). The band that closes a page is `CtaBand`
