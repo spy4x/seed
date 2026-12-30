@@ -36,3 +36,6 @@ SPA_TURNSTILE_SITE_KEY turnstileSiteKey
 # the website id is the app's own. Either one empty: the app sends none.
 SPA_UMAMI_ORIGIN umamiOrigin
 SPA_UMAMI_WEBSITE_ID umamiWebsiteId
+# The website's page on how data is protected: compose sets it from SECURITY_PAGE, a path such as
+# `/security`, which sign-up links to. Unset or anything but such a path: no line.
+SPA_SECURITY_PAGE securityPage

@@ -2677,6 +2677,7 @@ export default {
   "AuthScreen.orCreate": "ou crie uma conta",
   "AuthScreen.price": "Você começa no plano gratuito.",
   "AuthScreen.seePricing": "Ver preços",
+  "AuthScreen.dataProtection": "Como seus dados são protegidos",
   "AuthScreen.createAccount": "Criar conta",
   "AuthScreen.connectSignIn": "Entre para continuar conectando o app.",
   "AuthScreen.connectSignUp": "Crie uma conta para continuar conectando o app.",
