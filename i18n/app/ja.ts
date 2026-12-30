@@ -1717,6 +1717,10 @@ export default {
   "ProfileSecurity.turningOn": "オンにしています…",
   "ProfileSecurity.turnOn": "オンにする",
   "ProfileSecurity.turnOffTitle": "2段階認証をオフにしますか？",
+  "ProfileSecurity.usePasskey": "直近のパスキーでのログインを使う",
+  "ProfileSecurity.turnOffWarning": "ログイン時にコードが求められなくなります。",
+  "ProfileSecurity.passkeyRetry":
+    "前回のログインに別の方法を使った場合や、ログインから5分以上経っている場合は、パスキーでログインし直してください。その後、5分以内にここに戻ってもう一度お試しください。",
   "ProfileSecurity.turnOffCode":
     "ログイン時にコードが求められなくなります。本人確認のため、認証アプリのコードを入力してください。2段階認証はいつでもオンに戻せます。",
   "ProfileSecurity.turnOffPassword":
