@@ -292,7 +292,7 @@ describe("SignUpCodeScreen", () => {
     await mount(<SignUpCodeScreen {...props([], { pending: undefined, loading: true })} />)
 
     expect(find("[data-e2e=sign-up-code]").textContent).toContain("Loading…")
-    expect(document.querySelector("[role=alert], button")).toBe(null)
+    expect(document.querySelectorAll("[role=alert], button").length).toBe(0)
   })
 
   it("says why the sign-up could not be read, and asks the app to read it again", async () => {

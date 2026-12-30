@@ -224,6 +224,6 @@ describe(`the sign-up's code page when the waiting sign-up cannot be read`, () =
 
     expect(find(`[data-e2e=sign-up-expired] a`).getAttribute(`href`))
       .toBe(withNext(`/sign-up`, NEXT))
-    expect(root.querySelector(RETRY)).toBe(null)
+    expect(root.querySelectorAll(RETRY).length).toBe(0)
   })
 })
