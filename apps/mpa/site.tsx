@@ -461,10 +461,10 @@ export function SiteFrame(
                 {spa.try
                   ? (
                     <>
-                      <span class="whitespace-nowrap sm:hidden">
+                      <span class="whitespace-nowrap sm:max-lg:hidden">
                         {t.t(`SiteFrame.tryDemoShort`)}
                       </span>
-                      <span class="max-sm:hidden">{t.t(`SiteFrame.tryDemo`)}</span>
+                      <span class="max-sm:hidden lg:hidden">{t.t(`SiteFrame.tryDemo`)}</span>
                     </>
                   )
                   : t.t(spa.signUp ? `SiteSearchCommand.signUp` : `SiteFooter.signIn`)}

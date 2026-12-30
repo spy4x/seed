@@ -354,6 +354,7 @@ deno task compose exec worker deno task operator:create seller@example.com
   [Seed's agent skills](products.md#seeds-agent-skills) says. Keep the other skills.
 - **Set** the product's own repository in the GitHub links of `CONTRIBUTING.md`, and create the
   `good first agent task` label there: a copy of the repository does not bring labels.
+- **Set** the product's own website address and contact in `SECURITY.md`.
 
 ## Next
 

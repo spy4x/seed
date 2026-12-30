@@ -318,6 +318,16 @@ describe("the public website", () => {
     expect(english.headers.get("location")).toBe("/")
   })
 
+  it("names the demo button in the French FAQ as the French header shows it", async () => {
+    const { html } = await page("/fr")
+
+    const button = html.match(/<a[^>]*data-e2e="site-try-demo"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? ""
+    const labels = [...button.matchAll(/<span\b[^>]*>([^<]*)<\/span>/g)].map((match) => match[1])
+    const quoted = html.match(/«\s([^»<]+?)\s» ouvre/)?.[1]
+
+    expect(labels).toEqual([quoted, quoted])
+  })
+
   it("answers the home page with its heading, the demo and GitHub links and its head tags", async () => {
     const { status, html } = await page("/")
 

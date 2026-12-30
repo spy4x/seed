@@ -241,6 +241,7 @@ AuthScreen.connectSignUp	b87c7766f7e888e5
 AuthScreen.continue	31fbef162594de01
 AuthScreen.continueWith	9fa94be7fa6aace0
 AuthScreen.createAccount	798ca2ce18bf2038
+AuthScreen.dataProtection	d0a586ca35837c43
 AuthScreen.demoDetails	541a8ff7b2d37b41
 AuthScreen.demoGuestDetails	ec453ace2a21d8ff
 AuthScreen.demoMore	6acbffbbfaa6881d

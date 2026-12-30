@@ -136,6 +136,7 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [How calls travel](how-calls-travel.md): a note write, a group call and a profile call, file by
   file, from the SPA to Postgres and back to other tabs.
 - [Contributing](../CONTRIBUTING.md)
+- [Reporting a security problem](../SECURITY.md)
 
 ## Design
 

@@ -11,6 +11,7 @@ import { HTTPException } from "hono/http-exception"
 import { createSameOriginCheck } from "@spy4x/server/http/same-origin"
 import { securityHeaderList, withSecurityHeaders } from "@spy4x/server/http/security-headers"
 import { TURNSTILE_ORIGIN } from "@spy4x/server/http/turnstile"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 
 /**
  * The header set `securityHeaders` of `@spy4x/server` sends; the helper itself is Hono middleware
@@ -287,6 +288,40 @@ export function indexNowKeyMiddleware(config: Pick<MpaConfig, "indexNowKey">) {
       return ctx.next()
     }
     return new Response(ctx.req.method === "HEAD" ? null : key, {
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    })
+  })
+}
+
+/** How long after a request the answered security.txt stays good; RFC 9116 asks for under a year. */
+const SECURITY_TXT_LIFETIME = 180 * ONE_DAY_IN_MILLISECONDS
+
+/**
+ * Answers `GET /.well-known/security.txt` (RFC 9116) with the address for reporting a security
+ * problem, and the data protection page as its policy when the site has one. Without a contact it
+ * passes every request on, so the address is a 404 like any other. `Expires` counts from the
+ * request, so the file never goes stale, and the one language is the product's main one: the
+ * website's other languages are machine translations, not languages the team reads.
+ */
+export function securityTxtMiddleware(
+  config: Pick<MpaConfig, "securityContact" | "securityPage" | "webAppOrigin">,
+  now: () => number = Date.now,
+) {
+  const { securityContact, securityPage, webAppOrigin } = config
+  return define.middleware((ctx) => {
+    if (
+      !securityContact || ctx.url.pathname !== `/.well-known/security.txt` ||
+      !["GET", "HEAD"].includes(ctx.req.method)
+    ) {
+      return ctx.next()
+    }
+    const lines = [
+      `Contact: ${securityContact}`,
+      `Expires: ${new Date(now() + SECURITY_TXT_LIFETIME).toISOString()}`,
+      `Preferred-Languages: ${DEFAULT_LANGUAGE}`,
+      ...(securityPage ? [`Policy: ${webAppOrigin}${securityPage}`] : []),
+    ]
+    return new Response(ctx.req.method === "HEAD" ? null : `${lines.join(`\n`)}\n`, {
       headers: { "content-type": "text/plain; charset=utf-8" },
     })
   })

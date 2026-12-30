@@ -190,6 +190,17 @@ Deno.test("the spa container takes its sign-up mode from the API's SIGN_UP", asy
   expect(compose.services?.spa?.environment).toContain("SPA_SIGN_UP=${SIGN_UP:-}")
 })
 
+// Without them the website publishes no security.txt and sign-up shows no data protection line,
+// though the operator set both.
+Deno.test(`the mpa and spa containers receive the security settings`, async () => {
+  const compose = parse(await Deno.readTextFile(COMPOSE)) as {
+    services?: Record<string, { environment?: string[] }>
+  }
+  expect(compose.services?.mpa?.environment).toContain(`SECURITY_CONTACT=\${SECURITY_CONTACT:-}`)
+  expect(compose.services?.mpa?.environment).toContain(`SECURITY_PAGE=\${SECURITY_PAGE:-}`)
+  expect(compose.services?.spa?.environment).toContain(`SPA_SECURITY_PAGE=\${SECURITY_PAGE:-}`)
+})
+
 // Without it `NOTES=false` in `.env` would leave the notes API on: the API never sees it.
 Deno.test("the api container receives the notes switch", async () => {
   expect(await environmentOf("api")).toContain("NOTES")
