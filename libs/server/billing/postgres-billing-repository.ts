@@ -470,7 +470,7 @@ export class PostgresBillingRepository implements BillingRepository {
 
 /**
  * Queues the owner's mails this change calls for: a payment that just failed, a cancellation just
- * made, and, for a new, moved or resumed trial, the notice {@link trialNoticeAt} before its end. Each
+ * made or revealed by payment recovery, and the notice before a new, moved or resumed trial. Each
  * job checks again when it runs that its notice still holds.
  */
 async function scheduleNotices(
@@ -480,13 +480,17 @@ async function scheduleNotices(
   before: HeldRow | undefined,
   after: SubscriptionEvent["subscription"],
 ): Promise<void> {
-  const live = after.status !== SubscriptionStatus.Canceled
-  if (
-    after.status === SubscriptionStatus.PastDue && before?.status !== SubscriptionStatus.PastDue
-  ) {
+  const pastDue = after.status === SubscriptionStatus.PastDue
+  if (pastDue && before?.status !== SubscriptionStatus.PastDue) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PaymentFailed, groupId, occurredAt)
   }
-  if (live && after.cancelAtPeriodEnd && !before?.cancelAtPeriodEnd) {
+  // Payment failure takes priority. Queue the cancellation only once it can be mailed.
+  const recovered = before?.status === SubscriptionStatus.PastDue &&
+    (after.status === SubscriptionStatus.Active || after.status === SubscriptionStatus.Trialing)
+  if (
+    after.cancelAtPeriodEnd && !pastDue && after.status !== SubscriptionStatus.Canceled &&
+    (!before?.cancelAtPeriodEnd || recovered)
+  ) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PlanEnding, groupId, occurredAt)
   }
   if (
