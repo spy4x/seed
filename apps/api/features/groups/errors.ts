@@ -68,7 +68,13 @@ const ERROR_DEFINITIONS: Record<GroupFeatureErrorCode, ErrorDefinition> = {
     status: 422,
     message: "Idempotency key was already used for a different request",
   },
+  IMPORT_BUSY: { status: 409, message: "Another import is running. Try again shortly" },
   IMPORT_REFUSED: { status: 422, message: "The file cannot be imported" },
+  IMPORT_UPLOAD_FINISHED: { status: 409, message: "This upload was already imported" },
+  IMPORT_UPLOAD_INCOMPLETE: {
+    status: 409,
+    message: "Not every part of the file has arrived. Send the missing parts",
+  },
   INTERNAL_ERROR: { status: 500, message: "Internal server error" },
   INVALID_CURSOR: { status: 400, message: "Group list cursor is invalid" },
   INVALID_REQUEST: { status: 400, message: "Request is invalid" },
@@ -94,6 +100,7 @@ const ERROR_DEFINITIONS: Record<GroupFeatureErrorCode, ErrorDefinition> = {
     status: 409,
     message: "The other group has no room for this group's tags",
   },
+  UPLOAD_NOT_FOUND: { status: 404, message: "Upload not found. Upload the file again" },
   USER_NOT_ACTIVE: { status: 401, message: "Authentication required" },
 }
 
@@ -126,6 +133,7 @@ export function groupErrorResponse(c: Context<APIContext>, error: unknown): Resp
     : error instanceof TagError && error.code === "TAG_LIMIT_REACHED"
     ? error.code
     : "INTERNAL_ERROR"
+  if (code === "IMPORT_BUSY") c.header("Retry-After", "5")
   const definition = ERROR_DEFINITIONS[code]
   return errorResponse(c, codeForStatus(definition.status), {
     message: definition.message,

@@ -150,6 +150,10 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "Das gibt es schon. Lade die Seite neu und versuche es noch einmal.",
   "Reason.IMPORT_BUSY": "Wir arbeiten noch an diesem Import. Versuche es gleich noch einmal.",
   "Reason.IMPORT_REFUSED": "Diese Datei können wir nicht importieren. Es wurde nichts geändert.",
+  "Reason.IMPORT_UPLOAD_FINISHED":
+    "Diese Datei wurde schon importiert. Du findest die Gruppe in deiner Liste.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE":
+    "Die Datei ist nicht vollständig angekommen. Wähle sie noch einmal aus.",
   "Reason.INTERNAL_ERROR": "Bei uns ist etwas schiefgelaufen. Versuche es noch einmal.",
   "Reason.INVALID_CURSOR": "Die Liste hat sich geändert. Lade die Seite neu.",
   "Reason.INVALID_REQUEST": "Hier stimmt etwas nicht. Prüfe es und versuche es noch einmal.",
