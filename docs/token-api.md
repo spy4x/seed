@@ -516,8 +516,9 @@ Past a limit the answer is `429`, in the same body as every other error:
 { "error": { "code": "rate_limited", "message": "Too many requests, please try again later.", "requestId": "..." } }
 ```
 
-Wait for the number of seconds in the `Retry-After` header, then try again. Every answer also
-carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`.
+For `rate_limited`, wait the number of seconds in `Retry-After` before trying again.
+The separate search limit returns `429` `SEARCH_RATE_LIMITED` without `Retry-After`. Wait a minute.
+Every answer also carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`.
 
 You may also have at most four large answers open at once: a page of changes, a list of notes or an
 export. Every token and browser of yours counts together, and an answer counts until you have read

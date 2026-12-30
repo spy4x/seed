@@ -28,6 +28,7 @@ Point the app's DNS at that server.
    `docker.io/`), the exact release `TAG`, your `DOMAIN` and `DEV_EMAIL`. Generate a separate
    value with `openssl rand -hex 32` for each of `DB_PASS`, `KV_PASSWORD`, `AUTH_COOKIE_SECRET`
    and `AUTH_PEPPER`. Fill in all five `SMTP_*` settings so new users receive their sign-up codes.
+   Set up [mail authentication](#mail-authentication) for the sender's domain.
 3. Optionally set `COMPOSE_PROFILES=mpa,admin` for the website and operator area, or name just
    one. Give each enabled app a separate host (`MPA_DOMAIN` or `ADMIN_DOMAIN`) and DNS record.
 4. Run `docker compose up -d`. The `migrate` service creates the Web Push keys once and applies
@@ -126,6 +127,21 @@ Create an `A` record, and an `AAAA` record for IPv6, pointing at the server for 
 
 Let's Encrypt checks each host over port 80, so the records must resolve before the first deploy.
 `dig +short app.example.com` must answer `192.0.2.10`.
+
+### Mail authentication
+
+For mail from `example.com`, use your SMTP provider's DNS values:
+
+- **SPF.** Authorize the provider in the one SPF TXT record at the envelope sender's domain
+  (Return-Path), for example `v=spf1 include:spf.example.net -all`. Keep any other senders you use.
+- **DKIM.** Enable signing and publish the provider's TXT or CNAME record at its selector,
+  for example `s1._domainkey.example.com`.
+- **DMARC.** Start with a TXT record at `_dmarc.example.com` containing
+  `v=DMARC1; p=none; rua=mailto:dmarc@example.com`. Use a mailbox you monitor. Send a test
+  message and check that SPF or DKIM passes with a domain aligned with the visible From address.
+
+If neither `example.com` nor any subdomain sends mail, publish TXT records
+`v=spf1 -all` at `example.com` and `v=DMARC1; p=reject` at `_dmarc.example.com` instead.
 
 ## The env file
 
