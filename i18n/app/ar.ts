@@ -410,6 +410,8 @@ export default {
   "GroupImport.browse": "اختيار ملف",
   "GroupImport.chooseAnother": "اختيار ملف آخر",
   "GroupImport.retry": "حاول مجددًا",
+  "GroupImport.uncertain": "تعذّر تأكيد الاستيراد. قد تكون «{name}» ضمن مجموعاتك بالفعل.",
+  "GroupImport.checkGroups": "تحقّق من المجموعات",
   "GroupImport.uncheckedHint": "تحقّق من اتصالك وحاول مجددًا. لم يُحفظ شيء.",
   "GroupImport.more": {
     "zero": "ولا شيء آخر",
