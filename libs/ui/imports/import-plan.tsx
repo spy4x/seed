@@ -89,7 +89,7 @@ export function ImportPlanSwitch(
 }
 
 /**
- * Why the plan refused the last save, over the buttons, with until when the file is kept. `null`
+ * Why the plan refused the last save and how long the file is kept, above the mapper. `null`
  * once the plan has room again; focus that was in the notice then moves to the main button.
  */
 export function ImportSaveRefusal(

@@ -181,8 +181,17 @@ const waiting = (overrides: Partial<ImportRefusal> = {}) =>
   })
 const committing = summary({ status: ImportStatus.COMMITTING })
 
+function expectRefusalBeforePreview() {
+  const form = find("import-submit")!.closest("form")!
+  const notices = form.querySelectorAll('[data-e2e="plan-refusal"]')
+  expect(notices.length).toBe(1)
+  for (const target of ["select", "tbody tr"]) {
+    expect(notices[0].compareDocumentPosition(form.querySelector(target)!) & 4).toBe(4)
+  }
+}
+
 describe("an import whose save the plan refused", () => {
-  it("says so over the buttons, with until when the file is kept, and can be saved again", async () => {
+  it("explains a reopened refusal before the mapper and preview and allows another save", async () => {
     let commits = 0
     const onCommit = () => commits++
     const mapping = { title: 0, content: 1 }
@@ -190,7 +199,7 @@ describe("an import whose save the plan refused", () => {
     expect(text("plan-refusal-kept")).toContain("30 Dec 2026, 14:05")
     expect(billing()?.getAttribute("href")).toContain(summary().groupId)
     const submit = find("import-submit")!
-    expect(find("plan-refusal")!.compareDocumentPosition(submit) & 4).toBe(4)
+    expectRefusalBeforePreview()
     const press = new window.SubmitEvent("submit", { bubbles: true, cancelable: true })
     await act(() => void submit.closest("form")!.dispatchEvent(press as unknown as Event))
     expect(commits).toBe(1)
@@ -207,6 +216,7 @@ describe("an import whose save the plan refused", () => {
   it("is heard once: the notice takes focus, not the heading, and the status stays silent", async () => {
     await draw(screen({ summary: committing }))
     await draw(screen({ summary: waiting() }))
+    expectRefusalBeforePreview()
     expect(focused()).toBe("plan-refusal")
     expect(text("import-status")).toBe("")
   })
