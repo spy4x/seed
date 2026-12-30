@@ -140,11 +140,22 @@ describe("groups route changes", () => {
       },
     }
     const app = buildApp(deps)
-    for (const query of ["after=1&window=7", "after=1"]) {
+    for (const query of ["after=1&window=7&fullReadSince=0", "after=1"]) {
       expect((await app.request(`http://local/groups/${id}/changes?${query}`)).status).toBe(200)
     }
 
     expect(queries.map((query) => query.data.window)).toEqual([7, undefined])
+    expect(queries.map((query) => query.data.fullReadSince)).toEqual([0, undefined])
+  })
+
+  it("refuses an invalid fullReadSince sequence", async () => {
+    const app = buildApp(dependencies())
+    for (const value of ["", "-1", "1.5", "01", "9007199254740992"]) {
+      const response = await app.request(
+        `http://local/groups/${id}/changes?after=1&fullReadSince=${value}`,
+      )
+      expect(response.status).toBe(400)
+    }
   })
 
   it("refuses a window that is not digits in range with 400", async () => {

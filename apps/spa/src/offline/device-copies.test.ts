@@ -68,7 +68,7 @@ function changes(
   through: number,
   rows: { notes?: NoteItem[]; tags?: TagItem[]; gone?: { kind: "notes" | "tags"; id: string }[] } =
     {},
-): unknown {
+) {
   return {
     status: "changes",
     after,
@@ -728,6 +728,32 @@ describe("the window of notes a device keeps", () => {
     )
     return { layer, payloads }
   }
+
+  it("keeps page one's current until a full read restarts, with or without a window", async () => {
+    for (const window of [undefined, 500]) {
+      const { layer, payloads } = windowed(window, [
+        { ...changes(0, 1), current: 4, more: true },
+        { ...changes(1, 2), current: 5, more: true },
+        { status: "too-old", current: 6 },
+        { ...changes(0, 3), current: 6, more: true },
+        changes(3, 6),
+        changes(6, 7),
+      ])
+      await layer.copy.pull(groupId)
+      await layer.copy.pull(groupId)
+
+      const full = window ? { groupId, window } : { groupId }
+      expect(payloads).toStrictEqual([
+        { ...full, after: 0 },
+        { ...full, after: 1, fullReadSince: 4 },
+        { ...full, after: 2, fullReadSince: 4 },
+        { ...full, after: 0 },
+        { ...full, after: 3, fullReadSince: 6 },
+        { groupId, after: 6 },
+      ])
+      await stopOffline()
+    }
+  })
 
   it("sends the window on a full read only, and the plain request on a later pull", async () => {
     const { layer, payloads } = windowed(500, [changes(0, 3), changes(3, 4)])

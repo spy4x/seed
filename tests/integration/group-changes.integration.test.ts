@@ -56,9 +56,7 @@ function changesOf(sql: postgres.Sql, groups: GroupRepository) {
   queries.use(createSessionGate([]))
   queries.register(
     GroupChangesQuery,
-    createGroupChangesHandler(groups, {
-      read: (groupId, after) => readGroupChanges(sql, CHANGES_AGGREGATES, groupId, after),
-    }),
+    createGroupChangesHandler(groups, new AppDbBase({ sql }).groupChanges),
   )
   const changes = (query: GroupChangesQuery) => queries.execute(query)
   const operations = createGroupOperations({ changes } as unknown as GroupOperationDependencies)
@@ -378,6 +376,50 @@ Deno.test("group changes against Postgres", async (t) => {
       }
       const extra = await refusal(call(owner, { groupId: other, after: 0, more: true }))
       expect((extra as GroupError).code).toBe("INVALID_REQUEST")
+    })
+  })
+})
+
+Deno.test("a full read finishes after a deletion expired before page one", async () => {
+  await withSchema(async (sql) => {
+    const { repository: groups, groupId, owner } = await team(sql)
+    const { call, rest } = changesOf(sql, groups)
+    const notes = Array.from({ length: 600 }, (_, i) => ({
+      id: uuidV7(),
+      group_id: groupId,
+      title: String(i),
+      body: "",
+      change_sequence: i + 1,
+    }))
+    await sql`INSERT INTO notes ${sql(notes)}`
+    await sql`UPDATE groups SET next_change_sequence = 701 WHERE id = ${groupId}`
+    await sql`INSERT INTO group_change_tombstones (group_id, kind, entity_id, change_sequence)
+      VALUES (${groupId}, 'notes', ${uuidV7()}, 700)`
+    expect(await purgeChangeTombstones(sql, new Date(Date.now() + 91 * 86400000))).toBe(1)
+
+    const first = page(await call(owner, { groupId, after: 0 }))
+    expect(first).toMatchObject({ through: 500, current: 700, more: true })
+    const after = first.through
+    const fullReadSince = first.current
+    expect(await call(owner, { groupId, after })).toEqual({ status: "too-old", current: 700 })
+    const response = await rest(
+      owner,
+      `/${groupId}/changes?after=${after}&fullReadSince=${fullReadSince}`,
+    )
+    const last = page(await response.json())
+    expect(last).toMatchObject({ through: 700, more: false })
+    expect([...ids(first.upserts.notes), ...ids(last.upserts.notes)].sort()).toEqual(ids(notes))
+    const socket = page(await call(owner, { groupId, after, fullReadSince }))
+    expect(ids(socket.upserts.notes)).toEqual(ids(last.upserts.notes))
+    expect(await call(owner, { groupId, after, fullReadSince: 701 })).toEqual({
+      status: "too-old",
+      current: 700,
+    })
+
+    await sql`UPDATE groups SET next_change_sequence = 702, changes_oldest_sequence = 701 WHERE id = ${groupId}`
+    expect(await call(owner, { groupId, after, fullReadSince })).toEqual({
+      status: "too-old",
+      current: 701,
     })
   })
 })

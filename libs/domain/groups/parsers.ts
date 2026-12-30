@@ -1,5 +1,6 @@
 /// <reference lib="es2022.intl" />
 import { type } from "arktype"
+import { changesAfterSchema } from "@spy4x/realtime/changes"
 import {
   hasUnsafeTextCharacters,
   hasUnstorableTextCharacters,
@@ -282,6 +283,7 @@ const GROUP_CHANGES_KEYS = type({
   after: "unknown",
   groupId: "unknown",
   "window?": "unknown",
+  "fullReadSince?": "unknown",
   "+": "reject",
 })
 
@@ -309,20 +311,39 @@ export function parseChangesWindowParam(value: string | undefined): number | und
     : parseChangesWindow(/^[1-9]\d{0,5}$/.test(value) ? Number(value) : value)
 }
 
-/**
- * The payload of `group.changes`: `{ groupId, after }` and an optional `window`, where `after` is
- * a non-negative safe integer and `window` an integer from 1 to {@link CHANGES_WINDOW_MAX}.
- */
+/** Both REST routes use the same decimal sequence format for a cursor and a full read. */
+export function parseChangesParams(query: Record<string, string>) {
+  const after = changesAfterSchema(query.after ?? "")
+  if (after instanceof type.errors) {
+    throw new GroupError("INVALID_REQUEST", "after must be a non-negative integer")
+  }
+  const fullReadSince = query.fullReadSince === undefined
+    ? undefined
+    : changesAfterSchema(query.fullReadSince)
+  if (fullReadSince instanceof type.errors) {
+    throw new GroupError("INVALID_REQUEST", "fullReadSince must be a non-negative integer")
+  }
+  return { after, fullReadSince, window: parseChangesWindowParam(query.window) }
+}
+
+/** The socket payload of `group.changes`, with optional full-read and window parameters. */
 export function parseGroupChangesRequest(
   value: unknown,
-): { groupId: string; after: number; window?: number } {
+): { groupId: string; after: number; window?: number; fullReadSince?: number } {
   if (!hasExactKeys(GROUP_CHANGES_KEYS, value)) {
-    throw new GroupError("INVALID_REQUEST", "Expected groupId, after and an optional window")
+    throw new GroupError(
+      "INVALID_REQUEST",
+      "Expected groupId, after and optional window and fullReadSince",
+    )
   }
   if (!SAFE_INDEX.allows(value.after)) {
     throw new GroupError("INVALID_REQUEST", "after must be a non-negative integer")
   }
-  const request = { groupId: parseGroupId(value.groupId), after: value.after }
+  const { fullReadSince } = value
+  if (fullReadSince !== undefined && !SAFE_INDEX.allows(fullReadSince)) {
+    throw new GroupError("INVALID_REQUEST", "fullReadSince must be a non-negative integer")
+  }
+  const request = { groupId: parseGroupId(value.groupId), after: value.after, fullReadSince }
   return value.window === undefined
     ? request
     : { ...request, window: parseChangesWindow(value.window) }

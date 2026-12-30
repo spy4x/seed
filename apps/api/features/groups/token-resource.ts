@@ -20,16 +20,13 @@
 
 import { Hono } from "hono"
 import type { Context, MiddlewareHandler } from "hono"
-import { type } from "arktype"
-import { changesAfterSchema } from "@spy4x/realtime/changes"
 import {
   GroupActivityQuery,
   GroupChangesQuery,
-  GroupError,
   GroupExportCommand,
   GroupGetQuery,
   GroupMembersQuery,
-  parseChangesWindowParam,
+  parseChangesParams,
   parseGroupExportQuery,
   parseGroupId,
 } from "@domain/groups"
@@ -92,14 +89,10 @@ export function createGroupsTokenResource(
           ))
         .get(`/groups/:groupId/changes`, async (c) => {
           const groupId = groupIdOf(c)
-          const after = changesAfterSchema(c.req.query(`after`) ?? ``)
-          if (after instanceof type.errors) {
-            throw new GroupError(`INVALID_REQUEST`, `after must be a non-negative integer`)
-          }
-          const window = parseChangesWindowParam(c.req.query(`window`))
+          const params = parseChangesParams(c.req.query())
           return c.json(
             await queryBus.execute(
-              new GroupChangesQuery({ actor: tokenActorOf(c), groupId, after, window }),
+              new GroupChangesQuery({ actor: tokenActorOf(c), groupId, ...params }),
             ),
           )
         })

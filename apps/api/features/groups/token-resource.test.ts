@@ -52,6 +52,18 @@ describe(`token API: group reads`, () => {
     expect(await response.json()).toMatchObject({ status: `changes`, after: 42 })
   })
 
+  it(`passes fullReadSince on and refuses invalid sequences`, async () => {
+    const { app } = buildApp()
+    const path = `${groupId}/changes?after=1&fullReadSince=`
+    const response = await get(app, READER, path + Number.MAX_SAFE_INTEGER)
+    expect(await response.json()).toMatchObject({ current: Number.MAX_SAFE_INTEGER })
+    for (const value of [``, `-1`, `1.5`, `01`, `9007199254740992`]) {
+      const invalid = await get(app, READER, path + value)
+      expect(invalid.status).toBe(400)
+      expect(await errorCode(invalid)).toBe(`INVALID_REQUEST`)
+    }
+  })
+
   it(`passes a window on, and refuses one that is not digits in range`, async () => {
     const { app } = buildApp()
     const windowed = await get(app, READER, `${groupId}/changes?after=0&window=7`)
