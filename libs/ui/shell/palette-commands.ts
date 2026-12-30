@@ -144,7 +144,6 @@ export interface PaletteContext {
   billingGroupId?: string | null
   /** The open page's own commands. */
   pageCommands: readonly PageCommand[]
-  /** Only guests outside the demo can keep their account. */
   guest: boolean
   demo?: boolean
   /** Whether "Open benchmark" is listed: development builds and the public demo only. */
