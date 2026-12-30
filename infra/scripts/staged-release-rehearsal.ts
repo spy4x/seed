@@ -183,6 +183,7 @@ const run = (container: string, script: string, args: string[] = []) =>
 interface Answer {
   status: number
   body: string
+  switched?: boolean
 }
 
 const FETCH = `const out = []
@@ -190,7 +191,7 @@ for (const arg of Deno.args) {
   const [method, url] = arg.split(" ")
   try {
     const r = await fetch(url, { method, redirect: "manual", signal: AbortSignal.timeout(20000) })
-    out.push({ status: r.status, body: await r.text() })
+    out.push({ status: r.status, body: await r.text(), switched: r.headers.has("x-release-switch") })
   } catch (error) {
     out.push({ status: 0, body: String(error) })
   }
@@ -357,13 +358,19 @@ async function noFailures(after: string): Promise<Loaded> {
 
 const imageId = (image: string) => docker([`image`, `inspect`, `--format`, `{{.Id}}`, image])
 const liveImage = (service: string) => `${PROJECT}-${service}:latest`
-/** Images a later build takes the tag from, removed at the end. */
 const replaced: string[] = []
+
+/** Keep a project tag for cleanup. Removing by ID could delete unrelated tags. */
+async function keepImage(image: string) {
+  const tag = `${PROJECT}:replaced-${replaced.length}`
+  await docker([`tag`, image, tag])
+  replaced.push(tag)
+}
 
 /** Builds `dockerfile` over a service's image and gives the result its tag. */
 async function derive(service: string, dockerfile: string): Promise<void> {
   const image = liveImage(service)
-  replaced.push(await imageId(image))
+  await keepImage(image)
   await docker([`build`, `-q`, `-t`, image, `-`], 10 * MINUTE, `FROM ${image}\n${dockerfile}\n`)
 }
 
@@ -436,13 +443,8 @@ async function switchPhase(): Promise<void> {
     `and recreates nothing`,
   )
   const [post] = await request(LOADER, `POST https://${SITE}/subscribe`)
-  check(post.status > 0, `a POST is answered (${post.status})`)
-  const marker = await run(
-    LOADER,
-    `const r = await fetch("https://${SITE}/subscribe", { method: "POST", redirect: "manual" })
-console.log(r.headers.get("x-release-switch") ?? "live")`,
-  )
-  check(marker === `live`, `a POST goes to the live release`)
+  check(post.status === 403, `the live site refuses the POST with 403 (got ${post.status})`)
+  check(!post.switched, `the POST has no switch marker`)
 
   const ids = () => Promise.all(LIVE_APPS.map((service) => inspectLive(`{{.Id}}`, service)))
   const before = await ids()
@@ -497,7 +499,7 @@ console.log(r.headers.get("x-release-switch") ?? "live")`,
   await noFailures(`with the live API down`)
   check(!(await finished()).success, `finish refuses`)
   check((await noFailures(`after the refusal`)).answered.at(-1) === `candidate`, `still switched`)
-  replaced.push(await imageId(liveImage(`api`)))
+  await keepImage(liveImage(`api`))
   await docker([`tag`, good, liveImage(`api`)])
   await upLive()
   check((await finished()).success, `with the good image, up and finish succeed`)
@@ -543,10 +545,10 @@ function cleanup(): Promise<void> {
     await attempt(`proxy network`, () => docker([`network`, `rm`, PROXY]))
     const images = [
       `${PROJECT}/deno-base:${env.DENO_VERSION}`,
-      ...BUILT.map((service) => `${PROJECT}-${service}:latest`),
+      ...BUILT.map(liveImage),
+      ...replaced,
     ]
-    for (const image of [...images, ...new Set(replaced)]) {
-      // `-f`: a replaced image that nothing keeps is already gone.
+    for (const image of images) {
       await attempt(image, () => docker([`image`, `rm`, `-f`, image]))
     }
     await attempt(`temp folder`, () => Deno.remove(folder, { recursive: true }))
