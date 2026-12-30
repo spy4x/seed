@@ -1,6 +1,5 @@
 /// <reference lib="es2022.intl" />
 import { type } from "arktype"
-import { changesAfterSchema } from "@spy4x/realtime/changes"
 import {
   hasUnsafeTextCharacters,
   hasUnstorableTextCharacters,
@@ -309,21 +308,6 @@ export function parseChangesWindowParam(value: string | undefined): number | und
   return value === undefined
     ? undefined
     : parseChangesWindow(/^[1-9]\d{0,5}$/.test(value) ? Number(value) : value)
-}
-
-/** Both REST routes use the same decimal sequence format for a cursor and a full read. */
-export function parseChangesParams(query: Record<string, string>) {
-  const after = changesAfterSchema(query.after ?? "")
-  if (after instanceof type.errors) {
-    throw new GroupError("INVALID_REQUEST", "after must be a non-negative integer")
-  }
-  const fullReadSince = query.fullReadSince === undefined
-    ? undefined
-    : changesAfterSchema(query.fullReadSince)
-  if (fullReadSince instanceof type.errors) {
-    throw new GroupError("INVALID_REQUEST", "fullReadSince must be a non-negative integer")
-  }
-  return { after, fullReadSince, window: parseChangesWindowParam(query.window) }
 }
 
 /** The socket payload of `group.changes`, with optional full-read and window parameters. */

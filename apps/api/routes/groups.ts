@@ -27,7 +27,6 @@ import {
   type GroupSummary,
   GroupTransferCommand,
   GroupUpdateDetailsCommand,
-  parseChangesParams,
   parseCreateGroupRequest,
   parseGroupDetailsBody,
   parseGroupId,
@@ -44,6 +43,7 @@ import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
 import { actorFromAuth } from "../cqrs/actor.ts"
 import { APIContext } from "../_types.ts"
 import type { AppAuthState } from "../services/sign-in.ts"
+import { parseChangesParams } from "../features/groups/changes-params.ts"
 import { groupErrorResponse, GroupFeatureError } from "../features/groups/errors.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 import { parseListLimit } from "@api/services/list-limit.ts"

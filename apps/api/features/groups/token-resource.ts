@@ -26,7 +26,6 @@ import {
   GroupExportCommand,
   GroupGetQuery,
   GroupMembersQuery,
-  parseChangesParams,
   parseGroupExportQuery,
   parseGroupId,
 } from "@domain/groups"
@@ -42,6 +41,7 @@ import {
   listActivityPage,
   parseActivityLimitParam,
 } from "./activity.ts"
+import { parseChangesParams } from "./changes-params.ts"
 import { groupErrorResponse } from "./errors.ts"
 import { exportFileResponse } from "./export-response.ts"
 
