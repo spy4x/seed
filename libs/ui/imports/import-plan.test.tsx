@@ -97,7 +97,9 @@ describe("the picker of a group whose plan has no room", () => {
     await draw(picker({ recent: [refused, summary({ kind: `bank` })] }))
     expect(has("import-options")).toBe(false)
     expect(document.querySelector("#import-file") === null).toBe(true)
-    expect(billing()?.getAttribute("href")).toContain("/billing")
+    expect(billing()?.getAttribute("href")).toBe(
+      "/groups/g1/billing?picker=accountId%3D%26kind%3Dbank",
+    )
     const words = [...document.querySelectorAll(`[data-e2e="import-recent-item"]`)]
       .map((item) => item.textContent)
     expect(words[0]).toContain("Not imported yet")
@@ -197,7 +199,7 @@ describe("an import whose save the plan refused", () => {
     const mapping = { title: 0, content: 1 }
     await draw(screen({ summary: waiting(), mapping, mayUpgrade: true, onCommit }))
     expect(text("plan-refusal-kept")).toContain("30 Dec 2026, 14:05")
-    expect(billing()?.getAttribute("href")).toContain(summary().groupId)
+    expect(billing()?.getAttribute("href")).toBe(`/groups/${summary().groupId}/billing`)
     const submit = find("import-submit")!
     expectRefusalBeforePreview()
     const press = new window.SubmitEvent("submit", { bubbles: true, cancelable: true })

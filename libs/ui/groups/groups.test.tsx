@@ -523,7 +523,9 @@ describe("GroupEditorScreen header", () => {
       await mount(<GroupEditorScreen {...defaults} group={{ ...described, role }} dirty />)
       expect(has("[data-e2e=group-name]")).toBe(false)
       expect(has("[data-e2e=group-save]")).toBe(false)
-      expect(find("[data-e2e=group-general-description]").textContent).toBe("Our flat")
+      const description = find("[data-e2e=group-general-description]")
+      expect(description.textContent).toBe("Our flat")
+      expect(description.getAttribute(`dir`)).toBe(`auto`)
       expect(find("[data-e2e=group-read-only]").textContent).toBe(
         "Only admins and the owner can change this group's details.",
       )
@@ -2222,7 +2224,9 @@ describe("GroupEditorScreen form", () => {
     const changes = spy<[GroupDraft]>()
     await mount(<GroupEditorScreen {...settings} onChange={changes.fn} />)
     expect(find<HTMLInputElement>("[data-e2e=group-name]").value).toBe("Team")
-    expect(find<HTMLTextAreaElement>("[data-e2e=group-description]").value).toBe("Our flat")
+    const description = find<HTMLTextAreaElement>("[data-e2e=group-description]")
+    expect(description.value).toBe("Our flat")
+    expect(description.getAttribute(`dir`)).toBe(`auto`)
     expect(find<HTMLInputElement>("input[type=radio][value='#15803d']").checked).toBe(true)
     expect(find<HTMLInputElement>("[data-e2e=group-emoji]").value).toBe("🏠")
 

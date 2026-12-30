@@ -2373,6 +2373,8 @@ export default {
   "AdminImports.ready": "Bereit",
   "AdminImports.refused": "Noch nicht importiert",
   "AdminImports.refusedLimit": "Tariflimit: <reason>{reason}</reason>",
+  "AdminImports.attachments": "Anhänge",
+  "AdminImports.storage": "Speicherplatz",
   "AdminImports.failed": "Fehlgeschlagen",
   "AdminImports.needsInput": "Wartet auf Eingabe",
   "AdminImports.inputReason": "Wartet auf: <reason>{reason}</reason>",

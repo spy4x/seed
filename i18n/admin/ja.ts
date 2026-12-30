@@ -2227,6 +2227,8 @@ export default {
   "AdminImports.ready": "保存待ち",
   "AdminImports.refused": "未インポート",
   "AdminImports.refusedLimit": "プランの上限: <reason>{reason}</reason>",
+  "AdminImports.attachments": "添付ファイル",
+  "AdminImports.storage": "ストレージ",
   "AdminImports.failed": "失敗",
   "AdminImports.needsInput": "入力待ち",
   "AdminImports.inputReason": "待機中: <reason>{reason}</reason>",
