@@ -20,7 +20,7 @@ import { OnThisPage, type OnThisPageLink } from "@spy4x/preact-ui/on-this-page"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { breadcrumbListJsonLd } from "@spy4x/platform/universal/seo"
 import { createFormatters, type Formatters } from "@spy4x/time/format"
-import { FORM_ACTIONS, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { FORM_ACTIONS, LANGUAGE_PARAM, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
 import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { BLOG_PATH, RSS_PATH } from "./blog.ts"
 import { AUTHOR_URL, REPOSITORY_URL, SITE_ICON, SITE_NAME, TRY_ENTRY } from "./brand.ts"
@@ -97,25 +97,27 @@ export function ogImageAlt(key: OgImageKey): string {
 /** The size of every Open Graph image, in pixels. */
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const
 
+type SpaKey = "spaOrigin" | "demoOrigin" | "canTry" | "inviteOnly" | "language"
+
 /**
  * The SPA's sign-in and sign-up pages (no sign-up while `inviteOnly`), and `/try`, which starts a
  * guest account: the website has no session, the product signs people in. `/try` is the demo's when
  * `DEMO_ORIGIN` puts the demo on a host of its own. A link to `try` carries `rel="nofollow"`
- * ({@link TRY_REL}), and the app's `robots.txt` keeps crawlers off it.
+ * ({@link TRY_REL}), and the app's `robots.txt` keeps crawlers off it. On a translated page `signUp`
+ * and `try` carry its language; `signIn` never does, since the account keeps its own.
  */
 export function spaLinks(
-  { spaOrigin, demoOrigin, canTry, inviteOnly }: Pick<
-    State,
-    "spaOrigin" | "demoOrigin" | "canTry" | "inviteOnly"
-  >,
+  { spaOrigin, demoOrigin, canTry, inviteOnly, language }: Pick<State, SpaKey>,
   next?: string,
 ) {
-  const origin = demoOrigin ?? spaOrigin
-  const demo = canTry
-    ? `${origin}/try${next ? `?${new URLSearchParams({ next })}` : ""}`
-    : undefined
+  const address = (url: string, next?: string) => {
+    const query = new URLSearchParams(next ? { next } : {})
+    if (language !== DEFAULT_LANGUAGE) query.set(LANGUAGE_PARAM, language)
+    return query.size > 0 ? `${url}?${query}` : url
+  }
+  const demo = canTry ? address(`${demoOrigin ?? spaOrigin}/try`, next) : undefined
   const signIn = `${spaOrigin}${SCREEN_PATHS.signIn}`
-  const signUp = inviteOnly ? undefined : `${spaOrigin}${SCREEN_PATHS.signUp}`
+  const signUp = inviteOnly ? undefined : address(`${spaOrigin}${SCREEN_PATHS.signUp}`)
   return {
     signIn,
     signUp,
@@ -299,10 +301,7 @@ export interface SiteFrameProps {
   state: Pick<
     State,
     | "webAppOrigin"
-    | "spaOrigin"
-    | "demoOrigin"
-    | "canTry"
-    | "inviteOnly"
+    | SpaKey
     | "newsletter"
     | "formTicket"
     | "blog"
