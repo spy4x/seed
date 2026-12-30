@@ -1,3 +1,4 @@
+import { seedGroup } from "./commands.ts"
 import type { APIRequestContext, APIResponse, Browser } from "@playwright/test"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 
@@ -338,10 +339,7 @@ async function newGroup(
 ) {
   const id = uuidV7()
   const data = { id, name, ...look }
-  await ok(
-    request.post(`${appBase}/api/groups`, { headers: sameOrigin(appBase), data }),
-    `create group ${name}`,
-  )
+  await seedGroup(request, sameOrigin(appBase), data)
   return id
 }
 

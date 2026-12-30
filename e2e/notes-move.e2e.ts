@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
@@ -66,11 +67,7 @@ test.describe("moving notes to another group", () => {
 
       const groups = { Source: uuidV7(), Target: uuidV7() }
       for (const [name, id] of Object.entries(groups)) {
-        const created = await ownerPage.request.post(`${apiBase}/api/groups`, {
-          headers,
-          data: { id, name },
-        })
-        expect(created.status(), await created.text()).toBe(201)
+        await seedGroup(ownerPage.request, headers, { id, name })
         await payForGroup(ownerPage.request, apiBase, id)
       }
       for (const [member, groupId] of [[inSource, groups.Source], [inTarget, groups.Target]]) {
