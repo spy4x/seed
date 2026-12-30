@@ -170,6 +170,10 @@ The webhook queues each mail in the outbox, in the transaction that stores the e
 reordered event queues nothing twice. When a mail's job runs, the worker sends it only if it still
 holds: a payment that went through, an undone cancellation or a converted trial sends nothing.
 
+If the owner cancels a trial, the plan-ending mail replaces the charge warning. Undoing the
+cancellation restores the warning on its original date, or on the next worker run if it is already
+due. An owner who already got the warning for that trial end gets no second copy.
+
 The mail goes to the owner's first proven address. An owner with none gets no mail. With mail off,
 nothing is sent.
 

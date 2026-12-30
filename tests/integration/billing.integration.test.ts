@@ -1740,6 +1740,73 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
       },
     )
 
+    // #3599: the plan-ending mail replaces the trial warning until the owner resumes.
+    const sender = recordingSender()
+    const worker = () =>
+      createOutboxProcessor({
+        sql,
+        mail: {
+          store: createPostgresAuthStore(sql),
+          sender,
+          brand: { webAppUrl: "http://app.localhost" },
+          log: () => {},
+        },
+      })
+    const trialEnd = new Date(start.getTime() + 2 * DAY)
+    const trial = { status: SubscriptionStatus.Trialing, trialEnd }
+    const cancelled = { ...trial, cancelAtPeriodEnd: true }
+    const warning = `Your ${PRO_NAME} trial ends on ${longDate(trialEnd.getTime())}`
+
+    await t.step(
+      "resuming a cancelled trial restores the skipped charge warning once",
+      async () => {
+        const { groupId } = await seedOwnerWithAddress(sql, "resume@example.com")
+        await apply(groupId, cancelled)
+        expect((await worker().drainOnce()).failed).toBe(0)
+        expect(sender.sent.map((mail) => mail.subject)).toEqual([
+          `Your ${PRO_NAME} plan ends on ${longDate(trialEnd.getTime())}`,
+        ])
+
+        await apply(groupId, trial)
+        await apply(groupId, trial)
+        const drains = await Promise.all([worker().drainOnce(), worker().drainOnce()])
+        expect(drains.map((result) => result.failed)).toEqual([0, 0])
+        const warnings = sender.sent.filter((mail) => mail.subject === warning)
+        expect(warnings.map((mail) => mail.to)).toEqual(["resume@example.com"])
+        expect(warnings[0].text).toContain("your card is charged")
+
+        await apply(groupId, cancelled)
+        await apply(groupId, trial)
+        expect((await worker().drainOnce()).failed).toBe(0)
+        expect(sender.sent.filter((mail) => mail.subject === warning)).toHaveLength(1)
+      },
+    )
+
+    await t.step("conversion before the restored warning runs suppresses it", async () => {
+      const { groupId } = await seedOwnerWithAddress(sql, "converted@example.com")
+      await apply(groupId, cancelled)
+      expect((await worker().drainOnce()).failed).toBe(0)
+      await apply(groupId, trial)
+      await apply(groupId, { status: SubscriptionStatus.Active, trialEnd })
+      expect((await worker().drainOnce()).failed).toBe(0)
+      expect(sender.sent.filter((mail) => mail.to === "converted@example.com")).toHaveLength(1)
+    })
+
+    await t.step("resuming early keeps only the original reminder date", async () => {
+      const { groupId } = await seedOwnerWithAddress(sql, "early@example.com")
+      const end = new Date(start.getTime() + 10 * DAY)
+      await apply(groupId, { ...cancelled, trialEnd: end })
+      await apply(groupId, { ...trial, trialEnd: end })
+      expect((await worker().drainOnce()).failed).toBe(0)
+      expect(sender.sent.some((mail) => mail.to === "early@example.com")).toBe(false)
+      const jobs = await sql<{ availableAt: Date }[]>`
+        SELECT available_at FROM outbox_events WHERE aggregate_id = ${groupId}
+          AND event_kind = ${BILLING_NOTICE_JOBS[BillingNoticeKind.TrialEnding]}
+          AND processed_at IS NULL
+      `
+      expect(jobs.map((job) => job.availableAt)).toEqual([new Date(start.getTime() + 7 * DAY)])
+    })
+
     await t.step(
       "with no grace days and trials without a card, the mails promise neither a grace nor a charge",
       async () => {
