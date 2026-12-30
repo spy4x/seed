@@ -13,7 +13,7 @@ import {
 } from "@server/groups/postgres-invitation-repository.ts"
 import { listGroupMembers } from "@server/groups/group-membership.ts"
 import { purgeDeadInvitations } from "@server/groups/purge-dead-invitations.ts"
-import { insertUser, team, withSchema } from "./group-team.ts"
+import { insertUser, revision, team, withSchema } from "./group-team.ts"
 
 /**
  * Group invitations against a real Postgres built from schema.sql: what a create stores, who may
@@ -125,6 +125,104 @@ Deno.test("invitations: another user accepts a link with its role, and the group
       "group.invitation_created",
       "group.invitation_accepted",
     ])
+  })
+})
+
+for (const maxUses of [1, 3]) {
+  Deno.test(`invitations: retry after a lost reply reopens the group once (limit ${maxUses})`, async () => {
+    await withSchema(async (sql) => {
+      const { repository, groupId, owner, stranger } = await team(sql)
+      const invitations = new PostgresInvitationRepository(sql)
+      const { lookup, invitation } = await invite(invitations, groupId, owner, { maxUses })
+      const home = await repository.getSelected(stranger)
+      if (!home.groupId) throw new Error("Expected a home group")
+      await invitations.accept(lookup, stranger, capped(6))
+      await repository.changeMemberRole(groupId, stranger, GroupRole.VIEWER, owner)
+      await repository.select(stranger, home.groupId)
+      const before = await revision(sql, groupId)
+
+      const otherDevice = new PostgresInvitationRepository(sql)
+      expect(await otherDevice.preview(lookup, stranger)).toMatchObject({
+        groupId,
+        forYou: true,
+        role: GroupRole.VIEWER,
+      })
+      const [first, second] = await Promise.all([
+        invitations.accept(lookup, stranger, capped(6)),
+        otherDevice.accept(lookup, stranger, capped(6)),
+      ])
+      expect(first).toMatchObject({ groupId, role: GroupRole.VIEWER, selected: { groupId } })
+      expect(second).toEqual(first)
+      expect(await repository.getSelected(stranger)).toEqual(first.selected)
+      expect(await memberRole(sql, groupId, stranger)).toBe(GroupRole.VIEWER)
+      expect(await revision(sql, groupId)).toBe(before)
+      expect(await auditKinds(sql, groupId)).toEqual([
+        "group.invitation_created",
+        "group.invitation_accepted",
+      ])
+      const [row] = await sql`SELECT uses FROM group_invitations WHERE id = ${invitation.id}`
+      expect(row.uses).toBe(1)
+    })
+  })
+}
+
+Deno.test("invitations: retry of a spent link requires its recipient and current membership", async () => {
+  await withSchema(async (sql) => {
+    const { repository, groupId, owner, editor, stranger } = await team(sql)
+    const invitations = new PostgresInvitationRepository(sql)
+    const { lookup, invitation } = await invite(invitations, groupId, owner)
+    await invitations.accept(lookup, stranger, NO_LIMITS)
+    const byId = { invitationId: invitation.id }
+    expect(await refusal(invitations.preview(byId, stranger))).toBe("INVITATION_NOT_FOUND")
+    expect(await refusal(invitations.accept(byId, stranger, NO_LIMITS))).toBe(
+      "INVITATION_NOT_FOUND",
+    )
+    await repository.removeMember(groupId, stranger, owner)
+    for (const user of [editor, stranger, await insertUser(sql)]) {
+      expect(await refusal(invitations.preview(lookup, user))).toBe("INVITATION_USED_UP")
+      expect(await refusal(invitations.accept(lookup, user, NO_LIMITS))).toBe("INVITATION_USED_UP")
+    }
+  })
+})
+
+Deno.test("invitations: retry by id requires continued ownership of the address", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, owner, stranger } = await team(sql)
+    const invitations = new PostgresInvitationRepository(sql)
+    const email = "invited@example.com"
+    await proveAddress(sql, stranger, email)
+    const { invitation, lookup } = await invite(invitations, groupId, owner, { email })
+    await invitations.accept(lookup, stranger, NO_LIMITS)
+    const ref = { invitationId: invitation.id }
+    expect(await invitations.accept(ref, stranger, NO_LIMITS)).toMatchObject({ groupId })
+    expect((await invitations.preview(ref, stranger)).forYou).toBe(true)
+    await sql`DELETE FROM auth_email_owners WHERE email = ${email}`
+    expect(await refusal(invitations.preview(ref, stranger))).toBe("INVITATION_USED_UP")
+    expect(await refusal(invitations.accept(ref, stranger, NO_LIMITS))).toBe("INVITATION_USED_UP")
+  })
+})
+
+Deno.test("invitations: retry cannot reopen a withdrawn or expired link or a deleted group", async () => {
+  await withSchema(async (sql) => {
+    const { repository, groupId, owner, stranger } = await team(sql)
+    const invitations = new PostgresInvitationRepository(sql)
+    const { invitation, lookup } = await invite(invitations, groupId, owner)
+    await invitations.accept(lookup, stranger, NO_LIMITS)
+    await sql`UPDATE group_invitations SET expires_at = now() WHERE id = ${invitation.id}`
+    expect(await refusal(invitations.preview(lookup, stranger))).toBe("INVITATION_USED_UP")
+    expect(await refusal(invitations.accept(lookup, stranger, NO_LIMITS))).toBe(
+      "INVITATION_USED_UP",
+    )
+    await sql`UPDATE group_invitations SET revoked_at = now() WHERE id = ${invitation.id}`
+    expect(await refusal(invitations.preview(lookup, stranger))).toBe("INVITATION_REVOKED")
+    expect(await refusal(invitations.accept(lookup, stranger, NO_LIMITS))).toBe(
+      "INVITATION_REVOKED",
+    )
+    await repository.softDelete(groupId, owner)
+    expect(await refusal(invitations.preview(lookup, stranger))).toBe("INVITATION_NOT_FOUND")
+    expect(await refusal(invitations.accept(lookup, stranger, NO_LIMITS))).toBe(
+      "INVITATION_NOT_FOUND",
+    )
   })
 })
 
