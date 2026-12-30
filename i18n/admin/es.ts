@@ -2034,6 +2034,8 @@ export default {
   "AdminFrame.demoCopyFailed": "No se pudo copiar",
   "AdminFrame.codeTitle": "Introduce tu código",
   "AdminFrame.codeText": "Abre tu app de autenticación e introduce los seis dígitos que muestra.",
+  "AdminFrame.recovery":
+    "¿Perdiste tu dispositivo? Puedes usar un código de recuperación para iniciar sesión en la aplicación principal. Para entrar al panel de administración necesitas un código de tu app de autenticación.",
   "AdminFrame.login": "Correo electrónico o nombre de usuario",
   "AdminFrame.continue": "Continuar",
   "AdminFrame.codeHint": "Los seis dígitos de tu app de autenticación.",

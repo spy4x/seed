@@ -1887,6 +1887,11 @@ export default {
   "ProfileSecurity.noPassword": "Ninguna. Inicias sesión con {names}.",
   "ProfileSecurity.passwordAsked": "Se te pide cuando inicias sesión en un dispositivo nuevo.",
   "ProfileSecurity.twoFactor": "Verificación en dos pasos",
+  "ProfileSecurity.saveCodes": "Guarda tus códigos de recuperación",
+  "ProfileSecurity.codesHint":
+    "Si pierdes el acceso a tu app de autenticación, usa uno de estos códigos para iniciar sesión. Cada código solo se puede usar una vez. Guárdalos en un lugar seguro. No volverás a verlos.",
+  "ProfileSecurity.downloadCodes": "Descargar códigos",
+  "ProfileSecurity.savedCodes": "Ya guardé mis códigos",
   "ProfileSecurity.twoFactorText":
     "Al iniciar sesión también se pide un código de una app de autenticación, así que una contraseña filtrada no basta.",
   "ProfileSecurity.app": "App de autenticación",
@@ -2695,7 +2700,15 @@ export default {
   "AuthScreen.signedInText": "No hay nada que hacer aquí.",
   "AuthScreen.newHere": "¿Primera vez aquí? <link>Crea una cuenta</link>",
   "AuthScreen.haveAccount": "¿Ya tienes una cuenta? <link>Inicia sesión</link>",
-  "AuthScreen.lostDevice": "¿Perdiste tu dispositivo? <link>Volver a iniciar sesión</link>",
+  "AuthScreen.lostDevice": "¿Perdiste tu dispositivo? Usa un código de recuperación",
+  "AuthScreen.recoveryTitle": "Usar un código de recuperación",
+  "AuthScreen.recoveryHint":
+    "Escribe uno de los códigos que guardaste al configurar la verificación en dos pasos. Cada código solo se puede usar una vez.",
+  "AuthScreen.recoveryCode": "Código de recuperación",
+  "AuthScreen.recoveryMissing": "Escribe un código de recuperación.",
+  "AuthScreen.recoveryRejected":
+    "Este código es incorrecto o ya se usó. Revísalo o prueba con otro código de recuperación.",
+  "AuthScreen.useAuthenticator": "Usar un código de tu app de autenticación",
   "AuthScreen.sending": "Enviando…",
   "AuthScreen.orCreate": "o crea una cuenta",
   "AuthScreen.price": "Empiezas en el plan gratuito.",

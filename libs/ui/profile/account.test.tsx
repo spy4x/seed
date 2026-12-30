@@ -1489,6 +1489,38 @@ describe("ProfileScreen", () => {
     expect(start.calls).toHaveLength(1)
   })
 
+  it(`shows recovery codes once, keeps them after download and dismisses them on acknowledgement`, async () => {
+    const codes = Array.from({ length: 10 }, (_, i) => `ABCD-EFGH-IJKL-MNO${i}`)
+    const download = spy<[string[]]>()
+    const props = {
+      ...profileDefaults,
+      onFinishTotp: () => Promise.resolve(codes),
+      onDownloadCodes: download.fn,
+    }
+    await mount(<ProfileScreen {...props} enrolment={{ qrcode: `<svg/>`, secret: `ABC` }} />)
+    await submit(`[data-e2e=totp-connect-otp]`)
+    await rerender(<ProfileScreen {...props} user={twoFactorOn} />)
+    expect(focused()).toBe(`recovery-heading`)
+    await click(`[data-e2e=download-codes]`)
+    expect(download.calls).toEqual([[codes]])
+    expect(texts(`[data-e2e=recovery-codes] code`)).toEqual(codes)
+    await click(`[data-e2e=saved-codes]`)
+    expect(texts(`[data-e2e=recovery-codes] code`)).toEqual([])
+    expect(focused()).toBe(`totp-disable`)
+  })
+
+  it(`forgets recovery codes before a browser can restore the page from history`, async () => {
+    const props = { ...profileDefaults, onFinishTotp: () => Promise.resolve([`test code`]) }
+    await mount(<ProfileScreen {...props} enrolment={{ qrcode: `<svg/>`, secret: `ABC` }} />)
+    await submit(`[data-e2e=totp-connect-otp]`)
+    await rerender(<ProfileScreen {...props} user={twoFactorOn} />)
+    expect(texts(`[data-e2e=recovery-codes] code`)).toEqual([`test code`])
+    await act(() => {
+      window.dispatchEvent(new window.Event(`pagehide`))
+    })
+    expect(texts(`[data-e2e=recovery-codes] code`)).toEqual([])
+  })
+
   it("moves focus to Turn off when two-factor comes on", async () => {
     const enrolling = { qrcode: "<svg/>", secret: "ABC" }
     await mount(<ProfileScreen {...profileDefaults} enrolment={enrolling} />)
@@ -2424,7 +2456,10 @@ describe("the profile's pending forms, focus and push devices", () => {
         {...profileDefaults}
         enrolment={enrolling}
         pending={pending}
-        onFinishTotp={finish.fn}
+        onFinishTotp={() => {
+          finish.fn()
+          return Promise.resolve(undefined)
+        }}
       />,
     )
 

@@ -1734,6 +1734,11 @@ export default {
   "ProfileSecurity.noPassword": "None. You sign in with {names}.",
   "ProfileSecurity.passwordAsked": "Asked for when you sign in on a new device.",
   "ProfileSecurity.twoFactor": "Two-factor sign-in",
+  "ProfileSecurity.saveCodes": "Save your recovery codes",
+  "ProfileSecurity.codesHint":
+    "If you lose access to your authenticator app, use one of these codes to sign in. Each code works once. Keep these codes somewhere safe. You won’t see them again.",
+  "ProfileSecurity.downloadCodes": "Download codes",
+  "ProfileSecurity.savedCodes": "I've saved my codes",
   "ProfileSecurity.twoFactorText":
     "Signing in also asks for a code from an authenticator app, so a leaked password isn't enough.",
   "ProfileSecurity.app": "Authenticator app",
@@ -2483,7 +2488,15 @@ export default {
   "AuthScreen.signedInText": "Nothing to do here.",
   "AuthScreen.newHere": "New here? <link>Create an account</link>",
   "AuthScreen.haveAccount": "Already have an account? <link>Sign in</link>",
-  "AuthScreen.lostDevice": "Lost your device? <link>Back to sign in</link>",
+  "AuthScreen.lostDevice": "Lost your device? Use a recovery code",
+  "AuthScreen.recoveryTitle": "Use a recovery code",
+  "AuthScreen.recoveryHint":
+    "Enter one of the codes you saved when you set up two-factor authentication. Each code works once.",
+  "AuthScreen.recoveryCode": "Recovery code",
+  "AuthScreen.recoveryMissing": "Enter a recovery code.",
+  "AuthScreen.recoveryRejected":
+    "This code is incorrect or has already been used. Check it or try another recovery code.",
+  "AuthScreen.useAuthenticator": "Use an authenticator code instead",
   "AuthScreen.sending": "Sending…",
   "AuthScreen.orCreate": "or create an account",
   "AuthScreen.price": "You start on the free plan.",
