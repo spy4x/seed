@@ -69,6 +69,7 @@ The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
 | Delete  | The `/features/admin` redirect, with `/admin` | `routes/features/admin.ts`                        |
 | Replace | The blog's name and its one line       | `BLOG_NAME`, `BLOG_INTRO` in `blog.ts`: `Blog.name`, `Blog.intro` in `i18n/site/` |
 | Replace | The `llms.txt` summary                 | `HOME_HEAD` in `routes/index.tsx`                        |
+| Replace | The testimonials' heading and lead, which name Seed | `Testimonials.title`, `Testimonials.lead` in `i18n/site/` |
 | Set     | The licence line of `llms.txt`         | "Source code" in `routes/llms.txt.ts`                    |
 | Replace | The privacy policy and terms           | `[[lang]]/privacy.tsx`, `[[lang]]/terms.tsx`             |
 | Set     | Icon and repository (the name is `PRODUCT_NAME` in `libs/domain/brand.ts`) | `SITE_ICON`, `REPOSITORY_URL` in `brand.ts` |

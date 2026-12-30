@@ -21,7 +21,7 @@ export const PRIVACY_HEAD = {
   title: `Privacy: what Seed's demo and site keep`,
   description: `What seedsaas.com and the Seed demo store about you, why, for how long, and ` +
     `how to delete it. No ads, no tracking cookies, no data sold.`,
-  updated: `2026-12-29`,
+  updated: `2026-12-30`,
 } as const
 
 /**
@@ -169,8 +169,13 @@ export default define.page(function Privacy({ state }) {
           Feedback you send from the app: the message, the rating if you give one, and the page you
           sent it from, stored with your account. Ticking "You may quote me on the website" is
           optional. If you do, we also store the name you want shown, if any, and whether your
-          profile picture may appear. Even then, nothing you send is shown publicly unless the
-          demo's operator approves it first.
+          profile picture may appear. Nothing you send is shown publicly unless the demo's operator
+          approves it. An approved quote can appear on this website's home page with your message,
+          the name you chose (if any) and your profile picture, if you allowed it and it is still
+          the same picture. Your e-mail address, rating and page are never shown. To have a quote
+          withdrawn, ask through the contact in{" "}
+          <a href="#questions">Questions</a>. Changing or removing your profile picture removes it
+          from the quote.
         </li>
         <li>
           If billing is on and you choose a paid plan, Stripe takes the payment. The demo keeps only
@@ -250,7 +255,9 @@ export default define.page(function Privacy({ state }) {
         Deleting your account removes the other groups you own with their notes and attached files,
         your sessions, your profile and settings, your feedback with its replies, and your push
         addresses. What you wrote in a group someone else owns stays there, shown as written by
-        "Deleted user". To leave the newsletter, use the unsubscribe link in any of its mails.
+        "Deleted user". It also removes your quote from the home page at once. Restoring the account
+        within the 7 days brings the quote back. To leave the newsletter, use the unsubscribe link
+        in any of its mails.
       </p>
       <h2 id="questions">Questions</h2>
       <p>

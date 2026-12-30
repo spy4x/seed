@@ -177,6 +177,11 @@ export default {
     "La app, el panel de administración y este sitio web en nueve idiomas: {languages}",
   "HomeStatus.notBuiltAndroid": "Una app de Android en Play Store",
   "HomeStatus.notBuiltDesktop": "Una app de escritorio para Windows, macOS y Linux",
+  "Testimonials.eyebrow": "Con sus propias palabras",
+  "Testimonials.title": "Opiniones de quienes han probado Seed",
+  "Testimonials.lead":
+    "Una selección de los comentarios enviados desde la aplicación de Seed, publicados íntegros con permiso de sus autores.",
+  "Testimonials.pictureAlt": "Foto de perfil de la persona citada",
   "HomeFaq.tryQuestion": "¿Puedo probarlo sin una cuenta?",
   "HomeFaq.tryAnswer":
     "Sí. «Prueba la demo en vivo» abre la aplicación con una cuenta de invitado y datos de ejemplo, sin correo ni contraseña. Puedes añadir un método de inicio de sesión, pero la demo se borra igualmente cada día. Seed en sí no necesita ninguna cuenta: clónalo desde GitHub.",

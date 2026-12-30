@@ -7,13 +7,16 @@ import { seedNote } from "./fixtures/notes.ts"
 import { payForGroup, signUpWithCode } from "./fixtures/sign-up.ts"
 
 /**
- * The support view: an administrator opens a read-only view of a person from the admin host, the
- * app names both in a banner on every screen, refuses writes, and Leave ends the view.
+ * The support view: an administrator opens a read-only view of a person from their page in the
+ * admin app, the app names both in a banner on every screen of a new tab, refuses writes, and
+ * Leave ends the view. A view that cannot open says why and can be tried again.
  */
 
 const appBase = "http://app.localhost"
 const adminBase = "http://admin.localhost"
 const password = "Passw0rd!"
+const VIEWER = 1
+const OPERATOR = 2
 const ADMINISTRATOR = 4
 const READ_ONLY = "You are viewing this account as its owner, so you cannot change it."
 
@@ -61,23 +64,55 @@ async function note(as: Person, groupId: string, title: string): Promise<void> {
   await seedNote(as.api, as.headers, { groupId, id: uuidV7(), title, body: "" })
 }
 
-/** Asks for a view of `id` on the admin page and follows the link, as an operator would. */
-async function openView(ops: Page, id: number): Promise<void> {
-  await ops.goto(`${adminBase}/users`)
-  await expect(ops.locator("[data-e2e=admin-users-title]")).toBeVisible()
-  const url = await ops.evaluate(async (id) => {
-    const response = await fetch(`/api/admin/users/${id}/view-as`, { method: "POST" })
-    if (!response.ok) throw new Error(`view-as: ${response.status} ${await response.text()}`)
-    return (await response.json() as { url: string }).url
-  }, id)
-  await ops.evaluate((url) => {
-    const link = document.createElement("a")
-    Object.assign(link, { href: url, referrerPolicy: "origin", textContent: "open", id: "view" })
-    link.style.cssText = "position:fixed;top:0;left:0;z-index:2147483647;padding:8px"
-    document.body.append(link)
-  }, url)
-  await ops.locator("#view").click()
-  await expect(ops.locator("[data-e2e=support-view-banner]")).toBeVisible()
+/** Opens the "View as this person" dialog on the admin page of `id`. */
+async function askForView(desk: Page, id: number): Promise<void> {
+  await desk.goto(`${adminBase}/users/${id}`)
+  await desk.locator("[data-e2e=admin-user-menu]").click()
+  await desk.locator("[data-e2e=admin-view-as-open]").click()
+  await expect(desk.locator("[data-e2e=admin-action-dialog]")).toBeVisible()
+}
+
+/** Confirms the open dialog and returns the new tab. The admin page keeps no trace of the link. */
+async function openView(desk: Page): Promise<Page> {
+  const opened = desk.context().waitForEvent("page")
+  const answered = desk.waitForResponse((response) => response.url().endsWith("/view-as"))
+  await desk.locator("[data-e2e=admin-action-submit]").click()
+  const { url } = await (await answered).json() as { url: string }
+  const code = new URL(url).searchParams.get("code")!
+  const view = await opened
+  await expect(view.locator("[data-e2e=support-view-banner]")).toBeVisible()
+  expect(await view.evaluate(() => opener)).toBeNull()
+  await expect(desk.locator("[data-e2e=admin-action-dialog]")).toHaveCount(0)
+  await expect(desk.getByText("opened in a new tab")).toBeVisible()
+  expect(await desk.content()).not.toContain(code)
+  expect(desk.url()).not.toContain(code)
+  return view
+}
+
+/** The dialog says `message` and can be confirmed again, and no new tab stays open. */
+async function expectFailure(desk: Page, message: string): Promise<void> {
+  await expect(desk.locator("[data-e2e=admin-action-dialog]")).toContainText(message)
+  await expect(desk.locator("[data-e2e=admin-action-submit]")).toBeEnabled()
+  await expect.poll(() => desk.context().pages().length).toBe(1)
+}
+
+/** The menu of the admin page on screen shows the entry disabled, with `reason` under it. */
+async function expectDisabled(desk: Page, reason: string): Promise<void> {
+  await desk.locator("[data-e2e=admin-user-menu]").click()
+  const entry = desk.locator("[data-e2e=admin-view-as-open]")
+  await expect(entry).toBeDisabled()
+  await expect(entry).toContainText(reason)
+}
+
+/** Makes the page's next `window.open` answer `null`, as a pop-up blocker does. */
+async function blockNextTab(desk: Page): Promise<void> {
+  await desk.evaluate(() => {
+    const open = globalThis.open
+    globalThis.open = () => {
+      globalThis.open = open
+      return null
+    }
+  })
 }
 
 test("a support view is named, read-only and can be left", async ({ browser, playwright, request }) => {
@@ -97,19 +132,40 @@ test("a support view is named, read-only and can be left", async ({ browser, pla
     await payForGroup(ada.api, appBase, team)
     await note(ada, ada.groupId, "Ada private plan")
     await note(ada, team, "Ada team minutes")
-    const promoted = await request.post(`${appBase}/api/test/set-role`, {
-      data: { login: operator.email, role: ADMINISTRATOR },
+    const setRole = async (login: string, role: number) => {
+      const changed = await request.post(`${appBase}/api/test/set-role`, { data: { login, role } })
+      expect(changed.ok(), await changed.text()).toBe(true)
+    }
+    await setRole(operator.email, ADMINISTRATOR)
+
+    const desk = await admin.newPage()
+    await desk.goto(`${adminBase}/sign-in`)
+    await desk.locator("[data-e2e=auth-form-login]").fill(operator.email)
+    await desk.locator("[data-e2e=auth-form-password]").fill(password)
+    await desk.locator("[data-e2e=auth-form-submit]").click()
+    await expect(desk).toHaveURL(`${adminBase}/`)
+
+    await askForView(desk, ada.id)
+    await desk.keyboard.press("Escape")
+    await expect(desk.locator("[data-e2e=admin-action-dialog]")).toHaveCount(0)
+    await expect(desk.locator("[data-e2e=admin-user-menu]")).toBeFocused()
+
+    // A blocked tab asks the API for nothing; a request that fails takes its tab away again.
+    const asked: string[] = []
+    desk.on("request", (sent) => {
+      if (sent.url().endsWith("/view-as")) asked.push(sent.method())
     })
-    expect(promoted.ok(), await promoted.text()).toBe(true)
+    await askForView(desk, ada.id)
+    await blockNextTab(desk)
+    await desk.locator("[data-e2e=admin-action-submit]").click()
+    await expectFailure(desk, "Your browser blocked the new tab")
+    expect(asked).toEqual([])
+    await desk.route("**/view-as", (route) => route.abort(), { times: 1 })
+    await desk.locator("[data-e2e=admin-action-submit]").click()
+    await expectFailure(desk, "Something went wrong")
+    expect(asked).toEqual(["POST"])
 
-    const ops = await admin.newPage()
-    await ops.goto(`${adminBase}/sign-in`)
-    await ops.locator("[data-e2e=auth-form-login]").fill(operator.email)
-    await ops.locator("[data-e2e=auth-form-password]").fill(password)
-    await ops.locator("[data-e2e=auth-form-submit]").click()
-    await expect(ops).toHaveURL(`${adminBase}/`)
-
-    await openView(ops, ada.id)
+    const ops = await openView(desk)
     const banner = ops.locator("[data-e2e=support-view-banner]")
     const notes = ops.getByRole("navigation", { name: "Main navigation" })
       .getByRole("link", { name: "Notes" })
@@ -156,25 +212,43 @@ test("a support view is named, read-only and can be left", async ({ browser, pla
     await leave.click()
     await expect(ops).toHaveURL(`${appBase}/sign-in`)
     await expect(banner).toHaveCount(0)
+    await ops.close()
 
-    await openView(ops, bo.id)
-    await expect(banner).toContainText("Bo Second")
-    await gotoApp(ops, `${appBase}/notes`, banner)
-    await expect(ops.locator("[data-e2e=note-new]").first()).toBeVisible()
-    await expect(ops.getByText(/Ada (private plan|team minutes)/)).toHaveCount(0)
-    await expect(banner).not.toContainText("Adaeze")
+    await askForView(desk, bo.id)
+    await desk.route("**/view-as", (route) => route.fulfill({ status: 500 }), { times: 1 })
+    await desk.locator("[data-e2e=admin-action-submit]").click()
+    await expectFailure(desk, "Something went wrong")
+    const next = await openView(desk)
+    const nextBanner = next.locator("[data-e2e=support-view-banner]")
+    await expect(nextBanner).toContainText("Bo Second")
+    await gotoApp(next, `${appBase}/notes`, nextBanner)
+    await expect(next.locator("[data-e2e=note-new]").first()).toBeVisible()
+    await expect(next.getByText(/Ada (private plan|team minutes)/)).toHaveCount(0)
+    await expect(nextBanner).not.toContainText("Adaeze")
 
-    await leave.click()
-    await expect(ops).toHaveURL(`${appBase}/sign-in`)
-    await ops.reload()
-    await expect(ops.locator("[data-e2e=auth-form-login]")).toBeVisible()
-    const still = await admin.newPage()
-    await still.goto(`${adminBase}/users`)
-    await expect(still.locator("[data-e2e=admin-users-title]")).toBeVisible()
+    await next.locator("[data-e2e=support-view-leave]").click()
+    await expect(next).toHaveURL(`${appBase}/sign-in`)
+    await next.reload()
+    await expect(next.locator("[data-e2e=auth-form-login]")).toBeVisible()
+    await desk.goto(`${adminBase}/users`)
+    await expect(desk.locator("[data-e2e=admin-users-title]")).toBeVisible()
 
-    await signIn(ops, bo.email, password)
-    await expect(ops.locator("[data-e2e=account-menu-button]").first()).toBeAttached()
-    await expect(banner).toHaveCount(0)
+    // Someone with a role of their own, or blocked, cannot be viewed, and the menu says why.
+    await setRole(ada.email, OPERATOR)
+    await desk.goto(`${adminBase}/users/${ada.id}`)
+    await expectDisabled(desk, "Not available for operators and higher roles")
+    await setRole(ada.email, VIEWER)
+    await desk.goto(`${adminBase}/users/${ada.id}`)
+    await desk.locator("[data-e2e=admin-user-menu]").click()
+    await desk.locator("[data-e2e=admin-block-open]").click()
+    await desk.locator("[data-e2e=admin-action-submit]").click()
+    await expect(desk.locator("[data-e2e=admin-user-blocked-notice]")).toBeVisible()
+    await expect(desk.locator("[data-e2e=admin-action-dialog]")).toHaveCount(0)
+    await expectDisabled(desk, "Not available while they're blocked")
+
+    await signIn(next, bo.email, password)
+    await expect(next.locator("[data-e2e=account-menu-button]").first()).toBeAttached()
+    await expect(nextBanner).toHaveCount(0)
   } finally {
     await admin.close()
     for (const { email, api } of people) {
