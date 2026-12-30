@@ -68,7 +68,7 @@ function changes(
   through: number,
   rows: { notes?: NoteItem[]; tags?: TagItem[]; gone?: { kind: "notes" | "tags"; id: string }[] } =
     {},
-): unknown {
+) {
   return {
     status: "changes",
     after,
@@ -258,6 +258,41 @@ describe("the notes and tags a device keeps in IndexedDB", () => {
 
     expect((await notesOf(7)).map((n) => [n.id, n.tagIds])).toEqual([["a", ["t"]], ["b", ["t"]]])
     expect((await tagsOf(7)).map((t) => [t.id, t.noteCount])).toEqual([["t", 2]])
+  })
+})
+
+describe("opening a note with the server unreachable", () => {
+  const globals = globalThis as { document?: unknown }
+  // The page as the layer's sync runner reads it: a visible tab.
+  beforeEach(() => {
+    globals.document = {
+      visibilityState: "visible",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }
+  })
+  afterEach(async () => {
+    await stopOffline()
+    delete globals.document
+  })
+
+  it("reads that note from the device, not the group", async () => {
+    const { storage, copyOf } = browser()
+    await copyOf(7, [changes(0, 3, { notes: [note("a"), note("b")] })]).pull(groupId)
+    const reads: string[] = []
+    await signIn({
+      ...storage,
+      openCopy: (userId) => {
+        const copy = storage.openCopy(userId)
+        return { ...copy, read: (kind, group) => (reads.push(kind), copy.read(kind, group)) }
+      },
+    })
+    const unreachable = { ...pendingServer().notes, get: () => settleNever() }
+    const notes = offlineNotes(unreachable, () => currentLayer())
+    reads.length = 0
+
+    expect((await notes.get(groupId, "a")).note).toEqual(note("a"))
+    expect(reads).toEqual(["tags"])
   })
 })
 
@@ -693,6 +728,32 @@ describe("the window of notes a device keeps", () => {
     )
     return { layer, payloads }
   }
+
+  it("keeps page one's current until a full read restarts, with or without a window", async () => {
+    for (const window of [undefined, 500]) {
+      const { layer, payloads } = windowed(window, [
+        { ...changes(0, 1), current: 4, more: true },
+        { ...changes(1, 2), current: 5, more: true },
+        { status: "too-old", current: 6 },
+        { ...changes(0, 3), current: 6, more: true },
+        changes(3, 6),
+        changes(6, 7),
+      ])
+      await layer.copy.pull(groupId)
+      await layer.copy.pull(groupId)
+
+      const full = window ? { groupId, window } : { groupId }
+      expect(payloads).toStrictEqual([
+        { ...full, after: 0 },
+        { ...full, after: 1, fullReadSince: 4 },
+        { ...full, after: 2, fullReadSince: 4 },
+        { ...full, after: 0 },
+        { ...full, after: 3, fullReadSince: 6 },
+        { groupId, after: 6 },
+      ])
+      await stopOffline()
+    }
+  })
 
   it("sends the window on a full read only, and the plain request on a later pull", async () => {
     const { layer, payloads } = windowed(500, [changes(0, 3), changes(3, 4)])

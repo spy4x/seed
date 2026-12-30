@@ -46,8 +46,8 @@ export interface AdminGroupStats {
    */
   paying: number
   /**
-   * Groups whose subscription first became active in the last 7 days, and in the 7 days before,
-   * whatever its status now. One that paid before this was recorded never counts.
+   * Groups that have paid and whose subscription first became active in the last 7 days, and in the
+   * 7 days before, whatever its status now. One active before this was recorded never counts.
    */
   newPaying: AdminStatChange
   /**

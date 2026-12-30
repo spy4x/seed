@@ -131,6 +131,7 @@ const CONFIRM_TITLES = [
   `AdminUser.endSessionsTitle`,
   `AdminUser.endSessionTitle`,
   `AdminUser.resetTitle`,
+  `AdminUser.resetTotpTitle`,
   `AdminUser.deleteGuestTitle`,
   `AdminUser.unlinkTelegramTitle`,
   `AdminUser.removePictureTitle`,
@@ -175,6 +176,18 @@ Deno.test(`i18n: a token row's visible Revoke never reads like Cancel, nor start
     // Japanese ties a name to its verb with a particle, which stays behind when the name is hidden.
     expect({ language, particle: revoke.startsWith(`を`) }).toEqual({ language, particle: false })
   }
+})
+
+// A demo guest's folded row (`firstSteps`) sits right above the card's heading (`title`).
+Deno.test(`i18n: the first-steps row and the card's heading under it read differently`, async () => {
+  const app = await allCatalogs(`app`)
+  const same = LANGUAGES.filter((language) =>
+    app[language]?.[`OnboardingCard.title`] === app[language]?.[`OnboardingCard.firstSteps`]
+  ).map((language) =>
+    `${language}: give OnboardingCard.title other words than OnboardingCard.firstSteps in ` +
+    `i18n/app/${language}.ts`
+  )
+  expect(same).toEqual([])
 })
 
 Deno.test(`i18n: every English key is named somewhere in the code`, async () => {

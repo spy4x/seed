@@ -66,6 +66,12 @@ import {
   GroupGetQuery,
   GroupImportCheckQuery,
   GroupImportCommand,
+  GroupImportLimitsQuery,
+  GroupImportUploadCheckQuery,
+  GroupImportUploadDeleteCommand,
+  GroupImportUploadImportCommand,
+  GroupImportUploadPartCommand,
+  GroupImportUploadStartCommand,
   GroupInvitationAcceptCommand,
   GroupInvitationCreateCommand,
   GroupInvitationDeclineCommand,
@@ -140,6 +146,12 @@ import {
   createGroupExportHandler,
   createGroupImportCheckHandler,
   createGroupImportHandler,
+  createGroupImportLimitsHandler,
+  createGroupImportUploadCheckHandler,
+  createGroupImportUploadDeleteHandler,
+  createGroupImportUploadImportHandler,
+  createGroupImportUploadPartHandler,
+  createGroupImportUploadStartHandler,
 } from "../features/groups/files.ts"
 import { createGroupActivityHandler } from "../features/groups/activity.ts"
 import { wireGroupTransferHandler } from "./command-handlers/group-transfer-wiring.ts"
@@ -357,6 +369,22 @@ commandBus.register(GroupMoveAllCommand, createGroupMoveAllHandler(db.group, db.
 commandBus.register(GroupExportCommand, createGroupExportHandler(groupFileDependencies))
 commandBus.register(GroupImportCommand, createGroupImportHandler(groupFileDependencies))
 commandBus.register(
+  GroupImportUploadStartCommand,
+  createGroupImportUploadStartHandler(groupFileDependencies),
+)
+commandBus.register(
+  GroupImportUploadPartCommand,
+  createGroupImportUploadPartHandler(groupFileDependencies),
+)
+commandBus.register(
+  GroupImportUploadImportCommand,
+  createGroupImportUploadImportHandler(groupFileDependencies),
+)
+commandBus.register(
+  GroupImportUploadDeleteCommand,
+  createGroupImportUploadDeleteHandler(groupFileDependencies),
+)
+commandBus.register(
   GroupInvitationCreateCommand,
   createInvitationCreateHandler(invitationDependencies),
 )
@@ -407,6 +435,11 @@ queryBus.register(
 queryBus.register(GroupListQuery, createGroupListHandler(db.group))
 queryBus.register(GroupGetQuery, createGroupGetHandler(db.group))
 queryBus.register(GroupImportCheckQuery, createGroupImportCheckHandler(groupFileDependencies))
+queryBus.register(GroupImportLimitsQuery, createGroupImportLimitsHandler(groupFileDependencies))
+queryBus.register(
+  GroupImportUploadCheckQuery,
+  createGroupImportUploadCheckHandler(groupFileDependencies),
+)
 queryBus.register(GroupSelectedQuery, createGroupSelectedHandler(db.group))
 queryBus.register(GroupDeletedListQuery, createGroupDeletedListHandler(db.group))
 queryBus.register(GroupMembersQuery, createGroupMembersHandler(db.group))

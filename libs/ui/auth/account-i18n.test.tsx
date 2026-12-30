@@ -39,6 +39,7 @@ import {
   GuestBanner,
   GuestSignOutDialog,
   GuestTakenScreen,
+  type GuestTakenScreenProps,
   KeepScreen,
   type KeepScreenProps,
   TryScreen,
@@ -270,6 +271,17 @@ const TAKEN: GuestSwitchState = {
   notes: 3,
 }
 
+const taken: GuestTakenScreenProps = {
+  state: TAKEN,
+  busy: false,
+  error: null,
+  confirming: null,
+  onSwitch: nothing,
+  onConfirm: nothing,
+  onCancel: nothing,
+  onKeep: nothing,
+}
+
 const keep: KeepScreenProps = {
   isGuest: true,
   providers: [`google`, `github`],
@@ -314,6 +326,30 @@ const screens: Record<string, VNode> = {
     <SignUpCodeScreen
       isSignedIn={false}
       pending={{ email: `ada@example.com`, expiresAt: `2026-10-17T12:15:00.000Z`, label: `🐢🍉🍌` }}
+      loadError={null}
+      loading={false}
+      onRetry={nothing}
+      exists={null}
+      minutes={10}
+      busy={false}
+      error={null}
+      resending={false}
+      resendError={null}
+      onSubmit={nothing}
+      onResend={nothing}
+      onDifferentAddress={nothing}
+      onSignInInstead={nothing}
+      onForgotPassword={nothing}
+    />
+  ),
+  "sign-up code, not loaded": (
+    <SignUpCodeScreen
+      isSignedIn={false}
+      pending={undefined}
+      // The app passes the words in the person's language already.
+      loadError="500"
+      loading={false}
+      onRetry={nothing}
       exists={null}
       minutes={10}
       busy={false}
@@ -331,6 +367,9 @@ const screens: Record<string, VNode> = {
     <SignUpCodeScreen
       isSignedIn={false}
       pending={{ email: `ada@example.com`, expiresAt: `2026-10-17T12:15:00.000Z`, label: `🐢🍉🍌` }}
+      loadError={null}
+      loading={false}
+      onRetry={nothing}
       exists={{ email: `ada@example.com`, password: true, providers: [`google`] }}
       minutes={10}
       busy={false}
@@ -523,21 +562,23 @@ const screens: Record<string, VNode> = {
   keep: <KeepScreen {...keep} />,
   "keep, kept": <KeepScreen {...keep} kept="passkey" />,
   "keep, not a guest": <KeepScreen {...keep} isGuest={false} />,
-  "keep, taken": (
-    <GuestTakenScreen state={TAKEN} busy={false} error={null} onSwitch={nothing} onKeep={nothing} />
-  ),
+  "keep, taken": <GuestTakenScreen {...taken} />,
   "keep, taken by Google": (
     <GuestTakenScreen
+      {...taken}
       state={{ ...TAKEN, method: `google`, groups: [TAKEN.groups[0]] }}
-      busy={false}
-      error={null}
-      onSwitch={nothing}
-      onKeep={nothing}
     />
   ),
-  "keep, nothing waits": (
-    <GuestTakenScreen state={null} busy={false} error={null} onSwitch={nothing} onKeep={nothing} />
+  "keep, taken, sends first": (
+    <GuestTakenScreen {...taken} confirming={{ choice: `move`, queue: `pending` }} />
   ),
+  "keep, taken, deletes unsent edits": (
+    <GuestTakenScreen {...taken} confirming={{ choice: `delete`, queue: `pending` }} />
+  ),
+  "keep, taken, deletes unchecked edits": (
+    <GuestTakenScreen {...taken} confirming={{ choice: `delete`, queue: `blocked` }} />
+  ),
+  "keep, nothing waits": <GuestTakenScreen {...taken} state={null} />,
   "guest banner": (
     <GuestBanner wipeAt={NOW} signUpUrl="https://app.example.com/sign-up" onDismiss={nothing} />
   ),

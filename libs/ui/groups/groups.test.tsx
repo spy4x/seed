@@ -302,13 +302,14 @@ describe("GroupsScreen", () => {
     expect(has("[data-e2e=group-new-empty]")).toBe(false)
   })
 
-  it("shows a failed first read with Try again, not No groups yet or New group", async () => {
+  const failed = {
+    ...defaults,
+    groups: [],
+    loadError: "We could not load your groups. Check your connection and try again.",
+  }
+
+  it("keeps focus on Try again during a retry and after another failure", async () => {
     const retries = spy<[]>()
-    const failed = {
-      ...defaults,
-      groups: [],
-      loadError: "We could not load your groups. Check your connection and try again.",
-    }
     await mount(<GroupsScreen {...failed} onRetry={retries.fn} />)
     expect(find("[data-e2e=groups-load-error] [role=alert]").textContent)
       .toBe("We could not load your groups. Check your connection and try again.")
@@ -326,10 +327,64 @@ describe("GroupsScreen", () => {
     expect(focused()).toBe("groups-retry")
     expect(root!.textContent).not.toContain("No groups yet")
 
-    // A retry that answers brings the list and New group back.
-    await rerender(<GroupsScreen {...defaults} onRetry={retries.fn} />)
+    await rerender(<GroupsScreen {...failed} onRetry={retries.fn} />)
+    expect(focused()).toBe("groups-retry")
+    await rerender(<GroupsScreen {...defaults} />)
+    expect(focused()).toBe("BODY")
+  })
+
+  it("moves retry focus to the first group once, even if rows arrive while loading", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    find("[data-e2e=groups-retry]").focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...defaults} loading />)
     expect(has("[data-e2e=groups-load-error]")).toBe(false)
     expect(has("[data-e2e=group-new]")).toBe(true)
+    expect(document.activeElement === find(`[data-e2e=group-${groupId}] [data-e2e=group-open]`))
+      .toBe(true)
+    find("[data-e2e=group-open]").blur()
+    await rerender(<GroupsScreen {...defaults} />)
+    expect(focused()).toBe("BODY")
+  })
+
+  it("moves retry focus to New group in the empty card after the loading placeholder", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    find("[data-e2e=groups-retry]").focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...defaults} groups={[]} loading />)
+    await rerender(<GroupsScreen {...defaults} groups={[]} />)
+    expect(focused()).toBe("group-new-empty")
+  })
+
+  it("leaves focus on More actions when the person moves there during a retry", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    find("[data-e2e=groups-retry]").focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...failed} loading />)
+    find("[data-e2e=groups-menu]").focus()
+    await rerender(<GroupsScreen {...defaults} />)
+    expect(focused()).toBe("groups-menu")
+  })
+
+  it("leaves focus alone when Try again loses focus before removal", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    const button = find("[data-e2e=groups-retry]")
+    button.focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...failed} loading />)
+    button.blur()
+    await rerender(<GroupsScreen {...defaults} />)
+    expect(focused()).toBe("BODY")
+  })
+
+  it("keeps focus on More actions when reached during the retry placeholder", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    find("[data-e2e=groups-retry]").focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...defaults} groups={[]} loading />)
+    find("[data-e2e=groups-menu]").focus()
+    await rerender(<GroupsScreen {...defaults} groups={[]} />)
+    expect(focused()).toBe("groups-menu")
   })
 
   it("marks only the current group, with Current as text and in its link's name", async () => {
@@ -523,7 +578,9 @@ describe("GroupEditorScreen header", () => {
       await mount(<GroupEditorScreen {...defaults} group={{ ...described, role }} dirty />)
       expect(has("[data-e2e=group-name]")).toBe(false)
       expect(has("[data-e2e=group-save]")).toBe(false)
-      expect(find("[data-e2e=group-general-description]").textContent).toBe("Our flat")
+      const description = find("[data-e2e=group-general-description]")
+      expect(description.textContent).toBe("Our flat")
+      expect(description.getAttribute(`dir`)).toBe(`auto`)
       expect(find("[data-e2e=group-read-only]").textContent).toBe(
         "Only admins and the owner can change this group's details.",
       )
@@ -2222,7 +2279,9 @@ describe("GroupEditorScreen form", () => {
     const changes = spy<[GroupDraft]>()
     await mount(<GroupEditorScreen {...settings} onChange={changes.fn} />)
     expect(find<HTMLInputElement>("[data-e2e=group-name]").value).toBe("Team")
-    expect(find<HTMLTextAreaElement>("[data-e2e=group-description]").value).toBe("Our flat")
+    const description = find<HTMLTextAreaElement>("[data-e2e=group-description]")
+    expect(description.value).toBe("Our flat")
+    expect(description.getAttribute(`dir`)).toBe(`auto`)
     expect(find<HTMLInputElement>("input[type=radio][value='#15803d']").checked).toBe(true)
     expect(find<HTMLInputElement>("[data-e2e=group-emoji]").value).toBe("🏠")
 
@@ -2433,6 +2492,24 @@ describe("GroupEditorScreen form", () => {
     expect(root!.textContent).toContain("8 of 500 characters")
     await rerender(<GroupEditorScreen {...settings} value={{ ...saved, description: "🏠🏠🏠" }} />)
     expect(root!.textContent).toContain("3 of 500 characters")
+  })
+
+  it("clears only the required name error when the saved name is restored", async () => {
+    const errors = { name: { key: `GroupEditor.nameRequired` }, emoji: "Use a single emoji." }
+    await mount(
+      <GroupEditorScreen {...settings} dirty value={{ ...saved, name: "  " }} errors={errors} />,
+    )
+    const name = find("#group-name")
+    const errorId = name.getAttribute("aria-describedby")
+    expect(find(`#${errorId}`).textContent).toContain("Enter a name.")
+    expect(name.getAttribute("aria-invalid")).toBe("true")
+
+    await rerender(<GroupEditorScreen {...settings} errors={errors} />)
+    expect(root!.textContent).not.toContain("Enter a name.")
+    expect(name.hasAttribute("aria-describedby")).toBe(false)
+    expect(name.getAttribute("aria-invalid")).not.toBe("true")
+    expect(root!.textContent).toContain("Use a single emoji.")
+    expect(focused()).toBe("group-name")
   })
 
   it("shows each refusal under its field and moves focus to the first one", async () => {

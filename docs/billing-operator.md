@@ -14,10 +14,20 @@ the guide's path in the product repository, `docs/billing.md`. To link to a host
 
 The list shows:
 
-- Figures: monthly revenue at list price per currency, paying and past-due groups, trials, trials
-  ending within 7 days, and subscriptions set to end.
-- A status filter: paying (the default), all, trial, past due, ending, cancelled.
+- Figures: monthly revenue at list price per currency, paying groups and the past-due ones among
+  them, trials, trials ending within 7 days, and subscriptions set to end.
+- A status filter: paying (the default), all, trial, past due, ending, cancelled. Past due also
+  holds a group whose first charge failed, which is not a paying group.
 - A search, and 25 groups per page.
+
+**Paying** means active or past due, and paid at least once. A trial whose first charge failed and
+a subscription that is free through a full discount show "No payment yet" and add nothing to
+revenue. A subscription from before
+[receipts were kept](billing-lifecycle.md#invoice-history) counts as paid once Stripe reported it
+active.
+
+**Never paid** lists the groups, outside the trash, with no payment at all: no paid subscription,
+now or earlier, and no one-time purchase above zero. A refund does not put a group back on it.
 
 A group's page shows its plan, seats, dates and last payment, and offers five actions:
 
@@ -167,9 +177,10 @@ owner's customer, and never charges the old owner's card again without their say
    queues the worker's job `billing.handover-cancel` for every subscription that has not ended,
    which asks Stripe for the cancel and retries with backoff while Stripe fails; Stripe's webhook
    then records it. One the app has as ending already is asked for too, in case the owner turned its
-   renewal back on in the portal just before the transfer. A job the
-   worker gave up on leaves the subscription renewing: cancel it at its period's end in Stripe by
-   hand. The Jobs module refuses to cancel a waiting run of this job.
+   renewal back on in the portal just before the transfer. If the worker gives up or logs an error
+   saying the subscription was not cancelled, check the payer in Stripe. If the old owner still
+   pays, cancel that subscription by hand at its period's end. The Jobs module refuses to cancel a
+   waiting run of this job.
 2. **The old customer is handed over for good.** The app opens no portal for it, for the new owner
    or the old one. No later event of that customer takes the group back.
 3. **The group keeps its plan until the paid period ends.** Nothing is charged, and no seats change.
@@ -190,6 +201,20 @@ owner's customer, and never charges the old owner's card again without their say
 
 For a subscribed group, the transfer dialog tells the owner when their subscription ends and
 that the new owner chooses a plan.
+
+## Rejected signatures
+
+The API logs `billing webhook signature rejected` at error level and returns 400 without
+applying the event.
+Check Stripe's delivery history for `/api/webhooks/billing`. If Stripe shows a matching failure,
+check that `STRIPE_WEBHOOK_SECRET` matches that endpoint's signing secret in the right mode.
+Before replaying a payment, check for a change of owner or a second subscription. Seed can
+[cancel and refund a duplicate](billing-lifecycle.md#checkout-and-webhooks).
+After correcting the configuration,
+[resend the missed events](https://docs.stripe.com/webhooks#manual-retries) oldest first.
+Use the Stripe Dashboard for events up to 15 days old or the Stripe CLI for up to
+30 days. A repeated event id changes nothing. Confirm a 200 response and verify the customer's
+plan in the admin panel.
 
 ## Fix it in the Stripe dashboard
 

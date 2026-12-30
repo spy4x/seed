@@ -25,7 +25,7 @@ import {
   startOffline as startOfflineLayer,
   stopOffline as stopOfflineLayer,
 } from "./offline/index.ts"
-import { pullOrKeep } from "./offline/device-copy.ts"
+import { type DeviceCopyOptions, pullOrKeep } from "./offline/device-copy.ts"
 import { createDeviceMemory } from "./offline/device-memory.ts"
 import { offlineNotes as notesOverLayer } from "./offline/notes-collection.ts"
 import { offlineTags as tagsOverLayer } from "./offline/tags-collection.ts"
@@ -454,7 +454,7 @@ export interface BenchmarkLocalData {
   pullFresh(options: {
     userId: number
     groupId: string
-    readPage: (groupId: string, after: number) => Promise<unknown>
+    readPage: DeviceCopyOptions["fetch"]
     onSave: (ms: number, error?: unknown) => void
   }): Promise<void>
   /** The group's notes and tags from the saved copy, with no network. */

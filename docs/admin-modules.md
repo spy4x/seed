@@ -45,13 +45,17 @@ as in `:asset{captions|thumbnail}`, and the test checks each of them.
 
 In **Feedback**, choose **Preview testimonial** on a message marked **May quote**. The preview
 shows the message and only the name and picture the sender agreed to share. Approving a
-testimonial makes it eligible for public display and leaves its New or Done status unchanged.
-Open **Approved** to review testimonials or withdraw approval. The demo only allows previews.
+testimonial shows it on the website's home page and leaves its New or Done status unchanged. The
+page asks for the quotes on every visit, serves their pictures from `/testimonials/pictures/<id>`
+on the website, and has no testimonials section while there is no quote. Open **Approved** to
+review testimonials or withdraw approval. The demo only allows previews.
 
 `GET /api/testimonials` returns up to three of the newest approved quotes without sign-in.
 It excludes seeded feedback. Each item has only `message`, `quoteName` and `quotePictureId`.
-The name and picture ID can be null. Withdrawing approval or deleting a quote removes it
-from the next response.
+The name and picture ID can be null. Withdrawing approval, deleting a quote or deleting the
+sender's account removes it from the next response. Restoring the account brings the quote back.
+`GET /api/testimonials/pictures/:pictureId` answers the bytes of a picture, without sign-in, only
+while a quote in that list shows it, and 404 for anything else. Neither answer is cached.
 
 The feedback API lists new messages by default. `GET /api/admin/feedback?status=approved` lists
 approved testimonials across new and done messages. Each item includes `testimonialApproved`.
@@ -76,7 +80,9 @@ and deletes them after a confirmation through `/api/admin/app-credentials`.
 **Optional modules.** An optional module is on only when the product turns it on. Its API module
 has `enabled(context)`, and its admin module has `optional: true`. When it is off, its routes are
 not mounted and `GET /api/admin/modules` leaves it out. The catalog is the one optional module
-(`CATALOG=true`, [catalog.md](catalog.md)).
+(`CATALOG=true`, [catalog.md](catalog.md)). The list also carries `view-as` while the API can open
+[a read-only view](operator-access.md#open-a-read-only-view); without it the person page has no
+"View as this person".
 
 ## The files of a module
 

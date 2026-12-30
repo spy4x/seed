@@ -205,7 +205,7 @@ Deno.test(`gift endings: the mail names the end date and the plan, once, to the 
 
     expect((await processor.drainOnce()).failed).toBe(0)
     expect(sent.map((message) => [message.to, message.subject])).toEqual([
-      [`owner@example.com`, `Your free Pro plan ends on October 20, 2026`],
+      [`owner@example.com`, `Your free Pro plan ends on 20 October 2026`],
     ])
     expect(sent[0].text).toContain(`the free plan, unless you subscribe`)
     expect(sent[0].text).toContain(`http://app.localhost/groups/${groupId}/billing`)

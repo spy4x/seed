@@ -147,13 +147,16 @@ Deno.test("the api container receives each sign-in provider's client id and secr
 })
 
 // Without it `GUEST_MODE=false` in `.env` would leave guest accounts on: the API never sees it.
-Deno.test("the api container receives the guest mode switch", async () => {
+Deno.test("the api and mpa containers receive the guest mode switch", async () => {
   expect(await environmentOf("api")).toContain("GUEST_MODE")
+  expect(await environmentOf("mpa")).toContain("GUEST_MODE")
 })
 
-// Without it `SIGN_UP=invite` in `.env` would leave sign-up open to anyone: the API never sees it.
-Deno.test("the api container receives the sign-up mode", async () => {
+// Without it `SIGN_UP=invite` in `.env` would leave sign-up open to anyone: the API never sees it,
+// and the website would keep asking everyone to sign up.
+Deno.test("the api and mpa containers receive the sign-up mode", async () => {
   expect(await environmentOf("api")).toContain("SIGN_UP")
+  expect(await environmentOf("mpa")).toContain("SIGN_UP")
 })
 
 // Without it `FILES=false` in `.env` would leave the API demanding S3_* and probing a store nobody
@@ -185,6 +188,17 @@ Deno.test("the spa container takes its sign-up mode from the API's SIGN_UP", asy
     services?: Record<string, { environment?: string[] }>
   }
   expect(compose.services?.spa?.environment).toContain("SPA_SIGN_UP=${SIGN_UP:-}")
+})
+
+// Without them the website publishes no security.txt and sign-up shows no data protection line,
+// though the operator set both.
+Deno.test(`the mpa and spa containers receive the security settings`, async () => {
+  const compose = parse(await Deno.readTextFile(COMPOSE)) as {
+    services?: Record<string, { environment?: string[] }>
+  }
+  expect(compose.services?.mpa?.environment).toContain(`SECURITY_CONTACT=\${SECURITY_CONTACT:-}`)
+  expect(compose.services?.mpa?.environment).toContain(`SECURITY_PAGE=\${SECURITY_PAGE:-}`)
+  expect(compose.services?.spa?.environment).toContain(`SPA_SECURITY_PAGE=\${SECURITY_PAGE:-}`)
 })
 
 // Without it `NOTES=false` in `.env` would leave the notes API on: the API never sees it.
@@ -375,5 +389,16 @@ Deno.test("the spa container takes the website's Umami origin and its own websit
   expect(compose.services?.spa?.environment).toContain("SPA_UMAMI_ORIGIN=${MPA_UMAMI_ORIGIN:-}")
   expect(compose.services?.spa?.environment).toContain(
     "SPA_UMAMI_WEBSITE_ID=${SPA_UMAMI_WEBSITE_ID:-}",
+  )
+})
+
+// The demo's "Create your real account" links (docs/demo.md): the api and the app take one address.
+Deno.test("the api and spa containers receive the demo's sign-up address under their names", async () => {
+  const compose = parse(await Deno.readTextFile(COMPOSE)) as {
+    services?: Record<string, { environment?: string[] }>
+  }
+  expect(compose.services?.api?.environment).toContain("DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}")
+  expect(compose.services?.spa?.environment).toContain(
+    "SPA_DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}",
   )
 })

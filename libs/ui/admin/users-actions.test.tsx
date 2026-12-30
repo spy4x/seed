@@ -13,6 +13,7 @@ import {
   ADMIN_NO_FILTER,
   ADMIN_PICTURE_PATH,
   type AdminUserDetail,
+  type AdminUserFilter,
   type AdminUserRow,
   AuthAuditEventType,
   DEFAULT_PREFERENCES,
@@ -147,6 +148,52 @@ function listProps(props: Partial<AdminUsersScreenProps> = {}) {
 }
 
 describe("the admin user list, with the people actions", () => {
+  it("sorts from the phone menu on page one, keeping secondary rules only for direction changes", async () => {
+    const filter: AdminUserFilter = {
+      query: "ada",
+      blocked: "blocked",
+      account: "full",
+      role: UserRole.OPERATOR,
+      page: 3,
+      sort: [],
+    }
+    const calls: AdminUserFilter[] = []
+    const onSearch = (next: AdminUserFilter) => calls.push(next)
+    await mount(<AdminUsersScreen {...listProps({ filter, onSearch })} />)
+    const trigger = "[data-e2e=filter-sort]"
+    expect(find(trigger).textContent).toContain("Created, Newest first")
+    await click(trigger)
+    async function choose(label: string) {
+      const item = [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")]
+        .find((button) => button.textContent === label)
+      if (!item) throw new Error(`Missing sort choice: ${label}`)
+      await act(() => item.click())
+    }
+    await choose("Oldest first")
+    await choose("Person")
+    await choose("Last seen")
+    await choose("Role")
+    const first = { ...filter, page: 1 }
+    expect(calls).toEqual([
+      { ...first, sort: [{ key: "createdAt", direction: "asc" }] },
+      { ...first, sort: [{ key: "name", direction: "asc" }] },
+      { ...first, sort: [{ key: "lastSeenAt", direction: "desc" }] },
+      { ...first, sort: [{ key: "role", direction: "asc" }] },
+    ])
+    const tie = { key: "name", direction: "desc" } as const
+    const sorted = { ...filter, sort: [...calls[3].sort, tie] }
+    await mount(<AdminUsersScreen {...listProps({ filter: sorted, onSearch })} />)
+    expect(find(trigger).textContent).toContain("Role, Viewer first")
+    await choose("Role")
+    await choose("Viewer first")
+    await choose("Admin first")
+    await choose("Created")
+    expect(calls.slice(4)).toEqual([
+      { ...first, sort: [{ key: "role", direction: "desc" }, tie] },
+      { ...first, sort: [{ key: "createdAt", direction: "desc" }] },
+    ])
+  })
+
   it("shows a person who set no name by their address once, and a named one with both", async () => {
     await mount(<AdminUsersScreen {...listProps()} />)
 
@@ -401,6 +448,93 @@ describe("one person in the admin app, with the people actions", () => {
     expect(item.textContent).toContain("Needs a password sign-in with an email")
   })
 
+  const enrolled = { ...detail, twoFactorOn: true }
+
+  for (
+    const [target, screen, shown] of [
+      ["a lower role with two-factor on", { detail: enrolled }, true],
+      ["a lower role with two-factor off", {}, false],
+      [
+        "a blocked lower role with two-factor on",
+        { detail: { ...enrolled, user: { ...ada, blockedAt: "2026-10-10T10:00:00.000Z" } } },
+        true,
+      ],
+      [
+        "the operator's own role",
+        { detail: { ...enrolled, user: { ...ada, role: UserRole.OPERATOR } } },
+        false,
+      ],
+      [
+        "a higher role",
+        { detail: { ...enrolled, user: { ...ada, role: UserRole.ADMIN } } },
+        false,
+      ],
+      ["the operator themselves", { detail: { ...enrolled, user: { ...ada, id: 7 } } }, false],
+    ] as const
+  ) {
+    it(`${shown ? "offers" : "does not offer"} Turn off two-factor for ${target}`, async () => {
+      await mount(<AdminUserScreen {...userProps([], screen)} />)
+      expect(has("[data-e2e=admin-reset-totp-open]")).toBe(shown)
+    })
+  }
+
+  it("opens the Turn off two-factor dialog from the entry after the password reset", async () => {
+    const calls: unknown[][] = []
+    await mount(<AdminUserScreen {...userProps(calls, { detail: enrolled })} />)
+    const entries = [...document.querySelectorAll("[data-e2e$=-open]")]
+      .map((entry) => entry.getAttribute("data-e2e"))
+    expect(entries[entries.indexOf("admin-password-reset-open") + 1]).toBe("admin-reset-totp-open")
+
+    await click("[data-e2e=admin-reset-totp-open]")
+    expect(calls).toEqual([["open", "reset-totp"]])
+  })
+
+  it("says whose two-factor is turned off, by name and address, and sends the action once", async () => {
+    const calls: unknown[][] = []
+    const actionError = "This user has no confirmed authenticator"
+    await mount(
+      <AdminUserScreen
+        {...userProps(calls, { detail: enrolled, dialog: "reset-totp", actionError })}
+      />,
+    )
+
+    const dialog = find("[data-e2e=admin-action-dialog]")
+    expect(dialog.querySelector("h2")?.textContent).toBe("Turn off two-factor for Ada Lovelace?")
+    expect(dialog.textContent).toContain("They're signed out everywhere right away")
+    expect(dialog.textContent).toContain(actionError)
+    const person = dialog.querySelector("[data-e2e=admin-action-person]")
+    expect(person?.textContent).toBe("ada@example.com")
+
+    await click("[data-e2e=admin-action-submit]")
+    expect(calls).toEqual([["action", "reset-totp", undefined]])
+  })
+
+  it("repeats no address in the dialog for a person shown by their address", async () => {
+    await mount(
+      <AdminUserScreen
+        {...userProps([], { detail: { ...enrolled, user: nameless }, dialog: "reset-totp" })}
+      />,
+    )
+    expect(has("[data-e2e=admin-action-dialog]")).toBe(true)
+    expect(has("[data-e2e=admin-action-person]")).toBe(false)
+  })
+
+  it("neither sends again nor cancels while two-factor is being turned off", async () => {
+    const calls: unknown[][] = []
+    await mount(
+      <AdminUserScreen
+        {...userProps(calls, { detail: enrolled, dialog: "reset-totp", pending: true })}
+      />,
+    )
+    const submit = find("[data-e2e=admin-action-submit]")
+    expect(submit.getAttribute("aria-busy")).toBe("true")
+    expect(submit.textContent).toContain("Turning off…")
+
+    await click("[data-e2e=admin-action-submit]")
+    await click("[data-e2e=confirm-dialog-cancel]")
+    expect(calls).toEqual([])
+  })
+
   it("ends one session from its row, or all of them, from the Sessions tab", async () => {
     const calls: unknown[][] = []
     await mount(<AdminUserScreen {...userProps(calls, { tab: "sessions" })} />)
@@ -491,6 +625,9 @@ describe("the person's actions in en-XA", () => {
         <AdminUserScreen {...userProps([], { dialog: "end-session", dialogSessionId: 9 })} />
         <AdminUserScreen {...userProps([], { dialog: "block" })} />
         <AdminUserScreen {...userProps([], { dialog: "end-sessions" })} />
+        <AdminUserScreen
+          {...userProps([], { detail: { ...detail, twoFactorOn: true }, dialog: "reset-totp" })}
+        />
       </I18nContext.Provider>,
     )
     expect(

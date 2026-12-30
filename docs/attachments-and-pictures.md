@@ -213,6 +213,10 @@ Every avatar's `src` is `/api/pictures/<id>`.
   404. The original is never served.
 - A picture kept before processing existed is served as stored.
 
+A picture that a public testimonial shows is also served to anyone, without sign-in, at
+`/api/testimonials/pictures/<id>`, until the quote no longer shows it. The public website passes it
+on at `/testimonials/pictures/<id>`.
+
 The admin app may not load the store's host (its `img-src` is `'self'`). So its avatars use
 `/api/admin/users/pictures/<id>`, which answers the bytes themselves with `nosniff`. The state
 column, its channel, the audit codes and the routes are in [Files and identity

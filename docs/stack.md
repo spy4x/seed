@@ -17,15 +17,79 @@ what is running and how it is deployed.
 
 ### Private release probes
 
-In a separate container of the Deno API image, override the command with
-`deno run --allow-all apps/api/staged.ts`. Use a private network with no published port, public
-router or live API alias. Set `API_HOST` to `0.0.0.0` for a peer container (`API_PORT` defaults to
-8000). Supply the API's database settings and read-only access to the image store, or set
-`FILES=false` when files are off. Use read-only database credentials.
+`deno task staged start` starts a candidate of the release in `infra/envs/.env` beside the running
+one and proves it ready. `start` sends the candidate no traffic; `switch` and `finish` move public
+reads to it and back. `deno task deploy` runs none of them.
 
-Probe `GET /api/health` for database connectivity and `GET /api/blog/posts/<published-slug>` for
-the expected article. Only health and public blog reads are served. This process has no public
-rate limit, session handling, socket listener, migrations or background jobs.
+```sh
+deno task staged start                  # build the release's images first
+deno task staged start --article <slug> # also require this published article
+deno task staged stop                   # remove the candidate and its routes
+```
+
+It needs Docker, `ENV=prod`, `APP_RUNTIME=deno` and the live release running.
+
+- The candidate is a Compose project of its own, `<PROJECT>-candidate`: the API, the website with
+  the `mpa` profile, and the SPA unless `SPA=false`. It is generated from the model Compose
+  resolves for the live project and goes to Compose on stdin, so no secret reaches the disk or a
+  command line.
+- It has no Traefik label, published port or container name of the live release. It joins an
+  internal network of its own; its API also joins the live project's network for the database and
+  the file store. `switch` attaches its website and SPA, never its API, to the proxy's network.
+- Its API runs `apps/api/staged.ts`: health and public blog reads only, two database connections in
+  sessions that are read-only by default, and no sessions, socket, migrations or background jobs.
+  It connects to Postgres directly, not through PgBouncer.
+- Ready means each container runs the built image on the planned networks, the API's health
+  answers, the newest published article is served by the API and shown by the website, and the SPA's
+  `/config.json` equals what the env file says.
+- A failure or a timeout removes the candidate and nothing else. A ready candidate stays running
+  until `deno task staged stop`, `finish` or the next `start`, which refuses while public reads go
+  to it.
+
+While it runs, the server holds a second API, website and SPA, with the live ones' memory limits.
+
+#### Recreating the live containers without 404s
+
+A recreated website or SPA container has no route for a few seconds, and caches keep the 404s.
+Build the new images, then:
+
+```sh
+deno task staged start          # a candidate of the new images, proven ready
+deno task staged switch         # public reads go to the candidate
+deno task compose up -d         # recreate the live containers
+deno task staged finish         # reads go back, the candidate is removed
+```
+
+- **What moves:** `GET` and `HEAD` to the website and the SPA, and the redirects to their hosts. The
+  routes are Traefik labels on one container of a third project, `<PROJECT>-switch`, copied from the
+  live routers one priority higher, so routes of their own for `/api`, `/ws`, files and OAuth still
+  win.
+- **What does not:** the API, every write, the sockets and the worker stay with the live release and
+  are briefly down while it is recreated, as before. The newsletter's sign-up and token pages stay
+  live too. Optional extras that need the API, such as the newsletter form and the founding offer,
+  are hidden meanwhile.
+- **Needs:** the proxy reachable as `traefik` on its network, and Traefik 3.4 or later, the first
+  whose Docker labels take `server.url`
+  ([changelog, #11374](https://github.com/traefik/traefik/pull/11374)). `CATALOG=true` is refused:
+  the candidate's API serves no catalog, so its pages would answer 404.
+- `switch` turns the routes on only after the candidate's website and SPA answer over the proxy's
+  network, then checks that the proxy shows them, and otherwise removes the routes again.
+- `finish` first checks that the website, the SPA and `/api/health` of the live release answer
+  through the proxy, and otherwise changes nothing.
+
+**Recovery.**
+
+- `compose up` failed: the candidate keeps serving public reads. Fix the release, run
+  `deno task compose up -d`, then `deno task staged finish`.
+- To go back instead, deploy the previous commit, then `deno task staged finish`.
+- `deno task staged stop` ends it at once, at the cost of the public routes to the candidate: reads
+  then depend on the live containers.
+- A host reboot does not restart the candidate or the switch. Start the live release, then
+  `deno task staged finish` removes what is left.
+
+`deno task staged:rehearse` runs all of this against real Docker, in a throwaway project with its
+own Traefik, proxy network and storage, and removes what it created. It builds the images first.
+`deno task staged:rehearse switch` rehearses only the switch.
 
 ## Services in compose
 
@@ -161,7 +225,11 @@ Two parts ship them, in the bundled and the external mode:
   for unexpected WebSocket request failures (`status="socket_error"`). Successful socket calls
   and expected errors such as edit conflicts do not increment the counter.
   `billing_webhook_failures_total` also counts billing webhook failures by status (400 or 500).
-  `tests/monitoring-alerts.test.ts` holds the patterns to the lines the API's logger writes.
+  `billing_unapplied_payments_total` counts payments that need attention by outcome alone.
+  The website's answers are counted from its `website status=<code>` line as
+  `website_requests_total`, one series per status class.
+  `tests/monitoring-alerts.test.ts` holds the patterns to the lines the API's logger and the
+  website write.
   If VictoriaLogs falls behind or goes offline, Vector retries delivery and queues up to 500
   log events in memory. While the queue is full, Vector drops new copies destined for VictoriaLogs
   so the counters keep updating. Those lines stay missing from VictoriaLogs after recovery.
@@ -259,10 +327,10 @@ VLOGS_SHIP=false
   joins the network.
 - **Logs.** The host's own shipper (promtail in rostok's stack) already stores every container's
   log, labelled with `project`, the Compose project name. `VLOGS_SHIP=false` stops Vector from
-  sending them a second time; it still reads them and makes the API counters and the backup's
-  gauge for vmagent. Query them in the host's Grafana as `project:<project>`, with the lower-case
-  `PROJECT`, because Compose lower-cases its project name. Any value of
-  `VLOGS_SHIP` but empty, `true` or `false` stops Vector at its start.
+  sending them a second time; it still reads them and makes the API and website counters and the
+  backup's gauge for vmagent. Query them in the host's Grafana as `project:<project>`, with the
+  lower-case `PROJECT`, because Compose lower-cases its project name. Any value of `VLOGS_SHIP`
+  but empty, `true` or `false` stops Vector at its start.
 - **Alerts.** Copy `infra/configs/alerts.yml` once per host into the stack's alert folder (rostok:
   `configs/victoria-metrics/alerts/` on the server), deploy it, and restart `hl-vmalert`. Both disk
   rules need metrics labelled with `project`. Keep `host-monitoring` off and check that the
@@ -289,10 +357,26 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
 - **VectorDown** - vmagent reports a failed scrape of a project's Vector metrics endpoint.
   Check the Vector container and whether vmagent can reach `vector:9598`. This rule needs an
   `up` sample. It cannot detect a stopped vmagent or lost log deliveries.
+- **ApiDown** - Vector checks the project's internal `/api/health` every 30 seconds. A 200
+  response counts even when degraded. A missing success or one older than two minutes starts
+  a three-minute timer. If it expires while Vector is reachable, check the API and database.
+  [Monitor public HTTPS separately](deploy.md#get-outage-alerts) to catch a host outage.
 - **ApiErrors** - a project had at least 5 API failures in 5 minutes, counting HTTP 5xx
   responses and unexpected WebSocket request failures together.
+- **WebsiteErrors** - a project's website answered at least 5 requests with HTTP 5xx in 5
+  minutes. Check the website's log.
 - **BillingWebhookFailures** - in 5 minutes, a project's `POST /api/webhooks/billing` returned
-  HTTP 500 at least once or HTTP 400 at least twice. Check payment deliveries and the API log.
+  HTTP 500 at least once (critical). Check payment deliveries and the API log.
+- **BillingSignatureFailures** - two or more HTTP 400 responses in 5 minutes are a warning.
+  Check the endpoint and signing secret if Stripe shows rejected deliveries.
+- **BillingPaymentUnapplied** - one payment needing intervention in 5 minutes is critical,
+  even though the webhook returned HTTP 200. Find the event in the API log and check Stripe.
+  For `unknown_price`, check the price mapping and reconcile the plan. For `refused`, cancel
+  the unhandled subscription and check whether a refund is due. For `bought_twice`, refund
+  the duplicate payment. Check for an existing refund first.
+  All three billing rules carry the last counter sample forward for up to a day at 30-second
+  intervals. After a longer gap the next sample can count from zero. A reset that returns
+  to the same value between scrapes is invisible.
 - **QueueStalled** - the oldest due job has waited over five minutes. The Postgres exporter
   reads the queue even when the worker stops. Check the worker logs and the System page.
 - **QueueUnreadable** - vmagent reports the Postgres target but the queue gauge has been
@@ -311,11 +395,11 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
   complete backup the alert resolves although backups are still stopped (BackupNeverSucceeded keeps
   firing while the runs keep failing), and so does it for a project that switches the profile off.
   `infra/configs/alerts.test.yml` tests the rule (CI step `alert-rules`).
-- **BackupNeverSucceeded** - the backup service logged a failure ("BACKUP FAILED." or "Not set:")
-  and no backup has completed within the last 14 days, which covers a project whose backup never
-  succeeded. A failing service logs a failure every day, so the alert keeps firing as long as the
-  runs keep failing. A project without the `backup` profile has no such line and no alert. Tested
-  in the same file.
+- **BackupNeverSucceeded** - the backup service logged a failure ("BACKUP FAILED." or "Not set:";
+  not the first wait for Garage) and no backup has completed within the last 14 days, which covers
+  a project whose backup never succeeded. A failing service logs a failure every day, so the alert
+  keeps firing as long as the runs keep failing. A project without the `backup` profile has no such
+  line and no alert. Tested in the same file.
 
 Alertmanager sends what fires, and what resolves, to ntfy: `ALERT_NTFY_URL` (the ntfy server),
 `ALERT_NTFY_TOPIC` (default `alerts`) and `ALERT_NTFY_TOKEN` (an access token, empty for an open
@@ -488,7 +572,7 @@ has an env file, set them by hand. The profile runs:
 - `errors`, GlitchTip 7 pinned by digest: one process serves the site, takes the events and runs the
   background jobs. It runs its own migrations on start, keeps its queue in Valkey database 1 (the
   app uses 0), and opens at most 4 Postgres connections. Sign-up, new organizations and uptime
-  checks are off: Gatus watches uptime.
+  checks are off. [Check uptime from another server](deploy.md#get-outage-alerts).
 
 `deno task errors:setup` signs nothing in and opens no port: it runs
 `infra/configs/glitchtip-setup.py` inside the `errors` container. That makes the superuser
@@ -501,8 +585,14 @@ names `ERRORS_DOMAIN`. Apply the DSNs with `deno task compose up -d`. On a serve
 the deployed checkout, then copy the two lines into `infra/envs/.env.prod`: the next
 `deno task deploy` replaces the server's env file with it.
 
-Not bundled: email (GlitchTip sends no alert mail until you set its `EMAIL_URL`), and GlitchTip's
-database is not in the backup, which covers the app's database only.
+GlitchTip sends no alert mail until you turn it on. Set `EMAIL_URL` to your mail server:
+`smtp+tls://` for STARTTLS (usually port 587), `smtp+ssl://` for TLS (usually 465) or `smtp://`
+for no encryption, followed by `<user>:<password>@<host>:<port>`, with special characters in the
+user and password percent-encoded. The sender is `SMTP_FROM`. Apply it as you would the DSNs
+above, then add an alert with an email recipient in the settings of each GlitchTip project:
+`errors:setup` creates none.
+
+GlitchTip's database is not in the backup, which covers the app's database only.
 
 **Source maps.** A browser error shows source file names and lines, not the minified bundle's,
 once the deploy uploads the SPA's source maps. How it works:
@@ -573,7 +663,8 @@ CI is Woodpecker: `.woodpecker/ci.yml` on every pull request, push to `main`, ve
 nightly cron run on `main`, and the browser steps in `.woodpecker/ci-browser.yml`, at the same
 time, on all of them but a push to `main`. Their steps are listed once, in
 [woodpecker-ci-setup.md](woodpecker-ci-setup.md). A `v*` tag also publishes the images
-(`.woodpecker/release.yml`). A product can deploy every push to `main`
+(`.woodpecker/release.yml`), then GitHub Actions creates the GitHub release
+(`.github/workflows/release.yml`). A product can deploy every push to `main`
 (`.woodpecker/deploy.yml.example`). A weekly cron scans the images for CVEs
 (`.woodpecker/image-scan.yml`). In Seed's own repository, a pull request's `browser` and
 `e2e-smoke` run in GitHub Actions instead (`.github/workflows/browser.yml`).

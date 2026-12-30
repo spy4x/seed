@@ -1,5 +1,6 @@
 import type { ReadonlySignal } from "@preact/signals"
 import { userChangeGroupId } from "@domain/identity"
+import { GROUPS_RECOVERY_ID } from "@domain/groups"
 
 /** What the pull reads and flushes: the stores, as far as the pull needs them. */
 export interface PullDependencies {
@@ -13,9 +14,9 @@ export interface PullDependencies {
     refresh(): Promise<void>
     groups: ReadonlySignal<readonly { id: string; changeSequence?: string }[]>
   }
-  notes: { refresh(): Promise<void>; groupId: ReadonlySignal<string | null> }
+  notes: { refresh(refreshId?: object): Promise<void>; groupId: ReadonlySignal<string | null> }
   /** The open group's tags, which the notes name; read with the notes. */
-  tags?: { refresh(): Promise<void>; groupId: ReadonlySignal<string | null> }
+  tags?: { refresh(refreshId?: object): Promise<void>; groupId: ReadonlySignal<string | null> }
   /** The members of the group whose settings are open. */
   members: { refresh(): Promise<void>; groupId: ReadonlySignal<string | null> }
   /** The import that is open, read again on its group's hint (`import.*` events ride on it). */
@@ -123,7 +124,7 @@ export function createPull(
   } = dependencies
   return async (hint?: { groupId: string }): Promise<void> => {
     if (dependencies.signal?.aborted) return
-    const gap = hint?.groupId === "groups:recovery" ? undefined : hint
+    const gap = hint?.groupId === GROUPS_RECOVERY_ID ? undefined : hint
     // The hint for this person's own changes (profile, push devices, selected group, inbox, the
     // first-steps checklist, preferences), sent after a change in another tab or a notification.
     if (gap?.groupId === userChangeGroupId(userId)) {
@@ -158,14 +159,17 @@ export function createPull(
     const ids = new Set(listed.map((g) => g.id))
     const due = gap ? listed.filter(({ id }) => gap.groupId === id) : listed
 
+    // One identity per hint: a later hint must never join a pull already under way.
+    const refreshId = {}
     const views = [notes, tags, members, imports].map((store) => ({
       store,
       id: store?.groupId.value,
     }))
     await Promise.all(
-      views.map(({ store, id }) =>
-        id && ids.has(id) && (!gap || gap.groupId === id) ? store?.refresh() : undefined
-      ),
+      views.map(({ store, id }) => {
+        if (!store || !id || !ids.has(id) || (gap && gap.groupId !== id)) return
+        return store === notes || store === tags ? store.refresh(refreshId) : store.refresh()
+      }),
     )
     copyQueue.keep(ids)
     for (const { id, changeSequence } of due) {
@@ -241,6 +245,7 @@ export function createChangeCheck(dependencies: ChangeCheckDependencies) {
       const holds = id === notes.groupId.value || id === tags?.groupId.value
       if (!holds && copyQueue.pulledAt(id) !== changeSequence) copyQueue.enqueue(id, changeSequence)
     }
+    const refreshId = {}
     await Promise.all(stores.map(async ([kind, store]) => {
       const groupId = store.groupId.value
       // A group that is gone from the list is never asked for, as in the pull.
@@ -248,7 +253,8 @@ export function createChangeCheck(dependencies: ChangeCheckDependencies) {
       if (groupId === null || sequence === undefined) return
       const last = held.get(kind)
       if (last?.groupId === groupId && last.sequence === sequence) return
-      await store.refresh()
+      if (kind === "notes" || kind === "tags") await store.refresh(refreshId)
+      else await store.refresh()
       held.set(kind, { groupId, sequence })
     }))
   }

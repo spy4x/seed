@@ -65,7 +65,7 @@ An app asks for approval in one of two ways: with [credentials a person created 
 it](token-api.md#credentials-for-an-app), or by publishing its own metadata document on a host the
 server trusts. The one trusted host is `claude.ai` (`apps/api/routes/mount-token-api.ts`).
 Claude Code uses it too, from your own computer, so the page then warns that any program there could
-have asked.
+have asked. For an app on any other host the page says to create credentials instead.
 
 ## With a token
 

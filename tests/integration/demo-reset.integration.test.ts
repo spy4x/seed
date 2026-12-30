@@ -1,7 +1,10 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import postgres from "postgres"
+import { BLOG_PUBLISH_JOB } from "@domain/blog"
 import { UserRole } from "@domain/identity"
+import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { DEV_ADMIN_EMAIL } from "@server/auth/demo-accounts.ts"
 import { enqueueJob, OUTBOX_CLEANUP_JOB } from "@server/jobs/jobs.ts"
 import { queueSubscriberIssue } from "@server/jobs/subscriber-issue.ts"
@@ -36,6 +39,8 @@ import {
 import { approveOAuthClient } from "./oauth-approval.ts"
 
 /** The public demo's wipe and reset (docs/demo.md), against a real Postgres. */
+
+const DAY_MS = 86_400_000
 
 Deno.test("the wipe empties every table but the kept ones, keeps the blog, its old addresses, its earlier versions, where it was shared and the contact links, queues every stored file for deletion, and never reuses an id", async () => {
   await withSchema(async (sql) => {
@@ -81,6 +86,8 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       SELECT ${uuidV7()}, v.id, c.id, 1, 3
       FROM post_videos v, blog_channels c ORDER BY c.id LIMIT 1
     `
+    // The record of a deleted mailed post: the seed writes none.
+    await sql`INSERT INTO blog_mailed_slugs (slug, sent_at) VALUES ('deleted-post', now())`
     // A website reader who left: the seed writes no unsubscribes, so this is the kept row.
     await websiteReader(sql, `left@seed.test`, { leaves: true })
     // An address the mail server refused for an issue: the seed writes none.
@@ -154,6 +161,8 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       { posts: number }[]
     >`SELECT COUNT(*)::int AS posts FROM blog_posts`
     expect(posts).toBe(seedPosts.length)
+    // Without the record, a deleted post's file would be mailed again after the night's wipe.
+    expect(wiped).not.toContain(`blog_mailed_slugs`)
     const [{ redirects }] = await sql<
       { redirects: number }[]
     >`SELECT COUNT(*)::int AS redirects FROM blog_slug_redirects`
@@ -442,5 +451,70 @@ Deno.test("the reset gives the demo post one video and one Short, and a second r
     await resetDemo(sql, options, DAY)
     expect(await sql`SELECT id, kind, file_key FROM post_videos ORDER BY kind`).toEqual(first)
     expect(files.stored.size).toBe(2)
+  })
+})
+
+Deno.test("a post a file moved earlier publishes and mails on the new day, once, across a reset (#3191)", async () => {
+  await withSchema(async (sql) => {
+    const wednesday = new Date(Date.now() + 2 * DAY_MS)
+    const friday = new Date(+wednesday + 2 * DAY_MS)
+    const [seed] = await readSeedPosts(denoFileSystem)
+    const file = (publishAt: Date) => ({
+      ...seed,
+      fields: { ...seed.fields, slug: "weekly", title: "Weekly", translationOf: null },
+      translationOf: null,
+      publishAt,
+      newsletter: true,
+      devto: false,
+    })
+    await upsertSeedPosts(sql, [file(friday)])
+    await upsertSeedPosts(sql, [file(wednesday)])
+    await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)
+
+    const processor = createOutboxProcessor({
+      sql,
+      mail: {
+        store: createPostgresAuthStore(sql),
+        sender: null,
+        brand: { webAppUrl: "http://app.localhost" },
+        log: () => {},
+      },
+      subscribers: { ...SUBSCRIBERS, siteUrl: "https://www.example.com" },
+      fetcher: () => Promise.resolve(new Response("<h1>Weekly</h1>")),
+      lane: { only: [BLOG_PUBLISH_JOB] },
+    })
+    const state = async () => {
+      const [post] = await sql<{ id: string }[]>`
+        SELECT id, status, version, published_at FROM blog_posts WHERE slug = 'weekly'
+      `
+      const [{ issues }] = await sql<{ issues: number }[]>`
+        SELECT COUNT(*)::int AS issues FROM subscriber_issue_content WHERE issue_id = ${post.id}
+      `
+      return { ...post, issues }
+    }
+    const { id } = await state()
+    // Reaching Wednesday: every time of the post moves back by the same interval.
+    const shift = +wednesday - Date.now() + 1000
+    await sql`
+      UPDATE blog_posts SET publish_at = publish_at - ${shift} * interval '1 millisecond'
+      WHERE id = ${id}
+    `
+    await sql`
+      UPDATE outbox_events SET available_at = available_at - ${shift} * interval '1 millisecond'
+      WHERE aggregate_id = ${id} AND processed_at IS NULL
+    `
+    await processor.drainOnce()
+    const published = await state()
+    expect(published).toMatchObject({ status: "published", issues: 1 })
+
+    // Friday: the job of the old date runs and finds the post settled.
+    const fridayJobs = await sql`
+      UPDATE outbox_events SET available_at = now() - interval '1 second'
+      WHERE aggregate_id = ${id} AND event_kind = ${BLOG_PUBLISH_JOB} AND processed_at IS NULL
+      RETURNING id
+    `
+    expect(fridayJobs).toHaveLength(1)
+    expect(await processor.drainOnce()).toMatchObject({ claimed: 1, failed: 0 })
+    expect(await state()).toEqual(published)
   })
 })

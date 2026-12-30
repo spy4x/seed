@@ -1,5 +1,6 @@
 import type {
   ApiSuccessResponse,
+  AuthRecoveryCode,
   ExistingAccountAnswer,
   InvitationMark,
   SignUpAccountExistsResponse,
@@ -30,6 +31,7 @@ import {
 import {
   clearSession,
   type PendingSecondFactor,
+  replaceSignIn,
   type SessionState,
   sessionState,
   type SessionUser,
@@ -84,13 +86,13 @@ export async function bootstrapSession(
   const owed = await settleOwedSignOut()
   if (owed !== `none` && owed !== `refused`) {
     signOutChosen.value = true
-    sessionState.value = {
+    replaceSignIn({
       ...sessionState.value,
       isReady: true,
       user: null,
       viewAs: undefined,
       isMfaRequired: false,
-    }
+    })
     return
   }
   type Profile = User & Pick<SessionState, "viewAs">
@@ -105,13 +107,13 @@ export async function bootstrapSession(
   // Earlier versions may have remembered the whole response, including the operator.
   const user = person && { ...person }
   if (user) delete user.viewAs
-  sessionState.value = {
+  replaceSignIn({
     ...sessionState.value,
     user,
     viewAs: confirmed ? profile.viewAs : undefined,
     isMfaRequired,
     isReady: true,
-  }
+  })
 }
 
 async function handleAuthResponse(
@@ -131,13 +133,13 @@ async function handleAuthResponse(
   // The mark is about this sign-up, not the person, so the kept profile leaves it out.
   const { invitationAccepted, ...user } = (result.data ?? {}) as User & InvitationMark
   forgetOwedSignOut()
-  sessionState.value = {
+  replaceSignIn({
     ...sessionState.value,
     viewAs: undefined,
     user: mfaRequired || !result.data ? null : user,
     isMfaRequired: mfaRequired,
     isReady: true,
-  }
+  })
   return { ok: true, mfaRequired, invitationAccepted }
 }
 
@@ -324,15 +326,19 @@ export async function signUp(
 }
 
 /**
- * The sign-up that waits for its code, `null` when none does, or `undefined` when the API could not
- * be reached and the page should keep asking.
+ * Reads the sign-up that waits for its code: `pending` is `null` when none does. A failed read says
+ * nothing about the sign-up, so the page offers to read it again.
  */
-export async function readWaitingSignUp(): Promise<WaitingPasswordSignUp | null | undefined> {
+export async function readWaitingSignUp(): Promise<
+  { ok: true; pending: WaitingPasswordSignUp | null } | Extract<SignUpStepAnswer, { ok: false }>
+> {
   try {
     const result = await apiFetch<WaitingPasswordSignUpResponse>(`/api/auth/password/sign-up`)
-    return result.ok ? result.data.pending : undefined
+    return result.ok
+      ? { ok: true, pending: result.data.pending }
+      : { ok: false, error: result.error.message, refusal: result.error }
   } catch (_unreachable) {
-    return undefined
+    return UNREACHED
   }
 }
 
@@ -420,8 +426,11 @@ async function dropPushSubscription(): Promise<void> {
 
 const leaving = new WeakSet<NonNullable<SessionState["viewAs"]>>()
 
-/** Only end the current support view once the server confirms it is gone. */
-export async function leaveSupportView(): Promise<boolean> {
+/**
+ * Only end the current support view once the server confirms it is gone. `onLeft` runs just before
+ * the session is cleared, so a page can move away while the sign-in gate still sees a session.
+ */
+export async function leaveSupportView(onLeft?: () => void): Promise<boolean> {
   const { user, viewAs } = sessionState.value
   if (!user || !viewAs || leaving.has(viewAs)) return false
   leaving.add(viewAs)
@@ -440,6 +449,7 @@ export async function leaveSupportView(): Promise<boolean> {
   const current = sessionState.value
   if (current.user?.id !== user.id || current.viewAs !== viewAs) return false
   signOutChosen.value = true
+  onLeft?.()
   clearSession()
   return true
 }
@@ -465,14 +475,16 @@ export async function signOut(): Promise<void> {
   clearSession()
 }
 
+/** Both proofs complete the same pending sign-in. Only the request shape differs. */
 export async function checkTotp(
-  otp: string,
+  proof: string | AuthRecoveryCode,
 ): Promise<{ ok: boolean; error?: string; refusal?: ErrorAnswer; offline?: boolean }> {
   let result
   try {
-    result = await apiFetch<SessionUser>(`/api/auth/totp/check`, {
+    const otp = typeof proof === `string`
+    result = await apiFetch<SessionUser>(otp ? `/api/auth/totp/check` : `/api/auth/totp/recover`, {
       method: `POST`,
-      body: JSON.stringify({ otp }),
+      body: JSON.stringify(otp ? { otp: proof } : proof),
     })
   } catch (_unreachable) {
     return { ok: false, offline: true }
@@ -481,11 +493,11 @@ export async function checkTotp(
     return { ok: false, error: result.error.message, refusal: result.error }
   }
   forgetOwedSignOut()
-  sessionState.value = {
+  replaceSignIn({
     ...sessionState.value,
     user: result.data,
     viewAs: undefined,
     isMfaRequired: false,
-  }
+  })
   return { ok: true }
 }

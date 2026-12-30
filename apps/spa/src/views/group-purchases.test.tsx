@@ -20,6 +20,7 @@ import {
 import { GroupRole } from "@domain/groups"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
+import { selectionStore } from "../state/selection.ts"
 import { toasts } from "../state/toasts.ts"
 import { billingAddress, GroupBillingView } from "./BillingViews.tsx"
 
@@ -44,6 +45,8 @@ const purchase = (n: number): GroupPurchase => ({
 })
 const OLD = purchase(1)
 const NEW = purchase(2)
+const PLAN = { ...purchase(3), productId: "plan_launch", grantsPlan: PRO_PLAN_ID }
+const RETURN = `${PAGE}?purchase=done&for=plan&plan=pro&after=${OLD.id}`
 const OWNER: GroupBilling = {
   enabled: true,
   planId: FREE_PLAN_ID,
@@ -84,7 +87,7 @@ beforeAll(() => {
   globalThis.fetch = (input) => {
     const url = String(input)
     if (offline && url.endsWith(`/billing`)) return Promise.reject(new TypeError(`Offline`))
-    if (url.endsWith(`/purchase`) && opening) return opening
+    if ((url.endsWith(`/purchase`) || url.endsWith(`/checkout`)) && opening) return opening
     return Promise.resolve(
       url.endsWith(`/billing`)
         ? Response.json({ billing: served })
@@ -106,6 +109,8 @@ afterEach(async () => {
   offline = false
   opening = null
   billingStore.reset()
+  selectionStore.groupId.value = null
+  sessionStorage.removeItem(`billing-picker`)
   toasts.clear()
 })
 
@@ -146,6 +151,90 @@ async function arrives(...purchases: GroupPurchase[]) {
 const waits = () => root!.querySelector("[data-e2e=purchase-confirming]") !== null
 const historyToasts = () =>
   toasts.list.value.filter((toast) => toast.dataE2E === "purchase-confirmed").length
+
+describe(`the picker after checkout`, () => {
+  const link = () => root!.querySelector(`a[href^="/imports/new"]`)
+  const paid = { ...OWNER, planId: PRO_PLAN_ID, subscribed: true }
+  function remember(group: string, kind: string) {
+    selectionStore.groupId.value = GROUP
+    sessionStorage.setItem(
+      `billing-picker`,
+      new URLSearchParams({
+        group,
+        flow: `checkout`,
+        plan: PRO_PLAN_ID,
+        picker: `kind=${kind}&next=evil`,
+      }).toString(),
+    )
+  }
+
+  /** Follow the plan button through the real store, stopping at the provider navigation. */
+  async function pay(button: HTMLElement) {
+    opening = Promise.resolve(Response.json({ url: `https://checkout.stripe.com/c/pay/example` }))
+    Object.assign(globalThis, { location: { assign() {} } })
+    try {
+      await act(() => button.click())
+      await settle()
+    } finally {
+      Object.assign(globalThis, { location: window.location })
+    }
+    await leave()
+    billingStore.reset()
+  }
+
+  it(`offers the picker only once the subscription arrives`, async () => {
+    selectionStore.groupId.value = GROUP
+    await visit(`${PAGE}?picker=kind%3Dnotes`)
+    const checkout = root!.querySelector<HTMLElement>(`[data-e2e=billing-checkout]`)!
+    await act(() => checkout.click())
+    await settle()
+    expect(sessionStorage.getItem(`billing-picker`)).toBeNull()
+    await pay(checkout)
+    await visit(`${PAGE}?checkout=done`)
+    expect(link() === null).toBe(true)
+    served = paid
+    await arrives()
+    expect(link()?.getAttribute(`href`)).toBe(`/imports/new?kind=notes`)
+    expect(link()?.textContent).toContain(`Import notes`)
+    expect(sessionStorage.getItem(`billing-picker`)).toBeNull()
+    selectionStore.groupId.value = `other`
+    await settle()
+    expect(link() === null).toBe(true)
+  })
+
+  it(`offers the picker after a matching one-time plan grant`, async () => {
+    selectionStore.groupId.value = GROUP
+    served = {
+      ...OWNER,
+      products: [{ id: PLAN.productId, amount: 500, currency: `EUR`, grantsPlan: PRO_PLAN_ID }],
+    }
+    await visit(`${PAGE}?picker=kind%3Dnotes`)
+    await pay(root!.querySelector<HTMLElement>(`[data-e2e=plan-offer-buy]`)!)
+    served = { ...OWNER, planId: PRO_PLAN_ID, owned: true }
+    await visit(RETURN)
+    await arrives(NEW)
+    expect(link() === null).toBe(true)
+    await arrives(PLAN)
+    expect(link()?.getAttribute(`href`)).toBe(`/imports/new?kind=notes`)
+  })
+
+  for (
+    const [reason, path, group, kind, manager] of [
+      [`ordinary billing`, PAGE, GROUP, `notes`, true],
+      [`another group`, `${PAGE}?checkout=done`, `other`, `notes`, true],
+      [`unknown kind`, `${PAGE}?checkout=done`, GROUP, `unknown`, true],
+      [`lost permission`, `${PAGE}?checkout=done`, GROUP, `notes`, false],
+    ] as const
+  ) {
+    it(`discards the picker for ${reason}`, async () => {
+      remember(group, kind)
+      served = { ...paid, canManage: manager }
+      await visit(path)
+      expect(link() === null).toBe(true)
+      expect(sessionStorage.getItem(`billing-picker`)).toBeNull()
+    })
+  }
+})
 
 describe(`the Billing tab`, () => {
   it(`shows the offline message when the first billing read fails`, async () => {
@@ -272,12 +361,21 @@ describe("the Billing tab after a one-time purchase", () => {
     expect(root!.querySelector("[data-e2e=group-purchases]")).toBeNull()
   })
 
-  it("says the group has the plan once the plan's purchase arrives", async () => {
-    await visit(`${PAGE}?purchase=done&for=plan`)
+  it("keeps a Pro subscriber waiting when credits arrive before the plan purchase", async () => {
+    served = { ...OWNER, planId: PRO_PLAN_ID, subscribed: true }
+    const history = await visit(RETURN)
+    await arrives(NEW)
+    expect([historyToasts(), history.at(-1)]).toEqual([0, RETURN])
+    await leave()
+    billingStore.reset()
+    const reloaded = await visit(RETURN)
+    expect(root!.querySelector("[data-e2e=billing-purchase-confirming]")).not.toBeNull()
 
-    served = { ...served, planId: "pro", owned: true }
-    await arrives({ ...NEW, productId: "plan_launch" })
+    served = { ...served, owned: true }
+    await arrives(PLAN, NEW)
+    await arrives(PLAN, NEW)
 
+    expect(reloaded.at(-1)).toBe(PAGE)
     expect(toasts.list.value.map(({ type, title, body }) => [type, title, body])).toEqual([
       [
         "success",
@@ -285,6 +383,35 @@ describe("the Billing tab after a one-time purchase", () => {
         `“\u2068Home\u2069” now has the ${findPlan(PRO_PLAN_ID)!.name} plan.`,
       ],
     ])
+  })
+
+  it("confirms once when the plan arrived before the return and keeps the yearly period", async () => {
+    served = { ...OWNER, planId: PRO_PLAN_ID, owned: true, purchases: [PLAN] }
+    const history = await visit(`${RETURN}&period=year`)
+    expect(history.at(-1)).toBe(`${PAGE}?period=year`)
+    expect(toasts.list.value.map(({ type }) => type)).toEqual(["success"])
+  })
+
+  it("waits for both a new unrefunded grant of the requested plan and effective ownership", async () => {
+    served = { ...OWNER, planId: PRO_PLAN_ID, owned: true }
+    const history = await visit(RETURN)
+    await arrives({ ...PLAN, id: OLD.id }, { ...PLAN, refundedAt: PLAN.purchasedAt }, {
+      ...NEW,
+      grantsPlan: "business",
+    })
+    expect([historyToasts(), history.at(-1)]).toEqual([0, RETURN])
+    served = { ...served, owned: false }
+    await arrives(PLAN)
+    expect([historyToasts(), history.at(-1)]).toEqual([0, RETURN])
+    served = { ...served, owned: true, planId: "business" }
+    await arrives(PLAN)
+    expect([historyToasts(), history.at(-1)]).toEqual([0, RETURN])
+  })
+
+  it("points legacy plan returns to history even on a paid plan", async () => {
+    served = { ...OWNER, planId: PRO_PLAN_ID, owned: true, purchases: [NEW] }
+    await visit(`${PAGE}?purchase=done&for=plan`)
+    expect(toasts.list.value.map(({ type }) => type)).toEqual(["info"])
   })
 
   it("marks only the pressed Buy button as busy, not the plan's", async () => {
@@ -301,8 +428,13 @@ describe("the Billing tab after a one-time purchase", () => {
 })
 
 describe("billingAddress", () => {
+  it(`retains the picker across period changes`, () => {
+    expect(billingAddress(GROUP, BillingPeriod.Yearly, `picker=kind%3Dnotes`)).toBe(
+      `${PAGE}?picker=kind%3Dnotes&period=year`,
+    )
+  })
   it("keeps the wait for a purchase while the owner picks a billing period", () => {
-    const waiting = `purchase=done&after=${OLD.id}`
+    const waiting = `purchase=done&for=plan&plan=pro&after=${OLD.id}`
     expect(billingAddress(GROUP, BillingPeriod.Yearly, waiting)).toBe(
       `${PAGE}?${waiting}&period=year`,
     )

@@ -8,6 +8,7 @@ import {
   type SignedPictureUpload,
   type User,
 } from "@domain/identity"
+import { viewOnlyRefusal } from "../i18n.ts"
 import { callCommand } from "../modules.ts"
 import type { KeyedMessage } from "@ui/shell/message.ts"
 import { putWithProgress } from "./attachments.ts"
@@ -116,7 +117,7 @@ export function createPictureStore(dependencies: PictureDependencies) {
       dependencies.setUser(user)
       announcement.value = { key: `ProfilePicture.saved` }
     } catch (cause) {
-      refuse(refusalOf(cause, file, dependencies.locale()))
+      refuse(viewOnlyRefusal(cause) ?? refusalOf(cause, file, dependencies.locale()))
     } finally {
       // Its failure only leaves the upload waiting until it expires.
       if (signed) await dependencies.cancel({ id: signed.id }).catch(() => {})
@@ -145,8 +146,8 @@ export function createPictureStore(dependencies: PictureDependencies) {
       const { user } = await dependencies.remove()
       dependencies.setUser(user)
       announcement.value = { key: `ProfilePicture.removed` }
-    } catch {
-      refuse(REMOVE_FAILED)
+    } catch (cause) {
+      refuse(viewOnlyRefusal(cause) ?? REMOVE_FAILED)
     } finally {
       status.value = `idle`
     }

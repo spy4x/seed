@@ -16,7 +16,7 @@ import { type ComponentChildren, h } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { type Site, SiteLanguage, useSite } from "./use-site.tsx"
 import { localePath, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
-import type { Language } from "@domain/identity"
+import { isSiteLanguage, type Language, LANGUAGES } from "@domain/identity"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
 import { siteEnglishText } from "@ui/newsletter/site-text.ts"
@@ -143,7 +143,9 @@ describe("the feature pages", () => {
 
   // `/features/admin` itself never reaches this handler on the built server: the router sends it to
   // `routes/features/admin.ts` (e2e/mpa/features.mpa.ts checks it there).
-  it("sends another language's /features/admin to the admin panel's page in that language", async () => {
+  it("sends another language's /features/admin to the admin panel's page in that language", {
+    ignore: !isSiteLanguage(`de`),
+  }, async () => {
     expect(await get(`/de/features/admin`)).toMatchObject({ status: 301, location: `/de/admin` })
   })
 
@@ -175,7 +177,9 @@ describe("the feature pages", () => {
     }
   })
 
-  it("answers another language's address in that language, naming and offering every version", async () => {
+  it("answers another language's address in that language, naming and offering every version", {
+    ignore: !isSiteLanguage(`fr`),
+  }, async () => {
     const { status, html } = await get(`/fr/features/sign-in`)
 
     expect(status).toBe(200)
@@ -192,10 +196,12 @@ describe("the feature pages", () => {
       [`x-default`, `/features/sign-in`],
     ])
     // The language picker goes to the same page in German, not to /de/features.
-    expect(html).toContain(`<a href="/de/features/sign-in" hreflang="de"`)
+    expect(html.includes(`<a href="/de/features/sign-in" hreflang="de"`)).toBe(isSiteLanguage(`de`))
   })
 
-  it("keeps a French page's links to the other feature pages in French", async () => {
+  it("keeps a French page's links to the other feature pages in French", {
+    ignore: !isSiteLanguage(`fr`),
+  }, async () => {
     const { html } = await get(`/fr/features/sign-in`)
     const band = html.match(/id="other-features-title"[\s\S]*?data-e2e="feature-page-all"/)?.[0] ??
       ``
@@ -210,20 +216,26 @@ describe("the feature pages", () => {
     const guide = (html: string) =>
       html.match(/<a\s+href="([^"]+)"[^>]*data-e2e="feature-page-guide"/)?.[1]
 
-    expect(guide((await get(`/fr/features/billing`)).html)).toBe(`/fr/docs/billing`)
+    const github = /^https:\/\/github\.com\/spy4x\/seed\/blob\/main\/docs\//
+
     expect(guide((await get(`/features/offline`)).html)).toBe(`/docs/offline`)
-    expect(guide((await get(`/fr/features/sign-in`)).html)).toMatch(
-      /^https:\/\/github\.com\/spy4x\/seed\/blob\/main\/docs\//,
-    )
+    expect(guide((await get(`/features/sign-in`)).html)).toMatch(github)
+    if (isSiteLanguage(`fr`)) {
+      expect(guide((await get(`/fr/features/billing`)).html)).toBe(`/fr/docs/billing`)
+      expect(guide((await get(`/fr/features/sign-in`)).html)).toMatch(github)
+    }
   })
 
   it("links the billing and offline cards on /features to their guides on the site", async () => {
-    const { html } = await get(`/de/features`)
+    const cases = [[`en`, ``], [`de`, `/de`]] as const
+    for (const [, prefix] of cases.filter(([language]) => isSiteLanguage(language))) {
+      const { html } = await get(`${prefix}/features`)
 
-    expect(html).toContain(`href="/de/docs/billing"`)
-    expect(html).toContain(`href="/de/docs/offline"`)
-    expect(html).not.toContain(`docs/billing.md`)
-    expect(html).not.toContain(`docs/offline.md`)
+      expect(html).toContain(`href="${prefix}/docs/billing"`)
+      expect(html).toContain(`href="${prefix}/docs/offline"`)
+      expect(html).not.toContain(`docs/billing.md`)
+      expect(html).not.toContain(`docs/offline.md`)
+    }
   })
 
   it("answers an unknown feature with a 404 that leads to every feature", async () => {
@@ -237,7 +249,8 @@ describe("the feature pages", () => {
     expect(html).toMatch(/<meta name="robots" content="noindex/)
   })
 
-  for (const prefix of [``, `/ru`, `/de`]) {
+  const prefixes = [``, `/ru`, `/de`]
+  for (const prefix of prefixes.filter((p) => p === `` || isSiteLanguage(p.slice(1)))) {
     it(`names one language prefix in the canonical address and language links of a missing feature at ${prefix}/features (#1475)`, async () => {
       const { status, html } = await get(`${prefix}/features/no-such-xyz`)
 
@@ -272,7 +285,9 @@ describe("the feature pages", () => {
     }
   })
 
-  it("describes a translated page in its own language, with its trail in that language", async () => {
+  it("describes a translated page in its own language, with its trail in that language", {
+    ignore: !isSiteLanguage(`de`),
+  }, async () => {
     const german = siteTranslator(`de`)
     const graph = jsonLdGraph((await get(`/de/features/sign-in`)).html)
     const webPage = graph.find((entity) => entity["@type"] === `WebPage`)!
@@ -306,7 +321,7 @@ describe("the feature pages", () => {
 
   it("answers each /features question in words that stand alone, with no pointer up or down the page, in every language", async () => {
     expect(Object.keys(POINTS_UP_OR_DOWN).sort(), `a language has no words in the table`)
-      .toEqual([...SITE_LANGUAGES].sort())
+      .toEqual([...LANGUAGES].sort())
     for (const language of SITE_LANGUAGES) {
       const faq = jsonLdGraph((await get(localePath(language, `/features`))).html)
         .find((entity) => entity["@type"] === `FAQPage`) as {
@@ -323,16 +338,18 @@ describe("the feature pages", () => {
   })
 
   it("links each feature on /features that has a page of its own, in the page's language", async () => {
-    for (const [path, prefix] of [[`/features`, ``], [`/de/features`, `/de`]]) {
+    const cases = [[`en`, ``], [`de`, `/de`]] as const
+    for (const [, prefix] of cases.filter(([language]) => isSiteLanguage(language))) {
+      const path = `${prefix}/features`
       const { html } = await get(path)
       for (const page of FEATURE_PAGES) {
         expect(html, path).toMatch(
           new RegExp(`<a href="${prefix}/features/${page.slug}"[^>]*data-e2e="feature-more-link"`),
         )
       }
+      expect(html, path).toMatch(
+        new RegExp(`<a href="${prefix}/admin"[^>]*data-e2e="feature-more-link"`),
+      )
     }
-    expect((await get(`/de/features`)).html).toMatch(
-      /<a href="\/de\/admin"[^>]*data-e2e="feature-more-link"/,
-    )
   })
 })

@@ -8,8 +8,12 @@ import { Window } from "happy-dom"
 import type { VNode } from "preact"
 import { render } from "preact-render-to-string"
 import { compile } from "tailwindcss"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { ApiTokenAccess } from "@domain/api-tokens"
+import ar from "@i18n/app/ar.ts"
+import en from "@i18n/app/en.ts"
+import ru from "@i18n/app/ru.ts"
 import {
   APPROVAL_DEAD_ENDS,
   ApprovalDeadEnd,
@@ -149,7 +153,7 @@ describe("the approval page", () => {
   })
 
   it("shows an error no field owns above the form, and gives it the focus", () => {
-    for (const error of ["locked", "failed"] as const) {
+    for (const error of [{ retryAfterSeconds: 60 }, "failed"] as const) {
       const root = screen({ error })
       const focused = [...root.querySelectorAll("[autofocus]")]
       expect(focused.map((element) => element.getAttribute("data-e2e"))).toEqual(["approval-error"])
@@ -159,6 +163,52 @@ describe("the approval page", () => {
       expect(notice.closest("form")).toBe(null)
       const position = notice.compareDocumentPosition(root.querySelector("form")!)
       expect(position & window.Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+    }
+  })
+
+  it("says how long a locked person waits, never less than the wait and in hours from two on", () => {
+    const table: [number, string][] = [
+      [1, "1 minute"],
+      [60, "1 minute"],
+      [61, "2 minutes"],
+      [900, "15 minutes"],
+      [7140, "119 minutes"],
+      [7141, "2 hours"],
+      [7200, "2 hours"],
+      [7201, "3 hours"],
+      [86400, "24 hours"],
+    ]
+    for (const [retryAfterSeconds, wait] of table) {
+      const notice = screen({ error: { retryAfterSeconds } })
+        .querySelector("[data-e2e=approval-error]")!
+      expect([retryAfterSeconds, notice.textContent])
+        .toEqual([retryAfterSeconds, `Too many wrong attempts. Try again in ${wait}.`])
+    }
+  })
+
+  it("puts the wait in the plural form its number takes", () => {
+    const table = [
+      ["ru", ru, 60, "через 1 минуту."],
+      ["ru", ru, 120, "через 2 минуты."],
+      ["ru", ru, 900, "через 15 минут."],
+      ["ru", ru, 7200, "через 2 часа."],
+      ["ru", ru, 18_000, "через 5 часов."],
+      ["ar", ar, 60, "بعد دقيقة واحدة."],
+      ["ar", ar, 120, "بعد دقيقتين."],
+      ["ar", ar, 180, "بعد 3 دقائق."],
+      ["ar", ar, 900, "بعد 15 دقيقة."],
+      ["ar", ar, 7200, "بعد ساعتين."],
+      ["ar", ar, 86_400, "بعد 24 ساعة."],
+    ] as const
+    for (const [language, translation, retryAfterSeconds, wait] of table) {
+      const t = createTranslator({ language, catalogs: [{ source: en, translation }] })
+      const notice = page(
+        <I18nContext.Provider value={t}>
+          <ApprovalScreen {...PROPS} error={{ retryAfterSeconds }} />
+        </I18nContext.Provider>,
+      ).querySelector("[data-e2e=approval-error]")!
+      // Arabic sets each value apart with two invisible direction marks.
+      expect(notice.textContent!.replace(/[\u2068\u2069]/g, "")).toContain(wait)
     }
   })
 
@@ -181,19 +231,33 @@ describe("the approval page", () => {
         .querySelector("a[href='/profile/api-tokens']")
       return link?.textContent?.trim() === "Open app credentials"
     })
-    expect(leads).toEqual(["unknown", "redirectOwn", "notYours"])
+    expect(leads).toEqual(["unknown", "untrusted", "redirectOwn", "notYours"])
+  })
+
+  it("tells the person to wait only for an app whose details failed to load", () => {
+    const waits = Object.keys(APPROVAL_DEAD_ENDS).filter((kind) =>
+      /wait|minute/i.test(
+        page(<ApprovalDeadEnd kind={kind as ApprovalDeadEndKind} app="claude.ai" />).textContent!,
+      )
+    )
+    expect(waits).toEqual(["unreachable"])
   })
 
   it("leaves no English outside the catalog, on the form and on every dead end", () => {
     const nodes = [
-      <ApprovalScreen key="choice" {...PROPS} loopback error="locked" />,
+      <ApprovalScreen key="choice" {...PROPS} loopback error={{ retryAfterSeconds: 900 }} />,
       <ApprovalScreen
         key="stated"
         {...PROPS}
         groups={[{ ...ONE[0], replaces: "Jan 1" }]}
         error="codeInvalid"
       />,
-      <ApprovalScreen key="own" {...PROPS} credentialsCreated="Jan 2" />,
+      <ApprovalScreen
+        key="own"
+        {...PROPS}
+        credentialsCreated="Jan 2"
+        error={{ retryAfterSeconds: 7200 }}
+      />,
       ...Object.keys(APPROVAL_DEAD_ENDS).map((kind) => (
         <ApprovalDeadEnd kind={kind as ApprovalDeadEndKind} app="claude.ai" />
       )),

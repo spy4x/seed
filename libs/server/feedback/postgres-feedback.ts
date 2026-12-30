@@ -114,14 +114,17 @@ export class PostgresFeedback {
     `
   }
 
-  /** The newest approved quotes, with only the attribution their senders agreed to. */
+  /**
+   * The newest approved quotes, with only the attribution their senders agreed to. A sender whose
+   * account waits to be deleted has none until they restore it.
+   */
   async publicTestimonials() {
     return await this.sql<Pick<FeedbackFields, `message` | `quoteName` | `quotePictureId`>[]>`
       SELECT f.message, f.quote_name,
         CASE WHEN u.picture_id = f.quote_picture_id AND u.picture_state = ${PictureState.Ready}
           THEN f.quote_picture_id END AS quote_picture_id
       FROM feedback f JOIN users u ON u.id = f.user_id
-      WHERE f.may_quote AND f.testimonial_approved AND NOT f.seeded
+      WHERE f.may_quote AND f.testimonial_approved AND NOT f.seeded AND u.deleted_at IS NULL
       ORDER BY f.created_at DESC, f.id DESC
       LIMIT 3
     `
@@ -270,7 +273,9 @@ export class PostgresFeedback {
       }
       if (item.testimonialApproved === approved) return { changed: false }
       await tx`UPDATE feedback SET testimonial_approved = ${approved} WHERE id = ${id}`
-      const kind = approved ? `feedback.testimonial_approved` : `feedback.testimonial_withdrawn`
+      const kind = approved
+        ? FEEDBACK_AUDIT_KINDS.testimonialApproved
+        : FEEDBACK_AUDIT_KINDS.testimonialWithdrawn
       await tx`
         INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, entity_id)
         VALUES (${kind}, ${actor.userId}, ${actor.requestId}, ${FEEDBACK_ENTITY}, ${id})

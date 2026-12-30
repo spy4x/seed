@@ -197,7 +197,35 @@ Deno.test("the worker cancels the handed-over subscription at its period's end",
       },
     )
 
+    // https://github.com/spy4x/seed/issues/2369
+    await t.step("the job flags a renewing subscription without a customer and ends", async () => {
+      const groupId = await newGroup(sql)
+      await subscribe(sql, groupId)
+      await sql`UPDATE subscriptions SET provider_customer_id = NULL WHERE group_id = ${groupId}`
+      await handOver(sql, groupId)
+      const { provider, calls } = cancelProvider()
+      const { lines, log } = capturingLogger()
+      const processor = loggingProcessor(sql, mail, log, undefined, { provider })
+
+      expect((await processor.drainOnce()).failed).toBe(0)
+      expect((await cancelJobs(sql, groupId))[0].processed).toBe(true)
+      expect(calls).toEqual([])
+      expect(lines).toContainEqual(expect.objectContaining({
+        level: `error`,
+        msg: `renewing subscription sub_${groupId} of group ${groupId} was not cancelled: ` +
+          `the provider customer is missing`,
+      }))
+    })
+
     const leftAlone: [string, (groupId: string) => Promise<unknown>][] = [
+      [
+        `ending without a customer`,
+        (groupId) =>
+          sql`
+            UPDATE subscriptions SET provider_customer_id = NULL, cancel_at_period_end = TRUE
+            WHERE group_id = ${groupId}
+          `,
+      ],
       [`gone`, (groupId) => sql`DELETE FROM subscriptions WHERE group_id = ${groupId}`],
       [
         `ended`,
@@ -215,15 +243,18 @@ Deno.test("the worker cancels the handed-over subscription at its period's end",
       ],
     ]
     for (const [state, change] of leftAlone) {
-      await t.step(`a subscription ${state} gets no call`, async () => {
+      await t.step(`a subscription ${state} gets no call or error`, async () => {
         const groupId = await handedOverGroup(sql)
         await change(groupId)
         const { provider, calls } = cancelProvider()
+        const { lines, log } = capturingLogger()
+        const processor = loggingProcessor(sql, mail, log, undefined, { provider })
 
-        expect((await worker(sql, provider).processor.drainOnce()).failed).toBe(0)
+        expect((await processor.drainOnce()).failed).toBe(0)
 
         expect((await cancelJobs(sql, groupId))[0].processed).toBe(true)
         expect(calls).toEqual([])
+        expect(lines.filter((line) => line.level === `error`)).toEqual([])
       })
     }
 
@@ -263,19 +294,26 @@ Deno.test("the worker cancels the handed-over subscription at its period's end",
       expect(new Set(calls.map((call) => call.idempotencyKey)).size).toBe(2)
     })
 
-    await t.step("with billing off the job logs an error and ends", async () => {
-      const groupId = await handedOverGroup(sql)
-      const { lines, log } = capturingLogger()
-      const processor = loggingProcessor(sql, mail, log)
+    for (
+      const [reason, provider] of [
+        [`billing off`, undefined],
+        [`no cancellation support`, {} as BillingProvider],
+      ] as const
+    ) {
+      await t.step(`with ${reason} the job logs an error and ends`, async () => {
+        const groupId = await handedOverGroup(sql)
+        const { lines, log } = capturingLogger()
+        const processor = loggingProcessor(sql, mail, log, undefined, { provider })
 
-      expect((await processor.drainOnce()).failed).toBe(0)
+        expect((await processor.drainOnce()).failed).toBe(0)
 
-      expect((await cancelJobs(sql, groupId))[0].processed).toBe(true)
-      expect(lines).toContainEqual(expect.objectContaining({
-        level: `error`,
-        msg: `the handed-over subscription sub_${groupId} of group ${groupId} was not ` +
-          `cancelled: billing is off, or its provider cannot cancel at a period's end`,
-      }))
-    })
+        expect((await cancelJobs(sql, groupId))[0].processed).toBe(true)
+        expect(lines).toContainEqual(expect.objectContaining({
+          level: `error`,
+          msg: `the handed-over subscription sub_${groupId} of group ${groupId} was not ` +
+            `cancelled: billing is off, or its provider cannot cancel at a period's end`,
+        }))
+      })
+    }
   })
 })

@@ -304,7 +304,8 @@ function postNamed(tx: postgres.TransactionSql, slug: string) {
 
 /**
  * Writes `posts` to the blog, matched by slug, in one transaction, then queues the `blog.publish`
- * jobs they need. Originals are written before their translations, which point at them.
+ * jobs they need, one at an earlier date a file now names included. Originals are written before
+ * their translations, which point at them.
  *
  * - A post a file wrote is matched by its file's slug, or by the old slug an operator's Change
  *   URL left. A renamed post keeps its new slug, so its old address still redirects to it.
@@ -321,7 +322,9 @@ function postNamed(tx: postgres.TransactionSql, slug: string) {
  * then; one in the past publishes it with that date. `newsletter: true` stores the default list,
  * so the job emails the post once when it is live. `newsletter: false` stores no list and records
  * the post as mailed (`newsletter_sent_at`), so it is never emailed, also when an operator adds a
- * list later. A post already mailed keeps its list and record. Answers how many posts it wrote.
+ * list later. A post already mailed keeps its list and record. A post created at a slug that
+ * deleting a mailed post recorded (`blog_mailed_slugs`) gets no list and that record, so it is not
+ * mailed again. Answers how many posts it wrote.
  */
 export async function upsertSeedPosts(
   sql: postgres.Sql,
@@ -376,7 +379,14 @@ export async function upsertSeedPosts(
       // The publish job records when it ran, which can be later than the file's date.
       const alreadyPublished = existing?.status === `published` &&
         existing.publishAt?.getTime() === post.publishAt.getTime()
-      const mailed = existing?.newsletterSentAt ?? null
+      let mailed = existing?.newsletterSentAt ?? null
+      if (!existing) {
+        // Read after the lookup above, which waits for a delete's lock, so its record is seen.
+        const [record] = await tx<{ sentAt: Date }[]>`
+          SELECT sent_at FROM blog_mailed_slugs WHERE slug = ${post.fields.slug}
+        `
+        mailed = record?.sentAt ?? null
+      }
       const wanted: StoredPost = {
         // A renamed post keeps the operator's slug: its file's is its old address now.
         slug: existing?.slug ?? post.fields.slug,

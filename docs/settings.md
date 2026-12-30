@@ -43,6 +43,8 @@ default, never a value to keep for a secret.
 | `MPA_UMAMI_WEBSITE_ID` | The website's id in that Umami. It is public.                                                                | empty              | [Analytics](analytics.md)                      |
 | `SPA_UMAMI_WEBSITE_ID` | The app's id in the website's Umami, a second website there. The app sends its four events to `MPA_UMAMI_ORIGIN` under it, and the admin app's Stats page counts them. Empty: none. It is public. | empty | [Analytics](analytics.md#the-apps-events) |
 | `INDEXNOW_KEY`         | The website's IndexNow key, 8 to 128 letters, digits and dashes. Public. Empty turns IndexNow off.           | empty              | [Blog](blog.md#indexnow), [Catalog](catalog.md#indexnow) |
+| `SECURITY_CONTACT` | Where to report a security problem: an email address or an `https://` address. The website publishes it in `/.well-known/security.txt`. Empty: no such file. | empty | [The three apps](apps.md#reporting-a-security-problem) |
+| `SECURITY_PAGE` | The path of the website's page on how data is protected, such as `/security`. Sign-up links to it and `security.txt` names it. Empty: no link. | empty | [The three apps](apps.md#reporting-a-security-problem) |
 | `DEMO_ORIGIN` | A demo on its own host, an `https://` origin. Every try link goes to its `/try`. Empty keeps them on the app. | empty | [The public demo](demo.md#a-demo-on-its-own-host) |
 | `DEVTO_API_KEY`        | A Dev.to API key, read by the worker. Secret. Set, it copies each live post to Dev.to once. Empty turns it off. | empty              | [Blog](blog.md#the-devto-cross-post)           |
 | `BLOG_POST_FILES`      | `true` publishes the post files of `libs/server/blog/seed-posts/` at every worker start. Delete Seed's own first. | empty | [Blog](blog.md#posts-kept-as-files) |
@@ -99,7 +101,7 @@ sized for `DB_MEM_LIMIT=2048m`. Raise them together with the limit.
 | `PROXY_LOG_LEVEL`                    | Traefik's log level. `debug` logs every request: use it on your own machine only.      | `info`          |                                                                   |
 | `PROXY_HTTPS_HOST_PORT`              | Where the proxy listens for HTTPS. A server sets `443`.                                | `127.0.0.1:443` | [Deploy](deploy.md#the-env-file)                                  |
 | `PROXY_HTTP_HOST_PORT`               | Where the proxy listens for HTTP. A server sets `80`.                                  | `127.0.0.1:80`  | [Deploy](deploy.md#the-env-file)                                  |
-| `TRAEFIK_ACME_EMAIL`                 | Where Let's Encrypt sends expiry notices. It refuses `example.com`; empty sends none.  | empty           | [Certificates](certificates.md)                                   |
+| `TRAEFIK_ACME_EMAIL`                 | Contact address for the Let's Encrypt account. It refuses `example.com`.              | empty           | [Certificates](certificates.md)                                   |
 | `TRAEFIK_CERT_RESOLVER`              | The resolver the production routes use. Set your shared Traefik's name, if it has one. | `myresolver`    | [Several projects](several-projects.md#a-traefik-you-already-run) |
 
 Keep the two proxy ports on `127.0.0.1` on your own machine: in development the proxy serves routes
@@ -193,6 +195,7 @@ since that is Grafana's built-in password.
 | `DEMO_SIGN_UP_URL`                       | With `DEMO_MODE=true`, the real sign-up page the guest banner links to. Unset: no link.           | empty            | [The public demo](demo.md)                |
 | `GUEST_MODE`                             | "Try it now" without signing up. On unless `false`.                                               | empty            | [Guests](guests.md)                       |
 | `SIGN_UP`                                | `open`: anyone may make an account. `invite`: only invited people; also turns guests off.          | empty            | [Deploy](deploy.md#who-may-sign-up)       |
+| `LARGE_IMPORTS`                          | `true` or `false`: import group files of any size. Unset: on with billing and the demo off.        | empty            | [Plans](billing-plans.md)                 |
 | `SPA`                                    | The signed-in app. On unless `false`, which also closes sign-up.                                  | empty            | [The three apps](apps.md#without-the-spa) |
 | `SEARCH_INSIGHTS`                        | Counts what people search for in the palette. On unless `false`, which leaves the route out.      | empty            | [Search insights](search-insights.md)     |
 | `NOTES` | Notes and attachments. On unless `false`, which turns their API, move, exports, welcome note and the website's API reference off; tags stay on. | empty | [Start a product](start-a-product.md#settings) |
@@ -272,7 +275,7 @@ straight to the item, still tagged with `utm_source`.
 
 | Variable               | What it does                                                                         | Example        | Guide                                    |
 | ---------------------- | ------------------------------------------------------------------------------------ | -------------- | ---------------------------------------- |
-| `SIGNALS_GOAL_EVENT`   | The Umami event that counts as the goal. Empty: no goal.                             | `signup-click` | [Self-improving](self-improving.md)      |
+| `SIGNALS_GOAL_EVENT`   | The Umami event that counts as the goal. Empty: no goal.                             | `try-demo` | [Self-improving](self-improving.md)      |
 | `SIGNALS_MAIN_TABLE`   | The table, or `schema.table`, whose new rows count; needs `created_at`. Empty: none. | `notes`        | [Self-improving](self-improving.md)      |
 | `SIGNALS_DATABASE_URL` | A read-only Postgres URL for the review. A secret. Empty: the `DB_*` values.         | empty          | [Self-improving](self-improving.md)      |
 | `SIGNALS_DIRECTION_FILE` | Absolute path of the owner's private direction file, outside the repository. Empty: none. | empty | [Self-improving](self-improving.md#the-direction-file) |
@@ -353,6 +356,7 @@ link, and the API accepts the app's passkeys.
 | `GLITCHTIP_DB_PASS`, `GLITCHTIP_SECRET_KEY` | With the `errors` profile: the password of GlitchTip's database user, and its signing key. Secret; `deno task init` generates them. | [The stack](stack.md#error-tracking) |
 | `GLITCHTIP_ADMIN_PASSWORD`       | With the `errors` profile: the first password of GlitchTip's superuser, `DEV_EMAIL`. Secret; `deno task init` generates it. | [The stack](stack.md#error-tracking) |
 | `GLITCHTIP_CPU_LIMIT`, `GLITCHTIP_MEM_LIMIT` | GlitchTip's CPU and memory limit. Example: `1`, `1G`. |  |
+| `EMAIL_URL` | With the `errors` profile: the SMTP server for GlitchTip's alert mail, sent from `SMTP_FROM`. Secret. Empty: no alert mail. | [The stack](stack.md#error-tracking) |
 | `SOURCEMAPS_URL`, `SOURCEMAPS_TOKEN` | Production: the tracker's public address and an API token with the `project:releases` scope, for the upload of the SPA's source maps on each deploy. The token is secret. Either empty: nothing is uploaded. | [The stack](stack.md#error-tracking) |
 | `SOURCEMAPS_ORG`, `SOURCEMAPS_PROJECT` | The organization's slug and the SPA's project slug (empty: `spa`) the maps go to. | [The stack](stack.md#error-tracking) |
 | `SPA_REALTIME`                   | `false` or `0` turns the WebSocket off: the page uses HTTP and checks for changes every 30 seconds. | [Offline](offline.md)                |

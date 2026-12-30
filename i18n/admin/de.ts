@@ -181,6 +181,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "Feedback als erledigt markiert",
   "AdminAuditEvent.feedbackMarkedNew": "Feedback wieder als neu markiert",
   "AdminAuditEvent.feedbackReplied": "Feedback beantwortet",
+  "AdminAuditEvent.testimonialApproved": "Kundenstimme freigegeben",
+  "AdminAuditEvent.testimonialWithdrawn": "Freigabe der Kundenstimme zurückgezogen",
   "AdminAuditEvent.signedUp": "Registriert",
   "AdminAuditEvent.signedIn": "Angemeldet",
   "AdminAuditEvent.signedOut": "Abgemeldet",
@@ -291,6 +293,7 @@ export default {
   "AdminBilling.planKeptUntil": "Tarif läuft bis zum {date}",
   "AdminBilling.onFreeSince": "Seit {date} kostenlos",
   "AdminBilling.wouldBe": "regulär {amount}",
+  "AdminBilling.noPaymentYet": "Noch keine Zahlung",
   "AdminBilling.seatPrice": "{seats} × {price}",
   "AdminBilling.billedYearly": "{amount} jährlich abgerechnet",
   "AdminBilling.title": "Abrechnung",
@@ -320,7 +323,7 @@ export default {
   "AdminBilling.keyNumbers": "Kennzahlen",
   "AdminBilling.mrr": "Monatlich wiederkehrender Umsatz",
   "AdminBilling.mrrHint":
-    "Aktive und überfällige Abos zum Listenpreis. Ein Jahresabo zählt mit einem Zwölftel seines Preises. Testphasen zählen mit 0.",
+    "Aktive und überfällige Abos, für die schon gezahlt wurde, zum Listenpreis. Ein Jahresabo zählt mit einem Zwölftel seines Preises. Testphasen zählen mit 0.",
   "AdminBilling.payingGroups": "Zahlende Gruppen",
   "AdminBilling.pastDueCount": "{count} überfällig",
   "AdminBilling.inTrial": "In der Testphase",
@@ -458,6 +461,7 @@ export default {
   "AdminBillingCustomer.unknownPrice":
     "Unbekannter Preis: Stripe bucht einen Preis ab, der zu keinem Tarif hier passt",
   "AdminBillingCustomer.duringTrial": "{amount} in der Testphase, {detail}",
+  "AdminBillingCustomer.noPaymentYet": "{amount}, noch keine Zahlung",
   "AdminBillingCustomer.seatsTotal": "{detail} = {amount}",
   "AdminBillingCustomer.loadingLastPayment": "Letzte Zahlung wird geladen",
   "AdminBillingCustomer.noneYet": "Noch keine",
@@ -534,6 +538,8 @@ export default {
   "AdminBillingCustomer.noteHint":
     "Warum du das getan hast. Andere Operatoren sehen die Notiz im Protokoll.",
   "AdminBillingCustomer.resultUnknown": "Ergebnis unbekannt",
+  "AdminBillingCustomer.retryStripe":
+    "Prüfe das Ergebnis in Stripe. Nur wenn du sicher bist, dass die Aktion nicht ausgeführt wurde, schließe diesen Dialog und öffne ihn erneut, um es noch einmal zu versuchen.",
   "AdminBlog.listError":
     "Die Beiträge konnten nicht geladen werden. Versuche es gleich noch einmal.",
   "AdminBlog.subtitle":
@@ -850,6 +856,8 @@ export default {
   "AdminBlogDialogs.deletePost": "Beitrag löschen",
   "AdminBlogDialogs.deleteText":
     "Der Beitrag wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
+  "AdminBlogDialogs.deleteFileText":
+    "Dieser Beitrag stammt aus einer Datei im Repository. Nach einem Neustart ist er wieder da, bis du auch diese Datei entfernst.",
   "AdminBlogDialogs.addSlug": "Gib einen Slug ein.",
   "AdminBlogDialogs.slugRule": "Nur Kleinbuchstaben, Ziffern und Bindestriche.",
   "AdminBlogDialogs.changeUrlTitle": "URL des Beitrags ändern?",
@@ -1077,6 +1085,15 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Checkliste zum Teilen",
   "AdminBlogEditor.videoLink": "Video und Short",
   "AdminBlogEditor.publishedUpdated": "Veröffentlicht am {date} · Aktualisiert am {updated}.",
+  "AdminBlogEditor.noReport": "Noch kein Versandbericht.",
+  "AdminBlogEditor.deliverySoFar": "Bisheriger Versand",
+  "AdminBlogEditor.processingFinished": "Verarbeitung abgeschlossen",
+  "AdminBlogEditor.unknownCount": "unbekannt",
+  "AdminBlogEditor.deliveryCounts":
+    "Gesendet {sent} · Übersprungen {skipped} · Fehlgeschlagen {failed}",
+  "AdminBlogEditor.lastAttemptFailed": "Beim letzten Versuch fehlgeschlagen {failures}",
+  "AdminBlogEditor.newsletterSkipped":
+    "Newsletter übersprungen. Der E-Mail-Versand oder die ausgewählte Liste war nicht verfügbar.",
   "AdminBlogEditor.emailQueued": {
     "one": "E-Mail am {date} für {count} Abonnenten in die Warteschlange gestellt.",
     "other": "E-Mail am {date} für {count} Abonnenten in die Warteschlange gestellt.",
@@ -1977,6 +1994,8 @@ export default {
   "AdminFrame.codeTitle": "Code eingeben",
   "AdminFrame.codeText":
     "Öffne deine Authenticator-App und gib die sechs Ziffern ein, die sie anzeigt.",
+  "AdminFrame.recovery":
+    "Gerät verloren? In der Haupt-App kannst du dich mit einem Wiederherstellungscode anmelden. Für den Adminbereich brauchst du einen Code aus deiner Authenticator-App.",
   "AdminFrame.login": "E-Mail-Adresse oder Benutzername",
   "AdminFrame.continue": "Weiter",
   "AdminFrame.codeHint": "Sechs Ziffern aus deiner Authenticator-App.",
@@ -2356,6 +2375,8 @@ export default {
   "AdminImports.ready": "Bereit",
   "AdminImports.refused": "Noch nicht importiert",
   "AdminImports.refusedLimit": "Tariflimit: <reason>{reason}</reason>",
+  "AdminImports.attachments": "Anhänge",
+  "AdminImports.storage": "Speicherplatz",
   "AdminImports.failed": "Fehlgeschlagen",
   "AdminImports.needsInput": "Wartet auf Eingabe",
   "AdminImports.inputReason": "Wartet auf: <reason>{reason}</reason>",
@@ -2671,6 +2692,7 @@ export default {
   "AdminSystem.reason.unavailable": "Der Server hat diese Einstellung nicht gemeldet.",
   "AdminUser.notFound": "Person nicht gefunden",
   "AdminUser.thePerson": "Die Person",
+  "AdminUser.doneViewAs": "Die Ansicht von {name} ist in einem neuen Tab geöffnet.",
   "AdminUser.doneBlock": "{name} ist gesperrt und überall abgemeldet.",
   "AdminUser.doneUnblock": "{name} kann sich wieder anmelden.",
   "AdminUser.doneEndSessions": "{name} ist überall abgemeldet.",
@@ -2682,6 +2704,8 @@ export default {
   "AdminUser.doneRoleAdmin": "{name} ist jetzt Administrator.",
   "AdminUser.donePasswordReset":
     "{name} bekommt gleich eine E-Mail zum Zurücksetzen des Passworts.",
+  "AdminUser.doneResetTotp":
+    "Der Zwei-Faktor-Schutz für {name} ist aus. Die Person ist überall abgemeldet.",
   "AdminUser.doneDeleteGuest": "Gastkonto {name} gelöscht.",
   "AdminUser.doneUnlinkTelegram": "{name} ist nicht mehr mit Telegram verknüpft.",
   "AdminUser.doneRemovePicture": "Das Profilbild von {name} ist entfernt.",
@@ -2689,10 +2713,15 @@ export default {
   "AdminUser.title": "Person",
   "AdminUser.loading": "Person wird geladen",
   "AdminUser.unblock": "Entsperren",
+  "AdminUser.viewAs": "Als diese Person ansehen",
+  "AdminUser.viewAsOperator": "Nicht für Operatoren und höhere Rollen verfügbar",
+  "AdminUser.viewAsBlocked": "Nicht verfügbar, solange die Person gesperrt ist",
+  "AdminUser.viewAsDemo": "In der öffentlichen Demo nicht verfügbar",
   "AdminUser.block": "Sperren",
   "AdminUser.endAllSessions": "Alle Sitzungen beenden",
   "AdminUser.sendReset": "E-Mail zum Zurücksetzen des Passworts senden",
   "AdminUser.noResetAddress": "Nur mit Passwort-Anmeldung und E-Mail-Adresse möglich",
+  "AdminUser.resetTotp": "Zwei-Faktor-Schutz ausschalten",
   "AdminUser.unlinkTelegram": "Telegram trennen",
   "AdminUser.removePicture": "Profilbild entfernen",
   "AdminUser.deleteGuest": "Gastkonto löschen",
@@ -2754,6 +2783,16 @@ export default {
   "AdminUser.methodEmailCode": "Code per E-Mail",
   "AdminUser.methodPasskey": "Passkey",
   "AdminUser.methodEmailLink": "Code per E-Mail",
+  "AdminUser.viewAsTitle": "Die App als {name} ansehen?",
+  "AdminUser.viewAsText":
+    "Die App öffnet sich 30 Minuten lang als diese Person in einem neuen Tab, nur zum Lesen. Das ersetzt das Konto, das in diesem Browser in der App angemeldet ist; im Admin-Bereich bleibst du angemeldet. Beginn und Ende stehen danach in der Aktivität der Person.",
+  "AdminUser.viewAsSubmit": "Ansicht öffnen",
+  "AdminUser.viewAsBusy": "Wird geöffnet …",
+  "AdminUser.viewAsOpening": "Ansicht wird geöffnet …",
+  "AdminUser.viewAsPopupBlocked":
+    "Dein Browser hat den neuen Tab blockiert. Erlaube Pop-ups für diese Website und versuche es noch einmal.",
+  "AdminUser.viewAsTabClosed":
+    "Der neue Tab wurde geschlossen, bevor sich die Ansicht geöffnet hat. Versuche es noch einmal.",
   "AdminUser.blockTitle": "{name} sperren?",
   "AdminUser.blockText":
     "Die Person wird sofort überall abgemeldet, und jeder Zugang wird abgewiesen: Passwort, Google, GitHub und API-Tokens. Ihre Daten bleiben erhalten. Du kannst sie später wieder entsperren.",
@@ -2779,6 +2818,10 @@ export default {
     "Die Person bekommt eine E-Mail, die erklärt, wie sie ihr Passwort über „Passwort vergessen?“ mit einem Code zurücksetzt. Bis dahin funktioniert ihr bisheriges Passwort weiter.",
   "AdminUser.sendLink": "E-Mail senden",
   "AdminUser.sending": "Wird gesendet …",
+  "AdminUser.resetTotpTitle": "Zwei-Faktor-Schutz für {name} ausschalten?",
+  "AdminUser.resetTotpText":
+    "Vergewissere dich zuerst, dass die Anfrage wirklich von der Person kommt. Sie wird sofort auf allen Geräten abgemeldet und kann sich danach ohne Code anmelden. Hat sie eine bestätigte E-Mail-Adresse, schicken wir dorthin einen Hinweis. Den Zwei-Faktor-Schutz kann sie in ihrem Profil wieder einrichten.",
+  "AdminUser.turningOff": "Wird ausgeschaltet …",
   "AdminUser.deleteGuestTitle": "Gastkonto {name} löschen?",
   "AdminUser.deleteGuestText":
     "Das Konto und alles darin werden sofort gelöscht, ohne Frist. Wiederherstellen lässt es sich nicht: Ohne Anmeldemethode kann niemand beweisen, wem es gehörte.",
@@ -2827,6 +2870,12 @@ export default {
   "AdminUsers.lastSeen": "Zuletzt gesehen",
   "AdminUsers.never": "Nie",
   "AdminUsers.created": "Erstellt",
+  "AdminUsers.newestFirst": "Neueste zuerst",
+  "AdminUsers.oldestFirst": "Älteste zuerst",
+  "AdminUsers.aToZ": "A bis Z",
+  "AdminUsers.zToA": "Z bis A",
+  "AdminUsers.viewerFirst": "Betrachter zuerst",
+  "AdminUsers.adminFirst": "Administratoren zuerst",
   "AdminUsers.guest": "Gast",
   "AdminUsers.you": "Du",
   "AdminUsers.noName": "Ohne Namen",

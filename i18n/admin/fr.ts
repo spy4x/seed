@@ -189,6 +189,8 @@ export default {
   "AdminAuditEvent.feedbackMarkedDone": "Avis marqué comme traité",
   "AdminAuditEvent.feedbackMarkedNew": "Avis marqué comme nouveau",
   "AdminAuditEvent.feedbackReplied": "Réponse envoyée à un avis",
+  "AdminAuditEvent.testimonialApproved": "Témoignage approuvé",
+  "AdminAuditEvent.testimonialWithdrawn": "Approbation du témoignage retirée",
   "AdminAuditEvent.signedUp": "Compte créé",
   "AdminAuditEvent.signedIn": "Connexion",
   "AdminAuditEvent.signedOut": "Déconnexion",
@@ -298,6 +300,7 @@ export default {
   "AdminBilling.planKeptUntil": "Forfait conservé jusqu’au {date}",
   "AdminBilling.onFreeSince": "Au forfait Gratuit depuis le {date}",
   "AdminBilling.wouldBe": "serait de {amount}",
+  "AdminBilling.noPaymentYet": "Aucun paiement pour l’instant",
   "AdminBilling.seatPrice": "{seats} × {price}",
   "AdminBilling.billedYearly": "{amount} facturés à l’année",
   "AdminBilling.title": "Facturation",
@@ -328,7 +331,7 @@ export default {
   "AdminBilling.keyNumbers": "Chiffres clés",
   "AdminBilling.mrr": "Revenu mensuel récurrent",
   "AdminBilling.mrrHint":
-    "Abonnements actifs et impayés, au prix catalogue. Un abonnement annuel compte pour son prix divisé par 12. Les essais comptent pour 0.",
+    "Abonnements actifs et impayés ayant déjà donné lieu à un paiement, au prix catalogue. Un abonnement annuel compte pour son prix divisé par 12. Les essais comptent pour 0.",
   "AdminBilling.payingGroups": "Groupes payants",
   "AdminBilling.pastDueCount": "Impayés : {count}",
   "AdminBilling.inTrial": "En essai",
@@ -470,6 +473,7 @@ export default {
   "AdminBillingCustomer.unknownPrice":
     "Prix inconnu : Stripe facture un prix qui ne correspond à aucun forfait ici",
   "AdminBillingCustomer.duringTrial": "{amount} pendant l’essai, {detail}",
+  "AdminBillingCustomer.noPaymentYet": "{amount}, aucun paiement pour l’instant",
   "AdminBillingCustomer.seatsTotal": "{detail} = {amount}",
   "AdminBillingCustomer.loadingLastPayment": "Chargement du dernier paiement",
   "AdminBillingCustomer.noneYet": "Aucun pour l’instant",
@@ -546,6 +550,8 @@ export default {
   "AdminBillingCustomer.noteHint":
     "Pourquoi vous l’avez fait. Les autres opérateurs la voient dans le journal d’audit.",
   "AdminBillingCustomer.resultUnknown": "Résultat inconnu",
+  "AdminBillingCustomer.retryStripe":
+    "Vérifiez le résultat dans Stripe. Fermez puis rouvrez cette boîte de dialogue pour réessayer uniquement si vous avez confirmé que l’action n’a pas abouti.",
   "AdminBlog.listError": "Impossible de charger les articles. Réessayez dans un instant.",
   "AdminBlog.subtitle": "Les articles du site public, du brouillon à la publication.",
   "AdminBlog.draft": "Brouillon",
@@ -873,6 +879,8 @@ export default {
   "AdminBlogDialogs.deletePost": "Supprimer l’article",
   "AdminBlogDialogs.deleteText":
     "L’article est supprimé définitivement. Cette action est irréversible.",
+  "AdminBlogDialogs.deleteFileText":
+    "Cet article provient d’un fichier du dépôt. Il réapparaîtra après un redémarrage tant que vous n’aurez pas supprimé aussi ce fichier.",
   "AdminBlogDialogs.addSlug": "Ajoutez un slug.",
   "AdminBlogDialogs.slugRule": "Utilisez uniquement des minuscules, des chiffres et des tirets.",
   "AdminBlogDialogs.changeUrlTitle": "Changer l’URL de cet article ?",
@@ -1110,6 +1118,14 @@ export default {
   "AdminBlogEditor.sharingChecklist": "Liste de partage",
   "AdminBlogEditor.videoLink": "Vidéo et Short",
   "AdminBlogEditor.publishedUpdated": "Publié le {date} · Mis à jour le {updated}.",
+  "AdminBlogEditor.noReport": "Aucun rapport d’envoi pour le moment.",
+  "AdminBlogEditor.deliverySoFar": "Bilan provisoire des envois",
+  "AdminBlogEditor.processingFinished": "Traitement terminé",
+  "AdminBlogEditor.unknownCount": "inconnu",
+  "AdminBlogEditor.deliveryCounts": "Envoyés {sent} · Ignorés {skipped} · Échecs {failed}",
+  "AdminBlogEditor.lastAttemptFailed": "Échecs lors de la dernière tentative {failures}",
+  "AdminBlogEditor.newsletterSkipped":
+    "L’envoi de la newsletter a été ignoré. Le service de messagerie ou la liste choisie était indisponible.",
   "AdminBlogEditor.emailQueued": {
     "one": "E-mail mis en file d’attente le {date} pour {count} abonné.",
     "many": "E-mail mis en file d’attente le {date} pour {count} abonnés.",
@@ -2046,6 +2062,8 @@ export default {
   "AdminFrame.codeTitle": "Saisissez votre code",
   "AdminFrame.codeText":
     "Ouvrez votre application d’authentification et saisissez les six chiffres affichés.",
+  "AdminFrame.recovery":
+    "Appareil perdu ? Vous pouvez vous connecter à l’application principale avec un code de récupération. L’accès à l’espace d’administration exige un code de votre application d’authentification.",
   "AdminFrame.login": "Adresse e-mail ou nom d’utilisateur",
   "AdminFrame.continue": "Continuer",
   "AdminFrame.codeHint": "Six chiffres de votre application d’authentification.",
@@ -2439,6 +2457,8 @@ export default {
   "AdminImports.ready": "Prêt",
   "AdminImports.refused": "Pas encore importé",
   "AdminImports.refusedLimit": "Limite du forfait : <reason>{reason}</reason>",
+  "AdminImports.attachments": "Pièces jointes",
+  "AdminImports.storage": "Stockage",
   "AdminImports.failed": "Échec",
   "AdminImports.needsInput": "Réponse attendue",
   "AdminImports.inputReason": "En attente : <reason>{reason}</reason>",
@@ -2769,6 +2789,7 @@ export default {
   "AdminSystem.reason.unavailable": "Le serveur n’a pas communiqué ce paramètre.",
   "AdminUser.notFound": "Utilisateur introuvable",
   "AdminUser.thePerson": "La personne",
+  "AdminUser.doneViewAs": "La vue de {name} s’est ouverte dans un nouvel onglet.",
   "AdminUser.doneBlock": "{name} est bloqué et déconnecté partout.",
   "AdminUser.doneUnblock": "{name} peut de nouveau se connecter.",
   "AdminUser.doneEndSessions": "{name} est déconnecté partout.",
@@ -2780,6 +2801,8 @@ export default {
   "AdminUser.doneRoleAdmin": "{name} est maintenant administrateur.",
   "AdminUser.donePasswordReset":
     "Un e-mail de réinitialisation du mot de passe a été envoyé à {name}.",
+  "AdminUser.doneResetTotp":
+    "La double authentification de {name} est désactivée. Cette personne est déconnectée partout.",
   "AdminUser.doneDeleteGuest": "Compte invité {name} supprimé.",
   "AdminUser.doneUnlinkTelegram": "Le compte Telegram de {name} a été dissocié.",
   "AdminUser.doneRemovePicture": "La photo de profil de {name} a été retirée.",
@@ -2787,10 +2810,15 @@ export default {
   "AdminUser.title": "Utilisateur",
   "AdminUser.loading": "Chargement de l’utilisateur",
   "AdminUser.unblock": "Débloquer",
+  "AdminUser.viewAs": "Voir comme cette personne",
+  "AdminUser.viewAsOperator": "Indisponible pour les opérateurs et les rôles supérieurs",
+  "AdminUser.viewAsBlocked": "Indisponible tant que le compte est bloqué",
+  "AdminUser.viewAsDemo": "Indisponible dans la démo publique",
   "AdminUser.block": "Bloquer",
   "AdminUser.endAllSessions": "Fermer toutes les sessions",
   "AdminUser.sendReset": "Envoyer un e-mail de réinitialisation",
   "AdminUser.noResetAddress": "Nécessite une connexion par mot de passe avec une adresse e-mail",
+  "AdminUser.resetTotp": "Désactiver la double authentification",
   "AdminUser.unlinkTelegram": "Dissocier Telegram",
   "AdminUser.removePicture": "Retirer la photo de profil",
   "AdminUser.deleteGuest": "Supprimer le compte invité",
@@ -2852,6 +2880,16 @@ export default {
   "AdminUser.methodEmailCode": "Code par e-mail",
   "AdminUser.methodPasskey": "Clé d’accès",
   "AdminUser.methodEmailLink": "Code par e-mail",
+  "AdminUser.viewAsTitle": "Voir l’app comme {name}\u00a0?",
+  "AdminUser.viewAsText":
+    "L’app s’ouvre dans un nouvel onglet comme cette personne, en lecture seule, pendant 30 minutes. Elle remplace le compte connecté à l’app dans ce navigateur\u00a0; vous restez connecté à ce panneau d’administration. Le début et la fin sont enregistrés dans l’activité de la personne.",
+  "AdminUser.viewAsSubmit": "Ouvrir la vue",
+  "AdminUser.viewAsBusy": "Ouverture…",
+  "AdminUser.viewAsOpening": "Ouverture de la vue…",
+  "AdminUser.viewAsPopupBlocked":
+    "Votre navigateur a bloqué le nouvel onglet. Autorisez les pop-ups pour ce site, puis réessayez.",
+  "AdminUser.viewAsTabClosed":
+    "Le nouvel onglet a été fermé avant l’ouverture de la vue. Réessayez.",
   "AdminUser.blockTitle": "Bloquer {name} ?",
   "AdminUser.blockText":
     "Cette personne est immédiatement déconnectée partout, et tous ses accès sont refusés : mot de passe, Google, GitHub et jetons d’API. Ses données restent. Vous pourrez la débloquer plus tard.",
@@ -2877,6 +2915,10 @@ export default {
     "Cette personne reçoit un e-mail qui lui explique comment réinitialiser son mot de passe via « Mot de passe oublié ? » : elle recevra alors un code par e-mail. Son mot de passe actuel reste valable d’ici là.",
   "AdminUser.sendLink": "Envoyer l’e-mail",
   "AdminUser.sending": "Envoi…",
+  "AdminUser.resetTotpTitle": "Désactiver la double authentification de {name} ?",
+  "AdminUser.resetTotpText":
+    "Vérifiez d’abord que la demande vient bien de cette personne. Elle est immédiatement déconnectée sur tous ses appareils et peut ensuite se connecter sans code. Si elle a une adresse e-mail vérifiée, nous y envoyons un avis. Elle peut réactiver la double authentification depuis son profil.",
+  "AdminUser.turningOff": "Désactivation…",
   "AdminUser.deleteGuestTitle": "Supprimer le compte invité {name} ?",
   "AdminUser.deleteGuestText":
     "Le compte et tout son contenu sont supprimés immédiatement, sans délai de grâce. Il ne peut pas être restauré : sans méthode de connexion, personne ne peut prouver à qui il appartenait.",
@@ -2926,6 +2968,12 @@ export default {
   "AdminUsers.lastSeen": "Dernière visite",
   "AdminUsers.never": "Jamais",
   "AdminUsers.created": "Création",
+  "AdminUsers.newestFirst": "Plus récentes d’abord",
+  "AdminUsers.oldestFirst": "Plus anciennes d’abord",
+  "AdminUsers.aToZ": "De A à Z",
+  "AdminUsers.zToA": "De Z à A",
+  "AdminUsers.viewerFirst": "Lecteurs d’abord",
+  "AdminUsers.adminFirst": "Administrateurs d’abord",
   "AdminUsers.guest": "Invité",
   "AdminUsers.you": "Vous",
   "AdminUsers.noName": "Sans nom",

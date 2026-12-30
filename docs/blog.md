@@ -10,6 +10,11 @@ A product can also keep its posts as Markdown files in `libs/server/blog/seed-po
 published as yours, then set `BLOG_POST_FILES=true` in your own production env file. It is off by
 default, so people who self-host your product do not get your marketing posts.
 
+Moving a file's `date` earlier publishes and mails the post at the new time.
+
+A post deleted in the admin app comes back at the next start until its file is removed too; a
+mailed one is not mailed again.
+
 ## Where it lives
 
 | Where                                      | What                                                                                  |
@@ -49,7 +54,8 @@ default, so people who self-host your product do not get your marketing posts.
   the old job in place: when it runs it finds the post not due, or a draft, and does nothing.
 - In the admin's Jobs module, **Run now** on a scheduled post's job publishes nothing early: the
   run finds the post not due and queues the job for the post's time again, unless another run
-  waits. **Cancel** is refused for `blog.publish`; Unschedule on the Blog page stops a post.
+  waits that would run by that time. **Cancel** is refused for `blog.publish`; Unschedule on the
+  Blog page stops a post.
 - `published_at` is set the first time a post goes live and never moves, so unpublishing and
   publishing again keeps the date readers saw. From then on the slug is locked; **Change URL**
   changes it, and the old address redirects to the new one ([below](#old-addresses)).
@@ -161,7 +167,14 @@ issue and how many confirmed subscribers matched the list and language then. The
 not confirm delivery. The job records `newsletter_sent_at` and `newsletter_recipients` in the
 same transaction that queues the issue. It locks the post and checks the timestamp so retries,
 concurrent runs and republishing never queue a second issue. The newsletter's
-`subscribers.send-issue` job uses its send log to mail each address at most once.
+`subscribers.send-issue` job uses its send log to mail each address at most once. Deleting a post
+whose newsletter was settled records its slugs in `blog_mailed_slugs`, and a post file loaded at
+one of them is not mailed. A new post written in the admin app can still be mailed.
+
+Below the queue count, the editor shows the worker's latest sent, skipped and failed totals.
+Failures on the last attempt can overlap the failed total. Never add the two. A missing count
+is unknown, even after processing finishes. Only `completedAt` confirms the worker finished.
+Saving keeps the report for that mailing. Reopen the post to see the latest results after a retry.
 
 Emailing needs mail subscriptions on and `MPA_DOMAIN` set; otherwise the admin API refuses a list
 with `NEWSLETTER_OFF`, and `GET /api/admin/blog/newsletter` says `enabled: false`.
@@ -173,7 +186,8 @@ has. The job publishes it and settles it as never emailed: it clears `newsletter
 timestamp but leaves the flag false. Older posts keep the default false because the timestamp
 alone cannot tell those cases apart. Turning the
 newsletter on later emails only the posts that go live after that, never one that went live while
-it was off. The editor shows no "Email queued" line for such a post.
+it was off. The editor shows “Newsletter skipped” in Publishing only when the flag is true,
+even after the post returns to draft.
 
 The publish call's `newsletterList` names the list to email, or `null` for none. Left out, the post
 keeps the list it has, so an API client that publishes a scheduled post now without naming the
@@ -704,7 +718,7 @@ The website (`apps/mpa`) renders every blog page on its server, with no JavaScri
 | -------------- | ------------------------------------------------------------------------------------------------------ |
 | `/blog`        | Every live post in the page's language, newest first; topics as `?topic=` links, whose canonical address stays `/blog`. `/<language>/blog` is the same for that language. |
 | `/blog/<slug>` | One post: trail, dates, reading time, the related feature's link, "In short", cover, the body, one call to action and "Read next". |
-| `/rss.xml`     | RSS 2.0 of the newest posts with their full HTML.                                                      |
+| `/rss.xml`     | RSS 2.0 of the newest English posts with their full HTML; `/<language>/rss.xml` is the same for that language.                                                      |
 
 `apps/mpa/blog.ts` reads the public API and checks each answer's shape. A post that is not live
 answers 404 "This post is not here". With no live post, `/blog` says so and keeps out of search
@@ -848,8 +862,8 @@ After Send it says that the comment waits for approval, never that it is publish
 
 ## Demo and development
 
-The public demo's nightly wipe keeps `blog_posts`, `blog_slug_redirects` and the sharing tables
-([demo.md](demo.md)); the demo seeds no posts and no channels.
+The public demo's nightly wipe keeps `blog_posts`, `blog_slug_redirects`, `blog_mailed_slugs` and
+the sharing tables ([demo.md](demo.md)); the demo seeds no posts and no channels.
 In development, `deno task db:seed` loads Seed's own posts, adds a draft and a scheduled post by
 `admin@example.com` (`libs/server/blog/sample-posts.ts`), and adds four sample channels
 (`libs/server/blog/sample-sharing.ts`).

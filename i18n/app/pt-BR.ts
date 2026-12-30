@@ -228,9 +228,10 @@ export default {
   "GroupEditor.switch": "Ir para este grupo",
   "GroupEditor.transfer": "Transferir o grupo",
   "GroupEditor.export": "Exportar como JSON",
-  "GroupEditor.exportHint": "O único arquivo que você pode reimportar",
+  "GroupEditor.exportHint": "O único arquivo que você pode reimportar. Não inclui os anexos.",
   "GroupEditor.exportSpreadsheets": "Exportar como planilhas",
-  "GroupEditor.exportSpreadsheetsHint": "Um ZIP para app de planilhas ou contador",
+  "GroupEditor.exportSpreadsheetsHint":
+    "Um ZIP para app de planilhas ou contador. Não inclui os anexos.",
   "GroupEditor.exporting": "Preparando…",
   "GroupEditor.offline": "Você está offline",
   "GroupEditor.moveAll": "Mover todos os dados…",
@@ -348,6 +349,7 @@ export default {
     "Este arquivo vem de uma versão mais nova do app. Atualize o app ou exporte de novo a partir de uma versão compatível.",
   "GroupImport.notExport": "Este não é um arquivo de exportação de grupo.",
   "GroupImport.tooLarge": "O arquivo tem mais de {size} MB.",
+  "GroupImport.uploading": "Enviando o arquivo…",
   "GroupImport.checking": "Verificando o arquivo…",
   "GroupImport.contains": "Contém: {contents}.",
   "GroupImport.skipped": "Não será importado, porque está desativado neste app: {contents}.",
@@ -362,6 +364,7 @@ export default {
     "Você precisa de conexão para verificar e importar um arquivo. O arquivo continua selecionado.",
   "GroupImport.file": "Arquivo exportado",
   "GroupImport.fileHint": "Um arquivo .json exportado de um grupo, de até {size} MB.",
+  "GroupImport.fileHintAnySize": "Um arquivo .json exportado de um grupo, de qualquer tamanho.",
   "GroupImport.browse": "Escolher arquivo",
   "GroupImport.chooseAnother": "Escolher outro arquivo",
   "GroupImport.retry": "Tentar de novo",
@@ -379,6 +382,14 @@ export default {
       "Todo grupo novo começa no plano gratuito, que aceita até {count} de notas. Este arquivo tem {notes}.",
     "other":
       "Todo grupo novo começa no plano gratuito, que aceita até {count} notas. Este arquivo tem {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} nota. Este arquivo tem mais.",
+    "many":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} de notas. Este arquivo tem mais.",
+    "other":
+      "Todo grupo novo começa no plano gratuito, que aceita até {count} notas. Este arquivo tem mais.",
   },
   "GroupImport.planMembers": {
     "one":
@@ -842,6 +853,7 @@ export default {
     "other": "Com {count} membros, <group>{group}</group> pagaria {total} por ano.",
   },
   "GroupBillingPanel.saving": "{amount} a menos do que pagando por mês.",
+  "GroupBillingPanel.savingMember": "{amount} a menos por membro do que pagando por mês.",
   "GroupBillingPanel.finePrintYear":
     "Cobrança anual por membro. Cancele quando quiser e continue no {plan} até o fim do período.",
   "GroupBillingPanel.trialThenYear":
@@ -901,7 +913,8 @@ export default {
     "other": "Mudou de ideia? Peça o reembolso total em até {count} dias.",
   },
   "GroupBillingPanel.yearlyOffer": "Ou {price} por ano, {amount} a menos.",
-  "GroupBillingPanel.yearlyOfferMember": "Ou {price} por membro por ano, {amount} a menos.",
+  "GroupBillingPanel.yearlyOfferMember":
+    "Ou {price} por membro por ano, {amount} a menos por membro.",
   "GroupBillingPanel.continueToPaymentYear": "Ir para o pagamento anual",
   "GroupBillingPanel.upgradeYear": "Mudar para o {plan} anual",
   "GroupBillingPanel.renewsYear": "{amount} hoje e depois {amount} por ano até você cancelar.",
@@ -961,6 +974,8 @@ export default {
   "PlanOffer.buy": "Comprar {product}",
   "OwnedPlan.text": "Pago uma única vez, sem renovação.",
   "OwnedPlan.ending": "Sua assinatura termina em {date} e não é cobrada de novo.",
+  "OwnedPlan.pastDue":
+    "Sua assinatura termina em {date} e não se renova. Até lá, a Stripe ainda pode tentar cobrar o pagamento que falhou.",
   "OwnedPlan.cancel": "Você já comprou o {plan}, então não perde nada ao cancelar.",
   "PurchaseList.quantity": "Quantidade: {count}",
   "PurchaseList.limit": {
@@ -1066,7 +1081,7 @@ export default {
     "Sua conta: nome, senha, verificação em duas etapas, dispositivos, o tema e o botão Sair.",
   "OnboardingCard.goTo": "Ir para {place}",
   "OnboardingCard.goToHighlighted": "Ir para o item destacado",
-  "OnboardingCard.title": "Primeiros passos",
+  "OnboardingCard.title": "Para começar",
   "OnboardingCard.firstSteps": "Primeiros passos",
   "OnboardingCard.tourOffer": "Chegou agora? Faça um tour rápido.",
   "OnboardingCard.tourStart": "Fazer o tour",
@@ -1316,6 +1331,17 @@ export default {
     "Isso exclui {notes} e {groups} desta conta e faz você entrar como <email>{email}</email>. Não dá para desfazer.",
   "GuestScreens.confirmAccount":
     "Isso exclui {notes} e {groups} desta conta e faz você entrar naquela conta. Não dá para desfazer.",
+  "GuestScreens.sendTitle": "Enviar suas últimas alterações primeiro?",
+  "GuestScreens.sendText":
+    "Algumas alterações estão salvas só neste dispositivo. Vamos enviá-las para sua conta de visitante e, depois, trocar de conta e levar seus grupos.",
+  "GuestScreens.sendAndSwitch": "Enviar e trocar",
+  "GuestScreens.moveConflict":
+    "Algumas das suas alterações estão em conflito com outras mais recentes, então nada foi movido. Escolha nas suas notas ou etiquetas qual versão manter e tente de novo.",
+  "GuestScreens.moveBlocked":
+    "Não deu para confirmar que suas últimas alterações foram enviadas, então nada foi movido. Confira sua conexão e tente de novo. Se continuar acontecendo, recarregue a página.",
+  "GuestScreens.deleteUnsent": "Você também vai perder as alterações que ainda não foram enviadas.",
+  "GuestScreens.deleteUnchecked":
+    "Não deu para verificar se há alterações ainda não enviadas. Se houver, elas serão perdidas.",
   "GuestScreens.signOutTitle": "Sair de uma conta de visitante?",
   "GuestScreens.signOutAnyway": "Sair mesmo assim",
   "GuestScreens.signOutText":
@@ -1866,6 +1892,11 @@ export default {
   "ProfileSecurity.noPassword": "Nenhuma. Você entra com {names}.",
   "ProfileSecurity.passwordAsked": "Pedida quando você entra em um dispositivo novo.",
   "ProfileSecurity.twoFactor": "Verificação em duas etapas",
+  "ProfileSecurity.saveCodes": "Salve seus códigos de recuperação",
+  "ProfileSecurity.codesHint":
+    "Se perder o acesso ao app autenticador, use um destes códigos para entrar. Cada código só funciona uma vez. Guarde os códigos em um lugar seguro. Você não vai poder vê-los de novo.",
+  "ProfileSecurity.downloadCodes": "Baixar códigos",
+  "ProfileSecurity.savedCodes": "Já salvei meus códigos",
   "ProfileSecurity.twoFactorText":
     "Ao entrar, também pedimos um código de um app autenticador. Assim, uma senha vazada não basta.",
   "ProfileSecurity.app": "App autenticador",
@@ -1900,6 +1931,10 @@ export default {
   "ProfileSecurity.turningOn": "Ativando…",
   "ProfileSecurity.turnOn": "Ativar",
   "ProfileSecurity.turnOffTitle": "Desativar a verificação em duas etapas?",
+  "ProfileSecurity.usePasskey": "Usar meu acesso recente com chave de acesso",
+  "ProfileSecurity.turnOffWarning": "Não vamos mais pedir um código ao entrar.",
+  "ProfileSecurity.passkeyRetry":
+    "Se você entrou de outra forma na última vez ou se já se passaram mais de cinco minutos, entre novamente com sua chave de acesso. Depois, volte aqui e tente de novo em até cinco minutos.",
   "ProfileSecurity.turnOffCode":
     "Não vamos mais pedir um código ao entrar. Digite um código do seu app autenticador para confirmar que é você. Você pode reativar a verificação quando quiser.",
   "ProfileSecurity.turnOffPassword":
@@ -2097,6 +2132,16 @@ export default {
   "SignInReview.removedHere": "Este dispositivo também foi desconectado. Entre com sua senha.",
   "SignInReview.kept": "Nada foi removido",
   "SignInReview.keptBody": "Você pode remover uma forma de entrar quando quiser no seu perfil.",
+  "SupportView.viewing": "Conta que você está vendo: <person>{person}</person>",
+  "SupportView.user": "usuário nº {id}",
+  "SupportView.by":
+    "Visualização somente leitura aberta por <operator>{operator}</operator>. Nada pode ser alterado.",
+  "SupportView.byId":
+    "Visualização somente leitura aberta pelo operador nº {id}. Nada pode ser alterado.",
+  "SupportView.leave": "Sair da visualização",
+  "SupportView.leaving": "Saindo…",
+  "SupportView.leaveFailed":
+    "Não foi possível sair da visualização. Verifique sua conexão e tente de novo.",
   "SignUpCodeScreen.checkFailed": "Não foi possível verificar o código",
   "SignUpCodeScreen.offline": "Não foi possível falar com o servidor. Tente de novo.",
   "SignUpCodeScreen.title": "Confira seu e-mail",
@@ -2560,7 +2605,16 @@ export default {
   "ApprovalPage.codeMissing": "Digite sua senha de novo e o código do seu app autenticador.",
   "ApprovalPage.codeInvalid":
     "Esse código não funcionou. Digite sua senha de novo e um código novo.",
-  "ApprovalPage.locked": "Muitas tentativas erradas. Espere um pouco e tente de novo.",
+  "ApprovalPage.lockedMinutes": {
+    "one": "Muitas tentativas erradas. Tente de novo em {count} minuto.",
+    "many": "Muitas tentativas erradas. Tente de novo em {count} de minutos.",
+    "other": "Muitas tentativas erradas. Tente de novo em {count} minutos.",
+  },
+  "ApprovalPage.lockedHours": {
+    "one": "Muitas tentativas erradas. Tente de novo em {count} hora.",
+    "many": "Muitas tentativas erradas. Tente de novo em {count} de horas.",
+    "other": "Muitas tentativas erradas. Tente de novo em {count} horas.",
+  },
   "ApprovalPage.failed": "Algo deu errado do nosso lado. Nada foi aprovado. Tente de novo.",
   "ApprovalPage.expiredTitle": "Esta solicitação expirou",
   "ApprovalPage.expiredText": "Nada foi aprovado aqui. Volte ao app e conecte de novo.",
@@ -2570,6 +2624,9 @@ export default {
   "ApprovalPage.unreachableTitle": "Não conseguimos verificar este app",
   "ApprovalPage.unreachableText":
     "{app} não enviou os dados de que precisamos. Espere alguns minutos e conecte de novo pelo app.",
+  "ApprovalPage.untrustedTitle": "Não dá para conectar este app assim",
+  "ApprovalPage.untrustedText":
+    "{app} não está na lista de apps confiáveis deste servidor. Se ele permitir que você digite um Client ID e um Client secret, crie credenciais para ele no seu perfil.",
   "ApprovalPage.redirectTitle": "O endereço de redirecionamento não confere",
   "ApprovalPage.redirectText":
     "Paramos aqui para proteger seus dados. Conecte de novo pelo app. Se isso continuar, avise quem desenvolve o app.",
@@ -2639,11 +2696,20 @@ export default {
   "AuthScreen.signedInText": "Não há nada a fazer aqui.",
   "AuthScreen.newHere": "Primeira vez aqui? <link>Crie uma conta</link>",
   "AuthScreen.haveAccount": "Já tem uma conta? <link>Entrar</link>",
-  "AuthScreen.lostDevice": "Perdeu seu dispositivo? <link>Voltar para o login</link>",
+  "AuthScreen.lostDevice": "Perdeu seu dispositivo? Use um código de recuperação",
+  "AuthScreen.recoveryTitle": "Use um código de recuperação",
+  "AuthScreen.recoveryHint":
+    "Digite um dos códigos que você salvou ao ativar a verificação em duas etapas. Cada código só funciona uma vez.",
+  "AuthScreen.recoveryCode": "Código de recuperação",
+  "AuthScreen.recoveryMissing": "Digite um código de recuperação.",
+  "AuthScreen.recoveryRejected":
+    "Este código está incorreto ou já foi usado. Confira o código ou tente outro código de recuperação.",
+  "AuthScreen.useAuthenticator": "Usar um código do app autenticador",
   "AuthScreen.sending": "Enviando…",
   "AuthScreen.orCreate": "ou crie uma conta",
   "AuthScreen.price": "Você começa no plano gratuito.",
   "AuthScreen.seePricing": "Ver preços",
+  "AuthScreen.dataProtection": "Como seus dados são protegidos",
   "AuthScreen.createAccount": "Criar conta",
   "AuthScreen.connectSignIn": "Entre para continuar conectando o app.",
   "AuthScreen.connectSignUp": "Crie uma conta para continuar conectando o app.",

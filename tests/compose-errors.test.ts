@@ -98,6 +98,53 @@ Deno.test("GlitchTip's sign-up, organization creation and uptime checks are off"
   }
 })
 
+/**
+ * What GlitchTip's mail variables become for the values of an env file. It knows the two forms the
+ * entries use, `${X:-default}` and `${X:+value}`, and throws on any other.
+ */
+async function mailSettings(env: Record<string, string>) {
+  const { errors: glitchtip } = await services("compose.shared.yml")
+  const resolve = (entry: string) =>
+    entry.replace(/\$\{([^}]*)\}/g, (_, inner: string) => {
+      const [, name, op, word] = inner.match(/^(\w+):([-+])(.*)$/) ?? []
+      if (!name) throw new Error(`mailSettings cannot resolve \${${inner}}`)
+      if (op === "+") return env[name] ? word : ""
+      return env[name] || word
+    })
+  return Object.fromEntries(
+    (glitchtip.environment ?? [])
+      .filter((entry) => /^(EMAIL_URL|EMAIL_ENABLED|DEFAULT_FROM_EMAIL)=/.test(entry))
+      .map((entry) => {
+        const at = entry.indexOf("=")
+        return [entry.slice(0, at), resolve(entry.slice(at + 1))]
+      }),
+  )
+}
+
+Deno.test("GlitchTip gets EMAIL_URL as written, mail on and SMTP_FROM as the sender", async () => {
+  const url = "smtp+tls://user:p%40ss@mail.example.com:587"
+  expect(await mailSettings({ EMAIL_URL: url, SMTP_FROM: "App <hi@example.com>" })).toEqual({
+    EMAIL_URL: url,
+    EMAIL_ENABLED: "true",
+    DEFAULT_FROM_EMAIL: "App <hi@example.com>",
+  })
+})
+
+Deno.test("GlitchTip's mail stays off while EMAIL_URL is unset or empty", async () => {
+  // GlitchTip turns mail on when EMAIL_URL is merely present, so EMAIL_ENABLED must be empty too.
+  const off = { EMAIL_URL: "", EMAIL_ENABLED: "", DEFAULT_FROM_EMAIL: "webmaster@localhost" }
+  expect(await mailSettings({})).toEqual(off)
+  expect(await mailSettings({ EMAIL_URL: "", SMTP_FROM: "" })).toEqual(off)
+})
+
+Deno.test("no service but GlitchTip receives EMAIL_URL", async () => {
+  // Its password is in the URL.
+  const receivers = Object.entries(await services("compose.shared.yml"))
+    .filter(([, service]) => JSON.stringify(service).includes("EMAIL_URL"))
+    .map(([name]) => name)
+  expect(receivers).toEqual(["errors"])
+})
+
 Deno.test("the errors host reaches GlitchTip, and its DSNs name that host", async () => {
   const { errors: glitchtip } = await services("compose.shared.yml")
   expect(glitchtip.networks).toContain("proxy")

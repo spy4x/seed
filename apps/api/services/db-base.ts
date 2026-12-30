@@ -17,6 +17,7 @@ import { revokeAllInvitationsOf } from "@server/groups/invitation-revocation.ts"
 import type { MovableAggregate } from "@server/groups/movable.ts"
 import type { PortableAggregate } from "@server/groups/portable.ts"
 import { PostgresGroupPorter } from "@server/groups/postgres-group-porter.ts"
+import { PostgresGroupUploads } from "@server/groups/postgres-group-uploads.ts"
 import { notePortable } from "@server/notes/note-portable.ts"
 import { PostgresFoundingPlaces } from "@server/billing/founding-places.ts"
 import { tagPortable } from "@server/tags/tag-portable.ts"
@@ -234,8 +235,8 @@ export class AppDbBase extends DbServiceBase {
     const { sql } = this
     const changes = changesAggregatesOf(this.notes)
     return {
-      read: (groupId, after, window) =>
-        readGroupChanges(sql, changes, groupId, after, undefined, window),
+      read: (groupId, after, window, fullReadSince) =>
+        readGroupChanges(sql, changes, groupId, after, undefined, window, fullReadSince),
     }
   }
 
@@ -246,6 +247,13 @@ export class AppDbBase extends DbServiceBase {
     const portable = portableAggregatesOf(this.notes)
     const ignored = PORTABLE_AGGREGATES.filter((aggregate) => !portable.includes(aggregate))
     return new PostgresGroupPorter(this.sql, portable, ignored)
+  }
+
+  /** The files of large imports and their import. Built per access, like `groupFiles`. */
+  get groupUploads(): PostgresGroupUploads {
+    const portable = portableAggregatesOf(this.notes)
+    const ignored = PORTABLE_AGGREGATES.filter((aggregate) => !portable.includes(aggregate))
+    return new PostgresGroupUploads(this.sql, portable, ignored)
   }
 
   /** The notes repository. Built per access, like `group`, so inside `begin()` it uses the transaction. */

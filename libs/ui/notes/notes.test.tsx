@@ -1388,6 +1388,12 @@ describe("NoteEditorScreen", () => {
     expect(html).toMatch(/aria-describedby="note-title-error"/)
     expect(html).toContain("Enter a title")
     expect(html).toContain("The note was changed by someone else")
+    // In the header's second line, right under the title and above the group name.
+    expect(html).toMatch(
+      /data-e2e="notes-group"[^>]*><span id="note-title-error"[^>]*>Enter a title<\/span><span[^>]*>Team<\/span><\/p>/,
+    )
+    // The heading is named by the title alone.
+    expect(html.match(/<h1\b[\s\S]*?<\/h1>/)![0]).not.toContain("Enter a title")
     // The unsaved-text guard lets this link through: it acts on the page and leaves nothing.
     expect(html).toMatch(/<a\b[^>]*data-unsaved-ok="true"[^>]*>Load the latest version/)
   })
@@ -1638,5 +1644,48 @@ describe("NoteEditorScreen in the browser", () => {
     await click("[data-e2e=note-menu]")
 
     expect(find<HTMLButtonElement>("[data-e2e=note-delete]").disabled).toBe(true)
+  })
+
+  it("links the blank-title error to the title, and drops it once a title is typed", async () => {
+    const errors = { title: "NoteMessages.titleRequired", form: null }
+    await mount(
+      <NoteEditorScreen {...editing} value={{ ...groceries, title: "  " }} errors={errors} />,
+    )
+    const title = find<HTMLTextAreaElement>("[data-e2e=note-title]")
+    const described = () =>
+      (title.getAttribute("aria-describedby") ?? "").split(" ")
+        .map((id) => document.getElementById(id)?.textContent ?? "").join("")
+    expect(title.hasAttribute("required")).toBe(false)
+    expect(title.getAttribute("aria-required")).toBe("true")
+    expect(title.getAttribute("aria-invalid")).toBe("true")
+    expect(described()).toBe("Enter a title.")
+    expect(focused()).toBe("note-title")
+
+    await rerender(<NoteEditorScreen {...editing} errors={errors} />)
+
+    expect(document.body.textContent).not.toContain("Enter a title.")
+    expect(title.getAttribute("aria-invalid")).toBeNull()
+    expect(title.getAttribute("aria-describedby")).toBeNull()
+  })
+
+  it("keeps a server's words about the title while the person types", async () => {
+    const errors = { title: "The server said no.", form: null }
+    await mount(<NoteEditorScreen {...editing} errors={errors} />)
+
+    expect(find("[data-e2e=note-title]").getAttribute("aria-invalid")).toBe("true")
+    expect(find("[data-e2e=note-title-error]").textContent).toBe("The server said no.")
+  })
+
+  it("moves focus to the title again on a second blank submit", async () => {
+    const save = spy<[]>()
+    const errors = { title: "NoteMessages.titleRequired", form: null }
+    await mount(<NoteEditorScreen {...editorDefaults} errors={errors} onSave={save.fn} />)
+    find("[data-e2e=note-save]").focus()
+    expect(focused()).toBe("note-save")
+
+    await submit("[data-e2e=note-title]")
+
+    expect(save.calls).toHaveLength(1)
+    expect(focused()).toBe("note-title")
   })
 })

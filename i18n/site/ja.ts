@@ -77,6 +77,8 @@ export default {
   "SubscribeForm.botCheckRefused": "人間であることを確認してから、もう一度お試しください。",
   "SubscribeForm.botCheckNoScript":
     "ボット対策の確認にはJavaScriptが必要です。購読するには、ブラウザでJavaScriptを有効にしてください。",
+  "SubscribeForm.ticketRefused":
+    "フォームの準備ができていなかったため、何も送信されませんでした。数秒待ってから、もう一度「購読する」を押してください。",
   "SubscriptionConfirm.askAgain": "新しいリンクをリクエスト",
   "SubscriptionConfirm.doneTitle": "購読が完了しました",
   "SubscriptionConfirm.doneText":
@@ -127,6 +129,8 @@ export default {
     "{site}の変更を知りたい場合は、GitHubでリリースをウォッチしてください。今できることを見ることもできます。",
   "NewsletterOff.releases": "GitHubのリリース",
   "CtaBand.title": "1分で動くところを見てみましょう",
+  "CtaBand.signInTitle": "すでにアカウントをお持ちですか？",
+  "CtaBand.invitation": "アカウントの作成には招待が必要です。",
   "CtaBand.lead": "実際に触って、自分に合うか確かめてみてください。",
   "CtaBand.seedLead":
     "デモは、初日から手に入るアプリそのものです。登録なしで開けて、ゲストアカウントには最初からサンプルデータが入っています。",
@@ -155,7 +159,7 @@ export default {
   "Home.description":
     "Seedは無料でMITライセンスのSaaSスターターです。新規登録、グループ、決済、管理画面、オフラインでも使えるアプリがそろっています。PursekinとIssuemillもSeedで作られています。",
   "HomeStatus.signIn":
-    "新規登録、ログイン、メールアドレス確認、パスワード再設定、GoogleとGitHubでのログイン、パスキー、メールのログインコード、認証アプリによる2段階認証",
+    "新規登録、ログイン、メールアドレス確認、パスワード再設定、GoogleとGitHubでのログイン、パスキー、メールのログインコード、認証アプリとリカバリーコードを使った2段階認証",
   "HomeStatus.guests":
     "ゲストアカウント：ワンクリックでアプリを試せて、ログイン方法を追加すればアカウントをそのまま使い続けられます",
   "HomeStatus.groups": "メンバー、ロール、招待、オーナー権限の譲渡に対応したグループ",
@@ -174,6 +178,11 @@ export default {
   "HomeStatus.languages": "アプリ、管理画面、このWebサイトが9言語に対応：{languages}",
   "HomeStatus.notBuiltAndroid": "Playストアで配信するAndroidアプリ",
   "HomeStatus.notBuiltDesktop": "Windows、macOS、Linux向けのデスクトップアプリ",
+  "Testimonials.eyebrow": "利用者の声",
+  "Testimonials.title": "Seedを試した人たちの感想",
+  "Testimonials.lead":
+    "Seedのアプリから送られたフィードバックの中から選び、書いた人の許可を得て全文を掲載しています。",
+  "Testimonials.pictureAlt": "感想を寄せた人のプロフィール写真",
   "HomeFaq.tryQuestion": "アカウントなしで試せますか？",
   "HomeFaq.tryAnswer":
     "はい。「ライブデモを試す」を押すと、サンプルデータ入りのゲストアカウントでアプリが開きます。メールアドレスもパスワードも不要です。ログイン方法を追加することもできますが、デモのデータは毎日消去されます。Seed自体にはアカウントが一切不要で、GitHubからクローンするだけです。",
@@ -216,7 +225,7 @@ export default {
   "HomeFeatures.signInAlt":
     "プロフィールのセキュリティページ。パスワード、「パスキーを追加」ボタン、オンになった2段階認証、ログイン中のデバイス一覧の上部が見えます。",
   "HomeFeatures.signInText":
-    "メールアドレス、Google、GitHub、パスキーでログインできます。認証アプリでもう1段階の確認を加えたり、どのデバイスでもログアウトさせたりできます。",
+    "メールアドレス、Google、GitHub、パスキーでログインできます。認証アプリを設定したり、リカバリーコードを保存したり、どのデバイスでもログアウトさせたりできます。",
   "HomeFeatures.billingTitle": "決済",
   "HomeFeatures.billingLink": "課金のしくみ",
   "HomeFeatures.billingText":
@@ -278,6 +287,8 @@ export default {
   "Pricing.description":
     "SeedはMITライセンスで無料、有料プランはありません。運用にかかるのは、ホスティング会社の料金でLinuxサーバー1台分と、自分で有効にしたサービスの費用だけです。",
   "Pricing.crumb": "料金",
+  "Pricing.savingMember":
+    "{plan} はメンバー1人あたり月額 {monthly}、または年額 {yearly} です。月払いより1人あたり {saving} お得です。",
   "Pricing.saving":
     "{plan} は月額 {monthly}、または年額 {yearly} です。月払いより {saving} お得です。",
   "PricingFaq.paidQuestion": "Seedに有料版はありますか？",
@@ -480,7 +491,7 @@ export default {
   "FeatureSignIn.nav": "アカウントとログイン",
   "FeatureSignIn.title": "ログインは完成済み",
   "FeatureSignIn.lead":
-    "ユーザーはメールアドレスとパスワードで登録し、コードでメールアドレスを確認します。忘れたパスワードの再設定、GoogleやGitHubでのログイン、パスキーでのログイン、そして登録も兼ねるメールのログインコードにも対応。まずゲストアカウントでアプリを試して、あとからログイン方法を追加することもできます。認証アプリを使えば2段階認証（2FA）も有効にできます。ログイン中のデバイスはすべて一覧で確認でき、ほかのデバイスをログアウトさせることもできます。ログイン方法を変更するときは本人確認を求め、メールで通知します。",
+    "ユーザーはメールアドレスとパスワードで登録し、コードでメールアドレスを確認します。忘れたパスワードの再設定、GoogleやGitHubでのログイン、パスキーでのログイン、そして登録も兼ねるメールのログインコードにも対応。まずゲストアカウントでアプリを試して、あとからログイン方法を追加することもできます。認証アプリで2段階認証（2FA）を有効にすると、1回ずつ使えるリカバリーコードが発行されます。ログイン中のデバイスはすべて一覧で確認でき、ほかのデバイスをログアウトさせることもできます。ログイン方法を変更するときは本人確認を求め、メールで通知します。",
   "FeatureSignIn.fact1": "パスワードはWeb CryptoのPBKDF2-SHA-256でハッシュ化（デフォルトで60万回）",
   "FeatureSignIn.fact2": "署名付きのセッションCookieと、すべてのログインイベントの監査ログ",
   "FeatureSignIn.fact3": "個人用APIトークンは鍵付きハッシュとしてのみ保存",
@@ -1161,7 +1172,7 @@ export default {
   "FeaturePageSignIn.how1":
     "APIがすべてのログインを自ら検証し、署名付きのセッションCookieを返します。パスキーはブラウザ標準のWebAuthnを使い、サーバーが保存するのは公開鍵だけで、ログインのチャレンジは1回限り有効です。メールのログインコードはログインにも登録にも使え、1回限り・10分間、リクエストしたブラウザでのみ有効で、ハッシュとしてのみ保存されます。",
   "FeaturePageSignIn.how2":
-    "認証アプリを使えば2段階認証を追加できます。プロフィールには、アカウントに入るすべての方法とログイン中のすべてのデバイスが一覧表示され、ログイン方法を変更するときは本人確認を求めてメールで通知します。訪問者はゲストアカウントで始めて、あとからログイン方法を追加することもできます。",
+    "認証アプリで2段階認証を有効にすると、1回ずつ使えるリカバリーコードが発行されます。プロフィールには、アカウントに入るすべての方法とログイン中のすべてのデバイスが一覧表示され、ログイン方法を変更するときは本人確認を求めてメールで通知します。訪問者はゲストアカウントで始めて、あとからログイン方法を追加することもできます。",
   "FeaturePageSignIn.authServiceQuestion": "認証サービスは必要ですか？",
   "FeaturePageSignIn.authServiceAnswer":
     "いいえ。パスワード、パスキー、ログインコード、そしてGoogleとGitHubからの応答は、Seed自身のAPIがサーバー上で検証するので、ユーザー単位の料金は一切かかりません。",
@@ -1170,7 +1181,7 @@ export default {
     "はい。ユーザーはプロフィールでパスキーを追加し、それでログインできます。サーバーが保存するのは公開鍵だけで、ログインのチャレンジは1回限り有効です。",
   "FeaturePageSignIn.twoFactorQuestion": "Seedに2段階認証はありますか？",
   "FeaturePageSignIn.twoFactorAnswer":
-    "はい。認証アプリのワンタイムコードをログイン時に求めます。GoogleやGitHubでログインした場合も同様です。",
+    "はい。認証アプリのワンタイムコードをログイン時に求めます。GoogleやGitHubでログインした場合も同様です。デバイスをなくした場合は、設定時に保存した10個のリカバリーコードのうち1つを使ってください。各コードは1回だけ使えます。",
   "FeaturePageSignIn.providersOffQuestion":
     "GoogleやGitHubでのログインを使わないこともできますか？",
   "FeaturePageSignIn.providersOffAnswer":

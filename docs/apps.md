@@ -13,7 +13,8 @@ Seed ships two web apps over the same API, with different jobs.
   [the website's server](website-server.md)) is the product's public website. It holds the home
   page, pricing, the privacy and terms pages, the blog, the newsletter, the site search,
   `robots.txt`, `sitemap.xml`, `llms.txt` and `llms-full.txt`. Its sign-in and sign-up links open
-  the SPA.
+  the SPA. On a translated page the sign-up and demo links carry its language (`?lang=de`), which
+  the SPA keeps unless the device already has a language chosen.
 
 In the SPA, people see each other's changes live over a WebSocket
 ([ADR 002](decisions/002-realtime-transport-and-sync.md)). It also works offline
@@ -69,6 +70,20 @@ it there ([automatic posts](blog.md#automatic-posts)). [Settings](settings.md) l
 The API accepts a form only from `DOMAIN`'s origin. The website first refuses any post that does
 not come from its own pages, then sends the post on to the API with `DOMAIN`'s origin.
 
+### Reporting a security problem
+
+Two optional settings tell people where to report a security problem and how their data is kept.
+
+- `SECURITY_CONTACT`, an email address or an `https://` address, makes the website answer
+  `/.well-known/security.txt` ([RFC 9116](https://www.rfc-editor.org/rfc/rfc9116)). The file's
+  expiry date is always 180 days ahead. Without the setting the address is a 404.
+- `SECURITY_PAGE`, a path on the website such as `/security`, puts "How your data is protected"
+  under the sign-up form, in the reader's language, and names the page as the file's policy. It
+  takes effect on sign-up only with `MPA_DOMAIN` set. Seed ships no such page: add it to the website
+  first, in every language the website serves, or the link leads to a 404.
+
+The website refuses to start with a value of either that it cannot use.
+
 ## The admin app
 
 The admin app (`apps/admin`, Preact and Vite) is the operator area. An operator finds a person by
@@ -77,8 +92,13 @@ methods, sessions, groups and audit trail.
 
 From there the operator blocks or unblocks the person, or ends all their sessions. A block refuses
 every way in (password, Google, GitHub and API tokens), ends the person's sessions and closes their
-open pages. Each action is confirmed in a dialog, asks for no password, and writes an audit event
-naming the operator. Nobody acts on themselves, or on someone whose role is theirs or higher.
+open pages. People who lose their phone can use a saved recovery code in the main app
+([sign-in-providers.md](sign-in-providers.md)). Operators cannot see these codes. If the person
+has none, "Turn off two-factor" removes their authenticator and ends their sessions.
+"View as this person" opens the app as them, read-only
+([operator-access.md](operator-access.md#open-a-read-only-view)). Each action is confirmed in a
+dialog, asks for no password, and writes an audit event naming the operator. Nobody acts on
+themselves, or on someone whose role is theirs or higher.
 
 The admin app runs on a host of its own, `ADMIN_DOMAIN`, so its session cookie belongs to that host
 alone. It signs in with a password and a code only, never Google or GitHub. The API answers the

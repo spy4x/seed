@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
+import type { PlanRefusal } from "@domain/billing"
 import { GROUP_IMPORT_MAX_BYTES, type GroupExportFormat, GroupRole } from "@domain/groups"
 import { type GroupDraft, GroupEditorScreen } from "./group-editor-screen.tsx"
 import {
@@ -23,6 +24,12 @@ import { createTranslator } from "@spy4x/platform/universal/i18n"
 import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
 import appAr from "@i18n/app/ar.ts"
+import appDe from "@i18n/app/de.ts"
+import appEs from "@i18n/app/es.ts"
+import appFr from "@i18n/app/fr.ts"
+import appJa from "@i18n/app/ja.ts"
+import appPtBr from "@i18n/app/pt-BR.ts"
+import appZhCn from "@i18n/app/zh-CN.ts"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import errorsEn from "@i18n/errors/en.ts"
 import errorsRu from "@i18n/errors/ru.ts"
@@ -134,13 +141,23 @@ const checked: GroupImportState = {
   step: "checked",
   summary: { name: "Family", parts, skipped: [] },
 }
+const noTags = { kind: "tags", count: 0, one: "tag", other: "tags" }
 const notesOff: GroupImportState = {
   step: "checked",
   summary: {
     name: "Family",
-    parts: [{ kind: "tags", count: 1, one: "tag", other: "tags" }],
-    skipped: [{ kind: "notes", count: 3, one: "note", other: "notes" }],
+    parts: [noTags],
+    skipped: [{ kind: "notes", count: 3, one: "note", other: "notes" }, noTags],
   },
+}
+
+function expectSkippedWarning(heading: string, warning: string) {
+  const paragraph = find("[data-e2e=group-import-skipped]")
+  expect(paragraph.textContent).toBe(warning)
+  expect(find("[data-e2e=group-import-heading]").textContent).toBe(heading)
+  expect(find("[data-e2e=group-import-submit]").getAttribute("aria-describedby")).toBe(paragraph.id)
+  expect(paragraph.id).not.toBe("")
+  expect(find("[data-e2e=group-import-status]").textContent).toBe(`${heading} ${warning}`)
 }
 
 describe("GroupImportScreen", () => {
@@ -161,6 +178,45 @@ describe("GroupImportScreen", () => {
     }) as unknown as File
     await pick(file)
     expect(chosen.calls.at(-1)?.[0]?.name).toBe("family.json")
+  })
+
+  it("makes no size claim until the server answers", async () => {
+    await mount(<GroupImportScreen {...defaults} maxBytes={undefined} />)
+    expect(root!.textContent).not.toContain("up to")
+    expect(root!.textContent).not.toContain("of any size")
+  })
+
+  it("names no size when the server takes any, and shows how much of a big file is sent", async () => {
+    await mount(<GroupImportScreen {...defaults} maxBytes={null} />)
+    expect(root!.textContent).toContain("A .json file exported from a group, of any size.")
+    await rerender(
+      <GroupImportScreen
+        {...defaults}
+        maxBytes={null}
+        state={{ step: "uploading", sent: 25, total: 100 }}
+      />,
+    )
+    const heading = find("[data-e2e=group-import-heading]")
+    expect(heading.textContent).toBe("Uploading the file…")
+    expect(document.activeElement).toBe(heading)
+    const bar = find("[role=progressbar]")
+    expect(bar.getAttribute("aria-valuenow")).toBe("25")
+    expect(bar.getAttribute("aria-label")).toBe("Uploading the file…")
+    expect(find("[data-e2e=group-import-status]").textContent).toBe("Uploading the file…")
+  })
+
+  it("says a file is over the plan when nobody counted its notes", async () => {
+    await mount(
+      <GroupImportScreen
+        {...defaults}
+        state={{
+          step: "plan",
+          refusal: { entitlement: "maxNotes", limit: 50 } as PlanRefusal,
+          notes: 0,
+        }}
+      />,
+    )
+    expect(find("[data-e2e=plan-refusal]").textContent).toContain("This file holds more.")
   })
 
   it("hands a file over the limit to the app and says the size only once", async () => {
@@ -193,14 +249,30 @@ describe("GroupImportScreen", () => {
     expect(has("[data-e2e=group-import-skipped]")).toBe(false)
   })
 
-  it("says under what the file holds which of its notes this app will not import", async () => {
+  it("announces skipped notes and describes Import group with the same warning", async () => {
     await mount(<GroupImportScreen {...defaults} state={notesOff} name="Family" />)
-    expect(find("[data-e2e=group-import-heading]").textContent).toBe(
-      "Contains: 1 tag, settings.",
+    const warning = "Not imported, because this app has them turned off: 3 notes."
+    expectSkippedWarning("Contains: settings.", warning)
+    const summary = { ...notesOff.summary, parts: [{ ...noTags, count: 1 }] }
+    await rerender(
+      <GroupImportScreen {...defaults} state={{ step: "checked", summary }} name="Family" />,
     )
-    expect(find("[data-e2e=group-import-skipped]").textContent).toBe(
-      "Not imported, because this app has them turned off: 3 notes.",
-    )
+    expectSkippedWarning("Contains: 1 tag, settings.", warning)
+  })
+
+  it("clears the warning when the next file skips zero items or none", async () => {
+    await mount(<GroupImportScreen {...defaults} state={notesOff} name="Family" />)
+    for (const skipped of [[noTags], []]) {
+      const summary = { ...checked.summary, skipped }
+      await rerender(
+        <GroupImportScreen {...defaults} state={{ step: "checked", summary }} name="Family" />,
+      )
+      expect(has("[data-e2e=group-import-skipped]")).toBe(false)
+      expect(find("[data-e2e=group-import-submit]").hasAttribute("aria-describedby")).toBe(false)
+      expect(find("[data-e2e=group-import-status]").textContent).toBe(
+        "Contains: 124 notes, 1 tag, settings.",
+      )
+    }
   })
 
   it("says the skipped notes in Arabic with their count whole, before the full stop", async () => {
@@ -220,6 +292,10 @@ describe("GroupImportScreen", () => {
     // keeps "3 notes" in its own order.
     expect(line.endsWith(`⁨${contents}⁩.`)).toBe(true)
     expect(line).not.toContain(`{contents}`)
+    expectSkippedWarning(
+      AR.t(`GroupImport.contains`, { contents: AR.t(`GroupImport.settings`) }),
+      AR.t(`GroupImport.skipped`, { contents }),
+    )
   })
 
   it("imports through the app's callback with the name the person typed", async () => {
@@ -258,6 +334,33 @@ describe("GroupImportScreen", () => {
     expect(find("[data-e2e=group-import-failed]").textContent).toContain(
       "The import stopped and nothing was saved. Try again.",
     )
+  })
+
+  it("says which limit of the Free plan refused the import, not to try again", async () => {
+    const translator = createTranslator({
+      language: `en`,
+      catalogs: [{ source: appEn }, { source: errorsEn }],
+    })
+    for (
+      const [reason, sentence] of [
+        ["FREE_IMPORT_LIMIT_REACHED", "Deleted groups count for 30 days."],
+        ["FREE_GROUP_LIMIT_REACHED", "Free plan"],
+      ]
+    ) {
+      await mount(
+        <I18nContext.Provider value={translator}>
+          <GroupImportScreen
+            {...defaults}
+            state={checked}
+            name="F"
+            importFailed={{ error: { message: "Refused.", reason } }}
+          />
+        </I18nContext.Provider>,
+      )
+      const text = find("[data-e2e=group-import-failed]").textContent
+      expect(text).toContain(sentence)
+      expect(text).not.toContain("The import stopped")
+    }
   })
 
   it("lists why a file was refused, five at most and how many more, with Choose another file", async () => {
@@ -399,6 +502,38 @@ describe("group file wording", () => {
     expect(fileContents(EN, [empty, ...parts], "unit", true)).toBe("124 notes, 1 tag, settings")
     expect(fileContents(EN, [empty], "unit", true)).toBe("settings")
     expect(fileContents(EN, [empty], "list")).toBe("0 xs")
+    const none = parts.map((part) => ({ ...part, count: 0 }))
+    expect(fileContents(EN, none, "list")).toBe("0 notes and 0 tags")
+  })
+
+  it("separates every two parts of the short list in every language", () => {
+    const three = [{ ...parts[0], count: 2 }, { ...parts[1], count: 5 }]
+    const languages = [
+      ["en", appEn, "2 notes, 5 tags, settings"],
+      ["ru", appRu, "2 заметки, 5 меток, настройки"],
+      ["de", appDe, "2 Notizen, 5 Tags und Einstellungen"],
+      ["es", appEs, "2 notas, 5 etiquetas y ajustes"],
+      ["fr", appFr, "2 notes, 5 étiquettes, paramètres"],
+      ["pt-BR", appPtBr, "2 notas, 5 etiquetas, configurações"],
+      ["ar", appAr, "ملاحظتان و\u20685\u2069 وسوم والإعدادات"],
+      ["ja", appJa, "メモ2件、タグ5件、設定"],
+      ["zh-CN", appZhCn, "2 条笔记、5 个标签、设置"],
+    ] as const
+    for (const [language, translation, expected] of languages) {
+      const t = createTranslator({ language, catalogs: [{ source: appEn, translation }] })
+      expect(fileContents(t, three, "unit", true)).toBe(expected)
+    }
+  })
+
+  it("says only the settings for a checked file with no parts", async () => {
+    await mount(
+      <GroupImportScreen
+        state={{ step: "checked", summary: { name: "Family", parts: [], skipped: [] } }}
+        name="Family"
+        maxBytes={GROUP_IMPORT_MAX_BYTES}
+      />,
+    )
+    expect(find("[data-e2e=group-import-heading]").textContent).toBe("Contains: settings.")
   })
 
   it("says each refusal in words", () => {
@@ -435,6 +570,75 @@ describe("group file wording", () => {
   })
 })
 
+describe("a kind a product adds", () => {
+  // What a product puts in its `errors` catalogs to name its `budgets`.
+  const english = {
+    "ImportKind.budgets": { one: "{count} budget", other: "{count} budgets" },
+    "ImportPlace.budgets": "Budgets",
+    "ImportPlace.budgetsEntry": "Budget {index}",
+  }
+  const russian = {
+    "ImportKind.budgets": {
+      one: "{count} бюджет",
+      few: "{count} бюджета",
+      many: "{count} бюджетов",
+      other: "{count} бюджета",
+    },
+    "ImportPlace.budgets": "Бюджеты",
+    "ImportPlace.budgetsEntry": "Бюджет {index}",
+  }
+  // The object `known()` reads.
+  const source: Record<string, unknown> = errorsEn
+  beforeAll(() => void Object.assign(source, english))
+  afterAll(() => Object.keys(english).forEach((key) => delete source[key]))
+
+  const russianText = () =>
+    createTranslator({
+      language: `ru`,
+      catalogs: [{ source: appEn, translation: appRu }, {
+        source: errorsEn,
+        translation: { ...errorsRu, ...russian },
+      }],
+    })
+  const budgets = { kind: "budgets", count: 5, one: "budget", other: "budgets" }
+
+  it("counts it in the person's language in what a file holds and what is skipped", async () => {
+    await mount(
+      <I18nContext.Provider value={russianText()}>
+        <GroupImportScreen
+          maxBytes={GROUP_IMPORT_MAX_BYTES}
+          state={{
+            step: "checked",
+            summary: { name: "Family", parts: [budgets], skipped: [{ ...budgets, count: 2 }] },
+          }}
+          name="Family"
+        />
+      </I18nContext.Provider>,
+    )
+    expect(find("[data-e2e=group-import-heading]").textContent).toBe(
+      "Внутри: 5 бюджетов, настройки.",
+    )
+    expect(find("[data-e2e=group-import-skipped]").textContent).toContain("2 бюджета")
+  })
+
+  it("keeps the file's words for a kind the catalog lacks", () => {
+    const invoices = { kind: "invoices", count: 2, one: "invoice", other: "invoices" }
+    expect(fileContents(russianText(), [invoices], "list")).toBe("2 invoices")
+  })
+
+  it("names its place in a refusal in the person's language", () => {
+    const wrong = (index?: number) => ({
+      kind: "invalid" as const,
+      where: "Budget 3",
+      problem: "not a list",
+      place: { part: "budgets", index },
+      issue: { code: "notList" },
+    })
+    expect(problemText(russianText(), wrong())).toBe("Бюджеты: Здесь должен быть список.")
+    expect(problemText(russianText(), wrong(3))).toBe("Бюджет 3: Здесь должен быть список.")
+  })
+})
+
 describe("group file menu items", () => {
   const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001"
   const team = { id: groupId, name: "Team", role: GroupRole.OWNER }
@@ -465,9 +669,11 @@ describe("group file menu items", () => {
     await mount(editor({ onExport: exported.fn }))
     expect(disabled(json)).toBe(false)
     expect(disabled(sheets)).toBe(false)
-    expect(find(json).textContent).toBe("Export as JSONThe only file you can import back")
+    expect(find(json).textContent).toBe(
+      "Export as JSONThe only file you can import back. Attachments are not included.",
+    )
     expect(find(sheets).textContent).toBe(
-      "Export as spreadsheetsA ZIP for a spreadsheet app or an accountant",
+      "Export as spreadsheetsA ZIP for a spreadsheet app or an accountant. Attachments are not included.",
     )
     expect(has("[data-e2e=group-export-why]")).toBe(false)
     expect(has("[data-e2e=group-export-spreadsheets-why]")).toBe(false)

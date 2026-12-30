@@ -1,5 +1,5 @@
 /// <reference lib="deno.ns" />
-import { type APIRequestContext, expect, test } from "@playwright/test"
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 
 /** The app's origin, another host than the website's (`e2e/mpa/run.sh`). `/api` is served there. */
@@ -18,8 +18,114 @@ async function mailedLink(request: APIRequestContext, email: string, subject: st
   return new URL(text.match(/https?:\/\/\S+/)![0])
 }
 
+/** Submits the form with a ticket the API refuses, however long the page took to load. */
+async function submitRefused(page: Page) {
+  await page.locator("form:has([data-e2e=subscribe-email]) [name=ticket]")
+    .evaluate((input: HTMLInputElement) => input.value = "refused")
+  await page.locator("[data-e2e=subscribe-submit]").click()
+}
+
 // The subscription pages are plain forms: the whole flow runs without a single script.
 test.use({ javaScriptEnabled: false })
+
+test.describe("with JavaScript", () => {
+  test.use({ javaScriptEnabled: true })
+
+  test("a quick signup sends the confirmation and counts once", async ({ page, request }) => {
+    const email = `quick-${uuidV7().slice(-8)}@example.com`
+    await page.goto("/subscribe")
+    const held = await page.evaluate((email) => {
+      addEventListener("pagehide", () => {
+        const tracker = globalThis as typeof globalThis & { __umamiEvents: { name: string }[] }
+        sessionStorage.setItem("events", JSON.stringify(tracker.__umamiEvents.map((e) => e.name)))
+      })
+      const field = document.querySelector<HTMLInputElement>("[data-e2e=subscribe-email]")!
+      field.value = email
+      const press = document.querySelector<HTMLButtonElement>("[data-e2e=subscribe-submit]")!
+      // Even a slow CI browser presses immediately after the response starts.
+      const now = performance.now.bind(performance)
+      const navigation = performance.getEntriesByType(
+        "navigation",
+      )[0] as PerformanceNavigationTiming
+      performance.now = () => navigation.responseStart
+      const submits: Event[] = []
+      addEventListener("submit", (event) => submits.push(event), true)
+      press.click()
+      performance.now = now
+      return submits[0]?.defaultPrevented
+    }, email)
+    expect(held).toBe(true)
+    await expect(page.locator("[data-e2e=subscribe-sent]")).toBeVisible()
+    expect(await page.evaluate(() => sessionStorage.getItem("events")))
+      .toBe('["newsletter-subscribe"]')
+    await mailedLink(request, email, "Confirm your subscription")
+  })
+
+  test("without analytics or timing, the footer holds only the last unchanged valid press", async ({ page }) => {
+    await page.clock.install({ time: 0 })
+    await page.clock.pauseAt(60_000)
+    await page.addInitScript(() => {
+      performance.getEntriesByType = () => []
+      document.addEventListener("submit", (event) => {
+        event.preventDefault()
+        sessionStorage.setItem("sent", (sessionStorage.getItem("sent") ?? "") + "!")
+      })
+    })
+    await page.goto(Deno.env.get("NO_ANALYTICS_MPA_BASE_URL")!)
+    const field = page.locator("[data-e2e=footer-subscribe-email]")
+    const press = () => field.evaluate((input: HTMLInputElement) => input.form!.requestSubmit())
+    const sent = () => page.evaluate(() => sessionStorage.getItem("sent"))
+    await field.fill("before@example.com")
+    await press()
+    await field.fill("after@example.com")
+    await page.clock.fastForward(2_000)
+    expect(await sent()).toBeNull()
+    await press()
+    expect(await sent()).toBe("!")
+
+    await page.reload()
+    await field.fill("after@example.com")
+    await field.evaluate((input: HTMLInputElement) => {
+      input.form!.requestSubmit()
+      input.setCustomValidity("Invalid")
+    })
+    await page.clock.fastForward(2_000)
+    expect(await sent()).toBe("!")
+
+    await page.reload()
+    await field.fill("after@example.com")
+    await press()
+    await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide")))
+    await page.clock.fastForward(2_000)
+    expect(await sent()).toBe("!")
+
+    await page.reload()
+    await field.fill("after@example.com")
+    await press()
+    await press()
+    await page.clock.fastForward(1_999)
+    expect(await sent()).toBe("!")
+    await page.clock.fastForward(1)
+    expect(await sent()).toBe("!!")
+  })
+})
+
+test("a refused form shows its whole message on phones of any height", async ({ page }) => {
+  test.slow()
+  for (const [width, height] of [[375, 667], [390, 750], [412, 732], [390, 800]]) {
+    await page.setViewportSize({ width, height })
+    for (const path of ["/subscribe", "/de/subscribe", "/fr/subscribe"]) {
+      await page.goto(path)
+      const field = page.locator("[data-e2e=subscribe-email]")
+      await field.fill("refused@example.com")
+      await submitRefused(page)
+      await expect(field).toHaveAttribute("aria-invalid", "true")
+      const message = await field.getAttribute("aria-describedby")
+      await expect(page.locator(`[id="${message}"]`), `${path} at ${width}x${height}`)
+        .toBeInViewport({ ratio: 1 })
+    }
+  }
+})
 
 test("a visitor without JavaScript subscribes, confirms and unsubscribes through the mailed links, which open the website and not the app", async ({ page, request, baseURL }) => {
   const site = new URL(baseURL!).origin
@@ -29,6 +135,11 @@ test("a visitor without JavaScript subscribes, confirms and unsubscribes through
 
   await page.goto("/subscribe")
   await page.locator("[data-e2e=subscribe-email]").fill(email)
+  // The page says so, keeps the address and offers the form again.
+  await submitRefused(page)
+  await expect(page.getByText("This form wasn't ready, so nothing was sent.")).toBeVisible()
+  await expect(page.locator("[data-e2e=subscribe-email]")).toBeFocused()
+  await expect(page.locator("[data-e2e=subscribe-email]")).toHaveValue(email)
   // The API mails only for a form opened at least two seconds before its post.
   await page.waitForTimeout(2_000)
   await page.locator("[data-e2e=subscribe-submit]").click()

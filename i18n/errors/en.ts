@@ -140,6 +140,9 @@ export default {
   "Reason.ID_ALREADY_EXISTS": "This already exists. Reload the page and try again.",
   "Reason.IMPORT_BUSY": "We're still working on this import. Try again in a moment.",
   "Reason.IMPORT_REFUSED": "We can't import this file. Nothing was changed.",
+  "Reason.IMPORT_UPLOAD_FINISHED":
+    "This file was already imported. Look for the group in your list.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE": "The file didn't arrive whole. Choose it again.",
   "Reason.INTERNAL_ERROR": "Something went wrong on our side. Try again.",
   "Reason.INVALID_CURSOR": "The list changed. Reload the page.",
   "Reason.INVALID_REQUEST": "Something here isn't valid. Check it and try again.",
@@ -155,6 +158,8 @@ export default {
   "Reason.ITEM_NOT_FOUND": "This item no longer exists.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "You already own as many groups as the Free plan allows. Upgrade one of them or delete one to make another.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "You have imported as many groups as the Free plan allows. Deleted groups count for 30 days. Choose a paid plan for one of your imported groups, or try again later.",
   "Reason.LAST_GROUP": "You need at least one group. Create another one first.",
   "Reason.LAST_OWNER": "A group needs an owner. Transfer ownership to another member first.",
   "Reason.LINK_NOT_FOUND": "This link no longer exists.",
@@ -222,6 +227,8 @@ export default {
     "The address is locked once a post is published. Use Change URL to change it.",
   "Reason.SLUG_TAKEN": "This address is taken. Pick a different one.",
   "Reason.SLUG_UNCHANGED": "That's already the address.",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "This form wasn't ready, so nothing was sent. Wait a few seconds, then try again.",
   "Reason.SOURCE_NOT_FOUND": "This source no longer exists.",
   "Reason.TAG_LIMIT_REACHED": "This group can't have any more tags. Delete one first.",
   "Reason.TAG_NAME_TAKEN": "A tag with this name already exists.",

@@ -128,6 +128,8 @@ const ACTIVITY_LABELS: Record<string, string> = {
   [FEEDBACK_AUDIT_KINDS.markedDone]: `AdminAuditEvent.feedbackMarkedDone`,
   [FEEDBACK_AUDIT_KINDS.markedNew]: `AdminAuditEvent.feedbackMarkedNew`,
   [FEEDBACK_AUDIT_KINDS.replied]: `AdminAuditEvent.feedbackReplied`,
+  [FEEDBACK_AUDIT_KINDS.testimonialApproved]: `AdminAuditEvent.testimonialApproved`,
+  [FEEDBACK_AUDIT_KINDS.testimonialWithdrawn]: `AdminAuditEvent.testimonialWithdrawn`,
   [CATALOG_AUDIT_KINDS.itemCreated]: `AdminAuditEvent.catalogItemCreated`,
   [CATALOG_AUDIT_KINDS.itemUpdated]: `AdminAuditEvent.catalogItemUpdated`,
   [CATALOG_AUDIT_KINDS.itemPublished]: `AdminAuditEvent.catalogItemPublished`,
@@ -245,7 +247,7 @@ export interface AdminAuditScreenProps {
   loadingMore: boolean
   /** Why the log could not be read, or `null`. */
   error: string | null
-  /** The address of the CSV of `filter`: the page's primary action downloads it. */
+  /** The address of the CSV of `filter`: the header's export downloads it. */
   exportHref: string
   /**
    * The operator searched, or changed or cleared a filter: the app reads the newest page of that.
@@ -263,7 +265,7 @@ export interface AdminAuditScreenProps {
  * The audit log: every entry across the product, newest first. The account trail of each
  * person, group activity and the operators' own actions are one list, filtered by event, person,
  * operator, UTC days and IP address. Each person links to their page. The table is dense; the
- * timeline reads like a story. The primary action downloads what the filter shows as CSV.
+ * timeline reads like a story. The header downloads what the filter shows as CSV.
  */
 export function AdminAuditScreen(props: AdminAuditScreenProps): JSX.Element {
   const { filter, entries, error, view, navigate } = props

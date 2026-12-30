@@ -40,8 +40,8 @@ export interface NoteOperationDependencies extends NoteListDependencies {
 }
 
 /**
- * The note commands and queries the socket serves. Each parses its payload with the schemas the
- * REST route uses and dispatches on the same bus; who may do what is decided in the handlers.
+ * The note commands and queries the socket and `POST /api/call` serve. Each parses its payload
+ * with its schema and dispatches on the buses; who may do what is decided in the handlers.
  */
 export function createNoteOperations(dependencies: NoteOperationDependencies): Operations<Actor> {
   return {

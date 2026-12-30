@@ -78,6 +78,19 @@ Deno.test("the demo seed gives each successful payment a receipt until the wipe"
   })
 })
 
+Deno.test("everyone in the demo with two-factor on has ten stored recovery codes", async () => {
+  await withDemo(async (sql) => {
+    const rows = await sql<{ hashes: string[] }[]>`
+      SELECT recovery_code_hashes AS hashes FROM user_totp
+    `
+    expect(rows.length).toBeGreaterThan(0)
+    for (const { hashes } of rows) {
+      expect(hashes.filter((hash) => /^[0-9a-f]{64}$/.test(hash))).toHaveLength(10)
+    }
+    expect(new Set(rows.flatMap(({ hashes }) => hashes)).size).toBe(rows.length * 10)
+  })
+})
+
 Deno.test("the demo seed's history fills the admin panel's screens", async (t) => {
   await withDemo(async (sql) => {
     await t.step(
@@ -209,7 +222,8 @@ Deno.test("the demo seed publishes both histories together and keeps concurrent 
       await tx`LOCK TABLE search_counts IN SHARE MODE`
       const [{ pid }] = await tx`SELECT pg_backend_pid() AS pid`
       const seed = seedDemo(sql, OPTIONS)
-      await waitUntilBlockedBy(sql, pid, seed)
+      // The seed writes for about 30 s before it meets the lock when the CI host is busy.
+      await waitUntilBlockedBy(sql, pid, seed, 120)
       const during = await visible()
 
       // These older rows would move to the front if the seed sorted them too.

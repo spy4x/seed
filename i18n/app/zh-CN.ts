@@ -181,9 +181,9 @@ export default {
   "GroupEditor.switch": "切换到这个群组",
   "GroupEditor.transfer": "转让所有权",
   "GroupEditor.export": "导出为 JSON",
-  "GroupEditor.exportHint": "只有这种文件可以重新导入",
+  "GroupEditor.exportHint": "只有这种文件可以重新导入，不包含附件。",
   "GroupEditor.exportSpreadsheets": "导出为电子表格",
-  "GroupEditor.exportSpreadsheetsHint": "ZIP 压缩包，适合表格软件或会计使用",
+  "GroupEditor.exportSpreadsheetsHint": "ZIP 压缩包，适合表格软件或会计使用，不包含附件。",
   "GroupEditor.exporting": "正在准备…",
   "GroupEditor.offline": "你已离线",
   "GroupEditor.moveAll": "移动全部数据…",
@@ -274,6 +274,7 @@ export default {
   "GroupImport.newerVersion": "这个文件来自更新版本的应用。请更新应用，或用相同版本重新导出。",
   "GroupImport.notExport": "这不是群组导出文件。",
   "GroupImport.tooLarge": "文件超过了 {size} MB。",
+  "GroupImport.uploading": "正在上传文件…",
   "GroupImport.checking": "正在检查文件…",
   "GroupImport.contains": "包含：{contents}。",
   "GroupImport.skipped": "以下内容不会导入，因为此应用已关闭该功能：{contents}。",
@@ -286,6 +287,7 @@ export default {
   "GroupImport.offline": "检查和导入文件需要联网。你选择的文件会保留。",
   "GroupImport.file": "导出文件",
   "GroupImport.fileHint": "从群组导出的 .json 文件，最大 {size} MB。",
+  "GroupImport.fileHintAnySize": "从群组导出的 .json 文件，大小不限。",
   "GroupImport.browse": "选择文件",
   "GroupImport.chooseAnother": "选择其他文件",
   "GroupImport.retry": "重试",
@@ -296,6 +298,9 @@ export default {
   "GroupImport.planTitle": "这个文件超出了新群组套餐的容量",
   "GroupImport.plan": {
     "other": "新群组默认使用免费版，最多容纳 {count} 条笔记，而这个文件包含 {notes}。",
+  },
+  "GroupImport.planNotes": {
+    "other": "新群组默认使用免费版，最多容纳 {count} 条笔记，而这个文件超出了这一限制。",
   },
   "GroupImport.planMembers": {
     "other": "新群组默认使用免费版，最多容纳 {count} 位成员，而这个文件超出了这一限制。",
@@ -670,6 +675,7 @@ export default {
     "other": "按 {count} 位成员计算，<group>{group}</group>每年需支付 {total}。",
   },
   "GroupBillingPanel.saving": "比按月付款少 {amount}。",
+  "GroupBillingPanel.savingMember": "每位成员比按月付款少付 {amount}。",
   "GroupBillingPanel.finePrintYear": "按成员数每年计费。可随时取消，{plan} 会保留到当期结束。",
   "GroupBillingPanel.trialThenYear": "之后，除非你取消，<group>{group}</group>每年需支付 {total}。",
   "GroupBillingPanel.seatsYear": {
@@ -716,7 +722,7 @@ export default {
     "other": "改变主意了？{count} 天内申请即可全额退款。",
   },
   "GroupBillingPanel.yearlyOffer": "或按年付款每年 {price}，可省 {amount}。",
-  "GroupBillingPanel.yearlyOfferMember": "或按年付款每位成员每年 {price}，可省 {amount}。",
+  "GroupBillingPanel.yearlyOfferMember": "或按年付款，每位成员每年 {price}，每人可省 {amount}。",
   "GroupBillingPanel.continueToPaymentYear": "继续按年付款",
   "GroupBillingPanel.upgradeYear": "按年升级到 {plan}",
   "GroupBillingPanel.renewsYear": "今天支付 {amount}，之后每年支付 {amount}，直到你取消。",
@@ -762,6 +768,8 @@ export default {
   "PlanOffer.buy": "购买 {product}",
   "OwnedPlan.text": "一次付款，无需续订。",
   "OwnedPlan.ending": "你的订阅将于{date}终止，之后不再扣款。",
+  "OwnedPlan.pastDue":
+    "你的订阅将于{date}终止，不再续订。在此之前，Stripe 仍可能尝试收取失败的那笔款项。",
   "OwnedPlan.cancel": "你已购买 {plan}，取消订阅不会失去任何权益。",
   "PurchaseList.quantity": "数量：{count}",
   "PurchaseList.limit": {
@@ -1047,6 +1055,16 @@ export default {
     "这会删除其中的 {notes} 和 {groups}，并让你登录 <email>{email}</email>。此操作无法撤销。",
   "GuestScreens.confirmAccount":
     "这会删除其中的 {notes} 和 {groups}，并让你登录那个账号。此操作无法撤销。",
+  "GuestScreens.sendTitle": "要先发送最新的修改吗？",
+  "GuestScreens.sendText":
+    "有些修改只保存在这台设备上。我们会先把它们发送到你的访客账号，再切换账号并移动你的群组。",
+  "GuestScreens.sendAndSwitch": "发送并切换",
+  "GuestScreens.moveConflict":
+    "你的一些修改与更新的版本有冲突，因此没有移动任何内容。请在笔记或标签中选择要保留的版本，然后重试。",
+  "GuestScreens.moveBlocked":
+    "无法确认最新的修改是否已发送，因此没有移动任何内容。请检查网络连接后重试。如果问题仍然存在，请重新加载页面。",
+  "GuestScreens.deleteUnsent": "尚未发送的修改也会丢失。",
+  "GuestScreens.deleteUnchecked": "无法检查是否还有未发送的修改。如果有，它们将会丢失。",
   "GuestScreens.signOutTitle": "退出访客账号？",
   "GuestScreens.signOutAnyway": "仍然退出",
   "GuestScreens.signOutText":
@@ -1511,6 +1529,11 @@ export default {
   "ProfileSecurity.noPassword": "无。你使用 {names} 登录。",
   "ProfileSecurity.passwordAsked": "在新设备上登录时需要输入。",
   "ProfileSecurity.twoFactor": "双重验证",
+  "ProfileSecurity.saveCodes": "保存恢复码",
+  "ProfileSecurity.codesHint":
+    "如果无法使用身份验证器应用，你可以用其中一个恢复码登录。每个恢复码只能使用一次。请妥善保存这些恢复码，之后将无法再次查看。",
+  "ProfileSecurity.downloadCodes": "下载恢复码",
+  "ProfileSecurity.savedCodes": "我已保存恢复码",
   "ProfileSecurity.twoFactorText": "登录时还需输入身份验证器应用中的验证码，即使密码泄露也不怕。",
   "ProfileSecurity.app": "身份验证器应用",
   "ProfileSecurity.on": "已开启",
@@ -1542,6 +1565,10 @@ export default {
   "ProfileSecurity.turningOn": "正在开启…",
   "ProfileSecurity.turnOn": "开启",
   "ProfileSecurity.turnOffTitle": "关闭双重验证？",
+  "ProfileSecurity.usePasskey": "使用我最近的通行密钥登录记录",
+  "ProfileSecurity.turnOffWarning": "登录时将不再需要验证码。",
+  "ProfileSecurity.passkeyRetry":
+    "如果你上次使用了其他方式登录，或距离上次登录已超过五分钟，请重新使用通行密钥登录。然后在五分钟内回到这里重试。",
   "ProfileSecurity.turnOffCode":
     "登录时将不再需要验证码。请输入身份验证器应用中的验证码确认是你本人。你可以随时重新开启双重验证。",
   "ProfileSecurity.turnOffPassword":
@@ -1705,6 +1732,13 @@ export default {
   "SignInReview.removedHere": "这台设备也已退出登录。请用密码登录。",
   "SignInReview.kept": "没有移除任何内容",
   "SignInReview.keptBody": "你可以随时在个人资料中移除登录方式。",
+  "SupportView.viewing": "正在查看<person>{person}</person>的账号",
+  "SupportView.user": "用户 #{id}",
+  "SupportView.by": "<operator>{operator}</operator>开启的只读查看。无法更改任何内容。",
+  "SupportView.byId": "操作员 #{id} 开启的只读查看。无法更改任何内容。",
+  "SupportView.leave": "退出查看",
+  "SupportView.leaving": "正在退出…",
+  "SupportView.leaveFailed": "无法退出查看。请检查网络连接后重试。",
   "SignUpCodeScreen.checkFailed": "无法验证验证码",
   "SignUpCodeScreen.offline": "无法连接服务器，请重试。",
   "SignUpCodeScreen.title": "查看你的收件箱",
@@ -2103,7 +2137,12 @@ export default {
   "ApprovalPage.passwordMissing": "请输入密码以批准访问。",
   "ApprovalPage.codeMissing": "请重新输入密码，以及身份验证器应用中的验证码。",
   "ApprovalPage.codeInvalid": "验证码不正确。请重新输入密码，并输入新的验证码。",
-  "ApprovalPage.locked": "错误次数过多。请稍等片刻再试。",
+  "ApprovalPage.lockedMinutes": {
+    "other": "错误次数过多。请在 {count} 分钟后重试。",
+  },
+  "ApprovalPage.lockedHours": {
+    "other": "错误次数过多。请在 {count} 小时后重试。",
+  },
   "ApprovalPage.failed": "我们这边出了点问题。没有批准任何内容。请重试。",
   "ApprovalPage.expiredTitle": "此请求已过期",
   "ApprovalPage.expiredText": "这里没有批准任何内容。请返回应用重新连接。",
@@ -2112,6 +2151,9 @@ export default {
     "请检查你在应用中输入的 Client ID。如果你删除了它的凭据，请创建新的。",
   "ApprovalPage.unreachableTitle": "我们无法核实这个应用",
   "ApprovalPage.unreachableText": "{app} 没有发送我们需要的信息。请等几分钟，再从应用中重新连接。",
+  "ApprovalPage.untrustedTitle": "这个应用无法用这种方式连接",
+  "ApprovalPage.untrustedText":
+    "{app} 不在这台服务器的受信任应用列表中。如果它允许你填写 Client ID 和 Client secret，请在个人资料中为它创建凭据。",
   "ApprovalPage.redirectTitle": "重定向地址不匹配",
   "ApprovalPage.redirectText":
     "为了保护你的数据，我们在这里停止了。请从应用中重新连接。如果问题一直出现，请告知应用的开发者。",
@@ -2174,11 +2216,19 @@ export default {
   "AuthScreen.signedInText": "这里没有需要做的事。",
   "AuthScreen.newHere": "第一次来？<link>创建账号</link>",
   "AuthScreen.haveAccount": "已有账号？<link>登录</link>",
-  "AuthScreen.lostDevice": "设备丢了？<link>返回登录</link>",
+  "AuthScreen.lostDevice": "设备丢了？使用恢复码",
+  "AuthScreen.recoveryTitle": "使用恢复码",
+  "AuthScreen.recoveryHint":
+    "请输入你在设置双重验证时保存的任意一个恢复码。每个恢复码只能使用一次。",
+  "AuthScreen.recoveryCode": "恢复码",
+  "AuthScreen.recoveryMissing": "请输入恢复码。",
+  "AuthScreen.recoveryRejected": "这个恢复码有误或已使用过。请核对后重试，或换一个恢复码。",
+  "AuthScreen.useAuthenticator": "改用身份验证器应用中的验证码",
   "AuthScreen.sending": "正在发送…",
   "AuthScreen.orCreate": "或创建账号",
   "AuthScreen.price": "你将从免费版开始使用。",
   "AuthScreen.seePricing": "查看价格",
+  "AuthScreen.dataProtection": "你的数据如何受到保护",
   "AuthScreen.createAccount": "创建账号",
   "AuthScreen.connectSignIn": "登录后即可继续连接应用。",
   "AuthScreen.connectSignUp": "创建账号后即可继续连接应用。",

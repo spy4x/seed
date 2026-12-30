@@ -843,6 +843,7 @@ describe("SearchPalette", () => {
     expect(await offered({ twoFactor: true })).toBe(true)
     expect(await offered({})).toBe(false)
     expect(await offered({ twoFactor: true, guest: true })).toBe(false)
+    expect(await offered({ twoFactor: true, guest: true, demo: true })).toBe(false)
   })
 
   it("lists Delete my account and Sign out of all other devices for a guest too", async () => {
@@ -1293,6 +1294,21 @@ describe("SearchPalette Recent", () => {
       "# Create",
     ])
   })
+
+  for (const online of [true, false]) {
+    it(`hides Keep from demo guests in Recent and search ${online ? "online" : "offline"}`, async () => {
+      await mount({
+        guest: true,
+        demo: true,
+        online,
+        recent: recentOf(kept([`action-keep`, `action-profile`])),
+      })
+      await open()
+      expect(recentRows()).toEqual(["Profile"])
+      await type("keep")
+      expect(listed().some((row) => row.startsWith("Keep your account"))).toBe(false)
+    })
+  }
 
   it("skips a recent pick that no row has any more", async () => {
     await mount({ recent: recentOf(kept([`action-gone`, `group-deleted`, `action-profile`])) })

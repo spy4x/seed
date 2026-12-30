@@ -125,10 +125,20 @@ describe("GroupBillingPanel, yearly checkout", () => {
     )
   })
 
-  it("offers a per-member plan's year per member while Monthly is chosen", async () => {
-    await mount(panel(FREE_OWNER))
+  it("compares group totals on the start card and scales the saving down to one member", async () => {
+    const plans = [PAID_FROM_SIGN_UP[0], YEARLY_PRO]
+    await mount(panel(FREE_OWNER, { plans }))
+    expect(find("[data-e2e=billing-yearly-offer]").textContent).toBe("Or €240 a year, €48 less.")
+    await mount(panel(FREE_OWNER, { plans, memberCount: 1, period: BillingPeriod.Yearly }))
+    expect(find("[data-e2e=billing-price]").textContent).toContain(
+      "€40 a year. €8 less than paying monthly.",
+    )
+  })
+
+  it("labels the yearly offer per member until the member count is known", async () => {
+    await mount(panel(FREE_OWNER, { memberCount: null }))
     expect(find("[data-e2e=billing-yearly-offer]").textContent).toBe(
-      "Or €40 per member a year, €8 less.",
+      "Or €40 per member a year, €8 less per member.",
     )
   })
 
@@ -170,6 +180,9 @@ describe("GroupBillingPanel, yearly checkout", () => {
 
   it("names no yearly total for a per-member plan while its members are unknown, and a flat plan's anyway", async () => {
     await mount(panel(FREE_OWNER, { period: BillingPeriod.Yearly, memberCount: null }))
+    expect(find("[data-e2e=billing-price]").textContent).toBe(
+      "Pro costs €40 per member a year. €8 less per member than paying monthly.",
+    )
     expect(has("[data-e2e=billing-renewal]")).toBe(false)
     await mount(
       panel(FREE_OWNER, { plan: FLAT_YEARLY, period: BillingPeriod.Yearly, memberCount: null }),

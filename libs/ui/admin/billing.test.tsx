@@ -26,6 +26,7 @@ import {
 import { UserRole } from "@domain/identity"
 import { AdminBillingListScreen, type AdminBillingListScreenProps } from "./billing-list.tsx"
 import { ADMIN_SEARCH_DELAY } from "./frame.tsx"
+import { subscriptionDates } from "./subscription-dates.testing.ts"
 import {
   AdminBillingCustomerScreen,
   type AdminBillingCustomerScreenProps,
@@ -35,7 +36,6 @@ import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft } from "../shell/i18n-testing.
 
 /** A day as the screens write it on this device: the default formatter, with no person's settings. */
 const day = (at: string) => createFormatters().date(at)
-
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { TEST_PLANS } from "../../domain/billing/test-plans.ts"
 const window = new Window({ url: `http://admin.localhost/` })
@@ -162,6 +162,7 @@ function customer(overrides: Partial<AdminBillingCustomer> = {}): AdminBillingCu
     trialEnd: null,
     pastDueSince: null,
     everActive: true,
+    hasPaid: true,
     handedOver: false,
     founding: false,
     previousOwner: null,
@@ -223,6 +224,19 @@ function listProps(calls: unknown[][], props: Partial<AdminBillingListScreenProp
 }
 
 describe(`the admin billing list`, () => {
+  for (const { name, billing, status, date, charge } of subscriptionDates) {
+    it(`shows the status date and next charge for ${name}`, async () => {
+      const list = page([customer(billing)])
+      await mount(<AdminBillingListScreen {...listProps([], { list })} />)
+      expect(find(`[data-e2e=admin-billing-row-status]`).textContent).toBe(
+        date ? `${status} ${day(date)}` : status,
+      )
+      expect(find(`[data-e2e=admin-billing-list] tbody td:last-child`).textContent).toBe(
+        charge ? day(charge) : `None`,
+      )
+    })
+  }
+
   it(`leaves announcing the count to the filter bar, not to the table as well`, async () => {
     await mount(<AdminBillingListScreen {...listProps([])} />)
     expect(document.querySelector(`table`) !== null).toBe(true)
@@ -792,6 +806,40 @@ describe(`one customer in the admin app`, () => {
       expect(notice.getAttribute(`role`)).toBe(null)
       expect(notice.getAttribute(`aria-live`)).toBe(null)
     }
+  })
+
+  it(`confirms only the remaining refund and keeps the original payment in history`, async () => {
+    const calls: unknown[][] = []
+    const partial = { ...payment, id: `pi_partial`, amount: 900, amountRefunded: 325 }
+    const props = customerProps(calls, {
+      operator: supervisor,
+      dialog: `refund`,
+      payment: { payment: partial, error: null },
+    })
+    await mount(<AdminBillingCustomerScreen {...props} />)
+    expect(item(`refund`).disabled).toBe(false)
+    expect(find(`[data-e2e=admin-billing-payment]`).textContent).toContain(`€9.00`)
+    const dialog = find(`[data-e2e=admin-billing-dialog]`)
+    expect(dialog.textContent).toContain(`Refund €5.75 to Acme Studio?`)
+    expect(dialog.textContent).toContain(`Stripe returns the €5.75`)
+    expect(find(`[data-e2e=admin-billing-action-submit]`).textContent).toBe(`Refund €5.75`)
+    find<HTMLInputElement>(`[data-e2e=admin-billing-note]`).value = ` ticket 4411 `
+    await submit(`[data-e2e=admin-billing-action-submit]`)
+    expect(calls).toEqual([[`action`, {
+      kind: `refund`,
+      paymentId: `pi_partial`,
+      note: `ticket 4411`,
+    }]])
+  })
+
+  it(`hides the refund action after a full refund`, async () => {
+    const refunded = { ...payment, amountRefunded: payment.amount, refunded: true }
+    const props = customerProps([], {
+      operator: supervisor,
+      payment: { payment: refunded, error: null },
+    })
+    await mount(<AdminBillingCustomerScreen {...props} />)
+    expect(has(`[data-e2e=admin-billing-open-refund]`)).toBe(false)
   })
 
   it(`names the amount in the refund's title and button, and sends the payment it showed`, async () => {

@@ -37,8 +37,9 @@ the device keeps. [aggregates.md](aggregates.md#choosing-the-offline-level) has 
 | 2. Offline-readable | The last list the server sent                      | Groups, members, invitations, notifications and the bell's count, activity, the overview's widgets, push devices, billing, API tokens, app credentials, signed-in devices |
 | 3. Offline-writable | The last list, and create, edit and delete         | Notes, tags                                                                                                                                              |
 
-Reading a note's attachments needs a network connection. If the list fails to load, the open
-page retries on reconnect. You can also choose **Try again**. Unlike saved note text, files
+Reading a note's attachments needs a network connection. On reconnect, the open note refreshes
+its file list and the group's storage usage. If the list fails to load, you can also choose
+**Try again**. Unlike saved note text, files
 chosen offline wait for upload only in the open page. If the tab closes, crashes or the browser
 evicts it before upload, you must choose the files again.
 
@@ -56,7 +57,8 @@ Every store and view takes its ports from that file. `tests/realtime-removal.tes
 
 - **Calls:** `callCommand` and `callQuery`, such as `note.create`. A call goes over the socket while
   it is open, otherwise to `POST /api/call/<name>`. A socket that drops mid-call is retried over
-  HTTP with the same idempotency key. An `unauthorized` answer signs the page out.
+  HTTP with the same idempotency key. An `unauthorized` answer signs the page out,
+  unless the call began before the current sign-in.
 - **Changes:** what triggers a fresh read. An open socket sends hints. Without one, the page reads
   on start, back online, when the tab shows again, after its own write, and every 30 seconds while
   visible. That check (`createChangeCheck`, `state/pull.ts`) reads the open group's notes
@@ -100,8 +102,11 @@ answers from the copy.
 
 - **Pages.** One page holds up to 500 changes and never splits a sequence. Deleted or moved rows
   come as tombstones (`{ kind, id }`). The device asks again until `more` is false.
-- **Tombstones** are kept for 90 days. A cursor older than that, or past the group's sequence after
-  a restore, is answered "too old", and the device reads the group in full from `0`.
+- **Tombstones** are kept for 90 days. If a deletion after the device's cursor has expired, or the
+  cursor is ahead of the group after a restore, the device starts a full read from `0`. On later
+  pages of that read it sends the first page's `current` as `fullReadSince`. A deletion already
+  forgotten before page one is harmless. If the server forgets a newer deletion, the device
+  discards the partial copy and starts again.
 - **The device's own writes.** The server's answer to a write goes into the copy at the group's
   current cursor, never past it. Another member's change still arrives with the next pull.
 - **Refusals.** A pull the server refuses (the person left, or the group is gone) deletes that

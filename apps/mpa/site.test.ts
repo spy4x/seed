@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
-import { App, asset } from "@spy4x/preact-server"
+import { App, asset, registerIslands } from "@spy4x/preact-server"
 import { h } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { formatMoney } from "@spy4x/platform/universal/money"
@@ -36,6 +36,7 @@ import { handler as videoSitemap } from "./routes/video-sitemap.xml.ts"
 import { handler as llms } from "./routes/llms.txt.ts"
 import { handler as llmsFull } from "./routes/llms-full.txt.ts"
 import { handler as unsubscribe } from "./routes/[[lang]]/unsubscribe.ts"
+import { handler as searchPage } from "./routes/[[lang]]/search.tsx"
 import { languageMiddleware, pageMiddleware } from "./middleware.ts"
 // Seed's own site: see docs/start-a-product.md
 import { BOOK_CALL_URL, HIRE_PAGE_URL, HIRE_PRICES, hirePrice } from "./hire.ts"
@@ -56,11 +57,41 @@ import {
   readDoc,
 } from "./docs-site.ts"
 import { AUTHOR_URL, SITE_NAME } from "./brand.ts"
+import { COMPARE_PAGES, comparePath } from "./compare-data.tsx"
 import { ADMIN_VIDEO } from "./admin-video.ts"
-import { localePath, pathLanguage, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
-import type { MpaConfig } from "./config.ts"
+import {
+  isSiteLanguage,
+  localePath,
+  pathLanguage,
+  SITE_LANGUAGES,
+  siteTranslator,
+} from "./languages.ts"
+import { DEFAULT_LANGUAGE } from "@domain/identity"
+
+import { type MpaConfig, readMpaConfig } from "./config.ts"
 import siteDe from "@i18n/site/de.ts"
 import type { State } from "./utils.ts"
+import SiteSearchIsland from "./islands/site-search.tsx"
+
+const prefixes = SITE_LANGUAGES.map((language) =>
+  language === DEFAULT_LANGUAGE ? `` : `/${language}`
+)
+const languageNames = new Intl.ListFormat("en").format(SITE_LANGUAGES.map((tag) =>
+  ({
+    en: "English",
+    ru: "Russian",
+    es: "Spanish",
+    de: "German",
+    "pt-BR": "Brazilian Portuguese",
+    ar: "Arabic",
+    fr: "French",
+    ja: "Japanese",
+    "zh-CN": "Simplified Chinese",
+  })[tag]
+))
+
+// Registered as the build does, so a page carries the search palette's props, its links included.
+registerIslands({ "./islands/site-search.tsx": { default: SiteSearchIsland } })
 
 /** Every address of `pages` the sitemap lists, in its order: each language of a translated page. */
 const everyLanguage = (pages: readonly SitePage[]) =>
@@ -117,6 +148,7 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .get("/changelog.xml", changelogFeed.GET!)
     .route("{/:lang}?/terms", { component: view(Terms) })
     .get("{/:lang}?/subscribe", subscribe.GET!)
+    .get("{/:lang}?/search", searchPage.GET!)
     .get("/robots.txt", robots.GET!)
     .get("/theme.js", theme.GET!)
     .get("/sitemap.xml", sitemap.GET!)
@@ -301,14 +333,28 @@ function comparisonTable(html: string) {
 
 describe("the public website", () => {
   it("answers the home page in a served language, and 404 or 301 for any other first segment", async () => {
-    const french = await page("/fr")
-    expect(french.status).toBe(200)
-    expect(french.html).toContain(`<html lang="fr"`)
+    for (const language of SITE_LANGUAGES) {
+      const { status, html } = await page(localePath(language, "/"))
+      expect(status).toBe(200)
+      expect(html).toContain(`<html lang="${language}"`)
+    }
 
     expect((await page("/xx")).status).toBe(404)
     const english = await handler(new Request(`${site}/en`), info)
     expect(english.status).toBe(301)
     expect(english.headers.get("location")).toBe("/")
+  })
+
+  it("names the demo button in the French FAQ as the French header shows it", {
+    ignore: !isSiteLanguage("fr"),
+  }, async () => {
+    const { html } = await page("/fr")
+
+    const button = html.match(/<a[^>]*data-e2e="site-try-demo"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? ""
+    const labels = [...button.matchAll(/<span\b[^>]*>([^<]*)<\/span>/g)].map((match) => match[1])
+    const quoted = html.match(/«\s([^»<]+?)\s» ouvre/)?.[1]
+
+    expect(labels).toEqual([quoted, quoted])
   })
 
   it("answers the home page with its heading, the demo and GitHub links and its head tags", async () => {
@@ -475,8 +521,8 @@ describe("the public website", () => {
   })
 
   it("links each home feature card to its feature page, or to /features where it has none, in the page's language (#675)", async () => {
-    const pages = [["", (await page("/")).html], ["/de", (await page("/de")).html]]
-    for (const [prefix, html] of pages) {
+    for (const prefix of prefixes) {
+      const { html } = await page(prefix || "/")
       for (
         const [id, path] of [
           ["feature-sign-in", "/features/sign-in"],
@@ -534,9 +580,8 @@ describe("the public website", () => {
       html.match(new RegExp(`<a[^>]*class="([^"]*)"[^>]*data-e2e="${e2e}"`))?.[1] ??
         html.match(new RegExp(`<a[^>]*data-e2e="${e2e}"[^>]*class="([^"]*)"`))?.[1]
 
-    for (
-      const { html } of [await page("/"), await page("/de")]
-    ) {
+    for (const prefix of prefixes) {
+      const { html } = await page(prefix || "/")
       expect(classOf(html, "site-try-demo")).toBeDefined()
       expect(classOf(html, "site-try-demo")).not.toContain("bg-primary")
       expect(classOf(html, "home-try-demo")).toContain("bg-primary")
@@ -608,12 +653,10 @@ describe("the public website", () => {
     const printLine = async (path: string) =>
       (await page(path)).html.match(/data-e2e="checklist-print-line"[^>]*>([^<]*)/)![1]
 
-    expect(await printLine(`/fr/saas-launch-checklist`)).toContain(
-      `www.example.com/fr/saas-launch-checklist`,
-    )
-    expect(await printLine(`/saas-launch-checklist`)).toContain(
-      `www.example.com/saas-launch-checklist`,
-    )
+    for (const prefix of prefixes) {
+      const path = `${prefix}/saas-launch-checklist`
+      expect(await printLine(path)).toContain(`www.example.com${path}`)
+    }
   })
 
   it("gives every page the Seed mark as its tab icon and the canvas of the page's palette as its theme colour", async () => {
@@ -712,11 +755,8 @@ describe("the public website", () => {
   })
 
   it("marks the header's Docs as the current page on the docs index, and as its section on every guide", async () => {
-    const pages = [["/docs", "Docs", "page"], [`/docs/${DOC_SLUGS[0]}`, "Docs", "true"], [
-      `/de/docs/${LINKING.from.slug}`,
-      "Doku",
-      "true",
-    ]]
+    const pages = [["/docs", "Docs", "page"], [`/docs/${DOC_SLUGS[0]}`, "Docs", "true"]]
+    if (isSiteLanguage("de")) pages.push([`/de/docs/${LINKING.from.slug}`, "Doku", "true"])
     for (const [path, docs, current] of pages) {
       const header = element((await page(path)).html, "header")!
       expect(linkNamed(header, docs), path).toContain(`aria-current="${current}"`)
@@ -742,8 +782,10 @@ describe("the public website", () => {
     for (const link of founders) {
       expect(link.trim()).toBe("For founders")
     }
-    const german = element((await page("/de/features")).html, "header")!
-    expect(inner(german, "/de/for-founders")).toHaveLength(2)
+    for (const prefix of prefixes) {
+      const header = element((await page(`${prefix}/features`)).html, "header")!
+      expect(inner(header, `${prefix}/for-founders`)).toHaveLength(2)
+    }
   })
 
   it("draws a card for every Open Graph image the site describes (#1366)", () => {
@@ -804,9 +846,10 @@ describe("the public website", () => {
       )
     }
 
-    expect(await preloads(`/de`)).toEqual([true, true])
-    expect(await preloads(`/pricing`)).toEqual([true, false])
-    expect(await preloads(`/de/pricing`)).toEqual([true, false])
+    for (const prefix of prefixes) {
+      expect(await preloads(prefix || "/")).toEqual([true, true])
+      expect(await preloads(`${prefix}/pricing`)).toEqual([true, false])
+    }
   })
 
   it("names Seed among boilerplates in the comparison's description", async () => {
@@ -958,10 +1001,8 @@ describe("the public website", () => {
   it("says on /features that Seed is translated, and names every language (#276)", async () => {
     const { html } = await page("/features")
 
-    expect(html).toContain(`In nine languages from the start`)
-    expect(html).toContain(
-      `speak English, Russian, Spanish, German, Brazilian Portuguese, Arabic, French, Japanese, and Simplified Chinese.`,
-    )
+    if (SITE_LANGUAGES.length === 9) expect(html).toContain(`In nine languages from the start`)
+    expect(html).toContain(`speak ${languageNames}.`)
   })
 
   it("lists Download my data as built on /features, its status list included, /compare and /privacy (#229)", async () => {
@@ -993,12 +1034,11 @@ describe("the public website", () => {
   })
 
   it("names the catalog on /features as off until CATALOG=true, linking its guide in the page's language (#899)", async () => {
-    for (
-      const [path, off, guide] of [
-        [`/features`, `Off until you set CATALOG=true`, `/docs/catalog`],
-        [`/de/features`, `Aus, bis du CATALOG=true setzt`, `/de/docs/catalog`],
-      ]
-    ) {
+    const pages = [[`/features`, `Off until you set CATALOG=true`, `/docs/catalog`]]
+    if (isSiteLanguage("de")) {
+      pages.push([`/de/features`, `Aus, bis du CATALOG=true setzt`, `/de/docs/catalog`])
+    }
+    for (const [path, off, guide] of pages) {
       const { html } = await page(path)
       const start = html.indexOf(`id="catalog"`)
       expect(start, path).toBeGreaterThan(-1)
@@ -1078,7 +1118,9 @@ describe("the public website", () => {
     expect(loop).toMatch(/<figcaption[^>]*>The same clicks in both windows\./)
   })
 
-  it("names the speed loop's two halves in the page's language on /de/features#fast", async () => {
+  it("names the speed loop's two halves in the page's language on /de/features#fast", {
+    ignore: !isSiteLanguage("de"),
+  }, async () => {
     const { html } = await page("/de/features")
     const start = html.indexOf(`<section id="fast"`)
     const section = html.slice(start, html.indexOf(`</section>`, start))
@@ -1158,7 +1200,7 @@ describe("the public website", () => {
   })
 
   it("shows the runtime section on /features with its docs link in the page's language", async () => {
-    for (const prefix of ["", "/de"]) {
+    for (const prefix of prefixes) {
       const { html } = await page(`${prefix}/features`)
       const start = html.indexOf(`<section id="runtime"`)
       expect(start, prefix).toBeGreaterThan(-1)
@@ -1194,16 +1236,20 @@ describe("the public website", () => {
   it("sends every link to the status lists to /features#status in the page's language (#1341)", async () => {
     const home = (await page("/")).html
     const compare = (await page("/compare")).html
-    const german = (await page("/de")).html
+    const pages = [home, compare]
 
     expect(hrefOf(linkNamed(home, "see the list"))).toBe(`/features#status`)
     expect(hrefOf(linkNamed(element(home, `footer`)!, "Where it stands today"))).toBe(
       `/features#status`,
     )
     expect(compare).toContain(`href="/features#status"`)
-    expect(element(german, `footer`)).toContain(`href="/de/features#status"`)
+    for (const prefix of prefixes.slice(1)) {
+      const translated = (await page(prefix)).html
+      expect(element(translated, `footer`)).toContain(`href="${prefix}/features#status"`)
+      pages.push(translated)
+    }
     // No link to the home page's old anchor: `#status`, `/#status` or `/de#status`.
-    for (const html of [home, compare, german]) {
+    for (const html of pages) {
       expect(html).not.toMatch(/href="(\/[a-zA-Z-]{2,5})?\/?#status"/)
     }
   })
@@ -1487,7 +1533,8 @@ describe("the public website", () => {
   })
 
   it("points every in-page link of /features at an id on the same page, in each language", async () => {
-    for (const path of ["/features", "/de/features"]) {
+    for (const prefix of prefixes) {
+      const path = `${prefix}/features`
       const { html } = await page(path)
 
       const targets = [...html.matchAll(/href="([^"]*)#([^"]+)"/g)]
@@ -1561,9 +1608,8 @@ describe("the public website", () => {
   it("names every served language on /for-founders, from the language list in code", async () => {
     const { html } = await page("/for-founders")
 
-    expect(html).toContain(
-      "nine languages are ready: English, Russian, Spanish, German, Brazilian Portuguese, Arabic, French, Japanese, and Simplified Chinese.",
-    )
+    const lead = SITE_LANGUAGES.length === 9 ? "nine languages are ready: " : ": "
+    expect(html).toContain(`${lead}${languageNames}.`)
   })
 
   it("offers the build as a Service by the author, from its starting price, in /for-founders' structured data", async () => {
@@ -1600,7 +1646,9 @@ describe("the public website", () => {
         "/features#status",
       )
     }
-    expect((await page("/de/for-founders")).html).toContain(`href="/de/built-with"`)
+    for (const prefix of prefixes) {
+      expect((await page(`${prefix}/for-founders`)).html).toContain(`href="${prefix}/built-with"`)
+    }
   })
 
   it("names no product by its old name, Ringmaster, on any page", async () => {
@@ -1644,10 +1692,10 @@ describe("the public website", () => {
 
   it("ends /built-with with one quiet link to starting a product, in the page's language", async () => {
     const { html } = await page("/built-with")
-    const german = (await page("/de/built-with")).html
-
     expect(hrefOf(linkNamed(html, "Start a product from Seed"))).toBe("/docs/products")
-    expect(german).toContain(`href="/de/docs/products"`)
+    for (const prefix of prefixes.slice(1)) {
+      expect((await page(`${prefix}/built-with`)).html).toContain(`href="${prefix}/docs/products"`)
+    }
     expect(element(html, "main")).not.toContain("<form")
     expect(element(html, "main")).not.toContain("<button")
   })
@@ -1739,8 +1787,9 @@ describe("the public website", () => {
   })
 
   it("answers the API reference with the site's 404 in every language while the notes are off", async () => {
-    expect((await page("/de/docs/api")).status).toBe(200)
-    for (const path of ["/docs/api", "/de/docs/api"]) {
+    for (const prefix of prefixes) {
+      const path = `${prefix}/docs/api`
+      expect((await page(path)).status).toBe(200)
       const { status, html } = await page(path, withoutNotes)
 
       expect(status, path).toBe(404)
@@ -1750,12 +1799,19 @@ describe("the public website", () => {
   })
 
   it("links the API reference from no footer and no docs card while the notes are off", async () => {
-    for (const path of ["/", "/pricing", "/docs", `/de/docs/${LINKING.from.slug}`]) {
+    for (
+      const path of [
+        "/",
+        "/pricing",
+        "/docs",
+        ...prefixes.map((prefix) => `${prefix}/docs/${LINKING.from.slug}`),
+      ]
+    ) {
       const { status, html } = await page(path, withoutNotes)
 
       expect(status, path).toBe(200)
-      expect(html, path).toMatch(/href="(?:\/de)?\/docs"/)
-      expect(html, path).not.toMatch(/href="(?:\/[a-z]{2})?\/docs\/api[#"]/)
+      expect(html, path).toContain(`href="${localePath(pathLanguage(path).language, "/docs")}"`)
+      expect(html, path).not.toMatch(/href="(?:\/[a-zA-Z-]{2,5})?\/docs\/api[#"]/)
     }
     const { html } = await page("/docs", withoutNotes)
     expect(html).not.toContain(`API reference`)
@@ -1777,15 +1833,19 @@ describe("the public website", () => {
     expect(html).not.toContain("Also on the website")
   })
 
-  it("draws a guide in English at a translated address, with its canonical in English", async () => {
+  it("draws a guide in English at a translated address, with its canonical in English", {
+    ignore: SITE_LANGUAGES.length === 1,
+  }, async () => {
     const { from, to } = LINKING
-    const { status, html } = await page(`/de/docs/${from.slug}`)
+    for (const prefix of prefixes.slice(1)) {
+      const { status, html } = await page(`${prefix}/docs/${from.slug}`)
 
-    expect(status).toBe(200)
-    expect(html).toContain(`data-e2e="english-only"`)
-    expect(html).toMatch(/<div lang="en" dir="ltr"/)
-    expect(html).toContain(`<link rel="canonical" href="${site}/docs/${from.slug}"`)
-    expect(element(html, "article")).toMatch(new RegExp(`href="/de/docs/${to.slug}[#"]`))
+      expect(status).toBe(200)
+      expect(html).toContain(`data-e2e="english-only"`)
+      expect(html).toMatch(/<div lang="en" dir="ltr"/)
+      expect(html).toContain(`<link rel="canonical" href="${site}/docs/${from.slug}"`)
+      expect(element(html, "article")).toMatch(new RegExp(`href="${prefix}/docs/${to.slug}[#"]`))
+    }
   })
 
   it("serves every picture a published guide draws, as an SVG, at an address with no language", async () => {
@@ -1832,15 +1892,17 @@ describe("the public website", () => {
   it("links a guide's Markdown twin from its head, with no other page doing so", async () => {
     const slug = PUBLISHED_GUIDES[0].slug
     const link = `<link rel="alternate" type="text/markdown" href="${site}/docs/${slug}.md"`
-    expect((await page(`/docs/${slug}`)).html).toContain(link)
-    expect((await page(`/de/docs/${slug}`)).html).toContain(link)
+    for (const prefix of prefixes) {
+      expect((await page(`${prefix}/docs/${slug}`)).html).toContain(link)
+    }
     expect((await page(`/docs`)).html).not.toContain(`text/markdown`)
   })
 
   describe("the Markdown twin of a guide", () => {
     const guide = PUBLISHED_GUIDES.find(({ slug }) => slug === `ai-agents`)!
 
-    for (const path of [`/docs/ai-agents.md`, `/de/docs/ai-agents.md`]) {
+    for (const prefix of prefixes) {
+      const path = `${prefix}/docs/ai-agents.md`
       it(`answers ${path} with the guide's file text as text/markdown`, async () => {
         const response = await handler(new Request(`${site}${path}`), info)
 
@@ -1881,7 +1943,7 @@ describe("the public website", () => {
     }
   })
 
-  for (const prefix of [``, `/ru`, `/de`]) {
+  for (const prefix of prefixes) {
     it(`names one language prefix in the canonical address and language links of a missing doc at ${prefix}/docs (#1475)`, async () => {
       const { status, html } = await page(`${prefix}/docs/no-such-xyz`)
 
@@ -1926,18 +1988,22 @@ describe("the public website", () => {
   })
 
   it("never announces a footer link to a part of a page as the current page", async () => {
-    const sections = [
-      [`/`, handler, `#`, `/features#status`],
-      [`/fr`, handler, `#`, `/fr/features#status`],
-      [`/fr/features`, handler, `/fr#`, `#status`],
-    ] as const
-    for (const [path, app, prefix, status] of sections) {
-      const { html } = await page(path, app)
-      if (prefix === `#`) expect(html, path).toContain(`id="quick-start"`)
-      const footer = element(html, `footer`)!
-      const anchors = [...footer.matchAll(/<a\b[^>]*href="[^"]*#[^"]*"[^>]*>/g)].map((m) => m[0])
-      expect(anchors.map(hrefOf), path).toEqual([`${prefix}quick-start`, status])
-      for (const anchor of anchors) expect(anchor, path).not.toContain(`aria-current="page"`)
+    for (const language of SITE_LANGUAGES) {
+      const home = localePath(language, "/")
+      const features = localePath(language, "/features")
+      for (
+        const [path, prefix, status] of [
+          [home, "#", `${features}#status`],
+          [features, `${home}#`, "#status"],
+        ]
+      ) {
+        const { html } = await page(path)
+        if (prefix === `#`) expect(html, path).toContain(`id="quick-start"`)
+        const footer = element(html, `footer`)!
+        const anchors = [...footer.matchAll(/<a\b[^>]*href="[^"]*#[^"]*"[^>]*>/g)].map((m) => m[0])
+        expect(anchors.map(hrefOf), path).toEqual([`${prefix}quick-start`, status])
+        for (const anchor of anchors) expect(anchor, path).not.toContain(`aria-current="page"`)
+      }
     }
   })
 
@@ -2094,242 +2160,42 @@ describe("the public website", () => {
     expect(response.headers.get("content-type")).toBe("application/xml; charset=utf-8")
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])
     // A translated page is listed in every language; an English-only one once.
-    expect(locs).toEqual(
-      [
-        "/",
-        "/ru",
-        "/es",
-        "/de",
-        "/pt-BR",
-        "/ar",
-        "/fr",
-        "/ja",
-        "/zh-CN",
-        "/features",
-        "/ru/features",
-        "/es/features",
-        "/de/features",
-        "/pt-BR/features",
-        "/ar/features",
-        "/fr/features",
-        "/ja/features",
-        "/zh-CN/features",
-        "/features/sign-in",
-        "/ru/features/sign-in",
-        "/es/features/sign-in",
-        "/de/features/sign-in",
-        "/pt-BR/features/sign-in",
-        "/ar/features/sign-in",
-        "/fr/features/sign-in",
-        "/ja/features/sign-in",
-        "/zh-CN/features/sign-in",
-        "/features/groups",
-        "/ru/features/groups",
-        "/es/features/groups",
-        "/de/features/groups",
-        "/pt-BR/features/groups",
-        "/ar/features/groups",
-        "/fr/features/groups",
-        "/ja/features/groups",
-        "/zh-CN/features/groups",
-        "/features/billing",
-        "/ru/features/billing",
-        "/es/features/billing",
-        "/de/features/billing",
-        "/pt-BR/features/billing",
-        "/ar/features/billing",
-        "/fr/features/billing",
-        "/ja/features/billing",
-        "/zh-CN/features/billing",
-        "/features/realtime",
-        "/ru/features/realtime",
-        "/es/features/realtime",
-        "/de/features/realtime",
-        "/pt-BR/features/realtime",
-        "/ar/features/realtime",
-        "/fr/features/realtime",
-        "/ja/features/realtime",
-        "/zh-CN/features/realtime",
-        "/features/offline",
-        "/ru/features/offline",
-        "/es/features/offline",
-        "/de/features/offline",
-        "/pt-BR/features/offline",
-        "/ar/features/offline",
-        "/fr/features/offline",
-        "/ja/features/offline",
-        "/zh-CN/features/offline",
-        "/features/shortcuts",
-        "/ru/features/shortcuts",
-        "/es/features/shortcuts",
-        "/de/features/shortcuts",
-        "/pt-BR/features/shortcuts",
-        "/ar/features/shortcuts",
-        "/fr/features/shortcuts",
-        "/ja/features/shortcuts",
-        "/zh-CN/features/shortcuts",
-        "/features/deploy",
-        "/ru/features/deploy",
-        "/es/features/deploy",
-        "/de/features/deploy",
-        "/pt-BR/features/deploy",
-        "/ar/features/deploy",
-        "/fr/features/deploy",
-        "/ja/features/deploy",
-        "/zh-CN/features/deploy",
-        "/admin",
-        "/ru/admin",
-        "/es/admin",
-        "/de/admin",
-        "/pt-BR/admin",
-        "/ar/admin",
-        "/fr/admin",
-        "/ja/admin",
-        "/zh-CN/admin",
-        "/compare",
-        "/ru/compare",
-        "/es/compare",
-        "/de/compare",
-        "/pt-BR/compare",
-        "/ar/compare",
-        "/fr/compare",
-        "/ja/compare",
-        "/zh-CN/compare",
-        "/compare/shipfast",
-        "/ru/compare/shipfast",
-        "/es/compare/shipfast",
-        "/de/compare/shipfast",
-        "/pt-BR/compare/shipfast",
-        "/ar/compare/shipfast",
-        "/fr/compare/shipfast",
-        "/ja/compare/shipfast",
-        "/zh-CN/compare/shipfast",
-        "/compare/supastarter",
-        "/ru/compare/supastarter",
-        "/es/compare/supastarter",
-        "/de/compare/supastarter",
-        "/pt-BR/compare/supastarter",
-        "/ar/compare/supastarter",
-        "/fr/compare/supastarter",
-        "/ja/compare/supastarter",
-        "/zh-CN/compare/supastarter",
-        "/compare/makerkit",
-        "/ru/compare/makerkit",
-        "/es/compare/makerkit",
-        "/de/compare/makerkit",
-        "/pt-BR/compare/makerkit",
-        "/ar/compare/makerkit",
-        "/fr/compare/makerkit",
-        "/ja/compare/makerkit",
-        "/zh-CN/compare/makerkit",
-        "/compare/nextjs-saas-starter",
-        "/ru/compare/nextjs-saas-starter",
-        "/es/compare/nextjs-saas-starter",
-        "/de/compare/nextjs-saas-starter",
-        "/pt-BR/compare/nextjs-saas-starter",
-        "/ar/compare/nextjs-saas-starter",
-        "/fr/compare/nextjs-saas-starter",
-        "/ja/compare/nextjs-saas-starter",
-        "/zh-CN/compare/nextjs-saas-starter",
-        "/compare/open-saas",
-        "/ru/compare/open-saas",
-        "/es/compare/open-saas",
-        "/de/compare/open-saas",
-        "/pt-BR/compare/open-saas",
-        "/ar/compare/open-saas",
-        "/fr/compare/open-saas",
-        "/ja/compare/open-saas",
-        "/zh-CN/compare/open-saas",
-        "/compare/create-t3-app",
-        "/ru/compare/create-t3-app",
-        "/es/compare/create-t3-app",
-        "/de/compare/create-t3-app",
-        "/pt-BR/compare/create-t3-app",
-        "/ar/compare/create-t3-app",
-        "/fr/compare/create-t3-app",
-        "/ja/compare/create-t3-app",
-        "/zh-CN/compare/create-t3-app",
-        "/compare/bullet-train",
-        "/ru/compare/bullet-train",
-        "/es/compare/bullet-train",
-        "/de/compare/bullet-train",
-        "/pt-BR/compare/bullet-train",
-        "/ar/compare/bullet-train",
-        "/fr/compare/bullet-train",
-        "/ja/compare/bullet-train",
-        "/zh-CN/compare/bullet-train",
-        "/compare/ixartz-saas-boilerplate",
-        "/ru/compare/ixartz-saas-boilerplate",
-        "/es/compare/ixartz-saas-boilerplate",
-        "/de/compare/ixartz-saas-boilerplate",
-        "/pt-BR/compare/ixartz-saas-boilerplate",
-        "/ar/compare/ixartz-saas-boilerplate",
-        "/fr/compare/ixartz-saas-boilerplate",
-        "/ja/compare/ixartz-saas-boilerplate",
-        "/zh-CN/compare/ixartz-saas-boilerplate",
-        "/pricing",
-        "/ru/pricing",
-        "/es/pricing",
-        "/de/pricing",
-        "/pt-BR/pricing",
-        "/ar/pricing",
-        "/fr/pricing",
-        "/ja/pricing",
-        "/zh-CN/pricing",
-        "/for-founders",
-        "/ru/for-founders",
-        "/es/for-founders",
-        "/de/for-founders",
-        "/pt-BR/for-founders",
-        "/ar/for-founders",
-        "/fr/for-founders",
-        "/ja/for-founders",
-        "/zh-CN/for-founders",
-        "/app",
-        "/ru/app",
-        "/es/app",
-        "/de/app",
-        "/pt-BR/app",
-        "/ar/app",
-        "/fr/app",
-        "/ja/app",
-        "/zh-CN/app",
-        "/built-with",
-        "/ru/built-with",
-        "/es/built-with",
-        "/de/built-with",
-        "/pt-BR/built-with",
-        "/ar/built-with",
-        "/fr/built-with",
-        "/ja/built-with",
-        "/zh-CN/built-with",
-        "/saas-launch-checklist",
-        "/ru/saas-launch-checklist",
-        "/es/saas-launch-checklist",
-        "/de/saas-launch-checklist",
-        "/pt-BR/saas-launch-checklist",
-        "/ar/saas-launch-checklist",
-        "/fr/saas-launch-checklist",
-        "/ja/saas-launch-checklist",
-        "/zh-CN/saas-launch-checklist",
-        "/docs/api",
-        "/docs",
-        ...DOC_SLUGS.map((slug) => `/docs/${slug}`),
-        "/changelog",
-        "/subscribe",
-        "/ru/subscribe",
-        "/es/subscribe",
-        "/de/subscribe",
-        "/pt-BR/subscribe",
-        "/ar/subscribe",
-        "/fr/subscribe",
-        "/ja/subscribe",
-        "/zh-CN/subscribe",
-        "/privacy",
-        "/terms",
-      ]
-        .map((path) => `${site}${path}`),
-    )
+    const translated = [
+      "/",
+      "/features",
+      "/features/sign-in",
+      "/features/groups",
+      "/features/billing",
+      "/features/realtime",
+      "/features/offline",
+      "/features/shortcuts",
+      "/features/deploy",
+      "/admin",
+      "/compare",
+      "/compare/shipfast",
+      "/compare/supastarter",
+      "/compare/makerkit",
+      "/compare/nextjs-saas-starter",
+      "/compare/open-saas",
+      "/compare/create-t3-app",
+      "/compare/bullet-train",
+      "/compare/ixartz-saas-boilerplate",
+      "/pricing",
+      "/for-founders",
+      "/app",
+      "/built-with",
+      "/saas-launch-checklist",
+    ]
+    expect(locs).toEqual([
+      ...translated.flatMap((path) => SITE_LANGUAGES.map((language) => localePath(language, path))),
+      "/docs/api",
+      "/docs",
+      ...DOC_SLUGS.map((slug) => `/docs/${slug}`),
+      "/changelog",
+      ...prefixes.map((prefix) => `${prefix}/subscribe`),
+      "/privacy",
+      "/terms",
+    ].map((path) => `${site}${path}`))
   })
 
   it("dates every sitemap entry with the day its page last changed", async () => {
@@ -2340,14 +2206,16 @@ describe("the public website", () => {
     )
 
     // Every language of a page carries the English page's date: the translation says the same.
-    expect(lastmods["/de/pricing"]).toBe("2026-12-26T00:00:00.000Z")
-    expect(lastmods["/ar"]).toBe("2026-12-03T00:00:00.000Z")
+    for (const prefix of prefixes) {
+      expect(lastmods[`${prefix}/pricing`]).toBe("2026-12-26T00:00:00.000Z")
+      expect(lastmods[prefix || "/"]).toBe("2026-12-30T00:00:00.000Z")
+    }
     expect(Object.values(lastmods)).not.toContain(undefined)
     const english = Object.fromEntries(
       Object.entries(lastmods).filter(([path]) => pathLanguage(path).language === "en"),
     )
     expect(english).toEqual({
-      "/": "2026-12-03T00:00:00.000Z",
+      "/": "2026-12-30T00:00:00.000Z",
       "/features": "2026-12-26T00:00:00.000Z",
       "/features/sign-in": "2026-12-25T00:00:00.000Z",
       "/features/groups": "2026-11-01T00:00:00.000Z",
@@ -2378,7 +2246,7 @@ describe("the public website", () => {
       "/built-with": "2026-12-07T00:00:00.000Z",
       "/saas-launch-checklist": "2026-12-08T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
-      "/privacy": "2026-12-29T00:00:00.000Z",
+      "/privacy": "2026-12-30T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
     })
   })
@@ -2507,13 +2375,13 @@ describe("the public website", () => {
 
   it("points every page's canonical address at the path pages.ts lists, in its own language unless it has one", async () => {
     for (const { path, oneLanguage } of SITE_PAGES) {
-      const english = (await page(path)).html
-      const german = (await page(localePath("de", path))).html
-
-      expect(english, path).toContain(`<link rel="canonical" href="${site}${path}"`)
-      expect(german, path).toContain(
-        `<link rel="canonical" href="${site}${oneLanguage ? path : localePath("de", path)}"`,
-      )
+      for (const language of SITE_LANGUAGES) {
+        const address = localePath(language, path)
+        const { html } = await page(address)
+        expect(html, address).toContain(
+          `<link rel="canonical" href="${site}${oneLanguage ? path : address}"`,
+        )
+      }
     }
   })
 
@@ -2678,7 +2546,88 @@ describe("the public website", () => {
 
 describe("a demo on its own host (DEMO_ORIGIN)", () => {
   const demo = "https://demo.example.com"
-  const withDemo = siteWith(() => true, { ...config, demoOrigin: demo })
+  const withDemo = siteWith(() => true, { ...config, demoOrigin: demo, guestMode: false })
+
+  for (
+    const [guest, origin, target] of [
+      [undefined, undefined, spa],
+      ["", "", spa],
+      ["true", undefined, spa],
+      ["false", undefined, undefined],
+      ["false", "", undefined],
+      ["false", demo, demo],
+      ["true", demo, demo],
+    ]
+  ) {
+    it(`routes try links with GUEST_MODE=${guest} and DEMO_ORIGIN=${origin}`, async () => {
+      const env = new Map(Object.entries({
+        ENV: "prod",
+        DOMAIN: "app.example.com",
+        MPA_DOMAIN: "www.example.com",
+        API_URL: config.apiUrl,
+        GUEST_MODE: guest,
+        DEMO_ORIGIN: origin,
+      }))
+      const app = siteWith(() => true, readMpaConfig(env))
+      const links = await tryLinks(app)
+      if (target) {
+        expect(links).toContain(`${target}/try`)
+        expect(links).toContain(`${target}/try?next=%2Fprofile%2Fsecurity`)
+      } else {
+        expect(links).toEqual([])
+      }
+    })
+  }
+
+  const closed = siteWith(() => true, { ...config, guestMode: false })
+
+  it("offers signup without trial links or promises when guests are off", async () => {
+    for (
+      const path of [
+        "/",
+        "/features",
+        "/features/sign-in",
+        "/features/billing",
+        "/compare",
+        comparePath(COMPARE_PAGES[0].slug),
+        "/for-founders",
+        "/pricing",
+        ...(isSiteLanguage("ar") ? ["/ar"] : []),
+      ]
+    ) {
+      const { html, status } = await page(path, closed)
+      expect(status, path).toBe(200)
+      expect(
+        html.match(
+          /href="[^"]*\/try\b|try-demo|Try the live demo|without signing up|faq-try|Try in the demo|#demo-plans/g,
+        ),
+        path,
+      ).toBeNull()
+      expect(html.split(`href="${spa}/sign-up${path === "/ar" ? "?lang=ar" : ""}"`).length, path)
+        .toBeGreaterThanOrEqual(3)
+      expect(html.includes(`href="${spa}/sign-in"`), path).toBe(true)
+    }
+  })
+
+  it("omits the secondary trial action when subscriptions and guests are off", async () => {
+    const app = siteWith(() => false, { ...config, guestMode: false })
+    const { html } = await page("/subscribe", app)
+    expect(html.includes("newsletter-off-releases")).toBe(true)
+    expect(html.includes("Try the live demo")).toBe(false)
+  })
+
+  it("redirects a plan POST to signup without guests or a demo", async () => {
+    const response = await closed(
+      new Request(`${site}/pricing`, {
+        method: "POST",
+        headers: { origin: site, "sec-fetch-site": "same-origin" },
+        body: new URLSearchParams({ planId: PLANS[0].id }),
+      }),
+      info,
+    )
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe(`${spa}/sign-up`)
+  })
 
   /** Every link to a `/try`, on any host, of the home page and a feature page that names a screen. */
   async function tryLinks(app: typeof handler): Promise<string[]> {
@@ -2737,5 +2686,117 @@ describe("a demo on its own host (DEMO_ORIGIN)", () => {
     expect(html.match(/<script[^>]*src="\/analytics\.js"[^>]*>/)?.[0]).toContain(
       `data-demo-origin="${demo}"`,
     )
+  })
+})
+
+describe("sign-up by invitation (SIGN_UP=invite)", () => {
+  const demo = "https://demo.example.com"
+  const invited = (demoOrigin = "") => {
+    const env = new Map(Object.entries({
+      ENV: "prod",
+      DOMAIN: "app.example.com",
+      MPA_DOMAIN: "www.example.com",
+      API_URL: config.apiUrl,
+      SIGN_UP: "invite",
+      DEMO_ORIGIN: demoOrigin,
+    }))
+    return readMpaConfig(env)
+  }
+  const paths = [
+    ...SITE_PAGES.map((entry) => entry.path),
+    ...(isSiteLanguage("ar") ? ["/ar"] : []),
+    "/subscribe",
+    "/search?q=zzqqxx",
+    "/no-such-page",
+  ]
+
+  /** The paths every link of `html` goes to, on any host. */
+  const linkedPaths = (html: string) =>
+    [...html.matchAll(/<a\b[^>]*>/g)].flatMap(([tag]) => {
+      const href = hrefOf(tag)?.replaceAll("&amp;", "&")
+      return href ? [new URL(href, site).pathname] : []
+    })
+
+  /** The link of `html` that clicks from `from` are counted on. */
+  const linkFrom = (html: string, from: string) =>
+    hrefOf(
+      html.match(new RegExp(`<a\\b[^>]*data-umami-event-from="${from}"[^>]*>`))?.[0],
+    )
+
+  for (const newsletter of [true, false]) {
+    it(`links no public page to /sign-up or /try, newsletter ${newsletter ? "on" : "off"}`, async () => {
+      const app = siteWith(() => newsletter, invited())
+      for (const path of paths) {
+        const { html, status } = await page(path, app)
+        // The subscribe page answers 503 while the newsletter is off.
+        const off = !newsletter && path === "/subscribe" ? 503 : 200
+        expect(status, path).toBe(path === "/no-such-page" ? 404 : off)
+        const linked = linkedPaths(html)
+        expect(linked.filter((to) => to === "/sign-up" || to === "/try"), path).toEqual([])
+        // The search island's props carry links too, outside any <a>.
+        expect(html.includes(`${spa}/sign-up`), path).toBe(false)
+      }
+    })
+  }
+
+  const invitation = "You need an invitation to create an account."
+
+  it("explains invitations before the home hero's sign-in button", async () => {
+    const { html } = await page("/", siteWith(() => true, invited()))
+    expect(linkFrom(html, "header")).toBe(`${spa}/sign-in`)
+    expect(linkFrom(html, "hero")).toBe(`${spa}/sign-in`)
+    expect(html.slice(html.indexOf('id="hero"'), html.indexOf('data-umami-event-from="hero"')))
+      .toContain(invitation)
+  })
+
+  it("replaces the default and comparison demo promises with the invitation requirement", async () => {
+    const app = siteWith(() => true, invited())
+    for (const path of ["/", "/compare"]) {
+      const { html } = await page(path, app)
+      const band = html.slice(html.indexOf('id="cta-title"'), html.lastIndexOf("</section>"))
+      expect(band, path).toContain("Already have an account?")
+      expect(band, path).toContain(invitation)
+    }
+  })
+
+  it("keeps sign-in in the founders header and out of the booking offer", async () => {
+    const { html } = await page("/for-founders", siteWith(() => true, invited()))
+    expect(linkFrom(html, "header")).toBe(`${spa}/sign-in`)
+    expect(linkFrom(html, "hero")).toBeUndefined()
+  })
+
+  it("keeps public sign-up available without an invitation notice", async () => {
+    const app = siteWith(() => true, { ...config, guestMode: false, demoOrigin: undefined })
+    for (const path of ["/", "/for-founders"]) {
+      const { html } = await page(path, app)
+      expect(linkFrom(html, "hero"), path).toBe(`${spa}/sign-up`)
+      expect(html, path).not.toContain(invitation)
+    }
+  })
+
+  it("keeps the demo on its own host and still links no page to /sign-up", async () => {
+    const app = siteWith(() => true, invited(demo))
+    for (const path of paths) {
+      const { html } = await page(path, app)
+      expect(html.includes(`${spa}/sign-up`), path).toBe(false)
+    }
+    const { html } = await page("/", app)
+    expect(linkFrom(html, "header")).toBe(`${demo}/try`)
+    expect(linkFrom(html, "hero")).toBe(`${demo}/try`)
+    expect(html).not.toContain(invitation)
+    expect(linkFrom((await page("/for-founders", app)).html, "hero")).toBe(`${demo}/try`)
+  })
+
+  it("redirects a plan POST to sign-in", async () => {
+    const response = await siteWith(() => true, invited())(
+      new Request(`${site}/pricing`, {
+        method: "POST",
+        headers: { origin: site, "sec-fetch-site": "same-origin" },
+        body: new URLSearchParams({ planId: PLANS[0].id }),
+      }),
+      info,
+    )
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe(`${spa}/sign-in`)
   })
 })

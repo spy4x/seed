@@ -76,13 +76,8 @@ Bun 1.4، كل منها من صورة Docker خاصة به. المنافذ وم�
 
 ## لديّ منتج يعمل على Seed. ماذا أفعل؟
 
-خذ التغيير كالمعتاد، كما يشرح [دليل المنتجات](/ar/docs/products): اجلب Seed، وطبّق الرقعة، وسجّل
-الالتزام.
-
-```sh
-git fetch https://github.com/spy4x/seed main
-git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
-```
+خذ التغيير كالمعتاد، كما يشرح [دليل المنتجات](/ar/docs/products#manual-sync): اجلب Seed، وطبّق
+الرقعة، وسجّل الالتزام.
 
 ثم شغّل `deno task check` قبل أن تفتح طلب الدمج. جرّبت هذه المزامنة على نسخة من Seed من قبيل
 تغيير بيئة التشغيل مباشرة، فطُبّقت الرقعة دون أي تعارض. قد يظهر تعارض في منتجك حيث غيّرت ملفات

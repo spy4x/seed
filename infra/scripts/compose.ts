@@ -453,9 +453,23 @@ export async function askEngine(
   args: string[],
   timeoutMs: number,
   env?: Record<string, string>,
+  input?: string,
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   const signal = AbortSignal.timeout(timeoutMs)
-  const { code, stdout, stderr } = await new Deno.Command(engine, { args, env, signal }).output()
+  const child = new Deno.Command(engine, {
+    args,
+    env,
+    signal,
+    stdin: input === undefined ? `null` : `piped`,
+    stdout: `piped`,
+    stderr: `piped`,
+  }).spawn()
+  // An engine that stops before it has read everything says why in its exit code and output.
+  const fed = input === undefined
+    ? undefined
+    : new Blob([input]).stream().pipeTo(child.stdin).catch(() => {})
+  const { code, stdout, stderr } = await child.output()
+  await fed
   if (signal.aborted) {
     throw new Error(`${engine} did not answer within ${timeoutMs / 1000} seconds`)
   }
@@ -470,7 +484,14 @@ export async function askEngine(
 export function engineCalls(
   hashes: Record<string, string>,
   file: Record<string, string>,
-): Pick<ComposeHost, "run" | "ask"> {
+): Pick<ComposeHost, "run"> & {
+  ask(
+    engine: string,
+    args: string[],
+    timeoutMs: number,
+    input?: string,
+  ): ReturnType<ComposeHost["ask"]>
+} {
   const env = {
     ...hashes,
     PROJECT: file.PROJECT ?? ``,
@@ -488,7 +509,7 @@ export function engineCalls(
         stdout: "inherit",
         stderr: "inherit",
       }).output()).code,
-    ask: (engine, args, timeoutMs) => askEngine(engine, args, timeoutMs, env),
+    ask: (engine, args, timeoutMs, input) => askEngine(engine, args, timeoutMs, env, input),
   }
 }
 

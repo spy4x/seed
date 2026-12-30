@@ -27,13 +27,31 @@ export const sessionState = signal<SessionState>({
   wsResume: "none",
 })
 
+let signInCount = 0
+
+/** Names the page's current sign-in, so a late answer can tell whether its request belongs to it. */
+export function currentSignIn(): number {
+  return signInCount
+}
+
+/**
+ * Writes a state that starts or ends a sign-in, also one by the same person: requests sent before
+ * it no longer speak for the page. An update of the same sign-in, such as a changed profile,
+ * writes `sessionState` directly.
+ */
+export function replaceSignIn(state: SessionState): void {
+  // Before the write: its subscribers send the new sign-in's first requests.
+  signInCount++
+  sessionState.value = state
+}
+
 export function clearSession(): void {
-  sessionState.value = {
+  replaceSignIn({
     ...sessionState.value,
     user: null,
     viewAs: undefined,
     isMfaRequired: false,
-  }
+  })
 }
 
 /**

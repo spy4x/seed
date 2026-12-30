@@ -1,8 +1,9 @@
 import { useEffect } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
-import { GROUP_IMPORT_MAX_BYTES, type GroupImportResult } from "@domain/groups"
+import type { GroupImportResult } from "@domain/groups"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+import { isolate } from "@spy4x/preact-ui/bdi"
 import { fileContents, GroupImportScreen } from "@ui/groups/group-import-screen.tsx"
 import { useAppText } from "@ui/shell/i18n.ts"
 import { GROUP_PATHS } from "@ui/shell/progressive.tsx"
@@ -31,10 +32,13 @@ export async function openImported(
   void selection.select(result.group.id)
   notices.success({
     title: t.t(`GroupImport.imported`),
-    body: t.t(`GroupImport.importedBody`, {
-      contents: fileContents(t, result.parts, `list`),
-      name: result.group.name,
-    }),
+    // A result with no parts has nothing to list; the new group is current either way.
+    body: result.parts.length === 0
+      ? t.t(`GroupEditor.createdBody`, { name: isolate(result.group.name) })
+      : t.t(`GroupImport.importedBody`, {
+        contents: fileContents(t, result.parts, `list`),
+        name: result.group.name,
+      }),
     dataE2E: "group-imported",
   })
 }
@@ -45,6 +49,7 @@ export function GroupImportView() {
   const t = useAppText()
   const store = groupImportStore
   useEffect(() => network.watch(), [])
+  useEffect(() => void store.loadLimits(), [])
   useEffect(() => () => store.reset(), [])
   return (
     <GroupImportScreen
@@ -55,7 +60,7 @@ export function GroupImportView() {
       importing={store.importing.value}
       importFailed={store.importFailed.value}
       offline={!network.online.value}
-      maxBytes={GROUP_IMPORT_MAX_BYTES}
+      maxBytes={store.maxBytes.value}
       attempt={store.attempt.value}
       onFile={(file) => void store.choose(file)}
       onRetryCheck={() => void store.retry()}

@@ -169,6 +169,44 @@ describe("AuthScreen in the browser", () => {
     expect(focused()).toBe("auth-form-error")
   })
 
+  it(`switches to recovery only for a pending challenge and refocuses after a refusal`, async () => {
+    const code = spy<[string]>()
+    const change = spy<[boolean]>()
+    const props = {
+      ...authDefaults,
+      screen: `one-time-code` as const,
+      onOneTimeCode: code.fn,
+      onRecoveryChange: change.fn,
+    }
+    await mount(<AuthScreen {...props} />)
+    expect(root!.querySelectorAll(`[data-e2e=use-recovery]`)).toHaveLength(0)
+    const challenge = { ...props, isMfaRequired: true }
+    await rerender(<AuthScreen {...challenge} />)
+    await act(() => find(`[data-e2e=use-recovery]`).click())
+    expect(change.calls).toEqual([[true]])
+    await rerender(<AuthScreen {...challenge} recovery />)
+    const field = `input[name=code]`
+    expect(focused()).toBe(`recovery-code`)
+    await submit(field)
+    expect(root!.textContent).toContain(`Enter a recovery code.`)
+    expect(code.calls).toEqual([])
+    await type(field, ` abcd-EFGH ijkl-mnop `)
+    await submit(field)
+    await rerender(<AuthScreen {...challenge} recovery busy />)
+    await submit(field)
+    expect(code.calls).toEqual([[`abcd-EFGH ijkl-mnop`]])
+    await rerender(<AuthScreen {...challenge} recovery error="Refused" />)
+    expect(focused()).toBe(`recovery-code`)
+    expect(root!.textContent).toContain(`Refused`)
+    window.dispatchEvent(new window.Event(`pagehide`))
+    expect(find<HTMLInputElement>(field).value).toBe(``)
+    await act(() => find(`[data-e2e=use-authenticator]`).click())
+    expect(change.calls).toEqual([[true], [false]])
+    await rerender(<AuthScreen {...challenge} />)
+    expect(focused()).toBe(`auth-form-code`)
+    expect(root!.textContent).not.toContain(`Refused`)
+  })
+
   it("sends the one-time code through the app's callback", async () => {
     const code = spy<[string]>()
     await mount(

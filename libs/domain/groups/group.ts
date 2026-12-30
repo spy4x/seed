@@ -15,6 +15,12 @@ import type { FieldErrors } from "@spy4x/validation"
 export const GROUP_AGGREGATE = "group"
 
 /**
+ * The `groupId` of the `change.hint` that names no group: group news may have been missed, so the
+ * client reads its groups again.
+ */
+export const GROUPS_RECOVERY_ID = "groups:recovery"
+
+/**
  * How long a deleted group can be restored. After this many days the worker removes the group and
  * its data for good, and the group is gone for its owner too.
  */
@@ -44,9 +50,13 @@ export enum GroupRole {
 
 export type GroupErrorCode =
   | "FREE_GROUP_LIMIT_REACHED"
+  | "FREE_IMPORT_LIMIT_REACHED"
   | "GROUP_NOT_FOUND"
   | "GROUP_SUBSCRIBED"
   | "ID_ALREADY_EXISTS"
+  | "IMPORT_BUSY"
+  | "IMPORT_UPLOAD_FINISHED"
+  | "IMPORT_UPLOAD_INCOMPLETE"
   | "INVALID_CURSOR"
   | "INVALID_REQUEST"
   | "LAST_GROUP"
@@ -58,6 +68,7 @@ export type GroupErrorCode =
   | "PROVIDER_PROOF_REQUIRED"
   | "ROLE_INSUFFICIENT"
   | "SAME_GROUP"
+  | "UPLOAD_NOT_FOUND"
   | "USER_NOT_ACTIVE"
 
 export class GroupError extends Error {
@@ -328,6 +339,11 @@ export interface GroupRepository {
   listRestorable(userId: number): Promise<DeletedGroupSummary[]>
   /** The ids of the groups the user owns that are not deleted, for the Free plan's group cap. */
   listOwnedIds(userId: number): Promise<string[]>
+  /**
+   * The ids of the stored groups the user imported from a file, deleted ones and ones another person
+   * owns now included, for the cap on stored Free imports.
+   */
+  listImportedIds(userId: number): Promise<string[]>
   /**
    * The members of an active group, in the order they joined, as `actorId` sees them (`isYou`).
    * `null` when the group is missing or deleted, or `actorId` is not a member.

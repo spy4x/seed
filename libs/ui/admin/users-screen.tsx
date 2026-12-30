@@ -1,5 +1,6 @@
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
+import { IconDownload } from "@spy4x/preact-icons"
 import type { SortRule } from "@spy4x/platform/universal/sort"
 import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Badge } from "@spy4x/preact-ui/badge"
@@ -11,7 +12,7 @@ import { FilterBar } from "@spy4x/preact-ui/filter-bar"
 import { Link } from "@spy4x/preact-ui/link"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
-import { PageHeader } from "@spy4x/preact-ui/page-header"
+import { PageHeader, TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import {
   ADMIN_DEFAULT_SORT,
   ADMIN_PICTURE_PATH,
@@ -138,6 +139,8 @@ export function AdminUsersScreen(
   const heading = useRef<HTMLDivElement>(null)
   const filters = useRef<HTMLDivElement>(null)
   const t = useAdminText()
+  const primary = filter.sort[0] ?? ADMIN_DEFAULT_SORT[0]
+  const dates = { asc: t.t(`AdminUsers.oldestFirst`), desc: t.t(`AdminUsers.newestFirst`) }
 
   // When the person turns the page, the reader starts again at the list once that page
   // arrives. A search or a filter also lands on page 1, but focus stays in the field they used.
@@ -181,14 +184,55 @@ export function AdminUsersScreen(
             href={exportHref}
             download
             variant="secondary"
+            class={TOUCH_TARGET}
             data-e2e="admin-users-export"
           >
-            {t.t(`AdminUsers.export`)}
+            <IconDownload class="size-5 shrink-0" aria-hidden="true" />
+            <span class="wrap-anywhere">{t.t(`AdminUsers.export`)}</span>
           </Button>
         )}
       />
       <div ref={filters} data-e2e="admin-users-filters">
         <FilterBar
+          class="max-sm:[&_[data-filter-controls]]:flex-wrap"
+          sort={{
+            options: [
+              {
+                value: "name",
+                label: t.t(`AdminUsers.person`),
+                directions: { asc: t.t(`AdminUsers.aToZ`), desc: t.t(`AdminUsers.zToA`) },
+              },
+              {
+                value: "role",
+                label: t.t(`AdminUsers.role`),
+                directions: {
+                  asc: t.t(`AdminUsers.viewerFirst`),
+                  desc: t.t(`AdminUsers.adminFirst`),
+                },
+              },
+              { value: "lastSeenAt", label: t.t(`AdminUsers.lastSeen`), directions: dates },
+              { value: "createdAt", label: t.t(`AdminUsers.created`), directions: dates },
+            ],
+            value: primary.key,
+            direction: primary.direction,
+            onChange: (value) => {
+              if (value === primary.key) return
+              const direction = value === "name" || value === "role" ? "asc" : "desc"
+              onSearch({
+                ...filter,
+                sort: [{ key: value as AdminUserSortKey, direction }],
+                page: 1,
+              })
+            },
+            onDirectionChange: (direction) => {
+              if (direction === primary.direction) return
+              onSearch({
+                ...filter,
+                sort: [{ ...primary, direction }, ...filter.sort.slice(1)],
+                page: 1,
+              })
+            },
+          }}
           search={{
             value: filter.query,
             label: t.t(`AdminUsers.search`),

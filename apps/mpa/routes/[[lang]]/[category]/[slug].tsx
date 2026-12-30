@@ -327,7 +327,7 @@ function ItemBody(
               {allSoldOut && <span class="text-base font-semibold">{t.t(`LookTile.soldOut`)}</span>}
             </p>
           </div>
-          <div id={OPTIONS} class="flex scroll-mt-16 flex-col gap-6">
+          <div id={OPTIONS} class="flex flex-col gap-6">
             {item.colours.length > 0 && (
               <div class="flex flex-col gap-2">
                 <h2 class="text-sm font-semibold">{t.t(`LookTile.colors`)}</h2>

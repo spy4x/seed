@@ -11,8 +11,8 @@ You need:
 Seed's repository is also the home of seedsaas.com. A product that goes live with that content
 would carry someone else's offer and prices, and claims about competitors it never checked.
 
-Keep `.github/workflows/seed-sync.yml` and either the browser workflow or both Woodpecker
-workflows, `ci` and `ci-browser`. Add the product's
+Keep `.github/workflows/seed-sync.yml`, the browser workflow and `.github/workflows/release.yml`,
+which [attaches the downloads to a release](releases.md). Add the product's
 [`SEED_SYNC_TOKEN` secret](products.md#take-seeds-changes) for nightly updates.
 
 ## Find what is left
@@ -69,6 +69,7 @@ The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
 | Delete  | The `/features/admin` redirect, with `/admin` | `routes/features/admin.ts`                        |
 | Replace | The blog's name and its one line       | `BLOG_NAME`, `BLOG_INTRO` in `blog.ts`: `Blog.name`, `Blog.intro` in `i18n/site/` |
 | Replace | The `llms.txt` summary                 | `HOME_HEAD` in `routes/index.tsx`                        |
+| Replace | The testimonials' heading and lead, which name Seed | `Testimonials.title`, `Testimonials.lead` in `i18n/site/` |
 | Set     | The licence line of `llms.txt`         | "Source code" in `routes/llms.txt.ts`                    |
 | Replace | The privacy policy and terms           | `[[lang]]/privacy.tsx`, `[[lang]]/terms.tsx`             |
 | Set     | Icon and repository (the name is `PRODUCT_NAME` in `libs/domain/brand.ts`) | `SITE_ICON`, `REPOSITORY_URL` in `brand.ts` |
@@ -114,21 +115,29 @@ trial, replaces that sentence: `AuthScreen.price` in every file of `i18n/app/`, 
 never shows with billing off, in the demo, to an invited person or in the iOS and Android apps.
 
 **The try buttons.** Every "try" button of the website opens `/try`, which starts a guest account.
-It works while guests are on ([guests](guests.md)) or `DEMO_ORIGIN` names a demo on its own host
+It works while guests are on ([guests](guests.md)) and sign-up is open, or `DEMO_ORIGIN` names a
+demo on its own host
 ([demo](demo.md#a-demo-on-its-own-host)). The band that closes a page is `CtaBand`
 (`components/cta-band.tsx`):
 
 - With guests or a demo,
-  `<CtaBand ask="account" demoHref={spa.try} signUpHref={spa.signUp} />` shows the demo first and
-  the sign-up second.
-- With neither, leave `demoHref` out: the sign-up is then the only button. For the other try
-  buttons, make `try` in `spaLinks` (`site.tsx`) the sign-up address, and change the words of
-  `TryEntry.label`, `SiteFrame.tryDemo` and `SiteFrame.tryDemoShort` in `i18n/site/`.
+  `<CtaBand ask="account" demoHref={spa.try} signUpHref={spa.signUp} signInHref={spa.signIn} />`
+  shows the demo first and the sign-up second.
+- With `GUEST_MODE=false` and no `DEMO_ORIGIN`, `spaLinks` leaves `spa.try` undefined. The
+  website offers sign-up instead and omits secondary demo links. The same band above then shows
+  only the sign-up button.
+- With `SIGN_UP=invite`, `spaLinks` leaves `spa.signUp` undefined, so the same band offers
+  sign-in in the sign-up's place.
 
 The band's own lead promises nothing about a demo. Seed's pages pass `CtaBand.seedLead`, which
 promises a guest account with sample data: drop it, or pass your own `lead`.
 
-**The blog.** The posts describe Seed, so delete them. A product writes its posts in the admin app,
+**The blog.** Delete Seed's posts, covers and link cards. Keep `README.md` and your own posts.
+Whether you publish in the admin app or from files, put `libs/server/blog/seed-posts/` on its
+own line in `.seed/skip`. Skipping individual files lets later syncs bring in new Seed posts,
+covers and cards. The shared loader `libs/server/blog/seed-posts.ts` still gets updates.
+
+A product writes its posts in the admin app,
 and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script. Or it
 [keeps its posts as files](blog.md#posts-kept-as-files) in the same folder, and keeps the task and
 the script that draw their cards.
@@ -255,6 +264,13 @@ draws them on the website: replace both with the product's own clips, or delete 
 The browser specs read `PRODUCT_NAME`, so they pass unchanged after a rename. These unit tests
 check the name: `libs/ui/admin/frame.test.tsx` and `libs/ui/profile/account.test.tsx`.
 
+**MCP server names.** Changing `PRODUCT_NAME` leaves `MCP_SERVER_INFO.name` in
+`apps/api/routes/token-api.ts` at `seed`. Change it to your product's name, for example
+`orchard`. The [operator server](operator-mcp.md) adds `-operator` automatically.
+Use an MCP client to connect locally to [`/api/v1/mcp`](mcp.md) with a personal token and
+to `/api/admin/mcp` with an operator token. Check `result.serverInfo.name` in the `initialize`
+responses. Expect `orchard` for the personal server and `orchard-operator` for the operator.
+
 The pictures carry no mark. Replace each with the product's own, at the same size and name:
 
 | Picture                       | Files                                                          |
@@ -350,6 +366,7 @@ deno task compose exec worker deno task operator:create seller@example.com
   [Seed's agent skills](products.md#seeds-agent-skills) says. Keep the other skills.
 - **Set** the product's own repository in the GitHub links of `CONTRIBUTING.md`, and create the
   `good first agent task` label there: a copy of the repository does not bring labels.
+- **Set** the product's own website address and contact in `SECURITY.md`.
 
 ## Next
 

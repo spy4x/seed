@@ -132,7 +132,7 @@ export interface PasskeyOperations {
     c: Context,
     state: AppAuthState,
     response: RegistrationResponse,
-  ): Promise<{ outcome: PasskeyAddOutcome; keyId?: number; name?: string }>
+  ): Promise<{ outcome: PasskeyAddOutcome; keyId?: number; name?: string; kept?: true }>
   /**
    * Renames passkey `keyId` of the person and writes the audit row that names both names. `false`
    * when they have no such passkey.
@@ -306,7 +306,12 @@ export function createPasskeyOperations(
             AuthAuditEventType.SIGN_IN_METHOD_LINKED,
             PASSKEY_METHOD,
           )
-          return { outcome: PasskeyAddOutcome.Added, keyId: key.id, name }
+          return {
+            outcome: PasskeyAddOutcome.Added,
+            keyId: key.id,
+            name,
+            kept: kept ? true as const : undefined,
+          }
         })
         // The guest's sessions ended with the keep: this browser goes on with the new one.
         if (kept) await own.cookie.set(c, kept.session, kept.cookieValue)

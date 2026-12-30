@@ -242,6 +242,8 @@ AdminAuditEvent.tagDeleted	6d4f1ec37b2c0a14
 AdminAuditEvent.tagUpdated	516729f406d40c7e
 AdminAuditEvent.telegramLinked	575ca5bb2ec55840
 AdminAuditEvent.telegramUnlinked	7d1ae606aeadecac
+AdminAuditEvent.testimonialApproved	c47b105350e01b6c
+AdminAuditEvent.testimonialWithdrawn	66feebe3d2afccd9
 AdminAuditEvent.timeGiven	90c72ab0d27f61da
 AdminAuditEvent.uploadTokenCreated	f9a7740c1b86f0c7
 AdminAuditEvent.uploadTokenRefused	c92fbbfd9a749db7
@@ -274,12 +276,13 @@ AdminBilling.listError	a98ee8f2d81f025c
 AdminBilling.loading	e575e509f70af151
 AdminBilling.loadingFigures	98e682443f91a5b4
 AdminBilling.mrr	013b174b769057a3
-AdminBilling.mrrHint	44963d0e5ec63f55
+AdminBilling.mrrHint	fa53cf63ffd60791
 AdminBilling.newTab	9794bb09dfeecd40
 AdminBilling.nextCharge	4a4c42411f49eb2a
 AdminBilling.noEvent	fc102487bfb2a28c
 AdminBilling.noMatch	a2e3fbb47b17d1d1
 AdminBilling.noMatchHint	8bfd129bbe7b7922
+AdminBilling.noPaymentYet	f35760b47a21cdef
 AdminBilling.none	dc937b59892604f5
 AdminBilling.noneHint	1b70628d62e3e0c4
 AdminBilling.noneYet	bd45ef40b2e9419d
@@ -369,6 +372,7 @@ AdminBillingCustomer.monthlyEquivalent	2a67daee1b9e01ee
 AdminBillingCustomer.needsSupervisor	c0ae8e9d5db55986
 AdminBillingCustomer.noAnswer	eee225c7ec057aa6
 AdminBillingCustomer.noChargeUntil	7ea4e71550ae66b3
+AdminBillingCustomer.noPaymentYet	0ecc178c371fd24c
 AdminBillingCustomer.noneYet	adb85cf22bfc3254
 AdminBillingCustomer.notFound	670ad4353d4bd58c
 AdminBillingCustomer.notRecorded	b37c7879f6c359f6
@@ -408,6 +412,7 @@ AdminBillingCustomer.renews	c9b9c9224da1af42
 AdminBillingCustomer.renewsOn	9a55b5db2c777899
 AdminBillingCustomer.resultUnknown	9bab3b565ae7325e
 AdminBillingCustomer.retry	d8b8392e2c542950
+AdminBillingCustomer.retryStripe	e96f291fee59904c
 AdminBillingCustomer.saving	23e39291d6135814
 AdminBillingCustomer.seatsTotal	480dac93c84bfbc8
 AdminBillingCustomer.setToCancel	69ba41030e48ac79
@@ -581,6 +586,7 @@ AdminBlogDialogs.cancel	19766ed6ccb2f4a3
 AdminBlogDialogs.changeUrl	fc1a80e1869c826c
 AdminBlogDialogs.changeUrlTitle	414abf972fef276f
 AdminBlogDialogs.dateTime	a079c3bbe23a4253
+AdminBlogDialogs.deleteFileText	53ea5105644bc218
 AdminBlogDialogs.deletePost	cac927004c6140fc
 AdminBlogDialogs.deleteText	5becd342ac674fcd
 AdminBlogDialogs.deleteTitle	e0943ce0540253ff
@@ -642,6 +648,8 @@ AdminBlogEditor.coverPrivacy	fd6c960f0c0fb740
 AdminBlogEditor.coverUrl	6aeec91b65e7a8be
 AdminBlogEditor.coverUrlHint	4fc1217e873112f7
 AdminBlogEditor.deletePost	f4e967b40b9dc61d
+AdminBlogEditor.deliveryCounts	ed82d1c9302be2d3
+AdminBlogEditor.deliverySoFar	f63c1798d4f99ace
 AdminBlogEditor.describeCover	f6776a2e346f9fd3
 AdminBlogEditor.description	526e0087cc3f254d
 AdminBlogEditor.descriptionHint	87e23d0adfc85377
@@ -673,11 +681,14 @@ AdminBlogEditor.keyPointsHint	33f17428f5a4d128
 AdminBlogEditor.language	a4fe65264ef7dbb3
 AdminBlogEditor.languageHint	e7d7c7caf09f54b5
 AdminBlogEditor.languageMoves	2d9f36eb3dd76a30
+AdminBlogEditor.lastAttemptFailed	588919efa2fc3991
 AdminBlogEditor.leaveMessage	06f6c809c88deab3
 AdminBlogEditor.linkCredentials	a5b5c66ee08ec966
 AdminBlogEditor.loadError	e717d7a7a5450cdf
 AdminBlogEditor.loading	07b010c6a2dcc943
 AdminBlogEditor.newPost	7e50e2667b865ad7
+AdminBlogEditor.newsletterSkipped	5c632f562cceb85f
+AdminBlogEditor.noReport	5dd01694625a0a5b
 AdminBlogEditor.notFound	fb44f57948b03516
 AdminBlogEditor.notFoundHint	721af99b7213f449
 AdminBlogEditor.post	a5554622c655c7a7
@@ -693,6 +704,7 @@ AdminBlogEditor.problemsCount	51be2f73a9a0913a
 AdminBlogEditor.problemsLine	d33c8010cab84708
 AdminBlogEditor.problemsNone	3efc828d29e08411
 AdminBlogEditor.problemsTitle	a06f5b80ebf5b31e
+AdminBlogEditor.processingFinished	bf59f6520c80b268
 AdminBlogEditor.publish	86142237ce87594d
 AdminBlogEditor.publishNow	bf74ddc5486eb7ba
 AdminBlogEditor.publishedOn	4bc41e7088f38b68
@@ -729,6 +741,7 @@ AdminBlogEditor.topicHint	1f67ad44798baf89
 AdminBlogEditor.translationNone	e2e584ba5f8f2429
 AdminBlogEditor.translationOf	2ebdebd300ac461d
 AdminBlogEditor.translationOfHint	fc154c80596d26ee
+AdminBlogEditor.unknownCount	b23a6a8439c0dde5
 AdminBlogEditor.unpublish	2e60b500b6301e1c
 AdminBlogEditor.unsaved	35c5fe43950d9ac1
 AdminBlogEditor.unschedule	c903480a037e7b07
@@ -1429,6 +1442,7 @@ AdminFrame.login	2a347f1933d48350
 AdminFrame.noAccess	9b1f0823459d06f7
 AdminFrame.noAccessDescription	f32a44c230cca297
 AdminFrame.noAccessHint	54ab87bbeac6ba39
+AdminFrame.recovery	eeffb539d0e7f3b6
 AdminFrame.sections	94683bc66f53f383
 AdminFrame.shortcuts	e9bef0b0f3c25e6e
 AdminFrame.signInText	3e784d58f1c1e609
@@ -1623,6 +1637,7 @@ AdminGroups.status	920e413c7d411b61
 AdminGroups.subtitle	484fbe19c6ca13f9
 AdminGroups.title	39bbb719fa2b9d22
 AdminImports.all	a52ace420f2175d0
+AdminImports.attachments	634de114775082f0
 AdminImports.chip	b36c149f61f50d60
 AdminImports.committed	b5c120b316c237a0
 AdminImports.committing	096b73624b092bdc
@@ -1652,6 +1667,7 @@ AdminImports.savedIn	0bb2a6d7375cc9da
 AdminImports.showAll	2150d8df37e48957
 AdminImports.skipped	c83bffd9361f452d
 AdminImports.status	920e413c7d411b61
+AdminImports.storage	a69c4dece144a46e
 AdminImports.subtitle	33a39b083abf445c
 AdminImports.timing	fc4e84255a41a3a2
 AdminImports.title	7df60b64e7ef61e3
@@ -2173,6 +2189,7 @@ AdminUser.doneEndSession	84bda720a54b7565
 AdminUser.doneEndSessions	6d5af81cb3714003
 AdminUser.donePasswordReset	d9ca83f22d16f7ae
 AdminUser.doneRemovePicture	7f77c678dd15d537
+AdminUser.doneResetTotp	f0dd4b1b9e490b82
 AdminUser.doneRole	cae07fb6a1243de7
 AdminUser.doneRoleAdmin	e50fc22fcda70c32
 AdminUser.doneRoleOperator	f5896cddd550ac2f
@@ -2180,6 +2197,7 @@ AdminUser.doneRoleSupervisor	156320ec971037aa
 AdminUser.doneRoleViewer	36085296bd3aa52f
 AdminUser.doneUnblock	ee2f3d05dc2a792e
 AdminUser.doneUnlinkTelegram	3278a2a79a1e0ef7
+AdminUser.doneViewAs	0a723eec7fa6e9e5
 AdminUser.end	f4db1e48476f6075
 AdminUser.endAll	0960d35712b68807
 AdminUser.endAllSessions	8155dd5883c6fe59
@@ -2231,6 +2249,9 @@ AdminUser.removePictureTitle	e044ed9115c2b3f0
 AdminUser.removing	d4b09919ec929f15
 AdminUser.resetText	a0e5317b1c5fc054
 AdminUser.resetTitle	821fd9f824f95d4a
+AdminUser.resetTotp	97c24979c539bf2e
+AdminUser.resetTotpText	ee89c4700697aa77
+AdminUser.resetTotpTitle	419f01f7b9b7812e
 AdminUser.role	14736a2eb9f4159f
 AdminUser.roleNow	be2257fa1ce60ead
 AdminUser.sendLink	e0622cb6890a96e7
@@ -2247,6 +2268,7 @@ AdminUser.title	b512d97e7cbf97c2
 AdminUser.trial	887b814344dafb31
 AdminUser.trialNotUsed	dccafe55abe3dd98
 AdminUser.trialUsed	6bb46e68528cf71d
+AdminUser.turningOff	c62412a208e1fbbd
 AdminUser.twoFactor	378404cde636c901
 AdminUser.twoFactorOff	ca7981b46ecf2c17
 AdminUser.twoFactorOn	130011756125313c
@@ -2259,9 +2281,22 @@ AdminUser.unlinkTelegram	8f171ffb1ab193d4
 AdminUser.unlinkTelegramText	3b8e3c94cea6579c
 AdminUser.unlinkTelegramTitle	4c17e068cbad3c7a
 AdminUser.unlinking	2b036ab9b6569965
+AdminUser.viewAs	bc1c05b7dc22e17e
+AdminUser.viewAsBlocked	578d69d57d625a8e
+AdminUser.viewAsBusy	c926c2c50e65d5a5
+AdminUser.viewAsDemo	7a7c41e3386851d3
+AdminUser.viewAsOpening	ce7fea35663c3b6c
+AdminUser.viewAsOperator	6361b0592bef87b9
+AdminUser.viewAsPopupBlocked	96a5c6141d790bed
+AdminUser.viewAsSubmit	eb58d4dcc09cf5e9
+AdminUser.viewAsTabClosed	fd11774aeca2678e
+AdminUser.viewAsText	75352ff81506e573
+AdminUser.viewAsTitle	99dfc9ae673415dc
 AdminUser.you	08b041935798fbf6
+AdminUsers.aToZ	790e831a32e5ab6f
 AdminUsers.account	7e1b0d5641f2640c
 AdminUsers.active	92340695899bd2d8
+AdminUsers.adminFirst	dbc6ff558ca61fae
 AdminUsers.anyAccount	c2fde37f27a8881b
 AdminUsers.anyRole	1421f18c69681500
 AdminUsers.anyStatus	ac78229d6b822ce5
@@ -2275,9 +2310,11 @@ AdminUsers.guests	3c8e0fde6fcc71e0
 AdminUsers.lastSeen	21fd79c7de52e1cf
 AdminUsers.loading	f1eaabc344df0732
 AdminUsers.never	6300ef800bb88429
+AdminUsers.newestFirst	ffb6f5764bddb68c
 AdminUsers.noMatch	f6ed4498eb0a9e88
 AdminUsers.noMatchHint	8bfd129bbe7b7922
 AdminUsers.noName	f5284e57ec6cc0bd
+AdminUsers.oldestFirst	6e2ebdab3c02a3e6
 AdminUsers.pages	47a7b7f5c14ec41e
 AdminUsers.people	7db20897053bb278
 AdminUsers.person	6007db63e18e532c
@@ -2290,8 +2327,10 @@ AdminUsers.search	0a36d3dd1aab8ddf
 AdminUsers.status	920e413c7d411b61
 AdminUsers.subtitle	29ab3533a217b14d
 AdminUsers.title	6b0cc904d081a8c1
+AdminUsers.viewerFirst	108dfaa4be0e934d
 AdminUsers.withSignIn	66a96b059abfe8fa
 AdminUsers.you	08b041935798fbf6
+AdminUsers.zToA	efe8139e05c66d1f
 PurchaseList.credits	83c46e1c3b7760a2
 PurchaseList.limit	f7a34272f6eaa7dd
 PurchaseList.quantity	11dd8c6357027229

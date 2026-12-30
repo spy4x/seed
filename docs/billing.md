@@ -260,8 +260,10 @@ that opens Stripe's checkout for one of it. Every member sees what the group has
 20 purchases first. The API takes a quantity from 1 to 100: the owner sends
 `POST /api/groups/<id>/billing/purchase` with the product id and the quantity, and gets Stripe's
 checkout page. On return, the owner sees how long confirmation can take. Once a purchase newer
-than the one in the return address appears, a message points to the group's history. The address
-cannot tell which checkout produced that purchase. The admin panel lists the same purchases
+than the one in the return address appears, a message points to the group's history. For a return
+that names a plan, the tab waits until a newer, unrefunded purchase grants that plan and the
+group owns it as its current plan. The address alone cannot confirm a payment.
+The admin panel lists the same purchases
 ([Billing for operators](billing-operator.md#the-admin-panels-billing-pages)). The Android and iOS
 apps show no Billing tab.
 
@@ -373,6 +375,10 @@ for every checkout, subscriptions and one-time purchases alike.
   every checkout.
 - It replaces `BILLING_TAX`: with Managed Payments on, checkout does not turn on Stripe Tax or ask
   for the billing address and tax ID, whatever `BILLING_TAX` says.
+- Each price's tax behaviour must be inclusive for the website's price to be the price paid. Stripe
+  adds tax on top of a price that is exclusive, and by default of one with no tax behaviour set. Set
+  it as step 3 of [Tax](#tax-eu-and-uk-vat) says, before you sell. A used price that is exclusive
+  needs a new price in its place.
 - `BILLING_MANAGED_PAYMENTS` must be `true` or `false`. Unset or empty means `false`; any other
   value stops the API from starting.
 

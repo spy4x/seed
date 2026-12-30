@@ -31,8 +31,12 @@ Guest accounts are on by default. To turn them off:
 `GUEST_MODE` says, and the SPA, which reads it as `SPA_SIGN_UP`, hides "Try it now" and "No
 account yet?". A guest made before the switch can still keep their account.
 
-Compose passes the same value to the SPA as `SPA_GUEST`, so you set it once. The line under "Try
-it now" covers both trying the app and creating an account, and links to the terms and the privacy
+Compose passes the same value to the SPA as `SPA_GUEST` and the website as `GUEST_MODE`.
+With guests off, the website offers sign-up instead of a trial, or sign-in with `SIGN_UP=invite`,
+unless `DEMO_ORIGIN` points to a [separate demo](demo.md#a-demo-on-its-own-host).
+
+The line under "Try it now" covers both trying the app and creating an account, and links to the
+terms and the privacy
 notice on the website at `MPA_DOMAIN`. Without a website, it names them without links. With guests
 off, the line stands above "Create account" instead, and only when there is a website.
 
@@ -44,9 +48,12 @@ off, the line stands above "Create account" instead, and only when there is a we
 3. The browser gets a session cookie that lasts 365 days. Each day of use pushes it back, at most
    once a day.
 
-A browser that already has a session gets nothing new. One network address can start five guests
-an hour; the sixth gets 429 with the wait in `Retry-After`. The app's `robots.txt` disallows `/try`,
-and the website's links to it carry `rel="nofollow"`.
+A browser that already has a session gets nothing new. When it is a guest's and the profile cannot
+be read, `/try` opens the app as the guest this device remembers, if the server named the same one.
+
+One network address can start five guests an hour; the sixth gets 429 with the wait in
+`Retry-After`. The app's `robots.txt` disallows `/try`, and the website's links to it carry
+`rel="nofollow"`.
 
 ## What a guest cannot do
 
@@ -69,7 +76,9 @@ that send no command.
 
 Signing out of a guest account asks first, because nobody can open that account again.
 On the [public demo](demo.md), "Try it now" and the sign-out dialog warn about the daily wipe.
-The dialog omits "Keep your account" and links to real sign-up only when configured.
+Profile and guest refusal dialogs also warn about the daily wipe. These screens and the sign-out
+dialog omit "Keep your account". When real sign-up is configured, they link to it and explain
+that demo work does not transfer.
 
 ## Keep the account
 
@@ -95,6 +104,17 @@ Nothing changes until the person picks one of three choices on `/keep/taken`:
 
 Nothing is ever merged without that choice. By e-mail address, the move asks for that account's
 password first, and for its two-factor code when it has one.
+
+Both changes first look for edits this device has not sent yet, such as text written offline:
+
+- A move asks before it sends them to the guest account, and moves the groups only once none is
+  left, so the newest text comes along. When the send fails, the edits cannot be read or one of
+  them conflicts with a newer version, nothing is moved and the page says how to try again.
+- A delete sends nothing. Its confirmation says that unsent edits go too, or that they could not be
+  checked.
+
+Cancelling either keeps the guest account, the form and the edits.
+
 The preview and the move include groups the guest owns that are active or still within the
 30-day restore window. Deleted groups stay deleted. The new owner can restore them until the
 original deadline. If the other account already belongs to any of these groups, the move is

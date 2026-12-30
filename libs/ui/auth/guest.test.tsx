@@ -231,7 +231,10 @@ function takenProps(over: Partial<GuestTakenScreenProps> = {}) {
     state: TAKEN,
     busy: false,
     error: null,
+    confirming: null,
     onSwitch: (choice, password, otp) => calls.push([choice, password, otp]),
+    onConfirm: () => calls.push(["confirm"]),
+    onCancel: () => calls.push(["cancel"]),
     onKeep: () => calls.push(["keep"]),
     ...over,
   }
@@ -281,10 +284,17 @@ describe("GuestTakenScreen", () => {
     await pick("delete")
     await type("[data-e2e=taken-password]", "their password")
     await submit("[data-e2e=taken-submit]")
-    expect(calls).toEqual([])
-    expect(find("[data-e2e=taken-confirm]").textContent).toContain("3 notes and 1 group")
-    await click("[data-e2e=taken-confirm] [data-e2e=confirm-dialog-confirm]")
     expect(calls).toEqual([["delete", "their password", undefined]])
+    await act(() =>
+      render(
+        <GuestTakenScreen {...props} confirming={{ choice: "delete", queue: "empty" }} />,
+        root!,
+      )
+    )
+    expect(find("[data-e2e=taken-confirm]").textContent).toContain("3 notes and 1 group")
+    expect(document.querySelector("[data-e2e=taken-unsent]")).toBeNull()
+    await click("[data-e2e=taken-confirm] [data-e2e=confirm-dialog-confirm]")
+    expect(calls.slice(1)).toEqual([["confirm"]])
   })
 
   it("keeps the guest account without asking for a password", async () => {
@@ -539,8 +549,29 @@ describe("GuestSignOutDialog", () => {
 })
 
 describe("GuestRefusalDialog", () => {
+  for (const signUpUrl of [null, "", "https://app.example.com/sign-up"]) {
+    it(`explains the demo reset instead of keeping the account (${signUpUrl})`, async () => {
+      await mount(
+        <GuestRefusalDialog action="invite" onClose={() => {}} demo signUpUrl={signUpUrl} />,
+      )
+      const dialog = find("[data-e2e=guest-refusal]")
+      expect(dialog.textContent).toContain("Inviting needs a sign-in method")
+      expect(dialog.textContent).toContain("every day")
+      expect(dialog.textContent).not.toContain("Add a sign-in method first")
+      expect(dialog.textContent?.includes("doesn't transfer")).toBe(Boolean(signUpUrl))
+      expect(Array.from(dialog.querySelectorAll("a"), (a) => a.getAttribute("href")))
+        .toEqual(signUpUrl ? [signUpUrl] : [])
+    })
+  }
+
   it("says why inviting needs a sign-in method and leads to /keep", async () => {
-    await mount(<GuestRefusalDialog action="invite" onClose={() => {}} />)
+    await mount(
+      <GuestRefusalDialog
+        action="invite"
+        onClose={() => {}}
+        signUpUrl="https://app.example.com/sign-up"
+      />,
+    )
     expect(document.body.textContent).toContain("Inviting needs a sign-in method")
     expect(find("[data-e2e=guest-refusal-keep]").getAttribute("href")).toBe("/keep")
   })

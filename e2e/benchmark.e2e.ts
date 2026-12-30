@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
@@ -24,11 +25,7 @@ async function cleanup(request: APIRequestContext, email: string): Promise<void>
 /** A group of the person's with `count` notes, made through the normal API. */
 async function smallGroup(page: Page, name: string, count: number): Promise<string> {
   const id = uuidV7()
-  const created = await page.request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id, name },
-  })
-  expect(created.status(), await created.text()).toBe(201)
+  await seedGroup(page.request, headers, { id, name })
   await payForGroup(page.request, apiBase, id)
   for (let index = 1; index <= count; index++) {
     await seedNote(page.request, headers, {

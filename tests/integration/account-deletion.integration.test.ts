@@ -20,6 +20,7 @@ import {
 } from "../../libs/server/auth/account-deletion.ts"
 import { issuePasswordReset } from "../../libs/server/auth/password-reset.ts"
 import { startRepeatingJobs } from "../../libs/server/jobs/wiring.ts"
+import { cleanupSteps } from "../../libs/server/jobs/cleanup.ts"
 import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 import { JOBS } from "../../libs/server/jobs/registry.ts"
 import { OUTBOX_CLEANUP_JOB } from "../../libs/server/jobs/jobs.ts"
@@ -29,6 +30,7 @@ import {
   ACCOUNT_HARD_DELETE_JOB,
   ACCOUNT_RESTORED_MAIL_JOB,
   accountDeletionMailJob,
+  accountHardDeleteJob,
   accountRestoredMailJob,
 } from "../../libs/server/jobs/account-deletion.ts"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
@@ -284,6 +286,45 @@ async function restoreBesideDelete(
     : await (deleting as Promise<HardDeleteOutcome>).catch((error: Error) => error)
   return { restore, delete: deleted }
 }
+
+Deno.test("blocked deletion warnings cover personal subscriptions and shared groups", async (t) => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const user = await signUp(app, "subscriber")
+    await requestDeletion(app, sql, user)
+    const aggregateId = await makeDue(sql, user.id)
+    await sql`
+      INSERT INTO user_subscriptions (user_id, provider_subscription_id, status,
+        provider_event_at, provider_event_rank)
+      VALUES (${user.id}, 'sub_late', ${BillingStatus.Active}, now(), 1)
+    `
+    const lines: string[] = []
+    const log = (line: string) => void lines.push(line)
+    await t.step("the scheduled job warns without identifying the subscriber", async () => {
+      await accountHardDeleteJob({ sql, log })({ aggregateId } as OutboxEvent)
+      expect(lines).toEqual([
+        `warn: Kept an account due for deletion because of a shared group or a subscription`,
+      ])
+    })
+
+    const owner = await signUp(app, "owner")
+    const member = await signUp(app, "member")
+    await requestDeletion(app, sql, owner)
+    await makeDue(sql, owner.id)
+    await sql`
+      INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+      SELECT id, ${member.id}, ${GroupRole.EDITOR}, ${owner.id} FROM groups
+      WHERE owner_user_id = ${owner.id}
+    `
+    await t.step("nightly cleanup counts both blocked accounts", async () => {
+      lines.length = 0
+      for (const [, run] of cleanupSteps(sql, null, log)) await run()
+      expect(lines).toContain(
+        `warn: Kept 2 account(s) due for deletion because of a shared group or a subscription`,
+      )
+    })
+  })
+})
 
 Deno.test("personal plans and account deletion", async (t) => {
   await withSchema(async (sql) => {
@@ -956,13 +997,15 @@ Deno.test("deleting one's own account", async (t) => {
         let deleting: Promise<HardDeleteOutcome | Error> | null = null
 
         await sql.begin(async (tx) => {
-          // Holding the reset code stops the real reset after it locks the auth user.
-          await tx`SELECT 1 FROM auth_challenges WHERE subject = ${issued.email} FOR UPDATE`
+          // Holding the profile stops the real reset after it locks the auth user.
+          await tx`SELECT 1 FROM users WHERE id = ${ada.id} FOR UPDATE`
           const [{ pid }] = await tx<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
           resetting = Promise.resolve(app.request("/reset", {
             body: { email: issued.email, code: issued.code, password: PASSWORD },
           }))
           const resetPid = await waitUntilBlockedBy(sql, pid, resetting)
+          expect(await sql`SELECT 1 FROM auth_users WHERE id = ${ada.id} FOR SHARE SKIP LOCKED`)
+            .toEqual([])
           deleting = hardDeleteAccount(sql, id).catch((error: Error) => error)
           await waitUntilBlockedBy(sql, resetPid, deleting)
         })

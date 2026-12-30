@@ -22,12 +22,22 @@ Each collector is optional and runs only when its settings are there
 
 | Collector | Turn it on with                                                           | What it counts                                                                                     |
 | --------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Web       | `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID`             | Visitors, visits, views, bounces and the goal for the period, 7 and 28 days; top pages, referrers, entry and exit pages and events |
+| Web       | `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID`             | Visitors, visits, views, bounces and the goal for the period, 7 and 28 days; visits past one page; top pages, referrers, entry and exit pages, events and missing pages |
 | Product   | The `DB_*` values, or `SIGNALS_DATABASE_URL`                              | Sign-ups, sign-ins, subscriptions created and canceled, payments succeeded and failed, failed jobs, and the new rows of `SIGNALS_MAIN_TABLE` |
 | Ops       | Any [operations source](settings.md#self-improving-review) | Error logs, slow requests, failed pipelines, firing alerts, unresolved issues and failing checks |
 
 - **Web.** The same Umami values as the admin app's Stats page ([analytics](analytics.md)).
-  `SIGNALS_GOAL_EVENT` names the event that counts as the goal, such as `signup-click`.
+  `SIGNALS_GOAL_EVENT` names the event that counts as the goal, such as `try-demo`.
+  [Preview the website reports and verify a click](analytics.md#configure-website-reports).
+  - **Goal.** How many times that event happened. It is `–` with no goal set or when the read
+    failed, and 0 when nobody did it.
+  - **Past one page.** Visits minus bounces, and its share of all visits. A person who reads a
+    single page and leaves counts as a bounce, so a low number does not mean nobody read. A crawler
+    that opens two or more pages in one visit counts as past one page, so a high number does not
+    prove they were people.
+  - **Missing pages.** The addresses from `not-found` events only, over 7 days: five in
+    `signals.md`, and ten in `signals.json` for 7 and 28 days, scrubbed like every text. The site
+    must send the event with a `path` property ([analytics](analytics.md)), or the list is absent.
 - **Product.** It reads counts only, never a row, inside a read-only transaction. A table this
   database lacks is left out. For a separate database user, give it `SELECT` on `users`,
   `auth_audits`, `billing_events`, `outbox_events` and your main table, and pass its address as

@@ -11,7 +11,7 @@ import {
 import type { GroupImportState } from "@ui/groups/group-import-screen.tsx"
 import { downloadResponseAsFile } from "@spy4x/platform/browser/download"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import type { Message } from "@ui/shell/message.ts"
+import type { Message, RefusalMessage } from "@ui/shell/message.ts"
 import { fetchAsUser } from "./realtime-call.ts"
 
 /** What the export and import stores need from the platform; tests pass fakes. */
@@ -23,7 +23,31 @@ export interface GroupFilePorts {
   fetch?: (url: string, init?: RequestInit) => Promise<Response>
   /** Saves the response body as a file on the device. */
   save: (response: Response, filename: string) => Promise<void>
+  /** Waits `ms` before another try. Left out, a timer does. */
+  wait?: (ms: number) => Promise<void>
 }
+
+/** A big file on its way to the server: how many of its parts have arrived. */
+interface Upload {
+  id: string
+  partBytes: number
+  sent: number
+}
+
+/** The chosen file: a small one's text, or a big one sent in parts and never read whole. */
+type ChosenFile = { text: string } | { blob: File; upload: Upload | null }
+
+/**
+ * How long to wait before asking again, longer each time up to the second, and how often: a busy
+ * server for about ten minutes, inside the 60 checks and imports an hour it answers.
+ */
+const RETRY_MS = 5000
+const RETRY_MAX_MS = 15_000
+const BUSY_TRIES = 40
+/** The longest `Retry-After`, in seconds, worth waiting out: the general limit is per minute. */
+const RATE_WAIT_MAX_S = 60
+/** How many times in a row a request may get no answer before the page says so. */
+const LOST_TRIES = 3
 
 const browserPorts: GroupFilePorts = {
   save: (response, filename) => downloadResponseAsFile(response, filename),
@@ -41,6 +65,9 @@ function exportUrl(groupId: string, format: GroupExportFormat, language: string)
   const url = `/api/groups/${encodeURIComponent(groupId)}/export`
   return format === "csv" ? `${url}?format=csv&language=${encodeURIComponent(language)}` : url
 }
+
+/** The refusals of an import that a retry does not fix, so the page says their reason. */
+const FREE_LIMITS = new Set([`FREE_GROUP_LIMIT_REACHED`, `FREE_IMPORT_LIMIT_REACHED`])
 
 /** Reads a JSON body, or `null` when there is none. */
 async function bodyOf(response: Response): Promise<Record<string, unknown> | null> {
@@ -102,6 +129,8 @@ export function createGroupExportStore(ports: GroupFilePorts = browserPorts) {
 
 /**
  * The import page: the chosen file, the server's check of it, the new group's name and the import.
+ * A file over {@link GROUP_IMPORT_MAX_BYTES} goes to the server in parts, when the server takes
+ * one; `maxBytes` is undefined until the server answers and null for any size.
  * A check or an import the page no longer waits for (the person chose another file) is ignored when
  * it answers.
  */
@@ -110,10 +139,12 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   const name = signal("")
   const nameError = signal<Message | null>(null)
   const importing = signal(false)
-  const importFailed = signal(false)
+  /** `true` for an import that stopped, or the refusal whose reason the page says. */
+  const importFailed = signal<boolean | RefusalMessage>(false)
   /** Counts the page's fresh starts, so the picker forgets its file. */
   const attempt = signal(0)
-  let file: { text: string } | null = null
+  const maxBytes = signal<number | null | undefined>(undefined)
+  let file: ChosenFile | null = null
   let ticket = 0
   /** One key per checked file, so a retried import that already landed creates no second group. */
   let idempotencyKey = ""
@@ -129,20 +160,129 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
     return null
   }
 
-  async function check(): Promise<void> {
-    const mine = ++ticket
-    if (file === null) return
-    state.value = { step: "checking" }
+  /** Asks the server how big a file it takes; resolves to whether it answered. */
+  async function loadLimits(): Promise<boolean> {
+    if (maxBytes.value !== undefined) return true
     try {
+      const response = await fetchAsUser("/api/groups/import/limits", undefined, ports.fetch)
+      const body = await bodyOf(response)
+      if (!response.ok || body === null) return false
+      maxBytes.value = typeof body.maxBytes === "number" ? body.maxBytes : null
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const wait = ports.wait ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)))
+
+  /**
+   * Sends a request that is safe to repeat until it gets a real answer: again while the server
+   * reads another file, and a few times when the connection or a proxy gave up. `null` when no
+   * answer came or the page moved on.
+   */
+  async function send(url: string, init: RequestInit, mine: number) {
+    let pause = 0
+    for (let busy = 0, lost = 0; busy < BUSY_TRIES && lost < LOST_TRIES;) {
+      if (pause > 0) await wait(pause)
+      if (mine !== ticket) return null
+      try {
+        const response = await fetchAsUser(url, init, ports.fetch)
+        const body = await bodyOf(response)
+        const limited = response.status === 429 ? Number(response.headers.get("retry-after")) : 0
+        if (response.status >= 502 && response.status <= 504) lost++
+        else if (
+          (limited > 0 && limited <= RATE_WAIT_MAX_S) ||
+          readApiError(body)?.reason === "IMPORT_BUSY"
+        ) {
+          busy++
+          lost = 0
+        } else return { response, body }
+        pause = Math.max(limited * 1000, Math.min(RETRY_MS * (busy + lost), RETRY_MAX_MS))
+      } catch {
+        lost++
+        pause = RETRY_MS
+      }
+    }
+    return null
+  }
+
+  const post = (body: unknown): RequestInit => ({
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  })
+
+  /** Sends the parts the server lacks, one at a time; resolves to the server's address of them. */
+  async function upload(big: { blob: File; upload: Upload | null }, mine: number) {
+    const total = big.blob.size
+    if (big.upload === null) {
+      const started = await send("/api/groups/import/uploads", post({ byteSize: total }), mine)
+      if (started === null || !started.response.ok) return started
+      const { id, partBytes } = started.body as unknown as Upload
+      big.upload = { id, partBytes, sent: 0 }
+    }
+    const { id, partBytes } = big.upload
+    const url = `/api/groups/import/uploads/${encodeURIComponent(id)}`
+    for (let part = big.upload.sent; part * partBytes < total; part++) {
+      if (mine !== ticket) return null
+      state.value = { step: "uploading", sent: part * partBytes, total }
+      const stored = await send(`${url}/parts/${part}`, {
+        method: "PUT",
+        headers: { "content-type": "application/octet-stream" },
+        body: big.blob.slice(part * partBytes, (part + 1) * partBytes),
+      }, mine)
+      if (stored === null || !stored.response.ok) {
+        // An upload the server no longer has starts again from its first part.
+        if (stored?.response.status === 404) big.upload = null
+        return stored
+      }
+      big.upload.sent = part + 1
+    }
+    return url
+  }
+
+  /** The server's answer to the check of the chosen file; `null` when none came. */
+  async function askCheck(chosen: ChosenFile, mine: number) {
+    if ("text" in chosen) {
       const response = await fetchAsUser("/api/groups/import/check", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: file.text,
+        body: chosen.text,
       }, ports.fetch)
-      const body = await bodyOf(response)
+      return { response, body: await bodyOf(response) }
+    }
+    const uploaded = await upload(chosen, mine)
+    if (typeof uploaded !== "string") return uploaded
+    if (mine !== ticket) return null
+    state.value = { step: "checking" }
+    const answer = await send(`${uploaded}/check`, { method: "POST" }, mine)
+    if (answer?.response.status === 404) chosen.upload = null
+    return answer
+  }
+
+  async function check(): Promise<void> {
+    const mine = ++ticket
+    if (file === null) return
+    const chosen = file
+    state.value = { step: "checking" }
+    try {
+      if ("blob" in chosen) {
+        const known = await loadLimits()
+        if (mine !== ticket) return
+        if (!known) {
+          state.value = { step: "unchecked" }
+          return
+        }
+        if (typeof maxBytes.value === "number" && chosen.blob.size > maxBytes.value) {
+          state.value = tooLarge(maxBytes.value)
+          return
+        }
+      }
+      const answer = await askCheck(chosen, mine)
       if (mine !== ticket) return
-      if (response.ok) {
-        const summary = body as unknown as GroupImportSummary
+      if (answer?.response.ok) {
+        const summary = answer.body as unknown as GroupImportSummary
         name.value = summary.name
         nameError.value = null
         importFailed.value = false
@@ -150,32 +290,41 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
         state.value = { step: "checked", summary }
         return
       }
-      const refused = refusal(readApiError(body))
-      if (refused?.step === "plan") {
+      const error = answer && readApiError(answer.body)
+      const refused = refusal(error)
+      if (refused?.step === "plan" && "text" in chosen) {
         // The plan's refusal names the cap; the page says how many notes the file has too.
-        refused.notes = countNotes(file.text)
+        refused.notes = countNotes(chosen.text)
       }
-      state.value = refused ?? { step: "unchecked" }
+      state.value = refused ??
+        { step: "unchecked", ...(error?.reason === "VIEW_ONLY" && { viewOnly: true }) }
     } catch {
       if (mine === ticket) state.value = { step: "unchecked" }
     }
+  }
+
+  /** Forgets the chosen file, and has the server delete what it holds of it. */
+  function forgetFile(): void {
+    if (file !== null && "blob" in file && file.upload !== null) {
+      const url = `/api/groups/import/uploads/${encodeURIComponent(file.upload.id)}`
+      // The server's nightly clean-up deletes it when this does not arrive.
+      fetchAsUser(url, { method: "DELETE" }, ports.fetch).catch(() => {})
+    }
+    file = null
   }
 
   /** The person chose a file, or removed it (`null`). */
   async function choose(chosen: File | null): Promise<void> {
     ticket++
     importing.value = false
-    file = null
+    forgetFile()
     if (chosen === null) {
       state.value = { step: "choose" }
       return
     }
     if (chosen.size > GROUP_IMPORT_MAX_BYTES) {
-      state.value = {
-        step: "refused",
-        problems: [{ kind: "too_large", maxBytes: GROUP_IMPORT_MAX_BYTES }],
-        total: 1,
-      }
+      file = { blob: chosen, upload: null }
+      await check()
       return
     }
     const mine = ticket
@@ -183,6 +332,25 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
     if (mine !== ticket) return
     file = { text }
     await check()
+  }
+
+  /**
+   * Asks for the group; `null` when no answer came. Asking again never makes a second one: a small
+   * file's key and a big one's upload each give the group they made.
+   */
+  async function askImport(chosen: ChosenFile, mine: number) {
+    if ("blob" in chosen) {
+      const id = encodeURIComponent(chosen.upload?.id ?? "")
+      const url = `/api/groups/import/uploads/${id}/import`
+      return await send(url, post({ name: name.value }), mine)
+    }
+    const response = await fetchAsUser("/api/groups/import", {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
+      // The file went through the check as it is, so it is JSON and goes in unchanged.
+      body: `{"name":${JSON.stringify(name.value)},"file":${chosen.text}}`,
+    }, ports.fetch)
+    return { response, body: await bodyOf(response) }
   }
 
   /** Creates the group; resolves to it, or `null` when the import was refused or failed. */
@@ -194,15 +362,19 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
     // A reset or a new file while this runs ends it: the answer is for a page the person left.
     const mine = ticket
     try {
-      const response = await fetchAsUser("/api/groups/import", {
-        method: "POST",
-        headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
-        // The file went through the check as it is, so it is JSON and goes in unchanged.
-        body: `{"name":${JSON.stringify(name.value)},"file":${file.text}}`,
-      }, ports.fetch)
-      const body = await bodyOf(response)
+      const answer = await askImport(file, mine)
       if (mine !== ticket) return null
+      if (answer === null) {
+        importFailed.value = true
+        return null
+      }
+      const { response, body } = answer
       if (response.ok) return body as unknown as GroupImportResult
+      if (response.status === 404 && "blob" in file) {
+        file.upload = null
+        state.value = { step: "unchecked" }
+        return null
+      }
       const error = readApiError(body)
       if (error?.reason === "INVALID_REQUEST") {
         nameError.value = { key: `GroupImport.nameInvalid` }
@@ -210,7 +382,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
       }
       const refused = refusal(error)
       if (refused) state.value = refused
-      else importFailed.value = true
+      else importFailed.value = error && FREE_LIMITS.has(error.reason ?? ``) ? { error } : true
       return null
     } catch {
       if (mine === ticket) importFailed.value = true
@@ -223,7 +395,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   /** Starts over with no file, as "Choose another file" and leaving the page do. */
   function reset(): void {
     ticket++
-    file = null
+    forgetFile()
     state.value = { step: "choose" }
     name.value = ""
     nameError.value = null
@@ -239,11 +411,18 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
     importing,
     importFailed,
     attempt,
+    maxBytes,
+    loadLimits,
     choose,
     retry: check,
     importNow,
     reset,
   }
+}
+
+/** The refusal of a file over the server's limit. */
+function tooLarge(maxBytes: number): GroupImportState {
+  return { step: "refused", problems: [{ kind: "too_large", maxBytes }], total: 1 }
 }
 
 /** How many notes a file holds, read only to word a plan refusal; `0` when it cannot tell. */

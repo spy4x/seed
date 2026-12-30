@@ -105,7 +105,8 @@ fixture() {
     {number:$id,$id,created:(now+15|floor),finished:(now+15|floor),ref:"refs/heads/main",branch:"main",
      event:"cron",cron:"hourly",commit:$sha,status:"success",workflows:[
       workflow("ci";"clone postgres valkey install audit secrets check integration backup-restore alert-rules runtimes"),
-      workflow("ci-browser";"clone postgres valkey valkey-smoke ready browser lighthouse e2e-full"),
+      workflow("ci-browser";"clone postgres valkey valkey-smoke ready browser lighthouse"),
+      workflow("e2e-full";"clone postgres valkey e2e-full"),
       workflow("e2e-switched";"clone postgres valkey e2e-switched")]}' > "$HOME/wood-$1"
   jq -n --arg sha "$tip" --argjson id "$1" '
     {$id,head_sha:$sha,head_branch:"main",path:".github/workflows/hourly.yml",run_attempt:1,
@@ -159,7 +160,9 @@ fixture() {
   fault=outage guard deny "transport failure after valid body"
   for failure in 'wood .commit="other"' 'wood .ref="refs/heads/other"' 'wood .event="push"' \
     'wood .workflows|=.[1:]' 'wood .status="failure"' 'wood .created=1' 'git .head_sha="other"' \
-    'git .status="queued"' 'git .id=2' 'git .created_at=(now+600|todate)' 'jobs .jobs|=.[1:]'; do
+    'git .status="queued"' 'git .id=2' 'git .created_at=(now+600|todate)' 'jobs .jobs|=.[1:]' \
+    'wood .commit="abcdef0123456789abcdef0123456789abcdef01"' \
+    'git .head_sha="abcdef0123456789abcdef0123456789abcdef01"'; do
     fixture 1 "$CI_COMMIT_SHA"
     file=$HOME/${failure%% *}-1
     jq "${failure#* }" "$file" > "$HOME/bad"
@@ -225,7 +228,9 @@ exec 7<&-
 scenario="reads preserve the state file"
 cmp "$HOME/base" "$state" || { echo "$scenario"; errors=$((errors + 1)); }
 for scenario in 'wood .commit="other"' 'wood .workflows|=.[1:]' 'git .head_sha="other"' \
-  'git .status="queued"' 'jobs .jobs|=.[1:]'; do
+  'git .status="queued"' 'jobs .jobs|=.[1:]' \
+  'wood .commit="abcdef0123456789abcdef0123456789abcdef01"' \
+  'git .head_sha="abcdef0123456789abcdef0123456789abcdef01"'; do
   fixture 1
   file=$HOME/${scenario%% *}-1
   jq "${scenario#* }" "$file" > "$HOME/bad"
@@ -233,6 +238,8 @@ for scenario in 'wood .commit="other"' 'wood .workflows|=.[1:]' 'git .head_sha="
   query '' --latest
   query '' --verify "$newest"
 done
+scenario="refused queries preserve the state file"
+cmp "$HOME/base" "$state" || { echo "$scenario"; errors=$((errors + 1)); }
 fixture 1
 scenario="provider outage"
 fault=outage query '' --latest
@@ -387,4 +394,108 @@ for fault in lookup malformed truncated create comment; do
   if [[ $fault == comment ]]; then issues list comment; else issues list create; fi
   report "$i"
 done
+
+# A merge can land between reading main's tip and starting a provider's run.
+fault=''
+other=abcdef0123456789abcdef0123456789abcdef01
+moved_wood=".commit=\"$other\""
+moved_git=".head_sha=\"$other\""
+fail() {
+  echo "$scenario: $1"
+  errors=$((errors + 1))
+}
+result() { jq -r --arg sha "$tip" '.runs[$sha].result' "$state"; }
+reset() {
+  echo '{"runs":{}}' > "$state"
+  : > "$HOME/posts"
+  : > "$HOME/issues"
+  fixture "$1"
+}
+alter() {
+  jq "$2" "$HOME/$1" > "$HOME/bad"
+  mv "$HOME/bad" "$HOME/$1"
+}
+dropped() {
+  bash infra/scripts/seed-hourly.sh > "$HOME/log" || fail "expected exit 0, got $?"
+  jq -e --arg sha "$tip" '.runs|has($sha)|not' "$state" >/dev/null ||
+    fail "expected no record, got $(result)"
+  grep -q "^Dropped .*$tip" "$HOME/log" || fail "expected a line naming the dropped commit"
+  [[ ! -s $HOME/issues ]] || fail "expected no issue call, got $(paste -sd ' ' "$HOME/issues")"
+  : > "$HOME/issues"
+}
+
+scenario="GitHub ran another commit"
+reset 41
+alter git-41 "$moved_git"
+dropped
+scenario="Woodpecker ran another commit"
+reset 42
+alter wood-42 "$moved_wood"
+dropped
+scenario="both ran the same newer commit"
+reset 43
+alter wood-43 "$moved_wood"
+alter git-43 "$moved_git"
+dropped
+scenario="a running run beside another commit is not pending"
+reset 44
+alter wood-44 '.status="running"'
+alter git-44 "$moved_git"
+dropped
+
+scenario="an unchanged tip is dispatched again after a drop"
+reset 45
+alter git-45 "$moved_git"
+dropped
+: > "$HOME/posts"
+fixture 45
+run || fail "expected exit 0"
+run || fail "expected exit 0"
+[[ $(result) == pass ]] || fail "expected pass, got $(result)"
+[[ $(cat "$HOME/posts") == "$(printf 'wood %s\ngit %s' "$tip" "$tip")" ]] ||
+  fail "expected one new pair, got $(wc -l < "$HOME/posts") posts"
+
+scenario="a new tip is checked after a drop"
+reset 46
+alter git-46 "$moved_git"
+dropped
+gone=$tip
+fixture 47
+run || fail "expected exit 0"
+[[ $(result) == pass ]] || fail "expected pass, got $(result)"
+jq -e --arg sha "$gone" '.runs|has($sha)|not' "$state" >/dev/null || fail "old record stayed"
+
+scenario="an older pending run of another commit is dropped beside a green tip"
+reset 48
+alter wood-48 '.status="running"'
+run || fail "expected exit 0"
+[[ $(result) == pending ]] || fail "expected pending, got $(result)"
+older=$tip
+alter git-48 "$moved_git"
+fixture 49
+run || fail "expected exit 0"
+[[ $(result) == pass ]] || fail "expected pass, got $(result)"
+jq -e --arg sha "$older" '.runs|has($sha)|not' "$state" >/dev/null || fail "older record stayed"
+[[ ! -s $HOME/issues ]] || fail "expected no issue call, got $(paste -sd ' ' "$HOME/issues")"
+
+# Another commit excuses nothing else that is wrong.
+for wrong in 'wood .number=3' 'wood .id=3' 'wood .created=1' 'wood .branch="other"' \
+  'wood .ref="refs/heads/other"' 'wood .event="push"' 'wood .cron="nightly"' 'git .id=3' \
+  'git .event="push"' 'git .path="other"' 'git .head_branch="other"' \
+  'git .created_at="2000-01-01T00:00:00Z"' 'wood .commit="other"' "git .head_sha=\"${other}0\"" \
+  "git .head_sha=\"${other^^}\""; do
+  scenario="another commit with $wrong"
+  reset 50
+  run || fail "expected exit 0"
+  # Put the other commit on the provider whose other fields stay right.
+  if [[ $wrong == wood* ]]; then
+    alter git-50 "$moved_git"
+  else
+    alter wood-50 "$moved_wood"
+  fi
+  alter "${wrong%% *}-50" "${wrong#* }"
+  run && fail "expected a nonzero exit"
+  [[ $(result) == failed ]] || fail "expected failed, got $(result)"
+done
+(( errors == 0 ))
 echo "Seed hourly scheduler passed"

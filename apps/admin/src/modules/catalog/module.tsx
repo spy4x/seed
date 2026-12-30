@@ -72,6 +72,44 @@ function Guard(
   )
 }
 
+/** A 401 can arrive during a save. Keep the fields and their original version, even then. */
+function useCatalogEditor(
+  context: AdminContext,
+  kind: `item` | `category` | `source`,
+  path: string,
+  open: () => void,
+) {
+  useEffect(() => {
+    const drafts = context.drafts
+    if (!drafts) return open()
+    const state = catalogState(context)
+    drafts.capture = () => {
+      if (kind === `item` && state.itemUnsaved()) {
+        const { id, createId, item, value, links } = state.itemEditor.value
+        return { path, kind, editor: { id, createId, item, value, links } }
+      }
+      if (kind === `category` && state.categoryUnsaved()) {
+        return { path, kind, editor: { ...state.categoryEditor.value, saving: false, errors: {} } }
+      }
+      if (kind === `source` && state.sourceUnsaved()) {
+        return { path, kind, editor: { ...state.sourceEditor.value, saving: false, errors: {} } }
+      }
+    }
+    const draft = drafts.resume
+    if (draft?.kind === kind) {
+      delete drafts.resume
+      if (draft.kind === `item`) {
+        state.itemEditor.value = { ...state.itemEditor.value, ...draft.editor }
+      } else if (draft.kind === `category`) state.categoryEditor.value = draft.editor
+      else state.sourceEditor.value = draft.editor
+      void state.load()
+    } else open()
+    return () => {
+      delete drafts.capture
+    }
+  }, [path, context])
+}
+
 /** The item editor, on `/catalog/new` and `/catalog/:id`. The first save moves to the item's page. */
 function ItemView(
   { context, params }: { context: AdminContext; params: Record<string, string> },
@@ -79,13 +117,13 @@ function ItemView(
   const state = catalogState(context)
   const id = params.id === `new` ? null : params.id
   // The router's own navigate: after a save or deletion nothing unsaved is left to ask about.
-  const [, go] = useLocation()
+  const [path, go] = useLocation()
   const editor = state.itemEditor.value
-  useEffect(() => {
+  useCatalogEditor(context, `item`, path, () => {
     // The first save of a new item opens its own address, with the editor already on it.
     if (id !== null && editor.id === id && editor.item) return
     void state.openItem(id)
-  }, [id, context])
+  })
   // A photo being prepared shows once the worker is done: the item is read again until then.
   useEffect(() => {
     if (!editor.item?.photos.some((photo) => photo.state === `preparing`)) return
@@ -104,14 +142,15 @@ function ItemView(
   return (
     <>
       <AdminCatalogItemScreen
-        item={editor.item}
+        item={catalog ? editor.item : null}
         settings={catalog?.settings ?? { currency: `USD`, languages: [`en`] }}
         categories={catalog?.categories ?? []}
         loading={editor.loading || catalog === null}
         notFound={editor.notFound}
-        onRetry={!editor.item &&
-            (catalog === null ? state.error.value : id !== null && editor.errors.form)
-          ? () => void state.openItem(id)
+        onRetry={(catalog === null
+            ? state.error.value
+            : !editor.item && id !== null && editor.errors.form)
+          ? () => void (state.itemUnsaved() ? state.load() : state.openItem(id))
           : undefined}
         value={editor.value}
         onChange={state.editItem}
@@ -150,7 +189,7 @@ function ItemView(
       />
       <Guard
         context={context}
-        when={state.itemUnsaved()}
+        when={!editor.saving && state.itemUnsaved()}
         message={`AdminApp.leaveItem`}
       />
     </>
@@ -183,7 +222,7 @@ function CategoryView(
 ): JSX.Element {
   const state = catalogState(context)
   const id = params.id === `new` ? null : params.id
-  const [, go] = useLocation()
+  const [path, go] = useLocation()
   const open = () => {
     state.openCategory(id)
     if (id !== null && !state.findCategory(id)) {
@@ -193,7 +232,7 @@ function CategoryView(
       })
     } else if (state.catalog.value === null) void state.load()
   }
-  useEffect(open, [id, context])
+  useCatalogEditor(context, `category`, path, open)
   const editor = state.categoryEditor.value
   const catalog = state.catalog.value
   const category = id === null ? null : state.findCategory(id)
@@ -203,7 +242,9 @@ function CategoryView(
         category={category}
         languages={catalog?.settings.languages ?? [`en`]}
         loading={catalog === null}
-        onRetry={catalog === null && state.error.value ? open : undefined}
+        onRetry={catalog === null && state.error.value
+          ? state.categoryUnsaved() ? state.load : open
+          : undefined}
         notFound={id !== null && catalog !== null && category === null}
         value={editor.value}
         onChange={state.editCategory}
@@ -216,7 +257,7 @@ function CategoryView(
       />
       <Guard
         context={context}
-        when={state.categoryUnsaved()}
+        when={!editor.saving && state.categoryUnsaved()}
         message={`AdminApp.leaveCategory`}
       />
     </>
@@ -249,7 +290,7 @@ function SourceView(
 ): JSX.Element {
   const state = catalogState(context)
   const id = params.id === `new` ? null : params.id
-  const [, go] = useLocation()
+  const [path, go] = useLocation()
   const open = () => {
     state.openSource(id)
     if (id !== null && !state.findSource(id)) {
@@ -259,7 +300,7 @@ function SourceView(
       })
     } else if (state.catalog.value === null) void state.load()
   }
-  useEffect(open, [id, context])
+  useCatalogEditor(context, `source`, path, open)
   const editor = state.sourceEditor.value
   const catalog = state.catalog.value
   const source = id === null ? null : state.findSource(id)
@@ -268,7 +309,9 @@ function SourceView(
       <AdminCatalogSourceEditorScreen
         source={source}
         loading={catalog === null}
-        onRetry={catalog === null && state.error.value ? open : undefined}
+        onRetry={catalog === null && state.error.value
+          ? state.sourceUnsaved() ? state.load : open
+          : undefined}
         notFound={id !== null && catalog !== null && source === null}
         value={editor.value}
         onChange={state.editSource}
@@ -281,7 +324,7 @@ function SourceView(
       />
       <Guard
         context={context}
-        when={state.sourceUnsaved()}
+        when={!editor.saving && state.sourceUnsaved()}
         message={`AdminApp.leaveSource`}
       />
     </>

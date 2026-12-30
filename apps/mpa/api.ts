@@ -106,8 +106,10 @@ export function createApi(
     if (!headers.has("x-real-ip") && remoteAddress) headers.set("x-real-ip", remoteAddress)
     if (json !== undefined) headers.set("content-type", "application/json")
     const abort = new AbortController()
-    // An optional signup or founding price must not hold up a public page for the full API timeout.
-    const optional = path === "/api/subscribers/ticket" || path === "/api/billing/offers"
+    // An optional part, such as the signup, a founding price or the quotes, must not hold up a
+    // public page for the full API timeout.
+    const optional = path === "/api/subscribers/ticket" || path === "/api/billing/offers" ||
+      path === "/api/testimonials"
     const budget = optional ? Math.min(timeoutMs, 300) : timeoutMs
     const timer = setTimeout(() => abort.abort(), budget)
     try {
@@ -170,4 +172,11 @@ export function errorMessage(answer: ApiAnswer, fallback: string): string {
   const { error } = answer.body
   if (isRecord(error) && typeof error.message === "string") return error.message
   return fallback
+}
+
+/** A fresh form ticket from the API, or `undefined` when it gives none: the page then omits signup. */
+export async function formTicket(api: Api): Promise<string | undefined> {
+  const answer = await api.call(`GET`, `/api/subscribers/ticket`)
+  const ticket = answer.status === 200 && (answer.body as { ticket?: unknown } | null)?.ticket
+  return typeof ticket === `string` && ticket.trim() ? ticket : undefined
 }

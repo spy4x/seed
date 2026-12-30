@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -42,11 +43,7 @@ test.describe("group invitations", () => {
       // The owner makes the group through the API; the admin is the one who invites.
       await signUp(request, owner)
       const groupId = uuidV7()
-      const created = await request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(request, headers, { id: groupId, name: "Team" })
       await signUp(request, admin)
       await signUp(request, invitee)
       const added = await request.post(`${apiBase}/api/test/add-member`, {
@@ -157,13 +154,9 @@ test.describe("group invitations", () => {
       // The owner invites the guest's address to two groups, and makes a link to a third.
       await signUp(request, owner)
       const tokens: string[] = []
-      for (const [name, email] of [["Team", guest], ["Family", guest], ["Club", null]]) {
+      for (const [name, email] of [["Team", guest], ["Family", guest], ["Club", null]] as const) {
         const groupId = uuidV7()
-        const created = await request.post(`${apiBase}/api/groups`, {
-          headers,
-          data: { id: groupId, name },
-        })
-        expect(created.status(), await created.text()).toBe(201)
+        await seedGroup(request, headers, { id: groupId, name })
         // A person may own only so many Free groups, counting the one sign-up made: a paid group
         // leaves room for the next.
         const upgraded = await request.post(

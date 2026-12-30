@@ -83,6 +83,8 @@ deno task screens /groups/:group --state member        # a group the account is 
 - `gift`: the account owns a new group that an operator gave the paid plan; `:group` is its id.
 - `purchases`: the account owns a new group on the paid plan, with a long name and several one-time
   purchases; `:group` is its id.
+- `unpaid`: the account owns a new group whose first charge failed, so it is past due and has never
+  paid; `:group` is its id.
 - `member`: the account is an editor, not the owner, of another new account's group; `:group` is
   its id.
 - `marks`: the account also owns three groups: one with a colour and an emoji, one with a colour
@@ -117,13 +119,16 @@ A merge needs the pull-request check, so that check runs a smoke set when the pu
 a file the smoke set reads (`smoke_paths` in `.woodpecker/ci-browser.yml`), plus every
 `e2e/*.e2e.ts` the pull request itself changes (`--changed`, which reads `CI_PIPELINE_FILES`). Past
 500 changed files Woodpecker does not set that list, and the smoke set runs alone. The whole suite
-runs on `main` for the `nightly` and optional `hourly` schedules.
+runs on `main` for the `nightly` and optional `hourly` schedules, in a workflow of its own
+(`.woodpecker/e2e-full.yml`) that starts after `ci-browser` has ended, also when that failed. So a
+full scheduled run takes longer from start to end.
 
-`notes-off` and `blog-comment-write` need a stack started with a switch, and skip those tests on
-any other. `deno task e2e:switched` runs each on a stack of its own with its switch
-(`SWITCHED_SPECS` in [`infra/scripts/e2e-local-plan.ts`](../infra/scripts/e2e-local-plan.ts)):
-on both schedules and with `--changed` on a pull request that edits the spec. A new spec that skips
-without a switch goes into that table.
+`notes-off`, `blog-comment-write` and `i18n` need a stack started with a switch for some tests, and
+skip those tests on any other. `deno task e2e:switched` runs each on a stack of its own with its
+switch (`SWITCHED_SPECS` in
+[`infra/scripts/e2e-local-plan.ts`](../infra/scripts/e2e-local-plan.ts)): on both schedules and with
+`--changed` on a pull request that edits the spec. A new spec that skips without a switch goes into
+that table.
 
 Every step of the pipeline is in [the CI guide](woodpecker-ci-setup.md). In Seed's own
 repository, a pull request's `browser`, `lighthouse` and `e2e-smoke` run
