@@ -488,12 +488,14 @@ async function scheduleNotices(
   after: SubscriptionEvent["subscription"],
 ): Promise<void> {
   const live = after.status !== SubscriptionStatus.Canceled
+  const same = before?.providerSubscriptionId === after.id
   if (
-    after.status === SubscriptionStatus.PastDue && before?.status !== SubscriptionStatus.PastDue
+    after.status === SubscriptionStatus.PastDue &&
+    (!same || before.status !== SubscriptionStatus.PastDue)
   ) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PaymentFailed, groupId, occurredAt)
   }
-  if (live && after.cancelAtPeriodEnd && !before?.cancelAtPeriodEnd) {
+  if (live && after.cancelAtPeriodEnd && (!same || !before.cancelAtPeriodEnd)) {
     await scheduleBillingNotice(sql, BillingNoticeKind.PlanEnding, groupId, occurredAt)
   }
   if (

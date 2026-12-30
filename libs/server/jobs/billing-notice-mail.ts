@@ -114,19 +114,24 @@ export function billingNoticeMailJob(
     const runAt = Number(event.aggregateVersion)
     // Serialize a skipped reminder with resumption. If we win, the webhook can reuse the date.
     // If it wins, this job sees the resumed trial. Release the lock before sending any mail.
-    const subscription = kind === BillingNoticeKind.TrialEnding
-      ? await sql.begin(async (tx) => {
-        const current = await billing.get(groupId, tx)
-        if (
-          current?.status === BillingStatus.Trialing && current.cancelAtPeriodEnd &&
-          current.trialEnd && trialNoticeAt(current.trialEnd).getTime() === runAt
-        ) {
-          await tx`DELETE FROM outbox_events WHERE id = ${event.id} AND processed_at IS NULL`
-          return null
-        }
-        return current
-      })
-      : await billing.get(groupId)
+    const subscription = await sql.begin(async (tx) => {
+      const current = await billing.get(groupId, tx)
+      if (kind !== BillingNoticeKind.TrialEnding) {
+        // A later change may have cancelled this job after the worker claimed it.
+        const [pending] = await tx`
+          SELECT 1 FROM outbox_events WHERE id = ${event.id} AND processed_at IS NULL
+        `
+        return pending ? current : null
+      }
+      if (
+        current?.status === BillingStatus.Trialing && current.cancelAtPeriodEnd &&
+        current.trialEnd && trialNoticeAt(current.trialEnd).getTime() === runAt
+      ) {
+        await tx`DELETE FROM outbox_events WHERE id = ${event.id} AND processed_at IS NULL`
+        return null
+      }
+      return current
+    })
     const judgedAt = new Date(Math.max(now().getTime(), runAt))
     if (!inForce(kind, subscription, judgedAt, runAt)) return
     // A gift keeps the plan whatever the subscription does, so a notice that the plan ends, or is
