@@ -201,6 +201,14 @@ owner's customer, and never charges the old owner's card again without their say
 For a subscribed group, the transfer dialog tells the owner when their subscription ends and
 that the new owner chooses a plan.
 
+## Rejected signatures
+
+The API logs `error: billing webhook signature rejected` and returns 400 without applying the event.
+Check Stripe's delivery history for `/api/webhooks/billing`. If Stripe shows a matching failure,
+check that `STRIPE_WEBHOOK_SECRET` matches that endpoint's signing secret in the right mode.
+After correcting the configuration, resend the missed event from Stripe's dashboard. A repeated
+event id changes nothing. Confirm a 200 response and verify the customer's plan in the admin panel.
+
 ## Fix it in the Stripe dashboard
 
 The app cannot reach these cases. Fix each one in the Stripe dashboard:
