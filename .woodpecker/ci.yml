@@ -306,6 +306,7 @@ steps:
       # The test files run four at a time. Each works in a schema, database or key prefix of its
       # own, so they never meet; one after another they took 15 to 18 minutes.
       - DENO_JOBS=4 deno task test:integration --parallel
+      - bash infra/scripts/blog-site-languages.sh
     depends_on: [install, secrets]
 
   backup-restore:

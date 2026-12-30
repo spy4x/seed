@@ -362,8 +362,10 @@ id. The webhook reads it on every event and stores the subscription in `user_sub
 customer in `user_billing_customers`, never in a group's tables. An event without a usable reference
 goes to the group or person whose Stripe customer it names. The
 [webhook's rules](billing-lifecycle.md#checkout-and-webhooks) hold for a person as for a group: a
-repeated event changes nothing, an older event never replaces a newer one, and a second
-subscription paid side by side is cancelled and refunded, recorded in
+repeated event changes nothing. An older event cannot roll back the same subscription. A new
+trial or payment on a known price can take over even if it predates the old subscription's
+cancellation or failed payment. A second subscription paid side by side is cancelled and refunded,
+recorded in
 `billing_duplicate_subscriptions` with `user_id`.
 
 ## Managed Payments

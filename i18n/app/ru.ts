@@ -396,6 +396,9 @@ export default {
   "GroupImport.browse": "Выбрать файл",
   "GroupImport.chooseAnother": "Выбрать другой файл",
   "GroupImport.retry": "Повторить",
+  "GroupImport.uncertain":
+    "Не удалось подтвердить импорт. Возможно, «{name}» уже есть в ваших группах.",
+  "GroupImport.checkGroups": "Проверить группы",
   "GroupImport.uncheckedHint":
     "Проверьте подключение к интернету и попробуйте ещё раз. Ничего не сохранено.",
   "GroupImport.more": {

@@ -1,4 +1,5 @@
 import { expect } from "@std/expect"
+import { installLocalStorage } from "@spy4x/platform/browser/testing"
 import { afterEach, describe, it } from "@std/testing/bdd"
 import type { User } from "@domain/identity"
 import { GROUP_IMPORT_MAX_BYTES } from "@domain/groups"
@@ -245,14 +246,87 @@ describe("group import store", () => {
     await store.choose(file())
     store.name.value = "Ours"
     expect(await store.importNow()).toBe(null)
-    expect(store.importFailed.value).toBe(true)
+    expect(store.importFailed.value).toBe(false)
+    expect(store.uncertain.value).toBe(true)
+    await store.choose(null)
+    expect(store.state.value.step).toBe("checked")
     fail = false
     expect(await store.importNow()).toEqual(result)
     const [firstTry, retry] = sent.filter((request) => request.url === "/api/groups/import")
     expect(JSON.parse(retry.body!)).toEqual({ name: "Ours", file: JSON.parse(FILE_TEXT) })
+    expect(retry.body).toBe(firstTry.body)
     expect(retry.headers.get("idempotency-key")).toBe(firstTry.headers.get("idempotency-key"))
     expect(retry.headers.get("idempotency-key")?.[14]).toBe("7")
     expect(store.importFailed.value).toBe(false)
+    expect(store.uncertain.value).toBe(false)
+  })
+
+  for (
+    const [status, body] of [
+      [500, { error: { code: "bad_request", message: "Failed", reason: "INVALID_REQUEST" } }],
+      [403, "proxy"],
+      [201, "unreadable"],
+      [201, { group: {}, parts: [] }],
+      [409, { error: { code: "conflict", message: "Pending", reason: "IDEMPOTENCY_IN_PROGRESS" } }],
+    ] as const
+  ) {
+    it(`keeps a checked file uncertain after ${status} ${JSON.stringify(body)}`, async () => {
+      const store = createGroupImportStore(
+        harness({
+          "POST /api/groups/import/check": [200, summary],
+          "POST /api/groups/import": [status, body],
+        }).ports,
+      )
+      await store.choose(file())
+      expect(await store.importNow()).toBeNull()
+      expect(store.importFailed.value).toBe(false)
+      expect(store.uncertain.value).toBe(true)
+      expect(store.state.value.step).toBe("checked")
+    })
+  }
+
+  for (
+    const [reason, step, uncertain] of [
+      ["VIEW_ONLY", "checked", true],
+      ["RATE_LIMITED", "checked", true],
+      ["INVALID_REQUEST", "checked", false],
+      ["IMPORT_REFUSED", "refused", false],
+      ["PLAN_LIMIT_REACHED", "plan", false],
+    ] as const
+  ) {
+    it(`a retry refused with ${reason} leaves uncertainty ${uncertain}`, async () => {
+      const routes: Parameters<typeof harness>[0] = {
+        "POST /api/groups/import/check": [200, summary],
+        "POST /api/groups/import": "offline",
+      }
+      const store = createGroupImportStore(harness(routes).ports)
+      await store.choose(file())
+      await store.importNow()
+      const details = reason === "PLAN_LIMIT_REACHED"
+        ? { code: reason, entitlement: "maxNotes", limit: 2, canUpgrade: true }
+        : { problems: [{ kind: "newer_version" }] }
+      routes["POST /api/groups/import"] = [reason === "RATE_LIMITED" ? 429 : 403, {
+        error: { code: "forbidden", message: "Refused", reason, details },
+      }]
+      await store.importNow()
+      expect(store.importFailed.value).toBe(false)
+      expect(store.uncertain.value).toBe(uncertain)
+      expect(store.state.value.step).toBe(step)
+      expect(Boolean(store.nameError.value)).toBe(reason === "INVALID_REQUEST")
+    })
+  }
+
+  it("reports a first guard refusal as a failed import", async () => {
+    const store = createGroupImportStore(
+      harness({
+        "POST /api/groups/import/check": [200, summary],
+        "POST /api/groups/import": [403, { error: { code: "forbidden", message: "Refused" } }],
+      }).ports,
+    )
+    await store.choose(file())
+    await store.importNow()
+    expect(store.importFailed.value).toBe(true)
+    expect(store.uncertain.value).toBe(false)
   })
 
   for (const reason of ["FREE_IMPORT_LIMIT_REACHED", "FREE_GROUP_LIMIT_REACHED"]) {
@@ -369,7 +443,11 @@ describe("group import store", () => {
 
     it("reuploads and checks an expired confirmation before asking to import again", async () => {
       const route = `POST ${UPLOADS}/u-1/import`
-      const { store, count } = server({ [route]: [[404, null]] })
+      const { store, count } = server({
+        [route]: [[404, {
+          error: { code: "not_found", reason: "UPLOAD_NOT_FOUND", message: "Gone" },
+        }]],
+      })
       await store.choose(bigFile())
       expect(await store.importNow()).toBeNull()
       expect(store.state.value).toEqual({ step: "unchecked" })
@@ -399,6 +477,23 @@ describe("group import store", () => {
       expect(count(route)).toBe(4)
       expect(store.importFailed.value).toBe(false)
     })
+
+    for (
+      const losses of [["offline", "offline", "offline"], ["offline", [403, {
+        error: { code: "forbidden", message: "Denied" },
+      }]]] satisfies Answer[][]
+    ) {
+      it(`keeps the same upload after a lost result followed by ${JSON.stringify(losses.slice(1))}`, async () => {
+        const route = `POST ${UPLOADS}/u-1/import`
+        const { store, count } = server({ [route]: losses })
+        await store.choose(bigFile())
+        await store.importNow()
+        expect(store.importFailed.value).toBe(false)
+        expect(store.uncertain.value).toBe(true)
+        expect(await store.importNow()).toEqual(created)
+        expect(count(`POST ${UPLOADS}`)).toBe(1)
+      })
+    }
 
     it("does not wait an hour for the import limit", async () => {
       const { store, waits } = server({
@@ -435,6 +530,67 @@ describe("group import store", () => {
       return { store, imports }
     }
     const created = { group: { id: "g-2", name: "Ours" }, parts: summary.parts }
+
+    it("imports even when the browser blocks storage", async () => {
+      const { restore } = installLocalStorage()
+      const original = sessionState.value
+      try {
+        sessionState.value = { ...original, user: { id: 7 } as User }
+        Object.defineProperty(globalThis, "localStorage", {
+          configurable: true,
+          get() {
+            throw new Error("Blocked")
+          },
+        })
+        const { store, imports } = importing()
+        await store.choose(file())
+        const pending = store.importNow()
+        imports[0].resolve(Response.json(created))
+        expect(await pending).toEqual(created)
+        expect(store.reminder()).toBeNull()
+      } finally {
+        sessionState.value = original
+        restore()
+      }
+    })
+
+    it("remembers only the user's name and key before sending, until dismissal or confirmation", async () => {
+      const { kept, restore } = installLocalStorage()
+      const original = sessionState.value
+      try {
+        sessionState.value = { ...original, user: { id: 7 } as User }
+        const first = importing()
+        await first.store.choose(file())
+        const pending = first.store.importNow()
+        const saved = JSON.parse(kept.getItem("group-import:7") ?? "null")
+        expect(saved).toEqual({ id: expect.any(String), name: "Family" })
+        first.store.reset()
+        const next = importing()
+        expect(next.store.reminder()).toEqual(saved)
+        sessionState.value = { ...original, user: { id: 8 } as User }
+        expect(next.store.reminder()).toBeNull()
+        sessionState.value = { ...original, user: { id: 7 } as User }
+        await next.store.choose(file())
+        next.store.name.value = "Another"
+        const fresh = next.store.importNow()
+        first.imports[0].resolve(Response.json(created))
+        await pending
+        first.store.dismiss(saved.id)
+        expect(next.store.reminder()?.name).toBe("Another")
+        next.imports[0].reject(new TypeError("offline"))
+        await fresh
+        next.store.dismiss(next.store.reminder()!.id)
+        expect(next.store.reminder()).toBeNull()
+        const retry = next.store.importNow()
+        expect(next.store.reminder()?.name).toBe("Another")
+        next.imports[1].resolve(Response.json(created))
+        await retry
+        expect(next.store.reminder()).toBeNull()
+      } finally {
+        sessionState.value = original
+        restore()
+      }
+    })
 
     it("resolves null for a created group, so the page does not open it", async () => {
       const { store, imports } = importing()
