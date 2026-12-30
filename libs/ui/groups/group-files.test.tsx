@@ -465,9 +465,11 @@ describe("group file menu items", () => {
     await mount(editor({ onExport: exported.fn }))
     expect(disabled(json)).toBe(false)
     expect(disabled(sheets)).toBe(false)
-    expect(find(json).textContent).toBe("Export as JSONThe only file you can import back")
+    expect(find(json).textContent).toBe(
+      "Export as JSONThe only file you can import back. Attachments are not included.",
+    )
     expect(find(sheets).textContent).toBe(
-      "Export as spreadsheetsA ZIP for a spreadsheet app or an accountant",
+      "Export as spreadsheetsA ZIP for a spreadsheet app or an accountant. Attachments are not included.",
     )
     expect(has("[data-e2e=group-export-why]")).toBe(false)
     expect(has("[data-e2e=group-export-spreadsheets-why]")).toBe(false)

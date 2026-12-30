@@ -228,9 +228,10 @@ export default {
   "GroupEditor.switch": "Ir para este grupo",
   "GroupEditor.transfer": "Transferir o grupo",
   "GroupEditor.export": "Exportar como JSON",
-  "GroupEditor.exportHint": "O único arquivo que você pode reimportar",
+  "GroupEditor.exportHint": "O único arquivo que você pode reimportar. Não inclui os anexos.",
   "GroupEditor.exportSpreadsheets": "Exportar como planilhas",
-  "GroupEditor.exportSpreadsheetsHint": "Um ZIP para app de planilhas ou contador",
+  "GroupEditor.exportSpreadsheetsHint":
+    "Um ZIP para app de planilhas ou contador. Não inclui os anexos.",
   "GroupEditor.exporting": "Preparando…",
   "GroupEditor.offline": "Você está offline",
   "GroupEditor.moveAll": "Mover todos os dados…",

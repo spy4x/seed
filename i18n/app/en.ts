@@ -209,9 +209,10 @@ export default {
   "GroupEditor.switch": "Switch to this group",
   "GroupEditor.transfer": "Transfer ownership",
   "GroupEditor.export": "Export as JSON",
-  "GroupEditor.exportHint": "The only file you can import back",
+  "GroupEditor.exportHint": "The only file you can import back. Attachments are not included.",
   "GroupEditor.exportSpreadsheets": "Export as spreadsheets",
-  "GroupEditor.exportSpreadsheetsHint": "A ZIP for a spreadsheet app or an accountant",
+  "GroupEditor.exportSpreadsheetsHint":
+    "A ZIP for a spreadsheet app or an accountant. Attachments are not included.",
   "GroupEditor.exporting": "Preparing…",
   "GroupEditor.offline": "You're offline",
   "GroupEditor.moveAll": "Move all data…",
