@@ -6,9 +6,7 @@
 @import "@spy4x/preact-theme/tokens.css";
 @import "@spy4x/preact-theme/preset.css";
 @import "@spy4x/preact-theme/ink.css";
-/* libs/ui holds the screens; Tailwind does not scan outside this app on its own. The file says
-   why the @source line lives there. */
-@import "../../libs/ui/sources.css";
+@import "../../libs/ui/mpa-sources.css";
 
 /* Seed's fonts and purple, shared with the product and the admin app. */
 @import "../../libs/ui/brand.css";
