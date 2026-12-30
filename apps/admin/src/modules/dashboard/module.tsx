@@ -28,7 +28,7 @@ function DashboardView({ context }: { context: AdminContext }): JSX.Element {
   return <AdminDashboardScreen stats={stats} error={error} onRetry={load} notes={notes} />
 }
 
-/** The operator area's first page: stat cards and two 30-day charts. */
+/** The operator area's first page: stat cards and a 30-day sign-ups chart. */
 export const dashboardModule: AdminModule = {
   id: `dashboard`,
   nav: { name: `AdminNav.dashboard`, href: ADMIN_PATHS.dashboard, Icon: IconHome },

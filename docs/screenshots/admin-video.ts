@@ -333,7 +333,7 @@ async function play(
   // Dashboard without the layer, so no pointer, caption or label.
   await page.goto(`/`)
   await page.getByRole(`heading`, { level: 1, name: `Dashboard` }).waitFor()
-  await page.locator(`[data-e2e=admin-chart-active]`).waitFor()
+  await page.locator(`[data-e2e=admin-chart-sign-ups]`).waitFor()
   await settle(page)
   await video(page, `__video.bare(true)`)
   const opening = `${frames}/opening.png`
@@ -346,10 +346,10 @@ async function play(
   await shot(null, () => pause(page, 3000))
   await card(null)
 
-  // 1. Dashboard: the top of the screen, then down to the chart of who was active each day, zoomed.
+  // 1. Dashboard: the top of the screen, then down to the daily sign-ups chart, zoomed.
   await shot(`The last 30 days at a glance`, async () => {
     await pause(page, 2000)
-    const chart = page.locator(`[data-e2e=admin-chart-active]`)
+    const chart = page.locator(`[data-e2e=admin-chart-sign-ups]`)
     await scrollTo(page, chart)
     await zoomOn(page, await box(chart))
     await pause(page, 2600)

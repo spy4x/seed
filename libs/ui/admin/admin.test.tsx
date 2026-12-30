@@ -944,18 +944,58 @@ describe("the admin dashboard", () => {
     expect(countAxisTop([Number.NaN])).toBe(5)
   })
 
-  it("labels both charts' axes with whole numbers from 0 to the round top", async () => {
+  it("labels the sign-up chart's axis with whole numbers from 0 to the round top", async () => {
     await mount(<AdminDashboardScreen stats={stats} error={null} onRetry={() => {}} />)
 
-    const axis = (chart: string) =>
-      [...document.querySelectorAll(`[data-e2e=${chart}] [aria-hidden=true] > span`)]
-        .map((label) => label.textContent ?? ``)
-        .filter((label) => /^[\d,.]+$/.test(label))
-    expect(axis(`admin-chart-sign-ups`)).toEqual([`0`, `1`, `2`, `3`, `4`, `5`])
-    expect(axis(`admin-chart-active`)).toEqual([`0`, `10`, `20`, `30`, `40`, `50`])
+    const labels = document.querySelectorAll(
+      "[data-e2e=admin-chart-sign-ups] [aria-hidden=true] > span",
+    )
+    const axis = [...labels].map((label) => label.textContent ?? ``)
+      .filter((label) => /^[\d,.]+$/.test(label))
+    expect(axis).toEqual([`0`, `1`, `2`, `3`, `4`, `5`])
   })
 
-  it("shows every stat card, the sign-ups total and the busiest day of active people", async () => {
+  it("shows the noon count without comparing 12 hours with yesterday's 24", async () => {
+    const noon = { ...stats, activeToday: { current: 12, previous: 24 } }
+    await mount(<AdminDashboardScreen stats={noon} error={null} onRetry={() => {}} />)
+    const cards = find("[data-e2e=admin-dashboard-stats]").textContent
+    expect(cards).not.toContain(`yesterday`)
+    expect(cards).toContain(`Active today (UTC)12`)
+    expect(cards).toContain(`Active in the last 7 days300`)
+    expect(cards).toContain(`+3 vs previous 7 days`)
+    expect(cards).not.toContain(`No change`)
+  })
+
+  it("shows zero at UTC midnight and no trend when a read-only visitor returns days later", async () => {
+    // The same person's September 22 visit disappears when they return on September 30.
+    const midnight = {
+      ...stats,
+      generatedAt: `2026-09-30T00:00:00.000Z`,
+      activeToday: { current: 0, previous: 1 },
+      activeThisWeek: { current: 1, previous: 2 },
+      activePerDay: days((index) => [19, 21, 28].includes(index) ? 1 : 0),
+    }
+    const returned = {
+      ...stats,
+      activeToday: { current: 1, previous: 1 },
+      activeThisWeek: { current: 2, previous: 1 },
+      activePerDay: days((index) => index === 19 || index >= 28 ? 1 : 0),
+    }
+    for (const snapshot of [midnight, returned]) {
+      await mount(<AdminDashboardScreen stats={snapshot} error={null} onRetry={() => {}} />)
+      const cards = find("[data-e2e=admin-dashboard-stats]").textContent
+      expect(cards?.match(/vs previous 7 days/g)).toHaveLength(1)
+      expect(cards).not.toContain(`yesterday`)
+      expect(cards).toContain(`Active today (UTC)${snapshot.activeToday.current}`)
+      expect(cards).toContain(`Active in the last 7 days${snapshot.activeThisWeek.current}`)
+      expect(cards).toContain(`only the latest visit time`)
+      expect(cards).toContain(`earlier read-only visits can disappear`)
+      expect(has(`[data-e2e=admin-chart-active]`)).toBe(false)
+      expect(document.body.textContent).not.toContain(`Busiest day`)
+    }
+  })
+
+  it("shows the stat cards and the sign-ups total", async () => {
     await mount(
       inRegion(`en-US`, <AdminDashboardScreen stats={stats} error={null} onRetry={() => {}} />),
     )
@@ -965,11 +1005,7 @@ describe("the admin dashboard", () => {
       expect(cards).toContain(text)
     }
     expect(find("[data-e2e=admin-chart-sign-ups]").textContent).toContain("30 in 30 days")
-    // Active people are no sum: the same person is active on many days.
-    const active = find("[data-e2e=admin-chart-active]").textContent
-    expect(active).toContain("Busiest day: 45")
-    expect(active).not.toContain("in 30 days")
-    expect(has("[data-e2e=admin-chart-active] svg")).toBe(true)
+    expect(has("[data-e2e=admin-chart-sign-ups] svg")).toBe(true)
   })
 
   it("groups the stat cards' digits and changes in the operator's region format", async () => {
@@ -977,13 +1013,9 @@ describe("the admin dashboard", () => {
       ...stats,
       newThisWeek: { current: 2400, previous: 1200 },
       signUpsPerDay: days((index) => index === 0 ? 1300 : 0),
-      activePerDay: days((index) => index === 0 ? 1500 : 0),
     }
     const cards = () => find("[data-e2e=admin-dashboard-stats]").textContent
-    const charts = () =>
-      `${find("[data-e2e=admin-chart-sign-ups]").textContent} ${
-        find("[data-e2e=admin-chart-active]").textContent
-      }`
+    const chart = () => find("[data-e2e=admin-chart-sign-ups]").textContent
 
     await mount(
       inRegion(`de-DE`, <AdminDashboardScreen stats={grown} error={null} onRetry={() => {}} />),
@@ -991,7 +1023,7 @@ describe("the admin dashboard", () => {
     for (const text of ["1.234", "5.678", "2.400", "+1.200 vs previous 7 days"]) {
       expect(cards()).toContain(text)
     }
-    for (const text of ["1.300 in 30 days", "Busiest day: 1.500"]) expect(charts()).toContain(text)
+    expect(chart()).toContain("1.300 in 30 days")
 
     await mount(
       inRegion(`en-US`, <AdminDashboardScreen stats={grown} error={null} onRetry={() => {}} />),
@@ -999,7 +1031,7 @@ describe("the admin dashboard", () => {
     for (const text of ["1,234", "5,678", "2,400", "+1,200 vs previous 7 days"]) {
       expect(cards()).toContain(text)
     }
-    for (const text of ["1,300 in 30 days", "Busiest day: 1,500"]) expect(charts()).toContain(text)
+    expect(chart()).toContain("1,300 in 30 days")
   })
 
   describe("the retention section", () => {

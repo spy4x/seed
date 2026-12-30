@@ -1584,8 +1584,10 @@ export default {
     "other": "{count} 人已封禁",
   },
   "AdminDashboard.newThisWeek": "本周新增",
-  "AdminDashboard.activeToday": "今日活跃",
-  "AdminDashboard.activeThisWeek": "本周活跃",
+  "AdminDashboard.activeToday": "今日活跃人数（UTC）",
+  "AdminDashboard.activeThisWeek": "近 7 天活跃人数",
+  "AdminDashboard.visitHistory":
+    "我们只保留每个人最近一次访问的时间，因此之前仅浏览的访问记录可能不再计入活跃人数。",
   "AdminDashboard.blocked": "已封禁",
   "AdminDashboard.cannotSignIn": "无法登录",
   "AdminDashboard.groups": "群组",
@@ -1599,9 +1601,6 @@ export default {
   "AdminDashboard.signUpsSummary": {
     "other": "{count} 天内共 {total}",
   },
-  "AdminDashboard.activeTitle": "每日活跃用户",
-  "AdminDashboard.activeSeries": "活跃用户",
-  "AdminDashboard.busiestDay": "最高单日：{count}",
   "AdminDashboard.chartLabel": {
     "other": "{title}，最近 {count} 天",
   },

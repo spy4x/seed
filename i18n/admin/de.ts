@@ -1768,8 +1768,10 @@ export default {
     "other": "{count} gesperrt",
   },
   "AdminDashboard.newThisWeek": "Neu diese Woche",
-  "AdminDashboard.activeToday": "Heute aktiv",
-  "AdminDashboard.activeThisWeek": "Diese Woche aktiv",
+  "AdminDashboard.activeToday": "Heute aktiv (UTC)",
+  "AdminDashboard.activeThisWeek": "In den letzten 7 Tagen aktiv",
+  "AdminDashboard.visitHistory":
+    "Wir speichern pro Person nur den Zeitpunkt des letzten Besuchs. Frühere Besuche, bei denen die Person nur gelesen hat, können daher aus der Aktivitätsstatistik verschwinden.",
   "AdminDashboard.blocked": "Gesperrt",
   "AdminDashboard.cannotSignIn": "Können sich nicht anmelden",
   "AdminDashboard.groups": "Gruppen",
@@ -1785,9 +1787,6 @@ export default {
     "one": "{total} an {count} Tag",
     "other": "{total} in {count} Tagen",
   },
-  "AdminDashboard.activeTitle": "Aktive Personen pro Tag",
-  "AdminDashboard.activeSeries": "Aktive Personen",
-  "AdminDashboard.busiestDay": "Stärkster Tag: {count}",
   "AdminDashboard.chartLabel": {
     "one": "{title}, letzter Tag",
     "other": "{title}, letzte {count} Tage",

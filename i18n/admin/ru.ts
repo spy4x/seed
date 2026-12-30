@@ -1818,8 +1818,10 @@ export default {
     "other": "Заблокировано {count}",
   },
   "AdminDashboard.newThisWeek": "Новые за неделю",
-  "AdminDashboard.activeToday": "Активны сегодня",
-  "AdminDashboard.activeThisWeek": "Активны за неделю",
+  "AdminDashboard.activeToday": "Активны сегодня (UTC)",
+  "AdminDashboard.activeThisWeek": "Активны за последние 7 дней",
+  "AdminDashboard.visitHistory":
+    "Мы храним только время последнего посещения каждого человека. Поэтому прежние посещения, когда человек только читал, могут пропасть из статистики активности.",
   "AdminDashboard.blocked": "Заблокированы",
   "AdminDashboard.cannotSignIn": "Не могут войти",
   "AdminDashboard.groups": "Группы",
@@ -1839,9 +1841,6 @@ export default {
     "many": "{total} за {count} дней",
     "other": "{total} за {count} дня",
   },
-  "AdminDashboard.activeTitle": "Активные люди по дням",
-  "AdminDashboard.activeSeries": "Активные люди",
-  "AdminDashboard.busiestDay": "Пик за день: {count}",
   "AdminDashboard.chartLabel": {
     "one": "{title}, последний {count} день",
     "few": "{title}, последние {count} дня",

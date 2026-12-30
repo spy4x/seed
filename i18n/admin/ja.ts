@@ -1667,8 +1667,10 @@ export default {
     "other": "{count}人をブロック中",
   },
   "AdminDashboard.newThisWeek": "今週の新規",
-  "AdminDashboard.activeToday": "今日のアクティブ",
-  "AdminDashboard.activeThisWeek": "今週のアクティブ",
+  "AdminDashboard.activeToday": "今日のアクティブ数（UTC）",
+  "AdminDashboard.activeThisWeek": "過去7日間のアクティブ数",
+  "AdminDashboard.visitHistory":
+    "各ユーザーの最終訪問日時のみを保存するため、閲覧だけの過去の訪問はアクティブ数に反映されなくなることがあります。",
   "AdminDashboard.blocked": "ブロック中",
   "AdminDashboard.cannotSignIn": "ログインできません",
   "AdminDashboard.groups": "グループ",
@@ -1682,9 +1684,6 @@ export default {
   "AdminDashboard.signUpsSummary": {
     "other": "{count}日間で{total}",
   },
-  "AdminDashboard.activeTitle": "1日あたりのアクティブユーザー",
-  "AdminDashboard.activeSeries": "アクティブユーザー",
-  "AdminDashboard.busiestDay": "最多の日：{count}",
   "AdminDashboard.chartLabel": {
     "other": "{title}（過去{count}日間）",
   },

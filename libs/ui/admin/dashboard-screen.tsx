@@ -73,8 +73,7 @@ export interface AdminDashboardScreenProps {
 }
 
 /**
- * The admin app's first page: stat cards with the change against the period before, and
- * two 30-day charts, sign-ups and active people per day. Counts only: nobody's name or content.
+ * The admin app's first page shows current counts and 30 days of sign-ups.
  */
 export function AdminDashboardScreen(
   { stats, error, onRetry, notes }: AdminDashboardScreenProps,
@@ -138,14 +137,12 @@ function DashboardBody({ stats, notes }: { stats: AdminStats; notes: boolean }):
           <Kpi
             label={t.t(`AdminDashboard.activeToday`)}
             value={format.number(stats.activeToday.current)}
-            sub={statChange(t, stats.activeToday, 1, format.locale)}
-            tone={changeTone(stats.activeToday)}
+            tone="neutral"
           />
           <Kpi
             label={t.t(`AdminDashboard.activeThisWeek`)}
             value={format.number(stats.activeThisWeek.current)}
-            sub={statChange(t, stats.activeThisWeek, 7, format.locale)}
-            tone={changeTone(stats.activeThisWeek)}
+            tone="neutral"
           />
           <Kpi
             label={t.t(`AdminDashboard.blocked`)}
@@ -166,31 +163,20 @@ function DashboardBody({ stats, notes }: { stats: AdminStats; notes: boolean }):
             />
           )}
         </KpiGrid>
+        <p class="mt-2 text-sm text-muted">{t.t(`AdminDashboard.visitHistory`)}</p>
       </section>
       {stats.guests && <GuestKpis guests={stats.guests} days={stats.signUpsPerDay.length} />}
       {stats.groupActivity && <RetentionSection groups={stats.groupActivity} />}
-      <div class="grid gap-4 lg:grid-cols-2">
-        <DailyChart
-          title={t.t(`AdminDashboard.signUpsTitle`)}
-          series={t.t(`AdminDashboard.signUpsSeries`)}
-          days={stats.signUpsPerDay}
-          summary={t.t(`AdminDashboard.signUpsSummary`, {
-            total: format.number(sum(stats.signUpsPerDay)),
-            count: stats.signUpsPerDay.length,
-          })}
-          dataE2E="admin-chart-sign-ups"
-        />
-        <DailyChart
-          title={t.t(`AdminDashboard.activeTitle`)}
-          series={t.t(`AdminDashboard.activeSeries`)}
-          days={stats.activePerDay}
-          // One person active on many days counts once a day, so a sum would count them again.
-          summary={t.t(`AdminDashboard.busiestDay`, {
-            count: format.number(Math.max(0, ...stats.activePerDay.map((day) => day.count))),
-          })}
-          dataE2E="admin-chart-active"
-        />
-      </div>
+      <DailyChart
+        title={t.t(`AdminDashboard.signUpsTitle`)}
+        series={t.t(`AdminDashboard.signUpsSeries`)}
+        days={stats.signUpsPerDay}
+        summary={t.t(`AdminDashboard.signUpsSummary`, {
+          total: format.number(sum(stats.signUpsPerDay)),
+          count: stats.signUpsPerDay.length,
+        })}
+        dataE2E="admin-chart-sign-ups"
+      />
     </>
   )
 }

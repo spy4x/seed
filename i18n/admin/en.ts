@@ -1697,8 +1697,10 @@ export default {
     "other": "{count} blocked",
   },
   "AdminDashboard.newThisWeek": "New this week",
-  "AdminDashboard.activeToday": "Active today",
-  "AdminDashboard.activeThisWeek": "Active this week",
+  "AdminDashboard.activeToday": "Active today (UTC)",
+  "AdminDashboard.activeThisWeek": "Active in the last 7 days",
+  "AdminDashboard.visitHistory":
+    "We keep only the latest visit time for each person, so earlier read-only visits can disappear from activity counts.",
   "AdminDashboard.blocked": "Blocked",
   "AdminDashboard.cannotSignIn": "Can't sign in",
   "AdminDashboard.groups": "Groups",
@@ -1714,9 +1716,6 @@ export default {
     "one": "{total} in {count} day",
     "other": "{total} in {count} days",
   },
-  "AdminDashboard.activeTitle": "Active people per day",
-  "AdminDashboard.activeSeries": "Active people",
-  "AdminDashboard.busiestDay": "Busiest day: {count}",
   "AdminDashboard.chartLabel": {
     "one": "{title}, the last {count} day",
     "other": "{title}, the last {count} days",
