@@ -132,7 +132,7 @@ function Item({ item, host }: { item: ChecklistItem; host: string }): JSX.Elemen
         type="checkbox"
         id={item.id}
         aria-describedby={described}
-        class="pc-checkbox peer mt-1 size-5 shrink-0 scroll-mt-16"
+        class="pc-checkbox peer mt-1 size-5 shrink-0"
       />
       <div class="flex min-w-0 flex-1 flex-col gap-2 peer-checked:[&>div>label]:text-muted">
         <div class="group/item flex items-baseline gap-2">
@@ -178,7 +178,7 @@ function Section({ section, host }: { section: ChecklistSection; host: string })
       id={section.id}
       aria-labelledby={`${section.id}-title`}
       data-checklist-section={section.id}
-      class="flex scroll-mt-16 flex-col gap-1"
+      class="flex flex-col gap-1"
     >
       <SectionHeading
         id={`${section.id}-title`}

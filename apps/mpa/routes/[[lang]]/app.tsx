@@ -162,7 +162,7 @@ function DeviceSection(
     computer: <Computer />,
   }[id]
   return (
-    <section id={id} aria-labelledby={`${id}-title`} class="flex scroll-mt-16 flex-col gap-6">
+    <section id={id} aria-labelledby={`${id}-title`} class="flex flex-col gap-6">
       <div class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center gap-3">
           <h2 id={`${id}-title`} class="text-2xl font-semibold tracking-tight lg:text-4xl">
