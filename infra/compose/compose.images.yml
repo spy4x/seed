@@ -264,6 +264,7 @@ services:
       SPA_ENV: prod
       SPA_FILES: "false"
       SPA_SITE: ${MPA_DOMAIN:-}
+      SPA_SECURITY_PAGE: ${SECURITY_PAGE:-}
     depends_on: [api]
     healthcheck: &web-health
       test: [CMD, wget, --spider, "http://127.0.0.1:8080"]
@@ -295,6 +296,8 @@ services:
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:-}
       API_URL: http://${PROJECT}-api:8000
       HEALTHCHECK_PORT: 8080
+      SECURITY_CONTACT: ${SECURITY_CONTACT:-}
+      SECURITY_PAGE: ${SECURITY_PAGE:-}
     depends_on:
       api:
         condition: service_healthy

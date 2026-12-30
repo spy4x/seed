@@ -2204,6 +2204,7 @@ export default {
   "AuthScreen.orCreate": "或创建账号",
   "AuthScreen.price": "你将从免费版开始使用。",
   "AuthScreen.seePricing": "查看价格",
+  "AuthScreen.dataProtection": "你的数据如何受到保护",
   "AuthScreen.createAccount": "创建账号",
   "AuthScreen.connectSignIn": "登录后即可继续连接应用。",
   "AuthScreen.connectSignUp": "创建账号后即可继续连接应用。",

@@ -2778,6 +2778,7 @@ export default {
   "AuthScreen.orCreate": "ou créez un compte",
   "AuthScreen.price": "Vous démarrez avec le forfait Gratuit.",
   "AuthScreen.seePricing": "Voir les tarifs",
+  "AuthScreen.dataProtection": "Comment vos données sont protégées",
   "AuthScreen.createAccount": "Créer un compte",
   "AuthScreen.connectSignIn": "Connectez-vous pour continuer à associer l’application.",
   "AuthScreen.connectSignUp": "Créez un compte pour continuer à associer l’application.",
