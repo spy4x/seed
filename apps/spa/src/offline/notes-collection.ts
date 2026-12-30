@@ -150,10 +150,9 @@ export function offlineNotes(
         return await whileBusy(() => online.fetchPage(groupId, cursor, deleted))
       }
       const pulled = cursor !== null || await pullOrKeep(layer, groupId, allowCached)
-      // Count saved rows before the queue hides deletes or adds unsent notes. The pull orders by
-      // sequence, the list by update time, so only a server cursor can continue the list.
+      // An incremental deletion can shrink the window without bringing in older notes.
       const saved = cursor === null ? await layer.cache.read(groupId) : []
-      const windowed = cursor !== null || !!layer.window && saved.length >= layer.window
+      const windowed = cursor !== null || (layer.window ?? 0) > 0
       if (windowed && pulled) {
         let page: NotePage
         try {
@@ -174,7 +173,7 @@ export function offlineNotes(
         notes,
         nextCursor: null,
         offlineUnavailable,
-        windowState: windowed ? "saved" : undefined,
+        windowState: windowed && !offlineUnavailable ? "saved" : undefined,
       }
     },
     async get(groupId, id, allowCached = true) {

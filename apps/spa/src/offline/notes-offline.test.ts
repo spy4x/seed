@@ -204,14 +204,15 @@ describe("offline notes reads", () => {
     const store = createNotesStore(offlineNotes(online, () => layer))
     await store.open(groupId, null)
     const late = Promise.withResolvers<NotePage>()
-    online.fetchPage = () => late.promise
+    online.fetchPage = (group) =>
+      group === groupId ? late.promise : Promise.resolve({ notes: [], nextCursor: null })
     const pending = store.loadMore()
     await store.open("other", null)
     late.resolve({ notes: [note("b")], nextCursor: "more" })
     await pending
     expect(store.notes.value).toEqual([])
     expect(store.nextCursor.value).toBeNull()
-    expect(store.windowState.value).toBeUndefined()
+    expect(store.windowState.value).toBe("online")
   })
 
   it(`falls back to the saved copy if the next page cannot be reached`, async () => {
@@ -244,12 +245,38 @@ describe("offline notes reads", () => {
     expect(store.windowState.value).toBe("online")
   })
 
-  it(`leaves smaller groups on the device path`, async () => {
+  it(`reads older notes online after a deletion shrinks the saved window`, async () => {
+    const { online, net, state } = network([[note("b"), note("c"), note("d"), note("e")]])
+    const layer = { ...layerWith({ socket: false }, net), window: 3 }
+    await layer.seed([note("a"), note("b"), note("c")])
+    await layer.cache.remove("a", groupId)
+    const store = createNotesStore(offlineNotes(online, () => layer))
+    await store.open(groupId, null)
+    expect(store.notes.value.map((n) => n.id).sort()).toEqual(["b", "c", "d", "e"])
+    state.up = false
+    await store.open("other", null)
+    expect(store.offlineUnavailable.value).toBe(true)
+    expect(store.windowState.value).toBeUndefined()
+    await store.open(groupId, null)
+    expect(store.notes.value.map((n) => n.id).sort()).toEqual(["b", "c"])
+    expect(store.windowState.value).toBe("saved")
+  })
+
+  it(`shows the offline limit even after the last saved note is deleted`, async () => {
+    const layer = { ...layerWith({ socket: false }), window: 1 }
+    await layer.seed([note("a")])
+    await layer.cache.remove("a", groupId)
+    const page = await offlineNotes(network([[]]).online, () => layer).fetchPage(groupId, null)
+    expect(page.offlineUnavailable).toBe(false)
+    expect(page.windowState).toBe("saved")
+  })
+
+  it(`checks the server even for groups smaller than the window`, async () => {
     const { online, net, state } = network([[note("a")]])
     const layer = { ...layerWith({ socket: false }, net), window: 2 }
     const page = await offlineNotes(online, () => layer).fetchPage(groupId, null)
-    expect(page.windowState).toBeUndefined()
-    expect(state.reads).toBe(1)
+    expect(page.windowState).toBe("online")
+    expect(state.reads).toBe(2)
   })
 
   it(`distinguishes a missing offline copy from a downloaded empty group`, async () => {

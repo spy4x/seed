@@ -132,8 +132,9 @@ window is off by default. `GET /api/groups/:groupId/changes?after=0&window=<n>`
 and `group.changes` `{ groupId, after, window }` take the same value; out of range is
 `INVALID_REQUEST`.
 
-When the copy reaches the window size, the online list also reads the first REST page and asks
-for more as you scroll. When you search or filter, choose “Load more” to check the next page,
+With a window enabled, the online list also reads the first REST page and asks for more as you
+scroll. Even a short copy can lack older notes because a deletion leaves a gap until the next
+full read. When you search or filter, choose “Load more” to check the next page,
 even if nothing matches yet. The list starts at the top because REST sorts by update time and
 the window uses change sequence. It merges by note id and applies queued writes. Paging leaves
 the saved copy unchanged. With three of five notes saved, you see all five online. Offline you see
