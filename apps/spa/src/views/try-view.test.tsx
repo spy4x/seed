@@ -9,7 +9,7 @@ import { act } from "preact/test-utils"
 import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
 import { rememberUser } from "../modules.ts"
-import { demoMode } from "../state/demo.ts"
+import { configUnavailable, demoMode } from "../state/demo.ts"
 import { sessionState, type SessionUser } from "../state/session.ts"
 import { TryView } from "./GuestViews.tsx"
 
@@ -26,6 +26,7 @@ let root: HTMLElement
 let restoreStorage = () => {}
 const requests: string[] = []
 const replaced: string[] = []
+let reloads = 0
 
 beforeAll(() => {
   Object.assign(
@@ -33,7 +34,7 @@ beforeAll(() => {
     Object.fromEntries(
       NAMES.map((name) => [name, (window as unknown as Record<string, unknown>)[name]]),
     ),
-    { location: { replace: (path: string) => replaced.push(path) } },
+    { location: { replace: (path: string) => replaced.push(path), reload: () => reloads++ } },
   )
   globalThis.fetch = (input, init) => {
     requests.push(`${init?.method ?? "GET"} ${input}`)
@@ -52,6 +53,8 @@ afterEach(async () => {
   root.remove()
   restoreStorage()
   demoMode.value = false
+  configUnavailable.value = false
+  reloads = 0
   sessionState.value = initial
   requests.length = 0
   replaced.length = 0
@@ -118,16 +121,29 @@ describe("the try page", () => {
       })
   })
 
-  for (const demo of [false, true]) {
+  it("reloads on retry without starting a guest when config is unavailable", async () => {
+    configUnavailable.value = true
+    await mount()
+    expect(requests).toEqual([])
+    expect(root.querySelector("[data-e2e=try-failed]")).not.toBeNull()
+    expect(reloads).toBe(0)
+    await act(() => root.querySelector<HTMLElement>("[data-e2e=try-again]")!.click())
+    expect(reloads).toBe(1)
+    expect(requests).toEqual([])
+  })
+
+  for (const demo of [false, true, undefined]) {
     it(`opens next without a request for a known guest (demo=${demo})`, async () => {
-      demoMode.value = demo
+      demoMode.value = demo === true
+      configUnavailable.value = demo === undefined
       sessionState.value = { ...initial, isReady: true, user: guest }
       await mount()
       expect({ requests, replaced }).toEqual({ requests: [], replaced: ["/profile"] })
     })
 
     it(`keeps a full account signed in without a request (demo=${demo})`, async () => {
-      demoMode.value = demo
+      demoMode.value = demo === true
+      configUnavailable.value = demo === undefined
       sessionState.value = { ...initial, isReady: true, user: { ...guest, guestSince: null } }
       await mount()
       expect(root.querySelector("[data-e2e=try-signed-in]")).not.toBeNull()

@@ -41,7 +41,7 @@ export type TryState =
   | { kind: "working" }
   /** Too many new accounts from this network: `message` says how long to wait. */
   | { kind: "rate-limited"; message: string }
-  /** Offline, or the server failed. */
+  /** The runtime config or guest request failed. */
   | { kind: "failed" }
   /** A full account is open in this browser: no guest is made. */
   | { kind: "signed-in" }
@@ -78,7 +78,13 @@ export function TryScreen({ state, onStart, navigate }: TryScreenProps): JSX.Ele
             <p>{t.t(`GuestScreens.dailyWipe`)}</p>
             <p>{t.t(`AuthScreen.demoGuestDetails`)}</p>
           </div>
-          <Button type="button" class="w-full" aria-describedby={noticeId} onClick={onStart}>
+          <Button
+            type="button"
+            class="w-full"
+            data-e2e="try-start"
+            aria-describedby={noticeId}
+            onClick={onStart}
+          >
             {t.t(`GuestScreens.tryNow`)}
           </Button>
         </AuthCard>

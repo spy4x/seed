@@ -44,8 +44,9 @@ off, the line stands above "Create account" instead, and only when there is a we
 
 1. "Try it now" opens `/try`. On the public demo, a new visitor sees what others can read in
    the admin panel and when the data is deleted, then presses "Try it now" to start. Elsewhere
-   the guest starts automatically. The app replaces `/try` in the browser history so Back never
-   makes a second account.
+   the guest starts automatically. If the app cannot load or validate `/config.json`, it offers
+   to reload the page without starting a guest. Once the guest starts, the app replaces `/try`
+   in the browser history so Back never makes a second account.
 2. The API creates the user, the first group and the starter data in one transaction.
 3. The browser gets a session cookie that lasts 365 days. Each day of use pushes it back, at most
    once a day.

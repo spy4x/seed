@@ -93,7 +93,7 @@ for (const key of [`Enter`, `Space`]) {
       requests.push(route.request().method())
       await route.fulfill({ status: 404, json: {} })
     })
-    const start = page.getByRole(`button`, { name: `Try it now` })
+    const start = page.locator(`[data-e2e=try-start]`)
     await gotoApp(page, `/try`, start)
     await expect(page.getByText(/other visitors can see your email address and IP address/))
       .toBeVisible()
@@ -107,7 +107,7 @@ for (const key of [`Enter`, `Space`]) {
 }
 
 // Back from the app is not tested: Chromium skips a history entry that navigated on without a user
-// gesture, as `/try` does, so the test could not tell `location.replace` from `assign`.
+// gesture, as ordinary sites do on `/try`, so the test could not tell `location.replace` from `assign`.
 test(`"Try it now" opens the app as a guest in one click`, async ({ page }) => {
   try {
     await tryItNow(page)

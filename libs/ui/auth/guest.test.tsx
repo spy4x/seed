@@ -121,7 +121,7 @@ function focused(): string {
 describe("TryScreen", () => {
   it("describes the start button with daily deletion and public demo visibility", async () => {
     await mount(<TryScreen state={{ kind: "notice" }} onStart={() => {}} />)
-    const button = find("button")
+    const button = find("[data-e2e=try-start]")
     expect(button.textContent).toBe("Try it now")
     const notice = document.getElementById(button.getAttribute("aria-describedby")!)
     expect(notice?.textContent).toContain("We delete all demo data every day.")
