@@ -2186,6 +2186,15 @@ export default {
   "SignInReview.kept": "Rien n’a été retiré",
   "SignInReview.keptBody":
     "Vous pouvez retirer une méthode de connexion à tout moment dans votre profil.",
+  "SupportView.viewing": "Compte consulté\u00a0: <person>{person}</person>",
+  "SupportView.user": "utilisateur nº {id}",
+  "SupportView.by":
+    "Consultation en lecture seule par <operator>{operator}</operator>. Rien ne peut être modifié.",
+  "SupportView.byId":
+    "Consultation en lecture seule par l’opérateur nº {id}. Rien ne peut être modifié.",
+  "SupportView.leave": "Quitter la vue",
+  "SupportView.leaving": "Fermeture…",
+  "SupportView.leaveFailed": "Impossible de quitter la vue. Vérifiez votre connexion et réessayez.",
   "SignUpCodeScreen.checkFailed": "Impossible de vérifier le code",
   "SignUpCodeScreen.offline": "Impossible de joindre le serveur. Réessayez.",
   "SignUpCodeScreen.title": "Consultez votre boîte de réception",

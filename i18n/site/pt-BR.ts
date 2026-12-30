@@ -77,6 +77,8 @@ export default {
   "SubscribeForm.botCheckRefused": "Confirme que você é uma pessoa e tente de novo.",
   "SubscribeForm.botCheckNoScript":
     "A verificação anti-robô precisa de JavaScript. Ative-o no navegador para se inscrever.",
+  "SubscribeForm.ticketRefused":
+    "O formulário ainda não estava pronto, então nada foi enviado. Aguarde alguns segundos e pressione “Inscrever-se” de novo.",
   "SubscriptionConfirm.askAgain": "Pedir um link novo",
   "SubscriptionConfirm.doneTitle": "Inscrição confirmada",
   "SubscriptionConfirm.doneText":

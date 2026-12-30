@@ -222,6 +222,8 @@ export default {
     "The address is locked once a post is published. Use Change URL to change it.",
   "Reason.SLUG_TAKEN": "This address is taken. Pick a different one.",
   "Reason.SLUG_UNCHANGED": "That's already the address.",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "This form wasn't ready, so nothing was sent. Wait a few seconds, then try again.",
   "Reason.SOURCE_NOT_FOUND": "This source no longer exists.",
   "Reason.TAG_LIMIT_REACHED": "This group can't have any more tags. Delete one first.",
   "Reason.TAG_NAME_TAKEN": "A tag with this name already exists.",
