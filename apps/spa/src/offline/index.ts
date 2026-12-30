@@ -339,11 +339,11 @@ export function startOffline(
   const lock = changesLock(userId)
   const device = deviceCopy({
     copy: storage.openCopy(userId),
-    fetch: (groupId, after, { full }) =>
+    fetch: (groupId, after, { full, ...continuation }) =>
       whileBusy(() =>
         transport.calls.query(
           "group.changes",
-          full && window > 0 ? { groupId, after, window } : { groupId, after },
+          { groupId, after, ...continuation, ...(full && window > 0 ? { window } : {}) },
         )
       ),
     lock,
