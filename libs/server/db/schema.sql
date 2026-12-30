@@ -588,8 +588,6 @@ CREATE TABLE subscriptions (
     -- When the provider first reported it past due: the grace period counts from here. A
     -- later past-due event keeps it; any other status clears it.
     past_due_since TIMESTAMPTZ,
-    -- A late failure can correct grace only after the last known non-overdue state.
-    grace_after TIMESTAMPTZ,
     -- When the trial ends, as the provider last reported it; `NULL` without a trial.
     trial_end TIMESTAMPTZ,
     -- The seats the provider last reported the subscription bills. A per-member plan bills
@@ -609,9 +607,11 @@ CREATE TABLE subscriptions (
     active_since TIMESTAMPTZ,
     -- When the provider first reported this subscription canceled; any other status clears it.
     canceled_at TIMESTAMPTZ,
-    -- Whether the provider reports this subscription on the founding rate. Added last by
+    -- Whether the provider reports this subscription on the founding rate. Added by
     -- migration 2027_02_10_0006_billing_founding_places.sql.
     founding BOOLEAN DEFAULT FALSE NOT NULL,
+    -- A late failure can correct grace only after the last known non-overdue state.
+    grace_after TIMESTAMPTZ,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
     CONSTRAINT subscriptions_past_due_since_check
@@ -651,7 +651,6 @@ CREATE TABLE user_subscriptions (
     provider_event_rank INT2 NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     past_due_since TIMESTAMPTZ,
-    grace_after TIMESTAMPTZ,
     trial_end TIMESTAMPTZ,
     quantity INTEGER,
     ever_active BOOLEAN DEFAULT FALSE NOT NULL,
@@ -659,6 +658,7 @@ CREATE TABLE user_subscriptions (
     billing_period INT2,
     active_since TIMESTAMPTZ,
     canceled_at TIMESTAMPTZ,
+    grace_after TIMESTAMPTZ,
     CONSTRAINT user_subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT user_subscriptions_provider_event_rank_check
         CHECK (provider_event_rank BETWEEN 1 AND 3),
