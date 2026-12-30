@@ -35,7 +35,6 @@ import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft } from "../shell/i18n-testing.
 
 /** A day as the screens write it on this device: the default formatter, with no person's settings. */
 const day = (at: string) => createFormatters().date(at)
-
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { TEST_PLANS } from "../../domain/billing/test-plans.ts"
 const window = new Window({ url: `http://admin.localhost/` })
@@ -162,6 +161,7 @@ function customer(overrides: Partial<AdminBillingCustomer> = {}): AdminBillingCu
     trialEnd: null,
     pastDueSince: null,
     everActive: true,
+    hasPaid: true,
     handedOver: false,
     founding: false,
     previousOwner: null,

@@ -297,6 +297,7 @@ export default {
   "AdminBilling.planKeptUntil": "Mantiene el plan hasta el {date}",
   "AdminBilling.onFreeSince": "En el plan Gratis desde el {date}",
   "AdminBilling.wouldBe": "serían {amount}",
+  "AdminBilling.noPaymentYet": "Aún sin pagos",
   "AdminBilling.seatPrice": "{seats} × {price}",
   "AdminBilling.billedYearly": "{amount} facturados al año",
   "AdminBilling.title": "Facturación",
@@ -326,7 +327,7 @@ export default {
   "AdminBilling.keyNumbers": "Cifras clave",
   "AdminBilling.mrr": "Ingresos recurrentes mensuales",
   "AdminBilling.mrrHint":
-    "Suscripciones activas y con pago vencido, a precio de tarifa. Una anual cuenta como su precio dividido entre 12. Las pruebas cuentan como 0.",
+    "Suscripciones activas y con pago vencido que ya han pagado, a precio de tarifa. Una anual cuenta como su precio dividido entre 12. Las pruebas cuentan como 0.",
   "AdminBilling.payingGroups": "Grupos de pago",
   "AdminBilling.pastDueCount": "{count} con pago vencido",
   "AdminBilling.inTrial": "En prueba",
@@ -466,6 +467,7 @@ export default {
   "AdminBillingCustomer.unknownPrice":
     "Precio desconocido: Stripe cobra un precio que no corresponde a ningún plan de aquí",
   "AdminBillingCustomer.duringTrial": "{amount} durante la prueba, {detail}",
+  "AdminBillingCustomer.noPaymentYet": "{amount}, aún sin pagos",
   "AdminBillingCustomer.seatsTotal": "{detail} = {amount}",
   "AdminBillingCustomer.loadingLastPayment": "Cargando el último pago",
   "AdminBillingCustomer.noneYet": "Ninguno todavía",
