@@ -120,7 +120,8 @@ no seat; accepting it does.
 - **Stripe prorates.** By its default, the rest of the period is added to, or credited on, the next
   invoice. Nothing is charged at once, and the app computes no money.
 - **Stripe is down.** The member is added all the same. The outbox retries the sync with backoff
-  and the same idempotency key, so Stripe applies it once.
+  and a fresh idempotency key each time so Stripe won’t replay a cached 500. Each attempt sets
+  the total to the current member count, so a repeated update adds no extra seats.
 - **The webhook** stores the quantity Stripe reports. When it differs from the member count, it
   queues a seat sync in the same transaction.
 - **The nightly cleanup** queues a seat sync for every group whose stored quantity differs from its
