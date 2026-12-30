@@ -1,7 +1,8 @@
 import { devices, type Page } from "@playwright/test"
+import { AxeBuilder } from "@axe-core/playwright"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { expect, test } from "./fixtures/stack.ts"
-import { signIn } from "./fixtures/app.ts"
+import { gotoApp, signIn } from "./fixtures/app.ts"
 import {
   BILLING_WEBHOOK_PATH,
   purchaseEvent,
@@ -228,10 +229,23 @@ test.describe("group billing", () => {
       // The development provider sends the browser straight back, as if paid. A reload keeps the
       // waiting line: the address says what it waits for.
       await expect(waiting).toBeFocused()
-      await page.reload()
-      await expect(waiting).toBeVisible()
+      await gotoApp(page, page.url(), waiting, () => page.reload())
+      await expect(waiting).toBeFocused()
+      const purchases = "[data-e2e=group-purchases]"
+      const scan = () => new AxeBuilder({ page }).include(purchases).analyze()
+      expect((await scan()).violations).toEqual([])
       await expect(rows).toHaveCount(0)
       await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
+
+      // The same return in a second tab, where the owner has moved on.
+      const other = await page.context().newPage()
+      const guidance = other.locator("[data-e2e=purchase-confirming]")
+      await gotoApp(other, page.url(), guidance)
+      await expect(guidance).toBeFocused()
+      await other.keyboard.press("Tab")
+      const buy = other.locator("[data-e2e=purchase-buy]")
+      await expect(buy).toBeFocused()
+      await expect(other.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
 
       const body = purchaseEvent({ reference: groupId, quantity: 3 })
       const delivered = await request.post(`${apiBase}${BILLING_WEBHOOK_PATH}`, {
@@ -246,9 +260,18 @@ test.describe("group billing", () => {
       // No reload: the purchase reaches the open page through the group's change hint.
       await expect(rows).toHaveCount(1)
       await expect(rows).toContainText("€15.00")
-      await expect(page.locator("[data-e2e=purchase-confirmed]")).toContainText("Beekeepers")
+      const toast = page.locator("[data-e2e=purchase-confirmed]")
+      await expect(toast).toContainText("Beekeepers")
       await expect(waiting).toHaveCount(0)
       await expect(page).toHaveURL(`/groups/${groupId}/billing`)
+      expect(await page.locator(`${purchases} :focus`).count()).toBe(1)
+      expect(await toast.count()).toBe(1)
+      await expect(toast).toHaveRole("status")
+      expect(await page.locator(purchases).getByRole("status").count()).toBe(0)
+      expect((await scan()).violations).toEqual([])
+      await expect(other.locator("[data-e2e=purchase]")).toHaveCount(1)
+      expect(await buy.evaluate((button) => button === document.activeElement)).toBe(true)
+      await other.close()
 
       const member = await theirs.newPage()
       await signIn(member, memberEmail, password)
