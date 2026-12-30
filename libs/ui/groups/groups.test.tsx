@@ -302,13 +302,14 @@ describe("GroupsScreen", () => {
     expect(has("[data-e2e=group-new-empty]")).toBe(false)
   })
 
-  it("shows a failed first read with Try again, not No groups yet or New group", async () => {
+  const failed = {
+    ...defaults,
+    groups: [],
+    loadError: "We could not load your groups. Check your connection and try again.",
+  }
+
+  it("keeps focus on Try again during a retry and after another failure", async () => {
     const retries = spy<[]>()
-    const failed = {
-      ...defaults,
-      groups: [],
-      loadError: "We could not load your groups. Check your connection and try again.",
-    }
     await mount(<GroupsScreen {...failed} onRetry={retries.fn} />)
     expect(find("[data-e2e=groups-load-error] [role=alert]").textContent)
       .toBe("We could not load your groups. Check your connection and try again.")
@@ -326,10 +327,43 @@ describe("GroupsScreen", () => {
     expect(focused()).toBe("groups-retry")
     expect(root!.textContent).not.toContain("No groups yet")
 
-    // A retry that answers brings the list and New group back.
-    await rerender(<GroupsScreen {...defaults} onRetry={retries.fn} />)
+    await rerender(<GroupsScreen {...failed} onRetry={retries.fn} />)
+    expect(focused()).toBe("groups-retry")
+    await rerender(<GroupsScreen {...defaults} />)
+    expect(focused()).toBe("BODY")
+  })
+
+  it("moves retry focus to the first group once, even if rows arrive while loading", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    find("[data-e2e=groups-retry]").focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...defaults} loading />)
     expect(has("[data-e2e=groups-load-error]")).toBe(false)
     expect(has("[data-e2e=group-new]")).toBe(true)
+    expect(document.activeElement === find(`[data-e2e=group-${groupId}] [data-e2e=group-open]`))
+      .toBe(true)
+    find("[data-e2e=group-open]").blur()
+    await rerender(<GroupsScreen {...defaults} />)
+    expect(focused()).toBe("BODY")
+  })
+
+  it("moves retry focus to New group in the empty card after the loading placeholder", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    find("[data-e2e=groups-retry]").focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...defaults} groups={[]} loading />)
+    await rerender(<GroupsScreen {...defaults} groups={[]} />)
+    expect(focused()).toBe("group-new-empty")
+  })
+
+  it("leaves focus on More actions when the person moves there during a retry", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    find("[data-e2e=groups-retry]").focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...failed} loading />)
+    find("[data-e2e=groups-menu]").focus()
+    await rerender(<GroupsScreen {...defaults} />)
+    expect(focused()).toBe("groups-menu")
   })
 
   it("marks only the current group, with Current as text and in its link's name", async () => {
