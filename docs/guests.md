@@ -35,10 +35,13 @@ Compose passes the same value to the SPA as `SPA_GUEST` and the website as `GUES
 With guests off, the website offers sign-up instead of a trial, or sign-in with `SIGN_UP=invite`,
 unless `DEMO_ORIGIN` points to a [separate demo](demo.md#a-demo-on-its-own-host).
 
-The line under "Try it now" covers both trying the app and creating an account, and links to the
-terms and the privacy
-notice on the website at `MPA_DOMAIN`. Without a website, it names them without links. With guests
-off, the line stands above "Create account" instead, and only when there is a website.
+On sign-in, "No account yet?" comes before the fields on the public demo and after the card
+elsewhere.
+
+On sign-up, the line under "Try it now" covers both trying the app and creating an account.
+It links to the terms and privacy notice on the website at `MPA_DOMAIN`. Without a website, the
+demo omits the line and other sites name both without links. With guests off, the line stands
+above "Create account" instead, and only when there is a website.
 
 ## What a visitor gets
 

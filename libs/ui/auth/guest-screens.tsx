@@ -222,15 +222,14 @@ export function TryItNow(
       <p class="text-sm text-muted">
         {t.t(demo ? `GuestScreens.dailyWipe` : `GuestScreens.tryLine`)}
       </p>
-      <TermsLine legal={legal} guest />
+      {(!demo || legal) && <TermsLine legal={legal} guest />}
     </div>
   )
 }
 
 /**
- * The block under the sign-in card for a person with no account: an outline button to the guest
- * entry and its line. Outside the card, so a returning person's Tab path finishes every way into
- * their own account first.
+ * Guest entry comes before the sign-in fields on the demo. Elsewhere it follows the card so
+ * returning people can tab through their own sign-in methods first.
  */
 export function NoAccountYet(
   { demo, navigate, next = null }: { demo: boolean; navigate?: Navigate; next?: string | null },
