@@ -6,6 +6,11 @@
 export interface AggregateCache<Item extends { id: string; groupId: string }> {
   /** A group's rows on the device, in the order the kind's own read gives. */
   read(groupId: string): Promise<Item[]>
+  /**
+   * One row of a group, shaped exactly as `read` shapes it. A kind whose row depends on the whole
+   * group leaves it out, and the row is found through `read`.
+   */
+  readOne?(groupId: string, id: string): Promise<Item | undefined>
   /** Keeps a row a write or a read answered with, in its own group and in no other. */
   put(item: Item): Promise<void>
   /** Removes only the queued group's copy. The row may have moved since the edit. */
@@ -32,6 +37,10 @@ export function createMemoryCache<Item extends { id: string; groupId: string }>(
       Promise.resolve(
         items.filter((item) => item.groupId === groupId).map((item) => normalise({ ...item })),
       ),
+    readOne(groupId, id) {
+      const found = items.find((item) => item.groupId === groupId && item.id === id)
+      return Promise.resolve(found && normalise({ ...found }))
+    },
     put(item) {
       const at = items.findIndex((existing) => existing.id === item.id)
       if (at === -1) items = [{ ...item }, ...items]

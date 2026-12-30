@@ -149,7 +149,13 @@ export function aggregateOps<
   }
 
   async function find(layer: L, groupId: string, id: string): Promise<S | undefined> {
-    return (await list(layer, groupId)).find((item) => item.id === id)
+    const { cache, collection } = o.parts(layer)
+    let shown: S[]
+    if (cache.readOne) {
+      const row = await cache.readOne(groupId, id)
+      shown = await collection.overlay(row ? [row] : [], groupId)
+    } else shown = await list(layer, groupId)
+    return shown.find((item) => item.id === id)
   }
 
   async function answer(
