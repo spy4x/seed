@@ -243,11 +243,16 @@ const answer = (choice: "confirm" | "cancel") =>
 const leave = () => answer("confirm")
 const stay = () => answer("cancel")
 
-it("retries a failed file list without replacing the draft or queued file", async () => {
+it("refreshes files on reconnect and retries without replacing the draft or queued file", async () => {
   const { flush } = noteAttachmentsStore
+  const reasons: unknown[] = []
   let retries = 0
   try {
+    noteAttachmentsStore.flush = (reason) => Promise.resolve(void reasons.push(reason))
     await draw()
+    expect(reasons).toEqual([undefined])
+    dispatchEvent(new Event("online"))
+    expect(reasons).toEqual([undefined, "online"])
     await type("Socks and gloves")
     noteAttachmentsStore.flush = () => {
       retries++
