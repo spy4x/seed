@@ -82,6 +82,7 @@ function buildApp(sql: postgres.Sql, isDev: boolean) {
     "/test",
     createDevRoute({
       isDev,
+      expectedOrigin: "http://local",
       db,
       sql,
       closeSockets: () => 0,
