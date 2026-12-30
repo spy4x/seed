@@ -209,6 +209,8 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "Identifiants d’application supprimés",
   "AdminAuditEvent.methodLinked": "Méthode de connexion ajoutée",
   "AdminAuditEvent.methodUnlinked": "Méthode de connexion retirée",
+  "AdminAuditEvent.methodsKept":
+    "Toutes les méthodes de connexion conservées après la réinitialisation du mot de passe",
   "AdminAuditEvent.addressTaken": "Adresse e-mail non confirmée reprise",
   "AdminAuditEvent.userBlocked": "Bloqué par un opérateur",
   "AdminAuditEvent.userUnblocked": "Débloqué par un opérateur",

@@ -192,6 +192,7 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "删除了应用凭据",
   "AdminAuditEvent.methodLinked": "添加了登录方式",
   "AdminAuditEvent.methodUnlinked": "移除了登录方式",
+  "AdminAuditEvent.methodsKept": "重置密码后保留了所有登录方式",
   "AdminAuditEvent.addressTaken": "未验证的邮箱被他人占用",
   "AdminAuditEvent.userBlocked": "被运营人员封禁",
   "AdminAuditEvent.userUnblocked": "被运营人员解封",

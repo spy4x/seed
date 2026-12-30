@@ -208,6 +208,8 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "Credenciales de app eliminadas",
   "AdminAuditEvent.methodLinked": "Método de inicio de sesión añadido",
   "AdminAuditEvent.methodUnlinked": "Método de inicio de sesión quitado",
+  "AdminAuditEvent.methodsKept":
+    "Se conservaron todos los métodos de inicio de sesión tras restablecer la contraseña",
   "AdminAuditEvent.addressTaken": "Correo electrónico sin confirmar reclamado por otra cuenta",
   "AdminAuditEvent.userBlocked": "Bloqueado por un operador",
   "AdminAuditEvent.userUnblocked": "Desbloqueado por un operador",

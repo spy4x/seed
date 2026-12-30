@@ -196,6 +196,7 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "アプリの認証情報を削除",
   "AdminAuditEvent.methodLinked": "ログイン方法を追加",
   "AdminAuditEvent.methodUnlinked": "ログイン方法を削除",
+  "AdminAuditEvent.methodsKept": "パスワードのリセット後にすべてのログイン方法を維持",
   "AdminAuditEvent.addressTaken": "未確認のメールアドレスを引き継ぎ",
   "AdminAuditEvent.userBlocked": "オペレーターがブロック",
   "AdminAuditEvent.userUnblocked": "オペレーターがブロックを解除",
