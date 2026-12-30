@@ -956,13 +956,15 @@ Deno.test("deleting one's own account", async (t) => {
         let deleting: Promise<HardDeleteOutcome | Error> | null = null
 
         await sql.begin(async (tx) => {
-          // Holding the password key stops the real reset after it locks the auth user.
-          await tx`SELECT 1 FROM auth_keys WHERE subject = ${issued.email} FOR UPDATE`
+          // Holding the profile stops the real reset after it locks the auth user.
+          await tx`SELECT 1 FROM users WHERE id = ${ada.id} FOR UPDATE`
           const [{ pid }] = await tx<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
           resetting = Promise.resolve(app.request("/reset", {
             body: { email: issued.email, code: issued.code, password: PASSWORD },
           }))
           const resetPid = await waitUntilBlockedBy(sql, pid, resetting)
+          expect(await sql`SELECT 1 FROM auth_users WHERE id = ${ada.id} FOR SHARE SKIP LOCKED`)
+            .toEqual([])
           deleting = hardDeleteAccount(sql, id).catch((error: Error) => error)
           await waitUntilBlockedBy(sql, resetPid, deleting)
         })
