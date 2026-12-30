@@ -1388,6 +1388,12 @@ describe("NoteEditorScreen", () => {
     expect(html).toMatch(/aria-describedby="note-title-error"/)
     expect(html).toContain("Enter a title")
     expect(html).toContain("The note was changed by someone else")
+    // In the header's second line, right under the title and above the group name.
+    expect(html).toMatch(
+      /data-e2e="notes-group"[^>]*><span id="note-title-error"[^>]*>Enter a title<\/span><span[^>]*>Team<\/span><\/p>/,
+    )
+    // The heading is named by the title alone.
+    expect(html.match(/<h1\b[\s\S]*?<\/h1>/)![0]).not.toContain("Enter a title")
     // The unsaved-text guard lets this link through: it acts on the page and leaves nothing.
     expect(html).toMatch(/<a\b[^>]*data-unsaved-ok="true"[^>]*>Load the latest version/)
   })

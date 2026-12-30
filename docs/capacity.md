@@ -120,8 +120,8 @@ cause.
 A single group stays within budget up to 10,000 notes (tier M). At 100,000 notes (L), a person
 joining it reads the whole group in about 2 seconds of server time (#595 fixed the 10 seconds), and
 a search for a common word passes 100 ms. On a device, a 10,000-note list broke first, long before
-the server did, while it drew every note; it now draws only the rows in view and is to be measured
-again ([#596](https://github.com/spy4x/seed/issues/596)).
+the server did, while it drew every note. It now draws only the rows in view and
+[meets its budgets on a desktop](large-group.md#browser-at-cpu-priority-2026-12-30).
 A device may keep only the newest notes (`SPA_OFFLINE_WINDOW`, off by default: every device keeps
 a full copy until it is set); the list past the window and tag counts come in
 [#2198](https://github.com/spy4x/seed/issues/2198).

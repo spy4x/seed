@@ -38,6 +38,27 @@ for (const [language, placeholder] of [["en", "Title"], ["ar", "العنوان"]
           expect.soft(size.overflow, label).toBe(false)
         }
       }
+
+      // Only spaces count as a blank title.
+      await title.fill(" ")
+      await title.press("Enter")
+      const error = page.locator("#note-title-error")
+      await expect(error).toBeVisible()
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 844 })
+        const { gap, aboveGroup } = await title.evaluate((field) => {
+          const error = document.querySelector("#note-title-error")!.getBoundingClientRect()
+          const group = document.querySelector("[data-e2e=notes-group]")!
+          const name = group.querySelector("span:last-child") ?? group
+          return {
+            gap: error.top - field.getBoundingClientRect().bottom,
+            aboveGroup: error.top < name.getBoundingClientRect().top,
+          }
+        })
+        expect.soft(gap, `${width}px: title to its error`).toBeGreaterThanOrEqual(0)
+        expect.soft(gap, `${width}px: title to its error`).toBeLessThanOrEqual(8)
+        expect.soft(aboveGroup, `${width}px: error above the group name`).toBe(true)
+      }
     } finally {
       const cleanup = await page.request.post("/api/test/cleanup-user", {
         data: { login: email },
