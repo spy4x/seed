@@ -64,11 +64,21 @@ const ATTACHMENTS_FEATURE_ID = `attachments`
 const FILES_FEATURE_ID = `files`
 
 /**
- * The routes of every module that is on, built over `context`, and `GET /modules`: the ids of
- * those modules, so the admin app shows only them, `notes` while the notes are on, `attachments`
- * while a kind is served and `files` while files are on.
+ * The id `GET /modules` adds while `createViewAsRoutes` mounts the operator's half. The admin app
+ * reads it to hide the person page's "View as this person".
  */
-export function adminModuleRoutes(context: AdminModuleContext): Hono<APIContext>[] {
+const VIEW_AS_FEATURE_ID = `view-as`
+
+/**
+ * The routes of every module that is on, built over `context`, those of `viewAs`, and
+ * `GET /modules`: the ids of those modules, so the admin app shows only them, `notes` while the
+ * notes are on, `attachments` while a kind is served, `files` while files are on and `view-as`
+ * while `viewAs` has a route.
+ */
+export function adminModuleRoutes(
+  context: AdminModuleContext,
+  viewAs: Hono<APIContext>,
+): Hono<APIContext>[] {
   const modules = enabledAdminModules(context)
   const ids = modules.map((module) => module.id)
   // Left out, the notes are on (`AdminModuleContext.notes`).
@@ -76,8 +86,10 @@ export function adminModuleRoutes(context: AdminModuleContext): Hono<APIContext>
   if (servedAttachmentKinds(context).length > 0) ids.push(ATTACHMENTS_FEATURE_ID)
   // Files are off exactly when there is no store to probe (`AdminModuleContext.fileStoreReachable`).
   if (context.fileStoreReachable !== null) ids.push(FILES_FEATURE_ID)
+  if (viewAs.routes.length > 0) ids.push(VIEW_AS_FEATURE_ID)
   return [
     new Hono<APIContext>().get(`/modules`, context.limit, (c) => c.json({ ids })),
     ...modules.map((module) => module.routes(context)),
+    viewAs,
   ]
 }

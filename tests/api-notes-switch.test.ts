@@ -28,7 +28,9 @@ Deno.test("the API's entry point hands the notes switch to its feature routes, a
   expect(admin).toBeGreaterThan(-1)
   const adminContext = index.slice(admin, index.indexOf(`\n  },\n`, admin))
   expect(adminContext).toMatch(/^ {4}notes: config\.notes,$/m)
-  expect(await read(`apps/api/routes/admin/mount.ts`)).toContain(`adminModuleRoutes(context)`)
+  expect(await read(`apps/api/routes/admin/mount.ts`)).toContain(
+    `adminModuleRoutes(context, viewAs)`,
+  )
   expect(index).toContain(`createTelegramProduct({ queryBus, notes: config.notes })`)
   expect(index).not.toMatch(/createNotesRoute/)
   expect(index).not.toMatch(/createTagsRoute/)

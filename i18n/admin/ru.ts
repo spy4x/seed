@@ -2829,6 +2829,7 @@ export default {
   "AdminSystem.reason.unavailable": "Сервер не передал значение этой настройки.",
   "AdminUser.notFound": "Пользователь не найден",
   "AdminUser.thePerson": "Пользователь",
+  "AdminUser.doneViewAs": "{name}: просмотр открыт в новой вкладке.",
   "AdminUser.doneBlock": "{name}: аккаунт заблокирован, все сеансы завершены.",
   "AdminUser.doneUnblock": "{name}: аккаунт разблокирован, вход снова открыт.",
   "AdminUser.doneEndSessions": "{name}: все сеансы завершены.",
@@ -2848,6 +2849,10 @@ export default {
   "AdminUser.title": "Пользователь",
   "AdminUser.loading": "Загружаем данные",
   "AdminUser.unblock": "Разблокировать",
+  "AdminUser.viewAs": "Открыть как этот пользователь",
+  "AdminUser.viewAsOperator": "Недоступно для операторов и ролей выше",
+  "AdminUser.viewAsBlocked": "Недоступно, пока аккаунт заблокирован",
+  "AdminUser.viewAsDemo": "Недоступно в публичном демо",
   "AdminUser.block": "Заблокировать",
   "AdminUser.endAllSessions": "Завершить все сеансы",
   "AdminUser.sendReset": "Отправить письмо для сброса пароля",
@@ -2914,6 +2919,16 @@ export default {
   "AdminUser.methodEmailCode": "Код из письма",
   "AdminUser.methodPasskey": "Ключ доступа",
   "AdminUser.methodEmailLink": "Код из письма",
+  "AdminUser.viewAsTitle": "Открыть приложение как {name}?",
+  "AdminUser.viewAsText":
+    "Приложение откроется в новой вкладке от имени этого пользователя: только просмотр, на 30 минут. Он заменит аккаунт, под которым вы вошли в приложение в этом браузере, а в панели администратора вы останетесь. Начало и конец просмотра появятся в событиях пользователя.",
+  "AdminUser.viewAsSubmit": "Открыть просмотр",
+  "AdminUser.viewAsBusy": "Открываем…",
+  "AdminUser.viewAsOpening": "Открываем просмотр…",
+  "AdminUser.viewAsPopupBlocked":
+    "Браузер заблокировал новую вкладку. Разрешите всплывающие окна для этого сайта и попробуйте ещё раз.",
+  "AdminUser.viewAsTabClosed":
+    "Новую вкладку закрыли до того, как открылся просмотр. Попробуйте ещё раз.",
   "AdminUser.blockTitle": "Заблокировать {name}?",
   "AdminUser.blockText":
     "Все сеансы сразу завершатся, и любой вход будет отклонён: по паролю, через Google, GitHub и по API-токенам. Данные останутся на месте. Блокировку можно снять позже.",

@@ -164,6 +164,10 @@ export default {
   "HomeStatus.languages": "التطبيق ولوحة الإدارة وهذا الموقع بتسع لغات: {languages}",
   "HomeStatus.notBuiltAndroid": "تطبيق Android على متجر Play",
   "HomeStatus.notBuiltDesktop": "تطبيق لسطح المكتب على Windows وmacOS وLinux",
+  "Testimonials.eyebrow": "بكلماتهم هم",
+  "Testimonials.title": "آراء أشخاص جرّبوا Seed",
+  "Testimonials.lead": "آراء مختارة مما أُرسل من داخل تطبيق Seed، ننشرها كاملةً بإذن أصحابها.",
+  "Testimonials.pictureAlt": "صورة الملف الشخصي لصاحب الاقتباس",
   "HomeFaq.tryQuestion": "هل يمكنني تجربته من دون حساب؟",
   "HomeFaq.tryAnswer":
     "نعم. يفتح زر «جرّب العرض الحي» التطبيق في حساب ضيف فيه بيانات تجريبية، دون بريد إلكتروني أو كلمة مرور. يمكنك إضافة طريقة لتسجيل الدخول، لكن العرض يُمسح كل يوم على أي حال. أما Seed نفسه فلا يحتاج إلى أي حساب: انسخه من GitHub.",

@@ -171,6 +171,11 @@ export default {
   "HomeStatus.languages": "Приложение, админ-панель и этот сайт на девяти языках: {languages}",
   "HomeStatus.notBuiltAndroid": "Android-приложение в Google Play",
   "HomeStatus.notBuiltDesktop": "Десктопное приложение для Windows, macOS и Linux",
+  "Testimonials.eyebrow": "Своими словами",
+  "Testimonials.title": "Отзывы тех, кто попробовал Seed",
+  "Testimonials.lead":
+    "Выбраны из отзывов, отправленных из приложения Seed, и приведены целиком с разрешения авторов.",
+  "Testimonials.pictureAlt": "Фото профиля автора отзыва",
   "HomeFaq.tryQuestion": "Можно попробовать без аккаунта?",
   "HomeFaq.tryAnswer":
     "Да. Кнопка «Открыть живое демо» открывает приложение в гостевом аккаунте с демо-данными — без почты и пароля. Можно добавить способ входа, но демо всё равно очищается каждый день. А самому Seed аккаунт не нужен вовсе: просто клонируйте его с GitHub.",
