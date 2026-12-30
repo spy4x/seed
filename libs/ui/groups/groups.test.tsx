@@ -366,6 +366,27 @@ describe("GroupsScreen", () => {
     expect(focused()).toBe("groups-menu")
   })
 
+  it("leaves focus alone when Try again loses focus before removal", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    const button = find("[data-e2e=groups-retry]")
+    button.focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...failed} loading />)
+    button.blur()
+    await rerender(<GroupsScreen {...defaults} />)
+    expect(focused()).toBe("BODY")
+  })
+
+  it("keeps focus on More actions when reached during the retry placeholder", async () => {
+    await mount(<GroupsScreen {...failed} />)
+    find("[data-e2e=groups-retry]").focus()
+    await click("[data-e2e=groups-retry]")
+    await rerender(<GroupsScreen {...defaults} groups={[]} loading />)
+    find("[data-e2e=groups-menu]").focus()
+    await rerender(<GroupsScreen {...defaults} groups={[]} />)
+    expect(focused()).toBe("groups-menu")
+  })
+
   it("marks only the current group, with Current as text and in its link's name", async () => {
     await mount(<GroupsScreen {...defaults} />)
     expect(texts("[data-e2e=group-current]")).toEqual(["Current"])
