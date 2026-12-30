@@ -291,6 +291,8 @@ export default {
   "GroupImport.browse": "选择文件",
   "GroupImport.chooseAnother": "选择其他文件",
   "GroupImport.retry": "重试",
+  "GroupImport.uncertain": "无法确认导入结果。“{name}”可能已在你的群组中。",
+  "GroupImport.checkGroups": "查看群组",
   "GroupImport.uncheckedHint": "请检查网络连接后重试。没有保存任何内容。",
   "GroupImport.more": {
     "other": "以及另外 {count} 项",

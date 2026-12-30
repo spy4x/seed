@@ -336,6 +336,41 @@ describe("GroupImportScreen", () => {
     )
   })
 
+  it("keeps the warning and locked name offline and offers the same import online", async () => {
+    const props = { ...defaults, state: checked, name: "Family", uncertain: true }
+    await mount(<GroupImportScreen {...props} offline />)
+    expect(has("[data-e2e=group-import-uncertain]")).toBe(true)
+    expect(find("[data-e2e=group-import-uncertain] [role=alert]").textContent).toContain(
+      "may already be in your groups",
+    )
+    expect(find("[data-e2e=group-import-uncertain] a").getAttribute("href")).toBe("/groups")
+    expect(find<HTMLInputElement>("[data-e2e=group-import-name]").readOnly).toBe(true)
+    expect(find<HTMLInputElement>("input[type=file]").disabled).toBe(true)
+    expect(find<HTMLButtonElement>("[data-e2e=group-import-submit]").disabled).toBe(true)
+    await rerender(<GroupImportScreen {...props} />)
+    expect(find("[data-e2e=group-import-submit]").textContent).toContain("Try again")
+    expect(find<HTMLButtonElement>("[data-e2e=group-import-submit]").disabled).toBe(false)
+  })
+
+  it("offers a named reminder with a groups link and dismissal before another file", async () => {
+    const dismissed = spy<[]>()
+    await mount(
+      <GroupImportScreen
+        {...defaults}
+        state={{ step: "choose" }}
+        name=""
+        reminder="Family"
+        onDismiss={dismissed.fn}
+      />,
+    )
+    expect(has("[data-e2e=group-import-reminder]")).toBe(true)
+    expect(find("[data-e2e=group-import-reminder]").textContent).toContain("Family")
+    expect(find("[data-e2e=group-import-reminder] a").getAttribute("href")).toBe("/groups")
+    await click("[data-e2e=group-import-reminder] button")
+    expect(dismissed.calls).toHaveLength(1)
+    expect(find<HTMLInputElement>("input[type=file]").disabled).toBe(false)
+  })
+
   it("says which limit of the Free plan refused the import, not to try again", async () => {
     const translator = createTranslator({
       language: `en`,

@@ -325,6 +325,9 @@ export default {
   "GroupImport.browse": "ファイルを選択",
   "GroupImport.chooseAnother": "別のファイルを選択",
   "GroupImport.retry": "再試行",
+  "GroupImport.uncertain":
+    "インポートを確認できませんでした。「{name}」はすでにグループ一覧にある可能性があります。",
+  "GroupImport.checkGroups": "グループを確認",
   "GroupImport.uncheckedHint": "接続を確認して、もう一度お試しください。何も保存されていません。",
   "GroupImport.more": {
     "other": "ほか{count}件",

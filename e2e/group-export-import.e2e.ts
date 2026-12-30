@@ -4,7 +4,7 @@ import { writeFile } from "node:fs/promises"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
-import { openGroups, openNotes } from "./fixtures/groups.ts"
+import { groupLink, openGroups, openNotes } from "./fixtures/groups.ts"
 import { payForGroup, signUpWithCode } from "./fixtures/sign-up.ts"
 
 const apiBase = "http://app.localhost"
@@ -70,13 +70,36 @@ test.describe("exporting and importing a group", () => {
       )
       await expect(page.locator("[data-e2e=group-import-name]")).toHaveValue("Family")
       await page.locator("[data-e2e=group-import-name]").fill("Family copy")
+      await page.route("**/api/groups/import", async (route) => {
+        const committed = await route.fetch()
+        expect(committed.status()).toBe(201)
+        await route.abort()
+      }, { times: 1 })
       await page.locator("[data-e2e=group-import-submit]").click()
+      await expect(page.locator("[data-e2e=group-import-uncertain]")).toContainText(
+        "may already be in your groups",
+      )
+      // A fresh page has no file or retry key. Check the saved group there before retrying here.
+      const reopened = await page.context().newPage()
+      try {
+        await gotoApp(reopened, "/groups/import", reopened.locator("[data-e2e=group-import-title]"))
+        await expect(reopened.locator("[data-e2e=group-import-reminder]")).toContainText(
+          "Family copy",
+        )
+        await reopened.getByRole("link", { name: "Check groups" }).click()
+        await expect(groupLink(reopened, "Family copy")).toHaveCount(1)
+      } finally {
+        await reopened.close()
+      }
+      await page.getByRole("button", { name: "Try again" }).click()
 
       await expect(page.locator("[data-e2e=group-imported]")).toContainText(
         `Imported 3 notes into "Family copy".`,
       )
       await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}$/)
       await expect(page.locator("[data-e2e=group-general-name]")).toHaveText("Family copy")
+      await openGroups(page)
+      await expect(groupLink(page, "Family copy")).toHaveCount(1)
 
       await openNotes(page, "Family copy")
       await expect(page.locator("[data-e2e=note-item-title]")).toHaveCount(3)

@@ -368,6 +368,9 @@ export default {
   "GroupImport.browse": "Datei auswählen",
   "GroupImport.chooseAnother": "Andere Datei auswählen",
   "GroupImport.retry": "Erneut versuchen",
+  "GroupImport.uncertain":
+    "Der Import konnte nicht bestätigt werden. „{name}“ ist vielleicht schon in deinen Gruppen.",
+  "GroupImport.checkGroups": "Gruppen prüfen",
   "GroupImport.uncheckedHint":
     "Prüfe deine Verbindung und versuche es noch einmal. Es wurde nichts gespeichert.",
   "GroupImport.more": {

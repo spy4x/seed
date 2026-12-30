@@ -726,6 +726,7 @@ GroupEditor.trial	efca8554e96db6e3
 GroupEditor.trialUsed	6fc0b0c35a675331
 GroupImport.back	033bcce2e9e63734
 GroupImport.browse	3e10c3cd6e0d1448
+GroupImport.checkGroups	d9449414c1077d35
 GroupImport.checking	9fd57213b23b8c9a
 GroupImport.chooseAnother	26eac8f8c95b6a86
 GroupImport.contains	d2e66dfa48c50aeb
@@ -759,6 +760,7 @@ GroupImport.submit	501b4e188eea4834
 GroupImport.tags	8e6c534bd60862b0
 GroupImport.title	45a975796dd81277
 GroupImport.tooLarge	acdcb46e3120582e
+GroupImport.uncertain	dcc635f83e21dfd0
 GroupImport.unchecked	e8668d07ac7dcb1c
 GroupImport.uncheckedHint	d6d1d9b8e73ab448
 GroupImport.uploading	4d96ce0c4cb37159
