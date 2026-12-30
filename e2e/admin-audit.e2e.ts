@@ -126,14 +126,17 @@ test.describe("the admin audit log", () => {
       // keeps the wider share. The sign-up came from this machine, so the log's answer is
       // rewritten to carry the address.
       const auditList = /\/api\/admin\/audit\?/
+      // Only the browser reliably resolves admin.localhost on the CI stack.
+      const log = await ops.evaluate(async () => {
+        const response = await fetch(`/api/admin/audit${location.search}`)
+        if (!response.ok) throw new Error(`Audit log returned ${response.status}`)
+        return response.json()
+      })
+      expect(log.entries).toHaveLength(1)
       const showAddress = async (ip: string) => {
         await ops.unroute(auditList)
-        await ops.route(auditList, async (route) => {
-          const response = await route.fetch()
-          const log = await response.json()
-          for (const entry of log.entries) entry.ip = ip
-          await route.fulfill({ response, json: log })
-        })
+        const json = { ...log, entries: [{ ...log.entries[0], ip }] }
+        await ops.route(auditList, (route) => route.fulfill({ json }))
         await ops.reload()
       }
       /** How the address cell's text is drawn: its lines, whether any is cut, and the room. */
