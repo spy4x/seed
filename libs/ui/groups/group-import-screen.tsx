@@ -1,5 +1,5 @@
 import type { JSX, RefObject } from "preact"
-import { useEffect, useRef } from "preact/hooks"
+import { useEffect, useId, useRef } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { Field } from "@spy4x/preact-ui/field"
 import { FileInput } from "@spy4x/preact-ui/file-input"
@@ -162,7 +162,7 @@ function megabytes(bytes: number): string {
   return String(Math.round(bytes / (1024 * 1024)))
 }
 
-/** What the polite live region says for each step: one sentence, the step's heading. */
+/** The step's heading, also announced before any skipped items. */
 function statusOf(t: Translator<string>, state: GroupImportState): string {
   switch (state.step) {
     case "choose":
@@ -203,6 +203,9 @@ export function GroupImportScreen(props: GroupImportScreenProps): JSX.Element {
     picker.current?.querySelector<HTMLInputElement>("input[type=file]")?.focus()
   }, [props.attempt])
   const status = statusOf(t, state)
+  const warning = state.step === "checked" && state.summary.skipped.some((part) => part.count > 0)
+    ? t.t(`GroupImport.skipped`, { contents: fileContents(t, state.summary.skipped, `list`) })
+    : undefined
   return (
     <Stack gap="xl">
       <PageHeader
@@ -241,10 +244,10 @@ export function GroupImportScreen(props: GroupImportScreenProps): JSX.Element {
           />
         </div>
         <p role="status" aria-live="polite" class="sr-only" data-e2e="group-import-status">
-          {status}
+          {warning ? `${status} ${warning}` : status}
         </p>
         {state.step !== "choose" && (
-          <Step {...props} heading={heading} status={status} offline={offline} />
+          <Step {...props} heading={heading} status={status} warning={warning} offline={offline} />
         )}
       </Stack>
     </Stack>
@@ -256,10 +259,12 @@ function Step(
   props: GroupImportScreenProps & {
     heading: RefObject<HTMLHeadingElement>
     status: string
+    warning: string | undefined
     offline: boolean
   },
 ): JSX.Element | null {
-  const { state, heading, status, offline, importing = false } = props
+  const { state, heading, status, warning, offline, importing = false } = props
+  const warningId = useId()
   const t = useAppText()
   // The heading is the step's title and where focus goes; the live region above has said it, so
   // the notices under it are no live regions of their own.
@@ -360,11 +365,9 @@ function Step(
         <ScreenForm pending={importing} onSubmit={() => props.onImport?.()}>
           <Stack>
             <div data-e2e="group-import-checked">{title}</div>
-            {state.summary.skipped.length > 0 && (
-              <p class="text-muted" data-e2e="group-import-skipped">
-                {t.t(`GroupImport.skipped`, {
-                  contents: fileContents(t, state.summary.skipped, `list`),
-                })}
+            {warning && (
+              <p id={warningId} class="text-muted" data-e2e="group-import-skipped">
+                {warning}
               </p>
             )}
             {
@@ -400,6 +403,7 @@ function Step(
                 busy={importing}
                 busyLabel={t.t(`GroupImport.importing`)}
                 disabled={offline}
+                aria-describedby={warning ? warningId : undefined}
                 data-e2e="group-import-submit"
               >
                 {t.t(`GroupImport.submit`)}

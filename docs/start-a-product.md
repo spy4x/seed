@@ -132,7 +132,12 @@ demo on its own host
 The band's own lead promises nothing about a demo. Seed's pages pass `CtaBand.seedLead`, which
 promises a guest account with sample data: drop it, or pass your own `lead`.
 
-**The blog.** The posts describe Seed, so delete them. A product writes its posts in the admin app,
+**The blog.** Delete Seed's posts, covers and link cards. Keep `README.md` and your own posts.
+Whether you publish in the admin app or from files, put `libs/server/blog/seed-posts/` on its
+own line in `.seed/skip`. Skipping individual files lets later syncs bring in new Seed posts,
+covers and cards. The shared loader `libs/server/blog/seed-posts.ts` still gets updates.
+
+A product writes its posts in the admin app,
 and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script. Or it
 [keeps its posts as files](blog.md#posts-kept-as-files) in the same folder, and keeps the task and
 the script that draw their cards.
