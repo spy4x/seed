@@ -848,7 +848,7 @@ Deno.test("billing events against Postgres", async (t) => {
     )
 
     await t.step(
-      "a renewal that changes neither plan nor status writes no plan-changed event",
+      "a renewal that only moves the end date writes no plan-changed event",
       async () => {
         const { groupId } = await seedGroup(sql)
         await billing.applyEvent(event({ id: "evt_j1", reference: groupId, customerId: "cus_j" }))
@@ -1373,11 +1373,17 @@ Deno.test("billing events against Postgres", async (t) => {
     )
 
     await t.step(
-      "a cancellation keeps the plan until the period ends, and undoing it keeps the plan after",
+      "scheduling and undoing cancellation each notify the group once and preserve paid access",
       async () => {
-        const { groupId } = await seedGroup(sql)
+        const { groupId, owner } = await seedGroup(sql)
+        const change = { eventKind: BILLING_EVENTS.planChanged, actorUserId: owner }
         const periodEnd = new Date("2026-11-01T10:00:00Z")
-        const update = (id: string, cancelAtPeriodEnd: boolean, minutes: number) =>
+        const update = (
+          id: string,
+          cancelAtPeriodEnd: boolean,
+          minutes: number,
+          status = SubscriptionStatus.Active,
+        ) =>
           billing.applyEvent(
             event({
               id,
@@ -1385,16 +1391,31 @@ Deno.test("billing events against Postgres", async (t) => {
               customerId: "cus_r",
               type: BillingEventType.SubscriptionUpdated,
               cancelAtPeriodEnd,
+              status,
               currentPeriodEnd: periodEnd,
               at: new Date(T0.getTime() + minutes * 60_000),
             }),
           )
         await update("evt_r1", false, 0)
+        expect(await planChanges(sql, groupId)).toEqual([change])
 
         await update("evt_r2", true, 1)
         const cancelled = await billing.get(groupId)
-        await update("evt_r3", false, 2)
+        expect(cancelled).toMatchObject({ cancelAtPeriodEnd: true, currentPeriodEnd: periodEnd })
+        expect(await planChanges(sql, groupId)).toEqual([change, change])
+        expect(await update("evt_r2", true, 1)).toBe("duplicate")
+        expect(await update("evt_r3", true, 2)).toBe("applied")
+        expect(await update("evt_r4", false, 1)).toBe("stale")
+        expect(await planChanges(sql, groupId)).toHaveLength(2)
+
+        await update("evt_r5", false, 3)
         const renewed = await billing.get(groupId)
+        expect(renewed).toMatchObject({ cancelAtPeriodEnd: false, currentPeriodEnd: periodEnd })
+        expect(await planChanges(sql, groupId)).toEqual([change, change, change])
+        expect(await update("evt_r6", false, 4)).toBe("applied")
+        expect(await planChanges(sql, groupId)).toHaveLength(3)
+        await update("evt_r7", true, 5, SubscriptionStatus.PastDue)
+        expect(await planChanges(sql, groupId)).toHaveLength(4)
 
         expect(effectivePlanId(cancelled, new Date(periodEnd.getTime() - 1), 7)).toBe(PRO_PLAN_ID)
         expect(effectivePlanId(cancelled, periodEnd, 7)).toBe(FREE_PLAN_ID)

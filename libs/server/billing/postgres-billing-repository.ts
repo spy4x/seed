@@ -238,9 +238,9 @@ export class PostgresBillingRepository implements BillingRepository {
   /**
    * Applies one verified webhook event in a single transaction: the event id is stored first, so a
    * second delivery finds it and changes nothing; then the group's subscription is replaced only
-   * when the event is not older than the one it holds, and the change is recorded on the group
-   * (`group.plan.changed` in the outbox). A failure rolls back the event id too, so the provider's
-   * retry is applied in full.
+   * when the event is not older than the one it holds. The first subscription or a change to its
+   * plan, status, billing period or cancellation flag records `group.plan.changed` in the outbox.
+   * A failure rolls back the event id too, so the provider's retry is applied in full.
    *
    * A different subscription that pays (trialing or active) while the group's held one pays too is
    * a duplicate, such as two checkouts paid side by side: the group keeps the held subscription
@@ -441,11 +441,12 @@ export class PostgresBillingRepository implements BillingRepository {
       ) {
         await queueSeatSync(transaction, group.id)
       }
-      // Only a new plan, status or billing period is news to the group's pages; a renewal
-      // that moves the period's end is not. The owner pays, so the change is theirs; a deleted
-      // group still records it, so a restore shows the plan the provider reported meanwhile.
+      // Scheduling or undoing cancellation changes the date label on open Billing tabs.
+      // A renewal that only moves the date stays quiet. The owner pays, so the change is theirs.
+      // A deleted group still records it so a restore shows the plan the provider reported.
       const changed = before === undefined || before.planId !== planId ||
-        before.status !== subscription.status || before.billingPeriod !== period
+        before.status !== subscription.status || before.billingPeriod !== period ||
+        before.cancelAtPeriodEnd !== subscription.cancelAtPeriodEnd
       if (!changed) return applied
       await recordGroupChange(
         transaction,

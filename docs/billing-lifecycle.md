@@ -17,7 +17,9 @@ owner gets on the way.
    tab says Stripe is confirming the plan.
 4. Stripe posts `customer.subscription.created` to `POST /api/webhooks/billing`.
 5. The API checks the signature. In one transaction it stores the event id, the subscription and
-   its customer, and records `group.plan.changed` in the outbox when the plan or status changed.
+   its customer. It records `group.plan.changed` in the outbox for the first subscription and when
+   the plan, status or billing period changes or the owner schedules or undoes cancellation.
+   A renewal that only moves the end date sends no notification.
 6. The worker announces the change. Every open page of the group reads the plan again, and the
    owner sees "Your 14-day Pro trial has started" or "You're on Pro".
 
