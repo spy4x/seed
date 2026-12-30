@@ -74,8 +74,8 @@ deno task staged finish         # reads go back, the candidate is removed
   the candidate's API serves no catalog, so its pages would answer 404.
 - `switch` checks that the proxy shows the candidate, and otherwise removes the routes again. The
   routes are already on during that check, so public reads fail for about a minute when the
-  candidate does not answer. `finish` first checks that the website, the SPA and `/api/health` of the live release answer
-  through the proxy, and otherwise changes nothing.
+  candidate does not answer. `finish` first checks that the website, the SPA and `/api/health` of
+  the live release answer through the proxy, and otherwise changes nothing.
 
 **Recovery.**
 

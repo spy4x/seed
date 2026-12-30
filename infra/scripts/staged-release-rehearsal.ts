@@ -547,7 +547,8 @@ function cleanup(): Promise<void> {
       ...BUILT.map((service) => `${PROJECT}-${service}:latest`),
     ]
     for (const image of [...images, ...new Set(replaced)]) {
-      await attempt(image, () => docker([`image`, `rm`, image]))
+      // `-f`: a replaced image that nothing keeps is already gone.
+      await attempt(image, () => docker([`image`, `rm`, `-f`, image]))
     }
     await attempt(`temp folder`, () => Deno.remove(folder, { recursive: true }))
     const kinds = [
