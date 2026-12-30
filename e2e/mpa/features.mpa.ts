@@ -157,6 +157,56 @@ test(`the Quality section counts at least one browser test suite in the built si
   )
 })
 
+// The header is sticky from `lg`, so a jump to a fragment has to stop below it.
+test(`a link to a section lands it below the sticky header at 1440 px`, async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const misses: string[] = []
+  /** Records the fragment when its target, or the target's heading, starts under the header. */
+  async function check(path: string, hash: string): Promise<void> {
+    await expect(page).toHaveURL(new RegExp(`${path}${hash}$`))
+    const target = page.locator(hash)
+    // Wait for the jump: the target nears the top, or the page has no further to scroll.
+    await expect.poll(
+      () =>
+        target.evaluate((el) =>
+          el.getBoundingClientRect().top < 200 ||
+          scrollY + innerHeight >= document.documentElement.scrollHeight - 1
+        ),
+      { message: `${path}${hash}` },
+    ).toBe(true)
+    const gap = await target.evaluate((el) => {
+      const header = document.querySelector(`header:has([data-e2e=site-brand])`)!
+      const heading = el.querySelector(`h2, h3`) ?? el
+      return Math.min(el.getBoundingClientRect().top, heading.getBoundingClientRect().top) -
+        header.getBoundingClientRect().bottom
+    })
+    if (gap < 0) misses.push(`${path}${hash}: ${Math.round(gap)} px`)
+  }
+
+  for (const path of [`/features`, `/features/groups`]) {
+    await page.goto(path)
+    const links = page.getByRole(`navigation`, { name: `On this page` }).getByRole(`link`)
+    const count = await links.count()
+    expect(count, `${path}: links found`).toBeGreaterThanOrEqual(3)
+    for (let i = 0; i < count; i++) {
+      const hash = (await links.nth(i).getAttribute(`href`))!
+      await links.nth(i).click()
+      await check(path, hash)
+    }
+  }
+  // A card at the foot of a feature page: it clips its overflow, and "On this page" omits it.
+  await page.evaluate(() => location.hash = `#other-sign-in`)
+  await check(`/features/groups`, `#other-sign-in`)
+
+  await page.goto(`/built-with#pursekin`)
+  await check(`/built-with`, `#pursekin`)
+  await page.evaluate(() => location.hash = `#issuemill`)
+  await check(`/built-with`, `#issuemill`)
+
+  expect(misses).toEqual([])
+})
+
 // Through the built server's own routing: `routes/[[lang]]/admin.tsx` also fits this address, and
 // a unit test that calls the feature page's handler cannot see which route the server picks.
 test(`/features/admin answers a permanent redirect to the admin panel's page`, async ({ request }) => {

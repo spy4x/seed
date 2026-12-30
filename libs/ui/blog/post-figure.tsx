@@ -35,7 +35,6 @@ export function PostFigure(
         {...explorable}
         id={frame.id}
         noScriptNote={noScriptNote ?? t.t(`PostFigure.noScript`)}
-        class="scroll-mt-16"
       />
     </I18nContext.Provider>
   )

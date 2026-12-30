@@ -151,8 +151,7 @@ function CodePath({ path }: { path: string }) {
   )
 }
 
-const HEADING =
-  `scroll-mt-16 text-2xl font-semibold tracking-tight text-balance break-words hyphens-auto`
+const HEADING = `text-2xl font-semibold tracking-tight text-balance break-words hyphens-auto`
 
 const LINK =
   `inline-flex min-h-11 items-center gap-1 font-medium text-primary underline-offset-4 hover:underline`
@@ -179,7 +178,7 @@ function Section(
   { id, label, children }: { id: string; label: string; children: ComponentChildren },
 ) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} class="flex scroll-mt-16 flex-col gap-4">
+    <section id={id} aria-labelledby={`${id}-title`} class="flex flex-col gap-4">
       <SectionHeading id={id}>{label}</SectionHeading>
       {children}
     </section>
