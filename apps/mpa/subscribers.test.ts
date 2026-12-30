@@ -76,6 +76,7 @@ describe("a subscribe form whose ticket the API refuses", () => {
     expect(response.status).toBe(503)
     const page = await response.text()
     expect(page).toContain("Signup is temporarily unavailable")
+    expect(page).toMatch(/<a[^>]*href="\/subscribe"[^>]*>Try again<\/a>/)
     expect(page).not.toContain(`name="ticket"`)
   })
 })
