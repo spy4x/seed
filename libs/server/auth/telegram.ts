@@ -268,8 +268,8 @@ export function telegramLinks(sql: Sql) {
     /**
      * Deletes the person's link codes and the "Link" presses waiting for a Telegram user, so
      * nothing made before links. Called by a password reset, "Remove all" in the review after it, a
-     * password change, and an operator's Block: one made with a stolen session must not link after the account is recovered or
-     * unblocked.
+     * password change, unlinking a way in on the profile, and an operator's Block: one made with a
+     * stolen session must not link after the account is recovered or unblocked.
      */
     async dropPending(userId: number): Promise<void> {
       await sql`

@@ -72,8 +72,9 @@ What else to know:
 A link ends with `/unlink` in the chat, "Unlink" on the profile, or "Unlink Telegram" in the admin
 panel. Each writes an audit row. A password reset or change ends it too, and so does "Remove all" in
 the review of other ways to sign in that follows a reset, which lists a chat linked since. Those
-three, and the admin panel's "Unlink Telegram" and "End sessions", delete every waiting code and
-"Link" press of the person, even when no chat is linked.
+three, unlinking a passkey or linked account on the profile, and the admin panel's "Unlink
+Telegram" and "End sessions", delete every waiting code and "Link" press of the person, even when
+no chat is linked.
 
 A linked account cannot sign in: it only receives notifications and runs commands.
 
@@ -127,9 +128,10 @@ the webhook handling come from `@spy4x/integrations/telegram`.
   enough to use up their tries.
 - Making a code needs a full session, second factor included, and spends the stricter per-user
   rate limit.
-- A password reset or change, "Remove all" in the review after a reset, and an operator's "Unlink
-  Telegram" or "End sessions", delete waiting codes and presses. So one prepared with a stolen
-  session cannot link after the owner or an operator has cleaned up the account.
+- A password reset or change, "Remove all" in the review after a reset, unlinking a passkey or
+  linked account on the profile, and an operator's "Unlink Telegram" or "End sessions", delete
+  waiting codes and presses. So one prepared with a stolen session cannot link after the owner or
+  an operator has cleaned up the account.
 - A linked chat acts as its person, with the second factor counted as passed. Unlike an API token,
   it has no group and no read-only scope.
 - So a product must not offer in the bot any command the app guards with a fresh password or code,

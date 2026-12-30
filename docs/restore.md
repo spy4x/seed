@@ -37,7 +37,8 @@ never overwritten.
    the damage. A snapshot tagged `incomplete` comes from a run that did not finish, so its files
    may be missing. The snapshots of one run share a `run-…` tag, which pairs the database with the
    files.
-5. Restore it by its id. It names the snapshot and its time before it changes anything:
+5. Restore it by its id. It names the snapshot and its time before it changes anything. A guest
+   who has no way to sign in cannot open their account again after a restore:
 
    ```sh
    deno task compose run --build --rm backup restore <snapshot id>
@@ -45,8 +46,8 @@ never overwritten.
 
    Its last step signs everyone out and prints how many sessions, tokens and invitations it ended.
    If it says `RESTORE NOT FINISHED`, run the command it prints before you go on. If it was stopped
-   before `Restore done.`, start again from an empty database. Then read
-   [What a restore undoes](#what-a-restore-undoes).
+   before `Restore done.`, drop the half-restored `<db>`, create it empty again and repeat this
+   step. Keep `<db>_before_restore`. Then read [What a restore undoes](#what-a-restore-undoes).
 
 6. Restart Valkey, so the cache holds nothing newer than the database:
 
@@ -402,6 +403,7 @@ These changes made after the backup are lost, and nothing puts them back by itse
 - a passkey, a sign-in method or an authenticator app added or removed
 - an app's credentials deleted
 - an account or a group deleted
+- a newsletter unsubscribe (the comparison below does not show it)
 
 To find them, compare the restored database with `<db>_before_restore` before you start the app
 (step 6) or at the latest before you drop it (step 7):
@@ -423,7 +425,8 @@ access() {
 diff <(access "<db>_before_restore") <(access "<db>")
 ```
 
-A line with `<` is how it was before the restore, and one with `>` is how it is now. A backup from
+The first difference is the `Compose command` line the task prints, which is not a change. A line
+with `<` is how it was before the restore, and one with `>` is how it is now. A backup from
 an older version can lack a table or a column: leave its line out of the query for both. On a new
 server there is no `<db>_before_restore`, so ask the people who run the product and its groups.
 

@@ -69,7 +69,7 @@ the family with `maxMembers`, such as 6. It needs no `subject`.
 ## Replace the catalog in a product
 
 A product sells its own plans: edit `PLANS` and its price variables, as above, and Seed's tests keep
-passing. They do not read `PLANS`:
+passing. Most of them use a fixed catalog instead of `PLANS`:
 
 - Unit and integration tests run on a fixed catalog of their own, `TEST_PLANS` in
   `libs/domain/billing/test-plans.ts`, a copy of Seed's Free and Pro. A function that reads the
@@ -188,7 +188,8 @@ invitation is refused; with `SIGN_UP=invite` a refused invitation makes no accou
 An import from a file always makes a new group on Free, so there the caps would refuse every file,
 a paying owner's own export included. Instead the import skips the plan's caps on the file's rows
 (`importLimitsOf` in `libs/domain/billing/plans.ts`), and the group arrives like one that stopped
-paying: it can be read, edited and exported, and adding anything asks for the plan. The caps on
+paying: it can be read, edited and exported, and adding anything asks for the plan. Unlike a
+lapsed group, it never had a subscription, so `needsFirstPlan` holds for its owner. The caps on
 uploaded files (`maxAttachments`, `storageBytes`) still hold, as do the file's size limit
 and the limits on free groups and stored imports per person. A free plan with any cap above 0
 refuses a file over its caps, and the import page names the cap.

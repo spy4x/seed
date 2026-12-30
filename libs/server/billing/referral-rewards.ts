@@ -259,9 +259,10 @@ export function referralRewardsJob(
       if (!plan || !amount) continue
       // The group may have been deleted, or changed owner or plan, since it was selected. A transfer of
       // ownership and a deletion lock its row first, as this does, so one still committing is waited
-      // for, and the second statement sees what it wrote. Everything here locks the group, then the
-      // referral, then its credit, as the purge of deleted groups does, so none can deadlock. All
-      // locks are gone before the provider is called.
+      // for, and the second statement sees what it wrote. Everything here that locks more than one
+      // of these rows takes the group, then the referral, then its credit, as the purge of deleted
+      // groups does, so these cannot deadlock each other. All locks are gone before the provider is
+      // called.
       const [credit] = await sql.begin(async (tx) => {
         if (!await lockActiveGroup(tx, row.groupId)) return []
         return await tx<StartedCredit[]>`

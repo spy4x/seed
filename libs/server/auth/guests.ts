@@ -376,8 +376,9 @@ export async function moveGuestGroups(
  * Deletes guest `userId` with everything they own, in the caller's transaction, as the delete for
  * good of an account does: their group change rows, their groups (with everything in them) and
  * the auth user, which takes the `users` row, the keys, the sessions and the rest along. Rows the
- * guest wrote in another person's group lose the author and take a new change sequence
- * ({@link stampAuthoredRows}), so devices pull them. Only a guest: `false`, and nothing deleted,
+ * guest wrote in another person's group lose the author, and those with a `change_sequence` take
+ * a new one ({@link stampAuthoredRows}), so devices pull them; rows of a `deletedWithUser` table
+ * are deleted.Only a guest: `false`, and nothing deleted,
  * for an account that is no guest, or a guest whose group someone else belongs to (nothing lets
  * that happen today, but such a group is not theirs alone).
  */
