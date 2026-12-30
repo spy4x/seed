@@ -479,7 +479,7 @@ Deno.test("a subscription that is no open checkout of a former owner is never re
   })
 })
 
-Deno.test("without a transfer, a second paying subscription is refunded or reported", async (t) => {
+Deno.test("without a transfer, a second paying subscription is refunded or takes over", async (t) => {
   await withSchema(async (sql) => {
     await t.step("beside a paying one it is refunded, and stays so while past due", async () => {
       const s = await scene(sql)
@@ -493,15 +493,15 @@ Deno.test("without a transfer, a second paying subscription is refunded or repor
       expect(await s.previousOwner("sub2")).toBeUndefined()
     })
 
-    await t.step("with an event older than the held one's end it is only reported", async () => {
+    await t.step("a late payment takes over after the held payment fails", async () => {
       const s = await scene(sql)
-      await s.apply("sub1", s.a, { status: Canceled })
+      await s.apply("sub1", s.a, { status: PastDue })
 
-      expect(await s.apply("sub2", s.a, { at: NOW })).toBe("refused")
-      expect(await s.apply("sub2", s.a, { at: NOW, cancelAtPeriodEnd: true })).toBe("stale")
+      expect(await s.apply("sub2", s.a, { at: NOW })).toBe("applied")
+      expect(await s.apply("sub2", s.a, { at: NOW, cancelAtPeriodEnd: true })).toBe("applied")
 
       expect(await s.refundJobs("sub2")).toBe(0)
-      expect(await s.heldId()).toBe(s.idOf("sub1"))
+      expect(await s.heldId()).toBe(s.idOf("sub2"))
     })
   })
 })

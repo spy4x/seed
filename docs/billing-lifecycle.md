@@ -50,12 +50,14 @@ The webhook keeps these rules:
 - A repeated event id changes nothing, so Stripe's retries are safe.
 - A subscription event stores the subscription as Stripe reads it now, not the event's copy, so a
   late or lost event leaves no stale state. A failed read gets 500, so Stripe retries.
-- An older event never rolls the plan back. Events are ordered by Stripe's `created` second, then by
-  kind: created, updated, deleted.
-- A new subscription replaces the held one when it pays (trialing or active) and the held one does
-  not, or when the held one is cancelled. One that does not pay never replaces a live one.
+- Events of one subscription are ordered by Stripe's `created` second, then by kind (created,
+  updated, deleted). An older event cannot roll that subscription back.
+- A new trial or active subscription on a known price takes over even if its event predates the
+  held subscription's cancellation or failed payment. Other subscriptions can replace a cancelled
+  one only with a newer or equally ranked event, and a cancellation never replaces another id.
   When a group or person replaces a cancelled subscription, the webhook records its Stripe id in
-  `billing_replaced_subscriptions`. A late payment event for that id queues no refund. An earlier
+  `billing_replaced_subscriptions`. A late payment for that id stays stale and queues no refund
+  even after the replacement ends. An earlier
   payment time alone cannot rule out a second checkout. The history starts at deployment because
   previous replacements left no subscription id in `billing_events`.
 - A new subscription that pays while the held one pays too is a duplicate, such as two checkouts
