@@ -882,6 +882,8 @@ export default {
   "PlanOffer.buy": "Buy {product}",
   "OwnedPlan.text": "Paid once, with no renewal.",
   "OwnedPlan.ending": "Your subscription ends on {date} and is not charged again.",
+  "OwnedPlan.pastDue":
+    "Your subscription ends on {date} and does not renew. Until then, Stripe may still try to collect the payment that failed.",
   "OwnedPlan.cancel": "You already bought {plan}, so cancelling loses nothing.",
   "PurchaseList.quantity": "Quantity: {count}",
   "PurchaseList.limit": {

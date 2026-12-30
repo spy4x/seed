@@ -23,7 +23,7 @@ import {
   TEST_PRO_PLAN,
   testLimits,
 } from "../../domain/billing/test-plans.ts"
-import { FREE_OWNER, PRO_OWNER } from "./billing-fixtures.ts"
+import { ENDING_OWNER, FREE_OWNER, PRO_OWNER } from "./billing-fixtures.ts"
 import { GroupBillingPanel, type GroupBillingPanelProps } from "./billing-screen.tsx"
 import { GroupPurchases } from "./group-purchases.tsx"
 import { PurchaseList } from "./purchase-list.tsx"
@@ -39,6 +39,7 @@ const OFFER: ProductOffer = {
 }
 const OFFERED: GroupBilling = { ...FREE_OWNER, products: [OFFER] }
 const OWNED: GroupBilling = { ...FREE_OWNER, planId: "pro", owned: true }
+const REPLACED: GroupBilling = { ...ENDING_OWNER, owned: true, seatPrice: null }
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = { document: globalThis.document }
@@ -254,22 +255,23 @@ describe("a plan sold for one payment on the billing tab", () => {
 
     expect(find("billing-plan")!.dataset.state).toBe("owned")
     expect(find("billing-owned")!.textContent).toBe("Paid once, with no renewal.")
+    expect(find("billing-owned-subscription")).toBeNull()
     expect(find("billing-checkout")).toBeNull()
     expect(find("plan-offer")).toBeNull()
   })
 
-  it("says when the replaced subscription ends and offers nothing more to do with it", async () => {
-    await panel({
-      billing: {
-        ...PRO_OWNER,
-        owned: true,
-        seatPrice: null,
-        cancelAtPeriodEnd: true,
-        currentPeriodEnd: new Date("2026-11-04T00:00:00Z"),
-      },
-    })
+  it("warns that Stripe may retry a failed payment on the replaced subscription", async () => {
+    await panel({ billing: { ...REPLACED, status: BillingStatus.PastDue } })
 
-    expect(find("billing-owned-subscription")!.textContent).toContain(
+    expect(find("billing-owned-subscription")!.textContent).toBe(
+      "Your subscription ends on 4 November 2026 and does not renew. Until then, Stripe may still try to collect the payment that failed.",
+    )
+  })
+
+  it("says when the replaced subscription ends and offers nothing more to do with it", async () => {
+    await panel({ billing: REPLACED })
+
+    expect(find("billing-owned-subscription")!.textContent).toBe(
       "Your subscription ends on 4 November 2026 and is not charged again.",
     )
     expect(find("billing-row-card")).toBeNull()

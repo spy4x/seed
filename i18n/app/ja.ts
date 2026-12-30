@@ -834,6 +834,8 @@ export default {
   "PlanOffer.buy": "{product}を購入",
   "OwnedPlan.text": "1回のお支払いで購入済みです。更新はありません。",
   "OwnedPlan.ending": "サブスクリプションは{date}に終了し、以降の請求はありません。",
+  "OwnedPlan.pastDue":
+    "サブスクリプションは{date}に終了し、更新されません。それまでは、失敗したお支払いをStripeが引き続き請求する場合があります。",
   "OwnedPlan.cancel": "{plan}は購入済みのため、解約しても失うものはありません。",
   "PurchaseList.quantity": "数量：{count}",
   "PurchaseList.limit": {

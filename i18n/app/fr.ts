@@ -996,6 +996,8 @@ export default {
   "PlanOffer.buy": "Acheter {product}",
   "OwnedPlan.text": "Payé une seule fois, sans renouvellement.",
   "OwnedPlan.ending": "Votre abonnement prend fin le {date} et ne sera plus débité.",
+  "OwnedPlan.pastDue":
+    "Votre abonnement prend fin le {date} et n’est pas renouvelé. D’ici là, Stripe peut encore tenter d’encaisser le paiement qui a échoué.",
   "OwnedPlan.cancel": "Vous avez déjà acheté {plan}, vous ne perdez donc rien en résiliant.",
   "PurchaseList.quantity": "Quantité\u00a0: {count}",
   "PurchaseList.limit": {

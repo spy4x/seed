@@ -762,6 +762,8 @@ export default {
   "PlanOffer.buy": "购买 {product}",
   "OwnedPlan.text": "一次付款，无需续订。",
   "OwnedPlan.ending": "你的订阅将于{date}终止，之后不再扣款。",
+  "OwnedPlan.pastDue":
+    "你的订阅将于{date}终止，不再续订。在此之前，Stripe 仍可能尝试收取失败的那笔款项。",
   "OwnedPlan.cancel": "你已购买 {plan}，取消订阅不会失去任何权益。",
   "PurchaseList.quantity": "数量：{count}",
   "PurchaseList.limit": {
