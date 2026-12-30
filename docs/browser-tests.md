@@ -123,11 +123,12 @@ runs on `main` for the `nightly` and optional `hourly` schedules, in a workflow 
 (`.woodpecker/e2e-full.yml`) that starts after `ci-browser` has ended, also when that failed. So a
 full scheduled run takes longer from start to end.
 
-`notes-off` and `blog-comment-write` need a stack started with a switch, and skip those tests on
-any other. `deno task e2e:switched` runs each on a stack of its own with its switch
-(`SWITCHED_SPECS` in [`infra/scripts/e2e-local-plan.ts`](../infra/scripts/e2e-local-plan.ts)):
-on both schedules and with `--changed` on a pull request that edits the spec. A new spec that skips
-without a switch goes into that table.
+`notes-off`, `blog-comment-write` and `i18n` need a stack started with a switch for some tests, and
+skip those tests on any other. `deno task e2e:switched` runs each on a stack of its own with its
+switch (`SWITCHED_SPECS` in
+[`infra/scripts/e2e-local-plan.ts`](../infra/scripts/e2e-local-plan.ts)): on both schedules and with
+`--changed` on a pull request that edits the spec. A new spec that skips without a switch goes into
+that table.
 
 Every step of the pipeline is in [the CI guide](woodpecker-ci-setup.md). In Seed's own
 repository, a pull request's `browser`, `lighthouse` and `e2e-smoke` run
