@@ -326,6 +326,30 @@ const screens: Record<string, VNode> = {
     <SignUpCodeScreen
       isSignedIn={false}
       pending={{ email: `ada@example.com`, expiresAt: `2026-10-17T12:15:00.000Z`, label: `🐢🍉🍌` }}
+      loadError={null}
+      loading={false}
+      onRetry={nothing}
+      exists={null}
+      minutes={10}
+      busy={false}
+      error={null}
+      resending={false}
+      resendError={null}
+      onSubmit={nothing}
+      onResend={nothing}
+      onDifferentAddress={nothing}
+      onSignInInstead={nothing}
+      onForgotPassword={nothing}
+    />
+  ),
+  "sign-up code, not loaded": (
+    <SignUpCodeScreen
+      isSignedIn={false}
+      pending={undefined}
+      // The app passes the words in the person's language already.
+      loadError="500"
+      loading={false}
+      onRetry={nothing}
       exists={null}
       minutes={10}
       busy={false}
@@ -343,6 +367,9 @@ const screens: Record<string, VNode> = {
     <SignUpCodeScreen
       isSignedIn={false}
       pending={{ email: `ada@example.com`, expiresAt: `2026-10-17T12:15:00.000Z`, label: `🐢🍉🍌` }}
+      loadError={null}
+      loading={false}
+      onRetry={nothing}
       exists={{ email: `ada@example.com`, password: true, providers: [`google`] }}
       minutes={10}
       busy={false}
