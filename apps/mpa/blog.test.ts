@@ -1005,6 +1005,8 @@ describe("a blog post", () => {
     })
     const { body } = await get("/blog/cron-jobs")
     expect(body).toContain(`data-umami-event="sign-in" data-umami-event-from=`)
+    expect(body).toContain("Already have an account?")
+    expect(body).toContain("You need an invitation to create an account.")
     expect(body).not.toContain("/sign-up")
     expect(body).not.toContain("/try")
   })
