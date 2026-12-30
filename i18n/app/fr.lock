@@ -407,6 +407,11 @@ DigestUnsubscribe.submit	1160ac5dc178be43
 DigestUnsubscribe.title	eae6e735a6783fd1
 DigestUnsubscribe.unavailable	bba79febc0030093
 DigestUnsubscribe.unsubscribing	bbe8574175aba84f
+EditorSave.failed	d3b788f828c40402
+EditorSave.local	ade5400f2170d79f
+EditorSave.note	52bde285af7e9c76
+EditorSave.review	f90382070058e444
+EditorSave.tag	3a407d676ca03ca2
 EmailScreen.addTitle	ca8aa4030a3408ff
 EmailScreen.banner	395bae84621159d7
 EmailScreen.cancel	19766ed6ccb2f4a3
