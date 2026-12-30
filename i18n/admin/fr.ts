@@ -298,6 +298,7 @@ export default {
   "AdminBilling.planKeptUntil": "Forfait conservé jusqu’au {date}",
   "AdminBilling.onFreeSince": "Au forfait Gratuit depuis le {date}",
   "AdminBilling.wouldBe": "serait de {amount}",
+  "AdminBilling.noPaymentYet": "Aucun paiement pour l’instant",
   "AdminBilling.seatPrice": "{seats} × {price}",
   "AdminBilling.billedYearly": "{amount} facturés à l’année",
   "AdminBilling.title": "Facturation",
@@ -328,7 +329,7 @@ export default {
   "AdminBilling.keyNumbers": "Chiffres clés",
   "AdminBilling.mrr": "Revenu mensuel récurrent",
   "AdminBilling.mrrHint":
-    "Abonnements actifs et impayés, au prix catalogue. Un abonnement annuel compte pour son prix divisé par 12. Les essais comptent pour 0.",
+    "Abonnements actifs et impayés ayant déjà donné lieu à un paiement, au prix catalogue. Un abonnement annuel compte pour son prix divisé par 12. Les essais comptent pour 0.",
   "AdminBilling.payingGroups": "Groupes payants",
   "AdminBilling.pastDueCount": "Impayés : {count}",
   "AdminBilling.inTrial": "En essai",
@@ -470,6 +471,7 @@ export default {
   "AdminBillingCustomer.unknownPrice":
     "Prix inconnu : Stripe facture un prix qui ne correspond à aucun forfait ici",
   "AdminBillingCustomer.duringTrial": "{amount} pendant l’essai, {detail}",
+  "AdminBillingCustomer.noPaymentYet": "{amount}, aucun paiement pour l’instant",
   "AdminBillingCustomer.seatsTotal": "{detail} = {amount}",
   "AdminBillingCustomer.loadingLastPayment": "Chargement du dernier paiement",
   "AdminBillingCustomer.noneYet": "Aucun pour l’instant",

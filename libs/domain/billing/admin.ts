@@ -74,7 +74,7 @@ export const BILLING_AUDIT_EVENT_TYPES: readonly BillingAuditEvent[] = Object.va
   BILLING_AUDIT_EVENTS,
 ).sort((a, b) => a - b)
 
-/** The list's status chips. `paying` (active and past due) is the default. */
+/** The list's status chips. `paying` (active or past due, and has paid) is the default. */
 export type AdminBillingStatusFilter =
   | "paying"
   | "trial"
@@ -163,7 +163,13 @@ export interface AdminBillingCustomer {
   cancelAtPeriodEnd: boolean
   trialEnd: string | null
   pastDueSince: string | null
+  /** The provider once reported it active, which decides the group's plan, not whether it paid. */
   everActive: boolean
+  /**
+   * The subscription has paid, by its receipts. One from before receipts were kept counts as paid
+   * once it was ever active.
+   */
+  hasPaid: boolean
   /**
    * The subscription's customer was handed over by a transfer of ownership, so the subscription
    * belongs to, and is paid by, the group's previous owner.
@@ -219,9 +225,9 @@ export type AdminBillingListResponse =
 
 /** The figures above the list. */
 export interface AdminBillingFigures {
-  /** List price × seats of every active and past-due subscription, one entry per currency. */
+  /** List price × seats of every subscription in {@link paying}, one entry per currency. */
   monthlyRevenue: Money[]
-  /** Active and past-due subscriptions. */
+  /** Active and past-due subscriptions that have paid. */
   paying: number
   /** The past-due ones among {@link paying}. */
   pastDue: number
@@ -384,24 +390,24 @@ export function listPriceOf(
 }
 
 /**
- * What the subscription adds to monthly recurring revenue: its list price while active or past due,
- * zero during a trial (time at no charge is a trial too) and after it ends. `null` for a price no
- * plan maps to.
+ * What the subscription adds to monthly recurring revenue: its list price while active or past due
+ * once it has paid, whatever the discount. Zero before its first payment, during a trial (time at
+ * no charge is a trial too) and after it ends. `null` for a price no plan maps to.
  */
 export function monthlyRevenueOf(
-  customer: PricedCustomer & Pick<AdminBillingCustomer, "status">,
+  customer: PricedCustomer & Pick<AdminBillingCustomer, "status" | "hasPaid">,
   catalog: readonly Plan[] = PLANS,
 ): Money | null {
   const price = listPriceOf(customer, catalog)
   if (price === null) return null
-  const counts = customer.status === BillingStatus.Active ||
-    customer.status === BillingStatus.PastDue
+  const counts = customer.hasPaid &&
+    (customer.status === BillingStatus.Active || customer.status === BillingStatus.PastDue)
   return counts ? price : { amount: 0, currency: price.currency }
 }
 
 /** Monthly recurring revenue over `customers`, one sum per currency, never mixed, by currency. */
 export function monthlyRevenue(
-  customers: readonly (PricedCustomer & Pick<AdminBillingCustomer, "status">)[],
+  customers: readonly (PricedCustomer & Pick<AdminBillingCustomer, "status" | "hasPaid">)[],
   catalog: readonly Plan[] = PLANS,
 ): Money[] {
   const sums = new Map<string, number>()

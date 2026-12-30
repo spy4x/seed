@@ -189,6 +189,7 @@ const customer: AdminBillingDetail = {
     trialEnd: null,
     pastDueSince: null,
     everActive: true,
+    hasPaid: true,
     handedOver: false,
     founding: false,
     previousOwner: null,
