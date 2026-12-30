@@ -21,7 +21,8 @@
  *
  * Before anything is sent, the deploy stops when the working tree has uncommitted changes,
  * untracked files included, because the copy sends the files as they are on disk and what runs on
- * the server would then match no commit. `--allow-dirty` sends them anyway. It stops when the env
+ * the server would then match no commit. `--allow-dirty` sends them anyway except on Seed's demo,
+ * which requires a clean commit verified by the hourly scheduler. It stops when the env
  * file's `.age` file is newer and a key is present but comparison fails or finds differences, even
  * with that flag. Without a key it warns and uses the local file (env-age.ts).
  * It stops when the env file does not set `ENV=prod`. It also stops when a
@@ -62,6 +63,7 @@
  */
 
 import { error, log, success } from "./+lib.ts"
+import { join } from "@std/path"
 import { createEnvReader, readEnvVar } from "@spy4x/server/config"
 import { shellQuote } from "@spy4x/platform/universal/shell"
 import { deployLockPath, type DeployTarget, withDeployLock, withServerLock } from "./deploy-lock.ts"
@@ -568,9 +570,10 @@ export function planDeploy(
 }
 
 /** Runs one step with the terminal attached. Returns its exit code. */
-async function run(step: DeployStep): Promise<number> {
+async function run(step: DeployStep, cwd?: string): Promise<number> {
   try {
     const command = new Deno.Command(step.command, {
+      cwd,
       args: step.args,
       stdin: "inherit",
       stdout: "inherit",
@@ -640,8 +643,11 @@ export async function runSteps(
 async function lockPathFor(argv: readonly string[]) {
   const { envFilePath } = parseDeployArgs(argv)
   let target: DeployTarget
+  let demo: boolean
   try {
-    target = readDeployTarget(await readEnvFile(envFilePath))
+    const values = await readEnvFile(envFilePath)
+    target = readDeployTarget(values)
+    demo = values.DEMO_MODE === "true"
   } catch (err) {
     throw new Error(describeEnvFileError(err, envFilePath), { cause: err })
   }
@@ -649,34 +655,91 @@ async function lockPathFor(argv: readonly string[]) {
   if (!home) {
     throw new Error(`HOME is not set, so the deploy has no place for its lock file. Set HOME.`)
   }
-  return { local: deployLockPath(home, target), target, envFilePath }
+  return { local: deployLockPath(home, target), target, envFilePath, home, demo }
+}
+
+/** Products remove this file (docs/products.md). A local deletion must not bypass the gate. */
+async function seedDemoCommit() {
+  const commit = await readHeadCommit()
+  if (!commit) throw new Error("The demo needs a full HEAD commit. Check out tested main.")
+  const marker = await new Deno.Command("git", {
+    args: ["--no-replace-objects", "ls-tree", commit, "--", "AGENTS.seed.md"],
+  }).output()
+  if (!marker.success) throw new Error("Cannot identify the demo. Check the Git checkout.")
+  return marker.stdout.length ? commit : undefined
+}
+
+/** Never copy a mutable checkout or read its rsync filters after checking the demo. */
+async function demoSource(dir: string, commit: string) {
+  const source = join(dir, "source")
+  await Deno.mkdir(source)
+  const checkout = await new Deno.Command("git", {
+    args: [`--work-tree=${source}`, "read-tree", "--reset", "-u", "--no-sparse-checkout", commit],
+    env: { GIT_INDEX_FILE: join(dir, "index"), GIT_NO_REPLACE_OBJECTS: "1" },
+    stderr: "inherit",
+  }).output()
+  if (!checkout.success) throw new Error(`Could not check out verified demo commit ${commit}.`)
+  const changelog = "apps/mpa/changelog.json"
+  await Deno.copyFile(changelog, join(source, changelog))
+  return source
 }
 
 async function main(): Promise<void> {
   let code: number
   try {
-    const { local, target, envFilePath } = await lockPathFor(Deno.args)
+    const { local, target, envFilePath, home, demo } = await lockPathFor(Deno.args)
     const read = async (file: string) => {
       const values = await readEnvFile(file)
       if (file === envFilePath) {
         const current = readDeployTarget(values)
-        if (current.path !== target.path || current.server !== target.server) {
+        if (
+          current.path !== target.path || current.server !== target.server ||
+          (values.DEMO_MODE === "true") !== demo
+        ) {
           throw new Error("The deploy target changed while waiting. Run the deploy again.")
         }
       }
       return values
     }
+    const commit = demo ? await seedDemoCommit() : undefined
+    const prepare = async () => {
+      if (!commit) {
+        if (demo && await seedDemoCommit()) throw new Error("Demo changed. Retry the deploy.")
+        return await prepareDeploy(Deno.args, read)
+      }
+      if ((await readWorkingTreeStatus()).trim()) {
+        throw new Error(
+          "Commit or stash all demo changes first. The demo cannot use --allow-dirty.",
+        )
+      }
+      const selector = join(home, ".local/lib/seed-hourly.sh")
+      const result = await new Deno.Command(selector, { args: ["--verify", commit] }).output()
+      if (!result.success || new TextDecoder().decode(result.stdout) !== commit + "\n") {
+        throw new Error(`No verified hourly pass for ${commit}. Check the scheduler and retry.`)
+      }
+      const steps = await prepareDeploy(Deno.args.filter((arg) => arg !== ALLOW_DIRTY_FLAG), read)
+      if (await readHeadCommit() !== commit) throw new Error("HEAD changed. Retry the demo deploy.")
+      return steps
+    }
     code = await withDeployLock(local, async () => {
       // Refuse invalid input before SSH, and recheck after waiting on the server.
-      await prepareDeploy(Deno.args, read)
+      await prepare()
       return await withServerLock(target, async (guard) => {
-        const steps = await prepareDeploy(Deno.args, read)
-        return await runSteps(steps, (step) => {
-          const args = step.command === "ssh"
-            ? [target.server, `${guard()} && sh -c ${shellQuote(step.args[1])}`]
-            : [`--rsync-path=${guard()} && rsync`, ...step.args]
-          return run({ ...step, args })
-        })
+        const steps = await prepare()
+        const dir = commit
+          ? await Deno.makeTempDir({ dir: join(home, ".local/state/seed-deploy") })
+          : undefined
+        try {
+          const source = dir && commit ? await demoSource(dir, commit) : undefined
+          return await runSteps(steps, (step) => {
+            const args = step.command === "ssh"
+              ? [target.server, `${guard()} && sh -c ${shellQuote(step.args[1])}`]
+              : [`--rsync-path=${guard()} && rsync`, ...step.args]
+            return run({ ...step, args }, step === steps[0] ? source : undefined)
+          })
+        } finally {
+          if (dir) await Deno.remove(dir, { recursive: true })
+        }
       })
     })
   } catch (err) {
