@@ -143,6 +143,7 @@ async function setUp(sql: postgres.Sql, plan: Plan = { limits: {} }) {
     attachments: (name) =>
       new PostgresAttachmentRepository(sql, KINDS.find((kind) => kind.name === name)!, KINDS),
     files: store.files,
+    recordFileAccess: adminGroupRows(sql, KINDS).recordFileAccess,
     groups: {
       roleOf: async (id, userId) =>
         (await members.repository.getForMember(id, userId))?.role ?? null,

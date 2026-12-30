@@ -104,8 +104,8 @@ export function seatSyncJob(
     const result = await provider.updateQuantity({
       subscriptionId: row.providerSubscriptionId,
       quantity: members,
-      // A retry of this row asks for the same count with the same key; a later count gets its own.
-      idempotencyKey: `seats:${event.id}:${members}`,
+      // Stripe can replay a cached 500. Each attempt sets the total with a fresh key.
+      idempotencyKey: `seats:${event.id}:${members}:${uuidV7()}`,
     })
     if (!result.ok) {
       throw new Error(

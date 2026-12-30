@@ -233,9 +233,11 @@ export default {
   "GroupEditor.switch": "Cambiar a este grupo",
   "GroupEditor.transfer": "Transferir la propiedad",
   "GroupEditor.export": "Exportar como JSON",
-  "GroupEditor.exportHint": "El único que puedes volver a importar",
+  "GroupEditor.exportHint":
+    "El único que puedes volver a importar. No incluye los archivos adjuntos.",
   "GroupEditor.exportSpreadsheets": "Exportar como hojas de cálculo",
-  "GroupEditor.exportSpreadsheetsHint": "Un ZIP para hojas de cálculo o contabilidad",
+  "GroupEditor.exportSpreadsheetsHint":
+    "Un ZIP para hojas de cálculo o contabilidad. No incluye los archivos adjuntos.",
   "GroupEditor.exporting": "Preparando…",
   "GroupEditor.offline": "Estás sin conexión",
   "GroupEditor.moveAll": "Mover todos los datos…",
@@ -355,6 +357,7 @@ export default {
     "Este archivo viene de una versión más nueva de la app. Actualiza la app o vuelve a exportar desde la misma versión.",
   "GroupImport.notExport": "Este no es un archivo de exportación de grupo.",
   "GroupImport.tooLarge": "El archivo ocupa más de {size} MB.",
+  "GroupImport.uploading": "Subiendo el archivo…",
   "GroupImport.checking": "Revisando el archivo…",
   "GroupImport.contains": "Contiene: {contents}.",
   "GroupImport.skipped": "No se importará, porque está desactivado en esta app: {contents}.",
@@ -369,6 +372,7 @@ export default {
     "Necesitas conexión para revisar e importar un archivo. Tu archivo sigue seleccionado.",
   "GroupImport.file": "Archivo exportado",
   "GroupImport.fileHint": "Un archivo .json exportado de un grupo, de hasta {size} MB.",
+  "GroupImport.fileHintAnySize": "Un archivo .json exportado de un grupo, de cualquier tamaño.",
   "GroupImport.browse": "Elegir un archivo",
   "GroupImport.chooseAnother": "Elegir otro archivo",
   "GroupImport.retry": "Reintentar",
@@ -386,6 +390,14 @@ export default {
       "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} notas. Este archivo tiene {notes}.",
     "other":
       "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} notas. Este archivo tiene {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} nota. Este archivo tiene más.",
+    "many":
+      "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} notas. Este archivo tiene más.",
+    "other":
+      "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} notas. Este archivo tiene más.",
   },
   "GroupImport.planMembers": {
     "one":
@@ -967,6 +979,8 @@ export default {
   "PlanOffer.buy": "Comprar {product}",
   "OwnedPlan.text": "Pagado una sola vez, sin renovaciones.",
   "OwnedPlan.ending": "Tu suscripción termina el {date} y no se te vuelve a cobrar.",
+  "OwnedPlan.pastDue":
+    "Tu suscripción termina el {date} y no se renueva. Hasta entonces, Stripe todavía puede intentar cobrar el pago que falló.",
   "OwnedPlan.cancel": "Ya has comprado {plan}, así que no pierdes nada al cancelar.",
   "PurchaseList.quantity": "Cantidad: {count}",
   "PurchaseList.limit": {
@@ -1927,6 +1941,10 @@ export default {
   "ProfileSecurity.turningOn": "Activando…",
   "ProfileSecurity.turnOn": "Activar",
   "ProfileSecurity.turnOffTitle": "¿Desactivar la verificación en dos pasos?",
+  "ProfileSecurity.usePasskey": "Usar mi inicio de sesión reciente con llave de acceso",
+  "ProfileSecurity.turnOffWarning": "Al iniciar sesión ya no se pedirá un código.",
+  "ProfileSecurity.passkeyRetry":
+    "Si la última vez iniciaste sesión de otra forma o hace más de cinco minutos, vuelve a iniciar sesión con tu llave de acceso. Luego regresa e inténtalo de nuevo en los siguientes cinco minutos.",
   "ProfileSecurity.turnOffCode":
     "Al iniciar sesión ya no se pedirá un código. Escribe un código de tu app de autenticación para confirmar que eres tú. Puedes volver a activar la verificación en dos pasos cuando quieras.",
   "ProfileSecurity.turnOffPassword":

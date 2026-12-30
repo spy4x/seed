@@ -186,6 +186,38 @@ async function scene(sql: postgres.Sql) {
   }
 }
 
+for (const change of ["transfer", "deletion"]) {
+  Deno.test(`a late payment for a replaced subscription queues no refund after group ${change}`, async () => {
+    await withSchema(async (sql) => {
+      const s = await scene(sql)
+      expect(await s.apply("old", s.a)).toBe("applied")
+      const late = s.eventOf("old", s.a)
+      expect(await s.apply("old", s.a, { status: Canceled })).toBe("applied")
+      expect(await s.apply("new", s.a, { customer: "old" })).toBe("applied")
+      if (change === "transfer") {
+        await s.transfer(s.b, s.a)
+      } else {
+        expect(await s.apply("new", s.a, { customer: "old", status: Canceled })).toBe("applied")
+        expect(await s.repository.softDelete(s.groupId, s.a)).not.toBeNull()
+      }
+      const current = await s.billing.get(s.groupId)
+      const customer = await s.billing.customerOf(s.groupId)
+
+      const result = await s.billing.applyEvent(late)
+
+      expect(await s.refundJobs("old")).toBe(0)
+      const duplicates = await sql`
+        SELECT 1 FROM billing_duplicate_subscriptions
+        WHERE group_id = ${s.groupId} AND provider_subscription_id = ${s.idOf("old")}
+      `
+      expect(duplicates).toHaveLength(0)
+      expect(result).toBe("stale")
+      expect(await s.billing.get(s.groupId)).toEqual(current)
+      expect(await s.billing.customerOf(s.groupId)).toBe(customer)
+    })
+  })
+}
+
 Deno.test("a first checkout paid after group deletion is cancelled and refunded once", async () => {
   await withSchema(async (sql) => {
     const s = await scene(sql)
