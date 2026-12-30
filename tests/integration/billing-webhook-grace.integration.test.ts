@@ -36,8 +36,11 @@ async function webhook(sql: postgres.Sql, personal = false) {
     log: () => {},
   })
   return {
-    get: () => billing.get(groupId),
-    owner,
+    async get() {
+      if (!personal) return await billing.get(groupId)
+      const held = await new PostgresPersonalBillingRepository(sql).get(owner)
+      return held && { ...held, groupId }
+    },
     async send(n: number, status: string, now: SubscriptionStatus, subscriptionId = "sub_1") {
       current = now
       const body = subscriptionEvent({
@@ -78,10 +81,79 @@ Deno.test("a late update cannot backdate grace before the failed payment", async
   })
 })
 
+for (const personal of [false, true]) {
+  Deno.test(`a retry delivered first cannot extend ${personal ? "personal" : "group"} grace`, async () => {
+    await withSchema(async (sql) => {
+      const { send, get } = await webhook(sql, personal)
+      await send(42, "active", PastDue)
+      await send(46, "past_due", PastDue)
+      expect(await send(44, "past_due", PastDue)).toBe("stale")
+      expect(await send(44, "past_due", PastDue)).toBe("duplicate")
+      const held = await get()
+      expect(held?.pastDueSince).toEqual(day(44))
+      expect(effectivePlanId(held, new Date(day(51).getTime() - 1), 7)).toBe(PRO_PLAN_ID)
+      expect(effectivePlanId(held, day(51), 7)).toBe(FREE_PLAN_ID)
+      expect(await send(45, "past_due", Active)).toBe("stale")
+      expect((await get())?.status).toBe(PastDue)
+      expect((await get())?.pastDueSince).toEqual(day(44))
+    })
+  })
+}
+
+Deno.test("a recovery read as overdue separates two failures", async () => {
+  await withSchema(async (sql) => {
+    const { send, get } = await webhook(sql)
+    await send(28, "active", Active)
+    await send(30, "past_due", PastDue)
+    await send(42, "active", PastDue)
+    await send(44, "past_due", PastDue)
+    expect((await get())?.pastDueSince).toEqual(day(44))
+  })
+})
+
+Deno.test("a late recovery protects the current period even after a previous activation", async () => {
+  await withSchema(async (sql) => {
+    const { send, get } = await webhook(sql)
+    await send(28, "active", Active)
+    await send(46, "past_due", PastDue)
+    expect(await send(42, "active", PastDue)).toBe("stale")
+    await send(44, "past_due", PastDue)
+    await send(30, "past_due", PastDue)
+    expect((await get())?.pastDueSince).toEqual(day(44))
+  })
+})
+
+Deno.test("a late recovery separates an old failure already held from a newer retry", async () => {
+  await withSchema(async (sql) => {
+    const { send, get } = await webhook(sql)
+    await send(28, "active", Active)
+    await send(30, "past_due", PastDue)
+    await send(46, "past_due", PastDue)
+    expect(await send(42, "active", PastDue)).toBe("stale")
+    expect((await get())?.pastDueSince).toEqual(day(46))
+    await send(44, "past_due", PastDue)
+    expect((await get())?.pastDueSince).toEqual(day(44))
+  })
+})
+
+Deno.test("a previous failure cannot shorten grace after recovery or on another subscription", async () => {
+  await withSchema(async (sql) => {
+    const { send, get } = await webhook(sql)
+    await send(42, "active", Active)
+    await send(44, "past_due", PastDue)
+    await send(48, "active", Active)
+    expect(await send(45, "past_due", PastDue)).toBe("stale")
+    expect(await get()).toMatchObject({ status: Active, pastDueSince: null })
+    await send(52, "past_due", PastDue)
+    expect(await send(46, "past_due", PastDue)).toBe("stale")
+    await send(50, "past_due", PastDue, "sub_old")
+    expect((await get())?.pastDueSince).toEqual(day(52))
+  })
+})
+
 Deno.test("a stale activation earns personal grace without reviving a canceled plan", async () => {
   await withSchema(async (sql) => {
-    const { send, owner } = await webhook(sql, true)
-    const get = () => new PostgresPersonalBillingRepository(sql).get(owner)
+    const { send, get } = await webhook(sql, true)
     await send(44, "past_due", PastDue)
     expect(await send(42, "active", PastDue)).toBe("stale")
     expect(await get()).toMatchObject({ status: PastDue, everActive: true, pastDueSince: day(44) })

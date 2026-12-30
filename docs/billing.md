@@ -8,7 +8,7 @@ on the Free plan. A person can also hold one subscription of their own, a
 [personal plan](#personal-plans). Stripe owns the money and the subscription. The app keeps only
 what Stripe's webhooks report and never decides a plan on its own. For a subscription event, the
 webhook reads the subscription again from Stripe for the current plan and status. The event's own
-status tells the app whether the subscription had paid or was past due at the time of the event.
+status tells the app whether the subscription was active or past due at the time of the event.
 A failed read answers 500, and Stripe sends the event again.
 
 **You need:**

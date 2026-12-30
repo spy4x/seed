@@ -588,6 +588,8 @@ CREATE TABLE subscriptions (
     -- When the provider first reported it past due: the grace period counts from here. A
     -- later past-due event keeps it; any other status clears it.
     past_due_since TIMESTAMPTZ,
+    -- A late failure can correct grace only after the last known non-overdue state.
+    grace_after TIMESTAMPTZ,
     -- When the trial ends, as the provider last reported it; `NULL` without a trial.
     trial_end TIMESTAMPTZ,
     -- The seats the provider last reported the subscription bills. A per-member plan bills
@@ -649,6 +651,7 @@ CREATE TABLE user_subscriptions (
     provider_event_rank INT2 NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     past_due_since TIMESTAMPTZ,
+    grace_after TIMESTAMPTZ,
     trial_end TIMESTAMPTZ,
     quantity INTEGER,
     ever_active BOOLEAN DEFAULT FALSE NOT NULL,
