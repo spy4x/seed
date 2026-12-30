@@ -74,6 +74,8 @@ export default {
   "SubscribeForm.botCheckRefused": "Подтвердите, что вы человек, и попробуйте ещё раз.",
   "SubscribeForm.botCheckNoScript":
     "Для проверки на робота нужен JavaScript. Включите его в браузере, чтобы подписаться.",
+  "SubscribeForm.ticketRefused":
+    "Форма ещё не была готова, поэтому ничего не отправлено. Подождите несколько секунд и снова нажмите «Подписаться».",
   "SubscriptionConfirm.askAgain": "Получить новую ссылку",
   "SubscriptionConfirm.doneTitle": "Вы подписались",
   "SubscriptionConfirm.doneText":

@@ -8,7 +8,7 @@ import AppWrapper from "./routes/_app.tsx"
 import Home from "./routes/index.tsx"
 import { handler as blogIndex } from "./routes/[[lang]]/blog/index.tsx"
 import { handler as blogPost, POST_NOT_FOUND } from "./routes/[[lang]]/blog/[slug].tsx"
-import { handler as rss } from "./routes/rss.xml.ts"
+import { handler as rss } from "./routes/[[lang]]/rss.xml.ts"
 import { handler as sitemap } from "./routes/sitemap.xml.ts"
 import { handler as llms } from "./routes/llms.txt.ts"
 import { blogLinkMiddleware } from "./blog.ts"
@@ -174,9 +174,10 @@ async function blogSite(
     .appWrapper(view(AppWrapper))
     .layout("*", view(Layout))
     .route("/", { component: view(Home) })
+    .route("/de", { component: view(Home) })
     .get("{/:lang}?/blog", blogIndex.GET!)
     .get("{/:lang}?/blog/:slug", blogPost.GET!)
-    .get("/rss.xml", rss.GET!)
+    .get("{/:lang}?/rss.xml", rss.GET!)
     .get("/sitemap.xml", sitemap.GET!)
     .get("/llms.txt", llms.GET!)
     .handler()
@@ -1158,7 +1159,7 @@ describe("a figure in a post (#620)", () => {
   it("shows the figure's own text in the RSS feed in its place", async () => {
     const { get } = await blogSite({
       ...listing([]),
-      "/api/blog/feed": () => Response.json({ posts: [withFigures] }),
+      "/api/blog/feed?language=en": () => Response.json({ posts: [withFigures] }),
     })
     const { body } = await get("/rss.xml")
 
@@ -1173,7 +1174,30 @@ describe("a figure in a post (#620)", () => {
 describe("the RSS feed", () => {
   const feed = (posts: unknown[]): Answers => ({
     ...listing([]),
-    "/api/blog/feed": () => Response.json({ posts }),
+    "/api/blog/feed?language=en": () => Response.json({ posts }),
+  })
+
+  it("asks for the language of its address and describes that language's blog", async () => {
+    const { get, asked } = await blogSite({
+      ...listing([NEWER, GERMAN]),
+      "/api/blog/feed?language=en": () => Response.json({ posts: [FULL] }),
+      "/api/blog/feed?language=de": () => Response.json({ posts: [GERMAN_FULL] }),
+    })
+
+    const english = await get("/rss.xml")
+    expect(asked).toContain(`/api/blog/feed?language=en`)
+    expect(english.body).toContain(`<language>en</language>`)
+
+    const { status, body } = await get("/de/rss.xml")
+    expect(asked).toContain(`/api/blog/feed?language=de`)
+    expect(status).toBe(200)
+    const channel = body.split(`<item>`)[0]
+    expect(channel).toContain(`<language>de</language>`)
+    expect(channel).toContain(`<title>Seed-Blog</title>`)
+    expect(channel).toContain(`<link>${site}/de/blog</link>`)
+    expect(channel).toContain(`<description>Was wir bauen und was wir dabei lernen.</description>`)
+    expect(channel).toContain(`<atom:link href="${site}/de/rss.xml" rel="self"`)
+    expect(body).toContain(`<guid isPermaLink="true">${site}/de/blog/hallo-welt</guid>`)
   })
 
   it("carries every post the API gives with its link, date and full HTML", async () => {
@@ -1214,7 +1238,7 @@ describe("the RSS feed", () => {
       })
     const { get } = await blogSite({
       ...listing([NEWER]),
-      "/api/blog/feed": refused,
+      "/api/blog/feed?language=en": refused,
       "/api/blog/posts/cron-jobs": refused,
     })
 
@@ -1321,6 +1345,36 @@ describe("the Blog link", () => {
 
     expect(header(body)).not.toContain(`href="/de/blog"`)
     expect(body).not.toContain(`application/rss+xml`)
+  })
+
+  it("links the feed of the page's language in the head and in the blog index", async () => {
+    const { get } = await blogSite(listing([NEWER, GERMAN]))
+
+    for (const path of [`/de`, `/de/blog`]) {
+      expect((await get(path)).body).toContain(
+        `<link rel="alternate" type="application/rss+xml" title="Seed-Blog" href="${site}/de/rss.xml"`,
+      )
+    }
+    const { body } = await get("/de/blog")
+    const link = body.match(/<a [^>]*data-e2e="blog-rss"[^>]*>/)?.[0]
+    expect(link).toContain(`href="/de/rss.xml"`)
+  })
+
+  it("links no feed from a page whose language has no live post", async () => {
+    for (
+      const [posts, paths] of [
+        [[NEWER], [`/de`, `/de/blog`]],
+        [[GERMAN], [`/`, `/blog`]],
+      ] as const
+    ) {
+      const { get } = await blogSite(listing([...posts]))
+      for (const path of paths) {
+        const { status, body } = await get(path)
+        expect(status).toBe(200)
+        expect(body).not.toContain(`application/rss+xml`)
+        expect(body).not.toContain(`data-e2e="blog-rss"`)
+      }
+    }
   })
 
   it("is hidden while no post is live, and while the API has never answered", async () => {

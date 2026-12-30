@@ -392,7 +392,7 @@ export function SiteFrame(
             rel="alternate"
             type="application/rss+xml"
             title={t.t(`Blog.name`, { site: SITE_NAME })}
-            href={`${origin}${RSS_PATH}`}
+            href={`${origin}${href(RSS_PATH)}`}
           />
         )}
       </Head>

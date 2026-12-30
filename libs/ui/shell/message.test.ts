@@ -164,6 +164,7 @@ const REASONS: Record<ErrorReason, true> = {
   TOO_MANY_CREDENTIALS: true,
   TOO_MANY_LINKS: true,
   TOO_MANY_TOKENS: true,
+  SUBSCRIBE_TICKET_REFUSED: true,
   TOO_SOON: true,
   TRACKING_OFF: true,
   UNKNOWN_PLAN: true,

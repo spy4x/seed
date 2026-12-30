@@ -245,6 +245,8 @@ export default {
     "Nach dem Veröffentlichen ist die Adresse gesperrt. Ändere sie über „URL ändern“.",
   "Reason.SLUG_TAKEN": "Diese Adresse ist schon vergeben. Nimm bitte eine andere.",
   "Reason.SLUG_UNCHANGED": "Das ist schon die aktuelle Adresse.",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "Das Formular war noch nicht bereit, deshalb wurde nichts gesendet. Warte ein paar Sekunden und versuche es dann noch einmal.",
   "Reason.SOURCE_NOT_FOUND": "Diese Quelle gibt es nicht mehr.",
   "Reason.TAG_LIMIT_REACHED": "Diese Gruppe kann keine weiteren Tags haben. Lösche zuerst einen.",
   "Reason.TAG_NAME_TAKEN": "Einen Tag mit diesem Namen gibt es schon.",

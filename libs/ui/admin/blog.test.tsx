@@ -638,6 +638,8 @@ describe("the blog editor", () => {
       coverAlt: null,
     }
     const value = { ...blogDraftOf(saved), language: "de" as const }
+    // The last one, so a website that serves several never picks its default here.
+    const other = SITE_LANGUAGES.findLast((language) => language !== value.language)!
     await mount(
       <AdminBlogEditorScreen {...editorProps(calls, { value, originals: [english, german] })} />,
     )
@@ -648,7 +650,7 @@ describe("the blog editor", () => {
 
     await choose(
       "select[data-e2e=admin-blog-language]",
-      "es",
+      other,
     )
     await choose(
       "select[data-e2e=admin-blog-translation-of]",
@@ -656,7 +658,7 @@ describe("the blog editor", () => {
     )
 
     expect(calls).toEqual([
-      ["change", { ...value, language: "es" }],
+      ["change", { ...value, language: other }],
       ["change", {
         ...value,
         translationOf: english.id,

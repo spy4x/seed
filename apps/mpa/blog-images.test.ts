@@ -6,7 +6,7 @@ import { renderBlogBody } from "@server/blog/render.ts"
 import Layout from "./routes/_layout.tsx"
 import AppWrapper from "./routes/_app.tsx"
 import { handler as imageFile } from "./routes/blog/images/[id]/[file].ts"
-import { handler as rss } from "./routes/rss.xml.ts"
+import { handler as rss } from "./routes/[[lang]]/rss.xml.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
 
@@ -127,6 +127,7 @@ describe(`an image in a blog post`, () => {
     }
     const { get } = imageSite({
       "/api/blog/posts": () => Response.json({ posts: [] }),
+      // The fake answers by path alone, so the language query is not part of the key.
       "/api/blog/feed": () => Response.json({ posts: [post] }),
     })
     const feed = await get(`/rss.xml`)
