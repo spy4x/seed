@@ -10,6 +10,7 @@ import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards
 import { createAuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
 import type { UserSignedOutEvent } from "../../apps/api/cqrs/events.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { MailTransport } from "@server/mail/mail.ts"
 import {
   fakeTotpFailures,
   generousLimits,
@@ -58,6 +59,7 @@ async function buildApps(sql: postgres.Sql) {
         emailCodeFailures: fakeTotpFailures([]),
         requestEmailCode: () => Promise.resolve(),
         botCheck: BOT_CHECK_OFF,
+        mail: { transport: MailTransport.Console },
       }),
     )
     app.get(

@@ -29,7 +29,7 @@ export interface PushDevicesSectionProps {
   pending: boolean
   /**
    * Registering a device needs the browser's push manager. Without it there is no "Add this
-   * device" button.
+   * device" button, and the section says this browser or app can't receive push.
    */
   onRegister?: () => void
   onRemove: (deviceId: string) => void
@@ -58,7 +58,9 @@ export function PushDevicesSection(
               title={t.t(`ProfileNotifications.emptyTitle`)}
               headingLevel={3}
               inset
-              description={t.t(`ProfileNotifications.emptyText`)}
+              description={t.t(
+                onRegister ? `ProfileNotifications.emptyText` : `ProfileNotifications.unsupported`,
+              )}
               action={onRegister && <AddDevice onClick={onRegister} busy={pending} />}
             />
           </Card>
@@ -116,6 +118,9 @@ export function PushDevicesSection(
               <div>
                 <AddDevice onClick={onAdd} busy={pending} />
               </div>
+            )}
+            {!onRegister && (
+              <p class="text-sm text-muted">{t.t(`ProfileNotifications.unsupported`)}</p>
             )}
           </>
         )}
