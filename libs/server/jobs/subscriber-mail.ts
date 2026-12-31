@@ -387,7 +387,7 @@ function sendable(sender: EmailSender, brand: MailBrand): EmailSender {
 
 /**
  * Deletes requests older than {@link SUBSCRIPTION_REQUEST_RETENTION_HOURS}: ones whose job gave up
- * after its last retry. Returns how many.
+ * after its last retry, or sent the mail and could not delete the row. Returns how many.
  */
 export async function removeStaleSubscriptionRequests(sql: postgres.Sql): Promise<number> {
   const removed = await sql`
