@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eceae6" />
+      <stop offset="0.72" stop-color="#dedbd5" />
+      <stop offset="1" stop-color="#cfcbc4" />
+    </linearGradient>
+    <radialGradient id="light" cx="0.42" cy="0.34" r="0.6">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.65" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="floor">
+      <stop offset="0" stop-color="#3a342c" stop-opacity="0.3" />
+      <stop offset="1" stop-color="#3a342c" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sides" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity="0.3" />
+      <stop offset="0.28" stop-color="#000" stop-opacity="0" />
+      <stop offset="0.42" stop-color="#fff" stop-opacity="0.07" />
+      <stop offset="0.72" stop-color="#000" stop-opacity="0" />
+      <stop offset="1" stop-color="#000" stop-opacity="0.34" />
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="18" />
+    </filter>
+    <path id="body"
+      d="M352 276 C384 344 516 344 548 276 L628 304 C652 340 652 420 640 472 C628 580 624 660 630 740 C636 820 640 890 642 938 C560 958 340 958 258 938 C260 890 264 820 270 740 C276 660 272 580 260 472 C248 420 248 340 272 304 Z" />
+    <path id="right"
+      d="M622 300 C668 310 698 344 712 398 C738 530 758 720 772 872 L702 886 C684 760 662 640 626 520 C608 440 604 350 622 300 Z" />
+    <path id="left"
+      d="M278 300 C296 350 292 440 274 520 C238 640 216 760 198 886 L128 872 C142 720 162 530 188 398 C202 344 232 310 278 300 Z" />
+    <clipPath id="clip">
+      <use href="#body" />
+      <use href="#left" />
+      <use href="#right" />
+    </clipPath>
+    <g id="leaf">
+      <path d="M0 16 L0 -2" stroke="#e7ebf5" stroke-width="4" stroke-linecap="round" />
+      <path d="M0 2 C-5 -14 -18 -19 -27 -16 C-24 -3 -12 5 0 2 Z" fill="#e7ebf5" />
+      <path d="M0 -3 C2 -20 15 -29 28 -27 C27 -12 16 -2 0 -3 Z" fill="#aab8da" />
+    </g>
+  </defs>
+
+  <rect width="900" height="1200" fill="url(#wall)" />
+  <rect width="900" height="1200" fill="url(#light)" />
+  <ellipse cx="450" cy="986" rx="300" ry="30" fill="url(#floor)" />
+  <g fill="#4a4238" opacity="0.28" transform="translate(12 20)" filter="url(#drop)">
+    <use href="#body" />
+    <use href="#left" />
+    <use href="#right" />
+  </g>
+
+  <path d="M352 276 C390 250 510 250 548 276 C520 346 380 346 352 276 Z" fill="#111a2e" />
+  <g fill="#1f2a44">
+    <use href="#left" />
+    <use href="#right" />
+    <use href="#body" />
+  </g>
+  <g clip-path="url(#clip)">
+    <rect x="120" y="250" width="660" height="720" fill="url(#sides)" />
+    <g filter="url(#blur)" fill="none" stroke-linecap="round">
+      <path d="M262 476 C290 560 310 630 306 720" stroke="#000" stroke-width="16" opacity="0.3" />
+      <path d="M638 476 C606 560 598 640 608 730" stroke="#000" stroke-width="16" opacity="0.28" />
+      <path d="M306 886 C356 846 394 812 424 750" stroke="#000" stroke-width="14" opacity="0.2" />
+      <path d="M326 892 C376 852 412 822 442 762" stroke="#fff" stroke-width="12" opacity="0.08" />
+      <path d="M596 902 C560 860 544 800 544 736" stroke="#000" stroke-width="14" opacity="0.2" />
+      <path d="M160 660 C186 686 208 694 234 690" stroke="#000" stroke-width="12" opacity="0.25" />
+      <path d="M740 660 C714 686 692 694 666 690" stroke="#000" stroke-width="12" opacity="0.25" />
+      <path d="M262 340 C220 440 188 600 172 760" stroke="#fff" stroke-width="16" opacity="0.09" />
+    </g>
+    <g fill="none" stroke="#0b1122" stroke-width="3" opacity="0.8">
+      <path d="M626 304 C606 372 612 450 634 512" />
+      <path d="M274 304 C294 372 288 450 266 512" />
+      <path d="M250 916 C350 936 550 936 650 916" />
+    </g>
+    <!-- ribbed cuffs -->
+    <g fill="none" stroke="#000" opacity="0.4">
+      <path d="M130 858 L200 871" stroke-width="30" stroke-dasharray="3 6" />
+      <path d="M770 858 L700 871" stroke-width="30" stroke-dasharray="3 6" />
+      <path d="M130 842 L198 855" stroke-width="3" />
+      <path d="M770 842 L702 855" stroke-width="3" />
+    </g>
+  </g>
+  <path d="M352 276 C384 344 516 344 548 276" fill="none" stroke="#2a3858" stroke-width="22" />
+  <path d="M352 276 C384 344 516 344 548 276" fill="none" stroke="#0b1122" stroke-width="20"
+    stroke-dasharray="2 6" opacity="0.6" />
+  <path d="M346 288 C380 366 520 366 554 288" fill="none" stroke="#0b1122" stroke-width="2.5"
+    opacity="0.7" />
+
+  <!-- the seedling mark, down the right arm -->
+  <use href="#leaf" transform="translate(664 400) rotate(-14)" />
+  <use href="#leaf" transform="translate(682 486) rotate(-12)" />
+  <use href="#leaf" transform="translate(697 572) rotate(-10)" />
+  <use href="#leaf" transform="translate(711 658) rotate(-9)" />
+  <use href="#leaf" transform="translate(723 744) rotate(-8)" />
+</svg>
