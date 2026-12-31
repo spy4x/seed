@@ -148,6 +148,7 @@ describe("the audit log's filter bar", () => {
     const calls: unknown[][] = []
     await mount(screen(calls))
     await click("[data-e2e=filter-event]")
+    expect(itemTexts()).toContain("Account: Kept all sign-in methods after password reset")
     await type("[data-e2e=filter-menu-search]", "signed up")
     expect(itemTexts()).toContain("Account: Signed up")
     expect(itemTexts()).not.toContain("Account: Signed in")
