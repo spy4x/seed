@@ -35,7 +35,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  */
 
 const SHARING_MIGRATION = `2026_12_15_0002_blog_sharing_channels.sql`
-const DELAY_MIGRATION = `2027_02_10_0025_blog_copy_delay.sql`
+const DELAY_MIGRATION = `2027_02_10_0026_blog_copy_delay.sql`
 const AUTO_POST_MIGRATION = `2026_12_16_0002_blog_auto_post.sql`
 const YOUTUBE_MIGRATION = `2027_01_28_0005_blog_youtube_channel.sql`
 
