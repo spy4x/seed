@@ -133,6 +133,7 @@ export function NoteEditorView(
 
   // Each note has an editor of its own, so an unmounted one is a page the person has left.
   const left = useRef(false)
+  const copying = useRef(false)
   useEffect(() => () => void (left.current = true), [])
 
   const creating = noteId === null
@@ -191,15 +192,20 @@ export function NoteEditorView(
           copy: copyToClipboard,
           toasts,
         }),
-      duplicate: () =>
-        saved && leaveGuard.navigate(() =>
+      duplicate: () => {
+        if (!saved || copying.current) return
+        leaveGuard.navigate(() => {
+          copying.current = true
           void duplicateNote(t, saved, {
             create: store.quickCreate,
             newId: uuidV7,
             navigate: copyOpener(navigate),
             toasts,
+          }).finally(() => {
+            copying.current = false
           })
-        ),
+        })
+      },
       delete: () => openDialog(`delete`),
       move: () => openDialog(`move`),
     })
