@@ -151,8 +151,9 @@ verkauft Stripe als Merchant of Record in Ihrem Auftrag und übernimmt die Steue
 Umsatzsteuer, sobald es Ihr Konto dafür freigibt. Auch [Polar](https://polar.sh/) bezeichnet sich als
 Merchant of Record. Für Polar würde ich Supastarter nehmen, denn Seed unterstützt nur Stripe.
 
-Supastarter bietet nutzungsabhängige Abrechnung, die Anmeldung als anderer Nutzer und das
-Chatbot-Beispiel. In Seed müssten Sie das selbst ergänzen.
+Supastarter bietet außerdem nutzungsabhängige Abrechnung und das Chatbot-Beispiel. In Seed müssten
+Sie beides selbst ergänzen. Wo sich der Support bei Supastarter als Nutzer anmeldet, öffnet Seed
+eine Nur-Lese-Ansicht der App dieser Person.
 
 Für ein Beratungsgespräch mit dem Anbieter kämen Startup oder Agency infrage. Bei Seed erreichen Sie
 mich über GitHub Issues. Das Projekt ist jung und ich pflege es allein.

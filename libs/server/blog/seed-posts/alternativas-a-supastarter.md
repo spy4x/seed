@@ -145,8 +145,9 @@ Así puedes [instalar Seed en tu servidor](/es/docs/deploy).
 Si usara Vue, compraría la edición Nuxt. Seed usa Preact y Makerkit usa React. También elegiría
 Supastarter para Vercel o serverless, porque Seed necesita un servidor que controles.
 
-Supastarter ofrece cobro por uso, acceso como otro usuario y el ejemplo de chatbot. En Seed tendrías
-que añadirlos tú.
+Supastarter también ofrece cobro por uso y el ejemplo de chatbot. En Seed tendrías que añadirlos tú.
+Donde Supastarter permite que soporte entre como otro usuario, Seed abre una vista de solo lectura
+de la app de esa persona.
 
 Para hablar con el vendedor, miraría Startup o Agency. En Seed me encuentras en GitHub. Es un
 proyecto joven y lo mantengo yo solo.

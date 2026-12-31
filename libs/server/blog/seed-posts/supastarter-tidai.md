@@ -108,7 +108,7 @@ Supastarter 的部署指南从 Vercel 讲起，还介绍了用 Supabase 托管 P
 
 用 Vue 的话，我会买 Nuxt 版。Seed 用 Preact，Makerkit 用 React。要部署到 Vercel 或无服务器平台上，我也会选 Supastarter，因为 Seed 需要一台自己能管理的服务器。
 
-Supastarter 支持按用量收费、以用户身份登录，还带聊天机器人示例。这些在 Seed 里要自己加。
+Supastarter 还支持按用量收费，并带聊天机器人示例。这两样在 Seed 里要自己加。Supastarter 能让客服以用户身份登录，Seed 则是以只读方式打开那个用户的应用。
 
 想直接找卖家咨询，我会看 Startup 和 Agency。用 Seed 可以在 GitHub Issues 里找我。项目还年轻，只有我一个人维护。
 

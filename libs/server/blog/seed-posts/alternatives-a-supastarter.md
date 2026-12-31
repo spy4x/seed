@@ -146,8 +146,9 @@ Stripe vend pour votre compte comme vendeur officiel (merchant of record) et dé
 fois votre compte approuvé. [Polar](https://polar.sh/) se présente aussi comme merchant of record. Pour
 Polar, je prendrais Supastarter, car Seed ne prend en charge que Stripe.
 
-Supastarter propose aussi la facturation à l’usage, la connexion sous une autre identité et
-l’exemple de chatbot. Dans Seed, il faudrait les ajouter.
+Supastarter propose aussi la facturation à l’usage et l’exemple de chatbot. Dans Seed, il faudrait
+les ajouter vous-même. Là où Supastarter permet au support de se connecter sous l’identité d’un
+utilisateur, Seed ouvre une vue en lecture seule de l’application de cette personne.
 
 Pour un entretien avec le vendeur, je regarderais Startup ou Agency. Sur Seed, vous me trouverez
 dans les tickets GitHub. Le projet est jeune et je suis seul à en assurer la maintenance.
