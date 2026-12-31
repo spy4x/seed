@@ -158,7 +158,7 @@ describe(`SignInReviewNotice`, () => {
 
     const notice = find(`[data-e2e=sign-in-review-notice]`)
     expect(notice.textContent)
-      .toContain(`You reset your password. Other ways to sign in to your account still work.`)
+      .toContain(`You reset your password. There are still other ways into your account.`)
     expect([...notice.querySelectorAll(`button`)].map((button) => button.textContent))
       .toEqual([`Review`])
     await click(`[data-e2e=sign-in-review-open]`)
@@ -171,7 +171,8 @@ describe(`SignInReviewDialog`, () => {
     await open()
 
     expect(focused()).toBe(`sign-in-review-intro`)
-    expect(find(`dialog h2`).textContent).toBe(`Other ways to sign in`)
+    expect(find(`dialog h2`).textContent).toBe(`Other ways into your account`)
+    expect(dialogText()).toContain(`Not sure? Remove it. You can add it again.`)
     expect(find(`[data-e2e=sign-in-review-intro] time`).getAttribute(`datetime`))
       .toBe(REVIEW.resetAt)
     const rows = [...document.querySelectorAll(`[data-e2e=sign-in-review-list] > li`)]
@@ -189,6 +190,8 @@ describe(`SignInReviewDialog`, () => {
     expect(dialogText()).toContain(`Your password still works.`)
     expect(dialogText()).toContain(`Delete removed passkeys from your password manager too.`)
     expect(find<HTMLInputElement>(PASSWORD).autocomplete).toBe(`current-password`)
+    expect(find(`label[for=sign-in-review-password]`).textContent).toContain(`Your new password`)
+    expect(dialogText()).toContain(`Both choices need your password.`)
   })
 
   it(`reads the text, the link, the password, then "Keep all" and "Remove all"`, async () => {
@@ -223,6 +226,10 @@ describe(`SignInReviewDialog`, () => {
 
     expect(count(`[data-e2e=sign-in-review-security]`)).toBe(0)
     expect(dialogText()).not.toContain(`password manager`)
+    expect(dialogText()).not.toContain(`passkey`)
+    const address = find(`[data-e2e=sign-in-method-email]`)
+    expect(address.getAttribute(`dir`)).toBe(`ltr`)
+    expect(address.innerHTML).toBe(`ada@<wbr>example.com`)
     expect(find(REMOVE).textContent).toBe(`Remove all`)
   })
 
@@ -238,8 +245,19 @@ describe(`SignInReviewDialog`, () => {
     const row = find(`[data-e2e=sign-in-review-list] > li`)
     expect(row.textContent).toMatch(/^Telegram.*Linked/)
     expect(row.querySelector(`time`)?.getAttribute(`datetime`)).toBe(chat.createdAt)
-    expect(dialogText()).toContain(`Removing also unlinks your Telegram chat`)
-    expect(dialogText()).toContain(`go to Notifications in your profile.`)
+    expect(find(`[data-e2e=sign-in-review-security]`).textContent)
+      .toBe(`Manage sign-in methods in Security`)
+    await show({ review: { ...REVIEW, methods: [chat, ...REVIEW.methods] } })
+    const paragraphs = [...document.querySelectorAll(`dialog p`)].map((p) => p.textContent)
+    expect(paragraphs).toContain(`Delete removed passkeys from your password manager too.`)
+    expect(paragraphs).toContain(
+      `This also unlinks your Telegram chat, which can act for you. To unlink only the chat, go to Notifications in your profile.`,
+    )
+    await show({ review: { ...REVIEW, methods: [chat] } })
+    expect(dialogText()).toContain(
+      `Removing unlinks your Telegram chat, which gets your notifications and can act for you. Your password still works. To use the chat again, link it in Notifications in your profile.`,
+    )
+    expect(dialogText()).not.toMatch(/device|sign in|Security|passkey/i)
     await show()
     expect(dialogText()).not.toContain(`Telegram`)
   })
