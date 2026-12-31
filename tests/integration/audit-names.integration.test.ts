@@ -26,33 +26,6 @@ const KEPT = `${`a`.repeat(99)}😀`
 const ADDED = attachmentEvents(`note`).added
 const REMOVED = attachmentEvents(`note`).removed
 
-/** A team with a note titled `NAME` holding a file named `NAME`. */
-async function noteWithFile(sql: postgres.Sql) {
-  const members = await team(sql)
-  const { groupId, owner } = members
-  const note = (await new PostgresNoteRepository(sql).create(
-    { groupId, id: uuidV7(), title: NAME, body: `` },
-    owner,
-    null,
-  )).note
-  const attachments = new PostgresAttachmentRepository(sql, noteAttachmentKind, [
-    noteAttachmentKind,
-  ])
-  const id = uuidV7()
-  const upload: PendingAttachmentUpload = {
-    id,
-    recordId: note.id,
-    userId: owner,
-    stagingKey: `uploads/tmp/${id}`,
-    name: NAME,
-    contentType: `application/pdf`,
-    size: 100,
-  }
-  const caps = { maxFiles: null, maxBytes: null, maxPerRecord: 10 }
-  await attachments.add(groupId, upload, `attachments/${id}`, caps, owner)
-  return { ...members, attachments, fileId: id }
-}
-
 /** The `details` of the group's one audit row of `kind`. */
 async function details(sql: postgres.Sql, groupId: string, kind: string) {
   const rows = await auditRows(sql, groupId, kind)
@@ -77,8 +50,34 @@ Deno.test(`creating, deleting and restoring a note keeps an emoji title whole in
 
 Deno.test(`adding and removing a file keeps an emoji name and title whole in the log`, async () => {
   await withSchema(async (sql) => {
-    const { groupId, owner, attachments, fileId } = await noteWithFile(sql)
-    await attachments.remove(groupId, fileId, owner)
+    const { groupId, owner } = await team(sql)
+    const notes = new PostgresNoteRepository(sql)
+    // The long title arrives by an edit, which logs nothing, so the file's rows are the first cut.
+    const { note } = await notes.create(
+      { groupId, id: uuidV7(), title: `Trip`, body: `` },
+      owner,
+      null,
+    )
+    await notes.update(
+      { groupId, id: note.id, title: NAME, body: ``, expectedVersion: note.version },
+      owner,
+    )
+    const attachments = new PostgresAttachmentRepository(sql, noteAttachmentKind, [
+      noteAttachmentKind,
+    ])
+    const id = uuidV7()
+    const upload: PendingAttachmentUpload = {
+      id,
+      recordId: note.id,
+      userId: owner,
+      stagingKey: `uploads/tmp/${id}`,
+      name: NAME,
+      contentType: `application/pdf`,
+      size: 100,
+    }
+    const caps = { maxFiles: null, maxBytes: null, maxPerRecord: 10 }
+    await attachments.add(groupId, upload, `attachments/${id}`, caps, owner)
+    await attachments.remove(groupId, id, owner)
 
     for (const kind of [ADDED, REMOVED]) {
       expect(await details(sql, groupId, kind)).toMatchObject({ name: KEPT, title: KEPT })
@@ -103,7 +102,20 @@ Deno.test(`renaming a group to and from an emoji name keeps it whole in the log`
 
 Deno.test(`an operator opens, downloads and removes a file with an emoji name`, async () => {
   await withSchema(async (sql) => {
-    const { groupId, fileId } = await noteWithFile(sql)
+    const { groupId, owner } = await team(sql)
+    const [noteId, fileId] = [uuidV7(), uuidV7()]
+    // Inserted directly, so the operator's rows are the first to cut the name.
+    await sql`
+      INSERT INTO notes (id, group_id, title, body, change_sequence)
+      VALUES (${noteId}, ${groupId}, 'Trip', '', 1)
+    `
+    await sql`
+      INSERT INTO note_attachments (
+        id, note_id, object_key, name, content_type, size_bytes, created_by_user_id
+      ) VALUES (
+        ${fileId}, ${noteId}, ${`attachments/${fileId}`}, ${NAME}, 'application/pdf', 100, ${owner}
+      )
+    `
     const operator = { id: await operatorUser(sql, UserRole.OPERATOR), role: UserRole.OPERATOR }
     const rows = adminGroupRows(sql)
     const file = (await rows.file(groupId, fileId))!
