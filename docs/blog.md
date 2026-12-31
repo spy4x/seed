@@ -221,6 +221,11 @@ topic as its tag, the cover, and an "Originally published at" line.
 
 ## Automatic posts
 
+The operator API stores `copyDelayDays` separately for each full-copy channel. It accepts 0 to 365
+whole days. For example, `3` records a three-day delay to give the original time to be discovered.
+Omit it to keep the current value or start at zero on creation. Switching to a link clears it.
+Jobs still queue immediately. A delay cannot guarantee which page a search engine indexes first.
+
 A channel of a kind Seed can post to (Dev.to, Telegram, Mastodon, Bluesky, Hashnode and LinkedIn)
 has a "Post automatically" switch, on for a new channel. With it on, a post that goes live goes to
 the channel by itself: `blog.publish` gives each such channel that has the post to do an automatic

@@ -1582,7 +1582,9 @@ export default {
   "Notes.deletedLoading": "Cargando las notas eliminadas…",
   "Notes.deletedEmpty": "No hay notas eliminadas",
   "Notes.loading": "Cargando las notas…",
+  "Notes.loadMore": "Cargar más",
   "Notes.offlineUnavailable": "Las notas aún no están disponibles sin conexión",
+  "Notes.olderOffline": "Conéctate para ver las notas anteriores.",
   "Notes.offlineHint":
     "Conéctate a internet para cargar las notas de este grupo en este dispositivo.",
   "Notes.empty": "Todavía no hay notas",

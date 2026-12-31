@@ -171,19 +171,10 @@ export const BLOG_UTM_SOURCE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 // #region Records
 
 /** One sharing channel as the admin app reads it. */
-export interface BlogChannel {
+export interface BlogChannel extends BlogChannelFields {
   id: string
-  name: string
-  kind: BlogChannelKind
-  address: string
-  utmSource: string
-  addUtm: boolean
-  languages: Language[]
-  /** Only posts that went live on or after it list the channel; `null` lists every post. */
-  startsAt: string | null
   archivedAt: string | null
-  /** Seed posts each post here by itself; only for a kind in {@link BLOG_AUTOMATIC_KINDS}. */
-  autoPost: boolean
+  copyDelayDays: number
   createdAt: string
   updatedAt: string
   version: number
@@ -550,6 +541,7 @@ export type BlogSharingField =
   | `utmSource`
   | `languages`
   | `startsAt`
+  | `copyDelayDays`
   | `url`
   | `skipReason`
 
@@ -592,6 +584,7 @@ const channelFields = {
   startsAt: `string | null`,
   /** Left out, a channel of a kind that can post does. */
   "autoPost?": `boolean`,
+  "copyDelayDays?": `0 <= number.integer <= 365`,
 } as const
 
 /** `POST /api/admin/blog/channels`: a new channel, with the id the admin app made for it. */
@@ -654,8 +647,12 @@ export interface BlogChannelFields {
   utmSource: string
   addUtm: boolean
   languages: Language[]
+  /** Only posts that went live on or after it list the channel; `null` lists every post. */
   startsAt: string | null
+  /** Seed posts each post here by itself; only for a kind in {@link BLOG_AUTOMATIC_KINDS}. */
   autoPost: boolean
+  /** Omitted on older clients. Preserve it on edits to full-copy channels. */
+  copyDelayDays?: number
 }
 
 const characters = (text: string) => Array.from(text).length
@@ -687,6 +684,10 @@ export function parseBlogChannelFields(
   const tooLong = (rule: number): FieldError => ({ code: `maxLength`, values: { rule } })
   if (!isKind(input.kind)) fail(`kind`, `Pick one of the types.`, { code: `unit` })
   const kind = input.kind as BlogChannelKind
+  const copies = kind === `devto` || kind === `hashnode`
+  if (!copies && input.copyDelayDays) {
+    fail(`copyDelayDays`, `Only full article copies can have a delay.`, { code: `unit` })
+  }
   const fields: BlogChannelFields = {
     name: input.name.trim(),
     kind,
@@ -696,6 +697,7 @@ export function parseBlogChannelFields(
     languages: [...new Set(input.languages)] as Language[],
     startsAt: input.startsAt,
     autoPost: BLOG_AUTOMATIC_KINDS.has(kind) && (input.autoPost ?? true),
+    copyDelayDays: copies ? input.copyDelayDays : 0,
   }
   for (const field of [`name`, `address`, `utmSource`] as const) {
     if (hasUnstorableTextCharacters(fields[field])) {

@@ -108,6 +108,7 @@ import type { SignInParts } from "./sign-in-parts.ts"
 import type { StartInGroup } from "./sign-up-gate.ts"
 import type { GuestKeeper, KeptGuest } from "./guest-sign-in.ts"
 import {
+  lockingBeforeUser,
   notingFoundKeys,
   recordMethodChange,
   reportingTakenClaims,
@@ -515,8 +516,13 @@ export function createOAuthOperations(
         try {
           added = await db.begin(async (tx) => {
             const taken: AuthKey[] = []
+            // The order an unlink and a reset take the account's rows in, before any key or address.
+            const store = lockingBeforeUser(tx.authStore, async (userId) => {
+              await tx.lockAuthUser(userId)
+              await tx.lockUser(userId)
+            })
             const { key, outcome } = await signInWith(id, {
-              store: reportingTakenClaims(notingFoundKeys(tx.authStore, found), taken),
+              store: reportingTakenClaims(notingFoundKeys(store, found), taken),
               sessions: own.sessionsOver(tx.sessionStore),
               secondFactorFor: (user) => own.secondFactorAtSignUp(tx, user),
             }).handleConnectCallback({
@@ -525,9 +531,8 @@ export function createOAuthOperations(
               userId: current.user.id,
             })
             if (outcome !== OAuthOutcome.Connected) return false
-            // The provider took its time: a reset that finished meanwhile ended this session, and
-            // one that starts now waits for the lock and lists the new key for review.
-            await tx.lockUser(current.user.id)
+            // The provider took its time: a reset that finished before the link locked the account
+            // ended this session, and one that comes later waits and lists the new key for review.
             const session = await tx.sessionStore.findById(current.session.id)
             if (session?.status !== SessionStatus.Active) {
               throw new OAuthSignInError("invalid-state")

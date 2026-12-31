@@ -253,13 +253,23 @@ export async function pullOrKeep(
     const lists = await layer.copy.pull(groupId, refreshId)
     return { pulled: true, lists: lists || undefined }
   } catch (error) {
-    if (isRefusal(error)) {
-      await layer.copy.drop(groupId).catch((failure) =>
-        console.warn(`The saved copy of group ${groupId} could not be deleted.`, failure)
-      )
-    }
-    const keeps = isUnreachable(error) || isProxyAnswer(error) || isBusy(error)
-    if (!allowCached || !keeps) throw error
+    await keepCopyOnFailure(layer, groupId, error, allowCached)
     return { pulled: false }
   }
+}
+
+/** The pull and the list past the saved notes obey the same access and retry rules. */
+export async function keepCopyOnFailure(
+  layer: { copy: Pick<DeviceCopy, "drop"> },
+  groupId: string,
+  error: unknown,
+  allowCached: boolean,
+): Promise<void> {
+  if (isRefusal(error)) {
+    await layer.copy.drop(groupId).catch((failure) =>
+      console.warn(`The saved copy of group ${groupId} could not be deleted.`, failure)
+    )
+  }
+  const keeps = isUnreachable(error) || isProxyAnswer(error) || isBusy(error)
+  if (!allowCached || !keeps) throw error
 }

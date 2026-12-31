@@ -34,6 +34,7 @@ function sharingOf(share: BlogShare): AdminBlogSharingResponse {
       utmSource: `devto`,
       addUtm: true,
       autoPost: true,
+      copyDelayDays: 0,
       languages: [`en`],
       startsAt: null,
       archivedAt: null,
