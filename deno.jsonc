@@ -573,7 +573,7 @@
     "@spy4x/validation": "jsr:@spy4x/validation@1.171.0",
     "@spy4x/platform": "jsr:@spy4x/platform@1.175.0",
     // 1.157.0 lets the app draw the error pages of the MCP OAuth server.
-    "@spy4x/server": "jsr:@spy4x/server@1.171.0",
+    "@spy4x/server": "jsr:@spy4x/server@1.171.1",
     "@spy4x/realtime": "jsr:@spy4x/realtime@1.171.0",
     // the client codec from before error frames gained `reason` and `fields`, for the SPA's
     // version check test; declared here so a bump's `deno install --frozen=false` keeps it in
@@ -642,7 +642,7 @@
     "arktype": "npm:arktype@2.2.3",
 
     // server/db
-    "postgres": "npm:postgres@4.2.0",
+    "postgres": "npm:postgres@4.3.0",
 
     // server/jobs: the person's data export is a ZIP (#229); no shared library writes one.
     "fflate": "npm:fflate@0.8.3",
