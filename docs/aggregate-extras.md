@@ -189,7 +189,9 @@ A new account should not open onto an empty app. Sign-up queues one worker job p
 `tx.starterData.queue(user.id, language)`, using the same language as the first group.
 The job, `starterDataJob` in `libs/server/jobs/starter-data.ts`,
 creates one welcome note. Sign-up never waits for it and never fails because of it. With the notes
-off (`NOTES=false`) the job still runs and skips only the welcome note.
+off (`NOTES=false`) the job still runs and skips only the welcome note. The note names the group it
+is in and is written in the account's saved language, else the sign-up's, else the first device's,
+else English.
 
 1. Add your data inside `starterDataJob`, after the welcome note and outside its notes check, so it
    runs with the notes off too. Use your repository's own create, with the person as the actor.
