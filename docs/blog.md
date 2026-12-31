@@ -50,7 +50,8 @@ mailed one is not mailed again.
 ## The life of a post
 
 - **Publish now** makes the post live at once. **Schedule** sets `publish_at` and queues a
-  `blog.publish` job for that time; the job publishes it. Moving the time or unscheduling leaves
+  `blog.publish` job for that time; the job publishes it, which can be a few minutes late while a
+  long newsletter send runs ([jobs.md](jobs.md#lanes)). Moving the time or unscheduling leaves
   the old job in place: when it runs it finds the post not due, or a draft, and does nothing.
 - In the admin's Jobs module, **Run now** on a scheduled post's job publishes nothing early: the
   run finds the post not due and queues the job for the post's time again, unless another run
