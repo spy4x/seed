@@ -230,6 +230,23 @@ export function networksToRecreate(dryRunOutput: string): string[] {
   return [...new Set(names)]
 }
 
+/** A dry run must positively identify the running stores the candidate relies on. */
+export function storesStay(output: string, project: string, garage: boolean): boolean {
+  if (networksToRecreate(output).length) return false
+  const db = `${project}-db`
+  const files = `${project}-garage`
+  const running = new Set<string>()
+  for (const line of output.split(`\n`)) {
+    const [kind, name, state, extra] = line.trim().replace(/^DRY-RUN MODE -\s*/, ``).split(/\s+/)
+    if (kind === `Network` && name === `${project}_default`) return false
+    if (kind !== `Container` || (name !== db && name !== files)) continue
+    if (extra) return false
+    if (state === `Running`) running.add(name)
+    else if (state !== `Waiting` && state !== `Healthy`) return false
+  }
+  return running.has(db) && (!garage || running.has(files))
+}
+
 /**
  * The services of `started` that are not up after a start: no container, or one that is not
  * running, or a running one whose health check has not passed (`api (unhealthy)`,

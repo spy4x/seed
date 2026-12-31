@@ -124,7 +124,7 @@ Deno.test("planDeploy starts the app in the quoted path with the configured Deno
     command: "ssh",
     args: [
       "h",
-      `cd '/srv/my app' && PATH="$HOME/.deno/bin:$PATH" /opt/deno/deno task compose up -d`,
+      `cd '/srv/my app' && PATH="$HOME/.deno/bin:$PATH" /opt/deno/deno task compose up -d --deploy`,
     ],
   })
 })
@@ -137,7 +137,7 @@ Deno.test("planDeploy starts the app with the deployed commit as APP_COMMIT", ()
     commit,
   )
   expect(start.args[1]).toBe(
-    `cd '/srv/app' && APP_COMMIT=${commit} PATH="$HOME/.deno/bin:$PATH" deno task compose up -d`,
+    `cd '/srv/app' && APP_COMMIT=${commit} PATH="$HOME/.deno/bin:$PATH" deno task compose up -d --deploy`,
   )
 })
 
@@ -150,7 +150,7 @@ Deno.test("planDeploy starts the app without APP_COMMIT when there is no full co
     )
     expect({ commit, command: start.args[1] }).toEqual({
       commit,
-      command: `cd '/srv/app' && PATH="$HOME/.deno/bin:$PATH" deno task compose up -d`,
+      command: `cd '/srv/app' && PATH="$HOME/.deno/bin:$PATH" deno task compose up -d --deploy`,
     })
   }
 })
@@ -161,7 +161,7 @@ Deno.test("planDeploy reads a leading ~/ in PATH_ON_SERVER as the home directory
     ENV_FILE,
   )
   expect(files.args.at(-1)).toBe("h:app.next")
-  expect(start.args[1]).toMatch(/^cd 'app' && .* deno task compose up -d$/)
+  expect(start.args[1]).toMatch(/^cd 'app' && .* deno task compose up -d --deploy$/)
 })
 
 Deno.test("planDeploy refuses an env file without SSH_TO_SERVER or PATH_ON_SERVER, or with it blank", () => {
