@@ -14,6 +14,7 @@ import {
   createGroupsStore,
   type DeletedGroupItem,
   EMPTY_GROUP_DRAFT,
+  type GroupDraft,
   type GroupItem,
   type GroupPage,
   type GroupsDependencies,
@@ -58,7 +59,7 @@ function deferred<T>() {
 function harness(
   overrides: {
     pages?: GroupPage[]
-    create?: () => Promise<{ group: GroupItem }>
+    create?: (input: { id: string; name: string }) => Promise<{ group: GroupItem }>
     read?: () => Promise<GroupPage>
     readLocal?: GroupsDependencies["readLocal"]
     fetchDeleted?: () => Promise<{ groups: DeletedGroupItem[] }>
@@ -76,6 +77,7 @@ function harness(
   const reads: { cursor: string | null; via: ReadChannel }[] = []
   const advanced: [string, number][] = []
   const created: ({ id: string; name: string } & GroupDetails)[] = []
+  let ids = 0
   const store = createGroupsStore({
     ...UNUSED,
     readLocal: overrides.readLocal,
@@ -92,10 +94,11 @@ function harness(
     },
     create(input) {
       created.push(input)
-      return overrides.create?.() ?? Promise.resolve({ group: item(input.id, "1", input.name) })
+      return overrides.create?.(input) ??
+        Promise.resolve({ group: item(input.id, "1", input.name) })
     },
     advance: (groupId, sequence) => advanced.push([groupId, sequence]),
-    newId: () => "new-id",
+    newId: () => ++ids === 1 ? "new-id" : `new-id-${ids}`,
     ...(overrides.viewerTimeZone && { viewerTimeZone: overrides.viewerTimeZone }),
   })
   return { store, reads, advanced, created }
@@ -404,6 +407,126 @@ describe("groups store", () => {
     await first
 
     expect(created).toHaveLength(1)
+  })
+
+  describe("group create retries", () => {
+    type Store = ReturnType<typeof createGroupsStore>
+
+    const typed: GroupDraft = {
+      name: "Trip",
+      description: "Hikes",
+      color: "#15803d",
+      emoji: "🏕️",
+      timeZone: "UTC",
+    }
+
+    function retype(store: Store, changes: Partial<GroupDraft> = {}): void {
+      store.edit(null, { ...typed, ...changes })
+    }
+
+    /** A store whose first create of `typed` failed, by default because the reply was lost. */
+    async function failedOnce(failure: Error = new TypeError("fetch failed")) {
+      let attempts = 0
+      const built = harness({
+        pages: [{ groups: [item("a", "1")], nextCursor: null }],
+        create: (input) =>
+          ++attempts === 1
+            ? Promise.reject(failure)
+            : Promise.resolve({ group: item(input.id, "1", input.name) }),
+      })
+      await built.store.refresh()
+      retype(built.store)
+      expect(await built.store.create()).toBeNull()
+      return built
+    }
+
+    const unchanged: [string, (store: Store) => void][] = [
+      [
+        "only surrounding spaces change",
+        (store) => retype(store, { name: "  Trip ", description: " Hikes  ", emoji: " 🏕️ " }),
+      ],
+      ["the palette names it again", (store) => store.startCreate(typed.name)],
+      ["the new group's page opens again", (store) => store.openEditor(null)],
+    ]
+    for (const [when, act] of unchanged) {
+      it(`retries a lost create with the same request when ${when}`, async () => {
+        const { store, created } = await failedOnce()
+        act(store)
+        expect((await store.create())?.id).toBe("new-id")
+        expect(created[1]).toEqual(created[0])
+      })
+    }
+
+    it("retries an unchanged create the server refused with the same id", async () => {
+      const { store, created } = await failedOnce(new RealtimeRequestError("forbidden", "No"))
+      await store.create()
+      expect(created.map((input) => input.id)).toEqual(["new-id", "new-id"])
+    })
+
+    const different: [string, (store: Store) => void][] = [
+      ["the name changes", (store) => retype(store, { name: "Walk" })],
+      ["the description changes", (store) => retype(store, { description: "Lakes" })],
+      ["the colour changes", (store) => retype(store, { color: "#b91c1c" })],
+      ["the emoji changes", (store) => retype(store, { emoji: "🏠" })],
+      ["the time zone changes", (store) => retype(store, { timeZone: "Europe/Berlin" })],
+      ["the form is discarded and typed again", (store) => {
+        store.discard()
+        retype(store)
+      }],
+      ["the store is reset and the form typed again", (store) => {
+        store.reset()
+        retype(store)
+      }],
+      ["another group's editor opened in between", (store) => {
+        store.openEditor("a")
+        store.openEditor(null)
+        retype(store)
+      }],
+    ]
+    for (const [when, act] of different) {
+      it(`creates with a fresh id after a lost reply when ${when}`, async () => {
+        const { store, created } = await failedOnce()
+        act(store)
+        await store.create()
+        expect(created.map((input) => input.id)).toEqual(["new-id", "new-id-2"])
+      })
+    }
+
+    it("gives a separate create with the same text a fresh id once a retry succeeds", async () => {
+      const { store, created } = await failedOnce()
+      await store.create()
+      retype(store)
+      await store.create()
+      expect(created.map((input) => input.id)).toEqual(["new-id", "new-id", "new-id-2"])
+    })
+
+    it("uses no id for a form that is not sent", async () => {
+      const { store, created } = harness({})
+      retype(store, { name: " " })
+      await store.create()
+      retype(store)
+      await store.create()
+      expect(created.map((input) => input.id)).toEqual(["new-id"])
+    })
+
+    it("keeps a newer create's id when the reply from before a reset arrives late", async () => {
+      const late = deferred<{ group: GroupItem }>()
+      let attempts = 0
+      const { store, created } = harness({
+        create: () =>
+          ++attempts === 1 ? late.promise : Promise.reject(new TypeError("fetch failed")),
+      })
+      retype(store)
+      const first = store.create()
+      store.reset()
+      retype(store)
+      await store.create()
+      late.resolve({ group: item("new-id", "1") })
+      await first
+      retype(store)
+      await store.create()
+      expect(created.map((input) => input.id)).toEqual(["new-id", "new-id-2", "new-id-2"])
+    })
   })
 
   it("shows a group as saved until something is typed, and counts only real changes as unsaved", async () => {
