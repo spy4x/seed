@@ -328,15 +328,35 @@ describe(`SignInReviewDialog`, () => {
     })
   }
 
-  it(`shows a refusal above the answers, keeps the password and puts focus on it`, async () => {
+  it(`announces a wrong password on each answer and clears it on retry (#3749)`, async () => {
+    await open()
+    await typePassword(`Wrong-passw0rd`)
+    const field = find(PASSWORD)
+    const hint = field.getAttribute(`aria-describedby`)
+    for (const pending of [`keep`, `remove`] as const) {
+      await show({ pending })
+      expect(field.getAttribute(`aria-invalid`)).toBeNull()
+      expect(field.getAttribute(`aria-describedby`)).toBe(hint)
+      await show({ error: { error: { reason: `PASSWORD_INVALID`, message: `Invalid password` } } })
+      expect(field.getAttribute(`aria-invalid`)).toBe(`true`)
+      const live = find(`dialog [aria-live=polite][id]`)
+      expect(live.textContent).toBe(`Reason.PASSWORD_INVALID`)
+      expect(field.getAttribute(`aria-describedby`)?.split(` `)).toEqual([live.id, hint])
+      expect(document.querySelector(`dialog [role=alert]`)).toBeNull()
+      expect(focused()).toBe(`sign-in-review-password`)
+    }
+  })
+
+  it(`shows a general refusal above the answers without marking the password invalid`, async () => {
     await open()
     await typePassword(`Wrong-passw0rd`)
     find(REMOVE).focus()
     await show({ pending: `remove` })
-    await show({ error: { text: `Invalid password` } })
+    await show({ error: { text: `Try again later` } })
+    expect(find(PASSWORD).getAttribute(`aria-invalid`)).toBeNull()
 
     const alert = find(`dialog [role=alert]`)
-    expect(alert.textContent).toBe(`Invalid password`)
+    expect(alert.textContent).toBe(`Try again later`)
     // Between the field and the buttons.
     expect(find(PASSWORD).compareDocumentPosition(alert) & 4).toBe(4)
     expect(alert.compareDocumentPosition(find(KEEP)) & 4).toBe(4)

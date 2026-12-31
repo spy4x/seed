@@ -6,6 +6,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App, registerIslands } from "@spy4x/preact-server"
 import { PLANS } from "@domain/billing"
+import { SITE_LANGUAGES } from "@domain/identity"
 import SiteSearchIsland from "./islands/site-search.tsx"
 import { languageMiddleware, pageMiddleware } from "./middleware.ts"
 import AppWrapper from "./routes/_app.tsx"
@@ -32,14 +33,15 @@ const view = (component: unknown) => component as Parameters<App<State>[`appWrap
 
 function siteWith(siteConfig: MpaConfig) {
   const ticket = () => Promise.resolve(Response.json({ ticket: `page-ticket` }))
+  const localized = { middlewares: [languageMiddleware] }
   return new App<State>()
     .use(pageMiddleware(siteConfig, ticket, () => true))
     .appWrapper(view(AppWrapper))
     .layout(`*`, view(Layout))
     .route(`/`, { component: view(Home) })
-    .get(`{/:lang}?/features/:slug`, featurePage.GET!)
-    .route(`{/:lang}?/pricing`, { component: view(Pricing), handler: pricing })
-    .route(`/:lang`, { component: view(Home) }, { middlewares: [languageMiddleware] })
+    .route(`{/:lang}?/features/:slug`, { handler: featurePage }, localized)
+    .route(`{/:lang}?/pricing`, { component: view(Pricing), handler: pricing }, localized)
+    .route(`/:lang`, { component: view(Home) }, localized)
     .handler()
 }
 
@@ -57,16 +59,17 @@ async function accountLinks(app: ReturnType<typeof siteWith>, path: string): Pro
   return [...new Set([...links].map(([link]) => link))].sort()
 }
 
+function planRequest(path: string) {
+  return new Request(`${site}${path}`, {
+    method: `POST`,
+    headers: { origin: site, "sec-fetch-site": "same-origin" },
+    body: new URLSearchParams({ planId: PLANS[0].id }),
+  })
+}
+
 /** Where a plan chosen without JavaScript on the pricing page at `path` sends the visitor. */
 async function chosenPlan(app: ReturnType<typeof siteWith>, path: string): Promise<string | null> {
-  const response = await app(
-    new Request(`${site}${path}`, {
-      method: `POST`,
-      headers: { origin: site, "sec-fetch-site": "same-origin" },
-      body: new URLSearchParams({ planId: PLANS[0].id }),
-    }),
-    info,
-  )
+  const response = await app(planRequest(path), info)
   expect(response.status).toBe(303)
   return response.headers.get(`location`)
 }
@@ -111,10 +114,20 @@ describe(`the language of the website's links into the app`, () => {
     const linksOf = async (paths: string[]) =>
       [...new Set((await Promise.all(paths.map((path) => accountLinks(app, path)))).flat())].sort()
 
-    it(`carries German from a German page's links and pricing form, ${name}`, async () => {
-      expect(await linksOf([`/de`, `/de/features/sign-in`])).toEqual([...german].sort())
-      expect(await chosenPlan(app, `/de/pricing`)).toBe(`${plan}?lang=de`)
-    })
+    const germanPages = [`/de`, `/de/features/sign-in`]
+    if (SITE_LANGUAGES.includes(`de`)) {
+      it(`carries German from a German page's links and pricing form, ${name}`, async () => {
+        expect(await linksOf(germanPages)).toEqual([...german].sort())
+        expect(await chosenPlan(app, `/de/pricing`)).toBe(`${plan}?lang=de`)
+      })
+    } else {
+      it(`returns 404 for unavailable German pages and the pricing form, ${name}`, async () => {
+        for (const path of germanPages) {
+          expect((await app(new Request(`${site}${path}`), info)).status, path).toBe(404)
+        }
+        expect((await app(planRequest(`/de/pricing`), info)).status, `/de/pricing`).toBe(404)
+      })
+    }
 
     it(`carries no language from an English page, ${name}`, async () => {
       expect(await linksOf([`/`, `/features/sign-in`])).toEqual([...english].sort())
