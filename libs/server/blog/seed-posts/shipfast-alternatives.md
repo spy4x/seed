@@ -129,8 +129,10 @@ use ShipFast for the landing page, payments and blog. Its Discord gives you some
 help, and you can buy the course with the kit.
 
 I'd also take ShipFast for Lemon Squeezy or a deployment to Vercel or serverless functions.
-Seed needs a server you control and bills through Stripe alone. Adding a merchant of record
-is [an idea](https://github.com/spy4x/seed/issues/584). I haven't scheduled it.
+Seed needs a server you control and bills through Stripe alone. Stripe can be your merchant of
+record there: with
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+it sells on your behalf and files the sales tax, once it approves your account.
 
 Seed is young and I'm its only maintainer. You do have a choice of runtime. The API, worker,
 migration and website run unchanged on Deno, Node.js and Bun.

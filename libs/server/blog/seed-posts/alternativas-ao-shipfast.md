@@ -137,8 +137,10 @@ clientes individuais neste fim de semana, ficaria com o ShipFast. Dá para tirar
 comprar o curso com o kit.
 
 Também escolheria o ShipFast para usar Lemon Squeezy ou publicar na Vercel ou em funções serverless.
-O Seed exige um servidor sob seu controle. Incluir um merchant of record ainda é
-[uma ideia](https://github.com/spy4x/seed/issues/584) sem data.
+O Seed exige um servidor sob seu controle e só cobra pelo Stripe. Nele, o próprio Stripe pode ser o
+seu merchant of record: com o
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+ele vende por você e declara os impostos sobre vendas, depois de aprovar a sua conta.
 
 O Seed é novo e só eu cuido da manutenção. A API, o worker, a migração e o site rodam sem alterações
 no Deno, Node.js e Bun.

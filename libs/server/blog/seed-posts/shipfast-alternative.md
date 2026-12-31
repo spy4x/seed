@@ -140,8 +140,11 @@ Bezahlung für Einzelkunden starten will, bleibe ich bei ShipFast. Auf Discord k
 stellen und den Kurs kann ich zusammen mit der Vorlage kaufen.
 
 Auch für Lemon Squeezy, Vercel oder Serverless-Funktionen würde ich ShipFast nehmen. Seed braucht
-einen Server unter Ihrer Kontrolle und unterstützt nur Stripe. Ein Merchant of Record ist bisher
-[eine Idee](https://github.com/spy4x/seed/issues/584) ohne Termin.
+einen Server unter Ihrer Kontrolle und unterstützt nur Stripe. Dort kann Stripe selbst Ihr Merchant
+of Record sein: Mit
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)
+verkauft es in Ihrem Auftrag und übernimmt die Steuererklärung für die Umsatzsteuer, sobald es Ihr
+Konto dafür freigibt.
 
 Seed ist jung und ich pflege es allein. API, Worker, Migration und Website laufen unverändert unter
 Deno, Node.js und Bun.
