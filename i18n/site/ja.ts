@@ -532,6 +532,9 @@ export default {
   "FeatureBilling.fact2": "メンバー数に連動する数量",
   "FeatureBilling.fact3": "支払い失敗後の猶予期間（デフォルトで7日間）",
   "FeatureBilling.fact4": "プランの上限はアプリだけでなくサーバーでもチェック",
+  "FeatureBilling.fact5": "クレジットパックなどの買い切り商品も、同じStripe Checkoutで販売",
+  "FeatureBilling.fact6":
+    "Stripe Managed Payments（任意）：審査に通れば、Stripeが販売者（Merchant of Record）として販売し、税の申告も代行",
   "FeatureBilling.referral":
     "紹介特典：リンクをシェアすると、友だちの支払い後に双方のグループが1か月無料になります",
   "FeatureBilling.notYet1": "Stripe以外の決済サービス",
@@ -908,7 +911,9 @@ export default {
   "CompareRow.groups": "ロール付きグループ",
   "CompareRow.groupsNote": "Next.js SaaS Starter：OwnerとMemberのみ",
   "CompareRow.perMember": "メンバー単位の課金",
-  "CompareRow.nonStripe": "Stripe以外の決済",
+  "CompareRow.oneTime": "買い切りの商品",
+  "CompareRow.merchantOfRecord": "Merchant of Record",
+  "CompareRow.merchantOfRecordNote": "Seed：Stripe Managed Payments（Stripeの審査が必要）",
   "CompareRow.admin": "管理画面",
   "CompareRow.adminNote": "Next.js SaaS Starter：グループごとのダッシュボード",
   "CompareRow.i18n": "多言語対応（i18n）",

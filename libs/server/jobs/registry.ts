@@ -35,6 +35,7 @@ import {
   type BlogPostJobKind,
 } from "@domain/blog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
+import { DISPUTE_ALERT_JOB, disputeAlertJob } from "../billing/dispute-alerts.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { REFERRAL_REWARDS_JOB, referralRewardsJob } from "../billing/referral-rewards.ts"
 import { SEAT_SYNC_JOB, seatSyncJob } from "../billing/seat-sync.ts"
@@ -45,6 +46,7 @@ import {
   duplicateSubscriptionJob,
 } from "../billing/duplicate-subscriptions.ts"
 import { OWNED_PLAN_CANCEL_JOB, ownedPlanCancelJob } from "../billing/owned-plans.ts"
+import type { Notifier } from "../signals/notify.ts"
 import { blogPublishJob, queueDueBlogJobs } from "../blog/blog-publish-job.ts"
 import { blogIndexNowJob } from "../blog/blog-indexnow-job.ts"
 import type { IndexNowSetup } from "./indexnow.ts"
@@ -148,6 +150,8 @@ export interface JobDeps {
   files: ServerFiles | null
   /** Sends to Telegram, or `null` while the bot is off. */
   telegram: TelegramNotificationDeps["client"]
+  /** Sends the operators' alerts, or `null` while `SIGNALS_NOTIFY` is empty. */
+  operatorNotifier: Notifier | null
   /** Sends web pushes, or `null` without a push service. */
   push: PushNotificationDeps["push"]
   /** Where image processing works on disk, or `null` when the worker has none. */
@@ -326,6 +330,12 @@ export const JOBS: readonly JobDefinition[] = [
       `Cancel and refund it in Stripe first.`,
     handler: ({ sql, provider, mail }) =>
       provider ? duplicateSubscriptionJob({ sql, provider, log: mail.log }) : async () => {},
+  }),
+  defineJob({
+    kind: DISPUTE_ALERT_JOB,
+    label: `Chargeback alert`,
+    handler: ({ sql, operatorNotifier, mail }) =>
+      disputeAlertJob({ sql, notifier: operatorNotifier, log: mail.log }),
   }),
   defineJob({
     kind: OWNED_PLAN_CANCEL_JOB,

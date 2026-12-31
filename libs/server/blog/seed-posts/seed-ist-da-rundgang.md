@@ -4,7 +4,7 @@ language: de
 translationOf: welcome-to-the-seed-blog
 title: "Seed ist da: ein Rundgang durch den kostenlosen SaaS-Starter, Bildschirm für Bildschirm"
 seoTitle: "Seed ist da: der kostenlose SaaS-Starter im Rundgang"
-description: Seed, ein kostenloser SaaS-Starter unter MIT-Lizenz, ist einsatzbereit. Was ab Tag eins funktioniert, was noch fehlt und wie du ihn in einer Minute testest.
+description: Seed, ein kostenloser SaaS-Starter mit MIT-Lizenz, ist einsatzbereit. Was ab Tag eins funktioniert, was noch fehlt und wie du ihn in einer Minute testest.
 tldr:
   - Seed ist ein kostenloser SaaS-Starter unter MIT-Lizenz, heute nutzbar. Du kopierst ein Repository, und jede Zeile gehört dir.
   - "Schon fertig: Passkeys und 2FA, Gruppen mit Rollen, Abrechnung pro Mitglied über Stripe, Echtzeit, Offline, ein Adminbereich und neun Sprachen."

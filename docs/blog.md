@@ -755,7 +755,8 @@ language without one to its home page, never to its empty blog (#530). A post in
 website does not serve is left out of every public read, so cutting a language from
 `SITE_LANGUAGES` hides its posts instead of failing the blog. The Blog link shows on a
 language's pages only while that language has one, and the sitemap lists each language's index
-and each post once, at its own address.
+and each post once, at its own address. A translated post's sitemap entry names itself and each
+live translation as `hreflang` alternates, with `x-default` when one of them is English.
 
 The Lighthouse run (`deno task lighthouse`) measures `/blog` and two English posts from
 `apps/mpa/lighthouse/posts/`. They link to each other under "Read next". One also links to its

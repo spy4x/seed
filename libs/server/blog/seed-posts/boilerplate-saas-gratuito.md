@@ -4,7 +4,7 @@ language: pt-BR
 translationOf: free-saas-boilerplate
 title: Existe boilerplate SaaS gratuito e open source? Sete opções, comparadas sem enrolação
 seoTitle: "Boilerplate SaaS gratuito: 7 templates open source"
-description: Sim. Seed, Open SaaS, Next.js SaaS Starter, ixartz, Apptension, BoxyHQ e Makerkit Lite são gratuitos e abertos. O que cada um traz, e o que muda para cobrar assinatura no Brasil.
+description: Sim. Seed, Open SaaS, Next.js SaaS Starter, ixartz, Apptension, BoxyHQ e Makerkit Lite são gratuitos e abertos. O que cada um traz e como cobrar no Brasil.
 tldr:
   - Sim, há vários boilerplates SaaS gratuitos e open source, com login, pagamentos e painel prontos.
   - As edições grátis de kits pagos costumam deixar de fora justamente pagamentos ou equipes.

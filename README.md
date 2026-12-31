@@ -49,7 +49,8 @@ and the rest of the [open issues](https://github.com/spy4x/seed/issues).
   add a sign-in method later, keeping their data. An authenticator app adds a second factor,
   people see and end their sessions, and personal API tokens are stored only as hashes.
 - **Billing per member, through Stripe.** A free plan with limits, a 14-day trial, quantities that
-  follow the member count and a grace period after a failed payment:
+  follow the member count and a grace period after a failed payment. One-time purchases work too,
+  and Stripe can be the merchant of record:
   [docs/billing.md](docs/billing.md).
 - **Nine languages.** The SPA, the admin panel, the website and the mails speak English, German,
   Spanish, French, Brazilian Portuguese, Russian, Japanese, Simplified Chinese and Arabic, which

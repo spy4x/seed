@@ -4,7 +4,7 @@ language: fr
 translationOf: over-engineering-a-saas-boilerplate
 title: "Ce que j'ai raté dans Seed v1 : la sur-ingénierie d'un boilerplate SaaS"
 seoTitle: "Sur-ingénierie d'un boilerplate SaaS : mes erreurs sur Seed v1"
-description: "Seed v1 a coché la moitié de sa feuille de route et presque rien de ce qu'une personne utilise. À quoi ressemblait la sur-ingénierie d'un boilerplate SaaS dans son code, et ce que fait Seed aujourd'hui."
+description: "Seed v1 a coché la moitié de sa roadmap et presque rien de ce qu'on utilise. La sur-ingénierie d'un boilerplate SaaS dans son code, et Seed aujourd'hui."
 tldr:
   - "Seed v1 (2019 à 2022) a coché 33 des 66 points de sa feuille de route, et aucun des 17 du client web, du panneau d'administration, de la PWA et de l'envoi de fichiers."
   - "Il comptait 31 projets Nx, 23 classes de messages CQRS et neuf services cloud autour de trois tables."

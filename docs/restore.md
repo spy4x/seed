@@ -245,8 +245,9 @@ worker stopped until the checks below pass. Nobody needs to pay again.
    With a founding rate, compare `billing_founding_places` with the subscriptions on the founding
    prices: a restored database can have lost places, and the count would then read too high.
    Inspect `outbox_events` and `billing_duplicate_subscriptions` for pending cancellations,
-   refunds or other stale billing jobs. Resolve any mismatch before starting the worker or
-   reopening the app.
+   refunds or other stale billing jobs. A `billing.dispute-alert` row, restored or
+   queued by a resent event, sends its chargeback alert when the worker starts, perhaps a second
+   time. Resolve any mismatch before starting the worker or reopening the app.
 
 ### The file store
 

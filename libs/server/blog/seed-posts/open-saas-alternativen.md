@@ -4,7 +4,7 @@ language: de
 translationOf: open-saas-alternatives
 title: "Open SaaS Alternativen: wenn das kostenlose Wasp-Template nicht passt"
 seoTitle: "Open SaaS (Wasp) Alternativen: kostenlose und bezahlte SaaS-Starter"
-description: "Open SaaS ist kostenlos, MIT-lizenziert und baut auf Wasp, hat aber keine Teams. Wer an Teams verkauft oder einfachen Code auf dem eigenen Server will: die Alternativen."
+description: "Open SaaS ist kostenlos, MIT-lizenziert und baut auf Wasp, hat aber keine Teams. Die Alternativen für Teams oder einfachen Code auf dem eigenen Server."
 tldr:
   - Open SaaS ist kostenlos und MIT, mit Zahlungen, Admin-Dashboard und Datei-Uploads, gebaut auf Wasp.
   - Es kennt keine Teams oder Organisationen, jedes Abo gehört genau einer Person.

@@ -69,7 +69,11 @@ const summary = type({
   coverFile: `string | null`,
 })
 
-const postsAnswer = type({ posts: summary.array() })
+/** A post's live versions in other languages. */
+const translations = type({ language, slug: `string` }).array()
+
+// Optional: during a deploy an older API may answer the list without them.
+const postsAnswer = type({ posts: summary.and({ "translations?": translations }).array() })
 
 const headings = type({ id: `string`, text: `string`, depth: `number` }).array()
 
@@ -91,7 +95,7 @@ const postAnswer = type({
     headings,
     authorName: `string | null`,
     authorUrl: `string | null`,
-    translations: type({ language, slug: `string` }).array(),
+    translations,
   }),
   readNext: summary.array(),
 })
@@ -131,7 +135,9 @@ function apiFailure(status: number, path: string): HttpError {
 }
 
 /** Every live post in every language, newest first. */
-export async function listPosts(api: Api): Promise<PublicBlogPostSummary[]> {
+export async function listPosts(
+  api: Api,
+): Promise<(PublicBlogPostSummary & { translations?: BlogTranslation[] })[]> {
   return (await read(api, `/api/blog/posts`, postsAnswer)).posts
 }
 
@@ -185,6 +191,8 @@ export interface BlogPage {
   description: string
   /** The last significant change: the newest post's for the index, else the post's own. */
   lastmod: string
+  /** A post's live language versions, itself first; an index has none. */
+  versions?: { language: Language; path: string }[]
 }
 
 /**
@@ -193,7 +201,7 @@ export interface BlogPage {
  * `llms.txt` still list the other pages then.
  */
 export async function blogPages(api: Api): Promise<BlogPage[]> {
-  let posts: PublicBlogPostSummary[]
+  let posts: Awaited<ReturnType<typeof listPosts>>
   try {
     posts = await listPosts(api)
   } catch {
@@ -205,6 +213,8 @@ export async function blogPages(api: Api): Promise<BlogPage[]> {
     description: post.description,
     lastmod: post.updatedAt ?? post.publishedAt,
     language: post.language,
+    versions: [post, ...post.translations ?? []]
+      .map(({ language, slug }) => ({ language, path: postPath(slug) })),
   }))
   const indexes = [...new Set(pages.map((page) => page.language))].map((language) => ({
     path: localePath(language, BLOG_PATH),
