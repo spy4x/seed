@@ -555,7 +555,8 @@ export default defineConfig({
     // and CI throws the file away with the container. A local run keeps the base config's trace.
     use: {
       actionTimeout: 30_000,
-      navigationTimeout: 30_000,
+      // The admin app's first load on a cold dev server is slow on a busy host.
+      navigationTimeout: 90_000,
       $LAUNCH
       ...(Deno.env.get("CI") ? { trace: "off" } : {}),
     },
@@ -565,7 +566,8 @@ export default defineConfig({
   testDir: "$COPY_DIR",
   outputDir: "$COPY_DIR/results",
   // The same limits as the root playwright.config.ts: a loaded machine fails healthy specs at the
-  // base 30 s per test, 5 s per assertion and 10 s per action or navigation (\`use\` above).
+  // base 30 s per test, 5 s per assertion and 10 s per action or navigation (raised in \`use\`
+  // above).
   timeout: 120_000,
   expect: { timeout: 10_000 },
 })
