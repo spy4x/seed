@@ -171,8 +171,8 @@ export interface AuthScreenProps {
   demo?: boolean
   /**
    * The website's terms and privacy notice, which sign-up links to: under "Try it now" while
-   * guests are on, else above "Create account". Left out, as without a website, the line under
-   * "Try it now" names them without links, and the form has no line.
+   * guests are on, else above "Create account". Without a website only the non-demo guest
+   * offer names them without links.
    */
   legal?: TryLegalLinks | null
   /**
@@ -595,6 +595,9 @@ export function AuthScreen(
       </Button>
     </li>
   )
+  const guestEntry = guest && screen === "sign-in" && !invited && (
+    <NoAccountYet demo={demo} navigate={navigate} next={next} />
+  )
   const card = (
     <AuthCard
       title={t.t(copy.title)}
@@ -605,11 +608,10 @@ export function AuthScreen(
           ? `AuthScreen.tryFirst`
           : copy.description,
       )}
-      below={guest && screen === "sign-in" && !invited && (
-        <NoAccountYet demo={demo} navigate={navigate} next={next} />
-      )}
+      below={!demo && guestEntry}
       after={after}
     >
+      {demo && guestEntry}
       {screen === "sign-in" && <LastSignIn last={lastSignIn} onForget={onForgetLastSignIn} />}
       {tryFirst && (
         <>
