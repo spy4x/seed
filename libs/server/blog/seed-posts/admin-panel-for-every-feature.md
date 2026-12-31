@@ -3,7 +3,7 @@ slug: admin-panel-for-every-feature
 language: en
 title: "Every feature gets an admin screen: how Seed's admin panel stays in sync"
 seoTitle: "SaaS admin panel: an admin screen for every feature"
-description: "Seed's admin panel lives on its own host and has a module for every feature of the product. Here is how a module is built, who may open it, and the rule that keeps the two in step."
+description: "Seed's admin panel has its own host and a module for every product feature. How a module is built, who may open it, and the rule that keeps both in step."
 tldr:
   - Seed's admin panel is a separate app on its own host, with 13 modules, from users and billing to jobs and the audit log.
   - A feature and its admin counterpart ship in the same change. That rule sits in the repo's agent instructions, and two tests keep the panel's two halves listing the same modules.

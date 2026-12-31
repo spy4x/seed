@@ -3,7 +3,7 @@ slug: over-engineering-a-saas-boilerplate
 language: en
 title: "What I got wrong in Seed v1: over-engineering a SaaS boilerplate"
 seoTitle: "Over-engineering a SaaS boilerplate: what I got wrong"
-description: "Seed v1 ticked half its roadmap and almost none of the parts a person uses. What over-engineering a SaaS boilerplate looked like in its code, and what Seed does now."
+description: "Seed v1 ticked half its roadmap and almost nothing a person uses. What over-engineering a SaaS boilerplate looked like in its code, and what Seed does now."
 tldr:
   - "Seed v1 (2019 to 2022) ticked 33 of its 66 roadmap items, and none of the 17 under the web client, the admin panel, the PWA and file uploads."
   - "It had 31 Nx projects, 23 CQRS message classes and nine cloud services around three database tables."

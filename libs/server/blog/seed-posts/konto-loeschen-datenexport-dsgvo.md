@@ -4,7 +4,7 @@ language: de
 translationOf: account-deletion-and-data-export-gdpr
 title: "Konto löschen und Daten exportieren im SaaS, richtig gemacht"
 seoTitle: "Konto löschen und Datenexport nach DSGVO im SaaS umsetzen"
-description: "Wie Nutzer ihr SaaS-Konto löschen und ihre Daten nach DSGVO herunterladen, ohne dass ein Team seine gemeinsame Arbeit verliert oder eine Karte weiter belastet wird."
+description: "Wie Nutzer ihr SaaS-Konto löschen und ihre Daten nach DSGVO herunterladen, ohne dass ein Team seine Arbeit verliert oder eine Karte weiter belastet wird."
 tldr:
   - Fragen Sie das Passwort ab, melden Sie die Person überall ab und löschen Sie endgültig erst nach 7 Tagen. Eine Anmeldung in dieser Zeit stellt das Konto wieder her.
   - Lehnen Sie die Löschung ab, solange die Person eine Gruppe besitzt, die andere nutzen, oder einen Tarif, der noch abbucht, und nennen Sie jede dieser Gruppen.
