@@ -203,6 +203,33 @@ migration: no check notices a lost data update. Keep the product's column when i
 type and default as Seed's; otherwise bring it in line in that new migration, because Seed's code
 now reads that column.
 
+### Your own account events
+
+Number your product's account events (`AuthAuditEventType`, the rows of `auth_audits`) from 1000 to
+32767. A Seed update replaces the list of numbers the database accepts, so a row with a lower number
+of your own stops the deploy. Seed may also give that number another meaning later.
+
+An event from 1000 up needs no migration. Add it to the enum and to `authAuditBaseSchema`
+(`libs/domain/identity/auth-audit.ts`). Give it a tone in `AUDIT_TONES` and a label in `AUDIT_EVENTS`
+(`libs/ui/admin/user-tabs.tsx`), and the label's text in every language of `i18n/admin/`
+([Translating](../i18n/TRANSLATING.md)).
+
+If your product already uses a lower number, move it before Seed's next change to the list. Add a
+migration of your own that sorts before the incoming Seed migration, and change the number in the
+enum in the same release. This one moves event 58 to 1000:
+
+```sql
+ALTER TABLE auth_audits DROP CONSTRAINT auth_audits_event_type_check;
+UPDATE auth_audits SET event_type = 1000 WHERE event_type = 58;
+ALTER TABLE auth_audits
+    ADD CONSTRAINT auth_audits_event_type_check CHECK (event_type > 0);
+```
+
+Keep the constraint's name: Seed's migration drops it by that name and then sets the full check. A
+Seed migration older than `2027_02_10_0028` that replaces the list refuses your moved rows. If the
+same update brings one, delete those statements from the incoming file, or list it in `.seed/skip`
+when it does nothing else.
+
 ## When the patch does not apply
 
 | What you see                | What to do                                                         |
