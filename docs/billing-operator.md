@@ -187,11 +187,11 @@ past-due subscription that is not set to cancel, so they can be charged again.
 1. Open a group from the dialog. After the block, follow the billing link on the group's page (from
    the person's Groups tab), or find it in **Billing**.
 2. Review its plan, dates and last payment.
-3. Choose **Cancel subscription**, then **Cancel at period end** (any operator) or **Cancel now**
+3. Choose **Cancel subscription**, then **At the end of the period** (any operator) or **Now**
    (supervisor and above). An operator who owns or belongs to the group is refused.
 
-Unblocking does not undo a cancellation. **Undo cancellation** takes back one that still waits for
-the period's end.
+Unblocking does not undo a cancellation. **Undo the cancellation** takes back one that still waits
+for the period's end.
 
 ## Transfer of ownership
 
