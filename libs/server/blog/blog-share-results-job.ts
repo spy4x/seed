@@ -98,8 +98,12 @@ export function shareReadDue(sharedAt: Date, lastReadAt: Date | null, now: Date)
 // #region Links
 
 const REDDIT_HOSTS = new Set([`reddit.com`, `www.reddit.com`, `old.reddit.com`, `new.reddit.com`])
-/** A host name with a dot and a letter-only top level: no IP address, no single-label name. */
-const PUBLIC_HOST = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
+/**
+ * A host name with a dot and a top level of letters or punycode (`xn--…`): no IP address, no
+ * single-label name.
+ */
+const PUBLIC_HOST =
+  /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{0,58}[a-z0-9])$/
 const MASTODON_ACCOUNT = /^@?[A-Za-z0-9_]+@([a-z0-9.-]+)$/i
 const BLUESKY_DID = /^did:[a-z]+:[A-Za-z0-9._:%-]+$/
 
@@ -173,7 +177,12 @@ export function shareTarget(
       }
       if (parts.length !== 4 || !/^[A-Za-z0-9._:~-]{1,512}$/.test(rkey)) return wrong(shape)
       // The reader resolves a handle to its did itself, on the public AppView only.
-      const author = decodeURIComponent(account)
+      let author: string
+      try {
+        author = decodeURIComponent(account)
+      } catch (_error) {
+        return wrong(shape)
+      }
       const handle = author.toLowerCase()
       return BLUESKY_DID.test(author)
         ? { kind, uri: `at://${author}/app.bsky.feed.post/${rkey}` }

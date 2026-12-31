@@ -131,7 +131,7 @@ These exist in the Umami of seedsaas.com. A product built on Seed creates its ow
 
 | Report                                                  | What it counts                                    |
 | ------------------------------------------------------- | ------------------------------------------------- |
-| Goal: `try-demo`                                        | Clicks on "Try the demo", from every place        |
+| Goal: `try-demo`                                        | Clicks on "Try the live demo", from every place   |
 | Goal: `github`                                          | Clicks through to the repository                  |
 | Goal: `newsletter-sent`                                 | Newsletter sign-ups the API accepted              |
 | Goal: `newsletter-confirmed`                            | Newsletter sign-ups confirmed from the mail       |

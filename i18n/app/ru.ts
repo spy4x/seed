@@ -1673,7 +1673,9 @@ export default {
   "Notes.deletedLoading": "Загружаем удалённые заметки…",
   "Notes.deletedEmpty": "Удалённых заметок нет",
   "Notes.loading": "Загружаем заметки…",
+  "Notes.loadMore": "Показать ещё",
   "Notes.offlineUnavailable": "Заметки пока недоступны офлайн",
+  "Notes.olderOffline": "Подключитесь к интернету, чтобы увидеть более старые заметки.",
   "Notes.offlineHint":
     "Подключитесь к интернету, чтобы загрузить заметки этой группы на устройство.",
   "Notes.empty": "Заметок пока нет",

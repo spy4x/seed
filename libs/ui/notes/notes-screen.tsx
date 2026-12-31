@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX, Ref } from "preact"
-import { useEffect, useMemo, useRef, useState } from "preact/hooks"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
@@ -83,6 +83,10 @@ export interface NotesScreenProps {
   notes: readonly NoteRow[]
   loading: boolean
   offlineUnavailable?: boolean
+  /** The app observes this marker to request another page as the list ends. */
+  endRef?: Ref<HTMLDivElement>
+  /** Request another page even when the filtered results do not fill the screen. */
+  nextPage?: { cursor: string; load: () => void }
   /** The error of the list itself, such as a failed read. */
   listError: Message | null
   /**
@@ -191,7 +195,7 @@ export function NoGroup(
  * can restore.
  */
 export function NotesScreen(props: NotesScreenProps): JSX.Element {
-  const { group, loading, navigate } = props
+  const { group, loading, navigate, nextPage } = props
   const t = useAppText()
   const allNotes = props.notes
   const tags = props.tags ?? []
@@ -232,6 +236,23 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
     // The list draws the row in a microtask, so this runs after it, once.
     setTimeout(focus)
   }
+
+  // A page can insert matches anywhere in the chosen order. Only move focus if the person
+  // stayed on Load more, which disappears on the last page.
+  const paging = useRef<{ button: HTMLElement; before: typeof positions } | null>(null)
+  useLayoutEffect(() => {
+    const request = paging.current
+    paging.current = null
+    if (!request) return
+    const { button, before } = request
+    const { activeElement, body } = button.ownerDocument
+    if (activeElement !== button && (button.isConnected || activeElement !== body)) return
+    const first = rows.find((note) => !before.has(note.id))
+    if (first) focusRow(first.id, "a")
+    else if (!nextPage) {
+      page.current?.querySelector<HTMLElement>("[data-e2e=filter-search]")?.focus()
+    }
+  }, [nextPage?.cursor])
 
   // A finished move with no refusal ends the selection: the ticked notes have left the list.
   const wasMoving = useRef(props.moving)
@@ -585,6 +606,22 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
             </ScreenForm>
           )
           : list}
+        {!deletedMode && props.endRef && <div ref={props.endRef} aria-hidden="true" />}
+        {!deletedMode && nextPage && (
+          <div class="flex justify-center">
+            <Button
+              variant="secondary"
+              class="min-h-11 sm:min-h-9"
+              onClick={(event) => {
+                paging.current = { button: event.currentTarget, before: positions }
+                nextPage.load()
+              }}
+              data-e2e="notes-more"
+            >
+              {t.t(`Notes.loadMore`)}
+            </Button>
+          </div>
+        )}
       </Stack>
       {moving && (
         <MoveNoteDialog

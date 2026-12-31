@@ -123,8 +123,8 @@ a search for a common word passes 100 ms. On a device, a 10,000-note list broke 
 the server did, while it drew every note. It now draws only the rows in view and
 [meets its budgets on a desktop](large-group.md#browser-at-cpu-priority-2026-12-30).
 A device may keep only the newest notes (`SPA_OFFLINE_WINDOW`, off by default: every device keeps
-a full copy until it is set); the list past the window and tag counts come in
-[#2198](https://github.com/spy4x/seed/issues/2198).
+a full copy until it is set). The list loads older notes online as you scroll. Tag counts still
+use local notes ([#3798](https://github.com/spy4x/seed/issues/3798)).
 [One large group](large-group.md) holds the measurements and what to fix.
 
 ## Next

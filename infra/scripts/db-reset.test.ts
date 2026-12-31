@@ -5,6 +5,7 @@ import {
   readProdDbName,
   ResetRefusedError,
   type ResetSteps,
+  restartServices,
   runReset,
 } from "./db-reset.ts"
 import { parseEnvValues } from "./env-file.ts"
@@ -192,6 +193,24 @@ Deno.test("recreates, migrates, seeds and restarts the API and worker in order a
     "seed",
     "restart",
   ])
+})
+
+Deno.test("restarts PgBouncer first, then the API and the worker", async () => {
+  const ran: string[] = []
+  await restartServices((task) => Promise.resolve(void ran.push(task)))
+  expect(ran).toEqual(["compose restart pgbouncer api worker"])
+})
+
+Deno.test("only reports a restart that fails, the database being reset by then", async () => {
+  const warnings: string[] = []
+  const { warn } = console
+  console.warn = (message: string) => void warnings.push(message)
+  try {
+    await restartServices(() => Promise.reject(new Error("no engine")))
+  } finally {
+    console.warn = warn
+  }
+  expect(warnings.join()).toContain("no engine")
 })
 
 Deno.test("changes nothing when the person declines", async () => {
