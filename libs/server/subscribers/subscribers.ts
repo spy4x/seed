@@ -104,16 +104,19 @@ export function subscribersOffWarning(setup: SubscribersSetup | null): string | 
 /**
  * The tokens and keyed hashes of one list. Each list signs with its own key, derived from the
  * configured secret with the list's name, because the library's tokens name no list: without it, a
- * confirm link for one list would also join another.
+ * confirm link for one list would also join another. `now` is the clock a confirm token is signed
+ * with; default `Date.now`.
  */
 export async function createListCrypto(
   setup: SubscribersSetup,
   list: SubscriberList,
+  now?: () => number,
 ): Promise<SubscriptionCrypto> {
   return createListSubscriptionCrypto({
     secret: setup.secret,
     previousSecrets: setup.previousSecrets,
     list,
+    now,
   })
 }
 
