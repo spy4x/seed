@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import type { BillingEvent, BillingProvider } from "@spy4x/billing"
+import type { BillingEvent, BillingProvider, DisputeEvent } from "@spy4x/billing"
 import { readBoundedBody } from "@spy4x/net/bounded-body"
 import type { BillingApplyOutcome } from "@domain/billing"
 import type { SubscriptionHistory } from "@server/billing/subscription-store.ts"
@@ -14,6 +14,7 @@ export interface BillingWebhookDependencies {
   provider: BillingProvider | null
   /** Stores the event id and applies the event in one transaction. */
   applyEvent(event: BillingEvent & SubscriptionHistory): Promise<BillingApplyOutcome>
+  applyDispute(event: DisputeEvent): Promise<void>
   log: (message: string, detail?: unknown) => void
 }
 
@@ -41,6 +42,7 @@ export interface BillingWebhookDependencies {
  *   message says whether the worker cancels and refunds it or the operator has to cancel it.
  * - A verified paid one-time purchase: recorded once for the group it names, then 200. One that
  *   names no group of this app is logged as a warning, also 200, and nothing is recorded.
+ * - A verified dispute: record the transition without changing anyone's plan.
  * - A failure while applying: 500, so the provider retries; nothing of it was kept.
  */
 export function createBillingWebhookRoute(
@@ -70,6 +72,15 @@ export function createBillingWebhookRoute(
       }
       dependencies.log(`error: billing webhook signature rejected`)
       return errorResponse(c, `bad_request`, { message: "Signature rejected" })
+    }
+    if (parsed.dispute) {
+      try {
+        await dependencies.applyDispute(parsed.dispute)
+        return c.json({ received: true })
+      } catch {
+        dependencies.log("error: billing dispute failed to apply", parsed.dispute.id)
+        return errorResponse(c, `internal`, { message: `Not applied` })
+      }
     }
     if (parsed.event === null) return c.json({ received: true })
     let event: BillingEvent & SubscriptionHistory = parsed.event
