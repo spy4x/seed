@@ -322,12 +322,23 @@ function maintenanceHost(model = live(), on = false, failure = ``) {
       } else if (args[0] === `rm`) {
         steps.push(args.at(-1) === `probe-id` ? `unlock` : `remove ${args.at(-1)}`)
       } else throw new Error(args.join(` `))
-      const failed = (failure === `lock` || failure === `up`) && failure === steps.at(-1)
+      const failed = [`lock`, `up`, `remove cover-id`, `unlock`].includes(failure) &&
+        failure === steps.at(-1)
       return Promise.resolve({ code: failed ? 1 : 0, stdout, stderr: `` })
     },
   }
   return { ...staged, steps, deployed }
 }
+
+Deno.test(`cover refuses a front without a public router before starting anything`, async () => {
+  const model = live()
+  delete model.services.mpa.labels![`traefik.http.routers.mpa-app.rule`]
+  const fake = maintenanceHost(model)
+  const result = await maintenance({ env: ENV }, fake, `cover`)
+  expect(result.success).toBe(false)
+  expect(result.error).toContain(`No public router for mpa`)
+  expect(fake.steps).toEqual([])
+})
 
 Deno.test(`cover refuses without enabled fronts`, async () => {
   const model = live()
@@ -344,9 +355,13 @@ for (
     [`cover`, false, `switch`, false, [`lock`, `unlock`]],
     [`cover`, false, `reachable`, false, [`lock`, `reachable`, `unlock`]],
     [`cover`, false, `up`, false, [`lock`, `reachable`, `up`, `unlock`]],
+    [`cover`, false, `covered`, false, [`lock`, `reachable`, `up`, `covered`, `unlock`]],
+    [`cover`, false, `unlock`, false, [`lock`, `reachable`, `up`, `covered`, `unlock`]],
     [`cover`, true, ``, true, [`lock`, `covered`, `unlock`]],
     [`cover`, true, `covered`, false, [`lock`, `covered`, `unlock`]],
     [`uncover`, true, `live`, false, [`lock`, `live`, `unlock`]],
+    [`uncover`, true, `remove cover-id`, false, [`lock`, `live`, `remove cover-id`, `unlock`]],
+    [`uncover`, true, `back`, false, [`lock`, `live`, `remove cover-id`, `back`, `unlock`]],
     [`uncover`, true, ``, true, [`lock`, `live`, `remove cover-id`, `back`, `unlock`]],
     [`uncover`, false, ``, true, [`lock`, `back`, `unlock`]],
   ] as const
