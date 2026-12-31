@@ -145,10 +145,11 @@ Für Vue würde ich die Nuxt-Ausgabe nehmen. Seed nutzt Preact und Makerkit Reac
 oder Serverless-Funktionen würde ich Supastarter wählen, denn Seed braucht einen Server unter Ihrer
 Kontrolle.
 
-[Lemon Squeezy](https://www.lemonsqueezy.com/) und [Polar](https://polar.sh/) bezeichnen sich als
-Merchant of Record. Sie verkaufen für Sie und kümmern sich um die Umsatzsteuer. Seed unterstützt nur
-Stripe, ein Merchant of Record ist bisher [eine Idee](https://github.com/spy4x/seed/issues/584) ohne
-Termin.
+Soll sich jemand anderes um die Umsatzsteuer kümmern, können Sie bei Seed bleiben. Mit
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)
+verkauft Stripe als Merchant of Record in Ihrem Auftrag und übernimmt die Steuererklärung für die
+Umsatzsteuer, sobald es Ihr Konto dafür freigibt. Auch [Polar](https://polar.sh/) bezeichnet sich als
+Merchant of Record. Für Polar würde ich Supastarter nehmen, denn Seed unterstützt nur Stripe.
 
 Supastarter bietet nutzungsabhängige Abrechnung, die Anmeldung als anderer Nutzer und das
 Chatbot-Beispiel. In Seed müssten Sie das selbst ergänzen.

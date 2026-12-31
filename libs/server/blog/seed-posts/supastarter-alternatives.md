@@ -132,10 +132,11 @@ I break down the bill and what the managed services take off your hands in
 I'd buy it for Vue. Supastarter has a Nuxt edition, Makerkit uses React and Seed uses Preact.
 I'd also pick Supastarter for Vercel or serverless hosting. Seed needs a server you control.
 
-If you want someone to handle sales tax, [Lemon Squeezy](https://www.lemonsqueezy.com/)
-and [Polar](https://polar.sh/) describe themselves as merchants of record. They sell on your
-behalf. Seed takes Stripe only. A merchant of record is
-[an idea](https://github.com/spy4x/seed/issues/584) I haven't scheduled.
+If you want someone to handle sales tax, you can stay with Seed. With
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+Stripe sells on your behalf as the merchant of record and files the tax, once it approves your
+account. [Polar](https://polar.sh/) describes itself as a merchant of record too. For Polar I'd pick
+Supastarter, since Seed takes Stripe only.
 
 Supastarter also has usage-based billing, user impersonation and the chatbot example.
 You'd build those yourself in Seed.

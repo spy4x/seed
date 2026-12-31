@@ -140,8 +140,8 @@ Abrechnung.
   sofort.
 - Ihnen gefällt Wasps Modell: eine Spezifikationsdatei und viel weniger Verdrahtung.
 - Sie wollen Polar, Lemon Squeezy oder Paddle. Seed rechnet nur über Stripe ab. Dort kann Stripe
-  selbst als Merchant of Record verkaufen und die Steuer für Sie abführen, sobald es Ihr Konto dafür
-  freigibt
+  selbst als Merchant of Record verkaufen und die Umsatzsteuererklärung für Sie übernehmen, sobald es
+  Ihr Konto dafür freigibt
   ([Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)).
 - Sie wollen mit einem Befehl zu Fly.io oder Railway deployen und keinen Server pflegen.
 - Sie wollen eine große Community. Wasp hat einen [Discord](https://discord.gg/rzdnErX), und

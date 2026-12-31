@@ -86,9 +86,13 @@ newsletter: false
 وجدت الإمارات ضمن [قائمة دول Stripe](https://stripe.com/global) يوم 4 نوفمبر 2026. لم أجد السعودية
 أو مصر. يعتمد Seed على Stripe وحده.
 
-يصف كل من [Lemon Squeezy](https://www.lemonsqueezy.com/) و[Polar](https://polar.sh/) نفسه بأنه تاجر
-مسجّل يبيع نيابة عنك ويتولّى ضريبة المبيعات. أول ما أتحقّق منه قبل اختياره هو قبوله الشركات في بلدي.
-إضافة تاجر مسجّل إلى Seed ما زالت [فكرة](https://github.com/spy4x/seed/issues/584) بلا موعد.
+إن أردت أن يتولّى غيرك ضريبة المبيعات، يمكنك البقاء مع Seed. عبر
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)
+يبيع Stripe نيابة عنك بصفته «التاجر المسجّل» (Merchant of Record) ويقدّم الإقرارات الضريبية، بعد أن
+يوافق على حسابك. لن يفيدك ذلك إن كان Stripe لا يقبل الشركات في بلدك.
+
+يصف [Polar](https://polar.sh/) نفسه أيضًا بأنه تاجر مسجّل. لاستخدام Polar أختار Supastarter، لأن Seed
+يعتمد على Stripe وحده. أول ما أتحقّق منه قبل اختياره هو قبوله الشركات في بلدي.
 
 ## ماذا أستطيع أن أفعل مجانًا؟
 

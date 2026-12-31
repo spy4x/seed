@@ -84,8 +84,10 @@ MongoDB или Supabase, для платежей Stripe или Lemon Squeezy, д
 случае продают через компанию в другой стране.
 
 В Seed и Next.js SaaS Starter есть только Stripe. В ShipFast и платной версии Ixartz это основной
-способ оплаты. Подключить к Seed посредника, который возьмёт на себя продажи и налоги, я
-[пока только задумал](https://github.com/spy4x/seed/issues/584), сроков нет.
+способ оплаты. В Seed сам Stripe может выступить продавцом (merchant of record): с
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)
+он продаёт за вас и подаёт отчётность по налогу с продаж, когда одобрит ваш аккаунт. Если Stripe
+вашей компании недоступен, это не поможет.
 
 ## Какая бесплатная альтернатива ближе всего к ShipFast?
 
