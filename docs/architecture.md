@@ -81,8 +81,18 @@ sends mail, as with a password reset.
 | Job                        | Queued by                                                      | The worker                                          |
 | -------------------------- | -------------------------------------------------------------- | --------------------------------------------------- |
 | `subscribers.confirm-mail` | `POST /api/subscribers`, alike for any address                 | Signs the confirm token, sends, deletes the request |
-| `subscribers.welcome-mail` | A successful confirm                                           | Sends the welcome, if the address is still listed   |
+| `subscribers.welcome-mail` | A confirm that adds the address                                | Sends the welcome, if the address is still listed   |
 | `subscribers.send-issue`   | `subscribers:send` ([how](development.md#mailing-list-issues)) | Sends the issue; a retry mails only who missed it   |
+
+The confirm adds the address and queues its welcome in one transaction, so neither is saved
+without the other. A confirm or welcome mail is not sent when its request is older than the
+address's last unsubscribe. A retried confirm mail signs the time of its request, so its link is
+void after a later unsubscribe too. A refused mail keeps its request and is retried.
+
+A confirm or welcome mail can arrive twice. When the relay takes a mail but the worker cannot tell
+(the send fails or answers "unknown", or the worker dies before it records the job), the job is
+retried. A mail that was sent is not sent again only because its request could not be deleted: the
+worker logs that, the job completes, and the cleanup removes the request once it is a day old.
 
 | Setting                        | What it does                                                           |
 | ------------------------------ | ---------------------------------------------------------------------- |

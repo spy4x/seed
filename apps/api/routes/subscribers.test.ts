@@ -39,6 +39,7 @@ import {
   SUBSCRIBE_UNKNOWN_LIST,
 } from "./subscribers.ts"
 import { apiError } from "../_testing/api-error.ts"
+import { recordingAdds } from "../_testing/recording-adds.ts"
 
 /** A throwaway secret for these tests only. */
 const SETUP: SubscribersSetup = {
@@ -113,7 +114,8 @@ function buildApp(
   const line = (...args: unknown[]) => void logged.push(args.map(String).join(` `))
   const route = createSubscribersRoute({
     setup,
-    store: () => store,
+    store: (list, language) =>
+      recordingAdds(store, (email) => welcomeMails.push([list, email, language])),
     webAppUrl: WEB_APP_URL,
     rateLimits: createSubscriberRateLimits({
       windowMs: 60_000,
@@ -124,8 +126,6 @@ function buildApp(
     now: () => clock.at,
     requestConfirmMail: (list, email, language) =>
       Promise.resolve(void confirmMails.push([list, email, language])),
-    requestWelcomeMail: (list, email, language) =>
-      Promise.resolve(void welcomeMails.push([list, email, language])),
     rememberLanguage: (list, email, language) =>
       Promise.resolve(void remembered.push([list, email, language])),
     log: { error: line, warn: line },

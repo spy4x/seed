@@ -127,10 +127,10 @@ import { createPublicReadRateLimit } from "./middlewares/public-read-rate-limit.
 import { DEFAULT_PROXY_HOSTS } from "./middlewares/proxy-peer.ts"
 import { createProxyPeers } from "@spy4x/server/http/trusted-proxy"
 import {
+  createWelcomingSubscriberStore,
   enqueueSubscriberMail,
   rememberSubscriberLanguage,
   SUBSCRIBER_CONFIRM_MAIL_JOB,
-  SUBSCRIBER_WELCOME_MAIL_JOB,
 } from "@server/jobs/subscriber-mail.ts"
 import {
   createRecipientLimitKey,
@@ -138,7 +138,6 @@ import {
   readSubscribersSetup,
   subscribersOffWarning,
 } from "@server/subscribers/subscribers.ts"
-import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
 import { createTurnstileCheck } from "@spy4x/server/http/turnstile"
 import { readBotCheckSetup } from "./services/bot-check.ts"
 import { createErrorReporter } from "@spy4x/platform"
@@ -702,22 +701,13 @@ app.route(
   "/subscribers",
   createSubscribersRoute({
     setup: subscribersSetup,
-    store: (list) => createPostgresSubscriberStore(sql, { listId: list }),
+    store: (list, language) => createWelcomingSubscriberStore(sql, list, language, requestTrace()),
     webAppUrl: config.webAppUrl,
     rateLimits: subscriberRateLimits,
     requestConfirmMail: (list, email, language) =>
       enqueueSubscriberMail(
         sql,
         SUBSCRIBER_CONFIRM_MAIL_JOB,
-        list,
-        email,
-        language,
-        requestTrace(),
-      ),
-    requestWelcomeMail: (list, email, language) =>
-      enqueueSubscriberMail(
-        sql,
-        SUBSCRIBER_WELCOME_MAIL_JOB,
         list,
         email,
         language,

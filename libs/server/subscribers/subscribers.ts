@@ -109,11 +109,13 @@ export function subscribersOffWarning(setup: SubscribersSetup | null): string | 
 export async function createListCrypto(
   setup: SubscribersSetup,
   list: SubscriberList,
+  now?: () => number,
 ): Promise<SubscriptionCrypto> {
   return createListSubscriptionCrypto({
     secret: setup.secret,
     previousSecrets: setup.previousSecrets,
     list,
+    now,
   })
 }
 
