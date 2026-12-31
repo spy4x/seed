@@ -18,38 +18,39 @@ import {
   skipPatterns,
 } from "./repo-facts.ts"
 import { npmFileIds } from "./npm-file-ids.ts"
+import { websiteImports } from "./library-imports.ts"
 import { buildIdFrom, fontVersion } from "./font-version.ts"
 import { website } from "@spy4x/preact-server/vite"
 
 /**
- * Selectors, escaped as in the built CSS, that the client build must contain: two only
- * preact-components renders, then two no file of this app uses, so only a scan of libs/ui emits
- * them (libs/ui/sources.css says how a container build once lost them), and the one that flips
- * the sideways arrows in Arabic.
+ * Selectors, escaped as in the built CSS, that the client build must contain: one only
+ * preact-components writes, one only a file of libs/ui writes (auth-card.tsx), so only a scan of
+ * libs/ui emits it (libs/ui/sources.css says how a container build once lost such classes), and
+ * the one that flips the sideways arrows in Arabic. The first two need an escaped character:
+ * Tailwind scans this file too, and would emit a plain class name from here.
  */
 const REQUIRED_SELECTORS = [
-  ".lg\\:w-64",
-  ".focus\\:not-sr-only",
-  ".sm\\:justify-end",
-  ".sm\\:flex-wrap",
+  ".aria-pressed\\:bg-selected-soft",
+  ".\\[\\&_button\\[type\\=submit\\]\\]\\:w-full",
   // Flips preact-icons' sideways arrows under dir="rtl"; rtl.test.ts checks the icons carry it.
   ".\\[\\&\\:dir\\(rtl\\)\\]\\:\\[transform\\:scaleX\\(-1\\)\\]",
 ]
+
+const ROOT = fromFileUrl(new URL("../../", import.meta.url))
 
 /**
  * Every file under the counted folders and the browser suites' folder, relative to the repository
  * root (`repo-facts.ts`).
  */
 async function repositoryFiles(): Promise<string[]> {
-  const root = fromFileUrl(new URL("../../", import.meta.url))
   const paths: string[] = []
   for (const folder of [...COUNTED_FOLDERS, BROWSER_SUITE_FOLDER]) {
-    const entries = walk(`${root}${folder}`, {
+    const entries = walk(`${ROOT}${folder}`, {
       includeDirs: false,
-      skip: skipPatterns(root),
+      skip: skipPatterns(ROOT),
     })
     for await (const entry of entries) {
-      paths.push(relative(root, entry.path).split(SEPARATOR).join("/"))
+      paths.push(relative(ROOT, entry.path).split(SEPARATOR).join("/"))
     }
   }
   return paths
@@ -125,7 +126,12 @@ export default defineConfig({
         await Deno.writeTextFile(path, code)
       },
     },
-    preactThemeCss({ stylesheet: "/apps/mpa/styles.css" }),
+    // Only the classes of the library modules the website imports; the build fails, naming the
+    // module, when its bundle holds one the walk missed.
+    preactThemeCss({
+      stylesheet: "/apps/mpa/styles.css",
+      imports: (await websiteImports(ROOT, Deno.readTextFile)).libraryImports,
+    }),
     tailwindcss(),
     fontVersion(BUILD_ID),
     // The client build carries the stylesheet; the server build has none to check.
