@@ -452,7 +452,7 @@ describe("the public demo's admin account", () => {
   })
 
   const FILE =
-    `${API_URL}/admin/groups/019a2f6c-0c00-7000-8000-00000000d002/files/${`019a2f6c-0c00-7000-8000-00000000d003`}/open`
+    `${API_URL}/admin/groups/019a2f6c-0c00-7000-8000-00000000d002/files/019a2f6c-0c00-7000-8000-00000000d003/open`
 
   it("is refused a group's file with 403, and the module never runs", async () => {
     const { app, reached } = demoApp(7)
