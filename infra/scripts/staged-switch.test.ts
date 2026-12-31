@@ -344,7 +344,10 @@ function maintenanceHost(model = live(), on = false, failure = ``, active = fals
         steps.push(args.at(-1) === `probe-id` ? `unlock` : `remove ${args.at(-1)}`)
       } else if (args.includes(`down`)) steps.push(`down ${args[2]}`)
       else throw new Error(args.join(` `))
-      const failed = failure === steps.at(-1) && ![`reachable`, `covered`].includes(failure)
+      // A check that fails answers `ok: false` above; only these commands exit with a failure.
+      const commands = [`lock`, `up`, `remove cover-id`, `remove switch-id`, `unlock`]
+      const failed = [...commands, `down app-candidate`].includes(failure) &&
+        failure === steps.at(-1)
       return Promise.resolve({ code: failed ? 1 : 0, stdout, stderr: `` })
     },
   }
