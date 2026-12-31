@@ -1,4 +1,4 @@
-import { RealtimeRequestError } from "@spy4x/realtime"
+import { ConnectionLostError, RealtimeRequestError } from "@spy4x/realtime"
 import { readPlanRefusal } from "@domain/billing"
 import {
   classifyByCode,
@@ -10,7 +10,7 @@ import type { NoteItem, NotePage, NotesDependencies } from "../state/notes.ts"
 import { TAGS_COLLECTION } from "./tags-collection.ts"
 import { databasePrefix, type NoteEntry, type NotePayload, type NotesCache } from "./notes-cache.ts"
 import { aggregateCollection, aggregateOps } from "./aggregate-collection.ts"
-import { type DeviceCopy, pullOrKeep } from "./device-copy.ts"
+import { type DeviceCopy, keepCopyOnFailure, pullOrKeep } from "./device-copy.ts"
 import { whileBusy } from "../state/while-busy.ts"
 
 /**
@@ -111,6 +111,7 @@ export function notesCollection(
 
 /** What the notes dependencies need of the running layer. */
 export interface NotesLayer {
+  window?: number
   /** The pull that brings a group's copy up to date, and the drop for a group refused. */
   copy: Pick<DeviceCopy, "pull" | "drop" | "cursor">
   /** The device's copy of the notes. */
@@ -154,7 +155,7 @@ export function offlineNotes(
     ...online,
     async fetchPage(
       groupId,
-      _cursor,
+      cursor,
       deleted,
       allowCached = true,
       refreshId = {},
@@ -162,13 +163,47 @@ export function offlineNotes(
       const layer = current()
       // The deleted notes are read from the server only: the device keeps no copy of them.
       if (!layer || deleted) {
-        return await whileBusy(() => online.fetchPage(groupId, _cursor, deleted))
+        return await whileBusy(() => online.fetchPage(groupId, cursor, deleted))
       }
-      const { pulled, lists } = await pullOrKeep(layer, groupId, allowCached, refreshId)
-      const notes = await ops.list(layer, groupId, lists?.notes)
+      const windowed = cursor !== null || (layer.window ?? 0) > 0
+      // The socket may outlive the browser's offline event. Don't wait for it to fail.
+      if (windowed && !allowCached && globalThis.navigator?.onLine === false) {
+        throw new ConnectionLostError("the browser is offline")
+      }
+      const { pulled, lists } = cursor === null
+        ? await pullOrKeep(layer, groupId, allowCached, refreshId)
+        : { pulled: true, lists: undefined }
+      // An incremental deletion can shrink the window without bringing in older notes.
+      const saved = lists?.notes ?? (cursor === null ? await layer.cache.read(groupId) : [])
+      if (windowed && pulled) {
+        let page: NotePage
+        try {
+          page = await whileBusy(() => online.fetchPage(groupId, cursor))
+          if (globalThis.navigator?.onLine === false) {
+            throw new ConnectionLostError("the browser is offline")
+          }
+        } catch (error) {
+          await keepCopyOnFailure(layer, groupId, error, allowCached)
+          return {
+            notes: await ops.list(layer, groupId, lists?.notes),
+            nextCursor: null,
+            windowState: "saved",
+          }
+        }
+        const rows = new Map(saved.map((note) => [note.id, note]))
+        for (const note of page.notes) rows.set(note.id, note)
+        const notes = await layer.notes.overlay([...rows.values()], groupId)
+        return { notes, nextCursor: page.nextCursor, windowState: "online" }
+      }
+      const notes = await layer.notes.overlay(saved, groupId)
       const offlineUnavailable = !pulled && notes.length === 0 &&
         await layer.copy.cursor(groupId) === undefined
-      return { notes, nextCursor: null, offlineUnavailable }
+      return {
+        notes,
+        nextCursor: null,
+        offlineUnavailable,
+        windowState: windowed && !offlineUnavailable ? "saved" : undefined,
+      }
     },
     async get(groupId, id, allowCached = true) {
       const layer = current()
