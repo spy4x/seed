@@ -307,7 +307,7 @@ for (const missing of [undefined, `mpa`, `spa`] as const) {
       // Two above the live router, so also above the candidate switch's copy.
       expect(labels[prefix + `priority`]).toBe(String(name === `mpa` ? MPA_RULE.length + 2 : 9))
     }
-    expect(fake.steps).toEqual([`lock`, `reachable`, `up`, `covered`, ...REMOVED, `unlock`])
+    expect(fake.steps).toEqual([`lock`, `answered`, `up`, `covered`, ...REMOVED, `unlock`])
   })
 }
 
@@ -376,10 +376,10 @@ Deno.test(`cover refuses without enabled fronts`, async () => {
 for (
   const [action, on, failure, success, steps] of [
     [`cover`, false, `lock`, false, [`lock`]],
-    [`cover`, false, `reachable`, false, [`lock`, `reachable`, `unlock`]],
-    [`cover`, false, `up`, false, [`lock`, `reachable`, `up`, `unlock`]],
-    [`cover`, false, `covered`, false, [`lock`, `reachable`, `up`, `covered`, `unlock`]],
-    [`cover`, false, `unlock`, false, [`lock`, `reachable`, `up`, `covered`, ...REMOVED, `unlock`]],
+    [`cover`, false, `answered`, false, [`lock`, `answered`, `unlock`]],
+    [`cover`, false, `up`, false, [`lock`, `answered`, `up`, `unlock`]],
+    [`cover`, false, `covered`, false, [`lock`, `answered`, `up`, `covered`, `unlock`]],
+    [`cover`, false, `unlock`, false, [`lock`, `answered`, `up`, `covered`, ...REMOVED, `unlock`]],
     [`cover`, true, ``, true, [`lock`, `covered`, ...REMOVED, `unlock`]],
     [`cover`, true, `down app-candidate`, false, [`lock`, `covered`, ...REMOVED, `unlock`]],
     [`cover`, true, `covered`, false, [`lock`, `covered`, `unlock`]],
@@ -586,6 +586,10 @@ Deno.test(`the command line takes switch and finish with no argument`, () => {
 for (
   const [want, status, marker, live, ok] of [
     [`reachable`, 200, true, false, true],
+    [`answered`, 502, false, false, true],
+    [`answered`, 404, false, false, true],
+    [`answered`, 0, false, false, false],
+    [`reachable`, 502, false, false, false],
     [`candidate`, 200, true, false, true],
     [`candidate`, 200, false, false, false],
     [`live`, 200, false, true, true],

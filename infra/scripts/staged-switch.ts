@@ -333,7 +333,7 @@ export async function maintenance(
       const check = (want: Want) => proxy(env, fronts, want, host, { probe })
       if (action === `cover`) {
         if (!id) {
-          const before = await check(`reachable`)
+          const before = await check(`answered`)
           if (!before.ok) return fail(`The proxy does not answer: ${before.seen}`)
           await must(
             host,

@@ -88,7 +88,9 @@ The deploy stops when one of the first two is empty.
   [temporary 503 response](stack.md#maintenance-during-an-incompatible-migration) before it
   stops the API and worker and copies files. It treats every pending file as incompatible.
   If an earlier deploy left a candidate serving, the response takes its place and the candidate is
-  removed. Keep the project, hosts and enabled fronts unchanged.
+  removed. A website or app that is already down does not stop the deploy, as long as the proxy
+  answers. A host changed in this release is covered at its new address only, and the old one is
+  not protected. Do not change the project name or turn a front off in the same release.
   Other runtimes and engines start directly without this protection.
 - It switches the app's directory to the new files. Every server file that differs is replaced, one
   edited on the server included, and files your checkout no longer has are deleted. Env files, the

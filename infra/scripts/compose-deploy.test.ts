@@ -278,6 +278,12 @@ Deno.test(`a retry with pending files takes the public reads over from the candi
   expect(events.slice(5)).toEqual([`live`, `verify`, `back`])
 })
 
+Deno.test(`pending migrations deploy while a live front is down or not created yet`, async () => {
+  const { h, events } = rollout(pending, {}, `reachable`)
+  expect(await runCompose(approved, h)).toBe(0)
+  expect(events).toEqual([`check`, `cover`, `covered`, `stop`])
+})
+
 Deno.test(`a retry rechecks maintenance even after the migration completed`, async () => {
   for (const count of [pending.count, marker]) {
     const { h, events } = rollout({ count, covered: true })
