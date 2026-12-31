@@ -4,7 +4,7 @@ language: ru
 translationOf: free-saas-boilerplate
 title: Есть ли бесплатный шаблон SaaS с открытым кодом? Семь вариантов и честное сравнение
 seoTitle: "Бесплатный шаблон SaaS: 7 open-source стартеров"
-description: Да, есть. Seed, Open SaaS, Next.js SaaS Starter, ixartz, Apptension, BoxyHQ и Makerkit Lite бесплатны и открыты. Что в каждом есть и что делать с оплатой из России.
+description: Да. Seed, Open SaaS, Next.js SaaS Starter, ixartz, Apptension, BoxyHQ и Makerkit Lite бесплатны и открыты. Что внутри и что делать с оплатой из России.
 tldr:
   - Бесплатных SaaS-шаблонов с открытым кодом несколько, и в хороших уже есть вход, оплата и панель управления.
   - В бесплатных версиях платных китов часто нет оплаты или команд.

@@ -3,7 +3,7 @@ slug: deploy-saas-to-one-hetzner-server
 language: en
 title: From git clone to production on one Hetzner server
 seoTitle: Deploy a SaaS to one Hetzner server, and what it costs
-description: How to deploy a Seed SaaS to one Hetzner server, step by step, and what it costs a month against Vercel Pro and Supabase Pro, with prices checked on 3 November 2026.
+description: How to deploy a Seed SaaS to one Hetzner server, step by step, and its monthly cost against Vercel Pro and Supabase Pro. Prices checked on 3 November 2026.
 tldr:
   - One Ubuntu server, Docker, DNS records and one env file, then deno task deploy.
   - Migrations, certificates and the proxy start on their own; backups take one more step.

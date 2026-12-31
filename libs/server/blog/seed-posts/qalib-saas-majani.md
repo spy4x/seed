@@ -4,7 +4,7 @@ language: ar
 translationOf: free-saas-boilerplate
 title: هل يوجد قالب SaaS مجاني مفتوح المصدر؟ مقارنة صادقة بين سبعة خيارات
 seoTitle: "قالب SaaS مجاني مفتوح المصدر: مقارنة بين 7 قوالب"
-description: نعم. Seed وOpen SaaS وNext.js SaaS Starter وixartz وApptension وBoxyHQ وMakerkit Lite مجانية ومفتوحة المصدر. ماذا يقدّم كل منها، ومن يدعم العربية من اليمين إلى اليسار، ومتى تختار أيّها.
+description: نعم. Seed وOpen SaaS وNext.js SaaS Starter وixartz وApptension وBoxyHQ وMakerkit Lite مجانية ومفتوحة المصدر. ما في كل منها، ومن يدعم العربية، ومتى تختاره.
 tldr:
   - نعم، توجد عدة قوالب SaaS مجانية ومفتوحة المصدر، وأفضلها يأتي بتسجيل الدخول والدفع ولوحة التحكم جاهزة.
   - النسخ المجانية من القوالب المدفوعة كثيرًا ما تحذف الدفع أو الفرق بالذات.
