@@ -2800,7 +2800,7 @@ export default {
     "Die Person wird sofort überall abgemeldet, und jeder Zugang wird abgewiesen: Passwort, Google, GitHub und API-Tokens. Ihre Daten bleiben erhalten. Du kannst sie später wieder entsperren.",
   "AdminUser.blockBillingTitle": "Sperren kündigt keine Abos",
   "AdminUser.blockBillingText":
-    "Während der Sperre kann die Person ihre Abrechnung nicht verwalten, und es kann weiter abgebucht werden. Öffne die Abrechnung für:",
+    "Während der Sperre kann die Person die Abrechnung nicht verwalten, und es kann weiter abgebucht werden. Öffne die Abrechnung für:",
   "AdminUser.blocking": "Wird gesperrt …",
   "AdminUser.unblockTitle": "{name} entsperren?",
   "AdminUser.unblockText":
