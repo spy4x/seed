@@ -94,9 +94,13 @@ export interface PortableAggregate<E extends PortableEntry = PortableEntry, R = 
    * the whole list. Ignored for an aggregate with a `check`, which reads every entry at once.
    */
   inBatches?: boolean
-  /** What is wrong across the file's entries, by index (`null`: the entries as a whole). */
+  /**
+   * Problems by index (`null`: the whole list). `has` finds parsed ids of active kinds in
+   * the file, including later lists. Only require references that `write` cannot do without.
+   */
   check?(
     entries: readonly E[],
+    has: (kind: string, fileId: string) => boolean,
   ): readonly { index: number | null; problem: string; issue?: GroupImportIssue }[]
   /** The group's entities, in pages, for the file. Never a person, a secret or a deleted row. */
   read(sql: postgres.Sql, groupId: string): AsyncIterable<readonly E[]>
@@ -189,10 +193,23 @@ export function parseGroupFile(
   const entries = new Map<string, readonly PortableEntry[]>()
   const skipped: GroupFilePart[] = []
   if (isRecord(parts)) {
+    const checkers = new Map<string, ReturnType<typeof entryChecker>>()
+    let count = problems.length
     for (const aggregate of aggregates) {
-      if (report.full()) break
-      entries.set(aggregate.kind, parseEntries(aggregate, parts[aggregate.kind] ?? [], report))
+      if (count >= GROUP_IMPORT_PROBLEMS_MAX) break
+      const checker = entryChecker(aggregate, true, count)
+      checkers.set(aggregate.kind, checker)
+      const value = parts[aggregate.kind] ?? []
+      if (!Array.isArray(value)) reportNotList(aggregate, checker.report)
+      else if (value.length > GROUP_IMPORT_ENTRIES_MAX) {
+        reportTooMany(aggregate, value.length, checker.report)
+      } else {
+        for (const [index, item] of value.entries()) checker.add(item, index)
+      }
+      count += checker.problems.length
+      entries.set(aggregate.kind, checker.parsed)
     }
+    finishChecks(checkers, problems)
     for (const { kind, one, other } of ignored) {
       const part = parts[kind]
       const count = Array.isArray(part) ? part.length : 0
@@ -205,13 +222,13 @@ export function parseGroupFile(
 }
 
 /** A report that keeps the first {@link GROUP_IMPORT_PROBLEMS_MAX} problems in `problems`. */
-export function createReport(problems: GroupImportProblem[]): Report {
+export function createReport(problems: GroupImportProblem[], previous = 0): Report {
   const report: Report = (where, problem, place, issue) => {
-    if (problems.length < GROUP_IMPORT_PROBLEMS_MAX) {
+    if (!report.full()) {
       problems.push({ kind: "invalid", where, problem, place, ...(issue && { issue }) })
     }
   }
-  report.full = () => problems.length >= GROUP_IMPORT_PROBLEMS_MAX
+  report.full = () => previous + problems.length >= GROUP_IMPORT_PROBLEMS_MAX
   return report
 }
 
@@ -319,14 +336,18 @@ function parseSettings(
  * Checks one aggregate's list entry by entry. `keep` holds the parsed entries, which the checks
  * across entries need. The ids seen are held either way: about 100 MB for a million of them.
  */
-export function entryChecker(aggregate: PortableAggregate, report: Report, keep = true) {
+export function entryChecker(aggregate: PortableAggregate, keep: boolean, previous = 0) {
+  const problems: GroupImportProblem[] = []
+  const report = createReport(problems, previous)
   const label = capitalized(aggregate.one)
   const list: GroupImportPlace = { part: aggregate.kind }
   const at = (index: number): GroupImportPlace => ({ part: aggregate.kind, index: index + 1 })
   const parsed: PortableEntry[] = []
   const ids = new Set<string>()
-  let valid = true
   return {
+    ids,
+    report,
+    problems,
     parsed,
     add(item: unknown, index: number): void {
       if (report.full()) return
@@ -339,19 +360,17 @@ export function entryChecker(aggregate: PortableAggregate, report: Report, keep 
             at(index),
             { code: "duplicateId" },
           )
-          valid = false
         }
         ids.add(entry.id)
         if (keep) parsed.push(entry)
       } catch (error) {
         report(`${label} ${index + 1}`, messageOf(error), at(index), issueOf(error))
-        valid = false
       }
     },
     /** The checks across entries read every entry, so they run only once each one is valid. */
-    finish(): void {
-      if (!valid || report.full()) return
-      for (const { index, problem, issue } of aggregate.check?.(parsed) ?? []) {
+    finish(has: (kind: string, fileId: string) => boolean): void {
+      if (problems.length) return
+      for (const { index, problem, issue } of aggregate.check?.(parsed, has) ?? []) {
         report(
           index === null ? capitalized(aggregate.other) : `${label} ${index + 1}`,
           problem,
@@ -360,6 +379,24 @@ export function entryChecker(aggregate: PortableAggregate, report: Report, keep 
         )
       }
     },
+  }
+}
+
+/**
+ * Resolve forward references and collect problems in registry order. At the problem cap a
+ * target list may have been cut short, so its missing ids would be misleading.
+ */
+export function finishChecks(
+  checkers: ReadonlyMap<string, ReturnType<typeof entryChecker>>,
+  problems: GroupImportProblem[],
+): void {
+  let count = problems.length
+  for (const checker of checkers.values()) count += checker.problems.length
+  const has = (kind: string, id: string) => checkers.get(kind)?.ids.has(id) ?? false
+  for (const checker of checkers.values()) {
+    if (count < GROUP_IMPORT_PROBLEMS_MAX) checker.finish(has)
+    problems.push(...checker.problems.slice(0, GROUP_IMPORT_PROBLEMS_MAX - problems.length))
+    if (problems.length >= GROUP_IMPORT_PROBLEMS_MAX) break
   }
 }
 
@@ -382,26 +419,6 @@ export function reportNotList(aggregate: PortableAggregate, report: Report): voi
     { part: aggregate.kind },
     { code: "notList" },
   )
-}
-
-function parseEntries(
-  aggregate: PortableAggregate,
-  value: unknown,
-  report: Report,
-): PortableEntry[] {
-  if (!Array.isArray(value)) {
-    reportNotList(aggregate, report)
-    return []
-  }
-  // Counted before a single entry is read: each read is synchronous work on the API's thread.
-  if (value.length > GROUP_IMPORT_ENTRIES_MAX) {
-    reportTooMany(aggregate, value.length, report)
-    return []
-  }
-  const checker = entryChecker(aggregate, report)
-  for (const [index, item] of value.entries()) checker.add(item, index)
-  checker.finish()
-  return checker.parsed
 }
 
 /**

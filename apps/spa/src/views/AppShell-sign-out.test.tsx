@@ -25,10 +25,11 @@ import { type NoteItem, notesStore } from "../state/notes.ts"
 import { selectionStore } from "../state/selection.ts"
 import { sessionState, type SessionUser, signOutChosen } from "../state/session.ts"
 import { tagsStore } from "../state/tags.ts"
+import { App } from "../app.tsx"
 import { ApiTokenNewView } from "./ApiTokenNewView.tsx"
 import { AppShell } from "./AppShell.tsx"
 import { GroupEditorView } from "./GroupEditorView.tsx"
-import { NoteEditorView } from "./NoteEditorView.tsx"
+import { noteEditorPageActions, NoteEditorView } from "./NoteEditorView.tsx"
 import { TagEditorView } from "./TagEditorView.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
@@ -131,6 +132,7 @@ afterEach(async () => {
   if (root) await act(() => render(null, root!))
   root?.remove()
   root = null
+  noteEditorPageActions.value = null
   stopChanges()
   configureModules({})
   notesStore.reset()
@@ -549,6 +551,38 @@ describe("Sign out in the account menu", () => {
     expect(seen()).toEqual({ ...NOTHING, queue: 1 })
     await press(find("[data-e2e=unsent-sign-out-anyway]"), "Sign out anyway button")
     expect(seen()).toEqual({ ...NOTHING, signOuts: 1 })
+  })
+})
+
+describe("with notes switched off", () => {
+  it("keeps a signed-out visit to /notes on the not-found page", async () => {
+    configureModules({ notes: false })
+    const { hook, history } = memoryLocation({ path: `/notes`, record: true })
+    root = document.createElement(`div`)
+    document.body.append(root)
+    await act(() =>
+      render(
+        <Router hook={hook}>
+          <App />
+        </Router>,
+        root!,
+      )
+    )
+    await settle()
+    expect(history).toEqual([`/notes`])
+    expect(find(`[data-e2e=not-found]`)).not.toBeNull()
+  })
+
+  it("keeps tag shortcuts and palette commands but hides even a registered note action", async () => {
+    configureModules({ notes: false })
+    noteEditorPageActions.value = { duplicate: () => {} }
+    await draw({ editor: "tags" })
+    await pickInPalette(`Keyboard shortcuts`, /^Keyboard shortcuts/)
+    const dialog = find(`[data-e2e=shortcuts-footer]`)!.closest(`dialog`)!
+    expect(dialog.textContent).toContain(`TagsG then T`)
+    expect(dialog.textContent).toContain(`New tag`)
+    expect(dialog.textContent).not.toContain(`Notes`)
+    expect(dialog.textContent).not.toContain(`Duplicate this note`)
   })
 })
 

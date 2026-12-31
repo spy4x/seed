@@ -17,6 +17,8 @@ export function SignInReviewLayer() {
   const t = useAppText()
 
   const onAnswer = async (answer: SignInReviewAnswer["answer"], password: string) => {
+    const methods = store.review.value?.methods
+    const chatOnly = methods?.length === 1 && methods[0].kind === `telegram`
     const outcome = await store.answer(answer, password)
     if (outcome === `failed` || outcome === `ignored`) return
     if (outcome === `signed-out`) {
@@ -29,9 +31,11 @@ export function SignInReviewLayer() {
       body: t.t(
         outcome === `kept`
           ? `SignInReview.keptBody`
-          : outcome === `removed`
-          ? `SignInReview.removedBody`
-          : `SignInReview.removedHere`,
+          : outcome === `signed-out`
+          ? `SignInReview.removedHere`
+          : chatOnly
+          ? `SignInReview.telegramRemoved`
+          : `SignInReview.removedBody`,
       ),
       dataE2E: `sign-in-review-${outcome}`,
     })

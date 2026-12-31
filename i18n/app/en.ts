@@ -1955,22 +1955,23 @@ export default {
   "SignInMethods.onlyLinked": "This is your only way to sign in, so you can't unlink it.",
   "SignInMethods.passkeyNotSaved": "Could not save the passkey. Try again.",
   "SignInMethods.passkeyOnDevice": "This device already has a passkey for your account.",
-  "SignInReview.notice":
-    "You reset your password. Other ways to sign in to your account still work.",
+  "SignInReview.notice": "You reset your password. There are still other ways into your account.",
   "SignInReview.review": "Review",
-  "SignInReview.title": "Other ways to sign in",
+  "SignInReview.title": "Other ways into your account",
   "SignInReview.intro":
-    "You reset your password on <date></date>. Everything listed here still gives access to your account without it. If you added all of it yourself, you can keep it. If not, remove it.",
-  "SignInReview.someInSecurity": "Remove only some in Security",
+    "You reset your password on <date></date>. Keep what you added yourself. Not sure? Remove it. You can add it again.",
+  "SignInReview.someInSecurity": "Manage sign-in methods in Security",
   "SignInReview.removing":
-    "Removing signs out every device that signed in with anything listed here. Your password still works. To use a passkey or linked account again, add it again in your profile.",
+    "Removing signs out every device that used these sign-in methods. Your password still works.",
   "SignInReview.removingCurrent":
-    "Removing signs out every device that signed in with anything listed here, this one included. Sign in again with your password. To use a passkey or linked account again, add it again in your profile.",
+    "Removing signs out every device that used these sign-in methods, this one included. Sign in again with your password.",
   "SignInReview.passkeysToo": "Delete removed passkeys from your password manager too.",
   "SignInReview.telegramToo":
-    "Removing also unlinks your Telegram chat, which gets your notifications and can act for you. To unlink only the chat, go to Notifications in your profile.",
-  "SignInReview.passwordHint":
-    "Use your new password. Both choices need it, so nobody else can decide for you.",
+    "This also unlinks your Telegram chat, which can act for you. To unlink only the chat, go to Notifications in your profile.",
+  "SignInReview.telegramOnly":
+    "Removing unlinks your Telegram chat, which gets your notifications and can act for you. Your password still works. To use the chat again, link it in Notifications in your profile.",
+  "SignInReview.password": "Your new password",
+  "SignInReview.passwordHint": "Both choices need your password.",
   "SignInReview.removeAll": "Remove all",
   "SignInReview.removeBusy": "Removing…",
   "SignInReview.keepAll": "Keep all",
@@ -1981,7 +1982,8 @@ export default {
     "The devices that signed in this way were signed out. Your password still works.",
   "SignInReview.removedHere": "This device was signed out too. Sign in with your password.",
   "SignInReview.kept": "Nothing was removed",
-  "SignInReview.keptBody": "You can remove a sign-in method anytime in your profile.",
+  "SignInReview.telegramRemoved": "Your Telegram chat was unlinked. Your password still works.",
+  "SignInReview.keptBody": "You can remove any of these anytime in your profile.",
   "SupportView.viewing": "Viewing <person>{person}</person>’s account",
   "SupportView.user": "user #{id}",
   "SupportView.by": "Read-only view by <operator>{operator}</operator>. Nothing can be changed.",

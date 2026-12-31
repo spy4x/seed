@@ -75,7 +75,7 @@ Deno.test("planDeploy stages beside the path, with its trailing slashes and lead
         given,
         files: `h:${live}.next`,
         env: `h:${live}.next/infra/envs/.env`,
-        start: `cd '${live}' && ${DENO} task compose up -d`,
+        start: `cd '${live}' && ${DENO} task compose up -d --deploy`,
       })
   }
 })
@@ -143,6 +143,7 @@ Deno.test("a refused rollback stops after the staged migration check, before swi
   expect(check).toContain(shellQuote("it's here/.volumes/postgres19"))
   expect(check).toContain(shellQuote("it's here/.volumes/postgres18"))
   expect(check).toContain("--existing-data")
+  expect(check).toContain(shellQuote("--deploy=../it's here/infra/compose"))
   expect(check).toContain(
     `cd ${shellQuote("it's here.next")} && ${DENO} task compose check-migrations`,
   )

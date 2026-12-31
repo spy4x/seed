@@ -2130,35 +2130,39 @@ export default {
   "SignInMethods.passkeyNotSaved": "No se pudo guardar la llave de acceso. Vuelve a intentarlo.",
   "SignInMethods.passkeyOnDevice": "Este dispositivo ya tiene una llave de acceso para tu cuenta.",
   "SignInReview.notice":
-    "Restableciste tu contraseña. Las otras formas de iniciar sesión en tu cuenta siguen funcionando.",
+    "Restableciste tu contraseña. Aún hay otras formas de acceder a tu cuenta.",
   "SignInReview.review": "Revisar",
-  "SignInReview.title": "Otras formas de iniciar sesión",
+  "SignInReview.title": "Otras formas de acceder a tu cuenta",
   "SignInReview.intro":
-    "Restableciste tu contraseña el <date></date>. Todo lo que aparece aquí aún da acceso a tu cuenta sin ella. Si añadiste todo tú, puedes conservarlo. Si no, quítalo.",
-  "SignInReview.someInSecurity": "Quitar solo algunas en Seguridad",
+    "Restableciste tu contraseña el <date></date>. Conserva lo que añadiste tú. ¿Tienes dudas? Quítalo. Puedes volver a añadirlo.",
+  "SignInReview.someInSecurity": "Gestionar métodos de inicio de sesión en Seguridad",
   "SignInReview.removing":
-    "Al quitarlas, se cerrará la sesión en todos los dispositivos que entraron con algo de esta lista. Tu contraseña sigue funcionando. Para volver a usar una llave de acceso o una cuenta vinculada, añádela otra vez en tu perfil.",
+    "Al quitar estos métodos de inicio de sesión, se cierra la sesión en todos los dispositivos que los usaron. Tu contraseña sigue funcionando.",
   "SignInReview.removingCurrent":
-    "Al quitarlas, se cerrará la sesión en todos los dispositivos que entraron con algo de esta lista, incluido este. Vuelve a iniciar sesión con tu contraseña. Para volver a usar una llave de acceso o una cuenta vinculada, añádela otra vez en tu perfil.",
+    "Al quitar estos métodos de inicio de sesión, se cierra la sesión en todos los dispositivos que los usaron, incluido este. Vuelve a iniciar sesión con tu contraseña.",
   "SignInReview.passkeysToo":
     "Borra también de tu gestor de contraseñas las llaves de acceso que quites.",
   "SignInReview.telegramToo":
-    "Al quitar todo también se desvincula tu chat de Telegram, que recibe tus notificaciones y puede actuar en tu nombre. Para desvincular solo el chat, ve a Notificaciones en tu perfil.",
-  "SignInReview.passwordHint":
-    "Usa tu contraseña nueva. La pedimos en ambos casos para que nadie más pueda decidir por ti.",
-  "SignInReview.removeAll": "Quitar todas",
+    "También se desvincula tu chat de Telegram, que puede actuar en tu nombre. Para desvincular solo el chat, ve a Notificaciones en tu perfil.",
+  "SignInReview.telegramOnly":
+    "Se desvincula tu chat de Telegram, que recibe tus notificaciones y puede actuar en tu nombre. Tu contraseña sigue funcionando. Para volver a usar el chat, vincúlalo en Notificaciones en tu perfil.",
+  "SignInReview.password": "Tu nueva contraseña",
+  "SignInReview.passwordHint": "Ambas opciones requieren tu contraseña.",
+  "SignInReview.removeAll": "Quitar todo",
   "SignInReview.removeBusy": "Quitando…",
-  "SignInReview.keepAll": "Conservar todas",
+  "SignInReview.keepAll": "Conservar todo",
   "SignInReview.keepBusy": "Guardando…",
   "SignInReview.failed": "No se pudo guardar tu decisión. Vuelve a intentarlo.",
-  "SignInReview.removed": "Quitadas de tu cuenta",
+  "SignInReview.removed": "Accesos eliminados",
   "SignInReview.removedBody":
     "Se cerró la sesión en los dispositivos que entraron así. Tu contraseña sigue funcionando.",
   "SignInReview.removedHere":
     "También se cerró la sesión en este dispositivo. Inicia sesión con tu contraseña.",
   "SignInReview.kept": "No se quitó nada",
+  "SignInReview.telegramRemoved":
+    "Se desvinculó tu chat de Telegram. Tu contraseña sigue funcionando.",
   "SignInReview.keptBody":
-    "Puedes quitar un método de inicio de sesión cuando quieras desde tu perfil.",
+    "Puedes quitar cualquiera de estos accesos cuando quieras desde tu perfil.",
   "SupportView.viewing": "Cuenta que estás viendo: <person>{person}</person>",
   "SupportView.user": "usuario n.º {id}",
   "SupportView.by":

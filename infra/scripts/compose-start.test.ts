@@ -106,6 +106,7 @@ function engine(scenario: Scenario = {}) {
 
   const tail = (args: string[]) => args.slice(args.indexOf("./infra/envs/.env") + 1)
   const host: ComposeHost = {
+    readPublicEnvAllow: () => Promise.resolve(``),
     readEnv: () => Promise.resolve({ ENV: "prod", PROJECT: "app", ...scenario.env }),
     facts: () =>
       Promise.resolve({

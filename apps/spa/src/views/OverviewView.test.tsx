@@ -19,7 +19,7 @@ import { groupsStore } from "../state/groups.ts"
 import { preferencesState } from "../state/preferences.ts"
 import { toasts } from "../state/toasts.ts"
 import { selectionStore } from "../state/selection.ts"
-import { OverviewView } from "./OverviewView.tsx"
+import { overviewPageActions, OverviewView } from "./OverviewView.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
 const NAMES = [
@@ -105,6 +105,22 @@ async function open(path: string, selected: string): Promise<string[]> {
 }
 
 const select = (groupId: string | null) => act(() => void (selectionStore.groupId.value = groupId))
+
+describe("overview page commands", () => {
+  it("offers no range or customisation commands without widgets", async () => {
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+    expect(overviewPageActions.value).toBeNull()
+  })
+
+  it("offers both commands while the overview with widgets is open", async () => {
+    configureModules({})
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+    expect(overviewPageActions.value?.openRange).toBeInstanceOf(Function)
+    expect(overviewPageActions.value?.openCustomise).toBeInstanceOf(Function)
+    await act(() => render(null, root!))
+    expect(overviewPageActions.value).toBeNull()
+  })
+})
 
 describe("an open overview when the selected group changes", () => {
   it("moves on to the newly selected group each time, keeping the range", async () => {

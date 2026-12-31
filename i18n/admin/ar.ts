@@ -222,6 +222,7 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "تم حذف بيانات اعتماد تطبيق",
   "AdminAuditEvent.methodLinked": "أُضيفت طريقة لتسجيل الدخول",
   "AdminAuditEvent.methodUnlinked": "أُزيلت طريقة لتسجيل الدخول",
+  "AdminAuditEvent.methodsKept": "تم الاحتفاظ بجميع طرق تسجيل الدخول بعد إعادة تعيين كلمة المرور",
   "AdminAuditEvent.addressTaken": "استُخدم بريد إلكتروني غير مؤكَّد في حساب آخر",
   "AdminAuditEvent.userBlocked": "حظره مشغّل",
   "AdminAuditEvent.userUnblocked": "ألغى مشغّل حظره",
