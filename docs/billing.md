@@ -58,7 +58,9 @@ What each provider does:
 
 The API refuses to start on a bad value, and names what is wrong:
 
-- With `stripe`, the API needs all three Stripe keys.
+- With `stripe`, the API needs all three Stripe keys. A restricted key must be allowed to read
+  charges, or [a dispute](billing-operator.md#chargebacks) is stored without its customer and
+  payment date.
 - The worker needs `STRIPE_SECRET_KEY` and `STRIPE_PRICE_PRO`, to change seat counts. It verifies no
   webhook, so it never receives `STRIPE_WEBHOOK_SECRET`.
 - `BILLING_GRACE_DAYS` must be a whole number from 0 to 90, and `BILLING_TRIAL_REQUIRES_CARD`,

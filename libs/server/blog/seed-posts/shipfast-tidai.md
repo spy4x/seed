@@ -37,7 +37,7 @@ newsletter: false
 
 它的[许可证](https://shipfa.st/license)允许做任意数量的项目，包括商业项目，但禁止转售或再分发模板本身，代码的权利归 ShipFast 所有。许可证没有提到开源，发布基于它的代码前请先问清楚。
 
-这套 Next.js 模板用 NextAuth 支持 Google 登录和邮件链接登录。数据库可选 MongoDB 或 Supabase，收款可选 Stripe 或 Lemon Squeezy，发邮件可选 Mailgun 或 Resend。还带博客和 SEO 工具。
+这套 Next.js 模板用 NextAuth 支持 Google 登录和邮件链接登录。数据库可选 MongoDB 或 Supabase，收款可选 Stripe 或 Lemon Squeezy，发邮件可选 Mailgun 或 Resend。不过 Lemon Squeezy 已不再接受新注册，[将于 2027 年 3 月 31 日关闭](https://www.lemonsqueezy.com/)。模板还带博客和 SEO 工具。
 
 销售页上我没找到群组、组织和角色，也没看到双重验证、通行密钥、管理后台和翻译。如果给企业做应用，光补这些功能就够我忙上一个月。
 
@@ -67,7 +67,7 @@ newsletter: false
 
 2026 年 11 月 3 日，我在 [Stripe 支持的地区列表](https://stripe.com/global)里查到了中国香港，没查到中国大陆。常见做法是通过香港或海外公司收款。
 
-Seed 和 Next.js SaaS Starter 只支持 Stripe。ShipFast 和 Ixartz 的付费版也主要用 Stripe。给 Seed 加入代售服务（merchant of record）还是[一个想法](https://github.com/spy4x/seed/issues/584)，尚未排期。
+Seed 和 Next.js SaaS Starter 只支持 Stripe。ShipFast 和 Ixartz 的付费版也主要用 Stripe。在 Seed 里，Stripe 自己就可以充当记录商户（Merchant of Record）：Stripe 批准你的账号后，通过 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments) 替你销售并申报销售税。如果 Stripe 不接受你公司所在的地区，这个办法就用不了。
 
 Seed 可以部署在自己租的 Linux 服务器上，地区和云服务商都由你选。
 
@@ -94,7 +94,7 @@ Next.js SaaS Starter 的代码一个下午就能读完。它有邮箱登录、St
 
 在 Pro 套餐下，发出邀请不会增加席位。等会计接受邀请，Stripe 就会多算一个席位，哪怕会计只能查看账目。
 
-付费模板里，Makerkit 和 Supastarter 也支持组织。Supastarter 支持五家支付服务商，包括 Stripe 和 Lemon Squeezy。
+付费模板里，Makerkit 和 Supastarter 也支持组织。Supastarter 支持四家支付服务商：Stripe、Polar、Creem 和 Dodo Payments。
 
 登录可以用密码、通行密钥、邮件验证码、Google 或 GitHub，还能用身份验证器做二次验证。
 
@@ -108,7 +108,7 @@ MIT 许可证允许你维护自己的分支、销售产品或公开源代码。[
 
 如果我已经熟悉 Next.js 和 React，想趁周末上线面向个人用户的销售页、收款和博客，我会继续用 ShipFast。遇到问题可以在 Discord 上问，也可以把课程一起买下来。
 
-要用 Lemon Squeezy 或部署到 Vercel 或无服务器函数上，我也会选 ShipFast。Seed 需要一台自己能管理的服务器。
+要部署到 Vercel 或无服务器函数上，我也会选 ShipFast。Seed 需要一台自己能管理的服务器。
 
 Seed 还年轻，只有我一个人维护。API、后台任务进程、迁移程序和网站都能原样跑在 Deno、Node.js 和 Bun 上。
 

@@ -121,6 +121,7 @@ probablement plus tard.
 **Wasp : Open SaaS.** React, Node.js et Prisma sous le framework Wasp, avec Stripe, Polar ou Lemon
 Squeezy, un tableau de bord d'administration et un déploiement sur Railway ou Fly.io en une commande
 ([README][os-r]). Le choix si vous vendez à des utilisateurs individuels et aimez Wasp.
+Lemon Squeezy n'accepte plus de nouvelles inscriptions et [ferme le 31 mars 2027][lemon].
 [Seed ou Open SaaS](/fr/compare/open-saas), et aussi
 [les alternatives à Open SaaS](/fr/blog/alternatives-a-open-saas).
 
@@ -170,6 +171,7 @@ alliez le faire de toute façon.
 [t3-c]: https://github.com/t3-oss/create-t3-app/commits/main
 [os]: https://github.com/wasp-lang/open-saas
 [os-r]: https://github.com/wasp-lang/open-saas#readme
+[lemon]: https://www.lemonsqueezy.com/
 [os-c]: https://github.com/wasp-lang/open-saas/commits/main
 [next]: https://github.com/nextjs/saas-starter
 [next-r]: https://github.com/nextjs/saas-starter#readme

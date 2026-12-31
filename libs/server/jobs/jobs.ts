@@ -21,7 +21,7 @@ export const OUTBOX_CLEANUP_JOB = "outbox.cleanup"
 /**
  * Processed outbox rows are kept this long, so a recent change can still be looked at; the nightly
  * cleanup removes older ones (`PostgresOutboxRepository.removeProcessed`). A row it keeps, such as
- * a job that failed for good, loses its client address after this time
+ * a job still waiting, loses its client address after this time
  * ({@link clearOldJobTraceAddresses}).
  */
 export const OUTBOX_RETENTION_DAYS = 7
@@ -97,8 +97,8 @@ export async function enqueueJob(
 
 /**
  * Clears the client address of every outbox row older than {@link OUTBOX_RETENTION_DAYS}, keeping
- * the row and its request id. The cleanup removes processed rows after that time; a job that
- * failed for good stays for the admin's Jobs page, and its address goes with the retention.
+ * the row and its request id. The cleanup removes processed rows after that time; a row it has not
+ * processed stays, and its address goes with the retention.
  * Returns the number of rows cleared.
  */
 export async function clearOldJobTraceAddresses(sql: postgres.Sql): Promise<number> {

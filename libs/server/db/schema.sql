@@ -696,16 +696,29 @@ CREATE TABLE billing_dispute_events (
     evidence_due_by TIMESTAMPTZ,
     -- The id its operator alert is queued under; null asks for no alert.
     alert_id UUID UNIQUE,
+    disputed_amount BIGINT,
+    disputed_currency TEXT,
+    disputed_decimals SMALLINT,
+    customer_id TEXT,
+    charged_at TIMESTAMPTZ,
     UNIQUE (dispute_id, phase)
 );
 
--- A close wins regardless of delivery order. Either event can supply the payment intent.
+-- A close wins regardless of delivery order. Either event can supply the payment intent, the
+-- customer and the payment date. The amount, its currency and its decimals come from one event.
 CREATE VIEW billing_disputes AS
 SELECT dispute_id, COALESCE(c.charge_id, o.charge_id) AS charge_id,
        COALESCE(c.payment_intent_id, o.payment_intent_id) AS payment_intent_id,
        COALESCE(c.phase, o.phase) AS phase, COALESCE(c.status, o.status) AS status,
        COALESCE(c.occurred_at, o.occurred_at) AS occurred_at,
-       CASE WHEN c.event_id IS NULL THEN o.evidence_due_by END AS evidence_due_by
+       CASE WHEN c.event_id IS NULL THEN o.evidence_due_by END AS evidence_due_by,
+       COALESCE(c.disputed_amount, o.disputed_amount) AS disputed_amount,
+       CASE WHEN c.disputed_amount IS NULL THEN o.disputed_currency ELSE c.disputed_currency END
+           AS disputed_currency,
+       CASE WHEN c.disputed_amount IS NULL THEN o.disputed_decimals ELSE c.disputed_decimals END
+           AS disputed_decimals,
+       COALESCE(c.customer_id, o.customer_id) AS customer_id,
+       COALESCE(c.charged_at, o.charged_at) AS charged_at
 FROM (SELECT * FROM billing_dispute_events WHERE phase = 'created') o
 FULL JOIN (SELECT * FROM billing_dispute_events WHERE phase = 'closed') c USING (dispute_id);
 
@@ -1003,7 +1016,8 @@ CREATE INDEX idx_app_credentials_user_id ON app_credentials (user_id, created_at
 
 -- The audit rows of an account: sign-in, sign-out, profile, sessions and personal API tokens. See
 -- migration 2026_01_26_0002_auth_profiles_audit.sql and, for the event types, the migrations that
--- widen the check (the last is 2027_01_28_0003_app_credentials.sql). `identifier` is
+-- widen the check (the last is 2027_02_10_0028_product_audit_events.sql). Event types from 1000 up
+-- are for products built on Seed. `identifier` is
 -- plain text with no foreign key, so a row outlives what it names.
 CREATE TABLE auth_audits (
     id SERIAL PRIMARY KEY,
@@ -1016,7 +1030,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57]))
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57]) OR event_type >= 1000)
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);

@@ -582,7 +582,7 @@
     "@spy4x/integrations": "jsr:@spy4x/integrations@1.171.0",
     "@spy4x/email": "jsr:@spy4x/email@1.171.0",
     "@spy4x/net": "jsr:@spy4x/net@1.171.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.171.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.176.0",
     // Keep these pins inside preact-components 20.12.0's ranges (^1.153.1 for time and ^1.135.0
     // for search) so the screens' `Formatters` stay compatible.
     "@spy4x/time": "jsr:@spy4x/time@1.171.0",

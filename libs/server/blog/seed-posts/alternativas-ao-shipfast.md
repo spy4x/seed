@@ -46,7 +46,9 @@ aberto: pergunte antes de publicar no GitHub um produto feito com ele.
 
 O template usa Next.js e oferece login pelo Google ou por link no e-mail via NextAuth. Você escolhe
 MongoDB ou Supabase para os dados, Stripe ou Lemon Squeezy para cobrar e Mailgun ou Resend para
-enviar e-mails. Há também um blog e ferramentas de SEO.
+enviar e-mails. O Lemon Squeezy não aceita mais novos cadastros e
+[encerra as atividades em 31 de março de 2027](https://www.lemonsqueezy.com/). Há também um blog e
+ferramentas de SEO.
 
 Não encontrei grupos, organizações nem papéis na página. Também não vi segundo fator, chaves de
 acesso, painel de administração ou traduções. Num produto para empresas eu poderia passar o primeiro
@@ -115,8 +117,8 @@ que vão até proprietário.
 No Pro, o envio do convite não muda a cobrança. Só quando a contadora aceita é que o Stripe passa
 a contar mais um membro, mesmo que ela só possa ler.
 
-Entre os pagos, Makerkit e Supastarter incluem organizações. O Supastarter aceita cinco provedores,
-entre eles Stripe e Lemon Squeezy.
+Entre os pagos, Makerkit e Supastarter incluem organizações. O Supastarter aceita quatro provedores
+de pagamento: Stripe, Polar, Creem e Dodo Payments.
 
 Você entra com senha, chave de acesso, código por e-mail, Google ou GitHub. Dá para usar um
 aplicativo autenticador como segundo fator.
@@ -136,9 +138,11 @@ Se eu já usasse Next.js e React e quisesse lançar uma página de vendas com bl
 clientes individuais neste fim de semana, ficaria com o ShipFast. Dá para tirar dúvidas no Discord e
 comprar o curso com o kit.
 
-Também escolheria o ShipFast para usar Lemon Squeezy ou publicar na Vercel ou em funções serverless.
-O Seed exige um servidor sob seu controle. Incluir um merchant of record ainda é
-[uma ideia](https://github.com/spy4x/seed/issues/584) sem data.
+Também escolheria o ShipFast para publicar na Vercel ou em funções serverless.
+O Seed exige um servidor sob seu controle e só cobra pelo Stripe. Nele, o próprio Stripe pode ser o
+seu merchant of record: com o
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+ele vende por você e declara os impostos sobre vendas, depois de aprovar a sua conta.
 
 O Seed é novo e só eu cuido da manutenção. A API, o worker, a migração e o site rodam sem alterações
 no Deno, Node.js e Bun.

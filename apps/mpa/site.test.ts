@@ -579,6 +579,21 @@ describe("the public website", () => {
     expect(band).not.toContain("bg-primary")
   })
 
+  it("lists the read-only support view as built on /features and /admin in every language", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const t = siteTranslator(language)
+      const features = (await page(localePath(language, "/features"))).html
+      // Only the admin panel's section: billing keeps a box of its own.
+      const section = features.match(/<section id="admin"[\s\S]*?<\/section>/)?.[0] ?? ``
+      const admin = (await page(localePath(language, "/admin"))).html
+
+      expect(section, language).toContain(t.t(`FeatureAdmin.fact5`))
+      expect(section, language).not.toContain(t.t(`HomeStatus.notBuilt`))
+      expect(admin, language).toContain(t.t(`AdminTour.guaranteeView`))
+      expect(admin, language).not.toContain(t.t(`HomeStatus.notBuilt`))
+    }
+  })
+
   it("draws one primary demo button: the hero's on every home, the header's elsewhere", async () => {
     const classOf = (html: string, e2e: string) =>
       html.match(new RegExp(`<a[^>]*class="([^"]*)"[^>]*data-e2e="${e2e}"`))?.[1] ??
@@ -2258,7 +2273,7 @@ describe("the public website", () => {
       "/features/offline": "2026-11-01T00:00:00.000Z",
       "/features/shortcuts": "2026-11-02T00:00:00.000Z",
       "/features/deploy": "2026-11-02T00:00:00.000Z",
-      "/admin": "2026-12-25T00:00:00.000Z",
+      "/admin": "2026-12-31T00:00:00.000Z",
       "/compare/shipfast": "2026-10-16T00:00:00.000Z",
       "/compare/supastarter": "2026-10-16T00:00:00.000Z",
       "/compare/makerkit": "2026-10-16T00:00:00.000Z",
@@ -2280,7 +2295,7 @@ describe("the public website", () => {
       "/built-with": "2026-12-07T00:00:00.000Z",
       "/saas-launch-checklist": "2026-12-08T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
-      "/privacy": "2026-12-30T00:00:00.000Z",
+      "/privacy": "2026-12-31T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
     })
   })
@@ -2338,6 +2353,16 @@ describe("the public website", () => {
       expect(html, path).toContain(
         "If no admin has an active account, the group is deleted with your account",
       )
+    }
+  })
+
+  it("says on every privacy page that an operator can open a read-only view that shows notes", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const path = localePath(language, "/privacy")
+      const { html } = await page(path)
+      expect(html, path).toContain("a read-only view of the app as you see it, your notes included")
+      expect(html, path).toContain("A view lasts at most 30 minutes")
+      expect(html, path).toContain("audit log records when it starts and ends")
     }
   })
 

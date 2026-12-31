@@ -11,7 +11,7 @@ tldr:
   - El rival de pago más cercano es Makerkit; el gratuito más pequeño, el Next.js SaaS Starter.
   - Quédate con Supastarter si quieres Vue, otro proveedor de pagos además de Stripe o ejemplos de IA.
 topic: Preguntas
-intro: "Supastarter es uno de los kits SaaS de pago más completos, con organizaciones, cobro por asiento y cinco proveedores de pago. También cuesta de 349 a 1499 dólares. Lo comparé con las alternativas gratis y de pago que también manejan equipos, con una fuente para cada dato."
+intro: "Supastarter es uno de los kits SaaS de pago más completos, con organizaciones, cobro por asiento y cuatro proveedores de pago. También cuesta de 349 a 1499 dólares. Lo comparé con las alternativas gratis y de pago que también manejan equipos, con una fuente para cada dato."
 relatedFeature: groups
 coverAlt: "Un largo bote de remo violeta con muchos remos y asientos vacíos, amarrado a un muelle donde está atracado un yate gris con una etiqueta de precio en blanco."
 author: Anton Shubin
@@ -50,9 +50,8 @@ páginas que leí: pregunta antes de comprar.
 
 ## ¿Qué pasa al incorporar a la diseñadora?
 
-La agencia puede invitarla a su organización en Supastarter, darle un rol y pagar por plaza. Es la
-plantilla con más opciones de pago de esta lista. Admite Stripe, Lemon Squeezy, Polar, Creem y Dodo
-Payments.
+La agencia puede invitarla a su organización en Supastarter, darle un rol y pagar por plaza.
+Admite cuatro proveedores de pago: Stripe, Polar, Creem y Dodo Payments.
 
 Better Auth gestiona el acceso con contraseña, clave de acceso, enlace por correo u OAuth y permite
 añadir un segundo factor. El superadministrador puede entrar como otro usuario.
@@ -86,12 +85,13 @@ El 4 de noviembre de 2026 encontré España y México en la
 [lista de Stripe](https://stripe.com/global). Argentina y Colombia no figuraban. Seed y el Next.js
 SaaS Starter solo cobran con Stripe.
 
-[Lemon Squeezy](https://www.lemonsqueezy.com/) y [Polar](https://polar.sh/) se presentan como
-comerciantes registrados (merchant of record). Venden en tu nombre y se ocupan de los impuestos
-sobre las ventas. Lo primero que comprobaría con cada uno es si acepta empresas de mi país.
+Si quieres que otro se ocupe de los impuestos sobre las ventas, puedes quedarte con Seed. Con
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+Stripe vende en tu nombre como comerciante registrado (merchant of record) y declara los impuestos,
+una vez que apruebe tu cuenta. Si Stripe no acepta empresas de tu país, esto no te sirve.
 
-En Seed, añadir ese servicio sigue siendo [una idea](https://github.com/spy4x/seed/issues/584) sin
-fecha.
+[Polar](https://polar.sh/) también se presenta como merchant of record. Para Polar elegiría Supastarter,
+porque Seed solo cobra con Stripe. Lo primero que comprobaría es si acepta empresas de mi país.
 
 ## ¿Qué incluye la opción gratuita?
 
@@ -118,7 +118,9 @@ El Next.js SaaS Starter se lee en una tarde. Tienes correo y contraseña, Stripe
 con los roles Owner y Member. El cobro por plaza lo añades tú.
 
 Open SaaS trae panel de administración, subidas a S3, tareas en segundo plano y pagos con Stripe,
-Polar o Lemon Squeezy. Su README no mencionaba equipos.
+Polar o Lemon Squeezy. Lemon Squeezy ya no admite registros nuevos y
+[cierra el 31 de marzo de 2027](https://www.lemonsqueezy.com/). El README de Open SaaS no mencionaba
+equipos.
 
 Cuando lo consulté, cada proyecto rondaba las 16.300 estrellas en GitHub.
 
@@ -144,8 +146,9 @@ Así puedes [instalar Seed en tu servidor](/es/docs/deploy).
 Si usara Vue, compraría la edición Nuxt. Seed usa Preact y Makerkit usa React. También elegiría
 Supastarter para Vercel o serverless, porque Seed necesita un servidor que controles.
 
-Supastarter ofrece cobro por uso, acceso como otro usuario y el ejemplo de chatbot. En Seed tendrías
-que añadirlos tú.
+Supastarter también ofrece cobro por uso y el ejemplo de chatbot. En Seed tendrías que añadirlos tú.
+Donde Supastarter permite que soporte entre como otro usuario, Seed abre una vista de solo lectura
+de la app de esa persona.
 
 Para hablar con el vendedor, miraría Startup o Agency. En Seed me encuentras en GitHub. Es un
 proyecto joven y lo mantengo yo solo.

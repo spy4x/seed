@@ -10,7 +10,7 @@ tldr:
   - Makerkit is the closest paid rival; the Next.js SaaS Starter is the smallest free one.
   - Keep Supastarter if you want Vue, a payment provider other than Stripe, or AI examples.
 topic: Questions
-intro: "Supastarter is one of the most complete paid SaaS kits, with organizations, seat billing and five payment providers. It also costs $349 to $1,499. I compared it with the free and paid alternatives that do teams too, with a source for every fact."
+intro: "Supastarter is one of the most complete paid SaaS kits, with organizations, seat billing and four payment providers. It also costs $349 to $1,499. I compared it with the free and paid alternatives that do teams too, with a source for every fact."
 relatedFeature: groups
 cover: covers/supastarter-alternatives.svg
 coverAlt: "A long violet rowing boat with many oars and empty seats, tied to a pier where a grey yacht with a blank price tag is moored."
@@ -50,8 +50,7 @@ I'd ask about refunds before paying, too. I couldn't find a policy on the pages 
 ## What happens when the agency hires someone?
 
 Supastarter lets the agency invite the designer to its organization, assign a role and pay by
-the seat. It has the widest choice of payment providers here. You can use Stripe, Lemon
-Squeezy, Polar, Creem or Dodo Payments.
+the seat. It supports four payment providers: Stripe, Polar, Creem and Dodo Payments.
 
 Better Auth handles passwords, passkeys, magic links, OAuth and a second factor. A super admin
 can sign in as a user to see what they see.
@@ -104,7 +103,9 @@ I'd start with the Next.js SaaS Starter. You can read it in an afternoon and add
 yourself.
 
 Open SaaS comes with an admin dashboard, S3 uploads and background jobs. You can charge through
-Stripe, Polar or Lemon Squeezy. I couldn't find teams in its README.
+Stripe, Polar or Lemon Squeezy. Lemon Squeezy no longer takes new sign-ups and
+[shuts down on 31 March 2027](https://www.lemonsqueezy.com/). I couldn't find teams in the README
+of Open SaaS.
 
 Both free projects had about 16,300 GitHub stars apiece when I checked.
 
@@ -132,13 +133,15 @@ I break down the bill and what the managed services take off your hands in
 I'd buy it for Vue. Supastarter has a Nuxt edition, Makerkit uses React and Seed uses Preact.
 I'd also pick Supastarter for Vercel or serverless hosting. Seed needs a server you control.
 
-If you want someone to handle sales tax, [Lemon Squeezy](https://www.lemonsqueezy.com/)
-and [Polar](https://polar.sh/) describe themselves as merchants of record. They sell on your
-behalf. Seed takes Stripe only. A merchant of record is
-[an idea](https://github.com/spy4x/seed/issues/584) I haven't scheduled.
+If you want someone to handle sales tax, you can stay with Seed. With
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+Stripe sells on your behalf as the merchant of record and files the tax, once it approves your
+account. [Polar](https://polar.sh/) describes itself as a merchant of record too. For Polar I'd pick
+Supastarter, since Seed takes Stripe only.
 
-Supastarter also has usage-based billing, user impersonation and the chatbot example.
-You'd build those yourself in Seed.
+Supastarter also has usage-based billing and the chatbot example. You'd build those yourself in
+Seed. Where Supastarter lets support sign in as a user, Seed opens a read-only view of that person's
+app.
 
 For a call with the seller, I'd look at Startup or Agency. With Seed you get GitHub issues
 and me. It's a young project and I'm the only maintainer.

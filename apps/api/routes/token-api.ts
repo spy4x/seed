@@ -379,10 +379,11 @@ export function rpcRefusal(
  * Answers a request that presents no live token: it spends the client address's refusal budget
  * (`limitByIp`) and gets `refusal()`, or 429 with `Retry-After` once that budget is spent. The
  * limit runs here, after the lookup, so only such requests spend it; `refusal` is its `next`.
+ * The unsubscribe posts refuse a link that does not work the same way.
  */
-export async function refuseWithoutToken(
-  c: Context<TokenApiContext>,
-  limitByIp: MiddlewareHandler<TokenApiContext>,
+export async function refuseWithoutToken<E extends Env>(
+  c: Context<E>,
+  limitByIp: MiddlewareHandler<E>,
   refusal: () => Response,
 ): Promise<Response> {
   const limited = await limitByIp(c, () => {

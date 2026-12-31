@@ -1775,6 +1775,8 @@ export default {
   "ProfileNotifications.remove": "Entfernen<hidden>: {device}, hinzugefügt am {date}</hidden>",
   "ProfileNotifications.working": "Einen Moment …",
   "ProfileNotifications.add": "Dieses Gerät hinzufügen",
+  "ProfileNotifications.unsupported":
+    "Dieser Browser oder diese App kann keine Push-Benachrichtigungen empfangen.",
   "ProfileWeeklyDigest.title": "Wöchentliche Zusammenfassung",
   "ProfileWeeklyDigest.on": "Wöchentliche Zusammenfassung per E-Mail",
   "ProfileWeeklyDigest.onHint": "Was andere in deinen Gruppen geändert haben, einmal pro Woche.",
@@ -2115,7 +2117,7 @@ export default {
   "SupportView.user": "Nutzer Nr. {id}",
   "SupportView.by":
     "Nur-Lese-Ansicht von <operator>{operator}</operator>. Es kann nichts geändert werden.",
-  "SupportView.byId": "Nur-Lese-Ansicht von Betreiber Nr. {id}. Es kann nichts geändert werden.",
+  "SupportView.byId": "Nur-Lese-Ansicht von Operator Nr. {id}. Es kann nichts geändert werden.",
   "SupportView.leave": "Ansicht verlassen",
   "SupportView.leaving": "Wird verlassen …",
   "SupportView.leaveFailed":

@@ -39,6 +39,8 @@ newsletter: false
 | الشيفرة المصدرية | مستودع خاص                          | مستودع خاص                                        | مستودع خاص؛ قالب Lite المجاني عام                                      | مستودع عام                                                     |
 | نجوم GitHub      | مستودع خاص                          | مستودع خاص                                        | مستودع خاص (Lite: 469)                                                 | 33                                                             |
 
+لم يعد Lemon Squeezy يقبل تسجيلات جديدة، و[سيتوقف عن العمل في 31 مارس 2027](https://www.lemonsqueezy.com/).
+
 المعلومات كما راجعتها في 18 ديسمبر 2026. «غير مذكور» يعني أن صفحات البائع لا تذكره، لا أن إضافته مستحيلة. صفوف التراخيص تلخّص [ترخيص ShipFast](https://shipfa.st/license) و[ترخيص Supastarter](https://supastarter.dev/legal/license) و[الأسئلة الشائعة في صفحة أسعار MakerKit](https://makerkit.dev/pricing). وصفّ الدفع عند MakerKit مأخوذ من [توثيق الفوترة](https://makerkit.dev/docs/next-supabase-turbo/billing/overview)، وصفحته الرئيسية تعرض Polar أيضًا. أعداد النجوم من واجهة GitHub البرمجية: [MakerKit Lite](https://github.com/makerkit/nextjs-saas-starter-kit-lite) و[Seed](https://github.com/spy4x/seed).
 
 ## كم يكلّف كل قالب فعلًا؟
@@ -81,7 +83,7 @@ newsletter: false
 المجاني لا يعني أنه بلا عيوب، وهذه عيوب Seed:
 
 - ما زال فتيًّا، ويبنيه في الغالب شخص واحد هو أنا. 33 نجمة على GitHub عدد متواضع أمام آلاف المشترين عند ShipFast.
-- الدفع عبر Stripe فقط. لا Lemon Squeezy ولا Polar ولا Paddle، ولا خطط حسب الاستهلاك.
+- الدفع عبر Stripe فقط. لا Polar ولا Paddle، ولا خطط حسب الاستهلاك.
 - يحتاج خادمًا تتحكم فيه. لا Vercel ولا دوال serverless.
 - مبني على Hono وPreact لا على Next.js. إن كان فريقك يعيش في Next.js فأي عمود آخر في الجدول أقرب إليه.
 

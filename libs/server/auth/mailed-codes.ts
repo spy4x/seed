@@ -22,6 +22,14 @@ import { mailedCodeOf } from "@domain/identity"
 /** Wrong codes one request survives, over all its codes together. */
 export const MAILED_CODE_MAX_GUESSES = DEFAULT_CODE_MAX_ATTEMPTS
 
+/**
+ * The minutes from `now` until a request ends at `expiresAt`, rounded up, as its code mail says
+ * them: at least 1 while the request works.
+ */
+export function minutesLeft(expiresAt: Date, now: Date): number {
+  return Math.ceil((expiresAt.getTime() - now.getTime()) / 60_000)
+}
+
 /** The request a mailed code belongs to. */
 export interface MailedCodeRequest {
   /** A UUID version 7. */

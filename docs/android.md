@@ -106,8 +106,9 @@ Google Play requires its own billing for a digital subscription bought in an app
 ([Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738)). So
 the Android app sells nothing: `android.appendUserAgent` in `capacitor.config.json` adds
 `SeedApp-Android` to the webview's user agent, and the SPA (`apps/spa/src/native-app.ts`) hides
-selling exactly as [the iOS app's section](ios.md#the-app-sells-nothing) lists. Keep the marker as
-it is: the SPA looks for that string. `tests/native-apps.test.ts` checks the setting.
+selling exactly as [the iOS app's section](ios.md#the-app-sells-nothing) lists. With the marker the
+SPA also shows no install card and no "Add this device" for push. Keep the marker as it is: the SPA
+looks for that string. `tests/native-apps.test.ts` checks the setting.
 
 ## Passkeys
 

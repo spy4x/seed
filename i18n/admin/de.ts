@@ -1102,6 +1102,8 @@ export default {
   },
   "AdminBlogEditor.willEmail":
     "Geht per E-Mail an den Verteiler <list>{list}</list>, sobald der Beitrag erscheint.",
+  "AdminBlogEditor.newsletterHeld":
+    "Newsletter nicht versendet: Der Beitrag ist seit über einer Woche online. Um ihn zu versenden, nimm den Beitrag offline und veröffentliche ihn erneut.",
   "AdminBlogEditor.significant":
     "Große Aktualisierung: Beim nächsten Speichern wird das Aktualisierungsdatum auf heute gesetzt",
   "AdminBlogUploadTokens.title": "Blog-Upload-Tokens",

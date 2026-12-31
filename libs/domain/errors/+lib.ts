@@ -88,6 +88,8 @@ export const API_ERROR_REASONS = [
   `FILES_OFF`,
   /** The bot check is on and Cloudflare did not answer in time: nothing was mailed. */
   `BOT_CHECK_UNAVAILABLE`,
+  /** This server has no mail set up, so no sign-up code can be sent: nothing was created. */
+  `SIGN_UP_CODES_UNAVAILABLE`,
   /** The subscribe form's ticket is missing, too young, expired, forged or used up. */
   `SUBSCRIBE_TICKET_REFUSED`,
 ] as const

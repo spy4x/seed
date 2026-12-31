@@ -38,7 +38,8 @@ dem Framework Wasp. Die README listet viel für null Euro:
   [Login-Konfiguration](https://github.com/wasp-lang/open-saas/blob/main/template/app/src/auth/auth.wasp.ts)
   einschalten lassen;
 - Zahlungen über Stripe, Polar oder Lemon Squeezy, und der Code enthält auch eine
-  Paddle-Anbindung;
+  Paddle-Anbindung (Lemon Squeezy nimmt keine neuen Anmeldungen mehr an und
+  [schließt am 31. März 2027](https://www.lemonsqueezy.com/));
 - ein Admin-Dashboard auf shadcn/ui, Datei-Uploads zu AWS S3 und E-Mail über SendGrid, Mailgun
   oder SMTP;
 - Plausible oder Google Analytics, eine Demo-App mit OpenAI, eine Doku-Seite mit Blog auf Astro und
@@ -75,15 +76,15 @@ nicht.
 
 ## Die Alternativen im Vergleich
 
-| Funktion         | Open SaaS                            | Seed                                   | Makerkit                               | Supastarter                            |
-| ---------------- | ------------------------------------ | -------------------------------------- | -------------------------------------- | -------------------------------------- |
-| Preis            | Kostenlos                            | Kostenlos                              | 299 $ oder 599 $, einmalig             | 349 $ bis 1.499 $, einmalig            |
-| Lizenz           | MIT                                  | MIT                                    | Kostenpflichtig; das Lite-Kit ist MIT  | Kostenpflichtig                        |
-| Stack            | Wasp (React, Node.js, Prisma)        | Hono, Preact; Postgres                 | Next.js 16 oder TanStack Start u. a.   | Next.js, Nuxt oder TanStack Start      |
-| Teams und Rollen | Nein                                 | Ja, vom Betrachter bis zum Inhaber     | Ja, mit Einladungen und Berechtigungen | Ja, mit Einladungen und Rollen         |
-| Zahlungen        | Stripe, Polar, Lemon Squeezy         | Stripe, pro Mitglied                   | Nicht geprüft                          | Stripe, Lemon Squeezy und drei weitere |
-| Admin            | Admin-Dashboard                      | Eigene App auf eigenem Host, Audit-Log | Nicht im Lite-Kit                      | Nicht geprüft                          |
-| Hosting          | Fly.io oder Railway mit einem Befehl | Docker Compose auf Ihrem Server        | Nicht geprüft                          | Vercel, Serverless oder Docker         |
+| Funktion         | Open SaaS                            | Seed                                   | Makerkit                               | Supastarter                       |
+| ---------------- | ------------------------------------ | -------------------------------------- | -------------------------------------- | --------------------------------- |
+| Preis            | Kostenlos                            | Kostenlos                              | 299 $ oder 599 $, einmalig             | 349 $ bis 1.499 $, einmalig       |
+| Lizenz           | MIT                                  | MIT                                    | Kostenpflichtig; das Lite-Kit ist MIT  | Kostenpflichtig                   |
+| Stack            | Wasp (React, Node.js, Prisma)        | Hono, Preact; Postgres                 | Next.js 16 oder TanStack Start u. a.   | Next.js, Nuxt oder TanStack Start |
+| Teams und Rollen | Nein                                 | Ja, vom Betrachter bis zum Inhaber     | Ja, mit Einladungen und Berechtigungen | Ja, mit Einladungen und Rollen    |
+| Zahlungen        | Stripe, Polar, Lemon Squeezy         | Stripe, pro Mitglied                   | Nicht geprüft                          | Stripe, Polar und zwei weitere    |
+| Admin            | Admin-Dashboard                      | Eigene App auf eigenem Host, Audit-Log | Nicht im Lite-Kit                      | Nicht geprüft                     |
+| Hosting          | Fly.io oder Railway mit einem Befehl | Docker Compose auf Ihrem Server        | Nicht geprüft                          | Vercel, Serverless oder Docker    |
 
 Quellen: [Open-SaaS-README](https://github.com/wasp-lang/open-saas),
 [Makerkit-Preise](https://makerkit.dev/pricing), [Supastarter](https://supastarter.dev/) und die
@@ -139,9 +140,9 @@ Abrechnung.
 - Sie verkaufen an Einzelne und wollen Zahlungen, Admin-Dashboard und Uploads, kostenlos und
   sofort.
 - Ihnen gefällt Wasps Modell: eine Spezifikationsdatei und viel weniger Verdrahtung.
-- Sie wollen Polar, Lemon Squeezy oder Paddle. Seed rechnet nur über Stripe ab. Dort kann Stripe
-  selbst als Merchant of Record verkaufen und die Steuer für Sie abführen, sobald es Ihr Konto dafür
-  freigibt
+- Sie wollen Polar oder Paddle. Seed rechnet nur über Stripe ab. Dort kann Stripe
+  selbst als Merchant of Record verkaufen und die Umsatzsteuererklärung für Sie übernehmen, sobald es
+  Ihr Konto dafür freigibt
   ([Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)).
 - Sie wollen mit einem Befehl zu Fly.io oder Railway deployen und keinen Server pflegen.
 - Sie wollen eine große Community. Wasp hat einen [Discord](https://discord.gg/rzdnErX), und

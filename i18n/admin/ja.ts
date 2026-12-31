@@ -1040,6 +1040,8 @@ export default {
     "other": "{date}に購読者{count}人宛てのメールを送信キューに追加しました。",
   },
   "AdminBlogEditor.willEmail": "公開時に<list>{list}</list>リストへメールで送信されます。",
+  "AdminBlogEditor.newsletterHeld":
+    "ニュースレターは送信されていません。記事の公開から1週間を超えています。送信するには、記事を非公開にしてから、もう一度公開してください。",
   "AdminBlogEditor.significant": "大きな更新：次の保存で記事の更新日が今日になります",
   "AdminBlogUploadTokens.title": "ブログのアップロード用トークン",
   "AdminBlogUploadTokens.subtitle": "スクリプトが記事の動画をアップロードするためのトークンです。",

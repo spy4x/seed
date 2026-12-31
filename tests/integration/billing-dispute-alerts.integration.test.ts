@@ -165,6 +165,7 @@ Deno.test("a dispute is stored only with its alert, and the next delivery stores
     const route = createBillingWebhookRoute({
       provider: createFakeBilling(FAKE_PRO_PRICE_ID),
       applyDispute: (event) => billing.applyDispute(event),
+      applyDisputeCharge: (disputeId, charge) => billing.applyDisputeCharge(disputeId, charge),
       applyEvent: (event) => billing.applyEvent(event),
       log: () => {},
     })

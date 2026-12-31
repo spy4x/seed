@@ -7,7 +7,7 @@
 import "@preact/signals"
 import { signal } from "@preact/signals"
 import { expect } from "@std/expect"
-import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { Route, Router } from "wouter-preact"
@@ -932,9 +932,20 @@ describe("ProfileView", () => {
   describe("push key", () => {
     const UNAVAILABLE = "Can't add this device right now. Try again later."
     let refuse: typeof fetch | null = null
+    // This DOM has no push: the page offers the button only with a service worker and a push
+    // manager, so both are stubbed. The service worker has no registration to subscribe.
+    beforeEach(() => {
+      Object.defineProperty(navigator, `serviceWorker`, {
+        configurable: true,
+        value: { getRegistration: () => Promise.resolve(undefined) },
+      })
+      Object.assign(globalThis, { PushManager: class {} })
+    })
     afterEach(() => {
       if (refuse) globalThis.fetch = refuse
       refuse = null
+      delete (navigator as { serviceWorker?: unknown }).serviceWorker
+      delete (globalThis as { PushManager?: unknown }).PushManager
     })
     /**
      * The push section once the page's reads settled, with `key` answering every read of the key
@@ -955,7 +966,7 @@ describe("ProfileView", () => {
       const text = await pushSection(() => Promise.resolve(Response.json({ publicKey: "AQAB" })))
       expect(text()).not.toContain(UNAVAILABLE)
 
-      // Past the key, the browser is asked; this DOM has no service worker, so that step fails.
+      // Past the key, the browser is asked; the stubbed service worker fails that step.
       await press()
       await settle()
       expect(text()).toContain("Could not add this device.")
@@ -982,7 +993,7 @@ describe("ProfileView", () => {
       })
       expect(text()).toContain(UNAVAILABLE)
 
-      // The second read answers, so the browser is asked; this DOM has no service worker.
+      // The second read answers, so the browser is asked, and the stubbed service worker fails.
       await press()
       await settle()
       expect(reads).toBe(2)
@@ -1020,7 +1031,6 @@ describe("ProfileView", () => {
       } finally {
         profileStore.registerPush = real
         localStorage.removeItem(`push:device-id`)
-        delete (navigator as { serviceWorker?: unknown }).serviceWorker
       }
     })
 
@@ -1028,6 +1038,27 @@ describe("ProfileView", () => {
       const text = await pushSection(() => Promise.reject(new TypeError("Failed to fetch")))
       expect(text()).toContain(UNAVAILABLE)
     })
+  })
+
+  it("says push cannot work here, with no button, key read or retry message", async () => {
+    const reads: string[] = []
+    const refuse = globalThis.fetch
+    globalThis.fetch = (input, init) => {
+      reads.push(String(input))
+      return refuse(input, init)
+    }
+    try {
+      await open("/profile/notifications", <ProfileView section="notifications" />)
+      await settle()
+    } finally {
+      globalThis.fetch = refuse
+    }
+
+    const section = root!.querySelector("[data-e2e=push-devices]")!.textContent
+    expect(root!.querySelector("[data-e2e=push-register]") === null).toBe(true)
+    expect(section).toContain("This browser or app can't receive push notifications.")
+    expect(section).not.toContain("Try again later.")
+    expect(reads.filter((url) => url.endsWith("/api/push/public-key"))).toEqual([])
   })
 
   it("shows the API tokens section, its link and its read with the notes on or off", async () => {

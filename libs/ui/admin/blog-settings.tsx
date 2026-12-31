@@ -24,6 +24,7 @@ import {
   type BlogField,
   blogPostPath,
   isHttpsUrl,
+  isNewsletterHeld,
 } from "@domain/blog"
 import { type Language, SITE_LANGUAGES } from "@domain/identity"
 import {
@@ -465,6 +466,8 @@ function PublishingFacts(props: AdminBlogEditorScreenProps): JSX.Element | null 
             })}
           </p>
         )
+        : isNewsletterHeld(post, props.now.getTime())
+        ? <p data-e2e="admin-blog-held">{t.t(`AdminBlogEditor.newsletterHeld`)}</p>
         : post.newsletterList !== null && (
           <p class="text-muted" data-e2e="admin-blog-will-email">
             <Rich

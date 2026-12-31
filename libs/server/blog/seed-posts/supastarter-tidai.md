@@ -11,7 +11,7 @@ tldr:
   - 最接近的付费对手是 Makerkit，最精简的免费选择是 Next.js SaaS Starter。
   - Stripe 不支持中国大陆公司，但支持香港公司；需要别的收款渠道时，Supastarter 提供的更多。
 topic: 问答
-intro: "Supastarter 是功能最全的付费 SaaS 套件之一，带组织、按席位计费和五家支付服务商，价格是 349 到 1499 美元。我把它和同样支持团队的免费、付费替代品做了对比，每个事实都附有来源。"
+intro: "Supastarter 是功能最全的付费 SaaS 套件之一，带组织、按席位计费和四家支付服务商，价格是 349 到 1499 美元。我把它和同样支持团队的免费、付费替代品做了对比，每个事实都附有来源。"
 relatedFeature: groups
 coverAlt: "一艘紫色的长划艇，桨很多、座位空着，系在码头上；旁边停着一艘挂着空白价签的灰色游艇。"
 author: Anton Shubin
@@ -40,7 +40,7 @@ newsletter: false
 
 ## 新设计师入职后怎么办？
 
-设计公司可以在 Supastarter 里邀请她加入组织，分配角色，按席位付费。这里面 Supastarter 可选的支付服务商最多，支持 Stripe、Lemon Squeezy、Polar、Creem 和 Dodo Payments。
+设计公司可以在 Supastarter 里邀请她加入组织，分配角色，按席位付费。Supastarter 支持四家支付服务商：Stripe、Polar、Creem 和 Dodo Payments。
 
 Better Auth 负责密码、通行密钥、邮件链接和 OAuth 登录，也支持双重验证。超级管理员可以用用户的身份登录。
 
@@ -66,9 +66,9 @@ Makerkit 当时在打折，常见问题里写的还是价格页上划掉的原�
 
 2026 年 11 月 4 日，我在 [Stripe 支持的地区列表](https://stripe.com/global)里查到了中国香港，没查到中国大陆。Seed 只支持 Stripe。
 
-[Lemon Squeezy](https://www.lemonsqueezy.com/) 和 [Polar](https://polar.sh/) 都自称是记录商家（merchant of record），用自己的名义替你销售并处理销售税。选之前，我会先逐家确认是否接受公司注册地所在的地区。
+想把销售税交给别人处理，用 Seed 就可以。Stripe 批准你的账号后，通过 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)，Stripe 会作为记录商户（Merchant of Record）替你销售并申报税款。如果 Stripe 不接受你公司所在的地区，这个办法就用不了。
 
-给 Seed 加入这类代售服务还是[一个想法](https://github.com/spy4x/seed/issues/584)，尚未排期。
+[Polar](https://polar.sh/) 也自称是记录商户。要用 Polar，我会选 Supastarter，因为 Seed 只支持 Stripe。选之前，我会先确认它是否接受公司注册地所在的地区。
 
 ## 免费模板能做到哪一步？
 
@@ -86,7 +86,7 @@ Seed 支持九种语言，包括从右往左排版的阿拉伯语。应用、管
 
 Next.js SaaS Starter 的代码一个下午就能读完。它有邮箱密码登录、Stripe Checkout 和 Owner、Member 两种团队角色。按席位收费要自己加。
 
-Open SaaS 有管理后台、S3 上传和后台任务，收款可选 Stripe、Polar 或 Lemon Squeezy。我没在 README 里找到团队功能。
+Open SaaS 有管理后台、S3 上传和后台任务，收款可选 Stripe、Polar 或 Lemon Squeezy。不过 Lemon Squeezy 已不再接受新注册，[将于 2027 年 3 月 31 日关闭](https://www.lemonsqueezy.com/)。我没在 Open SaaS 的 README 里找到团队功能。
 
 我查的时候，这两个项目在 GitHub 上各有约 16,300 颗星。
 
@@ -108,7 +108,7 @@ Supastarter 的部署指南从 Vercel 讲起，还介绍了用 Supabase 托管 P
 
 用 Vue 的话，我会买 Nuxt 版。Seed 用 Preact，Makerkit 用 React。要部署到 Vercel 或无服务器平台上，我也会选 Supastarter，因为 Seed 需要一台自己能管理的服务器。
 
-Supastarter 支持按用量收费、以用户身份登录，还带聊天机器人示例。这些在 Seed 里要自己加。
+Supastarter 还支持按用量收费，并带聊天机器人示例。这两样在 Seed 里要自己加。Supastarter 能让客服以用户身份登录，Seed 则是以只读方式打开那个用户的应用。
 
 想直接找卖家咨询，我会看 Startup 和 Agency。用 Seed 可以在 GitHub Issues 里找我。项目还年轻，只有我一个人维护。
 

@@ -45,8 +45,9 @@ newsletter: false
 أنشرها.
 
 يعمل القالب على Next.js ويتيح الدخول عبر Google أو رابط بالبريد باستخدام NextAuth. تختار MongoDB أو
-Supabase للبيانات، وStripe أو Lemon Squeezy للدفع، وMailgun أو Resend للبريد. وتحصل على مدوّنة
-وأدوات لتحسين الظهور في محركات البحث.
+Supabase للبيانات، وStripe أو Lemon Squeezy للدفع، وMailgun أو Resend للبريد. لم يعد
+Lemon Squeezy يقبل تسجيلات جديدة، و[سيتوقف عن العمل في 31 مارس 2027](https://www.lemonsqueezy.com/).
+وتحصل مع القالب على مدوّنة وأدوات لتحسين الظهور في محركات البحث.
 
 لم أجد في الصفحة مجموعات أو مؤسسات أو أدوارًا. ولم أجد عامل مصادقة ثانيًا أو مفاتيح مرور أو لوحة
 إدارة أو ترجمات. لو كنت أبني تطبيقًا للشركات فقد أقضي شهري الأول في إضافة هذه الميزات.
@@ -85,8 +86,11 @@ Supabase للبيانات، وStripe أو Lemon Squeezy للدفع، وMailgun �
 في 3 نوفمبر 2026 وجدت الإمارات ضمن [قائمة Stripe](https://stripe.com/global) للدول التي يقبل تسجيل
 الشركات منها. لم أجد السعودية أو مصر. يعتمد Seed وNext.js SaaS Starter على Stripe وحده.
 
-إضافة تاجر مسجّل إلى Seed ما زالت [فكرة](https://github.com/spy4x/seed/issues/584) بلا موعد. يتيح
-ShipFast استخدام Lemon Squeezy، ويدعم Supastarter خمسة مزوّدين منهم Stripe وLemon Squeezy.
+ويمكن لـ Stripe نفسه في Seed أن يكون «التاجر المسجّل» (Merchant of Record): عبر
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)
+يبيع نيابة عنك ويقدّم إقرارات ضريبة المبيعات، بعد أن يوافق على حسابك. لن
+يفيدك ذلك إن كان Stripe لا يقبل الشركات في بلدك. ويدعم
+Supastarter أربعة مزوّدي دفع، هم Stripe وPolar وCreem وDodo Payments.
 
 ## أي بديل مجاني هو الأقرب إلى ShipFast؟
 
@@ -134,7 +138,7 @@ ShipFast استخدام Lemon Squeezy، ويدعم Supastarter خمسة مزوّ
 لو كنت أعمل بـ Next.js وReact وأردت إطلاق صفحة هبوط ومدوّنة وتحصيل المدفوعات من الأفراد في عطلة
 نهاية الأسبوع، لاخترت ShipFast. أستطيع سؤال المجتمع على Discord وشراء الدورة مع القالب.
 
-وأختاره إذا احتجت إلى Lemon Squeezy أو النشر على Vercel أو دوال بلا خادم. يحتاج Seed إلى خادم تتحكّم
+وأختاره إذا احتجت إلى النشر على Vercel أو دوال بلا خادم. يحتاج Seed إلى خادم تتحكّم
 فيه.
 
 Seed مشروع حديث وأنا وحدي أتولّى صيانته. تعمل الواجهة البرمجية والعامل وأداة ترحيل البيانات والموقع

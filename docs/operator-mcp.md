@@ -78,7 +78,8 @@ password share the same address limit. When it is reached, wait `retryAfterMs` m
 6. Do not take `done` as sent. Sign-in, sign-up and password reset codes last 10 minutes. When the
    mail server is down longer, the job ends as `done` without sending. More than one in `attempts`
    means a send failed. With the mail settings missing, it is `done` at once. The worker's log says
-   which of these happened.
+   which of these happened: a mail whose request expired leaves the warning "a sign-in code was not
+   sent: its request expired first", or the same for "a sign-up code" or "a password reset mail".
 7. After fixing the mail, have the person ask for a new code. Retrying a sign-in code, sign-up code
    or password reset code sends nothing once the code has expired. An operator's reset notice
    contains no code and can be retried for 24 hours. A failed "Email address code"

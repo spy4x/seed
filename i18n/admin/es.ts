@@ -1125,6 +1125,8 @@ export default {
   },
   "AdminBlogEditor.willEmail":
     "Se enviará por correo a la lista <list>{list}</list> cuando se publique.",
+  "AdminBlogEditor.newsletterHeld":
+    "Boletín no enviado: la entrada lleva más de una semana publicada. Para enviarlo, despublica la entrada y publícala de nuevo.",
   "AdminBlogEditor.significant":
     "Actualización importante: al guardar, la fecha de actualización de la entrada pasa a ser hoy",
   "AdminBlogUploadTokens.title": "Tokens de subida del blog",
