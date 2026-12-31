@@ -65,6 +65,7 @@
 
 import type { Context } from "hono"
 import { deleteCookie, getCookie, setCookie } from "hono/cookie"
+import type { CookieOptions } from "hono/utils/cookie"
 import { type Type, type } from "arktype"
 import { validate } from "@spy4x/validation"
 import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
@@ -129,11 +130,24 @@ const FLOW_SECONDS = 600
  */
 const STATE_COOKIE_CHARS = 3_800
 
+/**
+ * The most characters all started sign-ins' cookies take together, names included: two of the
+ * longest. They go with every auth call until they expire, and a proxy may refuse a request whose
+ * `Cookie` header is over 8 KB, so a start drops the oldest ones past this.
+ */
+const STATE_COOKIES_CHARS = 2 * (STATE_COOKIE_CHARS + 64)
+
 /** The cookies below go only to the auth routes. */
 const COOKIE_PATH = "/api/auth"
 
-/** Holds the `state` of a started sign-in, and the page to return to. */
-const stateCookie = (id: OAuthProviderId) => `oauth_state_${id}`
+/**
+ * Holds the `state` of a started sign-in, and the page to return to. Named after the `state` too,
+ * so sign-ins started in two tabs keep a cookie each.
+ */
+const stateCookie = (id: OAuthProviderId, state: string) => `oauth_state_${id}_${state}`
+
+/** The name of any started sign-in's cookie, as {@link stateCookie} writes it. */
+const STATE_COOKIE_NAME = /^oauth_state_(google|github)_[\w-]+$/
 
 /**
  * Holds the `state` of a link started on the profile and the session that started it, signed: a
@@ -174,6 +188,30 @@ function readJsonCookie<T>(c: Context, name: string, schema: Type<T>): T | null 
     return null
   }
   return (validate(schema, parsed).data as T | undefined) ?? null
+}
+
+/**
+ * What this browser's cookie holds of the sign-in the callback `c` comes back from, or `null` when
+ * this browser did not start it with `id`.
+ */
+function startedSignIn(
+  c: Context,
+  id: OAuthProviderId,
+): typeof stateCookieSchema.infer | null {
+  const state = new URL(c.req.url).searchParams.get("state")
+  const kept = readJsonCookie(c, stateCookie(id, state ?? ""), stateCookieSchema)
+  return kept?.state === state ? kept : null
+}
+
+/** Deletes the oldest started sign-ins' cookies that do not fit beside a new one of `size`. */
+function makeRoomFor(c: Context, size: number, options: CookieOptions): void {
+  let room = STATE_COOKIES_CHARS - size
+  // A browser sends the cookies of one path oldest first (RFC 6265, 5.4).
+  for (const [name, value] of Object.entries(getCookie(c)).reverse()) {
+    if (!STATE_COOKIE_NAME.test(name)) continue
+    room -= name.length + encodeURIComponent(value).length
+    if (room < 0) deleteCookie(c, name, options)
+  }
 }
 
 /** What `createSignIn` is given to turn provider sign-in on. */
@@ -278,6 +316,11 @@ export interface OAuthOperations {
     id: OAuthProviderId,
     current: AppAuthState | null,
   ): Promise<OAuthCallbackResult>
+  /**
+   * The page the sign-in that comes back in this callback was started for, checked again, or
+   * `null`. Uses nothing up: for a callback that ends before {@link callback} answers.
+   */
+  wantedPage(c: Context, id: OAuthProviderId): string | null
   /** The sign-up this browser may confirm, or `null` when none waits or it has expired. */
   pendingSignUp(c: Context): Promise<PendingSignUp | null>
   /**
@@ -474,12 +517,17 @@ export function createOAuthOperations(
       if (pageOrNull(next)) kept.next = pageOrNull(next)!
       if (app) kept.app = app
       if (encodeURIComponent(JSON.stringify(kept)).length > STATE_COOKIE_CHARS) delete kept.next
-      setCookie(c, stateCookie(id), JSON.stringify(kept), {
+      const name = stateCookie(id, state)
+      const size = name.length + encodeURIComponent(JSON.stringify(kept)).length
+      makeRoomFor(c, size, cookieOptions)
+      setCookie(c, name, JSON.stringify(kept), {
         ...cookieOptions,
         maxAge: FLOW_SECONDS,
       })
       return url.href
     },
+
+    wantedPage: (c, id) => pageOrNull(startedSignIn(c, id)?.next),
 
     async callback(c, id, current) {
       const query = new URL(c.req.url).searchParams
@@ -489,11 +537,11 @@ export function createOAuthOperations(
       const read = raw ? await linkCookie.verify(raw) : null
       const connect = read?.ok ? read.value : null
       const linking = connect !== null && connect.state === query.get("state")
-      const kept = linking ? null : readJsonCookie(c, stateCookie(id), stateCookieSchema)
-      deleteCookie(c, linking ? connectCookie(id) : stateCookie(id), cookieOptions)
+      const kept = linking ? null : startedSignIn(c, id)
+      if (linking) deleteCookie(c, connectCookie(id), cookieOptions)
+      if (kept) deleteCookie(c, stateCookie(id, kept.state), cookieOptions)
       const app = kept?.app ?? null
-      // Another tab's flow may have replaced the cookie: its page is not this one's.
-      const next = kept?.state === query.get("state") ? pageOrNull(kept?.next) : null
+      const next = pageOrNull(kept?.next)
       const failed = (notice: OAuthNotice = "failed"): OAuthCallbackResult => ({
         kind: "notice",
         notice,

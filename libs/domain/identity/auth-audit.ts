@@ -9,6 +9,11 @@
 import { type } from "arktype"
 import { BaseModelSchema } from "@spy4x/platform/model"
 
+/**
+ * The `event_type` of an `auth_audits` row. Seed's numbers stay below 1000; 1000 and up (to 32767)
+ * are for products built on Seed (docs/products.md, "Your own account events"). A migration that
+ * adds a number keeps `OR event_type >= 1000` in the check.
+ */
 export enum AuthAuditEventType {
   SIGNED_UP = 1,
   SIGNED_IN = 2,

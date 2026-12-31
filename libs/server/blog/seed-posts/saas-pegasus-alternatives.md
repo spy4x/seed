@@ -105,8 +105,8 @@ It is built on Hono, Preact and Postgres, and you deploy it with Docker Compose 
 rent. The servers start on Deno, Node or Bun, and one line in the env file picks which
 ([runtime docs](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)).
 
-It is also young, and I am its only maintainer. It has no usage-based prices, no way to sign in as a
-user and see what they see, and no page CMS like Wagtail.
+It is also young, and I am its only maintainer. It has no usage-based prices and no page CMS like
+Wagtail. Its operators can open a person's app to see what they see, but cannot change anything.
 
 [Android](https://github.com/spy4x/seed/blob/main/docs/android.md) and
 [iOS](https://github.com/spy4x/seed/blob/main/docs/ios.md) apps are there and wrap the hosted web

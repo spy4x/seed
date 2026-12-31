@@ -291,6 +291,11 @@ function target(response: Response): string {
   return (response.headers.get("location") ?? "").replace(ORIGIN, "")
 }
 
+/** The name of the cookie of the Google sign-in started in this browser, if one waits. */
+function googleFlowCookie({ cookies }: ReturnType<typeof browser>): string | undefined {
+  return [...cookies.keys()].find((name) => name.startsWith("oauth_state_google_"))
+}
+
 /** How many accounts exist, in the auth tables and as profiles. */
 async function accounts(sql: postgres.Sql): Promise<{ authUsers: number; profiles: number }> {
   const [row] = await sql`
@@ -816,7 +821,7 @@ Deno.test("the cookies of a flow are kept from page scripts and gone once used",
         ?.toLowerCase().split(";").map((part) => part.trim()) ?? []
 
     const started = await visitor.get("/auth/google/start")
-    const state = attributes(started, "oauth_state_google")
+    const state = attributes(started, googleFlowCookie(visitor)!)
     expect(state).toContain("httponly")
     expect(state).toContain("samesite=lax")
     expect(state).toContain("path=/api/auth")
@@ -826,7 +831,7 @@ Deno.test("the cookies of a flow are kept from page scripts and gone once used",
     expect(question).toContain("httponly")
     expect(question).toContain("samesite=lax")
     expect(question).toContain("path=/api/auth")
-    expect(visitor.cookies.has("oauth_state_google")).toBe(false)
+    expect(googleFlowCookie(visitor)).toBeUndefined()
 
     await visitor.post("/auth/sign-up/confirm")
     expect(visitor.cookies.has("oauth_sign_up")).toBe(false)
@@ -1093,17 +1098,6 @@ Deno.test("a provider's callback brings back an app's approval unchanged, howeve
   })
 })
 
-Deno.test("a callback of another flow never takes the page of the one the cookie holds", async () => {
-  await withSchema(async (sql) => {
-    const app = buildApp(sql, { ada: ADA })
-    const visitor = browser(app)
-    const abandoned = (await visitor.get("/auth/google/start")).headers.get("location")!
-    await visitor.get(`/auth/google/start?${new URLSearchParams({ next: APPROVAL })}`)
-
-    expect(target(await visitor.through("google", "ada", abandoned))).toBe("/sign-in?oauth=failed")
-  })
-})
-
 Deno.test("a page too long for the flow's cookie is dropped, and the sign-in still works", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql, { ada: ADA })
@@ -1113,8 +1107,9 @@ Deno.test("a page too long for the flow's cookie is dropped, and the sign-in sti
     const started = await visitor.get(`/auth/google/start?${new URLSearchParams({ next })}`)
 
     // Browsers take 4,096 characters of name and value, and drop a longer cookie without a word.
-    const kept = visitor.cookies.get("oauth_state_google")!
-    expect(kept.length + "oauth_state_google=".length).toBeLessThanOrEqual(4_096)
+    const name = googleFlowCookie(visitor)!
+    const kept = visitor.cookies.get(name)!
+    expect(kept.length + `${name}=`.length).toBeLessThanOrEqual(4_096)
     expect(target(await visitor.through("google", "ada", started.headers.get("location")!)))
       .toBe("/")
   })
@@ -1146,9 +1141,9 @@ Deno.test("a return page written into the flow's cookie by hand is checked again
     for (const next of ["//evil.example", "https://evil.example/", "/api/auth/sign-out"]) {
       const visitor = browser(app)
       const started = (await visitor.get("/auth/google/start")).headers.get("location")!
-      const kept = JSON.parse(decodeURIComponent(visitor.cookies.get("oauth_state_google")!))
+      const kept = JSON.parse(decodeURIComponent(visitor.cookies.get(googleFlowCookie(visitor)!)!))
       visitor.cookies.set(
-        "oauth_state_google",
+        googleFlowCookie(visitor)!,
         encodeURIComponent(JSON.stringify({ ...kept, next })),
       )
 
@@ -1157,9 +1152,11 @@ Deno.test("a return page written into the flow's cookie by hand is checked again
       // Nor does the new-account question carry it.
       const stranger = browser(app)
       const begun = (await stranger.get("/auth/google/start")).headers.get("location")!
-      const held = JSON.parse(decodeURIComponent(stranger.cookies.get("oauth_state_google")!))
+      const held = JSON.parse(
+        decodeURIComponent(stranger.cookies.get(googleFlowCookie(stranger)!)!),
+      )
       stranger.cookies.set(
-        "oauth_state_google",
+        googleFlowCookie(stranger)!,
         encodeURIComponent(JSON.stringify({ ...held, next })),
       )
       expect(target(await stranger.through("google", "grace", begun))).toBe("/sign-up/confirm")
@@ -1168,9 +1165,9 @@ Deno.test("a return page written into the flow's cookie by hand is checked again
     // A page of the app written the same way is kept, so the loop above proves the check.
     const visitor = browser(app)
     const started = (await visitor.get("/auth/google/start")).headers.get("location")!
-    const kept = JSON.parse(decodeURIComponent(visitor.cookies.get("oauth_state_google")!))
+    const kept = JSON.parse(decodeURIComponent(visitor.cookies.get(googleFlowCookie(visitor)!)!))
     visitor.cookies.set(
-      "oauth_state_google",
+      googleFlowCookie(visitor)!,
       encodeURIComponent(JSON.stringify({ ...kept, next: "/notes" })),
     )
     expect(target(await visitor.through("google", "ada", started))).toBe("/notes")
@@ -1453,7 +1450,7 @@ Deno.test("a sign-in that comes back while an abandoned link's cookie waits is s
     ])
     // Only the cookie whose `state` came back was used up.
     expect(owner.cookies.get("oauth_connect_google")).toBe(abandoned)
-    expect(owner.cookies.has("oauth_state_google")).toBe(false)
+    expect(googleFlowCookie(owner)).toBeUndefined()
   })
 })
 

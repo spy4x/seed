@@ -579,6 +579,21 @@ describe("the public website", () => {
     expect(band).not.toContain("bg-primary")
   })
 
+  it("lists the read-only support view as built on /features and /admin in every language", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const t = siteTranslator(language)
+      const features = (await page(localePath(language, "/features"))).html
+      // Only the admin panel's section: billing keeps a box of its own.
+      const section = features.match(/<section id="admin"[\s\S]*?<\/section>/)?.[0] ?? ``
+      const admin = (await page(localePath(language, "/admin"))).html
+
+      expect(section, language).toContain(t.t(`FeatureAdmin.fact5`))
+      expect(section, language).not.toContain(t.t(`HomeStatus.notBuilt`))
+      expect(admin, language).toContain(t.t(`AdminTour.guaranteeView`))
+      expect(admin, language).not.toContain(t.t(`HomeStatus.notBuilt`))
+    }
+  })
+
   it("draws one primary demo button: the hero's on every home, the header's elsewhere", async () => {
     const classOf = (html: string, e2e: string) =>
       html.match(new RegExp(`<a[^>]*class="([^"]*)"[^>]*data-e2e="${e2e}"`))?.[1] ??
@@ -2258,7 +2273,7 @@ describe("the public website", () => {
       "/features/offline": "2026-11-01T00:00:00.000Z",
       "/features/shortcuts": "2026-11-02T00:00:00.000Z",
       "/features/deploy": "2026-11-02T00:00:00.000Z",
-      "/admin": "2026-12-25T00:00:00.000Z",
+      "/admin": "2026-12-31T00:00:00.000Z",
       "/compare/shipfast": "2026-10-16T00:00:00.000Z",
       "/compare/supastarter": "2026-10-16T00:00:00.000Z",
       "/compare/makerkit": "2026-10-16T00:00:00.000Z",

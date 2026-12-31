@@ -67,7 +67,7 @@ newsletter: false
 
 2026 年 11 月 3 日，我在 [Stripe 支持的地区列表](https://stripe.com/global)里查到了中国香港，没查到中国大陆。常见做法是通过香港或海外公司收款。
 
-Seed 和 Next.js SaaS Starter 只支持 Stripe。ShipFast 和 Ixartz 的付费版也主要用 Stripe。给 Seed 加入代售服务（merchant of record）还是[一个想法](https://github.com/spy4x/seed/issues/584)，尚未排期。
+Seed 和 Next.js SaaS Starter 只支持 Stripe。ShipFast 和 Ixartz 的付费版也主要用 Stripe。在 Seed 里，Stripe 自己就可以充当记录商户（Merchant of Record）：Stripe 批准你的账号后，通过 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments) 替你销售并申报销售税。如果 Stripe 不接受你公司所在的地区，这个办法就用不了。
 
 Seed 可以部署在自己租的 Linux 服务器上，地区和云服务商都由你选。
 

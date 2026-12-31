@@ -132,7 +132,7 @@ e o Supastarter cobra por assento. Ao Makerkit Lite, o irmão grátis, faltam ti
 - Você vende para pessoas individuais e quer pagamentos, painel e upload, grátis, hoje.
 - Você gosta do modelo do Wasp: um arquivo de especificação e muito menos código de cola.
 - Você quer Polar, Lemon Squeezy ou Paddle. O Seed cobra só pelo Stripe. Nele, o próprio Stripe pode
-  vender como merchant of record e recolher os impostos por você, depois de aprovar a sua conta
+  vender como merchant of record e declarar os impostos por você, depois de aprovar a sua conta
   ([Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)).
 - Você quer deploy com um comando no Fly.io ou Railway e nenhum servidor para cuidar.
 - Você quer uma comunidade grande. O Wasp tem [Discord](https://discord.gg/rzdnErX), e o Open SaaS
