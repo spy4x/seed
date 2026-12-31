@@ -41,14 +41,16 @@ Seed делаю я, так что смотрите на таблицу с поп
 | [BoxyHQ SaaS Starter Kit][boxy]    | Apache-2.0 | Next.js, Prisma, Postgres    | Команды с ролями                           | Stripe, подписка на команду     | Кнопки Vercel, Heroku, DigitalOcean                  |
 | [Makerkit Lite][mk]                | MIT        | Next.js, Supabase            | Нет в Lite                                 | Нет в Lite                      | Любой хостинг с Next.js                              |
 
+Lemon Squeezy больше не регистрирует новых пользователей и [закроется 31 марта 2027 года][lemon].
+
 «Не указаны» значит, что на странице проекта об этом не сказано. Где-то в коде это может и быть,
 но в описании вы этого не найдёте.
 
 ## А как принимать оплату из России?
 
 Это главный вопрос, который англоязычные обзоры пропускают. Россия не входит в
-[список стран Stripe][stripe-global] (проверено 3 ноября 2026), а у Lemon Squeezy и Polar свои
-списки стран, их стоит проверить отдельно. Из коробки шаблоны из таблицы рассчитаны на эти
+[список стран Stripe][stripe-global] (проверено 3 ноября 2026), а у Polar свой список
+стран, его стоит проверить отдельно. Из коробки шаблоны из таблицы рассчитаны на эти
 провайдеры, и Seed тоже: в нём только Stripe.
 
 Вариантов остаётся два. Если у вас есть юрлицо в стране из списка Stripe, Seed и остальные
@@ -68,7 +70,7 @@ BoxyHQ через Docker.
 
 ## Когда другой шаблон подойдёт лучше
 
-- Open SaaS, если продаёте отдельным людям и хотите выбор между Stripe, Polar и Lemon Squeezy.
+- Open SaaS, если продаёте отдельным людям и хотите выбор между Stripe и Polar.
   Только придётся полюбить фреймворк Wasp.
 - Next.js SaaS Starter, если нужен маленький понятный каркас на Next.js, а остальное вы напишете
   сами.
@@ -111,6 +113,7 @@ Stripe берёт оплату за каждого участника групп
 [billing]: https://github.com/spy4x/seed/blob/main/docs/billing.md
 [runtime]: /blog/seed-rabotaet-na-deno-node-i-bun
 [opensaas]: https://github.com/wasp-lang/open-saas
+[lemon]: https://www.lemonsqueezy.com/
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate
 [app]: https://github.com/apptension/saas-boilerplate

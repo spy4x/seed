@@ -11,7 +11,7 @@ tldr:
   - いちばん近い有料の競合は Makerkit、いちばん小さい無料の候補は Next.js SaaS Starter です。
   - Vue、Stripe 以外の決済、AI のサンプルが必要なら Supastarter を選びましょう。
 topic: 質問
-intro: "Supastarter は、組織、シート課金、五つの決済プロバイダーを備えた、有料 SaaS キットの中でも特に充実したひとつです。価格は 349〜1,499 ドル。チームを扱える無料・有料の代替と比べ、すべての事実に出典を付けました。"
+intro: "Supastarter は、組織、シート課金、四つの決済プロバイダーを備えた、有料 SaaS キットの中でも特に充実したひとつです。価格は 349〜1,499 ドル。チームを扱える無料・有料の代替と比べ、すべての事実に出典を付けました。"
 relatedFeature: groups
 coverAlt: "たくさんのオールと空いた座席がある紫色の長い手漕ぎボート。桟橋につながれ、隣には値札が白紙の灰色のヨットが停泊している。"
 author: Anton Shubin
@@ -40,7 +40,7 @@ newsletter: false
 
 ## デザイナーが入社したら？
 
-Supastarter なら、制作会社がデザイナーを組織に招待してロールを割り当て、席数に応じて支払えます。決済サービスの選択肢は今回の比較で最も多く、Stripe、Lemon Squeezy、Polar、Creem、Dodo Payments が使えます。
+Supastarter なら、制作会社がデザイナーを組織に招待してロールを割り当て、席数に応じて支払えます。決済サービスは Stripe、Polar、Creem、Dodo Payments の四つに対応しています。
 
 Better Auth がパスワード、パスキー、メールのリンク、OAuth でのログインと二要素認証を処理します。スーパー管理者はユーザー本人としてログインできます。
 
@@ -82,7 +82,7 @@ Pro では、招待を送っただけでは席数は増えません。デザイ�
 
 Next.js SaaS Starter は午後のうちに読み切れます。メールとパスワード、Stripe Checkout、Owner と Member のロールを持つチームがあり、席数による課金は自分で追加します。
 
-Open SaaS には管理画面、S3 へのアップロード、バックグラウンド処理があり、Stripe、Polar、Lemon Squeezy が使えます。README にはチームの記載が見当たりませんでした。
+Open SaaS には管理画面、S3 へのアップロード、バックグラウンド処理があり、Stripe、Polar、Lemon Squeezy が使えます。ただし Lemon Squeezy は新規登録の受付を終了しており、[2027 年 3 月 31 日にサービスを終了します](https://www.lemonsqueezy.com/)。Open SaaS の README にはチームの記載が見当たりませんでした。
 
 確認時点の GitHub スター数はそれぞれ約 16,300 でした。
 

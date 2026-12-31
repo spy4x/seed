@@ -60,6 +60,8 @@ Seed 是我做的，看我的建议时请把这一点算进去。这个模板自
 | 计费       | Stripe，每团队一个   | Stripe，按成员                  | Stripe、Polar、Lemon Squeezy | Stripe 或 Polar；固定、按席位或按用量       | Stripe、Polar、Creem、Dodo Payments；按席位                  |
 | 托管       | Vercel               | 在你的服务器上用 Docker Compose | Fly.io 或 Railway            | 推荐 Vercel；也可用 Cloudflare、Docker、VPS | Vercel、Docker、Coolify 等                                   |
 
+Lemon Squeezy 已不再接受新注册，[将于 2027 年 3 月 31 日关闭](https://www.lemonsqueezy.com/)。
+
 资料来自 [Next.js SaaS Starter](https://github.com/nextjs/saas-starter) 和 [Open SaaS](https://github.com/wasp-lang/open-saas) 的仓库、[Makerkit 的价格页](https://makerkit.dev/pricing)和[邮件文档](https://makerkit.dev/docs/next-supabase-turbo/emails/email-configuration)、[Supastarter](https://supastarter.dev/) 和它的[支付文档](https://supastarter.dev/docs/nextjs/payments/overview)，以及 [Seed 的 README](https://github.com/spy4x/seed)。我在 2026 年 12 月 28 日读过这些页面，价格都是标价。有内容过时了？[提一个 issue](https://github.com/spy4x/seed/issues)，我来改。
 
 [完整对比表](/zh-CN/compare)里有更多模板，逐项功能对照。

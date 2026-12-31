@@ -46,7 +46,9 @@ sobre publicar el código: pregúntales antes de abrir en GitHub un producto hec
 
 La plantilla usa Next.js y NextAuth para entrar con Google o un enlace por correo. Eliges MongoDB o
 Supabase para los datos, Stripe o Lemon Squeezy para los cobros y Mailgun o Resend para el correo.
-Incluye un blog y herramientas de SEO.
+Lemon Squeezy ya no admite registros nuevos y
+[cierra el 31 de marzo de 2027](https://www.lemonsqueezy.com/). La plantilla incluye un blog y
+herramientas de SEO.
 
 No vi grupos, organizaciones ni roles en la página. Tampoco vi segundo factor, claves de acceso,
 panel de administración ni traducciones. En un producto para empresas podría pasarme el primer mes
@@ -115,7 +117,7 @@ En Pro, enviar la invitación no añade ninguna plaza. Cuando la contable acepta
 empresa una plaza más, aunque ella solo tenga permiso de lectura.
 
 Si prefieres una plantilla de pago con organizaciones, compara Makerkit con Supastarter. Este último
-admite cinco proveedores, entre ellos Stripe y Lemon Squeezy.
+admite cuatro proveedores de pago: Stripe, Polar, Creem y Dodo Payments.
 
 Puedes entrar con contraseña, clave de acceso, código por correo, Google o GitHub y añadir una
 aplicación de autenticación como segundo factor.
@@ -136,7 +138,7 @@ Si ya trabajara con Next.js y React y quisiera lanzar este fin de semana una pá
 pagos y blog para clientes individuales, elegiría ShipFast. Tienes a quién preguntar en Discord y
 puedes comprar el curso con la plantilla.
 
-También lo elegiría para Lemon Squeezy o para desplegar en Vercel o en funciones serverless. Seed
+También lo elegiría para desplegar en Vercel o en funciones serverless. Seed
 requiere un servidor que controles y solo cobra con Stripe. Ahí el propio Stripe puede ser tu
 merchant of record: con
 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),

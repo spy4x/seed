@@ -10,7 +10,7 @@ tldr:
   - Makerkit is the closest paid rival; the Next.js SaaS Starter is the smallest free one.
   - Keep Supastarter if you want Vue, a payment provider other than Stripe, or AI examples.
 topic: Questions
-intro: "Supastarter is one of the most complete paid SaaS kits, with organizations, seat billing and five payment providers. It also costs $349 to $1,499. I compared it with the free and paid alternatives that do teams too, with a source for every fact."
+intro: "Supastarter is one of the most complete paid SaaS kits, with organizations, seat billing and four payment providers. It also costs $349 to $1,499. I compared it with the free and paid alternatives that do teams too, with a source for every fact."
 relatedFeature: groups
 cover: covers/supastarter-alternatives.svg
 coverAlt: "A long violet rowing boat with many oars and empty seats, tied to a pier where a grey yacht with a blank price tag is moored."
@@ -50,8 +50,7 @@ I'd ask about refunds before paying, too. I couldn't find a policy on the pages 
 ## What happens when the agency hires someone?
 
 Supastarter lets the agency invite the designer to its organization, assign a role and pay by
-the seat. It has the widest choice of payment providers here. You can use Stripe, Lemon
-Squeezy, Polar, Creem or Dodo Payments.
+the seat. It supports four payment providers: Stripe, Polar, Creem and Dodo Payments.
 
 Better Auth handles passwords, passkeys, magic links, OAuth and a second factor. A super admin
 can sign in as a user to see what they see.
@@ -104,7 +103,9 @@ I'd start with the Next.js SaaS Starter. You can read it in an afternoon and add
 yourself.
 
 Open SaaS comes with an admin dashboard, S3 uploads and background jobs. You can charge through
-Stripe, Polar or Lemon Squeezy. I couldn't find teams in its README.
+Stripe, Polar or Lemon Squeezy. Lemon Squeezy no longer takes new sign-ups and
+[shuts down on 31 March 2027](https://www.lemonsqueezy.com/). I couldn't find teams in the README
+of Open SaaS.
 
 Both free projects had about 16,300 GitHub stars apiece when I checked.
 

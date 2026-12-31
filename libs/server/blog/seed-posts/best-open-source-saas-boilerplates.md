@@ -114,7 +114,8 @@ feature list names Stripe among the things that will likely come later.
 
 **Wasp: Open SaaS.** React, Node.js and Prisma under the Wasp framework, with Stripe, Polar or
 Lemon Squeezy, an admin dashboard and a one-command deploy to Railway or Fly.io ([README][os-r]).
-The pick if you sell to single users and like Wasp.
+The pick if you sell to single users and like Wasp. Lemon Squeezy no longer takes new sign-ups and
+[shuts down on 31 March 2027][lemon].
 [Seed vs Open SaaS](/compare/open-saas), and [alternatives to Open SaaS](/blog/open-saas-alternatives).
 
 **Enterprise customers who ask for SSO: BoxyHQ SaaS Starter Kit.** Next.js, Prisma and Postgres,
@@ -161,6 +162,7 @@ anyway.
 [t3-c]: https://github.com/t3-oss/create-t3-app/commits/main
 [os]: https://github.com/wasp-lang/open-saas
 [os-r]: https://github.com/wasp-lang/open-saas#readme
+[lemon]: https://www.lemonsqueezy.com/
 [os-c]: https://github.com/wasp-lang/open-saas/commits/main
 [next]: https://github.com/nextjs/saas-starter
 [next-r]: https://github.com/nextjs/saas-starter#readme
