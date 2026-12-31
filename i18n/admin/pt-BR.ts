@@ -207,6 +207,8 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "Credenciais de app excluídas",
   "AdminAuditEvent.methodLinked": "Forma de entrar adicionada",
   "AdminAuditEvent.methodUnlinked": "Forma de entrar removida",
+  "AdminAuditEvent.methodsKept":
+    "Todas as formas de entrar foram mantidas após a redefinição da senha",
   "AdminAuditEvent.addressTaken": "E-mail não confirmado assumido por outra conta",
   "AdminAuditEvent.userBlocked": "Bloqueado por um operador",
   "AdminAuditEvent.userUnblocked": "Desbloqueado por um operador",
