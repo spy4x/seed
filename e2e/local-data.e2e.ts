@@ -155,7 +155,6 @@ async function openOffline(page: Page, path: string): Promise<void> {
 
 test.describe("the app with the local-data module switched off", () => {
   test("a person signs up, signs in again, makes a group and a note and reads every screen, and the page creates no IndexedDB database", async ({ browser, request }) => {
-    test.setTimeout(90_000)
     const email = "e2e_local_data_off@example.com"
     await cleanup(request, email)
     const { context, page } = await configured(browser, { offline: false })
@@ -346,8 +345,6 @@ test.describe("the app with no network, after one visit online", () => {
 })
 
 test.describe("what a device keeps", () => {
-  test.describe.configure({ timeout: 60_000 })
-
   /** A signed-in page of a person who owns one group with one note. */
   async function deviceWithNote(context: BrowserContext, request: APIRequestContext, user: string) {
     await signUp(request, user)
