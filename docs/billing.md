@@ -346,9 +346,10 @@ the API and the worker from starting.
   cannot subscribe to it or a lower one either (`PLAN_OWNED`); a higher one they can, and it is
   billed per member as for anyone.
 - A group that subscribes when it buys has its subscription set to cancel at the end of its paid
-  period, by the worker's job `billing.owned-plan-cancel`, which retries while Stripe fails. A
-  subscription that already ends is left alone. Turned back on in the portal, it is set to cancel
-  again. A refund after that leaves the cancellation in place; the owner can subscribe again.
+  period, by the worker's job `billing.owned-plan-cancel`, which retries while Stripe fails. When
+  the job has given up after a long outage, the nightly cleanup queues it again. A subscription that
+  already ends is left alone. Turned back on in the portal, it is set to cancel again. A refund
+  after that leaves the cancellation in place; the owner can subscribe again.
 - A new subscription paid for a group that already owns its plan is cancelled and refunded as a
   [duplicate](billing-lifecycle.md#checkout-and-webhooks).
 - Two payments for one plan (two tabs, or an old and a new owner) are both recorded. The log

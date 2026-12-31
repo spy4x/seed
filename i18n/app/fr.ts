@@ -267,6 +267,16 @@ export default {
     "many": "{count} de membres : ouvrir l’onglet Facturation",
     "other": "{count} membres : ouvrir l’onglet Facturation",
   },
+  "GroupEditor.memberCountOfLimit": {
+    "one": "{used} sur {count} membre",
+    "many": "{used} sur {count} de membres",
+    "other": "{used} sur {count} membres",
+  },
+  "GroupEditor.memberCountOfLimitLink": {
+    "one": "{used} sur {count} membre\u00a0: ouvrir l’onglet Facturation",
+    "many": "{used} sur {count} de membres\u00a0: ouvrir l’onglet Facturation",
+    "other": "{used} sur {count} membres\u00a0: ouvrir l’onglet Facturation",
+  },
   "GroupEditor.tabGeneral": "Général",
   "GroupEditor.tabMembers": "Membres",
   "GroupEditor.tabBilling": "Facturation",

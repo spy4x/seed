@@ -247,6 +247,16 @@ export default {
     "many": "{count} de membros: abrir a aba Cobrança",
     "other": "{count} membros: abrir a aba Cobrança",
   },
+  "GroupEditor.memberCountOfLimit": {
+    "one": "{used} de {count} membro",
+    "many": "{used} de {count} de membros",
+    "other": "{used} de {count} membros",
+  },
+  "GroupEditor.memberCountOfLimitLink": {
+    "one": "{used} de {count} membro: abrir a aba Cobrança",
+    "many": "{used} de {count} de membros: abrir a aba Cobrança",
+    "other": "{used} de {count} membros: abrir a aba Cobrança",
+  },
   "GroupEditor.tabGeneral": "Geral",
   "GroupEditor.tabMembers": "Membros",
   "GroupEditor.tabBilling": "Cobrança",
