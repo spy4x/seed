@@ -32,6 +32,13 @@ steps:
       E2E_BUILT: nginx
     commands:
       - deno --version
+      # A cold deno task can download packages before e2e-local.sh gets to its install retries.
+      - |
+          if [ -f linked.txt ]; then
+            sh infra/scripts/linked.sh install
+          else
+            timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+          fi
       - echo "127.0.0.1 app.localhost" >> /etc/hosts
       - deno task e2e:switched
 
