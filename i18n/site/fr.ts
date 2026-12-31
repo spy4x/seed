@@ -927,7 +927,7 @@ export default {
   "AdminTour.guaranteeView":
     "Un opérateur peut ouvrir l’app telle qu’une personne la voit, en lecture seule, pendant 30 minutes. Le début et la fin sont journalisés.",
   "AdminTour.guaranteePrivate":
-    "Le panneau d’administration affiche des décomptes et des informations de compte, jamais le contenu des notes d’une personne. Ces notes ne s’affichent que dans la vue en lecture seule.",
+    "Le panneau d’administration affiche des décomptes et des informations de compte, jamais le texte des notes d’une personne. Un opérateur voit ce texte dans la vue en lecture seule.",
   "AdminTour.crumb": "Panneau d’administration",
   "AdminTour.meta": "{seconds} secondes · {sound} · Données d’exemple",
   "AdminTour.transcriptJump": "Lire ce que montre la vidéo",

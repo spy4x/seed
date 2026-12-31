@@ -799,7 +799,7 @@ export default {
   "AdminTour.guaranteeView":
     "运营人员可以用只读方式打开应用，看到用户所看到的界面，持续 30 分钟。查看的开始和结束都会记入审计日志。",
   "AdminTour.guaranteePrivate":
-    "管理后台只显示统计数量和账号信息，绝不显示用户笔记的内容。只有在只读查看中才能看到笔记内容。",
+    "管理后台只显示统计数量和账号信息，绝不显示用户笔记的正文。运营人员可以在只读查看中看到笔记正文。",
   "AdminTour.crumb": "管理后台",
   "AdminTour.meta": "{seconds} 秒 · {sound} · 示例数据",
   "AdminTour.transcriptJump": "阅读视频内容的文字说明",

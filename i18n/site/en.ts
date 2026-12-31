@@ -876,7 +876,7 @@ export default {
   "AdminTour.guaranteeView":
     "An operator can open the app as a person sees it, read-only, for 30 minutes. The start and end are logged.",
   "AdminTour.guaranteePrivate":
-    "The admin panel shows counts and account facts, never the content of a person's notes. Only the read-only view shows those.",
+    "The admin panel shows counts and account facts, never the text of a person's notes. An operator sees that text in the read-only view.",
   "AdminTour.crumb": "Admin panel",
   "AdminTour.meta": "{seconds} seconds · {sound} · Sample data",
   "AdminTour.transcriptJump": "Read what the video shows",

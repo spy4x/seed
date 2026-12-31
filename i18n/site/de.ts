@@ -907,7 +907,7 @@ export default {
   "AdminTour.guaranteeView":
     "Ein Operator kann die App so öffnen, wie eine Person sie sieht: nur zum Lesen und für 30 Minuten. Beginn und Ende landen im Protokoll.",
   "AdminTour.guaranteePrivate":
-    "Der Adminbereich zeigt Zahlen und Kontodaten, nie den Inhalt der Notizen einer Person. Den zeigt nur die Nur-Lese-Ansicht.",
+    "Der Adminbereich zeigt Zahlen und Kontodaten, nie den Text der Notizen einer Person. Diesen Text sieht ein Operator in der Nur-Lese-Ansicht.",
   "AdminTour.crumb": "Adminbereich",
   "AdminTour.meta": "{seconds} Sekunden · {sound} · Beispieldaten",
   "AdminTour.transcriptJump": "Lies, was das Video zeigt",

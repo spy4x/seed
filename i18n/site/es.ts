@@ -909,7 +909,7 @@ export default {
   "AdminTour.guaranteeView":
     "Un operador puede abrir la app tal como la ve una persona, en modo de solo lectura, durante 30 minutos. El inicio y el final quedan registrados.",
   "AdminTour.guaranteePrivate":
-    "El área de administración muestra recuentos y datos de la cuenta, nunca el contenido de las notas de una persona. Las notas se ven únicamente en la vista de solo lectura.",
+    "El área de administración muestra recuentos y datos de la cuenta, nunca el texto de las notas de una persona. Un operador ve ese texto en la vista de solo lectura.",
   "AdminTour.crumb": "Panel de administración",
   "AdminTour.meta": "{seconds} segundos · {sound} · Datos de ejemplo",
   "AdminTour.transcriptJump": "Leer lo que muestra el video",
