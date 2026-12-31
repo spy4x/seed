@@ -677,9 +677,7 @@
     "node_modules",
     "dist",
     "build",
-    // Only the recording scripts under docs and media/demo are checked; their Markdown and
-    // drawings keep their hand wrapping.
-    "docs/**/*.md",
+    // Keep hand formatting for drawings and demo scripts.
     "docs/**/*.svg",
     "media/demo/**/*.md",
     // Capacitor generates the native project; `deno task android:build` installs its packages here.
