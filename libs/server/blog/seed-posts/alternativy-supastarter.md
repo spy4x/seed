@@ -92,9 +92,8 @@ SaaS Starter принимают платежи только через Stripe. �
 Stripe продаёт за вас как merchant of record и подаёт налоговую отчётность, когда одобрит ваш
 аккаунт. Если Stripe вашей компании недоступен, это не поможет.
 
-[Lemon Squeezy](https://www.lemonsqueezy.com/) и [Polar](https://polar.sh/) тоже называют себя
-merchant of record. Ради них я бы взял Supastarter: Seed работает только со Stripe. Первым делом я
-бы уточнил у каждого сервиса, работает ли он с компаниями из моей страны.
+[Polar](https://polar.sh/) тоже называет себя merchant of record. Ради него я бы взял Supastarter: Seed
+работает только со Stripe. Первым делом я бы уточнил, работает ли Polar с компаниями из моей страны.
 
 ## Что можно получить бесплатно?
 

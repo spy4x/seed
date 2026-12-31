@@ -135,9 +135,8 @@ I'd also pick Supastarter for Vercel or serverless hosting. Seed needs a server 
 If you want someone to handle sales tax, you can stay with Seed. With
 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
 Stripe sells on your behalf as the merchant of record and files the tax, once it approves your
-account. [Lemon Squeezy](https://www.lemonsqueezy.com/) and [Polar](https://polar.sh/) describe
-themselves as merchants of record too. For those two I'd pick Supastarter, since Seed takes Stripe
-only.
+account. [Polar](https://polar.sh/) describes itself as a merchant of record too. For Polar I'd pick
+Supastarter, since Seed takes Stripe only.
 
 Supastarter also has usage-based billing, user impersonation and the chatbot example.
 You'd build those yourself in Seed.

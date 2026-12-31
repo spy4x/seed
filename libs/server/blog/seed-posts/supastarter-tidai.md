@@ -66,9 +66,9 @@ Makerkit 当时在打折，常见问题里写的还是价格页上划掉的原�
 
 2026 年 11 月 4 日，我在 [Stripe 支持的地区列表](https://stripe.com/global)里查到了中国香港，没查到中国大陆。Seed 只支持 Stripe。
 
-想把销售税交给别人处理，用 Seed 就可以。Stripe 批准你的账号后，通过 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)，Stripe 会作为记录商户（Merchant of Record）替你销售并申报税款。
+想把销售税交给别人处理，用 Seed 就可以。Stripe 批准你的账号后，通过 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)，Stripe 会作为记录商户（Merchant of Record）替你销售并申报税款。如果 Stripe 不接受你公司所在的地区，这个办法就用不了。
 
-[Lemon Squeezy](https://www.lemonsqueezy.com/) 和 [Polar](https://polar.sh/) 也自称是记录商户。要用这两家，我会选 Supastarter，因为 Seed 只支持 Stripe。选之前，我会先逐家确认是否接受公司注册地所在的地区。
+[Polar](https://polar.sh/) 也自称是记录商户。要用 Polar，我会选 Supastarter，因为 Seed 只支持 Stripe。选之前，我会先确认它是否接受公司注册地所在的地区。
 
 ## 免费模板能做到哪一步？
 

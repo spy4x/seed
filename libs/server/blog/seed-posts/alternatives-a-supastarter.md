@@ -143,9 +143,8 @@ Supastarter pour Vercel ou les fonctions serverless, car Seed exige un serveur q
 Pour confier les taxes sur les ventes à quelqu’un d’autre, vous pouvez rester sur Seed. Avec
 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
 Stripe vend pour votre compte comme vendeur officiel (merchant of record) et déclare les taxes, une
-fois votre compte approuvé. [Lemon Squeezy](https://www.lemonsqueezy.com/) et
-[Polar](https://polar.sh/) se présentent aussi comme merchant of record. Pour ces deux-là, je
-prendrais Supastarter, car Seed ne prend en charge que Stripe.
+fois votre compte approuvé. [Polar](https://polar.sh/) se présente aussi comme merchant of record. Pour
+Polar, je prendrais Supastarter, car Seed ne prend en charge que Stripe.
 
 Supastarter propose aussi la facturation à l’usage, la connexion sous une autre identité et
 l’exemple de chatbot. Dans Seed, il faudrait les ajouter.

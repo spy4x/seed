@@ -89,11 +89,10 @@ newsletter: false
 إن أردت أن يتولّى غيرك ضريبة المبيعات، يمكنك البقاء مع Seed. عبر
 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)
 يبيع Stripe نيابة عنك بصفته «التاجر المسجّل» (Merchant of Record) ويقدّم الإقرارات الضريبية، بعد أن
-يوافق على حسابك.
+يوافق على حسابك. لن يفيدك ذلك إن كان Stripe لا يقبل الشركات في بلدك.
 
-يصف كل من [Lemon Squeezy](https://www.lemonsqueezy.com/) و[Polar](https://polar.sh/) نفسه أيضًا بأنه
-تاجر مسجّل. لاستخدام أحدهما أختار Supastarter، لأن Seed يعتمد على Stripe وحده. أول ما أتحقّق منه قبل
-اختياره هو قبوله الشركات في بلدي.
+يصف [Polar](https://polar.sh/) نفسه أيضًا بأنه تاجر مسجّل. لاستخدام Polar أختار Supastarter، لأن Seed
+يعتمد على Stripe وحده. أول ما أتحقّق منه قبل اختياره هو قبوله الشركات في بلدي.
 
 ## ماذا أستطيع أن أفعل مجانًا؟
 

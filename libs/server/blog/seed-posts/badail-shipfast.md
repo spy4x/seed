@@ -87,7 +87,8 @@ Supabase للبيانات، وStripe أو Lemon Squeezy للدفع، وMailgun �
 
 ويمكن لـ Stripe نفسه في Seed أن يكون «التاجر المسجّل» (Merchant of Record): عبر
 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)
-يبيع نيابة عنك ويقدّم إقرارات ضريبة المبيعات، بعد أن يوافق على حسابك. يتيح
+يبيع نيابة عنك ويقدّم إقرارات ضريبة المبيعات، بعد أن يوافق على حسابك. لن
+يفيدك ذلك إن كان Stripe لا يقبل الشركات في بلدك. يتيح
 ShipFast استخدام Lemon Squeezy، ويدعم Supastarter خمسة مزوّدين منهم Stripe وLemon Squeezy.
 
 ## أي بديل مجاني هو الأقرب إلى ShipFast؟

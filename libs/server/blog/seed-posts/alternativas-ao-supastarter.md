@@ -86,9 +86,8 @@ já usa Stripe, pode escolher Seed, Supastarter ou Makerkit. O Seed só aceita S
 Para deixar os impostos sobre vendas com outra empresa, você pode ficar no Seed. Com o
 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
 o Stripe vende por você como merchant of record e declara os impostos, depois de aprovar a sua
-conta. O [Lemon Squeezy](https://www.lemonsqueezy.com/) e o [Polar](https://polar.sh/) também se
-apresentam como merchant of record. Para usar um desses dois, eu escolheria o Supastarter, porque o
-Seed só aceita Stripe.
+conta. O [Polar](https://polar.sh/) também se apresenta como merchant of record. Para usar o Polar, eu
+escolheria o Supastarter, porque o Seed só aceita Stripe.
 
 ## O que já vem de graça?
 

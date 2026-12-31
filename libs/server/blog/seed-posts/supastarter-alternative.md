@@ -147,10 +147,9 @@ Kontrolle.
 
 Soll sich jemand anderes um die Umsatzsteuer kümmern, können Sie bei Seed bleiben. Mit
 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)
-verkauft Stripe als Merchant of Record in Ihrem Auftrag und übernimmt die Steuererklärung, sobald es
-Ihr Konto dafür freigibt. Auch [Lemon Squeezy](https://www.lemonsqueezy.com/) und
-[Polar](https://polar.sh/) bezeichnen sich als Merchant of Record. Für diese beiden würde ich
-Supastarter nehmen, denn Seed unterstützt nur Stripe.
+verkauft Stripe als Merchant of Record in Ihrem Auftrag und übernimmt die Steuererklärung für die
+Umsatzsteuer, sobald es Ihr Konto dafür freigibt. Auch [Polar](https://polar.sh/) bezeichnet sich als
+Merchant of Record. Für Polar würde ich Supastarter nehmen, denn Seed unterstützt nur Stripe.
 
 Supastarter bietet nutzungsabhängige Abrechnung, die Anmeldung als anderer Nutzer und das
 Chatbot-Beispiel. In Seed müssten Sie das selbst ergänzen.

@@ -104,7 +104,7 @@ Supastarter のガイドは Vercel から始まり、Postgres を Supabase に�
 
 Vue なら Nuxt 版を買います。Seed は Preact、Makerkit は React です。Seed には自分で管理するサーバーが必要なので、Vercel やサーバーレスなら Supastarter を選びます。
 
-売上税の処理を任せたいだけなら、Seed のままで大丈夫です。Stripe の審査に通れば、[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments) で Stripe が販売者（Merchant of Record）として代わりに販売し、税の申告まで引き受けます。[Lemon Squeezy](https://www.lemonsqueezy.com/) と [Polar](https://polar.sh/) も Merchant of Record を名乗っています。この 2 つを使うなら Supastarter を選びます。Seed の決済は Stripe のみだからです。
+売上税の処理を任せたいだけなら、Seed のままで大丈夫です。Stripe の審査に通れば、[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments) で Stripe が販売者（Merchant of Record）として代わりに販売し、税の申告まで引き受けます。[Polar](https://polar.sh/) も Merchant of Record を名乗っています。Polar を使うなら Supastarter を選びます。Seed の決済は Stripe のみだからです。
 
 Supastarter には従量課金、ユーザー本人としてのログイン、チャットボットのサンプルがあります。Seed では自分で追加する必要があります。
 
