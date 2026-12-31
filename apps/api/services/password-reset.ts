@@ -88,7 +88,8 @@ export interface PasswordResetOperations {
    * ends too. An account waiting to be deleted is restored: the code proved the mailbox, so the
    * person is back. One that keeps its second factor goes on waiting, with the new password, until
    * a sign-in gives the code. `c`, when given, names the request in the restore's audit row.
-   * `requestId`, when given, is the reset request this finishes, in the same transaction. `false`, and the password unchanged, when the token is wrong, expired, already used or
+   * `requestId`, when given, is the reset request this finishes, in the same transaction.
+   * `false`, and the password unchanged, when the token is wrong, expired, already used or
    * replaced, the new password is refused, or no live account signs in with the address.
    */
   resetPassword(

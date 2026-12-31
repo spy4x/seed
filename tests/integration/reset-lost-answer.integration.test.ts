@@ -34,8 +34,8 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * A password reset and a sign-up whose answer never reached the browser, so the person sends the
- * same step again (#2742), through the routes, the sign-in and the worker job the app runs, on a
- * schema built from every migration.
+ * same step again, through the routes, the sign-in and the worker job the app runs, on a schema
+ * built from every migration.
  *
  * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
@@ -328,6 +328,23 @@ Deno.test("the same new password sent twice at the same moment succeeds twice an
 
     expect(answers).toEqual([done, done])
     expect(await fixture.sql`SELECT id FROM password_changes`).toHaveLength(1)
+    expect(await fixture.signsIn(NEW_PASSWORD)).toBe(true)
+  })
+})
+
+Deno.test("a reset that cannot be marked as finished changes no password, and the same step then works", async () => {
+  await withFixture(async (fixture) => {
+    const { person, token } = await fixture.verified()
+    const step = { token, newPassword: NEW_PASSWORD }
+    await fixture.sql`
+      ALTER TABLE password_reset_requests
+        ADD CONSTRAINT no_finish CHECK (finished_token_hash IS NULL)
+    `
+    expect((await person.lost("POST", FINISH, step)).status).toBe(500)
+    expect(await fixture.signsIn(PASSWORD)).toBe(true)
+    await fixture.sql`ALTER TABLE password_reset_requests DROP CONSTRAINT no_finish`
+
+    expect(await person.lost("POST", FINISH, step)).toEqual(done)
     expect(await fixture.signsIn(NEW_PASSWORD)).toBe(true)
   })
 })

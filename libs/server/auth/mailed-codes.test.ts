@@ -26,7 +26,7 @@ describe("mailed codes", () => {
     expect(await codes.attempt(store, ANN, code, NOW)).toBe(ChallengeOutcome.Missing)
   })
 
-  it("matches a kept code again until its new end, and counts wrong guesses at it", async () => {
+  it("matches a kept code again until its new end, and refuses another one", async () => {
     const store = new MemoryAuthStore()
     const code = await codes.issue(store, ANN, UNTIL, NOW)
     await codes.attempt(store, ANN, code, NOW)
@@ -34,7 +34,8 @@ describe("mailed codes", () => {
 
     expect(await codes.attempt(store, ANN, other(code), UNTIL)).toBe(ChallengeOutcome.WrongGuess)
     expect(await codes.attempt(store, ANN, code, UNTIL)).toBe(ChallengeOutcome.Matched)
-    expect(await codes.attempt(store, ANN, code, UNTIL)).toBe(ChallengeOutcome.Missing)
+    await codes.keep(store, ANN, code, minutesLater(20), UNTIL)
+    expect(await codes.attempt(store, ANN, code, minutesLater(20))).toBe(ChallengeOutcome.Missing)
   })
 
   it("accepts a code with spaces a mail app added", async () => {

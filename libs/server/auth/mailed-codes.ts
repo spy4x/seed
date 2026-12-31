@@ -39,8 +39,9 @@ export interface MailedCodes {
   issue(store: AuthStore, request: MailedCodeRequest, expiresAt: Date, now?: Date): Promise<string>
   /**
    * Checks one guess at the request's code and counts it. `Matched` once, and the code is gone
-   * then, unless the caller {@link keep}s it. Whitespace in `code` is ignored. A value that cannot be a code is `WrongGuess` without a
-   * guess counted: the caller refuses it before calling, so this is only a guard.
+   * then, unless the caller {@link keep}s it. Whitespace in `code` is ignored. A value
+   * that cannot be a code is `WrongGuess` without a guess counted: the caller refuses it before
+   * calling, so this is only a guard.
    */
   attempt(
     store: AuthStore,

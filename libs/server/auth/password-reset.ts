@@ -13,9 +13,8 @@
  * keeps one live token per address and deletes it when it matches, so a token sets one password.
  * The answer to that last step can be lost on its way, so the finished request keeps the token's
  * hash for {@link PASSWORD_RESET_REPEAT_MINUTES} minutes: the same browser that sends the step again
- * is told that it worked (#2742). The token is
- * 256 random bits; the store compares hashes with SQL `=`, and the time that takes tells a guesser
- * nothing, since they would need a preimage of the hash.
+ * is told that it worked. The token is 256 random bits; the store compares hashes with SQL `=`, and
+ * the time that takes tells a guesser nothing, since they would need a preimage of the hash.
  *
  * Reads no environment and imports no singleton: the API and the worker both use it.
  *
@@ -69,7 +68,8 @@ export function passwordResetRequests(sql: Sql) {
       if (!UUID_PATTERN.test(id)) return null
       const [row] = await sql<PasswordResetRequest[]>`
         SELECT id, email, expires_at AS "expiresAt", by_operator AS "byOperator"
-        FROM password_reset_requests WHERE id = ${id} AND expires_at > ${now} AND finished_token_hash IS NULL
+        FROM password_reset_requests
+        WHERE id = ${id} AND expires_at > ${now} AND finished_token_hash IS NULL
       `
       return row ?? null
     },
