@@ -18,6 +18,7 @@ import type { AdminBlogSharingSummary } from "./sharing.ts"
 export * from "./comments.ts"
 export * from "./figures.ts"
 export * from "./images.ts"
+export * from "./newsletter.ts"
 export * from "./share-jobs.ts"
 export * from "./sharing.ts"
 export * from "./video-changes.ts"
@@ -751,6 +752,9 @@ export type BlogAuditKind = typeof BLOG_AUDIT_KINDS[keyof typeof BLOG_AUDIT_KIND
 
 /** The job that publishes a scheduled post at its time and queues its newsletter issue. */
 export const BLOG_PUBLISH_JOB = `blog.publish`
+
+/** The hourly job that queues {@link BLOG_PUBLISH_JOB} again for posts left without one. */
+export const BLOG_PUBLISH_DUE_JOB = `blog.publish-due`
 
 /** The job that cross-posts a live post to Dev.to once ever, after its live check. */
 export const BLOG_CROSSPOST_JOB = `blog.crosspost`

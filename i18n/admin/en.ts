@@ -1060,6 +1060,8 @@ export default {
     "other": "Email queued on {date} for {count} subscribers.",
   },
   "AdminBlogEditor.willEmail": "Emailed to the <list>{list}</list> list when it goes live.",
+  "AdminBlogEditor.newsletterHeld":
+    "Newsletter not sent: the post has been live for over a week. To send it, unpublish the post and publish it again.",
   "AdminBlogEditor.significant":
     "Major update: the next save sets the post's Updated date to today",
   "AdminBlogUploadTokens.title": "Blog upload tokens",

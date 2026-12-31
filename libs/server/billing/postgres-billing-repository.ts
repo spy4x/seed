@@ -2,6 +2,7 @@ import type postgres from "postgres"
 import {
   type BillingEvent,
   BillingEventType,
+  type Charge,
   type DisputeEvent,
   type PurchaseEvent,
   type SubscriptionEvent,
@@ -81,20 +82,34 @@ export class PostgresBillingRepository implements BillingRepository {
    * queues one operator alert in the same transaction, unless `alert` is false (demo data).
    */
   async applyDispute(event: DisputeEvent, { alert = true } = {}): Promise<void> {
+    const disputed = event.disputedAmount
     await this.sql.begin(async (tx) => {
       const [stored] = await tx<{ alertId: string | null }[]>`
         INSERT INTO billing_dispute_events (
           event_id, dispute_id, phase, occurred_at, charge_id, payment_intent_id, status,
-          evidence_due_by, alert_id
+          evidence_due_by, alert_id, disputed_amount, disputed_currency, disputed_decimals
         ) VALUES (
           ${event.id}, ${event.disputeId}, ${event.phase}, ${event.occurredAt}, ${event.chargeId},
           ${event.paymentIntentId}, ${event.status}, ${event.evidenceDueBy},
-          ${alert ? uuidV7() : null}
+          ${alert ? uuidV7() : null}, ${disputed?.amount ?? null}, ${disputed?.currency ?? null},
+          ${disputed?.decimals ?? null}
         ) ON CONFLICT DO NOTHING
         RETURNING alert_id
       `
       if (stored?.alertId) await enqueueJob(tx, DISPUTE_ALERT_JOB, stored.alertId, { inMs: 0 })
     })
+  }
+
+  /**
+   * Fills in whose payment a stored dispute is about and when it was made, on each of its phases
+   * that lacks them. A phase already filled in keeps what it has.
+   */
+  async applyDisputeCharge(disputeId: string, charge: Omit<Charge, "id">): Promise<void> {
+    await this.sql`
+      UPDATE billing_dispute_events
+      SET customer_id = ${charge.customerId}, charged_at = ${charge.createdAt}
+      WHERE dispute_id = ${disputeId} AND charged_at IS NULL
+    `
   }
 
   purchasedProductsOf(groupId: string): Promise<string[]> {

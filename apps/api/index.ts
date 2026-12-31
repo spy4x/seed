@@ -549,6 +549,7 @@ app.route(
     provider: billingSetup.provider,
     applyEvent: (event) => db.billing.applyEvent(event),
     applyDispute: (event) => db.billing.applyDispute(event),
+    applyDisputeCharge: (disputeId, charge) => db.billing.applyDisputeCharge(disputeId, charge),
     log,
   }),
 )

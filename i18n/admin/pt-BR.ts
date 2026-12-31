@@ -1119,6 +1119,8 @@ export default {
     "other": "E-mail incluído na fila em {date} para {count} assinantes.",
   },
   "AdminBlogEditor.willEmail": "Será enviado à lista <list>{list}</list> quando for ao ar.",
+  "AdminBlogEditor.newsletterHeld":
+    "Newsletter não enviada: o post está no ar há mais de uma semana. Para enviá-la, despublique o post e publique-o novamente.",
   "AdminBlogEditor.significant":
     "Atualização importante: ao salvar, a data de atualização do post passa a ser hoje",
   "AdminBlogUploadTokens.title": "Tokens de envio do blog",

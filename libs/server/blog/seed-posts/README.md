@@ -43,6 +43,8 @@ The body, in Markdown.
 
 `newsletter: true` emails the post when it goes live, once ever, through the `blog.publish` job. A
 post with `newsletter: false` is marked as already mailed, so turning it on later sends nothing.
+A file deployed over 7 days after its `date` publishes but is not emailed; to send it, unpublish
+the post and publish it again in the admin ([docs/blog.md](../../../../docs/blog.md#the-newsletter-send)).
 
 `devto: true` copies the post to Dev.to once it is live, when the server has `DEVTO_API_KEY`
 ([docs/blog.md](../../../../docs/blog.md#the-devto-cross-post)); a translation is never copied.

@@ -233,6 +233,7 @@ Deno.test("signed disputes keep each transition once and leave the purchased pla
     const route = createBillingWebhookRoute({
       provider: createFakeBilling(FAKE_PRO_PRICE_ID),
       applyDispute: (event) => billing.applyDispute(event),
+      applyDisputeCharge: (disputeId, charge) => billing.applyDisputeCharge(disputeId, charge),
       applyEvent: (event) => billing.applyEvent(event),
       log: () => {},
     })
@@ -265,6 +266,8 @@ Deno.test("signed disputes keep each transition once and leave the purchased pla
     await sql`ALTER TABLE billing_dispute_events DROP CONSTRAINT reject`
     expect(await Promise.all([post(`evt_open`, `du_1`), post(`evt_open`, `du_1`)]))
       .toEqual([200, 200])
+    expect(await sql`SELECT * FROM billing_dispute_events`)
+      .toMatchObject([{ customerId: `cus_fake`, chargedAt: expect.any(Date) }])
     expect(await post(`evt_repeat`, `du_1`)).toBe(200)
     expect(await post(`evt_open`, `du_other`)).toBe(200)
     const current = () =>
@@ -398,6 +401,7 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
         createBillingWebhookRoute({
           provider: createFakeBilling(FAKE_PRO_PRICE_ID),
           applyDispute: (event) => billing.applyDispute(event),
+          applyDisputeCharge: (disputeId, charge) => billing.applyDisputeCharge(disputeId, charge),
           applyEvent: (event) => billing.applyEvent(event),
           log: () => {},
         }),

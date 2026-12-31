@@ -26,6 +26,7 @@ import {
   BLOG_CROSSPOST_JOB,
   BLOG_INDEXNOW_JOB,
   BLOG_POST_JOBS,
+  BLOG_PUBLISH_DUE_JOB,
   BLOG_PUBLISH_JOB,
   BLOG_SHARE_READ_JOB,
   BLOG_SHARE_RESULTS_JOB,
@@ -46,7 +47,7 @@ import {
 } from "../billing/duplicate-subscriptions.ts"
 import { OWNED_PLAN_CANCEL_JOB, ownedPlanCancelJob } from "../billing/owned-plans.ts"
 import type { Notifier } from "../signals/notify.ts"
-import { blogPublishJob } from "../blog/blog-publish-job.ts"
+import { blogPublishJob, queueDueBlogJobs } from "../blog/blog-publish-job.ts"
 import { blogIndexNowJob } from "../blog/blog-indexnow-job.ts"
 import type { IndexNowSetup } from "./indexnow.ts"
 import { CATALOG_DEFAULT_SETTINGS, CATALOG_INDEXNOW_JOB } from "@domain/catalog"
@@ -624,6 +625,15 @@ export const JOBS: readonly JobDefinition[] = [
           { itemPath: DEFAULT_ITEM_PATH, languages: CATALOG_DEFAULT_SETTINGS.languages },
         log: mail.log,
       }),
+  }),
+  // Mails no one itself, and a second run queues nothing while the first one's jobs wait.
+  defineJob({
+    kind: BLOG_PUBLISH_DUE_JOB,
+    label: `Queue due blog posts`,
+    repeat: { cron: `29 * * * *` },
+    handler: ({ sql }) => async () => {
+      await queueDueBlogJobs(sql, { givenUpOnly: true })
+    },
   }),
   // Reads only: a run that is repeated or retried stores one more reading, never a second post.
   defineJob({
