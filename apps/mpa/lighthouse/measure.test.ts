@@ -247,6 +247,8 @@ describe(`a Lighthouse run that fails on a busy host`, () => {
     [`only passed assertions are listed`, [entry(`/`, `performance`, `error`, true)], `no failed`],
     [`only a warning failed`, [entry(`/`, `performance`, `warn`)], `no failed`],
     [`accessibility failed`, [entry(`/`, `accessibility`)], `not only performance`],
+    [`best practices failed`, [entry(`/`, `best-practices`)], `not only performance`],
+    [`SEO failed`, [entry(`/`, `seo`)], `not only performance`],
     [
       `accessibility failed beside performance`,
       [entry(`/app`), entry(`/`, `accessibility`)],
