@@ -123,7 +123,8 @@ async function readSizes(
           ELSE jsonb_build_object('min', s.height_min_cm, 'max', s.height_max_cm) END AS height_cm,
         CASE WHEN s.weight_min_kg IS NULL THEN NULL
           ELSE jsonb_build_object('min', s.weight_min_kg, 'max', s.weight_max_kg) END AS weight_kg,
-        (SELECT count(*) FROM catalog_sold_out o WHERE o.size_id = s.id)
+        (SELECT count(*) FROM catalog_sold_out o
+            WHERE o.item_id = s.item_id AND o.size_id = s.id)
           >= GREATEST((SELECT count(*) FROM catalog_item_colours c WHERE c.item_id = s.item_id), 1)
           AS sold_out
       FROM catalog_item_sizes s
@@ -141,7 +142,8 @@ async function readColours(
   return byItem(
     await sql<({ itemId: string } & CatalogColour & PublicCatalogColour)[]>`
       SELECT c.item_id, c.id, c.name, c.swatch,
-        (SELECT count(*) FROM catalog_sold_out o WHERE o.colour_id = c.id)
+        (SELECT count(*) FROM catalog_sold_out o
+            WHERE o.item_id = c.item_id AND o.colour_id = c.id)
           >= GREATEST((SELECT count(*) FROM catalog_item_sizes s WHERE s.item_id = c.item_id), 1)
           AS sold_out
       FROM catalog_item_colours c
