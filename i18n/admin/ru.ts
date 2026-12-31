@@ -213,6 +213,7 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "Удалены учётные данные приложения",
   "AdminAuditEvent.methodLinked": "Добавлен способ входа",
   "AdminAuditEvent.methodUnlinked": "Удалён способ входа",
+  "AdminAuditEvent.methodsKept": "После сброса пароля сохранены все способы входа",
   "AdminAuditEvent.addressTaken": "Неподтверждённый e-mail занят другим аккаунтом",
   "AdminAuditEvent.userBlocked": "Оператор заблокировал аккаунт",
   "AdminAuditEvent.userUnblocked": "Оператор разблокировал аккаунт",
