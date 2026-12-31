@@ -14,7 +14,7 @@ import { request as httpsRequest } from "node:https"
  * from the candidate; `live` answers 200 from the live release to a request that asks for it;
  * `back` answers 200 from the live release to a plain request.
  */
-export type Want = `reachable` | `candidate` | `live` | `back`
+export type Want = `reachable` | `candidate` | `live` | `back` | `covered`
 
 export interface SwitchRequest {
   urls: string[]
@@ -30,6 +30,8 @@ export interface SwitchAnswer {
   status: number
   /** The answer carries the candidate routes' marker header. */
   candidate: boolean
+  retry?: string
+  cache?: string
 }
 
 export interface SwitchReport {
@@ -60,6 +62,8 @@ const asker = (direct: Record<string, string> = {}): Ask => (url, headers) =>
           url,
           status: response.statusCode ?? 0,
           candidate: response.headers[`x-release-switch`] === `candidate`,
+          retry: response.headers[`retry-after`],
+          cache: response.headers[`cache-control`],
         }))
       response.resume()
     }
@@ -78,15 +82,17 @@ export async function waitFor(
   pauseMs = 500,
 ): Promise<SwitchReport> {
   const headers: Record<string, string> = want === `live` ? { "X-Release-Live": `1` } : {}
-  const good = ({ status, candidate }: SwitchAnswer) =>
-    status === 200 && (want === `reachable` || candidate === (want === `candidate`))
+  const good = ({ status, candidate, retry, cache }: SwitchAnswer) =>
+    want === `covered`
+      ? status === 503 && retry === `60` && cache === `no-store`
+      : status === 200 && (want === `reachable` || candidate === (want === `candidate`))
   const deadline = Date.now() + timeoutMs
   let inRow = 0
   while (true) {
     const answers = await Promise.all(urls.map((url) => ask(url, headers)))
     inRow = answers.every(good) ? inRow + 1 : 0
-    if (inRow === 3) return { ok: true, answers }
     if (Date.now() >= deadline) return { ok: false, answers }
+    if (inRow === 3) return { ok: true, answers }
     await new Promise((resolve) => setTimeout(resolve, pauseMs))
   }
 }

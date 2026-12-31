@@ -192,7 +192,8 @@ async function proxy(
   fronts: Front[],
   want: Want,
   host: StagedHost,
-  { direct, timeoutMs }: Pick<SwitchRequest, `direct` | `timeoutMs`> = {},
+  { direct, timeoutMs, probe }: Pick<SwitchRequest, `direct` | `timeoutMs`> & { probe?: string } =
+    {},
 ): Promise<SwitchReport & { seen: string }> {
   const urls = fronts.map((front) =>
     front === `mpa` ? `https://${env.MPA_DOMAIN}/` : `https://${env.DOMAIN}/config.json`
@@ -203,7 +204,9 @@ async function proxy(
   const printed = await must(
     host,
     [
-      ...[`compose`, `-p`, switchProject(env), `exec`, `-T`, `probe`, `deno`, `run`],
+      ...(probe ? [`exec`, probe] : [`compose`, `-p`, switchProject(env), `exec`, `-T`, `probe`]),
+      `deno`,
+      `run`,
       ...[`--allow-net`, `--unsafely-ignore-certificate-errors`],
       `infra/scripts/staged-switch-probe.ts`,
       JSON.stringify(request),
@@ -230,6 +233,132 @@ const fail = (error: unknown): Result => ({
 })
 
 const done = (output: string): Result => ({ success: true, output, error: `` })
+
+/** Keep the live routers' hosts, exclusions and TLS settings. Only the two front services move. */
+function maintenanceModel(live: Model, fronts: Front[]): Model {
+  const { services: { probe }, networks } = switchModel(live, {})
+  const name = `${live.name}-maintenance`
+  const labels: Record<string, string> = {
+    "traefik.enable": `true`,
+    "traefik.docker.network": networks.proxy.name!,
+    [`traefik.http.services.${name}.loadbalancer.server.port`]: `8080`,
+  }
+  for (const front of fronts) {
+    const source = live.services[front].labels!
+    const from = `traefik.http.routers.${front}-${live.name}.`
+    const to = `traefik.http.routers.${front}-${name}.`
+    const rule = source[from + `rule`]
+    if (!rule) throw new Error(`No public router for ${front}`)
+    for (const key of [`entrypoints`, `tls`, `tls.certresolver`]) {
+      if (source[from + key]) labels[to + key] = source[from + key]
+    }
+    labels[to + `priority`] = String(Number(source[from + `priority`] ?? rule.length) + 1)
+    labels[to + `rule`] = `(${rule}) && (Method(\`GET\`) || Method(\`HEAD\`)) && ` +
+      "!Header(`X-Release-Live`, `1`)"
+    labels[to + `service`] = name
+  }
+  const cover = {
+    ...probe,
+    restart: `unless-stopped`,
+    entrypoint: [`deno`, `run`, `--allow-net=0.0.0.0:8080`, `infra/scripts/staged-maintenance.ts`],
+    labels,
+  }
+  return {
+    name,
+    networks,
+    services: { probe: { ...probe, entrypoint: [`sleep`, `900`] }, cover },
+  }
+}
+
+/** The named, short-lived probe serializes operations without tying the cover to its lifetime. */
+export async function maintenance(
+  { env, envFile }: Pick<StageOptions, `env` | `envFile`>,
+  host: StagedHost,
+  action: `cover` | `uncover`,
+): Promise<Result> {
+  try {
+    const refusal = stagingRefusal(env)
+    if (refusal) return fail(refusal)
+    const live = await liveModel(env, envFile, host)
+    const candidate = candidateModel(live)
+    const fronts = ([`mpa`, `spa`] as const).filter((f) => `candidate-${f}` in candidate.services)
+    if (!fronts.length) return fail(`No website or SPA to cover.`)
+    const model = maintenanceModel(live, fronts)
+    const compose = [`compose`, `-p`, model.name, `-f`, `-`]
+    const input = JSON.stringify(model)
+    const probe = (await must(
+      host,
+      [
+        ...compose,
+        `run`,
+        `--rm`,
+        `--no-deps`,
+        `-d`,
+        `--name`,
+        `${model.name}-probe`,
+        `probe`,
+      ],
+      UP_TIMEOUT_MS,
+      `Could not start the maintenance probe. Check for another operation`,
+      input,
+    )).trim()
+    try {
+      if (await routesContainer(env, host)) return fail(`Finish the candidate switch first.`)
+      const id = (await must(
+        host,
+        [
+          `ps`,
+          `-q`,
+          `--filter`,
+          `label=com.docker.compose.project=${model.name}`,
+          `--filter`,
+          `label=com.docker.compose.service=cover`,
+        ],
+        ASK_TIMEOUT_MS,
+        `Could not check maintenance routes`,
+      )).trim()
+      const check = (want: Want) => proxy(env, fronts, want, host, { probe })
+      if (action === `cover`) {
+        if (!id) {
+          const before = await check(`reachable`)
+          if (!before.ok) return fail(`The proxy does not answer: ${before.seen}`)
+          await must(
+            host,
+            [...compose, `up`, `-d`, `--no-build`, `cover`],
+            UP_TIMEOUT_MS,
+            `Could not start maintenance`,
+            input,
+          )
+        }
+        const covered = await check(`covered`)
+        if (!covered.ok) {
+          return fail(`Do not interrupt the release. Check maintenance: ${covered.seen}`)
+        }
+        return done(`Public reads return 503. Run deno task staged uncover after recovery.`)
+      }
+      if (id) {
+        const ready = await check(`live`)
+        if (!ready.ok) {
+          return fail(`The live release is not ready. Maintenance stays on: ${ready.seen}`)
+        }
+        await must(host, [`rm`, `-f`, id], DOWN_TIMEOUT_MS, `Could not remove maintenance`)
+      }
+      const back = await check(`back`)
+      return back.ok
+        ? done(`Public reads are live.`)
+        : fail(`Check the public routes: ${back.seen}`)
+    } finally {
+      await must(
+        host,
+        [`rm`, `-f`, probe],
+        DOWN_TIMEOUT_MS,
+        `Could not remove the maintenance probe`,
+      )
+    }
+  } catch (error) {
+    return fail(error)
+  }
+}
 
 /**
  * Sends public reads to the running candidate, once its containers answer over the proxy's network.
