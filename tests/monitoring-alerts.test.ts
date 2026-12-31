@@ -125,6 +125,7 @@ Deno.test("Vector exports the payment outcomes logged by the billing webhook", a
       createBillingWebhookRoute({
         provider,
         applyDispute: () => Promise.reject(new Error("Unexpected dispute")),
+        applyDisputeCharge: () => Promise.reject(new Error("Unexpected dispute")),
         applyEvent: () => Promise.resolve(outcome),
         log,
       }),

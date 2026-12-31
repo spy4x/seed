@@ -1172,6 +1172,8 @@ export default {
     "other": "أُضيف البريد إلى قائمة الانتظار في {date} لـ {count} مشترك.",
   },
   "AdminBlogEditor.willEmail": "تُرسل إلى قائمة <list>{list}</list> عند نشرها.",
+  "AdminBlogEditor.newsletterHeld":
+    "لم تُرسل النشرة البريدية: مضى على نشر التدوينة أكثر من أسبوع. لإرسالها، ألغِ نشر التدوينة ثم انشرها من جديد.",
   "AdminBlogEditor.significant": "تحديث كبير: الحفظ التالي يجعل تاريخ «آخر تحديث» للتدوينة اليوم",
   "AdminBlogUploadTokens.title": "رموز رفع المدونة",
   "AdminBlogUploadTokens.subtitle": "رموز يرفع بها برنامج نصي فيديو المنشور.",

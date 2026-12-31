@@ -698,16 +698,29 @@ CREATE TABLE billing_dispute_events (
     evidence_due_by TIMESTAMPTZ,
     -- The id its operator alert is queued under; null asks for no alert.
     alert_id UUID UNIQUE,
+    disputed_amount BIGINT,
+    disputed_currency TEXT,
+    disputed_decimals SMALLINT,
+    customer_id TEXT,
+    charged_at TIMESTAMPTZ,
     UNIQUE (dispute_id, phase)
 );
 
--- A close wins regardless of delivery order. Either event can supply the payment intent.
+-- A close wins regardless of delivery order. Either event can supply the payment intent, the
+-- customer and the payment date. The amount, its currency and its decimals come from one event.
 CREATE VIEW billing_disputes AS
 SELECT dispute_id, COALESCE(c.charge_id, o.charge_id) AS charge_id,
        COALESCE(c.payment_intent_id, o.payment_intent_id) AS payment_intent_id,
        COALESCE(c.phase, o.phase) AS phase, COALESCE(c.status, o.status) AS status,
        COALESCE(c.occurred_at, o.occurred_at) AS occurred_at,
-       CASE WHEN c.event_id IS NULL THEN o.evidence_due_by END AS evidence_due_by
+       CASE WHEN c.event_id IS NULL THEN o.evidence_due_by END AS evidence_due_by,
+       COALESCE(c.disputed_amount, o.disputed_amount) AS disputed_amount,
+       CASE WHEN c.disputed_amount IS NULL THEN o.disputed_currency ELSE c.disputed_currency END
+           AS disputed_currency,
+       CASE WHEN c.disputed_amount IS NULL THEN o.disputed_decimals ELSE c.disputed_decimals END
+           AS disputed_decimals,
+       COALESCE(c.customer_id, o.customer_id) AS customer_id,
+       COALESCE(c.charged_at, o.charged_at) AS charged_at
 FROM (SELECT * FROM billing_dispute_events WHERE phase = 'created') o
 FULL JOIN (SELECT * FROM billing_dispute_events WHERE phase = 'closed') c USING (dispute_id);
 

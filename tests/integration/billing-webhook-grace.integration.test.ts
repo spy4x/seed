@@ -34,6 +34,7 @@ async function webhook(sql: postgres.Sql, personal = false) {
     },
     applyEvent: (event) => billing.applyEvent(event),
     applyDispute: (event) => billing.applyDispute(event),
+    applyDisputeCharge: (disputeId, charge) => billing.applyDisputeCharge(disputeId, charge),
     log: () => {},
   })
   return {
