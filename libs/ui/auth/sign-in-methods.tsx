@@ -24,6 +24,12 @@ import { Isolated } from "@spy4x/preact-ui/bdi"
 /** The message shown when linking or unlinking failed without a message of its own. */
 export const SIGN_IN_METHODS_FAILURE = `SignInMethods.failed`
 
+/** Only the API's wrong-password reason identifies a field in these confirmations. */
+export function isWrongPassword(message: Message | null): boolean {
+  return !!message && typeof message === `object` && `error` in message &&
+    message.error.reason === `PASSWORD_INVALID`
+}
+
 /** The message shown when the list could not be read without a reason of its own, as offline. */
 export const SIGN_IN_METHODS_LOAD_FAILURE = `SignInMethods.loadFailed`
 
@@ -148,7 +154,9 @@ export function SignInMethods(
   /** The method whose unlink dialog is open. */
   const [confirming, setConfirming] = useState<SignInMethod | null>(null)
   const t = useAppText()
-  const errorText = error && say(t, error)
+  const dismissed = useRef<Message | null>(null)
+  const errorText = error && error !== dismissed.current ? say(t, error) : null
+  const wrongPassword = !providerProof && isWrongPassword(error)
   /** The provider whose link dialog is open, or `passkey` for the dialog before a new passkey. */
   const [linking, setLinking] = useState<OAuthProviderId | "passkey" | null>(null)
   const canAddPasskey = passkeysSupported && onAddPasskey !== undefined
@@ -158,7 +166,10 @@ export function SignInMethods(
   const passwordInput = useRef<HTMLInputElement>(null)
   const message = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!error) return
+    if (!error) {
+      dismissed.current = null
+      return
+    }
     // A dialog is over the list: a refused password is fixed in its field, any other refusal is
     // read in the dialog.
     if ((linking !== null || confirming !== null) && passwordInput.current) {
@@ -170,6 +181,7 @@ export function SignInMethods(
     setPassword("")
   }
   const closeUnlink = () => {
+    dismissed.current = error
     setConfirming(null)
     setPassword("")
   }
@@ -234,7 +246,7 @@ export function SignInMethods(
       dataE2E="sign-in-methods"
     >
       <div ref={message} tabIndex={-1} data-e2e="sign-in-methods-error">
-        <ErrorState message={errorText} />
+        <ErrorState message={confirming ? null : errorText} />
       </div>
       {loadError !== null && (
         // A failed read is not a failed change: it says the list could not be read and offers a
@@ -291,7 +303,10 @@ export function SignInMethods(
                           ? `sign-in-method-remove-passkey-${method.id}`
                           : `sign-in-method-unlink-${method.kind}`}
                         disabled={pending}
-                        onClick={() => setConfirming(method)}
+                        onClick={() => {
+                          dismissed.current = error
+                          setConfirming(method)
+                        }}
                       >
                         <Rich
                           parts={t.parts(
@@ -487,6 +502,7 @@ export function SignInMethods(
                     {!providerProof && (
                       <Field
                         id="sign-in-method-unlink-password"
+                        error={wrongPassword ? errorText : null}
                         label={t.t(`SignInMethods.password`)}
                         required
                       >
@@ -502,7 +518,7 @@ export function SignInMethods(
                         />
                       </Field>
                     )}
-                    <ErrorState message={errorText} />
+                    <ErrorState message={wrongPassword ? null : errorText} />
                     <DialogActions>
                       <Button type="button" variant="ghost" onClick={closeUnlink}>
                         {t.t(`EmailScreen.cancel`)}
