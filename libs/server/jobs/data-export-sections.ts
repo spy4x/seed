@@ -28,6 +28,8 @@ export interface DataExportSection {
   name: string
   /** The columns, in order: the JSON keys of every row and the CSV header. */
   columns: readonly string[]
+  /** JSON read as text so postgres.camel cannot rename or merge keys inside it. */
+  jsonColumns?: readonly string[]
   /** The person's rows, oldest first, with exactly {@link columns} as fields. */
   rows(
     sql: postgres.Sql | postgres.TransactionSql,
@@ -323,6 +325,7 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
     // The imports the person started, in groups they still belong to: never the file's bytes or
     // its rows, only the import details, the person's decisions and the outcome (docs/imports.md).
     name: `imports`,
+    jsonColumns: [`mapping`, `options`, `choices`],
     columns: [
       `id`,
       `groupId`,
@@ -344,7 +347,8 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
     ],
     rows: (sql, userId) =>
       sql`SELECT id, group_id, kind, file_name, file_size, row_count, saved_count, error_count,
-        failure, created_at, committed_at, undone_at, mapping, options, choices, keep, skipped_count
+        failure, created_at, committed_at, undone_at, mapping::text, options::text, choices::text,
+        keep, skipped_count
       FROM imports
       WHERE user_id = ${userId} AND group_id IN (${memberOf(sql, userId)})
       ORDER BY created_at, id`,

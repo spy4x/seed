@@ -15,7 +15,8 @@ Deno.test("data export: lists the imports the person started, never the file or 
         mapping, options, choices, keep, skipped_count)
       VALUES
         (${mine}, ${groupId}, ${editor}, 'notes', 1, 'mine.csv', 15, ${file}, '[["sample-secret"]]',
-          '{"title":0}', '{"header":"true"}', '{"2":{"colour":"red"}}', '[3,4]', 1),
+          '{"item_id":0,"itemId":1}', '{"has_header":"true"}', '{"2":{"pick_colour":"red"}}',
+          '[3,4]', 1),
         (${uuidV7()}, ${groupId}, ${editor}, 'notes', 1, 'empty.csv', 3, NULL, NULL,
           '{}', '{}', '{}', '[]', 0),
         (${uuidV7()}, ${groupId}, ${editor}, 'notes', 1, 'new.csv', 3, NULL, NULL,
@@ -36,9 +37,9 @@ Deno.test("data export: lists the imports the person started, never the file or 
       kind: `notes`,
       fileName: `mine.csv`,
       fileSize: 15,
-      mapping: { title: 0 },
-      options: { header: `true` },
-      choices: { 2: { colour: `red` } },
+      mapping: { item_id: 0, itemId: 1 },
+      options: { has_header: `true` },
+      choices: { 2: { pick_colour: `red` } },
       keep: [3, 4],
       skippedCount: 1,
     }, {
@@ -59,7 +60,8 @@ Deno.test("data export: lists the imports the person started, never the file or 
     const [header, populated, empty, pending] = files[`imports.csv`].split(`\r\n`)
     expect(header).toMatch(/,mapping,options,choices,keep,skippedCount$/)
     expect(populated).toContain(
-      `,"{""title"":0}","{""header"":""true""}","{""2"":{""colour"":""red""}}","[3,4]",1`,
+      `,"{""itemId"":1,""item_id"":0}","{""has_header"":""true""}",` +
+        `"{""2"":{""pick_colour"":""red""}}","[3,4]",1`,
     )
     expect(empty.endsWith(`,{},{},{},[],0`)).toBe(true)
     expect(pending.endsWith(`,,,,,`)).toBe(true)
