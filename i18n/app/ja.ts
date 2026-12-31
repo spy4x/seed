@@ -204,9 +204,10 @@ export default {
   "GroupEditor.switch": "このグループに切り替える",
   "GroupEditor.transfer": "オーナー権限を譲渡",
   "GroupEditor.export": "JSONでエクスポート",
-  "GroupEditor.exportHint": "再インポートできるのはこれだけです",
+  "GroupEditor.exportHint": "再インポートできるのはこれだけです。添付ファイルは含まれません。",
   "GroupEditor.exportSpreadsheets": "表計算ファイルでエクスポート",
-  "GroupEditor.exportSpreadsheetsHint": "表計算アプリや会計士向けのZIP",
+  "GroupEditor.exportSpreadsheetsHint":
+    "表計算アプリや会計士向けのZIPです。添付ファイルは含まれません。",
   "GroupEditor.exporting": "準備しています…",
   "GroupEditor.offline": "オフラインです",
   "GroupEditor.moveAll": "すべてのデータを移動…",
@@ -305,6 +306,7 @@ export default {
     "このファイルは新しいバージョンのアプリで作られています。アプリを更新するか、同じバージョンからもう一度エクスポートしてください。",
   "GroupImport.notExport": "これはグループのエクスポートファイルではありません。",
   "GroupImport.tooLarge": "ファイルが{size} MBを超えています。",
+  "GroupImport.uploading": "ファイルをアップロードしています…",
   "GroupImport.checking": "ファイルを確認しています…",
   "GroupImport.contains": "内容：{contents}。",
   "GroupImport.skipped": "このアプリではオフになっているため、インポートされません：{contents}。",
@@ -319,9 +321,13 @@ export default {
     "ファイルの確認とインポートにはインターネット接続が必要です。選んだファイルはそのまま残ります。",
   "GroupImport.file": "エクスポートファイル",
   "GroupImport.fileHint": "グループからエクスポートした.jsonファイル（{size} MBまで）。",
+  "GroupImport.fileHintAnySize": "グループからエクスポートした.jsonファイル（サイズの制限なし）。",
   "GroupImport.browse": "ファイルを選択",
   "GroupImport.chooseAnother": "別のファイルを選択",
   "GroupImport.retry": "再試行",
+  "GroupImport.uncertain":
+    "インポートを確認できませんでした。「{name}」はすでにグループ一覧にある可能性があります。",
+  "GroupImport.checkGroups": "グループを確認",
   "GroupImport.uncheckedHint": "接続を確認して、もう一度お試しください。何も保存されていません。",
   "GroupImport.more": {
     "other": "ほか{count}件",
@@ -330,6 +336,10 @@ export default {
   "GroupImport.plan": {
     "other":
       "新しいグループは無料プランから始まり、メモは{count}件まで保存できます。このファイルには{notes}が含まれています。",
+  },
+  "GroupImport.planNotes": {
+    "other":
+      "新しいグループは無料プランから始まり、メモは{count}件まで保存できます。このファイルはその上限を超えています。",
   },
   "GroupImport.planMembers": {
     "other":
@@ -835,6 +845,8 @@ export default {
   "PlanOffer.buy": "{product}を購入",
   "OwnedPlan.text": "1回のお支払いで購入済みです。更新はありません。",
   "OwnedPlan.ending": "サブスクリプションは{date}に終了し、以降の請求はありません。",
+  "OwnedPlan.pastDue":
+    "サブスクリプションは{date}に終了し、更新されません。それまでは、失敗したお支払いをStripeが引き続き請求する場合があります。",
   "OwnedPlan.cancel": "{plan}は購入済みのため、解約しても失うものはありません。",
   "PurchaseList.quantity": "数量：{count}",
   "PurchaseList.limit": {
@@ -1302,6 +1314,11 @@ export default {
   "NoteEditor.deleteConfirm": "メモを削除",
   "NoteEditor.text": "本文",
   "NoteEditor.tags": "タグ",
+  "EditorSave.local": "この端末に保存しました",
+  "EditorSave.note": "このメモは同期待ちです。",
+  "EditorSave.tag": "このタグは同期待ちです。",
+  "EditorSave.failed": "変更を同期できませんでした",
+  "EditorSave.review": "ページ上部で変更内容を確認してください。",
   "NoteEditorView.createdTitle": "メモを追加しました",
   "NoteEditorView.created": "「{title}」を作成しました。",
   "NoteEditorView.copyTitle": "{title}（コピー）",
@@ -1335,6 +1352,8 @@ export default {
   "NotePeople.former": "元メンバー",
   "NotePeople.unnamed": "名前のないメンバー",
   "NoteSync.gone": "オフラインの間に、このメモは削除されたか、別のグループに移動されました。",
+  "NoteSync.limit":
+    "このグループのメモ数がプランの上限に達しました。このメモはこの端末に保存されています。このグループの別のメモを削除してから、このメモを開いてもう一度保存してください。",
   "NoteSync.version": "オフラインの間に、このメモは他の人によって変更されました。",
   "NotFound.title": "ページが見つかりません",
   "NotFound.description":

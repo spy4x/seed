@@ -5,6 +5,7 @@ import { validate } from "@spy4x/validation"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { normalizeEmail } from "@spy4x/server/auth"
+import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
 import { authEmailSchema, authLoginSchema, UserRole } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
 import { recordAccessChange } from "@server/groups/group-change-log.ts"
@@ -20,6 +21,7 @@ import { errorResponse, validationResponse } from "../services/error-response.ts
 export interface DevRouteDeps {
   /** Refuses every request with 403 when false, in case the route is ever mounted outside dev. */
   isDev: boolean
+  expectedOrigin: string
   /** Finds the user behind a sign-in name. */
   db: Pick<AppDbBase, "authStore">
   /** The client the cleanup's transaction runs on. */
@@ -55,8 +57,8 @@ export interface DevRouteDeps {
  * e2e specs call this route through the same proxy as the browser they sign up with.
  *
  * `POST /add-member` with `{ login, groupId, role }` makes that user a member of a shared group
- * with the role (1 viewer, 2 editor, 3 admin), or changes the role of one who is. The product has
- * no way to add a member yet, and the notes e2e spec needs a second member of one group. It
+ * with the role (1 viewer, 2 editor, 3 admin), or changes the role of one who is. The e2e
+ * fixtures use it to set up a second member of a shared group. It
  * answers 404 when the user or the shared group does not exist, and 409 for the group's owner,
  * whose role it never changes: a group has exactly one owner.
  *
@@ -82,7 +84,15 @@ export interface DevRouteDeps {
  * any product's catalog.
  */
 export function createDevRoute(deps: DevRouteDeps) {
+  const requireSameOrigin = createSameOriginMutationGuard<APIContext>({
+    expectedOrigin: deps.expectedOrigin,
+    requireSessionCookie: false,
+    // Local scripts and e2e fixtures send neither Origin nor Sec-Fetch-Site.
+    allowHeaderless: true,
+    onReject: (c) => errorResponse(c, `forbidden`, { message: "Request origin is invalid" }),
+  })
   return new Hono<APIContext>()
+    .use(requireSameOrigin)
     .post("/cleanup-user", async (c) => {
       const user = await readLogin(c, deps)
       if (user instanceof Response) return user

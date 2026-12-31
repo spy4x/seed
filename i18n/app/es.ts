@@ -233,9 +233,11 @@ export default {
   "GroupEditor.switch": "Cambiar a este grupo",
   "GroupEditor.transfer": "Transferir la propiedad",
   "GroupEditor.export": "Exportar como JSON",
-  "GroupEditor.exportHint": "El único que puedes volver a importar",
+  "GroupEditor.exportHint":
+    "El único que puedes volver a importar. No incluye los archivos adjuntos.",
   "GroupEditor.exportSpreadsheets": "Exportar como hojas de cálculo",
-  "GroupEditor.exportSpreadsheetsHint": "Un ZIP para hojas de cálculo o contabilidad",
+  "GroupEditor.exportSpreadsheetsHint":
+    "Un ZIP para hojas de cálculo o contabilidad. No incluye los archivos adjuntos.",
   "GroupEditor.exporting": "Preparando…",
   "GroupEditor.offline": "Estás sin conexión",
   "GroupEditor.moveAll": "Mover todos los datos…",
@@ -355,6 +357,7 @@ export default {
     "Este archivo viene de una versión más nueva de la app. Actualiza la app o vuelve a exportar desde la misma versión.",
   "GroupImport.notExport": "Este no es un archivo de exportación de grupo.",
   "GroupImport.tooLarge": "El archivo ocupa más de {size} MB.",
+  "GroupImport.uploading": "Subiendo el archivo…",
   "GroupImport.checking": "Revisando el archivo…",
   "GroupImport.contains": "Contiene: {contents}.",
   "GroupImport.skipped": "No se importará, porque está desactivado en esta app: {contents}.",
@@ -369,9 +372,13 @@ export default {
     "Necesitas conexión para revisar e importar un archivo. Tu archivo sigue seleccionado.",
   "GroupImport.file": "Archivo exportado",
   "GroupImport.fileHint": "Un archivo .json exportado de un grupo, de hasta {size} MB.",
+  "GroupImport.fileHintAnySize": "Un archivo .json exportado de un grupo, de cualquier tamaño.",
   "GroupImport.browse": "Elegir un archivo",
   "GroupImport.chooseAnother": "Elegir otro archivo",
   "GroupImport.retry": "Reintentar",
+  "GroupImport.uncertain":
+    "No pudimos confirmar la importación. Es posible que «{name}» ya esté en tus grupos.",
+  "GroupImport.checkGroups": "Revisar grupos",
   "GroupImport.uncheckedHint": "Revisa tu conexión y vuelve a intentarlo. No se guardó nada.",
   "GroupImport.more": {
     "one": "y {count} más",
@@ -386,6 +393,14 @@ export default {
       "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} notas. Este archivo tiene {notes}.",
     "other":
       "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} notas. Este archivo tiene {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} nota. Este archivo tiene más.",
+    "many":
+      "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} notas. Este archivo tiene más.",
+    "other":
+      "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} notas. Este archivo tiene más.",
   },
   "GroupImport.planMembers": {
     "one":
@@ -967,6 +982,8 @@ export default {
   "PlanOffer.buy": "Comprar {product}",
   "OwnedPlan.text": "Pagado una sola vez, sin renovaciones.",
   "OwnedPlan.ending": "Tu suscripción termina el {date} y no se te vuelve a cobrar.",
+  "OwnedPlan.pastDue":
+    "Tu suscripción termina el {date} y no se renueva. Hasta entonces, Stripe todavía puede intentar cobrar el pago que falló.",
   "OwnedPlan.cancel": "Ya has comprado {plan}, así que no pierdes nada al cancelar.",
   "PurchaseList.quantity": "Cantidad: {count}",
   "PurchaseList.limit": {
@@ -1479,6 +1496,11 @@ export default {
   "NoteEditor.deleteConfirm": "Eliminar nota",
   "NoteEditor.text": "Texto",
   "NoteEditor.tags": "Etiquetas",
+  "EditorSave.local": "Guardado en este dispositivo",
+  "EditorSave.note": "Esta nota está pendiente de sincronización.",
+  "EditorSave.tag": "Esta etiqueta está pendiente de sincronización.",
+  "EditorSave.failed": "No se pudieron sincronizar los cambios",
+  "EditorSave.review": "Revisa tus cambios en la parte superior de la página.",
   "NoteEditorView.createdTitle": "Nota añadida",
   "NoteEditorView.created": "Se creó «{title}».",
   "NoteEditorView.copyTitle": "{title} (copia)",
@@ -1512,6 +1534,8 @@ export default {
   "NotePeople.former": "Exmiembro",
   "NotePeople.unnamed": "Miembro sin nombre",
   "NoteSync.gone": "Esta nota se eliminó o se movió a otro grupo mientras estabas sin conexión.",
+  "NoteSync.limit":
+    "Este grupo ha alcanzado el límite de notas de su plan. Tu nota está guardada en este dispositivo. Elimina otra nota de este grupo, abre esta nota y vuelve a guardarla.",
   "NoteSync.version": "Alguien cambió esta nota mientras estabas sin conexión.",
   "NotFound.title": "Página no encontrada",
   "NotFound.description":

@@ -181,9 +181,9 @@ export default {
   "GroupEditor.switch": "切换到这个群组",
   "GroupEditor.transfer": "转让所有权",
   "GroupEditor.export": "导出为 JSON",
-  "GroupEditor.exportHint": "只有这种文件可以重新导入",
+  "GroupEditor.exportHint": "只有这种文件可以重新导入，不包含附件。",
   "GroupEditor.exportSpreadsheets": "导出为电子表格",
-  "GroupEditor.exportSpreadsheetsHint": "ZIP 压缩包，适合表格软件或会计使用",
+  "GroupEditor.exportSpreadsheetsHint": "ZIP 压缩包，适合表格软件或会计使用，不包含附件。",
   "GroupEditor.exporting": "正在准备…",
   "GroupEditor.offline": "你已离线",
   "GroupEditor.moveAll": "移动全部数据…",
@@ -274,6 +274,7 @@ export default {
   "GroupImport.newerVersion": "这个文件来自更新版本的应用。请更新应用，或用相同版本重新导出。",
   "GroupImport.notExport": "这不是群组导出文件。",
   "GroupImport.tooLarge": "文件超过了 {size} MB。",
+  "GroupImport.uploading": "正在上传文件…",
   "GroupImport.checking": "正在检查文件…",
   "GroupImport.contains": "包含：{contents}。",
   "GroupImport.skipped": "以下内容不会导入，因为此应用已关闭该功能：{contents}。",
@@ -286,9 +287,12 @@ export default {
   "GroupImport.offline": "检查和导入文件需要联网。你选择的文件会保留。",
   "GroupImport.file": "导出文件",
   "GroupImport.fileHint": "从群组导出的 .json 文件，最大 {size} MB。",
+  "GroupImport.fileHintAnySize": "从群组导出的 .json 文件，大小不限。",
   "GroupImport.browse": "选择文件",
   "GroupImport.chooseAnother": "选择其他文件",
   "GroupImport.retry": "重试",
+  "GroupImport.uncertain": "无法确认导入结果。“{name}”可能已在你的群组中。",
+  "GroupImport.checkGroups": "查看群组",
   "GroupImport.uncheckedHint": "请检查网络连接后重试。没有保存任何内容。",
   "GroupImport.more": {
     "other": "以及另外 {count} 项",
@@ -296,6 +300,9 @@ export default {
   "GroupImport.planTitle": "这个文件超出了新群组套餐的容量",
   "GroupImport.plan": {
     "other": "新群组默认使用免费版，最多容纳 {count} 条笔记，而这个文件包含 {notes}。",
+  },
+  "GroupImport.planNotes": {
+    "other": "新群组默认使用免费版，最多容纳 {count} 条笔记，而这个文件超出了这一限制。",
   },
   "GroupImport.planMembers": {
     "other": "新群组默认使用免费版，最多容纳 {count} 位成员，而这个文件超出了这一限制。",
@@ -763,6 +770,8 @@ export default {
   "PlanOffer.buy": "购买 {product}",
   "OwnedPlan.text": "一次付款，无需续订。",
   "OwnedPlan.ending": "你的订阅将于{date}终止，之后不再扣款。",
+  "OwnedPlan.pastDue":
+    "你的订阅将于{date}终止，不再续订。在此之前，Stripe 仍可能尝试收取失败的那笔款项。",
   "OwnedPlan.cancel": "你已购买 {plan}，取消订阅不会失去任何权益。",
   "PurchaseList.quantity": "数量：{count}",
   "PurchaseList.limit": {
@@ -1186,6 +1195,11 @@ export default {
   "NoteEditor.deleteConfirm": "删除笔记",
   "NoteEditor.text": "正文",
   "NoteEditor.tags": "标签",
+  "EditorSave.local": "已保存在此设备上",
+  "EditorSave.note": "此笔记正在等待同步。",
+  "EditorSave.tag": "此标签正在等待同步。",
+  "EditorSave.failed": "无法同步更改",
+  "EditorSave.review": "请在页面顶部查看更改。",
   "NoteEditorView.createdTitle": "笔记已添加",
   "NoteEditorView.created": "“{title}”已创建。",
   "NoteEditorView.copyTitle": "{title}（副本）",
@@ -1215,6 +1229,8 @@ export default {
   "NotePeople.former": "前成员",
   "NotePeople.unnamed": "未命名成员",
   "NoteSync.gone": "你离线期间，这条笔记被删除或移到了另一个群组。",
+  "NoteSync.limit":
+    "此群组的笔记数量已达到套餐上限。这条笔记已保存在此设备上。请删除此群组中的另一条笔记，然后打开这条笔记并再次保存。",
   "NoteSync.version": "你离线期间，有人修改了这条笔记。",
   "NotFound.title": "找不到页面",
   "NotFound.description": "这个地址没有对应的页面。可能是输错了，或者页面已经移走。",

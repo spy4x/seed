@@ -234,9 +234,11 @@ export default {
   "GroupEditor.switch": "Zu dieser Gruppe wechseln",
   "GroupEditor.transfer": "Inhaberschaft übertragen",
   "GroupEditor.export": "Als JSON exportieren",
-  "GroupEditor.exportHint": "Nur diese Datei kannst du wieder importieren",
+  "GroupEditor.exportHint":
+    "Nur diese Datei kannst du wieder importieren. Angehängte Dateien sind nicht enthalten.",
   "GroupEditor.exportSpreadsheets": "Als Tabellen exportieren",
-  "GroupEditor.exportSpreadsheetsHint": "ZIP-Datei für Tabellen-Apps oder die Buchhaltung",
+  "GroupEditor.exportSpreadsheetsHint":
+    "ZIP-Datei für Tabellen-Apps oder die Buchhaltung. Angehängte Dateien sind nicht enthalten.",
   "GroupEditor.exporting": "Wird vorbereitet …",
   "GroupEditor.offline": "Du bist offline",
   "GroupEditor.moveAll": "Alle Daten verschieben …",
@@ -347,6 +349,7 @@ export default {
     "Diese Datei stammt aus einer neueren Version der App. Aktualisiere die App oder exportiere noch einmal aus einer passenden Version.",
   "GroupImport.notExport": "Das ist keine Exportdatei einer Gruppe.",
   "GroupImport.tooLarge": "Die Datei ist größer als {size} MB.",
+  "GroupImport.uploading": "Datei wird hochgeladen …",
   "GroupImport.checking": "Datei wird geprüft …",
   "GroupImport.contains": "Enthält: {contents}.",
   "GroupImport.skipped": "Nicht importiert, weil sie in dieser App ausgeschaltet sind: {contents}.",
@@ -361,9 +364,13 @@ export default {
     "Zum Prüfen und Importieren einer Datei brauchst du eine Verbindung. Deine Datei bleibt ausgewählt.",
   "GroupImport.file": "Exportdatei",
   "GroupImport.fileHint": "Eine aus einer Gruppe exportierte .json-Datei, bis {size} MB.",
+  "GroupImport.fileHintAnySize": "Eine aus einer Gruppe exportierte .json-Datei, egal wie groß.",
   "GroupImport.browse": "Datei auswählen",
   "GroupImport.chooseAnother": "Andere Datei auswählen",
   "GroupImport.retry": "Erneut versuchen",
+  "GroupImport.uncertain":
+    "Der Import konnte nicht bestätigt werden. „{name}“ ist vielleicht schon in deinen Gruppen.",
+  "GroupImport.checkGroups": "Gruppen prüfen",
   "GroupImport.uncheckedHint":
     "Prüfe deine Verbindung und versuche es noch einmal. Es wurde nichts gespeichert.",
   "GroupImport.more": {
@@ -376,6 +383,12 @@ export default {
       "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {count} Notiz erlaubt. Diese Datei enthält {notes}.",
     "other":
       "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {count} Notizen erlaubt. Diese Datei enthält {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {count} Notiz erlaubt. Diese Datei enthält mehr.",
+    "other":
+      "Eine neue Gruppe startet im kostenlosen Tarif, der höchstens {count} Notizen erlaubt. Diese Datei enthält mehr.",
   },
   "GroupImport.planMembers": {
     "one":
@@ -933,6 +946,8 @@ export default {
   "PlanOffer.buy": "{product} kaufen",
   "OwnedPlan.text": "Einmal bezahlt, ohne Verlängerung.",
   "OwnedPlan.ending": "Dein Abo endet am {date} und wird nicht erneut abgebucht.",
+  "OwnedPlan.pastDue":
+    "Dein Abo endet am {date} und verlängert sich nicht. Bis dahin kann Stripe noch versuchen, die fehlgeschlagene Zahlung einzuziehen.",
   "OwnedPlan.cancel": "Du hast {plan} bereits gekauft, durch eine Kündigung verlierst du nichts.",
   "PurchaseList.quantity": "Anzahl: {count}",
   "PurchaseList.limit": {
@@ -1434,6 +1449,11 @@ export default {
   "NoteEditor.deleteConfirm": "Notiz löschen",
   "NoteEditor.text": "Text",
   "NoteEditor.tags": "Tags",
+  "EditorSave.local": "Auf diesem Gerät gespeichert",
+  "EditorSave.note": "Diese Notiz wartet auf die Synchronisierung.",
+  "EditorSave.tag": "Dieser Tag wartet auf die Synchronisierung.",
+  "EditorSave.failed": "Änderungen konnten nicht synchronisiert werden",
+  "EditorSave.review": "Prüfe deine Änderungen oben auf der Seite.",
   "NoteEditorView.createdTitle": "Notiz hinzugefügt",
   "NoteEditorView.created": "„{title}“ wurde erstellt.",
   "NoteEditorView.copyTitle": "{title} (Kopie)",
@@ -1471,6 +1491,8 @@ export default {
   "NotePeople.unnamed": "Mitglied ohne Namen",
   "NoteSync.gone":
     "Diese Notiz wurde gelöscht oder in eine andere Gruppe verschoben, während du offline warst.",
+  "NoteSync.limit":
+    "Diese Gruppe hat das Notizlimit ihres Tarifs erreicht. Deine Notiz ist auf diesem Gerät gespeichert. Lösche eine andere Notiz in dieser Gruppe, öffne dann diese Notiz und speichere sie erneut.",
   "NoteSync.version": "Jemand hat diese Notiz geändert, während du offline warst.",
   "NotFound.title": "Seite nicht gefunden",
   "NotFound.description":

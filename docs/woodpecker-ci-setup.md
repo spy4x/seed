@@ -168,6 +168,12 @@ the host with it.
   the agent's disk. Docker gives a container 64 MB there; to raise it, set
   `WOODPECKER_BACKEND_DOCKER_LIMIT_SHM_SIZE=2147483648` (2 GiB, in bytes) on the agent. It applies
   to every step and service, and used memory counts against `WOODPECKER_BACKEND_DOCKER_LIMIT_MEM`.
+  Both GitHub and Woodpecker then run `infra/scripts/blog-site-languages.sh` against the same
+  services. In a temporary copy where the website serves only the default language, it checks
+  blog requests, translations and feeds. Run it locally with
+  `bash tests/integration/run-throwaway.sh bash infra/scripts/blog-site-languages.sh`.
+  To run the full unit suite in this configuration, set `SITE_LANGUAGES` to `[DEFAULT_LANGUAGE]`
+  in `libs/domain/identity/preferences.ts` in a disposable Git worktree and run `deno task test`.
 - `backup-restore` runs `infra/backup/restore.test.sh` in the `postgres:19.0` image against the same
   Postgres service: it backs a database up with restic, restores it into an empty one and compares
   them (docs/backups.md). Pull requests and title edits run it for changes to the backup scripts

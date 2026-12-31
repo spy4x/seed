@@ -82,7 +82,7 @@ function Entry(
         <div class="flex flex-col gap-4">
           <h2
             id={id}
-            class="scroll-mt-16 text-2xl font-semibold tracking-tight lg:text-4xl"
+            class="text-2xl font-semibold tracking-tight lg:text-4xl"
             {...NO_TRANSLATE}
           >
             {name}

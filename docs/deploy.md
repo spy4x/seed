@@ -170,7 +170,7 @@ Skip the new product steps below.
    | `PROJECT`                              | Your product's name, lowercase.                                     |
    | `DB_NAME`                              | `app`. Not the development name, or `db:reset` refuses to run.      |
    | `DOMAIN`, `MPA_DOMAIN`, `ADMIN_DOMAIN` | The hosts from the DNS step.                                        |
-   | `TRAEFIK_ACME_EMAIL`                   | A real address for certificate notices.                             |
+   | `TRAEFIK_ACME_EMAIL`                   | A real contact address for the Let's Encrypt account.               |
    | `DEV_EMAIL`                            | Your product's contact address for web push.                        |
    | `ALERT_NTFY_URL`                       | Optional ntfy URL for `monitoring`. Empty sends alerts nowhere.     |
    | `SSH_TO_SERVER`                        | `deploy@192.0.2.10`                                                 |
@@ -322,6 +322,25 @@ shows a self-signed certificate after a few minutes, see [HTTPS certificates](ce
 
 `"down"` with 503 means the API cannot reach the database. `"degraded"` with 200 means the cache or
 the file store is down; its `checks` entry is `false`.
+
+## Get outage alerts
+
+From another server, monitor `https://app.example.com/api/health` every minute. Alert on a
+timeout, a response other than HTTP 200 or a TLS certificate with fewer than 14 days left.
+Check the certificate's end date even when the site answers. Let's Encrypt no longer sends
+expiry emails, and a server that loses power cannot send its own alerts.
+
+For [bundled monitoring](stack.md#alerts), keep `monitoring` in `COMPOSE_PROFILES`. Set
+`ALERT_NTFY_URL` to your ntfy server's base URL and `ALERT_NTFY_TOPIC` to a private topic
+you subscribe to. Set `ALERT_NTFY_TOKEN` to a token that can publish there. Deploy the updated
+env file, then send a test through Alertmanager on the server:
+
+```sh
+deno task compose exec -T alertmanager amtool --alertmanager.url=http://127.0.0.1:9093 \
+  alert add DeliveryTest --annotation='summary="Deployment alert test"'
+```
+
+Allow a minute for delivery. Confirm you receive the test on your device.
 
 ## Next
 

@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
+import type { PlanRefusal } from "@domain/billing"
 import { GROUP_IMPORT_MAX_BYTES, type GroupExportFormat, GroupRole } from "@domain/groups"
 import { type GroupDraft, GroupEditorScreen } from "./group-editor-screen.tsx"
 import {
@@ -179,6 +180,45 @@ describe("GroupImportScreen", () => {
     expect(chosen.calls.at(-1)?.[0]?.name).toBe("family.json")
   })
 
+  it("makes no size claim until the server answers", async () => {
+    await mount(<GroupImportScreen {...defaults} maxBytes={undefined} />)
+    expect(root!.textContent).not.toContain("up to")
+    expect(root!.textContent).not.toContain("of any size")
+  })
+
+  it("names no size when the server takes any, and shows how much of a big file is sent", async () => {
+    await mount(<GroupImportScreen {...defaults} maxBytes={null} />)
+    expect(root!.textContent).toContain("A .json file exported from a group, of any size.")
+    await rerender(
+      <GroupImportScreen
+        {...defaults}
+        maxBytes={null}
+        state={{ step: "uploading", sent: 25, total: 100 }}
+      />,
+    )
+    const heading = find("[data-e2e=group-import-heading]")
+    expect(heading.textContent).toBe("Uploading the file…")
+    expect(document.activeElement).toBe(heading)
+    const bar = find("[role=progressbar]")
+    expect(bar.getAttribute("aria-valuenow")).toBe("25")
+    expect(bar.getAttribute("aria-label")).toBe("Uploading the file…")
+    expect(find("[data-e2e=group-import-status]").textContent).toBe("Uploading the file…")
+  })
+
+  it("says a file is over the plan when nobody counted its notes", async () => {
+    await mount(
+      <GroupImportScreen
+        {...defaults}
+        state={{
+          step: "plan",
+          refusal: { entitlement: "maxNotes", limit: 50 } as PlanRefusal,
+          notes: 0,
+        }}
+      />,
+    )
+    expect(find("[data-e2e=plan-refusal]").textContent).toContain("This file holds more.")
+  })
+
   it("hands a file over the limit to the app and says the size only once", async () => {
     const chosen = spy<[File | null]>()
     await mount(<GroupImportScreen {...defaults} maxBytes={4} onFile={chosen.fn} />)
@@ -294,6 +334,68 @@ describe("GroupImportScreen", () => {
     expect(find("[data-e2e=group-import-failed]").textContent).toContain(
       "The import stopped and nothing was saved. Try again.",
     )
+  })
+
+  it("keeps the warning and locked name offline and offers the same import online", async () => {
+    const props = { ...defaults, state: checked, name: "Family", uncertain: true }
+    await mount(<GroupImportScreen {...props} offline />)
+    expect(has("[data-e2e=group-import-uncertain]")).toBe(true)
+    expect(find("[data-e2e=group-import-uncertain] [role=alert]").textContent).toContain(
+      "may already be in your groups",
+    )
+    expect(find("[data-e2e=group-import-uncertain] a").getAttribute("href")).toBe("/groups")
+    expect(find<HTMLInputElement>("[data-e2e=group-import-name]").readOnly).toBe(true)
+    expect(find<HTMLInputElement>("input[type=file]").disabled).toBe(true)
+    expect(find<HTMLButtonElement>("[data-e2e=group-import-submit]").disabled).toBe(true)
+    await rerender(<GroupImportScreen {...props} />)
+    expect(find("[data-e2e=group-import-submit]").textContent).toContain("Try again")
+    expect(find<HTMLButtonElement>("[data-e2e=group-import-submit]").disabled).toBe(false)
+  })
+
+  it("offers a named reminder with a groups link and dismissal before another file", async () => {
+    const dismissed = spy<[]>()
+    await mount(
+      <GroupImportScreen
+        {...defaults}
+        state={{ step: "choose" }}
+        name=""
+        reminder="Family"
+        onDismiss={dismissed.fn}
+      />,
+    )
+    expect(has("[data-e2e=group-import-reminder]")).toBe(true)
+    expect(find("[data-e2e=group-import-reminder]").textContent).toContain("Family")
+    expect(find("[data-e2e=group-import-reminder] a").getAttribute("href")).toBe("/groups")
+    await click("[data-e2e=group-import-reminder] button")
+    expect(dismissed.calls).toHaveLength(1)
+    expect(find<HTMLInputElement>("input[type=file]").disabled).toBe(false)
+  })
+
+  it("says which limit of the Free plan refused the import, not to try again", async () => {
+    const translator = createTranslator({
+      language: `en`,
+      catalogs: [{ source: appEn }, { source: errorsEn }],
+    })
+    for (
+      const [reason, sentence] of [
+        ["FREE_IMPORT_LIMIT_REACHED", "Deleted groups count for 30 days."],
+        ["FREE_GROUP_LIMIT_REACHED", "Free plan"],
+      ]
+    ) {
+      await mount(
+        <I18nContext.Provider value={translator}>
+          <GroupImportScreen
+            {...defaults}
+            state={checked}
+            name="F"
+            importFailed={{ error: { message: "Refused.", reason } }}
+          />
+        </I18nContext.Provider>,
+      )
+      const text = find("[data-e2e=group-import-failed]").textContent
+      expect(text).toContain(sentence)
+      expect(text).not.toContain("The import stopped")
+    }
   })
 
   it("lists why a file was refused, five at most and how many more, with Choose another file", async () => {
@@ -602,9 +704,11 @@ describe("group file menu items", () => {
     await mount(editor({ onExport: exported.fn }))
     expect(disabled(json)).toBe(false)
     expect(disabled(sheets)).toBe(false)
-    expect(find(json).textContent).toBe("Export as JSONThe only file you can import back")
+    expect(find(json).textContent).toBe(
+      "Export as JSONThe only file you can import back. Attachments are not included.",
+    )
     expect(find(sheets).textContent).toBe(
-      "Export as spreadsheetsA ZIP for a spreadsheet app or an accountant",
+      "Export as spreadsheetsA ZIP for a spreadsheet app or an accountant. Attachments are not included.",
     )
     expect(has("[data-e2e=group-export-why]")).toBe(false)
     expect(has("[data-e2e=group-export-spreadsheets-why]")).toBe(false)
