@@ -1,4 +1,5 @@
 /// <reference lib="deno.ns" />
+import { deadline } from "@std/async/deadline"
 import { expect } from "@std/expect"
 import postgres from "postgres"
 import { GroupRole } from "@domain/groups"
@@ -34,10 +35,12 @@ import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards
 import { createOAuthRoute } from "../../apps/api/routes/auth-oauth.ts"
 import { createAuthRoute } from "../../apps/api/routes/auth.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { apiPoolOptions } from "../../apps/api/services/db-pool.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
 import { createPasswordFailures } from "../../apps/api/services/password-failures.ts"
 import type { SignUpMode } from "../../apps/api/services/sign-up-gate.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
+import { postgresEnv } from "../../libs/server/db/postgres-env.ts"
 import { memoryAppHandOff } from "./app-hand-off.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
@@ -66,12 +69,13 @@ const ADA = { sub: "1001", email: "ada@example.com" }
 async function withPools(
   queueTimeout: number,
   body: (sql: postgres.Sql, setup: postgres.Sql) => Promise<void>,
+  queryTimeout?: number,
 ): Promise<void> {
   const settings = { ...buildPostgresOptions(requireDbConnection()), onnotice: () => {} }
   const admin = postgres({ ...settings, max: 1 })
   const database = `auth_single_test_${uuidV7().replaceAll("-", "")}`
   const app = { ...settings, transform: postgres.camel, database }
-  const sql = postgres({ ...app, max: 1, queue_timeout: queueTimeout })
+  const sql = postgres({ ...app, max: 1, queue_timeout: queueTimeout, query_timeout: queryTimeout })
   const setup = postgres({ ...app, max: 5 })
   try {
     await createTestDatabase(admin, database)
@@ -284,6 +288,56 @@ async function mailedCode(setup: postgres.Sql, email: string): Promise<string> {
   if (!mail) throw new Error(`no code mail to ${email}`)
   return mail.text!.split("\n\n")[1].trim()
 }
+
+// https://github.com/spy4x/seed/issues/2651
+Deno.test("a lock-blocked request times out and frees the only connection", async () => {
+  const options: postgres.Options = apiPoolOptions(postgresEnv())
+  await withPools(5, async (sql, setup) => {
+    const app = await buildApp(sql)
+    const visitor = browser(app)
+    await account(visitor, "grace@example.com")
+    const [before] = await sql`SELECT pg_backend_pid() AS pid`
+    await setup.begin(async (tx) => {
+      await tx`LOCK TABLE auth_sessions IN ACCESS EXCLUSIVE MODE`
+      // A missed cancellation fails the assertion and releases the lock with the transaction.
+      await expect(deadline(visitor.get("/auth/methods"), 8000)).resolves.toMatchObject({
+        status: 500,
+      })
+      expect(app.errors[0]).toContain("query_timeout")
+      const [after] = await deadline(sql`SELECT pg_backend_pid() AS pid`, 3000)
+      expect(after.pid).toBe(before.pid)
+    })
+    expect((await visitor.get("/auth/methods")).status).toBe(200)
+  }, options.query_timeout && 1)
+})
+
+Deno.test("a lock-blocked write in a transaction times out and writes nothing", async () => {
+  const options: postgres.Options = apiPoolOptions(postgresEnv())
+  await withPools(5, async (sql, setup) => {
+    await setup`CREATE TABLE lock_probe (id int PRIMARY KEY, writes int NOT NULL)`
+    await setup`INSERT INTO lock_probe VALUES (1, 0), (2, 0)`
+    const write = () =>
+      sql.begin(async (tx) => {
+        await tx`UPDATE lock_probe SET writes = writes + 1 WHERE id = 1`
+        await tx`UPDATE lock_probe SET writes = writes + 1 WHERE id = 2`
+      })
+    const writes = async () =>
+      (await setup`SELECT writes FROM lock_probe ORDER BY id`).map((row) => row.writes)
+    const [before] = await sql`SELECT pg_backend_pid() AS pid`
+    await setup.begin(async (tx) => {
+      await tx`SELECT FROM lock_probe WHERE id = 2 FOR UPDATE`
+      await expect(deadline(write(), 8000)).rejects.toMatchObject({
+        code: "QUERY_TIMEOUT",
+        cause: { code: "57014" },
+      })
+      const [after] = await deadline(sql`SELECT pg_backend_pid() AS pid`, 3000)
+      expect(after.pid).toBe(before.pid)
+      expect(await writes()).toEqual([0, 0])
+    })
+    await write()
+    expect(await writes()).toEqual([1, 1])
+  }, options.query_timeout && 1)
+})
 
 Deno.test("a password change finishes on a pool of one connection", async () => {
   await withPools(5, async (sql) => {
