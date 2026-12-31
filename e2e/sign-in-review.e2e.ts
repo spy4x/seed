@@ -124,6 +124,7 @@ test("after a reset a person reviews their other ways in and removes them all", 
     await expect(dialog).toBeHidden()
     await expect(review).toBeFocused()
     await review.press("Enter")
+    await expect(intro).toBeFocused()
     await expect(field).toHaveValue("")
 
     const keep = dialog.locator("[data-e2e=sign-in-review-keep]")
