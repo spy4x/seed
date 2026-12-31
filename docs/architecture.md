@@ -106,9 +106,10 @@ and the worker drops subscriber jobs.
   hour per e-mail address, three per form ticket, and 30 an hour for the whole site. An
   unsubscribe POST counts against its IP only when its link is refused, so a mail provider that
   posts for many people is not turned away. Over the e-mail address's or the site's limit the
-  answer is the same 202, and nothing is sent; a ticket used three times is refused (below). Valkey keys the address budget by an HMAC and the ticket budget
-  by a hash, so it holds no address and no ticket. The request that spends the site's last mail of
-  the hour logs a warning, without the address.
+  answer is the same 202, and nothing is sent; a ticket used three times is refused (below).
+  Valkey keys the address budget by an HMAC and the ticket budget by a hash, so it holds no
+  address and no ticket. The request that spends the site's last mail of the hour logs a warning,
+  without the address.
 - **Bots.** Every public form that mails an address nobody has confirmed yet (the newsletter,
   password sign-up, the sign-in code and forgot password) carries a honeypot field. A post with
   the field missing or filled gets the usual 400 and no mail. **A new form of that kind needs it
