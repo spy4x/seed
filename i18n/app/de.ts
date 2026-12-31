@@ -252,6 +252,14 @@ export default {
     "one": "{count} Mitglied – Reiter „Abrechnung“ öffnen",
     "other": "{count} Mitglieder – Reiter „Abrechnung“ öffnen",
   },
+  "GroupEditor.memberCountOfLimit": {
+    "one": "{used} von {count} Mitglied",
+    "other": "{used} von {count} Mitgliedern",
+  },
+  "GroupEditor.memberCountOfLimitLink": {
+    "one": "{used} von {count} Mitglied – Reiter „Abrechnung“ öffnen",
+    "other": "{used} von {count} Mitgliedern – Reiter „Abrechnung“ öffnen",
+  },
   "GroupEditor.tabGeneral": "Allgemein",
   "GroupEditor.tabMembers": "Mitglieder",
   "GroupEditor.tabBilling": "Abrechnung",

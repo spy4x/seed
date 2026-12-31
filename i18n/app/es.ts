@@ -253,6 +253,16 @@ export default {
     "many": "{count} miembros: abrir la pestaña Facturación",
     "other": "{count} miembros: abrir la pestaña Facturación",
   },
+  "GroupEditor.memberCountOfLimit": {
+    "one": "{used} de {count} miembro",
+    "many": "{used} de {count} miembros",
+    "other": "{used} de {count} miembros",
+  },
+  "GroupEditor.memberCountOfLimitLink": {
+    "one": "{used} de {count} miembro: abrir la pestaña Facturación",
+    "many": "{used} de {count} miembros: abrir la pestaña Facturación",
+    "other": "{used} de {count} miembros: abrir la pestaña Facturación",
+  },
   "GroupEditor.tabGeneral": "General",
   "GroupEditor.tabMembers": "Miembros",
   "GroupEditor.tabBilling": "Facturación",

@@ -93,9 +93,12 @@ export async function ownsCovering(
  */
 export const OWNED_PLAN_CANCEL_JOB = "billing.owned-plan-cancel"
 
-/** Queues {@link ownedPlanCancelJob} for the group, in the webhook's transaction. */
+/**
+ * Queues {@link ownedPlanCancelJob} for the group: in the webhook's transaction, and from the
+ * nightly {@link queueMissedOwnedPlanCancels}.
+ */
 export async function queueOwnedPlanCancel(
-  sql: postgres.TransactionSql,
+  sql: Sql,
   groupId: string,
   at = new Date(),
 ): Promise<void> {
@@ -108,6 +111,39 @@ export async function queueOwnedPlanCancel(
     )
     ON CONFLICT (aggregate_type, aggregate_id, aggregate_version, event_kind) DO NOTHING
   `
+}
+
+/** A condition on `subscriptions` rows: the job may cancel it once the group owns its plan. */
+function stillRenews(sql: postgres.Sql): postgres.PendingQuery<postgres.Row[]> {
+  return sql`status <> ${BillingStatus.Canceled}
+    AND NOT cancel_at_period_end
+    AND ${notHandedOver(sql)}`
+}
+
+/**
+ * Queues {@link ownedPlanCancelJob} for every group that owns its plan while its subscription
+ * still renews, and returns how many. The nightly job runs it: it catches a cancel the outbox gave
+ * up on after a long outage. A group whose job is still waiting gets a second one, which at most
+ * asks the provider the same again. `plans` and `products` are the catalogs unless a test passes
+ * its own.
+ */
+export async function queueMissedOwnedPlanCancels(
+  sql: postgres.Sql,
+  now = new Date(),
+  plans?: readonly Plan[],
+  products?: readonly Product[],
+): Promise<number> {
+  const renewing = await sql<{ groupId: string; planId: string | null }[]>`
+    SELECT group_id, plan_id FROM subscriptions
+    WHERE group_id IN (SELECT group_id FROM billing_purchases) AND ${stillRenews(sql)}
+  `
+  let queued = 0
+  for (const { groupId, planId } of renewing) {
+    if (!await ownsCovering(sql, groupId, planId, plans, products)) continue
+    await queueOwnedPlanCancel(sql, groupId, now)
+    queued++
+  }
+  return queued
 }
 
 /**
@@ -130,10 +166,7 @@ export function ownedPlanCancelJob(
     const groupId = event.aggregateId
     const [row] = await sql<{ providerSubscriptionId: string; planId: string | null }[]>`
       SELECT provider_subscription_id, plan_id FROM subscriptions
-      WHERE group_id = ${groupId}
-        AND status <> ${BillingStatus.Canceled}
-        AND NOT cancel_at_period_end
-        AND ${notHandedOver(sql)}
+      WHERE group_id = ${groupId} AND ${stillRenews(sql)}
     `
     if (!row || !await ownsCovering(sql, groupId, row.planId, plans, products)) return
     const subscriptionId = row.providerSubscriptionId
