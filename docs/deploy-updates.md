@@ -24,8 +24,19 @@ To deploy another env file than `infra/envs/.env.prod`, name it; it must live un
 deno task deploy infra/envs/.env.staging
 ```
 
-To send uncommitted changes anyway, add `--allow-dirty`. The server then runs code that matches no
-commit:
+For Seed's own demo (`DEMO_MODE=true` and `AGENTS.seed.md` in HEAD), use the workstation with
+[the hourly check](woodpecker-ci-setup.md#the-hourly-check-on-seed-main). Deploy a clean main
+commit. The deploy checks that exact commit before SSH and again after the server lock. If the
+scheduler is busy, the pass is older than 24 hours or either provider cannot confirm it, wait
+for a fresh pass and retry. The copy uses a temporary checkout plus the generated changelog
+and sends the env file separately. Local edits and `--allow-dirty` cannot override this check.
+
+Every deploy sends a private copy of the env file it validated after taking the server lock.
+Edits during the copy take effect on the next deploy. The deploy removes the temporary copy
+on success or failure.
+
+For other deployments, `--allow-dirty` sends uncommitted changes. The server then runs code
+that matches no commit:
 
 ```sh
 deno task deploy --allow-dirty
@@ -154,11 +165,13 @@ git restore --source=HEAD --staged --worktree -- 'apps/**/dockerfile*' libs/serv
 git diff --cached --stat
 deno task check
 git commit -m "fix: restore the previous application"
-deno task deploy
 ```
 
+For Seed's demo, merge the rollback through review and check out its tested main commit first.
+
 Resolve compatibility problems before deploying. Keep the guarded `infra/`, manifest, lockfile
-and image builds. If the check lists recorded migrations missing from the target, restore any
+and image builds. If you are restoring a database copy, follow the steps below before deploying.
+Otherwise run `deno task deploy`. If the check lists missing migrations, restore any
 accidentally omitted files. Review each intentional omission against the live schema. Only when
 the old code is safe with every change, run `deno task deploy --allow-missing-migrations` for
 that deploy. The flag allows missing files only. Edited or renamed migrations still fail, and
@@ -186,15 +199,31 @@ migrations. **This loses every write made since that copy**, so prefer a forward
    apply them again.
 
    The copy also brings back old access: people blocked, demoted or removed since then have it
-   again. The deploy in step 4 starts the app, so compare access and block people again now, as
+   again. The first deploy starts the API, so compare access and block people again now, as
    [What a restore undoes](restore.md#what-a-restore-undoes) says. Files deleted since the copy stay
    missing until you put [the file store](restore.md#the-file-store) back too.
-3. [Reconcile mail](restore.md#reconcile-mail) now, since the next deploy starts the worker. If you
-   use Stripe, also resolve stale billing jobs in `outbox_events` first.
-4. Make the rollback branch above and run `deno task deploy`. The restored database has no record of
-   the removed migrations, so it needs no `--allow-missing-migrations`.
-5. If you use Stripe, run `deno task compose stop worker` on the server at once, then
-   [recover payments](restore.md#recover-payments) before you start it again.
+3. [Reconcile mail](restore.md#reconcile-mail). If you use Stripe, resolve stale billing jobs in
+   `outbox_events` now. Keep every worker stopped until recovery is verified. Stop on any error.
+4. Make the rollback branch above. Before deploying, add `profiles: [rollback-hold]` directly
+   under `worker:` alongside `build:` in `infra/compose/compose.prod.yml`. Commit this change
+   separately and save its commit id. Make sure neither `rollback-hold` nor `*` is in
+   `COMPOSE_PROFILES` in your shell or production settings. Check the services locally:
+
+   ```sh
+   docker compose --env-file infra/envs/.env.prod \
+     -f infra/compose/compose.shared.yml \
+     -f infra/compose/compose.prod.yml config --services
+   ```
+
+   Proceed only if the list includes `migrate` and `api` and omits `worker`. Run `deno task deploy`.
+   The restored database has no record of the removed migrations, so it needs no
+   `--allow-missing-migrations`.
+5. If you use Stripe, [recover payments](restore.md#recover-payments) on the rolled-back API.
+   The worker can cancel or refund a subscription if it runs against stale records.
+6. Once mail and payment checks pass, revert only the temporary profile commit on the rollback
+   branch with `git revert <commit-id>`. Repeat the service check and confirm `worker` is back.
+   Run `deno task deploy` again. Watch the first worker runs before letting users back in and
+   resuming other deploys.
 
 ## A server deployed with an older Seed
 

@@ -17,6 +17,18 @@ groups:
 
   - name: api
     rules:
+      # A successful Vector scrape identifies the project even before its first API response.
+      - alert: ApiDown
+        expr: |
+          max by (project) (up{job="vector",project!=""} == 1)
+          unless max by (project) (api_last_success_timestamp_seconds) >= time() - 120
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: API health check failed'
+          description: 'Check the API container, database and connectivity from Vector to /api/health.'
+
       # api_requests_total is counted by Vector from the API's request log (infra/configs/vector.yml).
       - alert: ApiErrors
         expr: sum by (project) (increase(api_requests_total{project!="",status=~"5xx|socket_error"}[5m])) >= 5

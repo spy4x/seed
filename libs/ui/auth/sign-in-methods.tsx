@@ -546,7 +546,8 @@ export function MethodDetails(
     onRename?: (methodId: number, name: string) => Promise<void>
   },
 ): JSX.Element {
-  const { passkey } = method
+  const { passkey, email } = method
+  const domain = email ? email.lastIndexOf(`@`) + 1 : 0
   const t = useAppText()
   return (
     <span class="flex flex-col items-start gap-1">
@@ -587,9 +588,11 @@ export function MethodDetails(
           </span>
         </>
       )}
-      {method.email && (
-        <bdi class="wrap-anywhere" data-e2e="sign-in-method-email" translate={false}>
-          {method.email}
+      {email && (
+        <bdi dir="ltr" class="wrap-anywhere" data-e2e="sign-in-method-email" translate={false}>
+          {email.slice(0, domain)}
+          <wbr />
+          {email.slice(domain)}
         </bdi>
       )}
       {!passkey && method.kind !== "password" && (

@@ -1,3 +1,4 @@
+import { seedGroup } from "./commands.ts"
 import { type APIRequestContext, expect } from "@playwright/test"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { payForGroup, signUpWithCode } from "./sign-up.ts"
@@ -51,11 +52,7 @@ export async function newGroup(
   name: string,
 ): Promise<void> {
   const id = uuidV7()
-  const group = await api.post(`${origin}/api/groups`, {
-    headers: { origin, "sec-fetch-site": "same-origin" },
-    data: { id, name },
-  })
-  expect(group.status(), await group.text()).toBe(201)
+  await seedGroup(api, { origin, "sec-fetch-site": "same-origin" }, { id, name })
   await payForGroup(api, origin, id)
 }
 

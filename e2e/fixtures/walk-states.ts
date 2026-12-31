@@ -336,12 +336,10 @@ async function newGroup(
   name: string,
   look: { color?: string; emoji?: string } = {},
 ) {
+  const { seedGroup } = await import(`./commands.ts`)
   const id = uuidV7()
   const data = { id, name, ...look }
-  await ok(
-    request.post(`${appBase}/api/groups`, { headers: sameOrigin(appBase), data }),
-    `create group ${name}`,
-  )
+  await seedGroup(request, sameOrigin(appBase), data)
   return id
 }
 

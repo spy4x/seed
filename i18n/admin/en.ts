@@ -528,6 +528,8 @@ export default {
   "AdminBillingCustomer.noteLabel": "Note for the audit log (optional)",
   "AdminBillingCustomer.noteHint": "Why you did this. Other operators see it in the audit log.",
   "AdminBillingCustomer.resultUnknown": "Result unknown",
+  "AdminBillingCustomer.retryStripe":
+    "Check the result in Stripe. Only if you confirm the action didn’t go through, close and reopen this dialog to try again.",
   "AdminBlog.listError": "Couldn't load posts. Try again in a moment.",
   "AdminBlog.subtitle": "Posts on the public website, from draft to published.",
   "AdminBlog.draft": "Draft",

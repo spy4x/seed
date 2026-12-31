@@ -22,6 +22,7 @@ import { pageHeading } from "@spy4x/preact-system/route-announcer"
 import { isSpaPath } from "./spa-paths.ts"
 import { personName } from "./note-people.ts"
 import { movedToast } from "./note-toasts.ts"
+import { announceSave } from "./editor-save.ts"
 import { afterPalette, clickAfterPalette } from "./palette-attach.ts"
 import { copyNoteLink, duplicateNote, offeredNoteActions } from "./note-actions.ts"
 import { type PlanRefusalSources, useNoteCapRefusal, usePlanRefusals } from "./plan-refusals.ts"
@@ -305,7 +306,7 @@ export function NoteEditorView(
             const note = await store.create()
             if (!note) return
             if (!left.current) void noteAttachmentsStore.created(note.id)
-            toasts.success({
+            announceSave(t, `note`, note.groupId, note.id, {
               title: t.t(`NoteEditorView.createdTitle`),
               body: t.t(`NoteEditorView.created`, { title: isolate(note.title) }),
               dataE2E: "note-created",
@@ -320,7 +321,7 @@ export function NoteEditorView(
           } else if (editing) {
             const title = editing.title.trim()
             if (!await store.save()) return
-            toasts.success({
+            announceSave(t, `note`, groupId, editing.id, {
               title: t.t(`NoteEditorView.savedTitle`),
               body: t.t(`NoteEditorView.saved`, { title: isolate(title) }),
               dataE2E: "note-saved",

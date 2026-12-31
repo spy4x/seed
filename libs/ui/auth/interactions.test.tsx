@@ -247,6 +247,44 @@ describe("AuthScreen in the browser", () => {
     expect(find("[data-e2e=try-it-now]").textContent).toContain("keep your work")
   })
 
+  it("offers guest entry before sign-in only on the demo and keeps the destination", async () => {
+    for (const demo of [true, false]) {
+      await mount(
+        <AuthScreen
+          {...authDefaults}
+          guest
+          demo={demo}
+          next="/notes"
+          lastSignIn={{ method: "password", email: null }}
+        />,
+      )
+      const order = root!.querySelectorAll(
+        "[data-e2e=try-from-sign-in], [data-e2e=last-sign-in], input[name=login]",
+      )
+      expect([...order].map((el) => el.getAttribute("data-e2e"))).toEqual(
+        demo
+          ? ["try-from-sign-in", "last-sign-in", "auth-form-login"]
+          : ["last-sign-in", "auth-form-login", "try-from-sign-in"],
+      )
+      expect(find("[data-e2e=try-from-sign-in]").getAttribute("href")).toBe("/try?next=%2Fnotes")
+    }
+  })
+
+  it("keeps guest entry off the demo when an account is required", async () => {
+    for (
+      const props of [
+        { guest: false },
+        { inviteOnly: true },
+        { next: "/invite/AbC_9" },
+        { next: "/authorize" },
+        { screen: "one-time-code", isMfaRequired: true },
+      ] as const
+    ) {
+      await mount(<AuthScreen {...authDefaults} demo guest {...props} />)
+      expect(root!.querySelectorAll("[data-e2e=try-from-sign-in]").length).toBe(0)
+    }
+  })
+
   it("warns about the daily wipe instead of promising retention on demo sign-up", async () => {
     const legal = { terms: "/terms", privacy: "/privacy" }
     await mount(<AuthScreen {...authDefaults} screen="sign-up" guest demo legal={legal} />)
@@ -377,7 +415,11 @@ describe("AuthScreen in the browser", () => {
         const more = notice.querySelector("details")!
         expect(more.open).toBe(false)
         expect(more.querySelector("summary")!.textContent).toBe("More about the demo")
-        expect(more.textContent).toContain("demo data")
+        expect(more.textContent).toContain(
+          guest && !inviteOnly
+            ? "Every new account, guest or not, comes with demo data"
+            : "New accounts come with demo data",
+        )
         expect(more.textContent).toContain("admin panel is public")
         expect(more.textContent).toContain("your email address and IP address")
 

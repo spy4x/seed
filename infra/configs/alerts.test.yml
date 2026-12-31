@@ -6,6 +6,51 @@ rule_files:
 evaluation_interval: 1h
 
 tests:
+  # The API may never start, or stop after a successful probe. Vector retains the last gauge.
+  - interval: 1h
+    input_series:
+      - series: 'up{project="cold",job="vector"}'
+        values: '1x2'
+      - series: 'up{project="stopped",job="vector"}'
+        values: '1x2'
+      - series: 'api_last_success_timestamp_seconds{project="stopped"}'
+        values: '-300 -300 7200'
+      - series: 'api_last_success_timestamp_seconds{project="cold"}'
+        values: '_ _ 7200'
+      - series: 'up{project="healthy",job="vector"}'
+        values: '1x2'
+      - series: 'api_last_success_timestamp_seconds{project="healthy"}'
+        values: '0 3600 7200'
+      - series: 'up{project="transient",job="vector"}'
+        values: '1x2'
+      - series: 'api_last_success_timestamp_seconds{project="transient"}'
+        values: '0 0 7200'
+      - series: 'up{job="vector"}'
+        values: '1x2'
+      - series: 'up{project="blind",job="vector"}'
+        values: '0x2'
+    alert_rule_test:
+      - eval_time: 0h
+        groupname: api
+        alertname: ApiDown
+        exp_alerts: []
+      - eval_time: 1h
+        groupname: api
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: { project: cold, severity: critical }
+            exp_annotations:
+              summary: 'cold: API health check failed'
+              description: 'Check the API container, database and connectivity from Vector to /api/health.'
+          - exp_labels: { project: stopped, severity: critical }
+            exp_annotations:
+              summary: 'stopped: API health check failed'
+              description: 'Check the API container, database and connectivity from Vector to /api/health.'
+      - eval_time: 2h
+        groupname: api
+        alertname: ApiDown
+        exp_alerts: []
+
   - interval: 1h
     input_series:
       - series: 'up{project="east",job="vector",instance="vector:9598"}'

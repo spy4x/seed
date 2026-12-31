@@ -13,7 +13,7 @@ arrives, the host answers with Traefik's own self-signed one. Plain `http://` on
 
 | Variable                | What it does                                              | Default      |
 | ----------------------- | --------------------------------------------------------- | ------------ |
-| `TRAEFIK_ACME_EMAIL`    | Where Let's Encrypt sends expiry notices. Set a real one. | empty        |
+| `TRAEFIK_ACME_EMAIL`    | Contact address for the Let's Encrypt account.            | empty        |
 | `TRAEFIK_CERT_RESOLVER` | The resolver the production routes ask for a certificate. | `myresolver` |
 
 `infra/compose/compose.proxy.yml` defines that resolver: Let's Encrypt over port 80, with the

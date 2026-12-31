@@ -635,7 +635,7 @@ export function adminGroupRows(
       readAdminGroupFiles(sql, groupId, filter, pageSize, kinds),
     file: (groupId: string, fileId: string) => findAdminGroupFile(sql, groupId, fileId, kinds),
     recordFileAccess: (
-      operator: AdminGroupOperator,
+      operator: Pick<AdminGroupOperator, "id">,
       groupId: string,
       file: Pick<AdminGroupStoredFile, "id" | "name" | "kind" | "recordId">,
       access: "open" | "download",

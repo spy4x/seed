@@ -233,9 +233,11 @@ export default {
   "GroupEditor.switch": "Cambiar a este grupo",
   "GroupEditor.transfer": "Transferir la propiedad",
   "GroupEditor.export": "Exportar como JSON",
-  "GroupEditor.exportHint": "El único que puedes volver a importar",
+  "GroupEditor.exportHint":
+    "El único que puedes volver a importar. No incluye los archivos adjuntos.",
   "GroupEditor.exportSpreadsheets": "Exportar como hojas de cálculo",
-  "GroupEditor.exportSpreadsheetsHint": "Un ZIP para hojas de cálculo o contabilidad",
+  "GroupEditor.exportSpreadsheetsHint":
+    "Un ZIP para hojas de cálculo o contabilidad. No incluye los archivos adjuntos.",
   "GroupEditor.exporting": "Preparando…",
   "GroupEditor.offline": "Estás sin conexión",
   "GroupEditor.moveAll": "Mover todos los datos…",
@@ -355,6 +357,7 @@ export default {
     "Este archivo viene de una versión más nueva de la app. Actualiza la app o vuelve a exportar desde la misma versión.",
   "GroupImport.notExport": "Este no es un archivo de exportación de grupo.",
   "GroupImport.tooLarge": "El archivo ocupa más de {size} MB.",
+  "GroupImport.uploading": "Subiendo el archivo…",
   "GroupImport.checking": "Revisando el archivo…",
   "GroupImport.contains": "Contiene: {contents}.",
   "GroupImport.skipped": "No se importará, porque está desactivado en esta app: {contents}.",
@@ -369,9 +372,13 @@ export default {
     "Necesitas conexión para revisar e importar un archivo. Tu archivo sigue seleccionado.",
   "GroupImport.file": "Archivo exportado",
   "GroupImport.fileHint": "Un archivo .json exportado de un grupo, de hasta {size} MB.",
+  "GroupImport.fileHintAnySize": "Un archivo .json exportado de un grupo, de cualquier tamaño.",
   "GroupImport.browse": "Elegir un archivo",
   "GroupImport.chooseAnother": "Elegir otro archivo",
   "GroupImport.retry": "Reintentar",
+  "GroupImport.uncertain":
+    "No pudimos confirmar la importación. Es posible que «{name}» ya esté en tus grupos.",
+  "GroupImport.checkGroups": "Revisar grupos",
   "GroupImport.uncheckedHint": "Revisa tu conexión y vuelve a intentarlo. No se guardó nada.",
   "GroupImport.more": {
     "one": "y {count} más",
@@ -386,6 +393,14 @@ export default {
       "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} notas. Este archivo tiene {notes}.",
     "other":
       "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} notas. Este archivo tiene {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} nota. Este archivo tiene más.",
+    "many":
+      "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} notas. Este archivo tiene más.",
+    "other":
+      "Un grupo nuevo empieza en el plan gratuito, que admite como máximo {count} notas. Este archivo tiene más.",
   },
   "GroupImport.planMembers": {
     "one":
@@ -967,6 +982,8 @@ export default {
   "PlanOffer.buy": "Comprar {product}",
   "OwnedPlan.text": "Pagado una sola vez, sin renovaciones.",
   "OwnedPlan.ending": "Tu suscripción termina el {date} y no se te vuelve a cobrar.",
+  "OwnedPlan.pastDue":
+    "Tu suscripción termina el {date} y no se renueva. Hasta entonces, Stripe todavía puede intentar cobrar el pago que falló.",
   "OwnedPlan.cancel": "Ya has comprado {plan}, así que no pierdes nada al cancelar.",
   "PurchaseList.quantity": "Cantidad: {count}",
   "PurchaseList.limit": {
@@ -1479,6 +1496,11 @@ export default {
   "NoteEditor.deleteConfirm": "Eliminar nota",
   "NoteEditor.text": "Texto",
   "NoteEditor.tags": "Etiquetas",
+  "EditorSave.local": "Guardado en este dispositivo",
+  "EditorSave.note": "Esta nota está pendiente de sincronización.",
+  "EditorSave.tag": "Esta etiqueta está pendiente de sincronización.",
+  "EditorSave.failed": "No se pudieron sincronizar los cambios",
+  "EditorSave.review": "Revisa tus cambios en la parte superior de la página.",
   "NoteEditorView.createdTitle": "Nota añadida",
   "NoteEditorView.created": "Se creó «{title}».",
   "NoteEditorView.copyTitle": "{title} (copia)",
@@ -1512,6 +1534,8 @@ export default {
   "NotePeople.former": "Exmiembro",
   "NotePeople.unnamed": "Miembro sin nombre",
   "NoteSync.gone": "Esta nota se eliminó o se movió a otro grupo mientras estabas sin conexión.",
+  "NoteSync.limit":
+    "Este grupo ha alcanzado el límite de notas de su plan. Tu nota está guardada en este dispositivo. Elimina otra nota de este grupo, abre esta nota y vuelve a guardarla.",
   "NoteSync.version": "Alguien cambió esta nota mientras estabas sin conexión.",
   "NotFound.title": "Página no encontrada",
   "NotFound.description":
@@ -2104,35 +2128,39 @@ export default {
   "SignInMethods.passkeyNotSaved": "No se pudo guardar la llave de acceso. Vuelve a intentarlo.",
   "SignInMethods.passkeyOnDevice": "Este dispositivo ya tiene una llave de acceso para tu cuenta.",
   "SignInReview.notice":
-    "Restableciste tu contraseña. Las otras formas de iniciar sesión en tu cuenta siguen funcionando.",
+    "Restableciste tu contraseña. Aún hay otras formas de acceder a tu cuenta.",
   "SignInReview.review": "Revisar",
-  "SignInReview.title": "Otras formas de iniciar sesión",
+  "SignInReview.title": "Otras formas de acceder a tu cuenta",
   "SignInReview.intro":
-    "Restableciste tu contraseña el <date></date>. Todo lo que aparece aquí aún da acceso a tu cuenta sin ella. Si añadiste todo tú, puedes conservarlo. Si no, quítalo.",
-  "SignInReview.someInSecurity": "Quitar solo algunas en Seguridad",
+    "Restableciste tu contraseña el <date></date>. Conserva lo que añadiste tú. ¿Tienes dudas? Quítalo. Puedes volver a añadirlo.",
+  "SignInReview.someInSecurity": "Gestionar métodos de inicio de sesión en Seguridad",
   "SignInReview.removing":
-    "Al quitarlas, se cerrará la sesión en todos los dispositivos que entraron con algo de esta lista. Tu contraseña sigue funcionando. Para volver a usar una llave de acceso o una cuenta vinculada, añádela otra vez en tu perfil.",
+    "Al quitar estos métodos de inicio de sesión, se cierra la sesión en todos los dispositivos que los usaron. Tu contraseña sigue funcionando.",
   "SignInReview.removingCurrent":
-    "Al quitarlas, se cerrará la sesión en todos los dispositivos que entraron con algo de esta lista, incluido este. Vuelve a iniciar sesión con tu contraseña. Para volver a usar una llave de acceso o una cuenta vinculada, añádela otra vez en tu perfil.",
+    "Al quitar estos métodos de inicio de sesión, se cierra la sesión en todos los dispositivos que los usaron, incluido este. Vuelve a iniciar sesión con tu contraseña.",
   "SignInReview.passkeysToo":
     "Borra también de tu gestor de contraseñas las llaves de acceso que quites.",
   "SignInReview.telegramToo":
-    "Al quitar todo también se desvincula tu chat de Telegram, que recibe tus notificaciones y puede actuar en tu nombre. Para desvincular solo el chat, ve a Notificaciones en tu perfil.",
-  "SignInReview.passwordHint":
-    "Usa tu contraseña nueva. La pedimos en ambos casos para que nadie más pueda decidir por ti.",
-  "SignInReview.removeAll": "Quitar todas",
+    "También se desvincula tu chat de Telegram, que puede actuar en tu nombre. Para desvincular solo el chat, ve a Notificaciones en tu perfil.",
+  "SignInReview.telegramOnly":
+    "Se desvincula tu chat de Telegram, que recibe tus notificaciones y puede actuar en tu nombre. Tu contraseña sigue funcionando. Para volver a usar el chat, vincúlalo en Notificaciones en tu perfil.",
+  "SignInReview.password": "Tu nueva contraseña",
+  "SignInReview.passwordHint": "Ambas opciones requieren tu contraseña.",
+  "SignInReview.removeAll": "Quitar todo",
   "SignInReview.removeBusy": "Quitando…",
-  "SignInReview.keepAll": "Conservar todas",
+  "SignInReview.keepAll": "Conservar todo",
   "SignInReview.keepBusy": "Guardando…",
   "SignInReview.failed": "No se pudo guardar tu decisión. Vuelve a intentarlo.",
-  "SignInReview.removed": "Quitadas de tu cuenta",
+  "SignInReview.removed": "Accesos eliminados",
   "SignInReview.removedBody":
     "Se cerró la sesión en los dispositivos que entraron así. Tu contraseña sigue funcionando.",
   "SignInReview.removedHere":
     "También se cerró la sesión en este dispositivo. Inicia sesión con tu contraseña.",
   "SignInReview.kept": "No se quitó nada",
+  "SignInReview.telegramRemoved":
+    "Se desvinculó tu chat de Telegram. Tu contraseña sigue funcionando.",
   "SignInReview.keptBody":
-    "Puedes quitar un método de inicio de sesión cuando quieras desde tu perfil.",
+    "Puedes quitar cualquiera de estos accesos cuando quieras desde tu perfil.",
   "SupportView.viewing": "Cuenta que estás viendo: <person>{person}</person>",
   "SupportView.user": "usuario n.º {id}",
   "SupportView.by":

@@ -1458,6 +1458,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "支払いごとに領収書と請求書を送る。",
   "LaunchChecklistItem.billingReceiptsWhy":
     "法人の顧客は請求書がないと経費にできないので、必ず求められます。",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "Stripe で支払い成功時と返金時のメール設定を確認し、次にカスタマーポータルで請求書の履歴を確認します。",
   "LaunchChecklistItem.securityHttpsHsts": "すべてのページをHTTPSで配信し、HSTSを有効にする。",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTSはブラウザに暗号化なしのHTTPを使わせないので、ネットワーク上の誰も暗号化を外せません。",
