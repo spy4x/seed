@@ -13,6 +13,7 @@ import { request as httpsRequest } from "node:https"
  * What every address must do: `reachable` answers 200, whoever answers; `candidate` answers 200
  * from the candidate; `live` answers 200 from the live release to a request that asks for it;
  * `back` answers 200 from the live release to a plain request.
+ * `covered` answers 503 with `Retry-After: 60` and `Cache-Control: no-store`.
  */
 export type Want = `reachable` | `candidate` | `live` | `back` | `covered`
 

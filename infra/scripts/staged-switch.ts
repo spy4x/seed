@@ -39,12 +39,11 @@ export function switchProject(env: Record<string, string>): string {
 }
 
 /**
- * The switch project's model. `fronts` holds the candidate's container name of each front it has.
- * The `routes` labels copy the live routers of those fronts, and every redirect of the live release,
- * under names ending in `-switch`, one priority above the originals. All values stay as Compose
- * printed them, with `$` escaped as `$$`.
+ * Copy live routers one priority above the originals, with `$` escaped as Compose printed it.
+ * A map sends reads to the named candidate containers. For maintenance a list of enabled fronts
+ * copies just the redirects, leaving maintenanceModel to supply the temporary read routes.
  */
-export function switchModel(live: Model, fronts: Partial<Record<Front, string>>): Model {
+export function switchModel(live: Model, fronts: Partial<Record<Front, string>> | Front[]): Model {
   const { api } = live.services
   const proxy = live.networks.proxy?.name
   if (!api || !proxy) throw new Error(`The live model has no api service or no proxy network`)
@@ -53,12 +52,16 @@ export function switchModel(live: Model, fronts: Partial<Record<Front, string>>)
     labels: live.services[name]?.labels ?? {},
   }))
   const defined: Record<string, string> = Object.assign({}, ...holders.map((h) => h.labels))
+  const redirectsOnly = Array.isArray(fronts)
+  const suffix = redirectsOnly ? `maintenance` : `switch`
   const marker = `release-switch-${live.name}`
   const labels: Record<string, string> = {
     "traefik.enable": `true`,
     "traefik.docker.network": proxy,
-    [`traefik.http.middlewares.${marker}.headers.customresponseheaders.X-Release-Switch`]:
-      `candidate`,
+  }
+  if (!redirectsOnly) {
+    labels[`traefik.http.middlewares.${marker}.headers.customresponseheaders.X-Release-Switch`] =
+      `candidate`
   }
 
   /** Copies the middlewares the list names, and theirs, and returns the list renamed. */
@@ -69,15 +72,15 @@ export function switchModel(live: Model, fronts: Partial<Record<Front, string>>)
       const own = Object.entries(defined).filter(([label]) => label.startsWith(prefix))
       if (own.length === 0) return reference.trim()
       for (const [label, value] of own) {
-        labels[`traefik.http.middlewares.${name}-switch.${label.slice(prefix.length)}`] =
+        labels[`traefik.http.middlewares.${name}-${suffix}.${label.slice(prefix.length)}`] =
           label.endsWith(`.chain.middlewares`) ? middlewares(value) : value
       }
-      return `${name}-switch`
+      return `${name}-${suffix}`
     }).join()
 
   for (const { name: holder, labels: source } of holders) {
-    const container = holder === `api` ? undefined : fronts[holder]
-    if (holder !== `api` && !container) continue
+    const container = holder === `api` || redirectsOnly ? undefined : fronts[holder]
+    if (holder !== `api` && !(redirectsOnly ? fronts.includes(holder) : container)) continue
     const port = Object.entries(source).map((
       [label, value],
     ) => [
@@ -93,7 +96,7 @@ export function switchModel(live: Model, fronts: Partial<Record<Front, string>>)
       const service = source[`${prefix}service`]
       const redirect = service === `noop@internal`
       if (!redirect && (!container || (service && service !== port?.[0]))) continue
-      const to = `${prefix.slice(0, -1)}-switch.`
+      const to = `${prefix.slice(0, -1)}-${suffix}.`
       for (const [label, value] of Object.entries(source)) {
         if (label.startsWith(prefix)) labels[to + label.slice(prefix.length)] = value
       }
@@ -135,7 +138,7 @@ export function switchModel(live: Model, fronts: Partial<Record<Front, string>>)
     networks: { proxy: null },
   }
   return {
-    name: `${live.name}-switch`,
+    name: `${live.name}-${suffix}`,
     services: { probe: container, routes: { ...container, labels } },
     networks: { proxy: { name: proxy, external: true } },
   }
@@ -236,11 +239,9 @@ const done = (output: string): Result => ({ success: true, output, error: `` })
 
 /** Keep the live routers' hosts, exclusions and TLS settings. Only the two front services move. */
 function maintenanceModel(live: Model, fronts: Front[]): Model {
-  const { services: { probe }, networks } = switchModel(live, {})
-  const name = `${live.name}-maintenance`
+  const { name, services: { probe, routes }, networks } = switchModel(live, fronts)
   const labels: Record<string, string> = {
-    "traefik.enable": `true`,
-    "traefik.docker.network": networks.proxy.name!,
+    ...routes.labels,
     [`traefik.http.services.${name}.loadbalancer.server.port`]: `8080`,
   }
   for (const front of fronts) {

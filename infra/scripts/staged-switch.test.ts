@@ -268,8 +268,17 @@ Deno.test(`cover and uncover take no arguments`, () => {
 })
 
 for (const missing of [undefined, `mpa`, `spa`] as const) {
-  Deno.test(`cover routes only enabled public reads (disabled: ${missing})`, async () => {
+  Deno.test(`cover routes only enabled public reads and redirects (disabled: ${missing})`, async () => {
     const model = live()
+    Object.assign(
+      model.services.mpa.labels!,
+      router(`http-mpa-app`, {
+        rule: MPA_RULE,
+        entrypoints: `web`,
+        middlewares: `https-redirect-app`,
+        service: `noop@internal`,
+      }),
+    )
     if (missing === `mpa`) delete model.services.mpa
     if (missing === `spa`) model.services.spa.scale = 0
     const fake = maintenanceHost(model)
@@ -281,13 +290,21 @@ for (const missing of [undefined, `mpa`, `spa`] as const) {
     expect(JSON.stringify(deployed)).not.toContain(`p$$w`)
     expect(Object.keys(deployed.networks)).toEqual([`proxy`])
     const labels = deployed.services.cover.labels!
+    const reads = [`mpa`, `spa`].filter((name) => name !== missing)
+    const redirects = missing === `mpa` ? [`http`] : [`http`, `http-mpa`, `redirect-mpa`]
     expect(routers(labels)).toEqual(
-      [`mpa`, `spa`].filter((name) => name !== missing).map((name) => `${name}-app-maintenance`),
+      [...reads, ...redirects].map((name) => `${name}-app-maintenance`).sort(),
     )
-    for (const name of routers(labels)) {
-      const rule = labels[`traefik.http.routers.${name}.rule`]
-      expect(rule).toContain(name!.startsWith(`mpa`) ? MPA_RULE : SPA_RULE)
+    for (const name of redirects) {
+      expect(labels[`traefik.http.routers.${name}-app-maintenance.service`]).toBe(`noop@internal`)
+    }
+    for (const name of reads) {
+      const prefix = `traefik.http.routers.${name}-app-maintenance.`
+      const rule = labels[prefix + `rule`]
+      expect(rule).toContain(name === `mpa` ? MPA_RULE : SPA_RULE)
       expect(rule).toContain("Method(`GET`) || Method(`HEAD`)")
+      expect(rule).toContain("!Header(`X-Release-Live`, `1`)")
+      expect(labels[prefix + `priority`]).toBe(String(name === `mpa` ? MPA_RULE.length + 1 : 8))
     }
     expect(fake.steps).toEqual([`lock`, `reachable`, `up`, `covered`, `unlock`])
   })

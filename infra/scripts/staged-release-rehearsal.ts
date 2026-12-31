@@ -27,6 +27,7 @@ const CANDIDATE = `${PROJECT}-candidate`
 const PROXY = `${PROJECT}-proxy`
 const APP = `app.rehearsal.test`
 const SITE = `www.rehearsal.test`
+const ALIAS = `old.rehearsal.test`
 const TITLE = `Rehearsal <article> & "quotes"`
 const ARTICLE = `rehearsal-article`
 const DRAFT = `rehearsal-draft`
@@ -61,6 +62,7 @@ const settings: Record<string, string> = {
   COMPOSE_PROFILES: `mpa,files`,
   DOMAIN: APP,
   MPA_DOMAIN: SITE,
+  MPA_REDIRECT_RULE: `Host(\`${ALIAS}\`)`,
   DB_PASS: secret(),
   KV_PASSWORD: secret(),
   AUTH_COOKIE_SECRET: secret(),
@@ -131,7 +133,7 @@ await Deno.writeTextFile(
       - label=disable
     networks:
       proxy:
-        aliases: [traefik, ${APP}, ${SITE}]
+        aliases: [traefik, ${APP}, ${SITE}, ${ALIAS}]
 volumes:
   db:
   kv:
@@ -187,7 +189,8 @@ for (const arg of Deno.args) {
   try {
     const r = await fetch(url, { method, redirect: "manual", signal: AbortSignal.timeout(20000) })
     out.push({ status: r.status, body: await r.text(), switched: r.headers.has("x-release-switch"),
-      retry: r.headers.get("retry-after"), cache: r.headers.get("cache-control") })
+      retry: r.headers.get("retry-after"), cache: r.headers.get("cache-control"),
+      location: r.headers.get("location") })
   } catch (error) {
     out.push({ status: 0, body: String(error) })
   }
@@ -394,10 +397,6 @@ async function finished() {
 /** A new release goes live behind the switch, then a broken one, then a switch that fails. */
 async function switchPhase(): Promise<void> {
   log(`Switch 1: the loader`)
-  await docker([
-    ...[`run`, `-d`, `--name`, LOADER, `--network`, PROXY, `--entrypoint`, `sleep`],
-    ...[`${PROJECT}/deno-base:${env.DENO_VERSION}`, `infinity`],
-  ])
   await docker([`exec`, `-i`, LOADER, `sh`, `-c`, `cat > /tmp/loader.js`], MINUTE, loaderScript())
   const flags = `--allow-net --allow-read=/tmp --allow-write=/tmp`
   await docker([
@@ -756,13 +755,18 @@ try {
   liveConfig = routes[3].body
   liveContainers = await containersOf(PROJECT)
 
+  await docker([
+    ...[`run`, `-d`, `--name`, LOADER, `--network`, PROXY, `--entrypoint`, `sleep`],
+    ...[`${PROJECT}/deno-base:${env.DENO_VERSION}`, `infinity`],
+  ])
   if (Deno.args[0] === `maintenance`) {
     await rehearseMaintenance(
       { env, envFile },
       rehearsalHost(),
       compose,
-      (...reads) => request(`${PROJECT}-api`, ...reads),
+      (...reads) => request(LOADER, ...reads),
       check,
+      ALIAS,
       ARTICLE,
       TRANSLATION,
       DRAFT,
