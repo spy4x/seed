@@ -212,6 +212,16 @@ describe("GroupEditorView member limit", () => {
     expect(billingReads).toBe(2)
   })
 
+  it("blocks Delete for a subscribed group from the Members tab", async () => {
+    groupsStore.groups.value = [known, { ...known, id: "g-2" }]
+    plan = { ...pro, subscribed: true }
+    await show(GroupTab.MEMBERS)
+    await act(() => find("[data-e2e=group-menu]").click())
+
+    const item = find("[data-e2e=group-delete-open]")
+    expect(item.matches(":disabled, [aria-disabled=true]")).toBe(true)
+  })
+
   it("shows the count alone with billing off", async () => {
     plan = { ...pro, enabled: false }
     await show(GroupTab.MEMBERS)
