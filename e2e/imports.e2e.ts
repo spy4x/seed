@@ -24,9 +24,6 @@ const OPERATOR = 2
 // Tall enough that every row is on screen: the notes list draws only the rows in view.
 test.use({ viewport: { width: 1280, height: 1600 } })
 
-// Two apps, a read job and a commit job: past the config's 60 s on a busy dev server.
-test.describe.configure({ timeout: 120_000 })
-
 async function cleanup(request: APIRequestContext, email: string): Promise<void> {
   const response = await request.post(`${apiBase}/api/test/cleanup-user`, {
     data: { login: email },
