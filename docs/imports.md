@@ -86,6 +86,17 @@ time, or `null` for an import with no file left. A `READY` or `NEEDS_INPUT` impo
 cancels is deleted at once, with its file; no job waits on either status, so none is left behind.
 Saved and undone imports stay until their group or their uploader goes.
 
+## Staging files in parts
+
+`PostgresJobUploads` in `libs/server/imports/postgres-import-parts.ts` stages one file per
+person separately from group restores. Starting another job upload replaces that file. Send
+zero-based parts of the returned size, with only the last part allowed to be shorter. Sending
+the same index again replaces its bytes. Read the iterator inside the `read` callback while
+the file is locked. A retry starts from the first part. Remove the file after use or cancellation.
+Nightly cleanup skips locked files and deletes uploads idle for more than a day.
+
+This storage is separate from the current API and its file limits.
+
 ## The API
 
 Under `/api/groups/:groupId/imports`, over HTTP only, because a file is an upload:

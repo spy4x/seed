@@ -6,7 +6,7 @@ import { IconSearch } from "@spy4x/preact-icons"
 import { ADMIN_PATHS } from "../admin/frame.tsx"
 import { AuthCard } from "../auth/auth-screen.tsx"
 import { useAdminText, useAppText } from "./i18n.ts"
-import { type Navigate, NOTE_PATHS, OVERVIEW_PATHS, SCREEN_PATHS } from "./progressive.tsx"
+import { homePath, type Navigate, SCREEN_PATHS } from "./progressive.tsx"
 
 /** Who meets the address: a signed-in person, a signed-out visitor of the SPA, or an operator. */
 export type NotFoundAudience = "member" | "visitor" | "operator"
@@ -50,7 +50,7 @@ export function NotFoundScreen(
       title: app.t(`NotFound.title`),
       description: app.t(`NotFound.description`),
       label: app.t(notes ? `NotFound.toNotes` : `NotFound.toOverview`),
-      href: notes ? NOTE_PATHS.list : OVERVIEW_PATHS.root,
+      href: homePath(notes),
     }
   // 44 px tall on a phone, a touch target; the button's own 36 px from `sm`.
   const link = (width: string) => (
