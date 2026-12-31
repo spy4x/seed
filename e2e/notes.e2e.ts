@@ -671,7 +671,7 @@ test.describe("the notes list", () => {
       const row = page.locator(`[data-e2e="note-${id}"]`)
       await gotoApp(page, "/notes", row)
       await row.locator("[data-e2e=note-menu]").click()
-      await page.locator("[data-e2e=note-copy-link]").click()
+      await row.locator("[data-e2e=note-copy-link]").click()
       const toast = page.locator("[data-e2e=note-link-copied]")
       await expect(toast).toContainText("Link copied")
       await expect(toast).toContainText(/Only people in .+ can open it\./)
