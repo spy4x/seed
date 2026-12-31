@@ -4,7 +4,6 @@ import { RealtimeRequestError } from "@spy4x/realtime"
 import type { OnboardingStatus } from "@domain/identity"
 import { configureAnalytics } from "../analytics.ts"
 import { configureModules, startModules, stopChanges } from "../modules.ts"
-import { visiblePage } from "../offline/modules-queue-fixture.ts"
 import { createOnboardingStore, onboardingStore } from "./onboarding.ts"
 import { sessionState, type SessionUser } from "./session.ts"
 
@@ -483,7 +482,11 @@ describe("the page's onboarding store", () => {
   beforeEach(() => {
     answer = fresh
     events = []
-    visiblePage()
+    // The least of a page that `startModules` needs.
+    Object.defineProperty(globalThis, "document", {
+      value: { visibilityState: "visible", addEventListener() {}, removeEventListener() {} },
+      configurable: true,
+    })
     Object.defineProperty(globalThis, "location", {
       value: new URL("https://app.example.com/"),
       configurable: true,
