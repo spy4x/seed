@@ -64,7 +64,7 @@ export const CHANNELS: Record<string, NotifierSetup> = { ntfy }
  * The notifier of the channel `SIGNALS_NOTIFY` picks, or why there is none. The reason names
  * settings, never their values.
  */
-export function readNotifier(
+function readNotifier(
   env: EnvReader,
   fetch: typeof globalThis.fetch,
   retry?: NtfyRetryOptions,
