@@ -296,8 +296,12 @@ export const JOBS: readonly JobDefinition[] = [
     kind: OUTBOX_CLEANUP_JOB,
     label: `Nightly cleanup`,
     repeat: { cron: `0 3 * * *` },
-    handler: ({ sql, provider, mail, files, plans }) =>
-      stepsJob(`nightly cleanup`, cleanupSteps(sql, provider, mail.log, files, plans), mail.log),
+    handler: ({ sql, provider, mail, files, plans, products }) =>
+      stepsJob(
+        `nightly cleanup`,
+        cleanupSteps(sql, provider, mail.log, files, plans, products),
+        mail.log,
+      ),
   }),
   defineJob({
     kind: SEAT_SYNC_JOB,

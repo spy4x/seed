@@ -54,9 +54,6 @@ async function groupOnDevice(page: Page, name: string, title: string, body: stri
 }
 
 test.describe("search with no network", () => {
-  // Signs up, loads the app twice so the service worker holds it, and starts it again offline.
-  test.describe.configure({ timeout: 60_000 })
-
   test("reads five online and searches only the three saved notes offline", async ({ browser, request }) => {
     const user = `e2e_window_${uuidV7()}@example.com`
     const context = await browser.newContext({

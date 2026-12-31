@@ -18,7 +18,6 @@ const password = "Passw0rd!"
 
 test.describe("group overview", () => {
   test("a widget hidden from its menu stays hidden after a reload, and Reset layout shows it again", async ({ page, request }) => {
-    test.setTimeout(90_000)
     const email = `e2e-overview-${uuidV7().slice(-8)}@example.com`
     const cleanup = async () => {
       const response = await request.post(`${appBase}/api/test/cleanup-user`, {
@@ -100,7 +99,6 @@ test.describe("group overview", () => {
   })
 
   test("Customise keeps Tab inside and gives focus back to More actions on Done, the ✕ and Escape", async ({ page, request }) => {
-    test.setTimeout(90_000)
     const email = `e2e-overview-${uuidV7().slice(-8)}@example.com`
     try {
       const signUp = await signUpWithCode(request, `${appBase}/api/auth/password/sign-up`, {

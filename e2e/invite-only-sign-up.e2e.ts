@@ -66,7 +66,6 @@ async function signUpFromLink(page: Page, email: string, finish: () => Promise<u
 
 test.describe("sign-up through an invitation link", () => {
   test("an invite-only server's pages offer sign-up only on the link, which sends the invitation", async ({ browser, request }) => {
-    test.setTimeout(60_000)
     const id = uuidV7().slice(-8)
     const owner = `e2e-invite-only-owner-${id}@example.com`
     const invitee = `e2e-invite-only-new-${id}@example.com`
@@ -115,7 +114,6 @@ test.describe("sign-up through an invitation link", () => {
   })
 
   test("an invited address signs up through the invitation link and joins the group", async ({ browser, request }) => {
-    test.setTimeout(60_000)
     const id = uuidV7().slice(-8)
     const owner = `e2e-invite-link-owner-${id}@example.com`
     const invitee = `e2e-invite-link-new-${id}@example.com`

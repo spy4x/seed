@@ -89,11 +89,6 @@ async function serverNotes(page: Page, groupId: string): Promise<{ title: string
 test.use({ viewport: { width: 1280, height: 1600 } })
 
 test.describe("offline notes", () => {
-  // Each spec signs in up to twice, loads the app three times so the service worker holds it, and
-  // goes offline and back. That takes 15 s on an idle machine, up to 29 s on a loaded one, and one run
-  // went past the 30 s default (it timed out in the cleanup after its last step).
-  test.describe.configure({ timeout: 60_000 })
-
   test("a person with no network opens the app, reads notes, adds one, and it syncs when the network is back", async ({ browser, request }) => {
     const user = "e2e_offline_writer@example.com"
     await cleanup(request, user)

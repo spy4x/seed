@@ -195,6 +195,12 @@ export default {
   "GroupEditor.memberCountLink": {
     "other": "{count} 位成员：打开“账单”标签页",
   },
+  "GroupEditor.memberCountOfLimit": {
+    "other": "{used}/{count} 位成员",
+  },
+  "GroupEditor.memberCountOfLimitLink": {
+    "other": "{used}/{count} 位成员：打开“账单”标签页",
+  },
   "GroupEditor.tabGeneral": "常规",
   "GroupEditor.tabMembers": "成员",
   "GroupEditor.tabBilling": "账单",
