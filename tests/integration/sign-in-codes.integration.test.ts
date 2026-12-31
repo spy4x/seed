@@ -847,7 +847,7 @@ Deno.test("a reset code in the asking browser gives a token that sets the new pa
     expect(token).toEqual(expect.any(String))
     expect(mail.text).not.toContain(token)
     expect(reset).toEqual({ status: 200, body: { success: true } })
-    expect(await fixture.count("password_reset_requests")).toBe(0)
+    expect(await fixture.count("password_reset_requests")).toBe(1) // The finished one.
     expect(await person.call("POST", "/auth/password/reset/verify", { code })).toMatchObject(dead)
     const signIn = (password: string) =>
       fixture.browser().call("POST", "/auth/password/check", {
