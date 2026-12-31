@@ -97,6 +97,20 @@ Enable `charge.dispute.created` and `charge.dispute.closed` on the
 opening arrives last. It includes the charge id, the payment intent id when available and the
 response deadline when Stripe gives one for an open dispute.
 
+The view also shows how much is disputed, which can differ from the payment, the Stripe customer and
+the payment date. Seed reads the customer and the date from Stripe after it stores the dispute:
+
+- When Stripe is unreachable, limits requests or fails, the webhook answers 500 and Stripe's retry
+  fills them in.
+- When Stripe refuses the read, for example because a
+  [restricted key](billing.md#settings) may not read charges, the dispute stays without
+  them and the API logs `error: billing disputed charge could not be read` with the dispute id. Fix
+  the cause, then resend the event from Stripe.
+- A payment made without a Stripe customer has a date and no customer.
+
+A dispute stored before Seed kept these details has none of them. Resending its event from Stripe
+fills in the customer and the date only; look up the amount in Stripe.
+
 ## Give a paid plan free
 
 A gift gives a group a paid plan with no subscription and no charge: for a partner, a school or a

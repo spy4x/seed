@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import type { BillingEvent, BillingProvider, DisputeEvent } from "@spy4x/billing"
+import type { BillingEvent, BillingProvider, Charge, DisputeEvent } from "@spy4x/billing"
 import { readBoundedBody } from "@spy4x/net/bounded-body"
 import type { BillingApplyOutcome } from "@domain/billing"
 import type { SubscriptionHistory } from "@server/billing/subscription-store.ts"
@@ -15,6 +15,8 @@ export interface BillingWebhookDependencies {
   /** Stores the event id and applies the event in one transaction. */
   applyEvent(event: BillingEvent & SubscriptionHistory): Promise<BillingApplyOutcome>
   applyDispute(event: DisputeEvent): Promise<void>
+  /** Fills in the customer and the payment date of a stored dispute that lacks them. */
+  applyDisputeCharge(disputeId: string, charge: Charge): Promise<void>
   log: (message: string, detail?: unknown) => void
 }
 
@@ -42,8 +44,13 @@ export interface BillingWebhookDependencies {
  *   message says whether the worker cancels and refunds it or the operator has to cancel it.
  * - A verified paid one-time purchase: recorded once for the group it names, then 200. One that
  *   names no group of this app is logged as a warning, also 200, and nothing is recorded.
- * - A verified dispute: record the transition without changing anyone's plan.
- * - A failure while applying: 500, so the provider retries; nothing of it was kept.
+ * - A verified dispute: record the transition without changing anyone's plan, then read its charge
+ *   from the provider for the customer and the payment date. The dispute stays recorded whatever
+ *   that read answers. No answer, 429, a 5xx or a throw: an error log and 500, so the provider's
+ *   retry fills them in. Any other refusal or an unreadable answer: an error log and 200, since a
+ *   retry would get the same. A provider without `readCharge` fills in nothing.
+ * - A failure while applying: 500, so the provider retries; nothing of it was kept, except a
+ *   dispute whose charge could not be stored.
  */
 export function createBillingWebhookRoute(
   dependencies: BillingWebhookDependencies,
@@ -74,11 +81,38 @@ export function createBillingWebhookRoute(
       return errorResponse(c, `bad_request`, { message: "Signature rejected" })
     }
     if (parsed.dispute) {
+      const { id: eventId, disputeId, chargeId } = parsed.dispute
       try {
         await dependencies.applyDispute(parsed.dispute)
+      } catch {
+        dependencies.log("error: billing dispute failed to apply", eventId)
+        return errorResponse(c, `internal`, { message: `Not applied` })
+      }
+      if (!provider.readCharge) return c.json({ received: true })
+      const read = await provider.readCharge({ chargeId }).catch(() => ({
+        ok: false as const,
+        error: { code: `network_error` as const, status: null },
+      }))
+      if (!read.ok) {
+        // No message: the provider's own words can name the customer.
+        const { code, status } = read.error
+        dependencies.log(`error: billing disputed charge could not be read`, {
+          eventId,
+          disputeId,
+          code,
+          status,
+        })
+        const temporary = code === `network_error` || status === 429 ||
+          (status !== null && status >= 500)
+        return temporary
+          ? errorResponse(c, `internal`, { message: `Not applied` })
+          : c.json({ received: true })
+      }
+      try {
+        await dependencies.applyDisputeCharge(disputeId, read.value)
         return c.json({ received: true })
       } catch {
-        dependencies.log("error: billing dispute failed to apply", parsed.dispute.id)
+        dependencies.log(`error: billing disputed charge failed to apply`, { eventId, disputeId })
         return errorResponse(c, `internal`, { message: `Not applied` })
       }
     }

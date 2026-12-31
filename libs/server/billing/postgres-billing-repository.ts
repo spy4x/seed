@@ -2,6 +2,7 @@ import type postgres from "postgres"
 import {
   type BillingEvent,
   BillingEventType,
+  type Charge,
   type DisputeEvent,
   type PurchaseEvent,
   type SubscriptionEvent,
@@ -76,13 +77,28 @@ export class PostgresBillingRepository implements BillingRepository {
 
   /** One immutable row per phase, even when Stripe delivers it under a second event id. */
   async applyDispute(event: DisputeEvent): Promise<void> {
+    const disputed = event.disputedAmount
     await this.sql`
       INSERT INTO billing_dispute_events (
-        event_id, dispute_id, phase, occurred_at, charge_id, payment_intent_id, status, evidence_due_by
+        event_id, dispute_id, phase, occurred_at, charge_id, payment_intent_id, status, evidence_due_by,
+        disputed_amount, disputed_currency, disputed_decimals
       ) VALUES (
         ${event.id}, ${event.disputeId}, ${event.phase}, ${event.occurredAt}, ${event.chargeId},
-        ${event.paymentIntentId}, ${event.status}, ${event.evidenceDueBy}
+        ${event.paymentIntentId}, ${event.status}, ${event.evidenceDueBy},
+        ${disputed?.amount ?? null}, ${disputed?.currency ?? null}, ${disputed?.decimals ?? null}
       ) ON CONFLICT DO NOTHING
+    `
+  }
+
+  /**
+   * Fills in whose payment a stored dispute is about and when it was made, on each of its phases
+   * that lacks them. A phase already filled in keeps what it has.
+   */
+  async applyDisputeCharge(disputeId: string, charge: Omit<Charge, "id">): Promise<void> {
+    await this.sql`
+      UPDATE billing_dispute_events
+      SET customer_id = ${charge.customerId}, charged_at = ${charge.createdAt}
+      WHERE dispute_id = ${disputeId} AND charged_at IS NULL
     `
   }
 

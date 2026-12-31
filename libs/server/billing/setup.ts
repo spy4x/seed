@@ -399,7 +399,8 @@ function pricedProducts(refs: readonly ProductRef[]): Product[] {
  * payment comes from `payments` (one month of Pro for one member, paid now, without it), in Pro's
  * currency from `catalog`, refundable once per provider, and the subscription changes are only
  * answered. A customer's first payment comes from `firstPayments` (none without it), on no known
- * card. A retried refund or balance credit with the same idempotency key answers the same one. It
+ * card. A charge belongs to `cus_fake` and was made now. A retried refund or balance credit with the
+ * same idempotency key answers the same one. It
  * bills Pro monthly on `proPriceId` and yearly on `proYearlyPriceId`, and sells the credits once on
  * `creditsPriceId`: a purchase checkout returns to the app as if paid, and a signed purchase event
  * records it.
@@ -563,6 +564,11 @@ export function createFakeBilling(
           : null,
       }
     },
+    readCharge: ({ chargeId }) =>
+      Promise.resolve({
+        ok: true,
+        value: { id: chargeId, customerId: "cus_fake", createdAt: new Date() },
+      }),
     creditBalance(request) {
       const currency = request.currency.toUpperCase()
       const credit = credits.get(request.idempotencyKey) ?? {
