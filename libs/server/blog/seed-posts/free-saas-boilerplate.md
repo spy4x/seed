@@ -3,7 +3,7 @@ slug: free-saas-boilerplate
 language: en
 title: Is there a free, open-source SaaS boilerplate? Seven, compared honestly
 seoTitle: "Free SaaS boilerplate: 7 open-source starters compared"
-description: Yes. Seed, Open SaaS, Vercel's Next.js SaaS Starter, ixartz, Apptension, BoxyHQ and Makerkit Lite are free and open source. What each includes, and when each is the better pick.
+description: Yes. Seed, Open SaaS, Next.js SaaS Starter, ixartz, Apptension, BoxyHQ and Makerkit Lite are free and open source. What each includes and when to pick it.
 tldr:
   - Yes, there are several. Seed, Open SaaS, the Next.js SaaS Starter, ixartz SaaS Boilerplate, Apptension SaaS Boilerplate, BoxyHQ and Makerkit Lite all cost nothing.
   - They differ in what "free" leaves out. Some free tiers skip billing or teams, which the paid version sells.

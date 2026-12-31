@@ -4,7 +4,7 @@ language: es
 translationOf: supastarter-alternatives
 title: "Alternativas a Supastarter: boilerplates SaaS gratis y de pago para equipos"
 seoTitle: "Alternativas a Supastarter: boilerplates SaaS para equipos"
-description: "Supastarter cuesta de 349 a 1499 dólares en un pago. Alternativas gratis y de pago con organizaciones y cobro por asiento, cada dato con su fuente, y los cobros en Latinoamérica."
+description: "Supastarter cuesta de 349 a 1499 dólares en un pago. Alternativas gratis y de pago con equipos y cobro por asiento, con fuentes, y cobros en Latinoamérica."
 tldr:
   - Supastarter es un kit de pago para Next.js, Nuxt o TanStack Start, por 349, 799 o 1499 dólares en un solo pago.
   - Seed es una alternativa gratis con licencia MIT, con grupos, roles y cobro por miembro con Stripe.

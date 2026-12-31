@@ -4,7 +4,7 @@ language: es
 translationOf: hono-saas-starter
 title: "Plantilla SaaS con Hono: qué usar cuando ya elegiste Hono"
 seoTitle: "Plantilla SaaS con Hono: boilerplates y starters gratis"
-description: "Hono es un framework web sin login, equipos ni pagos. Estos son los starters gratis con Hono que sí los traen, cada dato con su fuente, y cuándo conviene otro."
+description: "Hono es un framework web sin login, equipos ni pagos. Los starters gratis con Hono que sí los traen, cada dato con su fuente, y cuándo conviene otro."
 tldr:
   - Hono es un framework web. create-hono te da un servidor sin login, equipos ni pagos.
   - En Cloudflare Workers, React Starter Kit es el starter gratis con Hono más grande, MIT, con organizaciones y Stripe.

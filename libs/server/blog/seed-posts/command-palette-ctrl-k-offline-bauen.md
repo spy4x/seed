@@ -4,7 +4,7 @@ language: de
 translationOf: ctrl-k-command-palette-offline
 title: "Wie man eine Command Palette mit Ctrl+K baut, die offline funktioniert"
 seoTitle: "Command Palette mit Ctrl+K bauen, die offline funktioniert"
-description: "Eine Command Palette mit Ctrl+K sollte die ganze App bedienen, Tippfehler und das falsche Tastaturlayout verzeihen und offline weiterlaufen. So baut Seed sie aus einer einzigen Liste von Befehlen."
+description: "Eine Command Palette mit Ctrl+K soll die ganze App steuern, Tippfehler und falsches Layout verzeihen und offline laufen. Bei Seed reicht eine Befehlsliste."
 tldr:
   - "Eine Command Palette sollte die ganze App bedienen. Seiten, Anlege-Aktionen und Einstellungen sind Befehle, und eine Einstellung ändert sich, sobald Sie Enter drücken."
   - "Wortanfänge abgleichen, einen Tippfehler pro Wort erlauben und die Suche im anderen Tastaturlayout lesen. Dann findet „notse“ Notes und „ntvf“ Theme."

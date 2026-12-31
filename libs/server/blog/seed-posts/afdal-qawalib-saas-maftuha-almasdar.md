@@ -4,7 +4,7 @@ language: ar
 translationOf: best-open-source-saas-boilerplates
 title: "أفضل قوالب SaaS مفتوحة المصدر في 2026"
 seoTitle: "أفضل قوالب SaaS مفتوحة المصدر في 2026: مقارنة عشرة"
-description: "عشرة قوالب SaaS مفتوحة المصدر راجعتها في 19 ديسمبر 2026: الترخيص والتقنيات والنجوم وآخر commit، وأيّها يناسب فريقًا يعمل بـ Next.js أو Rails أو Laravel أو Django."
+description: "عشرة قوالب SaaS مفتوحة المصدر راجعتها في 19 ديسمبر 2026: الترخيص والتقنيات والنجوم وآخر commit، وأيّها يناسب فريق Next.js أو Rails أو Laravel أو Django."
 tldr:
   - لا يوجد قالب SaaS مفتوح المصدر هو الأفضل للجميع. الأفضل هو القالب الذي ما زال يُصان ومكتوب بالتقنيات التي تعرفها.
   - مع Rails خذ Bullet Train، ومع Laravel خذ Wave، ومع Django خذ Apptension، ومع React Router خذ Epic Stack، ومع Wasp خذ Open SaaS، ولتسجيل دخول SAML الموحد في Next.js خذ BoxyHQ.

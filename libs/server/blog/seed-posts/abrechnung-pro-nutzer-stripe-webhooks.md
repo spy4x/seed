@@ -4,7 +4,7 @@ language: de
 translationOf: per-seat-billing-stripe-webhooks-retries
 title: "Abrechnung pro Nutzer mit Stripe und Webhooks, die Wiederholungen überstehen"
 seoTitle: "Stripe-Abrechnung pro Nutzer: Webhooks sicher gegen Wiederholungen"
-description: "Wie Seed ein Team pro Mitglied über Stripe abrechnet: Die Zahl der Plätze folgt der Mitgliederliste über einen wiederholten Job, und jeder Webhook wird genau einmal angewendet, nie rückwärts."
+description: "Wie Seed ein Team pro Mitglied über Stripe abrechnet: Ein wiederholter Job hält die Plätze aktuell, jeder Webhook wirkt genau einmal, nie rückwärts."
 tldr:
   - "In Seed ist die Menge des Stripe-Abos die Zahl der Gruppenmitglieder, der Eigentümer eingeschlossen. Stripe rechnet anteilig ab, die App rechnet kein Geld."
   - "Das Mitglied tritt sofort bei. Bei jedem Versuch meldet der Worker Stripe die aktuelle Mitgliederzahl mit einem neuen Idempotenzschlüssel."

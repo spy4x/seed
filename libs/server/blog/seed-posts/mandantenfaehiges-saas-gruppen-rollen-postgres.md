@@ -4,7 +4,7 @@ language: de
 translationOf: multi-tenant-saas-groups-roles-postgres
 title: "Mandantenfähiges SaaS: Gruppen, Rollen und Rechteprüfung in Postgres"
 seoTitle: "Mandantenfähiges SaaS mit Postgres: Gruppen, Rollen, Rechte"
-description: "Wie Seed Mandanten in einer einzigen Postgres-Datenbank trennt: eine Gruppen-Id in jeder Zeile, vier feste Rollen, die Rolle in jedem Handler geprüft und bei jedem Schreiben unter einer Sperre neu gelesen."
+description: "Wie Seed Mandanten in einer Postgres-Datenbank trennt: Gruppen-Id pro Zeile, vier feste Rollen, geprüft in jedem Handler und beim Schreiben unter Sperre."
 tldr:
   - "In Seed ist der Mandant eine Gruppe. Jede Zeile trägt eine group_id, und der Zugang einer Person ist eine Zeile in group_members mit einer Rolle von 1 bis 4."
   - "Wer was darf, ist eine Reihe kleiner reiner Funktionen. Jeder Handler liest die Rolle und ruft eine davon auf; WebSocket und HTTP teilen dieselben Handler."

@@ -3,7 +3,7 @@ slug: passkeys-2fa-sessions-without-auth-saas
 language: en
 title: "Passkeys, 2FA and sessions without an auth SaaS"
 seoTitle: "Passkeys, 2FA and sessions without an auth SaaS"
-description: "Can you run passkeys, two-factor codes and revocable sessions yourself, with no auth service to pay? Here is how Seed does it, step by step, with the limits and the code."
+description: "Can you run passkeys, two-factor codes and revocable sessions yourself, with no auth service to pay? How Seed does it, step by step, with limits and code."
 tldr:
   - Seed signs people in with a password, a passkey, Google, GitHub or a sign-in link, and adds an authenticator-app code on top. No auth service, no per-user bill.
   - Wrong passwords lock the name for a growing time, and a lock refuses even the right password until it ends.
