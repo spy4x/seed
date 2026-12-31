@@ -41,6 +41,7 @@
     }
     document.head.append(tracker)
   })
+
   // Where on the page: in the content, the nearest element with an id; else the site's header or
   // footer.
   const from = (element) => {
