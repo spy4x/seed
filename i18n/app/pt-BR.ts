@@ -2905,4 +2905,7 @@ export default {
     "Os dados do grupo em planilhas: um arquivo CSV para cada tipo de item, em UTF-8 e com uma linha de cabeçalho. Datas e horários estão no formato ISO 8601, em UTC. Para levar o grupo para outro app, baixe o arquivo JSON: só ele pode ser importado.",
   "GroupSpreadsheets.notSpreadsheets": "Não disponível como planilha (está no arquivo JSON):",
   "FirstGroup.name": "Pessoal",
+  "WelcomeNote.title": "Boas-vindas",
+  "WelcomeNote.body":
+    "Esta é uma nota, e ela é sua: você pode editá-la, excluí-la ou escrever outra.\n\nAs notas ficam dentro de grupos. Seu primeiro grupo se chama “{group}”. Você pode renomeá-lo ou criar outros no menu de grupos.\nConvide alguém para um grupo, e a pessoa verá as mesmas notas, em tempo real, com a função que você der a ela.",
 } satisfies Catalog
