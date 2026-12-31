@@ -5,7 +5,7 @@ title: "Passkeys, 2FA and sessions without an auth SaaS"
 seoTitle: "Passkeys, 2FA and sessions without an auth SaaS"
 description: "Can you run passkeys, two-factor codes and revocable sessions yourself, with no auth service to pay? Here is how Seed does it, step by step, with the limits and the code."
 tldr:
-  - Seed signs people in with a password, a passkey, Google, GitHub or a sign-in link, and adds an authenticator-app code on top. No auth service, no per-user bill.
+  - Seed signs people in with a password, a passkey, Google, GitHub or a code sent by email, and adds an authenticator-app code on top. No auth service, no per-user bill.
   - Wrong passwords lock the name for a growing time, and a lock refuses even the right password until it ends.
   - A session is a random token the server stores only as a keyed hash, so a leaked database does not hand out sessions, and signing out works at once.
   - You can list your sessions with their device and end any of them yourself.
@@ -120,9 +120,10 @@ so the log cannot miss one.
 
 ## What else signs people in?
 
-Google, GitHub, sign-in links by email, and guest accounts for trying the product before signing
-up. They all end in the same kind of session, with the same list and the same "end it" button. The
-full list, and how to switch each on, is in [the sign-in providers docs](/docs/sign-in-providers).
+Google, GitHub, a code sent by email, and guest accounts for trying the product before signing
+up. You enter the emailed code in the tab where you asked for it. Every one of these ends in the
+same kind of session, with the same list and the same "end it" button. The full list, and how to
+switch each on, is in [the sign-in providers docs](/docs/sign-in-providers).
 
 ## What did this cost me?
 
