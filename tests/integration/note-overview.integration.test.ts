@@ -4,6 +4,7 @@ import { NoteError } from "@domain/notes"
 import { PostgresNoteOverview } from "@server/notes/note-overview.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { scansOf } from "./query-plan.ts"
 import { team, withSchema } from "./group-team.ts"
 
 /**
@@ -14,7 +15,7 @@ import { team, withSchema } from "./group-team.ts"
  */
 
 Deno.test("the note widgets' numbers against Postgres", async (t) => {
-  await withSchema(async (sql) => {
+  await withSchema(async (sql, _queries, sent) => {
     const notes = new PostgresNoteRepository(sql)
     const overview = new PostgresNoteOverview(sql)
     /** A note of `groupId` created at `createdAt`, and deleted at `deletedAt` when given. */
@@ -74,6 +75,88 @@ Deno.test("the note widgets' numbers against Postgres", async (t) => {
       expect(await overview.added(groupId, range, "UTC")).toBe(1)
     })
 
+    await t.step("counts a note around the range once, on its own day", async () => {
+      const { groupId, owner } = await team(sql)
+      await note(groupId, owner, "2026-10-01T12:00:00Z")
+      await note(groupId, owner, "2026-10-09T12:00:00Z")
+      await note(groupId, owner, "2026-10-12T12:00:00Z")
+      await note(groupId, owner, "2026-10-14T12:00:00Z")
+
+      expect(await overview.dailyTotals(groupId, range, "UTC")).toEqual([2, 2, 3, 3])
+      expect(await overview.added(groupId, range, "UTC")).toBe(1)
+    })
+
+    await t.step("takes a deleted note off the totals from the day it was deleted", async () => {
+      const { groupId, owner } = await team(sql)
+      await note(groupId, owner, "2026-10-01T09:00:00Z", "2026-10-05T09:00:00Z")
+      await note(groupId, owner, "2026-10-02T09:00:00Z", "2026-10-11T09:00:00Z")
+      await note(groupId, owner, "2026-10-02T09:00:00Z", "2026-10-20T09:00:00Z")
+
+      expect(await overview.dailyTotals(groupId, range, "UTC")).toEqual([2, 1, 1, 1])
+      expect(await overview.added(groupId, range, "UTC")).toBe(0)
+    })
+
+    await t.step("keeps a day whole far east, far west and at a repeated midnight", async () => {
+      /** The notes added on `day` and its total, for a group with notes made at `createdAt`. */
+      const oneDay = async (timeZone: string, day: string, createdAt: string[]) => {
+        const { groupId, owner } = await team(sql)
+        for (const at of createdAt) await note(groupId, owner, at)
+        const only = { from: day, to: day }
+        return [
+          await overview.added(groupId, only, timeZone),
+          ...await overview.dailyTotals(groupId, only, timeZone),
+        ]
+      }
+      // The 11th is 10:00Z on the 10th to 10:00Z on the 11th at +14.
+      expect(
+        await oneDay("Pacific/Kiritimati", "2026-10-11", [
+          "2026-10-10T09:59:00Z",
+          "2026-10-10T10:00:00Z",
+          "2026-10-11T10:00:00Z",
+        ]),
+      ).toEqual([1, 2])
+      // And 11:00Z on the 11th to 11:00Z on the 12th at -11.
+      expect(
+        await oneDay("Pacific/Pago_Pago", "2026-10-11", [
+          "2026-10-11T10:59:00Z",
+          "2026-10-12T10:59:00Z",
+          "2026-10-12T11:00:00Z",
+        ]),
+      ).toEqual([1, 2])
+      // Havana's clocks go from 01:00 back to 00:00 on November 1st, so that midnight comes at
+      // 04:00Z and again at 05:00Z; 04:30Z is already the 1st.
+      const havana = ["2015-11-01T03:59:00Z", "2015-11-01T04:30:00Z"]
+      expect(await oneDay("America/Havana", "2015-11-01", havana)).toEqual([1, 2])
+      expect(await oneDay("America/Havana", "2015-10-31", havana)).toEqual([1, 1])
+    })
+
+    await t.step("reads only the range's live notes and the deleted ones", async () => {
+      const { groupId, owner } = await team(sql)
+      await note(groupId, owner, "2026-10-11T09:00:00Z")
+      await note(groupId, owner, "2026-10-11T09:00:00Z", "2026-10-12T09:00:00Z")
+      // Many notes on either side of the range, so the planner knows that a date narrows them.
+      await sql`
+        INSERT INTO notes (id, group_id, title, body, change_sequence, created_at)
+        SELECT uuidv7(), ${groupId}, 'N', '', 1,
+          timestamptz '2026-10-11' + (n - 1000.5) * interval '1 day'
+        FROM generate_series(1, 2000) AS n
+      `
+      await sql`ANALYZE notes`
+      const scans = async (read: () => Promise<unknown>) => {
+        sent.length = 0
+        await read()
+        expect(sent.length).toBe(1)
+        return new Set(await scansOf(sql, sent[0], "notes", "created_at"))
+      }
+      const bounded = new Set([
+        "idx_notes_group_created_active by created_at",
+        "idx_notes_group_updated_id_deleted",
+      ])
+
+      expect(await scans(() => overview.dailyTotals(groupId, range, "UTC"))).toEqual(bounded)
+      expect(await scans(() => overview.added(groupId, range, "UTC"))).toEqual(bounded)
+    })
+
     await t.step("answers zeros for a group with no notes, one per day", async () => {
       const { groupId } = await team(sql)
 
@@ -83,7 +166,7 @@ Deno.test("the note widgets' numbers against Postgres", async (t) => {
 
     await t.step("refuses a zone Postgres does not know as the unknown-zone error", async () => {
       const { groupId, owner } = await team(sql)
-      // Postgres reads the zone only for a row, so the group needs a note.
+      // A group with no notes may never reach the zone, so the group needs one.
       await note(groupId, owner, "2026-10-11T09:00:00Z", "2026-10-12T09:00:00Z")
       const refused = {
         name: "NoteError",
