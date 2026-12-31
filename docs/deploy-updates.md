@@ -75,6 +75,14 @@ The deploy stops when one of the first two is empty.
   the live release before retrying. When files are pending, it
   [backs up the database](#pending-migrations-need-a-backup) first. A failed build, check or backup
   leaves the live files and services alone.
+- On Docker with the Deno runtime, a verified count of zero lets the deploy try a replacement
+  for the website or SPA. It skips this on a first install, with no public front, with
+  `CATALOG=true`, or if a Compose dry run cannot confirm that the database, Garage (when enabled)
+  and network will stay up. These cases and pending migrations use the usual start below.
+  Otherwise it starts and probes a candidate from the staging directory, then moves public
+  reads to it. Sign-in, writes and the API stay live and may be briefly unavailable during the
+  restart. If the candidate or switch fails, the deploy stops before copying the live files.
+  See [proxy requirements and routes](stack.md#recreating-the-live-containers-without-404s).
 - It switches the app's directory to the new files. Every server file that differs is replaced, one
   edited on the server included, and files your checkout no longer has are deleted. Env files, the
   web push keys and `.volumes` are never touched, and the env file is copied in.
@@ -94,6 +102,11 @@ The deploy stops when one of the first two is empty.
   After a failed migration, or when the 2 minutes are over, it starts the website, the SPA and the
   admin app on their own, so they are not left down, and the deploy still fails. The same happens in
   development with `deno task compose up -d`.
+- After a successful start the deploy checks the live release through the proxy before moving
+  reads back and removing the candidate. If the start or this check fails, the candidate keeps
+  serving. Fix the failure and deploy again. The retry keeps the existing switch until the live
+  start succeeds. To finish by hand once the app is healthy, run `deno task staged finish` in the
+  live directory. If the final check after removing the routes fails, check the live app directly.
 - Once the app is up, it removes the images older builds left untagged (`image prune --force`,
   with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. On Docker only images
   Compose built are removed, never one pulled by digest, such as those CI uses on the same host.
