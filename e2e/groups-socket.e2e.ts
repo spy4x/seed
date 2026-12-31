@@ -229,7 +229,6 @@ test.describe("groups over the socket", () => {
   })
   test("a periodic sweep signs a tab out when its user is removed", async ({ page, request }) => {
     // No sign-out event fires here, so only the 15 second revalidation can close the socket.
-    test.setTimeout(60_000)
     const email = "e2e_groups_socket_sweep@example.com"
     const password = "Passw0rd!"
     await request.post(`${apiBase}/api/test/cleanup-user`, { data: { login: email } })
