@@ -2117,7 +2117,7 @@ export default {
   "SupportView.user": "Nutzer Nr. {id}",
   "SupportView.by":
     "Nur-Lese-Ansicht von <operator>{operator}</operator>. Es kann nichts geändert werden.",
-  "SupportView.byId": "Nur-Lese-Ansicht von Betreiber Nr. {id}. Es kann nichts geändert werden.",
+  "SupportView.byId": "Nur-Lese-Ansicht von Operator Nr. {id}. Es kann nichts geändert werden.",
   "SupportView.leave": "Ansicht verlassen",
   "SupportView.leaving": "Wird verlassen …",
   "SupportView.leaveFailed":
