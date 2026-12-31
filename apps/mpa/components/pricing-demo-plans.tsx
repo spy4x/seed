@@ -152,10 +152,13 @@ function FoundingCards(
                 })
                 : undefined,
               label: t.t(`Founding.regular`),
+              showLabel: true,
               note: t.t(`Founding.offer`, { count: offer.remaining, places: offer.places }),
             }}
             features={offer ? [...features, t.t(`Founding.kept`)] : features}
             highlighted={!free}
+            showRecommendation
+            labels={{ recommendation: t.t(`DemoPlans.recommended`) }}
             notes={
               <form method="post" action={href(`/pricing`)}>
                 <input type="hidden" name="planId" value={plan.id} />

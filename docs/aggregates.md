@@ -31,11 +31,11 @@ one group. Every member reads notes; an editor or above writes them.
 
 ### 1. Domain: `libs/domain/notes/`
 
-| File           | What it holds                                                                                |
-| -------------- | -------------------------------------------------------------------------------------------- |
-| `+lib.ts`      | The `Note` shape, request schemas, commands, queries, event kinds, the authorization rule and the `NoteRepository` port |
+| File           | What it holds                                                                                                                                                                                                                                |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `+lib.ts`      | The `Note` shape, request schemas, commands, queries, event kinds, the authorization rule and the `NoteRepository` port                                                                                                                      |
 | `errors.ts`    | `NoteError` and its codes. A module beside `+lib.ts` imports a value from the module that defines it, never from `+lib.ts`: the Vite dev server would load `+lib.ts` twice and `instanceof` would fail (`tests/no-lib-back-imports.test.ts`) |
-| `+lib.test.ts` | Tests of the schemas and the authorization rule                                              |
+| `+lib.test.ts` | Tests of the schemas and the authorization rule                                                                                                                                                                                              |
 
 The request schemas are arktype. Their field names are also the form's field names and the socket
 payloads'. The authorization rule is two functions, `assertCanReadNotes(role)` and
@@ -121,11 +121,11 @@ before anything else merges.
 
 ### 3. Repository: `libs/server/notes/`
 
-| File                          | What it holds                                                         |
-| ----------------------------- | --------------------------------------------------------------------- |
-| `postgres-note-repository.ts` | Reads and writes. Each write calls `recordGroupChange`. It checks no role |
+| File                          | What it holds                                                                          |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| `postgres-note-repository.ts` | Reads and writes. Each write calls `recordGroupChange`. It checks no role              |
 | `note-list-cursor.ts`         | The signed paging cursor, built by `createListCursor`, bound to the user and the group |
-| `deno.json`                   | Workspace member: register it and add an `@server/notes/` alias       |
+| `deno.json`                   | Workspace member: register it and add an `@server/notes/` alias                        |
 
 `recordGroupChange` (`libs/server/groups/group-change-log.ts`) moves the sequence and writes the
 outbox row. The version check is the `WHERE version = ${expected}` of the `UPDATE`. A create retried
@@ -134,29 +134,29 @@ with the same id and content returns the first note. Expose the repository on `A
 
 ### 4. Handlers: `apps/api/features/notes/handlers.ts` and `apps/api/cqrs/`
 
-| File                                 | What it holds                                                    |
-| ------------------------------------ | ---------------------------------------------------------------- |
-| `features/notes/handlers.ts`         | One factory per command and query: read the role, check, call the repository |
-| `cqrs/note-dependencies.ts`          | Wires the handlers to `db.note` and to the membership read       |
-| `cqrs/+init.ts`                      | Registers every handler on its bus, calling its factory inline   |
+| File                         | What it holds                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| `features/notes/handlers.ts` | One factory per command and query: read the role, check, call the repository |
+| `cqrs/note-dependencies.ts`  | Wires the handlers to `db.note` and to the membership read                   |
+| `cqrs/+init.ts`              | Registers every handler on its bus, calling its factory inline               |
 
 The session gate and the idempotency middleware need nothing from you: a command with an
 `idempotencyKey` runs once per user and key.
 
 ### 5. Transports: operations listed once, reached over the socket and the call route
 
-| File                                    | What it holds                                                      |
-| --------------------------------------- | ------------------------------------------------------------------ |
-| `apps/api/features/notes/operations.ts` | Every operation by name: parse the payload, dispatch               |
-| `apps/api/features/notes/list.ts`       | One page of the list, with its cursor. Both transports call it     |
-| `apps/api/features/notes/errors.ts`     | REST error codes and statuses ([API errors](api-errors.md))        |
-| `apps/api/features/notes/routes.ts`     | The `FeatureRoute`: mount path, optional switch and Hono router    |
-| `apps/api/routes/notes.ts`              | The REST reads under `/api/groups/:groupId/notes`                  |
-| `apps/api/services/list-cursors.ts`     | The lists' paging cursors, keyed from the cookie secret; a new list adds its own here |
+| File                                    | What it holds                                                                                        |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `apps/api/features/notes/operations.ts` | Every operation by name: parse the payload, dispatch                                                 |
+| `apps/api/features/notes/list.ts`       | One page of the list, with its cursor. Both transports call it                                       |
+| `apps/api/features/notes/errors.ts`     | REST error codes and statuses ([API errors](api-errors.md))                                          |
+| `apps/api/features/notes/routes.ts`     | The `FeatureRoute`: mount path, optional switch and Hono router                                      |
+| `apps/api/routes/notes.ts`              | The REST reads under `/api/groups/:groupId/notes`                                                    |
+| `apps/api/services/list-cursors.ts`     | The lists' paging cursors, keyed from the cookie secret; a new list adds its own here                |
 | `apps/api/features/notes/switch.ts`     | The notes' operations behind the `NOTES` switch. Optional: only for a feature a product can turn off |
-| `libs/server/notes/setup.ts`            | `readNotesSetup`: reads the `NOTES` switch. Needed only with a switch |
-| `apps/api/features/notes/mcp-tools.ts`  | The notes' MCP tools for the token API. Only for an aggregate agents reach over MCP |
-| `apps/api/features/notes/widgets.ts`    | The notes' overview widget operations. Only for an aggregate with overview widgets |
+| `libs/server/notes/setup.ts`            | `readNotesSetup`: reads the `NOTES` switch. Needed only with a switch                                |
+| `apps/api/features/notes/mcp-tools.ts`  | The notes' MCP tools for the token API. Only for an aggregate agents reach over MCP                  |
+| `apps/api/features/notes/widgets.ts`    | The notes' overview widget operations. Only for an aggregate with overview widgets                   |
 
 The notes operations are:
 
@@ -190,12 +190,12 @@ The worker needs no change: a note's outbox row names its group.
 
 ### 6. Screens: `libs/ui/`
 
-| File                     | What it holds                                                         |
-| ------------------------ | --------------------------------------------------------------------- |
+| File                           | What it holds                                                         |
+| ------------------------------ | --------------------------------------------------------------------- |
 | `shell/progressive.tsx`        | `NOTE_PATHS`: `/notes`, `/notes/new` and `/notes/:id`                 |
 | `notes/notes-screen.tsx`       | The list page, `NotesScreen`. It only reads and links                 |
 | `notes/notes-list.tsx`         | `NotesList`: the list's rows, only those in view in the page          |
-| `notes/note-editor-screen.tsx` | The editor page, `NoteEditorScreen`, for a new note and a saved one  |
+| `notes/note-editor-screen.tsx` | The editor page, `NoteEditorScreen`, for a new note and a saved one   |
 | `notes/notes.test.tsx`         | Drives both screens in a browser DOM: typing, submitting, the dialogs |
 | `shell/frame.tsx`              | The rail entry, with its label key in every `i18n/app/*.ts`           |
 
@@ -210,17 +210,17 @@ keeps it out of the address, the history and the device cache.
 
 ### 7. SPA wiring: `apps/spa/src/`
 
-| File                          | What it holds                                                          |
-| ----------------------------- | ---------------------------------------------------------------------- |
-| `state/notes.ts`              | The store: reads with `apiAsUser`, writes with `callCommand`, shows conflicts |
-| `state/note-edit.ts`          | What the store keeps of an open note: the typed text and its start     |
-| `state/notes.test.ts`         | The store against fake calls                                           |
-| `views/NotesView.tsx`         | Passes the store and the role to `NotesScreen`                         |
-| `views/NoteEditorView.tsx`    | Passes the store and the role to `NoteEditorScreen`                    |
-| `views/spa-paths.ts`          | The route table. Every row says whether a signed-out person may open it |
-| `app.tsx`                     | What each route draws (`PAGES`)                                        |
-| `app-session.ts`              | Which stores reset on a session change and read again on a hint        |
-| `modules.ts`                  | The only file that imports the socket module and the offline layer     |
+| File                          | What it holds                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------ |
+| `state/notes.ts`              | The store: reads with `apiAsUser`, writes with `callCommand`, shows conflicts        |
+| `state/note-edit.ts`          | What the store keeps of an open note: the typed text and its start                   |
+| `state/notes.test.ts`         | The store against fake calls                                                         |
+| `views/NotesView.tsx`         | Passes the store and the role to `NotesScreen`                                       |
+| `views/NoteEditorView.tsx`    | Passes the store and the role to `NoteEditorScreen`                                  |
+| `views/spa-paths.ts`          | The route table. Every row says whether a signed-out person may open it              |
+| `app.tsx`                     | What each route draws (`PAGES`)                                                      |
+| `app-session.ts`              | Which stores reset on a session change and read again on a hint                      |
+| `modules.ts`                  | The only file that imports the socket module and the offline layer                   |
 | `offline/notes-collection.ts` | Only for an offline-writable aggregate: its own parts over `aggregate-collection.ts` |
 
 `callCommand` adds the idempotency key and picks the socket or the call route. The type check fails
@@ -233,14 +233,14 @@ list) or 3 offline-writable. [Make an aggregate work offline](aggregate-offline.
 
 ### 8. Tests
 
-| File                                                    | What it proves                                                  |
-| ------------------------------------------------------- | --------------------------------------------------------------- |
-| `apps/api/features/notes/transports.test.ts`            | Every scenario through the socket and the call route            |
-| `apps/api/features/notes/operations.test.ts`            | Parsing and dispatch of the operations                          |
-| `apps/api/features/operation-buses.test.ts`             | Each operation reaches its own bus: add the aggregate's function and a row per operation |
-| `apps/api/routes/notes.test.ts`, `routes/call.test.ts`  | Parsing and dispatch of the REST reads and the call route       |
-| `tests/integration/notes.integration.test.ts`           | Postgres: one sequence step and outbox row per write, conflicts, paging |
-| `e2e/notes.e2e.ts`                                      | Two members: one edits, the other's tab follows without a reload |
+| File                                                   | What it proves                                                                           |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `apps/api/features/notes/transports.test.ts`           | Every scenario through the socket and the call route                                     |
+| `apps/api/features/notes/operations.test.ts`           | Parsing and dispatch of the operations                                                   |
+| `apps/api/features/operation-buses.test.ts`            | Each operation reaches its own bus: add the aggregate's function and a row per operation |
+| `apps/api/routes/notes.test.ts`, `routes/call.test.ts` | Parsing and dispatch of the REST reads and the call route                                |
+| `tests/integration/notes.integration.test.ts`          | Postgres: one sequence step and outbox row per write, conflicts, paging                  |
+| `e2e/notes.e2e.ts`                                     | Two members: one edits, the other's tab follows without a reload                         |
 
 A second member is seeded, not invited: an e2e spec calls `POST /api/test/add-member`
 (`apps/api/routes/dev.ts`). Teach `POST /api/test/cleanup-user` to delete the new table's rows.
@@ -285,15 +285,15 @@ example of a whole field change.
 
 ## More for an aggregate
 
-| Section                                      | Page                                                                                  |
-| -------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Choosing the offline level, the changes pull | [Make an aggregate work offline](aggregate-offline.md)                                |
-| Relations between aggregates                 | [Link two aggregates](aggregate-relations.md)                                         |
-| Delete, restore and purge                    | [Delete, move and export](aggregate-lifecycle.md#delete-restore-and-purge)            |
-| Making an aggregate movable, "move all data" | [Delete, move and export](aggregate-lifecycle.md#make-it-movable)                     |
-| Making an aggregate exportable               | [Delete, move and export](aggregate-lifecycle.md#make-it-exportable)                  |
-| The person's data export                     | [Delete, move and export](aggregate-lifecycle.md#put-it-in-the-persons-data-export)   |
-| Settings, widgets, inbox, first run, demo    | [Connect a feature to the app](aggregate-extras.md)                                   |
+| Section                                      | Page                                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Choosing the offline level, the changes pull | [Make an aggregate work offline](aggregate-offline.md)                              |
+| Relations between aggregates                 | [Link two aggregates](aggregate-relations.md)                                       |
+| Delete, restore and purge                    | [Delete, move and export](aggregate-lifecycle.md#delete-restore-and-purge)          |
+| Making an aggregate movable, "move all data" | [Delete, move and export](aggregate-lifecycle.md#make-it-movable)                   |
+| Making an aggregate exportable               | [Delete, move and export](aggregate-lifecycle.md#make-it-exportable)                |
+| The person's data export                     | [Delete, move and export](aggregate-lifecycle.md#put-it-in-the-persons-data-export) |
+| Settings, widgets, inbox, first run, demo    | [Connect a feature to the app](aggregate-extras.md)                                 |
 
 ## Next
 
