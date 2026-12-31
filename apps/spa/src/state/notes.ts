@@ -5,6 +5,7 @@ import type { Message } from "@ui/shell/message.ts"
 import { apiAsUser } from "./realtime-call.ts"
 import { type Draft, type Edit, sameContent, sameIds, toEdit } from "./note-edit.ts"
 import { sentVersion } from "./sent-version.ts"
+import { notePages } from "./notes-pages.ts"
 import { describeMessage, refusedField } from "../i18n.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { callCommand, callQuery, canCall, currentLayer, offlineNotes } from "../modules.ts"
@@ -40,6 +41,7 @@ export const UNDO_MS = 8_000
 
 /** One page of a group's notes. */
 export interface NotePage {
+  windowState?: "saved" | "online"
   notes: NoteItem[]
   nextCursor: string | null
   offlineUnavailable?: boolean
@@ -148,8 +150,7 @@ function noteCode(error: unknown): string | null {
  * The notes screen's state: one group's notes, the create form, the note being edited and what
  * is in flight.
  *
- * Like the groups store, the list is always a full read of the server's answer, so the read after
- * a push and the read at start-up are one piece of code. The store's own writes do not move the
+ * Opening a group and refreshing after a push start the same read. Writes do not move the
  * group's cursor: another member's change may have taken the sequence just before this one, and
  * moving past it would drop that change's hint. The hint of this tab's own write therefore costs
  * one extra read, which is the price of never missing a change.
@@ -211,24 +212,11 @@ export function createNotesStore(dependencies: NotesDependencies) {
   let inFlight: Promise<void> | null = null
   let queued: { read: Promise<void>; refreshId?: object } | null = null
 
-  async function readPages(id: string, deleted: boolean, cached = false, hint?: object) {
-    const all: NoteItem[] = []
-    let cursor: string | null = null
-    // Every page, however many notes the group has. A cursor the server sends twice would loop for
-    // ever, so it ends the read.
-    for (;;) {
-      const result: NotePage = await dependencies.fetchPage(id, cursor, deleted, cached, hint)
-      all.push(...result.notes)
-      if (result.nextCursor === null || result.nextCursor === cursor) {
-        return { ...result, notes: all }
-      }
-      cursor = result.nextCursor
-    }
-  }
+  const pages = notePages(dependencies, groupId, notes, listError)
 
   async function readAll(forGroup: string, cached: boolean, hint?: object): Promise<void> {
     const mine = session
-    const page = await readPages(forGroup, false, cached, hint)
+    const page = await pages.read(forGroup, false, cached, hint)
     if (mine !== session) return
     notes.value = page.notes
     offlineUnavailable.value = page.offlineUnavailable ?? false
@@ -236,7 +224,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
   }
 
   async function readDeleted(forGroup: string): Promise<void> {
-    const page = await readPages(forGroup, true)
+    const page = await pages.read(forGroup, true)
     if (groupId.value === forGroup) deletedNotes.value = page.notes
   }
 
@@ -672,6 +660,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
 
   function reset(): void {
     session++
+    pages.reset()
     groupId.value = null
     notes.value = []
     offlineUnavailable.value = false
@@ -704,6 +693,9 @@ export function createNotesStore(dependencies: NotesDependencies) {
 
   return {
     groupId,
+    windowState: pages.windowState,
+    nextCursor: pages.nextCursor,
+    loadMore: pages.loadMore,
     notes,
     loading,
     offlineUnavailable,
