@@ -1135,6 +1135,8 @@ export default {
   },
   "AdminBlogEditor.willEmail":
     "Sera envoyé par e-mail à la liste <list>{list}</list> à sa mise en ligne.",
+  "AdminBlogEditor.newsletterHeld":
+    "Newsletter non envoyée\u00a0: l’article est en ligne depuis plus d’une semaine. Pour l’envoyer, dépubliez l’article et publiez-le de nouveau.",
   "AdminBlogEditor.significant":
     "Mise à jour importante : le prochain enregistrement fixe la date de mise à jour de l’article à aujourd’hui",
   "AdminBlogUploadTokens.title": "Jetons d’envoi du blog",

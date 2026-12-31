@@ -134,6 +134,8 @@ when finished, including after a rollback.
   Include all prior successes. For a partial issue verify each remaining recipient is unsent
   and has a path to delivery through a pending issue job or a post awaiting its newsletter.
   Restore missing jobs or resolve expired retries separately before restart.
+  A blog newsletter still unsent over 7 days after its post went live is held, not sent
+  ([blog.md](blog.md#the-newsletter-send)).
 - Match each already delivered pending job by **outbox id**, including claimed jobs. Digest
   jobs reference the digest id, issue jobs the content row id. Include only completed sends,
   never a partial issue, a later occurrence or a publish job. Review other mail kinds separately.

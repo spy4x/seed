@@ -10,7 +10,8 @@ A product can also keep its posts as Markdown files in `libs/server/blog/seed-po
 published as yours, then set `BLOG_POST_FILES=true` in your own production env file. It is off by
 default, so people who self-host your product do not get your marketing posts.
 
-Moving a file's `date` earlier publishes and mails the post at the new time.
+Moving a file's `date` earlier publishes and mails the post at the new time. A date over 7 days
+past publishes it without mailing ([The newsletter send](#the-newsletter-send)).
 
 A post deleted in the admin app comes back at the next start until its file is removed too; a
 mailed one is not mailed again.
@@ -22,7 +23,7 @@ mailed one is not mailed again.
 | `libs/domain/blog/+lib.ts`                                                                                                                            | Shapes, limits, request schemas, field checks, errors, audit kinds.                                                                                                           |
 | `libs/server/blog/postgres-blog-repository.ts`                                                                                                        | The admin's reads and writes, each write with its audit row in one transaction.                                                                                               |
 | `libs/server/blog/public-blog.ts`                                                                                                                     | The website's reads: live posts only.                                                                                                                                         |
-| `libs/server/blog/blog-publish-job.ts`                                                                                                                | The `blog.publish` job (registered in `JOBS`), and `queueDueBlogJobs` for lost jobs.                                                                                          |
+| `libs/server/blog/blog-publish-job.ts`                                                                                                                | The `blog.publish` job (registered in `JOBS`), and `queueDueBlogJobs`, which the hourly `blog.publish-due` job and the worker's start call.                                   |
 | `libs/server/blog/blog-crosspost-job.ts`                                                                                                              | The `blog.crosspost` job, which copies a live post to Dev.to once ([below](#the-devto-cross-post)).                                                                           |
 | `libs/domain/blog/sharing.ts`, `libs/domain/blog/share-jobs.ts`, `libs/server/blog/postgres-sharing-repository.ts`                                    | Sharing channels, each post's checklist and its results ([below](#sharing-channels)).                                                                                         |
 | `libs/server/blog/blog-share-results-job.ts`                                                                                                          | The hourly `blog.share-results` job, which reads each posted copy's numbers, and the one-off `blog.share-read` ([below](#sharing-results)).                                   |
@@ -56,6 +57,10 @@ mailed one is not mailed again.
   run finds the post not due and queues the job for the post's time again, unless another run
   waits that would run by that time. **Cancel** is refused for `blog.publish`; Unschedule on the
   Blog page stops a post.
+- **A given-up job is queued again.** Every hour, at minute 29 (UTC), the `blog.publish-due` job
+  queues a new `blog.publish` job for a scheduled post that has none waiting, and for a post that
+  went live in the last 7 days whose latest run was given up. The worker's start does the same, and
+  also queues one for a live post whose newsletter or Dev.to copy still waits.
 - `published_at` is set the first time a post goes live and never moves, so unpublishing and
   publishing again keeps the date readers saw. From then on the slug is locked; **Change URL**
   changes it, and the old address redirects to the new one ([below](#old-addresses)).
@@ -178,6 +183,11 @@ Saving keeps the report for that mailing. Reopen the post to see the latest resu
 
 Emailing needs mail subscriptions on and `MPA_DOMAIN` set; otherwise the admin API refuses a list
 with `NEWSLETTER_OFF`, and `GET /api/admin/blog/newsletter` says `enabled: false`.
+
+**A newsletter over 7 days late is held.** When a post has been live for over 7 days, counted from
+its `publish_at`, and its newsletter was never queued (its job was given up, or the database was
+restored), nothing sends it on its own. The editor says in Publishing that it was not sent. To send
+it, unpublish the post and publish it again. The Dev.to copy and the automatic posts are not held.
 
 **A post that goes live while the newsletter is off is never emailed** (#414). That happens to a
 post scheduled with a list before the newsletter was turned off, or to a list the app no longer

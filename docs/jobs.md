@@ -91,7 +91,7 @@ the client's address, written with the row in one transaction, and every mail th
 carries both: the SMTP sender puts the id in an `X-Request-Id` header and logs one line per send.
 So one entry in the mail server's log leads to the API's log line of the request that caused it.
 The nightly cleanup removes processed rows after `OUTBOX_RETENTION_DAYS` (7); on a row it keeps,
-such as a job that failed for good, it clears the address after the same time and keeps the request
+such as a job still waiting, it clears the address after the same time and keeps the request
 id. A job queued with no trace sends with a request id the sender makes. The API makes every request
 id itself and ignores a client's `X-Request-Id` (`apps/api/app.ts`), so a caller cannot give many
 sends one id.
@@ -111,6 +111,7 @@ one. So a repeating job has one waiting row at a time. The nightly cleanup (`out
 at `0 3 * * *`, the gift endings (`billing.gift-endings`,
 [billing-operator.md](billing-operator.md#give-a-paid-plan-free)) at `30 3 * * *`, the blog's
 sharing results read (`blog.share-results`, [blog.md](blog.md#sharing-results)) at `17 * * * *`, the
+blog's due posts (`blog.publish-due`, [blog.md](blog.md#the-life-of-a-post)) at `29 * * * *`, the
 referral rewards (`billing.referral-rewards`, [billing.md](billing.md#referrals)) at `41 * * * *`,
 and the weekly digest's queue (`notifications.weekly-digest-schedule`,
 [weekly-digest.md](weekly-digest.md)) at `5 * * * *`.
