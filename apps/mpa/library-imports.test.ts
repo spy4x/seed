@@ -128,13 +128,13 @@ describe(`the website's imports`, () => {
 
   it(`are the files ${SHEET} scans, no more and no less`, async () => {
     const sheet = await Deno.readTextFile(`${ROOT}${SHEET}`)
-    const listed = [...sheet.matchAll(/^@source "\.\/(.+)";$/gm)].map((match) => match[1])
+    const listed = [...sheet.matchAll(/^@source "(.+)";$/gm)].map((match) => match[1])
     const reached = await reachedScreens()
     const problems = [
       ...reached.filter((file) => !listed.includes(file))
-        .map((file) => `add @source "./${file}"; to ${SHEET}: the website imports it`),
+        .map((file) => `add @source "${file}"; to ${SHEET}: the website imports it`),
       ...listed.filter((file) => !reached.includes(file))
-        .map((file) => `remove @source "./${file}"; from ${SHEET}: the website does not import it`),
+        .map((file) => `remove @source "${file}"; from ${SHEET}: the website does not import it`),
     ]
     expect(problems).toEqual([])
   })
