@@ -106,7 +106,7 @@ Deno.test("a release refuses linked libraries before any other step, with no sec
   for (const name of Object.keys(rest)) {
     expect(
       { name, waits: waits(name) },
-      `A tag must not build or publish linked libraries: make ${name} in ${RELEASE} depend on guard.`,
+      `A tag must not build or publish linked libraries: make ${name} in ${RELEASE} wait for released-libraries.`,
     ).toEqual({ name, waits: true })
   }
 })
