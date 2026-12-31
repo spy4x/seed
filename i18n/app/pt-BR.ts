@@ -368,6 +368,9 @@ export default {
   "GroupImport.browse": "Escolher arquivo",
   "GroupImport.chooseAnother": "Escolher outro arquivo",
   "GroupImport.retry": "Tentar de novo",
+  "GroupImport.uncertain":
+    "Não foi possível confirmar a importação. “{name}” talvez já esteja nos seus grupos.",
+  "GroupImport.checkGroups": "Verificar grupos",
   "GroupImport.uncheckedHint": "Confira sua conexão e tente de novo. Nada foi salvo.",
   "GroupImport.more": {
     "one": "e mais {count}",
@@ -1489,6 +1492,11 @@ export default {
   "NoteEditor.deleteConfirm": "Excluir nota",
   "NoteEditor.text": "Texto",
   "NoteEditor.tags": "Etiquetas",
+  "EditorSave.local": "Salvo neste dispositivo",
+  "EditorSave.note": "Esta nota está aguardando sincronização.",
+  "EditorSave.tag": "Esta etiqueta está aguardando sincronização.",
+  "EditorSave.failed": "Não foi possível sincronizar as alterações",
+  "EditorSave.review": "Revise suas alterações no topo da página.",
   "NoteEditorView.createdTitle": "Nota criada",
   "NoteEditorView.created": "“{title}” foi criada.",
   "NoteEditorView.copyTitle": "{title} (cópia)",
@@ -1523,6 +1531,8 @@ export default {
   "NotePeople.unnamed": "Membro sem nome",
   "NoteSync.gone":
     "Esta nota foi excluída ou movida para outro grupo enquanto você estava offline.",
+  "NoteSync.limit":
+    "Este grupo atingiu o limite de notas do plano. Sua nota está salva neste dispositivo. Exclua outra nota deste grupo, abra esta nota e salve-a novamente.",
   "NoteSync.version": "Alguém alterou esta nota enquanto você estava offline.",
   "NotFound.title": "Página não encontrada",
   "NotFound.description":
@@ -1564,7 +1574,9 @@ export default {
   "Notes.deletedLoading": "Carregando as notas excluídas…",
   "Notes.deletedEmpty": "Nenhuma nota excluída",
   "Notes.loading": "Carregando as notas…",
+  "Notes.loadMore": "Carregar mais",
   "Notes.offlineUnavailable": "As notas ainda não estão disponíveis offline",
+  "Notes.olderOffline": "Conecte-se para ver as notas mais antigas.",
   "Notes.offlineHint":
     "Conecte-se à internet para carregar as notas deste grupo neste dispositivo.",
   "Notes.empty": "Nenhuma nota ainda",
@@ -2104,34 +2116,38 @@ export default {
     "Esta é sua única forma de entrar, então você não pode desvinculá-la.",
   "SignInMethods.passkeyNotSaved": "Não foi possível salvar a chave de acesso. Tente de novo.",
   "SignInMethods.passkeyOnDevice": "Este dispositivo já tem uma chave de acesso para sua conta.",
-  "SignInReview.notice":
-    "Você redefiniu sua senha. As outras formas de entrar na sua conta continuam funcionando.",
+  "SignInReview.notice": "Você redefiniu sua senha. Ainda há outras formas de acessar sua conta.",
   "SignInReview.review": "Revisar",
-  "SignInReview.title": "Outras formas de entrar",
+  "SignInReview.title": "Outras formas de acessar sua conta",
   "SignInReview.intro":
-    "Você redefiniu sua senha em <date></date>. Tudo o que aparece aqui ainda dá acesso à sua conta sem ela. Se foi você que adicionou tudo, pode manter. Se não, remova.",
-  "SignInReview.someInSecurity": "Remover só algumas em Segurança",
+    "Você redefiniu sua senha em <date></date>. Mantenha o que você adicionou. Está em dúvida? Remova. Você pode adicionar de novo.",
+  "SignInReview.someInSecurity": "Gerenciar métodos de entrada em Segurança",
   "SignInReview.removing":
-    "Ao remover, todos os dispositivos que entraram com algo desta lista são desconectados. Sua senha continua funcionando. Para voltar a usar uma chave de acesso ou conta vinculada, adicione de novo no seu perfil.",
+    "Ao remover esses métodos de entrada, você sai da conta em todos os dispositivos que os usaram. Sua senha continua funcionando.",
   "SignInReview.removingCurrent":
-    "Ao remover, todos os dispositivos que entraram com algo desta lista são desconectados, inclusive este. Entre de novo com sua senha. Para voltar a usar uma chave de acesso ou conta vinculada, adicione de novo no seu perfil.",
+    "Ao remover esses métodos de entrada, você sai da conta em todos os dispositivos que os usaram, inclusive neste. Entre de novo com sua senha.",
   "SignInReview.passkeysToo":
     "Apague também do seu gerenciador de senhas as chaves de acesso removidas.",
   "SignInReview.telegramToo":
-    "Remover tudo também desvincula seu chat do Telegram, que recebe suas notificações e pode agir por você. Para desvincular só o chat, abra Notificações no seu perfil.",
-  "SignInReview.passwordHint":
-    "Use sua nova senha. Ela é pedida nos dois casos, para que ninguém mais decida por você.",
-  "SignInReview.removeAll": "Remover todas",
+    "Isso também desvincula seu chat do Telegram, que pode agir em seu nome. Para desvincular só o chat, abra Notificações no seu perfil.",
+  "SignInReview.telegramOnly":
+    "A remoção desvincula seu chat do Telegram, que recebe suas notificações e pode agir em seu nome. Sua senha continua funcionando. Para voltar a usar o chat, vincule-o em Notificações no seu perfil.",
+  "SignInReview.password": "Sua nova senha",
+  "SignInReview.passwordHint": "As duas opções exigem sua senha.",
+  "SignInReview.removeAll": "Remover tudo",
   "SignInReview.removeBusy": "Removendo…",
-  "SignInReview.keepAll": "Manter todas",
+  "SignInReview.keepAll": "Manter tudo",
   "SignInReview.keepBusy": "Salvando…",
   "SignInReview.failed": "Não foi possível salvar sua escolha. Tente de novo.",
-  "SignInReview.removed": "Removidas da sua conta",
+  "SignInReview.removed": "Acessos removidos",
   "SignInReview.removedBody":
     "Os dispositivos que entraram assim foram desconectados. Sua senha continua funcionando.",
   "SignInReview.removedHere": "Este dispositivo também foi desconectado. Entre com sua senha.",
   "SignInReview.kept": "Nada foi removido",
-  "SignInReview.keptBody": "Você pode remover uma forma de entrar quando quiser no seu perfil.",
+  "SignInReview.telegramRemoved":
+    "Seu chat do Telegram foi desvinculado. Sua senha continua funcionando.",
+  "SignInReview.keptBody":
+    "Você pode remover qualquer um desses acessos quando quiser no seu perfil.",
   "SupportView.viewing": "Conta que você está vendo: <person>{person}</person>",
   "SupportView.user": "usuário nº {id}",
   "SupportView.by":

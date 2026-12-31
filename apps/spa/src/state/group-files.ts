@@ -1,4 +1,6 @@
 import { signal } from "@preact/signals"
+import { type } from "arktype"
+import { browserStorage } from "@spy4x/platform/browser/storage"
 import { readPlanRefusal } from "@domain/billing"
 import { type ApiErrorAnswer, readApiError } from "@domain/errors"
 import {
@@ -13,6 +15,7 @@ import { downloadResponseAsFile } from "@spy4x/platform/browser/download"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { Message, RefusalMessage } from "@ui/shell/message.ts"
 import { fetchAsUser } from "./realtime-call.ts"
+import { sessionState } from "./session.ts"
 
 /** What the export and import stores need from the platform; tests pass fakes. */
 export interface GroupFilePorts {
@@ -68,6 +71,14 @@ function exportUrl(groupId: string, format: GroupExportFormat, language: string)
 
 /** The refusals of an import that a retry does not fix, so the page says their reason. */
 const FREE_LIMITS = new Set([`FREE_GROUP_LIMIT_REACHED`, `FREE_IMPORT_LIMIT_REACHED`])
+
+const storage = browserStorage()
+const savedImport = type({ id: "string", name: "string" })
+// The fields the app needs to open the group and describe what was imported.
+const imported = type({
+  group: { id: "string > 0", name: "string" },
+  parts: type({ kind: "string", count: "number", one: "string", other: "string" }).array(),
+})
 
 /** Reads a JSON body, or `null` when there is none. */
 async function bodyOf(response: Response): Promise<Record<string, unknown> | null> {
@@ -141,6 +152,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   const importing = signal(false)
   /** `true` for an import that stopped, or the refusal whose reason the page says. */
   const importFailed = signal<boolean | RefusalMessage>(false)
+  const uncertain = signal(false)
   /** Counts the page's fresh starts, so the picker forgets its file. */
   const attempt = signal(0)
   const maxBytes = signal<number | null | undefined>(undefined)
@@ -148,6 +160,22 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   let ticket = 0
   /** One key per checked file, so a retried import that already landed creates no second group. */
   let idempotencyKey = ""
+
+  /** Read only the current user's last unconfirmed attempt. A damaged record is unusable. */
+  function reminder() {
+    const user = sessionState.value.user
+    if (!user) return null
+    try {
+      const saved = savedImport(JSON.parse(storage.getItem(`group-import:${user.id}`) ?? "null"))
+      return saved instanceof type.errors ? null : saved
+    } catch {
+      return null
+    }
+  }
+
+  function dismiss(id: string) {
+    if (reminder()?.id === id) storage.removeItem(`group-import:${sessionState.value.user!.id}`)
+  }
 
   function refusal(error: ApiErrorAnswer | null): GroupImportState | null {
     const details = error?.details as { problems?: unknown; total?: unknown } | undefined
@@ -183,6 +211,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
    */
   async function send(url: string, init: RequestInit, mine: number) {
     let pause = 0
+    let lostReply = false
     for (let busy = 0, lost = 0; busy < BUSY_TRIES && lost < LOST_TRIES;) {
       if (pause > 0) await wait(pause)
       if (mine !== ticket) return null
@@ -190,17 +219,20 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
         const response = await fetchAsUser(url, init, ports.fetch)
         const body = await bodyOf(response)
         const limited = response.status === 429 ? Number(response.headers.get("retry-after")) : 0
-        if (response.status >= 502 && response.status <= 504) lost++
-        else if (
+        if (response.status >= 502 && response.status <= 504) {
+          lost++
+          lostReply = true
+        } else if (
           (limited > 0 && limited <= RATE_WAIT_MAX_S) ||
           readApiError(body)?.reason === "IMPORT_BUSY"
         ) {
           busy++
           lost = 0
-        } else return { response, body }
+        } else return { response, body, lostReply }
         pause = Math.max(limited * 1000, Math.min(RETRY_MS * (busy + lost), RETRY_MAX_MS))
       } catch {
         lost++
+        lostReply = true
         pause = RETRY_MS
       }
     }
@@ -315,6 +347,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
 
   /** The person chose a file, or removed it (`null`). */
   async function choose(chosen: File | null): Promise<void> {
+    if (uncertain.value) return
     ticket++
     importing.value = false
     forgetFile()
@@ -350,7 +383,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
       // The file went through the check as it is, so it is JSON and goes in unchanged.
       body: `{"name":${JSON.stringify(name.value)},"file":${chosen.text}}`,
     }, ports.fetch)
-    return { response, body: await bodyOf(response) }
+    return { response, body: await bodyOf(response), lostReply: false }
   }
 
   /** Creates the group; resolves to it, or `null` when the import was refused or failed. */
@@ -361,31 +394,57 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
     nameError.value = null
     // A reset or a new file while this runs ends it: the answer is for a page the person left.
     const mine = ticket
+    const user = sessionState.value.user
+    if (user) {
+      storage.setItem(
+        `group-import:${user.id}`,
+        JSON.stringify({ id: idempotencyKey, name: name.value }),
+      )
+    }
     try {
       const answer = await askImport(file, mine)
       if (mine !== ticket) return null
-      if (answer === null) {
-        importFailed.value = true
+      if (!answer || answer.response.status >= 500) {
+        uncertain.value = true
         return null
       }
       const { response, body } = answer
-      if (response.ok) return body as unknown as GroupImportResult
+      if (response.ok) {
+        const result = imported(body)
+        if (result instanceof type.errors) {
+          uncertain.value = true
+          return null
+        }
+        uncertain.value = false
+        dismiss(idempotencyKey)
+        return result as GroupImportResult
+      }
+      const error = readApiError(body)
+      const refused = refusal(error)
+      // A guard can refuse the retry before the server looks up the earlier result.
+      if (
+        !error || error.reason === "IDEMPOTENCY_IN_PROGRESS" ||
+        ((uncertain.value || answer.lostReply) && !refused && error.reason !== "INVALID_REQUEST")
+      ) {
+        uncertain.value = true
+        return null
+      }
+      uncertain.value = false
+      dismiss(idempotencyKey)
       if (response.status === 404 && "blob" in file) {
         file.upload = null
         state.value = { step: "unchecked" }
         return null
       }
-      const error = readApiError(body)
-      if (error?.reason === "INVALID_REQUEST") {
+      if (error.reason === "INVALID_REQUEST") {
         nameError.value = { key: `GroupImport.nameInvalid` }
         return null
       }
-      const refused = refusal(error)
       if (refused) state.value = refused
-      else importFailed.value = error && FREE_LIMITS.has(error.reason ?? ``) ? { error } : true
+      else importFailed.value = FREE_LIMITS.has(error.reason ?? ``) ? { error } : true
       return null
     } catch {
-      if (mine === ticket) importFailed.value = true
+      if (mine === ticket) uncertain.value = true
       return null
     } finally {
       if (mine === ticket) importing.value = false
@@ -401,6 +460,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
     nameError.value = null
     importFailed.value = false
     importing.value = false
+    uncertain.value = false
     attempt.value++
   }
 
@@ -410,6 +470,9 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
     nameError,
     importing,
     importFailed,
+    uncertain,
+    reminder,
+    dismiss,
     attempt,
     maxBytes,
     loadLimits,

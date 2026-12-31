@@ -610,9 +610,11 @@ CREATE TABLE subscriptions (
     active_since TIMESTAMPTZ,
     -- When the provider first reported this subscription canceled; any other status clears it.
     canceled_at TIMESTAMPTZ,
-    -- Whether the provider reports this subscription on the founding rate. Added last by
+    -- Whether the provider reports this subscription on the founding rate. Added by
     -- migration 2027_02_10_0006_billing_founding_places.sql.
     founding BOOLEAN DEFAULT FALSE NOT NULL,
+    -- A late failure can correct grace only after the last known non-overdue state.
+    grace_after TIMESTAMPTZ,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
     CONSTRAINT subscriptions_past_due_since_check
@@ -659,6 +661,7 @@ CREATE TABLE user_subscriptions (
     billing_period INT2,
     active_since TIMESTAMPTZ,
     canceled_at TIMESTAMPTZ,
+    grace_after TIMESTAMPTZ,
     CONSTRAINT user_subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT user_subscriptions_provider_event_rank_check
         CHECK (provider_event_rank BETWEEN 1 AND 3),
@@ -680,6 +683,29 @@ CREATE TABLE billing_events (
     received_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT billing_events_event_type_check CHECK (event_type BETWEEN 1 AND 7)
 );
+
+-- A provider can retry a delivery or issue another event for the same transition.
+CREATE TABLE billing_dispute_events (
+    event_id TEXT PRIMARY KEY,
+    dispute_id TEXT NOT NULL,
+    phase TEXT NOT NULL CHECK (phase IN ('created', 'closed')),
+    occurred_at TIMESTAMPTZ NOT NULL,
+    charge_id TEXT NOT NULL,
+    payment_intent_id TEXT,
+    status TEXT NOT NULL,
+    evidence_due_by TIMESTAMPTZ,
+    UNIQUE (dispute_id, phase)
+);
+
+-- A close wins regardless of delivery order. Either event can supply the payment intent.
+CREATE VIEW billing_disputes AS
+SELECT dispute_id, COALESCE(c.charge_id, o.charge_id) AS charge_id,
+       COALESCE(c.payment_intent_id, o.payment_intent_id) AS payment_intent_id,
+       COALESCE(c.phase, o.phase) AS phase, COALESCE(c.status, o.status) AS status,
+       COALESCE(c.occurred_at, o.occurred_at) AS occurred_at,
+       CASE WHEN c.event_id IS NULL THEN o.evidence_due_by END AS evidence_due_by
+FROM (SELECT * FROM billing_dispute_events WHERE phase = 'created') o
+FULL JOIN (SELECT * FROM billing_dispute_events WHERE phase = 'closed') c USING (dispute_id);
 
 CREATE TABLE billing_invoices (
     invoice_id TEXT PRIMARY KEY,
@@ -988,7 +1014,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]))
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57]))
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);
@@ -1737,6 +1763,10 @@ CREATE TABLE blog_channels (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     version INT4 DEFAULT 1 NOT NULL,
     auto_post BOOLEAN DEFAULT false NOT NULL,
+    copy_delay_days INTEGER DEFAULT 0 NOT NULL,
+    CONSTRAINT blog_channels_copy_delay_check CHECK (
+        copy_delay_days BETWEEN 0 AND 365 AND (copy_delay_days = 0 OR kind IN ('devto', 'hashnode'))
+    ),
     CONSTRAINT blog_channels_utm_source_unique UNIQUE (utm_source),
     CONSTRAINT blog_channels_kind_check CHECK (kind IN (
         'devto', 'telegram', 'mastodon', 'bluesky', 'hashnode', 'linkedin', 'youtube', 'x',
@@ -2406,6 +2436,7 @@ CREATE TABLE group_import_uploads (
     preview JSONB,
     result JSONB,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    purpose TEXT DEFAULT 'group' NOT NULL,
     CONSTRAINT group_import_uploads_byte_size_check CHECK (byte_size > 0)
 );
 

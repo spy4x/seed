@@ -51,12 +51,15 @@ The webhook keeps these rules:
 - A subscription event reads the current subscription from Stripe. A failed read gets 500, so
   Stripe retries. After a missed event the plan can stay stale until another event for that
   subscription arrives or [an operator resends the event](billing-operator.md#rejected-signatures).
-- An older event never rolls the plan back. Events are ordered by Stripe's `created` second, then by
-  kind: created, updated, deleted.
-- A new subscription replaces the held one when it pays (trialing or active) and the held one does
-  not, or when the held one is cancelled. One that does not pay never replaces a live one.
+- Events of one subscription are ordered by Stripe's `created` second, then by kind (created,
+  updated, deleted). An older event cannot roll that subscription back.
+- When the held subscription no longer pays, a new trial or active subscription on a known price
+  takes over even if its event predates the held subscription's cancellation or failed payment.
+  Other subscriptions can replace a cancelled one only with a newer or equally ranked event,
+  and a cancellation never replaces another id.
   When a group or person replaces a cancelled subscription, the webhook records its Stripe id in
-  `billing_replaced_subscriptions`. A late payment event for that id queues no refund. An earlier
+  `billing_replaced_subscriptions`. A late payment for that id stays stale and queues no refund
+  even after the replacement ends. An earlier
   payment time alone cannot rule out a second checkout. The history starts at deployment because
   previous replacements left no subscription id in `billing_events`.
 - A new subscription that pays while the held one pays too is a duplicate, such as two checkouts
@@ -129,6 +132,9 @@ When a renewal charge fails, Stripe marks the subscription `past_due` and retrie
 own schedule. The group keeps its plan for `BILLING_GRACE_DAYS` days (default 7), counted from the
 first past-due event. After that it gets the Free plan's limits. Nothing is deleted.
 
+- If the webhook first sees the failure while checking an older update, grace starts when it
+  sees the failure. The failure event can then move the start back to the actual failure date,
+  even if a retry arrived first. A failure before the last recovery belongs to an earlier period.
 - Later past-due events keep the start. Stripe's `unpaid` counts as past due too, so giving up on
   retries does not restart the clock.
 - A payment that makes the subscription active again brings the plan back at once.
@@ -138,7 +144,9 @@ first past-due event. After that it gets the Free plan's limits. Nothing is dele
   that plan.
 - **Only a subscription that has paid gets the grace period.** A trial whose first charge fails goes
   straight to past due, so the group is on Free from the trial's end. The grace keeps a paying
-  customer whose card expired; it does not lengthen a free trial.
+  customer whose card expired; it does not lengthen a free trial. A late active event still
+  establishes eligibility for grace on that subscription. Reading an active status on a trial
+  event does not.
 
 Stripe's retry window, up to about two months, is a separate clock. The grace period bounds free
 use however long Stripe retries. When the retries end, the setting from step 9 of

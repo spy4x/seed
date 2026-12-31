@@ -2,6 +2,7 @@ import type postgres from "postgres"
 import {
   type BillingEvent,
   BillingEventType,
+  type DisputeEvent,
   type PurchaseEvent,
   type SubscriptionEvent,
   SubscriptionStatus,
@@ -72,6 +73,18 @@ export class PostgresBillingRepository implements BillingRepository {
     private readonly plans: readonly Plan[] = PLANS,
     private readonly products: readonly Product[] = PRODUCTS,
   ) {}
+
+  /** One immutable row per phase, even when Stripe delivers it under a second event id. */
+  async applyDispute(event: DisputeEvent): Promise<void> {
+    await this.sql`
+      INSERT INTO billing_dispute_events (
+        event_id, dispute_id, phase, occurred_at, charge_id, payment_intent_id, status, evidence_due_by
+      ) VALUES (
+        ${event.id}, ${event.disputeId}, ${event.phase}, ${event.occurredAt}, ${event.chargeId},
+        ${event.paymentIntentId}, ${event.status}, ${event.evidenceDueBy}
+      ) ON CONFLICT DO NOTHING
+    `
+  }
 
   purchasedProductsOf(groupId: string): Promise<string[]> {
     return purchasedProductsOf(this.sql, groupId)
@@ -240,8 +253,9 @@ export class PostgresBillingRepository implements BillingRepository {
 
   /**
    * Applies one verified webhook event in a single transaction: the event id is stored first, so a
-   * second delivery finds it and changes nothing; then the group's subscription is replaced only
-   * when the event is not older than the one it holds. The first subscription or a change to its
+   * second delivery finds it and changes nothing. An older event cannot roll back the same
+   * subscription. A different one can take over even if its payment predates the held one's
+   * cancellation or failed payment. The first subscription or a change to its
    * plan, status, billing period or cancellation flag records `group.plan.changed` in the outbox.
    * A failure rolls back the event id too, so the provider's retry is applied in full.
    *

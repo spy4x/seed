@@ -61,7 +61,7 @@ three times. The script deletes its four demo accounts at the end, also when it 
 Then, from the worktree root, record the README pictures the same way:
 
 ```bash
-BASE_URL=http://app.localhost systemd-run --user --scope --quiet -p TasksMax=4000 -p MemoryMax=8G timeout 900 deno run -A docs/screenshots/record.ts
+systemd-run --user --scope --quiet -p TasksMax=4000 -p MemoryMax=8G timeout 900 deno run -A docs/screenshots/record.ts
 ```
 
 It signs the demo user `alex.rivera@example.com` up with the code the worker mails, which it

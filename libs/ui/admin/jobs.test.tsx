@@ -363,6 +363,8 @@ describe("admin job page", () => {
 
     expect(text(`[data-e2e="admin-job-error-code"]`)).toBe("MailSendError")
     expect(has(`[data-e2e="admin-job-cancel"]`)).toBe(false)
+    expect(find(`[data-e2e="admin-job-retry"] + [role=tooltip] [data-hotkey-hint]`).textContent)
+      .toBe("R")
     await click(find(`[data-e2e="admin-job-retry"]`))
     expect(events).toEqual([["ask", "retry"]])
   })
@@ -380,6 +382,8 @@ describe("admin job page", () => {
 
     expect(has(`[data-e2e="admin-job-retry"]`)).toBe(false)
     expect(has(`[data-e2e="admin-job-cancel"]`)).toBe(true)
+    expect(find(`[data-e2e="admin-job-run-now"] + [role=tooltip] [data-hotkey-hint]`).textContent)
+      .toBe("N")
     await click(find(`[data-e2e="admin-job-run-now"]`))
     expect(events).toEqual([["act", "runNow"]])
   })

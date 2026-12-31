@@ -410,6 +410,8 @@ export default {
   "GroupImport.browse": "اختيار ملف",
   "GroupImport.chooseAnother": "اختيار ملف آخر",
   "GroupImport.retry": "حاول مجددًا",
+  "GroupImport.uncertain": "تعذّر تأكيد الاستيراد. قد تكون «{name}» ضمن مجموعاتك بالفعل.",
+  "GroupImport.checkGroups": "تحقّق من المجموعات",
   "GroupImport.uncheckedHint": "تحقّق من اتصالك وحاول مجددًا. لم يُحفظ شيء.",
   "GroupImport.more": {
     "zero": "ولا شيء آخر",
@@ -1658,6 +1660,11 @@ export default {
   "NoteEditor.deleteConfirm": "حذف الملاحظة",
   "NoteEditor.text": "النص",
   "NoteEditor.tags": "الوسوم",
+  "EditorSave.local": "تم الحفظ على هذا الجهاز",
+  "EditorSave.note": "هذه الملاحظة بانتظار المزامنة.",
+  "EditorSave.tag": "هذا الوسم بانتظار المزامنة.",
+  "EditorSave.failed": "تعذرت مزامنة التغييرات",
+  "EditorSave.review": "راجع تغييراتك في أعلى الصفحة.",
   "NoteEditorView.createdTitle": "تمت إضافة الملاحظة",
   "NoteEditorView.created": "أُنشئت «{title}».",
   "NoteEditorView.copyTitle": "{title} (نسخة)",
@@ -1688,6 +1695,8 @@ export default {
   "NotePeople.former": "عضو سابق",
   "NotePeople.unnamed": "عضو بلا اسم",
   "NoteSync.gone": "حُذفت هذه الملاحظة أو نُقلت إلى مجموعة أخرى بينما كنت دون اتصال.",
+  "NoteSync.limit":
+    "بلغت هذه المجموعة الحد الأقصى لعدد الملاحظات في خطتها. ملاحظتك محفوظة على هذا الجهاز. احذف ملاحظة أخرى في هذه المجموعة، ثم افتح هذه الملاحظة واحفظها مجددًا.",
   "NoteSync.version": "عدّل أحدهم هذه الملاحظة بينما كنت دون اتصال.",
   "NotFound.title": "الصفحة غير موجودة",
   "NotFound.description":
@@ -1735,7 +1744,9 @@ export default {
   "Notes.deletedLoading": "جارٍ تحميل الملاحظات المحذوفة…",
   "Notes.deletedEmpty": "لا ملاحظات محذوفة",
   "Notes.loading": "جارٍ تحميل الملاحظات…",
+  "Notes.loadMore": "عرض المزيد",
   "Notes.offlineUnavailable": "الملاحظات غير متاحة بلا اتصال بعد",
+  "Notes.olderOffline": "اتصل بالإنترنت لرؤية الملاحظات الأقدم.",
   "Notes.offlineHint": "اتصل بالإنترنت لتحميل ملاحظات هذه المجموعة على هذا الجهاز.",
   "Notes.empty": "لا ملاحظات بعد",
   "Notes.emptyHint": "الملاحظات التي تكتبها هنا يراها كل أعضاء {group}.",
@@ -2278,22 +2289,23 @@ export default {
   "SignInMethods.onlyLinked": "هذه طريقتك الوحيدة لتسجيل الدخول، لذا لا يمكنك إلغاء ربطها.",
   "SignInMethods.passkeyNotSaved": "تعذّر حفظ مفتاح المرور. حاول مجددًا.",
   "SignInMethods.passkeyOnDevice": "على هذا الجهاز مفتاح مرور لحسابك بالفعل.",
-  "SignInReview.notice":
-    "أعدت تعيين كلمة المرور. ما زالت الطرق الأخرى لتسجيل الدخول إلى حسابك تعمل.",
+  "SignInReview.notice": "أعدت تعيين كلمة المرور. ما زالت هناك طرق أخرى للوصول إلى حسابك.",
   "SignInReview.review": "مراجعة",
-  "SignInReview.title": "طرق أخرى لتسجيل الدخول",
+  "SignInReview.title": "طرق أخرى للوصول إلى حسابك",
   "SignInReview.intro":
-    "أعدت تعيين كلمة المرور في <date></date>. كل ما في هذه القائمة ما زال يتيح الوصول إلى حسابك من دونها. إن كنت قد أضفته كله بنفسك، فيمكنك الاحتفاظ به. وإلا فأزله.",
-  "SignInReview.someInSecurity": "إزالة بعضها فقط من قسم الأمان",
+    "أعدت تعيين كلمة المرور في <date></date>. احتفظ بما أضفته بنفسك. لست متأكدًا؟ أزله. يمكنك إضافته مجددًا.",
+  "SignInReview.someInSecurity": "إدارة طرق تسجيل الدخول في قسم الأمان",
   "SignInReview.removing":
-    "عند الإزالة سيُسجَّل خروج كل جهاز دخل بأي مما في هذه القائمة. تبقى كلمة المرور صالحة. لاستخدام مفتاح مرور أو حساب مرتبط من جديد، أضفه مرة أخرى من ملفك الشخصي.",
+    "عند الإزالة سيُسجَّل الخروج من كل جهاز استخدم طرق تسجيل الدخول هذه. تبقى كلمة المرور صالحة.",
   "SignInReview.removingCurrent":
-    "عند الإزالة سيُسجَّل خروج كل جهاز دخل بأي مما في هذه القائمة، بما فيه هذا الجهاز. سجّل الدخول من جديد بكلمة المرور. لاستخدام مفتاح مرور أو حساب مرتبط من جديد، أضفه مرة أخرى من ملفك الشخصي.",
+    "عند الإزالة سيُسجَّل الخروج من كل جهاز استخدم طرق تسجيل الدخول هذه، بما فيه هذا الجهاز. سجّل الدخول مجددًا بكلمة المرور.",
   "SignInReview.passkeysToo": "احذف أيضًا من مدير كلمات المرور مفاتيح المرور التي أزلتها من حسابك.",
   "SignInReview.telegramToo":
-    "تلغي الإزالة أيضًا ربط محادثة Telegram التي تتلقى إشعاراتك ويمكنها التصرف باسمك. لإلغاء ربط المحادثة وحدها، انتقل إلى «الإشعارات» في ملفك الشخصي.",
-  "SignInReview.passwordHint":
-    "استخدم كلمة المرور الجديدة. نطلبها في كلا الخيارين كي لا يقرر أحد غيرك.",
+    "يُلغي هذا أيضًا ربط محادثة Telegram التي يمكنها التصرف باسمك. لإلغاء ربط المحادثة وحدها، انتقل إلى «الإشعارات» في ملفك الشخصي.",
+  "SignInReview.telegramOnly":
+    "تُلغي الإزالة ربط محادثة Telegram التي تتلقى إشعاراتك ويمكنها التصرف باسمك. تبقى كلمة المرور صالحة. لاستخدام المحادثة مجددًا، اربطها من قسم «الإشعارات» في ملفك الشخصي.",
+  "SignInReview.password": "كلمة المرور الجديدة",
+  "SignInReview.passwordHint": "كلا الخيارين يتطلب كلمة المرور.",
   "SignInReview.removeAll": "إزالة الكل",
   "SignInReview.removeBusy": "جارٍ الإزالة…",
   "SignInReview.keepAll": "الاحتفاظ بالكل",
@@ -2303,7 +2315,8 @@ export default {
   "SignInReview.removedBody": "سُجّل خروج الأجهزة التي دخلت بهذه الطرق. تبقى كلمة المرور صالحة.",
   "SignInReview.removedHere": "سُجّل خروج هذا الجهاز أيضًا. سجّل الدخول بكلمة المرور.",
   "SignInReview.kept": "لم يُزَل شيء",
-  "SignInReview.keptBody": "يمكنك إزالة أي طريقة لتسجيل الدخول متى شئت من ملفك الشخصي.",
+  "SignInReview.telegramRemoved": "أُلغي ربط محادثة Telegram. تبقى كلمة المرور صالحة.",
+  "SignInReview.keptBody": "يمكنك إزالة أيّ من هذه العناصر متى شئت من ملفك الشخصي.",
   "SupportView.viewing": "أنت تعرض حساب <person>{person}</person>",
   "SupportView.user": "المستخدم رقم {id}",
   "SupportView.by": "عرض للقراءة فقط فتحه <operator>{operator}</operator>. لا يمكن تغيير أي شيء.",

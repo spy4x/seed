@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import type { APIRequestContext, BrowserContext } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
@@ -89,11 +90,7 @@ test.describe(`the admin app's groups`, () => {
       // The owner makes a group with an invitation link; a second person joins it as an editor.
       await signUp(request, ownerEmail)
       const groupId = uuidV7()
-      const created = await request.post(`${appBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: groupName },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(request, headers, { id: groupId, name: groupName })
       await payForGroup(request, appBase, groupId)
       const invited = await request.post(`${appBase}/api/groups/${groupId}/invitations`, {
         headers,
@@ -241,11 +238,7 @@ test.describe(`the admin app's groups`, () => {
       await signUp(request, ownerEmail)
       const me = await (await request.get(`${appBase}/api/auth/me`)).json()
       const groupId = uuidV7()
-      const created = await request.post(`${appBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: groupName },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(request, headers, { id: groupId, name: groupName })
       await payForGroup(request, appBase, groupId)
       for (let note = 0; note < 3; note++) {
         const noteId = uuidV7()
@@ -353,11 +346,7 @@ test.describe(`the admin app's groups`, () => {
       // may get a gift.
       await signUp(request, ownerEmail)
       const groupId = uuidV7()
-      const created = await request.post(`${appBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: groupName },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(request, headers, { id: groupId, name: groupName })
       await signOut(request)
       await signUp(request, operatorEmail)
       await signOut(request)

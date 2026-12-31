@@ -231,8 +231,8 @@ steps:
   secrets:
     # Scans the commits for secrets with gitleaks (#494), beside `install`. A pull request scans its
     # own commits, from where it left the target branch, so a key added in one commit and removed
-    # in a later one still fails it. Every other event scans the whole history of the commit
-    # (about 600 commits, seconds): that needs no previous commit, which a first push or a
+    # in a later one still fails it. Every other event scans the whole history of the commit.
+    # That needs no previous commit, which a first push or a
     # force-push lacks. `--redact` keeps the values out of the log; reviewed findings are in
     # .gitleaksignore. The image is on ghcr.io, out of Docker Hub's pull limit (#923), and ships
     # git.
@@ -306,6 +306,7 @@ steps:
       # The test files run four at a time. Each works in a schema, database or key prefix of its
       # own, so they never meet; one after another they took 15 to 18 minutes.
       - DENO_JOBS=4 deno task test:integration --parallel
+      - bash infra/scripts/blog-site-languages.sh
     depends_on: [install, secrets]
 
   backup-restore:

@@ -19,7 +19,7 @@ what is running and how it is deployed.
 
 `deno task staged start` starts a candidate of the release in `infra/envs/.env` beside the running
 one and proves it ready. `start` sends the candidate no traffic; `switch` and `finish` move public
-reads to it and back. `deno task deploy` runs none of them.
+reads to it and back. [Ordinary deploys](deploy-updates.md) do this automatically when safe.
 
 ```sh
 deno task staged start                  # build the release's images first
@@ -82,6 +82,9 @@ deno task staged finish         # reads go back, the candidate is removed
 - `compose up` failed: the candidate keeps serving public reads. Fix the release, run
   `deno task compose up -d`, then `deno task staged finish`.
 - To go back instead, deploy the previous commit, then `deno task staged finish`.
+- The fix adds a migration: run `deno task deploy` again. The
+  [maintenance response](#maintenance-during-an-incompatible-migration) takes over from the
+  candidate, which is removed.
 - `deno task staged stop` ends it at once, at the cost of the public routes to the candidate: reads
   then depend on the live containers.
 - A host reboot does not restart the candidate or the switch. Start the live release, then
@@ -90,6 +93,36 @@ deno task staged finish         # reads go back, the candidate is removed
 `deno task staged:rehearse` runs all of this against real Docker, in a throwaway project with its
 own Traefik, proxy network and storage, and removes what it created. It builds the images first.
 `deno task staged:rehearse switch` rehearses only the switch.
+
+#### Maintenance during an incompatible migration
+
+[Deploy](deploy-updates.md) automatically covers pending migrations on Docker with the Deno
+runtime, a public front and the proxy above. To perform the same operation manually on the server,
+keep the project, hosts and enabled fronts unchanged. `cover` also takes over from a candidate
+that is serving: once the temporary response answers, it removes the candidate and its switch.
+
+1. Hold both server locks throughout the operation. From the live app directory, run
+   `flock -n "$PWD.deploy.lock" flock -n "$PWD.step.lock" bash`. Continue in that shell only if
+   it opened. Build the images and run `deno task compose check-migrations`, including the
+   [backup check](deploy-updates.md#pending-migrations-need-a-backup).
+2. While the website and app still answer, run `deno task staged cover`. Wait for success before
+   stopping anything. On failure leave the live release running. Retry `cover` to confirm the
+   response or run `deno task staged uncover` to return to the healthy release.
+3. Run the upgrade with a single live stack. The separate `<PROJECT>-maintenance` project answers
+   public HTTPS reads (`GET` and `HEAD`) with 503, `Retry-After: 60` and `Cache-Control: no-store`.
+   It runs no worker or API and accepts no writes. It does not stop traffic to the live API or
+   drain workers. Stop incompatible writers before applying the migration.
+4. Run `deno task staged uncover`. It checks the enabled fronts and `/api/health` through the proxy
+   using `X-Release-Live: 1`, then removes the temporary route and checks ordinary reads. The
+   header bypasses maintenance, so never rely on it for access control. If readiness fails, the
+   response stays in place. Repair the release, run `deno task compose up -d` and retry `uncover`.
+   If the final public check fails, the temporary route is already gone. Check the proxy and
+   repeat `uncover` to verify recovery. Exit the shell to release both locks.
+
+`deno task staged:rehearse maintenance` runs the deploy's migration check and start in a throwaway
+project. It starts with reads switched to a candidate, stops both fronts, checks the temporary
+response through Traefik during a slow migration and verifies the articles, feeds, sitemap and
+draft on recovery.
 
 ## Services in compose
 

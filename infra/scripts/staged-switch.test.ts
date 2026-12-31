@@ -1,8 +1,10 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
+import { stub } from "@std/testing/mock"
 import { type Model, readAction, type StagedHost, startCandidate } from "./staged-release.ts"
 import { type SwitchRequest, waitFor, type Want } from "./staged-switch-probe.ts"
-import { finishSwitch, stopSwitch, switchModel, switchReads } from "./staged-switch.ts"
+import { maintenanceResponse } from "./staged-maintenance.ts"
+import { finishSwitch, maintenance, stopSwitch, switchModel, switchReads } from "./staged-switch.ts"
 
 const ENV = { PROJECT: `app`, ENV: `prod`, DOMAIN: `app.test`, MPA_DOMAIN: `www.test` }
 const NAMES = { mpa: `app-candidate-candidate-mpa-1`, spa: `app-candidate-candidate-spa-1` }
@@ -237,6 +239,201 @@ function host(fake: Fake = {}) {
 const CONNECTS = [`connect ${NAMES.mpa}`, `connect ${NAMES.spa}`]
 const DOWNS = [`down app-switch`, `down app-candidate`]
 
+Deno.test(`maintenance answers 503 with a retry interval and no caching`, () => {
+  const response = maintenanceResponse()
+  expect(response.status).toBe(503)
+  expect(response.headers.get(`retry-after`)).toBe(`60`)
+  expect(response.headers.get(`cache-control`)).toBe(`no-store`)
+})
+
+Deno.test(`a third healthy answer arriving at the deadline cannot uncover the release`, async () => {
+  let now = 0
+  using _clock = stub(Date, `now`, () => now)
+  const report = await waitFor(
+    { urls: [`https://www.test/`], want: `live`, timeoutMs: 3 },
+    (url) => {
+      now++
+      return Promise.resolve({ url, status: 200, candidate: false })
+    },
+    0,
+  )
+  expect(report.ok).toBe(false)
+})
+
+Deno.test(`cover and uncover take no arguments`, () => {
+  for (const action of [`cover`, `uncover`]) {
+    expect(readAction([action])).toEqual({ action })
+    expect(readAction([action, `--article`, `tea`])).toBeUndefined()
+  }
+})
+
+for (const missing of [undefined, `mpa`, `spa`] as const) {
+  Deno.test(`cover routes only enabled public reads and redirects (disabled: ${missing})`, async () => {
+    const model = live()
+    Object.assign(
+      model.services.mpa.labels!,
+      router(`http-mpa-app`, {
+        rule: MPA_RULE,
+        entrypoints: `web`,
+        middlewares: `https-redirect-app`,
+        service: `noop@internal`,
+      }),
+    )
+    if (missing === `mpa`) delete model.services.mpa
+    if (missing === `spa`) model.services.spa.scale = 0
+    const fake = maintenanceHost(model)
+    const result = await maintenance({ env: ENV }, fake, `cover`)
+    expect(result.success).toBe(true)
+    const deployed = fake.deployed[0]
+    expect(deployed.name).toBe(`app-maintenance`)
+    expect(Object.keys(deployed.services).sort()).toEqual([`cover`, `probe`])
+    expect(JSON.stringify(deployed)).not.toContain(`p$$w`)
+    expect(Object.keys(deployed.networks)).toEqual([`proxy`])
+    const labels = deployed.services.cover.labels!
+    const reads = [`mpa`, `spa`].filter((name) => name !== missing)
+    const redirects = missing === `mpa` ? [`http`] : [`http`, `http-mpa`, `redirect-mpa`]
+    expect(routers(labels)).toEqual(
+      [...reads, ...redirects].map((name) => `${name}-app-maintenance`).sort(),
+    )
+    for (const name of redirects) {
+      expect(labels[`traefik.http.routers.${name}-app-maintenance.service`]).toBe(`noop@internal`)
+    }
+    for (const name of reads) {
+      const prefix = `traefik.http.routers.${name}-app-maintenance.`
+      const rule = labels[prefix + `rule`]
+      expect(rule).toContain(name === `mpa` ? MPA_RULE : SPA_RULE)
+      expect(rule).toContain("Method(`GET`) || Method(`HEAD`)")
+      expect(rule).toContain("!Header(`X-Release-Live`, `1`)")
+      // Two above the live router, so also above the candidate switch's copy.
+      expect(labels[prefix + `priority`]).toBe(String(name === `mpa` ? MPA_RULE.length + 2 : 9))
+    }
+    expect(fake.steps).toEqual([`lock`, `answered`, `up`, `covered`, ...REMOVED, `unlock`])
+  })
+}
+
+/** How `cover` clears the candidate projects when no public route leads to them. */
+const REMOVED = [`down app-switch`, `down app-candidate`]
+
+/** The maintenance project's engine, with an existing cover, switch or failed step. */
+function maintenanceHost(model = live(), on = false, failure = ``, active = false) {
+  const steps: string[] = []
+  const deployed: Model[] = []
+  const staged: StagedHost = {
+    log: () => {},
+    ask: (_engine, args, _timeout, input) => {
+      let stdout = ``
+      if (args.includes(`config`)) stdout = JSON.stringify(model)
+      else if (args.includes(`run`) && args.includes(`--name`)) {
+        steps.push(`lock`)
+        stdout = `probe-id`
+      } else if (args[0] === `ps`) {
+        stdout = args.includes(`label=com.docker.compose.project=app-switch`)
+          ? active ? `switch-id` : ``
+          : on
+          ? `cover-id`
+          : ``
+      } else if (args.includes(`up`)) {
+        deployed.push(JSON.parse(input!))
+        steps.push(`up`)
+      } else if (args.includes(`exec`)) {
+        const { want, urls } = JSON.parse(args.at(-1)!) as SwitchRequest
+        if (want === `live`) expect(urls).toContain(`https://app.test/api/health`)
+        steps.push(want)
+        stdout = JSON.stringify({ ok: want !== failure, answers: [] })
+      } else if (args[0] === `rm`) {
+        steps.push(args.at(-1) === `probe-id` ? `unlock` : `remove ${args.at(-1)}`)
+      } else if (args.includes(`down`)) steps.push(`down ${args[2]}`)
+      else throw new Error(args.join(` `))
+      // A check that fails answers `ok: false` above; only these commands exit with a failure.
+      const commands = [`lock`, `up`, `remove cover-id`, `remove switch-id`, `unlock`]
+      const failed = [...commands, `down app-candidate`].includes(failure) &&
+        failure === steps.at(-1)
+      return Promise.resolve({ code: failed ? 1 : 0, stdout, stderr: `` })
+    },
+  }
+  return { ...staged, steps, deployed }
+}
+
+Deno.test(`cover refuses a front without a public router before starting anything`, async () => {
+  const model = live()
+  delete model.services.mpa.labels![`traefik.http.routers.mpa-app.rule`]
+  const fake = maintenanceHost(model)
+  const result = await maintenance({ env: ENV }, fake, `cover`)
+  expect(result.success).toBe(false)
+  expect(result.error).toContain(`No public router for mpa`)
+  expect(fake.steps).toEqual([])
+})
+
+Deno.test(`cover refuses without enabled fronts`, async () => {
+  const model = live()
+  delete model.services.mpa
+  model.services.spa.deploy = { replicas: 0 }
+  const fake = maintenanceHost(model)
+  expect((await maintenance({ env: ENV }, fake, `cover`)).success).toBe(false)
+  expect(fake.steps).toEqual([])
+})
+
+for (
+  const [action, on, failure, success, steps] of [
+    [`cover`, false, `lock`, false, [`lock`]],
+    [`cover`, false, `answered`, false, [`lock`, `answered`, `unlock`]],
+    [`cover`, false, `up`, false, [`lock`, `answered`, `up`, `unlock`]],
+    [`cover`, false, `covered`, false, [`lock`, `answered`, `up`, `covered`, `unlock`]],
+    [`cover`, false, `unlock`, false, [`lock`, `answered`, `up`, `covered`, ...REMOVED, `unlock`]],
+    [`cover`, true, ``, true, [`lock`, `covered`, ...REMOVED, `unlock`]],
+    [`cover`, true, `down app-candidate`, false, [`lock`, `covered`, ...REMOVED, `unlock`]],
+    [`cover`, true, `covered`, false, [`lock`, `covered`, `unlock`]],
+    [`uncover`, true, `live`, false, [`lock`, `live`, `unlock`]],
+    [`uncover`, true, `remove cover-id`, false, [`lock`, `live`, `remove cover-id`, `unlock`]],
+    [`uncover`, true, `back`, false, [`lock`, `live`, `remove cover-id`, `back`, `unlock`]],
+    [`uncover`, true, ``, true, [`lock`, `live`, `remove cover-id`, `back`, `unlock`]],
+    [`uncover`, false, ``, true, [`lock`, `back`, `unlock`]],
+  ] as const
+) {
+  Deno.test(`${action} with cover=${on} and failure=${failure || "none"}`, async () => {
+    const fake = maintenanceHost(live(), on, failure)
+    const result = await maintenance({ env: ENV }, fake, action)
+    expect(fake.steps).toEqual(steps)
+    expect(result.success).toBe(success)
+  })
+}
+
+for (
+  const [action, failure, success, steps] of [
+    [`cover`, ``, true, [`covered`, `remove switch-id`, `back`, ...REMOVED]],
+    [`cover`, `covered`, false, [`covered`]],
+    [`cover`, `remove switch-id`, false, [`covered`, `remove switch-id`]],
+    [`uncover`, ``, false, []],
+  ] as const
+) {
+  Deno.test(`${action} under an active switch with failure=${failure || "none"}`, async () => {
+    const fake = maintenanceHost(live(), true, failure, true)
+    const result = await maintenance({ env: ENV }, fake, action)
+    expect(fake.steps).toEqual([`lock`, ...steps, `unlock`])
+    expect(result.success).toBe(success)
+    // A failed removal keeps the cover: nothing removes it.
+    expect(fake.steps).not.toContain(`remove cover-id`)
+  })
+}
+
+for (
+  const [status, retry, cache, ok] of [
+    [503, `60`, `no-store`, true],
+    [404, `60`, `no-store`, false],
+    [503, undefined, `no-store`, false],
+    [503, `60`, undefined, false],
+  ] as const
+) {
+  Deno.test(`cover needs 503 and both headers: ${status} ${retry} ${cache}`, async () => {
+    const report = await waitFor(
+      { urls: [`https://www.test/`], want: `covered`, timeoutMs: ok ? 1000 : 0 },
+      (url) => Promise.resolve({ url, status, candidate: false, retry, cache }),
+      0,
+    )
+    expect(report.ok).toBe(ok)
+  })
+}
+
 for (const candidate of [`none`, `unhealthy`, `exited`] as const) {
   Deno.test(`switch refuses a candidate that is ${candidate} and changes nothing`, async () => {
     const fake = host({ candidate })
@@ -389,6 +586,10 @@ Deno.test(`the command line takes switch and finish with no argument`, () => {
 for (
   const [want, status, marker, live, ok] of [
     [`reachable`, 200, true, false, true],
+    [`answered`, 502, false, false, true],
+    [`answered`, 404, false, false, true],
+    [`answered`, 0, false, false, false],
+    [`reachable`, 502, false, false, false],
     [`candidate`, 200, true, false, true],
     [`candidate`, 200, false, false, false],
     [`live`, 200, false, true, true],

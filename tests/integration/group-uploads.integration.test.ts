@@ -4,13 +4,16 @@ import { PlanError } from "@domain/billing"
 import {
   GROUP_EXPORT_FORMAT,
   GROUP_EXPORT_VERSION,
+  GROUP_IMPORT_MAX_BYTES,
   GROUP_IMPORT_PART_BYTES,
   GroupError,
   GroupImportError,
 } from "@domain/groups"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { removeOldGroupImportUploads } from "@server/groups/purge-import-uploads.ts"
+import { PostgresGroupPorter } from "@server/groups/postgres-group-porter.ts"
 import { PostgresGroupUploads } from "@server/groups/postgres-group-uploads.ts"
+import { PostgresJobUploads } from "@server/imports/postgres-import-parts.ts"
 import type { PortableAggregate } from "@server/groups/portable.ts"
 import { PORTABLE_AGGREGATES } from "../../apps/api/services/db-base.ts"
 import { insertUser, withSchema } from "./group-team.ts"
@@ -77,6 +80,33 @@ const run = (uploads: PostgresGroupUploads, userId: number, uploadId: string) =>
 const reasonOf = (promise: Promise<unknown>) =>
   promise.then(() => "done", (error) => (error as GroupError).code)
 
+Deno.test("a group export over 5 MiB restores note bodies and tag links", async () => {
+  await withSchema(async (sql) => {
+    const userId = await insertUser(sql)
+    const uploads = new PostgresGroupUploads(sql, PORTABLE_AGGREGATES)
+    const source = await run(uploads, userId, await upload(uploads, userId, exportFile(900)))
+    const porter = new PostgresGroupPorter(sql, PORTABLE_AGGREGATES)
+    const file = await porter.exportGroup(source.group.id, userId)
+    let text = ""
+    for await (const chunk of file.chunks) text += chunk
+    const bytes = new TextEncoder().encode(text)
+    expect(bytes.length).toBeGreaterThan(GROUP_IMPORT_MAX_BYTES)
+
+    const id = await upload(uploads, userId, bytes)
+    const preview = await uploads.check(userId, id, NO_CAP)
+    const copy = await run(uploads, userId, id)
+    expect(copy.parts).toEqual(preview.parts)
+    expect(copy.group.id).not.toBe(source.group.id)
+    const [{ count }] = await sql`
+      SELECT count(DISTINCT n.id)::int AS count FROM notes n
+      JOIN note_tags nt ON nt.note_id = n.id
+      JOIN tags t ON t.id = nt.tag_id AND t.group_id = n.group_id
+      WHERE n.group_id = ${copy.group.id} AND n.body = repeat('x', 6144) AND t.name = 'home'
+    `
+    expect(count).toBe(900)
+  })
+})
+
 Deno.test("a file over 5 MiB is uploaded, checked and imported once, tags linked", async () => {
   await withSchema(async (sql) => {
     const userId = await insertUser(sql)
@@ -98,6 +128,7 @@ Deno.test("a file over 5 MiB is uploaded, checked and imported once, tags linked
     const [first] = both as PromiseFulfilledResult<typeof again>[]
     expect(JSON.parse(JSON.stringify(again))).toEqual(JSON.parse(JSON.stringify(first.value)))
     expect(await uploads.finished(userId, id)).toEqual(again)
+    expect(await reasonOf(uploads.putPart(userId, id, 0, file))).toBe("IMPORT_UPLOAD_FINISHED")
     expect(await written(sql)).toEqual({
       groups: 1,
       notes: 1_100,
@@ -127,6 +158,117 @@ Deno.test("a retried preview reads no parts, freezes the file and still checks c
       .rejects.toThrow(PlanError)
     expect(await written(sql)).toEqual(NOTHING)
     expect((await run(uploads, userId, id)).parts).toEqual(summary.parts)
+  })
+})
+
+Deno.test("job parts replay over 5 MiB twice in order, one query per requested part", async () => {
+  await withSchema(async (sql, queries) => {
+    const owner = await insertUser(sql)
+    const jobs = new PostgresJobUploads(sql)
+    const { id, partBytes } = await jobs.start(owner, 5 * GROUP_IMPORT_PART_BYTES + 1)
+    await jobs.putPart(owner, id, 5, Uint8Array.of(99))
+    await jobs.putPart(owner, id, 5, Uint8Array.of(5))
+    expect(await reasonOf(jobs.read(owner, id, async () => {}))).toBe("IMPORT_UPLOAD_INCOMPLETE")
+    for (let index = 4; index >= 0; index--) {
+      await jobs.putPart(owner, id, index, new Uint8Array(partBytes).fill(index))
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      const start = queries.length
+      await jobs.read(owner, id, async (parts) => {
+        let index = 0
+        for await (const part of parts) {
+          expect(queries.slice(start).filter((q) => q.includes("SELECT parts.data")).length)
+            .toBe(index + 1)
+          expect(part.length).toBe(index === 5 ? 1 : partBytes)
+          expect(part.every((byte) => byte === index)).toBe(true)
+          index++
+        }
+        expect(index).toBe(6)
+      })
+    }
+    expect(await written(sql)).toEqual(NOTHING)
+  })
+})
+
+Deno.test("job parts and group uploads coexist and reject other owners and purposes", async () => {
+  await withSchema(async (sql) => {
+    const owner = await insertUser(sql)
+    const stranger = await insertUser(sql)
+    const jobs = new PostgresJobUploads(sql)
+    const groups = new PostgresGroupUploads(sql, PORTABLE_AGGREGATES)
+    const file = exportFile(1)
+    const groupId = await upload(groups, owner, file)
+    const { id } = await jobs.start(owner, file.length)
+    await jobs.putPart(owner, id, 0, file)
+    for (const [user, key] of [[stranger, id], [owner, groupId]] as const) {
+      expect(await reasonOf(jobs.read(user, key, async () => {}))).toBe("UPLOAD_NOT_FOUND")
+      expect(await reasonOf(jobs.putPart(user, key, 0, file))).toBe("UPLOAD_NOT_FOUND")
+      await jobs.remove(user, key)
+    }
+    expect(await reasonOf(groups.finished(owner, id))).toBe("UPLOAD_NOT_FOUND")
+    expect(await reasonOf(groups.check(owner, id, NO_CAP))).toBe("UPLOAD_NOT_FOUND")
+    expect(await reasonOf(run(groups, owner, id))).toBe("UPLOAD_NOT_FOUND")
+    expect(await reasonOf(groups.putPart(owner, id, 0, file))).toBe("UPLOAD_NOT_FOUND")
+    await groups.remove(owner, id)
+    await groups.check(owner, groupId, NO_CAP)
+    await groups.start(owner, 1)
+    await jobs.read(owner, id, async (parts) => {
+      expect(new Uint8Array((await parts.next()).value)).toEqual(file)
+    })
+    expect(await written(sql)).toEqual(NOTHING)
+  })
+})
+
+Deno.test("job parts stay locked during reads and survive a failed reader until expiry", async () => {
+  await withSchema(async (sql) => {
+    const owner = await insertUser(sql)
+    const jobs = new PostgresJobUploads(sql)
+    const { id } = await jobs.start(owner, 1)
+    await jobs.putPart(owner, id, 0, Uint8Array.of(7))
+    await sql`UPDATE group_import_uploads SET updated_at = now() - interval '25 hours'`
+    await expect(jobs.read(owner, id, async (parts) => {
+      expect(await reasonOf(jobs.start(owner, 1))).toBe("IMPORT_BUSY")
+      expect(await reasonOf(jobs.putPart(owner, id, 0, Uint8Array.of(8)))).toBe("IMPORT_BUSY")
+      expect(await removeOldGroupImportUploads(sql)).toBe(0)
+      expect((await parts.next()).value[0]).toBe(7)
+      throw new Error("reader failed")
+    })).rejects.toThrow("reader failed")
+    await jobs.read(owner, id, async (parts) => {
+      expect((await parts.next()).value[0]).toBe(7)
+    })
+    expect(await removeOldGroupImportUploads(sql)).toBe(1)
+    expect(await sql`SELECT part FROM group_import_upload_parts`).toHaveLength(0)
+  })
+})
+
+Deno.test("cancelling a job upload removes its parts", async () => {
+  await withSchema(async (sql) => {
+    const owner = await insertUser(sql)
+    const jobs = new PostgresJobUploads(sql)
+    const { id } = await jobs.start(owner, 1)
+    await jobs.putPart(owner, id, 0, Uint8Array.of(1))
+    await jobs.remove(owner, id)
+    expect(await reasonOf(jobs.read(owner, id, async () => {}))).toBe("UPLOAD_NOT_FOUND")
+    expect(await sql`SELECT part FROM group_import_upload_parts`).toHaveLength(0)
+  })
+})
+
+Deno.test("part storage refuses empty files and invalid indexes or lengths", async () => {
+  await withSchema(async (sql) => {
+    const owner = await insertUser(sql)
+    const uploads = new PostgresGroupUploads(sql, PORTABLE_AGGREGATES)
+    for (const size of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(await reasonOf(uploads.start(owner, size))).toBe("INVALID_REQUEST")
+    }
+    const { id, partBytes } = await uploads.start(owner, GROUP_IMPORT_PART_BYTES + 1)
+    for (const index of [-1, 0.5, 2, NaN]) {
+      expect(await reasonOf(uploads.putPart(owner, id, index, new Uint8Array(partBytes))))
+        .toBe("INVALID_REQUEST")
+    }
+    for (const length of [0, 2, partBytes]) {
+      expect(await reasonOf(uploads.putPart(owner, id, 1, new Uint8Array(length))))
+        .toBe("INVALID_REQUEST")
+    }
   })
 })
 

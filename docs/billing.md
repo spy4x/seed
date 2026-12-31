@@ -7,9 +7,9 @@ Each group has one subscription, paid by the group's owner. A group without a pa
 on the Free plan. A person can also hold one subscription of their own, a
 [personal plan](#personal-plans). Stripe owns the money and the subscription. The app keeps only
 what Stripe's webhooks report and never decides a plan on its own. For a subscription event, the
-webhook reads the subscription again from Stripe and stores that answer, not the event's copy:
-events arrive out of order and some never arrive, so only the read is current. A failed read answers
-500, and Stripe sends the event again.
+webhook reads the subscription again from Stripe for the current plan and status. The event's own
+status tells the app whether the subscription was active or past due at the time of the event.
+A failed read answers 500, and Stripe sends the event again.
 
 **You need:**
 
@@ -81,7 +81,7 @@ Test mode moves no money. Test keys start with `sk_test_`, and test cards such a
    ```sh
    stripe login
    stripe listen --forward-to http://app.localhost/api/webhooks/billing \
-     --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed,charge.refunded
+     --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed,charge.refunded,charge.dispute.created,charge.dispute.closed
    ```
 
    The webhook takes events on the API release `@spy4x/billing` pins as `STRIPE_API_VERSION`,
@@ -109,6 +109,24 @@ new checkout with 409 `ALREADY_SUBSCRIBED`. The group drops to Free after the gr
 way ([failed payments](billing-lifecycle.md#failed-payments)).
 
 To test, open a group's **Billing** tab as its owner and press **Start 14-day free trial**.
+
+## Verify receipts and invoice history
+
+Stripe sends [payment and refund receipts](https://docs.stripe.com/receipts). Seed sends
+[trial, failed payment and plan ending notices](billing-lifecycle.md#notices). Leave receipts
+to Stripe so customers get only one copy.
+
+1. In the Stripe Dashboard, open **Settings → Business → Customer emails → Payments**. Turn on
+   **Successful payments** and **Refunds**. Check the business's public contact details and
+   confirm Stripe has the intended recipient's email address for the payment.
+2. In the [customer portal settings](https://docs.stripe.com/customer-management/configure-portal),
+   check **Invoice history visible**. As a test group owner with a paid subscription invoice,
+   open the portal from **Billing** and download that invoice. Stripe creates subscription
+   invoices automatically. A one-time Checkout payment needs invoice creation enabled separately
+   to produce an invoice.
+3. In test mode, make a test payment and refund it. Send both receipts manually from the
+   Dashboard to your own test inbox and check the amounts. Test payments never trigger automatic
+   receipt emails, so this leaves live delivery unverified.
 
 ## Sell a yearly price
 
@@ -302,7 +320,7 @@ it owns, the plan it is given and the plan it subscribes to; on a tie the owned 
 shown. The plan belongs to the group, so a transfer of ownership keeps it.
 
 **What ends it.** Only a full refund. A chargeback (a dispute the buyer opens with their bank) does
-not end an owned plan, so decide by hand what to do about one.
+not end an owned plan. [Handle the dispute in Stripe](billing-operator.md#chargebacks).
 
 **Add one.** Add the product to `PRODUCTS`, its price variable to the settings, and its price id
 in `productRefs` (`libs/server/billing/setup.ts`), as `credits` does. Name it in the message
@@ -361,8 +379,10 @@ id. The webhook reads it on every event and stores the subscription in `user_sub
 customer in `user_billing_customers`, never in a group's tables. An event without a usable reference
 goes to the group or person whose Stripe customer it names. The
 [webhook's rules](billing-lifecycle.md#checkout-and-webhooks) hold for a person as for a group: a
-repeated event changes nothing, an older event never replaces a newer one, and a second
-subscription paid side by side is cancelled and refunded, recorded in
+repeated event changes nothing. An older event cannot roll back the same subscription. A new
+trial or payment on a known price can take over even if it predates the old subscription's
+cancellation or failed payment. A second subscription paid side by side is cancelled and refunded,
+recorded in
 `billing_duplicate_subscriptions` with `user_id`.
 
 ## Managed Payments
@@ -386,11 +406,15 @@ for every checkout, subscriptions and one-time purchases alike.
 
 1. In the Stripe dashboard, in live mode, create the same product and price, and set up the
    portal and failed payments as in steps 8 and 9 above.
+   Recheck the live [receipt and portal settings](#verify-receipts-and-invoice-history).
+   Keep payment and refund email delivery marked unverified until you have evidence of each
+   from normal live activity. Never make a live charge or refund to test delivery.
 2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` on the API release
-   `2026-09-30.endive` (step 4 above says why), with these eight events:
+   `2026-09-30.endive` (step 4 above says why), with these ten events:
    `customer.subscription.created`, `customer.subscription.updated`,
    `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`,
-   `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `charge.refunded`.
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`,
+   `charge.dispute.created` and `charge.dispute.closed`.
    Without the two checkout events, a paid one-time purchase is never recorded; without
    `charge.refunded`, a refunded one still counts. The dashboard creates an endpoint on the latest
    release only; for another one, create the endpoint with the API and set its `api_version`.

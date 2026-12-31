@@ -1,7 +1,6 @@
 # Every browser test of the product (`e2e/*.e2e.ts`): only scheduled runs use it, so it never
 # stands between a pull request and its merge, nor between a tag and its images, and no push cancels
-# it. A red run here is the sign that a merge broke a screen the smoke set does not open. The specs
-# that need a switch skip here and run in e2e-switched.yml.
+# it. Specs that need a switch skip here and run in e2e-switched.yml.
 #
 # A workflow of its own, so it has the whole of a workflow's 90 minutes: after `browser` and
 # `lighthouse`, which took up to 38 of ci-browser's, it missed its deadline on a busy host. It
@@ -49,6 +48,13 @@ steps:
       E2E_LOCAL_TIMEOUT: "4200"
     commands:
       - deno --version
+      # A cold deno task can download packages before e2e-local.sh gets to its install retries.
+      - |
+          if [ -f linked.txt ]; then
+            sh infra/scripts/linked.sh install
+          else
+            timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
+          fi
       - echo "127.0.0.1 app.localhost" >> /etc/hosts
       # Stops after ten failed tests in a pass, for the same reason as in e2e-smoke.
       - deno task e2e:local --max-failures=10

@@ -92,6 +92,8 @@ export interface TabChannel extends OutboxChannel {
 
 /** The device copy and the queue of one signed-in user. */
 export interface OfflineLayer {
+  /** The full pull's limit on live notes. Zero keeps every note. */
+  window: number
   userId: number
   /** The read copies: what an offline-readable list answers from when the server is unreachable. */
   reads: ReadCache
@@ -440,6 +442,7 @@ export function startOffline(
     if (layer === started) runner.start()
   })
   const started: OfflineLayer = {
+    window,
     userId,
     reads: storage.openReads(userId),
     copy,

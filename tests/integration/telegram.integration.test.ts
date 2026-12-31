@@ -347,6 +347,15 @@ Deno.test(`telegram: wrong codes made from a person's user id leave their live c
   })
 })
 
+Deno.test(`telegram: a code or a Link press naming a user id no account can have is refused`, async () => {
+  await withSchema(async (sql) => {
+    const { links } = services(sql, { now: T0 })
+    const id = 2_147_483_648
+    expect(await links.prepare(`${id}_${`b`.repeat(16)}_${`c`.repeat(24)}`, TG)).toBeNull()
+    expect(await links.link(`${id}_${`b`.repeat(16)}`, TG)).toBe(`stale`)
+  })
+})
+
 Deno.test(`telegram: linking a second Telegram account records the first one's unlink`, async () => {
   await withSchema(async (sql) => {
     const { accounts, links } = services(sql, { now: T0 })

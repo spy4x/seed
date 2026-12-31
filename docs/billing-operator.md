@@ -86,6 +86,17 @@ Both ask for a reason of up to 200 characters and write it to the audit log. An 
 or belongs to either of the two groups is refused. When the referral changed since the page opened,
 nothing is done and the panel says to reload the page.
 
+## Chargebacks
+
+Watch Stripe for disputes and submit evidence there before the deadline. Seed does not send
+alerts or change plan access when a dispute opens or closes.
+
+Enable `charge.dispute.created` and `charge.dispute.closed` on the
+[billing webhook](billing.md). Seed keeps one row per dispute and phase in
+`billing_dispute_events`. The `billing_disputes` view shows the final outcome even if the
+opening arrives last. It includes the charge id, the payment intent id when available and the
+response deadline when Stripe gives one for an open dispute.
+
 ## Give a paid plan free
 
 A gift gives a group a paid plan with no subscription and no charge: for a partner, a school or a
@@ -249,8 +260,9 @@ The app cannot reach these cases. Fix each one in the Stripe dashboard:
   The refusal tells them to cancel in the portal, which they cannot open.
 - After a transfer, the new owner's trial notice says the trial ends three days before the old
   plan would have.
-- The old owner can no longer see past invoices through the app. Stripe's receipts reach them by
-  mail.
+- The old owner can no longer see past invoices through the app. Rely on emailed receipts only
+  if you have [verified delivery](billing.md#verify-receipts-and-invoice-history) and Stripe
+  has that owner's email address for the payment.
 - One worker drains the outbox, so a group's seat syncs run one after another. With two workers, an
   older count could reach Stripe last, and only a later webhook would correct it.
 

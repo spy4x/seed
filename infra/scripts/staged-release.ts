@@ -12,7 +12,13 @@ import { ASK_TIMEOUT_MS, engineCalls, HEALTH_WAIT_MS } from "./compose.ts"
 import { readEnvFile } from "./env-file.ts"
 import { containerProvider } from "./proxy-network.ts"
 import type { Probe, ProbeRequest } from "./staged-probe.ts"
-import { finishSwitch, routesContainer, stopSwitch, switchReads } from "./staged-switch.ts"
+import {
+  finishSwitch,
+  maintenance,
+  routesContainer,
+  stopSwitch,
+  switchReads,
+} from "./staged-switch.ts"
 
 const ENV_FILE = `./infra/envs/.env`
 const ALLOW_FILE = `./apps/spa/public-env.allow`
@@ -447,10 +453,13 @@ export function stagedHost(env: Record<string, string>): StagedHost {
 /** What the command line asks for; undefined when it is not one of the usages. */
 export function readAction(
   args: string[],
-): { action: `start` | `stop` | `switch` | `finish`; article?: string } | undefined {
+):
+  | { action: `start` | `stop` | `switch` | `finish` | `cover` | `uncover`; article?: string }
+  | undefined {
   const [action, flag, article] = args
   if (
-    (action === `start` || action === `stop` || action === `switch` || action === `finish`) &&
+    (action === `start` || action === `stop` || action === `switch` || action === `finish` ||
+      action === `cover` || action === `uncover`) &&
     args.length === 1
   ) return { action }
   if (action === `start` && flag === `--article` && article && args.length === 3) {
@@ -461,13 +470,17 @@ export function readAction(
 if (import.meta.main) {
   const asked = readAction(Deno.args)
   if (!asked) {
-    console.error(`Usage: deno task staged start [--article <slug>] | switch | finish | stop`)
+    console.error(
+      `Usage: deno task staged start [--article <slug>] | switch | finish | stop | cover | uncover`,
+    )
     Deno.exit(2)
   }
   const env = await readEnvFile(ENV_FILE)
   const host = stagedHost(env)
   const actions = { stop: stopSwitch, switch: switchReads, finish: finishSwitch }
-  const result = asked.action !== `start`
+  const result = asked.action === `cover` || asked.action === `uncover`
+    ? await maintenance({ env }, host, asked.action)
+    : asked.action !== `start`
     ? await actions[asked.action]({ env }, host)
     : await startCandidate(
       { env, article: asked.article, publicEnvAllow: await Deno.readTextFile(ALLOW_FILE) },

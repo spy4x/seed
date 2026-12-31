@@ -103,10 +103,13 @@ answers from the copy.
 - **Pages.** One page holds up to 500 changes and never splits a sequence. Deleted or moved rows
   come as tombstones (`{ kind, id }`). The device asks again until `more` is false.
 - **Tombstones** are kept for 90 days. If a deletion after the device's cursor has expired, or the
-  cursor is ahead of the group after a restore, the device starts a full read from `0`. On later
+  cursor is ahead of the group, the device starts a full read from `0`. On later
   pages of that read it sends the first page's `current` as `fullReadSince`. A deletion already
   forgotten before page one is harmless. If the server forgets a newer deletion, the device
   discards the partial copy and starts again.
+- **After a [restore](restore.md#restore)** each group gets a fresh sequence. Earlier cursors
+  require a full read, even if the server has caught up with the device. The next change has a
+  higher sequence, so the device accepts its hint after sign-in without a page reload.
 - **The device's own writes.** The server's answer to a write goes into the copy at the group's
   current cursor, never past it. Another member's change still arrives with the next pull.
 - **Refusals.** A pull the server refuses (the person left, or the group is gone) deletes that
@@ -128,11 +131,19 @@ number from 1 to 100000 keeps all of them. The device sends `window` only on the
 read (from `0`); the server then leaves out the notes below the sequence of the `window`-th newest
 live note, for the page ends too. A pull after the cursor never sends it. Tags are never windowed.
 Notes written together share one sequence, so a window may hold a few more than `window`. The
-window is off by default, and the list past the window and tag counts come in
-[#2198](https://github.com/spy4x/seed/issues/2198): until then, a device with a window shows only
-the notes it kept and counts tags from them. `GET /api/groups/:groupId/changes?after=0&window=<n>`
+window is off by default. `GET /api/groups/:groupId/changes?after=0&window=<n>`
 and `group.changes` `{ groupId, after, window }` take the same value; out of range is
 `INVALID_REQUEST`.
+
+With a window enabled, the online list also reads the first REST page and asks for more as you
+scroll. Even a short copy can lack older notes because a deletion leaves a gap until the next
+full read. When you search or filter, choose “Load more” to check the next page,
+even if nothing matches yet. The list starts at the top because REST sorts by update time and
+the window uses change sequence. It merges by note id and applies queued writes. Paging leaves
+the saved copy unchanged. With three of five notes saved, you see all five online. Offline you see
+three and “Connect to see older notes.” Search labels results “Notes on this device” and tells
+you when nothing saved matches. Tag counts still use local notes
+([#3798](https://github.com/spy4x/seed/issues/3798)).
 
 Without the layer, the notes store pages the REST list (`/api/groups/:groupId/notes`) instead.
 

@@ -175,8 +175,6 @@ covers the rest of the backup.
 
 ## What does Seed not do yet?
 
-- **The export misses a few small things.** Each import's column mapping, options, choices and
-  skipped rows ([#1046](https://github.com/spy4x/seed/issues/1046)).
 - **No group export with an API token.** A script cannot download a group for its own backup yet
   ([#1426](https://github.com/spy4x/seed/issues/1426)).
 - **An operator cannot delete someone's account.** The admin panel deletes guests only. A person

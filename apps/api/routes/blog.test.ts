@@ -2,7 +2,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { PublicBlogComment, PublicBlogPost } from "@domain/blog"
-import { DEFAULT_LANGUAGE } from "@domain/identity"
+import { DEFAULT_LANGUAGE, LANGUAGES, SITE_LANGUAGES } from "@domain/identity"
 import { BLOG_POST_NOT_FOUND, createPublicBlogRoute, type PublicBlogReads } from "./blog.ts"
 import { apiError } from "../_testing/api-error.ts"
 import { createStagedApi } from "../staged.ts"
@@ -105,21 +105,30 @@ function buildApp(limit?: Parameters<typeof createPublicBlogRoute>[1]) {
   return { app: createPublicBlogRoute(reads, limit), calls, reads }
 }
 
-it(`reads the feed of the language asked for, and the default language's without one`, async () => {
+for (const language of SITE_LANGUAGES) {
+  it(`reads the feed for the requested site language ${language}`, async () => {
+    const { app, calls } = buildApp()
+    await app.request(`/feed?language=${language}`)
+    expect(calls).toEqual([[`feed`, language]])
+  })
+}
+
+it(`reads the feed in the default language when the query is omitted`, async () => {
   const { app, calls } = buildApp()
-  for (const query of [`?language=de`, ``]) await app.request(`/feed${query}`)
-  expect(calls).toEqual([[`feed`, `de`], [`feed`, DEFAULT_LANGUAGE]])
+  await app.request(`/feed`)
+  expect(calls).toEqual([[`feed`, DEFAULT_LANGUAGE]])
 })
 
-it(`answers an empty feed, without a read, to a language the website does not serve`, async () => {
-  const { app, calls } = buildApp()
-  for (const query of [`?language=xx`, `?language=`]) {
-    const response = await app.request(`/feed${query}`)
+const unserved = LANGUAGES.filter((language) => !SITE_LANGUAGES.includes(language))
+for (const language of [...unserved, `xx`, ``]) {
+  it(`answers an empty feed without a read for ?language=${language}`, async () => {
+    const { app, calls } = buildApp()
+    const response = await app.request(`/feed?language=${language}`)
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ posts: [] })
-  }
-  expect(calls).toEqual([])
-})
+    expect(calls).toEqual([])
+  })
+}
 
 it(`staged blog serves a published post and hides missing posts and drafts`, async () => {
   const { reads, calls } = buildApp()

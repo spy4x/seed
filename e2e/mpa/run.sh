@@ -182,12 +182,13 @@ PIDS+=($!)
 wait_for mpa "${PIDS[-1]}" "$MPA_BASE_URL/health"
 
 # The same build with the bot check on, under Cloudflare's always-passing test site key. It has its
-# own host, so its posts carry its own origin.
+# own host, so its posts carry its own origin. It calls the API through the proxy, which refuses one
+# token as the API would with its check on.
 export BOT_CHECK_MPA_BASE_URL="http://127.0.0.1:$BOT_CHECK_MPA_PORT"
 (
   close_inherited_fds
   exec env "$E2E_RUN_MARK=$RUN_ID" MPA_DOMAIN="127.0.0.1:$BOT_CHECK_MPA_PORT" \
-    TURNSTILE_SITE_KEY=1x00000000000000000000AA \
+    API_URL="$SPA_BASE_URL" TURNSTILE_SITE_KEY=1x00000000000000000000AA \
     deno serve --allow-all --port "$BOT_CHECK_MPA_PORT" --host 127.0.0.1 apps/mpa/dist/server.js
 ) >"$SCRATCH/mpa-bot-check.log" 2>&1 &
 PIDS+=($!)

@@ -88,6 +88,12 @@ Deno.test(`every "Built into Seed" mark cites a file, heading or page that exist
   expect(problems).toEqual([])
 })
 
+Deno.test(`receipts need operator verification and link to the billing steps`, () => {
+  const receipts = CHECKLIST_ITEMS.find((item) => item.id === `billing-receipts`)
+  expect(receipts?.seed?.path).toBe(`docs/billing.md#verify-receipts-and-invoice-history`)
+  expect(receipts?.seed?.coverage).toBe(Coverage.Partial)
+})
+
 Deno.test(`a partly covered item says what is left to the reader`, () => {
   const silent = CHECKLIST_ITEMS.filter((item) =>
     item.seed?.coverage === Coverage.Partial && !item.seed.left

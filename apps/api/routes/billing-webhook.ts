@@ -1,7 +1,8 @@
 import { Hono } from "hono"
-import type { BillingEvent, BillingProvider } from "@spy4x/billing"
+import type { BillingEvent, BillingProvider, DisputeEvent } from "@spy4x/billing"
 import { readBoundedBody } from "@spy4x/net/bounded-body"
 import type { BillingApplyOutcome } from "@domain/billing"
+import type { SubscriptionHistory } from "@server/billing/subscription-store.ts"
 import type { APIContext } from "../_types.ts"
 import { errorResponse } from "../services/error-response.ts"
 
@@ -12,7 +13,8 @@ export interface BillingWebhookDependencies {
   /** `null` when billing is off: the route answers 404 and reads nothing. */
   provider: BillingProvider | null
   /** Stores the event id and applies the event in one transaction. */
-  applyEvent(event: BillingEvent): Promise<BillingApplyOutcome>
+  applyEvent(event: BillingEvent & SubscriptionHistory): Promise<BillingApplyOutcome>
+  applyDispute(event: DisputeEvent): Promise<void>
   log: (message: string, detail?: unknown) => void
 }
 
@@ -27,8 +29,9 @@ export interface BillingWebhookDependencies {
  *   applied, and an error log naming both releases, so the provider retries and flags the endpoint.
  * - A verified subscription event: the subscription is read again from the provider, and that
  *   answer is applied instead of the event's copy, since events arrive out of order and some never
- *   arrive. A provider without `readSubscription` applies the event's copy. A read that fails or
- *   throws: 500, nothing applied, so the provider retries.
+ *   arrive. The event's own status dates payments and failures. A provider without
+ *   `readSubscription` applies the event's copy. A read that fails or throws: 500, nothing
+ *   applied, so the provider retries.
  * - A verified event: applied once (a repeat changes nothing), to the group or the person its
  *   subscription belongs to, then 200. One that belongs to neither is logged as a warning, also
  *   200. A canceled, incomplete or paused one on a price no plan maps to applies too and puts the
@@ -39,6 +42,7 @@ export interface BillingWebhookDependencies {
  *   message says whether the worker cancels and refunds it or the operator has to cancel it.
  * - A verified paid one-time purchase: recorded once for the group it names, then 200. One that
  *   names no group of this app is logged as a warning, also 200, and nothing is recorded.
+ * - A verified dispute: record the transition without changing anyone's plan.
  * - A failure while applying: 500, so the provider retries; nothing of it was kept.
  */
 export function createBillingWebhookRoute(
@@ -69,8 +73,17 @@ export function createBillingWebhookRoute(
       dependencies.log(`error: billing webhook signature rejected`)
       return errorResponse(c, `bad_request`, { message: "Signature rejected" })
     }
+    if (parsed.dispute) {
+      try {
+        await dependencies.applyDispute(parsed.dispute)
+        return c.json({ received: true })
+      } catch {
+        dependencies.log("error: billing dispute failed to apply", parsed.dispute.id)
+        return errorResponse(c, `internal`, { message: `Not applied` })
+      }
+    }
     if (parsed.event === null) return c.json({ received: true })
-    let event = parsed.event
+    let event: BillingEvent & SubscriptionHistory = parsed.event
     if ("subscription" in event && provider.readSubscription) {
       const subscriptionId = event.subscription.id
       const read = await provider.readSubscription({ subscriptionId }).catch((error: unknown) => ({
@@ -85,7 +98,7 @@ export function createBillingWebhookRoute(
         })
         return errorResponse(c, `internal`, { message: `Not applied` })
       }
-      event = { ...event, subscription: read.value }
+      event = { ...event, eventStatus: event.subscription.status, subscription: read.value }
     }
     try {
       const outcome = await dependencies.applyEvent(event)

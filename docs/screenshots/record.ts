@@ -10,20 +10,22 @@
  * it ends, also when it fails, so a later capture of that database (the admin panel video's Users
  * list) never shows it; the GIF signs that user up, reading the mailed code from the development
  * route `/api/test/last-mail`, and the stills sign that user in.
- * `deno task dev` behind `deno task proxy:start` serves it at http://app.localhost. Also needs
- * `ffmpeg` on the PATH for the GIF.
+ * `deno task dev` behind `deno task proxy:start` serves it on the development host, the default
+ * here: `SHOTS_APP_URL`, else `DOMAIN` of `infra/envs/.env`, else http://app.localhost. `BASE_URL`
+ * names another address. Also needs `ffmpeg` on the PATH for the GIF.
  *
  * ```sh
- * BASE_URL=http://app.localhost deno run -A docs/screenshots/record.ts
+ * deno run -A docs/screenshots/record.ts
  * ```
  *
  * `CHROME_PATH` points Playwright at a Chromium already on disk instead of its own download.
  */
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright"
+import { APP } from "../../apps/mpa/screenshots/capture.ts"
 import { OG_CARDS } from "../../apps/mpa/screenshots/og-cards.ts"
 import { clickLike, typeLike } from "./human-mouse.ts"
 
-const BASE_URL = Deno.env.get("BASE_URL") ?? "http://app.localhost"
+const BASE_URL = Deno.env.get("BASE_URL") ?? APP
 const OUT_DIR = new URL(".", import.meta.url).pathname
 const VIEWPORT = { width: 1280, height: 800 }
 /** The sign-in still's viewport: 16:10 like {@link VIEWPORT}, tall enough for the whole page. */
