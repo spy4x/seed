@@ -487,7 +487,7 @@ CREATE INDEX idx_user_settings_selected_group
 
 -- Password reset by e-mail. See migrations 2026_10_06_0001_password_reset.sql,
 -- 2026_12_14_0002_email_codes.sql (a code, waited for in the browser that asked) and
--- 2027_02_10_0029_reset_finished.sql (a finished reset, kept so its last step can be sent again).
+-- 2027_02_10_0030_reset_finished.sql (a finished reset, kept so its last step can be sent again).
 CREATE TABLE password_reset_requests (
     id UUID PRIMARY KEY,
     email TEXT NOT NULL,
