@@ -422,6 +422,7 @@ export function AppShell(
     canInstall: install.mode.value === "prompt" && !supportView,
     slashKey: singleKeys.on.value,
     guest,
+    demo: demoMode.value,
     twoFactor: user.mfa === UserMFAStatus.CONFIGURED,
     benchmark: benchmarkOpen(),
     notes,

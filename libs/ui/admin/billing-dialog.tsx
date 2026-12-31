@@ -175,7 +175,9 @@ export function ActionDialog(
   let body: ComponentChildren
   switch (dialog) {
     case `refund`: {
-      const amount = payment ? paymentAmount(payment) : ``
+      const amount = payment
+        ? formatMoney(payment.amount - payment.amountRefunded, payment.currency)
+        : ``
       copy = {
         title: (
           <Isolated

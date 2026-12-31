@@ -81,27 +81,35 @@ export async function listAdminImports(
   sql: postgres.Sql,
   filter: AdminImportFilter,
 ): Promise<AdminImportPage> {
-  const byStatus = await sql<{ status: ImportStatus; count: number }[]>`
-    SELECT status, count(*)::int AS count FROM imports GROUP BY status
+  const limit = sql`CASE WHEN imports.status = ${ImportStatus.READY}
+    THEN imports.refusal->>'entitlement' END`
+  const byStatus = await sql<{ status: ImportStatus; refused: boolean; count: number }[]>`
+    SELECT status, ${limit} IS NOT NULL AS refused, count(*)::int AS count
+    FROM imports GROUP BY status, refused
   `
   const counts = Object.fromEntries(ADMIN_IMPORT_STATUS_FILTERS.map((name) => {
     const wanted = ADMIN_IMPORT_FILTER_STATUS[name]
     const count = byStatus
-      .filter((row) => wanted === null || row.status === wanted)
+      .filter((row) =>
+        wanted === null || (row.status === wanted && row.refused === (name === `refused`))
+      )
       .reduce((sum, row) => sum + row.count, 0)
     return [name, count]
   })) as Record<AdminImportStatusFilter, number>
   const wanted = ADMIN_IMPORT_FILTER_STATUS[filter.status]
+  const readyFilter = wanted === ImportStatus.READY
+    ? sql`AND (${limit} IS NOT NULL) = ${filter.status === `refused`}`
+    : sql``
   const rows = await sql<Raw[]>`
     SELECT imports.id, imports.group_id::text AS group_id, groups.name AS group_name,
       imports.kind, imports.status, imports.user_id AS uploader_id, imports.row_count,
       imports.saved_count, imports.error_count, imports.skipped_count, imports.failure,
       imports.input_reason, imports.created_at, imports.read_at, imports.failed_at,
       imports.commit_requested_at, imports.committed_at, imports.undone_at,
-      CASE WHEN imports.status = ${ImportStatus.READY} THEN imports.refusal->>'entitlement' END
-        AS refused_limit
+      ${limit} AS refused_limit
     FROM imports JOIN groups ON groups.id = imports.group_id
     WHERE ${wanted === null ? sql`TRUE` : sql`imports.status = ${wanted}`}
+      ${readyFilter}
     ORDER BY imports.created_at DESC, imports.id DESC
     LIMIT ${ADMIN_IMPORTS_PAGE_SIZE} OFFSET ${(filter.page - 1) * ADMIN_IMPORTS_PAGE_SIZE}
   `

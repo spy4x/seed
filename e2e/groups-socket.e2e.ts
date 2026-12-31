@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
@@ -27,14 +28,14 @@ test.describe("groups over the socket", () => {
       })
       expect(signUp.ok()).toBe(true)
 
-      // What the page sends: socket frames, and REST calls that write groups.
+      // What the page sends: socket frames, and HTTP calls that create groups.
       const framesSent: string[] = []
       page.on("websocket", (socket) => {
         socket.on("framesent", (frame) => framesSent.push(String(frame.payload)))
       })
       const groupWrites: string[] = []
       page.on("request", (req) => {
-        if (req.method() === "POST" && new URL(req.url()).pathname === "/api/groups") {
+        if (req.method() === "POST" && new URL(req.url()).pathname === `/api/call/group.create`) {
           groupWrites.push(req.url())
         }
       })
@@ -67,11 +68,7 @@ test.describe("groups over the socket", () => {
         data: { login: email },
       })
       expect(closed.status(), await closed.text()).toBe(200)
-      const behindItsBack = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: uuidV7(), name: "Made while offline" },
-      })
-      expect(behindItsBack.status()).toBe(201)
+      await seedGroup(page.request, headers, { id: uuidV7(), name: "Made while offline" })
       await expect(names.filter({ hasText: "Made while offline" })).toHaveCount(0)
 
       // Back online, the reconnect pulls and the list catches up without a reload.

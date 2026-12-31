@@ -136,7 +136,7 @@ export async function findAdminGroupFile(
  */
 export async function recordFileAccessAsOperator(
   sql: postgres.Sql,
-  operator: AdminGroupOperator,
+  operator: Pick<AdminGroupOperator, "id">,
   groupId: string,
   file: Pick<AdminGroupStoredFile, "id" | "name" | "kind" | "recordId">,
   access: "open" | "download",

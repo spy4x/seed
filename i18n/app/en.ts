@@ -209,9 +209,10 @@ export default {
   "GroupEditor.switch": "Switch to this group",
   "GroupEditor.transfer": "Transfer ownership",
   "GroupEditor.export": "Export as JSON",
-  "GroupEditor.exportHint": "The only file you can import back",
+  "GroupEditor.exportHint": "The only file you can import back. Attachments are not included.",
   "GroupEditor.exportSpreadsheets": "Export as spreadsheets",
-  "GroupEditor.exportSpreadsheetsHint": "A ZIP for a spreadsheet app or an accountant",
+  "GroupEditor.exportSpreadsheetsHint":
+    "A ZIP for a spreadsheet app or an accountant. Attachments are not included.",
   "GroupEditor.exporting": "Preparing…",
   "GroupEditor.offline": "You're offline",
   "GroupEditor.moveAll": "Move all data…",
@@ -319,6 +320,7 @@ export default {
     "This file comes from a newer version of the app. Update the app, or export again from a matching version.",
   "GroupImport.notExport": "This isn't a group export file.",
   "GroupImport.tooLarge": "The file is larger than {size} MB.",
+  "GroupImport.uploading": "Uploading the file…",
   "GroupImport.checking": "Checking the file…",
   "GroupImport.contains": "Contains: {contents}.",
   "GroupImport.skipped": "Not imported, because this app has them turned off: {contents}.",
@@ -333,9 +335,13 @@ export default {
     "You need a connection to check and import a file. Your file stays selected.",
   "GroupImport.file": "Export file",
   "GroupImport.fileHint": "A .json file exported from a group, up to {size} MB.",
+  "GroupImport.fileHintAnySize": "A .json file exported from a group, of any size.",
   "GroupImport.browse": "Choose a file",
   "GroupImport.chooseAnother": "Choose another file",
   "GroupImport.retry": "Try again",
+  "GroupImport.uncertain":
+    "We couldn’t confirm the import. “{name}” may already be in your groups.",
+  "GroupImport.checkGroups": "Check groups",
   "GroupImport.uncheckedHint": "Check your connection and try again. Nothing was saved.",
   "GroupImport.more": {
     "one": "and {count} more",
@@ -347,6 +353,12 @@ export default {
       "A new group starts on the free plan, which holds up to {count} note. This file has {notes}.",
     "other":
       "A new group starts on the free plan, which holds up to {count} notes. This file has {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "A new group starts on the free plan, which holds up to {count} note. This file holds more.",
+    "other":
+      "A new group starts on the free plan, which holds up to {count} notes. This file holds more.",
   },
   "GroupImport.planMembers": {
     "one":
@@ -883,6 +895,8 @@ export default {
   "PlanOffer.buy": "Buy {product}",
   "OwnedPlan.text": "Paid once, with no renewal.",
   "OwnedPlan.ending": "Your subscription ends on {date} and is not charged again.",
+  "OwnedPlan.pastDue":
+    "Your subscription ends on {date} and does not renew. Until then, Stripe may still try to collect the payment that failed.",
   "OwnedPlan.cancel": "You already bought {plan}, so cancelling loses nothing.",
   "PurchaseList.quantity": "Quantity: {count}",
   "PurchaseList.limit": {
@@ -1360,6 +1374,11 @@ export default {
   "NoteEditor.deleteConfirm": "Delete note",
   "NoteEditor.text": "Text",
   "NoteEditor.tags": "Tags",
+  "EditorSave.local": "Saved on this device",
+  "EditorSave.note": "This note is waiting to sync.",
+  "EditorSave.tag": "This tag is waiting to sync.",
+  "EditorSave.failed": "Couldn't sync changes",
+  "EditorSave.review": "Review your changes at the top of the page.",
   "NoteEditorView.createdTitle": "Note added",
   "NoteEditorView.created": '"{title}" was created.',
   "NoteEditorView.copyTitle": "{title} (copy)",
@@ -1393,6 +1412,8 @@ export default {
   "NotePeople.former": "Former member",
   "NotePeople.unnamed": "Unnamed member",
   "NoteSync.gone": "This note was deleted, or moved to another group, while you were offline.",
+  "NoteSync.limit":
+    "This group has reached its plan’s note limit. Your note is saved on this device. Delete another note in this group, then open this note and save it again.",
   "NoteSync.version": "Someone changed this note while you were offline.",
   "NotFound.title": "Page not found",
   "NotFound.description":
@@ -1772,6 +1793,10 @@ export default {
   "ProfileSecurity.turningOn": "Turning on…",
   "ProfileSecurity.turnOn": "Turn on",
   "ProfileSecurity.turnOffTitle": "Turn off two-factor sign-in?",
+  "ProfileSecurity.usePasskey": "Use my recent passkey sign-in",
+  "ProfileSecurity.turnOffWarning": "Signing in will no longer ask for a code.",
+  "ProfileSecurity.passkeyRetry":
+    "If you last signed in another way or more than five minutes ago, sign in again with your passkey. Then come back and try again within five minutes.",
   "ProfileSecurity.turnOffCode":
     "Signing in will no longer ask for a code. Enter a code from your authenticator app to confirm it's you. You can turn two-factor back on anytime.",
   "ProfileSecurity.turnOffPassword":

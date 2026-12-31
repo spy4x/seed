@@ -116,6 +116,19 @@ Deno.test("vmagent pushes to VM_REMOTE_WRITE_URL, or to the bundled VictoriaMetr
   expect(vmagent.environment).toContain("VM_REMOTE_WRITE_PASSWORD=${VM_REMOTE_WRITE_PASSWORD:-}")
 })
 
+Deno.test("Vector probes this project's API on its configured port and exports the heartbeat", async () => {
+  const { vector } = await services()
+  expect(vector.environment).toContain("API_PORT=${API_PORT:-8000}")
+  const config = parse(await Deno.readTextFile(VECTOR_CONFIG)) as {
+    sources: { api_health: { endpoint: string } }
+    sinks: { metrics: { inputs: string[] } }
+  }
+  expect(config.sources.api_health.endpoint).toBe(
+    "http://${PROJECT}-api:${API_PORT:-8000}/api/health",
+  )
+  expect(config.sinks.metrics.inputs).toContain("api_health_metrics")
+})
+
 Deno.test("Vector ships to VLOGS_URL, or to the bundled VictoriaLogs", async () => {
   const { vector } = await services()
   expect(vector.environment).toContain("VLOGS_URL=${VLOGS_URL:-http://victorialogs:9428}")

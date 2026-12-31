@@ -95,11 +95,9 @@ export interface SearchPaletteProps {
    * single-key shortcuts off on this device. Ctrl K (⌘K) always does.
    */
   slashKey?: boolean
-  /**
-   * The person is a guest: "Keep your account" leads the actions, found by the words a
-   * person would try ("sign up", "register", "save").
-   */
+  /** Only guests outside the demo can keep their account. */
   guest?: boolean
+  demo?: boolean
   /** Whether "Open benchmark" is listed: development builds and the public demo only. */
   benchmark?: boolean
   /** Whether two-factor sign-in is on: "Turn off two-factor sign-in" is listed only then. */
@@ -155,6 +153,7 @@ export function paletteContext(
     billingGroupId: props.billingGroupId ?? null,
     pageCommands: props.pageCommands ?? [],
     guest: props.guest ?? false,
+    demo: props.demo ?? false,
     benchmark: props.benchmark ?? false,
     canInstall: props.canInstall ?? false,
     twoFactor: props.twoFactor ?? false,

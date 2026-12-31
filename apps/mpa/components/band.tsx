@@ -35,7 +35,7 @@ export function Band(
     <section
       id={id}
       aria-labelledby={labelledBy}
-      class={`scroll-mt-16 py-12 lg:py-16 ${TONES[tone]} ${className}`}
+      class={`py-12 lg:py-16 ${TONES[tone]} ${className}`}
     >
       <div class={`mx-auto w-full ${WIDTHS[width]} px-4 sm:px-6 lg:px-8`}>{children}</div>
     </section>

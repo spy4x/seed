@@ -61,6 +61,14 @@ never overwritten.
    deno task compose run --rm migrate
    ```
 
+   Backups from before migration `2026_12_11_0002` lack the column that tells devices to read
+   each group again. For those backups, repeat the last restore step after migrating, before
+   starting the app. It is safe to repeat if you are unsure how old the backup is.
+
+   ```sh
+   deno task compose exec -T db psql -X -d <db> < infra/backup/end-access.sql
+   ```
+
 7. [Reconcile mail](#reconcile-mail). If you use Stripe, [recover payments](#recover-payments)
    too. Verify both before reopening access. Start the worker last.
 
@@ -382,6 +390,9 @@ from then: sessions, view-as sessions, every kind of token, connected apps, unfi
 password resets, sign-ups and email changes, open invitations and push subscriptions
 (`infra/backup/end-access.sql`). People sign in again, and make new tokens and
 invitations. A guest who never added a way to sign in cannot come back to their account.
+
+The same step advances each group's sync position. After sign-in, devices with an old copy
+[read the group again](offline-data.md) and receive live updates without a page reload.
 
 These changes made after the backup are lost, and nothing puts them back by itself:
 
