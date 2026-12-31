@@ -83,10 +83,12 @@ O Makerkit exibia um desconto e mantinha os preços riscados nas perguntas frequ
 Em 4 de novembro de 2026, o Brasil constava na [lista do Stripe](https://stripe.com/global). Se você
 já usa Stripe, pode escolher Seed, Supastarter ou Makerkit. O Seed só aceita Stripe.
 
-Para terceirizar o recolhimento de impostos sobre vendas, eu olharia o
-[Lemon Squeezy](https://www.lemonsqueezy.com/) e o [Polar](https://polar.sh/). Ambos se apresentam
-como merchant of record e vendem por você. No Seed, incluir esse serviço ainda é
-[uma ideia](https://github.com/spy4x/seed/issues/584) sem data.
+Para deixar os impostos sobre vendas com outra empresa, você pode ficar no Seed. Com o
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+o Stripe vende por você como merchant of record e declara os impostos, depois de aprovar a sua
+conta. O [Lemon Squeezy](https://www.lemonsqueezy.com/) e o [Polar](https://polar.sh/) também se
+apresentam como merchant of record. Para usar um desses dois, eu escolheria o Supastarter, porque o
+Seed só aceita Stripe.
 
 ## O que já vem de graça?
 

@@ -86,12 +86,14 @@ El 4 de noviembre de 2026 encontré España y México en la
 [lista de Stripe](https://stripe.com/global). Argentina y Colombia no figuraban. Seed y el Next.js
 SaaS Starter solo cobran con Stripe.
 
-[Lemon Squeezy](https://www.lemonsqueezy.com/) y [Polar](https://polar.sh/) se presentan como
-comerciantes registrados (merchant of record). Venden en tu nombre y se ocupan de los impuestos
-sobre las ventas. Lo primero que comprobaría con cada uno es si acepta empresas de mi país.
+Si quieres que otro se ocupe de los impuestos sobre las ventas, puedes quedarte con Seed. Con
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+Stripe vende en tu nombre como comerciante registrado (merchant of record) y declara los impuestos,
+una vez que apruebe tu cuenta.
 
-En Seed, añadir ese servicio sigue siendo [una idea](https://github.com/spy4x/seed/issues/584) sin
-fecha.
+[Lemon Squeezy](https://www.lemonsqueezy.com/) y [Polar](https://polar.sh/) también se presentan
+como merchant of record. Para esos dos elegiría Supastarter, porque Seed solo cobra con Stripe. Lo
+primero que comprobaría con cada uno es si acepta empresas de mi país.
 
 ## ¿Qué incluye la opción gratuita?
 

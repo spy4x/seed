@@ -87,11 +87,14 @@ Netlify, Docker, Coolify и Railway.
 SaaS Starter принимают платежи только через Stripe. Для Seed обычно используют компанию в другой
 стране.
 
-[Lemon Squeezy](https://www.lemonsqueezy.com/) и [Polar](https://polar.sh/) называют себя merchant
-of record. Они продают за вас и берут на себя налог с продаж. Первым делом я бы уточнил у каждого
-сервиса, работает ли он с компаниями из моей страны.
+Если налог с продаж хочется отдать кому-то другому, можно остаться на Seed. С
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)
+Stripe продаёт за вас как merchant of record и подаёт налоговую отчётность, когда одобрит ваш
+аккаунт. Если Stripe вашей компании недоступен, это не поможет.
 
-Для Seed такой посредник пока остаётся [идеей](https://github.com/spy4x/seed/issues/584) без сроков.
+[Lemon Squeezy](https://www.lemonsqueezy.com/) и [Polar](https://polar.sh/) тоже называют себя
+merchant of record. Ради них я бы взял Supastarter: Seed работает только со Stripe. Первым делом я
+бы уточнил у каждого сервиса, работает ли он с компаниями из моей страны.
 
 ## Что можно получить бесплатно?
 

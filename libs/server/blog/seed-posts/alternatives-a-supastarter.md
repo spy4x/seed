@@ -140,10 +140,12 @@ Voici [comment déployer Seed sur votre serveur](/fr/docs/deploy).
 Pour Vue, je prendrais l’édition Nuxt. Seed utilise Preact et Makerkit, React. Je choisirais aussi
 Supastarter pour Vercel ou les fonctions serverless, car Seed exige un serveur que vous contrôlez.
 
-[Lemon Squeezy](https://www.lemonsqueezy.com/) et [Polar](https://polar.sh/) se présentent comme
-vendeurs officiels (merchant of record). Ils vendent pour votre compte et gèrent les taxes sur les
-ventes. Seed ne prend en charge que Stripe et l’ajout de ce service reste
-[une idée](https://github.com/spy4x/seed/issues/584) sans date prévue.
+Pour confier les taxes sur les ventes à quelqu’un d’autre, vous pouvez rester sur Seed. Avec
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+Stripe vend pour votre compte comme vendeur officiel (merchant of record) et déclare les taxes, une
+fois votre compte approuvé. [Lemon Squeezy](https://www.lemonsqueezy.com/) et
+[Polar](https://polar.sh/) se présentent aussi comme merchant of record. Pour ces deux-là, je
+prendrais Supastarter, car Seed ne prend en charge que Stripe.
 
 Supastarter propose aussi la facturation à l’usage, la connexion sous une autre identité et
 l’exemple de chatbot. Dans Seed, il faudrait les ajouter.

@@ -93,7 +93,7 @@ Wasp إطار متكامل. تصف الصفحات والمسارات والدخ�
 
 - تبيع لأفراد وتريد المدفوعات ولوحة الإدارة والرفع، مجانًا واليوم.
 - يعجبك نموذج Wasp: ملف مواصفات واحد وكود ربط أقل بكثير.
-- تريد Polar أو Lemon Squeezy أو Paddle. يحاسب Seed عبر Stripe فقط. ويمكن لـ Stripe نفسه أن يكون «التاجر المسجَّل» (Merchant of Record) ويقدّم الضرائب نيابةً عنك، بعد أن يوافق على حسابك ([Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)).
+- تريد Polar أو Lemon Squeezy أو Paddle. يحاسب Seed عبر Stripe فقط. ويمكن لـ Stripe نفسه أن يكون «التاجر المسجَّل» (Merchant of Record) ويقدّم الإقرارات الضريبية نيابةً عنك، بعد أن يوافق على حسابك ([Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)).
 - تريد النشر بأمر واحد إلى Fly.io أو Railway دون صيانة خادم.
 - تريد مجتمعًا كبيرًا. لدى Wasp خادم [Discord](https://discord.gg/rzdnErX)، ولدى Open SaaS نحو 16,250 نجمة على GitHub، أكثر بكثير من Seed.
 

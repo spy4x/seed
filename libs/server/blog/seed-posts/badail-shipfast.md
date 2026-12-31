@@ -85,7 +85,9 @@ Supabase للبيانات، وStripe أو Lemon Squeezy للدفع، وMailgun �
 في 3 نوفمبر 2026 وجدت الإمارات ضمن [قائمة Stripe](https://stripe.com/global) للدول التي يقبل تسجيل
 الشركات منها. لم أجد السعودية أو مصر. يعتمد Seed وNext.js SaaS Starter على Stripe وحده.
 
-إضافة تاجر مسجّل إلى Seed ما زالت [فكرة](https://github.com/spy4x/seed/issues/584) بلا موعد. يتيح
+ويمكن لـ Stripe نفسه في Seed أن يكون «التاجر المسجّل» (Merchant of Record): عبر
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)
+يبيع نيابة عنك ويقدّم إقرارات ضريبة المبيعات، بعد أن يوافق على حسابك. يتيح
 ShipFast استخدام Lemon Squeezy، ويدعم Supastarter خمسة مزوّدين منهم Stripe وLemon Squeezy.
 
 ## أي بديل مجاني هو الأقرب إلى ShipFast؟
