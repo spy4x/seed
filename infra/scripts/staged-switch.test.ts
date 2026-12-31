@@ -304,14 +304,18 @@ for (const missing of [undefined, `mpa`, `spa`] as const) {
       expect(rule).toContain(name === `mpa` ? MPA_RULE : SPA_RULE)
       expect(rule).toContain("Method(`GET`) || Method(`HEAD`)")
       expect(rule).toContain("!Header(`X-Release-Live`, `1`)")
-      expect(labels[prefix + `priority`]).toBe(String(name === `mpa` ? MPA_RULE.length + 1 : 8))
+      // Two above the live router, so also above the candidate switch's copy.
+      expect(labels[prefix + `priority`]).toBe(String(name === `mpa` ? MPA_RULE.length + 2 : 9))
     }
-    expect(fake.steps).toEqual([`lock`, `reachable`, `up`, `covered`, `unlock`])
+    expect(fake.steps).toEqual([`lock`, `answered`, `up`, `covered`, ...REMOVED, `unlock`])
   })
 }
 
-/** The maintenance project's engine, with an existing cover or a failed step. */
-function maintenanceHost(model = live(), on = false, failure = ``) {
+/** How `cover` clears the candidate projects when no public route leads to them. */
+const REMOVED = [`down app-switch`, `down app-candidate`]
+
+/** The maintenance project's engine, with an existing cover, switch or failed step. */
+function maintenanceHost(model = live(), on = false, failure = ``, active = false) {
   const steps: string[] = []
   const deployed: Model[] = []
   const staged: StagedHost = {
@@ -324,7 +328,7 @@ function maintenanceHost(model = live(), on = false, failure = ``) {
         stdout = `probe-id`
       } else if (args[0] === `ps`) {
         stdout = args.includes(`label=com.docker.compose.project=app-switch`)
-          ? failure === `switch` ? `switch-id` : ``
+          ? active ? `switch-id` : ``
           : on
           ? `cover-id`
           : ``
@@ -338,8 +342,11 @@ function maintenanceHost(model = live(), on = false, failure = ``) {
         stdout = JSON.stringify({ ok: want !== failure, answers: [] })
       } else if (args[0] === `rm`) {
         steps.push(args.at(-1) === `probe-id` ? `unlock` : `remove ${args.at(-1)}`)
-      } else throw new Error(args.join(` `))
-      const failed = [`lock`, `up`, `remove cover-id`, `unlock`].includes(failure) &&
+      } else if (args.includes(`down`)) steps.push(`down ${args[2]}`)
+      else throw new Error(args.join(` `))
+      // A check that fails answers `ok: false` above; only these commands exit with a failure.
+      const commands = [`lock`, `up`, `remove cover-id`, `remove switch-id`, `unlock`]
+      const failed = [...commands, `down app-candidate`].includes(failure) &&
         failure === steps.at(-1)
       return Promise.resolve({ code: failed ? 1 : 0, stdout, stderr: `` })
     },
@@ -369,12 +376,12 @@ Deno.test(`cover refuses without enabled fronts`, async () => {
 for (
   const [action, on, failure, success, steps] of [
     [`cover`, false, `lock`, false, [`lock`]],
-    [`cover`, false, `switch`, false, [`lock`, `unlock`]],
-    [`cover`, false, `reachable`, false, [`lock`, `reachable`, `unlock`]],
-    [`cover`, false, `up`, false, [`lock`, `reachable`, `up`, `unlock`]],
-    [`cover`, false, `covered`, false, [`lock`, `reachable`, `up`, `covered`, `unlock`]],
-    [`cover`, false, `unlock`, false, [`lock`, `reachable`, `up`, `covered`, `unlock`]],
-    [`cover`, true, ``, true, [`lock`, `covered`, `unlock`]],
+    [`cover`, false, `answered`, false, [`lock`, `answered`, `unlock`]],
+    [`cover`, false, `up`, false, [`lock`, `answered`, `up`, `unlock`]],
+    [`cover`, false, `covered`, false, [`lock`, `answered`, `up`, `covered`, `unlock`]],
+    [`cover`, false, `unlock`, false, [`lock`, `answered`, `up`, `covered`, ...REMOVED, `unlock`]],
+    [`cover`, true, ``, true, [`lock`, `covered`, ...REMOVED, `unlock`]],
+    [`cover`, true, `down app-candidate`, false, [`lock`, `covered`, ...REMOVED, `unlock`]],
     [`cover`, true, `covered`, false, [`lock`, `covered`, `unlock`]],
     [`uncover`, true, `live`, false, [`lock`, `live`, `unlock`]],
     [`uncover`, true, `remove cover-id`, false, [`lock`, `live`, `remove cover-id`, `unlock`]],
@@ -388,6 +395,24 @@ for (
     const result = await maintenance({ env: ENV }, fake, action)
     expect(fake.steps).toEqual(steps)
     expect(result.success).toBe(success)
+  })
+}
+
+for (
+  const [action, failure, success, steps] of [
+    [`cover`, ``, true, [`covered`, `remove switch-id`, `back`, ...REMOVED]],
+    [`cover`, `covered`, false, [`covered`]],
+    [`cover`, `remove switch-id`, false, [`covered`, `remove switch-id`]],
+    [`uncover`, ``, false, []],
+  ] as const
+) {
+  Deno.test(`${action} under an active switch with failure=${failure || "none"}`, async () => {
+    const fake = maintenanceHost(live(), true, failure, true)
+    const result = await maintenance({ env: ENV }, fake, action)
+    expect(fake.steps).toEqual([`lock`, ...steps, `unlock`])
+    expect(result.success).toBe(success)
+    // A failed removal keeps the cover: nothing removes it.
+    expect(fake.steps).not.toContain(`remove cover-id`)
   })
 }
 
@@ -561,6 +586,10 @@ Deno.test(`the command line takes switch and finish with no argument`, () => {
 for (
   const [want, status, marker, live, ok] of [
     [`reachable`, 200, true, false, true],
+    [`answered`, 502, false, false, true],
+    [`answered`, 404, false, false, true],
+    [`answered`, 0, false, false, false],
+    [`reachable`, 502, false, false, false],
     [`candidate`, 200, true, false, true],
     [`candidate`, 200, false, false, false],
     [`live`, 200, false, true, true],
