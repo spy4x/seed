@@ -207,10 +207,11 @@ export function ActionDialog(
               <ul class="mt-1">
                 {billed.map((group) => (
                   <li key={group.id}>
+                    {/* Not `pc-link`: its muted colour is too dim on the warning in dark mode. */}
                     <Link
                       href={ADMIN_BILLING_PATHS.customer(group.id)}
                       navigate={navigate}
-                      class="pc-link flex min-h-11 items-center py-1 font-medium wrap-anywhere sm:min-h-9"
+                      class="flex min-h-11 items-center py-1 font-medium text-foreground underline underline-offset-2 wrap-anywhere hover:no-underline sm:min-h-9"
                       translate={false}
                       data-e2e={`admin-block-billing-${group.id}`}
                     >

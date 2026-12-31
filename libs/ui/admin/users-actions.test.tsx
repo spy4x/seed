@@ -661,7 +661,9 @@ describe("the block dialog of an owner who is still billed", () => {
   })
 
   it("warns in no other action's dialog", async () => {
-    for (const dialog of ["unblock", "end-sessions", "change-role", "password-reset"] as const) {
+    const others = "unblock end-sessions end-session change-role password-reset reset-totp " +
+      "delete-guest unlink-telegram remove-picture view-as"
+    for (const dialog of others.split(" ") as AdminUserScreenProps["dialog"][]) {
       const props = { detail: billed, dialog, operator: administrator }
       await mount(<AdminUserScreen {...userProps([], props)} />)
       expect([dialog, has("[data-e2e=admin-action-dialog]"), has(WARNING)])
