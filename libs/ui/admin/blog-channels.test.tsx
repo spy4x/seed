@@ -107,6 +107,7 @@ function channelOf(id: string, overrides: Partial<AdminBlogChannelRow> = {}): Ad
     utmSource: "reddit-selfhosted",
     addUtm: true,
     autoPost: false,
+    copyDelayDays: 0,
     languages: ["en"],
     startsAt: null,
     archivedAt: null,
