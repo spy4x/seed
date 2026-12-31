@@ -355,7 +355,7 @@
     },
     "staged": {
       "command": "deno run -R=./infra,./apps/spa/public-env.allow --allow-run=docker ./infra/scripts/staged-release.ts",
-      "description": "Replacement of the running release: start [--article <slug>], switch, finish, stop (docs/stack.md)"
+      "description": "Replacement of the running release: start [--article <slug>], switch, finish, stop, cover, uncover (docs/stack.md)"
     },
     "staged:rehearse": {
       "command": "deno run -R -W --allow-run=docker --allow-env ./infra/scripts/staged-release-rehearsal.ts",
