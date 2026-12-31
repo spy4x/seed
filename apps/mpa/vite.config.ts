@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 import deno from "@deno/vite-plugin"
 import tailwindcss from "@tailwindcss/vite"
-import { defineConfig } from "vite"
+import { defineConfig, transformWithEsbuild } from "vite"
 import { fromFileUrl, relative, SEPARATOR } from "@std/path"
 import { walk } from "@std/fs/walk"
 import {
@@ -108,6 +108,23 @@ export default defineConfig({
       isFile: (path) => Deno.stat(path).then((info) => info.isFile, () => false),
       buildId: BUILD_ID,
     }),
+    // Visitors download `static/analytics.js`, so the build serves it without its comments. It
+    // rewrites the client build's copy, which the server build hashes afterwards; a missing file
+    // fails the build.
+    {
+      name: "strip-analytics-comments",
+      apply: "build",
+      applyToEnvironment: (environment) => environment.name === "client",
+      async writeBundle({ dir }) {
+        const path = `${dir}/analytics.js`
+        const { code } = await transformWithEsbuild(await Deno.readTextFile(path), path, {
+          minifyWhitespace: true,
+          legalComments: "none",
+          sourcemap: false,
+        })
+        await Deno.writeTextFile(path, code)
+      },
+    },
     preactThemeCss({ stylesheet: "/apps/mpa/styles.css" }),
     tailwindcss(),
     fontVersion(BUILD_ID),

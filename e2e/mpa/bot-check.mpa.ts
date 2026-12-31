@@ -8,6 +8,7 @@ import {
 } from "@playwright/test"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { watchCspViolations } from "../fixtures/csp.ts"
+import { trackerRan } from "./tracker.ts"
 
 /**
  * The sign-up that finishes by itself once the bot check passes (docs/bot-check.md), on the second
@@ -88,6 +89,7 @@ const email = () => `mpa-bot-check-${uuidV7().slice(-8)}@example.com`
 /** Types `address` into the footer's form on `path` and presses its button, once. */
 async function pressFooter(page: Page, address: string, path = "/"): Promise<void> {
   await page.goto(path)
+  await trackerRan(page)
   await page.locator("[data-e2e=footer-subscribe-email]").fill(address)
   await page.locator("[data-e2e=footer-subscribe-submit]").click()
 }
