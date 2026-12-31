@@ -10,8 +10,10 @@ import {
   type BlogChannelFields,
   type BlogPostFields,
   BlogSharingError,
+  parseBlogChannelFields,
 } from "@domain/blog"
 import { PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
+import { seedSampleSharing } from "@server/blog/sample-sharing.ts"
 import {
   PostgresSharingRepository,
   type SharingActor,
@@ -33,6 +35,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  */
 
 const SHARING_MIGRATION = `2026_12_15_0002_blog_sharing_channels.sql`
+const DELAY_MIGRATION = `2027_02_10_0025_blog_copy_delay.sql`
 const AUTO_POST_MIGRATION = `2026_12_16_0002_blog_auto_post.sql`
 const YOUTUBE_MIGRATION = `2027_01_28_0005_blog_youtube_channel.sql`
 
@@ -219,6 +222,64 @@ Deno.test(`sharing: the auto-post migration turns on only Dev.to channels, and a
       { kind: `telegram`, autoPost: false },
     ])
   }, names.slice(0, at))
+})
+
+Deno.test(`sharing: the copy delay migration starts at zero and preserves edits on replay`, async () => {
+  const names = migrationNames()
+  const at = names.indexOf(DELAY_MIGRATION)
+  expect(at).toBeGreaterThan(0)
+  await withMigrations(async (sql) => {
+    await sql`
+      INSERT INTO blog_channels (id, name, kind, address, utm_source, languages)
+      VALUES (${uuidV7()}, 'Copy', 'devto', 'https://example.com', 'copy', '{en}')
+    `
+    await applyMigrations(sql, [DELAY_MIGRATION])
+    expect(await sql`SELECT copy_delay_days FROM blog_channels`).toEqual([{ copyDelayDays: 0 }])
+    await sql`UPDATE blog_channels SET copy_delay_days = 365`
+    await applyMigrations(sql, [DELAY_MIGRATION])
+    expect(await sql`SELECT copy_delay_days FROM blog_channels`).toEqual([{ copyDelayDays: 365 }])
+    for (const days of [-1, 366]) {
+      await expect(sql`UPDATE blog_channels SET copy_delay_days = ${days}`).rejects.toThrow(
+        /check constraint/,
+      )
+    }
+    await expect(sql`UPDATE blog_channels SET kind = 'telegram'`).rejects.toThrow(
+      /check constraint/,
+    )
+  }, names.slice(0, at))
+})
+
+Deno.test(`sharing: copy delays survive old clients, repeated creates and stale edits independently`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    await seedSampleSharing(sql)
+    const samples = (await sharing.channels()).channels
+    expect(samples.map((row) => row.copyDelayDays)).toEqual([0, 0, 0, 0])
+    const postId = await livePost(sql, maya, post(`copies`))
+    for (const kind of [`devto`, `hashnode`] as const) {
+      const id = uuidV7()
+      const fields = channel(kind, { kind })
+      const delayed = { ...fields, copyDelayDays: 3 }
+      const made = await sharing.createChannel(id, delayed, maya)
+      expect(made).toMatchObject({ copyDelayDays: 3 })
+      expect(await sharing.createChannel(id, fields, maya)).toEqual(made)
+      expect(await sharing.updateChannel(id, 1, fields, maya)).toMatchObject({ copyDelayDays: 3 })
+      await expect(sharing.updateChannel(id, 1, { ...fields, copyDelayDays: 9 }, maya))
+        .rejects.toThrow(BlogSharingError)
+      expect((await sharing.channels()).channels.find((row) => row.id === id))
+        .toMatchObject({ copyDelayDays: 3, version: 2 })
+      expect(await sharing.updateChannel(id, 2, { ...fields, copyDelayDays: 0 }, maya))
+        .toMatchObject({ copyDelayDays: 0 })
+      await sharing.updateChannel(id, 3, delayed, maya)
+      expect((await sharing.postSharing(postId))?.channels.find((row) => row.id === id))
+        .toMatchObject({ copyDelayDays: 3 })
+      const link = parseBlogChannelFields(channel(kind))
+      expect(await sharing.updateChannel(id, 4, link, maya)).toMatchObject({ copyDelayDays: 0 })
+    }
+    const fresh = await sharing.createChannel(uuidV7(), channel(`fresh`, { kind: `devto` }), maya)
+    expect(fresh).toMatchObject({ copyDelayDays: 0 })
+  })
 })
 
 Deno.test(`sharing: the migration makes no channel when nothing was cross-posted`, async () => {

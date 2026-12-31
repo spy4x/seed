@@ -115,6 +115,7 @@ function toChannel(row: ChannelRow): BlogChannel {
     updatedAt: row.updatedAt.toISOString(),
     version: row.version,
     autoPost: row.autoPost,
+    copyDelayDays: row.copyDelayDays,
   }
 }
 
@@ -136,7 +137,7 @@ function toShare(row: ShareRow): BlogShare {
 }
 
 const CHANNEL_COLUMNS = `id, name, kind, address, utm_source, add_utm, languages, starts_at,
-  archived_at, created_at, updated_at, version, auto_post`
+  archived_at, created_at, updated_at, version, auto_post, copy_delay_days`
 const SHARE_COLUMNS = `id, post_id, channel_id, status, url, shared_at, skip_reason, automatic,
   error, read_error, read_failed_at, updated_at`
 
@@ -276,11 +277,11 @@ export class PostgresSharingRepository {
       await taken(tx, id, fields)
       const [row] = await tx<ChannelRow[]>`
         INSERT INTO blog_channels (
-          id, name, kind, address, utm_source, add_utm, languages, starts_at, auto_post
+          id, name, kind, address, utm_source, add_utm, languages, starts_at, auto_post, copy_delay_days
         ) VALUES (
           ${id}, ${fields.name}, ${fields.kind}, ${fields.address}, ${fields.utmSource},
           ${fields.addUtm}, ${fields.languages}::text[], ${fields.startsAt},
-          ${fields.autoPost}
+          ${fields.autoPost}, ${fields.copyDelayDays ?? 0}
         )
         RETURNING ${tx.unsafe(CHANNEL_COLUMNS)}
       `
@@ -303,6 +304,7 @@ export class PostgresSharingRepository {
         UPDATE blog_channels SET name = ${fields.name}, kind = ${fields.kind},
           address = ${fields.address}, utm_source = ${fields.utmSource}, add_utm = ${fields.addUtm},
           languages = ${fields.languages}::text[], starts_at = ${fields.startsAt},
+          copy_delay_days = COALESCE(${fields.copyDelayDays ?? null}, copy_delay_days),
           auto_post = ${fields.autoPost}, updated_at = now(), version = version + 1
         WHERE id = ${id}
         RETURNING ${tx.unsafe(CHANNEL_COLUMNS)}

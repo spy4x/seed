@@ -219,7 +219,8 @@ updates the demo in the same PR:
   Seed's post files set them. Seed's own posts come from files ([below](#seeds-own-blog-posts)).
 - **Where the posts were shared survives the wipe** for the same reason: `blog_channels`,
   `blog_post_shares` and `blog_share_results` record where the website's real posts went, and
-  reference only `blog_posts`. A share's last failed read (`read_error`, `read_failed_at`) stays
+  reference only `blog_posts`. A channel keeps its copy delay (`copy_delay_days`). Sample channels
+  use the default of zero days. A share's last failed read (`read_error`, `read_failed_at`) stays
   with it; the results job writes it, and the seed writes none. A channel's "Post automatically"
   switch (`auto_post`) and a share's mark for an automatic post that may have landed
   (`post_attempted_at`) stay with them too (#839); the jobs write the mark, and the sample

@@ -150,6 +150,18 @@ describe(`parseBlogChannelFields`, () => {
     return null
   }
 
+  it(`keeps a copy delay only for full articles and clears it on a change to links`, () => {
+    const fields = { ...FIELDS, address: `https://example.com` }
+    for (const kind of [`devto`, `hashnode`]) {
+      expect(parseBlogChannelFields({ ...fields, kind, copyDelayDays: 3 }))
+        .toMatchObject({ copyDelayDays: 3 })
+      expect(parseBlogChannelFields({ ...fields, kind }).copyDelayDays).toBeUndefined()
+    }
+    expect(parseBlogChannelFields(FIELDS)).toMatchObject({ copyDelayDays: 0 })
+    expect(() => parseBlogChannelFields({ ...fields, kind: `telegram`, copyDelayDays: 3 }))
+      .toThrow(BlogSharingError)
+  })
+
   it(`trims the fields and fills Hacker News' address in`, () => {
     expect(parseBlogChannelFields(FIELDS).name).toBe(`r/selfhosted`)
     expect(parseBlogChannelFields({ ...FIELDS, kind: `hackernews`, address: `` }).address)

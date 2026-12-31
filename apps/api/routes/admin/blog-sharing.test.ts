@@ -47,6 +47,7 @@ function channel(id: string, fields: Partial<BlogChannel> = {}): BlogChannel {
     utmSource: `r-selfhosted`,
     addUtm: true,
     autoPost: false,
+    copyDelayDays: 0,
     languages: [`en`, `ru`],
     startsAt: null,
     archivedAt: null,
@@ -248,6 +249,31 @@ describe(`operator area: sharing routes`, () => {
     expect(calls).toEqual([])
   })
 
+  it(`accepts whole copy delays through 365 days on both writes`, async () => {
+    const { app, calls } = buildApp()
+    const fields = { ...FIELDS, kind: `hashnode`, address: `https://example.com` }
+    await request(app, `POST`, `/channels`, { ...fields, id: REDDIT_ID, copyDelayDays: 3 })
+    await request(app, `POST`, `/channels/${REDDIT_ID}`, {
+      ...fields,
+      version: 1,
+      copyDelayDays: 365,
+    })
+    expect(calls[0]?.[2]).toMatchObject({ copyDelayDays: 3 })
+    expect(calls[1]?.[3]).toMatchObject({ copyDelayDays: 365 })
+  })
+
+  it(`rejects invalid copy delays before writing`, async () => {
+    const { app, calls } = buildApp()
+    for (const copyDelayDays of [-1, 1.5, null, `3`, 366]) {
+      const fields = { ...FIELDS, kind: `devto`, address: `https://example.com`, copyDelayDays }
+      const create = await request(app, `POST`, `/channels`, { ...fields, id: REDDIT_ID })
+      expect(create.status).toBe(400)
+      const edit = await request(app, `POST`, `/channels/${REDDIT_ID}`, { ...fields, version: 1 })
+      expect(edit.status).toBe(400)
+    }
+    expect(calls).toEqual([])
+  })
+
   it(`adds a channel with its trimmed fields and the operator as actor`, async () => {
     const { app, calls } = buildApp()
     const response = await request(app, `POST`, `/channels`, {
@@ -260,7 +286,7 @@ describe(`operator area: sharing routes`, () => {
     expect(calls).toEqual([[
       `createChannel`,
       REDDIT_ID,
-      { ...FIELDS, name: `r/selfhosted`, autoPost: false },
+      { ...FIELDS, name: `r/selfhosted`, autoPost: false, copyDelayDays: 0 },
       ACTOR,
     ]])
   })
