@@ -33,7 +33,10 @@ export const SUBSCRIBE_MAILS_PER_TICKET = 3
 export interface SubscriberRateLimits {
   /** Subscribe requests per client IP: the strict auth budget's size and window, in its own store. */
   subscribeByIp: MiddlewareHandler<APIContext>
-  /** Opening and using a confirm or unsubscribe link, per client IP, in a budget of its own. */
+  /**
+   * Opening and using a confirm or unsubscribe link, per client IP, in a budget of its own. An
+   * unsubscribe POST spends it only for a link it refuses.
+   */
   tokenByIp: MiddlewareHandler<APIContext>
   /**
    * Spends one of the address's {@link SUBSCRIBE_MAILS_PER_RECIPIENT} confirm mails, whatever the

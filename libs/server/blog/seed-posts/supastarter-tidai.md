@@ -66,9 +66,9 @@ Makerkit 当时在打折，常见问题里写的还是价格页上划掉的原�
 
 2026 年 11 月 4 日，我在 [Stripe 支持的地区列表](https://stripe.com/global)里查到了中国香港，没查到中国大陆。Seed 只支持 Stripe。
 
-[Lemon Squeezy](https://www.lemonsqueezy.com/) 和 [Polar](https://polar.sh/) 都自称是记录商家（merchant of record），用自己的名义替你销售并处理销售税。选之前，我会先逐家确认是否接受公司注册地所在的地区。
+想把销售税交给别人处理，用 Seed 就可以。Stripe 批准你的账号后，通过 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)，Stripe 会作为记录商户（Merchant of Record）替你销售并申报税款。如果 Stripe 不接受你公司所在的地区，这个办法就用不了。
 
-给 Seed 加入这类代售服务还是[一个想法](https://github.com/spy4x/seed/issues/584)，尚未排期。
+[Polar](https://polar.sh/) 也自称是记录商户。要用 Polar，我会选 Supastarter，因为 Seed 只支持 Stripe。选之前，我会先确认它是否接受公司注册地所在的地区。
 
 ## 免费模板能做到哪一步？
 
@@ -108,7 +108,7 @@ Supastarter 的部署指南从 Vercel 讲起，还介绍了用 Supabase 托管 P
 
 用 Vue 的话，我会买 Nuxt 版。Seed 用 Preact，Makerkit 用 React。要部署到 Vercel 或无服务器平台上，我也会选 Supastarter，因为 Seed 需要一台自己能管理的服务器。
 
-Supastarter 支持按用量收费、以用户身份登录，还带聊天机器人示例。这些在 Seed 里要自己加。
+Supastarter 还支持按用量收费，并带聊天机器人示例。这两样在 Seed 里要自己加。Supastarter 能让客服以用户身份登录，Seed 则是以只读方式打开那个用户的应用。
 
 想直接找卖家咨询，我会看 Startup 和 Agency。用 Seed 可以在 GitHub Issues 里找我。项目还年轻，只有我一个人维护。
 

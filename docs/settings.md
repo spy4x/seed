@@ -227,7 +227,8 @@ one warning naming the missing ones.
 | `SMTP_PASS` | Its password.            | empty                    |
 | `SMTP_FROM` | The sender, with a name. | `"App <hi@example.com>"` |
 
-The worker sends the mail, such as sign-in and password reset codes.
+The worker sends the mail, such as sign-in and password reset codes. The API reads these settings
+too: without them, a person who signs up with a password is told that codes can't be sent right now.
 
 ## Billing
 

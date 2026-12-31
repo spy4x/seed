@@ -67,8 +67,8 @@ and the rest of the [open issues](https://github.com/spy4x/seed/issues).
   layer sits in one folder, so a product that does not want it deletes the folder, follows the
   removal steps in [docs/offline.md](docs/offline.md#removing-the-layer) and keeps an online SPA.
 - **An admin panel on its own host.** Operators find a person and see their sign-in methods,
-  sessions and groups, refund a payment, write the blog, look after the newsletter's subscribers
-  and rerun a failed job. Every action goes to the audit log.
+  sessions and groups, open their app read-only, refund a payment, write the blog, look after the
+  newsletter's subscribers and rerun a failed job. Every action goes to the audit log.
 - **A public website.** Server-rendered by `@spy4x/preact-server`, built with Vite, and
   usable with JavaScript off: pricing, legal
   pages, a blog with an RSS feed, and a newsletter with double opt-in and one-click unsubscribe:

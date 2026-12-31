@@ -28,6 +28,7 @@ import {
 } from "@server/groups/postgres-invitation-repository.ts"
 import { cleanupSteps } from "@server/jobs/cleanup.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { MailTransport } from "@server/mail/mail.ts"
 import { openLimits, openLockout } from "../../apps/api/_testing/open-limits.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
@@ -188,6 +189,7 @@ async function withFixture(
         signIn,
         emit: () => {},
         botCheck: BOT_CHECK_OFF,
+        mail: { transport: MailTransport.Console },
         mutationGuards,
         rateLimits: openLimits,
         totpFailures: openLockout,

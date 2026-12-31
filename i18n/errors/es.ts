@@ -236,6 +236,8 @@ export default {
   "Reason.SHARE_NOT_FOUND": "Esta entrada ya no está compartida en ese canal.",
   "Reason.SIGN_UP_CLOSED":
     "En este servidor solo puedes registrarte con una invitación. Pide una a un miembro.",
+  "Reason.SIGN_UP_CODES_UNAVAILABLE":
+    "Ahora mismo no podemos enviar códigos de registro por correo. Inténtalo de nuevo más tarde.",
   "Reason.SLUG_LOCKED":
     "La dirección ya no se puede editar una vez publicada la entrada. Usa «Cambiar URL» para cambiarla.",
   "Reason.SLUG_TAKEN": "Esta dirección ya está en uso. Elige otra.",

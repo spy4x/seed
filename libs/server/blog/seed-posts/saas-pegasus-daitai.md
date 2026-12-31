@@ -91,7 +91,7 @@ TypeScript で問題なく、SaaS の部分ができあがったものを無料�
 
 Hono、Preact、Postgres で作られていて、借りたサーバーに Docker Compose でデプロイします。サーバーは Deno、Node、Bun のどれでも起動し、env ファイルの 1 行で選べます（[ランタイムについて](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)）。
 
-ただし Seed はまだ若く、メンテナーは私 1 人です。従量課金、ユーザーとしてログインして同じ画面を見る機能、Wagtail のようなページ CMS はありません。
+ただし Seed はまだ若く、メンテナーは私 1 人です。従量課金と、Wagtail のようなページ CMS はありません。オペレーターはユーザーのアプリを開いて同じ画面を見られますが、閲覧専用です。
 
 [Android](https://github.com/spy4x/seed/blob/main/docs/android.md) と [iOS](https://github.com/spy4x/seed/blob/main/docs/ios.md) のアプリはあり、公開中の Web アプリを包んだものです。デスクトップアプリは[まだありません](https://github.com/spy4x/seed/issues/203)。
 

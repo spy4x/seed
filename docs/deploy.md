@@ -41,6 +41,8 @@ Point the app's DNS at that server.
 Keep `PROJECT` stable and back up `.env` and the `postgres` and `vapid` named volumes. Changing
 `TAG` and running `docker compose up -d` again reuses those volumes. Take the new release's
 `compose.images.yml` with its `TAG`, because a release can add a route or a setting.
+Postgres is limited to 2 GB of memory and can keep about 4 GB of write-ahead log on disk under
+heavy writes.
 
 This stack leaves out billing, file storage, Google and GitHub sign-in, Turnstile, analytics
 and the monitoring and backup services. The remaining instructions cover a deployment from source.
@@ -206,7 +208,8 @@ Set up mail ([Mail](settings.md#mail)) before anyone signs up. A password sign-u
 a password reset and an address change all wait for a code mailed to the address, so without mail
 only guest accounts, Google and GitHub sign-in once you set them up
 ([Sign in with Google and GitHub](sign-in-providers.md)), and an operator made with
-`operator:create` ([Operator access](operator-access.md)) get in. Billing and the rest are
+`operator:create` ([Operator access](operator-access.md)) get in. A password sign-up is then
+refused, and the page says that codes can't be sent right now. Billing and the rest are
 optional. The deploy refuses a file that does not set `ENV=prod`,
 or that keeps a secret from the example, sets Grafana's built-in password (`GRAFANA_PASS=admin`) or
 leaves a secret empty, and names each. It also refuses `MPA_DOMAIN` without the `mpa` profile in

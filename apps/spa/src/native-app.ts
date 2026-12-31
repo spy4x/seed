@@ -1,7 +1,7 @@
 /**
  * The iOS app (apps/ios) and the Android app (apps/android) open this SPA in a webview whose user
  * agent ends with a marker. Inside either the SPA sells nothing (docs/ios.md, docs/android.md): no
- * price, plan choice or link to the Billing tab.
+ * price, plan choice or link to the Billing tab. It also shows no install card and offers no push.
  *
  * @module
  */

@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { ChallengeOutcome } from "@spy4x/server/auth"
 import { MemoryAuthStore } from "@spy4x/server/auth/memory-store"
-import { MAILED_CODE_MAX_GUESSES, mailedCodes } from "./mailed-codes.ts"
+import { MAILED_CODE_MAX_GUESSES, mailedCodes, minutesLeft } from "./mailed-codes.ts"
 
 const NOW = new Date("2026-10-23T10:00:00Z")
 const minutesLater = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000)
@@ -15,6 +15,16 @@ const BOB = { id: "01900000-0000-7000-8000-000000000003", email: "bob@example.co
 
 /** A code that is not `code`, of the same shape. */
 const other = (code: string) => (code[0] === "A" ? "B" : "A") + code.slice(1)
+
+describe("minutesLeft", () => {
+  it("rounds the time left up to whole minutes", () => {
+    const leftAt = (ms: number) => minutesLeft(new Date(NOW.getTime() + ms), NOW)
+
+    expect(leftAt(600_000)).toBe(10)
+    expect(leftAt(599_999)).toBe(10)
+    expect(leftAt(1)).toBe(1)
+  })
+})
 
 describe("mailed codes", () => {
   it("makes an 8-character base64url code that works once", async () => {

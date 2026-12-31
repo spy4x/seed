@@ -83,10 +83,11 @@ O Makerkit exibia um desconto e mantinha os preços riscados nas perguntas frequ
 Em 4 de novembro de 2026, o Brasil constava na [lista do Stripe](https://stripe.com/global). Se você
 já usa Stripe, pode escolher Seed, Supastarter ou Makerkit. O Seed só aceita Stripe.
 
-Para terceirizar o recolhimento de impostos sobre vendas, eu olharia o
-[Lemon Squeezy](https://www.lemonsqueezy.com/) e o [Polar](https://polar.sh/). Ambos se apresentam
-como merchant of record e vendem por você. No Seed, incluir esse serviço ainda é
-[uma ideia](https://github.com/spy4x/seed/issues/584) sem data.
+Para deixar os impostos sobre vendas com outra empresa, você pode ficar no Seed. Com o
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+o Stripe vende por você como merchant of record e declara os impostos, depois de aprovar a sua
+conta. O [Polar](https://polar.sh/) também se apresenta como merchant of record. Para usar o Polar, eu
+escolheria o Supastarter, porque o Seed só aceita Stripe.
 
 ## O que já vem de graça?
 
@@ -140,8 +141,9 @@ Veja [como instalar o Seed no seu servidor](/pt-BR/docs/deploy).
 Para usar Vue, compraria a edição Nuxt. O Seed usa Preact e o Makerkit, React. Também escolheria o
 Supastarter para a Vercel ou funções serverless, pois o Seed exige um servidor que você controle.
 
-O Supastarter oferece cobrança por uso, acesso como outro usuário e o exemplo de chatbot. No Seed
-você implementaria esses recursos.
+O Supastarter também oferece cobrança por uso e o exemplo de chatbot. No Seed, você mesmo
+implementaria os dois. Enquanto o Supastarter deixa o suporte entrar como um usuário, o Seed abre
+uma visualização somente leitura do app dessa pessoa.
 
 Para falar com o vendedor, eu olharia os planos Startup e Agency. No Seed você me encontra nas
 issues do GitHub. O projeto é novo e só eu cuido da manutenção.

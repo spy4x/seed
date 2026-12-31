@@ -579,6 +579,21 @@ describe("the public website", () => {
     expect(band).not.toContain("bg-primary")
   })
 
+  it("lists the read-only support view as built on /features and /admin in every language", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const t = siteTranslator(language)
+      const features = (await page(localePath(language, "/features"))).html
+      // Only the admin panel's section: billing keeps a box of its own.
+      const section = features.match(/<section id="admin"[\s\S]*?<\/section>/)?.[0] ?? ``
+      const admin = (await page(localePath(language, "/admin"))).html
+
+      expect(section, language).toContain(t.t(`FeatureAdmin.fact5`))
+      expect(section, language).not.toContain(t.t(`HomeStatus.notBuilt`))
+      expect(admin, language).toContain(t.t(`AdminTour.guaranteeView`))
+      expect(admin, language).not.toContain(t.t(`HomeStatus.notBuilt`))
+    }
+  })
+
   it("draws one primary demo button: the hero's on every home, the header's elsewhere", async () => {
     const classOf = (html: string, e2e: string) =>
       html.match(new RegExp(`<a[^>]*class="([^"]*)"[^>]*data-e2e="${e2e}"`))?.[1] ??
@@ -2258,7 +2273,7 @@ describe("the public website", () => {
       "/features/offline": "2026-11-01T00:00:00.000Z",
       "/features/shortcuts": "2026-11-02T00:00:00.000Z",
       "/features/deploy": "2026-11-02T00:00:00.000Z",
-      "/admin": "2026-12-25T00:00:00.000Z",
+      "/admin": "2026-12-31T00:00:00.000Z",
       "/compare/shipfast": "2026-10-16T00:00:00.000Z",
       "/compare/supastarter": "2026-10-16T00:00:00.000Z",
       "/compare/makerkit": "2026-10-16T00:00:00.000Z",
@@ -2510,21 +2525,18 @@ describe("the public website", () => {
     }
   })
 
-  it("loads Umami's tracker for its own host without URL fragments, honours Do Not Track, then loads its own events", async () => {
+  it("loads only its own analytics script, which carries the Umami tracker's address, website and host", async () => {
     const { html } = await page("/", withAnalytics)
 
-    const tracker = html.match(/<script[^>]*src="https:\/\/stats\.example\.com\/script\.js"[^>]*>/)
-      ?.[0]
-    expect(tracker).toContain(`data-website-id="${UMAMI.websiteId}"`)
-    expect(tracker).toContain(`data-domains="www.example.com"`)
-    expect(tracker).toContain(`data-do-not-track="true"`)
-    expect(tracker).toContain(`data-exclude-hash="true"`)
-    expect(tracker).toContain("defer")
     const own = html.match(/<script[^>]*src="\/analytics\.js"[^>]*>/)?.[0]
+    expect(own).toContain(`data-umami-src="https://stats.example.com/script.js"`)
+    expect(own).toContain(`data-umami-website-id="${UMAMI.websiteId}"`)
+    expect(own).toContain(`data-umami-domains="www.example.com"`)
     expect(own).toContain(`data-spa-origin="${spa}"`)
     expect(own).toContain(`data-repository="${REPOSITORY_URL}"`)
-    // Umami runs first: the website's events call the tracker it defines.
-    expect(html.indexOf("stats.example.com/script.js")).toBeLessThan(html.indexOf("/analytics.js"))
+    expect(own).toContain("defer")
+    // `/analytics.js` asks for the tracker after the page has loaded, so the page has no tag for it.
+    expect(html).not.toMatch(/<script[^>]*\ssrc="https:\/\/stats\.example\.com/)
   })
 
   it("leaves the tracker out of a page whose address carries a newsletter token", async () => {

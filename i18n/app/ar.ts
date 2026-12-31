@@ -2008,6 +2008,7 @@ export default {
   "ProfileNotifications.remove": "إزالة<hidden> {device}، المُضاف {date}</hidden>",
   "ProfileNotifications.working": "جارٍ التنفيذ…",
   "ProfileNotifications.add": "إضافة هذا الجهاز",
+  "ProfileNotifications.unsupported": "لا يمكن لهذا المتصفح أو التطبيق تلقّي الإشعارات الفورية.",
   "ProfileWeeklyDigest.title": "الملخص الأسبوعي",
   "ProfileWeeklyDigest.on": "الملخص الأسبوعي بالبريد الإلكتروني",
   "ProfileWeeklyDigest.onHint": "ما غيّره الآخرون في مجموعاتك، مرة في الأسبوع.",
