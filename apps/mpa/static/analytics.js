@@ -1,4 +1,4 @@
-// Loads Umami's tracker once the page has loaded, and sends the events the tracker cannot see on
+// Loads Umami's tracker after the page has loaded, and sends the events the tracker cannot see on
 // this website (docs/analytics.md). `_app.tsx` loads this file only when analytics is on. Without
 // the tracker it sends nothing, and the page never depends on it: every link, form and video works
 // without JavaScript. The build strips these comments from the served file (vite.config.ts).
@@ -21,8 +21,9 @@
     else send(name, data)
   }
 
-  // Asked for after `load`, so it never competes with what the page paints. No stand-in for
-  // `umami` in the meantime: the tracker installs itself only when `window.umami` is unset.
+  // Asked for half a second after `load`, so it never competes with what the page paints: the
+  // largest paint often comes just after `load`. No stand-in for `umami` in the meantime: the
+  // tracker installs itself only when `window.umami` is unset.
   addEventListener("load", () => {
     const tracker = document.createElement("script")
     tracker.src = script.dataset.umamiSrc
@@ -39,7 +40,7 @@
     tracker.onerror = () => {
       waiting = null
     }
-    document.head.append(tracker)
+    setTimeout(() => document.head.append(tracker), 500)
   })
 
   // Where on the page: in the content, the nearest element with an id; else the site's header or

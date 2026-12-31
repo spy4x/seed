@@ -61,11 +61,11 @@ export default define.page(function App({ Component, state, url }) {
 
 /**
  * The website's analytics, when it is on (`docs/analytics.md`): `/analytics.js`, deferred, which
- * sends the website's own events and asks for Umami's tracker once the page has loaded, so the
- * tracker never delays the first paint. Both come from origins the content security policy names,
- * and no page waits for them or needs them. The tracker counts only on the website's own host and
- * honours Do Not Track. A page whose address carries a token (a newsletter link) loads neither, so
- * the token never reaches the analytics.
+ * sends the website's own events and asks for Umami's tracker half a second after the page has
+ * loaded, so the tracker does not delay the largest paint. Both come from origins the content
+ * security policy names, and no page waits for them or needs them. The tracker counts only on the
+ * website's own host and honours Do Not Track. A page whose address carries a token (a newsletter
+ * link) loads neither, so the token never reaches the analytics.
  */
 function AnalyticsScripts({ state, url }: { state: State; url: URL }): JSX.Element | null {
   const analytics = state.analytics

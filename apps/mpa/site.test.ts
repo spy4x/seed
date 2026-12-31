@@ -2520,7 +2520,7 @@ describe("the public website", () => {
     expect(own).toContain(`data-spa-origin="${spa}"`)
     expect(own).toContain(`data-repository="${REPOSITORY_URL}"`)
     expect(own).toContain("defer")
-    // `/analytics.js` asks for the tracker once the page has loaded, so the page has no tag for it.
+    // `/analytics.js` asks for the tracker after the page has loaded, so the page has no tag for it.
     expect(html).not.toMatch(/<script[^>]*\ssrc="https:\/\/stats\.example\.com/)
   })
 

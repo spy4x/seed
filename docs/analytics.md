@@ -22,16 +22,16 @@ own, and only when you set its own website id ([The app's events](#the-apps-even
 4. Update the privacy page (`apps/mpa/routes/[[lang]]/privacy.tsx`) if your setup differs: it
    describes this one.
 
-With both values set, every page has one deferred script, the website's own `/analytics.js`. Once
-the page has finished loading (its `load` event), that script adds Umami's `/script.js` from
-`MPA_UMAMI_ORIGIN`, so the tracker never delays the first paint. The content security policy
-allows that origin in `script-src` and `connect-src`, and nowhere else
+With both values set, every page has one deferred script, the website's own `/analytics.js`. Half
+a second after the page has finished loading (its `load` event), that script adds Umami's
+`/script.js` from `MPA_UMAMI_ORIGIN`, so the tracker does not delay the largest paint. The
+content security policy allows that origin in `script-src` and `connect-src`, and nowhere else
 ([security-headers.md](security-headers.md)). The tracker counts only on `MPA_DOMAIN`
 (`data-domains`), so a local copy run with production values sends nothing. Umami drops known bots
 on its server. Pages work the same without either script. The build serves `/analytics.js` without
 its comments.
 
-The cost: a visit that ends before the page finished loading is not counted. A click on a
+The cost: a visit that ends before the tracker has loaded is not counted. A click on a
 `data-umami-event` link or button and a header search made before the tracker has loaded are not
 counted either. The events `/analytics.js` sends itself wait for the tracker, and are lost only
 when the visitor leaves first or the tracker fails to load.

@@ -44,7 +44,7 @@ function headerLink(page: Page, name: string) {
     .getByRole("link", { name })
 }
 
-test("asks for the tracker only once the page has loaded, with its attributes and no refusal", async ({ context, page }) => {
+test("asks for the tracker only after the page has loaded and painted, with its attributes and no refusal", async ({ context, page }) => {
   const violations = await watchCspViolations(context)
   // The stand-in runs, so the policy let the tracker in.
   await open(page, "/")
@@ -60,7 +60,8 @@ test("asks for the tracker only once the page has loaded, with its attributes an
     performance.getEntriesByName(src)[0].startTime,
     (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).loadEventStart,
   ], `${UMAMI}/script.js`)
-  expect(asked).toBeGreaterThanOrEqual(loaded)
+  // Half a second later; the margin is for the timer's rounding.
+  expect(asked).toBeGreaterThanOrEqual(loaded + 490)
   expect(violations).toEqual([])
 })
 
