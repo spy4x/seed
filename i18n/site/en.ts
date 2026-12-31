@@ -534,6 +534,10 @@ export default {
   "FeatureBilling.fact2": "Quantities that follow the member count",
   "FeatureBilling.fact3": "A grace period after a failed payment, 7 days by default",
   "FeatureBilling.fact4": "Plan limits checked on the server, not only in the app",
+  "FeatureBilling.fact5":
+    "One-time purchases, such as a credit pack, through the same Stripe Checkout",
+  "FeatureBilling.fact6":
+    "Optional Stripe Managed Payments: Stripe sells as the merchant of record and files the tax, once it approves your account",
   "FeatureBilling.referral":
     "A referral reward: share your link, and both groups get a free month once the friend pays",
   "FeatureBilling.notYet1": "Payment providers other than Stripe",
@@ -926,7 +930,10 @@ export default {
   "CompareRow.groups": "Groups with roles",
   "CompareRow.groupsNote": "Next.js SaaS Starter: Owner and Member only",
   "CompareRow.perMember": "Per-member billing",
-  "CompareRow.nonStripe": "Non-Stripe payments",
+  "CompareRow.oneTime": "One-time purchases",
+  "CompareRow.merchantOfRecord": "Merchant of record",
+  "CompareRow.merchantOfRecordNote":
+    "Seed: Stripe Managed Payments, once Stripe approves your account",
   "CompareRow.admin": "Admin area",
   "CompareRow.adminNote": "Next.js SaaS Starter: a dashboard for each group",
   "CompareRow.i18n": "Translations (i18n)",

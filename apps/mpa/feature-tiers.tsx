@@ -150,6 +150,8 @@ export function tiers(
             t.t(`FeatureBilling.fact2`),
             t.t(`FeatureBilling.fact3`),
             t.t(`FeatureBilling.fact4`),
+            t.t(`FeatureBilling.fact5`),
+            t.t(`FeatureBilling.fact6`),
             ...(referrals ? [t.t(`FeatureBilling.referral`)] : []),
             ...(showPlans
               ? [

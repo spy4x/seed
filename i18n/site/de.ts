@@ -552,6 +552,9 @@ export default {
   "FeatureBilling.fact3":
     "Eine Schonfrist nach einer fehlgeschlagenen Zahlung, standardmäßig 7 Tage",
   "FeatureBilling.fact4": "Tariflimits werden auf dem Server geprüft, nicht nur in der App",
+  "FeatureBilling.fact5": "Einmalkäufe, etwa ein Guthabenpaket, über denselben Stripe Checkout",
+  "FeatureBilling.fact6":
+    "Auf Wunsch Stripe Managed Payments: Stripe verkauft als Merchant of Record und übernimmt die Steuererklärung, sobald es das Konto freigibt",
   "FeatureBilling.referral":
     "Eine Empfehlungsprämie: Teile deinen Link, und beide Gruppen bekommen einen Monat gratis, sobald die eingeladene Person bezahlt",
   "FeatureBilling.notYet1": "Andere Zahlungsanbieter als Stripe",
@@ -957,7 +960,10 @@ export default {
   "CompareRow.groups": "Gruppen mit Rollen",
   "CompareRow.groupsNote": "Next.js SaaS Starter: nur Owner und Member",
   "CompareRow.perMember": "Abrechnung pro Mitglied",
-  "CompareRow.nonStripe": "Zahlungen ohne Stripe",
+  "CompareRow.oneTime": "Einmalkäufe",
+  "CompareRow.merchantOfRecord": "Merchant of Record",
+  "CompareRow.merchantOfRecordNote":
+    "Seed: Stripe Managed Payments, sobald Stripe das Konto freigibt",
   "CompareRow.admin": "Adminbereich",
   "CompareRow.adminNote": "Next.js SaaS Starter: ein Dashboard pro Gruppe",
   "CompareRow.i18n": "Übersetzungen (i18n)",

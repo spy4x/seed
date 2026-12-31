@@ -531,6 +531,9 @@ export default {
   "FeatureBilling.fact2": "كميات تتبع عدد الأعضاء",
   "FeatureBilling.fact3": "مهلة سماح بعد فشل الدفع، مدتها 7 أيام افتراضيًا",
   "FeatureBilling.fact4": "حدود الخطة تُفحص على الخادم، لا في التطبيق وحده",
+  "FeatureBilling.fact5": "مشتريات لمرة واحدة، مثل حزمة أرصدة، عبر Stripe Checkout نفسه",
+  "FeatureBilling.fact6":
+    "خيار Stripe Managed Payments: يبيع Stripe بصفته التاجر المسجَّل (Merchant of Record) ويقدّم الإقرارات الضريبية، بعد موافقته على الحساب",
   "FeatureBilling.referral":
     "مكافأة الإحالة: شارك رابطك، وتحصل المجموعتان على شهر مجاني بمجرد أن يدفع الصديق",
   "FeatureBilling.notYet1": "مزوّدو دفع غير Stripe",
@@ -918,7 +921,9 @@ export default {
   "CompareRow.groups": "مجموعات بأدوار",
   "CompareRow.groupsNote": "Next.js SaaS Starter: المالك والعضو فقط",
   "CompareRow.perMember": "فوترة لكل عضو",
-  "CompareRow.nonStripe": "مدفوعات عبر غير Stripe",
+  "CompareRow.oneTime": "مشتريات لمرة واحدة",
+  "CompareRow.merchantOfRecord": "التاجر المسجَّل",
+  "CompareRow.merchantOfRecordNote": "Seed: Stripe Managed Payments بعد موافقة Stripe على الحساب",
   "CompareRow.admin": "لوحة إدارة",
   "CompareRow.adminNote": "Next.js SaaS Starter: لوحة معلومات لكل مجموعة",
   "CompareRow.i18n": "الترجمات (i18n)",

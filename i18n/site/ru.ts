@@ -542,6 +542,9 @@ export default {
   "FeatureBilling.fact2": "Количество мест следует за числом участников",
   "FeatureBilling.fact3": "Отсрочка после неудачного платежа, по умолчанию 7 дней",
   "FeatureBilling.fact4": "Лимиты тарифа проверяются на сервере, а не только в приложении",
+  "FeatureBilling.fact5": "Разовые покупки, например пакет кредитов, через тот же Stripe Checkout",
+  "FeatureBilling.fact6":
+    "Stripe Managed Payments по желанию: Stripe сам выступает продавцом (merchant of record) и подаёт налоговую отчётность, когда одобрит аккаунт",
   "FeatureBilling.referral":
     "Бонус за приглашение: поделитесь ссылкой, и обе группы получат месяц бесплатно, как только друг оплатит тариф",
   "FeatureBilling.notYet1": "Платёжные сервисы помимо Stripe",
@@ -946,7 +949,9 @@ export default {
   "CompareRow.groups": "Группы с ролями",
   "CompareRow.groupsNote": "Next.js SaaS Starter: только Owner и Member",
   "CompareRow.perMember": "Оплата за участника",
-  "CompareRow.nonStripe": "Оплата не через Stripe",
+  "CompareRow.oneTime": "Разовые покупки",
+  "CompareRow.merchantOfRecord": "Merchant of record",
+  "CompareRow.merchantOfRecordNote": "Seed: Stripe Managed Payments, когда Stripe одобрит аккаунт",
   "CompareRow.admin": "Админ-панель",
   "CompareRow.adminNote": "Next.js SaaS Starter: дашборд для каждой группы",
   "CompareRow.i18n": "Переводы (i18n)",

@@ -4,7 +4,7 @@ language: fr
 translationOf: makerkit-alternatives
 title: "Alternatives à Makerkit : boilerplates SaaS gratuits, et quand payer"
 seoTitle: "Alternatives à Makerkit : boilerplates SaaS gratuits et open source"
-description: "Makerkit coûte 349 dollars ou plus, et Lite, son kit gratuit, n'a ni facturation ni équipes. Les alternatives gratuites qui ont les deux, et quand payer Makerkit."
+description: "Makerkit coûte 349 $ ou plus, et Lite, son kit gratuit, n'a ni facturation ni équipes. Les alternatives gratuites avec les deux, et quand payer Makerkit."
 tldr:
   - Makerkit coûte 349 dollars pour un développeur ou 649 pour une équipe, en une fois et sans remboursement.
   - Son kit gratuit, Lite, arrive sans facturation, sans équipes et sans panneau d'administration.

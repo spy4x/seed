@@ -50,7 +50,8 @@ mailed one is not mailed again.
 ## The life of a post
 
 - **Publish now** makes the post live at once. **Schedule** sets `publish_at` and queues a
-  `blog.publish` job for that time; the job publishes it. Moving the time or unscheduling leaves
+  `blog.publish` job for that time; the job publishes it, which can be a few minutes late while a
+  long newsletter send runs ([jobs.md](jobs.md#lanes)). Moving the time or unscheduling leaves
   the old job in place: when it runs it finds the post not due, or a draft, and does nothing.
 - In the admin's Jobs module, **Run now** on a scheduled post's job publishes nothing early: the
   run finds the post not due and queues the job for the post's time again, unless another run
@@ -745,7 +746,8 @@ language without one to its home page, never to its empty blog (#530). A post in
 website does not serve is left out of every public read, so cutting a language from
 `SITE_LANGUAGES` hides its posts instead of failing the blog. The Blog link shows on a
 language's pages only while that language has one, and the sitemap lists each language's index
-and each post once, at its own address.
+and each post once, at its own address. A translated post's sitemap entry names itself and each
+live translation as `hreflang` alternates, with `x-default` when one of them is English.
 
 The Lighthouse run (`deno task lighthouse`) measures `/blog` and two English posts from
 `apps/mpa/lighthouse/posts/`. They link to each other under "Read next". One also links to its

@@ -552,6 +552,9 @@ export default {
   "FeatureBilling.fact2": "Quantidades que acompanham o número de membros",
   "FeatureBilling.fact3": "Um prazo de tolerância após um pagamento recusado, 7 dias por padrão",
   "FeatureBilling.fact4": "Limites do plano verificados no servidor, não só no app",
+  "FeatureBilling.fact5": "Compras avulsas, como um pacote de créditos, pelo mesmo Stripe Checkout",
+  "FeatureBilling.fact6":
+    "Stripe Managed Payments, opcional: o Stripe vende como merchant of record e declara os impostos, depois de aprovar a conta",
   "FeatureBilling.referral":
     "Uma recompensa por indicação: compartilhe seu link e os dois grupos ganham um mês grátis quando o amigo pagar",
   "FeatureBilling.notYet1": "Outros provedores de pagamento além do Stripe",
@@ -955,7 +958,10 @@ export default {
   "CompareRow.groups": "Grupos com funções",
   "CompareRow.groupsNote": "Next.js SaaS Starter: só Owner e Member",
   "CompareRow.perMember": "Cobrança por membro",
-  "CompareRow.nonStripe": "Pagamentos fora do Stripe",
+  "CompareRow.oneTime": "Compras avulsas",
+  "CompareRow.merchantOfRecord": "Merchant of record",
+  "CompareRow.merchantOfRecordNote":
+    "Seed: Stripe Managed Payments, depois que o Stripe aprovar a conta",
   "CompareRow.admin": "Painel de administração",
   "CompareRow.adminNote": "Next.js SaaS Starter: um dashboard para cada grupo",
   "CompareRow.i18n": "Traduções (i18n)",

@@ -3,7 +3,7 @@ slug: makerkit-alternatives
 language: en
 title: "Makerkit alternatives: free SaaS starters, and when to pay"
 seoTitle: "Makerkit alternatives: free and open-source SaaS starters"
-description: "Makerkit costs $349 or more, once, and its free Lite kit has no billing or teams. The free alternatives that have both, and when Makerkit is worth the money."
+description: "Makerkit costs $349 or more, once, and its free Lite kit has no billing or teams. The free alternatives with both, and when Makerkit is worth the money."
 tldr:
   - Makerkit costs $349 for one developer or $649 for a team, paid once, with no refunds.
   - Its free kit, Lite, comes without billing, teams or an admin panel.

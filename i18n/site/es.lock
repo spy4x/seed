@@ -272,10 +272,12 @@ CompareRow.instantNote	7e6a886da4e646c8
 CompareRow.jobs	0ec1d8fb869125d1
 CompareRow.magicLinks	7af240e93b8910a1
 CompareRow.makerkitLite	3049f4a97cdfb64e
-CompareRow.nonStripe	b8fd84d4c0308f85
+CompareRow.merchantOfRecord	88ec0df6e961baad
+CompareRow.merchantOfRecordNote	246f7df663640660
 CompareRow.noteJoin	3d0a75f061b8b5f5
 CompareRow.offline	bf0904504d78a068
 CompareRow.offlineNote	09f8810e5f94ebe6
+CompareRow.oneTime	f890dbfcc356a77c
 CompareRow.openSource	d932aff0ea99567b
 CompareRow.ops	a1fe5f6e46786f01
 CompareRow.opsNoteIxartz	ea3bf66347312c31
@@ -347,6 +349,8 @@ FeatureBilling.fact1	6f9b0251fc7a6475
 FeatureBilling.fact2	70b482698765a5d1
 FeatureBilling.fact3	c631f891d6c3fc91
 FeatureBilling.fact4	23f25c37eaadb35f
+FeatureBilling.fact5	953256311a5d622e
+FeatureBilling.fact6	1f104d4a945f3a25
 FeatureBilling.lead	12718fa6bd1e660e
 FeatureBilling.nav	137c8b19e4d984a5
 FeatureBilling.notYet1	7824ea86a2386456

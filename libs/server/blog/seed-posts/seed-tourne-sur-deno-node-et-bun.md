@@ -4,7 +4,7 @@ language: fr
 translationOf: seed-runs-on-deno-node-and-bun
 title: "Seed tourne désormais sur Deno, Node et Bun"
 seoTitle: "Boilerplate SaaS pour Node.js, Bun et Deno : Seed tourne sur les 3"
-description: "Le boilerplate SaaS gratuit Seed tourne sans modification sur Deno, Node.js et Bun : démarrer sur votre runtime, migrer un produit, ce qui demande encore Deno."
+description: "Le boilerplate SaaS gratuit Seed tourne tel quel sur Deno, Node.js et Bun : démarrer sur votre runtime, migrer un produit, ce qui demande encore Deno."
 tldr:
   - L'API, le worker, la migration et le site de Seed démarrent sans modification sur Deno, Node et Bun, et la CI les teste sur les trois à chaque pull request.
   - "Une ligne du fichier env, APP_RUNTIME=node ou bun, change le runtime de vos serveurs. Sans elle, Deno reste : un produit qui ne touche à rien continue de tourner."
