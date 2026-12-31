@@ -3,7 +3,7 @@ slug: ctrl-k-command-palette-offline
 language: en
 title: "How to build a Ctrl+K command palette that works offline"
 seoTitle: "How to build a Ctrl+K command palette that works offline"
-description: "A Ctrl+K command palette should run the whole app, forgive typos and the wrong keyboard layout, and keep working offline. Here is how Seed builds one from a single list of commands."
+description: "A Ctrl+K command palette should run the whole app, forgive typos and the wrong keyboard layout, and work offline. How Seed builds it from one command list."
 tldr:
   - A command palette should run the whole app. Pages, create actions and settings are all commands, and a setting changes the moment you press Enter.
   - Match word starts, allow one typo per word and read the query in the other keyboard layout. Then "notse" finds Notes and "ntvf" finds Theme.

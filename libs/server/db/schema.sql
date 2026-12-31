@@ -694,6 +694,8 @@ CREATE TABLE billing_dispute_events (
     payment_intent_id TEXT,
     status TEXT NOT NULL,
     evidence_due_by TIMESTAMPTZ,
+    -- The id its operator alert is queued under; null asks for no alert.
+    alert_id UUID UNIQUE,
     UNIQUE (dispute_id, phase)
 );
 

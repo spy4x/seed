@@ -3,7 +3,7 @@ slug: multi-tenant-saas-groups-roles-postgres
 language: en
 title: "Multi-tenant SaaS: groups, roles and permission checks in Postgres"
 seoTitle: "Multi-tenant SaaS in Postgres: groups, roles, permission checks"
-description: "How Seed keeps tenants apart in one Postgres database: a group id on every row, four fixed roles, the role checked in every handler and read again under a lock on every write."
+description: "How Seed keeps tenants apart in one Postgres database: a group id per row, four fixed roles, checked in every handler and again under a lock on writes."
 tldr:
   - "In Seed the tenant is a group. Every row carries a group_id, and a person's access is one row in group_members with a role from 1 to 4."
   - "Who may do what is a set of small pure functions. Every handler reads the role and calls one; the socket and HTTP share the same handlers."

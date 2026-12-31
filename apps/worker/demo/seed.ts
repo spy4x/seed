@@ -160,7 +160,7 @@ async function populate(sql: postgres.Sql, options: DemoSeedOptions): Promise<bo
       status: `needs_response`,
       occurredAt: at(0),
       evidenceDueBy: at(-7 * DAY),
-    })
+    }, { alert: false })
   }
   await writeReferrals(sql, data, groupIds, subscriptions, admin?.id ?? null, at)
   await writePurchases(sql, data, groupIds, at)

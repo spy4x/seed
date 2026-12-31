@@ -139,10 +139,14 @@ Deno.test("Vector ships to VLOGS_URL, or to the bundled VictoriaLogs", async () 
 Deno.test("the API and the worker are told nothing about monitoring", async () => {
   const all = await services()
   for (const name of [`api`, `worker`]) {
-    const told = (all[name].environment ?? []).filter((entry) => /^(VM_|VLOGS_|ALERT_)/.test(entry))
+    // The worker may know the operators' ntfy topic: it sends them alerts of its own.
+    const allowed = name === `worker` ? /^ALERT_NTFY_(URL|TOPIC|TOKEN)=/ : /^$/
+    const told = (all[name].environment ?? []).filter((entry) =>
+      /^(VM_|VLOGS_|ALERT_)/.test(entry) && !allowed.test(entry)
+    )
     expect(
       told,
-      `The API and the worker know nothing of the monitoring mode, only vmagent's address (docs/stack.md, "Monitoring"); remove each variable below from ${name} in compose.shared.yml.`,
+      `The API and the worker know nothing of the monitoring mode, only vmagent's address (docs/stack.md, "Monitoring"), and the worker the operators' ALERT_NTFY_* topic; remove each variable below from ${name} in compose.shared.yml.`,
     ).toEqual([])
   }
 })
