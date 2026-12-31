@@ -7,9 +7,9 @@ Each group has one subscription, paid by the group's owner. A group without a pa
 on the Free plan. A person can also hold one subscription of their own, a
 [personal plan](#personal-plans). Stripe owns the money and the subscription. The app keeps only
 what Stripe's webhooks report and never decides a plan on its own. For a subscription event, the
-webhook reads the subscription again from Stripe and stores that answer, not the event's copy:
-events arrive out of order and some never arrive, so only the read is current. A failed read answers
-500, and Stripe sends the event again.
+webhook reads the subscription again from Stripe for the current plan and status. The event's own
+status tells the app whether the subscription was active or past due at the time of the event.
+A failed read answers 500, and Stripe sends the event again.
 
 **You need:**
 
@@ -31,22 +31,22 @@ The billing guides:
 Set these in `infra/envs/.env` (development) or `infra/envs/.env.prod` (the server). Compose passes
 them to the API and the worker.
 
-| Variable                      | What it does                                                   | Default                      |
-| ----------------------------- | -------------------------------------------------------------- | ---------------------------- |
-| `BILLING_PROVIDER`            | `stripe`, `off` or `fake` (development only).                  | `off`; `fake` with `ENV=dev` |
-| `STRIPE_SECRET_KEY`           | Stripe's secret key. `sk_test_…` in test mode.                 | none                         |
-| `STRIPE_WEBHOOK_SECRET`       | The signing secret of the webhook endpoint, `whsec_…`.         | none                         |
-| `STRIPE_PRICE_PRO`            | The id of the Pro plan's price in Stripe, `price_…`.           | none                         |
-| `STRIPE_PRICE_PRO_YEARLY`     | Pro's yearly price id; only when Pro has a `yearlyAmount`.     | none                         |
-| `STRIPE_PRICE_PRO_FOUNDING`   | Founding monthly price id ([founding rate](#sell-a-founding-rate)). | none                    |
-| `STRIPE_PRICE_PRO_FOUNDING_YEARLY` | Founding yearly price id; only with a yearly founding amount. | none                    |
-| `BILLING_GRACE_DAYS`          | Days a group keeps its plan after a failed payment. 0 to 90.   | `7`                          |
-| `BILLING_TRIAL_REQUIRES_CARD` | `true` or `false`: whether a trial's checkout asks for a card. | `true`                       |
-| `BILLING_PROMOTION_CODES` | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes). | `false` |
-| `BILLING_TAX` | `true` or `false`: whether checkout collects [tax with Stripe Tax](#tax-eu-and-uk-vat). | `false` |
-| `BILLING_REFERRALS` | `true` or `false`: whether owners get a [referral link](#referrals) and both groups a free month. | `false` |
-| `STRIPE_PRICE_CREDITS` | The price id of the [one-time](#one-time-purchases) `credits` product. | none |
-| `BILLING_MANAGED_PAYMENTS` | `true` or `false`: whether Stripe sells as [merchant of record](#managed-payments). | `false` |
+| Variable                           | What it does                                                                                      | Default                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `BILLING_PROVIDER`                 | `stripe`, `off` or `fake` (development only).                                                     | `off`; `fake` with `ENV=dev` |
+| `STRIPE_SECRET_KEY`                | Stripe's secret key. `sk_test_…` in test mode.                                                    | none                         |
+| `STRIPE_WEBHOOK_SECRET`            | The signing secret of the webhook endpoint, `whsec_…`.                                            | none                         |
+| `STRIPE_PRICE_PRO`                 | The id of the Pro plan's price in Stripe, `price_…`.                                              | none                         |
+| `STRIPE_PRICE_PRO_YEARLY`          | Pro's yearly price id; only when Pro has a `yearlyAmount`.                                        | none                         |
+| `STRIPE_PRICE_PRO_FOUNDING`        | Founding monthly price id ([founding rate](#sell-a-founding-rate)).                               | none                         |
+| `STRIPE_PRICE_PRO_FOUNDING_YEARLY` | Founding yearly price id; only with a yearly founding amount.                                     | none                         |
+| `BILLING_GRACE_DAYS`               | Days a group keeps its plan after a failed payment. 0 to 90.                                      | `7`                          |
+| `BILLING_TRIAL_REQUIRES_CARD`      | `true` or `false`: whether a trial's checkout asks for a card.                                    | `true`                       |
+| `BILLING_PROMOTION_CODES`          | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes).                   | `false`                      |
+| `BILLING_TAX`                      | `true` or `false`: whether checkout collects [tax with Stripe Tax](#tax-eu-and-uk-vat).           | `false`                      |
+| `BILLING_REFERRALS`                | `true` or `false`: whether owners get a [referral link](#referrals) and both groups a free month. | `false`                      |
+| `STRIPE_PRICE_CREDITS`             | The price id of the [one-time](#one-time-purchases) `credits` product.                            | none                         |
+| `BILLING_MANAGED_PAYMENTS`         | `true` or `false`: whether Stripe sells as [merchant of record](#managed-payments).               | `false`                      |
 
 What each provider does:
 
@@ -58,7 +58,9 @@ What each provider does:
 
 The API refuses to start on a bad value, and names what is wrong:
 
-- With `stripe`, the API needs all three Stripe keys.
+- With `stripe`, the API needs all three Stripe keys. A restricted key must be allowed to read
+  charges, or [a dispute](billing-operator.md#chargebacks) is stored without its customer and
+  payment date.
 - The worker needs `STRIPE_SECRET_KEY` and `STRIPE_PRICE_PRO`, to change seat counts. It verifies no
   webhook, so it never receives `STRIPE_WEBHOOK_SECRET`.
 - `BILLING_GRACE_DAYS` must be a whole number from 0 to 90, and `BILLING_TRIAL_REQUIRES_CARD`,
@@ -81,7 +83,7 @@ Test mode moves no money. Test keys start with `sk_test_`, and test cards such a
    ```sh
    stripe login
    stripe listen --forward-to http://app.localhost/api/webhooks/billing \
-     --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed,charge.refunded
+     --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed,charge.refunded,charge.dispute.created,charge.dispute.closed
    ```
 
    The webhook takes events on the API release `@spy4x/billing` pins as `STRIPE_API_VERSION`,
@@ -109,6 +111,24 @@ new checkout with 409 `ALREADY_SUBSCRIBED`. The group drops to Free after the gr
 way ([failed payments](billing-lifecycle.md#failed-payments)).
 
 To test, open a group's **Billing** tab as its owner and press **Start 14-day free trial**.
+
+## Verify receipts and invoice history
+
+Stripe sends [payment and refund receipts](https://docs.stripe.com/receipts). Seed sends
+[trial, failed payment and plan ending notices](billing-lifecycle.md#notices). Leave receipts
+to Stripe so customers get only one copy.
+
+1. In the Stripe Dashboard, open **Settings → Business → Customer emails → Payments**. Turn on
+   **Successful payments** and **Refunds**. Check the business's public contact details and
+   confirm Stripe has the intended recipient's email address for the payment.
+2. In the [customer portal settings](https://docs.stripe.com/customer-management/configure-portal),
+   check **Invoice history visible**. As a test group owner with a paid subscription invoice,
+   open the portal from **Billing** and download that invoice. Stripe creates subscription
+   invoices automatically. A one-time Checkout payment needs invoice creation enabled separately
+   to produce an invoice.
+3. In test mode, make a test payment and refund it. Send both receipts manually from the
+   Dashboard to your own test inbox and check the amounts. Test payments never trigger automatic
+   receipt emails, so this leaves live delivery unverified.
 
 ## Sell a yearly price
 
@@ -302,7 +322,8 @@ it owns, the plan it is given and the plan it subscribes to; on a tie the owned 
 shown. The plan belongs to the group, so a transfer of ownership keeps it.
 
 **What ends it.** Only a full refund. A chargeback (a dispute the buyer opens with their bank) does
-not end an owned plan, so decide by hand what to do about one.
+not end an owned plan. [Handle the dispute in Stripe](billing-operator.md#chargebacks), which also
+says how to get an alert.
 
 **Add one.** Add the product to `PRODUCTS`, its price variable to the settings, and its price id
 in `productRefs` (`libs/server/billing/setup.ts`), as `credits` does. Name it in the message
@@ -327,9 +348,10 @@ the API and the worker from starting.
   owner of a plan cannot subscribe to it or a lower one either (`PLAN_OWNED`); a higher one they
   can, and it is billed per member as for anyone.
 - A group that subscribes when it buys has its subscription set to cancel at the end of its paid
-  period, by the worker's job `billing.owned-plan-cancel`, which retries while Stripe fails. A
-  subscription that already ends is left alone. Turned back on in the portal, it is set to cancel
-  again. A refund after that leaves the cancellation in place; the owner can subscribe again.
+  period, by the worker's job `billing.owned-plan-cancel`, which retries while Stripe fails. When
+  the job has given up after a long outage, the nightly cleanup queues it again. A subscription that
+  already ends is left alone. Turned back on in the portal, it is set to cancel again. A refund
+  after that leaves the cancellation in place; the owner can subscribe again.
 - A new subscription paid for a group that already owns its plan is cancelled and refunded as a
   [duplicate](billing-lifecycle.md#checkout-and-webhooks).
 - Two payments for one plan (two tabs, or an old and a new owner) are both recorded. The log
@@ -389,11 +411,15 @@ for every checkout, subscriptions and one-time purchases alike.
 
 1. In the Stripe dashboard, in live mode, create the same product and price, and set up the
    portal and failed payments as in steps 8 and 9 above.
+   Recheck the live [receipt and portal settings](#verify-receipts-and-invoice-history).
+   Keep payment and refund email delivery marked unverified until you have evidence of each
+   from normal live activity. Never make a live charge or refund to test delivery.
 2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` on the API release
-   `2026-09-30.endive` (step 4 above says why), with these eight events:
+   `2026-09-30.endive` (step 4 above says why), with these ten events:
    `customer.subscription.created`, `customer.subscription.updated`,
    `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`,
-   `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `charge.refunded`.
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`,
+   `charge.dispute.created` and `charge.dispute.closed`.
    Without the two checkout events, a paid one-time purchase is never recorded; without
    `charge.refunded`, a refunded one still counts. The dashboard creates an endpoint on the latest
    release only; for another one, create the endpoint with the API and set its `api_version`.

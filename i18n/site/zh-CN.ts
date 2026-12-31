@@ -499,6 +499,9 @@ export default {
   "FeatureBilling.fact2": "订阅数量随成员人数自动调整",
   "FeatureBilling.fact3": "付款失败后有宽限期，默认 7 天",
   "FeatureBilling.fact4": "套餐限制在服务器端检查，而不只是在应用里",
+  "FeatureBilling.fact5": "一次性购买（例如点数包），同样通过 Stripe Checkout 付款",
+  "FeatureBilling.fact6":
+    "可选 Stripe Managed Payments：Stripe 批准账号后，由它作为记录商户（Merchant of Record）销售并申报税款",
   "FeatureBilling.referral": "推荐奖励：分享你的链接，好友付款后，双方群组都能免费获得一个月",
   "FeatureBilling.notYet1": "Stripe 以外的支付服务商",
   "FeatureBilling.code": "阅读计费指南",
@@ -635,7 +638,7 @@ export default {
   },
   "FeatureAdmin.fact3": "有风险的操作会先确认，每个操作都会写入审计日志",
   "FeatureAdmin.fact4": "应用内反馈：用户按 F 发送，你在管理后台用邮件回复",
-  "FeatureAdmin.notYet1": "以用户身份登录，看到对方所看到的内容",
+  "FeatureAdmin.fact5": "客服可以只读查看用户眼中的应用，对方账号里的内容不会有任何改动",
   "FeatureAdmin.code": "阅读管理后台代码",
   "FeatureDeploy.nav": "部署与监控",
   "FeatureDeploy.title": "一台服务器，一条命令",
@@ -796,8 +799,10 @@ export default {
   "AdminTour.guaranteeHidden":
     "低于运营人员的用户只会看到“页面不存在”，就像管理后台根本不存在一样。",
   "AdminTour.guaranteeLogged": "有风险的操作会先确认，每个操作都会写入审计日志。",
-  "AdminTour.guaranteePrivate": "管理后台只读取统计数量和账号信息，绝不读取用户笔记的内容。",
-  "AdminTour.notYetImpersonate": "以用户身份登录，看到对方所看到的内容",
+  "AdminTour.guaranteeView":
+    "运营人员可以用只读方式打开应用，看到用户所看到的界面，持续 30 分钟。查看的开始和结束都会记入审计日志。",
+  "AdminTour.guaranteePrivate":
+    "管理后台只显示统计数量和账号信息，绝不显示用户笔记的正文。运营人员可以在只读查看中看到笔记正文。",
   "AdminTour.crumb": "管理后台",
   "AdminTour.meta": "{seconds} 秒 · {sound} · 示例数据",
   "AdminTour.transcriptJump": "阅读视频内容的文字说明",
@@ -845,7 +850,9 @@ export default {
   "CompareRow.groups": "带角色的群组",
   "CompareRow.groupsNote": "Next.js SaaS Starter：仅有 Owner 和 Member",
   "CompareRow.perMember": "按成员计费",
-  "CompareRow.nonStripe": "Stripe 以外的支付方式",
+  "CompareRow.oneTime": "一次性购买",
+  "CompareRow.merchantOfRecord": "记录商户（Merchant of Record）",
+  "CompareRow.merchantOfRecordNote": "Seed：Stripe Managed Payments，需 Stripe 批准账号",
   "CompareRow.admin": "管理后台",
   "CompareRow.adminNote": "Next.js SaaS Starter：每个群组一个仪表盘",
   "CompareRow.i18n": "多语言（i18n）",
@@ -1361,6 +1368,8 @@ export default {
     "Seed 通过 BILLING_TAX 设置在结账时开启 Stripe Tax；税务登记和申报由你负责。",
   "LaunchChecklistItem.billingReceipts": "为每笔付款发送收据和发票。",
   "LaunchChecklistItem.billingReceiptsWhy": "企业客户没有发票就无法报销，他们一定会来要。",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "在 Stripe 中，检查付款成功和退款的邮件通知设置，然后查看客户门户中的发票历史记录。",
   "LaunchChecklistItem.securityHttpsHsts": "所有页面都通过 HTTPS 提供，并启用 HSTS。",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS 让浏览器永远不尝试明文 HTTP，网络上的任何人都无法剥掉加密。",

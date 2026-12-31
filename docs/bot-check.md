@@ -18,10 +18,10 @@ You need a Cloudflare account. Turnstile is free and works for a domain hosted a
 
 3. Deploy as usual. The admin app's **System** page then shows **Bot check: On**.
 
-| Variable               | What it does                                                    | Default |
-| ---------------------- | --------------------------------------------------------------- | ------- |
-| `TURNSTILE_SITE_KEY`   | The public key. The web app and the website draw the widget.    | empty   |
-| `TURNSTILE_SECRET_KEY` | The secret key. Only the API has it, to ask Cloudflare.         | empty   |
+| Variable               | What it does                                                 | Default |
+| ---------------------- | ------------------------------------------------------------ | ------- |
+| `TURNSTILE_SITE_KEY`   | The public key. The web app and the website draw the widget. | empty   |
+| `TURNSTILE_SECRET_KEY` | The secret key. Only the API has it, to ask Cloudflare.      | empty   |
 
 Set both or neither: the API refuses to start with one of them. Compose passes the site key to
 the web app as `SPA_TURNSTILE_SITE_KEY` and to the website as `TURNSTILE_SITE_KEY`. The secret key
@@ -37,12 +37,12 @@ and logs a warning once at startup. In development, leaving both keys unset is s
 
 ## What it guards
 
-| Form                     | API route                          |
-| ------------------------ | ---------------------------------- |
-| Newsletter subscribe     | `POST /api/subscribers`            |
-| Sign up with a password  | `POST /api/auth/password/sign-up`  |
-| Email me a sign-in code  | `POST /api/auth/code`              |
-| Forgot password          | `POST /api/auth/password/forgot`   |
+| Form                    | API route                         |
+| ----------------------- | --------------------------------- |
+| Newsletter subscribe    | `POST /api/subscribers`           |
+| Sign up with a password | `POST /api/auth/password/sign-up` |
+| Email me a sign-in code | `POST /api/auth/code`             |
+| Forgot password         | `POST /api/auth/password/forgot`  |
 
 Each form names its own action, and the API accepts a token only on that form's route. "Email me
 a sign-in code" also sits on the sign-up screen, so `/api/auth/code` takes a sign-up token too.
@@ -60,7 +60,8 @@ Both apps draw it with `Turnstile` and `turnstileField` from `@spy4x/preact-ui/t
 checks the token with `createTurnstileCheck` from `@spy4x/server/http/turnstile`.
 
 - **Missing or refused token:** the line under the widget says "Confirm you are a person, then try
-  again.", the widget runs again, and no mail goes out. The address field shows no error.
+  again.", the widget runs again, and no mail goes out. The address field shows no error. On the
+  website, the line hides once the widget passes again.
 - **Cloudflare does not answer within 5 seconds:** the API answers 503 with "We can't check this
   request right now. Try again in a minute." Nothing is mailed: the check fails closed.
 - **The website's footer form:** it has no widget, so sending it opens the subscribe page with

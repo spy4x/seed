@@ -4,7 +4,7 @@ language: pt-BR
 translationOf: ctrl-k-command-palette-offline
 title: "Como criar uma paleta de comandos Ctrl+K (command palette) que funciona offline"
 seoTitle: "Paleta de comandos Ctrl+K: como criar uma que funciona offline"
-description: "Uma paleta de comandos Ctrl+K deve rodar o app inteiro, perdoar erros de digitação e o layout de teclado errado, e continuar funcionando offline. Veja como o Seed monta a dele a partir de uma única lista de comandos."
+description: "Uma paleta de comandos Ctrl+K deve rodar o app inteiro, perdoar erros de digitação e o teclado errado, e funcionar offline. O Seed a monta de uma só lista."
 tldr:
   - "Uma paleta de comandos deve rodar o app inteiro. Páginas, ações de criar e configurações são comandos, e uma configuração muda no instante em que você aperta Enter."
   - "Case o início das palavras, aceite um erro de digitação por palavra e leia a busca no outro layout de teclado. Assim \"notse\" acha Notes e \"ntvf\" acha Theme."

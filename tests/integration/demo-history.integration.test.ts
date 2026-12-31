@@ -60,6 +60,30 @@ import { wipeDatabase } from "../../apps/worker/demo/wipe.ts"
 const withDemo = populatedOnce((sql) => seedDemo(sql, OPTIONS))
 const withDevelopment = populatedOnce((sql) => seedDemo(sql, DEV_OPTIONS))
 
+Deno.test("the demo disputes a group's paid invoice until the wipe", async () => {
+  await withDemo(async (sql) => {
+    expect(
+      await sql`
+      SELECT d.dispute_id FROM billing_disputes d
+      WHERE d.status = 'needs_response' AND d.evidence_due_by > d.occurred_at
+        AND EXISTS (
+          SELECT 1 FROM billing_invoices i
+          JOIN subscriptions s ON s.provider_subscription_id = i.subscription_id
+          JOIN billing_customers b ON b.group_id = s.group_id
+          WHERE d.payment_intent_id = 'pi_fake_' || i.subscription_id
+            AND d.customer_id = b.provider_customer_id AND d.charged_at = i.occurred_at
+            AND (d.disputed_amount, d.disputed_currency, d.disputed_decimals) =
+              (i.amount, i.currency, i.decimals)
+        )
+    `,
+    ).toHaveLength(1)
+    expect(await sql`SELECT 1 FROM outbox_events WHERE event_kind = 'billing.dispute-alert'`)
+      .toHaveLength(0)
+    await wipeDatabase(sql)
+    expect(await sql`SELECT * FROM billing_disputes`).toHaveLength(0)
+  })
+})
+
 Deno.test("the demo seed gives each successful payment a receipt until the wipe", async () => {
   await withDemo(async (sql) => {
     const receipts = await sql`

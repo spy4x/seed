@@ -534,6 +534,10 @@ export default {
   "FeatureBilling.fact2": "Quantities that follow the member count",
   "FeatureBilling.fact3": "A grace period after a failed payment, 7 days by default",
   "FeatureBilling.fact4": "Plan limits checked on the server, not only in the app",
+  "FeatureBilling.fact5":
+    "One-time purchases, such as a credit pack, through the same Stripe Checkout",
+  "FeatureBilling.fact6":
+    "Optional Stripe Managed Payments: Stripe sells as the merchant of record and files the tax, once it approves your account",
   "FeatureBilling.referral":
     "A referral reward: share your link, and both groups get a free month once the friend pays",
   "FeatureBilling.notYet1": "Payment providers other than Stripe",
@@ -693,7 +697,8 @@ export default {
   "FeatureAdmin.fact3": "Risky actions ask first, and every action is written to the audit log",
   "FeatureAdmin.fact4":
     "In-app feedback: people press F in the app, and you answer by email from the admin app",
-  "FeatureAdmin.notYet1": "Signing in as a person to see what they see",
+  "FeatureAdmin.fact5":
+    "Support can open the app as a person sees it, read-only, so nothing in their account changes",
   "FeatureAdmin.code": "Read the admin app",
   "FeatureDeploy.nav": "Deploy and monitoring",
   "FeatureDeploy.title": "One server, one command",
@@ -872,9 +877,10 @@ export default {
     'Anyone below operator gets "page not found", as if the admin didn\'t exist.',
   "AdminTour.guaranteeLogged":
     "Risky actions ask first, and every action is written to the audit log.",
+  "AdminTour.guaranteeView":
+    "An operator can open the app as a person sees it, read-only, for 30 minutes. The start and end are logged.",
   "AdminTour.guaranteePrivate":
-    "The admin reads counts and account facts, never the content of a person's notes.",
-  "AdminTour.notYetImpersonate": "Signing in as a person to see what they see",
+    "The admin panel shows counts and account facts, never the text of a person's notes. An operator sees that text in the read-only view.",
   "AdminTour.crumb": "Admin panel",
   "AdminTour.meta": "{seconds} seconds · {sound} · Sample data",
   "AdminTour.transcriptJump": "Read what the video shows",
@@ -924,7 +930,10 @@ export default {
   "CompareRow.groups": "Groups with roles",
   "CompareRow.groupsNote": "Next.js SaaS Starter: Owner and Member only",
   "CompareRow.perMember": "Per-member billing",
-  "CompareRow.nonStripe": "Non-Stripe payments",
+  "CompareRow.oneTime": "One-time purchases",
+  "CompareRow.merchantOfRecord": "Merchant of record",
+  "CompareRow.merchantOfRecordNote":
+    "Seed: Stripe Managed Payments, once Stripe approves your account",
   "CompareRow.admin": "Admin area",
   "CompareRow.adminNote": "Next.js SaaS Starter: a dashboard for each group",
   "CompareRow.i18n": "Translations (i18n)",
@@ -1480,6 +1489,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "Send receipts and invoices for every payment.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Business customers can't expense a payment without an invoice, and they will ask.",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "In Stripe, check emails for successful payments and refunds, then check invoice history in the customer portal.",
   "LaunchChecklistItem.securityHttpsHsts": "Serve every page over HTTPS, with HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS tells browsers never to try plain HTTP, so no one on the network can strip the encryption.",

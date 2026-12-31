@@ -63,8 +63,9 @@ Optional settings go with the website. `MPA_REDIRECT_RULE` sends other hosts, su
 ([Analytics](analytics.md)). `DEMO_ORIGIN` sends every try link to a demo on its own host
 ([A demo on its own host](demo.md#a-demo-on-its-own-host)). `INDEXNOW_KEY`, which the worker reads
 too, tells search engines when a blog post or a catalog item changes ([IndexNow](blog.md#indexnow)).
-`DEVTO_API_KEY`, read by the worker, copies each live post to Dev.to once ([the Dev.to
-cross-post](blog.md#the-devto-cross-post)); the Mastodon, Bluesky, Hashnode and LinkedIn keys post
+`DEVTO_API_KEY`, read by the worker, copies each live post to Dev.to once
+([the Dev.to cross-post](blog.md#the-devto-cross-post));
+the Mastodon, Bluesky, Hashnode and LinkedIn keys post
 it there ([automatic posts](blog.md#automatic-posts)). [Settings](settings.md) lists them all.
 
 The API accepts a form only from `DOMAIN`'s origin. The website first refuses any post that does
@@ -92,9 +93,11 @@ methods, sessions, groups and audit trail.
 
 From there the operator blocks or unblocks the person, or ends all their sessions. A block refuses
 every way in (password, Google, GitHub and API tokens), ends the person's sessions and closes their
-open pages. People who lose their phone can use a saved recovery code in the main app
-([sign-in-providers.md](sign-in-providers.md)). Operators cannot see these codes. If the person
-has none, "Turn off two-factor" removes their authenticator and ends their sessions.
+open pages, but cancels no subscription
+([Block an owner who pays](billing-operator.md#block-an-owner-who-pays)). People who lose their
+phone can use a saved recovery code in the main app
+([sign-in-providers.md](sign-in-providers.md)). Operators cannot see these codes. If the person has
+none, "Turn off two-factor" removes their authenticator and ends their sessions.
 "View as this person" opens the app as them, read-only
 ([operator-access.md](operator-access.md#open-a-read-only-view)). Each action is confirmed in a
 dialog, asks for no password, and writes an audit event naming the operator. Nobody acts on

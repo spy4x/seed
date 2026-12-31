@@ -28,6 +28,7 @@ import {
 } from "@server/groups/postgres-invitation-repository.ts"
 import { cleanupSteps } from "@server/jobs/cleanup.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { MailTransport } from "@server/mail/mail.ts"
 import { openLimits, openLockout } from "../../apps/api/_testing/open-limits.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
@@ -188,6 +189,7 @@ async function withFixture(
         signIn,
         emit: () => {},
         botCheck: BOT_CHECK_OFF,
+        mail: { transport: MailTransport.Console },
         mutationGuards,
         rateLimits: openLimits,
         totpFailures: openLockout,
@@ -845,7 +847,7 @@ Deno.test("a reset code in the asking browser gives a token that sets the new pa
     expect(token).toEqual(expect.any(String))
     expect(mail.text).not.toContain(token)
     expect(reset).toEqual({ status: 200, body: { success: true } })
-    expect(await fixture.count("password_reset_requests")).toBe(0)
+    expect(await fixture.count("password_reset_requests")).toBe(1) // The finished one.
     expect(await person.call("POST", "/auth/password/reset/verify", { code })).toMatchObject(dead)
     const signIn = (password: string) =>
       fixture.browser().call("POST", "/auth/password/check", {
@@ -1124,6 +1126,61 @@ Deno.test("with SIGN_UP=invite a one-use link admits one account by sign-in code
 
     expect(first).toMatchObject({ status: 200, body: { created: true } })
     expect(second).toMatchObject(closed)
+    expect(await fixture.count("users")).toBe(users + 1)
+    expect(await invitationUse(fixture.sql)).toEqual({ uses: 1, members: 2 })
+  }, "invite")
+})
+
+Deno.test("with SIGN_UP=invite a sign-in code for another address than the invitation's makes no account", async () => {
+  await withFixture(async (fixture) => {
+    const invitation = await invitationFor(fixture, "ada@example.com")
+    const users = await fixture.count("users")
+    const browser = fixture.browser()
+    const code = await fixture.codeFor(browser, "eve@example.com")
+
+    const verified = await browser.call("POST", "/auth/code/verify", { code, invitation })
+
+    expect(verified).toMatchObject(closed)
+    expect(await fixture.count("users")).toBe(users)
+    expect(await invitationUse(fixture.sql)).toMatchObject({ uses: 0 })
+  }, "invite")
+})
+
+Deno.test("with SIGN_UP=invite a password sign-up verified with an invitation for another address makes no account", async () => {
+  await withFixture(async (fixture) => {
+    // A link lets eve's request pass the gate; her verify then carries ada's invitation instead.
+    const link = await invitationFor(fixture, null)
+    const adas = await invitationFor(fixture, "ada@example.com")
+    const users = await fixture.count("users")
+    const browser = fixture.browser()
+    expect((await askSignUp(browser, "eve@example.com", link)).status).toBe(200)
+    const code = await fixture.mailedCode("eve@example.com")
+
+    const verified = await browser.call("POST", "/auth/password/sign-up/verify", {
+      code,
+      invitation: adas,
+    })
+
+    expect(verified).toMatchObject(closed)
+    expect(await fixture.count("users")).toBe(users)
+  }, "invite")
+})
+
+Deno.test("with SIGN_UP=invite two sign-in codes verified together on a one-use link admit one account", async () => {
+  await withFixture(async (fixture) => {
+    const invitation = await invitationFor(fixture, null)
+    const users = await fixture.count("users")
+    const ada = fixture.browser()
+    const eve = fixture.browser()
+    const adaCode = await fixture.codeFor(ada, "ada@example.com")
+    const eveCode = await fixture.codeFor(eve, "eve@example.com")
+
+    const answers = await Promise.all([
+      ada.call("POST", "/auth/code/verify", { code: adaCode, invitation }),
+      eve.call("POST", "/auth/code/verify", { code: eveCode, invitation }),
+    ])
+
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 403])
     expect(await fixture.count("users")).toBe(users + 1)
     expect(await invitationUse(fixture.sql)).toEqual({ uses: 1, members: 2 })
   }, "invite")

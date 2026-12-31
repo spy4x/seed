@@ -4,7 +4,7 @@ language: fr
 translationOf: per-seat-billing-stripe-webhooks-retries
 title: "Facturation par utilisateur avec Stripe, et des webhooks qui résistent aux renvois"
 seoTitle: "Facturation par utilisateur Stripe : webhooks sûrs face aux renvois"
-description: "Comment Seed facture une équipe par membre avec Stripe : le nombre de sièges suit la liste des membres grâce à une tâche relancée, et chaque webhook est appliqué une seule fois, jamais à rebours."
+description: "Comment Seed facture une équipe par membre avec Stripe : une tâche relancée aligne les sièges, et chaque webhook s'applique une fois, jamais à rebours."
 tldr:
   - "Dans Seed, la quantité de l’abonnement Stripe est le nombre de membres du groupe, propriétaire compris. Stripe calcule le prorata ; l’application ne calcule aucun montant."
   - "Le membre rejoint le groupe tout de suite. À chaque tentative, le worker envoie à Stripe le nombre actuel de membres avec une nouvelle clé d’idempotence."

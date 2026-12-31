@@ -177,9 +177,12 @@ export function createOAuthRoute(
     return id !== null && oauth.providers().includes(id) ? id : null
   }
 
-  /** The sign-in page saying `notice`, still on the way to the page a start was asked for. */
+  /** The sign-in page saying `notice`, still on the way to the page the sign-in was started for. */
   const toSignIn = (c: Context<APIContext>, notice: OAuthNotice) => {
-    const next = c.req.path.endsWith("/start") ? pageOrNull(c.req.query(NEXT_PARAM)) : null
+    const id = oauthProviderId(c.req.param("provider"))
+    const next = c.req.path.endsWith("/start")
+      ? pageOrNull(c.req.query(NEXT_PARAM))
+      : id && oauth.wantedPage(c, id)
     return c.redirect(page(withNotice(OAUTH_PAGES.signIn, notice, next)), 302)
   }
   /**

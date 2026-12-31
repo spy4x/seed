@@ -3,7 +3,7 @@ slug: free-saas-boilerplate
 language: en
 title: Is there a free, open-source SaaS boilerplate? Seven, compared honestly
 seoTitle: "Free SaaS boilerplate: 7 open-source starters compared"
-description: Yes. Seed, Open SaaS, Vercel's Next.js SaaS Starter, ixartz, Apptension, BoxyHQ and Makerkit Lite are free and open source. What each includes, and when each is the better pick.
+description: Yes. Seed, Open SaaS, Next.js SaaS Starter, ixartz, Apptension, BoxyHQ and Makerkit Lite are free and open source. What each includes and when to pick it.
 tldr:
   - Yes, there are several. Seed, Open SaaS, the Next.js SaaS Starter, ixartz SaaS Boilerplate, Apptension SaaS Boilerplate, BoxyHQ and Makerkit Lite all cost nothing.
   - They differ in what "free" leaves out. Some free tiers skip billing or teams, which the paid version sells.
@@ -39,6 +39,8 @@ page I read it on, on 3 November 2026, and where another starter suits you bette
 | [BoxyHQ SaaS Starter Kit][boxy]    | Apache-2.0 | Next.js, Prisma, Postgres    | Teams with roles                     | Stripe subscriptions per team  | Vercel, Heroku or DigitalOcean buttons        |
 | [Makerkit Lite][mk]                | MIT        | Next.js, Supabase            | Not in Lite                          | Not in Lite                    | Any host that runs Next.js                    |
 
+Lemon Squeezy no longer takes new sign-ups and [shuts down on 31 March 2027][lemon].
+
 "Not listed" means the project's own page does not mention it. It may still be somewhere in the
 code, but you will not find it advertised.
 
@@ -63,8 +65,8 @@ kit. Just know which deal you are taking before you build a month on it.
 ## When another starter suits you better
 
 - Open SaaS, if you sell to single users and want a choice of payment providers. It is the only
-  free kit here with Polar and Lemon Squeezy besides Stripe, and it deploys to Fly.io or Railway in
-  one command. You also adopt the Wasp framework, so make sure you like it first.
+  free kit here with Polar besides Stripe, and it deploys to Fly.io or Railway in one command. You
+  also adopt the Wasp framework, so make sure you like it first.
 - The Next.js SaaS Starter, if you want something small enough to read in an afternoon. It is
   Next.js, Postgres, Stripe and two roles. The rest is yours to build.
 - ixartz, if you are happy with Clerk and want teams and translations for free. Billing you add
@@ -94,7 +96,7 @@ Every screen comes in nine languages, with Arabic right to left. The
 
 Here is what Seed does not do:
 
-- Stripe is the only payment provider. No Paddle, Lemon Squeezy or Polar yet.
+- Stripe is the only payment provider. No Paddle or Polar yet.
 - The servers run on Deno, Node or Bun, but the tooling and tests still need Deno
   ([why](/blog/seed-runs-on-deno-node-and-bun)).
 - It needs a server. If you want Vercel and functions, pick a Next.js kit above.
@@ -115,6 +117,7 @@ running.
 
 [seed]: https://github.com/spy4x/seed
 [opensaas]: https://github.com/wasp-lang/open-saas
+[lemon]: https://www.lemonsqueezy.com/
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate
 [app]: https://github.com/apptension/saas-boilerplate

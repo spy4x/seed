@@ -32,6 +32,7 @@ import type { Sql } from "@spy4x/server/db"
 import { type AuthStore, ChallengeOutcome } from "@spy4x/server/auth"
 import { DEFAULT_CODE_MAX_ATTEMPTS } from "@spy4x/server/auth/email-code"
 import { randomBase64Url, sha256Hex } from "@spy4x/platform/tokens"
+import { MAX_USER_ID } from "@domain/billing"
 import { TELEGRAM_LINK_MINUTES, TELEGRAM_METHOD, type UserMFAStatus } from "@domain/identity"
 import { dropEndedSignInReview } from "./sign-in-review.ts"
 
@@ -115,16 +116,23 @@ export async function issueTelegramLinkCode(
  * Spends a link code: the user id once, when the code is live. Expired, used, malformed or wrong:
  * `null`, one answer for all. A wrong secret counts against that code only, which dies after a
  * few.
+ *
+ * Inside a transaction, `lock` locks the person's row before the code's: a removal takes them in
+ * that order too, so the two never deadlock, and one that comes later finds what this leaves.
  */
 export async function consumeTelegramLinkCode(
   store: AuthStore,
   code: unknown,
   now = new Date(),
+  lock?: (userId: number) => Promise<void>,
 ): Promise<number | null> {
   if (typeof code !== `string`) return null
   const match = CODE.exec(code.trim())
   if (!match) return null
   const userId = Number(match[1])
+  // Ten digits can pass the column's range, and Postgres refuses such an id with an error.
+  if (userId > MAX_USER_ID) return null
+  await lock?.(userId)
   const outcome = await store.attemptChallenge({
     purpose: TELEGRAM_LINK_PURPOSE,
     subject: await codeSubject(userId, match[2]),
@@ -156,17 +164,24 @@ export async function issueTelegramConfirmToken(
   return `${userId}_${nonce}`
 }
 
-/** Spends a "Link" button's token pressed by `telegramUserId`: the account it links, or `null`. */
+/**
+ * Spends a "Link" button's token pressed by `telegramUserId`: the account it links, or `null`.
+ * `lock` as in {@link consumeTelegramLinkCode}.
+ */
 export async function consumeTelegramConfirmToken(
   store: AuthStore,
   token: unknown,
   telegramUserId: number,
   now = new Date(),
+  lock?: (userId: number) => Promise<void>,
 ): Promise<number | null> {
   if (typeof token !== `string`) return null
   const match = TOKEN.exec(token.trim())
   if (!match) return null
   const userId = Number(match[1])
+  // Ten digits can pass the column's range, and Postgres refuses such an id with an error.
+  if (userId > MAX_USER_ID) return null
+  await lock?.(userId)
   const outcome = await store.attemptChallenge({
     purpose: TELEGRAM_CONFIRM_PURPOSE,
     subject: confirmSubject(userId, telegramUserId),

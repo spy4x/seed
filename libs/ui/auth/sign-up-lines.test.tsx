@@ -178,6 +178,11 @@ describe("the price and terms lines on sign-up", () => {
     expect(links()).toEqual([])
   })
 
+  it("omits the guest agreement on the demo without a website", async () => {
+    await signUp({ demo: true, legal: null, guest: true })
+    expect(terms()).toEqual([])
+  })
+
   it("says neither while sign-up is closed, nor on the other screens", async () => {
     for (
       const props of [

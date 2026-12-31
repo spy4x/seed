@@ -18,14 +18,14 @@ Playwright's loader finds packages only in `node_modules`.
 A version 7 id starts with the time it was made. New rows sit together in the index and sort by
 age. A version 4 id is random and scatters over the index.
 
-| What                  | Examples                                                                       |
-| --------------------- | ------------------------------------------------------------------------------ |
-| Records               | Groups, notes, tags, invitations, API token rows, a group's change log rows    |
-| Jobs and outbox rows  | The ones Seed queues, and the ones `@spy4x/server` writes                      |
-| Requests              | Idempotency keys and request ids                                               |
-| Devices               | A browser registered for push                                                  |
-| Fake billing ids      | `cs_fake_…` and `bps_fake_…` of the development billing provider               |
-| Test fixtures         | Throwaway schemas and e-mail addresses                                         |
+| What                 | Examples                                                                    |
+| -------------------- | --------------------------------------------------------------------------- |
+| Records              | Groups, notes, tags, invitations, API token rows, a group's change log rows |
+| Jobs and outbox rows | The ones Seed queues, and the ones `@spy4x/server` writes                   |
+| Requests             | Idempotency keys and request ids                                            |
+| Devices              | A browser registered for push                                               |
+| Fake billing ids     | `cs_fake_…` and `bps_fake_…` of the development billing provider            |
+| Test fixtures        | Throwaway schemas and e-mail addresses                                      |
 
 A name cut from an id takes its end, `uuidV7().slice(-8)`. Its start is the clock and repeats for
 about a minute. A push device is not labelled by its id at all: the profile and the admin app name

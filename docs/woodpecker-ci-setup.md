@@ -153,12 +153,13 @@ the host with it.
   branch) or `gitleaks git . --redact --log-opts=origin/main..HEAD` (your branch, as CI does).
   A fake value in a test must itself contain `fake` or `0123456789`; its variable's name does not
   count. If it cannot, add the value to `.gitleaks.toml` as an anchored regex (`^…$`). That file
-  allows a finding only when both match: the file is a `.test.ts` or `.test.tsx` file, and the
-  value is listed. For any other false positive, a `gitleaks:allow` comment at the end of the line
-  still works in every file. `.gitleaksignore` is for other findings in commits that are already
-  pushed. Add the fingerprint gitleaks prints, under a `#` comment that says why it is no secret.
-  A fingerprint names one commit, so after a squash merge the new commit needs its own entry. A
-  real secret is revoked first: removing it from the history does not help once it is public.
+  allows a finding only when both match: the file is a `.test.ts` or `.test.tsx` file or a `.ts`
+  file directly in `tests/integration/`, and the value is listed. For any other false positive, a
+  `gitleaks:allow` comment at the end of the line still works in every file. `.gitleaksignore` is
+  for other findings in commits that are already pushed. Add the fingerprint gitleaks prints, under
+  a `#` comment that says why it is no secret. A fingerprint names one commit, so after a squash
+  merge the new commit needs its own entry. A real secret is revoked first: removing it from the
+  history does not help once it is public.
 - `integration` runs `deno task test:integration --parallel`, four test files at a time, against a
   throw-away `postgres:19.0-alpine` service (user `tester`, password `ci-throwaway`, database
   `template_test`, reachable as host `postgres`) and a `valkey/valkey:8.1` service (password
@@ -195,17 +196,17 @@ the host with it.
   Each run first waits for the host's 1-minute load to fall below its thread count
   (`apps/mpa/lighthouse/quiet.ts`), up to 8 minutes for the full run and 3 for the quick one, then
   measures either way, and prints the load at the end and at its highest. When only performance
-  failed and the host was busy during the run, it waits again, up to 8 minutes, and measures the
-  failed pages once more, three runs each; that result decides (`measure.ts`). It starts when
-  `ready` and `browser` have ended, and the e2e steps wait for it, so nothing else of
-  `ci-browser.yml` runs beside it. The nightly run and a tag run it unless `browser` failed, and a
+  failed, in a quick run or with a busy host, it waits again, up to 8 minutes, and measures the
+  failed pages once more, three runs each; that result decides (`measure.ts`). Lighthouse waits
+  for `ready` and for each of `browser` and `e2e-smoke` that runs. Skipped steps do not block it.
+  The nightly run and a tag run it unless `browser` failed, and a
   push to `main` never. A pull request runs it only when it changes a file the website is built
   from: the `path`
   list of the step in `ci-browser.yml` (`apps/mpa`, `libs/ui`, `libs/domain`, the `libs/server`
   members the website imports, the two API files its stand-in blog API serves, `i18n`, the guides in
   `docs/*.md` and their pictures in `docs/*.svg`, the manifests, `deno.lock` and `ci-browser.yml`
-  itself). A new import of the website from another folder adds that folder to the list. The e2e
-  steps depend on it as optional, so they still run when it is skipped.
+  itself). A new import of the website from another folder adds that folder to the list. The
+  separate nightly `e2e-full` workflow waits for `ci-browser` to finish.
 - `image-node`, `image-bun`, `image-mpa-node` and `image-mpa-bun` build the Node and Bun images of
   the API and the website with kaniko, pushing nothing. A push to `main` always builds them, the
   nightly run and a tag never (`release.yml` builds the images on a tag);
@@ -220,6 +221,9 @@ the host with it.
   the steps above. The last four start `FROM ${BASE_IMAGE}`, and kaniko starts only from an image in
   a registry, so `image-base` pushes the base to a throwaway `registry` service of the pipeline
   (no login, no secret, gone with the run) and the others pull it from there and push nothing.
+  Those four run beside `check`, whose tests delete scratch folders under `tests/`, and kaniko fails
+  when a folder vanishes while it lists its context. So each builds from an archive of the checkout
+  without `tests/`.
 - `image-backup` and `image-db` build `infra/backup/Dockerfile` and `infra/postgres/Dockerfile`,
   pushing nothing, on a pull request that changes `infra/backup`, `infra/postgres` or `ci.yml`
   (`data_image_when`). A push to `main`, a tag and the nightly run never run them.
@@ -247,8 +251,9 @@ the host with it.
   app with no network (`E2E_BUILT=nginx`). It has a workflow of its own, `e2e-full.yml`, so it has
   a workflow's whole 90 minutes. It starts after `ci-browser` has ended, also when that failed or
   was killed, because Lighthouse measures alone on a host they may share. It is not part of the
-  pull-request check, so it blocks no merge; a red `e2e-full` says a merge broke
-  a screen outside the smoke set.
+  pull-request check, so it blocks no merge. A cold `deno task` can download packages before
+  the script starts. The workflow tries the install up to three times before running the
+  suite once. If installation fails, the suite never starts.
 - `e2e-switched` runs the specs that `e2e-full` skips because they need a switch
   (`SWITCHED_SPECS` in `infra/scripts/e2e-local-plan.ts`), on `nightly` and `hourly`:
   `deno task e2e:switched` starts a stack of its own for each, the second also after the first
@@ -468,25 +473,28 @@ Create the cron once per repository, as the nightly one:
 
 ## Deploy on every push to main
 
-Deploys run from a developer's machine with `deno task deploy` ([Deploy an
-update](deploy-updates.md)) until a product turns on `.woodpecker/deploy.yml.example`. Then every
-push to the default branch that passes `ci.yml` deploys itself the same way; a push runs no
-`ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
+Deploys run from a developer's machine with `deno task deploy`
+([Deploy an update](deploy-updates.md)) until a product turns on `.woodpecker/deploy.yml.example`.
+Then every push to the default branch that passes `ci.yml` deploys itself the same way; a push
+runs no `ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
 and deploys its own demo from `.woodpecker/demo-deploy.yml`, which a product deletes (paused while
 the demo runs on a machine CI may not reach).
 
 1. Copy the file: `cp .woodpecker/deploy.yml.example .woodpecker/deploy.yml`. Change `main` in its
-   `when` when the default branch has another name.
+   `when` when the default branch has another name. For a private repository, give the deploy
+   step read access to `origin` through a push-only Woodpecker secret. Configure Git to use it
+   before `deno task deploy` runs. The task builds the changelog first and fetches the missing
+   history from `origin` for a shallow clone. A complete clone needs no such fetch.
 2. Make an SSH key for the pipeline alone: `ssh-keygen -t ed25519 -N '' -f deploy_key`. Add
    `deploy_key.pub` to the deploy user's `~/.ssh/authorized_keys` on the server.
 3. In Woodpecker, open the repository's secrets and add four, each for the **push** event only:
 
-   | Secret | Value |
-   | --- | --- |
-   | `deploy_ssh_key` | The private key, `deploy_key`. |
-   | `deploy_ssh_config` | An SSH `Host` block named as `SSH_TO_SERVER`, with `HostName`, `Port` and `User`. |
-   | `deploy_known_hosts` | `ssh-keyscan -p <port> <host>`, checked against the server's own keys. |
-   | `deploy_env_key` | The contents of `.age/key.txt`, the key that decrypts the env files. |
+   | Secret               | Value                                                                                                                                                     |
+   | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `deploy_ssh_key`     | The private key, `deploy_key`.                                                                                                                            |
+   | `deploy_ssh_config`  | An SSH block with `HostName`, `Port` and `User`. For `SSH_TO_SERVER` set to `user@host`, use `Host host`. For an alias, use `Host` followed by the alias. |
+   | `deploy_known_hosts` | `ssh-keyscan -p <port> <host>`, checked against the server's own keys.                                                                                    |
+   | `deploy_env_key`     | The contents of `.age/key.txt`, the key that decrypts the env files.                                                                                      |
 
 4. Delete the local copies of `deploy_key` and `deploy_key.pub`, then merge the copy to the
    default branch. Its push pipeline is the first deploy. `gh pr checks` does not show it; the

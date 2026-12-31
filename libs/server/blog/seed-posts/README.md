@@ -22,7 +22,7 @@ language: en # en, ru, es, de, pt-BR, ar, fr, ja or zh-CN
 translationOf: null # optional: the slug of the post this one translates, in another language
 title: Welcome to the Seed blog # up to 200 characters
 seoTitle: null # optional: the title search results show, up to 70 characters
-description: What this blog is for. # up to 300 characters; search results show about 155
+description: What this blog is for. # up to 155 characters; search results cut a longer one
 tldr: # the "In short" points: 2 to 4, of up to 200 characters each
   - Seed is a free, MIT-licensed starter for a SaaS.
   - Subscribe to get each new post by email.
@@ -43,6 +43,8 @@ The body, in Markdown.
 
 `newsletter: true` emails the post when it goes live, once ever, through the `blog.publish` job. A
 post with `newsletter: false` is marked as already mailed, so turning it on later sends nothing.
+A file deployed over 7 days after its `date` publishes but is not emailed; to send it, unpublish
+the post and publish it again in the admin ([docs/blog.md](../../../../docs/blog.md#the-newsletter-send)).
 
 `devto: true` copies the post to Dev.to once it is live, when the server has `DEVTO_API_KEY`
 ([docs/blog.md](../../../../docs/blog.md#the-devto-cross-post)); a translation is never copied.

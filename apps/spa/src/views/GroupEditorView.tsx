@@ -16,6 +16,7 @@ import { PendingInvitations } from "@ui/groups/group-invitations.tsx"
 import { GroupTransferForm } from "@ui/groups/group-transfer.tsx"
 import { providerProofOf } from "@ui/auth/provider-proof.tsx"
 import { canManageInvitations, type GroupExportFormat, GroupRole } from "@domain/groups"
+import { entitlementsOf } from "@domain/billing"
 import type { GroupRow } from "@ui/groups/groups-screen.tsx"
 import { moveTargetsOf } from "@ui/notes/notes-screen.tsx"
 import { GROUP_PATHS, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
@@ -274,6 +275,11 @@ function ExistingGroup({ groupId, tab }: { groupId: string; tab: GroupTab }) {
   }, [groupId, role])
   const invitesOurs = invites.groupId.value === groupId
   const billingOurs = billingOf(groupId)
+  // The header counts members against the plan's cap on every tab; the Billing tab reads its own.
+  const sequence = store.groups.value.find((candidate) => candidate.id === groupId)?.changeSequence
+  useEffect(() => {
+    if (tab !== GroupTab.BILLING) void billingStore.load(groupId)
+  }, [groupId, sequence])
   // Until the store has switched to this group, it holds another group's members.
   const ours = team.groupId.value === groupId
   const group = store.groups.value.find((candidate) => candidate.id === groupId) ?? null
@@ -345,11 +351,20 @@ function ExistingGroup({ groupId, tab }: { groupId: string; tab: GroupTab }) {
       hasSubscription={hasSubscription}
       members={ours ? team.members.value : null}
       memberCount={ours ? team.memberCount.value ?? undefined : undefined}
+      memberLimit={billingOurs &&
+        entitlementsOf(billingOurs.planId, billingOurs.enabled).limits.maxMembers}
       membersError={ours ? team.loadError.value : null}
       memberPendingId={ours ? team.pendingUserId.value : null}
       memberError={ours ? team.memberError.value : null}
       onRoleChange={(userId, role) => void team.changeRole(userId, role)}
-      onRemoveMember={(userId) => void team.remove(userId)}
+      // The invitation page reuses this plan, so its member count must follow a removal. Not once
+      // another group's page is open: a late read would replace that group's plan.
+      onRemoveMember={(userId) =>
+        void team.remove(userId).then((removed) => {
+          if (removed && (team.groupId.value ?? groupId) === groupId) {
+            void billingStore.load(groupId)
+          }
+        })}
       leaving={ours && team.leaving.value}
       leaveError={ours ? team.leaveError.value : null}
       onLeave={() =>

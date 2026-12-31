@@ -85,7 +85,7 @@ old. The `BackupMissing` alert ([stack.md](stack.md#alerts)) sends the same news
 | "The repository is locked by another restic process."     | A run killed half-way left its lock. Every run removes stale locks first, so the retry after an hour succeeds without your help. |
 | "No repository answers at the address yet; creating one." | Expected on the first run only. Later, check `BACKUP_RESTIC_REPOSITORY`.                                                         |
 | "The repository could not be read"                        | A wrong password, a wrong key or a network failure. restic's own message is above it.                                            |
-| "Waiting for Garage's first metadata snapshot."          | Expected once on a new install. The service tries again in an hour.                                                              |
+| "Waiting for Garage's first metadata snapshot."           | Expected once on a new install. The service tries again in an hour.                                                              |
 
 With the `files` profile, a run counts as complete only when Garage's `data` directory exists and
 the newest folder under `meta/snapshots` holds a nonempty `db.sqlite`. Allow an hour for Garage's

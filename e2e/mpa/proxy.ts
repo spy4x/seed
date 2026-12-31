@@ -4,6 +4,8 @@
  * `/api` in front, and everything else to the site, which is the SPA's stand-in (`e2e/mpa/run.sh`,
  * `spa-shell.ts`) or the SPA's nginx container (`e2e/spa/run.sh`). Reads `FRONT_PORT`, `API_PORT`,
  * `API_WS_PORT` and `SITE_PORT` and listens on 127.0.0.1. A WebSocket is passed on as well.
+ * The API runs with its bot check off, so a subscribe post with the token `refused-token` gets the
+ * check's refusal here (`bot-check.mpa.ts`).
  */
 import { apiRequestTarget } from "@platform/oauth-paths.ts"
 
@@ -31,13 +33,22 @@ Deno.serve({ hostname: "127.0.0.1", port: frontPort }, async (request) => {
   if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {
     return bridgeWebSocket(request, upstream)
   }
+  const subscribe = request.method === "POST" && url.pathname === "/api/subscribers"
+  const body = subscribe ? await request.text() : request.body
+  if (typeof body === "string" && body.includes(`"cf-turnstile-response":"refused-token"`)) {
+    // What `botCheckRefusal` answers (apps/api/services/bot-check.ts).
+    const fields = { "cf-turnstile-response": { code: "botCheck" } }
+    const message = "Confirm you are a person and try again."
+    const error = { code: "bad_request", reason: "validation", message, fields }
+    return Response.json({ error }, { status: 400 })
+  }
   const headers = new Headers(request.headers)
   // `fetch` decodes a compressed body but keeps the header that says it is compressed.
   headers.set("accept-encoding", "identity")
   const response = await fetch(upstream, {
     method: request.method,
     headers,
-    body: request.body,
+    body,
     // The browser follows redirects, with its own cookies.
     redirect: "manual",
   })

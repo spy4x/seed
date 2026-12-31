@@ -553,6 +553,10 @@ export default {
   "FeatureBilling.fact2": "Cantidades que siguen al número de miembros",
   "FeatureBilling.fact3": "Un periodo de gracia tras un pago fallido, 7 días por defecto",
   "FeatureBilling.fact4": "Límites del plan comprobados en el servidor, no solo en la aplicación",
+  "FeatureBilling.fact5":
+    "Compras únicas, como un paquete de créditos, con el mismo Stripe Checkout",
+  "FeatureBilling.fact6":
+    "Stripe Managed Payments, opcional: Stripe vende como merchant of record y declara los impuestos, una vez que apruebe la cuenta",
   "FeatureBilling.referral":
     "Una recompensa por referidos: comparte tu enlace y ambos grupos reciben un mes gratis cuando tu amigo pague",
   "FeatureBilling.notYet1": "Proveedores de pago distintos de Stripe",
@@ -720,7 +724,8 @@ export default {
     "Las acciones arriesgadas piden confirmación y cada acción queda en el registro de auditoría",
   "FeatureAdmin.fact4":
     "Comentarios desde la app: la gente pulsa F y tú respondes por correo desde la app de administración",
-  "FeatureAdmin.notYet1": "Entrar como una persona para ver lo que ella ve",
+  "FeatureAdmin.fact5":
+    "Soporte puede abrir la app tal como la ve una persona, en modo de solo lectura, sin que cambie nada en su cuenta",
   "FeatureAdmin.code": "Ver la app de administración",
   "FeatureDeploy.nav": "Despliegue y monitorización",
   "FeatureDeploy.title": "Un servidor, un comando",
@@ -905,9 +910,10 @@ export default {
     "Quien esté por debajo de operador ve «Página no encontrada», como si el área de administración no existiera.",
   "AdminTour.guaranteeLogged":
     "Las acciones arriesgadas piden confirmación y cada acción queda en el registro de auditoría.",
+  "AdminTour.guaranteeView":
+    "Un operador puede abrir la app tal como la ve una persona, en modo de solo lectura, durante 30 minutos. El inicio y el final quedan registrados.",
   "AdminTour.guaranteePrivate":
-    "El área de administración lee recuentos y datos de la cuenta, nunca el contenido de las notas de una persona.",
-  "AdminTour.notYetImpersonate": "Entrar como una persona para ver lo que ella ve",
+    "El área de administración muestra recuentos y datos de la cuenta, nunca el texto de las notas de una persona. Un operador ve ese texto en la vista de solo lectura.",
   "AdminTour.crumb": "Panel de administración",
   "AdminTour.meta": "{seconds} segundos · {sound} · Datos de ejemplo",
   "AdminTour.transcriptJump": "Leer lo que muestra el video",
@@ -958,7 +964,10 @@ export default {
   "CompareRow.groups": "Grupos con roles",
   "CompareRow.groupsNote": "Next.js SaaS Starter: solo Owner y Member",
   "CompareRow.perMember": "Facturación por miembro",
-  "CompareRow.nonStripe": "Pagos sin Stripe",
+  "CompareRow.oneTime": "Compras únicas",
+  "CompareRow.merchantOfRecord": "Merchant of record",
+  "CompareRow.merchantOfRecordNote":
+    "Seed: Stripe Managed Payments, cuando Stripe apruebe la cuenta",
   "CompareRow.admin": "Área de administración",
   "CompareRow.adminNote": "Next.js SaaS Starter: un panel para cada grupo",
   "CompareRow.i18n": "Traducciones (i18n)",
@@ -1544,6 +1553,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "Envía recibos y facturas de cada pago.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Las empresas no pueden deducir un pago sin factura, y te la van a pedir.",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "En Stripe, revisa los correos de pagos realizados y reembolsos. Luego, consulta el historial de facturas en el portal del cliente.",
   "LaunchChecklistItem.securityHttpsHsts": "Sirve todas las páginas por HTTPS, con HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS indica al navegador que nunca use HTTP sin cifrar, así nadie en la red puede quitar el cifrado.",

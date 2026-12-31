@@ -552,6 +552,9 @@ export default {
   "FeatureBilling.fact3":
     "Eine Schonfrist nach einer fehlgeschlagenen Zahlung, standardmäßig 7 Tage",
   "FeatureBilling.fact4": "Tariflimits werden auf dem Server geprüft, nicht nur in der App",
+  "FeatureBilling.fact5": "Einmalkäufe, etwa ein Guthabenpaket, über denselben Stripe Checkout",
+  "FeatureBilling.fact6":
+    "Auf Wunsch Stripe Managed Payments: Stripe verkauft als Merchant of Record und übernimmt die Steuererklärung, sobald es das Konto freigibt",
   "FeatureBilling.referral":
     "Eine Empfehlungsprämie: Teile deinen Link, und beide Gruppen bekommen einen Monat gratis, sobald die eingeladene Person bezahlt",
   "FeatureBilling.notYet1": "Andere Zahlungsanbieter als Stripe",
@@ -719,7 +722,8 @@ export default {
   "FeatureAdmin.fact3": "Riskante Aktionen fragen vorher nach, und jede Aktion landet im Protokoll",
   "FeatureAdmin.fact4":
     "Feedback aus der App: Leute drücken F, und du antwortest per E-Mail aus der Admin-App",
-  "FeatureAdmin.notYet1": "Sich als eine Person anmelden, um zu sehen, was sie sieht",
+  "FeatureAdmin.fact5":
+    "Der Support kann die App so öffnen, wie eine Person sie sieht, nur zum Lesen, sodass sich in ihrem Konto nichts ändert",
   "FeatureAdmin.code": "Code der Admin-App lesen",
   "FeatureDeploy.nav": "Deployment und Monitoring",
   "FeatureDeploy.title": "Ein Server, ein Befehl",
@@ -903,9 +907,10 @@ export default {
     "Wer unter Operator steht, bekommt „Seite nicht gefunden“, als gäbe es den Adminbereich gar nicht.",
   "AdminTour.guaranteeLogged":
     "Riskante Aktionen fragen vorher nach, und jede Aktion landet im Protokoll.",
+  "AdminTour.guaranteeView":
+    "Ein Operator kann die App so öffnen, wie eine Person sie sieht: nur zum Lesen und für 30 Minuten. Beginn und Ende landen im Protokoll.",
   "AdminTour.guaranteePrivate":
-    "Der Adminbereich liest Zahlen und Kontodaten, nie den Inhalt der Notizen einer Person.",
-  "AdminTour.notYetImpersonate": "Sich als eine Person anmelden, um zu sehen, was sie sieht",
+    "Der Adminbereich zeigt Zahlen und Kontodaten, nie den Text der Notizen einer Person. Diesen Text sieht ein Operator in der Nur-Lese-Ansicht.",
   "AdminTour.crumb": "Adminbereich",
   "AdminTour.meta": "{seconds} Sekunden · {sound} · Beispieldaten",
   "AdminTour.transcriptJump": "Lies, was das Video zeigt",
@@ -955,7 +960,10 @@ export default {
   "CompareRow.groups": "Gruppen mit Rollen",
   "CompareRow.groupsNote": "Next.js SaaS Starter: nur Owner und Member",
   "CompareRow.perMember": "Abrechnung pro Mitglied",
-  "CompareRow.nonStripe": "Zahlungen ohne Stripe",
+  "CompareRow.oneTime": "Einmalkäufe",
+  "CompareRow.merchantOfRecord": "Merchant of Record",
+  "CompareRow.merchantOfRecordNote":
+    "Seed: Stripe Managed Payments, sobald Stripe das Konto freigibt",
   "CompareRow.admin": "Adminbereich",
   "CompareRow.adminNote": "Next.js SaaS Starter: ein Dashboard pro Gruppe",
   "CompareRow.i18n": "Übersetzungen (i18n)",
@@ -1534,6 +1542,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "Verschick Belege und Rechnungen zu jeder Zahlung.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Geschäftskunden können eine Zahlung ohne Rechnung nicht verbuchen, und sie werden danach fragen.",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "Prüfe in Stripe die E-Mails für erfolgreiche Zahlungen und Rückerstattungen und anschließend den Rechnungsverlauf im Kundenportal.",
   "LaunchChecklistItem.securityHttpsHsts": "Liefere jede Seite über HTTPS aus, mit HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS sagt Browsern, nie unverschlüsseltes HTTP zu versuchen, damit niemand im Netz die Verschlüsselung entfernen kann.",

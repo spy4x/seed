@@ -148,7 +148,9 @@ function fakeApi(answers: Answers) {
   return { asked, fetch }
 }
 
-const listing = (posts: PublicBlogPostSummary[]): Answers => ({
+const listing = (
+  posts: (PublicBlogPostSummary & Partial<Pick<PublicBlogPost, "translations">>)[],
+): Answers => ({
   "/api/blog/posts": () => Response.json({ posts }),
 })
 
@@ -451,6 +453,21 @@ describe("a blog post", () => {
       /\.dark \[data-e2e="blog-post-body"\] > \.pc-prose img \{\s*border: 1px solid var\(--color-border-subtle\);/,
     )
     expect(body).toMatch(/data-e2e="blog-post-body"><div class="pc-prose[ "]/)
+  })
+
+  it("dims an SVG drawing in a post in dark mode as it dims a cover, not a screenshot (#3066)", async () => {
+    const css = await Deno.readTextFile(new URL(`./styles.css`, import.meta.url))
+    const { segments } = renderBlogBody(`![A light drawing](/shots/drawing.svg)`)
+    const post = { ...FULL, segments }
+    const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
+
+    const dimmed = css.match(/\.dark\s+:is\(([^{]*)\) \{\s*filter: brightness/)?.[1]
+    expect(dimmed?.split(`, `)).toEqual([
+      `.blog-cover`,
+      `.blog-covers img`,
+      `[data-e2e="blog-post-body"] > .pc-prose img[src$=".svg"]`,
+    ])
+    expect(body).toMatch(/<img [^>]*src="\/shots\/drawing\.svg"/)
   })
 
   it("puts In short before the cover, so a phone shows it on the first screen (#807)", async () => {
@@ -1304,6 +1321,68 @@ describe("the blog in the sitemap and llms.txt", () => {
       `${site}/de/blog`,
       `${site}/de/blog/hallo-welt`,
     ])
+  })
+
+  /** The `lastmod` and the `hreflang` links of the sitemap's entry for `address`. */
+  const entry = (sitemapBody: string, address: string) => {
+    const xml = sitemapBody.split(`<url>`).find((url) => url.includes(`<loc>${address}</loc>`)) ??
+      ``
+    return {
+      lastmod: xml.match(/<lastmod>([^<]*)<\/lastmod>/)?.[1],
+      alternates: [...xml.matchAll(/hreflang="([^"]*)" href="([^"]*)"/g)]
+        .map(([, hreflang, href]) => `${hreflang} ${href}`),
+    }
+  }
+
+  it("links a translated post's entries to every language, x-default to the English one (#3083)", async () => {
+    const { get } = await blogSite(listing([
+      { ...NEWER, translations: [{ language: `de`, slug: GERMAN.slug }] },
+      { ...GERMAN, translations: [{ language: `en`, slug: NEWER.slug }] },
+    ]))
+    const { body } = await get("/sitemap.xml")
+    const en = `en ${site}/blog/cron-jobs`
+    const de = `de ${site}/de/blog/hallo-welt`
+    const fallback = `x-default ${site}/blog/cron-jobs`
+
+    expect(entry(body, `${site}/blog/cron-jobs`)).toEqual({
+      lastmod: `2026-10-22T09:00:00.000Z`,
+      alternates: [en, de, fallback],
+    })
+    expect(entry(body, `${site}/de/blog/hallo-welt`)).toEqual({
+      lastmod: `2026-10-03T09:00:00.000Z`,
+      alternates: [de, en, fallback],
+    })
+    expect(entry(body, `${site}/blog`).alternates).toEqual([])
+  })
+
+  it("gives a group with no live English post no x-default (#3083)", async () => {
+    const spanish: PublicBlogPostSummary = { ...GERMAN, language: `es`, slug: `hola-mundo` }
+    const { get } = await blogSite(listing([
+      { ...GERMAN, translations: [{ language: `es`, slug: spanish.slug }] },
+      { ...spanish, translations: [{ language: `de`, slug: GERMAN.slug }] },
+    ]))
+    const { body } = await get("/sitemap.xml")
+    const de = `de ${site}/de/blog/hallo-welt`
+    const es = `es ${site}/es/blog/hola-mundo`
+
+    expect(entry(body, `${site}/de/blog/hallo-welt`)).toEqual({
+      lastmod: `2026-10-03T09:00:00.000Z`,
+      alternates: [de, es],
+    })
+    expect(entry(body, `${site}/es/blog/hola-mundo`)).toEqual({
+      lastmod: `2026-10-03T09:00:00.000Z`,
+      alternates: [es, de],
+    })
+  })
+
+  it("gives a post with no translation no alternates (#3083)", async () => {
+    const { get } = await blogSite(listing([{ ...OLDER, translations: [] }]))
+    const { body } = await get("/sitemap.xml")
+
+    expect(entry(body, `${site}/blog/hello-world`)).toEqual({
+      lastmod: `2026-10-02T09:00:00.000Z`,
+      alternates: [],
+    })
   })
 
   it("leaves the blog out of both while no post is live, and while the API cannot answer", async () => {

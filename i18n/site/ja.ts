@@ -532,6 +532,9 @@ export default {
   "FeatureBilling.fact2": "メンバー数に連動する数量",
   "FeatureBilling.fact3": "支払い失敗後の猶予期間（デフォルトで7日間）",
   "FeatureBilling.fact4": "プランの上限はアプリだけでなくサーバーでもチェック",
+  "FeatureBilling.fact5": "クレジットパックなどの買い切り商品も、同じStripe Checkoutで販売",
+  "FeatureBilling.fact6":
+    "Stripe Managed Payments（任意）：審査に通れば、Stripeが販売者（Merchant of Record）として販売し、税の申告も代行",
   "FeatureBilling.referral":
     "紹介特典：リンクをシェアすると、友だちの支払い後に双方のグループが1か月無料になります",
   "FeatureBilling.notYet1": "Stripe以外の決済サービス",
@@ -683,7 +686,8 @@ export default {
   },
   "FeatureAdmin.fact3": "リスクのある操作は事前に確認を求め、すべての操作を監査ログに記録",
   "FeatureAdmin.fact4": "アプリ内フィードバック。F キーで送られた声に、管理画面からメールで返信",
-  "FeatureAdmin.notYet1": "ユーザーとしてログインし、その人と同じ画面を見る機能",
+  "FeatureAdmin.fact5":
+    "サポート時に、ユーザーが見ているとおりのアプリを表示可能。閲覧専用なので、アカウントの内容は何も変わらない",
   "FeatureAdmin.code": "管理画面アプリを読む",
   "FeatureDeploy.nav": "デプロイと監視",
   "FeatureDeploy.title": "サーバー1台、コマンド1つ",
@@ -858,9 +862,10 @@ export default {
     "オペレーター未満の人には、管理画面が存在しないかのように「ページが見つかりません」と表示されます。",
   "AdminTour.guaranteeLogged":
     "リスクのある操作は事前に確認を求め、すべての操作を監査ログに記録します。",
+  "AdminTour.guaranteeView":
+    "オペレーターは、ユーザーが見ているとおりのアプリを閲覧専用で30分間表示できます。開始と終了は記録されます。",
   "AdminTour.guaranteePrivate":
-    "管理画面が読むのは件数とアカウントの情報だけで、ユーザーのメモの内容は決して読みません。",
-  "AdminTour.notYetImpersonate": "ユーザーとしてログインし、その人と同じ画面を見る機能",
+    "管理画面に表示されるのは件数とアカウントの情報だけで、ユーザーのメモの本文は決して表示されません。オペレーターがメモの本文を見られるのは、閲覧専用の表示を開いたときです。",
   "AdminTour.crumb": "管理画面",
   "AdminTour.meta": "{seconds}秒 · {sound} · サンプルデータ",
   "AdminTour.transcriptJump": "動画の内容を文字で読む",
@@ -908,7 +913,9 @@ export default {
   "CompareRow.groups": "ロール付きグループ",
   "CompareRow.groupsNote": "Next.js SaaS Starter：OwnerとMemberのみ",
   "CompareRow.perMember": "メンバー単位の課金",
-  "CompareRow.nonStripe": "Stripe以外の決済",
+  "CompareRow.oneTime": "買い切りの商品",
+  "CompareRow.merchantOfRecord": "Merchant of Record",
+  "CompareRow.merchantOfRecordNote": "Seed：Stripe Managed Payments（Stripeの審査が必要）",
   "CompareRow.admin": "管理画面",
   "CompareRow.adminNote": "Next.js SaaS Starter：グループごとのダッシュボード",
   "CompareRow.i18n": "多言語対応（i18n）",
@@ -1458,6 +1465,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "支払いごとに領収書と請求書を送る。",
   "LaunchChecklistItem.billingReceiptsWhy":
     "法人の顧客は請求書がないと経費にできないので、必ず求められます。",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "Stripe で支払い成功時と返金時のメール設定を確認し、次にカスタマーポータルで請求書の履歴を確認します。",
   "LaunchChecklistItem.securityHttpsHsts": "すべてのページをHTTPSで配信し、HSTSを有効にする。",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTSはブラウザに暗号化なしのHTTPを使わせないので、ネットワーク上の誰も暗号化を外せません。",

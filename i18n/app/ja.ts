@@ -219,6 +219,12 @@ export default {
   "GroupEditor.memberCountLink": {
     "other": "メンバー{count}人：「請求」タブを開く",
   },
+  "GroupEditor.memberCountOfLimit": {
+    "other": "メンバー{count}人中{used}人",
+  },
+  "GroupEditor.memberCountOfLimitLink": {
+    "other": "メンバー{count}人中{used}人：「請求」タブを開く",
+  },
   "GroupEditor.tabGeneral": "一般",
   "GroupEditor.tabMembers": "メンバー",
   "GroupEditor.tabBilling": "請求",
@@ -1314,6 +1320,11 @@ export default {
   "NoteEditor.deleteConfirm": "メモを削除",
   "NoteEditor.text": "本文",
   "NoteEditor.tags": "タグ",
+  "EditorSave.local": "この端末に保存しました",
+  "EditorSave.note": "このメモは同期待ちです。",
+  "EditorSave.tag": "このタグは同期待ちです。",
+  "EditorSave.failed": "変更を同期できませんでした",
+  "EditorSave.review": "ページ上部で変更内容を確認してください。",
   "NoteEditorView.createdTitle": "メモを追加しました",
   "NoteEditorView.created": "「{title}」を作成しました。",
   "NoteEditorView.copyTitle": "{title}（コピー）",
@@ -1347,6 +1358,8 @@ export default {
   "NotePeople.former": "元メンバー",
   "NotePeople.unnamed": "名前のないメンバー",
   "NoteSync.gone": "オフラインの間に、このメモは削除されたか、別のグループに移動されました。",
+  "NoteSync.limit":
+    "このグループのメモ数がプランの上限に達しました。このメモはこの端末に保存されています。このグループの別のメモを削除してから、このメモを開いてもう一度保存してください。",
   "NoteSync.version": "オフラインの間に、このメモは他の人によって変更されました。",
   "NotFound.title": "ページが見つかりません",
   "NotFound.description":
@@ -1384,7 +1397,9 @@ export default {
   "Notes.deletedLoading": "削除したメモを読み込んでいます…",
   "Notes.deletedEmpty": "削除したメモはありません",
   "Notes.loading": "メモを読み込んでいます…",
+  "Notes.loadMore": "さらに読み込む",
   "Notes.offlineUnavailable": "メモはまだオフラインで利用できません",
+  "Notes.olderOffline": "以前のメモを表示するにはインターネットに接続してください。",
   "Notes.offlineHint":
     "インターネットに接続して、このグループのメモをこの端末に読み込んでください。",
   "Notes.empty": "まだメモがありません",
@@ -1603,6 +1618,7 @@ export default {
   "ProfileNotifications.remove": "<hidden>{date}に追加した{device}を</hidden>削除",
   "ProfileNotifications.working": "処理しています…",
   "ProfileNotifications.add": "このデバイスを追加",
+  "ProfileNotifications.unsupported": "このブラウザまたはアプリではプッシュ通知を受け取れません。",
   "ProfileWeeklyDigest.title": "週次ダイジェスト",
   "ProfileWeeklyDigest.on": "週次ダイジェストのメール",
   "ProfileWeeklyDigest.onHint": "グループで他の人が変更した内容を、週に1回お届けします。",
@@ -1886,21 +1902,23 @@ export default {
   "SignInMethods.passkeyNotSaved": "パスキーを保存できませんでした。もう一度お試しください。",
   "SignInMethods.passkeyOnDevice": "このデバイスには、このアカウントのパスキーがすでにあります。",
   "SignInReview.notice":
-    "パスワードを再設定しました。このアカウントの他のログイン方法は引き続き使えます。",
+    "パスワードを再設定しました。ほかの方法でも引き続きアカウントにアクセスできます。",
   "SignInReview.review": "確認",
-  "SignInReview.title": "他のログイン方法",
+  "SignInReview.title": "アカウントにアクセスするほかの方法",
   "SignInReview.intro":
-    "<date></date>にパスワードを再設定しました。ここにあるものを使うと、パスワードなしで今もこのアカウントにアクセスできます。すべて自分で追加したものであれば、そのまま残せます。そうでなければ削除してください。",
-  "SignInReview.someInSecurity": "「セキュリティ」で一部だけ削除",
+    "<date></date>にパスワードを再設定しました。自分で追加したものは残してください。心当たりがなければ削除してください。後から追加し直せます。",
+  "SignInReview.someInSecurity": "「セキュリティ」でログイン方法を管理",
   "SignInReview.removing":
-    "削除すると、ここにあるものでログインしていたすべてのデバイスがログアウトされます。パスワードは引き続き使えます。パスキーや連携アカウントをもう一度使うには、プロフィールで追加し直してください。",
+    "削除すると、これらの方法でログインしたすべての端末でログアウトします。パスワードは引き続き使えます。",
   "SignInReview.removingCurrent":
-    "削除すると、このデバイスを含め、ここにあるものでログインしていたすべてのデバイスがログアウトされます。パスワードでもう一度ログインしてください。パスキーや連携アカウントをもう一度使うには、プロフィールで追加し直してください。",
+    "削除すると、この端末を含め、これらの方法でログインしたすべての端末でログアウトします。パスワードでログインし直してください。",
   "SignInReview.passkeysToo": "削除したパスキーは、パスワードマネージャーからも削除してください。",
   "SignInReview.telegramToo":
-    "削除すると、通知を受け取り、あなたの代わりに操作できるTelegramチャットの連携も解除されます。チャットの連携だけを解除するには、プロフィールの「通知」を開いてください。",
-  "SignInReview.passwordHint":
-    "新しいパスワードを入力してください。他の人が代わりに決められないよう、どちらを選ぶ場合も必要です。",
+    "あなたの代わりに操作できるTelegramチャットの連携も解除されます。チャットの連携だけを解除するには、プロフィールの「通知」を開いてください。",
+  "SignInReview.telegramOnly":
+    "削除すると、通知を受け取り、あなたの代わりに操作できるTelegramチャットの連携が解除されます。パスワードは引き続き使えます。チャットを再び使うには、プロフィールの「通知」で連携し直してください。",
+  "SignInReview.password": "新しいパスワード",
+  "SignInReview.passwordHint": "どちらを選ぶ場合もパスワードが必要です。",
   "SignInReview.removeAll": "すべて削除",
   "SignInReview.removeBusy": "削除しています…",
   "SignInReview.keepAll": "すべて残す",
@@ -1912,7 +1930,9 @@ export default {
   "SignInReview.removedHere":
     "このデバイスもログアウトされました。パスワードでログインしてください。",
   "SignInReview.kept": "何も削除していません",
-  "SignInReview.keptBody": "ログイン方法はプロフィールでいつでも削除できます。",
+  "SignInReview.telegramRemoved":
+    "Telegramチャットの連携を解除しました。パスワードは引き続き使えます。",
+  "SignInReview.keptBody": "プロフィールでいつでも個別に削除できます。",
   "SupportView.viewing": "<person>{person}</person>のアカウントを表示中",
   "SupportView.user": "ユーザー #{id}",
   "SupportView.by":
@@ -2620,4 +2640,7 @@ export default {
     "このグループのデータを表計算ファイルにしたものです。項目の種類ごとに1つのCSVファイルがあり、文字コードはUTF-8、1行目は見出しです。日時はISO 8601形式（UTC）です。グループを別のアプリに移すには、代わりにJSONファイルをダウンロードしてください。インポートできるのはJSONファイルだけです。",
   "GroupSpreadsheets.notSpreadsheets": "表計算ファイルにないもの（JSONファイルに含まれます）：",
   "FirstGroup.name": "個人用",
+  "WelcomeNote.title": "ようこそ",
+  "WelcomeNote.body":
+    "これはメモです。あなたのメモなので、編集も削除も自由です。自分で新しく書くこともできます。\n\nメモはグループの中に保存されます。最初のグループの名前は「{group}」です。名前の変更や新しいグループの作成は、グループの切り替えメニューからできます。\nグループに誰かを招待すると、指定したロールで参加した相手にも、同じメモがリアルタイムで表示されます。",
 } satisfies Catalog

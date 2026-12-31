@@ -209,6 +209,8 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "Identifiants d’application supprimés",
   "AdminAuditEvent.methodLinked": "Méthode de connexion ajoutée",
   "AdminAuditEvent.methodUnlinked": "Méthode de connexion retirée",
+  "AdminAuditEvent.methodsKept":
+    "Toutes les méthodes de connexion conservées après la réinitialisation du mot de passe",
   "AdminAuditEvent.addressTaken": "Adresse e-mail non confirmée reprise",
   "AdminAuditEvent.userBlocked": "Bloqué par un opérateur",
   "AdminAuditEvent.userUnblocked": "Débloqué par un opérateur",
@@ -1133,6 +1135,8 @@ export default {
   },
   "AdminBlogEditor.willEmail":
     "Sera envoyé par e-mail à la liste <list>{list}</list> à sa mise en ligne.",
+  "AdminBlogEditor.newsletterHeld":
+    "Newsletter non envoyée\u00a0: l’article est en ligne depuis plus d’une semaine. Pour l’envoyer, dépubliez l’article et publiez-le de nouveau.",
   "AdminBlogEditor.significant":
     "Mise à jour importante : le prochain enregistrement fixe la date de mise à jour de l’article à aujourd’hui",
   "AdminBlogUploadTokens.title": "Jetons d’envoi du blog",
@@ -2893,6 +2897,9 @@ export default {
   "AdminUser.blockTitle": "Bloquer {name} ?",
   "AdminUser.blockText":
     "Cette personne est immédiatement déconnectée partout, et tous ses accès sont refusés : mot de passe, Google, GitHub et jetons d’API. Ses données restent. Vous pourrez la débloquer plus tard.",
+  "AdminUser.blockBillingTitle": "Le blocage ne résilie pas les abonnements",
+  "AdminUser.blockBillingText":
+    "Tant qu’elle est bloquée, cette personne ne peut pas gérer la facturation, et les prélèvements peuvent continuer. Ouvrez la facturation de\u00a0:",
   "AdminUser.blocking": "Blocage…",
   "AdminUser.unblockTitle": "Débloquer {name} ?",
   "AdminUser.unblockText":

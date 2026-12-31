@@ -13,17 +13,14 @@ import {
   lockActorRole,
   recordGroupChange,
 } from "@server/groups/group-change-log.ts"
-import { recordTombstones } from "@server/groups/group-changes.ts"
-import { writeAuditEvent } from "@server/groups/audit.ts"
+import { CHANGES_PAGE_LIMIT, recordTombstones } from "@server/groups/group-changes.ts"
+import { AUDIT_TEXT_MAX, writeAuditEvent } from "@server/groups/audit.ts"
 import type { AttachmentKind } from "@server/attachments/kind.ts"
 import { groupAttachmentUsage } from "@server/attachments/postgres-attachment-repository.ts"
 import { attachmentKinds } from "@server/attachments/registry.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { NOTES_ON } from "./setup.ts"
 import { PostgresNoteRepository } from "./postgres-note-repository.ts"
-
-/** The longest note title an audit event keeps, so the log never holds more than a line of text. */
-export const AUDIT_TITLE_MAX = 100
 
 /**
  * Sets the tags of a note to those of `tagIds` that exist in the note's group. An id the group has
@@ -182,7 +179,10 @@ export interface MoveNoteRowsInput {
   /** The notes to move, all of which must be live in the source; `null` moves every live note. */
   noteIds: readonly string[] | null
   actorId: number
-  /** The sequence of the change recorded on the target for this move; the notes are stamped. */
+  /**
+   * The sequence of the change recorded on the target for this move: the first one the notes are
+   * stamped with.
+   */
   changeSequence: string
   /** The target's cap on notes, `null` for none. */
   allowance: number | null
@@ -201,10 +201,12 @@ export interface MoveNoteRowsInput {
  * transaction (which has locked both groups and checked the roles): the notes change group, their
  * version grows by one so an edit made on the old version conflicts, and the target's caps
  * (`maxNotes`, `maxAttachments`, `storageBytes`) are counted after the update. The notes' tags
- * follow by name (`mapTagsOnMove`). Throws `NOTE_NOT_FOUND` when a named note is not live in the
- * source, a `PlanError` when the target would pass a cap, and `TagError("TAG_LIMIT_REACHED")` when
- * the notes' tags would pass its cap on tags; the caller's transaction takes the move back.
- * Returns how many notes moved.
+ * follow by name (`mapTagsOnMove`). Each {@link CHANGES_PAGE_LIMIT} notes, in the order of their old
+ * sequence, take the next one, so the changes pull can page them, and the target's counter moves
+ * past the last. Throws `NOTE_NOT_FOUND` when a named note is not live in the source, a
+ * `PlanError` when the target would pass a cap, and `TagError("TAG_LIMIT_REACHED")` when the notes'
+ * tags would pass its cap on tags; the caller's transaction takes the move back. Returns how many
+ * notes moved.
  */
 export async function moveNoteRows(
   transaction: postgres.TransactionSql,
@@ -216,17 +218,38 @@ export async function moveNoteRows(
         version = version + 1,
         updated_by_user_id = ${input.actorId},
         updated_at = CURRENT_TIMESTAMP,
-        change_sequence = ${input.changeSequence}::bigint
-    WHERE group_id = ${input.fromGroupId}
-      AND deleted_at IS NULL
-      ${
+        change_sequence = ${input.changeSequence}::bigint + paged.batch
+    FROM (
+      SELECT id,
+        (row_number() OVER (ORDER BY change_sequence, id) - 1) / ${CHANGES_PAGE_LIMIT}::int AS batch
+      FROM notes
+      WHERE group_id = ${input.fromGroupId}
+        AND deleted_at IS NULL
+        ${
     input.noteIds === null ? transaction`` : transaction`AND id = ANY(${input.noteIds}::uuid[])`
   }
-    RETURNING id
+    ) AS paged
+    -- IS TRUE keeps the group index out of the outer side. Without statistics Postgres starts
+    -- there, expects one note, and runs the subselect again for every note it finds.
+    WHERE notes.id = paged.id
+      AND (group_id = ${input.fromGroupId}) IS TRUE
+      AND deleted_at IS NULL
+    RETURNING notes.id
   `
   // One missing note refuses the whole move, and the transaction takes the others back.
   if (input.noteIds !== null && moved.length !== input.noteIds.length) {
     throw new NoteError("NOTE_NOT_FOUND", "Note not found")
+  }
+  // The group's next change must be newer than the last batch.
+  if (moved.length > CHANGES_PAGE_LIMIT) {
+    await transaction`
+      UPDATE groups
+      SET next_change_sequence = GREATEST(
+        next_change_sequence,
+        ${input.changeSequence}::bigint + ${Math.ceil(moved.length / CHANGES_PAGE_LIMIT)}::int
+      )
+      WHERE id = ${input.toGroupId}
+    `
   }
   const movedIds = moved.map((row) => row.id)
   await mapTagsOnMove(transaction, input, movedIds)
@@ -334,7 +357,7 @@ async function auditNoteRows(
       event_kind, actor_user_id, group_id, request_id, entity_type, entity_id, details
     )
     SELECT ${eventKind}, ${input.actorId}, ${input.groupId}, ${input.requestId || null}, 'note',
-      notes.id, jsonb_build_object('title', left(notes.title, ${AUDIT_TITLE_MAX}))
+      notes.id, jsonb_build_object('title', left(notes.title, ${AUDIT_TEXT_MAX}))
     FROM notes WHERE notes.id IN ${transaction(ids)}
     ORDER BY notes.id
   `

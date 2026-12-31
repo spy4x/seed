@@ -35,15 +35,21 @@ Compose passes the same value to the SPA as `SPA_GUEST` and the website as `GUES
 With guests off, the website offers sign-up instead of a trial, or sign-in with `SIGN_UP=invite`,
 unless `DEMO_ORIGIN` points to a [separate demo](demo.md#a-demo-on-its-own-host).
 
-The line under "Try it now" covers both trying the app and creating an account, and links to the
-terms and the privacy
-notice on the website at `MPA_DOMAIN`. Without a website, it names them without links. With guests
-off, the line stands above "Create account" instead, and only when there is a website.
+On sign-in, "No account yet?" comes before the fields on the public demo and after the card
+elsewhere.
+
+On sign-up, the line under "Try it now" covers both trying the app and creating an account.
+It links to the terms and privacy notice on the website at `MPA_DOMAIN`. Without a website, the
+demo omits the line and other sites name both without links. With guests off, the line stands
+above "Create account" instead, and only when there is a website.
 
 ## What a visitor gets
 
-1. "Try it now" opens `/try`, which starts the guest once and replaces itself in the browser
-   history. Back never makes a second account.
+1. "Try it now" opens `/try`. On the public demo, a new visitor sees what others can read in
+   the admin panel and when the data is deleted, then presses "Try it now" to start. Elsewhere
+   the guest starts automatically. If the app cannot load or validate `/config.json`, it offers
+   to reload the page without starting a guest. Once the guest starts, the app replaces `/try`
+   in the browser history so Back never makes a second account.
 2. The API creates the user, the first group and the starter data in one transaction.
 3. The browser gets a session cookie that lasts 365 days. Each day of use pushes it back, at most
    once a day.
@@ -109,7 +115,9 @@ Both changes first look for edits this device has not sent yet, such as text wri
 
 - A move asks before it sends them to the guest account, and moves the groups only once none is
   left, so the newest text comes along. When the send fails, the edits cannot be read or one of
-  them conflicts with a newer version, nothing is moved and the page says how to try again.
+  them conflicts with a newer version, nothing is moved and the page says how to try again. The
+  device's usual background sync may also send them to the guest account while the question is
+  open, but no group moves before the person confirms.
 - A delete sends nothing. Its confirmation says that unsent edits go too, or that they could not be
   checked.
 

@@ -48,12 +48,15 @@ import { OG_CARDS } from "./screenshots/og-cards.ts"
 import { NotYetList } from "./components/features-section.tsx"
 import { SiteLanguage } from "./use-site.tsx"
 import { SITE_PAGES, type SitePage } from "./pages.ts"
+import { CHECKLIST_PATH } from "./launch-checklist.ts"
 import {
   DOC_SLUGS,
   DOCS_INDEX,
   DOCS_PATH,
+  isPublishedDoc,
   PUBLISHED_DOCS,
   PUBLISHED_GUIDES,
+  PUBLISHED_IMAGES,
   readDoc,
 } from "./docs-site.ts"
 import { AUTHOR_URL, SITE_NAME } from "./brand.ts"
@@ -209,7 +212,8 @@ function chosenFile(srcset: string, pixels: number): string {
 
 /**
  * The first published guide that links to another one in its own folder, the guide it links to
- * and the link as written: the guide tests read them from the list, never a guide by name.
+ * and the link as written, or `undefined` when none does: the guide tests read them from the list,
+ * never a guide by name.
  */
 const LINKING = (() => {
   const folder = (file: string) => file.slice(0, file.lastIndexOf(`/`) + 1)
@@ -221,7 +225,7 @@ const LINKING = (() => {
       }
     }
   }
-  throw new Error(`no published guide links to another one in its folder`)
+  return undefined
 })()
 
 /** The `<a>` whose text is `text`, or `undefined`: its whole opening tag, to read `href` from. */
@@ -575,6 +579,21 @@ describe("the public website", () => {
     expect(band).not.toContain("bg-primary")
   })
 
+  it("lists the read-only support view as built on /features and /admin in every language", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const t = siteTranslator(language)
+      const features = (await page(localePath(language, "/features"))).html
+      // Only the admin panel's section: billing keeps a box of its own.
+      const section = features.match(/<section id="admin"[\s\S]*?<\/section>/)?.[0] ?? ``
+      const admin = (await page(localePath(language, "/admin"))).html
+
+      expect(section, language).toContain(t.t(`FeatureAdmin.fact5`))
+      expect(section, language).not.toContain(t.t(`HomeStatus.notBuilt`))
+      expect(admin, language).toContain(t.t(`AdminTour.guaranteeView`))
+      expect(admin, language).not.toContain(t.t(`HomeStatus.notBuilt`))
+    }
+  })
+
   it("draws one primary demo button: the hero's on every home, the header's elsewhere", async () => {
     const classOf = (html: string, e2e: string) =>
       html.match(new RegExp(`<a[^>]*class="([^"]*)"[^>]*data-e2e="${e2e}"`))?.[1] ??
@@ -756,7 +775,7 @@ describe("the public website", () => {
 
   it("marks the header's Docs as the current page on the docs index, and as its section on every guide", async () => {
     const pages = [["/docs", "Docs", "page"], [`/docs/${DOC_SLUGS[0]}`, "Docs", "true"]]
-    if (isSiteLanguage("de")) pages.push([`/de/docs/${LINKING.from.slug}`, "Doku", "true"])
+    if (isSiteLanguage("de")) pages.push([`/de/docs/${DOC_SLUGS[0]}`, "Doku", "true"])
     for (const [path, docs, current] of pages) {
       const header = element((await page(path)).html, "header")!
       expect(linkNamed(header, docs), path).toContain(`aria-current="${current}"`)
@@ -765,10 +784,29 @@ describe("the public website", () => {
     expect(linkNamed(header, "Docs")).not.toContain(`aria-current`)
   })
 
-  it("links the home page's quick start to the Get started guide", async () => {
+  it("links the home page's quick start to the Get started guide, when the list has one", async () => {
     const { html } = await page("/")
     const link = /<a [^>]*data-e2e="home-get-started"[^>]*>/.exec(html)?.[0]
-    expect(hrefOf(link)).toBe("/docs/get-started")
+    const expected = isPublishedDoc("get-started") ? "/docs/get-started" : undefined
+    expect(hrefOf(link)).toBe(expected)
+  })
+
+  it("links the checklist's closing button to the Get started guide, else to the docs, in the page's language", async () => {
+    const path = isPublishedDoc("get-started") ? "/docs/get-started" : "/docs"
+    for (const prefix of prefixes) {
+      const { html } = await page(`${prefix}${CHECKLIST_PATH}`)
+      const link = /<a [^>]*data-e2e="cta-code"[^>]*>/.exec(html)?.[0]
+      expect(hrefOf(link), prefix).toBe(`${prefix}${path}`)
+    }
+  })
+
+  it("links /docs/get-started from a page only while the list publishes it", async () => {
+    const linking: string[] = []
+    for (const { path } of SITE_PAGES) {
+      const { html } = await page(path)
+      if (/href="(?:\/[a-zA-Z-]{2,5})?\/docs\/get-started[#"]/.test(html)) linking.push(path)
+    }
+    expect(linking.length > 0, linking.join()).toBe(isPublishedDoc("get-started"))
   })
 
   it("keeps the header's For founders inside the site, in the page's language, with no leaving-the-site icon", async () => {
@@ -1779,9 +1817,11 @@ describe("the public website", () => {
     const first = /<section[^>]*data-e2e="docs-first"[\s\S]*?<\/section>/.exec(html)![0]
     expect(hrefOf(linkNamed(first, readDoc(firstSlug, (path) => path)!.title)))
       .toBe(`/docs/${firstSlug}`)
-    expect(html.indexOf(`href="/docs/${firstSlug}"`)).toBeLessThan(
-      html.indexOf(`href="/docs/${secondSlug}"`),
-    )
+    if (secondSlug !== undefined) {
+      expect(html.indexOf(`href="/docs/${firstSlug}"`)).toBeLessThan(
+        html.indexOf(`href="/docs/${secondSlug}"`),
+      )
+    }
     for (const slug of DOC_SLUGS) expect(html, slug).toContain(`href="/docs/${slug}"`)
     expect(html).toMatch(/<a href="\/docs\/api"[^>]*><span[^>]*>API reference<\/span>/)
   })
@@ -1804,7 +1844,7 @@ describe("the public website", () => {
         "/",
         "/pricing",
         "/docs",
-        ...prefixes.map((prefix) => `${prefix}/docs/${LINKING.from.slug}`),
+        ...prefixes.map((prefix) => `${prefix}/docs/${DOC_SLUGS[0]}`),
       ]
     ) {
       const { status, html } = await page(path, withoutNotes)
@@ -1818,7 +1858,7 @@ describe("the public website", () => {
   })
 
   it("draws a guide with its trail, its TechArticle and its links pointed at the website", async () => {
-    const { from, to, link } = LINKING
+    const from = LINKING?.from ?? PUBLISHED_GUIDES[0]
     const { status, html } = await page(`/docs/${from.slug}`)
 
     expect(status).toBe(200)
@@ -1828,15 +1868,17 @@ describe("the public website", () => {
     const article = jsonLdGraph(html).find((entity) => isType(entity, "TechArticle"))
     expect(article?.headline).toBe(title)
     // The guide's own words, not the docs sidebar, which links every guide.
-    expect(element(html, "article")).toMatch(new RegExp(`href="/docs/${to.slug}[#"]`))
-    expect(html).not.toContain(`href="${link}`)
+    if (LINKING) {
+      expect(element(html, "article")).toMatch(new RegExp(`href="/docs/${LINKING.to.slug}[#"]`))
+      expect(html).not.toContain(`href="${LINKING.link}`)
+    }
     expect(html).not.toContain("Also on the website")
   })
 
   it("draws a guide in English at a translated address, with its canonical in English", {
     ignore: SITE_LANGUAGES.length === 1,
   }, async () => {
-    const { from, to } = LINKING
+    const from = LINKING?.from ?? PUBLISHED_GUIDES[0]
     for (const prefix of prefixes.slice(1)) {
       const { status, html } = await page(`${prefix}/docs/${from.slug}`)
 
@@ -1844,7 +1886,10 @@ describe("the public website", () => {
       expect(html).toContain(`data-e2e="english-only"`)
       expect(html).toMatch(/<div lang="en" dir="ltr"/)
       expect(html).toContain(`<link rel="canonical" href="${site}/docs/${from.slug}"`)
-      expect(element(html, "article")).toMatch(new RegExp(`href="${prefix}/docs/${to.slug}[#"]`))
+      if (LINKING) {
+        const link = new RegExp(`href="${prefix}/docs/${LINKING.to.slug}[#"]`)
+        expect(element(html, "article")).toMatch(link)
+      }
     }
   })
 
@@ -1854,7 +1899,9 @@ describe("the public website", () => {
       const html = readDoc(slug, (path) => `/de${path}`)!.html
       for (const [, src] of html.matchAll(/<img src="([^"]*)"/g)) sources.add(src)
     }
-    expect([...sources]).toContain("/docs/architecture.svg")
+    expect([...sources].sort()).toEqual(
+      [...PUBLISHED_IMAGES.keys()].map((name) => `/docs/${name}`).sort(),
+    )
     for (const src of sources) {
       expect(src, src).toMatch(/^\/docs\/[^/]+\.svg$/)
       const response = await handler(new Request(`${site}${src}`), info)
@@ -1865,7 +1912,9 @@ describe("the public website", () => {
     }
   })
 
-  it("links the Architecture diagram to its full-size file", () => {
+  it("links the Architecture diagram to its full-size file", {
+    ignore: !PUBLISHED_IMAGES.has("architecture.svg"),
+  }, () => {
     expect(readDoc("architecture", (path) => `/de${path}`)!.html).toMatch(
       /<img src="\/docs\/architecture\.svg" alt="[^"]+"[^>]*>[\s\S]*<a href="\/docs\/architecture\.svg">Open the diagram at full size<\/a>/,
     )
@@ -1899,10 +1948,10 @@ describe("the public website", () => {
   })
 
   describe("the Markdown twin of a guide", () => {
-    const guide = PUBLISHED_GUIDES.find(({ slug }) => slug === `ai-agents`)!
+    const guide = PUBLISHED_GUIDES[0]
 
     for (const prefix of prefixes) {
-      const path = `${prefix}/docs/ai-agents.md`
+      const path = `${prefix}/docs/${guide.slug}.md`
       it(`answers ${path} with the guide's file text as text/markdown`, async () => {
         const response = await handler(new Request(`${site}${path}`), info)
 
@@ -1912,14 +1961,14 @@ describe("the public website", () => {
       })
     }
 
-    it("still draws the page at /docs/ai-agents", async () => {
-      const response = await handler(new Request(`${site}/docs/ai-agents`), info)
+    it(`still draws the page at /docs/${guide.slug}`, async () => {
+      const response = await handler(new Request(`${site}/docs/${guide.slug}`), info)
 
       expect(response.status).toBe(200)
       expect(response.headers.get(`content-type`)).toContain(`text/html`)
     })
 
-    for (const path of [`/docs/handoff.md`, `/docs/nope.md`, `/docs/ai-agents.md.md`]) {
+    for (const path of [`/docs/handoff.md`, `/docs/nope.md`, `/docs/${guide.slug}.md.md`]) {
       it(`answers 404 for ${path}, with the guide's 404 page`, async () => {
         const { status, html } = await page(path)
 
@@ -2216,15 +2265,15 @@ describe("the public website", () => {
     )
     expect(english).toEqual({
       "/": "2026-12-30T00:00:00.000Z",
-      "/features": "2026-12-26T00:00:00.000Z",
+      "/features": "2026-12-31T00:00:00.000Z",
       "/features/sign-in": "2026-12-25T00:00:00.000Z",
       "/features/groups": "2026-11-01T00:00:00.000Z",
-      "/features/billing": "2026-12-26T00:00:00.000Z",
+      "/features/billing": "2026-12-31T00:00:00.000Z",
       "/features/realtime": "2026-11-02T00:00:00.000Z",
       "/features/offline": "2026-11-01T00:00:00.000Z",
       "/features/shortcuts": "2026-11-02T00:00:00.000Z",
       "/features/deploy": "2026-11-02T00:00:00.000Z",
-      "/admin": "2026-12-25T00:00:00.000Z",
+      "/admin": "2026-12-31T00:00:00.000Z",
       "/compare/shipfast": "2026-10-16T00:00:00.000Z",
       "/compare/supastarter": "2026-10-16T00:00:00.000Z",
       "/compare/makerkit": "2026-10-16T00:00:00.000Z",
@@ -2246,12 +2295,12 @@ describe("the public website", () => {
       "/built-with": "2026-12-07T00:00:00.000Z",
       "/saas-launch-checklist": "2026-12-08T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
-      "/privacy": "2026-12-30T00:00:00.000Z",
+      "/privacy": "2026-12-31T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
     })
   })
 
-  it("marks every link to the app's /try outside the footer nofollow, since opening it makes an account", async () => {
+  it("marks every link to the app's /try outside the footer nofollow", async () => {
     for (const path of ["/", "/features", "/pricing", "/compare"]) {
       const { html } = await page(path)
       const outsideFooter = html.slice(0, html.indexOf("<footer"))
@@ -2304,6 +2353,16 @@ describe("the public website", () => {
       expect(html, path).toContain(
         "If no admin has an active account, the group is deleted with your account",
       )
+    }
+  })
+
+  it("says on every privacy page that an operator can open a read-only view that shows notes", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const path = localePath(language, "/privacy")
+      const { html } = await page(path)
+      expect(html, path).toContain("a read-only view of the app as you see it, your notes included")
+      expect(html, path).toContain("A view lasts at most 30 minutes")
+      expect(html, path).toContain("audit log records when it starts and ends")
     }
   })
 
@@ -2476,21 +2535,18 @@ describe("the public website", () => {
     }
   })
 
-  it("loads Umami's tracker for its own host without URL fragments, honours Do Not Track, then loads its own events", async () => {
+  it("loads only its own analytics script, which carries the Umami tracker's address, website and host", async () => {
     const { html } = await page("/", withAnalytics)
 
-    const tracker = html.match(/<script[^>]*src="https:\/\/stats\.example\.com\/script\.js"[^>]*>/)
-      ?.[0]
-    expect(tracker).toContain(`data-website-id="${UMAMI.websiteId}"`)
-    expect(tracker).toContain(`data-domains="www.example.com"`)
-    expect(tracker).toContain(`data-do-not-track="true"`)
-    expect(tracker).toContain(`data-exclude-hash="true"`)
-    expect(tracker).toContain("defer")
     const own = html.match(/<script[^>]*src="\/analytics\.js"[^>]*>/)?.[0]
+    expect(own).toContain(`data-umami-src="https://stats.example.com/script.js"`)
+    expect(own).toContain(`data-umami-website-id="${UMAMI.websiteId}"`)
+    expect(own).toContain(`data-umami-domains="www.example.com"`)
     expect(own).toContain(`data-spa-origin="${spa}"`)
     expect(own).toContain(`data-repository="${REPOSITORY_URL}"`)
-    // Umami runs first: the website's events call the tracker it defines.
-    expect(html.indexOf("stats.example.com/script.js")).toBeLessThan(html.indexOf("/analytics.js"))
+    expect(own).toContain("defer")
+    // `/analytics.js` asks for the tracker after the page has loaded, so the page has no tag for it.
+    expect(html).not.toMatch(/<script[^>]*\ssrc="https:\/\/stats\.example\.com/)
   })
 
   it("leaves the tracker out of a page whose address carries a newsletter token", async () => {

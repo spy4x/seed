@@ -39,6 +39,7 @@ import {
   createPublicCatalogRoute,
 } from "../../apps/api/routes/catalog.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { scansOf, type Statement } from "./query-plan.ts"
 
 /**
  * The catalog against a real Postgres with every migration applied: the admin's writes and
@@ -49,11 +50,15 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * they are missing rather than skipping.
  */
 
-/** Runs `body` in a fresh database, with every query the client sends pushed to `queries`. */
+/**
+ * Runs `body` in a fresh database, with every query the client sends pushed to `queries`, and to
+ * `sent` with its parameters.
+ */
 async function withSchema(
-  body: (sql: postgres.Sql, queries: string[]) => Promise<void>,
+  body: (sql: postgres.Sql, queries: string[], sent: Statement[]) => Promise<void>,
 ): Promise<void> {
   const queries: string[] = []
+  const sent: Statement[] = []
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
   const schema = `catalog_test_${uuidV7().replaceAll(`-`, ``)}`
@@ -63,11 +68,14 @@ async function withSchema(
     transform: postgres.camel,
     database: schema,
     onnotice: () => {},
-    debug: (_connection, query) => queries.push(query),
+    debug: (_connection, query, parameters) => {
+      queries.push(query)
+      sent.push({ query, parameters })
+    },
   })
   try {
     await createTestDatabase(admin, schema)
-    await body(sql, queries)
+    await body(sql, queries, sent)
   } finally {
     await sql.end({ timeout: 5 })
     await dropTestDatabase(admin, schema)
@@ -936,6 +944,19 @@ Deno.test(`the website's list shows each item's sizes and colours, sold out when
     ])
     expect(three.queries).toBe(one.queries)
     expect(three.queries).toBe(5)
+  })
+})
+
+Deno.test(`the website's list finds the sold-out rows of an item through their unique index`, async () => {
+  await withSchema(async (sql, _queries, sent) => {
+    await readPublicCatalog(sql, { currency: `VND`, languages: [`en`] })
+    const reads = sent.filter(({ query }) => /ORDER BY (s|c)\.item_id/.test(query))
+    expect(reads.length).toBe(2)
+
+    for (const read of reads) {
+      expect(await scansOf(sql, read, `catalog_sold_out`, `item_id`))
+        .toEqual([`catalog_sold_out_unique by item_id`])
+    }
   })
 })
 

@@ -3,7 +3,7 @@
  * Rehearses staging a candidate against real Docker: a throwaway live release with its own project
  * name, proxy network, Traefik and storage, and no host port, then the traffic switch across a new
  * release, and `startCandidate` and `stopCandidate` beside it (docs/stack.md, "Private release
- * probes"). With the argument `switch` it rehearses only the switch. Everything it creates is removed
+ * probes"). Pass `switch` or `maintenance` to rehearse just that scenario. Everything is removed
  * by name at the end, also when a step fails; pulled images and the build cache stay.
  *
  * @module
@@ -11,6 +11,7 @@
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { planCompose } from "./compose-plan.ts"
 import { readEnvFile } from "./env-file.ts"
+import { type Answer, rehearseMaintenance } from "./staged-maintenance-rehearsal.ts"
 import {
   type Model,
   type StagedHost,
@@ -26,6 +27,7 @@ const CANDIDATE = `${PROJECT}-candidate`
 const PROXY = `${PROJECT}-proxy`
 const APP = `app.rehearsal.test`
 const SITE = `www.rehearsal.test`
+const ALIAS = `old.rehearsal.test`
 const TITLE = `Rehearsal <article> & "quotes"`
 const ARTICLE = `rehearsal-article`
 const DRAFT = `rehearsal-draft`
@@ -60,6 +62,7 @@ const settings: Record<string, string> = {
   COMPOSE_PROFILES: `mpa,files`,
   DOMAIN: APP,
   MPA_DOMAIN: SITE,
+  MPA_REDIRECT_RULE: `Host(\`${ALIAS}\`)`,
   DB_PASS: secret(),
   KV_PASSWORD: secret(),
   AUTH_COOKIE_SECRET: secret(),
@@ -111,6 +114,8 @@ await Deno.writeTextFile(
     volumes: !override${vapid}
   mpa:${onProxy}
   spa:${onProxy}
+  sourcemaps:
+    profiles: [unused]
   rehearsal-traefik:
     container_name: ${PROJECT}-traefik
     image: docker.io/library/traefik:3.7.13
@@ -119,7 +124,7 @@ await Deno.writeTextFile(
       - '--providers.docker.exposedbydefault=false'
       - '--providers.docker.network=${PROXY}'
       # The candidate's project too, so that a router of it would show up.
-      - '--providers.docker.constraints=LabelRegex(\`com.docker.compose.project\`, \`^${PROJECT}(-candidate|-switch)?$$\`)'
+      - '--providers.docker.constraints=LabelRegex(\`com.docker.compose.project\`, \`^${PROJECT}(-candidate|-switch|-maintenance)?$$\`)'
       - '--entrypoints.web.address=:80'
       - '--entrypoints.websecure.address=:443'
       # No port is published: only containers of this rehearsal's proxy network reach it.
@@ -130,7 +135,7 @@ await Deno.writeTextFile(
       - label=disable
     networks:
       proxy:
-        aliases: [traefik, ${APP}, ${SITE}]
+        aliases: [traefik, ${APP}, ${SITE}, ${ALIAS}]
 volumes:
   db:
   kv:
@@ -147,7 +152,9 @@ const engine = stagedHost(env)
 /** Adds the rehearsal's override to a command `planCompose` made. */
 function withOverride(args: string[]): string[] {
   const at = args.indexOf(`--env-file`)
-  return at < 0 ? args : [...args.slice(0, at), `-f`, override, ...args.slice(at)]
+  return at < 0
+    ? args
+    : [...args.slice(0, at), `-f`, override, `--env-file`, envFile, ...args.slice(at + 2)]
 }
 
 async function docker(args: string[], timeoutMs = 2 * MINUTE, input?: string): Promise<string> {
@@ -180,18 +187,14 @@ const run = (container: string, script: string, args: string[] = []) =>
     script,
   )
 
-interface Answer {
-  status: number
-  body: string
-  switched?: boolean
-}
-
 const FETCH = `const out = []
 for (const arg of Deno.args) {
   const [method, url] = arg.split(" ")
   try {
     const r = await fetch(url, { method, redirect: "manual", signal: AbortSignal.timeout(20000) })
-    out.push({ status: r.status, body: await r.text(), switched: r.headers.has("x-release-switch") })
+    out.push({ status: r.status, body: await r.text(), switched: r.headers.has("x-release-switch"),
+      retry: r.headers.get("retry-after"), cache: r.headers.get("cache-control"),
+      location: r.headers.get("location") })
   } catch (error) {
     out.push({ status: 0, body: String(error) })
   }
@@ -249,7 +252,7 @@ async function candidateGone(after: string) {
 const rehearsalHost = (change?: (model: Model, args: string[]) => void): StagedHost => ({
   log,
   ask: (name, args, timeoutMs, input) => {
-    if (args.includes(`config`)) args = withOverride(args)
+    args = withOverride(args)
     if (change && args.includes(`up`) && input) {
       const model = JSON.parse(input) as Model
       args = [...args]
@@ -398,10 +401,6 @@ async function finished() {
 /** A new release goes live behind the switch, then a broken one, then a switch that fails. */
 async function switchPhase(): Promise<void> {
   log(`Switch 1: the loader`)
-  await docker([
-    ...[`run`, `-d`, `--name`, LOADER, `--network`, PROXY, `--entrypoint`, `sleep`],
-    ...[`${PROJECT}/deno-base:${env.DENO_VERSION}`, `infinity`],
-  ])
   await docker([`exec`, `-i`, LOADER, `sh`, `-c`, `cat > /tmp/loader.js`], MINUTE, loaderScript())
   const flags = `--allow-net --allow-read=/tmp --allow-write=/tmp`
   await docker([
@@ -540,6 +539,10 @@ function cleanup(): Promise<void> {
       }
     }
     await attempt(`loader`, () => docker([`rm`, `-f`, LOADER]))
+    await attempt(
+      `maintenance`,
+      () => docker([`compose`, `-p`, `${PROJECT}-maintenance`, `down`, `--remove-orphans`]),
+    )
     await attempt(`switch`, () => stopSwitch({ env, envFile }, rehearsalHost()))
     await attempt(`live`, () => compose([`down`, `-v`, `--remove-orphans`], 10 * MINUTE))
     await attempt(`proxy network`, () => docker([`network`, `rm`, PROXY]))
@@ -756,11 +759,31 @@ try {
   liveConfig = routes[3].body
   liveContainers = await containersOf(PROJECT)
 
-  await switchPhase()
-  if (Deno.args[0] === `switch`) {
-    log(`REHEARSAL PASSED (switch only)`)
+  await docker([
+    ...[`run`, `-d`, `--name`, LOADER, `--network`, PROXY, `--entrypoint`, `sleep`],
+    ...[`${PROJECT}/deno-base:${env.DENO_VERSION}`, `infinity`],
+  ])
+  if (Deno.args[0] === `maintenance`) {
+    await rehearseMaintenance(
+      { env, envFile },
+      rehearsalHost(),
+      (args) => docker(withOverride(args), 16 * MINUTE),
+      derive,
+      sql,
+      (...reads) => request(LOADER, ...reads),
+      check,
+      ALIAS,
+      ARTICLE,
+      TRANSLATION,
+      DRAFT,
+      liveConfig,
+      async () => check((await start()).success && (await switched()).success, `reads switch`),
+    )
+    log(`REHEARSAL PASSED (maintenance)`)
   } else {
-    await otherSteps()
+    await switchPhase()
+    if (Deno.args[0] === `switch`) log(`REHEARSAL PASSED (switch only)`)
+    else await otherSteps()
   }
 } catch (error) {
   log(error instanceof Error ? error.message : String(error))

@@ -876,30 +876,6 @@ services:
     profiles:
       - donotstart
 
-  # Development only, never started by `up`: `deno task compose` runs it when ENV=dev
-  # (compose-plan.ts). After `down` it hands all of `.volumes` to `DEV_USER`: Postgres and Valkey
-  # write it as their own users, so `git worktree remove` could not delete it. Both images take
-  # their data back at their next start, as root before they drop to their own user. Before `up`
-  # it hands over only `/volumes/garage` (Garage runs as DEV_USER in development, compose.dev.yml,
-  # and an older checkout wrote that folder as root): the stack may be running, and a running
-  # Postgres cannot read files it no longer owns.
-  volumes-owner:
-    container_name: ${PROJECT}-volumes-owner
-    image: ${PROJECT}/deno-base:${DENO_VERSION}
-    profiles:
-      - donotstart
-    user: "0:0"
-    entrypoint: [ 'chown', '-R', '${DEV_USER:-1000:1000}' ]
-    command: [ '/volumes' ]
-    volumes:
-      # Read by every data service, each with its own SELinux label, so labels are off here.
-      - ../../.volumes:/volumes
-      # Created here when missing, so Garage's own mount does not create it as root first.
-      - ../../.volumes/garage:/volumes/garage
-    security_opt:
-      - label=disable
-    network_mode: none
-
   # Applies pending migrations, then exits. The API and the worker start only after it exits with 0,
   # so a deploy never serves traffic on the old schema, and a failed migration stops `compose up`
   # (and so `deno task deploy`) instead of starting an API whose queries fail. The runner in
@@ -1245,6 +1221,11 @@ services:
       - BILLING_REFERRALS=${BILLING_REFERRALS:-}
       - STRIPE_PRICE_CREDITS=${STRIPE_PRICE_CREDITS:-}
       - BILLING_MANAGED_PAYMENTS=${BILLING_MANAGED_PAYMENTS:-}
+      # Chargeback alerts (docs/billing-operator.md) go to the operators' ntfy topic.
+      - SIGNALS_NOTIFY=${SIGNALS_NOTIFY:-}
+      - ALERT_NTFY_URL=${ALERT_NTFY_URL:-}
+      - ALERT_NTFY_TOPIC=${ALERT_NTFY_TOPIC:-alerts}
+      - ALERT_NTFY_TOKEN=${ALERT_NTFY_TOKEN:-}
       # Mail subscriptions: the API checks the links the worker signs. Unset → off in production.
       - SUBSCRIBERS_SECRET=${SUBSCRIBERS_SECRET:-}
       - SUBSCRIBERS_PREVIOUS_SECRETS=${SUBSCRIBERS_PREVIOUS_SECRETS:-}

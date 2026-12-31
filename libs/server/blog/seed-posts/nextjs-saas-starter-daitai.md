@@ -60,6 +60,8 @@ Next.js、Postgres と Drizzle、shadcn/ui でできています。半日あれ�
 | 課金           | Stripe、チームごとに一つ | Stripe、メンバー単位            | Stripe、Polar、Lemon Squeezy | Stripe か Polar。定額、席数、従量           | Stripe、Polar、Creem、Dodo Payments。席数                      |
 | ホスティング   | Vercel                   | 自分のサーバーで Docker Compose | Fly.io か Railway            | Vercel を推奨。Cloudflare、Docker、VPS も可 | Vercel、Docker、Coolify など                                   |
 
+Lemon Squeezy は新規登録の受付を終了しており、[2027 年 3 月 31 日にサービスを終了します](https://www.lemonsqueezy.com/)。
+
 出典は、[Next.js SaaS Starter](https://github.com/nextjs/saas-starter) と [Open SaaS](https://github.com/wasp-lang/open-saas) のリポジトリ、[Makerkit の料金ページ](https://makerkit.dev/pricing)と[メールのドキュメント](https://makerkit.dev/docs/next-supabase-turbo/emails/email-configuration)、[Supastarter](https://supastarter.dev/) とその[決済のドキュメント](https://supastarter.dev/docs/nextjs/payments/overview)、[Seed の README](https://github.com/spy4x/seed) です。2026 年 12 月 28 日に読みました。価格は定価です。古くなっていたら [issue を立ててください](https://github.com/spy4x/seed/issues)。直します。
 
 [比較表の全体](/ja/compare)では、もっと多くのスターターを機能ごとに並べています。

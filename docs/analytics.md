@@ -22,12 +22,19 @@ own, and only when you set its own website id ([The app's events](#the-apps-even
 4. Update the privacy page (`apps/mpa/routes/[[lang]]/privacy.tsx`) if your setup differs: it
    describes this one.
 
-With both values set, every page loads two deferred scripts: Umami's `/script.js` from
-`MPA_UMAMI_ORIGIN`, and the website's own `/analytics.js`. The content security policy then
-allows that origin in `script-src` and `connect-src`, and nowhere else
+With both values set, every page has one deferred script, the website's own `/analytics.js`. Half
+a second after the page has finished loading (its `load` event), that script adds Umami's
+`/script.js` from `MPA_UMAMI_ORIGIN`, so the tracker does not delay the largest paint. The
+content security policy allows that origin in `script-src` and `connect-src`, and nowhere else
 ([security-headers.md](security-headers.md)). The tracker counts only on `MPA_DOMAIN`
 (`data-domains`), so a local copy run with production values sends nothing. Umami drops known bots
-on its server. Pages work the same without either script.
+on its server. Pages work the same without either script. The build serves `/analytics.js` without
+its comments.
+
+The cost: a visit that ends before the tracker has loaded is not counted. A click on a
+`data-umami-event` link or button and a header search made before the tracker has loaded are not
+counted either. The events `/analytics.js` sends itself wait for the tracker, and are lost only
+when the visitor leaves first or the tracker fails to load.
 
 The tracker omits URL fragments from new visits (`data-exclude-hash`), so Umami counts
 `/for-founders#main` and `/for-founders` as the same page. Past records stay unchanged.
@@ -49,9 +56,9 @@ token, and is counted.
 - **The header's search** (Ctrl/⌘+K): the island itself (`apps/mpa/islands/site-search.tsx`),
   through `SiteSearch`'s `onSearched`, once per palette session: when a result is chosen or the
   palette closes. It calls the tracker, `window.umami`, so it sends nothing while analytics is off
-  (no tracker is loaded), when the tracker was blocked, or for a palette closed with nothing typed,
-  and a tracker that throws never breaks the search. The `/search` page, which works without
-  JavaScript, counts no search.
+  (no tracker is loaded), before the tracker has loaded, when it was blocked, or for a palette
+  closed with nothing typed, and a tracker that throws never breaks the search. The `/search` page,
+  which works without JavaScript, counts no search.
 
 Event names are kebab-case. Umami stores the page of every event, so a name never repeats the page.
 
@@ -60,36 +67,36 @@ Event names are kebab-case. Umami stores the page of every event, so a name neve
 <!-- Seed's own site: see docs/start-a-product.md (hire-me, founders-page, book-call,
 compare-source) -->
 
-| Event                     | Properties                    | When                                                                                 |
-| ------------------------- | ----------------------------- | ------------------------------------------------------------------------------------ |
-| `try-demo`                | `from`                        | A link to the demo's sign-up: header, hero, closing band, 404 page, footer           |
-| `sign-in`                 | `from`                        | The footer's sign-in link; with `SIGN_UP=invite`, also the buttons that ask to sign in |
-| `sign-up`                 | `from`                        | "Create an account" in a closing band without a demo; none with `SIGN_UP=invite`     |
-| `github`                  | `from`                        | A link into the GitHub repository that names no other event                          |
-| `read-code`               | `from`                        | A link to a part of the code or its docs ("Read the code", the deploy guide)         |
-| `hire-me`                 | `from`                        | A button or link to antonshubin.com's MVP page ("The full offer" on `/for-founders`) |
+| Event                     | Properties                                                                  | When                                                                                                                                                                                                           |
+| ------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `try-demo`                | `from`                                                                      | A link to the demo's sign-up: header, hero, closing band, 404 page, footer                                                                                                                                     |
+| `sign-in`                 | `from`                                                                      | The footer's sign-in link; with `SIGN_UP=invite`, also the buttons that ask to sign in                                                                                                                         |
+| `sign-up`                 | `from`                                                                      | "Create an account" in a closing band; none with `SIGN_UP=invite`                                                                                                                                              |
+| `github`                  | `from`                                                                      | A link into the GitHub repository that names no other event                                                                                                                                                    |
+| `read-code`               | `from`                                                                      | A link to a part of the code or its docs ("Read the code", the deploy guide)                                                                                                                                   |
+| `hire-me`                 | `from`                                                                      | A button or link to antonshubin.com's MVP page ("The full offer" on `/for-founders`)                                                                                                                           |
 | `founders-page`           | `from` (`nav`, `footer`, `error`, `pricing`, `hero`, `paths`, `who`, `faq`) | A link to `/for-founders`; the header's and footer's are named by `/analytics.js`, the home page's four by where they sit (the hero's line, the "Have me build it" card, "Who builds Seed", the last question) |
-| `book-call`               | `from` (`top`, `end`)         | A "Book a free 30-minute call" button on `/for-founders`                             |
-| `compare-source`          | `product`                     | A source link of a compared product on `/compare` and `/compare/<slug>`              |
-| `on-this-page`            | `section`                     | A link of the "On this page" list (`/features`, `/privacy`, `/terms`)                |
-| `outbound-link`           | `url`, `from`                 | Any other link to another site                                                       |
-| `internal-link`           | `to`, `from`                  | A link within the website that names no event (header, footer, cards, text links)    |
-| `pricing-plan`            | `planId`                      | A demo plan's "Try in the demo" form on `/pricing`                                   |
-| `newsletter-subscribe`    |                               | A newsletter form submitted (home page, footer, `/subscribe`). The bot check's second step is not counted again |
-| `newsletter-sent`         | `path`                        | The page that says the confirm mail is on its way                                    |
-| `newsletter-confirmed`    | `path`                        | The page after the confirm link worked                                               |
-| `newsletter-unsubscribed` | `path`                        | The page after an unsubscribe                                                        |
-| `not-found`               | `path`                        | The 404 page                                                                         |
-| `error-page`              | `path`                        | The 500 page                                                                         |
-| `admin-video-play`        |                               | The first play of the admin panel video in a page view                               |
-| `admin-video-progress`    | `percent` (25, 50, 75, 100)   | Each quarter of the video watched, once per page view                                |
-| `admin-video-ended`       |                               | The video played to its end                                                          |
-| `admin-video-download`    | `from` (`player`, `transcript`) | A link to the MP4                                                                  |
-| `admin-transcript-jump`   |                               | "Read what the video shows" on `/admin`                                              |
-| `features-admin-video`    | `from` (`lead`, `still`)      | A link from `/features` to the video on `/admin`                                     |
-| `home-admin-card`         |                               | The admin card on the home page                                                      |
-| `search`                  | `query`, `count`              | A header search that listed something: the trimmed query (at most 64 characters) and how many rows it listed |
-| `search-no-results`       | `query`, `count` (0)          | A header search that found nothing and offered the fallback commands                 |
+| `book-call`               | `from` (`top`, `end`)                                                       | A "Book a free 30-minute call" button on `/for-founders`                                                                                                                                                       |
+| `compare-source`          | `product`                                                                   | A source link of a compared product on `/compare` and `/compare/<slug>`                                                                                                                                        |
+| `on-this-page`            | `section`                                                                   | A link of the "On this page" list (`/features`, `/privacy`, `/terms`)                                                                                                                                          |
+| `outbound-link`           | `url`, `from`                                                               | Any other link to another site                                                                                                                                                                                 |
+| `internal-link`           | `to`, `from`                                                                | A link within the website that names no event (header, footer, cards, text links)                                                                                                                              |
+| `pricing-plan`            | `planId`                                                                    | A demo plan's "Try in the demo" form on `/pricing`                                                                                                                                                             |
+| `newsletter-subscribe`    |                                                                             | A newsletter form submitted (home page, footer, `/subscribe`). The bot check's second step is not counted again                                                                                                |
+| `newsletter-sent`         | `path`                                                                      | The page that says the confirm mail is on its way                                                                                                                                                              |
+| `newsletter-confirmed`    | `path`                                                                      | The page after the confirm link worked                                                                                                                                                                         |
+| `newsletter-unsubscribed` | `path`                                                                      | The page after an unsubscribe                                                                                                                                                                                  |
+| `not-found`               | `path`                                                                      | The 404 page                                                                                                                                                                                                   |
+| `error-page`              | `path`                                                                      | The 500 page                                                                                                                                                                                                   |
+| `admin-video-play`        |                                                                             | The first play of the admin panel video in a page view                                                                                                                                                         |
+| `admin-video-progress`    | `percent` (25, 50, 75, 100)                                                 | Each quarter of the video watched, once per page view                                                                                                                                                          |
+| `admin-video-ended`       |                                                                             | The video played to its end                                                                                                                                                                                    |
+| `admin-video-download`    | `from` (`player`, `transcript`)                                             | A link to the MP4                                                                                                                                                                                              |
+| `admin-transcript-jump`   |                                                                             | "Read what the video shows" on `/admin`                                                                                                                                                                        |
+| `features-admin-video`    | `from` (`lead`, `still`)                                                    | A link from `/features` to the video on `/admin`                                                                                                                                                               |
+| `home-admin-card`         |                                                                             | The admin card on the home page                                                                                                                                                                                |
+| `search`                  | `query`, `count`                                                            | A header search that listed something: the trimmed query (at most 64 characters) and how many rows it listed                                                                                                   |
+| `search-no-results`       | `query`, `count` (0)                                                        | A header search that found nothing and offered the fallback commands                                                                                                                                           |
 
 `from` names the place on the page: `header`, `footer`, `hero`, `cta` (the closing band), or a
 section's own name. For a link `/analytics.js` names, it is `header`, `footer`, or the `id` of the
@@ -129,14 +136,14 @@ read with no matching events gives zero. A quiet period alone cannot validate th
 
 These exist in the Umami of seedsaas.com. A product built on Seed creates its own.
 
-| Report                                                  | What it counts                                    |
-| ------------------------------------------------------- | ------------------------------------------------- |
-| Goal: `try-demo`                                        | Clicks on "Try the demo", from every place        |
-| Goal: `github`                                          | Clicks through to the repository                  |
-| Goal: `newsletter-sent`                                 | Newsletter sign-ups the API accepted              |
-| Goal: `newsletter-confirmed`                            | Newsletter sign-ups confirmed from the mail       |
-| Goal: `admin-video-ended`                               | The admin panel video watched to the end          |
-| Funnel: any page (`/*`) → `try-demo`, 60 minutes        | Of all visitors, how many try the demo            |
+| Report                                                                  | What it counts                                                   |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Goal: `try-demo`                                                        | Clicks on "Try the live demo", from every place                  |
+| Goal: `github`                                                          | Clicks through to the repository                                 |
+| Goal: `newsletter-sent`                                                 | Newsletter sign-ups the API accepted                             |
+| Goal: `newsletter-confirmed`                                            | Newsletter sign-ups confirmed from the mail                      |
+| Goal: `admin-video-ended`                                               | The admin panel video watched to the end                         |
+| Funnel: any page (`/*`) → `try-demo`, 60 minutes                        | Of all visitors, how many try the demo                           |
 | Funnel: `/admin` → `admin-video-play` → `admin-video-ended`, 60 minutes | Of the visitors to `/admin`, how many start and finish the video |
 
 The demo's sign-up page is not a funnel step: the SPA loads no tracker script and sends no page
@@ -224,12 +231,12 @@ Do Not Track (`navigator.doNotTrack` is `1`), as the website's tracker does.
    ([Stats in the admin app](#stats-in-the-admin-app)). The token's user must be able to view the
    app's website.
 
-| Event            | Fires                                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| Event            | Fires                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `signed-up`      | A sign-in code creates an account or keeps a guest account, a password sign-up succeeds, a provider creates or keeps an account, or a first passkey keeps a guest account. Guest starts and sign-ins do not count. |
-| `first-note`     | This tab reads the onboarding answer and the "note created" step (the welcome note does not count) is done now, and the tab's last answer for the same person had it open. |
-| `invited-member` | The same for the "member invited" step.                                                                 |
-| `upgraded`       | The Billing tab shows the "You're on Pro" toast after the checkout (`?checkout=done`). A reload does not send it again, because the query is gone. |
+| `first-note`     | This tab reads the onboarding answer and the "note created" step (the welcome note does not count) is done now, and the tab's last answer for the same person had it open.                                         |
+| `invited-member` | The same for the "member invited" step.                                                                                                                                                                            |
+| `upgraded`       | The Billing tab shows the "You're on Pro" toast after the checkout (`?checkout=done`). A reload does not send it again, because the query is gone.                                                                 |
 
 Sent: the event's name, the host name, the browser's language and the address `/`. The address is
 always `/`, never the real one, because a real address can hold an invitation token or a group's id.
@@ -254,16 +261,16 @@ The admin Stats page shows each event's count and its share of `signed-up`
 
 ## Where the code is
 
-| What                                          | File                                     |
-| --------------------------------------------- | ---------------------------------------- |
-| The two env values, read and checked          | `apps/mpa/config.ts`                     |
-| The policy's extra origin                     | `apps/mpa/middleware.ts`                 |
-| The two script tags                           | `apps/mpa/routes/_app.tsx`               |
-| Forms, pages shown, the video, unnamed links  | `apps/mpa/static/analytics.js`           |
-| The header search's events                    | `apps/mpa/islands/site-search.tsx`       |
-| The app's events: the sender                  | `apps/spa/src/analytics.ts`              |
-| The app's events: where they fire             | `apps/spa/src/state/auth.ts`, `apps/spa/src/state/auth-codes.ts`, `apps/spa/src/state/onboarding.ts`, `apps/spa/src/views/BillingViews.tsx`, `apps/spa/src/views/GuestViews.tsx` |
-| The app's policy origin                       | `apps/spa/csp-connect.sh`                |
-| The admin Stats page: reads and cache         | `apps/api/services/website-stats.ts`, `apps/api/routes/admin/stats.ts` |
-| The admin Stats page: the screen              | `libs/ui/admin/stats-screen.tsx`, `libs/ui/admin/stats-activation.tsx`, `apps/admin/src/modules/stats/` |
-| Tests                                         | `apps/mpa/config.test.ts`, `apps/mpa/app.test.ts`, `apps/mpa/site.test.ts`, `apps/mpa/islands/site-search.test.ts`, `e2e/mpa/analytics.mpa.ts` |
+| What                                         | File                                                                                                                                                                             |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The two env values, read and checked         | `apps/mpa/config.ts`                                                                                                                                                             |
+| The policy's extra origin                    | `apps/mpa/middleware.ts`                                                                                                                                                         |
+| The two script tags                          | `apps/mpa/routes/_app.tsx`                                                                                                                                                       |
+| Forms, pages shown, the video, unnamed links | `apps/mpa/static/analytics.js`                                                                                                                                                   |
+| The header search's events                   | `apps/mpa/islands/site-search.tsx`                                                                                                                                               |
+| The app's events: the sender                 | `apps/spa/src/analytics.ts`                                                                                                                                                      |
+| The app's events: where they fire            | `apps/spa/src/state/auth.ts`, `apps/spa/src/state/auth-codes.ts`, `apps/spa/src/state/onboarding.ts`, `apps/spa/src/views/BillingViews.tsx`, `apps/spa/src/views/GuestViews.tsx` |
+| The app's policy origin                      | `apps/spa/csp-connect.sh`                                                                                                                                                        |
+| The admin Stats page: reads and cache        | `apps/api/services/website-stats.ts`, `apps/api/routes/admin/stats.ts`                                                                                                           |
+| The admin Stats page: the screen             | `libs/ui/admin/stats-screen.tsx`, `libs/ui/admin/stats-activation.tsx`, `apps/admin/src/modules/stats/`                                                                          |
+| Tests                                        | `apps/mpa/config.test.ts`, `apps/mpa/app.test.ts`, `apps/mpa/site.test.ts`, `apps/mpa/islands/site-search.test.ts`, `e2e/mpa/analytics.mpa.ts`                                   |

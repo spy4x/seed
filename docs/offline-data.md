@@ -9,18 +9,18 @@ Most of the layer lives in `apps/spa/src/offline/`; the table names the few file
 `apps/spa/src/`. The queue, its rules and the read cache come
 from the shared library `@spy4x/realtime`.
 
-| Piece                         | What it does                                                                                |
-| ----------------------------- | ------------------------------------------------------------------------------------------- |
-| `offline/index.ts`            | Starts and stops the layer for a user: the read cache, the notes and tags copy, the queues. |
-| `offline/device-copy.ts`      | The notes and tags of every group of the person, kept current by the pull. |
-| `offline/aggregate-collection.ts` | What every kind shares: the queue's definition and the store wrapper's writes.          |
-| `offline/aggregate-cache.ts`  | The device cache every kind has, and its in-memory twin.                                    |
-| `offline/notes-collection.ts` | The notes' commands, error codes and wording for the shared queue.                          |
-| `offline/tags-collection.ts`  | The same for tags.                                                                          |
-| `offline/OfflineStatus.tsx`   | The sync line, the conflict chooser, and a line per other group with conflicts.             |
-| `state/read-keys.ts`          | The key of every offline-readable list in the read cache.                                   |
-| `modules.ts`                  | The composition root: decides which modules run, and remembers who was signed in.           |
-| `sw.ts`, `sw-options.ts`      | The service worker that caches the app's files ([the app shell](offline-app-shell.md)).     |
+| Piece                             | What it does                                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------- |
+| `offline/index.ts`                | Starts and stops the layer for a user: the read cache, the notes and tags copy, the queues. |
+| `offline/device-copy.ts`          | The notes and tags of every group of the person, kept current by the pull.                  |
+| `offline/aggregate-collection.ts` | What every kind shares: the queue's definition and the store wrapper's writes.              |
+| `offline/aggregate-cache.ts`      | The device cache every kind has, and its in-memory twin.                                    |
+| `offline/notes-collection.ts`     | The notes' commands, error codes and wording for the shared queue.                          |
+| `offline/tags-collection.ts`      | The same for tags.                                                                          |
+| `offline/OfflineStatus.tsx`       | The sync line, the conflict chooser, and a line per other group with conflicts.             |
+| `state/read-keys.ts`              | The key of every offline-readable list in the read cache.                                   |
+| `modules.ts`                      | The composition root: decides which modules run, and remembers who was signed in.           |
+| `sw.ts`, `sw-options.ts`          | The service worker that caches the app's files ([the app shell](offline-app-shell.md)).     |
 
 The remembered user (`localStorage` key `offline:session`) only decides what to show at an offline
 start. It is never a credential.
@@ -31,11 +31,11 @@ Every aggregate is at one of three levels
 ([ADR 003](decisions/003-swappable-transport-and-local-data.md), section 4). The level says what
 the device keeps. [aggregates.md](aggregates.md#choosing-the-offline-level) has the recipe for each.
 
-| Level               | What works with no network                         | Which lists                                                                                                                                              |
-| ------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Online only      | Nothing: the screen says the server is unreachable | Note attachment lists, deleted notes and groups, sign-in, two-factor set-up, every write but a note's or a tag's                                         |
+| Level               | What works with no network                         | Which lists                                                                                                                                                               |
+| ------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Online only      | Nothing: the screen says the server is unreachable | Note attachment lists, deleted notes and groups, sign-in, two-factor set-up, every write but a note's or a tag's                                                          |
 | 2. Offline-readable | The last list the server sent                      | Groups, members, invitations, notifications and the bell's count, activity, the overview's widgets, push devices, billing, API tokens, app credentials, signed-in devices |
-| 3. Offline-writable | The last list, and create, edit and delete         | Notes, tags                                                                                                                                              |
+| 3. Offline-writable | The last list, and create, edit and delete         | Notes, tags                                                                                                                                                               |
 
 Reading a note's attachments needs a network connection. On reconnect, the open note refreshes
 its file list and the group's storage usage. If the list fails to load, you can also choose
@@ -130,12 +130,21 @@ sets how many of the newest notes it keeps instead; unset, `0` or any value that
 number from 1 to 100000 keeps all of them. The device sends `window` only on the pages of a full
 read (from `0`); the server then leaves out the notes below the sequence of the `window`-th newest
 live note, for the page ends too. A pull after the cursor never sends it. Tags are never windowed.
-Notes written together share one sequence, so a window may hold a few more than `window`. The
-window is off by default, and the list past the window and tag counts come in
-[#2198](https://github.com/spy4x/seed/issues/2198): until then, a device with a window shows only
-the notes it kept and counts tags from them. `GET /api/groups/:groupId/changes?after=0&window=<n>`
+Notes written together can share one sequence, so a window may hold more than `window`. A large
+move is stamped in batches of 500, so it adds up to 499 more; an import still shares one. The
+window is off by default. `GET /api/groups/:groupId/changes?after=0&window=<n>`
 and `group.changes` `{ groupId, after, window }` take the same value; out of range is
 `INVALID_REQUEST`.
+
+With a window enabled, the online list also reads the first REST page and asks for more as you
+scroll. Even a short copy can lack older notes because a deletion leaves a gap until the next
+full read. When you search or filter, choose “Load more” to check the next page,
+even if nothing matches yet. The list starts at the top because REST sorts by update time and
+the window uses change sequence. It merges by note id and applies queued writes. Paging leaves
+the saved copy unchanged. With three of five notes saved, you see all five online. Offline you see
+three and “Connect to see older notes.” Search labels results “Notes on this device” and tells
+you when nothing saved matches. Tag counts still use local notes
+([#3798](https://github.com/spy4x/seed/issues/3798)).
 
 Without the layer, the notes store pages the REST list (`/api/groups/:groupId/notes`) instead.
 

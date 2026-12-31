@@ -196,6 +196,7 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "アプリの認証情報を削除",
   "AdminAuditEvent.methodLinked": "ログイン方法を追加",
   "AdminAuditEvent.methodUnlinked": "ログイン方法を削除",
+  "AdminAuditEvent.methodsKept": "パスワードのリセット後にすべてのログイン方法を維持",
   "AdminAuditEvent.addressTaken": "未確認のメールアドレスを引き継ぎ",
   "AdminAuditEvent.userBlocked": "オペレーターがブロック",
   "AdminAuditEvent.userUnblocked": "オペレーターがブロックを解除",
@@ -1039,6 +1040,8 @@ export default {
     "other": "{date}に購読者{count}人宛てのメールを送信キューに追加しました。",
   },
   "AdminBlogEditor.willEmail": "公開時に<list>{list}</list>リストへメールで送信されます。",
+  "AdminBlogEditor.newsletterHeld":
+    "ニュースレターは送信されていません。記事の公開から1週間を超えています。送信するには、記事を非公開にしてから、もう一度公開してください。",
   "AdminBlogEditor.significant": "大きな更新：次の保存で記事の更新日が今日になります",
   "AdminBlogUploadTokens.title": "ブログのアップロード用トークン",
   "AdminBlogUploadTokens.subtitle": "スクリプトが記事の動画をアップロードするためのトークンです。",
@@ -2627,6 +2630,9 @@ export default {
   "AdminUser.blockTitle": "{name}をブロックしますか？",
   "AdminUser.blockText":
     "このユーザーはすぐにすべてのデバイスからログアウトされ、パスワード、Google、GitHub、APIトークンのいずれでもアクセスできなくなります。データは残ります。あとでブロックを解除できます。",
+  "AdminUser.blockBillingTitle": "ブロックしてもサブスクリプションは解約されません",
+  "AdminUser.blockBillingText":
+    "このユーザーはブロック中は請求を管理できませんが、支払いは引き続き発生する可能性があります。次のグループの請求ページを開いてください：",
   "AdminUser.blocking": "ブロック中…",
   "AdminUser.unblockTitle": "{name}のブロックを解除しますか？",
   "AdminUser.unblockText":

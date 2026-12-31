@@ -141,11 +141,11 @@ Accepting it still adds a seat.
 A plan's `entitlements` hold feature flags and numeric limits. No handler names a plan: a command
 says what it needs, and the plan answers.
 
-| Key              | Free    | Pro    | Checked when                                                 |
-| ---------------- | ------- | ------ | ------------------------------------------------------------ |
-| `memberRoles`    | no      | yes    | A member is promoted (`GroupMemberRoleCommand`)              |
-| `maxNotes`       | 10      | no cap | A note is created, or notes move into the group              |
-| `maxMembers`     | 3       | 50     | An invitation is created or accepted                         |
+| Key              | Free    | Pro    | Checked when                                                                                           |
+| ---------------- | ------- | ------ | ------------------------------------------------------------------------------------------------------ |
+| `memberRoles`    | no      | yes    | A member is promoted (`GroupMemberRoleCommand`)                                                        |
+| `maxNotes`       | 10      | no cap | A note is created, or notes move into the group                                                        |
+| `maxMembers`     | 3       | 50     | An invitation is created or accepted                                                                   |
 | `maxAttachments` | 100     | no cap | An attachment is signed or confirmed, or notes carrying files move into the group: files of every kind |
 | `storageBytes`   | 200 MiB | 10 GiB | The same: the bytes of those files                                                                     |
 
@@ -164,6 +164,10 @@ group back on Free can still demote an admin it made on Pro.
 
 **Downgrade deletes nothing.** Everything over a cap stays readable, editable and deletable. Only a
 write that adds to the count is refused, until the group is under the cap or upgrades.
+
+**The group page shows the member cap.** Its header counts members against `maxMembers` ("49 of 50
+members", or "5 of 3 members" after a downgrade). Without a cap, with billing off or while the plan
+cannot be read, it shows the count alone.
 
 **A cap of 0 leaves the action out.** In the SPA, a group whose plan has `maxNotes` 0 gets no New
 note (no header button, no `n`, no button in the empty list, no first step to write a note, no row

@@ -3,7 +3,7 @@ slug: realtime-websocket-with-http-fallback
 language: en
 title: "Realtime over WebSocket, with HTTP as a fallback"
 seoTitle: "WebSocket with HTTP fallback: realtime that still converges"
-description: "How Seed sends every call over a WebSocket when one is open and over HTTP when it is not, and why a numbered pull keeps every screen correct while the socket only makes it faster."
+description: "How Seed sends every call over an open WebSocket, or over HTTP without one, and why a numbered pull keeps screens correct while the socket adds speed."
 tldr:
   - In Seed, every call is a name and a payload. It goes over the WebSocket when one is open and as `POST /api/call/<name>` when it is not, with the same answer and the same errors.
   - 'The socket only says "something changed", with a change number. The page then pulls everything after the number it holds, so a lost message costs one extra read and never wrong data.'

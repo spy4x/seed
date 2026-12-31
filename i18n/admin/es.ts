@@ -208,6 +208,8 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "Credenciales de app eliminadas",
   "AdminAuditEvent.methodLinked": "Método de inicio de sesión añadido",
   "AdminAuditEvent.methodUnlinked": "Método de inicio de sesión quitado",
+  "AdminAuditEvent.methodsKept":
+    "Se conservaron todos los métodos de inicio de sesión tras restablecer la contraseña",
   "AdminAuditEvent.addressTaken": "Correo electrónico sin confirmar reclamado por otra cuenta",
   "AdminAuditEvent.userBlocked": "Bloqueado por un operador",
   "AdminAuditEvent.userUnblocked": "Desbloqueado por un operador",
@@ -1123,6 +1125,8 @@ export default {
   },
   "AdminBlogEditor.willEmail":
     "Se enviará por correo a la lista <list>{list}</list> cuando se publique.",
+  "AdminBlogEditor.newsletterHeld":
+    "Boletín no enviado: la entrada lleva más de una semana publicada. Para enviarlo, despublica la entrada y publícala de nuevo.",
   "AdminBlogEditor.significant":
     "Actualización importante: al guardar, la fecha de actualización de la entrada pasa a ser hoy",
   "AdminBlogUploadTokens.title": "Tokens de subida del blog",
@@ -2863,6 +2867,9 @@ export default {
   "AdminUser.blockTitle": "¿Bloquear a {name}?",
   "AdminUser.blockText":
     "Se cierran al instante todas sus sesiones y se le niega cualquier forma de entrar: contraseña, Google, GitHub y tokens de API. Sus datos se conservan. Puedes desbloquear la cuenta más adelante.",
+  "AdminUser.blockBillingTitle": "Bloquear no cancela las suscripciones",
+  "AdminUser.blockBillingText":
+    "Mientras la cuenta esté bloqueada, no podrá gestionar la facturación y los cobros pueden continuar. Abre la facturación de:",
   "AdminUser.blocking": "Bloqueando…",
   "AdminUser.unblockTitle": "¿Desbloquear a {name}?",
   "AdminUser.unblockText":

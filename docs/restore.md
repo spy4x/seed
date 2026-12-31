@@ -135,6 +135,8 @@ when finished, including after a rollback.
   Include all prior successes. For a partial issue verify each remaining recipient is unsent
   and has a path to delivery through a pending issue job or a post awaiting its newsletter.
   Restore missing jobs or resolve expired retries separately before restart.
+  A blog newsletter still unsent over 7 days after its post went live is held, not sent
+  ([blog.md](blog.md#the-newsletter-send)).
 - Match each already delivered pending job by **outbox id**, including claimed jobs. Digest
   jobs reference the digest id, issue jobs the content row id. Include only completed sends,
   never a partial issue, a later occurrence or a publish job. Review other mail kinds separately.
@@ -220,7 +222,8 @@ worker stopped until the checks below pass. Nobody needs to pay again.
    through now, including successful deliveries. The snapshot can predate a successful write.
    Include `customer.subscription.created`, `customer.subscription.updated`,
    `customer.subscription.deleted`, `checkout.session.completed`,
-   `checkout.session.async_payment_succeeded` and `charge.refunded` for this app.
+   `checkout.session.async_payment_succeeded`, `charge.refunded`, `charge.dispute.created` and
+   `charge.dispute.closed` for this app.
 2. Match each subscription and purchase to its restored group or person and Stripe customer.
    Stop if a group or person is missing, ownership changed, multiple subscriptions compete
    for one plan or the gap exceeds Stripe's replay window. Reconcile those records with Stripe
@@ -239,11 +242,13 @@ worker stopped until the checks below pass. Nobody needs to pay again.
    on Free unless it has another entitlement.
    Check that `billing_purchases` lists each paid one-time checkout exactly once by `checkout_id`
    for the right group, product and quantity. Check for new events during recovery too.
+   Compare the outcomes and response deadlines in `billing_disputes` with Stripe.
    With a founding rate, compare `billing_founding_places` with the subscriptions on the founding
    prices: a restored database can have lost places, and the count would then read too high.
    Inspect `outbox_events` and `billing_duplicate_subscriptions` for pending cancellations,
-   refunds or other stale billing jobs. Resolve any mismatch before starting the worker or
-   reopening the app.
+   refunds or other stale billing jobs. A `billing.dispute-alert` row, restored or
+   queued by a resent event, sends its chargeback alert when the worker starts, perhaps a second
+   time. Resolve any mismatch before starting the worker or reopening the app.
 
 ### The file store
 

@@ -531,6 +531,9 @@ export default {
   "FeatureBilling.fact2": "كميات تتبع عدد الأعضاء",
   "FeatureBilling.fact3": "مهلة سماح بعد فشل الدفع، مدتها 7 أيام افتراضيًا",
   "FeatureBilling.fact4": "حدود الخطة تُفحص على الخادم، لا في التطبيق وحده",
+  "FeatureBilling.fact5": "مشتريات لمرة واحدة، مثل حزمة أرصدة، عبر Stripe Checkout نفسه",
+  "FeatureBilling.fact6":
+    "خيار Stripe Managed Payments: يبيع Stripe بصفته التاجر المسجَّل (Merchant of Record) ويقدّم الإقرارات الضريبية، بعد موافقته على الحساب",
   "FeatureBilling.referral":
     "مكافأة الإحالة: شارك رابطك، وتحصل المجموعتان على شهر مجاني بمجرد أن يدفع الصديق",
   "FeatureBilling.notYet1": "مزوّدو دفع غير Stripe",
@@ -681,7 +684,7 @@ export default {
   "FeatureAdmin.fact3": "الإجراءات الحساسة تطلب التأكيد أولًا، وكل إجراء يُكتب في سجل التدقيق",
   "FeatureAdmin.fact4":
     "ملاحظات من داخل التطبيق: يضغط الناس F وتردّ عليهم بالبريد الإلكتروني من لوحة الإدارة",
-  "FeatureAdmin.notYet1": "الدخول بحساب شخص ما لرؤية ما يراه",
+  "FeatureAdmin.fact5": "يمكن للدعم فتح التطبيق كما يراه الشخص، للقراءة فقط، فلا يتغيّر شيء في حسابه",
   "FeatureAdmin.code": "اقرأ شيفرة لوحة الإدارة",
   "FeatureDeploy.nav": "النشر والمراقبة",
   "FeatureDeploy.title": "خادم واحد، وأمر واحد",
@@ -861,9 +864,10 @@ export default {
   "AdminTour.guaranteeHidden":
     "كل من هو دون دور المشغّل يرى «الصفحة غير موجودة»، كأن لوحة الإدارة غير موجودة أصلًا.",
   "AdminTour.guaranteeLogged": "الإجراءات الحساسة تطلب التأكيد أولًا، وكل إجراء يُكتب في سجل التدقيق.",
+  "AdminTour.guaranteeView":
+    "يمكن للمشغّل فتح التطبيق كما يراه الشخص، للقراءة فقط، لمدة 30 دقيقة. وتُسجَّل البداية والنهاية.",
   "AdminTour.guaranteePrivate":
-    "لوحة الإدارة تقرأ الأعداد وبيانات الحساب، ولا تقرأ أبدًا محتوى ملاحظات أي شخص.",
-  "AdminTour.notYetImpersonate": "الدخول بحساب شخص ما لرؤية ما يراه",
+    "تعرض لوحة الإدارة الأعداد وبيانات الحساب، ولا تعرض أبدًا نص ملاحظات أي شخص. ويرى المشغّل هذا النص في العرض للقراءة فقط.",
   "AdminTour.crumb": "لوحة الإدارة",
   "AdminTour.meta": "{seconds} ثانية · {sound} · بيانات تجريبية",
   "AdminTour.transcriptJump": "اقرأ ما يعرضه الفيديو",
@@ -917,7 +921,9 @@ export default {
   "CompareRow.groups": "مجموعات بأدوار",
   "CompareRow.groupsNote": "Next.js SaaS Starter: المالك والعضو فقط",
   "CompareRow.perMember": "فوترة لكل عضو",
-  "CompareRow.nonStripe": "مدفوعات عبر غير Stripe",
+  "CompareRow.oneTime": "مشتريات لمرة واحدة",
+  "CompareRow.merchantOfRecord": "التاجر المسجَّل",
+  "CompareRow.merchantOfRecordNote": "Seed: Stripe Managed Payments بعد موافقة Stripe على الحساب",
   "CompareRow.admin": "لوحة إدارة",
   "CompareRow.adminNote": "Next.js SaaS Starter: لوحة معلومات لكل مجموعة",
   "CompareRow.i18n": "الترجمات (i18n)",
@@ -1509,6 +1515,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "أرسل إيصالات وفواتير لكل دفعة.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "لا تستطيع الشركات تسجيل دفعة في حساباتها دون فاتورة، وستطلبها.",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "في Stripe، تحقّق من رسائل البريد الإلكتروني للمدفوعات الناجحة والمبالغ المستردّة، ثم راجع سجلّ الفواتير في بوابة العملاء.",
   "LaunchChecklistItem.securityHttpsHsts": "قدّم كل صفحة عبر HTTPS مع HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "يخبر HSTS المتصفحات ألا تجرب HTTP غير المشفّر أبدًا، فلا يستطيع أحد على الشبكة نزع التشفير.",

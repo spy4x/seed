@@ -127,10 +127,10 @@ import { createPublicReadRateLimit } from "./middlewares/public-read-rate-limit.
 import { DEFAULT_PROXY_HOSTS } from "./middlewares/proxy-peer.ts"
 import { createProxyPeers } from "@spy4x/server/http/trusted-proxy"
 import {
+  createWelcomingSubscriberStore,
   enqueueSubscriberMail,
   rememberSubscriberLanguage,
   SUBSCRIBER_CONFIRM_MAIL_JOB,
-  SUBSCRIBER_WELCOME_MAIL_JOB,
 } from "@server/jobs/subscriber-mail.ts"
 import {
   createRecipientLimitKey,
@@ -138,7 +138,6 @@ import {
   readSubscribersSetup,
   subscribersOffWarning,
 } from "@server/subscribers/subscribers.ts"
-import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
 import { createTurnstileCheck } from "@spy4x/server/http/turnstile"
 import { readBotCheckSetup } from "./services/bot-check.ts"
 import { createErrorReporter } from "@spy4x/platform"
@@ -151,7 +150,8 @@ import "./cqrs/+init.ts"
 
 const REALTIME_REVALIDATE_INTERVAL_MS = 15_000
 
-// The worker sends the mail; the API only says once, at start-up, when production has no SMTP.
+// The worker sends the mail; the API refuses a sign-up code without it, and says once, at start-up,
+// when production has no SMTP.
 const mailSetup = readMailSetup(processEnv)
 const mailWarning = mailOffWarning(mailSetup)
 if (mailWarning) log(mailWarning)
@@ -271,6 +271,7 @@ app.route(
     requestEmailCode: (userId, email) => enqueueEmailCodeMail(sql, userId, email, requestTrace()),
     demo: config.demo ? { adminHost: config.adminDomain } : null,
     botCheck,
+    mail: mailSetup,
   }),
 )
 app.route(
@@ -547,6 +548,8 @@ app.route(
   createBillingWebhookRoute({
     provider: billingSetup.provider,
     applyEvent: (event) => db.billing.applyEvent(event),
+    applyDispute: (event) => db.billing.applyDispute(event),
+    applyDisputeCharge: (disputeId, charge) => db.billing.applyDisputeCharge(disputeId, charge),
     log,
   }),
 )
@@ -701,22 +704,13 @@ app.route(
   "/subscribers",
   createSubscribersRoute({
     setup: subscribersSetup,
-    store: (list) => createPostgresSubscriberStore(sql, { listId: list }),
+    store: (list, language) => createWelcomingSubscriberStore(sql, list, language, requestTrace()),
     webAppUrl: config.webAppUrl,
     rateLimits: subscriberRateLimits,
     requestConfirmMail: (list, email, language) =>
       enqueueSubscriberMail(
         sql,
         SUBSCRIBER_CONFIRM_MAIL_JOB,
-        list,
-        email,
-        language,
-        requestTrace(),
-      ),
-    requestWelcomeMail: (list, email, language) =>
-      enqueueSubscriberMail(
-        sql,
-        SUBSCRIBER_WELCOME_MAIL_JOB,
         list,
         email,
         language,

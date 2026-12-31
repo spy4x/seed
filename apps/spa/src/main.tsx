@@ -4,17 +4,19 @@ if (readBuildEnvVar(import.meta.env, "ENV", { prefix: "VITE_", optional: true })
   import("preact/debug").then(() => console.log("Preact DevTools bridge loaded"))
 }
 import { render } from "preact"
+import "./app.css"
 import { App } from "./app.tsx"
 import { ErrorBoundary } from "@spy4x/preact-ui/error-boundary"
 import { reportCaughtError, startErrorReporting } from "@platform/error-reporting.ts"
 import { configureAnalytics } from "./analytics.ts"
-import { billingOn, loadRuntimeConfig } from "./runtime-config.ts"
+import { billingOn, DEFAULT_RUNTIME_CONFIG, loadRuntimeConfig } from "./runtime-config.ts"
 import { install } from "./install.ts"
 import { configureModules } from "./modules.ts"
 import { themeStore } from "./state/theme.ts"
 import { startBotCheck } from "./state/bot-check.ts"
 import {
   billingMode,
+  configUnavailable,
   demoMode,
   demoSignUpUrl,
   devBuild,
@@ -42,6 +44,7 @@ const config = await loadRuntimeConfig()
 
 // Which optional modules run: the socket and the device copy, both on unless the file says no.
 configureModules(config)
+configUnavailable.value = config === DEFAULT_RUNTIME_CONFIG
 demoMode.value = config.demo === true
 demoSignUpUrl.value = config.demoSignUpUrl ?? null
 devBuild.value = import.meta.env.DEV === true

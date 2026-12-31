@@ -4,7 +4,7 @@ language: pt-BR
 translationOf: free-saas-boilerplate
 title: Existe boilerplate SaaS gratuito e open source? Sete opções, comparadas sem enrolação
 seoTitle: "Boilerplate SaaS gratuito: 7 templates open source"
-description: Sim. Seed, Open SaaS, Next.js SaaS Starter, ixartz, Apptension, BoxyHQ e Makerkit Lite são gratuitos e abertos. O que cada um traz, e o que muda para cobrar assinatura no Brasil.
+description: Sim. Seed, Open SaaS, Next.js SaaS Starter, ixartz, Apptension, BoxyHQ e Makerkit Lite são gratuitos e abertos. O que cada um traz e como cobrar no Brasil.
 tldr:
   - Sim, há vários boilerplates SaaS gratuitos e open source, com login, pagamentos e painel prontos.
   - As edições grátis de kits pagos costumam deixar de fora justamente pagamentos ou equipes.
@@ -40,6 +40,9 @@ para você, eu falo.
 | [BoxyHQ SaaS Starter Kit][boxy]    | Apache-2.0 | Next.js, Prisma, Postgres    | Equipes com papéis                  | Assinaturas Stripe por equipe  | Botões de Vercel, Heroku e DigitalOcean            |
 | [Makerkit Lite][mk]                | MIT        | Next.js, Supabase            | Não no Lite                         | Não no Lite                    | Qualquer host com Next.js                          |
 
+O Lemon Squeezy não aceita mais novos cadastros e
+[encerra as atividades em 31 de março de 2027][lemon].
+
 "Não citados" significa que a página do projeto não menciona. Pode até estar em algum canto do
 código, mas você não vai ver isso anunciado.
 
@@ -70,8 +73,8 @@ serviço hospedado; vale colocar isso no seu mapeamento de dados.
 
 ## Quando outro template serve melhor
 
-- Open SaaS, se você vende para pessoas físicas e quer Polar ou Lemon Squeezy além do Stripe. O
-  preço é adotar o framework Wasp.
+- Open SaaS, se você vende para pessoas físicas e quer Polar além do Stripe. O preço é
+  adotar o framework Wasp.
 - Next.js SaaS Starter, se você quer uma base pequena em Next.js, para ler numa tarde.
 - Apptension, se o time é de Python e Django. Vem com login com segundo fator, passkeys, SSO, três
   papéis, Stripe e admin.
@@ -110,6 +113,7 @@ Se for "equipes e Stripe", abra a [demo](https://app.seedsaas.com) em português
 [billing]: https://github.com/spy4x/seed/blob/main/docs/billing.md
 [runtime]: /blog/seed-roda-em-deno-node-e-bun
 [opensaas]: https://github.com/wasp-lang/open-saas
+[lemon]: https://www.lemonsqueezy.com/
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate
 [app]: https://github.com/apptension/saas-boilerplate

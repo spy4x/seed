@@ -4,14 +4,14 @@ language: pt-BR
 translationOf: supastarter-alternatives
 title: "Alternativas ao Supastarter: boilerplates SaaS grátis e pagos para equipes"
 seoTitle: "Alternativas ao Supastarter: boilerplates SaaS para equipes"
-description: "O Supastarter custa de US$ 349 a US$ 1.499, pagos uma vez. Alternativas grátis e pagas com organizações e cobrança por assento, cada fato com fonte, e quando ele ainda vale mais."
+description: "O Supastarter custa de US$ 349 a US$ 1.499, uma vez. Alternativas grátis e pagas com equipes e cobrança por assento, com fontes, e quando ele vale mais."
 tldr:
   - O Supastarter é um kit pago para Next.js, Nuxt ou TanStack Start, por US$ 349, US$ 799 ou US$ 1.499, pagos uma vez.
   - O Seed é uma alternativa grátis com licença MIT, com grupos, papéis e cobrança por membro no Stripe.
   - O concorrente pago mais próximo é o Makerkit; o grátis mais enxuto, o Next.js SaaS Starter.
   - Fique com o Supastarter se quiser Vue, outro meio de pagamento além do Stripe ou exemplos de IA.
 topic: Perguntas
-intro: "O Supastarter é um dos kits SaaS pagos mais completos, com organizações, cobrança por assento e cinco provedores de pagamento. Também custa de US$ 349 a US$ 1.499. Comparei com as alternativas grátis e pagas que também atendem equipes, com uma fonte para cada fato."
+intro: "O Supastarter é um dos kits SaaS pagos mais completos, com organizações, cobrança por assento e quatro provedores de pagamento. Também custa de US$ 349 a US$ 1.499. Comparei com as alternativas grátis e pagas que também atendem equipes, com uma fonte para cada fato."
 relatedFeature: groups
 coverAlt: "Um longo barco a remo violeta com muitos remos e assentos vazios, amarrado a um píer onde está atracado um iate cinza com uma etiqueta de preço em branco."
 author: Anton Shubin
@@ -48,9 +48,8 @@ li, então pergunte antes de comprar.
 
 ## O que acontece quando a designer entra?
 
-A agência pode convidá-la para a organização no Supastarter, atribuir um papel e pagar por membro. É
-a maior seleção de provedores desta lista. Você pode usar Stripe, Lemon Squeezy, Polar, Creem ou
-Dodo Payments.
+A agência pode convidá-la para a organização no Supastarter, atribuir um papel e pagar por membro.
+Ele aceita quatro provedores de pagamento: Stripe, Polar, Creem e Dodo Payments.
 
 O Better Auth cuida do login com senha, chave de acesso, link por e-mail ou OAuth e oferece um
 segundo fator. O superadministrador pode acessar o sistema como outro usuário.
@@ -83,10 +82,11 @@ O Makerkit exibia um desconto e mantinha os preços riscados nas perguntas frequ
 Em 4 de novembro de 2026, o Brasil constava na [lista do Stripe](https://stripe.com/global). Se você
 já usa Stripe, pode escolher Seed, Supastarter ou Makerkit. O Seed só aceita Stripe.
 
-Para terceirizar o recolhimento de impostos sobre vendas, eu olharia o
-[Lemon Squeezy](https://www.lemonsqueezy.com/) e o [Polar](https://polar.sh/). Ambos se apresentam
-como merchant of record e vendem por você. No Seed, incluir esse serviço ainda é
-[uma ideia](https://github.com/spy4x/seed/issues/584) sem data.
+Para deixar os impostos sobre vendas com outra empresa, você pode ficar no Seed. Com o
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+o Stripe vende por você como merchant of record e declara os impostos, depois de aprovar a sua
+conta. O [Polar](https://polar.sh/) também se apresenta como merchant of record. Para usar o Polar, eu
+escolheria o Supastarter, porque o Seed só aceita Stripe.
 
 ## O que já vem de graça?
 
@@ -114,7 +114,9 @@ Dá para ler o Next.js SaaS Starter numa tarde. Ele traz login com e-mail e senh
 equipes com Owner e Member. Você implementa a cobrança por membro.
 
 O Open SaaS traz painel de administração, uploads para o S3, tarefas em segundo plano e pagamentos
-com Stripe, Polar ou Lemon Squeezy. Não encontrei equipes no README.
+com Stripe, Polar ou Lemon Squeezy. O Lemon Squeezy não aceita mais novos cadastros e
+[encerra as atividades em 31 de março de 2027](https://www.lemonsqueezy.com/). Não encontrei equipes
+no README do Open SaaS.
 
 Cada projeto tinha cerca de 16.300 estrelas no GitHub quando consultei.
 
@@ -140,8 +142,9 @@ Veja [como instalar o Seed no seu servidor](/pt-BR/docs/deploy).
 Para usar Vue, compraria a edição Nuxt. O Seed usa Preact e o Makerkit, React. Também escolheria o
 Supastarter para a Vercel ou funções serverless, pois o Seed exige um servidor que você controle.
 
-O Supastarter oferece cobrança por uso, acesso como outro usuário e o exemplo de chatbot. No Seed
-você implementaria esses recursos.
+O Supastarter também oferece cobrança por uso e o exemplo de chatbot. No Seed, você mesmo
+implementaria os dois. Enquanto o Supastarter deixa o suporte entrar como um usuário, o Seed abre
+uma visualização somente leitura do app dessa pessoa.
 
 Para falar com o vendedor, eu olharia os planos Startup e Agency. No Seed você me encontra nas
 issues do GitHub. O projeto é novo e só eu cuido da manutenção.

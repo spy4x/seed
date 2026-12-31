@@ -207,6 +207,8 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "Credenciais de app excluídas",
   "AdminAuditEvent.methodLinked": "Forma de entrar adicionada",
   "AdminAuditEvent.methodUnlinked": "Forma de entrar removida",
+  "AdminAuditEvent.methodsKept":
+    "Todas as formas de entrar foram mantidas após a redefinição da senha",
   "AdminAuditEvent.addressTaken": "E-mail não confirmado assumido por outra conta",
   "AdminAuditEvent.userBlocked": "Bloqueado por um operador",
   "AdminAuditEvent.userUnblocked": "Desbloqueado por um operador",
@@ -1117,6 +1119,8 @@ export default {
     "other": "E-mail incluído na fila em {date} para {count} assinantes.",
   },
   "AdminBlogEditor.willEmail": "Será enviado à lista <list>{list}</list> quando for ao ar.",
+  "AdminBlogEditor.newsletterHeld":
+    "Newsletter não enviada: o post está no ar há mais de uma semana. Para enviá-la, despublique o post e publique-o novamente.",
   "AdminBlogEditor.significant":
     "Atualização importante: ao salvar, a data de atualização do post passa a ser hoje",
   "AdminBlogUploadTokens.title": "Tokens de envio do blog",
@@ -2854,6 +2858,9 @@ export default {
   "AdminUser.blockTitle": "Bloquear {name}?",
   "AdminUser.blockText":
     "A pessoa é desconectada de todos os dispositivos na hora, e toda forma de entrar passa a ser recusada: senha, Google, GitHub e tokens de API. Os dados dela continuam guardados. Você pode desbloquear depois.",
+  "AdminUser.blockBillingTitle": "Bloquear não cancela as assinaturas",
+  "AdminUser.blockBillingText":
+    "Enquanto estiver bloqueada, a pessoa não consegue gerenciar a cobrança, e as cobranças podem continuar. Abra a cobrança de:",
   "AdminUser.blocking": "Bloqueando…",
   "AdminUser.unblockTitle": "Desbloquear {name}?",
   "AdminUser.unblockText":

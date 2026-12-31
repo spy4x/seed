@@ -23,6 +23,7 @@ import { sampleFile } from "./sample-files.ts"
 import { writeFeedback } from "./feedback.ts"
 import { prove, signUp, SignUpRefusedError as SeedRefusedError } from "../sign-up.ts"
 import {
+  DAY,
   fakeDemoData,
   type FakeGroup,
   type FakeMember,
@@ -147,6 +148,32 @@ async function populate(sql: postgres.Sql, options: DemoSeedOptions): Promise<bo
   )
   await writeApiCalls(sql, fakeApiCalls(options.dataSeed, data.groups.length), groupIds, now)
   const subscriptions = await writeBilling(sql, data, groupIds, at)
+  const paid = subscriptions.find((row, i) => row && data.subscriptions[i].paymentsAgo.length > 0)
+  if (paid) {
+    const id = uuidV7()
+    const disputeId = `du_fake_${id}`
+    const [invoice] = await sql<
+      { amount: string; currency: string; decimals: number; occurredAt: Date }[]
+    >`
+      SELECT amount, currency, decimals, occurred_at FROM billing_invoices
+      WHERE subscription_id = ${paid.subscriptionId} ORDER BY occurred_at DESC LIMIT 1
+    `
+    await db.billing.applyDispute({
+      id: `evt_fake_${id}`,
+      disputeId,
+      chargeId: `ch_fake_${id}`,
+      paymentIntentId: `pi_fake_${paid.subscriptionId}`,
+      phase: `created`,
+      status: `needs_response`,
+      occurredAt: at(0),
+      evidenceDueBy: at(-7 * DAY),
+      disputedAmount: { ...invoice, amount: Number(invoice.amount) },
+    }, { alert: false })
+    await db.billing.applyDisputeCharge(disputeId, {
+      customerId: paid.customerId,
+      createdAt: invoice.occurredAt,
+    })
+  }
   await writeReferrals(sql, data, groupIds, subscriptions, admin?.id ?? null, at)
   await writePurchases(sql, data, groupIds, at)
   if (options.subscribers) await writeNewsletter(sql, data, options.subscribers, at)

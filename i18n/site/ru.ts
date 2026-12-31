@@ -542,6 +542,9 @@ export default {
   "FeatureBilling.fact2": "Количество мест следует за числом участников",
   "FeatureBilling.fact3": "Отсрочка после неудачного платежа, по умолчанию 7 дней",
   "FeatureBilling.fact4": "Лимиты тарифа проверяются на сервере, а не только в приложении",
+  "FeatureBilling.fact5": "Разовые покупки, например пакет кредитов, через тот же Stripe Checkout",
+  "FeatureBilling.fact6":
+    "Stripe Managed Payments по желанию: Stripe сам выступает продавцом (merchant of record) и подаёт налоговую отчётность, когда одобрит аккаунт",
   "FeatureBilling.referral":
     "Бонус за приглашение: поделитесь ссылкой, и обе группы получат месяц бесплатно, как только друг оплатит тариф",
   "FeatureBilling.notYet1": "Платёжные сервисы помимо Stripe",
@@ -708,7 +711,8 @@ export default {
     "Рискованные действия требуют подтверждения, и каждое действие записывается в журнал",
   "FeatureAdmin.fact4":
     "Отзывы из приложения: человек жмёт F, а вы отвечаете по почте из админ-панели",
-  "FeatureAdmin.notYet1": "Вход от имени человека, чтобы увидеть то же, что и он",
+  "FeatureAdmin.fact5":
+    "Поддержка может открыть приложение таким, каким его видит человек: это только просмотр, в аккаунте ничего не изменится",
   "FeatureAdmin.code": "Код админ-панели",
   "FeatureDeploy.nav": "Деплой и мониторинг",
   "FeatureDeploy.title": "Один сервер, одна команда",
@@ -890,9 +894,10 @@ export default {
     "Все, кто ниже оператора, видят «Страница не найдена», будто админ-панели нет вовсе.",
   "AdminTour.guaranteeLogged":
     "Рискованные действия требуют подтверждения, и каждое действие записывается в журнал аудита.",
+  "AdminTour.guaranteeView":
+    "Оператор может на 30 минут открыть приложение таким, каким его видит человек: это только просмотр. Начало и конец просмотра записываются в журнал.",
   "AdminTour.guaranteePrivate":
-    "Админ-панель видит количества и данные аккаунта, но никогда — содержимое заметок человека.",
-  "AdminTour.notYetImpersonate": "Вход от имени человека, чтобы увидеть то же, что и он",
+    "Админ-панель показывает количества и данные аккаунта, но никогда — текст заметок человека. Оператор видит этот текст в режиме «только просмотр».",
   "AdminTour.crumb": "Админ-панель",
   "AdminTour.meta": "{seconds} с · {sound} · Демо-данные",
   "AdminTour.transcriptJump": "Прочитать, что показано в видео",
@@ -944,7 +949,9 @@ export default {
   "CompareRow.groups": "Группы с ролями",
   "CompareRow.groupsNote": "Next.js SaaS Starter: только Owner и Member",
   "CompareRow.perMember": "Оплата за участника",
-  "CompareRow.nonStripe": "Оплата не через Stripe",
+  "CompareRow.oneTime": "Разовые покупки",
+  "CompareRow.merchantOfRecord": "Merchant of record",
+  "CompareRow.merchantOfRecordNote": "Seed: Stripe Managed Payments, когда Stripe одобрит аккаунт",
   "CompareRow.admin": "Админ-панель",
   "CompareRow.adminNote": "Next.js SaaS Starter: дашборд для каждой группы",
   "CompareRow.i18n": "Переводы (i18n)",
@@ -1535,6 +1542,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "Отправляйте чеки и счета за каждый платёж.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Компании не могут провести платёж без счёта, и они его попросят.",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "В Stripe проверьте, включены ли уведомления по электронной почте об успешных платежах и возвратах, затем проверьте историю счетов на портале клиента.",
   "LaunchChecklistItem.securityHttpsHsts": "Отдавайте каждую страницу по HTTPS с HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS запрещает браузеру пробовать обычный HTTP, и никто в сети не сможет снять шифрование.",

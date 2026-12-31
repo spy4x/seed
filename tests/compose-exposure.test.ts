@@ -28,6 +28,9 @@ interface ComposeService {
   networks?: string[]
   ports?: string[]
   user?: string
+  profiles?: string[]
+  cap_drop?: string[]
+  cap_add?: string[]
   depends_on?: Record<string, { condition?: string; restart?: boolean }>
   healthcheck?: { test?: string[] }
 }
@@ -413,6 +416,16 @@ Deno.test("a container on the shared proxy network reaches no service by a name 
   for (const service of ["api", "db", "kv", "pgbouncer"]) {
     expect(shared[service]?.container_name).toBe(`\${PROJECT}-${service}`)
   }
+})
+
+Deno.test("only development defines volumes-owner, with just the rights its chown needs", async () => {
+  for (const file of ["shared", "prod"]) {
+    expect(Object.keys(await services(file))).not.toContain("volumes-owner")
+  }
+  const owner = (await services("dev"))["volumes-owner"]
+  expect(owner?.profiles).toEqual(["donotstart"])
+  expect(owner?.cap_drop).toEqual(["ALL"])
+  expect(owner?.cap_add).toEqual(["CHOWN", "DAC_READ_SEARCH"])
 })
 
 Deno.test("Garage logs warnings only and listens for RPC on loopback only", async () => {

@@ -102,6 +102,7 @@ function host(
     },
     now: () => slept.reduce((sum, ms) => sum + ms, 0),
     readEnv: () => Promise.resolve(ENV),
+    readPublicEnvAllow: () => Promise.resolve(``),
     facts: () =>
       Promise.resolve({
         source: undefined,

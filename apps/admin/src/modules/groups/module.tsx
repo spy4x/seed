@@ -195,6 +195,7 @@ function GroupView(
       operator={operatorOf(context.operator)}
       files={shownFiles?.files ?? null}
       filesError={shownFiles?.error ?? null}
+      filesRefused={shownFiles?.refused ?? false}
       fileFilter={fileFilter}
       onFileFilter={(next) => goFiles(next)}
       onRetryFiles={() => {

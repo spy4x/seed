@@ -12,6 +12,7 @@ import {
 } from "@spy4x/billing"
 import {
   BillingNoticeKind,
+  CREDITS_PRODUCT_ID,
   FREE_PLAN_ID,
   groupPlanId,
   PRO_PLAN_ID,
@@ -21,9 +22,13 @@ import {
 import { TEST_PLANS, TEST_PRO_PLAN } from "../../libs/domain/billing/test-plans.ts"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { OWNED_PLAN_CANCEL_JOB, ownedPlanCancelJob } from "@server/billing/owned-plans.ts"
+import { handOverBilling } from "@server/billing/handover.ts"
 import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
 import { queueSeatDrift, seatSyncJob } from "@server/billing/seat-sync.ts"
+import { JOB_RETRY } from "@server/jobs/job-failures.ts"
 import { billingNoticeMailJob } from "@server/jobs/billing-notice-mail.ts"
+import { OUTBOX_CLEANUP_JOB } from "@server/jobs/jobs.ts"
+import { type JobDeps, JOBS } from "@server/jobs/registry.ts"
 import { claimAdminBillingAction } from "@server/billing/admin-billing.ts"
 import { BillingGiftOutcome, giveBillingGift } from "@server/billing/billing-gifts.ts"
 import { listAdminGroups, readAdminGroup } from "@server/groups/admin-groups.ts"
@@ -188,6 +193,124 @@ async function runCancelJob(sql: postgres.Sql, groupId: string): Promise<string[
   return cancelled
 }
 
+/** The test plans and one above Pro. */
+const TIERS = [...TEST_PLANS, { ...TEST_PRO_PLAN, id: "team" }]
+
+/** Closes the waiting cancel jobs the way the worker does when it gives them up. */
+async function giveUpCancels(sql: postgres.Sql): Promise<void> {
+  await sql`
+    UPDATE outbox_events
+    SET processed_at = now(), attempt_count = ${JOB_RETRY.maxAttempts}, last_error_code = 'Error'
+    WHERE event_kind = ${OWNED_PLAN_CANCEL_JOB} AND processed_at IS NULL
+  `
+}
+
+/** Runs the worker's nightly cleanup job; returns the groups with a cancel waiting, and its log. */
+async function runCleanup(
+  sql: postgres.Sql,
+  provider: BillingProvider | null = createFakeBilling(FAKE_PRO_PRICE_ID),
+): Promise<{ waiting: string[]; lines: string[] }> {
+  const lines: string[] = []
+  const job = JOBS.find(({ kind }) => kind === OUTBOX_CLEANUP_JOB)!.handler({
+    sql,
+    provider,
+    mail: { log: (line: string) => lines.push(line) },
+    files: null,
+    plans: TIERS,
+    products: CATALOG,
+  } as unknown as JobDeps)
+  await job({ id: uuidV7() } as Parameters<typeof job>[0])
+  const rows = await sql<{ aggregateId: string }[]>`
+    SELECT aggregate_id FROM outbox_events
+    WHERE event_kind = ${OWNED_PLAN_CANCEL_JOB} AND processed_at IS NULL
+  `
+  return { waiting: rows.map((row) => row.aggregateId), lines }
+}
+
+Deno.test("signed disputes keep each transition once and leave the purchased plan alone", async () => {
+  await withGroup(async ({ sql, billing, groupId, planId }) => {
+    await billing.applyEvent(bought(groupId))
+    const route = createBillingWebhookRoute({
+      provider: createFakeBilling(FAKE_PRO_PRICE_ID),
+      applyDispute: (event) => billing.applyDispute(event),
+      applyDisputeCharge: (disputeId, charge) => billing.applyDisputeCharge(disputeId, charge),
+      applyEvent: (event) => billing.applyEvent(event),
+      log: () => {},
+    })
+    const post = async (id: string, dispute: string, closed = false) => {
+      const body = JSON.stringify({
+        id,
+        type: closed ? `charge.dispute.closed` : `charge.dispute.created`,
+        created: 1800000000,
+        api_version: `2026-09-30.endive`,
+        data: {
+          object: {
+            id: dispute,
+            charge: `ch_1`,
+            payment_intent: closed ? null : `pi_1`,
+            status: closed ? `lost` : `needs_response`,
+            evidence_details: { due_by: closed ? null : 1800100000 },
+          },
+        },
+      })
+      const response = await route.request(`/`, {
+        method: `POST`,
+        headers: { "stripe-signature": await stripeSignature(body) },
+        body,
+      })
+      return response.status
+    }
+    await sql`ALTER TABLE billing_dispute_events ADD CONSTRAINT reject CHECK (false)`
+    expect(await post(`evt_open`, `du_1`)).toBe(500)
+    expect(await sql`SELECT * FROM billing_dispute_events`).toHaveLength(0)
+    await sql`ALTER TABLE billing_dispute_events DROP CONSTRAINT reject`
+    expect(await Promise.all([post(`evt_open`, `du_1`), post(`evt_open`, `du_1`)]))
+      .toEqual([200, 200])
+    expect(await sql`SELECT * FROM billing_dispute_events`)
+      .toMatchObject([{ customerId: `cus_fake`, chargedAt: expect.any(Date) }])
+    expect(await post(`evt_repeat`, `du_1`)).toBe(200)
+    expect(await post(`evt_open`, `du_other`)).toBe(200)
+    const current = () =>
+      sql`
+      SELECT dispute_id, charge_id, payment_intent_id, status, evidence_due_by
+      FROM billing_disputes ORDER BY dispute_id
+    `
+    expect([...(await current())]).toEqual([{
+      disputeId: `du_1`,
+      chargeId: `ch_1`,
+      paymentIntentId: `pi_1`,
+      status: `needs_response`,
+      evidenceDueBy: new Date(1800100000000),
+    }])
+    expect(await post(`evt_end`, `du_1`, true)).toBe(200)
+    expect(await post(`evt_end2`, `du_2`, true)).toBe(200)
+    const lost = {
+      chargeId: `ch_1`,
+      paymentIntentId: `pi_1`,
+      status: `lost`,
+      evidenceDueBy: null,
+    }
+    expect([...(await current())]).toEqual([
+      { ...lost, disputeId: `du_1` },
+      { ...lost, disputeId: `du_2`, paymentIntentId: null },
+    ])
+    expect(await post(`evt_late`, `du_2`)).toBe(200)
+    expect(await post(`evt_end3`, `du_2`, true)).toBe(200)
+    expect([...(await current())]).toEqual([
+      { ...lost, disputeId: `du_1` },
+      { ...lost, disputeId: `du_2` },
+    ])
+    const events = await sql`
+      SELECT event_id FROM billing_dispute_events WHERE occurred_at = to_timestamp(1800000000)
+      ORDER BY event_id
+    `
+    expect(events.map((event) => event.eventId))
+      .toEqual([`evt_end`, `evt_end2`, `evt_late`, `evt_open`])
+    expect(await planId()).toBe(PRO_PLAN_ID)
+    expect(await sql`SELECT * FROM billing_events`).toHaveLength(1)
+  })
+})
+
 Deno.test("plans bought for one payment, against Postgres", async (t) => {
   await t.step("gives the group the plan it bought", async () => {
     await withGroup(async ({ billing, groupId, planId }) => {
@@ -277,6 +400,8 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
         "/webhooks/billing",
         createBillingWebhookRoute({
           provider: createFakeBilling(FAKE_PRO_PRICE_ID),
+          applyDispute: (event) => billing.applyDispute(event),
+          applyDisputeCharge: (disputeId, charge) => billing.applyDisputeCharge(disputeId, charge),
           applyEvent: (event) => billing.applyEvent(event),
           log: () => {},
         }),
@@ -498,4 +623,83 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
       expect(await give()).toBe(BillingGiftOutcome.Done)
     })
   })
+})
+
+Deno.test("the nightly cleanup and a cancel of a replaced subscription that was given up", async (t) => {
+  await t.step("queues it again for the group that is due, and for no other", async () => {
+    await withGroup(async ({ sql, billing, groupId }) => {
+      const [{ ownerUserId }] = await sql<{ ownerUserId: number }[]>`
+        SELECT owner_user_id FROM groups WHERE id = ${groupId}
+      `
+      const other = uuidV7()
+      await new PostgresGroupRepository(sql).create({ id: other, name: "Other" }, ownerUserId)
+      const credits = bought(other, 2)
+      credits.purchase.productId = CREDITS_PRODUCT_ID
+      await billing.applyEvent(subscribed(other, { id: "sub_2", customerId: "cus_2" }))
+      expect(await billing.applyEvent(credits)).toBe("applied")
+      await billing.applyEvent(subscribed(groupId))
+      await billing.applyEvent(bought(groupId))
+      await giveUpCancels(sql)
+
+      const { waiting, lines } = await runCleanup(sql)
+
+      expect(waiting).toEqual([groupId])
+      expect(lines).toContain("Queued a cancel of a replaced subscription for 1 group(s)")
+      expect(await runCancelJob(sql, groupId)).toEqual(["sub_1"])
+    })
+  })
+
+  await t.step("queues nothing without a billing provider", async () => {
+    await withGroup(async ({ sql, billing, groupId }) => {
+      await billing.applyEvent(subscribed(groupId))
+      await billing.applyEvent(bought(groupId))
+      await giveUpCancels(sql)
+
+      expect((await runCleanup(sql, null)).waiting).toEqual([])
+    })
+  })
+
+  /** Each makes the cancel of a group that was due unneeded. */
+  const changes: [string, (setup: Setup) => Promise<unknown>][] = [
+    [
+      "already ends with its period",
+      ({ billing, groupId }) =>
+        billing.applyEvent(subscribed(groupId, { cancelAtPeriodEnd: true })),
+    ],
+    ["is canceled", ({ billing, groupId }) =>
+      billing.applyEvent({
+        ...subscribed(groupId, { status: SubscriptionStatus.Canceled }),
+        type: BillingEventType.SubscriptionCanceled,
+      })],
+    [
+      "renews after a full refund of the plan",
+      ({ billing }) => billing.applyEvent(refunded("pi_1")),
+    ],
+    [
+      "was handed over to a new owner",
+      ({ sql, groupId }) => sql.begin((tx) => handOverBilling(tx, groupId)),
+    ],
+    [
+      "is for a higher plan than the owned one",
+      ({ sql, groupId }) =>
+        new PostgresBillingRepository(sql, TIERS, CATALOG)
+          .applyEvent(subscribed(groupId, { planId: "team" })),
+    ],
+  ]
+  for (const [name, change] of changes) {
+    await t.step(`queues nothing once the subscription ${name}`, async () => {
+      await withGroup(async (setup) => {
+        const { sql, billing, groupId } = setup
+        await billing.applyEvent(subscribed(groupId))
+        await billing.applyEvent(bought(groupId))
+        await giveUpCancels(sql)
+        expect((await runCleanup(sql)).waiting).toEqual([groupId])
+
+        await change(setup)
+        await giveUpCancels(sql)
+
+        expect((await runCleanup(sql)).waiting).toEqual([])
+      })
+    })
+  }
 })

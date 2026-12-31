@@ -86,6 +86,41 @@ Both ask for a reason of up to 200 characters and write it to the audit log. An 
 or belongs to either of the two groups is refused. When the referral changed since the page opened,
 nothing is done and the panel says to reload the page.
 
+## Chargebacks
+
+Submit evidence in Stripe before the deadline. Seed changes nobody's plan when a dispute opens or
+closes, but it can tell you: set `SIGNALS_NOTIFY=ntfy` and the `ALERT_NTFY_*` values
+([settings](settings.md)), and the worker sends one alert when a dispute opens, with the response
+deadline in UTC when Stripe gives one, and one when it closes, with the outcome. An alert names
+the dispute's id and nothing about the customer or the payment.
+
+- A dispute whose closing arrives first gets only the closing alert.
+- With `SIGNALS_NOTIFY` empty nothing is sent, and the worker logs a warning for each alert.
+- A failed send is retried for about two and a half hours. After that, retry the "Chargeback alert"
+  job on the admin app's Jobs page. A wrong setting is named in a warning when the worker starts;
+  fix it, restart the worker and the waiting alerts go out.
+- An alert can arrive twice when a send is cut off after ntfy accepted it.
+
+Enable `charge.dispute.created` and `charge.dispute.closed` on the
+[billing webhook](billing.md). Seed keeps one row per dispute and phase in
+`billing_dispute_events`. The `billing_disputes` view shows the final outcome even if the
+opening arrives last. It includes the charge id, the payment intent id when available and the
+response deadline when Stripe gives one for an open dispute.
+
+The view also shows how much is disputed, which can differ from the payment, the Stripe customer and
+the payment date. Seed reads the customer and the date from Stripe after it stores the dispute:
+
+- When Stripe is unreachable, limits requests or fails, the webhook answers 500 and Stripe's retry
+  fills them in.
+- When Stripe refuses the read, for example because a
+  [restricted key](billing.md#settings) may not read charges, the dispute stays without
+  them and the API logs `error: billing disputed charge could not be read` with the dispute id. Fix
+  the cause, then resend the event from Stripe.
+- A payment made without a Stripe customer has a date and no customer.
+
+A dispute stored before Seed kept these details has none of them. Resending its event from Stripe
+fills in the customer and the date only; look up the amount in Stripe.
+
 ## Give a paid plan free
 
 A gift gives a group a paid plan with no subscription and no charge: for a partner, a school or a
@@ -166,6 +201,22 @@ keeps both actions hidden until it can rule out that account. The panel calls th
   event resent.
 - A group with a live subscription cannot be deleted: 409 `GROUP_SUBSCRIBED`. The owner cancels in
   the portal first, and the settings page says so.
+
+## Block an owner who pays
+
+Blocking a person leaves their subscriptions running, and a blocked owner cannot sign in to open
+the Stripe customer portal. The block dialog lists the groups they own with a trial, active or
+past-due subscription that is not set to cancel, so they can be charged again.
+
+1. Open a group's billing page from the dialog. After the block, follow the billing link on the
+   group's page (from the person's Groups tab), or find it in **Billing** with the status filter
+   set to **All**: the default, paying, leaves out trials and groups with no payment yet.
+2. Review its plan, dates and last payment.
+3. Choose **Cancel subscription**, then **At the end of the period** (any operator) or **Now**
+   (supervisor and above). An operator who owns or belongs to the group is refused.
+
+Unblocking does not undo a cancellation. **Undo the cancellation** takes back one that still waits
+for the period's end.
 
 ## Transfer of ownership
 
@@ -249,8 +300,9 @@ The app cannot reach these cases. Fix each one in the Stripe dashboard:
   The refusal tells them to cancel in the portal, which they cannot open.
 - After a transfer, the new owner's trial notice says the trial ends three days before the old
   plan would have.
-- The old owner can no longer see past invoices through the app. Stripe's receipts reach them by
-  mail.
+- The old owner can no longer see past invoices through the app. Rely on emailed receipts only
+  if you have [verified delivery](billing.md#verify-receipts-and-invoice-history) and Stripe
+  has that owner's email address for the payment.
 - One worker drains the outbox, so a group's seat syncs run one after another. With two workers, an
   older count could reach Stripe last, and only a later webhook would correct it.
 

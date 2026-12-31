@@ -201,6 +201,8 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "App-Zugangsdaten gelöscht",
   "AdminAuditEvent.methodLinked": "Anmeldemethode hinzugefügt",
   "AdminAuditEvent.methodUnlinked": "Anmeldemethode entfernt",
+  "AdminAuditEvent.methodsKept":
+    "Alle Anmeldemethoden nach dem Zurücksetzen des Passworts beibehalten",
   "AdminAuditEvent.addressTaken": "Unbestätigte E-Mail-Adresse übernommen",
   "AdminAuditEvent.userBlocked": "Von einem Operator gesperrt",
   "AdminAuditEvent.userUnblocked": "Von einem Operator entsperrt",
@@ -1100,6 +1102,8 @@ export default {
   },
   "AdminBlogEditor.willEmail":
     "Geht per E-Mail an den Verteiler <list>{list}</list>, sobald der Beitrag erscheint.",
+  "AdminBlogEditor.newsletterHeld":
+    "Newsletter nicht versendet: Der Beitrag ist seit über einer Woche online. Um ihn zu versenden, nimm den Beitrag offline und veröffentliche ihn erneut.",
   "AdminBlogEditor.significant":
     "Große Aktualisierung: Beim nächsten Speichern wird das Aktualisierungsdatum auf heute gesetzt",
   "AdminBlogUploadTokens.title": "Blog-Upload-Tokens",
@@ -2796,6 +2800,9 @@ export default {
   "AdminUser.blockTitle": "{name} sperren?",
   "AdminUser.blockText":
     "Die Person wird sofort überall abgemeldet, und jeder Zugang wird abgewiesen: Passwort, Google, GitHub und API-Tokens. Ihre Daten bleiben erhalten. Du kannst sie später wieder entsperren.",
+  "AdminUser.blockBillingTitle": "Sperren kündigt keine Abos",
+  "AdminUser.blockBillingText":
+    "Während der Sperre kann die Person die Abrechnung nicht verwalten, und es kann weiter abgebucht werden. Öffne die Abrechnung für:",
   "AdminUser.blocking": "Wird gesperrt …",
   "AdminUser.unblockTitle": "{name} entsperren?",
   "AdminUser.unblockText":

@@ -5,10 +5,10 @@ import type { EmailTrace } from "@spy4x/email/message"
 import {
   PASSWORD_FORGOT_PATH,
   PASSWORD_RESET_CODES,
-  PASSWORD_RESET_TTL_MINUTES,
   passwordResetRequests,
   resettableAccount,
 } from "../auth/password-reset.ts"
+import { minutesLeft } from "../auth/mailed-codes.ts"
 import { type MailBrand, passwordResetMail, passwordResetNoticeMail } from "../mail/mail.ts"
 import { readMailReader } from "../mail/reader.ts"
 import { enqueueJob, type JobHandler } from "./jobs.ts"
@@ -61,7 +61,10 @@ export interface PasswordResetMailDeps {
   /** `null` when mail is off: nothing is issued or sent. */
   sender: EmailSender | null
   brand: MailBrand
-  /** Told when a send fails; the job is then retried. Gets no address or code. */
+  /**
+   * Told when a send fails (the job is then retried) and when a request expired before its mail.
+   * Gets no address or code.
+   */
   log: (line: string) => void
 }
 
@@ -69,16 +72,24 @@ export interface PasswordResetMailDeps {
  * Handles one request. A request a browser waits on gets a new code for every address, known or
  * not, so a wrong guess answers the same for each; the code is mailed only when an account signs
  * in with a password and that address. The code is made here, next to the send, so it is never
- * stored. An operator's request gets the notice mail, with no code, and is then deleted. A request
- * that no longer works sends nothing. With mail off nothing is issued or sent, and an operator's
- * request is deleted. A failed send throws, so the job is retried.
+ * stored. Its mail says how many minutes the request still has. An operator's request gets the
+ * notice mail, with no code, and is then deleted. A request that no longer works sends nothing; an
+ * expired one also logs a warning. With mail off nothing is issued, sent or logged, and an
+ * operator's request that still works is deleted. A failed send throws, so the job is retried.
  */
 export function passwordResetMailJob(deps: PasswordResetMailDeps): JobHandler {
   const { sql } = deps
   return async (event) => {
+    const now = new Date()
     const requests = passwordResetRequests(sql)
-    const request = await requests.find(event.aggregateId)
-    if (!request) return
+    const request = await requests.find(event.aggregateId, now)
+    if (!request) {
+      // Asked as of 1970, `find` also returns an expired request; one that is gone stays `null`.
+      if (deps.sender && await requests.find(event.aggregateId, new Date(0))) {
+        deps.log("warning: a password reset mail was not sent: its request expired first")
+      }
+      return
+    }
     if (!deps.sender) {
       if (request.byOperator) await requests.remove(request.id)
       return
@@ -98,7 +109,7 @@ export function passwordResetMailJob(deps: PasswordResetMailDeps): JobHandler {
         : passwordResetMail(deps.brand, {
           to: request.email,
           code,
-          validMinutes: PASSWORD_RESET_TTL_MINUTES,
+          validMinutes: minutesLeft(request.expiresAt, now),
           reader,
         })
       const result = await deps.sender.send(mail)

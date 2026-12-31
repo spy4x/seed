@@ -56,6 +56,7 @@ interface OutboxProcessorOptions {
   jobs?: readonly JobDefinition[]
   files?: ServerFiles | null
   telegram?: JobDeps["telegram"]
+  operatorNotifier?: JobDeps["operatorNotifier"]
   imageScratch?: JobDeps["imageScratch"]
   indexNow?: JobDeps["indexNow"]
   crosspost?: JobDeps["crosspost"]
@@ -80,8 +81,9 @@ interface OutboxProcessorOptions {
  *
  * With a billing `provider`, a change to a group's members queues a seat sync, which sets a
  * per-member subscription's quantity to the member count, and the nightly cleanup queues one for
- * every group whose stored quantity has drifted. Without one, a seat sync left in the table does
- * nothing.
+ * every group whose stored quantity has drifted. It also queues a cancel for every group whose
+ * subscription still renews for a plan it owns. Without one, a seat sync left in the table
+ * does nothing.
  *
  * With a `provider`, the welcome note of a new account respects the group's plan cap, counting the
  * plan with `graceDays`; without one, nothing caps it. The billing notice mails say what
@@ -102,7 +104,8 @@ interface OutboxProcessorOptions {
  * `jobs` is {@link JOBS} unless a test passes its own list. `files` is where the data export jobs
  * keep the person's file; without it they fail and are retried (docs/data-export.md). With
  * `telegram`, a notification also goes to the person's linked Telegram chat; without it,
- * those jobs send nothing. With `push`, a notification written with `{ push: true }` goes to every
+ * those jobs send nothing. With `operatorNotifier`, the operators are told when a chargeback opens
+ * or closes; without it, that job only logs a warning. With `push`, a notification written with `{ push: true }` goes to every
  * device of its person; without it, those jobs send nothing. `imageScratch` is where image processing writes its files;
  * without it, those jobs fail and are retried. With `indexNow`, the `blog.indexnow` job tells
  * IndexNow that a post's addresses changed, and the `catalog.indexnow` job those of an item, named
@@ -130,6 +133,7 @@ export function createOutboxProcessor({
   jobs = JOBS,
   files = null,
   telegram = null,
+  operatorNotifier = null,
   imageScratch = null,
   indexNow = null,
   crosspost = null,
@@ -156,6 +160,7 @@ export function createOutboxProcessor({
     sampleData,
     files,
     telegram,
+    operatorNotifier,
     push,
     imageScratch,
     indexNow,

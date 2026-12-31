@@ -25,6 +25,8 @@ export const DEMO_REFUSED = `Not available in the public demo`
  * - an operator token would let an agent into the operator area from anywhere;
  * - feedback marked done or new is every visitor's shared list: one visitor would empty it for the
  *   next. A reply mails the visitor's text to someone.
+ *
+ * Reading these stays allowed; {@link GROUP_FILES} is refused for reads too.
  */
 const REFUSED_PATHS: readonly RegExp[] = [
   /^\/blog(\/|$)/,
@@ -38,11 +40,19 @@ const REFUSED_PATHS: readonly RegExp[] = [
   /^\/operator-tokens(\/|$)/,
 ]
 
-/** Whether the public demo's admin account is refused `method` on `path` (the full API path). */
+/**
+ * Every group's files, refused whatever the method: a visitor may have attached a real document,
+ * and nothing tells a visitor's group from a sample one. Removing a file answers the names of the
+ * group's other files.
+ */
+const GROUP_FILES = /^\/groups\/[^/]+\/files(\/|$)/
+
+/**
+ * Whether the public demo's admin account is refused `method` on `path` (the full API path): any
+ * method on {@link GROUP_FILES}, and every method but GET and HEAD on {@link REFUSED_PATHS}.
+ */
 export function isRefusedInDemo(method: string, path: string): boolean {
-  if (method === `GET` || method === `HEAD` || !path.startsWith(`${ADMIN_API_PREFIX}/`)) {
-    return false
-  }
+  if (!path.startsWith(`${ADMIN_API_PREFIX}/`)) return false
   // Compared as the router could read it: decoded, lower case, without repeated or trailing slashes.
   let inArea = path.slice(ADMIN_API_PREFIX.length)
   try {
@@ -51,7 +61,9 @@ export function isRefusedInDemo(method: string, path: string): boolean {
     // A malformed escape stays as written; the router finds no route for it either.
   }
   inArea = inArea.toLowerCase().replace(/\/{2,}/g, `/`).replace(/(.)\/$/, `$1`)
-  return REFUSED_PATHS.some((pattern) => pattern.test(inArea))
+  if (GROUP_FILES.test(inArea)) return true
+  return method !== `GET` && method !== `HEAD` &&
+    REFUSED_PATHS.some((pattern) => pattern.test(inArea))
 }
 
 /** The audit events whose `identifier` names a newsletter subscriber: `news:j***@e***.com`. */
@@ -77,7 +89,7 @@ export function identifierForPublicDemo(
 /**
  * Marks a request of the public demo's admin account (`publicDemoAdmin`), which the newsletter
  * reads to show only the fake subscribers and the audit log and a person's page to hide
- * subscribers' addresses ({@link identifierForPublicDemo}), and refuses it every action
+ * subscribers' addresses ({@link identifierForPublicDemo}), and refuses it every request
  * {@link isRefusedInDemo} names with 403. Mount it behind the area's role check, which sets `auth`.
  */
 export function createDemoGuard(

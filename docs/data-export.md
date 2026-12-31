@@ -70,8 +70,9 @@ It holds only what is about the person or made by them, never another person's d
 - the plans an operator gave those groups free: the plan, when it was given, when it ends and when
   it ended, never the operator, the reason or the note;
 - their newsletter subscriptions, without the unsubscribe key;
-- the imports they started in groups they still belong to: the file's name and size and what
-  the import saved, never the file or its rows;
+- the imports they started in groups they still belong to, including the file's name and size,
+  column mapping, options, per-row choices, rows marked to keep, how many rows were skipped and
+  what the import saved, never the file or its rows;
 - the feedback they sent from the app: the message, rating, consent to quote with the name and
   picture id agreed to be shown, page and when an operator marked it done, and every reply written
   to them, sent yet or not, with its times, never which operator;

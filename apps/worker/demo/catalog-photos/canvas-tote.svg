@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dcd9d3" />
+      <stop offset="0.72" stop-color="#cac6be" />
+      <stop offset="1" stop-color="#bab5ac" />
+    </linearGradient>
+    <radialGradient id="light" cx="0.42" cy="0.34" r="0.6">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.45" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="floor">
+      <stop offset="0" stop-color="#3a342c" stop-opacity="0.34" />
+      <stop offset="1" stop-color="#3a342c" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sides" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7a5f2e" stop-opacity="0.24" />
+      <stop offset="0.25" stop-color="#7a5f2e" stop-opacity="0" />
+      <stop offset="0.45" stop-color="#fff" stop-opacity="0.18" />
+      <stop offset="0.75" stop-color="#7a5f2e" stop-opacity="0.02" />
+      <stop offset="1" stop-color="#7a5f2e" stop-opacity="0.3" />
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="12" />
+    </filter>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="18" />
+    </filter>
+    <pattern id="weave" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 2 H8" stroke="#8a7038" stroke-width="1" opacity="0.16" />
+      <path d="M2 0 V8" stroke="#8a7038" stroke-width="1" opacity="0.11" />
+    </pattern>
+    <path id="bag"
+      d="M194 494 C320 512 580 512 706 494 C718 640 736 800 752 952 C640 978 260 978 148 952 C164 800 182 640 194 494 Z" />
+    <clipPath id="clip">
+      <use href="#bag" />
+    </clipPath>
+  </defs>
+
+  <rect width="900" height="1200" fill="url(#wall)" />
+  <rect width="900" height="1200" fill="url(#light)" />
+  <ellipse cx="450" cy="980" rx="360" ry="34" fill="url(#floor)" />
+  <use href="#bag" fill="#4a4238" opacity="0.32" transform="translate(12 16)" filter="url(#drop)" />
+
+  <!-- the far handle and the open top -->
+  <path d="M348 494 C340 300 374 230 450 230 C526 230 560 300 552 494" fill="none" stroke="#c9b993"
+    stroke-width="34" />
+  <path d="M194 494 C320 468 580 468 706 494 C580 512 320 512 194 494 Z" fill="#b7a67e" />
+
+  <use href="#bag" fill="#efe6d2" />
+  <g clip-path="url(#clip)">
+    <rect x="140" y="460" width="620" height="530" fill="url(#sides)" />
+    <g filter="url(#blur)" fill="none" stroke-linecap="round">
+      <path d="M306 620 C296 720 272 820 240 900" stroke="#7a5f2e" stroke-width="20"
+        opacity="0.2" />
+      <path d="M330 624 C322 724 300 820 270 904" stroke="#fff" stroke-width="18" opacity="0.5" />
+      <path d="M594 624 C606 720 630 820 664 900" stroke="#7a5f2e" stroke-width="20"
+        opacity="0.18" />
+      <path d="M180 930 C320 900 580 908 720 934" stroke="#7a5f2e" stroke-width="22"
+        opacity="0.16" />
+    </g>
+    <use href="#bag" fill="url(#weave)" />
+    <!-- top hem and side seams -->
+    <g fill="none" stroke="#a8925f" stroke-width="2.5">
+      <path d="M192 540 C320 558 580 558 708 540" />
+      <path d="M218 556 C206 700 190 830 178 956" />
+      <path d="M682 556 C694 700 710 830 722 956" />
+    </g>
+    <g fill="none" stroke="#a8925f" stroke-width="2" stroke-dasharray="9 6">
+      <path d="M192 530 C320 548 580 548 708 530" />
+    </g>
+  </g>
+  <!-- the near handle, stitched to the front -->
+  <path d="M310 600 L310 500 C302 320 362 268 450 268 C538 268 598 320 590 500 L590 600" fill="none"
+    stroke="#8d7a50" stroke-width="42" opacity="0.28" transform="translate(6 8)"
+    filter="url(#blur)" />
+  <path d="M310 600 L310 500 C302 320 362 268 450 268 C538 268 598 320 590 500 L590 600" fill="none"
+    stroke="#e4d8bc" stroke-width="38" />
+  <path d="M310 600 L310 500 C302 320 362 268 450 268 C538 268 598 320 590 500 L590 600" fill="none"
+    stroke="#b39f70" stroke-width="28" stroke-dasharray="8 6" opacity="0.8" />
+  <path d="M310 600 L310 500 C302 320 362 268 450 268 C538 268 598 320 590 500 L590 600" fill="none"
+    stroke="#e9dfc6" stroke-width="23" />
+  <g fill="none" stroke="#a8925f" stroke-width="2.5">
+    <path d="M291 558 H329 V600 H291 Z M291 558 L329 600 M329 558 L291 600" />
+    <path d="M571 558 H609 V600 H571 Z M571 558 L609 600 M609 558 L571 600" />
+  </g>
+</svg>

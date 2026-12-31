@@ -207,6 +207,7 @@ AdminAuditEvent.memberRemoved	5dcec1a428cd55fc
 AdminAuditEvent.memberRoleChanged	ed297e0514122473
 AdminAuditEvent.methodLinked	39d143b0c845768c
 AdminAuditEvent.methodUnlinked	eb62f14d313c78ca
+AdminAuditEvent.methodsKept	4d16604256fc28b1
 AdminAuditEvent.noteCreated	a7886ebc4ffd61a5
 AdminAuditEvent.noteDeleted	81f7d1888d5a03be
 AdminAuditEvent.noteRestored	d9ea9371955cef7a
@@ -687,6 +688,7 @@ AdminBlogEditor.linkCredentials	a5b5c66ee08ec966
 AdminBlogEditor.loadError	e717d7a7a5450cdf
 AdminBlogEditor.loading	07b010c6a2dcc943
 AdminBlogEditor.newPost	7e50e2667b865ad7
+AdminBlogEditor.newsletterHeld	0b4c878e683edb6c
 AdminBlogEditor.newsletterSkipped	5c632f562cceb85f
 AdminBlogEditor.noReport	5dd01694625a0a5b
 AdminBlogEditor.notFound	fb44f57948b03516
@@ -2167,6 +2169,8 @@ AdminUser.activity	38da1505ca837328
 AdminUser.address	969ccbd3cf6300ec
 AdminUser.back	6b0cc904d081a8c1
 AdminUser.block	211d0bb8cf4f5b52
+AdminUser.blockBillingText	d686b7efbb2c5f6a
+AdminUser.blockBillingTitle	014fcb02d0d208a7
 AdminUser.blockText	63617b2a2b8ae742
 AdminUser.blockTitle	c8f5c7726467fb07
 AdminUser.blocked	18f2a0947f9d6523

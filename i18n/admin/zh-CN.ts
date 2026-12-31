@@ -192,6 +192,7 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "删除了应用凭据",
   "AdminAuditEvent.methodLinked": "添加了登录方式",
   "AdminAuditEvent.methodUnlinked": "移除了登录方式",
+  "AdminAuditEvent.methodsKept": "重置密码后保留了所有登录方式",
   "AdminAuditEvent.addressTaken": "未验证的邮箱被他人占用",
   "AdminAuditEvent.userBlocked": "被运营人员封禁",
   "AdminAuditEvent.userUnblocked": "被运营人员解封",
@@ -992,6 +993,8 @@ export default {
     "other": "已于{date}将发给 {count} 位订阅者的邮件加入发送队列。",
   },
   "AdminBlogEditor.willEmail": "发布时将发送给<list>{list}</list>邮件列表。",
+  "AdminBlogEditor.newsletterHeld":
+    "简报未发送：文章上线已超过一周。要发送简报，请先将文章下线，然后重新发布。",
   "AdminBlogEditor.significant": "重大更新：下次保存时，文章的更新日期会改为今天",
   "AdminBlogUploadTokens.title": "博客上传令牌",
   "AdminBlogUploadTokens.subtitle": "脚本用这些令牌上传文章的视频。",
@@ -2516,6 +2519,8 @@ export default {
   "AdminUser.blockTitle": "封禁{name}？",
   "AdminUser.blockText":
     "对方会立即在所有设备上退出登录，所有登录途径都会被拒绝：密码、Google、GitHub 和 API 令牌。对方的数据会保留。你之后可以解封。",
+  "AdminUser.blockBillingTitle": "封禁不会取消订阅",
+  "AdminUser.blockBillingText": "封禁期间，对方无法管理账单，扣款可能会继续。打开以下群组的账单：",
   "AdminUser.blocking": "正在封禁…",
   "AdminUser.unblockTitle": "解封{name}？",
   "AdminUser.unblockText": "对方可以重新登录，其 API 令牌也会恢复可用。",

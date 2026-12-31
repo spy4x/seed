@@ -231,8 +231,8 @@ steps:
   secrets:
     # Scans the commits for secrets with gitleaks (#494), beside `install`. A pull request scans its
     # own commits, from where it left the target branch, so a key added in one commit and removed
-    # in a later one still fails it. Every other event scans the whole history of the commit
-    # (about 600 commits, seconds): that needs no previous commit, which a first push or a
+    # in a later one still fails it. Every other event scans the whole history of the commit.
+    # That needs no previous commit, which a first push or a
     # force-push lacks. `--redact` keeps the values out of the log; reviewed findings are in
     # .gitleaksignore. The image is on ghcr.io, out of Docker Hub's pull limit (#923), and ships
     # git.
@@ -500,10 +500,15 @@ steps:
 
   image-api:
     # Builds apps/api/dockerfile from the base that `image-base` pushed, without pushing.
+    # It runs beside `check`, whose tests make and delete scratch folders under tests/. Kaniko lists
+    # every folder of its context, those .dockerignore leaves out too, and fails when one vanishes,
+    # so it builds from an archive without tests/. The archive is under /kaniko, which kaniko keeps
+    # out of the image.
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
     commands:
-      - executor --context "$$PWD" --dockerfile apps/api/dockerfile --no-push
+      - &image_context tar -czf /kaniko/context.tar.gz --exclude ./tests --exclude ./node_modules --exclude ./.git .
+      - executor --context tar:///kaniko/context.tar.gz --dockerfile apps/api/dockerfile --no-push
         --build-arg BASE_IMAGE=registry:5000/base:ci --insecure-registry registry:5000
         --registry-mirror mirror.gcr.io
     depends_on: [image-base]
@@ -513,7 +518,8 @@ steps:
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
     commands:
-      - executor --context "$$PWD" --dockerfile apps/spa/dockerfile.prod --skip-unused-stages
+      - *image_context
+      - executor --context tar:///kaniko/context.tar.gz --dockerfile apps/spa/dockerfile.prod --skip-unused-stages
         --no-push --build-arg BASE_IMAGE=registry:5000/base:ci --insecure-registry registry:5000
         --registry-mirror mirror.gcr.io
     depends_on: [image-base]
@@ -523,7 +529,8 @@ steps:
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
     commands:
-      - executor --context "$$PWD" --dockerfile apps/mpa/dockerfile.prod --no-push
+      - *image_context
+      - executor --context tar:///kaniko/context.tar.gz --dockerfile apps/mpa/dockerfile.prod --no-push
         --build-arg BASE_IMAGE=registry:5000/base:ci --insecure-registry registry:5000
         --registry-mirror mirror.gcr.io
     depends_on: [image-base]
@@ -533,7 +540,8 @@ steps:
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
     commands:
-      - executor --context "$$PWD" --dockerfile apps/admin/dockerfile.prod --no-push
+      - *image_context
+      - executor --context tar:///kaniko/context.tar.gz --dockerfile apps/admin/dockerfile.prod --no-push
         --build-arg BASE_IMAGE=registry:5000/base:ci --insecure-registry registry:5000
         --registry-mirror mirror.gcr.io
     depends_on: [image-base]

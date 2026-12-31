@@ -1,14 +1,12 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { Hono } from "hono"
-import postgres from "postgres"
+import type postgres from "postgres"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { createPasswordHasher, SESSION_COOKIE_NAME } from "@spy4x/server/sign-in"
 import type { EmailSender } from "@spy4x/email/sender"
 import type { EmailMessage } from "@spy4x/email/message"
-import { buildPostgresOptions } from "@spy4x/server/db/postgres"
-import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import {
@@ -24,6 +22,7 @@ import { GroupInvitationCreateCommand } from "@domain/groups"
 import { CommandBus } from "@spy4x/platform/cqrs"
 import { createGuestGate } from "../../apps/api/cqrs/guest-gate.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { MailTransport } from "@server/mail/mail.ts"
 import { openLimits, openLockout } from "../../apps/api/_testing/open-limits.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { unhandledErrorResponse } from "../../apps/api/services/error-response.ts"
@@ -50,7 +49,7 @@ import {
   renewGuestSession,
 } from "../../libs/server/auth/guests.ts"
 import { checkedError } from "../../apps/api/_testing/api-error.ts"
-import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { withSchema } from "./demo.ts"
 
 /**
  * Guest accounts through the real guest and auth routes, the real sign-in and the worker's
@@ -71,27 +70,6 @@ const WEB_APP_URL = "https://app.example.com"
 const API = "http://app.example.com/api"
 const DAY_MS = 24 * 60 * 60_000
 const SESSION_MINUTES = 60
-
-async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
-  const settings = buildPostgresOptions(requireDbConnection())
-  const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
-  const schema = `guest_test_${uuidV7().replaceAll("-", "")}`
-  const sql = postgres({
-    ...settings,
-    max: 10,
-    transform: postgres.camel,
-    database: schema,
-    onnotice: () => {},
-  })
-  try {
-    await createTestDatabase(admin, schema)
-    await body(sql)
-  } finally {
-    await sql.end({ timeout: 5 })
-    await dropTestDatabase(admin, schema)
-    await admin.end({ timeout: 5 })
-  }
-}
 
 /** A sender that keeps what it is given. */
 function recordingSender(): EmailSender & { sent: EmailMessage[] } {
@@ -172,6 +150,7 @@ async function withFixture(
         signIn,
         emit: () => {},
         botCheck: BOT_CHECK_OFF,
+        mail: { transport: MailTransport.Console },
         mutationGuards,
         rateLimits,
         totpFailures: openLockout,

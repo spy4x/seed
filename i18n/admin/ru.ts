@@ -213,6 +213,7 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "Удалены учётные данные приложения",
   "AdminAuditEvent.methodLinked": "Добавлен способ входа",
   "AdminAuditEvent.methodUnlinked": "Удалён способ входа",
+  "AdminAuditEvent.methodsKept": "После сброса пароля сохранены все способы входа",
   "AdminAuditEvent.addressTaken": "Неподтверждённый e-mail занят другим аккаунтом",
   "AdminAuditEvent.userBlocked": "Оператор заблокировал аккаунт",
   "AdminAuditEvent.userUnblocked": "Оператор разблокировал аккаунт",
@@ -1140,6 +1141,8 @@ export default {
     "other": "Письмо поставлено в очередь {date} для {count} подписчика.",
   },
   "AdminBlogEditor.willEmail": "Уйдёт подписчикам списка <list>{list}</list>, когда выйдет.",
+  "AdminBlogEditor.newsletterHeld":
+    "Рассылка не отправлена: пост опубликован больше недели назад. Чтобы отправить её, снимите пост с публикации и опубликуйте снова.",
   "AdminBlogEditor.significant":
     "Крупное обновление: при следующем сохранении дата обновления поста станет сегодняшней",
   "AdminBlogUploadTokens.title": "Токены загрузки для блога",
@@ -2940,6 +2943,9 @@ export default {
   "AdminUser.blockTitle": "Заблокировать {name}?",
   "AdminUser.blockText":
     "Все сеансы сразу завершатся, и любой вход будет отклонён: по паролю, через Google, GitHub и по API-токенам. Данные останутся на месте. Блокировку можно снять позже.",
+  "AdminUser.blockBillingTitle": "Блокировка не отменяет подписки",
+  "AdminUser.blockBillingText":
+    "Пока действует блокировка, человек не сможет управлять оплатой, а деньги могут списываться и дальше. Откройте данные об оплате группы:",
   "AdminUser.blocking": "Блокируем…",
   "AdminUser.unblockTitle": "Разблокировать {name}?",
   "AdminUser.unblockText": "Вход снова откроется, API-токены снова заработают.",

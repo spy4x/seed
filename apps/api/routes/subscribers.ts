@@ -45,6 +45,7 @@ import {
 } from "../middlewares/subscriber-rate-limits.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 import { botCheckRefusal } from "../services/bot-check.ts"
+import { refuseWithoutToken } from "./token-api.ts"
 
 /**
  * A subscribe body is an address, a list name, the form's ticket and the bot check's token (at
@@ -64,8 +65,11 @@ export interface SubscribersRouteDependencies {
    * 503.
    */
   setup: SubscribersSetup | null
-  /** The store of one list. */
-  store: (list: SubscriberList) => SubscriberStore
+  /**
+   * The store of one list. Adding an address to it also queues the welcome mail, in `language`
+   * (the confirming page's, `null`: the product's main one); the worker sends it.
+   */
+  store: (list: SubscriberList, language: Language | null) => SubscriberStore
   /** The app's own address, as `config.webAppUrl`. */
   webAppUrl: string
   rateLimits: SubscriberRateLimits
@@ -74,12 +78,6 @@ export interface SubscribersRouteDependencies {
    * worker signs and sends it. The same writes for any address.
    */
   requestConfirmMail: (
-    list: SubscriberList,
-    email: string,
-    language: Language | null,
-  ) => Promise<void>
-  /** Queues the welcome mail after a confirm, in `language`; the worker sends it. */
-  requestWelcomeMail: (
     list: SubscriberList,
     email: string,
     language: Language | null,
@@ -113,7 +111,8 @@ export interface SubscribersRouteDependencies {
  *   on the public website when that is deployed (`setup.siteUrl`), else in the app.
  * - `GET /unsubscribe/preview` says whom an unsubscribe link names, for that page.
  * - `POST /unsubscribe` removes the address: the target of a mail client's one-click POST (RFC
- *   8058), which carries no browser header, and of the page's form.
+ *   8058), which carries no browser header, and of the page's form. Only a link it refuses spends
+ *   the address's token budget, so a valid link is never refused by it.
  *
  * Every response to a token carries `Cache-Control: no-store`.
  */
@@ -133,8 +132,8 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
   let tickets: Promise<FormTickets> | undefined
   /** The form tickets, made on first use: only routes behind the "off" check call it. */
   const formTickets = () => tickets ??= createFormTickets(deps.setup!, deps.now)
-  const flows = new Map<SubscriberList, Promise<Omit<FlowDeps, `sendMail`>>>()
-  /** The flows of `list`; a welcome mail they send is written in `language`. */
+  const flows = new Map<SubscriberList, Promise<Omit<FlowDeps, `store` | `sendMail`>>>()
+  /** The flows of `list`; a welcome mail they queue is written in `language`. */
   const flowsFor = async (
     setup: SubscribersSetup,
     list: SubscriberList,
@@ -144,7 +143,6 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
     if (!found) {
       found = createListCrypto(setup, list).then((crypto) => ({
         crypto,
-        store: deps.store(list),
         links: {
           confirm: (token) =>
             subscriberConfirmLink(subscriberPagesUrl(setup, deps.webAppUrl), list, token),
@@ -156,9 +154,10 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
     }
     return {
       ...await found,
-      sendMail: async (mail) => {
-        if (mail.kind === `welcome`) await deps.requestWelcomeMail(list, mail.email, language)
-      },
+      // Per call: the store queues the welcome in this language, with this request's trace.
+      store: deps.store(list, language),
+      // The welcome, the one mail these flows send, is already queued by the store's `add`.
+      sendMail: () => Promise.resolve(),
     }
   }
   /** The list and token of a link's query, or `null` when either is missing or not ours. */
@@ -276,17 +275,25 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
       const preview = await previewUnsubscribe(link.token, await flowsFor(deps.setup!, link.list))
       return unsubscribeAnswer(c, preview)
     })
-    .post(`/unsubscribe`, oneClick, deps.rateLimits.tokenByIp, async (c) => {
+    .post(`/unsubscribe`, oneClick, async (c) => {
       noStore(c)
+      // Only a link that does not work spends the address's budget, so a valid one always works.
+      const refuse = () =>
+        refuseWithoutToken(
+          c,
+          deps.rateLimits.tokenByIp,
+          () => tokenRefusal(c, `not-recognised`),
+        )
       const list = c.req.query(`list`)
       const token = await unsubscribeTokenFrom(c.req.raw, { maxBytes: UNSUBSCRIBE_FORM_MAX_BYTES })
       if (
         !isSubscriberList(list) || !token || token.length > SUBSCRIBER_TOKEN_MAX_LENGTH ||
         !isCurrentSubscriberToken(token)
       ) {
-        return tokenRefusal(c, `not-recognised`)
+        return await refuse()
       }
-      return unsubscribeAnswer(c, await unsubscribe(token, await flowsFor(deps.setup!, list)))
+      const outcome = await unsubscribe(token, await flowsFor(deps.setup!, list))
+      return outcome.state === `not-recognised` ? await refuse() : unsubscribeAnswer(c, outcome)
     })
 }
 

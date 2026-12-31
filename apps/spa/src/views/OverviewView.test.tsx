@@ -19,7 +19,7 @@ import { groupsStore } from "../state/groups.ts"
 import { preferencesState } from "../state/preferences.ts"
 import { toasts } from "../state/toasts.ts"
 import { selectionStore } from "../state/selection.ts"
-import { OverviewView } from "./OverviewView.tsx"
+import { overviewPageActions, OverviewRedirect, OverviewView } from "./OverviewView.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
 const NAMES = [
@@ -106,6 +106,22 @@ async function open(path: string, selected: string): Promise<string[]> {
 
 const select = (groupId: string | null) => act(() => void (selectionStore.groupId.value = groupId))
 
+describe("overview page commands", () => {
+  it("offers no range or customisation commands without widgets", async () => {
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+    expect(overviewPageActions.value).toBeNull()
+  })
+
+  it("offers both commands while the overview with widgets is open", async () => {
+    configureModules({})
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+    expect(overviewPageActions.value?.openRange).toBeInstanceOf(Function)
+    expect(overviewPageActions.value?.openCustomise).toBeInstanceOf(Function)
+    await act(() => render(null, root!))
+    expect(overviewPageActions.value).toBeNull()
+  })
+})
+
 describe("an open overview when the selected group changes", () => {
   it("moves on to the newly selected group each time, keeping the range", async () => {
     const history = await open(`/overview/${PERSONAL}?preset=last-7-days`, PERSONAL)
@@ -142,6 +158,55 @@ describe("an open overview when the selected group changes", () => {
     const history = await open(`/overview/${PERSONAL}`, PERSONAL)
     await select(null)
     expect(history).toEqual([`/overview/${PERSONAL}`])
+  })
+})
+
+describe("/overview before and after the selection is known", () => {
+  /** Opens `/overview` with the selection and both loads as given; the addresses visited since. */
+  async function openRoot(
+    { selected = null, known, loading }: {
+      selected?: string | null
+      known: boolean
+      loading: boolean
+    },
+  ): Promise<string[]> {
+    selectionStore.groupId.value = selected
+    selectionStore.known.value = known
+    groupsStore.loading.value = loading
+    const { hook, history } = memoryLocation({ path: "/overview", record: true })
+    root = window.document.createElement("div") as unknown as HTMLElement
+    window.document.body.appendChild(root as never)
+    await act(() =>
+      render(
+        <Router hook={hook}>
+          <OverviewRedirect />
+        </Router>,
+        root!,
+      )
+    )
+    return history
+  }
+
+  it("goes nowhere while the groups load", async () => {
+    expect(await openRoot({ known: true, loading: true })).toEqual(["/overview"])
+  })
+
+  it("goes nowhere while the selection is not known, then to the group once selected", async () => {
+    const history = await openRoot({ known: false, loading: false })
+    expect(history).toEqual(["/overview"])
+    await select(SAMPLE)
+    expect(history).toEqual([`/overview/${SAMPLE}`])
+  })
+
+  it("goes to the groups page once it is known that no group is selected", async () => {
+    const history = await openRoot({ known: false, loading: false })
+    await act(() => void (selectionStore.known.value = true))
+    expect(history).toEqual(["/groups"])
+  })
+
+  it("goes to a selected group even while the groups still load", async () => {
+    expect(await openRoot({ selected: SAMPLE, known: true, loading: true }))
+      .toEqual([`/overview/${SAMPLE}`])
   })
 })
 

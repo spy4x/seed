@@ -83,7 +83,9 @@ status), so a saved import's Undo works in the target.
 
 1. Write a `MovableAggregate` (`libs/server/groups/movable.ts`). It has a `kind`
    and `moveAll(sql, context)`. It moves the live rows inside the mover's transaction and returns
-   how many moved. Stamp the rows with `context.changeSequence`.
+   how many moved. Stamp the rows with `context.changeSequence`. An aggregate that can be large
+   splits them, as `moveNoteRows` does: each `CHANGES_PAGE_LIMIT` rows take the next sequence, and
+   the target group's `next_change_sequence` moves past the last, so the changes pull can page them.
 2. Reuse the repository's own move; never copy its SQL. `libs/server/notes/note-movable.ts` calls
    `moveNoteRows`, as `PostgresNoteRepository.move` does.
 3. Add it to `MOVABLE_AGGREGATES` in `apps/api/services/db-base.ts`. The list's order is the order
@@ -142,16 +144,16 @@ it is for a person to open.
    and for a refusal `ImportPlace.<kind>` for the list and `ImportPlace.<kind>Entry` for one entry
    (`{index}`).
 
-| Part                           | What it does                                                               |
-| ------------------------------ | -------------------------------------------------------------------------- |
-| `kind`                         | The key in the file. Never rename it: files people keep name it            |
-| `one`, `other`                 | English nouns for the import page when the catalog lacks the kind          |
-| `limit`                        | The plan cap it counts against, if any                                     |
-| `parse`, `check`               | One entry, and what is wrong across entries, such as a duplicate name      |
-| `inBatches`                    | `write` may get the list in several calls, so a large upload is not held   |
-| `read(sql, groupId)`           | The group's live rows, in keyset pages (after the last id), never OFFSET   |
-| `write(tx, entries, context)`  | Writes the rows with new ids, and returns the new id of each file id      |
-| `csv`                          | Its spreadsheet's columns, and its own row reader when the entry falls short |
+| Part                          | What it does                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| `kind`                        | The key in the file. Never rename it: files people keep name it              |
+| `one`, `other`                | English nouns for the import page when the catalog lacks the kind            |
+| `limit`                       | The plan cap it counts against, if any                                       |
+| `parse`, `check`              | One entry, and what is wrong across entries, such as a duplicate name        |
+| `inBatches`                   | `write` may get the list in several calls, so a large upload is not held     |
+| `read(sql, groupId)`          | The group's live rows, in keyset pages (after the last id), never OFFSET     |
+| `write(tx, entries, context)` | Writes the rows with new ids, and returns the new id of each file id         |
+| `csv`                         | Its spreadsheet's columns, and its own row reader when the entry falls short |
 
 A self-hosted installation imports files of any size (`LARGE_IMPORTS`,
 [Plans](billing-plans.md)). Set `inBatches: true` when `write` needs no other entry of the list: it
@@ -159,14 +161,18 @@ is then called with at most 1,000 entries and about 4 MiB of the file at a time,
 limit on its length. Without it, or with a `check`, the list is held whole and takes at most 50,000
 entries.
 
+For required references, use `check(entries, has)` and report the zero-based index of each row
+whose `has(kind, fileId)` is false. Both dry runs look up parsed ids in active lists, even later
+lists and lists read in batches. A missing or switched-off list supplies no ids.
+
 `write` gives every row a new `uuidV7()` id and stamps it with `context.changeSequence`. It maps
 what a row points at with `context.newIdOf(kind, fileId)`.
 
 `read` pages by keyset, never OFFSET, and each page is its own short query, so a download the
 person stopped or that stalls keeps no pool connection. The file is therefore not one snapshot of
 the group: each row appears at most once, as its page read it, and a row deleted before its page
-is read is missing. An id that points at a row the file lacks, such as a tag made during the
-download, is ignored on import. `tests/integration/group-files.integration.test.ts` pins this.
+is read is missing. A note's tags are optional, so import ignores a missing tag, such as one
+made during the download. `tests/integration/group-files.integration.test.ts` pins this.
 
 ## Put it in the person's data export
 

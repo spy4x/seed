@@ -91,7 +91,8 @@ export async function forgetChangesBefore(
  *
  * `window` keeps a device's copy to the newest notes: an aggregate with a `floor` reads from the
  * larger of `after` and its floor, so its rows and its page boundaries leave out the older ones.
- * Notes written together share one sequence, so a window may hold a few more than `window`.
+ * Notes written together can share one sequence, so a window may hold more than `window`: a large
+ * move is stamped in batches of 500, so up to 499 more; an import still shares one.
  */
 export async function readGroupChanges(
   sql: postgres.Sql,

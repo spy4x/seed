@@ -200,6 +200,7 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "App credentials deleted",
   "AdminAuditEvent.methodLinked": "Sign-in method added",
   "AdminAuditEvent.methodUnlinked": "Sign-in method removed",
+  "AdminAuditEvent.methodsKept": "Kept all sign-in methods after password reset",
   "AdminAuditEvent.addressTaken": "Unconfirmed email taken over",
   "AdminAuditEvent.userBlocked": "Blocked by an operator",
   "AdminAuditEvent.userUnblocked": "Unblocked by an operator",
@@ -1059,6 +1060,8 @@ export default {
     "other": "Email queued on {date} for {count} subscribers.",
   },
   "AdminBlogEditor.willEmail": "Emailed to the <list>{list}</list> list when it goes live.",
+  "AdminBlogEditor.newsletterHeld":
+    "Newsletter not sent: the post has been live for over a week. To send it, unpublish the post and publish it again.",
   "AdminBlogEditor.significant":
     "Major update: the next save sets the post's Updated date to today",
   "AdminBlogUploadTokens.title": "Blog upload tokens",
@@ -2698,6 +2701,9 @@ export default {
   "AdminUser.blockTitle": "Block {name}?",
   "AdminUser.blockText":
     "They're signed out everywhere right away, and every way in is refused: password, Google, GitHub and API tokens. Their data stays. You can unblock them later.",
+  "AdminUser.blockBillingTitle": "Blocking doesn't cancel subscriptions",
+  "AdminUser.blockBillingText":
+    "They can't manage billing while blocked, and charges can continue. Open billing for:",
   "AdminUser.blocking": "Blocking…",
   "AdminUser.unblockTitle": "Unblock {name}?",
   "AdminUser.unblockText": "They can sign in again, and their API tokens work again.",

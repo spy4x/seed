@@ -8,7 +8,10 @@ import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { DEV_ADMIN_EMAIL } from "@server/auth/demo-accounts.ts"
 import { enqueueJob, OUTBOX_CLEANUP_JOB } from "@server/jobs/jobs.ts"
 import { queueSubscriberIssue } from "@server/jobs/subscriber-issue.ts"
-import { IMAGE_WIDTHS_JOB } from "@server/files/images.ts"
+import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "@server/files/images.ts"
+import { PostgresCatalog } from "@server/catalog/postgres-catalog.ts"
+import { SAMPLE_CATALOG_ITEMS, seedSampleCatalog } from "@server/catalog/sample-catalog.ts"
+import { seedCatalogPhotos } from "../../apps/worker/demo/catalog-photos.ts"
 import { createListCrypto } from "@server/subscribers/subscribers.ts"
 import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
@@ -450,7 +453,7 @@ Deno.test("the reset gives the demo post one video and one Short, and a second r
 
     await resetDemo(sql, options, DAY)
     expect(await sql`SELECT id, kind, file_key FROM post_videos ORDER BY kind`).toEqual(first)
-    expect(files.stored.size).toBe(2)
+    expect([...files.stored.keys()].filter((key) => key.startsWith(`blog/videos/`))).toHaveLength(2)
   })
 })
 
@@ -516,5 +519,160 @@ Deno.test("a post a file moved earlier publishes and mails on the new day, once,
     expect(fridayJobs).toHaveLength(1)
     expect(await processor.drainOnce()).toMatchObject({ claimed: 1, failed: 0 })
     expect(await state()).toEqual(published)
+  })
+})
+
+/** Each sample item's photos, with the image row behind each one. */
+async function catalogPhotos(sql: postgres.Sql) {
+  return await sql<
+    { itemId: string; id: string; objectKey: string; alt: string; colourId: string | null }[]
+  >`
+    SELECT p.item_id, p.id, im.object_key, p.alt->>'en' AS alt, p.colour_id
+    FROM catalog_photos p JOIN images im ON im.id = p.id ORDER BY p.item_id, p.position
+  `
+}
+
+const SAMPLE_IDS = SAMPLE_CATALOG_ITEMS.map((item) => item.id)
+
+Deno.test("a reset gives each sample catalog item one photo with a file store, and none without (#1350)", async () => {
+  await withSchema(async (sql) => {
+    const options = { subscribers: SUBSCRIBERS, admins: null }
+    await resetDemo(sql, options, DAY)
+    expect(await catalogPhotos(sql)).toHaveLength(0)
+
+    const files = fakeFiles()
+    await resetDemo(sql, { ...options, files }, DAY)
+
+    const photos = await catalogPhotos(sql)
+    expect(photos.map((photo) => photo.itemId)).toEqual(SAMPLE_IDS)
+    expect(photos.map((photo) => photo.colourId)).toEqual(
+      SAMPLE_CATALOG_ITEMS.map((item) => item.fields.colours[0]?.id ?? null),
+    )
+    for (const photo of photos) expect(photo.alt).toBeTruthy()
+    expect([...files.stored.keys()].sort()).toEqual(photos.map((photo) => photo.objectKey).sort())
+    const jobs = await sql<{ id: string }[]>`
+      SELECT aggregate_id AS id FROM outbox_events
+      WHERE event_kind = ${IMAGE_PROCESS_JOB} AND processed_at IS NULL
+    `
+    expect(jobs.map((job) => job.id).sort()).toEqual(photos.map((photo) => photo.id).sort())
+  })
+})
+
+Deno.test("a second reset queues the old catalog photos' originals and widths for deletion, and no new one", async () => {
+  await withSchema(async (sql) => {
+    const options = { subscribers: SUBSCRIBERS, admins: null, files: fakeFiles() }
+    await resetDemo(sql, options, DAY)
+    const old = await catalogPhotos(sql)
+    expect(old).toHaveLength(SAMPLE_IDS.length)
+    // The width the worker's job would have made of each original.
+    for (const photo of old) {
+      await sql`
+        INSERT INTO image_variants (object_key, image_id, content_type, width, height)
+        VALUES (${`${photo.objectKey}/480.webp`}, ${photo.id}, 'image/webp', 480, 640)
+      `
+    }
+
+    await resetDemo(sql, options, DAY)
+
+    const queued = (await sql<{ objectKey: string }[]>`SELECT object_key FROM file_deletions`)
+      .map((row) => row.objectKey)
+    for (const photo of old) {
+      expect(queued).toContain(photo.objectKey)
+      expect(queued).toContain(`${photo.objectKey}/480.webp`)
+    }
+    const fresh = await catalogPhotos(sql)
+    expect(fresh).toHaveLength(SAMPLE_IDS.length)
+    for (const photo of fresh) expect(queued).not.toContain(photo.objectKey)
+    const images = await sql<{ id: string }[]>`SELECT id FROM images`
+    expect(images.map((image) => image.id).sort()).toEqual(fresh.map((photo) => photo.id).sort())
+  })
+})
+
+Deno.test("seeding the catalog photos again adds nothing", async () => {
+  await withSchema(async (sql) => {
+    await seedSampleCatalog(sql)
+    const files = fakeFiles()
+    await seedCatalogPhotos(sql, files)
+    const first = await catalogPhotos(sql)
+    expect(first).toHaveLength(SAMPLE_IDS.length)
+
+    await seedCatalogPhotos(sql, files)
+
+    expect(await catalogPhotos(sql)).toEqual(first)
+    expect(files.stored.size).toBe(SAMPLE_IDS.length)
+  })
+})
+
+Deno.test("the catalog photo seed leaves an operator's photo alone and skips a deleted item", async () => {
+  await withSchema(async (sql) => {
+    await seedSampleCatalog(sql)
+    const catalog = new PostgresCatalog(sql)
+    const actor = { userId: null, requestId: null }
+    const [own, deleted, vanishing, ...others] = SAMPLE_IDS
+    const ownPhoto = uuidV7()
+    await catalog.addPhoto(own, ownPhoto, `catalog/${ownPhoto}/own`, actor)
+    const remove = async (id: string) =>
+      await catalog.deleteItem(id, (await catalog.getItem(id))!.version, actor)
+    await remove(deleted)
+    const files = fakeFiles()
+    // The third item goes away while its picture is being stored.
+    let puts = 0
+    const put = async (key: string, bytes: Uint8Array) => {
+      if (++puts === 1) await remove(vanishing)
+      await files.put(key, bytes)
+    }
+
+    await seedCatalogPhotos(sql, { put, delete: files.delete })
+
+    const photos = await catalogPhotos(sql)
+    expect(photos.map((photo) => photo.itemId)).toEqual([own, ...others])
+    expect(photos[0].id).toBe(ownPhoto)
+    expect([...files.stored.keys()].sort()).toEqual(
+      photos.slice(1).map((photo) => photo.objectKey).sort(),
+    )
+  })
+})
+
+Deno.test("a catalog photo the store fails to take leaves no stored file, and a retry gives all six", async () => {
+  await withSchema(async (sql) => {
+    await seedSampleCatalog(sql)
+    const files = fakeFiles()
+    // The store keeps the third file and then loses its answer.
+    let puts = 0
+    const put = async (key: string, bytes: Uint8Array) => {
+      await files.put(key, bytes)
+      if (++puts === 3) throw new Error(`the store did not answer`)
+    }
+    const flaky = { put, delete: files.delete }
+    const keys = async () => (await catalogPhotos(sql)).map((photo) => photo.objectKey).sort()
+
+    await expect(seedCatalogPhotos(sql, flaky)).rejects.toThrow(`the store did not answer`)
+    expect([...files.stored.keys()].sort()).toEqual(await keys())
+
+    await seedCatalogPhotos(sql, flaky)
+    expect(await keys()).toHaveLength(SAMPLE_IDS.length)
+    expect([...files.stored.keys()].sort()).toEqual(await keys())
+  })
+})
+
+Deno.test("a catalog photo the database refuses has its stored bytes deleted or queued", async () => {
+  await withSchema(async (sql) => {
+    await seedSampleCatalog(sql)
+    await sql.unsafe(`
+      CREATE FUNCTION refuse_photo() RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN RAISE EXCEPTION 'no photo today'; END; $$;
+      CREATE TRIGGER refuse_photo BEFORE INSERT ON catalog_photos
+      FOR EACH ROW EXECUTE FUNCTION refuse_photo();
+    `)
+    const files = fakeFiles()
+
+    await expect(seedCatalogPhotos(sql, files)).rejects.toThrow(`no photo today`)
+    expect(files.stored.size).toBe(0)
+
+    const refusing = { put: files.put, delete: () => Promise.reject(new Error(`store down`)) }
+    await expect(seedCatalogPhotos(sql, refusing)).rejects.toThrow(`no photo today`)
+    const queued = await sql<{ objectKey: string }[]>`SELECT object_key FROM file_deletions`
+    expect(queued.map((row) => row.objectKey)).toEqual([...files.stored.keys()])
+    expect(files.stored.size).toBe(1)
   })
 })

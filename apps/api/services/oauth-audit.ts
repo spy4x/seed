@@ -39,6 +39,29 @@ export function notingFoundKeys(store: AuthStore, found: AuthKey[]): AuthStore {
 }
 
 /**
+ * `store`, running `lock` before each read of a user. A link reads its user once the provider has
+ * answered and before it touches a key or an address. A lock taken here is therefore never held
+ * while the provider answers, and comes before the rows a removal takes after the account's.
+ */
+export function lockingBeforeUser(
+  store: AuthStore,
+  lock: (userId: number) => Promise<void>,
+): AuthStore {
+  return new Proxy(store, {
+    get(target, name, receiver) {
+      if (name === "findUser") {
+        return async (userId: number) => {
+          await lock(userId)
+          return await target.findUser(userId)
+        }
+      }
+      const value = Reflect.get(target, name, receiver)
+      return typeof value === "function" ? value.bind(target) : value
+    },
+  })
+}
+
+/**
  * `store`, noting in `taken` each password claim to an address that a write took away. The
  * package deletes every other user's unproven claim to an address as it writes a key that
  * proves it (a new user's first key, or a key added to a user) and reports nothing. So the

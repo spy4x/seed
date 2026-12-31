@@ -611,6 +611,7 @@ function groupProps(calls: unknown[][], props: Partial<AdminGroupScreenProps> = 
     error: null,
     files,
     filesError: null,
+    filesRefused: false,
     fileFilter: { query: ``, page: 1 },
     onFileFilter: (filter) => void calls.push([`filter`, filter]),
     onRetryFiles: () => void calls.push([`retry`]),
@@ -1102,6 +1103,18 @@ describe(`one group in the admin app`, () => {
     expect(has(`[role=search]`)).toBe(true)
     await press(`[data-e2e=admin-group-files-error]`, `Try again`)
     expect(calls).toEqual([[`retry`]])
+  })
+
+  it(`says why the files are refused, with nothing to retry or search`, async () => {
+    const refusal = `The public demo's admin account can't do this.`
+    await mount(
+      <AdminGroupScreen
+        {...groupProps([], { tab: `files`, files: null, filesError: refusal, filesRefused: true })}
+      />,
+    )
+    expect(find(`[data-e2e=admin-group-files-refused]`).textContent).toBe(refusal)
+    expect(has(`[data-e2e=admin-group-files-error]`)).toBe(false)
+    expect(has(`[role=search]`)).toBe(false)
   })
 
   it(`shows why a download failed above the list`, async () => {

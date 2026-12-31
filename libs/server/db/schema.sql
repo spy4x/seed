@@ -485,14 +485,16 @@ CREATE INDEX idx_user_settings_selected_group
     ON user_settings (selected_group_id)
     WHERE selected_group_id IS NOT NULL;
 
--- Password reset by e-mail. See migrations 2026_10_06_0001_password_reset.sql and
--- 2026_12_14_0002_email_codes.sql (a code, waited for in the browser that asked).
+-- Password reset by e-mail. See migrations 2026_10_06_0001_password_reset.sql,
+-- 2026_12_14_0002_email_codes.sql (a code, waited for in the browser that asked) and
+-- 2027_02_10_0030_reset_finished.sql (a finished reset, kept so its last step can be sent again).
 CREATE TABLE password_reset_requests (
     id UUID PRIMARY KEY,
     email TEXT NOT NULL,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
     by_operator BOOLEAN DEFAULT false NOT NULL,
+    finished_token_hash TEXT,
     CONSTRAINT password_reset_requests_email_check CHECK (length(email) BETWEEN 3 AND 254)
 );
 
@@ -610,9 +612,11 @@ CREATE TABLE subscriptions (
     active_since TIMESTAMPTZ,
     -- When the provider first reported this subscription canceled; any other status clears it.
     canceled_at TIMESTAMPTZ,
-    -- Whether the provider reports this subscription on the founding rate. Added last by
+    -- Whether the provider reports this subscription on the founding rate. Added by
     -- migration 2027_02_10_0006_billing_founding_places.sql.
     founding BOOLEAN DEFAULT FALSE NOT NULL,
+    -- A late failure can correct grace only after the last known non-overdue state.
+    grace_after TIMESTAMPTZ,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
     CONSTRAINT subscriptions_past_due_since_check
@@ -659,6 +663,7 @@ CREATE TABLE user_subscriptions (
     billing_period INT2,
     active_since TIMESTAMPTZ,
     canceled_at TIMESTAMPTZ,
+    grace_after TIMESTAMPTZ,
     CONSTRAINT user_subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT user_subscriptions_provider_event_rank_check
         CHECK (provider_event_rank BETWEEN 1 AND 3),
@@ -680,6 +685,44 @@ CREATE TABLE billing_events (
     received_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT billing_events_event_type_check CHECK (event_type BETWEEN 1 AND 7)
 );
+
+-- A provider can retry a delivery or issue another event for the same transition.
+CREATE TABLE billing_dispute_events (
+    event_id TEXT PRIMARY KEY,
+    dispute_id TEXT NOT NULL,
+    phase TEXT NOT NULL CHECK (phase IN ('created', 'closed')),
+    occurred_at TIMESTAMPTZ NOT NULL,
+    charge_id TEXT NOT NULL,
+    payment_intent_id TEXT,
+    status TEXT NOT NULL,
+    evidence_due_by TIMESTAMPTZ,
+    -- The id its operator alert is queued under; null asks for no alert.
+    alert_id UUID UNIQUE,
+    disputed_amount BIGINT,
+    disputed_currency TEXT,
+    disputed_decimals SMALLINT,
+    customer_id TEXT,
+    charged_at TIMESTAMPTZ,
+    UNIQUE (dispute_id, phase)
+);
+
+-- A close wins regardless of delivery order. Either event can supply the payment intent, the
+-- customer and the payment date. The amount, its currency and its decimals come from one event.
+CREATE VIEW billing_disputes AS
+SELECT dispute_id, COALESCE(c.charge_id, o.charge_id) AS charge_id,
+       COALESCE(c.payment_intent_id, o.payment_intent_id) AS payment_intent_id,
+       COALESCE(c.phase, o.phase) AS phase, COALESCE(c.status, o.status) AS status,
+       COALESCE(c.occurred_at, o.occurred_at) AS occurred_at,
+       CASE WHEN c.event_id IS NULL THEN o.evidence_due_by END AS evidence_due_by,
+       COALESCE(c.disputed_amount, o.disputed_amount) AS disputed_amount,
+       CASE WHEN c.disputed_amount IS NULL THEN o.disputed_currency ELSE c.disputed_currency END
+           AS disputed_currency,
+       CASE WHEN c.disputed_amount IS NULL THEN o.disputed_decimals ELSE c.disputed_decimals END
+           AS disputed_decimals,
+       COALESCE(c.customer_id, o.customer_id) AS customer_id,
+       COALESCE(c.charged_at, o.charged_at) AS charged_at
+FROM (SELECT * FROM billing_dispute_events WHERE phase = 'created') o
+FULL JOIN (SELECT * FROM billing_dispute_events WHERE phase = 'closed') c USING (dispute_id);
 
 CREATE TABLE billing_invoices (
     invoice_id TEXT PRIMARY KEY,
@@ -975,7 +1018,8 @@ CREATE INDEX idx_app_credentials_user_id ON app_credentials (user_id, created_at
 
 -- The audit rows of an account: sign-in, sign-out, profile, sessions and personal API tokens. See
 -- migration 2026_01_26_0002_auth_profiles_audit.sql and, for the event types, the migrations that
--- widen the check (the last is 2027_01_28_0003_app_credentials.sql). `identifier` is
+-- widen the check (the last is 2027_02_10_0028_product_audit_events.sql). Event types from 1000 up
+-- are for products built on Seed. `identifier` is
 -- plain text with no foreign key, so a row outlives what it names.
 CREATE TABLE auth_audits (
     id SERIAL PRIMARY KEY,
@@ -988,7 +1032,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]))
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57]) OR event_type >= 1000)
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);
@@ -1737,6 +1781,10 @@ CREATE TABLE blog_channels (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     version INT4 DEFAULT 1 NOT NULL,
     auto_post BOOLEAN DEFAULT false NOT NULL,
+    copy_delay_days INTEGER DEFAULT 0 NOT NULL,
+    CONSTRAINT blog_channels_copy_delay_check CHECK (
+        copy_delay_days BETWEEN 0 AND 365 AND (copy_delay_days = 0 OR kind IN ('devto', 'hashnode'))
+    ),
     CONSTRAINT blog_channels_utm_source_unique UNIQUE (utm_source),
     CONSTRAINT blog_channels_kind_check CHECK (kind IN (
         'devto', 'telegram', 'mastodon', 'bluesky', 'hashnode', 'linkedin', 'youtube', 'x',
@@ -2406,6 +2454,7 @@ CREATE TABLE group_import_uploads (
     preview JSONB,
     result JSONB,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    purpose TEXT DEFAULT 'group' NOT NULL,
     CONSTRAINT group_import_uploads_byte_size_check CHECK (byte_size > 0)
 );
 

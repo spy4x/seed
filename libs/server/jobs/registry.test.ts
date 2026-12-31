@@ -6,6 +6,7 @@ import {
   BLOG_CROSSPOST_JOB,
   BLOG_INDEXNOW_JOB,
   BLOG_POST_JOBS,
+  BLOG_PUBLISH_DUE_JOB,
   BLOG_PUBLISH_JOB,
   BLOG_SHARE_READ_JOB,
   BLOG_SHARE_RESULTS_JOB,
@@ -17,6 +18,7 @@ import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts
 import { FOUNDING_RELEASES_JOB } from "../billing/founding-releases.ts"
 import { REFERRAL_REWARDS_JOB } from "../billing/referral-rewards.ts"
 import { SEAT_SYNC_JOB } from "../billing/seat-sync.ts"
+import { DISPUTE_ALERT_JOB } from "../billing/dispute-alerts.ts"
 import { HANDOVER_CANCEL_JOB } from "../billing/handover-cancel.ts"
 import { DUPLICATE_SUBSCRIPTION_JOB } from "../billing/duplicate-subscriptions.ts"
 import { OWNED_PLAN_CANCEL_JOB } from "../billing/owned-plans.ts"
@@ -59,6 +61,7 @@ const QUEUED_KINDS = [
   SEAT_SYNC_JOB,
   HANDOVER_CANCEL_JOB,
   DUPLICATE_SUBSCRIPTION_JOB,
+  DISPUTE_ALERT_JOB,
   PASSWORD_RESET_MAIL_JOB,
   EMAIL_CODE_MAIL_JOB,
   SIGN_UP_CODE_MAIL_JOB,
@@ -90,6 +93,7 @@ const QUEUED_KINDS = [
   SUBSCRIBER_WELCOME_MAIL_JOB,
   SUBSCRIBER_SEND_ISSUE_JOB,
   BLOG_PUBLISH_JOB,
+  BLOG_PUBLISH_DUE_JOB,
   BLOG_INDEXNOW_JOB,
   CATALOG_INDEXNOW_JOB,
   BLOG_CROSSPOST_JOB,
@@ -120,7 +124,7 @@ describe(`job registry`, () => {
     }
   })
 
-  it(`repeats the nightly cleanup at 03:00 UTC and the gift endings at 03:30 UTC, and the referral rewards, the sharing results read and the weekly digest queue hourly`, () => {
+  it(`repeats the nightly cleanup at 03:00 UTC and the gift endings at 03:30 UTC, and the referral rewards, the sharing results read, the weekly digest queue and the due blog posts hourly`, () => {
     expect(repeatSchedules(JOBS)).toEqual({
       repeatEveryMs: {},
       repeatCron: {
@@ -128,6 +132,7 @@ describe(`job registry`, () => {
         [GIFT_ENDINGS_JOB]: `30 3 * * *`,
         [FOUNDING_RELEASES_JOB]: `*/5 * * * *`,
         [REFERRAL_REWARDS_JOB]: `41 * * * *`,
+        [BLOG_PUBLISH_DUE_JOB]: `29 * * * *`,
         [BLOG_SHARE_RESULTS_JOB]: `17 * * * *`,
         [WEEKLY_DIGEST_SCHEDULE_JOB]: `5 * * * *`,
       },

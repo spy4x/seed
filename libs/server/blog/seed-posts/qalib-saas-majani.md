@@ -4,7 +4,7 @@ language: ar
 translationOf: free-saas-boilerplate
 title: هل يوجد قالب SaaS مجاني مفتوح المصدر؟ مقارنة صادقة بين سبعة خيارات
 seoTitle: "قالب SaaS مجاني مفتوح المصدر: مقارنة بين 7 قوالب"
-description: نعم. Seed وOpen SaaS وNext.js SaaS Starter وixartz وApptension وBoxyHQ وMakerkit Lite مجانية ومفتوحة المصدر. ماذا يقدّم كل منها، ومن يدعم العربية من اليمين إلى اليسار، ومتى تختار أيّها.
+description: نعم. Seed وOpen SaaS وNext.js SaaS Starter وixartz وApptension وBoxyHQ وMakerkit Lite مجانية ومفتوحة المصدر. ما في كل منها، ومن يدعم العربية، ومتى تختاره.
 tldr:
   - نعم، توجد عدة قوالب SaaS مجانية ومفتوحة المصدر، وأفضلها يأتي بتسجيل الدخول والدفع ولوحة التحكم جاهزة.
   - النسخ المجانية من القوالب المدفوعة كثيرًا ما تحذف الدفع أو الفرق بالذات.
@@ -39,6 +39,8 @@ Apache-2.0. الفرق الحقيقي فيما تتركه كل نسخة مجان
 | [BoxyHQ SaaS Starter Kit][boxy]    | Apache-2.0 | Next.js وPrisma وPostgres    | فرق بأدوار                       | اشتراكات Stripe لكل فريق         | أزرار Vercel وHeroku وDigitalOcean         |
 | [Makerkit Lite][mk]                | MIT        | Next.js وSupabase            | ليست في Lite                     | ليس في Lite                      | أي استضافة تشغّل Next.js                    |
 
+لم يعد Lemon Squeezy يقبل تسجيلات جديدة، و[سيتوقف عن العمل في 31 مارس 2027][lemon].
+
 «غير مذكورة» تعني أن صفحة المشروع لا تذكرها. ربما توجد في مكان ما من الكود، لكنك لن تجدها معلنة.
 
 ## أيّها يدعم العربية من اليمين إلى اليسار؟
@@ -61,8 +63,8 @@ Apache-2.0. الفرق الحقيقي فيما تتركه كل نسخة مجان
 
 إن كانت لديك شركة في الإمارات أو في بلد آخر يدعمه Stripe، فإن Seed وغيره يعمل كما هو.
 
-وإلا فأمامك Open SaaS الذي يدعم أيضًا Polar وLemon Squeezy، وهما «تاجر مسجَّل» يبيع باسمك ويتولى الضرائب
-([Polar][polar]، [Lemon Squeezy][lemon]). راجع قائمة الدول لديهما أولًا.
+وإلا فأمامك Open SaaS الذي يدعم أيضًا [Polar][polar]، وهو «تاجر مسجَّل» يبيع باسمك ويتولى الضرائب.
+راجع قائمة الدول لديه أولًا.
 
 ويبقى خيار بوابة دفع محلية مكان Stripe. في Seed يتركّز كود الفوترة في وحدة billing الموصوفة في
 [docs/billing.md][billing]، لكن استبدال المزوّد يبقى عمل أيام.
@@ -112,4 +114,4 @@ Apache-2.0. الفرق الحقيقي فيما تتركه كل نسخة مجان
 [app-locales]: https://github.com/apptension/saas-boilerplate/tree/master/packages/webapp-libs/webapp-core/src/translations
 [ix-locales]: https://github.com/ixartz/SaaS-Boilerplate/tree/main/src/locales
 [polar]: https://polar.sh
-[lemon]: https://www.lemonsqueezy.com
+[lemon]: https://www.lemonsqueezy.com/

@@ -277,6 +277,9 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
       if (keys.length === 0) return ReviewOutcome.AlreadyEnded
       if (answer === "keep") {
         await tx.signInReview.end(user.id)
+        await tx.authAudit.insert(
+          deps.auditRow(c, user.id, AuthAuditEventType.SIGN_IN_METHODS_KEPT),
+        )
         return ReviewOutcome.Kept
       }
       const password = (await tx.authStore.listKeys(user.id))

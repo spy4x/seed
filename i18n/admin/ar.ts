@@ -222,6 +222,7 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "تم حذف بيانات اعتماد تطبيق",
   "AdminAuditEvent.methodLinked": "أُضيفت طريقة لتسجيل الدخول",
   "AdminAuditEvent.methodUnlinked": "أُزيلت طريقة لتسجيل الدخول",
+  "AdminAuditEvent.methodsKept": "تم الاحتفاظ بجميع طرق تسجيل الدخول بعد إعادة تعيين كلمة المرور",
   "AdminAuditEvent.addressTaken": "استُخدم بريد إلكتروني غير مؤكَّد في حساب آخر",
   "AdminAuditEvent.userBlocked": "حظره مشغّل",
   "AdminAuditEvent.userUnblocked": "ألغى مشغّل حظره",
@@ -1171,6 +1172,8 @@ export default {
     "other": "أُضيف البريد إلى قائمة الانتظار في {date} لـ {count} مشترك.",
   },
   "AdminBlogEditor.willEmail": "تُرسل إلى قائمة <list>{list}</list> عند نشرها.",
+  "AdminBlogEditor.newsletterHeld":
+    "لم تُرسل النشرة البريدية: مضى على نشر التدوينة أكثر من أسبوع. لإرسالها، ألغِ نشر التدوينة ثم انشرها من جديد.",
   "AdminBlogEditor.significant": "تحديث كبير: الحفظ التالي يجعل تاريخ «آخر تحديث» للتدوينة اليوم",
   "AdminBlogUploadTokens.title": "رموز رفع المدونة",
   "AdminBlogUploadTokens.subtitle": "رموز يرفع بها برنامج نصي فيديو المنشور.",
@@ -3044,6 +3047,9 @@ export default {
   "AdminUser.blockTitle": "حظر {name}؟",
   "AdminUser.blockText":
     "سيُسجَّل خروجه من كل مكان فورًا، وستُرفض كل طرق الدخول: كلمة المرور وGoogle وGitHub ورموز API المميزة. تبقى بياناته كما هي، ويمكنك إلغاء حظره لاحقًا.",
+  "AdminUser.blockBillingTitle": "الحظر لا يلغي الاشتراكات",
+  "AdminUser.blockBillingText":
+    "لا يستطيع إدارة الفوترة أثناء حظره، وقد يستمر تحصيل المبالغ. افتح الفوترة لكل مجموعة:",
   "AdminUser.blocking": "جارٍ الحظر…",
   "AdminUser.unblockTitle": "إلغاء حظر {name}؟",
   "AdminUser.unblockText":

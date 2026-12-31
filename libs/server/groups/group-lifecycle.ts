@@ -15,6 +15,7 @@ import {
 import { BillingStatus } from "@domain/billing"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { auditText } from "./audit.ts"
 import { GroupNotActiveError, lockActorRole, recordAccessChange } from "./group-change-log.ts"
 import {
   accountFirstGroupName,
@@ -222,7 +223,7 @@ export async function renameGroup(
     )[0]
     if (!renamed) return null
     await auditGroupEvent(transaction, groupId, actorId, GROUP_RENAMED_EVENT, requestId, {
-      details: { from: before.name.slice(0, 100), to: renamed.name.slice(0, 100) },
+      details: { from: auditText(before.name), to: auditText(renamed.name) },
     })
     const sequence = await recordTxGroupChange(transaction, groupId, actorId, GROUP_RENAMED_EVENT)
     return { ...renamed, role, changeSequence: sequence }
