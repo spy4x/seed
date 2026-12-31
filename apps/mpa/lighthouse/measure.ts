@@ -118,10 +118,11 @@ async function sampled(
 
 /**
  * Measures with `config` and returns Lighthouse CI's exit code. A busy CPU lowers lab
- * performance, so when only performance failed and the host was busy (load at or above its thread
- * count) at any time during the run, it waits for a quiet host again and measures the failed pages
- * once more, three runs each, with the same budgets; that second result decides. Every other
- * failure is final at once.
+ * performance, and one sample can catch a short stall that the load does not show. So when only
+ * performance failed, and `config` takes one sample per page or the host was busy (load at or above
+ * its thread count) at any time during the run, it waits for a quiet host again and measures the
+ * failed pages once more, three runs each, with the same budgets; that second result decides.
+ * Every other failure is final at once.
  */
 export async function measure(
   config: string,
@@ -144,15 +145,17 @@ export async function measure(
   )
   if (!onlyPerformance) return final(`not only performance failed`, first.code)
   const peak = `peak load ${round(first.peak)}`
-  if (first.peak < deps.cpus) {
+  const full = await deps.readConfig(config)
+  const busy = first.peak >= deps.cpus
+  if (!busy && full.ci.collect.numberOfRuns !== 1) {
     return final(`the host stayed quiet, ${peak} is below ${deps.cpus} threads`, first.code)
   }
   const url = [...new Set(failures.map((failure) => failure.url))]
   deps.log(
-    `measuring again: only performance failed and the host was busy (${peak} on ${deps.cpus} ` +
-      `threads): ${url.join(`, `)}`,
+    `measuring again: only performance failed and ${
+      busy ? `the host was busy` : `each page had one sample`
+    } (${peak} on ${deps.cpus} threads): ${url.join(`, `)}`,
   )
-  const full = await deps.readConfig(config)
   await deps.writeConfig(againConfig, {
     ...full,
     ci: { ...full.ci, collect: { ...full.ci.collect, url, numberOfRuns: 3 } },

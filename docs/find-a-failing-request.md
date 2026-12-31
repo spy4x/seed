@@ -72,13 +72,13 @@ store (`VLOGS_URL`), run the query there.
 
 ## What to look for
 
-| Line                             | What it tells you                                              |
-| -------------------------------- | -------------------------------------------------------------- |
-| `level` is `error`               | The cause. The stack is in `data` for an unhandled error, else in `error` or `data`. |
-| `msg` starts `<--`               | The request arrived. With no `-->` line, it was not answered.  |
-| `msg` starts `-->`               | The answer: method, path, status and time.                     |
-| `route`, on the `-->` line       | The handler's pattern. `/api/*` means no handler ran: the address is unknown, or a check refused the request first. |
-| `jobId`, `kind` (the worker)     | A job this request queued ([Background jobs](jobs.md)).        |
+| Line                         | What it tells you                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `level` is `error`           | The cause. The stack is in `data` for an unhandled error, else in `error` or `data`.                                |
+| `msg` starts `<--`           | The request arrived. With no `-->` line, it was not answered.                                                       |
+| `msg` starts `-->`           | The answer: method, path, status and time.                                                                          |
+| `route`, on the `-->` line   | The handler's pattern. `/api/*` means no handler ran: the address is unknown, or a check refused the request first. |
+| `jobId`, `kind` (the worker) | A job this request queued ([Background jobs](jobs.md)).                                                             |
 
 Terminal colour codes may surround the status. A refusal such as a 404 has no `error` line: its
 reason is in the answer's body.

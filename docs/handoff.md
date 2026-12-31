@@ -130,15 +130,15 @@ ADR 002 reverses part of ADR 001. In short:
 
 Documentation drifts here, so check status before believing anything.
 
-| Document                                            | Status                                                                                                                               |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `docs/decisions/001-deno-platform-template.md`      | Authoritative, except transport and sync rules, which ADR 002 replaced                                                               |
-| `docs/decisions/002-realtime-transport-and-sync.md` | Authoritative, except "Transport per app", which ADR 003 amended |
-| `docs/decisions/003-swappable-transport-and-local-data.md` | Authoritative. Most recent decision |
-| `docs/archive/`                                     | Superseded designs. Each says on its first line what replaced it and what still stands                                               |
-| `docs/stack.md`                                     | Current. What is actually running and deployed                                                                                       |
-| `docs/principles.md`                                | Current, general                                                                                                                     |
-| `docs/woodpecker-ci-setup.md`                       | Current. The one list of CI's steps                                                                                                  |
+| Document                                                   | Status                                                                                 |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `docs/decisions/001-deno-platform-template.md`             | Authoritative, except transport and sync rules, which ADR 002 replaced                 |
+| `docs/decisions/002-realtime-transport-and-sync.md`        | Authoritative, except "Transport per app", which ADR 003 amended                       |
+| `docs/decisions/003-swappable-transport-and-local-data.md` | Authoritative. Most recent decision                                                    |
+| `docs/archive/`                                            | Superseded designs. Each says on its first line what replaced it and what still stands |
+| `docs/stack.md`                                            | Current. What is actually running and deployed                                         |
+| `docs/principles.md`                                       | Current, general                                                                       |
+| `docs/woodpecker-ci-setup.md`                              | Current. The one list of CI's steps                                                    |
 
 A new ADR supersedes rather than rewrites: ADR 001 keeps its text and carries a
 pointer. Do not edit accepted decisions in place.

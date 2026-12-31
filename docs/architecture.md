@@ -14,15 +14,15 @@ You need:
 
 ## The apps
 
-| App           | What it is                                                                         |
-| ------------- | ---------------------------------------------------------------------------------- |
-| `apps/spa`    | The product, a Preact and Vite PWA. It keeps an offline copy in IndexedDB          |
-| `apps/admin`  | The operator area, on a host of its own ([Admin modules](admin-modules.md))        |
-| `apps/mpa`    | The public website. It renders on the server and works without JavaScript          |
-| `apps/api`    | Hono: REST, the call route, the WebSocket, auth and CQRS dispatch                  |
-| `apps/worker` | Runs the outbox jobs: mail, Telegram notices, data exports and the nightly cleanup |
-| `apps/android` | The Android app: opens the hosted SPA ([The Android app](android.md))             |
-| `apps/ios`    | The iOS app: opens the hosted SPA ([The iOS app](ios.md))                          |
+| App            | What it is                                                                         |
+| -------------- | ---------------------------------------------------------------------------------- |
+| `apps/spa`     | The product, a Preact and Vite PWA. It keeps an offline copy in IndexedDB          |
+| `apps/admin`   | The operator area, on a host of its own ([Admin modules](admin-modules.md))        |
+| `apps/mpa`     | The public website. It renders on the server and works without JavaScript          |
+| `apps/api`     | Hono: REST, the call route, the WebSocket, auth and CQRS dispatch                  |
+| `apps/worker`  | Runs the outbox jobs: mail, Telegram notices, data exports and the nightly cleanup |
+| `apps/android` | The Android app: opens the hosted SPA ([The Android app](android.md))              |
+| `apps/ios`     | The iOS app: opens the hosted SPA ([The iOS app](ios.md))                          |
 
 The MPA has no session. It reads the API for the blog, contact links, the catalog and the
 newsletter. [Seed's apps](apps.md) says which a product keeps.
@@ -58,12 +58,12 @@ See `docs/deploy-updates.md`, “Roll back”.
 
 ## The libraries
 
-| Library       | What it holds                                                          |
-| ------------- | ---------------------------------------------------------------------- |
-| `libs/domain` | Business rules, commands, events and queries, one package per aggregate |
-| `libs/server` | Postgres repositories, jobs, mail and other server adapters           |
-| `libs/ui`     | The product's screens: props in, callbacks out                        |
-| `libs/platform` | The translation and keyboard shortcut helpers the apps share        |
+| Library         | What it holds                                                           |
+| --------------- | ----------------------------------------------------------------------- |
+| `libs/domain`   | Business rules, commands, events and queries, one package per aggregate |
+| `libs/server`   | Postgres repositories, jobs, mail and other server adapters             |
+| `libs/ui`       | The product's screens: props in, callbacks out                          |
+| `libs/platform` | The translation and keyboard shortcut helpers the apps share            |
 
 Generic code comes from the `@spy4x/*` packages on JSR, pinned to an exact version. Generic UI is
 `@spy4x/preact-*`.
@@ -78,15 +78,15 @@ product adds more in `SUBSCRIBER_LISTS` (`libs/domain/subscribers`), with no sch
 The API writes a `subscription_requests` row and an outbox job. Only the worker signs links and
 sends mail, as with a password reset.
 
-| Job                        | Queued by                                                       | The worker                                          |
-| -------------------------- | --------------------------------------------------------------- | --------------------------------------------------- |
-| `subscribers.confirm-mail` | `POST /api/subscribers`, alike for any address                  | Signs the confirm token, sends, deletes the request |
-| `subscribers.welcome-mail` | A successful confirm                                            | Sends the welcome, if the address is still listed   |
-| `subscribers.send-issue`   | `subscribers:send` ([how](development.md#mailing-list-issues))  | Sends the issue; a retry mails only who missed it   |
+| Job                        | Queued by                                                      | The worker                                          |
+| -------------------------- | -------------------------------------------------------------- | --------------------------------------------------- |
+| `subscribers.confirm-mail` | `POST /api/subscribers`, alike for any address                 | Signs the confirm token, sends, deletes the request |
+| `subscribers.welcome-mail` | A successful confirm                                           | Sends the welcome, if the address is still listed   |
+| `subscribers.send-issue`   | `subscribers:send` ([how](development.md#mailing-list-issues)) | Sends the issue; a retry mails only who missed it   |
 
-| Setting                        | What it does                                                    |
-| ------------------------------ | --------------------------------------------------------------- |
-| `SUBSCRIBERS_SECRET`           | Signs every link. At least 32 printable characters              |
+| Setting                        | What it does                                                           |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| `SUBSCRIBERS_SECRET`           | Signs every link. At least 32 printable characters                     |
 | `SUBSCRIBERS_PREVIOUS_SECRETS` | Comma-separated, optional. Still verifies links from before a rotation |
 
 The secret, and every previous one, must differ from `AUTH_COOKIE_SECRET`. So rotating cookies
@@ -150,10 +150,10 @@ The REST requests left out are those under `/api/auth`, `/api/admin`, `/api/sear
 events have their own limit of 30 per person per minute. The budget lives in Valkey, so it holds
 across API processes.
 
-| Who                        | Counted by                          | Commands a minute | Queries a minute |
-| -------------------------- | ----------------------------------- | ----------------- | ---------------- |
-| A signed-in person         | User id, every device together      | 120               | 600              |
-| Every guest on an address  | Client address (IPv6: its /48)      | 60                | 300              |
+| Who                       | Counted by                     | Commands a minute | Queries a minute |
+| ------------------------- | ------------------------------ | ----------------- | ---------------- |
+| A signed-in person        | User id, every device together | 120               | 600              |
+| Every guest on an address | Client address (IPv6: its /48) | 60                | 300              |
 
 | Setting                               | Default |
 | ------------------------------------- | ------- |
