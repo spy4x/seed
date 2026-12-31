@@ -700,6 +700,35 @@ describe("SignInMethods", () => {
     expect(asked).toEqual([[9, undefined]])
   })
 
+  it(`shows a failed passkey sign-in once inside the unlink dialog`, async () => {
+    let pressed = false
+    const props = methodsProps([], {
+      methods: [google],
+      providerProof: {
+        providers: ["google"],
+        fresh: false,
+        passkeys: true,
+        onPasskey: () => {
+          pressed = true
+        },
+      },
+    })
+    const mounted = await mount(<SignInMethods {...props} />)
+    await click("[data-e2e=sign-in-method-unlink-google]")
+    await click("[data-e2e=sign-in-method-unlink-confirm] [data-e2e=provider-proof-passkey]")
+    expect(pressed).toBe(true)
+
+    await act(() => render(<SignInMethods {...props} error="Passkey failed" />, mounted))
+
+    expect(document.querySelectorAll("[role=alert]").length).toBe(1)
+    expect(find("[data-e2e=sign-in-method-unlink-confirm] [role=alert]").textContent)
+      .toContain("Passkey failed")
+    await clickInDialog(`sign-in-method-unlink-confirm`, `Close`)
+    expect(mounted.querySelector("[role=alert]")).toBeNull()
+    await click("[data-e2e=sign-in-method-unlink-google]")
+    expect(mounted.querySelector("[role=alert]")).toBeNull()
+  })
+
   it("sends the person to Google before an unlink when the sign-in is not recent", async () => {
     const asked: (string | number)[] = []
     const github = { ...google, id: 9, kind: "github" as const }

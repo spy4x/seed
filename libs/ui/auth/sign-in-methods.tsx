@@ -486,6 +486,7 @@ export function SignInMethods(
               ? (
                 <>
                   <ProviderProofNotice proof={providerProof} next={profilePath("security")} />
+                  <ErrorState message={errorText} />
                   <DialogActions>
                     <Button type="button" variant="ghost" onClick={closeUnlink}>
                       {t.t(`EmailScreen.close`)}
