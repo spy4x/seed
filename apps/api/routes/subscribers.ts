@@ -65,8 +65,11 @@ export interface SubscribersRouteDependencies {
    * 503.
    */
   setup: SubscribersSetup | null
-  /** The store of one list. */
-  store: (list: SubscriberList) => SubscriberStore
+  /**
+   * The store of one list. Adding an address to it also queues the welcome mail, in `language`
+   * (the confirming page's, `null`: the product's main one); the worker sends it.
+   */
+  store: (list: SubscriberList, language: Language | null) => SubscriberStore
   /** The app's own address, as `config.webAppUrl`. */
   webAppUrl: string
   rateLimits: SubscriberRateLimits
@@ -75,12 +78,6 @@ export interface SubscribersRouteDependencies {
    * worker signs and sends it. The same writes for any address.
    */
   requestConfirmMail: (
-    list: SubscriberList,
-    email: string,
-    language: Language | null,
-  ) => Promise<void>
-  /** Queues the welcome mail after a confirm, in `language`; the worker sends it. */
-  requestWelcomeMail: (
     list: SubscriberList,
     email: string,
     language: Language | null,
@@ -135,8 +132,8 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
   let tickets: Promise<FormTickets> | undefined
   /** The form tickets, made on first use: only routes behind the "off" check call it. */
   const formTickets = () => tickets ??= createFormTickets(deps.setup!, deps.now)
-  const flows = new Map<SubscriberList, Promise<Omit<FlowDeps, `sendMail`>>>()
-  /** The flows of `list`; a welcome mail they send is written in `language`. */
+  const flows = new Map<SubscriberList, Promise<Omit<FlowDeps, `store` | `sendMail`>>>()
+  /** The flows of `list`; a welcome mail they queue is written in `language`. */
   const flowsFor = async (
     setup: SubscribersSetup,
     list: SubscriberList,
@@ -146,7 +143,6 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
     if (!found) {
       found = createListCrypto(setup, list).then((crypto) => ({
         crypto,
-        store: deps.store(list),
         links: {
           confirm: (token) =>
             subscriberConfirmLink(subscriberPagesUrl(setup, deps.webAppUrl), list, token),
@@ -158,9 +154,10 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
     }
     return {
       ...await found,
-      sendMail: async (mail) => {
-        if (mail.kind === `welcome`) await deps.requestWelcomeMail(list, mail.email, language)
-      },
+      // Per call: the store queues the welcome in this language, with this request's trace.
+      store: deps.store(list, language),
+      // The welcome, the one mail these flows send, is already queued by the store's `add`.
+      sendMail: () => Promise.resolve(),
     }
   }
   /** The list and token of a link's query, or `null` when either is missing or not ours. */

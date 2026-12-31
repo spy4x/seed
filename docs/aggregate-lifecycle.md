@@ -83,7 +83,9 @@ status), so a saved import's Undo works in the target.
 
 1. Write a `MovableAggregate` (`libs/server/groups/movable.ts`). It has a `kind`
    and `moveAll(sql, context)`. It moves the live rows inside the mover's transaction and returns
-   how many moved. Stamp the rows with `context.changeSequence`.
+   how many moved. Stamp the rows with `context.changeSequence`. An aggregate that can be large
+   splits them, as `moveNoteRows` does: each `CHANGES_PAGE_LIMIT` rows take the next sequence, and
+   the target group's `next_change_sequence` moves past the last, so the changes pull can page them.
 2. Reuse the repository's own move; never copy its SQL. `libs/server/notes/note-movable.ts` calls
    `moveNoteRows`, as `PostgresNoteRepository.move` does.
 3. Add it to `MOVABLE_AGGREGATES` in `apps/api/services/db-base.ts`. The list's order is the order

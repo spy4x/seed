@@ -160,6 +160,7 @@ function props(calls: unknown[][], extra: Partial<AdminGroupScreenProps> = {}) {
     error: null,
     files: null,
     filesError: null,
+    filesRefused: false,
     fileFilter: { query: ``, page: 1 },
     onFileFilter: () => {},
     onRetryFiles: () => {},

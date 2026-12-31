@@ -4,7 +4,7 @@ import { ImportStatus } from "@domain/imports"
 import { GroupRole } from "@domain/groups"
 import { UserRole } from "@domain/identity"
 import { DEV_ADMIN_EMAIL } from "@server/auth/demo-accounts.ts"
-import { STARTER_DATA_JOB, starterDataJob, WELCOME_NOTE_TITLE } from "@server/jobs/starter-data.ts"
+import { STARTER_DATA_JOB, starterDataJob } from "@server/jobs/starter-data.ts"
 import type { OutboxEvent } from "@spy4x/server/outbox"
 import { readOnboarding } from "@server/auth/onboarding.ts"
 import {
@@ -120,7 +120,7 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
     )
     const welcomes = await sql<{ late: number }[]>`
       SELECT COUNT(*)::int AS late FROM notes n JOIN users u ON u.id = n.created_by_user_id
-      WHERE n.title = ${WELCOME_NOTE_TITLE} AND n.created_at <> u.created_at
+      WHERE n.title = 'Welcome' AND n.created_at <> u.created_at
     `
     expect(welcomes[0].late).toBe(0)
     expect(counts.tags).toBe(data.groups.reduce((sum, group) => sum + group.tags.length, 0))
@@ -428,7 +428,7 @@ Deno.test("a visitor who signs up to the demo gets sample groups once and opens 
     expect(onboarding?.steps.noteCreated).toBe(false)
     expect(onboarding?.steps.memberInvited).toBe(false)
     const welcome = await sql`
-      SELECT 1 FROM notes WHERE title = ${WELCOME_NOTE_TITLE} AND created_by_user_id = ${userId}
+      SELECT 1 FROM notes WHERE title = 'Welcome' AND created_by_user_id = ${userId}
     `
     expect(welcome).toHaveLength(1)
     // The sample notes' files: stored, and on the notes of the visitor's groups.

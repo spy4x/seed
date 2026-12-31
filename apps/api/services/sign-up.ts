@@ -34,7 +34,7 @@ export enum SignUpOutcome {
   Created = 1,
   /** An account already uses the address. Nothing was created, and the sign-up is gone. */
   AccountExists = 2,
-  /** The code is wrong, or expired, or used up; the sign-up still waits. */
+  /** The code is wrong; the sign-up still waits. */
   WrongCode = 3,
   /** No sign-up waits: it took too long, the code was guessed at too often, or none was started. */
   Expired = 4,
@@ -45,6 +45,11 @@ export enum SignUpOutcome {
    * the switch page offers to sign in to that account with its password.
    */
   GuestTaken = 6,
+  /**
+   * No code works for the sign-up any more, as after a right one whose account could not be made:
+   * the sign-up still waits, and needs a new code.
+   */
+  DeadCode = 7,
 }
 
 /** The answer of {@link SignUpOperations.completeSignUp}. */
@@ -53,7 +58,13 @@ export type SignUpCompletion =
   | { outcome: SignUpOutcome.Created; signedIn: SignedIn; invitationAccepted: boolean }
   | { outcome: SignUpOutcome.AccountExists; email: string; account: ExistingAccount }
   | { outcome: SignUpOutcome.GuestKept; signedIn: SignedIn }
-  | { outcome: SignUpOutcome.WrongCode | SignUpOutcome.Expired | SignUpOutcome.GuestTaken }
+  | {
+    outcome:
+      | SignUpOutcome.WrongCode
+      | SignUpOutcome.Expired
+      | SignUpOutcome.GuestTaken
+      | SignUpOutcome.DeadCode
+  }
 
 /**
  * A sign-up waiting for its code. The page that asks for the code reads back its address and
@@ -366,6 +377,7 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
         await endSignUp(c, request.id)
         return { outcome: SignUpOutcome.Expired }
       }
+      if (checked === ChallengeOutcome.Missing) return { outcome: SignUpOutcome.DeadCode }
       if (checked !== ChallengeOutcome.Matched) return { outcome: SignUpOutcome.WrongCode }
 
       // Only now, with the mailbox proven, may the answer tell that an account uses the address.

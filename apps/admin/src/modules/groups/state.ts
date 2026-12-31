@@ -46,6 +46,8 @@ export interface GroupsFilesState {
   filter: AdminGroupFileFilter | null
   files: AdminGroupFiles | null
   error: string | null
+  /** Whether `error` is the public demo's refusal, which a retry cannot change. */
+  refused: boolean
   /** Why opening or downloading a file failed, or `null`. */
   notice: string | null
 }
@@ -74,6 +76,7 @@ const NO_FILES: GroupsFilesState = {
   filter: null,
   files: null,
   error: null,
+  refused: false,
   notice: null,
 }
 
@@ -253,9 +256,12 @@ export function createGroupsState(
     files.value = { ...NO_FILES, groupId, filter }
     const result = await request<AdminGroupFiles>(filesPath(groupId, filter))
     if (files.value.groupId !== groupId || files.value.filter !== filter) return
-    files.value = result.ok
-      ? { ...files.value, files: result.data, error: null }
-      : { ...files.value, files: null, error: result.error.message }
+    files.value = result.ok ? { ...files.value, files: result.data, error: null } : {
+      ...files.value,
+      files: null,
+      error: result.error.message,
+      refused: result.error.reason === `DEMO_REFUSED`,
+    }
   }
 
   async function loadGroup(groupId: string): Promise<void> {

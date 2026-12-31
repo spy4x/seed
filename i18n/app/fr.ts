@@ -3009,4 +3009,7 @@ export default {
   "GroupSpreadsheets.notSpreadsheets":
     "Non disponible en feuille de calcul (présent dans le fichier JSON) :",
   "FirstGroup.name": "Personnel",
+  "WelcomeNote.title": "Bienvenue",
+  "WelcomeNote.body":
+    "Ceci est une note. Modifiez-la, supprimez-la ou écrivez la vôtre\u00a0: elle est à vous.\n\nLes notes sont rangées dans des groupes. Votre premier groupe s’appelle «\u00a0{group}\u00a0»\u00a0; renommez-le ou créez-en d’autres depuis le menu des groupes.\nInvitez quelqu’un dans un groupe\u00a0: cette personne verra les mêmes notes en direct, avec le rôle que vous lui donnez.",
 } satisfies Catalog

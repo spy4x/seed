@@ -2700,4 +2700,7 @@ export default {
     "This group's data as spreadsheets: one CSV file for each kind of item, UTF-8 with a heading row. Dates and times are ISO 8601, in UTC. To move the group to another app, download the JSON file instead: only that file can be imported.",
   "GroupSpreadsheets.notSpreadsheets": "Not available as a spreadsheet (the JSON file holds them):",
   "FirstGroup.name": "Personal",
+  "WelcomeNote.title": "Welcome",
+  "WelcomeNote.body":
+    "This is a note. Edit it, delete it or write your own: it is yours.\n\nNotes live in a group. Your first group is called {group}; rename it or make more from the group menu.\nInvite someone to a group and they see the same notes, live, with the role you give them.",
 } satisfies Catalog

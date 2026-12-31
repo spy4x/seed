@@ -2,7 +2,7 @@ import type postgres from "postgres"
 import type { EmailMessage, EmailTrace } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
 import { button, paragraph, renderLetter } from "@spy4x/email/letter"
-import { sendIssue } from "@spy4x/server/subscribers"
+import { sendIssue, type SubscriberStore } from "@spy4x/server/subscribers"
 import {
   createPostgresSendLog,
   createPostgresSubscriberStore,
@@ -27,6 +27,7 @@ import { type MailBrand, translatorFor } from "../mail/mail.ts"
 import { enqueueJob, type JobHandler, jobTrace } from "./jobs.ts"
 import { JOB_RETRY } from "./job-failures.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { asPool } from "../db/as-pool.ts"
 
 /** Mails a confirm link to an address that asked to join a list. */
 export const SUBSCRIBER_CONFIRM_MAIL_JOB = `subscribers.confirm-mail`
@@ -69,6 +70,32 @@ export async function enqueueSubscriberMail(
 }
 
 /**
+ * The store of `list` behind the confirm route: `add` queues the welcome mail, in `language` and
+ * with `trace`, in the transaction that adds the address, so neither is ever saved without the
+ * other. An address already listed, or a replayed link, queues nothing.
+ */
+export function createWelcomingSubscriberStore(
+  sql: postgres.Sql,
+  list: string,
+  language: Language | null = null,
+  trace?: EmailTrace,
+): SubscriberStore {
+  return {
+    ...createPostgresSubscriberStore(sql, { listId: list }),
+    add: (input) =>
+      sql.begin(async (tx) => {
+        const pool = asPool(tx)
+        const result = await createPostgresSubscriberStore(pool, { listId: list }).add(input)
+        if (result === `added`) {
+          const job = SUBSCRIBER_WELCOME_MAIL_JOB
+          await enqueueSubscriberMail(pool, job, list, input.email, language, trace)
+        }
+        return result
+      }),
+  }
+}
+
+/**
  * Keeps `language` as the language of `email` on `list`: the page's the address confirmed
  * on. An address no longer on the list is left alone.
  */
@@ -99,6 +126,7 @@ interface RequestRow {
   listId: string
   email: string
   language: string | null
+  createdAt: Date
 }
 
 /** A request row whose list the app still has, with the language its mail is written in. */
@@ -106,18 +134,21 @@ interface ListRequest {
   listId: SubscriberList
   email: string
   language: Language
+  /** When the address asked, or, for a welcome, was added. */
+  createdAt: Date
 }
 
 /**
  * The confirm mail job: signs a confirm token here, next to the send, so the API never holds one
  * and no token is stored. The mail is in the request's language. On the public website its link
  * opens that language's page, or the main language's when the website does not serve it, and the
- * address then confirms in the main language. A failed send throws, so the job is retried with a
- * fresh token.
+ * address then confirms in the main language. A failed send throws, so the job is retried. Every
+ * try signs the time of the request, so an unsubscribe after it voids the link of any retry.
  */
 export function subscriberConfirmMailJob(deps: SubscriberMailDeps): JobHandler {
   return requestJob(deps, async (request, setup) => {
-    const crypto = await createListCrypto(setup, request.listId)
+    const askedAt = () => request.createdAt.getTime()
+    const crypto = await createListCrypto(setup, request.listId, askedAt)
     // The app's own confirm page has no address per language; the website's has.
     const pagesUrl = setup.siteUrl === undefined
       ? subscriberPagesUrl(setup, deps.brand.webAppUrl)
@@ -138,7 +169,7 @@ export function subscriberConfirmMailJob(deps: SubscriberMailDeps): JobHandler {
 /**
  * The welcome mail job: mails a subscriber who is still listed, with an unsubscribe link minted
  * from the stored key, in the body and as a one-click `List-Unsubscribe`. Nothing is sent to an
- * address that unsubscribed before the job ran.
+ * address that unsubscribed before the job ran, even one that has joined again since.
  */
 export function subscriberWelcomeMailJob(deps: SubscriberMailDeps): JobHandler {
   return requestJob(deps, async (request, setup) => {
@@ -161,7 +192,10 @@ export function subscriberWelcomeMailJob(deps: SubscriberMailDeps): JobHandler {
 
 /**
  * Loads the job's request row, builds its mail, sends it and deletes the row. With mail or
- * subscriptions off, or a list the app no longer has, the row is deleted and nothing is sent.
+ * subscriptions off, a list the app no longer has, or an unsubscribe at or after the request, the
+ * row is deleted and nothing is sent. A send that did not succeed throws and keeps the row. Once
+ * the mail is sent, a failing delete is only logged: the job completes, which records the delivery,
+ * and {@link removeStaleSubscriptionRequests} removes the row.
  */
 function requestJob(
   deps: SubscriberMailDeps,
@@ -170,23 +204,53 @@ function requestJob(
   const { sql } = deps
   return async (event) => {
     const [request] = await sql<RequestRow[]>`
-      SELECT list_id, email, language FROM subscription_requests WHERE id = ${event.aggregateId}
+      SELECT list_id, email, language, created_at
+      FROM subscription_requests WHERE id = ${event.aggregateId}
     `
     if (!request) return
-    const { listId, email } = request
+    const { listId, email, createdAt } = request
     const language = isLanguage(request.language) ? request.language : DEFAULT_LANGUAGE
-    if (deps.sender && deps.setup && isSubscriberList(listId)) {
-      const message = await build({ listId, email, language }, deps.setup)
+    let sent = false
+    if (
+      deps.sender && deps.setup && isSubscriberList(listId) &&
+      !await leftSince(sql, deps.setup, listId, email, createdAt)
+    ) {
+      const message = await build({ listId, email, language, createdAt }, deps.setup)
       if (message) {
         const result = await sendable(deps.sender, deps.brand).send(message)
         if (!result.ok) {
           deps.log(`error: a ${event.eventKind} mail was not sent and will be retried`)
           throw new Error(`${event.eventKind} mail not sent`)
         }
+        sent = true
       }
     }
-    await sql`DELETE FROM subscription_requests WHERE id = ${event.aggregateId}`
+    try {
+      await sql`DELETE FROM subscription_requests WHERE id = ${event.aggregateId}`
+    } catch (error) {
+      if (!sent) throw error
+      deps.log(`error: a ${event.eventKind} mail was sent, but its request could not be deleted`)
+    }
   }
+}
+
+/**
+ * Whether `email` unsubscribed from `list` at or after `since`, compared in milliseconds as the
+ * library compares a confirm link with the unsubscribe mark.
+ */
+async function leftSince(
+  sql: postgres.Sql,
+  setup: SubscribersSetup,
+  list: SubscriberList,
+  email: string,
+  since: Date,
+): Promise<boolean> {
+  const mark = await (await createListCrypto(setup, list)).unsubscribeMark(email)
+  const [left] = await sql<{ unsubscribedAt: Date }[]>`
+    SELECT unsubscribed_at FROM subscriber_unsubscribes
+    WHERE list_id = ${list} AND mark = ${mark}
+  `
+  return left !== undefined && left.unsubscribedAt.getTime() >= since.getTime()
 }
 
 interface IssueRow {
@@ -323,7 +387,7 @@ function sendable(sender: EmailSender, brand: MailBrand): EmailSender {
 
 /**
  * Deletes requests older than {@link SUBSCRIPTION_REQUEST_RETENTION_HOURS}: ones whose job gave up
- * after its last retry. Returns how many.
+ * after its last retry, or sent the mail and could not delete the row. Returns how many.
  */
 export async function removeStaleSubscriptionRequests(sql: postgres.Sql): Promise<number> {
   const removed = await sql`
