@@ -271,6 +271,23 @@ function maintenanceModel(live: Model, fronts: Front[]): Model {
   }
 }
 
+/** A cover survives a failed deploy, even when the next check finds no pending files. */
+export async function coverContainer(env: Record<string, string>, host: StagedHost) {
+  return (await must(
+    host,
+    [
+      `ps`,
+      `-q`,
+      `--filter`,
+      `label=com.docker.compose.project=${env.PROJECT}-maintenance`,
+      `--filter`,
+      `label=com.docker.compose.service=cover`,
+    ],
+    ASK_TIMEOUT_MS,
+    `Could not check maintenance routes`,
+  )).trim()
+}
+
 /** The named, short-lived probe serializes operations without tying the cover to its lifetime. */
 export async function maintenance(
   { env, envFile }: Pick<StageOptions, `env` | `envFile`>,
@@ -305,19 +322,7 @@ export async function maintenance(
     )).trim()
     try {
       if (await routesContainer(env, host)) return fail(`Finish the candidate switch first.`)
-      const id = (await must(
-        host,
-        [
-          `ps`,
-          `-q`,
-          `--filter`,
-          `label=com.docker.compose.project=${model.name}`,
-          `--filter`,
-          `label=com.docker.compose.service=cover`,
-        ],
-        ASK_TIMEOUT_MS,
-        `Could not check maintenance routes`,
-      )).trim()
+      const id = await coverContainer(env, host)
       const check = (want: Want) => proxy(env, fronts, want, host, { probe })
       if (action === `cover`) {
         if (!id) {

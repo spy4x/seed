@@ -13,6 +13,7 @@ interface Answers {
   previewCode?: number
   firstConfigFails?: boolean
   unhealthy?: boolean
+  covered?: boolean
 }
 const stagedCheck = [`check-migrations`, `--existing-data`, `--deploy=../app/infra/compose`]
 const liveStart = [`up`, `-d`, `--deploy`]
@@ -37,6 +38,7 @@ function rollout(answers: Answers = {}, env = {}, failure = ``, active = false) 
     networks: { default: { name: `app_default` }, proxy: { name: `proxy` } },
   })
   const events: string[] = []
+  let covered = answers.covered
   const h: ComposeHost = {
     readPublicEnvAllow: () => Promise.resolve(``),
     readEnv: () =>
@@ -62,6 +64,15 @@ function rollout(answers: Answers = {}, env = {}, failure = ``, active = false) 
     log() {},
     error() {},
     run(_engine, args) {
+      if (args.includes(`stop`)) {
+        expect(args.slice(-2)).toEqual([`api`, `worker`])
+        events.push(`stop`)
+        if (failure === `stop`) return Promise.resolve(1)
+      }
+      if (args.includes(`backup`)) {
+        events.push(`backup`)
+        if (failure === `backup`) return Promise.resolve(1)
+      }
       if (args.includes(`up`)) {
         events.push(`live`)
         expect(args).not.toContain(`--deploy`)
@@ -75,6 +86,10 @@ function rollout(answers: Answers = {}, env = {}, failure = ``, active = false) 
         events.push(`check`)
         return reply(answers.count ?? marker, answers.code, marker)
       }
+      if (args.includes(`label=com.docker.compose.service=cover`)) {
+        return reply(covered ? `cover-id` : ``)
+      }
+      if (args.includes(`--name`)) return reply(`probe-id`)
       if (args[0] === `ps` && args.includes(`--filter`)) return reply(active ? `route-id` : ``)
       if (args[0] === `ps`) return reply(answers.fresh ? `` : `app-db`)
       if (args.includes(`--dry-run`)) {
@@ -127,6 +142,7 @@ function rollout(answers: Answers = {}, env = {}, failure = ``, active = false) 
       if (args.includes(`exec`)) {
         const { want } = JSON.parse(args.at(-1)!)
         if (want === `live`) events.push(`verify`)
+        if (want === `covered`) events.push(`covered`)
         return reply(JSON.stringify({ ok: want !== failure, answers: [] }))
       }
       if (args.includes(`up`)) {
@@ -134,12 +150,17 @@ function rollout(answers: Answers = {}, env = {}, failure = ``, active = false) 
         if (args[2] === `app-candidate`) {
           events.push(`candidate`)
           if (failure === `start`) return reply(``, 1)
+        } else if (args.at(-1) === `cover`) {
+          events.push(`cover`)
+          covered = true
         } else if (args.at(-1) === `routes`) {
           events.push(`switch`)
           active = true
         }
       }
-      if (args[0] === `rm`) {
+      if (args[0] === `rm` && args.at(-1) !== `probe-id`) {
+        if (covered) expect(args.at(-1)).toBe(`cover-id`)
+        covered = false
         events.push(`back`)
         active = false
       }
@@ -181,8 +202,8 @@ Deno.test(`a failed live start keeps the switch until a later start and proxy ch
   const unhealthy = rollout({ unhealthy: true }, {}, ``, true)
   expect(await runCompose(liveStart, unhealthy.h)).toBe(1)
   expect(unhealthy.events).toEqual([`live`])
-  const retry = rollout({ count: `MIGRATION_PENDING_COUNT=2` }, {}, ``, true)
-  expect(await runCompose([...stagedCheck, `--allow-no-backup`], retry.h)).toBe(0)
+  const retry = rollout({}, {}, ``, true)
+  expect(await runCompose(stagedCheck, retry.h)).toBe(0)
   expect(await runCompose(liveStart, retry.h)).toBe(0)
   expect(retry.events).toEqual([`check`, `live`, `verify`, `back`])
   const failed = rollout({}, {}, `live`, true)
@@ -211,14 +232,65 @@ Deno.test(`an external file store needs only the running database in the preview
   expect(events).toEqual([`check`, `preview`, `candidate`, `switch`])
 })
 
-Deno.test(`a first install or pending migrations start normally without a candidate`, async () => {
+Deno.test(`a first install starts normally without a candidate`, async () => {
   const fresh = rollout({ fresh: true })
   expect(await runCompose([stagedCheck[0], stagedCheck[2]], fresh.h)).toBe(0)
   expect(await runCompose(liveStart, fresh.h)).toBe(0)
   expect(fresh.events).toEqual([`live`])
-  const pending = rollout({ count: `MIGRATION_PENDING_COUNT=1` })
-  expect(await runCompose([...stagedCheck, `--allow-no-backup`], pending.h)).toBe(0)
-  expect(pending.events).toEqual([`check`])
+})
+
+const pending = { count: `MIGRATION_PENDING_COUNT=1` }
+const approved = [...stagedCheck, `--allow-no-backup`]
+const backup = { COMPOSE_PROFILES: `backup`, DB_NAME: `app` }
+
+Deno.test(`#3832 pending migrations cover reads after backup before stopping writers`, async () => {
+  const { h, events } = rollout(pending, backup)
+  expect(await runCompose(stagedCheck, h)).toBe(0)
+  expect(events).toEqual([`check`, `backup`, `cover`, `covered`, `stop`])
+  expect(await runCompose(liveStart, h)).toBe(0)
+  expect(events.slice(5)).toEqual([`live`, `verify`, `back`])
+})
+
+Deno.test(`pending migrations stop before the copy on a failed safeguard`, async () => {
+  const refused = rollout(pending)
+  expect(await runCompose(stagedCheck, refused.h)).toBe(1)
+  expect(refused.events).toEqual([`check`])
+  for (const failure of [`backup`, `switch`, `covered`, `stop`]) {
+    const { h, events } = rollout(
+      pending,
+      failure === `backup` ? backup : {},
+      failure,
+      failure === `switch`,
+    )
+    expect(await runCompose(approved, h)).toBe(1)
+    expect(events.includes(`stop`)).toBe(failure === `stop`)
+  }
+})
+
+Deno.test(`a retry rechecks maintenance even after the migration completed`, async () => {
+  for (const count of [pending.count, marker]) {
+    const { h, events } = rollout({ count, covered: true })
+    expect(await runCompose(approved, h)).toBe(0)
+    expect(events).toEqual(count === marker ? [`check`, `covered`] : [`check`, `covered`, `stop`])
+    expect(await runCompose(liveStart, h)).toBe(0)
+    expect(events.slice(-3)).toEqual([`live`, `verify`, `back`])
+  }
+})
+
+Deno.test(`a failed start or readiness check keeps maintenance on`, async () => {
+  for (const failure of [`build`, `unhealthy`, `live`]) {
+    const { h, events } = rollout(
+      {
+        covered: true,
+        unhealthy: failure === `unhealthy`,
+        exit: failure === `build` ? 1 : 0,
+      },
+      {},
+      failure,
+    )
+    expect(await runCompose(liveStart, h)).toBe(1)
+    expect(events).not.toContain(`back`)
+  }
 })
 
 for (
@@ -242,6 +314,11 @@ for (
     const { h, events } = rollout({}, env)
     expect(await runCompose(stagedCheck, h)).toBe(0)
     expect(events).toEqual([`check`])
+    const migration = rollout(pending, env)
+    expect(await runCompose(approved, migration.h)).toBe(0)
+    expect(migration.events).toEqual(
+      env.CATALOG ? [`check`, `cover`, `covered`, `stop`] : [`check`],
+    )
   })
 }
 

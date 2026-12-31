@@ -93,9 +93,9 @@ own Traefik, proxy network and storage, and removes what it created. It builds t
 
 #### Maintenance during an incompatible migration
 
-When the old release cannot run against the new schema, use a temporary response instead of a
-candidate. This is a manual operation on the server with Docker, the Deno runtime and the proxy
-above. Keep the project, hosts and enabled fronts unchanged. Finish any candidate switch first.
+[Deploy](deploy-updates.md) automatically covers pending migrations on Docker with the Deno
+runtime, a public front and the proxy above. To perform the same operation manually on the server,
+keep the project, hosts and enabled fronts unchanged. Finish any candidate switch first.
 
 1. Hold both server locks throughout the operation. From the live app directory, run
    `flock -n "$PWD.deploy.lock" flock -n "$PWD.step.lock" bash`. Continue in that shell only if
@@ -115,8 +115,9 @@ above. Keep the project, hosts and enabled fronts unchanged. Finish any candidat
    If the final public check fails, the temporary route is already gone. Check the proxy and
    repeat `uncover` to verify recovery. Exit the shell to release both locks.
 
-`deno task staged:rehearse maintenance` stops both fronts in a throwaway project, checks the
-temporary response through Traefik and verifies the articles, feeds, sitemap and draft on recovery.
+`deno task staged:rehearse maintenance` runs the deploy's migration check and start in a throwaway
+project. It stops both fronts, checks the temporary response through Traefik during a slow migration
+and verifies the articles, feeds, sitemap and draft on recovery.
 
 ## Services in compose
 

@@ -114,6 +114,8 @@ await Deno.writeTextFile(
     volumes: !override${vapid}
   mpa:${onProxy}
   spa:${onProxy}
+  sourcemaps:
+    profiles: [unused]
   rehearsal-traefik:
     container_name: ${PROJECT}-traefik
     image: docker.io/library/traefik:3.7.13
@@ -150,7 +152,9 @@ const engine = stagedHost(env)
 /** Adds the rehearsal's override to a command `planCompose` made. */
 function withOverride(args: string[]): string[] {
   const at = args.indexOf(`--env-file`)
-  return at < 0 ? args : [...args.slice(0, at), `-f`, override, ...args.slice(at)]
+  return at < 0
+    ? args
+    : [...args.slice(0, at), `-f`, override, `--env-file`, envFile, ...args.slice(at + 2)]
 }
 
 async function docker(args: string[], timeoutMs = 2 * MINUTE, input?: string): Promise<string> {
@@ -248,7 +252,7 @@ async function candidateGone(after: string) {
 const rehearsalHost = (change?: (model: Model, args: string[]) => void): StagedHost => ({
   log,
   ask: (name, args, timeoutMs, input) => {
-    if (args.includes(`config`)) args = withOverride(args)
+    args = withOverride(args)
     if (change && args.includes(`up`) && input) {
       const model = JSON.parse(input) as Model
       args = [...args]
@@ -763,7 +767,9 @@ try {
     await rehearseMaintenance(
       { env, envFile },
       rehearsalHost(),
-      compose,
+      (args) => docker(withOverride(args), 16 * MINUTE),
+      derive,
+      sql,
       (...reads) => request(LOADER, ...reads),
       check,
       ALIAS,

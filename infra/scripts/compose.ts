@@ -22,7 +22,13 @@ import {
 } from "./postgres-data.ts"
 import { ensureProxyNetwork, runContainerCli } from "./proxy-network.ts"
 import { stagingRefusal, startCandidate } from "./staged-release.ts"
-import { finishSwitch, routesContainer, switchReads } from "./staged-switch.ts"
+import {
+  coverContainer,
+  finishSwitch,
+  maintenance,
+  routesContainer,
+  switchReads,
+} from "./staged-switch.ts"
 
 const envFilePath = `./infra/envs/.env`
 /**
@@ -185,9 +191,24 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
     host.log(`MIGRATION_PENDING_COUNT=${count}`)
     const live = args.find((arg) => arg.startsWith(`--deploy=`))?.slice(`--deploy=`.length)
     if (
-      !live || count !== 0 || stagingRefusal(env) || env.CATALOG === `true` ||
+      !live || stagingRefusal(env) ||
       (env.SPA === `false` && !profiles.includes(`mpa`) && !profiles.includes(`*`))
     ) return 0
+    if (count > 0 || await coverContainer(env, host)) {
+      const result = await maintenance({ env }, host, `cover`)
+      if (!result.success) {
+        host.error(
+          `${result.error} Fix the cause and retry the deploy before interrupting the release.`,
+        )
+        return 1
+      }
+      host.log(
+        `Public reads return 503. If deployment fails, fix the cause and retry deno task deploy.`,
+      )
+      // Compose can leave unchanged writers running while it applies a new migration.
+      return count > 0 ? await host.run(plan.engine, compose(`stop`, `api`, `worker`)) : 0
+    }
+    if (env.CATALOG === `true`) return 0
     // A previous start failed. Its candidate keeps serving until a successful live start.
     if (await routesContainer(env, host)) return 0
     // Stage the new definitions and settings hashes, but resolve bind mounts against the
@@ -305,8 +326,12 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
 
   /** Only a deploy hands traffic back, including after a previous deploy failed. */
   async function finish(): Promise<number> {
-    if (deployStart && plan.engine === `docker` && await routesContainer(env, host)) {
-      const result = await finishSwitch({ env }, host)
+    if (deployStart && plan.engine === `docker`) {
+      const covered = await coverContainer(env, host)
+      if (!covered && !await routesContainer(env, host)) return 0
+      const result = covered
+        ? await maintenance({ env }, host, `uncover`)
+        : await finishSwitch({ env }, host)
       if (!result.success) {
         host.error(result.error)
         return 1

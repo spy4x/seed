@@ -1,3 +1,4 @@
+import { type ComposeHost, runCompose } from "./compose.ts"
 import { maintenance } from "./staged-switch.ts"
 import type { StagedHost, StageOptions } from "./staged-release.ts"
 
@@ -10,11 +11,13 @@ export interface Answer {
   location?: string
 }
 
-/** Exercise real proxy routes while both live fronts are stopped and again after recovery. */
+/** Exercise the two deploy commands against a migration that locks the live blog. */
 export async function rehearseMaintenance(
   options: Pick<StageOptions, `env` | `envFile`>,
   host: StagedHost,
-  compose: (args: string[], timeout: number) => Promise<string>,
+  docker: (args: string[]) => Promise<string>,
+  derive: (service: string, dockerfile: string) => Promise<void>,
+  sql: (query: string) => Promise<string>,
   request: (...requests: string[]) => Promise<Answer[]>,
   check: (condition: boolean, what: string) => void,
   alias: string,
@@ -64,17 +67,61 @@ export async function rehearseMaintenance(
       )
     }
   }
-  const start = await maintenance(options, host, `cover`)
-  check(start.success, start.output || start.error)
+  const deploy: ComposeHost = {
+    ...host,
+    readEnv: () => Promise.resolve(options.env),
+    readPublicEnvAllow: () => {
+      throw new Error(`Unexpected candidate`)
+    },
+    facts: () =>
+      Promise.resolve({
+        source: undefined,
+        dataExists: false,
+        markedFrom: undefined,
+        markedSourceChanged: false,
+      }),
+    exists: () => Promise.resolve(true),
+    ensureProxyNetwork: () => Promise.resolve(false),
+    portInUse: () => Promise.resolve(false),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    now: Date.now,
+    error: host.log,
+    run: async (_, args) => {
+      await docker(args)
+      return 0
+    },
+  }
+  await derive(
+    `migrate`,
+    `RUN echo 'ALTER TABLE blog_posts RENAME TO locked_posts; SELECT pg_sleep(20); ` +
+      `ALTER TABLE locked_posts RENAME TO blog_posts;' > libs/server/db/migrations/2099_01_01_0001_slow.sql`,
+  )
+  const preflight = [`check-migrations`, `--deploy=./infra/compose`, `--allow-no-backup`]
+  check(await runCompose(preflight, deploy) === 0, `deploy covers the migration`)
   await covered()
-  await compose([`stop`, `mpa`, `spa`, `api`], 120_000)
+  await docker([`stop`, `${options.env.PROJECT}-mpa`, `${options.env.PROJECT}-spa`])
   await covered()
   const refused = await maintenance(options, host, `uncover`)
   check(!refused.success && refused.error.includes(`live release`), `uncover refuses the outage`)
   await covered()
-  await compose([`start`, `mpa`, `spa`, `api`], 120_000)
-  const end = await maintenance(options, host, `uncover`)
-  check(end.success, end.output || end.error)
+  const sleeping = async () =>
+    await sql(`SELECT count(*) FROM pg_stat_activity WHERE wait_event = 'PgSleep'
+      AND query LIKE '%locked_posts%'`) === `1`
+  let finished = false
+  const start = runCompose([`up`, `-d`, `--deploy`], deploy)
+    .finally(() => finished = true)
+    .catch((error) => {
+      host.log(String(error))
+      return 1
+    })
+  try {
+    for (let i = 0; i < 120 && !finished && !await sleeping(); i++) await deploy.sleep(1000)
+    check(await sleeping(), `the incompatible migration is running`)
+    await covered()
+    check(await sleeping(), `all reads completed during the migration`)
+  } finally {
+    check(await start === 0, `deploy restores public reads`)
+  }
   await redirected()
   const answers = await request(...reads, `GET ${site}/blog/${draft}`)
   check(urls.every((_, i) => answers[i].status === 200), `all public reads recover`)
