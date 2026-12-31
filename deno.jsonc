@@ -656,6 +656,9 @@
     "@deno/vite-plugin": "npm:@deno/vite-plugin@2.0.4",
     "@preact/preset-vite": "npm:@preact/preset-vite@2.10.6",
     "@tailwindcss/vite": "npm:@tailwindcss/vite@4.1.18",
+    // apps/mpa/library-imports.ts reads the website's imports with it, the version
+    // @preact/preset-vite already locks: it needs no permission, in the build or a test.
+    "@babel/parser": "npm:@babel/parser@7.29.21",
     "tailwindcss": "npm:tailwindcss@4.1.18",
     "vite": "npm:vite@7.3.8",
     // The browser DOM for tests.
