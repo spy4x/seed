@@ -3,18 +3,20 @@
 # entry still holds after a squash merge gives the commit a new hash. .gitleaksignore is for other
 # findings in already pushed commits.
 #
-# Convention: a fake secret in a test file needs no edit here when its value contains `fake` (any
-# case) or the run `0123456789`, such as `fake-token` or `test-secret-0123456789`.
+# Convention: a fake secret in a test file, or in a helper beside the integration tests, needs no
+# edit here when its value contains `fake` (any case) or the run `0123456789`, such as `fake-token`
+# or `test-secret-0123456789`.
 
 [extend]
 useDefault = true
 
 [[allowlists]]
 description = "Fake secrets in test files"
-# Both must match: a test file AND a listed value. With the default "OR", any finding in any test
-# file, or a listed value in any file, would pass.
+# Both must match: a listed path AND a listed value. With the default "OR", any finding in any test
+# file, or a listed value in any file, would pass. The second path is the helpers the integration
+# tests share, such as tests/integration/accounts.ts.
 condition = "AND"
-paths = ['''\.test\.tsx?$''']
+paths = ['''\.test\.tsx?$''', '''^tests/integration/[^/]+\.ts$''']
 # Matched against the secret gitleaks extracts (the default regexTarget).
 regexes = [
   # The convention above.

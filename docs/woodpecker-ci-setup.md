@@ -153,12 +153,13 @@ the host with it.
   branch) or `gitleaks git . --redact --log-opts=origin/main..HEAD` (your branch, as CI does).
   A fake value in a test must itself contain `fake` or `0123456789`; its variable's name does not
   count. If it cannot, add the value to `.gitleaks.toml` as an anchored regex (`^…$`). That file
-  allows a finding only when both match: the file is a `.test.ts` or `.test.tsx` file, and the
-  value is listed. For any other false positive, a `gitleaks:allow` comment at the end of the line
-  still works in every file. `.gitleaksignore` is for other findings in commits that are already
-  pushed. Add the fingerprint gitleaks prints, under a `#` comment that says why it is no secret.
-  A fingerprint names one commit, so after a squash merge the new commit needs its own entry. A
-  real secret is revoked first: removing it from the history does not help once it is public.
+  allows a finding only when both match: the file is a `.test.ts` or `.test.tsx` file or a `.ts`
+  file directly in `tests/integration/`, and the value is listed. For any other false positive, a
+  `gitleaks:allow` comment at the end of the line still works in every file. `.gitleaksignore` is
+  for other findings in commits that are already pushed. Add the fingerprint gitleaks prints, under
+  a `#` comment that says why it is no secret. A fingerprint names one commit, so after a squash
+  merge the new commit needs its own entry. A real secret is revoked first: removing it from the
+  history does not help once it is public.
 - `integration` runs `deno task test:integration --parallel`, four test files at a time, against a
   throw-away `postgres:19.0-alpine` service (user `tester`, password `ci-throwaway`, database
   `template_test`, reachable as host `postgres`) and a `valkey/valkey:8.1` service (password
