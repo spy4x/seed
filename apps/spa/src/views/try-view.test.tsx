@@ -8,7 +8,7 @@ import { render } from "preact"
 import { act } from "preact/test-utils"
 import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
-import { rememberUser } from "../modules.ts"
+import { configureModules, rememberUser } from "../modules.ts"
 import { configUnavailable, demoMode } from "../state/demo.ts"
 import { sessionState, type SessionUser } from "../state/session.ts"
 import { TryView } from "./GuestViews.tsx"
@@ -49,6 +49,7 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
+  configureModules({})
   await act(() => render(null, root))
   root.remove()
   restoreStorage()
@@ -66,8 +67,8 @@ afterAll(async () => {
   await window.happyDOM.close()
 })
 
-async function mount() {
-  const { hook } = memoryLocation({ path: "/try?next=/profile" })
+async function mount(path = "/try?next=/profile") {
+  const { hook } = memoryLocation({ path })
   root = window.document.createElement("div") as unknown as HTMLElement
   window.document.body.appendChild(root as never)
   await act(() =>
@@ -82,6 +83,13 @@ async function mount() {
 }
 
 describe("the try page", () => {
+  it("opens the overview for a guest without next when notes are off", async () => {
+    configureModules({ notes: false })
+    sessionState.value = { ...initial, isReady: true, user: guest }
+    await mount(`/try`)
+    expect(replaced).toEqual([`/overview`])
+  })
+
   it("waits for the demo visitor to start, then opens next after a single request", async () => {
     demoMode.value = true
     rememberUser(guest)
