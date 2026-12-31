@@ -147,7 +147,7 @@ rules.
 | `VLOGS_PASSWORD`           | Its password.                                                                            | empty    | [The stack](stack.md#monitoring) |
 | `MONITORING_NETWORK`       | The Docker network of a monitoring stack on the same host, which vmagent joins.          | empty    | [The stack](stack.md#shared-stack-on-the-same-host) |
 | `VLOGS_SHIP`               | `false` keeps Vector's metrics but ships no logs. Empty or `true` ships them.            | empty    | [The stack](stack.md#shared-stack-on-the-same-host) |
-| `ALERT_NTFY_URL`           | With `monitoring`: the ntfy server alerts go to. Empty sends alerts nowhere.             | empty    | [The stack](stack.md#alerts)     |
+| `ALERT_NTFY_URL`           | The ntfy server that `monitoring`'s alerts and `SIGNALS_NOTIFY` go to. Empty sends alerts nowhere. | empty    | [The stack](stack.md#alerts)     |
 | `ALERT_NTFY_TOPIC`         | The ntfy topic.                                                                          | `alerts` | [The stack](stack.md#alerts)     |
 | `ALERT_NTFY_TOKEN`         | An ntfy access token. Empty for a topic anyone may post to.                              | empty    | [The stack](stack.md#alerts)     |
 | `OTEL_DENO`                | `false` stops the API and the worker sending Deno's runtime metrics. Empty or `true` sends them. | empty    | [The stack](stack.md#monitoring) |
@@ -280,7 +280,7 @@ straight to the item, still tagged with `utm_source`.
 | `SIGNALS_DATABASE_URL` | A read-only Postgres URL for the review. A secret. Empty: the `DB_*` values.         | empty          | [Self-improving](self-improving.md)      |
 | `SIGNALS_DIRECTION_FILE` | Absolute path of the owner's private direction file, outside the repository. Empty: none. | empty | [Self-improving](self-improving.md#the-direction-file) |
 | `SIGNALS_GITHUB_REPO`  | The one repository the review agent reads and posts to, as `owner/name`. Empty: no review runs. | `owner/app` | [Self-improving](self-improving.md#reach-github) |
-| `SIGNALS_NOTIFY`       | Where `signals:notify` sends: `ntfy`, through the `ALERT_NTFY_*` values. Empty: off. | `ntfy`         | [Self-improving](self-improving.md#tell-the-owner) |
+| `SIGNALS_NOTIFY`       | Where `signals:notify` and the worker's [chargeback alerts](billing-operator.md#chargebacks) go: `ntfy`, through the `ALERT_NTFY_*` values. Empty: off. | `ntfy`         | [Self-improving](self-improving.md#tell-the-owner) |
 
 Each [operations source](self-improving.md#operations) is optional. Use base URLs without
 credentials or query strings. Tokens are secret read-only bearer tokens.

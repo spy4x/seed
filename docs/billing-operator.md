@@ -88,8 +88,21 @@ nothing is done and the panel says to reload the page.
 
 ## Chargebacks
 
-Watch Stripe for disputes and submit evidence there before the deadline. Seed does not send
-alerts or change plan access when a dispute opens or closes.
+Submit evidence in Stripe before the deadline. Seed changes nobody's plan when a dispute opens or
+closes, but it can tell you: set `SIGNALS_NOTIFY=ntfy` and the `ALERT_NTFY_*` values
+([settings](settings.md)), and the worker sends one alert when a dispute opens, with the response
+deadline in UTC when Stripe gives one, and one when it closes, with the outcome. An alert names
+the dispute's id and nothing about the customer or the payment.
+
+- A dispute whose closing arrives first gets only the closing alert.
+- With `SIGNALS_NOTIFY` empty nothing is sent, and the worker logs a warning for each alert.
+- A failed send is retried for about two and a half hours. After that, retry the "Chargeback alert"
+  job on the admin app's Jobs page. A wrong setting is named in a warning when the worker starts;
+  fix it, restart the worker and the waiting alerts go out.
+- An alert can arrive twice when a send is cut off after ntfy accepted it.
+
+The worker reads these settings from its own environment. `compose.shared.yml` does not pass them to
+it yet, so a server deployed with compose sends no chargeback alert: check Stripe for disputes.
 
 Enable `charge.dispute.created` and `charge.dispute.closed` on the
 [billing webhook](billing.md). Seed keeps one row per dispute and phase in

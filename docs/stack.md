@@ -444,6 +444,10 @@ external mode, give the same rules file to the other server's vmalert: every ser
 `project` label, so the file loads as is next to a host's own rules, which watch the host's own
 disks.
 
+With `SIGNALS_NOTIFY=ntfy`, the worker sends its
+[chargeback alerts](billing-operator.md#chargebacks) to the same topic itself, in either mode.
+They do not start with the project's name.
+
 There is no alert for failing event listeners yet: the API counts them
 (`event_listener_failures_total`) but exposes no endpoint to scrape.
 
