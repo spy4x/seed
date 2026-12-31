@@ -39,7 +39,7 @@ export interface MailedCodes {
   issue(store: AuthStore, request: MailedCodeRequest, expiresAt: Date, now?: Date): Promise<string>
   /**
    * Checks one guess at the request's code and counts it. `Matched` once, and the code is gone
-   * then. Whitespace in `code` is ignored. A value that cannot be a code is `WrongGuess` without a
+   * then, unless the caller {@link keep}s it. Whitespace in `code` is ignored. A value that cannot be a code is `WrongGuess` without a
    * guess counted: the caller refuses it before calling, so this is only a guard.
    */
   attempt(
@@ -48,6 +48,17 @@ export interface MailedCodes {
     code: string,
     now?: Date,
   ): Promise<ChallengeOutcome>
+  /**
+   * Makes `code`, which `attempt` just matched, work again until `expiresAt`, with no guesses
+   * spent. Call it in the transaction of that `attempt`.
+   */
+  keep(
+    store: AuthStore,
+    request: MailedCodeRequest,
+    code: string,
+    expiresAt: Date,
+    now?: Date,
+  ): Promise<void>
   /** Deletes every code of the address `email`: none of its requests works any more. */
   forget(store: AuthStore, email: string): Promise<void>
 }
@@ -59,9 +70,15 @@ export function mailedCodes(purpose: string): MailedCodes {
     `${await prefix(request.email)}${request.id}`
   const hash = (request: MailedCodeRequest, code: string) =>
     sha256Hex(`${purpose}\n${request.id}\n${request.email}\n${code}`)
-  return {
-    async issue(store, request, expiresAt, now = new Date()) {
+  const codes: MailedCodes = {
+    async issue(store, request, expiresAt, now) {
       const code = randomBase64Url(EMAIL_CODE_BYTES)
+      await codes.keep(store, request, code, expiresAt, now)
+      return code
+    },
+    async keep(store, request, raw, expiresAt, now = new Date()) {
+      const code = mailedCodeOf(raw)
+      if (code === null) throw new RangeError("a mailed code to keep must be well formed")
       await store.issueChallenge({
         purpose,
         subject: await subject(request),
@@ -69,7 +86,6 @@ export function mailedCodes(purpose: string): MailedCodes {
         expiresAt,
         now,
       })
-      return code
     },
     async attempt(store, request, raw, now = new Date()) {
       const code = mailedCodeOf(raw)
@@ -86,4 +102,5 @@ export function mailedCodes(purpose: string): MailedCodes {
       await store.deleteChallenges?.(purpose, await prefix(email))
     },
   }
+  return codes
 }

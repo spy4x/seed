@@ -17,7 +17,7 @@ import {
   signUpResendReserveKey,
 } from "../middlewares/auth-rate-limits.ts"
 import type { RateLimitStore } from "@spy4x/platform/rate-limit"
-import { EMAIL_CODE_REFUSED } from "./auth-answers.ts"
+import { EMAIL_CODE_REFUSED, MAILED_CODE_DEAD } from "./auth-answers.ts"
 import { SIGN_UP_CODES_TOO_MANY, SIGN_UP_EXPIRED, SIGN_UP_REQUESTED } from "./auth-sign-up.ts"
 import { apiError } from "../_testing/api-error.ts"
 import { signUpLabel } from "@server/auth/sign-up-requests.ts"
@@ -336,6 +336,16 @@ describe("auth routes prove the address before a sign-up creates anything (#142)
 
     expect(response.status).toBe(400)
     expect((await apiError(response)).message).toBe(EMAIL_CODE_REFUSED)
+  })
+
+  it("asks for a new code, with 400, when a waiting sign-up's code is used up", async () => {
+    const { app } = buildApp(null, {
+      signIn: { completeSignUp: () => Promise.resolve({ outcome: SignUpOutcome.DeadCode }) },
+    })
+    const response = await send(app, verify, sameOriginWithoutCookieHeaders)
+
+    expect(response.status).toBe(400)
+    expect((await apiError(response)).message).toBe(MAILED_CODE_DEAD)
   })
 
   it("answers 410 when no sign-up waits for a code", async () => {

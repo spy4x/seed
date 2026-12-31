@@ -26,6 +26,7 @@ import {
 import { referralCodeFrom } from "@domain/billing"
 import {
   EMAIL_CODE_REFUSED,
+  MAILED_CODE_DEAD,
   signedUpProfile,
   signInAnswer,
   signOutEmitter,
@@ -135,6 +136,9 @@ export function createSignUpRoutes(
           }
           case SignUpOutcome.WrongCode:
             return errorResponse(c, `bad_request`, { message: EMAIL_CODE_REFUSED })
+          case SignUpOutcome.DeadCode:
+            // Not 410: the app then says the whole sign-up expired, and it still waits.
+            return errorResponse(c, `bad_request`, { message: MAILED_CODE_DEAD })
           case SignUpOutcome.Expired:
             return errorResponse(c, `not_found`, { message: SIGN_UP_EXPIRED, status: 410 })
         }

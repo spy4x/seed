@@ -485,14 +485,16 @@ CREATE INDEX idx_user_settings_selected_group
     ON user_settings (selected_group_id)
     WHERE selected_group_id IS NOT NULL;
 
--- Password reset by e-mail. See migrations 2026_10_06_0001_password_reset.sql and
--- 2026_12_14_0002_email_codes.sql (a code, waited for in the browser that asked).
+-- Password reset by e-mail. See migrations 2026_10_06_0001_password_reset.sql,
+-- 2026_12_14_0002_email_codes.sql (a code, waited for in the browser that asked) and
+-- 2027_02_10_0029_reset_finished.sql (a finished reset, kept so its last step can be sent again).
 CREATE TABLE password_reset_requests (
     id UUID PRIMARY KEY,
     email TEXT NOT NULL,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
     by_operator BOOLEAN DEFAULT false NOT NULL,
+    finished_token_hash TEXT,
     CONSTRAINT password_reset_requests_email_check CHECK (length(email) BETWEEN 3 AND 254)
 );
 

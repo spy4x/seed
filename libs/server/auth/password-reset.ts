@@ -10,7 +10,10 @@
  * the new password; it never appears in an address.
  *
  * The token lives in `auth_challenges` (`@spy4x/server/auth`), which stores only its SHA-256 hash,
- * keeps one live token per address and deletes it when it matches, so a token works once. It is
+ * keeps one live token per address and deletes it when it matches, so a token sets one password.
+ * The answer to that last step can be lost on its way, so the finished request keeps the token's
+ * hash for {@link PASSWORD_RESET_REPEAT_MINUTES} minutes: the same browser that sends the step again
+ * is told that it worked (#2742). The token is
  * 256 random bits; the store compares hashes with SQL `=`, and the time that takes tells a guesser
  * nothing, since they would need a preimage of the hash.
  *
@@ -33,6 +36,9 @@ export const PASSWORD_RESET_CODES = mailedCodes("app.password-reset-code")
 export function passwordResetExpiry(now: Date): Date {
   return new Date(now.getTime() + PASSWORD_RESET_CODE_MINUTES * 60_000)
 }
+
+/** How long a finished reset answers the same last step again, in minutes. */
+export const PASSWORD_RESET_REPEAT_MINUTES = 10
 
 /** One reset someone asked for. */
 export interface PasswordResetRequest {
@@ -58,32 +64,70 @@ export function passwordResetRequests(sql: Sql) {
         VALUES (${request.id}, ${request.email}, ${request.expiresAt}, ${request.byOperator})
       `
     },
-    /** The request with this id while it works, or `null`. Any other id is `null`. */
+    /** The request with this id while it waits, or `null`. Any other id is `null`. */
     find: async (id: string, now = new Date()): Promise<PasswordResetRequest | null> => {
       if (!UUID_PATTERN.test(id)) return null
       const [row] = await sql<PasswordResetRequest[]>`
         SELECT id, email, expires_at AS "expiresAt", by_operator AS "byOperator"
-        FROM password_reset_requests WHERE id = ${id} AND expires_at > ${now}
+        FROM password_reset_requests WHERE id = ${id} AND expires_at > ${now} AND finished_token_hash IS NULL
       `
       return row ?? null
     },
-    /** Moves the end of a request that still works to `expiresAt`. `false` when none. */
+    /**
+     * Makes every code step of the request `id` wait its turn, until the transaction ends. The lock
+     * of the code's own row is not enough: a step that waits there finds no row once the one before
+     * it deletes the code and writes it again. Inside a transaction only.
+     */
+    lockCodeStep: async (id: string): Promise<void> => {
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`password-reset:${id}`}, 0))`
+    },
+    /** Moves the end of a request that still waits to `expiresAt`. `false` when none. */
     extend: async (id: string, expiresAt: Date, now = new Date()): Promise<boolean> => {
       if (!UUID_PATTERN.test(id)) return false
       const updated = await sql`
         UPDATE password_reset_requests SET expires_at = ${expiresAt}
         WHERE id = ${id} AND expires_at > ${now} AND NOT by_operator
+          AND finished_token_hash IS NULL
       `
       return updated.count > 0
     },
-    /** Deletes the request with this id. */
+    /**
+     * Ends the reset of the address `email`, in the transaction that sets its new password: marks
+     * the request `id` as finished with `token`, and deletes every other request of the address.
+     */
+    finish: async (
+      id: string,
+      email: string,
+      token: string,
+      now = new Date(),
+    ): Promise<void> => {
+      const expiresAt = new Date(now.getTime() + PASSWORD_RESET_REPEAT_MINUTES * 60_000)
+      await sql`
+        UPDATE password_reset_requests
+        SET finished_token_hash = ${await sha256Hex(token)}, expires_at = ${expiresAt}
+        WHERE id = ${id}
+      `
+      await sql`DELETE FROM password_reset_requests WHERE email = ${email} AND id <> ${id}`
+    },
+    /** The address of the request `id` that finished with `token` minutes ago, or `null`. */
+    findFinished: async (
+      id: string,
+      token: string,
+      now = new Date(),
+    ): Promise<{ email: string } | null> => {
+      if (!UUID_PATTERN.test(id)) return null
+      const [row] = await sql<{ email: string }[]>`
+        SELECT email FROM password_reset_requests
+        WHERE id = ${id} AND expires_at > ${now} AND finished_token_hash = ${await sha256Hex(token)}
+      `
+      return row ?? null
+    },
+    /** Deletes the request with this id, unless it finished: then its last step can be repeated. */
     remove: async (id: string): Promise<void> => {
       if (!UUID_PATTERN.test(id)) return
-      await sql`DELETE FROM password_reset_requests WHERE id = ${id}`
-    },
-    /** Deletes every request of the address `email`. */
-    removeFor: async (email: string): Promise<void> => {
-      await sql`DELETE FROM password_reset_requests WHERE email = ${email}`
+      await sql`
+        DELETE FROM password_reset_requests WHERE id = ${id} AND finished_token_hash IS NULL
+      `
     },
   }
 }
