@@ -772,7 +772,11 @@ describe("one person in the admin app", () => {
 
   it("colours each activity entry by what happened, the block alone as a danger", async () => {
     const tones = {
-      neutral: [AuthAuditEventType.SIGNED_IN, AuthAuditEventType.API_TOKEN_USED],
+      neutral: [
+        AuthAuditEventType.SIGNED_IN,
+        AuthAuditEventType.API_TOKEN_USED,
+        AuthAuditEventType.SIGN_IN_METHODS_KEPT,
+      ],
       success: [AuthAuditEventType.SIGNED_UP, AuthAuditEventType.USER_UNBLOCKED],
       warning: [
         AuthAuditEventType.SESSIONS_ENDED,
