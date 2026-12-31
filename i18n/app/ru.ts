@@ -1931,6 +1931,8 @@ export default {
   "ProfileNotifications.remove": "Убрать<hidden> {device}, добавлено {date}</hidden>",
   "ProfileNotifications.working": "Секунду…",
   "ProfileNotifications.add": "Добавить это устройство",
+  "ProfileNotifications.unsupported":
+    "Этот браузер или приложение не может получать push-уведомления.",
   "ProfileWeeklyDigest.title": "Недельная сводка",
   "ProfileWeeklyDigest.on": "Недельная сводка на почту",
   "ProfileWeeklyDigest.onHint": "Что другие изменили в ваших группах, раз в неделю.",
