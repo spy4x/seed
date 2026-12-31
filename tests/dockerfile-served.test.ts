@@ -120,18 +120,11 @@ for (const path of DOCKERFILES) {
 
   Deno.test(`${path} fails its build when a folder cannot be copied`, async () => {
     const run = collectingRun(path, await read(path))
+    // A `cp` that fails for the first folder only, so a later success cannot hide it. Not an
+    // unreadable folder: CI runs the tests as root, which reads everything.
+    const failingCp = `cp() { case "$2" in ${FOLDERS[0]}) return 1 ;; esac; command cp "$@"; }\n`
     await withApp(FOLDERS, async (app) => {
-      const covers = "libs/server/blog/seed-posts/covers"
-      await Deno.chmod(`${app}/${covers}`, 0o000)
-      try {
-        expect((await sh(app, run)).code).not.toBe(0)
-      } finally {
-        await Deno.chmod(`${app}/${covers}`, 0o755)
-        // `cp -a` gave its copy the same mode, which would stop the scratch folder's removal.
-        await Deno.chmod(`${app}/served/${covers}`, 0o755).catch((error) => {
-          if (!(error instanceof Deno.errors.NotFound)) throw error
-        })
-      }
+      expect((await sh(app, failingCp + run)).code).not.toBe(0)
     })
   })
 }
