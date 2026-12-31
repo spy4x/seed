@@ -21,7 +21,16 @@ import { cleanupSteps } from "@server/jobs/cleanup.ts"
 import { createOutboxProcessor, OUTBOX_LANES, startRepeatingJobs } from "@server/jobs/wiring.ts"
 import { defineJob, type JobDeps, JOBS, SLOW_JOB_KINDS } from "@server/jobs/registry.ts"
 import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
-import { BLOG_SHARE_READ_JOB, BLOG_SHARE_RESULTS_JOB, BLOG_VIDEO_SEND_JOB } from "@domain/blog"
+import {
+  BLOG_CROSSPOST_JOB,
+  BLOG_INDEXNOW_JOB,
+  BLOG_POST_JOBS,
+  BLOG_PUBLISH_JOB,
+  BLOG_SHARE_READ_JOB,
+  BLOG_SHARE_RESULTS_JOB,
+  BLOG_VIDEO_SEND_JOB,
+} from "@domain/blog"
+import { CATALOG_INDEXNOW_JOB } from "@domain/catalog"
 import { DATA_EXPORT_BUILD_JOB } from "@server/auth/data-export.ts"
 import { IMPORT_COMMIT_JOB, IMPORT_READ_JOB } from "@server/imports/postgres-import-repository.ts"
 import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "@server/files/images.ts"
@@ -1120,6 +1129,11 @@ const BULK_KINDS = [
   BLOG_VIDEO_SEND_JOB,
   REFERRAL_REWARDS_JOB,
   OUTBOX_CLEANUP_JOB,
+  BLOG_PUBLISH_JOB,
+  BLOG_CROSSPOST_JOB,
+  ...Object.values(BLOG_POST_JOBS),
+  BLOG_INDEXNOW_JOB,
+  CATALOG_INDEXNOW_JOB,
 ]
 
 /**
@@ -1175,6 +1189,7 @@ Deno.test("the worker's lanes", async (t) => {
       const [kind, count] of [
         [SUBSCRIBER_SEND_ISSUE_JOB, 1],
         [WEEKLY_DIGEST_MAIL_JOB, 10],
+        [BLOG_PUBLISH_JOB, 1],
       ] as const
     ) {
       await t.step(`a sign-in code is sent while ${kind} is blocked`, async () => {

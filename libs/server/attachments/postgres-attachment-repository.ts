@@ -20,7 +20,7 @@ import {
   lockActorRole,
   recordGroupChange,
 } from "@server/groups/group-change-log.ts"
-import { writeAuditEvent } from "@server/groups/audit.ts"
+import { auditText, writeAuditEvent } from "@server/groups/audit.ts"
 import {
   cancelUpload,
   queueFileDeletion,
@@ -275,7 +275,7 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
         groupId,
         entityType: kind.name as AuditEntityType,
         entityId: upload.recordId,
-        details: { name: upload.name.slice(0, 100), title: record.title.slice(0, 100) },
+        details: { name: auditText(upload.name), title: auditText(record.title) },
       })
       return toAttachment(row)
     })
@@ -340,8 +340,8 @@ export async function removeAttachmentRow(
     entityType: kind.name as AuditEntityType,
     entityId: row.recordId,
     details: {
-      name: row.name.slice(0, 100),
-      title: row.title.slice(0, 100),
+      name: auditText(row.name),
+      title: auditText(row.title),
       ...(operator ? { [OPERATOR_DETAIL]: 1 } : {}),
     },
   })
