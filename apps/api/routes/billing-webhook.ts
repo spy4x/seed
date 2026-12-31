@@ -2,6 +2,7 @@ import { Hono } from "hono"
 import type { BillingEvent, BillingProvider } from "@spy4x/billing"
 import { readBoundedBody } from "@spy4x/net/bounded-body"
 import type { BillingApplyOutcome } from "@domain/billing"
+import type { SubscriptionHistory } from "@server/billing/subscription-store.ts"
 import type { APIContext } from "../_types.ts"
 import { errorResponse } from "../services/error-response.ts"
 
@@ -12,7 +13,7 @@ export interface BillingWebhookDependencies {
   /** `null` when billing is off: the route answers 404 and reads nothing. */
   provider: BillingProvider | null
   /** Stores the event id and applies the event in one transaction. */
-  applyEvent(event: BillingEvent): Promise<BillingApplyOutcome>
+  applyEvent(event: BillingEvent & SubscriptionHistory): Promise<BillingApplyOutcome>
   log: (message: string, detail?: unknown) => void
 }
 
@@ -27,8 +28,9 @@ export interface BillingWebhookDependencies {
  *   applied, and an error log naming both releases, so the provider retries and flags the endpoint.
  * - A verified subscription event: the subscription is read again from the provider, and that
  *   answer is applied instead of the event's copy, since events arrive out of order and some never
- *   arrive. A provider without `readSubscription` applies the event's copy. A read that fails or
- *   throws: 500, nothing applied, so the provider retries.
+ *   arrive. The event's own status dates payments and failures. A provider without
+ *   `readSubscription` applies the event's copy. A read that fails or throws: 500, nothing
+ *   applied, so the provider retries.
  * - A verified event: applied once (a repeat changes nothing), to the group or the person its
  *   subscription belongs to, then 200. One that belongs to neither is logged as a warning, also
  *   200. A canceled, incomplete or paused one on a price no plan maps to applies too and puts the
@@ -70,7 +72,7 @@ export function createBillingWebhookRoute(
       return errorResponse(c, `bad_request`, { message: "Signature rejected" })
     }
     if (parsed.event === null) return c.json({ received: true })
-    let event = parsed.event
+    let event: BillingEvent & SubscriptionHistory = parsed.event
     if ("subscription" in event && provider.readSubscription) {
       const subscriptionId = event.subscription.id
       const read = await provider.readSubscription({ subscriptionId }).catch((error: unknown) => ({
@@ -85,7 +87,7 @@ export function createBillingWebhookRoute(
         })
         return errorResponse(c, `internal`, { message: `Not applied` })
       }
-      event = { ...event, subscription: read.value }
+      event = { ...event, eventStatus: event.subscription.status, subscription: read.value }
     }
     try {
       const outcome = await dependencies.applyEvent(event)

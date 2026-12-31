@@ -132,6 +132,9 @@ When a renewal charge fails, Stripe marks the subscription `past_due` and retrie
 own schedule. The group keeps its plan for `BILLING_GRACE_DAYS` days (default 7), counted from the
 first past-due event. After that it gets the Free plan's limits. Nothing is deleted.
 
+- If the webhook first sees the failure while checking an older update, grace starts when it
+  sees the failure. The failure event can then move the start back to the actual failure date,
+  even if a retry arrived first. A failure before the last recovery belongs to an earlier period.
 - Later past-due events keep the start. Stripe's `unpaid` counts as past due too, so giving up on
   retries does not restart the clock.
 - A payment that makes the subscription active again brings the plan back at once.
@@ -141,7 +144,9 @@ first past-due event. After that it gets the Free plan's limits. Nothing is dele
   that plan.
 - **Only a subscription that has paid gets the grace period.** A trial whose first charge fails goes
   straight to past due, so the group is on Free from the trial's end. The grace keeps a paying
-  customer whose card expired; it does not lengthen a free trial.
+  customer whose card expired; it does not lengthen a free trial. A late active event still
+  establishes eligibility for grace on that subscription. Reading an active status on a trial
+  event does not.
 
 Stripe's retry window, up to about two months, is a separate clock. The grace period bounds free
 use however long Stripe retries. When the retries end, the setting from step 9 of
