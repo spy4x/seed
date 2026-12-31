@@ -1,8 +1,9 @@
 import type postgres from "postgres"
 import { type JobStep, PostgresOutboxRepository } from "@spy4x/server/outbox"
 import type { BillingProvider } from "@spy4x/billing"
-import type { Plan } from "@domain/billing"
+import type { Plan, Product } from "@domain/billing"
 import { cleanUpAttachments } from "../attachments/cleanup.ts"
+import { queueMissedOwnedPlanCancels } from "../billing/owned-plans.ts"
 import { queueSeatDrift } from "../billing/seat-sync.ts"
 import { removeOldGroupImportUploads } from "../groups/purge-import-uploads.ts"
 import { purgeDeadInvitations } from "../groups/purge-dead-invitations.ts"
@@ -39,6 +40,7 @@ export function cleanupSteps(
   log: (line: string) => void,
   files: ServerFiles | null = null,
   plans?: readonly Plan[],
+  products?: readonly Product[],
 ): JobStep[] {
   return [
     ["remove old processed outbox rows", async () => {
@@ -166,6 +168,11 @@ export function cleanupSteps(
       if (!provider) return
       const drifted = await queueSeatDrift(sql, undefined, plans)
       if (drifted > 0) log(`Queued a seat sync for ${drifted} group(s)`)
+    }],
+    ["queue cancels of replaced subscriptions", async () => {
+      if (!provider) return
+      const missed = await queueMissedOwnedPlanCancels(sql, undefined, plans, products)
+      if (missed > 0) log(`Queued a cancel of a replaced subscription for ${missed} group(s)`)
     }],
   ]
 }

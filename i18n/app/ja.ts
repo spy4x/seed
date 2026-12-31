@@ -219,6 +219,12 @@ export default {
   "GroupEditor.memberCountLink": {
     "other": "メンバー{count}人：「請求」タブを開く",
   },
+  "GroupEditor.memberCountOfLimit": {
+    "other": "メンバー{count}人中{used}人",
+  },
+  "GroupEditor.memberCountOfLimitLink": {
+    "other": "メンバー{count}人中{used}人：「請求」タブを開く",
+  },
   "GroupEditor.tabGeneral": "一般",
   "GroupEditor.tabMembers": "メンバー",
   "GroupEditor.tabBilling": "請求",

@@ -22,6 +22,7 @@ async function withApp(
     store: AdminStore,
     memory: ReturnType<typeof memoryLocation>,
     writes: string[],
+    expireNextPreview: () => void,
   ) => Promise<void>,
 ) {
   const window = new Window({ url: `http://admin.localhost/` })
@@ -56,6 +57,7 @@ async function withApp(
     const unavailable = () => Promise.resolve({ ok: false, status: 404, error } as const)
     const writes: string[] = []
     let failCatalogReload = false
+    let expirePreview = false
     const store = createAdminStore({
       me: () => Promise.resolve({ ok: true, status: 200, data: viewer }),
       signIn: ({ password }) => {
@@ -119,6 +121,9 @@ async function withApp(
           return unavailable()
         }
         if (path.endsWith(`/preview`)) {
+          // The editor also previews by itself after a second; that must not sign the operator out.
+          if (!expirePreview) return unavailable()
+          expirePreview = false
           return Promise.resolve({ ok: false, status: 401, error } as const)
         }
         if (path === `/api/admin/blog/posts/${postId}`) {
@@ -156,7 +161,7 @@ async function withApp(
       )
     )
 
-    await run(window, store, memory, writes)
+    await run(window, store, memory, writes, () => expirePreview = true)
   } finally {
     await act(() => render(null, root))
     Object.assign(globalThis, own)
@@ -223,7 +228,7 @@ const titleField = (window: Window) =>
 
 for (const id of [`new`, postId]) {
   it(`preview expiry restores the unsaved blog post ${id} after password retry and OTP`, async () => {
-    await withApp(async (window, store, memory, writes) => {
+    await withApp(async (window, store, memory, writes, expireNextPreview) => {
       await act(() => store.signIn(credentials))
       await act(() => memory.navigate(`/blog/${id}`))
       await act(async () => {
@@ -250,6 +255,7 @@ for (const id of [`new`, postId]) {
       }
       await save()
       expect(writes).toHaveLength(1)
+      expireNextPreview()
       await act(async () => {
         document.querySelector<HTMLElement>(`#preview-tab`)!.click()
         await new Promise((resolve) => setTimeout(resolve, 0))

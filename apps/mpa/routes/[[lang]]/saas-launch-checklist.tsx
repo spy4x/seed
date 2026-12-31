@@ -7,7 +7,7 @@ import { SectionHeading } from "@spy4x/preact-ui/section-heading"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { CtaBand } from "../../components/cta-band.tsx"
-import { DOCS_PATH } from "../../docs-site.ts"
+import { DOCS_PATH, isPublishedDoc } from "../../docs-site.ts"
 import ChecklistActions from "../../islands/checklist-actions.tsx"
 import LaunchChecklist, {
   CHECKLIST_KEYS,
@@ -293,7 +293,7 @@ export default define.page(function LaunchChecklistPage({ state }) {
           lead={t.t(`LaunchChecklist.ctaLead`)}
           code={{
             label: t.t(`LaunchChecklist.getStarted`),
-            href: href(`${DOCS_PATH}/get-started`),
+            href: href(isPublishedDoc(`get-started`) ? `${DOCS_PATH}/get-started` : DOCS_PATH),
           }}
         />
       </div>

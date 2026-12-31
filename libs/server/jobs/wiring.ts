@@ -81,8 +81,9 @@ interface OutboxProcessorOptions {
  *
  * With a billing `provider`, a change to a group's members queues a seat sync, which sets a
  * per-member subscription's quantity to the member count, and the nightly cleanup queues one for
- * every group whose stored quantity has drifted. Without one, a seat sync left in the table does
- * nothing.
+ * every group whose stored quantity has drifted. It also queues a cancel for every group whose
+ * subscription still renews for a plan it owns. Without one, a seat sync left in the table
+ * does nothing.
  *
  * With a `provider`, the welcome note of a new account respects the group's plan cap, counting the
  * plan with `graceDays`; without one, nothing caps it. The billing notice mails say what
