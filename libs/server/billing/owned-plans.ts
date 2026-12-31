@@ -123,8 +123,9 @@ function stillRenews(sql: postgres.Sql): postgres.PendingQuery<postgres.Row[]> {
 /**
  * Queues {@link ownedPlanCancelJob} for every group that owns its plan while its subscription
  * still renews, and returns how many. The nightly job runs it: it catches a cancel the outbox gave
- * up on after a long outage. A group whose job is still waiting gets a second one, which at
- * most asks the provider the same again. `plans` and `products` are the catalogs unless a test passes its own.
+ * up on after a long outage. A group whose job is still waiting gets a second one, which at most
+ * asks the provider the same again. `plans` and `products` are the catalogs unless a test passes
+ * its own.
  */
 export async function queueMissedOwnedPlanCancels(
   sql: postgres.Sql,
