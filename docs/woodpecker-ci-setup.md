@@ -196,16 +196,16 @@ the host with it.
   (`apps/mpa/lighthouse/quiet.ts`), up to 8 minutes for the full run and 3 for the quick one, then
   measures either way, and prints the load at the end and at its highest. When only performance
   failed and the host was busy during the run, it waits again, up to 8 minutes, and measures the
-  failed pages once more, three runs each; that result decides (`measure.ts`). It starts when
-  `ready` and `browser` have ended, and the e2e steps wait for it, so nothing else of
-  `ci-browser.yml` runs beside it. The nightly run and a tag run it unless `browser` failed, and a
+  failed pages once more, three runs each; that result decides (`measure.ts`). Lighthouse waits
+  for `ready` and for each of `browser` and `e2e-smoke` that runs. Skipped steps do not block it.
+  The nightly run and a tag run it unless `browser` failed, and a
   push to `main` never. A pull request runs it only when it changes a file the website is built
   from: the `path`
   list of the step in `ci-browser.yml` (`apps/mpa`, `libs/ui`, `libs/domain`, the `libs/server`
   members the website imports, the two API files its stand-in blog API serves, `i18n`, the guides in
   `docs/*.md` and their pictures in `docs/*.svg`, the manifests, `deno.lock` and `ci-browser.yml`
-  itself). A new import of the website from another folder adds that folder to the list. The e2e
-  steps depend on it as optional, so they still run when it is skipped.
+  itself). A new import of the website from another folder adds that folder to the list. The
+  separate nightly `e2e-full` workflow waits for `ci-browser` to finish.
 - `image-node`, `image-bun`, `image-mpa-node` and `image-mpa-bun` build the Node and Bun images of
   the API and the website with kaniko, pushing nothing. A push to `main` always builds them, the
   nightly run and a tag never (`release.yml` builds the images on a tag);
@@ -476,7 +476,10 @@ and deploys its own demo from `.woodpecker/demo-deploy.yml`, which a product del
 the demo runs on a machine CI may not reach).
 
 1. Copy the file: `cp .woodpecker/deploy.yml.example .woodpecker/deploy.yml`. Change `main` in its
-   `when` when the default branch has another name.
+   `when` when the default branch has another name. For a private repository, give the deploy
+   step read access to `origin` through a push-only Woodpecker secret. Configure Git to use it
+   before `deno task deploy` runs. The task builds the changelog first and fetches the missing
+   history from `origin` for a shallow clone. A complete clone needs no such fetch.
 2. Make an SSH key for the pipeline alone: `ssh-keygen -t ed25519 -N '' -f deploy_key`. Add
    `deploy_key.pub` to the deploy user's `~/.ssh/authorized_keys` on the server.
 3. In Woodpecker, open the repository's secrets and add four, each for the **push** event only:
@@ -484,7 +487,7 @@ the demo runs on a machine CI may not reach).
    | Secret | Value |
    | --- | --- |
    | `deploy_ssh_key` | The private key, `deploy_key`. |
-   | `deploy_ssh_config` | An SSH `Host` block named as `SSH_TO_SERVER`, with `HostName`, `Port` and `User`. |
+   | `deploy_ssh_config` | An SSH block with `HostName`, `Port` and `User`. For `SSH_TO_SERVER` set to `user@host`, use `Host host`. For an alias, use `Host` followed by the alias. |
    | `deploy_known_hosts` | `ssh-keyscan -p <port> <host>`, checked against the server's own keys. |
    | `deploy_env_key` | The contents of `.age/key.txt`, the key that decrypts the env files. |
 
