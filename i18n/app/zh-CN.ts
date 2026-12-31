@@ -2400,4 +2400,7 @@ export default {
     "此群组的数据，以电子表格形式提供：每类条目一个 CSV 文件，UTF-8 编码，首行为表头。日期和时间采用 ISO 8601 格式（UTC）。如需将群组迁移到其他应用，请改为下载 JSON 文件：只有 JSON 文件可以导入。",
   "GroupSpreadsheets.notSpreadsheets": "以下内容没有电子表格（可在 JSON 文件中找到）：",
   "FirstGroup.name": "个人",
+  "WelcomeNote.title": "欢迎",
+  "WelcomeNote.body":
+    "这是一条笔记。你可以编辑它、删掉它，或者自己写一条，都由你决定。\n\n笔记存放在群组中。你的第一个群组叫“{group}”，你可以在群组菜单中给它重命名，或者新建更多群组。\n邀请别人加入群组，对方会按你分配的角色，实时看到同样的笔记。",
 } satisfies Catalog

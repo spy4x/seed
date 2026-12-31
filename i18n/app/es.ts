@@ -2931,4 +2931,7 @@ export default {
   "GroupSpreadsheets.notSpreadsheets":
     "No disponible como hoja de cálculo (está en el archivo JSON):",
   "FirstGroup.name": "Personal",
+  "WelcomeNote.title": "Te damos la bienvenida",
+  "WelcomeNote.body":
+    "Esto es una nota y es toda tuya: edítala, elimínala o escribe otra.\n\nLas notas viven en grupos. Tu primer grupo se llama «{group}»; puedes cambiarle el nombre o crear más desde el menú de grupos.\nInvita a alguien a un grupo y verá las mismas notas en tiempo real, con el rol que le des.",
 } satisfies Catalog
