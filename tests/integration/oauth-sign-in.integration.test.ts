@@ -2160,11 +2160,11 @@ Deno.test("with SIGN_UP=invite a one-use link admits one provider sign-up, who j
   })
 })
 
-// The confirm route's body is optional (`{ invitation }` only matters with SIGN_UP=invite): none or
-// `Content-Length: 0` confirms, a body it cannot parse is refused and makes nothing.
+// The optional confirm body can carry an invitation or referral. No body or `Content-Length: 0`
+// confirms the sign-up. Invalid JSON creates no account.
 const confirmBodies: [string, () => BodyInit | undefined, Record<string, string>, number][] = [
   ["no body", () => undefined, {}, 201],
-  ["Content-Length: 0", () => undefined, { "content-length": "0" }, 201],
+  ["Content-Length: 0", () => "", { "content-length": "0" }, 201],
   ["a malformed JSON body", () => `{`, {}, 400],
   [
     "an empty chunked body",
