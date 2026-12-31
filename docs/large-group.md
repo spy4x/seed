@@ -25,13 +25,13 @@ To build or remove a tier, see [Run the load tests](load-tests.md#one-large-grou
 
 ## Where the budgets break
 
-| Measure                            | Budget | First tier over it                                                                                                                                     |
-| ---------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Full read, one reader              | 10 s   | XL: 22 to 26 s (#595 cut L from 9.65 s to 1.3 to 2.2 s and XL from 14 minutes; both measured on the server's function, not through the API).             |
-| Page of the list                   | 200 ms | None: 13.5 ms at XL.                                                                                                                                   |
-| Search                             | 100 ms | None: 12.9 ms in Postgres at XL for a common word, 21.3 ms for a pair (#2189 ranks only the newest 2,000 matches; the API's 52.8 ms is from before).   |
-| Write                              | 200 ms | None: 88.6 ms at XL.                                                                                                                                   |
-| Requests' p95, parallel full reads | 1 s    | L at 16 readers; XL at 2. S and M stay under it at 32.                                                                                                 |
+| Measure                            | Budget | First tier over it                                                                                                                                   |
+| ---------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full read, one reader              | 10 s   | XL: 22 to 26 s (#595 cut L from 9.65 s to 1.3 to 2.2 s and XL from 14 minutes; both measured on the server's function, not through the API).         |
+| Page of the list                   | 200 ms | None: 13.5 ms at XL.                                                                                                                                 |
+| Search                             | 100 ms | None: 12.9 ms in Postgres at XL for a common word, 21.3 ms for a pair (#2189 ranks only the newest 2,000 matches; the API's 52.8 ms is from before). |
+| Write                              | 200 ms | None: 88.6 ms at XL.                                                                                                                                 |
+| Requests' p95, parallel full reads | 1 s    | L at 16 readers; XL at 2. S and M stay under it at 32.                                                                                               |
 
 A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
 
@@ -112,18 +112,18 @@ of 40 to 64); the other rows are from the run above. Those three rows and the tw
 were taken while Postgres still cut the snippets and ranked by AND: today's plan reads the same
 notes, without the outer `Subquery Scan on notes`.
 
-| Query                                      | S   | M   | L   | XL    |
-| ------------------------------------------ | --- | --- | --- | ----- |
-| Changes pull: page boundary, first page    | 0.6 | 0.6 | 0.8 | 0.7   |
-| Changes pull: page boundary, middle page   | 0.9 | 0.7 | 1.1 | 0.8   |
-| Changes pull: the notes of one page        | 2.4 | 1.4 | 1.2 | 1.9   |
-| Notes list, first page of 100              | 1.5 | 0.3 | 0.3 | 0.5   |
-| Search "budget" (31 % of notes match)      | 2.7 | 19  | 9.3 | 12.9  |
-| Search "budget invoice"                    | 1.6 | 12  | 91  | 21.3  |
-| Search "zeppelin" (0.1 % match)            | 0.8 | 9.4 | 2.5 | 11.9  |
-| Write: next change sequence, insert        | 1.0 | 0.7 | 0.7 | 1.9   |
-| Activity, first page of 100                | 1.0 | 6.4 | 67  | 0.4   |
-| Notifications, first page and unread count | 0.4 | 2.6 | 7.9 | 14    |
+| Query                                      | S   | M   | L   | XL   |
+| ------------------------------------------ | --- | --- | --- | ---- |
+| Changes pull: page boundary, first page    | 0.6 | 0.6 | 0.8 | 0.7  |
+| Changes pull: page boundary, middle page   | 0.9 | 0.7 | 1.1 | 0.8  |
+| Changes pull: the notes of one page        | 2.4 | 1.4 | 1.2 | 1.9  |
+| Notes list, first page of 100              | 1.5 | 0.3 | 0.3 | 0.5  |
+| Search "budget" (31 % of notes match)      | 2.7 | 19  | 9.3 | 12.9 |
+| Search "budget invoice"                    | 1.6 | 12  | 91  | 21.3 |
+| Search "zeppelin" (0.1 % match)            | 0.8 | 9.4 | 2.5 | 11.9 |
+| Write: next change sequence, insert        | 1.0 | 0.7 | 0.7 | 1.9  |
+| Activity, first page of 100                | 1.0 | 6.4 | 67  | 0.4  |
+| Notifications, first page and unread count | 0.4 | 2.6 | 7.9 | 14   |
 
 At XL the `notes` table holds 1.23 GB of rows and 361 MB of indexes. Removing the group and
 vacuuming frees that space for new rows, but only `VACUUM FULL` gives it back to the disk.

@@ -513,7 +513,13 @@ the defaults; the operator of the service may set others.
 Past a limit the answer is `429`, in the same body as every other error:
 
 ```json
-{ "error": { "code": "rate_limited", "message": "Too many requests, please try again later.", "requestId": "..." } }
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many requests, please try again later.",
+    "requestId": "..."
+  }
+}
 ```
 
 If `error.reason` is `SEARCH_RATE_LIMITED`, wait a minute. This response has no `Retry-After`.
@@ -532,7 +538,14 @@ to its end before you ask for the next. A page must be read within 60 seconds an
 Every other error answers with this body:
 
 ```json
-{ "error": { "code": "unauthorized", "message": "...", "reason": "TOKEN_INVALID", "requestId": "..." } }
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "...",
+    "reason": "TOKEN_INVALID",
+    "requestId": "..."
+  }
+}
 ```
 
 `code` is one of `bad_request`, `unauthorized`, `forbidden`, `not_found`, `conflict`,

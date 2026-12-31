@@ -48,15 +48,15 @@ CI signs nothing and keeps no APK.
 
 ## Make it the product's app
 
-| What                                      | Where                                                                                          |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| The address it opens                      | `server.url` in `apps/android/capacitor.config.json`: `https://` and the product's `DOMAIN`    |
-| The host of its sign-in link              | `android:host` of the `/app-sign-in` intent filter in `apps/android/android/app/src/main/AndroidManifest.xml`: the host of `server.url` |
-| The app id, which Play knows the app by   | `appId` in `capacitor.config.json` and `applicationId` in `apps/android/android/app/build.gradle` |
-| The name under the icon                   | `appName` in `capacitor.config.json`, `app_name` and `title_activity_main` in `apps/android/android/app/src/main/res/values/strings.xml` |
-| The version                               | `versionCode` and `versionName` in `app/build.gradle`; every upload needs a higher `versionCode` |
-| The icon                                  | `apps/android/android/app/src/main/res/mipmap-*/` (below)                                      |
-| The splash screen                         | `apps/android/android/app/src/main/res/drawable*/splash.png`                                   |
+| What                                    | Where                                                                                                                                    |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| The address it opens                    | `server.url` in `apps/android/capacitor.config.json`: `https://` and the product's `DOMAIN`                                              |
+| The host of its sign-in link            | `android:host` of the `/app-sign-in` intent filter in `apps/android/android/app/src/main/AndroidManifest.xml`: the host of `server.url`  |
+| The app id, which Play knows the app by | `appId` in `capacitor.config.json` and `applicationId` in `apps/android/android/app/build.gradle`                                        |
+| The name under the icon                 | `appName` in `capacitor.config.json`, `app_name` and `title_activity_main` in `apps/android/android/app/src/main/res/values/strings.xml` |
+| The version                             | `versionCode` and `versionName` in `app/build.gradle`; every upload needs a higher `versionCode`                                         |
+| The icon                                | `apps/android/android/app/src/main/res/mipmap-*/` (below)                                                                                |
+| The splash screen                       | `apps/android/android/app/src/main/res/drawable*/splash.png`                                                                             |
 
 Choose the app id once, in reverse-domain form (`com.example.app`): Play never lets an app change
 it after the first upload. The `namespace` in `build.gradle` and the Java package of

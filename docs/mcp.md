@@ -61,8 +61,9 @@ approval, or changing your password, disconnects it too but keeps the credential
 approve it again. A lost Client secret cannot be shown again: delete the credentials and create new
 ones.
 
-An app asks for approval in one of two ways: with [credentials a person created for
-it](token-api.md#credentials-for-an-app), or by publishing its own metadata document on a host the
+An app asks for approval in one of two ways: with
+[credentials a person created for it](token-api.md#credentials-for-an-app),
+or by publishing its own metadata document on a host the
 server trusts. The one trusted host is `claude.ai` (`apps/api/routes/mount-token-api.ts`).
 Claude Code uses it too, from your own computer, so the page then warns that any program there could
 have asked. For an app on any other host the page says to create credentials instead.
@@ -162,7 +163,12 @@ The result is marked as an error, and its text is the API's error body with `mes
 `error`, such as:
 
 ```json
-{ "error": "This API token cannot do that", "code": "forbidden", "reason": "TOKEN_SCOPE", "requestId": "..." }
+{
+  "error": "This API token cannot do that",
+  "code": "forbidden",
+  "reason": "TOKEN_SCOPE",
+  "requestId": "..."
+}
 ```
 
 The reasons are the [API's](token-api.md#errors). A failure on the server says only "Request
