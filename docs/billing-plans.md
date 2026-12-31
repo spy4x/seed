@@ -141,11 +141,11 @@ Accepting it still adds a seat.
 A plan's `entitlements` hold feature flags and numeric limits. No handler names a plan: a command
 says what it needs, and the plan answers.
 
-| Key              | Free    | Pro    | Checked when                                                 |
-| ---------------- | ------- | ------ | ------------------------------------------------------------ |
-| `memberRoles`    | no      | yes    | A member is promoted (`GroupMemberRoleCommand`)              |
-| `maxNotes`       | 10      | no cap | A note is created, or notes move into the group              |
-| `maxMembers`     | 3       | 50     | An invitation is created or accepted                         |
+| Key              | Free    | Pro    | Checked when                                                                                           |
+| ---------------- | ------- | ------ | ------------------------------------------------------------------------------------------------------ |
+| `memberRoles`    | no      | yes    | A member is promoted (`GroupMemberRoleCommand`)                                                        |
+| `maxNotes`       | 10      | no cap | A note is created, or notes move into the group                                                        |
+| `maxMembers`     | 3       | 50     | An invitation is created or accepted                                                                   |
 | `maxAttachments` | 100     | no cap | An attachment is signed or confirmed, or notes carrying files move into the group: files of every kind |
 | `storageBytes`   | 200 MiB | 10 GiB | The same: the bytes of those files                                                                     |
 

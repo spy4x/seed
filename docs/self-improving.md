@@ -20,11 +20,11 @@ only through [one tool server](#reach-github).
 Each collector is optional and runs only when its settings are there
 ([settings](settings.md#self-improving-review)).
 
-| Collector | Turn it on with                                                           | What it counts                                                                                     |
-| --------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Web       | `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID`             | Visitors, visits, views, bounces and the goal for the period, 7 and 28 days; visits past one page; top pages, referrers, entry and exit pages, events and missing pages |
-| Product   | The `DB_*` values, or `SIGNALS_DATABASE_URL`                              | Sign-ups, sign-ins, subscriptions created and canceled, payments succeeded and failed, failed jobs, and the new rows of `SIGNALS_MAIN_TABLE` |
-| Ops       | Any [operations source](settings.md#self-improving-review) | Error logs, slow requests, failed pipelines, firing alerts, unresolved issues and failing checks |
+| Collector | Turn it on with                                               | What it counts                                                                                                                                                          |
+| --------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web       | `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID` | Visitors, visits, views, bounces and the goal for the period, 7 and 28 days; visits past one page; top pages, referrers, entry and exit pages, events and missing pages |
+| Product   | The `DB_*` values, or `SIGNALS_DATABASE_URL`                  | Sign-ups, sign-ins, subscriptions created and canceled, payments succeeded and failed, failed jobs, and the new rows of `SIGNALS_MAIN_TABLE`                            |
+| Ops       | Any [operations source](settings.md#self-improving-review)    | Error logs, slow requests, failed pipelines, firing alerts, unresolved issues and failing checks                                                                        |
 
 - **Web.** The same Umami values as the admin app's Stats page ([analytics](analytics.md)).
   `SIGNALS_GOAL_EVENT` names the event that counts as the goal, such as `try-demo`.
@@ -82,11 +82,11 @@ It writes `signals.json` (everything) and `signals.md` (a page a person reads in
 prints those two paths, and a third for the [direction file](#the-direction-file)'s copy. A
 collector that fails is listed under `failed` with its reason and the others still run.
 
-| Exit | Meaning                                              |
-| ---- | ---------------------------------------------------- |
-| 0    | At least one collector read its numbers              |
+| Exit | Meaning                                                                 |
+| ---- | ----------------------------------------------------------------------- |
+| 0    | At least one collector read its numbers                                 |
 | 1    | No collector is configured (it names the settings), or every one failed |
-| 2    | Bad arguments (`--days` is a whole number, 1 to 366) |
+| 2    | Bad arguments (`--days` is a whole number, 1 to 366)                    |
 
 The task reads the settings from its environment. It also loads `infra/envs/.env.signals` when
 that file exists, and a value already set in the environment wins over the file. Use that file on a
@@ -299,7 +299,7 @@ Try it before it files anything. Run the block from "From a checkout" above with
 line:
 
 ```sh
-  sh infra/agents/self-improve.sh .signals/today --dry-run
+sh infra/agents/self-improve.sh .signals/today --dry-run
 ```
 
 The agent then has no tool that files, comments or notifies. It answers in Markdown with the
