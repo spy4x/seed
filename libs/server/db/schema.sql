@@ -2409,6 +2409,7 @@ CREATE TABLE group_import_uploads (
     preview JSONB,
     result JSONB,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    purpose TEXT DEFAULT 'group' NOT NULL,
     CONSTRAINT group_import_uploads_byte_size_check CHECK (byte_size > 0)
 );
 
