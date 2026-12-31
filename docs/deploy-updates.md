@@ -83,6 +83,9 @@ The deploy stops when one of the first two is empty.
   reads to it. Sign-in, writes and the API stay live and may be briefly unavailable during the
   restart. If the candidate or switch fails, the deploy stops before copying the live files.
   See [proxy requirements and routes](stack.md#recreating-the-live-containers-without-404s).
+  For migrations that require downtime, the
+  [manual maintenance commands](stack.md#maintenance-during-an-incompatible-migration)
+  can serve a temporary 503. Automatic deploys do not turn it on.
 - It switches the app's directory to the new files. Every server file that differs is replaced, one
   edited on the server included, and files your checkout no longer has are deleted. Env files, the
   web push keys and `.volumes` are never touched, and the env file is copied in.
