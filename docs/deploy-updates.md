@@ -87,7 +87,8 @@ The deploy stops when one of the first two is empty.
   the deploy locks, after the backup check, the deploy verifies a
   [temporary 503 response](stack.md#maintenance-during-an-incompatible-migration) before it
   stops the API and worker and copies files. It treats every pending file as incompatible.
-  Finish any active candidate switch first. Keep the project, hosts and enabled fronts unchanged.
+  If an earlier deploy left a candidate serving, the response takes its place and the candidate is
+  removed. Keep the project, hosts and enabled fronts unchanged.
   Other runtimes and engines start directly without this protection.
 - It switches the app's directory to the new files. Every server file that differs is replaced, one
   edited on the server included, and files your checkout no longer has are deleted. Env files, the

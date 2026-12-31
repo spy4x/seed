@@ -82,6 +82,9 @@ deno task staged finish         # reads go back, the candidate is removed
 - `compose up` failed: the candidate keeps serving public reads. Fix the release, run
   `deno task compose up -d`, then `deno task staged finish`.
 - To go back instead, deploy the previous commit, then `deno task staged finish`.
+- The fix adds a migration: run `deno task deploy` again. The
+  [maintenance response](#maintenance-during-an-incompatible-migration) takes over from the
+  candidate, which is removed.
 - `deno task staged stop` ends it at once, at the cost of the public routes to the candidate: reads
   then depend on the live containers.
 - A host reboot does not restart the candidate or the switch. Start the live release, then
@@ -95,7 +98,8 @@ own Traefik, proxy network and storage, and removes what it created. It builds t
 
 [Deploy](deploy-updates.md) automatically covers pending migrations on Docker with the Deno
 runtime, a public front and the proxy above. To perform the same operation manually on the server,
-keep the project, hosts and enabled fronts unchanged. Finish any candidate switch first.
+keep the project, hosts and enabled fronts unchanged. `cover` also takes over from a candidate
+that is serving: once the temporary response answers, it removes the candidate and its switch.
 
 1. Hold both server locks throughout the operation. From the live app directory, run
    `flock -n "$PWD.deploy.lock" flock -n "$PWD.step.lock" bash`. Continue in that shell only if
@@ -116,8 +120,9 @@ keep the project, hosts and enabled fronts unchanged. Finish any candidate switc
    repeat `uncover` to verify recovery. Exit the shell to release both locks.
 
 `deno task staged:rehearse maintenance` runs the deploy's migration check and start in a throwaway
-project. It stops both fronts, checks the temporary response through Traefik during a slow migration
-and verifies the articles, feeds, sitemap and draft on recovery.
+project. It starts with reads switched to a candidate, stops both fronts, checks the temporary
+response through Traefik during a slow migration and verifies the articles, feeds, sitemap and
+draft on recovery.
 
 ## Services in compose
 

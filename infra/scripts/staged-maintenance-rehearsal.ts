@@ -25,6 +25,7 @@ export async function rehearseMaintenance(
   translation: string,
   draft: string,
   config: string,
+  switchToCandidate: () => Promise<void>,
 ) {
   const site = `https://${options.env.MPA_DOMAIN}`
   const english = `${site}/blog/${article}`
@@ -91,6 +92,9 @@ export async function rehearseMaintenance(
       return 0
     },
   }
+  // As after a failed live start: the candidate serves the reads when the retry deploys.
+  await switchToCandidate()
+  check((await request(`GET ${site}/`))[0].switched === true, `the candidate answers the website`)
   await derive(
     `migrate`,
     `RUN echo 'ALTER TABLE blog_posts RENAME TO locked_posts; SELECT pg_sleep(20); ` +
@@ -98,6 +102,10 @@ export async function rehearseMaintenance(
   )
   const preflight = [`check-migrations`, `--deploy=./infra/compose`, `--allow-no-backup`]
   check(await runCompose(preflight, deploy) === 0, `deploy covers the migration`)
+  for (const project of [`candidate`, `switch`]) {
+    const label = `label=com.docker.compose.project=${options.env.PROJECT}-${project}`
+    check(await docker([`ps`, `-aq`, `--filter`, label]) === ``, `the ${project} is removed`)
+  }
   await covered()
   await docker([`stop`, `${options.env.PROJECT}-mpa`, `${options.env.PROJECT}-spa`])
   await covered()

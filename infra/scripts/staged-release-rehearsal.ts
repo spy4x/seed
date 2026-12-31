@@ -777,6 +777,7 @@ try {
       TRANSLATION,
       DRAFT,
       liveConfig,
+      async () => check((await start()).success && (await switched()).success, `reads switch`),
     )
     log(`REHEARSAL PASSED (maintenance)`)
   } else {

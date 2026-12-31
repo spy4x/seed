@@ -158,11 +158,14 @@ function rollout(answers: Answers = {}, env = {}, failure = ``, active = false) 
           active = true
         }
       }
-      if (args[0] === `rm` && args.at(-1) !== `probe-id`) {
-        if (covered) expect(args.at(-1)).toBe(`cover-id`)
+      if (args[0] === `rm` && args.at(-1) === `route-id`) {
+        if (failure === `unroute`) return reply(``, 1)
+        events.push(covered ? `unroute` : `back`)
+        active = false
+      } else if (args[0] === `rm` && args.at(-1) !== `probe-id`) {
+        expect(args.at(-1)).toBe(`cover-id`)
         covered = false
         events.push(`back`)
-        active = false
       }
       if (args.includes(`down`) && active) {
         events.push(`down ${args[2]}`)
@@ -255,16 +258,24 @@ Deno.test(`pending migrations stop before the copy on a failed safeguard`, async
   const refused = rollout(pending)
   expect(await runCompose(stagedCheck, refused.h)).toBe(1)
   expect(refused.events).toEqual([`check`])
-  for (const failure of [`backup`, `switch`, `covered`, `stop`]) {
+  for (const failure of [`backup`, `unroute`, `covered`, `stop`]) {
     const { h, events } = rollout(
       pending,
       failure === `backup` ? backup : {},
       failure,
-      failure === `switch`,
+      failure === `unroute`,
     )
     expect(await runCompose(approved, h)).toBe(1)
     expect(events.includes(`stop`)).toBe(failure === `stop`)
   }
+})
+
+Deno.test(`a retry with pending files takes the public reads over from the candidate`, async () => {
+  const { h, events } = rollout(pending, {}, ``, true)
+  expect(await runCompose(approved, h)).toBe(0)
+  expect(events).toEqual([`check`, `cover`, `covered`, `unroute`, `stop`])
+  expect(await runCompose(liveStart, h)).toBe(0)
+  expect(events.slice(5)).toEqual([`live`, `verify`, `back`])
 })
 
 Deno.test(`a retry rechecks maintenance even after the migration completed`, async () => {

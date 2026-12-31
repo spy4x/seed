@@ -253,7 +253,8 @@ function maintenanceModel(live: Model, fronts: Front[]): Model {
     for (const key of [`entrypoints`, `tls`, `tls.certresolver`]) {
       if (source[from + key]) labels[to + key] = source[from + key]
     }
-    labels[to + `priority`] = String(Number(source[from + `priority`] ?? rule.length) + 1)
+    // Above the live router and above the candidate switch's copy of it.
+    labels[to + `priority`] = String(Number(source[from + `priority`] ?? rule.length) + 2)
     labels[to + `rule`] = `(${rule}) && (Method(\`GET\`) || Method(\`HEAD\`)) && ` +
       "!Header(`X-Release-Live`, `1`)"
     labels[to + `service`] = name
@@ -288,7 +289,11 @@ export async function coverContainer(env: Record<string, string>, host: StagedHo
   )).trim()
 }
 
-/** The named, short-lived probe serializes operations without tying the cover to its lifetime. */
+/**
+ * `cover` answers public reads with 503 and then removes any candidate and its switch. `uncover`
+ * hands the reads back once the live release is ready, and refuses while a switch is on. The named,
+ * short-lived probe serializes operations without tying the cover to its lifetime.
+ */
 export async function maintenance(
   { env, envFile }: Pick<StageOptions, `env` | `envFile`>,
   host: StagedHost,
@@ -321,7 +326,9 @@ export async function maintenance(
       input,
     )).trim()
     try {
-      if (await routesContainer(env, host)) return fail(`Finish the candidate switch first.`)
+      if (action === `uncover` && await routesContainer(env, host)) {
+        return fail(`Finish the candidate switch first.`)
+      }
       const id = await coverContainer(env, host)
       const check = (want: Want) => proxy(env, fronts, want, host, { probe })
       if (action === `cover`) {
@@ -339,6 +346,12 @@ export async function maintenance(
         const covered = await check(`covered`)
         if (!covered.ok) {
           return fail(`Do not interrupt the release. Check maintenance: ${covered.seen}`)
+        }
+        // The cover outranks the switch, so the candidate can go without opening a gap. Run it
+        // even with no routes left, to finish a removal that failed halfway.
+        const stopped = await stopSwitch({ env, envFile }, host)
+        if (!stopped.success) {
+          return fail(`Maintenance is on, but the candidate is not removed: ${stopped.error}`)
         }
         return done(`Public reads return 503. Run deno task staged uncover after recovery.`)
       }
