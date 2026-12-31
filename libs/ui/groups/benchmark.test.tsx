@@ -73,7 +73,7 @@ function count(selector: string): number {
 
 /** The key hint a button draws for its hotkey, or `null` without one. */
 function hintOf(button: Element): string | null {
-  return button.querySelector("[data-hotkey-hint]")?.textContent ?? null
+  return button.nextElementSibling?.querySelector("[data-hotkey-hint]")?.textContent ?? null
 }
 
 /** Clicks `element` and returns whether its default action was cancelled. */
