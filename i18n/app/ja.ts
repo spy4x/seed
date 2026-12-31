@@ -1893,21 +1893,23 @@ export default {
   "SignInMethods.passkeyNotSaved": "パスキーを保存できませんでした。もう一度お試しください。",
   "SignInMethods.passkeyOnDevice": "このデバイスには、このアカウントのパスキーがすでにあります。",
   "SignInReview.notice":
-    "パスワードを再設定しました。このアカウントの他のログイン方法は引き続き使えます。",
+    "パスワードを再設定しました。ほかの方法でも引き続きアカウントにアクセスできます。",
   "SignInReview.review": "確認",
-  "SignInReview.title": "他のログイン方法",
+  "SignInReview.title": "アカウントにアクセスするほかの方法",
   "SignInReview.intro":
-    "<date></date>にパスワードを再設定しました。ここにあるものを使うと、パスワードなしで今もこのアカウントにアクセスできます。すべて自分で追加したものであれば、そのまま残せます。そうでなければ削除してください。",
-  "SignInReview.someInSecurity": "「セキュリティ」で一部だけ削除",
+    "<date></date>にパスワードを再設定しました。自分で追加したものは残してください。心当たりがなければ削除してください。後から追加し直せます。",
+  "SignInReview.someInSecurity": "「セキュリティ」でログイン方法を管理",
   "SignInReview.removing":
-    "削除すると、ここにあるものでログインしていたすべてのデバイスがログアウトされます。パスワードは引き続き使えます。パスキーや連携アカウントをもう一度使うには、プロフィールで追加し直してください。",
+    "削除すると、これらの方法でログインしたすべての端末でログアウトします。パスワードは引き続き使えます。",
   "SignInReview.removingCurrent":
-    "削除すると、このデバイスを含め、ここにあるものでログインしていたすべてのデバイスがログアウトされます。パスワードでもう一度ログインしてください。パスキーや連携アカウントをもう一度使うには、プロフィールで追加し直してください。",
+    "削除すると、この端末を含め、これらの方法でログインしたすべての端末でログアウトします。パスワードでログインし直してください。",
   "SignInReview.passkeysToo": "削除したパスキーは、パスワードマネージャーからも削除してください。",
   "SignInReview.telegramToo":
-    "削除すると、通知を受け取り、あなたの代わりに操作できるTelegramチャットの連携も解除されます。チャットの連携だけを解除するには、プロフィールの「通知」を開いてください。",
-  "SignInReview.passwordHint":
-    "新しいパスワードを入力してください。他の人が代わりに決められないよう、どちらを選ぶ場合も必要です。",
+    "あなたの代わりに操作できるTelegramチャットの連携も解除されます。チャットの連携だけを解除するには、プロフィールの「通知」を開いてください。",
+  "SignInReview.telegramOnly":
+    "削除すると、通知を受け取り、あなたの代わりに操作できるTelegramチャットの連携が解除されます。パスワードは引き続き使えます。チャットを再び使うには、プロフィールの「通知」で連携し直してください。",
+  "SignInReview.password": "新しいパスワード",
+  "SignInReview.passwordHint": "どちらを選ぶ場合もパスワードが必要です。",
   "SignInReview.removeAll": "すべて削除",
   "SignInReview.removeBusy": "削除しています…",
   "SignInReview.keepAll": "すべて残す",
@@ -1919,7 +1921,9 @@ export default {
   "SignInReview.removedHere":
     "このデバイスもログアウトされました。パスワードでログインしてください。",
   "SignInReview.kept": "何も削除していません",
-  "SignInReview.keptBody": "ログイン方法はプロフィールでいつでも削除できます。",
+  "SignInReview.telegramRemoved":
+    "Telegramチャットの連携を解除しました。パスワードは引き続き使えます。",
+  "SignInReview.keptBody": "プロフィールでいつでも個別に削除できます。",
   "SupportView.viewing": "<person>{person}</person>のアカウントを表示中",
   "SupportView.user": "ユーザー #{id}",
   "SupportView.by":

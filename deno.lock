@@ -951,7 +951,7 @@
       "tarball": "https://npm.jsr.io/@jsr/spy4x__platform/-/spy4x__platform-1.175.0.tgz"
     },
     "@jsr/spy4x__preact-cn@20.10.5": {
-      "integrity": "sha512-6EJtCNCm3gkbayhiMw1jvag24emCV5TApUUPF3LZuih25L0BkQZDOe6x3xc5fBmgyie/FFx5f0JqVB66qIskLQ==",
+      "integrity": "sha512-hRDHjLDFDkJstmm97J4p5V5m9uAOOP5m2cs91wm9J2ti/kDbL0opaapeRhltPXkSnpR1yDRjIyiIICUVmyE5Wg==",
       "dependencies": [
         "tailwind-merge"
       ],
