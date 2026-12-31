@@ -865,6 +865,54 @@ describe("NotesScreen filter bar", () => {
     expect(count("[data-e2e=filter-author]")).toBe(0)
   })
 
+  it("lets a solo member remove a missing author without losing the search, tags or order", async () => {
+    const change = spy<[NoteFilters]>()
+    const solo = {
+      ...filtered,
+      notes: [{ ...mine, tagIds: ["work"] }],
+      tags: [{ id: "work", name: "Work", color: "#1d4ed8" }],
+      authors: [{ id: "1", name: "Anna Bell", isYou: true }],
+      onFiltersChange: change.fn,
+    }
+    const filters: NoteFilters = {
+      ...NO_NOTE_FILTERS,
+      q: "Trip",
+      tagIds: ["work"],
+      sort: "title",
+      author: "7",
+    }
+    await mount(<NotesScreen {...solo} filters={filters} />)
+    expect(count(`[data-e2e=note-${mine.id}]`)).toBe(0)
+    const remove = '[aria-label="Remove the Unnamed member filter"]'
+    expect(count(remove)).toBe(1)
+    await click(remove)
+    expect(last(change)).toEqual({ ...filters, author: null })
+    await rerender(<NotesScreen {...solo} filters={last(change)} />)
+    expect(count("[data-e2e=filter-author]")).toBe(0)
+    expect(count(`[data-e2e=note-${mine.id}]`)).toBe(1)
+
+    await rerender(<NotesScreen {...solo} notes={[]} filters={filters} />)
+    await click(remove)
+    expect(change.calls.length).toBe(2)
+  })
+
+  it("labels a missing author until the roster arrives and keeps matching notes", async () => {
+    const filters = { ...NO_NOTE_FILTERS, author: "7" }
+    await mount(
+      <NotesScreen {...filtered} filters={filters} authors={[{ id: "9", name: "Zoe Park" }]} />,
+    )
+    expect(count(`[data-e2e=note-${maya.id}]`)).toBe(1)
+    expect(count('[aria-label="Remove the Unnamed member filter"]')).toBe(1)
+    await rerender(<NotesScreen {...filtered} filters={filters} />)
+    expect(count('[aria-label="Remove the Maya Chen filter"]')).toBe(1)
+    expect(find("[data-e2e=notes-filter-bar]").textContent).not.toContain("Unnamed member")
+
+    const author = "malformed".repeat(100)
+    await rerender(<NotesScreen {...filtered} filters={{ ...filters, author }} authors={[]} />)
+    expect(find("[data-e2e=notes-filter-bar]").textContent).not.toContain("malformed")
+    expect(count('[aria-label="Remove the Unnamed member filter"]')).toBe(1)
+  })
+
   it("shows one chip for the person's own notes, also when the address names them as the author", async () => {
     const change = spy<[NoteFilters]>()
     await mount(
