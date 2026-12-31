@@ -46,7 +46,7 @@ export function layerWith(online: { socket: boolean }, net?: Network) {
   const changes = createMemoryChangesCopy()
   const copy = deviceCopy({
     copy: changes,
-    fetch(group, after) {
+    fetch: (group, after) => {
       if (!net) return Promise.reject(new TypeError("Failed to fetch"))
       net.state.reads++
       if (net.state.error) return Promise.reject(net.state.error)
