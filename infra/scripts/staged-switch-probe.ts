@@ -10,12 +10,13 @@ import { type IncomingMessage, request as httpRequest } from "node:http"
 import { request as httpsRequest } from "node:https"
 
 /**
- * What every address must do: `reachable` answers 200, whoever answers; `candidate` answers 200
+ * What every address must do: `answered` gives any HTTP answer, so the proxy is there even when the
+ * front is down; `reachable` answers 200, whoever answers; `candidate` answers 200
  * from the candidate; `live` answers 200 from the live release to a request that asks for it;
  * `back` answers 200 from the live release to a plain request.
  * `covered` answers 503 with `Retry-After: 60` and `Cache-Control: no-store`.
  */
-export type Want = `reachable` | `candidate` | `live` | `back` | `covered`
+export type Want = `answered` | `reachable` | `candidate` | `live` | `back` | `covered`
 
 export interface SwitchRequest {
   urls: string[]
@@ -86,6 +87,8 @@ export async function waitFor(
   const good = ({ status, candidate, retry, cache }: SwitchAnswer) =>
     want === `covered`
       ? status === 503 && retry === `60` && cache === `no-store`
+      : want === `answered`
+      ? status > 0
       : status === 200 && (want === `reachable` || candidate === (want === `candidate`))
   const deadline = Date.now() + timeoutMs
   let inRow = 0
