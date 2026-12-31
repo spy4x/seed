@@ -22,6 +22,7 @@ log() { echo "$*" >> "$FAKE_DIR/deno.log"; }
 server() { exec "$REAL_SLEEP" 149.73; }
 case "$*" in
   "task e2e:local --max-failures=10") log suite; exit "$FAKE_PLAYWRIGHT_STATUS" ;;
+  run*" --allow-net=api.github.com "*"infra/scripts/linked.ts merge") log merge; exit 65 ;;
   run*"infra/scripts/linked.ts install") log linked; [ "$FAKE_INSTALLS" = ok ] || exit 65 ;;
   install*)
     log "$*"
@@ -300,6 +301,23 @@ linuxTest(`e2e-full stops when the linked installer rejects a pin`, async () => 
     calls: [`linked`],
     code: 65,
   })
+})
+
+linuxTest(`CI asks GitHub about linked libraries only where a link can exist`, async () => {
+  const check = steps[`linked-libraries`]?.commands.join(`\n`)
+  for (
+    const [files, asks] of [
+      [`echo '{ "imports": {}, "description": "no symlinks" }' > deno.jsonc`, false],
+      [`echo '{}' > deno.jsonc; touch linked.txt`, true],
+      [`echo '{ "links": [] }' > deno.jsonc`, true],
+      [`echo '{ "patch": [] }' > deno.jsonc`, true],
+      [`printf '%s' '{ "\\u006cinks": [] }' > deno.jsonc`, true],
+    ] as const
+  ) {
+    const { calls, code } = await run(`sh`, `set -e; ${files}\n${check}`, `ok`)
+    expect({ files, calls, code }, `Fix the condition of linked-libraries in ci-browser.yml.`)
+      .toEqual({ files, calls: asks ? [`merge`] : [], code: asks ? 65 : 0 })
+  }
 })
 
 for (const step of [`browser`, `lighthouse`]) {

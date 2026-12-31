@@ -80,12 +80,20 @@ variables:
         esac
 
 steps:
+  # A linked library is not released yet, so no image of it may be published.
+  released-libraries:
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    depends_on: []
+    commands:
+      - sh infra/scripts/linked.sh release
+
   guard:
     # Stops a mistaken release: a tag pushed on a commit that is not on main fails here. It is not
     # a security boundary. Woodpecker reads this file from the tagged commit and hands global
     # secrets out by event only, so a tag on a commit whose own release.yml lacks this step still
     # reaches the token. The clone is shallow, so main is fetched explicitly.
     image: alpine/git:2.52.0@sha256:4a0e72d49596a1f5d3701aeedafdadc5c0da4062be4657c7bdc4017387f591cc
+    depends_on: [released-libraries]
     commands:
       - git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
       - |

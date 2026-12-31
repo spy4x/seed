@@ -72,6 +72,10 @@ product's first pull request:
    `.seed/skip`.
 4. Remove or replace what belongs to Seed's own website and its author:
    [the checklist](start-a-product.md).
+5. If the copy has a `linked.txt`, it cannot deploy yet. Run
+   `sh infra/scripts/linked.sh install`, then
+   [`deno task unlink`](development.md#trying-a-library-change-before-its-release) with the
+   library's released version, or start from a Seed commit without that file.
 
 A product must not have a page of its own at `/authorize`, `/token` or `/revoke` on the app's host:
 the proxies send those to the API, for apps that connect over OAuth
@@ -127,7 +131,11 @@ Locally, use Python 3.10+, recent Git with `merge-tree --merge-base`, Deno and a
 GitHub CLI. Run `deno task seed:sync --preview` to see the paths needing review without publishing.
 Both commands compare the two remote main branches, leaving local edits alone.
 
-- The sync merges the changes outside `.seed/skip` in a temporary Git index. A product deletion
+- The sync takes Seed's newest commit without a
+  [linked library](development.md#trying-a-library-change-before-its-release). Seed's later
+  commits wait until that library is released and Seed uses the release. The output names the
+  commit taken and says when newer ones wait.
+- It merges the changes outside `.seed/skip` in a temporary Git index. A product deletion
   against a Seed edit goes into the skip list unless Git detects a move, which needs review.
   Independent translation stamps merge by key.
   Competing exact package pins take the higher version. If only the root lockfile conflicts,
@@ -160,12 +168,22 @@ Make one pull request on a branch of its own.
          echo "Restore the full Seed commit last taken in .seed/commit before syncing." >&2
          exit 1
        }
+     tip=$base
+     for commit in $(git rev-list --first-parent "$base..refs/seed/main"); do
+       linked=$(git ls-tree --full-tree "$commit" -- linked.txt) || exit 1
+       [ -n "$linked" ] || { tip=$commit; break; }
+     done
+     [ "$tip" != "$base" ] || { echo "Seed has nothing newer to take yet." >&2; exit 1; }
+     git update-ref refs/seed/tip "$tip" || exit 1
      paths=$(printf '.\n'; sed '/^$/d; s/^/:!/' .seed/skip) || exit 1
      printf '%s\n' "$paths" | tr '\n' '\0' |
-       xargs -0 git diff --binary "$base" refs/seed/main -- | git apply --3way &&
-       git rev-parse refs/seed/main > .seed/commit
+       xargs -0 git diff --binary "$base" "$tip" -- | git apply --3way &&
+       echo "$tip" > .seed/commit
    )
    ```
+
+   `refs/seed/tip` is Seed's newest commit without a `linked.txt`. Commits after it use a library
+   that is not released yet, so they wait for a later sync.
 
    The paths reach git through `xargs`, so the shell never expands a `*` or `[` in a `.seed/skip`
    entry or splits one at a space. If the patch fails, `.seed/commit` still names the old commit.
@@ -245,11 +263,11 @@ changes.
 On a conflict, keep the product's version of a file it changed on purpose: its aggregates, screens,
 brand and website copy. Keep Seed's version of anything else.
 
-Leave `refs/seed/main` unchanged until you finish. Only after resolving and staging every
+Leave `refs/seed/tip` unchanged until you finish. Only after resolving and staging every
 conflict, or verifying that every change was skipped, record the commit yourself:
 
 ```sh
-git rev-parse refs/seed/main > .seed/commit
+git rev-parse refs/seed/tip > .seed/commit
 ```
 
 When the product deletes one of Seed's files, or takes it over completely, the same pull request

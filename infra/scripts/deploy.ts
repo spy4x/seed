@@ -25,6 +25,7 @@
  * which requires a clean commit verified by the hourly scheduler. It stops when the env
  * file's `.age` file is newer and a key is present but comparison fails or finds differences, even
  * with that flag. Without a key it warns and uses the local file (env-age.ts).
+ * It stops, with every flag, when a library is linked to a commit instead of a release (linked.ts).
  * It stops when the env file does not set `ENV=prod`. It also stops when a
  * password or secret in the env file equals one that `infra/envs/.env.example` prints, or when one
  * that the example file sets is empty or left out, or when it is a service's built-in password
@@ -71,6 +72,7 @@ import { shellQuote } from "@spy4x/platform/universal/shell"
 import { deployLockPath, type DeployTarget, withDeployLock, withServerLock } from "./deploy-lock.ts"
 import { refuseOutdatedEnv } from "./env-age.ts"
 import { describeEnvFileError, parseEnvValues, readEnvFile } from "./env-file.ts"
+import { linked } from "./linked.ts"
 import { DATA_DIR, dataDir, OLDER_MAJORS } from "./postgres-data.ts"
 import { containerProvider } from "./proxy-network.ts"
 
@@ -597,9 +599,9 @@ async function run(step: DeployStep, cwd?: string): Promise<number> {
 }
 
 /**
- * Everything `deno task deploy` does before its first step runs: reads the command line, refuses
- * uncommitted changes and an outdated env file, reads the commit and plans the steps from the env
- * file.
+ * Everything `deno task deploy` does before its first step runs: refuses linked libraries, reads the
+ * command line, refuses uncommitted changes and an outdated env file, reads the commit and plans the
+ * steps from the env file.
  *
  * @param argv The command line's arguments.
  * @param read Reads one env file; replaced in tests.
@@ -611,6 +613,7 @@ export async function prepareDeploy(
   read: (path: string) => Promise<Record<string, string>> = readEnvFile,
   cwd?: string,
 ): Promise<DeployStep[]> {
+  await linked(cwd ?? ".", ["release"])
   const { envFilePath, allowDirty, allowMissing, allowNoBackup } = parseDeployArgs(argv)
   await refuseUncommittedChanges(allowDirty, cwd)
   await refuseOutdatedEnv(envFilePath, cwd)

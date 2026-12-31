@@ -716,7 +716,8 @@ async function inGitRepository(body: (dir: string) => Promise<void>): Promise<vo
   try {
     await git("init", "--quiet")
     await Deno.writeTextFile(`${dir}/tracked.txt`, "first\n")
-    await git("add", "tracked.txt")
+    await Deno.writeTextFile(`${dir}/deno.jsonc`, "{}")
+    await git("add", "tracked.txt", "deno.jsonc")
     await git("commit", "--quiet", "--no-gpg-sign", "-m", "first")
     await body(dir)
   } finally {

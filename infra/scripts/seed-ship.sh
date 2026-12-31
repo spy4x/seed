@@ -66,6 +66,7 @@ cleanup() {
 trap cleanup EXIT
 git worktree add --detach "$work" "$sha"
 cd "$work"
+sh infra/scripts/linked.sh release
 [[ -f AGENTS.seed.md ]]
 deno run --allow-read --allow-write --allow-run=git "$HOME/sync/code/dotfiles/tools/env-key-copy.ts"
 deno task env:decrypt
