@@ -81,6 +81,7 @@ async function openView(desk: Page): Promise<Page> {
   // The message goes after five seconds, which the new tab can take to load on a busy machine.
   await expect(desk.getByText("opened in a new tab")).toBeVisible()
   const code = new URL(url).searchParams.get("code")!
+  expect(await desk.content()).not.toContain(code)
   const view = await opened
   const banner = view.locator("[data-e2e=support-view-banner]")
   await gotoApp(view, `${appBase}/`, banner, () => view.waitForURL(`${appBase}/**`))
