@@ -195,7 +195,7 @@ the host with it.
   Each run first waits for the host's 1-minute load to fall below its thread count
   (`apps/mpa/lighthouse/quiet.ts`), up to 8 minutes for the full run and 3 for the quick one, then
   measures either way, and prints the load at the end and at its highest. When only performance
-  failed and the host was busy during the run, it waits again, up to 8 minutes, and measures the
+  failed, in a quick run or with a busy host, it waits again, up to 8 minutes, and measures the
   failed pages once more, three runs each; that result decides (`measure.ts`). Lighthouse waits
   for `ready` and for each of `browser` and `e2e-smoke` that runs. Skipped steps do not block it.
   The nightly run and a tag run it unless `browser` failed, and a
