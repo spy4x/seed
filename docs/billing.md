@@ -81,7 +81,7 @@ Test mode moves no money. Test keys start with `sk_test_`, and test cards such a
    ```sh
    stripe login
    stripe listen --forward-to http://app.localhost/api/webhooks/billing \
-     --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed,charge.refunded
+     --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed,charge.refunded,charge.dispute.created,charge.dispute.closed
    ```
 
    The webhook takes events on the API release `@spy4x/billing` pins as `STRIPE_API_VERSION`,
@@ -320,7 +320,7 @@ it owns, the plan it is given and the plan it subscribes to; on a tie the owned 
 shown. The plan belongs to the group, so a transfer of ownership keeps it.
 
 **What ends it.** Only a full refund. A chargeback (a dispute the buyer opens with their bank) does
-not end an owned plan, so decide by hand what to do about one.
+not end an owned plan. [Handle the dispute in Stripe](billing-operator.md#chargebacks).
 
 **Add one.** Add the product to `PRODUCTS`, its price variable to the settings, and its price id
 in `productRefs` (`libs/server/billing/setup.ts`), as `credits` does. Name it in the message
@@ -410,10 +410,11 @@ for every checkout, subscriptions and one-time purchases alike.
    Keep payment and refund email delivery marked unverified until you have evidence of each
    from normal live activity. Never make a live charge or refund to test delivery.
 2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` on the API release
-   `2026-09-30.endive` (step 4 above says why), with these eight events:
+   `2026-09-30.endive` (step 4 above says why), with these ten events:
    `customer.subscription.created`, `customer.subscription.updated`,
    `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`,
-   `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `charge.refunded`.
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`,
+   `charge.dispute.created` and `charge.dispute.closed`.
    Without the two checkout events, a paid one-time purchase is never recorded; without
    `charge.refunded`, a refunded one still counts. The dashboard creates an endpoint on the latest
    release only; for another one, create the endpoint with the API and set its `api_version`.
