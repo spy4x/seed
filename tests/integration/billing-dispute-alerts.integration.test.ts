@@ -122,7 +122,12 @@ Deno.test("an opening retried after the closing was stored sends nothing", async
   })
 })
 
-for (const [answer, status] of [[`refuses`, 403], [`is unreachable`, 0]] as const) {
+for (
+  const [answer, status, reason] of [
+    [`refuses`, 403, /^the chargeback alert was not delivered: http_error/],
+    [`is unreachable`, 0, /^the chargeback alert was not delivered: /],
+  ] as const
+) {
   Deno.test(`an alert is one request a run and is sent later when ntfy ${answer}`, async () => {
     await withSchema(async (sql) => {
       const { groupId } = await team(sql)
@@ -136,12 +141,13 @@ for (const [answer, status] of [[`refuses`, 403], [`is unreachable`, 0]] as cons
         [...await sql`SELECT * FROM billing_events`],
       ]
       const before = await billingRows()
-      const { billing, worker, ntfy } = setup(sql)
+      const { billing, worker, ntfy, lines } = setup(sql)
       ntfy.status = status
       await billing.applyDispute(opened)
       expect((await worker.drainOnce()).failed).toBe(1)
       expect(ntfy.alerts).toEqual([OPENED_ALERT])
       expect([...await jobs(sql)]).toEqual([{ processed: false, attemptCount: 1 }])
+      expect(lines.map(({ msg }) => msg)).toContainEqual(expect.stringMatching(reason))
 
       ntfy.status = 200
       await retryNow(sql)

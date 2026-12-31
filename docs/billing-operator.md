@@ -101,9 +101,6 @@ the dispute's id and nothing about the customer or the payment.
   fix it, restart the worker and the waiting alerts go out.
 - An alert can arrive twice when a send is cut off after ntfy accepted it.
 
-The worker reads these settings from its own environment. `compose.shared.yml` does not pass them to
-it yet, so a server deployed with compose sends no chargeback alert: check Stripe for disputes.
-
 Enable `charge.dispute.created` and `charge.dispute.closed` on the
 [billing webhook](billing.md). Seed keeps one row per dispute and phase in
 `billing_dispute_events`. The `billing_disputes` view shows the final outcome even if the

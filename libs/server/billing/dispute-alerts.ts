@@ -64,6 +64,11 @@ export function disputeAlertJob(
       return
     }
     const sent = await notifier.send(disputeAlert(dispute))
-    if (!sent.success) throw new Error(`the chargeback alert was not delivered: ${sent.error}`)
+    if (!sent.success) {
+      // The outbox logs an error's name only, so the reason is logged here.
+      const reason = `the chargeback alert was not delivered: ${sent.error}`
+      log(`warn: ${reason}`)
+      throw new Error(reason)
+    }
   }
 }
