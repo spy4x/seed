@@ -337,11 +337,12 @@ Deno.test("the welcome note is in the reader's language and names the group it i
     })
 
     await t.step("every other language has its own text with the group's name", async () => {
-      const english = (await written(await reader({ group: "Home" }))).body
+      const english = await written(await reader({ group: "Home" }))
       for (const language of LANGUAGES.filter((language) => language !== "en")) {
-        const { body } = await written(await reader({ group: "Home", requested: language }))
+        const { title, body } = await written(await reader({ group: "Home", requested: language }))
+        expect(title).not.toBe(english.title)
         expect(body).toContain("Home")
-        expect(body).not.toBe(english)
+        expect(body).not.toBe(english.body)
       }
     })
 
