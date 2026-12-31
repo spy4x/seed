@@ -220,6 +220,9 @@ the host with it.
   the steps above. The last four start `FROM ${BASE_IMAGE}`, and kaniko starts only from an image in
   a registry, so `image-base` pushes the base to a throwaway `registry` service of the pipeline
   (no login, no secret, gone with the run) and the others pull it from there and push nothing.
+  Those four run beside `check`, whose tests delete scratch folders under `tests/`, and kaniko fails
+  when a folder vanishes while it lists its context. So each builds from an archive of the checkout
+  without `tests/`.
 - `image-backup` and `image-db` build `infra/backup/Dockerfile` and `infra/postgres/Dockerfile`,
   pushing nothing, on a pull request that changes `infra/backup`, `infra/postgres` or `ci.yml`
   (`data_image_when`). A push to `main`, a tag and the nightly run never run them.
