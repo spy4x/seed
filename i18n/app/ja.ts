@@ -1618,6 +1618,7 @@ export default {
   "ProfileNotifications.remove": "<hidden>{date}に追加した{device}を</hidden>削除",
   "ProfileNotifications.working": "処理しています…",
   "ProfileNotifications.add": "このデバイスを追加",
+  "ProfileNotifications.unsupported": "このブラウザまたはアプリではプッシュ通知を受け取れません。",
   "ProfileWeeklyDigest.title": "週次ダイジェスト",
   "ProfileWeeklyDigest.on": "週次ダイジェストのメール",
   "ProfileWeeklyDigest.onHint": "グループで他の人が変更した内容を、週に1回お届けします。",
