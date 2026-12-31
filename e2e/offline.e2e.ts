@@ -1,3 +1,5 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
+import { callNote, seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type BrowserContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -34,17 +36,9 @@ async function signInOnline(page: Page, email: string): Promise<void> {
 async function groupWithNote(page: Page, name: string, title: string) {
   const groupId = uuidV7()
   const noteId = uuidV7()
-  const group = await page.request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id: groupId, name },
-  })
-  expect(group.status(), await group.text()).toBe(201)
+  await seedGroup(page.request, headers, { id: groupId, name })
   await payForGroup(page.request, apiBase, groupId)
-  const note = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-    headers,
-    data: { id: noteId, title, body: "" },
-  })
-  expect(note.status(), await note.text()).toBe(201)
+  await seedNote(page.request, headers, { groupId, id: noteId, title, body: "" })
   return { groupId, noteId }
 }
 
@@ -55,10 +49,7 @@ async function groupWithNote(page: Page, name: string, title: string) {
  * so cutting the network before that would start the app on the group it had before.
  */
 async function openNotesAndCacheShell(page: Page, groupId: string, title: string): Promise<void> {
-  const selected = await page.request.put(`${apiBase}/api/groups/selected`, {
-    headers,
-    data: { groupId },
-  })
+  const selected = await callCommand(page.request, headers, `group.select`, { groupId })
   expect(selected.ok(), await selected.text()).toBe(true)
   await gotoApp(page, "/notes", page.locator("[data-e2e=shell-ws-status]"))
   await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
@@ -77,11 +68,25 @@ async function reloadOffline(context: BrowserContext, page: Page): Promise<void>
   await expect(page.locator("[data-e2e=shell-ws-status]")).not.toHaveText("Online")
 }
 
+/**
+ * Saves the open note offline and waits until the save is over (the editor is back on the list) and
+ * its change is queued. A save still on its way when the network returns is sent as an online one,
+ * and a refusal then shows in the editor, never as a conflict.
+ */
+async function saveOffline(page: Page): Promise<void> {
+  await page.locator("[data-e2e=note-save]").click()
+  await expect(page).toHaveURL("/notes")
+  await expect(page.locator(WAITING)).toHaveText("Offline, 1 change waiting")
+}
+
 async function serverNotes(page: Page, groupId: string): Promise<{ title: string }[]> {
   const response = await page.request.get(`${apiBase}/api/groups/${groupId}/notes`)
   expect(response.ok(), await response.text()).toBe(true)
   return (await response.json()).notes
 }
+
+// Tall enough that every row is on screen: the notes list draws only the rows in view.
+test.use({ viewport: { width: 1280, height: 1600 } })
 
 test.describe("offline notes", () => {
   // Each spec signs in up to twice, loads the app three times so the service worker holds it, and
@@ -156,11 +161,7 @@ test.describe("offline notes", () => {
       await signInOnline(page, user)
       const { groupId } = await groupWithNote(page, "Edit team", "Keep as it is")
       for (const title of ["Edit me", "Delete me", "Undo me"]) {
-        const created = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-          headers,
-          data: { id: uuidV7(), title, body: "" },
-        })
-        expect(created.status(), await created.text()).toBe(201)
+        await seedNote(page.request, headers, { groupId, id: uuidV7(), title, body: "" })
       }
       await openNotesAndCacheShell(page, groupId, "Keep as it is")
       await reloadOffline(context, page)
@@ -266,9 +267,8 @@ test.describe("offline notes", () => {
       for (const [page, title] of [[a, "Edited on A"], [b, "Edited on B"]] as const) {
         await page.getByRole("link", { name: "Shared note" }).click()
         await page.locator("[data-e2e=note-title]").fill(title)
-        await page.locator("[data-e2e=note-save]").click()
+        await saveOffline(page)
         await expect(page.locator("[data-e2e=note-item-title]")).toHaveText([title])
-        await expect(page.locator(WAITING)).toBeVisible()
       }
 
       // Device A reconnects first: its edit reaches the server.
@@ -319,8 +319,7 @@ test.describe("offline notes", () => {
       for (const [page, title] of [[a, "Edited on A"], [b, "Edited on B"]] as const) {
         await page.getByRole("link", { name: "Shared note" }).click()
         await page.locator("[data-e2e=note-title]").fill(title)
-        await page.locator("[data-e2e=note-save]").click()
-        await expect(page.locator(WAITING)).toBeVisible()
+        await saveOffline(page)
       }
       await contextA.setOffline(false)
       await expect(a.locator(WAITING)).toHaveCount(0, { timeout: 20_000 })
@@ -377,10 +376,13 @@ test.describe("offline notes", () => {
 
       await first.getByRole("link", { name: "Shared note" }).click()
       await first.locator("[data-e2e=note-title]").fill("Edited on B")
-      await first.locator("[data-e2e=note-save]").click()
-      const changed = await a.request.patch(`${apiBase}/api/groups/${groupId}/notes/${noteId}`, {
-        headers,
-        data: { title: "Edited on A", body: "", version: 1 },
+      await saveOffline(first)
+      const changed = await callNote(a.request, headers, `note.update`, {
+        groupId,
+        id: noteId,
+        title: "Edited on A",
+        body: "",
+        version: 1,
       })
       expect(changed.status(), await changed.text()).toBe(200)
       await contextB.setOffline(false)
@@ -424,12 +426,15 @@ test.describe("offline notes", () => {
 
       await b.getByRole("link", { name: "Shared note" }).click()
       await b.locator("[data-e2e=note-title]").fill("Edited on B")
-      await b.locator("[data-e2e=note-save]").click()
+      await saveOffline(b)
 
       // Device A, online, changes the note first.
-      const changed = await a.request.patch(`${apiBase}/api/groups/${groupId}/notes/${noteId}`, {
-        headers,
-        data: { title: "Edited on A", body: "", version: 1 },
+      const changed = await callNote(a.request, headers, `note.update`, {
+        groupId,
+        id: noteId,
+        title: "Edited on A",
+        body: "",
+        version: 1,
       })
       expect(changed.status(), await changed.text()).toBe(200)
 

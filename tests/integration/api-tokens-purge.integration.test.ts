@@ -14,7 +14,7 @@ import { team } from "./group-team.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The worker's purge of expired and revoked personal API tokens (#293) against a real Postgres, on a schema
+ * The worker's purge of expired and revoked personal API tokens against a real Postgres, on a schema
  * built from the migrations, so the audit row's event type meets the migrated check. Needs the
  * `DB_*` values (`test:integration:throwaway`); it fails when they are missing rather than
  * skipping.
@@ -241,11 +241,14 @@ Deno.test("purge: the worker's nightly cleanup deletes long-expired tokens and a
       "just-expired": RECENT,
       "live": -30,
     })
-    const processor = createOutboxProcessor(sql, {
-      store: {} as never,
-      sender: { send: () => Promise.reject(new Error("no mail in this test")) },
-      brand: { webAppUrl: "http://app.localhost" },
-      log: () => {},
+    const processor = createOutboxProcessor({
+      sql,
+      mail: {
+        store: {} as never,
+        sender: { send: () => Promise.reject(new Error("no mail in this test")) },
+        brand: { webAppUrl: "http://app.localhost" },
+        log: () => {},
+      },
     })
 
     // Started two days ago: its first 03:00 UTC run is due, and the next one it writes differs.

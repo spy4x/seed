@@ -1,6 +1,1 @@
-{
-  "tasks": {
-    "check": "deno check api-tokens.ts admin-api-tokens.ts operator-tokens.ts",
-    "test": "deno test api-tokens.test.ts"
-  }
-}
+{}

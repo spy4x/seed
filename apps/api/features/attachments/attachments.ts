@@ -38,6 +38,8 @@ import {
   FilesOffError,
   type FileStore,
 } from "@server/files/files.ts"
+import type { OperationBuses } from "../operation-buses.ts"
+import type { adminGroupRows } from "@server/groups/admin-groups.ts"
 
 /** The group's plan, as the attachment handlers need it. */
 export interface AttachmentPlans {
@@ -45,7 +47,7 @@ export interface AttachmentPlans {
   of(groupId: string): Promise<{ limits: Entitlements["limits"]; rules: AttachmentRules }>
 }
 
-export interface AttachmentHandlerDependencies {
+interface BaseAttachmentDependencies {
   /** Every kind the product serves; a command names one of them. */
   kinds: readonly AttachmentKindRules[]
   /** Where the kind `kind` keeps its files. */
@@ -55,6 +57,10 @@ export interface AttachmentHandlerDependencies {
   plans: AttachmentPlans
   /** What one person may sign per hour, whatever the plan. */
   budget: AttachmentUploadBudget
+}
+
+export interface AttachmentHandlerDependencies extends BaseAttachmentDependencies {
+  recordFileAccess: ReturnType<typeof adminGroupRows>["recordFileAccess"]
 }
 
 /**
@@ -104,7 +110,7 @@ function recordFull(max: number): AttachmentError {
  * person's lock.
  */
 export function createAttachmentSignHandler(
-  dependencies: AttachmentHandlerDependencies,
+  dependencies: BaseAttachmentDependencies,
 ): CommandHandler<AttachmentSignCommand> {
   const { groups, files, plans, budget } = dependencies
   return async ({ data }): Promise<SignedAttachmentUpload> => {
@@ -157,15 +163,28 @@ function planRefusal(role: GroupRole, limit: "maxAttachments" | "storageBytes", 
 }
 
 /**
+ * Whether `repository.add` refused the file inside its transaction, before the commit, so no row
+ * points at it. Any other error, a lost connection included, can follow a commit that landed or is
+ * still landing: looking for the row then could miss it, so the nightly clean-up decides later.
+ */
+function isRefusal(error: unknown, kind: AttachmentKindRules): boolean {
+  const own = kind.recordNotFound().constructor
+  return error instanceof AttachmentError || error instanceof PlanError ||
+    // A kind whose error class is plain `Error` would make every error a refusal.
+    (own !== Error && error instanceof own)
+}
+
+/**
  * `<prefix>.confirm`: the uploader says the PUT is done. The waiting upload is taken first, so it
  * confirms once however many confirms arrive, only for the person who signed it, only through
  * the kind it was signed for, and only in the group of its record. The store then moves the bytes to a key no browser can write and
  * checks them (`FileStore.confirmUpload`), and the row is added under the group's lock, which
  * checks the record is still live and counts the caps again. A file refused at any step is
- * deleted.
+ * deleted. When the save fails for any other reason the file is left, and the nightly clean-up
+ * deletes it if no row uses it.
  */
 export function createAttachmentConfirmHandler(
-  dependencies: AttachmentHandlerDependencies,
+  dependencies: BaseAttachmentDependencies,
 ): CommandHandler<AttachmentConfirmCommand> {
   const { groups, files, plans } = dependencies
   return async ({ data }): Promise<{ attachment: Attachment }> => {
@@ -195,8 +214,8 @@ export function createAttachmentConfirmHandler(
       }, data.actor.userId)
       return { attachment }
     } catch (error) {
-      // Nothing points at the moved file now, so it goes, or is queued for the worker.
-      await deleteOrQueue(files, key, queue)
+      // A refusal saved no row, so the file goes, or is queued for the worker.
+      if (isRefusal(error, kind)) await deleteOrQueue(files, key, queue)
       throw error
     }
   }
@@ -204,7 +223,7 @@ export function createAttachmentConfirmHandler(
 
 /** `<prefix>.remove`: an editor removes a file. Its object is deleted now, or by the worker. */
 export function createAttachmentRemoveHandler(
-  dependencies: AttachmentHandlerDependencies,
+  dependencies: BaseAttachmentDependencies,
 ): CommandHandler<AttachmentRemoveCommand> {
   const { groups, files } = dependencies
   return async ({ data }) => {
@@ -235,7 +254,7 @@ export async function deleteStored(
 
 /** `<prefix>.list`: a live record's files and the group's room, for every member. */
 export function createAttachmentListHandler(
-  dependencies: AttachmentHandlerDependencies,
+  dependencies: BaseAttachmentDependencies,
 ): QueryHandler<AttachmentListQuery> {
   const { groups, plans } = dependencies
   return async ({ data }): Promise<AttachmentListResult> => {
@@ -277,6 +296,20 @@ export function createAttachmentDownloadHandler(
       contentType: attachment.contentType,
       filename: attachment.name,
     })
+    if (data.actor.viewAs) {
+      await dependencies.recordFileAccess(
+        { id: data.actor.viewAs.operatorId },
+        data.groupId,
+        {
+          id: attachment.id,
+          name: attachment.name,
+          kind: kind.name,
+          recordId: attachment.recordId,
+        },
+        `open`,
+        data.requestId ?? null,
+      )
+    }
     return { url }
   }
 }
@@ -311,6 +344,21 @@ export interface AttachmentOperationKind {
   name: string
   prefix: string
   recordField: string
+}
+
+/** {@link createAttachmentOperations} with each request dispatched on its bus. */
+export function attachmentOperationsOnBuses(
+  kinds: readonly AttachmentOperationKind[],
+  { commandBus, queryBus }: OperationBuses,
+): Operations<Actor> {
+  return createAttachmentOperations(kinds, {
+    sign: (command) => commandBus.execute(command),
+    confirm: (command) => commandBus.execute(command),
+    cancel: (command) => commandBus.execute(command),
+    remove: (command) => commandBus.execute(command),
+    list: (query) => queryBus.execute(query),
+    download: (query) => queryBus.execute(query),
+  })
 }
 
 /**
@@ -378,9 +426,11 @@ function kindOperations(
     },
     [`${prefix}.download`]: {
       kind: "query",
-      handle: async ({ actor, payload }) => {
+      handle: async ({ actor, payload, requestId }) => {
         const input = parse(attachmentDownloadPayloadSchema, payload)
-        return await dependencies.download(new AttachmentDownloadQuery({ actor, ...input, kind }))
+        return await dependencies.download(
+          new AttachmentDownloadQuery({ actor, ...input, kind, requestId }),
+        )
       },
     },
   }

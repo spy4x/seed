@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import { BOT_CHECK_FIELD, type User, UserMFAStatus } from "@domain/identity"
 import type { PasskeyBrowser } from "@spy4x/platform/browser/passkey"
+import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import {
   bootstrapSession,
   checkTotp,
@@ -23,8 +24,10 @@ import {
   verifySignInCode,
   verifySignUp,
 } from "./auth.ts"
+import { configureAnalytics } from "../analytics.ts"
 import { startPassedBotCheck } from "./bot-check-testing.ts"
-import { sessionState, signOutChosen } from "./session.ts"
+import { replaceSignIn, sessionState, signOutChosen } from "./session.ts"
+import { forgetReferral, keepReferral, useReferralStorage } from "./referral.ts"
 
 const realFetch = globalThis.fetch
 const user = { id: 1, firstName: "Test", lastName: "User" }
@@ -587,6 +590,17 @@ describe("a sign-up from an invitation link", () => {
     expect(sent).toEqual([{ path: "/api/auth/sign-up/confirm", body: { invitation: "AbC_9" } }])
   })
 
+  it("says when the new account already joined the invitation's group, and keeps that out of the profile", async () => {
+    recording(200, { ...user, invitationAccepted: true })
+    expect(await verifySignUp("aB3x_Q9k", "AbC_9")).toEqual({ ok: true, invitationAccepted: true })
+    expect(sessionState.value.user).toEqual(user)
+
+    recording(201, { ...user, invitationAccepted: true })
+    expect(await confirmProviderSignUp("AbC_9"))
+      .toEqual({ ok: true, mfaRequired: false, invitationAccepted: true })
+    expect(sessionState.value.user).toEqual(user)
+  })
+
   it("sends the bot check's token with each request that mails a code, once", async () => {
     const stop = startPassedBotCheck("token-1")
     try {
@@ -606,6 +620,40 @@ describe("a sign-up from an invitation link", () => {
       ])
     } finally {
       stop()
+    }
+  })
+
+  it("sends what the honeypot field holds with a sign-in code request", async () => {
+    const sent = recording()
+    await requestSignInCode("ann@example.com", null, "http://spam.example")
+
+    expect(sent[0].body?.[HONEYPOT_FIELD_NAME]).toBe("http://spam.example")
+  })
+
+  it("sends what the honeypot field holds with a password reset request", async () => {
+    const sent = recording()
+    await requestPasswordReset("ann@example.com", "http://spam.example")
+
+    expect(sent[0].body?.[HONEYPOT_FIELD_NAME]).toBe("http://spam.example")
+  })
+
+  it("sends the kept referral code with every sign-up request, and none once it is forgotten", async () => {
+    const code = "0190a6f2-7c3e-7d1a-9b2c-4e5f6a7b8c9d"
+    useReferralStorage(memoryFlags())
+    try {
+      keepReferral(code)
+      const sent = recording()
+      await signUp("ann@example.com", "long-enough", "")
+      await verifySignUp("aB3x_Q9k")
+      await verifySignInCode("aB3x_Q9k", null)
+      await confirmProviderSignUp(null)
+      forgetReferral()
+      await confirmProviderSignUp(null)
+
+      expect(sent.map(({ body }) => body?.referral ?? null)).toEqual([code, code, code, code, null])
+      expect(sent.at(-1)).toEqual({ path: "/api/auth/sign-up/confirm", body: null })
+    } finally {
+      useReferralStorage(undefined)
     }
   })
 
@@ -633,17 +681,6 @@ describe("a sign-up from an invitation link", () => {
   })
 })
 
-/** Makes every request answer 200 with `{ success: true }`. */
-function apiSucceeds() {
-  globalThis.fetch = () =>
-    Promise.resolve(
-      new Response(JSON.stringify({ success: true }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }),
-    )
-}
-
 describe("two-factor enrolment", () => {
   afterEach(() => {
     globalThis.fetch = realFetch
@@ -655,53 +692,71 @@ describe("two-factor enrolment", () => {
       ...sessionState.value,
       user: { ...user, mfa: UserMFAStatus.CONFIGURATION_NOT_FINISHED } as unknown as User,
     }
-    apiSucceeds()
+    const recoveryCodes = [`ABCD-EFGH-IJKL-MNOP`]
+    globalThis.fetch = () => Promise.resolve(Response.json({ success: true, recoveryCodes }))
 
-    expect(await totpConnectFinish("123456")).toEqual({ ok: true })
+    expect(await totpConnectFinish("123456")).toEqual({ ok: true, recoveryCodes })
 
     expect(sessionState.value.user?.mfa).toBe(UserMFAStatus.CONFIGURED)
   })
 
-  it("marks the user's authenticator app as removed after disabling", async () => {
-    sessionState.value = {
+  it(`discards a late setup response when the signed-in account changes`, async () => {
+    const reply = Promise.withResolvers<Response>()
+    globalThis.fetch = () => reply.promise
+    sessionState.value = { ...sessionState.value, user: user as User }
+    const result = totpConnectFinish(`123456`)
+    replaceSignIn({
       ...sessionState.value,
-      user: { ...user, mfa: UserMFAStatus.CONFIGURED } as unknown as User,
-    }
-    apiSucceeds()
-
-    expect(await totpDisconnect({ password: "correct-horse" })).toEqual({ ok: true })
-
+      user: { ...sessionState.value.user!, id: 2, mfa: UserMFAStatus.NOT_CONFIGURED },
+    })
+    reply.resolve(Response.json({ success: true, recoveryCodes: [`previous account`] }))
+    expect(await result).toEqual({ ok: false })
     expect(sessionState.value.user?.mfa).toBe(UserMFAStatus.NOT_CONFIGURED)
   })
 
-  for (const proof of [{ password: "correct-horse" }, { otp: "123456" }]) {
-    it(`sends the ${Object.keys(proof)[0]} as the proof for disabling`, async () => {
+  const otp: string = "123456"
+  for (
+    const [name, proof] of [
+      ["password", { password: "correct-horse" }],
+      ["current authenticator code", { otp }],
+      ["recent passkey sign-in", {}],
+    ] as const
+  ) {
+    it(`removes the authenticator with a ${name}`, async () => {
+      sessionState.value = {
+        ...sessionState.value,
+        user: { ...user, mfa: UserMFAStatus.CONFIGURED } as unknown as User,
+      }
+      const expectedBody = JSON.stringify(proof)
       const sent: unknown[] = []
       globalThis.fetch = (_input, init) => {
-        sent.push(JSON.parse(String(init?.body)))
+        sent.push(init?.body)
         return Promise.resolve(Response.json({ success: true }))
       }
 
-      await totpDisconnect(proof)
-
-      expect(sent).toEqual([proof])
+      expect(await totpDisconnect(proof)).toEqual({ ok: true })
+      expect(sent).toEqual([expectedBody])
+      expect(sessionState.value.user?.mfa).toBe(UserMFAStatus.NOT_CONFIGURED)
     })
   }
 
-  it("keeps the authenticator app and hands back the refusal when the proof is wrong", async () => {
-    sessionState.value = {
-      ...sessionState.value,
-      user: { ...user, mfa: UserMFAStatus.CONFIGURED } as unknown as User,
-    }
-    globalThis.fetch = () =>
-      Promise.resolve(Response.json({ error: "Invalid password" }, { status: 400 }))
+  for (
+    const [proof, error] of [
+      [{ password: "wrong-horse" }, "Invalid password"],
+      [{}, "Sign in again with your passkey"],
+    ] as const
+  ) {
+    it(`keeps the authenticator and returns the refusal: ${error}`, async () => {
+      sessionState.value = {
+        ...sessionState.value,
+        user: { ...user, mfa: UserMFAStatus.CONFIGURED } as unknown as User,
+      }
+      globalThis.fetch = () => Promise.resolve(Response.json({ error }, { status: 400 }))
 
-    expect(await totpDisconnect({ password: "wrong-horse" })).toEqual({
-      ok: false,
-      error: "Invalid password",
+      expect(await totpDisconnect(proof)).toEqual({ ok: false, error })
+      expect(sessionState.value.user?.mfa).toBe(UserMFAStatus.CONFIGURED)
     })
-    expect(sessionState.value.user?.mfa).toBe(UserMFAStatus.CONFIGURED)
-  })
+  }
 })
 
 describe("deleteAccount", () => {
@@ -938,6 +993,120 @@ describe("a session that still owes its one-time code has no user", () => {
   })
 })
 
+describe("the signed-up event (docs/analytics.md)", () => {
+  const sentEvents: string[] = []
+
+  beforeEach(() => {
+    sentEvents.length = 0
+    // Deno has no page; the helper reads the host name from it.
+    Object.defineProperty(globalThis, "location", {
+      value: new URL("https://app.example.com/"),
+      configurable: true,
+    })
+    configureAnalytics(
+      {
+        origin: "https://stats.example.com",
+        websiteId: "0199f1a2-0000-7000-8000-00000000e2e0",
+      },
+      ((_url: string, init?: RequestInit) => {
+        sentEvents.push(JSON.parse(String(init?.body)).payload.name)
+        return Promise.resolve(new Response("{}"))
+      }) as unknown as typeof fetch,
+    )
+  })
+
+  afterEach(() => {
+    configureAnalytics({})
+    globalThis.fetch = realFetch
+    sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false }
+  })
+
+  /** Makes the app's own API answer `status` with `payload`. */
+  function apiAnswers(status: number, payload: unknown) {
+    globalThis.fetch = () => Promise.resolve(Response.json(payload, { status }))
+  }
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+  const codeAnswer = (created: boolean) => ({
+    email: "ann@example.com",
+    next: null,
+    created,
+    secondFactorPending: false,
+  })
+
+  it("is sent when a sign-in code makes a new account", async () => {
+    apiAnswers(200, codeAnswer(true))
+    await verifySignInCode("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual(["signed-up"])
+  })
+
+  it("is not sent when a sign-in code signs an existing account in", async () => {
+    apiAnswers(200, codeAnswer(false))
+    await verifySignInCode("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is not sent when a sign-in code is refused", async () => {
+    apiAnswers(400, { error: { code: "bad_request", message: "That code isn't right." } })
+    await verifySignInCode("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is sent when a password sign-up's code makes the account", async () => {
+    apiAnswers(201, user)
+    await verifySignUp("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual(["signed-up"])
+  })
+
+  it("is not sent when the password sign-up finds an account at the address", async () => {
+    apiAnswers(200, { accountExists: "password" })
+    await verifySignUp("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is not sent when the password sign-up's code is refused", async () => {
+    apiAnswers(400, { error: { code: "bad_request", message: "That code isn't right." } })
+    await verifySignUp("aB3x_Q9k")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is sent when a provider's sign-up is confirmed", async () => {
+    apiAnswers(201, user)
+    await confirmProviderSignUp()
+    await settle()
+
+    expect(sentEvents).toEqual(["signed-up"])
+  })
+
+  it("is not sent when the provider's sign-up is refused", async () => {
+    apiAnswers(400, { error: "This took too long. Start again from the sign-in page." })
+    await confirmProviderSignUp()
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+
+  it("is not sent for a password sign-in", async () => {
+    apiAnswers(200, user)
+    await signIn("ann@example.com", "long-enough")
+    await settle()
+
+    expect(sentEvents).toEqual([])
+  })
+})
+
 describe("signing in while the server cannot be reached (#1690)", () => {
   const unreachable = () => Promise.reject(new TypeError("Failed to fetch"))
   let signalled: string[] = []
@@ -990,6 +1159,32 @@ describe("signing in while the server cannot be reached (#1690)", () => {
     expect(result).toEqual({ ok: false, offline: true })
     expect(sessionState.value.user).toBeNull()
     expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+
+  it(`retries a refused recovery code on the same challenge and signs in without disabling MFA`, async () => {
+    sessionState.value = { ...sessionState.value, isMfaRequired: true }
+    const calls: unknown[] = []
+    const signedIn = { ...user, mfa: UserMFAStatus.CONFIGURED }
+    globalThis.fetch = (path, init) => {
+      calls.push([String(path), init?.method, JSON.parse(String(init?.body))])
+      return Promise.resolve(
+        calls.length === 1
+          ? Response.json({
+            error: { code: `unauthorized`, reason: `CODE_INCORRECT`, message: `Invalid` },
+          }, { status: 401 })
+          : Response.json(signedIn),
+      )
+    }
+    expect((await checkTotp({ code: `wrong` })).refusal?.reason).toBe(`CODE_INCORRECT`)
+    expect(sessionState.value.isMfaRequired).toBe(true)
+    expect(sessionState.value.user).toBeNull()
+    expect(await checkTotp({ code: `ABCD-EFGH-IJKL-MNOP` })).toEqual({ ok: true })
+    expect(calls).toEqual([
+      [`/api/auth/totp/recover`, `POST`, { code: `wrong` }],
+      [`/api/auth/totp/recover`, `POST`, { code: `ABCD-EFGH-IJKL-MNOP` }],
+    ])
+    expect(sessionState.value.user).toEqual(signedIn)
+    expect(sessionState.value.isMfaRequired).toBe(false)
   })
 
   it("stays silent when the passkey options request was aborted", async () => {

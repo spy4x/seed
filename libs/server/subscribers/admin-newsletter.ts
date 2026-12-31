@@ -80,7 +80,7 @@ function addresses(sql: postgres.Sql, list: SubscriberList) {
  * `@spy4x/email/address` tells one: `example.com`, `.net`, `.org` or a subdomain of one, or the
  * `.example` top-level domain. The public demo's fake subscribers have such addresses.
  */
-const EXAMPLE_ADDRESS = String.raw`@([^@]+\.)?example\.(com|net|org)\.?$|\.example\.?$`
+export const EXAMPLE_ADDRESS = String.raw`@([^@]+\.)?example\.(com|net|org)\.?$|\.example\.?$`
 
 /**
  * One page of `list`'s addresses matching `filter`, newest first, and how many match in all. With
@@ -217,8 +217,16 @@ export async function listAdminNewsletterSends(
 ): Promise<AdminNewsletterSend[]> {
   const rows = await sql<SendDbRow[]>`
     SELECT issue, subject, started_at, completed_at, cardinality(audience) AS recipients,
-      COALESCE(sent, cardinality(recipients)) AS sent, failed
-    FROM subscriber_sends
+      COALESCE(sent, (
+        SELECT count(*)::int FROM (
+          SELECT mark FROM subscriber_send_recipients r
+          WHERE r.list_id = s.list_id AND r.issue = s.issue
+          UNION
+          SELECT unnest(s.recipients)
+        ) delivered
+        HAVING count(*) > 0 OR s.recipients IS NOT NULL
+      )) AS sent, failed
+    FROM subscriber_sends s
     WHERE list_id = ${list}
     ORDER BY started_at DESC, issue
     LIMIT ${limit}

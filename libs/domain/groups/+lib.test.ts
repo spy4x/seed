@@ -13,14 +13,16 @@ import {
   assignableRoles,
   canDelete,
   canManageMember,
-  canMutateNotes,
   canRead,
   canRename,
   canTransfer,
+  canWrite,
+  CHANGES_WINDOW_MAX,
   GROUP_EMOJI_MAX,
   GroupError,
   GroupRole,
   groupTimeZone,
+  parseChangesWindowParam,
   parseCreateGroupRequest,
   parseGroupChangesRequest,
   parseGroupColor,
@@ -60,10 +62,10 @@ describe("group domain", () => {
 
   it("applies read and note mutation roles", () => {
     expect(canRead(GroupRole.VIEWER)).toBe(true)
-    expect(canMutateNotes(GroupRole.VIEWER)).toBe(false)
-    expect(canMutateNotes(GroupRole.EDITOR)).toBe(true)
-    expect(canMutateNotes(GroupRole.ADMIN)).toBe(true)
-    expect(canMutateNotes(GroupRole.OWNER)).toBe(true)
+    expect(canWrite(GroupRole.VIEWER)).toBe(false)
+    expect(canWrite(GroupRole.EDITOR)).toBe(true)
+    expect(canWrite(GroupRole.ADMIN)).toBe(true)
+    expect(canWrite(GroupRole.OWNER)).toBe(true)
   })
 
   it("limits admins to viewer and editor membership", () => {
@@ -475,7 +477,23 @@ describe("a group's details request", () => {
   const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001"
   const details = { description: " Trips ", color: "#15803d", emoji: "🏕️" }
 
-  it("carries exactly the three fields, cleaned", () => {
+  for (
+    const patch of [
+      { description: "" },
+      { color: null },
+      { emoji: null },
+      { timeZone: "Asia/Tokyo" },
+      { description: "Trips", color: null },
+      { ...details, description: "Trips", timeZone: "UTC" },
+    ]
+  ) {
+    it(`keeps only the supplied fields over REST and the socket: ${Object.keys(patch)}`, () => {
+      expect(parseGroupDetailsBody(patch)).toEqual(patch)
+      expect(parseGroupDetailsRequest({ groupId, ...patch })).toEqual({ groupId, ...patch })
+    })
+  }
+
+  it("cleans a complete edit", () => {
     expect(parseGroupDetailsBody(details)).toEqual({
       description: "Trips",
       color: "#15803d",
@@ -500,8 +518,23 @@ describe("a group's details request", () => {
     )
   })
 
-  it("refuses a missing field, an extra one and a bad group id", () => {
-    expect(() => parseGroupDetailsBody({ description: "", color: null })).toThrow(GroupError)
+  it("refuses empty, malformed and invalid edits over both transports", () => {
+    for (
+      const patch of [
+        {},
+        { description: null },
+        { color: "pink" },
+        { emoji: "a" },
+        { timeZone: null },
+      ]
+    ) {
+      expect(codeOf(() => parseGroupDetailsBody(patch))).toBe("INVALID_REQUEST")
+      expect(codeOf(() => parseGroupDetailsRequest({ groupId, ...patch }))).toBe("INVALID_REQUEST")
+    }
+    for (const value of [null, [], "text"]) {
+      expect(codeOf(() => parseGroupDetailsBody(value))).toBe("INVALID_REQUEST")
+      expect(codeOf(() => parseGroupDetailsRequest(value))).toBe("INVALID_REQUEST")
+    }
     expect(() => parseGroupDetailsBody({ ...details, name: "Trip" })).toThrow(GroupError)
     expect(() => parseGroupDetailsRequest({ groupId, ...details, name: "Trip" })).toThrow(
       GroupError,
@@ -564,6 +597,45 @@ describe("a group request's shape and limits", () => {
     }
     for (const after of [0, Number.MAX_SAFE_INTEGER]) {
       expect(parseGroupChangesRequest({ groupId, after })).toEqual({ groupId, after })
+    }
+  })
+
+  it("accepts only safe non-negative fullReadSince sequences", () => {
+    const request = { groupId, after: 1 }
+    for (const fullReadSince of [0, Number.MAX_SAFE_INTEGER]) {
+      const payload = { ...request, fullReadSince }
+      expect(parseGroupChangesRequest(payload)).toEqual(payload)
+    }
+    for (const fullReadSince of [-1, 1.5, "5", null, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(codeOf(() => parseGroupChangesRequest({ ...request, fullReadSince })))
+        .toBe("INVALID_REQUEST")
+    }
+  })
+
+  it("reads `window` as an optional integer from 1 to the cap", () => {
+    expect(CHANGES_WINDOW_MAX).toBe(100_000)
+    expect(parseGroupChangesRequest({ groupId, after: 0 })).toEqual({ groupId, after: 0 })
+    for (const window of [1, CHANGES_WINDOW_MAX]) {
+      expect(parseGroupChangesRequest({ groupId, after: 0, window })).toEqual({
+        groupId,
+        after: 0,
+        window,
+      })
+    }
+    for (const window of [0, CHANGES_WINDOW_MAX + 1, 1.5, "5", -1, null, NaN]) {
+      expect(failureOf(() => parseGroupChangesRequest({ groupId, after: 0, window })).message)
+        .toBe(`window must be an integer from 1 to ${CHANGES_WINDOW_MAX}`)
+    }
+    expect(codeOf(() => parseGroupChangesRequest({ groupId, after: 0, other: 1 })))
+      .toBe("INVALID_REQUEST")
+  })
+
+  it("reads the `window` query as absent or digits in range", () => {
+    expect(parseChangesWindowParam(undefined)).toBeUndefined()
+    expect(parseChangesWindowParam("1")).toBe(1)
+    expect(parseChangesWindowParam(String(CHANGES_WINDOW_MAX))).toBe(CHANGES_WINDOW_MAX)
+    for (const text of ["", "0", "01", "-1", "1.5", "1e3", "abc", String(CHANGES_WINDOW_MAX + 1)]) {
+      expect(codeOf(() => parseChangesWindowParam(text))).toBe("INVALID_REQUEST")
     }
   })
 

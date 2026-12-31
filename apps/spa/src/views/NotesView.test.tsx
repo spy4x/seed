@@ -15,7 +15,9 @@ import { memoryLocation } from "wouter-preact/memory-location"
 import { act } from "preact/test-utils"
 import { type OnboardingStatus, UserMFAStatus, UserRole } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
+import { LIST_GLOBALS } from "@ui/shell/list-testing.ts"
 import { groupsStore } from "../state/groups.ts"
+import { membersStore } from "../state/members.ts"
 import { notesStore } from "../state/notes.ts"
 import { onboardingStore } from "../state/onboarding.ts"
 import { selectionStore } from "../state/selection.ts"
@@ -58,12 +60,13 @@ const fresh: OnboardingStatus = {
 
 beforeAll(() => {
   // Preact draws into `document`, the router reads `location` and `history`, the library's tour
-  // needs the rest (see `libs/ui/onboarding.test.tsx`), the address filters ask whether a text
+  // needs the rest (see `libs/ui/overview/onboarding.test.tsx`), the address filters ask whether a text
   // field has focus (the two field classes), and every read the page starts is refused.
   const refuse = () =>
     Promise.resolve(Response.json({ error: { code: "NO", message: "No" } }, { status: 503 }))
   Object.assign(
     globalThis,
+    LIST_GLOBALS,
     Object.fromEntries(NAMES.map((name) => {
       if (name === "fetch") return [name, refuse]
       // Deno has no media queries: each test that needs a wide screen sets its own answer.
@@ -136,7 +139,7 @@ describe("NotesView", () => {
     expect(heading!.compareDocumentPosition(card!) & 4).toBe(4)
   })
 
-  describe("keeps the order's direction in the address (#452)", () => {
+  describe("with a note you wrote", () => {
     // The sort menu shows only over a group's list with notes, so the stores hold a selected group
     // with one note. The notes store already has that group open, so the page reads nothing more.
     const groupId = "0193a5c0-0000-7000-8000-000000000002"
@@ -194,6 +197,68 @@ describe("NotesView", () => {
       )
       return history!
     }
+
+    for (
+      const [source, name, initials] of [
+        ["name", "Maya Chen", "MC"],
+        ["email when your name is empty", "", "R"],
+      ]
+    ) {
+      it(`shows initials from your ${source} beside You`, async () => {
+        const original = { ...membersStore }
+        try {
+          Object.assign(membersStore, {
+            open: () => Promise.resolve(),
+            groupId: signal(groupId),
+            members: signal([{
+              userId: 1,
+              name,
+              email: "river@example.com",
+              role: GroupRole.VIEWER,
+              joinedAt: "2026-10-01T00:00:00Z",
+              isYou: true,
+            }]),
+          })
+          await mountAt("/notes")
+          const author = root!.querySelector("[data-e2e=note-author]")
+          expect(author?.textContent).toBe("You")
+          expect(author?.previousElementSibling?.textContent).toBe(initials)
+        } finally {
+          Object.assign(membersStore, original)
+        }
+      })
+    }
+
+    it("reuses the notes while typing and searches changed notes immediately", async () => {
+      const saved = notesStore.notes.value
+      let reads = 0
+      try {
+        notesStore.notes.value = [{
+          ...saved[0],
+          get body() {
+            reads++
+            return "Milk"
+          },
+        }]
+        await mountAt("/notes?q=zebra")
+        const title = () => root!.querySelector("[data-e2e=note-item-title]")?.textContent
+        expect(title()).toBeUndefined()
+        const before = reads
+        const input = root!.querySelector<HTMLInputElement>("[data-e2e=notes-filter-bar] input")!
+        await act(() => {
+          input.value = "milk"
+          input.dispatchEvent(new window.Event("input", { bubbles: true }) as never)
+        })
+        expect(title()).toBe("Plan")
+        expect(reads).toBe(before)
+        await act(() => {
+          notesStore.notes.value = saved
+        })
+        expect(title()).toBeUndefined()
+      } finally {
+        notesStore.notes.value = saved
+      }
+    })
 
     /** The sort menu's button, found by the order it names. */
     function sortButton(label: string): HTMLButtonElement {

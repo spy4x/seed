@@ -2,18 +2,23 @@
 import { expect } from "@std/expect"
 import {
   changesOf,
-  failuresOf,
   filesLine,
   filesRun,
   groupOf,
   GROUPS,
   relatedFlags,
+  reportOf,
   runAllReason,
+  runsAll,
   selectable,
+  summaryOf,
   testArgs,
+  testFiles,
   totalsOf,
   ungrouped,
 } from "./test.ts"
+import { failuresOf } from "./test-failures.ts"
+import { type Run, stoppedOf } from "./test-stopped.ts"
 
 const PR = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` }
 
@@ -23,7 +28,7 @@ async function related(
   git: { diff: string | Error },
 ): Promise<{ flags: string[]; note?: string; calls: string[][] }> {
   const calls: string[][] = []
-  const result = await relatedFlags((name) => env[name], (args) => {
+  const result = await relatedFlags(false, (name) => env[name], (args) => {
     calls.push(args)
     const output = git.diff
     return output instanceof Error ? Promise.reject(output) : Promise.resolve(output)
@@ -44,8 +49,10 @@ Deno.test("runs every test when a change is one the import graph cannot see", ()
       `libs/server/blog/seed-posts/en/hello.md`,
       `e2e/fixtures/app.ts`,
       `apps/mpa/testdata/post-figures/a.json`,
+      `infra/scripts/db-migrate.ts`,
       `infra/scripts/test.ts`,
       `infra/scripts/test-integration.ts`,
+      `infra/scripts/test-locks.ts`,
     ]
   ) {
     const view = { path: `apps/spa/src/views/notes.tsx`, deleted: false }
@@ -61,22 +68,54 @@ Deno.test("runs every test when no changed file is left to trace", () => {
   )
 })
 
+Deno.test("batches source scans with only scoped reads and runs a requested file alone", () => {
+  const file = `tests/ui-boundary.test.ts`
+  const scans = groupOf(file)!
+  const scoped = GROUPS.filter((group) =>
+    group.paths[0].startsWith(`tests/`) && !selectable(group) && group.flags.length === 1 &&
+    group.flags[0].startsWith(`--allow-read=`) && group.flags[0] !== `--allow-read=.`
+  )
+  expect(scoped).toEqual([scans])
+  expect(scans.flags).toHaveLength(1)
+  expect(scans.flags[0]).toMatch(/^--allow-read=/)
+  const reads = scans.flags[0].slice(`--allow-read=`.length).split(`,`)
+  expect(reads.filter((path) => path.startsWith(`infra/envs`))).toEqual([`infra/envs/.env.example`])
+  for (const path of [`.`, `infra`, `infra/configs`]) expect(reads).not.toContain(path)
+  expect(testArgs(scans, [file])).toEqual([
+    `test`,
+    `--no-prompt`,
+    `--parallel`,
+    ...scans.flags,
+    file,
+  ])
+})
+
 Deno.test("limits only the groups whose files depend on nothing but their imports", () => {
   // Every other group reads the source tree from disk or runs a program, so it always runs whole.
-  // Two tests read only files whose change runs every test: deno.jsonc and deno.lock, migrations.
+  // The manifests, migrations and CI definitions each trigger a full run on change.
   expect(GROUPS.filter(selectable).flatMap((group) => group.paths)).toEqual([
     ...GROUPS[0].paths,
     ...groupOf(`apps/spa/src/offline/index.test.ts`)!.paths,
     `tests/dependency-age.test.ts`,
-    `tests/migration-names.test.ts`,
-    `tests/ci-stage-install.test.ts`,
     `tests/ci-images.test.ts`,
+    `tests/ci-lane.test.ts`,
+    `tests/ci-stage-install.test.ts`,
+    `tests/stack-database.test.ts`,
     `tests/load/group-plan.test.ts`,
   ])
   const related = [`--related=libs/ui/notes.tsx`]
   expect(testArgs(GROUPS[0], GROUPS[0].paths, [], related)).toContain(related[0])
   const scan = groupOf(`tests/ui-boundary.test.ts`)!
   expect(testArgs(scan, scan.paths, [], related)).not.toContain(related[0])
+})
+
+Deno.test("gives the app and timing groups their own lock names, still selectable", () => {
+  const preload = `--preload=infra/scripts/test-locks.ts`
+  expect(testArgs(GROUPS[0])).toContain(preload)
+  expect(testArgs(groupOf(`apps/spa/src/offline/index.test.ts`)!)).toContain(preload)
+  expect(runsAll(`infra/scripts/test-locks.ts`)).toBe(true)
+  // A preload the import graph cannot see, and whose change runs no full run, keeps a group whole.
+  expect(selectable({ flags: [`--preload=infra/scripts/other.ts`], paths: [] })).toBe(false)
 })
 
 Deno.test("reads changed and deleted files from git's name-status output", () => {
@@ -86,6 +125,54 @@ Deno.test("reads changed and deleted files from git's name-status output", () =>
     { path: `c d.ts`, deleted: false },
   ])
   expect(changesOf(``)).toEqual([])
+})
+
+Deno.test("local selection traces staged, unstaged and untracked source files together", async () => {
+  const status = `M  libs/a.ts\0 M apps/b.tsx\0?? libs/new file.ts\0A  libs/c.ts\0`
+  const { flags } = await relatedFlags(true, () => undefined, (args) => {
+    expect(args).toEqual([
+      `status`,
+      `--porcelain=v1`,
+      `-z`,
+      `--no-renames`,
+      `--untracked-files=all`,
+    ])
+    return Promise.resolve(status)
+  })
+  expect(flags).toEqual([
+    `--related=libs/a.ts`,
+    `--related=apps/b.tsx`,
+    `--related=libs/new file.ts`,
+    `--related=libs/c.ts`,
+  ])
+})
+
+Deno.test("local selection runs everything for unknown, deleted or indirect inputs", async () => {
+  for (
+    const entry of [
+      `D  libs/a.ts`,
+      ` D libs/a.ts`,
+      `UU libs/a.ts`,
+      `?? data.bin`,
+      ` M deno.jsonc`,
+      `M  deno.lock`,
+      `?? libs/server/db/schema.sql`,
+      `?? e2e/fixtures/new.ts`,
+    ]
+  ) {
+    const status = ` M apps/b.tsx\0${entry}\0`
+    const result = await relatedFlags(true, () => undefined, () => Promise.resolve(status))
+    expect(result.flags).toEqual([])
+    expect(result.note).toContain(entry.slice(3))
+  }
+})
+
+Deno.test("local selection runs everything when Git fails or the checkout is clean", async () => {
+  for (const run of [() => Promise.resolve(``), () => Promise.reject(new Error(`no git`))]) {
+    const result = await relatedFlags(true, () => undefined, run)
+    expect(result.flags).toEqual([])
+    expect(result.note).toContain(`every test runs`)
+  }
 })
 
 Deno.test("tests only what a pull request's changes reach, since its merge base", async () => {
@@ -102,10 +189,14 @@ Deno.test("tests only what a pull request's changes reach, since its merge base"
 
 Deno.test(`#1731 ignores a workflow added on main after a UI branch forked`, async () => {
   const ui = `M\0libs/ui/notes.tsx\0`
-  const result = await relatedFlags((name) => PR[name as keyof typeof PR], (args) =>
-    Promise.resolve(args.includes(`refs/remotes/origin/main...HEAD`)
-      ? ui
-      : `D\0.woodpecker/ci.yml\0${ui}`))
+  const result = await relatedFlags(
+    false,
+    (name) => PR[name as keyof typeof PR],
+    (args) =>
+      Promise.resolve(
+        args.includes(`refs/remotes/origin/main...HEAD`) ? ui : `D\0.woodpecker/ci.yml\0${ui}`,
+      ),
+  )
   expect(result.flags).toEqual([`--related=libs/ui/notes.tsx`])
 })
 
@@ -177,7 +268,7 @@ Deno.test("runs a file with the permissions of the group that tests it", () => {
   // The website's other files run in the group that leaves this one out.
   const website = groupOf(`./apps/mpa/routes/index.test.ts`)!
   expect(website.ignore).toEqual([`apps/mpa/changelog-start.test.ts`])
-  expect(groupOf(`libs/ui/notes.test.tsx`)).toBe(GROUPS[0])
+  expect(groupOf(`libs/ui/notes/notes.test.tsx`)).toBe(GROUPS[0])
   expect(groupOf(`tests/no-uuid-v4.test.ts`)!.flags).toContain(
     `--allow-run=git`,
   )
@@ -189,12 +280,26 @@ Deno.test("runs a file with the permissions of the group that tests it", () => {
 Deno.test("names the test files no group runs, but not those another task runs", () => {
   expect(ungrouped([
     `./tests/x.test.ts`,
-    `./libs/ui/notes.test.tsx`,
+    `./libs/ui/notes/notes.test.tsx`,
     `./tests/integration/notes.test.ts`,
     `./tests/files/store.test.ts`,
     `./infra/scripts/video-cut-flow.test.ts`,
     `./docs/y.test.tsx`,
   ])).toEqual([`./tests/x.test.ts`, `./docs/y.test.tsx`])
+})
+
+Deno.test("names a shell test file that no CI step runs, even inside a group's folder", () => {
+  expect(ungrouped([
+    `infra/scripts/merge-seed.test.sh`,
+    `./infra/backup/restore.test.sh`,
+    `infra/scripts/sub/a.test.sh`,
+    `infra/backup/other.test.sh`,
+    `apps/api/a.test.sh`,
+  ])).toEqual([`infra/scripts/sub/a.test.sh`, `infra/backup/other.test.sh`, `apps/api/a.test.sh`])
+})
+
+Deno.test("lists the shell test files for the guard", async () => {
+  expect(await testFiles()).toContain(`infra/backup/restore.test.sh`)
 })
 
 Deno.test("leaves the video cut's ffmpeg flow out of the unit groups, and keeps its unit tests in", () => {
@@ -236,6 +341,97 @@ Deno.test("adds up the tests, steps and failures of every group's summary", () =
   })
 })
 
+const ran = (output: string, more: Partial<Run> = {}): Run => ({
+  success: true,
+  output,
+  code: 0,
+  signal: null,
+  timedOut: false,
+  ...more,
+})
+const passed = ran(`\x1b[32mok\x1b[0m | 3 passed (2 steps) | 0 failed | 1 ignored (1s)`)
+const failed = ran(`FAILED | 1 passed | 1 failed (1s)`, { success: false, code: 1 })
+const silent = ran(`first ... ok (1ms)`, { success: false, code: 137, signal: `SIGKILL` })
+const unloaded = ran(`error: Type checking failed.`, { success: false, code: 1 })
+const late = ran(`ok | 4 passed | 0 failed (1s)`, { success: false, code: 143, timedOut: true })
+
+for (
+  const [name, runs, expected] of [
+    [
+      `keeps steps and ignored counts`,
+      [passed],
+      `ok | 3 passed (2 steps) | 0 failed | 1 ignored | 1 groups | 5s`,
+    ],
+    [
+      `counts a failed group`,
+      [failed],
+      `FAILED | 1 passed (0 steps) | 1 failed | 1 of 1 groups failed | 5s`,
+    ],
+    [
+      `counts a group killed after its summary`,
+      [late],
+      `FAILED | 4 passed (0 steps) | 0 failed | 1 of 1 groups failed | 5s`,
+    ],
+    [
+      `warns about a killed group`,
+      [silent],
+      `FAILED | 0 passed (0 steps) | 0 failed | 1 of 1 groups failed | 5s | INCOMPLETE: no counts from 1 stopped group`,
+    ],
+    [
+      `warns about both killed and unloaded groups`,
+      [passed, silent, unloaded],
+      `FAILED | 3 passed (2 steps) | 0 failed | 1 ignored | 2 of 3 groups failed | 5s | INCOMPLETE: no counts from 2 stopped groups`,
+    ],
+    [
+      `accepts empty related groups`,
+      [ran(``), ran(`running 0 tests from ./a.test.ts`)],
+      `ok | 0 passed (0 steps) | 0 failed | 2 groups | 5s`,
+    ],
+  ] as const
+) {
+  Deno.test(`group summary ${name}`, () => {
+    expect(summaryOf(runs, 5).line).toBe(`test: ${expected}`)
+  })
+}
+
+Deno.test(`group summary fails a zero exit after a test starts without counts`, () => {
+  const cut = ran(`running 1 test from ./a.test.ts\nfirst ...`)
+  const { line, results, failed } = summaryOf([cut], 5)
+  expect(failed).toBe(1)
+  expect(line).toContain(`INCOMPLETE: no counts from 1 stopped group`)
+  expect(reportOf(results[0], [`apps/a`], [`test`], false)).toContain(
+    `Stopped: apps/a: exit code 0 without a summary`,
+  )
+})
+
+const abortWarning = `\nwarning A test called Deno.exit(0) while the exit sanitizer was disabled ` +
+  `(sanitizeExit: false). Aborting the test run.\n\n`
+const pending = `The following tests were pending:`
+
+Deno.test(`group summary fails a parallel zero exit with a pending test and no counts`, () => {
+  const cut = ran(`${abortWarning}${pending}\n\nfirst => ./exit.test.ts:1:6\n\n`)
+  const { line, results, failed } = summaryOf([cut], 5)
+  expect(failed).toBe(1)
+  expect(line).toContain(`INCOMPLETE: no counts from 1 stopped group`)
+  const report = reportOf(results[0], [`apps/a`], [`test`, `--parallel`], true)
+  expect(report).toContain(`Stopped: pending test: first => ./exit.test.ts:1:6`)
+  expect(report).not.toContain(`no test had started`)
+})
+
+Deno.test(`a stopped group lists all pending tests without color codes`, () => {
+  const run = ran(`\x1b[31m${pending}\x1b[0m\n\nfirst => ./a.ts:1:6\nsecond => ./b.ts:2:6\n\n`)
+  const { results } = summaryOf([run], 5)
+  const report = reportOf(results[0], [`apps/a`], [`test`], true)
+  expect(report).toContain(`Stopped: pending test: first => ./a.ts:1:6`)
+  expect(report).toContain(`Stopped: pending test: second => ./b.ts:2:6`)
+})
+
+Deno.test(`group summary detects an abort warning without a test name`, () => {
+  const { results, failed } = summaryOf([ran(abortWarning)], 5)
+  expect(failed).toBe(1)
+  expect(reportOf(results[0], [`apps/a`], [`test`], true)).not.toContain(`no test had started`)
+})
+
 Deno.test("prints a failed test with its output, and drops the tests that passed", () => {
   const output = [
     `running 3 tests from ./a.test.ts`,
@@ -266,3 +462,97 @@ Deno.test("prints a failed test with its output, and drops the tests that passed
     `error: Error: boom`,
   ])
 })
+
+/** A run that was killed after printing `lines`. */
+const killed = (...lines: string[]) => ({
+  success: false,
+  output: lines.join(`\n`),
+  code: 137,
+  signal: `SIGKILL` as const,
+  timedOut: false,
+})
+
+/** The last test line `stoppedOf` names in `lines`, and the slow tests it lists. */
+function namedIn(...lines: string[]): { last: string; slow: string[] } {
+  const text = stoppedOf(killed(...lines), [`test`], [`apps/a`]) ?? ``
+  return {
+    last: text.includes(`no test had started`)
+      ? `none started`
+      : text.match(/the last test line Deno printed: (.*)/)?.[1] ?? ``,
+    slow: Array.from(text.matchAll(/Deno called '(.*)' slow/g), (match) => match[1]),
+  }
+}
+
+const SLOW = `has been running for over (1m0s)`
+
+Deno.test(`group summary detects a test named only in a slow notice`, () => {
+  expect(summaryOf([ran(`'first' ${SLOW}`)], 5).failed).toBe(1)
+})
+const OUTPUT = `------- output -------`
+const OUTPUT_END = `----- output end -----`
+
+for (
+  const [name, lines, last, slow] of [
+    [`a stuck serial test`, [`running 2 tests from ./c.test.ts`, `hangs ...`], `hangs ...`, []],
+    [
+      `what a test logged and its steps`,
+      [`hangs ...`, OUTPUT, `Loading ...`, OUTPUT_END, `  s1 ... ok (0ms)`, `  s2 ...`],
+      `hangs ...`,
+      [],
+    ],
+    [
+      `an output block that ends on a test's line, as under --parallel`,
+      [OUTPUT, `Loading ...`, `./a.test.ts => logs ...${OUTPUT_END}`],
+      `./a.test.ts => logs ...`,
+      [],
+    ],
+    [
+      `colour codes`,
+      [`\x1b[0mfirst ... \x1b[32mok\x1b[0m \x1b[90m(1ms)\x1b[0m`],
+      `first ... ok (1ms)`,
+      [],
+    ],
+    [
+      `a slow test that later finished, beside one that did not`,
+      [
+        `'done' ${SLOW}`,
+        `'stuck' ${SLOW}`,
+        `'stuck' ${SLOW}`,
+        `./a.test.ts => done ... ok (2m0s)`,
+        `./c.test.ts => stuck ... s1 ... ok (0ms)`,
+      ],
+      `./c.test.ts => stuck ... s1 ... ok (0ms)`,
+      [`stuck`],
+    ],
+    [
+      `a serial slow test, whose result follows on a line of its own`,
+      [`done ...'done' ${SLOW}`, `'done' ${SLOW}`, ` ok (2m0s)`, `it's ...'it's' ${SLOW}`, ``],
+      `it's ...`,
+      [`it's`],
+    ],
+    [`only a slow notice, which shows a test had started`, [`'hangs' ${SLOW}`], ``, [`hangs`]],
+  ] as [string, string[], string, string[]][]
+) {
+  Deno.test(`a stopped group names the last test and the slow ones past ${name}`, () => {
+    expect(namedIn(...lines)).toEqual({ last, slow })
+  })
+}
+
+Deno.test(`only a parallel group is told to rerun without --parallel`, () => {
+  const run = killed(`hangs ...`)
+  expect(stoppedOf(run, [`test`, `--parallel`], [`apps/a`])).toContain(
+    `with \`--parallel\` Deno may not`,
+  )
+  expect(stoppedOf(run, [`test`], [`apps/a`])).not.toContain(`--parallel`)
+})
+
+for (const verbose of [false, true]) {
+  Deno.test(`a stopped group's report says why and how to rerun it (verbose: ${verbose})`, () => {
+    const run = killed(`console text`, `./a.test.ts => first ... ok (1ms)`)
+    const report = reportOf(run, [`apps/a`], [`test`, `apps/a`], verbose)
+    expect(report).toContain(`Stopped: apps/a: killed by SIGKILL\n`)
+    expect(report).toMatch(/\n\nFailed: deno test apps\/a\n$/)
+    // Verbose has already printed the whole output, so the report does not repeat it.
+    expect(report.includes(`console text`)).toBe(!verbose)
+  })
+}

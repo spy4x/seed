@@ -9,6 +9,7 @@ import {
   AuthAuditEventType,
   canChangeRoles,
   type User,
+  UserMFAStatus,
   UserRole,
 } from "@domain/identity"
 import { roleChangeIdentifier } from "@server/auth/admin-users.ts"
@@ -35,6 +36,8 @@ export enum AdminActionKind {
   UnlinkTelegram = 8,
   /** Remove the person's profile picture; their initials show instead. */
   RemovePicture = 9,
+  /** Remove a confirmed authenticator and end every session, including pending ones. */
+  ResetTotp = 10,
 }
 
 /** What an action needs besides its kind: the session to end, or the role to give. */
@@ -99,7 +102,7 @@ export interface AdminService {
    */
   act(
     c: Context,
-    actor: AppAuthState,
+    actor: { user: Pick<User, `id` | `role`>; tokenId?: string },
     targetId: number,
     action: AdminActionKind,
     input?: AdminActInput,
@@ -209,6 +212,8 @@ export function createAdmin(
         )
         if (!target) return AdminActOutcome.NotFound
         if (target.role >= actorRole) return AdminActOutcome.Outranked
+        // An operator may give a token less authority than the locked account has.
+        if (actor.tokenId && target.role >= actor.user.role) return AdminActOutcome.Outranked
         if (action === AdminActionKind.ChangeRole) {
           if (!canChangeRoles(actorRole)) return AdminActOutcome.NotAdministrator
           if (input.role! >= actorRole) return AdminActOutcome.RoleTooHigh
@@ -234,15 +239,31 @@ export function createAdmin(
             )
             break
           case AdminActionKind.EndSessions:
+          case AdminActionKind.ResetTotp: {
+            const reset = action === AdminActionKind.ResetTotp
+            if (reset) {
+              if (!(await tx.userTotp.deleteConfirmed(targetId))) return AdminActOutcome.Unchanged
+              await tx.user.updateOne({
+                id: targetId,
+                data: { mfa: UserMFAStatus.NOT_CONFIGURED },
+              })
+            }
             await tx.sessionStore.signOutUser(targetId, null)
             // Its devices stop getting the account's notifications too.
             await tx.pushTokens.removeAllOf(targetId)
             // A "Link" press prepared with an ended session must not link Telegram later.
             await tx.telegram.dropPending(targetId)
-            await tx.authAudit.insert(
-              auditRow(c, targetId, AuthAuditEventType.SESSIONS_ENDED, identifier),
-            )
+            if (reset) {
+              const change = AuthAuditEventType.SIGN_IN_METHOD_UNLINKED
+              await tx.authAudit.insert(auditRow(c, targetId, change, `${identifier} TOTP`))
+              await tx.signInMethodMail.queue(targetId, change, "TOTP")
+            } else {
+              await tx.authAudit.insert(
+                auditRow(c, targetId, AuthAuditEventType.SESSIONS_ENDED, identifier),
+              )
+            }
             break
+          }
           case AdminActionKind.EndSession: {
             const sessionId = input.sessionId
             if (sessionId === undefined) return AdminActOutcome.SessionNotFound
@@ -286,7 +307,14 @@ export function createAdmin(
             // The same request "Forgot password" queues: the worker issues the code and mails it.
             await tx.admin.queuePasswordReset(email)
             await tx.authAudit.insert(
-              auditRow(c, targetId, AuthAuditEventType.PASSWORD_RESET_SENT, identifier),
+              auditRow(
+                c,
+                targetId,
+                AuthAuditEventType.PASSWORD_RESET_SENT,
+                actor.tokenId
+                  ? `${identifier} token=${actor.tokenId} request=${c.get(`requestId`)}`
+                  : identifier,
+              ),
             )
             break
           }

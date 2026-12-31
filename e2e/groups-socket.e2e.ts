@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
@@ -27,14 +28,14 @@ test.describe("groups over the socket", () => {
       })
       expect(signUp.ok()).toBe(true)
 
-      // What the page sends: socket frames, and REST calls that write groups.
+      // What the page sends: socket frames, and HTTP calls that create groups.
       const framesSent: string[] = []
       page.on("websocket", (socket) => {
         socket.on("framesent", (frame) => framesSent.push(String(frame.payload)))
       })
       const groupWrites: string[] = []
       page.on("request", (req) => {
-        if (req.method() === "POST" && new URL(req.url()).pathname === "/api/groups") {
+        if (req.method() === "POST" && new URL(req.url()).pathname === `/api/call/group.create`) {
           groupWrites.push(req.url())
         }
       })
@@ -67,11 +68,7 @@ test.describe("groups over the socket", () => {
         data: { login: email },
       })
       expect(closed.status(), await closed.text()).toBe(200)
-      const behindItsBack = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: uuidV7(), name: "Made while offline" },
-      })
-      expect(behindItsBack.status()).toBe(201)
+      await seedGroup(page.request, headers, { id: uuidV7(), name: "Made while offline" })
       await expect(names.filter({ hasText: "Made while offline" })).toHaveCount(0)
 
       // Back online, the reconnect pulls and the list catches up without a reload.
@@ -84,6 +81,49 @@ test.describe("groups over the socket", () => {
     } finally {
       await page.context().setOffline(false)
       await cleanup({ soft: true })
+    }
+  })
+
+  test("a message over 128 KiB closes the socket that sent it and leaves the app's socket open", async ({ page, request }) => {
+    const email = "e2e_groups_socket_size@example.com"
+    const password = "Passw0rd!"
+    await request.post(`${apiBase}/api/test/cleanup-user`, { data: { login: email } })
+    try {
+      const signUp = await signUpWithCode(request, `${apiBase}/api/auth/password/sign-up`, {
+        headers,
+        data: { email, password },
+      })
+      expect(signUp.ok()).toBe(true)
+      let sockets = 0
+      page.on("websocket", (socket) => {
+        if (new URL(socket.url()).pathname === "/api/ws") sockets++
+      })
+      await signIn(page, email, password)
+      await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
+      const before = sockets
+
+      // A second socket of the same page, through the proxy: 1009 is "message too big". The
+      // connection registry's own, lower limit closes with a reason; the port's gives none.
+      const me = await (await page.request.get(`${apiBase}/api/auth/me`)).json()
+      const closed = await page.evaluate(
+        ({ length, protocol }) =>
+          new Promise<{ opened: boolean; code: number; reason: string }>((resolve) => {
+            let opened = false
+            const socket = new WebSocket(`ws://${location.host}/api/ws`, protocol)
+            socket.onopen = () => {
+              opened = true
+              socket.send("a".repeat(length))
+            }
+            socket.onclose = ({ code, reason }) => resolve({ opened, code, reason })
+          }),
+        { length: 128 * 1024 + 1, protocol: `user.${me.id}` },
+      )
+      expect(closed).toEqual({ opened: true, code: 1009, reason: "" })
+
+      await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
+      expect(sockets).toBe(before + 1)
+    } finally {
+      await request.post(`${apiBase}/api/test/cleanup-user`, { data: { login: email } })
     }
   })
 

@@ -33,7 +33,7 @@ import { insertUser } from "./group-team.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The short lock per sign-in name after repeated wrong passwords (#387), against a real Postgres:
+ * The short lock per sign-in name after repeated wrong passwords, against a real Postgres:
  * the real sign-in route, the real sign-in and the real counter over `password_failures`, with a
  * clock the test moves. The limit per network address is switched off, so only the lock can refuse.
  *
@@ -77,6 +77,7 @@ const openAuthLimits: AuthRateLimits = {
   strictByUser: passThrough,
   otpByUser: passThrough,
   guestStart: notCalled,
+  guestSwitchTarget: notCalled,
   normal: passThrough,
   thumbnail: passThrough,
   resetCode: notCalled,
@@ -193,12 +194,12 @@ async function buildApp(sql: postgres.Sql) {
 }
 
 /**
- * A refusal's code and message: the parts two answers must share. The request's own id differs
+ * A refusal's code, reason and message: the parts two answers must share. The request's own id differs
  * between any two requests, so it is left out.
  */
-function refusal(body: unknown): { code: string; message: string } {
-  const { code, message } = checkedError(body)
-  return { code, message }
+function refusal(body: unknown) {
+  const { code, message, reason } = checkedError(body)
+  return reason ? { code, message, reason } : { code, message }
 }
 
 Deno.test("repeated wrong passwords lock one account for a short time", async (t) => {
@@ -215,6 +216,9 @@ Deno.test("repeated wrong passwords lock one account for a short time", async (t
       for (let guess = 0; guess < 6; guess++) {
         known.push(await attempt("ada@example.com", `wrong-guess-${guess}`))
         unknown.push(await attempt("nobody@example.com", `wrong-guess-${guess}`))
+      }
+      for (const answer of known) {
+        expect(answer.body).toMatchObject({ reason: `INVALID_CREDENTIALS` })
       }
       expect(known.map((answer) => answer.status)).toEqual([401, 401, 401, 401, 401, 401])
     })
@@ -311,9 +315,10 @@ Deno.test("an account with a password turns two-factor on only with that passwor
       expect((await post("/auth/totp/connect/start", {})).body).toEqual({
         code: "bad_request",
         message: "Invalid password",
+        reason: `PASSWORD_INVALID`,
       })
       expect((await post("/auth/totp/connect/start", { password: "wrong-guess" })).body)
-        .toEqual({ code: "bad_request", message: "Invalid password" })
+        .toEqual({ code: "bad_request", message: "Invalid password", reason: `PASSWORD_INVALID` })
       expect(await sql`SELECT 1 FROM user_totp`).toEqual([])
     })
 
@@ -397,7 +402,6 @@ Deno.test("a group transfer counts its wrong passwords on the account's one lock
     const handle = wireGroupTransferHandler({
       db: new AppDbBase({ sql }),
       signIn,
-      eventBus: { emit: () => {} },
     })
     const transfer = (password: string) =>
       handle(

@@ -16,6 +16,7 @@ import type postgres from "postgres"
 import { ONE_DAY_IN_MILLISECONDS as DAY_MS } from "@spy4x/platform/universal/time-constants"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { SessionStatus } from "@spy4x/server/sign-in"
+import { GROUP_RESTORE_DAYS } from "@domain/groups"
 import {
   GUEST_EMPTY_DAYS,
   GUEST_IDLE_DAYS,
@@ -27,11 +28,20 @@ import {
   type GuestStats,
 } from "@domain/identity"
 import { NotificationKind } from "@domain/notifications"
+import type { AttachmentKind } from "../attachments/kind.ts"
+import { attachmentKinds } from "../attachments/registry.ts"
+import { NOTES_ON } from "../notes/setup.ts"
 import { createNotification } from "../notifications/create-notification.ts"
+import { AUTHORED_TABLES, type AuthoredTable } from "./authored-tables.ts"
 import { writeAuditEvent } from "../groups/audit.ts"
 import { recordAccessChange } from "../groups/group-change-log.ts"
+import { INVITATION_EVENTS } from "../groups/invitation-revocation.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
-import { accountDeletionBlockers } from "./account-deletion.ts"
+import {
+  accountDeletionBlockers,
+  lockOwnedAndAuthoredGroups,
+  stampAuthoredRows,
+} from "./account-deletion.ts"
 import { expireAccountDataExports } from "./data-export.ts"
 
 /** The auth user and the guest key of a new guest, made by {@link createGuestIdentity}. */
@@ -115,6 +125,14 @@ export async function renewGuestSession(
 ): Promise<{ expiresAt: Date; visitDays: number } | null> {
   const expiresAt = new Date(now.getTime() + GUEST_SESSION_DAYS * DAY_MS)
   const renewedBefore = new Date(expiresAt.getTime() - DAY_MS)
+  const due = await sql`
+    SELECT 1 FROM auth_sessions
+    WHERE id = ${sessionId} AND user_id = ${userId} AND status = ${SessionStatus.Active}
+      AND expires_at <= ${renewedBefore}
+      AND EXISTS (SELECT 1 FROM users WHERE id = ${userId} AND guest_since IS NOT NULL)
+  `
+  if (due.length === 0) return null
+  // The update repeats the conditions: two requests can both read "due", and one counts the day.
   return await sql.begin(async (tx) => {
     const renewed = await tx`
       UPDATE auth_sessions SET expires_at = ${expiresAt}
@@ -162,6 +180,13 @@ export async function remindGuest(
   userId: number,
   kind: GuestReminderKind,
 ): Promise<boolean> {
+  const owed = await sql`
+    SELECT 1 FROM users
+    WHERE id = ${userId} AND guest_since IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM guest_reminders WHERE user_id = ${userId} AND kind = ${kind})
+  `
+  if (owed.length === 0) return false
+  // The insert repeats the conditions: two calls can both read "owed", and one sends it.
   return await sql.begin(async (tx) => {
     const claimed = await tx`
       INSERT INTO guest_reminders (user_id, kind)
@@ -181,6 +206,14 @@ export async function remindGuest(
   })
 }
 
+/** Match the owner's restore window without restarting it on transfer. */
+function liveOrRestorable(sql: postgres.Sql | postgres.TransactionSql) {
+  return sql`(
+    groups.deleted_at IS NULL
+    OR groups.deleted_at > now() - make_interval(days => ${GROUP_RESTORE_DAYS})
+  )`
+}
+
 /** The groups a guest owns and the notes in them, for the switch page. */
 export async function guestHoldings(
   sql: postgres.Sql,
@@ -188,13 +221,13 @@ export async function guestHoldings(
 ): Promise<{ groups: { id: string; name: string }[]; notes: number }> {
   const groups = await sql<{ id: string; name: string }[]>`
     SELECT id, name FROM groups
-    WHERE owner_user_id = ${userId} AND deleted_at IS NULL
+    WHERE groups.owner_user_id = ${userId} AND ${liveOrRestorable(sql)}
     ORDER BY created_at, id
   `
   const [{ notes }] = await sql<{ notes: number }[]>`
     SELECT count(*)::int AS notes FROM notes
     INNER JOIN groups ON groups.id = notes.group_id
-    WHERE groups.owner_user_id = ${userId} AND groups.deleted_at IS NULL
+    WHERE groups.owner_user_id = ${userId} AND ${liveOrRestorable(sql)}
       AND notes.deleted_at IS NULL
   `
   return { groups, notes }
@@ -249,57 +282,89 @@ export async function dropGuestSwitch(sql: postgres.Sql, userId: number): Promis
 }
 
 /**
- * Moves every live group guest `guestId` owns to account `targetId`, in the caller's transaction:
- * the owner's membership, the owner column, and the guest's name on what they wrote become the
- * other account's, and each group records an ownership change so open pages update. A guest
- * cannot invite, so the groups a guest created have no other member; a group a guest was handed
- * after joining it by link can, and the move then fails as a whole if `targetId` is already one of
- * its members. Answers
- * how many groups moved. The caller deletes the guest afterwards.
+ * Moves live and restorable memberships and authorship before the caller deletes the guest.
+ * An existing membership of `targetId` stops the whole move for a guest-owned group (null,
+ * nothing written). In a joined group the account keeps its role. Returns the group count.
  */
 export async function moveGuestGroups(
   tx: postgres.TransactionSql,
   guestId: number,
   targetId: number,
-): Promise<number> {
-  const groups = await tx<{ id: string }[]>`
+  kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
+  tables: readonly AuthoredTable[] = AUTHORED_TABLES,
+): Promise<number | null> {
+  const locked = await tx<{ id: string }[]>`
     SELECT id FROM groups
-    WHERE owner_user_id = ${guestId} AND deleted_at IS NULL
+    WHERE id IN (SELECT group_id FROM group_members WHERE user_id = ${guestId})
+      AND ${liveOrRestorable(tx)}
     ORDER BY id
     FOR UPDATE
   `
-  for (const { id } of groups) {
+  // A removal or join may have committed while we waited. Read both memberships under the locks.
+  const groups = await tx<{ id: string; owned: boolean; present: boolean }[]>`
+    SELECT groups.id, groups.owner_user_id = ${guestId} AS owned, target.user_id IS NOT NULL AS present
+    FROM groups
+    JOIN group_members guest ON guest.group_id = groups.id AND guest.user_id = ${guestId}
+    LEFT JOIN group_members target ON target.group_id = groups.id AND target.user_id = ${targetId}
+    WHERE groups.id = ANY(${locked.map(({ id }) => id)}::uuid[])
+  `
+  if (groups.some(({ owned, present }) => owned && present)) return null
+  for (const { id, owned, present } of groups) {
+    if (present) {
+      await tx`DELETE FROM group_members WHERE group_id = ${id} AND user_id = ${guestId}`
+    } else {
+      await tx`
+        UPDATE group_members SET user_id = ${targetId}, updated_at = CURRENT_TIMESTAMP
+        WHERE group_id = ${id} AND user_id = ${guestId}
+      `
+    }
+    if (owned) {
+      await tx`
+        UPDATE groups SET owner_user_id = ${targetId}, created_by_user_id = ${targetId}
+        WHERE id = ${id}
+      `
+      await writeAuditEvent(tx, {
+        eventKind: OWNERSHIP_TRANSFERRED_EVENT,
+        actorId: targetId,
+        groupId: id,
+        targetUserId: targetId,
+      })
+    }
+    // Devices pull by sequence, so every row whose author changes takes this change's one.
+    const { sequence } = await recordAccessChange(
+      tx,
+      id,
+      targetId,
+      owned
+        ? OWNERSHIP_TRANSFERRED_EVENT
+        : present
+        ? `group.member_left`
+        : INVITATION_EVENTS.memberJoined,
+      [guestId],
+      { allowDeleted: true },
+    )
+    for (const { table, authorColumns, hasChangeSequence } of tables) {
+      for (const column of authorColumns) {
+        await tx`
+          UPDATE ${tx(table)} SET ${tx(column)} = ${targetId}
+            ${hasChangeSequence ? tx`, change_sequence = ${sequence}::bigint` : tx``}
+          WHERE group_id = ${id} AND ${tx(column)} = ${guestId}
+        `
+      }
+    }
+    // Keep authors even for kinds currently switched off, before guest deletion clears them.
+    for (const { table, records } of kinds) {
+      await tx`
+        UPDATE ${tx(table)} a SET created_by_user_id = ${targetId}
+        FROM ${tx(records.table)} r
+        WHERE r.id = a.${tx(records.key)} AND r.group_id = ${id}
+          AND a.created_by_user_id = ${guestId}
+      `
+    }
     await tx`
-      UPDATE group_members SET user_id = ${targetId}, updated_at = CURRENT_TIMESTAMP
-      WHERE group_id = ${id} AND user_id = ${guestId}
+      UPDATE audit_events SET actor_user_id = ${targetId}
+      WHERE group_id = ${id} AND actor_user_id = ${guestId}
     `
-    await tx`
-      UPDATE groups SET owner_user_id = ${targetId}, created_by_user_id = ${targetId}
-      WHERE id = ${id}
-    `
-    await tx`
-      UPDATE notes SET created_by_user_id = ${targetId} WHERE group_id = ${id}
-        AND created_by_user_id = ${guestId}
-    `
-    await tx`
-      UPDATE notes SET updated_by_user_id = ${targetId} WHERE group_id = ${id}
-        AND updated_by_user_id = ${guestId}
-    `
-    await tx`
-      UPDATE tags SET created_by_user_id = ${targetId} WHERE group_id = ${id}
-        AND created_by_user_id = ${guestId}
-    `
-    await tx`
-      UPDATE tags SET updated_by_user_id = ${targetId} WHERE group_id = ${id}
-        AND updated_by_user_id = ${guestId}
-    `
-    await writeAuditEvent(tx, {
-      eventKind: OWNERSHIP_TRANSFERRED_EVENT,
-      actorId: targetId,
-      groupId: id,
-      targetUserId: targetId,
-    })
-    await recordAccessChange(tx, id, targetId, OWNERSHIP_TRANSFERRED_EVENT, [])
   }
   // The group change rows the guest's work wrote name them as actor, and that foreign key does not
   // let the guest go; they are the same person's changes, so they name the other account now.
@@ -309,21 +374,28 @@ export async function moveGuestGroups(
 
 /**
  * Deletes guest `userId` with everything they own, in the caller's transaction, as the delete for
- * good of an account does: their group change rows, their groups (with every note and tag in them)
- * and the auth user, which takes the `users` row, the keys, the sessions and the rest along. Only
- * a guest: `false`, and nothing deleted, for an account that is no guest, or a guest whose group
- * someone else belongs to (nothing lets that happen today, but such a group is not theirs alone).
+ * good of an account does: their group change rows, their groups (with everything in them) and
+ * the auth user, which takes the `users` row, the keys, the sessions and the rest along. Rows the
+ * guest wrote in another person's group lose the author and take a new change sequence
+ * ({@link stampAuthoredRows}), so devices pull them. Only a guest: `false`, and nothing deleted,
+ * for an account that is no guest, or a guest whose group someone else belongs to (nothing lets
+ * that happen today, but such a group is not theirs alone).
  */
-export async function deleteGuest(tx: postgres.TransactionSql, userId: number): Promise<boolean> {
+export async function deleteGuest(
+  tx: postgres.TransactionSql,
+  userId: number,
+  tables: readonly AuthoredTable[] = AUTHORED_TABLES,
+): Promise<boolean> {
   const [user] = await tx`
     SELECT id FROM users WHERE id = ${userId} AND guest_since IS NOT NULL FOR UPDATE
   `
   if (!user) return false
-  await tx`SELECT id FROM groups WHERE owner_user_id = ${userId} ORDER BY id FOR UPDATE`
+  await lockOwnedAndAuthoredGroups(tx, userId, tables)
   if ((await accountDeletionBlockers(tx, userId)).length > 0) return false
   await tx`DELETE FROM outbox_events WHERE actor_user_id = ${userId}`
   await tx`DELETE FROM groups WHERE owner_user_id = ${userId}`
   await expireAccountDataExports(tx, userId)
+  await stampAuthoredRows(tx, userId, tables)
   await tx`DELETE FROM auth_users WHERE id = ${userId}`
   return true
 }
@@ -331,20 +403,21 @@ export async function deleteGuest(tx: postgres.TransactionSql, userId: number): 
 /**
  * Deletes the guests the clean-up is due to delete at `now`, each in a transaction of its own, and
  * counts each one for the dashboard. Due: a guest made over {@link GUEST_EMPTY_DAYS} days ago who
- * has nothing of their own (no note but an unedited welcome note, no tag, no membership of a
- * group they do not own), and any guest not seen for {@link GUEST_IDLE_DAYS} days. Running it
+ * has nothing of their own (no row that keeps them in `tables`, no membership of a group they do
+ * not own), and any guest not seen for {@link GUEST_IDLE_DAYS} days. Running it
  * twice deletes nobody twice. Answers how many it deleted.
  */
 export async function cleanUpGuests(
   sql: postgres.Sql,
   now: Date = new Date(),
   batch = 500,
+  tables: readonly AuthoredTable[] = AUTHORED_TABLES,
 ): Promise<number> {
   const emptyBefore = new Date(now.getTime() - GUEST_EMPTY_DAYS * DAY_MS)
   const idleBefore = new Date(now.getTime() - GUEST_IDLE_DAYS * DAY_MS)
   const due = await sql<{ id: number }[]>`
     SELECT users.id FROM users
-    WHERE users.guest_since IS NOT NULL AND ${dueToCleanUp(sql, emptyBefore, idleBefore)}
+    WHERE users.guest_since IS NOT NULL AND ${dueToCleanUp(sql, emptyBefore, idleBefore, tables)}
     ORDER BY users.id
     LIMIT ${batch}
   `
@@ -356,11 +429,11 @@ export async function cleanUpGuests(
       const still = await tx`
         SELECT 1 FROM users
         WHERE id = ${id} AND guest_since IS NOT NULL AND ${
-        dueToCleanUp(tx, emptyBefore, idleBefore)
+        dueToCleanUp(tx, emptyBefore, idleBefore, tables)
       }
       `
       if (still.length === 0) return false
-      if (!(await deleteGuest(tx, id))) return false
+      if (!(await deleteGuest(tx, id, tables))) return false
       await recordGuestEvent(tx, GuestEventKind.CleanedUp)
       return true
     })
@@ -374,25 +447,23 @@ function dueToCleanUp(
   sql: postgres.Sql | postgres.TransactionSql,
   emptyBefore: Date,
   idleBefore: Date,
+  tables: readonly AuthoredTable[],
 ) {
+  const noRows = tables.reduce((conditions, { table, keepsGuest }) => {
+    if (keepsGuest === false) return conditions
+    const counted = keepsGuest === true ? sql`` : sql`AND (${keepsGuest(sql)}) IS NOT TRUE`
+    return sql`${conditions}
+          AND NOT EXISTS (
+            SELECT 1 FROM ${sql(table)}
+            INNER JOIN group_members ON group_members.group_id = ${sql(`${table}.group_id`)}
+            WHERE group_members.user_id = users.id ${counted}
+          )`
+  }, sql``)
   return sql`(
         COALESCE(users.last_seen_at, users.guest_since) <= ${idleBefore}
         OR (
           users.guest_since <= ${emptyBefore}
-          AND NOT EXISTS (
-            SELECT 1 FROM notes
-            INNER JOIN group_members ON group_members.group_id = notes.group_id
-            WHERE group_members.user_id = users.id
-              AND NOT (notes.version = 1 AND notes.id IN (
-                SELECT starter_data_requests.id FROM starter_data_requests
-                WHERE starter_data_requests.user_id = users.id
-              ))
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM tags
-            INNER JOIN group_members ON group_members.group_id = tags.group_id
-            WHERE group_members.user_id = users.id
-          )
+          ${noRows}
           AND NOT EXISTS (
             SELECT 1 FROM group_members
             INNER JOIN groups ON groups.id = group_members.group_id

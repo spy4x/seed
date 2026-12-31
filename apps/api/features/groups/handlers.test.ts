@@ -6,6 +6,7 @@ import {
   CreateGroupInput,
   FirstGroupInput,
   GroupAccess,
+  GroupChangesQuery,
   GroupCreateCommand,
   GroupError,
   GroupGetQuery,
@@ -22,6 +23,7 @@ import { FREE_PLAN_ID, PRO_PLAN_ID } from "@domain/billing"
 import type { GroupSelectedEvent } from "../../cqrs/events.ts"
 import { MemoryGroupRepository } from "../../_testing/memory-groups.ts"
 import {
+  createGroupChangesHandler,
   createGroupCreateHandler,
   createGroupGetHandler,
   createGroupListHandler,
@@ -127,6 +129,10 @@ class FakeGroupRepository implements GroupRepository {
   }
 
   listOwnedIds(): Promise<string[]> {
+    throw new Error("Not used")
+  }
+
+  listImportedIds(): Promise<string[]> {
     throw new Error("Not used")
   }
 
@@ -300,6 +306,29 @@ describe("group CQRS handlers", () => {
 
     expect(repository.selectedUserId).toBe(84)
     expect(result).toEqual({ groupId: summary.id, version: 3 })
+  })
+})
+
+describe("the changes handler", () => {
+  class Member extends FakeGroupRepository {
+    override getForMember(): Promise<GroupAccess | null> {
+      return Promise.resolve({} as GroupAccess)
+    }
+  }
+
+  it("hands the window to the reader, and none when the query has none", async () => {
+    const asked: unknown[][] = []
+    const handler = createGroupChangesHandler(new Member(), {
+      read: (...args) => {
+        asked.push(args)
+        return Promise.resolve({ status: "too-old", current: 0 })
+      },
+    })
+    const data = { actor: actor(42), groupId: summary.id, after: 3 }
+    await handler(new GroupChangesQuery({ ...data, window: 50, fullReadSince: 12 }))
+    await handler(new GroupChangesQuery(data))
+
+    expect(asked).toEqual([[summary.id, 3, 50, 12], [summary.id, 3, undefined, undefined]])
   })
 })
 

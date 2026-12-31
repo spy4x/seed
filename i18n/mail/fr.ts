@@ -111,7 +111,38 @@ export default {
   "ApiTokenMail.writeUntil": "Il peut lire et modifier le groupe « {group} » et expire le {date}.",
   "ApiTokenMail.writeForever": "Il peut lire et modifier le groupe « {group} » et n’expire jamais.",
   "ApiTokenMail.notYou":
-    "Si ce n’était pas vous, révoquez le jeton dans votre profil et changez votre mot de passe. Changer votre mot de passe révoque tous vos jetons d’API.",
+    "Si ce n’était pas vous, révoquez le jeton dans votre profil et changez votre mot de passe. Changer votre mot de passe révoque tous vos jetons d’API et l’accès de toutes les applications.",
+  "AppApprovedMail.subject": "Une application a été approuvée pour utiliser votre compte",
+  "AppApprovedMail.approved":
+    "L’application {app} a été approuvée pour votre compte sur {host} le {when}.",
+  "AppApprovedMail.read": "L’application peut lire le groupe « {group} » jusqu’au {date}.",
+  "AppApprovedMail.write":
+    "L’application peut lire et modifier le groupe « {group} » jusqu’au {date}.",
+  "AppApprovedMail.data": "Ce qu’elle lit est envoyé à l’entreprise qui la propose.",
+  "AppApprovedMail.notYou":
+    "Si ce n’était pas vous, révoquez son accès dans votre profil et changez votre mot de passe. Changer votre mot de passe révoque tous vos jetons d’API et l’accès de toutes les applications.",
+  "AppCredentialsMail.subject": "Nouveaux identifiants d’application sur votre compte {host}",
+  "AppCredentialsMail.created":
+    "Des identifiants nommés « {name} » ont été créés le {date}. Une application peut s’en servir pour demander l’accès à votre compte. Rien ne peut lire vos données tant que vous ne l’avez pas approuvé.",
+  "AppCredentialsMail.sendsBackTo": "L’application vous renverra vers {host}.",
+  "AppCredentialsMail.notYou":
+    "Si ce n’était pas vous, changez votre mot de passe et supprimez les identifiants dans votre profil.",
+  "PersonalBillingMail.trialWhat":
+    "Votre essai du forfait {plan} se termine le <strong>{date}</strong>.",
+  "PersonalBillingMail.trialWithCard":
+    "L’abonnement démarrera alors et votre carte sera débitée. Pour l’arrêter, résiliez avant cette date depuis votre profil.",
+  "PersonalBillingMail.trialWithoutCard":
+    "Pour garder le forfait, ajoutez une carte dans votre profil avant cette date. À la fin de l’essai, l’abonnement démarrera et votre carte sera débitée. Sans carte, vous passerez au forfait Gratuit.",
+  "PersonalBillingMail.paymentWhat": "Un paiement pour votre forfait {plan} a échoué.",
+  "PersonalBillingMail.paymentKept":
+    "Vous gardez le forfait jusqu’au <strong>{date}</strong> pendant que nous retentons le paiement. Pour le conserver au-delà, mettez à jour la carte dans votre profil.",
+  "PersonalBillingMail.paymentFree":
+    "Vous êtes maintenant au forfait Gratuit. Pour retrouver votre forfait, mettez à jour la carte dans votre profil.",
+  "PersonalBillingMail.planWhat":
+    "Votre forfait {plan} a été résilié et se termine le <strong>{date}</strong>. Vous passerez ensuite au forfait Gratuit.",
+  "PersonalBillingMail.planNext":
+    "Vous avez changé d’avis ? Renouvelez-le dans votre profil avant cette date.",
+
   "BillingNoticeMail.paidPlan": "payant",
   "BillingNoticeMail.trialSubject": "Votre essai du forfait {plan} se termine le {date}",
   "BillingNoticeMail.trialWhat":
@@ -136,6 +167,9 @@ export default {
     "Le forfait {plan} de « {group} » vous est offert, et cette offre se termine le <strong>{date}</strong>.",
   "GiftEndingMail.next":
     "Le groupe reviendra ensuite à son propre forfait : le forfait Gratuit, sauf si vous vous abonnez sur la page du groupe.",
+  "FeedbackReplyMail.subject": "Réponse à votre retour sur {host}",
+  "FeedbackReplyMail.intro": "Voici notre réponse au retour que vous avez envoyé depuis {host} :",
+  "FeedbackReplyMail.yours": "Vous avez écrit :",
   "SubscriberConfirmMail.subject": "Confirmez votre abonnement à {host}",
   "SubscriberConfirmMail.asked":
     "Quelqu’un a inscrit cette adresse e-mail pour recevoir les nouvelles de {host}.",
@@ -153,30 +187,30 @@ export default {
   "SubscriberIssue.inShort": "En bref",
   "WeeklyDigestMail.subject": "Votre semaine dans vos groupes",
   "WeeklyDigestMail.intro":
-    "Voici ce que les autres ont fait dans vos groupes sur {host} depuis votre dernier récapitulatif.",
+    "Voici l’activité des autres membres dans vos groupes sur {host} depuis votre dernier résumé.",
   "WeeklyDigestMail.group": "<strong>{group}</strong> : {changes}.",
   "WeeklyDigestMail.created": {
     "one": "{count} nouvelle note",
-    "many": "{count} nouvelles notes",
+    "many": "{count} de nouvelles notes",
     "other": "{count} nouvelles notes",
   },
   "WeeklyDigestMail.edited": {
     "one": "{count} note modifiée",
-    "many": "{count} notes modifiées",
+    "many": "{count} de notes modifiées",
     "other": "{count} notes modifiées",
   },
   "WeeklyDigestMail.joined": {
     "one": "{count} personne a rejoint le groupe",
-    "many": "{count} personnes ont rejoint le groupe",
+    "many": "{count} de personnes ont rejoint le groupe",
     "other": "{count} personnes ont rejoint le groupe",
   },
   "WeeklyDigestMail.more": {
-    "one": "Et {count} autre groupe a bougé.",
-    "many": "Et {count} autres groupes ont bougé.",
-    "other": "Et {count} autres groupes ont bougé.",
+    "one": "Et {count} autre groupe a aussi du nouveau.",
+    "many": "Et {count} d’autres groupes ont aussi du nouveau.",
+    "other": "Et {count} autres groupes ont aussi du nouveau.",
   },
   "WeeklyDigestMail.allGroups": "Voir tous vos groupes",
   "WeeklyDigestMail.why":
-    "Vous recevez cet e-mail parce que vous avez activé le récapitulatif hebdomadaire. Vous pouvez le désactiver en un clic :",
-  "WeeklyDigestMail.unsubscribe": "Désactiver le récapitulatif hebdomadaire",
+    "Vous recevez cet e-mail parce que vous avez activé le résumé hebdomadaire. Vous pouvez le désactiver en un clic :",
+  "WeeklyDigestMail.unsubscribe": "Désactiver le résumé hebdomadaire",
 } satisfies Catalog

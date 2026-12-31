@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <radialGradient id="air" cx=".4" cy=".32" r=".8">
+      <stop stop-color="#f6f3f9" />
+      <stop offset="1" stop-color="#ded9e7" />
+    </radialGradient>
+    <linearGradient id="lid" x2=".85" y2=".6">
+      <stop stop-color="#bd99df" />
+      <stop offset="1" stop-color="#9563c2" />
+    </linearGradient>
+    <linearGradient id="side" x2=".85" y2="1">
+      <stop stop-color="#481471" />
+      <stop offset=".56" stop-color="#59168B" />
+      <stop offset="1" stop-color="#391352" />
+    </linearGradient>
+    <linearGradient id="frame" x2=".17" y2="1">
+      <stop stop-color="#9252c0" />
+      <stop offset=".6" stop-color="#682697" />
+      <stop offset="1" stop-color="#451568" />
+    </linearGradient>
+    <linearGradient id="enamel" x2=".7" y2=".95">
+      <stop stop-color="#9858c7" />
+      <stop offset=".5" stop-color="#813caf" />
+      <stop offset="1" stop-color="#692599" />
+    </linearGradient>
+    <linearGradient id="tray" x2="1" y2=".3">
+      <stop stop-color="#541983" />
+      <stop offset=".72" stop-color="#401264" />
+      <stop offset="1" stop-color="#2c103f" />
+    </linearGradient>
+    <linearGradient id="paper" x2=".08" y2="1">
+      <stop stop-color="#fffef9" />
+      <stop offset=".35" stop-color="#e4ded9" />
+      <stop offset="1" stop-color="#a398ae" />
+    </linearGradient>
+    <linearGradient id="folder" x2=".06" y2="1">
+      <stop stop-color="#e3cff5" />
+      <stop offset=".46" stop-color="#b68bd6" />
+      <stop offset="1" stop-color="#9160b6" />
+    </linearGradient>
+    <linearGradient id="brass" x2=".9" y2=".45">
+      <stop stop-color="#f9eacc" />
+      <stop offset=".38" stop-color="#ead0a0" />
+      <stop offset="1" stop-color="#cba774" />
+    </linearGradient>
+    <linearGradient id="bow" x2="1" y2="0">
+      <stop stop-color="#ae895d" />
+      <stop offset=".17" stop-color="#f4deb6" />
+      <stop offset=".45" stop-color="#fff2d6" />
+      <stop offset=".83" stop-color="#c8a473" />
+      <stop offset="1" stop-color="#a37c51" />
+    </linearGradient>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="#f8f5f2" />
+      <stop offset="1" stop-color="#c7becd" />
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-60%" width="180%" height="240%">
+      <feGaussianBlur stdDeviation="19" />
+    </filter>
+    <filter id="contact" x="-40%" y="-50%" width="180%" height="220%">
+      <feGaussianBlur stdDeviation="5" />
+    </filter>
+    <g id="sheets">
+      <rect width="266" height="100" rx="5" fill="#bdb1c1" />
+      <rect x="-4" y="3" width="266" height="100" rx="4" fill="#fffefb" />
+      <rect x="-7" y="6" width="266" height="100" rx="4" fill="#cdc4c8" />
+      <rect x="-10" y="8" width="266" height="100" rx="4" fill="url(#paper)" />
+      <path d="M-7 9H252" stroke="white" stroke-width="2" />
+    </g>
+    <path id="divider"
+      d="M0 120V8Q0 0 8 0H180C190 0 188-16 198-16H258C268-16 266 0 276 0Q284 0 284 8V120Z"
+      stroke="#f6edff" stroke-width="1.6" />
+    <g id="rivet">
+      <circle r="5" fill="#68503f" />
+      <circle cy="-1" r="4" fill="#dec295" />
+      <path d="M-2 0L2-2" stroke="#8c6d4c" stroke-width="1.6" />
+    </g>
+  </defs>
+  <rect width="1600" height="900" fill="url(#air)" />
+  <g transform="translate(0 -18)" stroke-linejoin="round">
+    <g fill="#372147" filter="url(#soft)">
+      <path opacity=".19" d="M478 726L840 828 1245 632 885 547Z" />
+      <path opacity=".23" d="M641 674L971 762 1184 646 850 561Z" />
+      <path opacity=".2" d="M475 739L805 822 1001 720 669 634Z" />
+    </g>
+    <path d="M653 669L973 749 1154 651 835 570Z" fill="#26112f" opacity=".44"
+      filter="url(#contact)" />
+    <!-- Recessed plinth and folded shell -->
+    <path d="M653 632V674L974 754 1157 653V615Z" fill="#30153f" />
+    <path d="M974 754V729L1157 628V653Z" fill="#271233" />
+    <path
+      d="M640 244Q640 233 650 228L820 134Q830 128 843 132L1157 210Q1170 213 1170 227V625Q1170 639 1159 645L990 738Q980 744 968 740L651 661Q640 658 640 645Z"
+      fill="url(#side)" />
+    <path
+      d="M640 244Q640 233 650 228L820 134Q830 128 843 132L1157 210Q1167 213 1169 220L989 320Q981 325 970 322Z"
+      fill="url(#lid)" />
+    <path d="M648 231L822 135Q830 131 841 134L1156 212" fill="none" stroke="#d7b9f1"
+      stroke-width="3" />
+    <path
+      d="M640 244Q640 232 652 235L967 314Q980 317 980 330V730Q980 743 968 740L651 661Q640 658 640 645Z"
+      fill="url(#frame)" />
+    <path d="M642 244Q642 234 653 237L967 316Q978 318 978 331V727" fill="none" stroke="#bc88e4"
+      stroke-width="3" />
+    <path d="M982 326L1165 224" stroke="#7940a6" stroke-width="2" />
+    <g transform="matrix(1 .25 0 1 640 232)">
+      <rect x="15" y="16" width="310" height="192" rx="9" fill="#37104f" />
+      <rect x="15" y="220" width="310" height="193" rx="8" fill="#281136" />
+      <path d="M16 405V228Q16 221 24 221H316L230 291V406Z" fill="#1e102a" />
+      <path d="M18 211H321M22 415H317" stroke="#ba7cdb" opacity=".6" stroke-width="2" />
+      <rect x="19" y="20" width="302" height="183" rx="6" fill="#501778" />
+      <rect x="18" y="20" width="301" height="179" rx="6" fill="url(#enamel)" />
+      <path d="M19 193V27Q19 21 25 21H313" stroke="#bd85dd" fill="none" stroke-width="2" />
+      <!-- Brass hasp -->
+      <path d="M127 105H230V178H127Z" fill="#38104e" opacity=".42" filter="url(#contact)" />
+      <rect x="110" y="44" width="120" height="44" rx="9" fill="#4c2754" />
+      <rect x="107" y="42" width="120" height="43" rx="8" fill="#906d49" />
+      <rect x="105" y="40" width="120" height="41" rx="7" fill="url(#brass)" />
+      <path d="M109 42H220" stroke="#fff0d3" stroke-width="2" />
+      <use href="#rivet" x="117" y="61" />
+      <use href="#rivet" x="213" y="61" />
+      <rect x="145" y="49" width="40" height="25" rx="6" fill="#705036" />
+      <path d="M144 116V89C144 51 198 51 198 89V115" stroke="#44203c" stroke-width="16"
+        fill="none" />
+      <path d="M138 114V88C138 50 192 50 192 88V113" stroke="url(#bow)" stroke-width="15"
+        fill="none" />
+      <path d="M134 105V87Q134 64 156 58" fill="none" stroke="#fff1ce" stroke-width="3"
+        stroke-linecap="round" />
+      <path d="M151 52L163 45H178V73L165 82H151Z" fill="#94704b" />
+      <rect x="149" y="51" width="17" height="31" rx="4" fill="url(#brass)" />
+      <path d="M150 54L165 54 176 46H162Z" fill="#fff0ce" />
+      <path d="M113 111L125 101Q129 98 135 98H217Q225 98 225 106V162Q225 168 220 172L209 180Z"
+        fill="#966c43" />
+      <path d="M113 111L125 101Q129 98 135 98H217Q222 98 224 102L211 114Z" fill="#f6dfb3" />
+      <rect x="110" y="108" width="104" height="74" rx="10" fill="#b38959" />
+      <rect x="109" y="107" width="103" height="72" rx="9" fill="url(#brass)" />
+      <path d="M111 168V117Q111 109 120 109H202" fill="none" stroke="#fff2d4" stroke-width="3" />
+      <path d="M156 144A9 9 0 1 1 166 144L170 161H152Z" fill="#ffebc7" />
+      <path d="M156 142A9 9 0 1 1 166 142L170 159H152Z" fill="#412e36" />
+    </g>
+    <!-- Pulled-out drawer and suspension files -->
+    <path d="M470 573L655 471 955 546 770 648Z" fill="#2c143f" />
+    <path d="M475 563L656 463V624L475 724Z" fill="#40135b" />
+    <path d="M475 563L656 463 666 466 485 566Z" fill="#aa70d0" />
+    <g transform="matrix(1 .25 0 1 500 556)">
+      <use href="#sheets" x="159" y="-127" />
+      <use href="#divider" x="139" y="-111" fill="#a578ca" />
+      <use href="#sheets" x="140" y="-100" />
+      <use href="#divider" transform="translate(385 -81) scale(-1 1)" fill="#d2b6e8" />
+      <use href="#sheets" x="102" y="-72" />
+      <use href="#divider" x="63" y="-50" fill="#9963be" />
+      <use href="#sheets" x="65" y="-41" />
+      <path
+        d="M24 80V-14Q24-21 31-21H115Q121-21 124-29T134-37H191Q198-37 201-29T211-21H300Q308-21 308-13V80Z"
+        fill="url(#folder)" stroke="#f9f1ff" stroke-width="2" />
+      <use href="#sheets" x="26" y="-12" />
+      <use href="#divider" transform="translate(271 10) scale(-1 1)" fill="#c4a2df" />
+    </g>
+    <path d="M769 653L956 550V718L769 821Z" fill="url(#tray)" />
+    <path d="M760 650L947 547 956 550 769 653Z" fill="#a269c8" />
+    <path d="M790 751L956 659V687L790 779Z" fill="#271033" />
+    <path d="M790 754L956 662V678L790 770Z" fill="#9b8baa" />
+    <path d="M790 755L956 663" stroke="#d4c8df" stroke-width="3" />
+    <path d="M790 768L916 698V709L790 779Z" fill="#63536e" />
+    <path d="M470 559L488 549 784 623Q791 625 791 632V800Q791 808 784 812L770 820 470 742Z"
+      fill="#501578" />
+    <path d="M470 559L488 549 784 623 767 635Z" fill="#b27ad6" />
+    <g transform="matrix(1 .25 0 1 465 558)">
+      <rect width="310" height="186" rx="9" fill="url(#enamel)" />
+      <path d="M2 175V10Q2 2 10 2H300" fill="none" stroke="#c48ae4" stroke-width="3" />
+      <path d="M7 184H301Q309 184 309 176" stroke="#59168B" stroke-width="3" fill="none" />
+      <!-- Bent metal pull -->
+      <rect x="88" y="74" width="138" height="42" rx="10" fill="#441363" opacity=".6"
+        filter="url(#contact)" />
+      <rect x="88" y="59" width="29" height="40" rx="5" fill="#47344f" />
+      <rect x="193" y="59" width="29" height="40" rx="5" fill="#47344f" />
+      <path d="M76 78L93 63H113V84L190 84 198 63H218V88L200 105H76Z" fill="#786d85" />
+      <path d="M76 78L93 63H113L103 75H185L198 63H218L201 79Z" fill="#fffdfa" />
+      <rect x="74" y="77" width="128" height="28" rx="5" fill="url(#steel)" />
+      <path d="M78 79H198" stroke="white" stroke-width="2" />
+      <path d="M78 104H198" stroke="#a298af" stroke-width="2" />
+    </g>
+  </g>
+</svg>

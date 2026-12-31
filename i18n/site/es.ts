@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Ir al contenido",
   "SiteFrame.tryDemo": "Prueba la demo en vivo",
+  "SiteFrame.tryDemoShort": "Ver demo",
   "SiteFooter.pitch": "La base de tu SaaS, de código abierto con licencia MIT.",
   "SiteFooter.builtBy": "Hecho en público por <author>{name}</author>. Licencia MIT.",
   "SiteFooter.contact": "Contacto",
@@ -24,7 +25,6 @@ export default {
   "SiteFooter.quickStart": "Inicio rápido",
   "SiteFooter.docs": "Documentación",
   "SiteFooter.changelog": "Registro de cambios",
-  "SiteFooter.status": "Qué funciona hoy",
   "SiteFooter.company": "Empresa",
   "SiteFooter.hire": "Para fundadores",
   "SiteFooter.about": "Sobre Anton",
@@ -71,10 +71,12 @@ export default {
   "SubscribeForm.sending": "Enviando…",
   "SubscribeForm.submit": "Suscribirme",
   "SubscribeForm.botCheckHandoff":
-    "Un paso más: cuando la verificación de abajo se complete, vuelve a pulsar «Suscribirme».",
+    "Un paso más: cuando la verificación de abajo se complete, esta página enviará tu suscripción automáticamente. Si no ocurre nada, pulsa «Suscribirme».",
   "SubscribeForm.botCheckRefused": "Confirma que eres una persona y vuelve a intentarlo.",
   "SubscribeForm.botCheckNoScript":
     "La verificación anti-bots necesita JavaScript. Actívalo en tu navegador para suscribirte.",
+  "SubscribeForm.ticketRefused":
+    "El formulario aún no estaba listo, así que no se ha enviado nada. Espera unos segundos y vuelve a pulsar «Suscribirme».",
   "SubscriptionConfirm.askAgain": "Pedir un enlace nuevo",
   "SubscriptionConfirm.doneTitle": "Suscripción confirmada",
   "SubscriptionConfirm.doneText":
@@ -114,6 +116,8 @@ export default {
   "NewsletterPage.promisePrivate":
     "Tu correo electrónico se usa para este boletín y para nada más.",
   "NewsletterOff.title": "El boletín de {site}",
+  "NewsletterOff.signupUnavailable":
+    "La suscripción no está disponible temporalmente. Vuelve a intentarlo en un minuto.",
   "NewsletterOff.noticeTitle": "El boletín está desactivado",
   "NewsletterOff.notice":
     "Este sitio no acepta suscripciones por ahora ni envía el boletín. Los enlaces para confirmar y darse de baja volverán a funcionar cuando se reactive.",
@@ -121,8 +125,12 @@ export default {
     "Para enterarte de los cambios en {site}, sigue sus versiones en GitHub. O mira lo que ya hace hoy.",
   "NewsletterOff.releases": "Versiones en GitHub",
   "CtaBand.title": "Míralo funcionar en un minuto",
-  "CtaBand.lead":
+  "CtaBand.signInTitle": "¿Ya tienes una cuenta?",
+  "CtaBand.invitation": "Necesitas una invitación para crear una cuenta.",
+  "CtaBand.lead": "Échale un vistazo y comprueba si es lo que buscas.",
+  "CtaBand.seedLead":
     "La demo es la aplicación que tienes desde el primer día. Ábrela sin registrarte: tu cuenta de invitado empieza con datos de ejemplo.",
+  "CtaBand.signUp": "Crear una cuenta",
   "Architecture.webApp": "Aplicación web",
   "Architecture.website": "Sitio web",
   "Architecture.api": "API",
@@ -147,17 +155,19 @@ export default {
   "Home.description":
     "Seed es un starter SaaS gratuito con licencia MIT: registro, grupos, pagos, un panel de administración y una app que funciona sin conexión. Pursekin e Issuemill están hechos con él.",
   "HomeStatus.signIn":
-    "Registro, inicio de sesión, verificación del correo electrónico, restablecimiento de contraseña, inicio de sesión con Google y GitHub, llaves de acceso, códigos de inicio de sesión por correo y 2FA con una app de autenticación",
+    "Registro, inicio de sesión, verificación del correo electrónico, restablecimiento de contraseña, inicio de sesión con Google y GitHub, llaves de acceso, códigos de inicio de sesión por correo y 2FA con una app de autenticación y códigos de recuperación",
   "HomeStatus.guests":
     "Cuentas de invitado: prueba la aplicación con un clic y conserva la cuenta añadiendo un método de inicio de sesión",
   "HomeStatus.groups": "Grupos con miembros, roles, invitaciones y traspaso de la propiedad",
   "HomeStatus.export":
     "Exportar un grupo a un archivo, importarlo como grupo nuevo e importar notas desde un CSV",
-  "HomeStatus.attachments": "Imágenes y PDF adjuntos a las notas, dentro del espacio de cada plan",
+  "HomeStatus.attachments":
+    "Imágenes y PDF adjuntos a las notas, hasta el límite de almacenamiento de cada plan",
   "HomeStatus.billing": "Facturación por miembro con periodos de prueba, a través de Stripe",
   "HomeStatus.account":
     "Foto de perfil, lista de dispositivos con sesión iniciada, descarga de tus propios datos y eliminación de la cuenta, que puedes deshacer durante 7 días",
-  "HomeStatus.tokens": "Tokens personales de API",
+  "HomeStatus.tokens":
+    "Tokens personales de API y conexión de asistentes de IA como Claude o Gemini",
   "HomeStatus.realtime": "Tiempo real, la aplicación sin conexión y notificaciones web push",
   "HomeStatus.digest":
     "Un resumen semanal por correo de lo que cambió en tus grupos, desactivado hasta que alguien lo activa",
@@ -169,9 +179,14 @@ export default {
     "La app, el panel de administración y este sitio web en nueve idiomas: {languages}",
   "HomeStatus.notBuiltAndroid": "Una app de Android en Play Store",
   "HomeStatus.notBuiltDesktop": "Una app de escritorio para Windows, macOS y Linux",
+  "Testimonials.eyebrow": "Con sus propias palabras",
+  "Testimonials.title": "Opiniones de quienes han probado Seed",
+  "Testimonials.lead":
+    "Una selección de los comentarios enviados desde la aplicación de Seed, publicados íntegros con permiso de sus autores.",
+  "Testimonials.pictureAlt": "Foto de perfil de la persona citada",
   "HomeFaq.tryQuestion": "¿Puedo probarlo sin una cuenta?",
   "HomeFaq.tryAnswer":
-    "Sí. «Prueba la demo en vivo» abre la aplicación con una cuenta de invitado y datos de ejemplo, sin correo ni contraseña. Puedes añadir un método de inicio de sesión, pero la demo se borra igualmente cada noche. Seed en sí no necesita ninguna cuenta: clónalo desde GitHub.",
+    "Sí. «Prueba la demo en vivo» abre la aplicación con una cuenta de invitado y datos de ejemplo, sin correo ni contraseña. Puedes añadir un método de inicio de sesión, pero la demo se borra igualmente cada día. Seed en sí no necesita ninguna cuenta: clónalo desde GitHub.",
   "HomeFaq.fastQuestion": "¿Por qué una app hecha con Seed se siente tan rápida?",
   "HomeFaq.fastAnswer":
     "Porque, una vez abierta, no espera al servidor para mostrarte lo que ya viste. La app guarda una copia de cada lista en el dispositivo, pinta la pantalla con ella al instante y la sustituye por la respuesta del servidor cuando llega. La búsqueda y los filtros de la lista de notas funcionan en el dispositivo. Al abrirse, la app comprueba primero tu sesión con el servidor, la primera visita descarga los datos, y guardar un cambio espera al servidor.",
@@ -189,12 +204,12 @@ export default {
     "Sí. Dos de mis propios productos, Pursekin e Issuemill, funcionan con él, y cada cambio se prueba antes y después de incorporarse. Algunas partes aún no están hechas: <status>mira la lista</status>.",
   "HomeFaq.buildQuestion": "No sé programar. ¿Me lo puedes construir tú?",
   "HomeFaq.buildAnswer":
-    "Sí. Construyo productos con Seed desde {price}, con todo a tu nombre. <link>Mira lo que recibes</link>",
+    "Sí. Construyo productos con Seed desde {price}, con todo a tu nombre. <link>Mira lo que recibes</link>.",
   "HomeHero.title": "Todo lo que tu app necesita antes de su primera función",
   "HomeHero.lead":
     "Seed es el starter SaaS gratuito en el que se apoyan productos reales. El registro, los pagos, los grupos y el panel de administración ya funcionan, así que solo construyes lo que hace único a tu producto.",
   "HomeHero.founders":
-    "¿No sabes programar? Construyo productos con Seed para fundadores. <link>Mira lo que recibes y cuánto cuesta</link>",
+    "¿No sabes programar? Construyo productos con Seed para fundadores. <link>Mira lo que recibes y cuánto cuesta</link>.",
   "HomeHero.stack": "Licencia MIT · Deno, Node o Bun · un servidor con Docker Compose",
   "HomeHero.github": "Ver en GitHub",
   "HomeHero.demoTitle": "Seed en un minuto, de git clone al panel de administración",
@@ -211,7 +226,7 @@ export default {
   "HomeFeatures.signInAlt":
     "La página de seguridad de un perfil: la contraseña, un botón Añadir una llave de acceso, la verificación en dos pasos activada y el principio de la lista de dispositivos con sesión iniciada.",
   "HomeFeatures.signInText":
-    "Las personas se registran con su correo, Google, GitHub o una llave de acceso. Pueden añadir un segundo paso con una app de autenticación y cerrar la sesión de cualquier dispositivo a distancia.",
+    "Las personas inician sesión con su correo, Google, GitHub o una llave de acceso. Pueden configurar una app de autenticación, guardar códigos de recuperación y cerrar la sesión de cualquier dispositivo a distancia.",
   "HomeFeatures.billingTitle": "Pagos",
   "HomeFeatures.billingLink": "Cómo funciona la facturación",
   "HomeFeatures.billingText":
@@ -231,10 +246,10 @@ export default {
   "HomeFeatures.websiteTitle": "Sitio web público",
   "HomeFeatures.websiteLink": "Qué incluye el sitio web",
   "HomeFeatures.websiteText":
-    "Este sitio es el ejemplo: página de inicio, precios, páginas legales y un boletín, en nueve idiomas.",
+    "Este sitio es el ejemplo: página de inicio, precios, páginas legales, un blog con comentarios que apruebas antes de que aparezcan y un boletín, en nueve idiomas.",
   "HomeFeatures.all": "Todas las funciones, con capturas y estado",
   "HomeServer.text":
-    "Seed funciona en cualquier servidor Linux que alquiles. Compose arranca la API, el worker, la aplicación web, Postgres, Valkey y Traefik con certificados automáticos. Las métricas y los logs van a VictoriaMetrics y VictoriaLogs con Grafana encima, y un contenedor de copias de seguridad guarda cada día una copia cifrada de la base de datos. Varios productos pueden compartir un servidor. Nada se cobra por petición, así que un pico de tráfico no te cuesta nada extra.",
+    "Docker Compose arranca la API, el worker, la aplicación web, Postgres, Valkey y Traefik con certificados automáticos. Las métricas y los logs van a VictoriaMetrics y VictoriaLogs con Grafana encima, y un contenedor de copias de seguridad guarda cada día una copia cifrada de la base de datos. Nada se cobra por petición, así que un pico de tráfico no te cuesta nada extra.",
   "HomeServer.skip":
     "No elijas Seed si quieres funciones serverless o Vercel: está hecho para un servidor que tú controlas.",
   "HomeQuickStart.agent": "O pídeselo a tu agente de IA: <prompt></prompt>.",
@@ -257,10 +272,25 @@ export default {
   "HomeWho.issues": "Issues en GitHub",
   "HomeFaq.eyebrow": "Preguntas",
   "HomeFaq.title": "Antes de empezar",
+  "Founding.month": "{price} al mes",
+  "Founding.year": "{price} al año",
+  "Founding.memberMonth": "{price} por miembro al mes",
+  "Founding.memberYear": "{price} por miembro al año",
+  "Founding.either": "{month} o {year}",
+  "Founding.orYear": "o {price}",
+  "Founding.regular": "precio normal",
+  "Founding.offer": "Precio fundador: quedan {count} de {places} plazas.",
+  "Founding.kept":
+    "Conserva este precio mientras sigas suscrito con el mismo periodo de facturación",
+  "Founding.faqQuestion": "¿Qué es el precio fundador?",
+  "Founding.faqAnswer":
+    "Los primeros {places} grupos de pago pagan {price}, en lugar de {regular}. Conservan ese precio mientras sigan suscritos. Se pierde para siempre si la suscripción termina o si cambian entre pago mensual y anual. El número de plazas libres es el real. Un pago abierto reserva una plaza durante {minutes} minutos, así que el número puede volver a subir.",
   "Pricing.title": "Precios de Seed: un starter SaaS gratuito con licencia MIT",
   "Pricing.description":
     "Seed es gratis con licencia MIT, sin versión de pago. Ejecutarlo cuesta un servidor Linux al precio de tu proveedor, más los servicios que actives.",
   "Pricing.crumb": "Precios",
+  "Pricing.savingMember":
+    "{plan} cuesta {monthly} al mes o {yearly} al año por miembro. Cada miembro ahorra {saving} frente al pago mensual.",
   "Pricing.saving":
     "{plan} cuesta {monthly} al mes o {yearly} al año: {saving} menos que pagando cada mes.",
   "PricingFaq.paidQuestion": "¿Hay una versión de pago de Seed?",
@@ -276,6 +306,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "Es el precio de partida de un MVP típico: registro, pagos, una API, un panel de administración y el despliegue. Tu presupuesto depende de las funciones que necesites y se fija antes de empezar el trabajo.",
   "PricingFaq.mvpLink": "Cómo se construye un MVP",
+  "PricingFaq.referralQuestion": "¿Gano algo por invitar a un amigo?",
+  "PricingFaq.referralAnswer":
+    "Sí, con un plan de pago en la aplicación: comparte tu enlace de referido y ambos grupos reciben un mes gratis cuando el grupo de tu amigo pague. Seed en sí sigue siendo gratis.",
   "PricingHero.eyebrow": "Precios",
   "PricingHero.title": "Seed es gratis. Esto es lo que cuesta mantenerlo en marcha.",
   "PricingHero.lead":
@@ -380,7 +413,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Hecho con Seed",
   "BuiltOnSeed.title": "Dos de mis propios productos están hechos con él",
   "BuiltOnSeed.pursekin":
-    "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas. Su demo está abierta, y por ahora el registro es solo por invitación.",
+    "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas. La demo se abre sin cuenta y cualquiera puede registrarse.",
   "BuiltOnSeed.pursekinDemo": "Abrir la demo de Pursekin",
   "BuiltOnSeed.issuemill":
     "Pone a trabajar a mis agentes de IA de programación en issues de GitHub, con una revisión antes de que entre cada cambio. Lo uso todos los días, y aún no acepta usuarios nuevos.",
@@ -404,7 +437,7 @@ export default {
   "BuiltWith.pursekin":
     "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas.",
   "BuiltWith.pursekinStatus":
-    "La demo se abre sin cuenta. El registro es solo por invitación hasta que abra su versión de pago en la nube.",
+    "La demo se abre sin cuenta. Cualquiera puede registrarse en su versión de pago en la nube.",
   "BuiltWith.pursekinGave":
     "Inicio de sesión, hogares como grupos con roles, sincronización en vivo en todos los dispositivos, la app sin conexión, nueve idiomas, el panel de administración y el despliegue en un solo servidor.",
   "BuiltWith.pursekinAdded":
@@ -452,9 +485,10 @@ export default {
     "En la demo empiezas con el plan Gratis y lo cambias en la página de facturación de tu grupo.",
   "DemoPlans.tax": "Los precios incluyen el IVA y los impuestos sobre las ventas que correspondan.",
   "DemoPlan.freeDescription": "Para probar.",
-  "DemoPlan.freeNotes": "Hasta 10 notas",
-  "DemoPlan.freeMembers": "Hasta 3 miembros",
-  "DemoPlan.freeFiles": "100 archivos, 200 MB en total",
+  "DemoPlan.freeNotes": "Hasta 10 notas por grupo",
+  "DemoPlan.freeMembers": "Hasta 3 miembros por grupo",
+  "DemoPlan.freeFiles": "100 archivos, 200 MB por grupo",
+  "DemoPlan.freeGroups": "Hasta 3 grupos Gratis por persona",
   "DemoPlan.proDescription": "Para un grupo que depende de él.",
   "DemoPlan.proBilled": "Se factura por miembro, propietario incluido",
   "DemoPlan.proNotes": "Notas ilimitadas",
@@ -470,12 +504,14 @@ export default {
   "FeatureSignIn.nav": "Cuentas e inicio de sesión",
   "FeatureSignIn.title": "Inicio de sesión, resuelto",
   "FeatureSignIn.lead":
-    "La gente se registra con correo y contraseña y confirma el correo con un código. Puede restablecer una contraseña olvidada, continuar con Google o GitHub, entrar con una llave de acceso o recibir por correo un código que inicia sesión y, si hace falta, crea la cuenta. También puede probar primero la aplicación con una cuenta de invitado y añadir más tarde un método de inicio de sesión. Una app de autenticación añade la verificación en dos pasos (2FA). Cada persona ve todos los dispositivos con su sesión iniciada y puede cerrar la sesión en los demás. Cambiar un método de inicio de sesión pide una comprobación y envía un correo.",
+    "La gente se registra con correo y contraseña y confirma el correo con un código. Puede restablecer una contraseña olvidada, continuar con Google o GitHub, entrar con una llave de acceso o recibir por correo un código que inicia sesión y, si hace falta, crea la cuenta. También puede probar primero la aplicación con una cuenta de invitado y añadir más tarde un método de inicio de sesión. Una app de autenticación añade la verificación en dos pasos (2FA) con códigos de recuperación de un solo uso. Cada persona ve todos los dispositivos con su sesión iniciada y puede cerrar la sesión en los demás. Cambiar un método de inicio de sesión pide una comprobación y envía un correo.",
   "FeatureSignIn.fact1":
     "Contraseñas con hash PBKDF2-SHA-256 mediante Web Crypto, 600.000 iteraciones por defecto",
   "FeatureSignIn.fact2":
     "Cookies de sesión firmadas y un registro de auditoría de cada evento de inicio de sesión",
   "FeatureSignIn.fact3": "Tokens personales de API, guardados solo como hashes con clave",
+  "FeatureSignIn.mcp":
+    "Un endpoint MCP, <code>/api/v1/mcp</code>: cada persona aprueba Claude o Gemini para un grupo y puede revocarlo cuando quiera. <guide>Cómo configurarlo</guide>",
   "FeatureSignIn.fact4":
     "Llaves de acceso: solo se guarda la clave pública y cada desafío de inicio de sesión sirve una vez",
   "FeatureSignIn.fact5":
@@ -517,6 +553,8 @@ export default {
   "FeatureBilling.fact2": "Cantidades que siguen al número de miembros",
   "FeatureBilling.fact3": "Un periodo de gracia tras un pago fallido, 7 días por defecto",
   "FeatureBilling.fact4": "Límites del plan comprobados en el servidor, no solo en la aplicación",
+  "FeatureBilling.referral":
+    "Una recompensa por referidos: comparte tu enlace y ambos grupos reciben un mes gratis cuando tu amigo pague",
   "FeatureBilling.notYet1": "Proveedores de pago distintos de Stripe",
   "FeatureBilling.code": "Leer la guía de facturación",
   "FeaturePrivacy.nav": "Privacidad",
@@ -680,6 +718,8 @@ export default {
   },
   "FeatureAdmin.fact3":
     "Las acciones arriesgadas piden confirmación y cada acción queda en el registro de auditoría",
+  "FeatureAdmin.fact4":
+    "Comentarios desde la app: la gente pulsa F y tú respondes por correo desde la app de administración",
   "FeatureAdmin.notYet1": "Entrar como una persona para ver lo que ella ve",
   "FeatureAdmin.code": "Ver la app de administración",
   "FeatureDeploy.nav": "Despliegue y monitorización",
@@ -702,18 +742,19 @@ export default {
     "Este sitio: rápido, renderizado en el servidor y usable con JavaScript desactivado, con precios, páginas legales, un blog y un boletín.",
   "FeatureWebsite.fact1":
     "Preact en el servidor, compilado con Vite; cada acción es un enlace o un formulario real",
-  "FeatureWebsite.fact2": "Precios leídos del catálogo de planes de la aplicación",
+  "FeatureWebsite.fact2":
+    "Una tabla de planes leída del catálogo de planes de la aplicación, lista para tu página de precios",
   "FeatureWebsite.fact3":
     "Un boletín con doble confirmación, baja con un clic y correos en el idioma de quien los lee",
   "FeatureWebsite.fact4":
-    "Un blog que se escribe en el panel de administración, con entradas en cada idioma y sus traducciones, temas, figuras interactivas que el lector puede probar, un feed RSS, datos estructurados de artículo, enlaces antiguos que redirigen cuando cambia la URL de una entrada, portadas en las listas, una copia opcional en Dev.to que señala la entrada como original, publicaciones automáticas en Telegram, Mastodon, Bluesky, Hashnode y LinkedIn, y un aviso a IndexNow, desactivado hasta que configures su clave, para que Bing y otros buscadores sepan al instante de una entrada nueva o cambiada",
+    "Un blog que se escribe en el panel de administración, con entradas en cada idioma y sus traducciones, temas, figuras interactivas que el lector puede probar, comentarios que un operador aprueba antes de que aparezcan bajo las entradas, un feed RSS, datos estructurados de artículo, enlaces antiguos que redirigen cuando cambia la URL de una entrada, portadas en las listas, imágenes subidas desde el editor, una copia opcional en Dev.to que señala la entrada como original, publicaciones automáticas en Telegram, Mastodon, Bluesky, Hashnode y LinkedIn, y un aviso a IndexNow, desactivado hasta que configures su clave, para que Bing y otros buscadores sepan al instante de una entrada nueva o cambiada",
   "FeatureWebsite.fact5":
     "Enlaces de contacto configurados en el panel de administración, mostrados en el pie de página y en los datos estructurados",
   "FeatureWebsite.fact6":
     "Un catálogo opcional para una tienda, que se edita en el panel de administración: artículos con fotos, colores, tallas, una guía de tallas y tallas agotadas, en cada idioma en el que vendas, con un enlace de seguimiento corto por artículo y por sitio donde lo compartas",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, enlaces canónicos e imágenes Open Graph",
   "FeatureWebsite.fact8":
-    "Analítica opcional sin cookies en tu propio Umami, con un evento en cada llamada a la acción, y una página de estadísticas en el panel de administración: visitas y clics de pedido por fuente y por artículo",
+    "Analítica opcional sin cookies en tu propio Umami, con un evento en cada llamada a la acción, y una página de estadísticas en el panel de administración: visitas y clics de pedido por fuente y por artículo, y los pasos en la app desde el registro hasta el plan de pago",
   "FeatureWebsite.code": "Ver el código del sitio web",
   "FeatureQuality.nav": "Pruebas",
   "FeatureQuality.title": "Pruebas donde importan",
@@ -753,7 +794,7 @@ export default {
   "FeaturePush.alt":
     "La página de notificaciones: tres avisos sin leer sobre un nuevo propietario del grupo, un cambio de rol y una invitación; cada fila abre aquello de lo que trata.",
   "FeatureBilling.catalog":
-    "Los planes viven en un único archivo de catálogo; <pricing>la página de precios</pricing> lo lee",
+    "Los planes viven en un único archivo de catálogo; <pricing>la tabla de planes de abajo</pricing> sale de él",
   "Features.title":
     "Funciones de Seed: autenticación, grupos, facturación, sin conexión, administración",
   "Features.description":
@@ -829,9 +870,12 @@ export default {
   "AdminTour.newsletterText": "Quién está suscrito y qué se envió. Exporta la lista en CSV.",
   "AdminTour.blog": "Blog",
   "AdminTour.blogText":
-    "Entradas del sitio en cada idioma, del borrador a la publicación, compartidas en tus canales automáticamente.",
+    "Entradas del sitio en cada idioma, del borrador a la publicación, compartidas en tus canales automáticamente. Los comentarios de los lectores esperan tu aprobación.",
   "AdminTour.contactLinks": "Enlaces de contacto",
   "AdminTour.contactLinksText": "Dónde te contactan, en el pie del sitio, sin desplegar.",
+  "AdminTour.feedback": "Comentarios",
+  "AdminTour.feedbackText":
+    "Lo que la gente envía desde la app, con su página y su nota. Puedes responder por correo.",
   "AdminTour.catalog": "Catálogo",
   "AdminTour.catalogText":
     "Una tienda opcional: artículos, precios, tallas, fotos y enlaces para compartir.",
@@ -845,7 +889,8 @@ export default {
   "AdminTour.system": "Sistema",
   "AdminTour.systemText": "El estado de la base de datos, la caché, la cola de tareas y la copia.",
   "AdminTour.tokens": "Tokens de API",
-  "AdminTour.tokensText": "Cada token de API, de quién es y cuándo se usó por última vez.",
+  "AdminTour.tokensText":
+    "Cada token de API y cada app aprobada, de quién es y cuándo se usó por última vez.",
   "AdminTour.operator": "Operador",
   "AdminTour.operatorText":
     "Soporte diario: buscar personas, cerrar sesiones, enviar correos para restablecer la contraseña, gestionar grupos.",
@@ -888,7 +933,7 @@ export default {
     "La app de administración vive en el mismo repositorio que el producto, funciona en su propio host y es gratis con licencia MIT.",
   "AdminTour.tryTitle": "Prueba el panel de administración por tu cuenta",
   "AdminTour.tryLead":
-    "Inicia sesión en el panel de administración de la demo en vivo con esta cuenta. Verás a las personas inventadas y a todos los que se registraron en la demo, con sus correos y direcciones IP. Todo se restablece cada noche. Los cambios en el sitio web y los correos a suscriptores reales están desactivados.",
+    "Inicia sesión en el panel de administración de la demo en vivo con esta cuenta. Verás a las personas inventadas y a todos los que se registraron en la demo, con sus correos y direcciones IP. Todo se borra cada día. Los cambios en el sitio web y los correos a suscriptores reales están desactivados.",
   "AdminTour.tryEmail": "Correo electrónico",
   "AdminTour.tryPassword": "Contraseña",
   "AdminTour.tryOpen": "Abrir el panel de administración",
@@ -920,8 +965,8 @@ export default {
   "CompareRow.i18nNote": "Seed: {languages}",
   "CompareRow.jobs": "Tareas en segundo plano",
   "CompareRow.uploads": "Subida de archivos",
-  "CompareRow.uploadsNote":
-    "Seed: imágenes y PDF en las notas, fotos de perfil. Makerkit: solo el kit de Supabase",
+  "CompareRow.uploadsNoteSeed": "Seed: imágenes y PDF en las notas, fotos de perfil",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit: solo el kit de Supabase",
   "CompareRow.blog": "Blog",
   "CompareRow.audit": "Registro de auditoría",
   "CompareRow.realtime": "Actualizaciones en tiempo real",
@@ -930,7 +975,9 @@ export default {
   "CompareRow.offline": "Aplicación sin conexión",
   "CompareRow.offlineNote": "Pone en cola lo que se escribe sin conexión",
   "CompareRow.ops": "Monitorización y copias de seguridad",
-  "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, sin copias de seguridad indicadas",
+  "CompareRow.opsNoteSupastarter": "Supastarter: Sentry, sin copias de seguridad indicadas",
+  "CompareRow.opsNoteMakerkit": "Makerkit: Sentry, sin copias de seguridad indicadas",
+  "CompareRow.noteJoin": "{first}. {next}",
   "CompareRow.opsNoteIxartz":
     "ixartz SaaS Boilerplate: Sentry y Checkly, sin copias de seguridad indicadas",
   "CompareAlt.shipfastPrice": "199 $ o 249 $ en un solo pago; 299 $ con CodeFast",
@@ -1055,6 +1102,10 @@ export default {
   "ComparePage.lead":
     "Seed es un starter de SaaS gratuito con licencia MIT para productos que usan grupos de personas; aquí lo tienes fila por fila frente a {product}, con una fuente para cada dato.",
   "ComparePage.caption": "Funciones de Seed y {product}, comprobadas el {date}",
+  "ComparePage.method":
+    "Leí la página de venta, la de precios, la licencia y la documentación pública o el README de cada producto. La columna de Seed sigue su README y su código. No compré los kits de pago, así que sus filas dicen lo que publican, no lo que yo ejecuté. Cada página consultada está enlazada en «{heading}».",
+  "ComparePage.fit":
+    "Seed no es para ti si quieres desplegar en Vercel o en funciones serverless, si trabajas con Next.js y React y quieres seguir ahí, o si necesitas este mes un proveedor de pagos distinto de Stripe. También es un proyecto joven, con un solo mantenedor y todavía sin foro de comunidad. Seed es para ti si construyes un producto para grupos de personas, quieres tener resueltos el inicio de sesión, los roles, la facturación por miembro y la operación antes de tu primera función, y quieres controlar el servidor y que el código sea tuyo por completo.",
   "ComparePage.factsTitle": "Cuándo te conviene más {product}",
   "ComparePage.factsLead":
     "Si te conviene más, úsalo. Su precio, licencia, stack y alojamiento, con las páginas de donde salen.",
@@ -1090,6 +1141,9 @@ export default {
     "Un correo breve cuando sale una entrada nueva o algo se lanza. Confirmas una vez por correo y te das de baja con un clic.",
   "Blog.readNext": "Sigue leyendo",
   "Blog.morePosts": "Más entradas",
+  "Blog.comments": "Comentarios",
+  "Blog.commentByNobody": "Un lector",
+  "Blog.writeComment": "Escribir un comentario",
   "Blog.breadcrumb": "Ruta de navegación",
   "PostFigure.noScript":
     "Se muestra con las cifras de la entrada. Activa JavaScript para probar las tuyas.",
@@ -1174,7 +1228,7 @@ export default {
   "FeaturePageSignIn.how1":
     "La API comprueba cada inicio de sesión por sí misma y responde con una cookie de sesión firmada. Una llave de acceso usa el WebAuthn del propio navegador: el servidor guarda solo su clave pública, y cada desafío de inicio de sesión sirve una sola vez. Un código de inicio de sesión por correo sirve para entrar o para registrarse, funciona una sola vez durante 10 minutos, solo en el navegador que lo pidió, y se guarda solo como hash.",
   "FeaturePageSignIn.how2":
-    "Una app de autenticación añade la verificación en dos pasos. El perfil muestra cada forma de entrar en la cuenta y cada dispositivo con la sesión iniciada, y cambiar una forma de entrar pide una prueba y envía un correo. Un visitante también puede empezar con una cuenta de invitado y añadir un método de inicio de sesión más tarde.",
+    "Una app de autenticación añade la verificación en dos pasos con códigos de recuperación de un solo uso. El perfil muestra cada forma de entrar en la cuenta y cada dispositivo con la sesión iniciada, y cambiar una forma de entrar pide una prueba y envía un correo. Un visitante también puede empezar con una cuenta de invitado y añadir un método de inicio de sesión más tarde.",
   "FeaturePageSignIn.authServiceQuestion": "¿Necesito un servicio de autenticación?",
   "FeaturePageSignIn.authServiceAnswer":
     "No. La propia API de Seed comprueba las contraseñas, las llaves de acceso, los códigos de inicio de sesión y las respuestas de Google y GitHub en tu servidor, así que no se cobra nada por usuario.",
@@ -1183,7 +1237,7 @@ export default {
     "Sí. La gente añade una llave de acceso en su perfil e inicia sesión con ella; el servidor guarda solo su clave pública, y cada desafío de inicio de sesión sirve una sola vez.",
   "FeaturePageSignIn.twoFactorQuestion": "¿Seed tiene verificación en dos pasos (2FA)?",
   "FeaturePageSignIn.twoFactorAnswer":
-    "Sí. Una app de autenticación añade un código de un solo uso al iniciar sesión, también después de entrar con Google o GitHub.",
+    "Sí. Una app de autenticación añade un código de un solo uso al iniciar sesión, también después de entrar con Google o GitHub. Si pierdes tu dispositivo, usa uno de los diez códigos de recuperación que guardaste durante la configuración. Cada código solo se puede usar una vez.",
   "FeaturePageSignIn.providersOffQuestion":
     "¿Puedo prescindir del inicio de sesión con Google o GitHub?",
   "FeaturePageSignIn.providersOffAnswer":
@@ -1490,6 +1544,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "Envía recibos y facturas de cada pago.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Las empresas no pueden deducir un pago sin factura, y te la van a pedir.",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "En Stripe, revisa los correos de pagos realizados y reembolsos. Luego, consulta el historial de facturas en el portal del cliente.",
   "LaunchChecklistItem.securityHttpsHsts": "Sirve todas las páginas por HTTPS, con HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS indica al navegador que nunca use HTTP sin cifrar, así nadie en la red puede quitar el cifrado.",

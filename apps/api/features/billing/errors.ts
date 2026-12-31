@@ -4,7 +4,12 @@ import { BillingError, type BillingErrorCode } from "@domain/billing"
 import { AccessError } from "@domain/identity"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import type { APIContext } from "../../_types.ts"
-import { codeForStatus, errorResponse, VIEW_ONLY_MESSAGE } from "../../services/error-response.ts"
+import {
+  codeForStatus,
+  errorResponse,
+  guestRefusalResponse,
+  VIEW_ONLY_MESSAGE,
+} from "../../services/error-response.ts"
 
 export type BillingFeatureErrorCode =
   | BillingErrorCode
@@ -39,6 +44,13 @@ const ERROR_DEFINITIONS: Record<BillingFeatureErrorCode, ErrorDefinition> = {
   BILLING_DISABLED: { status: 404, message: "Billing is off" },
   GIFTED_PLAN: { status: 409, message: "The group has its plan as a gift" },
   GROUP_NOT_FOUND: { status: 404, message: "Group not found" },
+  PLAN_OWNED: { status: 409, message: "The group owns its plan" },
+  FOUNDING_SOLD_OUT: {
+    status: 409,
+    message: "No founding places are left. The regular price applies now.",
+  },
+  PRODUCT_NOT_ON_SALE: { status: 409, message: "The product is not on sale now" },
+  SINGLE_PURCHASE: { status: 400, message: "A plan is bought once, one at a time" },
   IDEMPOTENCY_IN_PROGRESS: {
     status: 409,
     message: "The first request with this idempotency key is still running",
@@ -54,10 +66,13 @@ const ERROR_DEFINITIONS: Record<BillingFeatureErrorCode, ErrorDefinition> = {
   VIEW_ONLY: { status: 403, message: VIEW_ONLY_MESSAGE },
   NO_SUBSCRIPTION: { status: 409, message: "The group has no subscription to manage" },
   PERIOD_NOT_OFFERED: { status: 400, message: "The plan is not sold for that billing period" },
+  PERSONAL_PLAN_EXISTS: { status: 409, message: "You already have a personal plan" },
+  PERSONAL_PLAN_MISSING: { status: 409, message: "You have no personal plan to manage" },
   PROVIDER_ERROR: { status: 502, message: "The payment provider did not answer; try again" },
   REQUEST_ORIGIN_INVALID: { status: 403, message: "Request origin is invalid" },
   ROLE_INSUFFICIENT: { status: 403, message: "Only the owner can manage the group's billing" },
   UNKNOWN_PLAN: { status: 400, message: "No such plan" },
+  UNKNOWN_PRODUCT: { status: 400, message: "No such product" },
 }
 
 const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], BillingFeatureErrorCode> = {
@@ -69,6 +84,8 @@ const IDEMPOTENCY_CODES: Record<IdempotencyError["code"], BillingFeatureErrorCod
 
 /** The JSON error of a billing route. */
 export function billingErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const refusedGuest = guestRefusalResponse(c, error)
+  if (refusedGuest) return refusedGuest
   const code: BillingFeatureErrorCode =
     error instanceof BillingFeatureError || error instanceof BillingError ||
       error instanceof AccessError

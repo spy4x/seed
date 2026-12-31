@@ -1,3 +1,5 @@
+import { seedGroup } from "./fixtures/commands.ts"
+import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { signIn } from "./fixtures/app.ts"
@@ -44,22 +46,19 @@ test.describe("restoring deleted notes", () => {
       const ownerPage = await ownerContext.newPage()
       await signInOnline(ownerPage, owner)
       const groupId = uuidV7()
-      const created = await ownerPage.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Restore team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(ownerPage.request, headers, { id: groupId, name: "Restore team" })
       await payForGroup(ownerPage.request, apiBase, groupId)
       const added = await request.post(`${apiBase}/api/test/add-member`, {
         data: { login: member, groupId, role: VIEWER },
       })
       expect(added.status(), await added.text()).toBe(200)
       const noteId = uuidV7()
-      const note = await ownerPage.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-        headers,
-        data: { id: noteId, title: "Trip", body: "passport" },
+      await seedNote(ownerPage.request, headers, {
+        groupId,
+        id: noteId,
+        title: "Trip",
+        body: "passport",
       })
-      expect(note.status(), await note.text()).toBe(201)
 
       const memberPage = await memberContext.newPage()
       await signInOnline(memberPage, member)

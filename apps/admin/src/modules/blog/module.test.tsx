@@ -14,7 +14,7 @@ import { IconUsers } from "@spy4x/preact-icons"
 import { createToastStore } from "@spy4x/preact-signals/toast"
 import { useRouteAnnouncer } from "@spy4x/preact-system/route-announcer"
 import { createLeaveGuard } from "@spy4x/preact-ui/unsaved-guard"
-import type { BlogPost } from "@domain/blog"
+import { type BlogPost, type PostVideoDetail, PostVideoKind, PostVideoStatus } from "@domain/blog"
 import type { User } from "@domain/identity"
 import type { Formatters } from "@spy4x/time/format"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
@@ -56,6 +56,7 @@ afterEach(async () => {
   if (root) await act(() => render(null, root!))
   document.body.innerHTML = ""
   root = null
+  videos = []
 })
 
 const ID = `0195f0b4-3c1e-7a00-8000-0000000000aa`
@@ -93,17 +94,46 @@ const post: BlogPost = {
   version: 1,
 }
 
+const video: PostVideoDetail = {
+  id: `0195f0b4-3c1e-7a00-8000-0000000000bb`,
+  postId: ID,
+  kind: PostVideoKind.VIDEO,
+  contentType: `video/mp4`,
+  size: 12,
+  status: PostVideoStatus.DRAFT,
+  cutVersion: 1,
+  approvedAt: null,
+  review: null,
+  changesRequested: null,
+  approvedByName: null,
+  createdAt: `2026-12-01T10:00:00.000Z`,
+  updatedAt: `2026-12-01T10:00:00.000Z`,
+  title: `Old title`,
+  description: `Words`,
+  chapters: [],
+  publishAt: null,
+  captions: false,
+  thumbnail: false,
+  thumbnailCandidates: [],
+  sends: [],
+}
+/** The post's cuts, as the server answers. */
+let videos: PostVideoDetail[] = []
+
 const ok = <T,>(data: T) => Promise.resolve({ ok: true, status: 200, data } as AdminApiResult<T>)
 
-const request = ((path: string) => {
+const request = (path: string, demo: boolean) => {
+  if (demo && path === `/api/auth/demo`) return ok({ admin: { email: `demo@example.com` } })
+  if (demo && path === `/api/auth/email`) return ok({ email: `demo@example.com` })
   if (path.endsWith(`/topics`)) return ok({ topics: [] })
   if (path.endsWith(`/newsletter`)) return ok({ enabled: false, lists: [], siteUrl: null })
-  if (path.endsWith(`/videos`)) return ok({ videos: [] })
+  if (path.endsWith(`/videos`)) return ok({ videos })
+  if (path.endsWith(`/sharing`)) return ok({ post, rows: [] })
   if (/\/posts(\?|$)/.test(path)) {
     return ok({ posts: [], counts: { all: 0, draft: 0, scheduled: 0, published: 0 } })
   }
   return ok({ post })
-}) as AdminFetch
+}
 
 /** A second module, so `g u` has somewhere to go. */
 const users: AdminModule = {
@@ -136,19 +166,29 @@ function Shell({ context }: { context: AdminContext }) {
  * The editor of one post on `initialPath`, wired as the app wires it (`app.tsx`): one leave guard,
  * the context's `navigate` and the shortcuts both through `guardNavigate`.
  */
-async function openEditor(initialPath = `/blog/${ID}`) {
+async function openEditor(
+  initialPath = `/blog/${ID}`,
+  demo = false,
+  readPost: (method?: string) => BlogPost = () => post,
+) {
+  const moduleIds = signal<ReadonlySet<string> | null>(null)
   const memory = memoryLocation({ path: initialPath, record: true })
   const leaveGuard = createLeaveGuard()
   const navigate = guardNavigate(leaveGuard, memory.navigate)
+  const requests: string[] = []
   const context: AdminContext = {
-    request,
+    request: ((path: string, init?: RequestInit) => {
+      requests.push(path)
+      if (path === `/api/admin/blog/posts/${ID}`) return ok({ post: readPost(init?.method) })
+      return request(path, demo)
+    }) as AdminFetch,
     signedOut: () => {},
     toasts: createToastStore(),
     operator: { id: 7 } as User,
     navigate,
     leaveGuard,
     personTabs: [],
-    moduleIds: signal(null),
+    moduleIds,
     format: () => ({}) as Formatters,
   }
   root = document.createElement("div")
@@ -161,9 +201,7 @@ async function openEditor(initialPath = `/blog/${ID}`) {
       root!,
     )
   )
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  })
+  await settleEditor()
   const rows = adminShortcutRows({
     modules: [blogModule, users],
     t: adminText(),
@@ -173,15 +211,20 @@ async function openEditor(initialPath = `/blog/${ID}`) {
     focusListFilter: () => {},
   })
   const goToUsers = rows.find((row) => row.keys === `g u`)!
-  return { memory, pressGoToUsers: () => act(() => goToUsers.run!()) }
+  return { memory, requests, moduleIds, pressGoToUsers: () => act(() => goToUsers.run!()) }
 }
 
-function titleField(): HTMLInputElement {
-  return document.querySelector(`[data-e2e=admin-blog-title-field]`) as unknown as HTMLInputElement
+async function settleEditor() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
 }
 
-async function typeTitle(value: string): Promise<void> {
-  const field = titleField()
+function titleField(id = `admin-blog-title-field`): HTMLInputElement {
+  return document.querySelector(`[data-e2e=${id}]`) as unknown as HTMLInputElement
+}
+
+async function typeTitle(value: string, field = titleField()): Promise<void> {
   field.value = value
   await act(() => {
     field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
@@ -202,6 +245,91 @@ async function click(element: Element): Promise<void> {
     )
   })
 }
+
+it(`shows delivery counts when a scheduled post goes live while away (#3470)`, async () => {
+  let detail: BlogPost = {
+    ...post,
+    status: `scheduled`,
+    publishAt: post.updatedAt,
+    newsletterList: `news`,
+  }
+  const { memory } = await openEditor(`/blog/${ID}`, false, () => detail)
+  const facts = () => document.querySelector(`[data-e2e=admin-blog-publishing]`)?.textContent
+  expect(facts()).toContain(`Goes live`)
+  await act(() => memory.navigate(`/users`))
+  detail = {
+    ...detail,
+    status: `published`,
+    publishedAt: post.updatedAt,
+    newsletterSentAt: post.updatedAt,
+    newsletterRecipients: 4,
+    newsletterOutcome: {
+      sent: 4,
+      skipped: 0,
+      failed: 0,
+      lastAttemptFailed: 0,
+      completedAt: post.updatedAt,
+    },
+  }
+  await act(() => memory.navigate(`/blog/${ID}`))
+  await settleEditor()
+  expect(facts()).toContain(`Sent 4 · Skipped 0 · Failed 0`)
+})
+
+it(`keeps delivery counts on save and replaces them on reopen after a retry (#3470)`, async () => {
+  const queued = {
+    ...post,
+    newsletterList: `news`,
+    newsletterSentAt: post.createdAt,
+    newsletterRecipients: 99,
+  }
+  let detail: BlogPost = {
+    ...queued,
+    newsletterOutcome: {
+      sent: 3,
+      skipped: null,
+      failed: 2,
+      lastAttemptFailed: 3,
+      completedAt: null,
+    },
+  }
+  const { memory } = await openEditor(
+    `/blog/${ID}`,
+    false,
+    (method) => method === `POST` ? { ...queued, title: `Saved` } : detail,
+  )
+  const facts = () => document.querySelector(`[data-e2e=admin-blog-publishing]`)?.textContent
+  expect(facts()).toContain(`Delivery so far`)
+  expect(facts()).toContain(`Sent 3 · Skipped unknown · Failed 2`)
+  expect(facts()).toContain(`Failed on last attempt 3`)
+  await typeTitle(`Edited`)
+  await click(document.querySelector(`[data-e2e=admin-blog-save]`)!)
+  await settleEditor()
+  expect(titleField().value).toBe(`Saved`)
+  expect(facts()).toContain(`Sent 3 · Skipped unknown · Failed 2`)
+  detail = {
+    ...queued,
+    newsletterOutcome: {
+      sent: 4,
+      skipped: 1,
+      failed: 1,
+      lastAttemptFailed: 0,
+      completedAt: post.updatedAt,
+    },
+  }
+  await act(() => memory.navigate(`/users`))
+  await act(() => memory.navigate(`/blog/${ID}`))
+  await settleEditor()
+  expect(facts()).toContain(`Processing finished`)
+  expect(facts()).toContain(`Sent 4 · Skipped 1 · Failed 1`)
+  expect(facts()).toContain(`Failed on last attempt 0`)
+  detail = queued
+  await act(() => memory.navigate(`/users`))
+  await act(() => memory.navigate(`/blog/${ID}`))
+  await settleEditor()
+  expect(facts()).toContain(`No delivery report yet.`)
+  expect(facts()).not.toContain(`Sent 4`)
+})
 
 it(`asks before a g shortcut leaves unsaved edits, keeps them on Keep editing, leaves on Leave`, async () => {
   const { memory, pressGoToUsers } = await openEditor()
@@ -257,12 +385,70 @@ it(`puts focus in Title when opening /blog/new from the list and keeps the body 
   expect(document.getElementById(`blog-bodyMd-hint`)?.textContent).toBe(initialHint)
 })
 
+it(`fetches an existing post by id but opens /blog/new with an empty title and no post read`, async () => {
+  const { memory, requests } = await openEditor()
+  expect(requests).toContain(`/api/admin/blog/posts/${ID}`)
+  expect(titleField().value).toBe(post.title)
+  requests.length = 0
+  await act(() => memory.navigate(`/blog/new`))
+  expect(requests.filter((path) => path.startsWith(`/api/admin/blog/posts/`))).toEqual([])
+  expect(titleField().value).toBe(``)
+})
+
 it(`puts focus in Title when opening /blog/new after editing an existing post (#1593)`, async () => {
   const { memory } = await openEditor(`/blog/${ID}`)
   await act(() => memory.navigate(`/blog`))
   await act(() => memory.navigate(`/blog/new`))
   expect(document.activeElement?.getAttribute(`data-e2e`)).toBe(`admin-blog-title-field`)
 })
+
+const hasInsertImage = () => document.querySelector(`[data-e2e=admin-blog-insert-image]`) !== null
+
+for (const path of [`/blog/new`, `/blog/${ID}`]) {
+  it(`hides Insert image on ${path} only once Files is known to be off (#3459)`, async () => {
+    const { moduleIds } = await openEditor(path)
+    expect(hasInsertImage()).toBe(true)
+    await act(() => {
+      moduleIds.value = new Set([`blog`])
+    })
+    expect(hasInsertImage()).toBe(false)
+    expect(titleField()).not.toBeNull()
+    await act(() => {
+      moduleIds.value = new Set([`blog`, `files`])
+    })
+    expect(hasInsertImage()).toBe(true)
+  })
+}
+
+it(`keeps Insert image hidden from the demo admin with Files on`, async () => {
+  const { moduleIds } = await openEditor(`/blog/new`, true)
+  await act(() => {
+    moduleIds.value = new Set([`blog`, `files`])
+  })
+  expect(titleField()).not.toBeNull()
+  expect(hasInsertImage()).toBe(false)
+})
+
+for (const kind of [PostVideoKind.VIDEO, PostVideoKind.SHORT]) {
+  const tab = kind === PostVideoKind.VIDEO ? `video` : `short`
+  it(`hides both file actions on ${tab} when Files is off and keeps the title editable`, async () => {
+    const present = kind === PostVideoKind.SHORT
+    videos = [{ ...video, kind, captions: present, thumbnail: present }]
+    const { moduleIds } = await openEditor(`/blog/${ID}/video?kind=${tab}`)
+    const actions = () =>
+      document.querySelectorAll(`#blog-video-captions, #blog-video-thumbnail`).length
+    expect(actions()).toBe(2)
+    await act(() => {
+      moduleIds.value = new Set([`blog`])
+    })
+    expect(actions()).toBe(0)
+    expect(titleField(`admin-blog-video-title-field`).disabled).toBe(false)
+    await act(() => {
+      moduleIds.value = new Set([`blog`, `files`])
+    })
+    expect(actions()).toBe(2)
+  })
+}
 
 it(`opens a post's video page on the tab its address names, and keeps a tab change in the address`, async () => {
   const { memory } = await openEditor(`/blog/${ID}/video?kind=short`)
@@ -274,4 +460,20 @@ it(`opens a post's video page on the tab its address names, and keeps a tab chan
   const [video] = [...document.querySelectorAll(`[data-e2e=admin-blog-video-tab]`)]
   await click(video!)
   expect(memory.history.at(-1)).toBe(`/blog/${ID}/video`)
+})
+
+it(`changes the video page's tab without asking, and keeps what is not saved`, async () => {
+  const short = { ...video, id: `0195f0b4-3c1e-7a00-8000-0000000000cc`, kind: PostVideoKind.SHORT }
+  videos = [video, short]
+  const { memory, pressGoToUsers } = await openEditor(`/blog/${ID}/video`)
+  const tab = (index: number) =>
+    document.querySelectorAll(`[data-e2e=admin-blog-video-tab]`)[index] as unknown as Element
+  await typeTitle(`New title`, titleField(`admin-blog-video-title-field`))
+  await click(tab(1))
+  expect(memory.history.at(-1)).toBe(`/blog/${ID}/video?kind=short`)
+  expect(document.querySelector(`dialog[open]`)).toBe(null)
+  await click(tab(0))
+  expect(titleField(`admin-blog-video-title-field`).value).toBe(`New title`)
+  await pressGoToUsers()
+  expect(document.querySelector(`dialog[open]`)).not.toBe(null)
 })

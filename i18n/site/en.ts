@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Skip to content",
   "SiteFrame.tryDemo": "Try the live demo",
+  "SiteFrame.tryDemoShort": "Try demo",
   "SiteFooter.pitch": "The groundwork of your SaaS, open source under the MIT licence.",
   "SiteFooter.builtBy": "Built in public by <author>{name}</author>. MIT licence.",
   "SiteFooter.contact": "Contact",
@@ -24,7 +25,6 @@ export default {
   "SiteFooter.quickStart": "Quick start",
   "SiteFooter.docs": "Docs",
   "SiteFooter.changelog": "Changelog",
-  "SiteFooter.status": "What works today",
   "SiteFooter.company": "Company",
   "SiteFooter.hire": "For founders",
   "SiteFooter.about": "About Anton",
@@ -69,10 +69,12 @@ export default {
   "SubscribeForm.sending": "Sending…",
   "SubscribeForm.submit": "Subscribe",
   "SubscribeForm.botCheckHandoff":
-    "One more step: once the bot check below passes, press Subscribe again.",
+    "One more step: once the bot check below passes, this page sends your sign-up by itself. If nothing happens, press Subscribe.",
   "SubscribeForm.botCheckRefused": "Confirm you are a person, then try again.",
   "SubscribeForm.botCheckNoScript":
     "The bot check needs JavaScript. Turn it on in your browser to subscribe.",
+  "SubscribeForm.ticketRefused":
+    "This form wasn't ready, so nothing was sent. Wait a few seconds, then press Subscribe again.",
   "SubscriptionConfirm.askAgain": "Ask for a new link",
   "SubscriptionConfirm.doneTitle": "You're subscribed",
   "SubscriptionConfirm.doneText":
@@ -109,6 +111,8 @@ export default {
   "NewsletterPage.promiseUnsubscribe": "Every email has a link that unsubscribes you in one click.",
   "NewsletterPage.promisePrivate": "Your email is used for this newsletter and nothing else.",
   "NewsletterOff.title": "The {site} newsletter",
+  "NewsletterOff.signupUnavailable":
+    "Signup is temporarily unavailable. Please try again in a minute.",
   "NewsletterOff.noticeTitle": "The newsletter is off",
   "NewsletterOff.notice":
     "This site isn't taking subscriptions right now and isn't sending the newsletter. Confirm and unsubscribe links will work again once it's back on.",
@@ -116,8 +120,12 @@ export default {
     "To hear when {site} changes, watch its releases on GitHub. Or see what it does today.",
   "NewsletterOff.releases": "Releases on GitHub",
   "CtaBand.title": "See it working in a minute",
-  "CtaBand.lead":
+  "CtaBand.signInTitle": "Already have an account?",
+  "CtaBand.invitation": "You need an invitation to create an account.",
+  "CtaBand.lead": "Take a look around and see whether it suits you.",
+  "CtaBand.seedLead":
     "The demo is the app you get on day one. Open it without signing up: your guest account starts with sample data.",
+  "CtaBand.signUp": "Create an account",
   "Architecture.webApp": "Web app",
   "Architecture.website": "Website",
   "Architecture.api": "API",
@@ -142,17 +150,18 @@ export default {
   "Home.description":
     "Seed is a free, MIT-licensed SaaS starter: sign-up, groups, payments, an admin panel and an offline app. Pursekin and Issuemill are built on it.",
   "HomeStatus.signIn":
-    "Sign-up, sign-in, email verification, password reset, Google and GitHub sign-in, passkeys, email sign-in codes, 2FA with an authenticator app",
+    "Sign-up, sign-in, email verification, password reset, Google and GitHub sign-in, passkeys, email sign-in codes, 2FA with an authenticator app and recovery codes",
   "HomeStatus.guests":
     "Guest accounts: try the app with one click, keep the account by adding a sign-in method",
   "HomeStatus.groups": "Groups with members, roles, invitations and ownership transfer",
   "HomeStatus.export":
     "Exporting a group to a file, importing one as a new group, and importing notes from a CSV",
-  "HomeStatus.attachments": "Images and PDFs attached to notes, within each plan's room",
+  "HomeStatus.attachments": "Images and PDFs attached to notes, up to each plan's storage limit",
   "HomeStatus.billing": "Per-member billing with trials, through Stripe",
   "HomeStatus.account":
     "A profile picture, the list of signed-in devices, a download of your own data, and account deletion with a 7‑day undo",
-  "HomeStatus.tokens": "Personal API tokens",
+  "HomeStatus.tokens":
+    "Personal API tokens, and a way to connect AI assistants such as Claude or Gemini",
   "HomeStatus.realtime": "Realtime, the offline app and web push",
   "HomeStatus.digest":
     "A weekly e-mail digest of what changed in your groups, off until a person turns it on",
@@ -164,9 +173,14 @@ export default {
     "The app, the admin panel and this website in nine languages: {languages}",
   "HomeStatus.notBuiltAndroid": "An Android app in the Play Store",
   "HomeStatus.notBuiltDesktop": "A desktop app for Windows, macOS and Linux",
+  "Testimonials.eyebrow": "In their own words",
+  "Testimonials.title": "Feedback from people who tried Seed",
+  "Testimonials.lead":
+    "Picked from the feedback sent in Seed's app, and shown in full with the writer's permission.",
+  "Testimonials.pictureAlt": "Profile picture of the person quoted",
   "HomeFaq.tryQuestion": "Can I try it without an account?",
   "HomeFaq.tryAnswer":
-    "Yes. “Try the live demo” opens the app in a guest account with demo data, no email or password needed. You can add a sign-in method, but the demo is still wiped every night. Seed itself needs no account at all: clone it from GitHub.",
+    "Yes. “Try the live demo” opens the app in a guest account with demo data, no email or password needed. You can add a sign-in method, but the demo is still wiped every day. Seed itself needs no account at all: clone it from GitHub.",
   "HomeFaq.fastQuestion": "Why does a Seed app feel fast?",
   "HomeFaq.fastAnswer":
     "Once it is open, it does not wait on the server to show what you have already seen. The app keeps a copy of each list on the device, paints a screen from it at once and replaces it with the server's answer when that arrives. The notes list's search and filters run on the device. Opening the app checks your sign-in with the server first, the first visit downloads the data, and saving a change waits on the server.",
@@ -184,12 +198,12 @@ export default {
     "Yes. I run two of my own products on it, Pursekin and Issuemill, and every change is tested before and after it goes in. A few parts are not built yet: <status>see the list</status>.",
   "HomeFaq.buildQuestion": "I'm not a developer. Can you build it for me?",
   "HomeFaq.buildAnswer":
-    "Yes. I build products on Seed from {price}, with everything in your name. <link>See what you get</link>",
+    "Yes. I build products on Seed from {price}, with everything in your name. <link>See what you get</link>.",
   "HomeHero.title": "Everything your app needs before its first feature",
   "HomeHero.lead":
     "Seed is the free SaaS starter that real products run on. Sign-up, payments, groups and an admin panel already work, so you build only the part that makes your product yours.",
   "HomeHero.founders":
-    "Not a developer? I build products on Seed for founders. <link>See what you get and what it costs</link>",
+    "Not a developer? I build products on Seed for founders. <link>See what you get and what it costs</link>.",
   "HomeHero.stack": "MIT licence · Deno, Node or Bun · one server with Docker Compose",
   "HomeHero.github": "View on GitHub",
   "HomeHero.demoTitle": "Seed in one minute, from git clone to the admin panel",
@@ -206,7 +220,7 @@ export default {
   "HomeFeatures.signInAlt":
     "The security page of a profile: the password, an Add a passkey button, two-factor sign-in turned on, and the top of the list of signed-in devices.",
   "HomeFeatures.signInText":
-    "People sign up with email, Google, GitHub or a passkey. They can add a second step with an authenticator app and sign out any device.",
+    "People sign in with email, Google, GitHub or a passkey. They can set up an authenticator app, save recovery codes and sign out any device.",
   "HomeFeatures.billingTitle": "Payments",
   "HomeFeatures.billingLink": "How billing works",
   "HomeFeatures.billingText":
@@ -226,10 +240,10 @@ export default {
   "HomeFeatures.websiteTitle": "Public website",
   "HomeFeatures.websiteLink": "What the website includes",
   "HomeFeatures.websiteText":
-    "This site is the example: a home page, pricing, legal pages and a newsletter, in nine languages.",
+    "This site is the example: a home page, pricing, legal pages, a blog with comments you approve first, and a newsletter, in nine languages.",
   "HomeFeatures.all": "All features, with screenshots and status",
   "HomeServer.text":
-    "Seed runs on any Linux server you rent. Compose starts the API, the worker, the web app, Postgres, Valkey and Traefik with automatic certificates. Metrics and logs go to VictoriaMetrics and VictoriaLogs with Grafana on top, and a backup container saves an encrypted copy of the database every day. Several products can share one server. Nothing bills you per request, so a traffic spike costs you nothing extra.",
+    "Docker Compose starts the API, the worker, the web app, Postgres, Valkey and Traefik with automatic certificates. Metrics and logs go to VictoriaMetrics and VictoriaLogs with Grafana on top, and a backup container saves an encrypted copy of the database every day. Nothing bills you per request, so a traffic spike costs you nothing extra.",
   "HomeServer.skip":
     "Skip Seed if you want serverless functions or Vercel: it is built for a server you control.",
   "HomeQuickStart.agent": "Or ask your AI agent: <prompt></prompt>.",
@@ -252,10 +266,24 @@ export default {
   "HomeWho.issues": "GitHub issues",
   "HomeFaq.eyebrow": "Questions",
   "HomeFaq.title": "Before you start",
+  "Founding.month": "{price} a month",
+  "Founding.year": "{price} a year",
+  "Founding.memberMonth": "{price} per member a month",
+  "Founding.memberYear": "{price} per member a year",
+  "Founding.either": "{month} or {year}",
+  "Founding.orYear": "or {price}",
+  "Founding.regular": "regular price",
+  "Founding.offer": "Founding price: {count} of {places} places left.",
+  "Founding.kept": "Keep this price while you stay subscribed on the same billing period",
+  "Founding.faqQuestion": "What is the founding price?",
+  "Founding.faqAnswer":
+    "The first {places} paying groups pay {price}, instead of {regular}. They keep that price while they stay subscribed. It ends for good if the subscription ends or they switch between monthly and yearly. The number of places left is the real count. An open checkout holds a place for {minutes} minutes, so the number can go up again.",
   "Pricing.title": "Seed pricing: a free, MIT-licensed SaaS starter",
   "Pricing.description":
     "Seed is free under MIT, with no paid tier. Running it costs one Linux server at your host's price, plus any services you turn on.",
   "Pricing.crumb": "Pricing",
+  "Pricing.savingMember":
+    "{plan} costs {monthly} a month or {yearly} a year per member. Each member saves {saving} compared with paying monthly.",
   "Pricing.saving":
     "{plan} costs {monthly} a month or {yearly} a year: {saving} less than paying monthly.",
   "PricingFaq.paidQuestion": "Is there a paid version of Seed?",
@@ -271,6 +299,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "It is the starting price of a typical MVP: sign-up, payments, an API, an admin panel and deployment. Your quote depends on your features and is fixed before work starts.",
   "PricingFaq.mvpLink": "How an MVP build works",
+  "PricingFaq.referralQuestion": "Do I get anything for inviting a friend?",
+  "PricingFaq.referralAnswer":
+    "Yes, on a paid plan in the app: share your referral link, and both groups get a free month once your friend's group pays. Seed itself stays free.",
   "PricingHero.eyebrow": "Pricing",
   "PricingHero.title": "Seed is free. Here is what it costs to run.",
   "PricingHero.lead":
@@ -370,7 +401,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Built with Seed",
   "BuiltOnSeed.title": "Two of my own products are built on it",
   "BuiltOnSeed.pursekin":
-    "A finance tracker for a person or a family, in any mix of currencies. Its demo is open, and sign-up is by invitation for now.",
+    "A finance tracker for a person or a family, in any mix of currencies. The demo opens without an account, and anyone can sign up.",
   "BuiltOnSeed.pursekinDemo": "Open Pursekin's demo",
   "BuiltOnSeed.status": "What works today and what is not built yet",
   "BuiltOnSeed.issuemill":
@@ -393,7 +424,7 @@ export default {
   "BuiltWith.end": "Want to build yours? <link>Start a product from Seed</link>",
   "BuiltWith.pursekin": "A finance tracker for a person or a family, in any mix of currencies.",
   "BuiltWith.pursekinStatus":
-    "The demo opens without an account. Sign-up is by invitation until its paid cloud opens.",
+    "The demo opens without an account. Anyone can sign up for the paid cloud.",
   "BuiltWith.pursekinGave":
     "Sign-in, households as groups with roles, live sync on every device, the offline app, nine languages, the admin panel and deploy to one server.",
   "BuiltWith.pursekinAdded":
@@ -412,7 +443,7 @@ export default {
   "TwoPaths.selfTitle": "Build it yourself",
   "TwoPaths.selfText": "Free under the MIT licence, with every feature.",
   "TwoPaths.tests": {
-    "one": "{count} test file, all run in CI",
+    "one": "{count} test file, run in CI",
     "other": "{count} test files, all run in CI",
   },
   "TwoPaths.hireTitle": "Have me build it",
@@ -438,9 +469,10 @@ export default {
     "In the demo you start on Free and change the plan on your group's billing page.",
   "DemoPlans.tax": "Prices include VAT and sales tax where they apply.",
   "DemoPlan.freeDescription": "For trying things out.",
-  "DemoPlan.freeNotes": "Up to 10 notes",
-  "DemoPlan.freeMembers": "Up to 3 members",
-  "DemoPlan.freeFiles": "100 files, 200 MB in all",
+  "DemoPlan.freeNotes": "Up to 10 notes per group",
+  "DemoPlan.freeMembers": "Up to 3 members per group",
+  "DemoPlan.freeFiles": "100 files, 200 MB per group",
+  "DemoPlan.freeGroups": "Up to 3 Free groups per person",
   "DemoPlan.proDescription": "For a group that relies on it.",
   "DemoPlan.proBilled": "Billed per member, the owner included",
   "DemoPlan.proNotes": "Unlimited notes",
@@ -456,11 +488,13 @@ export default {
   "FeatureSignIn.nav": "Accounts and sign-in",
   "FeatureSignIn.title": "Sign-in, done",
   "FeatureSignIn.lead":
-    "People sign up with an email and password and confirm the email with a code. They can reset a forgotten password, continue with Google or GitHub, sign in with a passkey, or get a sign-in code by email that also signs them up. Or they try the app first in a guest account and add a sign-in method later. An authenticator app adds two-factor authentication (2FA). People see every device they're signed in on and can sign the others out. Changing a sign-in method asks for proof and sends an email.",
+    "People sign up with an email and password and confirm the email with a code. They can reset a forgotten password, continue with Google or GitHub, sign in with a passkey, or get a sign-in code by email that also signs them up. Or they try the app first in a guest account and add a sign-in method later. An authenticator app adds two-factor authentication (2FA) with single-use recovery codes. People see every device they're signed in on and can sign the others out. Changing a sign-in method asks for proof and sends an email.",
   "FeatureSignIn.fact1":
     "Passwords hashed with PBKDF2-SHA-256 through Web Crypto, 600,000 rounds by default",
   "FeatureSignIn.fact2": "Signed session cookies, and an audit trail of every sign-in event",
   "FeatureSignIn.fact3": "Personal API tokens, stored only as keyed hashes",
+  "FeatureSignIn.mcp":
+    "An MCP endpoint, <code>/api/v1/mcp</code>: a person approves Claude or Gemini for one group and can revoke it at any time. <guide>Set it up</guide>",
   "FeatureSignIn.fact4":
     "Passkeys: only the public key is stored, and each sign-in challenge works once",
   "FeatureSignIn.fact5":
@@ -500,6 +534,8 @@ export default {
   "FeatureBilling.fact2": "Quantities that follow the member count",
   "FeatureBilling.fact3": "A grace period after a failed payment, 7 days by default",
   "FeatureBilling.fact4": "Plan limits checked on the server, not only in the app",
+  "FeatureBilling.referral":
+    "A referral reward: share your link, and both groups get a free month once the friend pays",
   "FeatureBilling.notYet1": "Payment providers other than Stripe",
   "FeatureBilling.code": "Read the billing guide",
   "FeaturePrivacy.nav": "Privacy",
@@ -655,6 +691,8 @@ export default {
     "other": "{count} modules, from the dashboard to API tokens",
   },
   "FeatureAdmin.fact3": "Risky actions ask first, and every action is written to the audit log",
+  "FeatureAdmin.fact4":
+    "In-app feedback: people press F in the app, and you answer by email from the admin app",
   "FeatureAdmin.notYet1": "Signing in as a person to see what they see",
   "FeatureAdmin.code": "Read the admin app",
   "FeatureDeploy.nav": "Deploy and monitoring",
@@ -676,18 +714,19 @@ export default {
     "This site: fast, server-rendered and usable with JavaScript turned off, with pricing, legal pages, a blog and a newsletter.",
   "FeatureWebsite.fact1":
     "Preact rendered on the server, built with Vite; every action a real link or form",
-  "FeatureWebsite.fact2": "Pricing read from the app's plan catalog",
+  "FeatureWebsite.fact2":
+    "A plans table read from the app's plan catalog, ready for your pricing page",
   "FeatureWebsite.fact3":
     "A newsletter with double opt-in, one-click unsubscribe and mails in the reader's language",
   "FeatureWebsite.fact4":
-    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, an RSS feed, article structured data, old links that redirect when a post's URL changes, covers in the post lists, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping, off until you set its key, so Bing and other search engines hear of a new or changed post at once",
+    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, comments that an operator approves before they show under a post, an RSS feed, article structured data, old links that redirect when a post's URL changes, covers in the post lists, images uploaded from the editor, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping, off until you set its key, so Bing and other search engines hear of a new or changed post at once",
   "FeatureWebsite.fact5":
     "Contact links set in the admin panel, shown in the footer and the structured data",
   "FeatureWebsite.fact6":
     "An optional catalog for a shop, edited in the admin panel: items with photos, colours, sizes, a size chart and sold-out sizes, in every language you sell in, with a short tracking link per item and place you share it",
   "FeatureWebsite.fact7": "sitemap.xml, robots.txt, canonical links and Open Graph images",
   "FeatureWebsite.fact8":
-    "Optional cookieless analytics in your own Umami, with an event on every call to action and a Stats page in the admin panel: visits and order clicks per source and per item",
+    "Optional cookieless analytics in your own Umami, with an event on every call to action and a Stats page in the admin panel: visits and order clicks per source and per item, and the app's steps from sign-up to upgrade",
   "FeatureWebsite.code": "Read the website's code",
   "FeatureQuality.nav": "Tests",
   "FeatureQuality.title": "Tested where it matters",
@@ -724,7 +763,7 @@ export default {
   "FeaturePush.alt":
     "The notifications page: three unread notices about a new group owner, a role change and an invitation, each row opening what it is about.",
   "FeatureBilling.catalog":
-    "Plans live in one catalog file; <pricing>the pricing page</pricing> reads it",
+    "Plans live in one catalog file; <pricing>the plans table below</pricing> is drawn from it",
   "Features.title": "Seed features: auth, groups, billing, offline, admin",
   "Features.description":
     "What Seed ships: 2FA and social sign-in, groups with roles, per-member Stripe billing, realtime, an offline app, an admin area, monitoring and backups.",
@@ -799,9 +838,12 @@ export default {
   "AdminTour.newsletterText": "Who subscribed and what was sent. Export the list as CSV.",
   "AdminTour.blog": "Blog",
   "AdminTour.blogText":
-    "Posts for the site in each language, from draft to published, posted to your channels automatically.",
+    "Posts for the site in each language, from draft to published, posted to your channels automatically. Readers' comments wait for your approval.",
   "AdminTour.contactLinks": "Contact links",
   "AdminTour.contactLinksText": "Where people reach you, in the site's footer, with no deploy.",
+  "AdminTour.feedback": "Feedback",
+  "AdminTour.feedbackText":
+    "What people send from the app, with its page and rating, to answer by email and mark done.",
   "AdminTour.catalog": "Catalog",
   "AdminTour.catalogText": "An optional shop: items, prices, sizes, photos and share links.",
   "AdminTour.audit": "Audit log",
@@ -814,7 +856,8 @@ export default {
   "AdminTour.system": "System",
   "AdminTour.systemText": "The health of the database, the cache, the job queue and the backup.",
   "AdminTour.tokens": "API tokens",
-  "AdminTour.tokensText": "Every API token, whose it is and when it was last used.",
+  "AdminTour.tokensText":
+    "Every API token and approved app, whose it is and when it was last used.",
   "AdminTour.operator": "Operator",
   "AdminTour.operatorText":
     "Day-to-day support: find people, end sessions, send password-reset emails, manage groups.",
@@ -856,7 +899,7 @@ export default {
     "The admin app lives in the same repository as the product, runs on its own host, and is free under the MIT licence.",
   "AdminTour.tryTitle": "Try the admin panel yourself",
   "AdminTour.tryLead":
-    "Sign in to the live demo's admin panel with this account. You will see the made-up people and everyone who signed up to the demo, with their addresses and IP addresses. Everything resets every night. Changes to the website and emails to real subscribers are switched off.",
+    "Sign in to the live demo's admin panel with this account. You will see the made-up people and everyone who signed up to the demo, with their addresses and IP addresses. Everything is wiped every day. Changes to the website and emails to real subscribers are switched off.",
   "AdminTour.tryEmail": "Email",
   "AdminTour.tryPassword": "Password",
   "AdminTour.tryOpen": "Open the admin panel",
@@ -888,8 +931,8 @@ export default {
   "CompareRow.i18nNote": "Seed: {languages}",
   "CompareRow.jobs": "Background jobs",
   "CompareRow.uploads": "File uploads",
-  "CompareRow.uploadsNote":
-    "Seed: images and PDFs on notes, profile pictures. Makerkit: Supabase kit only",
+  "CompareRow.uploadsNoteSeed": "Seed: images and PDFs on notes, profile pictures",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit: Supabase kit only",
   "CompareRow.blog": "Blog",
   "CompareRow.audit": "Audit log",
   "CompareRow.realtime": "Realtime updates",
@@ -898,7 +941,9 @@ export default {
   "CompareRow.offline": "Offline app",
   "CompareRow.offlineNote": "Queues writes made offline",
   "CompareRow.ops": "Monitoring and backups",
-  "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, no backups listed",
+  "CompareRow.opsNoteSupastarter": "Supastarter: Sentry, no backups listed",
+  "CompareRow.opsNoteMakerkit": "Makerkit: Sentry, no backups listed",
+  "CompareRow.noteJoin": "{first}. {next}",
   "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate: Sentry and Checkly, no backups listed",
   "CompareAlt.shipfastPrice": "$199 or $249 one-time; $299 with CodeFast",
   "CompareAlt.shipfastLicence": "Paid; you may not redistribute the boilerplate",
@@ -1020,6 +1065,10 @@ export default {
   "ComparePage.lead":
     "Seed is a free, MIT-licensed SaaS starter for products used by groups of people; here it is row by row against {product}, with a source for every claim.",
   "ComparePage.caption": "Capabilities of Seed and {product}, checked on {date}",
+  "ComparePage.method":
+    "I read each product's sales page, pricing page, licence and public docs or README. Seed's column follows its README and code. I did not buy the paid kits, so their rows say what they publish, not what I ran. Every page read is linked under \"{heading}\".",
+  "ComparePage.fit":
+    "Seed is not for you if you want to deploy to Vercel or serverless functions, if you work in Next.js and React and want to stay there, or if you need a payment provider other than Stripe this month. It is also a young project with one maintainer and no community forum yet. Seed is for you if you build a product for groups of people, want sign-in, roles, per-member billing and operations settled before your first feature, and want to control the server and own the code outright.",
   "ComparePage.factsTitle": "When {product} fits better",
   "ComparePage.factsLead":
     "If it fits you better, use it. Its price, licence, stack and hosting, with the pages they come from.",
@@ -1054,6 +1103,9 @@ export default {
     "A short email when a new post is out or something ships. Confirm once by email, unsubscribe in one click.",
   "Blog.readNext": "Read next",
   "Blog.morePosts": "More posts",
+  "Blog.comments": "Comments",
+  "Blog.commentByNobody": "A reader",
+  "Blog.writeComment": "Write a comment",
   "Blog.breadcrumb": "Breadcrumb",
   "PostFigure.noScript": "Shown with the post's numbers. Turn on JavaScript to try your own.",
   "PostFigure.rssLink": "Try it on the website: {link}",
@@ -1135,7 +1187,7 @@ export default {
   "FeaturePageSignIn.how1":
     "The API checks every sign-in itself and answers with a signed session cookie. A passkey uses the browser's own WebAuthn: the server keeps only its public key, and each sign-in challenge works once. A sign-in code by email signs in or signs up, works once, for 10 minutes, only in the browser that asked, and is stored only as a hash.",
   "FeaturePageSignIn.how2":
-    "An authenticator app adds two-factor sign-in. The profile lists every way into the account and every signed-in device, and changing a way in asks for proof and sends an email. A visitor can also start in a guest account and add a way to sign in later.",
+    "An authenticator app adds two-factor sign-in with single-use recovery codes. The profile lists every way into the account and every signed-in device, and changing a way in asks for proof and sends an email. A visitor can also start in a guest account and add a way to sign in later.",
   "FeaturePageSignIn.authServiceQuestion": "Do I need an auth service?",
   "FeaturePageSignIn.authServiceAnswer":
     "No. Seed's own API checks passwords, passkeys, sign-in codes and the answers from Google and GitHub, on your server, so nothing is billed per user.",
@@ -1144,7 +1196,7 @@ export default {
     "Yes. People add a passkey on their profile and sign in with it; the server stores only its public key, and each sign-in challenge works once.",
   "FeaturePageSignIn.twoFactorQuestion": "Does Seed have two-factor authentication?",
   "FeaturePageSignIn.twoFactorAnswer":
-    "Yes. An authenticator app adds a one-time code at sign-in, also after a sign-in with Google or GitHub.",
+    "Yes. An authenticator app adds a one-time code at sign-in, also after a sign-in with Google or GitHub. If you lose your device, use one of the ten recovery codes you saved during setup. Each works once.",
   "FeaturePageSignIn.providersOffQuestion": "Can I leave Google or GitHub sign-in out?",
   "FeaturePageSignIn.providersOffAnswer":
     "Yes. Each one is off until both of its variables are set in the env file, so leaving them out turns it off.",
@@ -1428,6 +1480,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "Send receipts and invoices for every payment.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Business customers can't expense a payment without an invoice, and they will ask.",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "In Stripe, check emails for successful payments and refunds, then check invoice history in the customer portal.",
   "LaunchChecklistItem.securityHttpsHsts": "Serve every page over HTTPS, with HSTS.",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS tells browsers never to try plain HTTP, so no one on the network can strip the encryption.",

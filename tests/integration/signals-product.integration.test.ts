@@ -7,6 +7,8 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { periodsEnding } from "@server/signals/bundle.ts"
+import { readAdminStats } from "@server/auth/admin-stats.ts"
+import { cleanUpGuests, keepGuest } from "@server/auth/guests.ts"
 import { readProductSignals } from "@server/signals/product.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
@@ -33,6 +35,7 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
   const sql = postgres({
     ...settings,
     max: 2,
+    transform: postgres.camel,
     database: schema,
     onnotice: () => {},
   })
@@ -46,19 +49,68 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
   }
 }
 
-/** A person created at `at`, with a sign-in at each of `signIns`. */
-async function person(sql: postgres.Sql, at: string, signIns: string[] = []): Promise<void> {
+/** Start a guest or register directly, with a sign-in at each of `signIns`. */
+async function person(sql: postgres.Sql, at: string, signIns: string[] = [], guest = false) {
   const [{ id }] = await sql<{ id: number }[]>`
     INSERT INTO auth_users (created_at) VALUES (${at}) RETURNING id
   `
-  await sql`INSERT INTO users (id, created_at) VALUES (${id}, ${at})`
+  await sql`INSERT INTO users (id, created_at, guest_since)
+    VALUES (${id}, ${at}, ${guest ? at : null})`
+  const event = guest ? AuthAuditEventType.GUEST_STARTED : AuthAuditEventType.SIGNED_UP
+  await sql`INSERT INTO auth_audits (user_id, event_type, created_at) VALUES (${id}, ${event}, ${at})`
   for (const signedIn of signIns) {
     await sql`
       INSERT INTO auth_audits (user_id, event_type, created_at)
       VALUES (${id}, ${AuthAuditEventType.SIGNED_IN}, ${signedIn})
     `
   }
+  return id
 }
+
+Deno.test(`guest cleanup leaves both weeks' completed sign-ups unchanged`, async () => {
+  await withSchema(async (sql) => {
+    const weeks = periodsEnding(NOW, 7)
+    const counts = async () => {
+      const signals = await readProductSignals(sql, weeks.period, weeks.previous, null, () => {})
+      const dashboard = await readAdminStats(sql, NOW)
+      return {
+        weekly: signals.signUps,
+        dashboard: dashboard.newThisWeek,
+        days: dashboard.signUpsPerDay.filter((row) => row.count),
+      }
+    }
+    const lastWeek = `2026-11-22T12:00:00.000Z`
+    await person(sql, lastWeek, [], true)
+    const kept = await person(sql, lastWeek, [], true)
+    const started = await counts()
+    await person(sql, lastWeek)
+    const direct = await counts()
+    expect(await keepGuest(sql, kept)).toBe(true)
+    expect(await counts()).toEqual(direct)
+    await sql`INSERT INTO auth_audits (user_id, event_type, created_at)
+      VALUES (${kept}, ${AuthAuditEventType.GUEST_KEPT}, ${IN_PERIOD}),
+        (${kept}, ${AuthAuditEventType.SIGNED_IN}, ${IN_PERIOD})`
+    expect(await keepGuest(sql, kept)).toBe(false)
+    const before = await counts()
+    expect(await cleanUpGuests(sql, NOW)).toBe(1)
+    expect(await counts()).toEqual(before)
+    expect(started).toEqual({
+      weekly: { current: 0, previous: 0 },
+      dashboard: { current: 0, previous: 0 },
+      days: [],
+    })
+    expect(direct).toEqual({
+      weekly: { current: 0, previous: 1 },
+      dashboard: { current: 0, previous: 1 },
+      days: [{ day: `2026-11-22`, count: 1 }],
+    })
+    expect(before).toEqual({
+      weekly: { current: 1, previous: 1 },
+      dashboard: { current: 1, previous: 1 },
+      days: [{ day: `2026-11-22`, count: 1 }, { day: `2026-12-01`, count: 1 }],
+    })
+  })
+})
 
 async function billingEvent(sql: postgres.Sql, type: BillingEventType, at: string) {
   await sql`
@@ -108,6 +160,33 @@ Deno.test(`counts sign-ups, sign-ins, subscriptions, payments and failed jobs fo
   })
 })
 
+Deno.test(`counts the new rows of a table in another schema by schema.table, and refuses a bad one`, async () => {
+  await withSchema(async (sql) => {
+    await sql`CREATE SCHEMA app`
+    await sql`CREATE TABLE app.orders (created_at timestamptz NOT NULL)`
+    await sql`INSERT INTO app.orders VALUES (${IN_PERIOD}), (${LONG_AGO})`
+    const failed: string[] = []
+    const fail = (reason: string) => failed.push(reason)
+    const signals = await readProductSignals(sql, period, previous, `app.orders`, fail)
+    expect(signals.mainTable).toEqual({ name: `app.orders`, created: { current: 1, previous: 0 } })
+    const refused = [
+      `app.no_such`,
+      `public.orders`,
+      `a.b.c`,
+      `.orders`,
+      `app.`,
+      `users; DROP TABLE users`,
+    ]
+    for (const name of refused) {
+      const other = await readProductSignals(sql, period, previous, name, fail)
+      expect(other.mainTable, name).toBeUndefined()
+    }
+    expect(failed).toEqual(
+      Array(refused.length).fill(`SIGNALS_MAIN_TABLE names no table with a created_at column`),
+    )
+  })
+})
+
 Deno.test(`counts the main table's new rows by its name, and refuses a name with no created_at table`, async () => {
   await withSchema(async (sql) => {
     await person(sql, IN_PERIOD)
@@ -130,9 +209,12 @@ Deno.test(`counts the main table's new rows by its name, and refuses a name with
 
 Deno.test(`leaves out a count whose table this database does not have`, async () => {
   await withSchema(async (sql) => {
-    await sql`DROP TABLE billing_events`
+    await sql`ALTER TABLE billing_events RENAME TO hidden_billing_events`
     const signals = await readProductSignals(sql, period, previous, null, () => {})
     expect(Object.keys(signals).sort()).toEqual([`failedJobs`, `signIns`, `signUps`])
+    await sql`ALTER TABLE auth_audits RENAME TO hidden_auth_audits`
+    const withoutAudits = await readProductSignals(sql, period, previous, null, () => {})
+    expect(Object.keys(withoutAudits)).toEqual([`failedJobs`])
   })
 })
 
@@ -145,8 +227,8 @@ Deno.test(`reads in a read-only transaction`, async () => {
         if (key !== `begin`) return Reflect.get(target, key, receiver)
         return (mode: string, body: (tx: postgres.TransactionSql) => Promise<unknown>) =>
           target.begin(mode, async (tx) => {
-            const [row] = await tx<{ transaction_read_only: string }[]>`SHOW transaction_read_only`
-            readOnly = row.transaction_read_only
+            const [row] = await tx<{ transactionReadOnly: string }[]>`SHOW transaction_read_only`
+            readOnly = row.transactionReadOnly
             return await body(tx)
           })
       },

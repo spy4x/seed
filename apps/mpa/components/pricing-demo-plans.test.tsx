@@ -6,7 +6,7 @@ import { BillingInterval, PricingTable } from "@spy4x/preact-ui/billing"
 import { siteTranslator } from "../languages.ts"
 import { SiteLanguage } from "../use-site.tsx"
 import { demoPlans, demoSavings, PricingDemoPlans } from "./pricing-demo-plans.tsx"
-import { TEST_PLANS } from "../../../libs/domain/billing/test-plans.ts"
+import { TEST_PLANS, TEST_USER_PLAN } from "../../../libs/domain/billing/test-plans.ts"
 
 const t = siteTranslator(`en`)
 
@@ -34,6 +34,25 @@ describe("demoPlans", () => {
     ])
   })
 
+  it("gives the free plan its four per-group lines in German, not the English fallback", () => {
+    const free = demoPlans(siteTranslator(`de`), TEST_PLANS).find((plan) => plan.id === `free`)
+
+    expect(free?.features).toEqual([
+      `Bis zu 10 Notizen pro Gruppe`,
+      `Bis zu 3 Mitglieder pro Gruppe`,
+      `100 Dateien, 200 MB pro Gruppe`,
+      `Bis zu 3 Free-Gruppen pro Person`,
+    ])
+  })
+
+  it("lists no plan a person pays for, nor its saving", () => {
+    const personal = { ...TEST_USER_PLAN, amount: 500, yearlyAmount: 4000 }
+    const catalog = [...TEST_PLANS, personal]
+
+    expect(demoPlans(t, catalog).map((plan) => plan.id)).toEqual(TEST_PLANS.map((plan) => plan.id))
+    expect(demoSavings(t, catalog)).toEqual([])
+  })
+
   it("turns on the table's own Monthly/Yearly toggle, monthly first", () => {
     const html = renderToString(<PricingTable plans={demoPlans(t, YEARLY)} />)
 
@@ -46,8 +65,11 @@ describe("demoPlans", () => {
 })
 
 describe("demoSavings", () => {
-  it("gives both prices and the saving for a plan sold yearly", () => {
+  it("labels both prices and the saving per member only for per-seat plans", () => {
     expect(demoSavings(t, YEARLY)).toEqual([
+      `Pro costs $4 a month or $40 a year per member. Each member saves $8 compared with paying monthly.`,
+    ])
+    expect(demoSavings(t, YEARLY.map((plan) => ({ ...plan, perSeat: false })))).toEqual([
       `Pro costs $4 a month or $40 a year: $8 less than paying monthly.`,
     ])
   })

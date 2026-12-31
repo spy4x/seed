@@ -4,6 +4,7 @@
 # 2. Add files and directories that should be included
 !apps/**
 !libs/**
+!vendor/**
 # The catalogs of every language the apps ship (i18n/TRANSLATING.md).
 !i18n/**
 !infra/**
@@ -13,6 +14,8 @@
 !docs/token-api.md
 !docs/get-started.md
 !docs/apps.md
+!docs/architecture.md
+!docs/architecture.svg
 !docs/products.md
 !docs/start-a-product.md
 !docs/deploy.md
@@ -31,6 +34,11 @@
 !docs/aggregates.md
 !docs/ids.md
 !docs/api-errors.md
+!docs/files-reference.md
+!docs/data-export-reference.md
+!docs/telegram-reference.md
+!docs/catalog-reference.md
+!docs/deploy-reference.md
 !docs/admin-modules.md
 !docs/ai-agents.md
 !docs/local-stack.md

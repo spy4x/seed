@@ -77,12 +77,12 @@ const fakeFigures: FigurePreview = {
 const rendered = (html: string, problems: BlogProblem[] = []) =>
   ok({ segments: [{ kind: `html`, html }], headings: [], problems, words: 1, readingMinutes: 1 })
 
-function build(answer?: Answer) {
+function build(answer?: Answer, newId = () => ID) {
   const { request, calls } = fakeRequest(answer)
   const toasts = createToastStore()
   const opened: string[] = []
   const state = createBlogState(request, toasts, () => ({ dateTime: () => `4 Mar 2031, 10:00` }), {
-    newId: () => ID,
+    newId,
     now: () => new Date(`2026-10-23T10:00:00.000Z`),
     open: (url) => void opened.push(url),
     figureExample: `<CostCalculator />`,
@@ -197,6 +197,134 @@ it(`says a save that never reached the server was not saved`, async () => {
   expect(state.unsaved()).toBe(true)
 })
 
+const lost = fail(0, `No reply.`)
+const exists = fail(409, `Already exists.`, `ID_ALREADY_EXISTS`)
+const edited = { ...post, bodyMd: `Edited.` }
+
+/** The operator changes the body after the first create got no reply. */
+async function lostCreate(...answers: AdminApiResult<unknown>[]) {
+  const replies = [lost, ...answers]
+  const { state, calls } = build(() => Promise.resolve(replies.shift() ?? lost))
+  state.openNew()
+  state.edit({
+    ...state.editor.value.value,
+    title: post.title,
+    description: post.description,
+    bodyMd: post.bodyMd,
+  })
+  expect(await state.save()).toBe(null)
+  expect(state.editor.value.saveStatus).toBe(`failed`)
+  state.edit({ ...state.editor.value.value, bodyMd: edited.bodyMd })
+  return { state, calls }
+}
+
+it(`saves edits after lost create replies only after verifying the first draft (#2890)`, async () => {
+  const saved = { ...edited, version: 2 }
+  const { state, calls } = await lostCreate(lost, exists, ok({ post }), ok({ post: saved }))
+  expect(await state.save()).toBe(null)
+  const shown: BlogPost[] = []
+  const saving = state.save((value) => shown.push(value))
+  expect(await state.save()).toBe(null)
+  expect(await saving).toEqual(saved)
+  expect(calls).toHaveLength(5)
+  expect(calls[3]).toBe(calls[0])
+  expect(calls[4]).toContain(`POST /api/admin/blog/posts/${ID} `)
+  expect(calls[4]).toContain(`"version":1`)
+  expect(calls[4]).toContain(`"bodyMd":"Edited."`)
+  expect(shown).toEqual([saved])
+  expect(state.editor.value.post).toEqual(saved)
+  expect(state.unsaved()).toBe(false)
+})
+
+it(`creates the edited draft directly when the first save never arrived`, async () => {
+  const { state, calls } = await lostCreate(ok({ post: edited }))
+  expect(await state.save()).toEqual(edited)
+  expect(calls).toHaveLength(2)
+  expect(calls[1]).toContain(`POST /api/admin/blog/posts {"id":"${ID}"`)
+  expect(calls[1]).toContain(`"bodyMd":"Edited."`)
+})
+
+function unexpectedSuccess(): never {
+  throw new Error(`Unexpected success`)
+}
+
+it(`keeps edits and stops when the original create no longer matches`, async () => {
+  const { state, calls } = await lostCreate(exists, exists)
+  expect(await state.save(unexpectedSuccess)).toBe(null)
+  expect(calls).toHaveLength(3)
+  expect(calls[2]).toBe(calls[0])
+  expect(state.editor.value.errors).toEqual({ form: `Already exists.` })
+  expect(state.editor.value.value.bodyMd).toBe(edited.bodyMd)
+  expect(state.unsaved()).toBe(true)
+})
+
+it(`keeps edits in conflict if the post changes after verification`, async () => {
+  const race = fail(409, `Changed.`, `VERSION_CONFLICT`)
+  const { state, calls } = await lostCreate(exists, ok({ post }), race)
+  expect(await state.save(unexpectedSuccess)).toBe(null)
+  expect(state.editor.value.conflict).toBe(true)
+  expect(state.editor.value.value.bodyMd).toBe(edited.bodyMd)
+  expect(state.unsaved()).toBe(true)
+  expect(await state.save()).toBe(null)
+  expect(calls).toHaveLength(4)
+})
+
+it(`does not replay a lost create from another editor`, async () => {
+  const { state, calls } = await lostCreate(exists)
+  state.openNew()
+  state.edit({ ...state.editor.value.value, title: `Other`, description: post.description })
+  expect(await state.save()).toBe(null)
+  expect(calls).toHaveLength(2)
+  expect(state.editor.value.errors).toEqual({ form: `Already exists.` })
+})
+
+it(`does not retry an unchanged draft again when the id is taken`, async () => {
+  const { state, calls } = await lostCreate(exists)
+  state.edit({ ...state.editor.value.value, bodyMd: post.bodyMd })
+  expect(await state.save()).toBe(null)
+  expect(calls).toEqual([calls[0], calls[0]])
+  expect(state.editor.value.errors).toEqual({ form: `Already exists.` })
+})
+
+it(`accepts an unchanged retry without writing a second version`, async () => {
+  const { state, calls } = await lostCreate(ok({ post }))
+  state.edit({ ...state.editor.value.value, bodyMd: post.bodyMd })
+  expect(await state.save()).toEqual(post)
+  expect(calls).toEqual([calls[0], calls[0]])
+})
+
+it(`shows a refused update on its field and keeps the edited draft`, async () => {
+  const taken = fail(409, `Taken.`, `SLUG_TAKEN`)
+  const { state, calls } = await lostCreate(exists, ok({ post }), taken)
+  expect(await state.save(unexpectedSuccess)).toBe(null)
+  expect(calls).toHaveLength(4)
+  expect(state.editor.value.errors).toEqual({ slug: `AdminBlogEditor.slugTaken` })
+  expect(state.editor.value.value.bodyMd).toBe(edited.bodyMd)
+  expect(state.unsaved()).toBe(true)
+})
+
+it(`does not replay a create after leaving the editor during the retry`, async () => {
+  const other = ok({ post: { ...post, id: `other` } })
+  const { state, calls } = await lostCreate(exists, other, ok({ post }))
+  const saving = state.save(unexpectedSuccess)
+  await state.openPost(`other`)
+  expect(await saving).toBe(null)
+  expect(calls).toHaveLength(3)
+  expect(state.editor.value.id).toBe(`other`)
+})
+
+it(`stops before updating if another post opens during verification`, async () => {
+  const other = ok({ post: { ...post, id: `other` } })
+  const { state, calls } = await lostCreate(exists, ok({ post }), other)
+  const saving = state.save()
+  await Promise.resolve()
+  await state.openPost(`other`)
+  expect(await saving).toBe(null)
+  expect(calls).toHaveLength(4)
+  expect(calls[2]).toBe(calls[0])
+  expect(state.editor.value.id).toBe(`other`)
+})
+
 it(`shows a taken slug on the slug field`, async () => {
   const { state } = build((_path, init) =>
     init?.method === `POST`
@@ -264,6 +392,17 @@ it(`saves unsaved changes before publishing, and always names the list, null for
   ])
   expect(toasts.list.value.at(-1)?.body).toBe(`Published.`)
   expect(state.dialog.value.dialog).toBe(null)
+})
+
+it(`publishes now to the chosen list and says the newsletter email is on its way`, async () => {
+  const { state, calls, toasts } = build()
+  await state.openPost(ID)
+  state.openDialog(`publish`)
+  await state.publish({ at: null, list: `news` })
+  expect(calls.at(-1)).toBe(
+    `POST /api/admin/blog/posts/${ID}/publish {"version":1,"newsletterList":"news"}`,
+  )
+  expect(toasts.list.value.at(-1)?.body).toBe(`Published. The newsletter email is on its way.`)
 })
 
 it(`publishes with the chosen list and time, and says when it goes live`, async () => {
@@ -344,6 +483,20 @@ it(`renders the preview once per text and knows the figure example before loadin
   ])
   expect(state.preview.value.preview?.parts).toEqual([{ kind: `html`, html: `<p>Text.</p>` }])
   expect(state.figureExample).toBe(`<CostCalculator />`)
+})
+
+it(`points the preview's post images at the admin's copy, which the admin host can reach`, async () => {
+  const image = `019a2f6c-0c00-7000-8000-00000000b001`
+  const { state } = build((path) =>
+    path.endsWith(`/preview`)
+      ? Promise.resolve(rendered(`<p><img src="/blog/images/${image}/widest.webp" alt="A"></p>`))
+      : undefined
+  )
+  await state.openPost(ID)
+  await state.renderPreview()
+  expect(state.preview.value.preview?.parts).toEqual([
+    { kind: `html`, html: `<p><img src="/api/admin/blog/images/${image}" alt="A"></p>` },
+  ])
 })
 
 it(`keeps the last figure problems when a later check fails (#620)`, async () => {
@@ -478,6 +631,16 @@ it(`History reads the list and the newest version, and reads a version picked ag
   ])
 })
 
+it(`closing History ignores a late list without requesting the newest version`, async () => {
+  const { state, calls } = build(historyAnswer())
+  await state.openPost(ID)
+  state.openDialog(`history`)
+  state.closeDialog()
+  await settle()
+  expect(state.history.value.revisions).toBeNull()
+  expect(calls.slice(1)).toEqual([`GET /api/admin/blog/posts/${ID}/revisions`])
+})
+
 it(`History drops a version's answer that comes after another version was picked`, async () => {
   let answerOlder: (value: AdminApiResult<unknown>) => void = () => {}
   const { state } = build((path, init) =>
@@ -516,9 +679,13 @@ it(`History says why its list failed, and Try again reads it again`, async () =>
 it(`restoring a version puts its fields in the editor unsaved, closes History and says to save`, async () => {
   const { state, calls, toasts } = build(historyAnswer())
   await state.openPost(ID)
+  state.edit({ ...state.editor.value.value, title: `` })
+  await state.save()
+  expect(state.editor.value.errors.title).toBe(`AdminBlogEditor.addTitle`)
   state.openDialog(`history`)
   await settle()
   state.restoreRevision(HISTORY[1])
+  expect(state.editor.value.errors).toEqual({})
   expect(state.editor.value.value).toMatchObject({
     slug: `hello-first`,
     title: `Hello, first`,
@@ -527,6 +694,8 @@ it(`restoring a version puts its fields in the editor unsaved, closes History an
   expect(state.editor.value.saveStatus).toBe(`unsaved`)
   expect(state.dialog.value.dialog).toBe(null)
   expect(toasts.list.value.at(-1)?.body).toBe(`Earlier version restored. Save to keep it.`)
+  // Not saved yet, so not a success.
+  expect(toasts.list.value.at(-1)?.type).toBe(`info`)
   // Nothing is written: the operator saves the restored fields, or leaves them.
   expect(calls.filter((call) => call.startsWith(`POST`))).toEqual([])
 })
@@ -538,6 +707,89 @@ it(`restoring a version of a published post keeps its address, which only Change
   state.restoreRevision(HISTORY[1])
   expect(state.editor.value.value.slug).toBe(`hello`)
   expect(state.editor.value.value.title).toBe(`Hello, first`)
+})
+
+// #endregion
+
+// #region Images
+
+const IMAGE = `019a2f6c-0c00-7000-8000-00000000b001`
+const png = (size = 3) => new File([new Uint8Array(size)], `shot.png`, { type: `image/png` })
+
+it(`uploads an image as its type under a new id, then puts it in the body over the selection`, async () => {
+  const { state, calls } = build(
+    (path) => path.includes(`/images`) ? Promise.resolve(ok({ id: IMAGE }, 201)) : undefined,
+    () => IMAGE,
+  )
+  await state.openPost(ID)
+  state.openImage()
+  const caret = await state.insertImage(png(), `The [new] page`, { start: 0, end: 5 })
+
+  expect(calls.at(-1)).toBe(`POST /api/admin/blog/images?id=${IMAGE} [object File]`)
+  const markdown = `![The \\[new\\] page](/blog/images/${IMAGE}/widest.webp)`
+  expect(state.editor.value.value.bodyMd).toBe(markdown)
+  expect(caret).toBe(markdown.length)
+  expect(state.image.value).toEqual({ open: false, pending: false, error: null })
+  expect(state.unsaved()).toBe(true)
+})
+
+it(`refuses an image of another type, or over 20 MB, in words before any upload`, async () => {
+  const { state, calls } = build()
+  await state.openPost(ID)
+  state.openImage()
+  const gif = new File([`GIF89a`], `cat.gif`, { type: `image/gif` })
+  expect(await state.insertImage(gif, `A cat`, null)).toBe(null)
+  expect(state.image.value.error).toBe(`cat.gif is not a JPEG, PNG, WebP or HEIC image.`)
+  expect(await state.insertImage(png(20 * 1024 * 1024 + 1), `A page`, null)).toBe(null)
+  expect(state.image.value.error).toBe(`shot.png is larger than 20 MB.`)
+
+  expect(calls.filter((call) => call.includes(`/images`))).toEqual([])
+  expect(state.editor.value.value.bodyMd).toBe(`Text.`)
+  expect(state.image.value.open).toBe(true)
+})
+
+it(`keeps the dialog open with the API's reason when an upload fails, and retries the same id`, async () => {
+  let answers = 0
+  let ids = 0
+  const { state, calls } = build(
+    (path) =>
+      path.includes(`/images`)
+        ? Promise.resolve(answers++ === 0 ? fail(409, `Files are off.`, `FILES_OFF`) : ok({}, 201))
+        : undefined,
+    () => `019a2f6c-0c00-7000-8000-00000000b00${ids++}`,
+  )
+  await state.openPost(ID)
+  state.openImage()
+  const file = png()
+  expect(await state.insertImage(file, `A page`, null)).toBe(null)
+  expect(state.image.value).toEqual({ open: true, pending: false, error: `Files are off.` })
+  expect(state.editor.value.value.bodyMd).toBe(`Text.`)
+
+  await state.insertImage(file, `A page`, null)
+  const uploads = calls.filter((call) => call.includes(`/images`))
+  expect(uploads.length).toBe(2)
+  expect(uploads[1]).toBe(uploads[0])
+  expect(state.editor.value.value.bodyMd).toContain(`\n\n![A page](/blog/images/`)
+})
+
+it(`hides "Insert image" from the public demo's admin and shows it to any other operator`, async () => {
+  const demo = { email: `demo@example.com`, password: `demo` }
+  for (const [email, hidden] of [[`Demo@example.com`, true], [`ann@example.com`, false]] as const) {
+    const { state } = build((path) =>
+      path === `/api/auth/demo`
+        ? Promise.resolve(ok({ admin: demo }))
+        : path === `/api/auth/email`
+        ? Promise.resolve(ok({ email }))
+        : undefined
+    )
+    await state.readDemo()
+    expect(state.demo.value).toBe(hidden)
+  }
+  const { state } = build((path) =>
+    path === `/api/auth/demo` ? Promise.resolve(ok({ admin: null })) : undefined
+  )
+  await state.readDemo()
+  expect(state.demo.value).toBe(false)
 })
 
 // #endregion

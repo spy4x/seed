@@ -8,7 +8,7 @@ import { DEFAULT_LANGUAGE, pathLanguage } from "./languages.ts"
 import { searchQuery, siteSearchIndex } from "./search.ts"
 import { SEARCH_PAGE_PATH } from "./search-paths.ts"
 import { SiteLanguage, useSite } from "./use-site.tsx"
-import { REPOSITORY_URL, SiteFrame, spaLinks, TRY_ENTRY, TRY_REL } from "./site.tsx"
+import { REPOSITORY_URL, SiteFrame, spaLinks } from "./site.tsx"
 import type { State } from "./utils.ts"
 
 /** How many pages the 404 page suggests. */
@@ -56,6 +56,8 @@ function notFoundSuggestions(
       language,
       newsletter: state.newsletter,
       notes: state.notes,
+      referrals: state.referrals,
+      canTry: state.canTry,
     })
     return index.search(query, { limit: NOT_FOUND_SUGGESTIONS }).hits.map((hit) => hit.entry)
   } catch (error) {
@@ -163,12 +165,10 @@ function ErrorPage({ state, path, notFound, query, suggestions }: ErrorPageProps
               <>
                 <div class="flex w-full flex-col gap-4 sm:flex-row">
                   <Button
-                    href={spa.try}
-                    rel={TRY_REL}
-                    data-umami-event="try-demo"
+                    {...spa.primary}
                     data-umami-event-from="not-found"
                   >
-                    {t.t(TRY_ENTRY.label)}
+                    {t.t(spa.label)}
                   </Button>
                   <Button href={href(`/`)} variant="outline">{t.t(`ErrorPage.home`)}</Button>
                 </div>

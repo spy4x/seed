@@ -9,7 +9,8 @@ import {
   type PublicBlogPost,
   type PublicBlogPostSummary,
 } from "@domain/blog"
-import { type Language, LANGUAGES } from "@domain/identity"
+import { type Language, SITE_LANGUAGES } from "@domain/identity"
+import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
 import { renderBlogBody } from "./render.ts"
 
 /**
@@ -51,12 +52,12 @@ function summaryColumns(sql: postgres.Sql) {
 }
 
 /**
- * The condition every public read starts from. A post in a language the apps no longer ship is
- * left out, so the website, which reads only those, never fails on it.
+ * The condition every public read starts from. A post in a language the website does not serve is
+ * left out: it has no address there, and it takes no place under a read's limit.
  */
 export function live(sql: postgres.Sql) {
   return sql`status = 'published' AND publish_at <= now() AND published_at IS NOT NULL
-    AND language IN ${sql([...LANGUAGES])}`
+    AND language IN ${sql([...SITE_LANGUAGES])}`
 }
 
 function toSummary(row: SummaryRow): PublicBlogPostSummary {
@@ -74,19 +75,26 @@ function toSummary(row: SummaryRow): PublicBlogPostSummary {
   }
 }
 
-/** Every live post in every language, newest first; with `topic`, only the posts on it. */
+/** Newest first. Filter by topic after collecting each post's live translations across topics. */
 export async function listPublicPosts(
   sql: postgres.Sql,
   topic: string | null,
-): Promise<PublicBlogPostSummary[]> {
+): Promise<(PublicBlogPostSummary & { translations: BlogTranslation[] })[]> {
   const onTopic = topic === null ? sql`TRUE` : sql`topic = ${topic}`
-  const rows = await sql<SummaryRow[]>`
-    SELECT ${summaryColumns(sql)}
-    FROM blog_posts
-    WHERE ${live(sql)} AND ${onTopic}
+  const rows = await sql<(SummaryRow & { translations: BlogTranslation[] })[]>`
+    SELECT * FROM (
+      SELECT ${summaryColumns(sql)}, id,
+        COALESCE(json_agg(json_build_object('language', language, 'slug', slug)) OVER (
+          PARTITION BY COALESCE(translation_of, id) ORDER BY language
+          ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING EXCLUDE CURRENT ROW
+        ), '[]') AS translations
+      FROM blog_posts
+      WHERE ${live(sql)}
+    ) posts
+    WHERE ${onTopic}
     ORDER BY published_at DESC, id DESC
   `
-  return rows.map(toSummary)
+  return rows.map((row) => ({ ...toSummary(row), translations: row.translations }))
 }
 
 /**
@@ -97,6 +105,7 @@ export async function listPublicPosts(
 export async function readPublicPost(
   sql: postgres.Sql,
   slug: string,
+  log: Logger = createLogger({ fields: { service: `blog` } }),
 ): Promise<{ post: PublicBlogPost; readNext: PublicBlogPostSummary[] } | null> {
   const [row] = await sql<PostRow[]>`
     SELECT id, translation_of, slug, language, title, seo_title, description, tldr, topic,
@@ -121,7 +130,7 @@ export async function readPublicPost(
     LIMIT ${BLOG_READ_NEXT_COUNT}
   `
   const body = renderBlogBody(row.bodyMd)
-  warnUnusableTags(slug, body.problems)
+  warnUnusableTags(slug, body.problems, log)
   return {
     post: {
       ...toSummary(row),
@@ -171,10 +180,10 @@ export async function listPublicTopics(sql: postgres.Sql): Promise<BlogTopic[]> 
  * Logs one warning naming a live post's tag lines that show nothing: a tag in a list or a
  * quote, or one that does not read. The public website logs the tags no component accepts.
  */
-function warnUnusableTags(slug: string, problems: BlogProblem[]): void {
+function warnUnusableTags(slug: string, problems: BlogProblem[], log: Logger): void {
   if (problems.length === 0) return
   const lines = problems.map(({ line, tag, detail }) => `line ${line} <${tag}>: ${detail}`)
-  console.warn(`Blog post "${slug}": these tags show nothing: ${lines.join(`; `)}`)
+  log.warn(`Blog post tags show nothing`, { slug, problems: lines })
 }
 
 /** One live post of the feed, as {@link createPublicFeed} reads it. */
@@ -184,36 +193,42 @@ interface FeedRow extends SummaryRow {
 }
 
 /**
- * The {@link BLOG_FEED_COUNT} newest live posts with their full body, for the RSS feed, as one
- * function per API process that keeps the last feed it rendered. Each call first reads the
- * id and version of the feed's posts, a few bytes per post; while they are the same as last time,
- * the kept feed is answered without reading or rendering a body. A write to a post bumps its
- * version, and a post that goes live, is taken back or is deleted changes the list, so the feed is
- * read and rendered again exactly when it changed.
+ * The {@link BLOG_FEED_COUNT} newest live posts of one language with their full body, for its RSS
+ * feed, as one function per API process that keeps the last feed it rendered in each language.
+ * Each call first reads the id and version of the feed's posts, a few bytes per post; while they
+ * are the same as last time, the kept feed is answered without reading or rendering a body. A write
+ * to a post bumps its version, and a post that goes live, is taken back or is deleted changes the
+ * list, so a language's feed is read and rendered again exactly when it changed.
  */
-export function createPublicFeed(sql: postgres.Sql): () => Promise<PublicBlogFeedItem[]> {
-  let kept: { key: string; feed: PublicBlogFeedItem[] } | null = null
-  return async () => {
+export function createPublicFeed(
+  sql: postgres.Sql,
+): (language: Language) => Promise<PublicBlogFeedItem[]> {
+  const kept = new Map<Language, { key: string; feed: PublicBlogFeedItem[] }>()
+  return async (language) => {
     const versions = await sql<{ id: string; version: number }[]>`
       SELECT id, version FROM blog_posts
-      WHERE ${live(sql)}
+      WHERE ${live(sql)} AND language = ${language}
       ORDER BY published_at DESC, id DESC
       LIMIT ${BLOG_FEED_COUNT}
     `
     const key = versions.map(({ id, version }) => `${id}:${version}`).join(`,`)
-    if (kept?.key === key) return kept.feed
-    const feed = await listPublicFeed(sql)
-    kept = { key, feed }
+    const last = kept.get(language)
+    if (last?.key === key) return last.feed
+    const feed = await listPublicFeed(sql, language)
+    kept.set(language, { key, feed })
     return feed
   }
 }
 
-/** The {@link BLOG_FEED_COUNT} newest live posts with their full body, rendered. */
-export async function listPublicFeed(sql: postgres.Sql): Promise<PublicBlogFeedItem[]> {
+/** The {@link BLOG_FEED_COUNT} newest live posts of `language` with their full body, rendered. */
+export async function listPublicFeed(
+  sql: postgres.Sql,
+  language: Language,
+): Promise<PublicBlogFeedItem[]> {
   const rows = await sql<FeedRow[]>`
     SELECT ${summaryColumns(sql)}, body_md, author_name
     FROM blog_posts
-    WHERE ${live(sql)}
+    WHERE ${live(sql)} AND language = ${language}
     ORDER BY published_at DESC, id DESC
     LIMIT ${BLOG_FEED_COUNT}
   `

@@ -3,7 +3,7 @@
  * store on mount and closes it on unmount, shows each state the store holds, and sends the person's
  * reads to the store. The store's `open`, `close`, `loadMore`, `markRead` and `markAllRead` are
  * stubbed, so the page never reads the server; `NotificationsScreen` itself is tested in
- * `libs/ui/notifications.test.tsx`.
+ * `libs/ui/shell/notifications.test.tsx`.
  */
 import "@preact/signals"
 import { expect } from "@std/expect"
@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "@std/t
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
-import { NOTIFICATION_MESSAGES, type NotificationRow } from "@ui/notifications-screen.tsx"
+import { NOTIFICATION_MESSAGES, type NotificationRow } from "@ui/shell/notifications-screen.tsx"
 import { notificationsStore } from "../state/notifications.ts"
 import { NotificationsView } from "./NotificationsView.tsx"
 

@@ -1,5 +1,5 @@
 import type { JSX } from "preact"
-import { useEffect, useMemo } from "preact/hooks"
+import { useEffect, useMemo, useRef } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
 import { IconPencilSquare } from "@spy4x/preact-icons"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
@@ -8,17 +8,17 @@ import {
   ADMIN_BLOG_PATHS,
   type AdminBlogFilter,
   AdminBlogListScreen,
-} from "@ui/admin-blog-list.tsx"
-import { AdminBlogCommentsScreen } from "@ui/admin-blog-comments.tsx"
-import { AdminBlogEditorScreen } from "@ui/admin-blog-editor.tsx"
+} from "@ui/admin/blog-list.tsx"
+import { AdminBlogCommentsScreen } from "@ui/admin/blog-comments.tsx"
+import { AdminBlogEditorScreen } from "@ui/admin/blog-editor.tsx"
 import {
   ADMIN_BLOG_SHARING_PATHS,
   AdminBlogChannelScreen,
   AdminBlogChannelsScreen,
-} from "@ui/admin-blog-channels.tsx"
-import { AdminBlogSharingScreen } from "@ui/admin-blog-sharing.tsx"
-import { ADMIN_BLOG_VIDEO_PATH, AdminBlogVideoScreen } from "@ui/admin-blog-video.tsx"
-import { useAdminText } from "@ui/i18n.ts"
+} from "@ui/admin/blog-channels.tsx"
+import { AdminBlogSharingScreen } from "@ui/admin/blog-sharing.tsx"
+import { ADMIN_BLOG_VIDEO_PATH, AdminBlogVideoScreen } from "@ui/admin/blog-video.tsx"
+import { useAdminText } from "@ui/shell/i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { type BlogState, createBlogState } from "./state.ts"
 import { type BlogCommentsState, createBlogCommentsState } from "./comments-state.ts"
@@ -27,6 +27,9 @@ import { createVideoState, type VideoState } from "./video-state.ts"
 
 /** How long after the last keystroke the Problems panel checks the body again, in ms. */
 const PROBLEMS_CHECK_DELAY = 1_000
+
+/** As in the catalog editor, show file actions until the module list rules them out. */
+const filesEnabled = (context: AdminContext) => context.moduleIds.value?.has(`files`) ?? true
 
 /** One blog state per signed-in session: a new session starts with nothing loaded. */
 const states = new WeakMap<AdminContext, BlogState>()
@@ -104,19 +107,43 @@ function BlogEditorView(
   const t = useAdminText()
   const state = blogState(context)
   const id = params.id === `new` ? undefined : params.id
+  const created = useRef<string>()
   // The router's own navigate, for the guard's "Leave" and for moves that keep or drop nothing
   // unsaved: the create page's address change after a save, and the list after a delete. Anything
   // else goes through `context.navigate`, which asks first while edits are unsaved.
-  const [, go] = useLocation()
+  const [path, go] = useLocation()
   useEffect(() => {
+    const drafts = context.drafts
+    if (!drafts) return
+    drafts.capture = () => {
+      if (!state.unsaved()) return
+      return {
+        path,
+        kind: `blog`,
+        editor: { ...state.editor.value, saveStatus: `unsaved`, errors: {} },
+      }
+    }
+    return () => {
+      delete drafts.capture
+    }
+  }, [path, context])
+  useEffect(() => {
+    if (context.drafts?.resume?.kind === `blog`) {
+      state.editor.value = context.drafts.resume.editor
+      delete context.drafts.resume
+      return
+    }
     const open = state.editor.value
-    // The create page just saved this post and moved to its address: it is open already.
-    if (id !== undefined && open.id === id && open.post !== null) return
+    // A scheduled mailing can go live while away, before we have a queue timestamp.
+    if (id !== undefined && open.id === id && open.post !== null) {
+      if (created.current === id || !open.post.newsletterList || open.saveStatus !== `saved`) return
+    }
     if (id === undefined) state.openNew()
     else void state.openPost(id)
   }, [id, context])
   useEffect(() => {
     void state.loadExtras()
+    void state.readDemo()
   }, [context])
   const editor = state.editor.value
   // The Problems panel rechecks the body about a second after typing stops.
@@ -137,6 +164,7 @@ function BlogEditorView(
   /** After the create page's first save, the page moves to the post's own address. */
   const settle = (saved: { id: string } | null) => {
     if (saved && id === undefined) {
+      created.current = saved.id
       go(ADMIN_BLOG_PATHS.post(saved.id), { replace: true })
     }
   }
@@ -188,6 +216,15 @@ function BlogEditorView(
         onRetryHistory={() => void state.retryHistory()}
         now={state.now()}
         navigate={context.navigate}
+        // The demo's admin may not upload, so it does not see "Insert image" (docs/demo.md).
+        image={state.demo.value === false && filesEnabled(context)
+          ? {
+            image: state.image.value,
+            onOpen: state.openImage,
+            onClose: state.closeImage,
+            onInsert: state.insertImage,
+          }
+          : undefined}
       />
       <UnsavedGuard
         when={state.unsaved()}
@@ -310,6 +347,7 @@ function BlogSharingView(
       resultsError={page.resultsError}
       onResults={(channelId, counts) => void state.enterResults(channelId, counts)}
       onRetryPost={(channelId) => void state.retryPost(channelId)}
+      onReadNow={(channelId) => void state.readNow(channelId)}
       announcement={page.announcement}
       navigate={context.navigate}
     />
@@ -349,8 +387,8 @@ function BlogVideoView(
         postId={postId}
         postTitle={current ? page.postTitle : null}
         kind={kind}
-        onKindChange={(next) =>
-          context.navigate(ADMIN_BLOG_VIDEO_PATH(postId, next), { replace: true })}
+        // The router's own `navigate`: a tab change loses nothing, so the guard must not ask.
+        onKindChange={(next) => go(ADMIN_BLOG_VIDEO_PATH(postId, next), { replace: true })}
         videos={current ? page.videos : null}
         loadError={current ? page.loadError : null}
         onRetry={() => void state.load(postId)}
@@ -362,10 +400,19 @@ function BlogVideoView(
         onChange={(form) => state.edit(kind, form)}
         onSave={() => void state.save(kind)}
         onApprove={() => void state.approve(kind)}
-        onUpload={(asset, file) => void state.upload(kind, asset, file)}
+        onUpload={filesEnabled(context)
+          ? (asset, file) => void state.upload(kind, asset, file)
+          : undefined}
+        onChoose={(name) => void state.choose(kind, name)}
         onWithdraw={() => void state.withdraw(kind)}
         onWithdrawClose={state.closeWithdraw}
+        edits={current ? state.edits() : null}
+        changesError={page.changesError}
+        onEdits={state.editTranscript}
+        onRequestChanges={() => void state.requestChanges()}
+        onCancelRequest={() => void state.cancelRequest()}
         fileUrl={state.fileUrl}
+        candidateUrl={state.candidateUrl}
         navigate={context.navigate}
       />
       <UnsavedGuard

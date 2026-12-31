@@ -9,10 +9,11 @@ import {
   type DataExportJson,
   UserRole,
 } from "@domain/identity"
-import type { AdminAction, AdminActionInput } from "@ui/admin-user-screen.tsx"
-import { adminUserName } from "@ui/admin-users-screen.tsx"
-import { type AdminFetch, post } from "../../state.ts"
+import type { AdminAction, AdminActionInput } from "@ui/admin/user-screen.tsx"
+import { adminUserName } from "@ui/admin/users-screen.tsx"
+import { type AdminFetch, attempt, post } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
+import { openViewTab } from "./view-tab.ts"
 
 /** Each action's path under `/api/admin/users/:id/`; ending one session names it. */
 const ACTION_PATHS: Record<AdminAction, (input: AdminActionInput) => string> = {
@@ -22,9 +23,11 @@ const ACTION_PATHS: Record<AdminAction, (input: AdminActionInput) => string> = {
   "end-session": (input) => `sessions/${input.sessionId}/end`,
   "change-role": () => "role",
   "password-reset": () => "password-reset",
+  "reset-totp": () => "totp/reset",
   "delete-guest": () => "guest/delete",
   "unlink-telegram": () => "telegram/unlink",
   "remove-picture": () => "picture/remove",
+  "view-as": () => "view-as",
 }
 
 /** The toast after a role change, one sentence per role, so each language words it whole. */
@@ -44,9 +47,11 @@ const ACTION_DONE: Record<AdminAction, (input: AdminActionInput) => string> = {
   "change-role": (input) =>
     (input.role === undefined ? undefined : ROLE_DONE[input.role]) ?? `AdminUser.doneRole`,
   "password-reset": () => `AdminUser.donePasswordReset`,
+  "reset-totp": () => `AdminUser.doneResetTotp`,
   "delete-guest": () => `AdminUser.doneDeleteGuest`,
   "unlink-telegram": () => `AdminUser.doneUnlinkTelegram`,
   "remove-picture": () => `AdminUser.doneRemovePicture`,
+  "view-as": () => `AdminUser.doneViewAs`,
 }
 
 export interface UsersListState {
@@ -84,8 +89,15 @@ const NO_DIALOG: UsersDialogState = { action: null, sessionId: null, error: null
 /**
  * The users module's state: the list, the open person and the action dialog. Every call goes
  * through the app's `request`, which signs the app out on a 401, so this state never handles one.
+ *
+ * @param openTab Opens the tab a read-only view of the person goes to. Injected, so the state's
+ *   tests need no browser.
  */
-export function createUsersState(request: AdminFetch, toasts: ToastStore) {
+export function createUsersState(
+  request: AdminFetch,
+  toasts: ToastStore,
+  openTab: typeof openViewTab = openViewTab,
+) {
   const list = signal<UsersListState>({ filter: null, list: null, pending: false, error: null })
   const person = signal<UsersPersonState>({ userId: null, detail: null, error: null })
   const dialog = signal<UsersDialogState>(NO_DIALOG)
@@ -145,8 +157,8 @@ export function createUsersState(request: AdminFetch, toasts: ToastStore) {
     },
 
     /**
-     * Closes the dialog even while its action is on its way: the page moved to another person. The
-     * late answer finds its dialog gone and writes no error there.
+     * Closes the dialog even while its action is on its way: the page moved to another person or
+     * away. The late answer finds its dialog gone and writes no error there.
      */
     leaveDialog(): void {
       dialog.value = NO_DIALOG
@@ -160,6 +172,10 @@ export function createUsersState(request: AdminFetch, toasts: ToastStore) {
      * deleted guest is not read again: it answers `true`, and the page goes back to the list. If
      * the page moved to another person meanwhile, the toast still shows, but the new page's dialog
      * and person stay as they are, and a deleted guest answers `false`.
+     *
+     * "view-as" opens its tab before the request, inside the click, or the browser would block it.
+     * The link it gets goes to that tab and nowhere else; when the page moved on or the tab is
+     * gone, nothing opens.
      */
     async act(picked: AdminActionInput = {}): Promise<boolean> {
       const { action, sessionId, pending } = dialog.value
@@ -168,17 +184,24 @@ export function createUsersState(request: AdminFetch, toasts: ToastStore) {
       if (action === "end-session" && sessionId === null) return false
       if (action === "change-role" && picked.role === undefined) return false
       const input: AdminActionInput = { ...picked, sessionId: sessionId ?? undefined }
+      const tab = action === "view-as" ? openTab() : undefined
       const sent = { action, sessionId, error: null, pending: true }
       dialog.value = sent
-      const result = await request<{ user: AdminUserRow }>(
-        `/api/admin/users/${userId}/${ACTION_PATHS[action](input)}`,
-        post(action === "change-role" ? { role: picked.role } : undefined),
-      )
-      if (!result.ok) {
-        if (dialog.value === sent) {
-          dialog.value = { action, sessionId, error: result.error.message, pending: false }
-        }
+      const refuse = (error: string) => {
+        tab?.close()
+        if (dialog.value === sent) dialog.value = { action, sessionId, error, pending: false }
         return false
+      }
+      if (tab === null) return refuse(adminText().t(`AdminUser.viewAsPopupBlocked`))
+      const result = await attempt(() =>
+        request<{ user?: AdminUserRow; url: string }>(
+          `/api/admin/users/${userId}/${ACTION_PATHS[action](input)}`,
+          post(action === "change-role" ? { role: picked.role } : undefined),
+        )
+      )
+      if (!result.ok) return refuse(result.error.message)
+      if (tab && (dialog.value !== sent || !tab.go(result.data.url))) {
+        return refuse(adminText().t(`AdminUser.viewAsTabClosed`))
       }
       if (dialog.value === sent) dialog.value = NO_DIALOG
       const user = result.data?.user ?? detail?.user

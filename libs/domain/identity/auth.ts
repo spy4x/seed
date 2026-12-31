@@ -1,6 +1,6 @@
 /**
- * Authentication schemas and types: sign-up, sign-in, passwords, TOTP codes, mailed sign-in and
- * reset codes, e-mail verification status, signed-in devices, and account deletion.
+ * Authentication schemas and types: sign-up, sign-in, passwords, TOTP and recovery codes, mailed
+ * sign-in and reset codes, e-mail verification status, signed-in devices, and account deletion.
  *
  * This module imports nothing from `+lib.ts` at run time: `+lib.ts` re-exports it.
  *
@@ -20,6 +20,10 @@ export const authOTPSchema = type({
   otp: "/^[0-9]{6}$/",
 })
 export type AuthOTP = typeof authOTPSchema.infer
+
+/** A recovery code as typed: the server ignores its case, spaces and dashes. */
+export const authRecoveryCodeSchema = type({ code: "string <= 64" })
+export type AuthRecoveryCode = typeof authRecoveryCodeSchema.infer
 
 /**
  * Longest address a form accepts before the server normalises it: the 254 characters
@@ -69,10 +73,23 @@ export const SIGN_UP_CLOSED_MESSAGE = "Sign-up is by invitation on this server."
 
 /**
  * The invitation a step that may make an account carries: the token of its link. Optional; it
- * matters only where sign-up is by invitation. Any short string, since it is looked up by its hash.
+ * matters only where sign-up is by invitation, or while billing is on and the free plan allows
+ * nothing. Any short string, since it is looked up by its hash.
  */
-export const signUpInvitationSchema = type({ "invitation?": "string <= 64" })
+export const signUpInvitationSchema = type({
+  "invitation?": "string <= 64",
+  // A malformed referral is ignored by referralCodeFrom.
+  "referral?": "unknown",
+})
 export type SignUpInvitation = typeof signUpInvitationSchema.infer
+
+/**
+ * Beside the profile in a sign-up's answer when the new account already joined its invitation's
+ * group, so there is nothing left to accept.
+ */
+export interface InvitationMark {
+  invitationAccepted?: true
+}
 
 /**
  * The honeypot field every public form that mails an address nobody has confirmed yet sends:
@@ -201,18 +218,28 @@ export const signInMethodProofSchema = type({
 })
 export type SignInMethodProof = typeof signInMethodProofSchema.infer
 
+/**
+ * The body of `POST /api/auth/methods/review`: what the person decided about their other ways in
+ * after a password reset. The password is always asked for, whatever this session signed in with.
+ */
+export const signInReviewAnswerSchema = type({
+  answer: "'keep' | 'remove'",
+  password: authPasswordSchema.get("password"),
+})
+export type SignInReviewAnswer = typeof signInReviewAnswerSchema.infer
+
 /** Days a deleted account waits before it is removed for good. Signing in before then restores it. */
 export const ACCOUNT_DELETION_GRACE_DAYS = 7
 
 /**
- * The body of "turn two-factor off": the account's password, or a current authenticator code. A
- * session alone is not enough, since one left open on a shared machine could remove the second
- * factor. An account with no password sends the code.
+ * Turning two-factor off takes a password or a current authenticator code. An account without
+ * a password can also send an empty object after a recent passkey sign-in.
  */
 export const authTotpDisconnectSchema = type({
+  "+": "reject",
   "password?": authPasswordSchema.get("password"),
   "otp?": authOTPSchema.get("otp"),
-})
+}).narrow((body) => !Array.isArray(body))
 export type AuthTotpDisconnect = typeof authTotpDisconnectSchema.infer
 
 /**
@@ -226,7 +253,7 @@ export const accountDeleteSchema = type({
 })
 export type AccountDelete = typeof accountDeleteSchema.infer
 
-/** Why a group stops its owner from deleting their account. */
+/** Why a group or personal plan stops someone from deleting their account. */
 export enum AccountDeletionBlockReason {
   /** Other people are still members: hand the group over or remove them first. */
   Members = 1,
@@ -236,10 +263,10 @@ export enum AccountDeletionBlockReason {
   PlanEnding = 3,
 }
 
-/** A group the person owns that must be dealt with before their account can be deleted. */
+/** A group the person owns, or their personal plan when both group fields are null. */
 export interface AccountDeletionBlocker {
-  groupId: string
-  name: string
+  groupId: string | null
+  name: string | null
   reason: AccountDeletionBlockReason
   /** When its plan ends, as an ISO timestamp, for {@link AccountDeletionBlockReason.PlanEnding}. */
   endsAt: string | null
@@ -373,6 +400,8 @@ export interface SignInCodeAnswer {
   created: boolean
   /** The account has an authenticator app: its code comes next. */
   secondFactorPending: boolean
+  /** The code made a new account that already joined its invitation's group. */
+  invitationAccepted: boolean
 }
 
 /**

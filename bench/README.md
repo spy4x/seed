@@ -41,6 +41,11 @@ containers it started. When a grading command runs out of time, that run counts 
 says which command it was, and the benchmark goes on to the next run. When a command that prepares
 a run runs out of time, the benchmark stops, because that is a bug in the benchmark.
 
+Every command carries `SEED_BENCH_RUN=<the copy's folder>` in its environment. When the agent
+finishes, and when a run ends or you press Ctrl+C (or send SIGTERM), the runner stops every process
+that carries it, even one started in a process group of its own, asks first and kills after about
+10 seconds, and then deletes the copy. This needs Linux's `/proc`; elsewhere nothing is stopped.
+
 A full run is nine agent sessions. The `aggregate` task takes the longest, because it writes a whole
 feature and runs the full check and a browser test. Run the benchmark on an idle machine: a busy
 one makes every run slower and the minutes useless.
@@ -56,7 +61,9 @@ Each row of `results.csv` is one agent run:
   the agent found its way faster.
 - `input_tokens`, `cache_read_tokens`, `cache_write_tokens` and `output_tokens`: what it read and
   wrote. Most of what an agent reads comes from the cache, so look at all three input columns.
-- `cost_usd`: the price Claude Code reports for the run.
+  When the agent was stopped before it reported its totals, they are the sum over its messages.
+- `cost_usd`: the price Claude Code reports for the run. It is empty for a stopped run, which
+  reports none: do not read it as free.
 - `load`: the machine's load average when the run started. A run on a busy machine takes more
   minutes; compare its tokens and pass rate, not its minutes.
 - `note`: why the run passed or failed.

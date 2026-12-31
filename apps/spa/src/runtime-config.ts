@@ -1,5 +1,6 @@
 import { type } from "arktype"
 import { loadRuntimeConfig as loadConfigFile } from "@spy4x/platform/browser/runtime-config"
+import { CHANGES_WINDOW_MAX } from "@domain/groups"
 
 /**
  * What the SPA reads from `/config.json` before it renders. The container writes the file at
@@ -11,14 +12,20 @@ import { loadRuntimeConfig as loadConfigFile } from "@spy4x/platform/browser/run
  * example off in the same way, with the API's `NOTES=false` (docs/start-a-product.md). `files` is
  * `false` with the API's `FILES=false`, read exactly as the API reads it (docs/files.md, "Without files"): the app draws no control
  * that uploads a file or asks for a data export. `demo` is `true` only while
- * the public demo is on (docs/demo.md); any other value leaves it off. `guest` is `false` only
+ * the public demo is on (docs/demo.md); any other value leaves it off. `demoSignUpUrl` is the
+ * real product's sign-up page (`DEMO_SIGN_UP_URL`, which the API validates). `guest` is `false` only
  * when guest accounts are off (docs/guests.md); "Try it now" shows otherwise. `signUp` is the
  * API's `SIGN_UP` (docs/deploy.md, "Who may sign up"): `invite` exactly, as the API reads it, means
  * only invited people sign up and no guests; any other value, or none, means `open`. `site` is the
- * public website's host (`MPA_DOMAIN`), whose legal pages the line under "Try it now" links to.
+ * public website's host (`MPA_DOMAIN`), which sign-up links to.
+ * `offlineWindow` is how many of a group's newest notes a device keeps (`SPA_OFFLINE_WINDOW`,
+ * docs/offline-data.md): a positive integer up to the server's cap, and `0`, which is every
+ * note, for anything else (a warning for a value that is set).
  */
 const RuntimeConfigSchema = type({
   "env?": "string",
+  "billingProvider?": "string",
+  "referrals?": type("unknown").pipe((value): boolean => String(value) === "true"),
   "errorReportDsn?": "string",
   "realtime?": moduleSwitch("realtime"),
   "offline?": moduleSwitch("offline"),
@@ -26,12 +33,19 @@ const RuntimeConfigSchema = type({
   // Read as the API's `isFilesOn` reads `FILES`, which compose copies here: off only for `false`.
   "files?": type("unknown").pipe((value): boolean => String(value).trim() !== "false"),
   "demo?": type("unknown").pipe((value): boolean => String(value) === "true"),
+  "demoSignUpUrl?": "string",
   "guest?": type("unknown").pipe((value): boolean => String(value).toLowerCase() !== "false"),
   // The API accepts `invite` only in lower case and refuses to start on anything but it and `open`.
   "signUp?": type("unknown").pipe((value): SignUpMode => value === `invite` ? `invite` : `open`),
   "site?": "string",
+  // The website's page on how data is protected (`SECURITY_PAGE`); `AuthView` checks the path.
+  "securityPage?": "string",
+  "offlineWindow?": offlineWindow(),
   // Cloudflare Turnstile's public site key (docs/bot-check.md); unset or blank is off.
   "turnstileSiteKey?": "string",
+  // The Umami the app's events go to, and its website id (docs/analytics.md); either empty is off.
+  "umamiOrigin?": "string",
+  "umamiWebsiteId?": "string",
 }).onUndeclaredKey("delete")
 
 /** Who may make an account on this server: anyone, or only a person with an invitation. */
@@ -57,16 +71,50 @@ function moduleSwitch(key: string) {
   })
 }
 
+/**
+ * The device's window of notes, read as a number. The container writes text; a value that is not a
+ * positive integer within the server's cap means `0`, every note. It never fails the schema.
+ */
+function offlineWindow() {
+  return type("unknown").pipe((value): number => {
+    const text = String(value).trim()
+    const count = /^[1-9]\d*$/.test(text) ? Number(text) : 0
+    if (count > 0 && count <= CHANGES_WINDOW_MAX) return count
+    if (text !== "" && text !== "0") {
+      console.warn(
+        `Runtime config: "offlineWindow" must be a whole number from 1 to ${CHANGES_WINDOW_MAX}, so it is ignored and every note is kept.`,
+      )
+    }
+    return 0
+  })
+}
+
 export type RuntimeConfig = typeof RuntimeConfigSchema.infer
 
 /** Used when the file is missing or invalid: no error tracker, no environment label. */
 export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = {}
 
 /**
+ * Whether this server sells plans, matching the API's `readBillingSetup`: development alone
+ * defaults to the fake provider.
+ */
+export function billingOn(config: Pick<RuntimeConfig, `billingProvider` | `env`>): boolean {
+  const provider = config.billingProvider || (config.env === `dev` ? `fake` : `off`)
+  return provider === `stripe` || provider === `fake`
+}
+
+/**
  * Fetches and validates `/config.json` with `loadRuntimeConfig` of `@spy4x/platform/browser/runtime-config`: the
  * request skips the browser's HTTP cache, and a missing, unreachable or invalid file gives the
  * defaults (and a console warning) rather than a blank page.
  */
-export function loadRuntimeConfig(fetcher?: typeof fetch): Promise<RuntimeConfig> {
-  return loadConfigFile(RuntimeConfigSchema, { defaults: DEFAULT_RUNTIME_CONFIG, fetcher })
+export async function loadRuntimeConfig(fetcher?: typeof fetch): Promise<RuntimeConfig> {
+  const config = await loadConfigFile(RuntimeConfigSchema, {
+    defaults: DEFAULT_RUNTIME_CONFIG,
+    fetcher,
+  })
+  if (config.referrals && !billingOn(config)) {
+    return { ...config, referrals: false }
+  }
+  return config
 }

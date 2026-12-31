@@ -2,7 +2,8 @@ import { isRecord } from "@spy4x/platform/universal/is-record"
 
 /**
  * The browser's request headers the API needs: the two headers the API's cross-site guard checks,
- * and what its rate limits record. The MPA has no session, so no cookie passes either way. All pass
+ * and what its rate limits record, such as the visitor's address, which Cloudflare's proxy names in
+ * a header of its own. The MPA has no session, so no cookie passes either way. All pass
  * on unchanged, except an `Origin` equal to the MPA's own when the MPA has its own domain (see
  * `createApi`). The MPA never adds `Origin` or `Sec-Fetch-Site` itself, so it cannot vouch for a
  * post the browser did not make.
@@ -13,6 +14,7 @@ const FORWARDED_HEADERS = [
   "user-agent",
   "x-forwarded-for",
   "x-real-ip",
+  "cf-connecting-ip",
 ] as const
 
 /** An API answer: its status and its parsed JSON body (`null` when it has none). */
@@ -104,7 +106,12 @@ export function createApi(
     if (!headers.has("x-real-ip") && remoteAddress) headers.set("x-real-ip", remoteAddress)
     if (json !== undefined) headers.set("content-type", "application/json")
     const abort = new AbortController()
-    const timer = setTimeout(() => abort.abort(), timeoutMs)
+    // An optional part, such as the signup, a founding price or the quotes, must not hold up a
+    // public page for the full API timeout.
+    const optional = path === "/api/subscribers/ticket" || path === "/api/billing/offers" ||
+      path === "/api/testimonials"
+    const budget = optional ? Math.min(timeoutMs, 300) : timeoutMs
+    const timer = setTimeout(() => abort.abort(), budget)
     try {
       const response = await fetch(new URL(path, apiUrl), {
         method,
@@ -165,4 +172,11 @@ export function errorMessage(answer: ApiAnswer, fallback: string): string {
   const { error } = answer.body
   if (isRecord(error) && typeof error.message === "string") return error.message
   return fallback
+}
+
+/** A fresh form ticket from the API, or `undefined` when it gives none: the page then omits signup. */
+export async function formTicket(api: Api): Promise<string | undefined> {
+  const answer = await api.call(`GET`, `/api/subscribers/ticket`)
+  const ticket = answer.status === 200 && (answer.body as { ticket?: unknown } | null)?.ticket
+  return typeof ticket === `string` && ticket.trim() ? ticket : undefined
 }

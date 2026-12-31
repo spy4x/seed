@@ -8,19 +8,20 @@ import {
   groupMenuActions,
   GroupTab,
   groupTabOf,
-} from "@ui/group-editor-screen.tsx"
-import { memberLabel } from "@ui/group-members.tsx"
-import { useAppText } from "@ui/i18n.ts"
+} from "@ui/groups/group-editor-screen.tsx"
+import { memberLabel } from "@ui/groups/group-members.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { PendingInvitations } from "@ui/group-invitations.tsx"
-import { GroupTransferForm } from "@ui/group-transfer.tsx"
-import { providerProofOf } from "@ui/provider-proof.tsx"
+import { PendingInvitations } from "@ui/groups/group-invitations.tsx"
+import { GroupTransferForm } from "@ui/groups/group-transfer.tsx"
+import { providerProofOf } from "@ui/auth/provider-proof.tsx"
 import { canManageInvitations, type GroupExportFormat, GroupRole } from "@domain/groups"
-import type { GroupRow } from "@ui/groups-screen.tsx"
-import { moveTargetsOf } from "@ui/notes-screen.tsx"
-import { GROUP_PATHS, SCREEN_PATHS } from "@ui/progressive.tsx"
+import type { GroupRow } from "@ui/groups/groups-screen.tsx"
+import { moveTargetsOf } from "@ui/notes/notes-screen.tsx"
+import { GROUP_PATHS, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { membersStore } from "../state/members.ts"
 import { selectionStore } from "../state/selection.ts"
 import { billingStore } from "../state/billing.ts"
@@ -112,14 +113,14 @@ export async function saveAndAnnounce(
   return true
 }
 
-/** The open group's plan, once the billing tab has read it; `null` until then. */
+/** The open group's plan, or `null` while billing is missing or belongs to another group. */
 function billingOf(groupId: string) {
   const current = billingStore.current.value
   return current?.groupId === groupId ? current.billing : null
 }
 
 /**
- * The "Transfer ownership" dialog's body, wired to the members store. An account with no password
+ * The transfer dialog reads members and billing for this group. An account with no password
  * confirms with a sign-in a moment ago, read from its sign-in methods; until they are read the
  * password field shows, and the API decides.
  */
@@ -130,6 +131,7 @@ export function GroupTransfer(
   const ours = team.groupId.value === groupId
   const [methods] = useState(() => createSignInMethodsStore())
   useEffect(() => void methods.load(), [])
+  useEffect(() => void billingStore.load(groupId), [groupId])
   const providerProof = withPasskeyProof(
     providerProofOf(
       methods.methods.value,
@@ -145,6 +147,7 @@ export function GroupTransfer(
   return (
     <GroupTransferForm
       groupName={group.name}
+      hasSubscription={billingOf(groupId)?.subscribed}
       role={group.role}
       members={ours ? team.members.value : null}
       draft={team.transferDraft.value}
@@ -202,6 +205,7 @@ export function GroupEditorView(
         when={store.unsaved(groupId)}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
+        leaveGuard={leaveGuard}
         labels={{
           title: t.t(`GroupEditor.discardTitle`),
           message: discardMessage(t, groupId),
@@ -381,6 +385,7 @@ function ExistingGroup({ groupId, tab }: { groupId: string; tab: GroupTab }) {
       onMoveAllClose={() => store.forgetMoveAll()}
       billing={group && (
         <GroupBillingView
+          key={groupId}
           groupId={groupId}
           groupName={group.name}
           memberCount={ours ? team.memberCount.value ?? memberRows?.length ?? null : null}
@@ -393,8 +398,8 @@ function ExistingGroup({ groupId, tab }: { groupId: string; tab: GroupTab }) {
           actorRole={group.role}
           invitations={invitesOurs ? invites.invitations.value : null}
           error={invitesOurs ? invites.loadError.value : null}
-          revokingId={invites.revokingId.value}
-          revokeError={invites.revokeError.value}
+          revokingIds={invites.revokingIds.value}
+          revokeErrors={invites.revokeErrors.value}
           onRevoke={(invitationId) => void invites.revoke(invitationId)}
         />
       )}

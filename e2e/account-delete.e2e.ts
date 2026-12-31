@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { type APIRequestContext, type BrowserContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -59,7 +60,7 @@ test("deleting my account signs me out on every device, and signing in during th
     await page.locator("[data-e2e=account-delete-password]").fill("not-my-password")
     await page.locator("[data-e2e=account-delete-submit]").click()
     await expect(page.locator("[data-e2e=account-delete-dialog]")).toContainText(
-      "Invalid password",
+      "Wrong password. Try again.",
     )
     await page.locator("[data-e2e=account-delete-password]").fill(password)
     await page.locator("[data-e2e=account-delete-submit]").click()
@@ -90,11 +91,7 @@ test("a group other people still use stops the deletion and links to that group"
     await signUp(request, member)
     await signIn(page, owner, password)
     const groupId = uuidV7()
-    const created = await page.request.post(`${apiBase}/api/groups`, {
-      headers,
-      data: { id: groupId, name: "Shared team" },
-    })
-    expect(created.status(), await created.text()).toBe(201)
+    await seedGroup(page.request, headers, { id: groupId, name: "Shared team" })
     const added = await request.post(`${apiBase}/api/test/add-member`, {
       data: { login: member, groupId, role: 2 },
     })

@@ -46,6 +46,7 @@ import {
   PostgresCatalog,
   type StoredTrackingLink,
 } from "@server/catalog/postgres-catalog.ts"
+import { logger } from "../../services/log.ts"
 import {
   createUmamiLinks,
   newLinkCode,
@@ -59,6 +60,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { deleteOrQueue, type ServerFiles } from "@server/files/files.ts"
 import { queueFileDeletion } from "@server/files/upload-ledger.ts"
 import type { APIContext } from "../../_types.ts"
+import type { OpenUploads } from "../../middlewares/open-uploads.ts"
 import type { AdminApiModule } from "./module.ts"
 import {
   type CatalogPostWriter,
@@ -70,10 +72,10 @@ import { codeForStatus, errorResponse } from "../../services/error-response.ts"
 /** The largest JSON body a catalog route takes: an item with every colour and size it may have. */
 export const CATALOG_BODY_MAX_BYTES = 256 * 1024
 
-/** What the catalog routes call. Who may call it is the route's business. */
 /** Which width of a photo the admin asks for: the narrowest for a list, the widest for a lightbox. */
 export type CatalogPhotoSize = `thumbnail` | `full`
 
+/** What the catalog routes call. Who may call it is the route's business. */
 export interface AdminCatalogService {
   settings: CatalogSettings
   /** Whether items get tracking links: the website's address is set. */
@@ -123,7 +125,7 @@ export interface AdminCatalogService {
   updatePhoto(
     itemId: string,
     photoId: string,
-    change: { alt: CatalogText; colourId: string | null },
+    change: { alt?: CatalogText; colourId?: string | null },
     actor: CatalogActor,
   ): Promise<CatalogPhoto>
   reorderPhotos(
@@ -172,6 +174,7 @@ export interface AdminCatalogService {
 export interface AdminCatalogRouteDependencies {
   /** The normal per-user budget the session routes spend too. */
   limit: MiddlewareHandler<APIContext>
+  uploads: OpenUploads
   catalog: AdminCatalogService
 }
 
@@ -259,7 +262,7 @@ const TOO_LARGE = `A photo can be up to ${CATALOG_PHOTO_MAX_BYTES / 1024 / 1024}
  *   cannot upload to the file store itself. They are checked against the type, stored, and
  *   processed by the worker. The same photo id again answers the first photo. 201.
  * - `POST /catalog/items/:id/photos/order` takes `{ ids }`; `.../photos/:photoId` saves
- *   `{ alt, colourId }`; `.../photos/:photoId/delete` removes it.
+ *   `alt`, `colourId` or both; `.../photos/:photoId/delete` removes it.
  * - `GET /catalog/photos/:photoId/thumbnail` answers the photo's narrowest width, for the admin's
  *   lists, and `.../full` its widest, for the lightbox: this host's `img-src 'self'` cannot
  *   load the file store. While the wider widths are made, `full` is the narrowest and not cached.
@@ -278,7 +281,7 @@ const TOO_LARGE = `A photo can be up to ${CATALOG_PHOTO_MAX_BYTES / 1024 / 1024}
  * `currentVersion` on a version conflict.
  */
 export function createAdminCatalogRoutes(
-  { limit, catalog }: AdminCatalogRouteDependencies,
+  { limit, uploads, catalog }: AdminCatalogRouteDependencies,
 ): Hono<APIContext> {
   const languages = catalog.settings.languages
   /** The id in the path `name`, or a refusal: an id that is no UUID names nothing. */
@@ -382,7 +385,7 @@ export function createAdminCatalogRoutes(
       await catalog.deleteItem(id, version, actorOf(c))
       return c.json({ deleted: true })
     })
-    .post(`/catalog/items/:id/photos`, limit, async (c) => {
+    .post(`/catalog/items/:id/photos`, limit, uploads.limit, async (c) => {
       const id = itemId(c)
       const photo = c.req.query(`id`) ?? ``
       if (!isUuid(photo)) throw invalid(`Name the photo with a UUID in "id".`)
@@ -392,7 +395,10 @@ export function createAdminCatalogRoutes(
       }
       let bytes: Uint8Array
       try {
-        bytes = await readBoundedBody(c.req.raw, { maxBytes: CATALOG_PHOTO_MAX_BYTES })
+        bytes = await readBoundedBody(c.req.raw, {
+          maxBytes: CATALOG_PHOTO_MAX_BYTES,
+          deadlineMs: uploads.deadlineMs,
+        })
       } catch (error) {
         if (error instanceof PayloadTooLargeError) {
           throw new CatalogError(`PHOTO_TOO_LARGE`, TOO_LARGE)
@@ -415,11 +421,8 @@ export function createAdminCatalogRoutes(
     .post(`/catalog/items/:id/photos/:photoId`, limit, async (c) => {
       const id = itemId(c)
       const photo = photoId(c)
-      const input = await readBody(c, catalogPhotoUpdateSchema)
-      const change = {
-        alt: parseCatalogPhotoAlt(input.alt, languages),
-        colourId: input.colourId?.toLowerCase() ?? null,
-      }
+      const change = await readBody(c, catalogPhotoUpdateSchema)
+      if (change.alt !== undefined) change.alt = parseCatalogPhotoAlt(change.alt, languages)
       return c.json({ photo: await catalog.updatePhoto(id, photo, change, actorOf(c)) })
     })
     .post(`/catalog/items/:id/photos/:photoId/delete`, limit, async (c) => {
@@ -617,14 +620,17 @@ export function createAdminCatalog(
 export const catalogAdminModule: AdminApiModule = {
   id: `catalog`,
   enabled: ({ catalog }) => catalog.on,
-  routes: ({ sql, limit, catalog, files }) =>
+  routes: ({ sql, limit, uploads, catalog, files }) =>
     createAdminCatalogRoutes({
       limit,
+      uploads,
       catalog: createAdminCatalog(sql, {
         settings: catalog.settings,
         files,
         tracking: catalog.tracking ?? null,
-        umami: catalog.tracking?.umami ? createUmamiLinks(catalog.tracking.umami) : null,
+        umami: catalog.tracking?.umami
+          ? createUmamiLinks(catalog.tracking.umami, { log: logger })
+          : null,
         writer: catalog.ai
           ? createCatalogPostWriter({
             ai: catalog.ai,

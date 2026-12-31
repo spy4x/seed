@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "本文へスキップ",
   "SiteFrame.tryDemo": "ライブデモを試す",
+  "SiteFrame.tryDemoShort": "デモを試す",
   "SiteFooter.pitch": "SaaSの土台を、MITライセンスのオープンソースで。",
   "SiteFooter.builtBy": "<author>{name}</author>が公開しながら開発しています。MITライセンス。",
   "SiteFooter.contact": "お問い合わせ",
@@ -24,7 +25,6 @@ export default {
   "SiteFooter.quickStart": "クイックスタート",
   "SiteFooter.docs": "ドキュメント",
   "SiteFooter.changelog": "変更履歴",
-  "SiteFooter.status": "現在の対応状況",
   "SiteFooter.company": "運営",
   "SiteFooter.hire": "創業者の方へ",
   "SiteFooter.about": "Antonについて",
@@ -73,10 +73,12 @@ export default {
   "SubscribeForm.sending": "送信中…",
   "SubscribeForm.submit": "購読する",
   "SubscribeForm.botCheckHandoff":
-    "あと一歩です。下の確認が完了したら、もう一度「購読する」を押してください。",
+    "あと一歩です。下の確認が完了すると、このページが自動的に登録を送信します。何も起こらない場合は「購読する」を押してください。",
   "SubscribeForm.botCheckRefused": "人間であることを確認してから、もう一度お試しください。",
   "SubscribeForm.botCheckNoScript":
     "ボット対策の確認にはJavaScriptが必要です。購読するには、ブラウザでJavaScriptを有効にしてください。",
+  "SubscribeForm.ticketRefused":
+    "フォームの準備ができていなかったため、何も送信されませんでした。数秒待ってから、もう一度「購読する」を押してください。",
   "SubscriptionConfirm.askAgain": "新しいリンクをリクエスト",
   "SubscriptionConfirm.doneTitle": "購読が完了しました",
   "SubscriptionConfirm.doneText":
@@ -118,6 +120,8 @@ export default {
   "NewsletterPage.promisePrivate":
     "メールアドレスはこのニュースレターにのみ使い、ほかの用途には使いません。",
   "NewsletterOff.title": "{site}ニュースレター",
+  "NewsletterOff.signupUnavailable":
+    "現在、一時的に登録できません。1分後にもう一度お試しください。",
   "NewsletterOff.noticeTitle": "ニュースレターは停止中です",
   "NewsletterOff.notice":
     "このサイトでは現在、購読の受け付けとニュースレターの配信を停止しています。再開すれば、確認リンクと購読解除リンクも再び使えるようになります。",
@@ -125,8 +129,12 @@ export default {
     "{site}の変更を知りたい場合は、GitHubでリリースをウォッチしてください。今できることを見ることもできます。",
   "NewsletterOff.releases": "GitHubのリリース",
   "CtaBand.title": "1分で動くところを見てみましょう",
-  "CtaBand.lead":
+  "CtaBand.signInTitle": "すでにアカウントをお持ちですか？",
+  "CtaBand.invitation": "アカウントの作成には招待が必要です。",
+  "CtaBand.lead": "実際に触って、自分に合うか確かめてみてください。",
+  "CtaBand.seedLead":
     "デモは、初日から手に入るアプリそのものです。登録なしで開けて、ゲストアカウントには最初からサンプルデータが入っています。",
+  "CtaBand.signUp": "アカウントを作成",
   "Architecture.webApp": "Webアプリ",
   "Architecture.website": "Webサイト",
   "Architecture.api": "API",
@@ -151,17 +159,17 @@ export default {
   "Home.description":
     "Seedは無料でMITライセンスのSaaSスターターです。新規登録、グループ、決済、管理画面、オフラインでも使えるアプリがそろっています。PursekinとIssuemillもSeedで作られています。",
   "HomeStatus.signIn":
-    "新規登録、ログイン、メールアドレス確認、パスワード再設定、GoogleとGitHubでのログイン、パスキー、メールのログインコード、認証アプリによる2段階認証",
+    "新規登録、ログイン、メールアドレス確認、パスワード再設定、GoogleとGitHubでのログイン、パスキー、メールのログインコード、認証アプリとリカバリーコードを使った2段階認証",
   "HomeStatus.guests":
     "ゲストアカウント：ワンクリックでアプリを試せて、ログイン方法を追加すればアカウントをそのまま使い続けられます",
   "HomeStatus.groups": "メンバー、ロール、招待、オーナー権限の譲渡に対応したグループ",
   "HomeStatus.export":
     "グループのファイルへのエクスポート、新しいグループとしてのインポート、CSVからのメモのインポート",
-  "HomeStatus.attachments": "メモへの画像やPDFの添付（各プランの容量内）",
+  "HomeStatus.attachments": "メモへの画像やPDFの添付（各プランの保存容量の上限まで）",
   "HomeStatus.billing": "Stripeによるメンバー単位の課金と無料トライアル",
   "HomeStatus.account":
     "プロフィール写真、ログイン中のデバイス一覧、自分のデータのダウンロード、7日間取り消せるアカウント削除",
-  "HomeStatus.tokens": "個人用APIトークン",
+  "HomeStatus.tokens": "個人用APIトークンと、ClaudeやGeminiなどのAIアシスタントの接続",
   "HomeStatus.realtime": "リアルタイム更新、オフラインアプリ、Webプッシュ",
   "HomeStatus.digest": "グループの変更をまとめた週次ダイジェストメール。本人がオンにするまでオフ",
   "HomeStatus.telegram": "Telegramボット：チャットへの通知と、1ファイルで書ける独自コマンド",
@@ -170,9 +178,14 @@ export default {
   "HomeStatus.languages": "アプリ、管理画面、このWebサイトが9言語に対応：{languages}",
   "HomeStatus.notBuiltAndroid": "Playストアで配信するAndroidアプリ",
   "HomeStatus.notBuiltDesktop": "Windows、macOS、Linux向けのデスクトップアプリ",
+  "Testimonials.eyebrow": "利用者の声",
+  "Testimonials.title": "Seedを試した人たちの感想",
+  "Testimonials.lead":
+    "Seedのアプリから送られたフィードバックの中から選び、書いた人の許可を得て全文を掲載しています。",
+  "Testimonials.pictureAlt": "感想を寄せた人のプロフィール写真",
   "HomeFaq.tryQuestion": "アカウントなしで試せますか？",
   "HomeFaq.tryAnswer":
-    "はい。「ライブデモを試す」を押すと、サンプルデータ入りのゲストアカウントでアプリが開きます。メールアドレスもパスワードも不要です。ログイン方法を追加することもできますが、デモのデータは毎晩リセットされます。Seed自体にはアカウントが一切不要で、GitHubからクローンするだけです。",
+    "はい。「ライブデモを試す」を押すと、サンプルデータ入りのゲストアカウントでアプリが開きます。メールアドレスもパスワードも不要です。ログイン方法を追加することもできますが、デモのデータは毎日消去されます。Seed自体にはアカウントが一切不要で、GitHubからクローンするだけです。",
   "HomeFaq.fastQuestion": "Seedのアプリが速く感じるのはなぜですか？",
   "HomeFaq.fastAnswer":
     "アプリを開いた後は、一度見た内容を表示するのにサーバーを待たないからです。アプリは各リストのコピーをデバイスに保存し、そこから画面をすぐに描画して、サーバーの応答が届いたら置き換えます。メモ一覧の検索と絞り込みはデバイス上で動きます。アプリを開くときはまずサーバーでログイン状態を確認し、初回の訪問ではデータをダウンロードし、変更の保存はサーバーを待ちます。",
@@ -190,12 +203,12 @@ export default {
     "はい。私自身の2つのプロダクト、PursekinとIssuemillをSeedで動かしています。すべての変更は、取り込む前と後にテストしています。まだできていない部分もいくつかあります：<status>一覧を見る</status>。",
   "HomeFaq.buildQuestion": "開発者ではありません。代わりに作ってもらえますか？",
   "HomeFaq.buildAnswer":
-    "はい。Seedを使ったプロダクト開発を{price}からお引き受けします。すべてあなたの名義です。<link>含まれる内容を見る</link>",
+    "はい。Seedを使ったプロダクト開発を{price}からお引き受けします。すべてあなたの名義です。<link>含まれる内容を見る</link>。",
   "HomeHero.title": "最初の機能を作る前に必要なものは、すべてそろっています",
   "HomeHero.lead":
     "Seedは、実際のプロダクトが動いている無料のSaaSスターターです。新規登録、決済、グループ、管理画面はもう動くので、作るのはあなたのプロダクトならではの部分だけです。",
   "HomeHero.founders":
-    "開発者でなくても大丈夫です。創業者の方のために、私がSeedでプロダクトを作ります。<link>内容と料金を見る</link>",
+    "開発者でなくても大丈夫です。創業者の方のために、私がSeedでプロダクトを作ります。<link>内容と料金を見る</link>。",
   "HomeHero.stack": "MITライセンス・Deno、Node、Bunに対応・Docker Composeでサーバー1台",
   "HomeHero.github": "GitHubで見る",
   "HomeHero.demoTitle": "1分でわかるSeed：git cloneから管理画面まで",
@@ -212,7 +225,7 @@ export default {
   "HomeFeatures.signInAlt":
     "プロフィールのセキュリティページ。パスワード、「パスキーを追加」ボタン、オンになった2段階認証、ログイン中のデバイス一覧の上部が見えます。",
   "HomeFeatures.signInText":
-    "メールアドレス、Google、GitHub、パスキーで登録できます。認証アプリでもう1段階の確認を加えたり、どのデバイスでもログアウトさせたりできます。",
+    "メールアドレス、Google、GitHub、パスキーでログインできます。認証アプリを設定したり、リカバリーコードを保存したり、どのデバイスでもログアウトさせたりできます。",
   "HomeFeatures.billingTitle": "決済",
   "HomeFeatures.billingLink": "課金のしくみ",
   "HomeFeatures.billingText":
@@ -232,10 +245,10 @@ export default {
   "HomeFeatures.websiteTitle": "公開用Webサイト",
   "HomeFeatures.websiteLink": "Webサイトに含まれるもの",
   "HomeFeatures.websiteText":
-    "このサイトがその例です。トップページ、料金ページ、法務ページ、ニュースレターを9言語でそろえています。",
+    "このサイトがその例です。トップページ、料金ページ、法務ページ、コメントを自分で承認してから公開できるブログ、ニュースレターを9言語でそろえています。",
   "HomeFeatures.all": "すべての機能（スクリーンショットと対応状況付き）",
   "HomeServer.text":
-    "Seedは、借りたLinuxサーバーならどこでも動きます。ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。複数のプロダクトで1台のサーバーを共有することもできます。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
+    "Docker ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
   "HomeServer.skip":
     "サーバーレス関数やVercelを使いたいなら、Seedは向いていません。自分で管理するサーバー向けに作られています。",
   "HomeQuickStart.agent": "AIエージェントに頼むこともできます：<prompt></prompt>。",
@@ -258,10 +271,24 @@ export default {
   "HomeWho.issues": "GitHubのissue",
   "HomeFaq.eyebrow": "よくある質問",
   "HomeFaq.title": "始める前に",
+  "Founding.month": "月額{price}",
+  "Founding.year": "年額{price}",
+  "Founding.memberMonth": "メンバー1人あたり月額{price}",
+  "Founding.memberYear": "メンバー1人あたり年額{price}",
+  "Founding.either": "{month}または{year}",
+  "Founding.orYear": "または{price}",
+  "Founding.regular": "通常価格",
+  "Founding.offer": "創業メンバー価格：残り{count}枠（全{places}枠）。",
+  "Founding.kept": "同じ支払い周期で契約を続ける限り、この価格のままです",
+  "Founding.faqQuestion": "創業メンバー価格とは何ですか？",
+  "Founding.faqAnswer":
+    "先着{places}の有料グループは、{regular}のところ、{price}で利用できます。契約を続ける限りこの価格のままです。契約が終了するか、月払いと年払いを切り替えると、二度と適用されません。残り枠は実際の数です。開いている支払い画面は{minutes}分間枠を確保するため、残り枠が再び増えることがあります。",
   "Pricing.title": "Seedの料金：無料でMITライセンスのSaaSスターター",
   "Pricing.description":
     "SeedはMITライセンスで無料、有料プランはありません。運用にかかるのは、ホスティング会社の料金でLinuxサーバー1台分と、自分で有効にしたサービスの費用だけです。",
   "Pricing.crumb": "料金",
+  "Pricing.savingMember":
+    "{plan} はメンバー1人あたり月額 {monthly}、または年額 {yearly} です。月払いより1人あたり {saving} お得です。",
   "Pricing.saving":
     "{plan} は月額 {monthly}、または年額 {yearly} です。月払いより {saving} お得です。",
   "PricingFaq.paidQuestion": "Seedに有料版はありますか？",
@@ -277,6 +304,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "一般的なMVP（新規登録、決済、API、管理画面、デプロイ）の開始価格です。見積もりは必要な機能によって変わり、作業を始める前に確定します。",
   "PricingFaq.mvpLink": "MVP開発の進め方",
+  "PricingFaq.referralQuestion": "友だちを招待すると何か特典はありますか？",
+  "PricingFaq.referralAnswer":
+    "はい、アプリの有料プランが対象です。紹介リンクをシェアすると、友だちのグループが支払った時点で、双方のグループが1か月無料になります。Seed自体は無料のままです。",
   "PricingHero.eyebrow": "料金",
   "PricingHero.title": "Seedは無料です。運用にかかる費用はこちら。",
   "PricingHero.lead":
@@ -376,7 +406,7 @@ export default {
   "BuiltOnSeed.eyebrow": "Seedで作ったプロダクト",
   "BuiltOnSeed.title": "私自身のプロダクトも2つ、Seedで作っています",
   "BuiltOnSeed.pursekin":
-    "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。デモは公開中で、登録は今のところ招待制です。",
+    "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。デモはアカウントなしで開け、登録はどなたでもできます。",
   "BuiltOnSeed.pursekinDemo": "Pursekinのデモを開く",
   "BuiltOnSeed.issuemill":
     "GitHubのissueをもとに私のAIコーディングエージェントを動かし、すべての変更を取り込む前にレビューします。私は毎日使っていますが、新しいユーザーはまだ受け付けていません。",
@@ -400,7 +430,7 @@ export default {
   "BuiltWith.pursekin":
     "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。",
   "BuiltWith.pursekinStatus":
-    "デモはアカウントなしで開けます。有料のクラウド版が公開されるまで、登録は招待制です。",
+    "デモはアカウントなしで開けます。有料のクラウド版には、どなたでも登録できます。",
   "BuiltWith.pursekinGave":
     "ログイン、ロール付きのグループとしての世帯、すべての端末でのリアルタイム同期、オフラインアプリ、9言語対応、管理画面、1台のサーバーへのデプロイ。",
   "BuiltWith.pursekinAdded":
@@ -442,9 +472,10 @@ export default {
   "DemoPlans.start": "デモでは無料プランから始まり、グループの請求ページでプランを変更できます。",
   "DemoPlans.tax": "表示価格には、該当する付加価値税（VAT）や売上税が含まれています。",
   "DemoPlan.freeDescription": "まずは試してみたい方に。",
-  "DemoPlan.freeNotes": "メモは10件まで",
-  "DemoPlan.freeMembers": "メンバーは3人まで",
-  "DemoPlan.freeFiles": "ファイル100個、合計200 MBまで",
+  "DemoPlan.freeNotes": "グループごとにメモは10件まで",
+  "DemoPlan.freeMembers": "グループごとにメンバーは3人まで",
+  "DemoPlan.freeFiles": "グループごとにファイル100個、200 MBまで",
+  "DemoPlan.freeGroups": "無料プランのグループは1人3つまで",
   "DemoPlan.proDescription": "グループで本格的に使う方に。",
   "DemoPlan.proBilled": "オーナーを含むメンバー単位で請求",
   "DemoPlan.proNotes": "メモは無制限",
@@ -460,10 +491,12 @@ export default {
   "FeatureSignIn.nav": "アカウントとログイン",
   "FeatureSignIn.title": "ログインは完成済み",
   "FeatureSignIn.lead":
-    "ユーザーはメールアドレスとパスワードで登録し、コードでメールアドレスを確認します。忘れたパスワードの再設定、GoogleやGitHubでのログイン、パスキーでのログイン、そして登録も兼ねるメールのログインコードにも対応。まずゲストアカウントでアプリを試して、あとからログイン方法を追加することもできます。認証アプリを使えば2段階認証（2FA）も有効にできます。ログイン中のデバイスはすべて一覧で確認でき、ほかのデバイスをログアウトさせることもできます。ログイン方法を変更するときは本人確認を求め、メールで通知します。",
+    "ユーザーはメールアドレスとパスワードで登録し、コードでメールアドレスを確認します。忘れたパスワードの再設定、GoogleやGitHubでのログイン、パスキーでのログイン、そして登録も兼ねるメールのログインコードにも対応。まずゲストアカウントでアプリを試して、あとからログイン方法を追加することもできます。認証アプリで2段階認証（2FA）を有効にすると、1回ずつ使えるリカバリーコードが発行されます。ログイン中のデバイスはすべて一覧で確認でき、ほかのデバイスをログアウトさせることもできます。ログイン方法を変更するときは本人確認を求め、メールで通知します。",
   "FeatureSignIn.fact1": "パスワードはWeb CryptoのPBKDF2-SHA-256でハッシュ化（デフォルトで60万回）",
   "FeatureSignIn.fact2": "署名付きのセッションCookieと、すべてのログインイベントの監査ログ",
   "FeatureSignIn.fact3": "個人用APIトークンは鍵付きハッシュとしてのみ保存",
+  "FeatureSignIn.mcp":
+    "MCPエンドポイント<code>/api/v1/mcp</code>：ClaudeやGeminiを1つのグループに対して承認し、いつでも取り消せます。<guide>設定方法を見る</guide>",
   "FeatureSignIn.fact4": "パスキー：保存するのは公開鍵だけで、ログインのチャレンジは1回限り有効",
   "FeatureSignIn.fact5":
     "メールのログインコード：8文字のコードでログインも登録もでき、1回限り・10分間、リクエストしたブラウザでのみ有効で、ハッシュとしてのみ保存",
@@ -499,6 +532,8 @@ export default {
   "FeatureBilling.fact2": "メンバー数に連動する数量",
   "FeatureBilling.fact3": "支払い失敗後の猶予期間（デフォルトで7日間）",
   "FeatureBilling.fact4": "プランの上限はアプリだけでなくサーバーでもチェック",
+  "FeatureBilling.referral":
+    "紹介特典：リンクをシェアすると、友だちの支払い後に双方のグループが1か月無料になります",
   "FeatureBilling.notYet1": "Stripe以外の決済サービス",
   "FeatureBilling.code": "課金ガイドを読む",
   "FeaturePrivacy.nav": "プライバシー",
@@ -647,6 +682,7 @@ export default {
     "other": "ダッシュボードからAPIトークンまで、{count}個のモジュール",
   },
   "FeatureAdmin.fact3": "リスクのある操作は事前に確認を求め、すべての操作を監査ログに記録",
+  "FeatureAdmin.fact4": "アプリ内フィードバック。F キーで送られた声に、管理画面からメールで返信",
   "FeatureAdmin.notYet1": "ユーザーとしてログインし、その人と同じ画面を見る機能",
   "FeatureAdmin.code": "管理画面アプリを読む",
   "FeatureDeploy.nav": "デプロイと監視",
@@ -667,17 +703,18 @@ export default {
   "FeatureWebsite.lead":
     "このサイトのことです。高速で、サーバーでレンダリングされ、JavaScriptがオフでも使えます。料金ページ、法務ページ、ブログ、ニュースレター付き。",
   "FeatureWebsite.fact1": "サーバー側はPreact、ビルドはVite。すべての操作が本物のリンクかフォーム",
-  "FeatureWebsite.fact2": "料金はアプリのプランカタログから読み込み",
+  "FeatureWebsite.fact2":
+    "アプリのプランカタログから読み込むプラン表。料金ページにそのまま使えます",
   "FeatureWebsite.fact3":
     "ダブルオプトイン、ワンクリック購読解除、受信者の言語で届くメールに対応したニュースレター",
   "FeatureWebsite.fact4":
-    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐBingなどの検索エンジンに知らせるIndexNow通知（キーを設定するまでオフ）に対応",
+    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、オペレーターの承認後に記事の下に表示されるコメント、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、エディターからアップロードする画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐBingなどの検索エンジンに知らせるIndexNow通知（キーを設定するまでオフ）に対応",
   "FeatureWebsite.fact5": "連絡先リンクは管理画面で設定し、フッターと構造化データに表示",
   "FeatureWebsite.fact6":
     "ショップ用のオプションのカタログを管理画面で編集：写真、カラー、サイズ、サイズ表、売り切れのサイズを持つアイテムを、販売するすべての言語で。アイテムと共有先ごとに短いトラッキングリンクも作れます",
   "FeatureWebsite.fact7": "sitemap.xml、robots.txt、canonicalリンク、Open Graph画像",
   "FeatureWebsite.fact8":
-    "自分のUmamiを使ったCookie不要のアクセス解析（任意）。すべてのCTAにイベントを付け、管理画面の統計ページで、ソース別・アイテム別の訪問数と注文クリック数を確認できます",
+    "自分のUmamiを使ったCookie不要のアクセス解析（任意）。すべてのCTAにイベントを付け、管理画面の統計ページで、ソース別・アイテム別の訪問数と注文クリック数、アプリでの新規登録からアップグレードまでのステップを確認できます",
   "FeatureWebsite.code": "Webサイトのコードを読む",
   "FeatureQuality.nav": "テスト",
   "FeatureQuality.title": "大事なところをテスト",
@@ -712,7 +749,7 @@ export default {
   "FeaturePush.alt":
     "通知ページ。新しいグループオーナー、ロールの変更、招待についての未読のお知らせが3件あり、各行から該当する内容を開けます。",
   "FeatureBilling.catalog":
-    "プランは1つのカタログファイルにまとまっていて、<pricing>料金ページ</pricing>もそれを読み込みます",
+    "プランは1つのカタログファイルにまとまっていて、<pricing>下のプラン表</pricing>はそこから作られています",
   "Features.title": "Seedの機能：認証、グループ、課金、オフライン、管理画面",
   "Features.description":
     "Seedに含まれるもの：2段階認証とソーシャルログイン、ロール付きグループ、メンバー単位のStripe課金、リアルタイム、オフラインアプリ、管理画面、監視、バックアップ。",
@@ -789,9 +826,11 @@ export default {
   "AdminTour.newsletterText": "購読者と配信済みの内容。リストはCSVでエクスポート。",
   "AdminTour.blog": "ブログ",
   "AdminTour.blogText":
-    "サイトの記事を言語ごとに、下書きから公開まで。公開後は各チャンネルへ自動で投稿。",
+    "サイトの記事を言語ごとに、下書きから公開まで。公開後は各チャンネルへ自動で投稿。読者のコメントは承認するまで非公開。",
   "AdminTour.contactLinks": "連絡先",
   "AdminTour.contactLinksText": "サイトのフッターに載せる連絡先を、デプロイなしで変更。",
+  "AdminTour.feedback": "フィードバック",
+  "AdminTour.feedbackText": "アプリから届いた声を、送信ページと評価つきで確認し、メールで返信。",
   "AdminTour.catalog": "カタログ",
   "AdminTour.catalogText": "オプションのショップ：アイテム、価格、サイズ、写真、共有リンク。",
   "AdminTour.audit": "監査ログ",
@@ -804,7 +843,7 @@ export default {
   "AdminTour.system": "システム",
   "AdminTour.systemText": "データベース、キャッシュ、ジョブキュー、バックアップの状態。",
   "AdminTour.tokens": "APIトークン",
-  "AdminTour.tokensText": "すべてのAPIトークンと、その持ち主、最終使用日時。",
+  "AdminTour.tokensText": "すべてのAPIトークンと承認済みアプリ、その持ち主、最終使用日時。",
   "AdminTour.operator": "オペレーター",
   "AdminTour.operatorText":
     "日々のサポート：ユーザーの検索、セッションの終了、パスワード再設定メールの送信、グループの管理。",
@@ -844,7 +883,7 @@ export default {
     "管理画面アプリはプロダクトと同じリポジトリにあり、専用のホストで動き、MITライセンスで無料です。",
   "AdminTour.tryTitle": "管理画面を実際に試す",
   "AdminTour.tryLead":
-    "このアカウントで、ライブデモの管理画面にログインできます。架空の人物に加えて、デモに登録したすべての人が、メールアドレスと IP アドレス付きで表示されます。内容は毎晩リセットされます。Webサイトの変更と、実際の購読者へのメール送信はオフになっています。",
+    "このアカウントで、ライブデモの管理画面にログインできます。架空の人物に加えて、デモに登録したすべての人が、メールアドレスと IP アドレス付きで表示されます。内容は毎日消去されます。Webサイトの変更と、実際の購読者へのメール送信はオフになっています。",
   "AdminTour.tryEmail": "メールアドレス",
   "AdminTour.tryPassword": "パスワード",
   "AdminTour.tryOpen": "管理画面を開く",
@@ -876,7 +915,8 @@ export default {
   "CompareRow.i18nNote": "Seed：{languages}",
   "CompareRow.jobs": "バックグラウンドジョブ",
   "CompareRow.uploads": "ファイルアップロード",
-  "CompareRow.uploadsNote": "Seed：メモの画像とPDF、プロフィール写真。Makerkit：Supabaseキットのみ",
+  "CompareRow.uploadsNoteSeed": "Seed：メモの画像とPDF、プロフィール写真",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit：Supabaseキットのみ",
   "CompareRow.blog": "ブログ",
   "CompareRow.audit": "監査ログ",
   "CompareRow.realtime": "リアルタイム更新",
@@ -885,7 +925,9 @@ export default {
   "CompareRow.offline": "オフラインアプリ",
   "CompareRow.offlineNote": "オフライン中の書き込みをキューにためる",
   "CompareRow.ops": "監視とバックアップ",
-  "CompareRow.opsNote": "Supastarter、Makerkit：Sentryあり、バックアップの記載なし",
+  "CompareRow.opsNoteSupastarter": "Supastarter：Sentryあり、バックアップの記載なし",
+  "CompareRow.opsNoteMakerkit": "Makerkit：Sentryあり、バックアップの記載なし",
+  "CompareRow.noteJoin": "{first}。{next}",
   "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate：SentryとCheckly、バックアップの記載なし",
   "CompareAlt.shipfastPrice": "買い切り$199または$249。CodeFast付きで$299",
   "CompareAlt.shipfastLicence": "有料。ボイラープレートの再配布は不可",
@@ -1007,6 +1049,10 @@ export default {
   "ComparePage.lead":
     "Seed は、グループで使うプロダクトのための、MIT ライセンスの無料 SaaS スターターです。ここでは {product} と 1 行ずつ比べ、すべての記述に出典を付けています。",
   "ComparePage.caption": "Seed と {product} の機能（{date} 確認）",
+  "ComparePage.method":
+    "各プロダクトの販売ページ、料金ページ、ライセンス、公開ドキュメントまたはREADMEを読みました。Seedの列はREADMEとコードに基づいています。有料キットは購入していないため、それらの行は私が動かした結果ではなく、公開されている内容です。確認したページはすべて「{heading}」にリンクしています。",
+  "ComparePage.fit":
+    "VercelやサーバーレスにデプロイしたいならSeedは向いていません。Next.jsとReactで開発していて今後もそうしたい場合や、今月中にStripe以外の決済サービスが必要な場合も同様です。また、Seedはメンテナーが1人の若いプロジェクトで、コミュニティフォーラムもまだありません。グループで使うプロダクトを作り、最初の機能より前にログイン、ロール、メンバー単位の課金、運用を片付けておきたく、サーバーを自分で管理してコードを完全に所有したいなら、Seedが向いています。",
   "ComparePage.factsTitle": "{product} のほうが合う場合",
   "ComparePage.factsLead":
     "そちらが合うなら、ぜひ使ってください。価格、ライセンス、技術スタック、ホスティングを、出典ページとともに示します。",
@@ -1040,6 +1086,9 @@ export default {
     "新しい記事が出たときや何かをリリースしたときに、短いメールをお届けします。メールで一度確認するだけで登録でき、購読解除もワンクリックです。",
   "Blog.readNext": "次に読む",
   "Blog.morePosts": "ほかの記事",
+  "Blog.comments": "コメント",
+  "Blog.commentByNobody": "読者",
+  "Blog.writeComment": "コメントを書く",
   "Blog.breadcrumb": "パンくずリスト",
   "PostFigure.noScript":
     "記事の数値で表示しています。自分の数値で試すにはJavaScriptを有効にしてください。",
@@ -1123,7 +1172,7 @@ export default {
   "FeaturePageSignIn.how1":
     "APIがすべてのログインを自ら検証し、署名付きのセッションCookieを返します。パスキーはブラウザ標準のWebAuthnを使い、サーバーが保存するのは公開鍵だけで、ログインのチャレンジは1回限り有効です。メールのログインコードはログインにも登録にも使え、1回限り・10分間、リクエストしたブラウザでのみ有効で、ハッシュとしてのみ保存されます。",
   "FeaturePageSignIn.how2":
-    "認証アプリを使えば2段階認証を追加できます。プロフィールには、アカウントに入るすべての方法とログイン中のすべてのデバイスが一覧表示され、ログイン方法を変更するときは本人確認を求めてメールで通知します。訪問者はゲストアカウントで始めて、あとからログイン方法を追加することもできます。",
+    "認証アプリで2段階認証を有効にすると、1回ずつ使えるリカバリーコードが発行されます。プロフィールには、アカウントに入るすべての方法とログイン中のすべてのデバイスが一覧表示され、ログイン方法を変更するときは本人確認を求めてメールで通知します。訪問者はゲストアカウントで始めて、あとからログイン方法を追加することもできます。",
   "FeaturePageSignIn.authServiceQuestion": "認証サービスは必要ですか？",
   "FeaturePageSignIn.authServiceAnswer":
     "いいえ。パスワード、パスキー、ログインコード、そしてGoogleとGitHubからの応答は、Seed自身のAPIがサーバー上で検証するので、ユーザー単位の料金は一切かかりません。",
@@ -1132,7 +1181,7 @@ export default {
     "はい。ユーザーはプロフィールでパスキーを追加し、それでログインできます。サーバーが保存するのは公開鍵だけで、ログインのチャレンジは1回限り有効です。",
   "FeaturePageSignIn.twoFactorQuestion": "Seedに2段階認証はありますか？",
   "FeaturePageSignIn.twoFactorAnswer":
-    "はい。認証アプリのワンタイムコードをログイン時に求めます。GoogleやGitHubでログインした場合も同様です。",
+    "はい。認証アプリのワンタイムコードをログイン時に求めます。GoogleやGitHubでログインした場合も同様です。デバイスをなくした場合は、設定時に保存した10個のリカバリーコードのうち1つを使ってください。各コードは1回だけ使えます。",
   "FeaturePageSignIn.providersOffQuestion":
     "GoogleやGitHubでのログインを使わないこともできますか？",
   "FeaturePageSignIn.providersOffAnswer":
@@ -1409,6 +1458,8 @@ export default {
   "LaunchChecklistItem.billingReceipts": "支払いごとに領収書と請求書を送る。",
   "LaunchChecklistItem.billingReceiptsWhy":
     "法人の顧客は請求書がないと経費にできないので、必ず求められます。",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "Stripe で支払い成功時と返金時のメール設定を確認し、次にカスタマーポータルで請求書の履歴を確認します。",
   "LaunchChecklistItem.securityHttpsHsts": "すべてのページをHTTPSで配信し、HSTSを有効にする。",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTSはブラウザに暗号化なしのHTTPを使わせないので、ネットワーク上の誰も暗号化を外せません。",

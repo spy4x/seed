@@ -1,7 +1,7 @@
 import { useEffect } from "preact/hooks"
 import { useLocation } from "wouter-preact"
-import { InvitationScreen, MyInvitationsSection } from "@ui/group-invitations.tsx"
-import { homePath, SCREEN_PATHS } from "@ui/progressive.tsx"
+import { InvitationScreen, MyInvitationsSection } from "@ui/groups/group-invitations.tsx"
+import { homePath, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
 import { type InvitationRef, invitationsStore } from "../state/invitations.ts"
 import { selectionStore } from "../state/selection.ts"
@@ -67,6 +67,9 @@ export function MyInvitationsView({ store = invitationsStore }: { store?: Invita
   return (
     <MyInvitationsSection
       invitations={store.mine.value}
+      loadError={store.mineError.value}
+      loading={store.mineLoading.value}
+      onRetry={() => void store.loadMine()}
       answeringId={store.answering.value}
       answerError={failed &&
         { invitationId: failed.ref, message: failed.message, plan: failed.plan }}

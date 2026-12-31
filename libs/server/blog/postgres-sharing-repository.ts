@@ -9,7 +9,10 @@ import {
   BLOG_POST_ENTITY,
   BLOG_POST_JOBS,
   BLOG_PUBLISH_JOB,
+  BLOG_READ_KINDS,
+  BLOG_SHARE_READ_JOB,
   BLOG_SHARING_AUDIT_KINDS,
+  blogAutoPostTargets,
   type BlogChannel,
   type BlogChannelFields,
   type BlogChannelKind,
@@ -56,6 +59,8 @@ export interface PostSharing {
   results: Map<string, BlogShareResult>
   /** The channels whose automatic post of this post is waiting or running. */
   posting: Set<string>
+  /** The channels whose copy of this post has a "Read numbers now" job waiting or running. */
+  reading: Set<string>
 }
 
 /** How many channels list each live post as to do, and how many channels are active. */
@@ -223,13 +228,20 @@ export class PostgresSharingRepository {
         results.set(shareId, { ...result, readAt: readAt.toISOString() })
       }
     }
+    const record = { ...post, tldr: post.tldr ?? [], publishedAt: iso(post.publishedAt) }
+    const targets = blogAutoPostTargets(
+      record,
+      channels,
+      (postId, channelId) => (postId === post.id ? own : original).get(channelId),
+    )
     return {
-      post: { ...post, tldr: post.tldr ?? [], publishedAt: iso(post.publishedAt) },
+      post: record,
       channels,
       own,
       original,
       results,
-      posting: await this.posting(post.id, ownIds),
+      posting: await this.posting(post.id, ownIds, targets.map((channel) => channel.id)),
+      reading: await this.reading(ownIds),
     }
   }
 
@@ -525,11 +537,69 @@ export class PostgresSharingRepository {
   }
 
   /**
-   * The channels of post `postId` whose automatic post is waiting or running. While the post's
-   * `blog.publish` job still waits (it queues the automatic posts once the website shows the
-   * post), every automatic channel counts, so its row says posting rather than offering Post now.
+   * Asks for the numbers of post `postId`'s posted copy on channel `channelId` now, without
+   * waiting for the hourly read: queues a `blog.share-read` job unless one waits already. Refused
+   * with `CHANNEL_NOT_FOUND` for a channel that is gone or archived, `NOT_READABLE` for a kind
+   * Seed cannot read, and `SHARE_NOT_FOUND` for a copy that is not posted or has no link. Writes
+   * one audit row on the post. Asking twice queues one job.
    */
-  private async posting(postId: string, shareIds: readonly string[]): Promise<Set<string>> {
+  async readShareNow(postId: string, channelId: string, actor: SharingActor): Promise<void> {
+    await this.sql.begin(async (tx) => {
+      const [channel] = await tx<{ kind: BlogChannelKind }[]>`
+        SELECT kind FROM blog_channels WHERE id = ${channelId} AND archived_at IS NULL
+      `
+      if (!channel) {
+        throw new BlogSharingError(`CHANNEL_NOT_FOUND`, `This channel does not exist any more.`)
+      }
+      if (!BLOG_READ_KINDS.has(channel.kind)) {
+        throw new BlogSharingError(`NOT_READABLE`, `Seed cannot read numbers from this channel.`)
+      }
+      const [share] = await tx<{ id: string }[]>`
+        SELECT id FROM blog_post_shares
+        WHERE post_id = ${postId} AND channel_id = ${channelId} AND status = 'posted'
+          AND url IS NOT NULL
+        FOR UPDATE
+      `
+      if (!share) {
+        throw new BlogSharingError(`SHARE_NOT_FOUND`, `This post is not posted on this channel.`)
+      }
+      const [waiting] = await tx`
+        SELECT 1 FROM outbox_events
+        WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${share.id}
+          AND event_kind = ${BLOG_SHARE_READ_JOB} AND processed_at IS NULL
+      `
+      if (!waiting) await enqueueJob(tx, BLOG_SHARE_READ_JOB, share.id, { inMs: 0 })
+      await tx`
+        INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, entity_id, details)
+        VALUES (
+          ${BLOG_SHARING_AUDIT_KINDS.shareReadAsked}, ${actor.userId}, ${actor.requestId},
+          ${BLOG_POST_ENTITY}, ${postId}, ${tx.json({ channelId, kind: channel.kind })}
+        )
+      `
+    })
+  }
+
+  /** The channels among shares `shareIds` whose "Read numbers now" job waits or runs. */
+  private async reading(shareIds: readonly string[]): Promise<Set<string>> {
+    if (shareIds.length === 0) return new Set()
+    const rows = await this.sql<{ channelId: string }[]>`
+      SELECT share.channel_id FROM blog_post_shares share
+      JOIN outbox_events job ON job.aggregate_id = share.id
+      WHERE share.id IN ${this.sql(shareIds)} AND job.aggregate_type = ${JOB_AGGREGATE}
+        AND job.processed_at IS NULL AND job.event_kind = ${BLOG_SHARE_READ_JOB}
+    `
+    return new Set(rows.map((row) => row.channelId))
+  }
+
+  /**
+   * Channels with a waiting or running job, including the channels a pending `blog.publish`
+   * would queue once the website shows the post.
+   */
+  private async posting(
+    postId: string,
+    shareIds: readonly string[],
+    publishTargets: string[],
+  ): Promise<Set<string>> {
     const rows = await this.sql<{ channelId: string }[]>`
       SELECT share.channel_id FROM blog_post_shares share
       JOIN outbox_events job ON job.aggregate_id = share.id
@@ -542,9 +612,8 @@ export class PostgresSharingRepository {
       WHERE channel.kind = 'devto' AND job.aggregate_type = ${JOB_AGGREGATE}
         AND job.processed_at IS NULL AND job.event_kind = ${BLOG_CROSSPOST_JOB}
       UNION
-      SELECT channel.id FROM blog_channels channel
-      JOIN outbox_events job ON job.aggregate_id = ${postId}
-      WHERE channel.auto_post AND channel.archived_at IS NULL
+      SELECT unnest(${publishTargets}::uuid[]) FROM outbox_events job
+      WHERE job.aggregate_id = ${postId}
         AND job.aggregate_type = ${JOB_AGGREGATE} AND job.processed_at IS NULL
         AND job.event_kind = ${BLOG_PUBLISH_JOB}
     `

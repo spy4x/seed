@@ -3,12 +3,12 @@
 `capture.ts` makes the product pictures of the public website and its Open Graph images. Its output
 is committed: the website serves the files, nothing builds them at deploy time.
 
-| Output                                       | What it is                                     |
-| -------------------------------------------- | ---------------------------------------------- |
-| `static/shots/<name>-<light\|dark>-<w>.webp` | Product screenshots, in each theme and width   |
-| `static/og/<page>.png`                       | 1200×630 social card per page, from `og.html`  |
-| `screenshots/.out/masters/`                  | Full-resolution PNG masters (gitignored)       |
-| `screenshots/.out/cache/`                    | The two Geist fonts the cards use (gitignored) |
+| Output                                       | What it is                                      |
+| -------------------------------------------- | ----------------------------------------------- |
+| `static/shots/<name>-<light\|dark>-<w>.webp` | Product screenshots, the themes and widths used |
+| `static/og/<page>.png`                       | 1200×630 social card per page, from `og.html`   |
+| `screenshots/.out/masters/`                  | Full-resolution PNG masters (gitignored)        |
+| `screenshots/.out/cache/`                    | The two Geist fonts the cards use (gitignored)  |
 
 ## Run it
 
@@ -31,20 +31,21 @@ A screen that fails is listed at the end and the run exits 1; the others are sti
   the way the e2e tests do. Pro comes from a signed webhook of the development billing provider,
   so no Stripe account is needed. Every id it makes is a UUID version 7.
 - Gives Ada three notifications from three other groups and two-factor sign-in.
-- Photographs each screen in light and dark with reduced motion, a hidden caret, no transitions,
-  and a clock fixed a few minutes after the data was made, so every time reads "3 minutes ago".
+- Photographs each screen in the themes the site uses, with reduced motion, a hidden caret, no
+  transitions, and a clock fixed a few minutes after the data was made, so every time reads "3
+  minutes ago". It delivers only the pictures a page, a post or a link-preview card draws:
+  `static/shots/` holds nothing else, bar the hand-made `pursekin-overview-*` files.
 
-| Screen             | Form               | Delivered widths          |
-| ------------------ | ------------------ | ------------------------- |
-| `notes`            | desktop and mobile | 1280, 800, 640 / 780, 390 |
-| `palette`          | desktop            | 1280, 800, 640            |
-| `profile-security` | desktop            | 1280, 800, 640            |
-| `group-members`    | desktop            | 1280, 800, 640            |
-| `billing`          | desktop            | 1280, 800, 640            |
-| `billing-plan`     | mobile, plan only  | 780, 390                  |
-| `notifications`    | desktop            | 1280, 800, 640            |
-| `activity`         | desktop            | 1280, 800, 640            |
-| `sign-in`          | mobile             | 780, 390                  |
+| Screen             | Form              | Themes      | Delivered widths |
+| ------------------ | ----------------- | ----------- | ---------------- |
+| `notes`            | desktop           | dark        | 1280, 800, 640   |
+| `palette`          | desktop           | dark        | 800              |
+| `profile-security` | desktop           | light, dark | 1280, 800, 640   |
+| `group-members`    | desktop           | dark        | 1280, 800        |
+| `billing`          | desktop           | light, dark | 1280, 800, 640   |
+| `billing-plan`     | mobile, plan only | dark        | 780              |
+| `notifications`    | desktop           | light, dark | 1280, 800, 640   |
+| `activity`         | desktop           | light, dark | 1280, 800, 640   |
 
 Desktop is a 1280×800 viewport at device scale 2, mobile a 390×844 viewport at device scale 3.
 `billing-plan` keeps only the 390×208 part of the phone's billing tab that shows the plan, which is
@@ -78,7 +79,8 @@ full-colour PNG when it fits 150 KB and a 256-colour one when it does not.
 ## Fonts
 
 The cards use Geist Sans and Geist Mono from the `geist` npm package, pinned to 1.7.2 in
-`capture.ts`. The script downloads that tarball from the npm registry once, checks it against the
-registry's SHA-512 integrity, and unpacks the two variable fonts into `.out/cache`. Geist is under
+`capture.ts`. Each run checks both cached files against their SHA-512 hashes. If either is
+missing or corrupt, the script downloads the package, verifies the archive before unpacking it
+and checks both fonts again. A failed image load reports the screenshot path. Geist is under
 the SIL Open Font License. `og.html` loads nothing from outside: capture.ts serves it, the fonts
 and the screenshots from a made-up origin and blocks every other request.

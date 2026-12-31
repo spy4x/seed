@@ -8,12 +8,12 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { enqueueJob } from "@server/jobs/jobs.ts"
-import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 import { PASSWORD_RESET_MAIL_JOB } from "@server/jobs/password-reset-mail.ts"
 import { applyMigrations, migrationNames } from "./migrations.ts"
 
 /**
- * The migration that swaps mailed links for mailed codes (#752), on a database that still holds
+ * The migration that swaps mailed links for mailed codes, on a database that still holds
  * link and reset mails queued before it. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME`
  * (`test:integration:throwaway`); it fails when they are missing rather than skipping.
  */
@@ -56,20 +56,20 @@ Deno.test("mails queued before the code migration are dropped or end quietly, an
         return Promise.resolve({ ok: true as const, id: String(sent.length) })
       },
     } as unknown as EmailSender
-    const logged: string[] = []
-    const processor = createOutboxProcessor(sql, {
+    const { lines, log } = capturingLogger()
+    const processor = loggingProcessor(sql, {
       store: createPostgresAuthStore(sql),
       sender,
       brand: { webAppUrl: "http://app.localhost" },
-      log: (line) => logged.push(line),
-    })
+      log: () => {},
+    }, log)
     const result = await processor.drainOnce()
     expect({ published: result.published, failed: result.failed }).toEqual({
       published: 1,
       failed: 0,
     })
     expect(sent).toEqual([])
-    expect(logged).toEqual([])
+    expect(lines).toEqual([])
   } finally {
     await sql.end({ timeout: 5 })
     await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`

@@ -14,7 +14,7 @@ import { PostgresBlogComments } from "@server/blog/postgres-comments.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The comments' repository (#625) against a real Postgres with every migration applied: a new
+ * The comments' repository against a real Postgres with every migration applied: a new
  * comment waits, only approved ones are listed, a post that is not live takes none, moderation is
  * idempotent and audited, and a comment goes with its author and its post.
  *

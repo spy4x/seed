@@ -25,8 +25,9 @@ import type {
 import { OUTBOX_RETENTION_DAYS } from "@server/jobs/jobs.ts"
 import { describeRepeat, type JobDefinition, JOBS } from "@server/jobs/registry.ts"
 import type { APIContext } from "../../_types.ts"
+import type { AppDbBase } from "../../services/db-base.ts"
 import type { AdminApiModule } from "./module.ts"
-import { errorResponse } from "../../services/error-response.ts"
+import { errorResponse, validationResponse } from "../../services/error-response.ts"
 
 export const ADMIN_JOB_NOT_FOUND =
   `No job has this id. It may have been removed a week after it finished.`
@@ -39,6 +40,9 @@ export const ADMIN_REPEATING_JOB_NOT_FOUND = `No repeating job has this name.`
 
 /** A job's id in the path: the outbox row's UUID. */
 const jobId = type(`string.uuid`)
+const retryLimit = type(`string.integer.parse`).to(
+  `1 <= number.integer <= ${ADMIN_JOBS_RETRY_ALL_MAX}`,
+)
 
 /** The Jobs module's reads and actions; each action writes its audit row in one transaction. */
 export interface AdminJobsStore {
@@ -53,7 +57,12 @@ export interface AdminJobsStore {
   ): Promise<Map<string, AdminJobPhoto>>
   repeating(kinds: readonly string[]): Promise<RepeatingJobRuns[]>
   retry(id: string, operatorId: number, requestId: string | null): Promise<AdminJobActionOutcome>
-  retryAll(operatorId: number, requestId: string | null, limit: number): Promise<number>
+  retryAll(
+    operatorId: number,
+    requestId: string | null,
+    limit: number,
+    match: AdminJobMatch | null,
+  ): Promise<number>
   runNow(id: string, operatorId: number, requestId: string | null): Promise<AdminJobActionOutcome>
   runRepeatingNow(
     kind: string,
@@ -98,7 +107,7 @@ export function jobMatch(query: string, registry: readonly JobDefinition[]): Adm
  *   kind may not be cancelled (the registry's `cannotCancel`, sent as the error).
  * - `POST /jobs/repeating/:kind/run-now`: the repeating job's next run becomes due now. 409 while
  *   it runs.
- * - `POST /jobs/retry-failed`: every failed job runs again, up to {@link ADMIN_JOBS_RETRY_ALL_MAX}.
+ * - `POST /jobs/retry-failed?q=&limit=`: retry matching failures up to the confirmed limit.
  *
  * Every action writes an audit entry naming the operator, the request and the job's kind.
  */
@@ -223,10 +232,15 @@ export function createAdminJobsRoutes(dependencies: AdminJobsRouteDependencies):
       return c.json({ job: null })
     })
     .post(`/jobs/retry-failed`, limit, async (c) => {
+      const params = new URL(c.req.url).searchParams
+      const max = retryLimit(params.get(`limit`) ?? String(ADMIN_JOBS_RETRY_ALL_MAX))
+      if (max instanceof type.errors) return validationResponse(c, max)
+      const { query } = parseAdminJobFilter(params)
       const retried = await jobs.retryAll(
         c.get(`auth`)!.user.id,
         c.get(`requestId`) ?? null,
-        ADMIN_JOBS_RETRY_ALL_MAX,
+        max,
+        jobMatch(query, registry),
       )
       return c.json({ retried })
     })
@@ -244,6 +258,15 @@ export function createAdminJobsRoutes(dependencies: AdminJobsRouteDependencies):
     .post(`/jobs/:id/cancel`, limit, act(`cancel`))
 }
 
+/** Jobs operations shared by the admin routes and operator MCP. Retry and its audit commit together. */
+export function operatorJobs(db: AppDbBase): Pick<AdminJobsStore, `list` | `retry`> {
+  return {
+    list: (filter, match) => db.adminJobs.list(filter, match),
+    retry: (id, operatorId, requestId) =>
+      db.begin((tx) => tx.adminJobs.retry(id, operatorId, requestId)),
+  }
+}
+
 /** The Jobs module: every job's runs, the repeating jobs, and run again, run now and cancel. */
 export const jobsAdminModule: AdminApiModule = {
   id: `jobs`,
@@ -253,16 +276,14 @@ export const jobsAdminModule: AdminApiModule = {
       languages: catalog.settings.languages,
       // Read at call time: the routes are built before any request, and with no database in tests.
       jobs: {
-        list: (filter, match) => db.adminJobs.list(filter, match),
+        ...operatorJobs(db),
         job: (id) => db.adminJobs.job(id),
         user: (table, aggregateId) => db.adminJobs.user(table, aggregateId),
         group: (groupId) => db.adminJobs.group(groupId),
         photos: (imageIds, languages) => db.adminJobs.photos(imageIds, languages),
         repeating: (kinds) => db.adminJobs.repeating(kinds),
-        retry: (id, operatorId, requestId) =>
-          db.begin((tx) => tx.adminJobs.retry(id, operatorId, requestId)),
-        retryAll: (operatorId, requestId, max) =>
-          db.begin((tx) => tx.adminJobs.retryAll(operatorId, requestId, max)),
+        retryAll: (operatorId, requestId, max, match) =>
+          db.begin((tx) => tx.adminJobs.retryAll(operatorId, requestId, max, match)),
         runNow: (id, operatorId, requestId) =>
           db.begin((tx) => tx.adminJobs.runNow(id, operatorId, requestId)),
         runRepeatingNow: (kind, operatorId, requestId) =>

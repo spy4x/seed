@@ -57,12 +57,13 @@ function webhook(
 
 describe("the billing webhook", () => {
   it("applies a signed subscription event for the group its checkout named", async () => {
-    const { applied, post } = webhook()
+    const { applied, logged, post } = webhook()
     const body = subscriptionEvent({ eventId: "evt_1", reference: groupId })
 
     const response = await post(body, await stripeSignature(body))
 
     expect(response.status).toBe(200)
+    expect(logged).toEqual([])
     expect(applied).toHaveLength(1)
     expect(applied[0]).toMatchObject({
       id: "evt_1",
@@ -71,22 +72,26 @@ describe("the billing webhook", () => {
     })
   })
 
-  it("refuses an unsigned event, a forged one and a replay outside the window, and applies none", async () => {
-    const { applied, post } = webhook()
+  it(`logs only a fixed error for each unsigned, forged, stale or tampered delivery`, async () => {
     const body = subscriptionEvent({ reference: groupId })
     const forged = await stripeSignature(body, "whsec_someone_else")
     const old = await stripeSignature(body, undefined, Math.floor(Date.now() / 1000) - 3600)
     const tampered = await stripeSignature(body)
 
-    const responses = [
-      await post(body, null),
-      await post(body, forged),
-      await post(body, old),
-      await post(body.replace("active", "canceled"), tampered),
-    ]
-
-    expect(responses.map((response) => response.status)).toEqual([400, 400, 400, 400])
-    expect(applied).toEqual([])
+    const deliveries = [
+      [body, null],
+      [body, forged],
+      [body, old],
+      [body.replace("active", "canceled"), tampered],
+    ] as const
+    for (const [payload, signature] of deliveries) {
+      const { applied, logged, details, post } = webhook()
+      const response = await post(payload, signature)
+      expect(response.status).toBe(400)
+      expect(applied).toEqual([])
+      expect(logged).toEqual([`error: billing webhook signature rejected`])
+      expect(details).toEqual([undefined])
+    }
   })
 
   it("answers a signed body it cannot read with 200, so the provider stops sending it", async () => {
@@ -161,6 +166,68 @@ describe("the billing webhook", () => {
     })
     expect("subscription" in applied[0] && applied[0].subscription).not.toHaveProperty("period")
     expect(logged).toEqual(["warn: billing event bills a price no plan maps to"])
+  })
+
+  for (
+    const [outcome, message] of [
+      [
+        "canceling",
+        "error: billing refused a paying subscription; the worker cancels and refunds it",
+      ],
+      [
+        "refused",
+        "error: billing refused a paying subscription that nothing cancels; cancel it in Stripe",
+      ],
+    ] as const
+  ) {
+    it(`logs a ${outcome} subscription as an error naming it and answers 200`, async () => {
+      const { logged, details, post } = webhook({ apply: () => Promise.resolve(outcome) })
+      const body = subscriptionEvent({ reference: groupId })
+
+      const response = await post(body, await stripeSignature(body))
+
+      expect(response.status).toBe(200)
+      expect(logged).toEqual([message])
+      const { id, data } = JSON.parse(body)
+      expect(details).toEqual([{ eventId: id, subscriptionId: data.object.id }])
+    })
+  }
+
+  it("logs nothing for a stale event", async () => {
+    const { logged, post } = webhook({ apply: () => Promise.resolve("stale") })
+    const body = subscriptionEvent({ reference: groupId })
+
+    expect((await post(body, await stripeSignature(body))).status).toBe(200)
+    expect(logged).toEqual([])
+  })
+
+  it("logs a purchase that names no group of this app as a warning and answers 200", async () => {
+    const event: BillingEvent = {
+      id: "evt_purchase",
+      type: BillingEventType.PurchaseCompleted,
+      occurredAt: new Date("2026-12-01T10:00:00Z"),
+      purchase: {
+        checkoutId: "cs_1",
+        productId: "credits",
+        quantity: 1,
+        customerId: null,
+        paymentId: "pi_1",
+        reference: null,
+        amount: 500,
+        currency: "eur",
+        decimals: 2,
+      },
+    }
+    const { logged, details, post } = webhook({
+      apply: () => Promise.resolve("ignored"),
+      provider: (fake) => ({ ...fake, parseEvent: () => Promise.resolve({ ok: true, event }) }),
+    })
+
+    const response = await post("{}", "t=1,v1=unchecked")
+
+    expect(response.status).toBe(200)
+    expect(logged).toEqual(["warn: billing purchase names no group"])
+    expect(details).toEqual([{ eventId: "evt_purchase", checkoutId: "cs_1" }])
   })
 
   describe("re-reading the subscription from the provider", () => {

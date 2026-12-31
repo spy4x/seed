@@ -31,6 +31,7 @@ import {
   VIDEO_PERSON_INDEX,
 } from "./fake-types.ts"
 import { fakeGroup, groupPeople, withImportedNotes } from "./fake-groups.ts"
+import { fakeCohortGroups } from "./fake-cohorts.ts"
 
 export {
   DAY,
@@ -80,6 +81,9 @@ const PLAN_ROTA: readonly (`active` | `canceled` | `ending` | `past_due` | `tria
   `trial`,
   `trial`,
 ]
+
+/** The place in {@link PLAN_ROTA} of the `active` group that started paying this week. */
+const NEW_PAYER_RANK = 7
 
 /** How often each kind of person signs in, per day: the share and the chance a day. */
 const HABITS = [
@@ -239,7 +243,7 @@ function fakeUsers(tools: Tools, now: Date): FakeUser[] {
     if (!user.verified || !tools.chance(0.55)) continue
     user.ownNotes = tools.sample(PERSONAL_NOTES, tools.int(1, 4))
       // Most right after they joined, fewer as time goes on.
-      .map((note) => ({ ...note, ago: Math.max(0, tools.between(user.joinedAgo - 30, 20, true)) }))
+      .map((note) => ({ ...note, ago: tools.between(user.joinedAgo - 30, 20, true) }))
       .sort((a, b) => b.ago - a.ago)
   }
   return users
@@ -269,8 +273,12 @@ function fakeSubscriptions(tools: Tools, groups: readonly FakeGroup[]): FakeSubs
         paymentsAgo: [],
       }
     }
-    const since = Math.max(2 * DAY, createdAgo - int(1, 10) * DAY)
-    const endedAgo = kind === `canceled` ? int(8, 20) * DAY : 0
+    // One group upgraded this week and one cancelled this week, so the dashboard's Retention
+    // section shows new paying and cancelled groups.
+    const since = rank === NEW_PAYER_RANK
+      ? int(2, 6) * DAY
+      : Math.max(2 * DAY, createdAgo - int(1, 10) * DAY)
+    const endedAgo = kind === `canceled` ? int(3, 6) * DAY : 0
     const paymentsAgo: number[] = []
     for (let at = since; at > endedAgo; at -= MONTH) paymentsAgo.push(at)
     const nextIn = MONTH - (since % MONTH)
@@ -320,7 +328,7 @@ function fakeNewsletter(
     failed: n === 1 ? 1 : 0,
   }))
   const readerDay = () =>
-    chance(0.25) ? Math.max(0, pick(SENT_ISSUES).daysAgo - int(0, 2)) : recentDay(tools, now, 120)
+    chance(0.25) ? pick(SENT_ISSUES).daysAgo - int(0, 2) : recentDay(tools, now, 120)
   const members = sample(groupPeople(users).filter((i) => users[i].blockedAgo === null), 28)
   const subscribers = members.map((i) => ({
     email: users[i].email,
@@ -335,7 +343,7 @@ function fakeNewsletter(
   }
   const unsubscribed = Array.from({ length: 5 }, () => ({
     email: uniquePerson(tools, names, taken).email,
-    ago: minuteOf(tools, Math.max(0, pick(SENT_ISSUES).daysAgo - int(0, 3))),
+    ago: minuteOf(tools, pick(SENT_ISSUES).daysAgo - int(0, 3)),
   }))
   return { subscribers, unsubscribed, issues }
 }
@@ -443,7 +451,9 @@ export function fakeDemoData(seed: number, now: Date): FakeDemoData {
   const newsletter = fakeNewsletter(tools, now, users, taken)
   const operator = fakeOperator(tools, now, users, subscriptions)
   addPasskeys(randomTools(seed + PASSKEY_SEED_OFFSET), users)
-  return { users, groups: [...groups, ...small], subscriptions, ...newsletter, operator }
+  const themed = [...groups, ...small]
+  const extra = fakeCohortGroups(seed, now, users, themed)
+  return { users, groups: [...themed, ...extra], subscriptions, ...newsletter, operator }
 }
 
 /** Passkeys draw from a stream of their own, so adding them moved no other fake row. */

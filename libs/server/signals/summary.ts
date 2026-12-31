@@ -6,7 +6,7 @@
  */
 import type { SignalsBundle } from "./bundle.ts"
 import type { ProductCounts } from "./product.ts"
-import { WEB_BREAKDOWNS, type WebBreakdown } from "./web.ts"
+import { rate, type WebBreakdown, type WebWindow } from "./web.ts"
 
 /** How each product count reads in the summary. */
 const PRODUCT_LABELS: Record<keyof ProductCounts, string> = {
@@ -26,6 +26,7 @@ const BREAKDOWN_LABELS: Record<WebBreakdown, string> = {
   entryPages: `Entry pages`,
   exitPages: `Exit pages`,
   events: `Events`,
+  missingPages: `Missing pages`,
 }
 
 /** Breakdown rows the summary shows; `signals.json` has them all. */
@@ -42,6 +43,17 @@ function versus(now: number | null | undefined, before: number | null | undefine
   if (before === 0) return `${now} (was 0)`
   const change = Math.round((now - before) / before * 100)
   return `${now} (${change >= 0 ? `+` : ``}${change}%)`
+}
+
+/** Visits that did not bounce, or `undefined` without totals. */
+const pastOnePage = (totals: WebWindow[`totals`]) =>
+  totals ? totals.visits - totals.bounces : undefined
+
+/** {@link pastOnePage} as a percent of visits, with at most one decimal. */
+function shareOfVisits(totals: WebWindow[`totals`]): string {
+  if (!totals) return `–`
+  const share = rate(pastOnePage(totals)!, totals.visits)
+  return share === null ? `no visits` : `${Math.round(share * 1000) / 10}%`
 }
 
 /** The bundle as Markdown: the period, what ran and failed, then each collector's numbers. */
@@ -64,10 +76,10 @@ export function summarize(bundle: SignalsBundle): string {
       ``,
       `## Web`,
       ``,
-      `| Days | Visitors | Visits | Page views | Bounces | Goal${
+      `| Days | Visitors | Visits | Page views | Bounces | Past one page | Share of visits | Goal${
         bundle.web.goal ? ` (${cell(bundle.web.goal)})` : ``
       } | Goal per visitor |`,
-      `| --- | --- | --- | --- | --- | --- | --- |`,
+      `| --- | --- | --- | --- | --- | --- | --- | --- | --- |`,
     )
     for (const window of bundle.web.windows) {
       const { totals, previous } = window
@@ -76,11 +88,13 @@ export function summarize(bundle: SignalsBundle): string {
           versus(totals?.visits, previous?.visits)
         } | ${versus(totals?.pageviews, previous?.pageviews)} | ${
           versus(totals?.bounces, previous?.bounces)
-        } | ${cell(window.goal)} | ${cell(window.goalRate)} |`,
+        } | ${versus(pastOnePage(totals), pastOnePage(previous))} | ${shareOfVisits(totals)} | ${
+          cell(window.goal)
+        } | ${cell(window.goalRate)} |`,
       )
     }
     const week = bundle.web.windows.find((window) => window.days === 7)
-    for (const name of Object.keys(WEB_BREAKDOWNS) as WebBreakdown[]) {
+    for (const name of Object.keys(BREAKDOWN_LABELS) as WebBreakdown[]) {
       const rows = week?.breakdowns?.[name]
       if (!rows?.length) continue
       const top = rows.slice(0, SUMMARY_ROWS).map((row) => `${row.value} (${row.count})`)
@@ -99,6 +113,35 @@ export function summarize(bundle: SignalsBundle): string {
         `| New rows in ${cell(main.name)} | ${main.created.current} | ${main.created.previous} |`,
       )
     }
+  }
+  if (bundle.ops) {
+    const {
+      errors,
+      slowRequests,
+      failedPipelines,
+      firingAlertsNow,
+      unresolvedNow,
+      failingChecksNow,
+    } = bundle.ops
+    lines.push(``, `## Operations`, ``)
+    if (errors || slowRequests || failedPipelines) {
+      lines.push(`| Count | This period | Before |`, `| --- | --- | --- |`)
+      if (errors) lines.push(`| Error logs | ${errors.current.total} | ${errors.previous.total} |`)
+      if (slowRequests) {
+        lines.push(`| Requests over 1 s | ${slowRequests.current} | ${slowRequests.previous} |`)
+      }
+      if (failedPipelines) {
+        lines.push(
+          `| Failed pipelines (recent runs) | ${failedPipelines.current} | ${failedPipelines.previous} |`,
+        )
+      }
+      lines.push(``)
+    }
+    if (firingAlertsNow !== undefined) lines.push(`- Firing alerts now: ${firingAlertsNow}`)
+    if (unresolvedNow !== undefined) {
+      lines.push(`- Unresolved issues now (first page): ${unresolvedNow}`)
+    }
+    if (failingChecksNow !== undefined) lines.push(`- Failing checks now: ${failingChecksNow}`)
   }
   return `${lines.join(`\n`)}\n`
 }

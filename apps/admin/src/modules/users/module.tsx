@@ -8,13 +8,13 @@ import {
   adminUsersExportPath,
   parseAdminUserFilter,
 } from "@domain/identity"
-import { ADMIN_PATHS } from "@ui/admin-frame.tsx"
-import { adminUserName, AdminUsersScreen } from "@ui/admin-users-screen.tsx"
-import { type AdminAction, adminUserPageCommands, AdminUserScreen } from "@ui/admin-user-screen.tsx"
-import { AdminPersonDataExportsPanel } from "@ui/admin-person-data-exports.tsx"
+import { ADMIN_PATHS } from "@ui/admin/frame.tsx"
+import { adminUserName, AdminUsersScreen } from "@ui/admin/users-screen.tsx"
+import { type AdminAction, adminUserPageCommands, AdminUserScreen } from "@ui/admin/user-screen.tsx"
+import { AdminPersonDataExportsPanel } from "@ui/admin/person-data-exports.tsx"
 import { operatorOf } from "../../state.ts"
 import { usePageCommands } from "../../page-commands.ts"
-import { useAdminText } from "@ui/i18n.ts"
+import { useAdminText } from "@ui/shell/i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { createUsersState, type UsersState } from "./state.ts"
 
@@ -69,8 +69,8 @@ function UserView(
   const id = params.id ?? ""
   const userId = /^[1-9]\d{0,9}$/.test(id) ? Number(id) : null
   useEffect(() => {
-    state.leaveDialog()
     if (userId !== null) state.loadPerson(userId)
+    return state.leaveDialog
   }, [userId])
   const person = state.person.value
   const dialog = state.dialog.value
@@ -93,6 +93,10 @@ function UserView(
     }
   }, [detail?.user.id])
   const operator = operatorOf(context.operator)
+  const viewAs = {
+    on: context.moduleIds.value?.has(`view-as`) ?? false,
+    demo: context.demoAdmin?.value === true,
+  }
   const onTab = (next: string) =>
     context.navigate(next === `overview` ? path : `${path}?tab=${encodeURIComponent(next)}`, {
       replace: true,
@@ -108,6 +112,7 @@ function UserView(
   usePageCommands(adminUserPageCommands(t, {
     detail,
     operator,
+    viewAs,
     extraTabs: context.personTabs.map((extra) => ({ id: extra.id, key: extra.label })),
   }, { onTab, onOpenDialog: openFromPalette }))
   return (
@@ -115,6 +120,7 @@ function UserView(
       detail={detail}
       error={userId === null ? t.t(`AdminUser.notFound`) : current ? person.error : null}
       operator={operator}
+      viewAs={viewAs}
       tab={tab}
       onTab={onTab}
       extraTabs={extraTabs}

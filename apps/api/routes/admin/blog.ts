@@ -41,6 +41,7 @@ import {
   type SharingGaps,
 } from "@server/blog/postgres-sharing-repository.ts"
 import { createWebsiteStats } from "../../services/website-stats.ts"
+import { createAdminBlogImageRoutes, createAdminBlogImages } from "./blog-images.ts"
 import { createAdminSharingRoutes } from "./blog-sharing.ts"
 import { createBlogVideoApprovalRoutes } from "./blog-video-approval.ts"
 import { createBlogVideoApproval } from "../../services/blog-video-approval.ts"
@@ -371,6 +372,7 @@ export const blogAdminModule: AdminApiModule = {
       files,
       subscribers,
       limit,
+      uploads,
       now,
       siteUrl,
       websiteStats,
@@ -408,6 +410,9 @@ export const blogAdminModule: AdminApiModule = {
         limit,
         approval: createBlogVideoApproval({ db, sql, files }),
       }),
+    ).route(
+      `/`,
+      createAdminBlogImageRoutes({ limit, uploads, images: createAdminBlogImages(sql, files) }),
     )
   },
 }

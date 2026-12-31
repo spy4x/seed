@@ -20,7 +20,7 @@ import { PASSWORD_NOT_SET_MESSAGE, requestOf } from "./api-tokens.ts"
 /** Options for {@link createOperatorTokens}: the upload tokens' own, with the same meaning. */
 export type OperatorTokensOptions = BlogUploadTokensOptions
 
-/** The operator token operations the routes, and later the operator MCP server, call. */
+/** The operator token operations the routes and the operator MCP server call. */
 export interface OperatorTokens {
   /** Every live operator token, of every operator, newest first. Never a secret or a hash. */
   list(): Promise<OperatorToken[]>

@@ -1,3 +1,5 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
+import { callNote, seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
 import { expect, test } from "./fixtures/stack.ts"
@@ -47,11 +49,7 @@ async function sharedGroup(
   member: string,
 ): Promise<string> {
   const groupId = uuidV7()
-  const created = await owner.request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id: groupId, name },
-  })
-  expect(created.status(), await created.text()).toBe(201)
+  await seedGroup(owner.request, headers, { id: groupId, name })
   await payForGroup(owner.request, apiBase, groupId)
   const added = await request.post(`${apiBase}/api/test/add-member`, {
     data: { login: member, groupId, role: VIEWER },
@@ -158,7 +156,7 @@ test.describe("notes in a shared group", () => {
     }
   })
 
-  test("a viewer cannot create, edit or delete a note over REST", async ({ browser, request }) => {
+  test("a viewer cannot create, edit or delete a note through the call endpoint", async ({ browser, request }) => {
     const owner = "e2e_notes_rest_owner@example.com"
     const member = "e2e_notes_rest_viewer@example.com"
     const baseURL = test.info().project.use.baseURL
@@ -170,26 +168,30 @@ test.describe("notes in a shared group", () => {
       const ownerPage = await ownerContext.newPage()
       await signInOnline(ownerPage, owner)
       const groupId = await sharedGroup(ownerPage, request, "Read only", member)
-      const notes = `${apiBase}/api/groups/${groupId}/notes`
       const noteId = uuidV7()
-      const created = await ownerPage.request.post(notes, {
-        headers,
-        data: { id: noteId, title: "Owner's note", body: "" },
+      await seedNote(ownerPage.request, headers, {
+        groupId,
+        id: noteId,
+        title: "Owner's note",
+        body: "",
       })
-      expect(created.status(), await created.text()).toBe(201)
 
       const memberPage = await memberContext.newPage()
       await signInOnline(memberPage, member)
+      const target = { groupId, id: noteId, version: 1 }
       const refused = [
-        await memberPage.request.post(notes, {
-          headers,
-          data: { id: uuidV7(), title: "Mine", body: "" },
+        await callNote(memberPage.request, headers, `note.create`, {
+          groupId,
+          id: uuidV7(),
+          title: "Mine",
+          body: "",
         }),
-        await memberPage.request.patch(`${notes}/${noteId}`, {
-          headers,
-          data: { title: "Changed", body: "", version: 1 },
+        await callNote(memberPage.request, headers, `note.update`, {
+          ...target,
+          title: "Changed",
+          body: "",
         }),
-        await memberPage.request.delete(`${notes}/${noteId}`, { headers, data: { version: 1 } }),
+        await callNote(memberPage.request, headers, `note.delete`, target),
       ]
       for (const response of refused) {
         expect(response.status()).toBe(403)
@@ -197,7 +199,7 @@ test.describe("notes in a shared group", () => {
       }
 
       // The viewer still reads it, unchanged.
-      const read = await memberPage.request.get(`${notes}/${noteId}`)
+      const read = await memberPage.request.get(`${apiBase}/api/groups/${groupId}/notes/${noteId}`)
       expect(read.status()).toBe(200)
       expect((await read.json()).note).toMatchObject({ title: "Owner's note", version: 1 })
     } finally {
@@ -219,11 +221,12 @@ test.describe("notes in a shared group", () => {
       const ownerPage = await ownerContext.newPage()
       await signInOnline(ownerPage, owner)
       const groupId = await sharedGroup(ownerPage, request, "Viewer team", member)
-      const created = await ownerPage.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-        headers,
-        data: { id: uuidV7(), title: "Owner's note", body: "Read me" },
+      await seedNote(ownerPage.request, headers, {
+        groupId,
+        id: uuidV7(),
+        title: "Owner's note",
+        body: "Read me",
       })
-      expect(created.status(), await created.text()).toBe(201)
 
       const memberPage = await memberContext.newPage()
       await signInOnline(memberPage, member)
@@ -258,18 +261,15 @@ test.describe("notes in a shared group", () => {
       await signInOnline(page, owner)
       const selectedBefore = await (await page.request.get(`${apiBase}/api/groups/selected`)).json()
       const otherGroup = uuidV7()
-      const created = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: otherGroup, name: "Other team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(page.request, headers, { id: otherGroup, name: "Other team" })
       await payForGroup(page.request, apiBase, otherGroup)
       const noteId = uuidV7()
-      const note = await page.request.post(`${apiBase}/api/groups/${otherGroup}/notes`, {
-        headers,
-        data: { id: noteId, title: "Elsewhere", body: "" },
+      await seedNote(page.request, headers, {
+        groupId: otherGroup,
+        id: noteId,
+        title: "Elsewhere",
+        body: "",
       })
-      expect(note.status(), await note.text()).toBe(201)
       expect(selectedBefore.groupId).not.toBe(otherGroup)
 
       await gotoApp(page, `/notes/${noteId}`, page.locator("[data-e2e=shell-ws-status]"))
@@ -306,18 +306,15 @@ test.describe("notes in a shared group", () => {
       const strangerPage = await strangerContext.newPage()
       await signInOnline(strangerPage, stranger)
       const theirGroup = uuidV7()
-      const created = await strangerPage.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: theirGroup, name: "Their secret group" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(strangerPage.request, headers, { id: theirGroup, name: "Their secret group" })
       await payForGroup(strangerPage.request, apiBase, theirGroup)
       const theirNote = uuidV7()
-      const note = await strangerPage.request.post(`${apiBase}/api/groups/${theirGroup}/notes`, {
-        headers,
-        data: { id: theirNote, title: "Theirs", body: "" },
+      await seedNote(strangerPage.request, headers, {
+        groupId: theirGroup,
+        id: theirNote,
+        title: "Theirs",
+        body: "",
       })
-      expect(note.status(), await note.text()).toBe(201)
 
       const page = await ownerContext.newPage()
       await signInOnline(page, owner)
@@ -401,26 +398,23 @@ test.describe("notes in a shared group", () => {
     }
   })
 
-  test("the group rail, the palette and a g shortcut ask before dropping unsaved text, and staying keeps it", async ({ browser, request }) => {
+  test("the group rail, the palette, a g shortcut and Sign out ask before dropping unsaved text, and staying keeps it", async ({ browser, request }) => {
     const owner = "e2e_notes_unsaved_code_nav@example.com"
     await cleanup(request, owner)
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL })
     try {
       await signUp(request, owner)
       const teamId = uuidV7()
-      const team = await request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: teamId, name: "Team B" },
-      })
-      expect(team.status(), await team.text()).toBe(201)
+      await seedGroup(request, headers, { id: teamId, name: "Team B" })
       await payForGroup(request, apiBase, teamId)
       const page = await context.newPage()
       await signInOnline(page, owner)
-      const teamNote = await page.request.post(`${apiBase}/api/groups/${teamId}/notes`, {
-        headers,
-        data: { id: uuidV7(), title: "Zebra plan", body: "" },
+      await seedNote(page.request, headers, {
+        groupId: teamId,
+        id: uuidV7(),
+        title: "Zebra plan",
+        body: "",
       })
-      expect(teamNote.status(), await teamNote.text()).toBe(201)
       const selected = async () =>
         (await (await page.request.get(`${apiBase}/api/groups/selected`)).json()).groupId
       const before = await selected()
@@ -448,13 +442,19 @@ test.describe("notes in a shared group", () => {
       await page.keyboard.press("Control+k")
       const palette = page.locator("[data-e2e=search]")
       await palette.getByRole("combobox").fill("Zebra plan")
-      await palette.getByRole("option", { name: "Zebra plan", exact: true }).click()
+      // A row is named by all it shows, its title first.
+      await palette.getByRole("option", { name: /^Zebra plan( |$)/ }).click()
       await stay()
 
       // A g shortcut, which binds only outside a text field.
       await title.blur()
       await page.keyboard.press("g")
       await page.keyboard.press("n")
+      await stay()
+
+      // Sign out in the account menu; `stay` then reads the selected group, so the session holds.
+      await page.locator("[data-e2e=account-menu-button]").click()
+      await page.getByRole("menuitem", { name: "Sign out" }).click()
       await stay()
     } finally {
       await context.close()
@@ -469,20 +469,12 @@ test.describe("notes in a shared group", () => {
     try {
       await signUp(request, owner)
       const groupId = uuidV7()
-      const created = await request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Upload team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(request, headers, { id: groupId, name: "Upload team" })
       await payForGroup(request, apiBase, groupId)
       const page = await context.newPage()
       await signInOnline(page, owner)
       const noteId = uuidV7()
-      const note = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-        headers,
-        data: { id: noteId, title: "Scan", body: "" },
-      })
-      expect(note.status(), await note.text()).toBe(201)
+      await seedNote(page.request, headers, { groupId, id: noteId, title: "Scan", body: "" })
       await openNotes(page, "Upload team")
       // The file's upload never finishes, so the note keeps an unsent file.
       await page.route("**/e2e-files/**", (route) => {
@@ -522,11 +514,7 @@ test.describe("notes in a shared group", () => {
     try {
       await signUp(request, owner)
       const groupId = uuidV7()
-      const created = await request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Focus team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(request, headers, { id: groupId, name: "Focus team" })
       await payForGroup(request, apiBase, groupId)
       const page = await context.newPage()
       await signInOnline(page, owner)
@@ -540,9 +528,9 @@ test.describe("notes in a shared group", () => {
 
       // An upload, a removal or another member's change re-reads the person's groups. The page
       // stays drawn while that read runs, so focus stays on the control the person was on.
-      const renamed = await page.request.patch(`${apiBase}/api/groups/${groupId}`, {
-        headers,
-        data: { name: "Focus team 2" },
+      const renamed = await callCommand(page.request, headers, `group.rename`, {
+        groupId,
+        name: "Focus team 2",
       })
       expect(renamed.ok(), await renamed.text()).toBe(true)
       await expect(page.locator("[data-e2e=notes-group]")).toHaveText("Focus team 2")
@@ -574,11 +562,12 @@ test.describe("notes in a shared group", () => {
       await signInOnline(page, owner)
       const { groupId } = await (await page.request.get(`${apiBase}/api/groups/selected`)).json()
       const noteId = uuidV7()
-      const created = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-        headers,
-        data: { id: noteId, title: "Packing list", body: "Socks" },
+      await seedNote(page.request, headers, {
+        groupId,
+        id: noteId,
+        title: "Packing list",
+        body: "Socks",
       })
-      expect(created.status(), await created.text()).toBe(201)
       await gotoApp(page, `/notes/${noteId}`, page.locator("[data-e2e=shell-ws-status]"))
       await expect(page.locator("[data-e2e=note-title]")).toHaveValue("Packing list")
       const palette = page.locator("[data-e2e=search]")
@@ -599,7 +588,20 @@ test.describe("notes in a shared group", () => {
       const kept = await page.request.get(`${apiBase}/api/groups/${groupId}/notes/${noteId}`)
       expect(kept.status(), await kept.text()).toBe(200)
 
+      // Unsaved text asks first, with focus in the question (spy4x/seed#2536).
+      const body = page.locator("[data-e2e=note-body]")
+      const question = page.locator("dialog[open]").filter({ hasText: "Leave without saving?" })
+      await body.fill("Socks and a hat")
       await pick("clone", "Duplicate this note")
+      await expect.poll(() =>
+        question.evaluate((dialog) => dialog.contains(document.activeElement))
+      )
+        .toBe(true)
+      await question.getByRole("button", { name: "Stay" }).click()
+      await expect(body).toHaveValue("Socks and a hat")
+      await expect(page).toHaveURL(`/notes/${noteId}`)
+      await pick("clone", "Duplicate this note")
+      await question.getByRole("button", { name: "Leave" }).click()
       await expect(page).not.toHaveURL(`/notes/${noteId}`)
       await expect(page).toHaveURL(/\/notes\/[0-9a-f-]{36}$/)
       await expect(page.locator("[data-e2e=note-title]")).toHaveValue("Packing list (copy)")
@@ -620,11 +622,7 @@ test.describe("notes in a shared group", () => {
       await signInOnline(page, owner)
       const { groupId } = await (await page.request.get(`${apiBase}/api/groups/selected`)).json()
       const noteId = uuidV7()
-      const created = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-        headers,
-        data: { id: noteId, title: "Original", body: "" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedNote(page.request, headers, { groupId, id: noteId, title: "Original", body: "" })
 
       await gotoApp(page, `/notes/${noteId}`, page.locator("[data-e2e=shell-ws-status]"))
       const title = page.locator("[data-e2e=note-title]")
@@ -632,9 +630,12 @@ test.describe("notes in a shared group", () => {
       await title.fill("Mine")
 
       // Someone else saves first, so this save is refused for a stale version.
-      const theirs = await page.request.patch(`${apiBase}/api/groups/${groupId}/notes/${noteId}`, {
-        headers,
-        data: { title: "Theirs", body: "", version: 1 },
+      const theirs = await callNote(page.request, headers, `note.update`, {
+        groupId,
+        id: noteId,
+        title: "Theirs",
+        body: "",
+        version: 1,
       })
       expect(theirs.status(), await theirs.text()).toBe(200)
       await page.locator("[data-e2e=note-save]").click()
@@ -664,11 +665,7 @@ test.describe("the notes list", () => {
       const { groupId } = await (await request.get(`${apiBase}/api/groups/selected`)).json()
       // A second group gives the move bar somewhere to move to, so "Select" is in the menu.
       const teamId = uuidV7()
-      const team = await request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: teamId, name: "Team B" },
-      })
-      expect(team.status(), await team.text()).toBe(201)
+      await seedGroup(request, headers, { id: teamId, name: "Team B" })
       await payForGroup(request, apiBase, teamId)
       const titles = [
         "Quarterly planning notes for the team offsite, with every open question in one place",
@@ -676,16 +673,12 @@ test.describe("the notes list", () => {
         "Trip",
       ]
       for (const title of titles) {
-        const note = await request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-          headers,
-          data: { id: uuidV7(), title, body: "" },
-        })
-        expect(note.status(), await note.text()).toBe(201)
+        await seedNote(request, headers, { groupId, id: uuidV7(), title, body: "" })
       }
       const page = await context.newPage()
       await signInOnline(page, owner)
 
-      const rows = page.locator("[data-e2e=note-list] > li")
+      const rows = page.locator("[data-e2e=note-list] [role=listitem]")
       // Tall enough that no row sits under the phone's fixed tab bar: axe-core's target-size
       // rule counts a control the bar covers as too small, wherever the page happens to scroll.
       for (const width of [390, 1440]) {
@@ -706,7 +699,7 @@ test.describe("the notes list", () => {
         for (const row of await rows.all()) {
           const link = await row.locator("[data-e2e=note-item-title] a").evaluate((element) => {
             const after = getComputedStyle(element, "::after")
-            const area = element.closest("li > div")!.getBoundingClientRect()
+            const area = element.closest("[role=listitem] > div")!.getBoundingClientRect()
             return { position: after.position, right: area.right }
           })
           const menu = (await row.locator("[data-e2e=note-menu]").boundingBox())!

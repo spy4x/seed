@@ -4,7 +4,7 @@
 import type { JSX } from "preact"
 import { Breadcrumbs } from "@spy4x/preact-ui/breadcrumbs"
 import { Button } from "@spy4x/preact-ui/button"
-import { apiDocsOn } from "@ui/progressive.tsx"
+import { apiDocsOn } from "@ui/shell/progressive.tsx"
 import { API_DOCS_PATH } from "../../../api-docs.ts"
 import { DOC_SLUGS, DOCS_INDEX, DOCS_PATH, PUBLISHED_DOCS, readDoc } from "../../../docs-site.ts"
 import { DEFAULT_LANGUAGE } from "../../../languages.ts"

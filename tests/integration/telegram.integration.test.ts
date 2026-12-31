@@ -22,7 +22,7 @@ import { issuePasswordReset } from "../../libs/server/auth/password-reset.ts"
 import { insertUser, withSchema } from "./group-team.ts"
 
 /**
- * Linking a Telegram chat (#269) against a real Postgres built from schema.sql, with a fake
+ * Linking a Telegram chat against a real Postgres built from schema.sql, with a fake
  * Telegram API: a code links once and only for ten minutes, a notification reaches the linked
  * chat and stops after unlinking, and an operator removes a person's link with its audit row.
  * Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when
@@ -153,12 +153,22 @@ Deno.test(`telegram: a notification reaches the linked chat, and none is sent af
       inline_keyboard: [[{ text: `Open`, url: `https://app.example.com/groups` }]],
     })
 
+    // Automatic uses the first device's language for the sentence and the button.
+    await sql`INSERT INTO user_preferences (user_id, first_locale) VALUES (${ada}, 'de-DE')`
+    await notify()
+    expect(await run()).toBe(1)
+    const second = telegram.calls.filter((call) => call.method === `sendMessage`)[1]
+    expect(second.params.text).toBe(`Du bist jetzt Betrachter in „Team“.`)
+    expect(second.params.reply_markup).toEqual({
+      inline_keyboard: [[{ text: `Öffnen`, url: `https://app.example.com/groups` }]],
+    })
+
     // Queued while linked, run after the unlink: the job sends nothing.
     await notify()
     await links.unlink(TG)
     await notify()
     expect(await run()).toBe(1)
-    expect(telegram.sent()).toHaveLength(1)
+    expect(telegram.sent()).toHaveLength(2)
     expect(await sql`SELECT 1 FROM telegram_messages`).toHaveLength(0)
   })
 })
@@ -186,23 +196,12 @@ Deno.test(`telegram: the outbox processor sends a queued notification through th
 
     const telegram = fakeTelegram()
     await notify()
-    await createOutboxProcessor(
-      sql,
-      mail,
-      null,
-      null,
-      0,
-      true,
-      null,
-      undefined,
-      null,
-      telegram.client,
-    ).drainOnce()
+    await createOutboxProcessor({ sql, mail, telegram: telegram.client }).drainOnce()
     expect(telegram.sent()).toEqual([`You're now a viewer in “Team”.`])
     expect(await sql`SELECT 1 FROM telegram_messages`).toHaveLength(0)
 
     await notify()
-    await createOutboxProcessor(sql, mail).drainOnce()
+    await createOutboxProcessor({ sql, mail }).drainOnce()
     expect(telegram.sent()).toHaveLength(1)
     expect(await sql`SELECT 1 FROM telegram_messages`).toHaveLength(0)
   })

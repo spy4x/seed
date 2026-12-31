@@ -1,5 +1,5 @@
 import { useLocation } from "wouter-preact"
-import { GroupsScreen } from "@ui/groups-screen.tsx"
+import { GroupsScreen } from "@ui/groups/groups-screen.tsx"
 import { groupsStore } from "../state/groups.ts"
 import { selectionStore } from "../state/selection.ts"
 import { MyInvitationsView } from "./InvitationView.tsx"

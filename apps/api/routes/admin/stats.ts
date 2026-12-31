@@ -3,9 +3,9 @@ import type { MiddlewareHandler } from "hono"
 import { type } from "arktype"
 import { catalogItemPath, catalogText } from "@domain/catalog"
 import {
+  type AdminStatsResponse,
   type WebsiteItemStatsResponse,
   websiteStatsPeriod,
-  type WebsiteStatsResponse,
 } from "@domain/identity"
 import { PostgresCatalog } from "@server/catalog/postgres-catalog.ts"
 import type { APIContext } from "../../_types.ts"
@@ -20,7 +20,7 @@ import type { AdminApiModule } from "./module.ts"
 /** What the Stats route calls. */
 export interface AdminWebsiteStatsRouteDependencies {
   limit: MiddlewareHandler<APIContext>
-  read(query: WebsiteStatsQuery): Promise<WebsiteStatsResponse>
+  read(query: WebsiteStatsQuery): Promise<AdminStatsResponse>
   /** One catalog item's numbers, or `null` when the catalog is off or has no such item. */
   readItem(id: string): Promise<WebsiteItemStatsResponse | null>
 }
@@ -32,7 +32,8 @@ const itemId = type(`string.uuid`)
 
 /**
  * `GET /website-stats?days=7|30|90&source=<slug>&fresh=1` answers the Stats screen's
- * {@link WebsiteStatsResponse}: the website's totals from Umami, never a visitor, a session,
+ * {@link AdminStatsResponse}: the website's totals and, as `activation`, the app's steps from
+ * sign-up to upgrade, each with a state of its own. Totals from Umami, never a visitor, a session,
  * a place or an address. `days` outside the three periods reads as 30; `fresh=1` skips the shared
  * copy ("Refresh numbers"). The Umami token stays on the server.
  *
@@ -69,17 +70,20 @@ export interface WebsiteStatsContext {
   /** `null` while Stats is off; `missing` then names the unset settings. */
   setup: WebsiteStatsSetup | null
   missing: string[]
+  /** The same for the app's steps, under the app's website id. */
+  app: { setup: WebsiteStatsSetup | null; missing: string[] }
   /** The website's item address, with `{category}` and `{slug}` (`CATALOG_ITEM_PATH`). */
   itemPath: string
 }
 
 /**
  * The Stats module: the website's visits, their sources, the catalog's items and the order
- * channels, from Umami. Always on, so the screen can say how to turn Stats on.
+ * channels, and the app's steps from sign-up to upgrade, from Umami. Always on, so the screen can
+ * say how to turn Stats on.
  */
 export const statsAdminModule: AdminApiModule = {
   id: `stats`,
-  routes: ({ sql, limit, catalog, websiteStats }) => {
+  routes: ({ sql, limit, catalog, websiteStats, demo }) => {
     const repository = new PostgresCatalog(sql)
     const languages = catalog.settings.languages
     const categorySlugs = async () =>
@@ -87,6 +91,7 @@ export const statsAdminModule: AdminApiModule = {
     const stats = createWebsiteStats({
       setup: websiteStats.setup,
       missing: websiteStats.missing,
+      app: { ...websiteStats.app, demo },
       sources: async () =>
         (await repository.listSources()).map(({ slug, name }) => ({ slug, name })),
       items: catalog.on
@@ -113,7 +118,13 @@ export const statsAdminModule: AdminApiModule = {
       })
     return createAdminWebsiteStatsRoutes({
       limit,
-      read: stats.read,
+      read: async (query) => {
+        const [website, activation] = await Promise.all([
+          stats.read(query),
+          stats.activation(query),
+        ])
+        return { ...website, activation }
+      },
       readItem: async (id) => {
         if (!catalog.on) return null
         const item = await repository.getItem(id)

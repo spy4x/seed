@@ -3,7 +3,6 @@ import type { ContentfulStatusCode } from "hono/utils/http-status"
 import { NoteError, type NoteErrorCode, NoteVersionConflictError } from "@domain/notes"
 import { AccessError } from "@domain/identity"
 import { PlanError, type PlanErrorCode, toPlanRefusal } from "@domain/billing"
-import { TagError } from "@domain/tags"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import type { APIContext } from "../../_types.ts"
 import {
@@ -22,8 +21,6 @@ export type NoteFeatureErrorCode =
   | "INTERNAL_ERROR"
   | "MFA_REQUIRED"
   | PlanErrorCode
-  | "REQUEST_ORIGIN_INVALID"
-  | "TAG_LIMIT_REACHED"
   | "VIEW_ONLY"
 
 /** A refusal the REST route makes itself, before anything is dispatched. */
@@ -63,12 +60,11 @@ const ERROR_DEFINITIONS: Record<NoteFeatureErrorCode, ErrorDefinition> = {
   MFA_REQUIRED: { status: 401, message: "Complete MFA to access notes" },
   VIEW_ONLY: { status: 403, message: VIEW_ONLY_MESSAGE },
   NOTE_NOT_FOUND: { status: 404, message: "Note not found" },
-  REQUEST_ORIGIN_INVALID: { status: 403, message: "Request origin is invalid" },
   SAME_GROUP: { status: 400, message: "The notes are in that group already" },
   SEARCH_RATE_LIMITED: { status: 429, message: "Too many searches. Wait a minute" },
-  TAG_LIMIT_REACHED: {
-    status: 409,
-    message: "The other group has no room for these notes' tags",
+  SEARCH_TOO_SLOW: {
+    status: 422,
+    message: "The search took too long. Try fewer or different words",
   },
   ROLE_INSUFFICIENT: { status: 403, message: "Only an editor can change notes" },
   VERSION_CONFLICT: { status: 409, message: "The note was changed by someone else" },
@@ -92,9 +88,6 @@ export function noteErrorResponse(c: Context<APIContext>, error: unknown): Respo
       ? error.code
       : error instanceof IdempotencyError
       ? IDEMPOTENCY_CODES[error.code]
-      // A move creates the notes' tags in the other group, and that group may be full of tags.
-      : error instanceof TagError && error.code === "TAG_LIMIT_REACHED"
-      ? error.code
       : "INTERNAL_ERROR"
   const definition = ERROR_DEFINITIONS[code]
   return errorResponse(c, codeForStatus(definition.status), {

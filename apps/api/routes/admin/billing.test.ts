@@ -1,11 +1,14 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { RefundStatus } from "@spy4x/billing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type AdminBillingGift,
+  type AdminReferrals,
   BILLING_AUDIT_EVENTS,
   BillingStatus,
   PRO_PLAN_ID,
+  ReferralStatus,
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
 import { AdminBillingClaimOutcome } from "@server/billing/admin-billing.ts"
@@ -31,6 +34,7 @@ import {
 import {
   ADMIN_BILLING_ACCESS_CHANGED,
   ADMIN_BILLING_GIFT_EXISTS,
+  ADMIN_BILLING_GIFT_OWNED,
   ADMIN_BILLING_GIFT_SUBSCRIBED,
   ADMIN_BILLING_GIFT_SUPERVISOR,
   ADMIN_BILLING_IN_FLIGHT,
@@ -40,6 +44,7 @@ import {
   ADMIN_BILLING_NO_GROUP,
   ADMIN_BILLING_OFF,
   ADMIN_BILLING_PAYMENT_CHANGED,
+  ADMIN_BILLING_REFUND_FAILED,
   ADMIN_BILLING_SUPERVISOR,
   ADMIN_BILLING_UNKNOWN,
   adminBillingSettings,
@@ -114,11 +119,18 @@ describe(`operator billing routes`, () => {
       [`undo`, UserRole.OPERATOR],
       [`gift`, UserRole.SUPERVISOR],
       [`end_gift`, UserRole.OPERATOR],
+      [`refuse_referral`, UserRole.OPERATOR],
+      [`revoke_referral`, UserRole.OPERATOR],
     ])
     expect(
-      calls.filter(([name]) => name === `give` || name === `endGift`)
+      calls.filter(([name]) => [`give`, `endGift`, `actOnReferral`].includes(name as string))
         .map(([name, request]) => [name, (request as { minRole: UserRole }).minRole]),
-    ).toEqual([[`give`, UserRole.SUPERVISOR], [`endGift`, UserRole.OPERATOR]])
+    ).toEqual([
+      [`give`, UserRole.SUPERVISOR],
+      [`endGift`, UserRole.OPERATOR],
+      [`actOnReferral`, UserRole.OPERATOR],
+      [`actOnReferral`, UserRole.OPERATOR],
+    ])
   })
 
   it(`refuses a refund to an operator: only a supervisor or above refunds`, async () => {
@@ -160,6 +172,37 @@ describe(`operator billing routes`, () => {
       ip: null,
       userAgent: null,
     }])
+  })
+
+  it(`says no money went back when Stripe could not pay the refund out, and audits nothing`, async () => {
+    const { app, calls, audits } = buildApp({
+      role: UserRole.SUPERVISOR,
+      refundStatus: RefundStatus.Failed,
+    })
+    const { body } = ACTIONS()[0]
+    const response = await post(app, `refund`, body)
+
+    expect(response.status).toBe(502)
+    expect(await apiError(response)).toMatchObject({
+      code: `internal`,
+      message: ADMIN_BILLING_REFUND_FAILED,
+      reason: `provider_refused`,
+    })
+    expect(audits).toEqual([])
+    expect(calls.filter(([name]) => name === `end` || name === `release`)).toEqual([
+      [`end`, body.idempotencyKey, CLAIM_TOKEN],
+    ])
+  })
+
+  it(`counts a refund still waiting for the bank as made`, async () => {
+    const { app, audits } = buildApp({
+      role: UserRole.SUPERVISOR,
+      refundStatus: RefundStatus.Pending,
+    })
+    const response = await post(app, `refund`, ACTIONS()[0].body)
+
+    expect(response.status).toBe(200)
+    expect(audits).toMatchObject([{ eventType: BILLING_AUDIT_EVENTS.paymentRefunded }])
   })
 
   it(`never refunds a payment id the request names but the server did not read`, async () => {
@@ -411,6 +454,55 @@ describe(`operator billing routes`, () => {
     )
   })
 
+  it(`sends the group's referrer and the groups it referred with its page`, async () => {
+    const referrals: AdminReferrals = {
+      referredBy: {
+        id: uuidV7(),
+        groupId: uuidV7(),
+        name: `Acme`,
+        status: ReferralStatus.Pending,
+        reason: null,
+        credits: [],
+        createdAt: `2026-10-20T10:00:00.000Z`,
+      },
+      referrals: [{
+        id: uuidV7(),
+        groupId: uuidV7(),
+        name: `Globex`,
+        status: ReferralStatus.Pending,
+        reason: null,
+        credits: [],
+        createdAt: `2026-11-01T10:00:00.000Z`,
+      }],
+    }
+    const { app } = buildApp({ referrals })
+    const response = await app.request(`${API_URL}/admin/billing/${GROUP}`, {
+      headers: { ...sameOriginHeaders },
+    })
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).referrals).toEqual(referrals)
+  })
+
+  it(`sends the group's one-time purchases with its page`, async () => {
+    const purchases = [{
+      id: uuidV7(),
+      productId: `credits`,
+      quantity: 3,
+      amount: 1500,
+      currency: `eur`,
+      purchasedAt: `2026-12-01T10:00:00.000Z`,
+      refundedAt: null,
+    }]
+    const { app } = buildApp({ purchases })
+    const response = await app.request(`${API_URL}/admin/billing/${GROUP}`, {
+      headers: { ...sameOriginHeaders },
+    })
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).purchases).toEqual(purchases)
+  })
+
   it(`sends the website's pricing page with the list, for the action of an empty list`, async () => {
     const { app } = buildApp()
     const response = await app.request(`${API_URL}/admin/billing/customers`, {
@@ -550,6 +642,7 @@ describe(`operator billing gift routes`, () => {
     const [outcome, path, status, message] of [
       [BillingGiftOutcome.Subscribed, `gift`, 409, ADMIN_BILLING_GIFT_SUBSCRIBED],
       [BillingGiftOutcome.AlreadyGifted, `gift`, 409, ADMIN_BILLING_GIFT_EXISTS],
+      [BillingGiftOutcome.Owned, `gift`, 409, ADMIN_BILLING_GIFT_OWNED],
       [BillingGiftOutcome.GroupGone, `gift`, 404, ADMIN_BILLING_NO_GROUP],
       [BillingGiftOutcome.NoGift, `end-gift`, 404, ADMIN_BILLING_NO_GIFT],
       [BillingGiftOutcome.NotAllowed, `gift`, 403, ADMIN_BILLING_ACCESS_CHANGED],

@@ -1,3 +1,5 @@
+import { seedGroup } from "./fixtures/commands.ts"
+import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
 import { expect, test } from "./fixtures/stack.ts"
@@ -113,11 +115,10 @@ test.describe("group screens in the shared column", () => {
       await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
 
       const groupId = uuidV7()
-      const created = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "A team with a long name that has to wrap on a phone" },
+      await seedGroup(page.request, headers, {
+        id: groupId,
+        name: "A team with a long name that has to wrap on a phone",
       })
-      expect(created.status(), await created.text()).toBe(201)
       await payForGroup(page.request, apiBase, groupId)
       const added = await request.post(`${apiBase}/api/test/add-member`, {
         data: { login: admin, groupId, role: ADMIN },
@@ -135,11 +136,7 @@ test.describe("group screens in the shared column", () => {
         },
       })
       expect(invited.status(), await invited.text()).toBe(201)
-      const note = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
-        headers,
-        data: { id: uuidV7(), title: "Plan", body: "" },
-      })
-      expect(note.status(), await note.text()).toBe(201)
+      await seedNote(page.request, headers, { groupId, id: uuidV7(), title: "Plan", body: "" })
 
       // The pending invitation loads after the members: axe waits for it.
       const members = {
@@ -186,6 +183,41 @@ test.describe("group screens in the shared column", () => {
       await expect(page).toHaveURL(/\/notes\/[0-9a-f-]{36}$/)
     } finally {
       for (const email of [owner, admin]) await cleanup(request, email, true)
+    }
+  })
+
+  test("on a phone an unstyled group's name lines up with the others and its Save is in view", async ({ page, request }) => {
+    const email = "e2e_groups_layout_marks@example.com"
+    await cleanup(request, email)
+    try {
+      await signUp(request, email)
+      await signIn(page, email, password)
+      await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
+      const unstyled = uuidV7()
+      for (
+        const data of [
+          { id: uuidV7(), name: "Styled", color: "#7e22ce", emoji: "📚" },
+          { id: unstyled, name: "Unstyled" },
+        ]
+      ) {
+        await seedGroup(page.request, headers, data)
+      }
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      await gotoApp(page, "/groups", page.locator("[data-e2e=group-list]"))
+      // The account's first group and the two above.
+      const names = page.locator("[data-e2e=group-item-name]")
+      await expect(names).toHaveCount(3)
+      const lefts = await names.evaluateAll((all) =>
+        all.map((name) => name.getBoundingClientRect().x)
+      )
+      expect(new Set(lefts).size, `the names start at ${lefts}`).toBe(1)
+
+      await gotoApp(page, `/groups/${unstyled}`, page.locator("[data-e2e=group-name]"))
+      await page.locator("[data-e2e=group-name]").fill("Renamed")
+      await expect(page.locator("[data-e2e=group-save]")).toBeInViewport({ ratio: 1 })
+    } finally {
+      await cleanup(request, email, true)
     }
   })
 })

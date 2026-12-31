@@ -5,6 +5,7 @@ import { validate } from "@spy4x/validation"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { normalizeEmail } from "@spy4x/server/auth"
+import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
 import { authEmailSchema, authLoginSchema, UserRole } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
 import { recordAccessChange } from "@server/groups/group-change-log.ts"
@@ -20,6 +21,7 @@ import { errorResponse, validationResponse } from "../services/error-response.ts
 export interface DevRouteDeps {
   /** Refuses every request with 403 when false, in case the route is ever mounted outside dev. */
   isDev: boolean
+  expectedOrigin: string
   /** Finds the user behind a sign-in name. */
   db: Pick<AppDbBase, "authStore">
   /** The client the cleanup's transaction runs on. */
@@ -32,10 +34,9 @@ export interface DevRouteDeps {
    * fixed address up again and again is not refused with 429 on a dev stack that outlives one run.
    */
   forgetCodeBudget(email: string, client: string): Promise<void>
-  /**
-   * Billing is on and the catalog's free plan allows nothing (`freePlanAllowsNothing`), so a new
-   * owner must pay before the group holds anything.
-   */
+  /** A billing provider is configured. */
+  billingOn: boolean
+  /** The catalog's answer alone (`freePlanAllowsNothing`), whether or not billing is on. */
   freePlanAllowsNothing: boolean
 }
 
@@ -56,8 +57,8 @@ export interface DevRouteDeps {
  * e2e specs call this route through the same proxy as the browser they sign up with.
  *
  * `POST /add-member` with `{ login, groupId, role }` makes that user a member of a shared group
- * with the role (1 viewer, 2 editor, 3 admin), or changes the role of one who is. The product has
- * no way to add a member yet, and the notes e2e spec needs a second member of one group. It
+ * with the role (1 viewer, 2 editor, 3 admin), or changes the role of one who is. The e2e
+ * fixtures use it to set up a second member of a shared group. It
  * answers 404 when the user or the shared group does not exist, and 409 for the group's owner,
  * whose role it never changes: a group has exactly one owner.
  *
@@ -83,7 +84,15 @@ export interface DevRouteDeps {
  * any product's catalog.
  */
 export function createDevRoute(deps: DevRouteDeps) {
+  const requireSameOrigin = createSameOriginMutationGuard<APIContext>({
+    expectedOrigin: deps.expectedOrigin,
+    requireSessionCookie: false,
+    // Local scripts and e2e fixtures send neither Origin nor Sec-Fetch-Site.
+    allowHeaderless: true,
+    onReject: (c) => errorResponse(c, `forbidden`, { message: "Request origin is invalid" }),
+  })
   return new Hono<APIContext>()
+    .use(requireSameOrigin)
     .post("/cleanup-user", async (c) => {
       const user = await readLogin(c, deps)
       if (user instanceof Response) return user
@@ -177,7 +186,7 @@ export function createDevRoute(deps: DevRouteDeps) {
     })
     .get("/free-plan", (c) => {
       if (!deps.isDev) return errorResponse(c, `forbidden`, { message: "Not allowed" })
-      return c.json({ allowsNothing: deps.freePlanAllowsNothing })
+      return c.json({ allowsNothing: deps.billingOn && deps.freePlanAllowsNothing })
     })
     .post("/last-mail", async (c) => {
       if (!deps.isDev) return errorResponse(c, `forbidden`, { message: "Not allowed" })
@@ -247,8 +256,11 @@ async function readLogin(
   return { userId, email }
 }
 
-/** Deletes the user `userId` and every row that references them or a group they own. */
-async function deleteUser(sql: Sql, userId: number): Promise<void> {
+/**
+ * Deletes the user `userId` and every row that references them or a group they own. A deadlock
+ * reruns the transaction, at most `reruns` times.
+ */
+async function deleteUser(sql: Sql, userId: number, reruns = 3): Promise<void> {
   await sql.begin(async (tx: Transaction) => {
     // A fresh fragment per statement: postgres.js runs a query object once.
     const owned = () =>
@@ -270,5 +282,10 @@ async function deleteUser(sql: Sql, userId: number): Promise<void> {
     await tx`DELETE FROM user_push_tokens WHERE user_id = ${userId}`
     // Deleting the auth user also deletes its keys, sessions, profile row and TOTP enrolment.
     await tx`DELETE FROM auth_users WHERE id = ${userId}`
+  }).catch((error: unknown) => {
+    // A write still running for the same user can meet the delete. Postgres has rolled the whole
+    // transaction back, and the delete is safe to repeat.
+    if ((error as { code?: string }).code !== `40P01` || reruns === 0) throw error
+    return deleteUser(sql, userId, reruns - 1)
   })
 }

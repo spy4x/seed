@@ -7,22 +7,31 @@ import {
 } from "@playwright/test"
 import { HONEYPOT_FIELD_NAME } from "@jsr/spy4x__platform/universal/honeypot"
 import { gotoApp, signedInHome } from "./app.ts"
-import { BILLING_WEBHOOK_PATH, stripeSignature, subscriptionEvent } from "./billing.ts"
+import { BILLING_WEBHOOK_PATH, subscriptionWebhook } from "./billing.ts"
+import ar from "../../i18n/mail/ar.ts"
+import de from "../../i18n/mail/de.ts"
+import en from "../../i18n/mail/en.ts"
+import es from "../../i18n/mail/es.ts"
+import fr from "../../i18n/mail/fr.ts"
+import ja from "../../i18n/mail/ja.ts"
+import ptBR from "../../i18n/mail/pt-BR.ts"
+import ru from "../../i18n/mail/ru.ts"
+import zhCN from "../../i18n/mail/zh-CN.ts"
 
 /**
  * The subject of the mail that carries a code to prove an address, in each language the page can
  * ask for it in: `EmailCodeMail.subject` of `i18n/mail/<language>.ts`.
  */
 export const CODE_SUBJECTS: Record<string, string> = {
-  en: `Your code to confirm your email`,
-  ru: `Код для подтверждения почты`,
-  es: `Tu código para confirmar tu correo electrónico`,
-  de: `Dein Code zum Bestätigen deiner E-Mail-Adresse`,
-  "pt-BR": `Seu código para confirmar o e-mail`,
-  ar: `رمز تأكيد بريدك الإلكتروني`,
-  fr: `Votre code pour confirmer votre adresse e-mail`,
-  ja: `メールアドレス確認用のコード`,
-  "zh-CN": `你的邮箱验证码`,
+  en: en["EmailCodeMail.subject"],
+  ru: ru["EmailCodeMail.subject"],
+  es: es["EmailCodeMail.subject"],
+  de: de["EmailCodeMail.subject"],
+  "pt-BR": ptBR["EmailCodeMail.subject"],
+  ar: ar["EmailCodeMail.subject"],
+  fr: fr["EmailCodeMail.subject"],
+  ja: ja["EmailCodeMail.subject"],
+  "zh-CN": zhCN["EmailCodeMail.subject"],
 }
 
 /** The options `APIRequestContext.post` takes, as the specs pass them to the sign-up route. */
@@ -96,13 +105,14 @@ export async function mailedCode(
  * headers. Answers the verify response, which signs the new account in as the old one-step sign-up
  * did, or the sign-up's own response when that one was refused. When the stack's free plan allows
  * nothing, the new group is then put on the paid plan, unless `plan.keepFree` (see
- * {@link NewGroupPlan}).
+ * {@link NewGroupPlan}). `referral` is the code of the referral link the account came through.
  */
 export async function signUpWithCode(
   api: APIRequestContext,
   signUpUrl: string,
   options: PostOptions,
   plan: NewGroupPlan = {},
+  referral?: string,
 ): Promise<APIResponse> {
   const email = String((options.data as { email: string }).email)
   const origin = signUpUrl.replace(`/api/auth/password/sign-up`, ``)
@@ -115,12 +125,25 @@ export async function signUpWithCode(
   const code = await nextCode(api, lastMailUrl, email, before)
   const verified = await api.post(`${signUpUrl}/verify`, {
     headers: options.headers,
-    data: { code },
+    data: { code, referral },
   })
   if (verified.ok() && !plan.keepFree && await freePlanAllowsNothing(api, origin)) {
     await payForSelectedGroup(api, origin, email)
   }
   return verified
+}
+
+/**
+ * Waits until the code step has selected the refused `code`, so typing replaces it. That happens
+ * just after the error shows: the first keys typed before it would be selected and lost.
+ */
+export async function refusedCodeSelected(field: Locator, code: string): Promise<void> {
+  await expect(field).toBeFocused()
+  await expect.poll(() =>
+    field.evaluate((input: HTMLInputElement) =>
+      input.value.slice(input.selectionStart!, input.selectionEnd!)
+    )
+  ).toBe(code)
 }
 
 /**
@@ -249,29 +272,16 @@ export async function stopPaying(
 }
 
 /**
- * Sends the development provider's signed webhook for `groupId`'s subscription. The subscription
- * and customer ids come from the group's, so specs that pay side by side never share one, and the
- * cancellation finds the subscription the payment made; it is a second later, so it is not older.
+ * Sends the development provider's signed webhook for `groupId`'s subscription. A spec that needs
+ * more than the free plan's limit calls it on any catalog.
  */
-async function pay(
+export async function pay(
   api: APIRequestContext,
   origin: string,
   groupId: string,
   status: `active` | `canceled` = `active`,
 ): Promise<void> {
-  const id = groupId.replaceAll(`-`, ``)
-  const data = subscriptionEvent({
-    type: status === `active` ? `customer.subscription.created` : `customer.subscription.deleted`,
-    reference: groupId,
-    subscriptionId: `sub_${id}`,
-    customerId: `cus_${id}`,
-    status,
-    createdAt: status === `active` ? 1679609768 : 1679609769,
-  })
-  const headers = {
-    "content-type": `application/json`,
-    "stripe-signature": await stripeSignature(data),
-  }
+  const { headers, data } = await subscriptionWebhook(groupId, status)
   const sent = await api.post(`${origin}${BILLING_WEBHOOK_PATH}`, { headers, data })
   if (!sent.ok()) throw new Error(`the ${status} webhook for ${groupId} failed: ${sent.status()}`)
 }

@@ -2,8 +2,8 @@ import { expect } from "@std/expect"
 import { afterEach, describe, it } from "@std/testing/bdd"
 import type { SignInMethod } from "@domain/identity"
 import type { PasskeyBrowser } from "@spy4x/platform/browser/passkey"
-import { ENGLISH } from "@ui/i18n-testing.ts"
-import { messageText } from "@ui/message.ts"
+import { ENGLISH } from "@ui/shell/i18n-testing.ts"
+import { messageText } from "@ui/shell/message.ts"
 
 const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import {
@@ -21,6 +21,7 @@ const password: SignInMethod = {
   email: "ada@example.com",
   current: true,
   canUnlink: false,
+  createdAt: "2026-10-01T09:00:00.000Z",
 }
 const google: SignInMethod = {
   id: 8,
@@ -28,6 +29,7 @@ const google: SignInMethod = {
   email: "ada@example.com",
   current: false,
   canUnlink: true,
+  createdAt: "2026-10-12T09:00:00.000Z",
 }
 
 const PROOF_UNTIL = "2026-10-13T08:05:00.000Z"
@@ -481,6 +483,7 @@ describe("adding and renaming passkeys", () => {
       email: null,
       current: false,
       canUnlink: true,
+      createdAt: PROOF_UNTIL,
       passkey: { name: "Chrome on Linux", createdAt: PROOF_UNTIL, lastUsedAt: null },
     }
     const http = fakeHttp([password, passkey])

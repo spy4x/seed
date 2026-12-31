@@ -6,15 +6,12 @@ import {
   type RateLimiter,
   type RateLimitStore,
 } from "@spy4x/platform/rate-limit"
-import {
-  createRateLimitMiddleware,
-  serveRemoteAddr,
-  userThenIp,
-} from "@spy4x/platform/rate-limit/hono"
+import { createRateLimitMiddleware, serveRemoteAddr } from "@spy4x/platform/rate-limit/hono"
 import type { APIContext } from "../_types.ts"
+import { userThenVisitor } from "../services/client-ip.ts"
 
 /**
- * Reads of the public routes (the blog, the catalog with its photos, the contact links) one client
+ * Reads of the public routes (including the blog and the catalog with its photos) one client
  * IP may make per {@link PUBLIC_READS_WINDOW_MS}, in one budget for all of them. Every page is one
  * read, and the website forwards the visitor's IP, so a person reading fast, a feed reader and a
  * search engine's crawler stay far below it; a script fetching every post or photo over and over
@@ -43,9 +40,9 @@ export interface PublicReadRateLimitSettings {
 }
 
 /**
- * The limit of the public read routes, per client IP from `X-Real-IP`, which only a trusted proxy
- * may send. It answers 429 with `Retry-After` past the limit, and fails open: an outage of Valkey
- * must not take the public routes down.
+ * The limit of the public read routes, per client IP (`visitorIp`). It answers 429 with
+ * `Retry-After` past the limit, and fails open: an outage of Valkey must not take the public routes
+ * down.
  */
 export function createPublicReadRateLimit(
   settings: PublicReadRateLimitSettings,
@@ -121,7 +118,7 @@ export function createPublicReadRateLimit(
     failOpenLimiter(observed, { limit, onError: reportFailure }),
     {
       remoteAddr: serveRemoteAddr,
-      keyResolver: userThenIp<APIContext>(() => undefined, { trustedProxy: `x-real-ip` }),
+      keyResolver: userThenVisitor<APIContext>(() => undefined),
       keyPrefix: `public-read:`,
     },
   )

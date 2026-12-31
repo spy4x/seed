@@ -1,6 +1,7 @@
 import type postgres from "postgres"
 import { BillingStatus } from "@domain/billing"
 import { GROUP_RESTORE_DAYS } from "@domain/groups"
+import { departingGroupWeeks, keepDepartedGroupWeeks } from "../auth/admin-group-stats.ts"
 
 /** What one purge run did. */
 export interface PurgeResult {
@@ -13,13 +14,15 @@ export interface PurgeResult {
 /**
  * Removes for good every group that was deleted more than {@link GROUP_RESTORE_DAYS} days ago. The
  * database removes what hangs off a group with it (members, notes, outbox rows). Its audit rows
- * stay: the database empties their group id. A person's selection that pointed at the group is
- * emptied by the database.
+ * stay without their group id or details. For rows marked as operator actions and for operator
+ * file opens and downloads, only name and title are removed from the details. A handover when
+ * the owner’s account is deleted leaves the group in the bin. The database clears selections
+ * pointing at a purged group. The dashboard's sign-up weeks keep counting the group, without its id.
  *
  * It uses the clock of the database, as the restore window does, so a group is never both
  * restorable and purged. A group deleted exactly on the boundary stays until the next run.
  *
- * A group whose subscription is not cancelled stays: a webhook can store one after the delete, and
+ * A group whose subscription is not cancelled stays: a held subscription may renew, and
  * purging it would drop the only record of a subscription the provider still charges. Such a group
  * is past its restore window, so the subscription is cancelled in the provider's dashboard; the
  * cancellation webhook marks it and the next run removes the group. The `DELETE` checks the
@@ -32,10 +35,12 @@ export async function purgeDeletedGroups(sql: postgres.Sql): Promise<PurgeResult
       SELECT id
       FROM groups
       WHERE deleted_at < now() - make_interval(days => ${GROUP_RESTORE_DAYS})
+      ORDER BY id
       FOR UPDATE
     `
     if (due.length === 0) return { removed: 0, kept: 0 }
-    const removed = await transaction`
+    const weeks = await departingGroupWeeks(transaction, due.map((group) => group.id))
+    const removed = await transaction<{ id: string }[]>`
       DELETE FROM groups
       WHERE id IN ${transaction(due.map((group) => group.id))}
         AND NOT EXISTS (
@@ -45,6 +50,8 @@ export async function purgeDeletedGroups(sql: postgres.Sql): Promise<PurgeResult
         )
       RETURNING id
     `
+    const removedIds = new Set(removed.map((group) => group.id))
+    await keepDepartedGroupWeeks(transaction, weeks.filter((row) => removedIds.has(row.id)))
     return { removed: removed.length, kept: due.length - removed.length }
   })
 }

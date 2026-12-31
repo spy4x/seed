@@ -7,7 +7,7 @@ import { OnThisPage } from "@spy4x/preact-ui/on-this-page"
 import { PageHero } from "@spy4x/preact-ui/page-hero"
 import { faqPageJsonLd } from "@spy4x/platform/universal/seo"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { Band } from "../../components/band.tsx"
 import { CtaBand } from "../../components/cta-band.tsx"
 import {
@@ -16,11 +16,14 @@ import {
   FeatureTier,
 } from "../../components/features-section.tsx"
 import { FeatureDemoPlans } from "../../components/pricing-demo-plans.tsx"
+import { readFoundingOffers, type SaleOffer } from "../../founding.ts"
+import { page } from "@spy4x/preact-server"
 import { SectionIntro } from "../../components/section-intro.tsx"
 import { ShotViewer } from "../../components/shot-viewer.tsx"
 import { StatusLists } from "../../components/status-lists.tsx"
 import { DOCS_PATH } from "../../docs-site.ts"
-import { featurePath, pageOfFeature, tiers } from "../../features-data.tsx"
+import { featurePath, pageOfFeature } from "../../features-data.tsx"
+import { tiers } from "../../feature-tiers.tsx"
 import {
   PERSON_JSON_LD,
   REPOSITORY_URL,
@@ -30,9 +33,9 @@ import {
   SiteFrame,
   type SitePageHead,
   softwareJsonLd,
+  type SpaLinks,
   spaLinks,
-  TRY_ENTRY,
-  TRY_REL,
+  webPageJsonLd,
 } from "../../site.tsx"
 import { type Site, useSite } from "../../use-site.tsx"
 import { define } from "../../utils.ts"
@@ -41,7 +44,7 @@ import { define } from "../../utils.ts"
  * The day this page's feature list or wording last changed: the hero's "Updated" line and the
  * sitemap's `lastmod`. Change it with them.
  */
-export const FEATURES_UPDATED = `2026-12-03`
+export const FEATURES_UPDATED = `2026-12-26`
 
 /** The page's title and description in the language of `t`. */
 export function featuresHead(t: Translator<string>): { title: string; description: string } {
@@ -84,11 +87,14 @@ function faqItems(t: Translator<string>) {
   }))
 }
 
-/** The page's structured data: the software, its questions, and the page's place. */
-function featuresJsonLd(site: Site, origin: string): unknown[] {
+/** The page's structured data: the page, the software, its author, the questions and the trail. */
+function featuresJsonLd(site: Site, origin: string, referrals: boolean): unknown[] {
   return [
+    webPageJsonLd(origin, site.language, `/features`, featuresHead(site.t), FEATURES_UPDATED),
     softwareJsonLd(origin, {
-      featureList: tiers(site).flatMap((tier) => tier.features.map((feature) => feature.nav)),
+      featureList: tiers(site, referrals).flatMap((tier) =>
+        tier.features.map((feature) => feature.nav)
+      ),
     }),
     PERSON_JSON_LD,
     faqPageJsonLd(faqItems(site.t)),
@@ -106,7 +112,7 @@ function pageLink({ href, language }: Site, id: string): FeatureSectionProps["mo
   return page && { href: featurePath(page.slug, language) }
 }
 
-function Hero({ demoHref }: { demoHref: string }): JSX.Element {
+function Hero({ spa }: { spa: SpaLinks }): JSX.Element {
   const { t } = useSite()
   return (
     <PageHero
@@ -120,14 +126,12 @@ function Hero({ demoHref }: { demoHref: string }): JSX.Element {
     >
       <div class="flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
         <Button
-          href={demoHref}
-          rel={TRY_REL}
+          {...spa.primary}
           size="lg"
-          data-e2e="features-try-demo"
-          data-umami-event="try-demo"
+          data-e2e={spa.try ? "features-try-demo" : undefined}
           data-umami-event-from="hero"
         >
-          {t.t(TRY_ENTRY.label)}
+          {t.t(spa.label)}
         </Button>
         <Button
           href={REPOSITORY_URL}
@@ -190,31 +194,41 @@ function Status(): JSX.Element {
   )
 }
 
+interface Data {
+  offers: SaleOffer[]
+}
+
+export const handler = define.handlers<Data>({
+  async GET(ctx) {
+    return page<Data>({ offers: await readFoundingOffers(ctx.state.api) })
+  },
+})
+
 /**
  * `/features`: every capability, grouped by what it is for, each with what people notice, what a
  * developer gets, what is not built yet and a link to the code. One ask: try the demo.
  */
-export default define.page(function Features({ state }) {
+export default define.page<Data | undefined>(function Features({ state, data }) {
   const site = useSite()
   const { t, href } = site
   const spa = spaLinks(state)
   const head: SitePageHead = {
     ...featuresHead(t),
     og: `features`,
-    jsonLd: featuresJsonLd(site, state.webAppOrigin),
+    jsonLd: featuresJsonLd(site, state.webAppOrigin, state.referrals),
   }
-  const sections = tiers(site)
+  const sections = tiers(site, state.referrals, !!spa.try)
   const nav = [
     ...sections.flatMap((tier) =>
       tier.features.map((feature) => ({ label: feature.nav, href: `#${feature.id}` }))
     ),
     { label: t.t(`FeatureTierRuntime.nav`), href: `#runtime` },
-    { label: t.t(`SiteFooter.status`), href: `#status` },
+    { label: t.t(`HomeStatus.title`), href: `#status` },
     { label: t.t(`HomeFaq.eyebrow`), href: `#faq` },
   ]
   return (
     <SiteFrame state={state} path="/features" head={head}>
-      <Hero demoHref={spa.try} />
+      <Hero spa={spa} />
       <div class="mx-auto grid w-full max-w-6xl gap-12 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-16">
         <div class="lg:col-span-3 xl:col-span-2">
           <OnThisPage links={sectionLinks(nav)} />
@@ -227,8 +241,10 @@ export default define.page(function Features({ state }) {
                   key={feature.id}
                   {...feature}
                   // The demo's plans sit under billing: here they read as an example, never as
-                  // Seed's own price. `features-data.tsx` is at its size limit, so they join here.
-                  below={feature.id === `billing` ? <FeatureDemoPlans /> : feature.below}
+                  // Seed's own price. They join here, not in `feature-tiers.tsx`.
+                  below={spa.try && feature.id === `billing`
+                    ? <FeatureDemoPlans offers={data?.offers} />
+                    : feature.below}
                   more={pageLink(site, feature.id)}
                   flip={index % 2 === 1}
                 />
@@ -263,7 +279,7 @@ export default define.page(function Features({ state }) {
           />
         </div>
       </Band>
-      <CtaBand demoHref={spa.try} />
+      <CtaBand {...spa.cta} lead={spa.try ? t.t(`CtaBand.seedLead`) : undefined} />
       <ShotViewer />
     </SiteFrame>
   )

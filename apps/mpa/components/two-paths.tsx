@@ -9,7 +9,7 @@ import { REPOSITORY_URL } from "../brand.ts"
 import { SITE_AUTHOR } from "../site.tsx"
 import { TEST_FILE_COUNT } from "../repo-facts.ts"
 import { TerminalText, useSite } from "../use-site.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { Band } from "./band.tsx"
 import { SectionIntro } from "./section-intro.tsx"
 
@@ -65,7 +65,7 @@ function PathCard(
     <article
       id={id}
       aria-labelledby={titleId}
-      class="flex min-w-0 scroll-mt-16 flex-col gap-4 rounded-card border border-subtle bg-surface p-6 lg:only:col-span-2"
+      class="flex min-w-0 flex-col gap-4 rounded-card border border-subtle bg-surface p-6 lg:only:col-span-2"
     >
       <h3 id={titleId} class="text-xl font-semibold tracking-tight">{title}</h3>
       {children}

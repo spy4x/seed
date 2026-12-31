@@ -8,6 +8,7 @@ import {
   type EmailStatus,
   PROVIDER_PROOF_MINUTES,
   type SignInMethodsResponse,
+  UserMFAStatus,
 } from "@domain/identity"
 import { GOOGLE_TOKEN_ENDPOINT, GOOGLE_USERINFO_ENDPOINT } from "@spy4x/server/auth/oauth-google"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
@@ -48,7 +49,7 @@ import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * What an account made with Google can do without a password (#384): delete itself, set a first
+ * What an account made with Google can do without a password: delete itself, set a first
  * password and change its address, each confirmed by a sign-in with the provider a moment ago.
  * The real routes and sign-in run against a real Postgres; the provider is a fake `fetch` that
  * answers from a table, and any other request fails the test.
@@ -436,11 +437,14 @@ Deno.test("an account made with Google unlinks it once another method holds a pr
       [HONEYPOT_FIELD_NAME]: "",
     })
     expect(asked.status).toBe(200)
-    await createOutboxProcessor(sql, {
-      store: app.db.authStore,
-      sender,
-      brand: { webAppUrl: ORIGIN },
-      log: () => {},
+    await createOutboxProcessor({
+      sql,
+      mail: {
+        store: app.db.authStore,
+        sender,
+        brand: { webAppUrl: ORIGIN },
+        log: () => {},
+      },
     }).drainOnce()
     const mail = sent.findLast((message) => message.to === "ada@new.example")
     const code = mail?.text?.match(/^([A-Za-z0-9_-]{8})$/m)?.[1]
@@ -532,7 +536,7 @@ Deno.test("an address the account left opens it no more, also after a first pass
 
     const keys = await sql`
       SELECT method, email FROM auth_keys WHERE user_id = ${userId} ORDER BY method`
-    // The Google key lost the first address at the first move (#403).
+    // The Google key lost the first address at the first move.
     expect(keys.map((key) => [key.method, key.email])).toEqual([
       ["oauth:google", null],
       [PASSWORD_METHOD, "ada@third.example"],
@@ -555,7 +559,7 @@ Deno.test("a first password takes the address off the code key that held it", as
 
     const keys = await sql`
       SELECT method, email FROM auth_keys WHERE user_id = ${userId} ORDER BY method`
-    // The Google key gave up the old address at the move (#403).
+    // The Google key gave up the old address at the move.
     expect(keys.map((key) => [key.method, key.email])).toEqual([
       ["oauth:google", null],
       [PASSWORD_METHOD, "ada@new.example"],
@@ -664,6 +668,27 @@ Deno.test("a first password waits for the authenticator code while two-factor is
     expect(set.status).toBe(200)
     expect((await methodsOf(ada)).methods.map((method) => method.kind).sort())
       .toEqual(["google", "password"])
+  })
+})
+
+Deno.test("a first password ends an unfinished authenticator set-up", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, { ada: ADA })
+    const { ada, userId } = await googleAccount(app)
+    const { secret } = await (await ada.post("/auth/totp/connect/start")).json()
+
+    expect((await ada.post("/auth/password/set", { newPassword: NEW_PASSWORD })).status).toBe(200)
+
+    expect(await sql`SELECT 1 FROM user_totp WHERE user_id = ${userId}`).toHaveLength(0)
+    const [user] = await sql`SELECT mfa FROM users WHERE id = ${userId}`
+    expect(user.mfa).toBe(UserMFAStatus.NOT_CONFIGURED)
+    const finished = await ada.post("/auth/totp/connect/finish", {
+      otp: totpCode(secret, Date.now()),
+    })
+    expect(finished.status).toBe(400)
+    const again = await ada.post("/auth/totp/connect/start", { password: NEW_PASSWORD })
+    expect(again.status).toBe(200)
+    expect((await again.json()).secret).not.toBe(secret)
   })
 })
 

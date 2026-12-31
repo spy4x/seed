@@ -73,7 +73,10 @@ const FILE = [
 ].join(`\n`)
 
 Deno.test("empty DSNs are written, and every other line stays as written", () => {
-  const { text, written, kept } = writeDsns(FILE, { ERROR_REPORT_DSN: API, SPA_ERROR_REPORT_DSN: SPA })
+  const { text, written, kept } = writeDsns(FILE, {
+    ERROR_REPORT_DSN: API,
+    SPA_ERROR_REPORT_DSN: SPA,
+  })
   expect(written).toEqual([`ERROR_REPORT_DSN`, `SPA_ERROR_REPORT_DSN`])
   expect(kept).toEqual([])
   const values = parseEnvValues(text, `.env`)

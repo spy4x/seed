@@ -2,7 +2,7 @@
 import { expect } from "@std/expect"
 import postgres from "postgres"
 import { sha256Hex } from "@spy4x/platform/tokens"
-import { ACTIVITY_KINDS, describeActivity, GroupRole } from "@domain/groups"
+import { ACTIVITY_KINDS, GroupRole, OPERATOR_DETAIL, SUPPORT_TEAM_LABEL } from "@domain/groups"
 import { UserRole } from "@domain/identity"
 import { AdminGroupActOutcome, adminGroupRows } from "@server/groups/admin-groups.ts"
 import { PostgresGroupActivityRepository } from "@server/groups/postgres-activity-repository.ts"
@@ -126,48 +126,38 @@ Deno.test("activity: every command of a group writes the event its log shows", a
     const log = await activity.list(groupId, { limit: 100 })
     const newest = log.events.filter((event) => BigInt(event.id) > setupLastId)
     expect(log.nextPageKey).toBeNull()
-    expect(newest.map((event) => event.kind).reverse()).toEqual([
-      "group.renamed",
-      "group.details_updated",
-      "group.member_role_changed",
-      "group.member_removed",
-      "group.member_left",
-      "group.invitation_created",
-      "group.invitation_accepted",
-      "group.invitation_created",
-      "group.invitation_revoked",
-      "group.invitation_created",
-      "group.invitation_declined",
-      "note.created",
-      "note.created",
-      "note.created",
-      "note.moved_out",
-      "note.deleted",
-      "group.ownership_transferred",
-      "group.deleted",
-      "group.restored",
-    ])
-    expect(newest.map((event) => describeActivity(event)).reverse()).toEqual([
-      "Olga renamed the group from “Team” to “Crew”",
-      "Adam changed the group's description, colour or emoji",
-      "Olga changed Ed from an editor to an admin",
-      "Adam removed Ola from the group",
-      "Someone left the group",
-      "Adam invited someone to join as an editor",
-      "Sam joined the group",
-      "Adam invited someone to join as an editor",
-      "Adam withdrew an invitation",
-      "Adam invited someone to join as an editor",
-      "Sam declined an invitation",
-      expect.stringMatching(/^Olga added the note “Note \w{4}”$/),
-      expect.stringMatching(/^Olga added the note “Note \w{4}”$/),
-      expect.stringMatching(/^Olga added the note “Note \w{4}”$/),
-      "Olga moved 2 notes to Home",
-      expect.stringMatching(/^Olga deleted the note “Note \w{4}”$/),
-      "Olga made Adam the owner of the group",
-      "Adam deleted the group",
-      "Adam restored the group",
-    ])
+    const olga = { userId: owner, name: "Olga" }
+    const adam = { userId: admin, name: "Adam" }
+    const sam = { userId: stranger, name: "Sam" }
+    const ed = { userId: editor, name: "Ed" }
+    const invitation = { role: GroupRole.EDITOR }
+    expect(
+      newest.map(({ kind, actor, target, details }) => [kind, actor, target, details]).reverse(),
+    )
+      .toEqual([
+        ["group.renamed", olga, null, { from: "Team", to: "Crew" }],
+        ["group.details_updated", adam, null, {}],
+        ["group.member_role_changed", olga, ed, { from: GroupRole.EDITOR, to: GroupRole.ADMIN }],
+        ["group.member_removed", adam, { userId: onlyHere, name: "Ola" }, {}],
+        ["group.member_left", { userId: viewer, name: "" }, null, {}],
+        ["group.invitation_created", adam, null, invitation],
+        ["group.invitation_accepted", sam, null, invitation],
+        ["group.invitation_created", adam, null, invitation],
+        ["group.invitation_revoked", adam, null, invitation],
+        ["group.invitation_created", adam, null, invitation],
+        ["group.invitation_declined", sam, null, {}],
+        ...[noteA, noteB, noteC].map((id) => [
+          "note.created",
+          olga,
+          null,
+          { title: `Note ${id.slice(-4)}` },
+        ]),
+        ["note.moved_out", olga, null, { count: 2 }],
+        ["note.deleted", olga, null, { title: `Note ${noteC.slice(-4)}` }],
+        ["group.ownership_transferred", olga, adam, {}],
+        ["group.deleted", adam, null, {}],
+        ["group.restored", adam, null, {}],
+      ])
 
     // Every kind any command wrote, in any group, is one the log knows how to say.
     const written = await sql<{ eventKind: string }[]>`SELECT DISTINCT event_kind FROM audit_events`
@@ -191,7 +181,7 @@ Deno.test("activity: a move says how many notes arrived in the group they came t
     const [arrived] = (await new PostgresGroupActivityRepository(sql).list(homeId, { limit: 1 }))
       .events
     expect(arrived.kind).toBe("note.moved_in")
-    expect(describeActivity(arrived)).toBe("Olga moved 3 notes here from another group")
+    expect(arrived.actor).toEqual({ userId: owner, name: "Olga" })
     // The group the notes came to is not told which group they left.
     expect(arrived.details).toEqual({ count: 3 })
   })
@@ -294,10 +284,13 @@ Deno.test("activity: an event outlives the account of its actor and of the membe
     await sql`DELETE FROM outbox_events WHERE actor_user_id = ${editor}`
     await sql`DELETE FROM users WHERE id = ${editor}`
     const [rename, role] = (await activity.list(groupId, { limit: 2 })).events
-    expect(rename.actor.userId).toBeNull()
-    expect(describeActivity(rename)).toBe("Deleted user renamed the group from “Team” to “Crew”")
+    expect(rename.kind).toBe("group.renamed")
+    expect(rename.actor).toEqual({ userId: null, name: "" })
+    expect(rename.details).toEqual({ from: "Team", to: "Crew" })
+    expect(role.kind).toBe("group.member_role_changed")
+    expect(role.actor).toEqual({ userId: owner, name: "Olga" })
     expect(role.target).toBeNull()
-    expect(describeActivity(role)).toBe("Olga changed a member from an editor to an admin")
+    expect(role.details).toEqual({ from: GroupRole.EDITOR, to: GroupRole.ADMIN })
   })
 })
 
@@ -314,9 +307,10 @@ Deno.test("activity: a person with no name reads as their e-mail, as actor and a
     await repository.changeMemberRole(groupId, editor, GroupRole.ADMIN, owner)
     const activity = new PostgresGroupActivityRepository(sql)
     const [event] = (await activity.list(groupId, { limit: 1 })).events
-    expect(describeActivity(event)).toBe(
-      "olga@example.com changed ed@example.com from an editor to an admin",
-    )
+    expect(event.kind).toBe("group.member_role_changed")
+    expect(event.actor).toEqual({ userId: owner, name: "olga@example.com" })
+    expect(event.target).toEqual({ userId: editor, name: "ed@example.com" })
+    expect(event.details).toEqual({ from: GroupRole.EDITOR, to: GroupRole.ADMIN })
   })
 })
 
@@ -349,13 +343,15 @@ Deno.test("activity: an operator's action reads Support team, never their name, 
     const activity = new PostgresGroupActivityRepository(sql)
 
     const [removed, changed] = (await activity.list(groupId, { limit: 2 })).events
-    expect(removed.actor).toEqual({ userId: null, name: "Support team" })
-    expect(describeActivity(removed)).toBe("Support team removed ed@example.com from the group")
+    expect(removed.kind).toBe("group.member_removed")
+    expect(removed.actor).toEqual({ userId: null, name: SUPPORT_TEAM_LABEL })
+    expect(removed.target).toEqual({ userId: editor, name: "ed@example.com" })
+    expect(removed.details).toEqual({ role: GroupRole.EDITOR, [OPERATOR_DETAIL]: 1 })
     // A member's own action still names them, by e-mail when they gave no name.
     expect(changed.actor).toEqual({ userId: owner, name: "olga@example.com" })
-    expect(describeActivity(changed)).toBe(
-      "olga@example.com changed a member from a viewer to an editor",
-    )
+    expect(changed.kind).toBe("group.member_role_changed")
+    expect(changed.target).toEqual({ userId: viewer, name: "" })
+    expect(changed.details).toEqual({ from: GroupRole.VIEWER, to: GroupRole.EDITOR })
     const nameless = JSON.stringify(await activity.list(groupId, { limit: 100 }))
     expect(nameless).not.toContain("ops@example.com")
     expect(nameless).not.toContain(`"userId":${operatorId},`)
@@ -396,11 +392,14 @@ Deno.test("retention: the worker's nightly cleanup job deletes events past a yea
       UPDATE audit_events SET created_at = now() - interval '400 days'
       WHERE group_id = ${groupId} AND event_kind = 'group.created'
     `
-    const processor = createOutboxProcessor(sql, {
-      store: {} as never,
-      sender: { send: () => Promise.reject(new Error("no mail in this test")) },
-      brand: { webAppUrl: "http://app.localhost" },
-      log: () => {},
+    const processor = createOutboxProcessor({
+      sql,
+      mail: {
+        store: {} as never,
+        sender: { send: () => Promise.reject(new Error("no mail in this test")) },
+        brand: { webAppUrl: "http://app.localhost" },
+        log: () => {},
+      },
     })
 
     // Started two days ago: its first 03:00 UTC run is due, and the next one it writes differs.

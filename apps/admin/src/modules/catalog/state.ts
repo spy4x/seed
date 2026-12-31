@@ -13,26 +13,26 @@ import {
   type CatalogLinkSource,
   type CatalogPhoto,
   catalogPhotoContentType,
-  type CatalogText,
   type CatalogTrackingLink,
   parseCatalogCategoryFields,
   parseCatalogSourceFields,
 } from "@domain/catalog"
 import type { WebsiteItemStatsResponse } from "@domain/identity"
-import type { CatalogSourceDraft } from "@ui/admin-catalog-sources.tsx"
+import type { CatalogSourceDraft } from "@ui/admin/catalog-sources.tsx"
 import {
   ADMIN_CATALOG_NO_FILTER,
   type AdminCatalogFilter,
   type CatalogCategoryDraft,
   type CatalogFormErrors,
-} from "@ui/admin-catalog.tsx"
+} from "@ui/admin/catalog.tsx"
 import {
   type CatalogItemDraft,
   catalogItemDraft,
   catalogItemFields,
+  type CatalogPhotoChange,
   type CatalogPhotosState,
   sameCatalogItemDraft,
-} from "@ui/admin-catalog-item-draft.ts"
+} from "@ui/admin/catalog-item-draft.ts"
 import { type AdminFetch, post, refusalText } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 
@@ -48,6 +48,7 @@ export const CATALOG_PREPARING_READS = 30
 /** The item editor: which item it has open (`null` for a new one) and what its fields hold. */
 export interface CatalogItemEditorState {
   id: string | null
+  createId?: string
   /** The item as saved, once read. */
   item: CatalogItem | null
   loading: boolean
@@ -60,12 +61,20 @@ export interface CatalogItemEditorState {
   links: Record<string, string>
   /** The source whose link is being made and copied. */
   copying: string | null
+  /** The post text written for each source, by source id. */
+  texts: Record<string, string>
+  /** The source whose post is being written. */
+  writing: string | null
+  /** The source of the last successful post, cleared when the next attempt starts. */
+  postReady: string | null
   /** The item's numbers for its share links, `loading` until {@link readItemStats} has them. */
   stats: WebsiteItemStatsResponse | `loading`
 }
 
 export interface CatalogCategoryEditorState {
   id: string | null
+  category: CatalogCategory | null
+  createId?: string
   value: CatalogCategoryDraft
   errors: CatalogFormErrors
   saving: boolean
@@ -81,6 +90,7 @@ function categoryDraft(category: CatalogCategory | null): CatalogCategoryDraft {
 
 export interface CatalogSourceEditorState {
   id: string | null
+  source: CatalogLinkSource | null
   /** The id a new source is created with, drawn on its first save and kept for every retry. */
   createId?: string
   value: CatalogSourceDraft
@@ -88,10 +98,12 @@ export interface CatalogSourceEditorState {
   saving: boolean
 }
 
-const BLANK_SOURCE: CatalogSourceDraft = { name: ``, slug: ``, slugEdited: false }
+const BLANK_SOURCE: CatalogSourceDraft = { name: ``, slug: ``, slugEdited: false, tone: `` }
 
 function sourceDraft(source: CatalogLinkSource | null): CatalogSourceDraft {
-  return source ? { name: source.name, slug: source.slug, slugEdited: true } : BLANK_SOURCE
+  return source
+    ? { name: source.name, slug: source.slug, slugEdited: true, tone: source.tone }
+    : BLANK_SOURCE
 }
 
 const NO_PHOTO_WORK: CatalogPhotosState = { uploading: 0, busy: false, error: null }
@@ -117,19 +129,23 @@ export function createCatalogState(
   const itemEditor = signal<CatalogItemEditorState>(blankItem(null))
   const categoryEditor = signal<CatalogCategoryEditorState>({
     id: null,
+    category: null,
     value: BLANK_CATEGORY,
     errors: {},
     saving: false,
   })
   const sourceEditor = signal<CatalogSourceEditorState>({
     id: null,
+    source: null,
     value: BLANK_SOURCE,
     errors: {},
     saving: false,
   })
+  let initialLoad: Promise<void> | undefined
   let preparingReads = 0
   /** How many times an item was opened, so a save knows when its editor was left. */
   let opened = 0
+  let categoryOpened = 0
 
   function blankItem(id: string | null): CatalogItemEditorState {
     return {
@@ -143,6 +159,9 @@ export function createCatalogState(
       photos: NO_PHOTO_WORK,
       links: {},
       copying: null,
+      texts: {},
+      writing: null,
+      postReady: null,
       stats: `loading`,
     }
   }
@@ -171,12 +190,18 @@ export function createCatalogState(
     categoryEditor,
     sourceEditor,
 
-    async load(): Promise<void> {
-      const result = await request<AdminCatalogResponse>(API)
-      if (result.ok) {
-        catalog.value = result.data
-        error.value = null
-      } else error.value = result.error.message
+    load(): Promise<void> {
+      if (initialLoad) return initialLoad
+      if (!catalog.value) error.value = null
+      const read = request<AdminCatalogResponse>(API).then((result) => {
+        initialLoad = undefined
+        if (result.ok) {
+          catalog.value = result.data
+          error.value = null
+        } else error.value = result.error.message
+      })
+      if (!catalog.value) initialLoad = read
+      return read
     },
 
     // #region Items
@@ -184,30 +209,34 @@ export function createCatalogState(
     /** Opens the editor on item `id`, or on a new item when it is `null`, and reads the item. */
     async openItem(id: string | null): Promise<void> {
       preparingReads = 0
-      opened++
+      const visit = ++opened
       itemEditor.value = blankItem(id)
       if (catalog.value === null) await state.load()
-      if (id !== null) await state.readItem(id)
+      if (visit === opened && catalog.value && id !== null) await state.readItem(id)
     },
 
     /** Reads the open item again; the fields follow it unless they hold unsaved changes. */
     async readItem(id: string): Promise<void> {
+      const visit = opened
       const result = await request<{ item: CatalogItem; links?: CatalogTrackingLink[] }>(
         `${API}/items/${id}`,
       )
       const open = itemEditor.value
-      if (open.id !== id) return
+      if (visit !== opened || open.id !== id) return
       if (!result.ok) {
         patchItem(id, { loading: false, notFound: result.status === 404 })
         if (result.status !== 404) patchItem(id, { errors: { form: result.error.message } })
         return
       }
-      const unsaved = open.item !== null && state.itemUnsaved()
+      // The draft and its version stay together, even while a save can still be refused.
+      const base = open.item && !sameCatalogItemDraft(open.value, catalogItemDraft(open.item))
+        ? open.item
+        : null
       patchItem(id, {
-        item: result.data.item,
+        item: base ? { ...base, photos: result.data.item.photos } : result.data.item,
         loading: false,
         notFound: false,
-        value: unsaved ? open.value : catalogItemDraft(result.data.item),
+        value: base ? open.value : catalogItemDraft(result.data.item),
         links: Object.fromEntries(
           (result.data.links ?? []).map((link) => [link.sourceId, link.url]),
         ),
@@ -266,6 +295,48 @@ export function createCatalogState(
     },
 
     /**
+     * Writes the open item's post for the source and keeps its text. A refusal leaves the source's
+     * earlier text as it was and says why in a toast.
+     */
+    async writePost(sourceId: string): Promise<boolean> {
+      const { id, writing } = itemEditor.value
+      if (id === null || writing !== null) return false
+      patchItem(id, { writing: sourceId, postReady: null })
+      const result = await request<{ text: string }>(`${API}/items/${id}/posts`, post({ sourceId }))
+      if (!result.ok) {
+        patchItem(id, { writing: null })
+        toasts.error({
+          title: adminText().t(`AdminCatalog.postNotWritten`),
+          body: result.error.message,
+          dataE2E: `catalog-toast`,
+        })
+        return false
+      }
+      patchItem(id, {
+        writing: null,
+        postReady: sourceId,
+        texts: { ...itemEditor.value.texts, [sourceId]: result.data.text },
+      })
+      return true
+    },
+
+    /** Copies the post written for the source. */
+    async copyPost(sourceId: string): Promise<boolean> {
+      const text = itemEditor.value.texts[sourceId]
+      if (text === undefined) return false
+      if (await copy(text)) {
+        toast(adminText().t(`AdminCatalog.textCopied`))
+        return true
+      }
+      toasts.error({
+        title: adminText().t(`AdminCatalog.copyTextFailed`),
+        body: adminText().t(`AdminCatalog.copyTextFailedText`),
+        dataE2E: `catalog-toast`,
+      })
+      return false
+    },
+
+    /**
      * Reads the open item again while one of its photos is being prepared, at most
      * {@link CATALOG_PREPARING_READS} times. Answers whether it read.
      */
@@ -288,8 +359,8 @@ export function createCatalogState(
 
     /** Whether the fields hold something not saved, for the guard that asks before leaving. */
     itemUnsaved(): boolean {
-      const { value, item, saving } = itemEditor.value
-      return !saving && !sameCatalogItemDraft(value, catalogItemDraft(item))
+      const { value, item } = itemEditor.value
+      return !sameCatalogItemDraft(value, catalogItemDraft(item))
     },
 
     /**
@@ -310,9 +381,9 @@ export function createCatalogState(
         }
         return null
       }
-      itemEditor.value = { ...open, errors: {}, saving: true }
       const editor = opened
-      const id = open.item?.id ?? newId()
+      const id = open.item?.id ?? open.createId ?? newId()
+      itemEditor.value = { ...open, createId: open.item ? undefined : id, errors: {}, saving: true }
       const result = open.item
         ? await request<{ item: CatalogItem }>(
           `${API}/items/${id}`,
@@ -355,19 +426,27 @@ export function createCatalogState(
     async setStatus(status: `published` | `hidden`, done: string): Promise<boolean> {
       const open = itemEditor.value
       if (!open.item || open.saving) return false
+      const editor = opened
       patchItem(open.id, { saving: true, errors: {} })
       const result = await request<{ item: CatalogItem }>(
         `${API}/items/${open.item.id}/status`,
         post({ version: open.item.version, status }),
       )
+      if (editor !== opened) {
+        if (result.ok) void state.load()
+        return false
+      }
       if (!result.ok) {
         patchItem(open.id, { saving: false, errors: refusalErrors(result) })
         return false
       }
+      const { value } = itemEditor.value
       patchItem(open.id, {
         saving: false,
         item: result.data.item,
-        value: catalogItemDraft(result.data.item),
+        value: sameCatalogItemDraft(value, catalogItemDraft(open.item))
+          ? catalogItemDraft(result.data.item)
+          : value,
       })
       void state.load()
       toast(done)
@@ -486,7 +565,7 @@ export function createCatalogState(
       )
     },
 
-    savePhoto(photoId: string, change: { alt: CatalogText; colourId: string | null }) {
+    savePhoto(photoId: string, change: CatalogPhotoChange) {
       return state.photoWrite(`/${photoId}`, change, adminText().t(`AdminCatalog.donePhotoSaved`))
     },
 
@@ -509,9 +588,12 @@ export function createCatalogState(
 
     /** Opens the category editor on `id`, or on a new category when it is `null`. */
     openCategory(id: string | null): void {
+      categoryOpened++
+      const category = id === null ? null : state.findCategory(id)
       categoryEditor.value = {
         id,
-        value: categoryDraft(id === null ? null : state.findCategory(id)),
+        category,
+        value: categoryDraft(category),
         errors: {},
         saving: false,
       }
@@ -522,9 +604,8 @@ export function createCatalogState(
     },
 
     categoryUnsaved(): boolean {
-      const { id, value, saving } = categoryEditor.value
-      if (saving) return false
-      const saved = categoryDraft(id === null ? null : state.findCategory(id))
+      const { category, value } = categoryEditor.value
+      const saved = categoryDraft(category)
       return JSON.stringify([value.name, value.slug]) !== JSON.stringify([saved.name, saved.slug])
     },
 
@@ -543,13 +624,20 @@ export function createCatalogState(
         }
         return false
       }
-      categoryEditor.value = { ...open, errors: {}, saving: true }
-      const category = open.id === null ? null : state.findCategory(open.id)
-      const id = category?.id ?? newId()
+      const editor = categoryOpened
+      const { category } = open
+      const id = category?.id ?? open.createId ?? newId()
+      categoryEditor.value = {
+        ...open,
+        createId: category ? undefined : id,
+        errors: {},
+        saving: true,
+      }
       const result = category
         ? await request(`${API}/categories/${id}`, post({ ...body, version: category.version }))
         : await request(`${API}/categories`, post({ id, ...body }))
       if (!result.ok) {
+        if (categoryOpened !== editor) return false
         categoryEditor.value = {
           ...categoryEditor.value,
           saving: false,
@@ -558,6 +646,7 @@ export function createCatalogState(
         return false
       }
       await state.load()
+      if (categoryOpened !== editor) return false
       state.openCategory(id)
       toast(
         category
@@ -609,9 +698,11 @@ export function createCatalogState(
 
     /** Opens the source editor on `id`, or on a new source when it is `null`. */
     openSource(id: string | null): void {
+      const source = id === null ? null : state.findSource(id)
       sourceEditor.value = {
         id,
-        value: sourceDraft(id === null ? null : state.findSource(id)),
+        source,
+        value: sourceDraft(source),
         errors: {},
         saving: false,
       }
@@ -622,17 +713,16 @@ export function createCatalogState(
     },
 
     sourceUnsaved(): boolean {
-      const { id, value, saving } = sourceEditor.value
-      if (saving) return false
-      const saved = sourceDraft(id === null ? null : state.findSource(id))
-      return value.name !== saved.name || value.slug !== saved.slug
+      const { source, value } = sourceEditor.value
+      const saved = sourceDraft(source)
+      return value.name !== saved.name || value.slug !== saved.slug || value.tone !== saved.tone
     },
 
     /** Adds or saves the source. Answers whether it went through. */
     async saveSource(): Promise<boolean> {
       const open = sourceEditor.value
       if (open.saving) return false
-      const body = { name: open.value.name, slug: open.value.slug }
+      const body = { name: open.value.name, slug: open.value.slug, tone: open.value.tone }
       try {
         parseCatalogSourceFields(body)
       } catch (refusal) {
@@ -643,7 +733,7 @@ export function createCatalogState(
         }
         return false
       }
-      const source = open.id === null ? null : state.findSource(open.id)
+      const { source } = open
       // A retry after a lost answer sends the same id, so the API answers the source it made.
       const id = source?.id ?? open.createId ?? newId()
       sourceEditor.value = { ...open, createId: source ? undefined : id, errors: {}, saving: true }

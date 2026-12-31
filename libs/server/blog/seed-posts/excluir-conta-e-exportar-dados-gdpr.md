@@ -180,8 +180,7 @@ depois de uma restauração, veja quem pediu para ser excluído desde aquele sna
 ## O que o Seed ainda não faz?
 
 - **Faltam umas coisinhas na exportação.** O mapeamento de colunas, as opções, as escolhas e as
-  linhas puladas de cada importação ([#1046](https://github.com/spy4x/seed/issues/1046)), e o plano
-  dado de presente a um grupo ([#1437](https://github.com/spy4x/seed/issues/1437)).
+  linhas puladas de cada importação ([#1046](https://github.com/spy4x/seed/issues/1046)).
 - **Não dá para exportar um grupo com um token de API.** Um script ainda não consegue baixar um
   grupo para o próprio backup ([#1426](https://github.com/spy4x/seed/issues/1426)).
 - **Um operador não consegue excluir a conta de ninguém.** O painel de admin só apaga convidados.

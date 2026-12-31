@@ -8,7 +8,7 @@ import {
   type Subscription,
   SubscriptionStatus,
 } from "@spy4x/billing"
-import { PRO_PLAN_ID } from "@domain/billing"
+import { type BillingApplyOutcome, PRO_PLAN_ID } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { queueSeatDrift, queueSeatSync, SEAT_SYNC_JOB } from "@server/billing/seat-sync.ts"
@@ -25,26 +25,25 @@ import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 import { JOBS_ON_TEST_PLANS } from "./jobs-on-test-plans.ts"
 
 /**
- * Per-member billing (#205) against a real Postgres built from schema.sql, with the worker's outbox
+ * Per-member billing against a real Postgres built from schema.sql, with the worker's outbox
  * processor and a fake provider that can be down. Needs "DB_HOST", "DB_USER", "DB_PASS" and
  * "DB_NAME" (`test:integration:throwaway`); it fails when they are missing.
  */
 
 type QuantityRequest = Parameters<BillingProvider["updateQuantity"]>[0]
 
-/** A provider that records each seat change and answers it, or fails while it is down. */
+/** Stripe can apply a change before returning a 500 and replays the first answer for each key. */
 function fakeProvider() {
   const calls: QuantityRequest[] = []
-  const state = { down: false }
+  const answers = new Map<string, Awaited<ReturnType<BillingProvider["updateQuantity"]>>>()
+  const state = { down: false, quantity: 0 }
   const provider = {
     updateQuantity(request: QuantityRequest) {
       calls.push(request)
-      if (state.down) {
-        return Promise.resolve({
-          ok: false as const,
-          error: { code: "network_error" as const, message: "down", status: null },
-        })
-      }
+      if (!request.idempotencyKey) throw new Error("Missing seat sync key")
+      const cached = answers.get(request.idempotencyKey)
+      if (cached) return Promise.resolve(cached)
+      state.quantity = request.quantity
       const subscription: Subscription = {
         id: request.subscriptionId,
         customerId: "cus_1",
@@ -57,7 +56,13 @@ function fakeProvider() {
         quantity: request.quantity,
         reference: null,
       }
-      return Promise.resolve({ ok: true as const, value: subscription })
+      answers.set(
+        request.idempotencyKey,
+        state.down
+          ? { ok: false, error: { code: "provider_error", message: "Try later", status: 500 } }
+          : { ok: true, value: subscription },
+      )
+      return Promise.resolve(answers.get(request.idempotencyKey))
     },
   } as unknown as BillingProvider
   return { provider, calls, state }
@@ -67,15 +72,19 @@ const NO_LIMITS = { maxMembers: null, memberRoles: true }
 
 let eventCount = 0
 
-/** Puts the group on Pro the way a webhook does, billing `quantity` seats. */
+/**
+ * Puts the group on Pro the way a webhook does, billing `quantity` seats. A `planId` of null is a
+ * price no plan maps to.
+ */
 async function subscribe(
   sql: postgres.Sql,
   groupId: string,
   quantity: number,
   status = SubscriptionStatus.Active,
-): Promise<void> {
+  planId: string | null = PRO_PLAN_ID,
+): Promise<BillingApplyOutcome> {
   eventCount++
-  await new PostgresBillingRepository(sql, TEST_PLANS).applyEvent({
+  return await new PostgresBillingRepository(sql, TEST_PLANS).applyEvent({
     id: `evt_seat_${eventCount}`,
     type: BillingEventType.SubscriptionUpdated,
     occurredAt: new Date(Date.now() + eventCount),
@@ -83,8 +92,8 @@ async function subscribe(
       id: `sub_${groupId}`,
       customerId: `cus_${groupId}`,
       status,
-      planId: PRO_PLAN_ID,
-      priceId: "price_pro",
+      planId,
+      priceId: planId === null ? "price_nobody_sells" : "price_pro",
       currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60_000),
       cancelAtPeriodEnd: false,
       trialEnd: null,
@@ -145,16 +154,12 @@ const NO_MAIL = {
 Deno.test("seats of a group billed per member follow its members", async (t) => {
   await withSchema(async (sql) => {
     const { provider, calls, state } = fakeProvider()
-    const processor = createOutboxProcessor(
+    const processor = createOutboxProcessor({
       sql,
-      NO_MAIL,
+      mail: NO_MAIL,
       provider,
-      null,
-      0,
-      true,
-      null,
-      JOBS_ON_TEST_PLANS,
-    )
+      jobs: JOBS_ON_TEST_PLANS,
+    })
     // Owner, admin, editor, viewer and "onlyHere": five members.
     const { repository, groupId, owner, editor, viewer } = await team(sql)
 
@@ -189,7 +194,7 @@ Deno.test("seats of a group billed per member follow its members", async (t) => 
         expect(calls.map((call) => [call.subscriptionId, call.quantity])).toEqual([
           [`sub_${groupId}`, 6],
         ])
-        expect(calls[0].idempotencyKey).toMatch(/^seats:[0-9a-f-]{36}:6$/)
+        expect(calls[0].idempotencyKey).toMatch(/^seats:[0-9a-f-]{36}:6:[0-9a-f-]{36}$/)
         expect(await storedQuantity(sql, groupId)).toBe(6)
       },
     )
@@ -208,7 +213,7 @@ Deno.test("seats of a group billed per member follow its members", async (t) => 
     })
 
     await t.step(
-      "with the provider down the member still joins, and the quantity catches up when it is back",
+      "a member still joins after a cached 500 and a fresh key lets the same seat sync recover",
       async () => {
         calls.length = 0
         state.down = true
@@ -223,6 +228,7 @@ Deno.test("seats of a group billed per member follow its members", async (t) => 
           `).length,
         ).toBe(1)
         expect(await storedQuantity(sql, groupId)).toBe(4)
+        expect(state.quantity).toBe(5)
 
         state.down = false
         // The outbox's backoff passes.
@@ -233,7 +239,8 @@ Deno.test("seats of a group billed per member follow its members", async (t) => 
         expect(await drain(processor)).toBe(0)
 
         expect(calls.map((call) => call.quantity)).toEqual([5, 5])
-        expect(new Set(calls.map((call) => call.idempotencyKey)).size).toBe(1)
+        expect(new Set(calls.map((call) => call.idempotencyKey)).size).toBe(2)
+        expect(state.quantity).toBe(5)
         expect(await storedQuantity(sql, groupId)).toBe(5)
       },
     )
@@ -301,5 +308,26 @@ Deno.test("seats of a group billed per member follow its members", async (t) => 
       expect(calls).toEqual([])
       expect(await queueSeatDrift(sql, undefined, TEST_PLANS)).toBe(0)
     })
+
+    await t.step(
+      "a webhook on a price no plan maps to recounts the seats of the plan the group keeps",
+      async () => {
+        calls.length = 0
+        const other = await team(sql)
+        await subscribe(sql, other.groupId, 5)
+
+        const inStep = await subscribe(sql, other.groupId, 5, SubscriptionStatus.Active, null)
+        const syncsInStep = await queuedSyncs(sql, other.groupId)
+        const drifted = await subscribe(sql, other.groupId, 2, SubscriptionStatus.Active, null)
+
+        expect([inStep, drifted]).toEqual(["unknown_price", "unknown_price"])
+        expect(syncsInStep).toBe(0)
+        expect(await queuedSyncs(sql, other.groupId)).toBe(1)
+        await drain(processor)
+        expect(calls.map((call) => [call.subscriptionId, call.quantity])).toEqual([
+          [`sub_${other.groupId}`, 5],
+        ])
+      },
+    )
   })
 })

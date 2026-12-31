@@ -8,6 +8,7 @@
 import { fromFileUrl } from "@std/path"
 import type { FileSystemPort, RunCommandResult } from "@spy4x/platform/server"
 import { processArgs, runCommand, runtimeFileSystem } from "@spy4x/platform/server"
+import { createLogger } from "@spy4x/platform/universal/logger"
 
 /** What every cover looks like, so the set reads as one. The scene is added after it. */
 export const HOUSE_STYLE = [
@@ -184,5 +185,5 @@ if ((import.meta as ImportMeta & { main?: boolean }).main) {
     run: (command) => runCommand(command, { cwd: dir, signal: AbortSignal.timeout(600_000) }),
     dir,
   })
-  console.log(`${file} (drawn by ${provider})`)
+  createLogger({ fields: { service: `blog-cover` } }).info(`Cover drawn`, { file, provider })
 }

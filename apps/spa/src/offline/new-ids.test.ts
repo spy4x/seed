@@ -10,11 +10,9 @@ import { isUuid } from "@spy4x/platform/universal/uuid"
 import { createGroupsStore, type GroupItem, onlineGroups } from "../state/groups.ts"
 import { createNotesStore, type NoteItem, onlineNotes } from "../state/notes.ts"
 import { createTagsStore, onlineTags, type TagItem } from "../state/tags.ts"
-import { createMemoryNotesCache } from "./memory-notes-cache.ts"
-import { createMemoryTagsCache } from "./memory-tags-cache.ts"
-import type { NotePayload } from "./notes-cache.ts"
+import { createMemoryNotesCache, type NotePayload } from "./notes-cache.ts"
 import { notesCollection, offlineNotes } from "./notes-collection.ts"
-import type { TagPayload } from "./tags-cache.ts"
+import { createMemoryTagsCache, type TagPayload } from "./tags-cache.ts"
 import { offlineTags, tagsCollection } from "./tags-collection.ts"
 
 const groupId = "0198f3a2-7c1e-7d4b-9a53-2f6e8b1c4d70"
@@ -64,7 +62,11 @@ function device(state: { socket: boolean }) {
     now: () => "2026-10-03T00:00:00.000Z",
   })
   // No network: the pull of a group's changes cannot reach the server.
-  const copy = { pull: unreachable, drop: () => Promise.resolve() }
+  const copy = {
+    pull: unreachable,
+    drop: () => Promise.resolve(),
+    cursor: () => Promise.resolve(undefined),
+  }
   return {
     sent,
     notesLayer: { copy, cache, notes: collections.get(notesDefinition) },

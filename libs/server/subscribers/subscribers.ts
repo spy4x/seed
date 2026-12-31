@@ -1,10 +1,15 @@
 import { decodeBase64Url } from "@std/encoding"
-import { createSubscriptionCrypto, type SubscriptionCrypto } from "@spy4x/server/subscribers"
+import {
+  createListSubscriptionCrypto,
+  createSubscriptionCrypto,
+  type SubscriptionCrypto,
+} from "@spy4x/server/subscribers"
 import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
 import { deriveSecret, MIN_SECRET_LENGTH } from "@spy4x/platform/tokens"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { type } from "arktype"
-import type { SubscriberList } from "@domain/subscribers"
+import { SUBSCRIBE_TICKET_MIN_AGE_MS, type SubscriberList } from "@domain/subscribers"
 
 /**
  * Signs the subscriber links of a development stack that sets no `SUBSCRIBERS_SECRET`. Public on
@@ -105,12 +110,10 @@ export async function createListCrypto(
   setup: SubscribersSetup,
   list: SubscriberList,
 ): Promise<SubscriptionCrypto> {
-  const label = `subscribers:list:${list}`
-  return createSubscriptionCrypto({
-    secret: await deriveSecret(setup.secret, label),
-    previousSecrets: await Promise.all(
-      setup.previousSecrets.map((previous) => deriveSecret(previous, label)),
-    ),
+  return createListSubscriptionCrypto({
+    secret: setup.secret,
+    previousSecrets: setup.previousSecrets,
+    list,
   })
 }
 
@@ -119,9 +122,9 @@ const CURRENT_TOKEN_VERSION = 2
 
 /**
  * Whether `token` claims the token format the template signs, read without verifying it. The
- * library still accepts antonshubin.com's unsigned-lookup version 1 unsubscribe tokens, and checks
- * one of those against every subscriber row: the routes refuse anything else before the library
- * sees it, so a forged token costs one lookup at most.
+ * template never turns on the library's `legacyTokens`, so the library refuses antonshubin.com's
+ * version 1 unsubscribe tokens and never scans every subscriber row for one. The routes still
+ * refuse any version but the current one before the library sees the token.
  */
 export function isCurrentSubscriberToken(token: string): boolean {
   try {
@@ -145,13 +148,11 @@ export async function createRecipientLimitKey(
   return (email) => crypto.subscriberKey(email)
 }
 
-/** A form ticket younger than this is refused: a person types an address, a script posts at once. */
-export const SUBSCRIBE_TICKET_MIN_AGE_MS = 2_000
-
 /** How long a form ticket works: a day, so a page left open still subscribes. */
 export const SUBSCRIBE_TICKET_TTL_MS = ONE_DAY_IN_MILLISECONDS
 
-const ticketSchema = type({ issuedAt: `number.integer` })
+// Older v1 tickets carry only the timestamp. New ones need distinct mail budgets even at the same ms.
+const ticketSchema = type({ issuedAt: `number.integer`, "id?": `string.uuid` })
 
 /** Issues and checks the tickets a subscribe form carries (see {@link createFormTickets}). */
 export interface FormTickets {
@@ -187,7 +188,8 @@ export async function createFormTickets(
     ),
   )
   return {
-    issue: () => codecs[0].sign({ issuedAt: now() }, { ttlMs: SUBSCRIBE_TICKET_TTL_MS }),
+    issue: () =>
+      codecs[0].sign({ issuedAt: now(), id: uuidV7() }, { ttlMs: SUBSCRIBE_TICKET_TTL_MS }),
     async accepts(ticket) {
       for (const codec of codecs) {
         const read = await codec.verify(ticket)

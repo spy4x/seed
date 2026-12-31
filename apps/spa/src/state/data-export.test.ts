@@ -41,6 +41,17 @@ describe(`data export store`, () => {
     expect(fresh.current.value).toBeNull()
   })
 
+  it(`settles a read that fails with no network, keeping an export it already had`, async () => {
+    const offline = store({}).data
+    await offline.load()
+    expect(offline.current.value).toBeNull()
+
+    const { data } = store({ latest: [{ ok: true, export: preparing }] })
+    await data.load()
+    await data.load()
+    expect(data.current.value).toEqual(preparing)
+  })
+
   it(`shows the export a request started, with no error`, async () => {
     const { data } = store({ request: [{ ok: true, export: preparing }] })
     await data.request()
@@ -66,6 +77,12 @@ describe(`data export store`, () => {
     expect(data.error.value).toEqual({ kind: `network` })
     await data.request()
     expect(data.error.value).toEqual({ kind: `network` })
+  })
+
+  it(`says a support view is read-only when it refuses a request`, async () => {
+    const { data } = store({ request: [{ ok: false, status: 403, code: `VIEW_ONLY` }] })
+    await data.request()
+    expect(data.error.value).toEqual({ kind: `view-only` })
   })
 
   it(`sends one request while another is on its way`, async () => {

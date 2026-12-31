@@ -1,9 +1,21 @@
 import { signal } from "@preact/signals"
 import type { DateRange } from "@spy4x/time/date"
 import { operatorWidgets, type WidgetDefinition } from "@domain/groups"
-import type { OverviewWidgetLoad } from "@ui/overview-screen.tsx"
-import { OVERVIEW_WIDGETS } from "@ui/overview-widgets.ts"
+import type { OverviewWidgetLoad } from "@ui/overview/overview-screen.tsx"
+import { overviewWidgets } from "@ui/overview/overview-widgets.ts"
 import type { AdminFetch } from "../../state.ts"
+
+/** The operator-only chart comes before the group's shared widgets. */
+export function adminWidgets(notes = true): readonly WidgetDefinition[] {
+  return [{
+    id: `api.calls`,
+    titleKey: `AdminGroupOverview.calls`,
+    size: "full",
+    canView: () => false,
+    operatorView: "counts",
+    operation: `api.calls`,
+  }, ...overviewWidgets(notes)]
+}
 
 /** The group, the days and the zone the admin group page's widgets show. */
 export interface AdminOverviewRequest {
@@ -47,11 +59,11 @@ export function createAdminOverviewState(request: AdminFetch) {
 
   /**
    * Reads every widget of `widgets` the operator may see for `next`. The page passes
-   * `overviewWidgets(notes)`, so with the notes off no note widget is asked for.
+   * `adminWidgets(notes)`, so with the notes off no note widget is asked for.
    */
   function open(
     next: AdminOverviewRequest,
-    widgets: readonly WidgetDefinition[] = OVERVIEW_WIDGETS,
+    widgets: readonly WidgetDefinition[] = adminWidgets(),
   ): void {
     current = next
     loads.value = {}

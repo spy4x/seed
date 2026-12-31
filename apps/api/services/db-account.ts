@@ -77,6 +77,12 @@ import {
   renamePasskey,
   type StoredPasskey,
 } from "@server/auth/passkeys.ts"
+import {
+  endSignInReview,
+  listReviewedKeys,
+  type ReviewedKey,
+  startSignInReview,
+} from "@server/auth/sign-in-review.ts"
 import { markOnboarding, readOnboarding } from "@server/auth/onboarding.ts"
 import { preferencesStore, recordFirstDevice } from "@server/auth/preferences.ts"
 import { readWeeklyDigest, saveWeeklyDigest } from "@server/notifications/weekly-digest.ts"
@@ -133,6 +139,24 @@ export function passkeysAccess(sql: Sql) {
   }
 }
 
+/** The review of a person's other ways in after a password reset. Built per access. */
+export function signInReviewAccess(sql: Sql) {
+  return {
+    start: (userId: number): Promise<void> => startSignInReview(sql, userId),
+    end: (userId: number): Promise<void> => endSignInReview(sql, userId),
+    list: (userId: number): Promise<ReviewedKey[]> => listReviewedKeys(sql, userId),
+  }
+}
+
+/**
+ * Takes the time of the last reset off a whole `users` row, in place, so no answer, event or cache
+ * carries it: {@link signInReviewAccess} is its only reader.
+ */
+export function withoutReviewTime<T extends User | null | undefined>(row: T): T {
+  if (row) delete (row as { signInReviewSince?: Date | null }).signInReviewSince
+  return row
+}
+
 /**
  * Locks the user's row until the transaction ends. A token create, a password change and a
  * password reset all take it, so a create cannot commit a token made with the old password after
@@ -142,14 +166,10 @@ export async function lockUserRow(sql: Sql, userId: number): Promise<void> {
   await sql`SELECT 1 FROM users WHERE id = ${userId} FOR UPDATE`
 }
 
-/**
- * Locks a password key until the transaction ends: the user's, or the one whose subject is the
- * address. A password reset and an address move both take this lock first, so one waits for the
- * other and neither copies a password hash the other is replacing. Inside `begin()` only.
- */
+/** A reset locks only the exact proven key it read, never another user's replacement. */
 export async function lockPasswordKeyRow(
   sql: Sql,
-  where: { userId: number } | { subject: string },
+  where: { userId: number } | { keyId: number },
 ): Promise<void> {
   if ("userId" in where) {
     await sql`
@@ -160,7 +180,7 @@ export async function lockPasswordKeyRow(
   } else {
     await sql`
       SELECT 1 FROM auth_keys
-      WHERE method = ${PASSWORD_METHOD} AND subject = ${where.subject}
+      WHERE method = ${PASSWORD_METHOD} AND id = ${where.keyId}
       FOR UPDATE
     `
   }
@@ -193,7 +213,7 @@ export function authAuditAccess(sql: Sql) {
  */
 export function accountDeletionAccess(sql: Sql) {
   return {
-    /** The groups that stop the user from deleting their account. */
+    /** The groups or plans that stop the user from deleting their account. */
     blockers: (userId: number): Promise<AccountDeletionBlocker[]> =>
       accountDeletionBlockers(sql, userId),
     /** Locks the live user row and their groups; `false` when the user is not live. */
@@ -284,8 +304,7 @@ export function weeklyDigestAccess(sql: Sql) {
 /**
  * Profile pictures (`@server/auth/profile-pictures.ts`) and their signed uploads in the ledger
  * every feature shares (`@server/files/upload-ledger.ts`). Built per access, so inside `begin()`
- * every write joins the transaction. A change of picture also drops the cached `users` row, which
- * the session and the profile show.
+ * every write joins the transaction. A change of picture also drops the cached `users` row.
  */
 export function picturesAccess(sql: Sql, cache: RowCache<User>) {
   return {
@@ -303,8 +322,9 @@ export function picturesAccess(sql: Sql, cache: RowCache<User>) {
     },
     set: async (userId: number, picture: StoredPicture | null) => {
       const result = await setUserPicture(sql, userId, picture)
-      if (result) await cache.delete(userId)
-      return result
+      if (!result) return null
+      await cache.delete(userId)
+      return { ...result, user: withoutReviewTime(result.user) }
     },
     readable: (pictureId: string, viewerId: number) => readablePicture(sql, pictureId, viewerId),
     any: (pictureId: string) => anyPicture(sql, pictureId),
@@ -368,14 +388,21 @@ export function userTotpAccess(sql: Sql) {
         RETURNING user_id
       `).length === 1,
     /**
-     * Finishes enrolment with the step of the code that proved it. Conditional, so a step that
-     * is not later than the last accepted one changes nothing.
+     * Finishes enrolment with the step of the code that proved `secret`. Conditional, so a step
+     * that is not later than the last accepted one changes nothing, and neither does a code for a
+     * secret that a new start replaced meanwhile. The recovery codes' hashes are stored with it.
      */
-    confirm: async (userId: number, step: number): Promise<boolean> =>
+    confirm: async (
+      userId: number,
+      secret: string,
+      step: number,
+      recoveryCodeHashes: string[],
+    ): Promise<boolean> =>
       (await sql`
         UPDATE user_totp
-        SET confirmed_at = NOW(), last_accepted_step = ${step}, updated_at = NOW()
-        WHERE user_id = ${userId} AND confirmed_at IS NULL
+        SET confirmed_at = NOW(), last_accepted_step = ${step}, updated_at = NOW(),
+          recovery_code_hashes = ${recoveryCodeHashes}
+        WHERE user_id = ${userId} AND secret = ${secret} AND confirmed_at IS NULL
           AND (last_accepted_step IS NULL OR last_accepted_step < ${step})
         RETURNING user_id
       `).length === 1,
@@ -390,10 +417,28 @@ export function userTotpAccess(sql: Sql) {
           AND (last_accepted_step IS NULL OR last_accepted_step < ${step})
         RETURNING user_id
       `).length === 1,
+    /**
+     * Removes a recovery code's hash from a confirmed enrolment. Conditional, so of two requests
+     * carrying the same code only one succeeds.
+     */
+    spendRecoveryCode: async (userId: number, hash: string): Promise<boolean> =>
+      (await sql`
+        UPDATE user_totp
+        SET recovery_code_hashes = array_remove(recovery_code_hashes, ${hash}), updated_at = NOW()
+        WHERE user_id = ${userId} AND confirmed_at IS NOT NULL
+          AND ${hash} = ANY(recovery_code_hashes)
+        RETURNING user_id
+      `).length === 1,
     /** Removes the enrolment, finished or not. */
     remove: async (userId: number): Promise<void> => {
       await sql`DELETE FROM user_totp WHERE user_id = ${userId}`
     },
+    /** Removes an unfinished enrolment; `true` when there was one. Never touches a confirmed one. */
+    removePending: async (userId: number): Promise<boolean> =>
+      (await sql`
+        DELETE FROM user_totp WHERE user_id = ${userId} AND confirmed_at IS NULL
+        RETURNING user_id
+      `).length === 1,
     deleteConfirmed: async (userId: number): Promise<boolean> =>
       (await sql`
         DELETE FROM user_totp WHERE user_id = ${userId} AND confirmed_at IS NOT NULL

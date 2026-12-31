@@ -1,0 +1,378 @@
+name: ${PROJECT:?Set PROJECT}
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-proxy}
+
+volumes:
+  postgres:
+  kv:
+  vapid:
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  pids_limit: 500
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+x-app: &app
+  <<: *service
+  user: "1000:1000"
+  cap_drop: [ALL]
+
+x-db: &db
+  DB_HOST: db
+  DB_PORT: 5432
+  DB_NAME: app
+  DB_USER: app
+  DB_PASS: ${DB_PASS?Set DB_PASS}
+
+x-server: &server
+  <<: *db
+  DB_HOST: pgbouncer
+  ENV: prod
+  DOMAIN: ${DOMAIN:?Set DOMAIN}
+  MPA_DOMAIN: ${MPA_DOMAIN:-}
+  DEV_EMAIL: ${DEV_EMAIL:?Set DEV_EMAIL}
+  DENO_LOG: info
+  AUTH_PEPPER: ${AUTH_PEPPER?Set AUTH_PEPPER}
+  FILES: "false"
+  VAPID_KEYS_PATH: /home/deno/vapid.json
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  SMTP_FROM: ${SMTP_FROM:-}
+
+services:
+  db:
+    <<: *service
+    container_name: ${PROJECT}-db
+    image: docker.io/${IMAGE_PREFIX:?Set IMAGE_PREFIX}-db:${TAG:?Set TAG}
+    stop_grace_period: 60s
+    cpus: 2
+    mem_limit: 2048m
+    command: [postgres, -c, shared_preload_libraries=pg_stat_statements, -c, max_connections=30]
+    volumes:
+      - postgres:/var/lib/postgresql
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_DB: app
+      POSTGRES_PASSWORD: ${DB_PASS?Set DB_PASS}
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -d, app, -U, app]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgbouncer:
+    <<: *service
+    container_name: ${PROJECT}-pgbouncer
+    image: docker.io/edoburu/pgbouncer:v1.25.2-p0@sha256:7d7a27d9e90985cab5cf42256f5c13a3120baa4b055b69df37beb272b89b2340
+    user: "70:70"
+    cap_drop: [ALL]
+    cpus: 0.5
+    mem_limit: 64m
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: app
+      DB_USER: app
+      DB_PASSWORD: ${DB_PASS?Set DB_PASS}
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: transaction
+      DEFAULT_POOL_SIZE: 20
+      MAX_DB_CONNECTIONS: 20
+      MAX_CLIENT_CONN: 200
+      MAX_PREPARED_STATEMENTS: 200
+    depends_on:
+      db:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -d, app, -U, app]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  kv:
+    <<: *service
+    container_name: ${PROJECT}-kv
+    image: docker.io/valkey/valkey:8.1
+    cpus: 1
+    mem_limit: 512m
+    volumes:
+      - kv:/data
+    environment:
+      REDISCLI_AUTH: ${KV_PASSWORD?Set KV_PASSWORD}
+    command:
+      - sh
+      - -c
+      - >-
+        exec docker-entrypoint.sh valkey-server
+        --requirepass "$${REDISCLI_AUTH:?Set KV_PASSWORD}"
+        --maxmemory 400mb --maxmemory-policy allkeys-lru --save ""
+    healthcheck:
+      test: [CMD, valkey-cli, ping]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    <<: *app
+    image: docker.io/${IMAGE_PREFIX:?Set IMAGE_PREFIX}-api:${TAG:?Set TAG}
+    restart: "no"
+    cpus: 0.5
+    mem_limit: 256m
+    environment: *db
+    depends_on:
+      db:
+        condition: service_healthy
+    # The image owns this directory as uid 1000. Only this one-shot service can write the keys.
+    volumes:
+      - vapid:/home/deno
+    command:
+      - sh
+      - -ec
+      - |
+        deno run -W=/home/deno/vapid.json infra/scripts/vapid-keys-create.ts --if-missing /home/deno/vapid.json
+        exec deno task db:migrate
+
+  api:
+    <<: *app
+    image: docker.io/${IMAGE_PREFIX:?Set IMAGE_PREFIX}-api:${TAG:?Set TAG}
+    container_name: ${PROJECT}-api
+    cpus: 1
+    mem_limit: 512m
+    networks: [default, proxy]
+    volumes: &read-keys
+      - type: volume
+        source: vapid
+        target: /home/deno
+        read_only: true
+        volume:
+          nocopy: true
+    environment:
+      <<: *server
+      DB_HOST: ${PROJECT}-pgbouncer
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+      API_WS_PORT: 8001
+      HEALTHCHECK_PORT: 8000
+      DB_DIRECT_HOST: ${PROJECT}-db
+      DB_DIRECT_PORT: 5432
+      AUTH_COOKIE_SECRET: ${AUTH_COOKIE_SECRET?Set AUTH_COOKIE_SECRET}
+      GUEST_MODE: ${GUEST_MODE:-}
+      SIGN_UP: ${SIGN_UP:-}
+      LARGE_IMPORTS: ${LARGE_IMPORTS:-}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:-}
+      PROXY_HOSTS: traefik,${PROJECT}-mpa
+      KV_HOSTNAME: ${PROJECT}-kv
+      KV_PORT: 6379
+      KV_PASSWORD: ${KV_PASSWORD?Set KV_PASSWORD}
+      RATE_LIMITER_WINDOW_MS: 60000
+      RATE_LIMITER_STRICT_LIMIT: 30
+      RATE_LIMITER_LIMIT: 100
+      RATE_LIMITER_OTP_WINDOW_MS: 900000
+      RATE_LIMITER_OTP_LIMIT: 5
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      kv:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, deno, run, --allow-net=127.0.0.1, "--allow-env=HEALTHCHECK_PORT,PORT", apps/healthcheck.ts, /api/health]
+      interval: 10s
+      timeout: 10s
+      start_period: 5m
+      retries: 3
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.http.routers.api-${PROJECT}.rule=Host(`${DOMAIN}`) && (PathPrefix(`/api`) || PathPrefix(`/ws`))'
+      - 'traefik.http.routers.api-${PROJECT}.entrypoints=websecure'
+      - 'traefik.http.routers.api-${PROJECT}.service=api-${PROJECT}'
+      - 'traefik.http.services.api-${PROJECT}.loadbalancer.server.port=8000'
+      # The socket has a port of its own. The priority beats the router above, which takes this path
+      # too.
+      - 'traefik.http.routers.api-ws-${PROJECT}.rule=Host(`${DOMAIN}`) && Path(`/api/ws`)'
+      - 'traefik.http.routers.api-ws-${PROJECT}.priority=1000'
+      - 'traefik.http.routers.api-ws-${PROJECT}.entrypoints=websecure'
+      - 'traefik.http.routers.api-ws-${PROJECT}.service=api-ws-${PROJECT}'
+      - 'traefik.http.services.api-ws-${PROJECT}.loadbalancer.server.port=8001'
+      - 'traefik.docker.network=${PROXY_NETWORK:-proxy}'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.rule=Host(`${DOMAIN}`) && Path(`/.well-known/assetlinks.json`)'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.priority=1000'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.entrypoints=websecure'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.service=api-${PROJECT}'
+      - 'traefik.http.middlewares.api-prefix-${PROJECT}.addprefix.prefix=/api'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.middlewares=api-prefix-${PROJECT}'
+      - 'traefik.http.routers.oauth-${PROJECT}.rule=Host(`${DOMAIN}`) && (PathPrefix(`/.well-known/oauth-authorization-server`) || PathPrefix(`/.well-known/oauth-protected-resource`) || Path(`/authorize`) || Path(`/token`) || Path(`/revoke`))'
+      - 'traefik.http.routers.oauth-${PROJECT}.priority=1000'
+      - 'traefik.http.routers.oauth-${PROJECT}.entrypoints=websecure'
+      - 'traefik.http.routers.oauth-${PROJECT}.service=api-${PROJECT}'
+      - 'traefik.http.routers.oauth-${PROJECT}.middlewares=api-prefix-${PROJECT}'
+      - 'traefik.http.routers.api-${PROJECT}.tls=true'
+      - 'traefik.http.routers.api-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
+      - 'traefik.http.routers.api-ws-${PROJECT}.tls=true'
+      - 'traefik.http.routers.api-ws-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.tls=true'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
+      - 'traefik.http.routers.oauth-${PROJECT}.tls=true'
+      - 'traefik.http.routers.oauth-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
+      - 'traefik.http.middlewares.https-redirect-${PROJECT}.redirectscheme.scheme=https'
+      - 'traefik.http.middlewares.https-redirect-${PROJECT}.redirectscheme.permanent=true'
+      - 'traefik.http.routers.http-${PROJECT}.rule=Host(`${DOMAIN}`)'
+      - 'traefik.http.routers.http-${PROJECT}.entrypoints=web'
+      - 'traefik.http.routers.http-${PROJECT}.middlewares=https-redirect-${PROJECT}'
+      - 'traefik.http.routers.http-${PROJECT}.service=noop@internal'
+
+  worker:
+    <<: *app
+    image: docker.io/${IMAGE_PREFIX:?Set IMAGE_PREFIX}-api:${TAG:?Set TAG}
+    stop_grace_period: 60s
+    cpus: 0.5
+    mem_limit: 256m
+    environment: *server
+    volumes: *read-keys
+    command:
+      - deno
+      - run
+      - --allow-sys
+      - --allow-env
+      - --allow-net
+      - --allow-read=/tmp/images,libs/server/blog/seed-posts,/home/deno/vapid.json
+      - --allow-write=/tmp/images
+      - --allow-run=vips,vipsheader
+      - apps/worker/+main.ts
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  spa:
+    <<: *app
+    image: docker.io/${IMAGE_PREFIX:?Set IMAGE_PREFIX}-spa:${TAG:?Set TAG}
+    cpus: 0.5
+    mem_limit: 128m
+    networks: [proxy]
+    environment:
+      SPA_ENV: prod
+      SPA_FILES: "false"
+      SPA_GUEST: ${GUEST_MODE:-}
+      SPA_SIGN_UP: ${SIGN_UP:-}
+      SPA_SITE: ${MPA_DOMAIN:-}
+      SPA_SECURITY_PAGE: ${SECURITY_PAGE:-}
+    depends_on: [api]
+    healthcheck: &web-health
+      test: [CMD, wget, --spider, "http://127.0.0.1:8080"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.http.routers.spa-${PROJECT}.rule=Host(`${DOMAIN}`) && !PathPrefix(`/api`) && !PathPrefix(`/ws`)'
+      - 'traefik.http.routers.spa-${PROJECT}.entrypoints=websecure'
+      - 'traefik.http.routers.spa-${PROJECT}.service=spa-${PROJECT}'
+      - 'traefik.http.services.spa-${PROJECT}.loadbalancer.server.port=8080'
+      - 'traefik.docker.network=${PROXY_NETWORK:-proxy}'
+      - 'traefik.http.routers.spa-${PROJECT}.tls=true'
+      - 'traefik.http.routers.spa-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
+
+  mpa:
+    <<: *app
+    image: docker.io/${IMAGE_PREFIX:?Set IMAGE_PREFIX}-mpa:${TAG:?Set TAG}
+    container_name: ${PROJECT}-mpa
+    profiles: [mpa]
+    cpus: 1
+    mem_limit: 512m
+    networks: [proxy]
+    environment:
+      ENV: prod
+      DOMAIN: ${DOMAIN}
+      MPA_DOMAIN: ${MPA_DOMAIN:-}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:-}
+      GUEST_MODE: ${GUEST_MODE:-}
+      SIGN_UP: ${SIGN_UP:-}
+      API_URL: http://${PROJECT}-api:8000
+      HEALTHCHECK_PORT: 8080
+      SECURITY_CONTACT: ${SECURITY_CONTACT:-}
+      SECURITY_PAGE: ${SECURITY_PAGE:-}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, deno, run, --allow-net=127.0.0.1, "--allow-env=HEALTHCHECK_PORT,PORT", apps/healthcheck.ts, /health]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.http.routers.mpa-${PROJECT}.rule=Host(`${MPA_DOMAIN:-}`)'
+      - 'traefik.http.routers.mpa-${PROJECT}.entrypoints=websecure'
+      - 'traefik.http.routers.mpa-${PROJECT}.service=mpa-${PROJECT}'
+      - 'traefik.http.routers.mpa-${PROJECT}.middlewares=compress-${PROJECT}'
+      - 'traefik.http.middlewares.compress-${PROJECT}.compress=true'
+      - 'traefik.http.services.mpa-${PROJECT}.loadbalancer.server.port=8080'
+      - 'traefik.docker.network=${PROXY_NETWORK:-proxy}'
+      - 'traefik.http.routers.mpa-${PROJECT}.tls=true'
+      - 'traefik.http.routers.mpa-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
+      - 'traefik.http.routers.http-mpa-${PROJECT}.rule=Host(`${MPA_DOMAIN:-}`)'
+      - 'traefik.http.routers.http-mpa-${PROJECT}.entrypoints=web'
+      - 'traefik.http.routers.http-mpa-${PROJECT}.middlewares=https-redirect-${PROJECT}'
+      - 'traefik.http.routers.http-mpa-${PROJECT}.service=noop@internal'
+      - 'traefik.http.middlewares.to-mpa-${PROJECT}.redirectregex.regex=^https?://[^/]+(.*)'
+      - 'traefik.http.middlewares.to-mpa-${PROJECT}.redirectregex.replacement=https://${MPA_DOMAIN:-}$${1}'
+      - 'traefik.http.middlewares.to-mpa-${PROJECT}.redirectregex.permanent=true'
+      - 'traefik.http.routers.redirect-mpa-${PROJECT}.rule=${MPA_REDIRECT_RULE:-!PathPrefix(`/`)}'
+      - 'traefik.http.routers.redirect-mpa-${PROJECT}.entrypoints=websecure'
+      - 'traefik.http.routers.redirect-mpa-${PROJECT}.tls=true'
+      - 'traefik.http.routers.redirect-mpa-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
+      - 'traefik.http.routers.redirect-mpa-${PROJECT}.middlewares=to-mpa-${PROJECT}'
+      - 'traefik.http.routers.redirect-mpa-${PROJECT}.service=noop@internal'
+      - 'traefik.http.routers.redirect-mpa-http-${PROJECT}.rule=${MPA_REDIRECT_RULE:-!PathPrefix(`/`)}'
+      - 'traefik.http.routers.redirect-mpa-http-${PROJECT}.entrypoints=web'
+      - 'traefik.http.routers.redirect-mpa-http-${PROJECT}.middlewares=to-mpa-${PROJECT}'
+      - 'traefik.http.routers.redirect-mpa-http-${PROJECT}.service=noop@internal'
+
+  admin:
+    <<: *app
+    image: docker.io/${IMAGE_PREFIX:?Set IMAGE_PREFIX}-admin:${TAG:?Set TAG}
+    profiles: [admin]
+    cpus: 0.5
+    mem_limit: 128m
+    networks: [proxy]
+    depends_on: [api]
+    healthcheck: *web-health
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.http.routers.admin-${PROJECT}.rule=Host(`${ADMIN_DOMAIN:-}`) && !PathPrefix(`/api`)'
+      - 'traefik.http.routers.admin-${PROJECT}.entrypoints=websecure'
+      - 'traefik.http.routers.admin-${PROJECT}.service=admin-${PROJECT}'
+      - 'traefik.http.services.admin-${PROJECT}.loadbalancer.server.port=8080'
+      - 'traefik.http.routers.admin-api-${PROJECT}.rule=Host(`${ADMIN_DOMAIN:-}`) && PathPrefix(`/api`)'
+      - 'traefik.http.routers.admin-api-${PROJECT}.entrypoints=websecure'
+      - 'traefik.http.routers.admin-api-${PROJECT}.service=api-${PROJECT}'
+      - 'traefik.http.routers.admin-oauth-${PROJECT}.rule=Host(`${ADMIN_DOMAIN:-}`) && (PathPrefix(`/.well-known/oauth-authorization-server`) || PathPrefix(`/.well-known/oauth-protected-resource`) || Path(`/authorize`) || Path(`/token`) || Path(`/revoke`))'
+      - 'traefik.http.routers.admin-oauth-${PROJECT}.priority=1000'
+      - 'traefik.http.routers.admin-oauth-${PROJECT}.entrypoints=websecure'
+      - 'traefik.http.routers.admin-oauth-${PROJECT}.service=api-${PROJECT}'
+      - 'traefik.http.routers.admin-oauth-${PROJECT}.middlewares=api-prefix-${PROJECT}'
+      - 'traefik.docker.network=${PROXY_NETWORK:-proxy}'
+      - 'traefik.http.routers.admin-${PROJECT}.tls=true'
+      - 'traefik.http.routers.admin-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
+      - 'traefik.http.routers.admin-api-${PROJECT}.tls=true'
+      - 'traefik.http.routers.admin-api-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
+      - 'traefik.http.routers.admin-oauth-${PROJECT}.tls=true'
+      - 'traefik.http.routers.admin-oauth-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
+      - 'traefik.http.routers.http-admin-${PROJECT}.rule=Host(`${ADMIN_DOMAIN:-}`)'
+      - 'traefik.http.routers.http-admin-${PROJECT}.entrypoints=web'
+      - 'traefik.http.routers.http-admin-${PROJECT}.middlewares=https-redirect-${PROJECT}'
+      - 'traefik.http.routers.http-admin-${PROJECT}.service=noop@internal'

@@ -1,6 +1,15 @@
 import { describe, it } from "@std/testing/bdd"
 import { expect } from "@std/expect"
-import { agentEnv, COLUMNS, csvRow, parseStream, readFlags } from "./agent-bench.ts"
+import {
+  agentEnv,
+  COLUMNS,
+  costCell,
+  csvRow,
+  parseStream,
+  processesOf,
+  readFlags,
+  stopRun,
+} from "./agent-bench.ts"
 import { causeOf } from "./tasks.ts"
 
 const STREAM = [
@@ -35,6 +44,114 @@ describe(`parseStream`, () => {
     const usage = parseStream(STREAM.split(`\n`).slice(0, 3).join(`\n`))
     expect(usage.finished).toBe(false)
     expect(usage.toolCalls).toBe(3)
+  })
+})
+
+describe(`parseStream without a result`, () => {
+  const usage = (output: number) => ({
+    input_tokens: 1,
+    cache_read_input_tokens: 10,
+    cache_creation_input_tokens: 100,
+    output_tokens: output,
+  })
+  const assistant = (id: string, output: number, block: string) =>
+    JSON.stringify({
+      type: `assistant`,
+      message: { id, usage: usage(output), content: [{ type: block, text: `t`, name: `Read` }] },
+    })
+  const cut = [
+    assistant(`m1`, 5, `text`),
+    assistant(`m1`, 7, `tool_use`),
+    assistant(`m2`, 3, `text`),
+  ].join(`\n`)
+
+  it(`sums the usage of each message id once, counts the ids as turns, and has no price`, () => {
+    const parsed = parseStream(cut)
+    expect(parsed).toMatchObject({
+      turns: 2,
+      inputTokens: 2,
+      cacheReadTokens: 20,
+      cacheWriteTokens: 200,
+      outputTokens: 10,
+      costUsd: undefined,
+      finished: false,
+    })
+  })
+
+  it(`lets the result event's totals win over the sums`, () => {
+    const parsed = parseStream(`${cut}\n${STREAM.split(`\n`).at(-1)}`)
+    expect(parsed).toMatchObject({ turns: 4, inputTokens: 10, outputTokens: 40, costUsd: 1.25 })
+  })
+
+  it(`writes an empty cost cell for an unfinished run, never 0.00`, () => {
+    expect(costCell(parseStream(cut))).toBe(``)
+    expect(costCell(parseStream(STREAM))).toBe(`1.25`)
+  })
+})
+
+describe(`stopRun`, () => {
+  /** Starts a shell and waits until the script prints `ready`, so its traps are set. */
+  const start = async (marker: string, script: string, own = false) => {
+    const child = new Deno.Command(`env`, {
+      args: [
+        `SEED_BENCH_RUN=${marker}`,
+        ...(own ? [`setsid`] : []),
+        `sh`,
+        `-c`,
+        script,
+      ],
+      stdout: `piped`,
+      stderr: `null`,
+    }).spawn()
+    const { value } = await child.stdout.pipeThrough(new TextDecoderStream()).getReader().read()
+    expect(value).toBe(`ready\n`)
+    return child
+  }
+  const stillRuns = (child: Deno.ChildProcess) =>
+    Promise.race([
+      child.status.then(() => false),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 300)),
+    ])
+  const goneWithin = (child: Deno.ChildProcess, ms: number) =>
+    Promise.race([
+      child.status.then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms)),
+    ])
+
+  it(`stops a SIGTERM-resistant process after repeated misses and spares a longer marker`, async () => {
+    const dir = await Deno.makeTempDir({ prefix: `seed-bench-test-` })
+    const children: Deno.ChildProcess[] = []
+    try {
+      // On busy hosts the process scans can take over a minute. Keep both PIDs alive until killed.
+      children.push(await start(dir, `trap "" TERM; echo ready; exec sleep 600`, true))
+      children.push(await start(`${dir}x`, `echo ready; exec sleep 600`))
+      const [mine, other] = children
+      // #3544: miss once, see the child, then miss it for the entire quiet period.
+      let scans = 0
+      let missAfter = 0
+      await stopRun(dir, async (run) => {
+        scans++
+        if (scans === 2 || (missAfter && scans <= missAfter + 5)) return []
+        const pids = await processesOf(run)
+        if (scans > 2 && !missAfter && pids.includes(mine.pid)) missAfter = scans
+        return pids
+      })
+      expect(missAfter).toBeGreaterThan(0)
+      // Distinguish a live survivor from a late child.status notification.
+      expect(await processesOf(dir)).not.toContain(mine.pid)
+      expect(await goneWithin(mine, 5000)).toBe(true)
+      expect(await stillRuns(other)).toBe(true)
+    } finally {
+      await stopRun(dir)
+      await stopRun(`${dir}x`)
+      for (const child of children) {
+        try {
+          child.kill(`SIGKILL`)
+        } catch { /* already stopped */ }
+        await child.status
+      }
+      await Deno.remove(dir)
+    }
   })
 })
 

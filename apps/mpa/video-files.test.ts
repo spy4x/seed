@@ -20,6 +20,29 @@ describe(`videoFiles`, () => {
     expect(await response?.text()).toBe(`not a real video\n`)
   })
 
+  it(`caches a served video for a week, then revalidates it`, async () => {
+    const serve = videoFiles(FILES, import.meta.url)
+    const response = await serve(request(`clip.webm`), `clip.webm`)
+    expect(response?.headers.get(`cache-control`)).toBe(`public, max-age=604800, must-revalidate`)
+    await response?.body?.cancel()
+  })
+
+  it(`answers 404, not an error, for a listed file missing from a present folder`, async () => {
+    const serve = videoFiles({ ...FILES, "gone.webm": PRESENT }, import.meta.url)
+    expect(await serve(request(`gone.webm`), `gone.webm`)).toBeUndefined()
+  })
+
+  it(`skips a path that is a file, since only a directory holds videos`, async () => {
+    const folder: VideoFolder = {
+      name: `testdata/video/`,
+      paths: [`./video-files.ts`, `./testdata/video/`],
+    }
+    const serve = videoFiles({ "clip.webm": folder }, import.meta.url)
+    const response = await serve(request(`clip.webm`), `clip.webm`)
+    expect(response?.status).toBe(200)
+    expect(await response?.text()).toBe(`not a real video\n`)
+  })
+
   it(`answers 404 for the files of a missing folder, with one warning`, async () => {
     using warn = stub(console, `warn`)
     const serve = videoFiles(FILES, import.meta.url)

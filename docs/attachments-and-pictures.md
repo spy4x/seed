@@ -34,8 +34,10 @@ the record `noteId`.
    confirm, or a confirm through another kind, finds nothing. The store moves the bytes to
    `attachments/<id>` and checks them.
 4. **Keep.** The row is added under a lock on the group, after the role, the record and the limits
-   are checked again. A file refused or interrupted at this point is deleted from the store, or
-   queued in `file_deletions` for the worker when the store does not answer.
+   are checked again. A file refused at this point is deleted from the store, or queued in
+   `file_deletions` for the worker when the store does not answer. When the save fails for another
+   reason, a lost database connection for one, it may still have landed, so the file is left and the
+   nightly clean-up decides.
 
 The page cancels a waiting upload when the person cancels it, before a retry, and when they open
 another record. It then stops counting as waiting at once.
@@ -49,12 +51,14 @@ another record. It then stops counting as waiting at once.
 - **Upload budget.** At most 50 uploads and 50 MiB an hour per person, whatever the plan
   ([files.md](files.md#upload-budget)). Signs sent at once wait for each other, so each counts the
   ones before it.
-- **Plan limits.** The group's plan (`PLANS` in `libs/domain/billing`) sets `maxAttachments` and
-  `storageBytes` per group, counting the files of every kind. Both are checked when a file is signed
-  or confirmed, and when notes carrying files move into the group (`note.move` and `group.moveAll`):
-  a move that would take the target group over either cap is refused whole, while moving notes with
-  no files is still allowed. Its `attachments` rule sets `maxFileBytes` for one file and
-  `maxPerRecord` for one record; a full record refuses with `RECORD_FULL`.
+- **Plan limits.** The group's plan (`PLANS` in `libs/domain/billing`) sets two limits per group,
+  counting the files of every kind. They are `maxAttachments` and `storageBytes`. Both are checked
+  when a file is signed or confirmed, and when notes carrying files move into the group (`note.move`
+  and `group.moveAll`): a move that would take the target group over either cap is refused whole,
+  while moving notes with no files is still allowed. Its `attachments` rule sets `maxFileBytes` for
+  one file and `maxPerRecord` for one record. A full record refuses with `RECORD_FULL`.
+  When the group's file count or storage is full, editors see the limit before picking a file.
+  Owners can open Billing. Other editors are directed to the owner.
 - **Billing off.** The group's caps are lifted like every other cap. The file and record rules
   stay.
 - **Many groups (accepted trade-off).** Plan caps are per group, as billing and `maxNotes` are:
@@ -74,8 +78,11 @@ another record. It then stops counting as waiting at once.
   groups it still owns, and so their files. A file it added to another group stays, with no
   uploader: `created_by_user_id` becomes null.
 - Removing an attachment deletes its file at once when the store answers.
-- The worker's nightly clean-up deletes every queued file. It also forgets uploads signed more than
-  a day ago and deletes staging files older than a day.
+- The worker's nightly clean-up deletes every queued file. It also forgets uploads last signed or
+  confirmed more than a day ago, and those of deleted accounts. The file of a confirmed one that no
+  attachment row and no profile picture uses is deleted: the server stopped before it saved the row,
+  or the save failed. It deletes staging files older than a day too. Where it lives:
+  [Files and identity reference](files-reference.md).
 
 ### Downloads and exports
 
@@ -105,13 +112,16 @@ caps, the clean-up, the admin's files list and the data export take every kind f
    `AFTER DELETE ... EXECUTE FUNCTION queue_attachment_deletion()`, which queues the file in
    `file_deletions`. The record table needs `id`, `group_id`, `deleted_at` and a title column.
 2. **The kind.** Write it with `attachmentKind` (`libs/server/attachments/kind.ts`), as
-   `libs/server/notes/attachment-kind.ts` does: its name (kept in `file_uploads.record_kind` and
-   the audit rows, at most 32 characters), its operations' prefix (`taskFile`), its payload's
-   record field (`taskId`), its tables, who may read and write, and its own not-found error.
+   `libs/server/notes/attachment-kind.ts` does. It holds:
+   - its name (kept in `file_uploads.record_kind` and the audit rows, at most 32 characters);
+   - its operations' prefix (`taskFile`);
+   - its payload's record field (`taskId`);
+   - its tables, who may read and write, and its own not-found error, of an error class of its
+     own. With plain `Error`, a file refused at confirm waits for the nightly clean-up.
 3. **The list.** Add it to `attachmentKinds` in `libs/server/attachments/registry.ts`.
 4. **The page.** The note's section and its store take any kind. Build a store from the kind's
    prefix and record field (`apps/spa/src/state/attachments.ts`), and draw `RecordAttachments`
-   (`libs/ui/record-attachments.tsx`) with the kind's hook and wording:
+   (`libs/ui/shell/record-attachments.tsx`) with the kind's hook and wording:
 
    ```tsx
    const receiptsStore = createAttachmentsStore(
@@ -132,7 +142,7 @@ caps, the clean-up, the admin's files list and the data export take every kind f
      usage={receiptsStore.usage.value}
      refusals={receiptsStore.refusals.value}
      plan={receiptsStore.plan.value}
-     announcement={receiptsStore.announcement.value}
+     canUpgrade={canManageBilling(membership.role)}
      onAdd={receiptsStore.add}
      onCancel={receiptsStore.cancel}
      onRetry={(id) => void receiptsStore.retry(id)}
@@ -145,7 +155,7 @@ caps, the clean-up, the admin's files list and the data export take every kind f
    uploads, lists and removes a file on a second kind. The browser's own refusal of a choice that
    overflows the record (`AttachmentMessages.overflow`) still says "A note can hold".
 5. **The activity.** Adding and removing a file is recorded as `<name>.attachment.added` and
-   `.removed` (`attachmentEvents` in `libs/domain/attachments`). Register both in
+   `.removed`. They are defined by `attachmentEvents` in `libs/domain/attachments`. Register both in
    `PRODUCT_ACTIVITY_KINDS`
    ([Add a kind to the activity log](aggregate-extras.md#add-a-kind-to-the-activity-log)), or the
    activity panel reads "changed something in the group". The admin audit log's event filter takes
@@ -156,9 +166,10 @@ request. A kind reads, confirms and removes only its own rows in its own group: 
 for one kind is not found by another kind's confirm.
 
 `NOTES=false` leaves only the note kind out, so `attachment.*` is refused as unknown and every
-other kind keeps working. The admin app's Files tab is the exception: it is still mounted with the
-notes only ([admin-modules.md](admin-modules.md)), so with the notes off an operator does not see
-another kind's files there yet.
+other kind keeps working. The admin app's Files tab and the group's file routes follow the same
+list: they are mounted while any kind is served (`attachments` in `GET /api/admin/modules`), so
+with the notes off an operator still sees, opens, downloads and removes another kind's files
+([admin-modules.md](admin-modules.md)). Only the overview widgets and note counts follow the notes.
 
 `tests/integration/attachment-kinds.integration.test.ts` registers a second kind beside the note
 and is the example to copy.
@@ -202,8 +213,14 @@ Every avatar's `src` is `/api/pictures/<id>`.
   404. The original is never served.
 - A picture kept before processing existed is served as stored.
 
+A picture that a public testimonial shows is also served to anyone, without sign-in, at
+`/api/testimonials/pictures/<id>`, until the quote no longer shows it. The public website passes it
+on at `/testimonials/pictures/<id>`.
+
 The admin app may not load the store's host (its `img-src` is `'self'`). So its avatars use
-`/api/admin/users/pictures/<id>`, which answers the bytes themselves with `nosniff`.
+`/api/admin/users/pictures/<id>`, which answers the bytes themselves with `nosniff`. The state
+column, its channel, the audit codes and the routes are in [Files and identity
+reference](files-reference.md).
 
 ### While it is prepared
 

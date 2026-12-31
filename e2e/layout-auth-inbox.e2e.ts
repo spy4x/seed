@@ -1,3 +1,4 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
 /**
  * Where the signed-out cards and the notifications inbox sit on a phone and on a desktop, in both
  * palettes, measured in a real browser with the app's own CSS: the unit tests see class names,
@@ -103,11 +104,7 @@ test.describe("layout of the signed-out cards and the inbox", () => {
     try {
       await signUp(ownerApi, owner)
       const groupId = uuidV7()
-      const created = await ownerApi.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(ownerApi, headers, { id: groupId, name: "Team" })
       await payForGroup(ownerApi, apiBase, groupId)
       await signUp(request, member)
       const added = await request.post(`${apiBase}/api/test/add-member`, {
@@ -119,15 +116,16 @@ test.describe("layout of the signed-out cards and the inbox", () => {
         m.email === member
       ).userId
       // Two notifications for the member: a role change, then a removal; the first is read.
-      const changed = await ownerApi.patch(`${apiBase}/api/groups/${groupId}/members/${memberId}`, {
-        headers,
-        data: { role: VIEWER },
+      const changed = await callCommand(ownerApi, headers, `group.setRole`, {
+        groupId,
+        userId: memberId,
+        role: VIEWER,
       })
       expect(changed.status(), await changed.text()).toBe(200)
-      const removed = await ownerApi.delete(
-        `${apiBase}/api/groups/${groupId}/members/${memberId}`,
-        { headers },
-      )
+      const removed = await callCommand(ownerApi, headers, `group.removeMember`, {
+        groupId,
+        userId: memberId,
+      })
       expect(removed.status(), await removed.text()).toBe(200)
 
       await signIn(page, member, password)

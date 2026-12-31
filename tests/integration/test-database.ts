@@ -17,6 +17,8 @@ import { applyMigrations, migrationNames, MIGRATIONS_DIR } from "./migrations.ts
 export type TemplateSource = "migrations" | "schema.sql"
 
 const PREFIX = "seed_it_template_"
+const BUILDING = `seed_it_building_`
+const BUILD_MAX_AGE_MS = 60 * 60 * 1000
 const SCHEMA_FILE = "libs/server/db/schema.sql"
 /** The Postgres error codes: no such database, a session is connected to it, its name is taken. */
 const MISSING = "3D000"
@@ -53,6 +55,24 @@ async function hashOf(source: TemplateSource): Promise<string> {
     .map((byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
+/**
+ * Drops the builds a killed run left. A run with another `DB_NAME` may be building now, so only a
+ * build whose name's UUID v7 time is over an hour old goes: a build takes seconds.
+ */
+export async function dropOldBuilds(admin: postgres.Sql): Promise<void> {
+  const builds = await admin<{ datname: string }[]>`
+    SELECT datname FROM pg_database WHERE starts_with(datname, ${BUILDING})
+  `
+  for (const { datname } of builds) {
+    const time = /^seed_it_building_([0-9a-f]{12})[0-9a-f]{20}$/.exec(datname)?.[1]
+    if (!time || Date.now() - parseInt(time, 16) < BUILD_MAX_AGE_MS) continue
+    await admin`DROP DATABASE IF EXISTS ${admin(datname)}`.catch((error) => {
+      // A session is connected to it: the next build drops it.
+      if (error.code !== IN_USE) throw error
+    })
+  }
+}
+
 /** Builds the template `name` unless another connection already did. */
 async function buildTemplate(
   admin: postgres.Sql,
@@ -73,8 +93,9 @@ async function buildTemplate(
         if (error.code !== IN_USE) throw error
       })
     }
+    await dropOldBuilds(admin)
     // Built under another name, so a build that stops half-way is never copied.
-    const building = `seed_it_building_${uuidV7().replaceAll("-", "")}`
+    const building = `${BUILDING}${uuidV7().replaceAll("-", "")}`
     await admin`CREATE DATABASE ${admin(building)}`
     try {
       const sql = postgres({

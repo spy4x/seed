@@ -1,6 +1,6 @@
 import { createLastSignIn, type LastSignInStore } from "@spy4x/platform/browser/last-sign-in"
 import { oauthProviderId, type SignInMethod } from "@domain/identity"
-import type { LastSignInHint } from "@ui/auth-screen.tsx"
+import type { LastSignInHint } from "@ui/auth/auth-screen.tsx"
 import { signInMethodsHttp } from "./sign-in-methods.ts"
 
 /**
@@ -27,12 +27,17 @@ export function lastSignInHint(store: LastSignInStore = lastSignIn): LastSignInH
  * nothing: it lists the methods only for a finished sign-in, and marks the one the session used.
  */
 export async function rememberSignIn(
-  session: { user: unknown; isMfaRequired: boolean },
+  session: {
+    user: unknown
+    isMfaRequired: boolean
+    viewAs?: { operatorId: number }
+    signal?: AbortSignal
+  },
   list: () => Promise<{ ok: boolean; methods?: readonly SignInMethod[] }> = signInMethodsHttp.list,
   store: LastSignInStore = lastSignIn,
 ): Promise<void> {
-  if (!session.user || session.isMfaRequired) return
+  if (!session.user || session.isMfaRequired || session.viewAs) return
   const answer = await list().catch(() => null)
   const used = answer?.methods?.find((method) => method.current)
-  if (used) store.remember(used.kind, used.email)
+  if (used && answer?.ok && !session.signal?.aborted) store.remember(used.kind, used.email)
 }

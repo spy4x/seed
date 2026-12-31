@@ -15,7 +15,7 @@ import type { APIContext } from "../../apps/api/_types.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * A read-only "view as" session (#583) against a real Postgres: what starting one writes and
+ * A read-only "view as" session against a real Postgres: what starting one writes and
  * refuses, that it reads as the person and writes nothing, that it lasts at most
  * {@link VIEW_AS_MINUTES} however much it is used, and that every way it ends writes one
  * `VIEW_AS_ENDED` row.

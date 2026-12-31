@@ -130,6 +130,13 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "C’est le compte administrateur de la démo. Connectez-vous plutôt avec lui dans le panneau d’administration.",
   "Reason.DEMO_REFUSED": "Le compte administrateur de la démo publique ne peut pas faire ça.",
+  "Reason.FEEDBACK_NO_ADDRESS":
+    "Cette personne n’a pas d’adresse e-mail confirmée à laquelle répondre.",
+  "Reason.FEEDBACK_REPLY_ID_TAKEN":
+    "Impossible d’envoyer la réponse. Copiez le texte, rechargez la page et réessayez.",
+  "Reason.FEEDBACK_NOT_FOUND": "Ce retour n’existe plus.",
+  "Reason.FEEDBACK_RATE_LIMITED":
+    "Vous avez envoyé beaucoup de retours aujourd’hui. Réessayez demain.",
   "Reason.FILE_CONTENT": "Le contenu de ce fichier ne correspond pas à son type.",
   "Reason.FILE_MISSING": "Aucun fichier n’est arrivé. Choisissez un fichier et réessayez.",
   "Reason.FILE_TOO_LARGE": "Ce fichier est trop volumineux.",
@@ -148,6 +155,10 @@ export default {
   "Reason.IMPORT_BUSY":
     "Cette importation est encore en cours de traitement. Réessayez dans un instant.",
   "Reason.IMPORT_REFUSED": "Impossible d’importer ce fichier. Rien n’a été modifié.",
+  "Reason.IMPORT_UPLOAD_FINISHED":
+    "Ce fichier a déjà été importé. Cherchez le groupe dans votre liste.",
+  "Reason.IMPORT_UPLOAD_INCOMPLETE":
+    "Le fichier n’est pas arrivé en entier. Choisissez-le à nouveau.",
   "Reason.INTERNAL_ERROR": "Un problème est survenu de notre côté. Réessayez.",
   "Reason.INVALID_CURSOR": "La liste a changé. Rechargez la page.",
   "Reason.INVALID_REQUEST": "Quelque chose n’est pas valide. Vérifiez et réessayez.",
@@ -164,12 +175,20 @@ export default {
   "Reason.ITEM_NOT_FOUND": "Cet article n’existe plus.",
   "Reason.FREE_GROUP_LIMIT_REACHED":
     "Vous avez déjà autant de groupes que le permet le forfait Gratuit. Passez l’un d’eux à un forfait payant ou supprimez-en un pour en créer un autre.",
+  "Reason.FREE_IMPORT_LIMIT_REACHED":
+    "Vous avez déjà importé autant de groupes que le permet le forfait Gratuit. Un groupe supprimé compte encore pendant 30 jours. Choisissez un forfait payant pour l’un d’eux ou réessayez plus tard.",
   "Reason.LAST_GROUP": "Vous devez avoir au moins un groupe. Créez-en d’abord un autre.",
   "Reason.LAST_OWNER":
     "Un groupe doit avoir un propriétaire. Transférez d’abord la propriété à un autre membre.",
   "Reason.LINK_NOT_FOUND": "Ce lien n’existe plus.",
   "Reason.MEMBER_NOT_FOUND": "Cette personne n’est pas membre du groupe.",
   "Reason.MFA_REQUIRED": "Saisissez d’abord votre code à usage unique.",
+  "Reason.FOUNDING_SOLD_OUT":
+    "Il ne reste aucune place fondateur. Le prix normal s’applique désormais.",
+  "Reason.PLAN_OWNED": "Ce groupe possède déjà son forfait, il n’y a donc plus rien à payer.",
+  "Reason.PRODUCT_NOT_ON_SALE":
+    "Ce tarif n’est pas en vente en ce moment. Rechargez la page pour voir le tarif actuel.",
+  "Reason.SINGLE_PURCHASE": "Un forfait s’achète une seule fois, à l’unité.",
   "Reason.VIEW_ONLY":
     "Vous voyez ce compte comme son titulaire, vous ne pouvez donc pas le modifier.",
   "Reason.HAS_SHARES": "Ce canal a des partages, vous pouvez seulement l’archiver.",
@@ -184,16 +203,27 @@ export default {
   "Reason.NOT_DRAFT_OR_SCHEDULED": "Cet article de blog est déjà publié.",
   "Reason.NOT_AUTOMATIC":
     "Ce canal ne publie pas tout seul. Activez d’abord « Publier automatiquement ».",
+  "Reason.NOT_READABLE": "Les chiffres de ce canal ne peuvent pas être lus.",
   "Reason.NOT_PUBLISHED": "Ce n’est pas publié.",
   "Reason.NOT_SCHEDULED": "Cet article de blog n’est pas programmé.",
   "Reason.NO_SUBSCRIPTION": "Ce groupe n’a pas d’abonnement.",
   "Reason.ORDER_STALE":
     "La liste a changé depuis le chargement de la page. Rechargez-la et réessayez.",
   "Reason.PARTS_MISSING": "Il manque des parties de cet envoi. Envoyez-les et réessayez.",
+  "Reason.INVALID_CREDENTIALS":
+    "L’adresse e-mail, le nom d’utilisateur ou le mot de passe est incorrect.",
+  "Reason.CODE_INCORRECT": "Le code est incorrect. Réessayez.",
+  "Reason.EMAIL_TAKEN": "Un autre compte utilise cette adresse e-mail. Essayez-en une autre.",
+  "Reason.METHOD_IS_LAST": "Ajoutez un autre moyen de connexion avant de supprimer celui-ci.",
+  "Reason.PASSWORD_ALREADY_SET": "Vous avez déjà un mot de passe. Modifiez-le plutôt.",
+  "Reason.SIGN_IN_CODE_UNCONFIRMED":
+    "L’adresse e-mail de ce compte n’a jamais été confirmée. Réinitialisez le mot de passe pour vous connecter.",
   "Reason.PASSWORD_INVALID": "Mot de passe incorrect. Réessayez.",
   "Reason.PASSWORD_LOCKED": "Trop de mots de passe incorrects. Patientez un moment et réessayez.",
   "Reason.PERIOD_NOT_OFFERED":
     "Ce forfait n’est pas proposé pour cette période de facturation. Choisissez l’autre.",
+  "Reason.PERSONAL_PLAN_EXISTS": "Vous avez déjà un forfait personnel.",
+  "Reason.PERSONAL_PLAN_MISSING": "Vous n’avez pas de forfait personnel.",
   "Reason.PHOTO_CONTENT": "Le contenu de ce fichier ne correspond pas à son type d’image.",
   "Reason.PHOTO_NOT_FOUND": "Cette photo n’existe plus.",
   "Reason.PHOTO_TOO_LARGE": "Cette photo est trop volumineuse.",
@@ -212,6 +242,8 @@ export default {
   "Reason.ROLE_TOO_HIGH": "Le rôle d’un jeton ne peut pas dépasser le vôtre.",
   "Reason.SAME_GROUP": "C’est déjà dans ce groupe.",
   "Reason.SEARCH_RATE_LIMITED": "Trop de recherches. Patientez une minute et réessayez.",
+  "Reason.SEARCH_TOO_SLOW":
+    "La recherche a pris trop de temps. Essayez avec moins de mots ou avec d’autres.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED":
     "Confirmez que chaque nouveau membre s’ajoute à la facture du groupe.",
   "Reason.SHARE_NOT_FOUND": "Ce partage n’existe plus.",
@@ -221,21 +253,27 @@ export default {
     "L’adresse est verrouillée une fois l’article publié. Utilisez « Changer l’URL » pour la changer.",
   "Reason.SLUG_TAKEN": "Cette adresse est déjà prise. Choisissez-en une autre.",
   "Reason.SLUG_UNCHANGED": "C’est déjà l’adresse actuelle.",
+  "Reason.SUBSCRIBE_TICKET_REFUSED":
+    "Le formulaire n’était pas prêt, rien n’a donc été envoyé. Patientez quelques secondes, puis réessayez.",
   "Reason.SOURCE_NOT_FOUND": "Cette source n’existe plus.",
-  "Reason.SUBSCRIPTION_RENEWS": "Résiliez l’abonnement du groupe avant de le transférer.",
   "Reason.TAG_LIMIT_REACHED":
     "Ce groupe a atteint le nombre maximal d’étiquettes. Supprimez-en une d’abord.",
   "Reason.TAG_NAME_TAKEN": "Une étiquette porte déjà ce nom.",
   "Reason.TAG_NOT_FOUND": "Cette étiquette n’existe plus.",
   "Reason.TOKEN_ALREADY_REVOKED": "Ce jeton était déjà révoqué.",
-  "Reason.TOKEN_INVALID": "Ce jeton est manquant, révoqué ou expiré.",
+  "Reason.TOKEN_INVALID":
+    "Le jeton ou l’autorisation de l’application est introuvable, a été révoqué ou a expiré.",
   "Reason.TOKEN_NOT_FOUND": "Ce jeton n’existe plus.",
+  "Reason.CREDENTIALS_NOT_FOUND": "Ces identifiants n’existent plus.",
   "Reason.TOKEN_SCOPE": "Ce jeton n’a pas l’autorisation de faire cela.",
   "Reason.TOO_MANY": "La limite est atteinte. Supprimez-en un d’abord.",
   "Reason.TOO_MANY_CHANNELS":
     "Il n’y a plus de place pour d’autres canaux. Supprimez-en un d’abord.",
   "Reason.TOO_MANY_LINKS": "Il n’y a plus de place pour d’autres liens. Retirez-en un d’abord.",
-  "Reason.TOO_MANY_TOKENS": "Il n’y a plus de place pour d’autres jetons. Révoquez-en un d’abord.",
+  "Reason.TOO_MANY_TOKENS":
+    "Vous avez atteint la limite commune aux jetons et aux applications approuvées. Révoquez un jeton ou l’accès d’une application, puis réessayez.",
+  "Reason.TOO_MANY_CREDENTIALS":
+    "Il n’y a plus de place pour d’autres identifiants. Supprimez-en d’abord.",
   "Reason.TOO_SOON": "Vous l’avez demandé il y a moins d’un jour. Réessayez demain.",
   "Reason.FILES_OFF":
     "Les fichiers ne sont pas configurés sur ce serveur : impossible d’envoyer ou de télécharger quoi que ce soit.",
@@ -243,9 +281,11 @@ export default {
   "Reason.AI_OFF":
     "Écrire des publications nécessite un modèle de langage, et aucun n’est configuré sur ce serveur.",
   "Reason.AI_BUDGET_SPENT":
-    "Les jetons de ce mois pour écrire des publications sont épuisés. Réessayez plus tard.",
+    "Le catalogue a atteint sa limite de rédaction de publications sur 30 jours. Réessayez plus tard.",
   "Reason.AI_FAILED": "Le modèle n’a pas écrit la publication. Réessayez plus tard.",
   "Reason.UNKNOWN_PLAN": "Ce forfait n’existe pas.",
+  "Reason.UNKNOWN_PRODUCT":
+    "Ce produit n’est plus en vente. Rechargez la page pour voir ce que vous pouvez acheter.",
   "Reason.UPLOADS_PENDING": "Attendez d’abord la fin des imports en cours.",
   "Reason.UPLOAD_BUDGET": "Vous avez atteint la limite d’imports par heure. Réessayez plus tard.",
   "Reason.UPLOAD_NOT_FOUND": "Cet import n’existe plus.",
@@ -255,12 +295,16 @@ export default {
     "Quelqu’un d’autre a modifié cet élément. Rechargez pour voir ses modifications.",
   "Reason.VIDEO_ALREADY_SENT":
     "Un canal a déjà envoyé cette vidéo, elle ne peut donc plus être retirée.",
+  "Reason.VIDEO_CHANGES_REQUESTED":
+    "Des modifications de la vidéo de cet article sont demandées. Envoyez une nouvelle version ou annulez la demande, puis approuvez.",
   "Reason.VIDEO_CUT_CHANGED":
     "Une nouvelle version est arrivée depuis que vous avez regardé celle-ci. Regardez la nouvelle, puis approuvez-la.",
   "Reason.VIDEO_NOT_APPROVED":
     "Cette vidéo est un brouillon, il n’y a donc pas d’approbation à retirer.",
   "Reason.VIDEO_NOT_DRAFT":
     "Cette vidéo est approuvée ou publiée. Envoyez une nouvelle version pour modifier son texte.",
+  "Reason.VIDEO_NO_REVIEW":
+    "Cette version n’a pas de relecture, ses coupes ne peuvent donc pas être modifiées ici. Renvoyez la vidéo avec sa relecture.",
   "Reason.VIDEO_NOT_FOUND":
     "Cet article n’a pas encore de vidéo de ce type. Envoyez-en une d’abord.",
   "Reason.expired": "Ce lien a expiré.",

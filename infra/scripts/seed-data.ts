@@ -4,8 +4,7 @@
  * groups, tags, notes, invitations, subscriptions and the newsletter. In development (`ENV=dev`) it
  * also adds `admin@example.com`, an administrator who signs in to the admin app with
  * `SEED_PASSWORD` and no second factor, with what an operator did, a finished backup, and a draft
- * and a scheduled blog post by them (`libs/server/blog/sample-posts.ts`). Both in development and
- * with `DEMO_MODE=true` it loads Seed's own blog posts from their files
+ * and a scheduled blog post by them (`libs/server/blog/sample-posts.ts`). It loads Seed's own posts
  * (`libs/server/blog/seed-posts/`). The public demo's worker runs the same seed after its nightly
  * wipe, without the administrator or the sample posts, and loads the posts at every start.
  *
@@ -18,9 +17,8 @@
  * - `SEED_PASSWORD` is the administrator's password, 8 to 50 characters like any sign-up.
  * - `SUBSCRIBERS_SECRET`, when set, keys the fake subscribers; development uses its own default.
  *
- * Running it again writes nothing but the administrator's role and proven address. It runs only
- * when `ENV` is `dev` or `DEMO_MODE` is `true` (`readSeedOptions`), so no product's database gets
- * an account with a published password.
+ * The command requires `ENV=dev` even when `DEMO_MODE=true`. Running it again skips the existing
+ * population and restores the administrator's role and proven address.
  *
  * @module
  */
@@ -35,7 +33,6 @@ import { seedSampleSharing } from "@server/blog/sample-sharing.ts"
 import { readSeedPosts, upsertSeedPosts } from "@server/blog/seed-posts.ts"
 import { seedSampleContactLinks } from "@server/contact-links/sample-links.ts"
 import { type NotesSetup, readNotesSetup } from "@server/notes/setup.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { readSeedOptions, type SeedOptions } from "../../apps/worker/demo/options.ts"
 import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
 
@@ -63,7 +60,7 @@ export async function seedDatabase(
   sql: postgres.Sql,
   { dev, options, subscribers, notes, now }: SeedDatabaseOptions,
 ): Promise<boolean> {
-  const created = await seedDemo(new AppDbBase({ sql }), sql, {
+  const created = await seedDemo(sql, {
     pepper: options.pepper,
     // The public demo has no administrator: its password would be public (docs/demo.md).
     adminPassword: dev ? options.password : null,
@@ -72,7 +69,6 @@ export async function seedDatabase(
     notes,
     now,
   })
-  // Seed's own posts: the seed runs only in development or the demo (`readSeedOptions`).
   await upsertSeedPosts(sql, await readSeedPosts(denoFileSystem), now)
   if (dev) {
     const [key] = await sql<{ userId: number }[]>`

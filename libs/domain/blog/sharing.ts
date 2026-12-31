@@ -24,6 +24,7 @@ export type BlogChannelKind =
   | `bluesky`
   | `hashnode`
   | `linkedin`
+  | `youtube`
   | `x`
   | `reddit`
   | `hackernews`
@@ -38,6 +39,7 @@ export const BLOG_CHANNEL_KINDS: readonly BlogChannelKind[] = [
   `bluesky`,
   `hashnode`,
   `linkedin`,
+  `youtube`,
   `x`,
   `reddit`,
   `hackernews`,
@@ -51,6 +53,7 @@ const LINK_KINDS: ReadonlySet<BlogChannelKind> = new Set([
   `telegram`,
   `hashnode`,
   `linkedin`,
+  `youtube`,
   `x`,
   `newsletter`,
   `other`,
@@ -140,6 +143,7 @@ export const BLOG_RESULT_FIELDS: Record<BlogChannelKind, readonly BlogShareResul
   bluesky: [`reactions`, `comments`],
   hashnode: [`views`, `reactions`, `comments`],
   linkedin: [`views`, `reactions`, `comments`],
+  youtube: [`views`, `reactions`, `comments`],
   x: [`views`, `reactions`, `comments`],
   reddit: [`score`, `comments`],
   hackernews: [`score`, `comments`],
@@ -249,6 +253,8 @@ export interface AdminBlogShareRow {
   visits: number | null
   /** A job that posts this row by itself is waiting or running. */
   posting: boolean
+  /** A job that reads this row's numbers now is waiting or running. */
+  reading: boolean
 }
 
 /** What the checklist knows of the website's visits. */
@@ -534,6 +540,7 @@ export type BlogSharingErrorCode =
   | `TOO_MANY_CHANNELS`
   | `VERSION_CONFLICT`
   | `NOT_AUTOMATIC`
+  | `NOT_READABLE`
 
 /** The fields of the channel form and of a share, as the request bodies name them. */
 export type BlogSharingField =
@@ -785,6 +792,7 @@ export const BLOG_SHARING_AUDIT_KINDS = {
   shareChanged: `blog.share_changed`,
   resultsEntered: `blog.share_results_entered`,
   shareRetried: `blog.share_retried`,
+  shareReadAsked: `blog.share_read_asked`,
 } as const
 
 // #endregion

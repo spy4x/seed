@@ -5,6 +5,7 @@ import { UserRole } from "@domain/identity"
 import { type AdminApiToken, ApiTokenAccess } from "@domain/api-tokens"
 import type { PushDevicesUpdatedEvent, UserSignedOutEvent } from "@api/cqrs/events.ts"
 import type { APIContext } from "../../_types.ts"
+import { OpenUploads } from "../../middlewares/open-uploads.ts"
 import { buildAuthData } from "../../_testing/fake-auth.ts"
 import {
   API_URL,
@@ -17,6 +18,7 @@ import {
 } from "../../_testing/mutation-requests.ts"
 import { createAdminRoute } from "./+routes.ts"
 import {
+  ADMIN_CREDENTIALS_NOT_FOUND,
   ADMIN_DEVICE_NOT_FOUND,
   ADMIN_DIGEST_ALREADY_OFF,
   ADMIN_TOKEN_ALREADY_REVOKED,
@@ -89,6 +91,13 @@ function buildApp(
       actor,
       id,
     ) => (calls.push(["revoke", actor.user.id, id]), Promise.resolve(outcome)),
+    credentials: (
+      page,
+    ) => (calls.push(["credentials", page]),
+      Promise.resolve({ credentials: [], total: 0, page, pageSize: 25 })),
+    removeCredentials: (_c, actor, id) => (
+      calls.push(["removeCredentials", actor.user.id, id]), Promise.resolve(outcome)
+    ),
     removeDevice: (_c, actor, userId, deviceId) => (
       calls.push(["removeDevice", actor.user.id, userId, deviceId]),
         Promise.resolve({
@@ -99,10 +108,16 @@ function buildApp(
   }
   const context = {
     limit: passThrough,
+    uploads: new OpenUploads(),
     emit: (event: PushDevicesUpdatedEvent | UserSignedOutEvent) => emitted.push(event),
     now: () => new Date("2026-10-16T09:00:00.000Z"),
     catalog: { on: true, settings: CATALOG_DEFAULT_SETTINGS },
-    websiteStats: { setup: null, missing: [], itemPath: `/{slug}` },
+    websiteStats: {
+      setup: null,
+      missing: [],
+      itemPath: `/{slug}`,
+      app: { setup: null, missing: [] },
+    },
   }
   // The real registry, with this module's service faked; the other modules never reach a database
   // in these requests.
@@ -122,7 +137,7 @@ function buildApp(
 /** Every path of the module. */
 const ROUTES = [
   { method: "GET", path: "/admin/api-tokens" },
-  { method: "GET", path: "/admin/api-tokens?state=revoked&page=2" },
+  { method: "GET", path: "/admin/api-tokens?kind=app&state=revoked&page=2" },
   { method: "POST", path: `/admin/api-tokens/${TOKEN_ID}/revoke` },
   { method: "GET", path: "/admin/users/42/api-tokens" },
   { method: "GET", path: "/admin/users/42/devices" },
@@ -130,6 +145,8 @@ const ROUTES = [
   { method: "POST", path: "/admin/users/42/devices/5/remove" },
   { method: "GET", path: "/admin/users/42/weekly-digest" },
   { method: "POST", path: "/admin/users/42/weekly-digest/off" },
+  { method: "GET", path: "/admin/app-credentials?page=2" },
+  { method: "POST", path: `/admin/app-credentials/${TOKEN_ID}/delete` },
 ]
 
 function send(
@@ -161,20 +178,20 @@ describe("the api-tokens module's routes", () => {
     })
   }
 
-  it("lists every token with the state and page read from the query", async () => {
+  it("lists every token with the kind, state and page read from the query", async () => {
     const { app, calls } = buildApp()
     const response = await send(app, ROUTES[1])
 
     expect(response.status).toBe(200)
     expect((await response.json()).tokens).toEqual([token])
-    expect(calls).toEqual([["list", { state: "revoked", page: 2 }]])
+    expect(calls).toEqual([["list", { kind: "app", state: "revoked", page: 2 }]])
   })
 
   it("reads a state it does not know as every token, on page 1", async () => {
     const { app, calls } = buildApp()
     await send(app, { method: "GET", path: "/admin/api-tokens?state=stolen&page=-3" })
 
-    expect(calls).toEqual([["list", { state: null, page: 1 }]])
+    expect(calls).toEqual([["list", { kind: null, state: null, page: 1 }]])
   })
 
   it("answers one person's tokens, devices and notifications", async () => {
@@ -282,6 +299,44 @@ describe("the api-tokens module's routes", () => {
     })
   }
 
+  it("lists app credentials by page and deletes one on behalf of the signed-in operator", async () => {
+    const { app, calls } = buildApp()
+    const listed = await send(app, ROUTES[9])
+    const deleted = await send(app, ROUTES[10])
+
+    expect(await listed.json()).toEqual({ credentials: [], total: 0, page: 2, pageSize: 25 })
+    expect(await deleted.json()).toEqual({ ok: true })
+    expect(calls).toEqual([["credentials", 2], ["removeCredentials", 7, TOKEN_ID]])
+  })
+
+  it("answers 404 to deleting app credentials whose id is no UUID, without asking the service", async () => {
+    const { app, calls } = buildApp()
+    const response = await send(app, { method: "POST", path: "/admin/app-credentials/42/delete" })
+
+    expect(response.status).toBe(404)
+    expect((await apiError(response)).message).toBe(ADMIN_CREDENTIALS_NOT_FOUND)
+    expect(calls).toEqual([])
+  })
+
+  const credentialsRefusals = [
+    {
+      outcome: AdminApiTokensOutcome.UserNotFound,
+      status: 404,
+      error: ADMIN_CREDENTIALS_NOT_FOUND,
+    },
+    { outcome: AdminApiTokensOutcome.Self, status: 403, error: ADMIN_SELF },
+    { outcome: AdminApiTokensOutcome.Outranked, status: 403, error: ADMIN_OUTRANKED },
+  ]
+  for (const { outcome, status, error } of credentialsRefusals) {
+    it(`answers ${status} "${error}" when the service refuses to delete app credentials`, async () => {
+      const { app } = buildApp(operator(), { outcome })
+      const response = await send(app, ROUTES[10])
+
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).message).toBe(error)
+    })
+  }
+
   it("removes a device, then tells the person's open tabs their devices changed", async () => {
     const { app, calls, emitted } = buildApp()
     const response = await send(app, ROUTES[6])
@@ -310,11 +365,12 @@ describe("the api-tokens module's routes", () => {
     })
   }
 
-  it("refuses an operator's cross-site revoke or removal with 403 and does nothing", async () => {
+  it("refuses an operator's cross-site revoke, removal or deletion with 403 and does nothing", async () => {
     const { app, calls, emitted } = buildApp()
     expect((await send(app, ROUTES[2], crossSiteHeaders)).status).toBe(403)
     expect((await send(app, ROUTES[6], crossSiteHeaders)).status).toBe(403)
     expect((await send(app, ROUTES[8], crossSiteHeaders)).status).toBe(403)
+    expect((await send(app, ROUTES[10], crossSiteHeaders)).status).toBe(403)
 
     expect(calls).toEqual([])
     expect(emitted).toEqual([])

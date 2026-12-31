@@ -37,9 +37,11 @@ if (!post) {
   Deno.exit(1)
 }
 const texts = socialTexts(post.fields, origin)
-for (const [channel, text] of [[`LinkedIn`, texts.linkedin], [`Telegram`, texts.telegram], [
-  `X`,
-  texts.x,
-]]) {
+for (
+  const [channel, text] of [[`LinkedIn`, texts.linkedin], [`Telegram`, texts.telegram], [
+    `X`,
+    texts.x,
+  ]]
+) {
   console.log(`--- ${channel} ---\n${text}\n`)
 }

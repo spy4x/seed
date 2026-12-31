@@ -106,7 +106,11 @@ export function fakeSignIn(
     completeSignUp: async () => {
       calls.push("completeSignUp")
       return succeed
-        ? { outcome: SignUpOutcome.Created, signedIn: await signedIn() }
+        ? {
+          outcome: SignUpOutcome.Created,
+          signedIn: await signedIn(),
+          invitationAccepted: false,
+        }
         : { outcome: SignUpOutcome.WrongCode }
     },
     requestSignInCode: () => (calls.push("requestSignInCode"), Promise.resolve()),
@@ -122,6 +126,7 @@ export function fakeSignIn(
           signedIn: await signedIn(),
           email: "alice@example.com",
           next: "/notes",
+          invitationAccepted: false,
         }
         : { outcome: SignInCodeOutcome.WrongCode }
     },
@@ -145,8 +150,11 @@ export function fakeSignIn(
     connectTotpStart: () => (
       calls.push("connectTotpStart"), Promise.resolve({ error: null, qrcode: "qr", secret: "s" })
     ),
-    connectTotpFinish: () => (calls.push("connectTotpFinish"), Promise.resolve(succeed)),
+    connectTotpFinish: () => (
+      calls.push("connectTotpFinish"), Promise.resolve(succeed && ["ABCD-EFGH-IJKL-MNOP"])
+    ),
     checkTotp: () => (calls.push("checkTotp"), Promise.resolve(succeed)),
+    recoverTotp: () => (calls.push("recoverTotp"), Promise.resolve(succeed)),
     disconnectTotp: () => (calls.push("disconnectTotp"), Promise.resolve(true)),
     changePassword: () => (
       calls.push("changePassword"), Promise.resolve(succeed ? { revokedTokens: 2 } : null)
@@ -157,6 +165,7 @@ export function fakeSignIn(
     verifyPassword: () => (calls.push("verifyPassword"), Promise.resolve(succeed)),
     hasPassword: () => Promise.resolve(true),
     confirmedByProvider: () => Promise.resolve(false),
+    confirmedByPasskey: () => Promise.resolve(false),
     setPassword: () => (
       calls.push("setPassword"),
         Promise.resolve(succeed ? PasswordSetOutcome.Set : PasswordSetOutcome.ProofRequired)
@@ -183,8 +192,9 @@ export function fakeSignIn(
     endOtherSessions: () => (calls.push("endOtherSessions"), Promise.resolve(1)),
     expireSessions: () => Promise.resolve(),
     entitledSession: () => Promise.resolve(null),
-    // No route starts a view yet.
     startViewAs: () => Promise.reject(new Error("not used by these routes")),
+    openViewAs: () => Promise.reject(new Error("not used by these routes")),
+    viewAsOperatorName: () => Promise.reject(new Error(`unexpected view operator lookup`)),
   }
 }
 
@@ -443,6 +453,12 @@ export function callsOf(route: SessionRoute, succeeded: boolean): string[] {
 /** Routes behind `isAuthenticated1FA` or `isAuthenticated2FA`. */
 export const sessionRoutes: SessionRoute[] = [
   { method: "POST", path: "/auth/totp/check", body: { otp: "123456" }, operation: "checkTotp" },
+  {
+    method: "POST",
+    path: "/auth/totp/recover",
+    body: { code: "ABCD-EFGH-IJKL-MNOP" },
+    operation: "recoverTotp",
+  },
   {
     method: "POST",
     path: "/auth/totp/connect/start",

@@ -12,7 +12,9 @@ from the shared library `@spy4x/realtime`.
 | Piece                         | What it does                                                                                |
 | ----------------------------- | ------------------------------------------------------------------------------------------- |
 | `offline/index.ts`            | Starts and stops the layer for a user: the read cache, the notes and tags copy, the queues. |
-| `offline/device-copy.ts`      | The notes and tags of each group opened on this device, updated by the pull while it is open. |
+| `offline/device-copy.ts`      | The notes and tags of every group of the person, kept current by the pull. |
+| `offline/aggregate-collection.ts` | What every kind shares: the queue's definition and the store wrapper's writes.          |
+| `offline/aggregate-cache.ts`  | The device cache every kind has, and its in-memory twin.                                    |
 | `offline/notes-collection.ts` | The notes' commands, error codes and wording for the shared queue.                          |
 | `offline/tags-collection.ts`  | The same for tags.                                                                          |
 | `offline/OfflineStatus.tsx`   | The sync line, the conflict chooser, and a line per other group with conflicts.             |
@@ -31,9 +33,15 @@ the device keeps. [aggregates.md](aggregates.md#choosing-the-offline-level) has 
 
 | Level               | What works with no network                         | Which lists                                                                                                                                              |
 | ------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Online only      | Nothing: the screen says the server is unreachable | Deleted notes and groups, sign-in, two-factor set-up, every write but a note's or a tag's                                                                |
-| 2. Offline-readable | The last list the server sent                      | Groups, members, invitations, notifications and the bell's count, activity, the overview's widgets, push devices, billing, API tokens, signed-in devices |
+| 1. Online only      | Nothing: the screen says the server is unreachable | Note attachment lists, deleted notes and groups, sign-in, two-factor set-up, every write but a note's or a tag's                                         |
+| 2. Offline-readable | The last list the server sent                      | Groups, members, invitations, notifications and the bell's count, activity, the overview's widgets, push devices, billing, API tokens, app credentials, signed-in devices |
 | 3. Offline-writable | The last list, and create, edit and delete         | Notes, tags                                                                                                                                              |
+
+Reading a note's attachments needs a network connection. On reconnect, the open note refreshes
+its file list and the group's storage usage. If the list fails to load, you can also choose
+**Try again**. Unlike saved note text, files
+chosen offline wait for upload only in the open page. If the tab closes, crashes or the browser
+evicts it before upload, you must choose the files again.
 
 The selected group can be switched offline only among groups already on the device.
 
@@ -49,11 +57,15 @@ Every store and view takes its ports from that file. `tests/realtime-removal.tes
 
 - **Calls:** `callCommand` and `callQuery`, such as `note.create`. A call goes over the socket while
   it is open, otherwise to `POST /api/call/<name>`. A socket that drops mid-call is retried over
-  HTTP with the same idempotency key. An `unauthorized` answer signs the page out.
+  HTTP with the same idempotency key. An `unauthorized` answer signs the page out,
+  unless the call began before the current sign-in.
 - **Changes:** what triggers a fresh read. An open socket sends hints. Without one, the page reads
   on start, back online, when the tab shows again, after its own write, and every 30 seconds while
-  visible. That check (`createChangeCheck`, `state/pull.ts`) reads the open group's notes only
-  when the group's change sequence moved.
+  visible. That check (`createChangeCheck`, `state/pull.ts`) reads the open group's notes
+  when the group's change sequence moved. It also pulls the copy of each other group whose sequence
+  moved, one at a time in the background, and asks the inbox for anything new.
+  If the server is unreachable, cached notes and tags stay visible. The next check retries the
+  same sequence for the open list or the background copy, even if nothing else changed.
 - **Local data:** `localReads` (the level 2 copies), `offlineNotes` and the sync line. With the
   module off, `localReads` reads from the server and keeps nothing, so no store has a second code
   path.
@@ -77,8 +89,8 @@ from `@spy4x/realtime/read-cache`, over one IndexedDB database per user (`reads:
 Search and filters run over the list the store holds, so they work the same on a copy. Every full
 read replaces the copy, so it cannot drift from the server.
 
-API tokens and signed-in devices say when their list comes from the device, with the time it was
-saved. Old copies of those can mislead: a revoked token is still listed.
+API tokens, app credentials and signed-in devices say when their list comes from the device, with
+the time it was saved. Old copies of those can mislead: a revoked token is still listed.
 
 ## Notes and tags: the changes pull
 
@@ -90,13 +102,40 @@ answers from the copy.
 
 - **Pages.** One page holds up to 500 changes and never splits a sequence. Deleted or moved rows
   come as tombstones (`{ kind, id }`). The device asks again until `more` is false.
-- **Tombstones** are kept for 90 days. A cursor older than that, or past the group's sequence after
-  a restore, is answered "too old", and the device reads the group in full from `0`.
+- **Tombstones** are kept for 90 days. If a deletion after the device's cursor has expired, or the
+  cursor is ahead of the group, the device starts a full read from `0`. On later
+  pages of that read it sends the first page's `current` as `fullReadSince`. A deletion already
+  forgotten before page one is harmless. If the server forgets a newer deletion, the device
+  discards the partial copy and starts again.
+- **After a [restore](restore.md#restore)** each group gets a fresh sequence. Earlier cursors
+  require a full read, even if the server has caught up with the device. The next change has a
+  higher sequence, so the device accepts its hint after sign-in without a page reload.
 - **The device's own writes.** The server's answer to a write goes into the copy at the group's
   current cursor, never past it. Another member's change still arrives with the next pull.
 - **Refusals.** A pull the server refuses (the person left, or the group is gone) deletes that
   group's copy. An unreachable server leaves the copy as it is.
+- **Lost groups.** After a complete groups list arrives over REST or the socket, the device
+  deletes the notes, tags and cursor of each missing group, including copies from earlier visits.
+  An empty list removes them all. A local list, failed read or page limit with more pages left
+  removes none. A storage failure leaves the list usable and the next complete read tries again.
+  Both queues keep unsent writes, including conflicts. Members, invitations, activity, overview
+  widgets and billing have separate saved reads. They stay until replaced, cleared on sign-out
+  or deleted when the server refuses that particular cached read.
 - **Tabs.** One pull at a time across the browser's tabs (`navigator.locks`).
+
+### A window of the newest notes
+
+By default a device keeps every note of a group. `SPA_OFFLINE_WINDOW` (config key `offlineWindow`)
+sets how many of the newest notes it keeps instead; unset, `0` or any value that is not a whole
+number from 1 to 100000 keeps all of them. The device sends `window` only on the pages of a full
+read (from `0`); the server then leaves out the notes below the sequence of the `window`-th newest
+live note, for the page ends too. A pull after the cursor never sends it. Tags are never windowed.
+Notes written together share one sequence, so a window may hold a few more than `window`. The
+window is off by default, and the list past the window and tag counts come in
+[#2198](https://github.com/spy4x/seed/issues/2198): until then, a device with a window shows only
+the notes it kept and counts tags from them. `GET /api/groups/:groupId/changes?after=0&window=<n>`
+and `group.changes` `{ groupId, after, window }` take the same value; out of range is
+`INVALID_REQUEST`.
 
 Without the layer, the notes store pages the REST list (`/api/groups/:groupId/notes`) instead.
 
@@ -119,6 +158,11 @@ The rule is `isForeignAnswer` in `@spy4x/realtime`. The rate limiter's 429 and t
 errors carry no reason, so with a saved copy, those show the copy too. Without one, the screen
 says the server cannot be reached for each of these answers, as it does offline (`failureMessage`
 in `apps/spa/src/i18n.ts`).
+
+The pull of changes, the notes list and an import's page first ask again after 1, 2 and 4 seconds,
+each up to half as long again, when the server answers 429, so a
+[short wait for a place](architecture.md#open-large-reads) never shows (`whileBusy` in
+`apps/spa/src/state/while-busy.ts`).
 
 ## Next
 

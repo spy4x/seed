@@ -2,12 +2,51 @@
 
 From a fresh Ubuntu server to a healthy deployment with HTTPS and a tested backup, in order.
 
-**You need:**
+If your product publishes Docker images, see
+[Run from the published images](#run-from-the-published-images).
+
+**To deploy from source you need:**
 
 - An Ubuntu server you can reach over SSH as root, and a domain whose DNS you control.
 - A checkout of your product on your machine, with Deno installed.
 
 The examples use `deploy@192.0.2.10` for the server and `app.example.com` for the product's host.
+
+## Run from the published images
+
+Use this route on a server with Docker Compose and Traefik. The stack publishes no host ports.
+Traefik must be on the external Docker network `proxy`, with the `web` and `websecure` entry
+points and a certificate resolver called `myresolver`. If the names differ, set `PROXY_NETWORK`
+and `TRAEFIK_CERT_RESOLVER` in `.env`. The API trusts the proxy by name. If the container
+isn't named `traefik`, [give it that network alias](several-projects.md#the-proxy-network).
+Point the app's DNS at that server.
+
+1. From the release tag, download [compose.images.yml](../infra/compose/compose.images.yml)
+   as `compose.yml` and [images.env.example](../infra/envs/images.env.example) as `.env` into
+   an empty directory. Run `chmod 600 .env`.
+2. Set a unique lowercase `PROJECT`, the publisher's Docker Hub `IMAGE_PREFIX` (without
+   `docker.io/`), the exact release `TAG`, your `DOMAIN` and `DEV_EMAIL`. Generate a separate
+   value with `openssl rand -hex 32` for each of `DB_PASS`, `KV_PASSWORD`, `AUTH_COOKIE_SECRET`
+   and `AUTH_PEPPER`. Fill in all five `SMTP_*` settings so new users receive their sign-up codes.
+   Set up [mail authentication](#mail-authentication) for the sender's domain.
+3. Optionally set `COMPOSE_PROFILES=mpa,admin` for the website and operator area, or name just
+   one. Give each enabled app a separate host (`MPA_DOMAIN` or `ADMIN_DOMAIN`) and DNS record.
+4. Run `docker compose up -d`. The `migrate` service creates the Web Push keys once and applies
+   pending database migrations. The API and worker start only after it exits successfully. If it
+   fails, check `docker compose logs migrate`. Visit your app over HTTPS and sign up.
+5. Once you have your first account, set [`SIGN_UP=invite`](#who-may-sign-up) in `.env` to
+   require invitations and disable guest accounts. To keep sign-up open but disable guests,
+   set `GUEST_MODE=false` instead. Run `docker compose up -d` again to apply the change.
+
+Keep `PROJECT` stable and back up `.env` and the `postgres` and `vapid` named volumes. Changing
+`TAG` and running `docker compose up -d` again reuses those volumes. Take the new release's
+`compose.images.yml` with its `TAG`, because a release can add a route or a setting.
+
+This stack leaves out billing, file storage, Google and GitHub sign-in, Turnstile, analytics
+and the monitoring and backup services. The remaining instructions cover a deployment from source.
+
+Before your first deploy from source, follow the [product checklist](start-a-product.md).
+Replace Seed's branding, site content and MCP server name before you set up the server.
 
 ## The server
 
@@ -19,7 +58,7 @@ The examples use `deploy@192.0.2.10` for the server and `app.example.com` for th
 
    ```sh
    curl -fsSL https://get.docker.com | sh
-   apt-get install -y rsync unzip
+   apt-get install -y rsync unzip util-linux
    ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw --force enable
    ```
 
@@ -28,11 +67,21 @@ The examples use `deploy@192.0.2.10` for the server and `app.example.com` for th
 
    ```sh
    { id deploy >/dev/null 2>&1 || adduser --uid 1000 --disabled-password --gecos '' deploy; } &&
-   [ "$(id -u deploy)" = 1000 ] && mkdir -p ~deploy/.ssh && touch ~deploy/.ssh/authorized_keys &&
-   { grep -vxFf ~deploy/.ssh/authorized_keys ~/.ssh/authorized_keys \
-       >> ~deploy/.ssh/authorized_keys || [ $? -eq 1 ]; } &&
-   chown -R deploy:deploy ~deploy/.ssh && chmod 700 ~deploy/.ssh &&
-   chmod 600 ~deploy/.ssh/authorized_keys && usermod -aG docker deploy &&
+   { [ "$(id -u deploy)" = 1000 ] ||
+       { echo "deploy has uid $(id -u deploy), expected 1000" >&2; false; }; } &&
+   runuser -u deploy -- sh -c '
+     set -e
+     umask 077
+     mkdir -p "$HOME/.ssh"
+     cd "$HOME/.ssh"
+     chmod 700 .
+     touch authorized_keys
+     chmod 600 authorized_keys
+     last=$(tail -c1 authorized_keys)
+     [ -z "$last" ] || echo >> authorized_keys
+     { grep -vxFf authorized_keys || [ $? -eq 1 ]; } >> authorized_keys
+   ' < ~/.ssh/authorized_keys &&
+   usermod -aG docker deploy &&
    printf 'PasswordAuthentication no\nPermitRootLogin no\n' \
      > /etc/ssh/sshd_config.d/01-deploy.conf &&
    systemctl reload ssh &&
@@ -62,7 +111,8 @@ just those.
 Docker opens the ports it publishes past `ufw`. Postgres, Valkey and Grafana stay private because
 they are published on `127.0.0.1` only: never change `DB_HOST_PORT`, `KV_HOST_PORT` or
 `GRAFANA_HOST_PORT` to `0.0.0.0`. The provider's firewall outside the server, such as a Hetzner
-Cloud Firewall, is the safer place for this rule, since Docker cannot open it.
+Cloud Firewall, is the safer place for this rule, since Docker cannot open it. Image versions:
+[Deploy reference](deploy-reference.md).
 
 After the first deploy, `ss -tln` must list no address but `127.0.0.1` and `[::1]` for
 every port other than 22, 80 and 443.
@@ -81,9 +131,32 @@ Create an `A` record, and an `AAAA` record for IPv6, pointing at the server for 
 Let's Encrypt checks each host over port 80, so the records must resolve before the first deploy.
 `dig +short app.example.com` must answer `192.0.2.10`.
 
+### Mail authentication
+
+For mail from `example.com`, use your SMTP provider's DNS values:
+
+- **SPF.** Authorize the provider in the one SPF TXT record at the envelope sender's domain
+  (Return-Path), for example `v=spf1 include:spf.example.net -all`. Keep any other senders you use.
+- **DKIM.** Enable signing and publish the provider's TXT or CNAME record at its selector,
+  for example `s1._domainkey.example.com`.
+- **DMARC.** Start with a TXT record at `_dmarc.example.com` containing
+  `v=DMARC1; p=none; rua=mailto:dmarc@example.com`. Use a mailbox you monitor. Send a test
+  message and check that SPF or DKIM passes with a domain aligned with the visible From address.
+
+If neither `example.com` nor any subdomain sends mail, publish TXT records
+`v=spf1 -all` at `example.com` and `v=DMARC1; p=reject` at `_dmarc.example.com` instead.
+
 ## The env file
 
-1. On your machine, copy the example:
+**Existing installation:** Reuse the product's key and local `infra/envs/.env.prod`, including
+all its secrets. If the file is missing, restore the original key in a fresh checkout of the
+product and run `deno task env:decrypt` there. It overwrites every matching plaintext env file.
+Skip the new product steps below.
+
+**New product only:**
+
+1. On your machine, remove only the [encrypted files inherited from Seed](development.md#env-files).
+   Copy the example:
 
    ```sh
    cp infra/envs/.env.example infra/envs/.env.prod
@@ -95,8 +168,11 @@ Let's Encrypt checks each host over port 80, so the records must resolve before 
    | -------------------------------------- | ------------------------------------------------------------------- |
    | `ENV`                                  | `prod`                                                              |
    | `PROJECT`                              | Your product's name, lowercase.                                     |
+   | `DB_NAME`                              | `app`. Not the development name, or `db:reset` refuses to run.      |
    | `DOMAIN`, `MPA_DOMAIN`, `ADMIN_DOMAIN` | The hosts from the DNS step.                                        |
-   | `TRAEFIK_ACME_EMAIL`                   | A real address for certificate notices.                             |
+   | `TRAEFIK_ACME_EMAIL`                   | A real contact address for the Let's Encrypt account.               |
+   | `DEV_EMAIL`                            | Your product's contact address for web push.                        |
+   | `ALERT_NTFY_URL`                       | Optional ntfy URL for `monitoring`. Empty sends alerts nowhere.     |
    | `SSH_TO_SERVER`                        | `deploy@192.0.2.10`                                                 |
    | `PATH_ON_SERVER`                       | The app's directory on the server.                                  |
    | `PROXY_HTTPS_HOST_PORT`                | `443`                                                               |
@@ -106,7 +182,7 @@ Let's Encrypt checks each host over port 80, so the records must resolve before 
 
    The proxy listens on `127.0.0.1` unless you set the two ports, because in development it serves
    routes that make anyone an administrator. `443` and `80` publish on every IPv4 and IPv6 address;
-   `0.0.0.0:443` would leave IPv6 visitors out.
+   `0.0.0.0:443` would leave IPv6 visitors out. The deploy refuses a loopback or missing proxy port.
 
 3. Leave `backup` out of `COMPOSE_PROFILES` for now: you set it up after the first deploy.
 4. Give every secret a value of its own:
@@ -117,11 +193,14 @@ Let's Encrypt checks each host over port 80, so the records must resolve before 
    | `KV_PASSWORD`, `GRAFANA_PASS`                                                               | `openssl rand -hex 24`          |
    | `S3_ACCESS_KEY_ID`                                                                          | `GK` and `openssl rand -hex 12` |
 
-5. Encrypt the file into the repository, and keep its key in a password manager:
+5. Run `deno task env:keygen` once for the product. Back up the key in a password manager,
+   then encrypt the file:
 
    ```sh
    deno task env:encrypt
    ```
+
+   Commit only `infra/envs/.env.prod.age` for production. Never commit the plaintext or the key.
 
 Set up mail ([Mail](settings.md#mail)) before anyone signs up. A password sign-up, a sign-in code,
 a password reset and an address change all wait for a code mailed to the address, so without mail
@@ -156,12 +235,23 @@ Signing up uses the invitation up, as accepting it does: the new person joins it
 one-use invitation admits one account only. An invitation that is used up, revoked or expired, or
 whose group is full, makes no account and answers `SIGN_UP_CLOSED`.
 
+An open server normally ignores the invitation at sign-up: the new person accepts it on its page
+afterwards. While billing is on and [the free plan allows nothing](billing-plans.md), signing up
+from an invitation link accepts it, with no second press, and the person lands in its group with no
+"Personal" group of their own. An invitation that is refused there never stops the sign-up: the
+person gets their own group instead. With `SIGN_UP=invite` under such a plan, the new person gets
+no "Personal" group either.
+
 Compose passes the same value to the SPA as `SPA_SIGN_UP`, so you set it once. With `invite` the
 sign-in page drops "Create an account" and says sign-up is by invitation, and the sign-up page
 shows that line and the way to sign in instead of a form. A signed-out person who opens an
 invitation link lands on the sign-up page with the invitation in `next`: there the form and the
 provider buttons stay, and every way of signing up sends the invitation's token. The new account
 then opens the app with the invitation's group selected.
+
+The website gets the same value. With `invite` it links to no sign-up page: a button that asked for
+an account says "Sign in" instead. Its "try" links go too, unless `DEMO_ORIGIN` names a
+[demo on its own host](demo.md#a-demo-on-its-own-host).
 
 Any value other than `open` or `invite` stops the API at start-up with a message naming `SIGN_UP`.
 
@@ -193,6 +283,19 @@ Every deploy applies pending migrations before the API and the worker start, and
 fails the deploy. `deno task compose logs migrate` on the server shows what it did. The deploy also
 creates the web push keys when they are missing.
 
+Deploys to the same app directory run one at a time across machines, including CI. Use the same
+deploy account, directory and current deploy script everywhere. The Linux server needs `flock`
+from `util-linux`, access to `/proc` and a writable parent directory. Leave the sibling files
+`<PATH_ON_SERVER>.deploy.lock` and `<PATH_ON_SERVER>.step.lock` in place.
+
+Each lock waits up to 30 minutes. After the local lock, an SSH session holds the server lock
+from before staging through image cleanup. If the client dies, the session releases its lock
+when it detects the disconnect. A surviving remote command holds the step lock until it exits.
+Check server state before retrying an interrupted deploy. The locks do not undo changes, enforce
+commit order or cover old deploy scripts. Of the manual commands, only `deno task db:upgrade`
+takes both server locks. Set `PATH_ON_SERVER` to the actual app directory. A symlink in place
+of that directory puts the deploy locks beside the link and the upgrade locks beside its target.
+
 The proxy asks Let's Encrypt for each host's certificate as soon as it starts. When a host still
 shows a self-signed certificate after a few minutes, see [HTTPS certificates](certificates.md).
 
@@ -219,6 +322,25 @@ shows a self-signed certificate after a few minutes, see [HTTPS certificates](ce
 
 `"down"` with 503 means the API cannot reach the database. `"degraded"` with 200 means the cache or
 the file store is down; its `checks` entry is `false`.
+
+## Get outage alerts
+
+From another server, monitor `https://app.example.com/api/health` every minute. Alert on a
+timeout, a response other than HTTP 200 or a TLS certificate with fewer than 14 days left.
+Check the certificate's end date even when the site answers. Let's Encrypt no longer sends
+expiry emails, and a server that loses power cannot send its own alerts.
+
+For [bundled monitoring](stack.md#alerts), keep `monitoring` in `COMPOSE_PROFILES`. Set
+`ALERT_NTFY_URL` to your ntfy server's base URL and `ALERT_NTFY_TOPIC` to a private topic
+you subscribe to. Set `ALERT_NTFY_TOKEN` to a token that can publish there. Deploy the updated
+env file, then send a test through Alertmanager on the server:
+
+```sh
+deno task compose exec -T alertmanager amtool --alertmanager.url=http://127.0.0.1:9093 \
+  alert add DeliveryTest --annotation='summary="Deployment alert test"'
+```
+
+Allow a minute for delivery. Confirm you receive the test on your device.
 
 ## Next
 

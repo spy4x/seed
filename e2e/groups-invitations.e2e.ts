@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -42,11 +43,7 @@ test.describe("group invitations", () => {
       // The owner makes the group through the API; the admin is the one who invites.
       await signUp(request, owner)
       const groupId = uuidV7()
-      const created = await request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(request, headers, { id: groupId, name: "Team" })
       await signUp(request, admin)
       await signUp(request, invitee)
       const added = await request.post(`${apiBase}/api/test/add-member`, {
@@ -82,7 +79,7 @@ test.describe("group invitations", () => {
       const seat: { seats: number; amount: number; currency: string } | null = billing.seatPrice
       if (seat) {
         expect(seat.seats, "the owner and the admin").toBe(2)
-        // The screen drops a whole amount's zero cents ("€18"), as libs/ui/billing-screen.tsx does.
+        // The screen drops a whole amount's zero cents ("€18"), as libs/ui/billing/billing-screen.tsx does.
         const money = (cents: number) =>
           new Intl.NumberFormat("en", {
             style: "currency",
@@ -157,35 +154,27 @@ test.describe("group invitations", () => {
       // The owner invites the guest's address to two groups, and makes a link to a third.
       await signUp(request, owner)
       const tokens: string[] = []
-      for (const [name, email] of [["Team", guest], ["Family", guest], ["Club", null]]) {
+      for (const [name, email] of [["Team", guest], ["Family", guest], ["Club", null]] as const) {
         const groupId = uuidV7()
-        const created = await request.post(`${apiBase}/api/groups`, {
+        await seedGroup(request, headers, { id: groupId, name })
+        // A person may own only so many Free groups, counting the one sign-up made: a paid group
+        // leaves room for the next.
+        const upgraded = await request.post(
+          `${apiBase}${BILLING_WEBHOOK_PATH}`,
+          await proWebhook(groupId),
+        )
+        expect(upgraded.status(), await upgraded.text()).toBe(200)
+        const invited = await request.post(`${apiBase}/api/groups/${groupId}/invitations`, {
           headers,
-          data: { id: groupId, name },
+          data: {
+            role: 1,
+            expiresInDays: 7,
+            maxUses: 1,
+            email,
+            sendEmail: false,
+            acceptSeatPrice: true,
+          },
         })
-        expect(created.status(), await created.text()).toBe(201)
-        const invite = () =>
-          request.post(`${apiBase}/api/groups/${groupId}/invitations`, {
-            headers,
-            data: {
-              role: 1,
-              expiresInDays: 7,
-              maxUses: 1,
-              email,
-              sendEmail: false,
-              acceptSeatPrice: true,
-            },
-          })
-        let invited = await invite()
-        // A catalog whose free plan holds the owner alone: put the group on the paid plan.
-        if (invited.status() === 402) {
-          const upgraded = await request.post(
-            `${apiBase}${BILLING_WEBHOOK_PATH}`,
-            await proWebhook(groupId),
-          )
-          expect(upgraded.status(), await upgraded.text()).toBe(200)
-          invited = await invite()
-        }
         expect(invited.status(), await invited.text()).toBe(201)
         tokens.push(((await invited.json()) as { token: string }).token)
       }

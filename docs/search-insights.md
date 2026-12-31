@@ -26,7 +26,8 @@ the event when the folded query:
 
 - has fewer than 3 characters;
 - looks like an e-mail address (an `@` with text on both sides);
-- looks like a phone number (only digits, `+`, `-`, `(`, `)`, `.` and spaces, with 7 digits or more);
+- looks like a phone number (only digits, `+`, `-`, `(`, `)`, `.` and spaces, with 7 digits or
+  more);
 - holds six digits or more in a row.
 
 A person may send 30 events a minute; the rest answer 204 and are not counted, since the palette

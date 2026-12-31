@@ -2,7 +2,8 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
 import { loadIndex } from "@spy4x/search"
-import { FORM_ACTIONS } from "@ui/progressive.tsx"
+import { isSiteLanguage } from "@domain/identity"
+import { FORM_ACTIONS } from "@ui/shell/progressive.tsx"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
 import Admin from "./routes/[[lang]]/admin.tsx"
@@ -64,7 +65,7 @@ async function get(path: string, app = handler) {
   return { status: response.status, headers: response.headers, body: await response.text() }
 }
 
-const everything = { language: `en`, newsletter: true, notes: true } as const
+const everything = { language: `en`, newsletter: true, notes: true, referrals: false } as const
 
 /** The address of the best result for `query` in the English index with everything on. */
 function best(query: string): string | undefined {
@@ -113,12 +114,16 @@ describe("the site search index", () => {
     }
   })
 
-  it("finds a German section heading in the German index", async () => {
-    const { body } = await get(`/de/search.json`)
-    const hit = loadIndex(body).search(`Produktivbetrieb`, { limit: 1 }).hits[0]?.entry
-    expect(hit?.href).toBe(`/de/pricing#way-run`)
-    expect(hit?.label).toBe(`Im Produktivbetrieb laufen lassen`)
-  })
+  it(
+    "finds a German section heading in the German index",
+    { ignore: !isSiteLanguage(`de`) },
+    async () => {
+      const { body } = await get(`/de/search.json`)
+      const hit = loadIndex(body).search(`Produktivbetrieb`, { limit: 1 }).hits[0]?.entry
+      expect(hit?.href).toBe(`/de/pricing#way-run`)
+      expect(hit?.label).toBe(`Im Produktivbetrieb laufen lassen`)
+    },
+  )
 
   it("titles a translated page in the visitor's language, and a page that is English everywhere in English", () => {
     const labels = new Map(
@@ -141,7 +146,9 @@ describe("the site search index", () => {
 
   it("leaves out the newsletter page while subscriptions are off, and the API reference while the notes are off", () => {
     const hrefs = (newsletter: boolean, notes: boolean) =>
-      siteSearchEntries({ language: `en`, newsletter, notes }).map((entry) => entry.href)
+      siteSearchEntries({ language: `en`, newsletter, notes, referrals: false }).map((entry) =>
+        entry.href
+      )
     expect(hrefs(true, true)).toContain(FORM_ACTIONS.subscribe)
     expect(hrefs(false, true)).not.toContain(FORM_ACTIONS.subscribe)
     expect(hrefs(true, true)).toContain(API_DOCS_PATH)
@@ -184,7 +191,12 @@ describe("the site search index", () => {
   })
 
   it("links to the visitor's language, and to the English address of a page that is English everywhere", () => {
-    const hrefs = siteSearchEntries({ language: `de`, newsletter: true, notes: true })
+    const hrefs = siteSearchEntries({
+      language: `de`,
+      newsletter: true,
+      notes: true,
+      referrals: false,
+    })
       .map((entry) => entry.href)
     expect(hrefs).toContain(`/de/pricing`)
     expect(hrefs).toContain(`/de/features#billing-title`)
@@ -193,7 +205,12 @@ describe("the site search index", () => {
   })
 
   it("names its groups and the page a section is in in the visitor's language", () => {
-    const entries = siteSearchEntries({ language: `de`, newsletter: true, notes: true })
+    const entries = siteSearchEntries({
+      language: `de`,
+      newsletter: true,
+      notes: true,
+      referrals: false,
+    })
     const section = entries.find((entry) => entry.href === `/de/pricing#way-run`)
     expect(section?.detail).toBe(`in „Preise“`)
     expect(new Set(entries.map((entry) => entry.group))).toEqual(new Set([`Seiten`, `Abschnitte`]))
@@ -217,12 +234,18 @@ describe("searchQuery", () => {
 
 describe("/search.json", () => {
   it("serves an index the browser can load, cacheable, with links in the address's language", async () => {
-    const { status, headers, body } = await get(`/de/search.json`)
-    expect(status).toBe(200)
-    expect(headers.get(`content-type`)).toContain(`application/json`)
-    expect(headers.get(`cache-control`)).toBe(`public, max-age=3600`)
-    const hits = loadIndex(body).search(`stripe`, { limit: 1 }).hits
-    expect(hits[0]?.entry.href).toBe(`/de/features#billing-title`)
+    const cases = [
+      [`en`, `/search.json`, `/features#billing-title`],
+      [`de`, `/de/search.json`, `/de/features#billing-title`],
+    ] as const
+    for (const [, path, href] of cases.filter(([language]) => isSiteLanguage(language))) {
+      const { status, headers, body } = await get(path)
+      expect(status, path).toBe(200)
+      expect(headers.get(`content-type`), path).toContain(`application/json`)
+      expect(headers.get(`cache-control`), path).toBe(`public, max-age=3600`)
+      const hits = loadIndex(body).search(`stripe`, { limit: 1 }).hits
+      expect(hits[0]?.entry.href, path).toBe(href)
+    }
   })
 
   it("leaves the newsletter page out while subscriptions are off", async () => {
@@ -249,6 +272,26 @@ describe("/search", () => {
     expect(body).toContain(`Type what you are looking for`)
   })
 
+  it("indexes trial plans only when visitors can open them", async () => {
+    for (
+      const [guestMode, demoOrigin, available] of [
+        [true, undefined, true],
+        [false, undefined, false],
+        [false, "https://demo.example.com", true],
+      ] as const
+    ) {
+      const app = siteWith(true, { ...config, guestMode, demoOrigin })
+      const { body } = await get("/search.json", app)
+      expect(body.includes("Try in the demo")).toBe(available)
+    }
+  })
+
+  it("keeps only the docs in empty results without guests or a demo", async () => {
+    const { body } = await get("/search?q=zzqqxx", siteWith(true, { ...config, guestMode: false }))
+    expect(body).toContain(`href="${DOCS_PATH}"`)
+    expect(body).not.toContain("/try")
+  })
+
   it("offers the docs and the demo when nothing matches", async () => {
     const { body } = await get(`/search?q=zzqqxx`)
     const none = body.match(/data-e2e="search-page-none"[\s\S]*?<\/section>/)?.[0] ?? ``
@@ -265,8 +308,11 @@ describe("/search", () => {
   })
 
   it("links the results to the address's language", async () => {
-    const { body } = await get(`/de/search?q=stripe`)
-    expect(results(body)[0]).toBe(`/de/features#billing-title`)
-    expect(body).toMatch(/action="\/de\/search"/)
+    const cases = [[`en`, ``], [`de`, `/de`]] as const
+    for (const [, prefix] of cases.filter(([language]) => isSiteLanguage(language))) {
+      const { body } = await get(`${prefix}/search?q=stripe`)
+      expect(results(body)[0]).toBe(`${prefix}/features#billing-title`)
+      expect(body).toContain(`action="${prefix}/search"`)
+    }
   })
 })

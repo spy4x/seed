@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { it } from "@std/testing/bdd"
 import { ADMIN_API_MODULES } from "../../../api/routes/admin/registry.ts"
-import { ADMIN_USER_TABS } from "@ui/admin-user-screen.tsx"
+import { ADMIN_USER_TABS } from "@ui/admin/user-screen.tsx"
 import { ADMIN_MODULES, adminPersonTabs, shownModules } from "./registry.ts"
 import { adminText } from "../i18n.ts"
 
@@ -29,11 +29,26 @@ it("opens one of a module's own pages from its sidebar entry, and no page twice"
   expect(new Set(paths).size).toBe(paths.length)
 })
 
+it(`names each API tokens and apps browser tab after its page`, () => {
+  const tokens = ADMIN_MODULES.find((module) => module.id === `api-tokens`)!
+  const titles = tokens.routes.map((
+    { path, title },
+  ) => [path, adminText().t(title ?? tokens.nav.name)])
+  expect(Object.fromEntries(titles)).toEqual({
+    "/api-tokens": `API tokens and apps`,
+    "/api-tokens/apps": `App credentials`,
+    "/api-tokens/upload": `Blog upload tokens`,
+    "/api-tokens/upload/new": `New upload token`,
+    "/api-tokens/operator": `Operator tokens`,
+    "/api-tokens/operator/new": `New operator token`,
+  })
+})
+
 it("collects the modules' person tabs in registry order, each id once and none the page's", () => {
   const tabs = adminPersonTabs(ADMIN_MODULES)
   expect(tabs.map((tab) => adminText().t(tab.label))).toEqual([
     "Data exports",
-    "API tokens",
+    `API tokens and apps`,
     "Devices",
     "Notifications",
   ])

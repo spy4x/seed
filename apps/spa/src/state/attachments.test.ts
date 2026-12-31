@@ -1,10 +1,21 @@
+import {
+  attachment,
+  deferred,
+  fakeCalls,
+  file,
+  GROUP,
+  MB,
+  NOTE,
+  settle,
+  usage,
+} from "./attachment-fixtures.ts"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import type { Attachment, AttachmentListResult } from "@domain/attachments"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import app from "@i18n/app/en.ts"
-import { messageText } from "@ui/message.ts"
+import { messageText } from "@ui/shell/message.ts"
 import {
   type AttachmentDependencies,
   createAttachmentsStore,
@@ -14,104 +25,6 @@ import {
 /** The store's message as an English screen shows it. */
 const EN = createTranslator({ language: `en`, catalogs: [{ source: app }] })
 const english = (message: Parameters<typeof messageText>[1]) => messageText(EN, message)
-
-const GROUP = `0199c3a0-0000-7000-8000-000000000001`
-const NOTE = `0199c3a0-0000-7000-8000-000000000002`
-const MB = 1024 * 1024
-
-const usage = {
-  files: 3,
-  bytes: 5 * MB,
-  maxFiles: 100,
-  maxBytes: 200 * MB,
-  maxFileBytes: 2 * MB,
-  maxPerRecord: 10,
-}
-
-function attachment(id: string, name: string, type = `application/pdf`, size = 1000): Attachment {
-  return {
-    id,
-    recordId: NOTE,
-    name,
-    contentType: type,
-    size,
-    createdByUserId: 1,
-    createdAt: new Date(0),
-  }
-}
-
-const file = (name: string, type = `application/pdf`, size = 1000) =>
-  new File([new Uint8Array(size)], name, { type })
-
-function deferred<T = void>() {
-  let resolve!: (value: T) => void
-  let reject!: (error: unknown) => void
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes
-    reject = no
-  })
-  return { promise, resolve, reject }
-}
-
-/** Fake calls that record what was sent; each one can be overridden. */
-function fakeCalls(overrides: Partial<AttachmentDependencies> = {}) {
-  const calls: string[] = []
-  let signed = 0
-  let online = true
-  const queued = new Set<string>()
-  const dependencies: AttachmentDependencies = {
-    list: ({ recordId }) => {
-      calls.push(`list ${recordId}`)
-      return Promise.resolve<AttachmentListResult>({ attachments: [], usage })
-    },
-    sign: ({ name }) => {
-      calls.push(`sign ${name}`)
-      const id = `0199c3a0-0000-7000-8000-00000000010${++signed}`
-      return Promise.resolve({
-        id,
-        url: `https://files.test/${id}`,
-        headers: { "content-type": `x` },
-      })
-    },
-    put: (upload, _file, onProgress) => {
-      calls.push(`put ${upload.id}`)
-      onProgress(50)
-      onProgress(100)
-      return Promise.resolve()
-    },
-    confirm: ({ id }) => {
-      calls.push(`confirm ${id}`)
-      return Promise.resolve({ attachment: attachment(id, `scan.pdf`) })
-    },
-    cancel: ({ id }) => {
-      calls.push(`cancel ${id}`)
-      return Promise.resolve({ id })
-    },
-    remove: ({ id }) => {
-      calls.push(`remove ${id}`)
-      return Promise.resolve({ id })
-    },
-    download: ({ id }) => {
-      calls.push(`download ${id}`)
-      return Promise.resolve({ url: `https://files.test/get/${id}` })
-    },
-    canCall: () => online,
-    recordQueued: (recordId) => queued.has(recordId),
-    locale: () => `en-GB`,
-    ...overrides,
-  }
-  return {
-    dependencies,
-    calls,
-    setOnline: (value: boolean) => (online = value),
-    /** Puts the note's create in the notes queue, or takes it out as a send would. */
-    setQueued: (noteId: string, value: boolean) =>
-      value ? queued.add(noteId) : queued.delete(noteId),
-  }
-}
-
-/** Lets every queued promise settle. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe(`note attachments store`, () => {
   it(`shows the note's files and the group's room, with a link for each image's thumbnail`, async () => {
@@ -160,7 +73,6 @@ describe(`note attachments store`, () => {
       `confirm 0199c3a0-0000-7000-8000-000000000101`,
     ])
     expect(store.usage.value).toMatchObject({ files: 4, bytes: 5 * MB + 1000 })
-    expect(english(store.announcement.value)).toBe(`scan.pdf uploaded`)
   })
 
   it(`keeps an uploaded file's row id after its confirm, and links and removes it by the stored id`, async () => {
@@ -440,7 +352,6 @@ describe(`note attachments store`, () => {
 
     expect(store.rows.value).toEqual([])
     expect(store.usage.value).toEqual(usage)
-    expect(store.announcement.value).toBe(``)
     expect(calls.at(-1)).toBe(`remove ${id}`)
   })
 
@@ -467,7 +378,6 @@ describe(`note attachments store`, () => {
 
     expect(store.rows.value).toEqual([])
     expect(store.usage.value).toEqual(usage)
-    expect(store.announcement.value).toBe(``)
     expect(calls).toContain(`cancel ${id}`)
     expect(calls.some((call) => call.startsWith(`remove `))).toBe(false)
   })
@@ -524,6 +434,21 @@ describe(`note attachments store`, () => {
     expect(english(await store.remove(pdf.id))).toBe(null)
     expect(store.rows.value).toEqual([])
     expect(store.usage.value).toMatchObject({ files: 2, bytes: 5 * MB - 1000 })
+  })
+
+  it(`says a support view is read-only when it refuses a removal, and keeps the row`, async () => {
+    const pdf = attachment(`0199c3a0-0000-7000-8000-000000000004`, `scan.pdf`)
+    const { dependencies } = fakeCalls({
+      list: () => Promise.resolve({ attachments: [pdf], usage }),
+      remove: () =>
+        Promise.reject(
+          new RealtimeRequestError(`forbidden`, `no`, undefined, { reason: `VIEW_ONLY` }),
+        ),
+    })
+    const store = createAttachmentsStore(dependencies)
+    await store.open(GROUP, NOTE)
+    expect(await store.remove(pdf.id)).toEqual({ key: `Reason.VIEW_ONLY` })
+    expect(store.rows.value.length).toBe(1)
   })
 
   it(`counts a file someone else removed a moment ago as removed`, async () => {

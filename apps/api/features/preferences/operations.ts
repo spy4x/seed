@@ -5,12 +5,24 @@ import { expectNoPayload, parsePayload } from "@spy4x/realtime"
 import type { SettingsSaveResult } from "@spy4x/platform/universal/settings"
 import { PreferencesDeviceCommand, PreferencesSaveCommand } from "../../cqrs/commands.ts"
 import { PreferencesGetQuery } from "../../cqrs/queries.ts"
+import type { OperationBuses } from "../operation-buses.ts"
 
 /** What the preferences operations need from the app. */
 export interface PreferencesOperationDependencies {
   get(query: PreferencesGetQuery): Promise<VersionedPreferences>
   save(command: PreferencesSaveCommand): Promise<SettingsSaveResult<Preferences>>
   device(command: PreferencesDeviceCommand): Promise<void>
+}
+
+/** {@link createPreferencesOperations} with each request dispatched on its bus. */
+export function preferencesOperationsOnBuses(
+  { commandBus, queryBus }: OperationBuses,
+): Operations<Actor> {
+  return createPreferencesOperations({
+    get: (query) => queryBus.execute(query),
+    save: (command) => commandBus.execute(command),
+    device: (command) => commandBus.execute(command),
+  })
 }
 
 /**

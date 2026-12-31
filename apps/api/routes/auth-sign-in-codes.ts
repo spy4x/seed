@@ -24,6 +24,7 @@ import {
   type SignUpGuestTakenResponse,
   type WaitingCodeResponse,
 } from "@domain/identity"
+import { referralCodeFrom } from "@domain/billing"
 import { MAILED_CODE_DEAD, MAILED_CODE_WRONG, signOutEmitter, tooMany } from "./auth-answers.ts"
 
 /** The answer to a code request that was accepted: the same for every address. */
@@ -106,8 +107,13 @@ export function createSignInCodeRoutes(
       }
       // A code that would make an account the sign-up gate refuses throws `SignUpClosedError`,
       // which `createAuthRoute` answers.
-      const { code, invitation = null } = validationResult.data
-      const result = await signIn.completeSignInCode(c, code, invitation)
+      const { code, invitation = null, referral } = validationResult.data
+      const result = await signIn.completeSignInCode(
+        c,
+        code,
+        invitation,
+        referralCodeFrom(referral),
+      )
       switch (result.outcome) {
         case SignInCodeOutcome.SignedIn:
         case SignInCodeOutcome.Created:
@@ -122,6 +128,7 @@ export function createSignInCodeRoutes(
             created: result.outcome !== SignInCodeOutcome.SignedIn,
             secondFactorPending:
               result.signedIn.session.secondFactor === SecondFactorStatus.Pending,
+            invitationAccepted: result.invitationAccepted,
           }
           return c.json(answer)
         }
@@ -132,7 +139,10 @@ export function createSignInCodeRoutes(
         case SignInCodeOutcome.WrongCode:
           return errorResponse(c, `bad_request`, { message: MAILED_CODE_WRONG })
         case SignInCodeOutcome.Unconfirmed:
-          return errorResponse(c, `conflict`, { message: SIGN_IN_CODE_UNCONFIRMED })
+          return errorResponse(c, `conflict`, {
+            message: SIGN_IN_CODE_UNCONFIRMED,
+            reason: `SIGN_IN_CODE_UNCONFIRMED`,
+          })
         case SignInCodeOutcome.Refused:
           return errorResponse(c, `not_found`, { message: MAILED_CODE_DEAD, status: 410 })
       }

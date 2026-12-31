@@ -2,8 +2,8 @@ import { type Type, type } from "arktype"
 import type { Command, Query } from "@spy4x/platform/cqrs"
 import type { Actor } from "@domain/identity"
 import {
-  canMutateNotes,
   canRead,
+  canWrite,
   type GroupImportIssue,
   GroupRole,
   legacyExportColor,
@@ -127,8 +127,10 @@ export interface DeletedTag {
 }
 
 // #region Request schemas
-/** A `#rrggbb` in either case, stored in lower case so the same colour is always the same text. */
-const colorField = hexColor.pipe((color) => color.toLowerCase())
+/** Queued writes and old exports can still name a palette colour. Store only lower-case hex. */
+const colorField = type("unknown").pipe(legacyExportColor).to(hexColor).pipe((color) =>
+  color.toLowerCase()
+)
 const versionField = { version: "number.integer >= 1" } as const
 const tagFields = { name: "string", color: colorField } as const
 const groupIdField = { groupId: UUID_PATTERN } as const
@@ -210,7 +212,7 @@ export function assertCanReadTags(role: GroupRole | null): void {
 /** Throws unless `role` may create, change or delete the group's tags: editor or above. */
 export function assertCanWriteTags(role: GroupRole | null): void {
   assertCanReadTags(role)
-  if (!canMutateNotes(role!)) {
+  if (!canWrite(role!)) {
     throw new TagError("ROLE_INSUFFICIENT", "Only an editor can change tags")
   }
 }
@@ -363,10 +365,7 @@ export type TagExportEntry = typeof tagExportEntrySchema.infer
  * Checks one tag of a file with the rules of a create, reading an old colour name as its hex.
  * Throws `TagError("INVALID_REQUEST")`.
  */
-export function parseTagExportEntry(entry: unknown): TagExportEntry {
-  const value = typeof entry === "object" && entry !== null && "color" in entry
-    ? { ...entry, color: legacyExportColor(entry.color) }
-    : entry
+export function parseTagExportEntry(value: unknown): TagExportEntry {
   const shape = tagExportEntrySchema(value)
   if (shape instanceof type.errors) {
     throw new TagError(

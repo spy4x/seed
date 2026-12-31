@@ -72,10 +72,14 @@ describe("createApi", () => {
     expect(await sent("null")).toBe("null")
   })
 
-  it("keeps the client address a proxy in front already set", async () => {
+  it("keeps the client addresses the proxies in front already set", async () => {
     const { seen, fetch } = fakeFetch(Response.json({}))
     const request = new Request("https://app.example.com/", {
-      headers: { "x-real-ip": "198.51.100.4", "x-forwarded-for": "198.51.100.4" },
+      headers: {
+        "x-real-ip": "104.16.0.1",
+        "cf-connecting-ip": "198.51.100.4",
+        "x-forwarded-for": "104.16.0.1",
+      },
     })
     const api = createApi({
       apiUrl: "http://api:8000",
@@ -86,8 +90,9 @@ describe("createApi", () => {
 
     await api.call("GET", "/api/subscribers/confirm")
 
-    expect(seen[0].headers.get("x-real-ip")).toBe("198.51.100.4")
-    expect(seen[0].headers.get("x-forwarded-for")).toBe("198.51.100.4")
+    expect(seen[0].headers.get("x-real-ip")).toBe("104.16.0.1")
+    expect(seen[0].headers.get("cf-connecting-ip")).toBe("198.51.100.4")
+    expect(seen[0].headers.get("x-forwarded-for")).toBe("104.16.0.1")
   })
 })
 

@@ -1,3 +1,5 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
+import { callNote, seedNote } from "./fixtures/notes.ts"
 import {
   type APIRequestContext,
   type Browser,
@@ -50,24 +52,19 @@ async function signUp(request: APIRequestContext, email: string): Promise<void> 
 
 async function createGroup(api: APIRequestContext, name: string): Promise<string> {
   const groupId = uuidV7()
-  const group = await api.post(`${apiBase}/api/groups`, { headers, data: { id: groupId, name } })
-  expect(group.status(), await group.text()).toBe(201)
+  await seedGroup(api, headers, { id: groupId, name })
   await payForGroup(api, apiBase, groupId)
   return groupId
 }
 
 async function createNote(api: APIRequestContext, groupId: string, title: string) {
   const noteId = uuidV7()
-  const note = await api.post(`${apiBase}/api/groups/${groupId}/notes`, {
-    headers,
-    data: { id: noteId, title, body: "" },
-  })
-  expect(note.status(), await note.text()).toBe(201)
+  await seedNote(api, headers, { groupId, id: noteId, title, body: "" })
   return noteId
 }
 
 async function selectGroup(api: APIRequestContext, groupId: string): Promise<void> {
-  const selected = await api.put(`${apiBase}/api/groups/selected`, { headers, data: { groupId } })
+  const selected = await callCommand(api, headers, `group.select`, { groupId })
   expect(selected.ok(), await selected.text()).toBe(true)
 }
 
@@ -242,10 +239,8 @@ test.describe("the app with no network, after one visit online", () => {
       const userId: number = members.members.find((m: { email?: string }) =>
         m.email === user
       ).userId
-      const changed = await otherApi.patch(`${apiBase}/api/groups/${theirs}/members/${userId}`, {
-        headers,
-        data: { role: VIEWER },
-      })
+      const data = { groupId: theirs, userId, role: VIEWER }
+      const changed = await callCommand(otherApi, headers, `group.setRole`, data)
       expect(changed.status(), await changed.text()).toBe(200)
 
       // The one visit online, under the service worker, to every list screen.
@@ -370,7 +365,7 @@ test.describe("what a device keeps", () => {
   async function queueAsEarlierVersion(page: Page, userId: number, entry: unknown): Promise<void> {
     await page.evaluate(async ({ name, entry }) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const opening = indexedDB.open(name, 1)
+        const opening = indexedDB.open(name)
         opening.onupgradeneeded = () =>
           opening.result.createObjectStore("entries", { keyPath: "seq", autoIncrement: true })
         opening.onsuccess = () => resolve(opening.result)
@@ -572,13 +567,13 @@ test.describe("what a device keeps", () => {
         ...editQueuedLastWeek(groupId, noteId),
         attempted: true,
         status: "conflict",
-        conflict: { reason: "version" },
+        conflict: { reason: "rejected", message: `Not allowed.`, server: null },
       })
       await gotoApp(page, "/profile/security", page.locator("[data-e2e=session-current]"))
 
       await askToSignOut(page)
-      await page.locator("[data-e2e=unsent-review]").press("Enter")
-
+      await expect(page.locator("[data-e2e=unsent-review]")).toBeFocused() // the dialog has opened
+      await page.keyboard.press("Enter")
       await expect(page).toHaveURL(/\/notes$/)
       await expect(page.locator("[data-e2e=offline-status] [aria-labelledby] h2")).toBeFocused()
     } finally {
@@ -623,11 +618,14 @@ test.describe("what a device keeps", () => {
     try {
       const { page, groupId, noteId, userId } = await deviceWithNote(context, request, user)
       // The note moves on to version 2, so an edit made on version 1 is refused.
-      const moved = await page.request.patch(`${apiBase}/api/groups/${groupId}/notes/${noteId}`, {
-        headers,
-        data: { title: "Changed elsewhere", body: "", version: 1 },
+      const moved = await callNote(page.request, headers, `note.update`, {
+        groupId,
+        id: noteId,
+        title: "Changed elsewhere",
+        body: "",
+        version: 1,
       })
-      expect(moved.ok(), await moved.text()).toBe(true)
+      expect(moved.status(), await moved.text()).toBe(200)
       await queueAsEarlierVersion(page, userId, editQueuedLastWeek(groupId, noteId))
       await context.unroute("**/config.json")
       await context.route(

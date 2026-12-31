@@ -88,6 +88,85 @@ export function subscriptionEvent(input: SubscriptionEventInput): string {
   })
 }
 
+export interface PurchaseEventInput {
+  /** The group the checkout was for. */
+  reference: string
+  checkoutId?: string
+  productId?: string
+  quantity?: number
+  /** What was paid in total, in cents. */
+  amount?: number
+  createdAt?: number
+}
+
+/** A paid one-time checkout, `checkout.session.completed`, as the JSON Stripe sends. */
+export function purchaseEvent(input: PurchaseEventInput): string {
+  const quantity = input.quantity ?? 1
+  return JSON.stringify({
+    id: `evt_${uuidV7().replace(/-/g, "")}`,
+    object: "event",
+    api_version: "2026-09-30.endive",
+    created: input.createdAt ?? Math.floor(Date.now() / 1000),
+    data: {
+      object: {
+        id: input.checkoutId ?? `cs_test_${uuidV7().replace(/-/g, "")}`,
+        object: "checkout.session",
+        amount_total: input.amount ?? 500 * quantity,
+        client_reference_id: input.reference,
+        currency: "eur",
+        customer: null,
+        metadata: {
+          spy4x_product_id: input.productId ?? "credits",
+          spy4x_quantity: String(quantity),
+        },
+        mode: "payment",
+        payment_intent: "pi_3MtwBwLkdIwHu7ix28a3tqPa",
+        payment_status: "paid",
+      },
+    },
+    livemode: false,
+    type: "checkout.session.completed",
+  })
+}
+
+/** A payment refunded in full, `charge.refunded`, as the JSON Stripe sends. */
+export function chargeRefundedEvent(
+  { paymentId, amount }: { paymentId: string; amount: number },
+): string {
+  return JSON.stringify({
+    id: `evt_${uuidV7().replace(/-/g, "")}`,
+    object: "event",
+    api_version: "2026-09-30.endive",
+    created: Math.floor(Date.now() / 1000),
+    data: {
+      object: {
+        id: `ch_${uuidV7().replace(/-/g, "")}`,
+        object: "charge",
+        amount,
+        amount_refunded: amount,
+        captured: true,
+        currency: "eur",
+        customer: null,
+        payment_intent: paymentId,
+        refunded: true,
+        status: "succeeded",
+      },
+    },
+    livemode: false,
+    type: "charge.refunded",
+  })
+}
+
+let lastEventTime = 0
+
+/**
+ * The `created` for the next event this process sends: the current second, but always later than
+ * the previous one, because the repository ignores an event older than the one it holds.
+ */
+function nextEventTime(): number {
+  return lastEventTime = Math.max(Math.floor(Date.now() / 1000), lastEventTime + 1)
+}
+
 /**
  * The `Stripe-Signature` header for `body`: `t=<seconds>,v1=<hex HMAC-SHA256 of "t.body">`, the
  * scheme Stripe signs with.
@@ -130,5 +209,33 @@ export async function proWebhook(
       "stripe-signature": await stripeSignature(data),
     },
     data,
+  }
+}
+
+/**
+ * The signed webhook for `groupId`'s subscription, `active` or `past_due` (a created event) or
+ * `canceled` (a deleted one). The subscription and customer ids come from the group's, so specs that pay side by
+ * side never share one, and the cancellation finds the subscription the payment made; each event
+ * is later than the last, so a payment after a cancellation is not older.
+ */
+export async function subscriptionWebhook(
+  groupId: string,
+  status: `active` | `past_due` | `canceled`,
+): Promise<{ data: string; headers: Record<string, string> }> {
+  const id = groupId.replaceAll(`-`, ``)
+  const data = subscriptionEvent({
+    type: status === `canceled` ? `customer.subscription.deleted` : `customer.subscription.created`,
+    reference: groupId,
+    subscriptionId: `sub_${id}`,
+    customerId: `cus_${id}`,
+    status,
+    createdAt: nextEventTime(),
+  })
+  return {
+    data,
+    headers: {
+      "content-type": `application/json`,
+      "stripe-signature": await stripeSignature(data),
+    },
   }
 }

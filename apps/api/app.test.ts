@@ -4,10 +4,12 @@ import { type Context, Hono, type MiddlewareHandler } from "hono"
 import { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import { buildAuthData } from "./_testing/fake-auth.ts"
 import { groupId, PING_RESOURCE, PingQuery, READER, TOKENS } from "./_testing/token-api-app.ts"
+import { OpenReads } from "./middlewares/open-reads.ts"
 import { createTokenApiRoute } from "./routes/token-api.ts"
 import { createApiApp } from "./app.ts"
 import { createNotesRoute, type NotesRouteDependencies } from "./routes/notes.ts"
 import { createAssetLinksRoute } from "./routes/assetlinks.ts"
+import { createOperatorMcpRoute } from "./routes/admin/operator-mcp.ts"
 import type { APIContext } from "./_types.ts"
 import { apiError } from "./_testing/api-error.ts"
 import { isUuid } from "@spy4x/platform/universal/uuid"
@@ -30,11 +32,6 @@ async function buildApp(auth: Auth = buildAuthData({ user: { id: 7 } })) {
   })
   const unused = () => Promise.reject(new Error("not part of this test"))
   const notes: NotesRouteDependencies = {
-    create: unused,
-    update: unused,
-    delete: unused,
-    restore: unused,
-    move: unused,
     list: () => {
       effects.push("note list")
       return Promise.resolve({ notes: [], nextPageKey: null })
@@ -115,10 +112,13 @@ describe("the API's request log", () => {
 
     await app.request("http://local/api/ping", { headers: { "x-real-ip": "192.0.2.44" } }, env)
     await app.request("http://local/api/ping", {}, env)
+    const cloudflare = { "x-real-ip": "104.16.0.1", "cf-connecting-ip": "198.51.100.7" }
+    await app.request("http://local/api/ping", { headers: cloudflare }, env)
 
     expect(lines.filter((line) => line.startsWith("--> GET /api/ping"))).toEqual([
       expect.stringMatching(/ ip=192\.0\.2\.44$/),
       expect.stringMatching(/ ip=172\.18\.0\.2$/),
+      expect.stringMatching(/ ip=198\.51\.100\.7$/),
     ])
   })
 
@@ -261,14 +261,15 @@ describe("the API's app", () => {
       isProxyPeer: (peer) => Promise.resolve(peer === "172.18.0.2"),
     })
     app.get("/notifications", (c) => c.json({ notifications: [] }))
-    const statusFrom = async (peer: string, path: string) => {
+    const statusFrom = async (peer: string, path: string, header = "x-real-ip") => {
       const env = { remoteAddr: { transport: "tcp", hostname: peer, port: 40000 } }
-      const init = { headers: { "x-real-ip": "192.0.2.1" } }
+      const init = { headers: { [header]: "192.0.2.1" } }
       return (await app.request(`http://local/api${path}`, init, env)).status
     }
 
     expect(await statusFrom("172.18.0.9", "/notifications")).toBe(403)
     expect(await statusFrom("172.18.0.9", "/no-such-route")).toBe(403)
+    expect(await statusFrom("172.18.0.9", "/notifications", "cf-connecting-ip")).toBe(403)
     expect(await statusFrom("172.18.0.2", "/notifications")).toBe(200)
   })
 
@@ -287,6 +288,40 @@ describe("the API's app", () => {
     expect(await status("http://local/api/admin/users")).toBe(404)
     expect(await status("http://admin.local/api/notifications")).toBe(404)
     expect(await status("http://local/api/notifications")).toBe(200)
+  })
+
+  it("serves the operator MCP server on the admin host only", async () => {
+    const app = await createApiApp({
+      write: () => {},
+      parseAuth: async (_c, next) => await next(),
+      adminHost: "admin.local",
+      isProxyPeer: noProxy,
+    })
+    const unused = () => Promise.reject(new Error("not part of this test"))
+    const pass = async (_c: Context, next: () => Promise<void>) => await next()
+    app.route(
+      "/admin/mcp",
+      createOperatorMcpRoute({
+        lookup: () => Promise.resolve(null),
+        audit: unused,
+        isPublicDemoAdmin: undefined,
+        jobs: { list: unused, retry: unused },
+        users: { list: unused, act: unused },
+        system: unused,
+        groups: unused,
+        recentAudit: unused,
+        stats: unused,
+        limitByIp: pass,
+        limitByToken: pass,
+        reportError: () => {},
+      }),
+    )
+    const status = async (url: string) =>
+      (await app.request(url, { method: "POST", headers: { authorization: "Bearer tpo_x" } }))
+        .status
+
+    expect(await status("http://local/api/admin/mcp")).toBe(404)
+    expect(await status("http://admin.local/api/admin/mcp")).toBe(401)
   })
 
   it("answers 404 to the operator area spelled with percent-escapes on another host", async () => {
@@ -402,11 +437,15 @@ describe("the API's app", () => {
         "/v1",
         createTokenApiRoute({
           authenticate: (_c, presented) => Promise.resolve(TOKENS.get(presented ?? "") ?? null),
+          authenticateGrant: () => Promise.resolve(null),
+          resourceMetadataUrl: "https://app.example.com/.well-known/oauth-protected-resource",
           auditRefusal: () => Promise.resolve(),
+          countCall: () => Promise.resolve(),
           commandBus: new CommandBus(),
           queryBus,
           limitByIp: pass,
           limitByToken: pass,
+          openReads: new OpenReads(),
           reportError: () => {},
         }, [PING_RESOURCE]),
       )

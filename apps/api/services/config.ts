@@ -25,7 +25,6 @@ export class Config {
     google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
     github: { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET },
   }
-  timeZone = env.TIMEZONE
   authSessionDurationMin = 60 * 24 * 30 * 2 // 2 months
   /** Who may make an account: anyone, or only people a member invited (`SIGN_UP`). */
   signUp: SignUpMode = env.SIGN_UP ?? `open`
@@ -91,6 +90,8 @@ export class Config {
   adminDomain = env.ADMIN_DOMAIN || null
   /** Whether the public demo is on (docs/demo.md): its public admin account then works. */
   demo = isDemoMode({ DEMO_MODE: env.DEMO_MODE })
+  /** `LARGE_IMPORTS`, read by `largeImportsOn`. */
+  largeImports = env.LARGE_IMPORTS
   adminAppUrl = this.adminDomain ? `http${this.isDev ? "" : "s"}://${this.adminDomain}` : null
   /** The proxies allowed to name the client in `X-Real-IP` (`@spy4x/server/http/trusted-proxy`). */
   proxyHosts = (env.PROXY_HOSTS ?? "").split(",").map((host) => host.trim()).filter(Boolean)

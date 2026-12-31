@@ -6,7 +6,7 @@ import { concatList, type Segment } from "./screencast.ts"
 
 /** The delivered size, and the size budgets of each file. */
 export const OUTPUT = { width: 1920, height: 1200 }
-export const BUDGET = { webm: 4_000_000, mp4: 4_000_000, poster: 60_000 }
+export const BUDGET = { webm: 4_000_000, mp4: 4_000_000, poster: 60_000, phonePoster: 25_000 }
 /** The music under the video: a CC0 track, its source and licence in `MUSIC.md`. */
 export const MUSIC = new URL(`admin-video-music.opus`, import.meta.url).pathname
 /** How much quieter than the track the music plays, so it stays in the background. */
@@ -15,6 +15,8 @@ export const MUSIC_GAIN_DB = -5
 export const LOUDNESS = { integrated: -20, peak: -1 }
 /** The still's width and height: `/features` draws it at most 672 px wide. */
 export const POSTER = { width: 1280, height: 800 }
+/** The opening frame at half size: the player's poster on `/admin`, on every screen. */
+export const PHONE_POSTER = { width: 960, height: 600 }
 export const FPS = 30
 /** The longest the video may run, as the `demo-video` skill allows. */
 export const MAX_SECONDS = 60
@@ -114,6 +116,7 @@ async function encodePoster(
   frame: string,
   out: string,
   size: { width: number; height: number },
+  budget = BUDGET.poster,
 ): Promise<number> {
   for (const quality of [82, 74, 66, 58]) {
     await ffmpeg([
@@ -128,9 +131,9 @@ async function encodePoster(
       out,
     ])
     const bytes = (await Deno.stat(out)).size
-    if (bytes <= BUDGET.poster) return bytes
+    if (bytes <= budget) return bytes
   }
-  throw new Error(`${out} stays above its budget of ${BUDGET.poster} bytes`)
+  throw new Error(`${out} stays above its budget of ${budget} bytes`)
 }
 
 /**
@@ -215,15 +218,22 @@ export async function encodeAdminVideo(
   }
   // The posters go through the scratch folder too, so a failed run changes no committed file.
   const posters = [
-    `admin-panel-poster-${POSTER.width}.webp`,
+    `admin-panel-users-${POSTER.width}.webp`,
     `admin-panel-poster-${OUTPUT.width}.webp`,
+    `admin-panel-poster-${PHONE_POSTER.width}.webp`,
   ]
   const poster = await encodePoster(posterFrames.still, `${frames}/${posters[0]}`, POSTER)
   const opening = await encodePoster(posterFrames.opening, `${frames}/${posters[1]}`, OUTPUT)
+  const phone = await encodePoster(
+    posterFrames.opening,
+    `${frames}/${posters[2]}`,
+    PHONE_POSTER,
+    BUDGET.phonePoster,
+  )
   for (const file of files) await Deno.copyFile(`${frames}/${file}`, `${videoDir}${file}`)
   for (const file of posters) await Deno.copyFile(`${frames}/${file}`, `${posterDir}${file}`)
   console.log(
     `admin-panel: ${seconds.toFixed(1)} s, webm ${webm} B, mp4 ${mp4} B, ` +
-      `posters ${poster} B and ${opening} B. Now update apps/mpa/admin-video.ts.`,
+      `posters ${poster} B, ${opening} B and ${phone} B. Now update apps/mpa/admin-video.ts.`,
   )
 }

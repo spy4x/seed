@@ -36,7 +36,7 @@ import {
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The operator area's newsletter module (#428) against a real Postgres with every migration
+ * The operator area's newsletter module against a real Postgres with every migration
  * applied: the list joins confirmed rows and queued confirm mails, its search, filter and paging,
  * the numbers, the sent issues, and the two actions with their audit rows.
  *
@@ -224,10 +224,23 @@ Deno.test(`operator area: the newsletter module on a real database`, async (t) =
       await log.start({
         issue: `2026-10-first`,
         subject: `First issue`,
-        audience: [`mark-a`, `mark-b`],
+        audience: [`mark-a`, `mark-b`, `mark-c`],
         at: new Date(NOW.getTime() - DAY_MS),
       })
+      // The first delivery predates the upgrade. A retry records the next mark twice.
+      await sql`
+        UPDATE subscriber_sends SET recipients = ARRAY['mark-a']
+        WHERE list_id = 'news' AND issue = '2026-10-first'
+      `
+      await log.record(`2026-10-first`, `mark-b`)
+      await log.record(`2026-10-first`, `mark-b`)
+      expect((await log.find(`2026-10-first`))?.recipients?.slice().sort()).toEqual([
+        `mark-a`,
+        `mark-b`,
+      ])
+      expect((await (await get(`sends`)).json()).sends[0].sent).toBe(2)
       await log.record(`2026-10-first`, `mark-a`)
+      expect((await (await get(`sends`)).json()).sends[0].sent).toBe(2)
       await log.finish({ issue: `2026-10-first`, failed: 1, at: NOW })
 
       expect(await (await get(`sends`)).json()).toEqual({
@@ -236,8 +249,8 @@ Deno.test(`operator area: the newsletter module on a real database`, async (t) =
           subject: `First issue`,
           startedAt: new Date(NOW.getTime() - DAY_MS).toISOString(),
           completedAt: null,
-          recipients: 2,
-          sent: 1,
+          recipients: 3,
+          sent: 2,
           failed: 1,
         }],
       })
@@ -258,7 +271,7 @@ Deno.test(`operator area: the newsletter module on a real database`, async (t) =
         WHERE r.email = 'cat@example.com'
       `
         expect(after.length).toBe(before.length + 1)
-        // The new mail keeps the language Cat asked in (#527).
+        // The new mail keeps the language Cat asked in.
         expect(
           await sql`SELECT DISTINCT language FROM subscription_requests WHERE email = 'cat@example.com'`,
         ).toEqual([{ language: `es` }])

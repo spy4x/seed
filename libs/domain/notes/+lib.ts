@@ -4,7 +4,7 @@ import type { Actor } from "@domain/identity"
 import type { ImportKindLimits } from "@domain/imports"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
-import { canMutateNotes, canRead, GroupRole, plainEntryProblem } from "@domain/groups"
+import { canRead, canWrite, GroupRole, plainEntryProblem } from "@domain/groups"
 import { fieldErrors } from "@spy4x/validation"
 import { NoteError } from "./errors.ts"
 
@@ -56,6 +56,7 @@ export const NOTE_IMPORT_KIND: ImportKindLimits = {
   accept: [`.csv`, `.txt`],
   maxBytes: 2 * 1024 * 1024,
   maxRows: 5_000,
+  planLimits: { maxNotes: `upload` },
 }
 
 /** The most notes one move takes: a request for more is refused, not cut short. */
@@ -99,8 +100,8 @@ export interface DeletedNote {
 }
 
 // #region Request schemas
-// The bodies of the REST requests and the fields of the forms that post without JavaScript. The
-// group and the note are named by the path; the socket payloads add them as `groupId` and `id`.
+// The create and update bodies of the token API (`/api/v1`) and the fields of its MCP tools, where
+// the path or the token names the group. The socket payloads add `groupId` and `id` themselves.
 
 // Lengths are checked in characters by `parseNoteRequest`, not here: arktype counts UTF-16 units.
 const noteFields = {
@@ -113,35 +114,13 @@ const noteFields = {
 
 const versionField = { version: "number.integer >= 1" } as const
 
-/** `POST /api/groups/:groupId/notes`: a client-made id, so a retry cannot create a second note. */
+/** A create over the token API or MCP: a client-made id, so a retry cannot create a second note. */
 export const noteCreateRequestSchema = type({ id: UUID_PATTERN, ...noteFields, "+": "reject" })
 export type NoteCreateRequest = typeof noteCreateRequestSchema.infer
 
-/** `PATCH /api/groups/:groupId/notes/:noteId`: the new title and body, and the version edited. */
+/** An update over the token API or MCP: the new title and body, and the version edited. */
 export const noteUpdateRequestSchema = type({ ...noteFields, ...versionField, "+": "reject" })
 export type NoteUpdateRequest = typeof noteUpdateRequestSchema.infer
-
-/** `DELETE /api/groups/:groupId/notes/:noteId`: the version the person saw when deleting. */
-export const noteDeleteRequestSchema = type({ ...versionField, "+": "reject" })
-export type NoteDeleteRequest = typeof noteDeleteRequestSchema.infer
-
-/**
- * `POST /api/groups/:groupId/notes/:noteId/restore`: takes no fields. The version of a deleted note
- * is not needed: nothing but a restore changes it, and a second restore finds no deleted note.
- */
-export const noteRestoreRequestSchema = type({ "+": "reject" })
-export type NoteRestoreRequest = typeof noteRestoreRequestSchema.infer
-
-/**
- * `POST /api/groups/:groupId/notes/move`: the group to move to and the notes to move, all or none.
- * The form fields are the same: `toGroupId`, and one `noteIds` per ticked note.
- */
-export const noteMoveRequestSchema = type({
-  toGroupId: UUID_PATTERN,
-  noteIds: type(UUID_PATTERN).array(),
-  "+": "reject",
-})
-export type NoteMoveRequest = typeof noteMoveRequestSchema.infer
 
 const groupIdField = { groupId: UUID_PATTERN } as const
 const noteIdField = { id: UUID_PATTERN } as const
@@ -168,9 +147,12 @@ export const noteDeletePayloadSchema = type({
   ...versionField,
   "+": "reject",
 })
-/** The `note.restore` socket payload. */
+/**
+ * The `note.restore` socket payload. The version of a deleted note is not needed: nothing but a
+ * restore changes it, and a second restore finds no deleted note.
+ */
 export const noteRestorePayloadSchema = type({ ...groupIdField, ...noteIdField, "+": "reject" })
-/** The `note.move` socket payload. */
+/** The `note.move` socket payload: the group to move to and the notes to move, all or none. */
 export const noteMovePayloadSchema = type({
   ...groupIdField,
   toGroupId: UUID_PATTERN,
@@ -280,7 +262,7 @@ export function parseNoteSearchRequest(value: unknown): { q: string } {
 
 /**
  * Validates a move request: the schema, then one to {@link NOTE_MOVE_MAX} distinct note ids, and a
- * group other than the one the notes are in (`groupId`, from the path or the payload). Throws
+ * group other than the one the notes are in (`fromGroupId`). Throws
  * `NoteError("INVALID_REQUEST")`, or `SAME_GROUP` for a move to the same group.
  */
 export function parseNoteMoveRequest<S extends Type<{ toGroupId: string; noteIds: string[] }>>(
@@ -320,7 +302,7 @@ export function assertCanReadNotes(role: GroupRole | null): void {
 /** Throws unless `role` may create, update or delete the group's notes: editor or above. */
 export function assertCanWriteNotes(role: GroupRole | null): void {
   assertCanReadNotes(role)
-  if (!canMutateNotes(role!)) {
+  if (!canWrite(role!)) {
     throw new NoteError("ROLE_INSUFFICIENT", "Only an editor can change notes")
   }
 }
@@ -551,7 +533,7 @@ export interface NoteSearchPayload {
 /**
  * The live notes, in every group the actor is a member of now (or in `groupId` alone), whose title
  * or body hold every word of the text, each as a word or the start of one; at most
- * {@link NOTE_SEARCH_LIMIT}, best first.
+ * {@link NOTE_SEARCH_LIMIT}, the best of the newest 2,000 matches across those groups.
  */
 export class NoteSearchQuery implements Query<NoteSearchPayload, { notes: NoteSearchHit[] }> {
   __resultType?: { notes: NoteSearchHit[] }
@@ -615,7 +597,8 @@ export interface NoteRepository {
   groupIdOfForMember(id: string, userId: number): Promise<string | null>
   /**
    * The live notes matching `text` in the groups the user is an active member of, at most `limit`,
-   * best first. Membership is part of the one query that finds them, never a filter after it.
+   * the best of the newest 2,000 matches across those groups. Membership is part of the one query
+   * that finds them, never a filter after it.
    * With `groupId`, only that group's notes, and none when the user is not a member of it.
    */
   searchForMember(

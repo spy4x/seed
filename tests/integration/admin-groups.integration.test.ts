@@ -5,7 +5,9 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { BillingStatus, effectivePlanId, type StoredSubscription } from "@domain/billing"
 import { ADMIN_GROUP_NO_FILTER, GroupRole } from "@domain/groups"
 import { PictureState, UserRole } from "@domain/identity"
+import { recordAccountDeletion } from "@server/auth/account-deletion.ts"
 import { setUserPicture } from "@server/auth/profile-pictures.ts"
+import { HANDOVER_CANCEL_JOB } from "@server/billing/handover-cancel.ts"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import {
   AdminGroupActOutcome,
@@ -15,7 +17,7 @@ import {
 import { auditRows, insertUser, operatorUser, team, withSchema } from "./group-team.ts"
 
 /**
- * The operator area's groups module (#426) against a real Postgres built from schema.sql: the
+ * The operator area's groups module against a real Postgres built from schema.sql: the
  * list's search, sort and paging, a group's page that carries counts and never content, and the
  * three operator actions with their audit rows and refusals.
  *
@@ -319,6 +321,18 @@ Deno.test(`a group's page carries counts, members, invitations and activity but 
   })
 })
 
+Deno.test(`a group's page marks a member waiting for deletion, not one soft-deleted without a request`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId, admin, editor, viewer } = await team(sql)
+    await sql`UPDATE users SET deleted_at = now() WHERE id IN (${editor}, ${viewer})`
+    await recordAccountDeletion(sql, editor)
+
+    const members = (await adminGroupRows(sql).find(groupId, GRACE_DAYS))?.members ?? []
+    const waitingOf = (id: number) => members.find((member) => member.id === id)?.waiting
+    expect([admin, editor, viewer].map(waitingOf)).toEqual([false, true, false])
+  })
+})
+
 Deno.test(`a group's page marks a guest member and no one else`, async () => {
   await withSchema(async (sql) => {
     const { groupId, editor } = await team(sql)
@@ -438,7 +452,7 @@ Deno.test(`an operator removes a member, who loses tokens and invitations, with 
   })
 })
 
-Deno.test(`a supervisor transfers a group only to its own member; an operator, a renewing subscription and a blocked member cannot`, async () => {
+Deno.test(`a supervisor transfers a group only to its own member, queueing its renewing subscription's cancel; an operator and a blocked member cannot`, async () => {
   await withSchema(async (sql) => {
     const { groupId, owner, editor, stranger } = await team(sql)
     const operator = { id: await operatorUser(sql, UserRole.OPERATOR), role: UserRole.OPERATOR }
@@ -456,10 +470,6 @@ Deno.test(`a supervisor transfers a group only to its own member; an operator, a
         provider_event_at, provider_event_rank)
       VALUES (${groupId}, 'sub_1', 'pro', ${BillingStatus.Active}, now(), 1)
     `
-    expect(await rows.transferOwnership(supervisor, groupId, editor)).toBe(
-      AdminGroupActOutcome.SubscriptionRenews,
-    )
-    await sql`UPDATE subscriptions SET cancel_at_period_end = TRUE WHERE group_id = ${groupId}`
 
     // A blocked member cannot sign in to run the group: the transfer waits for the unblock.
     await sql`UPDATE users SET blocked_at = now() WHERE id = ${editor}`
@@ -474,9 +484,16 @@ Deno.test(`a supervisor transfers a group only to its own member; an operator, a
 
     // The owner's admin link: an admin of the group may no longer hand out admin access.
     const adminLink = await insertInvitation(sql, groupId, owner, { role: GroupRole.ADMIN })
+    await sql`UPDATE groups SET updated_at = 'epoch' WHERE id = ${groupId}`
     expect(await rows.transferOwnership(supervisor, groupId, editor)).toBe(
       AdminGroupActOutcome.Done,
     )
+    expect(
+      await sql`
+      SELECT 1 FROM outbox_events
+      WHERE event_kind = ${HANDOVER_CANCEL_JOB} AND aggregate_id = ${groupId}
+    `,
+    ).toHaveLength(1)
     expect(await auditRows(sql, groupId, `group.invitation_revoked`)).toEqual([{
       actorUserId: supervisor.id,
       targetUserId: null,
@@ -491,10 +508,11 @@ Deno.test(`a supervisor transfers a group only to its own member; an operator, a
       [owner]: GroupRole.ADMIN,
       [editor]: GroupRole.OWNER,
     })
-    const [group] = await sql<{ ownerUserId: number }[]>`
-      SELECT owner_user_id FROM groups WHERE id = ${groupId}
+    const [group] = await sql<{ ownerUserId: number; updatedAt: Date }[]>`
+      SELECT owner_user_id, updated_at FROM groups WHERE id = ${groupId}
     `
     expect(group.ownerUserId).toBe(editor)
+    expect(group.updatedAt.getTime()).toBeGreaterThan(0)
     expect(await auditRows(sql, groupId, `group.ownership_transferred`)).toEqual([{
       actorUserId: supervisor.id,
       targetUserId: editor,
@@ -525,7 +543,7 @@ Deno.test(`a supervisor transfers a group only to its own member; an operator, a
   })
 })
 
-/** The changes to an operator's account made after their request read the session (#1858). */
+/** The changes to an operator's account made after their request read the session. */
 const STALE_OPERATOR = {
   demoted: (sql: postgres.Sql, id: number) =>
     sql`UPDATE users SET role = ${UserRole.VIEWER} WHERE id = ${id}`,

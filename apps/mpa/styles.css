@@ -6,9 +6,7 @@
 @import "@spy4x/preact-theme/tokens.css";
 @import "@spy4x/preact-theme/preset.css";
 @import "@spy4x/preact-theme/ink.css";
-/* libs/ui holds the screens; Tailwind does not scan outside this app on its own. The file says
-   why the @source line lives there. */
-@import "../../libs/ui/sources.css";
+@import "../../libs/ui/mpa-sources.css";
 
 /* Seed's fonts and purple, shared with the product and the admin app. */
 @import "../../libs/ui/brand.css";
@@ -55,13 +53,31 @@
   filter: brightness(0.6) contrast(1.15);
 }
 
-/* A heading a link or the search opens (`/pricing#costs-title`) lands below the header, which is
-   sticky from `lg` and 69 px tall there. The spacing scale stops at 64 px, so the margin is two
-   steps: 64 px for the header and 8 px of air. */
+/* A dark screenshot in a post's text melts into the near-black canvas, so the dark theme gives the
+   body's pictures a hairline edge. Only the Markdown chunks: a live figure and the cover draw their
+   own frame. */
+.dark [data-e2e="blog-post-body"] > .pc-prose img {
+  border: 1px solid var(--color-border-subtle);
+}
+
+/* A target a link or the search opens lands below the header, which is sticky from `lg` and 69 px
+   tall there. 96 px is where the sticky side columns (`lg:top-24`) also stand, and leaves room for
+   a product with a taller header. A margin of the targets, never a `scroll-padding-top` of the page:
+   with that, Chromium scrolls the page up on each Tab through the sticky header. */
+main [id] {
+  scroll-margin-top: calc(--spacing(16));
+}
 @media (width >= 64rem) {
-  main :is(h2, h3)[id] {
-    scroll-margin-top: calc(--spacing(16) + --spacing(2));
+  main [id] {
+    scroll-margin-top: calc(--spacing(16) + --spacing(8));
   }
+}
+
+/* A page loaded with a refused field focuses it, and the browser scrolls no further than the field.
+   The padding brings the message under it on screen. It is the page's, not a margin of the field,
+   because older Chromium ignores that margin on focus. Two steps, 112 px, hold a three-line message. */
+html:has(input[autofocus][aria-invalid="true"]) {
+  scroll-padding-bottom: calc(--spacing(16) + --spacing(12));
 }
 
 /* Motion only for readers who did not ask for less of it. No smooth scrolling on the page: it

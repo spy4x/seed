@@ -29,6 +29,7 @@ interface ComposeService {
   environment?: string[]
   ports?: unknown[]
   cap_drop?: string[]
+  user?: string
   read_only?: boolean
   security_opt?: string[]
   volumes?: (string | { source?: string })[]
@@ -94,6 +95,14 @@ Deno.test("vmagent, Vector and the Postgres exporter run with the telemetry or t
   }
 })
 
+Deno.test("both monitoring databases flush to disk once a minute, not every 5 seconds", async () => {
+  const all = await services()
+  for (const name of [`victoriametrics`, `victorialogs`]) {
+    const flags = all[name].command?.filter((flag) => flag.includes(`inmemoryDataFlushInterval`))
+    expect({ name, flags }).toEqual({ name, flags: [`-inmemoryDataFlushInterval=60s`] })
+  }
+})
+
 Deno.test("vmagent pushes to VM_REMOTE_WRITE_URL, or to the bundled VictoriaMetrics", async () => {
   const { vmagent } = await services()
   expect(vmagent.command).toContain(
@@ -105,6 +114,19 @@ Deno.test("vmagent pushes to VM_REMOTE_WRITE_URL, or to the bundled VictoriaMetr
   // The password travels in the container's environment; the flag only names the variable.
   expect(vmagent.command).toContain("-remoteWrite.basicAuth.password=%{VM_REMOTE_WRITE_PASSWORD}")
   expect(vmagent.environment).toContain("VM_REMOTE_WRITE_PASSWORD=${VM_REMOTE_WRITE_PASSWORD:-}")
+})
+
+Deno.test("Vector probes this project's API on its configured port and exports the heartbeat", async () => {
+  const { vector } = await services()
+  expect(vector.environment).toContain("API_PORT=${API_PORT:-8000}")
+  const config = parse(await Deno.readTextFile(VECTOR_CONFIG)) as {
+    sources: { api_health: { endpoint: string } }
+    sinks: { metrics: { inputs: string[] } }
+  }
+  expect(config.sources.api_health.endpoint).toBe(
+    "http://${PROJECT}-api:${API_PORT:-8000}/api/health",
+  )
+  expect(config.sinks.metrics.inputs).toContain("api_health_metrics")
 })
 
 Deno.test("Vector ships to VLOGS_URL, or to the bundled VictoriaLogs", async () => {
@@ -189,6 +211,27 @@ Deno.test("every config file a service mounts from infra/configs is in the repos
   }
 })
 
+Deno.test("a service that root cannot serve reads its mounted config as the checkout's user", async () => {
+  const dev = await services(`compose.dev.yml`)
+  // Under umask 077 a checked-out file is its owner's alone, so root without capabilities and any
+  // other user cannot read it. vapid.json is left out: it is a generated secret, owner-only by
+  // design, not a file of the checkout.
+  const readers = Object.entries(await services()).filter(([, service]) => {
+    const mountsConfig = (service.volumes ?? [])
+      .map((volume) => typeof volume === `string` ? volume.split(`:`)[0] : volume.source ?? ``)
+      .some((source) => source.startsWith(CONFIGS_PREFIX) && !source.endsWith(`/vapid.json`))
+    const notRoot = service.user !== undefined && !/^(0|root)(:|$)/.test(service.user)
+    return mountsConfig && (service.cap_drop?.includes(`ALL`) || notRoot)
+  }).map(([name]) => name)
+  expect(readers.sort()).toEqual([`errors`, `errors-db`, `garage`, `vector`])
+  for (const name of readers) {
+    expect(
+      dev[name]?.user,
+      `A service that drops all capabilities or runs as another user reads a file from infra/configs only as its owner (tests/compose-monitoring.test.ts); give ${name} in compose.dev.yml user: "\${DEV_USER:-1000:1000}".`,
+    ).toBe(`\${DEV_USER:-1000:1000}`)
+  }
+})
+
 const VECTOR_CONFIG = new URL("../infra/configs/vector.yml", import.meta.url)
 const VECTOR_LOGS_CONFIG = new URL("../infra/configs/vector-logs.yml", import.meta.url)
 
@@ -213,6 +256,18 @@ async function runVectorEntrypoint(
   const decoder = new TextDecoder()
   return { success, stdout: decoder.decode(stdout).trimEnd(), stderr: decoder.decode(stderr) }
 }
+
+Deno.test("Vector drops new log copies when the VictoriaLogs buffer fills (#2907)", async () => {
+  expect(parse(await Deno.readTextFile(VECTOR_LOGS_CONFIG))).toMatchObject({
+    transforms: { logs: { inputs: [`containers`] } },
+    sinks: {
+      victorialogs: {
+        inputs: [`logs`],
+        buffer: { type: `memory`, max_events: 500, when_full: `drop_newest` },
+      },
+    },
+  })
+})
 
 Deno.test("Vector loads the log shipping file unless VLOGS_SHIP is false", async () => {
   const main = [`--config`, `/etc/vector/vector.yaml`]

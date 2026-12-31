@@ -21,7 +21,7 @@ import {
   type KeyedMessage,
   known,
   type Message,
-} from "@ui/message.ts"
+} from "@ui/shell/message.ts"
 import { isProxyAnswer, isUnreachable, ReadRefused } from "@spy4x/realtime/read-cache"
 
 /** The English catalogs, in the order every language module lists its own. */
@@ -60,6 +60,15 @@ export function refusedField(cause: unknown, field: string): KeyedMessage | null
 /** A refusal of the API in the language the page shows now ({@link errorText}). */
 export function apiErrorText(error: ErrorAnswer): string {
   return errorText(languages.translator.peek(), error)
+}
+
+/**
+ * The read-only message when a support view refused the write, else `null`: for a store whose own
+ * failure sentence would hide why.
+ */
+export function viewOnlyRefusal(cause: unknown): KeyedMessage | null {
+  const reason = (cause as { reason?: unknown } | null | undefined)?.reason
+  return reason === `VIEW_ONLY` ? { key: `Reason.VIEW_ONLY` } : null
 }
 
 /**

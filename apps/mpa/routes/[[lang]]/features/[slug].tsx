@@ -19,15 +19,14 @@ import { FactList, NotYetList } from "../../../components/features-section.tsx"
 import { shortcutKeys } from "../../../components/shortcut-keys.tsx"
 import { ShotViewer } from "../../../components/shot-viewer.tsx"
 import {
-  type Feature,
   FEATURE_PAGES,
   type FeaturePage,
   featurePage,
   featurePageIn,
   featurePageSections,
   featurePath,
-  tiers,
 } from "../../../features-data.tsx"
+import { type Feature, tiers } from "../../../feature-tiers.tsx"
 import { localePath, pathLanguage, siteTranslator } from "../../../languages.ts"
 import {
   PERSON_JSON_LD,
@@ -37,6 +36,7 @@ import {
   SiteFrame,
   softwareId,
   softwareJsonLd,
+  type SpaLinks,
   spaLinks,
 } from "../../../site.tsx"
 import { useSite } from "../../../use-site.tsx"
@@ -79,17 +79,15 @@ export const handler = define.handlers({
           jsonLd: pageJsonLd(t, ctx.state.webAppOrigin, page, language),
         }}
       >
-        <FeaturePageBody page={page} demo={demoAddress(ctx.state, page)} />
+        <FeaturePageBody
+          page={page}
+          spa={spaLinks(ctx.state, page.demo)}
+          referrals={ctx.state.referrals}
+        />
       </SiteFrame>,
     )
   },
 })
-
-/** The demo's `/try`, opening on the screen where the feature shows when the page names one. */
-function demoAddress(state: Parameters<typeof spaLinks>[0], page: FeaturePage): string {
-  const start = spaLinks(state).try
-  return page.demo ? `${start}?${new URLSearchParams({ next: page.demo })}` : start
-}
 
 /** The page's structured data: the page about the software, its trail and its questions. */
 function pageJsonLd(
@@ -124,8 +122,9 @@ function pageJsonLd(
 }
 
 /** The feature `slug` as `/features` draws it, in the page's language. */
-function useFeature(slug: string): Feature {
-  const feature = tiers(useSite()).flatMap((tier) => tier.features).find((f) => f.id === slug)
+function useFeature(slug: string, referrals: boolean, canTry: boolean): Feature {
+  const feature = tiers(useSite(), referrals, canTry).flatMap((tier) => tier.features)
+    .find((f) => f.id === slug)
   if (!feature) throw new Error(`The feature page "${slug}" has no feature in tiers()`)
   return feature
 }
@@ -152,8 +151,7 @@ function CodePath({ path }: { path: string }) {
   )
 }
 
-const HEADING =
-  `scroll-mt-16 text-2xl font-semibold tracking-tight text-balance break-words hyphens-auto`
+const HEADING = `text-2xl font-semibold tracking-tight text-balance break-words hyphens-auto`
 
 const LINK =
   `inline-flex min-h-11 items-center gap-1 font-medium text-primary underline-offset-4 hover:underline`
@@ -180,7 +178,7 @@ function Section(
   { id, label, children }: { id: string; label: string; children: ComponentChildren },
 ) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} class="flex scroll-mt-16 flex-col gap-4">
+    <section id={id} aria-labelledby={`${id}-title`} class="flex flex-col gap-4">
       <SectionHeading id={id}>{label}</SectionHeading>
       {children}
     </section>
@@ -192,9 +190,11 @@ function Section(
  * Limits and Questions, each only when it has something to say, then the demo and the other
  * features. From 1280 px "On this page" stands beside the body, in the blog post's grid.
  */
-function FeaturePageBody({ page, demo }: { page: FeaturePage; demo: string }): JSX.Element {
+function FeaturePageBody(
+  { page, spa, referrals }: { page: FeaturePage; spa: SpaLinks; referrals: boolean },
+): JSX.Element {
   const { t, href, rich } = useSite()
-  const feature = useFeature(page.feature ?? page.slug)
+  const feature = useFeature(page.feature ?? page.slug, referrals, !!spa.try)
   const format = useFormat().utc()
   const sections = featurePageSections(t, page, feature)
   const code = page.code ?? feature.code.href
@@ -286,7 +286,7 @@ function FeaturePageBody({ page, demo }: { page: FeaturePage; demo: string }): J
           )}
         </div>
       </article>
-      <CtaBand demoHref={demo} />
+      <CtaBand {...spa.cta} lead={spa.try ? t.t(`CtaBand.seedLead`) : undefined} />
       <OtherFeatures current={page.slug} />
       {drawn.has(`how`) && feature.shots && <ShotViewer />}
     </>
@@ -311,6 +311,8 @@ function OtherFeatures({ current }: { current: string }): JSX.Element {
               href={featurePath(other.slug, language)}
               linkLabel={t.t(`FeaturePage.readMore`, { name: other.name })}
               headingLevel={3}
+              // Chromium ignores a target's scroll margin inside a card with `overflow: hidden`.
+              class="overflow-clip"
             >
               {other.summary}
             </FeatureCard>

@@ -286,6 +286,41 @@ export const SMALL_THEMES: readonly Theme[] = [
   },
 ]
 
+/** The cities of the retention groups' names, such as "Lisbon climbing crew". */
+export const COHORT_CITIES = [
+  `Lisbon`,
+  `Porto`,
+  `Berlin`,
+  `Leeds`,
+  `Ghent`,
+  `Oslo`,
+  `Lyon`,
+  `Bristol`,
+  `Kraków`,
+  `Valencia`,
+  `Denver`,
+  `Austin`,
+] as const
+
+/** The notes a retention group writes week after week. */
+export const COHORT_WEEKLY_NOTES: readonly ThemeNote[] = [
+  { title: `What we agreed on`, body: `Same day next week. Reply here if you cannot make it.` },
+  { title: `Plan for next week`, body: `Keep it short: two things to finish, one to try.` },
+  { title: `Who brings what`, body: `Add your name next to one item so nothing is doubled.` },
+  { title: `Open questions`, body: `Write them down here and we go through them together.` },
+  { title: `Quick recap`, body: `Good turnout. The second half ran long, so start earlier.` },
+  {
+    title: `Costs so far`,
+    body: `Small amounts, split evenly. Settle up at the end of the month.`,
+  },
+  { title: `New time`, body: `Moving half an hour later works for most of us.` },
+  { title: `Links to keep`, body: `Put the useful ones here so nobody has to search the chat.` },
+  { title: `To do`, body: `Confirm the booking and send the reminder two days before.` },
+  { title: `Ideas for later`, body: `Nothing urgent. Add to the list and we pick one next month.` },
+  { title: `Running late`, body: `Start without me and I will catch up from the notes.` },
+  { title: `Thanks all`, body: `That went well. Same setup again unless someone objects.` },
+]
+
 /** Notes people keep in their own first group, picked a few at a time. */
 export const PERSONAL_NOTES: readonly ThemeNote[] = [
   { title: `Groceries`, body: `Oat milk, lemons, rice, coffee beans, dish soap.` },

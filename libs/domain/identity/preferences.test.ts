@@ -1,11 +1,41 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import {
+  DEFAULT_LANGUAGE,
   DEFAULT_PREFERENCES,
+  intlLanguageTag,
+  isSiteLanguage,
   LANGUAGES,
   type Preferences,
   preferencesDefinition,
+  SITE_LANGUAGES,
+  siteLanguage,
 } from "@domain/identity"
+
+Deno.test(`site languages: the main one first, each once, all of them languages the apps ship`, () => {
+  expect(SITE_LANGUAGES[0]).toBe(DEFAULT_LANGUAGE)
+  expect(new Set(SITE_LANGUAGES).size).toBe(SITE_LANGUAGES.length)
+  for (const language of SITE_LANGUAGES) expect(LANGUAGES).toContain(language)
+})
+
+Deno.test(`site languages: a served language stays, any other becomes the main one`, () => {
+  expect(siteLanguage(`de`, [`en`])).toBe(`en`)
+  expect(siteLanguage(`en`, [`en`])).toBe(`en`)
+  expect(siteLanguage(`de`, [`en`, `de`])).toBe(`de`)
+  // By default the website's own list decides.
+  for (const language of LANGUAGES) {
+    expect(siteLanguage(language)).toBe(
+      SITE_LANGUAGES.includes(language) ? language : DEFAULT_LANGUAGE,
+    )
+  }
+})
+
+Deno.test(`site languages: junk is not one`, () => {
+  expect(isSiteLanguage(DEFAULT_LANGUAGE)).toBe(true)
+  for (const value of [`nds`, `EN`, `de-DE`, `__proto__`, ``, 7, null, undefined]) {
+    expect(isSiteLanguage(value)).toBe(false)
+  }
+})
 
 const valid: Preferences = {
   theme: `dark`,
@@ -134,3 +164,11 @@ Deno.test(`preferences: refuses a language off the list, so it can never pick a 
     expect(Object.keys(result.error.errors)).toEqual([`language`])
   }
 })
+
+for (
+  const [language, tag] of [[`zh-CN`, `zh-Hans`], [`de`, `de`], [`pt-BR`, `pt-BR`]] as const
+) {
+  Deno.test(`intlLanguageTag: reads ${language} as ${tag}`, () => {
+    expect(intlLanguageTag(language)).toBe(tag)
+  })
+}

@@ -36,16 +36,6 @@ export const ALLOWED: ReadonlySet<string> = new Set([
   "tests/no-uuid-v4.test.ts",
 ])
 
-/**
- * Single lines that still make a version 4 value, each by its file and its exact text. Each value
- * is a secret, not an id, and waits on the owner's decision (docs/ids.md); any other line of the
- * same file is checked like every other file.
- */
-export const PENDING: ReadonlyMap<string, string> = new Map([
-  // Signs the seed script's session cookies. Waits on the owner's decision.
-  ["apps/worker/demo/seed.ts", "cookieSecret: crypto.randomUUID() + crypto.randomUUID(),"],
-])
-
 /** Every file git tracks under `root`, staged ones included, as its path from that root. */
 export async function trackedFiles(root: string): Promise<string[]> {
   const { success, stdout, stderr } = await new Deno.Command("git", {
@@ -59,16 +49,10 @@ export async function trackedFiles(root: string): Promise<string[]> {
   return decoder.decode(stdout).split("\0").filter(Boolean)
 }
 
-/** `path:line: match` for every forbidden name in `text`, leaving out the file's pending line. */
+/** `path:line: match` for every forbidden name in `text`. */
 export function findUuidV4(path: string, text: string): string[] {
-  const lines = text.split("\n")
-  const pending = PENDING.get(path)
-  // Only the first line with that text is let through: a copy of it further down is a finding.
-  const skipped = pending === undefined ? -1 : lines.findIndex((line) => line.trim() === pending)
-  return lines.flatMap((line, index) =>
-    index === skipped
-      ? []
-      : [...line.matchAll(FORBIDDEN)].map((match) => `${path}:${index + 1}: ${match[0]}`)
+  return text.split("\n").flatMap((line, index) =>
+    [...line.matchAll(FORBIDDEN)].map((match) => `${path}:${index + 1}: ${match[0]}`)
   )
 }
 
@@ -107,17 +91,6 @@ Deno.test("no file of the repository creates, accepts only or documents a UUID v
     // An allowed file that no longer names a version 4 id leaves the list.
     const text = files.find(([file]) => file === path)![1]
     expect(findUuidV4(path, text).length, stale).toBeGreaterThan(0)
-  }
-  for (const [path, line] of PENDING) {
-    // A pending line that was decided and changed leaves the list.
-    const text = files.find(([file]) => file === path)?.[1] ?? ""
-    expect(
-      [path, text.split("\n").some((candidate) => candidate.trim() === line)],
-      `PENDING lists only secret lines that still wait on the owner (docs/ids.md); remove the entry of the file below from PENDING in tests/no-uuid-v4.test.ts.`,
-    ).toEqual([
-      path,
-      true,
-    ])
   }
 
   // On a failure: use uuidV7() from @spy4x/platform/universal/uuid for an id. A secret stays as
@@ -233,21 +206,6 @@ Deno.test("the UUID version 4 guard checks a new migration and lets the two old 
   expect(offendersIn([[next, sql], [old, sql]])).toEqual([`${next}:1: gen_random_uuid`])
   // No entry allows a directory.
   for (const path of ALLOWED) expect(path).toMatch(/\.(sql|ts)$/)
-})
-
-Deno.test("the UUID version 4 guard lets a secret that waits on the owner through on its one line only", () => {
-  const path = "apps/worker/demo/seed.ts"
-  const line = `    ${PENDING.get(path)}`
-  expect(findUuidV4(path, `const a = 1\n${line}`)).toEqual([])
-  // Another call in the same file, a second copy of the line, and the line in another file.
-  expect(findUuidV4(path, `${line}\nconst id = crypto.randomUUID()`)).toEqual([
-    `${path}:2: randomUUID`,
-  ])
-  expect(findUuidV4(path, `${line}\n${line}`)).toEqual([
-    `${path}:2: randomUUID`,
-    `${path}:2: randomUUID`,
-  ])
-  expect(findUuidV4("apps/api/+main.ts", line)).toHaveLength(2)
 })
 
 Deno.test("the UUID version 4 guard lets version 7 ids, random tokens and any-version patterns through", () => {

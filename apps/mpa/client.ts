@@ -3,5 +3,7 @@
 import "./styles.css"
 import { hydrateIslands } from "@spy4x/preact-server/client"
 
-// @ts-ignore: Vite replaces `import.meta.glob`; Deno's types do not know it.
-hydrateIslands(import.meta.glob([`./islands/**/*.tsx`, `!**/*.test.*`]))
+hydrateIslands(
+  // @ts-ignore: Vite replaces `import.meta.glob`; Deno's types do not know it.
+  import.meta.glob([`./islands/**/*.tsx`, `../../libs/ui/blog/islands/*.tsx`, `!**/*.test.*`]),
+)

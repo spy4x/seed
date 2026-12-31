@@ -20,23 +20,37 @@ publishAt: 2026-11-04T09:00:00Z
 newsletter: false
 ---
 
-对于卖给团队的产品，Supastarter 的主要替代方案有两个：Seed，一个采用 MIT 许可证的免费模板，自带群组、角色和 Stripe 按成员计费；以及 Makerkit，一个 299 美元起的付费套件。想要更小的免费底子，还有 Next.js SaaS Starter 和 Open SaaS，不过团队或计费要你自己做。Supastarter 一次性收费 349、799 或 1499 美元，支持的支付服务商比它们都多。
+如果你按团队人数收费，免费的 Supastarter 替代品里我会先试 Seed。它自带群组和角色，能通过 Stripe 按成员收费。付费方案里最接近的是 Makerkit。
 
-Seed 是我做的，所以我并不中立。因此，关于其他产品的每条信息都链接到来源，每个页面我都在 2026 年 11 月 4 日读过，文中还有一节专门讲 Supastarter 更合适的情况。发现信息过时？[提一个 issue](https://github.com/spy4x/seed/issues)，我来改。
+假设你独自开发一款应用，卖给一家设计公司。你只需要买一个开发者的许可。新设计师加入团队后，多出来的席位由设计公司付费。
 
-## Supastarter 包含什么？
+我是 Seed 的开发者。包括开头摘要在内，文中的价格和 GitHub 星数都是我在 2026 年 11 月 4 日查到的。如果有变化，请[在 GitHub 上告诉我](https://github.com/spy4x/seed/issues)，我会更正。
 
-[Supastarter](https://supastarter.dev/) 是面向 Next.js、Nuxt 或 TanStack Start 的付费模板。首页列出三档一次性价格，均含终身更新：
+## 该买哪种许可？
 
-- **Solo**，349 美元：1 名开发者，个人项目不限数量，可商用。
-- **Startup**，799 美元：最多 5 名开发者，团队项目，一次 60 分钟的咨询，优先邮件支持。
-- **Agency**，1499 美元：最多 10 名开发者，客户项目，白标，以及和创始人的私有 Discord 频道。
+[Supastarter](https://supastarter.dev/) 在 2026 年 11 月 4 日列出了以下买断价，都含终身更新。
 
-里面有：基于 Better Auth 的登录（密码、通行密钥、魔法链接、OAuth 和双重验证）；带邀请、角色和按席位计费的组织；Stripe、Lemon Squeezy、Polar、Creem 和 Dodo Payments；可以以用户身份登录的超级管理员；多语言；MDX 博客和文档；用 trigger.dev 或 QStash 跑的后台任务；S3 存储；Sentry；以及一个 AI 聊天机器人示例。默认用 Prisma 或 Drizzle 跑在 PostgreSQL 上，[文档](https://supastarter.dev/docs/nextjs)里有部署到 Vercel、Render、Fly.io、Netlify、Docker、Coolify 和 Railway 的指南。
+| 许可    | 美元  | 开发人数   | 不限数量的项目 | 其他权益                                        |
+| ------- | ----- | ---------- | -------------- | ----------------------------------------------- |
+| Solo    | 349   | 1 人       | 个人项目       | 可商用                                          |
+| Startup | 799   | 最多 5 人  | 团队项目       | 60 分钟咨询和优先邮件支持                       |
+| Agency  | 1,499 | 最多 10 人 | 客户项目       | 可用自己的品牌，与创始人沟通的专属 Discord 频道 |
 
 [许可证](https://supastarter.dev/legal/license)允许你为自己或客户做任意多个产品并出售。不能再分发代码，不能共享许可证，公开仓库需要作者许可。我读过的页面里没有找到退款政策，购买前请先问清楚。
 
-## 一张表看懂 Supastarter 和替代方案
+## 新设计师入职后怎么办？
+
+设计公司可以在 Supastarter 里邀请她加入组织，分配角色，按席位付费。这里面 Supastarter 可选的支付服务商最多，支持 Stripe、Lemon Squeezy、Polar、Creem 和 Dodo Payments。
+
+Better Auth 负责密码、通行密钥、邮件链接和 OAuth 登录，也支持双重验证。超级管理员可以用用户的身份登录。
+
+模板还带翻译、MDX 博客和文档，以及 AI 聊天机器人示例。后台任务用 trigger.dev 或 QStash，文件存到 S3，报错用 Sentry 跟踪。
+
+Prisma 或 Drizzle 默认连接 PostgreSQL。[部署文档](https://supastarter.dev/docs/nextjs)里有 Vercel、Render、Fly.io、Netlify、Docker、Coolify 和 Railway 的操作步骤。
+
+## 哪些模板支持按席位收费？
+
+以下是我在 2026 年 11 月 4 日查到的价格和功能。“未提及”表示我在链接页面上没找到相关说明。你可以自己加。
 
 | 模板                                                           | 价格                             | 许可证              | 技术栈                                    | 团队与角色      | 托管                                 |
 | -------------------------------------------------------------- | -------------------------------- | ------------------- | ----------------------------------------- | --------------- | ------------------------------------ |
@@ -46,42 +60,62 @@ Seed 是我做的，所以我并不中立。因此，关于其他产品的每条
 | [Next.js SaaS Starter](https://github.com/nextjs/saas-starter) | 免费                             | MIT                 | Next.js、Drizzle；Postgres                | Owner 和 Member | Vercel                               |
 | [Open SaaS](https://github.com/wasp-lang/open-saas)            | 免费                             | MIT                 | Wasp（React、Node.js、Prisma）；Postgres  | 未提及          | Railway 或 Fly.io，或任何主机        |
 
-“未提及”指产品页面没有写，不代表加不上。Makerkit 的价格页把 349 和 649 美元划掉，实际收 299 和 599 美元；它的常见问题里仍写着 349 和 649 美元。[对比页](/zh-CN/compare)把六个模板的 19 项功能放在一张表里。
+Makerkit 当时在打折，常见问题里写的还是价格页上划掉的原价。[对比表](/zh-CN/compare)列出了六款模板的 20 项功能。
 
 ## 在中国开发，收款怎么办？
 
-先看这一点，再看技术栈。根据 [Stripe 的国家列表](https://stripe.com/global)（2026 年 11 月 4 日核对），Stripe 不支持中国大陆的公司，但支持香港公司。Seed 只通过 Stripe 收款。Supastarter 有五家服务商，其中 [Lemon Squeezy](https://www.lemonsqueezy.com/) 和 [Polar](https://polar.sh/) 自称 merchant of record（记录商家）：以它们的名义替你销售并处理税务。它们是否接受你所在的地区，请逐一确认；我没有核实。对 Seed 来说，记录商家类的服务商只是一个开放的想法（[#584](https://github.com/spy4x/seed/issues/584)），不是计划。
+2026 年 11 月 4 日，我在 [Stripe 支持的地区列表](https://stripe.com/global)里查到了中国香港，没查到中国大陆。Seed 只支持 Stripe。
 
-Seed 已经翻译成包括简体中文在内的九种语言，应用、管理后台、网站和邮件都有。
+[Lemon Squeezy](https://www.lemonsqueezy.com/) 和 [Polar](https://polar.sh/) 都自称是记录商家（merchant of record），用自己的名义替你销售并处理销售税。选之前，我会先逐家确认是否接受公司注册地所在的地区。
 
-## 有没有带团队和计费的免费 Supastarter 替代品？
+给 Seed 加入这类代售服务还是[一个想法](https://github.com/spy4x/seed/issues/584)，尚未排期。
 
-有，而这恰恰是多数免费模板留下的空白。它们止步于登录和 Stripe Checkout；团队、角色和按成员定价，正是你本来要为 Supastarter 付钱的那部分。
+## 免费模板能做到哪一步？
 
-**Seed** 做了这部分。每个人注册时都会得到一个群组，角色有查看者、编辑、管理员和所有者；Stripe 按成员计费，带免费方案、14 天试用和付款失败后的宽限期。登录支持密码、通行密钥、邮件验证码、Google 和 GitHub，第二因素用身份验证器应用。独立域名上的管理应用可以查找用户、退款，并把每个操作记进审计日志。除了 Supastarter 列出的功能，Seed 还有基于 WebSocket 的实时更新、断网也能打开并把修改排队的应用，以及写在 Compose 文件里的服务器监控（VictoriaMetrics、Grafana）和备份。
+Seed 的代码免费。设计公司注册后就有了自己的群组。
 
-**Next.js SaaS Starter**（GitHub 约 16,300 星）小而实在：邮箱加密码、Stripe Checkout、Owner 和 Member 两种角色的团队。一个晚上就能读完，剩下的自己搭。
+如果你启用计费并保留默认套餐，使用 Free 的公司只能邀请查看者。要邀请设计师担任编辑者，公司需要用 Pro。14 天试用期内也可以。
 
-**Open SaaS**（同样约 16,300 星）有管理后台、上传到 S3、后台任务，以及 Stripe、Polar 或 Lemon Squeezy，但 README 没有提到团队。
+在 Pro 套餐下，发出邀请不会增加席位。等设计师接受邀请，哪怕只是以查看者的身份加入，Stripe 也会多算一个席位。扣款失败后还有宽限期。
 
-## 托管还要再花多少？
+登录可以用密码、通行密钥、邮件验证码、Google 或 GitHub，还能用身份验证器做二次验证。要退款，在独立域名下的管理后台找到客户就能操作。每次操作都会写入审计日志。
 
-许可证只付一次，托管账单却每月都来。Supastarter 的部署指南从 Vercel 开始，Supabase 这样的托管 Postgres 也是它的数据库指南之一。Seed 跑在你租的一台服务器上。拖动滑块，比较 Vercel Pro 加 Supabase Pro 和跑在 Hetzner 服务器上的 Seed：
+设计师离线时也能打开应用，把改动放进队列。实时更新通过 WebSocket 推送。
+
+Seed 支持九种语言，包括从右往左排版的阿拉伯语。应用、管理后台、网站和邮件都有简体中文。我把备份和基于 VictoriaMetrics、Grafana 的监控都放进了 Docker Compose。
+
+Next.js SaaS Starter 的代码一个下午就能读完。它有邮箱密码登录、Stripe Checkout 和 Owner、Member 两种团队角色。按席位收费要自己加。
+
+Open SaaS 有管理后台、S3 上传和后台任务，收款可选 Stripe、Polar 或 Lemon Squeezy。我没在 README 里找到团队功能。
+
+我查的时候，这两个项目在 GitHub 上各有约 16,300 颗星。
+
+## 每月还要花多少托管费？
+
+Supastarter 的部署指南从 Vercel 讲起，还介绍了用 Supabase 托管 Postgres 的方法。你也可以像我部署 Seed 那样，租台服务器用 Docker 跑 Supastarter。把运维交给别人，你愿意花多少钱？
+
+这是我在 2026 年 11 月 4 日按一名开发者估算的月费。拖动滑块可以改变开发团队的人数。
 
 <HostingCost server="cx23" developers={1} />
 
-一名开发者时，Seed 在 CX23 上每月 12.48 欧元，托管组合是 45 美元。怎么把 Seed 放到服务器上：见[部署指南](/zh-CN/docs/deploy)。Supastarter 也能用 Docker 跑在你自己的服务器上，所以上面的差价是托管方案的价格，不是 Supastarter 的价格。
+| Seed / Hetzner CX23 | Vercel Pro + Supabase Pro |
+| ------------------- | ------------------------- |
+| 12.48 欧元          | 45 美元                   |
 
-## 什么时候还是选 Supastarter 更好？
+具体步骤见 [Seed 部署指南](/zh-CN/docs/deploy)。
 
-- **你写 Vue。** Supastarter 有 Nuxt 版。Seed 用 Preact，Makerkit 用 React。
-- **你现在就需要 Stripe 以外的收款渠道。** Supastarter 有五家，Seed 只有 Stripe。
-- **你想要按用量计费、以用户身份登录或 AI 聊天机器人示例。** Supastarter 三样都列了，Seed 一样都没有。
-- **你部署在 Vercel 或无服务器平台上。** Seed 需要一台你能掌控的服务器。
-- **你想要付费咨询和一个会回复你的卖家。** Startup 和 Agency 都含咨询。Seed 只有 GitHub issue 和我。
+## 什么时候我会买 Supastarter？
 
-也请掂量 Seed 的风险：这是个年轻的项目，只有一位维护者。它的 API 和 worker 可以跑在 Deno、Node 或 Bun 上（[文档](https://github.com/spy4x/seed/blob/main/docs/apps.md)），但任务和测试仍然需要 Deno。
+用 Vue 的话，我会买 Nuxt 版。Seed 用 Preact，Makerkit 用 React。要部署到 Vercel 或无服务器平台上，我也会选 Supastarter，因为 Seed 需要一台自己能管理的服务器。
 
-## 花 349 美元之前，怎么先试试 Seed？
+Supastarter 支持按用量收费、以用户身份登录，还带聊天机器人示例。这些在 Seed 里要自己加。
 
-打开[在线演示](https://app.seedsaas.com)：点一下就进入带示例数据的访客账户，两分钟内就能建团队、邀请成员、打开计费页面。合适就 clone [仓库](https://github.com/spy4x/seed)。不合适的话，Supastarter 是个好套件，[ShipFast 替代方案](/zh-CN/blog/shipfast-tidai)里还比较了另外七个。
+想直接找卖家咨询，我会看 Startup 和 Agency。用 Seed 可以在 GitHub Issues 里找我。项目还年轻，只有我一个人维护。
+
+[API 和后台任务进程](https://github.com/spy4x/seed/blob/main/docs/apps.md)可以跑在 Deno、Node.js 或 Bun 上。运行任务和测试仍然需要 Deno。
+
+## 游客能试什么？
+
+卖给个人用户的话，可以看看我比较的七款 [ShipFast 替代品](/zh-CN/blog/shipfast-tidai)。给设计公司选模板，我会在克隆[代码仓库](https://github.com/spy4x/seed)前花两分钟做个测试。
+
+在 [Seed 登录页](https://app.seedsaas.com)选择以游客身份体验演示版。打开自己拥有的群组，看看成员列表。谁能编辑笔记，谁只能查看？

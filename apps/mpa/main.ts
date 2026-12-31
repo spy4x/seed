@@ -7,11 +7,11 @@ import {
   indexNowKeyMiddleware,
   newsletterPageMiddleware,
   securityHeadersMiddleware,
+  securityTxtMiddleware,
   staticFilesMiddleware,
 } from "./middleware.ts"
 import type { State } from "./utils.ts"
 
-// @ts-ignore: Vite sets `import.meta.env`; Deno's types do not know it.
 const dev: boolean = import.meta.env?.DEV ?? false
 
 export const app = new App<State>({ mode: dev ? `development` : `production` })
@@ -21,6 +21,7 @@ const config = readMpaConfig(processEnv)
 app.use(await securityHeadersMiddleware(config))
 app.use(staticFilesMiddleware())
 app.use(indexNowKeyMiddleware(config))
+app.use(securityTxtMiddleware(config))
 app.use(await newsletterPageMiddleware(config))
 app.use(await blogLinkMiddleware(config))
 app.use(await contactLinksMiddleware(config))

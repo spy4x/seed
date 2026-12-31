@@ -5,8 +5,8 @@ import type {
   UploadTokenConfirmState,
   UploadTokenFormErrors,
   UploadTokenFormValues,
-} from "@ui/admin-blog-upload-tokens.tsx"
-import { fieldTexts } from "@ui/message.ts"
+} from "@ui/admin/blog-upload-tokens.tsx"
+import { fieldTexts } from "@ui/shell/message.ts"
 import { type AdminFetch, attempt, post, readDemoAdmin, readOperatorEmail } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 

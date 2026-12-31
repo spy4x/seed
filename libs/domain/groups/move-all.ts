@@ -2,7 +2,7 @@ import type { Command } from "@spy4x/platform/cqrs"
 import type { Actor } from "@domain/identity"
 import { GroupError, type GroupRole } from "./group.ts"
 import { parseGroupId } from "./parsers.ts"
-import { canMutateNotes } from "./permissions.ts"
+import { canWrite } from "./permissions.ts"
 
 /**
  * The events a move of all of a group's data writes, once per group: to the source's activity log
@@ -109,7 +109,7 @@ function parseTarget(value: unknown, fromGroupId: string): { toGroupId: string }
  */
 export function assertCanMoveGroupData(role: GroupRole | null): void {
   if (role === null) throw new GroupError("GROUP_NOT_FOUND", "Group not found")
-  if (!canMutateNotes(role)) {
+  if (!canWrite(role)) {
     throw new GroupError("ROLE_INSUFFICIENT", "Only an editor can move the group's data")
   }
 }

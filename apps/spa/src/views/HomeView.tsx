@@ -9,8 +9,8 @@ import {
   PLANS,
 } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
-import { GROUP_PATHS, homePath, SCREEN_PATHS } from "@ui/progressive.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import { GROUP_PATHS, homePath, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { selectionStore } from "../state/selection.ts"
@@ -42,16 +42,34 @@ export interface Landing {
 }
 
 /**
+ * Whether the overview tells the person to choose a plan: they own the group, the free plan allows
+ * nothing, they are no guest and every group they belong to is their own, as in
+ * {@link landingPath}.
+ */
+export function asksForFirstPlan(
+  { role, groups, guest, plans = PLANS }: {
+    role: GroupRole | undefined
+    groups: NonNullable<Landing["groups"]>
+    guest: boolean
+    plans?: readonly Plan[]
+  },
+): boolean {
+  return role === GroupRole.OWNER && freePlanAllowsNothing(plans) && !guest &&
+    groups.every((group) => group.role === GroupRole.OWNER)
+}
+
+/**
  * Where the app's home sends a person, or `null` while it cannot tell yet. Without a `next`, every
  * sign-in lands here. When the free plan allows nothing, the owner of a group that never paid opens
  * its Billing tab, so their first screen is not a row of refusals; anyone else, and everyone under
  * a free plan that allows something, opens the app's first page ({@link homePath}): the notes, or
  * the overview when the product turns the notes off.
  *
- * A person in any group they do not own came for that group, so they never meet the plan, even
- * though sign-up gave them an empty first group of their own. A guest cannot pay, and the native apps
- * sell nothing (`selling: false`). A billing that
- * could not be read opens the first page rather than leave the person on a spinner.
+ * A person in any group they do not own came for that group, so they never meet the plan. A sign-up
+ * from its invitation gives them no group of their own; one who joined later still has the empty
+ * first group sign-up made. A guest cannot pay, and the native apps sell nothing
+ * (`selling: false`). A billing that could not be read opens the first page rather than leave the
+ * person on a spinner.
  */
 export function landingPath(landing: Landing): string | null {
   const plans = landing.plans ?? PLANS

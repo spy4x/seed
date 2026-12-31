@@ -7,16 +7,21 @@ import { render } from "preact"
 import { App } from "./app.tsx"
 import { ErrorBoundary } from "@spy4x/preact-ui/error-boundary"
 import { reportCaughtError, startErrorReporting } from "@platform/error-reporting.ts"
-import { loadRuntimeConfig } from "./runtime-config.ts"
+import { configureAnalytics } from "./analytics.ts"
+import { billingOn, DEFAULT_RUNTIME_CONFIG, loadRuntimeConfig } from "./runtime-config.ts"
 import { install } from "./install.ts"
 import { configureModules } from "./modules.ts"
 import { themeStore } from "./state/theme.ts"
 import { startBotCheck } from "./state/bot-check.ts"
 import {
+  billingMode,
+  configUnavailable,
   demoMode,
+  demoSignUpUrl,
   devBuild,
   guestMode,
   guestsOffered,
+  securityPage,
   signUpMode,
   siteOrigin,
   siteOriginOf,
@@ -38,11 +43,15 @@ const config = await loadRuntimeConfig()
 
 // Which optional modules run: the socket and the device copy, both on unless the file says no.
 configureModules(config)
+configUnavailable.value = config === DEFAULT_RUNTIME_CONFIG
 demoMode.value = config.demo === true
+demoSignUpUrl.value = config.demoSignUpUrl ?? null
 devBuild.value = import.meta.env.DEV === true
 signUpMode.value = config.signUp ?? `open`
 guestMode.value = guestsOffered(config)
 siteOrigin.value = siteOriginOf(config.site, config.env)
+billingMode.value = billingOn(config)
+securityPage.value = config.securityPage ?? null
 // Cloudflare Turnstile on the forms that mail a typed address, when a site key is set.
 startBotCheck(config.turnstileSiteKey)
 
@@ -58,11 +67,14 @@ startErrorReporting(
   () => location.href,
 )
 
-// The first frame is already in the person's language: the one this device keeps, else the
-// browser's. The stored preference takes over once the person's preferences are read
-// (`state/page-language.ts`). A language that cannot load (offline, not cached) leaves English, and
-// one that stalls is waited for a few seconds only: the page renders in English and the language
-// switches in when it arrives.
+// Product events (docs/analytics.md): off unless the config names an Umami and its website id.
+configureAnalytics({ origin: config.umamiOrigin, websiteId: config.umamiWebsiteId })
+
+// The first frame is already in the person's language: the one this device keeps (which a link's
+// `?lang=` may just have set, `state/page-language.ts`), else the browser's. The stored preference
+// takes over once the person's preferences are read (`state/page-language.ts`). A language that
+// cannot load (offline, not cached) leaves English, and one that stalls is waited for a few seconds
+// only: the page renders in English and the language switches in when it arrives.
 await firstLanguage(
   languages.use(pickLanguage(LANGUAGES, null, kept.read(), navigator.languages)),
 )

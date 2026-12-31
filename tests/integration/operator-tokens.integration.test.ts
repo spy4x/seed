@@ -11,7 +11,7 @@ import { operatorTokenRows } from "@server/api-tokens/operator-tokens.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Operator tokens (#1299) against a real Postgres: what the rows keep and audit, the role cap on
+ * Operator tokens against a real Postgres: what the rows keep and audit, the role cap on
  * create, and who a token still acts for. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME`
  * (recipe in docs/handoff.md); it fails when they are missing rather than skipping.
  */

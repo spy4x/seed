@@ -25,7 +25,14 @@ import {
   useCheckedOn,
 } from "../../../compare-data.tsx"
 import { localePath, pathLanguage, siteTranslator } from "../../../languages.ts"
-import { PERSON_JSON_LD, SITE_NAME, SiteFrame, softwareId, spaLinks } from "../../../site.tsx"
+import {
+  PERSON_JSON_LD,
+  SITE_NAME,
+  SiteFrame,
+  softwareId,
+  type SpaLinks,
+  spaLinks,
+} from "../../../site.tsx"
 import { useSite } from "../../../use-site.tsx"
 import { define, type State } from "../../../utils.ts"
 
@@ -50,7 +57,7 @@ export const handler = define.handlers({
           jsonLd: pageJsonLd(t, ctx.state.webAppOrigin, page, language),
         }}
       >
-        <ComparePageBody page={page} demoHref={spaLinks(ctx.state).try} />
+        <ComparePageBody page={page} spa={spaLinks(ctx.state)} />
       </SiteFrame>,
     )
   },
@@ -94,7 +101,7 @@ const LINK =
  * starter and every feature, and the way into the demo. Server-rendered; it needs no JavaScript.
  */
 function ComparePageBody(
-  { page, demoHref }: { page: ComparePage; demoHref: string },
+  { page, spa }: { page: ComparePage; spa: SpaLinks },
 ): JSX.Element {
   const site = useSite()
   const { t, rich, href } = site
@@ -106,7 +113,7 @@ function ComparePageBody(
       <CompareHero
         title={vs}
         lead={t.t(`ComparePage.lead`, { product: page.product })}
-        demoHref={demoHref}
+        spa={spa}
         checkedOn={page.checkedOn}
       />
       <Band id="table" labelledBy="table-title">
@@ -121,7 +128,12 @@ function ComparePageBody(
             caption={t.t(`ComparePage.caption`, { product: page.product, date: checkedOn })}
             products={[SITE_NAME, page.product]}
             rows={pageRows(site, page)}
+            method={t.t(`ComparePage.method`, {
+              heading: t.t(`ComparePage.factsTitle`, { product: page.product }),
+            })}
+            fit={t.t(`ComparePage.fit`)}
             day={page.checkedOn}
+            class="max-w-3xl"
           />
           <ul class="flex max-w-3xl list-disc flex-col gap-2 ps-6 text-sm text-muted">
             <li>{rich(`Compare.gap`, { status: link(href(`/features#status`)) })}</li>
@@ -157,9 +169,9 @@ function ComparePageBody(
         </div>
       </Band>
       <CtaBand
-        demoHref={demoHref}
+        {...spa.cta}
         title={t.t(`Compare.ctaTitle`)}
-        lead={t.t(`Compare.ctaLead`)}
+        lead={spa.try ? t.t(`Compare.ctaLead`) : undefined}
       />
     </>
   )

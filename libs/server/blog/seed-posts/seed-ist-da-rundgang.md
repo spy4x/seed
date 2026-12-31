@@ -106,7 +106,7 @@ diesen Blog, betreut die Abonnenten des Newsletters oder startet einen fehlgesch
 
 Riskante Aktionen fragen vorher nach. Jede Aktion landet im Audit-Log.
 
-![Die Seite Personen im Adminbereich: Suche nach Name oder Adresse, Filter nach Status, Kontoart und Rolle und eine Tabelle erfundener Personen mit Rolle, Status und wann sie zuletzt aktiv waren.](/video/admin-panel-poster-1280.webp)
+![Die Seite Personen im Adminbereich: Suche nach Name oder Adresse, Filter nach Status, Kontoart und Rolle und eine Tabelle erfundener Personen mit Rolle, Status und wann sie zuletzt aktiv waren.](/video/admin-panel-users-1280.webp)
 
 Jede Funktion der App bekommt ihren Admin-Bildschirm in derselben Änderung, damit beide nie
 auseinanderlaufen ([wie der Adminbereich synchron bleibt](/blog/admin-panel-for-every-feature), auf Englisch).
@@ -143,5 +143,5 @@ Auf deinem Rechner brauchst du Deno 2 und Docker, dann vier Befehle. Die Anleitu
 
 Ich würde mit der Demo anfangen. [Öffne sie](https://app.seedsaas.com) und klick auf „Ohne Konto
 ausprobieren“: Du bekommst ein Gastkonto voller Beispieldaten, mit einer Gruppe, die dir gehört, und
-zwei Teams erfundener Leute. Die Demo wird jede Nacht gelöscht, also stöber ruhig in einem fremden
+zwei Teams erfundener Leute. Die Demo wird jeden Tag gelöscht, also stöber ruhig in einem fremden
 Team herum und mach etwas kaputt.

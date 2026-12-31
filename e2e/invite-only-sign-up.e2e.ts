@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 /**
  * Sign-up through an invitation link, on both sign-up modes (docs/deploy.md, "Who may sign up").
  *
@@ -129,7 +130,7 @@ test.describe("sign-up through an invitation link", () => {
       const { page } = opened
       await gotoApp(page, invitePath, page.locator("[data-e2e=auth-form-login]"))
 
-      // An open server ignores the invitation at sign-up, so its page asks to accept.
+      // While the free plan allows something, an open server leaves the invitation for its page.
       const card = page.locator("[data-e2e=invitation-card]")
       const { requested, verified } = await signUpFromLink(
         page,
@@ -170,11 +171,7 @@ async function groupWithLink(
   })
   expect(signedUp.ok(), await signedUp.text()).toBe(true)
   const groupId = uuidV7()
-  const created = await request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id: groupId, name: "Invited team" },
-  })
-  expect(created.status(), await created.text()).toBe(201)
+  await seedGroup(request, headers, { id: groupId, name: "Invited team" })
   const invite = () =>
     request.post(`${apiBase}/api/groups/${groupId}/invitations`, {
       headers,

@@ -104,7 +104,7 @@ cuida dos assinantes da newsletter ou reexecuta uma tarefa que falhou.
 
 Ações arriscadas pedem confirmação. Toda ação vai para um log de auditoria.
 
-![A página Usuários do painel de administração: busca por nome ou endereço, filtros por status, tipo de conta e função, e uma tabela de pessoas inventadas com função, status e quando foram vistas pela última vez.](/video/admin-panel-poster-1280.webp)
+![A página Usuários do painel de administração: busca por nome ou endereço, filtros por status, tipo de conta e função, e uma tabela de pessoas inventadas com função, status e quando foram vistas pela última vez.](/video/admin-panel-users-1280.webp)
 
 Cada funcionalidade do app ganha sua tela no painel na mesma mudança, para que os dois nunca fiquem
 fora de sincronia ([como o painel fica em dia](/blog/admin-panel-for-every-feature), em inglês).
@@ -140,4 +140,4 @@ comuns (ambos em inglês).
 
 Eu começaria pela demo. [Abra](https://app.seedsaas.com) e clique em "Experimentar sem conta": você
 entra numa conta de convidado cheia de dados de exemplo, com um grupo seu e duas equipes de pessoas
-inventadas. Ela é apagada toda noite, então fuce numa equipe que não é a sua e quebre o que quiser.
+inventadas. Ela é apagada todo dia, então fuce numa equipe que não é a sua e quebre o que quiser.

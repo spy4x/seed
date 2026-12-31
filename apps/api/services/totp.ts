@@ -5,12 +5,22 @@
  * - **Authenticator app.** Secret and last accepted time step live in `user_totp`; `users.mfa`
  *   keeps its three states. An account whose address is not proven cannot turn one on: whoever
  *   squats someone else's address must not lock its owner out with a second factor.
+ * - **Recovery codes.** Finishing enrolment gives ten codes, each of which gives the second factor
+ *   once, for a person who lost the app. `user_totp` keeps only the hashes of the unused ones.
  *
  * @module
  */
 import { logger } from "./log.ts"
 import type { Context } from "hono"
-import { generateTotpSecret, totpEnrolment, verifyTotp } from "@spy4x/server/sign-in"
+import {
+  generateRecoveryCodes,
+  generateTotpSecret,
+  hashRecoveryCode,
+  SecondFactorStatus,
+  SessionStatus,
+  totpEnrolment,
+  verifyTotp,
+} from "@spy4x/server/sign-in"
 import type { AuthKey } from "@spy4x/server/auth"
 import { SIGN_IN_LINK_METHOD, UserMFAStatus } from "@domain/identity"
 import { readEmailStatus } from "@server/auth/email-verification.ts"
@@ -28,14 +38,24 @@ export const TOTP_NEEDS_PROVEN_EMAIL = "Verify your e-mail address before you tu
 /** The authenticator-app operations the routes call. */
 export interface TotpOperations {
   /**
-   * Starts authenticator-app enrolment, or returns the unfinished one. The caller checks the
-   * password, or the provider sign-in of an account without one, first.
+   * Starts authenticator-app enrolment with a new secret, which replaces the one of an unfinished
+   * enrolment. The caller checks the password, or the provider sign-in of an account without one,
+   * first.
    */
   connectTotpStart(state: AppAuthState): Promise<TotpConnectStart>
-  /** Finishes enrolment with a code; signs out every other session of the user. */
-  connectTotpFinish(state: AppAuthState, code: string): Promise<boolean>
+  /**
+   * Finishes enrolment with a code; signs out every other session of the user. Returns the recovery
+   * codes, which are never readable again. `false`, and nothing changed, when the code is wrong or
+   * the enrolment was replaced or removed meanwhile.
+   */
+  connectTotpFinish(state: AppAuthState, code: string): Promise<string[] | false>
   /** Gives the second factor for this session. A code is never accepted twice. */
   checkTotp(c: Context, state: AppAuthState, code: string): Promise<boolean>
+  /**
+   * Gives the second factor for this session with a recovery code, and spends the code. `false`,
+   * and nothing changed, when the code is not one of the user's or the session owes no factor.
+   */
+  recoverTotp(c: Context, state: AppAuthState, code: string): Promise<boolean>
   /**
    * Removes a finished enrolment, and lets the user's other sessions that still owed the second
    * factor through without it.
@@ -63,23 +83,20 @@ export function createTotpOperations(own: SignInParts): TotpOperations {
         return { error: TOTP_NEEDS_PROVEN_EMAIL, qrcode: null, secret: null }
       }
 
-      const existing = await db.userTotp.find(user.id)
-      let secret: string
-      if (existing && existing.confirmedAt === null) {
-        secret = existing.secret
-      } else {
-        secret = generateTotpSecret()
-        const saved = await db.begin(async (tx) => {
-          if (!(await tx.userTotp.savePending(user.id, secret))) return false
-          await tx.user.updateOne({
-            id: user.id,
-            data: { mfa: UserMFAStatus.CONFIGURATION_NOT_FINISHED },
-          })
-          return true
+      const secret = generateTotpSecret()
+      const saved = await db.begin(async (tx) => {
+        // The user's row first, then the enrolment's: the order a reset and a password change take
+        // them in, here and in the two transactions below.
+        await tx.lockUser(user.id)
+        if (!(await tx.userTotp.savePending(user.id, secret))) return false
+        await tx.user.updateOne({
+          id: user.id,
+          data: { mfa: UserMFAStatus.CONFIGURATION_NOT_FINISHED },
         })
-        if (!saved) {
-          return { error: "OTP already activated for your account", qrcode: null, secret: null }
-        }
+        return true
+      })
+      if (!saved) {
+        return { error: "OTP already activated for your account", qrcode: null, secret: null }
       }
       const { qrCodeSvg } = totpEnrolment(secret, {
         issuer: accountPart(options.totpIssuer, "App"),
@@ -104,13 +121,15 @@ export function createTotpOperations(own: SignInParts): TotpOperations {
         lastAcceptedStep: enrolment.lastAcceptedStep,
       })
       if (step === null) return false
+      const { codes, hashes } = await generateRecoveryCodes(recoverySubject(user.id))
       try {
         return await db.begin(async (tx) => {
-          if (!(await tx.userTotp.confirm(user.id, step))) return false
+          await tx.lockUser(user.id)
+          if (!(await tx.userTotp.confirm(user.id, enrolment.secret, step, hashes))) return false
           await tx.user.updateOne({ id: user.id, data: { mfa: UserMFAStatus.CONFIGURED } })
           await sessionsOver(tx.sessionStore).completeSecondFactor(session.id)
           await signOutOthers(tx, user.id, session.id)
-          return true
+          return codes
         })
       } catch (error) {
         logger.error(`cannot confirm a second factor`, { error })
@@ -134,10 +153,39 @@ export function createTotpOperations(own: SignInParts): TotpOperations {
       })
     },
 
+    async recoverTotp(c, { user, session }, code) {
+      const hash = await hashRecoveryCode(recoverySubject(user.id), code)
+      if (hash === null) return false
+      try {
+        await db.begin(async (tx) => {
+          // As `checkTotp` does, the code restores an account waiting to be deleted. Before the lock
+          // below: restoring takes its own locks in its own order.
+          if (user.deletedAt !== null && !(await restoreInTx(tx, c, user.id))) {
+            throw new RecoveryRefused()
+          }
+          await tx.lockUser(user.id)
+          // Read again under the lock: another request may have ended or completed the session.
+          const current = await tx.sessionStore.findById(session.id)
+          const owesFactor = current?.userId === user.id &&
+            current.status === SessionStatus.Active && current.expiresAt > new Date() &&
+            current.secondFactor === SecondFactorStatus.Pending
+          if (
+            !owesFactor || !(await tx.userTotp.spendRecoveryCode(user.id, hash)) ||
+            !(await sessionsOver(tx.sessionStore).completeSecondFactor(session.id))
+          ) throw new RecoveryRefused()
+        })
+        return true
+      } catch (error) {
+        if (error instanceof RecoveryRefused) return false
+        throw error
+      }
+    },
+
     async disconnectTotp({ user }) {
       if (user.mfa === UserMFAStatus.NOT_CONFIGURED) return false
       try {
         return await db.begin(async (tx) => {
+          await tx.lockUser(user.id)
           if (!(await tx.userTotp.deleteConfirmed(user.id))) return false
           await tx.user.updateOne({ id: user.id, data: { mfa: UserMFAStatus.NOT_CONFIGURED } })
           // Sessions still waiting for the removed factor would be refused for good otherwise.
@@ -159,6 +207,14 @@ export function createTotpOperations(own: SignInParts): TotpOperations {
       return step !== null && await db.userTotp.acceptStep(user.id, step)
     },
   }
+}
+
+/** Thrown inside a recovery's transaction, so a refusal rolls back everything it changed. */
+class RecoveryRefused extends Error {}
+
+/** What a user's recovery codes are bound to: the same code hashes differently for another user. */
+function recoverySubject(userId: number): string {
+  return String(userId)
 }
 
 /**

@@ -79,6 +79,25 @@ describe(`weekly digest unsubscribe route`, () => {
     expect(digests.has(7)).toBe(false)
   })
 
+  it(`turns the digest off with a token signed before the shared unsubscribe helper`, async () => {
+    // User 42's token, signed on df68667e with `digest-token-test-secret-0123456789abcdef`.
+    const { app, digests } = await build({
+      on: [42],
+      tokens: createWeeklyDigestTokens({
+        secret: `digest-token-test-secret-0123456789abcdef`, // gitleaks:allow
+        previousSecrets: [],
+      }),
+    })
+    const response = await app.request(
+      url(
+        `eyJwdXJwb3NlIjoid2Vla2x5LWRpZ2VzdC51bnN1YnNjcmliZSIsInZlcnNpb24iOjEsInBheWxvYWQiOnsidXNlcklkIjo0Mn19.1m1rTc5VWwWD1BKtRNURn3Vbviw8YMMlAF4HAJZWHvo`, // gitleaks:allow
+      ),
+      oneClick,
+    )
+    expect(await response.json()).toEqual({ state: `done` })
+    expect(digests.has(42)).toBe(false)
+  })
+
   it(`answers a valid token of a person with no digest the same as one with a digest`, async () => {
     const { app } = await build({ on: [] })
     const response = await app.request(url(await sign(8)), oneClick)

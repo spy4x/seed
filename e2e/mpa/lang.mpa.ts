@@ -106,6 +106,20 @@ test.describe(`the website in every language, without JavaScript`, () => {
     await expect(page.getByRole(`heading`, { level: 1 })).toHaveText(zhCn[`PricingHero.title`])
   })
 
+  for (const { language, path } of PAGES) {
+    test(`${path} does not scroll sideways on a 320 px phone, and still offers every language`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 })
+      await page.goto(path)
+
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), language).toBe(320)
+      const picker = page.locator(`[data-e2e=site-languages]`)
+      await expect(picker).toBeVisible()
+      const offered = await picker.locator(`a[hreflang]`)
+        .evaluateAll((links) => links.map((link) => link.getAttribute(`hreflang`)!))
+      expect(offered.sort(), language).toEqual(PAGES.map((page) => page.language).sort())
+    })
+  }
+
   test(`a legal page stays English at a translated address and says so`, async ({ page }) => {
     await page.goto(`/de/terms`)
 

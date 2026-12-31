@@ -4,10 +4,13 @@ import { Button } from "@spy4x/preact-ui/button"
 import { FaqList } from "@spy4x/preact-ui/faq-list"
 import { faqPageJsonLd } from "@spy4x/platform/universal/seo"
 import { PageHero } from "@spy4x/preact-ui/page-hero"
+import { page } from "@spy4x/preact-server"
 import { Band } from "../../components/band.tsx"
 import { CtaBand } from "../../components/cta-band.tsx"
+import { foundingFaq } from "../../components/founding-words.ts"
 import { PricingWays } from "../../components/pricing-ways.tsx"
 import { SectionIntro } from "../../components/section-intro.tsx"
+import { readFoundingOffers, type SaleOffer } from "../../founding.ts"
 import { HIRE_PRICES, hirePrice } from "../../hire.ts"
 import {
   PERSON_JSON_LD,
@@ -18,20 +21,19 @@ import {
   type SitePageHead,
   softwareJsonLd,
   spaLinks,
-  TRY_ENTRY,
-  TRY_REL,
+  webPageJsonLd,
 } from "../../site.tsx"
 import { useSite } from "../../use-site.tsx"
-import { define } from "../../utils.ts"
+import { define, type State } from "../../utils.ts"
 import type { Language } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 
 /**
  * The day this page's prices or wording last changed: the hero's "Updated" line and the sitemap's
  * `lastmod`. Change it with them.
  */
-export const PRICING_UPDATED = `2026-12-03`
+export const PRICING_UPDATED = `2026-12-26`
 
 /** The page's title and description in the language of `t`. */
 export function pricingHead(t: Translator<string>): { title: string; description: string } {
@@ -49,23 +51,39 @@ const FAQ = [
   { id: `faq-mvp-price`, question: `PricingFaq.mvpQuestion`, answer: `PricingFaq.mvpAnswer` },
 ] as const
 
+/** Asked only while referrals are on (`MpaConfig.referrals`). */
+const REFERRAL_FAQ = {
+  id: `faq-referral`,
+  question: `PricingFaq.referralQuestion`,
+  answer: `PricingFaq.referralAnswer`,
+} as const
+
 /** The questions in the language of `t`, each answer as plain text for the structured data. */
-function faqItems(t: Translator<string>) {
-  return FAQ.map(({ id, question, answer }) => ({
+function faqItems(t: Translator<string>, referrals: boolean) {
+  return [...FAQ, ...(referrals ? [REFERRAL_FAQ] : [])].map(({ id, question, answer }) => ({
     id,
     question: t.t(question, { price: hirePrice(HIRE_PRICES.mvpFrom, t.language) }),
     answerText: t.t(answer),
   }))
 }
 
-/** The page's structured data: Seed as free software, its author, the questions and the trail. */
-function pricingJsonLd(t: Translator<string>, origin: string, language: Language): unknown[] {
+/** The page's structured data: the page, Seed as free software, its author, the questions and the trail. */
+function pricingJsonLd(
+  t: Translator<string>,
+  { webAppOrigin: origin, referrals }: State,
+  language: Language,
+): unknown[] {
   return [
+    webPageJsonLd(origin, language, `/pricing`, pricingHead(t), PRICING_UPDATED),
     softwareJsonLd(origin),
     PERSON_JSON_LD,
-    faqPageJsonLd(faqItems(t)),
+    faqPageJsonLd(faqItems(t, referrals)),
     siteBreadcrumbsJsonLd(origin, `/pricing`, t.t(`Pricing.crumb`), language),
   ]
+}
+
+interface Data {
+  offers: SaleOffer[]
 }
 
 /**
@@ -73,9 +91,12 @@ function pricingJsonLd(t: Translator<string>, origin: string, language: Language
  * JavaScript, in every language, from the plans on `/features#demo-plans`: plans are chosen inside
  * the app, so it sends the visitor to the app's `/try`, which opens the demo as a guest account.
  */
-export const handler = define.handlers({
+export const handler = define.handlers<Data>({
+  async GET(ctx) {
+    return page<Data>({ offers: await readFoundingOffers(ctx.state.api) })
+  },
   POST(ctx) {
-    return ctx.redirect(spaLinks(ctx.state).try, 303)
+    return ctx.redirect(spaLinks(ctx.state).primary.href, 303)
   },
 })
 
@@ -84,13 +105,15 @@ export const handler = define.handlers({
  * Anton's price. The demo's plans are on `/features`, so no visitor reads them as Seed's prices; a
  * product draws `<PricingDemoPlans />` here to sell its own (docs/start-a-product.md).
  */
-export default define.page(function Pricing({ state }) {
+export default define.page<Data | undefined>(function Pricing({ state, data }) {
   const { t, language, href } = useSite()
+  // Outside the structured data, which keeps the regular prices.
+  const founding = data?.offers[0] && foundingFaq(t, data.offers[0])
   const spa = spaLinks(state)
   const head: SitePageHead = {
     ...pricingHead(t),
     og: `pricing`,
-    jsonLd: pricingJsonLd(t, state.webAppOrigin, language),
+    jsonLd: pricingJsonLd(t, state, language),
   }
   return (
     <SiteFrame state={state} path="/pricing" head={head}>
@@ -104,14 +127,12 @@ export default define.page(function Pricing({ state }) {
       >
         <div class="flex w-full flex-col gap-4 pt-2 sm:w-auto sm:flex-row">
           <Button
-            href={spa.try}
-            rel={TRY_REL}
+            {...spa.primary}
             size="lg"
-            data-e2e="pricing-try-demo"
-            data-umami-event="try-demo"
+            data-e2e={spa.try ? "pricing-try-demo" : undefined}
             data-umami-event-from="hero"
           >
-            {t.t(TRY_ENTRY.label)}
+            {t.t(spa.label)}
           </Button>
           <Button
             href={REPOSITORY_URL}
@@ -133,7 +154,9 @@ export default define.page(function Pricing({ state }) {
             title={t.t(`PricingFaq.title`)}
           />
           <FaqList
-            items={faqItems(t).map((item) => ({
+            items={[...faqItems(t, state.referrals), ...(founding ? [founding] : [])].map((
+              item,
+            ) => ({
               id: item.id,
               question: item.question,
               answer: item.id === `faq-mvp-price`
@@ -155,7 +178,7 @@ export default define.page(function Pricing({ state }) {
           />
         </div>
       </Band>
-      <CtaBand demoHref={spa.try} />
+      <CtaBand {...spa.cta} lead={spa.try ? t.t(`CtaBand.seedLead`) : undefined} />
     </SiteFrame>
   )
 })

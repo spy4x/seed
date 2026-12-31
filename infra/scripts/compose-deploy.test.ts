@@ -1,0 +1,266 @@
+/// <reference lib="deno.ns" />
+import { expect } from "@std/expect"
+import { type ComposeHost, runCompose } from "./compose.ts"
+
+const marker = `MIGRATION_PENDING_COUNT=0`
+interface Answers {
+  count?: string
+  code?: number
+  fresh?: boolean
+  dryRun?: string
+  timeout?: boolean
+  exit?: number
+  previewCode?: number
+  firstConfigFails?: boolean
+  unhealthy?: boolean
+}
+const stagedCheck = [`check-migrations`, `--existing-data`, `--deploy=../app/infra/compose`]
+const liveStart = [`up`, `-d`, `--deploy`]
+const stable =
+  ` Container app-db Running \n Container app-db Waiting \n Container app-db Healthy \n Container app-garage Running \n Container app-api Recreate `
+
+/** Both deploy commands against one Docker engine. The routes outlive a failed live start. */
+function rollout(answers: Answers = {}, env = {}, failure = ``, active = false) {
+  const config = JSON.stringify({
+    name: `app`,
+    services: {
+      db: {},
+      garage: {},
+      api: {},
+      spa: {
+        labels: {
+          "traefik.http.routers.spa-app.rule": `Host(app.example.org)`,
+          "traefik.http.services.spa-app.loadbalancer.server.port": `80`,
+        },
+      },
+    },
+    networks: { default: { name: `app_default` }, proxy: { name: `proxy` } },
+  })
+  const events: string[] = []
+  const h: ComposeHost = {
+    readPublicEnvAllow: () => Promise.resolve(``),
+    readEnv: () =>
+      Promise.resolve({
+        ENV: `prod`,
+        PROJECT: `app`,
+        COMPOSE_PROFILES: `files`,
+        DOMAIN: `app.example.org`,
+        ...env,
+      }),
+    facts: () =>
+      Promise.resolve({
+        source: undefined,
+        dataExists: false,
+        markedFrom: undefined,
+        markedSourceChanged: false,
+      }),
+    exists: () => Promise.resolve(true),
+    ensureProxyNetwork: () => Promise.resolve(false),
+    portInUse: () => Promise.resolve(false),
+    sleep: () => Promise.resolve(),
+    now: Date.now,
+    log() {},
+    error() {},
+    run(_engine, args) {
+      if (args.includes(`up`)) {
+        events.push(`live`)
+        expect(args).not.toContain(`--deploy`)
+      }
+      return Promise.resolve(args.includes(`build`) ? answers.exit ?? 0 : 0)
+    },
+    ask(_engine, args, _timeout, input?: string) {
+      const reply = (stdout = ``, code = 0, stderr = ``) =>
+        Promise.resolve({ code, stdout, stderr })
+      if (args.includes(`MIGRATION_CHECK_ONLY=1`)) {
+        events.push(`check`)
+        return reply(answers.count ?? marker, answers.code, marker)
+      }
+      if (args[0] === `ps` && args.includes(`--filter`)) return reply(active ? `route-id` : ``)
+      if (args[0] === `ps`) return reply(answers.fresh ? `` : `app-db`)
+      if (args.includes(`--dry-run`)) {
+        if (args.includes(`--project-directory`)) {
+          events.push(`preview`)
+          expect(args[args.indexOf(`--project-directory`) + 1]).toBe(`../app/infra/compose`)
+          expect(args).not.toContain(`./infra/compose/compose.check-migrations.yml`)
+          if (answers.timeout) return Promise.reject(new Error(`timeout`))
+        }
+        return reply(``, answers.previewCode ?? 0, answers.dryRun ?? stable)
+      }
+      if (args.includes(`config`) && answers.firstConfigFails) {
+        answers.firstConfigFails = false
+        return reply(``, 1)
+      }
+      if (args.includes(`config`)) return reply(config)
+      if (args.includes(`--env-file`)) {
+        return reply(
+          JSON.stringify(
+            [`db`, `garage`, `api`, `spa`].map((Service) => ({
+              Service,
+              State: `running`,
+              Health: answers.unhealthy ? `unhealthy` : `healthy`,
+            })),
+          ),
+        )
+      }
+      if (args[0] === `image`) return reply(`image`)
+      if (args.includes(`-q`)) return reply(`a b`)
+      if (args[0] === `inspect`) {
+        return reply(JSON.stringify([`api`, `spa`].map((name) => ({
+          Name: `/candidate-${name}`,
+          Image: `image`,
+          State: { Running: true },
+          Config: { Labels: { "com.docker.compose.service": `candidate-${name}` } },
+          NetworkSettings: {
+            Networks: {
+              "app-candidate_candidate": {},
+              ...(name === `api` ? { app_default: {} } : {}),
+            },
+          },
+        }))))
+      }
+      if (args.includes(`infra/scripts/staged-probe.ts`)) {
+        const ok = { status: 200 }
+        return reply(
+          JSON.stringify({ health: ok, posts: ok, spa: ok, config: { ...ok, body: `{}` } }),
+        )
+      }
+      if (args.includes(`exec`)) {
+        const { want } = JSON.parse(args.at(-1)!)
+        if (want === `live`) events.push(`verify`)
+        return reply(JSON.stringify({ ok: want !== failure, answers: [] }))
+      }
+      if (args.includes(`up`)) {
+        if (!input) return reply(``, 1)
+        if (args[2] === `app-candidate`) {
+          events.push(`candidate`)
+          if (failure === `start`) return reply(``, 1)
+        } else if (args.at(-1) === `routes`) {
+          events.push(`switch`)
+          active = true
+        }
+      }
+      if (args[0] === `rm`) {
+        events.push(`back`)
+        active = false
+      }
+      if (args.includes(`down`) && active) {
+        events.push(`down ${args[2]}`)
+        if (args[2] === `app-switch`) active = false
+      }
+      return reply()
+    },
+  }
+  return { h, events }
+}
+
+Deno.test(`a deploy covers live replacement with a candidate only after one verified zero`, async () => {
+  const { h, events } = rollout()
+  expect(await runCompose(stagedCheck, h)).toBe(0)
+  expect(events).toEqual([`check`, `preview`, `candidate`, `switch`])
+  expect(await runCompose(liveStart, h)).toBe(0)
+  expect(events).toEqual([`check`, `preview`, `candidate`, `switch`, `live`, `verify`, `back`])
+})
+
+Deno.test(`a failed candidate or switch stops the migration step before the file copy`, async () => {
+  for (const failure of [`start`, `candidate`]) {
+    const { h, events } = rollout({}, {}, failure)
+    expect(await runCompose(stagedCheck, h)).toBe(1)
+    expect(events).toEqual(
+      failure === `start`
+        ? [`check`, `preview`, `candidate`]
+        : [`check`, `preview`, `candidate`, `switch`, `down app-switch`],
+    )
+  }
+})
+
+Deno.test(`a failed live start keeps the switch until a later start and proxy check succeed`, async () => {
+  const { h, events } = rollout({ exit: 7 }, {}, ``, true)
+  expect(await runCompose(stagedCheck, h)).toBe(0)
+  expect(await runCompose(liveStart, h)).toBe(7)
+  expect(events).toEqual([`check`])
+  const unhealthy = rollout({ unhealthy: true }, {}, ``, true)
+  expect(await runCompose(liveStart, unhealthy.h)).toBe(1)
+  expect(unhealthy.events).toEqual([`live`])
+  const retry = rollout({ count: `MIGRATION_PENDING_COUNT=2` }, {}, ``, true)
+  expect(await runCompose([...stagedCheck, `--allow-no-backup`], retry.h)).toBe(0)
+  expect(await runCompose(liveStart, retry.h)).toBe(0)
+  expect(retry.events).toEqual([`check`, `live`, `verify`, `back`])
+  const failed = rollout({}, {}, `live`, true)
+  expect(await runCompose(liveStart, failed.h)).toBe(1)
+  expect(failed.events).toEqual([`live`, `verify`])
+})
+
+Deno.test(`a successful single start recovers an active switch when the first config failed`, async () => {
+  const { h, events } = rollout({ firstConfigFails: true }, {}, ``, true)
+  expect(await runCompose(liveStart, h)).toBe(0)
+  expect(events).toEqual([`live`, `verify`, `back`])
+})
+
+Deno.test(`a manual check and start leave the operator's switch alone`, async () => {
+  const { h, events } = rollout({}, {}, ``, true)
+  expect(await runCompose([`check-migrations`], h)).toBe(0)
+  expect(await runCompose([`up`, `-d`], h)).toBe(0)
+  expect(events).toEqual([`check`, `live`])
+})
+
+Deno.test(`an external file store needs only the running database in the preview`, async () => {
+  const { h, events } = rollout({ dryRun: `DRY-RUN MODE -  Container app-db  Running` }, {
+    COMPOSE_PROFILES: ``,
+  })
+  expect(await runCompose(stagedCheck, h)).toBe(0)
+  expect(events).toEqual([`check`, `preview`, `candidate`, `switch`])
+})
+
+Deno.test(`a first install or pending migrations start normally without a candidate`, async () => {
+  const fresh = rollout({ fresh: true })
+  expect(await runCompose([stagedCheck[0], stagedCheck[2]], fresh.h)).toBe(0)
+  expect(await runCompose(liveStart, fresh.h)).toBe(0)
+  expect(fresh.events).toEqual([`live`])
+  const pending = rollout({ count: `MIGRATION_PENDING_COUNT=1` })
+  expect(await runCompose([...stagedCheck, `--allow-no-backup`], pending.h)).toBe(0)
+  expect(pending.events).toEqual([`check`])
+})
+
+for (
+  const answers of [{ code: 7 }, { count: `` }, { count: `${marker}\n${marker}` }, {
+    count: `${marker}0`,
+  }]
+) {
+  Deno.test(`failed or unverified migration blocks a candidate: ${JSON.stringify(answers)}`, async () => {
+    const { h, events } = rollout(answers)
+    expect(await runCompose(stagedCheck, h)).toBe(answers.code ?? 1)
+    expect(events).toEqual([`check`])
+  })
+}
+
+for (
+  const env of [{ SPA: `false` }, { CATALOG: `true` }, { APP_RUNTIME: `node` }, {
+    CONTAINER_PROVIDER: `podman`,
+  }]
+) {
+  Deno.test(`no candidate for ${JSON.stringify(env)}`, async () => {
+    const { h, events } = rollout({}, env)
+    expect(await runCompose(stagedCheck, h)).toBe(0)
+    expect(events).toEqual([`check`])
+  })
+}
+
+for (
+  const answers of [
+    { dryRun: `${stable}\n Container app-db Recreate` },
+    { dryRun: `${stable}\n Container app-garage Recreated` },
+    { dryRun: `${stable}\n Network app_monitoring Removing` },
+    { dryRun: `${stable}\n Network app_default Creating` },
+    { dryRun: `Container app-db Running` },
+    { dryRun: `unknown` },
+    { dryRun: `${stable}\n Container app-db Unknown` },
+    { previewCode: 1 },
+    { timeout: true },
+  ]
+) {
+  Deno.test(`unsafe or unknown preview keeps the normal start: ${JSON.stringify(answers)}`, async () => {
+    const { h, events } = rollout(answers)
+    expect(await runCompose(stagedCheck, h)).toBe(0)
+    expect(events).toEqual([`check`, `preview`])
+  })
+}

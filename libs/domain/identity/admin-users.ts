@@ -97,6 +97,8 @@ export interface AdminUserGroup {
   name: string
   /** The person's role in the group (`GroupRole`: 1 viewer, 2 editor, 3 admin, 4 owner). */
   role: number
+  /** The person owns this group and its subscription can bill again. */
+  billingContinues?: boolean
 }
 
 /** One row of the person's audit trail, newest first. */
@@ -240,10 +242,10 @@ export interface AdminStats {
   /** When the numbers were read. ISO 8601. */
   generatedAt: string
   /**
-   * True when `people`, `groups` or `notes` is the database's estimate rather than a count: a table
+   * Which of `people`, `groups` and `notes` are the database's estimate rather than a count: a table
    * that large is not counted on every load. Absent means counted.
    */
-  approximate?: boolean
+  approximate?: ("people" | "groups" | "notes")[]
   /** People with an account that is not deleted. */
   people: number
   /** Blocked people among them. */

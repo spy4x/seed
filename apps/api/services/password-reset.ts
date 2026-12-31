@@ -7,10 +7,13 @@
  *   (`@server/auth/password-reset.ts`), proves the address (whoever holds the mailbox owns the
  *   account that signs in with it), sets the new password, signs out every session of the user, deletes every API token and removes every
  *   push subscription. It signs nobody in: the person signs in again with the new
- *   password, and their second factor if they have one. When the address was not proven
+ *   password, and their second factor if they have one. An authenticator set-up that is not
+ *   finished ends. When the address was not proven
  *   before, the second factor and every other sign-in method of the account go too:
  *   whoever added them never proved they own the address. An account waiting to be deleted is
- *   restored by the reset.
+ *   restored by the reset, unless it keeps a second factor: then the sign-in that gives the code
+ *   restores it. The passkeys and linked providers that stay are the person's to review: the
+ *   reset records its time for that (`@server/auth/sign-in-review.ts`).
  *
  * @module
  */
@@ -25,8 +28,9 @@ import {
   PASSWORD_RESET_TTL_MINUTES,
   passwordResetExpiry,
 } from "@server/auth/password-reset.ts"
+import { UserMFAStatus } from "@domain/identity"
 import { waitingCookie } from "./sign-in-codes.ts"
-import type { SignInParts } from "./sign-in-parts.ts"
+import { dropUnfinishedTotp, type SignInParts } from "./sign-in-parts.ts"
 
 /** What {@link PasswordResetOperations.verifyPasswordReset} did with a code. */
 export enum PasswordResetOutcome {
@@ -75,9 +79,10 @@ export interface PasswordResetOperations {
   /**
    * Spends the reset token for `email` and, when it was the live one, proves the address, replaces
    * the password, signs out every session of the user and revokes every API token, with an audit
-   * row each, and removes every push subscription of the user. An account waiting to be
-   * deleted is restored too: the code proved the mailbox, so the person is back. `c`,
-   * when given, names the request in the restore's audit row.
+   * row each, and removes every push subscription of the user. An unfinished authenticator set-up
+   * ends too. An account waiting to be deleted is restored: the code proved the mailbox, so the
+   * person is back. One that keeps its second factor goes on waiting, with the new password, until
+   * a sign-in gives the code. `c`, when given, names the request in the restore's audit row.
    * `false`, and the password unchanged, when the token is wrong, expired, already used or
    * replaced, the new password is refused, or no live account signs in with the address.
    */
@@ -177,7 +182,18 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
     async resetPassword(rawEmail, code, newPassword, c) {
       const email = normalizeEmail(rawEmail)
       if (email === null) return false
-      // Hashed before the transaction, as at sign-up, so no pool connection waits on PBKDF2.
+      // A first check, so a wrong token counts and costs no hash. A live one is rolled back: only
+      // the last transaction spends it, so a refused password leaves it working.
+      const live = new Error("the reset token is live")
+      try {
+        await db.begin(async (tx) => {
+          if (await consumePasswordReset(tx.authStore, email, code, new Date())) throw live
+        })
+        return false
+      } catch (error) {
+        if (error !== live) throw error
+      }
+      // Hashed between the transactions, so no pool connection or lock waits on PBKDF2.
       let secret: string
       try {
         secret = await hasher.hash(newPassword)
@@ -188,12 +204,16 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
       const now = new Date()
       // One transaction, but a wrong code still counts: the refusal returns, it does not throw.
       return await db.begin(async (tx) => {
-        // Taken first: an address move of this account waits, or this reset waits for it. The
-        // delete for good of the account takes this key first too.
-        await tx.lockPasswordKey({ subject: email })
+        // Order changes of this account before waiting for the code. Another user's claim
+        // deletes unproven keys while holding the address, so only lock a proven key here.
+        const initial = await tx.authStore.findKey(PASSWORD_METHOD, email)
+        if (initial) {
+          await tx.lockAuthUser(initial.userId)
+          if (initial.provenAt !== null) await tx.lockPasswordKey({ keyId: initial.id })
+        }
         if (!(await consumePasswordReset(tx.authStore, email, code, now))) return false
         const key = await tx.authStore.findKey(PASSWORD_METHOD, email)
-        if (!key || key.email === null) return false
+        if (!key || key.id !== initial?.id || key.email !== email) return false
         const user = await tx.authStore.findUser(key.userId)
         if (!user || user.deletedAt !== null) return false
         // The code reached the mailbox, so the address is proven: this user now owns it. Proven
@@ -205,17 +225,28 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
             await tx.authStore.proveKey(key.id, now)
           } catch (error) {
             if (error instanceof AuthConflictError) return false
+            // A winning claim can delete this key before proveKey reads it.
+            if (
+              error instanceof RangeError &&
+              (await tx.authStore.findKey(PASSWORD_METHOD, email))?.id !== key.id
+            ) return false
             throw error
           }
         }
         // An account waiting to be deleted comes back (decision 5): the code reached the
-        // mailbox, as a sign-in would prove the password. Its request row goes before the user row
-        // is locked, the order a sign-in's restore and the delete for good take them in.
+        // mailbox, as a sign-in would prove the password. One that keeps two-factor on after this
+        // reset waits on: only the sign-in that gives its code restores it. The request row goes
+        // before the user row is locked, the order a sign-in's restore and the delete for good take
+        // them in.
         const profile = await tx.user.findOne({ id: user.id, includeDeleted: true })
-        if (profile && profile.deletedAt !== null) await restoreInTx(tx, c, user.id)
+        if (
+          profile && profile.deletedAt !== null &&
+          (claimed || profile.mfa !== UserMFAStatus.CONFIGURED)
+        ) await restoreInTx(tx, c, user.id)
         // A token create holds this row while it checks the password and inserts, so the
         // revoke below runs after it and ends its token too.
         await tx.lockUser(user.id)
+        await dropUnfinishedTotp(tx, user.id)
         // A linked Telegram chat acts as the person too: one linked with a stolen session
         // goes, as the tokens below do. Before the key clean-up of a claimed address, so that
         // does not take it without its audit row.
@@ -237,6 +268,8 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
           await tx.invitationRevocation.allOf(user.id)
         }
         await tx.authStore.updateKeySecret(key.id, secret)
+        // The other ways in stay: the person is asked to review the ones added up to now.
+        await tx.signInReview.start(user.id)
         // The mailbox owner is back in control: an address change someone else asked for goes.
         await tx.emailChange.remove(user.id)
         await sessionsOver(tx.sessionStore).signOutUser(user.id)

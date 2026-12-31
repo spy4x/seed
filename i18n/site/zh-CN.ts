@@ -12,6 +12,7 @@ export default {
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "跳到正文",
   "SiteFrame.tryDemo": "体验在线演示",
+  "SiteFrame.tryDemoShort": "体验演示",
   "SiteFooter.pitch": "你的 SaaS 地基，基于 MIT 许可证开源。",
   "SiteFooter.builtBy": "由 <author>{name}</author> 公开构建。MIT 许可证。",
   "SiteFooter.contact": "联系",
@@ -24,7 +25,6 @@ export default {
   "SiteFooter.quickStart": "快速开始",
   "SiteFooter.docs": "文档",
   "SiteFooter.changelog": "更新日志",
-  "SiteFooter.status": "目前已完成的功能",
   "SiteFooter.company": "关于",
   "SiteFooter.hire": "面向创业者",
   "SiteFooter.about": "关于 Anton",
@@ -65,9 +65,12 @@ export default {
   "SubscribeForm.email": "邮箱",
   "SubscribeForm.sending": "正在发送…",
   "SubscribeForm.submit": "订阅",
-  "SubscribeForm.botCheckHandoff": "还差一步：下方的验证通过后，请再次点击“订阅”。",
+  "SubscribeForm.botCheckHandoff":
+    "还差一步：下方的验证通过后，本页会自动提交订阅。如果没有反应，请点击“订阅”。",
   "SubscribeForm.botCheckRefused": "请先完成人机验证，然后重试。",
   "SubscribeForm.botCheckNoScript": "人机验证需要 JavaScript。请在浏览器中启用它后再订阅。",
+  "SubscribeForm.ticketRefused":
+    "表单尚未准备好，因此没有发送任何内容。请等几秒钟后再次点击“订阅”。",
   "SubscriptionConfirm.askAgain": "重新获取链接",
   "SubscriptionConfirm.doneTitle": "订阅成功",
   "SubscriptionConfirm.doneText": "谢谢！欢迎邮件正在路上，里面附有退订链接。",
@@ -102,6 +105,7 @@ export default {
   "NewsletterPage.promiseUnsubscribe": "每封邮件都附有链接，一键即可退订。",
   "NewsletterPage.promisePrivate": "你的邮箱只用于这份邮件简报，不做他用。",
   "NewsletterOff.title": "{site} 邮件简报",
+  "NewsletterOff.signupUnavailable": "暂时无法订阅。请一分钟后重试。",
   "NewsletterOff.noticeTitle": "邮件简报已关闭",
   "NewsletterOff.notice":
     "本站目前不接受订阅，也不发送邮件简报。重新开启后，确认链接和退订链接会恢复可用。",
@@ -109,7 +113,12 @@ export default {
     "想了解 {site} 的更新，可以在 GitHub 上关注它的版本发布，或者看看它现在能做什么。",
   "NewsletterOff.releases": "GitHub 上的版本发布",
   "CtaBand.title": "一分钟看它跑起来",
-  "CtaBand.lead": "演示就是你第一天就能拿到的应用。无需注册即可打开：你的访客账号自带示例数据。",
+  "CtaBand.signInTitle": "已有账号？",
+  "CtaBand.invitation": "创建账号需要邀请。",
+  "CtaBand.lead": "随意逛逛，看看它适不适合你。",
+  "CtaBand.seedLead":
+    "演示就是你第一天就能拿到的应用。无需注册即可打开：你的访客账号自带示例数据。",
+  "CtaBand.signUp": "创建账号",
   "Architecture.webApp": "Web 应用",
   "Architecture.website": "网站",
   "Architecture.api": "API",
@@ -134,14 +143,14 @@ export default {
   "Home.description":
     "Seed 是一个免费、MIT 许可的 SaaS 启动模板：注册、群组、支付、管理后台和离线应用都已具备。Pursekin 和 Issuemill 就是基于它开发的。",
   "HomeStatus.signIn":
-    "注册、登录、邮箱验证、重置密码、Google 和 GitHub 登录、通行密钥、邮箱登录验证码、基于身份验证器应用的双重验证",
+    "注册、登录、邮箱验证、重置密码、Google 和 GitHub 登录、通行密钥、邮箱登录验证码、支持身份验证器应用和恢复码的双重验证",
   "HomeStatus.guests": "访客账号：一键试用应用，添加一种登录方式即可保留账号",
   "HomeStatus.groups": "群组：成员、角色、邀请和所有权转让",
   "HomeStatus.export": "将群组导出为文件、将文件导入为新群组，以及从 CSV 导入笔记",
-  "HomeStatus.attachments": "在笔记中添加图片和 PDF 附件，容量以各套餐为准",
+  "HomeStatus.attachments": "在笔记中添加图片和 PDF 附件，上限为各套餐的存储空间",
   "HomeStatus.billing": "通过 Stripe 按成员计费，支持试用期",
   "HomeStatus.account": "头像、已登录设备列表、下载个人数据，以及可在 7 天内撤销的账号删除",
-  "HomeStatus.tokens": "个人 API 令牌",
+  "HomeStatus.tokens": "个人 API 令牌，以及连接 Claude、Gemini 等 AI 助手",
   "HomeStatus.realtime": "实时同步、离线应用和 Web 推送",
   "HomeStatus.digest": "每周一封邮件摘要，汇总你的群组里有什么变化，本人开启之前保持关闭",
   "HomeStatus.telegram": "Telegram 机器人：在聊天中接收通知，在一个文件里编写你自己的命令",
@@ -150,9 +159,13 @@ export default {
   "HomeStatus.languages": "应用、管理后台和本网站支持九种语言：{languages}",
   "HomeStatus.notBuiltAndroid": "上架 Play 商店的 Android 应用",
   "HomeStatus.notBuiltDesktop": "适用于 Windows、macOS 和 Linux 的桌面应用",
+  "Testimonials.eyebrow": "听听他们怎么说",
+  "Testimonials.title": "试用过 Seed 的人这样评价",
+  "Testimonials.lead": "从 Seed 应用里收到的反馈中挑选，经作者同意后全文刊出。",
+  "Testimonials.pictureAlt": "评价者的头像",
   "HomeFaq.tryQuestion": "不注册账号能试用吗？",
   "HomeFaq.tryAnswer":
-    "可以。点击“体验在线演示”，就会用一个带示例数据的访客账号打开应用，不需要邮箱或密码。你可以添加登录方式，但演示数据仍然每晚清空。使用 Seed 本身完全不需要账号：直接从 GitHub 克隆即可。",
+    "可以。点击“体验在线演示”，就会用一个带示例数据的访客账号打开应用，不需要邮箱或密码。你可以添加登录方式，但演示数据仍然每天清空。使用 Seed 本身完全不需要账号：直接从 GitHub 克隆即可。",
   "HomeFaq.fastQuestion": "为什么基于 Seed 的应用用起来这么快？",
   "HomeFaq.fastAnswer":
     "因为应用打开之后，显示你已经看过的内容不必等服务器。应用会在设备上保存每个列表的副本，立即用它显示页面，等服务器的回应到达后再替换。笔记列表的搜索和筛选都在设备上进行。打开应用时会先向服务器确认登录状态，首次访问会下载数据，保存更改也要等服务器。",
@@ -170,12 +183,12 @@ export default {
     "可以。我自己的两款产品 Pursekin 和 Issuemill 就运行在它上面，每一处改动在合入前后都会经过测试。还有几个部分尚未完成：<status>查看清单</status>。",
   "HomeFaq.buildQuestion": "我不是开发者，你能帮我做吗？",
   "HomeFaq.buildAnswer":
-    "可以。我基于 Seed 开发产品，{price} 起，一切都在你名下。<link>看看你能得到什么</link>",
+    "可以。我基于 Seed 开发产品，{price} 起，一切都在你名下。<link>看看你能得到什么</link>。",
   "HomeHero.title": "开发第一个功能前所需的一切，都已备好",
   "HomeHero.lead":
     "Seed 是免费的 SaaS 启动模板，已经有真实的产品在用。注册、支付、群组和管理后台都已经能用，你只需开发你的产品独有的那部分。",
   "HomeHero.founders":
-    "不是开发者？我为创业者基于 Seed 开发产品。<link>看看你能得到什么、要花多少钱</link>",
+    "不是开发者？我为创业者基于 Seed 开发产品。<link>看看你能得到什么、要花多少钱</link>。",
   "HomeHero.stack": "MIT 许可证 · Deno、Node 或 Bun · 一台服务器，用 Docker Compose 部署",
   "HomeHero.github": "在 GitHub 上查看",
   "HomeHero.demoTitle": "一分钟了解 Seed：从 git clone 到管理后台",
@@ -190,7 +203,7 @@ export default {
   "HomeFeatures.signInAlt":
     "个人资料的安全页面：密码、“添加通行密钥”按钮、已开启的双重验证，以及已登录设备列表的开头部分。",
   "HomeFeatures.signInText":
-    "用户可以用邮箱、Google、GitHub 或通行密钥注册，还可以用身份验证器应用加上第二步验证，并让任意设备退出登录。",
+    "用户可以用邮箱、Google、GitHub 或通行密钥登录，还可以设置身份验证器应用、保存恢复码，并让任意设备退出登录。",
   "HomeFeatures.billingTitle": "支付",
   "HomeFeatures.billingLink": "计费的工作原理",
   "HomeFeatures.billingText":
@@ -209,10 +222,11 @@ export default {
     "查找任何人，查看其账号上发生过什么，为一笔付款退款，或者封禁对方。有风险的操作会先确认，每个操作都会记录下来。",
   "HomeFeatures.websiteTitle": "公开网站",
   "HomeFeatures.websiteLink": "网站包含哪些内容",
-  "HomeFeatures.websiteText": "本站就是示例：首页、价格页、法律页面和邮件简报，支持九种语言。",
+  "HomeFeatures.websiteText":
+    "本站就是示例：首页、价格页、法律页面、评论经你审核后才显示的博客，以及邮件简报，支持九种语言。",
   "HomeFeatures.all": "全部功能，附截图和状态",
   "HomeServer.text":
-    "Seed 可以运行在你租用的任何 Linux 服务器上。Compose 会启动 API、Worker、Web 应用、Postgres、Valkey，以及自动签发证书的 Traefik。指标和日志进入 VictoriaMetrics 和 VictoriaLogs，再用 Grafana 查看；备份容器每天保存一份加密的数据库副本。多个产品可以共用一台服务器。没有任何按请求计费的服务，所以流量突增也不会让你多花一分钱。",
+    "Docker Compose 会启动 API、Worker、Web 应用、Postgres、Valkey，以及自动签发证书的 Traefik。指标和日志进入 VictoriaMetrics 和 VictoriaLogs，再用 Grafana 查看；备份容器每天保存一份加密的数据库副本。没有任何按请求计费的服务，所以流量突增也不会让你多花一分钱。",
   "HomeServer.skip":
     "如果你想用 Serverless 函数或 Vercel，那 Seed 不适合你：它是为你自己掌控的服务器而设计的。",
   "HomeQuickStart.agent": "也可以直接让你的 AI 编程助手来做：<prompt></prompt>。",
@@ -235,10 +249,24 @@ export default {
   "HomeWho.issues": "GitHub issues",
   "HomeFaq.eyebrow": "常见问题",
   "HomeFaq.title": "开始之前",
+  "Founding.month": "每月 {price}",
+  "Founding.year": "每年 {price}",
+  "Founding.memberMonth": "每位成员每月 {price}",
+  "Founding.memberYear": "每位成员每年 {price}",
+  "Founding.either": "{month}或{year}",
+  "Founding.orYear": "或{price}",
+  "Founding.regular": "原价",
+  "Founding.offer": "创始价：{places} 个名额还剩 {count} 个。",
+  "Founding.kept": "只要保持同一付款周期持续订阅，就一直享受此价格",
+  "Founding.faqQuestion": "什么是创始价？",
+  "Founding.faqAnswer":
+    "前 {places} 个付费群组支付{price}，而不是{regular}。只要持续订阅，就保持这个价格。订阅结束，或在按月和按年付款之间切换后，创始价将永久失效。剩余名额是真实数量。打开的付款页面会保留一个名额 {minutes} 分钟，所以数量可能再次增加。",
   "Pricing.title": "Seed 价格：免费、MIT 许可的 SaaS 启动模板",
   "Pricing.description":
     "Seed 基于 MIT 许可证免费提供，没有付费版。运行成本只有一台 Linux 服务器（按你的服务商价格），以及你开启的其他服务。",
   "Pricing.crumb": "价格",
+  "Pricing.savingMember":
+    "{plan} 每位成员每月 {monthly}，或每年 {yearly}。与按月付款相比，每位成员可省 {saving}。",
   "Pricing.saving": "{plan} 每月 {monthly}，或每年 {yearly}：比按月付款少 {saving}。",
   "PricingFaq.paidQuestion": "Seed 有付费版吗？",
   "PricingFaq.paidAnswer":
@@ -252,6 +280,9 @@ export default {
   "PricingFaq.mvpAnswer":
     "这是一个典型 MVP 的起步价：注册、支付、API、管理后台和部署。具体报价取决于你需要的功能，并在开工前固定下来。",
   "PricingFaq.mvpLink": "MVP 开发的流程",
+  "PricingFaq.referralQuestion": "邀请好友有什么奖励吗？",
+  "PricingFaq.referralAnswer":
+    "有，适用于应用内的付费套餐：分享你的推荐链接，好友的群组付款后，双方群组都能免费获得一个月。Seed 本身仍然免费。",
   "PricingHero.eyebrow": "价格",
   "PricingHero.title": "Seed 免费。运行成本如下。",
   "PricingHero.lead":
@@ -348,7 +379,7 @@ export default {
   "BuiltOnSeed.eyebrow": "基于 Seed 开发",
   "BuiltOnSeed.title": "我自己的两款产品就是基于它开发的",
   "BuiltOnSeed.pursekin":
-    "面向个人或家庭的记账应用，可以随意混用多种货币。演示已开放，目前注册需要邀请。",
+    "面向个人或家庭的记账应用，可以随意混用多种货币。无需账号即可打开演示，任何人都可以注册。",
   "BuiltOnSeed.pursekinDemo": "打开 Pursekin 演示",
   "BuiltOnSeed.issuemill":
     "它让我的 AI 编程智能体处理 GitHub 上的 issue，每次改动合入前都会先经过审查。我每天都在用，目前暂不接受新用户。",
@@ -370,7 +401,7 @@ export default {
   "BuiltWith.code": "在 GitHub 上查看源码",
   "BuiltWith.end": "想做你自己的产品？<link>用 Seed 开始一个产品</link>",
   "BuiltWith.pursekin": "面向个人或家庭的记账应用，可以随意混用多种货币。",
-  "BuiltWith.pursekinStatus": "无需账号即可打开演示。在付费云版本上线前，注册需要邀请。",
+  "BuiltWith.pursekinStatus": "无需账号即可打开演示。任何人都可以注册其付费云版本。",
   "BuiltWith.pursekinGave":
     "登录、以群组和角色管理的家庭、所有设备实时同步、离线应用、九种语言、管理后台，以及部署到一台服务器。",
   "BuiltWith.pursekinAdded":
@@ -410,9 +441,10 @@ export default {
   "DemoPlans.start": "在演示中，你会从免费版开始，可以在群组的账单页面更换套餐。",
   "DemoPlans.tax": "价格已包含适用的增值税和销售税。",
   "DemoPlan.freeDescription": "适合先试试看。",
-  "DemoPlan.freeNotes": "最多 10 条笔记",
-  "DemoPlan.freeMembers": "最多 3 位成员",
-  "DemoPlan.freeFiles": "100 个文件，共 200 MB",
+  "DemoPlan.freeNotes": "每个群组最多 10 条笔记",
+  "DemoPlan.freeMembers": "每个群组最多 3 位成员",
+  "DemoPlan.freeFiles": "每个群组 100 个文件，共 200 MB",
+  "DemoPlan.freeGroups": "每人最多 3 个免费版群组",
   "DemoPlan.proDescription": "适合依赖它工作的群组。",
   "DemoPlan.proBilled": "按成员计费，含所有者",
   "DemoPlan.proNotes": "笔记数量不限",
@@ -428,10 +460,12 @@ export default {
   "FeatureSignIn.nav": "账号与登录",
   "FeatureSignIn.title": "登录，已搞定",
   "FeatureSignIn.lead":
-    "用户用邮箱和密码注册，并通过验证码验证邮箱。忘记密码可以重置，也可以用 Google 或 GitHub 继续、用通行密钥登录，或者通过邮箱获取登录验证码（没有账号时会顺便完成注册）。也可以先用访客账号试用应用，之后再添加登录方式。身份验证器应用可以开启双重验证（2FA）。用户能看到自己登录过的每台设备，并可以让其他设备退出登录。更改登录方式时需要验证身份，并会发送邮件通知。",
+    "用户用邮箱和密码注册，并通过验证码验证邮箱。忘记密码可以重置，也可以用 Google 或 GitHub 继续、用通行密钥登录，或者通过邮箱获取登录验证码（没有账号时会顺便完成注册）。也可以先用访客账号试用应用，之后再添加登录方式。用身份验证器应用开启双重验证（2FA）后，用户会获得一组一次性恢复码。用户能看到当前登录的所有设备，并可以让其他设备退出登录。更改登录方式时需要验证身份，并会发送邮件通知。",
   "FeatureSignIn.fact1": "密码通过 Web Crypto 用 PBKDF2-SHA-256 哈希，默认 600,000 轮",
   "FeatureSignIn.fact2": "签名的会话 Cookie，每次登录事件都有审计记录",
   "FeatureSignIn.fact3": "个人 API 令牌，只以带密钥的哈希形式存储",
+  "FeatureSignIn.mcp":
+    "MCP 端点 <code>/api/v1/mcp</code>：用户可以批准 Claude 或 Gemini 访问一个群组，并随时撤销。<guide>查看设置方法</guide>",
   "FeatureSignIn.fact4": "通行密钥：只存储公钥，每次登录的挑战只能使用一次",
   "FeatureSignIn.fact5":
     "邮箱登录验证码：一个 8 位验证码即可登录或注册，只能使用一次，10 分钟内有效，仅限发起请求的浏览器使用，且只以哈希形式存储",
@@ -465,6 +499,7 @@ export default {
   "FeatureBilling.fact2": "订阅数量随成员人数自动调整",
   "FeatureBilling.fact3": "付款失败后有宽限期，默认 7 天",
   "FeatureBilling.fact4": "套餐限制在服务器端检查，而不只是在应用里",
+  "FeatureBilling.referral": "推荐奖励：分享你的链接，好友付款后，双方群组都能免费获得一个月",
   "FeatureBilling.notYet1": "Stripe 以外的支付服务商",
   "FeatureBilling.code": "阅读计费指南",
   "FeaturePrivacy.nav": "隐私",
@@ -599,6 +634,7 @@ export default {
     "other": "{count} 个模块，从仪表盘到 API 令牌",
   },
   "FeatureAdmin.fact3": "有风险的操作会先确认，每个操作都会写入审计日志",
+  "FeatureAdmin.fact4": "应用内反馈：用户按 F 发送，你在管理后台用邮件回复",
   "FeatureAdmin.notYet1": "以用户身份登录，看到对方所看到的内容",
   "FeatureAdmin.code": "阅读管理后台代码",
   "FeatureDeploy.nav": "部署与监控",
@@ -618,16 +654,16 @@ export default {
   "FeatureWebsite.lead":
     "就是本站：快速、服务端渲染，关闭 JavaScript 也能使用，包含价格页、法律页面、博客和邮件简报。",
   "FeatureWebsite.fact1": "服务端渲染 Preact，用 Vite 构建；每个操作都是真实的链接或表单",
-  "FeatureWebsite.fact2": "价格读取自应用的套餐目录",
+  "FeatureWebsite.fact2": "从应用套餐目录读取的套餐表，可直接用在你的价格页上",
   "FeatureWebsite.fact3": "双重确认订阅的邮件简报，一键退订，邮件以收件人的语言发送",
   "FeatureWebsite.fact4":
-    "在管理后台撰写的博客，支持每种语言的文章及其译文、主题、读者可动手试用的交互图表、RSS 订阅源、文章结构化数据、文章网址变更后会自动跳转的旧链接、文章列表中的封面图、注明原文地址的可选 Dev.to 转载、自动发布到 Telegram、Mastodon、Bluesky、Hashnode 和 LinkedIn，以及在文章发布或更新时立即通知 Bing 等搜索引擎的 IndexNow 推送（设置密钥之前处于关闭状态）",
+    "在管理后台撰写的博客，支持每种语言的文章及其译文、主题、读者可动手试用的交互图表、经运营人员审核后才显示的文章评论、RSS 订阅源、文章结构化数据、文章网址变更后会自动跳转的旧链接、文章列表中的封面图、从编辑器上传的图片、注明原文地址的可选 Dev.to 转载、自动发布到 Telegram、Mastodon、Bluesky、Hashnode 和 LinkedIn，以及在文章发布或更新时立即通知 Bing 等搜索引擎的 IndexNow 推送（设置密钥之前处于关闭状态）",
   "FeatureWebsite.fact5": "在管理后台设置的联系方式，显示在页脚和结构化数据中",
   "FeatureWebsite.fact6":
     "可选的商品目录，适合网店，在管理后台编辑：商品照片、颜色、尺码、尺码表和售罄尺码，覆盖你销售的每种语言，并为每个商品和每个分享渠道生成一个短追踪链接",
   "FeatureWebsite.fact7": "sitemap.xml、robots.txt、规范链接和 Open Graph 图片",
   "FeatureWebsite.fact8":
-    "可选的无 Cookie 统计，使用你自己的 Umami，每个行动号召都有事件记录，管理后台有统计页面：按来源和商品查看访问量和下单点击",
+    "可选的无 Cookie 统计，使用你自己的 Umami，每个行动号召都有事件记录，管理后台有统计页面：按来源和商品查看访问量和下单点击，以及应用中从注册到升级的各个步骤",
   "FeatureWebsite.code": "阅读网站代码",
   "FeatureQuality.nav": "测试",
   "FeatureQuality.title": "该测的地方都测了",
@@ -661,7 +697,8 @@ export default {
     "一个示例群组的“账单”标签页，按演示用的示例价格显示：Pro 套餐及其续订日期，每月 €36.00，共 4 位成员，每人 €9.00，含所有者，还有更换银行卡、查看发票和取消套餐的按钮。",
   "FeaturePush.alt":
     "通知页面：三条未读通知，分别关于新的群组所有者、角色变更和一份邀请，点击每一行都会打开相关内容。",
-  "FeatureBilling.catalog": "套餐保存在一个目录文件中，<pricing>价格页</pricing>直接读取它",
+  "FeatureBilling.catalog":
+    "套餐保存在一个目录文件中，<pricing>下方的套餐表</pricing>就是根据它生成的",
   "Features.title": "Seed 功能：认证、群组、计费、离线、管理后台",
   "Features.description":
     "Seed 提供的功能：双重验证和社交账号登录、带角色的群组、按成员计费的 Stripe 订阅、实时同步、离线应用、管理后台、监控和备份。",
@@ -731,9 +768,12 @@ export default {
   "AdminTour.newsletter": "邮件简报",
   "AdminTour.newsletterText": "谁订阅了，发送过什么。可将列表导出为 CSV。",
   "AdminTour.blog": "博客",
-  "AdminTour.blogText": "网站上每种语言的文章，从草稿到发布，并自动发到你的各个渠道。",
+  "AdminTour.blogText":
+    "网站上每种语言的文章，从草稿到发布，并自动发到你的各个渠道。读者的评论会等待你审核。",
   "AdminTour.contactLinks": "联系方式",
   "AdminTour.contactLinksText": "在网站页脚展示用户联系你的方式，无需重新部署。",
+  "AdminTour.feedback": "反馈",
+  "AdminTour.feedbackText": "用户从应用发来的反馈，附带页面和评分，可用邮件回复。",
   "AdminTour.catalog": "商品目录",
   "AdminTour.catalogText": "可选的网店：商品、价格、尺码、照片和分享链接。",
   "AdminTour.audit": "审计日志",
@@ -745,7 +785,7 @@ export default {
   "AdminTour.system": "系统",
   "AdminTour.systemText": "数据库、缓存、任务队列和备份的健康状况。",
   "AdminTour.tokens": "API 令牌",
-  "AdminTour.tokensText": "所有 API 令牌、所属用户以及最后使用时间。",
+  "AdminTour.tokensText": "所有 API 令牌和已批准的应用、所属用户以及最后使用时间。",
   "AdminTour.operator": "运营人员",
   "AdminTour.operatorText": "日常支持：查找用户、结束会话、发送重置密码邮件、管理群组。",
   "AdminTour.supervisor": "主管",
@@ -780,7 +820,7 @@ export default {
     "管理后台与产品放在同一个仓库中，运行在独立的域名上，基于 MIT 许可证免费提供。",
   "AdminTour.tryTitle": "亲自试试管理后台",
   "AdminTour.tryLead":
-    "用这个账号登录在线演示的管理后台。你会看到虚构的用户，以及所有在演示中注册过的人，包括他们的邮箱和 IP 地址。所有内容每晚都会重置。修改网站和给真实订阅者发邮件的功能已关闭。",
+    "用这个账号登录在线演示的管理后台。你会看到虚构的用户，以及所有在演示中注册过的人，包括他们的邮箱和 IP 地址。所有内容每天都会清空。修改网站和给真实订阅者发邮件的功能已关闭。",
   "AdminTour.tryEmail": "邮箱",
   "AdminTour.tryPassword": "密码",
   "AdminTour.tryOpen": "打开管理后台",
@@ -812,7 +852,8 @@ export default {
   "CompareRow.i18nNote": "Seed：{languages}",
   "CompareRow.jobs": "后台任务",
   "CompareRow.uploads": "文件上传",
-  "CompareRow.uploadsNote": "Seed：笔记中的图片和 PDF、头像。Makerkit：仅限 Supabase 套件",
+  "CompareRow.uploadsNoteSeed": "Seed：笔记中的图片和 PDF、头像",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit：仅限 Supabase 套件",
   "CompareRow.blog": "博客",
   "CompareRow.audit": "审计日志",
   "CompareRow.realtime": "实时更新",
@@ -821,7 +862,9 @@ export default {
   "CompareRow.offline": "离线应用",
   "CompareRow.offlineNote": "离线写入会排队等待",
   "CompareRow.ops": "监控和备份",
-  "CompareRow.opsNote": "Supastarter、Makerkit：Sentry，未列出备份",
+  "CompareRow.opsNoteSupastarter": "Supastarter：Sentry，未列出备份",
+  "CompareRow.opsNoteMakerkit": "Makerkit：Sentry，未列出备份",
+  "CompareRow.noteJoin": "{first}。{next}",
   "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate：Sentry 和 Checkly，未列出备份",
   "CompareAlt.shipfastPrice": "一次性 $199 或 $249；含 CodeFast 为 $299",
   "CompareAlt.shipfastLicence": "付费；不得再分发该模板",
@@ -937,6 +980,10 @@ export default {
   "ComparePage.lead":
     "Seed 是一个免费、采用 MIT 许可证的 SaaS 起步模板，面向多人协作使用的产品；这里逐行把它与 {product} 对比，每条说法都附有来源。",
   "ComparePage.caption": "Seed 与 {product} 的功能，核对于 {date}",
+  "ComparePage.method":
+    "我查阅了每个产品的销售页、价格页、许可证以及公开文档或 README。Seed 那一列以其 README 和代码为准。我没有购买付费套件，所以它们那几行写的是官方公布的内容，而不是我实际运行的结果。所有查阅过的页面都链接在“{heading}”下方。",
+  "ComparePage.fit":
+    "如果你想部署到 Vercel 或 Serverless 函数，如果你在用 Next.js 和 React 并打算继续用下去，或者如果你这个月就需要 Stripe 以外的支付服务商，那 Seed 不适合你。它还是一个年轻的项目，只有一位维护者，暂时也没有社区论坛。如果你要为多人协作的群组开发产品，希望在开发第一个功能之前就把登录、角色、按成员计费和运维都搞定，并且想自己掌控服务器、完全拥有代码，那 Seed 就适合你。",
   "ComparePage.factsTitle": "什么时候 {product} 更合适",
   "ComparePage.factsLead":
     "如果它更适合你，就用它。下面是它的价格、许可证、技术栈和托管方式，并附上出处页面。",
@@ -970,6 +1017,9 @@ export default {
     "有新文章发布或新功能上线时，给你发一封简短的邮件。通过邮件确认一次即可订阅，一键退订。",
   "Blog.readNext": "接着读",
   "Blog.morePosts": "更多文章",
+  "Blog.comments": "评论",
+  "Blog.commentByNobody": "一位读者",
+  "Blog.writeComment": "写评论",
   "Blog.breadcrumb": "面包屑导航",
   "PostFigure.noScript": "显示的是文章中的数字。开启 JavaScript 即可试试你自己的数字。",
   "PostFigure.rssLink": "在网站上试一试：{link}",
@@ -1048,7 +1098,7 @@ export default {
   "FeaturePageSignIn.how1":
     "每次登录都由 API 自己校验，并返回一个签名的会话 Cookie。通行密钥使用浏览器自带的 WebAuthn：服务器只保存其公钥，每个登录挑战只能使用一次。邮箱登录验证码可用于登录或注册，只能使用一次，有效期 10 分钟，仅限发起请求的浏览器使用，且只以哈希形式存储。",
   "FeaturePageSignIn.how2":
-    "身份验证器应用可以开启双重验证。个人资料页列出了进入账号的每种方式和每台已登录的设备；更改登录方式时需要验证身份，并会发送邮件通知。访客也可以先用访客账号开始，之后再添加登录方式。",
+    "用身份验证器应用开启双重验证后，用户会获得一组一次性恢复码。个人资料页列出了进入账号的每种方式和每台已登录的设备；更改登录方式时需要验证身份，并会发送邮件通知。访客也可以先用访客账号开始，之后再添加登录方式。",
   "FeaturePageSignIn.authServiceQuestion": "我需要第三方认证服务吗？",
   "FeaturePageSignIn.authServiceAnswer":
     "不需要。Seed 自己的 API 在你的服务器上校验密码、通行密钥、登录验证码以及 Google 和 GitHub 返回的结果，所以不会按用户计费。",
@@ -1057,7 +1107,7 @@ export default {
     "是的。用户可以在个人资料页添加通行密钥并用它登录；服务器只保存其公钥，每个登录挑战只能使用一次。",
   "FeaturePageSignIn.twoFactorQuestion": "Seed 支持双重验证（2FA）吗？",
   "FeaturePageSignIn.twoFactorAnswer":
-    "是的。身份验证器应用会在登录时要求输入一次性验证码，使用 Google 或 GitHub 登录后也一样。",
+    "是的。登录时需要输入身份验证器应用生成的一次性验证码，使用 Google 或 GitHub 登录后也一样。如果设备丢了，你可以用设置时保存的 10 个恢复码中的任意一个登录。每个恢复码只能使用一次。",
   "FeaturePageSignIn.providersOffQuestion": "可以不启用 Google 或 GitHub 登录吗？",
   "FeaturePageSignIn.providersOffAnswer":
     "可以。每种方式在 env 文件中设置好它的两个变量之前都处于关闭状态，不设置就等于关闭。",
@@ -1311,6 +1361,8 @@ export default {
     "Seed 通过 BILLING_TAX 设置在结账时开启 Stripe Tax；税务登记和申报由你负责。",
   "LaunchChecklistItem.billingReceipts": "为每笔付款发送收据和发票。",
   "LaunchChecklistItem.billingReceiptsWhy": "企业客户没有发票就无法报销，他们一定会来要。",
+  "LaunchChecklistItem.billingReceiptsLeft":
+    "在 Stripe 中，检查付款成功和退款的邮件通知设置，然后查看客户门户中的发票历史记录。",
   "LaunchChecklistItem.securityHttpsHsts": "所有页面都通过 HTTPS 提供，并启用 HSTS。",
   "LaunchChecklistItem.securityHttpsHstsWhy":
     "HSTS 让浏览器永远不尝试明文 HTTP，网络上的任何人都无法剥掉加密。",

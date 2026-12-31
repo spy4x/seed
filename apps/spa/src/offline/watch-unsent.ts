@@ -6,7 +6,13 @@ import {
   type OfflineStorage,
   type OfflineTransport,
 } from "./index.ts"
-import { countQueueOnce, type QueueDatabases, sendQueueOnce } from "./send-once.ts"
+import {
+  browserDatabases,
+  countQueueOnce,
+  type QueueDatabases,
+  sendQueueOnce,
+  warnRefused,
+} from "./send-once.ts"
 import {
   countUnsent,
   type UnsentWait,
@@ -14,7 +20,7 @@ import {
   watchUnsent as watchLayerUnsent,
 } from "./unsent.ts"
 
-/** Context of the signed-in session whose queued writes are watched before sign-out. */
+/** Context of the signed-in session whose queued writes are checked before leaving it. */
 export interface WatchUnsentContext {
   userId: number
   transport: OfflineTransport
@@ -43,13 +49,54 @@ export async function watchUnsentSession(context: WatchUnsentContext): Promise<U
   if (running?.userId !== userId) return await watchLeftQueue(context)
   const read = await within(running.loaded.then(() => true), deadlineMs, false)
   if (!isCurrent() || offlineLayer() !== running) return null
-  if (!read) return await watchUnreadLayer(context, running)
-  if (running.entries.value.length + running.tagEntries.value.length === 0) return null
+  if (!read || !running.queueRead.value) return await watchUnreadLayer(context, running)
+  if (running.queued.value.length === 0) return null
   return watchLayerUnsent({
     layer: running,
     online,
     canSend,
   })
+}
+
+/**
+ * A guest move needs positive evidence of an empty queue. In particular, never start the
+ * detached sender here: it deletes refused writes and reports completion.
+ */
+export async function checkGuestWrites(
+  context: Omit<WatchUnsentContext, `transport`>,
+  action: `inspect` | `send`,
+): Promise<`empty` | `pending` | `conflict` | `blocked`> {
+  const { userId, deadlineMs, isCurrent, online, canSend } = context
+  try {
+    if (offlineLayer()?.userId !== userId) {
+      if (!await within(context.forgetting.then(() => true), deadlineMs, false)) return `blocked`
+    }
+    const layer = offlineLayer()
+    if (layer?.userId !== userId) {
+      const count = await countDeviceQueue(context)
+      if (!isCurrent() || offlineLayer() !== layer || typeof count !== `number`) return `blocked`
+      if (count === 0) return `empty`
+      return action === `inspect` ? `pending` : `blocked`
+    }
+    if (!await within(layer.loaded.then(() => true), deadlineMs, false)) return `blocked`
+    const current = () => isCurrent() && offlineLayer() === layer
+    // Startup tolerates read failures, and another tab may have written without notifying us.
+    const refresh = async () =>
+      current() && await within(layer.collections.reload().then(() => true), deadlineMs, false)
+    if (!await refresh() || !current()) return `blocked`
+    const { unsent, conflicts } = countUnsent(layer)
+    if (conflicts) return `conflict`
+    if (!unsent) return `empty`
+    if (action === `inspect`) return `pending`
+    if (!online.value || !canSend()) return `blocked`
+    await layer.runner.kick()
+    if (!await refresh() || !current() || !online.value || !canSend()) return `blocked`
+    const left = countUnsent(layer)
+    if (left.conflicts) return `conflict`
+    return left.unsent || layer.runner.getState().failures ? `blocked` : `empty`
+  } catch {
+    return `blocked`
+  }
 }
 
 /** What `work` resolves to, or `late` when `ms` pass first. Rejects as `work` does. */
@@ -59,20 +106,18 @@ function within<T, L>(work: Promise<T>, ms: number, late: L): Promise<T | L> {
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer))
 }
 
-/**
- * How many writes the queue of `userId` holds on the device, read without a layer: `0` when the
- * device cannot read it within `deadlineMs`. A queue the device cannot read cannot be sent either.
- */
-async function countDeviceQueue(context: WatchUnsentContext): Promise<number> {
-  const { userId, storage, databases, deadlineMs } = context
+/** An unknown database list keeps the deadline policy. A known queue must be proven empty. */
+async function countDeviceQueue(
+  context: Omit<WatchUnsentContext, `transport`>,
+): Promise<number | `unlisted` | `unreadable`> {
+  const { databases = browserDatabases, deadlineMs } = context
   try {
-    const count = await within(countQueueOnce({ userId, storage, databases }), deadlineMs, null)
-    if (count !== null) return count
-    console.warn(`The offline queue could not be read in time.`)
-  } catch (error) {
-    console.warn(`The offline queue could not be read.`, error)
+    const names = await within(databases.list(), deadlineMs, undefined)
+    if (!names) return `unlisted`
+    return await within(countQueueOnce(context, names), deadlineMs, `unreadable` as const)
+  } catch {
+    return `unreadable`
   }
-  return 0
 }
 
 /**
@@ -86,11 +131,11 @@ async function watchUnreadLayer(
 ): Promise<UnsentWait | null> {
   const known = await countDeviceQueue(context)
   if (known === 0 || !context.isCurrent() || offlineLayer() !== layer) return null
-  const read = signal(false)
-  void layer.loaded.then(() => read.value = true)
   return watchQueue({
     counts: () =>
-      read.value ? countUnsent(layer) : { unsent: known, conflicts: 0, reviewGroupId: null },
+      layer.queueRead.value
+        ? countUnsent(layer)
+        : { unsent: typeof known === `number` ? known : 1, conflicts: 0, reviewGroupId: null },
     runner: layer.runner,
     online: context.online,
     canSend: context.canSend,
@@ -106,12 +151,15 @@ async function watchUnreadLayer(
 async function watchLeftQueue(context: WatchUnsentContext): Promise<UnsentWait | null> {
   const { userId, transport, storage, databases, online, canSend, isCurrent } = context
   const count = await countDeviceQueue(context)
-  if (count === 0 || !isCurrent()) return null
-  const unsent = signal(count)
+  if (count === 0 || count === `unlisted` || !isCurrent()) return null
+  // Keep one unresolved change in the dialog until the queue can be read.
+  const unsent = signal(count === `unreadable` ? 1 : count)
   const runner = createSyncRunner({
     async flush() {
       const result = await sendQueueOnce({ userId, transport, storage, databases })
       if (!result.done) return `unreachable`
+      // This warning stays visible on the signed-out page. Never put private titles in it.
+      warnRefused(result.refused.length)
       unsent.value = 0
     },
   })

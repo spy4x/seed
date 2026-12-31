@@ -2,7 +2,7 @@ import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, SIGNED_IN_LANDING } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
-import { mailedCode, signUpWithCode } from "./fixtures/sign-up.ts"
+import { mailedCode, refusedCodeSelected, signUpWithCode } from "./fixtures/sign-up.ts"
 
 const apiBase = "http://app.localhost"
 const lastMailUrl = `${apiBase}/api/test/last-mail`
@@ -154,12 +154,13 @@ test("an account signs in by a code asked for on the code page, and sign-in name
 
     // Once the mail is out, a wrong code is refused under the field, ready for the next try.
     const code = await codeFor(request, email)
-    await enterCode(page, code === "AAAAAAAA" ? "BBBBBBBB" : "AAAAAAAA")
+    const wrong = code === "AAAAAAAA" ? "BBBBBBBB" : "AAAAAAAA"
+    await enterCode(page, wrong)
     await expect(page.locator("[data-e2e=mailed-code-step-code]")).toHaveAttribute(
       "aria-invalid",
       "true",
     )
-    await page.locator("[data-e2e=mailed-code-step-code]").fill("")
+    await refusedCodeSelected(page.locator("[data-e2e=mailed-code-step-code]"), wrong)
 
     await enterCode(page, code)
     await page.waitForURL("/notes")

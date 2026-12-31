@@ -8,35 +8,81 @@ owner gets on the way.
 ## Checkout and webhooks
 
 1. The owner opens the group's **Billing** tab and presses **Start 14-day free trial**, or
-   **Upgrade to Pro** once their trial is used.
-2. The API opens a Stripe checkout with the group's id as its reference.
+   **Upgrade to Pro** once their trial is used. In a product whose free plan allows nothing, the
+   second button is **Continue to payment**, and the tab never names the free plan: a new owner
+   reads "Start with Pro", a group whose plan has ended "No plan".
+2. The API opens a Stripe checkout with the reference `<group id>:<user id>`: the group, and the
+   owner who pays.
 3. Stripe takes the card and returns the browser to `/groups/:groupId/billing?checkout=done`. The
    tab says Stripe is confirming the plan.
 4. Stripe posts `customer.subscription.created` to `POST /api/webhooks/billing`.
 5. The API checks the signature. In one transaction it stores the event id, the subscription and
-   its customer, and records `group.plan.changed` in the outbox when the plan or status changed.
+   its customer. It records `group.plan.changed` in the outbox for the first subscription and when
+   the plan, status or billing period changes or the owner schedules or undoes cancellation.
+   A renewal that only moves the end date sends no notification.
 6. The worker announces the change. Every open page of the group reads the plan again, and the
    owner sees "Your 14-day Pro trial has started" or "You're on Pro".
 
 Later changes, such as a renewal, a failed payment or a cancellation, arrive the same way.
 
+### Invoice history
+
+The migration history row for `2027_02_10_0012_billing_invoices` records when storage became
+available in `migrations.created_at`. Only the updated API writes receipts. Older deliveries,
+including any handled by an older API during deployment or rollback, have unknown amounts.
+There is no backfill.
+
+For each successful invoice, `billing_invoices` keeps the first accepted event's provider time,
+actual amount in minor units, currency and decimals. A free or trial invoice can have a known
+zero amount. Failed attempts create no receipt. The event guard and receipt commit together.
+Several event ids can describe one invoice, so count receipts by invoice id.
+
+The operator's paying groups, revenue and "Never paid" list, and the dashboard's paying numbers,
+read these receipts ([billing-operator.md](billing-operator.md)). A subscription with no receipt
+from its first day has an unknown history and counts as paid if it was ever active.
+
+Customer and subscription references stay inside billing and can be absent. A receipt alone
+never links a customer to a person or group, grants access or changes a plan. One-time purchases
+and refunds keep their own records. The demo seeds synthetic receipts and wipes them nightly.
+
 The webhook keeps these rules:
 
 - A repeated event id changes nothing, so Stripe's retries are safe.
-- A subscription event stores the subscription as Stripe reads it now, not the event's copy, so a
-  late or lost event leaves no stale state. A failed read gets 500, so Stripe retries.
-- An older event never rolls the plan back. Events are ordered by Stripe's `created` second, then by
-  kind: created, updated, deleted.
-- A new subscription replaces the held one when it pays (trialing or active) and the held one does
-  not, or when the held one is cancelled. One that does not pay never replaces a live one.
+- A subscription event reads the current subscription from Stripe. A failed read gets 500, so
+  Stripe retries. After a missed event the plan can stay stale until another event for that
+  subscription arrives or [an operator resends the event](billing-operator.md#rejected-signatures).
+- Events of one subscription are ordered by Stripe's `created` second, then by kind (created,
+  updated, deleted). An older event cannot roll that subscription back.
+- When the held subscription no longer pays, a new trial or active subscription on a known price
+  takes over even if its event predates the held subscription's cancellation or failed payment.
+  Other subscriptions can replace a cancelled one only with a newer or equally ranked event,
+  and a cancellation never replaces another id.
+  When a group or person replaces a cancelled subscription, the webhook records its Stripe id in
+  `billing_replaced_subscriptions`. A late payment for that id stays stale and queues no refund
+  even after the replacement ends. An earlier
+  payment time alone cannot rule out a second checkout. The history starts at deployment because
+  previous replacements left no subscription id in `billing_events`.
 - A new subscription that pays while the held one pays too is a duplicate, such as two checkouts
   paid side by side. The group keeps the held subscription and its Stripe customer. The duplicate
   is recorded in `billing_duplicate_subscriptions`, and the worker's job
   `billing.duplicate-subscription` cancels it at once and refunds its newest payment in full (a
   trial with no payment is only cancelled). The row shows when each step was done and the refund's
-  id. A job the worker gave up on leaves its step's column empty: cancel or refund that
-  subscription in Stripe by hand. After a transfer of ownership the old owner's subscription is no longer held for good, so the
-  new owner's takes over as usual.
+  id. Both steps retry with backoff while Stripe fails, each call with a new idempotency key, since
+  Stripe answers a repeated key with its first answer, an error included. A refund Stripe could not
+  pay out is not recorded: the job logs an error and tries again. A job the worker gave up on is
+  failed on the admin's Jobs page and leaves its step's column empty: cancel or refund that
+  subscription in Stripe by hand. After a transfer of ownership the old owner's subscription is no
+  longer held for good, so the new owner's takes over as usual.
+- A subscription the old owner pays for after a transfer of ownership, from a checkout they left
+  open, never becomes the group's. It is recorded, cancelled and refunded like a duplicate
+  ([Transfer of ownership](billing-operator.md#transfer-of-ownership)).
+- A paying subscription the webhook refuses is logged as an error. The message says whether the
+  worker cancels and refunds it, or an operator has to
+  [cancel it in Stripe](billing-operator.md#fix-it-in-the-stripe-dashboard).
+- A transfer of ownership of a group whose subscription has not ended queues the worker's job
+  `billing.handover-cancel`, which sets that subscription to cancel at the end of its paid period.
+  It retries with backoff and a new key while Stripe fails, and leaves alone a subscription that has
+  ended or belongs to the new owner's customer. The cancel's own event updates the row.
 - A bad signature gets 400. An event the app does not handle gets 200, so Stripe stops sending it.
   A failure while storing gets 500, so Stripe retries.
 
@@ -54,14 +100,23 @@ hold:
 
 The checkout claims the trial in one conditional update of the owner's row (`users.trial_group_id`).
 Two checkouts of two groups opened at once never both get it. A second checkout of the same group
-still gets it.
+still gets it, but not a new group made with its id after the purge removed it: a group counts
+only when it was made before the trial was claimed.
 
 The server decides; the client cannot ask for a trial. Only the owner checks out, so joining
 someone else's group never uses a person's trial.
 
-`GET /api/billing/trial` answers the signed-in person's `{ enabled, used, groupId, days }`. The page
-that creates a group uses it to say whether a trial comes with the new group. The admin panel shows
-when a person used their trial, on the person's Overview tab.
+A [personal plan](billing.md#personal-plans) shares that one trial: a person who used it on a group
+gets none for their own plan, and the reverse. `users.trial_used_at` says the trial is used;
+`trial_group_id` stays empty when the person's own plan got it.
+
+`GET /api/billing/trial` answers the signed-in person's
+`{ enabled, used, groupId, groupName, days }`. `groupId` and `groupName` name the group that got
+the trial, and are `null` once the purge removed it or when a personal plan got it.
+`groupName` is also `null` once the person is no longer a member of that group. The page that
+creates a group uses the answer to say whether a trial comes with the new group, and a group's
+**Billing** tab names the group that got it. The admin panel shows the day a person used their
+trial, on the person's Overview tab.
 
 `BILLING_TRIAL_REQUIRES_CARD=false` starts the trial without a card. If none is added by the trial's
 end, Stripe cancels the subscription and the group goes back to Free. The default, `true`, asks for
@@ -77,6 +132,9 @@ When a renewal charge fails, Stripe marks the subscription `past_due` and retrie
 own schedule. The group keeps its plan for `BILLING_GRACE_DAYS` days (default 7), counted from the
 first past-due event. After that it gets the Free plan's limits. Nothing is deleted.
 
+- If the webhook first sees the failure while checking an older update, grace starts when it
+  sees the failure. The failure event can then move the start back to the actual failure date,
+  even if a retry arrived first. A failure before the last recovery belongs to an earlier period.
 - Later past-due events keep the start. Stripe's `unpaid` counts as past due too, so giving up on
   retries does not restart the clock.
 - A payment that makes the subscription active again brings the plan back at once.
@@ -86,7 +144,9 @@ first past-due event. After that it gets the Free plan's limits. Nothing is dele
   that plan.
 - **Only a subscription that has paid gets the grace period.** A trial whose first charge fails goes
   straight to past due, so the group is on Free from the trial's end. The grace keeps a paying
-  customer whose card expired; it does not lengthen a free trial.
+  customer whose card expired; it does not lengthen a free trial. A late active event still
+  establishes eligibility for grace on that subscription. Reading an active status on a trial
+  event does not.
 
 Stripe's retry window, up to about two months, is a separate clock. The grace period bounds free
 use however long Stripe retries. When the retries end, the setting from step 9 of
@@ -114,11 +174,20 @@ The owner gets three mails. Other members get none.
 
 While a payment has failed, the Billing tab also shows the owner a warning with the grace period's
 end. A failed trial has no grace, so its warning and mail say the group is already on Free and that
-updating the card brings the plan back.
+updating the card brings the plan back. In a product whose free plan allows nothing, the warning
+says the group no longer has a plan.
 
 The webhook queues each mail in the outbox, in the transaction that stores the event. A repeated or
 reordered event queues nothing twice. When a mail's job runs, the worker sends it only if it still
 holds: a payment that went through, an undone cancellation or a converted trial sends nothing.
+
+While payment is past due, the payment failure takes priority. If the plan is still set to end
+when the subscription becomes active or returns to a trial, the owner gets a plan-ending mail.
+Each new recovery can trigger that reminder.
+
+If the owner cancels a trial, the plan-ending mail replaces the charge warning. Undoing the
+cancellation restores the warning on its original date, or on the next worker run if it is already
+due. An owner who already got the warning for that trial end gets no second copy.
 
 The mail goes to the owner's first proven address. An owner with none gets no mail. With mail off,
 nothing is sent.

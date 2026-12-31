@@ -3,8 +3,14 @@
 # VLOGS_SHIP=false (infra/compose/compose.shared.yml). A dollar sign with a name in
 # braces is pasted in from the container's environment as text, before the file is parsed, in
 # comments too. So only values that cannot break the file come in that way: the project name, the
-# address and the credentials in base64. The user name and the password themselves never do.
+# API port, the address and the credentials in base64. The user name and password never do.
 sources:
+  # http_client emits events only for successful responses, including degraded health (200).
+  api_health:
+    type: http_client
+    endpoint: 'http://${PROJECT}-api:${API_PORT:-8000}/api/health'
+    scrape_interval_secs: 30
+    scrape_timeout_secs: 10
   containers:
     type: docker_logs
     # Not the Docker socket: the proxy in front of it, which passes on only the read calls this
@@ -19,19 +25,48 @@ sources:
     exclude_containers: ['${PROJECT}-vector']
 
 transforms:
+  api_heartbeat:
+    type: remap
+    inputs: [api_health]
+    source: '.success = to_unix_timestamp(now())'
+  api_health_metrics:
+    type: log_to_metric
+    inputs: [api_heartbeat]
+    metrics:
+      - type: gauge
+        field: success
+        name: api_last_success_timestamp_seconds
+
   # The alerts count the API's requests from its request log (Deno's own OTLP metrics are in
-  # docs/stack.md, "Monitoring"), whose lines end like `--> GET /api/groups 200 3ms` (@spy4x/server/request-log; the status is wrapped
-  # in a colour code). One counter per status class, api_requests_total{status="2xx"} to "5xx".
-  # A change of that log format stops the counter, and with it the ApiErrors alert:
-  # tests/monitoring-alerts.test.ts runs this pattern over the lines the API's logger writes.
+  # docs/stack.md, "Monitoring"): one JSON line each, whose `msg` ends like
+  # `--> GET /api/groups 200 3ms` (@spy4x/server/request-log). The status is wrapped in a colour
+  # code, and JSON writes its escape character out as the text `\u001b`; the pattern reads the raw
+  # character of a plain text log too. One counter per status class,
+  # api_requests_total{status="2xx"} to "5xx", plus "socket_error" for unexpected socket failures.
+  # Read only the message so quoted requests in error details cannot count as responses.
+  # A change of that log format stops the counter, and
+  # with it the ApiErrors alert: tests/monitoring-alerts.test.ts runs this pattern over the lines
+  # the API's own logger prints.
   api_requests:
     type: remap
     inputs: [containers]
     source: |
       if .container_name != "${PROJECT}-api" { abort }
-      parsed, err = parse_regex(string!(.message), r'--> [A-Z]+ \S+ (?:\x1b\[\d+m)?(?<class>\d)\d\d')
-      if err != null { abort }
-      . = { "status": string!(parsed.class) + "xx" }
+      line = string!(.message)
+      entry = parse_json(line) ?? {}
+      msg = string(entry.msg) ?? line
+      if entry.level == "error" && match(msg, r'^socket request [\w.-]+ failed$') {
+        . = { "status": "socket_error" }
+      } else {
+        parsed, err = parse_regex(msg, r'--> [A-Z]+ \S+ (?:(?:\x1b|\\u001b)\[\d+m)?(?<class>\d)\d\d')
+        if err != null { abort }
+        . = { "status": string!(parsed.class) + "xx" }
+        # The logger omits the query string. Only a complete response can add this second count.
+        if entry.level == null || entry.level == "info" {
+          billing, err = parse_regex(msg, r'^--> POST /api/webhooks/billing (?:\x1b\[\d+m)?(?<code>400|500)(?:\x1b\[0m)? \d{1,3}(?:,\d{3})*m?s$')
+          if err == null { .billing = billing.code }
+        }
+      }
   api_request_metrics:
     type: log_to_metric
     inputs: [api_requests]
@@ -39,6 +74,66 @@ transforms:
       - type: counter
         field: status
         name: api_requests_total
+        tags:
+          status: '{{status}}'
+
+  billing_failures:
+    type: filter
+    inputs: [api_requests]
+    condition: 'exists(.billing)'
+  billing_metrics:
+    type: log_to_metric
+    inputs: [billing_failures]
+    metrics:
+      - type: counter
+        field: billing
+        name: billing_webhook_failures_total
+        tags:
+          status: '{{billing}}'
+
+  # These webhook outcomes return HTTP 200 but need an operator (apps/api/routes/billing-webhook.ts).
+  billing_payments:
+    type: remap
+    inputs: [containers]
+    source: |
+      if .container_name != "${PROJECT}-api" { abort }
+      entry = parse_json(.message) ?? {}
+      if entry.service != "api" || entry.method != "POST" || entry.route != "/api/webhooks/billing" { abort }
+      if entry.level == "warn" && entry.msg == "billing event bills a price no plan maps to" {
+        . = { "outcome": "unknown_price" }
+      } else if entry.level == "error" && entry.msg == "billing refused a paying subscription that nothing cancels; cancel it in Stripe" {
+        . = { "outcome": "refused" }
+      } else if entry.level == "error" && entry.msg == "billing plan was bought twice; refund this payment in Stripe" {
+        . = { "outcome": "bought_twice" }
+      } else { abort }
+  billing_payment_metrics:
+    type: log_to_metric
+    inputs: [billing_payments]
+    metrics:
+      - type: counter
+        field: outcome
+        name: billing_unapplied_payments_total
+        tags:
+          outcome: '{{outcome}}'
+
+  # The website prints `website status=<code>` once per response (apps/mpa/middleware.ts). One
+  # counter per status class, website_requests_total{status="2xx"} to "5xx", read by the
+  # WebsiteErrors alert.
+  website_requests:
+    type: remap
+    inputs: [containers]
+    source: |
+      if .container_name != "${PROJECT}-mpa" { abort }
+      parsed, err = parse_regex(string!(.message), r'^website status=(?<class>[1-5])\d\d$')
+      if err != null { abort }
+      . = { "status": string!(parsed.class) + "xx" }
+  website_request_metrics:
+    type: log_to_metric
+    inputs: [website_requests]
+    metrics:
+      - type: counter
+        field: status
+        name: website_requests_total
         tags:
           status: '{{status}}'
 
@@ -84,7 +179,14 @@ sinks:
   # Scraped by vmagent (infra/configs/vmagent.yml).
   metrics:
     type: prometheus_exporter
-    inputs: [api_request_metrics, backup_metrics, backup_failure_metrics]
+    inputs:
+      - api_health_metrics
+      - api_request_metrics
+      - billing_metrics
+      - billing_payment_metrics
+      - website_request_metrics
+      - backup_metrics
+      - backup_failure_metrics
     address: 0.0.0.0:9598
     # Keep a counter that no request has moved for a day, so a quiet API does not lose its series.
     # The backup's gauge, set once a day, may still drop out between two runs or at a restart:

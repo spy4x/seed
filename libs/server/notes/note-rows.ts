@@ -70,7 +70,7 @@ async function mapTagsOnMove(
     SELECT source.name, source.color
     FROM tags source
     WHERE source.group_id = ${input.fromGroupId}
-      AND source.id IN (SELECT tag_id FROM note_tags WHERE note_id IN ${transaction(noteIds)})
+      AND source.id IN (SELECT tag_id FROM note_tags WHERE note_id = ANY(${noteIds}::uuid[]))
   `
   if (carried.length > 0) {
     const copies = carried.map((tag) => ({
@@ -117,7 +117,7 @@ async function mapTagsOnMove(
     INNER JOIN tags source ON source.id = links.tag_id AND source.group_id = ${input.fromGroupId}
     INNER JOIN tags target
       ON target.group_id = ${input.toGroupId} AND lower(target.name) = lower(source.name)
-    WHERE links.note_id IN ${transaction(noteIds)}
+    WHERE links.note_id = ANY(${noteIds}::uuid[])
     ON CONFLICT DO NOTHING
   `
   await transaction`
@@ -125,7 +125,7 @@ async function mapTagsOnMove(
     USING tags
     WHERE note_tags.tag_id = tags.id
       AND tags.group_id = ${input.fromGroupId}
-      AND note_tags.note_id IN ${transaction(noteIds)}
+      AND note_tags.note_id = ANY(${noteIds}::uuid[])
   `
 }
 
@@ -220,7 +220,7 @@ export async function moveNoteRows(
     WHERE group_id = ${input.fromGroupId}
       AND deleted_at IS NULL
       ${
-    input.noteIds === null ? transaction`` : transaction`AND id IN ${transaction(input.noteIds)}`
+    input.noteIds === null ? transaction`` : transaction`AND id = ANY(${input.noteIds}::uuid[])`
   }
     RETURNING id
   `
@@ -238,7 +238,7 @@ export async function moveNoteRows(
   if (moved.length > 0 && caps && (caps.maxFiles !== null || caps.maxBytes !== null)) {
     const [{ count: movedFiles }] = await transaction<{ count: number }[]>`
       SELECT count(*)::int AS count FROM note_attachments
-      WHERE note_id IN ${transaction(movedIds)}
+      WHERE note_id = ANY(${movedIds}::uuid[])
     `
     if (movedFiles > 0) {
       const kinds = input.attachmentKinds ?? attachmentKinds(NOTES_ON)

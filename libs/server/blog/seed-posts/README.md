@@ -2,16 +2,18 @@
 
 <!-- Seed's own site: see docs/start-a-product.md -->
 
-The posts of seedsaas.com's blog. The worker loads them into the blog's database only when
-`DEMO_MODE=true`, at every start (`libs/server/blog/seed-posts.ts`), and `deno task db:seed` loads
-them in development. A product built on Seed deletes the posts here, but keeps this file
-([docs/start-a-product.md](../../../../docs/start-a-product.md)), and writes its posts in the
-admin app. The Lighthouse run reads none of them: it measures a fixture post in the same format
-(`apps/mpa/lighthouse/posts/`).
+The posts of seedsaas.com's blog. The worker loads them into the blog's database at every start
+when `DEMO_MODE=true` or `BLOG_POST_FILES=true` (`libs/server/blog/seed-posts.ts`), and
+`deno task db:seed` loads them in development. A product built on Seed deletes the posts here, but
+keeps this file ([docs/start-a-product.md](../../../../docs/start-a-product.md)). It then writes its
+posts in the admin app, or
+[keeps them as files here](../../../../docs/blog.md#posts-kept-as-files). The Lighthouse run reads
+none of them: it measures a fixture post in the same format (`apps/mpa/lighthouse/posts/`).
 
 One Markdown file per post and language, named `<slug>.md`. The file is the source: a load
 updates the post to match its file, and an edit made in the admin app to one of these posts is
-overwritten at the next start. A post whose file is deleted stays in the database.
+overwritten at the next start. A post whose file is deleted stays in the database. A post deleted
+in the admin app comes back until its file is deleted too, and is not mailed a second time.
 
 ```markdown
 ---

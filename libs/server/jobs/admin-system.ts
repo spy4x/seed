@@ -12,6 +12,7 @@
 
 import type postgres from "postgres"
 import { ADMIN_FAILED_JOBS_DAYS } from "@domain/identity"
+import { visibleErrorCode } from "./admin-jobs.ts"
 
 /** What the backup service records after a backup finished well, in `backup_status.target`. */
 export const BACKUP_TARGET_DATABASE = "database"
@@ -49,9 +50,9 @@ export interface QueueCounts {
 
 /**
  * How many outbox rows are in each state. A claim moves `available_at` past now for its lease, so
- * a row is due only while no worker holds it. `running` counts first attempts under a lease; a
- * retry, waiting or running, counts as `retrying`, because a lease and a back-off look alike in the
- * table. `failed` counts rows given up in the last {@link ADMIN_FAILED_JOBS_DAYS} days; a row an
+ * a row is due only while no worker holds it. A claimed row with a future due time counts as
+ * `running` unless it has a visible error. Unfinished rows with a visible error count as
+ * `retrying`. `failed` counts rows given up in the last {@link ADMIN_FAILED_JOBS_DAYS} days; a row an
  * operator cancelled is not one.
  */
 export async function readQueueCounts(sql: postgres.Sql): Promise<QueueCounts> {
@@ -65,9 +66,9 @@ export async function readQueueCounts(sql: postgres.Sql): Promise<QueueCounts> {
       )::int AS scheduled,
       count(*) FILTER (
         WHERE processed_at IS NULL AND available_at > now() AND claimed_at IS NOT NULL
-          AND last_error_code IS NULL
+          AND ${visibleErrorCode(sql)} IS NULL
       )::int AS running,
-      count(*) FILTER (WHERE processed_at IS NULL AND last_error_code IS NOT NULL)::int
+      count(*) FILTER (WHERE processed_at IS NULL AND ${visibleErrorCode(sql)} IS NOT NULL)::int
         AS retrying,
       count(*) FILTER (
         WHERE processed_at >= now() - make_interval(days => ${ADMIN_FAILED_JOBS_DAYS})

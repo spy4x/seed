@@ -120,6 +120,50 @@ async function refusal(promise: Promise<unknown>): Promise<unknown> {
   throw new Error("expected the move to be refused")
 }
 
+Deno.test("moving chosen notes leaves the other live notes in the source", async () => {
+  await withSchema(async (sql) => {
+    const { editor, from, to, ids, notes } = await seed(sql, ["stay", "move"])
+    await notes.move({ fromGroupId: from, toGroupId: to, noteIds: [ids[1]] }, editor, null)
+    expect(await liveTitles(sql, from)).toEqual(["stay"])
+    expect(await liveTitles(sql, to)).toEqual(["move"])
+  })
+})
+
+Deno.test("moving all of a group's 65,535 notes keeps tags and attachments (#2632)", async () => {
+  await withSchema(async (sql) => {
+    const { editor, from, to, ids, notes } = await seed(sql, ["tagged"])
+    await sql`
+      INSERT INTO notes (id, group_id, title, body, change_sequence)
+      SELECT uuidv7(), ${from}, 'Note ' || n, '', 1 FROM generate_series(1, 65534) n
+    `
+    await link(sql, ids[0], await insertTag(sql, from, "Work", editor))
+    const tag = await insertTag(sql, to, "Work", editor)
+    const file = uuidV7()
+    await sql`
+      INSERT INTO note_attachments (
+        id, note_id, object_key, name, content_type, size_bytes, created_by_user_id
+      ) VALUES (
+        ${file}, ${ids[0]}, ${`attachments/${file}`}, 'a.pdf', 'application/pdf', 10, ${editor}
+      )
+    `
+
+    const mover = new PostgresGroupDataMover(sql, [noteMovable])
+    const result = await mover.moveAll({ fromGroupId: from, toGroupId: to }, editor, {
+      maxNotes: 65_535,
+      maxAttachments: 1,
+      storageBytes: 10,
+    }).catch((error: Error) => error.message)
+    expect(result).toEqual({ moved: 65_535, counts: { notes: 65_535 } })
+    expect(await notes.count(from)).toBe(0)
+    expect(await notes.count(to)).toBe(65_535)
+    expect(await tagIdsOf(sql, ids[0])).toEqual([tag])
+    const attachments = new PostgresAttachmentRepository(sql, noteAttachmentKind, [
+      noteAttachmentKind,
+    ])
+    expect(await attachments.usage(to)).toEqual({ files: 1, bytes: 10 })
+  })
+})
+
 Deno.test("moving all of a group's data", async (t) => {
   await withSchema(async (sql) => {
     const mover = new PostgresGroupDataMover(sql, [noteMovable])
@@ -170,7 +214,7 @@ Deno.test("moving all of a group's data", async (t) => {
           SELECT details, request_id FROM audit_events
           WHERE group_id = ${from} AND event_kind = 'group.data_moved_out'
         `
-        expect(audit.details).toEqual({ notes: 2, count: 2, groupName: "Target" })
+        expect(audit.details).toEqual({ notes: 2, count: 2 })
         expect(audit.requestId).toBe("req-1")
         const [stamp] = await sql<{ changeSequence: string }[]>`
           SELECT change_sequence::text AS change_sequence FROM notes WHERE id = ${ids[0]}

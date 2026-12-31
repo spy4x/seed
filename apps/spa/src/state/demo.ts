@@ -8,6 +8,12 @@ import type { RuntimeConfig, SignUpMode } from "../runtime-config.ts"
  */
 export const demoMode = signal(false)
 
+/** Without the runtime config, guest entry cannot tell whether to show the demo notice. */
+export const configUnavailable = signal(false)
+
+/** The real product's sign-up page, from `/config.json`, which the demo's guest banner links to. */
+export const demoSignUpUrl = signal<string | null>(null)
+
 /** Whether this is a development build (Vite's `import.meta.env.DEV`); `main.tsx` sets it. */
 export const devBuild = signal(false)
 
@@ -42,10 +48,19 @@ export function guestsOffered(config: Pick<RuntimeConfig, `guest` | `signUp`>): 
 
 /**
  * The public website's origin, such as `https://www.example.com`, from `/config.json`'s `site`
- * (`MPA_DOMAIN`), or `null` without a website. The line under "Try it now" links to its terms and
- * privacy notice.
+ * (`MPA_DOMAIN`), or `null` without a website. Sign-up links to its terms, privacy notice and
+ * pricing page.
  */
 export const siteOrigin = signal<string | null>(null)
+
+/**
+ * `/config.json`'s `securityPage` (`SECURITY_PAGE`) as it was written: the website's page on how
+ * data is protected, or `null` without one. Sign-up links to it when `securityPagePath` takes it.
+ */
+export const securityPage = signal<string | null>(null)
+
+/** Whether this server sells plans (`billingOn`), so sign-up says what an account costs. */
+export const billingMode = signal(false)
 
 /**
  * The website's origin from its host and the environment: plain HTTP only in development, as the

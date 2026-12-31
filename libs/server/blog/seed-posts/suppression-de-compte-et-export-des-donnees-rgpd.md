@@ -192,8 +192,7 @@ couvre le reste.
 ## Que ne fait pas encore Seed ?
 
 - **Il manque quelques détails à l'export.** La correspondance des colonnes, les options, les choix
-  et les lignes ignorées de chaque import ([#1046](https://github.com/spy4x/seed/issues/1046)), et
-  le forfait offert à un groupe ([#1437](https://github.com/spy4x/seed/issues/1437)).
+  et les lignes ignorées de chaque import ([#1046](https://github.com/spy4x/seed/issues/1046)).
 - **Pas d'export de groupe avec un jeton d'API.** Un script ne peut pas encore télécharger un groupe
   pour sa propre sauvegarde ([#1426](https://github.com/spy4x/seed/issues/1426)).
 - **Un opérateur ne peut supprimer le compte de personne.** Le panneau d'administration ne supprime

@@ -34,6 +34,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 const SHARING_MIGRATION = `2026_12_15_0002_blog_sharing_channels.sql`
 const AUTO_POST_MIGRATION = `2026_12_16_0002_blog_auto_post.sql`
+const YOUTUBE_MIGRATION = `2027_01_28_0005_blog_youtube_channel.sql`
 
 /** Runs `body` against a copy of the migrated database, and drops the copy after. */
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
@@ -350,6 +351,52 @@ Deno.test(`sharing: channel writes check names, source tags and versions, and a 
   })
 })
 
+Deno.test(`sharing: the database takes a YouTube channel, whose row is marked posted by hand, and still refuses an unknown kind`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const id = uuidV7()
+    const address = `https://www.youtube.com/@seed`
+    await sharing.createChannel(id, channel(`video`, { kind: `youtube`, address }), maya)
+    const postId = await livePost(sql, maya, post(`filmed`))
+    const url = `https://youtu.be/abc`
+    await sharing.setShares(postId, [id], {
+      status: `posted`,
+      url,
+      skipReason: null,
+      sharedAt: null,
+      restore: null,
+    }, maya)
+    expect(await shareOf(sql, postId))
+      .toEqual([{ status: `posted`, url, automatic: false, error: null }])
+
+    await expect(sql`UPDATE blog_channels SET kind = 'myspace' WHERE id = ${id}`)
+      .rejects.toThrow(`blog_channels_kind_check`)
+  })
+})
+
+Deno.test(`sharing: the YouTube migration keeps the channels there, adds the kind, and can run again`, async () => {
+  const names = migrationNames()
+  const at = names.indexOf(YOUTUBE_MIGRATION)
+  expect(at).toBeGreaterThan(0)
+  await withMigrations(async (sql) => {
+    const add = (kind: string) =>
+      sql`
+        INSERT INTO blog_channels (id, name, kind, address, utm_source, languages)
+        VALUES (${uuidV7()}, ${kind}, ${kind}, 'https://example.com', ${kind}, '{en}')
+      `
+    await add(`linkedin`)
+    await expect(add(`youtube`)).rejects.toThrow(`blog_channels_kind_check`)
+    await applyMigrations(sql, [YOUTUBE_MIGRATION])
+    await add(`youtube`)
+    await applyMigrations(sql, [YOUTUBE_MIGRATION])
+    await add(`other`)
+    await expect(add(`myspace`)).rejects.toThrow(`blog_channels_kind_check`)
+    expect(await sql`SELECT kind FROM blog_channels ORDER BY kind`)
+      .toEqual([{ kind: `linkedin` }, { kind: `other` }, { kind: `youtube` }])
+  }, names.slice(0, at))
+})
+
 Deno.test(`sharing: the gaps count old posts, cover translations, respect start dates and drop archived channels`, async () => {
   await withSchema(async (sql) => {
     const maya = await operator(sql)
@@ -382,6 +429,95 @@ Deno.test(`sharing: the gaps count old posts, cover translations, respect start 
     expect(Object.keys((await sharing.gaps()).toDo)).toHaveLength(3)
     await sharing.archiveChannel(third.id, 1, true, maya)
     expect(await sharing.gaps()).toEqual({ activeChannels: 2, toDo: {} })
+  })
+})
+
+Deno.test(`sharing: a pending publish excludes suggested rows and Dev.to translations`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const devto = await sharing.createChannel(
+      uuidV7(),
+      channel(`devto`, { kind: `devto`, autoPost: true }),
+      maya,
+    )
+    const telegram = await sharing.createChannel(
+      uuidV7(),
+      channel(`telegram`, { kind: `telegram`, autoPost: true }),
+      maya,
+    )
+    const original = await livePost(sql, maya, post(`original`))
+    const german = await livePost(
+      sql,
+      maya,
+      post(`german`, { language: `de`, translationOf: original }),
+    )
+    expect((await sharing.postSharing(german))?.posting).toEqual(new Set([telegram.id]))
+
+    const change = { url: null, skipReason: null, sharedAt: null, restore: null }
+    await sharing.setShares(original, [telegram.id], { ...change, status: `suggested` }, maya)
+    expect((await sharing.postSharing(original))?.posting).toEqual(new Set([devto.id]))
+    expect((await sharing.postSharing(german))?.posting).toEqual(new Set())
+    await sharing.setShares(german, [telegram.id], { ...change, status: `todo` }, maya)
+    expect((await sharing.postSharing(german))?.posting).toEqual(new Set([telegram.id]))
+  })
+})
+
+Deno.test(`sharing: none deletes only rows without results`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const first = await sharing.createChannel(uuidV7(), channel(`first`), maya)
+    const second = await sharing.createChannel(uuidV7(), channel(`second`), maya)
+    const postId = await livePost(sql, maya, post(`results`))
+    const ids = [first.id, second.id]
+    const change = { url: null, skipReason: null, sharedAt: null, restore: null }
+    await sharing.setShares(postId, ids, { ...change, status: `posted` }, maya)
+    await sharing.enterResults(postId, first.id, {
+      views: 12,
+      reactions: null,
+      comments: null,
+      score: null,
+    }, maya)
+    await sharing.setShares(postId, ids, { ...change, status: `none` }, maya)
+    const read = await sharing.postSharing(postId)
+    expect([...read!.own.keys()]).toEqual([first.id])
+    expect(read!.results.get(read!.own.get(first.id)!.id)?.views).toBe(12)
+  })
+})
+
+Deno.test(`sharing: setShares rejects a draft without writing a row`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const { id } = await sharing.createChannel(uuidV7(), channel(`manual`), maya)
+    const draft = uuidV7()
+    await new PostgresBlogRepository(sql).create(draft, post(`draft`), maya)
+    await expect(sharing.setShares(draft, [id], {
+      status: `todo`,
+      url: null,
+      skipReason: null,
+      sharedAt: null,
+      restore: null,
+    }, maya)).rejects.toMatchObject({ code: `NOT_PUBLISHED` })
+    expect(await shareOf(sql, draft)).toEqual([])
+  })
+})
+
+Deno.test(`sharing: a manual edit clears the automatic flag on an existing share`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const sharing = new PostgresSharingRepository(sql)
+    const { id } = await sharing.createChannel(uuidV7(), channel(`devto`, { kind: `devto` }), maya)
+    const postId = await livePost(sql, maya, post(`manual`))
+    const posted = { status: `posted`, url: null, skipReason: null, sharedAt: null } as const
+    await sharing.setShares(postId, [id], {
+      ...posted,
+      restore: { automatic: true, error: null },
+    }, maya)
+    expect((await shareOf(sql, postId))[0].automatic).toBe(true)
+    await sharing.setShares(postId, [id], { ...posted, restore: null }, maya)
+    expect((await shareOf(sql, postId))[0].automatic).toBe(false)
   })
 })
 

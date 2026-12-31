@@ -174,7 +174,8 @@ function buildApp(options: Options = {}) {
       operatorId,
       requestId,
       limit,
-    ) => (calls.push([`retryAll`, operatorId, requestId, limit]), Promise.resolve(3)),
+      match,
+    ) => (calls.push([`retryAll`, operatorId, requestId, limit, match]), Promise.resolve(3)),
     runRepeatingNow: (kind, operatorId, requestId) => (
       calls.push([`runRepeatingNow`, kind, operatorId, requestId]),
         Promise.resolve({ outcome, id: outcome === AdminJobActionOutcome.Done ? JOB_ID : null })
@@ -409,6 +410,23 @@ describe(`jobs routes`, () => {
     const response = await send(app, `POST`, `/jobs/retry-failed`)
 
     expect(await response.json()).toEqual({ retried: 3 })
-    expect(calls).toEqual([[`retryAll`, 7, `req-test-1`, ADMIN_JOBS_RETRY_ALL_MAX]])
+    expect(calls).toEqual([[`retryAll`, 7, `req-test-1`, ADMIN_JOBS_RETRY_ALL_MAX, null]])
+  })
+
+  it(`limits retries to the confirmed count and applies the list search`, async () => {
+    const { app, calls } = buildApp()
+    await send(app, `POST`, `/jobs/retry-failed?q=+email+reset+&limit=4`)
+    expect(calls).toEqual([[`retryAll`, 7, `req-test-1`, 4, {
+      kinds: [`auth.password-reset-mail`],
+      text: `email reset`,
+    }]])
+  })
+
+  it(`rejects invalid retry limits without starting jobs`, async () => {
+    const { app, calls } = buildApp()
+    for (const value of [``, `0`, `1.5`, `501`, `invalid`]) {
+      expect((await send(app, `POST`, `/jobs/retry-failed?limit=${value}`)).status).toBe(400)
+    }
+    expect(calls).toEqual([])
   })
 })

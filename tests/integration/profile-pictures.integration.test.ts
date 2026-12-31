@@ -40,7 +40,7 @@ async function givePicture(sql: postgres.Sql, userId: number): Promise<string> {
   return id
 }
 
-/** Marks picture `id` processed into one WebP width, as the worker would (#464). */
+/** Marks picture `id` processed into one WebP width, as the worker would. */
 async function processed(sql: postgres.Sql, id: string) {
   await sql`UPDATE images SET processed_at = now() WHERE id = ${id}`
   await sql`

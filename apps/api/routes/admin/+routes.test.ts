@@ -13,6 +13,7 @@ import {
 import type { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { AdminActionKind, AdminActOutcome, type AdminService } from "@api/services/admin.ts"
 import type { APIContext } from "../../_types.ts"
+import { OpenUploads } from "../../middlewares/open-uploads.ts"
 import { buildAuthData } from "../../_testing/fake-auth.ts"
 import {
   API_URL,
@@ -107,10 +108,16 @@ function buildApp(
   }
   const context = {
     limit: passThrough,
+    uploads: new OpenUploads(),
     emit: (event: UserSignedOutEvent) => emitted.push(event),
     now: () => new Date(stats.generatedAt),
     catalog: { on: true, settings: CATALOG_DEFAULT_SETTINGS },
-    websiteStats: { setup: null, missing: [], itemPath: `/{slug}` },
+    websiteStats: {
+      setup: null,
+      missing: [],
+      itemPath: `/{slug}`,
+      app: { setup: null, missing: [] },
+    },
   }
   // The real registry, with the two modules that read data swapped for fakes of their services.
   const modules = ADMIN_API_MODULES.map((module) => {
@@ -131,8 +138,14 @@ function buildApp(
       case `stats`:
         return createAdminWebsiteStatsRoutes({
           limit: passThrough,
-          read:
-            () => (calls.push(["website-stats"]), Promise.resolve({ state: `off`, missing: [] })),
+          read: () => (
+            calls.push(["website-stats"]),
+              Promise.resolve({
+                state: `off`,
+                missing: [],
+                activation: { state: `off`, missing: [] },
+              })
+          ),
           readItem:
             () => (calls.push(["website-item-stats"]), Promise.resolve({ state: `failed` })),
         })
@@ -165,6 +178,7 @@ const ROUTES = [
   { method: "DELETE", path: "/admin/users/42" },
   { method: "GET", path: "/admin/billing/figures" },
   { method: "GET", path: "/admin/billing/customers?status=all" },
+  { method: "GET", path: "/admin/billing/never-paid" },
   { method: "GET", path: "/admin/billing/0199f0a0-0000-7000-8000-000000000001" },
   { method: "GET", path: "/admin/billing/0199f0a0-0000-7000-8000-000000000001/payment" },
   { method: "POST", path: "/admin/billing/0199f0a0-0000-7000-8000-000000000001/refund" },
@@ -311,6 +325,7 @@ describe("operator area routes", () => {
       "blog",
       "contact-links",
       "catalog",
+      "feedback",
       "audit",
       "jobs",
       "imports",

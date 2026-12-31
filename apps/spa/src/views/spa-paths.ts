@@ -1,6 +1,6 @@
 import { matchRoute } from "wouter-preact"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { pageTitle } from "@ui/brand.ts"
+import { pageTitle } from "@ui/shell/brand.ts"
 
 /**
  * Every route of the SPA, in the order the router tries them, and who may open it. `app.tsx` draws
@@ -52,6 +52,8 @@ export const SPA_ROUTES = {
   "/groups/:groupId/:tab?": { open: false, title: "GroupEditor.title" },
   // An invitation is answered once signed in or signed up.
   "/invite/:token": { open: false, title: "AuthScreen.invitedTitle" },
+  // A referral link: keeps its code for a signed-out visitor's sign-up, which it opens.
+  "/r/:code": { open: true, title: "AuthScreen.signUpTitle" },
   "/notifications": { open: false, title: "NotificationsScreen.title" },
   // `/overview` opens the selected group's overview.
   "/overview": { open: false, title: "OverviewScreen.title" },
@@ -63,9 +65,13 @@ export const SPA_ROUTES = {
   "/notes": { open: false, title: "Notes.title" },
   "/notes/new": { open: false, title: "NewNote.title" },
   "/notes/:noteId": { open: false, title: "NoteEditor.title" },
+  // Writes a comment under a blog post. The website's post page links here; no page of the app does.
+  "/blog/:slug/comment": { open: false, title: "BlogComment.title" },
   // The create-only API token page. Not `/api-tokens/new`: the proxy sends every address that
   // starts with `/api` to the API, so a reload there would never reach the SPA.
   "/tokens/new": { open: false, title: "ApiTokenNewScreen.title" },
+  // The server's address for an app, and the Client ID and secret made for one.
+  "/apps/new": { open: false, title: "AppNewScreen.title" },
   // A file import's picker (`?kind=notes`), before an import's page, which would take "new" for
   // its id. The pages name no kind, so they stay routed with the notes off.
   "/imports/new": { open: false, title: "Import.title" },
@@ -95,8 +101,10 @@ export function isNotesRoute(path: SpaRoutePath): boolean {
 }
 
 /** The routes the router tries, in order: with `notes` off, none of {@link isNotesRoute}. */
-export function spaRoutePaths(notes: boolean): SpaRoutePath[] {
-  return notes ? SPA_ROUTE_PATHS : SPA_ROUTE_PATHS.filter((path) => !isNotesRoute(path))
+export function spaRoutePaths(notes: boolean, referrals = false): SpaRoutePath[] {
+  return SPA_ROUTE_PATHS.filter((path) =>
+    (notes || !isNotesRoute(path)) && (referrals || path !== `/r/:code`)
+  )
 }
 
 /** The first part of a path or pattern: `notes` of `/notes/:noteId`, and `""` of `/`. */
@@ -156,8 +164,11 @@ export function spaPageTitle(
   path: string,
   notes: boolean,
   parser: Parameters<typeof matchRoute>[0],
+  referrals = false,
 ): string {
-  const route = spaRoutePaths(notes).find((pattern) => matchRoute(parser, pattern, path)[0])
+  const route = spaRoutePaths(notes, referrals).find((pattern) =>
+    matchRoute(parser, pattern, path)[0]
+  )
   const key = route && SPA_ROUTES[route].title
   return pageTitle(key && t.t(key))
 }

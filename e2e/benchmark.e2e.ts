@@ -1,3 +1,5 @@
+import { seedGroup } from "./fixtures/commands.ts"
+import { seedNote } from "./fixtures/notes.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
@@ -23,18 +25,15 @@ async function cleanup(request: APIRequestContext, email: string): Promise<void>
 /** A group of the person's with `count` notes, made through the normal API. */
 async function smallGroup(page: Page, name: string, count: number): Promise<string> {
   const id = uuidV7()
-  const created = await page.request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id, name },
-  })
-  expect(created.status(), await created.text()).toBe(201)
+  await seedGroup(page.request, headers, { id, name })
   await payForGroup(page.request, apiBase, id)
   for (let index = 1; index <= count; index++) {
-    const note = await page.request.post(`${apiBase}/api/groups/${id}/notes`, {
-      headers,
-      data: { id: uuidV7(), title: `Bench note ${index}`, body: `Body ${index}` },
+    await seedNote(page.request, headers, {
+      groupId: id,
+      id: uuidV7(),
+      title: `Bench note ${index}`,
+      body: `Body ${index}`,
     })
-    expect(note.status(), await note.text()).toBe(201)
   }
   return id
 }
@@ -45,7 +44,10 @@ async function pressOnPage(page: Page, key: string): Promise<void> {
   await page.keyboard.press(key)
 }
 
-test("runs every measure on a small group with r and gives one results line without the person in it, and r runs nothing with the single keys off", async ({ page, request }) => {
+// Keep the service worker from handling the module request before Playwright can abort it.
+test.use({ serviceWorkers: "block" })
+
+test("retries a failed benchmark load, runs every measure on a small group with r and gives one results line without the person in it, and r runs nothing with the single keys off", async ({ page, request }) => {
   const email = `bench-${uuidV7()}@example.com`
   try {
     const signedUp = await signUpWithCode(request, `${apiBase}/api/auth/password/sign-up`, {
@@ -57,7 +59,19 @@ test("runs every measure on a small group with r and gives one results line with
     await expect(page.locator("[data-e2e=shell-ws-status]")).toHaveText("Online")
     const groupId = await smallGroup(page, "Bench small", 6)
 
-    await gotoApp(page, "/benchmark", page.locator("[data-e2e=benchmark-run]"))
+    await page.route(
+      (url) => url.pathname.endsWith("/BenchmarkView.tsx"),
+      (route) => route.abort(),
+      { times: 1 },
+    )
+    const error = page.getByRole("alert").filter({ hasText: "Could not open the benchmark" })
+    await gotoApp(page, "/benchmark", error)
+    await gotoApp(
+      page,
+      "/benchmark",
+      page.locator("[data-e2e=benchmark-run]"),
+      () => page.getByRole("button", { name: "Try again" }).click(),
+    )
     // No group here has more than 1,000 notes, so the page offers the generator's command.
     await expect(page.locator("[data-e2e=benchmark-no-large-group]")).toContainText(
       `deno task load:group M --member ${email}`,
@@ -75,10 +89,12 @@ test("runs every measure on a small group with r and gives one results line with
     const states = Object.values(results.measures).map((measure) =>
       (measure as { state: string }).state
     )
-    expect(states).toHaveLength(10)
+    expect(states).toHaveLength(11)
     // Chromium reports memory and storage; a measure it does not report stays "unavailable".
     expect(states.every((state) => state === "done" || state === "unavailable")).toBe(true)
     expect(results.measures.download.ms).toBeGreaterThan(0)
+    expect(results.measures.steadyScroll.droppedPercent).toBeGreaterThanOrEqual(0)
+    expect(results.measures.scroll.droppedPercent).toBeGreaterThanOrEqual(0)
     expect(results.errors).toEqual([])
     expect(line).not.toContain(email)
     expect(line).not.toContain(groupId)

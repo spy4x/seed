@@ -10,6 +10,7 @@ import { REGION_FORMAT_LOCALES } from "@spy4x/time/locale"
 import { canonicalValidTimeZoneOrNull } from "@spy4x/time/tz"
 import type postgres from "postgres"
 import { isLanguage, LANGUAGES, preferencesDefinition } from "@domain/identity"
+import { seedAutomaticLocale } from "@platform/automatic-locale.ts"
 import type { MailReader } from "./mail.ts"
 
 /** What is known of a reader: their saved preferences, their first device, and the request. */
@@ -27,9 +28,10 @@ export interface MailReaderSource {
 /**
  * The reader of a mail. The language is the saved one, else the language of the page that asked
  * for the mail, else the one the first device's region format speaks, else English. The region
- * format is the saved one, else the first device's, else the language's own. The zone is the
- * saved one, else the first device's, else unknown. A value outside what the apps offer is
- * skipped as if it were not saved.
+ * format is the saved one, else the apps' automatic choice ({@link seedAutomaticLocale}), which
+ * takes the first device's only when it speaks the language. The zone is the saved one, else the
+ * first device's, else unknown. A value outside what the apps offer is skipped as if it were not
+ * saved.
  */
 export function mailReader(source: MailReaderSource): MailReader {
   const saved = preferencesDefinition.resolve(source.preferences).value
@@ -41,7 +43,7 @@ export function mailReader(source: MailReaderSource): MailReader {
     (firstLocale ? negotiateLanguage(firstLocale, LANGUAGES, `en`) : `en`)
   return {
     language,
-    locale: saved.locale ?? firstLocale ?? language,
+    locale: saved.locale ?? seedAutomaticLocale(language, firstLocale ? [firstLocale] : []),
     timeZone: canonicalValidTimeZoneOrNull(saved.timeZone ?? ``) ??
       canonicalValidTimeZoneOrNull(source.firstTimeZone ?? ``),
     hourCycle: saved.hourCycle,

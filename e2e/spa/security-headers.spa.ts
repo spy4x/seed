@@ -1,3 +1,4 @@
+import { seedNote } from "../fixtures/notes.ts"
 import { type APIResponse, expect, test } from "@playwright/test"
 import { gotoApp, signIn } from "../fixtures/app.ts"
 import { refusalSource, watchCspViolations } from "../fixtures/csp.ts"
@@ -33,7 +34,8 @@ function expectSecurityHeaders(response: APIResponse) {
   // font-src and fonts fall back to default-src 'self'.
   expect(policy).not.toContain("font-src")
   // The origin of the container's SPA_ERROR_REPORT_DSN, and nothing else beyond the app itself.
-  expect(directives).toContain(`connect-src 'self' ${TRACKER}`)
+  // With Umami disabled, nginx expands its origin to an empty string, leaving one space.
+  expect(directives).toContain(`connect-src 'self' ${TRACKER} `)
   // The app's own files and the two inline blocks of the built page, each by its hash. The bot
   // check is off here, so its nginx variable adds only a blank and no Cloudflare origin
   // (docs/bot-check.md).
@@ -166,11 +168,12 @@ test("a signed-in walk through the app meets no refusal under the content securi
     const selected = await page.request.get("/api/groups/selected")
     const { groupId } = await selected.json()
     const noteId = uuidV7()
-    const note = await page.request.post(`/api/groups/${groupId}/notes`, {
-      headers,
-      data: { id: noteId, title: "Under the policy", body: "" },
+    await seedNote(page.request, headers, {
+      groupId,
+      id: noteId,
+      title: "Under the policy",
+      body: "",
     })
-    expect(note.status(), await note.text()).toBe(201)
     await gotoApp(page, "/groups", page.locator("[data-e2e=shell-ws-status]"))
     await gotoApp(page, `/groups/${groupId}`, page.locator("[data-e2e=group-general-name]"))
     await gotoApp(page, "/notes", page.locator("[data-e2e=note-new]"))

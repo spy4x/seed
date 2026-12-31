@@ -3,6 +3,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { walk } from "@std/fs/walk"
 import { fromFileUrl } from "@std/path"
+import { guideProblems } from "../../infra/scripts/early-guards.ts"
 import { renderApiDocs } from "./api-docs.ts"
 import { REPOSITORY_URL } from "./brand.ts"
 import {
@@ -11,6 +12,7 @@ import {
   firstSentence,
   isPublishedDoc,
   PUBLISHED_GUIDES,
+  PUBLISHED_IMAGES,
   readDoc,
   rewriteDocLinks,
 } from "./docs-site.ts"
@@ -31,7 +33,10 @@ const guide = (file: string, slug: string, text = `# ${slug}\n`) => ({
 const GUIDES = [{
   title: `Guides`,
   docs: [
-    guide(`docs/fixture-install.md`, `install`, `# Install\n\n## Releases\n`),
+    {
+      ...guide(`docs/fixture-install.md`, `install`, `# Install\n\n## Releases\n`),
+      pictures: { "fixture.svg": `<svg/>` },
+    },
     guide(`docs/fixture-models.md`, `models`, `# Models\n\n## 2. Database: \`libs/server/db/\`\n`),
   ],
 }]
@@ -45,6 +50,26 @@ describe(`rewriteDocLinks`, () => {
     expect(rewrite(`./fixture-install.md#releases`, german)).toBe(
       `<p><a href="/de/docs/install#releases">x</a></p>`,
     )
+  })
+
+  it(`points a relative picture at /docs/<file>, in no language, and leaves an address elsewhere alone`, () => {
+    const picture = (src: string, localize = english, self?: string) =>
+      rewriteDocLinks(`<p><img src="${src}" alt="x"></p>`, localize, self, GUIDES)
+
+    expect(picture(`fixture.svg`)).toBe(`<p><img src="/docs/fixture.svg" alt="x"></p>`)
+    expect(picture(`./fixture.svg`, german, `install`)).toBe(
+      `<p><img src="/docs/fixture.svg" alt="x"></p>`,
+    )
+    for (
+      const src of [`https://example.com/a.svg`, `data:image/svg+xml,x`, `//example.com/a.svg`]
+    ) {
+      expect(picture(src, german, `install`), src).toBe(`<p><img src="${src}" alt="x"></p>`)
+    }
+  })
+
+  it(`points a link to a published picture at /docs/<file>, in no language, and any other picture at GitHub`, () => {
+    expect(rewrite(`fixture.svg`, german)).toBe(`<p><a href="/docs/fixture.svg">x</a></p>`)
+    expect(rewrite(`x.svg`, german)).toContain(`href="${REPOSITORY_URL}/blob/main/docs/x.svg"`)
   })
 
   it(`points the API reference's file at its page`, () => {
@@ -186,6 +211,7 @@ describe(`the published guides`, () => {
         let ok: boolean
         if (path === ``) ok = hash !== undefined && own.has(hash)
         else if (path === `/docs/api`) ok = hash === undefined || api.has(hash)
+        else if (PUBLISHED_IMAGES.has(path.slice(`/docs/`.length))) ok = hash === undefined
         else if (path.startsWith(`/docs/`)) {
           const target = readDoc(path.slice(`/docs/`.length), english)
           ok = target !== undefined &&
@@ -210,6 +236,17 @@ describe(`the published guides`, () => {
 
     expect(walk(DOC_SLUGS[0], `next`)).toEqual([...DOC_SLUGS])
     expect(walk(DOC_SLUGS.at(-1)!, `previous`)).toEqual([...DOC_SLUGS].reverse())
+  })
+})
+
+describe(`the guides' source`, () => {
+  it(`wraps every prose line of docs/*.md at 100 columns, outside fences, tables and pointers`, async () => {
+    const tooLong: string[] = []
+    for await (const { name, isFile } of Deno.readDir(`${ROOT}docs`)) {
+      if (!isFile || !name.endsWith(`.md`)) continue
+      tooLong.push(...guideProblems(`docs/${name}`, await Deno.readTextFile(`${ROOT}docs/${name}`)))
+    }
+    expect(tooLong.sort()).toEqual([])
   })
 })
 

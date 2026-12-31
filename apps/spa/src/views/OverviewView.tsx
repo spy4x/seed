@@ -1,18 +1,23 @@
 import { signal } from "@preact/signals"
-import { useEffect, useMemo, useState } from "preact/hooks"
+import { useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
 import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
 import { type LayoutEntry, mergeLayout, setLayoutHidden } from "@spy4x/preact-ui/layout-customiser"
 import { rangeForPreset } from "@spy4x/preact-ui/date-range"
 import { rangeFromSearch, rangeToSearch } from "@spy4x/preact-ui/date-range-search"
-import { canMutateNotes, type CountWidgetResult, GroupRole, groupTimeZone } from "@domain/groups"
-import { freePlanAllowsNothing, needsFirstPlan } from "@domain/billing"
+import { canWrite, type CountWidgetResult, groupTimeZone } from "@domain/groups"
+import { needsFirstPlan } from "@domain/billing"
 import { NOTE_WIDGET_IDS } from "@domain/notes"
-import { OVERVIEW_DEFAULT_PRESET, OVERVIEW_PRESETS, OverviewScreen } from "@ui/overview-screen.tsx"
-import { OVERVIEW_VIEWS, overviewWidgets } from "@ui/overview-widgets.ts"
-import { GROUP_PATHS, OVERVIEW_PATHS, SCREEN_PATHS } from "@ui/progressive.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import {
+  OVERVIEW_DEFAULT_PRESET,
+  OVERVIEW_PRESETS,
+  OverviewScreen,
+} from "@ui/overview/overview-screen.tsx"
+import { OVERVIEW_VIEWS, overviewWidgets } from "@ui/overview/overview-widgets.ts"
+import { GROUP_PATHS, OVERVIEW_PATHS, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
 import { singleKeys } from "@platform/shortcuts.ts"
+import { viewOnlyRefusal } from "../i18n.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { isGuestSession } from "../state/guest.ts"
@@ -23,6 +28,7 @@ import { toasts } from "../state/toasts.ts"
 import { onboardingStore } from "../state/onboarding.ts"
 import { notesOn } from "../modules.ts"
 import { sellingOn } from "../native-app.ts"
+import { asksForFirstPlan } from "./HomeView.tsx"
 import { OnboardingView } from "./OnboardingView.tsx"
 
 /** The page's own keys, `d` and `c`, while the overview is open; `null` on every other page. */
@@ -35,6 +41,17 @@ const RANGE_E2E = "overview-range"
 
 /** The message under the Customise list when a change did not reach the server, by its key. */
 const SAVE_FAILED = `OverviewView.saveFailed`
+
+/** The Undo message on screen, by its toast id. Kept here because the view is redrawn per group. */
+let undoToast: string | null = null
+
+/** How many hides and resets were started, so that only the newest one shows its Undo message. */
+let changes = 0
+
+function clearUndo(): void {
+  if (undoToast) toasts.remove(undoToast)
+  undoToast = null
+}
 
 /**
  * `/overview`: the selected group's overview, once the selection is known. The groups often arrive
@@ -74,6 +91,8 @@ export function OverviewView(
   const timeZone = membership ? groupTimeZone(membership, format.timeZone) : format.timeZone
   const [customising, setCustomising] = useState(false)
   const [layoutError, setLayoutError] = useState<string | null>(null)
+  /** The sentence of the last failed layout save, for its toast. */
+  const saveFailure = useRef("")
   const t = useAppText()
   // One clock per range read: a render a minute later must not move "Last 30 days" under the page.
   const now = useMemo(() => new Date(), [search, timeZone])
@@ -104,11 +123,31 @@ export function OverviewView(
     overviewStore.open({ groupId, range: choice.range, timeZone }, shown)
   }, [groupId, membership?.role, choice.range.from, choice.range.to, timeZone, shownKey])
 
+  // The page of the selected group follows the selection (the picker, another device, a guest's
+  // sample group); a group opened by its address while another is selected stays open. A group this
+  // page has not read yet would say "This group does not exist.", so the move waits for the list.
+  const selected = selectionStore.groupId.value
+  const unread = selected !== null &&
+    !groupsStore.groups.value.some((group) => group.id === selected)
+  const lastSelected = useRef(selected)
+  useEffect(() => {
+    if (unread) return
+    const wasSelected = lastSelected.current === groupId
+    lastSelected.current = selected
+    if (!wasSelected || selected === null || selected === groupId) return
+    navigate(OVERVIEW_PATHS.group(selected) + (search ? `?${search}` : ""), { replace: true })
+  }, [selected, unread])
+
+  // Leaving forgets the answers, so coming back reads every widget again, never the old numbers.
+  useEffect(() => () => overviewStore.reset(), [])
+
   // The owner of a new group under a free plan that allows nothing is told to choose a plan, as the
   // home page tells them on sign-in, and with the same exceptions (`landingPath`).
-  const asksForPlan = membership?.role === GroupRole.OWNER && freePlanAllowsNothing() &&
-    !isGuestSession() &&
-    groupsStore.groups.value.every((group) => group.role === GroupRole.OWNER)
+  const asksForPlan = asksForFirstPlan({
+    role: membership?.role,
+    groups: groupsStore.groups.value,
+    guest: isGuestSession(),
+  })
   useEffect(() => {
     if (asksForPlan) void billingStore.load(groupId)
   }, [asksForPlan, groupId, membership?.changeSequence])
@@ -128,38 +167,59 @@ export function OverviewView(
   /** Saves `next` as the layout; a failure stays under the Customise list until the next save. */
   async function saveLayout(next: LayoutEntry[]): Promise<boolean> {
     const outcome = await preferencesState.save({ overview: next })
-    setLayoutError(outcome.ok ? null : t.t(SAVE_FAILED))
+    if (outcome.ok) setLayoutError(null)
+    else {
+      const refused = outcome.reason === "failed" ? viewOnlyRefusal(outcome.error) : null
+      saveFailure.current = t.t(refused?.key ?? SAVE_FAILED)
+      setLayoutError(saveFailure.current)
+    }
     return outcome.ok
   }
 
-  function offerUndo(id: string, title: string, before: LayoutEntry[]): void {
-    toasts.info({
-      id,
-      body: title,
+  /** The saved layout with every change still on its way, read now and not when this was drawn. */
+  const currentLayout = () =>
+    mergeLayout(preferencesState.value.peek().overview, available.map((widget) => widget.id))
+
+  function saveFailed(): void {
+    toasts.error({ body: saveFailure.current, dataE2E: "overview-save-failed" })
+  }
+
+  /** Shows the one Undo message in place of the last; `undone` gives the layout Undo saves. */
+  function offerUndo(body: string, undone: () => LayoutEntry[]): void {
+    clearUndo()
+    undoToast = toasts.info({
+      body,
       duration: 8000,
       dataE2E: "overview-undo-toast",
       action: {
         label: t.t(`OverviewView.undo`),
         dataE2E: "overview-undo",
-        onAction: () => void saveLayout(before),
+        onAction: async () => {
+          if (!await saveLayout(undone())) saveFailed()
+        },
       },
     })
   }
 
   async function hide(id: string): Promise<void> {
+    clearUndo()
+    const latest = ++changes
     const widget = available.find((candidate) => candidate.id === id)
     const title = widget ? t.t(widget.titleKey) : t.t(`OverviewView.widget`)
-    const before = layout
-    if (await saveLayout(setLayoutHidden(layout, id, true))) {
-      offerUndo(`overview-hidden-${id}`, t.t(`OverviewView.hidden`, { widget: title }), before)
-    } else {
-      toasts.error({ body: t.t(SAVE_FAILED), dataE2E: "overview-save-failed" })
-    }
+    if (!await saveLayout(setLayoutHidden(currentLayout(), id, true))) return saveFailed()
+    if (latest !== changes) return
+    offerUndo(
+      t.t(`OverviewView.hidden`, { widget: title }),
+      () => setLayoutHidden(currentLayout(), id, false),
+    )
   }
 
   async function reset(): Promise<void> {
-    const before = layout
-    if (await saveLayout([])) offerUndo("overview-reset", t.t(`OverviewView.restored`), before)
+    clearUndo()
+    const latest = ++changes
+    const before = currentLayout()
+    if (!await saveLayout([])) return
+    if (latest === changes) offerUndo(t.t(`OverviewView.restored`), () => before)
   }
 
   const loads = overviewStore.loads.value
@@ -214,7 +274,7 @@ export function OverviewView(
           () => {},
         )}
       emptyGroup={totalNow === 0 && membership
-        ? { canCreate: isSelected && canMutateNotes(membership.role) && !choosePlan }
+        ? { canCreate: isSelected && canWrite(membership.role) && !choosePlan }
         : null}
       // The native apps sell nothing: no notice that leads to the Billing tab.
       choosePlanHref={choosePlan && sellingOn() ? GROUP_PATHS.billing(groupId) : null}

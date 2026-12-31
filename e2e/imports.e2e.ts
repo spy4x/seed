@@ -1,7 +1,8 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { Buffer } from "node:buffer"
 import { type APIRequestContext, type BrowserContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
-import { signIn } from "./fixtures/app.ts"
+import { gotoApp, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { openNotes } from "./fixtures/groups.ts"
 import { payForGroup, signUpWithCode } from "./fixtures/sign-up.ts"
@@ -19,6 +20,9 @@ const adminBase = "http://admin.localhost"
 const headers = { origin: apiBase, "sec-fetch-site": "same-origin" }
 const password = "Passw0rd!"
 const OPERATOR = 2
+
+// Tall enough that every row is on screen: the notes list draws only the rows in view.
+test.use({ viewport: { width: 1280, height: 1600 } })
 
 // Two apps, a read job and a commit job: past the config's 60 s on a busy dev server.
 test.describe.configure({ timeout: 120_000 })
@@ -43,11 +47,7 @@ async function editorWithGroup(page: Page, request: APIRequestContext, email: st
   expect(signedUp.ok(), await signedUp.text()).toBe(true)
   await signIn(page, email, password)
   const groupId = uuidV7()
-  const created = await page.request.post(`${apiBase}/api/groups`, {
-    headers,
-    data: { id: groupId, name: groupName },
-  })
-  expect(created.status(), await created.text()).toBe(201)
+  await seedGroup(page.request, headers, { id: groupId, name: groupName })
   await payForGroup(page.request, apiBase, groupId)
   return { groupName, groupId }
 }
@@ -193,6 +193,35 @@ test.describe("importing notes from a file", () => {
       expect((await titles.allInnerTexts()).toSorted()).toEqual(
         ["Groceries", "Groceries", "Holiday plan"],
       )
+    } finally {
+      await cleanup(request, email)
+    }
+  })
+
+  test("a Latin filename in Arabic starts on the right of the recent import on a phone", async ({ page, request }) => {
+    const email = `e2e-import-${uuidV7().slice(-8)}@example.com`
+    try {
+      const { groupName, groupId } = await editorWithGroup(page, request, email)
+      await openNotes(page, groupName)
+      const uploaded = await page.request.post(
+        `${apiBase}/api/groups/${groupId}/imports?kind=notes&name=plan.csv`,
+        { headers: { ...headers, "content-type": "text/csv" }, data: CSV },
+      )
+      expect(uploaded.status(), await uploaded.text()).toBe(201)
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.addInitScript(() => localStorage.setItem("language", "ar"))
+      const row = page.locator("[data-e2e=import-recent-item]")
+      await gotoApp(page, "/imports/new?kind=notes", row)
+      await expect(page.locator("html")).toHaveAttribute("dir", "rtl")
+      await expect(row.locator("bdi")).toHaveText("plan.csv")
+      expect(
+        await row.evaluate((link) => {
+          const name = document.createRange()
+          name.selectNodeContents(link.querySelector("bdi")!)
+          const bounds = link.getBoundingClientRect()
+          return name.getBoundingClientRect().left > bounds.left + bounds.width / 2
+        }),
+      ).toBe(true)
     } finally {
       await cleanup(request, email)
     }

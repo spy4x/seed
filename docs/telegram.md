@@ -70,8 +70,9 @@ What else to know:
   English. Its words are the `TelegramBot.*` keys of the `app` catalog.
 
 A link ends with `/unlink` in the chat, "Unlink" on the profile, or "Unlink Telegram" in the admin
-panel. Each writes an audit row. A password reset or change ends it too. Those two, and the
-admin panel's "Unlink Telegram" and "End sessions", delete every waiting code and
+panel. Each writes an audit row. A password reset or change ends it too, and so does "Remove all" in
+the review of other ways to sign in that follows a reset, which lists a chat linked since. Those
+three, and the admin panel's "Unlink Telegram" and "End sessions", delete every waiting code and
 "Link" press of the person, even when no chat is linked.
 
 A linked account cannot sign in: it only receives notifications and runs commands.
@@ -109,8 +110,8 @@ the command menu shows, and a handler that gets the linked person:
 - A person who has not linked gets the steps to link instead.
 - Button presses go in `callbacks`, by `callback_data` prefix. Multi-step talks go in
   `conversations`, kept in Valkey. Both get the linked person the same way.
-- Seed's own commands are `/start`, `/link`, `/unlink` and `/help`. A product command with one of
-  those names is ignored.
+- Seed's own commands are `/start`, `/link` and `/unlink`. The fourth is `/help`. A product command
+  with one of those names is ignored.
 
 `apps/api/telegram/fake-telegram.ts` is a fake Telegram API for tests. The router, the client and
 the webhook handling come from `@spy4x/integrations/telegram`.
@@ -120,14 +121,15 @@ the webhook handling come from `@spy4x/integrations/telegram`.
 - The webhook takes no session. The secret header is its only proof, compared in constant time
   before the body is read.
 - A link code is `<user id>_<binding>_<secret>`: a random binding of 96 bits that finds it, and a
-  random secret of 144 bits. It works once, lasts 10 minutes and counts failed tries.
+  random secret of 144 bits. It works once, lasts 10 minutes and counts failed tries. Its format
+  and the stored link are in [Telegram reference](telegram-reference.md).
 - The code is found by the user id and the binding together. So knowing a person's user id is not
   enough to use up their tries.
 - Making a code needs a full session, second factor included, and spends the stricter per-user
   rate limit.
-- A password reset or change, and an operator's "Unlink Telegram" or "End sessions", delete
-  waiting codes and presses. So one prepared with a stolen session cannot link after the owner or
-  an operator has cleaned up the account.
+- A password reset or change, "Remove all" in the review after a reset, and an operator's "Unlink
+  Telegram" or "End sessions", delete waiting codes and presses. So one prepared with a stolen
+  session cannot link after the owner or an operator has cleaned up the account.
 - A linked chat acts as its person, with the second factor counted as passed. Unlike an API token,
   it has no group and no read-only scope.
 - So a product must not offer in the bot any command the app guards with a fresh password or code,

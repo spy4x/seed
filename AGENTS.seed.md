@@ -4,6 +4,22 @@ Read `AGENTS.md` first. This file adds the rules that hold only in Seed's own re
 website, its screenshots and videos, its blog, its live demo server and Pursekin. A product
 deletes this file and the lines in `AGENTS.md` and `CLAUDE.md` that name it.
 
+## Merging Seed
+
+After the Git Flow gates, merge from the reviewed worktree root with
+`timeout 120 bash infra/scripts/merge-seed.sh <PR number> --squash` (or `--rebase` for independent
+commits). Use the same workstation and account for every Seed merge. The script locks that
+account's merge directory while checking main and merging, so another merge cannot cancel the
+push checks. Other machines and direct merges bypass the lock. PR checks can run in parallel.
+
+If busy or waiting for push CI, leave the PR open and retry once the push finishes. For a missing
+result, inspect the main pipeline and restart it if cancelled. After a failure or error, append
+`--fix-main` only for a reviewed repair of that failure.
+
+If a merge command failed, retry that PR. To abandon it, first confirm on GitHub that it never
+merged and no request remains in flight. With merges paused, remove
+`~/.local/state/seed-merge/last` only if it still names that PR.
+
 ## Product screenshots
 
 The public website (`apps/mpa/static/shots/`) and the README (`docs/screenshots/`) show pictures of

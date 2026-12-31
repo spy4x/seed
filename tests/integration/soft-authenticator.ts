@@ -7,7 +7,7 @@ import type {
 } from "@spy4x/server/webauthn"
 
 /**
- * A passkey made in software for the passkey tests (#222): a real ES256 key from Web Crypto, and
+ * A passkey made in software for the passkey tests: a real ES256 key from Web Crypto, and
  * the bytes a browser sends for `create()` and `get()`, so the API's checks run end to end. The
  * `user present` and `user verified` flags are always set; `backup eligible` and `backed up` are
  * set while {@link SoftPasskey.synced} is true, as by a synced passkey.

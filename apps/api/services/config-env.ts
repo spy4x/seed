@@ -13,7 +13,6 @@ export const envSchema = type({
   AUTH_COOKIE_SECRET: "string > 0",
   AUTH_PEPPER: "string > 0",
   DEV_EMAIL: "string > 0",
-  TIMEZONE: "string > 0",
   RATE_LIMITER_WINDOW_MS: "string.integer.parse",
   RATE_LIMITER_STRICT_LIMIT: "string.integer.parse",
   RATE_LIMITER_LIMIT: "string.integer.parse",
@@ -24,7 +23,8 @@ export const envSchema = type({
   "ADMIN_DOMAIN?": "string",
   /**
    * The proxies allowed to name the client in `X-Real-IP`, comma-separated: container names or IP
-   * addresses. Unset or empty: this machine's loopback only (`DEFAULT_PROXY_HOSTS`).
+   * addresses. Unset or empty: this machine's loopback only (`DEFAULT_PROXY_HOSTS`). Both sides are
+   * normalized, so with `API_HOST=::` on Node the peer `::ffff:172.18.0.2` matches `172.18.0.2`.
    */
   "PROXY_HOSTS?": "string",
   /** The release tag and commit the image was built from (`apps/api/dockerfile`); empty locally. */
@@ -53,6 +53,15 @@ export const envSchema = type({
   "GUEST_MODE?": "string",
   /** The public demo (docs/demo.md): on only when `true`. */
   "DEMO_MODE?": "string",
+  /** The real product's sign-up page, which the demo's guest banner links to; empty: no link. */
+  "DEMO_SIGN_UP_URL?": type(HTTP_URL).narrow((url, ctx) =>
+    URL.canParse(url) || ctx.mustBe("an http(s) address")
+  ),
+  /**
+   * Imports of any size (docs/billing-plans.md): `true` or `false`; unset or empty, on only with
+   * billing and the demo off. Anything else stops the API at start.
+   */
+  "LARGE_IMPORTS?": "'' | 'true' | 'false'",
   /**
    * Who may make an account (docs/deploy.md, "Who may sign up"): `open`, anyone, or `invite`, only
    * people a member invited. Unset or empty: `open`. Anything else stops the API at start.

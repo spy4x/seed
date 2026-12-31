@@ -135,8 +135,8 @@ Deno.test("the SPA draws every route from the route table", async () => {
     `The SPA draws every route from the route table, so the sign-in gate knows each page (tests/spa-reads.test.ts); add the page to the table and remove each hand-written <Route> below.`
   expect(drawn, fix).toEqual([["apps/spa/src/app.tsx", 1]])
   const app = await Deno.readTextFile(`${ROOT}apps/spa/src/app.tsx`)
-  // The table, less the notes example's routes when the product turns it off (`spaRoutePaths`).
+  // The route table omits notes and referral routes when their features are off.
   expect(app, fix).toMatch(
-    /spaRoutePaths\(notesOn\(\)\)\.map\(\(path\) => \(\s*<Route key=\{path\} path=\{path\}>/,
+    /spaRoutePaths\(notesOn\(\), referralsOn\)\.map\(\(path\) => \(\s*<Route key=\{path\} path=\{path\}>/,
   )
 })

@@ -1,13 +1,14 @@
 import { signal, useSignal } from "@preact/signals"
-import { useEffect } from "preact/hooks"
+import { useEffect, useLayoutEffect } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
-import { canMutateNotes } from "@domain/groups"
+import { canWrite } from "@domain/groups"
 import { DEFAULT_TAG_COLOR } from "@domain/tags"
-import { TagEditorScreen, tagMenuActions } from "@ui/tag-editor-screen.tsx"
-import { TAG_PATHS } from "@ui/progressive.tsx"
+import { TagEditorScreen, tagMenuActions } from "@ui/notes/tag-editor-screen.tsx"
+import { TAG_PATHS } from "@ui/shell/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { reviewChanges } from "./review-changes.ts"
 import { notesStore } from "../state/notes.ts"
 import { selectionStore } from "../state/selection.ts"
@@ -16,7 +17,8 @@ import { toasts } from "../state/toasts.ts"
 import { currentLayer, notesOn, OfflineStatus } from "../modules.ts"
 import { isSpaPath } from "./spa-paths.ts"
 import { deleteAndAnnounce } from "./tag-delete.ts"
-import { useAppText } from "@ui/i18n.ts"
+import { announceSave } from "./editor-save.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import { afterPalette } from "./palette-attach.ts"
 import { readyActions, type TagPageActions } from "./shortcuts.ts"
@@ -48,18 +50,20 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
   const membership = groupId
     ? groupsStore.groups.value.find((group) => group.id === groupId)
     : undefined
-  const canWrite = membership ? canMutateNotes(membership.role) : false
+  const writable = membership ? canWrite(membership.role) : false
   const tag = tagId === null ? undefined : store.byId.value.get(tagId)
   const form = store.form.value
   // The editor follows the tag as the list holds it until the person changes a field, and is
   // built again whenever the store has none (after a group change or a discard), so the page
-  // never shows fields that ignore typing.
-  useEffect(() => {
+  // never shows fields that ignore typing. A layout effect runs before the browser delivers input,
+  // so a name typed as the page opens is not replaced by the new form.
+  useLayoutEffect(() => {
     if (tagId === null) store.startCreate()
     else if (tag) store.startEdit(tag.id)
   }, [tagId, tag, form === null])
 
   const editing = tagId !== null && form?.id === tagId ? form : null
+  const savedName = tag?.name ?? editing?.base.name
   const creating = tagId === null && form?.id === null ? form : null
   const value = editing ?? creating ?? tag ?? { name: "", color: DEFAULT_TAG_COLOR }
   const listLoading = store.loading.value || store.groupId.value !== groupId
@@ -74,9 +78,9 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
   // closed, and only while the menu could open it too.
   const requestDialog = useSignal<"delete" | null>(null)
   const ready = readyActions(tagMenuActions({
-    canWrite,
+    canWrite: writable,
     tagShown: saved !== null,
-    hasDelete: canWrite && saved !== null,
+    hasDelete: writable && saved !== null,
     deleting,
   }))
   useEffect(() => {
@@ -97,7 +101,7 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
             onReview={(id) => reviewChanges(id, navigate)}
           />
         )}
-        group={membership ? { id: membership.id, name: membership.name, canWrite } : null}
+        group={membership ? { id: membership.id, name: membership.name, canWrite: writable } : null}
         loading={groupLoading || (tagId !== null && !tag && listLoading)}
         notFound={tagId !== null && !tag && !listLoading && !groupLoading}
         tag={saved}
@@ -116,7 +120,7 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
           const result = await store.save()
           if (!result) return
           const name = result.name
-          toasts.success({
+          announceSave(t, `tag`, result.groupId, result.id, {
             title: created ? t.t(`TagEditorView.createdTitle`) : t.t(`TagEditorView.savedTitle`),
             body: created
               ? t.t(`TagEditorView.created`, { name: isolate(name) })
@@ -127,7 +131,7 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
         }}
         onRevert={() => store.revert()}
         deleting={deleting}
-        onDelete={canWrite && tag
+        onDelete={writable && tag
           ? async () => {
             const notes = notesOn() ? notesStore : null
             if (await deleteAndAnnounce(t, store, tag.id, notes, toasts)) {
@@ -142,13 +146,14 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
         notes={notesOn()}
       />
       <UnsavedGuard
-        when={canWrite && store.unsaved.value}
+        when={writable && store.unsaved.value}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
+        leaveGuard={leaveGuard}
         labels={{
           title: t.t(`TagEditorView.discardTitle`),
-          message: tag
-            ? t.t(`TagEditorView.discard`, { name: isolate(tag.name) })
+          message: savedName !== undefined
+            ? t.t(`TagEditorView.discard`, { name: isolate(savedName) })
             : t.t(`TagEditorView.discardNew`),
           leave: t.t(`TagEditorView.discardLeave`),
           stay: t.t(`TagEditorView.discardStay`),

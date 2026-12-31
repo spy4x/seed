@@ -11,6 +11,7 @@ import {
   FORMAT_CHECK,
   FROZEN_INSTALL,
   FULL_CHECK,
+  HOST_DENO,
   onMain,
   PARTS,
   pushFiles,
@@ -78,11 +79,11 @@ Deno.test(`a failed unit test is named in the refusal, past passing tests that l
       `Failed: deno test --parallel tests/i18n.test.ts`,
       `test: FAILED | 1000 passed (0 steps) | 1 failed | 1 of 38 groups failed | 183s`,
     ]
-    repo.red(`test`, [...passing, ...failure].join(`\n`))
+    repo.red(`test:runtime`, [...passing, ...failure].join(`\n`))
     const push = await repo.git([`push`, `origin`, `feature`], 0)
     expect(push.code).not.toBe(0)
     const refusal = push.output.slice(push.output.indexOf(`Push refused`))
-    expect(refusal).toContain(`Push refused: check is red in: test.`)
+    expect(refusal).toContain(`Push refused: check is red in: test:runtime.`)
     expect(refusal).toContain(`${name} ... FAILED`)
     expect(refusal).toContain(`${name} => ${at}`)
     expect(refusal).toContain(`Failed: deno test --parallel tests/i18n.test.ts`)
@@ -99,9 +100,10 @@ for (
     [`lint:check`, `error[no-unused-vars]: \`x\` is never used\n  --> /w/a.ts:1:7`, `/w/a.ts:1:7`],
     [`fmt:check`, `from /w/a.ts:\n1 | -a\nerror: Found 1 not formatted file`, `not formatted`],
     [`ts:check`, `TS2322 [ERROR]: Type mismatch\n    at /w/a.ts:2:3`, `/w/a.ts:2:3`],
+    [`test:runtime`, `Stopped: a: killed by SIGKILL\nFailed: deno test a`, `Stopped: a: killed`],
     // When output matches no failure pattern, the refusal falls back to its last lines.
     [
-      `test`,
+      `test:runtime`,
       `No test group covers foo.test.ts; the groups are in infra/scripts/test.ts.`,
       `foo.test.ts`,
     ],
@@ -126,8 +128,8 @@ Deno.test(`a stale deno.lock refuses the push before the check runs`, () =>
     repo.staleLock()
     const push = await repo.git([`push`, `origin`, `feature`], 0)
     expect(push.code).not.toBe(0)
-    expect(push.output).toContain(`Push refused: deno install --frozen failed`)
-    expect(push.output).toContain(`network or a stale deno.lock`)
+    expect(push.output).toContain(`--frozen failed three times (network or a stale deno.lock)`)
+    expect(push.output).toContain("run `deno install --frozen=false`")
     expect(await repo.installs()).toEqual([FROZEN_INSTALL, FROZEN_INSTALL, FROZEN_INSTALL])
     expect(await repo.sleeps()).toEqual([`10`, `30`])
     expect(await repo.calls()).toEqual([])
@@ -290,10 +292,10 @@ Deno.test(`a red format check refuses the push and the branch never reaches the 
     expect(await repo.remoteSha(`feature`)).toBe(``)
   }))
 
-Deno.test(`a blog post runs the scoped check, because tests parse it`, () =>
+Deno.test(`a seed blog post runs the full check, because tests read it`, () =>
   withRepo(async (repo) => {
     await pushFiles(repo, [`libs/server/blog/seed-posts/x.md`])
-    expect(await repo.calls()).toEqual(SCOPED_CHECK)
+    expect(await repo.calls()).toEqual(FULL_CHECK)
   }))
 
 Deno.test(`Markdown deeper inside i18n runs the scoped check`, () =>
@@ -304,7 +306,7 @@ Deno.test(`Markdown deeper inside i18n runs the scoped check`, () =>
 
 Deno.test(`a YAML file runs the scoped check, with no type check or test for it`, () =>
   withRepo(async (repo) => {
-    await pushFiles(repo, [`.woodpecker/ci.yml`])
+    await pushFiles(repo, [`compose.yml`])
     expect(await repo.calls()).toEqual(SCOPED_CHECK)
   }))
 
@@ -646,6 +648,146 @@ Deno.test(`a marker that cannot be written never refuses the push`, () =>
     const push = await pushFiles(repo, [`deno.lock`])
     expect(push.code).toBe(0)
     expect(await repo.remoteSha(`feature`)).not.toBe(``)
+  }))
+
+/**
+ * Commits `infra/envs/.env.example` on main, holding `DENO_VERSION=<version>` among other lines
+ * when a version is given, and makes that commit origin/main.
+ */
+async function pinDeno(repo: Repo, version?: string) {
+  const pin = version ? `DENO_VERSION=${version}\n` : ``
+  await Deno.mkdir(`${repo.work}/infra/envs`, { recursive: true })
+  await Deno.writeTextFile(`${repo.work}/infra/envs/.env.example`, `A=1\n${pin}B=2\n`)
+  await repo.git([`add`, `.`])
+  await repo.git([`commit`, `-qm`, `pin`])
+  await repo.git([`update-ref`, `refs/remotes/origin/main`, `HEAD`])
+}
+
+/** The fake deno's `upgrade` calls, one line each. */
+const upgrades = async (repo: Repo) =>
+  (await repo.calls()).filter((line) => line.startsWith(`upgrade`))
+
+/** `calls` as the fake logs them when the pinned 2.9.7 makes them. */
+const onPinned = (calls: string[]) => calls.map((line) => `pinned 2.9.7: ${line}`)
+
+const HOST_LINE = `pre-push: the check runs on Deno ${HOST_DENO}.`
+const PINNED_LINE = `pre-push: the check runs on Deno 2.9.7` +
+  ` (the repository pins 2.9.7 (DENO_VERSION), this host has ${HOST_DENO}).`
+
+Deno.test(`a host Deno equal to DENO_VERSION downloads nothing and is named`, () =>
+  withRepo(async (repo) => {
+    await pinDeno(repo, HOST_DENO)
+    const push = await pushFiles(repo, [`NOTES.md`])
+    expect(push.code).toBe(0)
+    expect(await repo.calls()).toEqual([FORMAT_CHECK])
+    expect(push.output).toContain(HOST_LINE)
+  }))
+
+for (const [repository, example] of [[`no .env.example`, false], [`no DENO_VERSION`, true]]) {
+  Deno.test(`a repository with ${repository} runs the check on the host Deno and names it`, () =>
+    withRepo(async (repo) => {
+      if (example) await pinDeno(repo)
+      const push = await pushFiles(repo, [`NOTES.md`])
+      expect(push.code).toBe(0)
+      expect(await repo.calls()).toEqual([FORMAT_CHECK])
+      expect(push.output).toContain(HOST_LINE)
+    }))
+}
+
+Deno.test(`a DENO_VERSION that is not a version never becomes a path`, () =>
+  withRepo(async (repo) => {
+    await pinDeno(repo, `../2.9.7`)
+    const push = await pushFiles(repo, [`NOTES.md`])
+    expect(push.code).toBe(0)
+    expect(await repo.calls()).toEqual([FORMAT_CHECK])
+    expect(push.output).toContain(HOST_LINE)
+  }))
+
+Deno.test(`a host Deno other than DENO_VERSION downloads the pinned one and checks on it`, () =>
+  withRepo(async (repo) => {
+    await pinDeno(repo, `2.9.7`)
+    const push = await pushFiles(repo, [`NOTES.md`])
+    expect(push.code).toBe(0)
+    const [upgrade, ...rest] = await repo.calls()
+    expect(upgrade).toContain(
+      `upgrade --quiet --version 2.9.7 --output ${repo.cache}/deno-pinned/2.9.7/deno.`,
+    )
+    expect(rest).toEqual(onPinned([FORMAT_CHECK]))
+    expect(push.output).toContain(PINNED_LINE)
+    const cached = await Array.fromAsync(
+      Deno.readDir(`${repo.cache}/deno-pinned/2.9.7`),
+      (entry) => entry.name,
+    )
+    expect(cached).toEqual([`deno`])
+  }))
+
+Deno.test(`a pinned Deno already in the cache is used without a second download`, () =>
+  withRepo(async (repo) => {
+    await pinDeno(repo, `2.9.7`)
+    await pushFiles(repo, [`NOTES.md`])
+    await repo.git([`switch`, `-qc`, `again`])
+    await commitFiles(repo, [`MORE.md`])
+    const push = await repo.git([`push`, `origin`, `again`], 0)
+    expect(push.code).toBe(0)
+    expect(await upgrades(repo)).toHaveLength(1)
+    expect((await repo.calls()).slice(1)).toEqual(onPinned([FORMAT_CHECK, FORMAT_CHECK]))
+    expect(push.output).toContain(PINNED_LINE)
+  }))
+
+Deno.test(`without XDG_CACHE_HOME the pinned Deno is kept under ~/.cache`, () =>
+  withRepo(async (repo) => {
+    const cache = repo.homeCache()
+    await pinDeno(repo, `2.9.7`)
+    await pushFiles(repo, [`NOTES.md`])
+    const cached = await Deno.stat(`${cache}/deno-pinned/2.9.7/deno`).catch(() => null)
+    expect(cached?.isFile).toBe(true)
+  }))
+
+Deno.test(`a failed download checks on the host Deno, says why and leaves no temp file`, () =>
+  withRepo(async (repo) => {
+    await pinDeno(repo, `2.9.7`)
+    repo.failUpgrade()
+    const push = await pushFiles(repo, [`NOTES.md`])
+    expect(push.code).toBe(0)
+    expect(await upgrades(repo)).toHaveLength(1)
+    expect((await repo.calls()).slice(1)).toEqual([FORMAT_CHECK])
+    expect(push.output).toContain(
+      `pre-push: the check runs on Deno ${HOST_DENO} (the repository pins 2.9.7 (DENO_VERSION),` +
+        ` but its download failed, so a red format or lint check may come from that difference).`,
+    )
+    const cached = await Array.fromAsync(Deno.readDir(`${repo.cache}/deno-pinned/2.9.7`))
+    expect(cached).toEqual([])
+  }))
+
+Deno.test(`the full check installs and runs every part on the pinned Deno, in the slot`, () =>
+  withRepo(async (repo) => {
+    await pinDeno(repo, `2.9.7`)
+    await pushFiles(repo, [`deno.lock`])
+    expect(await repo.installs()).toEqual(onPinned([FROZEN_INSTALL]))
+    expect((await repo.calls()).slice(1)).toEqual(onPinned(FULL_CHECK))
+    expect(await repo.slots()).toBe(1)
+  }))
+
+Deno.test(`the scoped check installs and runs every part on the pinned Deno`, () =>
+  withRepo(async (repo) => {
+    await pinDeno(repo, `2.9.7`)
+    await onMain(repo, [`lib/a.ts`, `lib/a.test.ts`])
+    await pushFiles(repo, [`lib/a.ts`])
+    expect(await repo.installs()).toEqual(onPinned([FROZEN_INSTALL]))
+    expect((await repo.calls()).slice(1)).toEqual(
+      onPinned([...SCOPED_CHECK, typeCheck(`lib/a.ts`), testRun(`lib/a.test.ts`)]),
+    )
+  }))
+
+Deno.test(`a push that needs no check downloads no Deno and prints no version`, () =>
+  withRepo(async (repo) => {
+    await pinDeno(repo, `2.9.7`)
+    await repo.git([`switch`, `-qc`, `claim`])
+    await repo.git([`commit`, `-q`, `--allow-empty`, `-m`, `claim`])
+    const push = await repo.git([`push`, `origin`, `claim`], 0)
+    expect(push.code).toBe(0)
+    expect(await repo.calls()).toEqual([])
+    expect(push.output).not.toContain(`pre-push:`)
   }))
 
 // A failed redirection on the shell's `:` builtin ends the hook, past any `|| true`.

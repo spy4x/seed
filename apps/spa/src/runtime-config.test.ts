@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { loadRuntimeConfig } from "./runtime-config.ts"
+import { billingOn, DEFAULT_RUNTIME_CONFIG, loadRuntimeConfig } from "./runtime-config.ts"
 import { startErrorReporting } from "@platform/error-reporting.ts"
 
 function serving(
@@ -30,6 +30,39 @@ async function warned<T>(run: () => Promise<T>): Promise<{ result: T; warnings: 
 }
 
 describe("the SPA's runtime configuration", () => {
+  it("enables referral links only with billing and explicit opt-in", async () => {
+    for (
+      const [env, billingProvider, referrals, expected] of [
+        [`dev`, ``, `true`, true],
+        [`prod`, ``, `true`, false],
+        [`dev`, `off`, `true`, false],
+        [`prod`, `stripe`, `true`, true],
+        [`dev`, `fake`, `false`, false],
+        [`prod`, `stripe`, undefined, false],
+      ] as const
+    ) {
+      const body = JSON.stringify({ env, billingProvider, referrals })
+      expect((await loadRuntimeConfig(serving(body).fetcher)).referrals === true).toBe(expected)
+    }
+  })
+
+  it("reads billing as the API does: the fake provider in development, off elsewhere, unless named", () => {
+    for (
+      const [env, billingProvider, expected] of [
+        [`dev`, undefined, true],
+        [`dev`, ``, true],
+        [`dev`, `off`, false],
+        [`prod`, undefined, false],
+        [`prod`, `off`, false],
+        [`prod`, `stripe`, true],
+        [undefined, undefined, false],
+      ] as const
+    ) {
+      expect([env, billingProvider, billingOn({ env, billingProvider })])
+        .toEqual([env, billingProvider, expected])
+    }
+  })
+
   it("reads the environment label and the DSN from /config.json", async () => {
     const { fetcher, urls } = serving(
       `{"env":"stag","errorReportDsn":"https://k@tracker.example/1"}`,
@@ -49,6 +82,17 @@ describe("the SPA's runtime configuration", () => {
     })
   })
 
+  it("reads the Umami origin and website id the app's events go to", async () => {
+    const { fetcher } = serving(
+      `{"umamiOrigin":"https://stats.example.com","umamiWebsiteId":"0199f1a2-0000-7000-8000-00000000e2e0"}`,
+    )
+
+    expect(await loadRuntimeConfig(fetcher)).toEqual({
+      umamiOrigin: "https://stats.example.com",
+      umamiWebsiteId: "0199f1a2-0000-7000-8000-00000000e2e0",
+    })
+  })
+
   it("asks the network, not the browser's HTTP cache", async () => {
     const { fetcher, inits } = serving(`{}`)
 
@@ -63,12 +107,23 @@ describe("the SPA's runtime configuration", () => {
     expect(await loadRuntimeConfig(fetcher)).toEqual({ env: "prod" })
   })
 
+  it("distinguishes an empty config from the fallback by identity", async () => {
+    expect(await loadRuntimeConfig(serving(`{}`).fetcher)).not.toBe(DEFAULT_RUNTIME_CONFIG)
+  })
+
   it("falls back to the defaults for a file of the wrong shape, a bad status or bad JSON", async () => {
     for (const bad of [serving(`{"env":5}`), serving(`{}`, 404), serving(`<html>`)]) {
       const { result, warnings } = await warned(() => loadRuntimeConfig(bad.fetcher))
+      expect(result).toBe(DEFAULT_RUNTIME_CONFIG)
       expect(result).toEqual({})
       expect(warnings.length).toBe(1)
     }
+  })
+
+  it("keeps the real product's sign-up address of the demo", async () => {
+    const demoSignUpUrl = "https://app.example.com/sign-up"
+    const config = await loadRuntimeConfig(serving(JSON.stringify({ demoSignUpUrl })).fetcher)
+    expect(config).toEqual({ demoSignUpUrl })
   })
 
   it("turns the demo flag on for true only, and keeps the rest of the file for any value", async () => {
@@ -110,6 +165,11 @@ describe("the SPA's runtime configuration", () => {
     expect(await loadRuntimeConfig(serving(`{}`).fetcher)).toEqual({})
   })
 
+  it(`keeps the data protection page as written`, async () => {
+    expect(await loadRuntimeConfig(serving(`{"securityPage":"/security"}`).fetcher))
+      .toEqual({ securityPage: `/security` })
+  })
+
   it("reads the module switches, written as booleans or as the container's text", async () => {
     const asBooleans = await loadRuntimeConfig(serving(`{"realtime":false,"offline":true}`).fetcher)
     const asText = await loadRuntimeConfig(serving(`{"realtime":"false","offline":"true"}`).fetcher)
@@ -125,6 +185,29 @@ describe("the SPA's runtime configuration", () => {
 
     expect(result).toEqual({ realtime: true, offline: false })
     expect(warnings).toEqual([])
+  })
+
+  it("reads the offline window as a positive count, and 0 for anything else", async () => {
+    for (
+      const [value, offlineWindow, warns] of [
+        [`"500"`, 500, false],
+        [`500`, 500, false],
+        [`"100000"`, 100_000, false],
+        [`""`, 0, false],
+        [`"0"`, 0, false],
+        [`"abc"`, 0, true],
+        [`"-1"`, 0, true],
+        [`"1.5"`, 0, true],
+        [`"100001"`, 0, true],
+      ] as const
+    ) {
+      const { result, warnings } = await warned(() =>
+        loadRuntimeConfig(serving(`{"env":"prod","offlineWindow":${value}}`).fetcher)
+      )
+      expect(result).toEqual({ env: "prod", offlineWindow })
+      expect(warnings.length).toBe(warns ? 1 : 0)
+    }
+    expect(await loadRuntimeConfig(serving(`{}`).fetcher)).toEqual({})
   })
 
   it("reads a switch written in capitals", async () => {
@@ -163,6 +246,7 @@ describe("the SPA's runtime configuration", () => {
     const fetcher = (() => Promise.reject(new TypeError("offline"))) as unknown as typeof fetch
 
     const { result, warnings } = await warned(() => loadRuntimeConfig(fetcher))
+    expect(result).toBe(DEFAULT_RUNTIME_CONFIG)
     expect(result).toEqual({})
     expect(warnings.length).toBe(1)
   })

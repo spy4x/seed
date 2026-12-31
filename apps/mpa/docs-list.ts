@@ -16,6 +16,8 @@ import aggregates from "../../docs/aggregates.md" with { type: "text" }
 import aiAgents from "../../docs/ai-agents.md" with { type: "text" }
 import apiErrors from "../../docs/api-errors.md" with { type: "text" }
 import apps from "../../docs/apps.md" with { type: "text" }
+import architecture from "../../docs/architecture.md" with { type: "text" }
+import architectureSvg from "../../docs/architecture.svg" with { type: "text" }
 import attachmentsAndPictures from "../../docs/attachments-and-pictures.md" with { type: "text" }
 import backups from "../../docs/backups.md" with { type: "text" }
 import billing from "../../docs/billing.md" with { type: "text" }
@@ -25,13 +27,17 @@ import billingPlans from "../../docs/billing-plans.md" with { type: "text" }
 import browserTests from "../../docs/browser-tests.md" with { type: "text" }
 import capacity from "../../docs/capacity.md" with { type: "text" }
 import catalog from "../../docs/catalog.md" with { type: "text" }
+import catalogReference from "../../docs/catalog-reference.md" with { type: "text" }
 import certificates from "../../docs/certificates.md" with { type: "text" }
 import dataExport from "../../docs/data-export.md" with { type: "text" }
+import dataExportReference from "../../docs/data-export-reference.md" with { type: "text" }
 import deploy from "../../docs/deploy.md" with { type: "text" }
+import deployReference from "../../docs/deploy-reference.md" with { type: "text" }
 import deployUpdates from "../../docs/deploy-updates.md" with { type: "text" }
 import development from "../../docs/development.md" with { type: "text" }
 import fileUploads from "../../docs/file-uploads.md" with { type: "text" }
 import files from "../../docs/files.md" with { type: "text" }
+import filesReference from "../../docs/files-reference.md" with { type: "text" }
 import firstFeature from "../../docs/first-feature.md" with { type: "text" }
 import getStarted from "../../docs/get-started.md" with { type: "text" }
 import guests from "../../docs/guests.md" with { type: "text" }
@@ -54,6 +60,7 @@ import severalProjects from "../../docs/several-projects.md" with { type: "text"
 import signInProviders from "../../docs/sign-in-providers.md" with { type: "text" }
 import startAProduct from "../../docs/start-a-product.md" with { type: "text" }
 import telegram from "../../docs/telegram.md" with { type: "text" }
+import telegramReference from "../../docs/telegram-reference.md" with { type: "text" }
 
 /**
  * The docs index's words: its title and description, which its head, the sitemap and `llms.txt`
@@ -73,7 +80,8 @@ export const DOCS_INDEX = {
  * under `docs/` stays in the repository only: the handoff, the design and product documents, the
  * decisions, the once-per-server upgrade, the CI setup and the runtime policy. A file listed here
  * needs its import above and its line in `.dockerignore` and `infra/deploy/include.txt`
- * (`docs-site.test.ts` and `tests/dockerignore.test.ts` check all three).
+ * (`docs-site.test.ts` and `tests/dockerignore.test.ts` check all three). A picture a guide draws
+ * goes in its `pictures` and has the same two lines.
  */
 export const PUBLISHED_DOCS: readonly PublishedDocGroup[] = [
   {
@@ -289,6 +297,13 @@ export const PUBLISHED_DOCS: readonly PublishedDocGroup[] = [
     title: `Concepts`,
     docs: [
       {
+        file: `docs/architecture.md`,
+        slug: `architecture`,
+        text: architecture,
+        pictures: { "architecture.svg": architectureSvg },
+        summary: `How the apps, services and libraries fit together, and what each owns.`,
+      },
+      {
         file: `docs/apps.md`,
         slug: `apps`,
         text: apps,
@@ -372,6 +387,36 @@ export const PUBLISHED_DOCS: readonly PublishedDocGroup[] = [
         slug: `security-headers`,
         text: securityHeaders,
         summary: `The headers every answer of the API, SPA and MPA sends.`,
+      },
+      {
+        file: `docs/files-reference.md`,
+        slug: `files-reference`,
+        text: filesReference,
+        summary: `Profile picture state, its routes and audit codes, and the upload ledger.`,
+      },
+      {
+        file: `docs/data-export-reference.md`,
+        slug: `data-export-reference`,
+        text: dataExportReference,
+        summary: `The data export's routes, answers and idempotency.`,
+      },
+      {
+        file: `docs/telegram-reference.md`,
+        slug: `telegram-reference`,
+        text: telegramReference,
+        summary: `The Telegram link code format and the row a link is.`,
+      },
+      {
+        file: `docs/catalog-reference.md`,
+        slug: `catalog-reference`,
+        text: catalogReference,
+        summary: `Every admin route of the catalog.`,
+      },
+      {
+        file: `docs/deploy-reference.md`,
+        slug: `deploy-reference`,
+        text: deployReference,
+        summary: `The Podman Compose fallback and the unpinned nginx base image.`,
       },
     ],
   },

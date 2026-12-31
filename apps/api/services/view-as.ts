@@ -41,6 +41,8 @@ export class ViewAsError extends Error {
 
 /** The view-as operations the routes call. */
 export interface ViewAsOperations {
+  /** The operator's display name for a view-only session, if available. */
+  viewAsOperatorName(operatorId: number): Promise<string | null>
   /**
    * Starts a view of person `userId` by operator `operatorId`, in one transaction: the session,
    * its `view_as_sessions` row and a `VIEW_AS_STARTED` row on the person's trail naming the
@@ -51,11 +53,27 @@ export interface ViewAsOperations {
     operatorId: number,
     userId: number,
   ): Promise<Awaited<ReturnType<ReturnType<SignInParts[`sessionsOver`]>[`create`]>>>
+  /** Sets the app's cookies only for a live session still marked as a view. */
+  openViewAs(c: Context, cookieValue: string): Promise<boolean>
 }
 
 /** The view-as operations over `createSignIn`'s parts. */
 export function createViewAsOperations(own: SignInParts): ViewAsOperations {
   return {
+    async viewAsOperatorName(operatorId) {
+      const operator = await own.db.user.findOne({ id: operatorId })
+      return [operator?.firstName?.trim(), operator?.lastName?.trim()].filter(Boolean).join(` `) ||
+        null
+    },
+
+    async openViewAs(c, cookieValue) {
+      const sessions = own.sessionsOver(own.db.sessionStore, VIEW_AS_MINUTES)
+      const valid = await sessions.validate(cookieValue)
+      if (!valid || !await own.db.viewAs.operatorOf(valid.session.id)) return false
+      await own.cookie.set(c, valid.session, cookieValue)
+      return true
+    },
+
     async startViewAs(c, operatorId, userId) {
       if (operatorId === userId) throw new ViewAsError(`SELF`)
       return await own.db.begin(async (tx) => {

@@ -7,7 +7,7 @@ import {
   adminAuditFilterQuery,
   parseAdminAuditFilter,
 } from "@domain/identity"
-import { AdminAuditScreen, type AdminAuditView } from "@ui/admin-audit-screen.tsx"
+import { AdminAuditScreen, type AdminAuditView } from "@ui/admin/audit-screen.tsx"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { auditPath, type AuditState, createAuditState } from "./state.ts"
 
@@ -44,11 +44,11 @@ function AuditView({ context }: { context: AdminContext }): JSX.Element {
   // `null` until `GET /api/admin/modules` is read: drawn as with the notes on, like the group page.
   const moduleIds = context.moduleIds.value
   const notes = moduleIds === null || moduleIds.has(`notes`)
-  const go = (next: AdminAuditFilter, nextView: AdminAuditView = view) => {
+  const go = (next: AdminAuditFilter, nextView: AdminAuditView = view, replace?: boolean) => {
     const query = new URLSearchParams(adminAuditFilterQuery(next))
     if (nextView === `timeline`) query.set(`view`, `timeline`)
     const text = query.toString()
-    context.navigate(text ? `${AUDIT_PATH}?${text}` : AUDIT_PATH)
+    context.navigate(text ? `${AUDIT_PATH}?${text}` : AUDIT_PATH, { replace })
   }
   return (
     <AdminAuditScreen
@@ -61,7 +61,7 @@ function AuditView({ context }: { context: AdminContext }): JSX.Element {
       loadingMore={log.loadingMore}
       error={log.error}
       exportHref={auditPath(`/api/admin/audit/export.csv`, filter)}
-      onFilter={(next) => go(next)}
+      onFilter={(next, replace) => go(next, view, replace)}
       onView={(next) => go(filter, next)}
       onMore={() => state.more()}
       notes={notes}

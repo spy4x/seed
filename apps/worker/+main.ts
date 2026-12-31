@@ -1,6 +1,6 @@
 import postgres from "postgres"
 import { createSqlFromEnv } from "@spy4x/server/db"
-import { postgresEnv } from "../api/services/db-direct.ts"
+import { postgresEnv } from "../../libs/server/db/postgres-env.ts"
 import { exitProcess, processEnv, readEnvRecord } from "@spy4x/platform/server/process"
 import { runtimeFileSystem } from "@spy4x/platform/server/runtime-fs"
 import { createLogger } from "@spy4x/platform/universal/logger"
@@ -13,6 +13,7 @@ import { createPushTokenStore } from "@server/push/push-token-store.ts"
 import { vapidKeysPath } from "../api/services/config-env.ts"
 import { queueDueBlogJobs } from "@server/blog/blog-publish-job.ts"
 import { readIndexNowSetup } from "@server/jobs/indexnow.ts"
+import type { JobDeps } from "@server/jobs/registry.ts"
 import { readCatalogSetup } from "@server/catalog/setup.ts"
 import { readCatalogItemPath } from "@server/catalog/tracking.ts"
 import { readCrosspostSetup } from "@server/blog/blog-crosspost-job.ts"
@@ -20,11 +21,12 @@ import { readShareResultsSetup } from "@server/blog/blog-share-results-job.ts"
 import { readNotesSetup } from "@server/notes/setup.ts"
 import type { AutoPostSetup } from "@server/blog/auto-post.ts"
 import { telegramPoster } from "@server/blog/blog-post-telegram-job.ts"
+import { telegramVideoSender } from "@server/blog/blog-video-telegram.ts"
 import { readMastodonPoster } from "@server/blog/blog-post-mastodon-job.ts"
 import { readBlueskyPoster } from "@server/blog/blog-post-bluesky-job.ts"
 import { readHashnodePoster } from "@server/blog/blog-post-hashnode-job.ts"
 import { readLinkedinPoster } from "@server/blog/blog-post-linkedin-job.ts"
-import { loadDemoBlogPosts } from "@server/blog/seed-posts.ts"
+import { loadBlogPostFiles, loadsBlogPostFiles } from "@server/blog/seed-posts.ts"
 import { PostgresIdempotencyStore } from "@spy4x/server/idempotency"
 import { startIdempotencySweep } from "./idempotency-sweep.ts"
 import { shutdownSignal, ShutdownSignalError } from "@spy4x/platform/server/shutdown-signal"
@@ -37,8 +39,8 @@ import {
 } from "@server/subscribers/subscribers.ts"
 // The API's own reading of the billing variables, so both processes run one provider.
 import { readBillingSetup } from "@server/billing/setup.ts"
+import { postgresFakeFirstPayments } from "@server/billing/fake-payments.ts"
 import { isDemoMode } from "@server/auth/demo-accounts.ts"
-import { AppDbBase } from "../api/services/db-base.ts"
 import { demoDataSeed, startDemoReset } from "./demo/reset.ts"
 import { isDemoSeeded, resetDemo } from "./demo/run.ts"
 import { DEMO_ADMIN_ENV_NAMES, type DemoAdmins, readDemoAdmins } from "./demo/options.ts"
@@ -94,6 +96,8 @@ const billingSetup = readBillingSetup(
   processEnv.get("ENV") === "dev" ? "dev" : "prod",
   {
     webhooks: false,
+    // Only the development provider reads it: the referral rewards then follow the app's own rows.
+    fakeFirstPayments: postgresFakeFirstPayments(sql),
   },
 )
 
@@ -184,6 +188,19 @@ const autoPost: AutoPostSetup = {
   },
 }
 
+// Approved Shorts (docs/blog.md, "Approval") go to a Telegram channel as an uploaded video by the
+// same bot, while file storage and the website's address are set.
+const videoSenders: JobDeps["videoSenders"] = telegram && telegramSetup && files && autoPost.siteUrl
+  ? {
+    telegram: telegramVideoSender({
+      client: telegram,
+      files,
+      siteUrl: autoPost.siteUrl,
+      token: telegramSetup.token,
+    }),
+  }
+  : undefined
+
 // The public demo (docs/demo.md) gives every new account its own sample groups.
 const demo = isDemoMode(readEnvRecord([`DEMO_MODE`]))
 // The demo's administrators: the visitors' public one, and the owner's private one when
@@ -210,29 +227,29 @@ const push = await readWebPushService(
   vapidKeysPath({ VAPID_KEYS_PATH: processEnv.get("VAPID_KEYS_PATH") }),
   { subject: `mailto:${devEmail}` },
   createPushTokenStore(sql),
+  log,
 )
 
 // A committed group change is announced on a Postgres channel; the API process, which holds the
 // sockets, turns it into a hint for the group's members. The same table holds jobs: a row that
 // belongs to no group and runs when its time has come.
 const outboxLane = (kinds: OutboxKindFilter) =>
-  createOutboxProcessor(
+  createOutboxProcessor({
     sql,
-    {
+    mail: {
       store: createPostgresAuthStore(sql),
       sender: createMailSender(mailSetup, sql),
       // The API's own rule (apps/api/services/config.ts): plain HTTP only in development.
       brand: { webAppUrl: `http${processEnv.get("ENV") === "dev" ? "" : "s"}://${domain}` },
       log: (line) => log.error(line),
     },
-    billingSetup.provider,
-    subscribersSetup,
-    billingSetup.graceDays,
-    billingSetup.trialRequiresCard,
-    demo
+    provider: billingSetup.provider,
+    subscribers: subscribersSetup,
+    graceDays: billingSetup.graceDays,
+    trialRequiresCard: billingSetup.trialRequiresCard,
+    sampleData: demo
       ? (userId) =>
         seedWorkspace(
-          new AppDbBase({ sql }),
           sql,
           userId,
           demoDataSeed(new Date()),
@@ -241,39 +258,43 @@ const outboxLane = (kinds: OutboxKindFilter) =>
           notes,
         )
       : null,
-    undefined,
     files,
     telegram,
     imageScratch,
     indexNow,
     crosspost,
-    undefined,
     shareResults,
     autoPost,
     catalogPages,
     // The API reads the same switch: with the notes off, no import job creates a note, and a data
     // export holds no notes.
-    readNotesSetup(processEnv),
+    notes: readNotesSetup(processEnv),
     push,
-    kinds,
+    lane: kinds,
     log,
-  )
+    videoSenders,
+    referrals: billingSetup.referrals,
+  })
 
-// Each lane runs one row at a time, so image processing (about ten seconds a photo) and bulk work
-// (a newsletter send, a data export) get a lane each, beside every other job and group change: a
-// batch of photos or a long send never holds a sign-in code back.
+// Each lane runs one row at a time, so image processing (about ten seconds a photo), bulk work (a
+// newsletter send, a data export) and web pushes get a lane each, beside every other job and group
+// change: a batch of photos, a long send or a slow push service never holds a sign-in code back.
 const lanes = OUTBOX_LANES.map(outboxLane)
 
 // Starts the nightly chain the first time; a restart finds the waiting row and adds nothing. A run
 // that is given up is closed by the processor, which writes the next night's run itself.
 await startRepeatingJobs(sql)
-// The public demo shows Seed's own blog posts, kept as files (libs/server/blog/seed-posts/), so a
-// deploy brings their latest version. A broken file is logged and leaves the blog as it was:
-// `deno task check` refuses one before it ships.
+// The public demo, and a product with `BLOG_POST_FILES=true`, show the blog posts kept as files
+// (libs/server/blog/seed-posts/), so a deploy brings their latest version. A broken file is logged
+// and leaves the blog as it was: `deno task check` refuses one before it ships.
 try {
-  await loadDemoBlogPosts(sql, { demo, fs: runtimeFileSystem })
+  await loadBlogPostFiles(sql, {
+    enabled: loadsBlogPostFiles(readEnvRecord([`DEMO_MODE`, `BLOG_POST_FILES`])),
+    fs: runtimeFileSystem,
+    log,
+  })
 } catch (error) {
-  log.error("Seed's blog posts were not loaded", { error })
+  log.error("The blog's post files were not loaded", { error })
 }
 // A scheduled post whose job was lost (a restored backup, the demo's wipe) gets it back.
 await queueDueBlogJobs(sql)
@@ -325,8 +346,8 @@ try {
     onError: reportSweepFailure,
     intervalMs: SWEEP_INTERVAL_MS,
   })
-  // A lane that fails stops the other one, and the connection closes only once both have finished
-  // their row, so no row is cut off mid-run.
+  // On shutdown or a lane failure, wait for each lane to finish its current job and release
+  // unstarted claims before closing the connection. Compose can still kill longer jobs after 60s.
   const stopLanes = new AbortController()
   const lanesSignal = AbortSignal.any([signal, stopLanes.signal])
   const ends = await Promise.allSettled(

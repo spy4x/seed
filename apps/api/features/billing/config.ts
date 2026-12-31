@@ -5,7 +5,10 @@ import {
   entitlementsOf,
   groupPlanId,
   isSeatBilled,
+  ownedCovers,
+  ownedPlanId,
   type Plan,
+  type Product,
   UNLIMITED,
 } from "@domain/billing"
 import type { InvitationPlan } from "@server/groups/postgres-invitation-repository.ts"
@@ -27,31 +30,44 @@ export function planClockOf(setup: Pick<BillingSetup, "graceDays">): PlanClock {
 
 /**
  * The settings the billing handlers take from the setup: the {@link PlanClock}, whether a trial
- * asks for a card, whether checkout takes a promotion code and whether it collects tax. The API's
- * wiring spreads this, so a
- * setting the setup reads reaches the handlers.
+ * asks for a card, whether checkout takes a promotion code or collects tax, whether groups get
+ * referral links, and the products on sale. The API spreads these settings into the handlers.
  */
 export function billingSettingsOf(
-  setup: Pick<BillingSetup, "graceDays" | "trialRequiresCard" | "promotionCodes" | "tax">,
+  setup: Pick<
+    BillingSetup,
+    "graceDays" | "trialRequiresCard" | "promotionCodes" | "tax" | "referrals" | "products"
+  >,
 ): Pick<
   BillingHandlerDependencies,
-  "graceDays" | "now" | "trialRequiresCard" | "promotionCodes" | "tax"
+  "graceDays" | "now" | "trialRequiresCard" | "promotionCodes" | "tax" | "referrals" | "products"
 > {
   return {
     ...planClockOf(setup),
     trialRequiresCard: setup.trialRequiresCard,
     promotionCodes: setup.promotionCodes,
     tax: setup.tax,
+    referrals: setup.referrals,
+    products: setup.products,
   }
 }
 
-/** The plan a group is on at this moment, its gift included, for the command bus's plan check. */
+/** Whether sign-in records a sign-up through a referral link: only while billing is on too. */
+export function referralsOn(setup: Pick<BillingSetup, "provider" | "referrals">): boolean {
+  return setup.provider !== null && setup.referrals
+}
+
+/**
+ * The plan a group is on at this moment, its gift and what it bought included, for the command bus's
+ * plan check. `plans` is the catalog, `PLANS` unless a test passes its own.
+ */
 export function createPlanOf(
-  billing: Pick<BillingRepository, "get" | "giftOf">,
+  billing: Pick<BillingRepository, "get" | "giftOf" | "purchasedProductsOf">,
   setup: Pick<BillingSetup, "graceDays">,
+  plans?: readonly Plan[],
 ): (groupId: string) => Promise<string> {
   const { graceDays, now } = planClockOf(setup)
-  return (groupId) => groupPlanId(billing, groupId, now(), graceDays)
+  return (groupId) => groupPlanId(billing, groupId, now(), graceDays, plans)
 }
 
 /**
@@ -60,7 +76,7 @@ export function createPlanOf(
  * route and a sign-up by invitation both read it here.
  */
 export function createInvitationPlanOf(
-  billing: Pick<BillingRepository, "get" | "giftOf">,
+  billing: Pick<BillingRepository, "get" | "giftOf" | "purchasedProductsOf">,
   setup: Pick<BillingSetup, "graceDays" | "provider">,
 ): (groupId: string) => Promise<InvitationPlan> {
   const planOf = createPlanOf(billing, setup)
@@ -79,15 +95,20 @@ export function createInvitationPlanOf(
  * passes its own.
  */
 export function createSeatPriced(
-  billing: Pick<BillingRepository, "get">,
+  billing: Pick<BillingRepository, "get" | "purchasedProductsOf">,
   roleOf: (groupId: string, userId: number) => Promise<GroupRole | null>,
   enabled: boolean,
   plans?: readonly Plan[],
+  products?: readonly Product[],
 ): (groupId: string, userId: number) => Promise<boolean> {
   return async (groupId, userId) => {
     if (!enabled) return false
     const role = await roleOf(groupId, userId)
     if (role === null || !canManageInvitations(role)) return false
-    return isSeatBilled(await billing.get(groupId), plans)
+    const subscription = await billing.get(groupId)
+    // A subscription to a plan the group bought costs nothing more per member.
+    const owned = ownedPlanId(await billing.purchasedProductsOf(groupId), plans, products)
+    if (ownedCovers(owned, subscription?.planId ?? null, plans)) return false
+    return isSeatBilled(subscription, plans)
   }
 }

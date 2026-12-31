@@ -99,6 +99,43 @@ test.describe("keyboard shortcuts", () => {
     }
   })
 
+  test("opening a note from the New note dialog asks before unsaved text is left", async ({ page, request }) => {
+    const email = address("open-asks")
+    try {
+      await signUp(request, email)
+      await signIn(page, email, password)
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+      await page.goto("/notes/new")
+      const body = page.locator("[data-e2e=note-body]")
+      await body.fill("Not saved yet")
+
+      await press(page, "n")
+      const dialog = page.locator("[data-e2e=new-note-dialog]")
+      await dialog.locator("[data-e2e=new-note-title]").fill("Buy milk")
+      await page.keyboard.press("Control+Enter")
+      // The question lies over the dialog, and "Stay" goes back to the dialog.
+      const question = page.locator("dialog[open]").filter({ hasText: "Leave without saving?" })
+      await expect.poll(() => question.evaluate((modal) => modal.contains(document.activeElement)))
+        .toBe(true)
+      await question.getByRole("button", { name: "Stay" }).click()
+      await expect(question).toBeHidden()
+      await expect(dialog.locator("[data-e2e=new-note-title]")).toBeFocused()
+      await page.keyboard.type("Second note")
+      await expect(dialog.locator("[data-e2e=new-note-title]")).toHaveValue("Second note")
+      await expect(dialog.locator("[data-e2e=new-note-added]")).toContainText("Buy milk")
+      await expect(page).toHaveURL(/\/notes\/new$/)
+      await expect(body).toHaveValue("Not saved yet")
+
+      await dialog.locator("[data-e2e=new-note-open]").click()
+      await question.getByRole("button", { name: "Leave" }).click()
+      await expect(dialog).toBeHidden()
+      await expect(page).toHaveURL(/\/notes\/[0-9a-f-]{36}$/)
+      await expect(page.locator("[data-e2e=note-title]")).toHaveValue("Buy milk")
+    } finally {
+      await cleanup(request, email)
+    }
+  })
+
   test("the single-key switch stays under the pointer, and off it unbinds n and the g sequences but not Ctrl K", async ({ page, request }) => {
     const email = address("switch")
     try {
@@ -200,6 +237,42 @@ test.describe("keyboard shortcuts", () => {
         await page.keyboard.press("Escape")
         await expect(dialog).toBeHidden()
       }
+    } finally {
+      await cleanup(request, email)
+    }
+  })
+
+  test("f sends feedback from any page, and f typed in its message stays text", async ({ page, request }) => {
+    const email = address("feedback")
+    try {
+      await signUp(request, email)
+      await signIn(page, email, password)
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+
+      await press(page, "f")
+      const dialog = page.locator("[data-e2e=feedback-dialog]")
+      await expect(dialog).toBeVisible()
+      const message = dialog.locator("[data-e2e=feedback-message]")
+      await expect(message).toBeFocused()
+      await dialog.locator("[data-e2e=feedback-send]").click()
+      await expect(dialog.getByText("Fill this in.")).toBeVisible()
+      expect(await violationsInDialog(page)).toEqual([])
+
+      // `f` typed in the message is a letter, not the shortcut.
+      await message.pressSequentially("fast and friendly")
+      await expect(message).toHaveValue("fast and friendly")
+      // The radio itself is visually hidden; its label takes the click.
+      const rating = page.getByRole("radio", { name: "4" })
+      await dialog.locator("label", { has: rating }).click()
+      await expect(rating).toBeChecked()
+      await dialog.locator("[data-e2e=feedback-may-quote]").check()
+      await dialog.locator("[data-e2e=feedback-send]").click()
+
+      await expect(page.locator("[data-e2e=feedback-sent]")).toContainText(
+        "Thanks, your feedback was sent.",
+      )
+      await expect(dialog).toBeHidden()
+      await expect(page.locator("main")).toBeFocused()
     } finally {
       await cleanup(request, email)
     }

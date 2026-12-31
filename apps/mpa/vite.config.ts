@@ -36,7 +36,10 @@ const REQUIRED_SELECTORS = [
   ".\\[\\&\\:dir\\(rtl\\)\\]\\:\\[transform\\:scaleX\\(-1\\)\\]",
 ]
 
-/** Every file under the counted folders and the browser suites' folder, relative to the repository root (`repo-facts.ts`). */
+/**
+ * Every file under the counted folders and the browser suites' folder, relative to the repository
+ * root (`repo-facts.ts`).
+ */
 async function repositoryFiles(): Promise<string[]> {
   const root = fromFileUrl(new URL("../../", import.meta.url))
   const paths: string[] = []
@@ -85,9 +88,15 @@ export default defineConfig({
     {
       name: "markdown-text",
       enforce: "pre",
+      // A guide's picture (`PUBLISHED_IMAGES`) is text too, not the asset URL Vite makes of an SVG.
+      load: (id) =>
+        /\/docs\/[^/]+\.svg$/.test(id)
+          ? Deno.readTextFile(id).then((text) => `export default ${JSON.stringify(text)}`)
+          : null,
       transform: (code, id) => id.endsWith(".md") ? `export default ${JSON.stringify(code)}` : null,
     },
-    // One id per Deno module, so a context loads once (spy4x/preact-components#785); before `deno()`.
+    // One id per Deno module, so a context loads once (spy4x/preact-components#785); before
+    // `deno()`.
     denoModuleIds(),
     // One id per npm file while a library checkout is linked (npm-file-ids.ts).
     npmFileIds(),

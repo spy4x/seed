@@ -1,5 +1,6 @@
 import { asset } from "@spy4x/preact-server"
 import type { JSX } from "preact"
+import { SUBSCRIBE_TICKET_MIN_AGE_MS } from "@domain/subscribers"
 import { REPOSITORY_URL, SITE_NAME } from "../brand.ts"
 import { DARK_MEDIA } from "../components/shot.tsx"
 import { DEFAULT_LANGUAGE, pathLanguage, siteTranslator } from "../languages.ts"
@@ -46,6 +47,9 @@ export default define.page(function App({ Component, state, url }) {
             crossorigin="anonymous"
           />
         )}
+        {state.newsletter && (
+          <script defer src="/newsletter.js" data-min-age={SUBSCRIBE_TICKET_MIN_AGE_MS}></script>
+        )}
         <AnalyticsScripts state={state} url={url} />
       </head>
       <body class="theme-base min-h-full bg-canvas font-sans antialiased">
@@ -73,6 +77,7 @@ function AnalyticsScripts({ state, url }: { state: State; url: URL }): JSX.Eleme
         data-website-id={analytics.websiteId}
         data-domains={new URL(state.webAppOrigin).hostname}
         data-do-not-track="true"
+        data-exclude-hash="true"
         data-performance="true"
       >
       </script>

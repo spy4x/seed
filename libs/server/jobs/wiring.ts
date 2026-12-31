@@ -16,6 +16,7 @@ import { SeatSyncPublisher } from "../billing/seat-sync.ts"
 import { GroupChangeNotifier } from "../groups/group-change-notify.ts"
 import type { StarterDataPlan } from "./starter-data.ts"
 import type { PasswordResetMailDeps } from "./password-reset-mail.ts"
+import { PUSH_NOTIFICATION_JOB } from "./push-notification.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
 import { JOB_RETRY } from "./job-failures.ts"
 import { JOB_AGGREGATE, JOB_AGGREGATE_ID, jobTrace, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
@@ -32,15 +33,43 @@ import { NOTES_ON } from "../notes/setup.ts"
 
 /**
  * The worker's outbox lanes, one processor each (docs/jobs.md, "Lanes"): the image jobs, the bulk
- * jobs, and every other row, group changes included. Each lane runs one row at a time, so a batch
- * of photos or a newsletter send never holds a sign-in code back. Together they claim every kind
- * exactly once.
+ * jobs, every other row, group changes included, and the web pushes. Each lane runs one row at a
+ * time, so a batch of photos, a newsletter send or a slow push service never holds a sign-in code
+ * back. Together they claim every kind exactly once.
  */
 export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
   { only: SLOW_JOB_KINDS },
   { only: BULK_JOB_KINDS },
-  { except: [...SLOW_JOB_KINDS, ...BULK_JOB_KINDS] },
+  { except: [...SLOW_JOB_KINDS, ...BULK_JOB_KINDS, PUSH_NOTIFICATION_JOB] },
+  { only: [PUSH_NOTIFICATION_JOB] },
 ]
+
+/** Dependencies and settings for one outbox processor. */
+interface OutboxProcessorOptions {
+  sql: postgres.Sql
+  mail: Omit<PasswordResetMailDeps, "sql">
+  provider?: BillingProvider | null
+  subscribers?: SubscribersSetup | null
+  graceDays?: number
+  trialRequiresCard?: boolean
+  sampleData?: StarterDataPlan["sampleData"]
+  jobs?: readonly JobDefinition[]
+  files?: ServerFiles | null
+  telegram?: JobDeps["telegram"]
+  imageScratch?: JobDeps["imageScratch"]
+  indexNow?: JobDeps["indexNow"]
+  crosspost?: JobDeps["crosspost"]
+  fetcher?: JobDeps["fetch"]
+  shareResults?: JobDeps["shareResults"]
+  autoPost?: JobDeps["autoPost"]
+  catalogPages?: JobDeps["catalogPages"]
+  notes?: JobDeps["notes"]
+  push?: JobDeps["push"]
+  lane?: OutboxKindFilter
+  log?: Logger
+  videoSenders?: JobDeps["videoSenders"]
+  referrals?: JobDeps["referrals"]
+}
 
 /**
  * The worker's outbox processor: group changes go to the notifier, and jobs to the handlers of
@@ -82,36 +111,39 @@ export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
  * `fetcher` is how `blog.publish` asks the website whether a post is live; tests pass a fake.
  * With `shareResults`, the hourly `blog.share-results` job reads each posted copy's numbers;
  * without it, that job reads nothing. With `notes` off (`NOTES=false`), a data export holds no
- * notes, attachments or tags, and a new account gets no welcome note.
+ * notes, attachments or tags, and a new account gets no welcome note. With `referrals` off, no
+ * referral is rewarded.
  *
  * `lane` limits the rows this processor claims to one of {@link OUTBOX_LANES}, so the worker runs
  * one processor per lane side by side. Without it, the processor claims every row.
  *
  * @throws Error when two jobs share a kind: one handler would silently replace the other.
  */
-export function createOutboxProcessor(
-  sql: postgres.Sql,
-  mail: Omit<PasswordResetMailDeps, "sql">,
-  provider: BillingProvider | null = null,
-  subscribers: SubscribersSetup | null = null,
+export function createOutboxProcessor({
+  sql,
+  mail,
+  provider = null,
+  subscribers = null,
   graceDays = 0,
   trialRequiresCard = true,
-  sampleData: StarterDataPlan["sampleData"] = null,
-  jobs: readonly JobDefinition[] = JOBS,
-  files: ServerFiles | null = null,
-  telegram: JobDeps["telegram"] = null,
-  imageScratch: JobDeps["imageScratch"] = null,
-  indexNow: JobDeps["indexNow"] = null,
-  crosspost: JobDeps["crosspost"] = null,
-  fetcher: JobDeps["fetch"] = globalThis.fetch,
-  shareResults: JobDeps["shareResults"] = null,
-  autoPost: JobDeps["autoPost"] = undefined,
-  catalogPages: JobDeps["catalogPages"] = undefined,
-  notes: JobDeps["notes"] = NOTES_ON,
-  push: JobDeps["push"] = null,
-  lane?: OutboxKindFilter,
-  log: Logger = createLogger({ fields: { service: `worker` } }),
-): OutboxProcessor {
+  sampleData = null,
+  jobs = JOBS,
+  files = null,
+  telegram = null,
+  imageScratch = null,
+  indexNow = null,
+  crosspost = null,
+  fetcher = globalThis.fetch,
+  shareResults = null,
+  autoPost,
+  catalogPages,
+  notes = NOTES_ON,
+  push = null,
+  lane,
+  log = createLogger({ fields: { service: `worker` } }),
+  videoSenders,
+  referrals = false,
+}: OutboxProcessorOptions): OutboxProcessor {
   const notifier = new GroupChangeNotifier(sql)
   const deps: JobDeps = {
     sql,
@@ -132,6 +164,8 @@ export function createOutboxProcessor(
     autoPost,
     catalogPages,
     notes,
+    videoSenders,
+    referrals,
     fetch: fetcher,
   }
   const kinds = jobs.map((job) => job.kind)
@@ -163,20 +197,36 @@ function jobFields(event: { id: string; eventKind: string }, trace?: EmailTrace)
 }
 
 /**
+ * Turns a logger into the line logger the job functions take: a line starting `error: ` is logged
+ * as an error, `warn: ` or `warning: ` as a warning, any other line as info, each without its
+ * prefix (Seed's convention for a plain text line's level).
+ */
+function lineLogger(log: Logger): (line: string) => void {
+  return (line) => {
+    const [, level, rest] = line.match(/^(error|warn|warning): (.*)$/s) ?? []
+    if (level === `error`) log.error(rest)
+    else if (level) log.warn(rest)
+    else log.info(line)
+  }
+}
+
+/**
  * A job's handler, built for each run with the run's logger (`JobDeps.log`), which carries the id
- * of the request that queued the run (`enqueueJob`). A mail job also gets a sender that stamps
- * every mail with that request's trace. A run no request queued logs without a `requestId` and
- * sends without a trace, and the SMTP sender makes a request id of its own.
+ * of the request that queued the run (`enqueueJob`), the row's id and its kind. The run's
+ * `mail.log` lines go through that logger too (`lineLogger`), for every job. A mail job also gets
+ * a sender that stamps every mail with that request's trace. A run no request queued logs without
+ * a `requestId` and sends without a trace, and the SMTP sender makes a request id of its own.
  */
 function tracedJob(job: JobDefinition, deps: JobDeps): JobHandler {
   const { sender } = deps.mail
   return async (event) => {
     const trace = await jobTrace(deps.sql, event.id)
-    const run: JobDeps = { ...deps, log: deps.log.child(jobFields(event, trace)) }
+    const log = deps.log.child(jobFields(event, trace))
+    const run: JobDeps = { ...deps, log, mail: { ...deps.mail, log: lineLogger(log) } }
     if (job.sendsMail) {
       const traced = sender &&
         { send: (message: EmailMessage) => sender.send({ ...message, trace }) }
-      run.mail = { ...deps.mail, sender: traced }
+      run.mail = { ...run.mail, sender: traced }
     }
     await job.handler(run)(event)
   }

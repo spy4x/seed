@@ -371,16 +371,25 @@ export async function lockActiveGroup(
   return rows.length > 0
 }
 
-/** Locks the memberships of `userIds` in the group, in id order; the role of each active one. */
+/**
+ * Locks the memberships of `userIds` in the group, in id order; the role of each active one.
+ * With `waiting`, a member waiting for deletion counts as one too: only a removal may see them.
+ */
 export async function lockMemberRoles(
   sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   userIds: number[],
+  waiting = false,
 ): Promise<Map<number, GroupRole>> {
   const rows = await sql<MemberRoleRow[]>`
     SELECT group_members.user_id, group_members.role
     FROM group_members
-    INNER JOIN users ON users.id = group_members.user_id AND users.deleted_at IS NULL
+    INNER JOIN users ON users.id = group_members.user_id AND (
+      users.deleted_at IS NULL
+      OR (${waiting}::boolean AND EXISTS (
+        SELECT 1 FROM account_deletions WHERE account_deletions.user_id = users.id
+      ))
+    )
     WHERE group_members.group_id = ${groupId}
       AND group_members.user_id IN ${sql(userIds)}
     ORDER BY group_members.user_id
@@ -389,22 +398,30 @@ export async function lockMemberRoles(
   return new Map(rows.map((row) => [row.userId, row.role]))
 }
 
-/** Locks the rows of `userIds` in id order; throws `USER_NOT_ACTIVE` when `actorId` is not active. */
+/**
+ * Locks the rows of `userIds` in id order, the live ones and those waiting for deletion; throws
+ * `USER_NOT_ACTIVE` when `actorId` is not live. Answers the ids of those waiting. Their deletion
+ * request is read without a lock: a deletion locks it before the `users` row.
+ */
 export async function lockUsers(
   sql: postgres.Sql | postgres.TransactionSql,
   userIds: number[],
   actorId: number,
-): Promise<void> {
-  const locked = await sql<ActiveUserRow[]>`
-    SELECT users.id
+): Promise<Set<number>> {
+  const locked = await sql<(ActiveUserRow & { waiting: boolean })[]>`
+    SELECT users.id, users.deleted_at IS NOT NULL AS waiting
     FROM users
-    WHERE users.deleted_at IS NULL AND users.id IN ${sql(userIds)}
+    WHERE users.id IN ${sql(userIds)} AND (
+      users.deleted_at IS NULL
+      OR EXISTS (SELECT 1 FROM account_deletions WHERE account_deletions.user_id = users.id)
+    )
     ORDER BY users.id
     FOR NO KEY UPDATE
   `
-  if (!locked.some((user) => user.id === actorId)) {
+  if (!locked.some((user) => user.id === actorId && !user.waiting)) {
     throw new GroupError(`USER_NOT_ACTIVE`, `User is not active`)
   }
+  return new Set(locked.filter((user) => user.waiting).map((user) => user.id))
 }
 
 /**

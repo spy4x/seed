@@ -42,7 +42,7 @@ import {
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Sign-up that proves the address first (#142), through the exact `createSignIn`, `AppDbBase` and
+ * Sign-up that proves the address first, through the exact `createSignIn`, `AppDbBase` and
  * worker job the app runs, on a schema built from every migration. The request must do the same
  * work for every address and never ask whether an account uses it; only the right code may tell.
  * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when
@@ -270,7 +270,10 @@ async function withFixture(body: (fixture: Fixture) => Promise<void>): Promise<v
     })
     const sender = recordingSender()
     const store = createPostgresAuthStore(sql)
-    const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+    const processor = createOutboxProcessor({
+      sql,
+      mail: { store, sender, brand: BRAND, log: () => {} },
+    })
     const mailTo = async (email: string) => {
       await processor.drainOnce()
       const mail = sender.sent.findLast((sent) => sent.to === email)
@@ -443,6 +446,7 @@ Deno.test("an account with no group and German saved gets a German first group a
 for (
   const [stored, header, expected] of [
     ["de", undefined, GERMAN_FIRST_GROUP],
+    ["de", "en", GERMAN_FIRST_GROUP],
     ["en", "de", "Personal"],
   ] as const
 ) {
@@ -461,16 +465,19 @@ for (
 
       const { userId } = JSON.parse(verified.text)
       expect(await ownGroupNames(fixture.sql, userId)).toEqual([expected])
+      const requests = await fixture.sql`
+        SELECT to_jsonb(r)->>'language' AS language FROM starter_data_requests r`
+      expect(requests.map((r) => r.language)).toEqual([stored])
     })
   })
 }
 
 for (
-  const [header, expected] of [
-    ["de-DE,de;q=0.9,en;q=0.8", GERMAN_FIRST_GROUP],
-    [undefined, "Personal"],
-    ["xx,zz", "Personal"],
-    [";;=*,", "Personal"],
+  const [header, expected, language] of [
+    ["de-DE,de;q=0.9,en;q=0.8", GERMAN_FIRST_GROUP, `de`],
+    [undefined, "Personal", `en`],
+    ["xx,zz", "Personal", `en`],
+    [";;=*,", "Personal", `en`],
   ] as const
 ) {
   Deno.test(`a direct sign-up from a browser asking ${header ?? "nothing"} names the first group ${expected}`, async () => {
@@ -484,6 +491,9 @@ for (
 
       const { userId } = JSON.parse(signedUp.text)
       expect(await ownGroupNames(fixture.sql, userId)).toEqual([expected])
+      const requests = await fixture.sql`
+        SELECT to_jsonb(r)->>'language' AS language FROM starter_data_requests r`
+      expect(requests.map((r) => r.language)).toEqual([language])
     })
   })
 }
@@ -621,7 +631,7 @@ Deno.test("of two sign-ups of one address, the second right code finds the accou
   })
 })
 
-// The address's sign-up total (#321): strangers on other networks can spend the address's
+// The address's sign-up total: strangers on other networks can spend the address's
 // `SIGN_UP_CODE_MAILS_PER_ADDRESS` codes an hour, but each sign-up is its own row named by its
 // browser's cookie, so the code its owner already holds keeps working.
 

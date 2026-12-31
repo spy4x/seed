@@ -1,8 +1,11 @@
+/// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { PublicBlogComment, PublicBlogPost } from "@domain/blog"
+import { DEFAULT_LANGUAGE } from "@domain/identity"
 import { BLOG_POST_NOT_FOUND, createPublicBlogRoute, type PublicBlogReads } from "./blog.ts"
 import { apiError } from "../_testing/api-error.ts"
+import { createStagedApi } from "../staged.ts"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
 import {
   createPublicReadRateLimit,
@@ -32,6 +35,11 @@ const post: PublicBlogPost = {
   translations: [],
 }
 
+/** An image whose widths are all made, one with only its first, and one the reads do not know. */
+const FINISHED = `019a2f6c-0c00-7000-8000-00000000b001`
+const STARTED = `019a2f6c-0c00-7000-8000-00000000b002`
+const UNKNOWN = `019a2f6c-0c00-7000-8000-00000000b003`
+const WEBP = new TextEncoder().encode(`RIFF\u0000\u0000\u0000\u0000WEBPVP8 `)
 const comment: PublicBlogComment = {
   id: `019a2f6c-0c00-7000-8000-00000000d001`,
   authorName: `Maya Chen`,
@@ -82,13 +90,54 @@ function buildApp(limit?: Parameters<typeof createPublicBlogRoute>[1]) {
     ) => (calls.push([`moved`, slug]),
       Promise.resolve(slug === `old-hello` ? { language: `de`, slug: `hallo-welt` } : null)),
     topics: () => (calls.push([`topics`]), Promise.resolve([])),
-    feed: () => (calls.push([`feed`]), Promise.resolve([])),
+    feed: (language) => (calls.push([`feed`, language]), Promise.resolve([])),
+    image: (id, file) => {
+      calls.push([`image`, id, file])
+      const final = file !== `widest.webp` || id === FINISHED
+      return Promise.resolve(
+        id === UNKNOWN ? null : { bytes: WEBP, contentType: `image/webp`, final },
+      )
+    },
     comments: (
       slug,
     ) => (calls.push([`comments`, slug]), Promise.resolve(slug === post.slug ? [comment] : null)),
   }
-  return { app: createPublicBlogRoute(reads, limit), calls }
+  return { app: createPublicBlogRoute(reads, limit), calls, reads }
 }
+
+it(`reads the feed of the language asked for, and the default language's without one`, async () => {
+  const { app, calls } = buildApp()
+  for (const query of [`?language=de`, ``]) await app.request(`/feed${query}`)
+  expect(calls).toEqual([[`feed`, `de`], [`feed`, DEFAULT_LANGUAGE]])
+})
+
+it(`answers an empty feed, without a read, to a language the website does not serve`, async () => {
+  const { app, calls } = buildApp()
+  for (const query of [`?language=xx`, `?language=`]) {
+    const response = await app.request(`/feed${query}`)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ posts: [] })
+  }
+  expect(calls).toEqual([])
+})
+
+it(`staged blog serves a published post and hides missing posts and drafts`, async () => {
+  const { reads, calls } = buildApp()
+  const app = createStagedApi(reads, () => Promise.resolve(true))
+  const response = await app.request(`/api/blog/posts/hello-world`)
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ post, readNext: [] })
+  for (const slug of [`missing`, `draft`]) {
+    expect((await app.request(`/api/blog/posts/${slug}`)).status).toBe(404)
+  }
+  expect(calls).toEqual([
+    [`get`, `hello-world`],
+    [`get`, `missing`],
+    [`moved`, `missing`],
+    [`get`, `draft`],
+    [`moved`, `draft`],
+  ])
+})
 
 describe(`public blog routes`, () => {
   it(`answers the approved comments of a live post`, async () => {
@@ -159,6 +208,44 @@ describe(`public blog routes`, () => {
 
     expect(await long.json()).toEqual({ posts: [] })
     expect(calls).toEqual([[`list`, `Product`], [`list`, null]])
+  })
+
+  it(`serves an image's widest WebP for a minute while only its first width exists`, async () => {
+    const { app, calls } = buildApp()
+    const response = await app.request(`/images/${STARTED}/widest.webp`)
+
+    expect(response.status).toBe(200)
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(WEBP)
+    expect(response.headers.get(`content-type`)).toBe(`image/webp`)
+    expect(response.headers.get(`cache-control`)).toBe(`public, max-age=60`)
+    expect(response.headers.get(`content-security-policy`)).toBe(`sandbox; default-src 'none'`)
+    expect(response.headers.get(`x-content-type-options`)).toBe(`nosniff`)
+    expect(calls).toEqual([[`image`, STARTED, `widest.webp`]])
+  })
+
+  it(`caches an image for a day once every width is made, and an exact width always`, async () => {
+    const { app } = buildApp()
+    const widest = await app.request(`/images/${FINISHED}/widest.webp`)
+    const exact = await app.request(`/images/${STARTED}/480.avif`)
+
+    expect(widest.headers.get(`cache-control`)).toBe(`public, max-age=86400`)
+    expect(exact.headers.get(`cache-control`)).toBe(`public, max-age=86400`)
+  })
+
+  it(`answers 404 to an image the reads do not answer: unknown, refused or not processed`, async () => {
+    const { app } = buildApp()
+    const response = await app.request(`/images/${UNKNOWN}/widest.webp`)
+
+    expect(response.status).toBe(404)
+    expect((await apiError(response)).code).toBe(`not_found`)
+  })
+
+  it(`answers 404 to an image id that is no UUID, without reading the database`, async () => {
+    const { app, calls } = buildApp()
+    const response = await app.request(`/images/not-a-uuid/widest.webp`)
+
+    expect(response.status).toBe(404)
+    expect(calls).toEqual([])
   })
 
   it(`refuses a client past its read limit with 429 and Retry-After, and counts each IP apart`, async () => {

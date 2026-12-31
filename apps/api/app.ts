@@ -19,8 +19,8 @@ import {
 
 /**
  * Adds the client's address (`ip=…`, read as the per-IP rate limits read it) to each line the
- * request log writes, so abuse can be traced to a network. The log keeps its retention. A forged
- * `X-Real-IP` from a peer that is not the proxy still shows on its line: the request is refused
+ * request log writes, so abuse can be traced to a network. The log keeps its retention. An
+ * address named by a peer that is not the proxy still shows on its line: the request is refused
  * (403) after the log has started it.
  */
 function withClientIp(write: (...data: unknown[]) => void): (...data: unknown[]) => void {
@@ -38,13 +38,14 @@ function withClientIp(write: (...data: unknown[]) => void): (...data: unknown[])
 /**
  * Drops a client's `X-Request-Id` before the base middleware reads it, so every request id is one
  * the server made (a version 7 UUID): a caller cannot give many requests, or the mails they cause,
- * one id of its choosing. The request is copied, since an incoming request's headers are read-only.
+ * one id of its choosing. An incoming request's headers are read-only, so the request gets a copy of
+ * them; it stays the same object, because a WebSocket opens only on the request `serve` handed in.
  */
 const dropClientRequestId: MiddlewareHandler = async (c, next) => {
   if (c.req.raw.headers.has(`x-request-id`)) {
     const headers = new Headers(c.req.raw.headers)
     headers.delete(`x-request-id`)
-    c.req.raw = new Request(c.req.raw, { headers })
+    Object.defineProperty(c.req.raw, `headers`, { value: headers })
   }
   await next()
 }
@@ -67,8 +68,8 @@ const dropClientRequestId: MiddlewareHandler = async (c, next) => {
  *
  * The security headers go first, so no middleware can answer in front of them: they are on a
  * route's answer, on the refusal of the page-user check, on the 404 of an unknown address and on
- * the 500 of an error. The API answers JSON and no page, so the policy is the library's strictest,
- * with nothing added (docs/security-headers.md).
+ * the 500 of an error. The API answers JSON, so the policy is the library's strictest, with
+ * nothing added; its one page, `/authorize`, brings its own (docs/security-headers.md).
  *
  * The 404 of an unknown address and the answer to an error no route handled use the API's one
  * error body too (docs/api-errors.md), and so does every refusal of a shared library's middleware

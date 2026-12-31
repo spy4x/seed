@@ -15,6 +15,7 @@ import {
   type InstallPromptStore,
   type InstallPromptTarget,
 } from "@spy4x/preact-signals/install-prompt"
+import { sessionState } from "../state/session.ts"
 import { InstallOffer } from "./InstallOffer.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
@@ -114,6 +115,17 @@ describe("InstallOffer", () => {
 
     expect(offerShown()).toBe(false)
     expect(focused().tagName).toBe("H1")
+  })
+
+  it("is not offered to an operator viewing as the person", async () => {
+    const before = sessionState.value
+    sessionState.value = { ...before, viewAs: { operatorId: 2, operatorName: null } }
+    try {
+      await mount(offeredStore(), <h1>Notes</h1>)
+      expect(offerShown()).toBe(false)
+    } finally {
+      sessionState.value = before
+    }
   })
 
   it("moves focus to the page's heading when the person closes the browser's dialog", async () => {

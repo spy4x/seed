@@ -12,6 +12,8 @@
 
 # Packages
 node_modules
+/vendor/*
+!/vendor/.gitkeep
 
 # Artifacts
 build

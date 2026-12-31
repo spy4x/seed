@@ -5,8 +5,10 @@ import { err, ok } from "@spy4x/platform/universal/result"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { GroupRole } from "@domain/groups"
 import {
+  IMPORT_INPUT_PAYLOAD_MAX_BYTES,
   IMPORT_PENDING_BYTES_MAX,
   IMPORT_PENDING_MAX,
+  IMPORT_STALE_MS,
   ImportCancelCommand,
   ImportCheckQuery,
   ImportCommitCommand,
@@ -27,17 +29,11 @@ import {
   type ImportReview,
   needsInput,
 } from "@server/imports/import-kind.ts"
-import {
-  deleteStaleImports,
-  IMPORT_STALE_MS,
-  importCommitJob,
-  importReadJob,
-} from "@server/imports/import-jobs.ts"
+import { deleteStaleImports, importCommitJob, importReadJob } from "@server/imports/import-jobs.ts"
 import { PostgresImportRepository } from "@server/imports/postgres-import-repository.ts"
 import { importKinds } from "@server/imports/registry.ts"
 import { NOTE_TITLE_TAKEN, noteImportKind } from "@server/notes/note-import.ts"
 import { NOTES_OFF } from "@server/notes/setup.ts"
-import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 import { team, withSchema } from "./group-team.ts"
 
 /**
@@ -176,7 +172,7 @@ Deno.test("imports: a member of another group can neither read, check, save nor 
     expect(await codeOf(() => api.list(new ImportListQuery({ actor: actor(stranger), groupId }))))
       .toBe(`GROUP_NOT_FOUND`)
     // The repository's own check, on the locked group, without the handler's in front of it.
-    const imports = new PostgresImportRepository(sql, KINDS)
+    const imports = new PostgresImportRepository(sql, KINDS, NO_BILLING)
     expect(await codeOf(() => imports.requestCommit(groupId, read.id, stranger, mapping))).toBe(
       `GROUP_NOT_FOUND`,
     )
@@ -212,9 +208,14 @@ Deno.test("imports: a plain member cannot see another member's import; an admin 
       .toBe(`ITEM_NOT_FOUND`)
     expect(
       await codeOf(() =>
-        new PostgresImportRepository(sql, KINDS).requestCommit(groupId, read.id, onlyHere, {
-          title: 0,
-        })
+        new PostgresImportRepository(sql, KINDS, NO_BILLING).requestCommit(
+          groupId,
+          read.id,
+          onlyHere,
+          {
+            title: 0,
+          },
+        )
       ),
     ).toBe(`ITEM_NOT_FOUND`)
     expect((await api.list(new ImportListQuery({ actor: actor(onlyHere), groupId }))).imports)
@@ -303,7 +304,7 @@ Deno.test("imports: saving writes every valid row as one batch, drops the file, 
 
     await importCommitJob(sql, NO_BILLING)(job(id))
     // Asking again once saved answers the import as it is and queues nothing.
-    await handlers(sql).commit(
+    const again = await handlers(sql).commit(
       new ImportCommitCommand({
         actor: actor(editor),
         groupId,
@@ -311,6 +312,7 @@ Deno.test("imports: saving writes every valid row as one batch, drops the file, 
         mapping: { title: 0 },
       }),
     )
+    expect(again).toMatchObject({ status: ImportStatus.COMMITTED, preview: null })
     await importCommitJob(sql, NO_BILLING)(job(id))
     expect(await liveTitles(sql, groupId)).toEqual([`Alpha`, `Beta`])
     const kinds = await sql<{ eventKind: string }[]>`
@@ -323,41 +325,6 @@ Deno.test("imports: saving writes every valid row as one batch, drops the file, 
       `import.committing`,
       `import.committed`,
     ])
-  })
-})
-
-Deno.test("imports: a save past the plan's note cap writes none of the rows and fails in words", async () => {
-  await withSchema(async (sql) => {
-    const { groupId, editor } = await team(sql)
-    const cap = TEST_PLANS[0].entitlements.limits.maxNotes!
-    const titles = Array.from({ length: cap + 1 }, (_, index) => `Note ${index}`)
-    const read = await uploaded(sql, groupId, editor, csv(...titles))
-    await handlers(sql).commit(
-      new ImportCommitCommand({
-        actor: actor(editor),
-        groupId,
-        importId: read.id,
-        mapping: { title: 0 },
-      }),
-    )
-    await importCommitJob(sql, {
-      kinds: KINDS,
-      billingEnabled: true,
-      graceDays: 0,
-      plans: TEST_PLANS,
-    })(
-      job(read.id),
-    )
-
-    expect(await liveTitles(sql, groupId)).toEqual([])
-    expect(await stored(sql, read.id)).toMatchObject({
-      status: ImportStatus.FAILED,
-      hasFile: false,
-      hasSample: false,
-      failure: expect.stringContaining(`plan has no room`),
-    })
-    const [{ count }] = await sql`SELECT count(*)::int FROM import_records`
-    expect(count).toBe(0)
   })
 })
 
@@ -434,7 +401,7 @@ Deno.test("imports: undo moves only its own batch to the trash, and a second und
     const api = handlers(sql)
     const undo = new ImportUndoCommand({ actor: actor(editor), groupId, importId: first })
 
-    expect((await api.undo(undo)).status).toBe(ImportStatus.UNDONE)
+    expect(await api.undo(undo)).toMatchObject({ status: ImportStatus.UNDONE, preview: null })
     expect(await liveTitles(sql, groupId)).toEqual([`Second A`, `Typed by hand`])
     const trashed = await sql<{ title: string }[]>`
       SELECT title FROM notes WHERE group_id = ${groupId} AND deleted_at IS NOT NULL ORDER BY title
@@ -456,13 +423,39 @@ Deno.test("imports: the cleanup deletes imports left unsaved for a day, with the
     const stale = await uploaded(sql, groupId, editor, csv(`Stale`))
     const fresh = await uploaded(sql, groupId, editor, csv(`Fresh`))
     const kept = await saved(sql, groupId, editor, `Kept`)
+    const undone = await saved(sql, groupId, editor, `Undone`)
+    const imports = new PostgresImportRepository(sql, KINDS, NO_BILLING)
+    await imports.undo(groupId, undone, editor)
     const old = new Date(Date.now() - IMPORT_STALE_MS - 60_000)
-    await sql`UPDATE imports SET created_at = ${old} WHERE id IN (${stale.id}, ${kept})`
+    await sql`UPDATE imports SET created_at = ${old} WHERE id = ${stale.id}`
+    await sql`
+      UPDATE imports SET created_at = ${old}, commit_requested_at = ${old}
+      WHERE id IN (${kept}, ${undone})
+    `
 
     expect(await deleteStaleImports(sql)).toBe(1)
     const left = await sql<{ id: string }[]>`SELECT id FROM imports ORDER BY created_at`
-    expect(left.map((row) => row.id).sort()).toEqual([fresh.id, kept].sort())
+    expect(left.map((row) => row.id).sort()).toEqual([fresh.id, kept, undone].sort())
     expect(await liveTitles(sql, groupId)).toEqual([`Kept`])
+  })
+})
+
+Deno.test("imports: cleanup gives an accepted save a full day even on an old upload", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const { id } = await uploaded(sql, groupId, editor, csv(`Pending`))
+    const old = new Date(Date.now() - IMPORT_STALE_MS - 60_000)
+    await sql`UPDATE imports SET created_at = ${old} WHERE id = ${id}`
+    const imports = new PostgresImportRepository(sql, KINDS, NO_BILLING)
+    const { commitRequestedAt } = await imports.requestCommit(groupId, id, editor, { title: 0 })
+    if (!commitRequestedAt) throw new Error(`Missing save request time`)
+
+    expect(await deleteStaleImports(sql, commitRequestedAt)).toBe(0)
+    const deadline = commitRequestedAt.getTime() + IMPORT_STALE_MS
+    expect(await deleteStaleImports(sql, new Date(deadline))).toBe(0)
+    expect(await stored(sql, id)).toMatchObject({ status: ImportStatus.COMMITTING, hasFile: true })
+    expect(await deleteStaleImports(sql, new Date(deadline + 1))).toBe(1)
+    expect(await deleteStaleImports(sql, new Date(deadline + 1))).toBe(0)
   })
 })
 
@@ -606,7 +599,7 @@ Deno.test("imports with options: an option naming a note of another group is ref
   })
 })
 
-Deno.test("imports with options: the stored options come back on the import, and the notes kind has none", async () => {
+Deno.test("imports with options: stored options come back and automatic notes settings stay null", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor } = await team(sql)
     const parentNoteId = await parentNote(sql, groupId, editor, `Parent`)
@@ -626,7 +619,7 @@ Deno.test("imports with options: the stored options come back on the import, and
   })
 })
 
-Deno.test("imports with options: a notes upload with options is refused before anything is stored", async () => {
+Deno.test("imports with options: unknown notes settings and invalid values are refused before storage", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor } = await team(sql)
     const create = () =>
@@ -641,17 +634,15 @@ Deno.test("imports with options: a notes upload with options is refused before a
         }),
       )
     expect(await codeOf(create)).toBe(`INVALID_REQUEST`)
-    // The repository refuses too, without the handler in front of it.
-    const repository = new PostgresImportRepository(sql, KINDS)
-    expect(
-      await codeOf(() =>
-        repository.create(
-          { id: uuidV7(), groupId, kind: `notes`, fileName: `n.csv`, file: csv(`A`), options: {} },
-          editor,
-          noteImportKind,
-        )
-      ),
-    ).toBe(`INVALID_REQUEST`)
+    const repository = new PostgresImportRepository(sql, KINDS, NO_BILLING)
+    const input = { id: uuidV7(), groupId, kind: `notes`, fileName: `n.csv`, file: csv(`A`) }
+    const invalid = { ...input, options: { header: `yes` } }
+    expect(await codeOf(() => repository.create(invalid, editor, noteImportKind)))
+      .toBe(`INVALID_REQUEST`)
+    // A kind without readOptions still refuses even an empty options object.
+    const plain = { ...noteImportKind, readOptions: undefined }
+    expect(await codeOf(() => repository.create({ ...input, options: {} }, editor, plain)))
+      .toBe(`INVALID_REQUEST`)
     expect((await sql`SELECT id FROM imports`).length).toBe(0)
   })
 })
@@ -1079,6 +1070,14 @@ Deno.test("imports asking for input: a read that asks keeps the file and waits, 
   })
 })
 
+async function readJobsOf(sql: postgres.Sql, id: string): Promise<number> {
+  const [{ count }] = await sql<{ count: number }[]>`
+    SELECT count(*)::int FROM outbox_events
+    WHERE event_kind = 'imports.read' AND aggregate_id = ${id}
+  `
+  return count
+}
+
 Deno.test("imports asking for input: new options read the file again and reach the preview", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor } = await team(sql)
@@ -1086,14 +1085,18 @@ Deno.test("imports asking for input: new options read the file again and reach t
     const api = handlers(sql, kinds)
     const asked = await uploadedAsking(sql, kinds, groupId, editor, undefined, `A`, `B`)
     const ref = { actor: actor(editor), groupId, importId: asked.id }
+    // The upload's own read job is the first.
+    expect(await readJobsOf(sql, asked.id)).toBe(1)
 
     const answered = await api.options(
       new ImportOptionsCommand({ ...ref, options: { account: `Main` } }),
     )
     expect([answered.status, answered.input, answered.options])
       .toEqual([ImportStatus.READING, null, { account: `Main` }])
+    expect(await readJobsOf(sql, asked.id)).toBe(2)
     // A second answer while it reads queues nothing more.
     await api.options(new ImportOptionsCommand({ ...ref, options: { account: `Other` } }))
+    expect(await readJobsOf(sql, asked.id)).toBe(2)
     await importReadJob(sql, kinds)(job(asked.id))
 
     const read = await api.get(new ImportGetQuery(ref))
@@ -1116,7 +1119,7 @@ Deno.test("imports asking for input: new options read the file again and reach t
   })
 })
 
-Deno.test("imports asking for input: nobody but the uploader and an admin can answer, and the notes kind takes no answer", async () => {
+Deno.test("imports asking for input: only the uploader and an admin can answer, and ready notes refuse changes", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor, onlyHere, viewer, stranger } = await team(sql)
     const kinds = [askingKind([]), noteImportKind]
@@ -1138,7 +1141,7 @@ Deno.test("imports asking for input: nobody but the uploader and an admin can an
     expect(await answer(onlyHere)).toBe(`ITEM_NOT_FOUND`)
     expect(await answer(viewer)).toBe(`ITEM_NOT_FOUND`)
     // The repository's own check, on the locked group, without the handler's in front of it.
-    const imports = new PostgresImportRepository(sql, kinds)
+    const imports = new PostgresImportRepository(sql, kinds, NO_BILLING)
     expect(await codeOf(() => imports.requestRead(groupId, asked.id, stranger, {})))
       .toBe(`GROUP_NOT_FOUND`)
     expect(await stored(sql, asked.id)).toMatchObject({ status: ImportStatus.NEEDS_INPUT })
@@ -1155,9 +1158,60 @@ Deno.test("imports asking for input: nobody but the uploader and an admin can an
           }),
         )
       ),
-    ).toBe(`INVALID_REQUEST`)
+    ).toBe(`VERSION_CONFLICT`)
   })
 })
+
+Deno.test("imports asking for input: an admin answers an editor's import and it reaches the preview", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor, admin } = await team(sql)
+    const kinds = [askingKind([])]
+    const api = handlers(sql, kinds)
+    const asked = await uploadedAsking(sql, kinds, groupId, editor, undefined, `A`)
+
+    const answered = await api.options(
+      new ImportOptionsCommand({
+        actor: actor(admin),
+        groupId,
+        importId: asked.id,
+        options: { account: `Main` },
+      }),
+    )
+    expect(answered.status).toBe(ImportStatus.READING)
+    await importReadJob(sql, kinds)(job(asked.id))
+
+    const read = await api.get(
+      new ImportGetQuery({ actor: actor(admin), groupId, importId: asked.id }),
+    )
+    expect([read.status, read.rowCount, read.options])
+      .toEqual([ImportStatus.READY, 1, { account: `Main` }])
+    expect(read.preview?.sample).toEqual([[`A`, `Body of A`]])
+  })
+})
+
+for (
+  const [name, reason, payload] of [
+    [`a reason that is not a code`, `Not A Code`, null],
+    [`a payload over the limit`, `pick-account`, `x`.repeat(IMPORT_INPUT_PAYLOAD_MAX_BYTES)],
+  ] as const
+) {
+  Deno.test(`imports asking for input: ${name} fails the import at once, and a rerun changes nothing`, async () => {
+    await withSchema(async (sql) => {
+      const { groupId, editor } = await team(sql)
+      const kinds = [
+        importKind({ ...askingKind([]), read: () => Promise.resolve(needsInput(reason, payload)) }),
+      ]
+      const failed = await uploadedAsking(sql, kinds, groupId, editor, undefined, `A`)
+
+      expect(failed.status).toBe(ImportStatus.FAILED)
+      const after = await stored(sql, failed.id)
+      expect(after).toMatchObject({ status: ImportStatus.FAILED, hasFile: false, hasSample: false })
+      expect(after.failure).not.toBeNull()
+      await importReadJob(sql, kinds)(job(failed.id))
+      expect(await stored(sql, failed.id)).toEqual(after)
+    })
+  })
+}
 
 Deno.test("imports asking for input: the cleanup deletes an import still waiting a day after its upload", async () => {
   await withSchema(async (sql) => {
@@ -1355,7 +1409,7 @@ Deno.test("imports cancel: neither a stranger nor another plain member can cance
     const { groupId, editor, onlyHere, stranger } = await team(sql)
     const read = await uploaded(sql, groupId, editor, csv(`One`))
     // The repository's own check, on the locked group, without the handler's in front of it.
-    const imports = new PostgresImportRepository(sql, KINDS)
+    const imports = new PostgresImportRepository(sql, KINDS, NO_BILLING)
 
     expect(await cancelAs(sql, groupId, stranger, read.id)).toBe(`GROUP_NOT_FOUND`)
     expect(await codeOf(() => imports.cancel(groupId, read.id, stranger))).toBe(`GROUP_NOT_FOUND`)
@@ -1373,7 +1427,7 @@ Deno.test("imports cancel: another group's id in the request finds no import and
     const [own] = await sql<{ groupId: string }[]>`
       SELECT group_id FROM group_members WHERE user_id = ${stranger}
     `
-    const imports = new PostgresImportRepository(sql, KINDS)
+    const imports = new PostgresImportRepository(sql, KINDS, NO_BILLING)
 
     expect(await cancelAs(sql, own.groupId, stranger, read.id)).toBe(`ITEM_NOT_FOUND`)
     expect(await codeOf(() => imports.cancel(own.groupId, read.id, stranger)))

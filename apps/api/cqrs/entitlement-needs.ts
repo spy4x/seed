@@ -1,6 +1,6 @@
 import {
   canManageMember,
-  canMutateNotes,
+  canWrite,
   GroupInvitationCreateCommand,
   GroupMemberRoleCommand,
   GroupMoveAllCommand,
@@ -10,15 +10,15 @@ import { NoteCreateCommand, NoteMoveCommand, NoteRestoreCommand } from "@domain/
 import { type EntitlementNeeds, needsFeature, needsRoom } from "./entitlement-gate.ts"
 
 /**
- * Every command a plan can refuse, in one list (`docs/billing-plans.md`, "What each plan allows"). A command not
- * listed here is never refused for its plan, and no query is.
+ * Every command a plan can refuse, in one list (`docs/billing-plans.md`, "What each plan allows").
+ * A command not listed here is never refused for its plan, and no query is.
  */
 export const ENTITLEMENT_NEEDS: EntitlementNeeds = new Map([
   needsRoom(
     NoteCreateCommand,
     "maxNotes",
     (command) => command.data.groupId,
-    (actor) => canMutateNotes(actor),
+    (actor) => canWrite(actor),
   ),
   // A restored note is live again and counts, so a full group cannot restore one. A viewer is not
   // judged, so the handler answers "not an editor" (403) before the plan answers 402.
@@ -26,7 +26,7 @@ export const ENTITLEMENT_NEEDS: EntitlementNeeds = new Map([
     NoteRestoreCommand,
     "maxNotes",
     (command) => command.data.groupId,
-    (actor) => canMutateNotes(actor),
+    (actor) => canWrite(actor),
   ),
   // A move adds its notes to the target group: the gate checks room for one there, and the write
   // counts all of them. A person who cannot write in the source is not judged, so the handler
@@ -36,9 +36,9 @@ export const ENTITLEMENT_NEEDS: EntitlementNeeds = new Map([
     "maxNotes",
     (command) => command.data.toGroupId,
     async (actor, command, _roleOf, roleIn) => {
-      if (!canMutateNotes(actor)) return false
+      if (!canWrite(actor)) return false
       const source = await roleIn(command.data.groupId, command.data.actor.userId)
-      return source !== null && canMutateNotes(source)
+      return source !== null && canWrite(source)
     },
   ),
   // Moving a whole group adds every one of its rows to the target group, and how many is not known

@@ -18,15 +18,17 @@ import {
   type AdminApiToken,
   type AdminApiTokenCounts,
   type AdminApiTokenFilter,
+  type AdminApiTokenKind,
   type AdminApiTokenState,
   ApiTokenAccess,
 } from "@domain/api-tokens"
+import { approvedApp, approvedAppColumns, type ApprovedAppRow, waitsForUse } from "./api-tokens.ts"
 
 /** The password method's name in `auth_keys`, as `@spy4x/server/auth/password` stores it. */
 const PASSWORD_METHOD = "password"
 
 /** One row as Postgres returns it, before its dates become strings. */
-interface AdminApiTokenRaw {
+interface AdminApiTokenRaw extends ApprovedAppRow {
   id: string
   name: string
   groupId: string
@@ -71,6 +73,18 @@ function stateWhere(sql: postgres.Sql, state: AdminApiTokenState | null, now: Da
   }
 }
 
+/** Only the tokens of `kind`: personal ones or approved apps, or both for `null`. */
+function kindWhere(sql: postgres.Sql, kind: AdminApiTokenKind | null) {
+  switch (kind) {
+    case "token":
+      return sql`t.oauth_client_id IS NULL`
+    case "app":
+      return sql`t.oauth_client_id IS NOT NULL`
+    case null:
+      return sql`TRUE`
+  }
+}
+
 /**
  * The columns of {@link AdminApiToken}, over `api_tokens t` joined to its owner `u` and, when it
  * still exists, its group `g`. The owner's address is the one they sign in with, picked as the
@@ -80,6 +94,7 @@ function tokenColumns(sql: postgres.Sql, now: Date) {
   return sql`
     t.id, t.name, t.group_id, g.name AS group_name, t.access, ${stateOf(sql, now)} AS state,
     t.created_at, t.expires_at, t.last_used_at, t.revoked_at,
+    ${approvedAppColumns(sql, sql`t`)},
     u.id AS owner_id, u.first_name, u.last_name,
     (
       SELECT COALESCE(k.email, CASE WHEN k.method = ${PASSWORD_METHOD} THEN k.subject END)
@@ -91,12 +106,16 @@ function tokenColumns(sql: postgres.Sql, now: Date) {
   `
 }
 
-/** The tokens of live people, with their owner and group. */
-function tokensFrom(sql: postgres.Sql) {
+/**
+ * The tokens of live people, with their owner and group. An app approved again is there once while
+ * the earlier approval still works at `now`, as in its owner's list (`ApiTokenRows.listLive`).
+ */
+function tokensFrom(sql: postgres.Sql, now: Date) {
   return sql`
     api_tokens t
     INNER JOIN users u ON u.id = t.user_id AND u.deleted_at IS NULL
     LEFT JOIN groups g ON g.id = t.group_id
+    WHERE NOT ${waitsForUse(sql, sql`t`, sql`${now}`)}
   `
 }
 
@@ -104,6 +123,7 @@ function toToken(row: AdminApiTokenRaw): AdminApiToken {
   return {
     id: row.id,
     name: row.name,
+    ...approvedApp(row),
     groupId: row.groupId,
     groupName: row.groupName,
     access: row.access === ApiTokenAccess.WRITE ? ApiTokenAccess.WRITE : ApiTokenAccess.READ,
@@ -122,8 +142,8 @@ function toToken(row: AdminApiTokenRaw): AdminApiToken {
 }
 
 /**
- * One page of every live person's tokens in `filter.state` at `now`, newest first, with how many
- * match and how many there are of each state.
+ * One page of every live person's tokens of `filter.kind` in `filter.state` at `now`, newest first,
+ * with how many match and how many of that kind there are in each state.
  */
 export async function listAdminApiTokens(
   sql: postgres.Sql,
@@ -136,12 +156,12 @@ export async function listAdminApiTokens(
       count(*) FILTER (WHERE ${stateWhere(sql, "live", now)})::int AS live,
       count(*) FILTER (WHERE ${stateWhere(sql, "expired", now)})::int AS expired,
       count(*) FILTER (WHERE ${stateWhere(sql, "revoked", now)})::int AS revoked
-    FROM ${tokensFrom(sql)}
+    FROM ${tokensFrom(sql, now)} AND ${kindWhere(sql, filter.kind)}
   `
   const rows = await sql<AdminApiTokenRaw[]>`
     SELECT ${tokenColumns(sql, now)}
-    FROM ${tokensFrom(sql)}
-    WHERE ${stateWhere(sql, filter.state, now)}
+    FROM ${tokensFrom(sql, now)}
+      AND ${kindWhere(sql, filter.kind)} AND ${stateWhere(sql, filter.state, now)}
     ORDER BY t.created_at DESC, t.id DESC
     LIMIT ${pageSize} OFFSET ${(filter.page - 1) * pageSize}
   `
@@ -167,8 +187,7 @@ export async function listAdminUserApiTokens(
 ): Promise<AdminApiToken[]> {
   const rows = await sql<AdminApiTokenRaw[]>`
     SELECT ${tokenColumns(sql, now)}
-    FROM ${tokensFrom(sql)}
-    WHERE t.user_id = ${userId}
+    FROM ${tokensFrom(sql, now)} AND t.user_id = ${userId}
     ORDER BY t.created_at DESC, t.id DESC
     LIMIT ${limit}
   `

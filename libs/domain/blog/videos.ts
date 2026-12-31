@@ -2,6 +2,7 @@ import { type } from "arktype"
 import { hasUnsafeTextCharacters } from "@spy4x/platform/universal/text"
 import { type FieldErrors, fieldErrors } from "@spy4x/validation"
 import type { BlogChannelKind } from "./sharing.ts"
+import type { PostVideoEditList } from "./video-edit-list.ts"
 
 /**
  * A blog post's video and Short (docs/blog.md, "Videos"): at most one of each per post, uploaded
@@ -68,6 +69,19 @@ export const POST_VIDEO_ASSETS: Readonly<Record<PostVideoAsset, PostVideoAssetRu
   captions: { types: [`text/vtt`], maxBytes: MIB },
   thumbnail: { types: [`image/jpeg`, `image/png`], maxBytes: 2_000_000 },
 }
+
+/** The names of a long cut's thumbnail candidates: `video:cut`'s three images, plain and with text. */
+export const POST_VIDEO_THUMBNAIL_CANDIDATES = [
+  `thumb-1`,
+  `thumb-2`,
+  `thumb-3`,
+  `thumb-1-text`,
+  `thumb-2-text`,
+  `thumb-3-text`,
+] as const
+
+/** One of {@link POST_VIDEO_THUMBNAIL_CANDIDATES}. */
+export type PostVideoThumbnailCandidate = (typeof POST_VIDEO_THUMBNAIL_CANDIDATES)[number]
 
 /**
  * The smallest part the server hands out: 8 MiB. S3 needs at least 5 MiB for every part but the
@@ -235,8 +249,19 @@ export function parsePostVideoApprove(body: unknown): PostVideoApproval {
   return { cutVersion, publishAt: publishAt === undefined ? null : new Date(publishAt) }
 }
 
+/** `POST …/:kind/thumbnail-candidates/:name/choose`: the cut whose images the operator saw. */
+export const postVideoThumbnailChoiceSchema = type({
+  cutVersion: `1 <= number.integer <= 2147483647`,
+  "+": `reject`,
+})
+
+/** Reads a thumbnail choice, or throws `INVALID_REQUEST`. */
+export function parsePostVideoThumbnailChoice(body: unknown): { cutVersion: number } {
+  return checked(postVideoThumbnailChoiceSchema(body))
+}
+
 /** The body arktype read, or `INVALID_REQUEST` with its field errors. */
-function checked<T>(result: T | type.errors): T {
+export function checked<T>(result: T | type.errors): T {
   if (result instanceof type.errors) {
     throw new BlogVideoError(`INVALID_REQUEST`, result.summary, fieldErrors(result))
   }
@@ -247,7 +272,7 @@ function checked<T>(result: T | type.errors): T {
  * Throws `INVALID_REQUEST` naming `field` when `value` holds a character it must not. A
  * `multiline` value may hold line breaks and tabs.
  */
-function refuseUnsafe(field: string, value: string, multiline = false): void {
+export function refuseUnsafe(field: string, value: string, multiline = false): void {
   if (hasUnsafeTextCharacters(value, { multiline })) {
     throw new BlogVideoError(`INVALID_REQUEST`, `${field} holds a character it must not`, {
       [field]: { code: `unsafeCharacters` },
@@ -287,7 +312,14 @@ export const POST_VIDEO_CUT_REASONS = [`silence`, `filler`, `retake`, `off-topic
 export type PostVideoCutReason = (typeof POST_VIDEO_CUT_REASONS)[number]
 
 const reviewText = `0 < string <= ${POST_VIDEO_REVIEW_MAX_TEXT}`
-const reviewRange = { start: `number >= 0`, end: `number >= 0`, "+": `reject` } as const
+/** The fields of a time range in a review or a requested change. */
+export const reviewRange = { start: `number >= 0`, end: `number >= 0`, "+": `reject` } as const
+/** One cut of a review or a requested change. */
+export const reviewCutSchema = type({
+  ...reviewRange,
+  reason: type.enumerated(...POST_VIDEO_CUT_REASONS),
+  "note?": `string <= ${POST_VIDEO_REVIEW_MAX_NOTE}`,
+})
 
 /**
  * `PUT …/videos/:kind/review`: what `video:cut` knows about the cut `cutVersion` of the long video,
@@ -303,11 +335,7 @@ export const postVideoReviewSchema = type({
     words: type({ ...reviewRange, text: reviewText }).array()
       .atMostLength(POST_VIDEO_REVIEW_MAX_WORDS),
     keeps: type(reviewRange).array().atLeastLength(1).atMostLength(POST_VIDEO_REVIEW_MAX_KEEPS),
-    cuts: type({
-      ...reviewRange,
-      reason: type.enumerated(...POST_VIDEO_CUT_REASONS),
-      "note?": `string <= ${POST_VIDEO_REVIEW_MAX_NOTE}`,
-    }).array().atMostLength(POST_VIDEO_REVIEW_MAX_CUTS),
+    cuts: reviewCutSchema.array().atMostLength(POST_VIDEO_REVIEW_MAX_CUTS),
     chapters: type({ start: `number >= 0`, title: reviewText, "+": `reject` }).array()
       .atMostLength(POST_VIDEO_REVIEW_MAX_CHAPTERS),
     shorts: type({ ...reviewRange, title: reviewText }).array()
@@ -374,14 +402,15 @@ export const BLOG_VIDEO_SEND_JOB = `blog.video-send`
 
 /**
  * Which channel kinds take each kind of video: an approval queues one send for each channel of
- * these kinds that lists the post. Both are empty until a sender lands: the YouTube upload
- * (spy4x/seed#1133) and the Short on social networks (spy4x/seed#1134) add their kinds here.
+ * these kinds that lists the post. The video's is empty until the YouTube upload
+ * (spy4x/seed#1778) lands; the Short goes to Telegram, and the other social networks
+ * (spy4x/seed#1134) add their kinds here.
  */
 export const BLOG_VIDEO_CHANNEL_KINDS: Readonly<
   Record<PostVideoKind, ReadonlySet<BlogChannelKind>>
 > = {
   [PostVideoKind.VIDEO]: new Set(),
-  [PostVideoKind.SHORT]: new Set(),
+  [PostVideoKind.SHORT]: new Set([`telegram`]),
 }
 
 /** One send of a video to a channel, as the operator's list shows it. */
@@ -408,8 +437,12 @@ export interface PostVideoChapter {
   title: string
 }
 
-/** A post's video as the operator's approval screen reads it: the cut, its text and its sends. */
+/** A post's video as the operator's approval screen reads it. */
 export interface PostVideoDetail extends PostVideo {
+  /** The current cut's review, null for a Short or a cut without review material. */
+  review: PostVideoReviewRequest[`review`] | null
+  /** The edit list an operator asked for; nothing of the post is approved while set. Null on a Short. */
+  changesRequested: PostVideoEditList | null
   title: string | null
   description: string | null
   chapters: PostVideoChapter[]
@@ -419,6 +452,11 @@ export interface PostVideoDetail extends PostVideo {
   captions: boolean
   /** Whether the cut has a thumbnail; never the key. */
   thumbnail: boolean
+  /**
+   * The candidates the cut has, in {@link POST_VIDEO_THUMBNAIL_CANDIDATES}' order, and whether
+   * each is the thumbnail; empty on a Short. Never a key.
+   */
+  thumbnailCandidates: { name: PostVideoThumbnailCandidate; chosen: boolean }[]
   /** Every send of every cut, newest first. */
   sends: PostVideoSend[]
 }
@@ -428,6 +466,8 @@ export const BLOG_VIDEO_AUDIT_KINDS = {
   draftEdited: `blog.video_draft_edited`,
   approved: `blog.video_approved`,
   withdrawn: `blog.video_withdrawn`,
+  changesRequested: `blog.video_changes_requested`,
+  changesCancelled: `blog.video_changes_cancelled`,
   captionsReplaced: `blog.video_captions_replaced`,
   thumbnailReplaced: `blog.video_thumbnail_replaced`,
 } as const
@@ -485,6 +525,10 @@ export type BlogVideoErrorCode =
   | `VIDEO_NOT_DRAFT`
   /** The cut the operator approved is no longer the current one. */
   | `VIDEO_CUT_CHANGED`
+  /** An operator asked for changes to the post's video: neither it nor its Short is approved. */
+  | `VIDEO_CHANGES_REQUESTED`
+  /** The cut has no review to make a changed edit list from; a Short never has one. */
+  | `VIDEO_NO_REVIEW`
   /** A channel already sent the cut, so it cannot be withdrawn. */
   | `VIDEO_ALREADY_SENT`
   /** A withdraw of a draft: there is no approval to take back. */

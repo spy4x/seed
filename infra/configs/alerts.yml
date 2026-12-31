@@ -2,19 +2,108 @@
 # file. In the external mode the same file can be given to the vmalert of the other server: every
 # series this project sends carries a `project` label. In the shared-host mode, copy it once per
 # host into the monitoring stack's `alerts/` folder (docs/stack.md, "Shared stack on the same
-# host"): every rule fires per project, for each Seed project on the host, and never on a series
-# without `project`, such as the host's own disks, which the host's own rules watch.
+# host"). Both disk rules require a nonempty `project` label. The shared scrape list omits
+# disk metrics, so check that the host's own rules watch the data disk.
 groups:
-  - name: api
+  - name: monitoring
     rules:
-      # api_requests_total is counted by Vector from the API's request log (infra/configs/vector.yml).
-      - alert: ApiErrors
-        expr: sum by (project) (increase(api_requests_total{status="5xx"}[5m])) >= 5
+      - alert: VectorDown
+        expr: min by (project) (up{job="vector",project!=""}) == 0
         labels:
           severity: critical
         annotations:
-          summary: '{{ $labels.project }}: the API answered {{ $value | printf "%.0f" }} requests with a 5xx error in 5 minutes'
+          summary: '{{ $labels.project }}: vmagent cannot scrape Vector'
+          description: 'Check the Vector container and connectivity from vmagent to vector:9598.'
+
+  - name: api
+    rules:
+      # A successful Vector scrape identifies the project even before its first API response.
+      - alert: ApiDown
+        expr: |
+          max by (project) (up{job="vector",project!=""} == 1)
+          unless max by (project) (api_last_success_timestamp_seconds) >= time() - 120
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: API health check failed'
+          description: 'Check the API container, database and connectivity from Vector to /api/health.'
+
+      # api_requests_total is counted by Vector from the API's request log (infra/configs/vector.yml).
+      - alert: ApiErrors
+        expr: sum by (project) (increase(api_requests_total{project!="",status=~"5xx|socket_error"}[5m])) >= 5
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: {{ $value | printf "%.0f" }} API failures in 5 minutes (HTTP 5xx or unexpected WebSocket errors)'
           description: 'Read the API log in Grafana (VictoriaLogs, container_name: the api container) and the error tracker.'
+
+      # Vector first exposes a series on failure. Carry its last value across scrape gaps
+      # for its retention period. Sample at vmagent's cadence so resets remain visible.
+      - alert: BillingWebhookFailures
+        expr: |
+          sum by (project, status) (
+            increase_pure(last_over_time(billing_webhook_failures_total{project!="",status="500"}[1d])[5m:30s])
+          ) >= 1
+        labels:
+          severity: critical
+        annotations: &billing
+          summary: '{{ $labels.project }}: billing webhook returned HTTP {{ $labels.status }}'
+          description: 'Check payment deliveries and the API log for POST /api/webhooks/billing.'
+
+      - alert: BillingSignatureFailures
+        expr: |
+          sum by (project, status) (
+            increase_pure(last_over_time(billing_webhook_failures_total{project!="",status="400"}[1d])[5m:30s])
+          ) >= 2
+        labels:
+          severity: warning
+        annotations: *billing
+
+      - alert: BillingPaymentUnapplied
+        expr: |
+          sum by (project, outcome) (
+            increase_pure(last_over_time(billing_unapplied_payments_total{project!=""}[1d])[5m:30s])
+          ) >= 1
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: payment gave no plan ({{ $labels.outcome }})'
+          description: 'Find the event in the API log and reconcile the payment in Stripe.'
+
+  - name: website
+    rules:
+      # increase_pure: Vector first exposes the series on the first failure, and `increase` ignores
+      # a large first sample.
+      - alert: WebsiteErrors
+        expr: sum by (project) (increase_pure(website_requests_total{project!="",status="5xx"}[5m])) >= 5
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: {{ $value | printf "%.0f" }} website failures in 5 minutes (HTTP 5xx)'
+          description: 'Read the website log in Grafana (VictoriaLogs, container_name: the mpa container).'
+
+  - name: queue
+    rules:
+      - alert: QueueStalled
+        expr: max by (project) (pg_queue_oldest_due_seconds{project!="",job="postgres"}) > 300
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: a job has been due for over 5 minutes'
+          description: 'Check the worker logs and the oldest due job on the System page.'
+
+      # Even a failed scrape produces up=0. Only expect a gauge from this stack's target.
+      - alert: QueueUnreadable
+        expr: |
+          max by (project) (up{project!="",job="postgres",instance="postgres-prometheus-exporter:9187"})
+          unless on (project) pg_queue_oldest_due_seconds{job="postgres"}
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: cannot read the job queue'
+          description: 'Check Postgres and the postgres-prometheus-exporter logs.'
 
   - name: disk
     rules:

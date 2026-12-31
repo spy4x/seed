@@ -105,6 +105,9 @@ describe(`shareTarget`, () => {
     expect(shareTarget(`hashnode`, `https://blog.example.com/backups`, ``))
       .toEqual({ kind: `hashnode`, host: `blog.example.com`, slug: `backups` })
     expect(shareTarget(`hashnode`, `https://blog.example.com/a/b`, ``)).toHaveProperty(`error`)
+    for (const host of [`localhost`, `127.0.0.1`, `[::1]`, `intranet`]) {
+      expect(shareTarget(`hashnode`, `https://${host}/post`, ``)).toHaveProperty(`error`)
+    }
   })
 
   it(`refuses a link that is not plain https on the default port, and kinds it cannot read`, () => {

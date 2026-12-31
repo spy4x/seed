@@ -23,6 +23,8 @@ import { createAdminRoute } from "./+routes.ts"
 import { ADMIN_API_MODULES } from "./registry.ts"
 import { type AdminCatalogService, createAdminCatalogRoutes } from "./catalog.ts"
 import { apiError } from "../../_testing/api-error.ts"
+import { slowBody } from "../../_testing/slow-bodies.ts"
+import { OpenUploads } from "../../middlewares/open-uploads.ts"
 
 const ID = `019a2f6c-0c00-7000-8000-00000000c001`
 const PHOTO = `019a2f6c-0c00-7000-8000-00000000c002`
@@ -91,7 +93,13 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0
 function buildApp(
   auth: APIContext["Variables"]["auth"] = operator(),
   fail: Error | null = null,
-  { tracking = true, linkAnswer = link as typeof link | null, posts = true } = {},
+  {
+    tracking = true,
+    linkAnswer = link as typeof link | null,
+    posts = true,
+    hasFile = true,
+    uploads = new OpenUploads(),
+  } = {},
 ) {
   const calls: unknown[][] = []
   const record = <T>(name: string, answer: T) => (...args: unknown[]) => {
@@ -114,10 +122,10 @@ function buildApp(
     reorderPhotos: record(`reorderPhotos`, [photo]),
     removePhoto: record(`removePhoto`, undefined),
     photoFile: (photoId, size) =>
-      record(`photoFile`, { bytes: PNG, contentType: `image/webp`, final: size === `thumbnail` })(
-        photoId,
-        size,
-      ),
+      record(
+        `photoFile`,
+        hasFile ? { bytes: PNG, contentType: `image/webp`, final: size === `thumbnail` } : null,
+      )(photoId, size),
     createCategory: record(`createCategory`, category),
     updateCategory: record(`updateCategory`, category),
     deleteCategory: record(`deleteCategory`, undefined),
@@ -132,7 +140,7 @@ function buildApp(
   const route = createAdminRoute({
     auth: testSessionGuards(),
     mutationGuards: testMutationGuards,
-    modules: [createAdminCatalogRoutes({ limit: passThrough, catalog })],
+    modules: [createAdminCatalogRoutes({ limit: passThrough, uploads, catalog })],
   })
   return { app: mountRoute(`/admin`, route, auth), calls }
 }
@@ -149,8 +157,8 @@ function request(
     headers: { ...headers },
     body: body === undefined
       ? undefined
-      : body instanceof Uint8Array
-      ? body as Uint8Array<ArrayBuffer>
+      : body instanceof Uint8Array || body instanceof ReadableStream
+      ? body as BodyInit
       : JSON.stringify(body),
   })
 }
@@ -231,6 +239,26 @@ describe(`operator area: catalog routes`, () => {
       expect(response.status).toBeLessThan(300)
     })
   }
+
+  it(`takes one photo at a time from an operator`, async () => {
+    const { app } = buildApp()
+    const upload = (body: unknown) =>
+      request(app, `POST`, `/items/${ID}/photos?id=${PHOTO}`, body, photoHeaders(`image/png`))
+    const slow = slowBody(PNG)
+    const pending = upload(slow.body)
+    await slow.read
+    expect((await upload(PNG)).status).toBe(429)
+    slow.finish()
+    expect((await pending).status).toBe(201)
+  })
+
+  it(`gives up a photo still arriving at the upload deadline and takes the next one`, async () => {
+    const { app } = buildApp(operator(), null, { uploads: new OpenUploads(100) })
+    const upload = (body: unknown) =>
+      request(app, `POST`, `/items/${ID}/photos?id=${PHOTO}`, body, photoHeaders(`image/png`))
+    expect((await upload(slowBody(PNG, 2000).body)).status).toBe(400)
+    expect((await upload(PNG)).status).toBe(201)
+  })
 
   it(`refuses an operator's cross-site photo upload with 403 and calls nothing`, async () => {
     const { app, calls } = buildApp()
@@ -420,6 +448,48 @@ describe(`operator area: catalog routes`, () => {
     expect(calls.map((call) => call[0])).toEqual([`deleteItem`])
   })
 
+  const colour = { colourId: SIZE }
+  const caption = { alt: { en: `  Blue shirt  ` } }
+  const alt = { en: `Blue shirt` }
+  for (
+    const [name, body, change] of [
+      [`sets only the colour`, colour, colour],
+      [`sets only the alt text`, caption, { alt }],
+      [`clears only the colour`, { colourId: null }, { colourId: null }],
+      [`clears only the alt text`, { alt: {} }, { alt: {} }],
+      [`sets both fields`, { ...colour, ...caption }, { ...colour, alt }],
+      [`clears both fields`, { colourId: null, alt: {} }, { colourId: null, alt: {} }],
+    ] as const
+  ) {
+    it(`photo edit ${name} for the operator`, async () => {
+      const { app, calls } = buildApp()
+      const response = await request(app, `POST`, `/items/${ID}/photos/${PHOTO}`, body)
+      expect(response.status).toBe(200)
+      expect(calls).toStrictEqual([[`updatePhoto`, ID, PHOTO, change, ACTOR]])
+    })
+  }
+
+  for (
+    const [name, body] of [
+      [`no fields`, {}],
+      [`an extra field`, { ...colour, extra: true }],
+      [`a malformed colour id`, { colourId: `blue` }],
+      [`a malformed colour id alongside valid alt text`, { ...caption, colourId: `blue` }],
+      [`an alt array alongside a colour clear`, { alt: [], colourId: null }],
+      [`null alt text`, { alt: null }],
+      [`non-text alt content`, { alt: { en: 1 } }],
+      [`an unsupported language`, { alt: { fr: `Chemise` } }],
+      [`overlong alt text alongside a valid colour`, { ...colour, alt: { en: `x`.repeat(301) } }],
+    ] as const
+  ) {
+    it(`photo edit rejects ${name} without writing`, async () => {
+      const { app, calls } = buildApp()
+      const response = await request(app, `POST`, `/items/${ID}/photos/${PHOTO}`, body)
+      expect(response.status).toBe(400)
+      expect(calls).toEqual([])
+    })
+  }
+
   it(`takes a photo's bytes with the operator as actor`, async () => {
     const { app, calls } = buildApp()
     const response = await request(
@@ -511,10 +581,21 @@ describe(`operator area: catalog routes`, () => {
 
     expect(response.status).toBe(200)
     expect(calls).toContainEqual([`photoFile`, PHOTO, `full`])
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
     expect(response.headers.get(`content-security-policy`)).toContain(`sandbox`)
     expect(response.headers.get(`cache-control`)).toBe(`no-store`)
     const thumbnail = await request(app, `GET`, `/photos/${PHOTO}/thumbnail`)
+    expect(thumbnail.status).toBe(200)
+    expect(new Uint8Array(await thumbnail.arrayBuffer())).toEqual(PNG)
     expect(thumbnail.headers.get(`cache-control`)).toBe(`private, max-age=86400`)
     expect((await request(app, `GET`, `/photos/${PHOTO}/original`)).status).toBe(404)
+  })
+
+  it(`answers 404 when the catalog returns no photo file`, async () => {
+    const { app } = buildApp(operator(), null, { hasFile: false })
+
+    for (const size of [`thumbnail`, `full`]) {
+      expect((await request(app, `GET`, `/photos/${PHOTO}/${size}`)).status).toBe(404)
+    }
   })
 })
