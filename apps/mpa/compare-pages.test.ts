@@ -178,6 +178,39 @@ describe("the page of Seed against one alternative", () => {
     }
   })
 
+  it("says yes for Seed to one-time purchases and a merchant of record on /compare in every language", async () => {
+    const literals = {
+      "CompareRow.oneTime": `One-time purchases`,
+      "CompareRow.merchantOfRecord": `Merchant of record`,
+    }
+    for (const language of SITE_LANGUAGES) {
+      const t = siteTranslator(language)
+      const { rows } = comparisonTable((await get(localePath(language, `/compare`))).html)
+      // Seed is free to use, so this cell is the language's word for yes.
+      const yes = rows.find(({ capability }) => capability === t.t(`CompareRow.free`))?.values[0]
+      for (const [key, literal] of Object.entries(literals)) {
+        const capability = language === `en` ? literal : t.t(key)
+        const row = rows.find((candidate) => candidate.capability === capability)
+
+        expect(row?.values[0], `${language} ${key}`).toBe(yes)
+        expect(capability, `${language} ${key}`).not.toBe(key)
+      }
+    }
+  })
+
+  it("shows both rows with Seed's note on a page of a starter with a column and one without", async () => {
+    for (const slug of [`nextjs-saas-starter`, `bullet-train`]) {
+      const { rows } = comparisonTable((await get(`/compare/${slug}`)).html)
+      const row = (name: string) => rows.find(({ capability }) => capability === name)
+
+      expect(row(`One-time purchases`)?.values, slug).toEqual([`Yes`, `No`])
+      expect(row(`Merchant of record`), slug).toMatchObject({
+        values: [`Yes`, `No`],
+        note: `Seed: Stripe Managed Payments, once Stripe approves your account`,
+      })
+    }
+  })
+
   it("names no starter but Seed and the page's own on its table, method, fit and notes", async () => {
     const starters = new Set([...PRODUCTS, ...COMPARE_PAGES.map(({ product }) => product)])
     for (const { slug, product } of COMPARE_PAGES) {

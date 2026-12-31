@@ -111,6 +111,26 @@ describe("the feature pages", () => {
     expect(billing.html).toContain(`Payment providers other than Stripe`)
   })
 
+  it("says billing takes one-time purchases and a merchant of record on /features and /features/billing in every language", async () => {
+    const literals = {
+      "FeatureBilling.fact5":
+        `One-time purchases, such as a credit pack, through the same Stripe Checkout`,
+      "FeatureBilling.fact6":
+        `Optional Stripe Managed Payments: Stripe sells as the merchant of record and files the tax, once it approves your account`,
+    }
+    for (const language of SITE_LANGUAGES) {
+      for (const path of [`/features`, `/features/billing`]) {
+        const html = (await get(localePath(language, path))).html.replaceAll(`&#39;`, `'`)
+        for (const [key, literal] of Object.entries(literals)) {
+          const fact = language === `en` ? literal : siteTranslator(language).t(key)
+
+          expect(html.includes(fact), `${language} ${path} ${key}`).toBe(true)
+          expect(fact, `${language} ${key}`).not.toBe(key)
+        }
+      }
+    }
+  })
+
   it("lists only the sections that have something to say", () => {
     const page = FEATURE_PAGES[0]
     const feature: Feature = {
