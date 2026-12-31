@@ -10,7 +10,7 @@ import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
-import type { Language } from "@domain/identity"
+import { type Language, SITE_LANGUAGES } from "@domain/identity"
 import appEn from "@i18n/app/en.ts"
 import { sessionState } from "../state/session.ts"
 import { languages } from "../i18n.ts"
@@ -156,15 +156,19 @@ it("keeps the recovery challenge and marks only missing or rejected codes invali
 })
 
 const SITE = "https://www.example.com"
+const GERMAN_SITE = SITE_LANGUAGES.includes(`de`) ? `${SITE}/de` : SITE
 
 describe("the sign-up page's links to the website", () => {
-  it("lead to the pages in the reader's language", async () => {
+  it(`lead to pages in the reader's language when available, otherwise the default`, async () => {
     siteOrigin.value = SITE
     billingMode.value = true
 
     expect(await siteLinks()).toEqual([`${SITE}/terms`, `${SITE}/privacy`, `${SITE}/pricing`])
-    expect(await siteLinks("de"))
-      .toEqual([`${SITE}/de/terms`, `${SITE}/de/privacy`, `${SITE}/de/pricing`])
+    expect(await siteLinks("de")).toEqual([
+      `${GERMAN_SITE}/terms`,
+      `${GERMAN_SITE}/privacy`,
+      `${GERMAN_SITE}/pricing`,
+    ])
   })
 
   it("leave the price out with billing off, and in the iOS and Android apps, which sell nothing", async () => {
@@ -193,7 +197,7 @@ describe("the sign-up page's links to the website", () => {
     await siteLinks()
     expect(line()).toEqual([`${SITE}/security`])
     await siteLinks("de")
-    expect(line()).toEqual([`${SITE}/de/security`])
+    expect(line()).toEqual([`${GERMAN_SITE}/security`])
 
     for (
       const [site, page] of [[null, `/security`], [SITE, null], [SITE, `//evil.example`]] as const

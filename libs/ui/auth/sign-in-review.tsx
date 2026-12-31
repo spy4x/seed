@@ -18,6 +18,7 @@ import { type Message, messageText } from "../shell/message.ts"
 import { type Navigate, profilePath, ScreenForm } from "../shell/progressive.tsx"
 import { focusPageHeading } from "./guest-screens.tsx"
 import {
+  isWrongPassword,
   MethodDetails,
   SIGN_IN_METHODS_LOAD_FAILURE,
   signInMethodName,
@@ -170,8 +171,12 @@ function ReviewForm(
   // `autofocus` places focus as the dialog opens; this does once the list has been read.
   useEffect(() => intro.current?.focus(), [])
   useEffect(() => {
-    if (error) passwordInput.current?.focus()
+    if (!error) return
+    passwordInput.current?.focus()
+    passwordInput.current?.form?.scrollIntoView({ block: `end` })
   }, [error])
+  const wrongPassword = isWrongPassword(error)
+  const refusal = messageText(t, error)
   const { methods } = review
   const hasChat = methods.some((method) => method.kind === `telegram`)
   return (
@@ -247,6 +252,7 @@ function ReviewForm(
         </div>
         <Field
           id="sign-in-review-password"
+          error={wrongPassword ? refusal : null}
           label={t.t(`SignInReview.password`)}
           hint={t.t(`SignInReview.passwordHint`)}
           required
@@ -262,7 +268,7 @@ function ReviewForm(
             required
           />
         </Field>
-        <ErrorState message={messageText(t, error)} />
+        <ErrorState message={wrongPassword ? null : refusal} />
         <DialogActions>
           <Button
             type="button"

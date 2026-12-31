@@ -201,6 +201,8 @@ export default {
   "AdminAuditEvent.appCredentialsDeleted": "App-Zugangsdaten gelöscht",
   "AdminAuditEvent.methodLinked": "Anmeldemethode hinzugefügt",
   "AdminAuditEvent.methodUnlinked": "Anmeldemethode entfernt",
+  "AdminAuditEvent.methodsKept":
+    "Alle Anmeldemethoden nach dem Zurücksetzen des Passworts beibehalten",
   "AdminAuditEvent.addressTaken": "Unbestätigte E-Mail-Adresse übernommen",
   "AdminAuditEvent.userBlocked": "Von einem Operator gesperrt",
   "AdminAuditEvent.userUnblocked": "Von einem Operator entsperrt",

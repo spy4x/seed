@@ -207,6 +207,7 @@ AdminAuditEvent.memberRemoved	5dcec1a428cd55fc
 AdminAuditEvent.memberRoleChanged	ed297e0514122473
 AdminAuditEvent.methodLinked	39d143b0c845768c
 AdminAuditEvent.methodUnlinked	eb62f14d313c78ca
+AdminAuditEvent.methodsKept	4d16604256fc28b1
 AdminAuditEvent.noteCreated	a7886ebc4ffd61a5
 AdminAuditEvent.noteDeleted	81f7d1888d5a03be
 AdminAuditEvent.noteRestored	d9ea9371955cef7a
