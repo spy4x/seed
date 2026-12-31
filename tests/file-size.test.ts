@@ -9,6 +9,9 @@
  *
  * Translation catalogs (any `i18n/` folder) are left out: each is one flat list of strings,
  * searched by key rather than read.
+ *
+ * It also keeps linked library code out of the tracked files (docs/development.md, "Trying a
+ * library change before its release").
  */
 
 import { expect } from "@std/expect"
@@ -134,6 +137,17 @@ async function countedFiles(): Promise<{ path: string; lines: number }[]> {
 Deno.test(`file size: the files over the limit are exactly the listed ones`, async () => {
   const failure = listFailure(await countedFiles(), await readIfPresent(LIST) ?? ``)
   if (failure) throw new Error(failure)
+})
+
+Deno.test(`vendor: no change commits a linked library's code`, async () => {
+  const extra = (await trackedFiles())
+    .filter((path) => path.startsWith(`vendor/`) && path !== `vendor/.gitkeep`)
+  if (extra.length) {
+    throw new Error(
+      `vendor/ holds linked library code that CI fetches from the commits in linked.txt, so git ` +
+        `tracks only vendor/.gitkeep there. Run git rm -r --cached on:\n${extra.join(`\n`)}`,
+    )
+  }
 })
 
 Deno.test(`file size: counts TypeScript outside the translation catalogs`, () => {

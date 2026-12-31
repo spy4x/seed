@@ -89,6 +89,7 @@ async function inSandbox(body: (sandbox: Sandbox) => Promise<void>): Promise<voi
     await Deno.mkdir(join(repo, "apps/mpa"), { recursive: true })
     await Deno.writeTextFile(join(repo, "apps/mpa/source"), "tested")
     await Deno.writeTextFile(join(repo, "AGENTS.seed.md"), "")
+    await Deno.writeTextFile(join(repo, "deno.jsonc"), "{}")
     await Deno.writeTextFile(join(repo, "apps/mpa/changelog.json"), "generated")
     await Deno.writeTextFile(join(repo, "infra/envs/.env.example"), "ENV=dev\n")
     for (const [name, path] of [["prod", "~/app"], ["other", "Joe's app; touch unexpected"]]) {
@@ -551,6 +552,31 @@ Deno.test("a checkout dirtied during the server wait is refused before staging",
     await sandbox.release()
     expect([await first.done, await next.done]).toEqual([0, 1])
     expect(next.output()).toContain("The working tree has uncommitted changes")
+    expect((await sandbox.log()).some((line) => line.includes("next"))).toBe(false)
+  })
+})
+
+for (const args of [[], ["--allow-dirty"]]) {
+  Deno.test(`a linked library refuses a deploy with ${args.join() || "no flag"}`, async () => {
+    await inSandbox(async (sandbox) => {
+      await Deno.writeTextFile(join(sandbox.repo, "linked.txt"), `ts-libs ${"a".repeat(40)}\n`)
+      const refused = sandbox.deploy("refused", { args })
+      expect(await refused.done, refused.output()).toBe(1)
+      expect(refused.output()).toContain("run deno task unlink")
+      expect(await sandbox.log()).toEqual([])
+    })
+  })
+}
+
+Deno.test("a checkout linked during the server wait is refused before staging", async () => {
+  await inSandbox(async (sandbox) => {
+    const first = await startHolding(sandbox)
+    const next = await startRemote(sandbox)
+    await Deno.writeTextFile(join(sandbox.repo, "deno.jsonc"), `{ "links": ["./vendor/ts-libs"] }`)
+    await sandbox.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qam", "l")
+    await sandbox.release()
+    expect([await first.done, await next.done]).toEqual([0, 1])
+    expect(next.output()).toContain("run deno task unlink")
     expect((await sandbox.log()).some((line) => line.includes("next"))).toBe(false)
   })
 })

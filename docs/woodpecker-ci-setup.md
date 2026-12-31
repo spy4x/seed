@@ -50,12 +50,12 @@ Without confirmation it runs the check itself.
 ```
 ci.yml (Postgres and Valkey services)       ci-browser.yml (its own Postgres and two Valkeys)
 
-secrets                                     ready
+fetch-linked, secrets                       ready
 install ─┬── check                          browser (                e2e-smoke
          ├── integration                      e2e-mpa, e2e-spa)      (pull request, tag)
          ├── backup-restore                     └──────────┬───────────┘
          ├── alert-rules                    lighthouse (website changes, nightly, hourly, tag)
-         └── runtimes
+         └── runtimes                       linked-libraries (pull request)
 image-node, image-bun,
 image-mpa-node, image-mpa-bun,
 image-base ── image-api, image-spa,
@@ -68,20 +68,22 @@ e2e-switched.yml (nightly or hourly, own Postgres and Valkey)    e2e-switched
 nightly-notice.yml (nightly, after the four others)        nightly-notice
 ```
 
-A [linked library](development.md#trying-a-library-change-before-its-release) adds
-`fetch-linked` before the install, audit and app images, and `released-libraries` after the
-browser checks. The latter keeps the pull request open until the library is released and unlinked.
+A [linked library](development.md#trying-a-library-change-before-its-release) can be on `main`, so
+`fetch-linked` runs on every event, before the install, the audit and the app images, and
+downloads the linked commits when there is a `linked.txt`. `linked-libraries` runs last on every
+pull request. It fails unless each linked commit is on its library's `main`. A release tag starts
+with `released-libraries` in `release.yml`, which refuses any linked library before an image is
+built.
 
 On a pull request of `spy4x/seed`,
 `check`, `integration`, `runtimes`, `browser`, `lighthouse` and `e2e-smoke` are
 [on GitHub](#pull-request-steps-on-github) instead.
 
 `browser` and `e2e-smoke` start together, and `lighthouse` starts when both have ended. A pull
-request that changes no file of the website skips `lighthouse`. `ready` checks for a leftover Deno
-link when there is no `linked.txt`. It always runs because a pull
-request that changes no file the browser steps read skips every other step of `ci-browser.yml`, and
-a workflow with no step left posts no status, so the required `ci/woodpecker/pr/ci-browser` would
-never arrive.
+request that changes no file of the website skips `lighthouse`. `ready` always runs, because a pull
+request that changes no file the browser steps read skips every other step of `ci-browser.yml` but
+`linked-libraries`, which waits for `ready`, and a workflow with no step left posts no status, so
+the required `ci/woodpecker/pr/ci-browser` would never arrive.
 
 A pull request that changes only Markdown outside the product (the root `*.md` files, any
 `README.md`, `docs/**/*.md`, `i18n/*.md`, `.github/` and `.claude/`: `markdown_only` under

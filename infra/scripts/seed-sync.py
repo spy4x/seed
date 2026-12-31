@@ -99,12 +99,25 @@ def lockfile(ours, folder):
         return lock.read_bytes()
 
 
-def plan(ours, base, tip, skip, rules=True):
-    """Return a publishable tree or the paths needing a human. No branch or checkout changes."""
+def check_base(base, tip):
     if (not re.fullmatch("[a-f0-9]{40}", base) or
             subprocess.call(["git", "merge-base", "--is-ancestor", base, tip]) != 0 or
             sha("cat-file", "-t", base) != "commit"):
         raise SystemExit("Restore .seed/commit to the last full commit taken from Seed main.")
+
+
+def newest_unlinked(base, main):
+    """The newest commit since base without a linked library, or base. Products take releases only."""
+    check_base(base, main)
+    for commit in sha("rev-list", "--first-parent", f"{base}..{main}").splitlines():
+        if not git("ls-tree", "--full-tree", commit, "--", "linked.txt"):
+            return commit
+    return base
+
+
+def plan(ours, base, tip, skip, rules=True):
+    """Return a publishable tree or the paths needing a human. No branch or checkout changes."""
+    check_base(base, tip)
     if base == tip:
         return sha("rev-parse", ours+"^{tree}"), []
     previous = os.environ.get("GIT_INDEX_FILE")
@@ -321,9 +334,12 @@ def run(api, wait=True, preview=False):
     base = file_at(ours, ".seed/commit").decode().strip()
     skip = file_at(ours, ".seed/skip").decode().splitlines()
     git("fetch", "-q", "--no-tags", SEED, "+main:refs/seed/main")
-    tip = sha("rev-parse", "refs/seed/main")
+    main = sha("rev-parse", "refs/seed/main")
+    tip = newest_unlinked(base, main)
     tree, paths = plan(ours, base, tip, skip)
     print(f"Seed {base}..{tip}: {len(paths)} paths need review.")
+    if tip != main:
+        print("Newer Seed commits wait: they use a linked library that is not released yet.")
     if preview:
         for path in paths:
             print(json.dumps(path))

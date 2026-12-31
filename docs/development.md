@@ -309,8 +309,16 @@ Deno command**. Deno needs `vendor/<library>` even to read the task list. CI doe
 The script keeps the workspace packages, aligns their dependencies with Seed’s pins and leaves
 type checking inside the library to its own checks.
 
-The required release check fails while `linked.txt` or a root `links` or `patch` key remains.
-After publication and before merging, pass the released versions to `unlink`. This example
+To merge with a link, merge the library's pull request first, then link the commit its merge made.
+The last step of `ci-browser.yml`, `linked-libraries`, asks GitHub whether each linked commit is on
+its library's `main` and fails when one is not, or when GitHub gives no answer. GitHub answers 60
+such requests an hour, so restart the step later after a limit. It also refuses a root `links` key
+without `linked.txt` and any `patch` key.
+
+**After a linked merge, `main` cannot deploy or release until it is unlinked.** `deno task deploy`,
+the tag pipeline and Seed's daily release all refuse `linked.txt` and a root `links` or `patch` key,
+and products get none of the changes since the link. Once the library is released, pass its version
+to `unlink` in a pull request of its own, or in the linked one if it is still open. This example
 updates ts-libs.
 
 ```sh

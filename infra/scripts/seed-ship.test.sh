@@ -18,6 +18,8 @@ case $0 in
           '[{headSha:$sha,headBranch:"v0.0.1",conclusion:$status}]' ;;
       */deno\ "run --allow-read --allow-write --allow-run=git $HOME/sync/code/dotfiles/tools/env-key-copy.ts")
         touch copied ;;
+      */deno\ *" infra/scripts/linked.ts release")
+        [[ ! -e linked.txt ]] ;;
       */deno\ "task env:decrypt")
         [[ -f copied ]]
         mkdir -p infra/envs
@@ -55,7 +57,8 @@ git config --global "url.$HOME/remote.insteadOf" git@github.com:spy4x/seed.git
 git init -q -b main "$repo"
 cd "$repo"
 touch AGENTS.seed.md
-git add AGENTS.seed.md
+install -Dm700 "$root/infra/scripts/linked.sh" infra/scripts/linked.sh
+git add AGENTS.seed.md infra
 git commit -qm before
 before=$(git rev-parse HEAD)
 git commit -q --allow-empty -m guard
@@ -66,6 +69,10 @@ export first
 git commit -q --allow-empty -m tip
 tip=$(git rev-parse HEAD)
 export tip
+touch linked.txt
+git add linked.txt
+git commit -qm linked
+linked=$(git rev-parse HEAD)
 git push -q "$HOME/remote" main
 git commit -q --allow-empty -m local
 local_sha=$(git rev-parse HEAD)
@@ -112,6 +119,7 @@ fault=stale attempt "expired at recheck" "$first" 1 0 0
 fault=wrong attempt "wrong recheck" "$first" 1 0 0
 fault=proof attempt "invalid proof" "$first" 4 0 0
 fault=product attempt "not a demo" "$first" 1 0 0
+attempt "linked library" "$linked" 1 0 0
 mv "$HOME/remote" "$HOME/offline"
 attempt "fetch failed" "$first" 128 0 0
 mv "$HOME/offline" "$HOME/remote"
