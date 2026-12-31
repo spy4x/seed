@@ -256,7 +256,8 @@ again on every call.
 The stack is VictoriaMetrics for metrics and VictoriaLogs for logs, the same as the owner's
 servers run, with Grafana on top. The API and the worker write their log to standard output, and
 Deno's built-in OpenTelemetry sends their runtime metrics to vmagent over OTLP (below). They know
-no mode, only vmagent's address.
+no mode, only vmagent's address. The worker may also know the operators' ntfy topic (`ALERT_NTFY_*`,
+[Alerts](#alerts)), for alerts it sends itself.
 
 Two parts ship them, in the bundled and the external mode:
 
@@ -458,6 +459,10 @@ external mode, give the same rules file to the other server's vmalert: every ser
 `project` label. Each rule fires per project, and the two disk rules take only series with a
 `project` label, so the file loads as is next to a host's own rules, which watch the host's own
 disks.
+
+With `SIGNALS_NOTIFY=ntfy`, the worker sends its
+[chargeback alerts](billing-operator.md#chargebacks) to the same topic itself, in either mode.
+They do not start with the project's name.
 
 There is no alert for failing event listeners yet: the API counts them
 (`event_listener_failures_total`) but exposes no endpoint to scrape.

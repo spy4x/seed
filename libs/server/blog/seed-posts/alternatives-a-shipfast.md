@@ -4,7 +4,7 @@ language: fr
 translationOf: shipfast-alternatives
 title: "Alternatives à ShipFast : 7 boilerplates SaaS gratuits et payants"
 seoTitle: "Alternatives à ShipFast : 7 boilerplates SaaS comparés"
-description: Quelle alternative à ShipFast choisir ? Sept boilerplates SaaS comparés sur le prix, la licence, la stack, les équipes et l'hébergement, chaque fait sourcé et daté.
+description: Quelle alternative à ShipFast choisir ? Sept boilerplates SaaS comparés sur prix, licence, stack, équipes et hébergement, chaque fait sourcé et daté.
 tldr:
   - ShipFast coûte de 199 à 299 dollars en une fois et convient aux produits payés par une seule personne.
   - "Gratuits et sous licence MIT : Seed, Open SaaS, ShipFree et le Next.js SaaS Starter."

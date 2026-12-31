@@ -188,7 +188,8 @@ deno task signals:notify --title "Decided: <issue title>" --body "<the pick> <is
 `SIGNALS_NOTIFY=ntfy` sends through ntfy with `ALERT_NTFY_URL`, `ALERT_NTFY_TOPIC` and
 `ALERT_NTFY_TOKEN` (the token may be empty for an open topic). It fails closed: with
 `SIGNALS_NOTIFY` empty or unknown, or a setting missing, it exits 1 and names the setting, never
-its value. Another channel is one more entry in `CHANNELS` (`libs/server/signals/notify.ts`).
+its value. The worker sends its [chargeback alerts](billing-operator.md#chargebacks) through the
+same channel. Another channel is one more entry in `CHANNELS` (`libs/server/signals/notify.ts`).
 
 ## Run it daily
 

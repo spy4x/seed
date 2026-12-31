@@ -4,7 +4,7 @@ language: fr
 translationOf: multi-tenant-saas-groups-roles-postgres
 title: "SaaS multi-locataire : groupes, rôles et contrôle des droits dans Postgres"
 seoTitle: "SaaS multi-locataire avec Postgres : groupes, rôles et droits"
-description: "Comment Seed isole ses locataires dans une seule base Postgres : un id de groupe sur chaque ligne, quatre rôles fixes, le rôle vérifié dans chaque gestionnaire et relu sous verrou à chaque écriture."
+description: "Comment Seed isole ses locataires dans une base Postgres : id de groupe par ligne, quatre rôles fixes, vérifiés à chaque appel et sous verrou en écriture."
 tldr:
   - "Dans Seed, le locataire est un groupe. Chaque ligne porte un group_id, et l’accès d’une personne est une ligne de group_members avec un rôle de 1 à 4."
   - "Qui peut faire quoi est un ensemble de petites fonctions pures. Chaque gestionnaire lit le rôle et en appelle une ; le WebSocket et HTTP partagent les mêmes gestionnaires."

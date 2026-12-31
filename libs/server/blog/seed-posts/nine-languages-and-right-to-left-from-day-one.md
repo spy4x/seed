@@ -3,7 +3,7 @@ slug: nine-languages-and-right-to-left-from-day-one
 language: en
 title: "Nine languages and right-to-left from day one"
 seoTitle: "SaaS internationalization: nine languages and RTL from day one"
-description: "How Seed ships its app, admin panel, website and emails in nine languages, Arabic right-to-left included, and the tests that stop a missing translation or a left-only margin from shipping."
+description: "How Seed ships in nine languages, Arabic right-to-left included, and the tests that stop a missing translation or a left-only margin from shipping."
 tldr:
   - Seed's app, admin panel, website and emails ship in nine languages, Arabic included, with about 3,900 messages in each.
   - A test fails the build when a message is missing, out of date, or has lost a placeholder. Another fails on a left or right margin that would not flip for Arabic.

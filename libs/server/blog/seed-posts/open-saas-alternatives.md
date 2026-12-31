@@ -3,7 +3,7 @@ slug: open-saas-alternatives
 language: en
 title: "Open SaaS alternatives: when Wasp's free starter is not the right fit"
 seoTitle: "Open SaaS (Wasp) alternatives: free and paid starters compared"
-description: "Open SaaS is free, MIT and built on Wasp, with no teams. If you sell to teams, want plain code or your own server, here are the alternatives, each fact sourced."
+description: "Open SaaS is free, MIT and built on Wasp, with no teams. If you sell to teams, want plain code or your own server, here are the alternatives, with sources."
 tldr:
   - Open SaaS is free and MIT, with payments, an admin dashboard and file uploads, built on Wasp.
   - It has no teams or organizations, so every subscription belongs to one person.

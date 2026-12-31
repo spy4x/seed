@@ -4,7 +4,7 @@ language: ru
 translationOf: seed-runs-on-deno-node-and-bun
 title: "Seed теперь работает на Deno, Node и Bun"
 seoTitle: "Шаблон SaaS для Node.js, Bun и Deno: Seed работает на всех трёх"
-description: "Бесплатный шаблон SaaS Seed теперь работает без изменений на Deno, Node.js и Bun: как начать на своём рантайме, перевести готовый продукт и что пока требует Deno."
+description: "Бесплатный шаблон SaaS Seed работает без изменений на Deno, Node.js и Bun: как начать на своём рантайме, перевести готовый продукт и что пока требует Deno."
 tldr:
   - API, воркер, миграция и сайт Seed теперь запускаются без изменений на Deno, Node и Bun, а CI проверяет все три на каждом pull request.
   - Рантайм выбирает одна строка в env-файле, APP_RUNTIME=node или bun. Без строки остаётся Deno, так что продукт без правок продолжит работать.
