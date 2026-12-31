@@ -225,7 +225,7 @@ function renderSubscribe(
                 language={ctx.state.language}
                 ticket={page.ticket}
                 botCheck={ctx.state.botCheckSiteKey && (
-                  <div class="flex flex-col gap-2">
+                  <div class="group flex flex-col gap-2">
                     {page.handoff && (
                       <p
                         class="text-sm font-medium outline-none"
@@ -254,10 +254,11 @@ function renderSubscribe(
                     </div>
                     {page.botCheckError && (
                       // Under the widget, and focused: the page loads again with nothing else
-                      // focused, so a screen reader starts here.
+                      // focused, so a screen reader starts here. It hides once the widget's field
+                      // holds a fresh token, and keeps its space so the button does not move.
                       <p
                         role="alert"
-                        class="text-sm text-danger outline-none"
+                        class="text-sm text-danger outline-none group-has-[[name=cf-turnstile-response][value]:not([value=''])]:invisible"
                         tabIndex={-1}
                         autofocus
                         data-e2e="subscribe-bot-check-error"
