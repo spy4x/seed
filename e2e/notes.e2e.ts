@@ -654,6 +654,35 @@ test.describe("notes in a shared group", () => {
 })
 
 test.describe("the notes list", () => {
+  test("Copy link from a note row copies its address and confirms who can open it", async ({ browser, request }) => {
+    const owner = "e2e_notes_copy_link@example.com"
+    await cleanup(request, owner)
+    const context = await browser.newContext({
+      baseURL: test.info().project.use.baseURL,
+      permissions: ["clipboard-read", "clipboard-write"],
+    })
+    try {
+      await signUp(request, owner)
+      const { groupId } = await (await request.get(`${apiBase}/api/groups/selected`)).json()
+      const id = uuidV7()
+      await seedNote(request, headers, { groupId, id, title: "Trip", body: "" })
+      const page = await context.newPage()
+      await signInOnline(page, owner)
+      const row = page.locator(`[data-e2e="note-${id}"]`)
+      await gotoApp(page, "/notes", row)
+      await row.locator("[data-e2e=note-menu]").click()
+      await page.locator("[data-e2e=note-copy-link]").click()
+      const toast = page.locator("[data-e2e=note-link-copied]")
+      await expect(toast).toContainText("Link copied")
+      await expect(toast).toContainText(/Only people in .+ can open it\./)
+      const url = new URL(`/notes/${id}`, page.url()).href
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url)
+    } finally {
+      await context.close()
+      await cleanup(request, owner)
+    }
+  })
+
   test("each row's link and menu are separate targets, with no axe-core failure on a phone or a desktop", async ({ browser, request }) => {
     const owner = "e2e_notes_list_targets@example.com"
     await cleanup(request, owner)
