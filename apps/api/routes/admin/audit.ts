@@ -108,12 +108,20 @@ export function auditEventName(event: string): string {
     BILLING_EVENT_NAMES.get(parsed.eventType) ?? `account_${parsed.eventType}`
 }
 
-/** The entries as the public demo's admin account may read them ({@link identifierForPublicDemo}). */
+/**
+ * The entries as the public demo's admin account may read them: subscribers' addresses hidden
+ * ({@link identifierForPublicDemo}), and no name of a file an operator opened or downloaded, which
+ * can be a visitor's.
+ */
 function forPublicDemo(entries: AdminAuditEntry[]): AdminAuditEntry[] {
   return entries.map((entry) => {
     const parsed = parseAuditEvent(entry.event)
     const eventType = parsed?.source === `account` ? parsed.eventType : null
-    return { ...entry, identifier: identifierForPublicDemo(eventType, entry.identifier) }
+    return {
+      ...entry,
+      identifier: identifierForPublicDemo(eventType, entry.identifier),
+      fileName: null,
+    }
   })
 }
 
