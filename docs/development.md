@@ -170,7 +170,8 @@ runs every test in CI (any `deno.json` or `deno.jsonc`, and `RUN_ALL` in `infra/
 (`infra/scripts/test-readers.ts`), changes a path git quotes, or has no history shared with
 `origin/main`. It also runs when the hook cannot ask `infra/scripts/test.ts` about the paths, when
 a blog post or CI file with a `READERS` entry is deleted or renamed, and when the checkout has
-none of the test files to run for it. It runs `deno install --frozen` with CI's three attempts (after 10 and 30 seconds; each stops after
+none of the test files to run for it. It
+runs `deno install --frozen` with CI's three attempts (after 10 and 30 seconds; each stops after
 five minutes where the host has `timeout`), and then each task `check:all` runs, one after
 another, in CI's locale (`en_US.UTF-8`) on the working tree, all in one `heavy.sh`
 slot when the machine has one (above). It refuses the push when any fails, so a stale `deno.lock`
