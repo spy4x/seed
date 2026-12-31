@@ -2865,6 +2865,9 @@ export default {
   "AdminUser.blockTitle": "¿Bloquear a {name}?",
   "AdminUser.blockText":
     "Se cierran al instante todas sus sesiones y se le niega cualquier forma de entrar: contraseña, Google, GitHub y tokens de API. Sus datos se conservan. Puedes desbloquear la cuenta más adelante.",
+  "AdminUser.blockBillingTitle": "Bloquear no cancela las suscripciones",
+  "AdminUser.blockBillingText":
+    "Mientras la cuenta esté bloqueada, no podrá gestionar la facturación y los cobros pueden continuar. Abre la facturación de:",
   "AdminUser.blocking": "Bloqueando…",
   "AdminUser.unblockTitle": "¿Desbloquear a {name}?",
   "AdminUser.unblockText":
