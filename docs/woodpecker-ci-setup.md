@@ -247,8 +247,9 @@ the host with it.
   app with no network (`E2E_BUILT=nginx`). It has a workflow of its own, `e2e-full.yml`, so it has
   a workflow's whole 90 minutes. It starts after `ci-browser` has ended, also when that failed or
   was killed, because Lighthouse measures alone on a host they may share. It is not part of the
-  pull-request check, so it blocks no merge; a red `e2e-full` says a merge broke
-  a screen outside the smoke set.
+  pull-request check, so it blocks no merge. A cold `deno task` can download packages before
+  the script starts. The workflow tries the install up to three times before running the
+  suite once. If installation fails, the suite never starts.
 - `e2e-switched` runs the specs that `e2e-full` skips because they need a switch
   (`SWITCHED_SPECS` in `infra/scripts/e2e-local-plan.ts`), on `nightly` and `hourly`:
   `deno task e2e:switched` starts a stack of its own for each, the second also after the first
