@@ -19,7 +19,8 @@ const GIVES_NO_ACCESS = new Set(
   auth_users auth_email_owners auth_keys auth_passkeys user_totp users groups group_members
   app_credentials
   account_deletions account_restorations admin_billing_actions api_calls_daily audit_events
-  auth_audits backup_status billing_customers billing_duplicate_subscriptions billing_events
+  auth_audits backup_status billing_customers billing_dispute_events billing_duplicate_subscriptions
+  billing_events
   billing_founding_places billing_gifts billing_handed_over_customers billing_invoices
   billing_purchases billing_refunds
   billing_replaced_subscriptions blog_channels blog_comments blog_images blog_mailed_slugs
