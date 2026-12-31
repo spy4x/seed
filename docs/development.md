@@ -196,8 +196,8 @@ integration tests, which need services.
 A push that changes only internal Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
 `.woodpecker/ci.yml`. Other Markdown, such as a blog post, counts as code because tests parse it.
-`deno fmt` leaves out the drawings of `docs/` and the Markdown of `media/demo/`. Their recording scripts
-(`docs/screenshots`, `media/demo/recipe`) get the usual code checks.
+`deno fmt` leaves out the drawings of `docs/` and the Markdown of `media/demo/`. Their
+recording scripts (`docs/screenshots`, `media/demo/recipe`) get the usual code checks.
 The hook skips branch deletions and branches with no change against `origin/main`. A tree that
 passed the full check runs only the two early checks. The hook records a tree only when the
 working tree matched the commit before and after the check, in `pre-push-passed/` inside
