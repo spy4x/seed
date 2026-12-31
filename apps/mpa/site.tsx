@@ -28,6 +28,7 @@ import { CHANGELOG_FORMAT, CHANGELOG_PATH } from "./changelog.ts"
 import { CHECKLIST_PATH } from "./launch-checklist.ts"
 import { DOCS_PATH } from "./docs-site.ts"
 import { contactFooterLinks } from "./contact-links.ts"
+import MenuEscape from "./islands/menu-escape.tsx"
 import SiteSearchIsland, { SITE_SEARCH_KEY_PREFIXES } from "./islands/site-search.tsx"
 import { SEARCH_INDEX_PATH, SEARCH_PAGE_PATH, searchGroups } from "./search-paths.ts"
 import {
@@ -338,9 +339,8 @@ export const NAV_LINKS = [
  * The frame of every page of the public website: its head tags, a link that skips to the content,
  * the header with the language menu and the way into the demo, the content as full-width bands,
  * and the footer with the legal pages, the language links and, while the API takes subscriptions,
- * the newsletter form.
- * Every link and form works with JavaScript turned off, and every link to another page of the site
- * keeps the page's language.
+ * the newsletter form. Every link and form works with JavaScript turned off, and every link to
+ * another page of the site keeps the page's language.
  */
 export function SiteFrame(
   { state, path, head, footerNewsletter = true, children }: SiteFrameProps,
@@ -473,6 +473,7 @@ export function SiteFrame(
           </>
         }
       />
+      <MenuEscape />
       <main id="main" tabIndex={-1} class="outline-none">
         <FormatContext.Provider value={siteFormat(language)}>{children}</FormatContext.Provider>
       </main>

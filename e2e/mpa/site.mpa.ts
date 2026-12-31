@@ -145,3 +145,38 @@ test("a legal page underlines links in its text but not a heading's anchor or a 
   expect(await line(`[data-e2e="anchor"]`)).not.toBe("underline")
   expect(await line(`[data-e2e="heading-link"]`)).not.toBe("underline")
 })
+
+test.describe("with JavaScript", () => {
+  test.use({ javaScriptEnabled: true })
+
+  for (
+    const { menu, width, button } of [
+      { menu: "language", width: 1280, button: "[data-e2e=site-header-languages] summary" },
+      { menu: "phone", width: 390, button: "summary[data-e2e=site-header-menu-button]" },
+    ]
+  ) {
+    test(`Escape closes the header's ${menu} menu and focuses its button`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto("/")
+      const summary = page.locator(button)
+      const details = summary.locator("..")
+      // The island's script loads after the page, and nothing on the page says it is awake: press
+      // again until it is. Focus starts on a link, so only the island can put it on the button.
+      await expect(async () => {
+        if (!await details.evaluate((node: HTMLDetailsElement) => node.open)) await summary.click()
+        const link = details.getByRole("link").first()
+        await link.focus()
+        await expect(link).toBeFocused()
+        await page.keyboard.press("Escape")
+        await expect(details).toHaveJSProperty("open", false, { timeout: 500 })
+      }).toPass({ timeout: 10_000 })
+      await expect(summary).toBeFocused()
+
+      // Escape from the button itself closes the menu too.
+      await summary.click()
+      await expect(details).toHaveJSProperty("open", true)
+      await page.keyboard.press("Escape")
+      await expect(details).toHaveJSProperty("open", false)
+    })
+  }
+})
