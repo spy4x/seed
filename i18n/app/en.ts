@@ -226,6 +226,14 @@ export default {
     "one": "{count} member: open the Billing tab",
     "other": "{count} members: open the Billing tab",
   },
+  "GroupEditor.memberCountOfLimit": {
+    "one": "{used} of {count} member",
+    "other": "{used} of {count} members",
+  },
+  "GroupEditor.memberCountOfLimitLink": {
+    "one": "{used} of {count} member: open the Billing tab",
+    "other": "{used} of {count} members: open the Billing tab",
+  },
   "GroupEditor.tabGeneral": "General",
   "GroupEditor.tabMembers": "Members",
   "GroupEditor.tabBilling": "Billing",
