@@ -178,6 +178,21 @@ keeps both actions hidden until it can rule out that account. The panel calls th
 - A group with a live subscription cannot be deleted: 409 `GROUP_SUBSCRIBED`. The owner cancels in
   the portal first, and the settings page says so.
 
+## Block an owner who pays
+
+Blocking a person leaves their subscriptions running, and a blocked owner cannot sign in to open
+the Stripe customer portal. The block dialog lists the groups they own with a trial, active or
+past-due subscription that is not set to cancel, so they can be charged again.
+
+1. Open a group from the dialog. After the block, follow the billing link on the group's page (from
+   the person's Groups tab), or find it in **Billing**.
+2. Review its plan, dates and last payment.
+3. Choose **Cancel subscription**, then **Cancel at period end** (any operator) or **Cancel now**
+   (supervisor and above). An operator who owns or belongs to the group is refused.
+
+Unblocking does not undo a cancellation. **Undo cancellation** takes back one that still waits for
+the period's end.
+
 ## Transfer of ownership
 
 A Stripe customer holds the card, name, address and invoices of the owner who checked out. Stripe
