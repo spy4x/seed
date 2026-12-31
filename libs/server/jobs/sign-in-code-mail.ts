@@ -4,10 +4,10 @@ import type { EmailSender } from "@spy4x/email/sender"
 import type { EmailTrace } from "@spy4x/email/message"
 import {
   SIGN_IN_CODE_REQUEST_RETENTION_HOURS,
-  SIGN_IN_CODE_TTL_MINUTES,
   SIGN_IN_CODES,
   signInCodeRequests,
 } from "../auth/sign-in-codes.ts"
+import { minutesLeft } from "../auth/mailed-codes.ts"
 import { type MailBrand, signInCodeMail } from "../mail/mail.ts"
 import { readMailReader, requestReader } from "../mail/reader.ts"
 import { accountUsing } from "../auth/sign-up-requests.ts"
@@ -34,23 +34,35 @@ export interface SignInCodeMailDeps {
   /** `null` when mail is off: nothing is issued or sent. */
   sender: EmailSender | null
   brand: MailBrand
-  /** Told when a send fails; the job is then retried. Gets no address or code. */
+  /**
+   * Told when a send fails (the job is then retried) and when a request expired before its mail.
+   * Gets no address or code.
+   */
   log: (line: string) => void
 }
 
 /**
  * Handles one request: issues a new code for it, ending any earlier one, and mails it. The same
  * mail for every address, whether or not an account uses it: the code decides, once entered. The
- * code is made here, next to the send, so it is never stored. A request that no longer works (its
- * code was used, or it expired) sends nothing. A failed send throws, so the job is retried with a
+ * code is made here, next to the send, so it is never stored. The mail says how many minutes the
+ * request still has. A request that no longer works (its code was used, or it expired) sends
+ * nothing; an expired one also logs a warning. A failed send throws, so the job is retried with a
  * fresh code.
  */
 export function signInCodeMailJob(deps: SignInCodeMailDeps): JobHandler {
   const { sql } = deps
   return async (event) => {
     if (!deps.sender) return
-    const request = await signInCodeRequests(sql).find(event.aggregateId)
-    if (!request) return
+    const now = new Date()
+    const requests = signInCodeRequests(sql)
+    const request = await requests.find(event.aggregateId, now)
+    if (!request) {
+      // Asked as of 1970, `find` also returns an expired request; one that is gone stays `null`.
+      if (await requests.find(event.aggregateId, new Date(0))) {
+        deps.log("warning: a sign-in code was not sent: its request expired first")
+      }
+      return
+    }
     const code = await SIGN_IN_CODES.issue(deps.store, request, request.expiresAt)
     // The address's account, when one uses it, speaks its saved language; else the asking page's.
     // The answer reaches only the mailbox, so it tells the asker nothing.
@@ -62,7 +74,7 @@ export function signInCodeMailJob(deps: SignInCodeMailDeps): JobHandler {
       signInCodeMail(deps.brand, {
         to: request.email,
         code,
-        validMinutes: SIGN_IN_CODE_TTL_MINUTES,
+        validMinutes: minutesLeft(request.expiresAt, now),
         at: new Date(),
         reader,
       }),

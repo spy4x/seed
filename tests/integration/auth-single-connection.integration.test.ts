@@ -28,6 +28,7 @@ import {
   testSignInDevice,
 } from "../../apps/api/_testing/auth-routes.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { MailTransport } from "@server/mail/mail.ts"
 import { createApiApp } from "../../apps/api/app.ts"
 import { createInvitationPlanOf } from "../../apps/api/features/billing/config.ts"
 import { createAuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
@@ -155,6 +156,7 @@ async function buildApp(sql: postgres.Sql, signUp: SignUpMode = "open", hasher?:
       signIn,
       emit: () => {},
       botCheck: BOT_CHECK_OFF,
+      mail: { transport: MailTransport.Console },
       mutationGuards,
       rateLimits,
       totpFailures: fakeTotpFailures([]),

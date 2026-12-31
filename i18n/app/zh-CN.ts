@@ -1475,6 +1475,7 @@ export default {
   "ProfileNotifications.remove": "移除<hidden>{date}添加的 {device}</hidden>",
   "ProfileNotifications.working": "正在处理…",
   "ProfileNotifications.add": "添加这台设备",
+  "ProfileNotifications.unsupported": "这个浏览器或应用无法接收推送通知。",
   "ProfileWeeklyDigest.title": "每周摘要",
   "ProfileWeeklyDigest.on": "每周摘要邮件",
   "ProfileWeeklyDigest.onHint": "每周一次，告诉你其他人在你的群组里改了什么。",

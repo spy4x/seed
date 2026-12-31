@@ -9,6 +9,7 @@ import {
 import type { UnsubscribeTokens } from "@server/notifications/unsubscribe-tokens.ts"
 import type { APIContext } from "../_types.ts"
 import { errorResponse } from "../services/error-response.ts"
+import { refuseWithoutToken } from "./token-api.ts"
 
 /** The answer to a token no configured secret signed for this kind, the same for every kind. */
 export const UNSUBSCRIBE_LINK_NOT_RECOGNISED = `This link is not recognised.`
@@ -27,7 +28,10 @@ export interface UnsubscribeRouteDependencies {
   maxLength: number
   /** The message of the 503 when `tokens` is `null`, such as `Weekly digest links are off`. */
   linksOff: string
-  /** The per-IP budget of every link that carries a token, shared with the newsletter's links. */
+  /**
+   * The per-IP budget of token links, shared with the newsletter's. A POST spends it only for a
+   * link it refuses.
+   */
   tokenByIp: MiddlewareHandler<APIContext>
   /** Turns `userId`'s mail of this kind off; doing so again, or for an account gone, is fine. */
   turnOff(userId: number): Promise<void>
@@ -42,7 +46,9 @@ export interface UnsubscribeRouteDependencies {
  *   8058), which carries no browser header, and of that page. The token is read from the query or
  *   a form body. A valid token answers `{ state: "done" }` whether the mail was on, already off,
  *   or its account is gone, so the answer tells nothing about an account. Any other token, one of
- *   another kind included, is refused as not recognised and changes nothing.
+ *   another kind included, is refused as not recognised and changes nothing. Only a refused token
+ *   spends the address's budget (429 once it is spent): a mail provider posts for many people from
+ *   a few addresses, so a valid link is never refused by it.
  *
  * Every response carries `Cache-Control: no-store`.
  */
@@ -70,15 +76,16 @@ export function createUnsubscribeRoute(deps: UnsubscribeRouteDependencies): Hono
         : ``
       return c.redirect(`${deps.webAppUrl}${deps.page}${query}`, 303)
     })
-    .post(`/unsubscribe`, oneClick, deps.tokenByIp, async (c) => {
+    .post(`/unsubscribe`, oneClick, async (c) => {
       const token = await unsubscribeTokenFrom(c.req.raw, { maxBytes: UNSUBSCRIBE_FORM_MAX_BYTES })
       const userId = token === null ? null : await deps.tokens!.verify(token)
       if (userId === null) {
-        return errorResponse(c, `not_found`, {
-          message: UNSUBSCRIBE_LINK_NOT_RECOGNISED,
-          status: 404,
-          reason: `not-recognised`,
-        })
+        return await refuseWithoutToken(c, deps.tokenByIp, () =>
+          errorResponse(c, `not_found`, {
+            message: UNSUBSCRIBE_LINK_NOT_RECOGNISED,
+            status: 404,
+            reason: `not-recognised`,
+          }))
       }
       await deps.turnOff(userId)
       return c.json({ state: `done` })

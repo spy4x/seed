@@ -230,6 +230,8 @@ export default {
   "Reason.SHARE_NOT_FOUND": "この共有の記録はもう存在しません。",
   "Reason.SIGN_UP_CLOSED":
     "このサーバーでは招待がないと新規登録できません。メンバーに招待を依頼してください。",
+  "Reason.SIGN_UP_CODES_UNAVAILABLE":
+    "現在、新規登録用のコードをメールでお送りできません。しばらくしてからもう一度お試しください。",
   "Reason.SLUG_LOCKED":
     "記事を公開するとアドレスは固定されます。変更するには「URLを変更」を使ってください。",
   "Reason.SLUG_TAKEN": "このアドレスはすでに使われています。別のものを選んでください。",

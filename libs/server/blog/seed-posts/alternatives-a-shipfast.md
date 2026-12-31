@@ -140,8 +140,10 @@ mon blog et mes paiements pour des particuliers, je garderais ShipFast. On peut 
 sur Discord et acheter la formation avec le modèle.
 
 Je le choisirais aussi pour Lemon Squeezy, Vercel ou des fonctions serverless. Seed demande un
-serveur que vous contrôlez et ne gère que Stripe. Ajouter un intermédiaire qui vende pour votre
-compte reste [une idée](https://github.com/spy4x/seed/issues/584) sans date prévue.
+serveur que vous contrôlez et ne gère que Stripe. Stripe peut y être lui-même votre merchant of
+record : avec
+[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),
+il vend pour votre compte et déclare les taxes sur les ventes, une fois votre compte approuvé.
 
 Seed est jeune et je suis seul à en assurer la maintenance. L’API, le worker, la migration et le
 site tournent sans modification sur Deno, Node.js et Bun.

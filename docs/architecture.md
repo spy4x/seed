@@ -112,12 +112,14 @@ and the worker drops subscriber jobs.
 - **One-click unsubscribe.** `POST /api/subscribers/unsubscribe` is the RFC 8058 target. A mail
   client's post passes, and a cross-site browser post gets 403. It accepts only the version 2
   tokens Seed signs.
-- **Rate limits.** Per address on subscribing and on every token check, three confirm mails an
-  hour per e-mail address, three per form ticket, and 30 an hour for the whole site. Over the
-  address's or the site's limit the answer is the same 202, and nothing is sent; a ticket used
-  three times is refused (below). Valkey keys the address budget by an HMAC and the ticket budget
-  by a hash, so it holds no address and no ticket. The request that spends the site's last mail of
-  the hour logs a warning, without the address.
+- **Rate limits.** Per IP address on subscribing and on token links, three confirm mails an
+  hour per e-mail address, three per form ticket, and 30 an hour for the whole site. An
+  unsubscribe POST counts against its IP only when its link is refused, so a mail provider that
+  posts for many people is not turned away. Over the e-mail address's or the site's limit the
+  answer is the same 202, and nothing is sent; a ticket used three times is refused (below).
+  Valkey keys the address budget by an HMAC and the ticket budget by a hash, so it holds no
+  address and no ticket. The request that spends the site's last mail of the hour logs a warning,
+  without the address.
 - **Bots.** Every public form that mails an address nobody has confirmed yet (the newsletter,
   password sign-up, the sign-in code and forgot password) carries a honeypot field. A post with
   the field missing or filled gets the usual 400 and no mail. **A new form of that kind needs it

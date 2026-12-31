@@ -12,6 +12,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { generousLimits, testSignInDevice } from "../../apps/api/_testing/auth-routes.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { MailTransport } from "@server/mail/mail.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { createAuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
@@ -85,6 +86,7 @@ function buildApp(sql: postgres.Sql) {
       signIn,
       emit: () => {},
       botCheck: BOT_CHECK_OFF,
+      mail: { transport: MailTransport.Console },
       mutationGuards: createMutationGuards(ORIGIN),
       rateLimits: createAuthRateLimits(generousLimits),
       totpFailures: createTotpFailures({ sql }),

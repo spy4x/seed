@@ -1776,6 +1776,36 @@ describe("ProfileScreen", () => {
       expect(marked()).toEqual([`push-device-${phone.deviceId}`])
       expect(row(phone.deviceId).textContent).toContain("This device")
       expect(offersAdd()).toBe(false)
+      expect(document.body.textContent).not.toContain(UNSUPPORTED)
+    })
+
+    const UNSUPPORTED = "This browser or app can't receive push notifications."
+
+    it("says why it offers no Add this device on an empty list without push", async () => {
+      await mount(<ProfileScreen {...props} pushDevices={[]} onRegisterPush={undefined} />)
+
+      expect(offersAdd()).toBe(false)
+      expect(document.body.textContent).toContain(UNSUPPORTED)
+      expect(document.body.textContent).not.toContain("Add this browser")
+    })
+
+    it("says why under the devices without push, and still removes one", async () => {
+      const remove = spy<[string]>()
+      await mount(
+        <ProfileScreen {...props} onRegisterPush={undefined} onRemovePush={remove.fn} />,
+      )
+
+      expect(offersAdd()).toBe(false)
+      expect(document.body.textContent).toContain(UNSUPPORTED)
+      await submit(`[data-e2e=push-remove-${phone.deviceId}]`)
+      expect(remove.calls).toEqual([[phone.deviceId]])
+    })
+
+    it("does not say push is unsupported where Add this device is offered", async () => {
+      await mount(<ProfileScreen {...props} />)
+
+      expect(offersAdd()).toBe(true)
+      expect(document.body.textContent).not.toContain(UNSUPPORTED)
     })
 
     it("marks this browser's device but offers Add this device when it lost its subscription", async () => {

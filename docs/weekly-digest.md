@@ -81,8 +81,9 @@ every other.
   failure) with the button kept for a retry. Once it is off the token leaves the address bar.
 - `POST` (a mail client's one-click, or that page's form) turns the digest off and answers
   `{ "state": "done" }` for any valid token, whether the digest was on or not, so it tells nothing
-  about an account. Any other token gets 404 and changes nothing. It shares the newsletter's
-  per-address budget for token links.
+  about an account. Any other token gets 404 and changes nothing. Only those refused posts spend
+  the newsletter's shared per-IP budget for token links (429 once it is spent), so a valid link
+  is never refused by it.
 - Without `SUBSCRIBERS_SECRET` both answer 503.
 
 ### The same page for another kind of e-mail

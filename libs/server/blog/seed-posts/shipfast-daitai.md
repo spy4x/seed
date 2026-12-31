@@ -106,7 +106,7 @@ MIT ライセンスなので、独自版の作成も販売もソースの公開�
 
 Next.js と React に慣れていて、この週末に個人向けの販売ページと決済、ブログを公開したいなら ShipFast を選びます。Discord で質問でき、講座も一緒に買えます。
 
-Lemon Squeezy や Vercel、サーバーレス関数を使う場合も ShipFast を選びます。Seed には自分で管理できるサーバーが必要です。販売代行サービスへの対応は[検討段階](https://github.com/spy4x/seed/issues/584)で、時期は決まっていません。
+Lemon Squeezy や Vercel、サーバーレス関数を使う場合も ShipFast を選びます。Seed には自分で管理できるサーバーが必要で、決済は Stripe だけです。Stripe の審査に通れば、[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments) で Stripe 自身が販売者（Merchant of Record）として代わりに販売し、売上税の申告まで引き受けます。
 
 Seed はまだ若く、保守しているのは私だけです。API、ワーカー、マイグレーション、サイトは Deno、Node.js、Bun のどれでも変更なしで動きます。
 

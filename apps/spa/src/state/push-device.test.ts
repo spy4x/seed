@@ -4,6 +4,7 @@ import { isUuid } from "@spy4x/platform/universal/uuid"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import { clearBrowserStorage } from "../modules.ts"
 import {
+  canReceivePush,
   currentPushDevice,
   hasPushSubscription,
   PUSH_DEVICE_KEY,
@@ -21,6 +22,29 @@ function container(subscription: unknown, registered = true) {
       ),
   } as unknown as ServiceWorkerContainer
 }
+
+describe("whether this page can receive push", () => {
+  const BROWSER = "Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0"
+  const worker = container(null)
+  const withPush = { PushManager: class {} }
+
+  it("can with a service worker and a push manager", () => {
+    expect(canReceivePush(BROWSER, worker, withPush)).toBe(true)
+  })
+
+  it("cannot inside the iOS or the Android app, even with a push manager", () => {
+    expect(canReceivePush(`${BROWSER} SeedApp-iOS`, worker, withPush)).toBe(false)
+    expect(canReceivePush(`${BROWSER} SeedApp-Android`, worker, withPush)).toBe(false)
+  })
+
+  it("cannot without a push manager", () => {
+    expect(canReceivePush(BROWSER, worker, {})).toBe(false)
+  })
+
+  it("cannot without a service worker", () => {
+    expect(canReceivePush(BROWSER, null, withPush)).toBe(false)
+  })
+})
 
 describe("this browser's push device id", () => {
   it("is none until this browser registers a device", () => {

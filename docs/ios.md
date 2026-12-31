@@ -28,8 +28,9 @@ Two settings make the app work offline:
   [Capacitor's config docs](https://capacitorjs.com/docs/config) ask; WebKit takes at most ten.
   `ios.limitsNavigationsToAppBoundDomains` in `capacitor.config.json` turns the restriction on.
 - **The user-agent marker.** `ios.appendUserAgent` adds `SeedApp-iOS` to the webview's user agent.
-  The SPA reads it once (`apps/spa/src/native-app.ts`) to sell nothing inside the app, as the next
-  section says. Keep the marker as it is: the SPA looks for that string.
+  The SPA reads it (`apps/spa/src/native-app.ts`) to sell nothing inside the app, as the next
+  section says, and to show no install card and no "Add this device" for push there. Keep the marker
+  as it is: the SPA looks for that string.
 
 `tests/native-apps.test.ts` checks these settings, and that the iOS and Android apps open the same
 address under the same id and name.

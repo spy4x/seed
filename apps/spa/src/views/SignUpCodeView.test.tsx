@@ -84,6 +84,7 @@ afterEach(async () => {
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 const READ = `GET /api/auth/password/sign-up`
+const RESEND = `POST /api/auth/password/sign-up/resend`
 const NEXT = `/groups/new?plan=team`
 const PATH = withNext(`/sign-up/code`, NEXT)
 const RETRY = `[data-e2e=sign-up-code-retry]`
@@ -101,12 +102,19 @@ const waits: Answer = () =>
   })
 const noneWaits: Answer = () => Response.json({ pending: null })
 
+/** What the server answers a request for a new code while its mail is off. */
+const noNewCode: Answer = () =>
+  Response.json({
+    error: { code: `internal`, reason: `SIGN_UP_CODES_UNAVAILABLE`, message: `boom` },
+  }, { status: 503 })
+
 /** Opens the page; each read of the waiting sign-up takes the next of `reads`. */
 async function open(...reads: Answer[]): Promise<string[]> {
   globalThis.fetch = (async (input: string, init?: RequestInit) => {
     const request = `${init?.method ?? `GET`} ${new URL(input, page.origin).pathname}`
     requests.push(request)
     if (request === `POST /api/auth/password/sign-up/verify`) return Response.json({ id: 1 })
+    if (request === RESEND) return await noNewCode()
     const read = request === READ ? reads.shift() : undefined
     if (!read) throw new Error(`unexpected request: ${request}`)
     return await read()
@@ -225,5 +233,25 @@ describe(`the sign-up's code page when the waiting sign-up cannot be read`, () =
     expect(find(`[data-e2e=sign-up-expired] a`).getAttribute(`href`))
       .toBe(withNext(`/sign-up`, NEXT))
     expect(root.querySelectorAll(RETRY).length).toBe(0)
+  })
+})
+
+describe(`the sign-up's code page when no new code can be sent`, () => {
+  it(`says so, keeps the form, and does not start the wait before the next code`, async () => {
+    await open(waits)
+
+    await act(async () => {
+      find(`[data-e2e=resend-button-send]`).click()
+      await settle()
+    })
+
+    expect(requests).toEqual([READ, RESEND])
+    expect(find(`[data-e2e=mailed-code-step]`).textContent)
+      .toContain(`We can't email sign-up codes right now. Try again later.`)
+    find(CODE)
+    find(`[data-e2e=resend-button-send]`)
+    expect(find(`[data-e2e=resend-button-sent]`).textContent).toBe(``)
+    expect(root.querySelectorAll(`[data-e2e=resend-button-waiting]`).length).toBe(0)
+    expect(readSentCode(`sign-up`)).toBe(null)
   })
 })
