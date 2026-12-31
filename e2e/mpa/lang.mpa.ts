@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
+import { expectNotCovered } from "@jsr/spy4x__preact-playwright"
 import en from "../../i18n/site/en.ts"
 import ru from "../../i18n/site/ru.ts"
 import es from "../../i18n/site/es.ts"
@@ -119,6 +120,67 @@ test.describe(`the website in every language, without JavaScript`, () => {
       expect(offered.sort(), language).toEqual(PAGES.map((page) => page.language).sort())
     })
   }
+
+  for (
+    const { path, to, target, heading } of [
+      { path: `/pricing`, to: `de`, target: `/de/pricing`, heading: de[`PricingHero.title`] },
+      { path: `/de/pricing`, to: `ar`, target: `/ar/pricing`, heading: ar[`PricingHero.title`] },
+      { path: `/ar/pricing`, to: `en`, target: `/pricing`, heading: en[`PricingHero.title`] },
+    ]
+  ) {
+    test(`${path} on a 320 px phone offers every language in the header's menu, by keyboard`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 })
+      await page.goto(path)
+      const menu = page.locator(`summary[data-e2e=site-header-menu-button]`)
+      const focused = page.locator(`:focus`)
+      const phoneLink = page.locator(`[data-e2e=site-phone-languages] a:focus`)
+      for (let tabs = 0; tabs < 10; tabs++) {
+        await page.keyboard.press(`Tab`)
+        if (await menu.evaluate((node) => node === document.activeElement)) break
+      }
+      await expect(menu).toBeFocused()
+      await page.keyboard.press(`Enter`)
+
+      // The menu's page links come first, then the languages.
+      for (let tabs = 0; tabs < 20; tabs++) {
+        await page.keyboard.press(`Tab`)
+        if (await phoneLink.count()) break
+      }
+      for (const [index, { language }] of PAGES.entries()) {
+        if (index > 0) await page.keyboard.press(`Tab`)
+        await expect(phoneLink).toHaveAttribute(`hreflang`, language)
+        await expectNotCovered(focused)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+      const panel = await page.locator(`[data-e2e=site-header-panel]`)
+        .evaluate((node) => ({ scroll: node.scrollWidth, client: node.clientWidth }))
+      expect(panel.scroll).toBeLessThanOrEqual(panel.client)
+
+      for (let tabs = 0; tabs < PAGES.length; tabs++) {
+        if (await phoneLink.getAttribute(`hreflang`) === to) break
+        await page.keyboard.press(`Shift+Tab`)
+      }
+      await expect(phoneLink).toHaveAttribute(`hreflang`, to)
+      await page.keyboard.press(`Enter`)
+
+      await expect(page).toHaveURL((url) => url.pathname === target)
+      await expect(page.getByRole(`heading`, { level: 1 })).toHaveText(heading)
+    })
+  }
+
+  test(`the header offers one language picker just below and at 374 px`, async ({ page }) => {
+    const globe = page.locator(`[data-e2e=site-header-languages]`)
+    const links = page.locator(`[data-e2e=site-phone-languages]`)
+    for (const width of [373, 374]) {
+      await page.setViewportSize({ width, height: 640 })
+      await page.goto(`/pricing`)
+      await page.locator(`[data-e2e=site-header-menu-button]`).click()
+      await expect(page.locator(`[data-e2e=site-header-panel]`)).toBeVisible()
+
+      await expect(links, `${width} px`).toBeVisible({ visible: width < 374 })
+      await expect(globe, `${width} px`).toBeVisible({ visible: width >= 374 })
+    }
+  })
 
   test(`a legal page stays English at a translated address and says so`, async ({ page }) => {
     await page.goto(`/de/terms`)
