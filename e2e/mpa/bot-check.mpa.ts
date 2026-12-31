@@ -22,14 +22,17 @@ const CLOUDFLARE = "https://challenges.cloudflare.com/turnstile/v0/api.js"
 
 /**
  * What Cloudflare's implicit rendering does: it fills each `.cf-turnstile` with the hidden token
- * field and calls the function `data-callback` names. A test that sets `__holdBotCheck` says when
- * the check passes by calling `passBotCheck`.
+ * field, which gets its value when the check passes, and calls the function `data-callback` names.
+ * A test that sets `__holdBotCheck` says when the check passes by calling `passBotCheck`.
  */
 const STAND_IN = `{
   const render = () => {
     const box = document.querySelector(".cf-turnstile")
-    box.innerHTML = '<input type="hidden" name="cf-turnstile-response" value="stand-in-token">'
-    globalThis.passBotCheck = () => window[box.dataset.callback]?.("stand-in-token")
+    box.innerHTML = '<input type="hidden" name="cf-turnstile-response">'
+    globalThis.passBotCheck = () => {
+      box.firstChild.value = "stand-in-token"
+      window[box.dataset.callback]?.("stand-in-token")
+    }
     if (!globalThis.__holdBotCheck) passBotCheck()
   }
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", render)
@@ -304,4 +307,28 @@ test("does not send again when Back returns to the hand-off page", async ({ cont
     ),
   ).toBe("back_forward")
   expect(await pass(page)).toBe(0)
+})
+
+test("hides the refusal of a token once the check passes again, and Tab still goes to the button", async ({ context, page }) => {
+  await holdBotCheck(context)
+  await standIn(page)
+  await page.goto("/subscribe")
+  await page.locator("[data-e2e=subscribe-email]").fill(email())
+  // The token `proxy.ts` refuses.
+  await page.locator("input[name=cf-turnstile-response]").evaluate((field) => {
+    ;(field as HTMLInputElement).value = "refused-token"
+  })
+  await page.locator("[data-e2e=subscribe-submit]").click()
+  const refusal = page.locator("[data-e2e=subscribe-bot-check-error]")
+  await expect(refusal).toHaveText("Confirm you are a person, then try again.")
+  await expect(page.locator("input[name=cf-turnstile-response]")).toBeAttached()
+  await expect(refusal).toBeVisible()
+  await expect(refusal).toBeFocused()
+
+  await pass(page)
+
+  await expect(refusal).toBeHidden()
+  await page.keyboard.press("Tab")
+  await expect(page.locator("[data-e2e=subscribe-submit]")).toBeFocused()
+  await press(page)
 })
