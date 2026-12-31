@@ -165,6 +165,10 @@ group back on Free can still demote an admin it made on Pro.
 **Downgrade deletes nothing.** Everything over a cap stays readable, editable and deletable. Only a
 write that adds to the count is refused, until the group is under the cap or upgrades.
 
+**The group page shows the member cap.** Its header counts members against `maxMembers` ("49 of 50
+members", or "5 of 3 members" after a downgrade). Without a cap, with billing off or while the plan
+cannot be read, it shows the count alone.
+
 **A cap of 0 leaves the action out.** In the SPA, a group whose plan has `maxNotes` 0 gets no New
 note (no header button, no `n`, no button in the empty list, no first step to write a note, no row
 in the palette), no Import notes in the page menu or the palette, no Duplicate for an open note, and

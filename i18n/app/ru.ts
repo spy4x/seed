@@ -267,6 +267,18 @@ export default {
     "many": "{count} участников: откройте вкладку «Оплата»",
     "other": "{count} участника: откройте вкладку «Оплата»",
   },
+  "GroupEditor.memberCountOfLimit": {
+    "one": "{used} из {count} участника",
+    "few": "{used} из {count} участников",
+    "many": "{used} из {count} участников",
+    "other": "{used} из {count} участника",
+  },
+  "GroupEditor.memberCountOfLimitLink": {
+    "one": "{used} из {count} участника: откройте вкладку «Оплата»",
+    "few": "{used} из {count} участников: откройте вкладку «Оплата»",
+    "many": "{used} из {count} участников: откройте вкладку «Оплата»",
+    "other": "{used} из {count} участника: откройте вкладку «Оплата»",
+  },
   "GroupEditor.tabGeneral": "Основное",
   "GroupEditor.tabMembers": "Участники",
   "GroupEditor.tabBilling": "Оплата",
