@@ -104,6 +104,8 @@ test("after a reset a person reviews their other ways in and removes them all", 
     const intro = dialog.locator("[data-e2e=sign-in-review-intro]")
     for (let visit = 0; visit < 2; visit++) {
       await review.press("Enter")
+      // The form takes focus just after it draws: pressed sooner, Enter misses the link.
+      await expect(intro).toBeFocused()
       await dialog.locator("[data-e2e=sign-in-review-security]").press("Enter")
       await expect(dialog).toBeHidden()
       await expect(page).toHaveURL("/profile/security")
@@ -122,6 +124,7 @@ test("after a reset a person reviews their other ways in and removes them all", 
     await expect(dialog).toBeHidden()
     await expect(review).toBeFocused()
     await review.press("Enter")
+    await expect(intro).toBeFocused()
     await expect(field).toHaveValue("")
 
     const keep = dialog.locator("[data-e2e=sign-in-review-keep]")
