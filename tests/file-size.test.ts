@@ -1,11 +1,11 @@
 /// <reference lib="deno.ns" />
 /**
- * Holds the number of large files to a ratchet (docs/ai-first.md, "Files small enough to read
- * whole"). An agent reads a file whole when it can, and a person scrolls less, so a file over
- * `LIMIT` lines is one to split by job. Source files and test files are counted apart, so a split
- * test file makes no room for a large source file. The test stores today's count of each and fails
- * when a count rises, so no change adds one. It also fails when a count falls, so the change that
- * split a file lowers `LARGE_SOURCE_FILES` or `LARGE_TEST_FILES` and the ratchet stays tight.
+ * Lists the large files by path (docs/ai-first.md, "Files small enough to read whole"). An agent
+ * reads a file whole when it can, and a person scrolls less, so a file over `LIMIT` lines is one to
+ * split by job. `tests/large-files.txt` names each file that is over it, one per line, sorted. The
+ * test fails when a file over the limit is not listed, so no change adds or grows one, and when a
+ * listed file no longer is over it, so the change that split a file removes its line. A list, not a
+ * count: two changes that each split a file delete their own lines.
  *
  * Translation catalogs (any `i18n/` folder) are left out: each is one flat list of strings,
  * searched by key rather than read.
@@ -17,47 +17,77 @@ import { fromFileUrl } from "@std/path"
 /** Lines a source file may have before it counts as large. */
 export const LIMIT = 800
 
-/** Source files over `LIMIT` lines today. Lower it when a change splits one; never raise it. */
-export const LARGE_SOURCE_FILES = 0
-
-/** Test files over `LIMIT` lines today. Lower it when a change splits one; never raise it. */
-export const LARGE_TEST_FILES = 38
-
 const ROOT = fromFileUrl(new URL(`..`, import.meta.url))
+const LIST = `tests/large-files.txt`
 
-/** Whether the ratchet counts this path: TypeScript source outside the translation catalogs. */
+/** Whether the list covers this path: TypeScript source outside the translation catalogs. */
 export function counted(path: string): boolean {
   return /\.tsx?$/.test(path) && !/(^|\/)i18n\//.test(path)
 }
 
-/** Whether this path is a test by its suffix; a helper or fixture without one is source. */
-export function isTest(path: string): boolean {
-  return /\.test\.tsx?$|^e2e\/.*\.(e2e|mpa|spa)\.tsx?$/.test(path)
-}
-
 /**
- * Why the files of one kind break its ratchet, or `undefined` when exactly `allowed` of them are
- * over `LIMIT` lines.
+ * Everything wrong between the counted `files` and the text of `tests/large-files.txt`, or
+ * `undefined` when the list names exactly the files over `LIMIT` lines, sorted, one per line.
  */
-export function ratchetFailure(
-  kind: `source` | `test`,
+export function listFailure(
   files: { path: string; lines: number }[],
-  allowed: number,
+  list: string,
 ): string | undefined {
-  const found = files
-    .filter(({ path, lines }) => isTest(path) === (kind === `test`) && lines > LIMIT)
-    .sort((a, b) => b.lines - a.lines)
-  if (found.length > allowed) {
-    return `${found.length} ${kind} files are over ${LIMIT} lines, and the ratchet allows ` +
-      `${allowed}. Split the file this change grew or added, by job, until it is under ` +
-      `${LIMIT} lines (docs/ai-first.md, "Files small enough to read whole"). ` +
-      `Files over the limit:\n${found.map((f) => `${f.path} (${f.lines})`).join(`\n`)}`
+  const large = new Map(files.filter((f) => f.lines > LIMIT).map((f) => [f.path, f.lines]))
+  const listed = new Set<string>()
+  const padded: number[] = []
+  const stale: string[] = []
+  const unsorted: string[] = []
+  const repeated: string[] = []
+  let previous = ``
+  const lines = list === `` ? [] : list.replace(/\n$/, ``).split(`\n`)
+  lines.forEach((line, index) => {
+    const path = line.trim()
+    if (path !== line || !path) padded.push(index + 1)
+    if (!path) return
+    const at = `line ${index + 1}: ${path}`
+    if (listed.has(path)) repeated.push(at)
+    else if (!large.has(path)) stale.push(at)
+    if (path < previous) unsorted.push(at)
+    listed.add(path)
+    previous = path
+  })
+  const unlisted = [...large.keys()].filter((path) => !listed.has(path)).sort()
+  const problems: string[] = []
+  if (unlisted.length) {
+    const first = list === ``
+      ? ` A product's first list holds every path below, without the line counts, one per line, ` +
+        `sorted, and its .seed/skip names ${LIST}.`
+      : ``
+    problems.push(
+      `These files are over ${LIMIT} lines and not in ${LIST}. Split each by job until it is ` +
+        `under ${LIMIT} lines (docs/ai-first.md, "Files small enough to read whole"): the list ` +
+        `is not for new files.${first}\n` +
+        unlisted.map((path) => `${path} (${large.get(path)} lines)`).join(`\n`),
+    )
   }
-  if (found.length < allowed) {
-    return `${found.length} ${kind} files are over ${LIMIT} lines, fewer than the ${allowed} the ` +
-      `ratchet stores. Lower LARGE_${kind.toUpperCase()}_FILES in tests/file-size.test.ts to ` +
-      `${found.length}, so no later change can add one back.`
+  if (stale.length) {
+    problems.push(
+      `Remove these lines from ${LIST}: each names no TypeScript file over ${LIMIT} lines ` +
+        `(split, deleted, misspelled or not counted).\n${stale.join(`\n`)}`,
+    )
   }
+  if (padded.length) {
+    problems.push(
+      `${LIST} has blank or space-padded lines (a Windows line ending counts). ` +
+        `Fix lines ${padded.join(`, `)}.`,
+    )
+  }
+  if (unsorted.length) {
+    problems.push(
+      `Sort ${LIST} (LC_ALL=C sort): these lines sort before the line above them.\n` +
+        unsorted.join(`\n`),
+    )
+  }
+  if (repeated.length) {
+    problems.push(`Remove the repeated lines of ${LIST}:\n${repeated.join(`\n`)}`)
+  }
+  if (problems.length) return problems.join(`\n\n`)
 }
 
 /** The number of lines in `text`, as `wc -l` counts them for a file that ends in a newline. */
@@ -80,30 +110,29 @@ async function trackedFiles(): Promise<string[]> {
   return decoder.decode(stdout).split(`\0`).filter(Boolean)
 }
 
+/** The text of the file at `path` from the repository root, or `undefined` when there is none. */
+async function readIfPresent(path: string): Promise<string | undefined> {
+  try {
+    return await Deno.readTextFile(`${ROOT}/${path}`)
+  } catch (error) {
+    if (error instanceof Deno.errors.NotFound) return undefined
+    throw error
+  }
+}
+
 /** Every counted file with its number of lines. */
 async function countedFiles(): Promise<{ path: string; lines: number }[]> {
   const found: { path: string; lines: number }[] = []
   for (const path of (await trackedFiles()).filter(counted)) {
-    let text: string
-    try {
-      text = await Deno.readTextFile(`${ROOT}/${path}`)
-    } catch (error) {
-      // A tracked file deleted in the working tree is no longer a file to read.
-      if (error instanceof Deno.errors.NotFound) continue
-      throw error
-    }
-    found.push({ path, lines: lineCount(text) })
+    // A tracked file deleted in the working tree is no longer a file to read.
+    const text = await readIfPresent(path)
+    if (text !== undefined) found.push({ path, lines: lineCount(text) })
   }
   return found
 }
 
-Deno.test(`file size: no change adds a source file over the limit`, async () => {
-  const failure = ratchetFailure(`source`, await countedFiles(), LARGE_SOURCE_FILES)
-  if (failure) throw new Error(failure)
-})
-
-Deno.test(`file size: no change adds a test file over the limit`, async () => {
-  const failure = ratchetFailure(`test`, await countedFiles(), LARGE_TEST_FILES)
+Deno.test(`file size: the files over the limit are exactly the listed ones`, async () => {
+  const failure = listFailure(await countedFiles(), await readIfPresent(LIST) ?? ``)
   if (failure) throw new Error(failure)
 })
 
@@ -116,44 +145,90 @@ Deno.test(`file size: counts TypeScript outside the translation catalogs`, () =>
   expect(counted(`deno.lock`)).toBe(false)
 })
 
-Deno.test(`file size: tells test files from source by their suffix`, () => {
-  expect(isTest(`tests/file-size.test.ts`)).toBe(true)
-  expect(isTest(`libs/ui/notes/notes.test.tsx`)).toBe(true)
-  expect(isTest(`e2e/notes.e2e.ts`)).toBe(true)
-  expect(isTest(`e2e/mpa/mvp.mpa.ts`)).toBe(true)
-  expect(isTest(`e2e/notes.spa.ts`)).toBe(true)
-  expect(isTest(`libs/ui/test.ts`)).toBe(false)
-  expect(isTest(`infra/scripts/test.ts`)).toBe(false)
-  expect(isTest(`e2e/fixtures/app.ts`)).toBe(false)
-  expect(isTest(`tests/server/helper.ts`)).toBe(false)
-  expect(isTest(`apps/mpa/pages.mpa.ts`)).toBe(false)
+const large = [{ path: `a.test.ts`, lines: 801 }, { path: `b.test.tsx`, lines: 900 }]
+
+Deno.test(`file size: a sorted list of every large file passes, with or without a last newline`, () => {
+  expect(listFailure(large, `a.test.ts\nb.test.tsx\n`)).toBeUndefined()
+  expect(listFailure(large, `a.test.ts\nb.test.tsx`)).toBeUndefined()
 })
 
-Deno.test(`file size: a split test file does not make room for a large source file`, () => {
-  // One of two large test files was split and a source file grew: the total is still two.
-  const files = [{ path: `a.test.ts`, lines: 900 }, { path: `b.ts`, lines: 801 }]
-  expect(ratchetFailure(`source`, files, 0)).toContain(
-    `1 source files are over 800 lines, and the ratchet allows 0.`,
-  )
-  expect(ratchetFailure(`source`, files, 0)).toContain(`b.ts (801)`)
-  expect(ratchetFailure(`source`, files, 0)).not.toContain(`a.test.ts`)
-  expect(ratchetFailure(`test`, files, 2)).toContain(`Lower LARGE_TEST_FILES`)
+Deno.test(`file size: a file of exactly the limit needs no line and may not have one`, () => {
+  const files = [{ path: `a.ts`, lines: 800 }]
+  expect(listFailure(files, ``)).toBeUndefined()
+  expect(listFailure(files, `a.ts\n`)).toContain(`line 1: a.ts`)
 })
 
-Deno.test(`file size: the ratchet passes at its number and fails on either side`, () => {
-  const files = [{ path: `a.test.ts`, lines: 801 }, { path: `b.test.tsx`, lines: 900 }]
-  expect(ratchetFailure(`test`, files, 2)).toBeUndefined()
-  expect(ratchetFailure(`test`, files, 1)).toContain(
-    `2 test files are over 800 lines, and the ratchet allows 1.`,
+Deno.test(`file size: an unlisted large file fails with its path and line count`, () => {
+  const failure = listFailure(large, `b.test.tsx\n`)
+  expect(failure).toContain(`Split each by job until it is under 800 lines`)
+  expect(failure).toContain(`a.test.ts (801 lines)`)
+  expect(failure).not.toContain(`b.test.tsx (900 lines)`)
+  expect(failure).not.toContain(`first list`)
+})
+
+Deno.test(`file size: an unlisted source file fails the same way as a test`, () => {
+  expect(listFailure([{ path: `b.ts`, lines: 801 }], ``)).toContain(`b.ts (801 lines)`)
+})
+
+Deno.test(`file size: without a list, the failure says how to write the first one`, () => {
+  const failure = listFailure([...large].reverse(), ``)
+  expect(failure).toContain(`first list holds every path below, without the line counts`)
+  expect(failure).toContain(`.seed/skip`)
+  expect(failure).toContain(`a.test.ts (801 lines)\nb.test.tsx (900 lines)`)
+})
+
+Deno.test(`file size: splitting one listed file and growing another fails naming both`, () => {
+  const files = [{ path: `a.test.ts`, lines: 300 }, { path: `c.test.ts`, lines: 900 }]
+  const failure = listFailure(files, `a.test.ts\n`)
+  expect(failure).toContain(`line 1: a.test.ts`)
+  expect(failure).toContain(`c.test.ts (900 lines)`)
+})
+
+Deno.test(`file size: a listed path that is no counted file fails`, () => {
+  // Deleted or misspelled, a translation catalog, a document: none is among the counted files.
+  const failure = listFailure([], `apps/spa/src/i18n/en.ts\ndocs/handoff.md\ngone.test.ts\n`)
+  expect(failure).toContain(`Remove these lines`)
+  expect(failure).toContain(`line 1: apps/spa/src/i18n/en.ts`)
+  expect(failure).toContain(`line 2: docs/handoff.md`)
+  expect(failure).toContain(`line 3: gone.test.ts`)
+})
+
+Deno.test(`file size: an unsorted list fails naming the line`, () => {
+  const failure = listFailure(large, `b.test.tsx\na.test.ts\n`)
+  expect(failure).toContain(`Sort tests/large-files.txt`)
+  expect(failure).toContain(`line 2: a.test.ts`)
+})
+
+Deno.test(`file size: a repeated line fails naming it, next to its twin or not`, () => {
+  expect(listFailure(large, `a.test.ts\na.test.ts\nb.test.tsx\n`)).toContain(
+    `Remove the repeated lines of tests/large-files.txt:\nline 2: a.test.ts`,
   )
-  expect(ratchetFailure(`test`, files, 1)).toContain(`b.test.tsx (900)\na.test.ts (801)`)
-  expect(ratchetFailure(`test`, files, 3)).toContain(
-    `Lower LARGE_TEST_FILES in tests/file-size.test.ts to 2,`,
+  expect(listFailure(large, `a.test.ts\nb.test.tsx\na.test.ts\n`)).toContain(
+    `Remove the repeated lines of tests/large-files.txt:\nline 3: a.test.ts`,
   )
-  expect(ratchetFailure(`source`, [{ path: `b.ts`, lines: 800 }], 1)).toContain(
-    `Lower LARGE_SOURCE_FILES in tests/file-size.test.ts to 0,`,
-  )
-  expect(ratchetFailure(`source`, [{ path: `b.ts`, lines: 800 }], 0)).toBeUndefined()
+})
+
+Deno.test(`file size: a blank, padded or Windows-ended line fails naming it`, () => {
+  const rule = `blank or space-padded lines (a Windows line ending counts). Fix lines `
+  expect(listFailure(large, `a.test.ts\n\nb.test.tsx\n`)).toContain(`${rule}2.`)
+  expect(listFailure(large, `a.test.ts\nb.test.tsx\n\n`)).toContain(`${rule}3.`)
+  expect(listFailure(large, ` a.test.ts\nb.test.tsx \n`)).toContain(`${rule}1, 2.`)
+  expect(listFailure(large, `a.test.ts\r\nb.test.tsx\r\n`)).toContain(`${rule}1, 2.`)
+  expect(listFailure([], `\n`)).toContain(`${rule}1.`)
+})
+
+Deno.test(`file size: reports every kind of problem at once`, () => {
+  const files = [...large, { path: `c.ts`, lines: 900 }]
+  const failure = listFailure(files, `gone.ts\nb.test.tsx\nb.test.tsx\n\na.test.ts\n`)
+  expect(failure).toContain(`c.ts (900 lines)`)
+  expect(failure).toContain(`line 1: gone.ts`)
+  expect(failure).toContain(`Sort tests/large-files.txt`)
+  expect(failure).toContain(`line 3: b.test.tsx`)
+  expect(failure).toContain(`Fix lines 4.`)
+})
+
+Deno.test(`file size: reads a missing file as none, so a missing list counts as empty`, async () => {
+  expect(await readIfPresent(`tests/no-such-list.txt`)).toBeUndefined()
 })
 
 Deno.test(`file size: counts lines as wc -l does`, () => {
