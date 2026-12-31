@@ -107,6 +107,15 @@ describe("selection store", () => {
     expect(offline.store.known.value).toBe(false)
   })
 
+  it("takes a choice as the answer before any read, also with the server unreachable", async () => {
+    const { state, store } = harness()
+    state.reachable = false
+    const choice = store.select("team")
+    expect(store.known.value).toBe(true)
+    await choice
+    expect(store.known.value).toBe(true)
+  })
+
   it("keeps a choice made before the store started, and caches it", async () => {
     const { store, cache } = harness({ cache: { groupId: "old", pending: false } })
     store.reset()

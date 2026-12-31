@@ -1763,6 +1763,10 @@ CREATE TABLE blog_channels (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     version INT4 DEFAULT 1 NOT NULL,
     auto_post BOOLEAN DEFAULT false NOT NULL,
+    copy_delay_days INTEGER DEFAULT 0 NOT NULL,
+    CONSTRAINT blog_channels_copy_delay_check CHECK (
+        copy_delay_days BETWEEN 0 AND 365 AND (copy_delay_days = 0 OR kind IN ('devto', 'hashnode'))
+    ),
     CONSTRAINT blog_channels_utm_source_unique UNIQUE (utm_source),
     CONSTRAINT blog_channels_kind_check CHECK (kind IN (
         'devto', 'telegram', 'mastodon', 'bluesky', 'hashnode', 'linkedin', 'youtube', 'x',

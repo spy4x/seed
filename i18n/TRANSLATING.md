@@ -64,6 +64,9 @@ like a machine made it, so:
 6. A second reader checks every new translation, Russian included: a separate agent that
    translates it back to English and compares the meaning with the source. Never ask the owner to
    read a translation; the owner reports one that reads badly.
+7. In a new or edited French message, write each no-break space (before `:` `;` `!` `?` and inside
+   guillemets) as the escape `\u00a0`: an editing tool can turn the character itself into a plain
+   space unnoticed. Existing literal ones may stay.
 
 ## Glossary
 
