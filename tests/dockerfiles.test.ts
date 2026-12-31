@@ -38,6 +38,7 @@
  */
 
 import { namesRegistry } from "./image-registry.ts"
+import { instructions } from "./dockerfile-instructions.ts"
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { isSkipped } from "../infra/scripts/skipped-paths.ts"
@@ -61,12 +62,6 @@ async function dockerfiles(directory = ""): Promise<string[]> {
     } else if (entry.isFile && isDockerfile(entry.name)) found.push(path)
   }
   return found.sort()
-}
-
-/** The instructions of a Dockerfile: comments dropped, lines ending in `\` joined to the next. */
-export function instructions(dockerfile: string): string[] {
-  return dockerfile.replace(/\\\r?\n/g, " ").split(/\r?\n/).map((line) => line.trim())
-    .filter((line) => line !== "" && !line.startsWith("#"))
 }
 
 /** Puts the defaults of the `ARG` lines read so far into `${NAME}` and `$NAME`; an unknown name stays. */

@@ -88,8 +88,18 @@ nothing is done and the panel says to reload the page.
 
 ## Chargebacks
 
-Watch Stripe for disputes and submit evidence there before the deadline. Seed does not send
-alerts or change plan access when a dispute opens or closes.
+Submit evidence in Stripe before the deadline. Seed changes nobody's plan when a dispute opens or
+closes, but it can tell you: set `SIGNALS_NOTIFY=ntfy` and the `ALERT_NTFY_*` values
+([settings](settings.md)), and the worker sends one alert when a dispute opens, with the response
+deadline in UTC when Stripe gives one, and one when it closes, with the outcome. An alert names
+the dispute's id and nothing about the customer or the payment.
+
+- A dispute whose closing arrives first gets only the closing alert.
+- With `SIGNALS_NOTIFY` empty nothing is sent, and the worker logs a warning for each alert.
+- A failed send is retried for about two and a half hours. After that, retry the "Chargeback alert"
+  job on the admin app's Jobs page. A wrong setting is named in a warning when the worker starts;
+  fix it, restart the worker and the waiting alerts go out.
+- An alert can arrive twice when a send is cut off after ntfy accepted it.
 
 Enable `charge.dispute.created` and `charge.dispute.closed` on the
 [billing webhook](billing.md). Seed keeps one row per dispute and phase in
@@ -177,6 +187,22 @@ keeps both actions hidden until it can rule out that account. The panel calls th
   event resent.
 - A group with a live subscription cannot be deleted: 409 `GROUP_SUBSCRIBED`. The owner cancels in
   the portal first, and the settings page says so.
+
+## Block an owner who pays
+
+Blocking a person leaves their subscriptions running, and a blocked owner cannot sign in to open
+the Stripe customer portal. The block dialog lists the groups they own with a trial, active or
+past-due subscription that is not set to cancel, so they can be charged again.
+
+1. Open a group's billing page from the dialog. After the block, follow the billing link on the
+   group's page (from the person's Groups tab), or find it in **Billing** with the status filter
+   set to **All**: the default, paying, leaves out trials and groups with no payment yet.
+2. Review its plan, dates and last payment.
+3. Choose **Cancel subscription**, then **At the end of the period** (any operator) or **Now**
+   (supervisor and above). An operator who owns or belongs to the group is refused.
+
+Unblocking does not undo a cancellation. **Undo the cancellation** takes back one that still waits
+for the period's end.
 
 ## Transfer of ownership
 

@@ -2699,6 +2699,9 @@ export default {
   "AdminUser.blockTitle": "Block {name}?",
   "AdminUser.blockText":
     "They're signed out everywhere right away, and every way in is refused: password, Google, GitHub and API tokens. Their data stays. You can unblock them later.",
+  "AdminUser.blockBillingTitle": "Blocking doesn't cancel subscriptions",
+  "AdminUser.blockBillingText":
+    "They can't manage billing while blocked, and charges can continue. Open billing for:",
   "AdminUser.blocking": "Blocking…",
   "AdminUser.unblockTitle": "Unblock {name}?",
   "AdminUser.unblockText": "They can sign in again, and their API tokens work again.",

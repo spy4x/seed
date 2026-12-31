@@ -9,6 +9,7 @@ import type { OutboxKindFilter } from "@spy4x/server/outbox"
 import { TelegramClient } from "@spy4x/integrations/telegram"
 import { readTelegramSetup } from "@server/telegram/setup.ts"
 import { readWebPushService } from "@server/push/web-push-service.ts"
+import { readOperatorNotifier } from "@server/signals/notify.ts"
 import { createPushTokenStore } from "@server/push/push-token-store.ts"
 import { vapidKeysPath } from "../api/services/config-env.ts"
 import { queueDueBlogJobs } from "@server/blog/blog-publish-job.ts"
@@ -57,7 +58,7 @@ const sql = createSqlFromEnv(postgresEnv(), {
   applicationName: "app-backend",
   // In Compose these are connections to PgBouncer, which holds the connections to Postgres
   // (docs/stack.md, "Database connections"). 10 is the driver's own default
-  // (postgres@4.2.0 src/index.js:516), kept explicitly over the package's 15.
+  // (postgres@4.3.0 src/index.js:528), kept explicitly over the package's 15.
   max: 10,
 })
 if (!sql) {
@@ -143,6 +144,13 @@ const telegramSetup = readTelegramSetup(
 const telegram = telegramSetup
   ? new TelegramClient({ token: telegramSetup.token, apiBaseUrl: telegramSetup.apiBaseUrl })
   : null
+
+// Chargeback alerts (docs/billing-operator.md) go to the operators' channel, `SIGNALS_NOTIFY`.
+const operatorNotifier = readOperatorNotifier(
+  processEnv,
+  globalThis.fetch,
+  (line) => log.warn(line),
+)
 
 // IndexNow (docs/blog.md): with `INDEXNOW_KEY` and `MPA_DOMAIN`, a blog post that goes live,
 // changes, moves or leaves is announced to the search engines. A malformed key stops the worker.
@@ -260,6 +268,7 @@ const outboxLane = (kinds: OutboxKindFilter) =>
       : null,
     files,
     telegram,
+    operatorNotifier,
     imageScratch,
     indexNow,
     crosspost,

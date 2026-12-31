@@ -183,6 +183,8 @@ nothing else:
 
 The index puts the list's first guide above the groups. `docs-site.ts`, the index page and the
 tests read everything from that list and stay Seed's, so the product keeps taking their fixes.
+The home page and the launch checklist link `/docs/get-started` only while the list has a guide
+at `get-started`: without one, the home page draws no guide button and the checklist links `/docs`.
 
 1. Write the product's guides. They may live in a folder of their own, such as
    `docs/<product>/install.md`; a relative link resolves from the guide's folder, and a link to
@@ -246,8 +248,9 @@ provider with the product's translator.
 | README pictures            | `docs/screenshots/`                                       | `docs/screenshots/record.ts`                             |
 
 Replace each of these with the product's own, or delete it with its uses. The website still starts
-without `media/demo/` or `media/video/`: their videos answer 404, and the server logs one warning
-for each missing folder (`video-files.ts`).
+without `media/demo/`, `media/video/` or the `covers/` and `og/` folders in
+`libs/server/blog/seed-posts/`: their files answer 404, and the server logs one warning for each
+missing folder. Its Node and Bun images build without any of the four.
 
 `deno task video:admin`, run from the repository's root, records the video with
 `docs/screenshots/admin-video.ts`. It prints the files' length and sizes: write them, the date and

@@ -220,6 +220,21 @@ An API query or transaction that finds all 10 connections busy waits up to 10 se
 (`queue_timeout` in `apps/api/services/db-pool.ts`). After that the driver rejects it with
 `QUEUE_TIMEOUT` without sending it: the request answers 500 and the log holds the error.
 
+The API and the staged API also give each query 30 seconds (`query_timeout`). The time covers the
+wait for a connection and the run, including any wait for a lock. Inside a transaction the clock
+starts when each query is sent, and `BEGIN`, `COMMIT` and savepoints are limited too. A query
+queued behind another on the same connection gets a fresh 30 seconds when its turn comes. Nothing
+limits a whole request, or a transaction sitting idle between statements. Cursors, streams and the
+`LISTEN` connection have no limit, and neither do the worker, migrations and backups.
+
+When the time is up, the driver asks Postgres to cancel the query, and the request answers 500.
+The app says "Something went wrong on our side. Try again." and the log holds `QUERY_TIMEOUT`.
+If its cause is `57014`, Postgres canceled the query, so it and its transaction wrote nothing and
+the request is safe to repeat. If the server does not answer the cancel within 5 seconds
+(`cancel_timeout`), the driver closes the connection and the cause is `CANCEL_UNANSWERED`. The
+outcome of a write is then unknown, so check it before repeating. Check it too if the request had
+already committed an earlier write.
+
 PgBouncer accepts up to `PGBOUNCER_MAX_CLIENT_CONN` (200) connections from the apps. 20 to
 PgBouncer plus the direct ones leave a few of Postgres' 30 free for a `psql` session; raise
 `max_connections` before raising `PGBOUNCER_POOL_SIZE`. PgBouncer restarts with `db`
@@ -444,6 +459,10 @@ external mode, give the same rules file to the other server's vmalert: every ser
 `project` label. Each rule fires per project, and the two disk rules take only series with a
 `project` label, so the file loads as is next to a host's own rules, which watch the host's own
 disks.
+
+With `SIGNALS_NOTIFY=ntfy`, the worker sends its
+[chargeback alerts](billing-operator.md#chargebacks) to the same topic itself, in either mode.
+They do not start with the project's name.
 
 There is no alert for failing event listeners yet: the API counts them
 (`event_listener_failures_total`) but exposes no endpoint to scrape.

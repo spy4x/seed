@@ -478,6 +478,7 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
           pending={props.pending}
           onAction={props.onAction}
           onCloseDialog={props.onCloseDialog}
+          navigate={navigate}
         />
       )}
     </Stack>

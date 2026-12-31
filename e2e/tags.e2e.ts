@@ -21,8 +21,6 @@ async function signInOnline(page: Page, email: string): Promise<void> {
 test.use({ viewport: { width: 1280, height: 1600 } })
 
 test.describe("tags", () => {
-  test.describe.configure({ timeout: 90_000 })
-
   test("a person makes, renames and recolours tags, puts them on notes, filters the list by them and deletes one", async ({ browser, request }) => {
     const user = "e2e_tags_manage@example.com"
     await cleanup(request, user)

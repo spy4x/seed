@@ -28,6 +28,7 @@ const own = {
   getComputedStyle: globalThis.getComputedStyle,
   HTMLElement: globalThis.HTMLElement,
   fetch: globalThis.fetch,
+  setTimeout: globalThis.setTimeout,
 }
 const ownLocation = Object.getOwnPropertyDescriptor(globalThis, `location`)
 const signedOut = sessionState.value
@@ -96,6 +97,10 @@ beforeEach(() => {
     if (!at.startsWith(`GET`)) writes.push(`${at} as ${sessionState.value.user?.id}`)
     return Promise.resolve(answers[at]?.() ?? Response.json({}))
   }) as typeof fetch
+  // The queue's own retry, about a second after the start-up send fails, would send the edit
+  // mid-test on a slow machine, so timers of 500 ms or more never run.
+  globalThis.setTimeout = ((work: () => void, ms = 0) =>
+    own.setTimeout(ms < 500 ? work : () => {}, ms < 500 ? ms : 0)) as typeof setTimeout
 })
 
 afterEach(async () => {
@@ -105,6 +110,7 @@ afterEach(async () => {
   configureModules({})
   sessionState.value = signedOut
   globalThis.fetch = own.fetch
+  globalThis.setTimeout = own.setTimeout
   restoreLocalStorage()
 })
 
@@ -124,7 +130,6 @@ async function open(id: number, storage: Device): Promise<void> {
   startModules(id, { pull: () => {}, check: () => Promise.resolve() }, {
     storage,
     databases: storage.databases,
-    queueReadDeadlineMs: 50,
   })
   await currentLayer()?.loaded
   await pause(0)
@@ -263,6 +268,17 @@ describe(`a guest with unsent edits who moves their groups`, () => {
     expect(writes).toEqual([`${SEND} as 102`, `${SWITCH} as 102`])
     expect(switched).toEqual(MOVED)
     expect(await storage.of(102).queue.readOutbox()).toEqual([])
+    expect(loads).toEqual([`/profile?moved=1`])
+  })
+
+  it(`moves only once confirmed when the queue's own retry sends during the question`, async () => {
+    await open(111, await deviceWithQueue(111))
+    await choose(`move`)
+    await act(() => currentLayer()!.runner.kick())
+    expect(writes).toEqual([`${SEND} as 111`])
+    expect(loads).toEqual([])
+    await answer(`confirm`)
+    expect(writes).toEqual([`${SEND} as 111`, `${SWITCH} as 111`])
     expect(loads).toEqual([`/profile?moved=1`])
   })
 

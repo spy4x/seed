@@ -149,6 +149,8 @@ export interface GroupEditorScreenProps {
   members?: readonly GroupMemberRow[] | null
   /** How many members the group has; see `GroupMembersSectionProps.memberCount`. */
   memberCount?: number | null
+  /** The most members the plan allows; `null` or left out while unknown or without a cap. */
+  memberLimit?: number | null
   /** Why the members could not be read, or `null`. */
   membersError?: Message | null
   /** The member whose role change or removal is in flight, or `null`. */
@@ -308,6 +310,7 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
     onDelete,
     members = null,
     memberCount = null,
+    memberLimit = null,
     membersError = null,
     memberPendingId = null,
     memberError = null,
@@ -420,7 +423,9 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
   const count = memberCount ?? members?.length ?? group.memberCount
   const countText = count === undefined || count === null
     ? null
-    : t.t(`GroupEditor.memberCount`, { count })
+    : memberLimit === null
+    ? t.t(`GroupEditor.memberCount`, { count })
+    : t.t(`GroupEditor.memberCountOfLimit`, { used: count, count: memberLimit })
   const tabs = [
     { id: GroupTab.GENERAL, label: t.t(`GroupEditor.tabGeneral`) },
     { id: GroupTab.MEMBERS, label: t.t(`GroupEditor.tabMembers`) },
@@ -490,7 +495,12 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
                         href={GROUP_PATHS.billing(group.id)}
                         navigate={navigate}
                         class="pc-link"
-                        aria-label={t.t(`GroupEditor.memberCountLink`, { count: count! })}
+                        aria-label={memberLimit === null
+                          ? t.t(`GroupEditor.memberCountLink`, { count: count! })
+                          : t.t(`GroupEditor.memberCountOfLimitLink`, {
+                            used: count!,
+                            count: memberLimit,
+                          })}
                         data-e2e="group-member-count"
                       >
                         {countText}

@@ -2895,6 +2895,9 @@ export default {
   "AdminUser.blockTitle": "Bloquer {name} ?",
   "AdminUser.blockText":
     "Cette personne est immédiatement déconnectée partout, et tous ses accès sont refusés : mot de passe, Google, GitHub et jetons d’API. Ses données restent. Vous pourrez la débloquer plus tard.",
+  "AdminUser.blockBillingTitle": "Le blocage ne résilie pas les abonnements",
+  "AdminUser.blockBillingText":
+    "Tant qu’elle est bloquée, cette personne ne peut pas gérer la facturation, et les prélèvements peuvent continuer. Ouvrez la facturation de\u00a0:",
   "AdminUser.blocking": "Blocage…",
   "AdminUser.unblockTitle": "Débloquer {name} ?",
   "AdminUser.unblockText":

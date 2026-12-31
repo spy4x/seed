@@ -4,7 +4,7 @@ language: fr
 translationOf: hono-saas-starter
 title: "Boilerplate SaaS avec Hono : quoi prendre une fois Hono choisi"
 seoTitle: "Boilerplate SaaS Hono : les starters gratuits comparés"
-description: "Hono est un framework web sans connexion, équipes ni paiement. Voici les boilerplates gratuits sur Hono qui les ajoutent, chaque fait sourcé, et quand en choisir un autre."
+description: "Hono est un framework web sans connexion, équipes ni paiement. Les boilerplates gratuits sur Hono qui les ont, faits sourcés, et quand en choisir un autre."
 tldr:
   - Hono est un framework web. create-hono vous donne un serveur sans connexion, équipes ni paiement.
   - Sur Cloudflare Workers, React Starter Kit est le plus gros starter SaaS gratuit sur Hono, MIT, avec organisations et Stripe.
