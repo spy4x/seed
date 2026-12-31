@@ -180,6 +180,7 @@ admin routes.
 | `libs/server/catalog/postgres-catalog.ts`     | The admin's reads and writes, each write with its audit row.    |
 | `libs/server/catalog/public-catalog.ts`       | The website's reads: published items only.                      |
 | `libs/server/catalog/sample-catalog.ts`       | Sample items for development and the demo.                      |
+| `apps/worker/demo/catalog-photos.ts`          | The demo's photos of the sample items.                          |
 | `libs/server/catalog/tracking.ts`             | Tracking links: the settings, Umami, where `/s/<code>` leads.   |
 | `libs/server/catalog/catalog-indexnow-job.ts` | The `catalog.indexnow` job ([IndexNow](#indexnow)).             |
 | `apps/api/routes/admin/catalog-posts.ts`      | Post texts: the model's prompt and the token cap.               |

@@ -60,7 +60,8 @@ Both apps draw it with `Turnstile` and `turnstileField` from `@spy4x/preact-ui/t
 checks the token with `createTurnstileCheck` from `@spy4x/server/http/turnstile`.
 
 - **Missing or refused token:** the line under the widget says "Confirm you are a person, then try
-  again.", the widget runs again, and no mail goes out. The address field shows no error.
+  again.", the widget runs again, and no mail goes out. The address field shows no error. On the
+  website, the line hides once the widget passes again.
 - **Cloudflare does not answer within 5 seconds:** the API answers 503 with "We can't check this
   request right now. Try again in a minute." Nothing is mailed: the check fails closed.
 - **The website's footer form:** it has no widget, so sending it opens the subscribe page with
