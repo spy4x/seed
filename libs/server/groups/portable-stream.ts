@@ -15,6 +15,7 @@ import {
   createReport,
   entryChecker,
   FILE_KEYS,
+  finishChecks,
   type PortableAggregate,
   reportNotList,
   reportTooMany,
@@ -67,11 +68,9 @@ export async function checkGroupStream(
   ignored: readonly PortableAggregate[] = [],
 ): Promise<CheckedGroupStream> {
   const states = new Map(aggregates.map((aggregate) => {
-    const problems: GroupImportProblem[] = []
-    const report = createReport(problems)
     const held = !writtenInBatches(aggregate)
-    const checker = entryChecker(aggregate, report, Boolean(aggregate.check))
-    return [aggregate.kind, { aggregate, problems, report, held, checker }]
+    const checker = entryChecker(aggregate, Boolean(aggregate.check))
+    return [aggregate.kind, { aggregate, held, checker }]
   }))
   const lists = new Map<string, { offset: number; count: number }>()
   const known = new Set([...states.keys(), ...ignored.map(({ kind }) => kind)])
@@ -115,20 +114,19 @@ export async function checkGroupStream(
   const settings = checkHeader(file, aggregates, ignored, report)
   const skipped: GroupFilePart[] = []
   if (isRecord(parts)) {
-    for (const { aggregate, checker, held, report: own, problems: found } of states.values()) {
-      if (report.full()) break
+    const checkers = new Map<string, ReturnType<typeof entryChecker>>()
+    for (const { aggregate, checker, held } of states.values()) {
       const { kind } = aggregate
+      checkers.set(kind, checker)
       const count = lists.get(kind)?.count ?? 0
-      if (!Array.isArray(parts[kind] ?? [])) reportNotList(aggregate, own)
+      if (!Array.isArray(parts[kind] ?? [])) reportNotList(aggregate, checker.report)
       else if (held && count > GROUP_IMPORT_ENTRIES_MAX) {
-        found.length = 0
-        reportTooMany(aggregate, count, own)
-      } else checker.finish()
-      for (const problem of found) {
-        if (problem.kind !== "invalid") continue
-        report(problem.where, problem.problem, problem.place!, problem.issue)
+        checker.problems.length = 0
+        checker.ids.clear()
+        reportTooMany(aggregate, count, checker.report)
       }
     }
+    finishChecks(checkers, problems)
     for (const { kind, one, other } of ignored) {
       const count = lists.get(kind)?.count ?? 0
       if (count > 0) skipped.push({ kind, count, one, other })
