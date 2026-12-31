@@ -173,6 +173,7 @@ Deno.test("the deploy's entry point refuses an outdated env file, with --allow-d
   await withEncryptedEnv(`A=one\n`, async ({ dir, write, date }) => {
     await write(`A=two\n`)
     await date(OLDER, NEWER)
+    await Deno.writeTextFile(`${dir}/deno.jsonc`, `{}`)
     const read = () => Promise.resolve({})
     await expect(prepareDeploy([ALLOW_DIRTY_FLAG, ENV_FILE], read, dir)).rejects.toThrow(
       `${ENV_FILE}.age is newer than ${ENV_FILE}`,
