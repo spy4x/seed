@@ -210,9 +210,9 @@ Number your product's account events (`AuthAuditEventType`, the rows of `auth_au
 of your own stops the deploy. Seed may also give that number another meaning later.
 
 An event from 1000 up needs no migration. Add it to the enum and to `authAuditBaseSchema`
-(`libs/domain/identity/auth-audit.ts`). Give it a tone in `AUDIT_TONES` and a label in `AUDIT_EVENTS`
-(`libs/ui/admin/user-tabs.tsx`), and the label's text in every language of `i18n/admin/`
-([Translating](../i18n/TRANSLATING.md)).
+(`libs/domain/identity/auth-audit.ts`). Give it a tone in `AUDIT_TONES` and a label in
+`AUDIT_EVENTS` (`libs/ui/admin/user-tabs.tsx`), and the label's text in every language of
+`i18n/admin/` ([Translating](../i18n/TRANSLATING.md)).
 
 If your product already uses a lower number, move it before Seed's next change to the list. Add a
 migration of your own that sorts before the incoming Seed migration, and change the number in the
