@@ -32,6 +32,7 @@ import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft } from "../shell/i18n-testing.
 const window = new Window({ url: "http://admin.localhost/" })
 const own = {
   document: globalThis.document,
+  location: globalThis.location,
   FormData: globalThis.FormData,
   getComputedStyle: globalThis.getComputedStyle,
 }
@@ -39,6 +40,7 @@ const own = {
 beforeAll(() => {
   Object.assign(globalThis, {
     document: window.document,
+    location: window.location,
     FormData: window.FormData,
     getComputedStyle: window.getComputedStyle.bind(window),
   })
@@ -616,6 +618,68 @@ describe("one person in the admin app, with the people actions", () => {
   })
 })
 
+const hostile = `<b>م${"x".repeat(200)}`
+const billed = {
+  ...detail,
+  groups: [
+    { id: "g-1", name: "Acme", role: 4, billingContinues: true },
+    { id: "g-2", name: "Member only", role: 2, billingContinues: false },
+    { id: "g-3", name: "Never asked", role: 4 },
+    { id: "g/4", name: hostile, role: 4, billingContinues: true },
+  ],
+}
+const WARNING = "[data-e2e=admin-block-billing]"
+
+describe("the block dialog of an owner who is still billed", () => {
+  it("lists only the billed groups, in order, as text, after a refusal", async () => {
+    const actionError = "This user is already blocked"
+    await mount(
+      <AdminUserScreen {...userProps([], { detail: billed, dialog: "block", actionError })} />,
+    )
+
+    const links = [...find(WARNING).querySelectorAll("a")]
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Acme", "/billing/g-1"],
+      [hostile, "/billing/g%2F4"],
+    ])
+    expect(find(WARNING).textContent).toContain("charges can continue")
+    const text = find("[data-e2e=admin-action-dialog]").textContent ?? ""
+    expect(text.indexOf(actionError)).toBeGreaterThan(-1)
+    expect(text.indexOf(actionError)).toBeLessThan(text.indexOf("Blocking doesn't cancel"))
+  })
+
+  it("stays as before with no billed group", async () => {
+    await mount(<AdminUserScreen {...userProps([], { dialog: "block" })} />)
+    const before = find("[data-e2e=admin-action-dialog]").textContent
+    const groups = billed.groups.slice(1, 3)
+    await mount(
+      <AdminUserScreen {...userProps([], { detail: { ...detail, groups }, dialog: "block" })} />,
+    )
+
+    expect(has(WARNING)).toBe(false)
+    expect(find("[data-e2e=admin-action-dialog]").textContent).toBe(before)
+  })
+
+  it("warns in no other action's dialog", async () => {
+    for (const dialog of ["unblock", "end-sessions", "change-role", "password-reset"] as const) {
+      const props = { detail: billed, dialog, operator: administrator }
+      await mount(<AdminUserScreen {...userProps([], props)} />)
+      expect([dialog, has("[data-e2e=admin-action-dialog]"), has(WARNING)])
+        .toEqual([dialog, true, false])
+    }
+  })
+
+  it("opens a group's billing page without blocking", async () => {
+    const calls: unknown[][] = []
+    const navigate = (href: string) => void calls.push(["navigate", href])
+    await mount(
+      <AdminUserScreen {...userProps(calls, { detail: billed, dialog: "block", navigate })} />,
+    )
+    await click("[data-e2e=admin-block-billing-g-1]")
+    expect(calls).toEqual([["navigate", "/billing/g-1"]])
+  })
+})
+
 describe("the person's actions in en-XA", () => {
   it("shows no English outside the catalog: every word is pseudo-language or data", async () => {
     await mount(
@@ -623,16 +687,22 @@ describe("the person's actions in en-XA", () => {
         <AdminUserScreen {...userProps([], { dialog: "password-reset" })} />
         <AdminUserScreen {...userProps([], { operator: administrator, dialog: "change-role" })} />
         <AdminUserScreen {...userProps([], { dialog: "end-session", dialogSessionId: 9 })} />
-        <AdminUserScreen {...userProps([], { dialog: "block" })} />
+        <AdminUserScreen {...userProps([], { detail: billed, dialog: "block" })} />
         <AdminUserScreen {...userProps([], { dialog: "end-sessions" })} />
         <AdminUserScreen
           {...userProps([], { detail: { ...detail, twoFactorOn: true }, dialog: "reset-totp" })}
         />
       </I18nContext.Provider>,
     )
-    expect(
-      englishLeft(document.body, [`Ada Lovelace`, `AL`, `ada@example.com`, `Firefox on Linux`]),
-    ).toEqual([])
+    expect(has(WARNING)).toBe(true)
+    expect(englishLeft(document.body, [
+      `Ada Lovelace`,
+      `AL`,
+      `ada@example.com`,
+      `Firefox on Linux`,
+      `Acme`,
+      hostile,
+    ])).toEqual([])
   })
 })
 

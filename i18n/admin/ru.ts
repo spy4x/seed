@@ -2941,6 +2941,9 @@ export default {
   "AdminUser.blockTitle": "Заблокировать {name}?",
   "AdminUser.blockText":
     "Все сеансы сразу завершатся, и любой вход будет отклонён: по паролю, через Google, GitHub и по API-токенам. Данные останутся на месте. Блокировку можно снять позже.",
+  "AdminUser.blockBillingTitle": "Блокировка не отменяет подписки",
+  "AdminUser.blockBillingText":
+    "Пока действует блокировка, человек не сможет управлять оплатой, а деньги могут списываться и дальше. Откройте оплату для:",
   "AdminUser.blocking": "Блокируем…",
   "AdminUser.unblockTitle": "Разблокировать {name}?",
   "AdminUser.unblockText": "Вход снова откроется, API-токены снова заработают.",

@@ -2517,6 +2517,8 @@ export default {
   "AdminUser.blockTitle": "封禁{name}？",
   "AdminUser.blockText":
     "对方会立即在所有设备上退出登录，所有登录途径都会被拒绝：密码、Google、GitHub 和 API 令牌。对方的数据会保留。你之后可以解封。",
+  "AdminUser.blockBillingTitle": "封禁不会取消订阅",
+  "AdminUser.blockBillingText": "封禁期间，对方无法管理账单，扣款可能会继续。打开以下账单：",
   "AdminUser.blocking": "正在封禁…",
   "AdminUser.unblockTitle": "解封{name}？",
   "AdminUser.unblockText": "对方可以重新登录，其 API 令牌也会恢复可用。",
