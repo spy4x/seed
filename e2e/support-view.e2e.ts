@@ -78,12 +78,14 @@ async function openView(desk: Page): Promise<Page> {
   const answered = desk.waitForResponse((response) => response.url().endsWith("/view-as"))
   await desk.locator("[data-e2e=admin-action-submit]").click()
   const { url } = await (await answered).json() as { url: string }
+  // The message goes after five seconds, which the new tab can take to load on a busy machine.
+  await expect(desk.getByText("opened in a new tab")).toBeVisible()
   const code = new URL(url).searchParams.get("code")!
   const view = await opened
-  await expect(view.locator("[data-e2e=support-view-banner]")).toBeVisible()
+  const banner = view.locator("[data-e2e=support-view-banner]")
+  await gotoApp(view, `${appBase}/`, banner, () => view.waitForURL(`${appBase}/**`))
   expect(await view.evaluate(() => opener)).toBeNull()
   await expect(desk.locator("[data-e2e=admin-action-dialog]")).toHaveCount(0)
-  await expect(desk.getByText("opened in a new tab")).toBeVisible()
   expect(await desk.content()).not.toContain(code)
   expect(desk.url()).not.toContain(code)
   return view
