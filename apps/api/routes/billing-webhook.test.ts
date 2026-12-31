@@ -6,6 +6,7 @@ import {
   BillingEventType,
   BillingPeriod,
   type BillingProvider,
+  type DisputeEvent,
   SubscriptionStatus,
 } from "@spy4x/billing"
 import type { BillingApplyOutcome } from "@domain/billing"
@@ -29,6 +30,7 @@ function webhook(
   } = {},
 ) {
   const applied: BillingEvent[] = []
+  const disputes: DisputeEvent[] = []
   const logged: string[] = []
   const details: unknown[] = []
   const app = new Hono<APIContext>()
@@ -36,6 +38,10 @@ function webhook(
     "/webhooks/billing",
     createBillingWebhookRoute({
       provider: enabled ? provider(createFakeBilling(FAKE_PRO_PRICE_ID)) : null,
+      applyDispute: (event: DisputeEvent) => {
+        disputes.push(event)
+        return Promise.resolve()
+      },
       applyEvent: (event) => {
         applied.push(event)
         return apply ? apply(event) : Promise.resolve("applied")
@@ -52,10 +58,54 @@ function webhook(
       headers: signature === null ? {} : { "stripe-signature": signature },
       body,
     })
-  return { applied, logged, details, post }
+  return { applied, disputes, logged, details, post }
 }
 
 describe("the billing webhook", () => {
+  it("stores only verified disputes and never reads a subscription or applies a plan", async () => {
+    let reads = 0
+    const { applied, disputes, post } = webhook({
+      provider: (fake) => ({
+        ...fake,
+        readSubscription(input) {
+          reads++
+          return fake.readSubscription(input)
+        },
+      }),
+    })
+    const body = JSON.stringify({
+      id: `evt_open`,
+      type: `charge.dispute.created`,
+      created: 1800000000,
+      api_version: `2026-09-30.endive`,
+      data: {
+        object: {
+          id: `du_1`,
+          charge: `ch_1`,
+          status: `needs_response`,
+          evidence_details: { due_by: 1800100000 },
+        },
+      },
+    })
+    expect((await post(body, null)).status).toBe(400)
+    const wrong = body.replace(`endive`, `basil`)
+    expect((await post(wrong, await stripeSignature(wrong))).status).toBe(500)
+    expect(disputes).toEqual([])
+    expect((await post(body, await stripeSignature(body))).status).toBe(200)
+    expect(disputes).toEqual([{
+      id: `evt_open`,
+      occurredAt: new Date(1800000000000),
+      phase: `created`,
+      disputeId: `du_1`,
+      chargeId: `ch_1`,
+      paymentIntentId: null,
+      status: `needs_response`,
+      evidenceDueBy: new Date(1800100000000),
+    }])
+    expect(reads).toBe(0)
+    expect(applied).toEqual([])
+  })
+
   it("applies a signed subscription event for the group its checkout named", async () => {
     const { applied, logged, post } = webhook()
     const body = subscriptionEvent({ eventId: "evt_1", reference: groupId })
@@ -120,12 +170,13 @@ describe("the billing webhook", () => {
   })
 
   it("answers a signed event of a kind it does not handle with 200 and applies nothing", async () => {
-    const { applied, post } = webhook()
+    const { applied, disputes, post } = webhook()
     const body = subscriptionEvent({ reference: groupId, type: "customer.created" })
 
     const response = await post(body, await stripeSignature(body))
 
     expect(response.status).toBe(200)
+    expect(disputes).toEqual([])
     expect(applied).toEqual([])
   })
 
