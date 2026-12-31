@@ -14,6 +14,7 @@
     "jsr:@spy4x/email@1.171.0": "1.171.0",
     "jsr:@spy4x/email@^1.171.1": "1.177.0",
     "jsr:@spy4x/email@^1.175.0": "1.177.0",
+    "jsr:@spy4x/email@^1.177.0": "1.177.0",
     "jsr:@spy4x/integrations@1.171.0": "1.171.0",
     "jsr:@spy4x/integrations@^1.176.0": "1.177.0",
     "jsr:@spy4x/net@1.171.0": "1.171.0",
@@ -284,6 +285,7 @@
       "integrity": "7e168090cf71a6d3c1a9d3fb769f9d873cb6b094df8195fa949f62ccd9a0905d",
       "dependencies": [
         "jsr:@hono/hono",
+        "jsr:@spy4x/email@^1.177.0",
         "jsr:@spy4x/net@^1.177.0",
         "jsr:@spy4x/time@^1.177.0",
         "jsr:@spy4x/validation@^1.177.0",
