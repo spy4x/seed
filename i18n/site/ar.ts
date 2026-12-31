@@ -921,7 +921,7 @@ export default {
   "CompareRow.groupsNote": "Next.js SaaS Starter: المالك والعضو فقط",
   "CompareRow.perMember": "فوترة لكل عضو",
   "CompareRow.oneTime": "مشتريات لمرة واحدة",
-  "CompareRow.merchantOfRecord": "التاجر المسجَّل (Merchant of Record)",
+  "CompareRow.merchantOfRecord": "التاجر المسجَّل",
   "CompareRow.merchantOfRecordNote": "Seed: Stripe Managed Payments بعد موافقة Stripe على الحساب",
   "CompareRow.admin": "لوحة إدارة",
   "CompareRow.adminNote": "Next.js SaaS Starter: لوحة معلومات لكل مجموعة",
