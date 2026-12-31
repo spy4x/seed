@@ -37,7 +37,7 @@ newsletter: false
 
 [ライセンス](https://shipfa.st/license)では商用を含めてプロジェクト数は無制限ですが、テンプレート自体の再販売や再配布は禁止で、コードの権利は ShipFast 側に残ります。オープンソース化については記載がないので、公開する前に確認してください。
 
-Next.js のテンプレートで、NextAuth を使って Google またはメールのリンクからログインできます。データベースは MongoDB か Supabase、決済は Stripe か Lemon Squeezy、メールは Mailgun か Resend を選べます。ブログと SEO ツールも付いています。
+Next.js のテンプレートで、NextAuth を使って Google またはメールのリンクからログインできます。データベースは MongoDB か Supabase、決済は Stripe か Lemon Squeezy、メールは Mailgun か Resend を選べます。ただし Lemon Squeezy は新規登録の受付を終了しており、[2027 年 3 月 31 日にサービスを終了します](https://www.lemonsqueezy.com/)。ブログと SEO ツールも付いています。
 
 販売ページにはグループや組織、ロールの記載が見当たりませんでした。二要素認証、パスキー、管理画面、翻訳も同様です。私が法人向けに作るなら、最初のひと月はこの実装にかかりそうです。
 
@@ -92,7 +92,7 @@ Seed なら経理担当者には閲覧者のロールを割り当てます。登
 
 Pro では、招待を送っただけでは席数は増えません。経理担当者が招待を承諾すると、閲覧者でも Stripe の請求対象が 1 人増えます。
 
-有料なら Makerkit と Supastarter も組織に対応しています。Supastarter は Stripe と Lemon Squeezy を含む 5 社の決済サービスを選べます。
+有料なら Makerkit と Supastarter も組織に対応しています。Supastarter では Stripe、Polar、Creem、Dodo Payments の 4 社の決済サービスから選べます。
 
 ログインにはパスワード、パスキー、メールの確認コード、Google、GitHub が使えます。認証アプリを第 2 要素にできます。
 
@@ -106,7 +106,7 @@ MIT ライセンスなので、独自版の作成も販売もソースの公開�
 
 Next.js と React に慣れていて、この週末に個人向けの販売ページと決済、ブログを公開したいなら ShipFast を選びます。Discord で質問でき、講座も一緒に買えます。
 
-Lemon Squeezy や Vercel、サーバーレス関数を使う場合も ShipFast を選びます。Seed には自分で管理できるサーバーが必要で、決済は Stripe だけです。Stripe の審査に通れば、[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments) で Stripe 自身が販売者（Merchant of Record）として代わりに販売し、売上税の申告まで引き受けます。
+Vercel やサーバーレス関数を使う場合も ShipFast を選びます。Seed には自分で管理できるサーバーが必要で、決済は Stripe だけです。Stripe の審査に通れば、[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments) で Stripe 自身が販売者（Merchant of Record）として代わりに販売し、売上税の申告まで引き受けます。
 
 Seed はまだ若く、保守しているのは私だけです。API、ワーカー、マイグレーション、サイトは Deno、Node.js、Bun のどれでも変更なしで動きます。
 

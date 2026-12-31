@@ -69,6 +69,9 @@ Next.js. إن أردت البقاء على Next.js مع عمل جاهز أكثر
 | الدفع          | Stripe، واحد لكل فريق | Stripe، لكل عضو          | Stripe وPolar وLemon Squeezy | Stripe أو Polar؛ ثابت أو لكل مقعد أو حسب الاستخدام | Stripe وPolar وCreem وDodo Payments؛ لكل مقعد                 |
 | الاستضافة      | Vercel                | Docker Compose على خادمك | Fly.io أو Railway            | يوصي بـ Vercel؛ وCloudflare وDocker وVPS           | Vercel وDocker وCoolify وغيرها                                |
 
+لم يعد Lemon Squeezy يقبل تسجيلات جديدة،
+و[سيتوقف عن العمل في 31 مارس 2027](https://www.lemonsqueezy.com/).
+
 المعلومات من مستودعَي [Next.js SaaS Starter](https://github.com/nextjs/saas-starter) و
 [Open SaaS](https://github.com/wasp-lang/open-saas)، ومن
 [أسعار Makerkit](https://makerkit.dev/pricing) و

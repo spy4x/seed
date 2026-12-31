@@ -39,6 +39,8 @@ Seed は私が作っています。手前味噌にならないよう、ほかの
 | ソースコード    | 非公開リポジトリ                 | 非公開リポジトリ                                     | 非公開リポジトリ。無料の Lite は公開                       | 公開リポジトリ                                               |
 | GitHub のスター | 非公開リポジトリ                 | 非公開リポジトリ                                     | 非公開リポジトリ（Lite：469）                              | 33                                                           |
 
+Lemon Squeezy は新規登録の受付を終了しており、[2027 年 3 月 31 日にサービスを終了します](https://www.lemonsqueezy.com/)。
+
 2026 年 12 月 18 日時点の情報です。「記載なし」は販売元のページに書かれていないという意味で、追加できないという意味ではありません。ライセンスの行は [ShipFast のライセンス](https://shipfa.st/license)、[Supastarter のライセンス](https://supastarter.dev/legal/license)、[MakerKit の料金ページの FAQ](https://makerkit.dev/pricing) を要約したものです。MakerKit の課金の行は [課金のドキュメント](https://makerkit.dev/docs/next-supabase-turbo/billing/overview) によります。トップページには Polar も載っています。スター数は GitHub の API から取りました：[MakerKit Lite](https://github.com/makerkit/nextjs-saas-starter-kit-lite)、[Seed](https://github.com/spy4x/seed)。
 
 ## 実際にいくらかかるのか
@@ -81,7 +83,7 @@ Seed は MIT です。売っても、フォークしても、公開しても、�
 タダより高いものはない、とまでは言いませんが、Seed にも弱点はあります。
 
 - まだ若く、ほぼ一人で作っています。私です。GitHub のスター 33 は、ShipFast の数千人の購入者と比べればささやかです。
-- 課金は Stripe だけです。Lemon Squeezy、Polar、Paddle も従量課金もありません。
+- 課金は Stripe だけです。Polar、Paddle も従量課金もありません。
 - 自分で管理するサーバーが要ります。Vercel やサーバーレス関数では動きません。
 - Hono と Preact で、Next.js ではありません。チームが Next.js に慣れているなら、表のほかの列のほうがなじむはずです。
 

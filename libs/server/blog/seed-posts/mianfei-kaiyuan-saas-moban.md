@@ -35,13 +35,15 @@ Seed 是我开发的，看这张表时请记住我不是中立的一方。关于
 | [BoxyHQ SaaS Starter Kit][boxy]    | Apache-2.0 | Next.js、Prisma、Postgres    | 团队与角色                           | Stripe，按团队订阅             | Vercel、Heroku、DigitalOcean 一键部署        |
 | [Makerkit Lite][mk]                | MIT        | Next.js、Supabase            | Lite 版没有                          | Lite 版没有                    | 任意支持 Next.js 的主机                      |
 
+Lemon Squeezy 已不再接受新注册，[将于 2027 年 3 月 31 日关闭][lemon]。
+
 “未提及”是指项目页面上没写。代码里也许有，但宣传页上你找不到。
 
 ## 在国内做 SaaS，先过收款、登录、部署和中文这几关
 
 英文评测很少提这些，但对国内开发者来说往往是第一道坎。
 
-先说收款。Stripe 的[可用国家和地区列表][stripe-global]里有香港，没有中国大陆（2026 年 11 月 3 日查看）。上表中的模板，支付都基于 Stripe、Polar 或 Lemon Squeezy，没有一个单独对接支付宝或微信支付。
+先说收款。Stripe 的[可用国家和地区列表][stripe-global]里有香港，没有中国大陆（2026 年 11 月 3 日查看）。上表中的模板，支付都基于 Stripe，Open SaaS 还可以选 Polar，没有一个单独对接支付宝或微信支付。
 
 不过 Stripe 的[支付宝][alipay]和[微信支付][wechat]文档（2026 年 11 月 3 日查看）都把香港列为可开通的商户所在地，所以香港公司用 Stripe 时可以开通它们。订阅续费是否支持，以这两页文档为准。
 
@@ -55,7 +57,7 @@ Seed 也只支持 Stripe，用香港公司可以直接用。否则要自己把�
 
 ## 什么时候别的模板更适合你
 
-- Open SaaS：面向个人用户销售，并且想在 Stripe 之外选 Polar 或 Lemon Squeezy。代价是要接受 Wasp 框架。
+- Open SaaS：面向个人用户销售，并且想在 Stripe 之外还能选 Polar。代价是要接受 Wasp 框架。
 - Next.js SaaS Starter：想要一个一下午就能读完的小型 Next.js 底座，其余自己写。
 - Apptension：团队写 Python 和 Django。它有双因素登录、通行密钥、SSO、三种角色、Stripe、管理后台，还有中文翻译。
 - BoxyHQ：客户是大企业，第一天就要求 SAML 单点登录和 SCIM 目录同步。它也带有按团队计费的 Stripe 订阅。
@@ -87,6 +89,7 @@ Seed 做不到的事：
 [billing]: https://github.com/spy4x/seed/blob/main/docs/billing.md
 [runtime]: /blog/seed-zhichi-deno-node-bun
 [opensaas]: https://github.com/wasp-lang/open-saas
+[lemon]: https://www.lemonsqueezy.com/
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate
 [app]: https://github.com/apptension/saas-boilerplate

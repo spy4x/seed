@@ -29,7 +29,7 @@ Open SaaS 是功能最全的免费 SaaS 模板之一，大家找替代方案，�
 [Open SaaS](https://github.com/wasp-lang/open-saas) 是 Wasp 框架团队做的免费模板。它的 README 列出的功能，对一个免费模板来说相当多：
 
 - 带邮箱验证的邮箱注册，另有 Google、GitHub 和 Discord，可在[登录配置](https://github.com/wasp-lang/open-saas/blob/main/template/app/src/auth/auth.wasp.ts)中开启；
-- 通过 Stripe、Polar 或 Lemon Squeezy 收款，代码里还有 Paddle 的集成；
+- 通过 Stripe、Polar 或 Lemon Squeezy 收款，代码里还有 Paddle 的集成（Lemon Squeezy 已不再接受新注册，[将于 2027 年 3 月 31 日关闭](https://www.lemonsqueezy.com/)）；
 - 基于 shadcn/ui 的管理后台、上传到 AWS S3 的文件、通过 SendGrid、Mailgun 或 SMTP 发送的邮件；
 - Plausible 或 Google Analytics、一个 OpenAI 演示应用、基于 Astro 的文档站和博客，以及 Playwright 端到端测试；
 - 面向 AI 编程助手的规则、技能和 Claude Code 插件。
@@ -58,7 +58,7 @@ Wasp 是一个全栈框架。你在一个文件 `main.wasp.ts` 里描述页面�
 | 许可证     | MIT                              | MIT                             | 付费；Lite 套件为 MIT         | 付费                            |
 | 技术栈     | Wasp（React、Node.js、Prisma）   | Hono、Preact；Postgres          | Next.js 16、TanStack Start 等 | Next.js、Nuxt 或 TanStack Start |
 | 团队和角色 | 无                               | 有，从查看者到所有者            | 有，带邀请和权限              | 有，带邀请和角色                |
-| 支付       | Stripe、Polar、Lemon Squeezy     | Stripe，按成员计费              | 未核实                        | Stripe、Lemon Squeezy 等五家    |
+| 支付       | Stripe、Polar、Lemon Squeezy     | Stripe，按成员计费              | 未核实                        | Stripe、Polar 等四家            |
 | 管理后台   | 管理仪表盘                       | 独立主机上的管理应用，审计日志  | Lite 套件中没有               | 未核实                          |
 | 托管       | 一条命令部署到 Fly.io 或 Railway | 在你的服务器上用 Docker Compose | 未核实                        | Vercel、Serverless 或 Docker    |
 
@@ -93,7 +93,7 @@ Stripe 按成员计费，所以账单随成员人数变化。有免费套餐、1
 
 - 你卖给个人，想今天就免费用上支付、管理后台和文件上传。
 - 你喜欢 Wasp 的方式：一个规范文件，少写很多胶水代码。
-- 你想用 Polar、Lemon Squeezy 或 Paddle。Seed 只通过 Stripe 收款。Stripe 批准你的账号后，可以由它自己充当记录商户（Merchant of Record），替你申报税款（[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)）。
+- 你想用 Polar 或 Paddle。Seed 只通过 Stripe 收款。Stripe 批准你的账号后，可以由它自己充当记录商户（Merchant of Record），替你申报税款（[Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)）。
 - 你想一条命令部署到 Fly.io 或 Railway，不用自己维护服务器。
 - 你想要一个大社区。Wasp 有 [Discord](https://discord.gg/rzdnErX)，Open SaaS 在 GitHub 上约有 16,250 颗星，远多于 Seed。
 

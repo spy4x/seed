@@ -11,7 +11,7 @@ tldr:
   - Der engste bezahlte Konkurrent ist Makerkit, der kleinste kostenlose der Next.js SaaS Starter.
   - Bleiben Sie bei Supastarter, wenn Sie Vue, einen anderen Zahlungsanbieter als Stripe oder KI-Beispiele wollen.
 topic: Fragen
-intro: "Supastarter ist eines der vollständigsten bezahlten SaaS-Kits, mit Organisationen, Abrechnung pro Platz und fünf Zahlungsanbietern. Es kostet aber 349 bis 1.499 $. Ich habe es mit den kostenlosen und bezahlten Alternativen verglichen, die ebenfalls Teams können, mit einer Quelle zu jeder Angabe."
+intro: "Supastarter ist eines der vollständigsten bezahlten SaaS-Kits, mit Organisationen, Abrechnung pro Platz und vier Zahlungsanbietern. Es kostet aber 349 bis 1.499 $. Ich habe es mit den kostenlosen und bezahlten Alternativen verglichen, die ebenfalls Teams können, mit einer Quelle zu jeder Angabe."
 relatedFeature: groups
 coverAlt: "Ein langes violettes Ruderboot mit vielen Riemen und leeren Sitzen an einem Steg, an dem eine graue Jacht mit leerem Preisschild liegt."
 author: Anton Shubin
@@ -52,8 +52,7 @@ gefunden.
 ## Was passiert, wenn die Designerin anfängt?
 
 Die Agentur lädt sie in ihre Organisation ein, weist ihr eine Rolle zu und bezahlt pro Platz.
-Supastarter bietet hier die größte Auswahl an Zahlungsdiensten. Sie können Stripe, Lemon Squeezy,
-Polar, Creem oder Dodo Payments nutzen.
+Supastarter unterstützt vier Zahlungsdienste: Stripe, Polar, Creem und Dodo Payments.
 
 Better Auth übernimmt die Anmeldung per Passwort, Passkey, E-Mail-Link oder OAuth und unterstützt
 einen zweiten Faktor. Ein Superadmin kann sich als anderer Nutzer anmelden.
@@ -119,7 +118,9 @@ Den Next.js SaaS Starter lesen Sie an einem Nachmittag durch. Er bietet E-Mail u
 Checkout und Teams mit Owner und Member. Die Abrechnung pro Platz ergänzen Sie selbst.
 
 Open SaaS bietet ein Admin-Dashboard, S3-Uploads, Hintergrundjobs und Zahlungen per Stripe, Polar
-oder Lemon Squeezy. Im README habe ich keine Teams gefunden.
+oder Lemon Squeezy. Lemon Squeezy nimmt keine neuen Anmeldungen mehr an und
+[schließt am 31. März 2027](https://www.lemonsqueezy.com/). Im README von Open SaaS habe ich keine
+Teams gefunden.
 
 Bei meiner Recherche hatten beide Projekte jeweils rund 16.300 GitHub-Sterne.
 

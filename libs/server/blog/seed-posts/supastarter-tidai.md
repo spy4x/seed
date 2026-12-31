@@ -11,7 +11,7 @@ tldr:
   - 最接近的付费对手是 Makerkit，最精简的免费选择是 Next.js SaaS Starter。
   - Stripe 不支持中国大陆公司，但支持香港公司；需要别的收款渠道时，Supastarter 提供的更多。
 topic: 问答
-intro: "Supastarter 是功能最全的付费 SaaS 套件之一，带组织、按席位计费和五家支付服务商，价格是 349 到 1499 美元。我把它和同样支持团队的免费、付费替代品做了对比，每个事实都附有来源。"
+intro: "Supastarter 是功能最全的付费 SaaS 套件之一，带组织、按席位计费和四家支付服务商，价格是 349 到 1499 美元。我把它和同样支持团队的免费、付费替代品做了对比，每个事实都附有来源。"
 relatedFeature: groups
 coverAlt: "一艘紫色的长划艇，桨很多、座位空着，系在码头上；旁边停着一艘挂着空白价签的灰色游艇。"
 author: Anton Shubin
@@ -40,7 +40,7 @@ newsletter: false
 
 ## 新设计师入职后怎么办？
 
-设计公司可以在 Supastarter 里邀请她加入组织，分配角色，按席位付费。这里面 Supastarter 可选的支付服务商最多，支持 Stripe、Lemon Squeezy、Polar、Creem 和 Dodo Payments。
+设计公司可以在 Supastarter 里邀请她加入组织，分配角色，按席位付费。Supastarter 支持四家支付服务商：Stripe、Polar、Creem 和 Dodo Payments。
 
 Better Auth 负责密码、通行密钥、邮件链接和 OAuth 登录，也支持双重验证。超级管理员可以用用户的身份登录。
 
@@ -86,7 +86,7 @@ Seed 支持九种语言，包括从右往左排版的阿拉伯语。应用、管
 
 Next.js SaaS Starter 的代码一个下午就能读完。它有邮箱密码登录、Stripe Checkout 和 Owner、Member 两种团队角色。按席位收费要自己加。
 
-Open SaaS 有管理后台、S3 上传和后台任务，收款可选 Stripe、Polar 或 Lemon Squeezy。我没在 README 里找到团队功能。
+Open SaaS 有管理后台、S3 上传和后台任务，收款可选 Stripe、Polar 或 Lemon Squeezy。不过 Lemon Squeezy 已不再接受新注册，[将于 2027 年 3 月 31 日关闭](https://www.lemonsqueezy.com/)。我没在 Open SaaS 的 README 里找到团队功能。
 
 我查的时候，这两个项目在 GitHub 上各有约 16,300 颗星。
 

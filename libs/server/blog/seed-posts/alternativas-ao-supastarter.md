@@ -11,7 +11,7 @@ tldr:
   - O concorrente pago mais próximo é o Makerkit; o grátis mais enxuto, o Next.js SaaS Starter.
   - Fique com o Supastarter se quiser Vue, outro meio de pagamento além do Stripe ou exemplos de IA.
 topic: Perguntas
-intro: "O Supastarter é um dos kits SaaS pagos mais completos, com organizações, cobrança por assento e cinco provedores de pagamento. Também custa de US$ 349 a US$ 1.499. Comparei com as alternativas grátis e pagas que também atendem equipes, com uma fonte para cada fato."
+intro: "O Supastarter é um dos kits SaaS pagos mais completos, com organizações, cobrança por assento e quatro provedores de pagamento. Também custa de US$ 349 a US$ 1.499. Comparei com as alternativas grátis e pagas que também atendem equipes, com uma fonte para cada fato."
 relatedFeature: groups
 coverAlt: "Um longo barco a remo violeta com muitos remos e assentos vazios, amarrado a um píer onde está atracado um iate cinza com uma etiqueta de preço em branco."
 author: Anton Shubin
@@ -48,9 +48,8 @@ li, então pergunte antes de comprar.
 
 ## O que acontece quando a designer entra?
 
-A agência pode convidá-la para a organização no Supastarter, atribuir um papel e pagar por membro. É
-a maior seleção de provedores desta lista. Você pode usar Stripe, Lemon Squeezy, Polar, Creem ou
-Dodo Payments.
+A agência pode convidá-la para a organização no Supastarter, atribuir um papel e pagar por membro.
+Ele aceita quatro provedores de pagamento: Stripe, Polar, Creem e Dodo Payments.
 
 O Better Auth cuida do login com senha, chave de acesso, link por e-mail ou OAuth e oferece um
 segundo fator. O superadministrador pode acessar o sistema como outro usuário.
@@ -115,7 +114,9 @@ Dá para ler o Next.js SaaS Starter numa tarde. Ele traz login com e-mail e senh
 equipes com Owner e Member. Você implementa a cobrança por membro.
 
 O Open SaaS traz painel de administração, uploads para o S3, tarefas em segundo plano e pagamentos
-com Stripe, Polar ou Lemon Squeezy. Não encontrei equipes no README.
+com Stripe, Polar ou Lemon Squeezy. O Lemon Squeezy não aceita mais novos cadastros e
+[encerra as atividades em 31 de março de 2027](https://www.lemonsqueezy.com/). Não encontrei equipes
+no README do Open SaaS.
 
 Cada projeto tinha cerca de 16.300 estrelas no GitHub quando consultei.
 

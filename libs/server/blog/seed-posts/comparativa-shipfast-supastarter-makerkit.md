@@ -48,6 +48,9 @@ más que el mío. Revisé todas las páginas el 18 de diciembre de 2026. Si algo
 | Código fuente    | Repositorio privado                          | Repositorio privado                                         | Repositorio privado; el kit gratuito Lite es público                | Repositorio público                                                     |
 | Estrellas GitHub | Repositorio privado                          | Repositorio privado                                         | Repositorio privado (Lite: 469)                                     | 33                                                                      |
 
+Lemon Squeezy ya no admite registros nuevos y
+[cierra el 31 de marzo de 2027](https://www.lemonsqueezy.com/).
+
 Revisado el 18 de diciembre de 2026. «No aparece» quiere decir que el vendedor no lo menciona en
 sus páginas, no que sea imposible añadirlo. Las filas de licencia resumen la
 [licencia de ShipFast](https://shipfa.st/license), la
@@ -131,7 +134,7 @@ Seed es gratis, pero nadie regala nada sin letra pequeña. Esta es la mía:
 
 - Es joven y lo desarrolla sobre todo una persona, que soy yo. 33 estrellas en GitHub son pocas al
   lado de los miles de clientes de ShipFast.
-- Solo cobra con Stripe. Nada de Lemon Squeezy, Polar o Paddle, ni planes por consumo.
+- Solo cobra con Stripe. Nada de Polar o Paddle, ni planes por consumo.
 - Necesitas un servidor propio. No vale Vercel ni funciones serverless.
 - Es Hono y Preact, no Next.js. Si tu equipo vive en Next.js, cualquier otra columna de la tabla
   le resultará más familiar.

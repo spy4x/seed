@@ -35,6 +35,8 @@ newsletter: false
 | [BoxyHQ SaaS Starter Kit][boxy]    | Apache-2.0 | Next.js、Prisma、Postgres    | チームとロール                             | Stripe、チーム単位のサブスク | Vercel・Heroku・DigitalOceanのボタン             |
 | [Makerkit Lite][mk]                | MIT        | Next.js、Supabase            | Liteにはなし                               | Liteにはなし                 | Next.jsが動く任意のホスト                        |
 
+Lemon Squeezyは新規登録の受付を終了しており、[2027年3月31日にサービスを終了します][lemon]。
+
 「記載なし」は、プロジェクトのページに書かれていないという意味です。コードのどこかにはあるかもしれませんが、宣伝はされていません。
 
 ## 2026年11月時点で日本語訳まで入っているのはSeedだけ
@@ -53,7 +55,7 @@ Stripeは[日本で利用できる][stripe-global]ので（2026年11月3日確�
 
 ## 他のキットのほうが合うとき
 
-- Open SaaS：個人向けに売り、Stripe以外にPolarやLemon Squeezyも選びたいとき。ただしWaspフレームワークを採用することになります。
+- Open SaaS：個人向けに売り、Stripe以外にPolarも選びたいとき。ただしWaspフレームワークを採用することになります。
 - Next.js SaaS Starter：午後のうちに読み切れる、小さなNext.jsの土台がほしいとき。
 - ixartz：Clerkでのログインに抵抗がなく、チームと多言語化を無料で使いたいとき。決済は有料版（Plus、Pro、Max）にあります。
 - Apptension：チームがPythonとDjangoを書くとき。二要素認証、パスキー、SSO、3つのロール、Stripe、管理画面が揃います。
@@ -83,6 +85,7 @@ Seedにできないこと：
 [seed]: https://github.com/spy4x/seed
 [runtime]: /blog/seed-deno-node-bun-taiou
 [opensaas]: https://github.com/wasp-lang/open-saas
+[lemon]: https://www.lemonsqueezy.com/
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate
 [app]: https://github.com/apptension/saas-boilerplate
