@@ -15,6 +15,7 @@ import appEn from "@i18n/app/en.ts"
 import { sessionState } from "../state/session.ts"
 import { languages } from "../i18n.ts"
 import { configureSelling } from "../native-app.ts"
+import { readSentCode } from "../state/sign-in-code.ts"
 import { billingMode, securityPage, siteOrigin } from "../state/demo.ts"
 import { AuthView } from "./AuthView.tsx"
 
@@ -152,6 +153,56 @@ it("keeps the recovery challenge and marks only missing or rejected codes invali
     await close()
     Object.assign(globalThis, { fetch, location, FormData })
     sessionState.value = session
+  }
+})
+
+it("says in the reader's language that no sign-up code can be sent, and stays on the form", async () => {
+  const { fetch, FormData } = globalThis
+  const asked: string[] = []
+  try {
+    Object.assign(globalThis, { FormData: window.FormData })
+    globalThis.fetch = (path, init) => {
+      if (init?.method !== "POST") return fetch(path, init)
+      asked.push(String(path))
+      return Promise.resolve(Response.json({
+        error: {
+          code: "internal",
+          reason: "SIGN_UP_CODES_UNAVAILABLE",
+          message: "We can't email sign-up codes right now. Try again later.",
+        },
+      }, { status: 503 }))
+    }
+    expect(await languages.use("de")).toBe(true)
+    root = document.body.appendChild(document.createElement("div"))
+    const { hook, history } = memoryLocation({ path: "/sign-up", record: true })
+    await act(() =>
+      render(
+        <I18nContext.Provider value={languages.translator.value}>
+          <Router hook={hook}>
+            <AuthView screen="sign-up" />
+          </Router>
+        </I18nContext.Provider>,
+        root!,
+      )
+    )
+    const password = root.querySelector<HTMLInputElement>("input[type=password]")!
+    root.querySelector<HTMLInputElement>("input[autocomplete=username]")!.value = "ada@example.com"
+    password.value = "correct-horse"
+    await act(async () => {
+      const event = new window.SubmitEvent("submit", { bubbles: true, cancelable: true })
+      password.form!.dispatchEvent(event as unknown as Event)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(asked).toEqual(["/api/auth/password/sign-up"])
+    expect(root.querySelector("[role=alert]")?.textContent).toContain(
+      "Wir können gerade keine Registrierungscodes per E-Mail senden.",
+    )
+    expect(history).toEqual(["/sign-up"])
+    expect(readSentCode("sign-up")).toBe(null)
+  } finally {
+    await close()
+    Object.assign(globalThis, { fetch, FormData })
   }
 })
 

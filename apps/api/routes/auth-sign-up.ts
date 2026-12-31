@@ -4,13 +4,14 @@
  *
  * @module
  */
-import { Hono } from "hono"
+import { type Context, Hono } from "hono"
 import { validate } from "@spy4x/validation"
 import { normalizeEmail } from "@spy4x/server/auth"
 import { SignUpOutcome } from "@api/services/sign-up.ts"
 import { APIContext } from "../_types.ts"
 import { readApiJson } from "@api/services/json-body.ts"
 import { signUpLabel } from "@server/auth/sign-up-requests.ts"
+import { MailTransport } from "@server/mail/mail.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 import { botCheckRefusal } from "../services/bot-check.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
@@ -44,6 +45,9 @@ export const SIGN_UP_EXPIRED = "This sign-up expired. Start again."
 /** The answer when the address's code budget is spent; the same for every address. */
 export const SIGN_UP_CODES_TOO_MANY = "Too many codes for this address, try again later."
 
+/** The answer while the server sends no mail; the same for every address. */
+export const SIGN_UP_CODES_UNAVAILABLE = "We can't email sign-up codes right now. Try again later."
+
 /** The sign-up routes, mounted by `createAuthRoute`. */
 export function createSignUpRoutes(
   {
@@ -52,9 +56,18 @@ export function createSignUpRoutes(
     mutationGuards,
     rateLimits,
     botCheck,
+    mail,
   }: AuthRouteDependencies,
 ): Hono<APIContext> {
   const emitSignOut = signOutEmitter(emit)
+  const codesUnavailable = (c: Context<APIContext>) =>
+    mail.transport === MailTransport.Off
+      ? errorResponse(c, `internal`, {
+        message: SIGN_UP_CODES_UNAVAILABLE,
+        reason: `SIGN_UP_CODES_UNAVAILABLE`,
+        status: 503,
+      })
+      : null
   return new Hono<APIContext>()
     // Proves the address before anything is created. The same work and the same answer
     // for every well-formed address: nothing here asks whether an account uses it, so neither the
@@ -65,6 +78,8 @@ export function createSignUpRoutes(
       if (validationResult.error) {
         return validationResponse(c, validationResult.error.details)
       }
+      const unavailable = codesUnavailable(c)
+      if (unavailable) return unavailable
       const token = validationResult.data[BOT_CHECK_FIELD]
       const refusal = await botCheckRefusal(c, botCheck, BOT_CHECK_ACTIONS.signUp, token)
       if (refusal) return refusal
@@ -147,6 +162,8 @@ export function createSignUpRoutes(
       mutationGuards.anonymous,
       rateLimits.normal,
       async (c) => {
+        const unavailable = codesUnavailable(c)
+        if (unavailable) return unavailable
         const waiting = await signIn.waitingSignUp(c)
         if (waiting === null) {
           return errorResponse(c, `not_found`, { message: SIGN_UP_EXPIRED, status: 410 })

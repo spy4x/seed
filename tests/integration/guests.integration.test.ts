@@ -24,6 +24,7 @@ import { GroupInvitationCreateCommand } from "@domain/groups"
 import { CommandBus } from "@spy4x/platform/cqrs"
 import { createGuestGate } from "../../apps/api/cqrs/guest-gate.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { MailTransport } from "@server/mail/mail.ts"
 import { openLimits, openLockout } from "../../apps/api/_testing/open-limits.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { unhandledErrorResponse } from "../../apps/api/services/error-response.ts"
@@ -172,6 +173,7 @@ async function withFixture(
         signIn,
         emit: () => {},
         botCheck: BOT_CHECK_OFF,
+        mail: { transport: MailTransport.Console },
         mutationGuards,
         rateLimits,
         totpFailures: openLockout,
