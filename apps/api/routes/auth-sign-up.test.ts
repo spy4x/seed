@@ -21,6 +21,9 @@ import { EMAIL_CODE_REFUSED } from "./auth-answers.ts"
 import { SIGN_UP_CODES_TOO_MANY, SIGN_UP_EXPIRED, SIGN_UP_REQUESTED } from "./auth-sign-up.ts"
 import { apiError } from "../_testing/api-error.ts"
 import { signUpLabel } from "@server/auth/sign-up-requests.ts"
+import { readMailSetup } from "@server/mail/mail.ts"
+import { BOT_CHECK_FIELD } from "@domain/identity"
+import { TEST_BOT_CHECK_TOKEN, testBotCheck } from "../_testing/bot-check.ts"
 import { buildAuthData } from "../_testing/fake-auth.ts"
 import {
   anonymousRoutes,
@@ -563,4 +566,160 @@ describe("auth routes keep a waiting sign-up one new code after strangers spend 
     expect(calls.slice(before)).toEqual([])
     expect(await reserveSpent()).toBe(0)
   })
+})
+
+describe("auth routes promise no sign-up code while the server's mail is off (#3216)", () => {
+  const route = (path: string) => anonymousRoutes.find((candidate) => candidate.path === path)!
+  const signUp = route("/auth/password/sign-up")
+  const verify = route("/auth/password/sign-up/verify")
+  const resend = route("/auth/password/sign-up/resend")
+  const cancel = route("/auth/password/sign-up/cancel")
+
+  const setup = (values: Record<string, string>) =>
+    readMailSetup({ get: (name: string) => values[name] })
+  const mailOff = setup({ ENV: "prod" })
+  const REFUSAL = {
+    code: "internal",
+    reason: "SIGN_UP_CODES_UNAVAILABLE",
+    message: "We can't email sign-up codes right now. Try again later.",
+  }
+
+  it("refuses a sign-up with 503, creating nothing and setting no cookie", async () => {
+    const { app, calls } = buildApp(null, { mail: mailOff })
+    const response = await send(app, signUp, sameOriginWithoutCookieHeaders)
+
+    expect(response.status).toBe(503)
+    expect(response.headers.get("set-cookie")).toBe(null)
+    expect(await apiError(response)).toMatchObject(REFUSAL)
+    expect(calls).toEqual([])
+  })
+
+  it("answers every address alike, naming neither the address nor a setting", async () => {
+    const { app } = buildApp(null, { mail: mailOff })
+    const answers = []
+    for (const email of ["free@example.com", "taken@example.com"]) {
+      const response = await send(
+        app,
+        { ...signUp, body: { ...signUpBody, email } },
+        sameOriginWithoutCookieHeaders,
+      )
+      const { requestId: _, ...error } = await apiError(response)
+      answers.push({ status: response.status, error })
+    }
+
+    expect(answers[0]).toEqual({ status: 503, error: REFUSAL })
+    expect(answers[1]).toEqual(answers[0])
+  })
+
+  it("still refuses an invalid sign-up as invalid", async () => {
+    const { app } = buildApp(null, { mail: mailOff })
+    const response = await send(
+      app,
+      { ...signUp, body: { ...signUpBody, password: "" } },
+      sameOriginWithoutCookieHeaders,
+    )
+
+    expect(response.status).toBe(400)
+    expect((await apiError(response)).reason).toBe("validation")
+  })
+
+  it("refuses a sign-up before asking the bot check", async () => {
+    const { botCheck, asked } = testBotCheck("pass")
+    const { app } = buildApp(null, { mail: mailOff, botCheck })
+    const response = await send(
+      app,
+      { ...signUp, body: { ...signUpBody, [BOT_CHECK_FIELD]: TEST_BOT_CHECK_TOKEN } },
+      sameOriginWithoutCookieHeaders,
+    )
+
+    expect(response.status).toBe(503)
+    expect(asked).toEqual([])
+  })
+
+  it("refuses a guest's sign-up too, leaving the guest as it was", async () => {
+    const guest = buildAuthData({ user: { guestSince: new Date("2026-10-01T08:00:00.000Z") } })
+    const { app, calls } = buildApp(guest, { mail: mailOff })
+    const response = await send(app, signUp, sameOriginHeaders)
+
+    expect(response.status).toBe(503)
+    expect(await apiError(response)).toMatchObject(REFUSAL)
+    expect(calls).toEqual([])
+  })
+
+  it("refuses a new code with one answer, without looking for a waiting sign-up", async () => {
+    const answers = []
+    for (const waiting of [true, false]) {
+      let reads = 0
+      const { app, calls } = buildApp(null, {
+        mail: mailOff,
+        signIn: {
+          waitingSignUp: () => {
+            reads++
+            return Promise.resolve(
+              waiting
+                ? { id: WAITING_SIGN_UP_ID, email: "alice@example.com", expiresAt: WAITING_UNTIL }
+                : null,
+            )
+          },
+        },
+      })
+      const response = await send(app, resend, sameOriginWithoutCookieHeaders)
+      const { requestId: _, ...error } = await apiError(response)
+      answers.push({ status: response.status, error, calls, reads })
+    }
+
+    expect(answers[0]).toEqual({ status: 503, error: REFUSAL, calls: [], reads: 0 })
+    expect(answers[1]).toEqual(answers[0])
+  })
+
+  for (const refused of [signUp, resend]) {
+    it(`spends no code budget on a refused ${refused.path}`, async () => {
+      const rateLimits = createAuthRateLimits(generousLimits)
+      const off = buildApp(null, { mail: mailOff, rateLimits })
+      const on = buildApp(null, { rateLimits })
+      const statuses = []
+      for (let attempt = 0; attempt <= SIGN_UP_CODE_MAILS_PER_CLIENT; attempt++) {
+        statuses.push((await send(off.app, refused, sameOriginWithoutCookieHeaders)).status)
+      }
+      for (let mail = 0; mail < SIGN_UP_CODE_MAILS_PER_CLIENT; mail++) {
+        statuses.push((await send(on.app, refused, sameOriginWithoutCookieHeaders)).status)
+      }
+
+      expect(statuses).toEqual([
+        ...Array(SIGN_UP_CODE_MAILS_PER_CLIENT + 1).fill(503),
+        ...Array(SIGN_UP_CODE_MAILS_PER_CLIENT).fill(200),
+      ])
+    })
+  }
+
+  it("still accepts a code mailed before, and still cancels", async () => {
+    const { app, calls } = buildApp(null, { mail: mailOff })
+    const verified = await send(app, verify, sameOriginWithoutCookieHeaders)
+    const cancelled = await send(app, cancel, sameOriginWithoutCookieHeaders)
+
+    expect([verified.status, cancelled.status]).toEqual([200, 200])
+    expect(calls).toEqual([verify.operation, cancel.operation])
+  })
+
+  const sending = {
+    "in production with every SMTP setting": setup({
+      ENV: "prod",
+      SMTP_HOST: "smtp.example.com",
+      SMTP_PORT: "587",
+      SMTP_USER: "mailer",
+      SMTP_PASS: "not-a-real-password",
+      SMTP_FROM: "App <hi@example.com>",
+    }),
+    "in development without SMTP": setup({ ENV: "dev" }),
+  }
+  for (const [where, mail] of Object.entries(sending)) {
+    it(`mails a code and a new one ${where}`, async () => {
+      const { app, calls } = buildApp(null, { mail })
+      const signedUp = await send(app, signUp, sameOriginWithoutCookieHeaders)
+      const resent = await send(app, resend, sameOriginWithoutCookieHeaders)
+
+      expect([signedUp.status, resent.status]).toEqual([200, 200])
+      expect(calls).toEqual([signUp.operation, resend.operation])
+    })
+  }
 })

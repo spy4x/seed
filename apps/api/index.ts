@@ -151,7 +151,8 @@ import "./cqrs/+init.ts"
 
 const REALTIME_REVALIDATE_INTERVAL_MS = 15_000
 
-// The worker sends the mail; the API only says once, at start-up, when production has no SMTP.
+// The worker sends the mail; the API refuses a sign-up code without it, and says once, at start-up,
+// when production has no SMTP.
 const mailSetup = readMailSetup(processEnv)
 const mailWarning = mailOffWarning(mailSetup)
 if (mailWarning) log(mailWarning)
@@ -271,6 +272,7 @@ app.route(
     requestEmailCode: (userId, email) => enqueueEmailCodeMail(sql, userId, email, requestTrace()),
     demo: config.demo ? { adminHost: config.adminDomain } : null,
     botCheck,
+    mail: mailSetup,
   }),
 )
 app.route(

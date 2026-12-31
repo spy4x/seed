@@ -21,6 +21,7 @@ import { deviceFailureSubject, type SignInDevice } from "@api/services/sign-in-d
 import { PasswordLockedError, passwordLockedMessage } from "@api/services/password-locked.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 import type { TurnstileCheck } from "@spy4x/server/http/turnstile"
+import type { MailSetup } from "@server/mail/mail.ts"
 import { DEMO_ADMIN_ELSEWHERE, isAdminHost } from "../middlewares/admin-host.ts"
 import { isPublicDemoAdminLogin, PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import { authSignInSchema } from "@domain/identity"
@@ -71,6 +72,8 @@ export interface AuthRouteDependencies {
    * (docs/bot-check.md).
    */
   botCheck: TurnstileCheck
+  /** How this server sends mail; with it off, a sign-up or a new code is refused. */
+  mail: MailSetup
 }
 
 /** The answer to a wrong password. */
