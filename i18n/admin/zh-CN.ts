@@ -993,6 +993,8 @@ export default {
     "other": "已于{date}将发给 {count} 位订阅者的邮件加入发送队列。",
   },
   "AdminBlogEditor.willEmail": "发布时将发送给<list>{list}</list>邮件列表。",
+  "AdminBlogEditor.newsletterHeld":
+    "简报未发送：文章上线已超过一周。要发送简报，请先将文章下线，然后重新发布。",
   "AdminBlogEditor.significant": "重大更新：下次保存时，文章的更新日期会改为今天",
   "AdminBlogUploadTokens.title": "博客上传令牌",
   "AdminBlogUploadTokens.subtitle": "脚本用这些令牌上传文章的视频。",
