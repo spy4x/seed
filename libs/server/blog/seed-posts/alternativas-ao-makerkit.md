@@ -129,8 +129,8 @@ Eu pagaria nestes casos:
   próprios.
 - Você quer Next.js ou React Router. O Seed é Preact em tudo, inclusive no site público.
 - Você quer cobrar por uso, ou pela Polar. O Seed cobra por membro, só pelo Stripe.
-- Você quer que o suporte entre como um usuário a partir do painel. A API do Seed abre uma conta só
-  para leitura, mas o app de administração ainda não tem o botão.
+- Você quer que o suporte entre como um usuário e aja em nome dele. No painel de administração do
+  Seed, dá para abrir o app de uma pessoa, mas só para olhar: a visualização é somente leitura.
 - Você quer um app em React Native. Os apps de celular do Seed mostram o app web.
 - Você quer que o seu agente de código aprenda o kit por um servidor MCP. O Seed dá a ele
   [instruções escritas e skills](/pt-BR/docs/ai-agents). O Seed também tem servidores MCP, mas eles

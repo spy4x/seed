@@ -25,7 +25,8 @@ AdminTour.groupsText	8b4bde614ef47d51
 AdminTour.guarantee2fa	3395ad43e70b1683
 AdminTour.guaranteeHidden	30eee6b9f0f8c09c
 AdminTour.guaranteeLogged	c7e2112b26d27012
-AdminTour.guaranteePrivate	463928190d858d53
+AdminTour.guaranteePrivate	31b14728eb7cbd86
+AdminTour.guaranteeView	fa9df8bdcb84a45a
 AdminTour.heroLead	14188406fed64e49
 AdminTour.heroTitle	b461790c3c567c48
 AdminTour.imports	7df60b64e7ef61e3
@@ -38,7 +39,6 @@ AdminTour.modulesLead	8e39fd859adddc1a
 AdminTour.modulesTitle	f862482399113964
 AdminTour.newsletter	f84ca2e7716bec94
 AdminTour.newsletterText	7b510f898decda1f
-AdminTour.notYetImpersonate	aa99b3481929000e
 AdminTour.operator	291101a07fe980e9
 AdminTour.operatorText	9e822d356c21d235
 AdminTour.rolesEyebrow	c25337055464f8d3
@@ -335,9 +335,9 @@ FeatureAdmin.fact1	9a7fa68646434d6e
 FeatureAdmin.fact2	4e1aec7c9b76bf3b
 FeatureAdmin.fact3	b8aff211319d87d1
 FeatureAdmin.fact4	354d6fcffd7df6c2
+FeatureAdmin.fact5	bc22210ab12353ec
 FeatureAdmin.lead	8b6330a739706b4c
 FeatureAdmin.nav	3990505ec8028cda
-FeatureAdmin.notYet1	aa99b3481929000e
 FeatureAdmin.title	22c5a1a27664944c
 FeatureAdmin.watch	a083998316c74918
 FeatureBilling.alt	38e8bd57065809f6

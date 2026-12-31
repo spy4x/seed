@@ -720,7 +720,8 @@ export default {
     "Las acciones arriesgadas piden confirmación y cada acción queda en el registro de auditoría",
   "FeatureAdmin.fact4":
     "Comentarios desde la app: la gente pulsa F y tú respondes por correo desde la app de administración",
-  "FeatureAdmin.notYet1": "Entrar como una persona para ver lo que ella ve",
+  "FeatureAdmin.fact5":
+    "Soporte puede abrir la app tal como la ve una persona, en modo de solo lectura, sin que cambie nada en su cuenta",
   "FeatureAdmin.code": "Ver la app de administración",
   "FeatureDeploy.nav": "Despliegue y monitorización",
   "FeatureDeploy.title": "Un servidor, un comando",
@@ -905,9 +906,10 @@ export default {
     "Quien esté por debajo de operador ve «Página no encontrada», como si el área de administración no existiera.",
   "AdminTour.guaranteeLogged":
     "Las acciones arriesgadas piden confirmación y cada acción queda en el registro de auditoría.",
+  "AdminTour.guaranteeView":
+    "Un operador puede abrir la app tal como la ve una persona, en modo de solo lectura, durante 30 minutos. El inicio y el final quedan registrados.",
   "AdminTour.guaranteePrivate":
-    "El área de administración lee recuentos y datos de la cuenta, nunca el contenido de las notas de una persona.",
-  "AdminTour.notYetImpersonate": "Entrar como una persona para ver lo que ella ve",
+    "El área de administración muestra recuentos y datos de la cuenta, nunca el contenido de las notas de una persona. Las notas se ven únicamente en la vista de solo lectura.",
   "AdminTour.crumb": "Panel de administración",
   "AdminTour.meta": "{seconds} segundos · {sound} · Datos de ejemplo",
   "AdminTour.transcriptJump": "Leer lo que muestra el video",

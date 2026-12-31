@@ -719,7 +719,8 @@ export default {
   "FeatureAdmin.fact3": "Riskante Aktionen fragen vorher nach, und jede Aktion landet im Protokoll",
   "FeatureAdmin.fact4":
     "Feedback aus der App: Leute drücken F, und du antwortest per E-Mail aus der Admin-App",
-  "FeatureAdmin.notYet1": "Sich als eine Person anmelden, um zu sehen, was sie sieht",
+  "FeatureAdmin.fact5":
+    "Der Support kann die App so öffnen, wie eine Person sie sieht, nur zum Lesen, sodass sich in ihrem Konto nichts ändert",
   "FeatureAdmin.code": "Code der Admin-App lesen",
   "FeatureDeploy.nav": "Deployment und Monitoring",
   "FeatureDeploy.title": "Ein Server, ein Befehl",
@@ -903,9 +904,10 @@ export default {
     "Wer unter Operator steht, bekommt „Seite nicht gefunden“, als gäbe es den Adminbereich gar nicht.",
   "AdminTour.guaranteeLogged":
     "Riskante Aktionen fragen vorher nach, und jede Aktion landet im Protokoll.",
+  "AdminTour.guaranteeView":
+    "Ein Operator kann die App so öffnen, wie eine Person sie sieht: nur zum Lesen und für 30 Minuten. Beginn und Ende landen im Protokoll.",
   "AdminTour.guaranteePrivate":
-    "Der Adminbereich liest Zahlen und Kontodaten, nie den Inhalt der Notizen einer Person.",
-  "AdminTour.notYetImpersonate": "Sich als eine Person anmelden, um zu sehen, was sie sieht",
+    "Der Adminbereich zeigt Zahlen und Kontodaten, nie den Inhalt der Notizen einer Person. Den zeigt nur die Nur-Lese-Ansicht.",
   "AdminTour.crumb": "Adminbereich",
   "AdminTour.meta": "{seconds} Sekunden · {sound} · Beispieldaten",
   "AdminTour.transcriptJump": "Lies, was das Video zeigt",

@@ -150,8 +150,9 @@ Merchant of Record. Sie verkaufen für Sie und kümmern sich um die Umsatzsteuer
 Stripe, ein Merchant of Record ist bisher [eine Idee](https://github.com/spy4x/seed/issues/584) ohne
 Termin.
 
-Supastarter bietet nutzungsabhängige Abrechnung, die Anmeldung als anderer Nutzer und das
-Chatbot-Beispiel. In Seed müssten Sie das selbst ergänzen.
+Supastarter bietet außerdem nutzungsabhängige Abrechnung und das Chatbot-Beispiel. In Seed müssten
+Sie beides selbst ergänzen. Wo sich der Support bei Supastarter als Nutzer anmeldet, öffnet Seed
+eine Nur-Lese-Ansicht der App dieser Person.
 
 Für ein Beratungsgespräch mit dem Anbieter kämen Startup oder Agency infrage. Bei Seed erreichen Sie
 mich über GitHub Issues. Das Projekt ist jung und ich pflege es allein.

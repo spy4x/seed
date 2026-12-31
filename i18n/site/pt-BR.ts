@@ -717,7 +717,8 @@ export default {
     "Ações arriscadas pedem confirmação, e toda ação fica registrada no registro de auditoria",
   "FeatureAdmin.fact4":
     "Feedback no app: as pessoas apertam F e você responde por e-mail direto do painel",
-  "FeatureAdmin.notYet1": "Entrar como uma pessoa para ver o que ela vê",
+  "FeatureAdmin.fact5":
+    "O suporte pode abrir o app como a pessoa vê, em modo somente leitura, e nada muda na conta dela",
   "FeatureAdmin.code": "Ler o código do painel",
   "FeatureDeploy.nav": "Deploy e monitoramento",
   "FeatureDeploy.title": "Um servidor, um comando",
@@ -900,9 +901,10 @@ export default {
     "Quem está abaixo de operador recebe “página não encontrada”, como se o painel não existisse.",
   "AdminTour.guaranteeLogged":
     "Ações arriscadas pedem confirmação, e toda ação fica registrada no registro de auditoria.",
+  "AdminTour.guaranteeView":
+    "Um operador pode abrir o app como a pessoa vê, em modo somente leitura, por 30 minutos. O início e o fim ficam registrados.",
   "AdminTour.guaranteePrivate":
-    "O painel lê contagens e dados da conta, nunca o conteúdo das notas de alguém.",
-  "AdminTour.notYetImpersonate": "Entrar como uma pessoa para ver o que ela vê",
+    "O painel de administração mostra contagens e dados da conta, nunca o conteúdo das notas de alguém. Essas notas só aparecem na visualização somente leitura.",
   "AdminTour.crumb": "Painel de administração",
   "AdminTour.meta": "{seconds} segundos · {sound} · Dados de exemplo",
   "AdminTour.transcriptJump": "Ler o que o vídeo mostra",

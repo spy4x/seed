@@ -106,7 +106,7 @@ Vue なら Nuxt 版を買います。Seed は Preact、Makerkit は React です
 
 [Lemon Squeezy](https://www.lemonsqueezy.com/) と [Polar](https://polar.sh/) は販売代行業者（merchant of record）として販売と売上税の処理を引き受けます。Seed の決済は Stripe のみです。販売代行への対応は[検討段階](https://github.com/spy4x/seed/issues/584)で、時期は決まっていません。
 
-Supastarter には従量課金、ユーザー本人としてのログイン、チャットボットのサンプルがあります。Seed では自分で追加する必要があります。
+Supastarter には従量課金とチャットボットのサンプルもあります。Seed では自分で追加する必要があります。Supastarter ではサポート担当がユーザー本人としてログインできますが、Seed で開けるのは、そのユーザーのアプリの閲覧専用の表示です。
 
 販売元に直接相談するなら Startup か Agency です。Seed では GitHub Issues で私が答えます。まだ若いプロジェクトで、保守しているのは私だけです。
 

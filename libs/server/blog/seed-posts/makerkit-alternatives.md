@@ -122,8 +122,8 @@ I would pay for it in these cases:
   own sign-in.
 - You want Next.js or React Router. Seed is Preact everywhere, its public website included.
 - You want to charge by usage, or through Polar. Seed bills per member, through Stripe only.
-- You want support staff to sign in as a user from the admin panel. Seed's API can open a read-only
-  view of an account, but its admin app has no button for it yet.
+- You want support staff to sign in as a user and act for them. From Seed's admin panel they can
+  open a person's app, but only to look: the view is read-only.
 - You want a React Native app. Seed's phone apps show the web app.
 - You want your coding agent to learn the kit from an MCP server. Seed gives it
   [written instructions and skills](/docs/ai-agents). Seed has MCP servers too, but those let an

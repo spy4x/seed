@@ -137,8 +137,9 @@ and [Polar](https://polar.sh/) describe themselves as merchants of record. They 
 behalf. Seed takes Stripe only. A merchant of record is
 [an idea](https://github.com/spy4x/seed/issues/584) I haven't scheduled.
 
-Supastarter also has usage-based billing, user impersonation and the chatbot example.
-You'd build those yourself in Seed.
+Supastarter also has usage-based billing and the chatbot example. You'd build those yourself in
+Seed. Where Supastarter lets support sign in as a user, Seed opens a read-only view of that person's
+app.
 
 For a call with the seller, I'd look at Startup or Agency. With Seed you get GitHub issues
 and me. It's a young project and I'm the only maintainer.

@@ -728,7 +728,8 @@ export default {
     "Les actions risquées demandent confirmation, et chaque action est écrite dans le journal d’audit",
   "FeatureAdmin.fact4":
     "Avis depuis l’app, les gens appuient sur F et vous répondez par e-mail depuis l’app d’administration",
-  "FeatureAdmin.notYet1": "Se connecter à la place d’une personne pour voir ce qu’elle voit",
+  "FeatureAdmin.fact5":
+    "Le support peut ouvrir l’app telle qu’une personne la voit, en lecture seule, sans rien changer à son compte",
   "FeatureAdmin.code": "Lire le code de l’application d’administration",
   "FeatureDeploy.nav": "Déploiement et supervision",
   "FeatureDeploy.title": "Un serveur, une commande",
@@ -923,9 +924,10 @@ export default {
     "En dessous du rôle d’opérateur, on obtient « page introuvable », comme si l’administration n’existait pas.",
   "AdminTour.guaranteeLogged":
     "Les actions risquées demandent confirmation, et chaque action est écrite dans le journal d’audit.",
+  "AdminTour.guaranteeView":
+    "Un opérateur peut ouvrir l’app telle qu’une personne la voit, en lecture seule, pendant 30 minutes. Le début et la fin sont journalisés.",
   "AdminTour.guaranteePrivate":
-    "L’administration lit des décomptes et des informations de compte, jamais le contenu des notes d’une personne.",
-  "AdminTour.notYetImpersonate": "Se connecter à la place d’une personne pour voir ce qu’elle voit",
+    "Le panneau d’administration affiche des décomptes et des informations de compte, jamais le contenu des notes d’une personne. Ces notes ne s’affichent que dans la vue en lecture seule.",
   "AdminTour.crumb": "Panneau d’administration",
   "AdminTour.meta": "{seconds} secondes · {sound} · Données d’exemple",
   "AdminTour.transcriptJump": "Lire ce que montre la vidéo",

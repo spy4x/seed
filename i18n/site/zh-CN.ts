@@ -635,7 +635,7 @@ export default {
   },
   "FeatureAdmin.fact3": "有风险的操作会先确认，每个操作都会写入审计日志",
   "FeatureAdmin.fact4": "应用内反馈：用户按 F 发送，你在管理后台用邮件回复",
-  "FeatureAdmin.notYet1": "以用户身份登录，看到对方所看到的内容",
+  "FeatureAdmin.fact5": "客服可以只读查看用户眼中的应用，对方账号里的内容不会有任何改动",
   "FeatureAdmin.code": "阅读管理后台代码",
   "FeatureDeploy.nav": "部署与监控",
   "FeatureDeploy.title": "一台服务器，一条命令",
@@ -796,8 +796,10 @@ export default {
   "AdminTour.guaranteeHidden":
     "低于运营人员的用户只会看到“页面不存在”，就像管理后台根本不存在一样。",
   "AdminTour.guaranteeLogged": "有风险的操作会先确认，每个操作都会写入审计日志。",
-  "AdminTour.guaranteePrivate": "管理后台只读取统计数量和账号信息，绝不读取用户笔记的内容。",
-  "AdminTour.notYetImpersonate": "以用户身份登录，看到对方所看到的内容",
+  "AdminTour.guaranteeView":
+    "运营人员可以用只读方式打开应用，看到用户所看到的界面，持续 30 分钟。查看的开始和结束都会记入审计日志。",
+  "AdminTour.guaranteePrivate":
+    "管理后台只显示统计数量和账号信息，绝不显示用户笔记的内容。只有在只读查看中才能看到笔记内容。",
   "AdminTour.crumb": "管理后台",
   "AdminTour.meta": "{seconds} 秒 · {sound} · 示例数据",
   "AdminTour.transcriptJump": "阅读视频内容的文字说明",

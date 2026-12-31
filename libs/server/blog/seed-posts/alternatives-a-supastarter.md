@@ -145,8 +145,9 @@ vendeurs officiels (merchant of record). Ils vendent pour votre compte et gèren
 ventes. Seed ne prend en charge que Stripe et l’ajout de ce service reste
 [une idée](https://github.com/spy4x/seed/issues/584) sans date prévue.
 
-Supastarter propose aussi la facturation à l’usage, la connexion sous une autre identité et
-l’exemple de chatbot. Dans Seed, il faudrait les ajouter.
+Supastarter propose aussi la facturation à l’usage et l’exemple de chatbot. Dans Seed, il faudrait
+les ajouter vous-même. Là où Supastarter permet au support de se connecter sous l’identité d’un
+utilisateur, Seed ouvre une vue en lecture seule de l’application de cette personne.
 
 Pour un entretien avec le vendeur, je regarderais Startup ou Agency. Sur Seed, vous me trouverez
 dans les tickets GitHub. Le projet est jeune et je suis seul à en assurer la maintenance.

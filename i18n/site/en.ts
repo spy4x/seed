@@ -693,7 +693,8 @@ export default {
   "FeatureAdmin.fact3": "Risky actions ask first, and every action is written to the audit log",
   "FeatureAdmin.fact4":
     "In-app feedback: people press F in the app, and you answer by email from the admin app",
-  "FeatureAdmin.notYet1": "Signing in as a person to see what they see",
+  "FeatureAdmin.fact5":
+    "Support can open the app as a person sees it, read-only, so nothing in their account changes",
   "FeatureAdmin.code": "Read the admin app",
   "FeatureDeploy.nav": "Deploy and monitoring",
   "FeatureDeploy.title": "One server, one command",
@@ -872,9 +873,10 @@ export default {
     'Anyone below operator gets "page not found", as if the admin didn\'t exist.',
   "AdminTour.guaranteeLogged":
     "Risky actions ask first, and every action is written to the audit log.",
+  "AdminTour.guaranteeView":
+    "An operator can open the app as a person sees it, read-only, for 30 minutes. The start and end are logged.",
   "AdminTour.guaranteePrivate":
-    "The admin reads counts and account facts, never the content of a person's notes.",
-  "AdminTour.notYetImpersonate": "Signing in as a person to see what they see",
+    "The admin panel shows counts and account facts, never the content of a person's notes. Only the read-only view shows those.",
   "AdminTour.crumb": "Admin panel",
   "AdminTour.meta": "{seconds} seconds · {sound} · Sample data",
   "AdminTour.transcriptJump": "Read what the video shows",

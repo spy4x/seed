@@ -683,7 +683,8 @@ export default {
   },
   "FeatureAdmin.fact3": "リスクのある操作は事前に確認を求め、すべての操作を監査ログに記録",
   "FeatureAdmin.fact4": "アプリ内フィードバック。F キーで送られた声に、管理画面からメールで返信",
-  "FeatureAdmin.notYet1": "ユーザーとしてログインし、その人と同じ画面を見る機能",
+  "FeatureAdmin.fact5":
+    "サポート時に、ユーザーが見ているとおりのアプリを表示可能。閲覧専用なので、アカウントの内容は何も変わらない",
   "FeatureAdmin.code": "管理画面アプリを読む",
   "FeatureDeploy.nav": "デプロイと監視",
   "FeatureDeploy.title": "サーバー1台、コマンド1つ",
@@ -858,9 +859,10 @@ export default {
     "オペレーター未満の人には、管理画面が存在しないかのように「ページが見つかりません」と表示されます。",
   "AdminTour.guaranteeLogged":
     "リスクのある操作は事前に確認を求め、すべての操作を監査ログに記録します。",
+  "AdminTour.guaranteeView":
+    "オペレーターは、ユーザーが見ているとおりのアプリを閲覧専用で30分間表示できます。開始と終了は記録されます。",
   "AdminTour.guaranteePrivate":
-    "管理画面が読むのは件数とアカウントの情報だけで、ユーザーのメモの内容は決して読みません。",
-  "AdminTour.notYetImpersonate": "ユーザーとしてログインし、その人と同じ画面を見る機能",
+    "管理画面に表示されるのは件数とアカウントの情報だけで、ユーザーのメモの内容は決して表示されません。メモの内容が見えるのは、閲覧専用の表示だけです。",
   "AdminTour.crumb": "管理画面",
   "AdminTour.meta": "{seconds}秒 · {sound} · サンプルデータ",
   "AdminTour.transcriptJump": "動画の内容を文字で読む",
