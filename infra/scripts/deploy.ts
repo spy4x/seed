@@ -41,7 +41,8 @@
  * with `deno task compose build`, then check migration history with the staged image and back the
  * database up when files are pending. With backups off that stops the deploy, unless
  * `--allow-no-backup` accepts, for this deploy only, that no new copy exists. A failed build, check
- * or backup leaves the app's directory and its containers untouched. Switch: rsync the
+ * or backup leaves the app's directory and its containers untouched. When safe, the check also
+ * starts a candidate and moves public reads to it until the live start succeeds. Then rsync the
  * staging directory into the app's directory on the server with the
  * same filters and `--delete` (excluded files, `.volumes` and the web push keys among them, are
  * never deleted, so a file placed by hand under `apps/`, `libs/` or `infra/` survives only if it
@@ -472,11 +473,12 @@ export function planDeploy(
   const checkCommand = [
     `if ${data}; then set -- --existing-data; else set --; fi`,
     `cd ${shellQuote(staging)}`,
-    `${compose} check-migrations "$@"${allowNoBackup ? ` ${ALLOW_NO_BACKUP}` : ""}`,
+    `${compose} check-migrations "$@"${allowNoBackup ? ` ${ALLOW_NO_BACKUP}` : ""} ` +
+    shellQuote(`--deploy=../${path.split("/").at(-1)}/infra/compose`),
   ].join(" && ")
   const remoteCommand = [
     `cd ${shellQuote(path)}`,
-    `${compose} up -d`,
+    `${compose} up -d --deploy`,
   ].join(" && ")
   /** The filters of both copies, with the lists read from the tree at `root`. */
   const filters = (root: string) => [
