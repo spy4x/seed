@@ -2,7 +2,7 @@
 slug: how-the-website-speed-check-works
 language: en
 title: How the website's speed check works
-description: What the Lighthouse check measures on every pull request, the scores a page must reach, how it runs without a database, and what to do when a page falls below the budget.
+description: What the Lighthouse check measures on every pull request, the scores a page must reach, how it runs without a database, and what to do when a page fails.
 tldr:
   - A pull request measures four key pages in Lighthouse mobile once; a merge measures every page three times.
   - A page needs 95 for performance and 100 for accessibility, best practices and SEO.

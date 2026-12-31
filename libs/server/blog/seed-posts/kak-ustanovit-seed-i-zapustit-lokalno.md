@@ -3,7 +3,7 @@ slug: kak-ustanovit-seed-i-zapustit-lokalno
 language: ru
 translationOf: install-seed-and-run-it-locally
 title: Как установить Seed и запустить его локально
-description: Как установить Seed, бесплатный SaaS-стартер, и запустить его у себя на Deno и Docker четырьмя командами. Что делает каждый шаг, что вы должны увидеть и как справиться с типичными проблемами.
+description: Как установить Seed, бесплатный SaaS-стартер, и запустить его на Deno и Docker четырьмя командами. Что делает каждый шаг и как решить типичные проблемы.
 tldr:
   - Нужны Deno 2 и Docker. GitHub CLI — по желанию.
   - "Четыре команды: создать репозиторий, перейти в него, deno task init, deno task dev."
