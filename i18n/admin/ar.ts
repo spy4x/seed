@@ -3045,6 +3045,9 @@ export default {
   "AdminUser.blockTitle": "حظر {name}؟",
   "AdminUser.blockText":
     "سيُسجَّل خروجه من كل مكان فورًا، وستُرفض كل طرق الدخول: كلمة المرور وGoogle وGitHub ورموز API المميزة. تبقى بياناته كما هي، ويمكنك إلغاء حظره لاحقًا.",
+  "AdminUser.blockBillingTitle": "الحظر لا يلغي الاشتراكات",
+  "AdminUser.blockBillingText":
+    "لا يستطيع إدارة الفوترة أثناء حظره، وقد يستمر تحصيل المبالغ. افتح الفوترة لكل مجموعة:",
   "AdminUser.blocking": "جارٍ الحظر…",
   "AdminUser.unblockTitle": "إلغاء حظر {name}؟",
   "AdminUser.unblockText":

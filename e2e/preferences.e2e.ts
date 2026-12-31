@@ -118,7 +118,6 @@ test.describe("preferences across devices", () => {
   })
 
   test("a region format and clock saved on the profile write the dates on other screens and in the admin app", async ({ browser, request }) => {
-    test.setTimeout(90_000)
     const email = `e2e-preferences-format-${uuidV7().slice(-8)}@example.com`
     let device: BrowserContext | null = null
     let admin: BrowserContext | null = null

@@ -85,7 +85,7 @@ async function shoot(page: Page, width: number, path: string): Promise<void> {
 
 if (walk) {
   test(`screen walk of ${walk.app} ${walk.route} as ${walk.role} ${walk.state ?? ``}`, async ({ browser, request }) => {
-    // Twelve screenshots and two sign-ins take longer than one spec's 60 s on a loaded machine.
+    // Twelve screenshots and two sign-ins can take longer than one spec's 120 s on a loaded machine.
     test.setTimeout(600_000)
     const base = walk.app === `spa` ? appBase : adminBase
     for (const language of LANGUAGES) {

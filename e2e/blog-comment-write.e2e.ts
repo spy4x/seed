@@ -123,8 +123,6 @@ async function commentIsApproved(
 }
 
 test("a signed-out reader comes back from sign-in to the comment they meant to write, and it is public once approved", async ({ browser }) => {
-  // Two apps and two accounts: on a busy host the journey takes most of the default 60 s.
-  test.setTimeout(120_000)
   await commentIsApproved(
     browser,
     (reader, slug) =>

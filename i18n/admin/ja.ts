@@ -2628,6 +2628,9 @@ export default {
   "AdminUser.blockTitle": "{name}をブロックしますか？",
   "AdminUser.blockText":
     "このユーザーはすぐにすべてのデバイスからログアウトされ、パスワード、Google、GitHub、APIトークンのいずれでもアクセスできなくなります。データは残ります。あとでブロックを解除できます。",
+  "AdminUser.blockBillingTitle": "ブロックしてもサブスクリプションは解約されません",
+  "AdminUser.blockBillingText":
+    "このユーザーはブロック中は請求を管理できませんが、支払いは引き続き発生する可能性があります。次のグループの請求ページを開いてください：",
   "AdminUser.blocking": "ブロック中…",
   "AdminUser.unblockTitle": "{name}のブロックを解除しますか？",
   "AdminUser.unblockText":
