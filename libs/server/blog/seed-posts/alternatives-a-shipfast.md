@@ -48,7 +48,9 @@ pas.
 
 Le modèle Next.js utilise NextAuth pour la connexion par Google ou par lien reçu par e-mail. Vous
 choisissez MongoDB ou Supabase pour les données, Stripe ou Lemon Squeezy pour les paiements et
-Mailgun ou Resend pour les e-mails. Vous avez aussi un blog et des outils de référencement.
+Mailgun ou Resend pour les e-mails. Lemon Squeezy n’accepte plus de nouvelles inscriptions et
+[ferme le 31 mars 2027](https://www.lemonsqueezy.com/). Vous avez aussi un blog et des outils de
+référencement.
 
 Je n’ai trouvé ni groupes, ni organisations, ni rôles sur la page. Je n’y ai pas vu non plus de
 second facteur, de clés d’accès, de panneau d’administration ou de traductions. Pour une application
@@ -118,7 +120,7 @@ Avec Pro, l’envoi de l’invitation n’ajoute aucune place. Dès que la compt
 compte une place de plus, même si elle n’a accès qu’à la lecture.
 
 Parmi les offres payantes, Makerkit et Supastarter gèrent les organisations. Supastarter propose
-cinq prestataires de paiement, dont Stripe et Lemon Squeezy.
+quatre prestataires de paiement : Stripe, Polar, Creem et Dodo Payments.
 
 Pour vous connecter, vous avez le choix entre mot de passe, clé d’accès, code par e-mail, Google et
 GitHub. Vous pouvez ajouter une application d’authentification comme second facteur.
@@ -139,7 +141,7 @@ Si je travaillais déjà avec Next.js et React et que je voulais lancer ce week-
 mon blog et mes paiements pour des particuliers, je garderais ShipFast. On peut poser ses questions
 sur Discord et acheter la formation avec le modèle.
 
-Je le choisirais aussi pour Lemon Squeezy, Vercel ou des fonctions serverless. Seed demande un
+Je le choisirais aussi pour Vercel ou des fonctions serverless. Seed demande un
 serveur que vous contrôlez et ne gère que Stripe. Stripe peut y être lui-même votre merchant of
 record : avec
 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments),

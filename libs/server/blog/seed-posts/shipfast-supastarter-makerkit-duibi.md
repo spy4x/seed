@@ -39,6 +39,8 @@ Seed 是我做的，难免王婆卖瓜。所以关于另外三家的每条事实
 | 源码         | 私有仓库                       | 私有仓库                                       | 私有仓库；免费的 Lite 公开                              | 公开仓库                                             |
 | GitHub 星标  | 私有仓库                       | 私有仓库                                       | 私有仓库（Lite：469）                                   | 33                                                   |
 
+Lemon Squeezy 已不再接受新注册，[将于 2027 年 3 月 31 日关闭](https://www.lemonsqueezy.com/)。
+
 以上信息核对于 2026 年 12 月 18 日。“未提及”是说厂商页面上没写，不代表加不上。许可证一行概括自 [ShipFast 许可证](https://shipfa.st/license)、[Supastarter 许可证](https://supastarter.dev/legal/license) 和 [MakerKit 定价页的常见问题](https://makerkit.dev/pricing)。MakerKit 的计费一行出自它的[计费文档](https://makerkit.dev/docs/next-supabase-turbo/billing/overview)，它的首页上还列出了 Polar。星标数来自 GitHub API：[MakerKit Lite](https://github.com/makerkit/nextjs-saas-starter-kit-lite) 和 [Seed](https://github.com/spy4x/seed)。
 
 ## 每个模板实际要花多少钱？
@@ -81,7 +83,7 @@ Seed 是 MIT 许可：可以卖、可以 fork、可以开源、可以交给客�
 天下没有免费的午餐。Seed 不收钱，但也有代价：
 
 - 它还年轻，主要由一个人开发，就是我。GitHub 上 33 个星标，比起 ShipFast 的几千名买家实在不多。
-- 计费只支持 Stripe。没有 Lemon Squeezy、Polar 或 Paddle，也没有按用量计费的套餐。
+- 计费只支持 Stripe。没有 Polar 或 Paddle，也没有按用量计费的套餐。
 - 需要一台你自己掌控的服务器。不能用 Vercel，也不能用 serverless 函数。
 - 它用的是 Hono 和 Preact，不是 Next.js。如果你的团队天天写 Next.js，表里其他任何一列都会更顺手。
 

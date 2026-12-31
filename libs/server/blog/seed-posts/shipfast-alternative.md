@@ -46,7 +46,8 @@ Quellcode veröffentliche, würde ich nachfragen, denn zu Open Source steht dort
 
 Die Next.js-Vorlage nutzt NextAuth für die Anmeldung per Google oder E-Mail-Link. Zur Wahl stehen
 MongoDB oder Supabase für die Daten, Stripe oder Lemon Squeezy für Zahlungen und Mailgun oder Resend
-für E-Mails. Blog und SEO-Werkzeuge sind dabei.
+für E-Mails. Lemon Squeezy nimmt keine neuen Anmeldungen mehr an und
+[schließt am 31. März 2027](https://www.lemonsqueezy.com/). Blog und SEO-Werkzeuge sind dabei.
 
 Gruppen, Organisationen und Rollen habe ich auf der Seite vermisst. Auch einen zweiten Faktor,
 Passkeys, einen Adminbereich und Übersetzungen habe ich dort nicht gefunden. Bei einer B2B-App
@@ -119,7 +120,7 @@ Im Pro-Tarif ändert sich durch den Versand der Einladung nichts am Preis. Erst 
 Buchhalterin annimmt, zählt Stripe ein weiteres Mitglied mit, auch wenn sie nur lesen darf.
 
 Unter den kostenpflichtigen Vorlagen unterstützen Makerkit und Supastarter Organisationen.
-Supastarter bietet fünf Zahlungsdienste an, darunter Stripe und Lemon Squeezy.
+Supastarter bietet vier Zahlungsdienste an: Stripe, Polar, Creem und Dodo Payments.
 
 Sie melden sich mit Passwort, Passkey, E-Mail-Code, Google oder GitHub an. Als zweiten Faktor können
 Sie eine Authenticator-App einrichten.
@@ -139,7 +140,7 @@ Wenn ich schon mit Next.js und React arbeite und am Wochenende eine Verkaufsseit
 Bezahlung für Einzelkunden starten will, bleibe ich bei ShipFast. Auf Discord kann ich Fragen
 stellen und den Kurs kann ich zusammen mit der Vorlage kaufen.
 
-Auch für Lemon Squeezy, Vercel oder Serverless-Funktionen würde ich ShipFast nehmen. Seed braucht
+Auch für Vercel oder Serverless-Funktionen würde ich ShipFast nehmen. Seed braucht
 einen Server unter Ihrer Kontrolle und unterstützt nur Stripe. Dort kann Stripe selbst Ihr Merchant
 of Record sein: Mit
 [Managed Payments](https://github.com/spy4x/seed/blob/main/docs/billing.md#managed-payments)

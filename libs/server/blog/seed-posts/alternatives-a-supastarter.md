@@ -11,7 +11,7 @@ tldr:
   - Makerkit est le concurrent payant le plus proche ; le Next.js SaaS Starter, le plus petit gratuit.
   - Gardez Supastarter si vous voulez Vue, un autre prestataire de paiement que Stripe ou des exemples d'IA.
 topic: Questions
-intro: "Supastarter est l'un des kits SaaS payants les plus complets, avec organisations, facturation par siège et cinq prestataires de paiement. Il coûte aussi de 349 à 1 499 dollars. Je l'ai comparé aux alternatives gratuites et payantes qui gèrent elles aussi les équipes, avec une source pour chaque fait."
+intro: "Supastarter est l'un des kits SaaS payants les plus complets, avec organisations, facturation par siège et quatre prestataires de paiement. Il coûte aussi de 349 à 1 499 dollars. Je l'ai comparé aux alternatives gratuites et payantes qui gèrent elles aussi les équipes, avec une source pour chaque fait."
 relatedFeature: groups
 coverAlt: "Un long bateau d'aviron violet aux nombreuses rames et aux sièges vides, amarré à un ponton où mouille un yacht gris portant une étiquette de prix vierge."
 author: Anton Shubin
@@ -57,8 +57,7 @@ licence.
 ## Que se passe-t-il à l’arrivée de la graphiste ?
 
 L’agence peut l’inviter dans son organisation, lui donner un rôle et payer par siège. Supastarter
-offre le plus grand choix de prestataires de paiement du tableau. Il accepte Stripe, Lemon Squeezy,
-Polar, Creem et Dodo Payments.
+accepte quatre prestataires de paiement : Stripe, Polar, Creem et Dodo Payments.
 
 Better Auth gère la connexion par mot de passe, clé d’accès, lien par e-mail ou OAuth et le second
 facteur. Un superadministrateur peut se connecter sous l’identité d’un utilisateur.
@@ -114,7 +113,9 @@ Le Next.js SaaS Starter se lit en un après-midi. Il comprend l’accès par e-m
 Stripe Checkout et les rôles Owner et Member. À vous d’ajouter la facturation par siège.
 
 Open SaaS propose un tableau de bord, l’envoi de fichiers sur S3, des tâches de fond et les
-paiements par Stripe, Polar ou Lemon Squeezy. Son README ne mentionnait pas les équipes.
+paiements par Stripe, Polar ou Lemon Squeezy. Lemon Squeezy n’accepte plus de nouvelles
+inscriptions et [ferme le 31 mars 2027](https://www.lemonsqueezy.com/). Le README d’Open SaaS ne
+mentionnait pas les équipes.
 
 Chacun de ces projets comptait environ 16 300 étoiles sur GitHub quand j’ai vérifié.
 

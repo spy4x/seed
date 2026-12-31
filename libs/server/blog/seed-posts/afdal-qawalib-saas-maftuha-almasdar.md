@@ -78,7 +78,7 @@ newsletter: false
 
 **React Router أو Remix: خذ Epic Stack.** قالب Kent C. Dodds بآرائه الواضحة: SQLite مع LiteFS، ونشر على Fly.io، وصلاحيات حسب الدور ([قائمة الميزات][epic-r]). وثائقه ما زالت تقول Remix، بينما `package.json` يستخدم React Router 7، [وهو ما صار إليه Remix][remix]. لا دفع فيه: قائمة الميزات تضع Stripe في خانة «قد يُضاف لاحقًا».
 
-**Wasp: خذ Open SaaS.** React وNode.js وPrisma فوق إطار Wasp، مع Stripe أو Polar أو Lemon Squeezy، ولوحة إدارة، ونشر بأمر واحد على Railway أو Fly.io ([README][os-r]). خذه إن كنت تبيع لأفراد وتحب Wasp. [مقارنة Seed مع Open SaaS](/ar/compare/open-saas) و[بدائل Open SaaS](/ar/blog/badail-open-saas).
+**Wasp: خذ Open SaaS.** React وNode.js وPrisma فوق إطار Wasp، مع Stripe أو Polar أو Lemon Squeezy، ولوحة إدارة، ونشر بأمر واحد على Railway أو Fly.io ([README][os-r]). خذه إن كنت تبيع لأفراد وتحب Wasp. لم يعد Lemon Squeezy يقبل تسجيلات جديدة، و[سيتوقف عن العمل في 31 مارس 2027][lemon]. [مقارنة Seed مع Open SaaS](/ar/compare/open-saas) و[بدائل Open SaaS](/ar/blog/badail-open-saas).
 
 **عملاء شركات يطلبون الدخول الموحد: خذ BoxyHQ SaaS Starter Kit.** Next.js وPrisma وPostgres، مع دخول SAML الموحد ومزامنة الأدلة وwebhooks وسجلات التدقيق وStripe ([README][boxy-r]). الوحيد في القائمة بترخيص Apache-2.0. Apptension فيه SAML أيضًا، لكنه مبني على Django. لفريق JavaScript عليه أن يجتاز مراجعة الأمان لدى عميل كبير، يستحق BoxyHQ أن تتحمّل صمته هذه الأشهر.
 
@@ -103,6 +103,7 @@ Seed لمنتج تدفع فيه الفرق عن كل عضو، ويعمل على 
 [t3-c]: https://github.com/t3-oss/create-t3-app/commits/main
 [os]: https://github.com/wasp-lang/open-saas
 [os-r]: https://github.com/wasp-lang/open-saas#readme
+[lemon]: https://www.lemonsqueezy.com/
 [os-c]: https://github.com/wasp-lang/open-saas/commits/main
 [next]: https://github.com/nextjs/saas-starter
 [next-r]: https://github.com/nextjs/saas-starter#readme

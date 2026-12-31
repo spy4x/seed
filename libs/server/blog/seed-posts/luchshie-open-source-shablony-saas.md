@@ -112,8 +112,10 @@ LiteFS, деплой на Fly.io, права по ролям ([возможно�
 
 **Wasp: Open SaaS.** React, Node.js и Prisma под фреймворком Wasp, со Stripe, Polar или Lemon
 Squeezy, админ-панелью и деплоем на Railway или Fly.io одной командой ([README][os-r]). Выбор, если
-вы продаёте одиночным пользователям и вам нравится Wasp. [Seed и Open SaaS](/ru/compare/open-saas),
-а ещё [альтернативы Open SaaS](/ru/blog/alternativy-open-saas).
+вы продаёте одиночным пользователям и вам нравится Wasp. Lemon Squeezy больше не
+регистрирует новых пользователей и [закроется 31 марта 2027 года][lemon].
+[Seed и Open SaaS](/ru/compare/open-saas), а ещё
+[альтернативы Open SaaS](/ru/blog/alternativy-open-saas).
 
 **Корпоративные клиенты, которым нужен SSO: BoxyHQ SaaS Starter Kit.** Next.js, Prisma и Postgres,
 с SAML SSO и синхронизацией каталога, вебхуками, журналом аудита и Stripe ([README][boxy-r]).
@@ -158,6 +160,7 @@ Seed — для продукта, за который платят команд�
 [t3-c]: https://github.com/t3-oss/create-t3-app/commits/main
 [os]: https://github.com/wasp-lang/open-saas
 [os-r]: https://github.com/wasp-lang/open-saas#readme
+[lemon]: https://www.lemonsqueezy.com/
 [os-c]: https://github.com/wasp-lang/open-saas/commits/main
 [next]: https://github.com/nextjs/saas-starter
 [next-r]: https://github.com/nextjs/saas-starter#readme
