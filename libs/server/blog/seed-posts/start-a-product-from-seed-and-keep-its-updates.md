@@ -81,17 +81,25 @@ Each sync is one branch and one pull request in your product. Run the whole bloc
       echo "Restore the full Seed commit last taken in .seed/commit before syncing." >&2
       exit 1
     }
+  tip=$base
+  for commit in $(git rev-list --first-parent "$base..refs/seed/main"); do
+    linked=$(git ls-tree --full-tree "$commit" -- linked.txt) || exit 1
+    [ -n "$linked" ] || { tip=$commit; break; }
+  done
+  [ "$tip" != "$base" ] || { echo "Seed has nothing newer to take yet." >&2; exit 1; }
+  git update-ref refs/seed/tip "$tip" || exit 1
   paths=$(printf '.\n'; sed '/^$/d; s/^/:!/' .seed/skip) || exit 1
   printf '%s\n' "$paths" | tr '\n' '\0' |
-    xargs -0 git diff --binary "$base" refs/seed/main -- | git apply --3way &&
-    git rev-parse refs/seed/main > .seed/commit
+    xargs -0 git diff --binary "$base" "$tip" -- | git apply --3way &&
+    echo "$tip" > .seed/commit
 )
 ```
 
 It fetches Seed's `main` into its own ref. It stops if the fetch fails, or if `.seed/commit` is not
-a full commit from Seed's history. Then it makes a diff from that commit, leaving out every path in
-`.seed/skip`, and applies it with a three-way merge, so a file you changed gets conflict markers
-instead of a refusal.
+a full commit from Seed's history. It takes the newest commit without a `linked.txt`, a file that
+means Seed is using a library change before its release. Then it makes a diff to that commit, leaving
+out every path in `.seed/skip`, and applies it with a three-way merge, so a file you changed gets
+conflict markers instead of a refusal.
 
 It records the new Seed commit only when the patch applies, and the next sync starts from there.
 
@@ -116,8 +124,8 @@ Keep your version of a file you changed on purpose: your own aggregates, screens
 copy. Take Seed's version of anything else.
 
 After you resolve and stage every conflict, record the synced commit yourself, because the script
-stopped before that: `git rev-parse refs/seed/main > .seed/commit`. Do not fetch Seed again until
-then, since the fetch would move `refs/seed/main` past what you applied. For other cases, see
+stopped before that: `git rev-parse refs/seed/tip > .seed/commit`. Do not run the script again until
+then, since it would move `refs/seed/tip` past what you applied. For other cases, see
 [when the patch does not apply](/docs/products#when-the-patch-does-not-apply).
 
 A patch refused with "does not exist in index" touches a file you deleted without saying so. Add
