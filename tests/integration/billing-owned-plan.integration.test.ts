@@ -188,6 +188,87 @@ async function runCancelJob(sql: postgres.Sql, groupId: string): Promise<string[
   return cancelled
 }
 
+Deno.test("signed disputes keep each transition once and leave the purchased plan alone", async () => {
+  await withGroup(async ({ sql, billing, groupId, planId }) => {
+    await billing.applyEvent(bought(groupId))
+    const route = createBillingWebhookRoute({
+      provider: createFakeBilling(FAKE_PRO_PRICE_ID),
+      applyDispute: (event) => billing.applyDispute(event),
+      applyEvent: (event) => billing.applyEvent(event),
+      log: () => {},
+    })
+    const post = async (id: string, dispute: string, closed = false) => {
+      const body = JSON.stringify({
+        id,
+        type: closed ? `charge.dispute.closed` : `charge.dispute.created`,
+        created: 1800000000,
+        api_version: `2026-09-30.endive`,
+        data: {
+          object: {
+            id: dispute,
+            charge: `ch_1`,
+            payment_intent: closed ? null : `pi_1`,
+            status: closed ? `lost` : `needs_response`,
+            evidence_details: { due_by: closed ? null : 1800100000 },
+          },
+        },
+      })
+      const response = await route.request(`/`, {
+        method: `POST`,
+        headers: { "stripe-signature": await stripeSignature(body) },
+        body,
+      })
+      return response.status
+    }
+    await sql`ALTER TABLE billing_dispute_events ADD CONSTRAINT reject CHECK (false)`
+    expect(await post(`evt_open`, `du_1`)).toBe(500)
+    expect(await sql`SELECT * FROM billing_dispute_events`).toHaveLength(0)
+    await sql`ALTER TABLE billing_dispute_events DROP CONSTRAINT reject`
+    expect(await Promise.all([post(`evt_open`, `du_1`), post(`evt_open`, `du_1`)]))
+      .toEqual([200, 200])
+    expect(await post(`evt_repeat`, `du_1`)).toBe(200)
+    expect(await post(`evt_open`, `du_other`)).toBe(200)
+    const current = () =>
+      sql`
+      SELECT dispute_id, charge_id, payment_intent_id, status, evidence_due_by
+      FROM billing_disputes ORDER BY dispute_id
+    `
+    expect([...(await current())]).toEqual([{
+      disputeId: `du_1`,
+      chargeId: `ch_1`,
+      paymentIntentId: `pi_1`,
+      status: `needs_response`,
+      evidenceDueBy: new Date(1800100000000),
+    }])
+    expect(await post(`evt_end`, `du_1`, true)).toBe(200)
+    expect(await post(`evt_end2`, `du_2`, true)).toBe(200)
+    const lost = {
+      chargeId: `ch_1`,
+      paymentIntentId: `pi_1`,
+      status: `lost`,
+      evidenceDueBy: null,
+    }
+    expect([...(await current())]).toEqual([
+      { ...lost, disputeId: `du_1` },
+      { ...lost, disputeId: `du_2`, paymentIntentId: null },
+    ])
+    expect(await post(`evt_late`, `du_2`)).toBe(200)
+    expect(await post(`evt_end3`, `du_2`, true)).toBe(200)
+    expect([...(await current())]).toEqual([
+      { ...lost, disputeId: `du_1` },
+      { ...lost, disputeId: `du_2` },
+    ])
+    const events = await sql`
+      SELECT event_id FROM billing_dispute_events WHERE occurred_at = to_timestamp(1800000000)
+      ORDER BY event_id
+    `
+    expect(events.map((event) => event.eventId))
+      .toEqual([`evt_end`, `evt_end2`, `evt_late`, `evt_open`])
+    expect(await planId()).toBe(PRO_PLAN_ID)
+    expect(await sql`SELECT * FROM billing_events`).toHaveLength(1)
+  })
+})
+
 Deno.test("plans bought for one payment, against Postgres", async (t) => {
   await t.step("gives the group the plan it bought", async () => {
     await withGroup(async ({ billing, groupId, planId }) => {
@@ -277,6 +358,7 @@ Deno.test("plans bought for one payment, against Postgres", async (t) => {
         "/webhooks/billing",
         createBillingWebhookRoute({
           provider: createFakeBilling(FAKE_PRO_PRICE_ID),
+          applyDispute: (event) => billing.applyDispute(event),
           applyEvent: (event) => billing.applyEvent(event),
           log: () => {},
         }),
