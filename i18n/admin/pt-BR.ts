@@ -2856,6 +2856,9 @@ export default {
   "AdminUser.blockTitle": "Bloquear {name}?",
   "AdminUser.blockText":
     "A pessoa é desconectada de todos os dispositivos na hora, e toda forma de entrar passa a ser recusada: senha, Google, GitHub e tokens de API. Os dados dela continuam guardados. Você pode desbloquear depois.",
+  "AdminUser.blockBillingTitle": "Bloquear não cancela as assinaturas",
+  "AdminUser.blockBillingText":
+    "Enquanto estiver bloqueada, a pessoa não consegue gerenciar a cobrança, e as cobranças podem continuar. Abra a cobrança de:",
   "AdminUser.blocking": "Bloqueando…",
   "AdminUser.unblockTitle": "Desbloquear {name}?",
   "AdminUser.unblockText":

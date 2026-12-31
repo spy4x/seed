@@ -33,20 +33,20 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 
 ## The author and his paid work
 
-| Do      | What                              | Where                                                         |
-| ------- | --------------------------------- | ------------------------------------------------------------- |
-| Set     | The author's own site             | `AUTHOR_URL` in `brand.ts`                                    |
-| Delete  | His prices and MVP offer          | `hire.ts`, and its uses (below)                               |
-| Delete  | The `/mvp` redirect               | `routes/mvp.ts`, `e2e/mpa/mvp.mpa.ts`                         |
-| Delete  | The page for founders and its photo | `[[lang]]/for-founders.tsx`, `static/anton/`, its entry in `pages.ts` and `lighthouse/lighthouserc.json`, the `founders` card (`OG_IMAGES` in `site.tsx`, `screenshots/og-cards.ts`, `static/og/founders.png`), `ForFounders.*` keys in `i18n/site/`, `e2e/mpa/founders.mpa.ts` |
-| Delete  | The "Built with Seed" band and page | `built-with.ts`, `components/built-on-seed.tsx`, `[[lang]]/built-with.tsx`, its entry in `pages.ts` and `lighthouse/lighthouserc.json`, the footer link in `footerGroups` (`site.tsx`), `static/shots/pursekin-overview-*`, `BuiltOnSeed.*`, `BuiltWith.*` and `SiteFooter.builtWith` keys, `e2e/mpa/built-with.mpa.ts` |
-| Replace | "For founders", "About Anton", "Built in public by" | `NAV_LINKS`, `footerGroups`, `SiteFrame` in `site.tsx`; the `founders-page` line in `static/analytics.js` |
-| Replace | The author and his company in structured data | `PERSON_JSON_LD` in `site.tsx`                 |
-| Replace | The "Who builds Seed" band and its photo | The props of `<WhoBuilds>` (`components/who-builds.tsx`) in `routes/index.tsx` (the photo is `static/anton/photo-64.webp`), `HomeWho.*` keys |
-| Delete  | The home page's founders line and last question | `HomeHero.founders` in `Hero`, `faq-build` in `FAQ` (`routes/index.tsx`), their keys |
-| Delete  | The "Have me build it" card       | `HaveMeBuildIt` in `components/two-paths.tsx`, `TwoPaths.hire*` keys; the "Build it yourself" card then spans the row |
-| Replace | The "have it built" card          | `components/pricing-ways.tsx`                                 |
-| Delete  | The founders link and its events  | `error-page.tsx`, `founders-page`, `book-call` and `hire-me` in `docs/analytics.md` |
+| Do      | What                                                | Where                                                                                                                                                                                                                                                                                                                   |
+| ------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Set     | The author's own site                               | `AUTHOR_URL` in `brand.ts`                                                                                                                                                                                                                                                                                              |
+| Delete  | His prices and MVP offer                            | `hire.ts`, and its uses (below)                                                                                                                                                                                                                                                                                         |
+| Delete  | The `/mvp` redirect                                 | `routes/mvp.ts`, `e2e/mpa/mvp.mpa.ts`                                                                                                                                                                                                                                                                                   |
+| Delete  | The page for founders and its photo                 | `[[lang]]/for-founders.tsx`, `static/anton/`, its entry in `pages.ts` and `lighthouse/lighthouserc.json`, the `founders` card (`OG_IMAGES` in `site.tsx`, `screenshots/og-cards.ts`, `static/og/founders.png`), `ForFounders.*` keys in `i18n/site/`, `e2e/mpa/founders.mpa.ts`                                         |
+| Delete  | The "Built with Seed" band and page                 | `built-with.ts`, `components/built-on-seed.tsx`, `[[lang]]/built-with.tsx`, its entry in `pages.ts` and `lighthouse/lighthouserc.json`, the footer link in `footerGroups` (`site.tsx`), `static/shots/pursekin-overview-*`, `BuiltOnSeed.*`, `BuiltWith.*` and `SiteFooter.builtWith` keys, `e2e/mpa/built-with.mpa.ts` |
+| Replace | "For founders", "About Anton", "Built in public by" | `NAV_LINKS`, `footerGroups`, `SiteFrame` in `site.tsx`; the `founders-page` line in `static/analytics.js`                                                                                                                                                                                                               |
+| Replace | The author and his company in structured data       | `PERSON_JSON_LD` in `site.tsx`                                                                                                                                                                                                                                                                                          |
+| Replace | The "Who builds Seed" band and its photo            | The props of `<WhoBuilds>` (`components/who-builds.tsx`) in `routes/index.tsx` (the photo is `static/anton/photo-64.webp`), `HomeWho.*` keys                                                                                                                                                                            |
+| Delete  | The home page's founders line and last question     | `HomeHero.founders` in `Hero`, `faq-build` in `FAQ` (`routes/index.tsx`), their keys                                                                                                                                                                                                                                    |
+| Delete  | The "Have me build it" card                         | `HaveMeBuildIt` in `components/two-paths.tsx`, `TwoPaths.hire*` keys; the "Build it yourself" card then spans the row                                                                                                                                                                                                   |
+| Replace | The "have it built" card                            | `components/pricing-ways.tsx`                                                                                                                                                                                                                                                                                           |
+| Delete  | The founders link and its events                    | `error-page.tsx`, `founders-page`, `book-call` and `hire-me` in `docs/analytics.md`                                                                                                                                                                                                                                     |
 
 `hire.ts` is also imported by:
 
@@ -57,27 +57,27 @@ The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
 
 ## Seed's own pages and copy
 
-| Do      | What                                   | Where                                                    |
-| ------- | -------------------------------------- | -------------------------------------------------------- |
-| Delete  | `/compare` and each `/compare/<slug>`, named competitors' prices | `[[lang]]/compare.tsx`, `[[lang]]/compare/[slug].tsx`, `compare-data.tsx`, `components/compare-alternatives.tsx`, `compare-pages.test.ts`, `compare-posts.test.ts` |
-| Delete  | `/saas-launch-checklist`, with its footer link and privacy line | `[[lang]]/saas-launch-checklist.tsx`, `launch-checklist.ts`, `islands/launch-checklist.tsx`, `islands/checklist-actions.tsx`, `LaunchChecklist*` keys in `i18n/site/` |
-| Delete  | Seed's blog posts, except `README.md`  | `libs/server/blog/seed-posts/`                           |
-| Delete  | The link cards of Seed's posts         | `libs/server/blog/seed-posts/og/`, drawn by `screenshots/blog-og.ts`, `screenshots/blog-og-card.ts` and `screenshots/blog-og.html`, tested by `e2e/mpa/og-card.mpa.ts` |
-| Replace | Home, features, admin and pricing copy | `routes/index.tsx`, `[[lang]]/features.tsx`, `[[lang]]/admin.tsx`, `[[lang]]/pricing.tsx` |
-| Rewrite | Every feature and feature page         | `features-data.tsx`, `feature-tiers.tsx`, `[[lang]]/features/[slug].tsx`      |
-| Replace | The admin page's list of modules       | `admin-modules.ts`, checked by `tests/admin-modules.test.ts` |
-| Delete  | The `/features/admin` redirect, with `/admin` | `routes/features/admin.ts`                        |
-| Replace | The blog's name and its one line       | `BLOG_NAME`, `BLOG_INTRO` in `blog.ts`: `Blog.name`, `Blog.intro` in `i18n/site/` |
-| Replace | The `llms.txt` summary                 | `HOME_HEAD` in `routes/index.tsx`                        |
-| Replace | The testimonials' heading and lead, which name Seed | `Testimonials.title`, `Testimonials.lead` in `i18n/site/` |
-| Set     | The licence line of `llms.txt`         | "Source code" in `routes/llms.txt.ts`                    |
-| Replace | The privacy policy and terms           | `[[lang]]/privacy.tsx`, `[[lang]]/terms.tsx`             |
-| Set     | Icon and repository (the name is `PRODUCT_NAME` in `libs/domain/brand.ts`) | `SITE_ICON`, `REPOSITORY_URL` in `brand.ts` |
-| Set     | App Store and Google Play links, once listed | `STORE_LINKS` in `brand.ts`; `/app` shows them    |
-| Set     | The product's name in the translators' guide | "Seed" in `i18n/TRANSLATING.md`: its opening lines and "Terms kept in English" |
-| Replace | The newsletter's voice                 | Three keys in `i18n/site/` (below)                       |
-| Replace | Open Graph images                      | `static/og/`, drawn by `screenshots/og.html`             |
-| Replace | Browser frames titled `app.seedsaas.com/…` | `routes/index.tsx`, `feature-tiers.tsx`, `components/features-visuals.tsx` |
+| Do      | What                                                                       | Where                                                                                                                                                                  |
+| ------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Delete  | `/compare` and each `/compare/<slug>`, named competitors' prices           | `[[lang]]/compare.tsx`, `[[lang]]/compare/[slug].tsx`, `compare-data.tsx`, `components/compare-alternatives.tsx`, `compare-pages.test.ts`, `compare-posts.test.ts`     |
+| Delete  | `/saas-launch-checklist`, with its footer link and privacy line            | `[[lang]]/saas-launch-checklist.tsx`, `launch-checklist.ts`, `islands/launch-checklist.tsx`, `islands/checklist-actions.tsx`, `LaunchChecklist*` keys in `i18n/site/`  |
+| Delete  | Seed's blog posts, except `README.md`                                      | `libs/server/blog/seed-posts/`                                                                                                                                         |
+| Delete  | The link cards of Seed's posts                                             | `libs/server/blog/seed-posts/og/`, drawn by `screenshots/blog-og.ts`, `screenshots/blog-og-card.ts` and `screenshots/blog-og.html`, tested by `e2e/mpa/og-card.mpa.ts` |
+| Replace | Home, features, admin and pricing copy                                     | `routes/index.tsx`, `[[lang]]/features.tsx`, `[[lang]]/admin.tsx`, `[[lang]]/pricing.tsx`                                                                              |
+| Rewrite | Every feature and feature page                                             | `features-data.tsx`, `feature-tiers.tsx`, `[[lang]]/features/[slug].tsx`                                                                                               |
+| Replace | The admin page's list of modules                                           | `admin-modules.ts`, checked by `tests/admin-modules.test.ts`                                                                                                           |
+| Delete  | The `/features/admin` redirect, with `/admin`                              | `routes/features/admin.ts`                                                                                                                                             |
+| Replace | The blog's name and its one line                                           | `BLOG_NAME`, `BLOG_INTRO` in `blog.ts`: `Blog.name`, `Blog.intro` in `i18n/site/`                                                                                      |
+| Replace | The `llms.txt` summary                                                     | `HOME_HEAD` in `routes/index.tsx`                                                                                                                                      |
+| Replace | The testimonials' heading and lead, which name Seed                        | `Testimonials.title`, `Testimonials.lead` in `i18n/site/`                                                                                                              |
+| Set     | The licence line of `llms.txt`                                             | "Source code" in `routes/llms.txt.ts`                                                                                                                                  |
+| Replace | The privacy policy and terms                                               | `[[lang]]/privacy.tsx`, `[[lang]]/terms.tsx`                                                                                                                           |
+| Set     | Icon and repository (the name is `PRODUCT_NAME` in `libs/domain/brand.ts`) | `SITE_ICON`, `REPOSITORY_URL` in `brand.ts`                                                                                                                            |
+| Set     | App Store and Google Play links, once listed                               | `STORE_LINKS` in `brand.ts`; `/app` shows them                                                                                                                         |
+| Set     | The product's name in the translators' guide                               | "Seed" in `i18n/TRANSLATING.md`: its opening lines and "Terms kept in English"                                                                                         |
+| Replace | The newsletter's voice                                                     | Three keys in `i18n/site/` (below)                                                                                                                                     |
+| Replace | Open Graph images                                                          | `static/og/`, drawn by `screenshots/og.html`                                                                                                                           |
+| Replace | Browser frames titled `app.seedsaas.com/…`                                 | `routes/index.tsx`, `feature-tiers.tsx`, `components/features-visuals.tsx`                                                                                             |
 
 `i18n/site/` is at the repository's root, not under `apps/mpa/`: one file per language.
 
@@ -218,8 +218,15 @@ finished step) stays Seed's, so a sync brings its fixes:
 ```tsx
 const frame: TokenPageFrame = {
   screen: () => ({ localize, onward: { href: `/`, label: `Back to the shop` } }),
-  render: (ctx, page, init) => ctx.render(<ShopFrame path={page.path}>{page.screen}</ShopFrame>, init),
-  off: (ctx, page, init) => ctx.render(<ShopFrame path={page.path}><Off /></ShopFrame>, init),
+  render: (ctx, page, init) =>
+    ctx.render(<ShopFrame path={page.path}>{page.screen}</ShopFrame>, init),
+  off: (ctx, page, init) =>
+    ctx.render(
+      <ShopFrame path={page.path}>
+        <Off />
+      </ShopFrame>,
+      init,
+    ),
 }
 export const confirmHandlers = createSubscriptionConfirmHandlers(frame)
 export const unsubscribeHandlers = createUnsubscribeHandlers(frame)
@@ -230,13 +237,13 @@ provider with the product's translator.
 
 ## Pictures and videos
 
-| What                     | Where                                     | Recorded by                                  |
-| ------------------------ | ----------------------------------------- | -------------------------------------------- |
-| Website screenshots      | `static/shots/`                           | `screenshots/capture.ts`                     |
-| The admin video          | `media/video/admin-panel.*`, `static/video/admin-panel-*` | `deno task video:admin`      |
-| The four feature loops   | `media/video/*-loop-*`, `static/video/*-loop-*` | `deno task loops` in `apps/mpa` (`screenshots/loops.ts`) |
-| The home page's demo video | `media/demo/` at the repository's root, also the README's | `deno task demo-video` |
-| README pictures          | `docs/screenshots/`                       | `docs/screenshots/record.ts`                 |
+| What                       | Where                                                     | Recorded by                                              |
+| -------------------------- | --------------------------------------------------------- | -------------------------------------------------------- |
+| Website screenshots        | `static/shots/`                                           | `screenshots/capture.ts`                                 |
+| The admin video            | `media/video/admin-panel.*`, `static/video/admin-panel-*` | `deno task video:admin`                                  |
+| The four feature loops     | `media/video/*-loop-*`, `static/video/*-loop-*`           | `deno task loops` in `apps/mpa` (`screenshots/loops.ts`) |
+| The home page's demo video | `media/demo/` at the repository's root, also the README's | `deno task demo-video`                                   |
+| README pictures            | `docs/screenshots/`                                       | `docs/screenshots/record.ts`                             |
 
 Replace each of these with the product's own, or delete it with its uses. The website still starts
 without `media/demo/`, `media/video/` or the `covers/` and `og/` folders in
@@ -254,14 +261,14 @@ draws them on the website: replace both with the product's own clips, or delete 
 
 ## The product's name, icon and colour in the apps
 
-| File                      | What says "Seed"                                                       |
-| ------------------------- | ---------------------------------------------------------------------- |
+| File                      | What says "Seed"                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `libs/domain/brand.ts`    | `PRODUCT_NAME`, the one place: the brand marks, the manifest, both apps' tab titles, the website's `SITE_NAME` and the newsletter's letters |
-| `apps/spa/index.html`     | `<title>` and `apple-mobile-web-app-title`                             |
-| `apps/admin/index.html`   | `<title>`                                                              |
-| `libs/ui/shell/frame.tsx`       | The `Icon` of the `BrandMark`                                          |
-| `apps/android/`           | The Android app's name and app id ([The Android app](android.md#make-it-the-products-app)) |
-| `apps/ios/`               | The iOS app's name and bundle id ([The iOS app](ios.md#make-it-the-products-app)) |
+| `apps/spa/index.html`     | `<title>` and `apple-mobile-web-app-title`                                                                                                  |
+| `apps/admin/index.html`   | `<title>`                                                                                                                                   |
+| `libs/ui/shell/frame.tsx` | The `Icon` of the `BrandMark`                                                                                                               |
+| `apps/android/`           | The Android app's name and app id ([The Android app](android.md#make-it-the-products-app))                                                  |
+| `apps/ios/`               | The iOS app's name and bundle id ([The iOS app](ios.md#make-it-the-products-app))                                                           |
 
 The browser specs read `PRODUCT_NAME`, so they pass unchanged after a rename. These unit tests
 check the name: `libs/ui/admin/frame.test.tsx` and `libs/ui/profile/account.test.tsx`.
@@ -275,14 +282,14 @@ responses. Expect `orchard` for the personal server and `orchard-operator` for t
 
 The pictures carry no mark. Replace each with the product's own, at the same size and name:
 
-| Picture                       | Files                                                          |
-| ----------------------------- | -------------------------------------------------------------- |
-| The app's favicons            | `apps/spa/public/favicon.svg`, `favicon.ico`, `favicon-96x96.png` |
-| The home screen icons         | `apps/spa/public/apple-touch-icon.png`, `img/android/`, `img/pwa/` |
-| The admin app's favicon       | `apps/admin/public/favicon.svg`                                |
-| The website's favicon         | `apps/mpa/static/favicon.svg`                                  |
-| The Android app's icon        | `apps/android/android/app/src/main/res/mipmap-*/` ([how](android.md#make-it-the-products-app)) |
-| The iOS app's icon            | `apps/ios/ios/App/App/Assets.xcassets/AppIcon.appiconset/` ([how](ios.md#make-it-the-products-app)) |
+| Picture                 | Files                                                                                               |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| The app's favicons      | `apps/spa/public/favicon.svg`, `favicon.ico`, `favicon-96x96.png`                                   |
+| The home screen icons   | `apps/spa/public/apple-touch-icon.png`, `img/android/`, `img/pwa/`                                  |
+| The admin app's favicon | `apps/admin/public/favicon.svg`                                                                     |
+| The website's favicon   | `apps/mpa/static/favicon.svg`                                                                       |
+| The Android app's icon  | `apps/android/android/app/src/main/res/mipmap-*/` ([how](android.md#make-it-the-products-app))      |
+| The iOS app's icon      | `apps/ios/ios/App/App/Assets.xcassets/AppIcon.appiconset/` ([how](ios.md#make-it-the-products-app)) |
 
 **The brand colour.** Seed's purple, hue 305°, is `--color-primary` and `--color-accent` in
 `libs/ui/brand.css`, which the app, the admin app and the website all load. Set the product's own
@@ -292,21 +299,21 @@ read no `oklch()`, and the newsletter's buttons take it. The newsletter's header
 
 ## Settings
 
-| Do     | What                                     | Where                                                   |
-| ------ | ---------------------------------------- | ------------------------------------------------------- |
-| Set    | The crawler policy                       | `ROBOTS_POLICY` in `apps/mpa/config.ts`                 |
-| Set    | The languages the website serves         | `SITE_LANGUAGES` in `libs/domain/identity/preferences.ts` |
-| Set    | Analytics ids ([Analytics](analytics.md)) | `MPA_UMAMI_ORIGIN`, `MPA_UMAMI_WEBSITE_ID` in the env file |
-| Set    | Domains and the demo ([demo](demo.md))   | `MPA_DOMAIN`, `DOMAIN`, `DEMO_MODE` in the env file     |
-| Set    | The address the Android app opens        | `server.url` in `apps/android/capacitor.config.json`: `https://` and `DOMAIN` |
-| Set    | The address the iOS app opens            | `server.url` in `apps/ios/capacitor.config.json` and `WKAppBoundDomains` in `apps/ios/ios/App/App/Info.plist` ([how](ios.md#make-it-the-products-app)) |
-| Set    | A website with no customers              | `SPA=false` ([Without the SPA](apps.md#without-the-spa)) |
-| Replace | What the demo's banner asks a guest to try | `apps/spa/src/guest-task.ts`, its test and `GuestScreens.demoTask` in `i18n/app/` |
-| Set    | A product without the notes example      | `NOTES=false` and `SPA_NOTES=false` (below)             |
-| Set    | Where release images go                  | `IMAGE_PREFIX` in `.woodpecker/release.yml`             |
-| Set    | The optional billing guide link          | `ADMIN_BILLING_SETUP_URL` in `apps/admin/src/modules/billing/module.tsx` |
-| Set    | The Stats guide link                     | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin/stats-screen.tsx` |
-| Set    | The app events guide link                | `ADMIN_APP_EVENTS_SETUP_URL` in `libs/ui/admin/stats-activation.tsx` |
+| Do      | What                                       | Where                                                                                                                                                  |
+| ------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Set     | The crawler policy                         | `ROBOTS_POLICY` in `apps/mpa/config.ts`                                                                                                                |
+| Set     | The languages the website serves           | `SITE_LANGUAGES` in `libs/domain/identity/preferences.ts`                                                                                              |
+| Set     | Analytics ids ([Analytics](analytics.md))  | `MPA_UMAMI_ORIGIN`, `MPA_UMAMI_WEBSITE_ID` in the env file                                                                                             |
+| Set     | Domains and the demo ([demo](demo.md))     | `MPA_DOMAIN`, `DOMAIN`, `DEMO_MODE` in the env file                                                                                                    |
+| Set     | The address the Android app opens          | `server.url` in `apps/android/capacitor.config.json`: `https://` and `DOMAIN`                                                                          |
+| Set     | The address the iOS app opens              | `server.url` in `apps/ios/capacitor.config.json` and `WKAppBoundDomains` in `apps/ios/ios/App/App/Info.plist` ([how](ios.md#make-it-the-products-app)) |
+| Set     | A website with no customers                | `SPA=false` ([Without the SPA](apps.md#without-the-spa))                                                                                               |
+| Replace | What the demo's banner asks a guest to try | `apps/spa/src/guest-task.ts`, its test and `GuestScreens.demoTask` in `i18n/app/`                                                                      |
+| Set     | A product without the notes example        | `NOTES=false` and `SPA_NOTES=false` (below)                                                                                                            |
+| Set     | Where release images go                    | `IMAGE_PREFIX` in `.woodpecker/release.yml`                                                                                                            |
+| Set     | The optional billing guide link            | `ADMIN_BILLING_SETUP_URL` in `apps/admin/src/modules/billing/module.tsx`                                                                               |
+| Set     | The Stats guide link                       | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin/stats-screen.tsx`                                                                                            |
+| Set     | The app events guide link                  | `ADMIN_APP_EVENTS_SETUP_URL` in `libs/ui/admin/stats-activation.tsx`                                                                                   |
 
 `NOTES=false` turns the notes example off while its files stay as Seed has them, so later syncs
 merge cleanly. The API then answers 404 to every note and note attachment route, including the

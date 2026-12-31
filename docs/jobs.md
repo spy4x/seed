@@ -17,12 +17,12 @@ a reset mail back. `SLOW_JOB_KINDS` and `BULK_JOB_KINDS` (`libs/server/jobs/regi
 kinds of the first two, and `OUTBOX_LANES` (`libs/server/jobs/wiring.ts`) gives each kind to exactly
 one lane.
 
-| Lane  | Kinds                                                                                  |
-| ----- | -------------------------------------------------------------------------------------- |
-| Image | `files.image-process`, `files.image-widths` (`SLOW_JOB_KINDS`)                          |
+| Lane  | Kinds                                                                                                                                                                                                                                           |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Image | `files.image-process`, `files.image-widths` (`SLOW_JOB_KINDS`)                                                                                                                                                                                  |
 | Bulk  | the newsletter send, weekly digest mail, the data export build, the import read and commit, the blog share-results read and the one-off `blog.share-read`, the blog video send, the referral rewards and the outbox clean-up (`BULK_JOB_KINDS`) |
-| Push  | `push.notification`                                                                    |
-| Main  | every other job, and every group change                                                |
+| Push  | `push.notification`                                                                                                                                                                                                                             |
+| Main  | every other job, and every group change                                                                                                                                                                                                         |
 
 The bulk jobs run one at a time among themselves, so an import's read still comes before its
 commit. A new job that takes seconds belongs in `SLOW_JOB_KINDS` if it processes images, and
@@ -79,8 +79,9 @@ whatever its kind: the API installs the source once (`traceJobsFrom`), and a job
 request (the worker, a cron tick) records none. The worker runs each job with a logger
 (`deps.log`) whose lines carry `requestId`, `jobId` and `kind`, and writes a job's failed-attempt
 lines through it, so one query on the request id from an error body finds them. A job's other
-lines go through it too: those it writes to `mail.log` (plain text, whose `error: `, `warn: ` or
-`warning: ` prefix sets the level and is dropped) and the nightly cleanup's. The worker's own
+lines go through it too: those it writes to `mail.log` (plain text, whose `error:`, `warn:` or
+`warning:` prefix, including a following space, sets the level and is dropped) and the nightly
+cleanup's. The worker's own
 `mail.log` outside a job run is still plain text
 ([#2285](https://github.com/spy4x/seed/issues/2285)).
 

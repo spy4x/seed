@@ -33,15 +33,15 @@ That covers the account menu's sign-out, the two-factor step's sign-out, a sign-
 the server, and an account deletion. A write still in the queue is lost, so the app asks first
 ([below](#signing-out-with-unsent-changes)). What the server owns comes back at the next sign-in.
 
-| Kept key                            | Why                                                                 |
-| ----------------------------------- | ------------------------------------------------------------------- |
-| `auth:sign-out-owed`                | A sign-out the server has not accepted yet.                         |
-| `offline:owed-deletion`             | A person whose copies the device has not deleted yet.               |
-| `offline:owed-queues`               | Discarded queues the device has yet to delete.                       |
-| `offline:kept-queue`                | The person whose queue a server-ended session kept.                 |
-| `offline:signed-out`                | Marks a chosen sign-out, which another tab respects.                |
+| Kept key                                        | Why                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------- |
+| `auth:sign-out-owed`                            | A sign-out the server has not accepted yet.                         |
+| `offline:owed-deletion`                         | A person whose copies the device has not deleted yet.               |
+| `offline:owed-queues`                           | Discarded queues the device has yet to delete.                      |
+| `offline:kept-queue`                            | The person whose queue a server-ended session kept.                 |
+| `offline:signed-out`                            | Marks a chosen sign-out, which another tab respects.                |
 | `theme`, `language`, `install-prompt-dismissed` | The device's own answers.                                           |
-| `last-sign-in`                      | The masked hint the sign-in page shows. "Not you? Forget" drops it. |
+| `last-sign-in`                                  | The masked hint the sign-in page shows. "Not you? Forget" drops it. |
 
 **Deletion takes a moment.** Before it starts, the person's id goes into `offline:owed-deletion`.
 It is removed only after the device deleted the copies. A page closed in between leaves the id, and

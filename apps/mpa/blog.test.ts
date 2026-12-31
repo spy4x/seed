@@ -453,6 +453,21 @@ describe("a blog post", () => {
     expect(body).toMatch(/data-e2e="blog-post-body"><div class="pc-prose[ "]/)
   })
 
+  it("dims an SVG drawing in a post in dark mode as it dims a cover, not a screenshot (#3066)", async () => {
+    const css = await Deno.readTextFile(new URL(`./styles.css`, import.meta.url))
+    const { segments } = renderBlogBody(`![A light drawing](/shots/drawing.svg)`)
+    const post = { ...FULL, segments }
+    const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
+
+    const dimmed = css.match(/\.dark\s+:is\(([^{]*)\) \{\s*filter: brightness/)?.[1]
+    expect(dimmed?.split(`, `)).toEqual([
+      `.blog-cover`,
+      `.blog-covers img`,
+      `[data-e2e="blog-post-body"] > .pc-prose img[src$=".svg"]`,
+    ])
+    expect(body).toMatch(/<img [^>]*src="\/shots\/drawing\.svg"/)
+  })
+
   it("puts In short before the cover, so a phone shows it on the first screen (#807)", async () => {
     const { body } = await blogSite(answers(FULL)).then(({ get }) => get("/blog/cron-jobs"))
     const inShort = body.search(/>\s*In short\s*</)
