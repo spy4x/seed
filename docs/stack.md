@@ -241,7 +241,8 @@ again on every call.
 The stack is VictoriaMetrics for metrics and VictoriaLogs for logs, the same as the owner's
 servers run, with Grafana on top. The API and the worker write their log to standard output, and
 Deno's built-in OpenTelemetry sends their runtime metrics to vmagent over OTLP (below). They know
-no mode, only vmagent's address.
+no mode, only vmagent's address. The worker may also know the operators' ntfy topic (`ALERT_NTFY_*`,
+[Alerts](#alerts)), for alerts it sends itself.
 
 Two parts ship them, in the bundled and the external mode:
 
