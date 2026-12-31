@@ -28,6 +28,7 @@ import {
 } from "../../apps/api/services/sign-in-device.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
+import { MailTransport } from "../../libs/server/mail/mail.ts"
 import { createOutboxProcessor } from "../../libs/server/jobs/wiring.ts"
 import { MAILED_CODE_MAX_GUESSES } from "../../libs/server/auth/mailed-codes.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
@@ -151,6 +152,7 @@ async function createFixture(sql: postgres.Sql): Promise<Fixture> {
       }),
       emailCodeFailures: openLockout,
       requestEmailCode: () => Promise.resolve(),
+      mail: { transport: MailTransport.Console },
     }),
   )
   const store = createPostgresAuthStore(sql)
