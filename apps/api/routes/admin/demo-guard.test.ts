@@ -81,6 +81,16 @@ const REFUSED: readonly string[] = [
   // Operator tokens: a token would let an agent into the operator area from anywhere.
   `/operator-tokens`,
   `/operator-tokens/${ID}`,
+  // A group's files: removing one answers the names of the others.
+  `/groups/${ID}/files/${ID}/remove`,
+]
+
+/** The reads the account is refused: a visitor's group can hold a real file. */
+const REFUSED_READS: readonly string[] = [
+  `/groups/${ID}/files`,
+  `/groups/${ID}/files/${ID}/thumbnail`,
+  `/groups/${ID}/files/${ID}/open`,
+  `/groups/${ID}/files/${ID}/download`,
 ]
 
 /** Operator-area actions on the demo's own data, which the nightly wipe puts back. */
@@ -95,7 +105,6 @@ const ALLOWED: readonly string[] = [
   `/users/42/devices/7/remove`,
   `/users/42/weekly-digest/off`,
   `/api-tokens/${ID}/revoke`,
-  `/groups/${ID}/files/${ID}/remove`,
   `/groups/${ID}/invitations/${ID}/revoke`,
   `/groups/${ID}/members/42/remove`,
   `/groups/${ID}/transfer`,
@@ -106,6 +115,14 @@ const ALLOWED: readonly string[] = [
 Deno.test("isRefusedInDemo refuses every action that reaches past the demo's own data", () => {
   for (const path of REFUSED) {
     for (const method of [`POST`, `PUT`, `PATCH`, `DELETE`]) {
+      expect(isRefusedInDemo(method, `/api/admin${path}`), `${method} ${path}`).toBe(true)
+    }
+  }
+})
+
+Deno.test("isRefusedInDemo refuses reading any group's files", () => {
+  for (const path of REFUSED_READS) {
+    for (const method of [`GET`, `HEAD`]) {
       expect(isRefusedInDemo(method, `/api/admin${path}`), `${method} ${path}`).toBe(true)
     }
   }
@@ -124,13 +141,34 @@ Deno.test("isRefusedInDemo sees through encoded, doubled, trailing and upper-cas
   ) {
     expect(isRefusedInDemo(`POST`, path), path).toBe(true)
   }
+  for (
+    const path of [
+      `/api/admin//groups/${ID}//files`,
+      `/api/admin/groups/${ID}%2Ffiles`,
+      `/api/admin/groups/${ID}/files/`,
+      `/api/admin/Groups/${ID}/FILES/${ID}/open`,
+      `/api/admin/groups/${ID}/%66iles/${ID}/download`,
+    ]
+  ) {
+    expect(isRefusedInDemo(`GET`, path), path).toBe(true)
+  }
 })
 
 Deno.test("isRefusedInDemo lets the demo's own data be read and changed", () => {
   for (const path of ALLOWED) {
     expect(isRefusedInDemo(`POST`, `/api/admin${path}`), `POST ${path}`).toBe(false)
   }
-  for (const path of [`/blog/posts`, `/billing/${ID}`, `/catalog/items`, `/jobs/${ID}`]) {
+  for (
+    const path of [
+      `/blog/posts`,
+      `/billing/${ID}`,
+      `/catalog/items`,
+      `/jobs/${ID}`,
+      `/groups`,
+      `/groups/${ID}`,
+      `/groups/${ID}/widgets/x`,
+    ]
+  ) {
     expect(isRefusedInDemo(`GET`, `/api/admin${path}`), `GET ${path}`).toBe(false)
     expect(isRefusedInDemo(`HEAD`, `/api/admin${path}`), `HEAD ${path}`).toBe(false)
   }

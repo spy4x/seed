@@ -417,6 +417,7 @@ describe("the public demo's admin account", () => {
       .post(`/blog/posts`, (c) => (reached.push(`post`), c.json({})))
       .post(`/blog/comments/:id/approve`, (c) => (reached.push(`approve`), c.json({})))
       .post(`/users/:id/block`, (c) => (reached.push(`block`), c.json({})))
+      .get(`/groups/:id/files/:fileId/open`, (c) => (reached.push(`open`), c.body(`%PDF`)))
     const route = createAdminRoute({
       auth: testSessionGuards(),
       mutationGuards: testMutationGuards,
@@ -448,6 +449,25 @@ describe("the public demo's admin account", () => {
 
     expect(response.status).toBe(403)
     expect(reached).toEqual([])
+  })
+
+  const FILE =
+    `${API_URL}/admin/groups/019a2f6c-0c00-7000-8000-00000000d002/files/${`019a2f6c-0c00-7000-8000-00000000d003`}/open`
+
+  it("is refused a group's file with 403, and the module never runs", async () => {
+    const { app, reached } = demoApp(7)
+    for (const method of [`GET`, `HEAD`]) {
+      const response = await app.request(FILE, { method, headers: sameOriginHeaders })
+      expect(response.status, method).toBe(403)
+    }
+    expect(reached).toEqual([])
+  })
+
+  it("leaves a group's file open to every other operator", async () => {
+    const { app, reached } = demoApp(8)
+    const response = await app.request(FILE, { headers: sameOriginHeaders })
+    expect(response.status).toBe(200)
+    expect(reached).toEqual([`open`])
   })
 
   it("acts on the demo's own data, marked as the public account", async () => {

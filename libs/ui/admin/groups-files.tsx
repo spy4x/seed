@@ -96,7 +96,7 @@ const FILE_SEARCH_ID = `admin-group-files-q`
 export function Files(
   props: AdminGroupScreenProps & { detail: AdminGroupDetail; deleted: boolean },
 ): JSX.Element {
-  const { files, filesError, fileFilter, detail, deleted, dialog, pending } = props
+  const { files, filesError, filesRefused, fileFilter, detail, deleted, dialog, pending } = props
   const format = useFormat()
   const t = useAdminText()
   const count = useRef<HTMLParagraphElement>(null)
@@ -153,6 +153,13 @@ export function Files(
 
   const body = (() => {
     if (!files) {
+      if (filesError && filesRefused) {
+        return (
+          <Card data-e2e="admin-group-files-refused">
+            <EmptyState inset description={filesError} />
+          </Card>
+        )
+      }
       return filesError
         ? (
           <Stack gap="sm" class="items-start" data-e2e="admin-group-files-error">
@@ -214,7 +221,7 @@ export function Files(
 
   return (
     <Stack gap="sm">
-      {!none && (
+      {!none && !filesRefused && (
         <div ref={search}>
           <ScreenForm
             pending={files === null && !filesError}

@@ -214,6 +214,7 @@ function groupProps(extra: Partial<AdminGroupScreenProps> = {}): AdminGroupScree
     error: null,
     files: null,
     filesError: null,
+    filesRefused: false,
     fileFilter: { query: ``, page: 1 },
     onFileFilter: noop,
     onRetryFiles: noop,
