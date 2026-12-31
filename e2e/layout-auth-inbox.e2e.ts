@@ -58,12 +58,13 @@ async function signUp(request: APIRequestContext, email: string) {
 }
 
 test.describe("layout of the signed-out cards and the inbox", () => {
-  test("sign-in, sign-up, forgot-password and subscribe sit in a padded 28 rem column with a full-width button", async ({ page }) => {
-    test.setTimeout(240_000)
-    for (const { width, scheme } of VIEWS) {
-      await page.setViewportSize({ width, height: 900 })
-      await page.emulateMedia({ colorScheme: scheme })
-      for (const path of ["/sign-in", "/sign-up", "/forgot-password", "/subscribe"]) {
+  // One test per page: all four in one test took nearly its whole limit on a busy host.
+  for (const path of ["/sign-in", "/sign-up", "/forgot-password", "/subscribe"]) {
+    test(`${path} sits in a padded 28 rem column with a full-width button`, async ({ page }) => {
+      test.setTimeout(240_000)
+      for (const { width, scheme } of VIEWS) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.emulateMedia({ colorScheme: scheme })
         const view = `${path} at ${width} px, ${scheme}`
         const card = page.locator("main .pc-card").first()
         await gotoApp(page, path, card.locator("button[type=submit]"))
@@ -90,8 +91,8 @@ test.describe("layout of the signed-out cards and the inbox", () => {
           fullPage: true,
         })
       }
-    }
-  })
+    })
+  }
 
   test("the inbox shares the 48 rem column and marks the unread row", async ({ page, browser, request }) => {
     test.setTimeout(240_000)
