@@ -125,9 +125,9 @@ Deno.test("the note widgets' numbers against Postgres", async (t) => {
       ).toEqual([1, 2])
       // Havana's clocks go from 01:00 back to 00:00 on November 1st, so that midnight comes at
       // 04:00Z and again at 05:00Z; 04:30Z is already the 1st.
-      const havana = ["2026-11-01T03:59:00Z", "2026-11-01T04:30:00Z"]
-      expect(await oneDay("America/Havana", "2026-11-01", havana)).toEqual([1, 2])
-      expect(await oneDay("America/Havana", "2026-10-31", havana)).toEqual([1, 1])
+      const havana = ["2015-11-01T03:59:00Z", "2015-11-01T04:30:00Z"]
+      expect(await oneDay("America/Havana", "2015-11-01", havana)).toEqual([1, 2])
+      expect(await oneDay("America/Havana", "2015-10-31", havana)).toEqual([1, 1])
     })
 
     await t.step("reads only the range's live notes and the deleted ones", async () => {
