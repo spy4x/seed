@@ -320,7 +320,8 @@ it owns, the plan it is given and the plan it subscribes to; on a tie the owned 
 shown. The plan belongs to the group, so a transfer of ownership keeps it.
 
 **What ends it.** Only a full refund. A chargeback (a dispute the buyer opens with their bank) does
-not end an owned plan. [Handle the dispute in Stripe](billing-operator.md#chargebacks).
+not end an owned plan. [Handle the dispute in Stripe](billing-operator.md#chargebacks), which also
+says how to get an alert.
 
 **Add one.** Add the product to `PRODUCTS`, its price variable to the settings, and its price id
 in `productRefs` (`libs/server/billing/setup.ts`), as `credits` does. Name it in the message
