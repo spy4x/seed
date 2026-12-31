@@ -13,7 +13,7 @@ export interface ComposePlan {
   /** The services this run keeps at no container, such as the SPA with `SPA=false`. */
   off: string[]
   /**
-   * In development, for `up` and `down`: the run of `volumes-owner` (compose.shared.yml) that
+   * In development, for `up` and `down`: the run of `volumes-owner` (compose.dev.yml) that
    * hands `.volumes` to `DEV_USER`. Before an `up` it covers only Garage's folder, because the
    * stack may be running and Postgres cannot read files it no longer owns; after a `down` it
    * covers all of `.volumes`.

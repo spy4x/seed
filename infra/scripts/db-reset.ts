@@ -192,9 +192,10 @@ async function runTask(task: string): Promise<void> {
  */
 const RESTART_TASK = "compose restart pgbouncer api worker"
 
-async function restartServices(): Promise<void> {
+/** A reset's restart step. Never rejects: a failure is reported. `run` is replaced by tests. */
+export async function restartServices(run = runTask): Promise<void> {
   try {
-    await runTask(RESTART_TASK)
+    await run(RESTART_TASK)
   } catch (error) {
     console.warn(
       `⚠️ Could not restart PgBouncer, the API and the worker (${

@@ -1391,7 +1391,9 @@ export default {
   "Notes.deletedLoading": "削除したメモを読み込んでいます…",
   "Notes.deletedEmpty": "削除したメモはありません",
   "Notes.loading": "メモを読み込んでいます…",
+  "Notes.loadMore": "さらに読み込む",
   "Notes.offlineUnavailable": "メモはまだオフラインで利用できません",
+  "Notes.olderOffline": "以前のメモを表示するにはインターネットに接続してください。",
   "Notes.offlineHint":
     "インターネットに接続して、このグループのメモをこの端末に読み込んでください。",
   "Notes.empty": "まだメモがありません",

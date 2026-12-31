@@ -405,11 +405,11 @@ describe("the group overview", () => {
     const range = () => find("[data-e2e=overview-range]")
     await mount(READY, { singleKeys: true })
     expect(range().getAttribute("aria-keyshortcuts")).toBe("D")
-    expect(range().querySelector("[data-hotkey-hint]")?.textContent).toBe("D")
+    expect(range().nextElementSibling?.querySelector("[data-hotkey-hint]")?.textContent).toBe("D")
     await act(() => render(null, root!))
     await mount(READY, { singleKeys: false })
     expect(range().hasAttribute("aria-keyshortcuts")).toBe(false)
-    expect(range().querySelector("[data-hotkey-hint]")).toBe(null)
+    expect(document.querySelector("[data-hotkey-hint]")).toBe(null)
   })
 
   it("returns focus to More actions when Customise closes with Done or the ✕", async () => {

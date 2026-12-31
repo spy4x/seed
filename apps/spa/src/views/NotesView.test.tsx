@@ -229,6 +229,149 @@ describe("NotesView", () => {
       })
     }
 
+    it("lets you load each page without scrolling when no notes match", async () => {
+      const original = { loadMore: notesStore.loadMore, cursor: notesStore.nextCursor.value }
+      const more = () => root!.querySelector<HTMLButtonElement>("[data-e2e=notes-more]")
+      let reads = 0
+      try {
+        notesStore.nextCursor.value = "page-two"
+        notesStore.loadMore = () => {
+          reads++
+          notesStore.nextCursor.value = reads === 1 ? "page-three" : null
+          return Promise.resolve()
+        }
+        await mountAt("/notes?q=missing")
+        expect(more()?.textContent).toBe("Load more")
+        expect(reads).toBe(0)
+        more()!.focus()
+        await act(() => more()!.click())
+        expect(reads).toBe(1)
+        expect(document.activeElement).toBe(more())
+        await act(() => more()!.click())
+        expect(reads).toBe(2)
+        expect(more()).toBeNull()
+        expect(document.activeElement?.getAttribute("data-e2e")).toBe("filter-search")
+      } finally {
+        notesStore.loadMore = original.loadMore
+        notesStore.nextCursor.value = original.cursor
+      }
+    })
+
+    it("focuses the first new match in display order, even on the last page", async () => {
+      const original = notesStore.notes.value
+      const cursor = notesStore.nextCursor.value
+      const load = notesStore.loadMore
+      const more = () => root!.querySelector<HTMLButtonElement>("[data-e2e=notes-more]")!
+      const alpha = { ...original[0], id: "0193a5c0-0000-7000-8000-000000000003", title: "Trip A" }
+      const beta = { ...alpha, id: "0193a5c0-0000-7000-8000-000000000004", title: "Trip B" }
+      const gamma = { ...alpha, id: "0193a5c0-0000-7000-8000-000000000005", title: "Trip C" }
+      try {
+        notesStore.nextCursor.value = "two"
+        notesStore.loadMore = () => {
+          const second = notesStore.nextCursor.value === "two"
+          const page = second ? [gamma, alpha] : [beta]
+          notesStore.notes.value = [...notesStore.notes.value, ...page]
+          notesStore.nextCursor.value = second ? "three" : null
+          return Promise.resolve()
+        }
+        await mountAt("/notes?q=trip&sort=title&dir=asc")
+        for (const note of [alpha, beta]) {
+          more().focus()
+          await act(() => more().click())
+          expect(document.activeElement?.closest("[role=listitem]")?.getAttribute("data-e2e"))
+            .toBe(`note-${note.id}`)
+        }
+      } finally {
+        notesStore.notes.value = original
+        notesStore.nextCursor.value = cursor
+        notesStore.loadMore = load
+      }
+    })
+
+    it("leaves focus where you moved it while loading and on later updates", async () => {
+      const original = notesStore.notes.value
+      const cursor = notesStore.nextCursor.value
+      const load = notesStore.loadMore
+      try {
+        notesStore.nextCursor.value = "two"
+        notesStore.loadMore = () => Promise.resolve()
+        await mountAt("/notes?q=trip")
+        const more = root!.querySelector<HTMLButtonElement>("[data-e2e=notes-more]")!
+        more.focus()
+        await act(() => more.click())
+        root!.querySelector<HTMLInputElement>("[data-e2e=filter-search]")!.focus()
+        await act(() => {
+          notesStore.notes.value = [{ ...original[0], title: "Trip" }]
+          notesStore.nextCursor.value = "three"
+        })
+        expect(document.activeElement?.getAttribute("data-e2e")).toBe("filter-search")
+        more.focus()
+        await act(() => {
+          notesStore.nextCursor.value = "four"
+        })
+        expect(document.activeElement === more).toBe(true)
+      } finally {
+        notesStore.notes.value = original
+        notesStore.nextCursor.value = cursor
+        notesStore.loadMore = load
+      }
+    })
+
+    it("requests another page at the end of the unfiltered list", async () => {
+      const original = { loadMore: notesStore.loadMore, cursor: notesStore.nextCursor.value }
+      const Observer = globalThis.IntersectionObserver
+      let reachEnd: (() => void) | undefined
+      let reads = 0
+      try {
+        Object.assign(globalThis, {
+          IntersectionObserver: class {
+            constructor(private receive: (entries: { isIntersecting: boolean }[]) => void) {}
+            observe(element: Element) {
+              if (element.getAttribute("aria-hidden") === "true") {
+                reachEnd = () => this.receive([{ isIntersecting: true }])
+              }
+            }
+            disconnect() {}
+          },
+        })
+        notesStore.nextCursor.value = "page-two"
+        notesStore.loadMore = () => {
+          reads++
+          return Promise.resolve()
+        }
+        await mountAt("/notes")
+        expect(root!.querySelector("[data-e2e=notes-more]")).toBeNull()
+        expect(reads).toBe(0)
+        expect(reachEnd).toBeDefined()
+        reachEnd!()
+        expect(reads).toBe(1)
+        const first = reachEnd
+        await act(() => {
+          notesStore.nextCursor.value = "page-three"
+        })
+        expect(reachEnd).not.toBe(first)
+      } finally {
+        globalThis.IntersectionObserver = Observer
+        notesStore.loadMore = original.loadMore
+        notesStore.nextCursor.value = original.cursor
+      }
+    })
+
+    it("explains the saved window until online notes return", async () => {
+      const original = notesStore.windowState.value
+      try {
+        notesStore.windowState.value = "saved"
+        await mountAt("/notes")
+        expect(root!.textContent).toContain("Connect to see older notes.")
+        await act(() => {
+          notesStore.windowState.value = "online"
+        })
+        expect(root!.textContent).not.toContain("Connect to see older notes.")
+      } finally {
+        notesStore.windowState.value = original
+      }
+    })
+
     it("reuses the notes while typing and searches changed notes immediately", async () => {
       const saved = notesStore.notes.value
       let reads = 0
