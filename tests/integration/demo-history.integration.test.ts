@@ -60,6 +60,22 @@ import { wipeDatabase } from "../../apps/worker/demo/wipe.ts"
 const withDemo = populatedOnce((sql) => seedDemo(sql, OPTIONS))
 const withDevelopment = populatedOnce((sql) => seedDemo(sql, DEV_OPTIONS))
 
+Deno.test("the demo gives a paid subscription a dispute until the wipe", async () => {
+  await withDemo(async (sql) => {
+    expect(
+      await sql`
+      SELECT d.dispute_id FROM billing_disputes d
+      WHERE d.status = 'needs_response' AND d.evidence_due_by > d.occurred_at
+        AND EXISTS (
+          SELECT 1 FROM billing_invoices i WHERE d.payment_intent_id = 'pi_fake_' || i.subscription_id
+        )
+    `,
+    ).toHaveLength(1)
+    await wipeDatabase(sql)
+    expect(await sql`SELECT * FROM billing_disputes`).toHaveLength(0)
+  })
+})
+
 Deno.test("the demo seed gives each successful payment a receipt until the wipe", async () => {
   await withDemo(async (sql) => {
     const receipts = await sql`

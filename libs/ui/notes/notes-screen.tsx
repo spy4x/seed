@@ -136,7 +136,7 @@ export interface NotesScreenProps {
   onFiltersChange?: (filters: NoteFilters) => void
   /** Clears the tags, author and "Created by me" filters at once, as one change of the address. */
   onClearFilters?: () => void
-  /** The members the "Author" menu offers. Left out or empty, there is no "Author" menu. */
+  /** The "Author" menu also includes the selected author when absent from these members. */
   authors?: readonly NoteAuthor[]
   /** The person's own id, for "Created by me". Left out, there is no such toggle. */
   youId?: string | null
@@ -295,7 +295,7 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
     setFocusAfter({ id: note.id, index: positions.get(note.id) ?? -1 })
   const change = (next: Partial<NoteFilters>) => props.onFiltersChange?.({ ...filters, ...next })
   const showBar = !deletedMode && !selecting && props.onFiltersChange !== undefined &&
-    allNotes.length > 0
+    (allNotes.length > 0 || filters.author !== null)
 
   const list = (
     <NotesList
