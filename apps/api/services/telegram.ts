@@ -48,7 +48,12 @@ export function createTelegramLinkService(
 
     prepare: (code, telegramUserId) =>
       db.begin(async (tx) => {
-        const userId = await consumeTelegramLinkCode(tx.authStore, code, now())
+        const userId = await consumeTelegramLinkCode(
+          tx.authStore,
+          code,
+          now(),
+          (id) => tx.lockUser(id),
+        )
         if (userId === null) return null
         const label = await tx.telegram.describe(userId)
         if (label === null) return null
@@ -67,6 +72,7 @@ export function createTelegramLinkService(
           token,
           telegramUserId,
           now(),
+          (id) => tx.lockUser(id),
         )
         if (userId === null) return `stale`
         const { outcome, released } = await tx.telegram.link(userId, telegramUserId)

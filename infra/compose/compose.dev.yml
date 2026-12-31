@@ -140,6 +140,42 @@ services:
   errors:
     user: "${DEV_USER:-1000:1000}"
 
+  # Never started by `up`, and in this file only, so production does not define it: `deno task
+  # compose` runs it when ENV=dev (compose-plan.ts). After `down` it hands all of `.volumes` to
+  # `DEV_USER`: Postgres and Valkey write it as their own users, so `git worktree remove` could not
+  # delete it. Both images take their data back at their next start, as root before they drop to
+  # their own user. Before `up` it hands over only `/volumes/garage` (Garage runs as DEV_USER,
+  # above, and an older checkout wrote that folder as root): the stack may be running, and a
+  # running Postgres cannot read files it no longer owns.
+  volumes-owner:
+    # The base image, built here: only compose.shared.yml names containers and images, so Compose
+    # names both after the project. The build cache holds its layers once deno-base was built.
+    build:
+      context: ../..
+      dockerfile: Dockerfile.base
+      args:
+        - DENO_VERSION=${DENO_VERSION}
+    profiles:
+      - donotstart
+    user: "0:0"
+    # CHOWN changes a file's owner, and DAC_READ_SEARCH lets root open another user's 0700 folder
+    # (Postgres's) to reach the files in it.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+    entrypoint: [ 'chown', '-R', '${DEV_USER:-1000:1000}' ]
+    command: [ '/volumes' ]
+    volumes:
+      # Read by every data service, each with its own SELinux label, so labels are off here.
+      - ../../.volumes:/volumes
+      # Created here when missing, so Garage's own mount does not create it as root first.
+      - ../../.volumes/garage:/volumes/garage
+    security_opt:
+      - label=disable
+    network_mode: none
+
 networks:
   proxy:
     external: true

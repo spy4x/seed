@@ -101,6 +101,39 @@ describe(`shareTarget`, () => {
       .not.toHaveProperty(`error`)
   })
 
+  it(`answers a broken % code in a Bluesky account as not a post, and decodes a whole one`, () => {
+    expect(shareTarget(`bluesky`, `https://bsky.app/profile/%zz/post/3kxyz`, ``))
+      .toEqual({
+        error: `The link is not a Bluesky post (https://bsky.app/profile/name.bsky.social/post/…).`,
+      })
+    expect(shareTarget(`bluesky`, `https://bsky.app/profile/did%3Aplc%3Aabc123/post/3kxyz`, ``))
+      .toEqual({ kind: `bluesky`, uri: `at://did:plc:abc123/app.bsky.feed.post/3kxyz` })
+  })
+
+  it(`takes a punycode top-level domain from Bluesky, Mastodon and Hashnode`, () => {
+    for (const handle of [`seed.xn--p1ai`, `SEED.XN--P1AI`]) {
+      expect(shareTarget(`bluesky`, `https://bsky.app/profile/${handle}/post/3kxyz`, ``))
+        .toEqual({ kind: `bluesky`, uri: `at://seed.xn--p1ai/app.bsky.feed.post/3kxyz` })
+    }
+    expect(shareTarget(`mastodon`, `https://social.xn--p1ai/@you/123`, `@you@social.xn--p1ai`))
+      .toEqual({ kind: `mastodon`, instanceUrl: `https://social.xn--p1ai`, statusId: `123` })
+    expect(shareTarget(`hashnode`, `https://blog.xn--p1ai/post`, ``))
+      .toEqual({ kind: `hashnode`, host: `blog.xn--p1ai`, slug: `post` })
+  })
+
+  it(`still refuses a numeric, bare or hyphen-ended top level and a private host`, () => {
+    const tooLong = `xn--${`a`.repeat(60)}`
+    for (const top of [`123`, `xn--`, `xn--p1ai-`, tooLong]) {
+      expect(shareTarget(`bluesky`, `https://bsky.app/profile/seed.${top}/post/3kxyz`, ``))
+        .toHaveProperty(`error`)
+    }
+    for (const host of [`127.0.0.1`, `10.0.0.1`, `localhost`, `intranet`, `[::1]`]) {
+      expect(shareTarget(`mastodon`, `https://${host}/@you/123`, `@you@${host}`))
+        .toHaveProperty(`error`)
+      expect(shareTarget(`hashnode`, `https://${host}/post`, ``)).toHaveProperty(`error`)
+    }
+  })
+
   it(`takes a Hashnode post's host and slug`, () => {
     expect(shareTarget(`hashnode`, `https://blog.example.com/backups`, ``))
       .toEqual({ kind: `hashnode`, host: `blog.example.com`, slug: `backups` })

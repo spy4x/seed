@@ -238,10 +238,14 @@ describe("AdminBlogVideoScreen", () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogVideoScreen {...props(calls)} />)
     const tabs = [...document.querySelectorAll("[data-e2e=admin-blog-video-tab]")]
-    // Each tab's text ends with its hotkey hint.
-    expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("aria-selected")])).toEqual([
-      ["Video1", "true"],
-      ["Short2", "false"],
+    expect(tabs.map((tab) => [
+      tab.textContent,
+      tab.getAttribute("aria-selected"),
+      tab.getAttribute("aria-keyshortcuts"),
+      tab.nextElementSibling?.querySelector("[data-hotkey-hint]")?.textContent,
+    ])).toEqual([
+      ["Video", "true", "1", "1"],
+      ["Short", "false", "2", "2"],
     ])
     await act(() => {
       tabs[1]!.dispatchEvent(
@@ -249,6 +253,14 @@ describe("AdminBlogVideoScreen", () => {
       )
     })
     expect(calls).toContainEqual(["kind", PostVideoKind.SHORT])
+    await mount(<AdminBlogVideoScreen {...props(calls, { kind: PostVideoKind.SHORT })} />)
+    expect(find("[role=tab][aria-selected=true]").textContent).toBe("Short")
+    await act(() => {
+      window.document.body.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key: "1", bubbles: true }),
+      )
+    })
+    expect(calls).toContainEqual(["kind", PostVideoKind.VIDEO])
   })
 
   it("says it is loading while the cuts are read", async () => {

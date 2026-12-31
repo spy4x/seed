@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eceae6" />
+      <stop offset="0.72" stop-color="#dedbd5" />
+      <stop offset="1" stop-color="#cfcbc4" />
+    </linearGradient>
+    <radialGradient id="light" cx="0.42" cy="0.34" r="0.6">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.65" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="floor">
+      <stop offset="0" stop-color="#3a342c" stop-opacity="0.3" />
+      <stop offset="1" stop-color="#3a342c" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sides" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity="0.3" />
+      <stop offset="0.28" stop-color="#000" stop-opacity="0" />
+      <stop offset="0.42" stop-color="#fff" stop-opacity="0.06" />
+      <stop offset="0.72" stop-color="#000" stop-opacity="0" />
+      <stop offset="1" stop-color="#000" stop-opacity="0.34" />
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="11" />
+    </filter>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="18" />
+    </filter>
+    <path id="shirt"
+      d="M350 276 C382 344 518 344 550 276 L642 308 C690 328 728 384 772 468 L682 526 C666 500 650 478 636 464 C626 560 624 650 630 730 C636 810 642 880 644 938 C560 958 340 958 256 938 C258 880 264 810 270 730 C276 650 274 560 264 464 C250 478 234 500 218 526 L128 468 C172 384 210 328 258 308 Z" />
+    <clipPath id="clip">
+      <use href="#shirt" />
+    </clipPath>
+  </defs>
+
+  <rect width="900" height="1200" fill="url(#wall)" />
+  <rect width="900" height="1200" fill="url(#light)" />
+  <ellipse cx="450" cy="988" rx="290" ry="30" fill="url(#floor)" />
+  <use href="#shirt" fill="#4a4238" opacity="0.28" transform="translate(12 20)"
+    filter="url(#drop)" />
+
+  <!-- inside of the back, seen through the neck -->
+  <path d="M350 276 C390 250 510 250 550 276 C520 346 380 346 350 276 Z" fill="#1d3a25" />
+  <use href="#shirt" fill="#2f5d3a" />
+  <g clip-path="url(#clip)">
+    <rect x="120" y="250" width="660" height="720" fill="url(#sides)" />
+    <g filter="url(#blur)" fill="none" stroke-linecap="round">
+      <path d="M266 470 C300 540 318 620 312 700" stroke="#000" stroke-width="18" opacity="0.22" />
+      <path d="M636 470 C596 560 590 640 600 720" stroke="#000" stroke-width="18" opacity="0.2" />
+      <path d="M300 880 C350 840 390 810 420 750" stroke="#000" stroke-width="14" opacity="0.14" />
+      <path d="M322 884 C372 846 408 816 438 760" stroke="#fff" stroke-width="12" opacity="0.1" />
+      <path d="M600 900 C560 860 540 800 540 730" stroke="#000" stroke-width="14" opacity="0.14" />
+      <path d="M230 360 C260 380 280 420 278 462" stroke="#fff" stroke-width="16" opacity="0.14" />
+    </g>
+    <!-- sleeve seams and hems -->
+    <g fill="none" stroke="#14301d" stroke-width="3" opacity="0.75">
+      <path d="M636 310 C662 360 656 420 636 464" />
+      <path d="M264 310 C238 360 244 420 264 464" />
+      <path d="M240 916 C340 938 560 938 660 916" />
+      <path d="M758 452 L668 510" />
+      <path d="M142 452 L232 510" />
+    </g>
+    <g fill="none" stroke="#a9c4a9" stroke-width="1.5" stroke-dasharray="7 5" opacity="0.45">
+      <path d="M240 908 C340 930 560 930 660 908" />
+      <path d="M753 445 L663 503" />
+      <path d="M147 445 L237 503" />
+    </g>
+  </g>
+  <!-- ribbed collar -->
+  <path d="M350 276 C382 344 518 344 550 276" fill="none" stroke="#27502f" stroke-width="22" />
+  <path d="M350 276 C382 344 518 344 550 276" fill="none" stroke="#14301d" stroke-width="20"
+    stroke-dasharray="2 6" opacity="0.55" />
+  <path d="M344 288 C378 366 522 366 556 288" fill="none" stroke="#14301d" stroke-width="2.5"
+    opacity="0.6" />
+
+  <!-- the seedling -->
+  <g transform="translate(450 492)">
+    <path d="M0 58 C-2 34 0 16 0 0" fill="none" stroke="#dfe8c9" stroke-width="7"
+      stroke-linecap="round" />
+    <path d="M0 8 C-8 -28 -38 -40 -62 -34 C-56 -4 -30 14 0 8 Z" fill="#dfe8c9" />
+    <path d="M0 0 C6 -42 36 -60 66 -56 C62 -22 36 0 0 0 Z" fill="#c4d9a0" />
+    <path d="M-30 60 C-12 52 12 52 30 60" fill="none" stroke="#dfe8c9" stroke-width="6"
+      stroke-linecap="round" />
+  </g>
+</svg>

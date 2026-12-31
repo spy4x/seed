@@ -42,7 +42,8 @@
  * database up when files are pending. With backups off that stops the deploy, unless
  * `--allow-no-backup` accepts, for this deploy only, that no new copy exists. A failed build, check
  * or backup leaves the app's directory and its containers untouched. When safe, the check also
- * starts a candidate and moves public reads to it until the live start succeeds. Then rsync the
+ * starts a candidate and moves public reads to it until the live start succeeds. With pending
+ * migrations on supported stacks, it verifies maintenance and stops the API and worker. Then rsync the
  * staging directory into the app's directory on the server with the
  * same filters and `--delete` (excluded files, `.volumes` and the web push keys among them, are
  * never deleted, so a file placed by hand under `apps/`, `libs/` or `infra/` survives only if it

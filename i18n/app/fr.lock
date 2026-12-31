@@ -1277,6 +1277,7 @@ Notes.deletedLoading	1ead9372c1d1fa4a
 Notes.empty	a092ad6b8be0202c
 Notes.emptyHint	3ba0308377acd63e
 Notes.import	2476165d642a94bf
+Notes.loadMore	ac8991ef01019cf5
 Notes.loading	d38fae38cdbf6a2e
 Notes.manageTags	0b4ee5593a9d6a63
 Notes.move	6ecc3df6bffdd06c
@@ -1290,6 +1291,7 @@ Notes.noMatch	b12bf76b1de4f737
 Notes.noMatchHint	fb9fda84cebb8a3a
 Notes.offlineHint	12eb9221ab45cb49
 Notes.offlineUnavailable	234dd4ff16d6f948
+Notes.olderOffline	82f677600b55ae6f
 Notes.open	ed077f3d8125d60d
 Notes.readOnly	792b11c2f1ca4240
 Notes.restore	a76e13b9839270eb
