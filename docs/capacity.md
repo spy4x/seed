@@ -33,13 +33,13 @@ back on one machine, each twice, with everything else the same: Postgres 18.6 fr
 one change to build: Alpine 3.22 no longer has the `libheif-aom` package that `Dockerfile.base`
 installs, so the runs dropped it (it writes AVIF, which the scenarios never do).
 
-| Part     | What ran                                                                                         |
-| -------- | ------------------------------------------------------------------------------------------------ |
-| Machine  | AMD Ryzen 9 8945HS (8 cores, 16 threads), 91 GB RAM, Docker 29.10.1. Other work ran too.         |
-| Postgres | 18.6 and 19.0, each held to 2 CPUs and 2 GB, `max_connections=30`, behind PgBouncer.             |
-| API      | Held to 1 CPU and 512 MB, in development mode, without Traefik.                                  |
-| Worker   | Held to half a CPU.                                                                              |
-| k6       | 2.3.0 in its container, on the same machine.                                                     |
+| Part     | What ran                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------- |
+| Machine  | AMD Ryzen 9 8945HS (8 cores, 16 threads), 91 GB RAM, Docker 29.10.1. Other work ran too. |
+| Postgres | 18.6 and 19.0, each held to 2 CPUs and 2 GB, `max_connections=30`, behind PgBouncer.     |
+| API      | Held to 1 CPU and 512 MB, in development mode, without Traefik.                          |
+| Worker   | Held to half a CPU.                                                                      |
+| k6       | 2.3.0 in its container, on the same machine.                                             |
 
 The machine is shared with CI agents and other stacks, so its load differed from run to run. The
 1-minute load average, in 16 threads, when each run started: 17.2 and 8.7 for Postgres 19, and

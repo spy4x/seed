@@ -31,22 +31,22 @@ The billing guides:
 Set these in `infra/envs/.env` (development) or `infra/envs/.env.prod` (the server). Compose passes
 them to the API and the worker.
 
-| Variable                      | What it does                                                   | Default                      |
-| ----------------------------- | -------------------------------------------------------------- | ---------------------------- |
-| `BILLING_PROVIDER`            | `stripe`, `off` or `fake` (development only).                  | `off`; `fake` with `ENV=dev` |
-| `STRIPE_SECRET_KEY`           | Stripe's secret key. `sk_test_…` in test mode.                 | none                         |
-| `STRIPE_WEBHOOK_SECRET`       | The signing secret of the webhook endpoint, `whsec_…`.         | none                         |
-| `STRIPE_PRICE_PRO`            | The id of the Pro plan's price in Stripe, `price_…`.           | none                         |
-| `STRIPE_PRICE_PRO_YEARLY`     | Pro's yearly price id; only when Pro has a `yearlyAmount`.     | none                         |
-| `STRIPE_PRICE_PRO_FOUNDING`   | Founding monthly price id ([founding rate](#sell-a-founding-rate)). | none                    |
-| `STRIPE_PRICE_PRO_FOUNDING_YEARLY` | Founding yearly price id; only with a yearly founding amount. | none                    |
-| `BILLING_GRACE_DAYS`          | Days a group keeps its plan after a failed payment. 0 to 90.   | `7`                          |
-| `BILLING_TRIAL_REQUIRES_CARD` | `true` or `false`: whether a trial's checkout asks for a card. | `true`                       |
-| `BILLING_PROMOTION_CODES` | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes). | `false` |
-| `BILLING_TAX` | `true` or `false`: whether checkout collects [tax with Stripe Tax](#tax-eu-and-uk-vat). | `false` |
-| `BILLING_REFERRALS` | `true` or `false`: whether owners get a [referral link](#referrals) and both groups a free month. | `false` |
-| `STRIPE_PRICE_CREDITS` | The price id of the [one-time](#one-time-purchases) `credits` product. | none |
-| `BILLING_MANAGED_PAYMENTS` | `true` or `false`: whether Stripe sells as [merchant of record](#managed-payments). | `false` |
+| Variable                           | What it does                                                                                      | Default                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `BILLING_PROVIDER`                 | `stripe`, `off` or `fake` (development only).                                                     | `off`; `fake` with `ENV=dev` |
+| `STRIPE_SECRET_KEY`                | Stripe's secret key. `sk_test_…` in test mode.                                                    | none                         |
+| `STRIPE_WEBHOOK_SECRET`            | The signing secret of the webhook endpoint, `whsec_…`.                                            | none                         |
+| `STRIPE_PRICE_PRO`                 | The id of the Pro plan's price in Stripe, `price_…`.                                              | none                         |
+| `STRIPE_PRICE_PRO_YEARLY`          | Pro's yearly price id; only when Pro has a `yearlyAmount`.                                        | none                         |
+| `STRIPE_PRICE_PRO_FOUNDING`        | Founding monthly price id ([founding rate](#sell-a-founding-rate)).                               | none                         |
+| `STRIPE_PRICE_PRO_FOUNDING_YEARLY` | Founding yearly price id; only with a yearly founding amount.                                     | none                         |
+| `BILLING_GRACE_DAYS`               | Days a group keeps its plan after a failed payment. 0 to 90.                                      | `7`                          |
+| `BILLING_TRIAL_REQUIRES_CARD`      | `true` or `false`: whether a trial's checkout asks for a card.                                    | `true`                       |
+| `BILLING_PROMOTION_CODES`          | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes).                   | `false`                      |
+| `BILLING_TAX`                      | `true` or `false`: whether checkout collects [tax with Stripe Tax](#tax-eu-and-uk-vat).           | `false`                      |
+| `BILLING_REFERRALS`                | `true` or `false`: whether owners get a [referral link](#referrals) and both groups a free month. | `false`                      |
+| `STRIPE_PRICE_CREDITS`             | The price id of the [one-time](#one-time-purchases) `credits` product.                            | none                         |
+| `BILLING_MANAGED_PAYMENTS`         | `true` or `false`: whether Stripe sells as [merchant of record](#managed-payments).               | `false`                      |
 
 What each provider does:
 

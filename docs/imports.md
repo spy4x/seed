@@ -67,15 +67,15 @@ The list never shows the file, its name, its cells, or the options and choices a
 
 ## The steps
 
-| Status       | What happened                                                                   |
-| ------------ | ------------------------------------------------------------------------------- |
-| `READING`    | Uploaded. The read job has not finished.                                        |
-| `READY`      | Read: the header, the first 20 rows, the row count and a guessed mapping. Also after a save the plan refused: `refusal` says which limit. |
-| `NEEDS_INPUT` | The kind's read asked the person for something. `input` says what; the file stays. |
-| `FAILED`     | The file could not be read, or a save was refused for a reason other than the plan. `failure` says why. |
-| `COMMITTING` | The person saved it. The commit job is writing the records.                     |
-| `COMMITTED`  | The records are written, as one batch. Rows left out are counted.               |
-| `UNDONE`     | The batch was removed the way its kind removes records (notes go to the trash). |
+| Status        | What happened                                                                                                                             |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `READING`     | Uploaded. The read job has not finished.                                                                                                  |
+| `READY`       | Read: the header, the first 20 rows, the row count and a guessed mapping. Also after a save the plan refused: `refusal` says which limit. |
+| `NEEDS_INPUT` | The kind's read asked the person for something. `input` says what; the file stays.                                                        |
+| `FAILED`      | The file could not be read, or a save was refused for a reason other than the plan. `failure` says why.                                   |
+| `COMMITTING`  | The person saved it. The commit job is writing the records.                                                                               |
+| `COMMITTED`   | The records are written, as one batch. Rows left out are counted.                                                                         |
+| `UNDONE`      | The batch was removed the way its kind removes records (notes go to the trash).                                                           |
 
 The file's bytes are kept in `imports.file` only while they are needed. They are dropped, with the
 preview's first 20 rows (`imports.sample`), when the import is saved or fails. Nightly cleanup
@@ -90,16 +90,16 @@ Saved and undone imports stay until their group or their uploader goes.
 
 Under `/api/groups/:groupId/imports`, over HTTP only, because a file is an upload:
 
-| Request                                              | Answer                                                         |
-| ---------------------------------------------------- | -------------------------------------------------------------- |
-| `POST /?kind=notes&name=notes.csv&options=…`, file   | 201 with the import. The body is the file, at most 5 MiB.      |
-| `GET /`                                              | The person's own imports in the group, newest first, up to 50. |
-| `GET /:importId`                                     | One import, with its preview.                                  |
-| `POST /:importId/check`, `{ mapping }`               | Every refused row (up to 100, 10 errors each). Saves nothing. 429 `IMPORT_BUSY` while another check of the import runs. |
+| Request                                                  | Answer                                                                                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /?kind=notes&name=notes.csv&options=…`, file       | 201 with the import. The body is the file, at most 5 MiB.                                                                       |
+| `GET /`                                                  | The person's own imports in the group, newest first, up to 50.                                                                  |
+| `GET /:importId`                                         | One import, with its preview.                                                                                                   |
+| `POST /:importId/check`, `{ mapping }`                   | Every refused row (up to 100, 10 errors each). Saves nothing. 429 `IMPORT_BUSY` while another check of the import runs.         |
 | `POST /:importId/commit`, `{ mapping, choices?, keep? }` | 202 with the import, without its preview. The commit job saves it. 429 `IMPORT_BUSY` while another save of the import reads it. |
-| `POST /:importId/options`, `{ options }`             | 202 with the import, reading again. Only from `NEEDS_INPUT`.   |
-| `POST /:importId/undo`                               | The import, undone, in the same request, without its preview.  |
-| `DELETE /:importId`                                  | 204. Cancels a `READY` or `NEEDS_INPUT` import: deletes it and its file. |
+| `POST /:importId/options`, `{ options }`                 | 202 with the import, reading again. Only from `NEEDS_INPUT`.                                                                    |
+| `POST /:importId/undo`                                   | The import, undone, in the same request, without its preview.                                                                   |
+| `DELETE /:importId`                                      | 204. Cancels a `READY` or `NEEDS_INPUT` import: deletes it and its file.                                                        |
 
 A mapping is the field's key to the zero-based column: `{ "title": 0, "body": 1 }`. A field the
 kind lacks, a column past the file and an unmapped required field are refused with 400 before

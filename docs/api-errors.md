@@ -24,14 +24,14 @@ You need:
 }
 ```
 
-| Part        | Always | What it says                                                                  |
-| ----------- | ------ | ----------------------------------------------------------------------------- |
-| `code`      | yes    | One of the eight codes below. The status follows from it                      |
-| `message`   | yes    | One English sentence for API clients, logs and screens not translated yet     |
-| `reason`    | no     | The feature's finer name for the refusal, such as `GROUP_NOT_FOUND`           |
-| `fields`    | no     | Each failed field's code and rule, by path                                    |
-| `details`   | no     | JSON a client acts on, such as the plan a refusal names                       |
-| `requestId` | no     | The request log's id: [find a failing request](find-a-failing-request.md)     |
+| Part        | Always | What it says                                                              |
+| ----------- | ------ | ------------------------------------------------------------------------- |
+| `code`      | yes    | One of the eight codes below. The status follows from it                  |
+| `message`   | yes    | One English sentence for API clients, logs and screens not translated yet |
+| `reason`    | no     | The feature's finer name for the refusal, such as `GROUP_NOT_FOUND`       |
+| `fields`    | no     | Each failed field's code and rule, by path                                |
+| `details`   | no     | JSON a client acts on, such as the plan a refusal names                   |
+| `requestId` | no     | The request log's id: [find a failing request](find-a-failing-request.md) |
 
 An OAuth refusal on `/token` and `/revoke` (`apps/api/routes/mcp-oauth.ts`) has OAuth's shape
 instead, `{ "error", "error_description" }`, because an OAuth client reads no other. A 429 or a 500
@@ -106,11 +106,11 @@ For a body a schema refused, it answers with `validationResponse(c, errors)`. Bo
 
 ## Read one
 
-| Client                  | How it reads the error                                                     |
-| ----------------------- | -------------------------------------------------------------------------- |
-| `apiFetch`              | `error.code`, `error.message`, `error.reason` and `error.fields`           |
-| Plain `fetch`           | `readApiError` from `@domain/errors`; `null` for a body not from the API   |
-| The socket              | `RealtimeRequestError`, with `code`, `message`, `reason`, `fields`, `details` |
+| Client        | How it reads the error                                                        |
+| ------------- | ----------------------------------------------------------------------------- |
+| `apiFetch`    | `error.code`, `error.message`, `error.reason` and `error.fields`              |
+| Plain `fetch` | `readApiError` from `@domain/errors`; `null` for a body not from the API      |
+| The socket    | `RealtimeRequestError`, with `code`, `message`, `reason`, `fields`, `details` |
 
 `apiFetch` comes from `@spy4x/platform/api`. Use plain `fetch` when you need `details`. On the
 socket, `details.code` repeats the reason, since the library's retry rule reads it.

@@ -25,22 +25,22 @@ It does not report a fixed address registered before a plain parameter, such as 
 before `/users/:id`, because that is usually meant. Write a parameter's fixed values into the route,
 as in `:asset{captions|thumbnail}`, and the test checks each of them.
 
-| Id              | Pages                                                       | API under `/api/admin` |
-| --------------- | ----------------------------------------------------------- | ---------------------- |
-| `dashboard`     | `/`                                                         | `GET /stats`           |
-| `stats`         | `/stats`                                                    | `GET /website-stats`   |
-| `users`         | `/users`, `/users/:id`                                      | `/users/*`             |
-| `groups`        | `/groups`, `/groups/:id`                                    | `/groups/*`            |
-| `billing`       | `/billing`, `/billing/never-paid`, `/billing/:groupId`                             | `/billing/*`           |
-| `newsletter`    | `/newsletter`                                               | `/newsletter/*`        |
-| `blog`          | `/blog`, `/blog/new`, `/blog/:id`, `/blog/:id/sharing`, `/blog/channels` and `/:id`, `/blog/comments` | `/blog/*`              |
-| `contact-links` | `/contact-links`, `/contact-links/new`, `/contact-links/:id` | `/contact-links*`      |
-| `catalog`       | `/catalog`, `/catalog/:id`, `/catalog/categories` and `/:id`, `/catalog/sources` and `/:id` | `/catalog*`, `GET /website-stats/items/:id` |
-| `feedback`      | `/feedback`                                                 | `/feedback*`           |
-| `audit`         | `/audit`                                                    | `/audit*`              |
-| `jobs`          | `/jobs`, `/jobs/:id`                                        | `/jobs*`               |
-| `imports`       | `/imports`                                                  | `GET /imports`         |
-| `system`        | `/system`                                                   | `/system*`             |
+| Id              | Pages                                                                                                                 | API under `/api/admin`                                                           |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `dashboard`     | `/`                                                                                                                   | `GET /stats`                                                                     |
+| `stats`         | `/stats`                                                                                                              | `GET /website-stats`                                                             |
+| `users`         | `/users`, `/users/:id`                                                                                                | `/users/*`                                                                       |
+| `groups`        | `/groups`, `/groups/:id`                                                                                              | `/groups/*`                                                                      |
+| `billing`       | `/billing`, `/billing/never-paid`, `/billing/:groupId`                                                                | `/billing/*`                                                                     |
+| `newsletter`    | `/newsletter`                                                                                                         | `/newsletter/*`                                                                  |
+| `blog`          | `/blog`, `/blog/new`, `/blog/:id`, `/blog/:id/sharing`, `/blog/channels` and `/:id`, `/blog/comments`                 | `/blog/*`                                                                        |
+| `contact-links` | `/contact-links`, `/contact-links/new`, `/contact-links/:id`                                                          | `/contact-links*`                                                                |
+| `catalog`       | `/catalog`, `/catalog/:id`, `/catalog/categories` and `/:id`, `/catalog/sources` and `/:id`                           | `/catalog*`, `GET /website-stats/items/:id`                                      |
+| `feedback`      | `/feedback`                                                                                                           | `/feedback*`                                                                     |
+| `audit`         | `/audit`                                                                                                              | `/audit*`                                                                        |
+| `jobs`          | `/jobs`, `/jobs/:id`                                                                                                  | `/jobs*`                                                                         |
+| `imports`       | `/imports`                                                                                                            | `GET /imports`                                                                   |
+| `system`        | `/system`                                                                                                             | `/system*`                                                                       |
 | `api-tokens`    | `/api-tokens`, `/api-tokens/upload` and `/upload/new`, `/api-tokens/operator` and `/operator/new`, `/api-tokens/apps` | `/api-tokens*`, `/app-credentials*`, `/blog/upload-tokens*`, `/operator-tokens*` |
 
 In **Feedback**, choose **Preview testimonial** on a message marked **May quote**. The preview
@@ -86,13 +86,13 @@ not mounted and `GET /api/admin/modules` leaves it out. The catalog is the one o
 
 ## The files of a module
 
-| Where                                    | What it holds                                                      |
-| ---------------------------------------- | ------------------------------------------------------------------ |
-| `apps/admin/src/modules/<id>/module.tsx` | The `AdminModule`: `id`, `nav`, `routes` and optional `personTabs` |
+| Where                                    | What it holds                                                       |
+| ---------------------------------------- | ------------------------------------------------------------------- |
+| `apps/admin/src/modules/<id>/module.tsx` | The `AdminModule`: `id`, `nav`, `routes` and optional `personTabs`  |
 | `apps/admin/src/modules/<id>/state.ts`   | State the module's pages share, over `context.request`, with a test |
-| `libs/ui/admin/<id>-screen.tsx`          | The screens: props in, callbacks out                               |
-| `apps/api/routes/admin/<id>.ts`          | The `AdminApiModule`: `id` and `routes(context)`, a Hono app       |
-| `libs/server/<area>/admin-<id>.ts`       | The SQL, when the module reads anything                            |
+| `libs/ui/admin/<id>-screen.tsx`          | The screens: props in, callbacks out                                |
+| `apps/api/routes/admin/<id>.ts`          | The `AdminApiModule`: `id` and `routes(context)`, a Hono app        |
+| `libs/server/<area>/admin-<id>.ts`       | The SQL, when the module reads anything                             |
 
 `nav` holds the rail entry's name, first page and icon. A module with a key in `ADMIN_GO_KEYS`
 (`apps/admin/src/shortcuts.ts`) gets a `g` sequence and a Go to command in the Ctrl K palette;
@@ -108,13 +108,13 @@ page's `c` action in `ADMIN_PAGE_ACTIONS` gets its command without that.
 
 Each page is a view that gets the `AdminContext`:
 
-| Field        | What it is                                                     |
-| ------------ | -------------------------------------------------------------- |
-| `request`    | The API on the app's own origin. A 401 signs the app out       |
-| `toasts`     | The app's toasts                                               |
-| `operator`   | The signed-in operator                                         |
-| `navigate`   | The router's navigate                                          |
-| `personTabs` | Every module's tabs for a person's page                        |
+| Field        | What it is                                               |
+| ------------ | -------------------------------------------------------- |
+| `request`    | The API on the app's own origin. A 401 signs the app out |
+| `toasts`     | The app's toasts                                         |
+| `operator`   | The signed-in operator                                   |
+| `navigate`   | The router's navigate                                    |
+| `personTabs` | Every module's tabs for a person's page                  |
 
 A view keeps its own state. The users module keeps one store per context, so a new session starts
 empty.

@@ -468,10 +468,10 @@ Create the cron once per repository, as the nightly one:
 
 ## Deploy on every push to main
 
-Deploys run from a developer's machine with `deno task deploy` ([Deploy an
-update](deploy-updates.md)) until a product turns on `.woodpecker/deploy.yml.example`. Then every
-push to the default branch that passes `ci.yml` deploys itself the same way; a push runs no
-`ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
+Deploys run from a developer's machine with `deno task deploy`
+([Deploy an update](deploy-updates.md)) until a product turns on `.woodpecker/deploy.yml.example`.
+Then every push to the default branch that passes `ci.yml` deploys itself the same way; a push
+runs no `ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
 and deploys its own demo from `.woodpecker/demo-deploy.yml`, which a product deletes (paused while
 the demo runs on a machine CI may not reach).
 
@@ -481,12 +481,12 @@ the demo runs on a machine CI may not reach).
    `deploy_key.pub` to the deploy user's `~/.ssh/authorized_keys` on the server.
 3. In Woodpecker, open the repository's secrets and add four, each for the **push** event only:
 
-   | Secret | Value |
-   | --- | --- |
-   | `deploy_ssh_key` | The private key, `deploy_key`. |
-   | `deploy_ssh_config` | An SSH `Host` block named as `SSH_TO_SERVER`, with `HostName`, `Port` and `User`. |
-   | `deploy_known_hosts` | `ssh-keyscan -p <port> <host>`, checked against the server's own keys. |
-   | `deploy_env_key` | The contents of `.age/key.txt`, the key that decrypts the env files. |
+   | Secret               | Value                                                                             |
+   | -------------------- | --------------------------------------------------------------------------------- |
+   | `deploy_ssh_key`     | The private key, `deploy_key`.                                                    |
+   | `deploy_ssh_config`  | An SSH `Host` block named as `SSH_TO_SERVER`, with `HostName`, `Port` and `User`. |
+   | `deploy_known_hosts` | `ssh-keyscan -p <port> <host>`, checked against the server's own keys.            |
+   | `deploy_env_key`     | The contents of `.age/key.txt`, the key that decrypts the env files.              |
 
 4. Delete the local copies of `deploy_key` and `deploy_key.pub`, then merge the copy to the
    default branch. Its push pipeline is the first deploy. `gh pr checks` does not show it; the

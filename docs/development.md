@@ -7,93 +7,93 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 
 ## Tasks
 
-| Task                         | What it does                                                                                    |
-| ---------------------------- | ----------------------------------------------------------------------------------------------- |
-| **Set up and run**           |                                                                                                 |
-| `init`                       | Once after cloning: the env file with generated secrets, and the web push keys                  |
-| `link`                       | Installs a ts-libs or preact-components commit in this workspace                               |
-| `unlink`                     | Removes the links and installs the released library versions                                   |
-| `seed:sync`                  | [Sync a product with Seed](products.md#take-seeds-changes), or just list conflicts with `--preview` |
-| `dev`                        | Creates missing web push keys, starts Traefik unless one runs, then builds and starts the whole development stack |
-| `compose`                    | Runs Compose for the project. Refuses a start when a host port it needs is taken               |
-| `proxy:network`              | Creates the shared `proxy` network when it is missing                                           |
-| `proxy:start`                | Starts Traefik on its own, with the engine `CONTAINER_PROVIDER` names                           |
-| `proxy:stop`                 | Stops Traefik                                                                                   |
-| `vapid-key:create`           | Writes new web push keys to `infra/configs/vapid.json`                                          |
-| **Database**                 |                                                                                                 |
-| `db:migrate`                 | Applies the SQL migrations in `libs/server/db/migrations`                                       |
-| `db:seed`                    | Adds the demo data and the development administrator                                           |
-| `db:reset`                   | Drops, migrates and seeds a development database (`ENV=dev` only)                               |
-| `db:upgrade`                 | Once per server: moves the data from an older Postgres to 19 ([guide](postgres-upgrade.md))     |
-| `errors:setup`               | With the `errors` profile: makes GlitchTip's projects and fills the two DSNs ([guide](stack.md#error-tracking)) |
-| **Checks and tests**         |                                                                                                 |
-| `check`                      | `check:all` in a slot of `heavy.sh` (below the table)                                           |
-| `check:all`                  | Lint, format check, type check and unit tests; ends naming each step that failed                |
-| `fix`                        | Fixes lint findings and formats every file                                                      |
-| `fix-n-check`                | `fix`, then `check`                                                                             |
-| `lint:check`, `lint:fix`     | Lint, or lint and fix                                                                           |
-| `fmt:check`, `fmt:fix`       | Check the format, or format                                                                     |
-| `ts:check`                   | Type check, including tests, scripts, benchmarks and translations                              |
-| `audit`                      | Fails on a known advisory in a locked npm package; CI's `audit` step ([how to fix or accept one](woodpecker-ci-setup.md#overview)) |
-| `test`                       | Unit tests, in parallel; one file or folder too (below the table)                               |
-| `test:runtime`               | Unit tests without type checking, paired with `ts:check` in `check:all`                         |
-| `guards`                     | Fast checks that read the whole repository; run after the last merge of `main`, before review   |
-| `test:integration`           | Integration tests (Postgres, Valkey); one file or folder too                                    |
-| `test:integration:throwaway` | The same, against a Postgres and Valkey of their own, removed when it ends                      |
-| `test:backup`                | Backs a database up and restores it, in containers of its own                                   |
-| `test:files`                 | The file store against a Garage container of its own                                            |
-| `test:runtimes`              | The API, the worker and the website on Deno, Node and Bun, against a running Postgres and Valkey ([policy](runtime-policy.md)) |
-| `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                       |
-| `e2e:local`                  | The same browser tests against a stack of their own                                             |
-| `e2e:switched`               | The browser specs that need a stack started with a switch, one stack each ([guide](browser-tests.md#what-ci-runs)) |
-| `e2e:mpa`                    | The website's browser tests, against a Postgres and Valkey of their own; needs Docker or Podman |
-| `screens`                    | Screenshots of one route in two languages, two themes and three widths ([guide](browser-tests.md#look-at-a-screen)) |
-| `e2e:browser`                | Installs the Chromium of the pinned Playwright; stops a stalled download after ten minutes      |
-| `e2e:report`                 | Opens the report of the last browser test run                                                   |
-| `load`, `load:group`         | Load tests against the local stack ([capacity](capacity.md))                                    |
-| `hooks:install`              | Turns on `.githooks/pre-push` in every worktree: it refuses a push that fails its check         |
-| **Apps**                     |                                                                                                 |
-| `build`                      | Builds the SPA for production                                                                   |
-| `api:dev`, `api:prod`        | Starts the API, with or without reloading on change. Compose runs them                          |
-| `server:build`               | Bundles the API, the worker, the migration and the healthcheck into `dist/server`               |
-| `api:node`, `api:bun`        | Runs the API on Node or Bun, from that bundle                                                   |
-| `worker:node`, `worker:bun`  | Runs the worker on Node or Bun, from that bundle                                                |
-| `spa:dev`, `spa:build`       | Starts or builds the SPA                                                                        |
-| `admin:dev`, `admin:build`   | Starts or builds the admin app                                                                  |
-| `mpa:dev`, `mpa:build`       | Starts or builds the public website                                                             |
-| `mpa:start`, `mpa:check`     | Serves the built website, or checks it                                                          |
-| `mpa:node`, `mpa:bun`        | Builds the website and serves it on Node or Bun                                                 |
-| `changelog`                  | Reads the git history into `apps/mpa/changelog.json` for `/changelog`                           |
-| `lighthouse`                 | Measures the built website against its Lighthouse budget                                        |
-| `android:build`              | Builds the Android app's debug APK ([guide](android.md))                                       |
-| `ios:build`                  | Builds the iOS app for the simulator, on macOS with Xcode ([guide](ios.md))                     |
-| **Operate**                  |                                                                                                 |
-| `deploy`                     | Copies the production files to the server and starts them ([deploy](deploy.md))                 |
-| `staged`                     | Proves a replacement of the release, moves public reads to it and back ([guide](stack.md#private-release-probes)) |
-| `staged:rehearse`            | Runs `staged` against real Docker in a throwaway project of its own                             |
-| `user:role`                  | Gives a person a role by their address ([apps](apps.md#the-admin-app))                          |
-| `operator:create`            | Creates an administrator without mail ([access](operator-access.md#the-first-operator))         |
-| `signals`                    | Writes the day's scrubbed signals to `.signals/<date>/` ([guide](self-improving.md))            |
-| `signals:reports`            | Previews website reports in Umami. Add `--apply` to save them ([guide](analytics.md#configure-website-reports)) |
+| Task                         | What it does                                                                                                                                 |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Set up and run**           |                                                                                                                                              |
+| `init`                       | Once after cloning: the env file with generated secrets, and the web push keys                                                               |
+| `link`                       | Installs a ts-libs or preact-components commit in this workspace                                                                             |
+| `unlink`                     | Removes the links and installs the released library versions                                                                                 |
+| `seed:sync`                  | [Sync a product with Seed](products.md#take-seeds-changes), or just list conflicts with `--preview`                                          |
+| `dev`                        | Creates missing web push keys, starts Traefik unless one runs, then builds and starts the whole development stack                            |
+| `compose`                    | Runs Compose for the project. Refuses a start when a host port it needs is taken                                                             |
+| `proxy:network`              | Creates the shared `proxy` network when it is missing                                                                                        |
+| `proxy:start`                | Starts Traefik on its own, with the engine `CONTAINER_PROVIDER` names                                                                        |
+| `proxy:stop`                 | Stops Traefik                                                                                                                                |
+| `vapid-key:create`           | Writes new web push keys to `infra/configs/vapid.json`                                                                                       |
+| **Database**                 |                                                                                                                                              |
+| `db:migrate`                 | Applies the SQL migrations in `libs/server/db/migrations`                                                                                    |
+| `db:seed`                    | Adds the demo data and the development administrator                                                                                         |
+| `db:reset`                   | Drops, migrates and seeds a development database (`ENV=dev` only)                                                                            |
+| `db:upgrade`                 | Once per server: moves the data from an older Postgres to 19 ([guide](postgres-upgrade.md))                                                  |
+| `errors:setup`               | With the `errors` profile: makes GlitchTip's projects and fills the two DSNs ([guide](stack.md#error-tracking))                              |
+| **Checks and tests**         |                                                                                                                                              |
+| `check`                      | `check:all` in a slot of `heavy.sh` (below the table)                                                                                        |
+| `check:all`                  | Lint, format check, type check and unit tests; ends naming each step that failed                                                             |
+| `fix`                        | Fixes lint findings and formats every file                                                                                                   |
+| `fix-n-check`                | `fix`, then `check`                                                                                                                          |
+| `lint:check`, `lint:fix`     | Lint, or lint and fix                                                                                                                        |
+| `fmt:check`, `fmt:fix`       | Check the format, or format                                                                                                                  |
+| `ts:check`                   | Type check, including tests, scripts, benchmarks and translations                                                                            |
+| `audit`                      | Fails on a known advisory in a locked npm package; CI's `audit` step ([how to fix or accept one](woodpecker-ci-setup.md#overview))           |
+| `test`                       | Unit tests, in parallel; one file or folder too (below the table)                                                                            |
+| `test:runtime`               | Unit tests without type checking, paired with `ts:check` in `check:all`                                                                      |
+| `guards`                     | Fast checks that read the whole repository; run after the last merge of `main`, before review                                                |
+| `test:integration`           | Integration tests (Postgres, Valkey); one file or folder too                                                                                 |
+| `test:integration:throwaway` | The same, against a Postgres and Valkey of their own, removed when it ends                                                                   |
+| `test:backup`                | Backs a database up and restores it, in containers of its own                                                                                |
+| `test:files`                 | The file store against a Garage container of its own                                                                                         |
+| `test:runtimes`              | The API, the worker and the website on Deno, Node and Bun, against a running Postgres and Valkey ([policy](runtime-policy.md))               |
+| `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                                                                    |
+| `e2e:local`                  | The same browser tests against a stack of their own                                                                                          |
+| `e2e:switched`               | The browser specs that need a stack started with a switch, one stack each ([guide](browser-tests.md#what-ci-runs))                           |
+| `e2e:mpa`                    | The website's browser tests, against a Postgres and Valkey of their own; needs Docker or Podman                                              |
+| `screens`                    | Screenshots of one route in two languages, two themes and three widths ([guide](browser-tests.md#look-at-a-screen))                          |
+| `e2e:browser`                | Installs the Chromium of the pinned Playwright; stops a stalled download after ten minutes                                                   |
+| `e2e:report`                 | Opens the report of the last browser test run                                                                                                |
+| `load`, `load:group`         | Load tests against the local stack ([capacity](capacity.md))                                                                                 |
+| `hooks:install`              | Turns on `.githooks/pre-push` in every worktree: it refuses a push that fails its check                                                      |
+| **Apps**                     |                                                                                                                                              |
+| `build`                      | Builds the SPA for production                                                                                                                |
+| `api:dev`, `api:prod`        | Starts the API, with or without reloading on change. Compose runs them                                                                       |
+| `server:build`               | Bundles the API, the worker, the migration and the healthcheck into `dist/server`                                                            |
+| `api:node`, `api:bun`        | Runs the API on Node or Bun, from that bundle                                                                                                |
+| `worker:node`, `worker:bun`  | Runs the worker on Node or Bun, from that bundle                                                                                             |
+| `spa:dev`, `spa:build`       | Starts or builds the SPA                                                                                                                     |
+| `admin:dev`, `admin:build`   | Starts or builds the admin app                                                                                                               |
+| `mpa:dev`, `mpa:build`       | Starts or builds the public website                                                                                                          |
+| `mpa:start`, `mpa:check`     | Serves the built website, or checks it                                                                                                       |
+| `mpa:node`, `mpa:bun`        | Builds the website and serves it on Node or Bun                                                                                              |
+| `changelog`                  | Reads the git history into `apps/mpa/changelog.json` for `/changelog`                                                                        |
+| `lighthouse`                 | Measures the built website against its Lighthouse budget                                                                                     |
+| `android:build`              | Builds the Android app's debug APK ([guide](android.md))                                                                                     |
+| `ios:build`                  | Builds the iOS app for the simulator, on macOS with Xcode ([guide](ios.md))                                                                  |
+| **Operate**                  |                                                                                                                                              |
+| `deploy`                     | Copies the production files to the server and starts them ([deploy](deploy.md))                                                              |
+| `staged`                     | Proves a replacement of the release, moves public reads to it and back ([guide](stack.md#private-release-probes))                            |
+| `staged:rehearse`            | Runs `staged` against real Docker in a throwaway project of its own                                                                          |
+| `user:role`                  | Gives a person a role by their address ([apps](apps.md#the-admin-app))                                                                       |
+| `operator:create`            | Creates an administrator without mail ([access](operator-access.md#the-first-operator))                                                      |
+| `signals`                    | Writes the day's scrubbed signals to `.signals/<date>/` ([guide](self-improving.md))                                                         |
+| `signals:reports`            | Previews website reports in Umami. Add `--apply` to save them ([guide](analytics.md#configure-website-reports))                              |
 | `signals:tools`              | The review agent's tools, an MCP server: reads GitHub, posts scanned issues and comments, notifies ([guide](self-improving.md#reach-github)) |
-| `signals:notify`             | Sends one notice, `--title` and `--body`, through `SIGNALS_NOTIFY` ([guide](self-improving.md#tell-the-owner)) |
-| `linkedin:sign-in` | Signs in to LinkedIn and prints the env lines the worker posts with ([blog](blog.md#linkedin)) |
-| `youtube:sign-in` | Signs in to YouTube and prints the env lines the video upload will need ([blog](blog.md#youtube)) |
-| `subscribers:send`           | Queues an issue for a mailing list, in the worker container ([below](#mailing-list-issues))     |
-| `env:encrypt`, `env:decrypt` | Encrypts or decrypts the env files ([below](#env-files))                                        |
-| `env:status`, `env:keygen`   | Lists the env files and whether a key is present, or makes a new key                            |
-| **Other**                    |                                                                                                 |
-| `approval:css`               | Rebuilds the styles of the page that approves an app, after its markup or the theme changes     |
-| `i18n:stamp`                 | Records which English each translation was made from ([i18n](../i18n/TRANSLATING.md))           |
-| `video:admin`                | Records the website's admin panel video from a local stack                                      |
-| `demo-video`                 | Records the README's demo video into `media/demo`                                               |
-| `video:cut`                  | Cuts a talking-head recording into a long cut, one Short and drafts ([guide](video.md))         |
-| `video:test`                 | Runs `video:cut` end to end on a generated clip; needs ffmpeg ([guide](video.md))               |
-| `video:send`                 | Sends a `video:cut` folder to a blog post as a draft ([guide](video.md))                        |
-| `blog:cover`                 | Makes the SVG cover of one of Seed's own posts with an AI command-line tool ([guide](../libs/server/blog/seed-posts/README.md)) |
-| `blog:social`                | Prints the LinkedIn, Telegram and X texts of one of Seed's own posts ([guide](../libs/server/blog/seed-posts/README.md)) |
-| `agent-bench`                | Runs a standard task with a fresh Claude Code agent and records its cost ([guide](../bench/README.md)) |
-| `deps:check`, `deps:update`  | Lists outdated dependencies, or updates them one by one                                         |
+| `signals:notify`             | Sends one notice, `--title` and `--body`, through `SIGNALS_NOTIFY` ([guide](self-improving.md#tell-the-owner))                               |
+| `linkedin:sign-in`           | Signs in to LinkedIn and prints the env lines the worker posts with ([blog](blog.md#linkedin))                                               |
+| `youtube:sign-in`            | Signs in to YouTube and prints the env lines the video upload will need ([blog](blog.md#youtube))                                            |
+| `subscribers:send`           | Queues an issue for a mailing list, in the worker container ([below](#mailing-list-issues))                                                  |
+| `env:encrypt`, `env:decrypt` | Encrypts or decrypts the env files ([below](#env-files))                                                                                     |
+| `env:status`, `env:keygen`   | Lists the env files and whether a key is present, or makes a new key                                                                         |
+| **Other**                    |                                                                                                                                              |
+| `approval:css`               | Rebuilds the styles of the page that approves an app, after its markup or the theme changes                                                  |
+| `i18n:stamp`                 | Records which English each translation was made from ([i18n](../i18n/TRANSLATING.md))                                                        |
+| `video:admin`                | Records the website's admin panel video from a local stack                                                                                   |
+| `demo-video`                 | Records the README's demo video into `media/demo`                                                                                            |
+| `video:cut`                  | Cuts a talking-head recording into a long cut, one Short and drafts ([guide](video.md))                                                      |
+| `video:test`                 | Runs `video:cut` end to end on a generated clip; needs ffmpeg ([guide](video.md))                                                            |
+| `video:send`                 | Sends a `video:cut` folder to a blog post as a draft ([guide](video.md))                                                                     |
+| `blog:cover`                 | Makes the SVG cover of one of Seed's own posts with an AI command-line tool ([guide](../libs/server/blog/seed-posts/README.md))              |
+| `blog:social`                | Prints the LinkedIn, Telegram and X texts of one of Seed's own posts ([guide](../libs/server/blog/seed-posts/README.md))                     |
+| `agent-bench`                | Runs a standard task with a fresh Claude Code agent and records its cost ([guide](../bench/README.md))                                       |
+| `deps:check`, `deps:update`  | Lists outdated dependencies, or updates them one by one                                                                                      |
 
 `init` generates these secrets (`SECRETS` in `infra/scripts/init.ts`): `KV_PASSWORD`,
 `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `GARAGE_RPC_SECRET`, `GRAFANA_PASS`,
@@ -276,7 +276,7 @@ awk -F ' \\.\\.\\. ' '/^\.\/.* => .* \.\.\. ok \([0-9]+m?s\)$/ && NF == 2 {
 END { for (file in total) print total[file], file }' integration.log | sort -rn
 ```
 
-Check that the test row count matches Deno's passed count. Nested steps have an extra ` ... `
+Check that the test row count matches Deno's passed count. Nested steps have an extra `...`
 separator and their parent already includes their time. These sums use rounded durations and
 exclude work outside tests. The four workers overlap, so use Deno's summary for elapsed time.
 
@@ -357,12 +357,12 @@ Seed's own env files are committed encrypted, one value at a time, as `infra/env
 key in place, a fresh worktree of Seed starts after `deno task env:decrypt` and `deno task dev`,
 without `init`.
 
-| Task          | What it does                                                                     |
-| ------------- | -------------------------------------------------------------------------------- |
-| `env:decrypt` | Writes the plain files next to the `.age` ones, with the key in `.age/key.txt`   |
-| `env:encrypt` | Updates the `.age` files after you edit a plain one                              |
-| `env:keygen`  | Makes a new key in `.age/key.txt`. It never overwrites one                       |
-| `env:status`  | Lists the plain and encrypted env files, and whether a key is present            |
+| Task          | What it does                                                                   |
+| ------------- | ------------------------------------------------------------------------------ |
+| `env:decrypt` | Writes the plain files next to the `.age` ones, with the key in `.age/key.txt` |
+| `env:encrypt` | Updates the `.age` files after you edit a plain one                            |
+| `env:keygen`  | Makes a new key in `.age/key.txt`. It never overwrites one                     |
+| `env:status`  | Lists the plain and encrypted env files, and whether a key is present          |
 
 When the `.age` file is newer, `deno task deploy` warns and uses the local env file if no key is
 available. With a key, it stops if comparison fails or the values differ.

@@ -2,8 +2,8 @@
 
 How to make the first administrator of the admin app, give people roles, and open Grafana.
 
-**You need** a deployed server with the `admin` profile on ([Deploy the admin
-app](apps.md#deploy-the-admin-app)).
+**You need** a deployed server with the `admin` profile on
+([Deploy the admin app](apps.md#deploy-the-admin-app)).
 
 ## The first operator
 
