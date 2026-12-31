@@ -17,7 +17,8 @@ const WHOLE_TREE = /ls-files|["'`]grep["'`]/
  */
 const TOPICS: { named: RegExp; sample: string; others: Record<string, string> }[] = [
   {
-    named: /seed-posts|readSeedPosts/,
+    // `blog:social` is the task that prints a post's social texts.
+    named: /seed-posts|readSeedPosts|blog:social/,
     sample: `libs/server/blog/seed-posts/x.md`,
     others: {
       "apps/mpa/blog-covers.test.ts": `asks for a file outside the covers folder, by name`,

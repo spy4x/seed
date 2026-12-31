@@ -22,6 +22,7 @@ export const READERS: { pattern: RegExp; tests: string[] }[] = [
       `apps/mpa/og-cards.test.ts`,
       `apps/mpa/post-figures.test.tsx`,
       `apps/mpa/post-links.test.ts`,
+      `infra/scripts/blog-social.test.ts`,
       `libs/server/blog/seed-posts.test.ts`,
       `tests/no-uuid-v4.test.ts`,
     ],
