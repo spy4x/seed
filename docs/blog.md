@@ -451,6 +451,9 @@ stands just after the image. The control is hidden from the public demo's admin 
 - **Preview.** The admin's host does not serve the website's paths, so the Preview tab points each
   picture's `/blog/images/` address at `GET /api/admin/blog/images/<id>`. On the
   website such a picture links to its full-size file; in Preview it does not.
+- **Dark theme.** The website dims an SVG picture in a post the way it dims a cover, because a
+  drawing usually has a light background. A JPEG, PNG or WebP keeps its colours: it is usually a
+  screenshot or a photo. So save a light drawing as an `.svg` file (`apps/mpa/styles.css`).
 - **Errors.** The API's codes are the photo codes: `PHOTO_TYPE` (415), `PHOTO_TOO_LARGE` (413),
   `PHOTO_CONTENT` (400, the bytes are not the type) and `PHOTO_NOT_FOUND` (404).
 
