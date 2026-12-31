@@ -6,7 +6,7 @@ This page lists two facts of the deploy that readers look up. How to deploy is i
 | Fact           | What is true                                                                                                      | Where                                                    |
 | -------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Podman Compose | When Compose's `config` cannot be read, as with `podman-compose`, the deploy is one `compose up`, with no checks. | `infra/scripts/compose.ts`                               |
-| Image versions | Every image has a pinned version. The SPA and admin app also pin the nginx digest.                               | `apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod` |
+| Image versions | Every image has a pinned version. The SPA and admin app also pin the nginx digest.                                | `apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod` |
 
 ## Podman Compose
 

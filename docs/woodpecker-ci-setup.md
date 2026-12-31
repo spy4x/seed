@@ -195,7 +195,7 @@ the host with it.
   Each run first waits for the host's 1-minute load to fall below its thread count
   (`apps/mpa/lighthouse/quiet.ts`), up to 8 minutes for the full run and 3 for the quick one, then
   measures either way, and prints the load at the end and at its highest. When only performance
-  failed and the host was busy during the run, it waits again, up to 8 minutes, and measures the
+  failed, in a quick run or with a busy host, it waits again, up to 8 minutes, and measures the
   failed pages once more, three runs each; that result decides (`measure.ts`). Lighthouse waits
   for `ready` and for each of `browser` and `e2e-smoke` that runs. Skipped steps do not block it.
   The nightly run and a tag run it unless `browser` failed, and a
@@ -220,6 +220,9 @@ the host with it.
   the steps above. The last four start `FROM ${BASE_IMAGE}`, and kaniko starts only from an image in
   a registry, so `image-base` pushes the base to a throwaway `registry` service of the pipeline
   (no login, no secret, gone with the run) and the others pull it from there and push nothing.
+  Those four run beside `check`, whose tests delete scratch folders under `tests/`, and kaniko fails
+  when a folder vanishes while it lists its context. So each builds from an archive of the checkout
+  without `tests/`.
 - `image-backup` and `image-db` build `infra/backup/Dockerfile` and `infra/postgres/Dockerfile`,
   pushing nothing, on a pull request that changes `infra/backup`, `infra/postgres` or `ci.yml`
   (`data_image_when`). A push to `main`, a tag and the nightly run never run them.
@@ -469,10 +472,10 @@ Create the cron once per repository, as the nightly one:
 
 ## Deploy on every push to main
 
-Deploys run from a developer's machine with `deno task deploy` ([Deploy an
-update](deploy-updates.md)) until a product turns on `.woodpecker/deploy.yml.example`. Then every
-push to the default branch that passes `ci.yml` deploys itself the same way; a push runs no
-`ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
+Deploys run from a developer's machine with `deno task deploy`
+([Deploy an update](deploy-updates.md)) until a product turns on `.woodpecker/deploy.yml.example`.
+Then every push to the default branch that passes `ci.yml` deploys itself the same way; a push
+runs no `ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
 and deploys its own demo from `.woodpecker/demo-deploy.yml`, which a product deletes (paused while
 the demo runs on a machine CI may not reach).
 
@@ -485,12 +488,12 @@ the demo runs on a machine CI may not reach).
    `deploy_key.pub` to the deploy user's `~/.ssh/authorized_keys` on the server.
 3. In Woodpecker, open the repository's secrets and add four, each for the **push** event only:
 
-   | Secret | Value |
-   | --- | --- |
-   | `deploy_ssh_key` | The private key, `deploy_key`. |
-   | `deploy_ssh_config` | An SSH block with `HostName`, `Port` and `User`. For `SSH_TO_SERVER` set to `user@host`, use `Host host`. For an alias, use `Host` followed by the alias. |
-   | `deploy_known_hosts` | `ssh-keyscan -p <port> <host>`, checked against the server's own keys. |
-   | `deploy_env_key` | The contents of `.age/key.txt`, the key that decrypts the env files. |
+   | Secret               | Value                                                                                                                                                     |
+   | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `deploy_ssh_key`     | The private key, `deploy_key`.                                                                                                                            |
+   | `deploy_ssh_config`  | An SSH block with `HostName`, `Port` and `User`. For `SSH_TO_SERVER` set to `user@host`, use `Host host`. For an alias, use `Host` followed by the alias. |
+   | `deploy_known_hosts` | `ssh-keyscan -p <port> <host>`, checked against the server's own keys.                                                                                    |
+   | `deploy_env_key`     | The contents of `.age/key.txt`, the key that decrypts the env files.                                                                                      |
 
 4. Delete the local copies of `deploy_key` and `deploy_key.pub`, then merge the copy to the
    default branch. Its push pipeline is the first deploy. `gh pr checks` does not show it; the

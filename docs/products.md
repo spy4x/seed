@@ -205,11 +205,11 @@ now reads that column.
 
 ## When the patch does not apply
 
-| What you see                     | What to do                                                         |
-| -------------------------------- | ------------------------------------------------------------------ |
-| Conflicts                        | Resolve them (below), then record the commit yourself              |
-| "does not exist in index"        | The product deleted that file: add it to `.seed/skip` and rerun    |
-| "No valid patches in input"      | Every Seed change is in a skipped path: record the commit yourself |
+| What you see                | What to do                                                         |
+| --------------------------- | ------------------------------------------------------------------ |
+| Conflicts                   | Resolve them (below), then record the commit yourself              |
+| "does not exist in index"   | The product deleted that file: add it to `.seed/skip` and rerun    |
+| "No valid patches in input" | Every Seed change is in a skipped path: record the commit yourself |
 
 One missing file stops the whole patch: Git may print "Applied patch to …" for many others and still
 change nothing. After adding the paths, rerun the block and check that `git status` lists the
@@ -265,8 +265,9 @@ start with both on one port. One that starts the API with a permission list of i
 `WS_NO_BUFFER_UTIL,WS_NO_UTF_8_VALIDATE` to `--allow-env`.
 
 A product's own personal-token API routes go into one list,
-`apps/api/features/token-api-resources.ts` ([Adding routes for a
-product](token-api.md#adding-routes-for-a-product)). Add a line there and keep Seed's; do not skip
+`apps/api/features/token-api-resources.ts`
+([Adding routes for a product](token-api.md#adding-routes-for-a-product)).
+Add a line there and keep Seed's; do not skip
 the file.
 
 ## Seed's agent skills

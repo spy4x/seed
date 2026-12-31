@@ -142,16 +142,16 @@ it is for a person to open.
    and for a refusal `ImportPlace.<kind>` for the list and `ImportPlace.<kind>Entry` for one entry
    (`{index}`).
 
-| Part                           | What it does                                                               |
-| ------------------------------ | -------------------------------------------------------------------------- |
-| `kind`                         | The key in the file. Never rename it: files people keep name it            |
-| `one`, `other`                 | English nouns for the import page when the catalog lacks the kind          |
-| `limit`                        | The plan cap it counts against, if any                                     |
-| `parse`, `check`               | One entry, and what is wrong across entries, such as a duplicate name      |
-| `inBatches`                    | `write` may get the list in several calls, so a large upload is not held   |
-| `read(sql, groupId)`           | The group's live rows, in keyset pages (after the last id), never OFFSET   |
-| `write(tx, entries, context)`  | Writes the rows with new ids, and returns the new id of each file id      |
-| `csv`                          | Its spreadsheet's columns, and its own row reader when the entry falls short |
+| Part                          | What it does                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| `kind`                        | The key in the file. Never rename it: files people keep name it              |
+| `one`, `other`                | English nouns for the import page when the catalog lacks the kind            |
+| `limit`                       | The plan cap it counts against, if any                                       |
+| `parse`, `check`              | One entry, and what is wrong across entries, such as a duplicate name        |
+| `inBatches`                   | `write` may get the list in several calls, so a large upload is not held     |
+| `read(sql, groupId)`          | The group's live rows, in keyset pages (after the last id), never OFFSET     |
+| `write(tx, entries, context)` | Writes the rows with new ids, and returns the new id of each file id         |
+| `csv`                         | Its spreadsheet's columns, and its own row reader when the entry falls short |
 
 A self-hosted installation imports files of any size (`LARGE_IMPORTS`,
 [Plans](billing-plans.md)). Set `inBatches: true` when `write` needs no other entry of the list: it

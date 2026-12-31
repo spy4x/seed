@@ -35,8 +35,9 @@ way.
 - **Colours and sizes** belong to one item, in its order. Sizes go smallest first.
 - **Sold out** is stored per colour and size combination. An item without colours or sizes uses
   `null` for the missing side. Lists show the stock as `in-stock`, `some-sold-out` or `sold-out`.
-- **Photos** go through the file store's image pipeline ([Process
-  photos](file-uploads.md#process-photos)). The worker makes AVIF and WebP widths, and the admin
+- **Photos** go through the file store's image pipeline
+  ([Process photos](file-uploads.md#process-photos)).
+  The worker makes AVIF and WebP widths, and the admin
   shows them within a few seconds of the upload. The first photo is the cover. A photo may name
   the colour it shows.
 
@@ -124,12 +125,12 @@ The model is any server that speaks OpenAI's `POST /chat/completions`. Post text
 without a key: `POST /api/admin/catalog/items/:id/posts` answers 409 `AI_OFF`, sends nothing, and
 `GET /api/admin/catalog` answers `"posts": false`.
 
-| Variable                    | What it does                                                                  | Default   |
-| --------------------------- | ----------------------------------------------------------------------------- | --------- |
-| `CATALOG_AI_API_KEY`        | The model's API key. A secret, never logged. Unset turns post texts off.      | none      |
+| Variable                    | What it does                                                                      | Default   |
+| --------------------------- | --------------------------------------------------------------------------------- | --------- |
+| `CATALOG_AI_API_KEY`        | The model's API key. A secret, never logged. Unset turns post texts off.          | none      |
 | `CATALOG_AI_BASE_URL`       | The API root `/chat/completions` is added to, such as `https://api.deepseek.com`. | none      |
-| `CATALOG_AI_MODEL`          | The model's name at that provider.                                            | none      |
-| `CATALOG_AI_MONTHLY_TOKENS` | The tokens every post together may spend per 30 days.                         | `1000000` |
+| `CATALOG_AI_MODEL`          | The model's name at that provider.                                                | none      |
+| `CATALOG_AI_MONTHLY_TOKENS` | The tokens every post together may spend per 30 days.                             | `1000000` |
 
 With a key, a missing address or model, or a token cap that is not a whole number above 0, stops
 the API at start, naming the variable and never the key.
@@ -196,8 +197,8 @@ admin routes.
 While the catalog is on, the website (`apps/mpa`) shows it. The pages are rendered on the server and
 work without JavaScript.
 
-| Address               | What it shows                                                                                                                                                  |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Address               | What it shows                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/catalog`            | Every published item as a tile: the cover, the name, the price, the sizes and colours, and "Sold out". Links to each category.                                |
 | `/catalog/<category>` | That category's items. A category with no published item is the 404 page.                                                                                     |
 | `/<category>/<slug>`  | One item: its photos, cover first, the price, the colours and sizes with the sold-out ones marked, the description, material, fit and care, and a breadcrumb. |

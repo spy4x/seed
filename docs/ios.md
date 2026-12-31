@@ -81,15 +81,15 @@ build the iOS app: Woodpecker has no macOS runner.
 
 ## Make it the product's app
 
-| What                                     | Where                                                                                       |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------- |
-| The address it opens                     | `server.url` in `apps/ios/capacitor.config.json`: `https://` and the product's `DOMAIN`     |
-| The domain its service worker runs on    | `WKAppBoundDomains` in `apps/ios/ios/App/App/Info.plist`: the host of `server.url`, and `localhost` |
-| The bundle id, which Apple knows it by   | `appId` in `capacitor.config.json` and `PRODUCT_BUNDLE_IDENTIFIER` (twice) in `apps/ios/ios/App/App.xcodeproj/project.pbxproj` |
-| The name under the icon                  | `appName` in `capacitor.config.json` and `CFBundleDisplayName` in `Info.plist`              |
-| The version                              | `MARKETING_VERSION` (shown, such as `1.2`) and `CURRENT_PROJECT_VERSION` (the build, higher on every upload) in `project.pbxproj` |
-| The icon                                 | `apps/ios/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`, 1024×1024 px  |
-| The splash screen                        | `apps/ios/ios/App/App/Assets.xcassets/Splash.imageset/`                                     |
+| What                                   | Where                                                                                                                             |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| The address it opens                   | `server.url` in `apps/ios/capacitor.config.json`: `https://` and the product's `DOMAIN`                                           |
+| The domain its service worker runs on  | `WKAppBoundDomains` in `apps/ios/ios/App/App/Info.plist`: the host of `server.url`, and `localhost`                               |
+| The bundle id, which Apple knows it by | `appId` in `capacitor.config.json` and `PRODUCT_BUNDLE_IDENTIFIER` (twice) in `apps/ios/ios/App/App.xcodeproj/project.pbxproj`    |
+| The name under the icon                | `appName` in `capacitor.config.json` and `CFBundleDisplayName` in `Info.plist`                                                    |
+| The version                            | `MARKETING_VERSION` (shown, such as `1.2`) and `CURRENT_PROJECT_VERSION` (the build, higher on every upload) in `project.pbxproj` |
+| The icon                               | `apps/ios/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`, 1024×1024 px                                        |
+| The splash screen                      | `apps/ios/ios/App/App/Assets.xcassets/Splash.imageset/`                                                                           |
 
 Choose the bundle id once, in reverse-domain form (`com.example.app`): App Store Connect never lets
 an app change it after the first upload. Capacitor writes `appId` and `appName` into the native
@@ -130,8 +130,9 @@ the app. The SPA does: Profile has a "Delete account" section
 - **Offline is what the SPA's service worker already keeps.** The first start needs the network;
   after that the app opens what the hosted SPA cached ([Offline in the SPA](offline.md)).
 - **No push notifications.** The app shows the SPA's live updates while it is open.
-- **No subscribing in the app.** People subscribe on the website ([The app sells
-  nothing](#the-app-sells-nothing)), and an owner of a group billed per member invites there too.
+- **No subscribing in the app.** People subscribe on the website
+  ([The app sells nothing](#the-app-sells-nothing)),
+  and an owner of a group billed per member invites there too.
 - **Apple may refuse a wrapper.** App Review guideline 4.2, "Minimum Functionality", rejects apps
   that are little more than a website. If it refuses this one, the next step is to ship the SPA's
   files inside the app, which needs sign-in without cookies first
