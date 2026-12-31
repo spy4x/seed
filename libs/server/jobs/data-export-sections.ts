@@ -321,7 +321,7 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
   },
   {
     // The imports the person started, in groups they still belong to: never the file's bytes or
-    // its rows, only what the import was and what it did (docs/imports.md).
+    // its rows, only the import details, the person's decisions and the outcome (docs/imports.md).
     name: `imports`,
     columns: [
       `id`,
@@ -336,10 +336,15 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       `createdAt`,
       `committedAt`,
       `undoneAt`,
+      `mapping`,
+      `options`,
+      `choices`,
+      `keep`,
+      `skippedCount`,
     ],
     rows: (sql, userId) =>
       sql`SELECT id, group_id, kind, file_name, file_size, row_count, saved_count, error_count,
-        failure, created_at, committed_at, undone_at
+        failure, created_at, committed_at, undone_at, mapping, options, choices, keep, skipped_count
       FROM imports
       WHERE user_id = ${userId} AND group_id IN (${memberOf(sql, userId)})
       ORDER BY created_at, id`,
