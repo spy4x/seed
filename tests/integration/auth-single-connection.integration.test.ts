@@ -300,9 +300,11 @@ Deno.test("a lock-blocked request times out and frees the only connection", asyn
     await setup.begin(async (tx) => {
       await tx`LOCK TABLE auth_sessions IN ACCESS EXCLUSIVE MODE`
       // A missed cancellation fails the assertion and releases the lock with the transaction.
-      await expect(deadline(visitor.get("/auth/methods"), 8000)).resolves.toMatchObject({
-        status: 500,
-      })
+      const answer = await deadline(visitor.get("/auth/methods"), 8000).then(
+        (response) => response.status,
+        (error) => error.name,
+      )
+      expect(answer).toBe(500)
       expect(app.errors[0]).toContain("query_timeout")
       const [after] = await deadline(sql`SELECT pg_backend_pid() AS pid`, 3000)
       expect(after.pid).toBe(before.pid)
