@@ -8,7 +8,8 @@
 /**
  * Paths that run every test in CI but that only a few test files read. For a push that changes
  * them, the pre-push hook runs those files instead of the full check. CI does not use this table.
- * tests/push-readers.test.ts fails when a test that names these paths is missing here.
+ * tests/push-readers.test.ts fails when a test that names these paths, or lists the files git tracks,
+ * is missing here.
  */
 export const READERS: { pattern: RegExp; tests: string[] }[] = [
   // A post itself: not the covers, sharing pictures or videos beside it.
@@ -22,6 +23,7 @@ export const READERS: { pattern: RegExp; tests: string[] }[] = [
       `apps/mpa/post-figures.test.tsx`,
       `apps/mpa/post-links.test.ts`,
       `libs/server/blog/seed-posts.test.ts`,
+      `tests/no-uuid-v4.test.ts`,
     ],
   },
   {
@@ -42,6 +44,7 @@ export const READERS: { pattern: RegExp; tests: string[] }[] = [
       `tests/e2e-local-install.test.ts`,
       `tests/github-browser-workflow.test.ts`,
       `tests/nightly-workflows.test.ts`,
+      `tests/no-uuid-v4.test.ts`,
       `tests/reclaim-run-scripts.test.ts`,
       `tests/release-assets.test.ts`,
       `tests/release-images.test.ts`,

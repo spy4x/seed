@@ -187,8 +187,9 @@ or pictures beside them) and Woodpecker files (`.woodpecker/*`). A push that cha
 with or without internal Markdown, gets the narrow check: the same install, `fmt:check`, and
 `deno task test` of the test files that read them, without lint or a type check, since no
 TypeScript changed. It records no tree. With other code in the push, the scoped check also runs
-those test files. When a test starts reading one of these files, `tests/push-readers.test.ts` fails
-until the list names it. CI is unchanged: it still runs every test for these paths.
+those test files. When a test starts naming one of these folders, or listing every file git tracks,
+`tests/push-readers.test.ts` fails until the list or its own exceptions name that test. CI is
+unchanged: it still runs every test for these paths.
 
 The scoped check runs for any other code push, in well under the full check's minutes. It runs the
 same install, then `fmt:check` and `lint:check` on the whole repository, `deno check` of the changed
