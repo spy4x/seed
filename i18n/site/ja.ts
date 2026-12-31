@@ -534,7 +534,7 @@ export default {
   "FeatureBilling.fact4": "プランの上限はアプリだけでなくサーバーでもチェック",
   "FeatureBilling.fact5": "クレジットパックなどの買い切り商品も、同じStripe Checkoutで販売",
   "FeatureBilling.fact6":
-    "Stripe Managed Payments（任意）：審査に通れば、Stripeが販売者（Merchant of Record）となり、税の申告も引き受けます",
+    "Stripe Managed Payments（任意）：審査に通れば、Stripeが販売者（Merchant of Record）として販売し、税の申告も代行",
   "FeatureBilling.referral":
     "紹介特典：リンクをシェアすると、友だちの支払い後に双方のグループが1か月無料になります",
   "FeatureBilling.notYet1": "Stripe以外の決済サービス",

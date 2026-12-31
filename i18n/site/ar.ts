@@ -533,7 +533,7 @@ export default {
   "FeatureBilling.fact4": "حدود الخطة تُفحص على الخادم، لا في التطبيق وحده",
   "FeatureBilling.fact5": "مشتريات لمرة واحدة، مثل حزمة أرصدة، عبر Stripe Checkout نفسه",
   "FeatureBilling.fact6":
-    "خيار Stripe Managed Payments: يبيع Stripe بصفته التاجر المسجَّل (Merchant of Record) ويقدّم الضرائب، بعد موافقته على الحساب",
+    "خيار Stripe Managed Payments: يبيع Stripe بصفته التاجر المسجَّل (Merchant of Record) ويقدّم الإقرارات الضريبية، بعد موافقته على الحساب",
   "FeatureBilling.referral":
     "مكافأة الإحالة: شارك رابطك، وتحصل المجموعتان على شهر مجاني بمجرد أن يدفع الصديق",
   "FeatureBilling.notYet1": "مزوّدو دفع غير Stripe",

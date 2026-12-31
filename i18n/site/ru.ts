@@ -544,7 +544,7 @@ export default {
   "FeatureBilling.fact4": "Лимиты тарифа проверяются на сервере, а не только в приложении",
   "FeatureBilling.fact5": "Разовые покупки, например пакет кредитов, через тот же Stripe Checkout",
   "FeatureBilling.fact6":
-    "Stripe Managed Payments по желанию: Stripe сам выступает продавцом (merchant of record) и сдаёт налоги, когда одобрит аккаунт",
+    "Stripe Managed Payments по желанию: Stripe сам выступает продавцом (merchant of record) и подаёт налоговую отчётность, когда одобрит аккаунт",
   "FeatureBilling.referral":
     "Бонус за приглашение: поделитесь ссылкой, и обе группы получат месяц бесплатно, как только друг оплатит тариф",
   "FeatureBilling.notYet1": "Платёжные сервисы помимо Stripe",

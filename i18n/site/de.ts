@@ -554,7 +554,7 @@ export default {
   "FeatureBilling.fact4": "Tariflimits werden auf dem Server geprüft, nicht nur in der App",
   "FeatureBilling.fact5": "Einmalkäufe, etwa ein Guthabenpaket, über denselben Stripe Checkout",
   "FeatureBilling.fact6":
-    "Auf Wunsch Stripe Managed Payments: Stripe verkauft als Merchant of Record und führt die Steuer ab, sobald es das Konto freigibt",
+    "Auf Wunsch Stripe Managed Payments: Stripe verkauft als Merchant of Record und übernimmt die Steuererklärung, sobald es das Konto freigibt",
   "FeatureBilling.referral":
     "Eine Empfehlungsprämie: Teile deinen Link, und beide Gruppen bekommen einen Monat gratis, sobald die eingeladene Person bezahlt",
   "FeatureBilling.notYet1": "Andere Zahlungsanbieter als Stripe",

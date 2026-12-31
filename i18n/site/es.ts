@@ -556,7 +556,7 @@ export default {
   "FeatureBilling.fact5":
     "Compras únicas, como un paquete de créditos, con el mismo Stripe Checkout",
   "FeatureBilling.fact6":
-    "Stripe Managed Payments, opcional: Stripe vende como merchant of record y declara los impuestos, una vez que aprueba la cuenta",
+    "Stripe Managed Payments, opcional: Stripe vende como merchant of record y declara los impuestos, una vez que apruebe la cuenta",
   "FeatureBilling.referral":
     "Una recompensa por referidos: comparte tu enlace y ambos grupos reciben un mes gratis cuando tu amigo pague",
   "FeatureBilling.notYet1": "Proveedores de pago distintos de Stripe",

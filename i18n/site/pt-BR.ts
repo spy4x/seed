@@ -554,7 +554,7 @@ export default {
   "FeatureBilling.fact4": "Limites do plano verificados no servidor, não só no app",
   "FeatureBilling.fact5": "Compras avulsas, como um pacote de créditos, pelo mesmo Stripe Checkout",
   "FeatureBilling.fact6":
-    "Stripe Managed Payments, opcional: o Stripe vende como merchant of record e recolhe os impostos, depois de aprovar a conta",
+    "Stripe Managed Payments, opcional: o Stripe vende como merchant of record e declara os impostos, depois de aprovar a conta",
   "FeatureBilling.referral":
     "Uma recompensa por indicação: compartilhe seu link e os dois grupos ganham um mês grátis quando o amigo pagar",
   "FeatureBilling.notYet1": "Outros provedores de pagamento além do Stripe",

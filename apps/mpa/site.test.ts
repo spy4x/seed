@@ -2250,7 +2250,7 @@ describe("the public website", () => {
     )
     expect(english).toEqual({
       "/": "2026-12-30T00:00:00.000Z",
-      "/features": "2026-12-26T00:00:00.000Z",
+      "/features": "2026-12-31T00:00:00.000Z",
       "/features/sign-in": "2026-12-25T00:00:00.000Z",
       "/features/groups": "2026-11-01T00:00:00.000Z",
       "/features/billing": "2026-12-31T00:00:00.000Z",
