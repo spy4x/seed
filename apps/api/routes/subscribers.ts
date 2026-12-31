@@ -45,6 +45,7 @@ import {
 } from "../middlewares/subscriber-rate-limits.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 import { botCheckRefusal } from "../services/bot-check.ts"
+import { refuseWithoutToken } from "./token-api.ts"
 
 /**
  * A subscribe body is an address, a list name, the form's ticket and the bot check's token (at
@@ -113,7 +114,8 @@ export interface SubscribersRouteDependencies {
  *   on the public website when that is deployed (`setup.siteUrl`), else in the app.
  * - `GET /unsubscribe/preview` says whom an unsubscribe link names, for that page.
  * - `POST /unsubscribe` removes the address: the target of a mail client's one-click POST (RFC
- *   8058), which carries no browser header, and of the page's form.
+ *   8058), which carries no browser header, and of the page's form. Only a link it refuses spends
+ *   the address's token budget, so a valid link is never refused by it.
  *
  * Every response to a token carries `Cache-Control: no-store`.
  */
@@ -276,17 +278,25 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
       const preview = await previewUnsubscribe(link.token, await flowsFor(deps.setup!, link.list))
       return unsubscribeAnswer(c, preview)
     })
-    .post(`/unsubscribe`, oneClick, deps.rateLimits.tokenByIp, async (c) => {
+    .post(`/unsubscribe`, oneClick, async (c) => {
       noStore(c)
+      // Only a link that does not work spends the address's budget, so a valid one always works.
+      const refuse = () =>
+        refuseWithoutToken(
+          c,
+          deps.rateLimits.tokenByIp,
+          () => tokenRefusal(c, `not-recognised`),
+        )
       const list = c.req.query(`list`)
       const token = await unsubscribeTokenFrom(c.req.raw, { maxBytes: UNSUBSCRIBE_FORM_MAX_BYTES })
       if (
         !isSubscriberList(list) || !token || token.length > SUBSCRIBER_TOKEN_MAX_LENGTH ||
         !isCurrentSubscriberToken(token)
       ) {
-        return tokenRefusal(c, `not-recognised`)
+        return await refuse()
       }
-      return unsubscribeAnswer(c, await unsubscribe(token, await flowsFor(deps.setup!, list)))
+      const outcome = await unsubscribe(token, await flowsFor(deps.setup!, list))
+      return outcome.state === `not-recognised` ? await refuse() : unsubscribeAnswer(c, outcome)
     })
 }
 

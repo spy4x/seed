@@ -669,8 +669,9 @@ export const JOBS: readonly JobDefinition[] = [
 export const SLOW_JOB_KINDS: readonly string[] = [IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB]
 
 /**
- * The bulk lane (docs/jobs.md, "Lanes") keeps long jobs and batches of mail such as weekly
- * digests from delaying sign-in codes. Image jobs have their own lane.
+ * The bulk lane (docs/jobs.md, "Lanes") keeps long jobs, batches of mail such as weekly digests
+ * and jobs that wait for other websites from delaying sign-in codes. Image jobs have their own
+ * lane.
  */
 export const BULK_JOB_KINDS: readonly string[] = [
   SUBSCRIBER_SEND_ISSUE_JOB,
@@ -683,6 +684,11 @@ export const BULK_JOB_KINDS: readonly string[] = [
   BLOG_VIDEO_SEND_JOB,
   REFERRAL_REWARDS_JOB,
   OUTBOX_CLEANUP_JOB,
+  BLOG_PUBLISH_JOB,
+  BLOG_CROSSPOST_JOB,
+  ...Object.values(BLOG_POST_JOBS),
+  BLOG_INDEXNOW_JOB,
+  CATALOG_INDEXNOW_JOB,
 ]
 
 /** The job of `kind`, or `undefined` for a kind no entry has (an old row, a group change). */

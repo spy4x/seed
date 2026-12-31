@@ -31,9 +31,8 @@ function memoryStore(): RateLimitStore {
 
 /** The route over an in-memory set of user ids whose digest is on. */
 async function build(
-  { on = [7], strictLimit = 1_000, tokens }: {
+  { on = [7], tokens }: {
     on?: number[]
-    strictLimit?: number
     tokens?: WeeklyDigestTokens | null
   } = {},
 ) {
@@ -43,7 +42,7 @@ async function build(
     webAppUrl: WEB_APP_URL,
     tokenByIp: createSubscriberRateLimits({
       windowMs: 60_000,
-      strictLimit,
+      strictLimit: 1_000,
       store: memoryStore,
       recipientKey: async (email) => await (await createRecipientLimitKey(SETUP))(email),
     }).tokenByIp,
@@ -149,14 +148,6 @@ describe(`weekly digest unsubscribe route`, () => {
     })
     expect(response.status).toBe(403)
     expect(digests.has(7)).toBe(true)
-  })
-
-  it(`limits how many token posts one address makes`, async () => {
-    const { app } = await build({ strictLimit: 2 })
-    const token = await sign(7)
-    const statuses = []
-    for (let i = 0; i < 3; i++) statuses.push((await app.request(url(token), oneClick)).status)
-    expect(statuses).toEqual([200, 200, 429])
   })
 
   it(`sends a person who opens the link to the app's confirm page, uncached`, async () => {
