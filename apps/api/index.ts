@@ -547,6 +547,7 @@ app.route(
   createBillingWebhookRoute({
     provider: billingSetup.provider,
     applyEvent: (event) => db.billing.applyEvent(event),
+    applyDispute: (event) => db.billing.applyDispute(event),
     log,
   }),
 )
