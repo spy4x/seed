@@ -41,6 +41,8 @@ Point the app's DNS at that server.
 Keep `PROJECT` stable and back up `.env` and the `postgres` and `vapid` named volumes. Changing
 `TAG` and running `docker compose up -d` again reuses those volumes. Take the new release's
 `compose.images.yml` with its `TAG`, because a release can add a route or a setting.
+Postgres is limited to 2 GB of memory and can keep about 4 GB of write-ahead log on disk under
+heavy writes.
 
 This stack leaves out billing, file storage, Google and GitHub sign-in, Turnstile, analytics
 and the monitoring and backup services. The remaining instructions cover a deployment from source.
