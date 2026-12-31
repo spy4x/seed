@@ -122,6 +122,11 @@ async function ageResetRequests(sql: postgres.Sql, ms: number): Promise<void> {
 }
 
 const BRAND = { webAppUrl: "http://app.localhost" }
+/** What the worker logs for a reset request that expired before its mail went out. */
+const RESET_EXPIRED = {
+  level: "warn",
+  msg: "a password reset mail was not sent: its request expired first",
+}
 
 /**
  * A worker start two days ago: the nightly cleanup's first run, at the 03:00 UTC after it, is due
@@ -248,35 +253,65 @@ Deno.test("password reset mails go through the worker's queue", async (t) => {
       },
     )
 
+    await t.step("a code mail says the minutes its request has left", async () => {
+      const sender = recordingSender()
+      const { lines, log } = capturingLogger()
+      const processor = loggingProcessor(sql, { store, sender, brand: BRAND, log: () => {} }, log)
+      await askForCode("ann@example.com")
+      await processor.drainOnce()
+      await sql`DELETE FROM password_reset_requests`
+      await askForCode("ann@example.com")
+      await ageResetRequests(sql, 8 * 60_000)
+      await processor.drainOnce()
+      await sql`DELETE FROM password_reset_requests`
+      await sql`DELETE FROM auth_challenges`
+
+      expect(sender.sent.map((mail) => mail.text!.match(/for \d+ minutes?\./)?.[0]))
+        .toEqual(["for 10 minutes.", "for 2 minutes."])
+      expect(lines).toEqual([])
+    })
+
     await t.step("a browser request ten minutes old issues and mails no code", async () => {
       const sender = recordingSender()
-      const processor = createOutboxProcessor({
-        sql,
-        mail: { store, sender, brand: BRAND, log: () => {} },
-      })
+      const { lines, log } = capturingLogger()
+      const processor = loggingProcessor(sql, { store, sender, brand: BRAND, log: () => {} }, log)
       await askForCode("ann@example.com")
       await ageResetRequests(sql, 10 * 60_000)
 
       expect((await processor.drainOnce()).published).toBe(1)
       expect(sender.sent).toHaveLength(0)
       expect(await count("auth_challenges")).toBe(0)
+      expect(lines.map(({ level, msg }) => ({ level, msg }))).toEqual([RESET_EXPIRED])
+      expect(JSON.stringify(lines)).not.toContain("ann@example.com")
       await sql`DELETE FROM password_reset_requests`
     })
 
-    await t.step("an expired or missing operator request sends nothing", async () => {
-      const sender = recordingSender()
-      const processor = createOutboxProcessor({
-        sql,
-        mail: { store, sender, brand: BRAND, log: () => {} },
-      })
-      await enqueuePasswordResetMail(sql, "ann@example.com")
-      await sql`DELETE FROM password_reset_requests`
-      await enqueuePasswordResetMail(sql, "ann@example.com")
-      await ageResetRequests(sql, 24 * 60 * 60_000)
+    await t.step(
+      "an expired or missing operator request sends nothing, and only the expired one warns",
+      async () => {
+        const sender = recordingSender()
+        const { lines, log } = capturingLogger()
+        const processor = loggingProcessor(sql, { store, sender, brand: BRAND, log: () => {} }, log)
+        await enqueuePasswordResetMail(sql, "ann@example.com")
+        await sql`DELETE FROM password_reset_requests`
+        await enqueuePasswordResetMail(sql, "ann@example.com")
+        await ageResetRequests(sql, 24 * 60 * 60_000)
 
-      expect((await processor.drainOnce()).published).toBe(2)
-      expect(sender.sent).toHaveLength(0)
-      expect(await count("auth_challenges")).toBe(0)
+        expect((await processor.drainOnce()).published).toBe(2)
+        expect(sender.sent).toHaveLength(0)
+        expect(await count("auth_challenges")).toBe(0)
+        expect(lines.map(({ level, msg }) => ({ level, msg }))).toEqual([RESET_EXPIRED])
+        await sql`DELETE FROM password_reset_requests`
+      },
+    )
+
+    await t.step("with mail off an expired request logs nothing", async () => {
+      const { lines, log } = capturingLogger()
+      await askForCode("ann@example.com")
+      await ageResetRequests(sql, 10 * 60_000)
+
+      expect((await loggingProcessor(sql, mailOff(sql), log).drainOnce()).published).toBe(1)
+      expect(lines).toEqual([])
       await sql`DELETE FROM password_reset_requests`
     })
 
