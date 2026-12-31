@@ -1,7 +1,7 @@
 import { type Locator, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp } from "./fixtures/app.ts"
-import { seedNote } from "./fixtures/notes.ts"
+import { callNote, seedNote } from "./fixtures/notes.ts"
 import { signUpInPage } from "./fixtures/sign-up.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 
@@ -32,7 +32,7 @@ test("keyboard focus lands on a new note's headings without an outline and stays
   const ready = page.locator("[data-e2e=shell-ws-status]")
   // The note pages read their notes with the `group.changes` query over the socket. Each answer
   // passes through `onRead` first, which can hold it.
-  let onRead: (answer: string) => Promise<void> | void = () => {}
+  let onRead: () => Promise<void> | void = () => {}
   await page.routeWebSocket(/\/api\/ws$/, (socket) => {
     const server = socket.connectToServer()
     const reads = new Set<string>()
@@ -42,7 +42,7 @@ test("keyboard focus lands on a new note's headings without an outline and stays
       server.send(message)
     })
     server.onMessage(async (message) => {
-      if (reads.has(JSON.parse(String(message)).requestId)) await onRead(String(message))
+      if (reads.has(JSON.parse(String(message)).requestId)) await onRead()
       socket.send(message)
     })
   })
@@ -74,21 +74,24 @@ test("keyboard focus lands on a new note's headings without an outline and stays
     await page.keyboard.press("Tab")
     await page.keyboard.press("End")
     await page.keyboard.type(" and eggs")
-    // The app asks once more after it has applied the answer that carries the other note.
-    let delivered = false
-    const applied = new Promise<void>((done) => {
-      onRead = (answer) => {
-        if (answer.includes("Another note")) delivered = true
-        else if (delivered) done()
-      }
-    })
-    await seedNote(page.request, { origin: baseURL!, "sec-fetch-site": "same-origin" }, {
+    const headers = { origin: baseURL!, "sec-fetch-site": "same-origin" }
+    await seedNote(page.request, headers, {
       groupId,
       id: uuidV7(),
       title: "Another note",
       body: "",
     })
-    await applied
+    // The heading shows the saved title. Its change proves the editor applied the refresh,
+    // even when one pull carries both changes.
+    const update = await callNote(page.request, headers, "note.update", {
+      groupId,
+      id: notePath.split("/").at(-1),
+      title: "Shopping",
+      body: "",
+      version: 1,
+    })
+    expect(update.status(), await update.text()).toBe(200)
+    await expect(heading).toHaveAttribute("title", "Shopping")
     await afterEffects(page)
     await expect(title).toBeFocused()
     await expect(title).toHaveValue("Groceries and eggs")

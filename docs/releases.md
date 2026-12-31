@@ -15,6 +15,56 @@ the whole source tree), so unless the product is open source make `-api`, `-api-
 `-spa`, `-mpa`, `-mpa-node`, `-mpa-bun` and `-admin` private before the first tag. `-db` holds only
 Postgres and time-zone names, so it may stay public.
 
+## Daily releases and hotfixes for Seed
+
+Only for `spy4x/seed`. Use the workstation running the
+[hourly scheduler](woodpecker-ci-setup.md#the-hourly-check-on-seed-main).
+Keep the main checkout at `~/sync/code/seed`. The user service needs the same Git identity,
+GitHub SSH push access, authenticated `gh`, Deno, jq, flock, dotfiles and
+[demo deployment access](deploy-updates.md) as the operator. The encrypted production
+file at the tested commit must decrypt with exactly one plain `DEMO_MODE=true` line.
+Use one workstation and pause manual releases and demo deploys while automation runs.
+
+Install from reviewed main. Repeat after script or unit updates.
+
+```sh
+install -Dm700 infra/scripts/seed-ship.sh ~/.local/lib/seed-ship.sh
+install -Dm644 -t ~/.config/systemd/user infra/ci/seed-ship.service infra/ci/seed-ship.timer
+systemctl --user daemon-reload
+systemctl --user enable --now seed-ship.timer
+systemctl --user list-timers seed-ship.timer
+```
+
+The timer runs at 00:30 local time and catches up after downtime. For a hotfix, wait for
+both hourly suites to pass on the fix, check the SHA with `~/.local/lib/seed-hourly.sh --latest`,
+then run the same command the timer uses:
+
+```sh
+$HOME/.local/lib/seed-ship.sh
+```
+
+Both paths lock the workstation, select the latest verified pass within 24 hours and
+require it on main at or after the demo guard. A newer untested tip stays out. No pass,
+a busy lock or a failed check stops the run. The script pushes an annotated stable patch
+tag (starting at `v0.0.1`) and deploys the same detached commit to the demo. Publication
+continues asynchronously. Check `journalctl --user -u seed-ship.service` and the GitHub
+Release workflow. A newer tag waits for the previous stable release to succeed.
+
+Retry with the hotfix command. A rejected push leaves no local tag. A pushed tag with
+an unfinished demo deploy is reused if still selected. A completed commit is skipped.
+Keep `~/.local/state/seed-ship/deployed` across updates. For a failed release, follow
+[Retry a Seed release](#retry-a-seed-release) before advancing.
+
+To roll back automation, stop the timer and let an active service finish:
+
+```sh
+systemctl --user disable --now seed-ship.timer
+systemctl --user status seed-ship.service
+```
+
+Resume manual releases and demo deployments after checking the last workflow. To undo a
+shipped change, revert it on main and ship the tested revert. Never move an existing tag.
+
 ## Releases
 
 1. Switch to `main` and pull. The tag must point at a commit on `main`:

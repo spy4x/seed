@@ -1,4 +1,4 @@
-import { useEffect } from "preact/hooks"
+import { useEffect, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
 import type { GroupImportResult } from "@domain/groups"
@@ -48,6 +48,7 @@ export function GroupImportView() {
   const [, navigate] = useLocation()
   const t = useAppText()
   const store = groupImportStore
+  const [reminder, setReminder] = useState(store.reminder)
   useEffect(() => network.watch(), [])
   useEffect(() => void store.loadLimits(), [])
   useEffect(() => () => store.reset(), [])
@@ -59,19 +60,30 @@ export function GroupImportView() {
       nameError={store.nameError.value}
       importing={store.importing.value}
       importFailed={store.importFailed.value}
+      uncertain={store.uncertain.value}
+      reminder={reminder?.name}
+      onDismiss={() => {
+        if (reminder) store.dismiss(reminder.id)
+        setReminder(null)
+      }}
       offline={!network.online.value}
       maxBytes={store.maxBytes.value}
       attempt={store.attempt.value}
       onFile={(file) => void store.choose(file)}
       onRetryCheck={() => void store.retry()}
       onChooseAnother={() => store.reset()}
-      onImport={() =>
+      onImport={() => {
+        setReminder(null)
         void store.importNow().then((result) => {
           if (result) {
             return openImported(result, groupsStore, selectionStore, navigate, toasts, t)
           }
-        })}
-      navigate={navigate}
+        })
+      }}
+      navigate={(href) => {
+        if (store.uncertain.value || reminder) void groupsStore.refreshFromUser()
+        navigate(href)
+      }}
     />
   )
 }

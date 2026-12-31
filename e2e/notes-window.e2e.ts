@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { seedNote } from "./fixtures/notes.ts"
 import { AxeBuilder } from "@axe-core/playwright"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
@@ -27,8 +28,7 @@ async function cleanup(request: APIRequestContext, email: string): Promise<void>
 /** A paid group of the person's, made through the normal API: 60 notes pass the free limit. */
 async function group(page: Page, name: string): Promise<string> {
   const id = uuidV7()
-  const created = await page.request.post(`${apiBase}/api/groups`, { headers, data: { id, name } })
-  expect(created.status(), await created.text()).toBe(201)
+  await seedGroup(page.request, headers, { id, name })
   await pay(page.request, apiBase, id)
   return id
 }

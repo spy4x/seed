@@ -105,18 +105,19 @@ async function signIn(page: Page, base: string, login: string, password: string)
 /** Opens the group the video shows and puts the first-steps card and the tour offer away. */
 async function settle(page: Page, app: string, groupId: string): Promise<void> {
   const headers = { origin: app, "sec-fetch-site": "same-origin" }
-  const answers = [
-    await page.request.put(`${app}/api/groups/selected`, {
-      headers: { ...headers, "idempotency-key": uuidV7() },
-      data: { groupId },
-    }),
-  ]
+  const answers = []
   // An operation call names the person it is for, as the app's own calls do.
   const me = await page.request.get(`${app}/api/users/me`)
   const profile = await me.json() as { id?: number; user?: { id: number } }
   const userId = profile.id ?? profile.user?.id
   if (typeof userId !== "number") throw new Error(`no user id in /api/users/me: ${me.status()}`)
-  for (const op of ["onboarding.dismiss", "onboarding.tour-seen"]) {
+  for (
+    const [op, data] of [
+      ["group.select", { groupId }],
+      ["onboarding.dismiss", "null"],
+      ["onboarding.tour-seen", "null"],
+    ] as const
+  ) {
     answers.push(
       await page.request.post(`${app}/api/call/${op}`, {
         headers: {
@@ -125,7 +126,7 @@ async function settle(page: Page, app: string, groupId: string): Promise<void> {
           "x-realtime-user": String(userId),
           "idempotency-key": uuidV7(),
         },
-        data: "null",
+        data,
       }),
     )
   }

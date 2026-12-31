@@ -1,6 +1,7 @@
 import type { JSX, RefObject } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
+import { isolate } from "@spy4x/preact-ui/bdi"
 import { Field } from "@spy4x/preact-ui/field"
 import { FileInput } from "@spy4x/preact-ui/file-input"
 import { Input } from "@spy4x/preact-ui/input"
@@ -50,6 +51,11 @@ export interface GroupImportScreenProps {
    * message when the server refused it for a reason the person should read.
    */
   importFailed?: boolean | Message
+  /** The checked file may already have created a group. Only retry this same request. */
+  uncertain?: boolean
+  /** The name submitted on a previous visit whose result is unknown. */
+  reminder?: string
+  onDismiss?: () => void
   /** The device has no network: the file cannot be checked or imported. */
   offline?: boolean
   /** The largest file in bytes, null for any size and undefined until the server answers. */
@@ -235,6 +241,9 @@ export function GroupImportScreen(props: GroupImportScreenProps): JSX.Element {
             <Notice title={t.t(`GroupImport.offlineTitle`)}>{t.t(`GroupImport.offline`)}</Notice>
           </div>
         )}
+        {props.reminder !== undefined && (
+          <ImportWarning name={props.reminder} navigate={navigate} onDismiss={props.onDismiss} />
+        )}
         <div ref={picker}>
           <FileInput
             // A new attempt is a new picker, so the file the last one showed goes with it.
@@ -250,7 +259,7 @@ export function GroupImportScreen(props: GroupImportScreenProps): JSX.Element {
               : maxBytes === null
               ? t.t(`GroupImport.fileHintAnySize`)
               : t.t(`GroupImport.fileHint`, { size: megabytes(maxBytes) })}
-            disabled={importing}
+            disabled={importing || props.uncertain}
             previews={false}
             labels={{
               browse: t.t(`GroupImport.browse`),
@@ -267,6 +276,43 @@ export function GroupImportScreen(props: GroupImportScreenProps): JSX.Element {
         )}
       </Stack>
     </Stack>
+  )
+}
+
+/** A previous visit's reminder can be dismissed. A live retry keeps its warning. */
+function ImportWarning(
+  { name, navigate, onDismiss }: Pick<GroupImportScreenProps, "name" | "navigate" | "onDismiss">,
+) {
+  const t = useAppText()
+  return (
+    <div
+      data-e2e={onDismiss ? "group-import-reminder" : "group-import-uncertain"}
+      class="wrap-anywhere"
+    >
+      <Notice tone="warning" urgent={!onDismiss}>
+        {t.t(`GroupImport.uncertain`, { name: isolate(name) })}
+        <div class="mt-2 flex flex-wrap gap-2">
+          <Button
+            href={SCREEN_PATHS.groups}
+            navigate={navigate}
+            variant="secondary"
+            class="min-h-11 sm:min-h-9"
+          >
+            {t.t(`GroupImport.checkGroups`)}
+          </Button>
+          {onDismiss && (
+            <Button
+              type="button"
+              variant="secondary"
+              class="min-h-11 sm:min-h-9"
+              onClick={onDismiss}
+            >
+              {t.t(`OfflineStatus.dismiss`)}
+            </Button>
+          )}
+        </div>
+      </Notice>
+    </div>
   )
 }
 
@@ -406,6 +452,7 @@ function Step(
                 </div>
               )
             }
+            {props.uncertain && <ImportWarning name={props.name} navigate={props.navigate} />}
             <Field
               id="group-import-name"
               label={t.t(`GroupImport.name`)}
@@ -418,6 +465,7 @@ function Step(
                 autocomplete="off"
                 maxLength={100}
                 value={props.name}
+                readOnly={props.uncertain}
                 onInput={(event) => props.onNameChange?.(event.currentTarget.value)}
                 required
               />
@@ -432,7 +480,7 @@ function Step(
                 aria-describedby={warning ? warningId : undefined}
                 data-e2e="group-import-submit"
               >
-                {t.t(`GroupImport.submit`)}
+                {t.t(props.uncertain ? `GroupImport.retry` : `GroupImport.submit`)}
               </Button>
             </div>
           </Stack>

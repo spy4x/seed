@@ -368,6 +368,9 @@ export default {
   "GroupImport.browse": "Datei auswählen",
   "GroupImport.chooseAnother": "Andere Datei auswählen",
   "GroupImport.retry": "Erneut versuchen",
+  "GroupImport.uncertain":
+    "Der Import konnte nicht bestätigt werden. „{name}“ ist vielleicht schon in deinen Gruppen.",
+  "GroupImport.checkGroups": "Gruppen prüfen",
   "GroupImport.uncheckedHint":
     "Prüfe deine Verbindung und versuche es noch einmal. Es wurde nichts gespeichert.",
   "GroupImport.more": {
@@ -1446,6 +1449,11 @@ export default {
   "NoteEditor.deleteConfirm": "Notiz löschen",
   "NoteEditor.text": "Text",
   "NoteEditor.tags": "Tags",
+  "EditorSave.local": "Auf diesem Gerät gespeichert",
+  "EditorSave.note": "Diese Notiz wartet auf die Synchronisierung.",
+  "EditorSave.tag": "Dieser Tag wartet auf die Synchronisierung.",
+  "EditorSave.failed": "Änderungen konnten nicht synchronisiert werden",
+  "EditorSave.review": "Prüfe deine Änderungen oben auf der Seite.",
   "NoteEditorView.createdTitle": "Notiz hinzugefügt",
   "NoteEditorView.created": "„{title}“ wurde erstellt.",
   "NoteEditorView.copyTitle": "{title} (Kopie)",
@@ -1483,6 +1491,8 @@ export default {
   "NotePeople.unnamed": "Mitglied ohne Namen",
   "NoteSync.gone":
     "Diese Notiz wurde gelöscht oder in eine andere Gruppe verschoben, während du offline warst.",
+  "NoteSync.limit":
+    "Diese Gruppe hat das Notizlimit ihres Tarifs erreicht. Deine Notiz ist auf diesem Gerät gespeichert. Lösche eine andere Notiz in dieser Gruppe, öffne dann diese Notiz und speichere sie erneut.",
   "NoteSync.version": "Jemand hat diese Notiz geändert, während du offline warst.",
   "NotFound.title": "Seite nicht gefunden",
   "NotFound.description":
@@ -2060,21 +2070,23 @@ export default {
     "Der Passkey konnte nicht gespeichert werden. Versuche es noch einmal.",
   "SignInMethods.passkeyOnDevice": "Dieses Gerät hat schon einen Passkey für dein Konto.",
   "SignInReview.notice":
-    "Du hast dein Passwort zurückgesetzt. Andere Anmeldemethoden für dein Konto funktionieren weiterhin.",
+    "Du hast dein Passwort zurückgesetzt. Es gibt noch andere Zugänge zu deinem Konto.",
   "SignInReview.review": "Prüfen",
-  "SignInReview.title": "Andere Anmeldemethoden",
+  "SignInReview.title": "Andere Zugänge zu deinem Konto",
   "SignInReview.intro":
-    "Du hast dein Passwort am <date></date> zurückgesetzt. Alles, was hier steht, hat weiterhin ohne Passwort Zugriff auf dein Konto. Wenn du alles selbst hinzugefügt hast, kannst du es behalten. Wenn nicht, entferne es.",
-  "SignInReview.someInSecurity": "Nur einzelne unter „Sicherheit“ entfernen",
+    "Du hast dein Passwort am <date></date> zurückgesetzt. Behalte, was du selbst hinzugefügt hast. Unsicher? Entferne es. Du kannst es wieder hinzufügen.",
+  "SignInReview.someInSecurity": "Anmeldemethoden unter „Sicherheit“ verwalten",
   "SignInReview.removing":
-    "Beim Entfernen werden alle Geräte abgemeldet, die sich mit etwas aus dieser Liste angemeldet haben. Dein Passwort funktioniert weiterhin. Wenn du einen Passkey oder ein verknüpftes Konto wieder nutzen möchtest, füge es in deinem Profil neu hinzu.",
+    "Beim Entfernen werden alle Geräte abgemeldet, die diese Anmeldemethoden genutzt haben. Dein Passwort funktioniert weiterhin.",
   "SignInReview.removingCurrent":
-    "Beim Entfernen werden alle Geräte abgemeldet, die sich mit etwas aus dieser Liste angemeldet haben – auch dieses. Melde dich danach mit deinem Passwort wieder an. Wenn du einen Passkey oder ein verknüpftes Konto wieder nutzen möchtest, füge es in deinem Profil neu hinzu.",
+    "Beim Entfernen werden alle Geräte abgemeldet, die diese Anmeldemethoden genutzt haben, auch dieses Gerät. Melde dich mit deinem Passwort wieder an.",
   "SignInReview.passkeysToo": "Lösche entfernte Passkeys auch aus deinem Passwortmanager.",
   "SignInReview.telegramToo":
-    "Beim Entfernen wird auch dein Telegram-Chat getrennt, der deine Benachrichtigungen erhält und in deinem Namen handeln kann. Um nur den Chat zu trennen, öffne „Benachrichtigungen“ in deinem Profil.",
-  "SignInReview.passwordHint":
-    "Gib dein neues Passwort ein. Beides geht nur damit, damit niemand sonst für dich entscheiden kann.",
+    "Dabei wird auch dein Telegram-Chat getrennt, der in deinem Namen handeln kann. Um nur den Chat zu trennen, öffne „Benachrichtigungen“ in deinem Profil.",
+  "SignInReview.telegramOnly":
+    "Beim Entfernen wird dein Telegram-Chat getrennt, der deine Benachrichtigungen erhält und in deinem Namen handeln kann. Dein Passwort funktioniert weiterhin. Um den Chat wieder zu nutzen, verknüpfe ihn in deinem Profil unter „Benachrichtigungen“.",
+  "SignInReview.password": "Dein neues Passwort",
+  "SignInReview.passwordHint": "Für beide Optionen brauchst du dein Passwort.",
   "SignInReview.removeAll": "Alle entfernen",
   "SignInReview.removeBusy": "Wird entfernt …",
   "SignInReview.keepAll": "Alle behalten",
@@ -2086,7 +2098,9 @@ export default {
   "SignInReview.removedHere":
     "Auch dieses Gerät wurde abgemeldet. Melde dich mit deinem Passwort an.",
   "SignInReview.kept": "Nichts wurde entfernt",
-  "SignInReview.keptBody": "Du kannst Anmeldemethoden jederzeit in deinem Profil entfernen.",
+  "SignInReview.telegramRemoved":
+    "Dein Telegram-Chat wurde getrennt. Dein Passwort funktioniert weiterhin.",
+  "SignInReview.keptBody": "Du kannst jeden dieser Zugänge jederzeit in deinem Profil entfernen.",
   "SupportView.viewing": "Geöffnetes Konto: <person>{person}</person>",
   "SupportView.user": "Nutzer Nr. {id}",
   "SupportView.by":

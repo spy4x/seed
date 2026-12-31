@@ -240,8 +240,9 @@ export class PostgresBillingRepository implements BillingRepository {
 
   /**
    * Applies one verified webhook event in a single transaction: the event id is stored first, so a
-   * second delivery finds it and changes nothing; then the group's subscription is replaced only
-   * when the event is not older than the one it holds. The first subscription or a change to its
+   * second delivery finds it and changes nothing. An older event cannot roll back the same
+   * subscription. A different one can take over even if its payment predates the held one's
+   * cancellation or failed payment. The first subscription or a change to its
    * plan, status, billing period or cancellation flag records `group.plan.changed` in the outbox.
    * A failure rolls back the event id too, so the provider's retry is applied in full.
    *

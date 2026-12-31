@@ -29,6 +29,13 @@ The worker gets `AUTH_PEPPER` in every product, not only when `DEMO_MODE=true`, 
 administrator's password with the API's pepper. On the demo, the reset hashes the demo
 administrators' passwords with it too (`readDemoAdmins` in `apps/worker/demo/options.ts`).
 
+## Going from demo to production
+
+Never turn a demo into production by switching `DEMO_MODE` off. Set up a new deployment with an
+empty database, and create your administrator with `operator:create`
+([Operator access](operator-access.md)). A demo database contains an administrator whose password
+is public, and the limits on that account hold only while the demo is on.
+
 ## A demo on its own host
 
 A product with real users keeps guests off its production app and runs the demo as a deployment

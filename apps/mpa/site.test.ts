@@ -2251,7 +2251,7 @@ describe("the public website", () => {
     })
   })
 
-  it("marks every link to the app's /try outside the footer nofollow, since opening it makes an account", async () => {
+  it("marks every link to the app's /try outside the footer nofollow", async () => {
     for (const path of ["/", "/features", "/pricing", "/compare"]) {
       const { html } = await page(path)
       const outsideFooter = html.slice(0, html.indexOf("<footer"))
