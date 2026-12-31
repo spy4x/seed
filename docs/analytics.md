@@ -56,10 +56,9 @@ token, and is counted.
 - **The header's search** (Ctrl/⌘+K): the island itself (`apps/mpa/islands/site-search.tsx`),
   through `SiteSearch`'s `onSearched`, once per palette session: when a result is chosen or the
   palette closes. It calls the tracker, `window.umami`, so it sends nothing while analytics is off
-  (no tracker is loaded), before the tracker has loaded, when it was blocked, or for a palette closed
-  with nothing typed,
-  and a tracker that throws never breaks the search. The `/search` page, which works without
-  JavaScript, counts no search.
+  (no tracker is loaded), before the tracker has loaded, when it was blocked, or for a palette
+  closed with nothing typed, and a tracker that throws never breaks the search. The `/search` page,
+  which works without JavaScript, counts no search.
 
 Event names are kebab-case. Umami stores the page of every event, so a name never repeats the page.
 
