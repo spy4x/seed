@@ -17,35 +17,35 @@ mailed one is not mailed again.
 
 ## Where it lives
 
-| Where                                      | What                                                                                  |
-| ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `libs/domain/blog/+lib.ts`                 | Shapes, limits, request schemas, field checks, errors, audit kinds.                   |
-| `libs/server/blog/postgres-blog-repository.ts` | The admin's reads and writes, each write with its audit row in one transaction.   |
-| `libs/server/blog/public-blog.ts`          | The website's reads: live posts only.                                                 |
-| `libs/server/blog/blog-publish-job.ts`     | The `blog.publish` job (registered in `JOBS`), and `queueDueBlogJobs` for lost jobs. |
-| `libs/server/blog/blog-crosspost-job.ts`   | The `blog.crosspost` job, which copies a live post to Dev.to once ([below](#the-devto-cross-post)). |
-| `libs/domain/blog/sharing.ts`, `libs/domain/blog/share-jobs.ts`, `libs/server/blog/postgres-sharing-repository.ts` | Sharing channels, each post's checklist and its results ([below](#sharing-channels)). |
-| `libs/server/blog/blog-share-results-job.ts` | The hourly `blog.share-results` job, which reads each posted copy's numbers, and the one-off `blog.share-read` ([below](#sharing-results)). |
-| `libs/server/blog/social-texts.ts`         | The LinkedIn, Telegram and X texts of a post, printed by `deno task blog:social` ([below](#channel-texts)). |
-| `apps/mpa/blog-covers.ts`, `apps/mpa/screenshots/blog-og.ts` | Covers as the pages draw them, and the link-preview cards of Seed's own posts ([below](#covers-and-link-previews)). |
-| `libs/domain/blog/images.ts`, `libs/server/blog/blog-images.ts`, `apps/api/routes/admin/blog-images.ts` | Images in a post: their types and addresses, storing and reading them, and the admin's upload and preview routes ([below](#images-in-a-post)). |
-| `libs/ui/admin/blog-image.tsx`, `apps/mpa/routes/blog/images/` | The editor's "Insert image" dialog, and the website's address of each image. |
-| `libs/server/blog/blog-indexnow-job.ts`    | The `blog.indexnow` job, which tells search engines about a post ([below](#indexnow)). |
-| `libs/server/blog/render.ts`               | Markdown to safe HTML and the reading time. The only place a body is rendered.        |
-| `libs/domain/blog/figures.ts`              | The check of a figure tag against the figures that exist, and the figures' ids.       |
-| `libs/ui/blog/islands/`                    | The interactive figures a post can hold, one file per tag ([below](#interactive-figures)). |
-| `libs/ui/blog/post-figures.tsx`            | The folder's registry, and a body's figures resolved for the page, the feed and the admin. |
-| `apps/mpa/body-pictures.ts`                | Adds `width` and `height` to a body's `/shots/` pictures, read from the files, so the text under one does not jump. |
-| `libs/server/blog/seed-posts.ts`, `seed-posts/` | Seed's own posts as Markdown files, loaded in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)), or a product's ([above](#posts-kept-as-files)). |
-| `apps/api/routes/admin/blog.ts`            | `/api/admin/blog/*`, behind the operator gate.                                        |
-| `libs/domain/blog/videos.ts`, `apps/api/services/blog-videos.ts`, `apps/api/services/blog-upload-tokens.ts` | A post's video and Short, and the upload tokens that send them ([below](#videos)). |
-| `libs/domain/blog/video-edit-list.ts`      | The edit list of a requested change to a cut, with the limits `video:cut` shares ([below](#approval)). |
-| `libs/server/blog/post-video-sends.ts`, `libs/server/blog/blog-video-send-job.ts`, `apps/api/routes/admin/blog-video-approval.ts` | A video's approval, its sends and the `blog.video-send` job ([below](#approval)). |
-| `apps/admin/src/modules/blog/`             | The admin pages: the list (`/blog`), the editor (`/blog/new`, `/blog/:id`), the channels (`/blog/channels`) and a post's sharing page (`/blog/:id/sharing`). |
-| `libs/ui/admin/blog-*.tsx`                 | Their screens: the list, the editor and its dialogs.                                  |
-| `apps/api/routes/blog.ts`                  | `/api/blog/*`, public: `posts?topic=`, `posts/:slug`, `topics`, `feed`.               |
-| `libs/domain/blog/comments.ts`, `libs/server/blog/postgres-comments.ts`, `apps/api/routes/blog-comments.ts`, `apps/api/routes/admin/blog-comments.ts` | Comments under posts ([below](#comments)). |
-| `apps/mpa/routes/[[lang]]/blog/`, `apps/mpa/blog.ts` | The public pages, below.                                                             |
+| Where                                                                                                                                                 | What                                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `libs/domain/blog/+lib.ts`                                                                                                                            | Shapes, limits, request schemas, field checks, errors, audit kinds.                                                                                                           |
+| `libs/server/blog/postgres-blog-repository.ts`                                                                                                        | The admin's reads and writes, each write with its audit row in one transaction.                                                                                               |
+| `libs/server/blog/public-blog.ts`                                                                                                                     | The website's reads: live posts only.                                                                                                                                         |
+| `libs/server/blog/blog-publish-job.ts`                                                                                                                | The `blog.publish` job (registered in `JOBS`), and `queueDueBlogJobs` for lost jobs.                                                                                          |
+| `libs/server/blog/blog-crosspost-job.ts`                                                                                                              | The `blog.crosspost` job, which copies a live post to Dev.to once ([below](#the-devto-cross-post)).                                                                           |
+| `libs/domain/blog/sharing.ts`, `libs/domain/blog/share-jobs.ts`, `libs/server/blog/postgres-sharing-repository.ts`                                    | Sharing channels, each post's checklist and its results ([below](#sharing-channels)).                                                                                         |
+| `libs/server/blog/blog-share-results-job.ts`                                                                                                          | The hourly `blog.share-results` job, which reads each posted copy's numbers, and the one-off `blog.share-read` ([below](#sharing-results)).                                   |
+| `libs/server/blog/social-texts.ts`                                                                                                                    | The LinkedIn, Telegram and X texts of a post, printed by `deno task blog:social` ([below](#channel-texts)).                                                                   |
+| `apps/mpa/blog-covers.ts`, `apps/mpa/screenshots/blog-og.ts`                                                                                          | Covers as the pages draw them, and the link-preview cards of Seed's own posts ([below](#covers-and-link-previews)).                                                           |
+| `libs/domain/blog/images.ts`, `libs/server/blog/blog-images.ts`, `apps/api/routes/admin/blog-images.ts`                                               | Images in a post: their types and addresses, storing and reading them, and the admin's upload and preview routes ([below](#images-in-a-post)).                                |
+| `libs/ui/admin/blog-image.tsx`, `apps/mpa/routes/blog/images/`                                                                                        | The editor's "Insert image" dialog, and the website's address of each image.                                                                                                  |
+| `libs/server/blog/blog-indexnow-job.ts`                                                                                                               | The `blog.indexnow` job, which tells search engines about a post ([below](#indexnow)).                                                                                        |
+| `libs/server/blog/render.ts`                                                                                                                          | Markdown to safe HTML and the reading time. The only place a body is rendered.                                                                                                |
+| `libs/domain/blog/figures.ts`                                                                                                                         | The check of a figure tag against the figures that exist, and the figures' ids.                                                                                               |
+| `libs/ui/blog/islands/`                                                                                                                               | The interactive figures a post can hold, one file per tag ([below](#interactive-figures)).                                                                                    |
+| `libs/ui/blog/post-figures.tsx`                                                                                                                       | The folder's registry, and a body's figures resolved for the page, the feed and the admin.                                                                                    |
+| `apps/mpa/body-pictures.ts`                                                                                                                           | Adds `width` and `height` to a body's `/shots/` pictures, read from the files, so the text under one does not jump.                                                           |
+| `libs/server/blog/seed-posts.ts`, `seed-posts/`                                                                                                       | Seed's own posts as Markdown files, loaded in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)), or a product's ([above](#posts-kept-as-files)). |
+| `apps/api/routes/admin/blog.ts`                                                                                                                       | `/api/admin/blog/*`, behind the operator gate.                                                                                                                                |
+| `libs/domain/blog/videos.ts`, `apps/api/services/blog-videos.ts`, `apps/api/services/blog-upload-tokens.ts`                                           | A post's video and Short, and the upload tokens that send them ([below](#videos)).                                                                                            |
+| `libs/domain/blog/video-edit-list.ts`                                                                                                                 | The edit list of a requested change to a cut, with the limits `video:cut` shares ([below](#approval)).                                                                        |
+| `libs/server/blog/post-video-sends.ts`, `libs/server/blog/blog-video-send-job.ts`, `apps/api/routes/admin/blog-video-approval.ts`                     | A video's approval, its sends and the `blog.video-send` job ([below](#approval)).                                                                                             |
+| `apps/admin/src/modules/blog/`                                                                                                                        | The admin pages: the list (`/blog`), the editor (`/blog/new`, `/blog/:id`), the channels (`/blog/channels`) and a post's sharing page (`/blog/:id/sharing`).                  |
+| `libs/ui/admin/blog-*.tsx`                                                                                                                            | Their screens: the list, the editor and its dialogs.                                                                                                                          |
+| `apps/api/routes/blog.ts`                                                                                                                             | `/api/blog/*`, public: `posts?topic=`, `posts/:slug`, `topics`, `feed`.                                                                                                       |
+| `libs/domain/blog/comments.ts`, `libs/server/blog/postgres-comments.ts`, `apps/api/routes/blog-comments.ts`, `apps/api/routes/admin/blog-comments.ts` | Comments under posts ([below](#comments)).                                                                                                                                    |
+| `apps/mpa/routes/[[lang]]/blog/`, `apps/mpa/blog.ts`                                                                                                  | The public pages, below.                                                                                                                                                      |
 
 ## The life of a post
 
@@ -235,13 +235,13 @@ the channel by itself: `blog.publish` gives each such channel that has the post 
 skipped is left alone, and a translation never goes where its original was posted or suggested.
 With the switch off, the row is a to-do the operator posts by hand.
 
-| Kind     | What it posts                                              | Keys (worker)                                                     |
-| -------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
-| Telegram | The Telegram text and the cover, by the bot, to `@name`    | `TELEGRAM_BOT_TOKEN`; the bot must be an admin of the channel     |
-| Mastodon | The short text with the link, which makes the link card     | `MASTODON_ACCESS_TOKEN` (scope `write:statuses`), `MASTODON_INSTANCE_URL` |
-| Bluesky  | The short text with the link and a link card               | `BLUESKY_IDENTIFIER`, `BLUESKY_APP_PASSWORD`, `BLUESKY_SERVICE`   |
-| Hashnode | The whole article, naming the post as its canonical address | `HASHNODE_TOKEN`, `HASHNODE_PUBLICATION_ID`                       |
-| LinkedIn | The LinkedIn text on the owner's profile, with a link card | `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_MEMBER_ID`, `LINKEDIN_TOKEN_EXPIRES_AT` |
+| Kind     | What it posts                                               | Keys (worker)                                                              |
+| -------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Telegram | The Telegram text and the cover, by the bot, to `@name`     | `TELEGRAM_BOT_TOKEN`; the bot must be an admin of the channel              |
+| Mastodon | The short text with the link, which makes the link card     | `MASTODON_ACCESS_TOKEN` (scope `write:statuses`), `MASTODON_INSTANCE_URL`  |
+| Bluesky  | The short text with the link and a link card                | `BLUESKY_IDENTIFIER`, `BLUESKY_APP_PASSWORD`, `BLUESKY_SERVICE`            |
+| Hashnode | The whole article, naming the post as its canonical address | `HASHNODE_TOKEN`, `HASHNODE_PUBLICATION_ID`                                |
+| LinkedIn | The LinkedIn text on the owner's profile, with a link card  | `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_MEMBER_ID`, `LINKEDIN_TOKEN_EXPIRES_AT` |
 
 The channel's address says where: `https://t.me/name` for Telegram, `@you@instance` for Mastodon.
 The Mastodon token goes only to the server `MASTODON_INSTANCE_URL` names: a channel on another
@@ -377,14 +377,14 @@ that is marked posted with a link, on an active channel of a kind that reports t
 each reading as a new row (`source = 'job'`). A number the channel does not report stays empty
 ("–"), never 0.
 
-| Kind        | Numbers                       | Needs                                                              |
-| ----------- | ----------------------------- | ------------------------------------------------------------------ |
-| Dev.to      | views, reactions, comments    | `DEVTO_API_KEY` (the cross-post's key) and `MPA_DOMAIN`           |
-| Reddit      | score, comments               | `MPA_DOMAIN`, named in the `User-Agent` Reddit asks for            |
-| Hacker News | score, comments               | nothing: Algolia's public search                                   |
-| Mastodon    | reactions (favourites), replies | nothing: a public or unlisted status                             |
-| Bluesky     | reactions (likes), replies    | nothing: the public AppView                                        |
-| Hashnode    | views, reactions, comments    | nothing, but Hashnode answers only for a publication on its Pro plan |
+| Kind        | Numbers                         | Needs                                                                |
+| ----------- | ------------------------------- | -------------------------------------------------------------------- |
+| Dev.to      | views, reactions, comments      | `DEVTO_API_KEY` (the cross-post's key) and `MPA_DOMAIN`              |
+| Reddit      | score, comments                 | `MPA_DOMAIN`, named in the `User-Agent` Reddit asks for              |
+| Hacker News | score, comments                 | nothing: Algolia's public search                                     |
+| Mastodon    | reactions (favourites), replies | nothing: a public or unlisted status                                 |
+| Bluesky     | reactions (likes), replies      | nothing: the public AppView                                          |
+| Hashnode    | views, reactions, comments      | nothing, but Hashnode answers only for a publication on its Pro plan |
 
 - **When.** A copy is read for its first 90 days after it was shared, then never again: daily
   while it is under 14 days old, weekly after that. "Daily" means at least 23 hours since the last
@@ -451,6 +451,9 @@ stands just after the image. The control is hidden from the public demo's admin 
 - **Preview.** The admin's host does not serve the website's paths, so the Preview tab points each
   picture's `/blog/images/` address at `GET /api/admin/blog/images/<id>`. On the
   website such a picture links to its full-size file; in Preview it does not.
+- **Dark theme.** The website dims an SVG picture in a post the way it dims a cover, because a
+  drawing usually has a light background. A JPEG, PNG or WebP keeps its colours: it is usually a
+  screenshot or a photo. So save a light drawing as an `.svg` file (`apps/mpa/styles.css`).
 - **Errors.** The API's codes are the photo codes: `PHOTO_TYPE` (415), `PHOTO_TOO_LARGE` (413),
   `PHOTO_CONTENT` (400, the bytes are not the type) and `PHOTO_NOT_FOUND` (404).
 
@@ -590,19 +593,19 @@ only behind the route, so a send queued for a cut that is no longer approved sen
 operator routes sit in the operator area, behind its session gate; an upload token opens none of
 them. `:kind` is `video` or `short`.
 
-| Route                                       | What                                                                                                                   |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `GET /blog/posts/:id/videos`                | Each cut with its title, description, chapters, review, requested change, publish time and sends.                      |
-| `GET /blog/posts/:id/videos/:kind/file`     | The cut's bytes for the screen's player: 206 with `Content-Range`, at most 4 MiB per answer; no `Range`, a malformed one or several count as `bytes=0-`; a range past the end answers 416. 404 `VIDEO_NOT_FOUND` when the store lost the file. |
-| `PUT /blog/posts/:id/videos/:kind`          | Writes a draft's `{ title, description, chapters, publishAt? }`. An approved or published cut answers 409 `VIDEO_NOT_DRAFT`. |
-| `POST /blog/posts/:id/videos/:kind/approve` | `{ cutVersion, publishAt? }`: approves the cut the operator watched. Another cut answers 409 `VIDEO_CUT_CHANGED`; while changes to the post's video are requested, either kind answers 409 `VIDEO_CHANGES_REQUESTED`. |
-| `PUT /blog/posts/:id/videos/:kind/changes` | `{ cutVersion, cuts, short }`: asks for another cut of the long video, instead of approving this one. |
-| `DELETE /blog/posts/:id/videos/:kind/changes` | Cancels the request. With nothing requested it answers the video all the same. |
-| `POST /blog/posts/:id/videos/:kind/withdraw` | Makes the cut a draft again and stops its queued sends. Once a channel sent it, 409 `VIDEO_ALREADY_SENT`.              |
-| `PUT /blog/posts/:id/videos/:kind/captions`  | The raw body is a WebVTT file (`text/vtt`), at most 1 MiB; it replaces the cut's captions.                             |
-| `PUT /blog/posts/:id/videos/:kind/thumbnail` | The raw body is a JPEG or PNG image (`image/jpeg`, `image/png`), at most 2,000,000 bytes; it replaces the thumbnail.   |
-| `GET /blog/posts/:id/videos/:kind/thumbnail-candidates/:name` | The whole image of one of the long cut's thumbnail candidates. |
-| `POST /blog/posts/:id/videos/:kind/thumbnail-candidates/:name/choose` | `{ cutVersion }`: makes the candidate the thumbnail.  |
+| Route                                                                 | What                                                                                                                                                                                                                                           |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /blog/posts/:id/videos`                                          | Each cut with its title, description, chapters, review, requested change, publish time and sends.                                                                                                                                              |
+| `GET /blog/posts/:id/videos/:kind/file`                               | The cut's bytes for the screen's player: 206 with `Content-Range`, at most 4 MiB per answer; no `Range`, a malformed one or several count as `bytes=0-`; a range past the end answers 416. 404 `VIDEO_NOT_FOUND` when the store lost the file. |
+| `PUT /blog/posts/:id/videos/:kind`                                    | Writes a draft's `{ title, description, chapters, publishAt? }`. An approved or published cut answers 409 `VIDEO_NOT_DRAFT`.                                                                                                                   |
+| `POST /blog/posts/:id/videos/:kind/approve`                           | `{ cutVersion, publishAt? }`: approves the cut the operator watched. Another cut answers 409 `VIDEO_CUT_CHANGED`; while changes to the post's video are requested, either kind answers 409 `VIDEO_CHANGES_REQUESTED`.                          |
+| `PUT /blog/posts/:id/videos/:kind/changes`                            | `{ cutVersion, cuts, short }`: asks for another cut of the long video, instead of approving this one.                                                                                                                                          |
+| `DELETE /blog/posts/:id/videos/:kind/changes`                         | Cancels the request. With nothing requested it answers the video all the same.                                                                                                                                                                 |
+| `POST /blog/posts/:id/videos/:kind/withdraw`                          | Makes the cut a draft again and stops its queued sends. Once a channel sent it, 409 `VIDEO_ALREADY_SENT`.                                                                                                                                      |
+| `PUT /blog/posts/:id/videos/:kind/captions`                           | The raw body is a WebVTT file (`text/vtt`), at most 1 MiB; it replaces the cut's captions.                                                                                                                                                     |
+| `PUT /blog/posts/:id/videos/:kind/thumbnail`                          | The raw body is a JPEG or PNG image (`image/jpeg`, `image/png`), at most 2,000,000 bytes; it replaces the thumbnail.                                                                                                                           |
+| `GET /blog/posts/:id/videos/:kind/thumbnail-candidates/:name`         | The whole image of one of the long cut's thumbnail candidates.                                                                                                                                                                                 |
+| `POST /blog/posts/:id/videos/:kind/thumbnail-candidates/:name/choose` | `{ cutVersion }`: makes the candidate the thumbnail.                                                                                                                                                                                           |
 
 - **Captions and thumbnail.** Both routes answer `{ video }`, whose `captions` and `thumbnail` say
   whether the cut has one. Another type answers 415 `FILE_TYPE`, a body over the cap 413
@@ -719,11 +722,11 @@ welcome post already has a video and a Short ([demo.md](demo.md)).
 
 The website (`apps/mpa`) renders every blog page on its server, with no JavaScript needed:
 
-| Address        | What                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Address        | What                                                                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/blog`        | Every live post in the page's language, newest first; topics as `?topic=` links, whose canonical address stays `/blog`. `/<language>/blog` is the same for that language. |
-| `/blog/<slug>` | One post: trail, dates, reading time, the related feature's link, "In short", cover, the body, one call to action and "Read next". |
-| `/rss.xml`     | RSS 2.0 of the newest English posts with their full HTML; `/<language>/rss.xml` is the same for that language.                                                      |
+| `/blog/<slug>` | One post: trail, dates, reading time, the related feature's link, "In short", cover, the body, one call to action and "Read next".                                        |
+| `/rss.xml`     | RSS 2.0 of the newest English posts with their full HTML; `/<language>/rss.xml` is the same for that language.                                                            |
 
 `apps/mpa/blog.ts` reads the public API and checks each answer's shape. A post that is not live
 answers 404 "This post is not here". With no live post, `/blog` says so and keeps out of search

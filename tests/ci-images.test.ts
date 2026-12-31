@@ -91,6 +91,28 @@ Deno.test("a pull request that changes the backup or database folder or ci.yml b
   }
 })
 
+Deno.test("an image step beside check builds from an archive without tests/", async () => {
+  // `check` deletes scratch folders under tests/ while kaniko lists its context, and kaniko fails
+  // on a folder that vanishes, even one .dockerignore leaves out.
+  const ci = parse(await Deno.readTextFile(`${DIR}ci.yml`)) as { steps: Record<string, Step> }
+  const archive =
+    `tar -czf /kaniko/context.tar.gz --exclude ./tests --exclude ./node_modules --exclude ./.git .`
+  for (const event of [`push`, `pull_request`, `pull_request_metadata`]) {
+    const beside = stages(ci, event, `main`, [`deno.lock`]).find((names) => names.includes(`check`))
+    const images = (beside ?? []).filter((name) =>
+      ci.steps[name].commands?.some((line) => line.startsWith(`executor `))
+    )
+    expect(images.sort()).toEqual([`image-admin`, `image-api`, `image-mpa`, `image-spa`])
+    for (const name of images) {
+      const [first, build] = ci.steps[name].commands ?? []
+      const fix =
+        `${name} runs beside check on ${event}: in .woodpecker/ci.yml, archive the checkout without tests/ and build from the archive, as image-api does.`
+      expect(first, fix).toBe(archive)
+      expect(build, fix).toMatch(/^executor --context tar:\/\/\/kaniko\/context\.tar\.gz /)
+    }
+  }
+})
+
 Deno.test("the weekly image scan starts only on its own cron, never on a pull request", async () => {
   const { when } = parse(await Deno.readTextFile(`${DIR}image-scan.yml`)) as { when: unknown }
   expect(

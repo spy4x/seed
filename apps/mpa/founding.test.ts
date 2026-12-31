@@ -58,8 +58,22 @@ const site = new App<State>()
 const offering = (remaining: number) => () =>
   Promise.resolve(Response.json({ offers: [{ planId: PRO_PLAN_ID, places: 100, remaining }] }))
 
-/** The page's visible text and its structured data, apart. */
-async function page(path: string): Promise<{ text: string; jsonLd: string }> {
+/** How often `words` occur in `html`. */
+const count = (html: string, words: string) => html.split(words).length - 1
+
+/** The markup of the demo's plans on a features page. */
+const demoPlansOf = (html: string) =>
+  html.slice(html.indexOf(`id="demo-plans"`), html.indexOf(`id="privacy"`))
+
+/** Each demo plan card's name and how often it shows `word` as an element of its own. */
+const perCard = (html: string, word: string) =>
+  demoPlansOf(html).split(/<h5\b[^>]*>/).slice(1).map((card) => [
+    card.slice(0, card.indexOf(`<`)),
+    count(card, `>${word}<`),
+  ])
+
+/** The page's markup, its visible text and its structured data. */
+async function page(path: string): Promise<{ html: string; text: string; jsonLd: string }> {
   const response = await site(new Request(`https://www.example.com${path}`), info)
   expect(response.status).toBe(200)
   const html = await response.text()
@@ -67,18 +81,44 @@ async function page(path: string): Promise<{ text: string; jsonLd: string }> {
     .map((match) => match[1]).join(``)
   const text = html.replace(/<(script|style)\b.*?<\/\1>/gs, ``).replace(/<[^>]+>/g, ``)
     .replaceAll(`&#39;`, `'`).replace(/\s+/g, ` `)
-  return { text, jsonLd }
+  return { html, text, jsonLd }
 }
 
 describe("the website's founding price", () => {
   it("shows both founding prices, the struck regular ones and the places left", async () => {
     answer = offering(63)
-    const { text } = await page(`/features`)
+    const { html, text } = await page(`/features`)
+    const plans = demoPlansOf(html)
 
-    expect(text).toContain(`$3 a month, regular price $4`)
-    expect(text).toContain(`or $30 a year, regular price $40`)
+    expect(text).toContain(`$3 a month`)
+    expect(text).toContain(`or $30 a year`)
+    // One visible label per struck amount, and no hidden copy of it.
+    expect(plans).toContain(`>regular price <s><bdi>$4</bdi></s>`)
+    expect(plans).toContain(`>regular price <s><bdi>$40</bdi></s>`)
+    expect(count(plans, `regular price`)).toBe(2)
     expect(text).toContain(`Founding price: 63 of 100 places left.`)
     expect(text).toContain(`Keep this price while you stay subscribed on the same billing period`)
+  })
+
+  it("recommends Pro alone on the founding cards, under the demo notice", async () => {
+    answer = offering(63)
+    const { html, text } = await page(`/features`)
+
+    expect(perCard(html, `Recommended`)).toEqual([[`Free`, 0], [`Pro`, 1]])
+    expect(text).toContain(`These are not Seed's prices`)
+  })
+
+  it("says the recommendation and the regular price in the page's language", {
+    ignore: !isSiteLanguage(`de`),
+  }, async () => {
+    answer = offering(63)
+    const { html } = await page(`/de/features`)
+    const plans = demoPlansOf(html)
+
+    expect(perCard(html, `Empfohlen`)).toEqual([[`Free`, 0], [`Pro`, 1]])
+    expect(count(plans, `>regulärer Preis <s>`)).toBe(2)
+    expect(plans).not.toContain(`Recommended`)
+    expect(plans).not.toContain(`regular price`)
   })
 
   it("asks once a page, and only on pages that show a price", async () => {
@@ -140,9 +180,12 @@ describe("the website's founding price", () => {
   for (const [name, reply] of without) {
     it(`shows the regular prices and no trace of the offer when ${name}`, async () => {
       answer = reply
-      const { text } = await page(`/features`)
+      const { html, text } = await page(`/features`)
       const faq = await page(`/pricing`)
 
+      // Pro is sold both ways, so the table draws it once per billing period.
+      expect(perCard(html, `Recommended`)).toEqual([[`Free`, 0], [`Pro`, 1], [`Pro`, 1]])
+      expect(text).not.toContain(`regular price`)
       expect(text).toContain(`$4`)
       expect(text).not.toContain(`$3 a month`)
       expect(text.toLowerCase()).not.toContain(`founding`)

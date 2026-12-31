@@ -52,12 +52,12 @@ http://app.localhost.
 
 ## What opens where
 
-| Address                | What                                                              |
-| ---------------------- | ----------------------------------------------------------------- |
-| http://app.localhost   | The product. Sign up with any address.                            |
-| http://localhost:3000  | Grafana, the metrics and logs. User `admin`, password below.      |
-| http://admin.localhost | The admin app, once you turn it on (below).                       |
-| http://site.localhost  | The public website, once you turn it on (below).                  |
+| Address                | What                                                         |
+| ---------------------- | ------------------------------------------------------------ |
+| http://app.localhost   | The product. Sign up with any address.                       |
+| http://localhost:3000  | Grafana, the metrics and logs. User `admin`, password below. |
+| http://admin.localhost | The admin app, once you turn it on (below).                  |
+| http://site.localhost  | The public website, once you turn it on (below).             |
 
 Grafana's password is the value of `GRAFANA_PASS` in `infra/envs/.env` on Grafana's first
 start. Grafana reads it only then, so changing it later does nothing:

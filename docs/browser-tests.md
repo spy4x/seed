@@ -17,14 +17,14 @@ data in memory, at most 1 GB and 256 MB, and write none of it to a volume on dis
 deno task e2e:local
 ```
 
-| To run                      | Command                                          |
-| --------------------------- | ------------------------------------------------ |
-| One spec                    | `deno task e2e:local e2e/sessions.e2e.ts`        |
-| The test at one line        | `deno task e2e:local e2e/sessions.e2e.ts:42`     |
-| Tests by name               | `deno task e2e:local -g "signing another"`       |
-| A website spec (`e2e/mpa`)  | `deno task e2e:mpa site.mpa.ts`                  |
-| Against the `dev` stack     | `deno task e2e`, at http://app.localhost         |
-| The report of the last run  | `deno task e2e:report`                           |
+| To run                     | Command                                      |
+| -------------------------- | -------------------------------------------- |
+| One spec                   | `deno task e2e:local e2e/sessions.e2e.ts`    |
+| The test at one line       | `deno task e2e:local e2e/sessions.e2e.ts:42` |
+| Tests by name              | `deno task e2e:local -g "signing another"`   |
+| A website spec (`e2e/mpa`) | `deno task e2e:mpa site.mpa.ts`              |
+| Against the `dev` stack    | `deno task e2e`, at http://app.localhost     |
+| The report of the last run | `deno task e2e:report`                       |
 
 The worker of this stack is given a file store that is not there, on purpose: the specs check what
 a person sees while a file is still being made. So an uploaded catalog photo or profile picture
@@ -56,12 +56,12 @@ already running ([`e2e-local-reclaim.sh`](../infra/scripts/e2e-local-reclaim.sh)
 dark, at 390, 360 and 1440 px, on the same stack of its own, and prints the folder under
 `e2e/results/screens/`. Use it instead of writing a spec to look at a screen.
 
-| To look at                 | Command                                       |
-| -------------------------- | --------------------------------------------- |
-| An SPA page, as a new user | `deno task screens /notes`                    |
-| A page nobody signed in to | `deno task screens /sign-in --as guest`       |
-| An admin page, as operator | `deno task screens /users --admin`            |
-| A website page             | `deno task screens /features --site`          |
+| To look at                 | Command                                 |
+| -------------------------- | --------------------------------------- |
+| An SPA page, as a new user | `deno task screens /notes`              |
+| A page nobody signed in to | `deno task screens /sign-in --as guest` |
+| An admin page, as operator | `deno task screens /users --admin`      |
+| A website page             | `deno task screens /features --site`    |
 
 With `--site` the stack also builds and serves the public website, and nobody is signed in. The
 website's Arabic page is the same path under `/ar` (`/features` → `/ar/features`), so a page
@@ -134,15 +134,15 @@ Every step of the pipeline is in [the CI guide](woodpecker-ci-setup.md). In Seed
 repository, a pull request's `browser`, `lighthouse` and `e2e-smoke` run
 [on GitHub](woodpecker-ci-setup.md#pull-request-steps-on-github).
 
-| When                    | Step         | Specs                                                    |
-| ----------------------- | ------------ | -------------------------------------------------------- |
-| Pull request            | `e2e-smoke`  | The smoke set below and the changed specs                |
-| A tag                   | `e2e-smoke`  | The smoke set below (`deno task e2e:local --smoke`)      |
-| `nightly` or `hourly`  | `e2e-full`   | Every `e2e/*.e2e.ts` (`deno task e2e:local`)             |
-| `nightly` or `hourly` | `e2e-switched` | The specs that need a switch (`deno task e2e:switched`) |
-| All                    | `browser`    | The website's `e2e/mpa/*.mpa.ts`                         |
-| All                    | `browser`    | `e2e/spa/*.spa.ts`, on the SPA behind nginx              |
-| All, see below         | `lighthouse` | The website's Lighthouse budget (`deno task lighthouse`) |
+| When                  | Step           | Specs                                                    |
+| --------------------- | -------------- | -------------------------------------------------------- |
+| Pull request          | `e2e-smoke`    | The smoke set below and the changed specs                |
+| A tag                 | `e2e-smoke`    | The smoke set below (`deno task e2e:local --smoke`)      |
+| `nightly` or `hourly` | `e2e-full`     | Every `e2e/*.e2e.ts` (`deno task e2e:local`)             |
+| `nightly` or `hourly` | `e2e-switched` | The specs that need a switch (`deno task e2e:switched`)  |
+| All                   | `browser`      | The website's `e2e/mpa/*.mpa.ts`                         |
+| All                   | `browser`      | `e2e/spa/*.spa.ts`, on the SPA behind nginx              |
+| All, see below        | `lighthouse`   | The website's Lighthouse budget (`deno task lighthouse`) |
 
 A push to `main` runs none of these: its pull request already did. A pull request runs
 `lighthouse` only when it changes a file the website is built from; scheduled runs and a tag
@@ -152,15 +152,15 @@ run it whatever changed, unless `browser` failed. The file list and the nightly 
 The smoke set is `SMOKE_SPECS` in
 [`infra/scripts/e2e-local-plan.ts`](../infra/scripts/e2e-local-plan.ts):
 
-| Spec                            | What it covers                                                  |
-| ------------------------------- | --------------------------------------------------------------- |
-| `e2e/auth-profile-ws-push.e2e.ts` | Sign-in through the form, a profile edit and sign-out         |
-| `e2e/sign-in-next.e2e.ts`       | Sign-in from a link to a page, with and without a one-time code |
-| `e2e/notes.e2e.ts`              | A note created, edited and deleted, and what a viewer may do    |
-| `e2e/profile-two-tabs.e2e.ts`   | A name saved in one tab shows in another                        |
-| `e2e/groups-pages.e2e.ts`       | A group created, renamed, deleted and restored                  |
-| `e2e/url-filters.e2e.ts`        | Filters in the address follow the browser's back and forward    |
-| `e2e/admin-jobs.e2e.ts`         | An operator runs the nightly cleanup in the admin app           |
+| Spec                              | What it covers                                                  |
+| --------------------------------- | --------------------------------------------------------------- |
+| `e2e/auth-profile-ws-push.e2e.ts` | Sign-in through the form, a profile edit and sign-out           |
+| `e2e/sign-in-next.e2e.ts`         | Sign-in from a link to a page, with and without a one-time code |
+| `e2e/notes.e2e.ts`                | A note created, edited and deleted, and what a viewer may do    |
+| `e2e/profile-two-tabs.e2e.ts`     | A name saved in one tab shows in another                        |
+| `e2e/groups-pages.e2e.ts`         | A group created, renamed, deleted and restored                  |
+| `e2e/url-filters.e2e.ts`          | Filters in the address follow the browser's back and forward    |
+| `e2e/admin-jobs.e2e.ts`           | An operator runs the nightly cleanup in the admin app           |
 
 `e2e-smoke` runs two spec files at once (`--workers=2`), and the tests within a file stay in
 order. The two share one stack, so a smoke spec uses accounts and data no other one touches.
