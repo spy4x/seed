@@ -1,4 +1,4 @@
-import { RealtimeRequestError } from "@spy4x/realtime"
+import { ConnectionLostError, RealtimeRequestError } from "@spy4x/realtime"
 import { readPlanRefusal } from "@domain/billing"
 import {
   classifyByCode,
@@ -165,16 +165,23 @@ export function offlineNotes(
       if (!layer || deleted) {
         return await whileBusy(() => online.fetchPage(groupId, cursor, deleted))
       }
+      const windowed = cursor !== null || (layer.window ?? 0) > 0
+      // The socket may outlive the browser's offline event. Don't wait for it to fail.
+      if (windowed && !allowCached && globalThis.navigator?.onLine === false) {
+        throw new ConnectionLostError("the browser is offline")
+      }
       const { pulled, lists } = cursor === null
         ? await pullOrKeep(layer, groupId, allowCached, refreshId)
         : { pulled: true, lists: undefined }
       // An incremental deletion can shrink the window without bringing in older notes.
       const saved = lists?.notes ?? (cursor === null ? await layer.cache.read(groupId) : [])
-      const windowed = cursor !== null || (layer.window ?? 0) > 0
       if (windowed && pulled) {
         let page: NotePage
         try {
           page = await whileBusy(() => online.fetchPage(groupId, cursor))
+          if (globalThis.navigator?.onLine === false) {
+            throw new ConnectionLostError("the browser is offline")
+          }
         } catch (error) {
           await keepCopyOnFailure(layer, groupId, error, allowCached)
           return {

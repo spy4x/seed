@@ -229,6 +229,36 @@ describe("offline notes reads", () => {
     expect(store.windowState.value).toBe("saved")
   })
 
+  it(`drops a late page and refreshes from the device when the browser goes offline`, async () => {
+    const { online, net, state } = network([[note("a"), note("b")], [note("c")]])
+    net.server.notes = [note("a")]
+    const layer = { ...layerWith({ socket: false }, net), window: 1 }
+    const store = createNotesStore(offlineNotes(online, () => layer))
+    await store.open(groupId, null)
+    const late = Promise.withResolvers<NotePage>()
+    const fetchPage = online.fetchPage
+    online.fetchPage = () => late.promise
+    const pending = store.loadMore()
+    const original = Object.getOwnPropertyDescriptor(navigator, "onLine")
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false })
+    try {
+      late.resolve({ notes: [note("c")], nextCursor: null })
+      await pending
+      expect(store.notes.value).toEqual([note("a")])
+      expect(store.windowState.value).toBe("saved")
+      const reads = state.reads
+      online.fetchPage = fetchPage
+      await expect(store.refresh()).rejects.toThrow()
+      expect(state.reads).toBe(reads)
+    } finally {
+      if (original) Object.defineProperty(navigator, "onLine", original)
+      else Reflect.deleteProperty(navigator, "onLine")
+    }
+    await store.refresh()
+    expect(store.windowState.value).toBe("online")
+    expect(store.notes.value).toEqual([note("a"), note("b")])
+  })
+
   it(`rejects a failed sync but removes server-only rows and shows the offline limit`, async () => {
     const { online, net, state } = network([[note("a"), note("b")]])
     net.server.notes = [note("a")]
