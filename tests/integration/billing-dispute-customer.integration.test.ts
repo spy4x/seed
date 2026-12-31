@@ -104,6 +104,7 @@ async function withWebhook(body: (setup: Setup) => Promise<void>): Promise<void>
   }
 }
 
+// Postgres answers a BIGINT, such as the amount, as text.
 const stored = (sql: postgres.Sql) => sql`SELECT * FROM billing_disputes ORDER BY dispute_id`
 const events = (sql: postgres.Sql) => sql`SELECT * FROM billing_dispute_events ORDER BY event_id`
 
@@ -114,7 +115,7 @@ Deno.test("an opened dispute is stored with its amount, customer and payment dat
     expect(await stored(sql)).toMatchObject([{
       disputeId: `du_1`,
       status: `needs_response`,
-      disputedAmount: 4900,
+      disputedAmount: `4900`,
       disputedCurrency: `EUR`,
       disputedDecimals: 2,
       ...PAYER,
@@ -131,7 +132,7 @@ Deno.test("a closed dispute shows its own amount, customer and date in either or
 
       expect(await stored(sql)).toMatchObject([{
         status: `lost`,
-        disputedAmount: 700,
+        disputedAmount: `700`,
         disputedCurrency: `JPY`,
         disputedDecimals: 0,
         ...PAYER,
@@ -148,7 +149,7 @@ Deno.test("a closed dispute without a readable amount shows the whole amount it 
     ).toBe(200)
 
     expect(await stored(sql)).toMatchObject([
-      { status: `lost`, disputedAmount: 4900, disputedCurrency: `EUR`, disputedDecimals: 2 },
+      { status: `lost`, disputedAmount: `4900`, disputedCurrency: `EUR`, disputedDecimals: 2 },
     ])
   })
 })

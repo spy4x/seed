@@ -153,7 +153,7 @@ async function populate(sql: postgres.Sql, options: DemoSeedOptions): Promise<bo
     const id = uuidV7()
     const disputeId = `du_fake_${id}`
     const [invoice] = await sql<
-      { amount: number; currency: string; decimals: number; occurredAt: Date }[]
+      { amount: string; currency: string; decimals: number; occurredAt: Date }[]
     >`
       SELECT amount, currency, decimals, occurred_at FROM billing_invoices
       WHERE subscription_id = ${paid.subscriptionId} ORDER BY occurred_at DESC LIMIT 1
@@ -167,7 +167,7 @@ async function populate(sql: postgres.Sql, options: DemoSeedOptions): Promise<bo
       status: `needs_response`,
       occurredAt: at(0),
       evidenceDueBy: at(-7 * DAY),
-      disputedAmount: invoice,
+      disputedAmount: { ...invoice, amount: Number(invoice.amount) },
     })
     await db.billing.applyDisputeCharge(disputeId, {
       customerId: paid.customerId,
