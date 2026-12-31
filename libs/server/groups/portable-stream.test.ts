@@ -6,13 +6,14 @@ import {
   GROUP_IMPORT_BATCH_BYTES,
   GROUP_IMPORT_BATCH_ENTRIES,
   GROUP_IMPORT_ENTRIES_MAX,
+  GROUP_IMPORT_PROBLEMS_MAX,
   GroupImportError,
   largeImportsOn,
 } from "@domain/groups"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { notePortable } from "../notes/note-portable.ts"
 import { tagPortable } from "../tags/tag-portable.ts"
-import { parseGroupFile } from "./portable.ts"
+import { parseGroupFile, type PortableAggregate } from "./portable.ts"
 import { checkGroupStream, readGroupBatches } from "./portable-stream.ts"
 
 const AGGREGATES = [tagPortable, notePortable]
@@ -55,6 +56,70 @@ function problemsOf(error: unknown) {
   expect(error).toBeInstanceOf(GroupImportError)
   return (error as GroupImportError).problems
 }
+
+describe("required references in group files", () => {
+  const target = { ...notePortable, kind: "targets" }
+  const strict: PortableAggregate = {
+    ...notePortable,
+    check(entries, has) {
+      return entries.flatMap(({ id }, index) =>
+        has("targets", id) ? [] : [{ index, problem: "missing target" }]
+      )
+    },
+  }
+  const first = note()
+  const second = note()
+  const notes = [first, second]
+  for (const stream of [false, true]) {
+    const path = stream ? "stream" : "ordinary"
+    const check = async (aggregates: object, ignore = false) => {
+      const value = file([], { aggregates })
+      const active = ignore ? [strict] : [strict, target]
+      const ignored = ignore ? [target] : []
+      if (stream) await checkGroupStream(chunksOf(value), active, ignored)
+      else parseGroupFile(value, active, ignored)
+    }
+
+    it(`${path} reports missing required references by kind and row`, async () => {
+      const missing = (index: number) =>
+        expect.objectContaining({
+          where: `Note ${index}`,
+          place: { part: "notes", index },
+          problem: "missing target",
+        })
+      expect(await check({ notes, targets: [first] }).catch(problemsOf)).toEqual([missing(2)])
+      const results = [
+        await check({ notes }).catch(problemsOf),
+        await check({ notes, targets: [] }).catch(problemsOf),
+        await check({ notes, targets: notes }, true).catch(problemsOf),
+      ]
+      for (const result of results) expect(result).toEqual([missing(1), missing(2)])
+    })
+
+    it(`${path} accepts forward references into a later batched list`, async () => {
+      await check({ notes, targets: [second, first] })
+    })
+
+    it(`${path} avoids reporting missing ids when the problem cap cuts a list short`, async () => {
+      const targets = [...Array(GROUP_IMPORT_PROBLEMS_MAX).fill({}), first]
+      const found = await check({ notes: [first], targets }).catch(problemsOf)
+      expect(found).toHaveLength(GROUP_IMPORT_PROBLEMS_MAX)
+      expect(found?.[0]).toMatchObject({ place: { part: "targets", index: 1 } })
+    })
+
+    it(`${path} skips checks on invalid sources and refuses malformed targets`, async () => {
+      for (const invalid of [[first, {}], [first, first]]) {
+        expect(await check({ notes: invalid }).catch(problemsOf)).toEqual([
+          expect.objectContaining({ place: { part: "notes", index: 2 } }),
+        ])
+      }
+      expect(await check({ notes: [first], targets: [{}] }).catch(problemsOf)).toEqual([
+        expect.objectContaining({ problem: "missing target" }),
+        expect.objectContaining({ place: { part: "targets", index: 1 } }),
+      ])
+    })
+  }
+})
 
 describe("checkGroupStream", () => {
   const twice = note()
