@@ -169,9 +169,8 @@ runs every test in CI (any `deno.json` or `deno.jsonc`, and `RUN_ALL` in `infra/
 `deno.lock`, `package.json`, the migrations and the like) and has no entry in `READERS`
 (`infra/scripts/test-readers.ts`), changes a path git quotes, or has no history shared with
 `origin/main`. It also runs when the hook cannot ask `infra/scripts/test.ts` about the paths, when
-a blog post or CI file with a `READERS`
-entry is deleted or renamed, and when the checkout has none of the test files to run for it. It
-runs `deno install --frozen` with CI's three attempts (after 10 and 30 seconds; each stops after
+a blog post or CI file with a `READERS` entry is deleted or renamed, and when the checkout has none
+of the test files to run for it. It runs `deno install --frozen` with CI's three attempts (after 10 and 30 seconds; each stops after
 five minutes where the host has `timeout`), and then each task `check:all` runs, one after
 another, in CI's locale (`en_US.UTF-8`) on the working tree, all in one `heavy.sh`
 slot when the machine has one (above). It refuses the push when any fails, so a stale `deno.lock`
@@ -185,10 +184,10 @@ ends with `Checks passed!` or a line for each that failed.
 but that only some tests read: blog posts (`libs/server/blog/seed-posts/<slug>.md`, not the covers
 or pictures beside them) and Woodpecker files (`.woodpecker/*`). A push that changes only those,
 with or without internal Markdown, gets the narrow check: the same install, `fmt:check`, and
-`deno task test` of the test files that read them, without lint or a type check, since no TypeScript changed. It records no
-tree. With other code in the push, the scoped check also runs those test files. When a test starts
-reading one of these files, `tests/push-readers.test.ts` fails until the list names it. CI is
-unchanged: it still runs every test for these paths.
+`deno task test` of the test files that read them, without lint or a type check, since no
+TypeScript changed. It records no tree. With other code in the push, the scoped check also runs
+those test files. When a test starts reading one of these files, `tests/push-readers.test.ts` fails
+until the list names it. CI is unchanged: it still runs every test for these paths.
 
 The scoped check runs for any other code push, in well under the full check's minutes. It runs the
 same install, then `fmt:check` and `lint:check` on the whole repository, `deno check` of the changed
