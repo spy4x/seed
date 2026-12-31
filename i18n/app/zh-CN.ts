@@ -1756,7 +1756,7 @@ export default {
   "SupportView.viewing": "正在查看<person>{person}</person>的账号",
   "SupportView.user": "用户 #{id}",
   "SupportView.by": "<operator>{operator}</operator>开启的只读查看。无法更改任何内容。",
-  "SupportView.byId": "操作员 #{id} 开启的只读查看。无法更改任何内容。",
+  "SupportView.byId": "运营人员 #{id} 开启的只读查看。无法更改任何内容。",
   "SupportView.leave": "退出查看",
   "SupportView.leaving": "正在退出…",
   "SupportView.leaveFailed": "无法退出查看。请检查网络连接后重试。",
