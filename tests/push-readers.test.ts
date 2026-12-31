@@ -1,7 +1,8 @@
 /// <reference lib="deno.ns" />
 /**
- * Keeps `READERS` in `infra/scripts/test-readers.ts` complete: the pre-push hook runs only those test files
- * for a changed blog post or CI file, so a reader missing from the list is not run before a push.
+ * Keeps `READERS` in `infra/scripts/test-readers.ts` complete: the pre-push hook runs only those
+ * test files for a changed blog post or CI file, so a reader missing from the list is not run before
+ * a push.
  */
 import { expect } from "@std/expect"
 import { groupOf, testFiles } from "../infra/scripts/test.ts"

@@ -1,7 +1,8 @@
 /// <reference lib="deno.ns" />
 /**
- * Tests for `.githooks/pre-push` across its three modes (format, scoped and full), its refusal
- * output, install retries, heavy.sh slot handling, linked worktrees and passed-tree markers.
+ * Tests for `.githooks/pre-push` in its format, scoped and full modes (the narrow one is in
+ * pre-push-hook-readers.test.ts), its refusal output, install retries, heavy.sh slot handling,
+ * linked worktrees and passed-tree markers.
  */
 import { expect } from "@std/expect"
 import {
