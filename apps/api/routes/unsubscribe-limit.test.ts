@@ -66,7 +66,6 @@ function newsletter(strictLimit: number, store: SubscriberStore = createMemorySu
     webAppUrl: WEB_APP_URL,
     rateLimits: limits(strictLimit),
     requestConfirmMail: () => Promise.resolve(),
-    requestWelcomeMail: () => Promise.resolve(),
     rememberLanguage: () => Promise.resolve(),
     log: { error: () => {}, warn: () => {} },
     botCheck: BOT_CHECK_OFF,
