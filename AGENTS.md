@@ -118,8 +118,9 @@ it. A part marked **open** is not met yet; its issue says what is missing.
   agent. Both MCP servers mark it so: note text on the person's own, names and addresses on
   the operator one.
 - **Files small enough to read whole.** No source file is over 800 lines outside an `i18n/`
-  folder, and no change adds a test file over it: `tests/file-size.test.ts` holds both, and a
-  change that splits a test file lowers its count.
+  folder, and no change adds a test file over it: `tests/file-size.test.ts` holds both against
+  `tests/large-files.txt`, the files already over it, and a change that splits one removes its
+  line. Never add a line there.
 
 ## The admin panel stays in sync
 
