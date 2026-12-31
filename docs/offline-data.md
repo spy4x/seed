@@ -130,7 +130,8 @@ sets how many of the newest notes it keeps instead; unset, `0` or any value that
 number from 1 to 100000 keeps all of them. The device sends `window` only on the pages of a full
 read (from `0`); the server then leaves out the notes below the sequence of the `window`-th newest
 live note, for the page ends too. A pull after the cursor never sends it. Tags are never windowed.
-Notes written together share one sequence, so a window may hold a few more than `window`. The
+Notes written together can share one sequence, so a window may hold more than `window`. A large
+move is stamped in batches of 500, so it adds up to 499 more; an import still shares one. The
 window is off by default. `GET /api/groups/:groupId/changes?after=0&window=<n>`
 and `group.changes` `{ groupId, after, window }` take the same value; out of range is
 `INVALID_REQUEST`.

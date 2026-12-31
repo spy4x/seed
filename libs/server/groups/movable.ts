@@ -10,7 +10,8 @@ export interface MoveAllContext {
   targetRole: GroupRole
   /**
    * The sequence of the change recorded on the target group for this move. Rows moved into the
-   * target are stamped with it, like any row written in a change.
+   * target are stamped with it, like any row written in a change. An aggregate that can be large
+   * starts from it and splits its rows, as notes do (`moveNoteRows`).
    */
   changeSequence: string
   /** The target group's caps, as the entitlement gate read them; `null` is no cap. */

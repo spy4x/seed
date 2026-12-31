@@ -12,7 +12,12 @@ import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.t
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { PostgresAttachmentRepository } from "@server/attachments/postgres-attachment-repository.ts"
 import { TAG_MAX_PER_GROUP } from "@domain/tags"
-import { AppDbBase, MOVABLE_AGGREGATES } from "../../apps/api/services/db-base.ts"
+import {
+  AppDbBase,
+  CHANGES_AGGREGATES,
+  MOVABLE_AGGREGATES,
+} from "../../apps/api/services/db-base.ts"
+import { readGroupChanges } from "@server/groups/group-changes.ts"
 import { NOTES_OFF } from "@server/notes/setup.ts"
 import { insertUser, runBlockedOnLock, withSchema } from "./group-team.ts"
 import { actor, handlers, saved } from "./import-helpers.ts"
@@ -161,6 +166,150 @@ Deno.test("moving all of a group's 65,535 notes keeps tags and attachments (#263
       noteAttachmentKind,
     ])
     expect(await attachments.usage(to)).toEqual({ files: 1, bytes: 10 })
+  })
+})
+
+/**
+ * Inserts `count` notes into `groupId`, each titled with its own old change sequence, `1` to
+ * `count`, in an order unlike the order of their ids.
+ */
+async function insertNotes(sql: postgres.Sql, groupId: string, count: number): Promise<void> {
+  await sql`
+    INSERT INTO notes (id, group_id, title, body, change_sequence)
+    SELECT uuidv7(), ${groupId}, 'Note ' || (n * 7919 % ${count}::int + 1), '',
+      n * 7919 % ${count}::int + 1
+    FROM generate_series(1, ${count}::int) n
+  `
+}
+
+/** Every page a device pulls from `after` until `more` is false. */
+async function pull(sql: postgres.Sql, groupId: string, after: number, window?: number) {
+  const pages: { notes: string[]; tags: number }[] = []
+  for (let more = true; more;) {
+    const answer = await readGroupChanges(
+      sql,
+      CHANGES_AGGREGATES,
+      groupId,
+      after,
+      undefined,
+      window,
+    )
+    if (answer?.status !== "changes") throw new Error("expected a page of changes")
+    pages.push({
+      notes: (answer.upserts.notes as { title: string }[]).map((note) => note.title),
+      tags: answer.upserts.tags.length,
+    })
+    ;({ through: after, more } = answer)
+  }
+  return pages
+}
+
+/** The titles `Note <from>` to `Note <to>`, sorted, as `.sort()` sorts them. */
+function noteTitles(from: number, to: number): string[] {
+  return Array.from({ length: to - from + 1 }, (_, index) => `Note ${from + index}`).sort()
+}
+
+Deno.test("a move of a large group is split into pages (#2684)", async (t) => {
+  await withSchema(async (sql) => {
+    const app = new PostgresGroupDataMover(sql, MOVABLE_AGGREGATES)
+    const { editor, from, to, notes } = await seed(sql, [])
+    await notes.create({ groupId: to, id: uuidV7(), title: "Own", body: "" }, editor, null)
+    await insertNotes(sql, from, 2_000)
+    await insertTag(sql, from, "Work", editor)
+    const before = await sequenceOf(sql, to)
+    await app.moveAll({ fromGroupId: from, toGroupId: to }, editor, NO_CAP)
+
+    await t.step("stamps each 500 notes, oldest first, with the next sequence", async () => {
+      const rows = await sql<{ batch: string; old: number }[]>`
+        SELECT (change_sequence - ${before.toString()}::bigint)::text AS batch,
+          substr(title, 6)::int AS old
+        FROM notes WHERE group_id = ${to} AND title LIKE 'Note %' ORDER BY old
+      `
+      expect(rows.map((row) => Number(row.batch))).toEqual(
+        Array.from({ length: 2_000 }, (_, index) => Math.floor(index / 500)),
+      )
+      expect(await sequenceOf(sql, to)).toBe(before + 4n)
+      expect(await eventKinds(sql, "outbox_events", to)).toEqual(["group.data_moved_in"])
+      expect(await eventKinds(sql, "audit_events", to)).toEqual(["group.data_moved_in"])
+    })
+
+    await t.step("a device just before the move pulls them over four pages", async () => {
+      const pages = await pull(sql, to, Number(before) - 1)
+      expect(pages.map((page) => page.notes.length)).toEqual([500, 500, 500, 500])
+      expect(pages.map((page) => page.tags)).toEqual([1, 0, 0, 0])
+      expect(pages.flatMap((page) => page.notes).sort()).toEqual(noteTitles(1, 2_000))
+    })
+
+    await t.step("a full read sends every note once, at most 500 a page", async () => {
+      const pages = await pull(sql, to, 0)
+      expect(Math.max(...pages.map((page) => page.notes.length))).toBeLessThanOrEqual(500)
+      expect(pages.flatMap((page) => page.notes).sort())
+        .toEqual(["Own", ...noteTitles(1, 2_000)].sort())
+    })
+
+    await t.step("a window of 500 holds the 500 newest of the moved notes", async () => {
+      const pages = await pull(sql, to, 0, 500)
+      expect(pages.flatMap((page) => page.notes).sort()).toEqual(noteTitles(1_501, 2_000))
+    })
+
+    await t.step("the next write in the target is newer than every moved note", async () => {
+      const { note } = await notes.create(
+        { groupId: to, id: uuidV7(), title: "Later", body: "" },
+        editor,
+        null,
+      )
+      const [{ newer }] = await sql<{ newer: boolean }[]>`
+        SELECT change_sequence > (
+          SELECT max(change_sequence) FROM notes WHERE group_id = ${to} AND id <> ${note.id}
+        ) AS newer
+        FROM notes WHERE id = ${note.id}
+      `
+      expect(newer).toBe(true)
+      expect(await sequenceOf(sql, to)).toBe(before + 5n)
+    })
+  })
+})
+
+Deno.test("a move takes one sequence for each 500 notes it starts", async (t) => {
+  await withSchema(async (sql) => {
+    const mover = new PostgresGroupDataMover(sql, [noteMovable])
+
+    for (const [count, sequences] of [[500, 1], [501, 2]]) {
+      await t.step(`${count} notes take ${sequences}`, async () => {
+        const { editor, from, to } = await seed(sql, [])
+        await insertNotes(sql, from, count)
+        const before = await sequenceOf(sql, to)
+
+        await mover.moveAll({ fromGroupId: from, toGroupId: to }, editor, NO_CAP)
+
+        const [{ used }] = await sql<{ used: number }[]>`
+          SELECT count(DISTINCT change_sequence)::int AS used FROM notes WHERE group_id = ${to}
+        `
+        expect(used).toBe(sequences)
+        expect(await sequenceOf(sql, to)).toBe(before + BigInt(sequences))
+      })
+    }
+
+    await t.step("a refusal after 501 notes moved changes no note and no counter", async () => {
+      const { editor, from, to } = await seed(sql, [])
+      await insertNotes(sql, from, 501)
+      const before = await sequenceOf(sql, to)
+      const state = () => sql`SELECT id, group_id, version, change_sequence FROM notes ORDER BY id`
+      const notesBefore = await state()
+      const failing: MovableAggregate = {
+        kind: "failing",
+        moveAll: () => Promise.reject(new Error("later aggregate")),
+      }
+
+      const refused = await refusal(
+        new PostgresGroupDataMover(sql, [noteMovable, failing])
+          .moveAll({ fromGroupId: from, toGroupId: to }, editor, NO_CAP),
+      )
+
+      expect(refused).toMatchObject({ message: "later aggregate" })
+      expect(await sequenceOf(sql, to)).toBe(before)
+      expect(await state()).toEqual(notesBefore)
+    })
   })
 })
 
