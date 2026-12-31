@@ -4,6 +4,7 @@ import { Button } from "@spy4x/preact-ui/button"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { useHotkeys } from "@spy4x/preact-ui/hotkeys"
+import { languageNameIn } from "@spy4x/preact-ui/language-picker"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import {
@@ -32,7 +33,6 @@ import {
 import { type CopyPort, ShareRow } from "./blog-sharing-row.tsx"
 import { useAdminText } from "../shell/i18n.ts"
 import { ListEmpty } from "../notes/notes-screen.tsx"
-import { languageNameIn } from "../profile/preferences.tsx"
 import type { Navigate } from "../shell/progressive.tsx"
 
 /** One change to one or more rows, as `POST /blog/posts/:id/shares` takes it. */
