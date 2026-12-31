@@ -14,16 +14,13 @@ import {
   recordGroupChange,
 } from "@server/groups/group-change-log.ts"
 import { recordTombstones } from "@server/groups/group-changes.ts"
-import { writeAuditEvent } from "@server/groups/audit.ts"
+import { AUDIT_TEXT_MAX, writeAuditEvent } from "@server/groups/audit.ts"
 import type { AttachmentKind } from "@server/attachments/kind.ts"
 import { groupAttachmentUsage } from "@server/attachments/postgres-attachment-repository.ts"
 import { attachmentKinds } from "@server/attachments/registry.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { NOTES_ON } from "./setup.ts"
 import { PostgresNoteRepository } from "./postgres-note-repository.ts"
-
-/** The longest note title an audit event keeps, so the log never holds more than a line of text. */
-export const AUDIT_TITLE_MAX = 100
 
 /**
  * Sets the tags of a note to those of `tagIds` that exist in the note's group. An id the group has
@@ -334,7 +331,7 @@ async function auditNoteRows(
       event_kind, actor_user_id, group_id, request_id, entity_type, entity_id, details
     )
     SELECT ${eventKind}, ${input.actorId}, ${input.groupId}, ${input.requestId || null}, 'note',
-      notes.id, jsonb_build_object('title', left(notes.title, ${AUDIT_TITLE_MAX}))
+      notes.id, jsonb_build_object('title', left(notes.title, ${AUDIT_TEXT_MAX}))
     FROM notes WHERE notes.id IN ${transaction(ids)}
     ORDER BY notes.id
   `
