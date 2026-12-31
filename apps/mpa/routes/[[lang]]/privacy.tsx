@@ -21,7 +21,7 @@ export const PRIVACY_HEAD = {
   title: `Privacy: what Seed's demo and site keep`,
   description: `What seedsaas.com and the Seed demo store about you, why, for how long, and ` +
     `how to delete it. No ads, no tracking cookies, no data sold.`,
-  updated: `2026-12-30`,
+  updated: `2026-12-31`,
 } as const
 
 /**
@@ -137,6 +137,12 @@ export default define.page(function Privacy({ state }) {
           also see the address you sign in with and when you were last active.
         </li>
         <li>
+          What an operator of the demo can open: to help you, an operator can open a read-only view
+          of the app as you see it, your notes included. A view lasts at most 30 minutes, and
+          nothing can be changed in it. Your account's audit log records when it starts and ends.
+          The demo's public admin account cannot open one.
+        </li>
+        <li>
           A group's activity log: who did what in the group and when. The group's owner and its
           admins can read it.
         </li>
@@ -216,7 +222,8 @@ export default define.page(function Privacy({ state }) {
       <h2 id="does-not">What it does not do</h2>
       <p>
         It does not sell your data and shows no ads. Outside the app, your data goes only to the
-        providers named above. Inside it, the people in your groups see what is listed above.
+        providers named above. Inside it, the people in your groups and the demo's operators see
+        what is listed above.
       </p>
       <p>
         The exception is an app you approve. It can read the group you chose, and what it reads goes

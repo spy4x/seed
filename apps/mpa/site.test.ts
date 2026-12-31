@@ -2295,7 +2295,7 @@ describe("the public website", () => {
       "/built-with": "2026-12-07T00:00:00.000Z",
       "/saas-launch-checklist": "2026-12-08T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
-      "/privacy": "2026-12-30T00:00:00.000Z",
+      "/privacy": "2026-12-31T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
     })
   })
@@ -2353,6 +2353,16 @@ describe("the public website", () => {
       expect(html, path).toContain(
         "If no admin has an active account, the group is deleted with your account",
       )
+    }
+  })
+
+  it("says on every privacy page that an operator can open a read-only view that shows notes", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const path = localePath(language, "/privacy")
+      const { html } = await page(path)
+      expect(html, path).toContain("a read-only view of the app as you see it, your notes included")
+      expect(html, path).toContain("A view lasts at most 30 minutes")
+      expect(html, path).toContain("audit log records when it starts and ends")
     }
   })
 

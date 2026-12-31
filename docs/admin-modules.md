@@ -150,7 +150,12 @@ too.
 A module answers counts and account facts only, never a note's text or any other aggregate's
 content.
 
-One exception helps the operator remove abusive content. A group's Files tab shows each file's name
+Two exceptions show content. The first is the
+[read-only view](operator-access.md#open-a-read-only-view): an operator opens the app as a person
+sees it, notes included, for at most 30 minutes, and the person's audit trail records its start and
+end.
+
+The second helps the operator remove abusive content. A group's Files tab shows each file's name
 and the title of its record (a note, or a product's own kind). The operator can open or
 download the file through the admin API, since
 the admin host's `img-src 'self'` cannot load the file store.

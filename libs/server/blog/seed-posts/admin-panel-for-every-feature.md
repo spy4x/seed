@@ -8,7 +8,7 @@ tldr:
   - Seed's admin panel is a separate app on its own host, with 13 modules, from users and billing to jobs and the audit log.
   - A feature and its admin counterpart ship in the same change. That rule sits in the repo's agent instructions, and two tests keep the panel's two halves listing the same modules.
   - Only a signed-in operator gets in, with their second factor when they have one. A signed-in person below operator gets a plain 404, and every operator action is audited.
-  - Operators see account facts and counts. The text of people's notes stays out of the panel.
+  - Operators see account facts and counts. The panel never shows the text of people's notes. A 30-minute read-only view of the app does.
 topic: Deep dive
 intro: "Every feature I add to Seed gets its admin screen in the same change, on a host of its own. Only operators get in, and two tests keep the panel from drifting behind the product."
 cover: covers/admin-panel-for-every-feature.svg
@@ -105,12 +105,16 @@ open WebSocket connections, so the change bites at once instead of at their next
 
 ## Can an operator read my notes?
 
-No. The panel shows account facts and counts: when someone signed up, how they sign in, how many
-notes a group holds. It does not show the text of those notes.
+Yes, but only in a read-only view of your app. The panel itself shows account facts and counts: when
+someone signed up, how they sign in, how many notes a group holds. It never shows the text of those
+notes.
 
-The one exception is a group's Files tab, which lists its attachments. Opening or downloading one
-there is written to the audit log with the operator's name. Support should be able to help you
-without reading your diary.
+Sometimes support has to see what you see. An operator can then open the app as you, notes included,
+for at most 30 minutes. They cannot change anything there, and the audit log records when the view
+starts and ends.
+
+A group's Files tab in the panel also lists its attachments. Opening or downloading one there is
+written to the audit log with the operator's name.
 
 ## Where can I see it?
 
