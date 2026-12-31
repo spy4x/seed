@@ -1491,6 +1491,8 @@ export default {
   "NotePeople.unnamed": "Mitglied ohne Namen",
   "NoteSync.gone":
     "Diese Notiz wurde gelöscht oder in eine andere Gruppe verschoben, während du offline warst.",
+  "NoteSync.limit":
+    "Diese Gruppe hat das Notizlimit ihres Tarifs erreicht. Deine Notiz ist auf diesem Gerät gespeichert. Lösche eine andere Notiz in dieser Gruppe, öffne dann diese Notiz und speichere sie erneut.",
   "NoteSync.version": "Jemand hat diese Notiz geändert, während du offline warst.",
   "NotFound.title": "Seite nicht gefunden",
   "NotFound.description":

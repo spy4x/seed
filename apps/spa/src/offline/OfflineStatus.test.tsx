@@ -324,6 +324,36 @@ describe("OfflineStatus", () => {
     }
   }
 
+  it(`explains how to resend a refused creation in the current language`, async () => {
+    const storage = createMemoryStorage()
+    await storage.of(7).queue.putEntry({
+      ...noteConflict({ reason: `rejected`, message: `NoteSync.limit` }),
+      kind: `create`,
+      baseVersion: 0,
+    })
+    await mountStrip(
+      storage,
+      createTranslator({
+        language: `de`,
+        catalogs: [{ source: app, translation: appDe }],
+      }),
+    )
+    const message = root!.querySelector(`[data-e2e=conflict-message]`)?.textContent
+    expect(message).toContain(`Lösche eine andere Notiz in dieser Gruppe`)
+    expect(message).toContain(`speichere sie erneut`)
+    expect(root!.querySelector(`[data-e2e=conflict-copy]`)).not.toBeNull()
+    expect(choices()).toHaveLength(1)
+  })
+
+  it(`keeps a rejected edit's message literal even if it matches the creation limit key`, async () => {
+    const storage = createMemoryStorage()
+    await storage.of(7).queue.putEntry(
+      noteConflict({ reason: `rejected`, message: `NoteSync.limit` }),
+    )
+    await mountStrip(storage)
+    expect(root!.querySelector(`[data-e2e=conflict-message]`)?.textContent).toBe(`NoteSync.limit`)
+  })
+
   it("says in muted text that the server's version is unknown, not that the note is gone, for a refused edit", async () => {
     const storage = createMemoryStorage()
     await storage.of(7).queue.putEntry(
