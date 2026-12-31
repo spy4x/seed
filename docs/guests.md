@@ -115,7 +115,9 @@ Both changes first look for edits this device has not sent yet, such as text wri
 
 - A move asks before it sends them to the guest account, and moves the groups only once none is
   left, so the newest text comes along. When the send fails, the edits cannot be read or one of
-  them conflicts with a newer version, nothing is moved and the page says how to try again.
+  them conflicts with a newer version, nothing is moved and the page says how to try again. The
+  device's usual background sync may also send them to the guest account while the question is
+  open, but no group moves before the person confirms.
 - A delete sends nothing. Its confirmation says that unsent edits go too, or that they could not be
   checked.
 

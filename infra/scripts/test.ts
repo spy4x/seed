@@ -167,6 +167,11 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read=.`],
     paths: [`tests/deploy-list.test.ts`, `tests/dockerfiles.test.ts`],
   },
+  // Runs the RUN step of the website's Node and Bun Dockerfiles in scratch folders.
+  {
+    flags: [`--allow-read=apps/mpa,tests`, `--allow-write=tests`, `--allow-run=sh`],
+    paths: [`tests/dockerfile-served.test.ts`],
+  },
   // These inputs trigger a full run on change, so their tests can still use --related.
   {
     flags: [`--allow-read=deno.jsonc,deno.lock,libs/server/db/migrations,.woodpecker`],
