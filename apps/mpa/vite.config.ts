@@ -24,12 +24,13 @@ import { website } from "@spy4x/preact-server/vite"
 
 /**
  * Selectors, escaped as in the built CSS, that the client build must contain: one only
- * preact-components renders (the button's spinner), one only a file of libs/ui writes
- * (auth-card.tsx), so only a scan of libs/ui emits it (libs/ui/sources.css says how a container
- * build once lost such classes), and the one that flips the sideways arrows in Arabic.
+ * preact-components writes, one only a file of libs/ui writes (auth-card.tsx), so only a scan of
+ * libs/ui emits it (libs/ui/sources.css says how a container build once lost such classes), and
+ * the one that flips the sideways arrows in Arabic. The first two need an escaped character:
+ * Tailwind scans this file too, and would emit a plain class name from here.
  */
 const REQUIRED_SELECTORS = [
-  ".animate-spin",
+  ".aria-pressed\\:bg-selected-soft",
   ".\\[\\&_button\\[type\\=submit\\]\\]\\:w-full",
   // Flips preact-icons' sideways arrows under dir="rtl"; rtl.test.ts checks the icons carry it.
   ".\\[\\&\\:dir\\(rtl\\)\\]\\:\\[transform\\:scaleX\\(-1\\)\\]",
