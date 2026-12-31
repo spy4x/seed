@@ -4,7 +4,7 @@ language: fr
 translationOf: account-deletion-and-data-export-gdpr
 title: "Suppression de compte et export des données dans un SaaS, bien faits"
 seoTitle: "Suppression de compte et export des données RGPD dans un SaaS"
-description: "Comment laisser quelqu'un supprimer son compte SaaS et télécharger ses données selon le RGPD, sans effacer le travail de son équipe ni continuer à débiter une carte."
+description: "Comment laisser quelqu'un supprimer son compte SaaS et télécharger ses données selon le RGPD, sans effacer le travail d'équipe ni débiter encore une carte."
 tldr:
   - Redemandez le mot de passe, déconnectez la personne partout et ne supprimez définitivement qu'après 7 jours. Une connexion pendant ce délai restaure le compte.
   - Refusez la suppression tant que la personne possède un groupe que d'autres utilisent ou un forfait qui facture encore, et nommez chaque groupe.

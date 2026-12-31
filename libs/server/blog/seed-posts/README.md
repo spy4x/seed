@@ -22,7 +22,7 @@ language: en # en, ru, es, de, pt-BR, ar, fr, ja or zh-CN
 translationOf: null # optional: the slug of the post this one translates, in another language
 title: Welcome to the Seed blog # up to 200 characters
 seoTitle: null # optional: the title search results show, up to 70 characters
-description: What this blog is for. # up to 300 characters; search results show about 155
+description: What this blog is for. # up to 155 characters; search results cut a longer one
 tldr: # the "In short" points: 2 to 4, of up to 200 characters each
   - Seed is a free, MIT-licensed starter for a SaaS.
   - Subscribe to get each new post by email.

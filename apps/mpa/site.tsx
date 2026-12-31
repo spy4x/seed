@@ -360,6 +360,7 @@ export function SiteFrame(
     const empty = to === BLOG_PATH && target !== language && !state.blogLanguages?.has(target)
     return localePath(target, empty ? `/` : to)
   }
+  const picker = { languages: SITE_LANGUAGES, current: language, href: languageHref }
   return (
     <>
       <Head>
@@ -417,14 +418,9 @@ export function SiteFrame(
         }))}
         actions={
           <>
-            {/* A phone narrower than 375 px has no room for it; the footer lists every language. */}
+            {/* A phone narrower than 374 px has no room for it; the phone menu lists them there. */}
             <div class="max-[374px]:hidden" data-e2e="site-header-languages">
-              <LanguagePicker
-                mode="menu"
-                languages={SITE_LANGUAGES}
-                current={language}
-                href={languageHref}
-              />
+              <LanguagePicker mode="menu" {...picker} />
             </div>
             <div class="flex items-center gap-2">
               <SiteSearchIsland
@@ -472,6 +468,15 @@ export function SiteFrame(
             </div>
           </>
         }
+        phoneMenuFooter={
+          <div class="min-[374px]:hidden" data-e2e="site-phone-languages">
+            <LanguagePicker
+              mode="links"
+              {...picker}
+              class="mt-4 border-t border-subtle pt-4 [&_a]:min-h-11 [&_a]:min-w-11 [&>span]:h-11"
+            />
+          </div>
+        }
       />
       <MenuEscape />
       <main id="main" tabIndex={-1} class="outline-none">
@@ -502,12 +507,7 @@ export function SiteFrame(
               />
             </p>
             <div data-e2e="site-languages">
-              <LanguagePicker
-                mode="links"
-                languages={SITE_LANGUAGES}
-                current={language}
-                href={languageHref}
-              />
+              <LanguagePicker mode="links" {...picker} />
             </div>
           </div>
         }

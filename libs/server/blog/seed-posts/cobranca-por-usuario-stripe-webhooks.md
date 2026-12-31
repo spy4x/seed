@@ -4,7 +4,7 @@ language: pt-BR
 translationOf: per-seat-billing-stripe-webhooks-retries
 title: "Cobrança por usuário com Stripe e webhooks que resistem a reenvios"
 seoTitle: "Cobrança por usuário no Stripe com webhooks à prova de reenvio"
-description: "Como o Seed cobra uma equipe por membro com Stripe: o número de assentos acompanha a lista de membros por meio de uma tarefa que se repete, e cada webhook é aplicado uma vez só, nunca para trás."
+description: "Como o Seed cobra uma equipe por membro com Stripe: uma tarefa repetida ajusta os assentos, e cada webhook é aplicado uma vez só, nunca para trás."
 tldr:
   - "No Seed, a quantidade da assinatura no Stripe é o número de membros do grupo, dono incluído. O Stripe faz o rateio; o app não calcula dinheiro."
   - "O membro entra na hora. A cada tentativa, o worker envia ao Stripe o total atual de membros com uma nova chave de idempotência."

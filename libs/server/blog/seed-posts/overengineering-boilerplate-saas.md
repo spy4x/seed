@@ -4,7 +4,7 @@ language: pt-BR
 translationOf: over-engineering-a-saas-boilerplate
 title: "O que eu errei no Seed v1: overengineering num boilerplate SaaS"
 seoTitle: "Overengineering num boilerplate SaaS: o que eu errei"
-description: "O Seed v1 cumpriu metade do roadmap e quase nada do que uma pessoa usa. Como o overengineering de um boilerplate SaaS aparecia no código, e o que o Seed faz agora."
+description: "O Seed v1 cumpriu metade do roadmap e quase nada do que se usa. Como o overengineering de um boilerplate SaaS aparecia no código, e o que o Seed faz agora."
 tldr:
   - "O Seed v1 (2019 a 2022) marcou 33 dos 66 itens do roadmap, e nenhum dos 17 do cliente web, do painel de administração, da PWA e do upload de arquivos."
   - "Ele tinha 31 projetos Nx, 23 classes de mensagem CQRS e nove serviços de nuvem em volta de três tabelas."

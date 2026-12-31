@@ -2,7 +2,7 @@
 slug: start-a-product-from-seed-and-keep-its-updates
 language: en
 title: Start a product from Seed and keep getting its updates
-description: A GitHub template copy shares no history with Seed. Here is how a product records where it came from and takes Seed's later fixes and features as one reviewed patch.
+description: A GitHub template copy shares no history with Seed. How a product records its origin and takes Seed's later fixes and features as one reviewed patch.
 tldr:
   - Record the Seed commit you started from in .seed/commit, and the files you own in .seed/skip.
   - A sync is a git diff from that commit to Seed's main, applied with git apply --3way.

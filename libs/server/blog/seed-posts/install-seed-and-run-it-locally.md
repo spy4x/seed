@@ -2,7 +2,7 @@
 slug: install-seed-and-run-it-locally
 language: en
 title: How to install Seed and run it locally
-description: Install Seed, the free SaaS starter, and run it on your machine with Deno and Docker in four commands. What each step does, what you should see, and how to fix the usual snags.
+description: Install Seed, the free SaaS starter, and run it locally with Deno and Docker in four commands. What each step does, what you see, and how to fix snags.
 tldr:
   - You need Deno 2 and Docker. The GitHub CLI is optional.
   - "Four commands: create the repository, cd into it, deno task init, deno task dev."

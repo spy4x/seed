@@ -3,7 +3,7 @@ slug: per-seat-billing-stripe-webhooks-retries
 language: en
 title: "Per-seat billing with Stripe, and webhooks that survive retries"
 seoTitle: "Per-seat Stripe billing with webhooks that survive retries"
-description: "How Seed bills a team per member with Stripe: the seat count follows the member list through a retried job, and every webhook is applied once, never out of order."
+description: "How Seed bills a team per member with Stripe: the seat count follows the member list via a retried job, and webhooks are applied once, never out of order."
 tldr:
   - "In Seed, a group's Stripe quantity is its member count, owner included. Stripe prorates the change; the app computes no money."
   - "The member joins right away. On each attempt the worker sends Stripe the current member count with a fresh idempotency key."

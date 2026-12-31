@@ -7,6 +7,7 @@ import {
   parseSeedPost,
   readSeedPosts,
   SEED_COVERS_DIR,
+  SEED_DESCRIPTION_MAX,
   SEED_TLDR_MAX,
   SEED_TLDR_MIN,
   type SeedPost,
@@ -185,6 +186,20 @@ describe(`Seed's post files`, () => {
     expect(() => parseSeedPost(...file(`hello`, intro, [`intro`]))).toThrow(
       `hello.md: intro: Keep the intro to`,
     )
+  })
+
+  it(`refuses a description over 155 characters, which search results cut off (#2374)`, () => {
+    const described = (description: string) =>
+      file(`hello`, [`description: "${description}"`], [`description`])
+
+    expect(SEED_DESCRIPTION_MAX).toBe(155)
+    expect(() => parseSeedPost(...described(`a`.repeat(156)))).toThrow(
+      `hello.md: description: up to 155 characters, not 156`,
+    )
+    // Spaces around it do not count, and a character outside the basic plane counts once.
+    for (const fits of [`a`.repeat(155), `🌱`.repeat(155)]) {
+      expect(parseSeedPost(...described(`  ${fits}  `)).fields.description).toBe(fits)
+    }
   })
 
   it(`requires ${SEED_TLDR_MIN} to ${SEED_TLDR_MAX} "In short" points (#733)`, () => {
