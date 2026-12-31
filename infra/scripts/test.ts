@@ -20,8 +20,8 @@
  * - File or folder paths (`deno task test apps/api/routes/auth.test.ts --filter=429`): runs them
  *   with their group's permissions and prints everything. Other `-` arguments go to `deno test`.
  * - A full run first fails, naming each one, when a test file in the repository is in no group.
- * - `--runs-all` as the first argument: reads paths from stdin, one per line, and prints the first
- *   that runs every test (`runsAll`), or nothing. The pre-push hook asks this way.
+ * - `--runs-all` as the first argument: reads paths from stdin, one per line, and prints what the
+ *   pre-push hook does for them (`pushPlan`). The hook asks this way.
  * - On a pull request in CI or with `--changed` locally, eligible groups run only tests whose
  *   imports reach a change (`relatedFlags` below).
  */
@@ -346,6 +346,7 @@ export const GROUPS: TestGroup[] = [
       `tests/file-size.test.ts`,
       `tests/no-lib-back-imports.test.ts`,
       `tests/deno-version.test.ts`,
+      `tests/push-readers.test.ts`,
     ],
   },
   {
@@ -374,6 +375,7 @@ export const GROUPS: TestGroup[] = [
       `tests/pre-push-hook.test.ts`,
       `tests/pre-push-hook-install.test.ts`,
       `tests/pre-push-hook-rules.test.ts`,
+      `tests/pre-push-hook-readers.test.ts`,
     ],
   },
   // The same fake push, and a real `deno check`.
@@ -472,6 +474,51 @@ export const RUN_ALL = [
   `infra/scripts/test-locks.ts`,
 ]
 
+/**
+ * Paths that run every test in CI but that only a few test files read. For a push that changes
+ * them, the pre-push hook runs those files instead of the full check. CI does not use this table.
+ * tests/push-readers.test.ts fails when a test that names these paths is missing here.
+ */
+export const READERS: { pattern: RegExp; tests: string[] }[] = [
+  // A post itself: not the covers, sharing pictures or videos beside it.
+  {
+    pattern: /^libs\/server\/blog\/seed-posts\/[^/]+\.md$/,
+    tests: [
+      `apps/mpa/blog.test.ts`,
+      `apps/mpa/compare-posts.test.ts`,
+      `apps/mpa/feature-posts.test.ts`,
+      `apps/mpa/og-cards.test.ts`,
+      `apps/mpa/post-figures.test.tsx`,
+      `apps/mpa/post-links.test.ts`,
+      `libs/server/blog/seed-posts.test.ts`,
+    ],
+  },
+  {
+    pattern: /^\.woodpecker\/[^/]+$/,
+    tests: [
+      `apps/mpa/lighthouse/run.test.ts`,
+      `infra/scripts/browser-plan.test.ts`,
+      `tests/backup-and-e2e-scripts.test.ts`,
+      `tests/ci-browser-paths.test.ts`,
+      `tests/ci-browser-tests.test.ts`,
+      `tests/ci-images.test.ts`,
+      `tests/ci-lane.test.ts`,
+      `tests/ci-lighthouse-paths.test.ts`,
+      `tests/ci-runtimes.test.ts`,
+      `tests/compose-postgres.test.ts`,
+      `tests/deno-version.test.ts`,
+      `tests/dockerfiles.test.ts`,
+      `tests/e2e-local-install.test.ts`,
+      `tests/github-browser-workflow.test.ts`,
+      `tests/nightly-workflows.test.ts`,
+      `tests/reclaim-run-scripts.test.ts`,
+      `tests/release-assets.test.ts`,
+      `tests/release-images.test.ts`,
+      `tests/spa-sourcemaps.test.ts`,
+    ],
+  },
+]
+
 /** Whether a change to `path` runs every test. */
 export function runsAll(path: string): boolean {
   return /(^|\/)deno\.jsonc?$/.test(path) || RUN_ALL.some((root) => covers(root, path))
@@ -489,6 +536,24 @@ export function selectable(group: TestGroup): boolean {
       flag.slice(`--allow-read=`.length).split(`,`).every(runsAll) ||
     flag.startsWith(`--preload=`) && runsAll(flag.slice(`--preload=`.length))
   )
+}
+
+/**
+ * What the pre-push hook does for the changed `paths`, a line each. `full <path>` alone names the
+ * first path that runs every test and has no `READERS` entry. Otherwise every path gets
+ * `read <path>` when it has an entry or `rest <path>` when it has none, followed by `test <file>`
+ * for each reader file, once.
+ */
+export function pushPlan(paths: string[]): string[] {
+  const lines: string[] = []
+  const tests = new Set<string>()
+  for (const path of paths) {
+    const readers = READERS.find(({ pattern }) => pattern.test(path))
+    if (!readers && runsAll(path)) return [`full ${path}`]
+    lines.push(`${readers ? `read` : `rest`} ${path}`)
+    for (const test of readers?.tests ?? []) tests.add(test)
+  }
+  return [...lines, ...Array.from(tests, (test) => `test ${test}`)]
 }
 
 /** A changed file and whether it was deleted. */
@@ -769,8 +834,7 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
 if (import.meta.main) {
   if (Deno.args[0] === `--runs-all`) {
     const changed = await new Response(Deno.stdin.readable).text()
-    const path = changed.split(`\n`).find(runsAll)
-    if (path) console.log(path)
+    console.log(pushPlan(changed.split(`\n`).filter(Boolean)).join(`\n`))
     Deno.exit(0)
   }
   const verbose = Deno.args.includes(`--verbose`) || Deno.env.get(`CI`) === `true`

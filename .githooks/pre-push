@@ -1,23 +1,28 @@
 #!/bin/sh
 # Refuses a push while a quick local check is red, so CI never fails on a cheap mistake.
-# Three modes, from the files the push changes against origin/main:
+# Four modes, from the files the push changes against origin/main:
 # - format: internal Markdown only. Runs `deno task fmt:check`.
-# - scoped: any other change. Runs `deno install --frozen`, as CI does, then format and lint on the
-#   whole repository, a type check of the changed TypeScript files, the changed test files plus
-#   the test file next to each changed source file, and the tests directly under
+# - narrow: blog posts or CI files that only some tests read (`READERS` in infra/scripts/test.ts),
+#   with or without internal Markdown. Runs `deno install --frozen`, as CI does, then format and
+#   those test files, without a type check since no TypeScript changed. CI runs the rest.
+# - scoped: any other change. Runs the install, then format and lint on the whole repository, a type
+#   check of the changed TypeScript files, the changed test files plus the test file next to each
+#   changed source file, the readers of any changed post or CI file, and the tests directly under
 #   tests/ but a few slow ones. CI runs the rest.
 # - full: `FULL_CHECK=1` in the push's environment, a change that runs every test in CI (`runsAll`
-#   in infra/scripts/test.ts) or a runner that cannot say, a path git quotes, or no diff against
-#   origin/main. Runs the install, then each part of `deno task check:all` in turn, in one heavy.sh
-#   slot, and records the tree when it passes.
+#   in infra/scripts/test.ts) and has no readers there, a deleted or renamed post or CI file, a
+#   runner that cannot answer, a path git quotes, or no diff against origin/main. Runs the install,
+#   then each part of `deno task check:all` in turn, in one heavy.sh slot, and records the tree when
+#   it passes.
 # Every mode checks the working tree, not the pushed commit. Install: `deno task hooks:install`.
 # Git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>.
 
 # One empty file per tree that passed the full check, shared by every linked worktree.
 passed_dir=$(git rev-parse --path-format=absolute --git-common-dir)/pre-push-passed
 
-# The Markdown part of `markdown_only` in .woodpecker/ci.yml. Any other Markdown counts as code:
-# tests parse the blog posts. Git quotes an unusual path, and its closing quote matches nothing here.
+# The Markdown part of `markdown_only` in .woodpecker/ci.yml. Tests read other Markdown, such as the
+# blog posts, so it gets more than the format check. Git quotes an unusual path, and its closing
+# quote matches nothing here.
 is_internal_markdown() {
   case $1 in
     */README.md) return 0 ;;
@@ -155,15 +160,44 @@ if ! { $limit deno install --frozen || { sleep 10 && $limit deno install --froze
 fi
 
 # A change no test imports can still turn one red: infra/scripts/test.ts holds the list of those
-# paths, the one CI reads. A runner that cannot answer gives the full check.
+# paths, the one CI reads, and the test files that read some of them. A runner that cannot answer
+# gives the full check.
+readers=
+narrow=
 if [ "$needed" = scoped ]; then
-  if ! path=$(printf '%s' "$changed" | deno run --quiet infra/scripts/test.ts --runs-all); then
+  if ! plan=$(printf '%s' "$changed" | deno run --quiet infra/scripts/test.ts --runs-all); then
     needed=full
     echo "pre-push: infra/scripts/test.ts could not name the paths that run every test, so the" \
       "full check runs." >&2
-  elif [ -n "$path" ]; then
-    needed=full
-    echo "pre-push: $path changed, so the full check runs." >&2
+  else
+    # The path that needs the full check, the first post or CI file, and whether any path is
+    # neither one of those nor internal Markdown.
+    blocker=
+    read_path=
+    other=
+    while IFS=' ' read -r kind path; do
+      case $kind in
+        full) blocker=$path ;;
+        # Other tests check links and lists of files, so a deleted or renamed one runs them all.
+        read)
+          read_path=${read_path:-$path}
+          [ -f "$path" ] || blocker=${blocker:-$path}
+          ;;
+        rest) is_internal_markdown "$path" || other=1 ;;
+        # A product may not have every reader.
+        test) [ -f "$path" ] && readers="$readers$path$nl" ;;
+      esac
+    done <<EOF
+$plan
+EOF
+    # With no reader left for a changed file, every test runs rather than none.
+    [ -z "$readers" ] && blocker=${blocker:-$read_path}
+    if [ -n "$blocker" ]; then
+      needed=full
+      echo "pre-push: $blocker changed, so the full check runs." >&2
+    elif [ -n "$read_path" ] && [ -z "$other" ]; then
+      narrow=1
+    fi
   fi
 fi
 
@@ -204,13 +238,22 @@ if [ "$needed" = full ]; then
       "(${HEAVY_MAX_WAIT:-1800} s), so the check did not run. Push again later." >&2
     exit 75
   fi
+elif [ -n "$narrow" ]; then
+  parts='fmt:check test'
+  run_part fmt:check deno task fmt:check
+  set -f
+  IFS=$nl
+  # shellcheck disable=SC2046
+  run_part test deno task test --no-check $(printf '%s' "$readers" | LC_ALL=C sort -u)
+  unset IFS
+  set +f
 else
   # The changed TypeScript files that still exist, and the test files to run: each changed test
   # file, and the one next to each changed source file, deleted or not. Tests under
   # tests/integration, tests/files and infra/scripts/video-cut-flow.test.ts need services or ffmpeg,
   # and `deno task test` refuses them.
   ts=
-  tests=
+  tests=$readers
   while IFS= read -r file; do
     case $file in *.ts | *.tsx) ;; *) continue ;; esac
     [ -f "$file" ] && ts="$ts$file$nl"
@@ -301,6 +344,9 @@ if [ -n "$tree_before" ] && [ "$tree_before" = "$(clean_tree)" ]; then
       find "$passed_dir" -type f -mtime +13 -delete
   } 2>/dev/null || true
 fi
-[ "$needed" = scoped ] &&
-  echo "Scoped check passed; CI runs the rest. \`FULL_CHECK=1 git push\` runs the full check."
+if [ "$needed" = scoped ]; then
+  kind=Scoped
+  [ -n "$narrow" ] && kind=Narrow
+  echo "$kind check passed; CI runs the rest. \`FULL_CHECK=1 git push\` runs the full check."
+fi
 exit 0

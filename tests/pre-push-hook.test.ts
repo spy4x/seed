@@ -292,12 +292,6 @@ Deno.test(`a red format check refuses the push and the branch never reaches the 
     expect(await repo.remoteSha(`feature`)).toBe(``)
   }))
 
-Deno.test(`a seed blog post runs the full check, because tests read it`, () =>
-  withRepo(async (repo) => {
-    await pushFiles(repo, [`libs/server/blog/seed-posts/x.md`])
-    expect(await repo.calls()).toEqual(FULL_CHECK)
-  }))
-
 Deno.test(`Markdown deeper inside i18n runs the scoped check`, () =>
   withRepo(async (repo) => {
     await pushFiles(repo, [`i18n/deep/x.md`])
