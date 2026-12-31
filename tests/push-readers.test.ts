@@ -1,10 +1,11 @@
 /// <reference lib="deno.ns" />
 /**
- * Keeps `READERS` in `infra/scripts/test.ts` complete: the pre-push hook runs only those test files
+ * Keeps `READERS` in `infra/scripts/test-readers.ts` complete: the pre-push hook runs only those test files
  * for a changed blog post or CI file, so a reader missing from the list is not run before a push.
  */
 import { expect } from "@std/expect"
-import { groupOf, READERS, testFiles } from "../infra/scripts/test.ts"
+import { groupOf, testFiles } from "../infra/scripts/test.ts"
+import { READERS } from "../infra/scripts/test-readers.ts"
 
 /**
  * What a test file's text names when it may read a blog post or a CI file, and the files that name
@@ -51,7 +52,7 @@ Deno.test(`every test that names blog posts or CI files is in the pre-push reade
       if (named.test(text) && !tests.includes(file) && !Object.hasOwn(others, file)) {
         missing.push(
           `${file} names ${sample}'s folder: add it to that entry of READERS in ` +
-            `infra/scripts/test.ts if it reads those files, so the pre-push hook runs it, or to ` +
+            `infra/scripts/test-readers.ts if it reads those files, so the pre-push hook runs it, or to ` +
             `that topic's "others" in tests/push-readers.test.ts with the reason.`,
         )
       }
@@ -65,7 +66,7 @@ Deno.test(`every file in the pre-push reader list exists and has a test group`, 
   const broken = READERS.flatMap(({ tests }) => tests)
     .filter((file) => !files.has(file) || !groupOf(file))
     .map((file) =>
-      `${file} in READERS (infra/scripts/test.ts) is no test file of a group: fix or remove it.`
+      `${file} in READERS (infra/scripts/test-readers.ts) is no test file of a group: fix or remove it.`
     )
   expect(broken).toEqual([])
 })

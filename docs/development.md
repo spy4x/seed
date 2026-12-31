@@ -166,8 +166,8 @@ Deno; a red format or lint check may then come from the version difference.
 
 The full check runs when the push sets `FULL_CHECK=1` (`FULL_CHECK=1 git push`), changes a path that
 runs every test in CI (any `deno.json` or `deno.jsonc`, and `RUN_ALL` in `infra/scripts/test.ts`:
-`deno.lock`, `package.json`, the migrations and the like) and has no entry in `READERS` there,
-changes a path git quotes, or has no history shared with `origin/main`. It also runs when the hook
+`deno.lock`, `package.json`, the migrations and the like) and has no entry in `READERS`
+(`infra/scripts/test-readers.ts`), changes a path git quotes, or has no history shared with `origin/main`. It also runs when the hook
 cannot ask `infra/scripts/test.ts` about the paths, when a blog post or CI file with a `READERS`
 entry is deleted or renamed, and when the checkout has none of the test files to run for it. It
 runs `deno install --frozen` with CI's three attempts (after 10 and 30 seconds; each stops after
@@ -180,10 +180,10 @@ a failed test's name or a test group's `Stopped:` lines. When no `heavy.sh` slot
 later: the check did not run. `deno task check:all` runs those tasks at once, lets each finish, and
 ends with `Checks passed!` or a line for each that failed.
 
-`READERS` in `infra/scripts/test.ts` names two kinds of file that run every test in CI but that only
-some tests read: blog posts (`libs/server/blog/seed-posts/<slug>.md`, not the covers or pictures
-beside them) and Woodpecker files (`.woodpecker/*`). A push that changes only those, with or without
-internal Markdown, gets the narrow check: the same install, `fmt:check`, and `deno task test` of the
+`READERS` in `infra/scripts/test-readers.ts` names two kinds of file that run every test in CI
+but that only some tests read: blog posts (`libs/server/blog/seed-posts/<slug>.md`, not the covers
+or pictures beside them) and Woodpecker files (`.woodpecker/*`). A push that changes only those,
+with or without internal Markdown, gets the narrow check: the same install, `fmt:check`, and `deno task test` of the
 test files that read them, without lint or a type check, since no TypeScript changed. It records no
 tree. With other code in the push, the scoped check also runs those test files. When a test starts
 reading one of these files, `tests/push-readers.test.ts` fails until the list names it. CI is

@@ -1,10 +1,10 @@
 /// <reference lib="deno.ns" />
 /**
  * Tests for the narrow check of `.githooks/pre-push`: a push of blog posts or CI files runs only
- * the test files that read them (`READERS` in `infra/scripts/test.ts`).
+ * the test files that read them (`READERS` in `infra/scripts/test-readers.ts`).
  */
 import { expect } from "@std/expect"
-import { READERS } from "../infra/scripts/test.ts"
+import { READERS } from "../infra/scripts/test-readers.ts"
 import {
   call,
   commitFiles,

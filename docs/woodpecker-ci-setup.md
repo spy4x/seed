@@ -121,7 +121,8 @@ the host with it.
   many ran and how many were skipped. A change the imports cannot show (`deno.lock`, a `deno.json`,
   `.woodpecker/`, the migrations, `db-migrate.ts`, `schema.sql`, fixtures, the test scripts:
   `RUN_ALL` in `infra/scripts/test.ts`) runs them all; the pre-push hook reads the same list, and
-  runs only the reading tests for the paths in `READERS` there ([development.md](development.md)).
+  runs only the reading tests for the paths in `READERS`
+  (`infra/scripts/test-readers.ts`) ([development.md](development.md)).
   A git failure fails the step, so a broken selection shows instead of silently costing a full run.
   Test groups that read the source tree from disk or run a program always run whole. A push to
   `main`, a tag and the nightly run test everything.
