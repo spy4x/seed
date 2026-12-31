@@ -29,16 +29,17 @@
 #
 # Woodpecker runs the steps in stages: a step starts only when every step of the stage before has
 # ended, not only the ones it depends on. A stage lasts as long as its slowest step, so the wall
-# time is the sum of the slowest step of each stage. `install` writes node_modules in the first
-# stage, beside `audit`, `secrets` and the images; `check`, the stack's steps (`integration`,
+# time is the sum of the slowest step of each stage. `fetch-linked`, `secrets`, `image-backup` and
+# `image-db` are the first stage. `install` writes node_modules in the second, beside `audit` and
+# the images that wait for no base; `check`, the stack's steps (`integration`,
 # `backup-restore`, `alert-rules`, `runtimes`, which a pull request runs only for the files it
-# reads) and `video` depend on it, so they form the second stage and none waits for another.
+# reads) and `video` depend on it, so they form the third stage and none waits for another.
 # `check` and `integration` also wait for `secrets`, which fetches the full history and the target
 # branch they diff against.
-# `backup-restore`, `alert-rules` and `runtimes` use nothing `install` writes: in the first
+# `backup-restore`, `alert-rules` and `runtimes` use nothing `install` writes: in an earlier
 # stage they would hold back `check` for as long as they run.
-# `image-base` is in the first stage too; `image-api`, `image-spa`, `image-mpa` and `image-admin`
-# start from the base it pushes to the `registry` service, so they form the second stage. A release
+# `image-base` is in the second stage too; `image-api`, `image-spa`, `image-mpa` and `image-admin`
+# start from the base it pushes to the `registry` service, so they form the third stage. A release
 # tag runs none of the images: release.yml builds the ones it publishes, and publishes no backup
 # image.
 # In spy4x/seed itself, a pull request's `check`, `integration` and `runtimes` run on GitHub instead
@@ -164,12 +165,10 @@ labels:
   ${SELECT}: ${ROUTE}${CI_PIPELINE_EVENT}
 
 steps:
-  # The audit and Kaniko read the checkout alongside install. Only a linked PR needs this stage.
+  # The audit and Kaniko read the checkout alongside install. Main can be linked, so every run needs
+  # this stage; without linked.txt it does nothing.
   fetch-linked:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    when:
-      - event: [pull_request, pull_request_metadata]
-        path: [linked.txt]
     depends_on: []
     commands:
       - if [ -f linked.txt ]; then sh infra/scripts/linked.sh fetch; fi
@@ -182,7 +181,7 @@ steps:
     # failed install is retried twice, as in the Dockerfiles, so one dropped download does not fail
     # the run; every attempt keeps `--frozen` and stops after five minutes.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    depends_on: &after_links [{ name: fetch-linked, optional: true }]
+    depends_on: &after_links [fetch-linked]
     commands:
       - |
           if [ -f linked.txt ]; then

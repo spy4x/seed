@@ -121,26 +121,46 @@ Deno.test("the weekly image scan starts only on its own cron, never on a pull re
   ).toEqual([{ event: `cron`, cron: `image-scan` }])
 })
 
-Deno.test(`fetch linked commits before installs and images, and keep the release gate last`, async () => {
-  const read = async (file: string) =>
-    parse(await Deno.readTextFile(DIR + file)) as { steps: Record<string, Step> }
-  const ci = await read(`ci.yml`)
-  const browser = await read(`ci-browser.yml`)
-  const images = Object.keys(ci.steps).filter((name) =>
-    /^image-(base|api|spa|mpa|admin|node|bun)/.test(name)
-  )
-  for (const event of [`pull_request`, `pull_request_metadata`]) {
-    const order = stages(ci, event, `main`, [`linked.txt`])
-    expect(order[0]).toContain(`fetch-linked`)
-    for (const step of [`install`, `audit`, ...images]) {
-      expect(order.slice(1).flat(), `Run ${step} after fetch-linked in .woodpecker/ci.yml.`)
-        .toContain(step)
-    }
-    expect(stages(ci, event, `main`, [`deno.lock`])[0]).toContain(`image-base`)
-    expect(stages(browser, event, `main`, [`deno.jsonc`]).flat()).not.toContain(
-      `released-libraries`,
+const read = async (file: string) =>
+  parse(await Deno.readTextFile(DIR + file)) as { steps: Record<string, Step> }
+
+Deno.test(`every run fetches linked commits before it installs, audits or builds an app image`, async () => {
+  const runs = [`push`, `cron`, `tag`, `pull_request`, `pull_request_metadata`]
+    .map((event) => [`ci.yml`, event])
+  for (const [file, event] of [...runs, [`image-scan.yml`, `cron`]]) {
+    const { steps } = await read(file)
+    // A change of deno.lock builds the app images, and says nothing about linked.txt.
+    const [first, ...later] = stages({ steps }, event, `main`, [`deno.lock`])
+    expect(first, `Run fetch-linked first on ${event} in .woodpecker/${file}.`)
+      .toContain(`fetch-linked`)
+    const readers = Object.keys(steps).filter((name) =>
+      runsFor(steps[name], event, `main`, [`deno.lock`]) &&
+      /^(install|audit|build-.*|image-(?!backup|db).*)$/.test(name)
     )
-    expect(stages(browser, event, `main`, [`linked.txt`]).at(-1)).toEqual([`released-libraries`])
-    expect(browser.steps[`released-libraries`].failure).not.toBe(`ignore`)
+    expect(readers).toContain(`audit`)
+    for (const name of readers) {
+      expect(
+        later.flat(),
+        `${name} reads vendor/: make it wait for fetch-linked in .woodpecker/${file}.`,
+      ).toContain(name)
+    }
+  }
+})
+
+Deno.test(`every pull request checks its linked libraries last, whatever it changes`, async () => {
+  const browser = await read(`ci-browser.yml`)
+  const step = browser.steps[`linked-libraries`]
+  for (const event of [`pull_request`, `pull_request_metadata`]) {
+    for (const file of [`deno.jsonc`, `docs/capacity.md`, `linked.txt`, `README.md`]) {
+      expect(
+        stages(browser, event, `main`, [file]).at(-1),
+        `A pull request that changes only ${file} can still carry a link: run linked-libraries on every ${event}, after the browser steps, in .woodpecker/ci-browser.yml.`,
+      ).toEqual([`linked-libraries`])
+    }
+  }
+  expect(step.failure, `Let linked-libraries fail the pipeline.`).toBeUndefined()
+  for (const event of [`push`, `tag`, `cron`]) {
+    expect(runsFor(step, event, `main`), `linked-libraries decides a merge, not a ${event}.`)
+      .toBe(false)
   }
 })

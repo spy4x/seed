@@ -142,19 +142,14 @@ labels:
 steps:
   ready:
     # Runs on every event of this workflow, whatever changed: a pull request that changes no file
-    # the browser steps read (only a backup script, say) skips every other step here, and a
+    # the browser steps read (only a backup script, say) skips every other step here but
+    # `linked-libraries`, which depends on this one, and the other events skip that one too. A
     # workflow left with no step posts no status, so the `ci/woodpecker/pr/ci-browser` check branch
     # protection requires would never arrive. The image is the one `check` in ci.yml pulls, so the
     # host has it and the step takes seconds.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     commands:
       - echo "ci-browser runs the browser steps whose files changed"
-      # A local links entry without linked.txt must also block a merge. Only start Deno if
-      # there could be a key (including a JSON escape). Linked PRs run the gate after Lighthouse.
-      - |
-          if [ ! -f linked.txt ] && grep -Eq '(^|[^[:alnum:]_-])(links|patch)([^[:alnum:]_-]|$)|\\u' deno.jsonc; then
-            sh infra/scripts/linked.sh gate
-          fi
     depends_on: []
 
   browser:
@@ -358,18 +353,23 @@ steps:
     # blog-comment-write.e2e.ts. `lighthouse` waits for it.
     depends_on: []
 
-  # Run last so the release gate cannot suppress any browser check.
-  released-libraries:
+  # Fails unless every linked commit is on its library's main (docs/development.md, "Trying a
+  # library change before its release"). It runs on every pull request, because one that changes
+  # another file can still carry a link, and last, so its failure cannot hide a browser result.
+  linked-libraries:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     when:
       - event: [pull_request, pull_request_metadata]
-        path: [linked.txt]
     depends_on:
       - ready
       - name: lighthouse
         optional: true
     commands:
-      - sh infra/scripts/linked.sh gate
+      # Start Deno only when there is a linked.txt or there could be a key (or a JSON escape of it).
+      - |
+          if [ -f linked.txt ] || grep -Eq '(^|[^[:alnum:]_-])(links|patch)([^[:alnum:]_-]|$)|\\u' deno.jsonc; then
+            sh infra/scripts/linked.sh merge
+          fi
 
 services:
   # Copies of ci.yml's services; the reasons for the Postgres settings are there.

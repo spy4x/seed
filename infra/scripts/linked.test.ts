@@ -66,7 +66,7 @@ Deno.test(`no linked.txt means no downloads, installs or writes`, () =>
       `deno.jsonc`,
       `vendor`,
     ])
-    await linked(dir, [`gate`])
+    await linked(dir, [`release`])
   }))
 
 Deno.test(`only the two library names and a full commit can reach the downloader`, () =>
@@ -89,7 +89,7 @@ Deno.test(`only the two library names and a full commit can reach the downloader
     }
   }))
 
-function runInstall(dir: string, preload: string) {
+function run(dir: string, preload: string, action = `install`) {
   return new Deno.Command(`deno`, {
     cwd: dir,
     args: [
@@ -100,7 +100,7 @@ function runInstall(dir: string, preload: string) {
       `-W=vendor`,
       `--preload=./${preload}`,
       import.meta.resolve(`./linked.ts`),
-      `install`,
+      action,
     ],
   }).output()
 }
@@ -147,7 +147,7 @@ Deno.test(`rejected links, pins and archives exit with 65, and no failure leaves
       await Deno.writeTextFile(`${dir}/deno.jsonc`, app)
       await Deno.writeTextFile(`${dir}/status`, `${typeof reply === `number` ? reply : 200}`)
       if (typeof reply === `object`) await Deno.writeFile(`${dir}/library.zip`, reply)
-      const result = await runInstall(dir, `download.js`)
+      const result = await run(dir, `download.js`)
       expect(new TextDecoder().decode(result.stderr)).toMatch(message)
       expect([message, result.code]).toEqual([message, code])
       expect(new TextDecoder().decode(result.stdout)).toBe(
@@ -173,7 +173,7 @@ for (
           }
         }`,
       )
-      const result = await runInstall(dir, `install.js`)
+      const result = await run(dir, `install.js`)
       const message = new TextDecoder().decode(result.stderr)
       expect(message).toContain(stderr)
       expect(message).toMatch(diagnostic)
@@ -181,15 +181,134 @@ for (
     }))
 }
 
-Deno.test(`either linked.txt or a links key blocks the merge`, () =>
+/** Write linked.txt and a deno.jsonc whose links match its libraries, with any extra keys. */
+async function link(dir: string, text: string, extra = ``) {
+  await Deno.writeTextFile(`${dir}/linked.txt`, text)
+  const paths = text.trimEnd().split(`\n`).map((line) => `./vendor/${line.split(` `)[0]}`)
+  await Deno.writeTextFile(
+    `${dir}/deno.jsonc`,
+    CONFIG.replace(`{`, `{ "links": ${JSON.stringify(paths)}, ${extra}`),
+  )
+}
+
+const status = (value: unknown) => () =>
+  Promise.resolve(new TextEncoder().encode(JSON.stringify({ status: value })))
+
+const BOTH = `ts-libs ${SHA}\npreact-components ${`b`.repeat(40)}\n`
+
+for (const answer of [`ahead`, `identical`]) {
+  Deno.test(`the merge check accepts both libraries when main is ${answer}, and changes nothing`, () =>
+    fixture(async (dir) => {
+      await link(dir, BOTH)
+      const urls: string[] = []
+      await linked(dir, [`merge`], (url) => {
+        urls.push(url)
+        return status(answer)()
+      })
+      const api = `https://api.github.com/repos/spy4x`
+      expect(urls).toEqual([
+        `${api}/ts-libs/compare/${SHA}...main?per_page=1`,
+        `${api}/preact-components/compare/${`b`.repeat(40)}...main?per_page=1`,
+      ])
+      expect([...Deno.readDirSync(`${dir}/vendor`)]).toEqual([])
+    }))
+}
+
+for (const answer of [`behind`, `diverged`, `new`, undefined, null, [`ahead`]]) {
+  Deno.test(`the merge check refuses a commit GitHub calls ${JSON.stringify(answer)}`, () =>
+    fixture(async (dir) => {
+      await link(dir, `ts-libs ${SHA}\n`)
+      await expect(linked(dir, [`merge`], status(answer))).rejects.toThrow(
+        /ts-libs a{40} is not on the library's main.*Merge its pull request first/,
+      )
+    }))
+}
+
+Deno.test(`the merge check refuses two libraries when only the second is not on main`, () =>
+  fixture(async (dir) => {
+    await link(dir, BOTH)
+    await expect(
+      linked(dir, [`merge`], (url) => status(url.includes(`/ts-libs/`) ? `ahead` : `diverged`)()),
+    ).rejects.toThrow(/preact-components b{40} is not on the library's main/)
+  }))
+
+Deno.test(`the merge check passes an unlinked checkout and refuses a bad manifest, with no request`, () =>
+  fixture(async (dir) => {
+    const check = () =>
+      linked(dir, [`merge`], () => {
+        throw Error(`unexpected request`)
+      })
+    await check()
+    const line = `ts-libs ${SHA}`
+    await link(dir, line, `"patch": ["./local"],`)
+    await expect(check()).rejects.toThrow(/Remove the patch key/)
+    await link(dir, line)
+    await Deno.writeTextFile(`${dir}/deno.jsonc`, CONFIG)
+    await expect(check()).rejects.toThrow(/links match linked.txt/)
+    for (
+      const [text, message] of [
+        [``, /full 40-character/],
+        [`ts-libs main`, /full 40-character/],
+        [`${line}\n${line}`, /Duplicate library/],
+      ] as const
+    ) {
+      await link(dir, text)
+      await expect(check()).rejects.toThrow(message)
+    }
+    await Deno.remove(`${dir}/linked.txt`)
+    for (const [key, message] of [[`links`, /linked.txt/], [`patch`, /patch key/]] as const) {
+      for (const value of [`[]`, `["./vendor/ts-libs"]`]) {
+        await Deno.writeTextFile(`${dir}/deno.jsonc`, `{ "${key}": ${value} }`)
+        await expect(check()).rejects.toThrow(message)
+      }
+    }
+  }))
+
+Deno.test(`the merge check fails closed on any answer but success`, () =>
+  fixture(async (dir) => {
+    await link(dir, `ts-libs ${SHA}\n`)
+    await Deno.writeTextFile(
+      `${dir}/api.js`,
+      `globalThis.fetch = async (_url, { redirect, signal }) => {
+        if (redirect !== "error" || !signal) throw Error("unsafe request")
+        const [kind, body] = JSON.parse(Deno.readTextFileSync("reply"))
+        if (kind === 0) throw new DOMException("Signal timed out.", "TimeoutError")
+        if (kind === 302) throw new TypeError("redirect")
+        return new Response(body, { status: kind })
+      }`,
+    )
+    const ahead = `{"status":"ahead"}`
+    for (
+      const [reply, body, message, code] of [
+        [200, ahead, /^$/, 0],
+        [404, ahead, /not on the library's main/, 65],
+        [403, ahead, /Restart this step/, 1],
+        [429, ahead, /Restart this step/, 1],
+        [500, ahead, /Restart this step/, 1],
+        [0, ahead, /Restart this step/, 1],
+        [302, ahead, /Restart this step/, 1],
+        [200, `<html>`, /Restart this step/, 1],
+        [200, `null`, /Restart this step/, 1],
+      ] as const
+    ) {
+      await Deno.writeTextFile(`${dir}/reply`, JSON.stringify([reply, body]))
+      const result = await run(dir, `api.js`, `merge`)
+      const stderr = new TextDecoder().decode(result.stderr)
+      expect(stderr).toMatch(message)
+      expect(stderr).not.toContain(`unsafe request`)
+      expect([reply, body, result.code]).toEqual([reply, body, code])
+    }
+  }))
+
+Deno.test(`the release check refuses linked.txt, a links key and a patch key`, () =>
   fixture(async (dir) => {
     await Deno.writeTextFile(`${dir}/linked.txt`, ``)
-    await expect(linked(dir, [`gate`])).rejects.toThrow(/deno task unlink/)
+    await expect(linked(dir, [`release`])).rejects.toThrow(/deno task unlink/)
     await Deno.remove(`${dir}/linked.txt`)
     await Deno.writeTextFile(`${dir}/deno.jsonc`, `{"patch": ["./local"]}`)
-    await expect(linked(dir, [`gate`])).rejects.toThrow(/deno task unlink/)
+    await expect(linked(dir, [`release`])).rejects.toThrow(/deno task unlink/)
     await Deno.writeTextFile(`${dir}/deno.jsonc`, `{ // a local checkout\n "links": [] }`)
-    await expect(linked(dir, [`gate`])).rejects.toThrow(/deno task unlink/)
+    await expect(linked(dir, [`release`])).rejects.toThrow(/deno task unlink/)
   }))
 
 Deno.test(`unsafe archive entries and incompatible versions leave no partial checkout or link`, () =>
@@ -204,7 +323,7 @@ Deno.test(`unsafe archive entries and incompatible versions leave no partial che
     await expect(link(archive(`1.0.0`))).rejects.toThrow(/1.0.0.*1.2.3/)
     expect([...Deno.readDirSync(`${dir}/vendor`)]).toEqual([])
     expect(await Deno.readTextFile(`${dir}/deno.jsonc`)).toBe(CONFIG)
-    await linked(dir, [`gate`])
+    await linked(dir, [`release`])
   }))
 
 Deno.test(`link twice, use the trimmed package with Deno, restore a clean checkout and unlink`, () =>
@@ -244,7 +363,7 @@ Deno.test(`link twice, use the trimmed package with Deno, restore a clean checko
     )
     await linked(dir, [`unlink`])
     expect(await Deno.readTextFile(`${dir}/deno.jsonc`)).toBe(released(original))
-    await linked(dir, [`gate`])
+    await linked(dir, [`release`])
     expect([...Deno.readDirSync(`${dir}/vendor`)]).toEqual([])
   }))
 
@@ -347,6 +466,6 @@ for (const args of [[], [`ts-libs=1.163.0`]]) {
       await Deno.writeTextFile(file, bump(await Deno.readTextFile(file)))
       await linked(dir, [`unlink`, ...args])
       expect(await Deno.readTextFile(file)).toBe(bump(app))
-      await linked(dir, [`gate`])
+      await linked(dir, [`release`])
     }))
 }

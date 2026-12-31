@@ -2,7 +2,7 @@
 /**
  * Holds the path lists that decide whether a pull request runs the browser steps (`&browser_paths`
  * and `&smoke_paths` in `.woodpecker/ci-browser.yml`): a file neither step reads leaves only
- * `ready`, and a file both read runs both.
+ * `ready` and `linked-libraries`, and a file both read runs both.
  */
 
 import { expect } from "@std/expect"
@@ -35,7 +35,7 @@ Deno.test("a pull request or title edit that changes only files the browser step
   for (const event of [`pull_request`, `pull_request_metadata`]) {
     for (const file of NOT_BROWSER) {
       const ran = ranFor(steps, event, file)
-      expect({ event, file, ran }).toEqual({ event, file, ran: [`ready`] })
+      expect({ event, file, ran }).toEqual({ event, file, ran: [`ready`, `linked-libraries`] })
     }
   }
 })
@@ -45,9 +45,9 @@ Deno.test("in Seed's repository Woodpecker leaves a pull request's browser steps
   const file = `apps/mpa/a.ts`
   for (const event of [`pull_request`, `pull_request_metadata`]) {
     expect(stages({ steps }, event, `main`, [file], GITHUB_BROWSER_REPO).flat().sort())
-      .toEqual([`ready`])
+      .toEqual([`linked-libraries`, `ready`])
     expect(stages({ steps }, event, `main`, [file]).flat().sort())
-      .toEqual([`browser`, `e2e-smoke`, `lighthouse`, `ready`])
+      .toEqual([`browser`, `e2e-smoke`, `lighthouse`, `linked-libraries`, `ready`])
   }
   for (const event of [`tag`, `cron`]) {
     const ran = (repo: string) => stages({ steps }, event, `main`, [], repo)

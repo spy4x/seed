@@ -54,6 +54,34 @@ async function download(url: string): Promise<Uint8Array> {
   return new Uint8Array(await response.arrayBuffer())
 }
 
+/**
+ * Refuse a commit that is not in the history of the library's main. GitHub serves commits of forks
+ * and open pull requests under the library's own address, so only a comparison with main tells them
+ * apart. Any answer but `ahead` or `identical` is a refusal.
+ */
+async function onMain(library: string, sha: string, get: typeof download) {
+  const url = `https://api.github.com/repos/spy4x/${library}/compare/${sha}...main?per_page=1`
+  let status
+  try {
+    status = JSON.parse(new TextDecoder().decode(await get(url))).status
+  } catch (error) {
+    // A 404 is an answer: the library has no such commit.
+    if (!(error instanceof InvalidLink)) {
+      throw Error(
+        `Cannot compare ${library} ${sha} with its main. Restart this step in a while: GitHub ` +
+          `limits requests per hour.`,
+        { cause: error },
+      )
+    }
+  }
+  if (status !== `ahead` && status !== `identical`) {
+    throw new InvalidLink(
+      `${library} ${sha} is not on the library's main (GitHub says ${status ?? `unknown`}). ` +
+        `Merge its pull request first, then run deno task link ${library} <its commit on main>.`,
+    )
+  }
+}
+
 /** Only align a dependency when the app uses one exact version across its workspace. */
 function appPins(configs: Map<string, string>) {
   const pins = new Map<string, string | undefined>()
@@ -239,16 +267,27 @@ async function install(dir: string, frozen: boolean, extra: string[] = []) {
   if (!result.success) throw Error(`deno install failed`)
 }
 
-/** Link, bootstrap a checkout before Deno reads its workspace, or return to released packages. */
+/**
+ * Link, bootstrap a checkout before Deno reads its workspace, or return to released packages.
+ * `merge` lets only library commits on the library's main into Seed's main; `release` refuses any
+ * linked library, and guards every deploy and tag.
+ */
 export async function linked(dir: string, [action, ...args]: string[], get = download) {
   const path = `${dir}/linked.txt`
   const text = optional(path)
   if ((action === `fetch` || action === `unlink`) && text === undefined) return
   const original = Deno.readTextFileSync(`${dir}/deno.jsonc`)
   const app = manifest(original)
-  if (action === `gate`) {
+  if (action === `release`) {
     if (text !== undefined || `links` in app || `patch` in app) throw Error(RELEASE)
     return
+  }
+  if (action === `merge`) {
+    // Deno reads both keys as links, and only links has a linked.txt that names its commits.
+    if (`patch` in app) throw new InvalidLink(`Remove the patch key from deno.jsonc.`)
+    if (`links` in app && text === undefined) {
+      throw new InvalidLink(`Use deno task link, which writes linked.txt beside the links key.`)
+    }
   }
   const links = new Map<string, string>()
   for (const line of text?.trimEnd().split(/\r?\n/) ?? []) {
@@ -259,6 +298,10 @@ export async function linked(dir: string, [action, ...args]: string[], get = dow
   const paths = () => Array.from(links.keys(), (name) => `./vendor/${name}`)
   if (JSON.stringify(app.links ?? []) !== JSON.stringify(paths())) {
     throw new InvalidLink(`Make deno.jsonc links match linked.txt. ${RELEASE}`)
+  }
+  if (action === `merge`) {
+    for (const [library, sha] of links) await onMain(library, sha, get)
+    return
   }
   const configs = new Map([[`deno.jsonc`, original]])
   for (const member of app.workspace ?? []) {
@@ -284,7 +327,7 @@ export async function linked(dir: string, [action, ...args]: string[], get = dow
     }
     if (action === `fetch`) return
     if (action === `install`) return await install(dir, true)
-    if (action !== `link`) throw Error(`Expected link, unlink, fetch, install or gate`)
+    if (action !== `link`) throw Error(`Expected link, unlink, fetch, install, merge or release`)
   }
   const root = configs.get(`deno.jsonc`)!.replace(/^ {2}"links": \[.*\],\n/m, ``)
   const adding = action === `link`
