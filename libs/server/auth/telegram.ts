@@ -19,9 +19,10 @@
  * which spends a second challenge ({@link TELEGRAM_CONFIRM_PURPOSE}) whose subject is
  * `<user id>:<Telegram user id>`, so only that Telegram user's press reaches it. A `t.me` link
  * someone else made therefore cannot attach a person's Telegram to their account unseen. Both
- * challenges start with the user id, so a password reset, "Remove all" in the review after it, a
- * password change, or an operator's Block ends every one the person has ({@link telegramLinks}'
- * `dropPending`).
+ * challenges start with the user id, so every one a person has can be ended at once
+ * ({@link telegramLinks}' `dropPending`). A password reset or change, "Remove all" in the review
+ * after a reset, unlinking a way in on the profile, and an operator's Block, "End sessions",
+ * two-factor reset and "Unlink Telegram" do that.
  *
  * Reads no environment and imports no singleton: the API and the worker both use it.
  *
@@ -283,8 +284,9 @@ export function telegramLinks(sql: Sql) {
     /**
      * Deletes the person's link codes and the "Link" presses waiting for a Telegram user, so
      * nothing made before links. Called by a password reset, "Remove all" in the review after it, a
-     * password change, unlinking a way in on the profile, and an operator's Block: one made with a
-     * stolen session must not link after the account is recovered or unblocked.
+     * password change, unlinking a way in on the profile, and an operator's Block, "End sessions",
+     * two-factor reset and "Unlink Telegram": one made with a stolen session must not link after
+     * the account is recovered or unblocked.
      */
     async dropPending(userId: number): Promise<void> {
       await sql`

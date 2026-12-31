@@ -633,7 +633,8 @@ export function AuthScreen(
       </div>
       {
         // Beside the form, not in its footer: the footer's box would add a gap under the submit.
-        // Sign-up and "Email me a code" send its value; a sign-in by password ignores it.
+        // Sign-up and a code sent directly from here send its value. A sign-in by password and
+        // opening the code form ignore it.
         screen !== "one-time-code" && honeypot.field
       }
       {screen !== "one-time-code" && (providers.length > 0 || passkeyButton || linkButton) && (
