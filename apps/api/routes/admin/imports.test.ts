@@ -120,6 +120,16 @@ describe(`the admin imports route`, () => {
     await get(app, `/imports?status=deleted&page=-3`)
     expect(calls).toEqual([{ status: `all`, page: 1 }])
   })
+
+  it(`accepts page 100000 and falls back to page 1 for 100001`, async () => {
+    const { app, calls } = buildApp()
+    await get(app, `/imports?page=100000`)
+    await get(app, `/imports?page=100001`)
+    expect(calls).toEqual([
+      { status: `all`, page: 100_000 },
+      { status: `all`, page: 1 },
+    ])
+  })
 })
 
 describe(`an admin import row`, () => {
