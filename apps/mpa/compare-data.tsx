@@ -17,7 +17,8 @@ import { type Site, useSite } from "./use-site.tsx"
 
 /**
  * The day every row was read off the products' own pages: the hero's "Checked" line, the JSON-LD
- * `dateModified` and the sitemap's `lastmod`. Re-check at least every three months.
+ * `dateModified` and the sitemap's `lastmod`. Re-check at least every three months. The one-time
+ * purchases and merchant of record rows were read on 2026-12-31.
  */
 export const CHECKED_ON = `2026-10-16`
 
@@ -106,7 +107,15 @@ export function rows({ t, language }: Site): readonly CompareRow[] {
       about: [`Next.js SaaS Starter`],
     }),
     row(`CompareRow.perMember`, [`yes`, `no`, `yes`, `yes`, `no`, `no`, `no`, `yes`, `no`]),
-    row(`CompareRow.nonStripe`, [`no`, `yes`, `yes`, `yes`, `no`, `yes`, `no`, `no`, `no`]),
+    row(`CompareRow.oneTime`, [`yes`, `yes`, `yes`, `yes`, `no`, `yes`, `no`, `no`, `no`]),
+    row(
+      `CompareRow.merchantOfRecord`,
+      [`yes`, `yes`, `yes`, `yes`, `no`, `yes`, `no`, `no`, `no`],
+      {
+        key: `CompareRow.merchantOfRecordNote`,
+        about: [SITE_NAME],
+      },
+    ),
     row(`CompareRow.admin`, [`yes`, `no`, `yes`, `yes`, `partial`, `yes`, `no`, `no`, `no`], {
       key: `CompareRow.adminNote`,
       about: [`Next.js SaaS Starter`],

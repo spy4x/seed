@@ -4,7 +4,7 @@ language: ru
 translationOf: shipfast-vs-supastarter-vs-makerkit
 title: "ShipFast, Supastarter или MakerKit: сравнение и бесплатная альтернатива"
 seoTitle: "ShipFast vs Supastarter vs MakerKit: цены, лицензии, стек"
-description: "ShipFast, Supastarter и MakerKit в одной таблице: цена, лицензия, стек, вход, оплата, команды и хостинг, у каждого факта источник. Когда какой лучше и что взять бесплатно."
+description: "ShipFast, Supastarter и MakerKit в одной таблице: цена, лицензия, стек, оплата, команды и хостинг, с источниками. Когда какой лучше и что взять бесплатно."
 tldr:
   - ShipFast стоит от $199 до $299 разово и подходит продукту на Next.js, за который платят отдельные люди.
   - Supastarter (от $249 до $1 499) и MakerKit ($349 или $649) рассчитаны на команды, с организациями, ролями и оплатой за места.

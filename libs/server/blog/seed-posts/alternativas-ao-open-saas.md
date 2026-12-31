@@ -4,7 +4,7 @@ language: pt-BR
 translationOf: open-saas-alternatives
 title: "Alternativas ao Open SaaS: quando o template grátis do Wasp não serve"
 seoTitle: "Alternativas ao Open SaaS (Wasp): templates SaaS grátis e pagos"
-description: "O Open SaaS é grátis, MIT e feito com Wasp, mas não tem times. Se você vende para equipes ou quer código simples no seu servidor, estas são as alternativas."
+description: "O Open SaaS é grátis, MIT e feito com Wasp, mas não tem times. Se você vende para equipes ou quer código simples no seu servidor, veja as alternativas."
 tldr:
   - O Open SaaS é grátis e MIT, com pagamentos, painel admin e upload de arquivos, feito com Wasp.
   - Ele não tem times nem organizações, então cada assinatura é de uma pessoa só.

@@ -402,3 +402,15 @@ Deno.test("the api and spa containers receive the demo's sign-up address under t
     "SPA_DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}",
   )
 })
+
+// Chargeback alerts (docs/billing-operator.md): the worker sends them to the operators' ntfy topic.
+Deno.test("the worker container receives the operators' alert channel", async () => {
+  expect(await environmentOf("worker")).toEqual(
+    expect.arrayContaining([
+      "SIGNALS_NOTIFY",
+      "ALERT_NTFY_URL",
+      "ALERT_NTFY_TOPIC",
+      "ALERT_NTFY_TOKEN",
+    ]),
+  )
+})

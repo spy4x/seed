@@ -48,6 +48,9 @@ const COVER_PATTERN = /^covers\/([a-z0-9]+(?:-[a-z0-9]+)*\.(?:svg|webp))$/
 export const SEED_TLDR_MIN = 2
 export const SEED_TLDR_MAX = 4
 
+/** How long a Seed post's description may be: search results cut a longer one off. */
+export const SEED_DESCRIPTION_MAX = 155
+
 /** One post file, checked. */
 export interface SeedPost {
   /** The file's name, for error messages. */
@@ -103,7 +106,8 @@ const frontMatterSchema = type({
 
 /**
  * Parses one post file named `file`. Throws {@link SeedPostError} for missing or unknown front
- * matter, a field the blog's own checks refuse, a name other than `<slug>.md`, an empty body, a
+ * matter, a field the blog's own checks refuse, a description longer than
+ * {@link SEED_DESCRIPTION_MAX}, a name other than `<slug>.md`, an empty body, a
  * `cover` that is no SVG or WebP file in `covers/`, or fewer than {@link SEED_TLDR_MIN} or more than
  * {@link SEED_TLDR_MAX} "In short" points. A cover, its description and an intro are required
  * of Seed's own posts, unlike the admin app's; a translation names no cover, it shares its
@@ -166,6 +170,13 @@ export function parseSeedPost(file: string, text: string): SeedPost {
   } catch (error) {
     if (!(error instanceof BlogError)) throw error
     throw new SeedPostError(file, `${error.field}: ${error.message}`)
+  }
+  const descriptionLength = Array.from(fields.description).length
+  if (descriptionLength > SEED_DESCRIPTION_MAX) {
+    throw new SeedPostError(
+      file,
+      `description: up to ${SEED_DESCRIPTION_MAX} characters, not ${descriptionLength}`,
+    )
   }
   if (file !== `${fields.slug}.md`) {
     throw new SeedPostError(file, `name the file after its slug: ${fields.slug}.md`)
