@@ -77,6 +77,8 @@ Deno.test("the demo disputes a group's paid invoice until the wipe", async () =>
         )
     `,
     ).toHaveLength(1)
+    expect(await sql`SELECT 1 FROM outbox_events WHERE event_kind = 'billing.dispute-alert'`)
+      .toHaveLength(0)
     await wipeDatabase(sql)
     expect(await sql`SELECT * FROM billing_disputes`).toHaveLength(0)
   })

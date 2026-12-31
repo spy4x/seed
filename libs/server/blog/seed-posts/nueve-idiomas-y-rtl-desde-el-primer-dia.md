@@ -4,7 +4,7 @@ language: es
 translationOf: nine-languages-and-right-to-left-from-day-one
 title: "Internacionalizar un SaaS desde el primer día: nueve idiomas y árabe de derecha a izquierda"
 seoTitle: "Internacionalizar un SaaS: nueve idiomas y RTL desde el día uno"
-description: "Cómo Seed sale en nueve idiomas desde el primer día, árabe de derecha a izquierda incluido, y qué pruebas impiden publicar un texto sin traducir o un margen que no se invierte."
+description: "Cómo Seed sale en nueve idiomas desde el primer día, con árabe de derecha a izquierda, y qué pruebas frenan textos sin traducir o márgenes sin invertir."
 tldr:
   - La app, el panel de administración, la web y los correos de Seed están en nueve idiomas, árabe incluido, con unos 3.900 mensajes en cada uno.
   - Una prueba rompe el build si falta un mensaje, está desactualizado o perdió un marcador. Otra rechaza un margen «izquierdo» o «derecho» que no se invertiría en árabe.

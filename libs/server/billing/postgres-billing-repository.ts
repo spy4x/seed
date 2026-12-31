@@ -33,7 +33,9 @@ import {
   recordGroupChange,
 } from "@server/groups/group-change-log.ts"
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
+import { enqueueJob } from "@server/jobs/jobs.ts"
 import { scheduleBillingNotice, trialNoticeAt } from "./billing-notices.ts"
+import { DISPUTE_ALERT_JOB } from "./dispute-alerts.ts"
 import { recordFoundingSubscription } from "./founding-places.ts"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
 import { purchasedProductsOf, queueOwnedPlanCancel, recordPurchaseRefund } from "./owned-plans.ts"
@@ -75,19 +77,27 @@ export class PostgresBillingRepository implements BillingRepository {
     private readonly products: readonly Product[] = PRODUCTS,
   ) {}
 
-  /** One immutable row per phase, even when Stripe delivers it under a second event id. */
-  async applyDispute(event: DisputeEvent): Promise<void> {
+  /**
+   * One immutable row per phase, even when Stripe delivers it under a second event id. A new row
+   * queues one operator alert in the same transaction, unless `alert` is false (demo data).
+   */
+  async applyDispute(event: DisputeEvent, { alert = true } = {}): Promise<void> {
     const disputed = event.disputedAmount
-    await this.sql`
-      INSERT INTO billing_dispute_events (
-        event_id, dispute_id, phase, occurred_at, charge_id, payment_intent_id, status, evidence_due_by,
-        disputed_amount, disputed_currency, disputed_decimals
-      ) VALUES (
-        ${event.id}, ${event.disputeId}, ${event.phase}, ${event.occurredAt}, ${event.chargeId},
-        ${event.paymentIntentId}, ${event.status}, ${event.evidenceDueBy},
-        ${disputed?.amount ?? null}, ${disputed?.currency ?? null}, ${disputed?.decimals ?? null}
-      ) ON CONFLICT DO NOTHING
-    `
+    await this.sql.begin(async (tx) => {
+      const [stored] = await tx<{ alertId: string | null }[]>`
+        INSERT INTO billing_dispute_events (
+          event_id, dispute_id, phase, occurred_at, charge_id, payment_intent_id, status,
+          evidence_due_by, alert_id, disputed_amount, disputed_currency, disputed_decimals
+        ) VALUES (
+          ${event.id}, ${event.disputeId}, ${event.phase}, ${event.occurredAt}, ${event.chargeId},
+          ${event.paymentIntentId}, ${event.status}, ${event.evidenceDueBy},
+          ${alert ? uuidV7() : null}, ${disputed?.amount ?? null}, ${disputed?.currency ?? null},
+          ${disputed?.decimals ?? null}
+        ) ON CONFLICT DO NOTHING
+        RETURNING alert_id
+      `
+      if (stored?.alertId) await enqueueJob(tx, DISPUTE_ALERT_JOB, stored.alertId, { inMs: 0 })
+    })
   }
 
   /**

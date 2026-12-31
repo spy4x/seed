@@ -3,7 +3,7 @@ slug: your-first-feature-copy-the-notes-aggregate
 language: en
 title: "Your first feature in Seed: copy the notes aggregate"
 seoTitle: "Add a feature to Seed: copy the notes aggregate"
-description: How to add your first feature to a Seed SaaS. Copy the notes aggregate layer by layer, from the domain and the migration to the screens, tests and admin view.
+description: How to add your first feature to a Seed SaaS. Copy the notes aggregate layer by layer, from the domain and migration to the screens, tests and admin view.
 tldr:
   - A feature in Seed is an aggregate, and notes are the worked example to copy.
   - "Nine steps: domain, migration, repository, handlers, transports, screens, SPA, tests, admin."

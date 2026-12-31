@@ -321,7 +321,7 @@ updates the demo in the same PR:
   billing page lists them.
 - **Chargebacks** are wiped with the other payments. The seed writes one open dispute in
   `billing_dispute_events` for a subscription with a paid invoice, with that invoice's amount,
-  customer and payment date.
+  customer and payment date, and queues no operator alert.
 - **One-time purchases** ([billing.md](billing.md#one-time-purchases)) are demo data: the wipe
   empties `billing_purchases` and `billing_refunds`, and the seed gives the first paying group
   three purchases and a group without a subscription one (`apps/worker/demo/purchases.ts`), so the

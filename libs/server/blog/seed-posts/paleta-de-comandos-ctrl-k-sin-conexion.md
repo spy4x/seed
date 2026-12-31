@@ -4,7 +4,7 @@ language: es
 translationOf: ctrl-k-command-palette-offline
 title: "Cómo crear una paleta de comandos Ctrl+K que funcione sin conexión"
 seoTitle: "Cómo crear una paleta de comandos Ctrl+K que funcione sin conexión"
-description: "Una paleta de comandos Ctrl+K debe manejar toda la app, perdonar erratas y la distribución de teclado equivocada, y seguir funcionando sin conexión. Así la construye Seed a partir de una sola lista de comandos."
+description: "Una paleta de comandos Ctrl+K debe manejar toda la app, perdonar erratas y el teclado equivocado, y funcionar sin conexión. Seed la crea de una sola lista."
 tldr:
   - "Una paleta de comandos debe manejar toda la app. Páginas, acciones de crear y ajustes son comandos, y un ajuste cambia en cuanto pulsas Enter."
   - "Busca por inicio de palabra, admite una errata por palabra y lee la consulta también en la otra distribución de teclado. Así «notse» encuentra Notes y «ntvf», Theme."

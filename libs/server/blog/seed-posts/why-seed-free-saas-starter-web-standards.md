@@ -2,7 +2,7 @@
 slug: why-seed-free-saas-starter-web-standards
 language: en
 title: "Why Seed: a free SaaS starter built on web standards"
-description: Seed is a free, MIT-licensed SaaS starter built on web standards. What you get on day one, who it is for, when to skip it, and what "web standards" means in its code.
+description: Seed is a free, MIT-licensed SaaS starter built on web standards. What you get on day one, who it suits, when to skip it, and what web standards mean.
 tldr:
   - Seed is a free, MIT-licensed SaaS starter. You copy it and own every line.
   - Sign-in, groups with roles, Stripe billing, realtime, offline and an admin panel are built.

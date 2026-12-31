@@ -4,7 +4,7 @@ language: de
 translationOf: over-engineering-a-saas-boilerplate
 title: "Was ich bei Seed v1 falsch gemacht habe: zu viel gebaut"
 seoTitle: "Over-Engineering im SaaS-Boilerplate: meine Fehler bei Seed v1"
-description: "Seed v1 hakte die Hälfte seiner Roadmap ab und fast nichts von dem, was ein Mensch benutzt. Wie Over-Engineering eines SaaS-Boilerplates im Code aussah, und was Seed heute tut."
+description: "Seed v1 hakte die halbe Roadmap ab und fast nichts, was ein Mensch benutzt. Wie Over-Engineering eines SaaS-Boilerplates aussah, und was Seed heute tut."
 tldr:
   - "Seed v1 (2019 bis 2022) hakte 33 von 66 Roadmap-Punkten ab, aber keinen der 17 für Web-Client, Admin-Bereich, PWA und Datei-Uploads."
   - "Es hatte 31 Nx-Projekte, 23 CQRS-Nachrichtenklassen und neun Cloud-Dienste rund um drei Datenbanktabellen."

@@ -168,7 +168,7 @@ async function populate(sql: postgres.Sql, options: DemoSeedOptions): Promise<bo
       occurredAt: at(0),
       evidenceDueBy: at(-7 * DAY),
       disputedAmount: { ...invoice, amount: Number(invoice.amount) },
-    })
+    }, { alert: false })
     await db.billing.applyDisputeCharge(disputeId, {
       customerId: paid.customerId,
       createdAt: invoice.occurredAt,

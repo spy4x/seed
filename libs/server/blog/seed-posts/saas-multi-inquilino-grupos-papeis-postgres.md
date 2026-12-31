@@ -4,7 +4,7 @@ language: pt-BR
 translationOf: multi-tenant-saas-groups-roles-postgres
 title: "SaaS multi-inquilino: grupos, papéis e checagem de permissões no Postgres"
 seoTitle: "SaaS multi-inquilino no Postgres: grupos, papéis e permissões"
-description: "Como o Seed separa inquilinos em um único banco Postgres: um id de grupo em cada linha, quatro papéis fixos, o papel checado em cada handler e relido com trava em cada escrita."
+description: "Como o Seed separa inquilinos em um único banco Postgres: um id de grupo por linha, quatro papéis fixos, checados em cada handler e com trava na escrita."
 tldr:
   - "No Seed o inquilino é um grupo. Cada linha tem um group_id, e o acesso de uma pessoa é uma linha em group_members com um papel de 1 a 4."
   - "Quem pode fazer o quê é um conjunto de funções puras pequenas. Cada handler lê o papel e chama uma delas; WebSocket e HTTP usam os mesmos handlers."
