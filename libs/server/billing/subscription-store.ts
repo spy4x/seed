@@ -2,6 +2,11 @@ import type postgres from "postgres"
 import { BillingEventType, type SubscriptionEvent, SubscriptionStatus } from "@spy4x/billing"
 import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
 
+/** The verified status at occurredAt when a fresh read replaced the event's subscription. */
+export interface SubscriptionHistory {
+  eventStatus?: SubscriptionStatus
+}
+
 /**
  * Whose subscription an event is about, and the table that keeps it. The names go into the SQL as
  * they are, so they only ever come from this type.
@@ -76,7 +81,7 @@ export async function refusalOf(
 /**
  * Stores one webhook event's subscription for the group or person in `holder`, whose own row the
  * caller has locked, by the rules `PostgresBillingRepository.applyEvent` describes: an older event
- * of the same subscription cannot roll it back, and a second paying subscription is recorded as a
+ * can correct grace history but cannot replace state. A second paying subscription is recorded as a
  * duplicate instead. A {@link Refusal} when the held subscription stays as it was.
  *
  * `handedOver` says the event's customer paid for a group before a transfer of ownership; never so
@@ -85,7 +90,7 @@ export async function refusalOf(
 export async function storeSubscription(
   sql: postgres.TransactionSql,
   holder: SubscriptionHolder,
-  event: SubscriptionEvent,
+  event: SubscriptionEvent & SubscriptionHistory,
   { unknownPrice, handedOver }: { unknownPrice: boolean; handedOver: boolean },
 ): Promise<StoredChange | Refusal> {
   const table = sql(holder.table)
@@ -94,13 +99,13 @@ export async function storeSubscription(
   const rank = EVENT_RANK[event.type]
   // Only a payment on a known price can take over regardless of the held event's time.
   const paying = PAYING_STATUSES.includes(subscription.status) && !unknownPrice
-  // The grace period counts from the first past-due event of this subscription: a later one
-  // (Stripe's `unpaid` arrives as past due too) keeps the stored start, and any other status
-  // clears it.
-  const pastDue = subscription.status === SubscriptionStatus.PastDue
-  // Only a subscription that has paid gets the grace period: `ever_active` turns true at
-  // its first active event and stays true while the same subscription is held.
-  const active = subscription.status === SubscriptionStatus.Active
+  // Only the event proves what happened at occurredAt. If the read alone shows a failure,
+  // start grace at observation until the failure event supplies an earlier date.
+  const eventStatus = event.eventStatus ?? subscription.status
+  const active = eventStatus === SubscriptionStatus.Active
+  const failed = eventStatus === SubscriptionStatus.PastDue
+  const overdue = subscription.status === SubscriptionStatus.PastDue
+  const failure = failed ? event.occurredAt : new Date()
   const before = (
     await sql<HeldRow[]>`
       SELECT provider_subscription_id, plan_id, status, billing_period, cancel_at_period_end,
@@ -159,6 +164,7 @@ export async function storeSubscription(
       provider_event_at,
       provider_event_rank,
       past_due_since,
+      grace_after,
       trial_end,
       quantity,
       ever_active,
@@ -175,7 +181,8 @@ export async function storeSubscription(
       ${subscription.cancelAtPeriodEnd},
       ${event.occurredAt},
       ${rank},
-      ${pastDue ? event.occurredAt : null},
+      ${overdue ? failure : null},
+      ${failed && overdue ? null : event.occurredAt},
       ${subscription.trialEnd},
       ${subscription.quantity},
       ${active},
@@ -194,9 +201,15 @@ export async function storeSubscription(
       provider_event_rank = EXCLUDED.provider_event_rank,
       past_due_since = CASE
         WHEN EXCLUDED.past_due_since IS NULL THEN NULL
+        WHEN EXCLUDED.grace_after > held.past_due_since THEN EXCLUDED.past_due_since
         WHEN held.provider_subscription_id = EXCLUDED.provider_subscription_id
-          THEN COALESCE(held.past_due_since, EXCLUDED.past_due_since)
+          THEN LEAST(held.past_due_since, EXCLUDED.past_due_since)
         ELSE EXCLUDED.past_due_since
+      END,
+      grace_after = CASE
+        WHEN held.provider_subscription_id = EXCLUDED.provider_subscription_id
+          THEN COALESCE(EXCLUDED.grace_after, held.grace_after)
+        ELSE EXCLUDED.grace_after
       END,
       trial_end = EXCLUDED.trial_end,
       quantity = EXCLUDED.quantity,
@@ -229,14 +242,31 @@ export async function storeSubscription(
     RETURNING ${key}
   `
   if (written.length === 0) {
-    // A late active event changes nothing else, but still proves that the subscription paid.
+    // A retry may arrive before the first failure. Correct only this uninterrupted period.
+    if (
+      failed && before?.status === SubscriptionStatus.PastDue &&
+      before.providerSubscriptionId === subscription.id
+    ) {
+      await sql`
+        UPDATE ${table} SET past_due_since = ${event.occurredAt}, updated_at = CURRENT_TIMESTAMP
+        WHERE ${key} = ${holder.id} AND past_due_since > ${event.occurredAt}
+          AND (grace_after IS NULL OR grace_after < ${event.occurredAt})
+      `
+    }
+    // If a recovery separates two known failures, only the latest failure is still certain.
+    // An earlier failure after that recovery can still correct it, as above.
     if (active) {
       await sql`
         UPDATE ${table}
-        SET ever_active = TRUE, active_since = ${event.occurredAt},
+        SET ever_active = TRUE,
+          active_since = CASE WHEN ever_active THEN active_since ELSE ${event.occurredAt} END,
+          grace_after = GREATEST(grace_after, ${event.occurredAt}),
+          past_due_since = CASE WHEN past_due_since < ${event.occurredAt}
+            THEN provider_event_at ELSE past_due_since END,
           updated_at = CURRENT_TIMESTAMP
         WHERE ${key} = ${holder.id} AND provider_subscription_id = ${subscription.id}
-          AND NOT ever_active
+          AND (NOT ever_active OR (past_due_since IS NOT NULL
+            AND (grace_after IS NULL OR grace_after < ${event.occurredAt})))
       `
     }
     if (before?.providerSubscriptionId === subscription.id) return "stale"

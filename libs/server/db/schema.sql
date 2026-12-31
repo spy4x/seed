@@ -610,9 +610,11 @@ CREATE TABLE subscriptions (
     active_since TIMESTAMPTZ,
     -- When the provider first reported this subscription canceled; any other status clears it.
     canceled_at TIMESTAMPTZ,
-    -- Whether the provider reports this subscription on the founding rate. Added last by
+    -- Whether the provider reports this subscription on the founding rate. Added by
     -- migration 2027_02_10_0006_billing_founding_places.sql.
     founding BOOLEAN DEFAULT FALSE NOT NULL,
+    -- A late failure can correct grace only after the last known non-overdue state.
+    grace_after TIMESTAMPTZ,
     CONSTRAINT subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT subscriptions_provider_event_rank_check CHECK (provider_event_rank BETWEEN 1 AND 3),
     CONSTRAINT subscriptions_past_due_since_check
@@ -659,6 +661,7 @@ CREATE TABLE user_subscriptions (
     billing_period INT2,
     active_since TIMESTAMPTZ,
     canceled_at TIMESTAMPTZ,
+    grace_after TIMESTAMPTZ,
     CONSTRAINT user_subscriptions_status_check CHECK (status BETWEEN 1 AND 6),
     CONSTRAINT user_subscriptions_provider_event_rank_check
         CHECK (provider_event_rank BETWEEN 1 AND 3),

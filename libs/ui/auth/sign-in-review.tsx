@@ -173,6 +173,7 @@ function ReviewForm(
     if (error) passwordInput.current?.focus()
   }, [error])
   const { methods } = review
+  const hasChat = methods.some((method) => method.kind === `telegram`)
   return (
     <ScreenForm pending={pending !== null} onSubmit={() => passwordInput.current?.focus()}>
       <Stack>
@@ -225,20 +226,28 @@ function ReviewForm(
             </Link>
           </p>
         )}
-        <p class="text-sm">
-          {t.t(
-            methods.some((method) => method.current)
-              ? `SignInReview.removingCurrent`
-              : `SignInReview.removing`,
+        <div class="space-y-2 text-sm">
+          {(!hasChat || methods.length > 1) && (
+            <p>
+              {t.t(
+                methods.some((method) => method.current)
+                  ? `SignInReview.removingCurrent`
+                  : `SignInReview.removing`,
+              )}
+            </p>
           )}
-          {methods.some((method) => method.kind === `passkey`) &&
-            ` ${t.t(`SignInReview.passkeysToo`)}`}
-          {methods.some((method) => method.kind === `telegram`) &&
-            ` ${t.t(`SignInReview.telegramToo`)}`}
-        </p>
+          {methods.some((method) => method.kind === `passkey`) && (
+            <p>{t.t(`SignInReview.passkeysToo`)}</p>
+          )}
+          {hasChat && (
+            <p>
+              {t.t(methods.length === 1 ? `SignInReview.telegramOnly` : `SignInReview.telegramToo`)}
+            </p>
+          )}
+        </div>
         <Field
           id="sign-in-review-password"
-          label={t.t(`EmailScreen.currentPassword`)}
+          label={t.t(`SignInReview.password`)}
           hint={t.t(`SignInReview.passwordHint`)}
           required
         >
