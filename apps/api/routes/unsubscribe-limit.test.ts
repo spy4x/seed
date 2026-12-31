@@ -107,8 +107,8 @@ const digestUrl = (token: string) =>
 const digestLink = async (userId: number) =>
   digestUrl(await createWeeklyDigestTokens(SETUP).sign(userId))
 
-/** `url` with the last character of its token changed, so no secret signed it. */
-const forge = (url: string) => `${url.slice(0, -1)}${url.endsWith(`A`) ? `B` : `A`}`
+/** `url` with the last character of its token (and so its signature) changed. */
+const forge = (url: string) => `${url.slice(0, -1)}${url.endsWith(`A`) ? `Q` : `A`}`
 
 function expectLimited(response: Response) {
   expect(response.status).toBe(429)
