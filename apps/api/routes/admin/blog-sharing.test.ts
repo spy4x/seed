@@ -106,6 +106,7 @@ function sharing(fields: Partial<PostSharing> = {}): PostSharing {
     results: new Map(),
     posting: new Set(),
     reading: new Set(),
+    scheduled: new Map(),
     shortUrls: new Map(),
     ...fields,
   }
@@ -606,6 +607,13 @@ describe(`sharingRows`, () => {
     const read = sharing({ posting: new Set([TELEGRAM_ID]) })
 
     expect(sharingRows(read, SITE, OFF).rows.map((row) => row.posting)).toEqual([false, true])
+  })
+
+  it(`reports scheduledAt only for the channel with a waiting delayed copy`, () => {
+    const at = `2026-11-04T10:00:00.000Z`
+    const read = sharing({ scheduled: new Map([[TELEGRAM_ID, at]]) })
+
+    expect(sharingRows(read, SITE, OFF).rows.map((row) => row.scheduledAt)).toEqual([null, at])
   })
 
   it(`marks a translation covered by its original's post`, () => {

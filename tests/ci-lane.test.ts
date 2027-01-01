@@ -56,12 +56,13 @@ Deno.test("release.yml takes the reserved lane, and no agent on a shared machine
   expect(labels(await read(`release`), `tag`, ``)).toEqual({ lane: `now/` })
 })
 
-Deno.test(`translations runs only on release tags, after install, with --strict`, async () => {
-  const ci = parse(await read(`ci`)) as { steps?: Record<string, Step> }
+Deno.test(`translations runs only on release tags, after install, with git and release-translations.sh`, async () => {
+  const ci = parse(await read(`ci`)) as { steps?: Record<string, Step & { image?: string }> }
   const step = ci.steps?.translations
   expect(step).toBeDefined()
+  expect(step!.image).toMatch(/^antonshubin\/template-ci:3@sha256:[0-9a-f]{64}$/)
   expect(list(step!.depends_on)).toEqual([`install`])
-  expect(runs(step!, `deno task i18n:pending --strict`)).toBe(true)
+  expect(runs(step!, `bash infra/scripts/release-translations.sh`)).toBe(true)
   expect(runsFor(step!, `tag`, `main`)).toBe(true)
   for (const event of [`pull_request`, `pull_request_metadata`, `push`, `cron`]) {
     expect({ event, runs: runsFor(step!, event, `main`) }).toEqual({ event, runs: false })

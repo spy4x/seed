@@ -7,6 +7,7 @@ import {
   type PublicBlogFeedItem,
   type PublicBlogPost,
   type PublicBlogPostSummary,
+  YOUTUBE_VIDEO_ID_PATTERN,
 } from "@domain/blog"
 import { type Language, LANGUAGES } from "@domain/identity"
 import type { Api } from "./api.ts"
@@ -36,6 +37,11 @@ export const BLOG_INTRO = siteEnglishText().t(`Blog.intro`)
 /** A post's address on this website in the default language; {@link postAddress} adds its own. */
 export function postPath(slug: string): string {
   return `${BLOG_PATH}/${slug}`
+}
+
+/** The thumbnail image path served by the website for a post's published video. */
+export function postVideoThumbnailPath(slug: string): string {
+  return `${BLOG_PATH}/video-thumbnails/${encodeURIComponent(slug)}`
 }
 
 /** A post's own address: in the language it is written in, `/de/blog/<slug>` for German. */
@@ -85,6 +91,16 @@ const segments = type({ kind: `'html'`, html: `string` }).or({
   line: `number`,
 }).array()
 
+const publicVideo = type({
+  youtubeId: type.string.matching(YOUTUBE_VIDEO_ID_PATTERN),
+  title: `string`,
+  description: `string`,
+  uploadDate: `string`,
+  durationSeconds: `number | null`,
+  hasThumbnail: `boolean`,
+  transcript: `string | null`,
+})
+
 const postAnswer = type({
   post: summary.and({
     seoTitle: `string | null`,
@@ -96,6 +112,8 @@ const postAnswer = type({
     authorName: `string | null`,
     authorUrl: `string | null`,
     translations,
+    // Optional so an older API during a rolling deploy still validates.
+    "video?": publicVideo.or(`null`),
   }),
   readNext: summary.array(),
 })
@@ -158,7 +176,11 @@ export async function readPost(
   if (answer.status === 404) return null
   if (answer.status === 200) {
     const body = postAnswer.or(movedAnswer)(answer.body)
-    if (!(body instanceof type.errors)) return body
+    if (!(body instanceof type.errors)) {
+      return `moved` in body
+        ? body
+        : { ...body, post: { ...body.post, video: body.post.video ?? null } }
+    }
   }
   throw apiFailure(answer.status, path)
 }

@@ -68,13 +68,22 @@ if [[ $# == 1 && $mode == --release ]]; then
   sha=${CI_COMMIT_SHA:?}
   git fetch --no-tags origin "refs/tags/${CI_COMMIT_TAG:?}"
   [[ $(git rev-parse 'FETCH_HEAD^{commit}') == "$sha" ]]
-  proof=$(git cat-file tag FETCH_HEAD | sed '1,/^$/d')
+  body=$(git cat-file tag FETCH_HEAD | sed '1,/^$/d')
+  mapfile -t lines <<< "$body"
+  (( ${#lines[@]} == 1 || ${#lines[@]} == 2 ))
   positive='([1-9][0-9]{0,14})'
-  [[ $proof =~ ^seed-hourly\ $positive\ $positive\ $positive\ $positive$ ]]
+  [[ ${lines[0]} =~ ^seed-hourly\ $positive\ $positive\ $positive\ $positive$ ]]
   number=${BASH_REMATCH[1]}
+  id=${BASH_REMATCH[2]}
   run=${BASH_REMATCH[3]}
-  record=$(jq -ne --argjson number "$number" --argjson id "${BASH_REMATCH[2]}" \
-    --argjson run "$run" --argjson since "${BASH_REMATCH[4]}" \
+  since=${BASH_REMATCH[4]}
+  if (( ${#lines[@]} == 2 )); then
+    [[ ${lines[1]} =~ ^skip-translations:\ (.*)$ ]]
+    reason=${BASH_REMATCH[1]}
+    [[ -n ${reason//[[:space:]]/} && ! $reason =~ [[:cntrl:]] ]]
+  fi
+  record=$(jq -ne --argjson number "$number" --argjson id "$id" \
+    --argjson run "$run" --argjson since "$since" \
     'select($since<=now and now-$since<=86400) | {$number,$id,$run,$since}')
   result=$(poll)
   [[ $result == pass ]]

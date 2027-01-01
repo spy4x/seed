@@ -14,12 +14,11 @@ import {
   AdminTokensConfirmDialog,
   type AdminTokensConfirmState,
   Ago,
-  PANEL_ROW,
-  PanelRows,
   tokenColumns,
   tokenTableClass,
   useFocusAfterConfirm,
 } from "./api-tokens-screen.tsx"
+import { PANEL_ROW, PanelRows } from "./detail-parts.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAdminText } from "../shell/i18n.ts"

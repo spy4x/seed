@@ -14,9 +14,9 @@ import { createApiTokensRoute } from "./api-tokens.ts"
 import { createAppCredentialsRoute } from "./app-credentials.ts"
 
 /** What a person's token and app credentials routes need from `index.ts`. */
-export interface ApiTokensMount
-  extends Pick<ApiTokensOptions, "db" | "key" | "mayAuditRefusal" | "logError"> {
-  signIn: Pick<SignIn, "auth" | "hasPassword" | "verifyPassword" | "countPasswordCheck">
+export interface ApiTokensMount {
+  tokenOptions: ApiTokensOptions
+  auth: SignIn["auth"]
   mutationGuards: MutationGuards
   rateLimits: Pick<AuthRateLimits, "normal" | "strictByUser">
 }
@@ -26,30 +26,17 @@ export interface ApiTokensMount
  * whose creates check the same password under the same limits, and returns the tokens' service.
  */
 export function mountApiTokens(app: Hono<APIContext>, options: ApiTokensMount): ApiTokens {
-  const { db, signIn, mutationGuards, rateLimits } = options
-  const passwordChecks: Pick<ApiTokensOptions, "db" | "checkPassword" | "countPasswordCheck"> = {
-    db,
-    checkPassword: async (tx, userId, password) =>
-      (await signIn.hasPassword(userId, tx))
-        ? await signIn.verifyPassword(userId, password, tx)
-        : null,
-    countPasswordCheck: signIn.countPasswordCheck,
-  }
-  const tokens = createApiTokens({
-    ...passwordChecks,
-    key: options.key,
-    mayAuditRefusal: options.mayAuditRefusal,
-    logError: options.logError,
-  })
+  const { tokenOptions, auth, mutationGuards, rateLimits } = options
+  const tokens = createApiTokens(tokenOptions)
   const guards = {
-    auth: signIn.auth,
+    auth,
     mutationGuards,
     limit: rateLimits.normal,
     passwordLimit: rateLimits.strictByUser,
   }
   app.route("/tokens", createApiTokensRoute({ ...guards, tokens }))
-  const checkedWrite = passwordCheckedWrite(passwordChecks)
-  const credentials = createAppCredentials({ db, checkedWrite })
+  const checkedWrite = passwordCheckedWrite(tokenOptions)
+  const credentials = createAppCredentials({ db: tokenOptions.db, checkedWrite })
   app.route("/app-credentials", createAppCredentialsRoute({ ...guards, credentials }))
   return tokens
 }

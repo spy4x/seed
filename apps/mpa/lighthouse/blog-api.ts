@@ -17,6 +17,7 @@ import { createPublicBlogRoute } from "../../api/routes/blog.ts"
  * Every other API address answers 404, which the website reads as "no answer".
  */
 const FIXTURE_POSTS_DIR = fromFileUrl(new URL(`./posts/`, import.meta.url))
+const VIDEO_POST_SLUG = `how-the-website-speed-check-works`
 
 const now = new Date()
 const published = (await readSeedPosts(denoFileSystem, FIXTURE_POSTS_DIR))
@@ -52,6 +53,19 @@ const posts: PublicBlogPost[] = published
           (other.fields.slug === original || other.translationOf === original)
         )
         .map(({ fields: { language, slug } }) => ({ language, slug })),
+      video: fields.slug === VIDEO_POST_SLUG
+        ? {
+          youtubeId: `dQw4w9WgXcQ`,
+          title: fields.title,
+          description: fields.description,
+          uploadDate: seed.publishAt.toISOString(),
+          durationSeconds: 185,
+          hasThumbnail: true,
+          transcript:
+            `This walkthrough shows how the website speed check runs on every pull request.\n\n` +
+            `First it builds the site and serves fixture posts without a database.`,
+        }
+        : null,
     }
   })
 const summary = (
@@ -99,7 +113,22 @@ const blog = createPublicBlogRoute({
   feed: (language) => Promise.resolve(posts.filter((p) => p.language === language)),
   image: () => Promise.resolve(null),
   comments: (slug) => Promise.resolve(posts.some((p) => p.slug === slug) ? [] : null),
+  videoThumbnail: (slug) =>
+    Promise.resolve(
+      slug === VIDEO_POST_SLUG ? { bytes: VIDEO_POSTER, contentType: `image/png` } : null,
+    ),
 })
+
+/** A 1280×720 solid dark-violet PNG so Lighthouse checks a 16:9 poster without distortion. */
+const VIDEO_POSTER = Uint8Array.from(
+  atob(
+    `iVBORw0KGgoAAAANSUhEUgAABQAAAALQAQMAAAD1s08VAAAAA1BMVEUeETNdy/GmAAAAh0lEQVR42u3BMQEAAADCoP` +
+      `VPbQlPoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA` +
+      `AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4GsTfAAGc95RKAAAAAElFTk` +
+      `SuQmCC`,
+  ),
+  (char) => char.charCodeAt(0),
+)
 
 const PICTURE_ID = `01900000-0000-7000-8000-000000000001`
 /** A 96×96 two-colour PNG of a head and shoulders. */

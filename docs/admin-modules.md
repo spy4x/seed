@@ -129,12 +129,31 @@ other module's.
 ## Add a module
 
 1. Write the files above.
-2. Add one import and one line to `ADMIN_MODULES` in `apps/admin/src/modules/registry.ts`.
+2. Add a `lazyModule({ ... })` descriptor to `ADMIN_MODULES` in
+   `apps/admin/src/modules/registry.ts` with a literal dynamic `import("./<id>/module.tsx")`. Do
+   not statically import the module or its screens from the registry: `registry.test.ts` checks
+   that every descriptor matches its loaded module.
 3. Add the same line, in the same place, to `ADMIN_API_MODULES` in
    `apps/api/routes/admin/registry.ts`.
 4. Test the API routes.
 5. Add the module's paths to `ROUTES` in `apps/api/routes/admin/+routes.test.ts`. A loop over it
    checks that anyone below operator gets 404.
+
+## Lazy loading and bundle budget
+
+Each module in `apps/admin/src/modules/registry.ts` is wrapped with `lazyModule`
+(`apps/admin/src/modules/lazy.tsx`). The entry bundle holds only the shell, icons and static
+navigation metadata; each module's views, screens and person tabs load on demand in a separate
+chunk. Loaded modules are cached for the session, concurrent loads share one request, and a failed
+load clears the in-flight request so **Try again** retries cleanly.
+
+`deno task admin:build` runs the `admin-bundle-budget` Vite plugin (`apps/admin/vite.config.ts`),
+which calls `checkAdminEntryBudget` (`apps/admin/src/bundle-budget.ts`). The entry JavaScript chunk
+must stay at or below `ADMIN_ENTRY_BUDGET_BYTES` (**1,050.00 kB**, 1,075,200 bytes raw). CI runs
+`deno task admin:build` in the `browser` step (`.woodpecker/ci-browser.yml`) and the `browser-pages`
+job (`.github/workflows/browser.yml`) on every pull request that changes the app. If the entry chunk
+exceeds the limit, lazy-load the new code into a module chunk, or update `ADMIN_ENTRY_BUDGET_BYTES`
+and this section together when the increase is justified.
 
 ## What the operator gate guarantees
 
