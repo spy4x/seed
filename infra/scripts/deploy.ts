@@ -71,6 +71,7 @@ import { error, log, success } from "./+lib.ts"
 import { join } from "@std/path"
 import { createEnvReader, readEnvVar } from "@spy4x/server/config"
 import { shellQuote } from "@spy4x/platform/universal/shell"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { deployLockPath, type DeployTarget, withDeployLock, withServerLock } from "./deploy-lock.ts"
 import { refuseOutdatedEnv } from "./env-age.ts"
 import { describeEnvFileError, parseEnvValues, readEnvFile } from "./env-file.ts"
@@ -492,12 +493,12 @@ export function planDeploy(
   const deno = values.DENO_ON_SERVER || "deno"
   const denoPath = `PATH="$HOME/.deno/bin:$PATH" ${deno}`
   const release = commit && COMMIT.test(commit) ? `APP_COMMIT=${commit} ` : ""
+  // Both build and up build deno-base. Refresh apk once per deploy, even for the same commit.
+  const refresh = `SEED_PACKAGE_REFRESH=${uuidV7()}`
   // Compose names the images after `PROJECT` from the env file, so the running containers keep
   // their old images until the start below recreates them.
-  const buildCommand = [
-    `cd ${shellQuote(staging)}`,
-    `${release}${denoPath} task compose build`,
-  ].join(" && ")
+  const build = `${release}${denoPath} task compose build`
+  const buildCommand = `cd ${shellQuote(staging)} && ${refresh} ${build}`
   const compose = `${release}${denoPath} task compose${allowMissing ? ` ${ALLOW_MISSING}` : ""}`
   // Test the live path before cd, since it can be relative to the SSH user's home.
   const data = [DATA_DIR, ...OLDER_MAJORS.map(dataDir)]
@@ -508,10 +509,7 @@ export function planDeploy(
     `${compose} check-migrations "$@"${allowNoBackup ? ` ${ALLOW_NO_BACKUP}` : ""} ` +
     shellQuote(`--deploy=../${path.split("/").at(-1)}/infra/compose`),
   ].join(" && ")
-  const remoteCommand = [
-    `cd ${shellQuote(path)}`,
-    `${compose} up -d --deploy`,
-  ].join(" && ")
+  const remoteCommand = `cd ${shellQuote(path)} && ${refresh} ${compose} up -d --deploy`
   /** The filters of both copies, with the lists read from the tree at `root`. */
   const filters = (root: string) => [
     `--exclude-from=${root}infra/deploy/exclude.txt`,

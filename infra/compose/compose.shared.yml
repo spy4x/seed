@@ -878,6 +878,7 @@ services:
       dockerfile: Dockerfile.base
       args:
         - DENO_VERSION=${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     profiles:
       - donotstart
 

@@ -416,6 +416,25 @@ const NODE_BUN_DOCKERFILES = ["apps/api/dockerfile.node", "apps/api/dockerfile.b
 /** The images of the website on Node and Bun. */
 const WEBSITE_NODE_BUN_DOCKERFILES = ["apps/mpa/dockerfile.node", "apps/mpa/dockerfile.bun"]
 
+Deno.test(`Compose forwards the optional deploy refresh before apk upgrade (#3003)`, async () => {
+  const path = `infra/compose/compose.shared.yml`
+  const { services } = parse(await read(path)) as {
+    services: Record<string, { build: { dockerfile: string; args: string[] } }>
+  }
+  const { dockerfile, args } = services[`deno-base`].build
+  expect(args, `Pass the optional package refresh to deno-base in ${path}`).toContain(
+    `SEED_PACKAGE_REFRESH=\${SEED_PACKAGE_REFRESH:-}`,
+  )
+  const lines = instructions(await read(dockerfile))
+  const stage = lines.slice(lines.findLastIndex((line) => /^FROM\s/i.test(line)) + 1)
+  const upgrade = stage.findIndex((line) => /^RUN\s.*\bapk\s+upgrade\b/i.test(line))
+  const refresh = stage.indexOf(`ARG SEED_PACKAGE_REFRESH`)
+  expect(
+    refresh >= 0 && refresh < upgrade,
+    `Declare ARG SEED_PACKAGE_REFRESH before apk upgrade in ${dockerfile}`,
+  ).toBe(true)
+})
+
 for (const path of [`Dockerfile.base`, ...NODE_BUN_DOCKERFILES, ...WEBSITE_NODE_BUN_DOCKERFILES]) {
   Deno.test(`${path} stops apk upgrade on success and fails after three failures`, async () => {
     const lines = instructions(await read(path))
