@@ -93,6 +93,7 @@ import { commandBus } from "./services/commandBus.ts"
 import { queryBus } from "./services/queryBus.ts"
 import { listenForInboxNews } from "./services/inbox-news.ts"
 import { listenForPictureStates } from "@server/auth/picture-state.ts"
+import { sealStoredTotpSecrets } from "./services/totp-secret.ts"
 import { listenForGroupNews } from "./services/group-news.ts"
 import { openReads, operationRateLimits, operations, realtime } from "./services/realtimeHub.ts"
 import { sessionReader } from "./middlewares/open-reads.ts"
@@ -766,6 +767,9 @@ if (config.isDev) {
     }),
   )
 }
+
+// Authenticator secrets stored before they were sealed: sealed before the first request.
+await sealStoredTotpSecrets(sql, config.authPepper)
 
 // Group changes and access losses announced by Postgres become hints on the open sockets.
 await listenForGroupNews(listenSql, realtime, log)
