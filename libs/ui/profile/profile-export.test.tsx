@@ -17,7 +17,7 @@ import {
   DataExportRow,
   type DataExportRowProps,
 } from "./profile-export.tsx"
-import { AdminPersonDataExportsPanel } from "../admin/person-data-exports.tsx"
+import { AdminPersonDataExportsPanel } from "../admin/+lib.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = { document: globalThis.document, HTMLElement: globalThis.HTMLElement }

@@ -9,8 +9,12 @@ import { TELEGRAM_VIDEO_MAX, telegramVideoSender } from "./blog-video-telegram.t
 const NO_SESSION: VideoSendSession = {
   uploadUrl: null,
   externalVideoId: null,
+  captionsSent: false,
+  thumbnailSent: false,
   saveUploadUrl: () => Promise.resolve(),
   saveExternalVideoId: () => Promise.resolve(),
+  markCaptionsSent: () => Promise.resolve(),
+  markThumbnailSent: () => Promise.resolve(),
 }
 
 const TOKEN = `123456:SECRET-token`

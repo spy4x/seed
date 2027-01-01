@@ -29,8 +29,12 @@ export type VideoSendResult =
 export interface VideoSendSession {
   uploadUrl: string | null
   externalVideoId: string | null
+  captionsSent: boolean
+  thumbnailSent: boolean
   saveUploadUrl(uploadUrl: string): Promise<void>
   saveExternalVideoId(externalVideoId: string): Promise<void>
+  markCaptionsSent(): Promise<void>
+  markThumbnailSent(): Promise<void>
 }
 
 /**
@@ -152,12 +156,16 @@ export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHan
         input: { channel, post, video, longVideoUrl: send.longVideoUrl },
         uploadUrl: send.uploadUrl,
         externalVideoId: send.externalVideoId,
+        captionsSent: send.captionsSent,
+        thumbnailSent: send.thumbnailSent,
       }
     })
     if (!claimed) return
     const session: VideoSendSession = {
       uploadUrl: claimed.uploadUrl,
       externalVideoId: claimed.externalVideoId,
+      captionsSent: claimed.captionsSent,
+      thumbnailSent: claimed.thumbnailSent,
       async saveUploadUrl(uploadUrl) {
         await postVideoSendRows(sql).saveUploadUrl(claimed.id, uploadUrl)
         session.uploadUrl = uploadUrl
@@ -165,6 +173,14 @@ export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHan
       async saveExternalVideoId(externalVideoId) {
         await postVideoSendRows(sql).saveExternalVideoId(claimed.id, externalVideoId)
         session.externalVideoId = externalVideoId
+      },
+      async markCaptionsSent() {
+        await postVideoSendRows(sql).markCaptionsSent(claimed.id)
+        session.captionsSent = true
+      },
+      async markThumbnailSent() {
+        await postVideoSendRows(sql).markThumbnailSent(claimed.id)
+        session.thumbnailSent = true
       },
     }
     const finalAttempt = event.attemptCount >= JOB_RETRY.maxAttempts

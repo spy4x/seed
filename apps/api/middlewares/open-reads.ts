@@ -268,8 +268,9 @@ export class OpenReads {
 
   /**
    * Gives back the places of the socket answers that left. No event tells when a socket has sent
-   * its frames, so this runs whenever the count is about to be used. A closing socket reports that
-   * nothing waits while its frame is still in memory, so only an open or a closed one is believed.
+   * its frames, so this runs whenever the count is about to be used. A closing socket may report
+   * that nothing waits while its frame is still in memory, so only an open or a closed one is
+   * believed.
    */
   #freeSent(): void {
     for (const answer of this.#unsent) {

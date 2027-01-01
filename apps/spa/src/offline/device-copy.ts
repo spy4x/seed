@@ -83,7 +83,8 @@ export interface DeviceCopyOptions {
   copy: ChangesCopy<ChangesRows>
   /**
    * Asks the server for `group.changes` after `after`; a refusal rejects. `full` is true on every
-   * page of a full read, the one a window of notes applies to.
+   * page of a full read, the one a window of notes applies to. `fullReadSince` is the first page's
+   * `current`, sent on later pages of a full read.
    */
   fetch: ChangesPullOptions<ChangesRows>["fetch"]
   /** One pull at a time across the tabs that share the copy. */

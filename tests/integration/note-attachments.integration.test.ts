@@ -52,6 +52,11 @@ const REMOVED = attachmentEvents(`note`).removed
 const noteAttachments = (sql: postgres.Sql) =>
   new PostgresAttachmentRepository(sql, noteAttachmentKind, [noteAttachmentKind])
 
+/** Inserts a settled upload ledger row so `attachments.add` accepts it. */
+const insertUpload = (sql: postgres.Sql, p: PendingAttachmentUpload) =>
+  sql`INSERT INTO file_uploads (id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes, settled_at)
+    VALUES (${p.id}, 'note', ${p.recordId}, ${p.userId}, ${p.stagingKey}, ${p.name}, ${p.contentType}, ${p.size}, now())`
+
 /** A team with a live note, and a function that makes uploads of it. */
 async function setUp(sql: postgres.Sql) {
   const members = await team(sql)
@@ -74,8 +79,10 @@ async function setUp(sql: postgres.Sql) {
       size,
     }
   }
-  const add = (pending: PendingAttachmentUpload, caps = NO_CAPS, actor = pending.userId) =>
-    attachments.add(members.groupId, pending, `attachments/${pending.id}`, caps, actor)
+  const add = async (pending: PendingAttachmentUpload, caps = NO_CAPS, actor = pending.userId) => {
+    await insertUpload(sql, pending)
+    return await attachments.add(members.groupId, pending, `attachments/${pending.id}`, caps, actor)
+  }
   return { ...members, notes, attachments, note, upload, add }
 }
 
@@ -607,13 +614,9 @@ Deno.test("note attachments against Postgres", async (t) => {
           null,
         )).note
         await source.add(source.upload(editor, 150))
-        await attachments.add(
-          toGroupId,
-          source.upload(editor, 100, targetNote.id),
-          `attachments/${uuidV7()}`,
-          NO_CAPS,
-          editor,
-        )
+        const tp = source.upload(editor, 100, targetNote.id)
+        await insertUpload(sql, tp)
+        await attachments.add(toGroupId, tp, `attachments/${tp.id}`, NO_CAPS, editor)
 
         const moveWith = (
           actorId: number,
@@ -713,6 +716,8 @@ Deno.test("note attachments against Postgres", async (t) => {
         )).note
         await source.add(source.upload(editor, 100))
 
+        const tp = source.upload(admin, 100, targetNote.id)
+        await insertUpload(sql, tp)
         const results = await Promise.allSettled([
           notes.move(
             { fromGroupId: source.groupId, toGroupId, noteIds: [source.note.id] },
@@ -722,8 +727,8 @@ Deno.test("note attachments against Postgres", async (t) => {
           ),
           attachments.add(
             toGroupId,
-            source.upload(admin, 100, targetNote.id),
-            `attachments/${uuidV7()}`,
+            tp,
+            `attachments/${tp.id}`,
             { ...NO_CAPS, maxFiles: 1 },
             admin,
           ),

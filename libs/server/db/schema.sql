@@ -2103,6 +2103,8 @@ CREATE TABLE post_video_sends (
     attempted_at TIMESTAMPTZ,
     upload_url TEXT,
     external_video_id VARCHAR(100),
+    captions_sent_at TIMESTAMPTZ,
+    thumbnail_sent_at TIMESTAMPTZ,
     CONSTRAINT post_video_sends_video_channel_cut_key UNIQUE (video_id, channel_id, cut_version),
     CONSTRAINT post_video_sends_cut_version_check CHECK (cut_version >= 1),
     CONSTRAINT post_video_sends_status_check CHECK (status IN (1, 2, 3, 4))

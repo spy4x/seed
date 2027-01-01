@@ -131,5 +131,68 @@ Deno.test(`note attachment confirm clean-up against Postgres`, async (t) => {
         expect(await queued(sql)).toEqual([])
       },
     )
+
+    await t.step(
+      `adding without a file_uploads row or with a cancelled one is refused`,
+      async () => {
+        const members = await team(sql)
+        const notes = new PostgresNoteRepository(sql)
+        const attachments = new PostgresAttachmentRepository(sql, noteAttachmentKind, [
+          noteAttachmentKind,
+        ])
+        const note = (await notes.create(
+          { groupId: members.groupId, id: uuidV7(), title: `Trip`, body: `` },
+          members.owner,
+          null,
+        )).note
+        const caps = { maxFiles: null, maxBytes: null, maxPerRecord: 10 }
+        const makePending = () => {
+          const id = uuidV7()
+          return {
+            id,
+            recordId: note.id,
+            userId: members.editor,
+            stagingKey: `uploads/tmp/${id}`,
+            name: `scan.pdf`,
+            contentType: `application/pdf`,
+            size: 100,
+          }
+        }
+
+        const missing = makePending()
+        await expect(
+          attachments.add(
+            members.groupId,
+            missing,
+            `attachments/${missing.id}`,
+            caps,
+            members.editor,
+          ),
+        ).rejects.toMatchObject({ code: `UPLOAD_NOT_FOUND` })
+        expect(await attachments.list(members.groupId, note.id)).toEqual([])
+
+        const cancelled = makePending()
+        await sql`
+          INSERT INTO file_uploads (
+            id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes,
+            cancelled_at, settled_at
+          ) VALUES (
+            ${cancelled.id}, 'note', ${cancelled.recordId}, ${cancelled.userId},
+            ${cancelled.stagingKey}, ${cancelled.name}, ${cancelled.contentType}, ${cancelled.size},
+            now(), now()
+          )
+        `
+        await expect(
+          attachments.add(
+            members.groupId,
+            cancelled,
+            `attachments/${cancelled.id}`,
+            caps,
+            members.editor,
+          ),
+        ).rejects.toMatchObject({ code: `UPLOAD_NOT_FOUND` })
+        expect(await attachments.list(members.groupId, note.id)).toEqual([])
+      },
+    )
   })
 })

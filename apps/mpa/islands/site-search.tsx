@@ -122,7 +122,8 @@ export default function SiteSearchIsland(props: SiteSearchIslandProps): JSX.Elem
         groupOrder={props.groupOrder}
         onSearched={(event) => reportSearch(event, (globalThis as { umami?: UmamiTracker }).umami)}
         dataE2E="site-search"
-        // The library's magnifier has a tooltip. The classes below draw the same one until hydration.
+        // The library's magnifier has a tooltip. Until hydration the classes below draw the same
+        // magnifier, without the tooltip.
         trigger={icon ? `icon` : `field`}
         // A magnifier on a phone and from `lg` to `xl`, where the full nav leaves no room for a
         // field; else the field with its hint. In the magnifier the hint goes and the field's word

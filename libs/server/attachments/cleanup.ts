@@ -22,7 +22,9 @@ const DELETION_BATCH = 500
 /** Up to `limit` queued deletions, oldest first. */
 async function queuedDeletions(sql: postgres.Sql, limit: number): Promise<string[]> {
   const rows = await sql<{ objectKey: string }[]>`
-    SELECT object_key FROM file_deletions ORDER BY queued_at, object_key LIMIT ${limit}
+    SELECT object_key FROM file_deletions
+    WHERE NOT EXISTS (SELECT 1 FROM image_variants v WHERE v.object_key = file_deletions.object_key)
+    ORDER BY queued_at, object_key LIMIT ${limit}
   `
   return rows.map((row) => row.objectKey)
 }
@@ -83,15 +85,18 @@ async function removeStaleUploads(
  * deletion included). Running it twice deletes nothing more.
  *
  * `now` is a parameter so a test sets the clock. The worker passes the current time. `kinds` is
- * every kind that may own a file, whether the product serves it or not.
+ * every kind that may own a file, whether the product serves it or not. Passing `files = null`
+ * (storage off) still forgets stale and deleted-account uploads and queues orphaned settled keys
+ * in Postgres, while skipping object-store deletions and returning `staging: 0, deleted: 0`.
  */
 export async function cleanUpAttachments(
   sql: postgres.Sql,
-  files: Pick<ServerFiles, "delete" | "deleteOlderThan">,
+  files: Pick<ServerFiles, "delete" | "deleteOlderThan"> | null,
   now: Date = new Date(),
   kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
 ): Promise<AttachmentCleanupResult> {
   const uploads = await removeStaleUploads(sql, now, kinds)
+  if (!files) return { uploads, staging: 0, deleted: 0 }
   const staging = await files.deleteOlderThan(
     STAGING_PREFIX,
     new Date(now.getTime() - ATTACHMENT_UPLOAD_HOURS * 60 * 60_000),
