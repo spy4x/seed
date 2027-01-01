@@ -29,19 +29,27 @@ language.
 
 ## The loop
 
-A code change does steps 1 and 2 and stops there. The translation pass (step 5 of "How to
-translate") does steps 3 to 5, one language per agent or person. The test fails until it is done.
+A pull request changes `en.ts` alone and stops after step 2. Missing, stale, extra and orphan
+translations pass on pull requests and `main` (screens fall back to English for missing keys);
+empty messages and wrong placeholders, tags or plural forms still fail. Stale messages do not fall
+back to English, so if you change a message's meaning or placeholders, give the English message a
+new key instead of editing the existing one.
+
+Translations land in a daily batch (one language per agent or person), and releases block until
+every translation is current.
 
 1. Change the English in `en.ts`, and name the key in the code.
-2. Run `deno task test`. `i18n/i18n.test.ts` lists every message that is missing, extra, empty, or
-   out of date because its English changed, every one whose placeholders, tags or plural forms
-   differ from the English, and every English key no code names.
-3. Translate what it lists in the pass's language.
-4. Run `deno task i18n:stamp`. It records in `<language>.lock` which English each translation was
-   made from.
-5. Run `deno task test` again. It passes once every language matches the English.
+2. Run `deno task test`. `i18n/i18n.test.ts` fails on empty messages, mismatched placeholders, tags
+   or plural forms, and any English key no code names.
+3. Run `deno task i18n:pending` to list every pending translation (missing, stale, extra, orphan
+   and blocking), grouped by language. Pass `--strict` to exit 1 when any remain.
+4. Translate what it lists in the pass's language.
+5. Run `deno task i18n:stamp <language>` (or `deno task i18n:stamp` for all languages). It records
+   in `<language>.lock` which English each translation was made from.
+6. Run `deno task i18n:pending --strict` and `deno task test`. Both pass once every language matches
+   the English.
 
-Stamp only after the translation is done: a stamp tells the test that the translation is current.
+Stamp only after the translation is done: a stamp tells the check that the translation is current.
 `rg` skips the translations and the `.lock` stamps (`.ignore`); `rg --no-ignore-dot` searches them.
 
 ## How to translate

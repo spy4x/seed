@@ -68,6 +68,12 @@ git worktree add --detach "$work" "$sha"
 cd "$work"
 sh infra/scripts/linked.sh release
 [[ -f AGENTS.seed.md ]]
+if [[ $previous != "$sha" ]]; then
+  deno task i18n:pending --strict || {
+    echo "Pending translations block release; run 'deno task i18n:pending' to list them." >&2
+    exit 1
+  }
+fi
 deno run --allow-read --allow-write --allow-run=git "$HOME/sync/code/dotfiles/tools/env-key-copy.ts"
 deno task env:decrypt
 awk '/^[[:space:]]*(export[[:space:]]+)?DEMO_MODE[[:space:]]*=/ {
