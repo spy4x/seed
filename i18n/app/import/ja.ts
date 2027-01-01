@@ -21,7 +21,7 @@ export default {
   "GroupImport.title": "グループをインポート",
   "GroupImport.back": "グループ一覧に戻る",
   "GroupImport.intro":
-    "エクスポートファイルから新しいグループを作成します。既存のグループはそのまま残ります。",
+    "エクスポートファイルから新しいグループを作成します。添付ファイルは復元されません。既存のグループはそのまま残ります。",
   "GroupImport.offlineTitle": "オフラインです",
   "GroupImport.offline":
     "ファイルの確認とインポートにはインターネット接続が必要です。選んだファイルはそのまま残ります。",

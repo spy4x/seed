@@ -1,3 +1,4 @@
+import { GroupBusyError } from "@domain/groups"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Hono } from "hono"
@@ -365,6 +366,14 @@ describe(`token API: a note's files' errors`, () => {
     const response = await app.request(`/`)
     return { status: response.status, ...((await response.json()) as { error: object }).error }
   }
+
+  it(`answers a busy group with a retryable timeout`, async () => {
+    expect(await answer(new GroupBusyError())).toEqual({
+      status: 504,
+      code: `timeout`,
+      message: `The group is busy. Try again in a few seconds.`,
+    })
+  })
 
   it(`answers files off with 409 conflict FILES_OFF`, async () => {
     expect(await answer(new FilesOffError())).toMatchObject({
