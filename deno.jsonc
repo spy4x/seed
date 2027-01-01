@@ -247,6 +247,10 @@
       "command": "deno run -R=i18n i18n/pending.ts",
       "description": "Lists pending translations by language; --strict exits 1 when any remain (i18n/TRANSLATING.md)"
     },
+    "i18n:split": {
+      "command": "deno run -R=i18n -W=i18n i18n/split.ts",
+      "description": "Splits a flat namespace into feature catalogs"
+    },
     "i18n:stamp": {
       "command": "deno run -R=i18n -W=i18n i18n/stamp.ts",
       "description": "Records which English each translation was made from (i18n/TRANSLATING.md)"

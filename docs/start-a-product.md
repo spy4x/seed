@@ -110,7 +110,7 @@ A product that sells a [founding rate](billing.md#sell-a-founding-rate) passes t
 
 **The price on sign-up.** While billing is on, sign-up says "You start on the free plan." above the
 email field, with a link to `/pricing`. A product whose accounts start differently, such as with a
-trial, replaces that sentence: `AuthScreen.price` in every file of `i18n/app/`, then
+trial, replaces that sentence: `AuthScreen.price` in every file of `i18n/app/auth/`, then
 `deno task i18n:stamp`. The link's text is a message of its own, `AuthScreen.seePricing`. The line
 never shows with billing off, in the demo, to an invited person or in the iOS and Android apps.
 
@@ -310,7 +310,7 @@ read no `oklch()`, and the newsletter's buttons take it. The newsletter's header
 | Set     | The address the Android app opens          | `server.url` in `apps/android/capacitor.config.json`: `https://` and `DOMAIN`                                                                          |
 | Set     | The address the iOS app opens              | `server.url` in `apps/ios/capacitor.config.json` and `WKAppBoundDomains` in `apps/ios/ios/App/App/Info.plist` ([how](ios.md#make-it-the-products-app)) |
 | Set     | A website with no customers                | `SPA=false` ([Without the SPA](apps.md#without-the-spa))                                                                                               |
-| Replace | What the demo's banner asks a guest to try | `apps/spa/src/guest-task.ts`, its test and `GuestScreens.demoTask` in `i18n/app/`                                                                      |
+| Replace | What the demo's banner asks a guest to try | `apps/spa/src/guest-task.ts`, its test and `GuestScreens.demoTask` in `i18n/app/guests/`                                                               |
 | Set     | A product without the notes example        | `NOTES=false` and `SPA_NOTES=false` (below)                                                                                                            |
 | Set     | Where release images go                    | `IMAGE_PREFIX` in `.woodpecker/release.yml`                                                                                                            |
 | Set     | The optional billing guide link            | `ADMIN_BILLING_SETUP_URL` in `apps/admin/src/modules/billing/module.tsx`                                                                               |

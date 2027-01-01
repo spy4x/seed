@@ -130,7 +130,7 @@ it is for a person to open.
    leaves Seed's unedited.
 6. **Spreadsheet.** Give it a `csv` part with the columns of `CsvColumn`
    (`@spy4x/platform/universal/csv`), each a field of the entry. A column's `header` is an `app`
-   catalog key such as `NoteSpreadsheet.title`. Add the key to `i18n/app/en.ts`
+   catalog key such as `NoteSpreadsheet.title`. Add the key to `i18n/app/notes/en.ts`
    ([Translating](../i18n/TRANSLATING.md)). A column has a `format` for a field that is not text: a
    date as its ISO 8601 text, a list joined into one cell. The writer
    adds the byte order mark and guards every text cell against spreadsheet formulas; never write a
