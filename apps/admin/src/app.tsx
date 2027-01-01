@@ -109,6 +109,8 @@ function Operator(
       deviceLocales: () => [deviceFormat().locale, ...(globalThis.navigator?.languages ?? [])],
     }), [store])
   const session = store.session.value
+  // A sign-out made offline reaches the server as soon as the browser is online again.
+  useEffect(() => store.watchOwedSignOut(), [store])
   const [path, navigate] = useLocation()
   // Shortcuts, the sidebar and modules navigate through this one, so a page with unsaved changes
   // asks before any of them leaves it (`@platform/leave.ts`).

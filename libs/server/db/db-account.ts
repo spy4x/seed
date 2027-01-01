@@ -89,6 +89,7 @@ import { readWeeklyDigest, saveWeeklyDigest } from "@server/notifications/weekly
 import {
   movePushTokensToSession,
   removeAllPushTokensOf,
+  removeExpiredSessionPushTokens,
   removePushTokensOfKey,
   removePushTokensOfOtherSessions,
   removePushTokensOfSession,
@@ -122,6 +123,8 @@ export function pushTokensAccess(sql: Sql) {
     /** The ones stored by the sessions key `keyId` signed in, before the key is deleted. */
     removeOfKey: (userId: number, keyId: number): Promise<void> =>
       removePushTokensOfKey(sql, userId, keyId),
+    /** Every live subscription whose session is missing, expired, or no longer active. */
+    removeOfExpiredSessions: (): Promise<void> => removeExpiredSessionPushTokens(sql),
   }
 }
 

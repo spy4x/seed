@@ -35,9 +35,10 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  */
 
 const VIDEO = PostVideoKind.VIDEO
+const SHORT = PostVideoKind.SHORT
 const YOUTUBE_KINDS = {
   [VIDEO]: new Set<BlogChannelKind>([`youtube`]),
-  [PostVideoKind.SHORT]: new Set<BlogChannelKind>(),
+  [SHORT]: new Set<BlogChannelKind>([`telegram`, `youtube`]),
 }
 const AT = new Date(`2030-03-01T09:00:00.000Z`)
 const YOUTUBE_UPLOAD_URL =
@@ -554,6 +555,189 @@ Deno.test(`settle: preserves existing external_video_id when outcome omits it`, 
     expect(await sendSecrets(sql, sendId)).toEqual({
       uploadUrl: null,
       externalVideoId: YOUTUBE_VIDEO_ID,
+    })
+  })
+})
+
+async function addShort(sql: postgres.Sql, postId: string) {
+  return await sql.begin((tx) =>
+    postVideoRows(tx).upsertCompleted({
+      postId,
+      kind: SHORT,
+      fileKey: `blog/videos/${postId}/${uuidV7()}.mp4`,
+      contentType: `video/mp4`,
+      size: 500,
+    })
+  )
+}
+
+Deno.test(`youtube short approve: queues YouTube immediately alongside Telegram at publishAt`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, channelId, actor, approval } = await youtubeSetup(sql)
+    await addShort(sql, postId)
+    const tgChannelId = uuidV7()
+    await sql`
+      INSERT INTO blog_channels (id, name, kind, address, utm_source, languages)
+      VALUES (${tgChannelId}, ${`tg ${tgChannelId.slice(-6)}`}, 'telegram',
+        ${`https://t.me/seed`}, ${`tg-${tgChannelId.slice(-6)}`}, ${[`en`]})
+    `
+    const before = Date.now()
+    await approval.approve(postId, SHORT, { cutVersion: 1, publishAt: AT.toISOString() }, actor)
+    const after = Date.now()
+    const allSends = await sends(sql)
+    const allJobs = await jobs(sql)
+    const ytSend = allSends.find((s) => s.channelId === channelId)!
+    const tgSend = allSends.find((s) => s.channelId === tgChannelId)!
+    const ytJob = allJobs.find((j) => j.aggregateId === ytSend.id)!
+    const tgJob = allJobs.find((j) => j.aggregateId === tgSend.id)!
+    expect(ytJob.availableAt.getTime()).toBeGreaterThanOrEqual(before - 60_000)
+    expect(ytJob.availableAt.getTime()).toBeLessThanOrEqual(after + 60_000)
+    expect(tgJob.availableAt.getTime()).toBe(AT.getTime())
+  })
+})
+
+Deno.test(`youtube short job: receives longVideoUrl when long video is sent, null otherwise`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, channelId, actor, approval } = await youtubeSetup(sql)
+    await addShort(sql, postId)
+    await approval.approve(postId, VIDEO, { cutVersion: 1, publishAt: AT.toISOString() }, actor)
+    await approval.approve(postId, SHORT, { cutVersion: 1, publishAt: AT.toISOString() }, actor)
+    const allSends = await sql<{ id: string; kind: PostVideoKind }[]>`
+      SELECT s.id, v.kind FROM post_video_sends s
+      JOIN post_videos v ON v.id = s.video_id
+      WHERE s.channel_id = ${channelId}
+    `
+    const videoSendId = allSends.find((s) => s.kind === VIDEO)!.id
+    const shortSendId = allSends.find((s) => s.kind === SHORT)!.id
+
+    // Before long video is sent, short sees longVideoUrl = null.
+    const beforeSend = await sql.begin((tx) => postVideoSendRows(tx).lockSend(shortSendId))
+    expect(beforeSend!.longVideoUrl).toBeNull()
+
+    // After long video is sent, short sees its URL.
+    const longUrl = `https://www.youtube.com/watch?v=longVid1234`
+    await postVideoSendRows(sql).settle(videoSendId, PostVideoSendStatus.SENT, {
+      url: longUrl,
+      externalVideoId: `longVid1234`,
+    })
+    let seenLongUrl: string | null | undefined
+    const shortSender: VideoSender = Object.assign(
+      async (input: VideoSendInput, session: VideoSendSession): Promise<VideoSendResult> => {
+        seenLongUrl = input.longVideoUrl
+        await session.saveUploadUrl(YOUTUBE_UPLOAD_URL)
+        await session.saveExternalVideoId(`shortVid999`)
+        return {
+          url: `https://www.youtube.com/watch?v=shortVid999`,
+          externalVideoId: `shortVid999`,
+        }
+      },
+      { resumable: true as const },
+    )
+    await runYoutubeJob(sql, shortSendId, shortSender)
+    expect(seenLongUrl).toBe(longUrl)
+    // Long video URL stays in blog_post_shares when Short settles after Long video.
+    expect(await shareRow(sql, postId, channelId)).toMatchObject({
+      status: `posted`,
+      url: longUrl,
+      automatic: true,
+    })
+  })
+})
+
+Deno.test(`youtube short job: short sent first is replaced by long video URL, but manual share is never overwritten`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, channelId, actor, approval } = await youtubeSetup(sql)
+    await addShort(sql, postId)
+    await approval.approve(postId, VIDEO, { cutVersion: 1, publishAt: AT.toISOString() }, actor)
+    await approval.approve(postId, SHORT, { cutVersion: 1, publishAt: AT.toISOString() }, actor)
+    const allSends = await sql<{ id: string; kind: PostVideoKind }[]>`
+      SELECT s.id, v.kind FROM post_video_sends s
+      JOIN post_videos v ON v.id = s.video_id
+      WHERE s.channel_id = ${channelId}
+    `
+    const videoSendId = allSends.find((s) => s.kind === VIDEO)!.id
+    const shortSendId = allSends.find((s) => s.kind === SHORT)!.id
+    const shortUrl = `https://www.youtube.com/watch?v=shortFirst1`
+    const longUrl = `https://www.youtube.com/watch?v=longSecond2`
+
+    await postVideoSendRows(sql).settle(shortSendId, PostVideoSendStatus.SENT, {
+      url: shortUrl,
+      externalVideoId: `shortFirst1`,
+    })
+    expect(await shareRow(sql, postId, channelId)).toMatchObject({
+      status: `posted`,
+      url: shortUrl,
+      automatic: true,
+    })
+
+    await postVideoSendRows(sql).settle(videoSendId, PostVideoSendStatus.SENT, {
+      url: longUrl,
+      externalVideoId: `longSecond2`,
+    })
+    expect(await shareRow(sql, postId, channelId)).toMatchObject({
+      status: `posted`,
+      url: longUrl,
+      automatic: true,
+    })
+
+    // Manual share is never overwritten when long video settles again.
+    const manualUrl = `https://www.youtube.com/watch?v=manualShare`
+    await sql`
+      UPDATE blog_post_shares SET url = ${manualUrl}, automatic = false
+      WHERE post_id = ${postId} AND channel_id = ${channelId}
+    `
+    await sql`UPDATE post_video_sends SET status = ${PostVideoSendStatus.QUEUED} WHERE id = ${videoSendId}`
+    await postVideoSendRows(sql).settle(videoSendId, PostVideoSendStatus.SENT, {
+      url: longUrl,
+      externalVideoId: `longSecond2`,
+    })
+    expect(await shareRow(sql, postId, channelId)).toMatchObject({
+      status: `posted`,
+      url: manualUrl,
+      automatic: false,
+    })
+  })
+})
+
+Deno.test(`youtube short job: retry with saved external_video_id returns saved URL without re-uploading`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, channelId, actor, approval } = await youtubeSetup(sql)
+    await addShort(sql, postId)
+    await approval.approve(postId, SHORT, { cutVersion: 1, publishAt: AT.toISOString() }, actor)
+    const [{ id: sendId }] = await sends(sql)
+    const shortId = `shortRetry1`
+    const shortUrl = `https://www.youtube.com/watch?v=${shortId}`
+    await sql`
+      UPDATE post_video_sends
+      SET attempted_at = CURRENT_TIMESTAMP, upload_url = ${YOUTUBE_UPLOAD_URL},
+        external_video_id = ${shortId}
+      WHERE id = ${sendId}
+    `
+    let seenId: string | null = null
+    const sender: VideoSender = Object.assign(
+      (_input: VideoSendInput, session: VideoSendSession): Promise<VideoSendResult> => {
+        seenId = session.externalVideoId
+        return Promise.resolve({
+          url: `https://www.youtube.com/watch?v=${session.externalVideoId!}`,
+          externalVideoId: session.externalVideoId!,
+        })
+      },
+      { resumable: true as const },
+    )
+    await runYoutubeJob(sql, sendId, sender)
+    expect(seenId).toBe(shortId)
+    expect((await sends(sql))[0]).toMatchObject({
+      status: PostVideoSendStatus.SENT,
+      url: shortUrl,
+    })
+    expect(await sendSecrets(sql, sendId)).toEqual({
+      uploadUrl: null,
+      externalVideoId: shortId,
+    })
+    expect(await shareRow(sql, postId, channelId)).toMatchObject({
+      status: `posted`,
+      url: shortUrl,
+      automatic: true,
     })
   })
 })

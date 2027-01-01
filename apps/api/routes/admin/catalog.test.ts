@@ -4,6 +4,7 @@ import type { MiddlewareHandler } from "hono"
 import { UserRole } from "@domain/identity"
 import {
   CATALOG_PHOTO_MAX_BYTES,
+  CATALOG_PHOTOS_MAX,
   CatalogError,
   type CatalogItem,
   type CatalogPhoto,
@@ -21,7 +22,11 @@ import {
 } from "../../_testing/mutation-requests.ts"
 import { createAdminRoute } from "./+routes.ts"
 import { ADMIN_API_MODULES } from "./registry.ts"
-import { type AdminCatalogService, createAdminCatalogRoutes } from "./catalog.ts"
+import {
+  type AdminCatalogService,
+  createAdminCatalog,
+  createAdminCatalogRoutes,
+} from "./catalog.ts"
 import { apiError } from "../../_testing/api-error.ts"
 import { slowBody } from "../../_testing/slow-bodies.ts"
 import { OpenUploads } from "../../middlewares/open-uploads.ts"
@@ -597,5 +602,121 @@ describe(`operator area: catalog routes`, () => {
     for (const size of [`thumbnail`, `full`]) {
       expect((await request(app, `GET`, `/photos/${PHOTO}/${size}`)).status).toBe(404)
     }
+  })
+})
+
+describe(`createAdminCatalog.addPhoto`, () => {
+  const PHOTO_ROW = {
+    id: PHOTO,
+    colourId: null,
+    alt: {},
+    shown: false,
+    refused: null,
+  }
+
+  function setup(options: {
+    hasItem?: boolean
+    itemLocked?: boolean
+    existingItemId?: string | null
+    photoCount?: number
+    beginError?: Error
+  } = {}) {
+    const stored = new Map<string, Uint8Array>()
+    const deleted: string[] = []
+    const queued: string[] = []
+    const query = (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const text = strings.join(`?`)
+      if (text.includes(`INSERT INTO file_deletions`)) {
+        queued.push(values[0] as string)
+        return Promise.resolve([])
+      }
+      if (text.includes(`SELECT 1 FROM catalog_items WHERE id = ? FOR UPDATE`)) {
+        return Promise.resolve(options.itemLocked === false ? [] : [{ "?column?": 1 }])
+      }
+      if (text.includes(`SELECT 1 FROM catalog_items WHERE id = ?`)) {
+        return Promise.resolve(options.hasItem === false ? [] : [{ "?column?": 1 }])
+      }
+      if (text.includes(`SELECT item_id FROM catalog_photos`)) {
+        return Promise.resolve(
+          options.existingItemId ? [{ itemId: options.existingItemId }] : [],
+        )
+      }
+      if (text.includes(`FROM catalog_photos p JOIN images im`)) {
+        return Promise.resolve([PHOTO_ROW])
+      }
+      if (text.includes(`SELECT count(*)::int AS count FROM catalog_photos`)) {
+        return Promise.resolve([{ count: options.photoCount ?? 0 }])
+      }
+      return Promise.resolve([])
+    }
+    const sql = Object.assign(query, {
+      unsafe: (value: string) => value,
+      begin: <T>(fn: (tx: typeof query) => Promise<T>) =>
+        options.beginError ? Promise.reject(options.beginError) : fn(query),
+    }) as never
+    const service = createAdminCatalog(sql, {
+      settings: SETTINGS,
+      files: {
+        put: (key, bytes) => (stored.set(key, bytes), Promise.resolve()),
+        delete: (key) => (stored.delete(key), deleted.push(key), Promise.resolve()),
+        read: () => Promise.resolve(null),
+      },
+    })
+    return { service, stored, deleted, queued }
+  }
+
+  it(`deletes the stored bytes when the item vanished before insert`, async () => {
+    const { service, stored, deleted, queued } = setup({ itemLocked: false })
+
+    expect(await service.addPhoto(ID, PHOTO, PNG, ACTOR)).toBeNull()
+    expect(deleted).toHaveLength(1)
+    expect(stored.size).toBe(0)
+    expect(queued).toEqual([])
+  })
+
+  it(`deletes the stored bytes on an idempotent retry with the same photo id`, async () => {
+    const { service, stored, deleted, queued } = setup({ existingItemId: ID })
+
+    const kept = await service.addPhoto(ID, PHOTO, PNG, ACTOR)
+    expect(kept?.id).toBe(PHOTO)
+    expect(deleted).toHaveLength(1)
+    expect(stored.size).toBe(0)
+    expect(queued).toEqual([])
+  })
+
+  it(`deletes the stored bytes and rethrows when addPhoto throws CatalogError TOO_MANY`, async () => {
+    const { service, stored, deleted, queued } = setup({ photoCount: CATALOG_PHOTOS_MAX })
+
+    await expect(service.addPhoto(ID, PHOTO, PNG, ACTOR)).rejects.toMatchObject({
+      name: CatalogError.name,
+      code: `TOO_MANY`,
+    })
+    expect(deleted).toHaveLength(1)
+    expect(stored.size).toBe(0)
+    expect(queued).toEqual([])
+  })
+
+  it(`deletes the stored bytes and rethrows when addPhoto throws CatalogError ID_ALREADY_EXISTS`, async () => {
+    const { service, stored, deleted, queued } = setup({
+      existingItemId: `0190f5a1-0000-7000-8000-000000000099`,
+    })
+
+    await expect(service.addPhoto(ID, PHOTO, PNG, ACTOR)).rejects.toMatchObject({
+      name: CatalogError.name,
+      code: `ID_ALREADY_EXISTS`,
+    })
+    expect(deleted).toHaveLength(1)
+    expect(stored.size).toBe(0)
+    expect(queued).toEqual([])
+  })
+
+  it(`keeps the stored bytes when addPhoto throws an ambiguous database error`, async () => {
+    const failure = new Error(`connection lost`)
+    const { service, stored, deleted, queued } = setup({ beginError: failure })
+
+    await expect(service.addPhoto(ID, PHOTO, PNG, ACTOR)).rejects.toThrow(`connection lost`)
+    expect(deleted).toEqual([])
+    expect(queued).toEqual([])
+    expect(stored.size).toBe(1)
   })
 })

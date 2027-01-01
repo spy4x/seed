@@ -7,12 +7,13 @@ import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
 import { createThemeStore } from "@spy4x/preact-signals/theme"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
+import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import { type User, UserRole } from "@domain/identity"
 import { createSingleKeysSetting } from "@platform/shortcuts.ts"
 import { App } from "./app.tsx"
 import { blogModule } from "./modules/blog/module.tsx"
 import { catalogModule } from "./modules/catalog/module.tsx"
-import { type AdminApiResult, type AdminStore, createAdminStore } from "./state.ts"
+import { type AdminApi, type AdminApiResult, type AdminStore, createAdminStore } from "./state.ts"
 import { createAdminToasts } from "./toasts.ts"
 
 /** Mounts the real app with a signed-out store and an in-memory router. */
@@ -24,6 +25,7 @@ async function withApp(
     writes: string[],
     expireNextPreview: () => void,
   ) => Promise<void>,
+  options?: { signOut?: AdminApi["signOut"]; flags?: KeyValueStore },
 ) {
   const window = new Window({ url: `http://admin.localhost/` })
   const own = {
@@ -58,7 +60,7 @@ async function withApp(
     const writes: string[] = []
     let failCatalogReload = false
     let expirePreview = false
-    const store = createAdminStore({
+    const api: AdminApi = {
       me: () => Promise.resolve({ ok: true, status: 200, data: viewer }),
       signIn: ({ password }) => {
         if (password === `wrong`) return unavailable()
@@ -72,7 +74,7 @@ async function withApp(
         return Promise.resolve({ ok: true, status: 200, data })
       },
       oneTimeCode: () => Promise.resolve({ ok: true, status: 200, data: operator }),
-      signOut: unavailable,
+      signOut: options?.signOut ?? unavailable,
       fetch: <T,>(path: string, init?: RequestInit) => {
         const ok = (data: unknown) =>
           Promise.resolve({ ok: true, status: 200, data } as AdminApiResult<T>)
@@ -143,7 +145,8 @@ async function withApp(
         }
         return unavailable()
       },
-    })
+    }
+    const store = createAdminStore(api, undefined, options?.flags)
     store.session.value = { ...store.session.value, step: `credentials` }
     const memory = memoryLocation({ record: true })
     await act(() =>
@@ -406,4 +409,37 @@ it(`handles ? only while an operator is signed in`, async () => {
     expect(store.session.value.user?.role).toBe(UserRole.VIEWER)
     expect(await pressHelp()).toBe(false)
   })
+})
+
+it(`retries an owed sign-out when the browser comes back online and unsubscribes on unmount`, async () => {
+  const owedKey = `admin:sign-out-owed`
+  const flags = memoryStorage()
+  const sent: (number | undefined)[] = []
+  let online = false
+  const signOut: AdminApi["signOut"] = (userId) => {
+    sent.push(userId)
+    return online
+      ? Promise.resolve({ ok: true, status: 200, data: { success: true } })
+      : Promise.reject(new TypeError(`Failed to fetch`))
+  }
+  await withApp(async (_window, store) => {
+    await act(() => store.signIn(credentials))
+    await act(() => store.signOut())
+    expect(sent).toEqual([7])
+    expect(flags.getItem(owedKey)).toBe(`{"userId":7}`)
+
+    online = true
+    await act(async () => {
+      globalThis.dispatchEvent(new Event(`online`))
+      await settle()
+    })
+    expect(sent).toEqual([7, 7])
+    expect(flags.getItem(owedKey)).toBeNull()
+  }, { signOut, flags })
+
+  flags.setItem(owedKey, `{"userId":7}`)
+  globalThis.dispatchEvent(new Event(`online`))
+  await settle()
+  expect(sent).toEqual([7, 7])
+  expect(flags.getItem(owedKey)).toBe(`{"userId":7}`)
 })

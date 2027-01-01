@@ -58,10 +58,10 @@ apps/ios      The same wrapper for iOS (docs/ios.md), built on macOS with Xcode 
 libs/platform  what the SPA and the admin app share: automatic-locale.ts (the region format
                when none is pinned, which the mails use too), error-reporting.ts (starts the
                error reporter), i18n.ts (the interface language and its catalogs), leave.ts (asks
-               before unsaved changes are dropped), palette-recent.ts (the search palette's
-               recent picks) and shortcuts.ts (keyboard shortcuts). Every other primitive comes
-               from spy4x/ts-libs on JSR (@spy4x/platform, @spy4x/server, @spy4x/realtime and
-               the rest).
+               before unsaved changes are dropped), owed-sign-out.ts (stores, settles, and retries
+               an owed sign-out on `online`), palette-recent.ts (the search palette's recent picks)
+               and shortcuts.ts (keyboard shortcuts). Every other primitive comes from
+               spy4x/ts-libs on JSR (@spy4x/platform, @spy4x/server, @spy4x/realtime and the rest).
 libs/domain    one member per aggregate (enums, policy, commands and queries): api-tokens,
                attachments, billing, blog, catalog, contact-links, feedback, groups, imports,
                notes, notifications, search-insights, subscribers, tags. Plus identity (people,

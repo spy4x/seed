@@ -27,6 +27,7 @@ import {
   oweSignOut,
   settleOwedSignOut,
   useFlagStorage,
+  watchOwedSignOut,
 } from "./auth-owed-sign-out.ts"
 import {
   clearSession,
@@ -39,7 +40,7 @@ import {
 } from "./session.ts"
 import { referralField } from "./referral.ts"
 
-export { type OwedSignOutOutcome, settleOwedSignOut, useFlagStorage }
+export { type OwedSignOutOutcome, settleOwedSignOut, useFlagStorage, watchOwedSignOut }
 export {
   cancelReset,
   cancelSignInCode,
