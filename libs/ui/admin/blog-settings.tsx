@@ -331,10 +331,13 @@ function SettingsGroup(
   )
 }
 
+const fileCoverSrc = (file: string | null, siteUrl: string | null): string | null =>
+  file !== null && siteUrl !== null ? `${siteUrl}/blog/covers/${encodeURIComponent(file)}` : null
+
 /**
- * The cover group: the address, its description and a 16:9 thumbnail, or "This picture did not
- * load." for an address that answers no picture. A translation shows its original's cover
- * instead, read-only.
+ * The cover group: the address, its description and a 16:9 thumbnail (or "This picture did not
+ * load." when one fails). A translation keeps its own editable cover and notes the original's
+ * cover separately when they differ.
  */
 function CoverSettings(props: AdminBlogEditorScreenProps): JSX.Element {
   const { value, onChange } = props
@@ -342,82 +345,147 @@ function CoverSettings(props: AdminBlogEditorScreenProps): JSX.Element {
   const message = (field: BlogField) => blogErrorText(t, props.errors[field])
   const edit = (patch: Partial<BlogDraft>) => onChange({ ...value, ...patch })
   const cover = value.coverUrl.trim()
-  // The address that failed, so a new address gets a fresh try.
-  const [broken, setBroken] = useState<string | null>(null)
+  const draftFile = props.post?.coverFile ?? null
+  const draftSrc = cover !== ``
+    ? (isHttpsUrl(cover) ? cover : null)
+    : fileCoverSrc(draftFile, props.siteUrl)
+  const showAlt = cover !== `` || draftFile !== null || value.coverAlt.trim() !== ``
+  const showHosted = cover === `` && draftFile !== null
+  const showPrivacy = cover !== ``
+  // Each failed address is tracked separately so one broken image never hides the other.
+  const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set())
+  const markBroken = (src: string) =>
+    setBroken((prev) => prev.has(src) ? prev : new Set([...prev, src]))
   const original = value.translationOf === ``
     ? null
-    : props.originals.find((entry) => entry.id === value.translationOf)
-  const thumbnail = isHttpsUrl(cover) && (
-    broken === cover
-      ? (
-        <p class="text-sm text-muted" role="status" data-e2e="admin-blog-cover-broken">
-          {t.t(`AdminBlogEditor.coverBroken`)}
-        </p>
-      )
-      : (
-        <img
-          key={cover}
-          src={cover}
-          alt=""
-          class="aspect-video w-full rounded-primary border border-subtle bg-hover object-cover"
-          loading="lazy"
-          referrerpolicy="no-referrer"
-          data-e2e="admin-blog-cover-thumbnail"
-          onError={() => setBroken(cover)}
-        />
-      )
-  )
+    : props.originals.find((entry) => entry.id === value.translationOf) ?? null
+  const originalHasCover = original !== null &&
+    (original.coverFile !== null ||
+      (original.coverUrl !== null && original.coverUrl.trim() !== ``))
+  const originalSrc = original === null
+    ? null
+    : original.coverFile !== null
+    ? fileCoverSrc(original.coverFile, props.siteUrl)
+    : (original.coverUrl !== null && isHttpsUrl(original.coverUrl.trim())
+      ? original.coverUrl.trim()
+      : null)
+  const sameCover = originalHasCover &&
+    ((draftSrc !== null && draftSrc === originalSrc) ||
+      (cover === `` && draftFile !== null && draftFile === original.coverFile))
+  const titleTags = {
+    title: (text: string) => (
+      <bdi
+        translate={false}
+        ref={(el: HTMLElement | null) => el?.setAttribute(`translate`, `no`)}
+      >
+        {text}
+      </bdi>
+    ),
+  }
   return (
     <SettingsGroup title={t.t(`AdminBlogEditor.groupCover`)} data-e2e="admin-blog-group-cover">
-      {value.translationOf !== ``
-        ? (
-          <>
-            <p class="text-sm text-muted" data-e2e="admin-blog-cover-of">
-              {t.t(`AdminBlogEditor.coverOf`, { title: original?.title ?? `` })}
+      <Field
+        id={blogFieldId(`coverUrl`)}
+        label={t.t(`AdminBlogEditor.coverUrl`)}
+        hint={t.t(`AdminBlogEditor.coverUrlHint`)}
+        error={message(`coverUrl`)}
+      >
+        <Input
+          type="url"
+          inputMode="url"
+          dir="ltr"
+          data-e2e="admin-blog-cover-url"
+          maxLength={BLOG_COVER_URL_MAX_LENGTH}
+          autocomplete="off"
+          value={value.coverUrl}
+          onInput={(e) => edit({ coverUrl: e.currentTarget.value })}
+        />
+      </Field>
+      {sameCover && (
+        <p class="text-sm text-muted wrap-anywhere" data-e2e="admin-blog-cover-of">
+          <Rich
+            parts={t.parts(`AdminBlogEditor.coverCopiedFrom`, { title: original.title })}
+            tags={titleTags}
+          />
+        </p>
+      )}
+      {draftSrc !== null && (
+        broken.has(draftSrc)
+          ? (
+            <p class="text-sm text-muted" role="status" data-e2e="admin-blog-cover-broken">
+              {t.t(`AdminBlogEditor.coverBroken`)}
             </p>
-            {thumbnail}
-          </>
-        )
-        : (
-          <>
-            <Field
-              id={blogFieldId(`coverUrl`)}
-              label={t.t(`AdminBlogEditor.coverUrl`)}
-              hint={t.t(`AdminBlogEditor.coverUrlHint`)}
-              error={message(`coverUrl`)}
-            >
-              <Input
-                type="url"
-                inputMode="url"
-                data-e2e="admin-blog-cover-url"
-                maxLength={BLOG_COVER_URL_MAX_LENGTH}
-                autocomplete="off"
-                value={value.coverUrl}
-                onInput={(e) => edit({ coverUrl: e.currentTarget.value })}
-              />
-            </Field>
-            {cover !== `` && (
-              <>
-                {thumbnail}
-                <Field
-                  id={blogFieldId(`coverAlt`)}
-                  label={t.t(`AdminBlogEditor.coverAlt`)}
-                  hint={t.t(`AdminBlogEditor.coverAltHint`)}
-                  error={message(`coverAlt`)}
-                >
-                  <Input
-                    data-e2e="admin-blog-cover-alt"
-                    maxLength={BLOG_COVER_ALT_MAX_LENGTH}
-                    autocomplete="off"
-                    value={value.coverAlt}
-                    onInput={(e) => edit({ coverAlt: e.currentTarget.value })}
-                  />
-                </Field>
-                <p class="text-xs text-muted">{t.t(`AdminBlogEditor.coverPrivacy`)}</p>
-              </>
-            )}
-          </>
+          )
+          : (
+            <img
+              key={draftSrc}
+              src={draftSrc}
+              alt=""
+              class="aspect-video w-full rounded-primary border border-subtle bg-hover object-cover"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+              data-e2e="admin-blog-cover-thumbnail"
+              onError={() => markBroken(draftSrc)}
+            />
+          )
+      )}
+      {showAlt && (
+        <Field
+          id={blogFieldId(`coverAlt`)}
+          label={t.t(`AdminBlogEditor.coverAlt`)}
+          hint={t.t(`AdminBlogEditor.coverAltHint`)}
+          error={message(`coverAlt`)}
+        >
+          <Input
+            data-e2e="admin-blog-cover-alt"
+            {...postText(value.language)}
+            maxLength={BLOG_COVER_ALT_MAX_LENGTH}
+            autocomplete="off"
+            value={value.coverAlt}
+            onInput={(e) => edit({ coverAlt: e.currentTarget.value })}
+          />
+        </Field>
+      )}
+      {showPrivacy
+        ? <p class="text-xs text-muted">{t.t(`AdminBlogEditor.coverPrivacy`)}</p>
+        : showHosted && (
+          <p class="text-xs text-muted" data-e2e="admin-blog-cover-hosted">
+            {t.t(`AdminBlogEditor.coverHosted`)}
+          </p>
         )}
+      {originalHasCover && !sameCover && (
+        <div
+          class="flex flex-col gap-3 border-t border-subtle pt-4"
+          data-e2e="admin-blog-cover-of"
+        >
+          <p class="text-sm text-muted wrap-anywhere">
+            <Rich
+              parts={t.parts(`AdminBlogEditor.coverOriginalOf`, { title: original.title })}
+              tags={titleTags}
+            />
+          </p>
+          {originalSrc !== null && (
+            broken.has(originalSrc)
+              ? (
+                <p class="text-sm text-muted" role="status" data-e2e="admin-blog-cover-of-broken">
+                  {t.t(`AdminBlogEditor.coverBroken`)}
+                </p>
+              )
+              : (
+                <img
+                  key={originalSrc}
+                  src={originalSrc}
+                  alt=""
+                  class="aspect-video w-full rounded-primary border border-subtle bg-hover object-cover"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                  data-e2e="admin-blog-cover-of-thumbnail"
+                  onError={() => markBroken(originalSrc)}
+                />
+              )
+          )}
+        </div>
+      )}
     </SettingsGroup>
   )
 }
