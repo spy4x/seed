@@ -199,7 +199,7 @@ updates the demo in the same PR:
 - **Recovery codes** (`user_totp.recovery_code_hashes`) go with the authenticator apps. The seed
   gives each fake person with one ten hashes and keeps no code, so nobody can use them.
 - **Replaced subscriptions** (`billing_replaced_subscriptions`) are wiped with their holders.
-  The seed gives nobody a previous subscription.
+  The seed gives nobody a previous subscription, so the dashboard counts only current ones.
 - **Founding places** (`billing_founding_places`) are wiped like the rest, and the seed writes
   none, because Seed's plans have no founding rate.
 - **Personal plans** (`user_subscriptions`, `user_billing_customers`) are wiped like the rest, and

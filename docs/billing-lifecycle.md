@@ -58,8 +58,9 @@ The webhook keeps these rules:
   Other subscriptions can replace a cancelled one only with a newer or equally ranked event,
   and a cancellation never replaces another id.
   When a group or person replaces a cancelled subscription, the webhook records its Stripe id in
-  `billing_replaced_subscriptions`. A late payment for that id stays stale and queues no refund
-  even after the replacement ends. An earlier
+  `billing_replaced_subscriptions`, with the dates it first became active and was cancelled, so the
+  dashboard's new paying and cancelled groups still count it. A late payment for that id stays stale
+  and queues no refund even after the replacement ends. An earlier
   payment time alone cannot rule out a second checkout. The history starts at deployment because
   previous replacements left no subscription id in `billing_events`.
 - A new subscription that pays while the held one pays too is a duplicate, such as two checkouts

@@ -146,7 +146,8 @@ export async function keepDepartedGroupWeeks(
  * 7 days before, as `activeThisWeek` does. The cohorts are the {@link ADMIN_COHORT_COUNT} UTC
  * weeks that end with `now`'s; week `n` of a cohort that starts on Monday `S` is
  * `[S + 7n days, S + 7(n + 1) days)`, and `null` until it has ended. The oldest window starts
- * about eleven weeks back, so the audit rows read are those of that span only.
+ * about eleven weeks back, so the audit rows read are those of that span only. The new paying and
+ * cancelled groups include those whose subscription another one has replaced since.
  */
 export async function groupStats(sql: postgres.Sql, now: Date): Promise<AdminGroupStats> {
   const weekAgo = new Date(now.getTime() - ONE_WEEK)
@@ -208,15 +209,23 @@ export async function groupStats(sql: postgres.Sql, now: Date): Promise<AdminGro
       COUNT(*) FILTER (
         WHERE s.status IN (${BillingStatus.Active}, ${BillingStatus.PastDue})
       )::int AS paying,
-      COUNT(*) FILTER (WHERE s.active_since >= ${weekAgo})::int AS new_paying,
-      COUNT(*) FILTER (
+      COUNT(DISTINCT s.group_id) FILTER (WHERE s.active_since >= ${weekAgo})::int AS new_paying,
+      COUNT(DISTINCT s.group_id) FILTER (
         WHERE s.active_since >= ${twoWeeksAgo} AND s.active_since < ${weekAgo}
       )::int AS new_paying_before,
-      COUNT(*) FILTER (WHERE s.canceled_at >= ${weekAgo})::int AS cancelled,
-      COUNT(*) FILTER (
+      COUNT(DISTINCT s.group_id) FILTER (WHERE s.canceled_at >= ${weekAgo})::int AS cancelled,
+      COUNT(DISTINCT s.group_id) FILTER (
         WHERE s.canceled_at >= ${twoWeeksAgo} AND s.canceled_at < ${weekAgo}
       )::int AS cancelled_before
-    FROM subscriptions s
+    FROM (
+      SELECT group_id, provider_subscription_id, status, ever_active, active_since, canceled_at
+      FROM subscriptions
+      UNION ALL
+      SELECT group_id, provider_subscription_id, ${BillingStatus.Canceled}, ever_active,
+        active_since, canceled_at
+      FROM billing_replaced_subscriptions
+      WHERE canceled_at >= ${twoWeeksAgo}
+    ) s
     JOIN groups g ON g.id = s.group_id
     JOIN users o ON o.id = g.owner_user_id
     ${joinReceipts(sql)}

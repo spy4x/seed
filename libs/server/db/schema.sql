@@ -2232,11 +2232,16 @@ CREATE TABLE billing_duplicate_subscriptions (
     user_id INT4 REFERENCES users(id) ON DELETE SET NULL
 );
 
--- Canceled subscriptions replaced by another. A late payment for one must never queue a refund.
+-- Canceled subscriptions replaced by another. A late payment for one must never queue a refund, and
+-- the dashboard still counts its start and its cancellation. Both dates are NULL in a row from before
+-- migration 2027_02_10_0053_replaced_subscription_dates.sql.
 CREATE TABLE billing_replaced_subscriptions (
     group_id UUID REFERENCES groups(id) ON DELETE CASCADE,
     user_id INT4 REFERENCES users(id) ON DELETE CASCADE,
     provider_subscription_id VARCHAR(255) NOT NULL,
+    ever_active BOOLEAN NOT NULL DEFAULT FALSE,
+    active_since TIMESTAMPTZ,
+    canceled_at TIMESTAMPTZ,
     CHECK (num_nonnulls(group_id, user_id) = 1),
     UNIQUE (group_id, provider_subscription_id),
     UNIQUE (user_id, provider_subscription_id)
