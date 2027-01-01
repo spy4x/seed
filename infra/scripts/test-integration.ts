@@ -14,10 +14,12 @@
 import { filesLine, filesRun, relatedFlags, testFiles } from "./test.ts"
 import { LOCALE_ENV } from "./test-capture.ts"
 
-/** What the tests read from disk; each is in `RUN_ALL`, so a change to it runs every test. */
+/** Paths whose change runs every integration test: nearly all build their database from them. */
+export const RUNS_ALL = [`libs/server/db/migrations`, `libs/server/db/schema.sql`]
+
+/** What the tests read from disk: a path in `RUNS_ALL`, or one with `integration` tests in `READERS`. */
 export const READS = [
-  `libs/server/db/migrations`,
-  `libs/server/db/schema.sql`,
+  ...RUNS_ALL,
   `libs/server/blog/seed-posts`,
 ]
 
@@ -92,7 +94,7 @@ if (import.meta.main) {
   const { paths, changed } = splitArgs(Deno.args)
   const { flags: related, note } = paths.length
     ? { flags: [], note: `` }
-    : await relatedFlags(changed)
+    : await relatedFlags(changed, undefined, undefined, RUNS_ALL)
   if (note) console.log(`test:integration: ${note}`)
   const child = new Deno.Command(`deno`, {
     args: integrationArgs(Deno.args, related),

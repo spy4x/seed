@@ -29,7 +29,15 @@
 import { capture, UNIT_ENV } from "./test-capture.ts"
 import { ANSI, missingCounts, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
 import { failuresIn, failuresOf } from "./test-failures.ts"
-import { pushPlan } from "./test-readers.ts"
+import {
+  type Change,
+  covers,
+  pushPlan,
+  readByWholeGroups,
+  readersOf,
+  runAllReason,
+  runsAll,
+} from "./test-readers.ts"
 
 /** One `deno test` run: its permission flags and the files and folders it tests. */
 export interface TestGroup {
@@ -176,9 +184,9 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read=apps/mpa,tests`, `--allow-write=tests`, `--allow-run=sh`],
     paths: [`tests/dockerfile-served.test.ts`],
   },
-  // These inputs trigger a full run on change, so their tests can still use --related.
+  // A change to one of these inputs runs every test or its readers, so the tests can use --related.
   {
-    flags: [`--allow-read=deno.jsonc,deno.lock,libs/server/db/migrations,.woodpecker`],
+    flags: [`--allow-read=deno.jsonc,deno.lock,.woodpecker`],
     paths: [
       `tests/dependency-age.test.ts`,
       `tests/ci-images.test.ts`,
@@ -428,10 +436,6 @@ export function testArgs(
   ]
 }
 
-function covers(root: string, path: string): boolean {
-  return path === root || path.startsWith(`${root}/`)
-}
-
 /** The group whose paths hold `path` and do not ignore it. Undefined when no group tests it. */
 export function groupOf(path: string): TestGroup | undefined {
   const clean = path.replace(/^\.\//, ``).replace(/\/$/, ``)
@@ -463,48 +467,18 @@ export function ungrouped(files: string[]): string[] {
 }
 
 /**
- * Changes the import graph cannot see, besides any `deno.json` or `deno.jsonc`: files tests read
- * from disk, and what sets up the run. A pull request that changes one runs every test.
- */
-export const RUN_ALL = [
-  `deno.lock`,
-  `package.json`,
-  `.woodpecker`,
-  `libs/server/db/migrations`,
-  `libs/server/db/schema.sql`,
-  `libs/server/blog/seed-posts`,
-  `e2e/fixtures`,
-  `apps/mpa/testdata`,
-  `infra/scripts/db-migrate.ts`, // The migration test launches this in a subprocess.
-  `infra/scripts/test.ts`,
-  `infra/scripts/test-capture.ts`,
-  `infra/scripts/test-integration.ts`,
-  `infra/scripts/test-locks.ts`,
-]
-
-/** Whether a change to `path` runs every test. */
-export function runsAll(path: string): boolean {
-  return /(^|\/)deno\.jsonc?$/.test(path) || RUN_ALL.some((root) => covers(root, path))
-}
-
-/**
  * Whether a pull request may run only the files of `group` whose imports reach a change: it runs no
- * program, and reads and preloads nothing from disk but what `runsAll`, so its imports are all it
- * depends on.
+ * program, and reads and preloads nothing from disk but paths whose change runs every test or the
+ * tests `READERS` lists, so its imports are all else it depends on.
  */
 export function selectable(group: TestGroup): boolean {
   return group.flags.every((flag) =>
     flag.startsWith(`--allow-env`) ||
     flag.startsWith(`--allow-read=`) &&
-      flag.slice(`--allow-read=`.length).split(`,`).every(runsAll) ||
+      flag.slice(`--allow-read=`.length).split(`,`)
+        .every((path) => runsAll(path) && !readByWholeGroups(path)) ||
     flag.startsWith(`--preload=`) && runsAll(flag.slice(`--preload=`.length))
   )
-}
-
-/** A changed file and whether it was deleted. */
-export interface Change {
-  path: string
-  deleted: boolean
 }
 
 /** The changes in the output of `git diff --name-status --no-renames -z`. */
@@ -515,13 +489,6 @@ export function changesOf(output: string): Change[] {
     changes.push({ path: fields[i + 1], deleted: fields[i] === `D` })
   }
   return changes
-}
-
-/** Why every test runs for `changes`, or undefined when only the files they reach need to. */
-export function runAllReason(changes: Change[]): string | undefined {
-  const unseen = changes.find((change) => runsAll(change.path))
-  if (unseen) return `${unseen.path} changed, which the import graph cannot see`
-  if (!changes.some((change) => !change.deleted)) return `no changed file is left to trace`
 }
 
 /** Runs `git <args>` and returns its stdout; throws with its stderr when it fails. */
@@ -536,7 +503,8 @@ async function git(args: string[]): Promise<string> {
 const PULL_REQUEST_EVENTS = [`pull_request`, `pull_request_metadata`]
 
 /**
- * Limit eligible groups to tests whose imports reach a change. Locally, opt in with `--changed`.
+ * Limit eligible groups to tests whose imports reach a change, or that `READERS` lists for it.
+ * Locally, opt in with `--changed`. A change under a path in `full` runs every test.
  * Git status includes staged and unstaged edits, plus new files that a diff against HEAD misses.
  *
  * CI fetches the target branch and the history back to it before either test job: on Woodpecker
@@ -548,6 +516,7 @@ export async function relatedFlags(
   local: boolean,
   env = (name: string) => Deno.env.get(name),
   run = git,
+  full: string[] = [],
 ): Promise<{ flags: string[]; note?: string }> {
   const event = env(`CI_PIPELINE_EVENT`) ?? ``
   const target = PULL_REQUEST_EVENTS.includes(event) && env(`CI_COMMIT_TARGET_BRANCH`)
@@ -587,11 +556,17 @@ export async function relatedFlags(
   } else {
     return { flags: [] }
   }
-  const reason = runAllReason(changes)
+  const reason = runAllReason(changes, full)
   if (reason) return { flags: [], note: `every test runs: ${reason}` }
+  const edited = changes.filter((change) => !change.deleted).map((change) => change.path)
+  // A test file counts as related to itself, so naming a reader runs it.
+  const readers = edited.flatMap((path) => {
+    const entry = readersOf(path)
+    return [...entry?.tests ?? [], ...entry?.integration ?? []]
+  })
   return {
-    flags: changes.filter((change) => !change.deleted).map((change) => `--related=${change.path}`),
-    note: `only the tests whose imports reach the ${changes.length} changed files run`,
+    flags: Array.from(new Set([...edited, ...readers]), (path) => `--related=${path}`),
+    note: `only the tests that import or read the ${changes.length} changed files run`,
   }
 }
 
@@ -779,7 +754,7 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
 if (import.meta.main) {
   if (Deno.args[0] === `--runs-all`) {
     const changed = await new Response(Deno.stdin.readable).text()
-    console.log(pushPlan(changed.split(`\n`).filter(Boolean), runsAll).join(`\n`))
+    console.log(pushPlan(changed.split(`\n`).filter(Boolean)).join(`\n`))
     Deno.exit(0)
   }
   const verbose = Deno.args.includes(`--verbose`) || Deno.env.get(`CI`) === `true`

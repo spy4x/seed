@@ -167,9 +167,9 @@ every checkout shares. It prints the Deno it uses. When the download fails, it c
 Deno; a red format or lint check may then come from the version difference.
 
 The full check runs when the push sets `FULL_CHECK=1` (`FULL_CHECK=1 git push`), changes a path that
-runs every test in CI (any `deno.json` or `deno.jsonc`, and `RUN_ALL` in `infra/scripts/test.ts`:
-`deno.lock`, `package.json`, the migrations and the like) and has no entry in `READERS`
-(`infra/scripts/test-readers.ts`), changes a path git quotes, or has no history shared with
+can affect any test (any `deno.json` or `deno.jsonc`, and `RUN_ALL` in
+`infra/scripts/test-readers.ts`: `deno.lock`, `package.json`, the migrations and the like) and has no
+entry in `READERS` in the same file, changes a path git quotes, or has no history shared with
 `origin/main`. It also runs when the hook cannot ask `infra/scripts/test.ts` about the paths, when
 a blog post or CI file with a `READERS` entry is deleted or renamed, and when the checkout has
 none of the test files to run for it. The full check runs
@@ -183,15 +183,15 @@ a failed test's name or a test group's `Stopped:` lines. When no `heavy.sh` slot
 later: the check did not run. `deno task check:all` runs those tasks at once, lets each finish, and
 ends with `Checks passed!` or a line for each that failed.
 
-`READERS` in `infra/scripts/test-readers.ts` names two kinds of file that run every test in CI
+`READERS` in `infra/scripts/test-readers.ts` names two kinds of file that no import leads to
 but that only some tests read: blog posts (`libs/server/blog/seed-posts/<slug>.md`, not the covers
 or pictures beside them) and Woodpecker files (`.woodpecker/*`). A push that changes only those,
 with or without internal Markdown, gets the narrow check: the same install, `fmt:check`, and
 `deno task test` of the test files that read them, without lint or a type check, since no
 TypeScript changed. It records no tree. With other code in the push, the scoped check also runs
 those test files. When a test starts naming one of these folders, or listing every file git tracks,
-`tests/push-readers.test.ts` fails until the list or its own exceptions name that test. CI is
-unchanged: it still runs every test for these paths.
+`tests/push-readers.test.ts` fails until the list or its own exceptions name that test. CI uses the
+same list on a pull request ([below](#which-tests-a-pull-request-runs)).
 
 The scoped check runs for any other code push, in well under the full check's minutes. It runs the
 same install, then `fmt:check` and `lint:check` on the whole repository, `deno check` of the changed
@@ -229,6 +229,29 @@ header says what it needs. Their arguments go to `playwright test` as they are:
 Each app also has tasks of its own, in its `deno.json`. Run one from the root with
 `deno task --cwd apps/<app> <task>`. The website's `screenshots` and `loops` tasks record its
 pictures and videos.
+
+## Which tests a pull request runs
+
+On a pull request, `deno task test` and `deno task test:integration` run the tests whose imports
+reach a change. Some files are read from disk, so no import leads to them:
+
+| A pull request edits                                                                          | Unit tests               | Integration tests     |
+| --------------------------------------------------------------------------------------------- | ------------------------ | --------------------- |
+| A blog post (`libs/server/blog/seed-posts/<slug>.md`)                                         | Those that read posts    | Those that read posts |
+| A file in `.woodpecker/` other than `ci.yml`                                                  | Those that read CI files | None more             |
+| A migration or `schema.sql`                                                                   | None more                | All                   |
+| `e2e/fixtures`                                                                                | Those that import it     | Those that import it  |
+| `apps/mpa/testdata`                                                                           | None more                | None more             |
+| Anything else in `RUN_ALL` (`infra/scripts/test-readers.ts`), any `deno.json` or `deno.jsonc` | All                      | All                   |
+
+"None more" still includes the test groups that always run whole, and every unit test that reads
+those files is in one. Deleting or renaming any file in the table runs every test, and so does
+`.woodpecker/ci.yml`, which sets the images and services the tests run on. `READERS` in
+`infra/scripts/test-readers.ts` lists the tests that read posts and CI files. A push to `main` and
+the hourly run test everything, so they catch a reader missing from the list.
+
+To find the integration tests that read a folder, also through other code, run them without
+permission to read it, and list the ones that fail.
 
 ## Recovering an empty installed module
 

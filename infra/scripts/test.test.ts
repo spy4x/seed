@@ -8,8 +8,6 @@ import {
   GROUPS,
   relatedFlags,
   reportOf,
-  runAllReason,
-  runsAll,
   selectable,
   summaryOf,
   testArgs,
@@ -17,6 +15,7 @@ import {
   totalsOf,
   ungrouped,
 } from "./test.ts"
+import { runAllReason, runsAll } from "./test-readers.ts"
 import { failuresOf } from "./test-failures.ts"
 import { type Run, stoppedOf } from "./test-stopped.ts"
 
@@ -44,11 +43,9 @@ Deno.test("runs every test when a change is one the import graph cannot see", ()
       `apps/api/deno.json`,
       `package.json`,
       `.woodpecker/ci.yml`,
-      `libs/server/db/migrations/2026_11_03_0001_users_onboarding.sql`,
-      `libs/server/db/schema.sql`,
+      `.woodpecker/scripts/a.sh`,
       `libs/server/blog/seed-posts/en/hello.md`,
-      `e2e/fixtures/app.ts`,
-      `apps/mpa/testdata/post-figures/a.json`,
+      `libs/server/blog/seed-posts/covers/hello.svg`,
       `infra/scripts/db-migrate.ts`,
       `infra/scripts/test.ts`,
       `infra/scripts/test-integration.ts`,
@@ -59,6 +56,42 @@ Deno.test("runs every test when a change is one the import graph cannot see", ()
     expect(runAllReason([view, { path, deleted: false }])).toContain(path)
   }
   expect(runAllReason([{ path: `apps/spa/src/views/notes.tsx`, deleted: false }])).toBeUndefined()
+})
+
+/** Paths whose readers are known, so a change to one runs only those on a pull request. */
+const SCOPED = [
+  `libs/server/blog/seed-posts/hello.md`,
+  `.woodpecker/release.yml`,
+  `libs/server/db/migrations/2026_11_03_0001_users_onboarding.sql`,
+  `libs/server/db/schema.sql`,
+  `e2e/fixtures/app.ts`,
+  `apps/mpa/testdata/post-figures/a.json`,
+]
+
+for (const path of SCOPED) {
+  Deno.test(`${path} runs every test when deleted, not when edited`, () => {
+    const view = { path: `apps/spa/src/views/notes.tsx`, deleted: false }
+    expect(runAllReason([view, { path, deleted: false }])).toBeUndefined()
+    expect(runAllReason([view, { path, deleted: true }])).toBe(`${path} was deleted or renamed`)
+  })
+}
+
+Deno.test("an edited blog post runs its unit and integration readers", async () => {
+  const path = `libs/server/blog/seed-posts/hello.md`
+  const { flags, note } = await related(PR, { diff: `M\0${path}\0` })
+  expect(note).toBe(`only the tests that import or read the 1 changed files run`)
+  expect(flags).toContain(`--related=${path}`)
+  expect(flags).toContain(`--related=libs/server/blog/seed-posts.test.ts`)
+  expect(flags).toContain(`--related=tests/integration/demo-seed.integration.test.ts`)
+  expect(flags).not.toContain(`--related=tests/ci-images.test.ts`)
+})
+
+Deno.test("an edited CI file runs the unit tests that read CI files", async () => {
+  const { flags } = await related(PR, {
+    diff: `M\0.woodpecker/release.yml\0M\0.woodpecker/wip.yml\0`,
+  })
+  expect(flags.filter((flag) => flag === `--related=tests/ci-images.test.ts`)).toHaveLength(1)
+  expect(flags.filter((flag) => flag.includes(`tests/integration/`))).toEqual([])
 })
 
 Deno.test("runs every test when no changed file is left to trace", () => {
@@ -92,7 +125,7 @@ Deno.test("batches source scans with only scoped reads and runs a requested file
 
 Deno.test("limits only the groups whose files depend on nothing but their imports", () => {
   // Every other group reads the source tree from disk or runs a program, so it always runs whole.
-  // The manifests, migrations and CI definitions each trigger a full run on change.
+  // The manifests trigger a full run on change; the blog posts and CI files have a list of readers.
   expect(GROUPS.filter(selectable).flatMap((group) => group.paths)).toEqual([
     ...GROUPS[0].paths,
     ...groupOf(`apps/spa/src/offline/index.test.ts`)!.paths,
@@ -107,6 +140,23 @@ Deno.test("limits only the groups whose files depend on nothing but their import
   expect(testArgs(GROUPS[0], GROUPS[0].paths, [], related)).toContain(related[0])
   const scan = groupOf(`tests/ui-boundary.test.ts`)!
   expect(testArgs(scan, scan.paths, [], related)).not.toContain(related[0])
+})
+
+Deno.test("limits a group only when each path it reads runs every test or has readers", () => {
+  const reads = (path: string) => selectable({ flags: [`--allow-read=${path}`], paths: [] })
+  for (const path of [`deno.lock`, `deno.jsonc`, `.woodpecker`, `libs/server/blog/seed-posts`]) {
+    expect(reads(path)).toBe(true)
+  }
+  for (
+    const path of [
+      `libs/server/db/migrations`,
+      `libs/server/db/schema.sql`,
+      `e2e/fixtures`,
+      `apps/mpa/testdata`,
+      `apps/mpa`,
+      `deno.lock,libs/server/db/schema.sql`,
+    ]
+  ) expect(reads(path)).toBe(false)
 })
 
 Deno.test("gives the app and timing groups their own lock names, still selectable", () => {
@@ -157,7 +207,6 @@ Deno.test("local selection runs everything for unknown, deleted or indirect inpu
       ` M deno.jsonc`,
       `M  deno.lock`,
       `?? libs/server/db/schema.sql`,
-      `?? e2e/fixtures/new.ts`,
     ]
   ) {
     const status = ` M apps/b.tsx\0${entry}\0`
@@ -181,7 +230,7 @@ Deno.test("tests only what a pull request's changes reach, since its merge base"
   })
   // A deleted file is no module to trace; the files that imported it changed too.
   expect(flags).toEqual([`--related=apps/spa/src/views/a.tsx`])
-  expect(note).toBe(`only the tests whose imports reach the 2 changed files run`)
+  expect(note).toBe(`only the tests that import or read the 2 changed files run`)
   expect(calls).toEqual([
     [`diff`, `--name-status`, `--no-renames`, `-z`, `refs/remotes/origin/main...HEAD`],
   ])
