@@ -144,7 +144,10 @@ export interface ImportContext {
    * person's choices for that row. The kind checks them itself. Empty on an undo.
    */
   choices: readonly Readonly<Record<string, string>>[]
-  /** The group change recorded for this step; stamp every written row with it. */
+  /**
+   * The group change recorded for this step; stamp every written row with it. A kind of large rows
+   * gives each `LARGE_ROWS_PER_SEQUENCE` of them the next one, as `insertNoteRows` does.
+   */
   changeSequence: string
   /**
    * The group plan's caps, `null` for none: a kind whose records a plan counts checks its own. An

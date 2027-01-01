@@ -283,9 +283,11 @@ describe("a plan sold for one payment on the billing tab", () => {
   it("lets an owner cancel a subscription that still renews, saying they lose nothing", async () => {
     await panel({ billing: { ...PRO_OWNER, owned: true, seatPrice: null } })
 
-    expect(find("billing-row-cancel")!.textContent).toContain(
-      "You already bought Pro, so cancelling loses nothing.",
-    )
+    const row = find("billing-row-cancel")!.textContent
+    expect(row).toContain("Cancel your subscription")
+    expect(find("billing-portal-cancel")!.textContent).toBe("Cancel subscription (opens Stripe)")
+    expect(row).toContain("This group already has Pro, so cancelling loses nothing.")
+    expect(row).not.toMatch(/Cancel Pro|Cancel plan|bought/)
     expect(find("billing-row-period")).toBeNull()
   })
 

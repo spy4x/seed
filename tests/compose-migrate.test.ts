@@ -14,6 +14,7 @@ import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
 import { PRODUCT_SERVICES } from "../infra/scripts/compose-checks.ts"
+import { VIDEO_SEND_BUDGET_MS } from "../libs/server/blog/blog-video-send-job.ts"
 
 const COMPOSE = fromFileUrl(new URL("../infra/compose/compose.shared.yml", import.meta.url))
 const APP_DOCKERFILE = "apps/api/dockerfile"
@@ -139,10 +140,15 @@ Deno.test(`the database gets longer than the default 10 seconds to shut down`, a
   expect(Number(grace?.slice(0, -1))).toBeGreaterThanOrEqual(60)
 })
 
-Deno.test(`the worker gets at least 60 seconds to finish current jobs on shutdown`, async () => {
-  const grace = (await services()).worker?.stop_grace_period
-  expect(grace).toMatch(/^\d+s$/)
-  expect(Number(grace?.slice(0, -1))).toBeGreaterThanOrEqual(60)
+Deno.test(`the worker's stop grace is longer than a whole video send, in both compose files`, async () => {
+  for (const name of [`compose.shared.yml`, `compose.images.yml`]) {
+    const grace = (await composeFile(name)).worker?.stop_grace_period
+    expect(grace, name).toMatch(/^\d+s$/)
+    expect(
+      Number(grace?.slice(0, -1)),
+      `raise the worker's stop_grace_period in ${name} above VIDEO_SEND_BUDGET_MS`,
+    ).toBeGreaterThan(VIDEO_SEND_BUDGET_MS / 1000)
+  }
 })
 
 const SOURCE_SERVICES = [`migrate`, `api`, `worker`, `spa`]
@@ -156,7 +162,10 @@ function targets(service: { volumes?: (string | { target: string })[] } | undefi
 async function composeFile(name: string) {
   const path = fromFileUrl(new URL(`../infra/compose/${name}`, import.meta.url))
   return (parse(await Deno.readTextFile(path)) as {
-    services: Record<string, { volumes?: (string | { target: string })[] }>
+    services: Record<
+      string,
+      { volumes?: (string | { target: string })[]; stop_grace_period?: string }
+    >
   }).services
 }
 

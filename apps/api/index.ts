@@ -93,13 +93,14 @@ import { commandBus } from "./services/commandBus.ts"
 import { queryBus } from "./services/queryBus.ts"
 import { listenForInboxNews } from "./services/inbox-news.ts"
 import { listenForPictureStates } from "@server/auth/picture-state.ts"
+import { sealStoredTotpSecrets } from "./services/totp-secret.ts"
 import { listenForGroupNews } from "./services/group-news.ts"
 import { openReads, operationRateLimits, operations, realtime } from "./services/realtimeHub.ts"
 import { sessionReader } from "./middlewares/open-reads.ts"
 import { toRequestError } from "./services/realtime.ts"
 import { createCallRoute } from "./routes/call.ts"
 import { createHealthRoute } from "./routes/health.ts"
-import { isCacheConnected, kv } from "./services/cache.ts"
+import { connectTelegramKv, isCacheConnected, kv } from "./services/cache.ts"
 import { createAppHandOffStore } from "./services/oauth-app-hand-off.ts"
 import { createViewAsRoutes } from "./routes/view-as.ts"
 import { files } from "./services/files.ts"
@@ -567,7 +568,7 @@ const telegram = telegramSetup
   ? createTelegramRuntime({
     setup: telegramSetup,
     db,
-    store: kv,
+    store: await connectTelegramKv(),
     webAppUrl: config.webAppUrl,
     product: createTelegramProduct({ queryBus, notes: config.notes }),
     log,
@@ -766,6 +767,9 @@ if (config.isDev) {
     }),
   )
 }
+
+// Authenticator secrets stored before they were sealed: sealed before the first request.
+await sealStoredTotpSecrets(sql, config.authPepper)
 
 // Group changes and access losses announced by Postgres become hints on the open sockets.
 await listenForGroupNews(listenSql, realtime, log)

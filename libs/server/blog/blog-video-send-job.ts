@@ -48,6 +48,27 @@ export interface BlogVideoSendJobDeps {
   senders: Partial<Record<BlogChannelKind, VideoSender>>
 }
 
+/** The time each of the job's two saves gets: 10 s to connect and its statements. */
+const SAVE_MS = 30_000
+
+/** At most three statements follow it in a save, so they fit `SAVE_MS` after the connection. */
+const STATEMENT_TIMEOUT_MS = 6_000
+
+/** How long a sender gets to read the video's file. */
+export const VIDEO_SEND_READ_TIMEOUT_MS = 60_000
+
+/** How long a channel gets to take the upload. */
+export const VIDEO_SEND_UPLOAD_TIMEOUT_MS = 300_000
+
+/** The most one run takes. The worker's `stop_grace_period` must be longer. */
+export const VIDEO_SEND_BUDGET_MS = SAVE_MS + VIDEO_SEND_READ_TIMEOUT_MS +
+  VIDEO_SEND_UPLOAD_TIMEOUT_MS + SAVE_MS
+
+/** Bounds each later statement of this transaction, its commit included. */
+async function boundSave(tx: postgres.TransactionSql): Promise<void> {
+  await tx.unsafe(`SET LOCAL statement_timeout = ${STATEMENT_TIMEOUT_MS}`)
+}
+
 const CUT_OFF = `An earlier run stopped before the channel answered and may have sent the video. ` +
   `Check the channel before sending it again.`
 
@@ -62,6 +83,7 @@ const CUT_OFF = `An earlier run stopped before the channel answered and may have
 export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHandler {
   return async (event) => {
     const claimed = await sql.begin(async (tx) => {
+      await boundSave(tx)
       const rows = postVideoSendRows(tx)
       const send = await rows.lockSend(event.aggregateId)
       if (!send || send.status !== PostVideoSendStatus.QUEUED) return null
@@ -115,6 +137,7 @@ export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHan
     const result = await claimed.sender(claimed.input, session)
     if (`retry` in result) throw new Error(result.retry)
     await sql.begin(async (tx) => {
+      await boundSave(tx)
       const rows = postVideoSendRows(tx)
       if (`url` in result) {
         await rows.settle(claimed.id, PostVideoSendStatus.SENT, {

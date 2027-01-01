@@ -682,6 +682,9 @@ them. `:kind` is `video` or `short`.
   send clears `upload_url`, and no API response or admin screen includes it. While an attempted row
   is queued, a withdraw or a replaced caption or thumbnail answers 409 `VIDEO_ALREADY_SENT`, and a
   new cut leaves the row alone.
+- **A deploy during a send.** The worker finishes the upload before it stops, so a deploy may wait
+  up to seven and a half minutes while a video uploads. A file not read within a minute fails the
+  send, and nothing is sent.
 - **Which channels take a video.** `BLOG_VIDEO_CHANNEL_KINDS` lists YouTube for the long video and
   Telegram for a Short; other social networks ([#1134](https://github.com/spy4x/seed/issues/1134))
   add theirs (`JobDeps.videoSenders`). The worker adds the Telegram sender when the bot, file

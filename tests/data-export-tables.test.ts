@@ -19,7 +19,7 @@ const EXCLUDED_FROM_DATA_EXPORT: Record<string, string> = {
   billing_handed_over_customers:
     `Provider customer handover record holding Stripe customer ids and previous owner id only.`,
   billing_replaced_subscriptions:
-    `Internal record of canceled provider subscriptions so late webhooks do not refund them.`,
+    `Internal record of canceled provider subscriptions for late webhooks and dashboard counts.`,
   blog_upload_tokens: `Operator script upload tokens holding keyed SHA-256 hashes.`,
   email_change_notices: `Transient queue of email change notices for the previous address.`,
   email_code_failures: `Rate-limit counter for wrong email verification codes.`,

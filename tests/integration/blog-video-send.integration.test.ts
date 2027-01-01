@@ -23,6 +23,9 @@ import {
   type VideoSendResult,
 } from "@server/blog/blog-video-send-job.ts"
 import { FILES_OFF_STORE } from "@server/files/files.ts"
+import { enqueueJob } from "@server/jobs/jobs.ts"
+import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createBlogVideoApproval } from "../../apps/api/services/blog-video-approval.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
@@ -626,6 +629,78 @@ Deno.test(`job: a sender that throws fails the run, and the retry fails the send
     expect(calls).toBe(1)
     const [send] = await sends(sql)
     expect([send.status, send.error]).toEqual([PostVideoSendStatus.FAILED, CUT_OFF])
+  })
+})
+
+/** The worker's processor for video sends alone, with `send` as the Telegram sender. */
+function videoProcessor(sql: postgres.Sql, send: VideoSender) {
+  return createOutboxProcessor({
+    sql,
+    mail: {
+      store: createPostgresAuthStore(sql),
+      sender: null,
+      brand: { webAppUrl: `http://app.localhost` },
+      log: () => {},
+    },
+    videoSenders: { telegram: send },
+    lane: { only: [BLOG_VIDEO_SEND_JOB] },
+  })
+}
+
+Deno.test(`job: a shutdown during the upload waits for it and saves the address, and a replacement worker sends nothing`, async () => {
+  await withSchema(async (sql) => {
+    const { sendId } = await approvedSend(sql)
+    await sql`UPDATE outbox_events SET available_at = now() WHERE event_kind = ${BLOG_VIDEO_SEND_JOB}`
+    const uploading = Promise.withResolvers<void>()
+    const upload = Promise.withResolvers<VideoSendResult>()
+    const stop = new AbortController()
+    let stopped = false
+    const run = videoProcessor(sql, () => {
+      uploading.resolve()
+      return upload.promise
+    }).run(stop.signal, 10).then(() => {
+      stopped = true
+    })
+    try {
+      await uploading.promise
+      stop.abort()
+      expect((await sends(sql))[0].status).toBe(PostVideoSendStatus.QUEUED)
+      expect(stopped).toBe(false)
+    } finally {
+      stop.abort()
+      upload.resolve({ url: `https://t.me/example/5` })
+      await run
+    }
+    const saved = { status: PostVideoSendStatus.SENT, url: `https://t.me/example/5`, error: null }
+    expect((await sends(sql))[0]).toMatchObject(saved)
+    const open = await sql`SELECT id FROM outbox_events WHERE processed_at IS NULL
+      AND event_kind = ${BLOG_VIDEO_SEND_JOB}`
+    expect(open).toHaveLength(0)
+
+    // The same send queued again, as a run the first worker never recorded would be.
+    await enqueueJob(sql, BLOG_VIDEO_SEND_JOB, sendId, { inMs: 0 })
+    const again = fakeSender()
+    expect((await videoProcessor(sql, again.send).drainOnce()).failed).toBe(0)
+    expect(again.calls).toHaveLength(0)
+    expect((await sends(sql))[0]).toMatchObject(saved)
+  })
+})
+
+Deno.test(`job: both saves around the upload run under a 6 second statement timeout`, async () => {
+  await withSchema(async (sql) => {
+    const { sendId } = await approvedSend(sql)
+    await sql.unsafe(`
+      CREATE TABLE seen_timeouts (value TEXT);
+      CREATE FUNCTION note_timeout() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+        INSERT INTO seen_timeouts VALUES (current_setting('statement_timeout'));
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER note_timeout BEFORE UPDATE ON post_video_sends
+        FOR EACH ROW EXECUTE FUNCTION note_timeout();
+    `)
+    await runJob(sql, sendId, fakeSender().send)
+    const seen = await sql<{ value: string }[]>`SELECT value FROM seen_timeouts`
+    expect(seen.map((row) => row.value)).toEqual([`6s`, `6s`])
   })
 })
 

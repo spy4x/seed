@@ -369,7 +369,8 @@ try {
     intervalMs: SWEEP_INTERVAL_MS,
   })
   // On shutdown or a lane failure, wait for each lane to finish its current job and release
-  // unstarted claims before closing the connection. Compose can still kill longer jobs after 60s.
+  // unstarted claims before closing the connection. Compose can still kill a job that outlasts the
+  // worker's `stop_grace_period`, which covers a whole video send.
   const stopLanes = new AbortController()
   const lanesSignal = AbortSignal.any([signal, stopLanes.signal])
   const ends = await Promise.allSettled(
