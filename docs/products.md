@@ -151,8 +151,9 @@ Both commands compare the two remote main branches, leaving local edits alone.
   GitHub also reports a clean merge status, it squash merges that exact head. A red or slow
   run leaves the pull request open. The next run reuses the branch and pull request.
 - Conflicts or migration changes stop the sync before a push. It lists the paths and commit
-  range in one issue, updated on later nights. Take those changes manually below. The next
-  clean run closes the issue. A run with the same inputs makes no new commit.
+  range in one issue, filed with the `p1-tooling` label and updated on later nights. An update
+  keeps the labels people set. Take those changes manually below. The next clean run closes the
+  issue. A run with the same inputs makes no new commit.
 
 ### Manual sync
 
