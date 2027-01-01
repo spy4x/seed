@@ -22,8 +22,8 @@ export interface NotificationDependencies {
   unreadCount(): Promise<number>
   /** Marks one read and answers the new unread count. */
   markRead(id: string): Promise<number>
-  /** Marks all read and answers the new unread count. */
-  markAllRead(): Promise<number>
+  /** Marks all read (optionally up to `upToId`) and answers the new unread count. */
+  markAllRead(upToId?: string): Promise<number>
 }
 
 /**
@@ -45,6 +45,7 @@ export function createNotificationsStore(
   let watching = false
   let loadedMore = false
   let reads = 0
+  let session = 0
 
   async function readFirstPage(): Promise<void> {
     const read = ++reads
@@ -54,11 +55,15 @@ export function createNotificationsStore(
       const show = (page: NotificationPageResult) => {
         let rows = page.notifications
         if (loadedMore) {
-          // Without overlap there may be a gap. Start again at the server's first page.
-          const fresh = new Set(rows.map((n) => n.id))
-          const older = notifications.value.filter((n) => !fresh.has(n.id))
-          loadedMore = older.length < notifications.value.length
-          if (loadedMore) rows = [...rows, ...older]
+          if (page.nextCursor === null) {
+            loadedMore = false
+          } else {
+            // Without overlap there may be a gap. Start again at the server's first page.
+            const fresh = new Set(rows.map((n) => n.id))
+            const older = notifications.value.filter((n) => !fresh.has(n.id))
+            loadedMore = older.length < notifications.value.length
+            if (loadedMore) rows = [...rows, ...older]
+          }
         }
         notifications.value = rows
         if (!loadedMore) nextCursor.value = page.nextCursor
@@ -121,9 +126,14 @@ export function createNotificationsStore(
     const read = reads
     try {
       const page = await dependencies.list({ cursor: null })
-      if (!watching || read !== reads) return
+      if (read !== reads) return
+      if (!watching) {
+        unreadCount.value = page.unreadCount
+        return
+      }
       const isCurrent = page.unreadCount === unreadCount.value &&
         (!loadedMore || page.notifications.length > 0) &&
+        (page.nextCursor !== null || page.notifications.length === notifications.value.length) &&
         page.notifications.every((row, i) => {
           const shown = notifications.value[i]
           return row.id === shown?.id && (row.readAt === null) === (shown.readAt === null)
@@ -177,36 +187,50 @@ export function createNotificationsStore(
 
   /** Marks one read: it shows as read at once, and the server's count replaces the bell's. */
   async function markRead(id: string): Promise<void> {
+    const startedIn = session
     const reread = supersedeReads()
     const readAt = new Date().toISOString()
     const before = notifications.value
     notifications.value = before.map((n) => n.id === id && n.readAt === null ? { ...n, readAt } : n)
     try {
-      unreadCount.value = await dependencies.markRead(id)
+      const count = await dependencies.markRead(id)
+      if (startedIn !== session) return
+      unreadCount.value = count
     } catch (cause) {
+      if (startedIn !== session) return
       notifications.value = before
       error.value = failureMessage(cause, NOTIFICATION_MESSAGES.read)
     }
     if (reread && watching) await readFirstPage()
   }
 
-  /** Marks every notification read. */
+  /** Marks shown notifications read, bounded to the newest loaded id. */
   async function markAllRead(): Promise<void> {
+    const startedIn = session
     const reread = supersedeReads()
     const readAt = new Date().toISOString()
     const before = notifications.value
+    const upToId = before.reduce<string | undefined>(
+      (max, n) => max === undefined || BigInt(n.id) > BigInt(max) ? n.id : max,
+      undefined,
+    )
     notifications.value = before.map((n) => n.readAt === null ? { ...n, readAt } : n)
+    let remaining = 0
     try {
-      unreadCount.value = await dependencies.markAllRead()
+      remaining = await dependencies.markAllRead(upToId)
+      if (startedIn !== session) return
+      unreadCount.value = remaining
     } catch (cause) {
+      if (startedIn !== session) return
       notifications.value = before
       error.value = failureMessage(cause, NOTIFICATION_MESSAGES.readAll)
     }
-    if (reread && watching) await readFirstPage()
+    if ((reread || remaining > 0) && watching) await readFirstPage()
   }
 
   /** Signed out: drops everything. */
   function reset(): void {
+    session++
     reads++
     watching = false
     loadedMore = false
@@ -262,9 +286,14 @@ export const notificationsHttp: NotificationDependencies = {
     )
     return data.unreadCount
   },
-  async markAllRead() {
+  async markAllRead(upToId) {
+    const init: RequestInit = upToId === undefined ? { method: "POST" } : {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ upToId }),
+    }
     const data = await unwrap(
-      await apiFetch<{ unreadCount: number }>(`/api/notifications/read-all`, { method: "POST" }),
+      await apiFetch<{ unreadCount: number }>(`/api/notifications/read-all`, init),
     )
     return data.unreadCount
   },

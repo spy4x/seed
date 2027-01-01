@@ -51,6 +51,8 @@ function sharingOf(share: BlogShare): AdminBlogSharingResponse {
     visits: null,
     posting: false,
     reading: false,
+    scheduledAt: null,
+    shortUrl: null,
   }
   return {
     post: {
@@ -204,4 +206,138 @@ it(`shows a refused reading on its row and announces nothing`, async () => {
     [CHANNEL_ID]: `Numbers can't be read from this channel.`,
   })
   expect(state.sharing.value.announcement).toBe(``)
+})
+
+it(`does not report posting while a row only waits for its scheduled copy time`, async () => {
+  const scheduledAt = `2026-11-09T10:00:00.000Z`
+  let current = sharingOf({ ...posted, status: `todo`, url: null, sharedAt: null, error: null })
+  current = {
+    ...current,
+    rows: current.rows.map((row) => ({ ...row, posting: true, scheduledAt })),
+  }
+  const request =
+    (() => Promise.resolve({ ok: true, status: 200, data: current })) as unknown as AdminFetch
+  const state = createSharingState(request, createToastStore())
+  await state.loadSharing(POST_ID)
+  expect(state.posting()).toBe(false)
+
+  current = {
+    ...current,
+    rows: current.rows.map((row) => ({ ...row, posting: true, scheduledAt: null })),
+  }
+  await state.loadSharing(POST_ID)
+  expect(state.posting()).toBe(true)
+})
+
+it(`sends copyDelayDays only for auto-posting devto and hashnode channels and validates it`, async () => {
+  const sent: Record<string, unknown>[] = []
+  const request = ((path: string, init?: RequestInit) => {
+    if (init?.method === `POST`) {
+      sent.push(JSON.parse(String(init.body)))
+      return Promise.resolve({ ok: true, status: 201, data: { saved: true } })
+    }
+    if (path === `/api/admin/blog/channels`) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        data: { channels: [], linkedinExpiresAt: null, autoPostMissingKeys: {}, livePosts: [] },
+      })
+    }
+    return Promise.resolve({ ok: true, status: 200, data: sharingOf(posted) })
+  }) as unknown as AdminFetch
+  const state = createSharingState(request, createToastStore())
+
+  // Dev.to and Hashnode with autoPost on send the parsed integer.
+  for (
+    const [kind, address, raw, expected] of [
+      [`devto`, `https://dev.to/seed`, `3`, 3],
+      [`devto`, `https://dev.to/seed`, `365`, 365],
+      [`hashnode`, `https://hashnode.com/@seed`, `3`, 3],
+    ] as const
+  ) {
+    state.openChannel(null)
+    state.editChannel({
+      ...state.form.value.value,
+      name: `${kind}-${raw}`,
+      kind,
+      address,
+      utmSource: `${kind}-${raw}`,
+      autoPost: true,
+      copyDelayDays: raw,
+    })
+    expect(state.unsavedChannel()).toBe(true)
+    expect(await state.saveChannel()).toBe(true)
+    expect(sent.at(-1)).toMatchObject({ kind, copyDelayDays: expected })
+  }
+
+  // Dev.to / Hashnode with autoPost off omit copyDelayDays.
+  for (const kind of [`devto`, `hashnode`] as const) {
+    state.openChannel(null)
+    state.editChannel({
+      ...state.form.value.value,
+      name: `${kind}-manual`,
+      kind,
+      address: `https://example.com/@seed`,
+      utmSource: `${kind}-manual`,
+      autoPost: false,
+      copyDelayDays: `5`,
+    })
+    expect(await state.saveChannel()).toBe(true)
+    expect(`copyDelayDays` in sent.at(-1)!).toBe(false)
+  }
+
+  // Non-full-copy kinds omit copyDelayDays even when autoPost is true.
+  for (
+    const [kind, address] of [
+      [`telegram`, `https://t.me/seed`],
+      [`mastodon`, `@seed@mastodon.social`],
+      [`bluesky`, `seed.bsky.social`],
+      [`linkedin`, `https://www.linkedin.com/in/seed`],
+      [`reddit`, `r/seed`],
+      [`hackernews`, `news.ycombinator.com`],
+      [`newsletter`, `https://example.com/news`],
+      [`other`, `https://example.com/other`],
+    ] as const
+  ) {
+    state.openChannel(null)
+    state.editChannel({
+      ...state.form.value.value,
+      name: `ch-${kind}`,
+      kind,
+      address,
+      utmSource: `ch-${kind}`,
+      autoPost: true,
+      copyDelayDays: `4`,
+    })
+    expect(await state.saveChannel()).toBe(true)
+    expect(`copyDelayDays` in sent.at(-1)!).toBe(false)
+  }
+
+  // Invalid values fail with localized error and clear when copyDelayDays, kind, or autoPost changes.
+  for (const bad of [``, `-1`, `1.5`, `366`, `abc`, `1e2`]) {
+    state.openChannel(null)
+    state.editChannel({
+      ...state.form.value.value,
+      name: `Dev.to`,
+      kind: `devto`,
+      address: `https://dev.to/seed`,
+      utmSource: `devto`,
+      autoPost: true,
+      copyDelayDays: bad,
+    })
+    expect(await state.saveChannel()).toBe(false)
+    expect(state.form.value.errors.copyDelayDays).toBe(`Enter a whole number from 0 to 365.`)
+  }
+  state.editChannel({ ...state.form.value.value, copyDelayDays: `2` })
+  expect(state.form.value.errors.copyDelayDays).toBeUndefined()
+
+  state.editChannel({ ...state.form.value.value, copyDelayDays: `999` })
+  expect(await state.saveChannel()).toBe(false)
+  state.editChannel({ ...state.form.value.value, kind: `telegram` })
+  expect(state.form.value.errors.copyDelayDays).toBeUndefined()
+
+  state.editChannel({ ...state.form.value.value, kind: `devto`, copyDelayDays: `999` })
+  expect(await state.saveChannel()).toBe(false)
+  state.editChannel({ ...state.form.value.value, autoPost: false })
+  expect(state.form.value.errors.copyDelayDays).toBeUndefined()
 })

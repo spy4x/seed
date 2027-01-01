@@ -104,7 +104,7 @@ fixture() {
       {name:.,state:"success",finished:(now+15|floor),exit_code:0,pipeline_id:$id})),pipeline_id:$id};
     {number:$id,$id,created:(now+15|floor),finished:(now+15|floor),ref:"refs/heads/main",branch:"main",
      event:"cron",cron:"hourly",commit:$sha,status:"success",workflows:[
-      workflow("ci";"clone postgres valkey install audit secrets check integration backup-restore alert-rules runtimes"),
+      workflow("ci";"clone postgres valkey fetch-linked install audit secrets check integration backup-restore alert-rules runtimes"),
       workflow("ci-browser";"clone postgres valkey valkey-smoke ready browser lighthouse"),
       workflow("e2e-full";"clone postgres valkey e2e-full"),
       workflow("e2e-switched";"clone postgres valkey e2e-switched")]}' > "$HOME/wood-$1"
@@ -157,6 +157,20 @@ fixture() {
   git tag -f -m "seed-hourly 1 1 1 $since" v1 >/dev/null
   guard allow "fresh full pass"
   guard allow "retry"
+  git tag -f -m $'seed-hourly 1 1 1 '"$since"$'\nskip-translations: fix #4080' v1 >/dev/null
+  guard allow "fresh full pass with skip-translations"
+  for bad_msg in \
+    $'seed-hourly 1 1 1 '"$since"$'\nskip-translations: ' \
+    $'seed-hourly 1 1 1 '"$since"$'\nskip-translations:   ' \
+    $'seed-hourly 1 1 1 '"$since"$'\nskip-translations:fix #4080' \
+    $'seed-hourly 1 1 1 '"$since"$'\n\nskip-translations: fix #4080' \
+    $'seed-hourly 1 1 1 '"$since"$'\nskip-translations: fix #4080\nextra' \
+    $'seed-hourly 1 1 1 '"$since"$'\nunknown: fix #4080' \
+    $'seed-hourly 1 1 1 '"$since"$'\nskip-translations: a\tb'; do
+    git tag -f -m "$bad_msg" v1 >/dev/null
+    guard deny "invalid skip-translations tag: $bad_msg"
+  done
+  git tag -f -m "seed-hourly 1 1 1 $since" v1 >/dev/null
   fault=outage guard deny "transport failure after valid body"
   for failure in 'wood .commit="other"' 'wood .ref="refs/heads/other"' 'wood .event="push"' \
     'wood .workflows|=.[1:]' 'wood .status="failure"' 'wood .created=1' 'git .head_sha="other"' \

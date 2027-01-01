@@ -66,8 +66,10 @@ since the purchase stays refunded. For a group without a subscription, its page 
 them.
 
 A group that bought its plan shows "Bought with one payment" on its page in Groups and takes no
-gift (409). The log line `billing plan was bought twice; refund this payment in Stripe` asks for a
-refund by hand.
+gift (409). When a plan is bought twice, the purchases list marks the later unrefunded purchase
+with "Already owned" and a note to refund it in Stripe; the mark clears once either payment is
+refunded in full. The log line `billing plan was bought twice; refund this payment in Stripe` asks
+for the same refund.
 
 Below purchases, the page lists [referrals](billing.md#referrals): the group whose link
 brought it, if any, under "Referred by", and the groups it brought, oldest first, each with the day

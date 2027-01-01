@@ -2,8 +2,8 @@
 
 This page sets up the Telegram bot Seed ships, and shows how a product adds its own commands to it.
 
-A person links their Telegram account from the app with a one-time code. From then on, every
-notification they get in the app also reaches the chat. The product's commands answer there,
+A person links their Telegram account from the app with a one-time code. From then on, they
+can receive app notifications in the chat. The product's commands answer there,
 acting as that person. The bot is off until `TELEGRAM_BOT_TOKEN` is set, and nothing else depends
 on it.
 
@@ -28,7 +28,8 @@ on it.
 
 At start, the API sets the bot's command menu. With the webhook, it also registers
 `https://<DOMAIN>/api/webhooks/telegram` with the secret. A failing call is logged and never stops
-the API.
+the API. A failing webhook setup is retried with growing pauses (from 1 second up to 60 seconds)
+until it succeeds, stopping on process exit or when Telegram rejects the bot token with HTTP 401.
 
 | Variable                  | What it does                                                       | Default                |
 | ------------------------- | ------------------------------------------------------------------ | ---------------------- |
@@ -80,7 +81,11 @@ A linked account cannot sign in: it only receives notifications and runs command
 
 ## Notifications
 
-Every notification of a person with a linked chat goes to the chat too. The message has an "Open"
+Notifications go to the linked chat. Only the first three invitations a person receives in a
+rolling hour can trigger Telegram and web push alerts, across all groups and senders. Every
+invitation still appears in the app. Invitation emails have a separate limit per address.
+
+The message has an "Open"
 button when the app runs on `https`. A person who unlinked, was blocked or was deleted by then gets
 nothing. When the person blocked the bot, the message is dropped; any other failure is retried
 like every job.
@@ -109,6 +114,13 @@ the command menu shows, and a handler that gets the linked person:
 - Commands answer in a private chat only. In a group, the bot says so and runs nothing, because
   the answer would show the person's data to everyone there.
 - A person who has not linked gets the steps to link instead.
+- Add `voice` for voice notes, `photo` for photos, or both alongside `commands`. Each handler gets
+  `(ctx, account)` in a private chat, just like a command. Read the voice note from
+  `ctx.update.message.voice` or the photo sizes from `ctx.update.message.photo`. The bot silently
+  ignores these messages in groups and skips any kind without a handler.
+- The webhook waits for the handler to finish. For slow work, reply first, queue the work and
+  return promptly. Seed remembers handled `update_id`s in memory and in Valkey to drop repeats,
+  and commands that write should still be idempotent.
 - Button presses go in `callbacks`, by `callback_data` prefix. Multi-step talks go in
   `conversations`, kept in Valkey. Both get the linked person the same way.
 - Seed's own commands are `/start`, `/link` and `/unlink`. The fourth is `/help`. A product command
@@ -143,8 +155,8 @@ Seed keeps the Telegram user id only: no Telegram name and no messages. The pers
 ([data-export.md](data-export.md)) lists it with the time it was linked.
 
 A product that turns the bot on adds it to its privacy page, for example: "Your Telegram user ID (a
-number, not your phone number), only if you link Telegram. Unlinking removes it." Seed's own demo
-runs without a bot, so its page does not list it.
+number, not your phone number), only if you link Telegram. Unlinking removes it." Seed's own
+privacy page lists it, ready for when the bot is enabled.
 
 ## Next
 

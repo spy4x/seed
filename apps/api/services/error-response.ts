@@ -5,12 +5,57 @@ import type { ArkErrors } from "arktype"
 import { CALL_ERROR_STATUS } from "@spy4x/realtime/operations"
 import { isRecord } from "@spy4x/platform/universal/is-record"
 import { type FieldErrors, fieldErrors } from "@spy4x/validation"
+import type { IdempotencyError } from "@spy4x/server/idempotency"
 import type { ApiErrorBody, ErrorCode, ErrorReason } from "@domain/errors"
 import { AccessError, guestRefusal, GuestRefusalError } from "@domain/identity"
+import { GroupBusyError } from "@domain/groups"
 import { FilesOffError } from "@server/files/files.ts"
 
 /** The demo cannot keep a new account until its reset has finished. */
 export class DemoResetError extends Error {}
+
+/** The HTTP status and default English sentence for one error reason. */
+export interface ErrorDefinition {
+  status: ContentfulStatusCode
+  message: string
+}
+
+/** The REST and socket reason names for client-fixable idempotency refusals. */
+export type IdempotencyReason =
+  | `IDEMPOTENCY_IN_PROGRESS`
+  | `IDEMPOTENCY_KEY_INVALID`
+  | `IDEMPOTENCY_KEY_REUSED`
+
+/** Shared HTTP status and message for each client-fixable idempotency refusal. */
+export const IDEMPOTENCY_ERROR_DEFINITIONS: Record<IdempotencyReason, ErrorDefinition> = {
+  IDEMPOTENCY_IN_PROGRESS: {
+    status: 409,
+    message: `The first request with this idempotency key is still running`,
+  },
+  IDEMPOTENCY_KEY_INVALID: { status: 400, message: `Idempotency key is invalid` },
+  IDEMPOTENCY_KEY_REUSED: {
+    status: 422,
+    message: `Idempotency key was already used for a different request`,
+  },
+}
+
+/** Maps `@spy4x/server/idempotency` error codes to their API reason names. */
+export const IDEMPOTENCY_REASONS: Record<
+  Exclude<IdempotencyError[`code`], `INVALID_COMMAND`>,
+  IdempotencyReason
+> = {
+  INVALID_KEY: `IDEMPOTENCY_KEY_INVALID`,
+  KEY_REUSED: `IDEMPOTENCY_KEY_REUSED`,
+  IN_PROGRESS: `IDEMPOTENCY_IN_PROGRESS`,
+}
+
+/**
+ * Returns the API reason for an {@link IdempotencyError}, or `null` for `INVALID_COMMAND`
+ * (a server bug that must be answered as an internal error).
+ */
+export function idempotencyReason(error: IdempotencyError): IdempotencyReason | null {
+  return error.code === `INVALID_COMMAND` ? null : IDEMPOTENCY_REASONS[error.code]
+}
 
 /** What an error answer says besides its code. */
 export interface ErrorResponseOptions {
@@ -118,6 +163,13 @@ export function guestRefusalResponse(c: Context, error: unknown): Response | nul
   if (!(error instanceof GuestRefusalError)) return null
   const { error: refusal } = guestRefusal(error.action)
   return errorResponse(c, refusal.code, refusal)
+}
+
+/** Only a timeout taking the group row is safe to report as a busy group. */
+export function groupBusyResponse(c: Context, error: unknown): Response | null {
+  return error instanceof GroupBusyError
+    ? errorResponse(c, `timeout`, { message: error.message })
+    : null
 }
 
 /** The text of a write refused to a read-only "view as" session. */

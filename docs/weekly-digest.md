@@ -102,7 +102,7 @@ another e-mail in five steps:
    it.
 4. The `no-store` pattern in `apps/spa/nginx.conf`
    (`location ~ ^/(subscribe/confirm|unsubscribe|digest/unsubscribe)$`) gets the path.
-5. All nine catalogs in `i18n/app/` get the ten words (`title`, `question`, `submit`,
+5. All nine catalogs in `i18n/app/account/` get the ten words (`title`, `question`, `submit`,
    `unsubscribing`, `unavailable`, `doneTitle`, `doneText`, `invalidTitle`, `invalidText`,
    `settings`).
 

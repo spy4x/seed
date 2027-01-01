@@ -1,4 +1,7 @@
 """Real Git trees, with no network access or changes to the caller's checkout."""
+from contextlib import redirect_stdout
+import io
+import json
 import os
 from pathlib import Path
 import runpy
@@ -77,6 +80,25 @@ class Product(unittest.TestCase):
                          git("ls-tree", "-r", self.ours+":"+posts))
         self.assertEqual(git("show", tree+":"+loader), "updated")
 
+    def test_rebuild_lock_from_staged_manifests_and_fetched_links(self):
+        self.histories({"deno.lock": "old", "deno.jsonc": "{}"}, {"deno.lock": "new"},
+                       {"deno.lock": '{"version":"5","specifiers":{},'
+                                     '"workspace":{"dependencies":["jsr:@example/old@1"]}}',
+                        "linked.txt": "ts-libs "+"a"*40+"\n",
+                        "deno.jsonc": '{"links":["./vendor/ts-libs"]}'})
+        Path("deno.jsonc").write_text("unstaged")
+        self.assertEqual(self.plan(), (None, ["deno.lock"]))
+        manifest = Path("vendor/ts-libs/deno.json")
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text("invalid")
+        self.assertEqual(self.plan(), (None, ["deno.lock"]))
+        manifest.write_text('{"name":"@example/lib","version":"1.0.0","exports":"./mod.ts"}')
+        tree, conflicts = self.plan()
+        self.assertFalse(conflicts)
+        lock = json.loads(git("show", tree+":deno.lock"))
+        self.assertEqual(lock["workspace"], {"links": {"jsr:@example/lib@1.0.0": {}}})
+        self.assertNotIn("vendor", git("ls-tree", "--name-only", tree))
+
     def test_do_not_turn_a_lockfile_symlink_into_a_regular_file(self):
         self.histories({"deno.lock": "old"}, {"deno.lock": "new"}, {"deno.lock": None})
         Path("deno.lock").symlink_to("elsewhere")
@@ -111,6 +133,21 @@ class Product(unittest.TestCase):
         self.assertEqual(git("show", tree+":deno.jsonc"), pins("1.10.0").strip())
         self.assertEqual(git("show", tree+":.seed/skip"), "gone")
         self.assertNotIn("gone", git("ls-tree", "--name-only", tree))
+
+    def test_merge_independent_feature_stamps(self):
+        lock = "i18n/app/billing/de.lock"
+        a, b, c = [key+"\t"+"0"*16+"\n" for key in "abc"]
+        self.histories({lock: a}, {lock: a+b}, {lock: a+c})
+        tree, conflicts = self.plan()
+        self.assertFalse(conflicts)
+        self.assertEqual(git("show", tree+":"+lock), (a+b+c).strip())
+
+    def test_merge_feature_stamps_but_leave_unrelated_conflicts(self):
+        lock = "i18n/app/billing/de.lock"
+        other = "i18n/app/billing/sub/de.lock"
+        a, b, c = [key+"\t"+"0"*16+"\n" for key in "abc"]
+        self.histories({lock: a, other: a}, {lock: a+b, other: a+b}, {lock: a+c, other: a+c})
+        self.assertEqual(self.plan()[1], [other])
 
     def test_competing_stamps_and_other_manifest_edits_remain_conflicts(self):
         lock = "i18n/app/de.lock"
@@ -229,6 +266,80 @@ class Product(unittest.TestCase):
         git("--git-dir=upstream.git", "update-ref", "refs/heads/main", self.tip)
         git("config", "url." + os.getcwd() + "/upstream.git.insteadOf", "https://github.com/spy4x/seed")
         git("config", "url." + os.getcwd() + ".insteadOf", "https://github.com/owner/app")
+
+    def seed_main(self, *states):
+        """One Seed commit per state, "linked" or "unlinked". The product has taken the first."""
+        commits = []
+        for n, state in enumerate(states):
+            linked = state == "linked"
+            commits.append(commit({
+                "a": str(n), "deno.lock": state,
+                "deno.jsonc": '{"links": ["./vendor/ts-libs"]}' if linked else "{}",
+                **({"linked.txt": "ts-libs "+"a"*40} if linked else
+                   {"linked.txt": None} if Path("linked.txt").exists() else {})}))
+        self.base, self.tip = commits[0], commits[-1]
+        git("checkout", "-qb", "product", self.base)
+        self.ours = commit({".seed/commit": self.base+"\n", ".seed/skip": ""})
+        self.remote()
+        return commits
+
+    def test_take_the_newest_seed_commit_without_a_linked_library(self):
+        held = "linked library"
+        for states, taken in [(["unlinked", "unlinked", "linked", "linked"], 1),
+                              (["unlinked", "unlinked", "unlinked"], 2),
+                              (["unlinked", "linked", "unlinked"], 2),
+                              (["linked", "unlinked", "linked"], 1),
+                              (["linked", "unlinked"], 1)]:
+            with self.subTest(states):
+                self.setUp()
+                commits = self.seed_main(*states)
+                pushed = []
+
+                def api(path, method="GET", **payload):
+                    if path == "user":
+                        return {"login": "owner"}
+                    if path.endswith("/pulls"):
+                        pushed.append(git("rev-parse", "automation/seed-sync"))
+                        return {"number": 5}
+                    if path.endswith("/pulls/5"):
+                        return {"state": "closed"}
+                    return []
+
+                for _ in range(2):
+                    with redirect_stdout(io.StringIO()) as output:
+                        sync["run"](api, wait=False)
+                    self.assertIn(f"Seed {commits[0]}..{commits[taken]}:", output.getvalue())
+                    self.assertEqual(held in output.getvalue(), taken != len(states) - 1)
+                self.assertEqual(pushed[0], pushed[1])
+                self.assertEqual(git("show", pushed[0]+":.seed/commit"), commits[taken])
+                self.assertEqual(git("show", pushed[0]+":a"), str(taken))
+                self.assertEqual(git("show", pushed[0]+":deno.jsonc"), "{}")
+                self.assertEqual(git("show", pushed[0]+":deno.lock"), "unlinked")
+                self.assertNotIn("linked.txt", git("ls-tree", "--name-only", pushed[0]))
+
+    def test_take_nothing_while_every_newer_seed_commit_is_linked(self):
+        for states in [["unlinked", "linked", "linked"], ["linked", "linked"]]:
+            with self.subTest(states):
+                self.setUp()
+                self.seed_main(*states)
+
+                def api(path, method="GET", **payload):
+                    self.assertEqual(method, "GET")
+                    return {"login": "owner"} if path == "user" else []
+
+                with redirect_stdout(io.StringIO()) as output:
+                    sync["run"](api, wait=False)
+                self.assertIn(f"Seed {self.base}..{self.base}: 0 paths", output.getvalue())
+                self.assertIn("linked library", output.getvalue())
+                self.assertNotIn("automation/seed-sync", git("branch"))
+
+    def test_refuse_a_base_outside_seed_while_every_newer_commit_is_linked(self):
+        self.seed_main("unlinked", "linked")
+        for base in [self.ours, "0"*40]:
+            commit({".seed/commit": base+"\n"})
+            git("branch", "-f", "main", "HEAD")
+            with self.assertRaisesRegex(SystemExit, "Restore .seed/commit"):
+                sync["run"](self.fail, wait=False)
 
     def test_one_issue_and_no_branch_on_conflict(self):
         self.histories({"a": "old"}, {"a": "new"}, {"a": "mine"})

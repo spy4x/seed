@@ -48,7 +48,11 @@ function layerWith(
     canSend: () => socket,
     now: () => "2026-10-03T00:00:00.000Z",
   })
-  const copy = { pull: () => Promise.resolve(), drop: () => Promise.resolve() }
+  const copy = {
+    pull: () => Promise.resolve(),
+    drop: () => Promise.resolve(),
+    cursor: () => Promise.resolve(undefined),
+  }
   const layer = { copy, tagsCache: cache, tags: collections.get(definition) }
   const online = {} as TagsDependencies
   return { layer, deps: offlineTags(online, () => layer) }

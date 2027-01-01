@@ -82,8 +82,18 @@ export function createImportsRoute(dependencies: ImportsRouteDependencies): Hono
   const requireMayUpload: MiddlewareHandler<APIContext> = async (c, next) => {
     const actor = actorOf(c)
     if (await dependencies.isGuest(actor.userId)) throw new GuestRefusalError("upload")
-    const { kind } = uploadQueryOf(c)
-    await dependencies.mayCreate(new ImportMayCreateQuery({ actor, groupId: groupIdOf(c), kind }))
+    const query = uploadQueryOf(c)
+    const fileName = parseImportFileName(query.name)
+    const options = parseImportOptions(c.req.query("options"))
+    await dependencies.mayCreate(
+      new ImportMayCreateQuery({
+        actor,
+        groupId: groupIdOf(c),
+        kind: query.kind,
+        fileName,
+        options,
+      }),
+    )
     await next()
   }
   return new Hono<APIContext>()

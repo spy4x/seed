@@ -4,8 +4,15 @@ import type { Actor } from "@domain/identity"
 import type { ImportKindLimits } from "@domain/imports"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
-import { canRead, canWrite, GroupRole, plainEntryProblem } from "@domain/groups"
-import { fieldErrors } from "@spy4x/validation"
+import {
+  canRead,
+  canWrite,
+  firstUnknownKey,
+  GroupRole,
+  isExportDateInRange,
+  plainEntryProblem,
+} from "@domain/groups"
+import { fieldErrors, FORM_FIELD } from "@spy4x/validation"
 import { NoteError } from "./errors.ts"
 
 export * from "./errors.ts"
@@ -112,7 +119,7 @@ const noteFields = {
   "tagIds?": type(UUID_PATTERN).array(),
 } as const
 
-const versionField = { version: "number.integer >= 1" } as const
+const versionField = { version: `1 <= number.integer <= 2147483647` } as const
 
 /** A create over the token API or MCP: a client-made id, so a retry cannot create a second note. */
 export const noteCreateRequestSchema = type({ id: UUID_PATTERN, ...noteFields, "+": "reject" })
@@ -664,19 +671,47 @@ export const noteExportEntrySchema = type({
 })
 export type NoteExportEntry = typeof noteExportEntrySchema.infer
 
+const NOTE_EXPORT_KEYS = new Set(["id", "title", "body", "tagIds", "createdAt", "updatedAt"])
+/** Caps raw repeated `tagIds` before deduplication so a giant array cannot stall the parser. */
+const NOTE_TAG_IMPORT_RAW_MAX = 1_000
+
 /**
  * Checks one note of a file with the rules of a create ({@link parseNoteRequest}): lengths, the
- * characters, at most {@link NOTE_TAG_MAX} tags. Throws `NoteError("INVALID_REQUEST")`.
+ * characters, at most {@link NOTE_TAG_MAX} unique tags. Throws `NoteError("INVALID_REQUEST")`.
  */
 export function parseNoteExportEntry(value: unknown): NoteExportEntry {
-  // The schema checks every item of a list, so a huge `tagIds` is refused before it runs.
-  const tagIds = (value as { tagIds?: unknown } | null)?.tagIds
-  if (Array.isArray(tagIds) && tagIds.length > NOTE_TAG_MAX) {
-    throw new NoteError("INVALID_REQUEST", `A note can carry at most ${NOTE_TAG_MAX} tags`, {
-      tagIds: { code: "noteTags", values: { rule: NOTE_TAG_MAX } },
+  const unknown = firstUnknownKey(value, NOTE_EXPORT_KEYS)
+  if (unknown !== undefined) {
+    throw new NoteError("INVALID_REQUEST", `it holds "${unknown}", which a note does not have`, {
+      [FORM_FIELD]: { code: "unknownKey", values: { key: unknown } },
     })
   }
-  const shape = noteExportEntrySchema(value)
+  let candidate = value
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    const tagIds = (value as { tagIds?: unknown }).tagIds
+    if (Array.isArray(tagIds)) {
+      if (tagIds.length > NOTE_TAG_IMPORT_RAW_MAX) {
+        throw new NoteError("INVALID_REQUEST", `A note can carry at most ${NOTE_TAG_MAX} tags`, {
+          tagIds: { code: "noteTags", values: { rule: NOTE_TAG_MAX } },
+        })
+      }
+      if (tagIds.length > NOTE_TAG_MAX) {
+        const unique = new Set<unknown>()
+        for (const id of tagIds) {
+          unique.add(id)
+          if (unique.size > NOTE_TAG_MAX) {
+            throw new NoteError(
+              "INVALID_REQUEST",
+              `A note can carry at most ${NOTE_TAG_MAX} tags`,
+              { tagIds: { code: "noteTags", values: { rule: NOTE_TAG_MAX } } },
+            )
+          }
+        }
+        candidate = { ...(value as Record<string, unknown>), tagIds: [...unique] }
+      }
+    }
+  }
+  const shape = noteExportEntrySchema(candidate)
   if (shape instanceof type.errors) {
     throw new NoteError(
       "INVALID_REQUEST",
@@ -684,7 +719,18 @@ export function parseNoteExportEntry(value: unknown): NoteExportEntry {
       fieldErrors(shape),
     )
   }
-  return parseNoteRequest(noteExportEntrySchema, value) as NoteExportEntry
+  const parsed = parseNoteRequest(noteExportEntrySchema, candidate) as NoteExportEntry
+  if (!isExportDateInRange(parsed.createdAt)) {
+    throw new NoteError("INVALID_REQUEST", "the creation date must be a date and time", {
+      createdAt: { code: "notDate" },
+    })
+  }
+  if (!isExportDateInRange(parsed.updatedAt)) {
+    throw new NoteError("INVALID_REQUEST", "the last change date must be a date and time", {
+      updatedAt: { code: "notDate" },
+    })
+  }
+  return parsed
 }
 
 /** What a refusal calls each field of a note in a file. */

@@ -1,5 +1,8 @@
 name: ${PROJECT}
 
+volumes:
+  backup-state:
+
 services:
 
   # region Storages
@@ -832,7 +835,9 @@ services:
           selinux: z
       # Save this mount only with the files profile, even if an old store remains on disk.
       - ../../.volumes/garage:/run/files:ro,z
+      - backup-state:/var/lib/backup-state
     environment:
+      - BACKUP_CHECK_FILE=/var/lib/backup-state/check
       # The host of every snapshot this project saves (infra/backup/backup.sh).
       - PROJECT=${PROJECT}
       - VAPID_FILE=/run/vapid.json
@@ -873,6 +878,7 @@ services:
       dockerfile: Dockerfile.base
       args:
         - DENO_VERSION=${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     profiles:
       - donotstart
 
@@ -891,6 +897,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     command: [ 'deno', 'task', 'db:migrate' ]
     deploy:
       resources:
@@ -927,6 +934,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     volumes:
       # Long form so a missing file fails the start with an error instead of Docker creating an
       # empty directory there. `deno task deploy` generates the file on the server. Shared label
@@ -1162,7 +1170,7 @@ services:
   # with the API's (docs/stack.md, "Database connections").
   worker:
     container_name: ${PROJECT}-worker
-    stop_grace_period: 60s
+    stop_grace_period: 450s
     restart: unless-stopped
     build:
       context: ../..
@@ -1170,6 +1178,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     command: [ 'deno', 'run', '--allow-sys', '--allow-env', '--allow-net', '--allow-read=/tmp/images,libs/server/blog/seed-posts,vapid.json', '--allow-write=/tmp/images', '--allow-run=vips,vipsheader', 'apps/worker/+main.ts' ]
     volumes:
       # The API's web push keys, as the api service mounts them, but read-only: the worker only
@@ -1251,6 +1260,10 @@ services:
       - LINKEDIN_ACCESS_TOKEN=${LINKEDIN_ACCESS_TOKEN:-}
       - LINKEDIN_MEMBER_ID=${LINKEDIN_MEMBER_ID:-}
       - LINKEDIN_TOKEN_EXPIRES_AT=${LINKEDIN_TOKEN_EXPIRES_AT:-}
+      # YouTube (docs/blog.md#youtube): approved long videos upload to this channel when all three are set.
+      - YOUTUBE_CLIENT_ID=${YOUTUBE_CLIENT_ID:-}
+      - YOUTUBE_CLIENT_SECRET=${YOUTUBE_CLIENT_SECRET:-}
+      - YOUTUBE_REFRESH_TOKEN=${YOUTUBE_REFRESH_TOKEN:-}
       # The blog's post files (docs/blog.md): `true` loads them at every start. Unset → off.
       - BLOG_POST_FILES=${BLOG_POST_FILES:-}
       # The public demo (docs/demo.md): `true` wipes and seeds the database every night and gives
@@ -1311,6 +1324,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     environment:
       - DENO_LOG=${DENO_LOG}
       - VITE_ENV=prod
@@ -1323,6 +1337,8 @@ services:
       - SPA_OFFLINE_WINDOW=${SPA_OFFLINE_WINDOW:-}
       # The API's own switch, so `FILES=false` also hides the upload controls (docs/files.md).
       - SPA_FILES=${FILES:-}
+      # The API's own switch, so `SEARCH_INSIGHTS=false` stops the SPA from sending search counts.
+      - SPA_SEARCH_INSIGHTS=${SEARCH_INSIGHTS:-}
       # The public demo (docs/demo.md) shows its line on the sign-in and sign-up pages.
       - SPA_DEMO=${DEMO_MODE:-}
       - SPA_DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}
@@ -1386,6 +1402,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     environment:
       - ENV=${ENV}
       - DOMAIN=${DOMAIN}
@@ -1475,6 +1492,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     deploy:
       resources:
         limits:

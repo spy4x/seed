@@ -10,12 +10,11 @@
  * outside the product (`markdown_only` in ci.yml): it skips the steps that start the stack. A
  * pull request that changes no file the browser steps read (`browser_paths`, `smoke_paths` in
  * ci-browser.yml, held by `ci-browser-paths.test.ts`) skips `browser` and `e2e-smoke`, and
- * ci-browser still runs its `ready` step, so its required status arrives. A push to `main` runs only
- * `install`, `audit`, `check`, `secrets`, the images and the Android build, and creates no ci-browser
- * workflow. A pull request builds the Android app only when it changes `apps/android`, `deno.jsonc`
- * or ci.yml, and runs the video cut's ffmpeg flow (`video`) only when it changes
- * `infra/scripts/video-cut*`, `deno.jsonc` or ci.yml. The whole suite runs in the nightly cron
- * run on `main`, where a red run is seen but blocks nobody and no push cancels it.
+ * ci-browser still runs its `ready` step, so its required status arrives. A push to `main` runs
+ * only the steps its test below names, and no ci-browser. A pull request builds the Android app
+ * only when it changes `apps/android`, `deno.jsonc` or ci.yml, and runs the video cut's ffmpeg
+ * flow (`video`) only when it changes `infra/scripts/video-cut*`, `deno.jsonc` or ci.yml. The
+ * whole suite runs in the nightly cron run on `main`, where a red run is seen but blocks nobody and no push cancels it.
  * `docs/browser-tests.md` and `docs/woodpecker-ci-setup.md` name the specs of the set. Lighthouse
  * measures in a stage of its own, with no other step of its workflow beside it. A pull request
  * runs it only when it changes a file the website is built from; the nightly run and a tag run it
@@ -379,14 +378,14 @@ Deno.test("only scheduled runs run the whole suite, and they skip the smoke set"
   expect(blockingSteps(ci, SMOKE, "tag", "main")).toEqual(["e2e-smoke"])
 })
 
-Deno.test("a push to main runs only install, audit, check, secrets, the nine images and the Android build, whatever it changes", async () => {
+Deno.test("a push to main runs only fetch-linked, install, audit, check, secrets, the nine images and the Android build, whatever it changes", async () => {
   // Its pull request already ran the rest; the slow steps would be cancelled by the next merge.
   expect(runsFor(await workflow(), `push`, `main`)).toBe(true)
   for (const changed of [[], [`apps/api/x.ts`], [`apps/mpa/routes/index.tsx`, `deno.lock`]]) {
     const ran = (await ranInCi(`push`, changed)).sort()
     expect({ changed, ran }).toEqual({
       changed,
-      ran: [`install`, `audit`, `check`, `secrets`, ...IMAGES, `android`].sort(),
+      ran: [`fetch-linked`, `install`, `audit`, `check`, `secrets`, ...IMAGES, `android`].sort(),
     })
   }
 })
@@ -559,6 +558,7 @@ Deno.test("hourly and nightly run every check and test step but no image and no 
     `browser`,
     `check`,
     `e2e-full`,
+    `fetch-linked`,
     `install`,
     `integration`,
     `lighthouse`,

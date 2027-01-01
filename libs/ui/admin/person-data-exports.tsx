@@ -6,7 +6,7 @@ import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { formatBytes } from "@spy4x/platform/universal/format-number"
 import { type DataExportJson, DataExportStatus } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { PANEL_ROW, PanelRows } from "./api-tokens-screen.tsx"
+import { PANEL_ROW, PanelRows } from "./detail-parts.tsx"
 import { useAdminText } from "../shell/i18n.ts"
 
 /** What the "Data exports" tab takes: the API's answer, `null` while it loads or after a failure. */

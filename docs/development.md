@@ -84,7 +84,9 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `env:status`, `env:keygen`   | Lists the env files and whether a key is present, or makes a new key                                                                         |
 | **Other**                    |                                                                                                                                              |
 | `approval:css`               | Rebuilds the styles of the page that approves an app, after its markup or the theme changes                                                  |
-| `i18n:stamp`                 | Records which English each translation was made from ([i18n](../i18n/TRANSLATING.md))                                                        |
+| `i18n:pending`               | Lists pending translations by language; `--strict` exits 1 when any remain ([i18n](../i18n/TRANSLATING.md))                                  |
+| `i18n:split`                 | Split a flat namespace into [feature catalogs](products.md#when-the-patch-does-not-apply)                                                    |
+| `i18n:stamp`                 | Records which English each translation was made from; accepts optional language names ([i18n](../i18n/TRANSLATING.md))                       |
 | `video:admin`                | Records the website's admin panel video from a local stack                                                                                   |
 | `demo-video`                 | Records the README's demo video into `media/demo`                                                                                            |
 | `video:cut`                  | Cuts a talking-head recording into a long cut, one Short and drafts ([guide](video.md))                                                      |
@@ -150,7 +152,7 @@ discovery still requires `git ls-files`. Committed edits are outside the local s
 The push hook and CI keep their usual checks.
 
 `deno task hooks:install` sets `core.hooksPath`, which git keeps in the config every worktree
-shares, so run it once. The hook picks one of three checks from the files the push changes against
+shares, so run it once. The hook picks one of four checks from the files the push changes against
 `origin/main`.
 
 Before any of those checks, even for a tree that passed before, the hook checks migration order
@@ -166,25 +168,38 @@ Deno; a red format or lint check may then come from the version difference.
 
 The full check runs when the push sets `FULL_CHECK=1` (`FULL_CHECK=1 git push`), changes a path that
 runs every test in CI (any `deno.json` or `deno.jsonc`, and `RUN_ALL` in `infra/scripts/test.ts`:
-`deno.lock`, `package.json`, the migrations and the like), changes a path git quotes, or has no
-history shared with `origin/main`. It also runs when the hook cannot ask `infra/scripts/test.ts`
-about the paths. It runs `deno install --frozen` with CI's three attempts (after 10 and 30 seconds;
-each stops after five minutes where the host has `timeout`), and then each task `check:all` runs,
-one after another, in CI's locale (`en_US.UTF-8`) on the working tree, all in one `heavy.sh`
-slot when the machine has one (above). It refuses the push when any fails, so a stale `deno.lock`
+`deno.lock`, `package.json`, the migrations and the like) and has no entry in `READERS`
+(`infra/scripts/test-readers.ts`), changes a path git quotes, or has no history shared with
+`origin/main`. It also runs when the hook cannot ask `infra/scripts/test.ts` about the paths, when
+a blog post or CI file with a `READERS` entry is deleted or renamed, and when the checkout has
+none of the test files to run for it. The full check runs
+`deno install --frozen` with CI's three attempts (after 10 and 30 seconds; each stops after five
+minutes where the host has `timeout`), and then each task `check:all` runs, one after another, in
+CI's locale (`en_US.UTF-8`) on the working tree, all in one `heavy.sh` slot when the machine has
+one (above). It refuses the push when any fails, so a stale `deno.lock`
 stops here instead of in CI, and ends its output with the red tasks and their failure lines, such as
 a failed test's name or a test group's `Stopped:` lines. When no `heavy.sh` slot comes free within
 `HEAVY_MAX_WAIT`, it refuses the push with exit 75, names no task red, and asks you to push again
 later: the check did not run. `deno task check:all` runs those tasks at once, lets each finish, and
 ends with `Checks passed!` or a line for each that failed.
 
+`READERS` in `infra/scripts/test-readers.ts` names two kinds of file that run every test in CI
+but that only some tests read: blog posts (`libs/server/blog/seed-posts/<slug>.md`, not the covers
+or pictures beside them) and Woodpecker files (`.woodpecker/*`). A push that changes only those,
+with or without internal Markdown, gets the narrow check: the same install, `fmt:check`, and
+`deno task test` of the test files that read them, without lint or a type check, since no
+TypeScript changed. It records no tree. With other code in the push, the scoped check also runs
+those test files. When a test starts naming one of these folders, or listing every file git tracks,
+`tests/push-readers.test.ts` fails until the list or its own exceptions name that test. CI is
+unchanged: it still runs every test for these paths.
+
 The scoped check runs for any other code push, in well under the full check's minutes. It runs the
 same install, then `fmt:check` and `lint:check` on the whole repository, `deno check` of the changed
 `.ts` and `.tsx` files together with the Deno and Vite types (`infra/scripts/scoped-types.d.ts`),
-and `deno task test` of each changed test file and of the `<name>.test.ts` or `<name>.test.tsx` next
-to each changed source file, deleted or not. Its last part, `rules`, runs the other
-`tests/*.test.ts` files with `--no-check`: many read the whole repository, so any file can turn one
-red, and they take about 15 seconds on a 16-core machine. It leaves out `pre-push-hook*`,
+and `deno task test` of each changed test file, of the `<name>.test.ts` or `<name>.test.tsx` next
+to each changed source file, deleted or not, and of the readers above. Its last part, `rules`, runs
+the other `tests/*.test.ts` files with `--no-check`: many read the whole repository, so any file can
+turn one red, and they take about 15 seconds on a 16-core machine. It leaves out `pre-push-hook*`,
 `db-reset-main` and `e2e-local-install`, which take about 40 seconds more and test a few scripts and
 CI files: a change to one of those scripts, the hook included, that breaks its test is caught in
 CI, not here. Everything runs in the same locale and on the working tree, without a `heavy.sh`
@@ -195,7 +210,8 @@ integration tests, which need services.
 
 A push that changes only internal Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
-`.woodpecker/ci.yml`. Other Markdown, such as a blog post, counts as code because tests parse it.
+`.woodpecker/ci.yml`. Other Markdown gets more than the format check, because tests read it: a blog
+post gets the narrow check above.
 `deno fmt` leaves out the drawings of `docs/` and the Markdown of `media/demo/`. Their
 recording scripts (`docs/screenshots`, `media/demo/recipe`) get the usual code checks.
 The hook skips branch deletions and branches with no change against `origin/main`. A tree that
@@ -309,8 +325,16 @@ Deno command**. Deno needs `vendor/<library>` even to read the task list. CI doe
 The script keeps the workspace packages, aligns their dependencies with Seed’s pins and leaves
 type checking inside the library to its own checks.
 
-The required release check fails while `linked.txt` or a root `links` or `patch` key remains.
-After publication and before merging, pass the released versions to `unlink`. This example
+To merge with a link, merge the library's pull request first, then link the commit its merge made.
+The last step of `ci-browser.yml`, `linked-libraries`, asks GitHub whether each linked commit is on
+its library's `main` and fails when one is not, or when GitHub gives no answer. GitHub answers 60
+such requests an hour, so restart the step later after a limit. It also refuses a root `links` key
+without `linked.txt` and any `patch` key.
+
+**After a linked merge, `main` cannot deploy or release until it is unlinked.** `deno task deploy`,
+the tag pipeline and Seed's daily release all refuse `linked.txt` and a root `links` or `patch` key,
+and products get none of the changes since the link. Once the library is released, pass its version
+to `unlink` in a pull request of its own, or in the linked one if it is still open. This example
 updates ts-libs.
 
 ```sh
@@ -319,10 +343,10 @@ deno task unlink ts-libs=1.163.0
 
 For two releases, add `preact-components=<version>` to the command. Plain `deno task unlink`
 returns to the existing pins. It removes both links and runs Deno’s installer. For a clean
-lock diff, unlink uses Git to replay the link from the common ancestor with `origin/main`.
-It keeps a lock that has independent updates. Commit the resulting pins and lockfile along
-with the removal of `linked.txt`. The preact-components version also appears in the lint settings
-of `apps/mpa/deno.json` and `libs/ui/deno.json`.
+lock diff, unlink uses Git to replay the link from the last unlinked commit shared with
+`origin/main`. It keeps a lock that has independent updates. Commit the resulting pins and
+lockfile along with the removal of `linked.txt`. The preact-components version also appears in
+the lint settings of `apps/mpa/deno.json` and `libs/ui/deno.json`.
 
 The website's `npmFileIds` plugin (`apps/mpa/npm-file-ids.ts`) keeps one copy of preact and the
 signals on the server while a checkout is linked. Without it the server bundle holds two copies of

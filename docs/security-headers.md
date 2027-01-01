@@ -81,6 +81,9 @@ nginx serves no byte ranges (`max_ranges 0`), because its 416 answer would carry
 twice. A product that serves video or large downloads from the SPA's origin needs ranges back, and
 then a `location` for those files that sets the headers itself.
 
+Both apps' nginx configs hide the nginx version (`server_tokens off`), in the `Server` header and on
+nginx's own error pages. The header still says `nginx`.
+
 The Vite dev server sends none of these headers: it injects inline code that no fixed policy fits.
 The policy is checked behind nginx.
 

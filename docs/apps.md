@@ -56,6 +56,13 @@ The website refuses to start without any of them. Set `MPA_DOMAIN` only together
 profile: the API and the worker build links to it, and without the website those links lead
 nowhere.
 
+To turn the website off, take `mpa` out of `COMPOSE_PROFILES`, empty `MPA_DOMAIN`, and deploy. The
+deploy stops and removes the `mpa` container. To stop it by hand, run:
+
+```sh
+deno task compose --profile '*' rm --stop --force mpa
+```
+
 Optional settings go with the website. `MPA_REDIRECT_RULE` sends other hosts, such as the
 `www` one, to `MPA_DOMAIN`
 ([Redirect other hosts](certificates.md#redirect-other-hosts-to-the-website)).
@@ -128,6 +135,15 @@ gets its certificate. In development, with the profile on, the app is at `http:/
 the `ADMIN_DOMAIN` of `infra/envs/.env.example`. The OAuth paths (`/authorize`, `/token`, `/revoke`
 and the two discovery files, `libs/platform/oauth-paths.ts`) go to the API on both hosts, and it
 answers 404 to them on `ADMIN_DOMAIN`.
+
+A deploy refuses `admin` in `COMPOSE_PROFILES` without `ADMIN_DOMAIN`, and warns when
+`ADMIN_DOMAIN` is set without `admin`. To turn the admin app off, take `admin` out of
+`COMPOSE_PROFILES`, empty `ADMIN_DOMAIN`, and deploy. The deploy stops and removes the `admin`
+container. To stop it by hand, run:
+
+```sh
+deno task compose --profile '*' rm --stop --force admin
+```
 
 ## Without the SPA
 

@@ -60,7 +60,10 @@ product's first pull request:
 
 2. Create an empty `.seed/skip`. It lists Seed's paths, one per line, that the product never takes
    changes for. Those are the files it deleted and the files that are entirely its own, such as its
-   README.
+   README. List `tests/large-files.txt` there too and keep your own list in it (your files over 800
+   lines, one path per line, sorted), because your large files differ from Seed's. A product started
+   before Seed had this list does both on its main branch before the sync that brings it, or that
+   sync adds Seed's list and its check fails.
 3. Delete `AGENTS.seed.md`, which holds the rules of Seed's own repository, and the lines in
    `AGENTS.md` and `CLAUDE.md` that name it. List `AGENTS.seed.md` and `CLAUDE.md` in
    `.seed/skip`, so Seed's later edits to `CLAUDE.md` never conflict with the deleted line. Write
@@ -72,6 +75,10 @@ product's first pull request:
    `.seed/skip`.
 4. Remove or replace what belongs to Seed's own website and its author:
    [the checklist](start-a-product.md).
+5. If the copy has a `linked.txt`, it cannot deploy yet. Run
+   `sh infra/scripts/linked.sh install`, then
+   [`deno task unlink`](development.md#trying-a-library-change-before-its-release) with the
+   library's released version, or start from a Seed commit without that file.
 
 A product must not have a page of its own at `/authorize`, `/token` or `/revoke` on the app's host:
 the proxies send those to the API, for apps that connect over OAuth
@@ -124,10 +131,16 @@ Only enable this for a product that trusts Seed's main branch, including its wor
 At 19:27 UTC, `.github/workflows/seed-sync.yml` runs `deno task seed:sync` in the product.
 It skips Seed itself. To run it now, use **Actions → Seed sync → Run workflow** on main.
 Locally, use Python 3.10+, recent Git with `merge-tree --merge-base`, Deno and an authenticated
-GitHub CLI. Run `deno task seed:sync --preview` to see the paths needing review without publishing.
+GitHub CLI. If the product has `linked.txt`, run `sh infra/scripts/linked.sh fetch` first,
+as the workflow does. Run `deno task seed:sync --preview` to see the paths needing review
+without publishing.
 Both commands compare the two remote main branches, leaving local edits alone.
 
-- The sync merges the changes outside `.seed/skip` in a temporary Git index. A product deletion
+- The sync takes Seed's newest commit without a
+  [linked library](development.md#trying-a-library-change-before-its-release). Seed's later
+  commits wait until that library is released and Seed uses the release. The output names the
+  commit taken and says when newer ones wait.
+- It merges the changes outside `.seed/skip` in a temporary Git index. A product deletion
   against a Seed edit goes into the skip list unless Git detects a move, which needs review.
   Independent translation stamps merge by key.
   Competing exact package pins take the higher version. If only the root lockfile conflicts,
@@ -160,12 +173,22 @@ Make one pull request on a branch of its own.
          echo "Restore the full Seed commit last taken in .seed/commit before syncing." >&2
          exit 1
        }
+     tip=$base
+     for commit in $(git rev-list --first-parent "$base..refs/seed/main"); do
+       linked=$(git ls-tree --full-tree "$commit" -- linked.txt) || exit 1
+       [ -n "$linked" ] || { tip=$commit; break; }
+     done
+     [ "$tip" != "$base" ] || { echo "Seed has nothing newer to take yet." >&2; exit 1; }
+     git update-ref refs/seed/tip "$tip" || exit 1
      paths=$(printf '.\n'; sed '/^$/d; s/^/:!/' .seed/skip) || exit 1
      printf '%s\n' "$paths" | tr '\n' '\0' |
-       xargs -0 git diff --binary "$base" refs/seed/main -- | git apply --3way &&
-       git rev-parse refs/seed/main > .seed/commit
+       xargs -0 git diff --binary "$base" "$tip" -- | git apply --3way &&
+       echo "$tip" > .seed/commit
    )
    ```
+
+   `refs/seed/tip` is Seed's newest commit without a `linked.txt`. Commits after it use a library
+   that is not released yet, so they wait for a later sync.
 
    The paths reach git through `xargs`, so the shell never expands a `*` or `[` in a `.seed/skip`
    entry or splits one at a space. If the patch fails, `.seed/commit` still names the old commit.
@@ -211,8 +234,10 @@ of your own stops the deploy. Seed may also give that number another meaning lat
 
 An event from 1000 up needs no migration. Add it to the enum and to `authAuditBaseSchema`
 (`libs/domain/identity/auth-audit.ts`). Give it a tone in `AUDIT_TONES` and a label in
-`AUDIT_EVENTS` (`libs/ui/admin/user-tabs.tsx`), and the label's text in every language of
-`i18n/admin/` ([Translating](../i18n/TRANSLATING.md)).
+`AUDIT_EVENTS` (`libs/ui/admin/user-tabs.tsx`), and the label's text in `i18n/admin/audit/en.ts`
+([Translating](../i18n/TRANSLATING.md)). Products inherit English-only pull requests and the
+tag-only CI translation check; a product that deploys from `main` without a release tag shows
+English for pending messages and should run `deno task i18n:pending --strict` before such a deploy.
 
 If your product already uses a lower number, move it before Seed's next change to the list. Add a
 migration of your own that sorts before the incoming Seed migration, and change the number in the
@@ -245,11 +270,36 @@ changes.
 On a conflict, keep the product's version of a file it changed on purpose: its aggregates, screens,
 brand and website copy. Keep Seed's version of anything else.
 
-Leave `refs/seed/main` unchanged until you finish. Only after resolving and staging every
+If sync reports conflicts when Seed moves app or admin messages into feature folders, apply
+the patch above on a clean branch. An unedited catalog needs no extra step. If the product changed
+the old flat files, keep Seed's task and scripts. Before editing the conflict markers, restore the
+product's committed catalogs, including locks, and split them together. For the admin panel,
+replace `app` with `admin` in each command and path below.
+
+```sh
+git restore --source=HEAD --staged --worktree -- i18n/app
+deno task i18n:split app
+git diff "$(cat .seed/commit)" refs/seed/tip -- i18n/app
+```
+
+The script runs local catalog modules. Use it only on trusted files. It puts unfamiliar prefixes in
+`i18n/app/product/`. Compare the result with `refs/seed/tip:i18n/app` and carry over any Seed edits
+since the last sync, including new features in every language's joining file. Keep product messages
+and their lock lines. Run `deno task test i18n/i18n.test.ts` and `deno task i18n:pending`, then
+stage the result with `git add -A -- i18n/app`.
+
+For conflicts in flat website catalogs, follow the same steps with `i18n/site` in place of
+`i18n/app` and run `deno task i18n:split site`. Replace copy by page, such as `i18n/site/home/`
+or `i18n/site/pricing/`. See the [website folder list](start-a-product.md) for shared copy.
+Add a folder to `.seed/skip` only if the product owns all its text and has replaced or removed
+every page using it. Otherwise a later Seed page could ask for a key missing even in English.
+If you delete a folder, remove its import and spread from every `i18n/site/<language>.ts`.
+
+Leave `refs/seed/tip` unchanged until you finish. Only after resolving and staging every
 conflict, or verifying that every change was skipped, record the commit yourself:
 
 ```sh
-git rev-parse refs/seed/main > .seed/commit
+git rev-parse refs/seed/tip > .seed/commit
 ```
 
 When the product deletes one of Seed's files, or takes it over completely, the same pull request

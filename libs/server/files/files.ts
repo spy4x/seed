@@ -29,6 +29,7 @@
 
 import {
   matchesContentType,
+  type S3CallOptions,
   S3Storage,
   SNIFF_BYTES,
   SNIFFABLE_CONTENT_TYPES,
@@ -225,11 +226,12 @@ async function readWhole(
   transfer: Pick<S3Storage, `getRange`>,
   bucket: string,
   key: string,
+  options?: Pick<S3CallOptions, `signal`>,
 ): Promise<Uint8Array | null> {
-  const info = await store.head(bucket, key)
+  const info = await store.head(bucket, key, options)
   if (info === null) return null
   if (info.size === 0) return new Uint8Array()
-  return await transfer.getRange(bucket, key, 0, info.size - 1)
+  return await transfer.getRange(bucket, key, 0, info.size - 1, options)
 }
 
 /**
@@ -294,8 +296,9 @@ export function createFileStore(
         return { success: false, error: FileRefusal.Missing }
       }
       await internal.copy(bucket, stagingKey, key)
+      // A failed staging delete leaves only a temp object for the nightly clean-up; keep the copy.
+      await internal.delete(bucket, stagingKey).catch(() => {})
       try {
-        await internal.delete(bucket, stagingKey)
         // The checks read the copy: nothing a browser PUTs from here on can change it.
         return await checkStored(key, signed)
       } catch (error) {
@@ -388,8 +391,11 @@ export interface ServerFiles {
     write: (push: (chunk: Uint8Array) => Promise<void>) => Promise<void>,
     contentType?: string,
   ): Promise<number>
-  /** The bytes of `key`, read whole into memory, or `null` when it is gone. */
-  read(key: string): Promise<Uint8Array | null>
+  /**
+   * The bytes of `key`, read whole into memory, or `null` when it is gone. Aborting `signal` ends
+   * the read with the signal's reason.
+   */
+  read(key: string, options?: Pick<S3CallOptions, `signal`>): Promise<Uint8Array | null>
   /**
    * One slice of `key`, or `null` when it is gone: one `head`, then one `getRange` of the bytes
    * `pick(size)` chose, with its `end` cut to the last byte. `pick` answering `null` (or an empty
@@ -525,7 +531,7 @@ export function createServerFiles(
         throw error
       }
     },
-    read: (key) => readWhole(store, transfer, bucket, key),
+    read: (key, options) => readWhole(store, transfer, bucket, key, options),
     async readRange(key, pick) {
       const info = await store.head(bucket, key)
       if (info === null) return null

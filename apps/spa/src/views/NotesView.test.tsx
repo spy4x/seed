@@ -18,10 +18,11 @@ import { GroupRole } from "@domain/groups"
 import { LIST_GLOBALS } from "@ui/shell/list-testing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { membersStore } from "../state/members.ts"
-import { notesStore } from "../state/notes.ts"
+import { createNotesStore, notesStore, onlineNotes } from "../state/notes.ts"
 import { onboardingStore } from "../state/onboarding.ts"
 import { selectionStore } from "../state/selection.ts"
 import { sessionState } from "../state/session.ts"
+import { tagsStore } from "../state/tags.ts"
 import { NotesView } from "./NotesView.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
@@ -357,20 +358,147 @@ describe("NotesView", () => {
       }
     })
 
-    it("explains the saved window until online notes return", async () => {
-      const original = notesStore.windowState.value
+    it("responds to offline and online events only while the list is mounted", async () => {
+      const original = { ...notesStore }
+      const connection = Object.getOwnPropertyDescriptor(navigator, "onLine")
+      const change = (online: boolean) => {
+        Object.defineProperty(navigator, "onLine", { configurable: true, value: online })
+        dispatchEvent(new Event(online ? "online" : "offline"))
+      }
+      let reads = 0
       try {
-        notesStore.windowState.value = "saved"
+        notesStore.windowState = signal<"saved" | "online" | undefined>("online")
+        notesStore.refresh = () => {
+          reads++
+          notesStore.windowState.value = navigator.onLine ? "online" : "saved"
+          return Promise.resolve()
+        }
         await mountAt("/notes")
+        await act(() => change(false))
+        expect(reads).toBe(1)
         expect(root!.textContent).toContain("Connect to see older notes.")
-        await act(() => {
-          notesStore.windowState.value = "online"
-        })
+        await act(() => change(true))
+        expect(reads).toBe(2)
         expect(root!.textContent).not.toContain("Connect to see older notes.")
+        await act(() => render(null, root!))
+        change(false)
+        change(true)
+        expect(reads).toBe(2)
       } finally {
-        notesStore.windowState.value = original
+        if (connection) Object.defineProperty(navigator, "onLine", connection)
+        else Reflect.deleteProperty(navigator, "onLine")
+        Object.assign(notesStore, original)
       }
     })
+
+    it("refreshes windowed tagsStore on offline and online events", async () => {
+      const original = { ...notesStore }
+      const originalTags = { ...tagsStore }
+      const connection = Object.getOwnPropertyDescriptor(navigator, "onLine")
+      const change = (online: boolean) => {
+        Object.defineProperty(navigator, "onLine", { configurable: true, value: online })
+        dispatchEvent(new Event(online ? "online" : "offline"))
+      }
+      let tagReads = 0
+      try {
+        notesStore.windowState = signal<"saved" | "online" | undefined>("online")
+        notesStore.refresh = () => Promise.resolve()
+        tagsStore.windowState = signal<"saved" | "online" | undefined>("online")
+        tagsStore.refresh = () => {
+          tagReads++
+          return Promise.resolve()
+        }
+        await mountAt("/notes")
+        await act(() => change(false))
+        expect(tagReads).toBe(1)
+        await act(() => change(true))
+        expect(tagReads).toBe(2)
+      } finally {
+        if (connection) Object.defineProperty(navigator, "onLine", connection)
+        else Reflect.deleteProperty(navigator, "onLine")
+        Object.assign(notesStore, original)
+        Object.assign(tagsStore, originalTags)
+      }
+    })
+
+    /** A list with one row on the device and a second available on reconnect. */
+    function windowedList() {
+      const saved = { ...notesStore.notes.value[0], id: "a" }
+      const state = { up: true, reads: 0 }
+      const store = createNotesStore({
+        ...onlineNotes,
+        readLocal: () => Promise.resolve([saved]),
+        fetchPage(_group, _cursor, _deleted, allowCached = true) {
+          state.reads++
+          if (!state.up && !allowCached) return Promise.reject(new TypeError("Failed to fetch"))
+          return Promise.resolve({
+            notes: state.up ? [saved, { ...saved, id: "b" }] : [saved],
+            windowState: state.up ? "online" : "saved",
+            nextCursor: null,
+          })
+        },
+      })
+      return { store, state, saved }
+    }
+
+    it("refreshes saved rows when returning from a note after reconnecting", async () => {
+      const original = { ...notesStore }
+      const { store, state, saved } = windowedList()
+      await store.open(groupId, null)
+      state.up = false
+      await expect(store.refresh()).rejects.toThrow()
+      await store.open(groupId, saved.id)
+      state.up = true
+      let request: Promise<void> | undefined
+      Object.assign(notesStore, store, { refresh: () => request = store.refresh() })
+      try {
+        await mountAt("/notes")
+        await act(async () => await request)
+        expect(store.notes.value.map((n) => n.id)).toEqual(["a", "b"])
+        expect(root!.textContent).not.toContain("Connect to see older notes.")
+      } finally {
+        Object.assign(notesStore, original)
+      }
+    })
+
+    for (const path of ["/notes", "/notes?q=absent"]) {
+      it(`offers manual retry after remounting a saved list online at ${path}`, async () => {
+        const original = { ...notesStore }
+        const { store, state, saved } = windowedList()
+        state.up = false
+        await store.open(groupId, null)
+        await store.open(groupId, saved.id)
+        let request: Promise<void> | undefined
+        Object.assign(notesStore, store, {
+          refresh: () => request = store.refresh(),
+          loadMore: () => request = store.loadMore(),
+        })
+        try {
+          await mountAt(path)
+          await act(async () => {
+            await expect(request).rejects.toThrow("Failed to fetch")
+          })
+          expect(state.reads).toBe(2)
+          expect(root!.textContent).not.toContain("Connect to see older notes.")
+          const more = () => root!.querySelector<HTMLButtonElement>("[data-e2e=notes-more]")
+          expect(more()).not.toBeNull()
+          await act(async () => {
+            more()!.click()
+            await request
+          })
+          expect(state.reads).toBe(3)
+          state.up = true
+          await act(async () => {
+            more()!.click()
+            await request
+          })
+          expect(store.notes.value.map((n) => n.id)).toEqual(["a", "b"])
+          expect(more()).toBeNull()
+        } finally {
+          Object.assign(notesStore, original)
+        }
+      })
+    }
 
     it("reuses the notes while typing and searches changed notes immediately", async () => {
       const saved = notesStore.notes.value

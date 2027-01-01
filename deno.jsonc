@@ -243,6 +243,14 @@
       "command": "deno run --allow-env=NODE_ENV --allow-write=apps/api/services/approval-page-css.ts infra/scripts/approval-css.tsx",
       "description": "Writes the styles of the page at /authorize, after its screen or the theme changed"
     },
+    "i18n:pending": {
+      "command": "deno run -R=i18n i18n/pending.ts",
+      "description": "Lists pending translations by language; --strict exits 1 when any remain (i18n/TRANSLATING.md)"
+    },
+    "i18n:split": {
+      "command": "deno run -R=i18n -W=i18n i18n/split.ts",
+      "description": "Splits a flat namespace into feature catalogs"
+    },
     "i18n:stamp": {
       "command": "deno run -R=i18n -W=i18n i18n/stamp.ts",
       "description": "Records which English each translation was made from (i18n/TRANSLATING.md)"
@@ -570,23 +578,23 @@
     // refund billing event).
     // hono, postgres and arktype below must stay on the exact versions these packages were
     // published with, or two copies load and their types stop matching.
-    "@spy4x/validation": "jsr:@spy4x/validation@1.171.0",
-    "@spy4x/platform": "jsr:@spy4x/platform@1.175.0",
+    "@spy4x/validation": "jsr:@spy4x/validation@1.186.0",
+    "@spy4x/platform": "jsr:@spy4x/platform@1.186.0",
     // 1.157.0 lets the app draw the error pages of the MCP OAuth server.
-    "@spy4x/server": "jsr:@spy4x/server@1.171.1",
-    "@spy4x/realtime": "jsr:@spy4x/realtime@1.171.0",
+    "@spy4x/server": "jsr:@spy4x/server@1.186.0",
+    "@spy4x/realtime": "jsr:@spy4x/realtime@1.186.0",
     // the client codec from before error frames gained `reason` and `fields`, for the SPA's
     // version check test; declared here so a bump's `deno install --frozen=false` keeps it in
     // deno.lock
     "@spy4x/realtime-1.91.0/protocol": "jsr:@spy4x/realtime@1.91.0/protocol",
-    "@spy4x/integrations": "jsr:@spy4x/integrations@1.171.0",
-    "@spy4x/email": "jsr:@spy4x/email@1.171.0",
-    "@spy4x/net": "jsr:@spy4x/net@1.171.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.176.0",
+    "@spy4x/integrations": "jsr:@spy4x/integrations@1.186.0",
+    "@spy4x/email": "jsr:@spy4x/email@1.186.0",
+    "@spy4x/net": "jsr:@spy4x/net@1.186.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.186.0",
     // Keep these pins inside preact-components 20.12.0's ranges (^1.153.1 for time and ^1.135.0
     // for search) so the screens' `Formatters` stay compatible.
-    "@spy4x/time": "jsr:@spy4x/time@1.171.0",
-    "@spy4x/search": "jsr:@spy4x/search@1.171.0",
+    "@spy4x/time": "jsr:@spy4x/time@1.186.0",
+    "@spy4x/search": "jsr:@spy4x/search@1.186.0",
 
     // apps/api
     "hono": "jsr:@hono/hono@4.13.8",
@@ -635,7 +643,7 @@
     "@jsr/spy4x__preact-playwright": "npm:@jsr/spy4x__preact-playwright@20.12.0",
     // The npm name of `@spy4x/platform` above, for the same reason: every e2e spec takes `uuidV7`
     // from it. It moves with the `@spy4x/*` packages.
-    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.175.0",
+    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.186.0",
 
     // shared/types — 2.2.3 matches spy4x/ts-libs and spy4x/preact-components
     // (spy4x/preact-components#121)

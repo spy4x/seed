@@ -84,6 +84,7 @@ import {
 } from "./data-export.ts"
 import { billingNoticeMailJob, giftEndingMailJob, giftEndingsJob } from "./billing-notice-mail.ts"
 import { cleanupSteps } from "./cleanup.ts"
+import { EMAIL_CHANGED_MAIL_JOB, emailChangedMailJob } from "./email-changed-mail.ts"
 import { EMAIL_CODE_MAIL_JOB, emailCodeMailJob } from "./email-code-mail.ts"
 import { FEEDBACK_REPLY_MAIL_JOB, feedbackReplyMailJob } from "./feedback-reply-mail.ts"
 import { type JobHandler, OUTBOX_CLEANUP_JOB } from "./jobs.ts"
@@ -171,8 +172,8 @@ export interface JobDeps {
   autoPost?: AutoPostSetup
   /**
    * The sender of each channel kind that takes a post's video (`blog.video-send`); none when left
-   * out, so every send fails with a clear error. The worker adds the Telegram one with the bot,
-   * file storage and the website's address (spy4x/seed#1134).
+   * out, so every send fails with a clear error. The worker adds Telegram and YouTube when their
+   * keys, file storage and the website's address are set (spy4x/seed#1134, spy4x/seed#1778).
    */
   videoSenders?: Partial<Record<BlogChannelKind, VideoSender>>
   /** How jobs ask the public website something, such as whether a post is live. */
@@ -381,6 +382,13 @@ export const JOBS: readonly JobDefinition[] = [
     handler: (deps) => signInMethodMailJob(mailDeps(deps)),
   }),
   defineJob({
+    kind: EMAIL_CHANGED_MAIL_JOB,
+    label: `Sign-in email change email`,
+    sendsMail: true,
+    about: { userIn: `email_change_notices` },
+    handler: (deps) => emailChangedMailJob(mailDeps(deps)),
+  }),
+  defineJob({
     kind: API_TOKEN_CREATED_MAIL_JOB,
     label: `New API token email`,
     sendsMail: true,
@@ -585,8 +593,8 @@ export const JOBS: readonly JobDefinition[] = [
     handler: ({ sql, mail, crosspost }) =>
       blogCrosspostJob({ sql, setup: crosspost, log: mail.log }),
   }),
-  // Sends once: the job marks the send before calling the sender, and a retry fails a marked send
-  // (libs/server/blog/blog-video-send-job.ts).
+  // Sends once for non-resumable senders; resumable senders (YouTube) save session progress and
+  // resume on retry (libs/server/blog/blog-video-send-job.ts).
   defineJob({
     kind: BLOG_VIDEO_SEND_JOB,
     label: `Send an approved blog video to a channel`,

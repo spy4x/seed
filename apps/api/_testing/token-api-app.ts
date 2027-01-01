@@ -308,6 +308,7 @@ function buildApp(
             [...notes.notes.values()].filter((note) => note.groupId === group).length,
           ),
       }),
+      exists: { maxNotes: async (group, id) => (await notes.get(group, id)) !== null },
     }, ENTITLEMENT_NEEDS),
   })
   commands.register(NoteCreateCommand, createNoteCreateHandler(dependencies))

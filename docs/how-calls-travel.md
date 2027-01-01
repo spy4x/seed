@@ -51,8 +51,9 @@ during the outage hears it too. It names no real group. The first subscription s
 
 The hint's sequence is the API's clock, so it increases with each recovery and is independent of
 every group's sequence. The SPA reads the group list again, refreshes open views and queues
-background copies only for groups still listed. Each group advances to its listed sequence after its
-read succeeds.
+background copies only for groups still listed. Each group advances to its listed sequence only
+after every open list of it was read from the server. When one read fails, the group keeps its
+position, so its next hint or change check reads it again.
 
 ## How the inbox and profile picture catch up
 
@@ -82,7 +83,12 @@ method (the subscriptions of the sessions that method signed in, found before it
 #572), signing out on this browser (#1700), and a sign-in by password, link, provider or passkey
 that replaces this browser's earlier session of another person. Account deletion removes none. A
 step that gives this device a new session of the same person (a password change, an address move,
-signing in again over its own session) moves its subscription to it.
+signing in again over its own session) moves its subscription to it. Natural session expiry also
+stops pushes right away: listing devices, queueing a push notification, and the admin device list
+and removal endpoints ignore subscriptions whose session is missing, non-active, past
+`expires_at`, or belongs to another user (rows with `session_id IS NULL` stay live). The hourly
+`expireSessions` sweep marks those subscriptions deleted, which scrubs their endpoint and keys via
+`erase_deleted_push_credentials`.
 
 A person has at most 20 devices with notifications: one more replaces the device that registered
 longest ago. Twenty new ones may be added in an hour; past that `POST /api/push` and
@@ -254,6 +260,9 @@ transaction, with the removed member in its list of users who lost access (a dem
 access). Note writes and rename read the actor's role again inside their own transaction with
 `lockActorRole` (`libs/server/groups/group-change-log.ts`): it locks the group row, then the
 membership `FOR SHARE`, so a write racing a removal or demotion waits for it and is then refused.
+If the group row stays locked for two seconds, the transaction rolls back and the API answers
+`timeout` (HTTP 504) with a request to try again. The limit applies separately to each group
+in a move and ends before the membership check.
 The member commands lock the group row too, then the memberships of the actor and the target with
 `lockMemberRoles` (`FOR UPDATE`), and check the rule on those rows. Keep the group row first in
 both: the other order deadlocks a write against a member change (the "lock order" tests in

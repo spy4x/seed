@@ -50,7 +50,7 @@ describe("ReferralLink", () => {
     const section = find(`[data-e2e=referral-link]`)
     expect(section.querySelector(`h2`)?.textContent).toBe(`Invite a friend`)
     expect(section.textContent).toContain(
-      `Share your link. When a friend signs up through it and pays, you both get a month free.`,
+      `Share your link. When a friend signs up through it and pays, each group gets one member's monthly price in credit, capped at its own first payment.`,
     )
     const field = find<HTMLInputElement>(`[data-e2e=referral-link-url]`)
     expect(field.value).toBe(LINK)

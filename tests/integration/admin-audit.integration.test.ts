@@ -255,6 +255,33 @@ Deno.test("audit log: pages of any size list every entry once, ties included", a
   })
 })
 
+Deno.test("audit log: entries tied at one instant are listed once each, by numeric id", async () => {
+  await withSchema(async (sql) => {
+    const ada = await person(sql, "Ada", "ada@example.com")
+    // Twelve rows per table, so the ids cross from one digit to two.
+    await sql`
+      INSERT INTO auth_audits (user_id, event_type, ip, created_at)
+      SELECT ${ada}::int4, ${AuthAuditEventType.SIGNED_IN}::int2, '192.0.2.10', ${T1}::timestamptz
+      FROM generate_series(1, 12)
+    `
+    await sql`
+      INSERT INTO audit_events (event_kind, created_at)
+      SELECT 'note.created', ${T1}::timestamptz FROM generate_series(1, 12)
+    `
+    const ids = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+    const activity = ids.map((id) => `activity-${id}`)
+    const account = ids.map((id) => `account-${id}`)
+    const onlyActivity = filter({ event: "activity:note.created" })
+    const onlyAccount = filter({ ip: "192.0.2.10" })
+
+    for (const size of [2, 3, 5]) {
+      expect(await walk(sql, size)).toEqual([...activity, ...account])
+      expect(await walk(sql, size, onlyActivity)).toEqual(activity)
+      expect(await walk(sql, size, onlyAccount)).toEqual(account)
+    }
+  })
+})
+
 Deno.test("audit log: filters by event", async () => {
   await withSchema(async (sql) => {
     await seed(sql)

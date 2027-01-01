@@ -203,6 +203,7 @@ CREATE TABLE groups (
     CONSTRAINT groups_next_change_sequence_check CHECK (next_change_sequence >= 1),
     CONSTRAINT groups_changes_oldest_sequence_check CHECK (changes_oldest_sequence >= 0)
 );
+CREATE INDEX idx_groups_owner_user_id ON groups (owner_user_id);
 
 CREATE INDEX idx_groups_updated_id_active
     ON groups (updated_at DESC, id)
@@ -304,6 +305,7 @@ CREATE TABLE audit_events (
     details JSONB DEFAULT '{}' NOT NULL,
     CONSTRAINT audit_events_kind_check CHECK (length(btrim(event_kind)) BETWEEN 1 AND 64)
 );
+CREATE INDEX idx_audit_events_target_user_id ON audit_events (target_user_id);
 
 -- Deliberately not unique: an audit log must be able to record the same kind of
 -- event for a group more than once.
@@ -384,6 +386,7 @@ CREATE TABLE outbox_events (
     CONSTRAINT outbox_events_attempt_count_check CHECK (attempt_count >= 0),
     CONSTRAINT outbox_events_group_actor_check CHECK ((group_id IS NULL) = (actor_user_id IS NULL))
 );
+CREATE INDEX idx_outbox_events_group_id ON outbox_events (group_id);
 
 CREATE UNIQUE INDEX idx_outbox_events_aggregate_version_kind
     ON outbox_events (aggregate_type, aggregate_id, aggregate_version, event_kind);
@@ -576,6 +579,8 @@ CREATE TABLE billing_handed_over_customers (
     -- never refunded. `NULL` when the group held none of this customer's.
     provider_subscription_id VARCHAR(255)
 );
+CREATE INDEX idx_billing_handed_over_customers_group_id ON billing_handed_over_customers (group_id);
+CREATE INDEX idx_billing_handed_over_customers_previous_owner_user_id ON billing_handed_over_customers (previous_owner_user_id);
 
 -- A group's subscription as the newest applied event left it. `provider_event_at` and
 -- `provider_event_rank` (1 created, 2 updated, 3 canceled) order the events: one that sorts before
@@ -777,6 +782,7 @@ CREATE TABLE group_invitation_acceptances (
     accepted_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     PRIMARY KEY (invitation_id, user_id)
 );
+CREATE INDEX idx_group_invitation_acceptances_user_id ON group_invitation_acceptances (user_id);
 
 -- Mail subscriptions for visitors. See migration 2026_10_17_0001_subscribers.sql.
 CREATE TABLE subscribers (
@@ -907,6 +913,17 @@ CREATE TABLE sign_in_method_changes (
 
 CREATE INDEX idx_sign_in_method_changes_user_id ON sign_in_method_changes (user_id);
 
+-- Previous proven address of a changed sign-in email until its notice mail is sent. See migration
+-- 2027_02_10_0031_email_changed.sql.
+CREATE TABLE email_change_notices (
+    id UUID PRIMARY KEY,
+    user_id INT4 NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+    old_email VARCHAR(320) NOT NULL,
+    changed_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE INDEX idx_email_change_notices_user_id ON email_change_notices (user_id);
+
 -- #147: the in-app inbox. One row is one thing the app tells a person: an invitation, a role
 -- change, a removal, a group handed to them. The row is written in the transaction of the change it
 -- tells about, so it exists exactly when the change does. `payload` holds the few facts the
@@ -933,6 +950,8 @@ CREATE TABLE notifications (
 
 -- A person's inbox: their notifications, newest first, paged by id.
 CREATE INDEX idx_notifications_user_id_desc ON notifications (user_id, id DESC);
+-- The rolling invitation alert limit looks up one recipient's recent invitations.
+CREATE INDEX idx_notifications_user_kind_created ON notifications (user_id, kind, created_at);
 -- The bell's number: only unread rows, so it stays cheap in a long inbox.
 CREATE INDEX idx_notifications_unread ON notifications (user_id) WHERE read_at IS NULL;
 -- The retention job: read rows past their 90 days, across every user.
@@ -1032,7 +1051,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57]) OR event_type >= 1000)
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58]) OR event_type >= 1000)
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);
@@ -1149,6 +1168,7 @@ CREATE TABLE sign_up_requests (
     CONSTRAINT sign_up_requests_email_check CHECK (length(email) BETWEEN 3 AND 254),
     CONSTRAINT sign_up_requests_language_check CHECK (length(language) BETWEEN 2 AND 35)
 );
+CREATE INDEX idx_sign_up_requests_guest_user_id ON sign_up_requests (guest_user_id);
 
 CREATE INDEX sign_up_requests_expires_at_idx ON sign_up_requests (expires_at);
 
@@ -1195,6 +1215,8 @@ CREATE TABLE guest_switches (
         REFERENCES auth_keys (id, user_id) ON DELETE CASCADE,
     CONSTRAINT guest_switches_other_user_check CHECK (target_user_id <> guest_user_id)
 );
+CREATE INDEX idx_guest_switches_target_user_id ON guest_switches (target_user_id);
+CREATE INDEX idx_guest_switches_target_key_id ON guest_switches (target_key_id);
 
 CREATE TABLE guest_reminders (
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1220,6 +1242,7 @@ CREATE TABLE sign_in_code_requests (
     CONSTRAINT sign_in_code_requests_next_check CHECK (length(next) BETWEEN 1 AND 2048),
     CONSTRAINT sign_in_code_requests_language_check CHECK (length(language) BETWEEN 2 AND 35)
 );
+CREATE INDEX idx_sign_in_code_requests_requested_by_user_id ON sign_in_code_requests (requested_by_user_id);
 
 CREATE INDEX idx_sign_in_code_requests_email ON sign_in_code_requests (email);
 
@@ -1671,6 +1694,8 @@ CREATE TABLE catalog_sold_out (
     size_id UUID REFERENCES catalog_item_sizes (id) ON DELETE CASCADE,
     CONSTRAINT catalog_sold_out_unique UNIQUE NULLS NOT DISTINCT (item_id, colour_id, size_id)
 );
+CREATE INDEX idx_catalog_sold_out_colour_id ON catalog_sold_out (colour_id);
+CREATE INDEX idx_catalog_sold_out_size_id ON catalog_sold_out (size_id);
 
 CREATE TABLE catalog_photos (
     id UUID PRIMARY KEY REFERENCES images (id) ON DELETE CASCADE,
@@ -1838,12 +1863,27 @@ CREATE TABLE blog_share_results (
     reactions INT4,
     comments INT4,
     score INT4,
+    minutes_watched INT4,
+    average_view_duration_seconds INT4,
+    subscribers_gained INT4,
+    traffic_sources JSONB,
     CONSTRAINT blog_share_results_source_check CHECK (source IN ('job', 'hand')),
     CONSTRAINT blog_share_results_counts_check CHECK (
         (views IS NULL OR views >= 0) AND (reactions IS NULL OR reactions >= 0) AND
-        (comments IS NULL OR comments >= 0) AND (score IS NULL OR score >= 0)
+        (comments IS NULL OR comments >= 0) AND (score IS NULL OR score >= 0) AND
+        (minutes_watched IS NULL OR minutes_watched >= 0) AND
+        (average_view_duration_seconds IS NULL OR average_view_duration_seconds >= 0) AND
+        (subscribers_gained IS NULL OR subscribers_gained >= 0)
     ),
-    CONSTRAINT blog_share_results_any_check CHECK (num_nonnulls(views, reactions, comments, score) >= 1)
+    CONSTRAINT blog_share_results_traffic_sources_check CHECK (
+        traffic_sources IS NULL OR jsonb_typeof(traffic_sources) = 'array'
+    ),
+    CONSTRAINT blog_share_results_any_check CHECK (
+        num_nonnulls(
+            views, reactions, comments, score,
+            minutes_watched, average_view_duration_seconds, subscribers_gained
+        ) >= 1
+    )
 );
 
 CREATE INDEX idx_blog_share_results_share
@@ -2061,6 +2101,8 @@ CREATE TABLE post_video_sends (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     attempted_at TIMESTAMPTZ,
+    upload_url TEXT,
+    external_video_id VARCHAR(100),
     CONSTRAINT post_video_sends_video_channel_cut_key UNIQUE (video_id, channel_id, cut_version),
     CONSTRAINT post_video_sends_cut_version_check CHECK (cut_version >= 1),
     CONSTRAINT post_video_sends_status_check CHECK (status IN (1, 2, 3, 4))
@@ -2123,6 +2165,7 @@ CREATE TABLE billing_gifts (
     CONSTRAINT billing_gifts_end_note_check CHECK (end_note IS NULL OR length(end_note) <= 200),
     CONSTRAINT billing_gifts_ends_at_check CHECK (ends_at IS NULL OR ends_at > given_at)
 );
+CREATE INDEX idx_billing_gifts_group_id ON billing_gifts (group_id);
 
 -- At most one gift per group that is not ended.
 CREATE UNIQUE INDEX idx_billing_gifts_open ON billing_gifts (group_id) WHERE ended_at IS NULL;
@@ -2160,8 +2203,8 @@ CREATE INDEX idx_referrals_referrer ON referrals (referrer_group_id, created_at)
 -- A referral's reward for one side: a credit on that customer's balance at the payment provider.
 -- `side` is `ReferralSide` in libs/domain/billing: 1 = friend, 2 = referrer. Written before the
 -- provider is called, with exactly what is sent. `credited_at` says the provider confirmed it,
--- `failed_at` that it never did in time, so an operator settles it. See migration
--- 2027_02_01_0003_referral_credits.sql.
+-- `failed_at` that it never did in time, so an operator settles it. See migrations
+-- 2027_02_01_0003_referral_credits.sql and 2027_02_11_0002_referral_credits_zero_amount.sql.
 CREATE TABLE referral_credits (
     referral_id UUID NOT NULL REFERENCES referrals(id) ON DELETE CASCADE,
     side SMALLINT NOT NULL,
@@ -2174,7 +2217,7 @@ CREATE TABLE referral_credits (
     provider_credit_id VARCHAR(255),
     PRIMARY KEY (referral_id, side),
     CONSTRAINT referral_credits_side_check CHECK (side IN (1, 2)),
-    CONSTRAINT referral_credits_amount_check CHECK (amount > 0)
+    CONSTRAINT referral_credits_amount_check CHECK (amount >= 0)
 );
 
 -- #625: comments under blog posts; a comment waits for an operator before the public sees it. See
@@ -2191,6 +2234,7 @@ CREATE TABLE blog_comments (
     CONSTRAINT blog_comments_body_check CHECK (length(btrim(body)) >= 1 AND length(body) <= 2000),
     CONSTRAINT blog_comments_status_check CHECK (status IN ('pending', 'approved', 'removed'))
 );
+CREATE INDEX idx_blog_comments_user_id ON blog_comments (user_id);
 
 CREATE INDEX idx_blog_comments_post_status_created ON blog_comments (post_id, status, created_at);
 CREATE INDEX idx_blog_comments_status_created ON blog_comments (status, created_at);
@@ -2218,12 +2262,19 @@ CREATE TABLE billing_duplicate_subscriptions (
     -- #2244: the person whose personal subscription it duplicates; `NULL` for a group's.
     user_id INT4 REFERENCES users(id) ON DELETE SET NULL
 );
+CREATE INDEX idx_billing_duplicate_subscriptions_group_id ON billing_duplicate_subscriptions (group_id);
+CREATE INDEX idx_billing_duplicate_subscriptions_user_id ON billing_duplicate_subscriptions (user_id);
 
--- Canceled subscriptions replaced by another. A late payment for one must never queue a refund.
+-- Canceled subscriptions replaced by another. A late payment for one must never queue a refund, and
+-- the dashboard still counts its start and its cancellation. Both dates are NULL in a row from before
+-- migration 2027_02_10_0053_replaced_subscription_dates.sql.
 CREATE TABLE billing_replaced_subscriptions (
     group_id UUID REFERENCES groups(id) ON DELETE CASCADE,
     user_id INT4 REFERENCES users(id) ON DELETE CASCADE,
     provider_subscription_id VARCHAR(255) NOT NULL,
+    ever_active BOOLEAN NOT NULL DEFAULT FALSE,
+    active_since TIMESTAMPTZ,
+    canceled_at TIMESTAMPTZ,
     CHECK (num_nonnulls(group_id, user_id) = 1),
     UNIQUE (group_id, provider_subscription_id),
     UNIQUE (user_id, provider_subscription_id)
@@ -2253,6 +2304,8 @@ CREATE TABLE view_as_sessions (
     operator_id INT4 NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL
 );
+CREATE INDEX idx_view_as_sessions_user_id ON view_as_sessions (user_id);
+CREATE INDEX idx_view_as_sessions_operator_id ON view_as_sessions (operator_id);
 
 CREATE FUNCTION keep_view_as_expiry() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -2444,6 +2497,7 @@ CREATE TABLE billing_founding_places (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     UNIQUE (plan_id, group_id)
 );
+CREATE INDEX idx_billing_founding_places_group_id ON billing_founding_places (group_id);
 
 -- #2056: the parts of a large group import, its preview and its result. See migration
 -- 2027_02_10_0018_group_import_uploads.sql.

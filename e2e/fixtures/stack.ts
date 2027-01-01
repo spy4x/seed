@@ -42,15 +42,15 @@ async function browseApp(context: BrowserContext, email: string, headers: Record
 
 /**
  * Loads every screen of the signed-in app once, so Vite's dev server has compiled the modules
- * before the first spec needs them. On a cold dev server the first load of a route takes longer
- * than the navigation timeout when the machine is busy, and whichever spec ran first failed with
- * `page.goto: Timeout 10000ms exceeded`.
+ * before the first spec needs them. On a cold dev server the first load of a route is slow when the
+ * machine is busy, and whichever spec ran first failed with `page.goto: Timeout 10000ms exceeded`.
  *
  * A busy machine can fail the warm-up itself. A dependency Vite finds only while a page loads
  * makes it bundle its dependencies again, and it answers the modules of the old bundle with
  * `504 (Outdated Optimize Dep)`, so that page never boots; and a cold dev server can take longer
- * than the 30 s navigation timeout. Vite goes on with its work either way, so a failed attempt is
- * made again in a fresh context, up to three times, and the specs start on a warm server.
+ * than the warm-up's 30 s per navigation. Vite goes on with its work either way, so a failed
+ * attempt is made again in a fresh context, up to three times, and the specs start on a warm
+ * server.
  */
 async function warmUp(browser: Browser, api: APIRequestContext, baseURL: string, email: string) {
   const headers = { origin: new URL(baseURL).origin, "sec-fetch-site": "same-origin" }
@@ -69,6 +69,8 @@ async function warmUp(browser: Browser, api: APIRequestContext, baseURL: string,
   try {
     for (let attempt = 1;; attempt++) {
       const context = await browser.newContext({ baseURL })
+      // Shorter than the specs' limit, so every attempt fits the fixture's 240 s.
+      context.setDefaultNavigationTimeout(30_000)
       try {
         await browseApp(context, email, headers)
         break

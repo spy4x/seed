@@ -6,7 +6,12 @@ trap 'find "${scratch:?}" -delete' EXIT
 export log="$scratch/log"
 cat > "$scratch/deno" <<'FAKE'
 #!/bin/sh
-for action do :; done
+for action do
+  case $action in --allow-net=*) net=$action ;; esac
+done
+host=codeload.github.com
+[ "$action" != merge ] || host=api.github.com
+[ "$net" = "--allow-net=$host" ] || { echo "$action got $net" >&2; exit 99; }
 echo "$action" >> "$log"
 attempt=$(grep -cx "$action" "$log")
 [ "$attempt" != "${invalid:-}" ] || exit 65
@@ -46,7 +51,7 @@ for action in fetch install; do
   invalid=1 check 0 65 "$action" sh infra/scripts/linked.sh "$action"
   invalid=2 check 0 65 "$action,10,$action" sh infra/scripts/linked.sh "$action"
 done
-for action in gate link unlink; do
+for action in release merge link unlink; do
   check 0 41 "$action" sh infra/scripts/linked.sh "$action"
 done
 

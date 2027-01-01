@@ -19,6 +19,7 @@ import type { Sql } from "@spy4x/server/db"
 import { createLockout, type Lockout } from "@spy4x/server/lockout"
 import { createPostgresLockoutStore } from "@spy4x/server/lockout/postgres"
 import type { Clock } from "@spy4x/platform/universal/time"
+import { logger } from "./log.ts"
 
 /** Options for {@link createTotpFailures}. */
 export interface TotpFailuresOptions {
@@ -49,8 +50,14 @@ export async function checkCounted<T>(
   const waitMs = await failures.begin(userId)
   if (waitMs > 0) return { waitMs, valid: false }
   const valid = await check()
-  if (valid) await failures.refund(userId)
-  else await failures.fail(userId)
+  if (valid) {
+    // The code may already be spent. Keep the result even if one slot stays used.
+    try {
+      await failures.refund(userId)
+    } catch {
+      logger.warn(`Could not refund a one-time code check`)
+    }
+  } else await failures.fail(userId)
   return { waitMs: 0, valid }
 }
 

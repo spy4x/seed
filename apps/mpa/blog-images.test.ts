@@ -99,6 +99,15 @@ describe(`an image in a blog post`, () => {
     expect((await quietly(() => get(`/blog/images/${IMAGE}/960.webp`))).status).toBe(502)
   })
 
+  it(`passes through 429 when the API rate-limits the image request`, async () => {
+    const { get } = imageSite({
+      [`/api/blog/images/${IMAGE}/960.webp`]: () =>
+        new Response(`rate limited`, { status: 429, headers: { "content-type": `text/plain` } }),
+    })
+
+    expect((await quietly(() => get(`/blog/images/${IMAGE}/960.webp`))).status).toBe(429)
+  })
+
   it(`asks the API nothing for an id that is no UUID or a name that is no width`, async () => {
     const { get, asked } = imageSite({})
 

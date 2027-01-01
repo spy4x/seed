@@ -1,9 +1,17 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
+import { FakeTime } from "@std/testing/time"
 import type { TelegramResult } from "@spy4x/integrations/telegram"
 import { PostVideoKind, PostVideoStatus } from "@domain/blog"
-import type { VideoSendInput } from "./blog-video-send-job.ts"
+import type { VideoSendInput, VideoSendSession } from "./blog-video-send-job.ts"
 import { TELEGRAM_VIDEO_MAX, telegramVideoSender } from "./blog-video-telegram.ts"
+
+const NO_SESSION: VideoSendSession = {
+  uploadUrl: null,
+  externalVideoId: null,
+  saveUploadUrl: () => Promise.resolve(),
+  saveExternalVideoId: () => Promise.resolve(),
+}
 
 const TOKEN = `123456:SECRET-token`
 const SITE = `https://example.com`
@@ -24,7 +32,8 @@ function setup(
 ) {
   const calls: Call[] = []
   const reads: string[] = []
-  const send = telegramVideoSender({
+  const signals: (AbortSignal | undefined)[] = []
+  const sender = telegramVideoSender({
     client: {
       call: <T>(method: string, params: object, options: unknown) => {
         calls.push({ method, params: params as Record<string, unknown>, options })
@@ -32,15 +41,33 @@ function setup(
       },
     },
     files: {
-      read: (key) => {
+      read: (key, options?: { signal?: AbortSignal }) => {
         reads.push(key)
+        signals.push(options?.signal)
         return Promise.resolve(file)
       },
     },
     siteUrl: SITE,
     token: TOKEN,
   })
-  return { calls, reads, send }
+  return { calls, reads, signals, send: (value: VideoSendInput) => sender(value, NO_SESSION) }
+}
+
+/** A sender over a file store whose `read` is `read`; no call is expected. */
+function senderReading(read: (signal?: AbortSignal) => Promise<Uint8Array | null>) {
+  const calls: string[] = []
+  const sender = telegramVideoSender({
+    client: {
+      call: (method: string) => {
+        calls.push(method)
+        return Promise.reject(new Error(`not expected`))
+      },
+    },
+    files: { read: (_key, options?: { signal?: AbortSignal }) => read(options?.signal) },
+    siteUrl: SITE,
+    token: TOKEN,
+  })
+  return { calls, send: (value: VideoSendInput) => sender(value, NO_SESSION) }
 }
 
 function input(
@@ -64,6 +91,7 @@ function input(
       description: `About it.`,
       intro: null,
       tldr: [`One`],
+      topic: null,
       ...extra.post,
     },
     video: {
@@ -118,10 +146,40 @@ Deno.test(`telegram video: a file gone from the store is a problem and sends not
   expect(calls).toHaveLength(0)
 })
 
+Deno.test(`telegram video: a file not read within a minute is a problem and nothing is sent`, async () => {
+  const time = new FakeTime()
+  try {
+    const { calls, send } = senderReading((signal) =>
+      new Promise((_resolve, reject) => {
+        signal?.addEventListener(`abort`, () => reject(signal.reason))
+      })
+    )
+    let result: unknown
+    send(input()).then((value) => result = value)
+    await time.tickAsync(59_999)
+    expect(result).toBeUndefined()
+    await time.tickAsync(1)
+    await time.runMicrotasks()
+    expect(result).toEqual({
+      problem: `The video's file could not be read from the file store in time; nothing was sent`,
+    })
+    expect(calls).toHaveLength(0)
+  } finally {
+    time.restore()
+  }
+})
+
+Deno.test(`telegram video: a file store error before the deadline is thrown`, async () => {
+  const { calls, send } = senderReading(() => Promise.reject(new Error(`store is down`)))
+  await expect(send(input())).rejects.toThrow(`store is down`)
+  expect(calls).toHaveLength(0)
+})
+
 Deno.test(`telegram video: the call is one attempt that uploads the file with the full text as caption`, async () => {
-  const { calls, reads, send } = setup()
+  const { calls, reads, signals, send } = setup()
   expect(await send(input())).toEqual({ url: `https://t.me/example_channel/7` })
   expect(reads).toEqual([`blog/videos/p/v.mp4`])
+  expect(signals[0]).toBeInstanceOf(AbortSignal)
   const [call] = calls
   expect(call.method).toBe(`sendVideo`)
   expect(call.options).toEqual({ retry: false, timeoutMs: 300_000 })

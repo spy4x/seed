@@ -20,8 +20,8 @@
  * - File or folder paths (`deno task test apps/api/routes/auth.test.ts --filter=429`): runs them
  *   with their group's permissions and prints everything. Other `-` arguments go to `deno test`.
  * - A full run first fails, naming each one, when a test file in the repository is in no group.
- * - `--runs-all` as the first argument: reads paths from stdin, one per line, and prints the first
- *   that runs every test (`runsAll`), or nothing. The pre-push hook asks this way.
+ * - `--runs-all` as the first argument: reads paths from stdin, one per line, and prints what the
+ *   pre-push hook does for them (`pushPlan`). The hook asks this way.
  * - On a pull request in CI or with `--changed` locally, eligible groups run only tests whose
  *   imports reach a change (`relatedFlags` below).
  */
@@ -29,6 +29,7 @@
 import { capture, UNIT_ENV } from "./test-capture.ts"
 import { ANSI, missingCounts, type Run, stoppedOf, SUMMARY } from "./test-stopped.ts"
 import { failuresIn, failuresOf } from "./test-failures.ts"
+import { pushPlan } from "./test-readers.ts"
 
 /** One `deno test` run: its permission flags and the files and folders it tests. */
 export interface TestGroup {
@@ -136,11 +137,14 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-profiles.test.ts`,
       `tests/compose-runtime.test.ts`,
       `tests/console-calls.test.ts`,
+      `tests/data-export-tables.test.ts`,
       `tests/dockerfile-base.test.ts`,
       `tests/dockerignore.test.ts`,
       `tests/docs-map.test.ts`,
       `tests/e2e-run-scripts.test.ts`,
+      `tests/e2e-screen-map.test.ts`,
       `tests/e2e-spec-location.test.ts`,
+      `tests/foreign-key-indexes.test.ts`,
       `tests/gitignore.test.ts`,
       `tests/layer-boundary.test.ts`,
       `tests/native-apps.test.ts`,
@@ -264,7 +268,11 @@ export const GROUPS: TestGroup[] = [
   },
   // Runs the notice's script from its workflow file against a server of its own.
   {
-    flags: [`--allow-read=.woodpecker`, `--allow-net=127.0.0.1`, `--allow-run=sh`],
+    flags: [
+      `--allow-read=.woodpecker,infra/scripts/seed-hourly.sh`,
+      `--allow-net=127.0.0.1`,
+      `--allow-run=sh`,
+    ],
     paths: [`tests/nightly-workflows.test.ts`],
   },
   // Runs `sleep` as a command that misses its deadline, `printenv` to read what a command got.
@@ -346,6 +354,7 @@ export const GROUPS: TestGroup[] = [
       `tests/file-size.test.ts`,
       `tests/no-lib-back-imports.test.ts`,
       `tests/deno-version.test.ts`,
+      `tests/push-readers.test.ts`,
     ],
   },
   {
@@ -374,6 +383,7 @@ export const GROUPS: TestGroup[] = [
       `tests/pre-push-hook.test.ts`,
       `tests/pre-push-hook-install.test.ts`,
       `tests/pre-push-hook-rules.test.ts`,
+      `tests/pre-push-hook-readers.test.ts`,
     ],
   },
   // The same fake push, and a real `deno check`.
@@ -769,8 +779,7 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
 if (import.meta.main) {
   if (Deno.args[0] === `--runs-all`) {
     const changed = await new Response(Deno.stdin.readable).text()
-    const path = changed.split(`\n`).find(runsAll)
-    if (path) console.log(path)
+    console.log(pushPlan(changed.split(`\n`).filter(Boolean), runsAll).join(`\n`))
     Deno.exit(0)
   }
   const verbose = Deno.args.includes(`--verbose`) || Deno.env.get(`CI`) === `true`

@@ -144,6 +144,17 @@ export interface AdminBlogEditorScreenProps {
    * field offers those in another language than the draft's.
    */
   originals: readonly BlogOriginal[]
+  /** Currently linked original post, kept stable so the combobox shows it when absent from search results. */
+  selectedOriginal?: BlogOriginal | null
+  /** Controlled search query for the originals combobox. */
+  originalsQuery?: string
+  /** True while the originals search request is in flight. */
+  originalsPending?: boolean
+  /** Error message when loading or searching originals failed; never stored on `errors.translationOf`. */
+  originalsError?: string | null
+  onOriginalsQueryChange?: (query: string) => void
+  onSelectOriginal?: (original: BlogOriginal | null) => void
+  onRetryOriginals?: () => void
   /** Whether a post can be emailed, the lists, and the website's address; `null` while it loads. */
   newsletter: BlogNewsletterResponse | null
   /** The public website's address, for "View on website", or `null` when it is not set. */

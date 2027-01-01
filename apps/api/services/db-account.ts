@@ -89,6 +89,7 @@ import { readWeeklyDigest, saveWeeklyDigest } from "@server/notifications/weekly
 import {
   movePushTokensToSession,
   removeAllPushTokensOf,
+  removeExpiredSessionPushTokens,
   removePushTokensOfKey,
   removePushTokensOfOtherSessions,
   removePushTokensOfSession,
@@ -97,7 +98,7 @@ import {
 /** A user's authenticator-app enrolment, one row of `user_totp`. */
 export interface UserTotp {
   userId: number
-  /** Base32 secret from `generateTotpSecret`. */
+  /** The stored secret: sealed, or readable when it is older (`totp-secret.ts` opens both). */
   secret: string
   /** `null` while enrolment is not finished. */
   confirmedAt: Date | null
@@ -122,6 +123,8 @@ export function pushTokensAccess(sql: Sql) {
     /** The ones stored by the sessions key `keyId` signed in, before the key is deleted. */
     removeOfKey: (userId: number, keyId: number): Promise<void> =>
       removePushTokensOfKey(sql, userId, keyId),
+    /** Every live subscription whose session is missing, expired, or no longer active. */
+    removeOfExpiredSessions: (): Promise<void> => removeExpiredSessionPushTokens(sql),
   }
 }
 
@@ -388,9 +391,10 @@ export function userTotpAccess(sql: Sql) {
         RETURNING user_id
       `).length === 1,
     /**
-     * Finishes enrolment with the step of the code that proved `secret`. Conditional, so a step
-     * that is not later than the last accepted one changes nothing, and neither does a code for a
-     * secret that a new start replaced meanwhile. The recovery codes' hashes are stored with it.
+     * Finishes enrolment with the step of the code that proved `secret`, given as stored, never
+     * opened. Conditional, so a step that is not later than the last accepted one changes nothing,
+     * and neither does a code for a secret that a new start replaced meanwhile. The recovery codes'
+     * hashes are stored with it.
      */
     confirm: async (
       userId: number,

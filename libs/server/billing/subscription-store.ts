@@ -23,6 +23,9 @@ export interface HeldRow extends postgres.Row {
   billingPeriod: number | null
   cancelAtPeriodEnd: boolean
   trialEnd: Date | null
+  everActive: boolean
+  activeSince: Date | null
+  canceledAt: Date | null
   /** The held subscription's customer was handed over by a transfer of ownership. */
   handedOver: boolean
 }
@@ -109,7 +112,7 @@ export async function storeSubscription(
   const before = (
     await sql<HeldRow[]>`
       SELECT provider_subscription_id, plan_id, status, billing_period, cancel_at_period_end,
-        trial_end, EXISTS (
+        trial_end, ever_active, active_since, canceled_at, EXISTS (
           SELECT 1 FROM billing_handed_over_customers AS handed
           WHERE handed.provider_customer_id = held.provider_customer_id
         ) AS handed_over
@@ -276,8 +279,12 @@ export async function storeSubscription(
   }
   if (different && before.status === SubscriptionStatus.Canceled) {
     await sql`
-      INSERT INTO billing_replaced_subscriptions (${key}, provider_subscription_id)
-      VALUES (${holder.id}, ${before.providerSubscriptionId})
+      INSERT INTO billing_replaced_subscriptions (
+        ${key}, provider_subscription_id, ever_active, active_since, canceled_at
+      ) VALUES (
+        ${holder.id}, ${before.providerSubscriptionId}, ${before.everActive},
+        ${before.activeSince}, ${before.canceledAt}
+      )
       ON CONFLICT DO NOTHING
     `
   }

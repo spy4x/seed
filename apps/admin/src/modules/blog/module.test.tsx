@@ -126,6 +126,7 @@ const request = (path: string, demo: boolean) => {
   if (demo && path === `/api/auth/demo`) return ok({ admin: { email: `demo@example.com` } })
   if (demo && path === `/api/auth/email`) return ok({ email: `demo@example.com` })
   if (path.endsWith(`/topics`)) return ok({ topics: [] })
+  if (path.includes(`/originals`)) return ok({ originals: [] })
   if (path.endsWith(`/newsletter`)) return ok({ enabled: false, lists: [], siteUrl: null })
   if (path.endsWith(`/videos`)) return ok({ videos })
   if (path.endsWith(`/sharing`)) return ok({ post, rows: [] })

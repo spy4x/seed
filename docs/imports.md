@@ -315,8 +315,9 @@ aggregate's table. Its rows go when the import goes; the records stay.
    - `check(row, mapping, options)`: the value to write, or each problem in words;
    - optionally `readOptions` and `review` ("Options, review and choices" above);
    - `commit(tx, values, context)`: writes every value in the flow's transaction, stamped with
-     `context.changeSequence`, checks the plan's cap from `context.allowances` and the values on
-     `context.choices`, and answers the new ids;
+     `context.changeSequence` (rows with long texts: each `LARGE_ROWS_PER_SEQUENCE` of them with the
+     next one, as `insertNoteRows` does), checks the plan's cap from `context.allowances` and the
+     values on `context.choices`, and answers the new ids;
    - `undo(tx, ids, context)`: removes them through the aggregate's own delete.
 2. List it in `importKinds` (`libs/server/imports/registry.ts`).
 3. Put its `id`, `accept`, `maxBytes`, `maxRows` and `planLimits` ("Plan limits" above) in

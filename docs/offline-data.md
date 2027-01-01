@@ -100,8 +100,10 @@ change sequence the copy is complete through. A read asks for the changes after 
 (`group.changes`, or `GET /api/groups/:groupId/changes?after=<sequence>`), applies them, and
 answers from the copy.
 
-- **Pages.** One page holds up to 500 changes and never splits a sequence. Deleted or moved rows
-  come as tombstones (`{ kind, id }`). The device asks again until `more` is false.
+- **Pages.** One page holds up to 500 changes and about 1 MiB of note text, and never splits a
+  sequence. At most 25 notes share one, so a page stays small even when its first sequence alone
+  passes 1 MiB. Deleted or moved rows come as tombstones (`{ kind, id }`). The device asks again
+  until `more` is false.
 - **Tombstones** are kept for 90 days. If a deletion after the device's cursor has expired, or the
   cursor is ahead of the group, the device starts a full read from `0`. On later
   pages of that read it sends the first page's `current` as `fullReadSince`. A deletion already
@@ -125,26 +127,28 @@ answers from the copy.
 
 ### A window of the newest notes
 
-By default a device keeps every note of a group. `SPA_OFFLINE_WINDOW` (config key `offlineWindow`)
-sets how many of the newest notes it keeps instead; unset, `0` or any value that is not a whole
-number from 1 to 100000 keeps all of them. The device sends `window` only on the pages of a full
-read (from `0`); the server then leaves out the notes below the sequence of the `window`-th newest
-live note, for the page ends too. A pull after the cursor never sends it. Tags are never windowed.
-Notes written together can share one sequence, so a window may hold more than `window`. A large
-move is stamped in batches of 500, so it adds up to 499 more; an import still shares one. The
-window is off by default. `GET /api/groups/:groupId/changes?after=0&window=<n>`
-and `group.changes` `{ groupId, after, window }` take the same value; out of range is
-`INVALID_REQUEST`.
+By default a device keeps the newest 10,000 notes of a group. `SPA_OFFLINE_WINDOW` (config key
+`offlineWindow`) sets how many of the newest notes it keeps: `0` keeps every note, a whole number
+from `1` to `100000` sets the window, and unset, empty or invalid values use the default (`10000`).
+The device sends `window` only on the pages of a full read (from `0`); the server then leaves out
+the notes below the sequence of the `window`-th newest live note, for the page ends too. A pull
+after the cursor never sends it. Tags are never windowed. Up to 25 notes written together share one
+sequence, so a window may hold up to 24 more than `window`.
+`GET /api/groups/:groupId/changes?after=0&window=<n>` and `group.changes`
+`{ groupId, after, window }` take the same value; out of range is `INVALID_REQUEST`.
 
 With a window enabled, the online list also reads the first REST page and asks for more as you
 scroll. Even a short copy can lack older notes because a deletion leaves a gap until the next
 full read. When you search or filter, choose “Load more” to check the next page,
 even if nothing matches yet. The list starts at the top because REST sorts by update time and
 the window uses change sequence. It merges by note id and applies queued writes. Paging leaves
-the saved copy unchanged. With three of five notes saved, you see all five online. Offline you see
+the saved copy unchanged. If a page fails online, the list falls back to the saved copy. Choose
+“Load more” to read from the first page through the failed page again.
+With three of five notes saved, you see all five online. Offline you see
 three and “Connect to see older notes.” Search labels results “Notes on this device” and tells
-you when nothing saved matches. Tag counts still use local notes
-([#3798](https://github.com/spy4x/seed/issues/3798)).
+you when nothing saved matches. With a window enabled, `/tags` shows whole-group counts online
+(from `tag.list` with queued tag writes overlaid) and local counts offline with “Counts include
+only notes saved on this device.”
 
 Without the layer, the notes store pages the REST list (`/api/groups/:groupId/notes`) instead.
 

@@ -227,6 +227,142 @@ Deno.test(`deleting an account clears and stamps its product rows in a surviving
 })
 
 /**
+ * Adds `count` widgets of `userId` to the group at one sequence, every third of them edited by
+ * `editor` and every third created by them, and counts from now on how often a widget is written.
+ */
+async function addWidgets(
+  sql: postgres.Sql,
+  groupId: string,
+  userId: number,
+  editor: number,
+  count: number,
+): Promise<void> {
+  await sql`
+    INSERT INTO widgets (id, group_id, starter, created_by_user_id, updated_by_user_id)
+    SELECT uuidv7(), ${groupId}, FALSE,
+      CASE WHEN n % 3 = 1 THEN ${editor}::int ELSE ${userId}::int END,
+      CASE WHEN n % 3 = 2 THEN ${editor}::int ELSE ${userId}::int END
+    FROM generate_series(1, ${count}::int) n
+  `
+  await sql.unsafe(`
+    ALTER TABLE widgets ADD COLUMN IF NOT EXISTS writes INT4 DEFAULT 0 NOT NULL;
+    CREATE OR REPLACE FUNCTION count_widget_write() RETURNS TRIGGER LANGUAGE plpgsql AS $$
+      BEGIN NEW.writes := OLD.writes + 1; RETURN NEW; END $$;
+    CREATE OR REPLACE TRIGGER count_widget_write BEFORE UPDATE ON widgets
+      FOR EACH ROW EXECUTE FUNCTION count_widget_write();
+  `)
+}
+
+/**
+ * How many of the group's widgets each sequence holds, oldest first, the last of those sequences, the
+ * group's next one, and how often its widgets were written.
+ */
+async function widgetsOf(sql: postgres.Sql, groupId: string) {
+  const split = await sql<{ sequence: number; rows: number }[]>`
+    SELECT change_sequence::int AS sequence, count(*)::int AS rows FROM widgets
+    WHERE group_id = ${groupId} GROUP BY change_sequence ORDER BY change_sequence
+  `
+  const [{ next }] = await sql<{ next: number }[]>`
+    SELECT next_change_sequence::int AS next FROM groups WHERE id = ${groupId}
+  `
+  const writes = (await sql<{ writes: number }[]>`
+    SELECT DISTINCT writes FROM widgets WHERE group_id = ${groupId}
+  `).map((row) => row.writes)
+  return { rows: split.map((row) => row.rows), last: split.at(-1)?.sequence, next, writes }
+}
+
+/** How many author columns in the widgets name `userId`. */
+async function namedBy(sql: postgres.Sql, userId: number): Promise<number> {
+  const [{ count }] = await sql<{ count: number }[]>`
+    SELECT (count(*) FILTER (WHERE created_by_user_id = ${userId})
+      + count(*) FILTER (WHERE updated_by_user_id = ${userId}))::int AS count
+    FROM widgets
+  `
+  return count
+}
+
+/** Row counts around the 25 rows one sequence holds, and how many each of their sequences gets. */
+const SPLITS: readonly [number, number[]][] = [
+  [0, []],
+  [1, [1]],
+  [25, [25]],
+  [26, [1, 25]],
+  [60, [10, 25, 25]],
+]
+
+/** Each split as a write that starts at the oldest row leaves it: the newest get the rest. */
+const fromOldest = (split: number[]) => split.toReversed()
+
+Deno.test(`a guest's move gives at most 25 rows of a table one sequence`, async (t) => {
+  for (const [count, split] of SPLITS) {
+    await t.step(`${count} rows`, async () => {
+      await withProductTables(async (sql) => {
+        const from = await guest(sql)
+        const editor = await insertUser(sql)
+        const account = await insertUser(sql)
+        const groupId = await ownGroup(sql, from)
+        await addWidgets(sql, groupId, from, editor, count)
+        const [named, edited] = [await namedBy(sql, from), await namedBy(sql, editor)]
+
+        await sql.begin((tx) => moveGuestGroups(tx, from, account, [], PRODUCT_TABLES))
+
+        const { rows, last, next, writes } = await widgetsOf(sql, groupId)
+        expect(rows).toEqual(fromOldest(split))
+        expect(next).toBe((last ?? 10) + 1)
+        expect(writes).toEqual(count === 0 ? [] : [1])
+        expect([await namedBy(sql, account), await namedBy(sql, editor)]).toEqual([named, edited])
+      })
+    })
+  }
+})
+
+Deno.test(`a deletion gives at most 25 rows of a table one sequence, in each group`, async (t) => {
+  const deletions = {
+    account: async (sql: postgres.Sql, leaving: number) => {
+      const requestId = uuidV7()
+      await sql`
+        INSERT INTO account_deletions (id, user_id, delete_after)
+        VALUES (${requestId}, ${leaving}, now() - interval '1 second')
+      `
+      await sql`UPDATE users SET deleted_at = now() WHERE id = ${leaving}`
+      expect(await hardDeleteAccount(sql, requestId, PRODUCT_TABLES))
+        .toBe(HardDeleteOutcome.Deleted)
+    },
+    guest: async (sql: postgres.Sql, leaving: number) => {
+      await sql.begin(async (tx) => {
+        expect(await deleteGuest(tx, leaving, PRODUCT_TABLES)).toBe(true)
+      })
+    },
+  }
+  for (const [kind, remove] of Object.entries(deletions)) {
+    for (const [count, split] of SPLITS) {
+      await t.step(`${kind} with ${count} rows, and 26 in a second group`, async () => {
+        await withProductTables(async (sql) => {
+          const owner = await insertUser(sql)
+          const leaving = kind === `guest` ? await guest(sql) : await insertUser(sql)
+          const first = await ownGroup(sql, owner)
+          const second = await ownGroup(sql, owner)
+          await addWidgets(sql, first, leaving, owner, count)
+          await addWidgets(sql, second, leaving, owner, 26)
+          const kept = await namedBy(sql, owner)
+
+          await remove(sql, leaving)
+
+          const stamped = await widgetsOf(sql, first)
+          expect(stamped.rows).toEqual(split)
+          expect(stamped.next).toBe((stamped.last ?? 9) + 1)
+          expect(stamped.next).toBe(10 + split.length)
+          expect(stamped.writes).toEqual(count === 0 ? [] : [1])
+          expect(await widgetsOf(sql, second))
+            .toEqual({ rows: [1, 25], last: 11, next: 12, writes: [1] })
+          expect(await namedBy(sql, owner)).toBe(kept)
+        })
+      })
+    }
+  }
+})
+
+/**
  * Group tables deliberately outside the authored list. Each needs its reason.
  */
 const NOT_AUTHORED = [

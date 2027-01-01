@@ -50,12 +50,12 @@ Without confirmation it runs the check itself.
 ```
 ci.yml (Postgres and Valkey services)       ci-browser.yml (its own Postgres and two Valkeys)
 
-secrets                                     ready
+fetch-linked, secrets                       ready
 install ─┬── check                          browser (                e2e-smoke
          ├── integration                      e2e-mpa, e2e-spa)      (pull request, tag)
          ├── backup-restore                     └──────────┬───────────┘
          ├── alert-rules                    lighthouse (website changes, nightly, hourly, tag)
-         └── runtimes
+         └── runtimes                       linked-libraries (pull request)
 image-node, image-bun,
 image-mpa-node, image-mpa-bun,
 image-base ── image-api, image-spa,
@@ -68,20 +68,22 @@ e2e-switched.yml (nightly or hourly, own Postgres and Valkey)    e2e-switched
 nightly-notice.yml (nightly, after the four others)        nightly-notice
 ```
 
-A [linked library](development.md#trying-a-library-change-before-its-release) adds
-`fetch-linked` before the install, audit and app images, and `released-libraries` after the
-browser checks. The latter keeps the pull request open until the library is released and unlinked.
+A [linked library](development.md#trying-a-library-change-before-its-release) can be on `main`, so
+`fetch-linked` runs on every event, before the install, the audit and the app images, and
+downloads the linked commits when there is a `linked.txt`. `linked-libraries` runs last on every
+pull request. It fails unless each linked commit is on its library's `main`. A release tag starts
+with `released-libraries` in `release.yml`, which refuses any linked library before an image is
+built.
 
 On a pull request of `spy4x/seed`,
 `check`, `integration`, `runtimes`, `browser`, `lighthouse` and `e2e-smoke` are
 [on GitHub](#pull-request-steps-on-github) instead.
 
 `browser` and `e2e-smoke` start together, and `lighthouse` starts when both have ended. A pull
-request that changes no file of the website skips `lighthouse`. `ready` checks for a leftover Deno
-link when there is no `linked.txt`. It always runs because a pull
-request that changes no file the browser steps read skips every other step of `ci-browser.yml`, and
-a workflow with no step left posts no status, so the required `ci/woodpecker/pr/ci-browser` would
-never arrive.
+request that changes no file of the website skips `lighthouse`. `ready` always runs, because a pull
+request that changes no file the browser steps read skips every other step of `ci-browser.yml` but
+`linked-libraries`, which waits for `ready`, and a workflow with no step left posts no status, so
+the required `ci/woodpecker/pr/ci-browser` would never arrive.
 
 A pull request that changes only Markdown outside the product (the root `*.md` files, any
 `README.md`, `docs/**/*.md`, `i18n/*.md`, `.github/` and `.claude/`: `markdown_only` under
@@ -120,7 +122,9 @@ the host with it.
   file the pull request changes, since the merge base with its target branch, and the log says how
   many ran and how many were skipped. A change the imports cannot show (`deno.lock`, a `deno.json`,
   `.woodpecker/`, the migrations, `db-migrate.ts`, `schema.sql`, fixtures, the test scripts:
-  `RUN_ALL` in `infra/scripts/test.ts`) runs them all; the pre-push hook reads the same list.
+  `RUN_ALL` in `infra/scripts/test.ts`) runs them all; the pre-push hook reads the same list, and
+  runs only the reading tests for the paths in `READERS`
+  (`infra/scripts/test-readers.ts`) ([development.md](development.md)).
   A git failure fails the step, so a broken selection shows instead of silently costing a full run.
   Test groups that read the source tree from disk or run a program always run whole. A push to
   `main`, a tag and the nightly run test everything.
@@ -197,7 +201,9 @@ the host with it.
   (`apps/mpa/lighthouse/quiet.ts`), up to 8 minutes for the full run and 3 for the quick one, then
   measures either way, and prints the load at the end and at its highest. When only performance
   failed, in a quick run or with a busy host, it waits again, up to 8 minutes, and measures the
-  failed pages once more, three runs each; that result decides (`measure.ts`). Lighthouse waits
+  failed pages once more, three runs each. If that second measurement fails only on performance
+  and the host stayed busy, it logs an inconclusive warning instead of failing; any other failure
+  is final (`measure.ts`). Lighthouse waits
   for `ready` and for each of `browser` and `e2e-smoke` that runs. Skipped steps do not block it.
   The nightly run and a tag run it unless `browser` failed, and a
   push to `main` never. A pull request runs it only when it changes a file the website is built

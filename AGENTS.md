@@ -18,8 +18,9 @@ deno task e2e:mpa mvp.mpa.ts          # one MPA spec (e2e/mpa), which e2e:local 
 deno task test libs/ui/notes/notes.test.tsx # one test file, with its group's grants
 ```
 
-[docs/development.md](docs/development.md) lists every task. Run `deno task guards` after the last
-merge of `main`, before review.
+[docs/development.md](docs/development.md) lists every task, and
+[Screens and specs](docs/browser-tests.md#screens-and-specs) maps each screen to its browser
+spec. Run `deno task guards` after the last merge of `main`, before review.
 
 To try a `ts-libs` or `preact-components` commit locally or in CI, follow
 [Trying a library change before its release](docs/development.md#trying-a-library-change-before-its-release).
@@ -118,8 +119,9 @@ it. A part marked **open** is not met yet; its issue says what is missing.
   agent. Both MCP servers mark it so: note text on the person's own, names and addresses on
   the operator one.
 - **Files small enough to read whole.** No source file is over 800 lines outside an `i18n/`
-  folder, and no change adds a test file over it: `tests/file-size.test.ts` holds both, and a
-  change that splits a test file lowers its count.
+  folder, and no change adds a test file over it: `tests/file-size.test.ts` holds both against
+  `tests/large-files.txt`, the files already over it, and a change that splits one removes its
+  line. Never add a line there.
 
 ## The admin panel stays in sync
 

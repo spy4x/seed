@@ -287,6 +287,12 @@ const GROUP_CHANGES_KEYS = type({
 })
 
 /**
+ * The default number of newest live notes a device keeps in its offline copy.
+ * Matches tier M (10,000 notes, 7.81 MB across 21 pages in 353 ms on XL).
+ */
+export const DEFAULT_OFFLINE_WINDOW = 10_000
+
+/**
  * The most notes a device may ask to keep. About 50 MB of a device's copy at about 780 bytes a note
  * is 64 000 notes; the cap also bounds the index scan that finds the window's start.
  */

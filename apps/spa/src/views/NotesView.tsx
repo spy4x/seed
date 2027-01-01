@@ -56,13 +56,19 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
   const groupId = selectionStore.groupId.value
   const refused = usePlanRefusals(groupId, planSources)
   useUndoToast(store, !refused.notes)
+  const offline = useSignal(navigator.onLine === false)
   useEffect(() => {
     const update = () => {
+      offline.value = navigator.onLine === false
       if (store.windowState.value) void store.refresh().catch(() => {})
+      if (tagsStore.windowState.value) void tagsStore.refresh().catch(() => {})
     }
     addEventListener("offline", update)
     addEventListener("online", update)
-    if (navigator.onLine === false && store.windowState.value === "online") update()
+    if (
+      groupId === store.groupId.value &&
+      store.windowState.value === (offline.value ? "online" : "saved")
+    ) update()
     return () => {
       removeEventListener("offline", update)
       removeEventListener("online", update)
@@ -147,7 +153,9 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
     ? groupsStore.groups.value.find((group) => group.id === groupId)
     : undefined
   const end = useRef<HTMLDivElement>(null)
-  const cursor = membership && !store.showDeleted.value ? store.nextCursor.value : null
+  const active = membership && groupId === store.groupId.value && !store.showDeleted.value
+  const saved = active && store.windowState.value === "saved"
+  const cursor = active && !offline.value ? store.nextCursor.value : null
   // A filtered list may never fill the screen, so offer a button instead of waiting for a scroll.
   const filtered = filters.q || filters.tagIds.length || filters.author || filters.mine
   const watch = filtered ? null : cursor
@@ -162,7 +170,7 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
   const user = sessionState.value.user
   const youId = user?.id ?? null
   const members = membersStore.groupId.value === groupId ? membersStore.members.value : null
-  const source = store.notes.value
+  const source = groupId === store.groupId.value ? store.notes.value : []
   const notes = useMemo(
     () =>
       source.map((note) => ({
@@ -196,10 +204,7 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
               onReview={(id) => reviewChanges(id, navigate)}
             />
           )}
-          {groupId && groupId === store.groupId.value && !store.showDeleted.value &&
-            store.windowState.value === "saved" && (
-            <p class="text-sm text-muted">{t.t(`Notes.olderOffline`)}</p>
-          )}
+          {saved && offline.value && <p class="text-sm text-muted">{t.t(`Notes.olderOffline`)}</p>}
           <OnboardingView planSources={planSources} />
         </>
       }
@@ -210,7 +215,11 @@ export function NotesView({ planSources }: { planSources?: PlanRefusalSources } 
         : null}
       notes={notes}
       endRef={watch ? end : undefined}
-      nextPage={filtered && cursor ? { cursor, load: store.loadMore } : undefined}
+      nextPage={saved && !offline.value && !store.loading.value
+        ? { cursor: "retry", load: store.loadMore }
+        : filtered && cursor
+        ? { cursor, load: store.loadMore }
+        : undefined}
       tags={tagsStore.tags.value}
       // `n` is bound while the notes are on (`shortcutRows`), and only then is this page routed.
       singleKeys={singleKeys.on.value}

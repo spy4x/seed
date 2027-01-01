@@ -83,10 +83,17 @@ def pins(versions, folder):
 
 def lockfile(ours, folder):
     """Only manifests and the product lock enter this directory. No lifecycle scripts or tokens."""
+    manifests = ("deno.json", "deno.jsonc", "package.json")
+    if git("ls-tree", ours, "--", "linked.txt"):
+        for path in Path("vendor").rglob("*"):
+            if path.name in manifests and path.is_file():
+                dest = folder / path
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(path.read_bytes())
     files = git("ls-files", "-z", "deno.json*", "*/deno.json*", "package.json", "*/package.json")
     for raw in files.split(b"\0")[:-1]:
         path = raw.decode()
-        if Path(path).name in ("deno.json", "deno.jsonc", "package.json"):
+        if Path(path).name in manifests:
             dest = folder / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(git("show", ":" + path))
@@ -99,12 +106,25 @@ def lockfile(ours, folder):
         return lock.read_bytes()
 
 
-def plan(ours, base, tip, skip, rules=True):
-    """Return a publishable tree or the paths needing a human. No branch or checkout changes."""
+def check_base(base, tip):
     if (not re.fullmatch("[a-f0-9]{40}", base) or
             subprocess.call(["git", "merge-base", "--is-ancestor", base, tip]) != 0 or
             sha("cat-file", "-t", base) != "commit"):
         raise SystemExit("Restore .seed/commit to the last full commit taken from Seed main.")
+
+
+def newest_unlinked(base, main):
+    """The newest commit since base without a linked library, or base. Products take releases only."""
+    check_base(base, main)
+    for commit in sha("rev-list", "--first-parent", f"{base}..{main}").splitlines():
+        if not git("ls-tree", "--full-tree", commit, "--", "linked.txt"):
+            return commit
+    return base
+
+
+def plan(ours, base, tip, skip, rules=True):
+    """Return a publishable tree or the paths needing a human. No branch or checkout changes."""
+    check_base(base, tip)
     if base == tip:
         return sha("rev-parse", ours+"^{tree}"), []
     previous = os.environ.get("GIT_INDEX_FILE")
@@ -151,7 +171,7 @@ def combine(ours, base, tip, skip, rules, folder):
                 deleted.append(path)
                 pending.remove(path)
             elif len(sides) == 3:
-                if re.fullmatch("i18n/[^/]+/[^/]+[.]lock", path):
+                if re.fullmatch("i18n/[^/]+/([^/]+/)?[^/]+[.]lock", path):
                     resolve = stamps
                 elif Path(path).name in ("deno.json", "deno.jsonc"):
                     resolve = lambda versions: pins(versions, folder)
@@ -321,9 +341,12 @@ def run(api, wait=True, preview=False):
     base = file_at(ours, ".seed/commit").decode().strip()
     skip = file_at(ours, ".seed/skip").decode().splitlines()
     git("fetch", "-q", "--no-tags", SEED, "+main:refs/seed/main")
-    tip = sha("rev-parse", "refs/seed/main")
+    main = sha("rev-parse", "refs/seed/main")
+    tip = newest_unlinked(base, main)
     tree, paths = plan(ours, base, tip, skip)
     print(f"Seed {base}..{tip}: {len(paths)} paths need review.")
+    if tip != main:
+        print("Newer Seed commits wait: they use a linked library that is not released yet.")
     if preview:
         for path in paths:
             print(json.dumps(path))

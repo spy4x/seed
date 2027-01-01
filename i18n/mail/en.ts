@@ -89,6 +89,10 @@ export default {
     "{provider} was unlinked from your account at {host} on {when}. You can no longer sign in with it.",
   "SignInMethodMail.unlinkedNotYou":
     "If this wasn't you, sign in, change your password and link {provider} again.",
+  "EmailChangedMail.subject": "Your sign-in email was changed",
+  "EmailChangedMail.changed": "The sign-in email for your account at {host} was changed on {when}.",
+  "EmailChangedMail.notYou":
+    "If this wasn't you, sign in with another method to change it back and change your password, or contact the team behind {host}.",
   "ApiTokenMail.subject": "A new API token was created",
   "ApiTokenMail.created": 'An API token named "{name}" was created for your account at {host}.',
   "ApiTokenMail.readUntil": 'It can read the group "{group}" and expires on {date}.',

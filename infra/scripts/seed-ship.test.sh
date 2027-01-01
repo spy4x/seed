@@ -18,6 +18,10 @@ case $0 in
           '[{headSha:$sha,headBranch:"v0.0.1",conclusion:$status}]' ;;
       */deno\ "run --allow-read --allow-write --allow-run=git $HOME/sync/code/dotfiles/tools/env-key-copy.ts")
         touch copied ;;
+      */deno\ "task i18n:pending --strict")
+        [[ $fault != translations ]] ;;
+      */deno\ *" infra/scripts/linked.ts release")
+        [[ ! -e linked.txt ]] ;;
       */deno\ "task env:decrypt")
         [[ -f copied ]]
         mkdir -p infra/envs
@@ -55,7 +59,8 @@ git config --global "url.$HOME/remote.insteadOf" git@github.com:spy4x/seed.git
 git init -q -b main "$repo"
 cd "$repo"
 touch AGENTS.seed.md
-git add AGENTS.seed.md
+install -Dm700 "$root/infra/scripts/linked.sh" infra/scripts/linked.sh
+git add AGENTS.seed.md infra
 git commit -qm before
 before=$(git rev-parse HEAD)
 git commit -q --allow-empty -m guard
@@ -66,6 +71,10 @@ export first
 git commit -q --allow-empty -m tip
 tip=$(git rev-parse HEAD)
 export tip
+touch linked.txt
+git add linked.txt
+git commit -qm linked
+linked=$(git rev-parse HEAD)
 git push -q "$HOME/remote" main
 git commit -q --allow-empty -m local
 local_sha=$(git rev-parse HEAD)
@@ -96,6 +105,12 @@ attempt() {
 }
 
 attempt "reject arguments" "$first" 2 0 0 bad
+attempt "reject missing skip reason" "$first" 2 0 0 --skip-translations
+attempt "reject empty skip reason" "$first" 2 0 0 --skip-translations ""
+attempt "reject whitespace skip reason" "$first" 2 0 0 --skip-translations "   "
+attempt "reject newline skip reason" "$first" 2 0 0 --skip-translations $'a\nb'
+attempt "reject tab skip reason" "$first" 2 0 0 --skip-translations $'a\tb'
+attempt "reject extra arg after skip reason" "$first" 2 0 0 --skip-translations "fix #4080" extra
 mkdir -p "$HOME/.local/state/seed-ship"
 exec 7< "$HOME/.local/state/seed-ship"
 flock -n 7
@@ -112,6 +127,17 @@ fault=stale attempt "expired at recheck" "$first" 1 0 0
 fault=wrong attempt "wrong recheck" "$first" 1 0 0
 fault=proof attempt "invalid proof" "$first" 4 0 0
 fault=product attempt "not a demo" "$first" 1 0 0
+fault=translations attempt "pending translations" "$first" 1 0 0
+grep -q 'deno task i18n:pending' "$HOME/log"
+fault=translations attempt "skip pending translations" "$first" 0 1 1 --skip-translations "fix #4080"
+grep -q 'fix #4080' "$HOME/log"
+[[ $(git -C "$HOME/remote" tag -l --format='%(contents)' v0.0.1) == \
+  "$(printf 'seed-hourly 1 2 3 %s\nskip-translations: fix #4080' "$(jq -r --arg sha "$first" '.runs[$sha].since' "$hourly/runs.json")")" ]]
+git -C "$HOME/remote" tag -d v0.0.1 >/dev/null
+find "${HOME:?}/.local/state/seed-ship/deployed" -delete
+: > "$HOME/pushes"
+: > "$HOME/deploys"
+attempt "linked library" "$linked" 1 0 0
 mv "$HOME/remote" "$HOME/offline"
 attempt "fetch failed" "$first" 128 0 0
 mv "$HOME/offline" "$HOME/remote"

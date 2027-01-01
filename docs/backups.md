@@ -17,7 +17,7 @@ With `backup` in `COMPOSE_PROFILES`, a `backup` container saves into a
 - the database, as a full `pg_dump`;
 - the web push keys, `infra/configs/vapid.json`, which exist on the server only;
 - with `files` in `COMPOSE_PROFILES`, the bundled file store ([Files](files.md)), including
-  Garage's data blocks and its two newest hourly copies
+  Garage's data blocks and its newest settled hourly copy
   of its metadata.
 
 restic encrypts each snapshot and stores only what changed since the last one. It keeps every
@@ -66,6 +66,21 @@ An `sftp:` address does not work: the image has no SSH client, and Compose passe
 Each snapshot carries `PROJECT` as its host, and the clean-up, the list and the restore look at
 that project's snapshots only.
 
+## Weekly readback
+
+After the first complete scheduled backup, the service runs `restic check --read-data-subset=1/20`.
+It checks the repository structure and reads one group of packs. At the first complete scheduled
+backup at least seven days later it reads the next group, cycling through all 20.
+A group can be empty, especially in a small repository. The
+`backup-state` volume keeps the time and group across deploys. Manual backups leave them alone.
+Downloads may cost money. Still [rehearse a restore](restore.md#rehearse-a-restore).
+
+If the check fails, `BackupCheckFailed` fires separately from daily backup health. Read
+`deno task compose logs backup` for the restic error. Check access to the bucket and investigate
+any damaged packs before relying on a restore. To read every pack, run
+`deno task compose run --rm backup restic check --read-data`. The service retries the same group
+the following week. A successful scheduled check clears the alert.
+
 ## When the backup is unhealthy
 
 `docker ps` shows the container as unhealthy when the last complete backup is more than two days
@@ -87,14 +102,16 @@ old. The `BackupMissing` alert ([stack.md](stack.md#alerts)) sends the same news
 | "The repository could not be read"                        | A wrong password, a wrong key or a network failure. restic's own message is above it.                                            |
 | "Waiting for Garage's first metadata snapshot."           | Expected once on a new install. The service tries again in an hour.                                                              |
 
-With the `files` profile, a run counts as complete only when Garage's `data` directory exists and
-the newest folder under `meta/snapshots` holds a nonempty `db.sqlite`. Allow an hour for Garage's
-first snapshot. If it is missing, check Garage's logs and permissions on `.volumes/garage`.
+With the `files` profile, a run counts as complete only when Garage's `data` directory exists, a
+folder under `meta/snapshots` holds a nonempty `db.sqlite` that has not changed for two minutes, and
+that file stays unchanged while restic copies it. Newer folders that are still being written, empty,
+or created during the copy are excluded. Allow an hour for Garage's first snapshot. If it is
+missing, check Garage's logs and permissions on `.volumes/garage`.
 While `meta/snapshots` is empty, the service's first run after a start logs no failure, so it raises
 no alert. A second miss an hour later does, and so does every other fault of the store at once.
 
-The service retries after an hour if the store is incomplete, snapshots rotate during the copy
-or the repository was locked. Other failures are retried after 24 hours. A lock
+The service retries after an hour if the store is incomplete, the chosen snapshot changed during the
+copy or the repository was locked. Other failures are retried after 24 hours. A lock
 is stale at once when its process is gone from the same container, and 30 minutes after its last
 refresh when it comes from another container, such as the one before a deploy.
 
@@ -155,8 +172,8 @@ Rehearse a restore once, as
 [Restore from a backup](restore.md#from-a-copy-made-by-another-tool) says, so you know your copy
 can be read before you need it.
 
-The `BackupMissing` and `BackupNeverSucceeded` alerts watch the bundled container only. Give your
-own tool an alert of its own, or a failed backup goes unnoticed.
+The backup alerts watch the bundled container only. Give your own tool an alert of its own,
+or a failed backup goes unnoticed.
 
 ## Next
 

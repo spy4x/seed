@@ -190,14 +190,14 @@ The worker needs no change: a note's outbox row names its group.
 
 ### 6. Screens: `libs/ui/`
 
-| File                           | What it holds                                                         |
-| ------------------------------ | --------------------------------------------------------------------- |
-| `shell/progressive.tsx`        | `NOTE_PATHS`: `/notes`, `/notes/new` and `/notes/:id`                 |
-| `notes/notes-screen.tsx`       | The list page, `NotesScreen`. It only reads and links                 |
-| `notes/notes-list.tsx`         | `NotesList`: the list's rows, only those in view in the page          |
-| `notes/note-editor-screen.tsx` | The editor page, `NoteEditorScreen`, for a new note and a saved one   |
-| `notes/notes.test.tsx`         | Drives both screens in a browser DOM: typing, submitting, the dialogs |
-| `shell/frame.tsx`              | The rail entry, with its label key in every `i18n/app/*.ts`           |
+| File                           | What it holds                                                                                        |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `shell/progressive.tsx`        | `NOTE_PATHS`: `/notes`, `/notes/new` and `/notes/:id`                                                |
+| `notes/notes-screen.tsx`       | The list page, `NotesScreen`. It only reads and links                                                |
+| `notes/notes-list.tsx`         | `NotesList`: the list's rows, only those in view in the page                                         |
+| `notes/note-editor-screen.tsx` | The editor page, `NoteEditorScreen`, for a new note and a saved one                                  |
+| `notes/notes.test.tsx`         | Drives both screens in a browser DOM: typing, submitting, the dialogs                                |
+| `shell/frame.tsx`              | The rail entry, with its label key in `i18n/app/shell/en.ts` ([Translating](../i18n/TRANSLATING.md)) |
 
 An aggregate has a **list page** and an **editor page**. The list's "New note" and each title are
 links; a viewer gets no "New note". Everything that writes is on the editor page, which shows Save
@@ -225,6 +225,7 @@ keeps it out of the address, the history and the device cache.
 
 `callCommand` adds the idempotency key and picks the socket or the call route. The type check fails
 for a route with no page. The store never moves the group's cursor on its own writes.
+A store's `refresh()` rejects when its read failed, so the pull reads the list again.
 
 #### Choosing the offline level
 
@@ -275,7 +276,7 @@ example of a whole field change.
    Use a database name under `offline:user:<id>:`. Sign-out reads these definitions to protect
    discarded writes until the browser deletes their queues.
 7. **Screens and words.** `libs/ui/notes/note-editor-screen.tsx` and
-   `libs/ui/notes/notes-screen.tsx`; each new message in `i18n/app/en.ts`
+   `libs/ui/notes/notes-screen.tsx`; each new message in `i18n/app/<feature>/en.ts`
    ([i18n/TRANSLATING.md](../i18n/TRANSLATING.md), "The loop").
 8. **Admin and demo.** The admin counterpart when the aggregate has one, and the demo's sample data
    (`apps/worker/demo/seed.ts`, `fake-data.ts`; [the demo](demo.md#when-the-database-changes)).

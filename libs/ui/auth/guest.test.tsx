@@ -27,7 +27,7 @@ import {
   TryScreen,
 } from "./guest-screens.tsx"
 import { GuestAccountDelete, GuestRefusalDialog } from "../profile/guest-profile.tsx"
-import { onboardingSteps } from "../overview/onboarding-card.tsx"
+import { onboardingSteps } from "../overview/+lib.ts"
 import { ENGLISH } from "../shell/i18n-testing.ts"
 
 /** The product's English, as a screen without a provider reads it. */
@@ -589,6 +589,19 @@ describe("GuestRefusalDialog", () => {
 })
 
 describe("GuestAccountDelete", () => {
+  it("warns guests to save attachments separately before permanent deletion", async () => {
+    await mount(<GuestAccountDelete pending={false} error={null} onDelete={() => {}} />)
+    await click("[data-e2e=guest-delete-open]")
+    const warning = find("[data-e2e=guest-delete-dialog] form p")
+    expect(warning.textContent).toContain(
+      "To keep a copy, export each group first. Exports don’t include attachments. Save those separately.",
+    )
+    expect(warning.textContent).toContain("permanently deletes your notes and groups right away")
+    expect(warning.compareDocumentPosition(find("[data-e2e=guest-delete-word]"))).toBe(
+      window.Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+
   it("deletes only once the word is typed", async () => {
     const deleted: string[] = []
     await mount(

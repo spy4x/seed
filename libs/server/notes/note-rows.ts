@@ -13,7 +13,11 @@ import {
   lockActorRole,
   recordGroupChange,
 } from "@server/groups/group-change-log.ts"
-import { CHANGES_PAGE_LIMIT, recordTombstones } from "@server/groups/group-changes.ts"
+import {
+  LARGE_ROWS_PER_SEQUENCE,
+  passRowSequences,
+  recordTombstones,
+} from "@server/groups/group-changes.ts"
 import { AUDIT_TEXT_MAX, writeAuditEvent } from "@server/groups/audit.ts"
 import type { AttachmentKind } from "@server/attachments/kind.ts"
 import { groupAttachmentUsage } from "@server/attachments/postgres-attachment-repository.ts"
@@ -201,8 +205,8 @@ export interface MoveNoteRowsInput {
  * transaction (which has locked both groups and checked the roles): the notes change group, their
  * version grows by one so an edit made on the old version conflicts, and the target's caps
  * (`maxNotes`, `maxAttachments`, `storageBytes`) are counted after the update. The notes' tags
- * follow by name (`mapTagsOnMove`). Each {@link CHANGES_PAGE_LIMIT} notes, in the order of their old
- * sequence, take the next one, so the changes pull can page them, and the target's counter moves
+ * follow by name (`mapTagsOnMove`). Each {@link LARGE_ROWS_PER_SEQUENCE} notes, in the order of their
+ * old sequence, take the next one, so the changes pull can page them, and the target's counter moves
  * past the last. Throws `NOTE_NOT_FOUND` when a named note is not live in the source, a
  * `PlanError` when the target would pass a cap, and `TagError("TAG_LIMIT_REACHED")` when the notes'
  * tags would pass its cap on tags; the caller's transaction takes the move back. Returns how many
@@ -221,7 +225,8 @@ export async function moveNoteRows(
         change_sequence = ${input.changeSequence}::bigint + paged.batch
     FROM (
       SELECT id,
-        (row_number() OVER (ORDER BY change_sequence, id) - 1) / ${CHANGES_PAGE_LIMIT}::int AS batch
+        (row_number() OVER (ORDER BY change_sequence, id) - 1)
+          / ${LARGE_ROWS_PER_SEQUENCE}::int AS batch
       FROM notes
       WHERE group_id = ${input.fromGroupId}
         AND deleted_at IS NULL
@@ -240,17 +245,7 @@ export async function moveNoteRows(
   if (input.noteIds !== null && moved.length !== input.noteIds.length) {
     throw new NoteError("NOTE_NOT_FOUND", "Note not found")
   }
-  // The group's next change must be newer than the last batch.
-  if (moved.length > CHANGES_PAGE_LIMIT) {
-    await transaction`
-      UPDATE groups
-      SET next_change_sequence = GREATEST(
-        next_change_sequence,
-        ${input.changeSequence}::bigint + ${Math.ceil(moved.length / CHANGES_PAGE_LIMIT)}::int
-      )
-      WHERE id = ${input.toGroupId}
-    `
-  }
+  await passRowSequences(transaction, input.toGroupId, input.changeSequence, moved.length)
   const movedIds = moved.map((row) => row.id)
   await mapTagsOnMove(transaction, input, movedIds)
   if (moved.length > 0 && input.allowance !== null) {
@@ -277,7 +272,7 @@ export async function moveNoteRows(
 export interface NoteRowsInput {
   groupId: string
   actorId: number
-  /** The sequence of the change the caller recorded for this write; the notes are stamped. */
+  /** The sequence of the change the caller recorded for this write: the first the notes take. */
   changeSequence: string
   requestId?: string
 }
@@ -288,19 +283,22 @@ const NOTE_ROWS_BATCH = 1_000
 /**
  * Many creates at once, for a caller that has locked the group, checked the actor's role and
  * recorded one change for them all (an import): the notes, then one `note.created` audit row each,
- * as a create writes. Counts against no cap; the caller checks its own. Returns the new ids.
+ * as a create writes. Each {@link LARGE_ROWS_PER_SEQUENCE} notes take the next sequence, and the
+ * group's counter moves past the last. Counts against no cap; the caller checks its own. Returns the
+ * new ids.
  */
 export async function insertNoteRows(
   transaction: postgres.TransactionSql,
   input: NoteRowsInput,
   notes: readonly { title: string; body: string }[],
 ): Promise<string[]> {
-  const rows = notes.map((note) => ({
+  const first = BigInt(input.changeSequence)
+  const rows = notes.map((note, index) => ({
     id: uuidV7(),
     group_id: input.groupId,
     title: note.title,
     body: note.body,
-    change_sequence: input.changeSequence,
+    change_sequence: String(first + BigInt(Math.floor(index / LARGE_ROWS_PER_SEQUENCE))),
     created_by_user_id: input.actorId,
     updated_by_user_id: input.actorId,
   }))
@@ -309,6 +307,7 @@ export async function insertNoteRows(
     await transaction`INSERT INTO notes ${transaction(batch)}`
     await auditNoteRows(transaction, input, NOTE_EVENTS.created, batch.map((row) => row.id))
   }
+  await passRowSequences(transaction, input.groupId, input.changeSequence, rows.length)
   return rows.map((row) => row.id)
 }
 

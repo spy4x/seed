@@ -26,6 +26,7 @@ import {
 } from "@domain/groups"
 import { UserRole } from "@domain/identity"
 import { ADMIN_BILLING_PATHS } from "./billing-list.tsx"
+import { TabLabel } from "./detail-parts.tsx"
 import {
   type AdminGroupGiftAction,
   type AdminGroupGiftDialog,
@@ -47,7 +48,7 @@ import {
   groupRoleLabel,
   planLabel,
 } from "./groups-list.tsx"
-import { GroupMark } from "../groups/group-appearance.tsx"
+import { GroupMark } from "../groups/+lib.ts"
 import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
@@ -166,7 +167,7 @@ export interface AdminGroupScreenProps {
   files: AdminGroupFiles | null
   /** Why the files could not be read, or `null`. */
   filesError: string | null
-  /** Whether the public demo refuses the files: the tab then shows `filesError` as it is. */
+  /** Whether the public demo refuses the files: the tab shows `AdminGroup.filesDemo` without loading or search. */
   filesRefused: boolean
   /** The Files tab's search and page, as the address holds them. */
   fileFilter: AdminGroupFileFilter
@@ -552,16 +553,6 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
         />
       )}
     </Stack>
-  )
-}
-
-/** A tab's name with how many rows it holds. */
-function TabLabel({ text, count }: { text: string; count: number }): JSX.Element {
-  return (
-    <span class="inline-flex items-center gap-2">
-      {text}
-      <span class="rounded-full bg-canvas px-2 text-xs text-muted">{count}</span>
-    </span>
   )
 }
 

@@ -133,7 +133,7 @@ export async function writeReferrals(
         referralId: id,
         side,
         customerId: subscriptions[subscription]!.customerId,
-        amount: periodCharge(pro, BillingPeriod.Monthly, data.subscriptions[subscription].seats)!,
+        amount: periodCharge(pro, BillingPeriod.Monthly, 1)!,
         currency: pro.currency,
         startedAt: at(startedAgo),
         creditedAt: failed ? null : at(startedAgo),

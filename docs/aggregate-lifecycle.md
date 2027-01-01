@@ -84,8 +84,9 @@ status), so a saved import's Undo works in the target.
 1. Write a `MovableAggregate` (`libs/server/groups/movable.ts`). It has a `kind`
    and `moveAll(sql, context)`. It moves the live rows inside the mover's transaction and returns
    how many moved. Stamp the rows with `context.changeSequence`. An aggregate that can be large
-   splits them, as `moveNoteRows` does: each `CHANGES_PAGE_LIMIT` rows take the next sequence, and
-   the target group's `next_change_sequence` moves past the last, so the changes pull can page them.
+   splits them, as `moveNoteRows` does: each `LARGE_ROWS_PER_SEQUENCE` rows take the next sequence,
+   and `passRowSequences` moves the target group's counter past the last, so the changes pull can
+   page them.
 2. Reuse the repository's own move; never copy its SQL. `libs/server/notes/note-movable.ts` calls
    `moveNoteRows`, as `PostgresNoteRepository.move` does.
 3. Add it to `MOVABLE_AGGREGATES` in `apps/api/services/db-base.ts`. The list's order is the order
@@ -130,17 +131,18 @@ it is for a person to open.
    leaves Seed's unedited.
 6. **Spreadsheet.** Give it a `csv` part with the columns of `CsvColumn`
    (`@spy4x/platform/universal/csv`), each a field of the entry. A column's `header` is an `app`
-   catalog key such as `NoteSpreadsheet.title`. Add the key to `i18n/app/*.ts` in every language
-   (`i18n/TRANSLATING.md`). A column has a `format` for a field that is not text: a date as its
-   ISO 8601 text, a list joined into one cell. The writer
+   catalog key such as `NoteSpreadsheet.title`. Add the key to `i18n/app/notes/en.ts`
+   ([Translating](../i18n/TRANSLATING.md)). A column has a `format` for a field that is not text: a
+   date as its ISO 8601 text, a list joined into one cell. The writer
    adds the byte order mark and guards every text cell against spreadsheet formulas; never write a
    second guard. Without a `csv` part the aggregate is listed in the ZIP's `README.txt` as not
    available as a spreadsheet. When the entry is not enough for a person to read, give the `csv`
    part its own `read(sql, groupId, { t })` that yields pages of its own row type: names instead of
    ids, values worked out at export time (a balance today, a converted amount), a fixed value in
    the person's language with `t`. Its columns then read that row, and the type requires the `read`.
-7. **Names on the import page.** Add to `i18n/errors/*.ts` in every language
-   (`i18n/TRANSLATING.md`): `ImportKind.<kind>` for the count (a plural message with `{count}`),
+7. **Names on the import page.** Add to `i18n/errors/en.ts`
+   ([Translating](../i18n/TRANSLATING.md)): `ImportKind.<kind>` for the count (a plural message
+   with `{count}`),
    and for a refusal `ImportPlace.<kind>` for the list and `ImportPlace.<kind>Entry` for one entry
    (`{index}`).
 
@@ -165,8 +167,9 @@ For required references, use `check(entries, has)` and report the zero-based ind
 whose `has(kind, fileId)` is false. Both dry runs look up parsed ids in active lists, even later
 lists and lists read in batches. A missing or switched-off list supplies no ids.
 
-`write` gives every row a new `uuidV7()` id and stamps it with `context.changeSequence`. It maps
-what a row points at with `context.newIdOf(kind, fileId)`.
+`write` gives every row a new `uuidV7()` id and stamps it with `context.changeSequence`. An
+aggregate that can be large splits its rows over the sequences from that one on, as
+`note-portable.ts` does. It maps what a row points at with `context.newIdOf(kind, fileId)`.
 
 `read` pages by keyset, never OFFSET, and each page is its own short query, so a download the
 person stopped or that stalls keeps no pool connection. The file is therefore not one snapshot of

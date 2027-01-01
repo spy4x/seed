@@ -125,6 +125,36 @@ async function refusal(promise: Promise<unknown>): Promise<unknown> {
   throw new Error("expected the move to be refused")
 }
 
+Deno.test(`a busy source or target refuses the move promptly and permits a retry`, async () => {
+  await withSchema(async (sql) => {
+    const { editor, from, to } = await seed(sql, [`stay`])
+    const mover = new PostgresGroupDataMover(sql, [noteMovable])
+    const move = () => mover.moveAll({ fromGroupId: from, toGroupId: to }, editor, NO_CAP)
+    for (const id of [from, to]) {
+      const before = await sequenceOf(sql, id)
+      await sql.begin(async (holder) => {
+        await holder`SELECT id FROM groups WHERE id = ${id} FOR NO KEY UPDATE`
+        let timer: ReturnType<typeof setTimeout> | undefined
+        try {
+          const deadline = new Promise((resolve) => {
+            timer = setTimeout(() => resolve(`still waiting after five seconds`), 5000)
+          })
+          expect(await Promise.race([refusal(move()), deadline])).toMatchObject({
+            message: `The group is busy. Try again in a few seconds.`,
+          })
+        } finally {
+          clearTimeout(timer)
+        }
+      })
+      expect(await sequenceOf(sql, id)).toBe(before)
+      expect(await liveTitles(sql, from)).toEqual([`stay`])
+      expect(await liveTitles(sql, to)).toEqual([])
+    }
+    expect((await move()).moved).toBe(1)
+    expect(await liveTitles(sql, to)).toEqual([`stay`])
+  })
+})
+
 Deno.test("moving chosen notes leaves the other live notes in the source", async () => {
   await withSchema(async (sql) => {
     const { editor, from, to, ids, notes } = await seed(sql, ["stay", "move"])
@@ -219,24 +249,25 @@ Deno.test("a move of a large group is split into pages (#2684)", async (t) => {
     const before = await sequenceOf(sql, to)
     await app.moveAll({ fromGroupId: from, toGroupId: to }, editor, NO_CAP)
 
-    await t.step("stamps each 500 notes, oldest first, with the next sequence", async () => {
+    await t.step("stamps each 25 notes, oldest first, with the next sequence", async () => {
       const rows = await sql<{ batch: string; old: number }[]>`
         SELECT (change_sequence - ${before.toString()}::bigint)::text AS batch,
           substr(title, 6)::int AS old
         FROM notes WHERE group_id = ${to} AND title LIKE 'Note %' ORDER BY old
       `
       expect(rows.map((row) => Number(row.batch))).toEqual(
-        Array.from({ length: 2_000 }, (_, index) => Math.floor(index / 500)),
+        Array.from({ length: 2_000 }, (_, index) => Math.floor(index / 25)),
       )
-      expect(await sequenceOf(sql, to)).toBe(before + 4n)
+      expect(await sequenceOf(sql, to)).toBe(before + 80n)
       expect(await eventKinds(sql, "outbox_events", to)).toEqual(["group.data_moved_in"])
       expect(await eventKinds(sql, "audit_events", to)).toEqual(["group.data_moved_in"])
     })
 
-    await t.step("a device just before the move pulls them over four pages", async () => {
+    await t.step("a device just before the move pulls them over five pages", async () => {
       const pages = await pull(sql, to, Number(before) - 1)
-      expect(pages.map((page) => page.notes.length)).toEqual([500, 500, 500, 500])
-      expect(pages.map((page) => page.tags)).toEqual([1, 0, 0, 0])
+      // The tag takes one of the first page's 500 rows, so the 20th batch starts the second page.
+      expect(pages.map((page) => page.notes.length)).toEqual([475, 500, 500, 500, 25])
+      expect(pages.map((page) => page.tags)).toEqual([1, 0, 0, 0, 0])
       expect(pages.flatMap((page) => page.notes).sort()).toEqual(noteTitles(1, 2_000))
     })
 
@@ -265,16 +296,16 @@ Deno.test("a move of a large group is split into pages (#2684)", async (t) => {
         FROM notes WHERE id = ${note.id}
       `
       expect(newer).toBe(true)
-      expect(await sequenceOf(sql, to)).toBe(before + 5n)
+      expect(await sequenceOf(sql, to)).toBe(before + 81n)
     })
   })
 })
 
-Deno.test("a move takes one sequence for each 500 notes it starts", async (t) => {
+Deno.test("a move takes one sequence for each 25 notes it starts", async (t) => {
   await withSchema(async (sql) => {
     const mover = new PostgresGroupDataMover(sql, [noteMovable])
 
-    for (const [count, sequences] of [[500, 1], [501, 2]]) {
+    for (const [count, sequences] of [[1, 1], [25, 1], [26, 2], [60, 3]]) {
       await t.step(`${count} notes take ${sequences}`, async () => {
         const { editor, from, to } = await seed(sql, [])
         await insertNotes(sql, from, count)
@@ -290,9 +321,9 @@ Deno.test("a move takes one sequence for each 500 notes it starts", async (t) =>
       })
     }
 
-    await t.step("a refusal after 501 notes moved changes no note and no counter", async () => {
+    await t.step("a refusal after 26 notes moved changes no note and no counter", async () => {
       const { editor, from, to } = await seed(sql, [])
-      await insertNotes(sql, from, 501)
+      await insertNotes(sql, from, 26)
       const before = await sequenceOf(sql, to)
       const state = () => sql`SELECT id, group_id, version, change_sequence FROM notes ORDER BY id`
       const notesBefore = await state()
