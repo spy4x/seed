@@ -26,7 +26,7 @@ import {
   type BlogChannelKind,
   channelPostCount,
 } from "@domain/blog"
-import { ListEmpty } from "../notes/notes-screen.tsx"
+import { ListEmpty } from "../notes/+lib.ts"
 import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
 import { useAdminText } from "../shell/i18n.ts"
 import { ADMIN_BLOG_SHARING_PATHS, blogChannelKindName, channelLiteral } from "./blog-channels.tsx"

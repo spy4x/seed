@@ -18,8 +18,7 @@ import { API_TOKEN_MESSAGES, ApiDocsLink, tokenMessage } from "./api-tokens.tsx"
 import type { Message } from "../shell/message.ts"
 import { useAppText } from "../shell/i18n.ts"
 import { type Navigate, profilePath, ScreenForm } from "../shell/progressive.tsx"
-import { useWaited } from "../notes/notes-screen.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import { FORM_WIDTH, useWaited } from "../notes/+lib.ts"
 
 /**
  * The create form's fields. `expiresInDays` is `null` for a token that never expires; `password`

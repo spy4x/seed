@@ -9,6 +9,7 @@
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
+import { SLOW_OUTPUTS } from "../infra/scripts/browser-plan.ts"
 import { GITHUB_BROWSER_REPO, runsFor, stages, type Step } from "./woodpecker-when.ts"
 
 const read = (path: string) =>
@@ -242,6 +243,8 @@ Deno.test(`the changes job plans from the merge commit and passes every answer o
     [...PLANNED.map(({ output }) => output), `specs`]
       .map((output) => [output, `\${{ steps.plan.outputs.${output} }}`]),
   ))
+  // An output the plan does not write is empty, and `browser` then refuses the skipped job.
+  expect(PLANNED.map(({ output }) => output).sort()).toEqual([...SLOW_OUTPUTS].sort())
   expect(steps[0].with?.[`fetch-depth`]).toBe(2)
   expect(steps.find(({ id }) => id === `plan`)?.run).toMatch(/ infra\/scripts\/browser-plan\.ts$/)
 })
@@ -313,6 +316,17 @@ Deno.test(`Woodpecker leaves the GitHub jobs' steps of Seed's own pull requests 
     }
   }
   expect(runsFor(ci.steps.check, `push`, `main`, changed, GITHUB_BROWSER_REPO)).toBe(true)
+})
+
+Deno.test(`Woodpecker runs only its quick steps on an ordinary pull request of Seed, and the restore test on a migration`, () => {
+  const ran = (workflow: Workflow, file: string) =>
+    stages(workflow, `pull_request`, `main`, [file], GITHUB_BROWSER_REPO).flat().sort()
+  const quick = [`audit`, `fetch-linked`, `install`, `secrets`]
+  for (const file of [`apps/api/features/notes/list.ts`, `libs/ui/notes/a.tsx`, `e2e/a.e2e.ts`]) {
+    expect({ file, ci: ran(ci, file), browser: ran(browser, file) })
+      .toEqual({ file, ci: quick, browser: [`linked-libraries`, `ready`] })
+  }
+  expect(ran(ci, `libs/server/db/migrations/a.sql`)).toEqual([...quick, `backup-restore`].sort())
 })
 
 Deno.test(`a [WIP] pull request of Seed keeps only the secret scan on Woodpecker`, () => {

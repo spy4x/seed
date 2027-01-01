@@ -41,6 +41,8 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
   })
   try {
     await createTestDatabase(admin, schema)
+    // The migration runner's own table, which the test database lacks.
+    await sql`CREATE TABLE migrations (name text, created_at timestamp)`
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
@@ -146,8 +148,15 @@ Deno.test(`counts sign-ups, sign-ins, subscriptions, payments and failed jobs fo
     await job(sql, IN_PERIOD, `TypeError`, true)
     await job(sql, BEFORE, `RangeError`)
     const failed: string[] = []
-    const signals = await readProductSignals(sql, period, previous, null, (r) => failed.push(r))
+    const { billing, ...signals } = await readProductSignals(
+      sql,
+      period,
+      previous,
+      null,
+      (reason) => failed.push(reason),
+    )
     expect(failed).toEqual([])
+    expect(billing?.recurringNow).toEqual({ monthly: [], annualized: [], unpriced: 0 })
     expect(signals).toEqual({
       signUps: { current: 2, previous: 1 },
       signIns: { current: 2, previous: 2 },
@@ -211,10 +220,29 @@ Deno.test(`leaves out a count whose table this database does not have`, async ()
   await withSchema(async (sql) => {
     await sql`ALTER TABLE billing_events RENAME TO hidden_billing_events`
     const signals = await readProductSignals(sql, period, previous, null, () => {})
-    expect(Object.keys(signals).sort()).toEqual([`failedJobs`, `signIns`, `signUps`])
+    expect(Object.keys(signals).sort()).toEqual([
+      `billing`,
+      `failedJobs`,
+      `signIns`,
+      `signUps`,
+    ])
     await sql`ALTER TABLE auth_audits RENAME TO hidden_auth_audits`
     const withoutAudits = await readProductSignals(sql, period, previous, null, () => {})
-    expect(Object.keys(withoutAudits)).toEqual([`failedJobs`])
+    expect(Object.keys(withoutAudits)).toEqual([`failedJobs`, `billing`])
+  })
+})
+
+Deno.test(`says which table the billing measures cannot read, and keeps the other counts`, async () => {
+  await withSchema(async (sql) => {
+    await sql`ALTER TABLE billing_invoices RENAME TO hidden_billing_invoices`
+    const failed: string[] = []
+    const signals = await readProductSignals(sql, period, previous, null, (r) => failed.push(r))
+    expect(failed).toEqual([`billing measures need SELECT on billing_invoices`])
+    expect(signals.billing).toBeUndefined()
+    await sql`ALTER TABLE billing_refunds RENAME TO hidden_billing_refunds`
+    await readProductSignals(sql, period, previous, null, (reason) => failed.push(reason))
+    expect(failed[1]).toBe(`billing measures need SELECT on billing_invoices and 1 more`)
+    expect(signals.paymentsSucceeded).toEqual({ current: 0, previous: 0 })
   })
 })
 

@@ -4,7 +4,8 @@
  * `ENV=test` and the read grants they need.
  *
  * - No paths: runs every file in `tests/integration`. On a pull request or with `--changed`, only those
- *   whose imports reach a change (`relatedFlags` in `test.ts`), and says how many it skipped.
+ *   whose imports reach a change or that `READERS` lists for it (`relatedFlags` in `test.ts`), and
+ *   says how many it skipped. A change to the migrations or `schema.sql` runs every file.
  * - File or folder paths (`deno task test:integration tests/integration/notes.integration.test.ts`):
  *   runs only those.
  * - Arguments that start with `-` (`--parallel`, `--filter=…`) go to `deno test`.

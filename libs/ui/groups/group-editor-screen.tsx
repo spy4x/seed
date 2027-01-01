@@ -31,9 +31,8 @@ import { useFreshError } from "@spy4x/preact-ui/use-fresh-error"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import type { PersonTrial, PlanRefusal } from "@domain/billing"
 import type { MoveAllResult } from "./group-move-all.tsx"
-import { type MoveTarget, useWaited } from "../notes/notes-screen.tsx"
+import { FORM_WIDTH, type MoveTarget, useWaited } from "../notes/+lib.ts"
 import { GROUP_PATHS, type Navigate, SCREEN_PATHS } from "../shell/progressive.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
 import {
   EMPTY_GROUP_DRAFT,
   GroupDetailsText,
