@@ -6,7 +6,12 @@
  * @module
  */
 
-import { type Catalog, createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
+import {
+  type Catalog,
+  createTranslator,
+  createTranslatorCache,
+  type Translator,
+} from "@spy4x/platform/universal/i18n"
 import type { Language } from "@domain/identity"
 import en from "@i18n/app/en.ts"
 import ru from "@i18n/app/ru.ts"
@@ -29,17 +34,11 @@ const CATALOGS: Record<Language, Catalog> = {
   ja,
   "zh-CN": zhCN,
 }
-const translators = new Map<Language, Translator<string>>()
-
 /** The `app` catalog in `language`, made on first use. */
-export function translatorFor(language: Language): Translator<string> {
-  let translator = translators.get(language)
-  if (!translator) {
-    translator = createTranslator({
+export const translatorFor: (language: Language) => Translator<string> = createTranslatorCache(
+  (language: Language) =>
+    createTranslator({
       language,
       catalogs: [{ source: en, translation: language === `en` ? undefined : CATALOGS[language] }],
-    })
-    translators.set(language, translator)
-  }
-  return translator
-}
+    }),
+)
