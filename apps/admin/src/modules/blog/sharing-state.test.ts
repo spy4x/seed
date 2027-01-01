@@ -51,6 +51,7 @@ function sharingOf(share: BlogShare): AdminBlogSharingResponse {
     visits: null,
     posting: false,
     reading: false,
+    scheduledAt: null,
   }
   return {
     post: {

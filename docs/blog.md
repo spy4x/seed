@@ -233,9 +233,19 @@ topic as its tag, the cover, and an "Originally published at" line.
 ## Automatic posts
 
 The operator API stores `copyDelayDays` separately for each full-copy channel. It accepts 0 to 365
-whole days. For example, `3` records a three-day delay to give the original time to be discovered.
-Omit it to keep the current value or start at zero on creation. Switching to a link clears it.
-Jobs still queue immediately. A delay cannot guarantee which page a search engine indexes first.
+whole days. For example, `3` delays the copy by 72 hours from `published_at`; `0` queues
+immediately. Omit it to keep the current value or start at zero on creation. Switching to a link
+clears it.
+
+Both full-copy jobs (`blog.crosspost` for Dev.to and `blog.post-hashnode` for Hashnode) schedule
+from `published_at` plus `copyDelayDays` days and enforce the delay at run time too, so retries and
+early runs (such as "Run now") still wait until the scheduled time; cancelling the waiting job stops
+it. If a post is queued late, the remaining time is counted from `published_at`, and a post already
+past its delay queues immediately. Link posts and newsletters stay immediate.
+`GET /api/admin/blog/posts/:id/sharing` reports `scheduledAt` only for a matching waiting delayed
+copy. A delay only gives the original a head start and cannot guarantee which page a search engine
+indexes first, because search engines crawl and index on their own schedule (canonical URLs still
+point to the original).
 
 A channel of a kind Seed can post to (Dev.to, Telegram, Mastodon, Bluesky, Hashnode and LinkedIn)
 has a "Post automatically" switch, on for a new channel. With it on, a post that goes live goes to

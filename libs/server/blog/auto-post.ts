@@ -1,4 +1,5 @@
 import type postgres from "postgres"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type AutoPostChannel,
@@ -31,6 +32,7 @@ export interface AutoPostChannelRow extends AutoPostChannel {
   address: string
   utmSource: string
   addUtm: boolean
+  copyDelayDays: number
 }
 
 /** Everything a poster needs to post one post to one channel. */
@@ -172,7 +174,42 @@ function toChannel(row: ChannelRow): AutoPostChannelRow {
 }
 
 const CHANNEL_COLUMNS = `id, kind, address, utm_source, add_utm, languages, starts_at, archived_at,
-  auto_post`
+  auto_post, copy_delay_days`
+
+/** When a delayed automatic copy is due, or `null` when it runs immediately. */
+export function copyDueAt(publishedAt: Date | null, copyDelayDays: number): Date | null {
+  if (publishedAt === null || copyDelayDays <= 0) return null
+  return new Date(publishedAt.getTime() + copyDelayDays * ONE_DAY_IN_MILLISECONDS)
+}
+
+/**
+ * Queues a copy job for `at` on the database clock, or immediately when `at` is `null` or
+ * already passed. A closed run holding the same version key gets the next free millisecond while
+ * keeping `available_at` at `at`.
+ */
+export async function enqueueCopyJob(
+  sql: postgres.Sql | postgres.TransactionSql,
+  kind: string,
+  aboutId: string,
+  at: Date | null,
+): Promise<string> {
+  if (at === null) return await enqueueJob(sql, kind, aboutId, { inMs: 0 })
+  const [{ future }] = await sql<{ future: boolean }[]>`SELECT ${at} > now() AS future`
+  if (!future) return await enqueueJob(sql, kind, aboutId, { inMs: 0 })
+  let key = at.getTime()
+  while (
+    (await sql`
+      SELECT 1 FROM outbox_events
+      WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${aboutId}
+        AND event_kind = ${kind} AND aggregate_version = ${key}
+    `).length > 0
+  ) key++
+  const id = await enqueueJob(sql, kind, aboutId, { at: new Date(key) })
+  if (key !== at.getTime()) {
+    await sql`UPDATE outbox_events SET available_at = ${at} WHERE id = ${id}`
+  }
+  return id
+}
 
 /**
  * The channels of `kinds` that live `post` is posted to by itself now ({@link blogAutoPostTargets}).
@@ -196,13 +233,14 @@ export async function queueAutoPost(
   sql: postgres.Sql | postgres.TransactionSql,
   kind: BlogPostJobKind,
   shareId: string,
+  at: Date | null = null,
 ): Promise<void> {
   const [waiting] = await sql`
     SELECT 1 FROM outbox_events
     WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${shareId}
       AND event_kind = ${BLOG_POST_JOBS[kind]} AND processed_at IS NULL
   `
-  if (!waiting) await enqueueJob(sql as postgres.Sql, BLOG_POST_JOBS[kind], shareId, { inMs: 0 })
+  if (!waiting) await enqueueCopyJob(sql, BLOG_POST_JOBS[kind], shareId, at)
 }
 
 /**
@@ -221,7 +259,12 @@ export async function queueAutoPosts(
       ON CONFLICT (post_id, channel_id) DO UPDATE SET automatic = true, updated_at = now()
       RETURNING id
     `
-    await queueAutoPost(tx, channel.kind as BlogPostJobKind, share.id)
+    await queueAutoPost(
+      tx,
+      channel.kind as BlogPostJobKind,
+      share.id,
+      copyDueAt(post.publishedAt, channel.copyDelayDays),
+    )
   }
   return targets.length
 }
@@ -302,6 +345,20 @@ export function autoPostJob(kind: BlogPostJobKind, deps: AutoPostJobDeps): JobHa
       const fits = (await autoPostTargets(tx, post, [kind]))
         .find((channel) => channel.id === share.channelId)
       if (!fits) return null
+      const dueAt = copyDueAt(post.publishedAt, fits.copyDelayDays)
+      if (dueAt !== null) {
+        const [{ due }] = await tx<{ due: boolean }[]>`SELECT ${dueAt} <= now() AS due`
+        if (!due) {
+          const [waiting] = await tx`
+            SELECT 1 FROM outbox_events
+            WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${share.id}
+              AND event_kind = ${BLOG_POST_JOBS[kind]} AND id <> ${event.id}
+              AND processed_at IS NULL
+          `
+          if (!waiting) await enqueueCopyJob(tx, BLOG_POST_JOBS[kind], share.id, dueAt)
+          return null
+        }
+      }
       if (deps.poster === null || deps.siteUrl === null) {
         const missing = deps.poster === null ? `its key is unset` : `MPA_DOMAIN is unset`
         deps.log(`blog post ${post.id}: no automatic ${kind} post: ${missing}`)
