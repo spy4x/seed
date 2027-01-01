@@ -933,6 +933,8 @@ CREATE TABLE notifications (
 
 -- A person's inbox: their notifications, newest first, paged by id.
 CREATE INDEX idx_notifications_user_id_desc ON notifications (user_id, id DESC);
+-- The rolling invitation alert limit looks up one recipient's recent invitations.
+CREATE INDEX idx_notifications_user_kind_created ON notifications (user_id, kind, created_at);
 -- The bell's number: only unread rows, so it stays cheap in a long inbox.
 CREATE INDEX idx_notifications_unread ON notifications (user_id) WHERE read_at IS NULL;
 -- The retention job: read rows past their 90 days, across every user.
