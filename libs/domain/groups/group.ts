@@ -71,6 +71,13 @@ export type GroupErrorCode =
   | "UPLOAD_NOT_FOUND"
   | "USER_NOT_ACTIVE"
 
+/** A competing write held the group past the wait limit. */
+export class GroupBusyError extends Error {
+  constructor() {
+    super(`The group is busy. Try again in a few seconds.`)
+  }
+}
+
 export class GroupError extends Error {
   constructor(
     public readonly code: GroupErrorCode,
