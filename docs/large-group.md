@@ -271,7 +271,7 @@ list in that time, so it gets faster as the list grows. Only the steady run coun
 scroll budget.
 
 All three steady runs missed the budget on a busy host (16 logical CPUs). The runs below show that
-the host caused it, not the list.
+on a desktop the host caused it, not the list. The emulated phone has not been repeated.
 
 ### Browser at CPU priority, 2026-12-30
 

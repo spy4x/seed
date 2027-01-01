@@ -152,7 +152,9 @@ from these steps.
 11. In `apps/spa/src/views/GuestViews.tsx`, delete the `checkGuestQueue` import and make the queue
     `GuestTakenView` reads always `empty`. In `libs/ui/auth/guest-keep-screens.tsx`, the question
     before a move and the line about unsent changes in the delete question can then go. In
-    `e2e/guest.e2e.ts`, delete the test about a guest with an unsent edit.
+    `e2e/guest.e2e.ts`, delete the test about a guest with an unsent edit. In
+    `apps/spa/src/views/approval-return.test.tsx`, drop the `databases` and `offline` options in
+    `guestWithNothingUnsent`.
 12. Delete the specs `e2e/offline.e2e.ts`, `e2e/local-data.e2e.ts`, `e2e/search-offline.e2e.ts`,
     `e2e/tags-offline.e2e.ts` and `e2e/notes-restore-offline.e2e.ts`, and their names in
     `OFFLINE_SPECS` of `infra/scripts/e2e-local-plan.ts`.

@@ -167,7 +167,7 @@ test.describe("the admin audit log", () => {
           .evaluate(fits),
       ).toBe(true)
 
-      // A full IPv4 address stays on one line, on the narrowest screen that shows its column.
+      // An IPv4 address stays on one line on a tablet-width screen (768 px).
       await ops.setViewportSize({ width: 768, height: 800 })
       await showAddress("192.0.2.123")
       await expect(addressCell).toHaveText("192.0.2.123")

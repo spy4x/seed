@@ -640,7 +640,8 @@ describe("the blog editor", () => {
       coverFile: null,
     }
     const value = { ...blogDraftOf(saved), language: "de" as const }
-    // The last one, so a website that serves several never picks its default here.
+    // The last one, so a website that serves another language besides its default and German does
+    // not pick its default here.
     const other = SITE_LANGUAGES.findLast((language) => language !== value.language)!
     await mount(
       <AdminBlogEditorScreen {...editorProps(calls, { value, originals: [english, german] })} />,
