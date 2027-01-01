@@ -170,6 +170,7 @@ test.describe(`without JavaScript`, () => {
       `Contact links`,
       `Catalog`,
       `Feedback`,
+      `Search insights`,
       `Audit log`,
       `Jobs`,
       `Imports`,
