@@ -25,6 +25,7 @@ export default {
   "Field.domain": "This isn't the kind of value expected here.",
   "Field.duplicateId": "Two entries have the same ID. Reload the page.",
   "Field.duplicateSize": "This size is already in the list.",
+  "Field.email": "Enter a valid e-mail address",
   "Field.exactLength": {
     "one": "Use exactly {count} character.",
     "other": "Use exactly {count} characters.",

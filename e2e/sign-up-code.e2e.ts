@@ -41,6 +41,30 @@ async function expectSameLabel(page: Page, request: APIRequestContext, email: st
     .toBeGreaterThan(1)
 }
 
+test(`sign-up puts focus on the email the server refused`, async ({ page }) => {
+  const email = page.locator(`[data-e2e=auth-form-login]`)
+  await gotoApp(page, `/sign-up`, email)
+  await email.fill(`ada@example`)
+  await page.locator(`[data-e2e=auth-form-password]`).fill(password)
+  await page.locator(`[data-e2e=auth-form-submit]`).click()
+  await expect(page.locator(`[data-e2e=auth-form-error]`)).toHaveText(
+    `Enter a valid e-mail address`,
+  )
+  expect(await email.getAttribute(`aria-invalid`)).toBe(`true`)
+  await expect(email).toBeFocused()
+  await expect(email).toHaveAccessibleDescription(`Enter a valid e-mail address`)
+})
+
+test(`sign-up puts focus on the blank email after Start again`, async ({ page }) => {
+  const restart = page.getByRole(`link`, { name: `Start again` })
+  await gotoApp(page, `/sign-up/code?next=%2Fprofile`, restart)
+  await restart.press(`Enter`)
+  await expect(page).toHaveURL(`/sign-up?next=%2Fprofile`)
+  const email = page.locator(`[data-e2e=auth-form-login]`)
+  await expect(email).toHaveValue(``)
+  await expect(email).toBeFocused()
+})
+
 test("the first sign-up code makes a new one wait, also after a reload", async ({ page, request }) => {
   const email = `e2e-sign-up-wait-${uuidV7().slice(-8)}@example.com`
   await cleanup(request, email)
