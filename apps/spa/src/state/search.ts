@@ -37,23 +37,41 @@ export interface NoteSearchSources {
 
 /**
  * The palette's note search. With the empty query it answers the selected group's most recent
- * notes, from what the page already holds. Otherwise it asks the server, and when the server
- * cannot be reached (no connection, or a proxy answering for it) it searches the notes saved on
- * this device instead, in the person's current groups only, and says so with `onDevice`. A refusal
- * of the server, such as the rate limit, rejects: the palette shows it under Notes.
+ * notes, from what the page already holds. Otherwise it asks the server, and when `show` is
+ * given while online it also searches the notes saved on this device in parallel, calling `show`
+ * once with any matches found (marked `onDevice: false` while the server is still asked) before
+ * the server answers. When the server cannot be reached (no connection, or a proxy answering for
+ * it) it returns the notes saved on this device instead, in the person's current groups only,
+ * reusing the search started for `show`, and says so with `onDevice`. A refusal of the server,
+ * such as the rate limit, rejects: the palette shows it under Notes.
  */
 export function createNoteSearch(
   sources: NoteSearchSources,
-): (query: string, signal: AbortSignal) => Promise<SearchNotesAnswer> {
+): (
+  query: string,
+  signal: AbortSignal,
+  show?: (answer: SearchNotesAnswer) => void,
+) => Promise<SearchNotesAnswer> {
   const indexOf = noteIndex(sources)
-  return async (query, signal) => {
+  return async (query, signal, show) => {
     if (query === "") return { notes: await recentNotes(sources), onDevice: !sources.canCall() }
     if (sources.canCall()) {
+      let settled = false
+      const server = sources.server(query, signal)
+      const device = show ? notesOnDevice(indexOf, query) : undefined
+      if (show && device) {
+        void device.then((notes) => {
+          if (!settled && !signal.aborted && notes.length > 0) show({ notes, onDevice: false })
+        }, () => {})
+      }
       try {
-        const answer = await sources.server(query, signal)
+        const answer = await server
+        settled = true
         return { notes: answer.notes.map(fromWire), onDevice: false }
       } catch (error) {
+        settled = true
         if (signal.aborted || !(isUnreachable(error) || isProxyAnswer(error))) throw error
+        return { notes: await (device ?? notesOnDevice(indexOf, query)), onDevice: true }
       }
     }
     return { notes: await notesOnDevice(indexOf, query), onDevice: true }
