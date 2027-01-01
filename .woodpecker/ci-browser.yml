@@ -228,7 +228,9 @@ steps:
     # fall below its thread count, up to 8 minutes for a full run and 3 for a pull request's quick
     # run. Measure either way and print the load at the end and its peak (spy4x/seed#1702). When
     # only performance failed in a quick run or on a busy host, wait again and measure the failed
-    # pages once more; that result decides (spy4x/seed#1710, spy4x/seed#2533, spy4x/seed#3863).
+    # pages once more. If the second measurement fails only on performance and the host stayed
+    # busy, it logs an inconclusive warning instead of failing; any other failure is final
+    # (spy4x/seed#1710, spy4x/seed#2533, spy4x/seed#3863, spy4x/seed#3939).
     # A pull request measures only the pages in apps/mpa/lighthouse/quick.ts, one run each
     # (`LIGHTHOUSE_PAGES=quick`, spy4x/seed#876), against the same scores: 1.3 minutes in its first
     # run (spy4x/seed#877). The nightly run and a tag measure every page three times, which took a
