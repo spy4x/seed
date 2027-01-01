@@ -3,6 +3,7 @@ import type postgres from "postgres"
 import { GROUP_IMPORT_PART_BYTES, GroupRole } from "@domain/groups"
 import {
   IMPORT_FILE_MAX_BYTES,
+  IMPORT_PENDING_BYTES_MAX,
   IMPORT_PENDING_MAX,
   ImportCancelCommand,
   ImportCheckQuery,
@@ -276,7 +277,7 @@ Deno.test("import uploads: they count towards the group's waiting imports, not t
     }
     await sql`UPDATE imports SET file_size = 3000000000`
     expect((await own.get(ids[0])).fileSize).toBe(3_000_000_000)
-    const late = await own.send(csv(`Late`))
+    const late = await own.send(new Uint8Array(IMPORT_PENDING_BYTES_MAX + 1))
     expect(await codeOf(own.complete(late))).toBe(`UPLOADS_PENDING`)
     await sql`DELETE FROM imports WHERE id = ${ids[0]}`
     const whole = await own.api.create(
