@@ -211,41 +211,42 @@ describe("group activity panel", () => {
     expect(link).toMatch(/class="[^"]*\bmin-h-11\b/)
   })
 
-  it("asks for the next page when 'Load more' is pressed, and only while more exist", async () => {
+  it("keeps Load more focused and ignores repeat presses until the next page settles", async () => {
     let asked = 0
     const root = document.createElement("div")
     document.body.append(root)
-    await act(() =>
-      render(
-        <GroupActivityPanel
-          events={[row(1)]}
-          loading={false}
-          error={null}
-          hasMore
-          onLoadMore={() => asked++}
-        />,
-        root,
-      )
-    )
-    const more = root.querySelector<HTMLElement>(`[data-e2e="activity-more"]`)!
+    const props = {
+      events: [row(1)],
+      loading: false,
+      error: null,
+      hasMore: true,
+      onLoadMore: () => asked++,
+    }
+    await act(() => render(<GroupActivityPanel {...props} />, root))
+    const more = root.querySelector<HTMLButtonElement>(`[data-e2e="activity-more"]`)!
+    more.focus()
     await act(() => more.click())
     expect(asked).toBe(1)
 
-    await act(() =>
-      render(
-        <GroupActivityPanel
-          events={[row(1)]}
-          loading={false}
-          error={null}
-          hasMore={false}
-          onLoadMore={() => asked++}
-        />,
-        root,
-      )
-    )
+    for (const error of ["Offline.", null]) {
+      const requests = asked
+      await act(() => render(<GroupActivityPanel {...props} loadingMore />, root))
+      expect(more.disabled).toBe(false)
+      expect(more.getAttribute("aria-busy")).toBe("true")
+      expect(document.activeElement).toBe(more)
+      await act(() => more.click())
+      expect(asked).toBe(requests)
+
+      await act(() => render(<GroupActivityPanel {...props} error={error} />, root))
+      expect(document.activeElement).toBe(more)
+      await act(() => more.click())
+      expect(asked).toBe(requests + 1)
+    }
+
+    await act(() => render(<GroupActivityPanel {...props} hasMore={false} />, root))
     expect(root.querySelector(`[data-e2e="activity-more"]`)).toBeNull()
     await act(() => render(null, root))
-    document.body.innerHTML = ""
+    root.remove()
   })
 })
 
