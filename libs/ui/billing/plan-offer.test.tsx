@@ -297,9 +297,9 @@ describe("a plan sold for one payment on the billing tab", () => {
     expect(find("billing-owned-subscription")!.textContent).toBe(
       "Your subscription ends on 24 December 2026 and is not charged again.",
     )
-    expect(find("billing-row-card")).toBeNull()
-    expect(find("billing-row-cancel")).toBeNull()
-    expect(find("billing-row-invoices")).not.toBeNull()
+    expect(find("billing-row-card") === null).toBe(true)
+    expect(find("billing-row-cancel") === null).toBe(true)
+    expect(find("billing-row-invoices") !== null).toBe(true)
   })
 
   it("lets an owner cancel a subscription that still renews, saying they lose nothing", async () => {
