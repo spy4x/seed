@@ -93,6 +93,8 @@ export interface VideoSendRow {
   uploadUrl: string | null
   /** External channel video id once uploaded (such as YouTube's video id). */
   externalVideoId: string | null
+  captionsSent: boolean
+  thumbnailSent: boolean
   /** The newest sent long video URL on the same channel, when this send is a Short. */
   longVideoUrl: string | null
 }
@@ -196,6 +198,8 @@ export interface PostVideoSendRows {
   saveUploadUrl(sendId: string, uploadUrl: string): Promise<void>
   /** Saves a queued send's external video id once the upload completes. */
   saveExternalVideoId(sendId: string, externalVideoId: string): Promise<void>
+  markCaptionsSent(sendId: string): Promise<void>
+  markThumbnailSent(sendId: string): Promise<void>
   /** Settles queued send `sendId`: sent at `url`, or withdrawn or failed with `error`. */
   settle(
     sendId: string,
@@ -279,6 +283,12 @@ export function postVideoSendRows(
   async function detail(postId: string, kind: PostVideoKind): Promise<PostVideoDetail> {
     const [video] = (await rows.list(postId)).filter((v) => v.kind === kind)
     return video
+  }
+
+  async function updateQueued(id: string, patch: Record<string, string | postgres.Fragment>) {
+    await sql`UPDATE post_video_sends SET ${
+      sql(patch)
+    }, updated_at = CURRENT_TIMESTAMP WHERE id = ${id} AND status = ${PostVideoSendStatus.QUEUED}`
   }
 
   const rows: PostVideoSendRows = {
@@ -504,6 +514,8 @@ export function postVideoSendRows(
     async lockSend(sendId) {
       const [row] = await sql<LockedSendRow[]>`
         SELECT s.id, s.status, s.cut_version, s.attempted_at, s.upload_url, s.external_video_id,
+          s.captions_sent_at IS NOT NULL AS captions_sent,
+          s.thumbnail_sent_at IS NOT NULL AS thumbnail_sent,
           c.id AS channel_id, c.name AS channel_name, c.kind AS channel_kind,
           c.address AS channel_address, c.utm_source AS channel_utm_source,
           c.add_utm AS channel_add_utm, c.archived_at IS NOT NULL AS channel_archived,
@@ -571,6 +583,8 @@ export function postVideoSendRows(
         attemptedAt: row.attemptedAt,
         uploadUrl: row.uploadUrl,
         externalVideoId: row.externalVideoId,
+        captionsSent: row.captionsSent,
+        thumbnailSent: row.thumbnailSent,
         longVideoUrl: row.longVideoUrl,
       }
     },
@@ -583,21 +597,11 @@ export function postVideoSendRows(
       `
     },
 
-    async saveUploadUrl(sendId, uploadUrl) {
-      await sql`
-        UPDATE post_video_sends SET upload_url = ${uploadUrl},
-          updated_at = CURRENT_TIMESTAMP
-        WHERE id = ${sendId} AND status = ${PostVideoSendStatus.QUEUED}
-      `
-    },
-
-    async saveExternalVideoId(sendId, externalVideoId) {
-      await sql`
-        UPDATE post_video_sends SET external_video_id = ${externalVideoId.slice(0, 100)},
-          updated_at = CURRENT_TIMESTAMP
-        WHERE id = ${sendId} AND status = ${PostVideoSendStatus.QUEUED}
-      `
-    },
+    saveUploadUrl: (id, url) => updateQueued(id, { upload_url: url }),
+    saveExternalVideoId: (id, extId) =>
+      updateQueued(id, { external_video_id: extId.slice(0, 100) }),
+    markCaptionsSent: (id) => updateQueued(id, { captions_sent_at: sql`CURRENT_TIMESTAMP` }),
+    markThumbnailSent: (id) => updateQueued(id, { thumbnail_sent_at: sql`CURRENT_TIMESTAMP` }),
 
     async settle(sendId, status, outcome) {
       const url = outcome && `url` in outcome ? outcome.url.slice(0, 2000) : null
@@ -717,6 +721,8 @@ interface LockedSendRow {
   attemptedAt: Date | null
   uploadUrl: string | null
   externalVideoId: string | null
+  captionsSent: boolean
+  thumbnailSent: boolean
   channelId: string
   channelName: string
   channelKind: BlogChannelKind
