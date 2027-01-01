@@ -285,6 +285,13 @@ since the last sync, including new features in every language's joining file. Ke
 and their lock lines. Run `deno task test i18n/i18n.test.ts` and `deno task i18n:pending`, then
 stage the result with `git add -A -- i18n/app`.
 
+For conflicts in flat website catalogs, follow the same steps with `i18n/site` in place of
+`i18n/app` and run `deno task i18n:split site`. Replace copy by page, such as `i18n/site/home/`
+or `i18n/site/pricing/`. See the [website folder list](start-a-product.md) for shared copy.
+Add a folder to `.seed/skip` only if the product owns all its text and has replaced or removed
+every page using it. Otherwise a later Seed page could ask for a key missing even in English.
+If you delete a folder, remove its import and spread from every `i18n/site/<language>.ts`.
+
 Leave `refs/seed/tip` unchanged until you finish. Only after resolving and staging every
 conflict, or verifying that every change was skipped, record the commit yourself:
 
