@@ -178,7 +178,7 @@ export const GROUPS: TestGroup[] = [
   },
   // These inputs trigger a full run on change, so their tests can still use --related.
   {
-    flags: [`--allow-read=deno.jsonc,deno.lock,libs/server/db/migrations,.woodpecker`],
+    flags: [`--allow-read=deno.jsonc,deno.lock,.woodpecker`],
     paths: [
       `tests/dependency-age.test.ts`,
       `tests/ci-images.test.ts`,
@@ -470,7 +470,6 @@ export const RUN_ALL = [
   `deno.lock`,
   `package.json`,
   `.woodpecker`,
-  `libs/server/db/migrations`,
   `libs/server/db/schema.sql`,
   `libs/server/blog/seed-posts`,
   `e2e/fixtures`,
@@ -483,8 +482,10 @@ export const RUN_ALL = [
 ]
 
 /** Whether a change to `path` runs every test. */
-export function runsAll(path: string): boolean {
-  return /(^|\/)deno\.jsonc?$/.test(path) || RUN_ALL.some((root) => covers(root, path))
+export function runsAll(path: string, extraRunAll: readonly string[] = []): boolean {
+  return /(^|\/)deno\.jsonc?$/.test(path) ||
+    RUN_ALL.some((root) => covers(root, path)) ||
+    extraRunAll.some((root) => covers(root, path))
 }
 
 /**
@@ -496,7 +497,7 @@ export function selectable(group: TestGroup): boolean {
   return group.flags.every((flag) =>
     flag.startsWith(`--allow-env`) ||
     flag.startsWith(`--allow-read=`) &&
-      flag.slice(`--allow-read=`.length).split(`,`).every(runsAll) ||
+      flag.slice(`--allow-read=`.length).split(`,`).every((path) => runsAll(path)) ||
     flag.startsWith(`--preload=`) && runsAll(flag.slice(`--preload=`.length))
   )
 }
@@ -518,8 +519,11 @@ export function changesOf(output: string): Change[] {
 }
 
 /** Why every test runs for `changes`, or undefined when only the files they reach need to. */
-export function runAllReason(changes: Change[]): string | undefined {
-  const unseen = changes.find((change) => runsAll(change.path))
+export function runAllReason(
+  changes: Change[],
+  extraRunAll: readonly string[] = [],
+): string | undefined {
+  const unseen = changes.find((change) => runsAll(change.path, extraRunAll))
   if (unseen) return `${unseen.path} changed, which the import graph cannot see`
   if (!changes.some((change) => !change.deleted)) return `no changed file is left to trace`
 }
@@ -548,6 +552,7 @@ export async function relatedFlags(
   local: boolean,
   env = (name: string) => Deno.env.get(name),
   run = git,
+  extraRunAll: readonly string[] = [],
 ): Promise<{ flags: string[]; note?: string }> {
   const event = env(`CI_PIPELINE_EVENT`) ?? ``
   const target = PULL_REQUEST_EVENTS.includes(event) && env(`CI_COMMIT_TARGET_BRANCH`)
@@ -587,7 +592,7 @@ export async function relatedFlags(
   } else {
     return { flags: [] }
   }
-  const reason = runAllReason(changes)
+  const reason = runAllReason(changes, extraRunAll)
   if (reason) return { flags: [], note: `every test runs: ${reason}` }
   return {
     flags: changes.filter((change) => !change.deleted).map((change) => `--related=${change.path}`),

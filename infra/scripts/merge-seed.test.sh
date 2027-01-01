@@ -93,7 +93,7 @@ runs="[$passed,{\"id\":3,\"conclusion\":\"skipped\",\"app\":{\"slug\":\"github-a
 runs='[{"id":4,"conclusion":"success","app":{"slug":"other"}}]' blocked
 offline=yes blocked
 offline_runs=yes blocked
-stale=yes blocked # A migration merged since CI now sorts after one of this pull request's.
+stale=yes blocked # An invalid or backdated migration blocks merge.
 [[ ! -e $HOME/merged && ! -e $HOME/.local/state/seed-merge/last ]]
 interrupted=yes blocked
 moved=yes merged=false blocked

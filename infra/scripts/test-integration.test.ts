@@ -77,5 +77,6 @@ Deno.test("consumes --changed only as a task flag and respects explicit integrat
 })
 
 Deno.test("runs every integration test when a file they read from disk changes", () => {
-  for (const path of READS) expect(runsAll(path)).toBe(true)
+  for (const path of READS) expect(runsAll(path, READS)).toBe(true)
+  expect(runsAll(`libs/server/db/migrations/2027_01_01_180000_probe.sql`)).toBe(false)
 })

@@ -52,14 +52,14 @@ export PR_IS_MINE_STATE
 PR_IS_MINE_STATE=$(mktemp -d)
 trap 'find "$PR_IS_MINE_STATE" -delete' EXIT
 "$HOME/sync/code/dotfiles/tools/pr-is-mine.sh" "$repo" "$1" "$PWD"
-# A migration merged since this PR's CI run can sort after one of its own, with no git conflict.
+# A migration must be valid, not deleted/renamed, and ordered after its branch's fork point.
 # The test reads the files on disk, while GitHub merges the commit. The flag overrides a git config
 # that hides untracked files.
 changed=$(git status --porcelain --untracked-files=all -- \
   libs/server/db/migrations tests/migration-names.test.ts infra/scripts/{early-guards,git-at}.ts)
 [[ -z $changed ]] || stop "Commit or undo the changes to the migrations and their test, then push."
 deno task test tests/migration-names.test.ts ||
-  stop "Rename the migration as the test says, push and let CI run again."
+  stop "Fix the migration naming problem the test reports, push and let CI run again."
 # Even a failed command can mean GitHub merged but its response was lost.
 echo "$1" > "$dir/attempt"
 mv "$dir/attempt" "$dir/last"

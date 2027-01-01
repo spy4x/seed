@@ -44,7 +44,6 @@ Deno.test("runs every test when a change is one the import graph cannot see", ()
       `apps/api/deno.json`,
       `package.json`,
       `.woodpecker/ci.yml`,
-      `libs/server/db/migrations/2026_11_03_0001_users_onboarding.sql`,
       `libs/server/db/schema.sql`,
       `libs/server/blog/seed-posts/en/hello.md`,
       `e2e/fixtures/app.ts`,
@@ -59,6 +58,12 @@ Deno.test("runs every test when a change is one the import graph cannot see", ()
     expect(runAllReason([view, { path, deleted: false }])).toContain(path)
   }
   expect(runAllReason([{ path: `apps/spa/src/views/notes.tsx`, deleted: false }])).toBeUndefined()
+  expect(
+    runAllReason([{
+      path: `libs/server/db/migrations/2027_01_01_180000_probe.sql`,
+      deleted: false,
+    }]),
+  ).toBeUndefined()
 })
 
 Deno.test("runs every test when no changed file is left to trace", () => {

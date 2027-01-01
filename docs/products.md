@@ -210,11 +210,15 @@ GitHub token with it again.
 
 ### Migrations
 
-Seed and the product share a counter. Never rename a migration already on the product's `main`.
+New Seed and product migrations use UTC timestamps (`YYYY_MM_DD_HHMMSS_words_in_snake_case.sql`).
+Existing legacy counter files (`YYYY_MM_DD_NNNN_*`) stay untouched and always run before UTC
+timestamp files under era-aware ordering (`compareMigrationFiles`). Never rename a migration
+already on the product's `main`.
+
 After the patch, run `git fetch origin main` and `deno task test tests/migration-names.test.ts`.
-Apply the suggested moves to the incoming files as one batch, in the order printed. Moving only
-the first file can put a table change before the file that creates the table. Update any tests
-that name the moved files and rerun the check.
+It checks that new migrations have a valid UTC timestamp no more than 1 hour in the future, share
+no recorded stem, and sort after the newest migration at the branch's fork point. Parallel
+migrations with distinct UTC timestamps do not need renumbering.
 
 An incoming migration may add a column or table that the product already added in a migration of its
 own. Applying both fails, so delete the incoming file and list it in `.seed/skip`. First copy
