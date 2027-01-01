@@ -51,11 +51,16 @@ Deno.test(`e2e-full starts after ci-browser alone, whether that succeeded or fai
 
 Deno.test(`e2e-full's deadline, the offline pass and setup fit in a workflow's 90 minutes`, async () => {
   const { steps } = await workflow(`e2e-full`)
-  const first = Number(steps[`e2e-full`].environment?.E2E_LOCAL_TIMEOUT)
-  const offline = 300
+  const { environment } = steps[`e2e-full`]
+  const first = Number(environment?.E2E_LOCAL_TIMEOUT)
+  const offline = environment?.E2E_OFFLINE_TIMEOUT
   const setupAndShutdown = 600
   expect(
-    first + offline + setupAndShutdown,
+    offline,
+    `In .woodpecker/e2e-full.yml, set E2E_OFFLINE_TIMEOUT to "600" for the offline pass.`,
+  ).toBe(`600`)
+  expect(
+    first + Number(offline) + setupAndShutdown,
     `In .woodpecker/e2e-full.yml, lower E2E_LOCAL_TIMEOUT so the step ends within 90 minutes.`,
   ).toBeLessThanOrEqual(5400)
 })
@@ -122,7 +127,11 @@ Deno.test(`the switched specs run nightly as e2e-full does, on copies of ci.yml'
   const { steps, services } = await workflow(`e2e-switched`)
   const full = await workflow(`e2e-full`)
   const step = full.steps[`e2e-full`]
-  const { E2E_LOCAL_TIMEOUT: _deadline, ...environment } = step.environment!
+  const {
+    E2E_LOCAL_TIMEOUT: _deadline,
+    E2E_OFFLINE_TIMEOUT: _offline,
+    ...environment
+  } = step.environment!
   expect(Object.keys(steps)).toEqual([`e2e-switched`])
   expect(steps[`e2e-switched`]).toEqual({
     image: step.image,
