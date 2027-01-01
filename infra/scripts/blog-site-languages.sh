@@ -9,6 +9,9 @@ trap 'exit 130' INT TERM
 git ls-files -z --cached --others --exclude-standard |
   tar --null -T - -cf - | tar -xf - -C "$copy"
 if [ -f linked.txt ]; then cp -a vendor "$copy/"; fi
+# Copy node_modules whole (not linked: other CI steps share the checkout's) so Deno does not
+# download every npm package from scratch.
+if [ -d node_modules ]; then cp -a node_modules "$copy/"; fi
 cd "$copy"
 
 preferences=libs/domain/identity/preferences.ts
@@ -18,6 +21,27 @@ grep -Fxq "$declaration" "$preferences" || {
   echo "Update the SITE_LANGUAGES replacement in infra/scripts/blog-site-languages.sh for $preferences" >&2
   exit 1
 }
+
+retry() {
+  local delay
+  for delay in 10 30; do
+    if timeout 300 "$@"; then return 0; fi
+    sleep "$delay"
+  done
+  timeout 300 "$@"
+}
+
+if [ ! -d node_modules ]; then
+  if [ -f linked.txt ]; then
+    # linked.sh already retries the install.
+    sh infra/scripts/linked.sh install
+  else
+    retry deno install --frozen
+  fi
+fi
+if [ ! -f linked.txt ]; then
+  retry deno cache --frozen libs/domain/blog/+lib.test.ts tests/integration/blog.integration.test.ts
+fi
 
 deno task test libs/domain/blog/+lib.test.ts
 # The German feed and live translations also check reads outside the default language.
