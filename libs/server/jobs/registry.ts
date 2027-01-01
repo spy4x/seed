@@ -426,15 +426,15 @@ export const JOBS: readonly JobDefinition[] = [
     kind: IMAGE_PROCESS_JOB,
     label: `Image processing: preview`,
     about: { image: true },
-    handler: ({ sql, files, imageScratch }) =>
-      imageProcessJob({ sql, files, scratch: imageScratch }),
+    handler: ({ sql, files, imageScratch, log }) =>
+      imageProcessJob({ sql, files, scratch: imageScratch, log }),
   }),
   defineJob({
     kind: IMAGE_WIDTHS_JOB,
     label: `Image processing: larger sizes`,
     about: { image: true },
-    handler: ({ sql, files, imageScratch }) =>
-      imageWidthsJob({ sql, files, scratch: imageScratch }),
+    handler: ({ sql, files, imageScratch, log }) =>
+      imageWidthsJob({ sql, files, scratch: imageScratch, log }),
   }),
   defineJob({
     kind: DATA_EXPORT_BUILD_JOB,
