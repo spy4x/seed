@@ -8,7 +8,7 @@ import {
 } from "@spy4x/preact-system/auth-form"
 import { IconChevronDown } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
-import { AuthCard } from "./auth-card.tsx"
+import { AuthCard } from "../shell/auth-card.tsx"
 import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
 import { Stack } from "@spy4x/preact-ui/layout"
@@ -639,7 +639,8 @@ export function AuthScreen(
       </div>
       {
         // Beside the form, not in its footer: the footer's box would add a gap under the submit.
-        // Sign-up and "Email me a code" send its value; a sign-in by password ignores it.
+        // Sign-up and a code sent directly from here send its value. A sign-in by password and
+        // opening the code form ignore it.
         screen !== "one-time-code" && honeypot.field
       }
       {screen !== "one-time-code" && (providers.length > 0 || passkeyButton || linkButton) && (

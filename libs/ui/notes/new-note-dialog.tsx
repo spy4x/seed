@@ -88,8 +88,8 @@ export interface NewNoteDialogProps {
  * With one group the person may write to, a hint names it; with several, a "Group" select starts
  * on the selected one. With none, the dialog says so and offers "New group" instead of the form.
  *
- * Every error is shown under its field or the form, the text stays, and focus goes back to the
- * field to fix or to the plan refusal.
+ * Every error is shown under its field or the form, and the text stays. Focus goes back to the
+ * field to fix, or to the plan refusal of an add made while the dialog is open.
  */
 export function NewNoteDialog(props: NewNoteDialogProps): JSX.Element {
   const { open, onClose, groups, groupId, pending, errors, added, navigate } = props

@@ -112,9 +112,10 @@ towards neither. Both limits are in `libs/server/push/push-token-store.ts`.
    the same transaction. The worker drains the outbox and sends `pg_notify`; the API turns it into
    a `change.hint` with the sequence for every member's open sockets. `pg_notify` reaches only the
    API instances listening at that moment; a push missed that way is caught by the pull after the
-   next reconnect. The one exception: deleting an account, a guest's included, that empties the
-   authors of notes and tags in a group moves its sequence with no outbox row, so no hint is sent;
-   a device sees the higher sequence in the groups list at its next check.
+   page's next reconnect, or by the [recovery hint](#how-a-page-catches-up-on-groups) the API sends
+   once its listener subscribes again. The one exception: deleting an account, a guest's included,
+   that empties the authors of notes and tags in a group moves its sequence with no outbox row, so
+   no hint is sent; a device sees the higher sequence in the groups list at its next check.
 5. A job is an outbox row with `aggregate_type = 'job'`, no group and no payload:
    [jobs.md](jobs.md) says how to add one (`defineJob` in `libs/server/jobs/registry.ts`), queue a
    run (`enqueueJob`) and make it repeat. A failing job backs off up to 15 minutes and after 20

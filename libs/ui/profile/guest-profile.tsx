@@ -14,7 +14,7 @@ import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-
 import { GUEST_DELETE_WORD, type GuestLimitedAction } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { ACCOUNT_DELETE_BUTTON_ID } from "./account-delete.tsx"
-import { GUEST_PATHS } from "../auth/guest-screens.tsx"
+import { GUEST_PATHS } from "../auth/+lib.ts"
 import { useAppText } from "../shell/i18n.ts"
 import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
 

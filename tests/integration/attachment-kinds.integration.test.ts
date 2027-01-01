@@ -412,6 +412,15 @@ Deno.test("attachments on two record kinds against Postgres", async (t) => {
         )).note
         const noteAttachments = new PostgresAttachmentRepository(sql, noteAttachmentKind, KINDS)
         const id = uuidV7()
+        await sql`
+          INSERT INTO file_uploads (
+            id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes,
+            settled_at
+          ) VALUES (
+            ${id}, 'note', ${note.id}, ${editor}, ${`uploads/tmp/${id}`}, 'scan.pdf',
+            'application/pdf', 100, now()
+          )
+        `
         await noteAttachments.add(
           fromGroupId,
           {

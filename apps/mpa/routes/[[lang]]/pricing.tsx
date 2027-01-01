@@ -89,7 +89,8 @@ interface Data {
 /**
  * `GET` shows what Seed costs. `POST` is where a demo plan's "Try in the demo" form goes without
  * JavaScript, in every language, from the plans on `/features#demo-plans`: plans are chosen inside
- * the app, so it sends the visitor to the app's `/try`, which opens the demo as a guest account.
+ * the app, so it sends the visitor to `/try`, which opens the demo as a guest account, or to
+ * sign-up or sign-in when there is no demo or guest account.
  */
 export const handler = define.handlers<Data>({
   async GET(ctx) {

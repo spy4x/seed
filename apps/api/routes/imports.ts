@@ -45,7 +45,7 @@ export interface ImportsRouteDependencies {
   options(command: ImportOptionsCommand): Promise<ImportSummary>
   undo(command: ImportUndoCommand): Promise<ImportSummary>
   cancel(command: ImportCancelCommand): Promise<void>
-  /** See `NotesRouteDependencies.expectedOrigin`. */
+  /** The origin the browser sends; see `GroupsRouteDependencies.expectedOrigin`. */
   expectedOrigin?: string
 }
 

@@ -3,6 +3,7 @@ import { expect } from "@std/expect"
 import type postgres from "postgres"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { cleanUpAttachments } from "@server/attachments/cleanup.ts"
+import { cleanupSteps } from "@server/jobs/cleanup.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { wipeDatabase } from "../../apps/worker/demo/wipe.ts"
 import { team, withSchema } from "./group-team.ts"
@@ -126,6 +127,54 @@ Deno.test("the nightly clean-up and uploads with no row", async (t) => {
       expect(await cleanUp()).toEqual([])
       expect(await ledger()).toEqual([])
     })
+
+    await t.step(
+      "with storage off, cleanUpAttachments forgets stale and deleted-account rows and queues orphans without draining them",
+      async () => {
+        const { onNote, editor, onlyHere, ledger } = await setUp(sql)
+        const staleUnsettled = await upload(sql, editor, { ...onNote, settled: null })
+        const staleSettled = await upload(sql, editor, onNote)
+        const fresh = await upload(sql, editor, { ...onNote, created: 0, settled: null })
+        const deletedAccount = await upload(sql, onlyHere, { ...onNote, created: 0, settled: null })
+        await sql`DELETE FROM auth_users WHERE id = ${onlyHere}`
+
+        const result = await cleanUpAttachments(sql, null)
+        expect(result).toEqual({ uploads: 3, staging: 0, deleted: 0 })
+        const remaining = await ledger()
+        expect(remaining).toEqual([fresh])
+        expect(remaining).not.toContain(staleUnsettled)
+        expect(remaining).not.toContain(staleSettled)
+        expect(remaining).not.toContain(deletedAccount)
+
+        const queued = (await sql<{ objectKey: string }[]>`
+          SELECT object_key FROM file_deletions
+        `).map((row) => row.objectKey)
+        expect(queued).toEqual([`attachments/${staleSettled}`])
+      },
+    )
+
+    await t.step(
+      "with storage off, the cleanupSteps attachments step forgets stale and deleted-account rows and logs the count",
+      async () => {
+        const { onNote, editor, onlyHere, ledger } = await setUp(sql)
+        await upload(sql, editor, { ...onNote, settled: null })
+        const fresh = await upload(sql, editor, { ...onNote, created: 0, settled: null })
+        await upload(sql, onlyHere, { ...onNote, created: 0, settled: null })
+        await sql`DELETE FROM auth_users WHERE id = ${onlyHere}`
+
+        const lines: string[] = []
+        const step = cleanupSteps(sql, null, (line) => lines.push(line)).find(([name]) =>
+          name === "clean up attachments"
+        )
+        expect(step).toBeDefined()
+        await step![1]()
+
+        expect(await ledger()).toEqual([fresh])
+        expect(lines).toEqual([
+          "Forgot 2 upload(s), deleted 0 staging object(s) and 0 queued file(s)",
+        ])
+      },
+    )
 
     await t.step(
       "a deleted account's stranded file is deleted at once, its saved file in a group kept",

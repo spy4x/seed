@@ -483,6 +483,15 @@ async function seedGroups(
         const key = attachmentObjectKey(fileId)
         const sample = sampleFile(file.kind, note.title)
         await files!.put(key, sample.bytes)
+        await sql`
+          INSERT INTO file_uploads (
+            id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes,
+            created_at, settled_at
+          ) VALUES (
+            ${fileId}, ${noteAttachmentKind.name}, ${id}, ${author}, ${key}, ${file.name},
+            ${sample.contentType}, ${sample.bytes.length}, ${when}, ${when}
+          )
+        `
         // No caps, so the other kinds' files need not be counted.
         await db.attachments([noteAttachmentKind], noteAttachmentKind.name).add(
           groupId,

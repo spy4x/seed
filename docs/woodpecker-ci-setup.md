@@ -388,8 +388,9 @@ The `nightly` job runs `ci.yml`, `ci-browser.yml` and `e2e-switched.yml` at the 
 and `check`. It also runs
 `secrets` and the stack's steps. The stack runs `integration` and `backup-restore`.
 It also runs `alert-rules` and `runtimes`. The browser workflow is `ci-browser.yml`.
-It runs `browser` and the full `lighthouse` run. A full scheduled run takes longer from start to
-end than with all three in one workflow, since `e2e-full` waits for `ci-browser`.
+It runs `browser` and the full `lighthouse` run. A full scheduled run can take longer from start
+to end than with all three in one workflow, since `e2e-full` may wait for a free agent, sets up its
+own checkout and services, and has a longer deadline.
 The nightly job skips the images, which the push to `main` built (`image-backup` and `image-db`
 run on pull requests only), and
 `e2e-smoke`, whose specs `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes, more
@@ -559,8 +560,9 @@ planner runs them all. The planner also names the changed specs, which `e2e-smok
 
 Two jobs have no Woodpecker step, and neither the nightly run nor a tag runs them. `shell-tests`
 runs `bash infra/scripts/shell-tests.sh`, every `infra/scripts/*.test.sh`, on every pull request.
-These test Seed's own merge scripts, which need `jq`, and the deploy's copies, which need `rsync`:
-GitHub's machine has both and the CI image has neither. `file-store` runs `deno task test:files`,
+These test Seed's own merge and sync scripts, which need `jq`, the linked libraries and the
+deploy's copies, which need `rsync`. GitHub's machine has both tools and the CI image has neither.
+`file-store` runs `deno task test:files`,
 the [file store suite](files.md#check-it-works), which needs Docker. The planner runs it for a pull
 request that changes a path in its `FILE_STORE_PATHS`, the workflow or the planner.
 

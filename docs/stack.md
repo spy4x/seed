@@ -39,12 +39,16 @@ It needs Docker, `ENV=prod`, `APP_RUNTIME=deno` and the live release running.
 - Its API runs `apps/api/staged.ts`: health and public blog reads only, two database connections in
   sessions that are read-only by default, and no sessions, socket, migrations or background jobs.
   It connects to Postgres directly, not through PgBouncer.
+- Its API holds the live database and file store credentials: a statement can override the
+  read-only default, and the file store keys can write. The staged API only reads.
 - Ready means each container runs the built image on the planned networks, the API's health
   answers, the newest published article is served by the API and shown by the website, and the SPA's
   `/config.json` equals what the env file says.
 - A failure or a timeout removes the candidate and nothing else. A ready candidate stays running
   until `deno task staged stop`, `finish` or the next `start`, which refuses while public reads go
   to it.
+- Ctrl-C during `start` leaves the candidate. `deno task staged stop` or the next `start` removes
+  it.
 
 While it runs, the server holds a second API, website and SPA, with the live ones' memory limits.
 
@@ -598,8 +602,8 @@ app only needs a DSN.
 envelope format, about 270 lines and no dependency, instead of the 30 KB `@sentry/browser`.
 
 - The SPA reports `error` and `unhandledrejection` events and the errors its `ErrorBoundary`
-  catches (`libs/platform/error-reporting.ts`). The MPA's client scripts (`apps/mpa/islands/`)
-  report no errors.
+  catches (`libs/platform/error-reporting.ts`). The MPA's client scripts (`apps/mpa/islands/` and
+  `libs/ui/blog/islands/`) report no errors.
 - The API's base middleware (`applyBaseMiddleware` from `@spy4x/server/request-log/base-middleware`)
   logs and reports every error answered with status 500 or more, with the request id, the method and
   the path. That includes an error a route's own `onError` answered; the answer is unchanged. It

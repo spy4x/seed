@@ -20,7 +20,7 @@ import {
   EmailUnavailable,
 } from "./email-screen.tsx"
 import { profilePath, ScreenForm } from "../shell/progressive.tsx"
-import type { ProviderProof } from "../auth/provider-proof.tsx"
+import type { ProviderProof } from "../auth/+lib.ts"
 import { DataExportErrorState, DataExportRow, type DataExportRowProps } from "./profile-export.tsx"
 import { PictureErrorState, PictureRow, type PictureRowProps } from "./profile-picture.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
@@ -75,8 +75,8 @@ export interface AccountSectionProps {
   /** What an account with no password confirms an address change with. */
   providerProof?: ProviderProof | null
   /**
-   * A guest's account type row, drawn first. With it the e-mail row is left out: a guest
-   * adds an address on `/keep`, which that row leads to.
+   * A guest's account type row, drawn first. With it the e-mail row is left out. Only an ordinary
+   * guest follows that row to `/keep`, to add an address.
    */
   guestRow?: ComponentChildren
   /** The "Your data" row. Without it the section has none. */

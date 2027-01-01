@@ -9,7 +9,7 @@ import { CopyButton } from "@spy4x/preact-ui/copy-button"
 import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { Stack } from "@spy4x/preact-ui/layout"
-import { AuthCard } from "../auth/auth-screen.tsx"
+import { AuthCard } from "../shell/auth-card.tsx"
 import {
   type FrameShortcuts,
   type FrameTheme,

@@ -14,7 +14,7 @@ import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
 import { useFocusOnError } from "@spy4x/preact-ui/use-focus-on-error"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
-import { proofMethods, type ProviderProof, ProviderProofNotice } from "../auth/provider-proof.tsx"
+import { proofMethods, type ProviderProof, ProviderProofNotice } from "../auth/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "../shell/i18n.ts"
 

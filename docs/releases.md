@@ -160,8 +160,9 @@ The guard checks both public APIs again before building. Both full suites must h
 passed on the tagged commit within 24 hours of dispatch. After an outage or rate limit,
 restart the same tag pipeline while the evidence is fresh, then re-run the GitHub job. This reuses
 the image tags and replaces the two downloads. Avoid retrying an older release after a newer one
-has shipped because it can move `latest`. For expired or incorrect evidence, wait for a fresh pass
-and use a new version. Never move a published tag.
+has shipped because it can move `latest`. For expired or incorrect evidence, wait for a newly
+tested main commit and use a new version. The timer does not redispatch an unchanged commit. Never
+move a published tag.
 
 To roll back the guard, pause releases and revert its change on main through review.
 Resume tagging only with manual verification of both full suites until the guard is restored.

@@ -3,7 +3,7 @@ import { Button } from "@spy4x/preact-ui/button"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { IconSearch } from "@spy4x/preact-icons"
-import { AuthCard } from "../auth/auth-screen.tsx"
+import { AuthCard } from "./auth-card.tsx"
 import { useAdminText, useAppText } from "./i18n.ts"
 import { ADMIN_PATHS, homePath, type Navigate, SCREEN_PATHS } from "./progressive.tsx"
 
