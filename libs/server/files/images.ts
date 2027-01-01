@@ -15,6 +15,7 @@
  */
 
 import type postgres from "postgres"
+import type { Logger } from "@spy4x/platform/universal/logger"
 import { IMAGE_WIDTHS, ImageRefusal, type ImageResult, processImage } from "@spy4x/server/images"
 import { enqueueJob, type JobHandler } from "../jobs/jobs.ts"
 import { deleteOrQueue, type ServerFiles } from "./files.ts"
@@ -83,6 +84,7 @@ export interface ImageProcessJobDeps {
   scratch: ImageScratch | null
   /** `processImage` unless a test passes its own. */
   process?: typeof processImage
+  log?: Pick<Logger, `warn`>
 }
 
 interface StoredVariant {
@@ -137,7 +139,16 @@ function imageJob(
     if (!scratch) throw new Error(`the worker has no folder to process images in`)
     // Objects the store fails to delete wait in `file_deletions` for the worker.
     const forget = (key: string) =>
-      deleteOrQueue(files, key, (objectKey) => queueFileDeletion(deps.sql, objectKey))
+      deleteOrQueue(files, key, (objectKey) => queueFileDeletion(deps.sql, objectKey), deps.log)
+    // Queue failed-run variants without deleting immediately: a concurrent worker may commit the
+    // same deterministic key, and `cleanUpAttachments` skips keys present in `image_variants`.
+    const queueVariantCleanup = async (objectKey: string) => {
+      try {
+        await queueFileDeletion(deps.sql, objectKey)
+      } catch (error) {
+        deps.log?.warn(`could not queue failed image variant deletion`, { key: objectKey, error })
+      }
+    }
     if (image.processedAt) return await forget(image.objectKey)
     const bytes = await files.read(image.objectKey)
     if (bytes === null) throw new Error(`the image's original is not in the store`)
@@ -164,12 +175,17 @@ function imageJob(
           }),
       )
       if (!result.success) refused = result.error
-      for (const variant of result.output ?? []) {
-        const objectKey = `${image.objectKey}/${variant.path.split(`/`).pop()}`
-        if (made.has(objectKey)) continue
-        await files.put(objectKey, await scratch.read(variant.path))
-        const { type: contentType, width, height } = variant
-        variants.push({ objectKey, contentType, width, height })
+      try {
+        for (const variant of result.output ?? []) {
+          const objectKey = `${image.objectKey}/${variant.path.split(`/`).pop()}`
+          if (made.has(objectKey)) continue
+          await files.put(objectKey, await scratch.read(variant.path))
+          const { type: contentType, width, height } = variant
+          variants.push({ objectKey, contentType, width, height })
+        }
+      } catch (error) {
+        for (const variant of variants) await queueVariantCleanup(variant.objectKey)
+        throw error
       }
       // A run that produced nothing while no earlier width exists cannot become ready.
       if (result.success && variants.length === 0 && made.size === 0) {
@@ -180,43 +196,53 @@ function imageJob(
     }
 
     const finish = !first || refused !== null
-    const { gone, dropped } = await deps.sql.begin(async (tx) => {
-      // `users` before `images`, as `setUserPicture` and account deletion take them (their trigger
-      // deletes the replaced image): the opposite order deadlocks with them.
-      await tx`SELECT id FROM users WHERE picture_id = ${id} ORDER BY id FOR UPDATE`
-      const [row] = await tx<{ processedAt: Date | null }[]>`
-        SELECT processed_at FROM images WHERE id = ${id} FOR UPDATE
-      `
-      if (!row || row.processedAt) return { gone: !row, dropped: [] as string[] }
-      let dropped: string[] = []
-      if (finish) {
-        await tx`UPDATE images SET processed_at = now(), refused = ${refused} WHERE id = ${id}`
-        if (refused !== null) {
-          dropped = (await tx<{ objectKey: string }[]>`
-            DELETE FROM image_variants WHERE image_id = ${id} RETURNING object_key
-          `).map((one) => one.objectKey)
+    let outcome: { gone: boolean; dropped: string[] }
+    try {
+      outcome = await deps.sql.begin(async (tx) => {
+        // `users` before `images`, as `setUserPicture` and account deletion take them (their trigger
+        // deletes the replaced image): the opposite order deadlocks with them.
+        await tx`SELECT id FROM users WHERE picture_id = ${id} ORDER BY id FOR UPDATE`
+        const [row] = await tx<{ processedAt: Date | null }[]>`
+          SELECT processed_at FROM images WHERE id = ${id} FOR UPDATE
+        `
+        if (!row || row.processedAt) return { gone: !row, dropped: [] as string[] }
+        let dropped: string[] = []
+        if (finish) {
+          await tx`UPDATE images SET processed_at = now(), refused = ${refused} WHERE id = ${id}`
+          if (refused !== null) {
+            dropped = (await tx<{ objectKey: string }[]>`
+              DELETE FROM image_variants WHERE image_id = ${id} RETURNING object_key
+            `).map((one) => one.objectKey)
+          }
+          const owners = await tx<{ id: number }[]>`
+            UPDATE users SET updated_at = now(),
+              picture_state = ${refused === null ? PictureState.Ready : PictureState.Refused}
+            WHERE picture_id = ${id}
+            RETURNING id
+          `
+          for (const owner of owners) await announcePictureState(tx, owner.id)
         }
-        const owners = await tx<{ id: number }[]>`
-          UPDATE users SET updated_at = now(),
-            picture_state = ${refused === null ? PictureState.Ready : PictureState.Refused}
-          WHERE picture_id = ${id}
-          RETURNING id
-        `
-        for (const owner of owners) await announcePictureState(tx, owner.id)
+        let added = 0
+        for (const variant of variants) {
+          const inserted = await tx`
+            INSERT INTO image_variants (object_key, image_id, content_type, width, height)
+            VALUES (${variant.objectKey}, ${id}, ${variant.contentType}, ${variant.width},
+              ${variant.height})
+            ON CONFLICT (object_key) DO NOTHING
+          `
+          await tx`DELETE FROM file_deletions WHERE object_key = ${variant.objectKey}`
+          added += inserted.count
+        }
+        if (!finish && added > 0) await enqueueJob(tx, IMAGE_WIDTHS_JOB, id, { inMs: 0 })
+        return { gone: false, dropped }
+      })
+    } catch (error) {
+      if (isKnownUncommittedPgError(error)) {
+        for (const variant of variants) await queueVariantCleanup(variant.objectKey)
       }
-      let added = 0
-      for (const variant of variants) {
-        const inserted = await tx`
-          INSERT INTO image_variants (object_key, image_id, content_type, width, height)
-          VALUES (${variant.objectKey}, ${id}, ${variant.contentType}, ${variant.width},
-            ${variant.height})
-          ON CONFLICT (object_key) DO NOTHING
-        `
-        added += inserted.count
-      }
-      if (!finish && added > 0) await enqueueJob(tx, IMAGE_WIDTHS_JOB, id, { inMs: 0 })
-      return { gone: false, dropped }
-    })
+      throw error
+    }
+    const { gone, dropped } = outcome
     // Its picture was replaced meanwhile: these copies belong to no row. (One another run finished
     // first keeps them: they are its variants, under the same keys.)
     if (gone) {
@@ -228,6 +254,19 @@ function imageJob(
       await deps.sql`DELETE FROM file_deletions WHERE object_key = ${objectKey}`
     }
   }
+}
+
+/**
+ * Whether `error` carries a Postgres SQLSTATE proving the transaction did not commit.
+ * Connection-loss (`08xxx`), ambiguous commit (`40003` `statement_completion_unknown`), and server
+ * shutdown/crash (`57P01`/`57P02`/`57P03`) are excluded.
+ */
+function isKnownUncommittedPgError(error: unknown): boolean {
+  if (typeof error !== `object` || error === null || !(`code` in error)) return false
+  const { code } = error
+  if (typeof code !== `string` || !/^[0-9A-Z]{5}$/.test(code)) return false
+  return code !== `40003` && !code.startsWith(`08`) && code !== `57P01` && code !== `57P02` &&
+    code !== `57P03`
 }
 
 /**

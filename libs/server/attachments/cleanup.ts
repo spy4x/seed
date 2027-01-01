@@ -22,7 +22,9 @@ const DELETION_BATCH = 500
 /** Up to `limit` queued deletions, oldest first. */
 async function queuedDeletions(sql: postgres.Sql, limit: number): Promise<string[]> {
   const rows = await sql<{ objectKey: string }[]>`
-    SELECT object_key FROM file_deletions ORDER BY queued_at, object_key LIMIT ${limit}
+    SELECT object_key FROM file_deletions
+    WHERE NOT EXISTS (SELECT 1 FROM image_variants v WHERE v.object_key = file_deletions.object_key)
+    ORDER BY queued_at, object_key LIMIT ${limit}
   `
   return rows.map((row) => row.objectKey)
 }
