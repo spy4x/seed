@@ -246,7 +246,7 @@ Deno.test("a failed start explains recovery after the file switch (#2235)", asyn
     expect(message).toContain("maintenance")
     expect(message).toContain("deno task compose ps --all")
     expect(message).toContain("deno task compose logs migrate")
-    expect(message).toContain("deno task deploy")
+    expect(message).toContain("deno task deploy with the same env file for retry or rollback")
     expect(message).toContain("docs/deploy-updates.md#roll-back")
     expect(message).toContain("does not undo migrations")
   }

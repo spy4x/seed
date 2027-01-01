@@ -675,8 +675,8 @@ export async function runSteps(
 If a migration failed, the API and worker may be down even if the website starts.
 If maintenance was active during the migration failure, it still serves 503.
 In the app directory on the server, run deno task compose ps --all and deno task compose logs migrate.
-Fix the cause and retry deno task deploy. Rolling back code does not undo migrations.
-Check schema compatibility first. See docs/deploy-updates.md#roll-back.`)
+Fix the cause. Run deno task deploy with the same env file for retry or rollback.
+Rollback does not undo migrations. Check schema compatibility. See docs/deploy-updates.md#roll-back.`)
     }
     return code
   }
