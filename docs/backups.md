@@ -73,13 +73,13 @@ It checks the repository structure and reads one group of packs. At the first co
 backup at least seven days later it reads the next group, cycling through all 20.
 A group can be empty, especially in a small repository. The
 `backup-state` volume keeps the time and group across deploys. Manual backups leave them alone.
-The check can incur download charges and cannot replace a [restore rehearsal](restore.md#rehearse-a-restore).
+Downloads may cost money. Still [rehearse a restore](restore.md#rehearse-a-restore).
 
 If the check fails, `BackupCheckFailed` fires separately from daily backup health. Read
 `deno task compose logs backup` for the restic error. Check access to the bucket and investigate
 any damaged packs before relying on a restore. To read every pack, run
 `deno task compose run --rm backup restic check --read-data`. The service retries the same group
-the following week. Only a successful scheduled check clears the failure while the metric is retained.
+the following week. A successful scheduled check clears the alert.
 
 ## When the backup is unhealthy
 
