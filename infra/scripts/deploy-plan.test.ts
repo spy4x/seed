@@ -176,6 +176,7 @@ Deno.test("planDeploy keeps a single quote in PATH_ON_SERVER inside one word to 
 })
 
 Deno.test("a refused rollback stops after the staged migration check, before switching or starting", async () => {
+  using errors = stub(console, "error")
   const steps = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "~/it's here" }, ENV_FILE)
   const ran: string[] = []
   const code = await runSteps(steps, ({ label }) => {
@@ -184,6 +185,7 @@ Deno.test("a refused rollback stops after the staged migration check, before swi
   })
   expect(code).toBe(3)
   expect(ran.slice(2)).toEqual(["Building the app", "Checking migrations"])
+  expect(errors.calls.flatMap((call) => call.args).join(" ")).not.toContain("new files")
   const check = step(steps, "Checking migrations").args[1]
   expect(check).toContain(shellQuote("it's here/.volumes/postgres19"))
   expect(check).toContain(shellQuote("it's here/.volumes/postgres18"))
@@ -226,6 +228,42 @@ Deno.test("only --allow-no-backup approves a missing backup, and only for the st
   expect(naming(rollback, false, true)).toEqual([])
   expect(naming(flag, true, false)).toEqual([])
 })
+
+Deno.test("a failed start explains recovery after the file switch (#2235)", async () => {
+  const steps = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }, ENV_FILE)
+  for (const exit of [3, 255]) {
+    using errors = stub(console, "error")
+    const code = await runSteps(
+      steps,
+      ({ label }) => Promise.resolve(label === "Starting the app" ? exit : 0),
+    )
+    expect(code).toBe(exit)
+    const message = errors.calls.flatMap((call) => call.args).join(" ")
+    expect(message).toContain(`Starting the app failed (ssh exited with ${exit})`)
+    expect(message).toContain("new files")
+    expect(message).toContain("If a migration failed")
+    expect(message).toContain("API and worker")
+    expect(message).toContain("maintenance")
+    expect(message).toContain("deno task compose ps --all")
+    expect(message).toContain("deno task compose logs migrate")
+    expect(message).toContain("deno task deploy with the same env file for retry or rollback")
+    expect(message).toContain("docs/deploy-updates.md#roll-back")
+    expect(message).toContain("does not undo migrations")
+  }
+})
+
+for (const exit of [0, 1]) {
+  Deno.test(`image prune exit ${exit} completes without recovery advice`, async () => {
+    using errors = stub(console, "error")
+    const steps = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }, ENV_FILE)
+    const code = await runSteps(
+      steps,
+      ({ label }) => Promise.resolve(label === "Removing unused images" ? exit : 0),
+    )
+    expect(code).toBe(0)
+    expect(errors.calls).toHaveLength(0)
+  })
+}
 
 Deno.test("a failed build stops the deploy before the switch", async () => {
   const ran: string[] = []
