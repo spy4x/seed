@@ -7,6 +7,7 @@ import {
 } from "@spy4x/realtime/collections"
 import type { OutboxStore } from "@spy4x/realtime/outbox"
 import type { NoteItem, NotePage, NotesDependencies } from "../state/notes.ts"
+import { sameContent } from "../state/note-edit.ts"
 import { TAGS_COLLECTION } from "./tags-collection.ts"
 import { databasePrefix, type NoteEntry, type NotePayload, type NotesCache } from "./notes-cache.ts"
 import { aggregateCollection, aggregateOps } from "./aggregate-collection.ts"
@@ -241,9 +242,20 @@ export function offlineNotes(
       const layer = current()
       return layer ? { note: await ops.create(layer, input) } : await online.create(input)
     },
-    async update(input) {
+    async update(input, base) {
       const layer = current()
-      return layer ? { note: await ops.update(layer, input) } : await online.update(input)
+      if (!layer) return await online.update(input, base)
+      // Compare under the queue lock. A replacement can keep the previous write's key.
+      const note = await ops.update(layer, input, (entry) => {
+        if (!entry || entry.kind === "delete") return true
+        const { payload } = entry
+        const tagIds = payload.tagIds ?? (entry.kind === "create" ? [] : base.tagIds)
+        if (payload.groupId === input.groupId && sameContent({ ...payload, tagIds }, base)) {
+          return true
+        }
+        throw new RealtimeRequestError("conflict", "Changed", { code: "QUEUED_NOTE_CONFLICT" })
+      })
+      return { note }
     },
     async delete(input) {
       const layer = current()

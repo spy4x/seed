@@ -85,7 +85,7 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
    }]
    ```
 
-3. **Add the words.** Put `label`'s key in `i18n/admin/en.ts` and `message`'s key in
+3. **Add the words.** Put `label`'s key in `i18n/admin/audit/en.ts` and `message`'s key in
    `i18n/app/groups/en.ts`, as [Translating](../i18n/TRANSLATING.md) says. The panel fills in
    `{who}`. Wrap what members typed in `<value>…</value>`, as Seed's messages do:
    `"<who>{who}</who> changed the main currency from <value>{from}</value> to <value>{to}</value>"`.

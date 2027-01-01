@@ -239,15 +239,34 @@ describe("notifications screen", () => {
     root.remove()
   })
 
-  it("loads the next page when asked", async () => {
+  it("keeps Load more focused and ignores repeat presses until the next page settles", async () => {
     let asked = 0
     const root = document.createElement("div")
     document.body.append(root)
-    await act(() =>
-      render(screen({ notifications: [row(1)], hasMore: true, onLoadMore: () => asked++ }), root)
-    )
-    await act(() => root.querySelector<HTMLElement>(`[data-e2e="notifications-more"]`)!.click())
+    const props = { notifications: [row(1)], hasMore: true, onLoadMore: () => asked++ }
+    await act(() => render(screen(props), root))
+    const more = root.querySelector<HTMLButtonElement>(`[data-e2e="notifications-more"]`)!
+    more.focus()
+    await act(() => more.click())
     expect(asked).toBe(1)
+
+    for (const error of ["Offline.", null]) {
+      const requests = asked
+      await act(() => render(screen({ ...props, loadingMore: true }), root))
+      expect(more.disabled).toBe(false)
+      expect(more.getAttribute("aria-busy")).toBe("true")
+      expect(document.activeElement).toBe(more)
+      await act(() => more.click())
+      expect(asked).toBe(requests)
+
+      await act(() => render(screen({ ...props, error }), root))
+      expect(document.activeElement).toBe(more)
+      await act(() => more.click())
+      expect(asked).toBe(requests + 1)
+    }
+
+    await act(() => render(screen({ ...props, hasMore: false }), root))
+    expect(root.querySelector(`[data-e2e="notifications-more"]`)).toBeNull()
     await act(() => render(null, root))
     root.remove()
   })
