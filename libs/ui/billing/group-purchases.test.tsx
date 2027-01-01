@@ -237,6 +237,23 @@ describe("GroupPurchases", () => {
     expect(method).toContain("toString")
   })
 
+  it("shows no admin duplicate warning or Stripe refund note for repeated plan purchases", async () => {
+    await mount({
+      billing: {
+        ...BUYER,
+        purchases: [
+          purchase(2, { productId: "pro-once", grantsPlan: "pro", boughtTwice: true }),
+          purchase(1, { productId: "pro-once", grantsPlan: "pro" }),
+        ],
+      },
+    })
+
+    expect(root!.querySelectorAll("[data-e2e=admin-purchase-already-owned]").length).toBe(0)
+    expect(root!.querySelectorAll("[data-e2e=admin-purchase-refund-note]").length).toBe(0)
+    expect(section()?.textContent).not.toContain("Already owned")
+    expect(section()?.textContent).not.toContain("Refund this purchase in Stripe")
+  })
+
   it("leaves no English behind in another language", async () => {
     const rows = Array.from(
       { length: PURCHASE_LIST_LIMIT },

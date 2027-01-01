@@ -44,15 +44,23 @@ Deno.test(`backup receives the active Compose profiles and the Garage mount`, as
   expect(services.backup.volumes).toContain(`../../.volumes/garage:/run/files:ro,z`)
 })
 
+const SETTLED = new Date(Date.now() - 5 * 60 * 1000)
+
 // Stop the real scheduler at its first sleep, or its RUNS-th. During that sleep Garage writes its
 // first snapshot with APPEARS set, or loses all with LOST set. The doubles record only effects.
 const backupCommands = `
 restic() {
   echo "$*" >> calls
   if [[ -n "\${FAIL:-}" && "$*" == *"$FAIL"* ]]; then return 3; fi
+  if [[ "$*" == "snapshots --json --host test --tag files,run-"* ]]; then
+    printf '[{"short_id":"badf11e5"}]\\n'
+    return 0
+  fi
   if [[ "$*" == *"--tag files "* ]]; then
-    if [[ "$RESULT" = rotate ]]; then mkdir files/meta/snapshots/03; return; fi
+    if [[ "$RESULT" = rotate ]]; then mkdir -p files/meta/snapshots/03; return; fi
     if [[ "$RESULT" = truncate ]]; then : > files/meta/snapshots/01/db.sqlite; return; fi
+    if [[ "$RESULT" = modify ]]; then echo changed >> files/meta/snapshots/01/db.sqlite; return; fi
+    if [[ "$RESULT" = delete ]]; then rm -rf files/meta/snapshots/01; return; fi
     return "$RESULT"
   fi
 }
@@ -62,6 +70,7 @@ sleep() {
   if [ -n "\${APPEARS:-}" ]; then
     mkdir -p files/data files/meta/snapshots/01
     echo metadata > files/meta/snapshots/01/db.sqlite
+    touch -d '5 minutes ago' files/meta/snapshots/01/db.sqlite
   fi
   if [ -n "\${LOST:-}" ]; then rm -r files/meta/snapshots/01; fi
   echo >> slept
@@ -136,9 +145,43 @@ for (
     [`rejects a snapshot without db.sqlite`, `*`, `no db`, 0, `reject`, 3600],
     [`rejects a zero-byte db.sqlite`, `files`, `zero`, 0, `reject`, 3600],
     [`rejects a directory named db.sqlite`, `files`, `directory`, 0, `reject`, 3600],
-    [`rejects a newer empty snapshot despite an older copy`, `files`, `partial`, 0, `reject`, 3600],
-    [`rejects rotation during the copy`, `files`, `ready`, `rotate`, `copy`, 3600],
+    [
+      `saves the older settled snapshot when a newer one is empty`,
+      `files`,
+      `partial`,
+      0,
+      `copy`,
+      86400,
+    ],
+    [
+      `saves the older settled snapshot when a newer one is still being written`,
+      `files`,
+      `fresh-newest`,
+      0,
+      `copy`,
+      86400,
+    ],
+    [
+      `saves the older settled snapshot when a newer one is a symlink`,
+      `files`,
+      `link-newest`,
+      0,
+      `copy`,
+      86400,
+    ],
+    [`saves the newest snapshot when two are settled`, `files`, `two-settled`, 0, `copy`, 86400],
+    [`rejects a store whose only snapshot is fresh`, `files`, `fresh-only`, 0, `reject`, 3600],
+    [
+      `saves the settled snapshot when Garage rotates during copy`,
+      `files`,
+      `ready`,
+      `rotate`,
+      `copy`,
+      86400,
+    ],
+    [`rejects modification during the copy`, `files`, `ready`, `modify`, `copy`, 3600],
     [`rejects truncation during the copy`, `files`, `ready`, `truncate`, `copy`, 3600],
+    [`rejects deletion during the copy`, `files`, `ready`, `delete`, `copy`, 3600],
     [`saves a complete store with empty data`, `backup,files`, `ready`, 0, `copy`, 86400],
     [`ignores stale files when disabled`, `backup`, `ready`, 0, `skip`, 86400],
     [`ignores similarly named profiles`, `backup,myfiles,files2`, `ready`, 0, `skip`, 86400],
@@ -162,8 +205,27 @@ for (
         if (store === `directory`) await Deno.mkdir(`${snapshots}/01/db.sqlite`)
         else if (!empty && store !== `no db`) {
           await Deno.writeTextFile(`${snapshots}/01/db.sqlite`, store === `zero` ? `` : `metadata`)
+          if (store !== `fresh-only`) {
+            await Deno.utime(`${snapshots}/01/db.sqlite`, SETTLED, SETTLED)
+          }
         }
         if (store === `partial`) await Deno.mkdir(`${snapshots}/02`)
+        if (store === `fresh-newest` || store === `two-settled`) {
+          await Deno.mkdir(`${snapshots}/02`)
+          await Deno.writeTextFile(`${snapshots}/02/db.sqlite`, `metadata-2`)
+          if (store === `two-settled`) {
+            await Deno.utime(`${snapshots}/02/db.sqlite`, SETTLED, SETTLED)
+          }
+        }
+        if (store === `link-newest`) {
+          await Deno.mkdir(`${dir}/target-snap`)
+          await Deno.writeTextFile(`${dir}/target-snap/db.sqlite`, `metadata-2`)
+          await Deno.utime(`${dir}/target-snap/db.sqlite`, SETTLED, SETTLED)
+          const link = await new Deno.Command(`bash`, {
+            args: [`-c`, `ln -s "$1" "$2"`, `bash`, `${dir}/target-snap`, `${snapshots}/02`],
+          }).output()
+          expect(link.success).toBe(true)
+        }
       }
       if (linked) {
         const path = `${dir}/files/${linked}`
@@ -177,8 +239,9 @@ for (
       if (profiles !== undefined) env.COMPOSE_PROFILES = profiles
       if (store !== `unset`) env.FILES_DIR = `files`
       const run = (mode: string) => runBackup(dir, mode, env)
-      const incomplete = expected === `reject` || typeof result === `string`
-      const success = !incomplete && result === 0
+      const rejectedAfterCopy = result === `modify` || result === `truncate` || result === `delete`
+      const incomplete = expected === `reject` || rejectedAfterCopy
+      const success = !incomplete && (result === 0 || result === `rotate`)
       const once = await run(`once`)
       expect(once.success).toBe(success)
       const output = new TextDecoder().decode(once.stdout)
@@ -188,11 +251,19 @@ for (
       expect(calls.includes(`status`)).toBe(success)
       expect(calls).toContain(`--tag db`)
       const run1 = calls.match(/--tag db --tag (run-\d+) /)?.[1]
-      const files = calls.split(`\n`).filter((call) => call.includes(`--tag files`))
+      const chosenSnapshot = store === `two-settled` ? `02` : `01`
+      const files = calls.split(`\n`).filter((call) => call.includes(`--tag files `))
       expect(files).toEqual(
         expected === `copy`
-          ? [`backup --host test --tag files --tag ${run1} -- files/data files/meta/snapshots`]
+          ? [
+            `backup --host test --tag files --tag ${run1} ` +
+            `--exclude files/meta/snapshots/* --exclude !files/meta/snapshots/${chosenSnapshot} ` +
+            `-- files/data files/meta/snapshots`,
+          ]
           : [],
+      )
+      expect(calls.split(`\n`).filter((call) => call === `forget badf11e5`)).toEqual(
+        rejectedAfterCopy ? [`forget badf11e5`] : [],
       )
       // Only a run that did not finish is marked and thinned, and only marked snapshots are.
       expect(calls.split(`\n`).filter((call) => /^tag |--tag incomplete/.test(call))).toEqual(
@@ -200,6 +271,14 @@ for (
       )
       if (success) await Deno.stat(`${dir}/ok`)
       else await expect(Deno.stat(`${dir}/ok`)).rejects.toBeInstanceOf(Deno.errors.NotFound)
+      if (result === `delete`) {
+        await Deno.mkdir(`${snapshots}/01`, { recursive: true })
+        await Deno.writeTextFile(`${snapshots}/01/db.sqlite`, `metadata`)
+        await Deno.utime(`${snapshots}/01/db.sqlite`, SETTLED, SETTLED)
+      }
+      if (result === `rotate`) {
+        await Deno.remove(`${snapshots}/03`, { recursive: true })
+      }
       const schedule = await run(`schedule`)
       expect(schedule.code).toBe(42)
       const scheduled = new TextDecoder().decode(schedule.stdout)
@@ -252,6 +331,7 @@ Deno.test(`scheduled backup fails at once when a store it saved loses its snapsh
     await Deno.mkdir(`${dir}/files/data`, { recursive: true })
     await Deno.mkdir(`${dir}/files/meta/snapshots/01`, { recursive: true })
     await Deno.writeTextFile(`${dir}/files/meta/snapshots/01/db.sqlite`, `metadata`)
+    await Deno.utime(`${dir}/files/meta/snapshots/01/db.sqlite`, SETTLED, SETTLED)
     const env = { FILES_DIR: `files`, RUNS: `2`, LOST: `yes` }
     const output = new TextDecoder().decode((await runBackup(dir, `schedule`, env)).stdout)
     expect(output).toContain(`Backup done.`)

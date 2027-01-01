@@ -389,6 +389,8 @@ export default {
   "AdminPurchases.title": "一次性购买",
   "AdminPurchases.empty": "还没有购买记录。",
   "AdminPurchases.refund": "请在 Stripe 中为购买退款。全额退款会显示在这里。",
+  "AdminPurchases.alreadyOwnedBadge": "已拥有",
+  "AdminPurchases.alreadyOwnedNote": "已包含在更早的购买中。请在 Stripe 中为这笔购买退款。",
   "PurchaseList.credits": "点数包",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "已于{date}退款",

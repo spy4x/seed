@@ -425,6 +425,9 @@ export default {
   "AdminPurchases.title": "مشتريات لمرة واحدة",
   "AdminPurchases.empty": "لا توجد مشتريات بعد.",
   "AdminPurchases.refund": "استرد قيمة المشتريات في Stripe. يظهر الاسترداد الكامل هنا.",
+  "AdminPurchases.alreadyOwnedBadge": "مملوك مسبقًا",
+  "AdminPurchases.alreadyOwnedNote":
+    "مشمول بعملية شراء سابقة. استرد قيمة عملية الشراء هذه في Stripe.",
   "PurchaseList.credits": "حزمة أرصدة",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "استُرد المبلغ في {date}",

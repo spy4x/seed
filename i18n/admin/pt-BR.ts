@@ -415,6 +415,9 @@ export default {
   "AdminPurchases.title": "Compras avulsas",
   "AdminPurchases.empty": "Nenhuma compra ainda.",
   "AdminPurchases.refund": "Reembolse uma compra no Stripe. Um reembolso total aparece aqui.",
+  "AdminPurchases.alreadyOwnedBadge": "Já adquirido",
+  "AdminPurchases.alreadyOwnedNote":
+    "Coberto por uma compra anterior. Reembolse esta compra no Stripe.",
   "PurchaseList.credits": "Pacote de créditos",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "Reembolsado em {date}",
