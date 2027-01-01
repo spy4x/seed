@@ -45,6 +45,7 @@ export function createNotificationsStore(
   let watching = false
   let loadedMore = false
   let reads = 0
+  let session = 0
 
   async function readFirstPage(): Promise<void> {
     const read = ++reads
@@ -177,13 +178,17 @@ export function createNotificationsStore(
 
   /** Marks one read: it shows as read at once, and the server's count replaces the bell's. */
   async function markRead(id: string): Promise<void> {
+    const startedIn = session
     const reread = supersedeReads()
     const readAt = new Date().toISOString()
     const before = notifications.value
     notifications.value = before.map((n) => n.id === id && n.readAt === null ? { ...n, readAt } : n)
     try {
-      unreadCount.value = await dependencies.markRead(id)
+      const count = await dependencies.markRead(id)
+      if (startedIn !== session) return
+      unreadCount.value = count
     } catch (cause) {
+      if (startedIn !== session) return
       notifications.value = before
       error.value = failureMessage(cause, NOTIFICATION_MESSAGES.read)
     }
@@ -192,13 +197,17 @@ export function createNotificationsStore(
 
   /** Marks every notification read. */
   async function markAllRead(): Promise<void> {
+    const startedIn = session
     const reread = supersedeReads()
     const readAt = new Date().toISOString()
     const before = notifications.value
     notifications.value = before.map((n) => n.readAt === null ? { ...n, readAt } : n)
     try {
-      unreadCount.value = await dependencies.markAllRead()
+      const count = await dependencies.markAllRead()
+      if (startedIn !== session) return
+      unreadCount.value = count
     } catch (cause) {
+      if (startedIn !== session) return
       notifications.value = before
       error.value = failureMessage(cause, NOTIFICATION_MESSAGES.readAll)
     }
@@ -207,6 +216,7 @@ export function createNotificationsStore(
 
   /** Signed out: drops everything. */
   function reset(): void {
+    session++
     reads++
     watching = false
     loadedMore = false

@@ -115,7 +115,8 @@ The deploy stops when one of the first two is empty.
   After a failed migration, or when the 2 minutes are over, it starts the website, the SPA and the
   admin app on their own, so they are not left down, and the deploy still fails. The same happens in
   development with `deno task compose up -d`.
-- If a copy, migration or start fails under maintenance, fix the cause and retry `deno task deploy`.
+- If a copy, migration or start fails under maintenance, fix the cause and retry
+  `deno task deploy` with the same env file.
   It verifies the existing response even with zero files pending. After a successful start it
   checks the live fronts and API through the proxy before removing maintenance. If the final public
   check fails, the route is already gone. Check the proxy and
@@ -144,6 +145,19 @@ still fails, and its last lines name the services that are not up. With `podman-
 A deploy never restarts the proxy. To restart the existing container on the server, run
 `docker restart traefik` or `podman restart traefik`.
 
+## If “Starting the app” fails
+
+The live directory already contains the new files. Some old containers may still be running.
+An SSH failure alone does not tell you whether a migration failed. In the app directory on the
+server, run `deno task compose ps --all` to see running and stopped services and
+`deno task compose logs migrate` to check the migration result.
+
+If a migration failed, the API and worker may be down even if the website, SPA or admin app
+started separately. If maintenance was active, it keeps serving 503. Fix the cause and retry
+`deno task deploy` from your checkout with the same env file. Use that file for a
+[rollback](#roll-back) too. First check that the older code works with the current database.
+A code rollback leaves applied migrations in place.
+
 ## Pending migrations need a backup
 
 With `backup` in `COMPOSE_PROFILES`, the deploy runs one backup before it applies pending
@@ -164,6 +178,9 @@ The deploy keeps its lock during the backup. Another deploy to the same director
 minutes, then stops without changing anything. After a longer backup, run that deploy again.
 
 ## Roll back
+
+The commands below assume production. For another target, pass the original env file to every
+`deno task deploy` command. Omitting it selects `infra/envs/.env.prod`.
 
 Rolling back code never reverses migrations or Valkey changes. Read traps 10, 11 and 14 in
 [the handoff](handoff.md#traps-in-this-codebase) first. Check that the older code can use today's

@@ -99,19 +99,22 @@ export function device(held: { notes?: NoteItem[]; tags?: TagItem[] } = {}) {
     cache: copy.tags,
     store: createMemoryOutboxStore<TagPayload, TagItem>(),
   })
-  const collections = createCollections({
-    collections: [tagDefinition, noteDefinition],
-    calls,
-    canSend: () => net.up,
-    now: () => "2026-10-03T00:00:00.000Z",
-  })
-  const layer = {
-    copy,
-    cache: copy.notes,
-    notes: collections.get(noteDefinition),
-    tagsCache: copy.tags,
-    tags: collections.get(tagDefinition),
+  function tab() {
+    const collections = createCollections({
+      collections: [tagDefinition, noteDefinition],
+      calls,
+      canSend: () => net.up,
+      now: () => "2026-10-03T00:00:00.000Z",
+    })
+    return {
+      copy,
+      cache: copy.notes,
+      notes: collections.get(noteDefinition),
+      tagsCache: copy.tags,
+      tags: collections.get(tagDefinition),
+    }
   }
+  const layer = tab()
 
   let ids = 0
   const write = <T>(name: string) => (input: object) =>
@@ -140,6 +143,7 @@ export function device(held: { notes?: NoteItem[]; tags?: TagItem[] } = {}) {
     net,
     writes,
     layer,
+    tab,
     onlineNotes,
     notesDependencies: offlineNotes(onlineNotes, () => layer),
     tagsDependencies: offlineTags(onlineTags, () => layer),

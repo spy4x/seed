@@ -8,7 +8,7 @@ import { botText, createSeedBot, menuCommands, type TelegramLinkService } from "
 import { createTelegramProduct } from "./commands.ts"
 import { NOTES_OFF } from "@server/notes/setup.ts"
 import deApp from "@i18n/app/de.ts"
-import type { TelegramProduct } from "./extension.ts"
+import type { TelegramAccountHandler, TelegramProduct } from "./extension.ts"
 import { callbackUpdate, fakeTelegram, TELEGRAM_USER_ID, textUpdate } from "./fake-telegram.ts"
 
 const USER_ID = 42
@@ -84,6 +84,18 @@ function bot(
   return {
     ...telegram,
     button,
+    media: (kind: `voice` | `photo`, chat = `private`, sender = true) => {
+      const update = textUpdate(``, { chat })
+      const message = update.message!
+      delete message.text
+      if (!sender) delete message.from
+      if (kind === `voice`) {
+        message.voice = { file_id: `voice`, file_unique_id: `v`, duration: 2 }
+      } else {
+        message.photo = [{ file_id: `photo`, file_unique_id: `p`, width: 90, height: 60 }]
+      }
+      return seed.handleUpdate(update)
+    },
     handle: (text: string, chat?: string, language?: string) =>
       seed.handleUpdate(textUpdate(text, { chat, language })),
     press: (data: string, options?: Parameters<typeof callbackUpdate>[1]) =>
@@ -406,6 +418,70 @@ describe(`Seed's Telegram bot`, () => {
     )
   })
 })
+
+for (const kind of [`voice`, `photo`] as const) {
+  describe(`Telegram media: ${kind}`, () => {
+    const other = kind === `voice` ? `photo` : `voice`
+    const unexpected = () => {
+      throw new Error(`unexpected media handler`)
+    }
+    const product = { commands: [], voice: unexpected, photo: unexpected }
+
+    it(`passes each private message and the linked account to its handler once`, async () => {
+      const received: unknown[] = []
+      const handler: TelegramAccountHandler = (ctx, account) => {
+        const message = ctx.update.message!
+        const file = message.voice?.file_id ?? message.photo?.[0].file_id
+        received.push([file, account.userId, account.actor.userId])
+      }
+      const { media } = bot({
+        links: memoryLinks(true),
+        product: { ...product, [kind]: handler },
+      })
+      await media(kind)
+      await media(kind)
+      expect(received).toEqual([[kind, USER_ID, USER_ID], [kind, USER_ID, USER_ID]])
+    })
+
+    it(`gives an unlinked sender the linking steps without running the handler`, async () => {
+      const { media, sent } = bot({ product })
+      await media(kind)
+      expect(sent()).toEqual([
+        `${BOT_TEXT.notLinked} ${
+          BOT_TEXT.howToLink(`https://app.example.com/profile/notifications`)
+        }`,
+      ])
+    })
+
+    it(`ignores groups silently even for a linked sender`, async () => {
+      const { media, calls } = bot({ links: memoryLinks(true), product })
+      await media(kind, `group`)
+      expect(calls).toEqual([])
+    })
+
+    it(`stays silent without media handlers`, async () => {
+      const { media, calls } = bot()
+      await media(kind)
+      expect(calls).toEqual([])
+    })
+
+    it(`registers a single handler independently`, async () => {
+      const { media, calls } = bot({
+        links: memoryLinks(true),
+        product: { commands: [], [kind]: unexpected },
+      })
+      await media(other)
+      expect(calls).toEqual([])
+      await expect(media(kind)).rejects.toThrow(`unexpected media handler`)
+    })
+
+    it(`ignores a message without a sender`, async () => {
+      const { media, calls } = bot({ product })
+      await media(kind, `private`, false)
+      expect(calls).toEqual([])
+    })
+  })
+}
 
 describe(`the example product command /notes`, () => {
   it(`answers with the newest notes of the linked person's selected group, read as them`, async () => {
