@@ -252,6 +252,12 @@ services:
       - 'traefik.http.routers.files-${PROJECT}.entrypoints=web'
       - 'traefik.http.routers.files-${PROJECT}.service=files-${PROJECT}'
       - 'traefik.http.routers.files-${PROJECT}.middlewares=files-headers-${PROJECT}'
+      - 'traefik.http.routers.files-put-${PROJECT}.rule=Host(`${DOMAIN}`) && PathPrefix(`/${S3_BUCKET:-${PROJECT}-files}/`) && Method(`PUT`)'
+      - 'traefik.http.routers.files-put-${PROJECT}.priority=1001'
+      - 'traefik.http.routers.files-put-${PROJECT}.entrypoints=web'
+      - 'traefik.http.routers.files-put-${PROJECT}.service=files-${PROJECT}'
+      - 'traefik.http.routers.files-put-${PROJECT}.middlewares=files-upload-auth-${PROJECT},files-headers-${PROJECT}'
+      - 'traefik.http.middlewares.files-upload-auth-${PROJECT}.forwardauth.address=http://${PROJECT}-api:${API_PORT:-8000}/_internal/upload-auth'
       - "traefik.http.middlewares.files-headers-${PROJECT}.headers.customresponseheaders.Content-Security-Policy=sandbox; default-src 'none'"
       - 'traefik.http.middlewares.files-headers-${PROJECT}.headers.customresponseheaders.X-Content-Type-Options=nosniff'
       - 'traefik.http.services.files-${PROJECT}.loadbalancer.server.port=3900'

@@ -76,6 +76,9 @@ services:
       - "traefik.http.routers.files-${PROJECT}.entrypoints=websecure"
       - "traefik.http.routers.files-${PROJECT}.tls=true"
       - "traefik.http.routers.files-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}"
+      - "traefik.http.routers.files-put-${PROJECT}.entrypoints=websecure"
+      - "traefik.http.routers.files-put-${PROJECT}.tls=true"
+      - "traefik.http.routers.files-put-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}"
 
   spa:
     cap_drop: [ALL]
