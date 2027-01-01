@@ -2,8 +2,12 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { type } from "arktype"
 import {
+  firstUnknownKey,
+  GROUP_EXPORT_DATE_MAX,
+  GROUP_EXPORT_DATE_MIN,
   GroupError,
   groupExportFileName,
+  isExportDateInRange,
   parseGroupExportQuery,
   parseGroupImportBody,
   plainEntryProblem,
@@ -90,5 +94,47 @@ describe("plainEntryProblem", () => {
       "the creation date must be a date and time",
     )
     expect(wording({ ...valid, tagIds: ["zz"] })).toBe("the tag id is not valid")
+  })
+})
+
+describe("isExportDateInRange", () => {
+  it("accepts boundary dates and rejects out-of-range or invalid values", () => {
+    expect(isExportDateInRange(new Date(GROUP_EXPORT_DATE_MIN))).toBe(true)
+    expect(isExportDateInRange(new Date(GROUP_EXPORT_DATE_MAX))).toBe(true)
+    expect(isExportDateInRange("1970-01-01T00:00:00.000Z")).toBe(true)
+    expect(isExportDateInRange("2100-01-01T00:00:00.000Z")).toBe(true)
+
+    expect(isExportDateInRange(new Date(GROUP_EXPORT_DATE_MIN - 1))).toBe(false)
+    expect(isExportDateInRange(new Date(GROUP_EXPORT_DATE_MAX + 1))).toBe(false)
+    expect(isExportDateInRange("1969-12-31T23:59:59.999Z")).toBe(false)
+    expect(isExportDateInRange("9999-01-01T00:00:00.000Z")).toBe(false)
+    expect(isExportDateInRange("not-a-date")).toBe(false)
+    expect(isExportDateInRange(new Date(Number.NaN))).toBe(false)
+  })
+})
+
+describe("firstUnknownKey", () => {
+  const allowed = new Set(["id", "name"])
+
+  it("returns undefined for non-objects, arrays, and valid objects", () => {
+    for (
+      const value of [null, undefined, 42, "text", true, [], ["extra"], { id: "1", name: "a" }]
+    ) {
+      expect(firstUnknownKey(value, allowed)).toBeUndefined()
+    }
+  })
+
+  it("stops on the first unknown own key without inspecting later keys", () => {
+    const inspected: string[] = []
+    const target = { id: "1", first: 1, second: 2 }
+    const proxy = new Proxy(target, {
+      getOwnPropertyDescriptor(obj, prop) {
+        inspected.push(String(prop))
+        return Object.getOwnPropertyDescriptor(obj, prop)
+      },
+    })
+    expect(firstUnknownKey(proxy, allowed)).toBe("first")
+    expect(inspected).toContain("first")
+    expect(inspected).not.toContain("second")
   })
 })
