@@ -656,9 +656,10 @@ Deno.test("another person's passkey sign-in on a shared browser ends the first p
     const bobsOwn = await subscribeNewest(sql, bob.id)
 
     // A refused sign-in ends nothing: Bob's answer, already used elsewhere, replayed here.
-    const options = await ada.visitor.post("/auth/passkeys/sign-in/options")
+    const elsewhere = browser(app)
+    const options = await elsewhere.post("/auth/passkeys/sign-in/options")
     const assertion = await bobs.get(await options.json())
-    expect((await browser(app).post("/auth/passkeys/sign-in", assertion)).status).toBe(200)
+    expect((await elsewhere.post("/auth/passkeys/sign-in", assertion)).status).toBe(200)
     expect((await ada.visitor.post("/auth/passkeys/sign-in", assertion)).status).toBe(400)
     expect(await notified(sql, ada.id)).toEqual([shared.deviceId, adasPhone.deviceId].sort())
 
