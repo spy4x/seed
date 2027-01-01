@@ -37,7 +37,12 @@ export function PriceLine(
         <bdi>{amount}</bdi>
       </span>{" "}
       <span>{unit}</span>
-      {regular && <StruckPrice amount={regular} label={t.t(`FoundingPrice.regular`)} />}
+      {regular && (
+        <>
+          {" "}
+          <StruckPrice amount={regular} label={t.t(`FoundingPrice.regular`)} showLabel />
+        </>
+      )}
     </p>
   )
 }
