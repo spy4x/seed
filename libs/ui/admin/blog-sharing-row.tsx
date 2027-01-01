@@ -548,7 +548,7 @@ function Results({ row, visits }: { row: AdminBlogShareRow; visits: AdminBlogVis
   const [showAllSources, setShowAllSources] = useState(false)
   const { result, channel } = row
   const readError = row.share?.readError ?? null
-  if (!row.reading && readError === BLOG_AUTO_POST_SIGN_IN_EXPIRED) {
+  if (!row.reading && channel.kind === `youtube` && readError === BLOG_AUTO_POST_SIGN_IN_EXPIRED) {
     return (
       <div class="flex flex-col gap-1 text-sm" data-e2e="blog-share-numbers">
         <p
@@ -575,7 +575,7 @@ function Results({ row, visits }: { row: AdminBlogShareRow; visits: AdminBlogVis
   )
   const trafficSources = result?.trafficSources ?? null
   const labelText = (code: string) =>
-    TRAFFIC_SOURCE_WORDS[code] ? t.t(TRAFFIC_SOURCE_WORDS[code]) : code
+    Object.hasOwn(TRAFFIC_SOURCE_WORDS, code) ? t.t(TRAFFIC_SOURCE_WORDS[code]) : code
   const sortedSources = trafficSources !== null && trafficSources.length > 0
     ? [...trafficSources].sort((a, b) =>
       b.views - a.views || labelText(a.source).localeCompare(labelText(b.source))
@@ -649,7 +649,7 @@ function Results({ row, visits }: { row: AdminBlogShareRow; visits: AdminBlogVis
           >
             {visibleSources.map((entry) => (
               <li key={entry.source} class="flex gap-1">
-                {TRAFFIC_SOURCE_WORDS[entry.source]
+                {Object.hasOwn(TRAFFIC_SOURCE_WORDS, entry.source)
                   ? <span class="text-muted">{t.t(TRAFFIC_SOURCE_WORDS[entry.source])}</span>
                   : (
                     <span dir="ltr" class="text-muted wrap-anywhere">
@@ -665,7 +665,7 @@ function Results({ row, visits }: { row: AdminBlogShareRow; visits: AdminBlogVis
               type="button"
               aria-expanded={showAllSources}
               aria-controls={sourcesListId}
-              class="inline-flex min-h-11 items-center text-xs text-muted underline-offset-2 hover:text-foreground hover:underline sm:min-h-0"
+              class="inline-flex min-h-11 items-center rounded-control text-xs text-muted underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus sm:min-h-0"
               onClick={() => setShowAllSources(!showAllSources)}
             >
               {showAllSources

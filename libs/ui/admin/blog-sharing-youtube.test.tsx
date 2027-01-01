@@ -269,4 +269,50 @@ describe("sharing checklist YouTube analytics", () => {
     expect(rowFor(yt).querySelector("[data-e2e=blog-share-read-failed]")).toBeNull()
     expect(rowFor(yt).querySelector("dl")).not.toBeNull()
   })
+
+  it("handles prototype-named traffic source codes safely and scopes YouTube sign-in notice to YouTube rows", async () => {
+    const yt = channelOf("0195f0b4-3c1e-7a00-8000-000000000095", {
+      name: "YouTube",
+      kind: "youtube",
+      address: "https://www.youtube.com/@seed",
+      utmSource: "youtube",
+    })
+    const other = channelOf("0195f0b4-3c1e-7a00-8000-000000000096", {
+      name: "Dev.to",
+      kind: "devto",
+      address: "https://dev.to/seed",
+      utmSource: "devto",
+    })
+    const rows = [
+      rowOf(yt, "posted", {
+        share: shareOf(yt.id, { url: "https://www.youtube.com/watch?v=vid5" }),
+        result: {
+          readAt: NOW,
+          source: "job",
+          views: 10,
+          reactions: null,
+          comments: null,
+          score: null,
+          minutesWatched: 20,
+          averageViewDurationSeconds: 120,
+          subscribersGained: 1,
+          trafficSources: [{ source: "toString", views: 5 }],
+        },
+      }),
+      rowOf(other, "posted", {
+        share: shareOf(other.id, {
+          url: "https://dev.to/seed/post",
+          readError: "sign-in-expired",
+          readFailedAt: NOW,
+        }),
+      }),
+    ]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    expect(find("[data-e2e=blog-share-traffic-sources]", rowFor(yt)).textContent).toContain(
+      "toString",
+    )
+    const otherFailed = find("[data-e2e=blog-share-read-failed]", rowFor(other))
+    expect(otherFailed.dataset.state).toBeUndefined()
+    expect(otherFailed.textContent).not.toContain("deno task youtube:sign-in")
+  })
 })
