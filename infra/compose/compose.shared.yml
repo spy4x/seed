@@ -1337,6 +1337,8 @@ services:
       - SPA_OFFLINE_WINDOW=${SPA_OFFLINE_WINDOW:-}
       # The API's own switch, so `FILES=false` also hides the upload controls (docs/files.md).
       - SPA_FILES=${FILES:-}
+      # The API's own switch, so `SEARCH_INSIGHTS=false` stops the SPA from sending search counts.
+      - SPA_SEARCH_INSIGHTS=${SEARCH_INSIGHTS:-}
       # The public demo (docs/demo.md) shows its line on the sign-in and sign-up pages.
       - SPA_DEMO=${DEMO_MODE:-}
       - SPA_DEMO_SIGN_UP_URL=${DEMO_SIGN_UP_URL:-}

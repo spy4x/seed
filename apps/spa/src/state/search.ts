@@ -6,12 +6,34 @@ import {
   type NoteSearchHit,
   trimNoteSnippet,
 } from "@domain/notes"
+import type { SearchEvent } from "@domain/search-insights"
 import type { SearchNote, SearchNotesAnswer } from "@ui/shell/search-palette.tsx"
 import { RECENT_NOTES } from "@ui/shell/search-palette.tsx"
+import { apiFetch } from "./api.ts"
 import type { NoteItem } from "./notes.ts"
 
 /** The note search's answer as the API sends it: dates are strings once they cross the wire. */
 type WireHit = Omit<NoteSearchHit, "updatedAt"> & { updatedAt: string }
+
+/**
+ * Reports one completed palette search to `POST /api/search-events` (docs/search-insights.md).
+ * Fail-open: ignores non-ok answers and swallows rejections so search and navigation never stall.
+ * Uses `keepalive: true` so the request completes even when picking a result navigates away.
+ */
+export async function sendSearchEvent(
+  event: SearchEvent,
+  send: typeof apiFetch = apiFetch,
+): Promise<void> {
+  try {
+    await send("/api/search-events", {
+      method: "POST",
+      body: JSON.stringify(event),
+      keepalive: true,
+    })
+  } catch {
+    // Analytics must never interrupt search or navigation.
+  }
+}
 
 /** Where the palette's notes come from. Each is a port, so a test passes its own. */
 export interface NoteSearchSources {

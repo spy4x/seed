@@ -219,14 +219,14 @@ describe("SearchPalette onSearched", () => {
     expect(events).toStrictEqual([{ query: "zebra", results: 0 }])
   })
 
-  it("leaves out the row that says the note search failed", async () => {
+  it("reports nothing when the note search failed and the palette is dismissed", async () => {
     const { events } = await mount(() => Promise.reject(new Error("offline")))
     await open()
     await type("zebra")
     expect(options()).toHaveLength(QUICK_CREATE_ROWS + 1)
     await close()
 
-    expect(events).toStrictEqual([{ query: "zebra", results: 0 }])
+    expect(events).toStrictEqual([])
   })
 
   it("reports a command search that matches nothing once", async () => {
@@ -238,14 +238,14 @@ describe("SearchPalette onSearched", () => {
     expect(events).toStrictEqual([{ query: ">zzz", results: 0 }])
   })
 
-  it("reports a picked quick-create row as finding nothing", async () => {
+  it("reports a picked quick-create row as finding nothing, with no position or kind", async () => {
     const { events } = await mount(() => Promise.resolve(NO_NOTES))
     await open()
     await type("zebra")
     await pick("New tag")
 
     expect(events).toStrictEqual([
-      { query: "zebra", results: 0, chosenPosition: 2, chosenKind: "quick-create" },
+      { query: "zebra", results: 0 },
     ])
   })
 
@@ -397,5 +397,33 @@ describe("SearchPalette onSearched", () => {
     await close()
 
     expect(events).toStrictEqual([])
+  })
+
+  it("keeps the newer query count when an earlier slow answer arrives later", async () => {
+    let slowSignal: AbortSignal | undefined
+    let resolveSlow: ((answer: SearchNotesAnswer) => void) | undefined
+    const { events } = await mount((query, signal) => {
+      if (query === "") return Promise.resolve(NO_NOTES)
+      if (query === "slow") {
+        slowSignal = signal
+        return new Promise((resolve) => {
+          resolveSlow = resolve
+        })
+      }
+      return Promise.resolve(NOTES)
+    })
+    await open()
+    await type("slow")
+    expect(resolveSlow).toBeDefined()
+    expect(slowSignal?.aborted).toBe(false)
+
+    await type("zebra")
+    expect(slowSignal?.aborted).toBe(true)
+
+    await act(() => resolveSlow!(NO_NOTES))
+    await settle()
+    await close()
+
+    expect(events).toStrictEqual([{ query: "zebra", results: 2 }])
   })
 })

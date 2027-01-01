@@ -342,9 +342,9 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
   // The recent picks as storage held them when the palette opened, which is when `CommandPalette`
   // reads them for its Recent heading too.
   const recentIds = useRef<string[]>([])
-  // The last query answered in this opening: how many rows it got, and how many of them are the
-  // quick-create and hint rows that `onSearched` does not count.
-  const answered = useRef<{ query: string; total: number; extra: number }>()
+  // The last query answered in this opening: how many rows it got, how many of them are the
+  // quick-create and hint rows that `onSearched` does not count, and whether its note search failed.
+  const answered = useRef<{ query: string; total: number; extra: number; failed?: boolean }>()
   // The palette's own status line says nothing for a failed note search, since the rest of the
   // list is still answered, so this line says it. It sits inside the palette's dialog: the page
   // outside an open modal dialog is inert, and a screen reader would not hear a change there.
@@ -390,8 +390,10 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
     ]
 
     /** `options`, noted for `onSearched` unless the palette no longer wants them. */
-    const listing = (options: PaletteOption[], extra = 0) => {
-      if (!signal.aborted) answered.current = { query: text, total: options.length, extra }
+    const listing = (options: PaletteOption[], extra = 0, failed = false) => {
+      if (!signal.aborted) {
+        answered.current = { query: text, total: options.length, extra, failed }
+      }
       return options
     }
 
@@ -477,7 +479,7 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
       asksNotes && answer.onDevice && notes.length === 0,
       failed,
     )
-    return listing([...notes, ...rest, ...hint], quickCreate.length + hint.length)
+    return listing([...notes, ...rest, ...hint], quickCreate.length + hint.length, failed !== ``)
   }
   /** A pick made inside a submenu, with the palette still open. */
   const select = (choice: SearchChoice) => latest.current.onSelect(choice)
@@ -508,13 +510,14 @@ export function SearchPalette(props: SearchPaletteProps): JSX.Element {
         onSearched={props.onSearched &&
           (({ query, results, selected, chosenPosition, correction }) => {
             const last = answered.current
-            // A dismissal before this query was answered: the palette says 0 results then, and the
+            const picked = selected !== undefined && selected.choice?.kind !== "quick-create"
+            // A dismissal before this query was answered, or after its note search failed: the
             // real count is unknown.
-            if (!selected && (last?.query !== query || results < last.total)) return
+            if (!picked && (last?.query !== query || results < last.total || last.failed)) return
             latest.current.onSearched?.({
               query: query.slice(0, SEARCH_EVENT_QUERY_MAX),
               results: Math.max(0, results - (last?.extra ?? 0)),
-              ...(selected && { chosenPosition, chosenKind: selected.choice?.kind ?? `command` }),
+              ...(picked && { chosenPosition, chosenKind: selected.choice?.kind ?? `command` }),
               ...(correction && { correction }),
             })
           })}

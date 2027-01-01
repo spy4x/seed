@@ -146,8 +146,9 @@ the saved copy unchanged. If a page fails online, the list falls back to the sav
 “Load more” to read from the first page through the failed page again.
 With three of five notes saved, you see all five online. Offline you see
 three and “Connect to see older notes.” Search labels results “Notes on this device” and tells
-you when nothing saved matches. Tag counts still use local notes
-([#3798](https://github.com/spy4x/seed/issues/3798)).
+you when nothing saved matches. With a window enabled, `/tags` shows whole-group counts online
+(from `tag.list` with queued tag writes overlaid) and local counts offline with “Counts include
+only notes saved on this device.”
 
 Without the layer, the notes store pages the REST list (`/api/groups/:groupId/notes`) instead.
 
