@@ -4,6 +4,17 @@ import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constant
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import type { FieldError, FieldErrors } from "@spy4x/validation"
 import { isLanguage, type Language, LANGUAGES } from "../identity/preferences.ts"
+import type { BlogShareResult } from "./share-results.ts"
+
+export {
+  BLOG_RESULT_FIELDS,
+  BLOG_SHARE_RESULT_MAX,
+  type BlogShareResult,
+  type BlogShareResultField,
+  type BlogShareResultsRequest,
+  blogShareResultsSchema,
+  type BlogShareTrafficSource,
+} from "./share-results.ts"
 
 /** Sharing channels, post share states and copy metrics. See `docs/blog.md`. @module */
 
@@ -96,7 +107,10 @@ export function missingAutoPostKeys(
 /** The `error` an automatic row keeps while its kind's key is not set in the env. */
 export const BLOG_AUTO_POST_KEY_MISSING = `key-missing`
 
-/** The `error` a LinkedIn row keeps once the LinkedIn sign-in has expired. */
+/**
+ * The `error` a LinkedIn row keeps once the LinkedIn sign-in has expired, and the `readError` a
+ * YouTube row keeps once the YouTube sign-in has expired.
+ */
 export const BLOG_AUTO_POST_SIGN_IN_EXPIRED = `sign-in-expired`
 
 /** How many days before the LinkedIn sign-in expires the admin warns about it. */
@@ -110,6 +124,7 @@ export const BLOG_READ_KINDS: ReadonlySet<BlogChannelKind> = new Set([
   `mastodon`,
   `bluesky`,
   `hashnode`,
+  `youtube`,
 ])
 
 /** What happened to one post on one channel. No row is the same as `todo`. */
@@ -127,25 +142,6 @@ export const BLOG_SHARE_STATUSES: readonly BlogShareStatus[] = [
  * translation whose original was already posted or suggested there.
  */
 export type BlogShareState = BlogShareStatus | `covered`
-
-/** The numbers a shared copy can show. */
-export type BlogShareResultField = `views` | `reactions` | `comments` | `score`
-
-/** The numbers each kind shows, in the order the results dialog asks for them. */
-export const BLOG_RESULT_FIELDS: Record<BlogChannelKind, readonly BlogShareResultField[]> = {
-  devto: [`views`, `reactions`, `comments`],
-  telegram: [`views`, `reactions`, `comments`],
-  mastodon: [`reactions`, `comments`],
-  bluesky: [`reactions`, `comments`],
-  hashnode: [`views`, `reactions`, `comments`],
-  linkedin: [`views`, `reactions`, `comments`],
-  youtube: [`views`, `reactions`, `comments`],
-  x: [`views`, `reactions`, `comments`],
-  reddit: [`score`, `comments`],
-  hackernews: [`score`, `comments`],
-  newsletter: [`views`],
-  other: [`views`, `reactions`, `comments`],
-}
 
 // Each matches its column in migration `2026_12_15_0002_blog_sharing_channels.sql`, in characters.
 export const BLOG_CHANNEL_NAME_MAX_LENGTH = 100
@@ -188,21 +184,14 @@ export interface BlogShare {
   automatic: boolean
   /** Why the last automatic post failed, such as `key-missing`; `null` when it did not. */
   error: string | null
-  /** Why the results job's last read failed; `null` after a good read or before any. */
+  /**
+   * Why the results job's last read failed (such as {@link BLOG_AUTO_POST_SIGN_IN_EXPIRED} when a
+   * YouTube sign-in has expired); `null` after a good read or before any.
+   */
   readError: string | null
   /** When that read failed; set exactly when {@link readError} is. */
   readFailedAt: string | null
   updatedAt: string
-}
-
-/** The numbers one shared copy got, as read at {@link readAt}. `null` is a number not shown. */
-export interface BlogShareResult {
-  readAt: string
-  source: `job` | `hand`
-  views: number | null
-  reactions: number | null
-  comments: number | null
-  score: number | null
 }
 
 /** One row of the channels screen: the channel, how many live posts still list it as to do. */
@@ -619,21 +608,6 @@ export const blogShareSetSchema = type({
   "+": `reject`,
 })
 export type BlogShareSetRequest = typeof blogShareSetSchema.infer
-
-/** The largest count a result holds: the top of a Postgres `integer`. */
-export const BLOG_SHARE_RESULT_MAX = 2147483647
-
-const count = `0 <= number.integer <= ${BLOG_SHARE_RESULT_MAX} | null` as const
-
-/** `POST /api/admin/blog/posts/:id/shares/:channelId/results`: numbers typed by hand. */
-export const blogShareResultsSchema = type({
-  views: count,
-  reactions: count,
-  comments: count,
-  score: count,
-  "+": `reject`,
-})
-export type BlogShareResultsRequest = typeof blogShareResultsSchema.infer
 
 // #endregion
 

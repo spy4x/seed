@@ -2,6 +2,7 @@ import type { ComponentChildren, JSX } from "preact"
 import { useState } from "preact/hooks"
 import { IconChevronDown } from "@spy4x/preact-icons"
 import { Checkbox } from "@spy4x/preact-ui/checkbox"
+import { Combobox } from "@spy4x/preact-ui/combobox"
 import { Field } from "@spy4x/preact-ui/field"
 import { useFormat } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
@@ -9,6 +10,8 @@ import { Input, Select, Textarea } from "@spy4x/preact-ui/input"
 import { languageName } from "@spy4x/preact-ui/language-picker"
 import { Link } from "@spy4x/preact-ui/link"
 import { ListField } from "@spy4x/preact-ui/list-field"
+import { Button } from "@spy4x/preact-ui/button"
+import { textDirection } from "@spy4x/platform/universal/i18n"
 import {
   BLOG_AUTHOR_URL_MAX_LENGTH,
   BLOG_COVER_ALT_MAX_LENGTH,
@@ -68,6 +71,19 @@ export function BlogEditorSettings(
   const movedTo = locked && post && value.language !== post.language
     ? blogPostPath({ language: value.language, slug: post.slug })
     : null
+  const selectedOriginal = value.translationOf === ``
+    ? null
+    : props.selectedOriginal?.id === value.translationOf
+    ? props.selectedOriginal
+    : props.originals.find((entry) => entry.id === value.translationOf) ?? null
+  const matchedInList = selectedOriginal === null
+    ? null
+    : props.originals.find((entry) => entry.id === selectedOriginal.id) ?? null
+  const comboboxValue = value.translationOf === `` ? null : matchedInList ?? selectedOriginal
+  const comboboxItems = comboboxValue !== null && matchedInList === null
+    ? [comboboxValue, ...props.originals]
+    : props.originals
+  const languageMismatch = selectedOriginal !== null && selectedOriginal.language === value.language
   return (
     <aside
       aria-label={t.t(`AdminBlogEditor.settings`)}
@@ -159,29 +175,92 @@ export function BlogEditorSettings(
               onChange={(e) => edit({ language: e.currentTarget.value as Language })}
             />
           </Field>
-          <Field
-            id={blogFieldId(`translationOf`)}
-            label={t.t(`AdminBlogEditor.translationOf`)}
-            hint={t.t(`AdminBlogEditor.translationOfHint`)}
-            error={message(`translationOf`)}
-          >
-            <Select
-              data-e2e="admin-blog-translation-of"
-              value={value.translationOf}
-              options={[
-                { value: ``, label: t.t(`AdminBlogEditor.translationNone`) },
-                ...props.originals
-                  .filter((original) =>
-                    original.language !== value.language || original.id === value.translationOf
-                  )
-                  .map((original) => ({
-                    value: original.id,
-                    label: `${original.title} (${languageName(original.language)})`,
-                  })),
-              ]}
-              onChange={(e) => edit(translationPatch(e.currentTarget.value, props.originals))}
-            />
-          </Field>
+          <div class="flex flex-col gap-2">
+            <Field
+              id={blogFieldId(`translationOf`)}
+              label={t.t(`AdminBlogEditor.translationOf`)}
+              hint={languageMismatch
+                ? t.t(`AdminBlogEditor.translationLanguageMismatch`)
+                : t.t(`AdminBlogEditor.translationOfHint`)}
+              error={message(`translationOf`)}
+            >
+              {(wiring) => (
+                <div data-e2e="admin-blog-translation-of">
+                  <Combobox
+                    id={wiring.id}
+                    aria-describedby={wiring[`aria-describedby`]}
+                    aria-invalid={message(`translationOf`) !== undefined || undefined}
+                    ariaLabel={t.t(`AdminBlogEditor.translationOf`)}
+                    items={comboboxItems}
+                    value={comboboxValue}
+                    onChange={(next) =>
+                      props.onSelectOriginal
+                        ? props.onSelectOriginal(next)
+                        : edit(translationPatch(next?.id ?? ``, next ? [next] : []))}
+                    getLabel={(item) => `${item.title} (${languageName(item.language)})`}
+                    filter={(all, q) => {
+                      if (q.trim() === ``) return [...all]
+                      return comboboxValue !== null && matchedInList === null
+                        ? all.filter((entry) => entry !== comboboxValue)
+                        : [...all]
+                    }}
+                    renderOption={(item) => (
+                      <span class="flex min-w-0 items-baseline gap-1">
+                        <bdi
+                          class="min-w-0 truncate"
+                          lang={item.language}
+                          dir={textDirection(item.language)}
+                          translate={false}
+                        >
+                          {item.title}
+                        </bdi>
+                        <span class="shrink-0 text-muted">({languageName(item.language)})</span>
+                      </span>
+                    )}
+                    isItemDisabled={(item) => item.language === value.language}
+                    placeholder={t.t(`AdminBlogEditor.translationNone`)}
+                    showClearButton
+                    clearLabel={t.t(`AdminBlogEditor.translationClear`)}
+                    loading={props.originalsPending ?? false}
+                    loadingMessage={t.t(`AdminBlogEditor.translationLoading`)}
+                    emptyMessage={(q) =>
+                      props.originalsError
+                        ? t.t(`AdminBlogEditor.translationSearchError`)
+                        : q.trim() === ``
+                        ? t.t(`AdminBlogEditor.translationEmpty`)
+                        : t.t(`AdminBlogEditor.translationNoMatch`, { query: q.trim() })}
+                    countMessage={(count) => t.t(`AdminBlogEditor.translationCount`, { count })}
+                    query={props.originalsQuery}
+                    onQueryChange={props.onOriginalsQueryChange}
+                    inputClass="text-ellipsis"
+                    listboxClass="max-h-60"
+                  />
+                </div>
+              )}
+            </Field>
+            {props.originalsError && (
+              <div
+                class="mt-2 flex flex-wrap items-center gap-2"
+                data-e2e="admin-blog-originals-error"
+              >
+                <p class="text-sm text-muted">
+                  {t.t(`AdminBlogEditor.translationSearchError`)}
+                </p>
+                {props.onRetryOriginals && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    class="min-h-11 sm:min-h-9"
+                    data-e2e="admin-blog-originals-retry"
+                    onClick={props.onRetryOriginals}
+                  >
+                    {t.t(`AdminBlogEditor.retry`)}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
           <Field
             id={blogFieldId(`topic`)}
             label={t.t(`AdminBlogEditor.topic`)}
@@ -356,6 +435,8 @@ function CoverSettings(props: AdminBlogEditorScreenProps): JSX.Element {
     setBroken((prev) => prev.has(src) ? prev : new Set([...prev, src]))
   const original = value.translationOf === ``
     ? null
+    : props.selectedOriginal?.id === value.translationOf
+    ? props.selectedOriginal
     : props.originals.find((entry) => entry.id === value.translationOf) ?? null
   const originalHasCover = original !== null &&
     (original.coverFile !== null ||

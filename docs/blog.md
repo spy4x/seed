@@ -412,14 +412,15 @@ that is marked posted with a link, on an active channel of a kind that reports t
 each reading as a new row (`source = 'job'`). A number the channel does not report stays empty
 ("–"), never 0.
 
-| Kind        | Numbers                         | Needs                                                                |
-| ----------- | ------------------------------- | -------------------------------------------------------------------- |
-| Dev.to      | views, reactions, comments      | `DEVTO_API_KEY` (the cross-post's key) and `MPA_DOMAIN`              |
-| Reddit      | score, comments                 | `MPA_DOMAIN`, named in the `User-Agent` Reddit asks for              |
-| Hacker News | score, comments                 | nothing: Algolia's public search                                     |
-| Mastodon    | reactions (favourites), replies | nothing: a public or unlisted status                                 |
-| Bluesky     | reactions (likes), replies      | nothing: the public AppView                                          |
-| Hashnode    | views, reactions, comments      | nothing, but Hashnode answers only for a publication on its Pro plan |
+| Kind        | Numbers                                                                    | Needs                                                                    |
+| ----------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Dev.to      | views, reactions, comments                                                 | `DEVTO_API_KEY` (the cross-post's key) and `MPA_DOMAIN`                  |
+| Reddit      | score, comments                                                            | `MPA_DOMAIN`, named in the `User-Agent` Reddit asks for                  |
+| Hacker News | score, comments                                                            | nothing: Algolia's public search                                         |
+| Mastodon    | reactions (favourites), replies                                            | nothing: a public or unlisted status                                     |
+| Bluesky     | reactions (likes), replies                                                 | nothing: the public AppView                                              |
+| Hashnode    | views, reactions, comments                                                 | nothing, but Hashnode answers only for a publication on its Pro plan     |
+| YouTube     | views, average view duration, minutes watched, subscribers gained, sources | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` and `YOUTUBE_REFRESH_TOKEN` |
 
 - **When.** A copy is read for its first 90 days after it was shared, then never again: daily
   while it is under 14 days old, weekly after that. "Daily" means at least 23 hours since the last
@@ -431,8 +432,14 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   Mastodon status on the channel's own instance (`https://instance/@you/id`), a Bluesky post page
   that names the account by its `did:` or by its handle
   (`https://bsky.app/profile/name.bsky.social/post/…`; the reader asks the public Bluesky API for
-  the handle's `did:`), and a Hashnode post (`https://host/slug`). Only Mastodon's request goes to
-  a host taken from the database, and only to the instance in the channel's address.
+  the handle's `did:`), a Hashnode post (`https://host/slug`), and a YouTube video
+  (`https://www.youtube.com/watch?v=…`, `/shorts/…`, `m.youtube.com`, or `https://youtu.be/…`).
+  Only Mastodon's request goes to a host taken from the database, and only to the instance in the
+  channel's address.
+- **Expired YouTube sign-in.** When Google answers `invalid_grant` (or keeps answering `401`
+  after one refresh), the row stores `sign-in-expired` as `read_error` with no token in any text.
+  The checklist shows the `deno task youtube:sign-in` command to sign in again instead of
+  numbers.
 - **Read numbers now.** A posted row of these kinds with a link has "Read numbers now" in its
   menu. It queues a one-off `blog.share-read` job
   (`POST /api/admin/blog/posts/:id/shares/:channelId/read`, 202; asking twice while one waits

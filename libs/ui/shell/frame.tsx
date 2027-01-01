@@ -22,7 +22,7 @@ import { Link } from "@spy4x/preact-ui/link"
 import { LanguageButton } from "@spy4x/preact-ui/language-picker"
 import type { AccountMenuLanguage } from "@spy4x/preact-system/account-menu"
 import { PRODUCT_NAME } from "./brand.ts"
-import { GroupPicker, type GroupPickerData, GroupSheet } from "../groups/group-picker.tsx"
+import { GroupPicker, type GroupPickerData, GroupSheet } from "../groups/+lib.ts"
 import {
   GROUP_PATHS,
   type Navigate,
