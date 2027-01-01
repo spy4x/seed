@@ -29,6 +29,7 @@ import { SCROLLING_TABS } from "../shell/tab-row.ts"
 import { type AdminPageCommand, adminPageCommand } from "./palette-commands.ts"
 import { Activity, Groups, Methods, Overview, Sessions, telegramOf } from "./user-tabs.tsx"
 import { ActionDialog } from "./user-dialog.tsx"
+import { TabLabel } from "./detail-parts.tsx"
 export {
   AUDIT_EVENTS,
   auditDetail,
@@ -482,15 +483,5 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
         />
       )}
     </Stack>
-  )
-}
-
-/** A tab's name with how many rows it holds. */
-function TabLabel({ text, count }: { text: string; count: number }): JSX.Element {
-  return (
-    <span class="inline-flex items-center gap-2">
-      {text}
-      <span class="rounded-full bg-canvas px-2 text-xs text-muted">{count}</span>
-    </span>
   )
 }
