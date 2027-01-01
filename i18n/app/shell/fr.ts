@@ -148,6 +148,8 @@ export default {
   "OverviewView.hidden": "{widget} masqué.",
   "OverviewView.restored": "Disposition par défaut restaurée.",
   "OverviewView.linkCopied": "Lien copié",
+  "OverviewView.copyFailedHint":
+    "Votre navigateur l’a bloqué. Copiez le lien depuis la barre d’adresse.",
   "Feedback.title": "Envoyer un avis",
   "Feedback.close": "Fermer",
   "Feedback.message": "Message",

@@ -137,6 +137,8 @@ export default {
   "OverviewView.hidden": "{widget}を非表示にしました。",
   "OverviewView.restored": "デフォルトのレイアウトに戻しました。",
   "OverviewView.linkCopied": "リンクをコピーしました",
+  "OverviewView.copyFailedHint":
+    "ブラウザにブロックされました。アドレスバーからリンクをコピーしてください。",
   "Feedback.title": "フィードバックを送る",
   "Feedback.close": "閉じる",
   "Feedback.message": "メッセージ",

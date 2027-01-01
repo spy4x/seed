@@ -124,6 +124,7 @@ export default {
   "OverviewView.hidden": "已隐藏{widget}。",
   "OverviewView.restored": "已恢复默认布局。",
   "OverviewView.linkCopied": "链接已复制",
+  "OverviewView.copyFailedHint": "你的浏览器阻止了复制。请从地址栏复制链接。",
   "Feedback.title": "发送反馈",
   "Feedback.close": "关闭",
   "Feedback.message": "留言",

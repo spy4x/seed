@@ -150,6 +150,8 @@ export default {
   "OverviewView.hidden": "Скрыт виджет «{widget}».",
   "OverviewView.restored": "Вернули стандартное расположение.",
   "OverviewView.linkCopied": "Ссылка скопирована",
+  "OverviewView.copyFailedHint":
+    "Браузер не дал скопировать. Скопируйте ссылку из адресной строки.",
   "Feedback.title": "Отправить отзыв",
   "Feedback.close": "Закрыть",
   "Feedback.message": "Сообщение",
