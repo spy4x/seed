@@ -1,12 +1,15 @@
 import {
   refreshYoutubeAccessToken,
   resumeYoutubeUpload,
+  setYoutubeThumbnail,
   startYoutubeUpload,
+  uploadYoutubeCaptions,
   type YoutubeVideoDetails,
 } from "@spy4x/integrations/youtube"
 import {
   blogPostPath,
   channelUtmSource,
+  POST_VIDEO_ASSETS,
   type PostVideoChapter,
   PostVideoKind,
   withUtmSource,
@@ -207,7 +210,27 @@ function isPermanentYoutubeError(error: string): boolean {
   return /^youtube answered with a redirect\b/.test(error) ||
     /^youtube answered with a malformed Range\b/.test(error) ||
     /^youtube answered without a usable upload address\b/.test(error) ||
+    /^youtube (?:caption|thumbnail) answer is malformed$/.test(error) ||
     /^invalid (?:options|video):/.test(error)
+}
+
+function thumbnailMimeType(
+  bytes: Uint8Array,
+  key: string,
+): `image/jpeg` | `image/png` | `application/octet-stream` {
+  if (
+    bytes.length >= 4 &&
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+  ) {
+    return `image/png`
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return `image/jpeg`
+  }
+  const lower = key.toLowerCase()
+  if (lower.endsWith(`.png`)) return `image/png`
+  if (lower.endsWith(`.jpg`) || lower.endsWith(`.jpeg`)) return `image/jpeg`
+  return `application/octet-stream`
 }
 
 /** The resumable sender of approved long videos and Shorts to YouTube. */
@@ -222,7 +245,9 @@ export function youtubeVideoSender({
   sleep,
 }: YoutubeVideoSenderDeps): VideoSender {
   const send: VideoSender = async ({ channel, post, video, longVideoUrl }, session) => {
-    if (session.externalVideoId !== null) {
+    const needsCaptions = () => video.captionsKey !== null && !session.captionsSent
+    const needsThumbnail = () => video.thumbnailKey !== null && !session.thumbnailSent
+    if (session.externalVideoId !== null && !needsCaptions() && !needsThumbnail()) {
       return {
         url: `https://www.youtube.com/watch?v=${session.externalVideoId}`,
         externalVideoId: session.externalVideoId,
@@ -257,92 +282,174 @@ export function youtubeVideoSender({
     if (`stop` in firstToken) return firstToken.stop
     accessToken = firstToken.token
 
-    if (uploadUrl === null) {
-      const info = await files.readRange(video.fileKey, () => null)
-      if (info === null) return { problem: FILE_GONE }
-      if (info.size !== video.size) {
-        return {
-          problem:
-            `The video's file size changed in the file store (expected ${video.size} bytes, found ${info.size})`,
-        }
-      }
-      const canonical = `${siteUrl}${blogPostPath(post)}`
-      const link = withUtmSource(canonical, channelUtmSource(channel))
-      const tags = fitYoutubeTags(post.topic ? [post.topic] : [])
-      const scheduled = video.publishAt !== null && video.publishAt.getTime() > now()
-      const details: YoutubeVideoDetails = {
-        title: formatTitle(video.title ?? post.title),
-        description: formatDescription(
-          video.description ?? post.description,
-          formatChapters(video.chapters),
-          link,
-          video.kind === PostVideoKind.SHORT ? longVideoUrl : null,
-        ),
-        ...(tags.length > 0 ? { tags } : {}),
-        ...(scheduled
-          ? { privacyStatus: `private` as const, publishAt: video.publishAt!.toISOString() }
-          : { privacyStatus: `public` as const }),
-        selfDeclaredMadeForKids: false,
-        containsSyntheticMedia: false,
-      }
-      const started = await startYoutubeUpload({
-        accessToken,
-        video: details,
-        size: video.size,
-        mimeType: video.contentType,
-        fetch,
-        sleep,
-      })
-      if (!started.success) return classify(started.error)
-      uploadUrl = started.output.uploadUrl
-      // Persist the session URL before any byte is sent so a crash resumes this session.
-      await session.saveUploadUrl(uploadUrl)
-    }
-
-    let readProblem: string | null = null
-    const stopRead = new Error(`video file unavailable`)
-    const read = async (start: number, end: number): Promise<Uint8Array> => {
-      const slice = await files.readRange(video.fileKey, () => ({ start, end }))
-      if (slice === null) {
-        readProblem = FILE_GONE
-        throw stopRead
-      }
-      if (slice.size !== video.size) {
-        readProblem =
-          `The video's file size changed in the file store (expected ${video.size} bytes, found ${slice.size})`
-        throw stopRead
-      }
-      return slice.bytes
-    }
-
     let refreshes = 0
-    while (true) {
-      const uploaded = await resumeYoutubeUpload({
-        accessToken,
-        uploadUrl,
-        size: video.size,
-        read,
-        fetch,
-        sleep,
-      })
-      if (readProblem !== null) return { problem: readProblem }
-      if (uploaded.success) {
-        await session.saveExternalVideoId(uploaded.output.id)
-        return { url: uploaded.output.url, externalVideoId: uploaded.output.id }
+    const nextToken = async (): Promise<{ problem: string } | { retry: string } | null> => {
+      if (refreshes >= MAX_TOKEN_REFRESHES) {
+        return { retry: scrub(`YouTube rejected the refreshed access token ${refreshes} times`) }
       }
-      if (uploaded.code === `expired`) return { problem: SESSION_EXPIRED }
-      if (uploaded.code === `unauthorized`) {
-        if (refreshes >= MAX_TOKEN_REFRESHES) {
-          return { retry: scrub(`YouTube rejected the refreshed access token ${refreshes} times`) }
-        }
-        refreshes++
-        const next = await refresh()
-        if (`stop` in next) return next.stop
-        accessToken = next.token
-        continue
-      }
-      return classify(uploaded.error)
+      refreshes++
+      const next = await refresh()
+      if (`stop` in next) return next.stop
+      accessToken = next.token
+      return null
     }
+
+    if (session.externalVideoId === null) {
+      if (uploadUrl === null) {
+        const info = await files.readRange(video.fileKey, () => null)
+        if (info === null) return { problem: FILE_GONE }
+        if (info.size !== video.size) {
+          return {
+            problem:
+              `The video's file size changed in the file store (expected ${video.size} bytes, found ${info.size})`,
+          }
+        }
+        const canonical = `${siteUrl}${blogPostPath(post)}`
+        const link = withUtmSource(canonical, channelUtmSource(channel))
+        const tags = fitYoutubeTags(post.topic ? [post.topic] : [])
+        const scheduled = video.publishAt !== null && video.publishAt.getTime() > now()
+        const details: YoutubeVideoDetails = {
+          title: formatTitle(video.title ?? post.title),
+          description: formatDescription(
+            video.description ?? post.description,
+            formatChapters(video.chapters),
+            link,
+            video.kind === PostVideoKind.SHORT ? longVideoUrl : null,
+          ),
+          ...(tags.length > 0 ? { tags } : {}),
+          ...(scheduled
+            ? { privacyStatus: `private` as const, publishAt: video.publishAt!.toISOString() }
+            : { privacyStatus: `public` as const }),
+          selfDeclaredMadeForKids: false,
+          containsSyntheticMedia: false,
+        }
+        const started = await startYoutubeUpload({
+          accessToken,
+          video: details,
+          size: video.size,
+          mimeType: video.contentType,
+          fetch,
+          sleep,
+        })
+        if (!started.success) return classify(started.error)
+        uploadUrl = started.output.uploadUrl
+        // Persist the session URL before any byte is sent so a crash resumes this session.
+        await session.saveUploadUrl(uploadUrl)
+      }
+
+      let readProblem: string | null = null
+      const stopRead = new Error(`video file unavailable`)
+      const read = async (start: number, end: number): Promise<Uint8Array> => {
+        const slice = await files.readRange(video.fileKey, () => ({ start, end }))
+        if (slice === null) {
+          readProblem = FILE_GONE
+          throw stopRead
+        }
+        if (slice.size !== video.size) {
+          readProblem =
+            `The video's file size changed in the file store (expected ${video.size} bytes, found ${slice.size})`
+          throw stopRead
+        }
+        return slice.bytes
+      }
+
+      while (true) {
+        const uploaded = await resumeYoutubeUpload({
+          accessToken,
+          uploadUrl,
+          size: video.size,
+          read,
+          fetch,
+          sleep,
+        })
+        if (readProblem !== null) return { problem: readProblem }
+        if (uploaded.success) {
+          await session.saveExternalVideoId(uploaded.output.id)
+          break
+        }
+        if (uploaded.code === `expired`) return { problem: SESSION_EXPIRED }
+        if (uploaded.code === `unauthorized`) {
+          const stopped = await nextToken()
+          if (stopped !== null) return stopped
+          continue
+        }
+        return classify(uploaded.error)
+      }
+    }
+
+    const videoId = session.externalVideoId!
+
+    if (needsCaptions()) {
+      const maxBytes = POST_VIDEO_ASSETS.captions.maxBytes
+      const slice = await files.readRange(
+        video.captionsKey!,
+        (size) => (size >= 1 && size <= maxBytes ? { start: 0, end: size - 1 } : null),
+      )
+      if (slice === null) {
+        return { problem: `The video's captions file is gone from the file store` }
+      }
+      if (slice.size < 1) return { problem: `The video's captions file is empty` }
+      if (slice.size > maxBytes) return { problem: `The video's captions file is too large` }
+      while (true) {
+        const uploaded = await uploadYoutubeCaptions({
+          accessToken,
+          videoId,
+          language: post.language,
+          name: ``,
+          body: slice.bytes,
+          mimeType: `text/vtt`,
+          fetch,
+          sleep,
+        })
+        if (uploaded.success) {
+          await session.markCaptionsSent()
+          break
+        }
+        if (uploaded.code === `unauthorized`) {
+          const stopped = await nextToken()
+          if (stopped !== null) return stopped
+          continue
+        }
+        return classify(uploaded.error)
+      }
+    }
+
+    if (needsThumbnail()) {
+      const maxBytes = POST_VIDEO_ASSETS.thumbnail.maxBytes
+      const key = video.thumbnailKey!
+      const slice = await files.readRange(
+        key,
+        (size) => (size >= 4 && size <= maxBytes ? { start: 0, end: size - 1 } : null),
+      )
+      if (slice === null) {
+        return { problem: `The video's thumbnail file is gone from the file store` }
+      }
+      if (slice.size < 4) return { problem: `The video's thumbnail file is too small` }
+      if (slice.size > maxBytes) return { problem: `The video's thumbnail file is too large` }
+      const mimeType = thumbnailMimeType(slice.bytes, key)
+      while (true) {
+        const uploaded = await setYoutubeThumbnail({
+          accessToken,
+          videoId,
+          body: slice.bytes,
+          mimeType,
+          fetch,
+          sleep,
+        })
+        if (uploaded.success) {
+          await session.markThumbnailSent()
+          break
+        }
+        if (uploaded.code === `unauthorized`) {
+          const stopped = await nextToken()
+          if (stopped !== null) return stopped
+          continue
+        }
+        return classify(uploaded.error)
+      }
+    }
+
+    return { url: `https://www.youtube.com/watch?v=${videoId}`, externalVideoId: videoId }
   }
   send.resumable = true
   return send

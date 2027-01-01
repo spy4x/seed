@@ -700,8 +700,10 @@ them. `:kind` is `video` or `short`.
   with a clear error. Non-resumable senders write `attempted_at` and commit before calling, and a
   retry after a cut-off fails the row with "An earlier run stopped before the channel answered and
   may have sent the video", calling the sender at most once. Resumable senders (YouTube) persist
-  `upload_url` before sending bytes and `external_video_id` once done, so a retry resumes the same
-  session (or finishes without calling YouTube again) and never uploads a second copy. Settling a
+  `upload_url` before sending bytes and `external_video_id` once done, and YouTube sends also
+  persist `captions_sent_at` and `thumbnail_sent_at` once each asset uploads, so a retry resumes
+  the same session, leaves one captions track, skips already-sent assets (or finishes without
+  calling YouTube again) and never uploads a second copy. Settling a
   send clears `upload_url`, and no API response or admin screen includes it. While an attempted row
   is queued, a withdraw or a replaced caption or thumbnail answers 409 `VIDEO_ALREADY_SENT`, and a
   new cut leaves the row alone.

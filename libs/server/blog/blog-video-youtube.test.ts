@@ -80,6 +80,8 @@ function makeSession(
   const session: VideoSendSession = {
     uploadUrl: initial.uploadUrl ?? null,
     externalVideoId: initial.externalVideoId ?? null,
+    captionsSent: false,
+    thumbnailSent: false,
     saveUploadUrl(url) {
       events.push(`saveUploadUrl`)
       savedUploadUrls.push(url)
@@ -90,6 +92,16 @@ function makeSession(
       events.push(`saveExternalVideoId`)
       savedVideoIds.push(id)
       session.externalVideoId = id
+      return Promise.resolve()
+    },
+    markCaptionsSent() {
+      events.push(`markCaptionsSent`)
+      session.captionsSent = true
+      return Promise.resolve()
+    },
+    markThumbnailSent() {
+      events.push(`markThumbnailSent`)
+      session.thumbnailSent = true
       return Promise.resolve()
     },
   }
