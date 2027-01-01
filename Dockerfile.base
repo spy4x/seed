@@ -5,6 +5,8 @@
 
 ARG DENO_VERSION=2.9.7
 FROM docker.io/denoland/deno:alpine-${DENO_VERSION}
+# A new value per deploy invalidates this RUN even when the parent image is unchanged.
+ARG SEED_PACKAGE_REFRESH
 RUN timeout 300 apk upgrade --no-cache \
   || { sleep 10; timeout 300 apk upgrade --no-cache; } \
   || { sleep 30; timeout 300 apk upgrade --no-cache; }
