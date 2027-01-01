@@ -80,6 +80,12 @@ test(`operator sees SPA palette searches in Top searches and Found nothing, and 
     expect((await hitPosted).status()).toBe(204)
 
     // 2. User runs a zero-result palette search and closes with Escape.
+    // Wait for the dialog's `close` event (next frame after hide) before reopening, as in
+    // e2e/palette-commands.e2e.ts `dialogsClosed`.
+    await expect(palette).toBeHidden()
+    await expect.poll(() => page.evaluate(() => document.querySelector(`dialog[open]`) === null))
+      .toBe(true)
+    await page.evaluate(() => new Promise((frame) => requestAnimationFrame(frame)))
     await page.keyboard.press(`Control+k`)
     await expect(field).toBeFocused()
     const missPosted = page.waitForResponse((res) =>
