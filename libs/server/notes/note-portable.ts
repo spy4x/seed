@@ -1,4 +1,5 @@
 import { type NoteExportEntry, parseNoteExportEntry } from "@domain/notes"
+import { LARGE_ROWS_PER_SEQUENCE, passRowSequences } from "@server/groups/group-changes.ts"
 import { portable } from "@server/groups/portable.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
@@ -66,8 +67,13 @@ export const notePortable = portable<NoteExportEntry>({
     ],
   },
   async write(sql, entries, context) {
+    // A large file is written in several calls, each after the sequences of the one before.
+    const [{ first }] = await sql<{ first: string }[]>`
+      SELECT GREATEST(max(change_sequence) + 1, ${context.changeSequence}::bigint)::text AS first
+      FROM notes WHERE group_id = ${context.groupId}
+    `
     const ids = new Map<string, string>()
-    const rows = entries.map((note) => {
+    const rows = entries.map((note, index) => {
       const id = uuidV7()
       ids.set(note.id, id)
       return {
@@ -75,7 +81,9 @@ export const notePortable = portable<NoteExportEntry>({
         group_id: context.groupId,
         title: note.title,
         body: note.body,
-        change_sequence: context.changeSequence,
+        change_sequence: String(
+          BigInt(first) + BigInt(Math.floor(index / LARGE_ROWS_PER_SEQUENCE)),
+        ),
         created_by_user_id: context.actorId,
         updated_by_user_id: context.actorId,
         created_at: note.createdAt,
@@ -91,6 +99,7 @@ export const notePortable = portable<NoteExportEntry>({
     for (let start = 0; start < rows.length; start += WRITE_BATCH) {
       await sql`INSERT INTO notes ${sql(rows.slice(start, start + WRITE_BATCH))}`
     }
+    await passRowSequences(sql, context.groupId, first, rows.length)
     for (let start = 0; start < links.length; start += WRITE_BATCH) {
       await sql`INSERT INTO note_tags ${sql(links.slice(start, start + WRITE_BATCH))}`
     }

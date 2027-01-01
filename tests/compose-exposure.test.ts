@@ -5,7 +5,7 @@
  * machine only by default (spy4x/seed#386), Grafana has no router
  * and is published on this machine only, as Postgres and Valkey are, Valkey
  * needs its password, no proxy rule touches the `CF-Connecting-IP` header the API reads, and in
- * production plain HTTP redirects to HTTPS.
+ * production plain HTTP redirects to HTTPS and no app container holds a Linux capability.
  *
  * It also holds what lets two projects share one host (spy4x/template#354): every published port
  * can be moved through a variable, every container and built image is named after the project,
@@ -31,6 +31,8 @@ interface ComposeService {
   profiles?: string[]
   cap_drop?: string[]
   cap_add?: string[]
+  security_opt?: string[]
+  privileged?: boolean
   depends_on?: Record<string, { condition?: string; restart?: boolean }>
   healthcheck?: { test?: string[] }
 }
@@ -426,6 +428,33 @@ Deno.test("only development defines volumes-owner, with just the rights its chow
   expect(owner?.profiles).toEqual(["donotstart"])
   expect(owner?.cap_drop).toEqual(["ALL"])
   expect(owner?.cap_add).toEqual(["CHOWN", "DAC_READ_SEARCH"])
+})
+
+Deno.test("in production the app containers have no Linux capability and cannot gain one", async () => {
+  const shared = await services("shared")
+  const prod = await services("prod")
+  for (const name of ["api", "worker", "mpa", "spa", "admin"]) {
+    // Compose adds the production file's lists to the shared file's; a single value replaces it.
+    const files = [shared[name], prod[name]]
+    expect(
+      {
+        name,
+        cap_drop: files.flatMap((service) => service?.cap_drop ?? []),
+        no_new_privileges: files.some((service) =>
+          service?.security_opt?.includes("no-new-privileges:true")
+        ),
+        cap_add: files.flatMap((service) => service?.cap_add ?? []),
+        privileged: prod[name]?.privileged ?? shared[name]?.privileged ?? false,
+      },
+      `A production app container holds no Linux capability and cannot gain one (tests/compose-exposure.test.ts); in compose.prod.yml give ${name} cap_drop: [ALL] and security_opt: [no-new-privileges:true], and no cap_add or privileged.`,
+    ).toEqual({
+      name,
+      cap_drop: ["ALL"],
+      no_new_privileges: true,
+      cap_add: [],
+      privileged: false,
+    })
+  }
 })
 
 Deno.test("Garage logs warnings only and listens for RPC on loopback only", async () => {

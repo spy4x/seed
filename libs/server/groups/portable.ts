@@ -13,6 +13,7 @@ import {
   type GroupImportIssue,
   type GroupImportPlace,
   type GroupImportProblem,
+  isExportDateInRange,
   legacyExportColor,
   parseGroupColor,
   parseGroupDescription,
@@ -41,7 +42,10 @@ export interface PortableContext {
   groupId: string
   /** The importer, who owns the new group and is written as every entity's creator. */
   actorId: number
-  /** The sequence of the change recorded for the import; every written row is stamped with it. */
+  /**
+   * The sequence of the change recorded for the import, which every written row is stamped with. An
+   * aggregate of large rows gives each `LARGE_ROWS_PER_SEQUENCE` of them the next one.
+   */
   changeSequence: string
   /**
    * The new id of the entity of `kind` that the file named `fileId`, for an aggregate imported
@@ -217,6 +221,8 @@ export function parseGroupFile(
     }
   }
 
+  // Checking stops at GROUP_IMPORT_PROBLEMS_MAX (20) so huge invalid files stay bounded,
+  // capping `total` at 20 and the UI's "and k more" line at 15.
   if (problems.length > 0) throw new GroupImportError(problems)
   return { settings: settings!, entries, skipped }
 }
@@ -251,15 +257,20 @@ export function checkHeader(
   }
   if (version > GROUP_EXPORT_VERSION) throw new GroupImportError([{ kind: "newer_version" }])
 
-  for (const key of Object.keys(value)) {
+  for (const key in value) {
+    if (!Object.hasOwn(value, key)) continue
     if (!FILE_KEYS.includes(key)) {
       report("The file", `it holds "${key}", which this app does not know`, FILE, {
         code: "unknownKey",
         values: { key },
       })
+      if (report.full()) break
     }
   }
-  if (isoDate(value.exportedAt) instanceof type.errors) {
+  if (
+    isoDate(value.exportedAt) instanceof type.errors ||
+    !isExportDateInRange(value.exportedAt as string)
+  ) {
     report("The file", "exportedAt must be a date and time", FILE, {
       code: "notDate",
       field: "exportedAt",
@@ -276,12 +287,14 @@ export function checkHeader(
     })
   } else {
     const known = new Set([...aggregates, ...ignored].map((aggregate) => aggregate.kind))
-    for (const kind of Object.keys(parts)) {
+    for (const kind in parts) {
+      if (!Object.hasOwn(parts, kind)) continue
       if (!known.has(kind)) {
         report("The file", `it holds "${kind}", which this app does not know`, FILE, {
           code: "unknownKey",
           values: { key: kind },
         })
+        if (report.full()) break
       }
     }
   }
@@ -306,12 +319,14 @@ function parseSettings(
     report(where, "group must be an object", SETTINGS, { code: "notObject", field: "group" })
     return null
   }
-  for (const key of Object.keys(value)) {
+  for (const key in value) {
+    if (!Object.hasOwn(value, key)) continue
     if (!SETTINGS_KEYS.includes(key)) {
       report(where, `"${key}" is not a setting this app knows`, SETTINGS, {
         code: "unknownKey",
         values: { key },
       })
+      if (report.full()) break
     }
   }
   const read = <T>(parse: () => T): T | null => {

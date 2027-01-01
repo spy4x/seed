@@ -203,7 +203,9 @@ export default {
   "OwnedPlan.ending": "Your subscription ends on {date} and is not charged again.",
   "OwnedPlan.pastDue":
     "Your subscription ends on {date} and does not renew. Until then, Stripe may still try to collect the payment that failed.",
-  "OwnedPlan.cancel": "You already bought {plan}, so cancelling loses nothing.",
+  "OwnedPlan.cancelTitle": "Cancel your subscription",
+  "OwnedPlan.cancelButton": "Cancel subscription",
+  "OwnedPlan.cancelKeepsPlan": "This group already has {plan}, so cancelling loses nothing.",
   "PurchaseList.quantity": "Quantity: {count}",
   "PurchaseList.limit": {
     "one": "The newest {count} purchase is shown.",

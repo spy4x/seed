@@ -219,7 +219,9 @@ export default {
   "OwnedPlan.ending": "Tu suscripción termina el {date} y no se te vuelve a cobrar.",
   "OwnedPlan.pastDue":
     "Tu suscripción termina el {date} y no se renueva. Hasta entonces, Stripe todavía puede intentar cobrar el pago que falló.",
-  "OwnedPlan.cancel": "Ya has comprado {plan}, así que no pierdes nada al cancelar.",
+  "OwnedPlan.cancelTitle": "Cancelar tu suscripción",
+  "OwnedPlan.cancelButton": "Cancelar suscripción",
+  "OwnedPlan.cancelKeepsPlan": "Este grupo ya tiene {plan}, así que no se pierde nada al cancelar.",
   "PurchaseList.quantity": "Cantidad: {count}",
   "PurchaseList.limit": {
     "one": "Solo se muestra la compra más reciente.",

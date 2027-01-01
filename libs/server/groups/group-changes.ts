@@ -11,8 +11,9 @@ export interface ChangesAggregate {
   /** Its name in the answer's `upserts` and tombstones, such as `notes`. Never rename it. */
   kind: string
   /**
-   * A query fragment that selects one column, `sequence` (a `bigint`), with the `change_sequence`
-   * of every live row of the group above `after`. The reader unions the fragments of every
+   * A query fragment that selects two columns of every live row of the group above `after`:
+   * `sequence` (a `bigint`), its `change_sequence`, and `bytes` (an `integer`), the size of its long
+   * texts in the answer, or `0` when it has none. The reader unions the fragments of every
    * aggregate to find where a page ends, limiting each one, so it holds no `ORDER BY` or `LIMIT`.
    */
   sequences(sql: postgres.TransactionSql, groupId: string, after: number): postgres.PendingQuery<
@@ -36,6 +37,18 @@ export interface ChangesAggregate {
 /** How many changes one page holds before it ends; a page never splits one sequence. */
 export const CHANGES_PAGE_LIMIT = 500
 
+/**
+ * How much text one page holds before it ends, counted as the answer carries it. Only a first
+ * sequence larger than this passes it, and {@link LARGE_ROWS_PER_SEQUENCE} bounds that one.
+ */
+export const CHANGES_PAGE_BYTES = 1024 * 1024
+
+/**
+ * How many rows of a large kind, such as notes, one write gives the same change sequence. A page
+ * never splits a sequence, so this bounds the smallest page: 25 of the longest notes.
+ */
+export const LARGE_ROWS_PER_SEQUENCE = 25
+
 /** How long a tombstone is kept. A device that was away longer reads its groups in full. */
 export const CHANGE_TOMBSTONE_DAYS = 90
 
@@ -58,6 +71,25 @@ export async function recordTombstones(
   }
     ON CONFLICT (group_id, kind, entity_id) DO UPDATE
       SET change_sequence = EXCLUDED.change_sequence, created_at = CURRENT_TIMESTAMP
+  `
+}
+
+/**
+ * Moves the group's counter past the sequences that `rows` rows took from `first` on, each
+ * {@link LARGE_ROWS_PER_SEQUENCE} of them the next one, so its next change is newer than them all.
+ * Runs in the write's transaction, which recorded `first` and so holds the group's lock.
+ */
+export async function passRowSequences(
+  sql: postgres.TransactionSql,
+  groupId: string,
+  first: string,
+  rows: number,
+): Promise<void> {
+  const next = BigInt(first) + BigInt(Math.ceil(rows / LARGE_ROWS_PER_SEQUENCE))
+  // The counter is past `first` already, so most writes change nothing here.
+  await sql`
+    UPDATE groups SET next_change_sequence = ${next.toString()}::bigint
+    WHERE id = ${groupId} AND next_change_sequence < ${next.toString()}::bigint
   `
 }
 
@@ -91,8 +123,11 @@ export async function forgetChangesBefore(
  *
  * `window` keeps a device's copy to the newest notes: an aggregate with a `floor` reads from the
  * larger of `after` and its floor, so its rows and its page boundaries leave out the older ones.
- * Notes written together can share one sequence, so a window may hold more than `window`: a large
- * move is stamped in batches of 500, so up to 499 more; an import still shares one.
+ * Up to {@link LARGE_ROWS_PER_SEQUENCE} notes written together share one sequence, so a window may
+ * hold up to 24 more than `window`.
+ *
+ * A page ends before the sequence that takes it past `limit` changes or past
+ * {@link CHANGES_PAGE_BYTES} of text, and always holds at least one sequence.
  */
 export async function readGroupChanges(
   sql: postgres.Sql,
@@ -126,17 +161,19 @@ export async function readGroupChanges(
       )
       if (after > 0) {
         parts.push(transaction`
-          SELECT change_sequence AS sequence FROM group_change_tombstones
+          SELECT change_sequence AS sequence, 0 AS bytes FROM group_change_tombstones
           WHERE group_id = ${groupId} AND change_sequence > ${after}
         `)
       }
       // No aggregate and no tombstones to read (a first pull with every aggregate off): no page end.
       // Each part stops at limit + 1 rows: the row at index `limit` of the union is among the
       // limit + 1 smallest of its own part, so the index reads no more than that of every part.
+      // Both running totals include every row of the same sequence, and the first sequence past
+      // either limit ends the scan, so no text beyond it is measured.
       const union = parts.length > 0
         ? parts
           .map((part) =>
-            transaction`(SELECT sequence FROM (${part}) AS part ORDER BY sequence LIMIT ${
+            transaction`(SELECT sequence, bytes FROM (${part}) AS part ORDER BY sequence LIMIT ${
               limit + 1
             })`
           )
@@ -144,8 +181,14 @@ export async function readGroupChanges(
         : null
       const boundary = union && (
         await transaction<{ boundary: string }[]>`
-          SELECT changes.sequence::text AS boundary FROM (${union}) AS changes
-          ORDER BY changes.sequence OFFSET ${limit} LIMIT 1
+          SELECT totals.sequence::text AS boundary
+          FROM (
+            SELECT sequence, count(*) OVER running AS changes, sum(bytes) OVER running AS bytes
+            FROM (${union}) AS changes
+            WINDOW running AS (ORDER BY sequence)
+          ) AS totals
+          WHERE totals.changes > ${limit} OR totals.bytes > ${CHANGES_PAGE_BYTES}
+          ORDER BY totals.sequence LIMIT 1
         `
       )[0]
       const plan = planChangesPage({

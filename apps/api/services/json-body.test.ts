@@ -101,11 +101,18 @@ describe("readFeatureJson", () => {
     expect(await response.text()).toBe("Request body must be JSON")
   })
 
+  it("accepts a body of exactly the cap", async () => {
+    const response = await post(jsonOfSize(MAX_JSON_BODY_BYTES), "application/json")
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).body).toHaveLength(MAX_JSON_BODY_BYTES - 2)
+  })
+
   it("refuses a body over the cap in the feature's error", async () => {
     const response = await post(jsonOfSize(MAX_JSON_BODY_BYTES + 1), "application/json")
 
     expect(response.status).toBe(422)
-    expect(await response.text()).toBe("Request body must be JSON")
+    expect(await response.text()).toBe("Request body is too large")
   })
 
   it("refuses a body whose upload breaks part-way in the feature's error", async () => {

@@ -199,7 +199,7 @@ updates the demo in the same PR:
 - **Recovery codes** (`user_totp.recovery_code_hashes`) go with the authenticator apps. The seed
   gives each fake person with one ten hashes and keeps no code, so nobody can use them.
 - **Replaced subscriptions** (`billing_replaced_subscriptions`) are wiped with their holders.
-  The seed gives nobody a previous subscription.
+  The seed gives nobody a previous subscription, so the dashboard counts only current ones.
 - **Founding places** (`billing_founding_places`) are wiped like the rest, and the seed writes
   none, because Seed's plans have no founding rate.
 - **Personal plans** (`user_subscriptions`, `user_billing_customers`) are wiped like the rest, and
@@ -336,7 +336,8 @@ updates the demo in the same PR:
 - **One-time purchases** ([billing.md](billing.md#one-time-purchases)) are demo data: the wipe
   empties `billing_purchases` and `billing_refunds`, and the seed gives the first paying group
   three purchases and a group without a subscription one (`apps/worker/demo/purchases.ts`), so the
-  admin app's billing page and the group's own page both have some to list.
+  admin app's billing page and the group's own page both have some to list. They buy the first
+  product without `grantsPlan`; a catalog that sells only plans gets no demo purchase.
 - **The tests**: `tests/integration/demo-*.integration.test.ts` check that the wipe leaves
   every table but the kept ones empty, that the seed's counts match the fake data, what a new
   account's sample groups hold, what the admin's dashboard, billing and newsletter read from

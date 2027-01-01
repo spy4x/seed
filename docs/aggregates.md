@@ -225,6 +225,7 @@ keeps it out of the address, the history and the device cache.
 
 `callCommand` adds the idempotency key and picks the socket or the call route. The type check fails
 for a route with no page. The store never moves the group's cursor on its own writes.
+A store's `refresh()` rejects when its read failed, so the pull reads the list again.
 
 #### Choosing the offline level
 

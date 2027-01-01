@@ -157,7 +157,7 @@ export function NotificationsScreen(props: NotificationsScreenProps): JSX.Elemen
           <Button
             variant="outline"
             class="min-h-11 sm:min-h-9"
-            disabled={props.loadingMore}
+            busy={props.loadingMore}
             onClick={props.onLoadMore}
             data-e2e="notifications-more"
           >

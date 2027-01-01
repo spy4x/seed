@@ -25,8 +25,10 @@ Its rules:
 - **Idempotency.** Each entry carries its own idempotency key, so a send repeated after a dropped
   connection runs once. The server keeps keys for 7 days. An older replay shows as a conflict, never
   as a silent duplicate.
-- **One entry per note.** A second edit before the send replaces the first. Create then delete
-  before any send sends nothing.
+- **One entry per note.** Saving again replaces the queued draft only if the editor started
+  from that draft's title, text and tags. Otherwise the queued draft stays put and the editor
+  keeps the new text in conflict. “Load the latest version” then opens the queued draft, even
+  offline. Create then delete before any send sends nothing.
 - **A new key after an unknown outcome.** An edit made after a send whose result is unknown gets a
   new key. Otherwise the server would answer the old key with the first result and drop the new
   text.
@@ -69,8 +71,12 @@ A note can name tags, so a tag is the **parent** of the notes that name it. Four
 
 ## Conflicts
 
-When the server refuses a queued write, the entry stays in the outbox, marked as a conflict. The
-notes screen shows both sides:
+If a note save reached the server but its reply was lost, a later edit may use an old version.
+When the server refuses that edit, the queue checks whether the server is exactly one version ahead
+and its group, title, body and tags match the unanswered save. If so, it retries the latest edit
+on that version. Older entries without tag IDs cannot establish a match.
+
+An unresolved refusal stays in the outbox as a conflict. The notes screen shows both sides:
 
 | Why                                 | What the person can do                                                       |
 | ----------------------------------- | ---------------------------------------------------------------------------- |

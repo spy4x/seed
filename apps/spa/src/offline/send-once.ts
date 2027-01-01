@@ -1,7 +1,7 @@
 import { type CollectionsOptions, createCollections } from "@spy4x/realtime/collections"
 import { createMemoryOutboxStore } from "@spy4x/realtime/outbox"
 import { createIndexedDbOutboxStore } from "@spy4x/realtime/outbox-indexeddb"
-import { toasts } from "../state/toasts.ts"
+import { LOST_EDITS_TOAST, toasts } from "../state/toasts.ts"
 import {
   browserStorage,
   type OfflineStorage,
@@ -160,7 +160,7 @@ export function refusedMessage(refused: readonly string[] | number): string {
 export function warnRefused(refused: readonly string[] | number): (() => void) | undefined {
   const body = refusedMessage(refused)
   if (!body) return
-  const options = { duration: 0, dataE2E: `offline-queue-refused` }
+  const options = { duration: 0, dataE2E: LOST_EDITS_TOAST }
   const id = toasts.warning({ ...options, body })
   if (typeof refused === `number`) return
   const count = refused.length

@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals"
+import { createReadGuard } from "@spy4x/preact-signals/guarded-read"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import type { AdminFeedbackItem, AdminFeedbackListResponse, FeedbackFilter } from "@domain/feedback"
 import type { FeedbackReplyErrors } from "@ui/admin/feedback-reply-dialog.tsx"
@@ -31,7 +32,7 @@ export function createFeedbackState(request: AdminFetch, toasts: ToastStore) {
   const previewing = signal<AdminFeedbackItem | null>(null)
   const saving = signal(false)
   const approvalError = signal<string | null>(null)
-  let read = 0
+  const readGuard = createReadGuard()
   const replying = signal<AdminFeedbackItem | null>(null)
   const drafts = signal<Record<string, string>>({})
   const sending = signal(false)
@@ -55,7 +56,7 @@ export function createFeedbackState(request: AdminFetch, toasts: ToastStore) {
 
     /** Reads `view`; a list of another view is dropped first, so it never shows under its tab. */
     async load(view: FeedbackView = shown): Promise<void> {
-      const current = ++read
+      const isCurrent = readGuard.start()
       if (view.status !== shown.status || view.page !== shown.page) {
         list.value = null
         error.value = null
@@ -66,7 +67,7 @@ export function createFeedbackState(request: AdminFetch, toasts: ToastStore) {
         `/api/admin/feedback?status=${view.status}&page=${view.page}`,
       )
       // An answer for a view left meanwhile is not shown.
-      if (current !== read) return
+      if (!isCurrent()) return
       // A page past the last, such as after marking the last item of one, shows the last page.
       if (result.ok && result.data.items.length === 0 && result.data.total > 0) {
         const last = Math.ceil(result.data.total / result.data.pageSize)

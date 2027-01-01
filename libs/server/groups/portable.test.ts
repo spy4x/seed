@@ -295,6 +295,40 @@ describe("parseGroupFile", () => {
     }
     expect(read).toBe(0)
   })
+
+  it("accepts exportedAt at the bounds and refuses dates outside them", () => {
+    for (const ok of ["1970-01-01T00:00:00.000Z", "2100-01-01T00:00:00.000Z"]) {
+      expect(parseGroupFile({ ...file({}), exportedAt: ok }, AGGREGATES).entries.size).toBe(2)
+    }
+    for (const bad of ["1969-12-31T23:59:59.999Z", "9999-01-01T00:00:00.000Z"]) {
+      expect(problemsOf({ ...file({}), exportedAt: bad }).problems).toEqual([
+        expect.objectContaining({
+          where: "The file",
+          place: { part: "file" },
+          issue: { code: "notDate", field: "exportedAt" },
+        }),
+      ])
+    }
+  })
+
+  it("stops reporting unknown keys on file, group and aggregates at the problem cap", () => {
+    const many: Record<string, number> = {}
+    for (let i = 0; i < GROUP_IMPORT_PROBLEMS_MAX + 50; i++) many[`k${i}`] = i
+    const rootError = problemsOf({ ...file({}), ...many })
+    expect(rootError.problems).toHaveLength(GROUP_IMPORT_PROBLEMS_MAX)
+    expect(rootError.total).toBe(GROUP_IMPORT_PROBLEMS_MAX)
+
+    const groupError = problemsOf({
+      ...file({}),
+      group: { name: "Home", description: "", color: null, emoji: null, ...many },
+    })
+    expect(groupError.problems).toHaveLength(GROUP_IMPORT_PROBLEMS_MAX)
+    expect(groupError.total).toBe(GROUP_IMPORT_PROBLEMS_MAX)
+
+    const aggError = problemsOf(file(many))
+    expect(aggError.problems).toHaveLength(GROUP_IMPORT_PROBLEMS_MAX)
+    expect(aggError.total).toBe(GROUP_IMPORT_PROBLEMS_MAX)
+  })
 })
 
 describe("writeGroupFile", () => {

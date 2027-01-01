@@ -27,12 +27,14 @@ export interface FakePurchase {
 
 /**
  * The first paying group's purchases and one by the first group that never had a subscription,
- * oldest first, each made after its group. None when nothing is on sale.
+ * oldest first, each made after its group. None when `products` sells nothing but plans: a group
+ * with a running subscription would show a second plan.
  */
 export function fakePurchases(
   data: Pick<FakeDemoData, "groups" | "subscriptions">,
+  products: readonly Product[] = PRODUCTS,
 ): FakePurchase[] {
-  const [product] = PRODUCTS
+  const product = products.find(({ grantsPlan }) => grantsPlan === undefined)
   if (!product) return []
   const paying = data.subscriptions.find((s) => s.status === BillingStatus.Active)?.group
   const subscribed = new Set(data.subscriptions.map((s) => s.group))

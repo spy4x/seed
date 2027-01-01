@@ -98,6 +98,7 @@ function stack(plan = FREE_PLAN_ID, plans: Record<string, string> = {}) {
       maxNotes: (group) =>
         Promise.resolve([...notes.notes.values()].filter((note) => note.groupId === group).length),
     }),
+    exists: { maxNotes: async (group, id) => (await notes.get(group, id)) !== null },
   }, ENTITLEMENT_NEEDS))
   commands.register(NoteCreateCommand, createNoteCreateHandler(dependencies))
   commands.register(NoteUpdateCommand, createNoteUpdateHandler(dependencies))

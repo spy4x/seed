@@ -69,6 +69,9 @@ export class TransferRefused extends Error {
  *
  * It holds one group at a time. A read answered after the page moved to another group, or after
  * a newer read started, is dropped, so the list always belongs to the group shown.
+ *
+ * `refresh` rejects when the open group's members were not read from the server, so the pull
+ * reads them again.
  */
 export function createMembersStore(
   dependencies: MembersDependencies,
@@ -92,12 +95,23 @@ export function createMembersStore(
   const transferring = signal(false)
   const transferError = signal<TransferError | null>(null)
   let reads = 0
+  /** The newest read, which settles an older read of the same group. */
+  let newest = Promise.resolve()
 
-  /** Reads the members of the open group again. Does nothing while no group is open. */
-  async function refresh(): Promise<void> {
+  /**
+   * Reads the members of the open group again. Does nothing while no group is open. Rejects when
+   * the server did not answer the read, even if the device's copy did.
+   */
+  function refresh(): Promise<void> {
     const id = groupId.value
-    if (id === null) return
-    const read = ++reads
+    if (id === null) return Promise.resolve()
+    return newest = read(id, ++reads)
+  }
+
+  async function read(id: string, mine: number): Promise<void> {
+    /** A dropped read succeeds only as the newer one of its group does. */
+    const dropped = () => groupId.value === id ? newest : Promise.resolve()
+    let fresh: boolean
     try {
       type Answer = Awaited<ReturnType<MembersDependencies["list"]>>
       const show = (result: Answer) => {
@@ -105,24 +119,27 @@ export function createMembersStore(
         memberCount.value = result.memberCount
       }
       // The device's copy answers when the server is unreachable, and shows while it is asked.
-      const { value } = await device.through(
+      const answer = await device.through(
         READ_KEYS.members(id),
         () => dependencies.list({ groupId: id }),
         (copy) => {
-          if (read !== reads || groupId.value !== id) return false
+          if (mine !== reads || groupId.value !== id) return false
           if (copy && members.value !== null) return false
           if (copy) return show(copy.value)
           members.value = null
           memberCount.value = null
         },
       )
-      if (read !== reads || groupId.value !== id) return
-      show(value)
+      if (mine !== reads || groupId.value !== id) return dropped()
+      show(answer.value)
       loadError.value = null
+      fresh = answer.fresh
     } catch (cause) {
-      if (read !== reads || groupId.value !== id) return
+      if (mine !== reads || groupId.value !== id) return dropped()
       loadError.value = describeMessage(cause, { key: `GroupMembers.loadFailed` })
+      throw cause
     }
+    if (!fresh) throw new Error(`The members of group ${id} were not read from the server.`)
   }
 
   /** Shows the members of `id`, read from the server. Opening the same group again reads again. */
@@ -137,7 +154,8 @@ export function createMembersStore(
       transferDraft.value = EMPTY_TRANSFER_DRAFT
       transferError.value = null
     }
-    return refresh()
+    // The screen already shows what a failed read left: `loadError` or the saved copy.
+    return refresh().catch(() => {})
   }
 
   /** Runs one change of a member; a second change while one runs is refused. */
@@ -219,7 +237,8 @@ export function createMembersStore(
       await dependencies.transfer({ groupId: id, userId, name, password })
       if (groupId.value === id) {
         transferDraft.value = EMPTY_TRANSFER_DRAFT
-        await refresh()
+        // The transfer worked, whether or not this read does.
+        await refresh().catch(() => {})
       }
       return true
     } catch (cause) {

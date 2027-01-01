@@ -234,7 +234,7 @@ of your own stops the deploy. Seed may also give that number another meaning lat
 
 An event from 1000 up needs no migration. Add it to the enum and to `authAuditBaseSchema`
 (`libs/domain/identity/auth-audit.ts`). Give it a tone in `AUDIT_TONES` and a label in
-`AUDIT_EVENTS` (`libs/ui/admin/user-tabs.tsx`), and the label's text in `i18n/admin/en.ts`
+`AUDIT_EVENTS` (`libs/ui/admin/user-tabs.tsx`), and the label's text in `i18n/admin/audit/en.ts`
 ([Translating](../i18n/TRANSLATING.md)). Products inherit English-only pull requests and the
 tag-only CI translation check; a product that deploys from `main` without a release tag shows
 English for pending messages and should run `deno task i18n:pending --strict` before such a deploy.
@@ -270,10 +270,11 @@ changes.
 On a conflict, keep the product's version of a file it changed on purpose: its aggregates, screens,
 brand and website copy. Keep Seed's version of anything else.
 
-If the nightly sync reports conflicts when Seed moves app messages into feature folders, apply
+If sync reports conflicts when Seed moves app or admin messages into feature folders, apply
 the patch above on a clean branch. An unedited catalog needs no extra step. If the product changed
 the old flat files, keep Seed's task and scripts. Before editing the conflict markers, restore the
-product's committed catalogs, including locks, and split them together:
+product's committed catalogs, including locks, and split them together. For the admin panel,
+replace `app` with `admin` in each command and path below.
 
 ```sh
 git restore --source=HEAD --staged --worktree -- i18n/app
