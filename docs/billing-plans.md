@@ -204,7 +204,8 @@ A large file arrives in 1 MiB parts (`/api/groups/import/uploads`). Postgres kee
 import and saves the preview and result for retries. Nightly cleanup removes uploads and results
 after a day of inactivity. The server reads the file as a stream. One value, such as a note, takes
 at most 5 MiB.
-One person stages one file, and each API process reads one at a time.
+One person stages one file, and each API process reads one at a time. The same setting lets an import
+into a group take a file in parts ([imports.md](imports.md#staging-files-in-parts)).
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.

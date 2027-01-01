@@ -1899,7 +1899,7 @@ CREATE TABLE imports (
     kind VARCHAR(64) NOT NULL,
     status INT2 NOT NULL,
     file_name VARCHAR(255) NOT NULL,
-    file_size INT4 NOT NULL,
+    file_size BIGINT NOT NULL,
     file BYTEA,
     columns JSONB,
     sample JSONB,
@@ -1921,6 +1921,7 @@ CREATE TABLE imports (
     input_reason VARCHAR(64),
     input_payload JSONB,
     refusal JSONB,
+    column_count INT4,
     CONSTRAINT imports_status_check CHECK (status BETWEEN 1 AND 7),
     CONSTRAINT imports_file_size_check CHECK (file_size >= 0),
     CONSTRAINT imports_failure_check CHECK ((failure IS NULL) = (failed_at IS NULL)),
@@ -2504,7 +2505,7 @@ CREATE TABLE billing_founding_places (
 CREATE INDEX idx_billing_founding_places_group_id ON billing_founding_places (group_id);
 
 -- #2056: the parts of a large group import, its preview and its result. See migration
--- 2027_02_10_0018_group_import_uploads.sql.
+-- 2027_02_10_0018_group_import_uploads.sql. An import claims its upload through `import_id`.
 CREATE TABLE group_import_uploads (
     id UUID PRIMARY KEY,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -2513,6 +2514,7 @@ CREATE TABLE group_import_uploads (
     result JSONB,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     purpose TEXT DEFAULT 'group' NOT NULL,
+    import_id UUID UNIQUE REFERENCES imports(id) ON DELETE CASCADE,
     CONSTRAINT group_import_uploads_byte_size_check CHECK (byte_size > 0)
 );
 
