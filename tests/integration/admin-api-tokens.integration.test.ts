@@ -6,7 +6,10 @@ import { AuthAuditEventType, UserRole } from "@domain/identity"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import type { AppAuthState } from "../../apps/api/services/sign-in.ts"
-import type { PushDevicesUpdatedEvent } from "../../apps/api/cqrs/events.ts"
+import {
+  PushDevicesUpdatedEvent,
+  type WeeklyDigestUpdatedEvent,
+} from "../../apps/api/cqrs/events.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import {
   createAdminApiTokens,
@@ -83,7 +86,7 @@ async function tokenOf(
 
 /** The module's routes over `sql`, acting as `actor`, with every event they emit recorded. */
 function buildApp(sql: postgres.Sql, actor: { id: number; role: UserRole }) {
-  const emitted: PushDevicesUpdatedEvent[] = []
+  const emitted: (PushDevicesUpdatedEvent | WeeklyDigestUpdatedEvent)[] = []
   const app = new Hono<APIContext>()
   app.use(async (c, next) => {
     c.set("auth", { user: actor } as unknown as AppAuthState)
@@ -328,8 +331,13 @@ Deno.test("a person's devices are named after their browser and carry no endpoin
     expect(await auditsOf(sql, ada.id, AuthAuditEventType.PUSH_DEVICE_REMOVED)).toEqual([
       { identifier: `operator:${ops.id} device=${phone}`, ip: "203.0.113.9" },
     ])
-    expect(emitted.map((event) => [event.data.userId, event.data.devices.map((d) => d.id)]))
-      .toEqual([[ada.id, [laptop]]])
+    expect(
+      emitted
+        .filter((event): event is PushDevicesUpdatedEvent =>
+          event instanceof PushDevicesUpdatedEvent
+        )
+        .map((event) => [event.data.userId, event.data.devices.map((d) => d.id)]),
+    ).toEqual([[ada.id, [laptop]]])
 
     // Removed already, or another person's device named under Ada: the same 404, nothing changes.
     expect((await call("POST", `/users/${ada.id}/devices/${phone}/remove`)).status).toBe(404)

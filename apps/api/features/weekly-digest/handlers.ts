@@ -1,6 +1,7 @@
 import type { CommandHandler, QueryHandler } from "@spy4x/platform/cqrs"
 import type { WeeklyDigestSetting, WeeklyDigestState } from "@domain/notifications"
 import type { WeeklyDigestSaveCommand } from "../../cqrs/commands.ts"
+import { WeeklyDigestUpdatedEvent } from "../../cqrs/events.ts"
 import type { WeeklyDigestGetQuery } from "../../cqrs/queries.ts"
 
 /**
@@ -23,10 +24,17 @@ export function createWeeklyDigestGetHandler(
 
 /**
  * Saves the actor's digest setting and answers it as stored. The setting is always the session's
- * person's: the request carries no id, so nobody can change someone else's.
+ * person's: the request carries no id, so nobody can change someone else's. The event goes out
+ * after the write succeeds, so the person's other open tabs read what was kept.
  */
 export function createWeeklyDigestSaveHandler(
-  { weeklyDigest }: WeeklyDigestHandlerDependencies,
+  { weeklyDigest, emit }: WeeklyDigestHandlerDependencies & {
+    emit(event: WeeklyDigestUpdatedEvent): void
+  },
 ): CommandHandler<WeeklyDigestSaveCommand> {
-  return async ({ data: { actor, setting } }) => await weeklyDigest.save(actor.userId, setting)
+  return async ({ data: { actor, setting } }) => {
+    const saved = await weeklyDigest.save(actor.userId, setting)
+    emit(new WeeklyDigestUpdatedEvent({ userId: actor.userId }))
+    return saved
+  }
 }

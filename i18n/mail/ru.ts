@@ -105,6 +105,10 @@ export default {
     "{when} от вашего аккаунта на {host} отвязали {provider}. Войти через него больше нельзя.",
   "SignInMethodMail.unlinkedNotYou":
     "Если это были не вы, войдите, смените пароль и снова привяжите {provider}.",
+  "EmailChangedMail.subject": "Ваш e-mail для входа изменён",
+  "EmailChangedMail.changed": "{when} e-mail для входа в ваш аккаунт на {host} был изменён.",
+  "EmailChangedMail.notYou":
+    "Если это были не вы, войдите другим способом, верните прежний e-mail и смените пароль или свяжитесь с командой {host}.",
   "ApiTokenMail.subject": "Создан новый API-токен",
   "ApiTokenMail.created": "Для вашего аккаунта на {host} создан API-токен «{name}».",
   "ApiTokenMail.readUntil": "Он может читать группу «{group}» и действует до {date}.",

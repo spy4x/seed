@@ -6,6 +6,7 @@ import {
   PreferencesUpdatedEvent,
   PushDevicesUpdatedEvent,
   UserProfileUpdatedEvent,
+  WeeklyDigestUpdatedEvent,
 } from "../events.ts"
 import type { User } from "@domain/identity"
 import {
@@ -14,6 +15,7 @@ import {
   createPreferencesHintListener,
   createProfileHintListener,
   createPushDevicesHintListener,
+  createWeeklyDigestHintListener,
 } from "./user-change-hints.ts"
 
 describe("user change hint listeners", () => {
@@ -51,6 +53,16 @@ describe("user change hint listeners", () => {
     const hinted: number[] = []
 
     createOnboardingHintListener((id) => hinted.push(id))(new OnboardingMarkedEvent({ userId: 7 }))
+
+    expect(hinted).toEqual([7])
+  })
+
+  it("hints the user whose weekly digest changed, so their other tabs read it", () => {
+    const hinted: number[] = []
+
+    createWeeklyDigestHintListener((id) => hinted.push(id))(
+      new WeeklyDigestUpdatedEvent({ userId: 7 }),
+    )
 
     expect(hinted).toEqual([7])
   })
