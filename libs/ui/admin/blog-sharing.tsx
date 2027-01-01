@@ -32,7 +32,7 @@ import {
 } from "./blog-sharing-dialogs.tsx"
 import { type CopyPort, ShareRow } from "./blog-sharing-row.tsx"
 import { useAdminText } from "../shell/i18n.ts"
-import { ListEmpty } from "../notes/notes-screen.tsx"
+import { ListEmpty } from "../notes/+lib.ts"
 import type { Navigate } from "../shell/progressive.tsx"
 
 /** One change to one or more rows, as `POST /blog/posts/:id/shares` takes it. */

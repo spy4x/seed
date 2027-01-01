@@ -45,7 +45,7 @@ import {
 } from "./group-members.tsx"
 import { groupLabel, GroupMark } from "./group-appearance.tsx"
 import { GroupPicker } from "./group-picker.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import { FORM_WIDTH } from "../notes/+lib.ts"
 import {
   EMPTY_GROUP_DRAFT,
   type GroupDialog,

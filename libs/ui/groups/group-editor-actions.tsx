@@ -20,7 +20,7 @@ import { transferCandidates } from "./group-transfer.tsx"
 import type { GroupRow } from "./groups-screen.tsx"
 import { useAppText } from "../shell/i18n.ts"
 import type { Message } from "../shell/message.ts"
-import type { MoveTarget } from "../notes/notes-screen.tsx"
+import type { MoveTarget } from "../notes/+lib.ts"
 import type { Navigate } from "../shell/progressive.tsx"
 
 /** A "More actions" item the command palette reaches too. */

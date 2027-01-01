@@ -17,9 +17,8 @@ import { GUEST_REFUSALS } from "../profile/+lib.ts"
 import { GUEST_PATHS } from "../auth/+lib.ts"
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
-import { useWaited } from "../notes/notes-screen.tsx"
+import { FORM_WIDTH, useWaited } from "../notes/+lib.ts"
 import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
 
 /** What {@link BlogCommentScreen} takes. */
 export interface BlogCommentScreenProps {

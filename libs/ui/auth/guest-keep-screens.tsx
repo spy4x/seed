@@ -16,7 +16,7 @@ import { type GuestSwitchState, OAUTH_PROVIDER_NAMES, type OAuthProviderId } fro
 import { HoneypotField, honeypotOf } from "../shell/honeypot.tsx"
 import { useAppText } from "../shell/i18n.ts"
 import { type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
-import { FORM_WIDTH } from "../notes/tag-editor-screen.tsx"
+import { FORM_WIDTH } from "../notes/+lib.ts"
 
 /** The pages of guest accounts. */
 export const GUEST_PATHS = {

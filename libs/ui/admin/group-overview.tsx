@@ -8,7 +8,7 @@ import {
   OverviewRangeRow,
   type OverviewWidget,
 } from "../overview/+lib.ts"
-import { drawSeries, type WidgetView } from "../notes/note-widgets.tsx"
+import { drawSeries, type WidgetView } from "../notes/+lib.ts"
 import { useAdminText } from "../shell/i18n.ts"
 
 /** The operator chart uses UTC calendar days, independent of the group's zone. */
