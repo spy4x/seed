@@ -25,7 +25,7 @@ export default {
   "GroupImport.title": "Importer un groupe",
   "GroupImport.back": "Retour aux groupes",
   "GroupImport.intro":
-    "Créez un nouveau groupe à partir d’un fichier d’export. Vos groupes existants restent tels quels.",
+    "Créez un nouveau groupe à partir d’un fichier d’export. Les pièces jointes ne seront pas restaurées. Vos groupes existants restent inchangés.",
   "GroupImport.offlineTitle": "Vous êtes hors ligne",
   "GroupImport.offline":
     "Il vous faut une connexion pour vérifier et importer un fichier. Votre fichier reste sélectionné.",

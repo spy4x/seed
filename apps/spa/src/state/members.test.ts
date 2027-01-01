@@ -325,6 +325,71 @@ describe("members store", () => {
       expect(await changing).toBe(false)
       expect(store.memberError.value).toBeNull()
     })
+
+    it("leaves leaveError null in the other group when leave fails late", async () => {
+      const store = createMembersStore({
+        ...UNUSED,
+        list: listOf,
+        leave: async () => {
+          await Promise.resolve()
+          throw refused("You cannot leave your only group")
+        },
+      })
+      await store.open("a")
+      const leaving = store.leave()
+      await store.open("b")
+
+      expect(await leaving).toBe(false)
+      expect(store.leaveError.value).toBeNull()
+      expect(store.leaving.value).toBe(false)
+    })
+
+    it("leaves transferError null in the other group when transfer fails late", async () => {
+      const store = createMembersStore({
+        ...UNUSED,
+        list: listOf,
+        transfer: async () => {
+          await Promise.resolve()
+          throw new TransferRefused("The password is incorrect", "PASSWORD_INVALID")
+        },
+      })
+      await store.open("a")
+      store.transferDraft.value = { userId: 2, name: "Team A", password: "wrong" }
+      const transferring = store.transfer()
+      await store.open("b")
+
+      expect(await transferring).toBe(false)
+      expect(store.transferError.value).toBeNull()
+      expect(store.transferring.value).toBe(false)
+    })
+
+    it("leaves the other group's transfer draft and members alone when transfer succeeds late", async () => {
+      const answer = deferred<void>()
+      let listCalls = 0
+      const store = createMembersStore({
+        ...UNUSED,
+        list: ({ groupId }) => {
+          listCalls++
+          return listOf({ groupId })
+        },
+        transfer: () => answer.promise,
+      })
+      await store.open("a")
+      store.transferDraft.value = { userId: 2, name: "Team A", password: "secret" }
+      const transferring = store.transfer()
+      await store.open("b")
+      const draftB = { userId: 7, name: "Team B", password: "" }
+      store.transferDraft.value = draftB
+      const readsBefore = listCalls
+
+      answer.resolve()
+      expect(await transferring).toBe(true)
+
+      expect(store.transferDraft.value).toEqual(draftB)
+      expect(store.members.value).toEqual(other.members)
+      expect(listCalls).toBe(readsBefore)
+      expect(store.transferring.value).toBe(false)
+    })
   })
 })
 

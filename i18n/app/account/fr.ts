@@ -112,9 +112,9 @@ export default {
   "ProfileAccount.pendingEmail": "La nouvelle adresse <email>{email}</email> attend son code.",
   "ProfileExport.asking": "Demande en cours…",
   "ProfileExport.never":
-    "Un fichier ZIP contenant votre profil, vos groupes et vos notes aux formats JSON et CSV. Cela prend quelques minutes, et nous vous enverrons un e-mail quand il sera prêt.",
+    "Un fichier ZIP contenant les données de votre compte aux formats JSON et CSV, dont votre profil, vos groupes et vos notes. Cela prend quelques minutes, et nous vous enverrons un e-mail quand il sera prêt.",
   "ProfileExport.neverPlain":
-    "Un fichier ZIP contenant votre profil et vos groupes aux formats JSON et CSV. Cela prend quelques minutes, et nous vous enverrons un e-mail quand il sera prêt.",
+    "Un fichier ZIP contenant les données de votre compte aux formats JSON et CSV, dont votre profil et vos groupes. Cela prend quelques minutes, et nous vous enverrons un e-mail quand il sera prêt.",
   "ProfileExport.download": "Télécharger mes données",
   "ProfileExport.preparing":
     "Préparation de votre fichier. Nous vous enverrons un e-mail et une notification quand il sera prêt.",

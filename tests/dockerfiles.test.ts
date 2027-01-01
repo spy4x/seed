@@ -416,9 +416,25 @@ const NODE_BUN_DOCKERFILES = ["apps/api/dockerfile.node", "apps/api/dockerfile.b
 /** The images of the website on Node and Bun. */
 const WEBSITE_NODE_BUN_DOCKERFILES = ["apps/mpa/dockerfile.node", "apps/mpa/dockerfile.bun"]
 
-for (const path of [`Dockerfile.base`, ...NODE_BUN_DOCKERFILES, ...WEBSITE_NODE_BUN_DOCKERFILES]) {
+/** The images whose nginx serves files of the build stage. */
+const NGINX_DOCKERFILES = [`apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod`]
+
+const ALPINE_IMAGES = [
+  `Dockerfile.base`,
+  ...NODE_BUN_DOCKERFILES,
+  ...WEBSITE_NODE_BUN_DOCKERFILES,
+  ...NGINX_DOCKERFILES,
+]
+for (const path of ALPINE_IMAGES) {
   Deno.test(`${path} stops apk upgrade on success and fails after three failures`, async () => {
     const lines = instructions(await read(path))
+    // Both web apps serve files from the upgraded nginx-runtime stage.
+    if (NGINX_DOCKERFILES.includes(path)) {
+      const final = lines.findLastIndex((line) => /^FROM\s/i.test(line))
+      expect(lines[final], path).toBe(`FROM nginx-runtime`)
+      lines.splice(final)
+      expect(lines.findLast((line) => /^FROM\s/i.test(line)), path).toMatch(/ AS nginx-runtime$/)
+    }
     const final = lines.findLastIndex((line) => /^FROM\s/i.test(line))
     const upgrades = lines.slice(final + 1).filter((line) =>
       /^RUN\s.*\bapk\s+upgrade\b/i.test(line)
@@ -427,6 +443,10 @@ for (const path of [`Dockerfile.base`, ...NODE_BUN_DOCKERFILES, ...WEBSITE_NODE_
     const fix =
       `${path} must run one final-stage RUN ${command} || { sleep 10; ${command}; } || { sleep 30; ${command}; }`
     if (final < 0 || upgrades.length !== 1) throw new Error(fix)
+    expect(
+      lines.slice(final + 1, lines.indexOf(upgrades[0], final + 1)),
+      `Declare ARG SEED_PACKAGE_REFRESH before apk upgrade in ${path}`,
+    ).toContain(`ARG SEED_PACKAGE_REFRESH`)
 
     // Simulate the RUN's || chain offline. Only a failed command reaches the next group.
     const alternatives = upgrades[0].replace(/^RUN\s+/i, ``).replace(/\s+/g, ` `).split(/ *\|\| */)
@@ -654,9 +674,6 @@ Deno.test("a Dockerfile uses the base image only with its ARG before a FROM ${BA
     `ARG BASE_IMAGE\nFROM \${BASE_IMAGE}`,
   ].map(usesBaseImage)).toEqual([true, true, false, false, false, false])
 })
-
-/** The images whose nginx serves files of the build stage. */
-const NGINX_DOCKERFILES = [`apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod`]
 
 Deno.test("unrelated apps do not invalidate the nginx bundles", async () => {
   for (const path of NGINX_DOCKERFILES) {

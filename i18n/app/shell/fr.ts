@@ -148,6 +148,8 @@ export default {
   "OverviewView.hidden": "{widget} masqué.",
   "OverviewView.restored": "Disposition par défaut restaurée.",
   "OverviewView.linkCopied": "Lien copié",
+  "OverviewView.copyFailedHint":
+    "Votre navigateur l’a bloqué. Copiez le lien depuis la barre d’adresse.",
   "Feedback.title": "Envoyer un avis",
   "Feedback.close": "Fermer",
   "Feedback.message": "Message",
@@ -260,8 +262,10 @@ export default {
   "Search.openNotifications": "Ouvrir les notifications",
   "Search.openProfile": "Ouvrir le profil",
   "Search.downloadData": "Télécharger mes données",
-  "Search.downloadDetail": "Un fichier ZIP de votre profil, de vos groupes et de vos notes",
-  "Search.downloadDetailPlain": "Un fichier ZIP de votre profil et de vos groupes",
+  "Search.downloadDetail":
+    "Un fichier ZIP des données de votre compte, dont profil, groupes et notes",
+  "Search.downloadDetailPlain":
+    "Un fichier ZIP des données de votre compte, dont profil et groupes",
   "Search.changePicture": "Changer de photo de profil",
   "Search.turnOffTwoFactor": "Désactiver la double authentification",
   "Search.feedback": "Envoyer un avis",

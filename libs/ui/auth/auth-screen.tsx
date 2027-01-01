@@ -1,6 +1,11 @@
 import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
-import { type AuthCredentials, AuthForm, type AuthMode } from "@spy4x/preact-system/auth-form"
+import {
+  type AuthCredentials,
+  AuthForm,
+  type AuthFormError,
+  type AuthMode,
+} from "@spy4x/preact-system/auth-form"
 import { IconChevronDown } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
 import { AuthCard } from "./auth-card.tsx"
@@ -135,7 +140,7 @@ export interface AuthScreenProps {
   /** The session owes its one-time code: the one-time-code screen asks for it. */
   isMfaRequired: boolean
   busy: boolean
-  error: string | null
+  error: string | AuthFormError | null
   onSignIn?: (credentials: AuthCredentials) => void
   /** Called with the honeypot field's value too, which the sign-up carries (`../shell/honeypot.tsx`). */
   onSignUp?: (credentials: AuthCredentials, honeypot: string) => void
@@ -336,7 +341,7 @@ export function AuthScreen(
     isSignedIn,
     isMfaRequired,
     busy,
-    error,
+    error: formError,
     onSignIn,
     onSignUp,
     recovery = false,
@@ -367,6 +372,7 @@ export function AuthScreen(
 ): JSX.Element {
   const t = useAppText()
   const invited = screen !== "one-time-code" && isInvitationPath(next)
+  const error = typeof formError === `string` ? formError : formError?.message
   const connecting = isApprovalPath(next)
   // The API refuses a guest whenever sign-up needs an invitation, and an app's approval asks for a
   // password, which a guest has not got.
@@ -588,7 +594,7 @@ export function AuthScreen(
           mode={screen === "one-time-code" ? "sign-in" : screen}
           step={screen === "one-time-code" ? "one-time-code" : "credentials"}
           busy={busy}
-          error={error}
+          error={formError}
           labels={{
             login: t.t(LOGIN_LABELS[screen]),
             signUp: t.t(`AuthScreen.createAccount`),

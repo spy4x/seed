@@ -214,6 +214,17 @@ describe("the Undo message of an overview", () => {
   const { save, value } = preferencesState
   /** What the next saves answer: `true` until a test says otherwise. */
   let saves = true
+  const pending: Promise<void>[] = []
+
+  function delaySave() {
+    const { promise, resolve } = Promise.withResolvers<void>()
+    pending.push(promise)
+    return () =>
+      act(async () => {
+        resolve()
+        await promise
+      })
+  }
 
   beforeEach(() => {
     configureModules({})
@@ -224,12 +235,13 @@ describe("the Undo message of an overview", () => {
       value: record,
       save: (patch: Partial<Preferences>) => {
         if (saves) record.value = { ...record.value, ...patch }
-        return Promise.resolve({ ok: saves })
+        return pending.shift()?.then(() => ({ ok: saves })) ?? Promise.resolve({ ok: saves })
       },
     })
   })
 
   afterEach(() => {
+    pending.length = 0
     Object.assign(preferencesState, { save, value })
     toasts.clear()
   })
@@ -267,6 +279,73 @@ describe("the Undo message of an overview", () => {
     await press("Hide widget", card)
   }
 
+  async function menu(action: "reset" | "customise"): Promise<void> {
+    await click(root!.querySelector('[data-e2e="overview-menu"]'))
+    await click(root!.querySelector(`[data-e2e="overview-${action}"]`))
+  }
+
+  it("shows a failed menu reset in a toast and a failed dialog reset inline", async () => {
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+    await hide("added", "Notes added")
+    saves = false
+    await menu("reset")
+    const message = "We could not save your layout. Check your connection and try again."
+    expect(bodies()).toEqual([message])
+    expect(cards()).toEqual(["total", "over-time"])
+
+    toasts.clear()
+    await menu("customise")
+    await press("Reset to default", "dialog")
+    expect(window.document.querySelector("dialog")!.textContent).toContain(message)
+    expect(bodies()).toEqual([])
+  })
+
+  it("cancels reset Undo only when Customise changes the layout", async () => {
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+    await menu("reset")
+    await menu("customise")
+    expect(bodies()).toEqual(["Default layout restored."])
+    await click(window.document.querySelector('[aria-label="Show Notes added"]'))
+    await press("Done", "dialog")
+    expect(cards()).toEqual(["total", "over-time"])
+    expect(bodies()).toEqual([])
+  })
+
+  it("keeps a late reset from offering Undo after a Customise edit", async () => {
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+    const reset = delaySave()
+    await menu("reset")
+    await menu("customise")
+    await press("Move Notes", "dialog")
+    await press("Move down", "dialog")
+    await reset()
+    expect(bodies()).toEqual([])
+  })
+
+  it("focuses the only card restored by Undo after the last hide", async () => {
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+    await hide("added", "Notes added")
+    await hide("total", "Notes")
+    await hide("over-time", "Notes over time")
+    expect(document.activeElement?.getAttribute("data-e2e")).toBe("overview-all-hidden-customise")
+    await undo()
+    expect(document.activeElement?.getAttribute("data-e2e")).toBe("overview-widget-notes.over-time")
+  })
+
+  it("offers no Undo for the older of two delayed hides while the newest is pending", async () => {
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+    const first = delaySave()
+    const second = delaySave()
+    await hide("added", "Notes added")
+    await hide("total", "Notes")
+    await first()
+    expect(bodies()).toEqual([])
+    await second()
+    expect(bodies()).toEqual(["Notes hidden."])
+    await undo()
+    expect(cards()).toEqual(["total", "over-time"])
+  })
+
   it("keeps one message, for the last card hidden, and its Undo brings back only that card", async () => {
     await open(`/overview/${PERSONAL}`, PERSONAL)
     expect(cards()).toEqual(["total", "added", "over-time"])
@@ -283,7 +362,7 @@ describe("the Undo message of an overview", () => {
     expect(cards()).toEqual(["total", "over-time"])
   })
 
-  it("says a support view is read-only when it refuses a hidden card", async () => {
+  it("says a support view is read-only when it refuses a hide or reset", async () => {
     await open(`/overview/${PERSONAL}`, PERSONAL)
     const error = new RealtimeRequestError("forbidden", "no", undefined, { reason: "VIEW_ONLY" })
     Object.assign(preferencesState, {
@@ -293,6 +372,9 @@ describe("the Undo message of an overview", () => {
     await hide("added", "Notes added")
 
     // With no language provider the shared message shows as its key.
+    expect(bodies()).toEqual(["Reason.VIEW_ONLY"])
+    toasts.clear()
+    await menu("reset")
     expect(bodies()).toEqual(["Reason.VIEW_ONLY"])
   })
 
@@ -313,8 +395,7 @@ describe("the Undo message of an overview", () => {
   it("takes the message of a hide away when the layout is reset, and Undo brings the layout back", async () => {
     await open(`/overview/${PERSONAL}`, PERSONAL)
     await hide("added", "Notes added")
-    await click(root!.querySelector(`[data-e2e="overview-menu"]`))
-    await press("Reset layout", "body")
+    await menu("reset")
 
     expect(bodies()).toEqual(["Default layout restored."])
     expect(cards()).toEqual(["total", "added", "over-time"])
@@ -331,5 +412,92 @@ describe("the Undo message of an overview", () => {
     await undo()
     expect(toasts.list.value.at(-1)!.dataE2E).toBe("overview-save-failed")
     expect(cards()).toEqual(["total", "over-time"])
+  })
+})
+
+describe("Copy link on the overview", () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(globalThis.navigator, "clipboard")
+
+  beforeEach(() => {
+    configureModules({})
+  })
+
+  function setClipboard(value: unknown) {
+    Object.defineProperty(globalThis.navigator, "clipboard", {
+      value,
+      configurable: true,
+    })
+  }
+
+  afterEach(() => {
+    toasts.clear()
+    if (originalClipboard) {
+      Object.defineProperty(globalThis.navigator, "clipboard", originalClipboard)
+    } else {
+      delete (globalThis.navigator as { clipboard?: unknown }).clipboard
+    }
+  })
+
+  const clickCopyLink = async () => {
+    const menu = root!.querySelector(`[data-e2e="overview-menu"]`) as HTMLElement | null
+    if (!menu) throw new Error("missing overview-menu")
+    await act(async () => {
+      menu.dispatchEvent(
+        new window.MouseEvent("click", { bubbles: true, cancelable: true }) as unknown as Event,
+      )
+      await Promise.resolve()
+    })
+    const item = window.document.querySelector(`[data-e2e="overview-copy-link"]`)
+    if (!item) throw new Error("missing overview-copy-link menuitem")
+    await act(async () => {
+      item.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }))
+      await Promise.resolve()
+    })
+  }
+
+  it("shows the error toast without throwing when navigator.clipboard is undefined", async () => {
+    setClipboard(undefined)
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+
+    await clickCopyLink()
+
+    const toast = toasts.list.value.at(-1)
+    expect(toast?.type).toBe("error")
+    expect(toast?.title).toBe("Could not copy the link")
+    expect(toast?.body).toBe(
+      "Your browser blocked it. Copy the link from the address bar.",
+    )
+  })
+
+  it("shows the error toast when clipboard.writeText rejects", async () => {
+    setClipboard({ writeText: () => Promise.reject(new Error("denied")) })
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+
+    await clickCopyLink()
+
+    const toast = toasts.list.value.at(-1)
+    expect(toast?.type).toBe("error")
+    expect(toast?.title).toBe("Could not copy the link")
+    expect(toast?.body).toBe(
+      "Your browser blocked it. Copy the link from the address bar.",
+    )
+  })
+
+  it("shows the overview-link-copied success toast when clipboard.writeText succeeds", async () => {
+    const copied: string[] = []
+    setClipboard({
+      writeText: (text: string) => {
+        copied.push(text)
+        return Promise.resolve()
+      },
+    })
+    await open(`/overview/${PERSONAL}`, PERSONAL)
+
+    await clickCopyLink()
+
+    expect(copied.length).toBe(1)
+    const toast = toasts.list.value.at(-1)
+    expect(toast?.type).toBe("success")
+    expect(toast?.dataE2E).toBe("overview-link-copied")
   })
 })

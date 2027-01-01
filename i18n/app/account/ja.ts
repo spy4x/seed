@@ -103,9 +103,9 @@ export default {
     "新しいメールアドレス<email>{email}</email>はコードの入力待ちです。",
   "ProfileExport.asking": "リクエストしています…",
   "ProfileExport.never":
-    "プロフィール、グループ、メモをJSONとCSVファイルにまとめたZIPです。作成には数分かかり、準備ができたらメールでお知らせします。",
+    "プロフィール、グループ、メモを含むアカウントデータをJSONとCSVファイルにまとめたZIPです。作成には数分かかり、準備ができたらメールでお知らせします。",
   "ProfileExport.neverPlain":
-    "プロフィールとグループをJSONとCSVファイルにまとめたZIPです。作成には数分かかり、準備ができたらメールでお知らせします。",
+    "プロフィールとグループを含むアカウントデータをJSONとCSVファイルにまとめたZIPです。作成には数分かかり、準備ができたらメールでお知らせします。",
   "ProfileExport.download": "データをダウンロード",
   "ProfileExport.preparing":
     "ファイルを準備しています。準備ができたら、メールと通知でお知らせします。",

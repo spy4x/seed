@@ -19,6 +19,9 @@ Each `i18n/<namespace>/<language>.ts` in these namespaces imports and spreads ev
 so the apps still load one module per language. For a new folder, add a catalog for every
 language (an empty object until translated) and add it to every joining file.
 
+The website follows the same pattern by page or area. Edit `i18n/site/home/en.ts` for the home
+page, for example. The [product guide](../docs/start-a-product.md) lists the website folders.
+
 The languages are `LANGUAGES` in `libs/domain/identity/preferences.ts`. Adding one is an entry
 there, a file per namespace and feature here, and in each app a module listing its catalogs
 (`apps/spa/src/i18n/<language>.ts`, `apps/admin/src/i18n/<language>.ts`) with a loader line for it
