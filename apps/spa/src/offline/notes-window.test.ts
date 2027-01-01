@@ -45,7 +45,10 @@ describe("notes past a windowed device copy", () => {
     const store = createNotesStore(deps)
     await store.open(groupId, null)
     await store.loadMore()
-    await deps.update({ groupId, id: "a", version: 1, title: "mine", body: "", tagIds: [] })
+    await deps.update(
+      { groupId, id: "a", version: 1, title: "mine", body: "", tagIds: [] },
+      note("a"),
+    )
     state.up = false
     await store.loadMore()
     expect(store.notes.value.map((n) => n.title)).toEqual(["mine"])
@@ -161,7 +164,10 @@ describe("notes past a windowed device copy", () => {
     const layer = { ...layerWith({ socket: false }, net), window: 2 }
     await layer.seed(net.server.notes)
     const deps = offlineNotes(online, () => layer)
-    await deps.update({ groupId, id: "b", version: 1, title: "mine", body: "", tagIds: [] })
+    await deps.update(
+      { groupId, id: "b", version: 1, title: "mine", body: "", tagIds: [] },
+      note("b"),
+    )
     await deps.delete({ groupId, id: "a", version: 1 })
     const store = createNotesStore(deps)
     await store.open(groupId, null)

@@ -81,6 +81,89 @@ describe("deleting a row while its offline edit is queued", () => {
 
 const origins = [["created", createdOffline], ["edited", editedOffline]] as const
 
+describe("two editors saving the same offline note (spy4x/seed#2707)", () => {
+  it("keeps both drafts until the stale editor loads the latest and saves again", async () => {
+    const dev = device({ notes: [note] })
+    const first = await notesPage(dev)
+    const tab = dev.tab()
+    const second = await notesPage(dev, offlineNotes(dev.onlineNotes, () => tab))
+    await first.store.open(groupId, note.id)
+    await second.store.open(groupId, note.id)
+    dev.net.up = false
+    dev.calls.query = () => Promise.reject(new TypeError("Failed to fetch"))
+    first.type("first")
+    expect(await first.store.save()).toBe(true)
+    first.type("latest")
+    expect(await first.store.save()).toBe(true)
+    second.type("second")
+    const saving = second.store.save()
+    second.type("still typing")
+    expect(await saving).toBe(false)
+    expect(await second.store.save()).toBe(false)
+    expect(second.store.editing.value).toMatchObject({ conflict: true, body: "still typing" })
+    expect(second.store.editErrors.value.form).toBe(NOTE_MESSAGES.conflict)
+    await second.store.reloadLatest()
+    expect(second.store.editing.value).toMatchObject({ conflict: false, body: "latest" })
+    second.type("combined")
+    expect(await second.store.save()).toBe(true)
+    await dev.reconnect()
+    expect(dev.writes).toEqual([{ name: "note.update", version: 1 }])
+    expect(dev.server.notes[0].body).toBe("combined")
+  })
+
+  for (const [origin, setUp] of origins) {
+    it(`protects a changed queued ${origin} note under the same key`, async () => {
+      const { dev, store, id } = await setUp()
+      const other = await notesPage(dev)
+      await other.store.open(groupId, id)
+      const [before] = dev.layer.notes.outbox.entries()
+      const change = origin === "created" ? { title: "New title" } : { tagIds: ["t"] }
+      store.editing.value = { ...store.editing.value!, ...change }
+      expect(await store.save()).toBe(true)
+      expect(dev.layer.notes.outbox.entries()[0].key).toBe(before.key)
+      other.type("other")
+      expect(await other.store.save()).toBe(false)
+      expect(other.store.editing.value).toMatchObject({ conflict: true, body: "other" })
+      await dev.reconnect()
+      expect(dev.server.notes[0]).toMatchObject(change)
+    })
+  }
+
+  it("keeps the server text when this tab sends another editor's draft during save", async () => {
+    const dev = device({ notes: [note] })
+    const stale = await notesPage(dev)
+    await stale.store.open(groupId, note.id)
+    const tab = dev.tab()
+    const first = await notesPage(dev, offlineNotes(dev.onlineNotes, () => tab))
+    await first.store.open(groupId, note.id)
+    dev.net.up = false
+    first.type("first")
+    await first.store.save()
+    const started = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const command = dev.calls.command
+    dev.calls.command = async (...args) => {
+      started.resolve()
+      await release.promise
+      return command(...args)
+    }
+    const flushing = dev.reconnect()
+    await started.promise
+    const { outbox } = dev.layer.notes
+    const submit = outbox.submit
+    outbox.submit = (...args) => {
+      const saving = submit(...args)
+      release.resolve()
+      return saving
+    }
+    stale.type("mine")
+    await stale.store.save()
+    await flushing
+    expect(dev.server.notes[0].body).toBe("first")
+    expect(outbox.entries()[0]).toMatchObject({ status: "conflict", payload: { body: "mine" } })
+  })
+})
+
 describe("saving a note after its offline write was sent", () => {
   for (const [origin, setUp] of origins) {
     it(`saves the text typed into a note ${origin} offline`, async () => {
@@ -314,7 +397,7 @@ describe("loading the latest note after a conflict (spy4x/seed#3023)", () => {
       body: "queued elsewhere",
       tagIds: [],
       version: 1,
-    })
+    }, note)
     reads[0].resolve(latest)
     await reload
     expect(store.editing.value).toMatchObject({ body: "theirs", version: 2 })
