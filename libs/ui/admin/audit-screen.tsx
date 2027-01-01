@@ -45,7 +45,7 @@ import {
 } from "@domain/identity"
 import { AuditIpFilter, useIpFilter } from "./audit-ip-filter.tsx"
 import { ADMIN_PATHS, ADMIN_SEARCH_DELAY } from "./frame.tsx"
-import { OVERVIEW_PRESETS } from "../overview/overview-screen.tsx"
+import { OVERVIEW_PRESETS } from "../overview/+lib.ts"
 import { AuditGroup, DetailCell, detailOf, isBilling } from "./audit-detail.tsx"
 import { BILLING_AUDIT_LABELS } from "./billing-list.tsx"
 import { AUDIT_EVENTS, auditEventTitle, auditTone } from "./user-screen.tsx"
