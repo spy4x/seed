@@ -703,6 +703,11 @@ function everyMail(reader: MailReader) {
       at: AT,
       reader,
     }),
+    emailChangedMail(brand, {
+      to: "a@example.com",
+      at: AT,
+      reader,
+    }),
   ]
 }
 

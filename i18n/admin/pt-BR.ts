@@ -210,6 +210,7 @@ export default {
   "AdminAuditEvent.methodsKept":
     "Todas as formas de entrar foram mantidas após a redefinição da senha",
   "AdminAuditEvent.addressTaken": "E-mail não confirmado assumido por outra conta",
+  "AdminAuditEvent.emailChanged": "E-mail para entrar alterado",
   "AdminAuditEvent.userBlocked": "Bloqueado por um operador",
   "AdminAuditEvent.userUnblocked": "Desbloqueado por um operador",
   "AdminAuditEvent.pushDeviceRemoved": "Dispositivo de push removido por um operador",
