@@ -45,6 +45,7 @@ export interface AggregateCollectionOptions<P extends { groupId: string }, S ext
    * differs between the two reads `kind`.
    */
   fields(payload: P, kind: "create" | "update"): Record<string, unknown>
+  matchesUpdate?: CollectionDefinition<P, S, S>["matchesUpdate"]
   /** Reads a failed call: `classifyByCode` of the kind's error codes, or its own function. */
   classify(error: unknown): SendFailure
   /** Keys of the `app` catalog kept with the queued write. */
@@ -64,6 +65,7 @@ export function aggregateCollection<P extends { groupId: string }, S extends Que
     name: o.name,
     database: o.database,
     store: o.store,
+    matchesUpdate: o.matchesUpdate,
     toCall({ kind, entityId, payload, baseVersion }) {
       const base = { groupId: payload.groupId, id: entityId }
       if (kind === "delete") {
