@@ -587,7 +587,7 @@
     // version check test; declared here so a bump's `deno install --frozen=false` keeps it in
     // deno.lock
     "@spy4x/realtime-1.91.0/protocol": "jsr:@spy4x/realtime@1.91.0/protocol",
-    "@spy4x/integrations": "jsr:@spy4x/integrations@1.184.0",
+    "@spy4x/integrations": "jsr:@spy4x/integrations@1.185.0",
     "@spy4x/email": "jsr:@spy4x/email@1.184.0",
     "@spy4x/net": "jsr:@spy4x/net@1.184.0",
     "@spy4x/billing": "jsr:@spy4x/billing@1.184.0",
