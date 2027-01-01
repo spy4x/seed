@@ -141,6 +141,7 @@ export const GROUPS: TestGroup[] = [
       `tests/docs-map.test.ts`,
       `tests/e2e-run-scripts.test.ts`,
       `tests/e2e-spec-location.test.ts`,
+      `tests/foreign-key-indexes.test.ts`,
       `tests/gitignore.test.ts`,
       `tests/layer-boundary.test.ts`,
       `tests/native-apps.test.ts`,
