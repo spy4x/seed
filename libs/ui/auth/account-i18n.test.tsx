@@ -34,7 +34,13 @@ import { SignUpCodeScreen } from "./sign-up-code-screen.tsx"
 import { CodeStep, DeadCode, SignInCodeScreen } from "./sign-in-code-screen.tsx"
 import { ForgotPasswordScreen, ResetPasswordScreen } from "./password-reset-screen.tsx"
 import { SignInReviewDialog, SignInReviewNotice } from "./sign-in-review.tsx"
-import { ProfileScreen, type ProfileScreenProps } from "../profile/profile-screen.tsx"
+import {
+  GuestAccountDelete,
+  GuestRefusalDialog,
+  GuestSignInMethods,
+  ProfileScreen,
+  type ProfileScreenProps,
+} from "../profile/+lib.ts"
 import {
   GuestBanner,
   GuestSignOutDialog,
@@ -44,11 +50,6 @@ import {
   type KeepScreenProps,
   TryScreen,
 } from "./guest-screens.tsx"
-import {
-  GuestAccountDelete,
-  GuestRefusalDialog,
-  GuestSignInMethods,
-} from "../profile/guest-profile.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {
