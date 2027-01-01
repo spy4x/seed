@@ -25,19 +25,21 @@ import { EmailBanner, type EmailChangeProps, showsEmailBanner } from "./email-sc
 import { AccountSection } from "./profile-account.tsx"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
-import { AppFrame, PublicFrame } from "../shell/frame.tsx"
-import { railFocusRing } from "@spy4x/preact-system/rail"
-import { ProfileScreen, type ProfileScreenProps } from "./profile-screen.tsx"
 import {
+  AppFrame,
   GROUP_PATHS,
   NOTE_PATHS,
   OVERVIEW_PATHS,
   PROFILE_SECTIONS,
   profilePath,
+  PublicFrame,
   SCREEN_PATHS,
+  SHORTCUT_GROUPS,
+  type ShortcutRow,
   TAG_PATHS,
-} from "../shell/progressive.tsx"
-import { SHORTCUT_GROUPS, type ShortcutRow } from "../shell/shortcuts.tsx"
+} from "../shell/+lib.ts"
+import { railFocusRing } from "@spy4x/preact-system/rail"
+import { ProfileScreen, type ProfileScreenProps } from "./profile-screen.tsx"
 import { SellingContext } from "../billing/+lib.ts"
 
 const window = new Window({ url: "http://app.localhost/" })

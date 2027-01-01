@@ -10,17 +10,26 @@ import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { SavedCopyNotice } from "@spy4x/preact-system/saved-copy-notice"
 import { type ApiToken, ApiTokenAccess } from "@domain/api-tokens"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
-import { clientIdStart, nameWithClientId, UnbrokenClientIds } from "../shell/client-id.tsx"
-import { API_TOKEN_PATHS, APP_PATHS, type Navigate } from "../shell/progressive.tsx"
+import {
+  API_TOKEN_PATHS,
+  APP_PATHS,
+  clientIdStart,
+  type Message,
+  messageText,
+  nameWithClientId,
+  type Navigate,
+  type RemovalFailure,
+  RemovalFailures,
+  UnbrokenClientIds,
+  useAppText,
+  useNextRowFocus,
+} from "../shell/+lib.ts"
 import { SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import { AppCredentialsGroup, type AppCredentialsProps } from "./app-credentials.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
-import { type RemovalFailure, RemovalFailures, useNextRowFocus } from "../shell/row-removals.tsx"
 
 export interface ApiTokensProps {
   /** Live tokens, newest first; `null` while the list is not known yet. */

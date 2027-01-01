@@ -14,11 +14,9 @@ import { GROUP_RESTORE_DAYS, type GroupColor, GroupRole } from "@domain/groups"
 import { GroupRowMark } from "./group-appearance.tsx"
 import { ListLoading } from "../notes/+lib.ts"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
-import { GROUP_PATHS, type Navigate } from "../shell/progressive.tsx"
+import { GROUP_PATHS, type Message, messageText, type Navigate, useAppText } from "../shell/+lib.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
 
 /** The page that creates a group: the same editor as a group's own page, with empty fields. */
 export const NEW_GROUP_PATH = GROUP_PATHS.new

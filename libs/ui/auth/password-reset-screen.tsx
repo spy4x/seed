@@ -11,9 +11,15 @@ import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { Turnstile, type TurnstileProps } from "@spy4x/preact-ui/turnstile"
 import { PASSWORD_RESET_CODE_MINUTES } from "@domain/identity"
 import { AuthCard } from "./auth-screen.tsx"
-import { HoneypotField, honeypotOf } from "../shell/honeypot.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, SCREEN_PATHS, ScreenForm, withNext } from "../shell/progressive.tsx"
+import {
+  HoneypotField,
+  honeypotOf,
+  type Navigate,
+  SCREEN_PATHS,
+  ScreenForm,
+  useAppText,
+  withNext,
+} from "../shell/+lib.ts"
 
 /** The messages shown when a step failed without one of its own, by their keys in `app`. */
 export const PASSWORD_RESET_FAILURES = {

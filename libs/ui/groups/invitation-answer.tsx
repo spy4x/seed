@@ -13,10 +13,14 @@ import { useFocusAfterRemoval } from "@spy4x/preact-ui/use-focus-after-removal"
 import type { PlanRefusal } from "@domain/billing"
 import type { GroupRole } from "@domain/groups"
 import { roleName } from "./groups-screen.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
+import {
+  type Message,
+  messageText,
+  type Navigate,
+  SCREEN_PATHS,
+  useAppText,
+} from "../shell/+lib.ts"
 import { PlanRefusalNotice } from "../billing/+lib.ts"
-import { type Navigate, SCREEN_PATHS } from "../shell/progressive.tsx"
 
 /** An invitation as the person invited sees it. */
 export interface InvitationPreviewRow {

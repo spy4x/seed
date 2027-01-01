@@ -8,9 +8,14 @@ import { useFocusOnError } from "@spy4x/preact-ui/use-focus-on-error"
 import type { SubscriptionConfirmState, UnsubscribeState } from "@domain/subscribers"
 import { honeypotField } from "@spy4x/preact-ui/honeypot"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
-import { AuthCard } from "../shell/auth-card.tsx"
-import { honeypotOf } from "../shell/honeypot.tsx"
-import { FORM_ACTIONS, type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
+import {
+  AuthCard,
+  FORM_ACTIONS,
+  honeypotOf,
+  type Navigate,
+  SCREEN_PATHS,
+  ScreenForm,
+} from "../shell/+lib.ts"
 import { useSiteText } from "./site-text.ts"
 
 /**

@@ -9,10 +9,8 @@ import type { PlanRefusal } from "@domain/billing"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import type { MoveTarget } from "../notes/+lib.ts"
 import { PlanRefusalNotice } from "../billing/+lib.ts"
-import { type Navigate, ScreenForm } from "../shell/progressive.tsx"
+import { type Message, messageText, type Navigate, ScreenForm, useAppText } from "../shell/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAppText } from "../shell/i18n.ts"
-import { type Message, messageText } from "../shell/message.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 
 /** What a finished move tells the person: how many notes and tags went, and where. */

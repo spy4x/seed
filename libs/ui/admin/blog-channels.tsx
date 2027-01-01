@@ -27,8 +27,7 @@ import {
   linkedinSignInState,
 } from "@domain/blog"
 import { ListCard, ListEmpty, MENU_TRIGGER_CLASSES } from "../notes/+lib.ts"
-import type { Navigate } from "../shell/progressive.tsx"
-import { useAdminText } from "../shell/i18n.ts"
+import { type Navigate, useAdminText } from "../shell/+lib.ts"
 
 export {
   AdminBlogChannelScreen,

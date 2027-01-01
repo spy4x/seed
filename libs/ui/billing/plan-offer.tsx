@@ -19,7 +19,7 @@ import {
   planRank,
   PLANS,
 } from "@domain/billing"
-import { useAppText } from "../shell/i18n.ts"
+import { useAppText } from "../shell/+lib.ts"
 import { planName } from "./billing-screen.tsx"
 import { price } from "./money.ts"
 import { productName } from "./purchase-list.tsx"

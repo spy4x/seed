@@ -9,18 +9,23 @@ import { CopyButton } from "@spy4x/preact-ui/copy-button"
 import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { Stack } from "@spy4x/preact-ui/layout"
-import { AuthCard } from "../shell/auth-card.tsx"
 import {
+  ADMIN_PATHS,
+  AuthCard,
+  entryKeys,
   type FrameShortcuts,
   type FrameTheme,
+  type Navigate,
+  pageTitle,
+  PRODUCT_NAME,
+  ScreenForm,
+  ShortcutsList,
   shortcutsMenuItems,
+  useAdminText,
+  useAppText,
   useSearchEntries,
-} from "../shell/frame.tsx"
-import { entryKeys, ShortcutsList } from "../shell/shortcuts.tsx"
-import { ADMIN_PATHS, type Navigate, ScreenForm } from "../shell/progressive.tsx"
-import { useAdminText, useAppText } from "../shell/i18n.ts"
+} from "../shell/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { pageTitle, PRODUCT_NAME } from "../shell/brand.ts"
 
 export { ADMIN_PATHS }
 

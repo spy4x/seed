@@ -13,7 +13,7 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
 import { KeepScreen, type KeepScreenProps } from "./guest-keep-screens.tsx"
-import { FORM_ACTIONS } from "../shell/progressive.tsx"
+import { FORM_ACTIONS } from "../shell/+lib.ts"
 import {
   ForgotPasswordScreen,
   type ForgotPasswordScreenProps,

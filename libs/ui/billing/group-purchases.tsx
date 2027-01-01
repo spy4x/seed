@@ -13,7 +13,7 @@ import { Rich } from "@spy4x/preact-ui/i18n"
 import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
 import type { GroupBilling } from "@domain/billing"
-import { useAppText } from "../shell/i18n.ts"
+import { useAppText } from "../shell/+lib.ts"
 import { productName, PurchaseList } from "./purchase-list.tsx"
 
 /** What {@link GroupPurchases} takes. */

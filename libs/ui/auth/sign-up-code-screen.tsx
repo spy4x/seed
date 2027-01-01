@@ -11,8 +11,7 @@ import {
 } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { AuthCard, providerStartPath, SignedInCard } from "./auth-screen.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, SCREEN_PATHS, withNext } from "../shell/progressive.tsx"
+import { type Navigate, SCREEN_PATHS, useAppText, withNext } from "../shell/+lib.ts"
 import { CodeSentence, CodeStep } from "./sign-in-code-screen.tsx"
 
 /** The message shown when checking the code failed without one of its own, by its key in `app`. */

@@ -13,9 +13,14 @@ import { Rich } from "@spy4x/preact-ui/i18n"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { type GuestSwitchState, OAUTH_PROVIDER_NAMES, type OAuthProviderId } from "@domain/identity"
-import { HoneypotField, honeypotOf } from "../shell/honeypot.tsx"
-import { useAppText } from "../shell/i18n.ts"
-import { type Navigate, SCREEN_PATHS, ScreenForm } from "../shell/progressive.tsx"
+import {
+  HoneypotField,
+  honeypotOf,
+  type Navigate,
+  SCREEN_PATHS,
+  ScreenForm,
+  useAppText,
+} from "../shell/+lib.ts"
 import { FORM_WIDTH } from "../notes/+lib.ts"
 
 /** The pages of guest accounts. */

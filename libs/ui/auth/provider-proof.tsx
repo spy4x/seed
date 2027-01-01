@@ -8,8 +8,7 @@ import {
   type SignInMethod,
 } from "@domain/identity"
 import { providerStartPath } from "./auth-screen.tsx"
-import { SCREEN_PATHS, withNext } from "../shell/progressive.tsx"
-import { useAppText } from "../shell/i18n.ts"
+import { SCREEN_PATHS, useAppText, withNext } from "../shell/+lib.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /**

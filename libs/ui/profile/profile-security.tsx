@@ -14,7 +14,7 @@ import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
 import { UserMFAStatus } from "@domain/identity"
-import { profilePath, ScreenForm } from "../shell/progressive.tsx"
+import { profilePath, ScreenForm, useAppText } from "../shell/+lib.ts"
 import type {
   ProfileErrors,
   ProfilePending,
@@ -34,7 +34,6 @@ import {
   twoFactorStep,
 } from "../auth/+lib.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { useAppText } from "../shell/i18n.ts"
 
 /** The fields of this section in the order it shows them: focus goes to the first with an error. */
 const FIELD_ORDER = [

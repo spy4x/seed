@@ -22,7 +22,7 @@ import {
   SignInMethods,
   type SignInMethodsProps,
 } from "./sign-in-methods.tsx"
-import { SCREEN_PATHS } from "../shell/progressive.tsx"
+import { SCREEN_PATHS } from "../shell/+lib.ts"
 import { providerProofOf } from "./provider-proof.tsx"
 
 /** The product's English, as a screen without a provider reads it. */

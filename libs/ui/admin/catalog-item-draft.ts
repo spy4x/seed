@@ -14,7 +14,7 @@ import {
 } from "@domain/catalog"
 import type { CatalogFormErrors } from "./catalog.tsx"
 import type { WebsiteItemStatsResponse } from "@domain/identity"
-import type { Navigate } from "../shell/progressive.tsx"
+import type { Navigate } from "../shell/+lib.ts"
 
 /** One colour as its fields hold it. */
 export interface CatalogColourDraft {

@@ -3,8 +3,7 @@ import { isolate } from "@spy4x/preact-ui/bdi"
 import { Button } from "@spy4x/preact-ui/button"
 import { Notice } from "@spy4x/preact-ui/notice"
 import type { ImportSummary } from "@domain/imports"
-import { useAppText } from "../shell/i18n.ts"
-import { IMPORT_PATHS, type Navigate } from "../shell/progressive.tsx"
+import { IMPORT_PATHS, type Navigate, useAppText } from "../shell/+lib.ts"
 
 /**
  * "Your import is waiting", over the Billing tab's plans: the plan refused this import's save and
