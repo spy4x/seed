@@ -237,6 +237,12 @@ whole days. For example, `3` delays the copy by 72 hours from `published_at`; `0
 immediately. Omit it to keep the current value or start at zero on creation. Switching to a link
 clears it.
 
+In the admin app, Dev.to and Hashnode channels show **Wait before posting (days)** directly under
+**Post automatically** when automatic posting is enabled. Enter 0 to 365 whole days (default 0).
+Other channel kinds and manual full-copy channels hide the field; toggling automatic posting off
+preserves the saved delay on the server. The channels list shows `waits 1 day` or `waits {count}
+days` when the delay is greater than zero and the channel posts automatically.
+
 Both full-copy jobs (`blog.crosspost` for Dev.to and `blog.post-hashnode` for Hashnode) schedule
 from `published_at` plus `copyDelayDays` days and enforce the delay at run time too, so retries and
 early runs (such as "Run now") still wait until the scheduled time; cancelling the waiting job stops
@@ -282,11 +288,15 @@ the operator to check the channel. A Telegram error that may still have sent the
 The video list shows each send's address or failure.
 
 - **A copy that lands** marks the row posted with its address, the date and "automatic", so
-  [Sharing results](#sharing-results) reads its numbers. The checklist shows "Posting…" while the
-  job waits or runs, and reads itself again every 5 seconds until it is done. While `blog.publish`
-  waits for the website to show the post, only the rows it would queue show "Posting…" for that
-  job. These are automatic rows still to do, excluding Dev.to on translations. "Mark posted" waits
-  meanwhile.
+  [Sharing results](#sharing-results) reads its numbers. While a delayed full copy waits for its
+  time (`scheduledAt` is set), the checklist shows **Scheduled for** with its date and time instead
+  of "Posting…", without polling every 5 seconds, and **Mark posted** stays enabled so an operator
+  can record a manual post at any time. The scheduled line clears after delivery, cancellation,
+  failure, or once the copy is due. Otherwise (including delay 0), the checklist shows "Posting…"
+  while the job waits or runs, reads itself again every 5 seconds until it is done, and waits
+  "Mark posted" meanwhile. While `blog.publish` waits for the website to show the post, only the
+  rows it would queue show "Posting…" for that job. These are automatic rows still to do, excluding
+  Dev.to on translations.
 - **A row with nothing queued**, such as a channel added or switched to automatic after the post
   went live, or a row put back to "to do", says so and offers "Post now", which works like "Try
   again" below. A LinkedIn row whose sign-in has expired shows only that.

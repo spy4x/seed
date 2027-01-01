@@ -419,6 +419,26 @@ test("an operator adds a sharing channel, pastes a live post's link on it, and t
     await expect(ops).toHaveURL(`${adminBase}/blog/channels`)
     await expect(ops.locator("[data-e2e=blog-channel-list]")).toContainText(channel)
 
+    // A Dev.to channel validates and saves its copy delay from the keyboard.
+    const devtoChannel = `E2E Dev.to ${suffix}`
+    await ops.keyboard.press("c")
+    await expect(ops).toHaveURL(`${adminBase}/blog/channels/new`)
+    await ops.locator("[data-e2e=blog-channel-name]").fill(devtoChannel)
+    await ops.locator("[data-e2e=blog-channel-kind]").selectOption("devto")
+    await ops.locator("[data-e2e=blog-channel-address]").fill("https://dev.to/e2e")
+    const delay = ops.locator("[data-e2e=blog-channel-copy-delay]")
+    await expect(delay).toHaveValue("0")
+    await delay.fill("366")
+    await ops.locator("[data-e2e=blog-channel-save]").click()
+    await expect(delay).toBeFocused()
+    await expect(ops.getByText("Enter a whole number from 0 to 365.")).toBeVisible()
+    await delay.fill("3")
+    await ops.locator("[data-e2e=blog-channel-save]").click()
+    await expect(ops).toHaveURL(`${adminBase}/blog/channels`)
+    await expect(
+      ops.locator("[data-e2e=blog-channel-row]", { hasText: devtoChannel }),
+    ).toContainText("waits 3 days")
+
     // The list counts the post's channels to do and links to its checklist.
     const list = async () => {
       await ops.goto(`${adminBase}/blog`)

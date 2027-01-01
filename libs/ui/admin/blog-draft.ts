@@ -245,14 +245,15 @@ export interface BlogOriginal {
   id: string
   title: string
   language: Language
-  /** The original's cover, which a translation of it takes. */
+  /** The original's cover, copied once when chosen as a translation's original. */
   coverUrl: string | null
   coverAlt: string | null
+  coverFile: string | null
 }
 
 /**
- * What choosing `translationOf` changes: a translation takes its original's cover, as the cover
- * group says, so the post shows the same picture in every language.
+ * What choosing `translationOf` changes: copies the original's cover URL and description once
+ * when the original has a cover URL; later changes to the original do not update the copy.
  */
 export function translationPatch(
   translationOf: string,
@@ -260,5 +261,9 @@ export function translationPatch(
 ): Partial<BlogDraft> {
   const original = originals.find((entry) => entry.id === translationOf)
   if (!original) return { translationOf }
-  return { translationOf, coverUrl: original.coverUrl ?? ``, coverAlt: original.coverAlt ?? `` }
+  return {
+    translationOf,
+    coverUrl: original.coverUrl ?? ``,
+    coverAlt: original.coverUrl !== null ? (original.coverAlt ?? ``) : ``,
+  }
 }

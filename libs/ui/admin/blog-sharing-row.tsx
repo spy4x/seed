@@ -1,6 +1,6 @@
 import { type ComponentProps, Fragment, type JSX } from "preact"
 import { useState } from "preact/hooks"
-import { IconChevronDown, IconSpinner } from "@spy4x/preact-icons"
+import { IconChevronDown, IconClock, IconSpinner } from "@spy4x/preact-icons"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 import { Button } from "@spy4x/preact-ui/button"
 import { CopyButton } from "@spy4x/preact-ui/copy-button"
@@ -24,8 +24,8 @@ import {
 } from "@domain/blog"
 import {
   AutoPostProblem,
+  channelLiteral,
   LinkedinSignIn,
-  literal,
   YOUTUBE_SIGN_IN_COMMAND,
 } from "./blog-channels.tsx"
 import type { BlogShareChange } from "./blog-sharing.tsx"
@@ -319,7 +319,7 @@ export function ShareRow(
           row={row}
           label={t.t(state === `todo` ? `AdminBlogSharing.link` : `AdminBlogSharing.itRan`)}
           pending={pending === channel.id}
-          disabled={busy || row.posting}
+          disabled={busy || (row.posting && row.scheduledAt === null)}
           error={error}
           onPost={(url) => onChange({ channelIds: ids, status: `posted`, url })}
         />
@@ -423,6 +423,7 @@ function AutomaticNote(
   { row, busy, auto }: { row: AdminBlogShareRow; busy: boolean; auto: AutoPostContext },
 ): JSX.Element {
   const t = useAdminText()
+  const format = useFormat()
   const { channel, share } = row
   const error = share?.error ?? null
   const linkedin = channel.kind === `linkedin` && (
@@ -430,6 +431,30 @@ function AutomaticNote(
   )
   const expired = channel.kind === `linkedin` &&
     linkedinSignInState(auto.linkedinExpiresAt, auto.now).state === `expired`
+  if (row.scheduledAt !== null) {
+    const scheduledAt = row.scheduledAt
+    return (
+      <div
+        role="status"
+        class="flex items-start gap-2 text-sm text-muted"
+        data-e2e="blog-share-scheduled"
+      >
+        <IconClock class="mt-1 size-4 shrink-0" aria-hidden="true" />
+        <span>
+          <Rich
+            parts={t.parts(`AdminBlogSharing.scheduledFor`)}
+            tags={{
+              date: () => (
+                <time dateTime={scheduledAt} title={format.exact(scheduledAt)}>
+                  {format.dateTime(scheduledAt)}
+                </time>
+              ),
+            }}
+          />
+        </span>
+      </div>
+    )
+  }
   if (row.posting) {
     return (
       <div
@@ -560,7 +585,7 @@ function Results({ row, visits }: { row: AdminBlogShareRow; visits: AdminBlogVis
             parts={t.parts(`AdminBlogSharing.youtubeSignInExpired`, {
               command: YOUTUBE_SIGN_IN_COMMAND,
             })}
-            tags={{ cmd: literal }}
+            tags={{ cmd: channelLiteral }}
           />
         </p>
       </div>
@@ -710,7 +735,7 @@ function Results({ row, visits }: { row: AdminBlogShareRow; visits: AdminBlogVis
         <p class="text-xs text-muted" data-e2e="blog-share-umami-off">
           <Rich
             parts={t.parts(`AdminBlogSharing.umamiOff`, { keys: visits.missing.join(`, `) })}
-            tags={{ keys: literal }}
+            tags={{ keys: channelLiteral }}
           />
         </p>
       )}
