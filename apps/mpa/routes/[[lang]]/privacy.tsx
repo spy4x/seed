@@ -21,7 +21,7 @@ export const PRIVACY_HEAD = {
   title: `Privacy: what Seed's demo and site keep`,
   description: `What seedsaas.com and the Seed demo store about you, why, for how long, and ` +
     `how to delete it. No ads, no tracking cookies, no data sold.`,
-  updated: `2026-12-31`,
+  updated: `2027-01-01`,
 } as const
 
 /**
@@ -88,8 +88,10 @@ export default define.page(function Privacy({ state }) {
         : <p>This website keeps no visitor statistics, and neither does the demo.</p>}
       <h2 id="stores">What the demo stores</h2>
       <p>
-        Anyone can open the demo’s admin panel and see your IP address and any email address you add
-        to your account. Use made-up details. We delete demo accounts and their data every day.
+        Anyone can open the demo’s admin panel and see your name, email address, IP address,
+        devices, sessions and group names. Uploaded profile pictures and files attached to notes
+        stay hidden from the public demo admin. Use made-up details. We delete demo accounts and
+        their data every day.
       </p>
       <p>
         The longer time limits below apply when the app runs without the daily reset. The reset

@@ -426,6 +426,9 @@ export default {
   "AdminPurchases.title": "مشتريات لمرة واحدة",
   "AdminPurchases.empty": "لا توجد مشتريات بعد.",
   "AdminPurchases.refund": "استرد قيمة المشتريات في Stripe. يظهر الاسترداد الكامل هنا.",
+  "AdminPurchases.alreadyOwnedBadge": "مملوك مسبقًا",
+  "AdminPurchases.alreadyOwnedNote":
+    "مشمول بعملية شراء سابقة. استرد قيمة عملية الشراء هذه في Stripe.",
   "PurchaseList.credits": "حزمة أرصدة",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "استُرد المبلغ في {date}",
@@ -2276,6 +2279,7 @@ export default {
   "AdminGroup.filesError": "تعذّر تحميل الملفات. تحقّق من اتصالك، ثم حاول مرة أخرى.",
   "AdminGroup.retry": "إعادة المحاولة",
   "AdminGroup.loadingFiles": "جارٍ تحميل الملفات",
+  "AdminGroup.filesDemo": "الملفات مخفية في العرض التجريبي العام.",
   "AdminGroup.noFilesYet": "لا ملفات بعد.",
   "AdminGroup.noFilesMatch": "لا ملفات مطابقة",
   "AdminGroup.noFilesMatchHint": "جرّب جزءًا من الاسم، أو امسح البحث.",

@@ -35,8 +35,10 @@ interface Options {
   parts?: StoredPart[]
   checked?: FileResult<FileFacts>
   failComplete?: boolean
+  failCheck?: Error
   failUpsert?: Error
   failReplace?: Error
+  failFileDelete?: boolean
   failAssetDelete?: boolean
   videos?: PostVideo[]
   requested?: PostVideoRequestedEditList
@@ -158,10 +160,12 @@ function setup(options: Options = {}) {
     },
     checkStored: (key, expected) => {
       store.push(`check ${key.split(`/`).at(-1)?.split(`.`).at(-1)} ${expected.size}`)
+      if (options.failCheck) return Promise.reject(options.failCheck)
       return Promise.resolve(options.checked ?? { success: true, output: expected })
     },
     delete: (key) => {
       store.push(`delete ${key.split(`.`).at(-1)}`)
+      if (options.failFileDelete) return Promise.reject(new Error(`delete down`))
       return Promise.resolve()
     },
   }
@@ -401,7 +405,7 @@ describe(`finishing an upload`, () => {
   ]
   for (const row of REFUSED) {
     it(`refuses an object whose check fails with ${row.code}, and writes no row and no audit`, async () => {
-      const { videos, upserts, audits } = setup({
+      const { videos, upserts, audits, store, queued } = setup({
         parts: FULL,
         checked: { success: false, error: row.refusal },
       })
@@ -410,6 +414,8 @@ describe(`finishing an upload`, () => {
       expect(await outcome(() => videos.complete(VIDEO, `upload-1`, REQUEST))).toBe(row.code)
       expect(upserts).toEqual([])
       expect(audits).toEqual([])
+      expect(store.at(-1)).toBe(`delete mp4`)
+      expect(queued).toEqual([])
     })
   }
 
@@ -421,12 +427,62 @@ describe(`finishing an upload`, () => {
     expect(store.at(-1)).toBe(`abort upload-1`)
   })
 
+  it(`deletes the joined object when checking it fails, so no object outlives its row`, async () => {
+    const { videos, store, queued } = setup({ parts: FULL, failCheck: new Error(`check down`) })
+    await videos.start(VIDEO, START)
+
+    await expect(videos.complete(VIDEO, `upload-1`, REQUEST)).rejects.toThrow(`check down`)
+    expect(store.at(-1)).toBe(`delete mp4`)
+    expect(queued).toEqual([])
+  })
+
+  it(`queues the joined object for deletion when checking it and deleting it both fail`, async () => {
+    const { videos, uploads, queued } = setup({
+      parts: FULL,
+      failCheck: new Error(`check down`),
+      failFileDelete: true,
+    })
+    await videos.start(VIDEO, START)
+    const objectKey = [...uploads.values()][0].objectKey
+
+    await expect(videos.complete(VIDEO, `upload-1`, REQUEST)).rejects.toThrow(`check down`)
+    expect(queued).toEqual([objectKey])
+  })
+
   it(`deletes the joined object when its row cannot be written, so no object outlives its row`, async () => {
-    const { videos, store } = setup({ parts: FULL, failUpsert: new Error(`database down`) })
+    const { videos, store, queued } = setup({ parts: FULL, failUpsert: new Error(`database down`) })
     await videos.start(VIDEO, START)
 
     await expect(videos.complete(VIDEO, `upload-1`, REQUEST)).rejects.toThrow(`database down`)
     expect(store.at(-1)).toBe(`delete mp4`)
+    expect(queued).toEqual([])
+  })
+
+  it(`queues the joined object for deletion when writing its row and deleting it both fail`, async () => {
+    const { videos, uploads, queued } = setup({
+      parts: FULL,
+      failUpsert: new Error(`database down`),
+      failFileDelete: true,
+    })
+    await videos.start(VIDEO, START)
+    const objectKey = [...uploads.values()][0].objectKey
+
+    await expect(videos.complete(VIDEO, `upload-1`, REQUEST)).rejects.toThrow(`database down`)
+    expect(queued).toEqual([objectKey])
+  })
+
+  it(`answers POST_NOT_FOUND and queues the joined object when the post vanished and delete fails`, async () => {
+    const gone = Object.assign(new Error(`foreign key`), { code: `23503` })
+    const { videos, uploads, queued } = setup({
+      parts: FULL,
+      failUpsert: gone,
+      failFileDelete: true,
+    })
+    await videos.start(VIDEO, START)
+    const objectKey = [...uploads.values()][0].objectKey
+
+    expect(await outcome(() => videos.complete(VIDEO, `upload-1`, REQUEST))).toBe(`POST_NOT_FOUND`)
+    expect(queued).toEqual([objectKey])
   })
 })
 

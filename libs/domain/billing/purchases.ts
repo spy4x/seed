@@ -29,6 +29,8 @@ export interface GroupPurchase {
   purchasedAt: string
   /** When the payment was refunded in full (ISO date and time), or `null`. */
   refundedAt: string | null
+  /** Whether an earlier unrefunded purchase already covered this purchase's plan. */
+  boughtTwice?: boolean
 }
 
 const currency = "/^[A-Za-z]{3}$/" as const
@@ -53,6 +55,7 @@ const purchaseSchema = type({
   purchasedAt: "string.date.iso",
   /** A copy made before refunds were recorded has no field. */
   "refundedAt?": "string.date.iso | null",
+  "boughtTwice?": "boolean",
 })
 
 /** Reads the products on sale from the API's JSON or a device's copy, without any bad entry. */
@@ -79,10 +82,18 @@ export function readPurchases(value: unknown): GroupPurchase[] {
     if (purchase instanceof type.errors) return []
     const { id, productId, quantity, amount, currency, purchasedAt } = purchase
     const refundedAt = purchase.refundedAt ?? null
-    const receipt = { id, productId, quantity, amount, currency, purchasedAt, refundedAt }
-    return [
-      purchase.grantsPlan === undefined ? receipt : { ...receipt, grantsPlan: purchase.grantsPlan },
-    ]
+    const receipt: GroupPurchase = {
+      id,
+      productId,
+      quantity,
+      amount,
+      currency,
+      purchasedAt,
+      refundedAt,
+      ...(purchase.grantsPlan !== undefined && { grantsPlan: purchase.grantsPlan }),
+      ...(purchase.boughtTwice === true && { boughtTwice: true }),
+    }
+    return [receipt]
   })
 }
 

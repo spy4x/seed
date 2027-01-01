@@ -16,8 +16,10 @@ export function notePages(
   const nextCursor = signal<string | null>(null)
   let generation = 0
   let loadingMore = false
+  let loadedPages = 0
 
   function reset() {
+    loadedPages = 0
     generation++
     nextCursor.value = null
     loadingMore = false
@@ -44,6 +46,7 @@ export function notePages(
     hint?: object,
   ): Promise<NotePage> {
     if (!deleted) {
+      loadedPages = 0
       generation++
       loadingMore = false
       nextCursor.value = null
@@ -72,7 +75,10 @@ export function notePages(
         throw error
       }
       if (page.windowState) {
-        if (mine === generation) accept(page, cursor)
+        if (mine === generation) {
+          loadedPages = page.windowState === "online" ? 1 : 0
+          accept(page, cursor)
+        }
         return page
       }
       all.push(...page.notes)
@@ -86,20 +92,42 @@ export function notePages(
 
   /** A new pull or group invalidates the cursor and any answer still in flight. */
   async function loadMore() {
-    const cursor = nextCursor.value
+    const retry = windowState.value === "saved"
+    let cursor = nextCursor.value
     const id = groupId.value
-    if (loadingMore || !cursor || !id) return
+    if (loadingMore || (!cursor && !retry) || !id) return
     loadingMore = true
     const mine = generation
     try {
-      const page = await dependencies.fetchPage(id, cursor)
-      if (mine !== generation) return
-      if (page.windowState === "saved") notes.value = page.notes
-      else {
-        const seen = new Set(notes.value.map((note) => note.id))
-        notes.value = [...notes.value, ...page.notes.filter((note) => !seen.has(note.id))]
+      // A fallback discarded every server-only row. Replay up to the failed page with fresh
+      // cursors, publishing once so the scroll observer cannot start another read midway.
+      const before = notes.value
+      const rows = new Map<string, NoteItem>()
+      for (let index = retry ? 0 : loadedPages; index <= loadedPages; index++) {
+        const page = await dependencies.fetchPage(id, cursor)
+        if (mine !== generation) return
+        // An earlier replayed page may predate a queued write. Leave the retry available.
+        if (retry && notes.value !== before) return
+        if (page.windowState === "saved") {
+          notes.value = page.notes
+          accept(page, cursor)
+          return
+        }
+        for (const note of page.notes) if (!rows.has(note.id)) rows.set(note.id, note)
+        if (index === loadedPages || !page.nextCursor || page.nextCursor === cursor) {
+          if (retry) notes.value = [...rows.values()]
+          else {
+            // Keep writes made during the request, including deletes on overlapping pages.
+            for (const note of before) rows.delete(note.id)
+            for (const note of notes.value) rows.delete(note.id)
+            notes.value = [...notes.value, ...rows.values()]
+          }
+          loadedPages = index + 1
+          accept(page, cursor)
+          return
+        }
+        cursor = page.nextCursor
       }
-      accept(page, cursor)
     } catch (error) {
       if (mine !== generation) return
       refused(error)

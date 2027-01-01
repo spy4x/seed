@@ -51,6 +51,12 @@ env file, then run `deno task init` again.
 5. Have the store answer with `X-Content-Type-Options: nosniff` where it can.
 6. If the store's origin differs from the app's, allow it in the SPA's `img-src` too. Otherwise
    every avatar shows initials.
+7. Deploy, or run `deno task compose up -d`. It stops and removes the running `garage` container
+   while keeping `.volumes/garage`. To stop it by hand:
+
+   ```sh
+   deno task compose --profile '*' rm --stop --force garage
+   ```
 
 The store's own backups replace Seed's ([backups.md](backups.md)).
 
@@ -60,6 +66,12 @@ A product that keeps no files can run without a store:
 
 1. Take `files` out of `COMPOSE_PROFILES`.
 2. Set `FILES=false`.
+3. Deploy, or run `deno task compose up -d`. It stops and removes the running `garage` container
+   while keeping `.volumes/garage`. To stop it by hand:
+
+   ```sh
+   deno task compose --profile '*' rm --stop --force garage
+   ```
 
 An empty `S3_ENDPOINT` cannot mean off: Compose fills it with the bundled Garage's address. With
 `FILES=false` the API and the worker start without any `S3_*` setting, and `/api/health` leaves the

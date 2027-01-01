@@ -1,0 +1,206 @@
+import type { Catalog } from "@spy4x/platform/universal/i18n"
+
+export default {
+  "GroupImport.notes": {
+    "one": "{count} note",
+    "other": "{count} notes",
+  },
+  "GroupImport.tags": {
+    "one": "{count} tag",
+    "other": "{count} tags",
+  },
+  "GroupImport.settings": "settings",
+  "GroupImport.newerVersion":
+    "This file comes from a newer version of the app. Update the app, or export again from a matching version.",
+  "GroupImport.notExport": "This isn't a group export file.",
+  "GroupImport.tooLarge": "The file is larger than {size} MB.",
+  "GroupImport.uploading": "Uploading the file…",
+  "GroupImport.checking": "Checking the file…",
+  "GroupImport.contains": "Contains: {contents}.",
+  "GroupImport.skipped": "Not imported, because this app has them turned off: {contents}.",
+  "GroupImport.refused": "This file can't be imported. Nothing was saved.",
+  "GroupImport.unchecked": "We could not check the file.",
+  "GroupImport.title": "Import a group",
+  "GroupImport.back": "Back to groups",
+  "GroupImport.intro":
+    "Create a new group from an export file. Your existing groups stay as they are.",
+  "GroupImport.offlineTitle": "You're offline",
+  "GroupImport.offline":
+    "You need a connection to check and import a file. Your file stays selected.",
+  "GroupImport.file": "Export file",
+  "GroupImport.fileHint": "A .json file exported from a group, up to {size} MB.",
+  "GroupImport.fileHintAnySize": "A .json file exported from a group, of any size.",
+  "GroupImport.browse": "Choose a file",
+  "GroupImport.chooseAnother": "Choose another file",
+  "GroupImport.retry": "Try again",
+  "GroupImport.uncertain":
+    "We couldn’t confirm the import. “{name}” may already be in your groups.",
+  "GroupImport.checkGroups": "Check groups",
+  "GroupImport.uncheckedHint": "Check your connection and try again. Nothing was saved.",
+  "GroupImport.more": {
+    "one": "and {count} more",
+    "other": "and {count} more",
+  },
+  "GroupImport.planTitle": "This file is too big for a new group's plan",
+  "GroupImport.plan": {
+    "one":
+      "A new group starts on the free plan, which holds up to {count} note. This file has {notes}.",
+    "other":
+      "A new group starts on the free plan, which holds up to {count} notes. This file has {notes}.",
+  },
+  "GroupImport.planNotes": {
+    "one":
+      "A new group starts on the free plan, which holds up to {count} note. This file holds more.",
+    "other":
+      "A new group starts on the free plan, which holds up to {count} notes. This file holds more.",
+  },
+  "GroupImport.planMembers": {
+    "one":
+      "A new group starts on the free plan, which allows up to {count} member. This file holds more.",
+    "other":
+      "A new group starts on the free plan, which allows up to {count} members. This file holds more.",
+  },
+  "GroupImport.planFiles": {
+    "one":
+      "A new group starts on the free plan, which allows up to {count} file. This file holds more.",
+    "other":
+      "A new group starts on the free plan, which allows up to {count} files. This file holds more.",
+  },
+  "GroupImport.planStorage":
+    "A new group starts on the free plan, which allows up to {size} MB of files. This file holds more.",
+  "GroupImport.failed": "The import stopped and nothing was saved. Try again.",
+  "GroupImport.name": "Name",
+  "GroupImport.importing": "Importing…",
+  "GroupImport.submit": "Import group",
+  "GroupImport.imported": "Group imported",
+  "GroupImport.importedBody": 'Imported {contents} into "{name}".',
+  "GroupImport.nameInvalid": "Give the group a name of 1 to 100 characters.",
+  "Import.title": "Import",
+  "Import.file": "File",
+  "Import.fileHint":
+    "A {types} file, up to {size} MB and {rows} rows. The first row can name the columns.",
+  "Import.optionsFirst": "Fill in the fields above first.",
+  "Import.browse": "Choose a file",
+  "Import.tooLarge": "{name} is larger than {size} MB.",
+  "Import.wrongType": "{name} is not a {types} file.",
+  "Import.uploading": "Uploading {file}…",
+  "Import.uploadFailed": "Could not upload the file. Try again.",
+  "Import.recent": "Your recent imports",
+  "Import.statusReading": "Reading",
+  "Import.statusReady": "Columns to match",
+  "Import.statusRefused": "Not imported yet",
+  "Import.statusFailed": "Failed",
+  "Import.statusNeedsInput": "Needs your input",
+  "Import.statusCommitting": "Importing",
+  "Import.statusCommitted": "Imported",
+  "Import.statusUndone": "Undone",
+  "Import.reading": "Reading {file}…",
+  "Import.readFailed": "Could not read this file",
+  "Import.chooseAnother": "Choose another file",
+  "Import.needsInput": "This file needs more from you",
+  "Import.needsInputNoForm": "This file can't be read here. Choose another file.",
+  "Import.readAgain": "Read again",
+  "Import.readingAgain": "Reading again…",
+  "Import.match": "Match the columns",
+  "Import.checked": {
+    "one": "{valid} of {count} row can be imported.",
+    "other": "{valid} of {count} rows can be imported.",
+  },
+  "Import.further": "Further down the file",
+  "Import.line": "Line",
+  "Import.emptyCell": "Empty",
+  "Import.problem": "Problem",
+  "Import.more": {
+    "one": "and {count} more",
+    "other": "and {count} more",
+  },
+  "Import.noValid": "Every row has a problem. Fix the file, or change the columns.",
+  "Import.allSkipped": "Every row is skipped, so nothing would be imported.",
+  "Import.review": "Check the rows",
+  "Import.reviewTable": "Rows in the file",
+  "Import.toImport": {
+    "one": "{count} to import",
+    "other": "{count} to import",
+  },
+  "Import.skipped": {
+    "one": "{count} skipped",
+    "other": "{count} skipped",
+  },
+  "Import.filter": "Which rows",
+  "Import.filterAll": "All",
+  "Import.filterToImport": "To import",
+  "Import.filterSkipped": "Skipped",
+  "Import.reviewNone": "No rows here.",
+  "Import.status": "Status",
+  "Import.willImport": "Will be imported",
+  "Import.keep": "Import anyway",
+  "Import.keepLine": "Import anyway, line {line}",
+  "Import.choiceLine": "{field}, line {line}",
+  "Import.showMore": {
+    "one": "Show {count} more",
+    "other": "Show {count} more",
+  },
+  "Import.committing": "Importing…",
+  "Import.leave": "You can leave this page. The import keeps going.",
+  "Import.leftOut": {
+    "one": "{count} row was left out because of a problem.",
+    "other": "{count} rows were left out because of problems.",
+  },
+  "Import.saveFailed": "Nothing was imported",
+  "Import.importAnother": "Import another file",
+  "Import.undo": "Undo import",
+  "Import.undoing": "Undoing…",
+  "Import.cancel": "Cancel",
+  "Import.cancelImport": "Cancel import",
+  "Import.cancelling": "Cancelling…",
+  "Import.cancelTitle": "Cancel this import?",
+  "Import.cancelText": "The file and its preview are deleted. Nothing from it was saved.",
+  "Import.cancelKeep": "Keep it",
+  "Import.undone": "Import undone",
+  "Import.gone": "This import is gone",
+  "Import.goneText": "A file that was never imported is removed after a day.",
+  "Import.keptUntil": "Your file and choices are kept until {time}.",
+  "WaitingImport.title": "Your import is waiting",
+  "WaitingImport.text": "{file} is ready to import.",
+  "WaitingImport.open": "Continue your import",
+  "Import.viewer": "You're a viewer in {group}. Ask an admin or the owner for the editor role.",
+  "Import.offline": "You're offline. You need a connection to import a file.",
+  "Import.failed": "Something went wrong, and nothing changed. Try again.",
+  "ImportNotes.title": "Import notes",
+  "ImportNotes.fieldTitle": "Title",
+  "ImportNotes.fieldBody": "Body",
+  "ImportNotes.submit": {
+    "one": "Import {count} note",
+    "other": "Import {count} notes",
+  },
+  "ImportNotes.committing": {
+    "one": "Importing {count} note…",
+    "other": "Importing {count} notes…",
+  },
+  "ImportNotes.committingUncounted": "Importing the notes…",
+  "ImportNotes.committed": {
+    "one": "{count} note imported",
+    "other": "{count} notes imported",
+  },
+  "ImportNotes.undoTitle": {
+    "one": "Delete the note from this import?",
+    "other": "Delete the {count} notes from this import?",
+  },
+  "ImportNotes.undoText": {
+    "one":
+      "They move to deleted notes, where anyone in the group can restore them for {count} day. Notes you edited since the import are deleted too.",
+    "other":
+      "They move to deleted notes, where anyone in the group can restore them for {count} days. Notes you edited since the import are deleted too.",
+  },
+  "ImportNotes.undoConfirm": {
+    "one": "Delete {count} note",
+    "other": "Delete {count} notes",
+  },
+  "ImportNotes.undone": {
+    "one": "{count} note moved to deleted notes.",
+    "other": "{count} notes moved to deleted notes.",
+  },
+  "ImportNotes.showRemoved": "Show deleted notes",
+  "ImportNotes.goTo": "Go to notes",
+  "ImportNotes.viewerTitle": "You can't import notes here",
+} satisfies Catalog

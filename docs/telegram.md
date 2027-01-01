@@ -108,6 +108,12 @@ the command menu shows, and a handler that gets the linked person:
 - Commands answer in a private chat only. In a group, the bot says so and runs nothing, because
   the answer would show the person's data to everyone there.
 - A person who has not linked gets the steps to link instead.
+- Add `voice` for voice notes, `photo` for photos, or both alongside `commands`. Each handler gets
+  `(ctx, account)` in a private chat, just like a command. Read the voice note from
+  `ctx.update.message.voice` or the photo sizes from `ctx.update.message.photo`. The bot silently
+  ignores these messages in groups and skips any kind without a handler.
+- The webhook waits for the handler to finish. For slow work, reply first, queue the work and
+  return promptly.
 - Button presses go in `callbacks`, by `callback_data` prefix. Multi-step talks go in
   `conversations`, kept in Valkey. Both get the linked person the same way.
 - Seed's own commands are `/start`, `/link` and `/unlink`. The fourth is `/help`. A product command

@@ -6,10 +6,10 @@
  */
 import { expect } from "@std/expect"
 import { walk } from "@std/fs/walk"
-import { checkCatalogs, findUnusedKeys } from "@spy4x/platform/universal/i18n"
+import { type Catalog, findUnusedKeys } from "@spy4x/platform/universal/i18n"
 import { LANGUAGES } from "@domain/identity"
-import { importCatalog, NAMESPACES, readCatalogs } from "./stamp.ts"
-import { blockingProblems } from "./pending.ts"
+import { importCatalog, NAMESPACES, readCatalogs, readFolder } from "./stamp.ts"
+import { blockingProblems, collectCatalogProblems } from "./pending.ts"
 import { SKIPPED_PATHS } from "../infra/scripts/skipped-paths.ts"
 
 const root = new URL(`../`, import.meta.url)
@@ -31,22 +31,46 @@ async function sourceTexts(): Promise<string[]> {
   return texts
 }
 
+Deno.test(`i18n: translations match their own feature's English and lock except pending work`, async () => {
+  const entries = await collectCatalogProblems()
+  const errors = entries.flatMap(({ namespace, problem }) =>
+    blockingProblems([problem]).map((issue) => `${namespace}: ${issue.message}`)
+  )
+  expect(errors).toEqual([])
+})
+
 for (const namespace of NAMESPACES) {
-  const dir = new URL(`${namespace}/`, import.meta.url)
-
-  Deno.test(`i18n ${namespace}: every language translates every English key, in step with its lock`, async () => {
-    const { source, languages } = await readCatalogs(dir)
-    const locks: Record<string, string> = {}
-    for (const language of Object.keys(languages)) {
-      locks[language] = await Deno.readTextFile(new URL(`${language}.lock`, dir)).catch(() => ``)
+  Deno.test(`i18n ${namespace}: every language joins every feature without duplicate keys`, async () => {
+    const dir = new URL(`${namespace}/`, import.meta.url)
+    const folders = await readCatalogs(dir)
+    const joined = await allCatalogs(namespace)
+    expect(Object.keys(joined).sort()).toEqual([...LANGUAGES].sort())
+    for (const folder of folders) {
+      expect([`en`, ...Object.keys(folder.languages)].sort()).toEqual([...LANGUAGES].sort())
     }
-    const problems = blockingProblems(await checkCatalogs({ source, languages, locks }))
-    expect(problems.map((problem) => problem.message)).toEqual([])
-  })
-
-  Deno.test(`i18n ${namespace}: ships exactly the languages the apps offer`, async () => {
-    const { languages } = await readCatalogs(dir)
-    expect([`en`, ...Object.keys(languages)].sort()).toEqual([...LANGUAGES].sort())
+    if (!folders[0]?.feature) return
+    for (const language of LANGUAGES) {
+      const file = `${language}.ts`
+      const module = await Deno.readTextFile(new URL(file, dir))
+      const imports = new Set(
+        Array.from(module.matchAll(/^[ \t]*import .+ from ["'](.+)["']/gm), (match) => match[1]),
+      )
+      const expected: Record<string, Catalog[string]> = {}
+      for (const folder of folders) {
+        const path = `./${folder.feature}/${file}`
+        if (!imports.has(path)) {
+          throw new Error(`i18n/${namespace}/${file}: import and spread ${path}, even when empty.`)
+        }
+        const catalog = language === `en` ? folder.source : folder.languages[language]!
+        for (const [key, value] of Object.entries(catalog)) {
+          if (Object.hasOwn(expected, key)) {
+            throw new Error(`i18n/${folder.namespace}/${file}: keep ${key} in just one feature.`)
+          }
+          expected[key] = value
+        }
+      }
+      expect(joined[language]).toEqual(expected)
+    }
   })
 }
 
@@ -56,7 +80,7 @@ for (const namespace of NAMESPACES) {
 Deno.test(`i18n ru: no screen puts a full stop right after a date`, async () => {
   const doubled: string[] = []
   for (const namespace of NAMESPACES.filter((name) => name !== `mail`)) {
-    const { languages } = await readCatalogs(new URL(`${namespace}/`, import.meta.url))
+    const { languages } = await readFolder(new URL(`${namespace}/`, import.meta.url))
     const catalog = languages.ru
     if (!catalog) throw new Error(`i18n/${namespace} has no ru catalog.`)
     for (const [key, message] of Object.entries(catalog)) {
@@ -71,7 +95,7 @@ Deno.test(`i18n ru: no screen puts a full stop right after a date`, async () => 
 Deno.test(`i18n de: every Ctrl key is written Strg`, async () => {
   const english: string[] = []
   for (const namespace of NAMESPACES) {
-    const { languages } = await readCatalogs(new URL(`${namespace}/`, import.meta.url))
+    const { languages } = await readFolder(new URL(`${namespace}/`, import.meta.url))
     const catalog = languages.de
     if (!catalog) throw new Error(`i18n/${namespace} has no de catalog.`)
     for (const [key, message] of Object.entries(catalog)) {
@@ -87,7 +111,7 @@ Deno.test(`i18n de: every Ctrl key is written Strg`, async () => {
 Deno.test(`i18n fr: every space before : ; ! ? is a non-breaking one`, async () => {
   const breaking: string[] = []
   for (const namespace of NAMESPACES) {
-    const { languages } = await readCatalogs(new URL(`${namespace}/`, import.meta.url))
+    const { languages } = await readFolder(new URL(`${namespace}/`, import.meta.url))
     const catalog = languages.fr
     if (!catalog) throw new Error(`i18n/${namespace} has no fr catalog.`)
     for (const [key, message] of Object.entries(catalog)) {
@@ -101,9 +125,9 @@ Deno.test(`i18n fr: every space before : ; ! ? is a non-breaking one`, async () 
 /** A namespace's catalog for every shipped language, English included. */
 async function allCatalogs(
   namespace: (typeof NAMESPACES)[number],
-): Promise<Record<string, Awaited<ReturnType<typeof readCatalogs>>["source"]>> {
+): Promise<Record<string, Catalog>> {
   const dir = new URL(`${namespace}/`, import.meta.url)
-  const { source, languages } = await readCatalogs(dir)
+  const { source, languages } = await readFolder(dir)
   return { en: source, ...languages }
 }
 
@@ -116,7 +140,7 @@ Deno.test(`i18n: the admin says a trial in the product's own word`, async () => 
     const word = app[language]?.[`GroupBillingPanel.statusTrial`]
     if (word === undefined) {
       if (language === `en`) {
-        throw new Error(`i18n/app/en.ts has no GroupBillingPanel.statusTrial.`)
+        throw new Error(`i18n/app/billing/en.ts has no GroupBillingPanel.statusTrial.`)
       }
       continue
     }
@@ -181,7 +205,7 @@ Deno.test(`i18n: invitation Revoke and Cancel have distinct labels (#2719)`, asy
 })
 
 Deno.test(`i18n: a token row's visible Revoke never reads like Cancel, nor starts mid-sentence`, async () => {
-  const { source, languages } = await readCatalogs(new URL(`app/`, import.meta.url))
+  const { source, languages } = await readFolder(new URL(`app/`, import.meta.url))
   const shown = (text: string) => text.replace(/<name>.*<\/name>/, ``).trim()
   for (const [language, catalog] of [[`en`, source], ...Object.entries(languages)] as const) {
     if (language !== `en` && !(`ApiTokens.revokeNamed` in catalog)) continue
@@ -207,7 +231,7 @@ Deno.test(`i18n: the first-steps row and the card's heading under it read differ
     return catalog?.[`OnboardingCard.title`] === catalog?.[`OnboardingCard.firstSteps`]
   }).map((language) =>
     `${language}: give OnboardingCard.title other words than OnboardingCard.firstSteps in ` +
-    `i18n/app/${language}.ts`
+    `i18n/app/shell/${language}.ts`
   )
   expect(same).toEqual([])
 })
@@ -217,7 +241,7 @@ Deno.test(`i18n: every English key is named somewhere in the code`, async () => 
   const unused: string[] = []
   // `errors` is keyed by the API's error codes, which a screen reads at run time.
   for (const namespace of NAMESPACES.filter((name) => name !== `errors`)) {
-    const { source } = await readCatalogs(new URL(`${namespace}/`, import.meta.url))
+    const { source } = await readFolder(new URL(`${namespace}/`, import.meta.url))
     unused.push(...findUnusedKeys(source, texts).map((key) => `${namespace}: ${key}`))
   }
   expect(unused).toEqual([])

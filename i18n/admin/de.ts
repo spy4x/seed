@@ -411,6 +411,9 @@ export default {
   "AdminPurchases.empty": "Noch keine Käufe.",
   "AdminPurchases.refund":
     "Einen Kauf erstattest du in Stripe. Eine vollständige Erstattung wird hier angezeigt.",
+  "AdminPurchases.alreadyOwnedBadge": "Bereits vorhanden",
+  "AdminPurchases.alreadyOwnedNote":
+    "Durch einen früheren Kauf abgedeckt. Erstatte diesen Kauf in Stripe.",
   "PurchaseList.credits": "Guthabenpaket",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "Erstattet am {date}",
@@ -2103,6 +2106,7 @@ export default {
     "Die Dateien konnten nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "AdminGroup.retry": "Erneut versuchen",
   "AdminGroup.loadingFiles": "Dateien werden geladen",
+  "AdminGroup.filesDemo": "Dateien sind in der öffentlichen Demo ausgeblendet.",
   "AdminGroup.noFilesYet": "Noch keine Dateien.",
   "AdminGroup.noFilesMatch": "Keine passenden Dateien",
   "AdminGroup.noFilesMatchHint": "Versuche einen Teil des Namens oder setze die Suche zurück.",

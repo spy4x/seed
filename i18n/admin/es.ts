@@ -417,6 +417,9 @@ export default {
   "AdminPurchases.title": "Compras únicas",
   "AdminPurchases.empty": "Aún no hay compras.",
   "AdminPurchases.refund": "Las compras se reembolsan en Stripe. Un reembolso total aparece aquí.",
+  "AdminPurchases.alreadyOwnedBadge": "Ya adquirido",
+  "AdminPurchases.alreadyOwnedNote":
+    "Cubierto por una compra anterior. Reembolsa esta compra en Stripe.",
   "PurchaseList.credits": "Paquete de créditos",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "Reembolsado el {date}",
@@ -2148,6 +2151,7 @@ export default {
     "No se pudieron cargar los archivos. Revisa tu conexión e inténtalo de nuevo.",
   "AdminGroup.retry": "Reintentar",
   "AdminGroup.loadingFiles": "Cargando los archivos",
+  "AdminGroup.filesDemo": "Los archivos están ocultos en la demo pública.",
   "AdminGroup.noFilesYet": "Todavía no hay archivos.",
   "AdminGroup.noFilesMatch": "Ningún archivo coincide",
   "AdminGroup.noFilesMatchHint": "Prueba con parte del nombre o borra la búsqueda.",

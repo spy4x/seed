@@ -13,14 +13,19 @@ their own catalogs; this folder holds only Seed's words.
 | `mail`    | E-mails (#277)                                                  | the worker     |
 | `errors`  | The API's error codes, keyed by code, shown by both apps (#275) | the SPA, admin |
 
+For `app`, edit `i18n/app/<feature>/en.ts`, for example `i18n/app/billing/en.ts`. Translations
+and their locks live beside it. Each `i18n/app/<language>.ts` imports and spreads every feature
+so the apps still load one module per language. For a new folder, add a catalog for every
+language (an empty object until translated) and add it to every joining file.
+
 The languages are `LANGUAGES` in `libs/domain/identity/preferences.ts`. Adding one is an entry
-there, a file per namespace here, and in each app a module listing its catalogs
+there, a file per namespace and feature here, and in each app a module listing its catalogs
 (`apps/spa/src/i18n/<language>.ts`, `apps/admin/src/i18n/<language>.ts`) with a loader line for it
 in `apps/spa/src/i18n.ts` and `apps/admin/src/i18n.ts`.
 
-A key is `<Component>.<field>`, such as `Frame.signOut`. Keys are unique across namespaces: one
-translator holds them all. Code names every key as a quoted literal, so the check below can tell
-when a key is no longer used.
+A key is `<Component>.<field>`, such as `Frame.signOut`. Keep keys unique within each
+namespace, across all its features. Code names every key as a quoted literal, so the check below
+can tell when a key is no longer used.
 
 A `{name}` in a message is a value the code fills in: keep every one, spelled the same. `<value>…</value>`
 marks a span the code draws, such as a link; keep the tags around the same words. A message that is
@@ -169,7 +174,7 @@ quotes of the language: „…“ in German, «…» in Spanish, Russian and Ara
 Portuguese and Simplified Chinese, «…» with non-breaking spaces inside in French, 「…」 in Japanese.
 French puts a non-breaking space before `: ; ! ?`. An editor or an agent's edit tool often saves a
 typed non-breaking space as a plain one, so add it with GNU sed on the line you changed:
-`sed -i '<line>s/ \([:;!?]\)/\xc2\xa0\1/g' i18n/<namespace>/fr.ts`. Then run
+`sed -i '<line>s/ \([:;!?]\)/\xc2\xa0\1/g' i18n/app/<feature>/fr.ts`. Then run
 `deno task test i18n/i18n.test.ts`: it names every French key that still has a plain space there.
 
 Chinese and Japanese use full-width punctuation (，。：！？) and no space between words. Japanese adds

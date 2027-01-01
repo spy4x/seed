@@ -423,6 +423,9 @@ export default {
   "AdminPurchases.empty": "Покупок пока нет.",
   "AdminPurchases.refund":
     "Вернуть деньги за покупку можно в Stripe. Полный возврат отображается здесь.",
+  "AdminPurchases.alreadyOwnedBadge": "Уже куплено",
+  "AdminPurchases.alreadyOwnedNote":
+    "Покрывается более ранней покупкой. Верните деньги за эту покупку в Stripe.",
   "PurchaseList.credits": "Пакет кредитов",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "Возвращено {date}",
@@ -2197,6 +2200,7 @@ export default {
     "Не удалось загрузить файлы. Проверьте подключение к интернету и попробуйте ещё раз.",
   "AdminGroup.retry": "Повторить",
   "AdminGroup.loadingFiles": "Загружаем файлы",
+  "AdminGroup.filesDemo": "Файлы скрыты в публичном демо.",
   "AdminGroup.noFilesYet": "Файлов пока нет.",
   "AdminGroup.noFilesMatch": "Файлы не найдены",
   "AdminGroup.noFilesMatchHint": "Попробуйте часть названия или сбросьте поиск.",

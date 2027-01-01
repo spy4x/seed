@@ -401,6 +401,9 @@ export default {
   "AdminPurchases.title": "買い切りの商品",
   "AdminPurchases.empty": "購入はまだありません。",
   "AdminPurchases.refund": "購入の返金はStripeで行ってください。全額返金はここに表示されます。",
+  "AdminPurchases.alreadyOwnedBadge": "購入済み",
+  "AdminPurchases.alreadyOwnedNote":
+    "以前の購入に含まれています。この購入はStripeで返金してください。",
   "PurchaseList.credits": "クレジットパック",
   "PurchaseList.times": "× {count}",
   "PurchaseList.refunded": "{date}に返金済み",
@@ -1967,6 +1970,7 @@ export default {
     "ファイルを読み込めませんでした。接続を確認して、もう一度お試しください。",
   "AdminGroup.retry": "再試行",
   "AdminGroup.loadingFiles": "ファイルを読み込み中",
+  "AdminGroup.filesDemo": "公開デモではファイルは非表示です。",
   "AdminGroup.noFilesYet": "ファイルはまだありません。",
   "AdminGroup.noFilesMatch": "一致するファイルはありません",
   "AdminGroup.noFilesMatchHint": "名前の一部で試すか、検索をクリアしてください。",

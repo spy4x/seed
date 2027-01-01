@@ -271,7 +271,8 @@ as_root() { docker run --rm -v "$PWD:/app:z" -w /app docker.io/library/alpine:3 
    as_root mv .volumes/garage .volumes/garage-before-restore
    ```
 
-2. List the file store's snapshots, and choose the one whose time matches the database's:
+2. List the file store's snapshots, and choose the one whose time matches the database's. Skip any
+   snapshot tagged `incomplete`:
 
    ```sh
    deno task compose run --rm backup restic snapshots --host <project> --tag files
@@ -285,8 +286,10 @@ as_root() { docker run --rm -v "$PWD:/app:z" -w /app docker.io/library/alpine:3 
      restic restore <snapshot id> --target /restored
    ```
 
-4. Put the blocks back, and the newest metadata copy in place of Garage's database, then start
-   Garage:
+4. Put the blocks back, and the saved metadata copy in place of Garage's database, then start
+   Garage. If an older backup holds more than one folder under `meta/snapshots`, check its
+   `db.sqlite` with `sqlite3 ... "PRAGMA integrity_check"` and use the previous folder if the newest
+   is damaged:
 
    ```sh
    as_root mkdir -p .volumes/garage/meta

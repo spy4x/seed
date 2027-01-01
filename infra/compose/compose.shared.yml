@@ -1,5 +1,8 @@
 name: ${PROJECT}
 
+volumes:
+  backup-state:
+
 services:
 
   # region Storages
@@ -832,7 +835,9 @@ services:
           selinux: z
       # Save this mount only with the files profile, even if an old store remains on disk.
       - ../../.volumes/garage:/run/files:ro,z
+      - backup-state:/var/lib/backup-state
     environment:
+      - BACKUP_CHECK_FILE=/var/lib/backup-state/check
       # The host of every snapshot this project saves (infra/backup/backup.sh).
       - PROJECT=${PROJECT}
       - VAPID_FILE=/run/vapid.json

@@ -151,15 +151,16 @@ export function Files(
     ;(field ?? empty.current)?.focus()
   }, [removingId, emptied])
 
+  if (filesRefused) {
+    return (
+      <Card data-e2e="admin-group-files-refused">
+        <EmptyState inset description={t.t(`AdminGroup.filesDemo`)} />
+      </Card>
+    )
+  }
+
   const body = (() => {
     if (!files) {
-      if (filesError && filesRefused) {
-        return (
-          <Card data-e2e="admin-group-files-refused">
-            <EmptyState inset description={filesError} />
-          </Card>
-        )
-      }
       return filesError
         ? (
           <Stack gap="sm" class="items-start" data-e2e="admin-group-files-error">
@@ -221,7 +222,7 @@ export function Files(
 
   return (
     <Stack gap="sm">
-      {!none && !filesRefused && (
+      {!none && (
         <div ref={search}>
           <ScreenForm
             pending={files === null && !filesError}

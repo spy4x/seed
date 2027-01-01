@@ -333,3 +333,34 @@ for (const status of [500, 302]) {
       .toEqual({ code: 1, posts: Array(3).fill(post(`Seed nightly failed: check`)) })
   })
 }
+
+Deno.test(`seed-hourly.sh lists the exact steps each suite workflow runs on hourly`, async () => {
+  const path = fromFileUrl(new URL(`../infra/scripts/seed-hourly.sh`, import.meta.url))
+  const script = await Deno.readTextFile(path)
+  const match = script.match(/def steps:\s*(\{[\s\S]*?\});/)
+  expect(match, `In infra/scripts/seed-hourly.sh, keep def steps: as valid JSON.`).not.toBeNull()
+  const actual = JSON.parse(match![1]) as Record<string, string[]>
+  const expected: Record<string, string[]> = {}
+  for (const name of suite) {
+    const { skip_clone, services = {}, steps } = await workflow(name)
+    expected[name] = [
+      ...(skip_clone ? [] : [`clone`]),
+      ...Object.entries(services)
+        .filter(([, service]) => runsFor(service as Step, `cron`, `main`))
+        .map(([service]) => service),
+      ...Object.entries(steps)
+        .filter(([, step]) => runsFor(step as Step, `cron`, `main`))
+        .map(([step]) => step),
+    ].sort()
+  }
+  const actualSorted = Object.fromEntries(
+    Object.keys(actual).sort().map((name) => [name, [...actual[name]].sort()]),
+  )
+  const expectedSorted = Object.fromEntries(
+    Object.keys(expected).sort().map((name) => [name, expected[name]]),
+  )
+  expect(
+    actualSorted,
+    `seed-hourly.sh checks the exact hourly step names for every suite workflow. Update def steps: in infra/scripts/seed-hourly.sh to match .woodpecker/*.yml.`,
+  ).toEqual(expectedSorted)
+})

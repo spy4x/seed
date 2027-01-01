@@ -1,0 +1,476 @@
+import type { Catalog } from "@spy4x/platform/universal/i18n"
+
+export default {
+  "GroupActivity.forbidden": "Solo los administradores y el propietario pueden ver la actividad.",
+  "GroupActivity.forbiddenHint": "Si necesitas saber qué cambió, pregúntale a un administrador.",
+  "GroupActivity.loading": "Cargando la actividad…",
+  "GroupActivity.empty": "Todavía no ha pasado nada.",
+  "GroupActivity.emptyHint": "Aquí verás los cambios en el grupo, en sus notas y en sus etiquetas.",
+  "GroupActivity.emptyHintGroupOnly": "Aquí verás los cambios en el grupo.",
+  "GroupActivity.loadingMore": "Cargando…",
+  "GroupActivity.loadMore": "Cargar más",
+  "GroupActivity.openNote": "Abrir la nota",
+  "GroupActivity.openNoteNamed": "Abrir la nota «{title}»",
+  "GroupActivity.supportTeam": "Equipo de soporte",
+  "GroupActivity.deletedUser": "Usuario eliminado",
+  "GroupActivity.someone": "Alguien",
+  "GroupActivity.roleUnknown": "Miembro",
+  "GroupActivity.created": "<who>{who}</who> creó el grupo",
+  "GroupActivity.renamed": "<who>{who}</who> cambió el nombre del grupo",
+  "GroupActivity.renamedFromTo":
+    "<who>{who}</who> cambió el nombre del grupo de «<value>{from}</value>» a «<value>{to}</value>»",
+  "GroupActivity.detailsUpdated":
+    "<who>{who}</who> cambió la descripción, el color o el emoji del grupo",
+  "GroupActivity.timeZoneChanged":
+    "<who>{who}</who> cambió la zona horaria de <value>{from}</value> a <value>{to}</value>",
+  "GroupActivity.timeZoneChangedPlain": "<who>{who}</who> cambió la zona horaria",
+  "GroupActivity.deleted": "<who>{who}</who> eliminó el grupo",
+  "GroupActivity.restored": "<who>{who}</who> restauró el grupo",
+  "GroupActivity.roleChanged": "<who>{who}</who> cambió el rol de <target>{target}</target>",
+  "GroupActivity.roleChangedSomeone": "<who>{who}</who> cambió el rol de un miembro",
+  "GroupActivity.roleChangedFromTo":
+    "<who>{who}</who> cambió el rol de <target>{target}</target> de {fromRole} a {toRole}",
+  "GroupActivity.roleChangedFromToSomeone":
+    "<who>{who}</who> cambió el rol de un miembro de {fromRole} a {toRole}",
+  "GroupActivity.memberRemoved": "<who>{who}</who> quitó a <target>{target}</target> del grupo",
+  "GroupActivity.memberRemovedSomeone": "<who>{who}</who> quitó a un miembro del grupo",
+  "GroupActivity.memberLeft": "<who>{who}</who> salió del grupo",
+  "GroupActivity.ownershipTransferred":
+    "<who>{who}</who> nombró a <target>{target}</target> propietario del grupo",
+  "GroupActivity.ownershipTransferredSomeone":
+    "<who>{who}</who> nombró a un miembro propietario del grupo",
+  "GroupActivity.invited": "<who>{who}</who> invitó a alguien a unirse",
+  "GroupActivity.invitedAs": "<who>{who}</who> invitó a alguien a unirse como {role}",
+  "GroupActivity.invitationAccepted": "<who>{who}</who> se unió al grupo",
+  "GroupActivity.invitationRevoked": "<who>{who}</who> retiró una invitación",
+  "GroupActivity.invitationDeclined": "<who>{who}</who> rechazó una invitación",
+  "GroupActivity.dataMovedOut": {
+    "one":
+      "<who>{who}</who> movió todos los datos del grupo ({count} elemento) a <value>{group}</value>",
+    "many":
+      "<who>{who}</who> movió todos los datos del grupo ({count} elementos) a <value>{group}</value>",
+    "other":
+      "<who>{who}</who> movió todos los datos del grupo ({count} elementos) a <value>{group}</value>",
+  },
+  "GroupActivity.dataMovedOutElsewhere": {
+    "one": "<who>{who}</who> movió todos los datos del grupo ({count} elemento) a otro grupo",
+    "many": "<who>{who}</who> movió todos los datos del grupo ({count} elementos) a otro grupo",
+    "other": "<who>{who}</who> movió todos los datos del grupo ({count} elementos) a otro grupo",
+  },
+  "GroupActivity.dataMovedOutUncounted":
+    "<who>{who}</who> movió todos los datos del grupo (varios elementos) a <value>{group}</value>",
+  "GroupActivity.dataMovedOutUncountedElsewhere":
+    "<who>{who}</who> movió todos los datos del grupo (varios elementos) a otro grupo",
+  "GroupActivity.dataMovedIn": {
+    "one": "<who>{who}</who> trajo aquí todos los datos de otro grupo ({count} elemento)",
+    "many": "<who>{who}</who> trajo aquí todos los datos de otro grupo ({count} elementos)",
+    "other": "<who>{who}</who> trajo aquí todos los datos de otro grupo ({count} elementos)",
+  },
+  "GroupActivity.dataMovedInUncounted":
+    "<who>{who}</who> trajo aquí todos los datos de otro grupo (varios elementos)",
+  "GroupActivity.exported": "<who>{who}</who> exportó el grupo a un archivo",
+  "GroupActivity.imported": {
+    "one": "<who>{who}</who> creó el grupo a partir de un archivo exportado ({count} elemento)",
+    "many": "<who>{who}</who> creó el grupo a partir de un archivo exportado ({count} elementos)",
+    "other": "<who>{who}</who> creó el grupo a partir de un archivo exportado ({count} elementos)",
+  },
+  "GroupActivity.importedUncounted":
+    "<who>{who}</who> creó el grupo a partir de un archivo exportado (varios elementos)",
+  "GroupActivity.noteCreated": "<who>{who}</who> añadió la nota «<value>{title}</value>»",
+  "GroupActivity.noteCreatedUntitled": "<who>{who}</who> añadió una nota",
+  "GroupActivity.noteDeleted": "<who>{who}</who> eliminó la nota «<value>{title}</value>»",
+  "GroupActivity.noteDeletedUntitled": "<who>{who}</who> eliminó una nota",
+  "GroupActivity.noteRestored": "<who>{who}</who> restauró la nota «<value>{title}</value>»",
+  "GroupActivity.noteRestoredUntitled": "<who>{who}</who> restauró una nota",
+  "GroupActivity.notesMovedOut": {
+    "one": "<who>{who}</who> movió {count} nota a <value>{group}</value>",
+    "many": "<who>{who}</who> movió {count} notas a <value>{group}</value>",
+    "other": "<who>{who}</who> movió {count} notas a <value>{group}</value>",
+  },
+  "GroupActivity.notesMovedOutElsewhere": {
+    "one": "<who>{who}</who> movió {count} nota a otro grupo",
+    "many": "<who>{who}</who> movió {count} notas a otro grupo",
+    "other": "<who>{who}</who> movió {count} notas a otro grupo",
+  },
+  "GroupActivity.notesMovedOutUncounted":
+    "<who>{who}</who> movió varias notas a <value>{group}</value>",
+  "GroupActivity.notesMovedOutUncountedElsewhere":
+    "<who>{who}</who> movió varias notas a otro grupo",
+  "GroupActivity.notesMovedIn": {
+    "one": "<who>{who}</who> trajo aquí {count} nota de otro grupo",
+    "many": "<who>{who}</who> trajo aquí {count} notas de otro grupo",
+    "other": "<who>{who}</who> trajo aquí {count} notas de otro grupo",
+  },
+  "GroupActivity.notesMovedInUncounted": "<who>{who}</who> trajo aquí varias notas de otro grupo",
+  "GroupActivity.fileAdded":
+    "<who>{who}</who> adjuntó el archivo «<value>{name}</value>» a «<value>{title}</value>»",
+  "GroupActivity.fileAddedNoNote": "<who>{who}</who> adjuntó el archivo «<value>{name}</value>»",
+  "GroupActivity.fileAddedUnnamed":
+    "<who>{who}</who> adjuntó un archivo a «<value>{title}</value>»",
+  "GroupActivity.fileAddedUnnamedNoNote": "<who>{who}</who> adjuntó un archivo",
+  "GroupActivity.fileRemoved":
+    "<who>{who}</who> quitó el archivo «<value>{name}</value>» de «<value>{title}</value>»",
+  "GroupActivity.fileRemovedNoNote": "<who>{who}</who> quitó el archivo «<value>{name}</value>»",
+  "GroupActivity.fileRemovedUnnamed":
+    "<who>{who}</who> quitó un archivo de «<value>{title}</value>»",
+  "GroupActivity.fileRemovedUnnamedNoNote": "<who>{who}</who> quitó un archivo",
+  "GroupActivity.tagCreated": "<who>{who}</who> añadió la etiqueta «<value>{name}</value>»",
+  "GroupActivity.tagCreatedUnnamed": "<who>{who}</who> añadió una etiqueta",
+  "GroupActivity.tagRenamed":
+    "<who>{who}</who> cambió el nombre de la etiqueta «<value>{from}</value>» a «<value>{name}</value>»",
+  "GroupActivity.tagChanged": "<who>{who}</who> modificó la etiqueta «<value>{name}</value>»",
+  "GroupActivity.tagChangedUnnamed": "<who>{who}</who> modificó una etiqueta",
+  "GroupActivity.tagRecoloured":
+    "<who>{who}</who> cambió el color de la etiqueta «<value>{name}</value>»",
+  "GroupActivity.tagDeleted": "<who>{who}</who> eliminó la etiqueta «<value>{name}</value>»",
+  "GroupActivity.tagDeletedUnnamed": "<who>{who}</who> eliminó una etiqueta",
+  "GroupActivity.tagDeletedCarried": {
+    "one": "<who>{who}</who> eliminó la etiqueta «<value>{name}</value>», presente en {count} nota",
+    "many":
+      "<who>{who}</who> eliminó la etiqueta «<value>{name}</value>», presente en {count} notas",
+    "other":
+      "<who>{who}</who> eliminó la etiqueta «<value>{name}</value>», presente en {count} notas",
+  },
+  "GroupActivity.tagDeletedUnnamedCarried": {
+    "one": "<who>{who}</who> eliminó una etiqueta presente en {count} nota",
+    "many": "<who>{who}</who> eliminó una etiqueta presente en {count} notas",
+    "other": "<who>{who}</who> eliminó una etiqueta presente en {count} notas",
+  },
+  "GroupActivity.unknown": "<who>{who}</who> cambió algo en el grupo",
+  "GroupActivity.loadFailed": "No se pudo cargar la actividad",
+  "GroupActivity.loadMoreFailed": "No se pudo cargar más actividad",
+  "GroupEditor.back": "Volver a los grupos",
+  "GroupEditor.newTitle": "Nuevo grupo",
+  "GroupEditor.title": "Grupo",
+  "GroupEditor.loading": "Cargando el grupo…",
+  "GroupEditor.missing": "Este grupo no existe.",
+  "GroupEditor.missingHint": "Puede que lo hayan eliminado o que no seas miembro.",
+  "GroupEditor.cancelSubscriptionFirst": "Primero cancela su suscripción",
+  "GroupEditor.onlyGroup": "Es tu único grupo",
+  "GroupEditor.switch": "Cambiar a este grupo",
+  "GroupEditor.transfer": "Transferir la propiedad",
+  "GroupEditor.export": "Exportar como JSON",
+  "GroupEditor.exportHint":
+    "El único que puedes volver a importar. No incluye los archivos adjuntos.",
+  "GroupEditor.exportSpreadsheets": "Exportar como hojas de cálculo",
+  "GroupEditor.exportSpreadsheetsHint":
+    "Un ZIP para hojas de cálculo o contabilidad. No incluye los archivos adjuntos.",
+  "GroupEditor.exporting": "Preparando…",
+  "GroupEditor.offline": "Estás sin conexión",
+  "GroupEditor.moveAll": "Mover todos los datos…",
+  "GroupEditor.leave": "Salir del grupo",
+  "GroupEditor.delete": "Eliminar grupo",
+  "GroupEditor.memberCount": {
+    "one": "{count} miembro",
+    "many": "{count} miembros",
+    "other": "{count} miembros",
+  },
+  "GroupEditor.memberCountLink": {
+    "one": "{count} miembro: abrir la pestaña Facturación",
+    "many": "{count} miembros: abrir la pestaña Facturación",
+    "other": "{count} miembros: abrir la pestaña Facturación",
+  },
+  "GroupEditor.memberCountOfLimit": {
+    "one": "{used} de {count} miembro",
+    "many": "{used} de {count} miembros",
+    "other": "{used} de {count} miembros",
+  },
+  "GroupEditor.memberCountOfLimitLink": {
+    "one": "{used} de {count} miembro: abrir la pestaña Facturación",
+    "many": "{used} de {count} miembros: abrir la pestaña Facturación",
+    "other": "{used} de {count} miembros: abrir la pestaña Facturación",
+  },
+  "GroupEditor.tabGeneral": "General",
+  "GroupEditor.tabMembers": "Miembros",
+  "GroupEditor.tabBilling": "Facturación",
+  "GroupEditor.tabActivity": "Actividad",
+  "GroupEditor.tabsLabel": "Sobre {name}",
+  "GroupEditor.currentGroup": "tu grupo actual",
+  "GroupEditor.invite": "Invitar",
+  "GroupEditor.exportRetry": "Reintentar",
+  "GroupEditor.exportFailed": "No pudimos preparar el archivo. Tu grupo sigue igual.",
+  "GroupEditor.transferTitle": "Transferir «{name}»",
+  "GroupEditor.moveAllTitle": "Mover todos los datos de «{name}»",
+  "GroupEditor.close": "Cerrar",
+  "GroupEditor.cancel": "Cancelar",
+  "GroupEditor.leaveTitle": "¿Salir de «{name}»?",
+  "GroupEditor.leaveConfirmation":
+    "Perderás el acceso al instante, en todos tus dispositivos. Lo que escribiste se queda en el grupo. Para volver, alguien tendrá que invitarte de nuevo.",
+  "GroupEditor.deleteTitle": "¿Eliminar «{name}»?",
+  "GroupEditor.deleteConfirmation": {
+    "one":
+      "Desaparece al instante para todos los miembros, con todo su contenido. Quien lo tenga abierto pasará a otro de sus grupos, y quien se quede sin grupo recibirá uno nuevo y vacío llamado «Personal». Puedes restaurarlo desde la página Grupos durante {count} día. Después se eliminará para siempre con todo su contenido.",
+    "many":
+      "Desaparece al instante para todos los miembros, con todo su contenido. Quien lo tenga abierto pasará a otro de sus grupos, y quien se quede sin grupo recibirá uno nuevo y vacío llamado «Personal». Puedes restaurarlo desde la página Grupos durante {count} días. Después se eliminará para siempre con todo su contenido.",
+    "other":
+      "Desaparece al instante para todos los miembros, con todo su contenido. Quien lo tenga abierto pasará a otro de sus grupos, y quien se quede sin grupo recibirá uno nuevo y vacío llamado «Personal». Puedes restaurarlo desde la página Grupos durante {count} días. Después se eliminará para siempre con todo su contenido.",
+  },
+  "GroupEditor.optional": "Opcional",
+  "GroupEditor.offlineCreate":
+    "Puedes completarlo ahora, pero necesitas conexión para crear el grupo.",
+  "GroupEditor.offlineSave":
+    "Estás viendo la copia guardada en este dispositivo. Necesitas conexión para guardar cambios.",
+  "GroupEditor.name": "Nombre",
+  "GroupEditor.description": "Descripción",
+  "GroupEditor.descriptionCount": {
+    "one": "{used} de {count} carácter",
+    "many": "{used} de {count} caracteres",
+    "other": "{used} de {count} caracteres",
+  },
+  "GroupEditor.descriptionPlaceholder": "¿Para qué es este grupo?",
+  "GroupEditor.emoji": "Emoji",
+  "GroupEditor.emojiHint": "Aparece antes del nombre del grupo.",
+  "GroupEditor.colour": "Color",
+  "GroupEditor.colourHint": "Aparece detrás del distintivo del grupo.",
+  "GroupEditor.discard": "Descartar",
+  "GroupEditor.creating": "Creando…",
+  "GroupEditor.saving": "Guardando…",
+  "GroupEditor.create": "Crear grupo",
+  "GroupEditor.save": "Guardar grupo",
+  "GroupEditor.trialUsed":
+    "Los grupos nuevos empiezan en el plan gratuito. Ya usaste tu prueba gratuita, así que aquí un plan de pago se cobra desde el primer día.",
+  "GroupEditor.trial": {
+    "one":
+      "Los grupos nuevos empiezan en el plan gratuito. Tu prueba gratuita de {count} día será para el primer grupo que pases a un plan de pago.",
+    "many":
+      "Los grupos nuevos empiezan en el plan gratuito. Tu prueba gratuita de {count} días será para el primer grupo que pases a un plan de pago.",
+    "other":
+      "Los grupos nuevos empiezan en el plan gratuito. Tu prueba gratuita de {count} días será para el primer grupo que pases a un plan de pago.",
+  },
+  "GroupEditor.readOnly":
+    "Solo los administradores y el propietario pueden cambiar los datos de este grupo.",
+  "GroupEditor.timeZoneHint":
+    "Los días y los meses empiezan a medianoche en esta zona, para todo el grupo.",
+  "GroupEditor.timeZoneInvalid": "No conocemos esta zona horaria. Elige otra de la lista.",
+  "GroupEditor.timeZoneChangedElsewhere":
+    "Alguien cambió esto a {zone} mientras editabas. Guarda para usar la tuya o pulsa Descartar.",
+  "GroupEditor.nameRequired": "Escribe un nombre.",
+  "GroupEditor.nameInvalid":
+    "Usa como máximo 100 caracteres, sin saltos de línea ni caracteres ocultos.",
+  "GroupEditor.descriptionTooLong": {
+    "one": "Usa como máximo {count} carácter.",
+    "many": "Usa como máximo {count} caracteres.",
+    "other": "Usa como máximo {count} caracteres.",
+  },
+  "GroupEditor.emojiInvalid": "Usa un solo emoji, como 🏕️, o déjalo vacío.",
+  "GroupEditor.createFailed": "No se pudo crear el grupo. Vuelve a intentarlo.",
+  "GroupEditor.createOffline":
+    "Necesitas conexión para crear un grupo. Vuelve a intentarlo cuando vuelvas a tener conexión.",
+  "GroupEditor.saveOffline":
+    "Necesitas conexión para guardar un grupo. Vuelve a intentarlo cuando vuelvas a tener conexión.",
+  "GroupEditor.created": "Grupo creado",
+  "GroupEditor.createdBody": "«{name}» es ahora tu grupo actual.",
+  "GroupEditor.saved": "Grupo guardado",
+  "GroupEditor.savedBody": "«{name}» guardado.",
+  "GroupEditor.savedBodyUnnamed": "El grupo está guardado.",
+  "GroupEditor.discardTitle": "¿Descartar los cambios?",
+  "GroupEditor.discardNew": "Todavía no has creado este grupo.",
+  "GroupEditor.discardExisting": "No has guardado los cambios en «{name}».",
+  "GroupEditor.discardLeave": "Descartar cambios",
+  "GroupEditor.discardStay": "Seguir editando",
+  "GroupEditor.discardExistingUnnamed": "No has guardado los cambios en este grupo.",
+  "GroupInvitations.viewersOnly":
+    "Con el plan de este grupo, las invitaciones solo pueden añadir lectores. Pasa a un plan de pago para invitar también a editores y administradores.",
+  "GroupInvitations.copyNow": "Copia este enlace ahora. No podrás volver a verlo.",
+  "GroupInvitations.copyNowMailed":
+    "Copia este enlace ahora. No podrás volver a verlo. También lo enviamos por correo electrónico.",
+  "GroupInvitations.copyNowMailFailed":
+    "Copia este enlace ahora. No podrás volver a verlo. No pudimos enviar el correo, así que compártelo tú.",
+  "GroupInvitations.copyLink": "Copiar enlace de invitación",
+  "GroupInvitations.linkCopied": "Enlace copiado",
+  "GroupInvitations.done": "Listo",
+  "GroupInvitations.formHint":
+    "Cualquiera con el enlace puede unirse con ese rol hasta que caduque o se agoten sus usos. Las invitaciones pendientes no cuentan para el límite de miembros del plan, pero las aceptadas sí.",
+  "GroupInvitations.role": "Rol",
+  "GroupInvitations.email": "Correo electrónico (opcional)",
+  "GroupInvitations.emailHint":
+    "Solo podrá aceptarla la cuenta que haya verificado este correo, y sirve para una sola persona.",
+  "GroupInvitations.sendEmail": "Enviar el enlace a este correo",
+  "GroupInvitations.days": "Caduca en (días)",
+  "GroupInvitations.uses": "Cuántas personas pueden unirse",
+  "GroupInvitations.cancel": "Cancelar",
+  "GroupInvitations.creating": "Creando…",
+  "GroupInvitations.create": "Crear invitación",
+  "GroupInvitations.pending": "Invitaciones pendientes",
+  "GroupInvitations.anyone": "Cualquiera con el enlace",
+  "GroupInvitations.usage": {
+    "one": "{uses} de {count} uso · caduca el <value>{date}</value>",
+    "many": "{uses} de {count} usos · caduca el <value>{date}</value>",
+    "other": "{uses} de {count} usos · caduca el <value>{date}</value>",
+  },
+  "GroupInvitations.usageBy": {
+    "one": "{uses} de {count} uso · caduca el <value>{date}</value> · de <name>{name}</name>",
+    "many": "{uses} de {count} usos · caduca el <value>{date}</value> · de <name>{name}</name>",
+    "other": "{uses} de {count} usos · caduca el <value>{date}</value> · de <name>{name}</name>",
+  },
+  "GroupInvitations.actions": "Acciones de la invitación para {who}",
+  "GroupInvitations.revoke": "Revocar",
+  "GroupInvitations.revokeTitle": "¿Revocar esta invitación?",
+  "GroupInvitations.revokeConfirmation":
+    "El enlace para <value>{email}</value> dejará de funcionar al instante. Quienes ya se unieron con él seguirán en el grupo.",
+  "GroupInvitations.revokeConfirmationLink":
+    "Este enlace dejará de funcionar al instante. Quienes ya se unieron con él seguirán en el grupo.",
+  "GroupInvitations.opening": "Abriendo la invitación…",
+  "GroupInvitations.unusable": "Esta invitación no se puede usar",
+  "GroupInvitations.toGroups": "Ir a tus grupos",
+  "GroupInvitations.invitedYou": "<name>{name}</name> te invitó a unirte",
+  "GroupInvitations.invitedYouSomeone": "<name>Alguien</name> te invitó a unirte",
+  "GroupInvitations.asRole": "como <role>{role}</role> · caduca el <value>{date}</value>",
+  "GroupInvitations.joining": "Uniéndote…",
+  "GroupInvitations.accept": "Aceptar invitación",
+  "GroupInvitations.acceptShort": "Aceptar",
+  "GroupInvitations.decline": "Rechazar",
+  "GroupInvitations.forYou": "Invitaciones para ti",
+  "GroupInvitations.invitedYouAs": "<name>{name}</name> te invitó como {role}",
+  "GroupInvitations.invitedYouAsSomeone": "<name>Alguien</name> te invitó como {role}",
+  "GroupInvitations.declineNamed": "Rechazar la invitación a {name}",
+  "GroupInvitations.acceptNamed": "Aceptar la invitación a {name}",
+  "GroupInvitations.verifyEmail": "Verificar correo",
+  "GroupInvitations.notForYou":
+    "Esta invitación se envió a otro correo. Si es tuyo, verifícalo primero en tu <link>perfil</link> o inicia sesión con la cuenta que lo usa.",
+  "GroupInvitations.somethingWrong": "No se pudo procesar la invitación. Vuelve a intentarlo.",
+  "GroupInvitations.unreachable": "No se puede conectar con el servidor. Vuelve a intentarlo.",
+  "GroupMembers.unnamed": "Miembro sin nombre",
+  "GroupMembers.title": "Miembros",
+  "GroupMembers.titleCount": "Miembros ({total})",
+  "GroupMembers.loading": "Cargando los miembros…",
+  "GroupMembers.cutOff": {
+    "one": "Se muestran los primeros {shown} de {count} miembro.",
+    "many": "Se muestran los primeros {shown} de {count} miembros.",
+    "other": "Se muestran los primeros {shown} de {count} miembros.",
+  },
+  "GroupMembers.you": "tú",
+  "GroupMembers.guest": "Invitado",
+  "GroupMembers.waitingForDeletion": "Pendiente de eliminación",
+  "GroupMembers.lastSeen": "Última vez: <value>{when}</value>",
+  "GroupMembers.saving": "Guardando…",
+  "GroupMembers.actions": "Acciones para {name}",
+  "GroupMembers.makeViewer": "Cambiar a lector",
+  "GroupMembers.makeEditor": "Cambiar a editor",
+  "GroupMembers.makeAdmin": "Cambiar a administrador",
+  "GroupMembers.makeOwner": "Nombrar propietario",
+  "GroupMembers.remove": "Quitar del grupo",
+  "GroupMembers.removeTitle": "¿Quitar a {name}?",
+  "GroupMembers.removeConfirm": "Quitar miembro",
+  "GroupMembers.cancel": "Cancelar",
+  "GroupMembers.removeConfirmation":
+    "Perderá el acceso al instante, en todos sus dispositivos. Lo que escribió se queda en el grupo. Si es su único grupo, recibirá uno nuevo y vacío llamado «Personal». Si aún tiene un enlace de invitación, podrá volver a unirse con él desde otra cuenta, así que revoca también esos enlaces.",
+  "GroupMembers.loadFailed": "No se pudieron cargar los miembros",
+  "GroupMembers.roleFailed": "No se pudo cambiar el rol",
+  "GroupMembers.removeFailed": "No se pudo quitar al miembro",
+  "GroupMembers.leaveFailed": "No se pudo salir del grupo",
+  "GroupMoveAll.explanation":
+    "Todas las notas y etiquetas de «<value>{name}</value>» pasan al grupo que elijas, y los miembros de este grupo dejan de verlas. Los miembros del otro grupo las verán al instante. Cada nota conserva su historial de cambios. Si algo falla, no se mueve nada.",
+  "GroupMoveAll.to": "Mover todo a",
+  "GroupMoveAll.cancel": "Cancelar",
+  "GroupMoveAll.moving": "Moviendo…",
+  "GroupMoveAll.submit": "Mover todo",
+  "GroupMoveAll.notes": {
+    "one": "{count} nota",
+    "many": "{count} notas",
+    "other": "{count} notas",
+  },
+  "GroupMoveAll.tags": {
+    "one": "{count} etiqueta",
+    "many": "{count} etiquetas",
+    "other": "{count} etiquetas",
+  },
+  "GroupMoveAll.done":
+    "Se movieron {notes} de «<value>{from}</value>» a «<value>{to}</value>». Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
+  "GroupMoveAll.doneWithTags":
+    "Se movieron {notes} y {tags} de «<value>{from}</value>» a «<value>{to}</value>». Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
+  "GroupMoveAll.doneUnnamed":
+    "Se movieron {notes} de «<value>{from}</value>» al otro grupo. Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "Se movieron {notes} y {tags} de «<value>{from}</value>» al otro grupo. Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
+  "GroupMoveAll.keep": "Conservar el grupo",
+  "GroupMoveAll.delete": "Eliminar «{name}»…",
+  "GroupMoveAll.failed": "No se pudieron mover los datos",
+  "GroupPicker.label": "Grupo: {name}",
+  "GroupPicker.choose": "Elige un grupo",
+  "GroupPicker.tip": "{name} · {role}",
+  "GroupPicker.menu": "Cambiar de grupo",
+  "GroupPicker.all": "Todos los grupos",
+  "GroupPicker.new": "Nuevo grupo",
+  "GroupPicker.sheetHeading": "Grupo",
+  "GroupTransfer.explanation":
+    "Esa persona pasa a ser propietaria y tú, administrador. Solo el propietario puede eliminar el grupo, gestionar su plan o volver a transferirlo. Antes de eliminar tu cuenta, transfiere todos los grupos que compartes con otras personas.",
+  "GroupTransfer.subscription":
+    "Tu suscripción termina al final del periodo de facturación actual y el nuevo propietario elige un plan.",
+  "GroupTransfer.newOwner": "Nuevo propietario",
+  "GroupTransfer.typeName": "Escribe «{name}» para confirmar",
+  "GroupTransfer.password": "Tu contraseña",
+  "GroupTransfer.cancel": "Cancelar",
+  "GroupTransfer.transferring": "Transfiriendo…",
+  "GroupTransfer.transfer": "Transferir la propiedad",
+  "GroupTransfer.failed": "No se pudo transferir el grupo",
+  "GroupTransfer.unreachable": "No se puede conectar con el servidor. Vuelve a intentarlo.",
+  "GroupTransfer.tooManyAttempts":
+    "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.",
+  "GroupTransfer.somethingWrong": "No se pudo transferir la propiedad. Vuelve a intentarlo.",
+  "Groups.title": "Grupos",
+  "Groups.new": "Nuevo grupo",
+  "Groups.import": "Importar un grupo…",
+  "Groups.loading": "Cargando los grupos…",
+  "Groups.retry": "Reintentar",
+  "Groups.empty": "Todavía no hay grupos",
+  "Groups.emptyHint": "Todo lo que pongas en un grupo se comparte con las personas que invites.",
+  "Groups.listLabel": "Tus grupos",
+  "Groups.deleted": "Grupos eliminados ({count})",
+  "Groups.deletedHint": {
+    "one":
+      "Puedes restaurar un grupo eliminado, con todo su contenido, durante {count} día. Después se eliminará para siempre.",
+    "many":
+      "Puedes restaurar un grupo eliminado, con todo su contenido, durante {count} días. Después se eliminará para siempre.",
+    "other":
+      "Puedes restaurar un grupo eliminado, con todo su contenido, durante {count} días. Después se eliminará para siempre.",
+  },
+  "Groups.restorableUntil": "Se puede restaurar hasta el <value>{date}</value>",
+  "Groups.restore": "Restaurar",
+  "Groups.restoreNamed": "Restaurar {name}",
+  "Groups.restoring": "Restaurando…",
+  "Groups.onlyYou": "Solo tú",
+  "Groups.members": {
+    "one": "{count} miembro",
+    "many": "{count} miembros",
+    "other": "{count} miembros",
+  },
+  "Groups.current": "Actual",
+  "Groups.currentNamed": "{name}, grupo actual",
+  "Groups.roleViewer": "Lector",
+  "Groups.roleEditor": "Editor",
+  "Groups.roleAdmin": "Administrador",
+  "Groups.roleOwner": "Propietario",
+  "Groups.loadFailed": "No pudimos cargar tus grupos. Revisa tu conexión e inténtalo de nuevo.",
+  "Groups.deleteFailed": "No se pudo eliminar el grupo",
+  "Groups.restoreFailed": "No se pudo restaurar el grupo",
+  "InvitationNew.back": "Volver a los miembros",
+  "InvitationNew.offline":
+    "Necesitas conexión para crear una invitación. Vuelve a intentarlo cuando vuelvas a tener conexión.",
+  "InvitationNew.offlineTitle": "Estás sin conexión",
+  "InvitationNew.copyTitle": "Copia tu enlace de invitación",
+  "InvitationNew.title": "Nueva invitación",
+  "InvitationNew.notAllowed":
+    "Solo los administradores y el propietario pueden invitar a personas.",
+  "InvitationNew.backToGroup": "Volver al grupo",
+  "InvitationNew.loading": "Cargando el grupo…",
+  "InvitationNew.missing": "Este grupo no existe.",
+  "InvitationNew.missingHint": "Puede que lo hayan eliminado o que no seas miembro.",
+  "InvitationNew.backToGroups": "Volver a los grupos",
+  "InvitationNew.leaveTitle": "¿Salir sin copiar el enlace?",
+  "InvitationNew.leaveMessage": "No podrás volver a ver este enlace.",
+  "InvitationNew.leave": "Salir",
+  "InvitationNew.stay": "Quedarme",
+  "InvitationNew.discardTitle": "¿Descartar los cambios?",
+  "InvitationNew.discardMessage": "Todavía no has creado esta invitación.",
+  "InvitationNew.discardLeave": "Descartar cambios",
+  "InvitationNew.discardStay": "Seguir editando",
+  "NoGroup.loading": "Cargando el grupo…",
+  "NoGroup.title": "Este grupo no existe.",
+  "NoGroup.back": "Volver a los grupos",
+  "GroupSpreadsheets.readme":
+    "Los datos del grupo en hojas de cálculo: un archivo CSV por cada tipo de elemento, en UTF-8 y con una fila de encabezados. Las fechas y horas están en formato ISO 8601, en UTC. Para llevar el grupo a otra app, descarga el archivo JSON: solo ese archivo se puede importar.",
+  "GroupSpreadsheets.notSpreadsheets":
+    "No disponible como hoja de cálculo (está en el archivo JSON):",
+  "FirstGroup.name": "Personal",
+} satisfies Catalog

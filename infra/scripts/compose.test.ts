@@ -19,6 +19,10 @@ interface Answers {
   config?: string
   /** `compose --profile * ps -a --format json`, asked before the start. */
   ps?: string
+  /** `compose --profile * ps -a --format json`, asked after the health check. */
+  psAfter?: string | undefined
+  /** Whether the post-start `compose --profile * ps -a --format json` fails. */
+  psAfterFails?: boolean
   /**
    * What each `compose ps -a --format json` poll after the start prints, in order; the last
    * repeats, `undefined` fails. Left out, every service of the config is healthy.
@@ -142,6 +146,8 @@ function host(
         ? (answers.polls ?? [allUp(answers.config ?? '{"services":{}}')])[
           Math.min(polled++, (answers.polls?.length ?? 1) - 1)
         ]
+        : line === "--profile * ps -a --format json" && polled > 0
+        ? answers.psAfterFails ? undefined : answers.psAfter ?? answers.ps ?? ""
         : line.includes("ps -a")
         ? answers.psFails ? undefined : answers.ps ?? ""
         : undefined
@@ -648,4 +654,80 @@ Deno.test("a ps that fails once and then shows a healthy API exits 0", async () 
   const h = host({}, { config: CONFIG, polls: [undefined, afterStart("healthy")] })
   expect(await runCompose(UP, h)).toBe(0)
   expect(h.slept).toEqual([HEALTH_POLL_MS])
+})
+
+Deno.test("a start stops and removes running containers whose profile was removed", async () => {
+  const stale = [
+    row("db", "running", 0, "healthy"),
+    row("mpa", "running", 0, "healthy"),
+    row("admin", "restarting"),
+    row("garage", "paused"),
+    row("mpa", "running", 0, "healthy"),
+    row("volumes-owner", "exited"),
+    row("old-app", "dead"),
+    row("errors-db", "created"),
+  ].join("\n")
+  const h = host({}, { config: CONFIG, ps: "", psAfter: stale })
+  expect(await runCompose(UP, h)).toBe(0)
+  expect(h.ran).toEqual([
+    "proxy network",
+    "build deno-base",
+    PRODUCT,
+    "up -d --build",
+    "--profile * rm --stop --force mpa admin garage",
+  ])
+  expect(h.logs).toContain(
+    "Stopped and removed services no longer in the plan: mpa, admin, garage.",
+  )
+})
+
+Deno.test("a start with no running containers outside the plan runs no rm", async () => {
+  const psAfter = [
+    afterStart("healthy"),
+    row("volumes-owner", "exited"),
+    row("errors-db", "created"),
+  ].join("\n")
+  const h = host({}, { config: CONFIG, ps: "", psAfter })
+  expect(await runCompose(UP, h)).toBe(0)
+  expect(h.ran.some((line) => line.includes(" rm "))).toBe(false)
+})
+
+Deno.test("a failed rm of removed-profile containers logs the manual command and returns its exit code", async () => {
+  const h = host({}, {
+    config: CONFIG,
+    ps: "",
+    psAfter: row("mpa", "running", 0, "healthy"),
+    exit: (line) => line === "--profile * rm --stop --force mpa" ? 9 : 0,
+  })
+  expect(await runCompose(UP, h)).toBe(9)
+  expect(h.errors.join("\n")).toContain(
+    "Could not stop services no longer in the plan (mpa). " +
+      "Stop them by hand: deno task compose --profile '*' rm --stop --force mpa",
+  )
+})
+
+Deno.test("a post-start container lookup failure skips cleanup and exits 0", async () => {
+  for (const answers of [{ psAfterFails: true }, { psAfter: "NAME  STATUS" }]) {
+    const h = host({}, { config: CONFIG, ps: "", ...answers })
+    expect(await runCompose(UP, h)).toBe(0)
+    expect(h.ran.some((line) => line.includes(" rm "))).toBe(false)
+  }
+})
+
+Deno.test("a failed product start or health check runs no rm", async () => {
+  const failedProduct = host({}, {
+    config: CONFIG,
+    ps: row("mpa", "running"),
+    exit: (line) => line === PRODUCT ? 1 : 0,
+  })
+  expect(await runCompose(UP, failedProduct)).toBe(1)
+  expect(failedProduct.ran.some((line) => line.includes(" rm "))).toBe(false)
+
+  const unhealthy = host({}, {
+    config: CONFIG,
+    ps: row("mpa", "running"),
+    polls: [afterStart("unhealthy")],
+  })
+  expect(await runCompose(UP, unhealthy)).toBe(1)
+  expect(unhealthy.ran.some((line) => line.includes(" rm "))).toBe(false)
 })

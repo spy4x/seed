@@ -277,3 +277,28 @@ export function servicesStarting(services: string[], containers: ProjectContaine
     )
   )
 }
+
+const ACTIVE_STATES = new Set([`running`, `restarting`, `paused`])
+
+/**
+ * Active services in `containers` whose profile was removed from `planned`, deduplicated in
+ * first-seen order. Exited, dead and created containers (such as one-shots) are left alone.
+ */
+export function servicesOutsidePlan(
+  planned: readonly string[],
+  containers: readonly ProjectContainer[],
+): string[] {
+  const seen = new Set<string>()
+  const stale: string[] = []
+  for (const container of containers) {
+    if (
+      ACTIVE_STATES.has(container.state) &&
+      !planned.includes(container.service) &&
+      !seen.has(container.service)
+    ) {
+      seen.add(container.service)
+      stale.push(container.service)
+    }
+  }
+  return stale
+}
