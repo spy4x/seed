@@ -2,4 +2,6 @@
 # Translations, their stamps and lock files: search them too with `rg --no-ignore-dot`.
 i18n/*/*.ts
 !i18n/*/en.ts
+i18n/*/*/*.ts
+!i18n/*/*/en.ts
 *.lock
