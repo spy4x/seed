@@ -388,9 +388,10 @@ export function userTotpAccess(sql: Sql) {
         RETURNING user_id
       `).length === 1,
     /**
-     * Finishes enrolment with the step of the code that proved `secret`, given as stored (sealed),
-     * never opened. Conditional, so a step that is not later than the last accepted one changes nothing, and neither does a code for a
-     * secret that a new start replaced meanwhile. The recovery codes' hashes are stored with it.
+     * Finishes enrolment with the step of the code that proved `secret`, given as stored, never
+     * opened. Conditional, so a step that is not later than the last accepted one changes nothing,
+     * and neither does a code for a secret that a new start replaced meanwhile. The recovery codes'
+     * hashes are stored with it.
      */
     confirm: async (
       userId: number,
