@@ -96,7 +96,7 @@ function stack() {
   commands.use(createEntitlementGate({
     billingEnabled: true,
     plans: TEST_PLANS,
-    planOf: () => Promise.resolve(FREE_PLAN_ID),
+    planOf: () => Promise.resolve({ planId: FREE_PLAN_ID, ownerPlanId: null }),
     roleOf: (group, user) => groups.roleOf(group, user),
     usage: testUsage({ maxNotes: () => Promise.resolve(0) }),
   }, ENTITLEMENT_NEEDS))

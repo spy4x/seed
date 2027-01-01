@@ -16,7 +16,7 @@ import { purgeDeletedGroups } from "@server/groups/purge-deleted-groups.ts"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
-import { createPlanOf } from "../../apps/api/features/billing/config.ts"
+import { createGroupPlanOf } from "../../apps/api/features/billing/config.ts"
 import { createGroupFileDependencies } from "../../apps/api/features/groups/file-dependencies.ts"
 import { createGroupImportHandler } from "../../apps/api/features/groups/files.ts"
 import {
@@ -57,7 +57,7 @@ async function setup(sql: postgres.Sql) {
   await groups.ensureFirst({ id: uuidV7(), name: "Home" }, person)
   const caps = {
     billingEnabled: true,
-    planOf: createPlanOf(
+    planOf: createGroupPlanOf(
       new PostgresBillingRepository(sql, TEST_PLANS),
       { graceDays: 7 },
       TEST_PLANS,
