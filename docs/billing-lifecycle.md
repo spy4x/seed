@@ -172,14 +172,14 @@ What the portal sends depends on the subscription's billing mode:
 
 [Flexible is the default](https://docs.stripe.com/billing/subscriptions/billing-mode) from Stripe's
 API version `2025-09-30.clover`. Verified on 2027-01-01 in Stripe test mode
-(`Stripe-Version: 2026-09-30.endive`, matching `@spy4x/billing@1.186.0`): a subscription created with
-default parameters received `billing_mode.type = "flexible"` (`proration_discounts: "included"`),
-`status: "active"`, `cancel_at_period_end: false`, `cancel_at: null`, and
-`item_current_period_end: 1801521071` (2027-02-02). Cancelling it in Stripe's hosted Customer Portal
-(`features[subscription_cancel][mode]=at_period_end`) left `cancel_at_period_end: false` and set
-`cancel_at` to `1801521071`, matching the period end. Calling `POST /v1/subscriptions/{id}` with
-`cancel_at_period_end=false` afterward cleared `cancel_at` to `null`. The Classic row comes from
-Stripe's documentation
+(`Stripe-Version: 2026-09-30.endive`, matching `@spy4x/billing@1.186.0`): a subscription created
+with default parameters received `billing_mode.type = "flexible"`
+(`proration_discounts: "included"`), `status: "active"`, `cancel_at_period_end: false`,
+`cancel_at: null`, and `item_current_period_end: 1801521071` (2027-02-02). Cancelling it in Stripe's
+hosted Customer Portal (`features[subscription_cancel][mode]=at_period_end`) left
+`cancel_at_period_end: false` and set `cancel_at` to `1801521071`, matching the period end. Calling
+`POST /v1/subscriptions/{id}` with `cancel_at_period_end=false` afterward cleared `cancel_at` to
+`null`. The Classic row comes from Stripe's documentation
 ([cancellations in the portal](https://docs.stripe.com/billing/subscriptions/billing-mode/compare)).
 The app stores both fields and reads them as one rule: a subscription ends when either is set, on
 the earlier of the two dates. A later event without them clears them. Seed's admin panel still
