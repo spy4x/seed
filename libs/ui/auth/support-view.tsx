@@ -4,7 +4,7 @@ import { Button } from "@spy4x/preact-ui/button"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
-import { breakableAddress } from "../profile/email-screen.tsx"
+import { breakableAddress } from "../profile/+lib.ts"
 import { useAppText } from "../shell/i18n.ts"
 
 export interface SupportViewNoticeProps {

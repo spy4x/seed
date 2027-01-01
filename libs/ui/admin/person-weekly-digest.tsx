@@ -10,7 +10,7 @@ import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { zoneLabel } from "@spy4x/time/tz"
 import type { WeeklyDigestState } from "@domain/notifications"
 import { useAdminText } from "../shell/i18n.ts"
-import { weekdayTitle } from "../profile/preferences.tsx"
+import { weekdayTitle } from "../profile/+lib.ts"
 
 /** What {@link AdminPersonWeeklyDigest} takes. */
 export interface AdminPersonWeeklyDigestProps {
