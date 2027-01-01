@@ -27,7 +27,7 @@ import {
   TryScreen,
 } from "./guest-screens.tsx"
 import { GuestAccountDelete, GuestRefusalDialog } from "../profile/guest-profile.tsx"
-import { onboardingSteps } from "../overview/onboarding-card.tsx"
+import { onboardingSteps } from "../overview/+lib.ts"
 import { ENGLISH } from "../shell/i18n-testing.ts"
 
 /** The product's English, as a screen without a provider reads it. */
