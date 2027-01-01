@@ -72,6 +72,12 @@ describe(`a product queue`, () => {
     const storage = await deviceWithQueue(15)
     localStorage.setItem(`offline:owed-deletion`, `[15,16]`)
     localStorage.setItem(`offline:kept-queue`, `16`)
+    localStorage.setItem(`offline:owed-queues`, `[]`)
+    expect(memory.discarding(15)).toBe(false)
+    localStorage.setItem(`offline:owed-queues`, `{}`)
+    expect(memory.discarding(15)).toBe(true)
+    expect(memory.discarding(16)).toBe(false)
+    localStorage.removeItem(`offline:owed-queues`)
     expect(memory.discarding(15)).toBe(true)
     expect(memory.discarding(16)).toBe(false)
     const databases = { ...storage.databases, list: () => Promise.resolve(undefined) }
@@ -82,6 +88,46 @@ describe(`a product queue`, () => {
   })
 
   const database = `offline:user:15:tasks-outbox`
+  it(`retries only recognized discards alongside retired queues after an upgrade`, async () => {
+    const memory = createDeviceMemory(() => true)
+    const storage = createMemoryStorage()
+    const retired = `offline:user:15:retired-outbox`
+    const foreign = `offline:user:16:unknown-outbox`
+    localStorage.setItem(
+      `offline:owed-queues`,
+      JSON.stringify([retired, database, foreign, null, database]),
+    )
+    expect(memory.discarding(15)).toBe(true)
+    expect(memory.discarding(16)).toBe(false)
+    const deleted: string[] = []
+    const databases = {
+      list: () => Promise.resolve([retired, database, foreign, `offline:user:15:outbox`]),
+      async delete(name: string) {
+        deleted.push(name)
+        if (deleted.length === 1) throw new Error(`blocked`)
+      },
+    }
+    await memory.retryDeletions(storage, databases)
+    expect(deleted).toEqual([database])
+    expect(memory.discarding(15)).toBe(true)
+    await memory.retryDeletions(storage, databases)
+    expect(deleted).toEqual([database, database])
+    expect(memory.discarding(15)).toBe(false)
+  })
+
+  it(`keeps the owner's product queue when the server ends the session`, async () => {
+    const memory = createDeviceMemory(() => true)
+    memory.rememberUser({ id: 15 } as SessionUser)
+    const other = `offline:user:16:tasks-outbox`
+    const deleted: string[] = []
+    await memory.wipeDeviceKeepingQueue(createMemoryStorage(), {
+      list: () => Promise.resolve([database, other]),
+      delete: (name) => Promise.resolve(void deleted.push(name)),
+    })
+    expect(deleted).toEqual([other])
+    expect(memory.discarding(15)).toBe(false)
+  })
+
   it(`keeps a failed product send and retries without opening or deleting absent queues`, async () => {
     const unexpected = () => {
       throw new Error(`unexpected queue access`)
@@ -129,7 +175,7 @@ describe(`a product queue`, () => {
       globalThis.fetch = fetch
     })
 
-    // Start without a usable cookie so the startup sync cannot take the edit.
+    // Unless already signed in, leave the edit for the sign-out check.
     async function start(offline: boolean, storage = createMemoryStorage(), onDelete?: () => void) {
       configureModules({ realtime: false, offline })
       const names = new Set([database])
@@ -151,6 +197,13 @@ describe(`a product queue`, () => {
         user: { id: 15, guestSince: new Date(0) } as SessionUser,
       }
     }
+
+    it(`sends a pending product write on ordinary signed-in startup`, async () => {
+      sessionState.value = { ...signedOut, user: { id: 15 } as SessionUser }
+      await start(true)
+      expect(sent).toEqual([`/api/call/note.update`])
+      expect(await tasks.readOutbox()).toEqual([])
+    })
 
     for (const offline of [true, false]) {
       it(`skips the prompt for a readable empty product queue (offline=${offline})`, async () => {
