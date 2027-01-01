@@ -36,7 +36,10 @@ export function UnsentSignOut(
         ...(view.state === "offline" ? { sendBusy: "Waiting…" } : {}),
       }}
       onSend={() => wait.send()}
-      onSignOut={onSignOut}
+      onSignOut={() => {
+        wait.discard?.()
+        onSignOut()
+      }}
       onCancel={onCancel}
       onReview={() => onReview(view.reviewGroupId)}
     />
