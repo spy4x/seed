@@ -1863,12 +1863,27 @@ CREATE TABLE blog_share_results (
     reactions INT4,
     comments INT4,
     score INT4,
+    minutes_watched INT4,
+    average_view_duration_seconds INT4,
+    subscribers_gained INT4,
+    traffic_sources JSONB,
     CONSTRAINT blog_share_results_source_check CHECK (source IN ('job', 'hand')),
     CONSTRAINT blog_share_results_counts_check CHECK (
         (views IS NULL OR views >= 0) AND (reactions IS NULL OR reactions >= 0) AND
-        (comments IS NULL OR comments >= 0) AND (score IS NULL OR score >= 0)
+        (comments IS NULL OR comments >= 0) AND (score IS NULL OR score >= 0) AND
+        (minutes_watched IS NULL OR minutes_watched >= 0) AND
+        (average_view_duration_seconds IS NULL OR average_view_duration_seconds >= 0) AND
+        (subscribers_gained IS NULL OR subscribers_gained >= 0)
     ),
-    CONSTRAINT blog_share_results_any_check CHECK (num_nonnulls(views, reactions, comments, score) >= 1)
+    CONSTRAINT blog_share_results_traffic_sources_check CHECK (
+        traffic_sources IS NULL OR jsonb_typeof(traffic_sources) = 'array'
+    ),
+    CONSTRAINT blog_share_results_any_check CHECK (
+        num_nonnulls(
+            views, reactions, comments, score,
+            minutes_watched, average_view_duration_seconds, subscribers_gained
+        ) >= 1
+    )
 );
 
 CREATE INDEX idx_blog_share_results_share

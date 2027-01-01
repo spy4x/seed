@@ -19,6 +19,7 @@
  *
  * @module
  */
+import { CHANGES_WINDOW_MAX } from "@domain/groups"
 import { runCommand } from "@spy4x/platform/server"
 import { readEnvFile } from "../../infra/scripts/env-file.ts"
 import { containerProvider } from "../../infra/scripts/proxy-network.ts"
@@ -67,27 +68,70 @@ interface Summary {
   endS?: number
 }
 
-async function main(args: string[]): Promise<number> {
+/** Parsed CLI arguments for `deno task load`. */
+export interface LoadArgs {
+  scenarios: string[]
+  tier: Tier | undefined
+  window: number
+}
+
+/**
+ * Parses CLI arguments for `deno task load`, validating scenarios, tier and `--window <n>`.
+ * Throws an `Error` with a user-facing message on invalid input.
+ */
+export function parseLoadArgs(args: readonly string[]): LoadArgs {
   const known: readonly string[] = [...SCENARIOS, ...GROUP_SCENARIOS]
-  const tiers = args.filter((arg) => (TIERS as readonly string[]).includes(arg)) as Tier[]
-  const scenarios = args.filter((arg) => !tiers.includes(arg as Tier))
+  const positional: string[] = []
+  let window: number | undefined
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]
+    if (arg !== `--window`) {
+      positional.push(arg)
+      continue
+    }
+    if (window !== undefined) throw new Error(`--window may only be given once`)
+    const raw = args[++i]
+    if (raw === undefined || raw.startsWith(`--`)) {
+      throw new Error(`--window requires a value (0 or 1 to ${CHANGES_WINDOW_MAX})`)
+    }
+    if (!/^(0|[1-9]\d*)$/.test(raw) || Number(raw) > CHANGES_WINDOW_MAX) {
+      throw new Error(`--window must be 0 or an integer from 1 to ${CHANGES_WINDOW_MAX}`)
+    }
+    window = Number(raw)
+  }
+  const tiers = positional.filter((arg) => (TIERS as readonly string[]).includes(arg)) as Tier[]
+  const scenarios = positional.filter((arg) => !tiers.includes(arg as Tier))
   const unknown = scenarios.filter((arg) => !known.includes(arg))
   if (unknown.length > 0) {
-    console.error(`Unknown scenario ${unknown.join(`, `)}; choose from ${known.join(`, `)}`)
-    return 2
+    throw new Error(`Unknown scenario ${unknown.join(`, `)}; choose from ${known.join(`, `)}`)
   }
   const forGroup = scenarios.some((arg) => (GROUP_SCENARIOS as readonly string[]).includes(arg))
   if (tiers.length > 1 || (tiers.length === 1) !== forGroup) {
-    console.error(`Name one tier (${TIERS.join(`, `)}) with group or group-reads, and only then`)
+    throw new Error(`Name one tier (${TIERS.join(`, `)}) with group or group-reads, and only then`)
+  }
+  if (window !== undefined && !forGroup) {
+    throw new Error(`--window is only allowed with group or group-reads`)
+  }
+  return { scenarios, tier: tiers[0], window: window ?? 0 }
+}
+
+async function main(args: string[]): Promise<number> {
+  let parsed: LoadArgs
+  try {
+    parsed = parseLoadArgs(args)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
     return 2
   }
-  const groupEnv = tiers.length === 0 ? [] : [
+  const { scenarios, tier, window } = parsed
+  const groupEnv = tier === undefined ? [] : [
     `-e`,
-    `GROUP_ID=${planTier(tiers[0]).groupId}`,
+    `GROUP_ID=${planTier(tier).groupId}`,
     `-e`,
-    `TIER=${tiers[0]}`,
+    `TIER=${tier}`,
     `-e`,
     `SEARCHES=${JSON.stringify(SEARCHES)}`,
+    ...(window > 0 ? [`-e`, `WINDOW=${window}`] : []),
   ]
   const env = await readEnvFile(`./infra/envs/.env`)
   if (env.ENV !== `dev`) {

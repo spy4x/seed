@@ -58,12 +58,19 @@ A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
    search ranks by its words joined with OR and cuts the snippets in the API; 2,000 notes of full
    length took 0.13 to 0.27 s on a loaded 16-core host. Postgres stops a search after 3 s
    (`SEARCH_TIMEOUT_MS`).
-3. **A million-note first read is 780 MB.** Even with item 1 fixed, a phone joining an XL group
-   downloads every note body. A group past L needs its first read to bring the recent notes first,
-   which is a product decision as much as a query. The server now answers a full read for only the
-   newest N notes (`window`, [offline data](offline-data.md#a-window-of-the-newest-notes)); it is
-   off by default (`SPA_OFFLINE_WINDOW`). The online list pages past the window on scroll, and
-   `/tags` shows whole-group counts online (local counts with a hint offline).
+3. **Fixed (#2199): a million-note first read is 780 MB.** Even with item 1 fixed, a phone joining
+   an XL group downloaded every note body. Devices now default to keeping the newest 10,000 notes
+   (`SPA_OFFLINE_WINDOW=10000`, [offline data](offline-data.md#a-window-of-the-newest-notes)); set
+   `SPA_OFFLINE_WINDOW=0` to keep every note. The online list pages past the window on scroll, and
+   `/tags` shows whole-group counts online (local counts with a hint offline). Measured on
+   `readGroupChanges` page after page against tier XL in Postgres 19 held to 2 CPUs and 2 GB on a
+   loaded 16-thread host:
+
+   - `window=10000` (default): 21 pages, 7.81 MB (7,813,706 bytes), 353 ms (`floor()` 5.8 ms)
+   - `window=20000`: 41 pages, 15.6 MB (15,588,991 bytes), 792 ms
+   - `window=50000`: 102 pages, 39.0 MB (38,953,023 bytes), 3.0 s (2,951 ms)
+   - `window=100000`: 202 pages, 77.8 MB (77,847,379 bytes), 10.9 s (10,944 ms; `floor()` 48.4 ms
+     per page)
 4. **More CPU is not the answer yet.** At S and M the API's one core fills first, from 8 readers.
    From L on, Postgres's two cores fill with one or two readers. Item 1 (fixed) should move L and
    XL back to the S and M pattern; the parallel reads were not measured again.

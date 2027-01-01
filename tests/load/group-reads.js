@@ -7,6 +7,7 @@ import { compactSummary, deleteUsers, markPhase, runPrefix, signUpUsers } from "
 import { fullRead, joinGroup } from "./group-lib.js"
 
 const GROUP_ID = __ENV.GROUP_ID
+const WINDOW = Number(__ENV.WINDOW ?? 0)
 if (!GROUP_ID) throw new Error(`GROUP_ID is required; run deno task load group-reads <tier>`)
 const STEPS = [1, 2, 4, 8, 16, 32]
 const STEP_SECONDS = 30
@@ -43,7 +44,7 @@ export function setup() {
 
 export default function ({ users }) {
   const user = users[(__VU - 1) % users.length]
-  readMs.add(fullRead(user, GROUP_ID).ms)
+  readMs.add(fullRead(user, GROUP_ID, WINDOW).ms)
 }
 
 export function teardown({ users }) {

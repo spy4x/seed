@@ -148,6 +148,45 @@ Deno.test({
         expect(await pendingCount(sql)).toBe(0)
         expect(ids.length).toBe(20)
       })
+
+      await t.step("renews the lease while a handler runs past the initial lease", async () => {
+        await sql`DELETE FROM outbox_events`
+        const id = await seedOutboxEvent(sql, groupId, userId, 30)
+        const started = Promise.withResolvers<void>()
+        const finish = Promise.withResolvers<void>()
+        let runs = 0
+
+        const first = new OutboxProcessor(repository, {
+          publish: async () => {
+            runs++
+            started.resolve()
+            await finish.promise
+          },
+        }, { leaseSeconds: 0.4 })
+        const second = new OutboxProcessor(repository, {
+          publish: () => {
+            runs++
+            return Promise.resolve()
+          },
+        }, { leaseSeconds: 0.4 })
+
+        const draining = first.drainOnce()
+        let secondResult
+        try {
+          await started.promise
+          await new Promise((resolve) => setTimeout(resolve, 650))
+          secondResult = await second.drainOnce()
+        } finally {
+          finish.resolve()
+          await draining
+        }
+
+        expect(secondResult).toEqual({ claimed: 0, published: 0, failed: 0 })
+        expect(runs).toBe(1)
+        const row = await outboxState(sql, id)
+        expect(row.attemptCount).toBe(1)
+        expect(row.processedAt).not.toBe(null)
+      })
     } finally {
       await sql.end({ timeout: 5 })
       await dropTestDatabase(admin, schema)

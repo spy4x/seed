@@ -127,15 +127,15 @@ answers from the copy.
 
 ### A window of the newest notes
 
-By default a device keeps every note of a group. `SPA_OFFLINE_WINDOW` (config key `offlineWindow`)
-sets how many of the newest notes it keeps instead; unset, `0` or any value that is not a whole
-number from 1 to 100000 keeps all of them. The device sends `window` only on the pages of a full
-read (from `0`); the server then leaves out the notes below the sequence of the `window`-th newest
-live note, for the page ends too. A pull after the cursor never sends it. Tags are never windowed.
-Up to 25 notes written together share one sequence, so a window may hold up to 24 more than
-`window`. The window is off by default. `GET /api/groups/:groupId/changes?after=0&window=<n>`
-and `group.changes` `{ groupId, after, window }` take the same value; out of range is
-`INVALID_REQUEST`.
+By default a device keeps the newest 10,000 notes of a group. `SPA_OFFLINE_WINDOW` (config key
+`offlineWindow`) sets how many of the newest notes it keeps: `0` keeps every note, a whole number
+from `1` to `100000` sets the window, and unset, empty or invalid values use the default (`10000`).
+The device sends `window` only on the pages of a full read (from `0`); the server then leaves out
+the notes below the sequence of the `window`-th newest live note, for the page ends too. A pull
+after the cursor never sends it. Tags are never windowed. Up to 25 notes written together share one
+sequence, so a window may hold up to 24 more than `window`.
+`GET /api/groups/:groupId/changes?after=0&window=<n>` and `group.changes`
+`{ groupId, after, window }` take the same value; out of range is `INVALID_REQUEST`.
 
 With a window enabled, the online list also reads the first REST page and asks for more as you
 scroll. Even a short copy can lack older notes because a deletion leaves a gap until the next

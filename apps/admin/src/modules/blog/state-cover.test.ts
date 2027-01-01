@@ -67,26 +67,25 @@ function build(answer: Answer) {
 
 it(`maps coverFile alongside coverUrl and coverAlt into originals when loading extras (#3515)`, async () => {
   const original = {
-    ...post,
     id: `0195f0b4-3c1e-7a00-8000-000000000001`,
     title: `Original`,
+    language: `en` as const,
     coverUrl: null,
     coverAlt: `A cover`,
     coverFile: `hero.webp`,
-    translationOf: null,
   }
-  const { state } = build((path) =>
+  const { state, calls } = build((path) =>
     path.endsWith(`/newsletter`)
       ? Promise.resolve(ok({ enabled: false, lists: [], siteUrl: `https://www.example.com` }))
       : path.endsWith(`/topics`)
       ? Promise.resolve(ok({ topics: [] }))
-      : path.endsWith(`/posts`)
-      ? Promise.resolve(
-        ok({ posts: [original], counts: { all: 1, draft: 1, scheduled: 0, published: 0 } }),
-      )
+      : path.startsWith(`/api/admin/blog/originals`)
+      ? Promise.resolve(ok({ originals: [original] }))
       : undefined
   )
   await state.loadExtras()
+  expect(calls).toContain(`GET /api/admin/blog/originals?excludeId=${ID}&excludeLanguage=en`)
+  expect(calls.some((call) => call.includes(`/posts`))).toBe(false)
   expect(state.originals.value).toEqual([{
     id: original.id,
     title: `Original`,
