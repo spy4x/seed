@@ -78,6 +78,7 @@ const FULL: PublicBlogPost = {
   authorName: `Ada Lovelace`,
   authorUrl: null,
   translations: [],
+  video: null,
 }
 
 /** A German post of its own. */
@@ -107,6 +108,7 @@ const GERMAN_FULL: PublicBlogPost = {
   authorName: null,
   authorUrl: null,
   translations: [],
+  video: null,
 }
 
 /** A long post with two sections: long enough for "On this page". */
@@ -465,6 +467,8 @@ describe("a blog post", () => {
     expect(dimmed?.split(`, `)).toEqual([
       `.blog-cover`,
       `.blog-covers img`,
+      `[data-e2e="blog-post-video"] img[src$=".svg"]`,
+      `[data-e2e="blog-post-video"] img[src*=".svg?"]`,
       `[data-e2e="blog-post-body"] > .pc-prose img[src$=".svg"]`,
     ])
     expect(body).toMatch(/<img [^>]*src="\/shots\/drawing\.svg"/)
@@ -1671,5 +1675,155 @@ describe("the comments under a post (#1818)", () => {
     ]
 
     for (const list of asked) expect(list.some((path) => path.endsWith(`/comments`))).toBe(false)
+  })
+})
+
+describe("blog post video", () => {
+  const VIDEO = {
+    youtubeId: `dQw4w9WgXcQ`,
+    title: `Cron jobs walkthrough`,
+    description: `How the worker runs scheduled jobs.`,
+    uploadDate: `2026-10-20T10:00:00.000Z`,
+    durationSeconds: 185,
+    hasThumbnail: true,
+    transcript: `First paragraph.\n\nSecond paragraph.`,
+  }
+
+  it("renders player, thumbnail poster, collapsed transcript and VideoObject instead of cover", async () => {
+    const withVideo: PublicBlogPost = { ...FULL, video: VIDEO }
+    const { get } = await blogSite({
+      "/api/blog/posts": () => Response.json({ posts: [NEWER] }),
+      "/api/blog/posts/cron-jobs": () => Response.json({ post: withVideo, readNext: [] }),
+    })
+    const { status, body } = await get("/blog/cron-jobs")
+    expect(status).toBe(200)
+    expect(body).toContain(`data-e2e="blog-post-video"`)
+    expect(body).toContain(`data-e2e="blog-post-video-player"`)
+    expect(body).toContain(`/blog/video-thumbnails/cron-jobs`)
+    expect(body).toContain(`data-e2e="blog-post-video-transcript"`)
+    expect(body).toContain(`First paragraph.`)
+    expect(body).toContain(`Second paragraph.`)
+    expect(body).not.toContain(`data-e2e="blog-post-cover"`)
+    expect(body).not.toContain(`<iframe`)
+
+    const ld = jsonLdGraph(body)
+    const videoNode = ld.find((node) => node["@type"] === "VideoObject")
+    expect(videoNode).toMatchObject({
+      "@type": "VideoObject",
+      "@id": `${site}/blog/cron-jobs#video`,
+      name: VIDEO.title,
+      description: VIDEO.description,
+      inLanguage: "en",
+      thumbnailUrl: `${site}/blog/video-thumbnails/cron-jobs`,
+      uploadDate: VIDEO.uploadDate,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${VIDEO.youtubeId}`,
+      contentUrl: `https://www.youtube.com/watch?v=${VIDEO.youtubeId}`,
+      duration: "PT3M5S",
+      transcript: VIDEO.transcript,
+    })
+  })
+
+  it("falls back to cover poster when video has no thumbnail, and to external link with no cover", async () => {
+    const coverFallback: PublicBlogPost = {
+      ...FULL,
+      video: { ...VIDEO, hasThumbnail: false, transcript: null },
+    }
+    const { get: getCover } = await blogSite({
+      "/api/blog/posts": () => Response.json({ posts: [NEWER] }),
+      "/api/blog/posts/cron-jobs": () => Response.json({ post: coverFallback, readNext: [] }),
+    })
+    const resCover = await getCover("/blog/cron-jobs")
+    expect(resCover.status).toBe(200)
+    expect(resCover.body).toContain(FULL.coverUrl!)
+    expect(resCover.body).toContain(`data-e2e="blog-post-video-player"`)
+    expect(resCover.body).not.toContain(`data-e2e="blog-post-video-transcript"`)
+
+    const noPoster: PublicBlogPost = {
+      ...FULL,
+      coverUrl: null,
+      coverFile: null,
+      coverAlt: null,
+      video: { ...VIDEO, hasThumbnail: false, transcript: null },
+    }
+    const { get: getLink } = await blogSite({
+      "/api/blog/posts": () => Response.json({ posts: [NEWER] }),
+      "/api/blog/posts/cron-jobs": () => Response.json({ post: noPoster, readNext: [] }),
+    })
+    const resLink = await getLink("/blog/cron-jobs")
+    expect(resLink.status).toBe(200)
+    expect(resLink.body).toContain(`data-e2e="blog-post-video-link"`)
+    expect(resLink.body).toContain(`https://www.youtube.com/watch?v=${VIDEO.youtubeId}`)
+    expect(resLink.body).not.toContain(`data-e2e="blog-post-video-player"`)
+  })
+
+  it("keeps standalone cover and omits VideoObject when post has no video", async () => {
+    const { get } = await blogSite({
+      "/api/blog/posts": () => Response.json({ posts: [NEWER] }),
+      "/api/blog/posts/cron-jobs": () => Response.json({ post: FULL, readNext: [] }),
+    })
+    const { status, body } = await get("/blog/cron-jobs")
+    expect(status).toBe(200)
+    expect(body).toContain(`data-e2e="blog-post-cover"`)
+    expect(body).not.toContain(`data-e2e="blog-post-video"`)
+    expect(jsonLdGraph(body).some((node) => node["@type"] === "VideoObject")).toBe(false)
+  })
+
+  it("allows youtube-nocookie.com in frame-src on blog pages only", async () => {
+    const { securityHeadersMiddleware } = await import("./middleware.ts")
+    const handler = new App<State>()
+      .use(await securityHeadersMiddleware(config))
+      .get("*", () => new Response("ok", { headers: { "content-type": "text/html" } }))
+      .handler()
+    const frameSrc = async (path: string) => {
+      const response = await handler(new Request(`${site}${path}`), info)
+      await response.body?.cancel()
+      return response.headers.get("content-security-policy")?.match(/frame-src [^;]*/)?.[0]
+    }
+    const german = isSiteLanguage("de") ? ["/de/blog/a-post"] : []
+    for (const path of ["/blog", "/blog/a-post", ...german]) {
+      expect(await frameSrc(path)).toBe("frame-src 'self' https://www.youtube-nocookie.com")
+    }
+    for (const path of ["/", "/pricing", "/page"]) {
+      expect(await frameSrc(path)).toBeUndefined()
+    }
+  })
+})
+
+describe("video thumbnail proxy route", () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+  async function thumbApp(answers: Answers) {
+    const { handler: thumb } = await import("./routes/blog/video-thumbnails/[slug].ts")
+    const api = fakeApi(answers)
+    const handler = new App<State>()
+      .use(pageMiddleware(config, api.fetch, () => false))
+      .get("/blog/video-thumbnails/:slug", thumb.GET!)
+      .handler()
+    return (path: string) => handler(new Request(`${site}${path}`), info)
+  }
+
+  it("proxies PNG/JPEG thumbnail bytes with nosniff and cache-control", async () => {
+    const get = await thumbApp({
+      "/api/blog/posts/cron-jobs/video-thumbnail": () =>
+        new Response(PNG, {
+          status: 200,
+          headers: { "content-type": "image/png", "cache-control": "public, max-age=3600" },
+        }),
+    })
+    const response = await get("/blog/video-thumbnails/cron-jobs")
+    expect(response.status).toBe(200)
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
+    expect(response.headers.get("content-type")).toBe("image/png")
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff")
+    expect(response.headers.get("cache-control")).toBe("public, max-age=3600")
+  })
+
+  it("returns 404 for invalid slug and 502 for non-PNG/JPEG content types", async () => {
+    const get = await thumbApp({
+      "/api/blog/posts/html-post/video-thumbnail": () =>
+        new Response("<svg/>", { status: 200, headers: { "content-type": "image/svg+xml" } }),
+    })
+    expect((await get("/blog/video-thumbnails/Not_Valid")).status).toBe(404)
+    expect((await get("/blog/video-thumbnails/html-post")).status).toBe(502)
   })
 })
