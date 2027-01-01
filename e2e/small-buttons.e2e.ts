@@ -37,7 +37,7 @@ test("small buttons are 44 px touch targets on a phone", async ({ page }) => {
     await expect(page).toHaveURL(`${admin}/`)
 
     const runJob = page.locator("[data-e2e^=admin-repeating-run-]").first()
-    await gotoApp(page, `${admin}/jobs`, runJob)
+    await gotoApp(page, `${admin}/jobs?tab=repeating`, runJob)
     await expectTouchTarget(runJob, "Run now")
 
     const publishPost = page.locator("[data-e2e=admin-blog-publish]")
