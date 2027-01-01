@@ -18,9 +18,7 @@ import { GroupRole } from "@domain/groups"
 import { LIST_GLOBALS } from "@ui/shell/list-testing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { membersStore } from "../state/members.ts"
-import { createNotesStore, notesStore } from "../state/notes.ts"
-import { offlineNotes } from "../offline/notes-collection.ts"
-import { layerWith, network, note } from "../offline/offline-notes-fixture.ts"
+import { createNotesStore, notesStore, onlineNotes } from "../state/notes.ts"
 import { onboardingStore } from "../state/onboarding.ts"
 import { selectionStore } from "../state/selection.ts"
 import { sessionState } from "../state/session.ts"
@@ -392,13 +390,29 @@ describe("NotesView", () => {
       }
     })
 
+    /** A list with one row on the device and a second available on reconnect. */
+    function windowedList() {
+      const saved = { ...notesStore.notes.value[0], id: "a" }
+      const state = { up: true, reads: 0 }
+      const store = createNotesStore({
+        ...onlineNotes,
+        readLocal: () => Promise.resolve([saved]),
+        fetchPage(_group, _cursor, _deleted, allowCached = true) {
+          state.reads++
+          if (!state.up && !allowCached) return Promise.reject(new TypeError("Failed to fetch"))
+          return Promise.resolve({
+            notes: state.up ? [saved, { ...saved, id: "b" }] : [saved],
+            windowState: state.up ? "online" : "saved",
+            nextCursor: null,
+          })
+        },
+      })
+      return { store, state, saved }
+    }
+
     it("refreshes saved rows when returning from a note after reconnecting", async () => {
       const original = { ...notesStore }
-      const saved = { ...note("a"), groupId }
-      const { online, net, state } = network([[saved, { ...note("b"), groupId }]])
-      const layer = { ...layerWith({ socket: false }, net), window: 1 }
-      net.server.notes = [saved]
-      const store = createNotesStore(offlineNotes(online, () => layer))
+      const { store, state, saved } = windowedList()
       await store.open(groupId, null)
       state.up = false
       await expect(store.refresh()).rejects.toThrow()
@@ -419,12 +433,8 @@ describe("NotesView", () => {
     for (const path of ["/notes", "/notes?q=absent"]) {
       it(`offers manual retry after remounting a saved list online at ${path}`, async () => {
         const original = { ...notesStore }
-        const saved = { ...note("a"), groupId }
-        const { online, net, state } = network([[saved, { ...note("b"), groupId }]])
-        const layer = { ...layerWith({ socket: false }, net), window: 1 }
-        await layer.seed([saved], groupId)
+        const { store, state, saved } = windowedList()
         state.up = false
-        const store = createNotesStore(offlineNotes(online, () => layer))
         await store.open(groupId, null)
         await store.open(groupId, saved.id)
         let request: Promise<void> | undefined
