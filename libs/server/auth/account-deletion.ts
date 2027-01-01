@@ -49,6 +49,7 @@ import { GroupRole } from "@domain/groups"
 import { INVITATION_EVENTS } from "../groups/invitation-revocation.ts"
 import { writeAuditEvent } from "../groups/audit.ts"
 import { recordAccessChange } from "../groups/group-change-log.ts"
+import { LARGE_ROWS_PER_SEQUENCE } from "../groups/group-changes.ts"
 import { notifyOwnershipReceived } from "../groups/group-notifications.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
 import { handOverBilling } from "../billing/handover.ts"
@@ -283,7 +284,7 @@ export async function hardDeleteAccount(
 }
 
 /** The rows of `table` that name `userId` in one of its author columns. */
-function authoredBy(
+export function authoredBy(
   tx: postgres.TransactionSql,
   { table, authorColumns }: AuthoredTable,
   userId: number,
@@ -292,6 +293,22 @@ function authoredBy(
     (any, column) => tx`${any} OR ${tx(`${table}.${column}`)} = ${userId}`,
     tx`FALSE`,
   )
+}
+
+/** The assignments that put `heirId` in the author columns of a row of `table` naming `userId`. */
+export function authorsReplaced(
+  tx: postgres.TransactionSql,
+  { table, authorColumns: [first, ...others] }: AuthoredTable,
+  userId: number,
+  heirId: number | null,
+) {
+  const replaced = (column: string) => {
+    const author = tx(`${table}.${column}`)
+    return tx`${
+      tx(column)
+    } = CASE WHEN ${author} = ${userId} THEN ${heirId}::int ELSE ${author} END`
+  }
+  return others.reduce((set, column) => tx`${set}, ${replaced(column)}`, replaced(first))
 }
 
 /** The ids of the groups holding a row of `tables` that `userId` wrote, as a subquery. */
@@ -331,8 +348,9 @@ export async function lockOwnedAndAuthoredGroups(
 
 /**
  * Empties `userId` as author of every listed row in the remaining groups and gives each row with a
- * `change_sequence` its group's next one, one per group, so devices pull it. No outbox row, which
- * would need a live actor: devices see the higher sequence in the groups list at their next check.
+ * `change_sequence` a new one of its group, so devices pull it: each `LARGE_ROWS_PER_SEQUENCE` rows
+ * of a table, in the order of their old sequence, share one, and the newest take the group's last.
+ * No outbox row, which would need a live actor: devices see the higher sequence in the groups list at their next check.
  * Rows that go with their user are left to their foreign key.
  *
  * The author columns, `groups.created_by_user_id` included, are emptied here and not left to
@@ -347,33 +365,50 @@ export async function stampAuthoredRows(
 ): Promise<void> {
   const kept = tables.filter((entry) => !entry.deletedWithUser)
   const sequenced = kept.filter((entry) => entry.hasChangeSequence)
+  // The sequences each group's rows take: as many as its table with the most rows needs.
+  const taken = sequenced.reduce(
+    (counts, entry) =>
+      tx`${counts} UNION ALL
+        SELECT group_id, ceil(count(*) / ${LARGE_ROWS_PER_SEQUENCE}::numeric)::int
+        FROM ${tx(entry.table)} WHERE ${authoredBy(tx, entry, userId)} GROUP BY group_id`,
+    tx`SELECT NULL::uuid AS group_id, 0 AS sequences WHERE FALSE`,
+  )
   await tx`
     UPDATE groups g SET
-      next_change_sequence = g.next_change_sequence + (s.group_id IS NOT NULL)::int,
+      next_change_sequence = g.next_change_sequence + COALESCE(s.sequences, 0),
       created_by_user_id = NULLIF(g.created_by_user_id, ${userId}),
       deleted_actor_active = g.deleted_actor_active + COALESCE(a.windows, '{}'),
       deleted_actors_together = g.deleted_actors_together +
         (g.deleted_actor_active * COALESCE(a.windows, '{}'))
-    FROM (${authoredGroupIds(tx, sequenced, userId)}) s(group_id)
+    FROM (
+      SELECT group_id, max(sequences) AS sequences FROM (${taken}) AS counts GROUP BY group_id
+    ) s
     FULL JOIN (${deletedActorActivity(tx, userId)}) a USING (group_id)
     WHERE g.id = COALESCE(s.group_id, a.group_id)
   `
   for (const entry of kept) {
-    const { table, authorColumns: [first, ...others], hasChangeSequence } = entry
-    const cleared = (column: string) =>
-      tx`${tx(column)} = NULLIF(${tx(`${table}.${column}`)}, ${userId})`
-    const emptied = others.reduce(
-      (set, column) => tx`${set}, ${cleared(column)}`,
-      cleared(first),
-    )
+    const { table, hasChangeSequence } = entry
+    const emptied = authorsReplaced(tx, entry, userId, null)
+    const own = authoredBy(tx, entry, userId)
+    if (!hasChangeSequence) {
+      await tx`UPDATE ${tx(table)} SET ${emptied} WHERE ${own}`
+      continue
+    }
+    // Counted back from the group's last sequence, so a table with fewer rows ends there too.
     await tx`
-      UPDATE ${tx(table)} SET ${emptied}
-      ${
-      hasChangeSequence
-        ? tx`, change_sequence = groups.next_change_sequence - 1 FROM groups
-            WHERE groups.id = ${tx(`${table}.group_id`)} AND`
-        : tx`WHERE`
-    } (${authoredBy(tx, entry, userId)})
+      UPDATE ${tx(table)} SET ${emptied}, change_sequence = stamped.sequence
+      FROM (
+        SELECT ${tx(`${table}.id`)}, groups.next_change_sequence - 1 - (
+          row_number() OVER (
+            PARTITION BY groups.id
+            ORDER BY ${tx(`${table}.change_sequence`)} DESC, ${tx(`${table}.id`)} DESC
+          ) - 1
+        ) / ${LARGE_ROWS_PER_SEQUENCE}::int AS sequence
+        FROM ${tx(table)}
+        INNER JOIN groups ON groups.id = ${tx(`${table}.group_id`)}
+        WHERE ${own}
+      ) AS stamped
+      WHERE ${tx(`${table}.id`)} = stamped.id
     `
   }
 }
