@@ -62,8 +62,9 @@ export interface AdminSearchScreenProps {
 
 /**
  * Operator screen showing aggregated search palette queries, zero-result queries to turn into
- * aliases or features, and picked result positions. All query text is untrusted user input and
- * renders strictly as plain text inside `<bdi dir="auto">`.
+ * aliases or features, and picked result positions. All query text is untrusted user input:
+ * Found nothing renders it as plain text inside `<bdi dir="auto">`, and Top searches renders it
+ * as plain text inside `RankedBars`.
  */
 export function AdminSearchScreen(props: AdminSearchScreenProps): JSX.Element {
   const { days, response, onPeriod, onRefresh } = props

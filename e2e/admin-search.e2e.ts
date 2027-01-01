@@ -115,13 +115,12 @@ test(`operator sees SPA palette searches in Top searches and Found nothing, and 
     const clipboard = await ops.evaluate(() => navigator.clipboard.readText())
     expect(clipboard).toBe(missQuery)
 
-    // 4. Verify 390 px mobile layout has no horizontal overflow and capture one screenshot.
+    // 4. Verify 390 px mobile layout has no horizontal overflow.
     await ops.setViewportSize({ width: 390, height: 844 })
     const overflow = await ops.evaluate(
       () => document.documentElement.scrollWidth - globalThis.innerWidth,
     )
     expect(overflow).toBeLessThanOrEqual(0)
-    await ops.screenshot({ path: `/tmp/tmp.jAyNYr6dvk/admin-search-390.png`, fullPage: true })
   } finally {
     await admin?.close()
     await cleanup(request, operatorEmail)

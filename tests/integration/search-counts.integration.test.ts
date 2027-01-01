@@ -107,6 +107,7 @@ Deno.test("search insights: filters inclusive UTC day windows and orders rows de
     await sql`
       INSERT INTO search_counts (day, query, sessions, empty, picked, picked_1, picked_2, picked_3, picked_4_plus)
       VALUES
+        (current_date, 'picked-only', 3, 0, 2, 2, 0, 0, 0),
         (current_date, 'zebra', 3, 2, 1, 1, 0, 0, 0),
         (current_date, 'alpha', 3, 2, 1, 0, 1, 0, 0),
         (current_date - 1, 'middle', 5, 2, 2, 1, 0, 1, 0),
@@ -116,11 +117,11 @@ Deno.test("search insights: filters inclusive UTC day windows and orders rows de
     `
 
     const r7 = await readSearchInsights(sql, 7)
-    expect(r7.totalSessions).toBe(15)
+    expect(r7.totalSessions).toBe(18)
     expect(r7.totalEmpty).toBe(10)
-    expect(r7.totalPicked).toBe(4)
-    expect(r7.pickedPositions).toEqual({ first: 2, second: 1, third: 1, fourthPlus: 0 })
-    // Found nothing: empty DESC, lastDay DESC, query ASC
+    expect(r7.totalPicked).toBe(6)
+    expect(r7.pickedPositions).toEqual({ first: 4, second: 1, third: 1, fourthPlus: 0 })
+    // Found nothing: empty DESC, lastDay DESC, query ASC (picked-only has empty=0 so it stays out)
     expect(r7.foundNothing).toEqual([
       { query: `edge7`, count: 4, lastDay: sixDaysAgo },
       { query: `alpha`, count: 2, lastDay: today },
@@ -133,17 +134,18 @@ Deno.test("search insights: filters inclusive UTC day windows and orders rows de
       { query: `middle`, count: 5, picked: 2 },
       { query: `edge7`, count: 4, picked: 0 },
       { query: `alpha`, count: 3, picked: 1 },
+      { query: `picked-only`, count: 3, picked: 2 },
       { query: `zebra`, count: 3, picked: 1 },
     ])
-    expect(r7.topSearchesTotal).toBe(4)
+    expect(r7.topSearchesTotal).toBe(5)
 
     const r30 = await readSearchInsights(sql, 30)
-    expect(r30.totalSessions).toBe(25)
+    expect(r30.totalSessions).toBe(28)
     expect(r30.pickedPositions.fourthPlus).toBe(5)
     expect(r30.foundNothingTotal).toBe(5)
 
     const r90 = await readSearchInsights(sql, 90)
-    expect(r90.totalSessions).toBe(45)
+    expect(r90.totalSessions).toBe(48)
     expect(r90.foundNothingTotal).toBe(6)
   })
 })

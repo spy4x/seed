@@ -38,7 +38,8 @@ characters, answers 400.
 ## Turn it off
 
 A product that holds private data sets `SEARCH_INSIGHTS=false` in the env file
-([Settings](settings.md)). The route is then not mounted and answers 404, and compose passes
+([Settings](settings.md)). `POST /api/search-events` is then not mounted and answers 404, while
+`GET /api/admin/search-insights` stays mounted and answers `{ state: "off" }`, and compose passes
 `SPA_SEARCH_INSIGHTS` so the SPA stops sending events too. Anything else, unset included, keeps it
 on.
 
