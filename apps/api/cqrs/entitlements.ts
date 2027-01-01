@@ -16,6 +16,7 @@ export const entitlementGate = createEntitlementGate(
     planOf: createPlanOf(db.billing, billingSetup),
     roleOf: memberRole(db.group),
     usage: limitUsageOf(sql),
+    exists: { maxNotes: async (groupId, id) => (await db.note.get(groupId, id)) !== null },
   },
   ENTITLEMENT_NEEDS,
 )

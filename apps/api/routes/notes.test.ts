@@ -120,6 +120,9 @@ describe("notes route", () => {
     const response = await request("GET", `${groupId}/notes`)
 
     expect(response.status).toBe(401)
-    expect((await apiError(response)).reason).toBe("AUTH_REQUIRED")
+    expect(await apiError(response)).toMatchObject({
+      reason: "AUTH_REQUIRED",
+      message: "Authentication required",
+    })
   })
 })

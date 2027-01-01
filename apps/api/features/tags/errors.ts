@@ -83,8 +83,11 @@ export function tagErrorResponse(c: Context<APIContext>, error: unknown): Respon
       ? IDEMPOTENCY_CODES[error.code]
       : "INTERNAL_ERROR"
   const definition = ERROR_DEFINITIONS[code]
+  const message = error instanceof TagFeatureError && error.code === "INVALID_REQUEST"
+    ? error.message || definition.message
+    : definition.message
   return errorResponse(c, codeForStatus(definition.status), {
-    message: definition.message,
+    message,
     reason: code,
     status: definition.status,
     fields: fieldsOf(error),
