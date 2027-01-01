@@ -1974,9 +1974,9 @@ export default {
   "ProfileAccount.pendingEmail": "العنوان الجديد <email>{email}</email> بانتظار رمزه.",
   "ProfileExport.asking": "جارٍ الطلب…",
   "ProfileExport.never":
-    "ملف ZIP يضم ملفك الشخصي ومجموعاتك وملاحظاتك بصيغتي JSON وCSV. يستغرق تجهيزه بضع دقائق، وسنراسلك بالبريد حين يجهز.",
+    "ملف ZIP يضم بيانات حسابك بصيغتي JSON وCSV، بما فيها ملفك الشخصي ومجموعاتك وملاحظاتك. يستغرق تجهيزه بضع دقائق، وسنراسلك بالبريد حين يجهز.",
   "ProfileExport.neverPlain":
-    "ملف ZIP يضم ملفك الشخصي ومجموعاتك بصيغتي JSON وCSV. يستغرق تجهيزه بضع دقائق، وسنراسلك بالبريد حين يجهز.",
+    "ملف ZIP يضم بيانات حسابك بصيغتي JSON وCSV، بما فيها ملفك الشخصي ومجموعاتك. يستغرق تجهيزه بضع دقائق، وسنراسلك بالبريد حين يجهز.",
   "ProfileExport.download": "تنزيل بياناتي",
   "ProfileExport.preparing": "نجهّز ملفك الآن. سنراسلك بالبريد ونرسل إشعارًا حين يجهز.",
   "ProfileExport.ready": "<hidden>ملفك جاهز. </hidden>جاهز: {size}، حتى <day></day>.",
@@ -2432,8 +2432,8 @@ export default {
   "Search.openNotifications": "فتح الإشعارات",
   "Search.openProfile": "فتح الملف الشخصي",
   "Search.downloadData": "تنزيل بياناتي",
-  "Search.downloadDetail": "ملف ZIP يضم ملفك الشخصي ومجموعاتك وملاحظاتك",
-  "Search.downloadDetailPlain": "ملف ZIP يضم ملفك الشخصي ومجموعاتك",
+  "Search.downloadDetail": "ملف ZIP يضم بيانات حسابك، بما فيها الملف الشخصي والمجموعات والملاحظات",
+  "Search.downloadDetailPlain": "ملف ZIP يضم بيانات حسابك، بما فيها الملف الشخصي والمجموعات",
   "Search.changePicture": "تغيير صورة الملف الشخصي",
   "Search.turnOffTwoFactor": "إيقاف التحقق بخطوتين",
   "Search.feedback": "إرسال ملاحظاتك",

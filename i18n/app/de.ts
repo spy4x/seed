@@ -1734,9 +1734,9 @@ export default {
   "ProfileAccount.pendingEmail": "Die neue Adresse <email>{email}</email> wartet auf ihren Code.",
   "ProfileExport.asking": "Wird angefordert …",
   "ProfileExport.never":
-    "Eine ZIP-Datei mit deinem Profil, deinen Gruppen und Notizen als JSON- und CSV-Dateien. Das dauert ein paar Minuten, und wir schicken dir eine E-Mail, sobald sie fertig ist.",
+    "Eine ZIP-Datei mit deinen Kontodaten als JSON- und CSV-Dateien, einschließlich Profil, Gruppen und Notizen. Das dauert ein paar Minuten, und wir schicken dir eine E-Mail, sobald sie fertig ist.",
   "ProfileExport.neverPlain":
-    "Eine ZIP-Datei mit deinem Profil und deinen Gruppen als JSON- und CSV-Dateien. Das dauert ein paar Minuten, und wir schicken dir eine E-Mail, sobald sie fertig ist.",
+    "Eine ZIP-Datei mit deinen Kontodaten als JSON- und CSV-Dateien, einschließlich Profil und Gruppen. Das dauert ein paar Minuten, und wir schicken dir eine E-Mail, sobald sie fertig ist.",
   "ProfileExport.download": "Meine Daten herunterladen",
   "ProfileExport.preparing":
     "Deine Datei wird vorbereitet. Sobald sie fertig ist, bekommst du eine E-Mail und eine Benachrichtigung.",
@@ -2207,8 +2207,10 @@ export default {
   "Search.openNotifications": "Benachrichtigungen öffnen",
   "Search.openProfile": "Profil öffnen",
   "Search.downloadData": "Meine Daten herunterladen",
-  "Search.downloadDetail": "Eine ZIP-Datei mit deinem Profil, deinen Gruppen und Notizen",
-  "Search.downloadDetailPlain": "Eine ZIP-Datei mit deinem Profil und deinen Gruppen",
+  "Search.downloadDetail":
+    "Eine ZIP-Datei mit deinen Kontodaten, einschließlich Profil, Gruppen und Notizen",
+  "Search.downloadDetailPlain":
+    "Eine ZIP-Datei mit deinen Kontodaten, einschließlich Profil und Gruppen",
   "Search.changePicture": "Profilbild ändern",
   "Search.turnOffTwoFactor": "Zwei-Faktor-Schutz ausschalten",
   "Search.feedback": "Feedback senden",

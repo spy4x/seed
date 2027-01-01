@@ -1442,9 +1442,9 @@ export default {
   "ProfileAccount.pendingEmail": "新邮箱<email>{email}</email>正在等待验证码。",
   "ProfileExport.asking": "正在申请…",
   "ProfileExport.never":
-    "一个 ZIP 文件，包含你的个人资料、群组和笔记（JSON 和 CSV 格式）。准备需要几分钟，完成后我们会发邮件通知你。",
+    "一个 ZIP 文件，包含你的账号数据（JSON 和 CSV 格式），其中包括个人资料、群组和笔记。准备需要几分钟，完成后我们会发邮件通知你。",
   "ProfileExport.neverPlain":
-    "一个 ZIP 文件，包含你的个人资料和群组（JSON 和 CSV 格式）。准备需要几分钟，完成后我们会发邮件通知你。",
+    "一个 ZIP 文件，包含你的账号数据（JSON 和 CSV 格式），其中包括个人资料和群组。准备需要几分钟，完成后我们会发邮件通知你。",
   "ProfileExport.download": "下载我的数据",
   "ProfileExport.preparing": "正在准备你的文件。准备好后，我们会给你发邮件和通知。",
   "ProfileExport.ready": "<hidden>你的文件已准备好。</hidden>已就绪：{size}，有效期至<day></day>。",
@@ -1833,8 +1833,8 @@ export default {
   "Search.openNotifications": "打开通知",
   "Search.openProfile": "打开个人资料",
   "Search.downloadData": "下载我的数据",
-  "Search.downloadDetail": "包含你的个人资料、群组和笔记的 ZIP 文件",
-  "Search.downloadDetailPlain": "包含你的个人资料和群组的 ZIP 文件",
+  "Search.downloadDetail": "包含你的账号数据的 ZIP 文件，其中包括个人资料、群组和笔记",
+  "Search.downloadDetailPlain": "包含你的账号数据的 ZIP 文件，其中包括个人资料和群组",
   "Search.changePicture": "更换头像",
   "Search.turnOffTwoFactor": "关闭双重验证",
   "Search.feedback": "发送反馈",

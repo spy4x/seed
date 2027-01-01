@@ -1647,9 +1647,9 @@ export default {
   "ProfileAccount.pendingEmail": "New address <email>{email}</email> is waiting for its code.",
   "ProfileExport.asking": "Requesting…",
   "ProfileExport.never":
-    "A ZIP of your profile, groups and notes as JSON and CSV files. It takes a few minutes, and we'll email you when it's ready.",
+    "A ZIP of your account data as JSON and CSV files, including your profile, groups and notes. It takes a few minutes, and we'll email you when it's ready.",
   "ProfileExport.neverPlain":
-    "A ZIP of your profile and groups as JSON and CSV files. It takes a few minutes, and we'll email you when it's ready.",
+    "A ZIP of your account data as JSON and CSV files, including your profile and groups. It takes a few minutes, and we'll email you when it's ready.",
   "ProfileExport.download": "Download my data",
   "ProfileExport.preparing":
     "Preparing your file. We'll email you and send a notification when it's ready.",
@@ -2083,8 +2083,8 @@ export default {
   "Search.openNotifications": "Open notifications",
   "Search.openProfile": "Open profile",
   "Search.downloadData": "Download my data",
-  "Search.downloadDetail": "A ZIP of your profile, groups and notes",
-  "Search.downloadDetailPlain": "A ZIP of your profile and groups",
+  "Search.downloadDetail": "A ZIP of your account data, including profile, groups and notes",
+  "Search.downloadDetailPlain": "A ZIP of your account data, including profile and groups",
   "Search.changePicture": "Change profile picture",
   "Search.turnOffTwoFactor": "Turn off two-factor sign-in",
   "Search.feedback": "Send feedback",
