@@ -12,6 +12,11 @@ services:
       start_period: 40s
   
   api:
+    # Here and on the other app services, not in compose.shared.yml: development may run as another
+    # user (DEV_USER, root under rootless Podman), which would lose file access.
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     build:
       # Source deploys have a commit but no release tag. Keep both fields empty without Git.
       args: &server-build
@@ -57,6 +62,9 @@ services:
       - "traefik.http.routers.http-${PROJECT}.service=noop@internal"
 
   worker:
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     build:
       args: *server-build
 
@@ -70,6 +78,9 @@ services:
       - "traefik.http.routers.files-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}"
 
   spa:
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     networks:
       - proxy
       - default
@@ -124,6 +135,9 @@ services:
 
   # Only with COMPOSE_PROFILES=mpa. Overrides compose.shared.yml's mpa-${PROJECT} router by name.
   mpa:
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     labels:
       - "traefik.docker.network=proxy"
       - "traefik.http.routers.mpa-${PROJECT}.entrypoints=websecure"
@@ -153,6 +167,9 @@ services:
   # Only with COMPOSE_PROFILES=admin. Overrides compose.shared.yml's admin routers by name. No
   # old-host redirect: the admin app has had no other host.
   admin:
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     labels:
       - "traefik.docker.network=proxy"
       - "traefik.http.routers.admin-${PROJECT}.entrypoints=websecure"
