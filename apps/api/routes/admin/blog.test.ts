@@ -15,7 +15,12 @@ import {
 } from "../../_testing/mutation-requests.ts"
 import { createAdminRoute } from "./+routes.ts"
 import { ADMIN_API_MODULES } from "./registry.ts"
-import { type AdminBlogService, blogNewsletterEnabled, createAdminBlogRoutes } from "./blog.ts"
+import {
+  type AdminBlogService,
+  BLOG_BODY_MAX_BYTES,
+  blogNewsletterEnabled,
+  createAdminBlogRoutes,
+} from "./blog.ts"
 import { apiError } from "../../_testing/api-error.ts"
 
 const ID = `01a1658a-5fe7-7ab6-8e4a-0ad1c6ed703d`
@@ -521,5 +526,21 @@ describe(`blogNewsletterEnabled`, () => {
     expect(
       blogNewsletterEnabled({ secret: `s`, previousSecrets: [], siteUrl: `https://example.com` }),
     ).toBe(true)
+  })
+})
+
+describe(`operator area: blog body limit`, () => {
+  it(`answers 400 INVALID_REQUEST with the post-too-long message over BLOG_BODY_MAX_BYTES without calling the service`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `POST`, `/preview`, {
+      bodyMd: `a`.repeat(BLOG_BODY_MAX_BYTES + 1),
+    })
+
+    expect(response.status).toBe(400)
+    expect(await apiError(response)).toMatchObject({
+      reason: `INVALID_REQUEST`,
+      message: `This post is too long to save.`,
+    })
+    expect(calls).toEqual([])
   })
 })

@@ -1,11 +1,10 @@
 import { type Context, Hono } from "hono"
 import type { MiddlewareHandler } from "hono"
-import { type } from "arktype"
 import type postgres from "postgres"
 import { isUuid } from "@spy4x/platform/universal/uuid"
-import { JSON_BODY_WRONG_TYPE, readJsonBody } from "@spy4x/server/http/bounded-body"
 import { serveFile } from "@spy4x/server/static"
 import { join } from "@std/path"
+import { createAdminBodyReader } from "./read-body.ts"
 import {
   type AdminBlogListResponse,
   BLOG_SEARCH_MAX_LENGTH,
@@ -121,32 +120,11 @@ function invalid(message: string): BlogError {
 }
 
 /** Reads and checks the request's JSON body against `schema`; throws `INVALID_REQUEST`. */
-async function readBody<T>(
-  c: Context<APIContext>,
-  schema: (input: unknown) => T | type.errors,
-): Promise<T> {
-  let refused: BlogError | undefined
-  let body: unknown
-  try {
-    body = await readJsonBody(c, {
-      maxBytes: BLOG_BODY_MAX_BYTES,
-      requireJsonContentType: true,
-      toError: ({ status }) =>
-        refused = invalid(
-          status === 415
-            ? JSON_BODY_WRONG_TYPE
-            : status === 413
-            ? `This post is too long to save.`
-            : `Request body must be JSON`,
-        ),
-    })
-  } catch (_error) {
-    throw refused ?? invalid(`Request body must be JSON`)
-  }
-  const checked = schema(body)
-  if (checked instanceof type.errors) throw invalid(checked.summary)
-  return checked
-}
+const readBody = createAdminBodyReader({
+  maxBytes: BLOG_BODY_MAX_BYTES,
+  invalid,
+  tooLargeMessage: `This post is too long to save.`,
+})
 
 /** The status a refusal answers with. */
 function statusOf(error: BlogError): 400 | 404 | 409 {

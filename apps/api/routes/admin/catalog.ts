@@ -1,11 +1,10 @@
 import { type Context, Hono } from "hono"
 import type { MiddlewareHandler } from "hono"
-import { type } from "arktype"
 import type postgres from "postgres"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import { PayloadTooLargeError, readBoundedBody, readContentLength } from "@spy4x/net/bounded-body"
-import { JSON_BODY_WRONG_TYPE, readJsonBody } from "@spy4x/server/http/bounded-body"
 import { matchesContentType, SNIFF_BYTES } from "@spy4x/server/storage"
+import { createAdminBodyReader } from "./read-body.ts"
 import {
   type AdminCatalogResponse,
   CATALOG_PHOTO_MAX_BYTES,
@@ -183,26 +182,7 @@ function invalid(message: string, field: string | null = null): CatalogError {
 }
 
 /** Reads and checks the request's JSON body against `schema`; throws `INVALID_REQUEST`. */
-async function readBody<T>(
-  c: Context<APIContext>,
-  schema: (input: unknown) => T | type.errors,
-): Promise<T> {
-  let refused: CatalogError | undefined
-  let body: unknown
-  try {
-    body = await readJsonBody(c, {
-      maxBytes: CATALOG_BODY_MAX_BYTES,
-      requireJsonContentType: true,
-      toError: ({ status }) =>
-        refused = invalid(status === 415 ? JSON_BODY_WRONG_TYPE : `Request body must be JSON`),
-    })
-  } catch (_error) {
-    throw refused ?? invalid(`Request body must be JSON`)
-  }
-  const checked = schema(body)
-  if (checked instanceof type.errors) throw invalid(checked.summary)
-  return checked
-}
+const readBody = createAdminBodyReader({ maxBytes: CATALOG_BODY_MAX_BYTES, invalid })
 
 /** The status a refusal answers with. */
 function statusOf(error: CatalogError): 400 | 404 | 409 | 413 | 415 | 429 | 502 {
