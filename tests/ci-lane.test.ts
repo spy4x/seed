@@ -8,6 +8,7 @@
 
 import { expect } from "@std/expect"
 import { parse } from "@std/yaml"
+import { list, runs, runsFor, type Step } from "./woodpecker-when.ts"
 
 const read = (name: string) =>
   Deno.readTextFile(new URL(`../.woodpecker/${name}.yml`, import.meta.url))
@@ -53,4 +54,16 @@ for (const name of [`ci`, `ci-browser`]) {
 
 Deno.test("release.yml takes the reserved lane, and no agent on a shared machine, because it holds tokens", async () => {
   expect(labels(await read(`release`), `tag`, ``)).toEqual({ lane: `now/` })
+})
+
+Deno.test(`translations runs only on release tags, after install, with --strict`, async () => {
+  const ci = parse(await read(`ci`)) as { steps?: Record<string, Step> }
+  const step = ci.steps?.translations
+  expect(step).toBeDefined()
+  expect(list(step!.depends_on)).toEqual([`install`])
+  expect(runs(step!, `deno task i18n:pending --strict`)).toBe(true)
+  expect(runsFor(step!, `tag`, `main`)).toBe(true)
+  for (const event of [`pull_request`, `pull_request_metadata`, `push`, `cron`]) {
+    expect({ event, runs: runsFor(step!, event, `main`) }).toEqual({ event, runs: false })
+  }
 })
