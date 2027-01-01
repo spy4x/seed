@@ -119,18 +119,21 @@ editing a manifest by hand, and commit `deno.lock`.
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
 --filter=429`. `--verbose`, or `CI=true` as in CI, prints the whole output of every run. The test
-groups and their permissions are in `infra/scripts/test.ts`. Source scans in `tests/` share one
-process and the union of their read paths. Scans that need the whole checkout, tests eligible for
-`--related` and tests without permissions each have a separate group. In the app groups each test
-file has Web Lock names of its own (`infra/scripts/test-locks.ts`), because a parallel run shares
-one lock table, and a file that ends while it waits for a lock can leave that lock held. A full
-run fails at once and names each test file in no group, so a new test never skips silently. It
-names a shell test (`*.test.sh`) that no CI step runs too: CI runs those directly in
-`infra/scripts/` (`bash infra/scripts/shell-tests.sh` here, with `jq` and `rsync`; in Seed's own
-repository only, on GitHub) and `infra/backup/restore.test.sh`. On
-a CI pull request, `deno task test` and `deno task test:integration` run only the test files a
-change can affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without
-those CI variables, runs them all by default.
+groups and their permissions are in `infra/scripts/test.ts`. A new test file gets the permissions of
+the group that runs its folder, with no edit there. One that needs others is named once, in the
+group that has them, and its folder then leaves it out. Source scans are the default in `tests/`:
+they share one process and the union of their read paths, so a scan that reads another path adds it
+there. Scans that need the whole checkout, tests eligible for `--related` and tests without
+permissions each have a separate group. In the app groups each test file has Web Lock names of its
+own (`infra/scripts/test-locks.ts`), because a parallel run shares one lock table, and a file that
+ends while it waits for a lock can leave that lock held. A full run fails at once and names each
+test file in no group, so a new test never skips silently, and each file that two groups name or
+that does not exist. It names a shell test (`*.test.sh`) that no CI step runs too: CI runs those
+directly in `infra/scripts/` (`bash infra/scripts/shell-tests.sh` here, with `jq` and `rsync`; in
+Seed's own repository only, on GitHub) and `infra/backup/restore.test.sh`. On a CI pull request,
+`deno task test` and `deno task test:integration` run only the test files a change can affect
+([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without those CI variables, runs
+them all by default.
 
 A group of a full run is killed after 25 minutes. A group that was killed, or ended without `deno
 test`'s summary, prints lines starting `Stopped:` with its paths, the cause and the last test Deno

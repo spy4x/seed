@@ -19,7 +19,8 @@
  *   signal.
  * - File or folder paths (`deno task test apps/api/routes/auth.test.ts --filter=429`): runs them
  *   with their group's permissions and prints everything. Other `-` arguments go to `deno test`.
- * - A full run first fails, naming each one, when a test file in the repository is in no group.
+ * - A full run first fails, naming each one, when a test file in the repository is in no group, or a
+ *   group names a file that another group names too or that does not exist.
  * - `--runs-all` as the first argument: reads paths from stdin, one per line, and prints what the
  *   pre-push hook does for them (`pushPlan`). The hook asks this way.
  * - On a pull request in CI or with `--changed` locally, eligible groups run only tests whose
@@ -31,12 +32,13 @@ import { ANSI, missingCounts, type Run, stoppedOf, SUMMARY } from "./test-stoppe
 import { failuresIn, failuresOf } from "./test-failures.ts"
 import { pushPlan } from "./test-readers.ts"
 
-/** One `deno test` run: its permission flags and the files and folders it tests. */
+/**
+ * One `deno test` run: its permission flags and the files and folders it tests. A path that another
+ * group names inside one of these folders runs in that group only.
+ */
 export interface TestGroup {
   flags: string[]
   paths: string[]
-  /** Paths under `paths` that another group tests. */
-  ignore?: string[]
   /** Runs without `--parallel`, alone, once every other group is done. */
   serial?: boolean
 }
@@ -59,6 +61,10 @@ const APP_FLAGS = [
   `--preload=infra/scripts/test-locks.ts`,
 ]
 
+/**
+ * Which permissions each test file gets. A folder is the default for the files in it. A test that
+ * needs other permissions is named once, in the group that has them.
+ */
 export const GROUPS: TestGroup[] = [
   {
     flags: APP_FLAGS,
@@ -71,11 +77,6 @@ export const GROUPS: TestGroup[] = [
       `libs`,
       `e2e/fixtures`,
       `docs/screenshots`,
-    ],
-    ignore: [
-      ...TIMING_SENSITIVE,
-      `apps/api/middlewares/open-reads-server.test.ts`,
-      `apps/api/socket-port.test.ts`,
     ],
   },
   // Runs the API's two servers on loopback ports and opens sockets to them.
@@ -96,13 +97,13 @@ export const GROUPS: TestGroup[] = [
       `--allow-read=.`,
     ],
     paths: [`apps/mpa`, `tests/admin-modules.test.ts`],
-    ignore: [`apps/mpa/changelog-start.test.ts`],
   },
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=git`, `--allow-env=GIT_DIR`],
     paths: [`apps/mpa/changelog-start.test.ts`],
   },
-  // These scans always run together on a pull request. Limit reads to their combined inputs.
+  // The default for a test in tests/: a source scan. They always run together on a pull request.
+  // Limit reads to their combined inputs.
   {
     flags: [
       `--allow-read=apps,libs,e2e,docs,deno.jsonc,Dockerfile.base,.dockerignore,.gitignore,` +
@@ -113,58 +114,7 @@ export const GROUPS: TestGroup[] = [
       `.woodpecker/e2e-full.yml,.woodpecker/e2e-switched.yml,` +
       `.woodpecker/release.yml,.woodpecker/deploy.yml.example,tests,playwright.config.ts`,
     ],
-    paths: [
-      `tests/api-error-shape.test.ts`,
-      `tests/api-files-switch.test.ts`,
-      `tests/api-notes-switch.test.ts`,
-      `tests/api-operation-budget.test.ts`,
-      `tests/api-spa-switch.test.ts`,
-      `tests/brand-fonts.test.ts`,
-      `tests/ci-browser-paths.test.ts`,
-      `tests/ci-browser-tests.test.ts`,
-      `tests/ci-runtimes.test.ts`,
-      `tests/compose-admin.test.ts`,
-      `tests/compose-api-env.test.ts`,
-      `tests/compose-assetlinks.test.ts`,
-      `tests/compose-oauth.test.ts`,
-      `tests/compose-deno-dir.test.ts`,
-      `tests/compose-errors.test.ts`,
-      `tests/compose-exposure.test.ts`,
-      `tests/compose-images.test.ts`,
-      `tests/compose-migrate.test.ts`,
-      `tests/compose-mpa.test.ts`,
-      `tests/compose-postgres.test.ts`,
-      `tests/compose-profiles.test.ts`,
-      `tests/compose-runtime.test.ts`,
-      `tests/console-calls.test.ts`,
-      `tests/data-export-tables.test.ts`,
-      `tests/dockerfile-base.test.ts`,
-      `tests/dockerignore.test.ts`,
-      `tests/docs-map.test.ts`,
-      `tests/e2e-run-scripts.test.ts`,
-      `tests/e2e-screen-map.test.ts`,
-      `tests/e2e-spec-location.test.ts`,
-      `tests/foreign-key-indexes.test.ts`,
-      `tests/gitignore.test.ts`,
-      `tests/layer-boundary.test.ts`,
-      `tests/native-apps.test.ts`,
-      `tests/nginx-cache.test.ts`,
-      `tests/no-direct-date-format.test.ts`,
-      `tests/no-issue-numbers-in-comments.test.ts`,
-      `tests/offline-removal.test.ts`,
-      `tests/realtime-listeners.test.ts`,
-      `tests/realtime-removal.test.ts`,
-      `tests/release-images.test.ts`,
-      `tests/restore-access.test.ts`,
-      `tests/self-improve-brief.test.ts`,
-      `tests/settings-guide.test.ts`,
-      `tests/spa-reads.test.ts`,
-      `tests/spacing.test.ts`,
-      `tests/tasks-doc.test.ts`,
-      `tests/test-catalog-boundary.test.ts`,
-      `tests/ui-arrows.test.ts`,
-      `tests/ui-boundary.test.ts`,
-    ],
+    paths: [`tests`],
   },
   // Both scans walk the whole checkout.
   {
@@ -216,22 +166,6 @@ export const GROUPS: TestGroup[] = [
       `--allow-sys=umask`,
     ],
     paths: [`infra/scripts`],
-    ignore: [
-      `infra/scripts/video-cut-flow.test.ts`,
-      `infra/scripts/heavy.test.ts`,
-      `infra/scripts/e2e-local-reclaim.test.ts`,
-      `infra/scripts/blog-social.test.ts`,
-      `infra/scripts/compose-ask.test.ts`,
-      `infra/scripts/oauth-callback.test.ts`,
-      `infra/scripts/youtube-sign-in.test.ts`,
-      `infra/scripts/deploy-lock.test.ts`,
-      `infra/scripts/test-capture.test.ts`,
-      `infra/scripts/browser-plan.test.ts`,
-      `infra/scripts/check.test.ts`,
-      `infra/scripts/linked.test.ts`,
-      `infra/scripts/e2e-switched.test.ts`,
-      `infra/scripts/signals-tools.test.ts`,
-    ],
   },
   // Reads from a real server on a loopback port with a client that stops reading.
   {
@@ -415,7 +349,8 @@ export function testArgs(
   extra: string[] = [],
   related: string[] = [],
 ): string[] {
-  const ignore = group.ignore?.length ? [`--ignore=${group.ignore.join(`,`)}`] : []
+  const ignored = ignoredBy(group)
+  const ignore = ignored.length ? [`--ignore=${ignored.join(`,`)}`] : []
   return [
     `test`,
     `--no-prompt`,
@@ -432,20 +367,34 @@ function covers(root: string, path: string): boolean {
   return path === root || path.startsWith(`${root}/`)
 }
 
+/** The paths inside the folders of `group` that another group or another task runs. */
+function ignoredBy(group: TestGroup): string[] {
+  const named = GROUPS.filter((other) => other !== group).flatMap((other) => other.paths)
+  return [...named, ...ELSEWHERE].filter((path) =>
+    group.paths.some((root) => root !== path && covers(root, path))
+  )
+}
+
 /** The group whose paths hold `path` and do not ignore it. Undefined when no group tests it. */
 export function groupOf(path: string): TestGroup | undefined {
   const clean = path.replace(/^\.\//, ``).replace(/\/$/, ``)
   return GROUPS.find((group) =>
     group.paths.some((root) => covers(root, clean)) &&
-    !group.ignore?.some((ignored) => covers(ignored, clean))
+    !ignoredBy(group).some((ignored) => covers(ignored, clean))
   )
 }
 
 /**
  * Test files that tasks of their own run: `test:integration`, `test:files`, and `video:test`, which
- * needs ffmpeg (CI step `video`).
+ * needs ffmpeg (CI step `video`). The last entry is the scratch folders that tests make and delete
+ * in `tests/` while `deno test` looks for test files there.
  */
-const ELSEWHERE = [`tests/integration`, `tests/files`, `infra/scripts/video-cut-flow.test.ts`]
+const ELSEWHERE = [
+  `tests/integration`,
+  `tests/files`,
+  `infra/scripts/video-cut-flow.test.ts`,
+  `tests/.scratch-*`,
+]
 
 /**
  * The shell test files CI runs: GitHub's `shell-tests` job (`shell-tests.sh`) runs the ones
@@ -460,6 +409,24 @@ export function ungrouped(files: string[]): string[] {
     if (clean.endsWith(`.sh`)) return !SHELL_TESTS_RUN.test(clean)
     return !groupOf(file) && !ELSEWHERE.some((root) => covers(root, clean))
   })
+}
+
+/**
+ * What is wrong with the paths of `groups`, a sentence each: a path named twice, whose permissions
+ * would depend on the order of the groups, and a named test file that is not among `files`.
+ */
+export function tableFaults(files: string[], groups = GROUPS): string[] {
+  const existing = new Set(files)
+  const paths = groups.flatMap((group) => group.paths)
+  const twice = new Set(paths.filter((path, index) => paths.indexOf(path) !== index))
+  const gone = paths.filter((path) => /\.test\.tsx?$/.test(path) && !existing.has(path))
+  return [
+    ...Array.from(
+      twice,
+      (path) => `${path} is named twice: keep it only in the group whose permissions it needs.`,
+    ),
+    ...gone.map((path) => `${path} does not exist: remove it from its group, or correct its path.`),
+  ]
 }
 
 /**
@@ -612,20 +579,15 @@ export function filesLine(task: string, run: number, total: number): string {
 }
 
 /**
- * Every `*.test.ts`, `*.test.tsx` and `*.test.sh` file git tracks or would track: new files count,
- * and ignored folders (`node_modules`, `.volumes`, build output) do not.
+ * Every `*.test.ts`, `*.test.tsx` and `*.test.sh` file git tracks or would track: new files count.
+ * Ignored folders (`node_modules`, `.volumes`, build output) and deleted files do not.
  */
 export async function testFiles(): Promise<string[]> {
-  const files = await git([
-    `ls-files`,
-    `-z`,
-    `-co`,
-    `--exclude-standard`,
-    `*.test.ts`,
-    `*.test.tsx`,
-    `*.test.sh`,
-  ])
-  return files.split(`\0`).filter(Boolean)
+  const list = async (...flags: string[]) =>
+    (await git([`ls-files`, `-z`, ...flags, `*.test.ts`, `*.test.tsx`, `*.test.sh`]))
+      .split(`\0`).filter(Boolean)
+  const deleted = new Set(await list(`-d`))
+  return (await list(`-co`, `--exclude-standard`)).filter((file) => !deleted.has(file))
 }
 
 /** Test and step counts read from `deno test` summary lines. */
@@ -741,10 +703,17 @@ async function runPaths(paths: string[], extra: string[]): Promise<number> {
  */
 async function runAll(extra: string[], verbose: boolean, related: string[]): Promise<number> {
   const files = await testFiles()
+  const faults = tableFaults(files)
+  if (faults.length) {
+    console.error(`The test groups in infra/scripts/test.ts need a fix:`)
+    for (const fault of faults) console.error(`  ${fault}`)
+    return 2
+  }
   const missing = ungrouped(files)
   if (missing.length) {
     console.error(
-      `Nothing runs these test files. Add a TypeScript one to a group in infra/scripts/test.ts; ` +
+      `Nothing runs these test files. Move a TypeScript one into a folder that a group in ` +
+        `infra/scripts/test.ts runs, or name it in one; ` +
         `move a shell one directly into infra/scripts/, where CI's shell-tests job runs it:`,
     )
     for (const file of missing.sort()) console.error(`  ${file}`)
