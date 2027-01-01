@@ -678,6 +678,7 @@ describe("checking unsent changes", () => {
     const storage = await deviceWithQueue(13)
     globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch
     localStorage.setItem("offline:owed-deletion", "[13]")
+    localStorage.setItem("offline:owed-queues", '["offline:user:13:outbox"]')
     sessionState.value = { ...signedOut, user: user(13) }
     try {
       startModules(13, reads, { storage, databases: storage.databases })

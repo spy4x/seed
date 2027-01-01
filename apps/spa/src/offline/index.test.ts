@@ -444,6 +444,7 @@ describe("what the device keeps", () => {
       "preferences:kept-zone": "Europe/Berlin",
       "auth:sign-out-owed": "1",
       "offline:owed-deletion": "[7]",
+      "offline:owed-queues": '["offline:user:7:outbox"]',
       "theme": "dark",
       "language": "de",
       "install-prompt-dismissed": "1",
@@ -779,6 +780,7 @@ describe("what the device keeps", () => {
     const { storage, device } = await deviceInUse()
     server()
     kept.setItem(OWED, "[7]")
+    kept.setItem("offline:owed-queues", "[]")
 
     startPage(7, storage)
     // No layer yet: a list read now goes to the server alone, so no owed copy can be shown.
@@ -1171,6 +1173,7 @@ describe("two people on one device", () => {
     const second = await used(storage, 8)
     server()
     kept.setItem(OWED, "[7]")
+    kept.setItem("offline:owed-queues", '["offline:user:7:outbox"]')
 
     startPage(8, storage)
     expect(currentLayer()).toBeNull()
