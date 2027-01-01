@@ -1969,6 +1969,62 @@ describe("PendingInvitations", () => {
     expect(has('[data-invitation-id="i-1"] [data-e2e=invitation-menu]')).toBe(true)
     expect(has('[data-invitation-id="i-2"] [data-e2e=invitation-menu]')).toBe(false)
   })
+
+  it("shows Load more while more pages exist and calls onLoadMore", async () => {
+    const loadMore = spy<[]>()
+    await mount(
+      <PendingInvitations
+        actorRole={GroupRole.OWNER}
+        invitations={rows}
+        hasMore
+        onLoadMore={loadMore.fn}
+      />,
+    )
+    const button = find<HTMLButtonElement>("[data-e2e=invitations-more]")
+    expect(button.textContent).toBe("Load more")
+    expect(button.disabled).toBe(false)
+    await click("[data-e2e=invitations-more]")
+    expect(loadMore.calls).toHaveLength(1)
+
+    await rerender(
+      <PendingInvitations
+        actorRole={GroupRole.OWNER}
+        invitations={rows}
+        hasMore
+        loadingMore
+        onLoadMore={loadMore.fn}
+      />,
+    )
+    expect(find<HTMLButtonElement>("[data-e2e=invitations-more]").disabled).toBe(true)
+    expect(find<HTMLButtonElement>("[data-e2e=invitations-more]").textContent).toBe("Loading…")
+  })
+
+  it("keeps the section with error and retry when invitations is empty but hasMore is true", async () => {
+    const loadMore = spy<[]>()
+    await mount(
+      <PendingInvitations
+        actorRole={GroupRole.OWNER}
+        invitations={[]}
+        hasMore
+        loadMoreError={{ key: "GroupInvitations.loadMoreFailed" }}
+        onLoadMore={loadMore.fn}
+      />,
+    )
+    expect(has("[data-e2e=group-section-invitations]")).toBe(true)
+    expect(has("ul")).toBe(false)
+    expect(root!.textContent).toContain("Could not load more invitations")
+    expect(has("[data-e2e=invitations-more]")).toBe(true)
+
+    await rerender(
+      <PendingInvitations
+        actorRole={GroupRole.OWNER}
+        invitations={[]}
+        hasMore={false}
+        onLoadMore={loadMore.fn}
+      />,
+    )
+    expect(has("[data-e2e=group-section-invitations]")).toBe(false)
+  })
 })
 
 describe("SeatPriceConfirm", () => {

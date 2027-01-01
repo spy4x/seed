@@ -20,7 +20,12 @@ import { createPushNotificationRoute } from "./routes/pushNotification.ts"
 import { createUsersRoute } from "./routes/users.ts"
 import { wsRoute } from "./routes/ws.ts"
 import { createNotificationsRoute } from "./routes/notifications.ts"
-import { activityCursor, groupListCursor, notificationCursor } from "./services/list-cursors.ts"
+import {
+  activityCursor,
+  groupListCursor,
+  invitationCursor,
+  notificationCursor,
+} from "./services/list-cursors.ts"
 import { createSearchEventsRoute } from "./routes/search-events.ts"
 import { createSearchEventLimit } from "./features/search-insights/rate-limit.ts"
 import { recordSearch } from "@server/search-insights/search-counts.ts"
@@ -513,6 +518,7 @@ app.route(
 const invitationRoutes: InvitationsRouteDependencies = {
   create: (command) => commandBus.execute(command),
   list: (query) => queryBus.execute(query),
+  cursor: invitationCursor,
   revoke: (command) => commandBus.execute(command),
   preview: (query) => queryBus.execute(query),
   mine: (query) => queryBus.execute(query),
