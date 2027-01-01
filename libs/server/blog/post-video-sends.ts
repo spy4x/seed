@@ -85,9 +85,14 @@ export interface VideoSendRow {
     description: string
     intro: string | null
     tldr: string[]
+    topic: string | null
   }
   /** When a run marked the send before calling the channel; `null` while none has. */
   attemptedAt: Date | null
+  /** Secret resumable upload session URL while in flight; cleared once settled. */
+  uploadUrl: string | null
+  /** External channel video id once uploaded (such as YouTube's video id). */
+  externalVideoId: string | null
 }
 
 /** The approval and send operations, bound to one transaction. */
@@ -185,11 +190,15 @@ export interface PostVideoSendRows {
   lockSend(sendId: string): Promise<VideoSendRow | null>
   /** Marks send `sendId` as about to call its channel (`attempted_at`). */
   markAttempted(sendId: string): Promise<void>
+  /** Saves a queued send's resumable upload session URL before sending bytes. */
+  saveUploadUrl(sendId: string, uploadUrl: string): Promise<void>
+  /** Saves a queued send's external video id once the upload completes. */
+  saveExternalVideoId(sendId: string, externalVideoId: string): Promise<void>
   /** Settles queued send `sendId`: sent at `url`, or withdrawn or failed with `error`. */
   settle(
     sendId: string,
     status: PostVideoSendStatus,
-    outcome?: { url: string } | { error: string },
+    outcome?: { url: string; externalVideoId?: string } | { error: string },
   ): Promise<void>
 }
 
@@ -333,7 +342,7 @@ export function postVideoSendRows(
         RETURNING publish_at
       `
       const channels = await sql<ChannelRow[]>`
-        SELECT id, languages, starts_at, archived_at FROM blog_channels
+        SELECT id, kind, languages, starts_at, archived_at FROM blog_channels
         WHERE kind = ANY(${[...kinds]}) AND archived_at IS NULL ORDER BY id
       `
       // The post as it will be when the video goes out: a scheduled post is live by then.
@@ -365,7 +374,10 @@ export function postVideoSendRows(
           ON CONFLICT (video_id, channel_id, cut_version) DO NOTHING
           RETURNING id
         `
-        if (send) await enqueueJob(sql, BLOG_VIDEO_SEND_JOB, send.id, { at: publishAt })
+        if (send) {
+          const when = channel.kind === `youtube` ? { inMs: 0 } : { at: publishAt }
+          await enqueueJob(sql, BLOG_VIDEO_SEND_JOB, send.id, when)
+        }
       }
       await audit(BLOG_VIDEO_AUDIT_KINDS.approved, actor, postId, {
         slug: video.slug,
@@ -481,7 +493,7 @@ export function postVideoSendRows(
     async withdrawQueued(videoId) {
       await sql`
         UPDATE post_video_sends SET status = ${PostVideoSendStatus.WITHDRAWN},
-          updated_at = CURRENT_TIMESTAMP
+          upload_url = NULL, updated_at = CURRENT_TIMESTAMP
         WHERE video_id = ${videoId} AND status = ${PostVideoSendStatus.QUEUED}
           AND attempted_at IS NULL
       `
@@ -489,7 +501,7 @@ export function postVideoSendRows(
 
     async lockSend(sendId) {
       const [row] = await sql<LockedSendRow[]>`
-        SELECT s.id, s.status, s.cut_version, s.attempted_at,
+        SELECT s.id, s.status, s.cut_version, s.attempted_at, s.upload_url, s.external_video_id,
           c.id AS channel_id, c.name AS channel_name, c.kind AS channel_kind,
           c.address AS channel_address, c.utm_source AS channel_utm_source,
           c.add_utm AS channel_add_utm, c.archived_at IS NOT NULL AS channel_archived,
@@ -497,7 +509,8 @@ export function postVideoSendRows(
           v.cut_version AS video_cut_version, v.file_key, v.content_type, v.size, v.title,
           v.description, v.chapters, v.captions_key, v.thumbnail_key, v.publish_at,
           p.id AS post_id, p.slug, p.language, p.title AS post_title,
-          p.description AS post_description, p.intro AS post_intro, p.tldr AS post_tldr
+          p.description AS post_description, p.intro AS post_intro, p.tldr AS post_tldr,
+          p.topic AS post_topic
         FROM post_video_sends s
         JOIN blog_channels c ON c.id = s.channel_id
         JOIN post_videos v ON v.id = s.video_id
@@ -542,8 +555,11 @@ export function postVideoSendRows(
           description: row.postDescription,
           intro: row.postIntro,
           tldr: row.postTldr,
+          topic: row.postTopic,
         },
         attemptedAt: row.attemptedAt,
+        uploadUrl: row.uploadUrl,
+        externalVideoId: row.externalVideoId,
       }
     },
 
@@ -555,14 +571,51 @@ export function postVideoSendRows(
       `
     },
 
-    async settle(sendId, status, outcome) {
-      const url = outcome && `url` in outcome ? outcome.url.slice(0, 2000) : null
-      const error = outcome && `error` in outcome ? outcome.error.slice(0, 500) : null
+    async saveUploadUrl(sendId, uploadUrl) {
       await sql`
-        UPDATE post_video_sends SET status = ${status}, url = ${url}, error = ${error},
+        UPDATE post_video_sends SET upload_url = ${uploadUrl},
           updated_at = CURRENT_TIMESTAMP
         WHERE id = ${sendId} AND status = ${PostVideoSendStatus.QUEUED}
       `
+    },
+
+    async saveExternalVideoId(sendId, externalVideoId) {
+      await sql`
+        UPDATE post_video_sends SET external_video_id = ${externalVideoId.slice(0, 100)},
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ${sendId} AND status = ${PostVideoSendStatus.QUEUED}
+      `
+    },
+
+    async settle(sendId, status, outcome) {
+      const url = outcome && `url` in outcome ? outcome.url.slice(0, 2000) : null
+      const externalVideoId = outcome && `url` in outcome && outcome.externalVideoId
+        ? outcome.externalVideoId.slice(0, 100)
+        : null
+      const error = outcome && `error` in outcome ? outcome.error.slice(0, 500) : null
+      const updated = await sql<{ id: string }[]>`
+        UPDATE post_video_sends SET status = ${status}, url = ${url}, error = ${error},
+          upload_url = NULL,
+          external_video_id = COALESCE(${externalVideoId}, external_video_id),
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ${sendId} AND status = ${PostVideoSendStatus.QUEUED}
+        RETURNING id
+      `
+      if (updated.length > 0 && status === PostVideoSendStatus.SENT && url !== null) {
+        await sql`
+          INSERT INTO blog_post_shares (id, post_id, channel_id, status, url, shared_at, automatic)
+          SELECT ${uuidV7()}, v.post_id, s.channel_id, 'posted', ${url}, CURRENT_TIMESTAMP, true
+          FROM post_video_sends s
+          JOIN post_videos v ON v.id = s.video_id
+          JOIN blog_channels c ON c.id = s.channel_id
+          WHERE s.id = ${sendId} AND c.kind = 'youtube'
+          ON CONFLICT (post_id, channel_id) DO UPDATE SET
+            status = 'posted', url = EXCLUDED.url, shared_at = CURRENT_TIMESTAMP,
+            skip_reason = NULL, automatic = true, error = NULL, post_attempted_at = NULL,
+            read_error = NULL, read_failed_at = NULL, updated_at = CURRENT_TIMESTAMP
+          WHERE blog_post_shares.status <> 'posted'
+        `
+      }
     },
   }
   return rows
@@ -581,6 +634,7 @@ const ASSET_AUDIT_KINDS: Readonly<Record<PostVideoAsset, string>> = {
 
 interface ChannelRow {
   id: string
+  kind: BlogChannelKind
   languages: Language[]
   startsAt: Date | null
   archivedAt: Date | null
@@ -627,6 +681,8 @@ interface LockedSendRow {
   status: PostVideoSendStatus
   cutVersion: number
   attemptedAt: Date | null
+  uploadUrl: string | null
+  externalVideoId: string | null
   channelId: string
   channelName: string
   channelKind: BlogChannelKind
@@ -654,6 +710,7 @@ interface LockedSendRow {
   postDescription: string
   postIntro: string | null
   postTldr: string[]
+  postTopic: string | null
 }
 
 function toDetail(row: VideoDetailRow, sends: SendRow[]): PostVideoDetail {

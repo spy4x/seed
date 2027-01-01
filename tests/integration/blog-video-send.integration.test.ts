@@ -574,9 +574,9 @@ Deno.test(`job: a queued send is marked attempted before the sender is called on
     expect(await attemptedAt(sql, sendId)).toBeNull()
     let markedWhenCalled: Date | null = null
     const sender = fakeSender()
-    await runJob(sql, sendId, async (input) => {
+    await runJob(sql, sendId, async (input, session) => {
       markedWhenCalled = await attemptedAt(sql, sendId)
-      return await sender.send(input)
+      return await sender.send(input, session)
     })
     expect(markedWhenCalled).not.toBeNull()
     expect(sender.calls).toHaveLength(1)
