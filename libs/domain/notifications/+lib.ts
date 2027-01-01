@@ -116,11 +116,11 @@ export class NotificationMarkReadCommand
   constructor(public data: { actor: Actor; id: string }) {}
 }
 
-/** Marks every notification of the actor read. */
+/** Marks the actor's notifications read, optionally bounded to ids at or below `upToId`. */
 export class NotificationMarkAllReadCommand
-  implements Command<{ actor: Actor }, { unreadCount: number }> {
+  implements Command<{ actor: Actor; upToId?: string }, { unreadCount: number }> {
   __resultType?: { unreadCount: number }
-  constructor(public data: { actor: Actor }) {}
+  constructor(public data: { actor: Actor; upToId?: string }) {}
 }
 
 /** What the handlers need from storage. Every call is scoped to `userId`: nobody reads another's. */
@@ -129,7 +129,7 @@ export interface NotificationRepository {
   unreadCount(userId: number): Promise<number>
   /** `false` when the user has no such notification; marking a read one again is `true`. */
   markRead(userId: number, id: string): Promise<boolean>
-  markAllRead(userId: number): Promise<void>
+  markAllRead(userId: number, upToId?: string): Promise<void>
 }
 
 /** The largest id Postgres `bigint` holds; a larger one would fail its cast. */
