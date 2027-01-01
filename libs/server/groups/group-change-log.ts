@@ -42,10 +42,16 @@ export async function lockActorRole(
     SELECT 1 FROM users WHERE id = ${actorId} AND deleted_at IS NULL FOR KEY SHARE
   `
   if (user.length === 0) return null
-  // Bound just the group lock. A timeout aborts the transaction, undoing SET LOCAL.
-  const [row] = await sql<{ previous: string }[]>`
-    SELECT current_setting('lock_timeout') AS previous
+  // Hide contention from nonmembers. Only the locked role below can authorize a write.
+  const [row] = await sql<{ previous: string; member: boolean }[]>`
+    SELECT current_setting('lock_timeout') AS previous, EXISTS (
+      SELECT 1 FROM group_members WHERE group_id = ${groupId} AND user_id = ${actorId}
+    ) AS member
+    FROM groups WHERE id = ${groupId} AND deleted_at IS NULL
   `
+  if (!row) throw new GroupNotActiveError(groupId)
+  if (!row.member) return null
+  // Bound just the group lock. A timeout aborts the transaction, undoing SET LOCAL.
   await sql`SET LOCAL lock_timeout = '2s'`
   const active = await sql`
     SELECT 1 FROM groups WHERE id = ${groupId} AND deleted_at IS NULL FOR NO KEY UPDATE
