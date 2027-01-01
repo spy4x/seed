@@ -115,8 +115,8 @@ describe(`DataExportRow`, () => {
     const { node, requests } = row()
     await mount(node)
     expect(text(`[data-e2e=data-export-state]`)).toBe(
-      `A ZIP of your profile, groups and notes as JSON and CSV files. It takes a few minutes, ` +
-        `and we'll email you when it's ready.`,
+      `A ZIP of your account data as JSON and CSV files, including your profile, groups and ` +
+        `notes. It takes a few minutes, and we'll email you when it's ready.`,
     )
     expect(find(`[data-e2e=data-export-request]`).id).toBe(DATA_EXPORT_ANCHOR)
     await click(`[data-e2e=data-export-request]`)
@@ -127,8 +127,8 @@ describe(`DataExportRow`, () => {
     await mount(row({ notes: false }).node)
 
     expect(text(`[data-e2e=data-export-state]`)).toBe(
-      `A ZIP of your profile and groups as JSON and CSV files. It takes a few minutes, ` +
-        `and we'll email you when it's ready.`,
+      `A ZIP of your account data as JSON and CSV files, including your profile and groups. It ` +
+        `takes a few minutes, and we'll email you when it's ready.`,
     )
   })
 

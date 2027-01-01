@@ -1893,9 +1893,9 @@ export default {
   "ProfileAccount.pendingEmail": "Новый адрес <email>{email}</email> ждёт кода подтверждения.",
   "ProfileExport.asking": "Запрашиваем…",
   "ProfileExport.never":
-    "ZIP-архив с профилем, группами и заметками в файлах JSON и CSV. Подготовка займёт несколько минут — когда всё будет готово, пришлём письмо.",
+    "ZIP-архив с данными аккаунта в файлах JSON и CSV, включая профиль, группы и заметки. Подготовка займёт несколько минут — когда всё будет готово, пришлём письмо.",
   "ProfileExport.neverPlain":
-    "ZIP-архив с профилем и группами в файлах JSON и CSV. Подготовка займёт несколько минут — когда всё будет готово, пришлём письмо.",
+    "ZIP-архив с данными аккаунта в файлах JSON и CSV, включая профиль и группы. Подготовка займёт несколько минут — когда всё будет готово, пришлём письмо.",
   "ProfileExport.download": "Скачать мои данные",
   "ProfileExport.preparing": "Готовим файл. Когда он будет готов, пришлём письмо и уведомление.",
   "ProfileExport.ready":
@@ -2370,8 +2370,8 @@ export default {
   "Search.openNotifications": "Открыть уведомления",
   "Search.openProfile": "Открыть профиль",
   "Search.downloadData": "Скачать мои данные",
-  "Search.downloadDetail": "ZIP-архив с профилем, группами и заметками",
-  "Search.downloadDetailPlain": "ZIP-архив с профилем и группами",
+  "Search.downloadDetail": "ZIP-архив с данными аккаунта, включая профиль, группы и заметки",
+  "Search.downloadDetailPlain": "ZIP-архив с данными аккаунта, включая профиль и группы",
   "Search.changePicture": "Сменить фото профиля",
   "Search.turnOffTwoFactor": "Отключить двухфакторную защиту",
   "Search.feedback": "Отправить отзыв",
