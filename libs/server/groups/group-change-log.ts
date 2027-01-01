@@ -1,5 +1,5 @@
 import type postgres from "postgres"
-import { GROUP_AGGREGATE, type GroupRole } from "@domain/groups"
+import { GROUP_AGGREGATE, GroupBusyError, type GroupRole } from "@domain/groups"
 import { announceJson } from "@spy4x/server/db/notify"
 import { GROUP_ACCESS_LOST_CHANNEL, type GroupAccessLoss } from "./group-change-notify.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -42,9 +42,24 @@ export async function lockActorRole(
     SELECT 1 FROM users WHERE id = ${actorId} AND deleted_at IS NULL FOR KEY SHARE
   `
   if (user.length === 0) return null
+  // Hide contention from nonmembers. Only the locked role below can authorize a write.
+  const [row] = await sql<{ previous: string; member: boolean }[]>`
+    SELECT current_setting('lock_timeout') AS previous, EXISTS (
+      SELECT 1 FROM group_members WHERE group_id = ${groupId} AND user_id = ${actorId}
+    ) AS member
+    FROM groups WHERE id = ${groupId} AND deleted_at IS NULL
+  `
+  if (!row) throw new GroupNotActiveError(groupId)
+  if (!row.member) return null
+  // Bound just the group lock. A timeout aborts the transaction, undoing SET LOCAL.
+  await sql`SET LOCAL lock_timeout = '2s'`
   const active = await sql`
     SELECT 1 FROM groups WHERE id = ${groupId} AND deleted_at IS NULL FOR NO KEY UPDATE
-  `
+  `.catch((error) => {
+    if (error.code === `55P03`) throw new GroupBusyError()
+    throw error
+  })
+  await sql`SELECT set_config('lock_timeout', ${row.previous}, true)`
   if (active.length === 0) throw new GroupNotActiveError(groupId)
   const member = (
     await sql<{ role: GroupRole }[]>`

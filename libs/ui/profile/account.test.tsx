@@ -24,6 +24,7 @@ import { AuthScreen } from "../auth/auth-screen.tsx"
 import { EmailBanner, type EmailChangeProps, showsEmailBanner } from "./email-screen.tsx"
 import { AccountSection } from "./profile-account.tsx"
 import type { ProviderProof } from "../auth/provider-proof.tsx"
+import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
 import { AppFrame, PublicFrame } from "../shell/frame.tsx"
 import { railFocusRing } from "@spy4x/preact-system/rail"
@@ -1988,10 +1989,8 @@ describe("deleting the account from the profile", () => {
   for (
     const [endsAt, hint] of [
       [
-        "2026-11-20T12:00:00.000Z",
-        `Your plan is cancelled but runs until ${
-          createFormatters().date("2026-11-20T12:00:00.000Z", "long")
-        }. Wait for it to end.`,
+        `2026-12-25T00:05:00Z`,
+        `Your plan is cancelled but runs until 25. Dezember 2026. Wait for it to end.`,
       ],
       [null, "Your plan is cancelled. Wait for the paid period to end."],
     ] as const
@@ -2000,7 +1999,16 @@ describe("deleting the account from the profile", () => {
       const blockers = [
         { groupId: null, name: null, reason: AccountDeletionBlockReason.PlanEnding, endsAt },
       ]
-      await mount(withDeletion({ blockers }))
+      const format = createFormatters({
+        locale: `de-DE`,
+        timeZone: `America/Los_Angeles`,
+        hourCycle: null,
+      })
+      await mount(
+        <FormatContext.Provider value={format}>
+          {withDeletion({ blockers })}
+        </FormatContext.Provider>,
+      )
       await openDeletion()
 
       const dialog = find("[data-e2e=account-delete-dialog]")
@@ -2013,6 +2021,17 @@ describe("deleting the account from the profile", () => {
       expect(dialog.querySelector("form")).toBeNull()
     })
   }
+
+  it(`asks to wait for the period to end when a group plan has no end date`, async () => {
+    const blockers = [
+      { groupId: `g-1`, name: `Club`, reason: AccountDeletionBlockReason.PlanEnding, endsAt: null },
+    ]
+    await mount(withDeletion({ blockers }))
+    await openDeletion()
+    expect(find(`[data-e2e=account-delete-blockers] li`).textContent).toBe(
+      `ClubIts plan is cancelled but runs until the end of the period. Wait for it to end.`,
+    )
+  })
 
   const personal = {
     groupId: null,
@@ -2059,10 +2078,15 @@ describe("deleting the account from the profile", () => {
         groupId: "g-3",
         name: "Club",
         reason: AccountDeletionBlockReason.PlanEnding,
-        endsAt: "2026-11-20T12:00:00.000Z",
+        endsAt: `2026-12-25T23:55:00Z`,
       },
     ]
-    await mount(withDeletion({ blockers }, { navigate: navigate.fn }))
+    const format = createFormatters({ locale: `en-US`, timeZone: `Asia/Tokyo`, hourCycle: null })
+    await mount(
+      <FormatContext.Provider value={format}>
+        {withDeletion({ blockers }, { navigate: navigate.fn })}
+      </FormatContext.Provider>,
+    )
     await openDeletion()
 
     const items = [...document.querySelectorAll("[data-e2e=account-delete-blockers] li")]
@@ -2074,9 +2098,7 @@ describe("deleting the account from the profile", () => {
     expect(items.map((item) => item.textContent)).toEqual([
       "FamilyOther people still use it. Hand it over or remove them.",
       "ShopIt still has a paid plan. Cancel the plan first.",
-      `ClubIts plan is cancelled but runs until ${
-        createFormatters().date("2026-11-20T12:00:00.000Z", "long")
-      }. Wait for it to end.`,
+      `ClubIts plan is cancelled but runs until December 25, 2026. Wait for it to end.`,
     ])
     // A tap target of 44 px on a phone.
     expect(items.map((item) => item.querySelector("a")!.classList.contains("min-h-11")))
