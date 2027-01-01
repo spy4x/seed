@@ -7,6 +7,7 @@ import { signIn } from "./state/auth.ts"
 import { groupsStore } from "./state/groups.ts"
 import { apiAsUser } from "./state/realtime-call.ts"
 import { selectionStore } from "./state/selection.ts"
+import { toasts } from "./state/toasts.ts"
 import { weeklyDigestCalls, weeklyDigestStore } from "./state/weekly-digest.ts"
 import { clearSession, sessionState, type SessionUser, signOutChosen } from "./state/session.ts"
 
@@ -70,6 +71,7 @@ describe(`app session changes (#3429)`, () => {
     signOutChosen.value = false
     groupsStore.reset()
     selectionStore.reset()
+    toasts.clear()
     weeklyDigestStore.reset()
     if (originalStorage) Object.defineProperty(globalThis, `localStorage`, originalStorage)
     else Reflect.deleteProperty(globalThis, `localStorage`)
@@ -211,4 +213,32 @@ describe(`app session changes (#3429)`, () => {
     expect(events).not.toContain(`forget`)
     expect(events).not.toContain(`keep queue`)
   })
+
+  it(`clears existing toasts on session clear and preserves toasts pushed afterward`, () => {
+    sessionState.value = ordinary
+    toasts.error({ title: ``, body: `Could not revoke “Gemini”. Not now.`, duration: 0 })
+    expect(toasts.list.value).toHaveLength(1)
+
+    clearSession()
+    expect(toasts.list.value).toEqual([])
+
+    toasts.success({ title: ``, body: `Account deleted.` })
+    expect(toasts.list.value.map((toast) => toast.body)).toEqual([`Account deleted.`])
+  })
+
+  for (
+    const { change, next, left } of [
+      { change: `an account switch`, next: { ...ordinary, user: { ...user, id: 2 } }, left: 0 },
+      { change: `the start of a support view`, next: support, left: 0 },
+      { change: `the two-factor step`, next: { ...ordinary, isMfaRequired: true }, left: 0 },
+      { change: `a refresh of the same user`, next: { ...ordinary, user: { ...user } }, left: 1 },
+    ]
+  ) {
+    it(`${left ? `keeps` : `clears`} a lasting error toast on ${change}`, () => {
+      sessionState.value = ordinary
+      toasts.error({ body: `Could not revoke “Gemini”. Not now.`, duration: 0 })
+      sessionState.value = next
+      expect(toasts.list.value).toHaveLength(left)
+    })
+  }
 })
