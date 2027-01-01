@@ -54,7 +54,7 @@ describe("offline notes reads", () => {
       expect(saved).toMatchObject(draft)
       if (attempt === 1) count--
       const { id, title, body, tagIds, version } = saved
-      await deps.update({ groupId, id, title, body, tagIds, version })
+      await deps.update({ groupId, id, title, body, tagIds, version }, saved)
     }
     await layer.notes.outbox.flush()
     expect(accepted).toEqual([`note.create:first`, `note.create:second`])
@@ -343,7 +343,7 @@ describe("offline notes moves", () => {
     const { note } = await deps.create({ groupId, id, title: "First", body: "", tagIds: [] })
     await store.open(groupId, null)
     state.up = false
-    await deps.update({ id, version: note.version, ...payload })
+    await deps.update({ id, version: note.version, ...payload }, note)
     expect(await store.remove(note)).toBe(true)
     expect(layer.entries.value).toEqual([])
     expect(store.notes.value).toEqual([])
@@ -417,7 +417,7 @@ describe("the palette's search with writes still queued", () => {
       body: "",
       tagIds: [],
       version: 1,
-    })
+    }, note("edit", 1, "Oldtitle"))
     return createNoteSearch({
       canCall: () => false,
       server: () => Promise.reject(new Error("offline")),

@@ -11,6 +11,7 @@ import {
   createNotificationsStore,
   type NotificationDependencies,
   type NotificationPageResult,
+  notificationsHttp,
 } from "./notifications.ts"
 
 function row(id: number, read = false): NotificationRow {
@@ -493,6 +494,50 @@ describe("notifications store", () => {
     expect(store.unreadCount.value).toBe(0)
   })
 
+  it("sends the newest shown id as upToId and keeps remaining unread count", async () => {
+    const sent: (string | undefined)[] = []
+    let listCalls = 0
+    const store = createNotificationsStore(dependencies({
+      list: () => {
+        listCalls++
+        return Promise.resolve(
+          listCalls === 1
+            ? { notifications: [row(2), row(1)], nextCursor: null, unreadCount: 2 }
+            : {
+              notifications: [row(3), row(2, true), row(1, true)],
+              nextCursor: null,
+              unreadCount: 1,
+            },
+        )
+      },
+      markAllRead: (upToId) => {
+        sent.push(upToId)
+        return Promise.resolve(1)
+      },
+    }))
+    await store.open()
+
+    await store.markAllRead()
+
+    expect(sent).toEqual(["2"])
+    expect(store.unreadCount.value).toBe(1)
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["3", "2", "1"])
+  })
+
+  it("sends undefined upToId when no notifications are loaded", async () => {
+    const sent: (string | undefined)[] = []
+    const store = createNotificationsStore(dependencies({
+      markAllRead: (upToId) => {
+        sent.push(upToId)
+        return Promise.resolve(0)
+      },
+    }))
+
+    await store.markAllRead()
+
+    expect(sent).toEqual([undefined])
+  })
+
   for (const method of [`markRead`, `markAllRead`] as const) {
     for (const outcome of [`success`, `failure`]) {
       const mark = () =>
@@ -666,5 +711,37 @@ describe("notifications store", () => {
     await store.open()
 
     expect(store.error.value).toBe(NOTIFICATION_MESSAGES.load)
+  })
+})
+
+describe("notificationsHttp.markAllRead", () => {
+  it("sends JSON upToId with application/json when provided and no body when omitted", async () => {
+    const calls: { url: string; init?: RequestInit }[] = []
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = (input, init) => {
+      calls.push({ url: String(input), init })
+      return Promise.resolve(
+        new Response(JSON.stringify({ unreadCount: 0 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      )
+    }
+    try {
+      await notificationsHttp.markAllRead("42")
+      await notificationsHttp.markAllRead()
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+
+    expect(calls).toHaveLength(2)
+    expect(calls[0].url).toBe("/api/notifications/read-all")
+    expect(calls[0].init?.method).toBe("POST")
+    expect(new Headers(calls[0].init?.headers).get("content-type")).toBe("application/json")
+    expect(calls[0].init?.body).toBe(JSON.stringify({ upToId: "42" }))
+
+    expect(calls[1].url).toBe("/api/notifications/read-all")
+    expect(calls[1].init?.method).toBe("POST")
+    expect(calls[1].init?.body).toBeUndefined()
   })
 })

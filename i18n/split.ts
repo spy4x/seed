@@ -23,6 +23,23 @@ const app = {
     `AppShell Benchmark BlogComment Feedback Frame HomeView NotFound OfflineStatus OnboardingCard
     OverviewScreen OverviewView Search Shortcuts SupportView UndoToast`,
 }
+const admin = {
+  blog:
+    `AdminBlog AdminBlogComments AdminBlogDialogs AdminBlogEditor AdminBlogHistory AdminBlogImage`,
+  "blog-sharing": `AdminBlogChannels AdminBlogSharing AdminBlogUploadTokens AdminBlogVideo`,
+  catalog: `AdminCatalog AdminCatalogCategories AdminCatalogCategory AdminCatalogItem
+    AdminCatalogSource AdminCatalogSources`,
+  billing:
+    `AdminBilling AdminBillingCustomer AdminNeverPaid AdminPurchases AdminReferrals PurchaseList`,
+  people: `AdminDataExports AdminPersonDigest AdminPersonTab AdminPersonTabs AdminUser AdminUsers`,
+  groups: `AdminGroup AdminGroupGift AdminGroupOverview AdminGroups AdminImports`,
+  audit: `AdminAudit AdminAuditEvent`,
+  access: `AdminApiTokens AdminAppCredentials AdminOperatorTokens`,
+  newsletter: `AdminContactLinks AdminFeedback AdminNewsletter`,
+  system: `AdminJobs AdminStats AdminSystem`,
+  shell: `AdminApp AdminDashboard AdminFrame AdminNav AdminNotFound AdminPreferences AdminSearch
+    AdminShortcuts`,
+}
 const site = {
   home: `Architecture CtaBand Home HomeStatus Testimonials HomeFaq HomeHero HomeFeatures
     HomeServer HomeQuickStart HomeWho BuiltOnSeed BuiltWith TwoPaths FeatureTierSettled
@@ -45,6 +62,11 @@ const site = {
   pages: `LegalPage ErrorPage ForFounders SearchPage GetApp OnThisPage`,
   shell: `SiteNav SiteFrame SiteFooter SiteIndex SiteSearchCommand`,
 }
+const groups: Partial<Record<(typeof NAMESPACES)[number], Record<string, string>>> = {
+  app,
+  admin,
+  site,
+}
 
 const header = `import type { Catalog } from "@spy4x/platform/universal/i18n"\n`
 const moduleStart = `${header}\nexport default {`
@@ -56,7 +78,7 @@ export async function splitCatalogs(
   namespace: (typeof NAMESPACES)[number],
 ): Promise<Record<string, string>> {
   const features = new Map<string, string>()
-  for (const [feature, names] of Object.entries(namespace === `site` ? site : app)) {
+  for (const [feature, names] of Object.entries(groups[namespace] ?? app)) {
     for (const name of names.split(/\s+/)) features.set(name, feature)
   }
   const folders = new Set<string>()

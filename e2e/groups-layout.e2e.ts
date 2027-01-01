@@ -74,6 +74,7 @@ test.describe("group screens in the shared column", () => {
       await page.locator("[data-e2e=group-color]").getByTitle("Purple", { exact: true }).click()
       await page.locator("[data-e2e=group-emoji]").fill("📚")
       await expect(page.getByRole("radio", { name: "Purple" })).toBeChecked()
+      framesSent.length = 0
       await page.getByRole("button", { name: "Create group" }).click()
 
       await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}$/)
@@ -88,14 +89,12 @@ test.describe("group screens in the shared column", () => {
       await expect(page.locator("[data-e2e=group-description]")).toHaveValue("One book a month")
       await expect(page.getByRole("radio", { name: "Purple" })).toBeChecked()
       await expect(page.locator("[data-e2e=group-emoji]")).toHaveValue("📚")
-      // One command carried every field; no rename or details update followed it. Making the
-      // group current is a choice of the person, not a write to the group, so it is left out.
+      // One command carried every field, then one selection made the new group current.
       const groupCommands = framesSent.map((payload) => JSON.parse(payload)).filter(
-        (frame) =>
-          frame.kind === "client.command" && String(frame.name).startsWith("group.") &&
-          frame.name !== "group.select",
+        (frame) => frame.kind === "client.command" && String(frame.name).startsWith("group."),
       )
-      expect(groupCommands.map((frame) => frame.name)).toEqual(["group.create"])
+      expect(groupCommands.map((frame) => frame.name)).toEqual(["group.create", "group.select"])
+      expect(groupCommands[1].payload.groupId).toBe(new URL(page.url()).pathname.split("/").pop())
       const sent = JSON.stringify(groupCommands[0])
       for (const field of ["One book a month", "#7e22ce", "📚"]) expect(sent).toContain(field)
     } finally {

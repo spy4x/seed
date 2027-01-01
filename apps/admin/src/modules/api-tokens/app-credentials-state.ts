@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals"
+import { createReadGuard } from "@spy4x/preact-signals/guarded-read"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import type { AdminAppCredentials, AdminAppCredentialsListResponse } from "@domain/api-tokens"
 import type { AdminAppCredentialsConfirmState } from "@ui/admin/app-credentials.tsx"
@@ -32,18 +33,20 @@ export function createAdminAppCredentialsState(request: AdminFetch, toasts: Toas
     error: null,
   })
   const confirm = signal<AdminAppCredentialsConfirmState>(NO_CONFIRM)
+  const listGuard = createReadGuard()
 
   const state = {
     list,
     confirm,
 
     async load(page: number): Promise<void> {
+      const isCurrent = listGuard.start()
       list.value = { ...list.value, page, lastPage: null, pending: true, error: null }
       const result = await attempt(() =>
         request<AdminAppCredentialsListResponse>(page > 1 ? `${PATH}?page=${page}` : PATH)
       )
-      // An answer for a page the operator has left is dropped.
-      if (list.value.page !== page) return
+      // An answer from a superseded read is dropped.
+      if (!isCurrent()) return
       if (!result.ok) {
         list.value = { ...list.value, pending: false, error: result.error.message }
         return

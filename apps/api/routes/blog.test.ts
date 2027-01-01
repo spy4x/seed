@@ -209,6 +209,15 @@ describe(`public blog routes`, () => {
     expect(calls).toEqual([])
   })
 
+  it(`answers an empty list for a topic containing NUL without reading posts`, async () => {
+    const { app, calls } = buildApp()
+    const response = await app.request(`/posts?topic=x%00y`)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ posts: [] })
+    expect(calls).toEqual([])
+  })
+
   it(`lists by topic, every post without one, and nothing for a topic too long to exist`, async () => {
     const { app, calls } = buildApp()
     await app.request(`/posts?topic=Product`)
