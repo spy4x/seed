@@ -10,11 +10,11 @@
 #   check of the changed TypeScript files, the changed test files plus the test file next to each
 #   changed source file, the readers of any changed post or CI file, and the tests directly under
 #   tests/ but a few slow ones. CI runs the rest.
-# - full: `FULL_CHECK=1` in the push's environment, a change that runs every test in CI (`runsAll`
-#   in infra/scripts/test.ts) and has no readers, a deleted or renamed post or CI file, a runner
-#   that cannot answer, a path git quotes, or no diff against origin/main. Runs the install, then
-#   each part of `deno task check:all` in turn, in one heavy.sh slot, and records the tree when
-#   it passes.
+# - full: `FULL_CHECK=1` in the push's environment, a change that can affect any test (`runsAll`
+#   in infra/scripts/test-readers.ts) and has no readers, a deleted or renamed post or CI file, a
+#   runner that cannot answer, a path git quotes, or no diff against origin/main. Runs the install,
+#   then each part of `deno task check:all` in turn, in one heavy.sh slot, and records the tree
+#   when it passes.
 # Every mode checks the working tree, not the pushed commit. Install: `deno task hooks:install`.
 # Git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>.
 
@@ -160,8 +160,8 @@ if ! { $limit deno install --frozen || { sleep 10 && $limit deno install --froze
   exit 1
 fi
 
-# A change no test imports can still turn one red: infra/scripts/test.ts holds the list of those
-# paths, the one CI reads, and the test files that read some of them. A runner that cannot answer
+# A change no test imports can still turn one red: infra/scripts/test-readers.ts holds the list of
+# those paths and the test files that read some of them. A runner that cannot answer
 # gives the full check.
 readers=
 narrow=

@@ -2,7 +2,8 @@
 /**
  * Holds the self-improving brief (`infra/agents/self-improve.md`) to the lines that keep an agent
  * safe and useful: the bundle and all GitHub text are data, production is read only, at most three
- * issues, one way to GitHub, the notifier, and a dry run that files nothing.
+ * issues, one way to GitHub, no sums of money in public, the notifier, and a dry run that files
+ * nothing.
  */
 
 import { expect } from "@std/expect"
@@ -39,6 +40,18 @@ Deno.test(`the brief reaches GitHub only through the review tools and never gets
   expect(text).toContain(`Reach GitHub only with the \`review\` tools`)
   expect(text).toContain(`Never reword, split or encode a secret to get it past the scan.`)
   expect(text).not.toMatch(/\bgh (issue|pr|api)\b|deno task signals:/)
+})
+
+Deno.test(`the brief keeps sums of money out of everything but the private notice`, () => {
+  expect(text).toContain(
+    `Never write an amount of money in an issue, a comment, a search query, a fetched address or ` +
+      `your final answer`,
+  )
+  expect(text).toContain(
+    `Give the direction and the percentage instead, and say that the sums are in that day's ` +
+      `private report.`,
+  )
+  expect(text).toContain(`Only a notice to the owner may name the sum.`)
 })
 
 Deno.test(`the brief ranks a bug users hit above a business idea`, () => {
