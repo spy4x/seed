@@ -9,6 +9,9 @@ import time
 
 MIGRATIONS = "libs/server/db/migrations/"
 SEED = "https://github.com/spy4x/seed"
+SEED_API = "repos/spy4x/seed"
+# The Woodpecker half of Seed's full tests. hourly.yml on GitHub Actions is the other half.
+FULL_RUN = ("ci", "ci-browser", "e2e-full", "e2e-switched")
 BRANCH = "automation/seed-sync"
 MARKER = "<!-- agent -->\n<!-- seed-sync -->\n"
 
@@ -113,13 +116,37 @@ def check_base(base, tip):
         raise SystemExit("Restore .seed/commit to the last full commit taken from Seed main.")
 
 
-def newest_unlinked(base, main):
-    """The newest commit since base without a linked library, or base. Products take releases only."""
+def woodpecker_passed(api, commit):
+    """All four scheduled workflows passed in one pipeline. GitHub lists the newest status first."""
+    pipelines = {}
+    for status in api(f"{SEED_API}/commits/{commit}/statuses?per_page=100"):
+        url = (status["target_url"] or "").rsplit("/", 1)[0]
+        pipelines.setdefault(url, {}).setdefault(status["context"], status["state"])
+    return any(all(states.get("ci/woodpecker/cron/" + name) == "success" for name in FULL_RUN)
+               for states in pipelines.values())
+
+
+def newest_ready(api, base):
+    """Seed's newest commit since base that passed the full tests without a linked library, or base.
+
+    Also returns the tip of Seed's main. Evidence that is missing or unfinished counts as no pass.
+    """
+    git("fetch", "-q", "--no-tags", SEED, "+main:refs/seed/main")
+    main = sha("rev-parse", "refs/seed/main")
     check_base(base, main)
-    for commit in sha("rev-list", "--first-parent", f"{base}..{main}").splitlines():
-        if not git("ls-tree", "--full-tree", commit, "--", "linked.txt"):
-            return commit
-    return base
+    commits = [c for c in sha("rev-list", "--first-parent", f"{base}..{main}").splitlines()
+               if not git("ls-tree", "--full-tree", c, "--", "linked.txt")]
+    if not commits:
+        return base, main
+    runs = api(f"{SEED_API}/actions/workflows/hourly.yml/runs"
+               "?event=workflow_dispatch&branch=main&status=success&per_page=100")
+    passed = {run["head_sha"] for run in runs["workflow_runs"]}
+    return next((c for c in commits if c in passed and woodpecker_passed(api, c)), base), main
+
+
+def print_tip(api):
+    """For the manual sync in docs/products.md. Reads the checkout, which may not be on GitHub."""
+    print(newest_ready(api, Path(".seed/commit").read_text().strip())[0])
 
 
 def plan(ours, base, tip, skip, rules=True):
@@ -340,13 +367,12 @@ def run(api, wait=True, preview=False):
         raise SystemExit("Record .seed/commit and .seed/skip first. See docs/products.md.")
     base = file_at(ours, ".seed/commit").decode().strip()
     skip = file_at(ours, ".seed/skip").decode().splitlines()
-    git("fetch", "-q", "--no-tags", SEED, "+main:refs/seed/main")
-    main = sha("rev-parse", "refs/seed/main")
-    tip = newest_unlinked(base, main)
+    tip, main = newest_ready(api, base)
     tree, paths = plan(ours, base, tip, skip)
     print(f"Seed {base}..{tip}: {len(paths)} paths need review.")
     if tip != main:
-        print("Newer Seed commits wait: they use a linked library that is not released yet.")
+        print("Newer Seed commits wait: their full tests have not passed, "
+              "or they use a linked library that is not released yet.")
     if preview:
         for path in paths:
             print(json.dumps(path))
@@ -361,10 +387,13 @@ def run(api, wait=True, preview=False):
 
 if __name__ == "__main__":
     import sys
-    if sys.argv[1:] not in ([], ["--preview"]):
-        raise SystemExit("Usage: deno task seed:sync [--preview]")
+    if sys.argv[1:] not in ([], ["--preview"], ["--tip"]):
+        raise SystemExit("Usage: deno task seed:sync [--preview | --tip]")
     os.environ.update(GIT_AUTHOR_NAME="Seed sync", GIT_AUTHOR_EMAIL="seed-sync@users.noreply.github.com",
                       GIT_COMMITTER_NAME="Seed sync", GIT_COMMITTER_EMAIL="seed-sync@users.noreply.github.com",
                       GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="credential.https://github.com.helper",
                       GIT_CONFIG_VALUE_0="!gh auth git-credential")
-    run(github, preview="--preview" in sys.argv)
+    if "--tip" in sys.argv:
+        print_tip(github)
+    else:
+        run(github, preview="--preview" in sys.argv)
