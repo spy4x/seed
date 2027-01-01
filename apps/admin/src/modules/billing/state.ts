@@ -1,4 +1,5 @@
 import { batch, signal } from "@preact/signals"
+import { createReadGuard, type ListState } from "@spy4x/preact-signals/guarded-read"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -53,13 +54,7 @@ const SYSTEM_CLOCK: BillingClock = {
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }
 
-export interface BillingListState {
-  /** The filter of the page the list shows, or is loading. */
-  filter: AdminBillingFilter | null
-  list: AdminBillingListResponse | null
-  pending: boolean
-  error: string | null
-}
+export type BillingListState = ListState<AdminBillingFilter, AdminBillingListResponse>
 
 export interface NeverPaidState {
   /** The page the list shows, or is loading. */
@@ -192,7 +187,9 @@ export function createBillingState(
 ) {
   const figures = signal<BillingFiguresState>({ figures: null, error: null })
   const list = signal<BillingListState>({ filter: null, list: null, pending: false, error: null })
+  const listGuard = createReadGuard()
   const neverPaid = signal<NeverPaidState>({ page: null, list: null, pending: false, error: null })
+  const neverPaidGuard = createReadGuard()
   const customer = signal<BillingCustomerState>(NO_CUSTOMER)
   const dialog = signal<BillingDialogState>(NO_DIALOG)
   /**
@@ -309,13 +306,14 @@ export function createBillingState(
     },
 
     async loadList(filter: AdminBillingFilter): Promise<void> {
+      const isCurrent = listGuard.start()
       list.value = { ...list.value, filter, pending: true, error: null }
       const query = adminBillingFilterQuery(filter)
       const result = await request<AdminBillingListResponse>(
         `/api/admin/billing/customers${query ? `?${query}` : ``}`,
       )
-      // An answer for a filter the page has left is dropped.
-      if (list.value.filter !== filter) return
+      // An answer from a superseded read is dropped.
+      if (!isCurrent()) return
       list.value = result.ok
         ? { filter, list: result.data, pending: false, error: null }
         : { ...list.value, list: null, pending: false, error: result.error.message }
@@ -323,13 +321,14 @@ export function createBillingState(
 
     /** Reads one page of the groups that have never paid. */
     async loadNeverPaid(page: number): Promise<void> {
+      const isCurrent = neverPaidGuard.start()
       neverPaid.value = { ...neverPaid.value, page, pending: true, error: null }
       const query = page > 1 ? `?page=${page}` : ``
       const result = await request<AdminNeverPaidResponse>(
         `/api/admin/billing/never-paid${query}`,
       )
-      // An answer for a page the screen has left is dropped.
-      if (neverPaid.value.page !== page) return
+      // An answer from a superseded read is dropped.
+      if (!isCurrent()) return
       neverPaid.value = result.ok
         ? { page, list: result.data, pending: false, error: null }
         : { ...neverPaid.value, list: null, pending: false, error: result.error.message }

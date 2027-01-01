@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals"
+import { createReadGuard } from "@spy4x/preact-signals/guarded-read"
 import type { AdminStatsResponse, WebsiteStatsPeriod } from "@domain/identity"
 import type { AdminFetch } from "../../state.ts"
 
@@ -42,16 +43,16 @@ export function unknownSource(
  */
 export function createStatsState(request: AdminFetch) {
   const stats = signal<StatsState>({ response: null, pending: false, error: null })
-  let latest = 0
+  const readGuard = createReadGuard()
 
   return {
     stats,
 
     async load(query: StatsQuery): Promise<void> {
-      const id = ++latest
+      const isCurrent = readGuard.start()
       stats.value = { ...stats.value, pending: true, error: null }
       const result = await request<AdminStatsResponse>(statsPath(query))
-      if (id !== latest) return
+      if (!isCurrent()) return
       stats.value = result.ok
         ? { response: result.data, pending: false, error: null }
         : { ...stats.value, pending: false, error: result.error.message }
