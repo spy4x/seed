@@ -878,6 +878,7 @@ services:
       dockerfile: Dockerfile.base
       args:
         - DENO_VERSION=${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     profiles:
       - donotstart
 
@@ -896,6 +897,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     command: [ 'deno', 'task', 'db:migrate' ]
     deploy:
       resources:
@@ -932,6 +934,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     volumes:
       # Long form so a missing file fails the start with an error instead of Docker creating an
       # empty directory there. `deno task deploy` generates the file on the server. Shared label
@@ -1175,6 +1178,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     command: [ 'deno', 'run', '--allow-sys', '--allow-env', '--allow-net', '--allow-read=/tmp/images,libs/server/blog/seed-posts,vapid.json', '--allow-write=/tmp/images', '--allow-run=vips,vipsheader', 'apps/worker/+main.ts' ]
     volumes:
       # The API's web push keys, as the api service mounts them, but read-only: the worker only
@@ -1316,6 +1320,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     environment:
       - DENO_LOG=${DENO_LOG}
       - VITE_ENV=prod
@@ -1391,6 +1396,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     environment:
       - ENV=${ENV}
       - DOMAIN=${DOMAIN}
@@ -1480,6 +1486,7 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
+        - SEED_PACKAGE_REFRESH=${SEED_PACKAGE_REFRESH:-}
     deploy:
       resources:
         limits:
