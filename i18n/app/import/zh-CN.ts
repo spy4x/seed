@@ -19,7 +19,7 @@ export default {
   "GroupImport.unchecked": "无法检查这个文件。",
   "GroupImport.title": "导入群组",
   "GroupImport.back": "返回群组",
-  "GroupImport.intro": "用导出文件创建一个新群组。你现有的群组不受影响。",
+  "GroupImport.intro": "用导出文件创建一个新群组。附件不会恢复。你现有的群组不受影响。",
   "GroupImport.offlineTitle": "你已离线",
   "GroupImport.offline": "检查和导入文件需要联网。你选择的文件会保留。",
   "GroupImport.file": "导出文件",

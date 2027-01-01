@@ -1444,8 +1444,12 @@ describe("ProfileView", () => {
       await open("/profile/account", <ProfileView section="account" />)
       await settle()
 
-      expect(on).toMatch(/^A ZIP of your profile, groups and notes as JSON and CSV files\./)
-      expect(state()).toMatch(/^A ZIP of your profile and groups as JSON and CSV files\./)
+      expect(on).toMatch(
+        /^A ZIP of your account data as JSON and CSV files, including your profile, groups and notes\./,
+      )
+      expect(state()).toMatch(
+        /^A ZIP of your account data as JSON and CSV files, including your profile and groups\./,
+      )
     } finally {
       configureModules({})
     }

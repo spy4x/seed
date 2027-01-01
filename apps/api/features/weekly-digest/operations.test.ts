@@ -77,6 +77,15 @@ describe(`weekly digest operations`, () => {
     expect(hints).toEqual([])
   })
 
+  it(`refuses an offset without saving or emitting`, async () => {
+    const { call, hints } = harness()
+
+    await expect(call(`weekly-digest.save`, { ...ON, timeZone: `+05:30` })).rejects
+      .toMatchObject({ code: `bad_request` })
+    expect(await call(`weekly-digest.get`, undefined)).toEqual({ on: false })
+    expect(hints).toEqual([])
+  })
+
   it(`does not emit when saving fails`, async () => {
     const { call, hints } = harness({ failSave: true })
 

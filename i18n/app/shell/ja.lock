@@ -226,6 +226,7 @@ OverviewScreen.thisMonth	fd787ef3d46c9b82
 OverviewScreen.title	d4b1ea5708dd5329
 OverviewScreen.widgets	1fda79ffb6597357
 OverviewScreen.zoneNote	9b0a5613a3e6d333
+OverviewView.copyFailedHint	136eaade4f7ea9c8
 OverviewView.hidden	a4a2898b7f718549
 OverviewView.linkCopied	d12860c21e78baa5
 OverviewView.opening	f492d4ec6a71ef46
@@ -241,8 +242,8 @@ Search.commands	b269dc4e81a528a4
 Search.create	4759498ac2a719c6
 Search.current	e0d1b68224bf0b31
 Search.downloadData	edbfbe26317edf70
-Search.downloadDetail	9ac1ea3828e84eac
-Search.downloadDetailPlain	cf3034c9dd4847af
+Search.downloadDetail	8a3065f79e65fc5d
+Search.downloadDetailPlain	f176aedafd94f1e6
 Search.emptyOnDevice	4909b534f1b33bd7
 Search.error	d11d89ec7e75ceee
 Search.feedback	8235980b80addfc7
