@@ -16,6 +16,7 @@ import {
   IconFolder,
   IconHome,
   IconKey,
+  IconLens,
   IconLightBulb,
   IconMail,
   IconPackage,
@@ -119,6 +120,12 @@ export const ADMIN_MODULES: readonly AdminModule[] = [
     nav: { name: `AdminNav.feedback`, href: `/feedback`, Icon: IconLightBulb },
     routes: [{ path: `/feedback` }],
     load: () => import("./feedback/module.tsx").then((m) => m.feedbackModule),
+  }),
+  lazyModule({
+    id: `search`,
+    nav: { name: `AdminNav.search`, href: `/search`, Icon: IconLens },
+    routes: [{ path: `/search` }],
+    load: () => import("./search/module.tsx").then((m) => m.searchModule),
   }),
   lazyModule({
     id: `audit`,

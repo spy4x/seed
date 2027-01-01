@@ -306,6 +306,7 @@ mountAdminArea(app, {
     notes: config.notes,
     files: serverFiles,
     websiteStats,
+    searchInsights: config.searchInsights,
   },
   auth: signIn.auth,
   mutationGuards,

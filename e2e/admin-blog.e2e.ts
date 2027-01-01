@@ -419,6 +419,18 @@ test("an operator adds a sharing channel, pastes a live post's link on it, and t
     await expect(ops).toHaveURL(`${adminBase}/blog/channels`)
     await expect(ops.locator("[data-e2e=blog-channel-list]")).toContainText(channel)
 
+    // Cancelling Delete returns focus to the channel's menu trigger.
+    const channelRow = ops.locator("[data-e2e=blog-channel-row]", { hasText: channel })
+    await channelRow.locator("[data-e2e=blog-channel-menu]").click()
+    await channelRow.locator("[data-e2e=blog-channel-delete]").click()
+    const deleteDialog = ops.locator("[data-e2e=blog-channel-delete-dialog]")
+    await expect(deleteDialog).toBeVisible()
+    const cancelDelete = deleteDialog.locator("[data-e2e=confirm-dialog-cancel]")
+    await expect(cancelDelete).toBeFocused()
+    await cancelDelete.click()
+    await expect(deleteDialog).toBeHidden()
+    await expect(channelRow.locator("[data-e2e=blog-channel-menu]")).toBeFocused()
+
     // A Dev.to channel validates and saves its copy delay from the keyboard.
     const devtoChannel = `E2E Dev.to ${suffix}`
     await ops.keyboard.press("c")
@@ -510,14 +522,16 @@ test("an operator adds a sharing channel, pastes a live post's link on it, and t
     await expect(ops.locator("[data-e2e=toasts]")).toContainText("Marked posted.")
     await expect(row).toHaveAttribute("data-state", "posted")
 
-    // Back on the list, one channel fewer is left.
-    const after = await list()
-    if (before === 1) await expect(after).toContainText("Done")
-    else {
-      await expect(after.locator("[data-e2e=admin-blog-sharing]:visible")).toHaveText(
-        `${before - 1} to do`,
-      )
+    // Handling the last to-do row moves focus to the checklist heading.
+    if (before > 1) {
+      await ops.locator("[data-e2e=blog-sharing-menu]").click()
+      await ops.locator("[data-e2e=blog-sharing-skip-rest]").click()
     }
+    await expect(ops.locator("[data-e2e=blog-sharing-title]")).toBeFocused()
+
+    // Back on the list, every channel for this post is handled.
+    const after = await list()
+    await expect(after).toContainText("Done")
   } finally {
     await admin?.close()
   }

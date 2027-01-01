@@ -28,6 +28,9 @@ export default {
   "AdminTour.feedback": "Feedback",
   "AdminTour.feedbackText":
     "What people send from the app, with its page and rating, to answer by email and mark done.",
+  "AdminTour.search": "Search insights",
+  "AdminTour.searchText":
+    "What signed-in users search for, what found nothing and which result they picked.",
   "AdminTour.catalog": "Catalog",
   "AdminTour.catalogText": "An optional shop: items, prices, sizes, photos and share links.",
   "AdminTour.audit": "Audit log",

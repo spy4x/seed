@@ -18,6 +18,7 @@ export const ADMIN_GO_KEYS: Readonly<Record<string, string>> = {
   blog: "p",
   "contact-links": "l",
   feedback: "f",
+  search: "q",
   catalog: "c",
   audit: "a",
   jobs: "j",
