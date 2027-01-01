@@ -714,6 +714,34 @@ Deno.test("without a transfer client every call goes to the one store", async ()
   expect(log).toEqual([`main:upload`, `main:head`, `main:getRange`])
 })
 
+Deno.test("read passes the caller's signal to both store calls, and none without one", async () => {
+  const seen: (AbortSignal | undefined)[] = []
+  const store = {
+    head: (_bucket: string, _key: string, options?: { signal?: AbortSignal }) => {
+      seen.push(options?.signal)
+      return Promise.resolve({ size: 3 })
+    },
+    getRange: (
+      _bucket: string,
+      _key: string,
+      _start: number,
+      _end: number,
+      options?: { signal?: AbortSignal },
+    ) => {
+      seen.push(options?.signal)
+      return Promise.resolve(new Uint8Array([1, 2, 3]))
+    },
+  } as never
+  const files = createServerFiles(store, `app-files`)
+  const { signal } = new AbortController()
+
+  await files.read(`a`, { signal })
+  await files.read(`a`)
+
+  expect(seen.map((one) => one === signal)).toEqual([true, true, false, false])
+  expect(seen.slice(2)).toEqual([undefined, undefined])
+})
+
 Deno.test("s3ServerFiles gives a small call 30 seconds and a whole-file transfer ten minutes", async () => {
   const realFetch = globalThis.fetch
   const time = new FakeTime()
