@@ -31,7 +31,7 @@ import {
 } from "@domain/blog"
 import type { Language } from "@domain/identity"
 import { enqueueJob, JOB_AGGREGATE } from "../jobs/jobs.ts"
-import { queueAutoPost } from "./auto-post.ts"
+import { copyDueAt, enqueueCopyJob, queueAutoPost, scheduledCopyTimes } from "./auto-post.ts"
 
 /** The operator behind a write, for its audit row. */
 export interface SharingActor {
@@ -63,6 +63,8 @@ export interface PostSharing {
   posting: Set<string>
   /** The channels whose copy of this post has a "Read numbers now" job waiting or running. */
   reading: Set<string>
+  /** When a delayed automatic copy is scheduled to run, by channel id. */
+  scheduled: Map<string, string>
   /** The newest sent Short's URL on each channel for this post. */
   shortUrls: Map<string, string>
 }
@@ -202,9 +204,9 @@ export class PostgresSharingRepository {
 
   /** Everything the checklist of post `id` is built from, or `null` when there is no such post. */
   async postSharing(id: string): Promise<PostSharing | null> {
-    const [post] = await this.sql<PostRow[]>`
+    const [post] = await this.sql<(PostRow & { crosspostedAt: Date | null })[]>`
       SELECT id, title, slug, description, intro, tldr, language, translation_of, status,
-        published_at
+        published_at, crossposted_at
       FROM blog_posts WHERE id = ${id}
     `
     if (!post) return null
@@ -255,6 +257,7 @@ export class PostgresSharingRepository {
       results,
       posting: await this.posting(post.id, ownIds, targets.map((channel) => channel.id)),
       reading: await this.reading(ownIds),
+      scheduled: await scheduledCopyTimes(this.sql, record, post.crosspostedAt, targets, own),
       shortUrls: new Map(shortRows.map((row) => [row.channelId, row.url])),
     }
   }
@@ -498,15 +501,19 @@ export class PostgresSharingRepository {
    */
   async retryShare(postId: string, channelId: string, actor: SharingActor): Promise<void> {
     await this.sql.begin(async (tx) => {
-      const [post] = await tx<{ status: string; translationOf: string | null }[]>`
-        SELECT status, translation_of FROM blog_posts WHERE id = ${postId} FOR UPDATE
+      const [post] = await tx<
+        { status: string; translationOf: string | null; publishedAt: Date | null }[]
+      >`
+        SELECT status, translation_of, published_at FROM blog_posts WHERE id = ${postId} FOR UPDATE
       `
       if (!post) throw new BlogSharingError(`POST_NOT_FOUND`, `This post does not exist.`)
       if (post.status !== `published`) {
         throw new BlogSharingError(`NOT_PUBLISHED`, `Only a live post can be shared.`)
       }
-      const [channel] = await tx<{ kind: BlogChannelKind; autoPost: boolean }[]>`
-        SELECT kind, auto_post FROM blog_channels
+      const [channel] = await tx<
+        { kind: BlogChannelKind; autoPost: boolean; copyDelayDays: number }[]
+      >`
+        SELECT kind, auto_post, copy_delay_days FROM blog_channels
         WHERE id = ${channelId} AND archived_at IS NULL
       `
       if (!channel) {
@@ -526,6 +533,7 @@ export class PostgresSharingRepository {
       if (!share) {
         throw new BlogSharingError(`SHARE_NOT_FOUND`, `This post is not to do on this channel.`)
       }
+      const dueAt = copyDueAt(post.publishedAt, channel.copyDelayDays)
       if (channel.kind === `devto`) {
         // The cross-post settles once ever; asking again unsettles a post Dev.to never got.
         await tx`
@@ -537,9 +545,9 @@ export class PostgresSharingRepository {
           WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${postId}
             AND event_kind = ${BLOG_CROSSPOST_JOB} AND processed_at IS NULL
         `
-        if (!waiting) await enqueueJob(tx, BLOG_CROSSPOST_JOB, postId, { inMs: 0 })
+        if (!waiting) await enqueueCopyJob(tx, BLOG_CROSSPOST_JOB, postId, dueAt)
       } else {
-        await queueAutoPost(tx, channel.kind as BlogPostJobKind, share.id)
+        await queueAutoPost(tx, channel.kind as BlogPostJobKind, share.id, dueAt)
       }
       await tx`
         INSERT INTO audit_events (event_kind, actor_user_id, request_id, entity_type, entity_id, details)
