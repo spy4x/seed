@@ -427,3 +427,27 @@ it(`sends copyDelayDays only for auto-posting devto and hashnode channels and va
   state.editChannel({ ...state.form.value.value, autoPost: false })
   expect(state.form.value.errors.copyDelayDays).toBeUndefined()
 })
+
+it(`treats an unopened channel form as clean and refuses to save without sending a request (#4139)`, async () => {
+  const calls: string[] = []
+  const request = ((path: string) => {
+    calls.push(path)
+    return Promise.resolve({ ok: true, status: 200, data: sharingOf(posted) })
+  }) as unknown as AdminFetch
+  const state = createSharingState(request, createToastStore())
+
+  expect(state.form.value.id).toBeUndefined()
+  expect(state.unsavedChannel()).toBe(false)
+  expect(await state.saveChannel()).toBe(false)
+  expect(calls).toEqual([])
+
+  state.openChannel(null)
+  state.editChannel({ ...state.form.value.value, name: `Draft` })
+  expect(state.unsavedChannel()).toBe(true)
+
+  state.closeChannel()
+  expect(state.form.value.id).toBeUndefined()
+  expect(state.unsavedChannel()).toBe(false)
+  expect(await state.saveChannel()).toBe(false)
+  expect(calls).toEqual([])
+})
