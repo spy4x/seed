@@ -84,6 +84,12 @@ export let referralsOn = false
  */
 let files = true
 
+/**
+ * Whether the server counts palette searches (`SPA_SEARCH_INSIGHTS`, from the API's
+ * `SEARCH_INSIGHTS`). Off, the palette omits `onSearched` and sends no events.
+ */
+let searchInsights = true
+
 /** How many of a group's newest notes the device keeps (`SPA_OFFLINE_WINDOW`); `0` is all. */
 let offlineWindow = 0
 
@@ -94,7 +100,7 @@ let offlineWindow = 0
 export function configureModules(
   config: Pick<
     RuntimeConfig,
-    "realtime" | "offline" | "notes" | "files" | "offlineWindow" | "referrals"
+    "realtime" | "offline" | "notes" | "files" | "searchInsights" | "offlineWindow" | "referrals"
   >,
 ): void {
   switches.realtime = config.realtime !== false
@@ -102,6 +108,7 @@ export function configureModules(
   notes = config.notes !== false
   referralsOn = config.referrals === true
   files = config.files !== false
+  searchInsights = config.searchInsights !== false
   offlineWindow = config.offlineWindow ?? 0
 }
 
@@ -113,6 +120,11 @@ export function notesOn(): boolean {
 /** Whether files are on: the one read of `SPA_FILES` for the views. */
 export function filesOn(): boolean {
   return files
+}
+
+/** Whether search insights are on: the one read of `SPA_SEARCH_INSIGHTS` for the views. */
+export function searchInsightsOn(): boolean {
+  return searchInsights
 }
 
 /** The switches as they are now. */

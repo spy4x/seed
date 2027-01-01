@@ -4,7 +4,7 @@ import { ConnectionLostError, RealtimeRequestError } from "@spy4x/realtime"
 import type { NoteItem } from "./notes.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { NOTE_SEARCH_LIMIT, NOTE_SEARCH_MAX_LENGTH } from "@domain/notes"
-import { createNoteSearch, type NoteSearchSources } from "./search.ts"
+import { createNoteSearch, type NoteSearchSources, sendSearchEvent } from "./search.ts"
 
 const HOME = "group-home"
 const LEFT = "group-left"
@@ -525,5 +525,47 @@ describe("early device matches while the server answers", () => {
 
     expect(ids(answer)).toEqual(["n-new", "n-old"])
     expect(shown).toEqual([])
+  })
+})
+
+describe("sendSearchEvent", () => {
+  it("posts the event JSON to /api/search-events with keepalive", async () => {
+    const calls: { path: string; init?: RequestInit }[] = []
+    const send = ((path: string, init?: RequestInit) => {
+      calls.push({ path, init })
+      return Promise.resolve({ ok: true, data: undefined })
+    }) as unknown as Parameters<typeof sendSearchEvent>[1]
+    const event = { query: "tomato", results: 2, chosenPosition: 1, chosenKind: "note" as const }
+
+    await sendSearchEvent(event, send)
+
+    expect(calls).toEqual([
+      {
+        path: "/api/search-events",
+        init: {
+          method: "POST",
+          body: JSON.stringify(event),
+          keepalive: true,
+        },
+      },
+    ])
+  })
+
+  it("ignores non-ok answers (404, 500, 429) without throwing", async () => {
+    for (const status of [404, 500, 429]) {
+      const send = (() =>
+        Promise.resolve({
+          ok: false,
+          error: { status, reason: "ERROR", message: "failed" },
+        })) as unknown as Parameters<typeof sendSearchEvent>[1]
+      await expect(sendSearchEvent({ query: "tomato", results: 0 }, send)).resolves.toBeUndefined()
+    }
+  })
+
+  it("swallows rejections without throwing", async () => {
+    const send = (() => Promise.reject(new TypeError("offline"))) as unknown as Parameters<
+      typeof sendSearchEvent
+    >[1]
+    await expect(sendSearchEvent({ query: "tomato", results: 0 }, send)).resolves.toBeUndefined()
   })
 })

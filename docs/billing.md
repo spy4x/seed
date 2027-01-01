@@ -44,7 +44,7 @@ them to the API and the worker.
 | `BILLING_TRIAL_REQUIRES_CARD`      | `true` or `false`: whether a trial's checkout asks for a card.                                    | `true`                       |
 | `BILLING_PROMOTION_CODES`          | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes).                   | `false`                      |
 | `BILLING_TAX`                      | `true` or `false`: whether checkout collects [tax with Stripe Tax](#tax-eu-and-uk-vat).           | `false`                      |
-| `BILLING_REFERRALS`                | `true` or `false`: whether owners get a [referral link](#referrals) and both groups a free month. | `false`                      |
+| `BILLING_REFERRALS`                | `true` or `false`: whether owners get a [referral link](#referrals) and each group gets a credit. | `false`                      |
 | `STRIPE_PRICE_CREDITS`             | The price id of the [one-time](#one-time-purchases) `credits` product.                            | none                         |
 | `BILLING_MANAGED_PAYMENTS`         | `true` or `false`: whether Stripe sells as [merchant of record](#managed-payments).               | `false`                      |
 
@@ -206,23 +206,25 @@ sign-up goes on as usual. Guests are never referred. With billing or referrals o
 With both on, the website's `/pricing`, `/features` and search name the reward too, so restart the
 `mpa` container as well.
 
-The worker's hourly `billing.referral-rewards` job gives each group a free month: a credit on its
-balance in Stripe, which its next invoices use up before the card is charged.
+The worker's hourly `billing.referral-rewards` job gives each group credit on its balance in
+Stripe, which its next invoices use up before the card is charged.
 
 - **The friend's group** gets it within about an hour of its first payment.
 - **The group whose link it was** gets it 31 days after that payment, once it has paid something
   itself, however long that takes. The referral is then rewarded.
 
-The credit is one month of the group's own plan at that moment, for all its members when the plan is
-billed per member. A group that pays yearly gets one month at the monthly price. A group on
-the [founding rate](#sell-a-founding-rate) gets one month at the founding monthly price, also when
-it pays yearly. A group on no priced plan waits until it has one. No credit starts for a deleted
-group until it is restored, or for a customer whose group changed owner. One that started before the
-change is still sent to the same customer, as below. The friend's first payment stays the one that
-counts after its group changed owner: for the 31 days, and for a refund, a dispute or a shared card.
-Deleting the friend's group does not cost the other group its month, unless it was deleted within a
-day of that payment: 30 days after a deletion the group is removed for good, and its referral with
-it.
+The credit is one member's monthly price of the group's own plan at that moment, capped at that
+group's own first payment. A group that pays yearly gets one member's monthly price, capped the same
+way. A group on the [founding rate](#sell-a-founding-rate) gets one member's founding monthly price,
+also when it pays yearly, capped the same way. A zero first payment, or a payment in a different
+currency than the plan, settles that side with amount `0` and no credit at Stripe (a currency
+mismatch also logs a warning), and is not retried. A group on no priced plan waits until it has one.
+No credit starts for a deleted group until it is restored, or for a customer whose group changed
+owner. One that started before the change is still sent to the same customer, as below. The friend's
+first payment stays the one that counts after its group changed owner: for the 31 days, and for a
+refund, a dispute or a shared card. Deleting the friend's group does not cost the other group its
+credit, unless it was deleted within a day of that payment: 30 days after a deletion the group is
+removed for good, and its referral with it.
 
 The referral is refused, and gives nothing more, when the friend's first payment was refunded (even
 in part) or disputed, or when both groups' first payments came from the same card. The reason is

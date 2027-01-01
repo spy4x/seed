@@ -54,8 +54,8 @@ export default {
     "One-time purchases, such as a credit pack, through the same Stripe Checkout",
   "FeatureBilling.fact6":
     "Optional Stripe Managed Payments: Stripe sells as the merchant of record and files the tax, once it approves your account",
-  "FeatureBilling.referral":
-    "A referral reward: share your link, and both groups get a free month once the friend pays",
+  "FeatureBilling.referralCredit":
+    "Referral credit: each group gets one member's monthly price on its plan once a friend pays, capped at its first payment",
   "FeatureBilling.notYet1": "Payment providers other than Stripe",
   "FeatureBilling.code": "Read the billing guide",
   "FeaturePrivacy.nav": "Privacy",

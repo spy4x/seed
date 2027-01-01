@@ -113,6 +113,17 @@ test.describe("search", () => {
       await expect(palette(page)).toBeHidden()
       await expect(railSearch).toBeFocused()
 
+      const readCounts = async () => {
+        const res = await request.post(`${apiBase}/api/test/search-counts`, {
+          data: { query: "tomato" },
+        })
+        expect(res.status(), await res.text()).toBe(200)
+        return (await res.json() as {
+          row: { sessions: number; picked: number; picked1: number } | null
+        }).row
+      }
+      const before = await readCounts()
+
       await page.keyboard.press("Control+k")
       await expect(page.locator("dialog[open]")).toHaveCount(1)
       await expect(field(page)).toBeFocused()
@@ -126,6 +137,12 @@ test.describe("search", () => {
       // Focus lands on the note's heading, not on the page body or back where the search began.
       await expect(page.getByRole("heading", { level: 1, name: "Garden notes" })).toBeFocused()
       await expect(page.locator("[data-e2e=group-picker]")).toHaveAccessibleName(/Side project/)
+
+      await expect.poll(readCounts).toMatchObject({
+        sessions: (before?.sessions ?? 0) + 1,
+        picked: (before?.picked ?? 0) + 1,
+        picked1: (before?.picked1 ?? 0) + 1,
+      })
     } finally {
       await context.close()
       await cleanup(request, user)

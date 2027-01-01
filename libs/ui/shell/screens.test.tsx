@@ -8,11 +8,7 @@ import { FORM_ACTIONS, SCREEN_PATHS } from "./progressive.tsx"
 import { ForgotPasswordScreen, ResetPasswordScreen } from "../auth/password-reset-screen.tsx"
 import { subscribeSchema, subscriptionConfirmSchema, unsubscribeSchema } from "@domain/subscribers"
 import { BOT_CHECK_FIELD } from "@domain/identity"
-import {
-  SubscribeForm,
-  SubscriptionConfirmScreen,
-  UnsubscribeScreen,
-} from "../newsletter/subscribe-screen.tsx"
+import { SubscribeForm, SubscriptionConfirmScreen, UnsubscribeScreen } from "../newsletter/+lib.ts"
 import { SignInCodeScreen } from "../auth/sign-in-code-screen.tsx"
 
 /** One `<form>` in rendered HTML: its attributes and the names of the fields it submits. */
