@@ -4,9 +4,10 @@ This page says what Seed keeps about what people search for in the app's palette
 throws away, and how to turn it off. It lets an operator see the top searches, the ones that find
 nothing and whether people pick the first result.
 
-**Built so far:** the server side (the table, the route, the switch and the retention) and the
-palette sender in the SPA ([#2064](https://github.com/spy4x/seed/issues/2064)). The admin page that
-shows the counts is [#2065](https://github.com/spy4x/seed/issues/2065).
+**Built so far:** the server side (the table, the route, the switch and the retention), the
+palette sender in the SPA ([#2064](https://github.com/spy4x/seed/issues/2064)), and the admin
+**Search insights** page (`/search`, `GET /api/admin/search-insights?days=7|30|90`,
+[#2065](https://github.com/spy4x/seed/issues/2065)).
 
 ## What is stored
 
