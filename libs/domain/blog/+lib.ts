@@ -14,6 +14,7 @@ import {
 import type { BlogPreviewSegment, BlogProblem, BlogSegment } from "./figures.ts"
 import type { BlogPostNewsletter } from "./newsletter.ts"
 import type { AdminBlogSharingSummary } from "./sharing.ts"
+import type { PublicBlogPostVideo } from "./video-public.ts"
 
 export * from "./comments.ts"
 export * from "./figures.ts"
@@ -23,6 +24,7 @@ export * from "./share-jobs.ts"
 export * from "./sharing.ts"
 export * from "./video-changes.ts"
 export * from "./video-edit-list.ts"
+export * from "./video-public.ts"
 export * from "./video-review.ts"
 export * from "./videos.ts"
 
@@ -272,6 +274,8 @@ export interface PublicBlogPost extends PublicBlogPostSummary {
    * translates and that post's other translations. Empty when it has none.
    */
   translations: BlogTranslation[]
+  /** Published long video on YouTube for this post, or `null`. */
+  video: PublicBlogPostVideo | null
 }
 
 /** A live language version of a post, as its page links it. */

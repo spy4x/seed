@@ -497,8 +497,9 @@ Both kinds of file are cached for a month and then checked against their ETag.
 ## Videos
 
 A post can have one video and one Short. A script on the owner's machine uploads each cut straight
-to the file store with an **upload token**, so a large file never passes through the API. The
-website does not show them yet.
+to the file store with an **upload token**, so a large file never passes through the API. A
+published long video is shown on the post page (click-to-load poster, optional transcript, and
+`VideoObject` structured data); Shorts are not shown on the website.
 
 - **The data.** `post_videos` holds a post's video (`kind` 1) and Short (`kind` 2): the file, its
   type and size, `status` (draft, approved, published) and `cut_version`. `post_video_uploads`
@@ -734,8 +735,16 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: showing it on the post page ([#1196](https://github.com/spy4x/seed/issues/1196)). The demo's
-welcome post already has a video and a Short ([demo.md](demo.md)).
+On the public post page (`/blog/<slug>`), a published long video (`kind` 1, status approved or
+published, sent to a YouTube channel for the current `cut_version` with a valid 11-character
+`external_video_id`, and `COALESCE(publish_at, send.updated_at) <= now()`) replaces the standalone
+cover image above the body. The page renders a click-to-load `YouTubeVideo` poster served from
+`/blog/video-thumbnails/<slug>` (proxied from `/api/blog/posts/:slug/video-thumbnail` with PNG/JPEG
+magic-byte checks and `nosniff`), falling back to the post cover or a quiet external YouTube link.
+When captions are stored, a collapsed `<details>` transcript sits below the player, and JSON-LD
+adds a `VideoObject` node. `apps/mpa/middleware.ts` allows `https://www.youtube-nocookie.com` in
+`frame-src` only on blog pages. The demo's welcome post already has a video and a Short
+([demo.md](demo.md)).
 
 ## On the public website
 

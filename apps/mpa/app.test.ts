@@ -235,6 +235,22 @@ describe("securityHeadersMiddleware", () => {
     }
   })
 
+  it("allows youtube-nocookie.com in frame-src on blog pages only", async () => {
+    const app = await securedApp()
+    const frameSrc = async (path: string) => {
+      const response = await app(new Request(`${config.webAppOrigin}${path}`), info)
+      await response.body?.cancel()
+      return response.headers.get("content-security-policy")?.match(/frame-src [^;]*/)?.[0]
+    }
+    const german = isSiteLanguage("de") ? ["/de/blog/a-post"] : []
+    for (const path of ["/blog", "/blog/a-post", ...german]) {
+      expect(await frameSrc(path)).toBe("frame-src 'self' https://www.youtube-nocookie.com")
+    }
+    for (const path of ["/", "/pricing", "/page"]) {
+      expect(await frameSrc(path)).toBeUndefined()
+    }
+  })
+
   it("lets other origins embed an image of any path, and no other answer (#1724)", async () => {
     const app = await securedApp()
     const corp = async (path: string) => {

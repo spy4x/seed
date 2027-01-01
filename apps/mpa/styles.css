@@ -52,7 +52,7 @@
    `prefers-color-scheme`: the page itself turns dark through `/theme.js`. A drawing in a post's text
    has the same pale ground. The SVG files are the drawings: a screenshot is a raster file and keeps
    its own colours. */
-.dark :is(.blog-cover, .blog-covers img, [data-e2e="blog-post-body"] > .pc-prose img[src$=".svg"]) {
+.dark :is(.blog-cover, .blog-covers img, [data-e2e="blog-post-video"] img[src$=".svg"], [data-e2e="blog-post-body"] > .pc-prose img[src$=".svg"]) {
   filter: brightness(0.6) contrast(1.15);
 }
 
