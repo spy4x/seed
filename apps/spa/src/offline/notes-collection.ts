@@ -196,7 +196,7 @@ export function offlineNotes(
         return { notes, nextCursor: page.nextCursor, windowState: "online" }
       }
       const notes = await layer.notes.overlay(saved, groupId)
-      const offlineUnavailable = !pulled && notes.length === 0 &&
+      const offlineUnavailable = !pulled && saved.length === 0 &&
         await layer.copy.cursor(groupId) === undefined
       return {
         notes,

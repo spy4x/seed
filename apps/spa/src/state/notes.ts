@@ -44,6 +44,7 @@ export interface NotePage {
   windowState?: "saved" | "online"
   notes: NoteItem[]
   nextCursor: string | null
+  /** No saved copy, even if queued changes supply rows. */
   offlineUnavailable?: boolean
 }
 
@@ -159,7 +160,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
   const groupId = signal<string | null>(null)
   const notes = signal<readonly NoteItem[]>([])
   const loading = signal(false)
-  const offlineUnavailable = signal(false)
+  const missingCopy = signal(false)
+  const offlineUnavailable = computed(() => missingCopy.value && notes.value.length === 0)
   const listError = signal<Message | null>(null)
   const draftId = signal(dependencies.newId())
   const draft = signal<Draft>(EMPTY_DRAFT)
@@ -219,7 +221,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
     const page = await pages.read(forGroup, false, cached, hint)
     if (mine !== session) return
     notes.value = page.notes
-    offlineUnavailable.value = page.offlineUnavailable ?? false
+    missingCopy.value = page.offlineUnavailable ?? false
     if (showDeleted.value) await readDeleted(forGroup)
   }
 
@@ -663,7 +665,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
     pages.reset()
     groupId.value = null
     notes.value = []
-    offlineUnavailable.value = false
+    missingCopy.value = false
     loading.value = false
     listError.value = null
     draft.value = EMPTY_DRAFT
