@@ -362,6 +362,71 @@ describe("notifications store", () => {
     expect(store.unreadCount.value).toBe(0)
   })
 
+  for (const method of [`markRead`, `markAllRead`] as const) {
+    for (const outcome of [`success`, `failure`]) {
+      const mark = () =>
+        outcome === `success` ? Promise.resolve(7) : Promise.reject(new Error(`refused`))
+
+      it(`ignores a late ${method} ${outcome} after sign-out`, async () => {
+        const store = createNotificationsStore(dependencies({
+          list: () =>
+            Promise.resolve({ notifications: [row(1)], nextCursor: null, unreadCount: 1 }),
+          [method]: mark,
+        }))
+        await store.open()
+
+        const marking = store[method](`1`)
+        store.reset()
+        await marking
+
+        expect(store.notifications.value).toEqual([])
+        expect(store.unreadCount.value).toBe(0)
+        expect(store.error.value).toBeNull()
+      })
+
+      it(`keeps the next inbox intact after a late ${method} ${outcome}`, async () => {
+        const first = deferred<NotificationPageResult>()
+        const done = deferred<void>()
+        let reads = 0
+        const store = createNotificationsStore(dependencies({
+          list: () =>
+            ++reads === 1
+              ? first.promise
+              : Promise.resolve({ notifications: [row(2)], nextCursor: null, unreadCount: 1 }),
+          [method]: () => done.promise.then(mark),
+        }))
+        const opening = store.open()
+        const marking = store[method](`1`)
+        store.reset()
+        await store.open()
+        done.resolve()
+        await marking
+        first.resolve({ notifications: [row(1)], nextCursor: null, unreadCount: 7 })
+        await opening
+
+        expect(reads).toBe(2)
+        expect(store.notifications.value).toEqual([row(2)])
+        expect(store.unreadCount.value).toBe(1)
+        expect(store.error.value).toBeNull()
+      })
+    }
+  }
+
+  it(`applies both counts when marks overlap in one session`, async () => {
+    const answer = deferred<number>()
+    const store = createNotificationsStore(dependencies({
+      markRead: () => Promise.resolve(2),
+      markAllRead: () => answer.promise,
+    }))
+    const one = store.markRead(`1`)
+    const all = store.markAllRead()
+    await one
+    expect(store.unreadCount.value).toBe(2)
+    answer.resolve(1)
+    await all
+    expect(store.unreadCount.value).toBe(1)
+  })
+
   it("drops a page that answers after the person signed out", async () => {
     const late = deferred<NotificationPageResult>()
     const store = createNotificationsStore(dependencies({ list: () => late.promise }))
