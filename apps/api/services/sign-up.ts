@@ -9,13 +9,15 @@
  * @module
  */
 import type { Context } from "hono"
-import { type PasswordHasher, SecondFactorStatus } from "@spy4x/server/sign-in"
-import { AuthConflictError, ChallengeOutcome, normalizeEmail } from "@spy4x/server/auth"
-import { PASSWORD_METHOD, PasswordSignInError } from "@spy4x/server/auth/password"
+import { SecondFactorStatus } from "@spy4x/server/sign-in"
+import { AuthConflictError, ChallengeOutcome } from "@spy4x/server/auth"
+import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
+import { AuthAuditEventType } from "@domain/identity"
 import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { deleteCookie, getCookie, setCookie } from "hono/cookie"
 import { type } from "arktype"
+import { createPasswordAccount } from "@server/auth/password-sign-up.ts"
 import {
   accountUsing,
   attemptSignUpCode,
@@ -27,6 +29,7 @@ import {
 import type { AppAuthState, SignedIn } from "./sign-in.ts"
 import type { SignInParts } from "./sign-in-parts.ts"
 import { SignUpClosedError } from "./sign-up-gate.ts"
+import { signUpLanguage } from "./sign-up-language.ts"
 
 /** What {@link SignUpOperations.completeSignUp} did with a code. */
 export enum SignUpOutcome {
@@ -157,11 +160,11 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
     hasher,
     cookie,
     sessionsOver,
-    passwordsOver,
     guests,
     createProfile,
     assertSignUpAllowed,
     replaceSession,
+    auditRow,
     deviceOf,
   } = own
   /**
@@ -266,55 +269,24 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
   }
   return {
     async signUp(c, rawEmail, password, firstGroupId = uuidV7()) {
-      // Checked here too, so a refused address opens no transaction and makes no provider.
-      if (normalizeEmail(rawEmail) === null) return null
-      // Hashed before `db.begin()`, as before the package provider, so no pool connection is held
-      // for the length of a PBKDF2 hash. A password the hasher refuses (not a string, too long) is
-      // the same refusal the provider gives it: `invalid-password`, answered as `null`.
-      let secret: string
-      try {
-        secret = await hasher.hash(password)
-      } catch (error) {
-        if (error instanceof RangeError || error instanceof TypeError) return null
-        throw error
-      }
-      // The per-transaction provider hashes nothing itself: its `hash` returns the secret made
-      // above, both for the new key and for the dummy hash it makes at creation. Its dummy only
-      // serves its own `signIn`, which is never called; sign-in runs on `signInPasswords`, whose
-      // dummy is a real hash from the real hasher.
-      const precomputed: PasswordHasher = {
-        hash: () => Promise.resolve(secret),
-        verify: (candidate, stored) => hasher.verify(candidate, stored),
-      }
-      let created
-      try {
-        created = await db.begin(async (tx) => {
-          // Built over the transaction's stores, so the auth user, key and session join it.
-          const signedUp = await passwordsOver({
-            store: tx.authStore,
-            sessions: sessionsOver(tx.sessionStore),
-            hasher: precomputed,
-            // The route schema is the sign-up length rule (8 to 50 UTF-16 units), as before; the
-            // package's own minimum counts code points and would refuse some passwords it accepts.
-            minPasswordLength: 1,
-          }).signUp({ email: rawEmail, password, device: deviceOf(c) })
-          const { user } = await createProfile(
-            c,
-            tx,
-            signedUp.user.id,
-            normalizeEmail(rawEmail),
-            firstGroupId,
-            null,
-            null,
-          )
-          return { user, ...signedUp.session }
-        })
-      } catch (error) {
-        if (error instanceof PasswordSignInError) return null
-        throw error
-      }
-      await cookie.set(c, created.session, created.cookieValue)
-      return { user: created.user, session: created.session }
+      const created = await createPasswordAccount({
+        db,
+        email: rawEmail,
+        password,
+        hasher,
+        firstGroupId,
+        language: signUpLanguage(null, c.req.header("accept-language")),
+        audit: (userId, email) => auditRow(c, userId, AuthAuditEventType.SIGNED_UP, email),
+        onCreated: (tx, { user, keyId }) =>
+          sessionsOver(tx.sessionStore).create({
+            userId: user.id,
+            keyId,
+            secondFactor: SecondFactorStatus.NotRequired,
+          }, deviceOf(c)),
+      })
+      if (!created) return null
+      await cookie.set(c, created.extra.session, created.extra.cookieValue)
+      return { user: created.user, session: created.extra.session }
     },
 
     async requestSignUp(c, email, password, guestUserId = null, language = null, invitation) {

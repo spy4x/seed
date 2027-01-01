@@ -65,11 +65,6 @@ const EXCEPTIONS: Exception[] = [
     specifier: `../../api/routes/blog.ts`,
     reason: `the Lighthouse helper serves the real blog route, so the budget measures what ships`,
   },
-  {
-    file: `apps/worker/sign-up.ts`,
-    specifier: `../api/services/sign-in.ts`,
-    reason: `the worker shares createSignIn with the API; moves out in seed#4103`,
-  },
 ]
 
 /** The local import aliases of `deno.jsonc`, each with the repository path it points into. */
