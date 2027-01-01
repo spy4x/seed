@@ -52,6 +52,7 @@ const CATALOG: AdminCatalogResponse = {
   items: [],
   sources: [],
   tracking: false,
+  posts: false,
 }
 
 /** A saved item with one ready photo, which stays on screen whatever the switch says. */
@@ -102,6 +103,10 @@ async function open(path: string, moduleIds: ReadonlySet<string> | null, item = 
         : { ok: false, status: 500, error: { message: `not in this test` } },
     ) as Promise<AdminApiResult<unknown>>
   }) as AdminFetch
+  await mount(path, moduleIds, request)
+}
+
+async function mount(path: string, moduleIds: ReadonlySet<string> | null, request: AdminFetch) {
   const memory = memoryLocation({ path })
   const context: AdminContext = {
     request,
@@ -114,7 +119,8 @@ async function open(path: string, moduleIds: ReadonlySet<string> | null, item = 
     moduleIds: signal(moduleIds),
     format: () => ({}) as Formatters,
   }
-  const View = catalogModule.routes.find((route) => route.path === `/catalog/:id`)!.View
+  const route = path.replace(/[^/]+$/, `:id`)
+  const View = catalogModule.routes.find((entry) => entry.path === route)!.View
   root = document.createElement(`div`)
   document.body.append(root)
   await act(() =>
@@ -123,7 +129,7 @@ async function open(path: string, moduleIds: ReadonlySet<string> | null, item = 
         value={createFormatters({ locale: `en-GB`, timeZone: `UTC`, hourCycle: null })}
       >
         <Router hook={memory.hook}>
-          <Route path="/catalog/:id">
+          <Route path={route}>
             {(params) => <View context={context} params={params as Record<string, string>} />}
           </Route>
         </Router>
@@ -181,4 +187,77 @@ describe(`the catalog item editor with files on, off and not known yet`, () => {
 
     expect([await later(ON), await later(null), await later(OFF)]).toEqual([true, true, false])
   })
+})
+
+const api = `/api/admin/catalog`
+const itemPath = `${api}/items/${ID}`
+const retry = () =>
+  Array.from(document.querySelectorAll(`button`)).find((button) =>
+    button.textContent?.trim() === `Try again`
+  )
+
+// https://github.com/spy4x/seed/issues/2888
+for (
+  const [parent, failed, slug] of [
+    [`/catalog`, itemPath, ITEM.slug],
+    [`/catalog`, api, ITEM.slug],
+    [`/catalog/categories`, api, `tops`],
+    [`/catalog/sources`, api, `friends`],
+  ] as const
+) {
+  it(`retries a failed ${failed} in ${parent} and restores the saved fields`, async () => {
+    const calls: string[] = []
+    const row = { id: ID, position: 0, createdAt: NOW, updatedAt: NOW, version: 1 }
+    const catalog: AdminCatalogResponse = {
+      ...CATALOG,
+      categories: [{ ...row, name: { en: `Tops` }, slug: `tops`, itemCount: 1 }],
+      sources: [{ ...row, name: `Friends`, slug: `friends`, tone: ``, linkCount: 0 }],
+    }
+    const pending = Promise.withResolvers<void>()
+    let failures = 2
+    await mount(
+      `${parent}/${ID}`,
+      ON,
+      (async (path: string) => {
+        calls.push(path)
+        if (path === failed) {
+          if (failures-- > 0) return { ok: false, status: 503, error: { message: `Unavailable` } }
+          await pending.promise
+        }
+        return { ok: true, status: 200, data: path === api ? catalog : { item: ITEM } }
+      }) as AdminFetch,
+    )
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(document.body.textContent).toContain(`Couldn't load the catalog`)
+      expect(document.querySelector(`form, [role=status]`)).toBeNull()
+      expect(document.querySelector(`a[href="${parent}"]`)).not.toBeNull()
+      await act(() => retry()!.click())
+      await settle()
+    }
+    expect(document.querySelector(`[role=status]`)).not.toBeNull()
+    expect(retry()).toBeUndefined()
+    pending.resolve()
+    await settle()
+    expect(document.querySelector<HTMLInputElement>(`input[name=slug]`)?.value).toBe(slug)
+    expect(calls).toEqual([
+      ...(failed === itemPath ? [api] : []),
+      failed,
+      failed,
+      failed,
+      ...(failed === api && parent === `/catalog` ? [itemPath] : []),
+    ])
+  })
+}
+
+it(`keeps the missing item page on a 404`, async () => {
+  await mount(
+    `/catalog/${ID}`,
+    ON,
+    (async (path: string) =>
+      path === api
+        ? { ok: true, status: 200, data: CATALOG }
+        : { ok: false, status: 404, error: { message: `Missing` } }) as AdminFetch,
+  )
+  expect(document.body.textContent).toContain(`This item doesn't exist`)
+  expect(retry()).toBeUndefined()
 })

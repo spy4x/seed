@@ -17,6 +17,10 @@ import type { APIContext } from "../_types.ts"
 import type { MutationGuards } from "../middlewares/mutation-guards.ts"
 import type { AuthRateLimits } from "../middlewares/auth-rate-limits.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
+import { TOO_MANY_WRONG_CODES, tooMany } from "./auth-answers.ts"
+
+/** The rate limits' own answer, for the budget of the account a guest switches to. */
+const TOO_MANY_REQUESTS = `Too many requests, please try again later.`
 
 /** What the guest routes call. `index.ts` passes the app's singletons; tests pass fakes. */
 export interface GuestRouteDependencies {
@@ -24,7 +28,7 @@ export interface GuestRouteDependencies {
   mutationGuards: MutationGuards
   rateLimits: Pick<
     AuthRateLimits,
-    "guestStart" | "strictByUser" | "otpByUser" | "normal"
+    "guestStart" | "guestSwitchTarget" | "strictByUser" | "otpByUser" | "normal"
   >
 }
 
@@ -44,8 +48,10 @@ export function createGuestRoute(
   const alreadySignedIn: MiddlewareHandler<APIContext> = async (c, next) => {
     const state = c.get("auth")
     if (!state) return await next()
-    const guest = state.user.guestSince ? "already-guest" : "signed-in"
-    return c.json({ guest } satisfies GuestStartResponse, 200)
+    const body: GuestStartResponse = state.user.guestSince
+      ? { guest: "already-guest", userId: state.user.id }
+      : { guest: "signed-in" }
+    return c.json(body, 200)
   }
   const off: MiddlewareHandler<APIContext> = async (c, next) => {
     if (!guests.enabled) return errorResponse(c, `not_found`, { message: GUEST_ANSWERS.off })
@@ -83,12 +89,12 @@ export function createGuestRoute(
         if (started.outcome === GuestStartOutcome.Off) {
           return errorResponse(c, `not_found`, { message: GUEST_ANSWERS.off })
         }
-        const guest = started.outcome === GuestStartOutcome.Started
-          ? "started"
+        const body: GuestStartResponse = started.outcome === GuestStartOutcome.Started
+          ? { guest: "started" }
           : started.outcome === GuestStartOutcome.AlreadyGuest
-          ? "already-guest"
-          : "signed-in"
-        return c.json({ guest } satisfies GuestStartResponse, guest === "started" ? 201 : 200)
+          ? { guest: "already-guest", userId: started.userId }
+          : { guest: "signed-in" }
+        return c.json(body, body.guest === "started" ? 201 : 200)
       },
     )
     .get(`/guest/switch`, isAuthenticated2FA, rateLimits.normal, async (c) => {
@@ -96,7 +102,8 @@ export function createGuestRoute(
       return c.json({ switch: state } satisfies GuestSwitchResponse)
     })
     // A password and a code may be checked: the strict per-user limit, and the one-time-code
-    // budget that wrong codes spend.
+    // budget that wrong codes spend. Both are the guest's; the service also spends the other
+    // account's budget and counts its codes on that account's lockout, which fresh guests share.
     .post(
       `/guest/switch`,
       isAuthenticated2FA,
@@ -109,7 +116,12 @@ export function createGuestRoute(
         if (body.error) return validationResponse(c, body.error.details)
         let answer
         try {
-          answer = await guests.switchTo(c, c.get("auth")!, body.data)
+          answer = await guests.switchTo(
+            c,
+            c.get("auth")!,
+            body.data,
+            rateLimits.guestSwitchTarget,
+          )
         } catch (error) {
           if (error instanceof PasswordLockedError) return locked(c, error)
           throw error
@@ -126,6 +138,8 @@ export function createGuestRoute(
               message: GUEST_ANSWERS.unavailable,
               status: 410,
             })
+          case GuestSwitchOutcome.AlreadyMember:
+            return errorResponse(c, `conflict`, { message: GUEST_ANSWERS.alreadyMember })
           case GuestSwitchOutcome.Blocked:
             return errorResponse(c, `conflict`, {
               message: GUEST_ANSWERS.notMoved,
@@ -133,6 +147,10 @@ export function createGuestRoute(
             })
           case GuestSwitchOutcome.Expired:
             return errorResponse(c, `not_found`, { message: GUEST_ANSWERS.expired, status: 410 })
+          case GuestSwitchOutcome.CodeLocked:
+            return tooMany(c, answer.retryAfterMs, TOO_MANY_WRONG_CODES)
+          case GuestSwitchOutcome.TargetLimited:
+            return tooMany(c, answer.retryAfterMs, TOO_MANY_REQUESTS)
         }
       },
     )

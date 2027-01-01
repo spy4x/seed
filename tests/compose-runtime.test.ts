@@ -15,7 +15,7 @@ import { APP_RUNTIMES } from "../infra/scripts/compose-plan.ts"
 const DIR = fromFileUrl(new URL("../infra/compose/", import.meta.url))
 
 interface Service {
-  build?: { dockerfile?: string }
+  build?: { dockerfile?: string; args?: string[] }
   command?: string[]
   healthcheck?: { test?: string[] }
 }
@@ -30,6 +30,29 @@ async function servicesOf(runtime: string): Promise<Record<string, Service>> {
 
 /** Every runtime but Deno, the default, which needs no file. */
 const OTHER_RUNTIMES = APP_RUNTIMES.filter((runtime) => runtime !== "deno")
+
+Deno.test(`Compose forwards the optional deploy refresh to every Alpine runtime build (#3003)`, async () => {
+  const { services } = parse(await Deno.readTextFile(`${DIR}compose.shared.yml`)) as {
+    services: Record<string, Service>
+  }
+  for (const name of [`deno-base`, `migrate`, `api`, `worker`, `mpa`, `spa`, `admin`]) {
+    expect(
+      services[name].build?.args,
+      `Pass the optional package refresh to ${name} in compose.shared.yml`,
+    ).toContain(`SEED_PACKAGE_REFRESH=\${SEED_PACKAGE_REFRESH:-}`)
+  }
+})
+
+Deno.test("production API and worker builds report the deployed commit and default to a source label only with a commit", async () => {
+  const { services } = parse(await Deno.readTextFile(`${DIR}compose.prod.yml`)) as {
+    services: Record<string, Service>
+  }
+  for (const name of [`api`, `worker`]) {
+    const args = services[name]?.build?.args
+    expect(args, name).toContain("APP_COMMIT=${APP_COMMIT:-}")
+    expect(args, name).toContain("APP_VERSION=${APP_VERSION:-${APP_COMMIT:+source}}")
+  }
+})
 
 Deno.test("APP_RUNTIME knows Node and Bun besides Deno, the default", () => {
   expect(OTHER_RUNTIMES).toEqual(["node", "bun"])

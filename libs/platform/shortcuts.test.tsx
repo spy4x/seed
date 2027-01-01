@@ -37,12 +37,12 @@ function Bindings({ rows, singleKeys }: { rows: readonly BoundShortcut[]; single
 }
 
 /**
- * Binds `n`, `?`, `g n`, `g g` and `mod+k`, lists `esc` without binding it, and returns what ran,
- * by keys.
+ * Binds `n`, `f`, `?`, `g n`, `g g` and `mod+k`, lists `esc` without binding it, and returns what
+ * ran, by keys.
  */
 async function mount(singleKeys = true): Promise<string[]> {
   const ran: string[] = []
-  const rows = ["n", "?", "g n", "g g", "mod+k"].map((keys) => ({
+  const rows = ["n", "f", "?", "g n", "g g", "mod+k"].map((keys) => ({
     keys,
     run: () => void ran.push(keys),
   }))
@@ -78,6 +78,20 @@ describe("useShortcuts", () => {
     expect(event.defaultPrevented).toBe(true)
     press("?")
     expect(ran).toEqual(["n", "?"])
+  })
+
+  it("leaves a single key typed in a text field alone, as f for Send feedback", async () => {
+    const ran = await mount()
+    for (const tag of ["input", "textarea"]) {
+      const field = document.createElement(tag)
+      document.body.append(field)
+      field.focus()
+      const event = press("f", field)
+      expect([tag, event.defaultPrevented]).toEqual([tag, false])
+    }
+    expect(ran).toEqual([])
+    press("f")
+    expect(ran).toEqual(["f"])
   })
 
   it("runs a g sequence on its second key, and g alone does nothing", async () => {

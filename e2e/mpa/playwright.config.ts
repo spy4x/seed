@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test"
 import { playwrightBaseConfig } from "@jsr/spy4x__preact-system/playwright"
+import { configureTraceStreams } from "../fixtures/trace-streams.ts"
+
+configureTraceStreams()
 
 /**
  * Playwright configuration for the MPA (`apps/mpa`), apart from the SPA's: the root configuration
@@ -14,9 +17,18 @@ export default defineConfig({
     baseURL: Deno.env.get("MPA_BASE_URL") ?? "http://app.localhost",
     ci: !!Deno.env.get("CI"),
     chromium: devices["Desktop Chrome"],
+    // No trace in CI: recording costs seconds per page load and CI discards the file.
+    use: {
+      actionTimeout: 30_000,
+      navigationTimeout: 90_000,
+      ...(Deno.env.get("CI") ? { trace: "off" as const } : {}),
+    },
   }),
   // The base config retries twice in CI; a test that fails once must fail the run.
   retries: 0,
+  // A loaded CI host fails healthy MPA specs (such as axe-core on /features) at the 30 s base limit.
+  timeout: 120_000,
+  expect: { timeout: 10_000 },
   testDir: ".",
   testMatch: /.*\.mpa\.ts/,
   outputDir: "../results/mpa",

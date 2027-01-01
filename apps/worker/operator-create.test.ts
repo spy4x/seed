@@ -6,6 +6,7 @@ import {
   createOperator,
   OPERATOR_CREATE_USAGE,
   operatorCreateMessage,
+  OperatorCreateOutcome,
   type OperatorCreatePorts,
   parseOperatorCreateArgs,
   readSecret,
@@ -14,9 +15,14 @@ import {
 
 const PASSWORD = `correct horse battery`
 
-/** People by address, with their role, and what the ports were asked to do. */
-function fakeDatabase(people: Record<string, UserRole> = {}, password: string | null = PASSWORD) {
+/** People by address, with their role and proven state, and what the ports were asked to do. */
+function fakeDatabase(
+  people: Record<string, UserRole> = {},
+  password: string | null = PASSWORD,
+  unproven: readonly string[] = [],
+) {
   const ids = new Map(Object.keys(people).map((address, index) => [address, index + 1]))
+  const proven = new Set(Object.keys(people).filter((address) => !unproven.includes(address)))
   const calls: string[] = []
   const ports: OperatorCreatePorts = {
     raise: (address) => {
@@ -25,6 +31,12 @@ function fakeDatabase(people: Record<string, UserRole> = {}, password: string | 
       if (previous === undefined) return Promise.resolve(null)
       people[address] = UserRole.ADMIN
       return Promise.resolve({ id: ids.get(address)!, previous })
+    },
+    prove: (address, userId) => {
+      calls.push(`prove ${address} #${userId}`)
+      if (ids.get(address) !== userId || proven.has(address)) return Promise.resolve(false)
+      proven.add(address)
+      return Promise.resolve(true)
     },
     askPassword: () => {
       calls.push(`ask`)
@@ -37,7 +49,7 @@ function fakeDatabase(people: Record<string, UserRole> = {}, password: string | 
       return Promise.resolve()
     },
   }
-  return { ports, people, calls }
+  return { ports, people, proven, calls }
 }
 
 /** A terminal or a pipe that hands over `chunks` one read at a time. */
@@ -72,16 +84,18 @@ describe(`operator:create arguments`, () => {
 
 describe(`createOperator`, () => {
   it(`creates an unknown address with the typed password and makes it an administrator`, async () => {
-    const { ports, people, calls } = fakeDatabase()
+    const { ports, people, proven, calls } = fakeDatabase()
     const result = await createOperator(`seller@example.com`, ports)
 
-    expect(result).toEqual({ outcome: 1, id: 1 })
+    expect(result).toEqual({ outcome: OperatorCreateOutcome.Created, id: 1 })
     expect(people[`seller@example.com`]).toBe(UserRole.ADMIN)
+    expect(proven.has(`seller@example.com`)).toBe(true)
     expect(calls).toEqual([
       `raise seller@example.com`,
       `ask`,
       `create seller@example.com with the typed password`,
       `raise seller@example.com`,
+      `prove seller@example.com #1`,
     ])
   })
 
@@ -90,16 +104,52 @@ describe(`createOperator`, () => {
     await createOperator(`seller@example.com`, ports)
     calls.length = 0
 
-    expect(await createOperator(`seller@example.com`, ports)).toEqual({ outcome: 3, id: 1 })
-    expect(calls).toEqual([`raise seller@example.com`])
+    expect(await createOperator(`seller@example.com`, ports)).toEqual({
+      outcome: OperatorCreateOutcome.Unchanged,
+      id: 1,
+    })
+    expect(calls).toEqual([`raise seller@example.com`, `prove seller@example.com #1`])
   })
 
   it(`raises an existing person to administrator without asking for or changing a password`, async () => {
     const { ports, people, calls } = fakeDatabase({ "ops@example.com": UserRole.OPERATOR })
 
-    expect(await createOperator(`ops@example.com`, ports)).toEqual({ outcome: 2, id: 1 })
+    expect(await createOperator(`ops@example.com`, ports)).toEqual({
+      outcome: OperatorCreateOutcome.Raised,
+      id: 1,
+    })
     expect(people[`ops@example.com`]).toBe(UserRole.ADMIN)
-    expect(calls).toEqual([`raise ops@example.com`])
+    expect(calls).toEqual([`raise ops@example.com`, `prove ops@example.com #1`])
+  })
+
+  // A crash after sign-up leaves an unproven viewer, one after the raise an unproven administrator.
+  it(`proves an existing unproven address on a rerun, whether viewer or administrator`, async () => {
+    const halfCreated = fakeDatabase(
+      { "seller@example.com": UserRole.VIEWER },
+      PASSWORD,
+      [`seller@example.com`],
+    )
+    expect(await createOperator(`seller@example.com`, halfCreated.ports)).toEqual({
+      outcome: OperatorCreateOutcome.Raised,
+      id: 1,
+    })
+    expect(halfCreated.people[`seller@example.com`]).toBe(UserRole.ADMIN)
+    expect(halfCreated.proven.has(`seller@example.com`)).toBe(true)
+    expect(halfCreated.calls).toEqual([`raise seller@example.com`, `prove seller@example.com #1`])
+
+    const unprovenAdmin = fakeDatabase(
+      { "admin@example.com": UserRole.ADMIN },
+      PASSWORD,
+      [`admin@example.com`],
+    )
+    const proved = await createOperator(`admin@example.com`, unprovenAdmin.ports)
+    expect(proved).toEqual({ outcome: OperatorCreateOutcome.Proved, id: 1 })
+    expect(unprovenAdmin.proven.has(`admin@example.com`)).toBe(true)
+    expect(operatorCreateMessage(`admin@example.com`, proved)).toContain(`proven`)
+    expect(await createOperator(`admin@example.com`, unprovenAdmin.ports)).toEqual({
+      outcome: OperatorCreateOutcome.Unchanged,
+      id: 1,
+    })
   })
 
   it(`creates nothing for a password sign-up would refuse, or none at all`, async () => {

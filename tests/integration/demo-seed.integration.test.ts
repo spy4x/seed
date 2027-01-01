@@ -4,9 +4,9 @@ import { ImportStatus } from "@domain/imports"
 import { GroupRole } from "@domain/groups"
 import { UserRole } from "@domain/identity"
 import { DEV_ADMIN_EMAIL } from "@server/auth/demo-accounts.ts"
-import { WELCOME_NOTE_TITLE } from "@server/jobs/starter-data.ts"
+import { STARTER_DATA_JOB, starterDataJob } from "@server/jobs/starter-data.ts"
+import type { OutboxEvent } from "@spy4x/server/outbox"
 import { readOnboarding } from "@server/auth/onboarding.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import {
   FAKE_COUNTS,
   FAKE_PASSKEYS,
@@ -14,8 +14,12 @@ import {
   fakePeople,
   fakeWorkspace,
 } from "../../apps/worker/demo/fake-data.ts"
-import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
-import { BILLING_AUDIT_EVENTS } from "@domain/billing"
+import { seedDemo, SeedRefusedError, seedWorkspace } from "../../apps/worker/demo/seed.ts"
+import { apiCallRows, fakeApiCalls } from "../../apps/worker/demo/api-calls.ts"
+import { FAKE_FEEDBACK } from "../../apps/worker/demo/feedback.ts"
+import { fakePurchases } from "../../apps/worker/demo/purchases.ts"
+import { fakeReferrals } from "../../apps/worker/demo/referrals.ts"
+import { BILLING_AUDIT_EVENTS, findPlan, PRO_PLAN_ID, ReferralStatus } from "@domain/billing"
 import { AuthAuditEventType } from "@domain/identity"
 import { readLastBackup } from "@server/jobs/admin-system.ts"
 import { BLOG_PUBLISH_JOB } from "@domain/blog"
@@ -34,6 +38,7 @@ import {
   NOW,
   OPTIONS,
   PASSWORD,
+  populatedOnce,
   signUpVisitor,
   SUBSCRIBERS,
   withSchema,
@@ -42,11 +47,15 @@ import {
 
 /** The public demo's seed and a visitor's sample groups (docs/demo.md), against a real Postgres. */
 
-Deno.test("the public demo's seed creates no administrator, operator history or backup", async () => {
-  await withSchema(async (sql) => {
-    expect(await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)).toBe(true)
+const withDemo = populatedOnce((sql) => seedDemo(sql, OPTIONS))
 
-    // The public demo has no administrator: its password would be public.
+Deno.test("a null adminPassword skips the seed administrator, operator history and backup", async () => {
+  await withSchema(async (sql) => {
+    expect(await seedDemo(sql, OPTIONS)).toBe(true)
+
+    // The public demo creates its public and optional private administrators outside seedDemo.
+    const done = await sql`SELECT done_by AS "doneBy" FROM feedback WHERE done_at IS NOT NULL`
+    expect(done.map((row) => row.doneBy)).toEqual([null, null])
     expect(await sql`SELECT 1 FROM auth_keys WHERE email = ${DEV_ADMIN_EMAIL}`).toHaveLength(0)
     expect(await sql`SELECT 1 FROM users WHERE role >= ${UserRole.OPERATOR}`).toHaveLength(0)
     expect(
@@ -61,7 +70,7 @@ Deno.test("the public demo's seed creates no administrator, operator history or 
 
 Deno.test("the development seed adds an administrator", async () => {
   await withSchema(async (sql) => {
-    expect(await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)).toBe(true)
+    expect(await seedDemo(sql, DEV_OPTIONS)).toBe(true)
 
     expect(await canSignIn(sql, DEV_ADMIN_EMAIL, PASSWORD)).toBe(true)
     expect(await canSignIn(sql, DEV_ADMIN_EMAIL, `${PASSWORD}x`)).toBe(false)
@@ -72,9 +81,28 @@ Deno.test("the development seed adds an administrator", async () => {
   })
 })
 
-Deno.test("the demo seed fills the database with the fake data", async () => {
+Deno.test("the seeded administrator revoked the demo's revoked referral, on the audit trail", async () => {
   await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+    await seedDemo(sql, DEV_OPTIONS)
+
+    const [revoked] = await sql<{ id: string; groupId: string; reason: string }[]>`
+      SELECT id, referrer_group_id AS group_id, status_reason AS reason FROM referrals
+      WHERE status = ${ReferralStatus.Revoked}
+    `
+    const trail = await sql<{ email: string; identifier: string }[]>`
+      SELECT k.email, a.identifier
+      FROM auth_audits a JOIN auth_keys k ON k.user_id = a.user_id
+      WHERE a.event_type = ${BILLING_AUDIT_EVENTS.referralRevoked}
+    `
+    expect([...trail]).toEqual([{
+      email: DEV_ADMIN_EMAIL,
+      identifier: `group:${revoked.groupId} obj:${revoked.id} note:${revoked.reason}`,
+    }])
+  })
+})
+
+Deno.test("the demo seed fills the database with the fake data", async () => {
+  await withDemo(async (sql) => {
     const data = fakeDemoData(OPTIONS.dataSeed, NOW)
     const people = FAKE_COUNTS.users
 
@@ -92,7 +120,7 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
     )
     const welcomes = await sql<{ late: number }[]>`
       SELECT COUNT(*)::int AS late FROM notes n JOIN users u ON u.id = n.created_by_user_id
-      WHERE n.title = ${WELCOME_NOTE_TITLE} AND n.created_at <> u.created_at
+      WHERE n.title = 'Welcome' AND n.created_at <> u.created_at
     `
     expect(welcomes[0].late).toBe(0)
     expect(counts.tags).toBe(data.groups.reduce((sum, group) => sum + group.tags.length, 0))
@@ -177,24 +205,129 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
       SELECT COUNT(*)::int AS items FROM catalog_items
     `
     expect(items).toBe(SAMPLE_CATALOG_ITEMS.length)
-    // Its tracking link sources (#483); the links are made by an operator's "Copy link".
+    // Its tracking link sources; the links are made by an operator's "Copy link".
     const [{ sources, links }] = await sql<{ sources: number; links: number }[]>`
       SELECT (SELECT COUNT(*)::int FROM catalog_link_sources) AS sources,
         (SELECT COUNT(*)::int FROM catalog_tracking_links) AS links
     `
     expect({ sources, links }).toEqual({ sources: SAMPLE_CATALOG_SOURCES.length, links: 0 })
+    // A few themed groups' token API calls over the last days, for the admin's chart.
+    const calls = fakeApiCalls(OPTIONS.dataSeed, data.groups.length)
+    const written = await sql<{ name: string; day: string; calls: number }[]>`
+      SELECT g.name, a.day::text AS day, a.calls FROM api_calls_daily a
+      JOIN groups g ON g.id = a.group_id ORDER BY g.name, a.day
+    `
+    const names = data.groups.map((group) => group.name)
+    expect(counts.apiCallDays).toBe(calls.length)
+    expect([...written]).toEqual(
+      apiCallRows(calls, names, NOW)
+        .map(({ groupId, day, calls }) => ({ name: groupId, day, calls }))
+        .sort((a, b) => a.name.localeCompare(b.name) || a.day.localeCompare(b.day)),
+    )
+    // A paying group's link, and its referrals in every status, which the admin app lists on its
+    // billing page. The customer that paid is the referred group's own.
+    const referrals = await sql<
+      {
+        referrer: string
+        referred: string
+        status: number
+        reason: string | null
+        paid: boolean
+        ownCustomer: boolean
+      }[]
+    >`
+      SELECT referrer.name AS referrer, referred.name AS referred, r.status,
+        r.status_reason AS reason, r.first_paid_at IS NOT NULL AS paid,
+        r.paid_customer_id IS NOT DISTINCT FROM c.provider_customer_id AS own_customer
+      FROM referrals r
+      JOIN groups referrer ON referrer.id = r.referrer_group_id
+      JOIN groups referred ON referred.id = r.referred_group_id
+      JOIN referral_links l ON l.group_id = r.referrer_group_id AND l.created_at < r.created_at
+      LEFT JOIN billing_customers c
+        ON c.group_id = r.referred_group_id AND r.first_paid_at IS NOT NULL
+      ORDER BY r.created_at
+    `
+    expect([...referrals]).toEqual(
+      fakeReferrals(data).map((referral) => ({
+        referrer: data.groups[referral.referrer].name,
+        referred: data.groups[referral.referred].name,
+        status: referral.status,
+        reason: referral.reason,
+        paid: referral.paid !== null,
+        ownCustomer: true,
+      })),
+    )
+    // One-time purchases, for the billing page and for the page of a group without one. The lists
+    // sort by id, so the ids follow the dates.
+    const purchases = await sql<{ name: string; quantity: number; amount: number; at: Date }[]>`
+      SELECT g.name, p.quantity, p.amount::int AS amount, p.purchased_at AS at
+      FROM billing_purchases p JOIN groups g ON g.id = p.group_id ORDER BY p.id
+    `
+    expect(purchases.map(({ name, quantity, amount }) => ({ name, quantity, amount }))).toEqual(
+      fakePurchases(data).map(({ group, product, quantity }) => ({
+        name: data.groups[group].name,
+        quantity,
+        amount: product.amount * quantity,
+      })),
+    )
+    const times = purchases.map(({ at }) => at.getTime())
+    expect(times).toEqual(times.toSorted((a, b) => a - b))
+    // Both sides of the rewarded one have their credit; the friend's of the revoked one failed.
+    const pro = findPlan(PRO_PLAN_ID)!
+    const credits = await sql<
+      {
+        status: number
+        side: number
+        amount: number
+        granted: boolean
+        failed: boolean
+        waited: boolean
+      }[]
+    >`
+      SELECT r.status, c.side, c.amount::int AS amount, c.credited_at IS NOT NULL AS granted,
+        c.failed_at IS NOT NULL AS failed,
+        c.started_at > r.first_paid_at + interval '31 days' AS waited
+      FROM referral_credits c
+      JOIN referrals r ON r.id = c.referral_id
+      JOIN billing_customers b ON b.provider_customer_id = c.customer_id
+        AND b.group_id = CASE c.side WHEN 1 THEN r.referred_group_id ELSE r.referrer_group_id END
+      ORDER BY r.status, c.side
+    `
+    const { Rewarded, Revoked } = ReferralStatus
+    expect([...credits]).toEqual([
+      {
+        status: Rewarded,
+        side: 1,
+        amount: pro.amount,
+        granted: true,
+        failed: false,
+        waited: false,
+      },
+      { status: Rewarded, side: 2, amount: pro.amount, granted: true, failed: false, waited: true },
+      { status: Revoked, side: 1, amount: pro.amount, granted: false, failed: true, waited: false },
+      { status: Revoked, side: 2, amount: pro.amount, granted: true, failed: false, waited: true },
+    ])
+
+    // The sample search counts: queries that found nothing, and picks in every position bucket.
+    const [searches] = await sql<{ empty: number; first: number; last: number }[]>`
+      SELECT COUNT(*) FILTER (WHERE empty > 0)::int AS empty,
+        COUNT(*) FILTER (WHERE picked_1 > 0)::int AS first,
+        COUNT(*) FILTER (WHERE picked_4_plus > 0)::int AS last FROM search_counts
+    `
+    expect(searches.empty).toBeGreaterThan(1)
+    expect(searches.first).toBeGreaterThan(0)
+    expect(searches.last).toBeGreaterThan(0)
   })
 })
 
 Deno.test("the demo seed run again writes nothing but the administrator's role", async () => {
   await withSchema(async (sql) => {
-    const db = new AppDbBase({ sql })
-    await seedDemo(db, sql, DEV_OPTIONS)
+    await seedDemo(sql, DEV_OPTIONS)
     const seeded = await count(sql)
     await sql`UPDATE users SET role = ${UserRole.VIEWER}`
     await sql`UPDATE auth_keys SET proven_at = NULL WHERE email = ${DEV_ADMIN_EMAIL}`
 
-    expect(await seedDemo(db, sql, DEV_OPTIONS)).toBe(false)
+    expect(await seedDemo(sql, DEV_OPTIONS)).toBe(false)
 
     expect(await count(sql)).toEqual(seeded)
     const admin = await accountOf(sql, DEV_ADMIN_EMAIL)
@@ -203,9 +336,71 @@ Deno.test("the demo seed run again writes nothing but the administrator's role",
   })
 })
 
+Deno.test("a failed starter upload leaves no sample files and a retry seeds the visitor", async () => {
+  await withDemo(async (sql) => {
+    const userId = await signUpVisitor(sql, "retry@example.net")
+    const files = fakeFiles()
+    const broken = {
+      ...files,
+      async put(key: string, bytes: Uint8Array) {
+        await files.put(key, bytes)
+        throw new Error("Upload failed")
+      },
+    }
+    await expect(seedWorkspace(sql, userId, OPTIONS.dataSeed, NOW, broken))
+      .rejects.toThrow("Upload failed")
+    expect(files.stored.size).toBe(0)
+    expect((await workspaceOf(sql, userId)).groups).toHaveLength(1)
+    await seedWorkspace(sql, userId, OPTIONS.dataSeed, NOW, files)
+    expect((await workspaceOf(sql, userId)).groups).toHaveLength(
+      1 + fakeWorkspace(OPTIONS.dataSeed).length,
+    )
+  })
+})
+
+Deno.test("two starter jobs give a visitor one set of sample groups", async () => {
+  await withDemo(async (sql) => {
+    const userId = await signUpVisitor(sql, "race@example.net")
+    const [request] = await sql`SELECT id FROM starter_data_requests WHERE user_id = ${userId}`
+    const event = {
+      aggregateType: JOB_AGGREGATE,
+      aggregateId: request.id,
+      eventKind: STARTER_DATA_JOB,
+    } as OutboxEvent
+    const job = starterDataJob(sql, {
+      sampleData: (id) => seedWorkspace(sql, id, OPTIONS.dataSeed, NOW),
+    })
+    // Hold the first group insert until both jobs are blocked. Without serialization both
+    // have now counted the same single membership and will write the entire workspace.
+    const jobs: Promise<void>[] = []
+    try {
+      await sql.begin(async (tx) => {
+        await tx`LOCK TABLE groups IN SHARE MODE`
+        jobs.push(job(event), job(event))
+        const deadline = Date.now() + 15000
+        while (Date.now() < deadline) {
+          const waiting = await tx`
+            SELECT pid FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'
+          `
+          if (waiting.length === 2) return
+          await tx`SELECT pg_stat_clear_snapshot(), pg_sleep(0.05)`
+        }
+        throw new Error("Both starter jobs must reach the lock before releasing the inserts")
+      })
+    } finally {
+      await Promise.all(jobs)
+    }
+    const workspace = await workspaceOf(sql, userId)
+    expect(workspace.groups.map((g) => g.name)).toEqual([
+      "Personal",
+      ...fakeWorkspace(OPTIONS.dataSeed).map((g) => g.name),
+    ])
+  })
+})
+
 Deno.test("a visitor who signs up to the demo gets sample groups once and opens the busy one", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+  await withDemo(async (sql) => {
     const userId = await signUpVisitor(sql, "visitor@example.net")
     const files = fakeFiles()
     await drainJobs(sql, OPTIONS.dataSeed, files)
@@ -248,7 +443,7 @@ Deno.test("a visitor who signs up to the demo gets sample groups once and opens 
     expect(onboarding?.steps.noteCreated).toBe(false)
     expect(onboarding?.steps.memberInvited).toBe(false)
     const welcome = await sql`
-      SELECT 1 FROM notes WHERE title = ${WELCOME_NOTE_TITLE} AND created_by_user_id = ${userId}
+      SELECT 1 FROM notes WHERE title = 'Welcome' AND created_by_user_id = ${userId}
     `
     expect(welcome).toHaveLength(1)
     // The sample notes' files: stored, and on the notes of the visitor's groups.
@@ -277,8 +472,7 @@ Deno.test("a visitor who signs up to the demo gets sample groups once and opens 
 })
 
 Deno.test("a visitor still gets the group they own when the population is of another day", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+  await withDemo(async (sql) => {
     const userId = await signUpVisitor(sql, "late@example.net")
     // The sample groups of the next day's seed: few of its fake people have accounts today.
     const next = OPTIONS.dataSeed + 1
@@ -306,7 +500,7 @@ Deno.test("a visitor gets tags and notes in the group they own when its first me
   // write tags. Day 2's and day 3's: an editor, who may not invite.
   for (const today of [2, 5]) {
     await withSchema(async (sql) => {
-      await seedDemo(new AppDbBase({ sql }), sql, { ...OPTIONS, dataSeed: today })
+      await seedDemo(sql, { ...OPTIONS, dataSeed: today })
       const userId = await signUpVisitor(sql, "late@example.net")
       await drainJobs(sql, today + 1)
 
@@ -325,9 +519,44 @@ Deno.test("the demo seed fails when sign-up refuses an account that does not exi
     // Longer than the password hasher takes, so sign-up answers `null` as for a taken address.
     const refused = { ...OPTIONS, adminPassword: "x".repeat(100_000) }
 
-    await expect(seedDemo(new AppDbBase({ sql }), sql, refused)).rejects.toThrow(SeedRefusedError)
+    await expect(seedDemo(sql, refused)).rejects.toThrow(SeedRefusedError)
 
     expect((await count(sql)).users).toBe(0)
+  })
+})
+
+Deno.test("the demo seed shows feedback, some new, some done by the administrator, one quotable", async () => {
+  await withSchema(async (sql) => {
+    await seedDemo(sql, DEV_OPTIONS)
+    const admin = await sql`SELECT id FROM users WHERE role = ${UserRole.ADMIN}`
+    const rows = await sql<{ done: boolean; doneBy: number | null; mayQuote: boolean }[]>`
+      SELECT done_at IS NOT NULL AS done, done_by AS "doneBy", may_quote AS "mayQuote"
+      FROM feedback ORDER BY created_at DESC
+    `
+    expect(rows.length).toBe(FAKE_FEEDBACK.length)
+    expect(rows.filter((row) => !row.done).length).toBeGreaterThan(0)
+    expect(rows.filter((row) => row.done).map((row) => row.doneBy)).toEqual([
+      admin[0].id,
+      admin[0].id,
+    ])
+    expect(rows.filter((row) => row.mayQuote).length).toBe(1)
+    expect(await sql`SELECT may_quote AS consent FROM feedback WHERE testimonial_approved`)
+      .toEqual([{ consent: true }])
+    // The quotable one is shown under its sender's own name.
+    const names = await sql`
+      SELECT f.quote_name AS "quoteName", u.first_name || ' ' || u.last_name AS name
+      FROM feedback f JOIN users u ON u.id = f.user_id WHERE f.may_quote
+    `
+    expect(names[0].quoteName).toBe(names[0].name)
+
+    // One done item shows a reply, already sent, and no mail waits for it.
+    const replies = await sql`
+      SELECT r.sent_by AS "sentBy", r.sent_at IS NOT NULL AS sent, f.done_at IS NOT NULL AS done
+      FROM feedback_replies r JOIN feedback f ON f.id = r.feedback_id
+    `
+    expect(replies).toEqual([{ sentBy: admin[0].id, sent: true, done: true }])
+    expect(await sql`SELECT id FROM outbox_events WHERE event_kind = 'feedback.reply-mail'`)
+      .toEqual([])
   })
 })
 

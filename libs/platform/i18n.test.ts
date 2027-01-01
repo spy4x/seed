@@ -1,12 +1,13 @@
 import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
 import {
   createLanguages,
+  firstLanguage,
   keptLanguage,
   LANGUAGE_STORAGE_KEY,
   languageSetting,
   pickLanguage,
-  seedAutomaticLocale,
 } from "./i18n.ts"
 
 const LANGUAGES = [`en`, `ru`, `de`, `ar`] as const
@@ -24,24 +25,6 @@ describe(`pickLanguage`, () => {
     for (const value of [`../../etc/passwd`, `__proto__`, `constructor`, `DE`, `de-DE`, ``]) {
       expect(pickLanguage(LANGUAGES, value, value, [])).toBe(`en`)
     }
-  })
-})
-
-describe(`seedAutomaticLocale`, () => {
-  it(`writes English as en-GB, like the public website, when the device has no English`, () => {
-    expect(seedAutomaticLocale(`en`, [`ru-RU`, `en`])).toBe(`en-GB`)
-    expect(seedAutomaticLocale(`en`, [`en-US`])).toBe(`en-US`)
-  })
-
-  it(`writes Automatic Arabic with Latin digits, from a device match or the fallback`, () => {
-    expect(seedAutomaticLocale(`ar`, [`en-US`])).toBe(`ar-EG-u-nu-latn`)
-    expect(seedAutomaticLocale(`ar`, [`ar-SA`])).toBe(`ar-SA-u-nu-latn`)
-    expect(new Intl.NumberFormat(seedAutomaticLocale(`ar`, [])).format(37)).toBe(`37`)
-  })
-
-  it(`leaves every other language's locale as the library picks it`, () => {
-    expect(seedAutomaticLocale(`de`, [`en-US`, `de-AT`])).toBe(`de-AT`)
-    expect(seedAutomaticLocale(`ru`, [])).toBe(`ru-RU`)
   })
 })
 
@@ -157,6 +140,71 @@ describe(`createLanguages`, () => {
     })
     languages.setNumberLocale(`de-DE`)
     expect(languages.translator.value.t(`count`, { count: 1234.5 })).toBe(`1.234,5 notes`)
+  })
+})
+
+describe(`firstLanguage`, () => {
+  let time: FakeTime
+  beforeEach(() => void (time = new FakeTime()))
+  afterEach(() => time.restore())
+
+  /** Starts the wait and reports whether it has resolved yet. */
+  function wait(use: Promise<boolean>) {
+    const state = { done: false }
+    void firstLanguage(use).then(() => state.done = true)
+    return state
+  }
+
+  it(`resolves as soon as the language arrives, before the deadline`, async () => {
+    const { languages, gates } = setup()
+    let open = () => {}
+    gates.set(`ru`, new Promise((resolve) => open = resolve))
+    const state = wait(languages.use(`ru`))
+    await time.tickAsync(1000)
+    expect(state.done).toBe(false)
+    open()
+    await time.tickAsync(0)
+    expect(state.done).toBe(true)
+    expect(languages.translator.value.language).toBe(`ru`)
+  })
+
+  it(`resolves at the deadline with English shown, and the language switches in when it arrives`, async () => {
+    const { languages, gates } = setup()
+    let open = () => {}
+    gates.set(`ru`, new Promise((resolve) => open = resolve))
+    const state = wait(languages.use(`ru`))
+    await time.tickAsync(2999)
+    expect(state.done).toBe(false)
+    await time.tickAsync(1)
+    await time.tickAsync(0)
+    expect(state.done).toBe(true)
+    expect(languages.translator.value.language).toBe(`en`)
+    open()
+    await time.tickAsync(0)
+    expect(languages.translator.value.language).toBe(`ru`)
+  })
+
+  it(`resolves at once, with English shown, when the language cannot load`, async () => {
+    const { languages, failing } = setup()
+    failing.add(`ru`)
+    const state = wait(languages.use(`ru`))
+    await time.tickAsync(0)
+    expect(state.done).toBe(true)
+    expect(languages.translator.value.language).toBe(`en`)
+  })
+
+  it(`resolves at once, without a load, for English`, async () => {
+    const { languages, calls } = setup()
+    const state = wait(languages.use(`en`))
+    await time.tickAsync(0)
+    expect(state.done).toBe(true)
+    expect(calls).toEqual([])
+  })
+
+  it(`resolves at once when the load itself rejects`, async () => {
+    const state = wait(Promise.reject(new Error(`boom`)))
+    await time.tickAsync(0)
+    expect(state.done).toBe(true)
   })
 })
 

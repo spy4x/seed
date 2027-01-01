@@ -105,6 +105,10 @@ export default {
     "{when} от вашего аккаунта на {host} отвязали {provider}. Войти через него больше нельзя.",
   "SignInMethodMail.unlinkedNotYou":
     "Если это были не вы, войдите, смените пароль и снова привяжите {provider}.",
+  "EmailChangedMail.subject": "Ваш e-mail для входа изменён",
+  "EmailChangedMail.changed": "{when} e-mail для входа в ваш аккаунт на {host} был изменён.",
+  "EmailChangedMail.notYou":
+    "Если это были не вы, войдите другим способом, верните прежний e-mail и смените пароль или свяжитесь с командой {host}.",
   "ApiTokenMail.subject": "Создан новый API-токен",
   "ApiTokenMail.created": "Для вашего аккаунта на {host} создан API-токен «{name}».",
   "ApiTokenMail.readUntil": "Он может читать группу «{group}» и действует до {date}.",
@@ -112,7 +116,36 @@ export default {
   "ApiTokenMail.writeUntil": "Он может читать и изменять группу «{group}» и действует до {date}.",
   "ApiTokenMail.writeForever": "Он может читать и изменять группу «{group}» и действует бессрочно.",
   "ApiTokenMail.notYou":
-    "Если это были не вы, отзовите токен в профиле и смените пароль. При смене пароля отзываются все API-токены.",
+    "Если это были не вы, отзовите токен в профиле и смените пароль. При смене пароля отзываются все API-токены и доступ всех приложений.",
+  "AppApprovedMail.subject": "Приложению разрешён доступ к вашему аккаунту",
+  "AppApprovedMail.approved":
+    "{when} приложению {app} разрешён доступ к вашему аккаунту на {host}.",
+  "AppApprovedMail.read": "Оно может читать группу «{group}» до {date}.",
+  "AppApprovedMail.write": "Оно может читать и изменять группу «{group}» до {date}.",
+  "AppApprovedMail.data": "Всё, что оно читает, отправляется компании, которой оно принадлежит.",
+  "AppApprovedMail.notYou":
+    "Если это были не вы, отзовите его доступ в профиле и смените пароль. При смене пароля отзываются все API-токены и доступ всех приложений.",
+  "AppCredentialsMail.subject": "Новые учётные данные приложения в вашем аккаунте на {host}",
+  "AppCredentialsMail.created":
+    "Учётные данные «{name}» созданы {date}. С ними приложение может запросить доступ к вашему аккаунту. Пока вы его не разрешите, никто не прочитает ваши данные.",
+  "AppCredentialsMail.sendsBackTo": "Приложение вернёт вас на {host}.",
+  "AppCredentialsMail.notYou":
+    "Если это были не вы, смените пароль и удалите эти учётные данные в профиле.",
+  "PersonalBillingMail.trialWhat":
+    "Пробный период тарифа {plan} закончится <strong>{date}</strong>.",
+  "PersonalBillingMail.trialWithCard":
+    "После этого начнётся подписка и с карты спишется оплата. Чтобы этого не случилось, отмените подписку в профиле до этой даты.",
+  "PersonalBillingMail.trialWithoutCard":
+    "Чтобы остаться на тарифе, добавьте карту в профиле до этой даты. Когда пробный период закончится, начнётся подписка и с карты спишется оплата. Без карты вы перейдёте на бесплатный тариф.",
+  "PersonalBillingMail.paymentWhat": "Не прошла оплата тарифа {plan}.",
+  "PersonalBillingMail.paymentKept":
+    "Тариф сохранится до <strong>{date}</strong>, пока мы пробуем списать оплату снова. Чтобы он остался и дальше, обновите карту в профиле.",
+  "PersonalBillingMail.paymentFree":
+    "Вы перешли на бесплатный тариф. Чтобы вернуть прежний, обновите карту в профиле.",
+  "PersonalBillingMail.planWhat":
+    "Ваш тариф {plan} отменён и закончится <strong>{date}</strong>. После этого вы перейдёте на бесплатный тариф.",
+  "PersonalBillingMail.planNext": "Передумали? Продлите его в профиле до этой даты.",
+
   "BillingNoticeMail.paidPlan": "платный",
   "BillingNoticeMail.trialSubject": "Пробный период тарифа {plan} закончится {date}",
   "BillingNoticeMail.trialWhat":
@@ -136,6 +169,9 @@ export default {
     "Тариф {plan} для группы «{group}» достался вам в подарок, бесплатно, и подарок закончится <strong>{date}</strong>.",
   "GiftEndingMail.next":
     "После этого группа вернётся на свой тариф — бесплатный, если вы не оформите подписку на странице группы.",
+  "FeedbackReplyMail.subject": "Ответ на ваш отзыв о {host}",
+  "FeedbackReplyMail.intro": "Вот наш ответ на отзыв, который вы отправили с {host}:",
+  "FeedbackReplyMail.yours": "Вы писали:",
   "SubscriberConfirmMail.subject": "Подтвердите подписку на {host}",
   "SubscriberConfirmMail.asked": "Кто-то подписал эту почту на новости {host}.",
   "SubscriberConfirmMail.within": "Подтвердите подписку в течение трёх дней, чтобы получать их.",
@@ -150,7 +186,8 @@ export default {
   "SubscriberIssue.readPost": "Читать пост",
   "SubscriberIssue.inShort": "Коротко",
   "WeeklyDigestMail.subject": "Ваша неделя в группах",
-  "WeeklyDigestMail.intro": "Вот что сделали другие в ваших группах на {host} с прошлой сводки.",
+  "WeeklyDigestMail.intro":
+    "Вот что сделали другие участники в ваших группах на {host} с прошлой сводки.",
   "WeeklyDigestMail.group": "<strong>{group}</strong>: {changes}.",
   "WeeklyDigestMail.created": {
     "one": "{count} новая заметка",
@@ -171,13 +208,13 @@ export default {
     "other": "{count} человека присоединились",
   },
   "WeeklyDigestMail.more": {
-    "one": "И изменения ещё в {count} группе.",
-    "few": "И изменения ещё в {count} группах.",
-    "many": "И изменения ещё в {count} группах.",
-    "other": "И изменения ещё в {count} группы.",
+    "one": "Есть изменения ещё в {count} группе.",
+    "few": "Есть изменения ещё в {count} группах.",
+    "many": "Есть изменения ещё в {count} группах.",
+    "other": "Есть изменения ещё в {count} группы.",
   },
-  "WeeklyDigestMail.allGroups": "Все ваши группы",
+  "WeeklyDigestMail.allGroups": "Открыть все группы",
   "WeeklyDigestMail.why":
-    "Вы получаете это письмо, потому что включили еженедельную сводку. Выключить её можно в один клик:",
-  "WeeklyDigestMail.unsubscribe": "Выключить еженедельную сводку",
+    "Вы получаете это письмо, потому что включили недельную сводку. Выключить её можно в один клик:",
+  "WeeklyDigestMail.unsubscribe": "Выключить недельную сводку",
 } satisfies Catalog

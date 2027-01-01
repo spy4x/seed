@@ -1,14 +1,15 @@
 import type { Context, MiddlewareHandler } from "hono"
 import { Hono } from "hono"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import {
   ADMIN_API_TOKENS_PAGE_SIZE,
   ADMIN_USER_API_TOKENS_LIMIT,
   type AdminApiTokenFilter,
   type AdminApiTokenListResponse,
+  type AdminAppCredentialsListResponse,
   type AdminUserApiTokensResponse,
   parseAdminApiTokenFilter,
+  parseAdminPage,
 } from "@domain/api-tokens"
 import { type AdminPushDevicesResponse, AuthAuditEventType } from "@domain/identity"
 import {
@@ -16,14 +17,15 @@ import {
   type AdminNotificationsResponse,
   type AdminWeeklyDigestResponse,
 } from "@domain/notifications"
-import { PushDevicesUpdatedEvent } from "@api/cqrs/events.ts"
+import { PushDevicesUpdatedEvent, WeeklyDigestUpdatedEvent } from "@api/cqrs/events.ts"
 import type { AppDbBase } from "@api/services/db-base.ts"
-import { operatorIdentifier } from "@api/services/admin.ts"
+import { lockOperatorAndTarget, operatorIdentifier } from "@api/services/admin.ts"
 import { requestOf } from "@api/services/api-tokens.ts"
 import { type AppAuthState, auditRow } from "@api/services/sign-in.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
 import { ADMIN_OUTRANKED, ADMIN_SELF, ADMIN_USER_NOT_FOUND } from "./users.ts"
+import { visitorRequestInfo } from "../../services/client-ip.ts"
 import { codeForStatus, errorResponse } from "../../services/error-response.ts"
 
 /** How an operator's revoke or remove ended. */
@@ -41,6 +43,7 @@ export enum AdminApiTokensOutcome {
 
 export const ADMIN_TOKEN_NOT_FOUND = "API token not found"
 export const ADMIN_TOKEN_ALREADY_REVOKED = "This API token is already revoked"
+export const ADMIN_CREDENTIALS_NOT_FOUND = "App credentials not found"
 export const ADMIN_DEVICE_NOT_FOUND = "Device not found"
 export const ADMIN_DIGEST_ALREADY_OFF = "This weekly digest is already off"
 
@@ -64,9 +67,17 @@ export interface AdminApiTokensService {
   ): Promise<AdminApiTokensOutcome>
   /**
    * Revokes the token `tokenId` on behalf of `actor`, with its audit row on the owner naming the
-   * operator, in one statement. The owner's role is read under a lock, in the same transaction.
+   * operator, in one statement. The owner's role and the operator's own are read under a lock, in
+   * the same transaction.
    */
   revoke(c: Context, actor: AppAuthState, tokenId: string): Promise<AdminApiTokensOutcome>
+  /** One page of every live person's app credentials, newest first. */
+  credentials(page: number): Promise<AdminAppCredentialsListResponse>
+  /**
+   * Deletes the app credentials `id` on behalf of `actor` and ends every approval of them, under
+   * the rules of {@link AdminApiTokensService.revoke}. `UserNotFound` when there are none.
+   */
+  removeCredentials(c: Context, actor: AppAuthState, id: string): Promise<AdminApiTokensOutcome>
   /**
    * Removes the person's push device on behalf of `actor`, with its audit row on the person, in one
    * transaction. Answers the devices left on success, for the event that refreshes their tabs.
@@ -90,9 +101,9 @@ export function createAdminApiTokens(
 ): AdminApiTokensService {
   /** Locks the live person and says whether `actor` may act on them, inside `tx`. */
   async function mayActOn(tx: AppDbBase, actor: AppAuthState, userId: number) {
-    const target = await tx.admin.lockTarget(userId)
+    const { target, operatorRole } = await lockOperatorAndTarget(tx, actor.user.id, userId)
     if (!target) return AdminApiTokensOutcome.UserNotFound
-    if (target.role >= actor.user.role) return AdminApiTokensOutcome.Outranked
+    if (target.role >= operatorRole) return AdminApiTokensOutcome.Outranked
     return AdminApiTokensOutcome.Done
   }
 
@@ -159,6 +170,25 @@ export function createAdminApiTokens(
       })
     },
 
+    async credentials(page) {
+      const pageSize = ADMIN_API_TOKENS_PAGE_SIZE
+      return { ...await db.appCredentials.listAll(page, pageSize), page, pageSize }
+    },
+
+    async removeCredentials(c, actor, id) {
+      const ownerId = (await db.appCredentials.find(id))?.userId
+      if (ownerId === undefined) return AdminApiTokensOutcome.UserNotFound
+      if (ownerId === actor.user.id) return AdminApiTokensOutcome.Self
+      return await db.begin(async (tx) => {
+        const may = await mayActOn(tx, actor, ownerId)
+        if (may !== AdminApiTokensOutcome.Done) return may
+        const reason = `operator:${actor.user.id}` as const
+        return await tx.appCredentials.remove(ownerId, id, reason, requestOf(c))
+          ? AdminApiTokensOutcome.Done
+          : AdminApiTokensOutcome.UserNotFound
+      })
+    },
+
     async removeDevice(c, actor, userId, deviceRowId) {
       if (userId === actor.user.id) return { outcome: AdminApiTokensOutcome.Self }
       return await db.begin(async (tx) => {
@@ -185,7 +215,7 @@ export interface AdminApiTokensRouteDependencies {
   /** The normal per-user budget the session routes spend too. */
   limit: MiddlewareHandler<APIContext>
   service: AdminApiTokensService
-  emit(event: PushDevicesUpdatedEvent): void
+  emit(event: PushDevicesUpdatedEvent | WeeklyDigestUpdatedEvent): void
 }
 
 /** A row id from the path, or `null` when it is no positive integer Postgres' INT4 can hold. */
@@ -200,10 +230,14 @@ function intIdOf(raw: string): number | null {
  * `+routes.ts`: only an operator with a full session reaches them. No answer carries a token's
  * secret or hash, a device's endpoint or keys, or a notification's payload.
  *
- * - `GET /api-tokens?state=&page=` lists every live person's tokens, newest first:
+ * - `GET /api-tokens?kind=&state=&page=` lists every live person's tokens, newest first:
  *   `{ tokens, total, page, pageSize, counts }`. `state` is `live`, `expired` or `revoked`.
  * - `POST /api-tokens/:id/revoke` takes no body and answers `{ ok: true }`. Its audit row on the
  *   owner says `reason=operator:<id>`.
+ * - `GET /app-credentials?page=` lists every live person's app credentials, newest first:
+ *   `{ credentials, total, page, pageSize }`.
+ * - `POST /app-credentials/:id/delete` takes no body, ends the app's access and answers
+ *   `{ ok: true }`. Its audit row on the owner says `reason=operator:<id>`.
  * - `GET /users/:id/api-tokens`, `/devices` and `/notifications` are one person's: 404 for no live
  *   person.
  * - `GET /users/:id/weekly-digest` answers `{ weeklyDigest }`, off or on with its next send.
@@ -251,6 +285,20 @@ export function createAdminApiTokensRoutes(
       }
       return refusal(c, outcome, [ADMIN_TOKEN_ALREADY_REVOKED, 409]) ?? c.json({ ok: true })
     })
+    .get(`/app-credentials`, limit, async (c) => {
+      const page = parseAdminPage(new URL(c.req.url).searchParams)
+      return c.json(await service.credentials(page))
+    })
+    .post(`/app-credentials/:id/delete`, limit, async (c) => {
+      const id = c.req.param("id")
+      const outcome = isUuid(id)
+        ? await service.removeCredentials(c, c.get("auth")!, id)
+        : AdminApiTokensOutcome.UserNotFound
+      if (outcome === AdminApiTokensOutcome.UserNotFound) {
+        return errorResponse(c, `not_found`, { message: ADMIN_CREDENTIALS_NOT_FOUND })
+      }
+      return refusal(c, outcome, [ADMIN_CREDENTIALS_NOT_FOUND, 404]) ?? c.json({ ok: true })
+    })
     .get(`/users/:id/api-tokens`, limit, async (c) => {
       const userId = intIdOf(c.req.param("id"))
       const answer = userId === null ? null : await service.userTokens(userId)
@@ -283,7 +331,10 @@ export function createAdminApiTokensRoutes(
       const userId = intIdOf(c.req.param("id"))
       if (userId === null) return errorResponse(c, `not_found`, { message: ADMIN_USER_NOT_FOUND })
       const outcome = await service.turnOffWeeklyDigest(c, c.get("auth")!, userId)
-      return refusal(c, outcome, [ADMIN_DIGEST_ALREADY_OFF, 409]) ?? c.json({ ok: true })
+      const refused = refusal(c, outcome, [ADMIN_DIGEST_ALREADY_OFF, 409])
+      if (refused) return refused
+      emit(new WeeklyDigestUpdatedEvent({ userId }))
+      return c.json({ ok: true })
     })
     .post(`/users/:id/devices/:deviceId/remove`, limit, async (c) => {
       const userId = intIdOf(c.req.param("id"))
@@ -304,7 +355,7 @@ export function createAdminApiTokensRoutes(
         new PushDevicesUpdatedEvent({
           userId,
           devices: devices ?? [],
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
       return c.json({ ok: true })

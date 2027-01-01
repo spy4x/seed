@@ -2,14 +2,14 @@ import { expect, test } from "./fixtures/stack.ts"
 import { expectTabStaysIn, gotoApp, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
-import { PRODUCT_NAME } from "../libs/ui/brand.ts"
+import { PRODUCT_NAME } from "../libs/ui/shell/brand.ts"
 
 /**
  * The group overview: the rail's first link opens the selected group's overview, a widget
  * hidden from its card's menu stays hidden after a reload (the layout is kept in the person's
- * preferences on the server), and "Reset layout" brings it back. A group the person is not in
- * reads as one that does not exist. The Customise dialog keeps Tab inside and, closed, gives focus
- * back to the More actions button.
+ * preferences on the server), Undo brings back only the last one hidden, and "Reset layout" shows
+ * them all. A group the person is not in reads as one that does not exist. The Customise dialog
+ * keeps Tab inside and, closed, gives focus back to the More actions button.
  */
 
 const appBase = "http://app.localhost"
@@ -18,7 +18,6 @@ const password = "Passw0rd!"
 
 test.describe("group overview", () => {
   test("a widget hidden from its menu stays hidden after a reload, and Reset layout shows it again", async ({ page, request }) => {
-    test.setTimeout(90_000)
     const email = `e2e-overview-${uuidV7().slice(-8)}@example.com`
     const cleanup = async () => {
       const response = await request.post(`${appBase}/api/test/cleanup-user`, {
@@ -51,6 +50,34 @@ test.describe("group overview", () => {
       await expect(page.getByText("Notes added hidden.")).toBeVisible()
       await expect(added).toHaveCount(0)
 
+      // A second hide replaces the message, and its Undo leaves the first card hidden.
+      const total = page.locator(`[data-e2e="overview-widget-notes.total"]`)
+      await page.getByRole("button", { name: "Actions for Notes", exact: true }).click()
+      await page.getByRole("menuitem", { name: "Hide widget" }).click()
+      await expect(page.getByText("Notes hidden.", { exact: true })).toBeVisible()
+      await expect(page.locator("[data-e2e=overview-undo-toast]")).toHaveCount(1)
+      await expect(total).toHaveCount(0)
+      await page.locator("[data-e2e=overview-undo]").click()
+      await expect(total).toBeVisible()
+      // Undo shows no message, so ask the server: a reload before the save could lose it.
+      const { id } = await (await page.request.get(`${appBase}/api/auth/me`)).json()
+      await expect.poll(async () => {
+        const answer = await page.request.post(`${appBase}/api/call/preferences.get`, {
+          headers: {
+            ...headers,
+            "content-type": "application/json",
+            "idempotency-key": uuidV7(),
+            "x-realtime-user": String(id),
+          },
+          data: "null",
+        })
+        const { result } = await answer.json()
+        return result.value.overview
+          .filter((entry: { hidden: boolean }) => entry.hidden)
+          .map((entry: { id: string }) => entry.id)
+      }).toEqual(["notes.added"])
+      await expect(added).toHaveCount(0)
+
       const overview = page.url()
       await gotoApp(page, overview, ready, () => page.reload())
       await expect(page.locator(`[data-e2e="overview-widget-notes.total"]`)).toBeVisible()
@@ -72,7 +99,6 @@ test.describe("group overview", () => {
   })
 
   test("Customise keeps Tab inside and gives focus back to More actions on Done, the ✕ and Escape", async ({ page, request }) => {
-    test.setTimeout(90_000)
     const email = `e2e-overview-${uuidV7().slice(-8)}@example.com`
     try {
       const signUp = await signUpWithCode(request, `${appBase}/api/auth/password/sign-up`, {

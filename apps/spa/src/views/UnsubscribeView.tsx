@@ -4,7 +4,7 @@ import {
   EmailUnsubscribeScreen,
   type EmailUnsubscribeScreenProps,
   type EmailUnsubscribeState,
-} from "@ui/unsubscribe-screen.tsx"
+} from "@ui/newsletter/unsubscribe-screen.tsx"
 import type { createUnsubscribeApi } from "../state/unsubscribe.ts"
 import { useNoReferrer } from "./SubscribeViews.tsx"
 

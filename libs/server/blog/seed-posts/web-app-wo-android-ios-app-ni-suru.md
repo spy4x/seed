@@ -98,7 +98,7 @@ TypeError: Job rejected for non app-bound domain
 
 ## Webアプリを包んだだけのアプリは、Google PlayとApp Storeの審査に通る？
 
-通らないかもしれません。Appleのガイドライン[4.2](https://developer.apple.com/app-store/review/guidelines/)は、アプリには「パッケージし直したWebサイト」（"a repackaged website"）を超える機能、コンテンツ、UIが必要だとしています。[Google Playのポリシー](https://support.google.com/googleplay/android-developer/answer/9898783)は「機能やコンテンツが限られたアプリ」を認めておらず、Webサイトを表示するだけのアプリはこれに当たる可能性があります。
+通らないかもしれません。Appleのガイドライン[4.2](https://developer.apple.com/app-store/review/guidelines/)は、アプリは「パッケージし直したWebサイト」（"a repackaged website"）を超える機能、コンテンツ、UIを備えるべきだとしています。[Google Playのポリシー](https://support.google.com/googleplay/android-developer/answer/9898783)は「機能やコンテンツが限られたアプリ」を認めておらず、Webサイトを表示するだけのアプリはこれに当たる可能性があります。
 
 ストアに断られたときの逃げ道は、URLを開く代わりにWebアプリのファイルをアプリに同梱することです。それにはまず、Cookieを使わないログインが必要です。また[#1163](https://github.com/spy4x/seed/issues/1163)です。
 

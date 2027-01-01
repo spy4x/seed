@@ -1,3 +1,4 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
 /**
  * Where the signed-out cards and the notifications inbox sit on a phone and on a desktop, in both
  * palettes, measured in a real browser with the app's own CSS: the unit tests see class names,
@@ -57,12 +58,13 @@ async function signUp(request: APIRequestContext, email: string) {
 }
 
 test.describe("layout of the signed-out cards and the inbox", () => {
-  test("sign-in, sign-up, forgot-password and subscribe sit in a padded 28 rem column with a full-width button", async ({ page }) => {
-    test.setTimeout(240_000)
-    for (const { width, scheme } of VIEWS) {
-      await page.setViewportSize({ width, height: 900 })
-      await page.emulateMedia({ colorScheme: scheme })
-      for (const path of ["/sign-in", "/sign-up", "/forgot-password", "/subscribe"]) {
+  // One test per page: all four in one test took nearly its whole limit on a busy host.
+  for (const path of ["/sign-in", "/sign-up", "/forgot-password", "/subscribe"]) {
+    test(`${path} sits in a padded 28 rem column with a full-width button`, async ({ page }) => {
+      test.setTimeout(240_000)
+      for (const { width, scheme } of VIEWS) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.emulateMedia({ colorScheme: scheme })
         const view = `${path} at ${width} px, ${scheme}`
         const card = page.locator("main .pc-card").first()
         await gotoApp(page, path, card.locator("button[type=submit]"))
@@ -89,8 +91,8 @@ test.describe("layout of the signed-out cards and the inbox", () => {
           fullPage: true,
         })
       }
-    }
-  })
+    })
+  }
 
   test("the inbox shares the 48 rem column and marks the unread row", async ({ page, browser, request }) => {
     test.setTimeout(240_000)
@@ -103,11 +105,7 @@ test.describe("layout of the signed-out cards and the inbox", () => {
     try {
       await signUp(ownerApi, owner)
       const groupId = uuidV7()
-      const created = await ownerApi.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(ownerApi, headers, { id: groupId, name: "Team" })
       await payForGroup(ownerApi, apiBase, groupId)
       await signUp(request, member)
       const added = await request.post(`${apiBase}/api/test/add-member`, {
@@ -119,15 +117,16 @@ test.describe("layout of the signed-out cards and the inbox", () => {
         m.email === member
       ).userId
       // Two notifications for the member: a role change, then a removal; the first is read.
-      const changed = await ownerApi.patch(`${apiBase}/api/groups/${groupId}/members/${memberId}`, {
-        headers,
-        data: { role: VIEWER },
+      const changed = await callCommand(ownerApi, headers, `group.setRole`, {
+        groupId,
+        userId: memberId,
+        role: VIEWER,
       })
       expect(changed.status(), await changed.text()).toBe(200)
-      const removed = await ownerApi.delete(
-        `${apiBase}/api/groups/${groupId}/members/${memberId}`,
-        { headers },
-      )
+      const removed = await callCommand(ownerApi, headers, `group.removeMember`, {
+        groupId,
+        userId: memberId,
+      })
       expect(removed.status(), await removed.text()).toBe(200)
 
       await signIn(page, member, password)

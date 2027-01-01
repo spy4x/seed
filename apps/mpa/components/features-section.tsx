@@ -17,16 +17,15 @@ export interface FeatureSectionProps {
   /** What a person using the product notices. */
   lead: ComponentChildren
   /** What a developer gets, one concrete fact each. */
-  facts: readonly ComponentChildren[]
+  facts?: readonly ComponentChildren[]
   /** What is missing, shown next to the claims it limits. */
   notYet?: readonly NotYet[]
   /** Where to read the code behind the claims, on GitHub. */
-  code: { label: string; href: string }
+  code?: { label: string; href: string }
   /**
    * The feature's own page. With one, the whole text block is a link to it, its name the heading.
-   * `language` marks a page in another language.
    */
-  more?: { href: string; language?: string }
+  more?: { href: string }
   /** The picture or code window beside the text. Without one, the facts spread over two columns. */
   visual?: ComponentChildren
   /** More of the section under the text and the picture, across the section's full width. */
@@ -38,6 +37,7 @@ export interface FeatureSectionProps {
 /**
  * One feature of `/features`: the heading, what people notice, what a developer gets, the honest
  * status, a quiet link to the code, and a picture beside the text from `xl` (below it on a phone).
+ * A page for people who read no code leaves `facts` and `code` out.
  * With a page of its own, the whole text block is one link to it: the heading's link stretches over
  * the block, and every other link in it sits above that layer so it stays clickable.
  */
@@ -52,7 +52,7 @@ export function FeatureSection(
     <section
       id={id}
       aria-labelledby={headingId}
-      class={`grid scroll-mt-16 gap-8 ${side ? "xl:grid-cols-2 xl:items-center" : ""}`}
+      class={`grid gap-8 ${side ? "xl:grid-cols-2 xl:items-center" : ""}`}
       data-e2e={`feature-${id}`}
     >
       <div
@@ -67,13 +67,12 @@ export function FeatureSection(
             ? (
               <a
                 href={more.href}
-                hreflang={more.language}
                 class="after:absolute after:inset-0 after:rounded-card group-hover:text-primary focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-focus"
                 data-e2e="feature-more-link"
               >
                 {title}
                 <IconArrowRight
-                  class="ms-2 inline size-5 align-[-0.125em] text-primary motion-safe:transition-transform motion-safe:group-hover:translate-x-1 rtl:motion-safe:group-hover:-translate-x-1"
+                  class="ms-2 inline size-5 align-[-0.125em] motion-safe:transition-transform motion-safe:group-hover:translate-x-1 rtl:motion-safe:group-hover:-translate-x-1"
                   aria-hidden="true"
                 />
               </a>
@@ -81,20 +80,26 @@ export function FeatureSection(
             : title}
         </h3>
         <p class="text-muted text-pretty">{lead}</p>
-        <p class="font-mono text-sm font-medium text-muted">
-          {t.t(`FeatureSection.forDevelopers`)}
-        </p>
-        <FactList facts={facts} columns={!visual} />
+        {facts && facts.length > 0 && (
+          <>
+            <p class="font-mono text-sm font-medium text-muted">
+              {t.t(`FeatureSection.forDevelopers`)}
+            </p>
+            <FactList facts={facts} columns={!visual} />
+          </>
+        )}
         {notYet.length > 0 && <NotYetList items={notYet} />}
-        <a
-          href={code.href}
-          class="inline-flex min-h-11 items-center gap-2 self-start text-sm text-muted hover:text-foreground hover:underline"
-          data-e2e="feature-code-link"
-          data-umami-event="read-code"
-          data-umami-event-from={id}
-        >
-          <IconCode class="size-4" aria-hidden="true" /> {code.label}
-        </a>
+        {code && (
+          <a
+            href={code.href}
+            class="inline-flex min-h-11 items-center gap-2 self-start text-sm text-muted hover:text-foreground hover:underline"
+            data-e2e="feature-code-link"
+            data-umami-event="read-code"
+            data-umami-event-from={id}
+          >
+            <IconCode class="size-4" aria-hidden="true" /> {code.label}
+          </a>
+        )}
       </div>
       {visual && (
         <div class={`min-w-0 max-w-2xl ${flip ? "xl:order-1" : ""}`}>
@@ -175,7 +180,7 @@ export function FeatureTier(
   const { t } = useSite()
   const headingId = `${id}-title`
   return (
-    <section id={id} aria-labelledby={headingId} class="flex scroll-mt-16 flex-col gap-12">
+    <section id={id} aria-labelledby={headingId} class="flex flex-col gap-12">
       <div
         class={children === undefined
           ? `flex flex-col gap-4`

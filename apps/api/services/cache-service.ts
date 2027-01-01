@@ -29,4 +29,4 @@ export function createCacheService(
 }
 
 const defaultReporter: CacheErrorReporter = (operation, error) =>
-  log(`cache ${operation} failed, treating the cache as untrusted`, error)
+  log(`error: cache ${operation} failed, treating the cache as untrusted`, error)

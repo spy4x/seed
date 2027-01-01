@@ -1,3 +1,4 @@
+import { seedGroup } from "./fixtures/commands.ts"
 import { type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { signIn } from "./fixtures/app.ts"
@@ -57,7 +58,7 @@ async function signedIn(
   email: string,
   backoff?: { baseMs: number; maxMs: number; jitterRatio: number },
 ) {
-  // Slows the app's reconnect timer (see `testBackoff` in apps/spa/src/state/realtime.ts).
+  // Slows the app's reconnect timer (see `testBackoff` in apps/spa/src/realtime/index.ts).
   if (backoff) {
     await page.addInitScript((value) => {
       ;(globalThis as { __REALTIME_BACKOFF__?: unknown }).__REALTIME_BACKOFF__ = value
@@ -104,13 +105,8 @@ test.describe("realtime when the app returns", () => {
       // The app goes to the background and the phone drops the connection. The network stays
       // down long enough that the reconnect delay has grown well past what the test waits for.
       await setVisibility(page, "hidden")
-      await page.context().setOffline(true)
-      await dropSockets()
-      const behindItsBack = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: uuidV7(), name: "Made while away" },
-      })
-      expect(behindItsBack.status()).toBe(201)
+      await dropThenGoOffline(page, dropSockets)
+      await seedGroup(page.request, headers, { id: uuidV7(), name: "Made while away" })
       await page.waitForTimeout(12_000)
       await expect(names.filter({ hasText: "Made while away" })).toHaveCount(0)
 

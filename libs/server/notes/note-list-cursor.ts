@@ -1,4 +1,4 @@
-import { createKeysetCursorCodec, KeysetCursorError } from "@spy4x/platform/keyset-cursor"
+import { createListCursor } from "@server/cursors/list-cursor.ts"
 import { NoteError, type NoteListPageKey } from "@domain/notes"
 
 /** Signs and verifies the paging cursors of a group's note list. */
@@ -16,22 +16,14 @@ export interface NoteListCursor {
  * @throws {TokenError} When the cookie secret is shorter than 32 printable characters.
  */
 export async function createNoteListCursor(cookieSecret: string): Promise<NoteListCursor> {
-  const codec = await createKeysetCursorCodec({
+  const cursor = await createListCursor({
     secret: cookieSecret,
     purpose: "notes.list",
     scope: ["userId", "groupId"],
+    invalid: () => new NoteError("INVALID_CURSOR", "Note list cursor is invalid"),
   })
   return {
-    encode: (userId, groupId, pageKey) => codec.encode(pageKey, { userId, groupId }),
-    async decode(cursor, userId, groupId) {
-      try {
-        return await codec.decode(cursor, { userId, groupId })
-      } catch (error) {
-        if (error instanceof KeysetCursorError) {
-          throw new NoteError("INVALID_CURSOR", "Note list cursor is invalid")
-        }
-        throw error
-      }
-    },
+    encode: (userId, groupId, pageKey) => cursor.encode(pageKey, { userId, groupId }),
+    decode: (c, userId, groupId) => cursor.decode(c, { userId, groupId }),
   }
 }

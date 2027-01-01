@@ -1,6 +1,5 @@
 {
   "tasks": {
-    "check": "deno check +main.ts",
-    "start": "deno run --allow-sys -E -N +main.ts"
+    "check": "deno check +main.ts"
   }
 }

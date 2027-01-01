@@ -47,27 +47,37 @@ const IPV4_PART = `(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)`
 const SECRET_NAMES = `token|secret|password|passwd|pwd|key|dsn`
 
 /**
- * The patterns, in the order they run: a URL's user and password first, whatever its host; a JWT
- * before a bearer token; a UUID before an IP.
+ * The patterns, in the order they run: a URL's user and password first, whatever its host (digits
+ * after the `:` that end the authority are a port, not a password); a JWT before a bearer token;
+ * a `code` query parameter before the `key=value` rule, then known token prefixes so a longer
+ * secret value loses its whole tail; a UUID before an IP.
  */
 const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
   [
-    /\b([a-z][a-z\d+.-]*:\/\/)[^\s/@:]*:\S*@/gi,
+    /\b([a-z][a-z\d+.-]*:\/\/)[^\s/@:]*:(?!\d+(?:[/?#\s]|$))\S*@/gi,
     (_, scheme) => `${scheme}${mark(RedactedKind.UrlCredentials)}@`,
+  ],
+  [
+    /\b(Authorization\\?["']?(?:\s*,\s*\\?["']?value\\?["']?)?\s*[:=]\s*(?:\[\s*)?\\?["']?)Basic\s+[\w.~+/=-]+/gi,
+    (_, header) => `${header}Basic ${mark(RedactedKind.Basic)}`,
   ],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, () => mark(RedactedKind.Jwt)],
   [/\bBearer\s+[\w.~+/=-]+/gi, () => `Bearer ${mark(RedactedKind.Bearer)}`],
-  [
-    /\b(Authorization\s*[:=]\s*)Basic\s+[\w.~+/=-]+/gi,
-    (_, header) => `${header}Basic ${mark(RedactedKind.Basic)}`,
-  ],
+  [/([?&]code=)[^\s&#]+/g, (_, name) => `${name}${mark(RedactedKind.Secret)}`],
   [
     new RegExp(
-      `\\b([\\w.-]*(?:${SECRET_NAMES})[\\w.-]*)("?\\s*[=:]\\s*)("[^"]*"|'[^']*'|[^\\s,;&]+)`,
+      // Finds the name by looking ahead, once per run of name characters: cheap on a long line.
+      `(?<![\\w.-])(?=[\\w.-]*(?:${SECRET_NAMES}))([\\w.-]+)` +
+        `("?\\s*[=:]\\s*)("[^"]*"|'[^']*'|[^\\s,;&]+)`,
       `gi`,
     ),
     (match, name, separator, value) =>
       value.startsWith(`<REDACTED:`) ? match : `${name}${separator}${mark(RedactedKind.Secret)}`,
+  ],
+  [/tp[lou]_[\w-]{22}/g, () => mark(RedactedKind.Secret)],
+  [
+    /\b(?:gh[pousr]_[A-Za-z\d]{20,}|github_pat_\w{20,}|sk_(?:live|test)_[A-Za-z\d]{8,}|xox[bp]-[\w-]{8,})/g,
+    () => mark(RedactedKind.Secret),
   ],
   [/[\w.%+-]+@[a-z\d.-]+\.[a-z]{2,}/gi, () => mark(RedactedKind.Email)],
   [/\b[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\b/gi, () => mark(RedactedKind.Uuid)],
@@ -82,6 +92,11 @@ const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
       `gi`,
     ),
     () => mark(RedactedKind.Ip),
+  ],
+  // Last, so these only ever remove more: `secret=` in front has already removed its whole value.
+  [
+    /\b(?:rk_(?:live|test)_[\w-]{8,}|whsec_[\w+/=-]{8,})/g,
+    () => mark(RedactedKind.Secret),
   ],
 ]
 

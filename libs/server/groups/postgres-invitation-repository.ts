@@ -9,14 +9,19 @@ import {
   type GroupInvitation,
   type GroupInvitationAcceptResult,
   GroupRole,
+  INVITATION_PAGE_DEFAULT,
+  INVITATION_PAGE_MAX,
   INVITATION_TOKEN_BYTES,
   InvitationError,
+  type InvitationListResult,
+  type InvitationPage,
   type InvitationPreview,
   type InvitationRef,
   invitationRefusal,
   type InvitationState,
 } from "@domain/groups"
 import { recordAccessChange } from "./group-change-log.ts"
+import { lockUsers } from "./group-store.ts"
 import { type AuditEventInput, writeAuditEvent } from "./audit.ts"
 import { notifyInvitationReceived } from "./group-notifications.ts"
 import { INVITATION_EVENTS } from "./invitation-revocation.ts"
@@ -177,13 +182,24 @@ export class PostgresInvitationRepository {
    * The group's pending invitations, newest first. `null` when the group is missing or the actor
    * is not a member; `ROLE_INSUFFICIENT` for a member who may not manage invitations.
    */
-  async listPending(groupId: string, actorId: number): Promise<GroupInvitation[] | null> {
+  async listPending(
+    groupId: string,
+    actorId: number,
+    page?: InvitationPage,
+  ): Promise<InvitationListResult | null> {
     const role = await readRole(this.sql, groupId, actorId)
     if (role === null) return null
     if (!canManageInvitations(role)) {
       throw new GroupError("ROLE_INSUFFICIENT", "Only the owner or an admin sees the invitations")
     }
-    return await listInvitations(this.sql, groupId, {})
+    const limit = Math.max(1, Math.min(INVITATION_PAGE_MAX, page?.limit ?? INVITATION_PAGE_DEFAULT))
+    const rows = await listInvitations(this.sql, groupId, { limit: limit + 1, after: page?.after })
+    const invitations = rows.slice(0, limit)
+    const last = invitations.at(-1)
+    return {
+      invitations,
+      nextPageKey: rows.length > limit && last ? { createdAt: last.createdAt, id: last.id } : null,
+    }
   }
 
   /**
@@ -226,9 +242,15 @@ export class PostgresInvitationRepository {
    * invitation is found by its token alone, so knowing an id lets nobody in.
    */
   async preview(ref: InvitationLookup, userId: number): Promise<InvitationPreview> {
-    const [row] = await this.sql<PreviewRow[]>`
+    const [row] = await this.sql<(PreviewRow & { currentRole: GroupRole | null })[]>`
       SELECT
         group_invitations.*,
+        (
+          SELECT m.role FROM group_invitation_acceptances a
+          JOIN group_members m ON m.group_id = group_invitations.group_id AND m.user_id = a.user_id
+          JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
+          WHERE a.invitation_id = group_invitations.id AND a.user_id = ${userId}
+        ) AS current_role,
         groups.name AS group_name,
         btrim(concat_ws(' ', inviter.first_name, inviter.last_name)) AS inviter_name,
         (
@@ -244,9 +266,10 @@ export class PostgresInvitationRepository {
       WHERE ${refFilter(this.sql, ref)}
     `
     if (!row) throw notFound()
-    const refusal = invitationRefusal(row, new Date())
+    const role = row.forYou ? row.currentRole : null
+    const refusal = joinRefusal(row, role !== null)
     if (refusal) throw refusal
-    return toPreview(row)
+    return toPreview({ ...row, role: role ?? row.role })
   }
 
   /**
@@ -315,7 +338,8 @@ export class PostgresInvitationRepository {
    * plan allows its role and that the group has room. It adds the membership with the invitation's
    * role, records who accepted, counts the use, writes the audit row, records the group's change
    * and makes the group the person's selected one. Built over a transaction (a sign-up by
-   * invitation, `apps/api/services/sign-up-gate.ts`), it runs in a savepoint of it.
+   * invitation, `apps/api/services/sign-up-gate.ts`), it runs in a savepoint of it. A retry by
+   * the same member only selects the group again, with their current role.
    */
   async accept(
     ref: InvitationLookup,
@@ -324,29 +348,39 @@ export class PostgresInvitationRepository {
     requestId?: string,
   ): Promise<GroupInvitationAcceptResult> {
     const run = async (tx: postgres.TransactionSql): Promise<GroupInvitationAcceptResult> => {
-      const [user] = await tx`
-        SELECT id FROM users WHERE id = ${userId} AND deleted_at IS NULL FOR NO KEY UPDATE
+      const [target] = await tx<(InvitationTarget & { createdByUserId: number })[]>`
+        SELECT id, group_id, email, created_by_user_id FROM group_invitations WHERE ${
+        refFilter(tx, ref)
+      }
       `
-      if (!user) throw new GroupError("USER_NOT_ACTIVE", "User is not active")
-      const [target] = await tx<InvitationTarget[]>`
-        SELECT id, group_id, email FROM group_invitations WHERE ${refFilter(tx, ref)}
-      `
+      // Lock the acceptor and inviter in id order before `groups`, matching account deletion so
+      // `INSERT INTO group_members` (FK on `added_by_user_id`) cannot deadlock with it.
+      const userIds = target && target.createdByUserId !== userId
+        ? [userId, target.createdByUserId]
+        : [userId]
+      await lockUsers(tx, userIds, userId)
       if (!target || await lockActiveGroup(tx, target.groupId) === null) throw notFound()
       const [invitation] = await tx<InvitationRow[]>`
         SELECT * FROM group_invitations WHERE id = ${target.id} FOR UPDATE
       `
-      const refusal = invitationRefusal(invitation, new Date())
-      if (refusal) throw refusal
-      if (await lockRole(tx, invitation.groupId, userId) !== null) {
-        throw new InvitationError("ALREADY_MEMBER", "You are already a member of this group")
-      }
-      if (invitation.email !== null && !await ownsAddress(tx, invitation.email, userId)) {
-        throw wrongAccount()
-      }
+      if (!invitation) throw notFound()
+      const role = await lockRole(tx, invitation.groupId, userId)
+      const forYou = invitation.email === null || await ownsAddress(tx, invitation.email, userId)
       const [acceptedBefore] = await tx`
         SELECT 1 FROM group_invitation_acceptances
         WHERE invitation_id = ${invitation.id} AND user_id = ${userId}
       `
+      const retry = !!acceptedBefore && role !== null && forYou
+      const refusal = joinRefusal(invitation, retry)
+      if (refusal) throw refusal
+      if (retry) {
+        const selected = await storeSelection(tx, userId, invitation.groupId)
+        return { groupId: invitation.groupId, role, selected }
+      }
+      if (role !== null) {
+        throw new InvitationError("ALREADY_MEMBER", "You are already a member of this group")
+      }
+      if (!forYou) throw wrongAccount()
       if (acceptedBefore) {
         throw new InvitationError(
           "INVITATION_ALREADY_USED",
@@ -517,7 +551,11 @@ async function ownsAddress(
 async function listInvitations(
   sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
-  { id }: { id?: string },
+  { id, limit = INVITATION_LIST_LIMIT, after }: {
+    id?: string
+    limit?: number
+    after?: InvitationPage["after"]
+  },
 ): Promise<GroupInvitation[]> {
   const rows = await sql<ListedRow[]>`
     SELECT
@@ -543,8 +581,20 @@ async function listInvitations(
         AND group_invitations.expires_at > CURRENT_TIMESTAMP`
       : sql`group_invitations.id = ${id}`
   }
-    ORDER BY group_invitations.created_at DESC, group_invitations.id
-    LIMIT ${INVITATION_LIST_LIMIT}
+      ${
+    after
+      ? sql`
+        AND (
+          date_trunc('milliseconds', group_invitations.created_at) < ${after.createdAt}
+          OR (
+            date_trunc('milliseconds', group_invitations.created_at) = ${after.createdAt}
+            AND group_invitations.id > ${after.id}
+          )
+        )`
+      : sql``
+  }
+    ORDER BY date_trunc('milliseconds', group_invitations.created_at) DESC, group_invitations.id
+    LIMIT ${limit}
   `
   return rows.map((row) => ({
     id: row.id,
@@ -557,6 +607,14 @@ async function listInvitations(
     createdAt: row.createdAt,
     createdBy: { userId: row.createdByUserId, name: row.createdByName },
   }))
+}
+
+/** A retry needs no spare use. Preserve the usual refusal order even for an expired spent link. */
+function joinRefusal(row: InvitationState, retry: boolean): InvitationError | null {
+  const now = new Date()
+  const refusal = invitationRefusal(row, now)
+  if (retry && refusal?.code === "INVITATION_USED_UP" && row.expiresAt > now) return null
+  return refusal
 }
 
 function toPreview(row: PreviewRow): InvitationPreview {

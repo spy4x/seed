@@ -7,7 +7,7 @@ import {
   type ContactLinkRecord,
   parseContactLinkFields,
 } from "@domain/contact-links"
-import type { ContactLinkFormErrors, ContactLinkFormValue } from "@ui/admin-contact-links.tsx"
+import type { ContactLinkFormErrors, ContactLinkFormValue } from "@ui/admin/contact-links.tsx"
 import { type AdminFetch, post, refusalText } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 

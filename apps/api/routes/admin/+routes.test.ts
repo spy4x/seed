@@ -13,6 +13,7 @@ import {
 import type { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { AdminActionKind, AdminActOutcome, type AdminService } from "@api/services/admin.ts"
 import type { APIContext } from "../../_types.ts"
+import { OpenUploads } from "../../middlewares/open-uploads.ts"
 import { buildAuthData } from "../../_testing/fake-auth.ts"
 import {
   API_URL,
@@ -26,6 +27,7 @@ import {
 import { createAdminRoute } from "./+routes.ts"
 import { ADMIN_OUTRANKED, ADMIN_SELF, createAdminUsersRoutes } from "./users.ts"
 import { createAdminStatsRoutes } from "./dashboard.ts"
+import { createAdminSearchInsightsRoutes } from "./search.ts"
 import { createAdminWebsiteStatsRoutes } from "./stats.ts"
 import { ADMIN_API_MODULES } from "./registry.ts"
 import { CATALOG_DEFAULT_SETTINGS } from "@domain/catalog"
@@ -82,6 +84,7 @@ function buildApp(
             groups: [],
             audits: [],
             trialUsedAt: null,
+            twoFactorOn: false,
             preferences: {
               value: DEFAULT_PREFERENCES,
               version: 0,
@@ -106,10 +109,16 @@ function buildApp(
   }
   const context = {
     limit: passThrough,
+    uploads: new OpenUploads(),
     emit: (event: UserSignedOutEvent) => emitted.push(event),
     now: () => new Date(stats.generatedAt),
     catalog: { on: true, settings: CATALOG_DEFAULT_SETTINGS },
-    websiteStats: { setup: null, missing: [], itemPath: `/{slug}` },
+    websiteStats: {
+      setup: null,
+      missing: [],
+      itemPath: `/{slug}`,
+      app: { setup: null, missing: [] },
+    },
   }
   // The real registry, with the two modules that read data swapped for fakes of their services.
   const modules = ADMIN_API_MODULES.map((module) => {
@@ -130,10 +139,22 @@ function buildApp(
       case `stats`:
         return createAdminWebsiteStatsRoutes({
           limit: passThrough,
-          read:
-            () => (calls.push(["website-stats"]), Promise.resolve({ state: `off`, missing: [] })),
+          read: () => (
+            calls.push(["website-stats"]),
+              Promise.resolve({
+                state: `off`,
+                missing: [],
+                activation: { state: `off`, missing: [] },
+              })
+          ),
           readItem:
             () => (calls.push(["website-item-stats"]), Promise.resolve({ state: `failed` })),
+        })
+      case `search`:
+        return createAdminSearchInsightsRoutes({
+          limit: passThrough,
+          on: false,
+          read: () => (calls.push(["search-insights"]), Promise.reject(new Error("not used"))),
         })
       default:
         // The empty modules read nothing, so they never touch the database.
@@ -164,6 +185,7 @@ const ROUTES = [
   { method: "DELETE", path: "/admin/users/42" },
   { method: "GET", path: "/admin/billing/figures" },
   { method: "GET", path: "/admin/billing/customers?status=all" },
+  { method: "GET", path: "/admin/billing/never-paid" },
   { method: "GET", path: "/admin/billing/0199f0a0-0000-7000-8000-000000000001" },
   { method: "GET", path: "/admin/billing/0199f0a0-0000-7000-8000-000000000001/payment" },
   { method: "POST", path: "/admin/billing/0199f0a0-0000-7000-8000-000000000001/refund" },
@@ -205,6 +227,7 @@ const ROUTES = [
   })),
   { method: "GET", path: "/admin/website-stats?days=7" },
   { method: "GET", path: "/admin/website-stats/items/0199f0a0-0000-7000-8000-000000000001" },
+  { method: "GET", path: "/admin/search-insights?days=30" },
 ]
 
 function send(
@@ -310,6 +333,8 @@ describe("operator area routes", () => {
       "blog",
       "contact-links",
       "catalog",
+      "feedback",
+      "search",
       "audit",
       "jobs",
       "imports",
@@ -401,6 +426,9 @@ describe("the public demo's admin account", () => {
       .post(`/blog/posts`, (c) => (reached.push(`post`), c.json({})))
       .post(`/blog/comments/:id/approve`, (c) => (reached.push(`approve`), c.json({})))
       .post(`/users/:id/block`, (c) => (reached.push(`block`), c.json({})))
+      .get(`/groups/:id/files/:fileId/open`, (c) => (reached.push(`open`), c.body(`%PDF`)))
+      .get(`/users/pictures/:pictureId`, (c) => (reached.push(`picture`), c.body(`RIFF`)))
+      .post(`/users/:id/picture/remove`, (c) => (reached.push(`remove-picture`), c.json({})))
     const route = createAdminRoute({
       auth: testSessionGuards(),
       mutationGuards: testMutationGuards,
@@ -432,6 +460,56 @@ describe("the public demo's admin account", () => {
 
     expect(response.status).toBe(403)
     expect(reached).toEqual([])
+  })
+
+  const FILE =
+    `${API_URL}/admin/groups/019a2f6c-0c00-7000-8000-00000000d002/files/019a2f6c-0c00-7000-8000-00000000d003/open`
+
+  it("is refused a group's file with 403, and the module never runs", async () => {
+    const { app, reached } = demoApp(7)
+    for (const method of [`GET`, `HEAD`]) {
+      const response = await app.request(FILE, { method, headers: sameOriginHeaders })
+      expect(response.status, method).toBe(403)
+    }
+    expect(reached).toEqual([])
+  })
+
+  it("leaves a group's file open to every other operator", async () => {
+    const { app, reached } = demoApp(8)
+    const response = await app.request(FILE, { headers: sameOriginHeaders })
+    expect(response.status).toBe(200)
+    expect(reached).toEqual([`open`])
+  })
+
+  const PICTURE = `${API_URL}/admin/users/pictures/019a2f6c-0c00-7000-8000-00000000d004`
+  const REMOVE_PICTURE = `${API_URL}/admin/users/42/picture/remove`
+
+  it("is refused a person's profile picture and its removal with 403, and the module never runs", async () => {
+    const { app, reached } = demoApp(7)
+    for (const method of [`GET`, `HEAD`]) {
+      const response = await app.request(PICTURE, { method, headers: sameOriginHeaders })
+      expect(response.status, method).toBe(403)
+      if (method === `GET`) {
+        expect(await apiError(response)).toMatchObject({
+          message: DEMO_REFUSED,
+          reason: "DEMO_REFUSED",
+        })
+      }
+    }
+    const removed = await app.request(REMOVE_PICTURE, POST)
+    expect(removed.status).toBe(403)
+    expect(await apiError(removed)).toMatchObject({
+      message: DEMO_REFUSED,
+      reason: "DEMO_REFUSED",
+    })
+    expect(reached).toEqual([])
+  })
+
+  it("leaves a person's profile picture and its removal open to every other operator", async () => {
+    const { app, reached } = demoApp(8)
+    expect((await app.request(PICTURE, { headers: sameOriginHeaders })).status).toBe(200)
+    expect((await app.request(REMOVE_PICTURE, POST)).status).toBe(200)
+    expect(reached).toEqual([`picture`, `remove-picture`])
   })
 
   it("acts on the demo's own data, marked as the public account", async () => {

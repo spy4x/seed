@@ -1,6 +1,9 @@
 import type { CommandHandler, QueryHandler } from "@spy4x/platform/cqrs"
 import type { GroupChangesReader, GroupDataMover, GroupRepository } from "@domain/groups"
-import { GroupOwnershipTransferredEvent, GroupSelectedEvent } from "../../cqrs/events.ts"
+import { GroupSelectedEvent } from "../../cqrs/events.ts"
+import { FREE_PLAN_ID } from "@domain/billing"
+import { PROVIDER_PROOF_REQUIRED } from "../../routes/auth-answers.ts"
+import type { FreeGroupCap } from "./free-group-cap.ts"
 import {
   assertCanChangeRole,
   assertCanDelete,
@@ -39,9 +42,11 @@ import {
  */
 export function createGroupCreateHandler(
   repository: GroupRepository,
+  freeGroupCap: FreeGroupCap,
 ): CommandHandler<GroupCreateCommand> {
   return async (command) => {
     const { id, name, description, color, emoji, timeZone, requestId } = command.data
+    await freeGroupCap(command.data.actor.userId)
     return await repository.create(
       { id, name, description, color, emoji, timeZone, requestId },
       command.data.actor.userId,
@@ -117,19 +122,10 @@ export function createGroupUpdateDetailsHandler(
   repository: GroupRepository,
 ): CommandHandler<GroupUpdateDetailsCommand> {
   return async ({ data }) => {
-    const access = await repository.getForMember(data.groupId, data.actor.userId)
+    const { groupId, actor, requestId, idempotencyKey: _key, ...details } = data
+    const access = await repository.getForMember(groupId, actor.userId)
     assertCanEditDetails(access?.role ?? null)
-    const group = await repository.updateDetails(
-      data.groupId,
-      {
-        description: data.description,
-        color: data.color,
-        emoji: data.emoji,
-        ...(data.timeZone === undefined ? {} : { timeZone: data.timeZone }),
-      },
-      data.actor.userId,
-      data.requestId,
-    )
+    const group = await repository.updateDetails(groupId, details, actor.userId, requestId)
     if (!group) throw new GroupError("GROUP_NOT_FOUND", "Group not found")
     return { group }
   }
@@ -151,13 +147,21 @@ export function createGroupDeleteHandler(
   }
 }
 
-/** Restores a group deleted in the last 30 days: only its owner may. */
+/**
+ * Restores a group deleted in the last 30 days: only its owner may. A group on the free plan
+ * comes back only under the owner's Free-group cap; a paid or gifted one keeps its plan and skips it.
+ */
 export function createGroupRestoreHandler(
   repository: GroupRepository,
+  { freeGroupCap, planOf }: {
+    freeGroupCap: FreeGroupCap
+    planOf(groupId: string): Promise<string>
+  },
 ): CommandHandler<GroupRestoreCommand> {
   return async ({ data }) => {
     const access = await repository.getRestorableForMember(data.groupId, data.actor.userId)
     assertCanDelete(access?.role ?? null)
+    if (await planOf(data.groupId) === FREE_PLAN_ID) await freeGroupCap(data.actor.userId)
     const group = await repository.restore(data.groupId, data.actor.userId, data.requestId)
     if (!group) throw new GroupError("GROUP_NOT_FOUND", "Group not found")
     return { group }
@@ -180,7 +184,9 @@ export function createGroupChangesHandler(
 ): QueryHandler<GroupChangesQuery> {
   return async ({ data }) => {
     const member = await repository.getForMember(data.groupId, data.actor.userId)
-    const page = member ? await changes.read(data.groupId, data.after) : null
+    const page = member
+      ? await changes.read(data.groupId, data.after, data.window, data.fullReadSince)
+      : null
     if (!page) throw new GroupError("GROUP_NOT_FOUND", "Group not found")
     return page
   }
@@ -259,14 +265,16 @@ export function createGroupLeaveHandler(
 /**
  * Hands the group to another member. The checks run cheapest first, and the password last, so a
  * request the role or the name already refuses spends no password attempt: only the owner, to a
- * member, with the group's name typed as it is and their current password. The repository checks
- * the roles again on locked rows; the new owner is told by web push after the write.
+ * member, with the group's name typed as it is and their current password. An owner with no
+ * password confirms with a sign-in a moment ago instead (`providerProof`), as deleting the account
+ * does; it never stands in for a password the account has. The repository checks
+ * the roles again on locked rows; it queues the new owner's push in the same transaction.
  */
 export function createGroupTransferHandler(
   repository: GroupRepository,
-  { checkPassword, emit }: {
+  { hasPassword, checkPassword }: {
+    hasPassword(userId: number): Promise<boolean>
     checkPassword(userId: number, password: string): Promise<boolean>
-    emit(event: GroupOwnershipTransferredEvent): void
   },
 ): CommandHandler<GroupTransferCommand> {
   return async ({ data }) => {
@@ -275,8 +283,12 @@ export function createGroupTransferHandler(
     const target = await repository.getForMember(data.groupId, data.userId)
     assertCanTransfer(access?.role ?? null, target?.role ?? null)
     assertTransferNameMatches(data.name, access!.group.name)
-    if (!await checkPassword(actorId, data.password)) {
-      throw new GroupError("PASSWORD_INVALID", "The password is incorrect")
+    if (await hasPassword(actorId)) {
+      if (!await checkPassword(actorId, data.password)) {
+        throw new GroupError("PASSWORD_INVALID", "The password is incorrect")
+      }
+    } else if (!data.providerProof) {
+      throw new GroupError("PROVIDER_PROOF_REQUIRED", PROVIDER_PROOF_REQUIRED)
     }
     const moved = await repository.transferOwnership(
       data.groupId,
@@ -285,13 +297,6 @@ export function createGroupTransferHandler(
       data.requestId,
     )
     if (!moved) throw new GroupError("GROUP_NOT_FOUND", "Group not found")
-    emit(
-      new GroupOwnershipTransferredEvent({
-        groupId: data.groupId,
-        groupName: access!.group.name,
-        newOwnerId: data.userId,
-      }),
-    )
     return { transferred: true }
   }
 }

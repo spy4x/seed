@@ -4,12 +4,12 @@ import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Button } from "@spy4x/preact-ui/button"
 import { WindowFrame } from "@spy4x/preact-ui/window-frame"
 import { HIRE_PRICES, hirePrice } from "../hire.ts"
-import { DOCS_PATH } from "../docs-site.ts"
+import { DOCS_PATH, isPublishedDoc } from "../docs-site.ts"
 import { REPOSITORY_URL } from "../brand.ts"
 import { SITE_AUTHOR } from "../site.tsx"
 import { TEST_FILE_COUNT } from "../repo-facts.ts"
 import { TerminalText, useSite } from "../use-site.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { Band } from "./band.tsx"
 import { SectionIntro } from "./section-intro.tsx"
 
@@ -65,7 +65,7 @@ function PathCard(
     <article
       id={id}
       aria-labelledby={titleId}
-      class="flex min-w-0 scroll-mt-16 flex-col gap-4 rounded-card border border-subtle bg-surface p-6 lg:only:col-span-2"
+      class="flex min-w-0 flex-col gap-4 rounded-card border border-subtle bg-surface p-6 lg:only:col-span-2"
     >
       <h3 id={titleId} class="text-xl font-semibold tracking-tight">{title}</h3>
       {children}
@@ -110,16 +110,18 @@ function BuildItYourself(): JSX.Element {
             <IconGitHub class="size-4" aria-hidden="true" /> {t.t(`HomeHero.github`)}
           </a>
         </p>
-        <div class="flex flex-col sm:flex-row">
-          <Button
-            href={href(`${DOCS_PATH}/get-started`)}
-            variant="secondary"
-            size="lg"
-            data-e2e="home-get-started"
-          >
-            {t.t(`HomeQuickStart.guide`)}
-          </Button>
-        </div>
+        {isPublishedDoc(`get-started`) && (
+          <div class="flex flex-col sm:flex-row">
+            <Button
+              href={href(`${DOCS_PATH}/get-started`)}
+              variant="secondary"
+              size="lg"
+              data-e2e="home-get-started"
+            >
+              {t.t(`HomeQuickStart.guide`)}
+            </Button>
+          </div>
+        )}
       </div>
     </PathCard>
   )

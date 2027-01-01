@@ -2,12 +2,26 @@
   "version": "5",
   "specifiers": {
     "npm:@capacitor/android@8.6.3": "8.6.3_@capacitor+core@8.6.3",
+    "npm:@capacitor/app@8.1.2": "8.1.2_@capacitor+core@8.6.3",
+    "npm:@capacitor/browser@8.0.5": "8.0.5_@capacitor+core@8.6.3",
     "npm:@capacitor/cli@8.6.3": "8.6.3",
     "npm:@capacitor/core@8.6.3": "8.6.3"
   },
   "npm": {
     "@capacitor/android@8.6.3_@capacitor+core@8.6.3": {
       "integrity": "sha512-hTRLGYBUr7UoFSvn+1dnTwgPV7q0FgcTAVA6Y2i0wYzEkq3vR3oSaIs6ERO8WiqeIAupbbL74iG3OwM7BA1bcQ==",
+      "dependencies": [
+        "@capacitor/core"
+      ]
+    },
+    "@capacitor/app@8.1.2_@capacitor+core@8.6.3": {
+      "integrity": "sha512-uKBlsrXH0IdvUn69e/KKYbZ32A06pcrUdG8LWuZ/6y33YMXZXLEEdNSwl+jKS/SrsTWqnePs8EqSWaiQM3mUGA==",
+      "dependencies": [
+        "@capacitor/core"
+      ]
+    },
+    "@capacitor/browser@8.0.5_@capacitor+core@8.6.3": {
+      "integrity": "sha512-qqcEjUqs9kG1naF+tsD8rERuZ3wuIfXzvoIJEERHI4RNWwNSUqAHHduaKhkyb+t01VyVPa0ydx0mZ/eOskk2Ug==",
       "dependencies": [
         "@capacitor/core"
       ]
@@ -556,6 +570,8 @@
     "packageJson": {
       "dependencies": [
         "npm:@capacitor/android@8.6.3",
+        "npm:@capacitor/app@8.1.2",
+        "npm:@capacitor/browser@8.0.5",
         "npm:@capacitor/cli@8.6.3",
         "npm:@capacitor/core@8.6.3"
       ]

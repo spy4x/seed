@@ -10,7 +10,12 @@ import { createGoogleOAuthProvider } from "@spy4x/server/auth/oauth-google"
 import { EMAIL_CODE_METHOD } from "@spy4x/server/auth/email-code"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { SecondFactorStatus, SessionStatus } from "@spy4x/server/sign-in"
-import { SIGN_IN_LINK_METHOD, UserMFAStatus, UserRole } from "@domain/identity"
+import {
+  PROVIDER_PROOF_MINUTES,
+  SIGN_IN_LINK_METHOD,
+  UserMFAStatus,
+  UserRole,
+} from "@domain/identity"
 import { PASSKEY_METHOD } from "@server/auth/passkeys.ts"
 import { createOAuthOperations, type OAuthInternals } from "./oauth-sign-in.ts"
 import type { AppAuthState } from "./sign-in.ts"
@@ -55,7 +60,10 @@ function makeState(keyId: number): AppAuthState {
   }
 }
 
-function makeOperations(listKeys: (userId: number) => Promise<AuthKey[]>) {
+function makeOperations(
+  listKeys: (userId: number) => Promise<AuthKey[]>,
+  sessions: { id: number; createdAt: Date }[] = [],
+) {
   const authStore = {
     listKeys,
     findKeyById: async (keyId: number) =>
@@ -67,7 +75,7 @@ function makeOperations(listKeys: (userId: number) => Promise<AuthKey[]>) {
       sessionStore: {},
       passkeys: { list: () => Promise.resolve([]) },
     },
-    sessionsOver: () => ({ listForUser: () => Promise.resolve([]) }),
+    sessionsOver: () => ({ listForUser: () => Promise.resolve(sessions) }),
     endReplaced: () => Promise.resolve(),
     cookie: {},
     cookieSecret: "a".repeat(32),
@@ -78,16 +86,54 @@ function makeOperations(listKeys: (userId: number) => Promise<AuthKey[]>) {
     secondFactorAtSignUp: () => Promise.resolve(SecondFactorStatus.NotRequired),
     waitingForCode: () => Promise.resolve(null),
     isRefusal: () => false,
-    joinInvitedGroup: () => Promise.resolve(),
+    startInGroup: () => Promise.resolve(false),
   } as unknown as OAuthInternals
   return createOAuthOperations(
     {
       providers: [createGoogleOAuthProvider({ clientId: "id", clientSecret: "secret" })],
       origin: "https://app.example.com",
+      clock: { now: () => NOW.getTime() },
     },
     own,
   )
 }
+
+describe("fresh passkey proof for removing an authenticator", () => {
+  const cutoff = NOW.getTime() - PROVIDER_PROOF_MINUTES * 60_000
+  const session = { id: 10, createdAt: new Date(cutoff + 1) }
+  const passkey = makeKey({ id: 1, method: PASSKEY_METHOD })
+  for (
+    const [name, keys, sessions, expected] of [
+      ["accepts just before expiry", [passkey], [session], true],
+      ["refuses at expiry", [passkey], [{ id: 10, createdAt: new Date(cutoff) }], false],
+      ["refuses after expiry", [passkey], [{ id: 10, createdAt: new Date(cutoff - 1) }], false],
+      ["refuses a missing session", [passkey], [], false],
+      ["refuses another session", [passkey], [{ ...session, id: 11 }], false],
+      ["refuses a missing key", [], [session], false],
+      ["refuses another key", [{ ...passkey, id: 2 }], [session], false],
+      ["refuses another user's key", [{ ...passkey, userId: 2 }], [session], false],
+    ] as const
+  ) {
+    it(name, async () => {
+      const ops = makeOperations(() => Promise.resolve([...keys]), [...sessions])
+      expect(await ops.confirmedByPasskey(makeState(1))).toBe(expected)
+    })
+  }
+
+  it("refuses another user's session", async () => {
+    const ops = makeOperations(() => Promise.resolve([passkey]), [session])
+    const state = makeState(1)
+    state.session.userId = 2
+    expect(await ops.confirmedByPasskey(state)).toBe(false)
+  })
+
+  for (const method of [SIGN_IN_LINK_METHOD, "oauth:google", PASSWORD_METHOD]) {
+    it(`refuses a fresh ${method} sign-in as passkey proof`, async () => {
+      const ops = makeOperations(() => Promise.resolve([{ ...passkey, method }]), [session])
+      expect(await ops.confirmedByPasskey(makeState(1))).toBe(false)
+    })
+  }
+})
 
 describe("OAuthOperations.methods emailLink and canUnlink agreement (#1606)", () => {
   it("reports emailLink true when a proven key outlives the sole active method alongside an unproven password row", async () => {

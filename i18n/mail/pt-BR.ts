@@ -98,6 +98,10 @@ export default {
     "{provider} foi desvinculado da sua conta em {host} em {when}. Você não pode mais entrar com ele.",
   "SignInMethodMail.unlinkedNotYou":
     "Se não foi você, entre, troque sua senha e vincule {provider} de novo.",
+  "EmailChangedMail.subject": "Seu e-mail para entrar foi alterado",
+  "EmailChangedMail.changed": "O e-mail para entrar da sua conta em {host} foi alterado em {when}.",
+  "EmailChangedMail.notYou":
+    "Se não foi você, entre com outra forma de entrar para alterá-lo de volta e troque sua senha, ou entre em contato com a equipe responsável por {host}.",
   "ApiTokenMail.subject": "Um novo token de API foi criado",
   "ApiTokenMail.created": "Um token de API chamado “{name}” foi criado para sua conta em {host}.",
   "ApiTokenMail.readUntil": "Ele pode ler o grupo “{group}” e expira em {date}.",
@@ -105,7 +109,35 @@ export default {
   "ApiTokenMail.writeUntil": "Ele pode ler e alterar o grupo “{group}” e expira em {date}.",
   "ApiTokenMail.writeForever": "Ele pode ler e alterar o grupo “{group}” e não expira.",
   "ApiTokenMail.notYou":
-    "Se não foi você, revogue o token no seu perfil e troque sua senha. Trocar a senha revoga todos os tokens de API.",
+    "Se não foi você, revogue o token no seu perfil e troque sua senha. Trocar a senha revoga todos os tokens de API e o acesso de todos os apps.",
+  "AppApprovedMail.subject": "Um app foi aprovado para usar sua conta",
+  "AppApprovedMail.approved": "Em {when}, {app} foi aprovado para sua conta em {host}.",
+  "AppApprovedMail.read": "Ele pode ler o grupo “{group}” até {date}.",
+  "AppApprovedMail.write": "Ele pode ler e alterar o grupo “{group}” até {date}.",
+  "AppApprovedMail.data": "O que ele lê é enviado à empresa responsável pelo app.",
+  "AppApprovedMail.notYou":
+    "Se não foi você, revogue o acesso dele no seu perfil e troque sua senha. Trocar a senha revoga todos os tokens de API e o acesso de todos os apps.",
+  "AppCredentialsMail.subject": "Novas credenciais de app na sua conta em {host}",
+  "AppCredentialsMail.created":
+    "Credenciais com o nome “{name}” foram criadas em {date}. Um app pode usá-las para pedir acesso à sua conta. Nada pode ler seus dados até você aprovar.",
+  "AppCredentialsMail.sendsBackTo": "O app vai levar você de volta para {host}.",
+  "AppCredentialsMail.notYou":
+    "Se não foi você, troque sua senha e exclua as credenciais no seu perfil.",
+  "PersonalBillingMail.trialWhat":
+    "Seu teste grátis do plano {plan} termina em <strong>{date}</strong>.",
+  "PersonalBillingMail.trialWithCard":
+    "Depois disso, a assinatura começa e o seu cartão é cobrado. Para evitar a cobrança, cancele antes dessa data no seu perfil.",
+  "PersonalBillingMail.trialWithoutCard":
+    "Para manter o plano, adicione um cartão no seu perfil antes dessa data. Quando o período de teste terminar, a assinatura começa e o cartão é cobrado. Sem cartão, você passa para o plano gratuito.",
+  "PersonalBillingMail.paymentWhat": "Um pagamento do seu plano {plan} falhou.",
+  "PersonalBillingMail.paymentKept":
+    "Você mantém o plano até <strong>{date}</strong> enquanto tentamos cobrar de novo. Para continuar com ele depois disso, atualize o cartão no seu perfil.",
+  "PersonalBillingMail.paymentFree":
+    "Agora você está no plano gratuito. Para recuperar o plano, atualize o cartão no seu perfil.",
+  "PersonalBillingMail.planWhat":
+    "Seu plano {plan} foi cancelado e termina em <strong>{date}</strong>. Depois disso, você passa para o plano gratuito.",
+  "PersonalBillingMail.planNext": "Mudou de ideia? Renove no seu perfil antes dessa data.",
+
   "BillingNoticeMail.paidPlan": "pago",
   "BillingNoticeMail.trialSubject": "Seu teste grátis do plano {plan} termina em {date}",
   "BillingNoticeMail.trialWhat":
@@ -129,6 +161,9 @@ export default {
     "O plano {plan} do grupo “{group}” é um presente, sem custo, e termina em <strong>{date}</strong>.",
   "GiftEndingMail.next":
     "Depois disso, o grupo volta ao próprio plano: o gratuito, a menos que você assine na página do grupo.",
+  "FeedbackReplyMail.subject": "Resposta ao seu feedback sobre {host}",
+  "FeedbackReplyMail.intro": "Esta é a nossa resposta ao feedback que você enviou de {host}:",
+  "FeedbackReplyMail.yours": "Você escreveu:",
   "SubscriberConfirmMail.subject": "Confirme sua inscrição em {host}",
   "SubscriberConfirmMail.asked": "Alguém inscreveu este e-mail para receber novidades de {host}.",
   "SubscriberConfirmMail.within": "Confirme em até três dias para começar a receber.",
@@ -142,29 +177,29 @@ export default {
   "SubscriberIssue.reason": "Você recebeu este e-mail porque se inscreveu em {host}.",
   "SubscriberIssue.readPost": "Ler o post",
   "SubscriberIssue.inShort": "Em resumo",
-  "WeeklyDigestMail.subject": "Sua semana nos seus grupos",
+  "WeeklyDigestMail.subject": "Sua semana nos grupos",
   "WeeklyDigestMail.intro":
     "Veja o que outras pessoas fizeram nos seus grupos em {host} desde o seu último resumo.",
   "WeeklyDigestMail.group": "<strong>{group}</strong>: {changes}.",
   "WeeklyDigestMail.created": {
     "one": "{count} nota nova",
-    "many": "{count} notas novas",
+    "many": "{count} de notas novas",
     "other": "{count} notas novas",
   },
   "WeeklyDigestMail.edited": {
     "one": "{count} nota editada",
-    "many": "{count} notas editadas",
+    "many": "{count} de notas editadas",
     "other": "{count} notas editadas",
   },
   "WeeklyDigestMail.joined": {
     "one": "{count} pessoa entrou",
-    "many": "{count} pessoas entraram",
+    "many": "{count} de pessoas entraram",
     "other": "{count} pessoas entraram",
   },
   "WeeklyDigestMail.more": {
-    "one": "E teve novidade em mais {count} grupo.",
-    "many": "E teve novidade em mais {count} grupos.",
-    "other": "E teve novidade em mais {count} grupos.",
+    "one": "Também houve novidades em mais {count} grupo.",
+    "many": "Também houve novidades em mais {count} de grupos.",
+    "other": "Também houve novidades em mais {count} grupos.",
   },
   "WeeklyDigestMail.allGroups": "Ver todos os seus grupos",
   "WeeklyDigestMail.why":

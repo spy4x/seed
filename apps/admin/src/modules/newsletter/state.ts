@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals"
+import { createListState, type ListState } from "@spy4x/preact-signals/guarded-read"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import { downloadResponseAsFile } from "@spy4x/platform/browser/download"
 import {
@@ -9,7 +10,7 @@ import {
   adminSubscriberFilterQuery,
   type AdminSubscriberListResponse,
 } from "@domain/subscribers"
-import type { AdminSubscriberAction, AdminSubscriberDialog } from "@ui/admin-newsletter-screen.tsx"
+import type { AdminSubscriberAction, AdminSubscriberDialog } from "@ui/admin/newsletter-screen.tsx"
 import { adminFailure, type AdminFetch, post, refusalText } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 import { readApiError } from "@domain/errors"
@@ -22,13 +23,7 @@ const ACTION_DONE: Record<AdminSubscriberAction, string> = {
   resend: `AdminNewsletter.doneResend`,
 }
 
-export interface NewsletterListState {
-  /** The filter of the page the list shows, or is loading. */
-  filter: AdminSubscriberFilter | null
-  list: AdminSubscriberListResponse | null
-  pending: boolean
-  error: string | null
-}
+export type NewsletterListState = ListState<AdminSubscriberFilter, AdminSubscriberListResponse>
 
 export interface NewsletterDialogState {
   dialog: AdminSubscriberDialog | null
@@ -71,12 +66,16 @@ export function createNewsletterState(
   ports: NewsletterExportPorts = browserExport,
 ) {
   const stats = signal<Loaded<AdminNewsletterStats>>({ data: null, error: null })
-  const list = signal<NewsletterListState>({
-    filter: null,
-    list: null,
-    pending: false,
-    error: null,
+  const listStore = createListState(async (filter: AdminSubscriberFilter) => {
+    const body = Object.fromEntries(new URLSearchParams(adminSubscriberFilterQuery(filter)))
+    const result = await request<AdminSubscriberListResponse>(
+      `${API}/subscribers/search`,
+      post(body),
+    )
+    if (!result.ok) throw new Error(result.error.message)
+    return result.data
   })
+  const list = listStore.state
   const sends = signal<Loaded<readonly AdminNewsletterSend[]>>({ data: null, error: null })
   const dialog = signal<NewsletterDialogState>(NO_DIALOG)
   /** Counts the actions that went through, so the screen can move focus after each. */
@@ -106,18 +105,8 @@ export function createNewsletterState(
      * Reads one page of the list. The filter goes in the body of a `POST`, never in the URL, so
      * the search text stays out of access logs.
      */
-    async loadList(filter: AdminSubscriberFilter): Promise<void> {
-      list.value = { ...list.value, filter, pending: true, error: null }
-      const body = Object.fromEntries(new URLSearchParams(adminSubscriberFilterQuery(filter)))
-      const result = await request<AdminSubscriberListResponse>(
-        `${API}/subscribers/search`,
-        post(body),
-      )
-      // An answer for a filter the page has left is dropped.
-      if (list.value.filter !== filter) return
-      list.value = result.ok
-        ? { filter, list: result.data, pending: false, error: null }
-        : { ...list.value, pending: false, error: result.error.message }
+    loadList(filter: AdminSubscriberFilter): Promise<void> {
+      return listStore.load(filter)
     },
 
     async loadSends(): Promise<void> {

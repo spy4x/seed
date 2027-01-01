@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
+import { useQuery } from "../state/query.ts"
 import { BOT_CHECK_ACTIONS, PASSWORD_RESET_CODE_MINUTES } from "@domain/identity"
 import { botCheckProps, refuseBotCheck } from "../state/bot-check.ts"
 import {
@@ -7,8 +8,9 @@ import {
   PASSWORD_RESET_FAILURES,
   RememberedIt,
   ResetPasswordScreen,
-} from "@ui/password-reset-screen.tsx"
-import { CodeStep, DeadCode, SIGN_IN_CODE_MESSAGES } from "@ui/sign-in-code-screen.tsx"
+} from "@ui/auth/password-reset-screen.tsx"
+import { homePath, readNext } from "@ui/shell/progressive.tsx"
+import { CodeStep, DeadCode, SIGN_IN_CODE_MESSAGES } from "@ui/auth/sign-in-code-screen.tsx"
 import {
   bootstrapSession,
   cancelReset,
@@ -20,7 +22,8 @@ import {
 } from "../state/auth.ts"
 import { takeHandedOffAddress } from "../state/address-handoff.ts"
 import { codeFailure, readyAtOf } from "./SignInCodeView.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import { notesOn } from "../modules.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
 
 /** Where the reset stands: the address, its code, a dead code, the new password, or done. */
 type ResetStep = "address" | "code" | "dead" | "choose" | "done"
@@ -33,6 +36,7 @@ type ResetStep = "address" | "code" | "dead" | "choose" | "done"
  */
 export function ForgotPasswordView() {
   const [, navigate] = useLocation()
+  const next = readNext(useQuery(), homePath(notesOn()))
   const t = useAppText()
   // The address "Forgot your password?" handed over after a sign-up found its account.
   const [email, setEmail] = useState(() => takeHandedOffAddress() ?? "")
@@ -85,6 +89,7 @@ export function ForgotPasswordView() {
   }
 
   const resend = async () => {
+    setError(null)
     setResending(true)
     // A dead code's request may be gone: a new request for the same address starts again.
     const answer = step === "dead"
@@ -149,7 +154,7 @@ export function ForgotPasswordView() {
         resending={resending}
         onResend={() => void resend()}
         onDifferentAddress={differentAddress}
-        after={<RememberedIt navigate={navigate} />}
+        after={<RememberedIt next={next} navigate={navigate} />}
       />
     )
   }
@@ -157,10 +162,11 @@ export function ForgotPasswordView() {
     return (
       <DeadCode
         minutes={PASSWORD_RESET_CODE_MINUTES}
+        error={error}
         resending={resending}
         onResend={() => void resend()}
         onDifferentAddress={differentAddress}
-        after={<RememberedIt navigate={navigate} />}
+        after={<RememberedIt next={next} navigate={navigate} />}
         botCheck={botCheckProps(BOT_CHECK_ACTIONS.passwordReset, t)}
       />
     )
@@ -176,6 +182,7 @@ export function ForgotPasswordView() {
         pending={pending}
         onSubmit={() => void save()}
         onStartOver={differentAddress}
+        next={next}
         navigate={navigate}
       />
     )
@@ -187,6 +194,7 @@ export function ForgotPasswordView() {
       error={error}
       pending={pending}
       onSubmit={(trap) => void submit(trap)}
+      next={next}
       navigate={navigate}
       botCheck={botCheckProps(BOT_CHECK_ACTIONS.passwordReset, t)}
     />

@@ -110,15 +110,15 @@ export class MemoryGroupRepository implements GroupRepository {
 
   updateDetails(
     _groupId: string,
-    details: GroupDetails,
+    details: Partial<GroupDetails>,
     actorId: number,
     requestId?: string,
   ): Promise<GroupSummary | null> {
     const access = this.#access(actorId, false)
     if (!access) return Promise.resolve(null)
-    this.description = details.description
-    this.color = details.color
-    this.emoji = details.emoji
+    if (details.description !== undefined) this.description = details.description
+    if (details.color !== undefined) this.color = details.color
+    if (details.emoji !== undefined) this.emoji = details.emoji
     this.timeZone = details.timeZone ?? this.timeZone
     this.writes++
     this.requestIds.push(requestId)
@@ -171,13 +171,26 @@ export class MemoryGroupRepository implements GroupRepository {
     )
   }
 
+  listOwnedIds(userId: number): Promise<string[]> {
+    return Promise.resolve(
+      this.#access(userId, false)?.role === GroupRole.OWNER ? [this.groupId] : [],
+    )
+  }
+
+  /** The group was made by hand. */
+  listImportedIds(_userId: number): Promise<string[]> {
+    return Promise.resolve([])
+  }
+
   #member(userId: number, actorId: number): GroupMemberSummary {
     return {
       userId,
       name: `Member ${userId}`,
       email: null,
+      guest: false,
       role: this.roles[userId],
       joinedAt: AT,
+      waitingForDeletion: false,
       isYou: userId === actorId,
     }
   }
@@ -251,8 +264,9 @@ export class MemoryGroupRepository implements GroupRepository {
   listForUser(_userId: number, _page: GroupListPage): Promise<GroupListResult> {
     throw new Error("Not used")
   }
-  getSummaryForMember(): Promise<GroupSummary | null> {
-    throw new Error("Not used")
+  getSummaryForMember(_groupId: string, userId: number): Promise<GroupSummary | null> {
+    const access = this.#access(userId, false)
+    return Promise.resolve(access && this.#summary(access.role))
   }
   listMemberUserIds(): Promise<number[]> {
     throw new Error("Not used")

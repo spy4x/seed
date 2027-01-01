@@ -159,6 +159,29 @@ describe("the note widget queries", () => {
     })
   }
 
+  for (const timeZone of ["+05:30", "-0530", "+5", "-00:00", "Mars/Olympus"]) {
+    it(`refuses the zone ${timeZone} with a timeZone field error`, async () => {
+      const { call, asked } = harness(GroupRole.OWNER)
+
+      const error = await call(totalOp, { ...payload, timeZone }).catch((e) => e)
+
+      expect(error).toBeInstanceOf(NoteError)
+      expect(error).toMatchObject({
+        code: "INVALID_REQUEST",
+        fields: { timeZone: { code: "timeZone" } },
+      })
+      expect(asked).toEqual([])
+    })
+  }
+
+  for (const timeZone of ["UTC", "Europe/Berlin", "Etc/GMT+5", "Etc/GMT-14"]) {
+    it(`accepts the zone ${timeZone}`, async () => {
+      const { call } = harness(GroupRole.OWNER)
+
+      await call(totalOp, { ...payload, timeZone })
+    })
+  }
+
   it("accepts a whole leap year of days", async () => {
     const { call } = harness(GroupRole.OWNER)
 

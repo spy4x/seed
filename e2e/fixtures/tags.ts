@@ -1,3 +1,4 @@
+import { callCommand, seedGroup } from "./commands.ts"
 import { type APIRequestContext, expect, type Locator, type Page, test } from "@playwright/test"
 import { gotoApp } from "./app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
@@ -51,16 +52,9 @@ export async function signUp(request: APIRequestContext, email: string): Promise
 /** Makes a group for the signed-in page's user and selects it. */
 export async function selectedGroup(page: Page, name: string): Promise<string> {
   const groupId = uuidV7()
-  const group = await page.request.post(`${origin()}/api/groups`, {
-    headers: headers(),
-    data: { id: groupId, name },
-  })
-  expect(group.status(), await group.text()).toBe(201)
+  await seedGroup(page.request, headers(), { id: groupId, name })
   await payForGroup(page.request, origin(), groupId)
-  const selected = await page.request.put(`${origin()}/api/groups/selected`, {
-    headers: headers(),
-    data: { groupId },
-  })
+  const selected = await callCommand(page.request, headers(), `group.select`, { groupId })
   expect(selected.ok(), await selected.text()).toBe(true)
   return groupId
 }
@@ -164,7 +158,7 @@ export class NotesTags {
 
   /** The labels on the row of the note with this title. */
   labels(title: string): Locator {
-    return this.page.locator("li[data-e2e^=note-]").filter({ hasText: title })
+    return this.page.locator("[role=listitem][data-e2e^=note-]").filter({ hasText: title })
       .locator("[data-e2e=note-tag]")
   }
 

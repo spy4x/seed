@@ -15,3 +15,5 @@ services:
     volumes:
       # Compose merges volumes by their path in the container, so this replaces the bundled list.
       - ../../infra/configs/vmagent.shared-host.yml:/etc/vmagent/scrape.yml:ro,Z
+    labels:
+      - 'settings./etc/vmagent/scrape.yml=${SETTINGS_VMAGENT_SHARED_HOST_YML:-}'

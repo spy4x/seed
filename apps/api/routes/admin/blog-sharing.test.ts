@@ -5,9 +5,11 @@ import { UserRole } from "@domain/identity"
 import {
   type AdminBlogListResponse,
   type BlogChannel,
+  type BlogChannelKind,
   BlogChannelVersionConflictError,
   type BlogShare,
   BlogSharingError,
+  missingAutoPostKeys,
 } from "@domain/blog"
 import type { PostSharing } from "@server/blog/postgres-sharing-repository.ts"
 import type { APIContext } from "../../_types.ts"
@@ -23,7 +25,12 @@ import {
 import { apiError } from "../../_testing/api-error.ts"
 import type { WebsitePathVisits } from "../../services/website-stats.ts"
 import { createAdminRoute } from "./+routes.ts"
-import { type AdminSharingService, createAdminSharingRoutes, sharingRows } from "./blog-sharing.ts"
+import {
+  type AdminSharingService,
+  createAdminSharingRoutes,
+  SHARING_BODY_MAX_BYTES,
+  sharingRows,
+} from "./blog-sharing.ts"
 import { type AdminBlogService, createAdminBlogRoutes } from "./blog.ts"
 
 const POST_ID = `01a1658a-5fe7-7ab6-8e4a-0ad1c6ed7100`
@@ -45,6 +52,7 @@ function channel(id: string, fields: Partial<BlogChannel> = {}): BlogChannel {
     utmSource: `r-selfhosted`,
     addUtm: true,
     autoPost: false,
+    copyDelayDays: 0,
     languages: [`en`, `ru`],
     startsAt: null,
     archivedAt: null,
@@ -102,6 +110,9 @@ function sharing(fields: Partial<PostSharing> = {}): PostSharing {
     original: new Map(),
     results: new Map(),
     posting: new Set(),
+    reading: new Set(),
+    scheduled: new Map(),
+    shortUrls: new Map(),
     ...fields,
   }
 }
@@ -121,6 +132,7 @@ function buildApp(
     read = sharing() as PostSharing | null,
     visits = { state: `off`, missing: [`UMAMI_URL`] } as WebsitePathVisits,
     linkedinExpiresAt = null as string | null,
+    autoPostMissingKeys = {} as Partial<Record<BlogChannelKind, string[]>>,
   } = {},
 ) {
   const calls: unknown[][] = []
@@ -138,6 +150,7 @@ function buildApp(
     deleteChannel: write(`deleteChannel`, undefined),
     setShares: write(`setShares`, undefined),
     retryShare: write(`retryShare`, undefined),
+    readShareNow: write(`readShareNow`, undefined),
     enterResults: write(`enterResults`, {
       readAt: NOW,
       source: `hand` as const,
@@ -145,6 +158,10 @@ function buildApp(
       reactions: null,
       comments: null,
       score: null,
+      minutesWatched: null,
+      averageViewDurationSeconds: null,
+      subscribersGained: null,
+      trafficSources: null,
     }),
   }
   const route = createAdminRoute({
@@ -156,6 +173,7 @@ function buildApp(
         sharing: service,
         siteUrl: SITE,
         linkedinExpiresAt,
+        autoPostMissingKeys,
         pathVisits: (
           path,
           since,
@@ -210,6 +228,7 @@ const ROUTES: { method: string; path: string; body?: unknown }[] = [
     body: { views: 3, reactions: null, comments: null, score: null },
   },
   { method: `POST`, path: `/posts/${POST_ID}/shares/${TELEGRAM_ID}/retry`, body: {} },
+  { method: `POST`, path: `/posts/${POST_ID}/shares/${REDDIT_ID}/read`, body: {} },
 ]
 
 describe(`operator area: sharing routes`, () => {
@@ -241,6 +260,31 @@ describe(`operator area: sharing routes`, () => {
     expect(calls).toEqual([])
   })
 
+  it(`accepts whole copy delays through 365 days on both writes`, async () => {
+    const { app, calls } = buildApp()
+    const fields = { ...FIELDS, kind: `hashnode`, address: `https://example.com` }
+    await request(app, `POST`, `/channels`, { ...fields, id: REDDIT_ID, copyDelayDays: 3 })
+    await request(app, `POST`, `/channels/${REDDIT_ID}`, {
+      ...fields,
+      version: 1,
+      copyDelayDays: 365,
+    })
+    expect(calls[0]?.[2]).toMatchObject({ copyDelayDays: 3 })
+    expect(calls[1]?.[3]).toMatchObject({ copyDelayDays: 365 })
+  })
+
+  it(`rejects invalid copy delays before writing`, async () => {
+    const { app, calls } = buildApp()
+    for (const copyDelayDays of [-1, 1.5, null, `3`, 366]) {
+      const fields = { ...FIELDS, kind: `devto`, address: `https://example.com`, copyDelayDays }
+      const create = await request(app, `POST`, `/channels`, { ...fields, id: REDDIT_ID })
+      expect(create.status).toBe(400)
+      const edit = await request(app, `POST`, `/channels/${REDDIT_ID}`, { ...fields, version: 1 })
+      expect(edit.status).toBe(400)
+    }
+    expect(calls).toEqual([])
+  })
+
   it(`adds a channel with its trimmed fields and the operator as actor`, async () => {
     const { app, calls } = buildApp()
     const response = await request(app, `POST`, `/channels`, {
@@ -253,7 +297,7 @@ describe(`operator area: sharing routes`, () => {
     expect(calls).toEqual([[
       `createChannel`,
       REDDIT_ID,
-      { ...FIELDS, name: `r/selfhosted`, autoPost: false },
+      { ...FIELDS, name: `r/selfhosted`, autoPost: false, copyDelayDays: 0 },
       ACTOR,
     ]])
   })
@@ -318,6 +362,19 @@ describe(`operator area: sharing routes`, () => {
     ])
   })
 
+  it(`adds a YouTube channel as a manual one, even when the body asks for automatic posts`, async () => {
+    const youtube = { ...FIELDS, kind: `youtube`, address: `https://www.youtube.com/@seed` }
+    const { app, calls } = buildApp()
+    const response = await request(app, `POST`, `/channels`, {
+      id: REDDIT_ID,
+      ...youtube,
+      autoPost: true,
+    })
+
+    expect(response.status).toBe(201)
+    expect(calls.map((call) => call[2])).toMatchObject([{ kind: `youtube`, autoPost: false }])
+  })
+
   it(`queues another automatic try with the post, the channel and the operator as actor`, async () => {
     const { app, calls } = buildApp()
     const response = await request(app, `POST`, `/posts/${POST_ID}/shares/${TELEGRAM_ID}/retry`, {})
@@ -350,6 +407,45 @@ describe(`operator area: sharing routes`, () => {
     expect(calls).toEqual([])
   })
 
+  it(`queues a reading of a copy's numbers with the post, the channel and the operator as actor`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `POST`, `/posts/${POST_ID}/shares/${REDDIT_ID}/read`, {})
+
+    expect(response.status).toBe(202)
+    expect(await response.json()).toEqual({ queued: true })
+    expect(calls).toEqual([[`readShareNow`, POST_ID, REDDIT_ID, ACTOR]])
+  })
+
+  it(`refuses a reading on a kind nobody reads with 409 and on a copy not posted with 404`, async () => {
+    for (const [code, status] of [[`NOT_READABLE`, 409], [`SHARE_NOT_FOUND`, 404]] as const) {
+      const fail = new BlogSharingError(code, `Refused.`)
+      const { app } = buildApp(operator(), { fail })
+      const response = await request(
+        app,
+        `POST`,
+        `/posts/${POST_ID}/shares/${TELEGRAM_ID}/read`,
+        {},
+      )
+
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).reason).toBe(code)
+    }
+  })
+
+  it(`refuses a cross-site reading with 403 and queues nothing`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(
+      app,
+      `POST`,
+      `/posts/${POST_ID}/shares/${REDDIT_ID}/read`,
+      {},
+      { ...crossSiteHeaders },
+    )
+
+    expect(response.status).toBe(403)
+    expect(calls).toEqual([])
+  })
+
   it(`sends the LinkedIn sign-in's expiry date and nothing else of it`, async () => {
     const expiry = `2027-01-01T00:00:00.000Z`
     const { app } = buildApp(operator(), { linkedinExpiresAt: expiry })
@@ -359,6 +455,21 @@ describe(`operator area: sharing routes`, () => {
     expect(list.linkedinExpiresAt).toBe(expiry)
     expect(page.linkedinExpiresAt).toBe(expiry)
     expect(JSON.stringify([list, page])).not.toMatch(/token|LINKEDIN_/i)
+  })
+
+  it(`sends the names of the missing auto-post keys and never a value`, async () => {
+    const secret = `mastodon-secret-value`
+    const env = { MASTODON_ACCESS_TOKEN: secret, MPA_DOMAIN: SITE }
+    const autoPostMissingKeys = missingAutoPostKeys({
+      get: (name) => env[name as keyof typeof env],
+    })
+    const { app } = buildApp(operator(), { autoPostMissingKeys })
+    const listText = await (await request(app, `GET`, `/channels`)).text()
+    const pageText = await (await request(app, `GET`, `/posts/${POST_ID}/sharing`)).text()
+
+    expect(JSON.parse(listText).autoPostMissingKeys.mastodon).toEqual([`MASTODON_INSTANCE_URL`])
+    expect(JSON.parse(pageText).autoPostMissingKeys.mastodon).toEqual([`MASTODON_INSTANCE_URL`])
+    expect(listText + pageText).not.toContain(secret)
   })
 
   it(`answers a version conflict with the current version`, async () => {
@@ -495,10 +606,23 @@ describe(`sharingRows`, () => {
     expect(rows[1].text).toContain(`${SITE}/blog/hello`)
   })
 
+  it(`marks only the row whose numbers are being read as reading`, () => {
+    const read = sharing({ reading: new Set([REDDIT_ID]) })
+
+    expect(sharingRows(read, SITE, OFF).rows.map((row) => row.reading)).toEqual([true, false])
+  })
+
   it(`marks only the row whose automatic post waits for a job as posting`, () => {
     const read = sharing({ posting: new Set([TELEGRAM_ID]) })
 
     expect(sharingRows(read, SITE, OFF).rows.map((row) => row.posting)).toEqual([false, true])
+  })
+
+  it(`reports scheduledAt only for the channel with a waiting delayed copy`, () => {
+    const at = `2026-11-04T10:00:00.000Z`
+    const read = sharing({ scheduled: new Map([[TELEGRAM_ID, at]]) })
+
+    expect(sharingRows(read, SITE, OFF).rows.map((row) => row.scheduledAt)).toEqual([null, at])
   })
 
   it(`marks a translation covered by its original's post`, () => {
@@ -570,5 +694,42 @@ describe(`operator area: the blog list's sharing summary`, () => {
     const body: AdminBlogListResponse = await response.json()
 
     expect(body.posts.map((post) => post.id)).toEqual([POST_ID])
+  })
+})
+
+describe(`operator area: sharing checklist shortUrl`, () => {
+  it(`includes shortUrl from postSharing on the matching channel row`, async () => {
+    const shortUrl = `https://www.youtube.com/watch?v=shortClip99`
+    const yt = channel(`0195f0b4-3c1e-7a00-8000-000000000077`, {
+      name: `YouTube`,
+      kind: `youtube`,
+      address: `https://www.youtube.com/@seed`,
+      utmSource: `youtube`,
+    })
+    const read = sharing({
+      channels: [yt],
+      shortUrls: new Map([[yt.id, shortUrl]]),
+    })
+    const { app } = buildApp(operator(), { read })
+    const body = await (await request(app, `GET`, `/posts/${POST_ID}/sharing`)).json()
+    expect(body.rows[0].shortUrl).toBe(shortUrl)
+  })
+})
+
+describe(`operator area: sharing body limit`, () => {
+  it(`answers 400 INVALID_REQUEST to a JSON body over SHARING_BODY_MAX_BYTES without calling the service`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `POST`, `/channels`, {
+      id: REDDIT_ID,
+      ...FIELDS,
+      padding: `a`.repeat(SHARING_BODY_MAX_BYTES + 1),
+    })
+
+    expect(response.status).toBe(400)
+    expect(await apiError(response)).toMatchObject({
+      reason: `INVALID_REQUEST`,
+      message: `Request body must be JSON`,
+    })
+    expect(calls).toEqual([])
   })
 })

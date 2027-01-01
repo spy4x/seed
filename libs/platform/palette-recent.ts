@@ -1,3 +1,6 @@
+// It stays in Seed rather than `@spy4x/preact-ui/command-palette` until a product not built on
+// Seed needs it; products built on Seed get it through the Seed sync. Its record kinds are Seed's.
+
 import { type ReadonlySignal, signal } from "@preact/signals"
 import { browserStorage } from "@spy4x/platform/browser/storage"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"

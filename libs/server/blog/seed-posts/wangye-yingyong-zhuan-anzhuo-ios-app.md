@@ -98,7 +98,7 @@ TypeError: Job rejected for non app-bound domain
 
 ## 套壳的网页 App，Google Play 和 App Store 会让上架吗？
 
-可能不会。苹果的审核指南 [4.2](https://developer.apple.com/app-store/review/guidelines/) 说，App 的功能、内容和界面要超出"重新包装的网站"（"a repackaged website"）。[Google Play 的政策](https://support.google.com/googleplay/android-developer/answer/9898783)不允许"功能和内容有限的应用"，只显示一个网站的 App 可能就算在里面。
+可能不会。苹果的审核指南 [4.2](https://developer.apple.com/app-store/review/guidelines/) 说，App 的功能、内容和界面要超出“重新包装的网站”（“a repackaged website”）。[Google Play 的政策](https://support.google.com/googleplay/android-developer/answer/9898783)不允许“功能和内容有限的应用”，只显示一个网站的 App 可能就算在里面。
 
 如果商店说不，退路是不再打开网址，而是把网页应用的文件打包进 App。这要先有不靠 Cookie 的登录，又是 [#1163](https://github.com/spy4x/seed/issues/1163)。
 

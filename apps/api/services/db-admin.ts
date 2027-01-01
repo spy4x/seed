@@ -39,7 +39,7 @@ import {
   listAdminNotifications,
   listAdminPushDevices,
   removeAdminPushDevice,
-} from "@server/notifications/admin-api-tokens.ts"
+} from "@server/notifications/admin-notifications.ts"
 import { enqueuePasswordResetMail } from "@server/jobs/password-reset-mail.ts"
 import { requestTrace } from "./request-trace.ts"
 import {
@@ -149,8 +149,12 @@ export function adminJobsAccess(sql: Sql) {
     /** Inside `begin()` only, as every action below. */
     retry: (id: string, operatorId: number, requestId: string | null) =>
       retryJob(sql, id, operatorId, requestId),
-    retryAll: (operatorId: number, requestId: string | null, limit: number) =>
-      retryFailedJobs(sql, operatorId, requestId, limit),
+    retryAll: (
+      operatorId: number,
+      requestId: string | null,
+      limit: number,
+      match: AdminJobMatch | null = null,
+    ) => retryFailedJobs(sql, operatorId, requestId, limit, match),
     runNow: (id: string, operatorId: number, requestId: string | null) =>
       runJobNow(sql, id, operatorId, requestId),
     runRepeatingNow: (kind: string, operatorId: number, requestId: string | null) =>

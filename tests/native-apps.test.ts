@@ -11,6 +11,7 @@
  */
 
 import { expect } from "@std/expect"
+import { APP_SIGN_IN_PAGE } from "@domain/identity"
 import { ANDROID_APP_MARKER, IOS_APP_MARKER } from "../apps/spa/src/native-app.ts"
 
 /** The part of a Capacitor config these tests read. */
@@ -65,4 +66,24 @@ Deno.test("the iOS app marks its user agent, so the SPA can hide prices and chec
 Deno.test("the Android app marks its user agent, so the SPA can hide prices and checkout", async () => {
   const { android } = await config(`android`)
   expect(android?.appendUserAgent).toBe(ANDROID_APP_MARKER)
+})
+
+Deno.test("the Android app claims the sign-in return link on the host it opens, verified", async () => {
+  const { server } = await config(`android`)
+  const manifest = await read(`apps/android/android/app/src/main/AndroidManifest.xml`)
+  const filters = [...manifest.matchAll(/<intent-filter([^>]*)>([\s\S]*?)<\/intent-filter>/g)]
+  const link = filters.find(([, , body]) => body.includes(`android:path="${APP_SIGN_IN_PAGE}"`))
+  if (!link) {
+    throw new Error(
+      `AndroidManifest.xml has no intent-filter for ${APP_SIGN_IN_PAGE}: add one to MainActivity (docs/android.md, "Sign-in with Google or GitHub")`,
+    )
+  }
+  const [, attributes, body] = link
+  // Without verification Android asks which app opens the link, or opens the browser.
+  expect(attributes).toContain(`android:autoVerify="true"`)
+  expect(body).toContain(`android:scheme="https"`)
+  expect(body).toContain(`android:host="${new URL(server.url).host}"`)
+  for (const name of [`action.VIEW`, `category.DEFAULT`, `category.BROWSABLE`]) {
+    expect(body).toContain(`android:name="android.intent.${name}"`)
+  }
 })

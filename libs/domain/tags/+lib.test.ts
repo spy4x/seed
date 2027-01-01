@@ -60,13 +60,31 @@ describe("parsing a tag request", () => {
     )
   })
 
-  it("refuses a blank name, a colour that is no #rrggbb and a missing version", () => {
+  const colors = [
+    ["gray", "#4b5563"],
+    ["red", "#b91c1c"],
+    ["orange", "#c2410c"],
+    ["green", "#15803d"],
+    ["blue", "#1d4ed8"],
+    ["purple", "#7e22ce"],
+    ["#aBcDeF", "#abcdef"],
+  ]
+  for (const [color, hex] of colors) {
+    it(`reads ${color} as ${hex} on queued creates and updates`, () => {
+      const input = { groupId, id, name: "Work", color }
+      expect(parseTagRequest(tagCreatePayloadSchema, input).color).toBe(hex)
+      expect(parseTagRequest(tagUpdatePayloadSchema, { ...input, version: 1 }).color).toBe(hex)
+    })
+  }
+
+  it("refuses a blank name, an invalid colour and a missing version", () => {
     const base = { groupId, id, name: "Work", color: "#1d4ed8", version: 1 }
 
     expect(() => parseTagRequest(tagCreatePayloadSchema, { ...base, name: "  " })).toThrow()
     // The update payload, which takes `version`: the create payload would refuse that key first.
     expect(parseTagRequest(tagUpdatePayloadSchema, base).color).toBe("#1d4ed8")
-    for (const color of ["blue", "#1d4ed", "#1d4ed8ff", "1d4ed8", "#gggggg"]) {
+    const invalid = ["pink", "Blue", " blue", "constructor", "", null, 1]
+    for (const color of [...invalid, "#1d4ed", "#1d4ed8ff", "1d4ed8", "#gggggg"]) {
       expect(() => parseTagRequest(tagUpdatePayloadSchema, { ...base, color })).toThrow("color")
     }
     expect(() => parseTagRequest(tagUpdatePayloadSchema, { ...base, version: undefined })).toThrow()
@@ -100,6 +118,10 @@ describe("reading a tag from an export file", () => {
     throw new Error(`The entry was accepted`)
   }
 
+  it("reads a colour name in an old export as hex", () => {
+    expect(parseTagExportEntry({ ...entry, color: "blue" }).color).toBe("#1d4ed8")
+  })
+
   it("names a missing field, a bad colour and a bad date in plain words", () => {
     const { name: _name, ...withoutName } = entry
     expect(problem(withoutName)).toBe(`the name is missing`)
@@ -112,5 +134,28 @@ describe("reading a tag from an export file", () => {
     expect(problem({ ...entry, name: `x`.repeat(TAG_NAME_MAX_LENGTH + 1) })).toBe(
       `Tag name must contain 1 to ${TAG_NAME_MAX_LENGTH} characters`,
     )
+  })
+
+  it("accepts dates at the export bounds and refuses dates outside them", () => {
+    const min = "1970-01-01T00:00:00.000Z"
+    const max = "2100-01-01T00:00:00.000Z"
+    const parsed = parseTagExportEntry({ ...entry, createdAt: min, updatedAt: max })
+    expect(parsed.createdAt).toEqual(new Date(min))
+    expect(parsed.updatedAt).toEqual(new Date(max))
+
+    for (const outOfRange of ["1969-12-31T23:59:59.999Z", "9999-01-01T00:00:00.000Z"]) {
+      expect(problem({ ...entry, createdAt: outOfRange })).toBe(
+        "the creation date must be a date and time",
+      )
+      expect(problem({ ...entry, updatedAt: outOfRange })).toBe(
+        "the last change date must be a date and time",
+      )
+    }
+  })
+
+  it("refuses a tag with 400,000 unknown keys on the first one", () => {
+    const huge: Record<string, unknown> = { ...entry }
+    for (let i = 0; i < 400_000; i++) huge[`k${i}`] = 1
+    expect(problem(huge)).toBe(`it holds "k0", which a tag does not have`)
   })
 })

@@ -11,6 +11,11 @@ services:
   # maps its root to the host's user, so it needs `DEV_USER=0:0` (docs/local-stack.md).
   api:
     user: "${DEV_USER:-1000:1000}"
+    volumes:
+      - ../../apps:/app/apps:z
+      - ../../libs:/app/libs:z
+      - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     # `deno run --watch` keeps waiting for a file change after the API stops on SIGTERM, so
     # `docker stop` would kill it after the grace period. On SIGINT the watcher exits with it.
     stop_signal: SIGINT
@@ -28,11 +33,21 @@ services:
 
   migrate:
     user: "${DEV_USER:-1000:1000}"
+    volumes:
+      - ../../apps:/app/apps:z
+      - ../../libs:/app/libs:z
+      - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     security_opt:
       - label=disable
 
   worker:
     user: "${DEV_USER:-1000:1000}"
+    volumes:
+      - ../../apps:/app/apps:z
+      - ../../libs:/app/libs:z
+      - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     # Restarts on a code change, as `deno task api:dev` does for the API, and stops on SIGINT for
     # the same reason as the API.
     stop_signal: SIGINT
@@ -42,6 +57,12 @@ services:
 
   spa:
     user: "${DEV_USER:-1000:1000}"
+    volumes:
+      - ../../apps:/app/apps:z
+      - ../../libs:/app/libs:z
+      - ../../i18n:/app/i18n:z
+      - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     environment:
       - VITE_ENV=dev
       # The port apps/healthcheck.ts probes: Vite's.
@@ -92,6 +113,7 @@ services:
       - ../../libs:/app/libs:z
       - ../../i18n:/app/i18n:z
       - ../../deno.jsonc:/app/deno.jsonc:z
+      - ../../deno.lock:/app/deno.lock:z
     security_opt:
       - label=disable
     labels:
@@ -106,6 +128,53 @@ services:
   # Without CAP_DAC_OVERRIDE (cap_drop) Garage's root could not read files it does not own.
   garage:
     user: "${DEV_USER:-1000:1000}"
+
+  # As DEV_USER too: each mounts a file from infra/configs, which under umask 077 only the checkout's
+  # user can read, and root without capabilities or the image's own user is not that user.
+  vector:
+    user: "${DEV_USER:-1000:1000}"
+
+  errors-db:
+    user: "${DEV_USER:-1000:1000}"
+
+  errors:
+    user: "${DEV_USER:-1000:1000}"
+
+  # Never started by `up`, and in this file only, so production does not define it: `deno task
+  # compose` runs it when ENV=dev (compose-plan.ts). After `down` it hands all of `.volumes` to
+  # `DEV_USER`: Postgres and Valkey write it as their own users, so `git worktree remove` could not
+  # delete it. Both images take their data back at their next start, as root before they drop to
+  # their own user. Before `up` it hands over only `/volumes/garage` (Garage runs as DEV_USER,
+  # above, and an older checkout wrote that folder as root): the stack may be running, and a
+  # running Postgres cannot read files it no longer owns.
+  volumes-owner:
+    # The base image, built here: only compose.shared.yml names containers and images, so Compose
+    # names both after the project. The build cache holds its layers once deno-base was built.
+    build:
+      context: ../..
+      dockerfile: Dockerfile.base
+      args:
+        - DENO_VERSION=${DENO_VERSION}
+    profiles:
+      - donotstart
+    user: "0:0"
+    # CHOWN changes a file's owner, and DAC_READ_SEARCH lets root open another user's 0700 folder
+    # (Postgres's) to reach the files in it.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+    entrypoint: [ 'chown', '-R', '${DEV_USER:-1000:1000}' ]
+    command: [ '/volumes' ]
+    volumes:
+      # Read by every data service, each with its own SELinux label, so labels are off here.
+      - ../../.volumes:/volumes
+      # Created here when missing, so Garage's own mount does not create it as root first.
+      - ../../.volumes/garage:/volumes/garage
+    security_opt:
+      - label=disable
+    network_mode: none
 
 networks:
   proxy:

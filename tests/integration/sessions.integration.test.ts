@@ -2,10 +2,11 @@
 import { expect } from "@std/expect"
 import { Hono } from "hono"
 import postgres from "postgres"
-import { AuthAuditEventType } from "@domain/identity"
+import { AuthAuditEventType, UserRole } from "@domain/identity"
 import { SessionStatus } from "@spy4x/server/sign-in"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
+import { AdminActionKind, AdminActOutcome, createAdmin } from "../../apps/api/services/admin.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
@@ -14,7 +15,7 @@ import { createPushTokenStore } from "@server/push/push-token-store.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Signed-in devices (#151) against a real Postgres: what a session remembers about its device, the
+ * Signed-in devices against a real Postgres: what a session remembers about its device, the
  * list, ending one session or all the others, and a password change that keeps or ends them.
  * Ending a session must leave nothing the realtime hub could keep a socket open on:
  * `entitledSession` is what the hub asks.
@@ -114,6 +115,16 @@ function buildApp(sql: postgres.Sql, db: AppDbBase = new AppDbBase({ sql })) {
     )
     return c.json({ ok: done !== null })
   })
+  const admin = createAdmin({
+    db,
+    pageSize: 10,
+    resetByAddress: () => Promise.reject(new Error("no test mails a reset link")),
+  })
+  app.post("/act", signIn.auth.isAuthenticated2FA, async (c) => {
+    const { targetId, kind, sessionId } = await c.req.json()
+    const { outcome } = await admin.act(c, c.get("auth")!, targetId, kind, { sessionId })
+    return c.json({ outcome })
+  })
   const request = (
     path: string,
     device: Device,
@@ -187,13 +198,35 @@ Deno.test("each device is listed by name and masked address, this one marked", a
 Deno.test("a client cannot choose the address shown for its session with CF-Connecting-IP", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql)
-    // Traefik rewrites X-Real-IP but passes a client's CF-Connecting-IP through untouched.
+    // CF-Connecting-IP counts only when X-Real-IP, which Traefik writes, is Cloudflare's address.
     const forger: Device = { ...laptop, headers: { "cf-connecting-ip": "198.51.100.77" } }
     const signed = await signUp(app, "ada@example.com", forger)
 
     const listed = await (await app.request("/sessions", forger, { cookie: signed.cookie })).json()
 
     expect(listed.map((row: { ipHint: string }) => row.ipHint)).toEqual(["203.0.113.*"])
+    const [audit] = await sql<{ ip: string }[]>`
+      SELECT ip FROM auth_audits WHERE event_type = ${AuthAuditEventType.SIGNED_UP}`
+    expect(audit.ip).toBe("203.0.113.42")
+  })
+})
+
+Deno.test("a visitor behind Cloudflare is named by their own address in the session and audit row", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const visitor: Device = {
+      ...laptop,
+      ip: "104.16.0.1",
+      headers: { "cf-connecting-ip": "198.51.100.77" },
+    }
+    const signed = await signUp(app, "ada@example.com", visitor)
+
+    const listed = await (await app.request("/sessions", visitor, { cookie: signed.cookie })).json()
+
+    expect(listed.map((row: { ipHint: string }) => row.ipHint)).toEqual(["198.51.100.*"])
+    const audits = await sql<{ ip: string }[]>`
+      SELECT ip FROM auth_audits WHERE event_type = ${AuthAuditEventType.SIGNED_UP}`
+    expect(audits.map((row) => row.ip)).toEqual(["198.51.100.77"])
   })
 })
 
@@ -314,6 +347,72 @@ Deno.test("a device signed out from another one stops getting the account's noti
     expect(await notified(sql, ada)).toEqual([laptopPush])
     // Someone else's notifications are untouched.
     expect(await notified(sql, await userIdOf(sql, bob.id))).toEqual([bobPush])
+  })
+})
+
+Deno.test("signing out the other devices stops a subscription stored before subscriptions had a session", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const onLaptop = await signUp(app, "ada@example.com", laptop)
+    const ada = await userIdOf(sql, onLaptop.id)
+    const laptopPush = await subscribe(sql, ada, onLaptop.id)
+    await sql`INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh)
+      VALUES (${ada}, ${uuidV7()}, 'https://push.example/old', 'auth', 'p256dh')`
+
+    await app.request("/end-others", laptop, { cookie: onLaptop.cookie })
+
+    expect(await notified(sql, ada)).toEqual([laptopPush])
+  })
+})
+
+/** Ada on a laptop and a phone, each subscribed, and an administrator signed in elsewhere. */
+async function adaAndAnOperator(sql: postgres.Sql) {
+  const app = buildApp(sql)
+  const onLaptop = await signUp(app, "ada@example.com", laptop)
+  const onPhone = await signIn(app, "ada@example.com", phone)
+  const ops = await signUp(app, "ops@example.com", laptop)
+  const opsId = await userIdOf(sql, ops.id)
+  await sql`UPDATE users SET role = ${UserRole.ADMIN} WHERE id = ${opsId}`
+  const ada = await userIdOf(sql, onLaptop.id)
+  const pushes = {
+    laptop: await subscribe(sql, ada, onLaptop.id),
+    phone: await subscribe(sql, ada, onPhone.id),
+    ops: await subscribe(sql, opsId, ops.id),
+  }
+  const act = async (kind: AdminActionKind, sessionId?: number) =>
+    (await (await app.request("/act", laptop, {
+      cookie: ops.cookie,
+      body: { targetId: ada, kind, sessionId },
+    })).json()).outcome
+  return { ada, opsId, onPhone, pushes, act }
+}
+
+for (
+  const [name, kind] of [
+    ["blocking a person", AdminActionKind.Block],
+    ["ending a person's sessions", AdminActionKind.EndSessions],
+  ] as const
+) {
+  Deno.test(`${name} from the operator area stops every one of their devices' notifications`, async () => {
+    await withSchema(async (sql) => {
+      const { ada, opsId, pushes, act } = await adaAndAnOperator(sql)
+
+      expect(await act(kind)).toBe(AdminActOutcome.Done)
+
+      expect(await notified(sql, ada)).toEqual([])
+      // The operator's own notifications are untouched.
+      expect(await notified(sql, opsId)).toEqual([pushes.ops])
+    })
+  })
+}
+
+Deno.test("ending one session from the operator area stops that device's notifications only", async () => {
+  await withSchema(async (sql) => {
+    const { ada, onPhone, pushes, act } = await adaAndAnOperator(sql)
+
+    expect(await act(AdminActionKind.EndSession, onPhone.id)).toBe(AdminActOutcome.Done)
+
+    expect(await notified(sql, ada)).toEqual([pushes.laptop])
   })
 })
 
@@ -552,5 +651,119 @@ Deno.test("a failed last-used or last-seen write is only logged, and the request
     await response.body?.cancel()
     // An uncaught rejection would surface here and fail the test, as it would stop the API.
     await new Promise((resolve) => setTimeout(resolve, 200))
+  })
+})
+
+Deno.test("PushTokenStore.listByUser excludes expired, non-active, missing, and other users' sessions while keeping active and session-less rows", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await signUp(app, "ada@example.com", laptop)
+    const bob = await signUp(app, "bob@example.com", phone)
+    const [{ userId: adaId, keyId: adaKeyId }] = await sql<{ userId: number; keyId: number }[]>`
+      SELECT user_id, key_id FROM auth_sessions WHERE id = ${ada.id}
+    `
+    const makeSession = async (
+      status: SessionStatus,
+      expiresInterval: string,
+    ): Promise<number> => {
+      const [row] = await sql<{ id: number }[]>`
+        INSERT INTO auth_sessions (user_id, key_id, token_hash, status, second_factor, expires_at)
+        VALUES (${adaId}, ${adaKeyId}, ${uuidV7()}, ${status}, 1,
+          now() + ${expiresInterval}::interval)
+        RETURNING id
+      `
+      return row.id
+    }
+    const pastDueId = await makeSession(SessionStatus.Active, "-1 minute")
+    const expiredId = await makeSession(SessionStatus.Expired, "1 hour")
+    const signedOutId = await makeSession(SessionStatus.SignedOut, "1 hour")
+    const insertDevice = async (deviceId: string, sessionId: number | null) => {
+      await sql`
+        INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, session_id)
+        VALUES (${adaId}, ${deviceId}, ${`https://push.example/${deviceId}`}, 'auth', 'p256dh',
+          ${sessionId})
+      `
+    }
+    await insertDevice("active", ada.id)
+    await insertDevice("past-due", pastDueId)
+    await insertDevice("expired", expiredId)
+    await insertDevice("signed-out", signedOutId)
+    await insertDevice("missing", 999999)
+    await insertDevice("other-user", bob.id)
+    await insertDevice("session-less", null)
+
+    const listed = await createPushTokenStore(sql).listByUser(adaId)
+    expect(listed.map((row) => row.deviceId).sort()).toEqual(["active", "session-less"])
+  })
+})
+
+Deno.test("expireSessions soft-deletes and scrubs push tokens of ended or missing sessions while keeping active and session-less rows across repeated sweeps", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await signUp(app, "ada@example.com", laptop)
+    const bob = await signUp(app, "bob@example.com", phone)
+    const [{ userId: adaId, keyId: adaKeyId }] = await sql<{ userId: number; keyId: number }[]>`
+      SELECT user_id, key_id FROM auth_sessions WHERE id = ${ada.id}
+    `
+    const makeSession = async (
+      status: SessionStatus,
+      expiresInterval: string,
+    ): Promise<number> => {
+      const [row] = await sql<{ id: number }[]>`
+        INSERT INTO auth_sessions (user_id, key_id, token_hash, status, second_factor, expires_at)
+        VALUES (${adaId}, ${adaKeyId}, ${uuidV7()}, ${status}, 1,
+          now() + ${expiresInterval}::interval)
+        RETURNING id
+      `
+      return row.id
+    }
+    const pastDueId = await makeSession(SessionStatus.Active, "-1 minute")
+    const expiredId = await makeSession(SessionStatus.Expired, "1 hour")
+    const signedOutId = await makeSession(SessionStatus.SignedOut, "1 hour")
+    const insertDevice = async (deviceId: string, sessionId: number | null) => {
+      await sql`
+        INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, session_id)
+        VALUES (${adaId}, ${deviceId}, ${`https://push.example/${deviceId}`}, 'auth-val',
+          'p256dh-val', ${sessionId})
+      `
+    }
+    await insertDevice("active", ada.id)
+    await insertDevice("past-due", pastDueId)
+    await insertDevice("expired", expiredId)
+    await insertDevice("signed-out", signedOutId)
+    await insertDevice("missing", 999999)
+    await insertDevice("other-user", bob.id)
+    await insertDevice("session-less", null)
+
+    await app.signIn.expireSessions()
+    await app.signIn.expireSessions()
+
+    const rows = await sql<
+      { deviceId: string; deleted: boolean; endpoint: string; auth: string; p256dh: string }[]
+    >`
+      SELECT device_id, deleted_at IS NOT NULL AS deleted, endpoint, auth, p256dh
+      FROM user_push_tokens WHERE user_id = ${adaId} ORDER BY device_id
+    `
+    expect(rows).toEqual([
+      {
+        deviceId: "active",
+        deleted: false,
+        endpoint: "https://push.example/active",
+        auth: "auth-val",
+        p256dh: "p256dh-val",
+      },
+      { deviceId: "expired", deleted: true, endpoint: "", auth: "", p256dh: "" },
+      { deviceId: "missing", deleted: true, endpoint: "", auth: "", p256dh: "" },
+      { deviceId: "other-user", deleted: true, endpoint: "", auth: "", p256dh: "" },
+      { deviceId: "past-due", deleted: true, endpoint: "", auth: "", p256dh: "" },
+      {
+        deviceId: "session-less",
+        deleted: false,
+        endpoint: "https://push.example/session-less",
+        auth: "auth-val",
+        p256dh: "p256dh-val",
+      },
+      { deviceId: "signed-out", deleted: true, endpoint: "", auth: "", p256dh: "" },
+    ])
   })
 })

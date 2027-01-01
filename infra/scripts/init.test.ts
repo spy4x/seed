@@ -13,9 +13,9 @@ import {
   recordSeedCommit,
   type Run,
   SECRET_PREFIXES,
+  SECRETS,
   SEED_REPOSITORY,
   seedCommit,
-  SECRETS,
   withEngine,
   writeSafely,
   writeSecrets,
@@ -198,15 +198,16 @@ function fakeRun(answers: Record<string, { code: number; stdout?: string; stderr
 
 const SHA = `0123456789abcdef0123456789abcdef01234567`
 const OLDER = `1`.repeat(40)
-const FETCH = `git fetch --quiet --no-tags ${SEED_REPOSITORY} main`
-const SEED_LOG = `git log --format=%H %T FETCH_HEAD`
-const ROOTS = `git log --max-parents=0 --format=%T HEAD`
+const FETCH = `git fetch --quiet --no-tags ${SEED_REPOSITORY} +main:refs/seed/main`
+const SEED_LOG = `git log --format=%H %T refs/seed/main`
+const ROOTS = `git log --max-parents=0 --format=%T %at HEAD`
+const HISTORY = `git log --first-parent --format=%H %ct refs/seed/main`
 /** A product whose one root commit holds the files of Seed's older commit, `OLDER`. */
 const PRODUCT = {
   [`git remote get-url origin`]: { code: 0, stdout: `git@github.com:acme/product.git\n` },
   [FETCH]: { code: 0 },
   [SEED_LOG]: { code: 0, stdout: `${SHA} ${`a`.repeat(40)}\n${OLDER} ${`b`.repeat(40)}\n` },
-  [ROOTS]: { code: 0, stdout: `${`b`.repeat(40)}\n` },
+  [ROOTS]: { code: 0, stdout: `${`b`.repeat(40)} 200\n` },
 }
 const roots = (...trees: string[]) => ({ [ROOTS]: { code: 0, stdout: `${trees.join(`\n`)}\n` } })
 
@@ -272,33 +273,69 @@ Deno.test("an env file that names Docker is never switched to Podman", async () 
   expect(problem).toContain(`docker is not installed`)
 })
 
+Deno.test("an env file that names an unknown engine is a problem to print, not a crash", async () => {
+  const never = fakeRun({}).run
+  const { problem } = await chooseEngine(`CONTAINER_PROVIDER=nope\n`, never)
+  expect(problem).toBe(`CONTAINER_PROVIDER must be "docker" or "podman", not "nope"`)
+})
+
 Deno.test("a copy of an older Seed commit records that commit, not Seed's main", async () => {
   expect(await seedCommit(fakeRun(PRODUCT).run)).toEqual({ commit: OLDER })
 })
 
 Deno.test("a copy of Seed's main records main", async () => {
-  const run = fakeRun({ ...PRODUCT, ...roots(`a`.repeat(40)) }).run
+  const run = fakeRun({ ...PRODUCT, ...roots(`${`a`.repeat(40)} 200`) }).run
   expect(await seedCommit(run)).toEqual({ commit: SHA })
 })
 
-Deno.test("a first commit that matches no Seed commit records Seed's main", async () => {
-  const run = fakeRun({ ...PRODUCT, ...roots(`c`.repeat(40)) }).run
-  expect(await seedCommit(run)).toEqual({ commit: SHA })
-})
+Deno.test("an unmatched copy records the newest Seed commit before the earliest root as a guess", () =>
+  inScratch(async (dir) => {
+    const path = `${dir}/.seed/commit`
+    const run = fakeRun({
+      ...PRODUCT,
+      ...roots(`c 300`, `d 200`),
+      [HISTORY]: { code: 0, stdout: `${SHA} 250\n${OLDER} 199\n${`2`.repeat(40)} 100\n` },
+    }).run
+    const message = await recordSeedCommit(path, run)
+    expect(await Deno.readTextFile(path)).toBe(`${OLDER}\n`)
+    expect(message).toMatch(/guess/i)
+    expect(message).toMatch(/check/i)
+  }))
 
 Deno.test("with two root commits, the one that matches a Seed commit decides", async () => {
-  const run = fakeRun({ ...PRODUCT, ...roots(`c`.repeat(40), `b`.repeat(40)) }).run
+  const run = fakeRun({ ...PRODUCT, ...roots(`c 100`, `${`b`.repeat(40)} 200`) }).run
   expect(await seedCommit(run)).toEqual({ commit: OLDER })
 })
 
-Deno.test("a repository without commits records Seed's main", async () => {
-  const run = fakeRun({ ...PRODUCT, [ROOTS]: { code: 128 } }).run
+Deno.test("with two matching roots, the newest exact Seed commit wins regardless of date", async () => {
+  const run =
+    fakeRun({ ...PRODUCT, ...roots(`${`b`.repeat(40)} 100`, `${`a`.repeat(40)} 200`) }).run
   expect(await seedCommit(run)).toEqual({ commit: SHA })
 })
 
+Deno.test("no roots, failed history or only equal and newer commits leave the base unwritten", () =>
+  inScratch(async (dir) => {
+    const path = `${dir}/.seed/commit`
+    for (
+      const [command, result] of [
+        [ROOTS, { code: 128 }],
+        [ROOTS, { code: 0, stdout: `` }],
+        [HISTORY, { code: 128 }],
+        [HISTORY, { code: 0, stdout: `${SHA} 300\n${OLDER} 200\n` }],
+      ] as const
+    ) {
+      const run = fakeRun({ ...PRODUCT, ...roots(`c 200`), [command]: result }).run
+      expect(await recordSeedCommit(path, run)).toContain(`docs/products.md`)
+      await expect(Deno.lstat(path)).rejects.toBeInstanceOf(Deno.errors.NotFound)
+    }
+  }))
+
 Deno.test("a clone of Seed itself records no commit and does not ask GitHub", async () => {
   for (const url of [`https://github.com/spy4x/seed.git`, `git@github.com:spy4x/seed.git`]) {
-    const { run, ran } = fakeRun({ ...PRODUCT, [`git remote get-url origin`]: { code: 0, stdout: url } })
+    const { run, ran } = fakeRun({
+      ...PRODUCT,
+      [`git remote get-url origin`]: { code: 0, stdout: url },
+    })
     expect((await seedCommit(run)).note, url).toContain(`clone of Seed itself`)
     expect(ran, url).not.toContain(FETCH)
   }
@@ -307,6 +344,34 @@ Deno.test("a clone of Seed itself records no commit and does not ask GitHub", as
 Deno.test("offline, no commit is recorded and the note says to run init again", async () => {
   const offline = await seedCommit(fakeRun({ ...PRODUCT, [FETCH]: { code: 128 } }).run)
   expect(offline).toEqual({ note: expect.stringContaining(`when online`) })
+})
+
+Deno.test("a fetch that never answers ends at the deadline and says to run init again", async () => {
+  const run: Run = (command, options) => {
+    const line = command.join(` `)
+    if (line === `git remote get-url origin`) {
+      return Promise.resolve({
+        success: true,
+        code: 0,
+        stdout: `git@github.com:acme/product.git\n`,
+        stderr: ``,
+      })
+    }
+    if (line === FETCH) {
+      return new Promise((resolve) => {
+        options?.signal?.addEventListener(
+          `abort`,
+          () => resolve({ success: false, code: -1, stdout: ``, stderr: ``, error: `aborted` }),
+        )
+      })
+    }
+    return Promise.resolve({ success: false, code: -1, stdout: ``, stderr: ``, error: `missing` })
+  }
+
+  const started = performance.now()
+  const result = await seedCommit(run, 50)
+  expect(result.note).toContain(`when online`)
+  expect(performance.now() - started).toBeLessThan(1_000)
 })
 
 Deno.test("without git, no commit is recorded and the note says git is missing", async () => {

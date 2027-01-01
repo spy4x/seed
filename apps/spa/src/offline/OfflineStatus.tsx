@@ -5,12 +5,13 @@ import { ConflictChooser, type ConflictItem } from "@spy4x/preact-system/conflic
 import { SyncStatus } from "@spy4x/preact-system/sync-status"
 import { Button } from "@spy4x/preact-ui/button"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { colorName } from "@ui/tag-parts.tsx"
-import { useAppText } from "@ui/i18n.ts"
-import { type Message, messageText } from "@ui/message.ts"
+import { colorName } from "@ui/notes/tag-parts.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
+import { type Message, messageText } from "@ui/shell/message.ts"
 import { activeLayer } from "./index.ts"
 import type { NoteEntry } from "./notes-cache.ts"
 import type { TagEntry } from "./tags-cache.ts"
+import { TAGS_COLLECTION } from "./tags-collection.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 const network = createOnlineStatus()
@@ -56,6 +57,7 @@ function theirsUnknown(
 
 function noteView(t: Translator<string>, entry: NoteEntry): ConflictView {
   const server = entry.conflict?.server
+  const atLimit = entry.kind === `create` && entry.conflict?.message === `NoteSync.limit`
   return {
     kind: "note",
     seq: entry.seq!,
@@ -64,7 +66,7 @@ function noteView(t: Translator<string>, entry: NoteEntry): ConflictView {
       : entry.payload.title || t.t(`OfflineStatus.untitledNote`),
     reason: entry.conflict?.reason ?? "version",
     message: entry.conflict?.message
-      ? entry.conflict.reason === "rejected"
+      ? entry.conflict.reason === "rejected" && !atLimit
         ? { text: entry.conflict.message }
         : entry.conflict.message
       : null,
@@ -121,7 +123,12 @@ function Sides({ view }: { view: ConflictView }) {
       {said && <p class="text-sm sm:col-span-2" data-e2e="conflict-message">{said}</p>}
       <div>
         <h3 class="text-sm font-semibold">{t.t(`OfflineStatus.mine`)}</h3>
-        <p class="whitespace-pre-wrap text-sm" data-e2e="conflict-mine" translate={false}>
+        <p
+          class="whitespace-pre-wrap text-sm"
+          data-e2e="conflict-mine"
+          dir="auto"
+          translate={false}
+        >
           {view.mine}
         </p>
       </div>
@@ -130,6 +137,7 @@ function Sides({ view }: { view: ConflictView }) {
         <p
           class={`whitespace-pre-wrap text-sm${view.theirsUnknown ? " text-muted" : ""}`}
           data-e2e="conflict-theirs"
+          dir="auto"
           translate={false}
         >
           {view.theirs}
@@ -240,8 +248,14 @@ export function OfflineStatus(
     ...tagEntries.filter((entry) => entry.status === "conflict").map((entry) => tagView(t, entry)),
     ...entries.filter((entry) => entry.status === "conflict").map((entry) => noteView(t, entry)),
   ]
-  // Notes that wait for the person's choice about a tag they name.
-  const held = layer.collections.waiting().filter((w) => w.onPerson).length
+  // Notes of this group that wait for the person's choice about a tag they name. A held write is
+  // still `pending` in its own queue, which is how its group is found.
+  const held = layer.collections.waiting().filter((waiting) =>
+    waiting.onPerson &&
+    (waiting.collection === TAGS_COLLECTION ? tagEntries : entries).some((entry) =>
+      entry.entityId === waiting.entityId && entry.status === "pending"
+    )
+  ).length
   const notices = layer.notices.value
   const others = otherGroups(groupId, groups, [...layer.entries.value, ...layer.tagEntries.value])
   if (
@@ -269,10 +283,11 @@ export function OfflineStatus(
   }
 
   return (
-    // Under the page header, in the screen's `intro` slot: the page's own gap spaces it.
+    // Under the page header, in the screen's `intro` slot. `-my-4` leaves a section's 16 px of the
+    // page's 32 px gap on each side; here, since the slot's other content keeps the whole gap.
     <section
       ref={strip}
-      class="w-full"
+      class="-my-4 w-full"
       aria-label={t.t(`OfflineStatus.sync`)}
       data-e2e="offline-status"
     >

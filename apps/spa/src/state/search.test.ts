@@ -4,7 +4,7 @@ import { ConnectionLostError, RealtimeRequestError } from "@spy4x/realtime"
 import type { NoteItem } from "./notes.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { NOTE_SEARCH_LIMIT, NOTE_SEARCH_MAX_LENGTH } from "@domain/notes"
-import { createNoteSearch, type NoteSearchSources } from "./search.ts"
+import { createNoteSearch, type NoteSearchSources, sendSearchEvent } from "./search.ts"
 
 const HOME = "group-home"
 const LEFT = "group-left"
@@ -57,6 +57,7 @@ function sources(overrides: Partial<NoteSearchSources> = {}): NoteSearchSources 
     selectedGroupId: () => HOME,
     loadedNotes: () => null,
     deviceNotes: (groupId) => Promise.resolve(DEVICE[groupId] ?? []),
+    deviceVersion: () => 0,
     ...overrides,
   }
 }
@@ -178,14 +179,17 @@ describe("the palette's note search", () => {
   })
 
   it("finds a saved note by the text it was changed to since the last search offline", async () => {
+    let version = 0
     let saved = [note("n-1", HOME, "Plan", "", "2026-10-01")]
     const search = createNoteSearch(sources({
       canCall: () => false,
       deviceNotes: () => Promise.resolve(saved),
+      deviceVersion: () => version,
     }))
     expect(ids(await search("plan", signal))).toEqual(["n-1"])
 
     saved = [note("n-1", HOME, "Budget", "", "2026-10-02")]
+    version++
 
     expect(ids(await search("plan", signal))).toEqual([])
     expect(ids(await search("budget", signal))).toEqual(["n-1"])
@@ -193,16 +197,19 @@ describe("the palette's note search", () => {
 
   it("answers a saved note in the group it was moved to, though its date did not change, offline", async () => {
     const WORK = "group-work"
+    let version = 0
     let device: Record<string, NoteItem[]> = { [HOME]: [note("n-1", HOME, "Plan")], [WORK]: [] }
     const search = createNoteSearch(sources({
       canCall: () => false,
       groupIds: () => [HOME, WORK],
+      deviceVersion: () => version,
       deviceNotes: (groupId) => Promise.resolve(device[groupId] ?? []),
     }))
     const groups = async () => (await search("plan", signal)).notes.map((n) => n.groupId)
     expect(await groups()).toEqual([HOME])
 
     device = { [HOME]: [], [WORK]: [note("n-1", WORK, "Plan")] }
+    version++
 
     expect(await groups()).toEqual([WORK])
   })
@@ -240,5 +247,325 @@ describe("the palette's note search", () => {
     const answer = await createNoteSearch(sources({ selectedGroupId: () => LEFT }))("", signal)
 
     expect(answer.notes).toEqual([])
+  })
+})
+
+describe("the index of the notes on the device", () => {
+  /** A device whose reads are counted per group, and whose version and groups a test changes. */
+  function device() {
+    const state = {
+      version: 0,
+      groups: [HOME] as string[],
+      reads: [] as string[],
+      notes: { ...DEVICE } as Record<string, NoteItem[]>,
+      fail: new Set<string>(),
+    }
+    const from = sources({
+      canCall: () => false,
+      deviceVersion: () => state.version,
+      groupIds: () => state.groups,
+      deviceNotes: (groupId) => {
+        state.reads.push(groupId)
+        if (state.fail.has(groupId)) return Promise.reject(new Error("IndexedDB failed"))
+        return Promise.resolve(state.notes[groupId] ?? [])
+      },
+    })
+    return { state, search: createNoteSearch(from) }
+  }
+
+  it("reads the device once for three queries while nothing on it changes", async () => {
+    const { state, search } = device()
+
+    for (const q of ["p", "pl", "pla"]) await search(q, signal)
+
+    expect(state.reads).toEqual([HOME])
+  })
+
+  it("reads again and finds a note added to the device after its version changed", async () => {
+    const { state, search } = device()
+    expect(ids(await search("lamp", signal))).toEqual([])
+
+    state.notes[HOME] = [...state.notes[HOME], note("n-lamp", HOME, "Lamp")]
+    state.version++
+
+    expect(ids(await search("lamp", signal))).toEqual(["n-lamp"])
+    expect(state.reads).toEqual([HOME, HOME])
+  })
+
+  it("reads again when the groups change, and no longer finds a left group's notes", async () => {
+    const { state, search } = device()
+    state.groups = [HOME, LEFT]
+    expect(ids(await search("secrets", signal))).toEqual(["n-left"])
+
+    state.groups = [HOME]
+
+    expect(ids(await search("secrets", signal))).toEqual([])
+    expect(state.reads).toEqual([HOME, LEFT, HOME])
+  })
+
+  it("answers from the groups that read, and reads again next query when one rejects", async () => {
+    const { state, search } = device()
+    state.groups = [HOME, LEFT]
+    state.fail.add(LEFT)
+
+    expect(ids(await search("weekly", signal))).toEqual(["n-old"])
+    state.fail.clear()
+
+    expect(ids(await search("weekly", signal))).toEqual(["n-left", "n-old"])
+    expect(state.reads).toEqual([HOME, LEFT, HOME, LEFT])
+  })
+
+  it("shares one read between queries that start before the first read ends", async () => {
+    const { state, search } = device()
+
+    await Promise.all([search("p", signal), search("pl", signal)])
+
+    expect(state.reads).toEqual([HOME])
+  })
+
+  it("does not reuse an index read while the device version changed", async () => {
+    const { state, search } = device()
+    const first = search("plan", signal)
+    state.version++
+    await first
+
+    await search("plan", signal)
+
+    expect(state.reads).toEqual([HOME, HOME])
+  })
+})
+
+describe("early device matches while the server answers", () => {
+  function deferred<T>() {
+    let resolve!: (value: T) => void
+    let reject!: (reason?: unknown) => void
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    return { promise, resolve, reject }
+  }
+
+  const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+  it("shows device matches with onDevice false before a slower server answers", async () => {
+    const server = deferred<
+      {
+        notes: { id: string; groupId: string; title: string; snippet: string; updatedAt: string }[]
+      }
+    >()
+    const shown: unknown[] = []
+    const search = createNoteSearch(sources({ server: () => server.promise }))
+
+    const pending = search("weekly", signal, (answer) => void shown.push(answer))
+    await flush()
+
+    expect(shown).toEqual([
+      {
+        notes: [{ id: "n-old", groupId: HOME, title: "Weekly plan", snippet: "call the bank" }],
+        onDevice: false,
+      },
+    ])
+
+    server.resolve({
+      notes: [{ id: "s1", groupId: HOME, title: "From server", snippet: "…s…", updatedAt: "" }],
+    })
+    expect(await pending).toEqual({
+      notes: [{ id: "s1", groupId: HOME, title: "From server", snippet: "…s…" }],
+      onDevice: false,
+    })
+  })
+
+  it("does not call show when the device has no matches", async () => {
+    const server = deferred<
+      {
+        notes: { id: string; groupId: string; title: string; snippet: string; updatedAt: string }[]
+      }
+    >()
+    const shown: unknown[] = []
+    const search = createNoteSearch(sources({ server: () => server.promise }))
+
+    const pending = search("unmatched", signal, (answer) => void shown.push(answer))
+    await flush()
+
+    expect(shown).toEqual([])
+    server.resolve({
+      notes: [{ id: "s1", groupId: HOME, title: "Server only", snippet: "", updatedAt: "" }],
+    })
+    expect(ids(await pending)).toEqual(["s1"])
+  })
+
+  it("does not call show when the server answers before the device finishes", async () => {
+    const device = deferred<readonly NoteItem[]>()
+    const shown: unknown[] = []
+    const search = createNoteSearch(sources({ deviceNotes: () => device.promise }))
+
+    const answer = await search("weekly", signal, (early) => void shown.push(early))
+    device.resolve(DEVICE[HOME])
+    await flush()
+
+    expect(ids(answer)).toEqual(["s1"])
+    expect(shown).toEqual([])
+  })
+
+  it("rejects with a server refusal even after showing early device matches", async () => {
+    const server = deferred<
+      {
+        notes: { id: string; groupId: string; title: string; snippet: string; updatedAt: string }[]
+      }
+    >()
+    const shown: unknown[] = []
+    const refusal = new RealtimeRequestError("rate_limited", "Too many searches")
+    const search = createNoteSearch(sources({ server: () => server.promise }))
+
+    const pending = search("weekly", signal, (answer) => void shown.push(answer))
+    await flush()
+    expect(shown).toHaveLength(1)
+
+    server.reject(refusal)
+    await expect(pending).rejects.toBe(refusal)
+  })
+
+  it("reuses the in-flight device search and marks onDevice true when unreachable or a proxy fails", async () => {
+    for (
+      const failure of [
+        new ConnectionLostError("offline"),
+        new ReadRefused("Bad gateway", 502),
+      ]
+    ) {
+      const server = deferred<
+        {
+          notes: {
+            id: string
+            groupId: string
+            title: string
+            snippet: string
+            updatedAt: string
+          }[]
+        }
+      >()
+      const reads: string[] = []
+      const shown: unknown[] = []
+      const search = createNoteSearch(sources({
+        server: () => server.promise,
+        deviceNotes: (groupId) => {
+          reads.push(groupId)
+          return Promise.resolve(DEVICE[groupId] ?? [])
+        },
+      }))
+
+      const pending = search("weekly", signal, (answer) => void shown.push(answer))
+      await flush()
+      expect(shown).toHaveLength(1)
+
+      server.reject(failure)
+      expect(await pending).toEqual({
+        notes: [{ id: "n-old", groupId: HOME, title: "Weekly plan", snippet: "call the bank" }],
+        onDevice: true,
+      })
+      expect(reads).toEqual([HOME])
+    }
+  })
+
+  it("does not call show when the query is aborted before the device finishes", async () => {
+    const controller = new AbortController()
+    const device = deferred<readonly NoteItem[]>()
+    const server = deferred<
+      {
+        notes: { id: string; groupId: string; title: string; snippet: string; updatedAt: string }[]
+      }
+    >()
+    const shown: unknown[] = []
+    const search = createNoteSearch(sources({
+      server: () => server.promise,
+      deviceNotes: () => device.promise,
+    }))
+
+    const pending = search("weekly", controller.signal, (early) => void shown.push(early))
+    controller.abort()
+    device.resolve(DEVICE[HOME])
+    await flush()
+
+    expect(shown).toEqual([])
+    server.resolve({ notes: [] })
+    await pending
+  })
+
+  it("does not read the device when show is omitted and the server answers", async () => {
+    const reads: string[] = []
+    const search = createNoteSearch(sources({
+      deviceNotes: (groupId) => {
+        reads.push(groupId)
+        return Promise.resolve(DEVICE[groupId] ?? [])
+      },
+    }))
+
+    const answer = await search("weekly", signal)
+
+    expect(ids(answer)).toEqual(["s1"])
+    expect(reads).toEqual([])
+  })
+
+  it("does not call show when offline", async () => {
+    const shown: unknown[] = []
+    const search = createNoteSearch(sources({ canCall: () => false }))
+
+    const answer = await search("weekly", signal, (early) => void shown.push(early))
+
+    expect(answer.onDevice).toBe(true)
+    expect(ids(answer)).toEqual(["n-old"])
+    expect(shown).toEqual([])
+  })
+
+  it("does not call show for the empty query", async () => {
+    const shown: unknown[] = []
+    const search = createNoteSearch(sources())
+
+    const answer = await search("", signal, (early) => void shown.push(early))
+
+    expect(ids(answer)).toEqual(["n-new", "n-old"])
+    expect(shown).toEqual([])
+  })
+})
+
+describe("sendSearchEvent", () => {
+  it("posts the event JSON to /api/search-events with keepalive", async () => {
+    const calls: { path: string; init?: RequestInit }[] = []
+    const send = ((path: string, init?: RequestInit) => {
+      calls.push({ path, init })
+      return Promise.resolve({ ok: true, data: undefined })
+    }) as unknown as Parameters<typeof sendSearchEvent>[1]
+    const event = { query: "tomato", results: 2, chosenPosition: 1, chosenKind: "note" as const }
+
+    await sendSearchEvent(event, send)
+
+    expect(calls).toEqual([
+      {
+        path: "/api/search-events",
+        init: {
+          method: "POST",
+          body: JSON.stringify(event),
+          keepalive: true,
+        },
+      },
+    ])
+  })
+
+  it("ignores non-ok answers (404, 500, 429) without throwing", async () => {
+    for (const status of [404, 500, 429]) {
+      const send = (() =>
+        Promise.resolve({
+          ok: false,
+          error: { status, reason: "ERROR", message: "failed" },
+        })) as unknown as Parameters<typeof sendSearchEvent>[1]
+      await expect(sendSearchEvent({ query: "tomato", results: 0 }, send)).resolves.toBeUndefined()
+    }
+  })
+
+  it("swallows rejections without throwing", async () => {
+    const send = (() => Promise.reject(new TypeError("offline"))) as unknown as Parameters<
+      typeof sendSearchEvent
+    >[1]
+    await expect(sendSearchEvent({ query: "tomato", results: 0 }, send)).resolves.toBeUndefined()
   })
 })

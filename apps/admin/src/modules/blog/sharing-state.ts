@@ -6,6 +6,8 @@ import {
   type AdminBlogChannelsResponse,
   type AdminBlogShareRow,
   type AdminBlogSharingResponse,
+  BLOG_COPY_DELAY_MAX_DAYS,
+  BLOG_FULL_COPY_KINDS,
   type BlogChannel,
   type BlogShareResultsRequest,
   blogSharingCounts,
@@ -17,8 +19,8 @@ import {
   type BlogChannelFormErrors,
   type BlogChannelFormValue,
   channelForm,
-} from "@ui/admin-blog-channels.tsx"
-import type { BlogShareChange } from "@ui/admin-blog-sharing.tsx"
+} from "@ui/admin/blog-channels.tsx"
+import type { BlogShareChange } from "@ui/admin/blog-sharing.tsx"
 import { type AdminApiResult, type AdminFetch, post, refusalText } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 
@@ -68,8 +70,8 @@ const DONE_KEYS: Record<BlogShareChange[`status`], string> = {
 function fieldOf(result: AdminApiResult<unknown>): keyof BlogChannelFormErrors {
   if (result.ok) return `form`
   const [field] = Object.keys(result.error.fields ?? {})
-  return field === `name` || field === `address` || field === `utmSource` ||
-      field === `languages`
+  return field === `name` || field === `copyDelayDays` || field === `address` ||
+      field === `utmSource` || field === `languages`
     ? field
     : `form`
 }
@@ -164,10 +166,14 @@ export function createSharingState(
     editChannel(value: BlogChannelFormValue): void {
       const open = form.value
       const errors = { ...open.errors }
-      for (const field of [`name`, `address`, `utmSource`] as const) {
+      for (const field of [`name`, `copyDelayDays`, `address`, `utmSource`] as const) {
         if (value[field] !== open.value[field]) delete errors[field]
       }
-      if (value.kind !== open.value.kind) delete errors.address
+      if (value.kind !== open.value.kind) {
+        delete errors.address
+        delete errors.copyDelayDays
+      }
+      if (value.autoPost !== open.value.autoPost) delete errors.copyDelayDays
       if (value.languages.join() !== open.value.languages.join()) delete errors.languages
       form.value = { ...open, value, errors }
     },
@@ -180,7 +186,7 @@ export function createSharingState(
       return value.name !== saved.name || value.kind !== saved.kind ||
         value.address !== saved.address || value.utmSource !== saved.utmSource ||
         value.addUtm !== saved.addUtm || value.which !== saved.which ||
-        value.autoPost !== saved.autoPost ||
+        value.autoPost !== saved.autoPost || value.copyDelayDays !== saved.copyDelayDays ||
         value.languages.join() !== saved.languages.join()
     },
 
@@ -190,6 +196,23 @@ export function createSharingState(
       if (open.saving) return false
       const channel = open.id === null ? null : find(open.id)
       const { value } = open
+      let copyDelayDays: number | undefined
+      if (BLOG_FULL_COPY_KINDS.has(value.kind) && value.autoPost) {
+        const trimmed = value.copyDelayDays.trim()
+        if (!/^\d+$/.test(trimmed) || Number(trimmed) > BLOG_COPY_DELAY_MAX_DAYS) {
+          form.value = {
+            ...open,
+            errors: {
+              copyDelayDays: refusalText({
+                message: `Enter a whole number from 0 to 365.`,
+                fields: { copyDelayDays: { code: `channelCopyDelay` } },
+              }),
+            },
+          }
+          return false
+        }
+        copyDelayDays = Number(trimmed)
+      }
       const body = {
         name: value.name,
         kind: value.kind,
@@ -197,6 +220,7 @@ export function createSharingState(
         utmSource: value.utmSource,
         addUtm: value.addUtm,
         autoPost: value.autoPost,
+        ...(copyDelayDays === undefined ? {} : { copyDelayDays }),
         languages: value.languages,
         startsAt: value.which === `all` ? null : channel?.startsAt ?? ports.now(),
       }
@@ -205,8 +229,8 @@ export function createSharingState(
       } catch (refusal) {
         if (!(refusal instanceof BlogSharingError)) throw refusal
         const field = refusal.field
-        const key = field === `name` || field === `address` || field === `utmSource` ||
-            field === `languages`
+        const key = field === `name` || field === `copyDelayDays` || field === `address` ||
+            field === `utmSource` || field === `languages`
           ? field
           : `form`
         const message = refusalText({ message: refusal.message, fields: refusal.fields })
@@ -376,9 +400,38 @@ export function createSharingState(
       return result.ok
     },
 
-    /** Whether a row of the open checklist waits for its automatic post, so the page reads again. */
+    /**
+     * Asks for one copy's numbers now and reads the checklist again, so the row shows "Reading
+     * numbers…". A polite announcement says so. A refusal shows on that row.
+     */
+    async readNow(channelId: string): Promise<boolean> {
+      const open = sharing.value
+      const postId = open.postId
+      if (postId === null || open.pending !== null) return false
+      const rowErrors = { ...open.rowErrors }
+      delete rowErrors[channelId]
+      sharing.value = { ...open, pending: channelId, rowErrors }
+      const result = await request(`${API}/posts/${postId}/shares/${channelId}/read`, post({}))
+      if (sharing.value.postId !== postId) return false
+      if (result.ok) await state.loadSharing(postId)
+      sharing.value = {
+        ...sharing.value,
+        pending: null,
+        ...(result.ok
+          ? { announcement: adminText().t(`AdminBlogSharing.reading`) }
+          : { rowErrors: { ...sharing.value.rowErrors, [channelId]: result.error.message } }),
+      }
+      return result.ok
+    },
+
+    /**
+     * Whether a row of the open checklist waits for its automatic post or its numbers, so the page
+     * reads again.
+     */
     posting(): boolean {
-      return sharing.value.data?.rows.some((row) => row.posting) ?? false
+      return sharing.value.data?.rows.some((row) =>
+        (row.posting && row.scheduledAt === null) || row.reading
+      ) ?? false
     },
 
     /** Saves the numbers typed for one channel's copy. */

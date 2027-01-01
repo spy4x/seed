@@ -12,17 +12,19 @@ import {
   type AuditEntityType,
   OPERATOR_DETAIL,
 } from "@domain/groups"
-import { ADMIN_FILE_DOWNLOADED_KIND, ADMIN_FILE_OPENED_KIND } from "@domain/identity"
+import { ADMIN_FILE_DOWNLOADED_KIND, ADMIN_FILE_OPENED_KIND, canOpenAdmin } from "@domain/identity"
 import { removeAttachmentRow } from "@server/attachments/postgres-attachment-repository.ts"
 import { attachmentFiles, type AttachmentKind } from "@server/attachments/kind.ts"
 import { attachmentKinds } from "@server/attachments/registry.ts"
 import { NOTES_ON } from "@server/notes/setup.ts"
 import { likeContains } from "@spy4x/server/db"
-import { writeAuditEvent } from "./audit.ts"
+import { auditText, writeAuditEvent } from "./audit.ts"
 import {
   AdminGroupActOutcome,
   type AdminGroupOperator,
+  liveRole,
   lockGroup,
+  lockUsers,
   personColumns,
   toPerson,
 } from "./admin-group-shared.ts"
@@ -134,9 +136,9 @@ export async function findAdminGroupFile(
  */
 export async function recordFileAccessAsOperator(
   sql: postgres.Sql,
-  operator: AdminGroupOperator,
+  operator: Pick<AdminGroupOperator, "id">,
   groupId: string,
-  file: Pick<AdminGroupStoredFile, "name" | "kind" | "recordId">,
+  file: Pick<AdminGroupStoredFile, "id" | "name" | "kind" | "recordId">,
   access: "open" | "download",
   requestId: string | null,
 ): Promise<void> {
@@ -147,14 +149,16 @@ export async function recordFileAccessAsOperator(
     requestId: requestId ?? undefined,
     entityType: file.kind as AuditEntityType,
     entityId: file.recordId,
-    details: { name: file.name.slice(0, 100), [OPERATOR_DETAIL]: 1 },
+    details: { fileId: file.id, name: auditText(file.name), [OPERATOR_DETAIL]: 1 },
   }, { ignoreRepeat: true })
 }
 
 /**
  * Removes one file of the group, of any kind in `kinds`, from a live record or one in the trash,
  * and writes the group's audit row marked as the operator's. Its object is queued for deletion,
- * and the worker's nightly clean-up deletes it. A group in the trash is left as it is.
+ * and the worker's nightly clean-up deletes it. A group in the trash is left as it is. The
+ * operator's row is locked before the group's, and an operator lowered out of the operator area,
+ * blocked or deleted since the request began removes nothing.
  */
 export async function removeFileAsOperator(
   sql: postgres.Sql,
@@ -164,6 +168,8 @@ export async function removeFileAsOperator(
   kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
 ): Promise<AdminGroupActOutcome> {
   return await sql.begin(async (tx) => {
+    const users = await lockUsers(tx, [operator.id])
+    if (!canOpenAdmin(liveRole(users, operator.id))) return AdminGroupActOutcome.NoAccess
     const group = await lockGroup(tx, groupId)
     if (!group) return AdminGroupActOutcome.NotFound
     if (group.deleted) return AdminGroupActOutcome.GroupDeleted

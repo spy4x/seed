@@ -2,7 +2,6 @@
 import { expect } from "@std/expect"
 import postgres from "postgres"
 import { postgresFakePayments } from "@server/billing/fake-payments.ts"
-import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import {
   FAKE_COUNTS,
   fakeDemoData,
@@ -34,6 +33,10 @@ import {
   listAdminNewsletterSends,
   readAdminNewsletterStats,
 } from "@server/subscribers/admin-newsletter.ts"
+import {
+  announceNotificationChange,
+  listenForNotificationChanges,
+} from "@server/notifications/notification-hint.ts"
 import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
 import {
   count,
@@ -43,18 +46,77 @@ import {
   fakeFiles,
   NOW,
   OPTIONS,
+  populatedOnce,
   signUpVisitor,
   SUBSCRIBERS,
   withSchema,
   workspaceOf,
 } from "./demo.ts"
+import { waitUntilBlockedBy } from "./wait-until-blocked.ts"
+import { wipeDatabase } from "../../apps/worker/demo/wipe.ts"
 
 /** The public demo's history, audit order, billing and notes switch (docs/demo.md), against a real Postgres. */
 
-Deno.test("the demo seed's history fills the admin panel's screens", async (t) => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+const withDemo = populatedOnce((sql) => seedDemo(sql, OPTIONS))
+const withDevelopment = populatedOnce((sql) => seedDemo(sql, DEV_OPTIONS))
 
+Deno.test("the demo disputes a group's paid invoice until the wipe", async () => {
+  await withDemo(async (sql) => {
+    expect(
+      await sql`
+      SELECT d.dispute_id FROM billing_disputes d
+      WHERE d.status = 'needs_response' AND d.evidence_due_by > d.occurred_at
+        AND EXISTS (
+          SELECT 1 FROM billing_invoices i
+          JOIN subscriptions s ON s.provider_subscription_id = i.subscription_id
+          JOIN billing_customers b ON b.group_id = s.group_id
+          WHERE d.payment_intent_id = 'pi_fake_' || i.subscription_id
+            AND d.customer_id = b.provider_customer_id AND d.charged_at = i.occurred_at
+            AND (d.disputed_amount, d.disputed_currency, d.disputed_decimals) =
+              (i.amount, i.currency, i.decimals)
+        )
+    `,
+    ).toHaveLength(1)
+    expect(await sql`SELECT 1 FROM outbox_events WHERE event_kind = 'billing.dispute-alert'`)
+      .toHaveLength(0)
+    await wipeDatabase(sql)
+    expect(await sql`SELECT * FROM billing_disputes`).toHaveLength(0)
+  })
+})
+
+Deno.test("the demo seed gives each successful payment a receipt until the wipe", async () => {
+  await withDemo(async (sql) => {
+    const receipts = await sql`
+      SELECT i.invoice_id FROM billing_events e
+      JOIN billing_invoices i ON i.event_id = e.id AND i.occurred_at = e.received_at
+      JOIN subscriptions s ON s.provider_subscription_id = i.subscription_id
+        AND s.provider_customer_id = i.customer_id
+      WHERE e.event_type = 4 AND i.amount > 0
+    `
+    expect(receipts.length).toBeGreaterThan(0)
+    expect(await sql`SELECT 1 FROM billing_events WHERE event_type = 4`).toHaveLength(
+      receipts.length,
+    )
+    await wipeDatabase(sql)
+    expect(await sql`SELECT 1 FROM billing_invoices`).toHaveLength(0)
+  })
+})
+
+Deno.test("everyone in the demo with two-factor on has ten stored recovery codes", async () => {
+  await withDemo(async (sql) => {
+    const rows = await sql<{ hashes: string[] }[]>`
+      SELECT recovery_code_hashes AS hashes FROM user_totp
+    `
+    expect(rows.length).toBeGreaterThan(0)
+    for (const { hashes } of rows) {
+      expect(hashes.filter((hash) => /^[0-9a-f]{64}$/.test(hash))).toHaveLength(10)
+    }
+    expect(new Set(rows.flatMap(({ hashes }) => hashes)).size).toBe(rows.length * 10)
+  })
+})
+
+Deno.test("the demo seed's history fills the admin panel's screens", async (t) => {
+  await withDemo(async (sql) => {
     await t.step(
       "the seed spreads sign-ups and activity over the dashboard's 30 days",
       async () => {
@@ -90,6 +152,22 @@ Deno.test("the demo seed's history fills the admin panel's screens", async (t) =
           25,
         )
         expect(cancelled.total).toBe(1)
+        // The dashboard's Retention section shows a group that started paying this week and the
+        // cancelled one.
+        const groups = (await readAdminStats(sql, NOW)).groupActivity!
+        expect(groups.paying).toBe(7)
+        expect(groups.newPaying.current).toBe(1)
+        expect(groups.cancelled.current).toBe(1)
+        // Its Retention table falls from week to week, in every row with a number.
+        const ended = groups.cohorts.map((row) => ({
+          ...row,
+          active: row.active.filter((count) => count !== null),
+        })).filter((row) => row.active.length > 0)
+        expect(ended.length).toBeGreaterThan(0)
+        expect(ended.filter((row) =>
+          row.groups < 6 || row.active.at(-1) === 0 ||
+          row.active.some((count, i) => count >= (row.active[i - 1] ?? row.groups))
+        )).toEqual([])
         // Every provider id is marked as fake.
         const ids = await sql<{ id: string }[]>`
         SELECT provider_subscription_id AS id FROM subscriptions
@@ -154,11 +232,59 @@ async function outOfOrder(
   return rows
 }
 
+Deno.test("the demo seed publishes both histories together and keeps concurrent audit ids", async () => {
+  await withSchema(async (sql) => {
+    const visitor = await signUpVisitor(sql, "visitor@example.net")
+    const visible = () =>
+      sql`
+      SELECT (SELECT count(*) FROM audit_events) AS activity,
+             (SELECT count(*) FROM auth_audits) AS sign_ins
+    `
+    const before = await visible()
+    const { seed, during, published } = await sql.begin(async (tx) => {
+      // Stop the seed after it writes both histories, before it orders them.
+      await tx`LOCK TABLE search_counts IN SHARE MODE`
+      const [{ pid }] = await tx`SELECT pg_backend_pid() AS pid`
+      const seed = seedDemo(sql, OPTIONS)
+      // The seed writes for about 30 s before it meets the lock when the CI host is busy.
+      await waitUntilBlockedBy(sql, pid, seed, 120)
+      const during = await visible()
+
+      // These older rows would move to the front if the seed sorted them too.
+      const [activity] = await tx`
+        INSERT INTO audit_events (event_kind, created_at)
+        VALUES ('visitor.action', '2000-01-01') RETURNING id
+      `
+      const [signIn] = await tx`
+        INSERT INTO auth_audits (user_id, event_type, created_at)
+        VALUES (${visitor}, ${AuthAuditEventType.SIGNED_IN}, '2000-01-01') RETURNING id
+      `
+      return { seed, during, published: { activity, signIn } }
+    })
+    expect(await seed).toBe(true)
+    expect(during).toEqual(before)
+    const [activity] = await sql`SELECT id FROM audit_events WHERE event_kind = 'visitor.action'`
+    const [signIn] = await sql`
+      SELECT id FROM auth_audits WHERE user_id = ${visitor} AND created_at = '2000-01-01'
+    `
+    expect({ activity, signIn }).toEqual(published)
+  })
+})
+
+Deno.test("a failed demo seed leaves neither audit history behind", async () => {
+  await withSchema(async (sql) => {
+    await sql`ALTER TABLE search_counts ADD CONSTRAINT refuse_search CHECK (false)`
+    await expect(seedDemo(sql, OPTIONS)).rejects.toThrow("refuse_search")
+    expect(await sql`SELECT id FROM audit_events LIMIT 1`).toHaveLength(0)
+    expect(await sql`SELECT id FROM auth_audits LIMIT 1`).toHaveLength(0)
+  })
+})
+
 Deno.test("the seeds' audit rows are never after now and have ids in the order of their times", async () => {
-  // A Friday that passed, and the Tuesday that dated a GitHub link 50 minutes after now (#469).
+  // A Friday that passed, and the Tuesday that dated a GitHub link 50 minutes after now.
   for (const now of [new Date("2026-10-23T12:00:00Z"), new Date("2026-10-27T18:25:59Z")]) {
     await withSchema(async (sql) => {
-      await seedDemo(new AppDbBase({ sql }), sql, { ...DEV_OPTIONS, now })
+      await seedDemo(sql, { ...DEV_OPTIONS, now })
       for (const table of ["audit_events", "auth_audits"]) {
         const [{ latest }] = await sql<{ latest: Date }[]>`
           SELECT max(created_at) AS latest FROM ${sql(table)}
@@ -176,8 +302,7 @@ Deno.test("the seeds' audit rows are never after now and have ids in the order o
 })
 
 Deno.test("the development billing provider tells the seeded customers' payments", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)
+  await withDevelopment(async (sql) => {
     const payments = postgresFakePayments(sql)
     const subscriptions = await sql<{
       id: string
@@ -218,9 +343,7 @@ Deno.test("the development billing provider tells the seeded customers' payments
 })
 
 Deno.test("the development seed adds the operator's refund, blocks and a recent backup", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)
-
+  await withDevelopment(async (sql) => {
     const [{ groupId }] = await sql<{ groupId: string }[]>`
       SELECT substring(a.identifier from 'group:([^ ]+)') AS group_id
       FROM auth_audits a WHERE a.event_type = ${BILLING_AUDIT_EVENTS.paymentRefunded}
@@ -249,9 +372,7 @@ Deno.test("the development seed adds the operator's refund, blocks and a recent 
 })
 
 Deno.test("the development seed gives a group whose plan ended Pro free, on its record and its plan", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)
-
+  await withDevelopment(async (sql) => {
     const [gift] = await sql<{ groupId: string; givenBy: number }[]>`
       SELECT group_id, given_by FROM billing_gifts
     `
@@ -267,8 +388,7 @@ Deno.test("the development seed gives a group whose plan ended Pro free, on its 
 })
 
 Deno.test("a visitor's sample groups have notes by several people on different days", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+  await withDemo(async (sql) => {
     const userId = await signUpVisitor(sql, "visitor@example.net")
     await drainJobs(sql)
 
@@ -318,8 +438,7 @@ const NO_NOTES = { notes: 0, tags: 0, noteTags: 0, attachments: 0, imports: 0, a
 
 Deno.test("with notes off, the demo seed writes every person and group but no notes, tags or attachments", async () => {
   await withSchema(async (sql) => {
-    expect(await seedDemo(new AppDbBase({ sql }), sql, { ...DEV_OPTIONS, notes: NOTES_OFF }))
-      .toBe(true)
+    expect(await seedDemo(sql, { ...DEV_OPTIONS, notes: NOTES_OFF })).toBe(true)
 
     expect(await notesRows(sql)).toEqual(NO_NOTES)
     const counts = await count(sql)
@@ -339,12 +458,11 @@ Deno.test("with notes off, the demo seed writes every person and group but no no
 
 Deno.test("with notes off, a visitor's sample groups have members but no notes, tags or files", async () => {
   await withSchema(async (sql) => {
-    const db = new AppDbBase({ sql })
-    await seedDemo(db, sql, { ...OPTIONS, notes: NOTES_OFF })
+    await seedDemo(sql, { ...OPTIONS, notes: NOTES_OFF })
     const userId = await signUpVisitor(sql, "visitor@example.net")
     const files = fakeFiles()
 
-    await seedWorkspace(db, sql, userId, OPTIONS.dataSeed, new Date(), files, NOTES_OFF)
+    await seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), files, NOTES_OFF)
 
     const { groups } = await workspaceOf(sql, userId)
     // The visitor's own first group and the three sample groups.
@@ -373,8 +491,7 @@ Deno.test("with notes off, the reset wipes yesterday's notes and seeds the demo 
 })
 
 Deno.test("a group's first log row is dated when the group was made: hours or weeks back in the demo, now for a visitor's sample groups", async () => {
-  await withSchema(async (sql) => {
-    await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
+  await withDemo(async (sql) => {
     const userId = await signUpVisitor(sql, "visitor@example.net")
     await drainJobs(sql)
 
@@ -411,5 +528,62 @@ Deno.test("a group's first log row is dated when the group was made: hours or we
         .toEqual({ name: group.name, apart: true })
       expect(Date.now() - group.created.valueOf()).toBeLessThan(60_000)
     }
+  })
+})
+
+Deno.test("the sample groups tell the person's open pages once, after the write is saved", async () => {
+  await withSchema(async (sql) => {
+    await seedDemo(sql, OPTIONS)
+    const userId = await signUpVisitor(sql, "visitor@example.net")
+    const markerId = userId + 1_000_000
+    const told: Promise<number>[] = []
+    let markers = 0
+    // Other runs share the database's channels, so only this visitor and the marker count.
+    const stop = await listenForNotificationChanges(sql, (change) => {
+      if (change.userId === markerId) markers++
+      if (change.userId !== userId) return
+      told.push(workspaceOf(sql, userId).then(({ groups }) => groups.length))
+    }, () => {})
+    /** Postgres delivers in order: once the marker is here, everything before it is too. */
+    const delivered = async () => {
+      const wanted = markers + 1
+      await announceNotificationChange(sql, markerId)
+      const until = Date.now() + 10_000
+      while (markers < wanted && Date.now() < until) await new Promise((r) => setTimeout(r, 10))
+      expect(markers).toBe(wanted)
+    }
+    try {
+      const broken = {
+        put: () => Promise.reject(new Error("storage is down")),
+        delete: () => Promise.resolve(),
+      }
+      await expect(seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), broken))
+        .rejects.toThrow("storage is down")
+      await delivered()
+      expect(told).toEqual([])
+
+      await seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), fakeFiles())
+      await delivered()
+      expect(await Promise.all(told))
+        .toEqual([fakeWorkspace(OPTIONS.dataSeed).length + 1])
+    } finally {
+      await stop()
+    }
+  })
+})
+
+Deno.test("a sample group write that fails halfway leaves nothing, and the next try writes it all", async () => {
+  await withSchema(async (sql) => {
+    await seedDemo(sql, OPTIONS)
+    const userId = await signUpVisitor(sql, "visitor@example.net")
+    const broken = { ...fakeFiles(), put: () => Promise.reject(new Error("storage is down")) }
+
+    await expect(seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), broken))
+      .rejects.toThrow("storage is down")
+    expect((await workspaceOf(sql, userId)).groups).toHaveLength(1)
+
+    await seedWorkspace(sql, userId, OPTIONS.dataSeed, new Date(), fakeFiles())
+    expect((await workspaceOf(sql, userId)).groups)
+      .toHaveLength(fakeWorkspace(OPTIONS.dataSeed).length + 1)
   })
 })

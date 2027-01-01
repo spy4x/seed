@@ -13,8 +13,8 @@ export const CAPTION = 84
  * The layer drawn over the page while recording: the pointer and its click marks, the caption
  * bar, the "Sample data" label and the full-screen cards. It lives in the top layer (a manual
  * popover), above the app's own dialogs, and is never scaled by a zoom. `__video.zoom` scales
- * the page (and an open dialog, which the top layer keeps out of the page's transform) around a
- * point, and moves the drawn pointer with it.
+ * the page around a point, or only an open modal dialog, which the top layer keeps out of the
+ * page's transform, and moves the drawn pointer with it.
  */
 export function overlayScript(font: string): string {
   return `(() => {
@@ -136,7 +136,9 @@ export function overlayScript(font: string): string {
     // Scales by s around (x, y) and moves that point to (tx, ty).
     zoom(s, x, y, tx = x, ty = y) {
       zoom = { s, x, y, tx, ty }
-      for (const el of targets()) {
+      // Under a modal dialog the page stays still: scaled with the dialog, its text blurs.
+      const modal = document.querySelectorAll("dialog:modal")
+      for (const el of modal.length ? modal : [document.body]) {
         el.style.transition = "none"
         el.style.transform = "none"
         const r = el.getBoundingClientRect()

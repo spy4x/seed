@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3e0da" />
+      <stop offset="0.72" stop-color="#d3cfc8" />
+      <stop offset="1" stop-color="#c3beb6" />
+    </linearGradient>
+    <radialGradient id="light" cx="0.42" cy="0.34" r="0.6">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="floor">
+      <stop offset="0" stop-color="#3a342c" stop-opacity="0.45" />
+      <stop offset="1" stop-color="#3a342c" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="enamel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c9bc9c" />
+      <stop offset="0.14" stop-color="#eee4cb" />
+      <stop offset="0.36" stop-color="#fbf5e4" />
+      <stop offset="0.68" stop-color="#efe5cc" />
+      <stop offset="1" stop-color="#b9ab89" />
+    </linearGradient>
+    <linearGradient id="inside" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#d9cdae" />
+      <stop offset="0.4" stop-color="#b5a785" />
+      <stop offset="1" stop-color="#efe5cc" />
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="7" />
+    </filter>
+  </defs>
+
+  <rect width="900" height="1200" fill="url(#wall)" />
+  <rect width="900" height="1200" fill="url(#light)" />
+  <g transform="translate(-26 0)">
+    <ellipse cx="410" cy="910" rx="330" ry="48" fill="url(#floor)" />
+
+    <!-- handle -->
+    <path d="M590 500 C720 466 768 530 758 610 C746 712 670 772 580 780" fill="none"
+      stroke="#c5b794" stroke-width="58" stroke-linecap="round" />
+    <path d="M590 494 C720 460 762 530 752 608 C740 706 668 764 580 772" fill="none"
+      stroke="#f1e8d0" stroke-width="38" stroke-linecap="round" />
+    <path d="M640 490 C700 486 736 520 738 580" fill="none" stroke="#fffdf6" stroke-width="9"
+      stroke-linecap="round" filter="url(#blur)" />
+
+    <!-- body -->
+    <path
+      d="M170 420 L170 820 C170 870 200 900 250 910 C340 928 480 928 570 910 C620 900 650 870 650 820 L650 420 Z"
+      fill="url(#enamel)" />
+    <path d="M188 836 C200 878 232 892 290 900 C360 910 460 910 530 900 C588 892 620 878 632 836"
+      fill="none" stroke="#a89973" stroke-width="3" opacity="0.6" />
+    <path d="M236 500 C232 620 232 720 240 830" fill="none" stroke="#fff" stroke-width="24"
+      stroke-linecap="round" opacity="0.85" filter="url(#blur)" />
+    <path d="M278 510 C276 600 276 660 278 700" fill="none" stroke="#fff" stroke-width="7"
+      stroke-linecap="round" opacity="0.7" filter="url(#blur)" />
+
+    <!-- the opening and its dark rim -->
+    <ellipse cx="410" cy="420" rx="240" ry="66" fill="url(#inside)" />
+    <path
+      d="M178 432 C200 400 290 374 410 374 C530 374 620 400 642 432 C600 468 510 482 410 482 C310 482 220 468 178 432 Z"
+      fill="#8f8263" opacity="0.35" />
+    <ellipse cx="410" cy="420" rx="240" ry="66" fill="none" stroke="#23303f" stroke-width="20" />
+    <path d="M190 432 C240 478 340 488 440 484" fill="none" stroke="#7d8fa6" stroke-width="4"
+      stroke-linecap="round" opacity="0.9" />
+    <!-- small chips in the enamel show the steel -->
+    <path d="M556 478 C566 470 578 470 582 476 C574 482 564 484 556 478 Z" fill="#23303f" />
+  </g>
+</svg>

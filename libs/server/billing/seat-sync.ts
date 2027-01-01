@@ -1,12 +1,13 @@
 import type postgres from "postgres"
 import type { BillingProvider } from "@spy4x/billing"
 import type { OutboxEvent, OutboxPublisher } from "@spy4x/server/outbox"
-import { BillingStatus, type Plan, PLANS } from "@domain/billing"
+import { BillingStatus, type Plan, PLANS, type Product } from "@domain/billing"
+import { ownsCovering } from "./owned-plans.ts"
 import {
   INVITATION_EVENTS,
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
-import { JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
+import { currentRequestId, JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** The worker's job that sets a per-member subscription's quantity to the group's member count. */
@@ -33,7 +34,7 @@ function seatPlanIds(plans: readonly Plan[]): string[] {
  * a transfer of ownership. The previous owner's subscription only runs out its period, and
  * the app never changes what their card is billed for a group they no longer own.
  */
-function notHandedOver(sql: postgres.Sql): postgres.PendingQuery<postgres.Row[]> {
+export function notHandedOver(sql: postgres.Sql): postgres.PendingQuery<postgres.Row[]> {
   return sql`NOT EXISTS (
     SELECT 1 FROM billing_handed_over_customers AS handed
     WHERE handed.provider_customer_id = subscriptions.provider_customer_id
@@ -52,9 +53,10 @@ export async function queueSeatSync(
 ): Promise<void> {
   await sql`
     INSERT INTO outbox_events (
-      id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at
+      id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at, request_id
     ) VALUES (
-      ${uuidV7()}, ${SEAT_SYNC_JOB}, ${JOB_AGGREGATE}, ${groupId}, ${at.getTime()}, ${at}
+      ${uuidV7()}, ${SEAT_SYNC_JOB}, ${JOB_AGGREGATE}, ${groupId}, ${at.getTime()}, ${at},
+      ${currentRequestId() ?? null}
     )
     ON CONFLICT (aggregate_type, aggregate_id, aggregate_version, event_kind) DO NOTHING
   `
@@ -63,6 +65,7 @@ export async function queueSeatSync(
 interface SeatRow extends postgres.Row {
   providerSubscriptionId: string
   quantity: number | null
+  planId: string
 }
 
 /**
@@ -70,27 +73,29 @@ interface SeatRow extends postgres.Row {
  * is billed per member and the two differ. A failed call throws, so the outbox tries again with
  * backoff: the member stays added while the provider is down, and the quantity catches up when it
  * is back. The provider prorates; this app computes no money. A group not billed per member, or
- * already in step, is left alone. `plans` is the catalog, `PLANS` unless a test passes its own.
+ * already in step, is left alone, and so is a group that owns its plan: it pays nothing per member.
+ * `plans` is the catalog, `PLANS` unless a test passes its own.
  */
 export function seatSyncJob(
-  { sql, provider, plans = PLANS }: {
+  { sql, provider, plans = PLANS, products }: {
     sql: postgres.Sql
     provider: BillingProvider
     plans?: readonly Plan[]
+    products?: readonly Product[]
   },
 ): JobHandler {
   return async (event) => {
     const groupId = event.aggregateId
     const row = (
       await sql<SeatRow[]>`
-        SELECT provider_subscription_id, quantity FROM subscriptions
+        SELECT provider_subscription_id, quantity, plan_id FROM subscriptions
         WHERE group_id = ${groupId}
           AND status <> ${BillingStatus.Canceled}
           AND plan_id IN ${sql(seatPlanIds(plans))}
           AND ${notHandedOver(sql)}
       `
     )[0]
-    if (!row) return
+    if (!row || await ownsCovering(sql, groupId, row.planId, plans, products)) return
     const members = await new PostgresInvitationRepository(sql).countMembers(groupId)
     if (members < 1 || row.quantity === members) return
     // No lock is held over the provider call. A transfer of ownership that commits between the
@@ -99,8 +104,8 @@ export function seatSyncJob(
     const result = await provider.updateQuantity({
       subscriptionId: row.providerSubscriptionId,
       quantity: members,
-      // A retry of this row asks for the same count with the same key; a later count gets its own.
-      idempotencyKey: `seats:${event.id}:${members}`,
+      // Stripe can replay a cached 500. Each attempt sets the total with a fresh key.
+      idempotencyKey: `seats:${event.id}:${members}:${uuidV7()}`,
     })
     if (!result.ok) {
       throw new Error(
@@ -140,9 +145,10 @@ export async function queueSeatDrift(
   sql: postgres.Sql,
   now = new Date(),
   plans: readonly Plan[] = PLANS,
+  products?: readonly Product[],
 ): Promise<number> {
-  const billed = await sql<{ groupId: string; quantity: number | null }[]>`
-    SELECT group_id, quantity FROM subscriptions
+  const billed = await sql<{ groupId: string; quantity: number | null; planId: string }[]>`
+    SELECT group_id, quantity, plan_id FROM subscriptions
     WHERE status <> ${BillingStatus.Canceled} AND plan_id IN ${sql(seatPlanIds(plans))}
       AND ${notHandedOver(sql)}
   `
@@ -150,8 +156,9 @@ export async function queueSeatDrift(
   // only definition of a seat.
   const members = new PostgresInvitationRepository(sql)
   let queued = 0
-  for (const { groupId, quantity } of billed) {
+  for (const { groupId, quantity, planId } of billed) {
     if (quantity === await members.countMembers(groupId)) continue
+    if (await ownsCovering(sql, groupId, planId, plans, products)) continue
     await queueSeatSync(sql, groupId, now)
     queued++
   }

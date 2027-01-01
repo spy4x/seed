@@ -17,10 +17,16 @@ const LIBRARY = "@spy4x/platform/api"
 /** The two files that are the one way: the wrapper, and the bound request it sends every call through. */
 const THE_ONE_WAY = ["apps/spa/src/state/api.ts", "apps/spa/src/state/realtime-call.ts"]
 /**
- * Files that may call the browser's `fetch`: the newsletter's routes are public and have no
- * session, so there is no user to name.
+ * Files that may call the browser's `fetch`: the newsletter's routes and the weekly digest's
+ * `/api/weekly-digest/unsubscribe` route are public and have no session, so there is no user to
+ * name.
  */
 const PUBLIC_REQUESTS = ["apps/spa/src/state/subscribers.ts"]
+/** The only files that name `publicFetch`: its definition, and the unsubscribe call that uses it. */
+const PUBLIC_FETCH_USERS = [
+  "apps/spa/src/state/subscribers.ts",
+  "apps/spa/src/state/unsubscribe.ts",
+]
 
 /** Whether `source` imports a value, not only types, from the library's REST module. */
 function importsTheLibraryFunction(source: string): boolean {
@@ -99,6 +105,19 @@ Deno.test("no SPA file reads or writes with the browser's fetch", async () => {
   ).toEqual([])
 })
 
+Deno.test("no SPA file but the two public-route files names publicFetch", async () => {
+  const namers = (await spaSources())
+    .filter(([, source]) => /\bpublicFetch\b/.test(source))
+    .map(([file]) => file)
+  // Both must be found: an empty walk, or a moved definition, would otherwise pass silently.
+  expect(
+    namers,
+    `Only the sessionless public routes use publicFetch, which skips the user check (tests/spa-reads.test.ts); call apiFetch from apps/spa/src/state/api.ts in each file below that is not in ${
+      PUBLIC_FETCH_USERS.join(` or `)
+    }.`,
+  ).toEqual(PUBLIC_FETCH_USERS)
+})
+
 Deno.test("the scan finds a browser fetch that writes, and leaves a store's own request alone", () => {
   const source = "await fetch(`/api/x`, { method: `POST` })\nawait request(`/api/y`, {})"
   const calls = browserFetchCalls(source)
@@ -116,8 +135,8 @@ Deno.test("the SPA draws every route from the route table", async () => {
     `The SPA draws every route from the route table, so the sign-in gate knows each page (tests/spa-reads.test.ts); add the page to the table and remove each hand-written <Route> below.`
   expect(drawn, fix).toEqual([["apps/spa/src/app.tsx", 1]])
   const app = await Deno.readTextFile(`${ROOT}apps/spa/src/app.tsx`)
-  // The table, less the notes example's routes when the product turns it off (`spaRoutePaths`).
+  // The route table omits notes and referral routes when their features are off.
   expect(app, fix).toMatch(
-    /spaRoutePaths\(notesOn\(\)\)\.map\(\(path\) => \(\s*<Route key=\{path\} path=\{path\}>/,
+    /spaRoutePaths\(notesOn\(\), referralsOn\)\.map\(\(path\) => \(\s*<Route key=\{path\} path=\{path\}>/,
   )
 })

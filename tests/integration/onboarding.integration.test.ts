@@ -4,33 +4,33 @@ import postgres from "postgres"
 import { markOnboarding, readOnboarding } from "@server/auth/onboarding.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
-import { scheduleStarterData, WELCOME_NOTE_TITLE } from "@server/jobs/starter-data.ts"
+import { scheduleStarterData } from "@server/jobs/starter-data.ts"
 import { SIGN_IN_LINK_METHOD, UserMFAStatus } from "@domain/identity"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
-/** Runs `body` on a fresh schema built from schema.sql. */
+/** Runs `body` on a copy of the database built from schema.sql, and drops the copy after. */
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
   const connection = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...connection, max: 1 })
-  const schema = `onboarding_test_${uuidV7().replaceAll("-", "")}`
+  const database = `onboarding_test_${uuidV7().replaceAll("-", "")}`
   const sql = postgres({
     ...connection,
     max: 5,
     transform: postgres.camel,
-    connection: { options: `-c search_path=${schema}` },
+    database,
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await sql.unsafe(await Deno.readTextFile("libs/server/db/schema.sql"))
+    await createTestDatabase(admin, database, "schema.sql")
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, database)
     await admin.end({ timeout: 5 })
   }
 }
@@ -50,11 +50,14 @@ async function newAccount(sql: postgres.Sql, email: string) {
     await new PostgresGroupRepository(tx).createFirst({ id: groupId, name: "Personal" }, userId)
     await scheduleStarterData(tx, userId)
   })
-  const drained = await createOutboxProcessor(sql, {
-    store: createPostgresAuthStore(sql),
-    sender: null,
-    brand: { webAppUrl: "http://app.localhost" },
-    log: () => {},
+  const drained = await createOutboxProcessor({
+    sql,
+    mail: {
+      store: createPostgresAuthStore(sql),
+      sender: null,
+      brand: { webAppUrl: "http://app.localhost" },
+      log: () => {},
+    },
   }).drainOnce()
   expect(drained.failed).toBe(0)
   return { userId, groupId }
@@ -97,7 +100,7 @@ Deno.test("each first step is done exactly when the person's own data says so", 
         const notes = await sql<{ title: string; createdByUserId: number }[]>`
         SELECT title, created_by_user_id FROM notes WHERE group_id = ${groupId} ORDER BY title DESC`
         expect(notes).toEqual([
-          { title: WELCOME_NOTE_TITLE, createdByUserId: userId },
+          { title: "Welcome", createdByUserId: userId },
           { title: "Mine", createdByUserId: other.userId },
         ])
         const [{ invitations }] = await sql<{ invitations: number }[]>`

@@ -49,7 +49,8 @@ and the rest of the [open issues](https://github.com/spy4x/seed/issues).
   add a sign-in method later, keeping their data. An authenticator app adds a second factor,
   people see and end their sessions, and personal API tokens are stored only as hashes.
 - **Billing per member, through Stripe.** A free plan with limits, a 14-day trial, quantities that
-  follow the member count and a grace period after a failed payment:
+  follow the member count and a grace period after a failed payment. One-time purchases work too,
+  and Stripe can be the merchant of record:
   [docs/billing.md](docs/billing.md).
 - **Nine languages.** The SPA, the admin panel, the website and the mails speak English, German,
   Spanish, French, Brazilian Portuguese, Russian, Japanese, Simplified Chinese and Arabic, which
@@ -66,9 +67,9 @@ and the rest of the [open issues](https://github.com/spy4x/seed/issues).
   layer sits in one folder, so a product that does not want it deletes the folder, follows the
   removal steps in [docs/offline.md](docs/offline.md#removing-the-layer) and keeps an online SPA.
 - **An admin panel on its own host.** Operators find a person and see their sign-in methods,
-  sessions and groups, refund a payment, write the blog, look after the newsletter's subscribers
-  and rerun a failed job. Every action goes to the audit log.
-- **A public website.** Server-rendered by a small Fresh-compatible layer built with Vite, and
+  sessions and groups, open their app read-only, refund a payment, write the blog, look after the
+  newsletter's subscribers and rerun a failed job. Every action goes to the audit log.
+- **A public website.** Server-rendered by `@spy4x/preact-server`, built with Vite, and
   usable with JavaScript off: pricing, legal
   pages, a blog with an RSS feed, and a newsletter with double opt-in and one-click unsubscribe:
   [docs/apps.md](docs/apps.md).
@@ -160,8 +161,8 @@ Or ask your AI agent:
 Create my new product "Acme" from https://github.com/spy4x/seed and run it locally
 ```
 
-To use Podman, set `CONTAINER_PROVIDER=podman` in the env file and start Traefik with
-`deno task proxy:start`, which calls Docker.
+To use Podman, set `CONTAINER_PROVIDER=podman` in the env file. `deno task dev` and
+`deno task proxy:start` then run Traefik with Podman.
 
 To keep taking Seed's fixes and features in your product later, see
 [docs/products.md](docs/products.md).
@@ -176,9 +177,13 @@ The rest of the local stack (monitoring, migrations, demo data, resetting the da
 | <img src="docs/screenshots/sign-in-light.png" alt="The sign-in page in the light theme: the Seed logo and an English language picker above a card titled Welcome back with an e-mail or username field, a password field, a Sign in button, a link for a forgotten password, a Sign in with a passkey button and an Email me a sign-in code button, and below the card a Try it without an account button that opens a new account in the browser and a link to create an account."> | <img src="docs/screenshots/sign-in-dark.png" alt="The sign-in page in the dark theme: the Seed logo and an English language picker above a card titled Welcome back with an e-mail or username field, a password field, a Sign in button, a link for a forgotten password, a Sign in with a passkey button and an Email me a sign-in code button, and below the card a Try it without an account button that opens a new account in the browser and a link to create an account."> |
 | <img src="docs/screenshots/profile-light.png" alt="The profile page in the light theme for the demo user Alex Rivera: a narrow icon rail on the left with the Personal group, search, Overview, Notes, Activity, Groups, notifications and the account, the profile's sections from Account to API tokens and Delete account, and the Account section with the name and the verified e-mail address.">                                                                               | <img src="docs/screenshots/profile-dark.png" alt="The profile page in the dark theme for the demo user Alex Rivera: a narrow icon rail on the left with the Personal group, search, Overview, Notes, Activity, Groups, notifications and the account, the profile's sections from Account to API tokens and Delete account, and the Account section with the name and the verified e-mail address.">                                                                               |
 
-The admin panel, on its own host, in a 58-second video on the website:
+Signing up, from an empty form to a named profile:
 
-<a href="https://seedsaas.com/admin"><img src="apps/mpa/static/video/admin-panel-poster-1280.webp" alt="Watch the admin panel video on seedsaas.com: the Users page of the admin panel in the dark theme, listing five made-up people with their role, status and when they were last seen." width="640"></a>
+<img src="docs/screenshots/sign-up-flow.gif" alt="Signing up in the light theme: a pointer types alex.rivera@example.com and a password into the Create your account form and clicks Create account, types the code from the Check your inbox step and clicks Continue, lands on the Notes page with its Get started checklist, opens the account menu to the profile, clicks Edit next to Name, types the name Alex Rivera and saves." width="640">
+
+The admin panel, on its own host, in a video on the website:
+
+<a href="https://seedsaas.com/admin"><img src="apps/mpa/static/video/admin-panel-users-1280.webp" alt="Watch the admin panel video on seedsaas.com: the Users page of the admin panel in the dark theme, listing made-up people with their role, status and when they were last seen." width="640"></a>
 
 The screenshots, the GIF and the video show made-up people;
 [`docs/screenshots/record.ts`](docs/screenshots/record.ts) records the pictures again from a running

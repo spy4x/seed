@@ -6,12 +6,34 @@ import {
   type NoteSearchHit,
   trimNoteSnippet,
 } from "@domain/notes"
-import type { SearchNote, SearchNotesAnswer } from "@ui/search-palette.tsx"
-import { RECENT_NOTES } from "@ui/search-palette.tsx"
+import type { SearchEvent } from "@domain/search-insights"
+import type { SearchNote, SearchNotesAnswer } from "@ui/shell/search-palette.tsx"
+import { RECENT_NOTES } from "@ui/shell/search-palette.tsx"
+import { apiFetch } from "./api.ts"
 import type { NoteItem } from "./notes.ts"
 
 /** The note search's answer as the API sends it: dates are strings once they cross the wire. */
 type WireHit = Omit<NoteSearchHit, "updatedAt"> & { updatedAt: string }
+
+/**
+ * Reports one completed palette search to `POST /api/search-events` (docs/search-insights.md).
+ * Fail-open: ignores non-ok answers and swallows rejections so search and navigation never stall.
+ * Uses `keepalive: true` so the request completes even when picking a result navigates away.
+ */
+export async function sendSearchEvent(
+  event: SearchEvent,
+  send: typeof apiFetch = apiFetch,
+): Promise<void> {
+  try {
+    await send("/api/search-events", {
+      method: "POST",
+      body: JSON.stringify(event),
+      keepalive: true,
+    })
+  } catch {
+    // Analytics must never interrupt search or navigation.
+  }
+}
 
 /** Where the palette's notes come from. Each is a port, so a test passes its own. */
 export interface NoteSearchSources {
@@ -27,30 +49,55 @@ export interface NoteSearchSources {
   loadedNotes(groupId: string): readonly NoteItem[] | null
   /** A group's notes saved on this device; empty when nothing is saved or the copy is off. */
   deviceNotes(groupId: string): Promise<readonly NoteItem[]>
+  /**
+   * A number that changes whenever the notes saved on this device, or the writes queued for them,
+   * may have changed, including by another tab. While it stays the same the search reuses its
+   * index and reads no group.
+   */
+  deviceVersion(): number
 }
 
 /**
  * The palette's note search. With the empty query it answers the selected group's most recent
- * notes, from what the page already holds. Otherwise it asks the server, and when the server
- * cannot be reached (no connection, or a proxy answering for it) it searches the notes saved on
- * this device instead, in the person's current groups only, and says so with `onDevice`. A refusal
- * of the server, such as the rate limit, rejects: the palette shows it under Notes.
+ * notes, from what the page already holds. Otherwise it asks the server, and when `show` is
+ * given while online it also searches the notes saved on this device in parallel, calling `show`
+ * once with any matches found (marked `onDevice: false` while the server is still asked) before
+ * the server answers. When the server cannot be reached (no connection, or a proxy answering for
+ * it) it returns the notes saved on this device instead, in the person's current groups only,
+ * reusing the search started for `show`, and says so with `onDevice`. A refusal of the server,
+ * such as the rate limit, rejects: the palette shows it under Notes.
  */
 export function createNoteSearch(
   sources: NoteSearchSources,
-): (query: string, signal: AbortSignal) => Promise<SearchNotesAnswer> {
-  const indexOf = noteIndex()
-  return async (query, signal) => {
+): (
+  query: string,
+  signal: AbortSignal,
+  show?: (answer: SearchNotesAnswer) => void,
+) => Promise<SearchNotesAnswer> {
+  const indexOf = noteIndex(sources)
+  return async (query, signal, show) => {
     if (query === "") return { notes: await recentNotes(sources), onDevice: !sources.canCall() }
     if (sources.canCall()) {
+      let settled = false
+      let device: Promise<SearchNote[]> | undefined
       try {
-        const answer = await sources.server(query, signal)
+        const server = sources.server(query, signal)
+        if (show) {
+          device = notesOnDevice(indexOf, query)
+          void device.then((notes) => {
+            if (!settled && !signal.aborted && notes.length > 0) show({ notes, onDevice: false })
+          }, () => {})
+        }
+        const answer = await server
+        settled = true
         return { notes: answer.notes.map(fromWire), onDevice: false }
       } catch (error) {
+        settled = true
         if (signal.aborted || !(isUnreachable(error) || isProxyAnswer(error))) throw error
+        return { notes: await (device ?? notesOnDevice(indexOf, query)), onDevice: true }
       }
     }
-    return { notes: await notesOnDevice(sources, indexOf, query), onDevice: true }
+    return { notes: await notesOnDevice(indexOf, query), onDevice: true }
   }
 }
 
@@ -70,13 +117,11 @@ async function recentNotes(sources: NoteSearchSources): Promise<SearchNote[]> {
  * text around the match; one matched by its title shows the start of its body.
  */
 async function notesOnDevice(
-  sources: NoteSearchSources,
-  indexOf: (notes: readonly NoteItem[]) => SearchIndex<NoteEntry>,
+  indexOf: () => Promise<SearchIndex<NoteEntry>>,
   query: string,
 ): Promise<SearchNote[]> {
-  const saved = (await Promise.all(sources.groupIds().map((id) => readDevice(sources, id)))).flat()
   const words = Array.from(query).slice(0, NOTE_SEARCH_MAX_LENGTH).join(``)
-  const { hits } = indexOf(saved).search(words, { limit: NOTE_SEARCH_LIMIT })
+  const { hits } = (await indexOf()).search(words, { limit: NOTE_SEARCH_LIMIT })
   return hits.map(({ entry, snippet }) => ({
     ...fromDevice(entry.note),
     ...(snippet && { snippet: snippet.map((part) => part.text).join(``) }),
@@ -89,23 +134,47 @@ interface NoteEntry extends SearchEntry {
 }
 
 /**
- * The index of the saved notes, kept between queries and built again only when a note's text,
- * group or date changes or the set of notes does: building it costs more than searching it.
+ * The index of the saved notes, kept between queries: building it, and reading every group, costs
+ * more than searching it. It is reused while the device's version and the person's groups are the
+ * same, without reading the device, and the read in flight is shared by queries that start
+ * meanwhile. The version is taken before the read, so a change during it makes the next query read
+ * again. An index built while a group's read failed answers that query and is not kept.
  */
-function noteIndex(): (notes: readonly NoteItem[]) => SearchIndex<NoteEntry> {
-  let built: { key: string; index: SearchIndex<NoteEntry> } | undefined
-  return (notes) => {
-    const key = JSON.stringify(notes.map((n) => [n.id, n.groupId, n.updatedAt, n.title, n.body]))
-    if (built?.key !== key) {
-      const entries = newestFirst(notes).map((note) => ({
-        label: note.title,
-        text: note.body,
-        note,
-      }))
-      built = { key, index: createIndex(entries) }
+function noteIndex(sources: NoteSearchSources): () => Promise<SearchIndex<NoteEntry>> {
+  let built: { signature: string; index: Promise<SearchIndex<NoteEntry>> } | undefined
+  return () => {
+    const groupIds = sources.groupIds()
+    const signature = `${sources.deviceVersion()}:${groupIds.join(`,`)}`
+    if (built?.signature === signature) return built.index
+    const reads = Promise.allSettled(groupIds.map((id) => readGroup(sources, id)))
+    const next = {
+      signature,
+      index: reads.then((results) => {
+        const saved = results.flatMap((read) => read.status === `fulfilled` ? read.value : [])
+        return createIndex(
+          newestFirst(saved).map((note) => ({
+            label: note.title,
+            text: note.body,
+            note,
+          })),
+        )
+      }),
     }
-    return built.index
+    built = next
+    void reads.then((results) => {
+      if (results.some((read) => read.status === `rejected`) && built === next) built = undefined
+    })
+    return next.index
   }
+}
+
+/** A group's saved notes; rejects when the device cannot read them. */
+async function readGroup(
+  sources: NoteSearchSources,
+  groupId: string,
+): Promise<readonly NoteItem[]> {
+  // A copy holds only the group it is saved under; a note moved since is dropped.
+  return (await sources.deviceNotes(groupId)).filter((note) => note.groupId === groupId)
 }
 
 /** A group's saved notes, or none when the device cannot read them. */
@@ -114,8 +183,7 @@ async function readDevice(
   groupId: string,
 ): Promise<readonly NoteItem[]> {
   try {
-    // A copy holds only the group it is saved under; a note moved since is dropped.
-    return (await sources.deviceNotes(groupId)).filter((note) => note.groupId === groupId)
+    return await readGroup(sources, groupId)
   } catch {
     return []
   }

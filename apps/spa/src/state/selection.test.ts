@@ -9,7 +9,7 @@ const USER = 7
 /** A store over fakes. `server` is what the server holds; `reachable` switches the network. */
 function harness(options: { server?: SelectedGroup; cache?: SelectionCache } = {}) {
   const server = { value: options.server ?? { groupId: "home", version: 1 } }
-  const state = { reachable: true, refuse: false }
+  const state = { reachable: true, refuse: false, viewing: false }
   const sent: string[] = []
   const cache = new Map<number, SelectionCache | null>()
   if (options.cache) cache.set(USER, options.cache)
@@ -29,12 +29,57 @@ function harness(options: { server?: SelectedGroup; cache?: SelectionCache } = {
     },
     readCache: (userId) => cache.get(userId) ?? null,
     writeCache: (userId, value) => void cache.set(userId, value),
+    viewing: () => state.viewing,
   })
   store.start(USER)
   return { store, server, state, sent, cache }
 }
 
 describe("selection store", () => {
+  it(`keeps a choice made in a support view on the page, unsent and uncached`, async () => {
+    const { cache, sent, state, store } = harness()
+    // What the app does when a view opens: the store is reset and not started.
+    store.reset({ keepCache: true })
+    state.viewing = true
+    await store.refresh()
+    expect(store.groupId.value).toBe(`home`)
+
+    await store.select(`team`)
+    await store.refresh()
+
+    expect(store.groupId.value).toBe(`team`)
+    expect(store.known.value).toBe(true)
+    expect(sent).toEqual([])
+    expect(cache.get(USER)).toBeUndefined()
+
+    store.reset({ keepCache: true })
+    await store.refresh()
+    expect(store.groupId.value).toBe(`home`)
+  })
+
+  it(`keeps a choice made in a support view while a read is out`, async () => {
+    const { state, store } = harness()
+    store.reset({ keepCache: true })
+    state.viewing = true
+    const read = store.refresh()
+    await store.select(`team`)
+    await read
+    expect(store.groupId.value).toBe(`team`)
+  })
+
+  it(`detaches a pending choice and ignores the previous session's delayed read`, async () => {
+    const { cache, store } = harness({ cache: { groupId: `team`, pending: true } })
+    store.reset({ keepCache: true })
+    expect(cache.get(USER)).toEqual({ groupId: `team`, pending: true })
+    const late = store.refresh()
+    await Promise.resolve()
+    store.reset()
+    await late
+    expect(store.known.value).toBe(false)
+    expect(store.groupId.value).toBeNull()
+    expect(cache.get(USER)).toEqual({ groupId: `team`, pending: true })
+  })
+
   it("shows what the device cached until the server answers, then the server's group", async () => {
     const { store, cache } = harness({ cache: { groupId: "team", pending: false } })
     expect(store.groupId.value).toBe("team")
@@ -62,6 +107,15 @@ describe("selection store", () => {
     expect(offline.store.known.value).toBe(false)
   })
 
+  it("takes a choice as the answer before any read, also with the server unreachable", async () => {
+    const { state, store } = harness()
+    state.reachable = false
+    const choice = store.select("team")
+    expect(store.known.value).toBe(true)
+    await choice
+    expect(store.known.value).toBe(true)
+  })
+
   it("keeps a choice made before the store started, and caches it", async () => {
     const { store, cache } = harness({ cache: { groupId: "old", pending: false } })
     store.reset()
@@ -85,6 +139,13 @@ describe("selection store", () => {
     expect(server.value.groupId).toBe("team")
     expect(store.pending.value).toBe(false)
     expect(cache.get(USER)).toEqual({ groupId: "team", pending: false })
+  })
+
+  it("sends one selection when a refresh overlaps the pick (#2068)", async () => {
+    const { store, sent, cache } = harness()
+    await Promise.all([store.select("club"), store.refresh(), store.select("club")])
+    expect(sent).toEqual(["club"])
+    expect(cache.get(USER)).toEqual({ groupId: "club", pending: false })
   })
 
   it("sends nothing when the group is already selected", async () => {
@@ -156,6 +217,7 @@ describe("selection store", () => {
       send: () => Promise.reject(new Error("unused")),
       readCache: () => null,
       writeCache: () => {},
+      viewing: () => false,
     })
 
     await expect(failing.refresh()).rejects.toThrow("boom")
@@ -171,6 +233,92 @@ describe("selection store", () => {
     expect(cache.get(USER)).toBeNull()
   })
 
+  describe("an offline choice sent while the person picks another group", () => {
+    /** A store with a pending "team" choice whose sends answer only when told to. */
+    function flushing() {
+      const sends: PromiseWithResolvers<SelectedGroup>[] = []
+      const store = createSelectionStore({
+        fetch: () => Promise.resolve({ groupId: "team", version: 2 }),
+        send: () => {
+          const send = Promise.withResolvers<SelectedGroup>()
+          sends.push(send)
+          return send.promise
+        },
+        readCache: () => ({ groupId: "team", pending: true }),
+        writeCache: () => {},
+        viewing: () => false,
+      })
+      store.start(USER)
+      return { store, sends }
+    }
+
+    it("sends the offline choice once across simultaneous refreshes", async () => {
+      const { store, sends } = flushing()
+      const reads = Promise.all([store.refresh(), store.refresh()])
+      expect(sends).toHaveLength(1)
+      sends[0].resolve({ groupId: "team", version: 2 })
+      await reads
+      expect(store.pending.value).toBe(false)
+    })
+
+    it("ignores a late refusal after picking the same group again", async () => {
+      const { store, sends } = flushing()
+      const read = store.refresh()
+      const other = store.select("other")
+      const back = store.select("team")
+      sends[0].reject(new RealtimeRequestError("not_found", "Group not found"))
+      sends[1].resolve({ groupId: "other", version: 3 })
+      await Promise.all([read, other])
+      expect(store.pending.value).toBe(true)
+      const refresh = store.refresh()
+      expect(sends).toHaveLength(3)
+      sends[2].resolve({ groupId: "team", version: 4 })
+      await Promise.all([back, refresh])
+    })
+
+    it("keeps the new session's send active when the previous one finishes", async () => {
+      const { store, sends } = flushing()
+      const first = store.select("other")
+      store.reset()
+      store.start(USER)
+      const second = store.select("other")
+      sends[0].resolve({ groupId: "other", version: 3 })
+      await first
+      const refresh = store.refresh()
+      expect(sends).toHaveLength(2)
+      sends[1].resolve({ groupId: "other", version: 4 })
+      await Promise.all([second, refresh])
+    })
+
+    it("keeps the newer pick when the server takes the offline choice late", async () => {
+      const { store, sends } = flushing()
+      const read = store.refresh()
+      const pick = store.select("other")
+
+      sends[0].resolve({ groupId: "team", version: 2 })
+      await read
+
+      expect(store.groupId.value).toBe("other")
+      expect(store.pending.value).toBe(true)
+      sends[1].resolve({ groupId: "other", version: 3 })
+      await pick
+    })
+
+    it("keeps the newer pick pending when the server refuses the offline choice late", async () => {
+      const { store, sends } = flushing()
+      const read = store.refresh()
+      const pick = store.select("other")
+
+      sends[0].reject(new RealtimeRequestError("not_found", "Group not found"))
+      await read
+
+      expect(store.groupId.value).toBe("other")
+      expect(store.pending.value).toBe(true)
+      sends[1].resolve({ groupId: "other", version: 3 })
+      await pick
+    })
+  })
+
   describe("a read in flight while the person picks a group", () => {
     /** A store whose fetch and send answer only when told to. */
     function slow() {
@@ -181,6 +329,7 @@ describe("selection store", () => {
         send: () => new Promise<SelectedGroup>((resolve) => (answerSend = resolve)),
         readCache: () => null,
         writeCache: () => {},
+        viewing: () => false,
       })
       store.start(USER)
       return {

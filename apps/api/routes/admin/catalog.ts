@@ -1,11 +1,10 @@
 import { type Context, Hono } from "hono"
 import type { MiddlewareHandler } from "hono"
-import { type } from "arktype"
 import type postgres from "postgres"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import { PayloadTooLargeError, readBoundedBody, readContentLength } from "@spy4x/net/bounded-body"
-import { JSON_BODY_WRONG_TYPE, readJsonBody } from "@spy4x/server/http/bounded-body"
 import { matchesContentType, SNIFF_BYTES } from "@spy4x/server/storage"
+import { createAdminBodyReader } from "./read-body.ts"
 import {
   type AdminCatalogResponse,
   CATALOG_PHOTO_MAX_BYTES,
@@ -46,6 +45,7 @@ import {
   PostgresCatalog,
   type StoredTrackingLink,
 } from "@server/catalog/postgres-catalog.ts"
+import { logger } from "../../services/log.ts"
 import {
   createUmamiLinks,
   newLinkCode,
@@ -59,21 +59,29 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { deleteOrQueue, type ServerFiles } from "@server/files/files.ts"
 import { queueFileDeletion } from "@server/files/upload-ledger.ts"
 import type { APIContext } from "../../_types.ts"
+import type { OpenUploads } from "../../middlewares/open-uploads.ts"
 import type { AdminApiModule } from "./module.ts"
+import {
+  type CatalogPostWriter,
+  createCatalogAiMeter,
+  createCatalogPostWriter,
+} from "./catalog-posts.ts"
 import { codeForStatus, errorResponse } from "../../services/error-response.ts"
 
 /** The largest JSON body a catalog route takes: an item with every colour and size it may have. */
 export const CATALOG_BODY_MAX_BYTES = 256 * 1024
 
-/** What the catalog routes call. Who may call it is the route's business. */
 /** Which width of a photo the admin asks for: the narrowest for a list, the widest for a lightbox. */
 export type CatalogPhotoSize = `thumbnail` | `full`
 
+/** What the catalog routes call. Who may call it is the route's business. */
 export interface AdminCatalogService {
   settings: CatalogSettings
   /** Whether items get tracking links: the website's address is set. */
   tracking: boolean
-  read(): Promise<Omit<AdminCatalogResponse, `settings` | `tracking`>>
+  /** Whether post texts can be written: the model's key is set. */
+  posts: boolean
+  read(): Promise<Omit<AdminCatalogResponse, `settings` | `tracking` | `posts`>>
   getItem(id: string): Promise<CatalogItem | null>
   /** The item's tracking links, one per source that has one. */
   itemLinks(itemId: string): Promise<CatalogTrackingLink[]>
@@ -87,6 +95,11 @@ export interface AdminCatalogService {
     sourceId: string,
     actor: CatalogActor,
   ): Promise<CatalogTrackingLink | null>
+  /**
+   * The model's post text for the item in the source. Throws `ITEM_NOT_FOUND`, `SOURCE_NOT_FOUND`,
+   * `AI_BUDGET_SPENT` or `AI_FAILED`; called only while {@link posts} is on.
+   */
+  writePost(itemId: string, sourceId: string): Promise<string>
   createItem(id: string, fields: CatalogItemFields, actor: CatalogActor): Promise<CatalogItem>
   updateItem(
     id: string,
@@ -111,7 +124,7 @@ export interface AdminCatalogService {
   updatePhoto(
     itemId: string,
     photoId: string,
-    change: { alt: CatalogText; colourId: string | null },
+    change: { alt?: CatalogText; colourId?: string | null },
     actor: CatalogActor,
   ): Promise<CatalogPhoto>
   reorderPhotos(
@@ -160,6 +173,7 @@ export interface AdminCatalogService {
 export interface AdminCatalogRouteDependencies {
   /** The normal per-user budget the session routes spend too. */
   limit: MiddlewareHandler<APIContext>
+  uploads: OpenUploads
   catalog: AdminCatalogService
 }
 
@@ -168,30 +182,15 @@ function invalid(message: string, field: string | null = null): CatalogError {
 }
 
 /** Reads and checks the request's JSON body against `schema`; throws `INVALID_REQUEST`. */
-async function readBody<T>(
-  c: Context<APIContext>,
-  schema: (input: unknown) => T | type.errors,
-): Promise<T> {
-  let refused: CatalogError | undefined
-  let body: unknown
-  try {
-    body = await readJsonBody(c, {
-      maxBytes: CATALOG_BODY_MAX_BYTES,
-      requireJsonContentType: true,
-      toError: ({ status }) =>
-        refused = invalid(status === 415 ? JSON_BODY_WRONG_TYPE : `Request body must be JSON`),
-    })
-  } catch (_error) {
-    throw refused ?? invalid(`Request body must be JSON`)
-  }
-  const checked = schema(body)
-  if (checked instanceof type.errors) throw invalid(checked.summary)
-  return checked
-}
+const readBody = createAdminBodyReader({ maxBytes: CATALOG_BODY_MAX_BYTES, invalid })
 
 /** The status a refusal answers with. */
-function statusOf(error: CatalogError): 400 | 404 | 409 | 413 | 415 {
+function statusOf(error: CatalogError): 400 | 404 | 409 | 413 | 415 | 429 | 502 {
   switch (error.code) {
+    case `AI_BUDGET_SPENT`:
+      return 429
+    case `AI_FAILED`:
+      return 502
     case `ITEM_NOT_FOUND`:
     case `PHOTO_NOT_FOUND`:
     case `SOURCE_NOT_FOUND`:
@@ -243,7 +242,7 @@ const TOO_LARGE = `A photo can be up to ${CATALOG_PHOTO_MAX_BYTES / 1024 / 1024}
  *   cannot upload to the file store itself. They are checked against the type, stored, and
  *   processed by the worker. The same photo id again answers the first photo. 201.
  * - `POST /catalog/items/:id/photos/order` takes `{ ids }`; `.../photos/:photoId` saves
- *   `{ alt, colourId }`; `.../photos/:photoId/delete` removes it.
+ *   `alt`, `colourId` or both; `.../photos/:photoId/delete` removes it.
  * - `GET /catalog/photos/:photoId/thumbnail` answers the photo's narrowest width, for the admin's
  *   lists, and `.../full` its widest, for the lightbox: this host's `img-src 'self'` cannot
  *   load the file store. While the wider widths are made, `full` is the narrowest and not cached.
@@ -253,12 +252,16 @@ const TOO_LARGE = `A photo can be up to ${CATALOG_PHOTO_MAX_BYTES / 1024 / 1024}
  *   `/sources/:id/delete` work as the categories' do.
  * - `POST /catalog/items/:id/links` takes `{ sourceId }` and answers the item's link for that
  *   source, made the first time. 409 `TRACKING_OFF` while the website's address is unset.
+ * - `POST /catalog/items/:id/posts` takes `{ sourceId }` and answers `{ text }`, a post for the
+ *   item in that source's tone, written by the model (`catalog-posts.ts`). 409 `AI_OFF` while
+ *   `CATALOG_AI_API_KEY` is unset, 429 `AI_BUDGET_SPENT` once the 30-day token cap is spent (both
+ *   send nothing), 502 `AI_FAILED` when the model fails.
  *
  * A refusal answers the API's error shape, with `field` when it is about one field and
  * `currentVersion` on a version conflict.
  */
 export function createAdminCatalogRoutes(
-  { limit, catalog }: AdminCatalogRouteDependencies,
+  { limit, uploads, catalog }: AdminCatalogRouteDependencies,
 ): Hono<APIContext> {
   const languages = catalog.settings.languages
   /** The id in the path `name`, or a refusal: an id that is no UUID names nothing. */
@@ -303,6 +306,7 @@ export function createAdminCatalogRoutes(
       const answer: AdminCatalogResponse = {
         settings: catalog.settings,
         tracking: catalog.tracking,
+        posts: catalog.posts,
         ...await catalog.read(),
       }
       return c.json(answer)
@@ -328,6 +332,17 @@ export function createAdminCatalogRoutes(
       }
       return c.json({ link })
     })
+    .post(`/catalog/items/:id/posts`, limit, async (c) => {
+      const id = itemId(c)
+      const { sourceId } = await readBody(c, catalogTrackingLinkSchema)
+      if (!catalog.posts) {
+        throw new CatalogError(
+          `AI_OFF`,
+          `Writing posts needs a language model. Set CATALOG_AI_API_KEY and deploy.`,
+        )
+      }
+      return c.json({ text: await catalog.writePost(id, sourceId.toLowerCase()) })
+    })
     .post(`/catalog/items`, limit, async (c) => {
       const { id, ...input } = await readBody(c, catalogItemCreateSchema)
       const fields = parseCatalogItemFields(input, languages)
@@ -350,7 +365,7 @@ export function createAdminCatalogRoutes(
       await catalog.deleteItem(id, version, actorOf(c))
       return c.json({ deleted: true })
     })
-    .post(`/catalog/items/:id/photos`, limit, async (c) => {
+    .post(`/catalog/items/:id/photos`, limit, uploads.limit, async (c) => {
       const id = itemId(c)
       const photo = c.req.query(`id`) ?? ``
       if (!isUuid(photo)) throw invalid(`Name the photo with a UUID in "id".`)
@@ -360,7 +375,10 @@ export function createAdminCatalogRoutes(
       }
       let bytes: Uint8Array
       try {
-        bytes = await readBoundedBody(c.req.raw, { maxBytes: CATALOG_PHOTO_MAX_BYTES })
+        bytes = await readBoundedBody(c.req.raw, {
+          maxBytes: CATALOG_PHOTO_MAX_BYTES,
+          deadlineMs: uploads.deadlineMs,
+        })
       } catch (error) {
         if (error instanceof PayloadTooLargeError) {
           throw new CatalogError(`PHOTO_TOO_LARGE`, TOO_LARGE)
@@ -383,11 +401,8 @@ export function createAdminCatalogRoutes(
     .post(`/catalog/items/:id/photos/:photoId`, limit, async (c) => {
       const id = itemId(c)
       const photo = photoId(c)
-      const input = await readBody(c, catalogPhotoUpdateSchema)
-      const change = {
-        alt: parseCatalogPhotoAlt(input.alt, languages),
-        colourId: input.colourId?.toLowerCase() ?? null,
-      }
+      const change = await readBody(c, catalogPhotoUpdateSchema)
+      if (change.alt !== undefined) change.alt = parseCatalogPhotoAlt(change.alt, languages)
       return c.json({ photo: await catalog.updatePhoto(id, photo, change, actorOf(c)) })
     })
     .post(`/catalog/items/:id/photos/:photoId/delete`, limit, async (c) => {
@@ -468,12 +483,15 @@ export interface AdminCatalogSetup {
   umami?: UmamiLinks | null
   /** A new link's id; UUID v7. */
   newId?: () => string
+  /** The model's writer of post texts, or `null` while its key is unset. */
+  writer?: CatalogPostWriter | null
 }
 
 /** The service over the app's database and file store. */
 export function createAdminCatalog(
   sql: postgres.Sql,
-  { settings, files, tracking = null, umami = null, newId = uuidV7 }: AdminCatalogSetup,
+  { settings, files, tracking = null, umami = null, newId = uuidV7, writer = null }:
+    AdminCatalogSetup,
 ): AdminCatalogService {
   const repository = new PostgresCatalog(sql)
   const toLink = (site: string, link: StoredTrackingLink): CatalogTrackingLink => ({
@@ -484,6 +502,7 @@ export function createAdminCatalog(
   return {
     settings,
     tracking: tracking !== null,
+    posts: writer !== null,
     read: async () => ({
       categories: await repository.listCategories(),
       items: await repository.listItems(),
@@ -516,6 +535,13 @@ export function createAdminCatalog(
       }
       return toLink(tracking.siteUrl, link)
     },
+    async writePost(itemId, sourceId) {
+      const item = await repository.getItem(itemId)
+      if (!item) throw new CatalogError(`ITEM_NOT_FOUND`, `This item does not exist.`)
+      const source = (await repository.listSources()).find((source) => source.id === sourceId)
+      if (!source) throw new CatalogError(`SOURCE_NOT_FOUND`, `This source does not exist.`)
+      return await writer!(item, source)
+    },
     createItem: (id, fields, actor) => repository.createItem(id, fields, actor),
     updateItem: (id, version, fields, actor) => repository.updateItem(id, version, fields, actor),
     setStatus: (id, version, status, actor) => repository.setStatus(id, version, status, actor),
@@ -536,7 +562,9 @@ export function createAdminCatalog(
         if (!kept?.added) await forget()
         return kept?.photo ?? null
       } catch (error) {
-        await forget()
+        // Only a known refusal proves no row points at the stored bytes; ambiguous database
+        // errors leave them alone.
+        if (error instanceof CatalogError) await forget()
         throw error
       }
     },
@@ -574,14 +602,24 @@ export function createAdminCatalog(
 export const catalogAdminModule: AdminApiModule = {
   id: `catalog`,
   enabled: ({ catalog }) => catalog.on,
-  routes: ({ sql, limit, catalog, files }) =>
+  routes: ({ sql, limit, uploads, catalog, files }) =>
     createAdminCatalogRoutes({
       limit,
+      uploads,
       catalog: createAdminCatalog(sql, {
         settings: catalog.settings,
         files,
         tracking: catalog.tracking ?? null,
-        umami: catalog.tracking?.umami ? createUmamiLinks(catalog.tracking.umami) : null,
+        umami: catalog.tracking?.umami
+          ? createUmamiLinks(catalog.tracking.umami, { log: logger })
+          : null,
+        writer: catalog.ai
+          ? createCatalogPostWriter({
+            ai: catalog.ai,
+            settings: catalog.settings,
+            meter: createCatalogAiMeter(sql, catalog.ai),
+          })
+          : null,
       }),
     }),
 }

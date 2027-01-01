@@ -37,10 +37,6 @@
     <filter id="contact" x="-30%" y="-100%" width="160%" height="300%">
       <feGaussianBlur stdDeviation="4" />
     </filter>
-    <filter id="fibre" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency=".63" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
     <g id="grass">
       <path fill="#b4aabd" d="M0 0Q-16-64-66-80Q-54-28 0 0M0 0Q-19-78 18-112Q32-60 0 0" />
       <path fill="#948b9f" d="M0 0Q12-70 64-70Q51-22 0 0M0 0Q-59-4-80-42Q-23-45 0 0" />
@@ -162,6 +158,4 @@
         d="M190 10V120Q197 194 191 277V311M200-6V131M199 162V272M30 77V245M38 124V295" />
     </g>
   </g>
-  <path fill="#888" filter="url(#fibre)" opacity=".095" style="mix-blend-mode:multiply"
-    d="M0 0H1600V900H0Z" />
 </svg>

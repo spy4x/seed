@@ -89,6 +89,10 @@ export default {
     "{provider} was unlinked from your account at {host} on {when}. You can no longer sign in with it.",
   "SignInMethodMail.unlinkedNotYou":
     "If this wasn't you, sign in, change your password and link {provider} again.",
+  "EmailChangedMail.subject": "Your sign-in email was changed",
+  "EmailChangedMail.changed": "The sign-in email for your account at {host} was changed on {when}.",
+  "EmailChangedMail.notYou":
+    "If this wasn't you, sign in with another method to change it back and change your password, or contact the team behind {host}.",
   "ApiTokenMail.subject": "A new API token was created",
   "ApiTokenMail.created": 'An API token named "{name}" was created for your account at {host}.',
   "ApiTokenMail.readUntil": 'It can read the group "{group}" and expires on {date}.',
@@ -96,7 +100,34 @@ export default {
   "ApiTokenMail.writeUntil": 'It can read and change the group "{group}" and expires on {date}.',
   "ApiTokenMail.writeForever": 'It can read and change the group "{group}" and never expires.',
   "ApiTokenMail.notYou":
-    "If this wasn't you, revoke the token in your profile and change your password. Changing it revokes every API token.",
+    "If this wasn't you, revoke the token in your profile and change your password. Changing it revokes every API token and app.",
+  "AppApprovedMail.subject": "An app was approved to use your account",
+  "AppApprovedMail.approved": "{app} was approved for your account at {host} on {when}.",
+  "AppApprovedMail.read": 'It can read the group "{group}" until {date}.',
+  "AppApprovedMail.write": 'It can read and change the group "{group}" until {date}.',
+  "AppApprovedMail.data": "What it reads is sent to the company behind it.",
+  "AppApprovedMail.notYou":
+    "If this wasn't you, revoke its access in your profile and change your password. Changing it revokes every API token and app.",
+  "AppCredentialsMail.subject": "New app credentials on your {host} account",
+  "AppCredentialsMail.created":
+    'Credentials named "{name}" were created on {date}. An app can use them to ask for access to your account. Nothing can read your data until you approve it.',
+  "AppCredentialsMail.sendsBackTo": "It will send you back to {host}.",
+  "AppCredentialsMail.notYou":
+    "If this wasn't you, change your password and delete the credentials in your profile.",
+  "PersonalBillingMail.trialWhat": "Your {plan} trial ends on <strong>{date}</strong>.",
+  "PersonalBillingMail.trialWithCard":
+    "Your subscription then starts and your card is charged automatically. To avoid the charge, cancel in your profile before then.",
+  "PersonalBillingMail.trialWithoutCard":
+    "To keep your plan, add a card in your profile before then. When the trial ends, your subscription starts and your card is charged. Without a card, you switch to the free plan.",
+  "PersonalBillingMail.paymentWhat": "A payment for your {plan} plan failed.",
+  "PersonalBillingMail.paymentKept":
+    "You keep your plan until <strong>{date}</strong> while we retry the payment. To keep it after that, update your card in your profile.",
+  "PersonalBillingMail.paymentFree":
+    "You are now on the free plan. To get your plan back, update your card in your profile.",
+  "PersonalBillingMail.planWhat":
+    "Your {plan} plan was cancelled and ends on <strong>{date}</strong>. You then switch to the free plan.",
+  "PersonalBillingMail.planNext": "Changed your mind? Renew it in your profile before then.",
+
   "BillingNoticeMail.paidPlan": "paid",
   "BillingNoticeMail.trialSubject": "Your {plan} trial ends on {date}",
   "BillingNoticeMail.trialWhat": 'The {plan} trial for "{group}" ends on <strong>{date}</strong>.',
@@ -119,6 +150,9 @@ export default {
     'The {plan} plan of "{group}" is a gift, free of charge, and it ends on <strong>{date}</strong>.',
   "GiftEndingMail.next":
     "Then the group goes back to its own plan: the free plan, unless you subscribe on the group's page.",
+  "FeedbackReplyMail.subject": "Reply to your feedback about {host}",
+  "FeedbackReplyMail.intro": "Here is our reply to the feedback you sent from {host}:",
+  "FeedbackReplyMail.yours": "You wrote:",
   "SubscriberConfirmMail.subject": "Confirm your subscription to {host}",
   "SubscriberConfirmMail.asked": "Someone signed this email up for news from {host}.",
   "SubscriberConfirmMail.within": "Confirm within three days to start getting it.",

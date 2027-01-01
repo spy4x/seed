@@ -1,3 +1,6 @@
+// It stays in Seed rather than `@spy4x/preact-ui/hotkeys` until a product not built on Seed needs
+// it; products built on Seed get it through the Seed sync.
+
 import { signal } from "@preact/signals"
 import { activeShortcuts, useHotkeys } from "@spy4x/preact-ui/hotkeys"
 import { browserStorage } from "@spy4x/platform/browser/storage"

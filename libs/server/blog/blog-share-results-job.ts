@@ -8,29 +8,41 @@ import { readHackerNewsItemResults } from "@spy4x/integrations/hackernews"
 import { readMastodonStatusResults } from "@spy4x/integrations/mastodon"
 import { readBlueskyPostResults } from "@spy4x/integrations/bluesky"
 import { readHashnodePostResults } from "@spy4x/integrations/hashnode"
+import { readYoutubeVideoAnalytics, refreshYoutubeAccessToken } from "@spy4x/integrations/youtube"
 import { safeFetch } from "@spy4x/net/safe-fetch"
 import {
+  BLOG_AUTO_POST_SIGN_IN_EXPIRED,
   BLOG_READ_KINDS,
   BLOG_SHARE_RESULT_MAX,
   type BlogChannelKind,
   blogPostPath,
+  type BlogShareTrafficSource,
 } from "@domain/blog"
 import type { Language } from "@domain/identity"
 import type { JobHandler } from "../jobs/jobs.ts"
 import { readSiteUrl } from "../subscribers/subscribers.ts"
+import { autoPostReason } from "./auto-post.ts"
 
 /**
  * The `blog.share-results` job: once an hour it reads how each posted copy of a blog post did on
- * the channels that report it (Dev.to, Reddit, Hacker News, Mastodon, Bluesky, Hashnode), and
- * stores each reading as a `blog_share_results` row with `source = 'job'`. docs/blog.md says how
- * it runs.
+ * the channels that report it (Dev.to, Reddit, Hacker News, Mastodon, Bluesky, Hashnode, YouTube),
+ * and stores each reading as a `blog_share_results` row with `source = 'job'`. docs/blog.md says
+ * how it runs.
  *
  * @module
  */
 
+/** What a reader reports: the base counts, plus YouTube video metrics when the kind has them. */
+export interface ShareReadNumbers extends ShareResults {
+  minutesWatched?: number | null
+  averageViewDurationSeconds?: number | null
+  subscribersGained?: number | null
+  trafficSources?: BlogShareTrafficSource[] | null
+}
+
 /** What one reader answers: the copy's numbers, `null` when the channel has no such copy. */
 export type ShareRead =
-  | { success: true; output: ShareResults | null; error: `` }
+  | { success: true; output: ShareReadNumbers | null; error: `` }
   | { success: false; output: null; error: string }
 
 /** The id or address of one copy, taken from its stored link, in the shape its reader needs. */
@@ -41,6 +53,7 @@ export type ShareTarget =
   | { kind: `mastodon`; instanceUrl: string; statusId: string }
   | { kind: `bluesky`; uri: string }
   | { kind: `hashnode`; host: string; slug: string }
+  | { kind: `youtube`; videoId: string }
 
 /**
  * One reader per kind, each holding its key itself, so the job never sees a token. A kind left
@@ -54,6 +67,7 @@ export interface ShareReaders {
   mastodon?: (target: Extract<ShareTarget, { kind: `mastodon` }>) => Promise<ShareRead>
   bluesky?: (target: Extract<ShareTarget, { kind: `bluesky` }>) => Promise<ShareRead>
   hashnode?: (target: Extract<ShareTarget, { kind: `hashnode` }>) => Promise<ShareRead>
+  youtube?: (target: { videoId: string; sharedAt: Date; now: Date }) => Promise<ShareRead>
 }
 
 /** What the job needs: the website's origin, for Dev.to's canonical address, and the readers. */
@@ -98,8 +112,13 @@ export function shareReadDue(sharedAt: Date, lastReadAt: Date | null, now: Date)
 // #region Links
 
 const REDDIT_HOSTS = new Set([`reddit.com`, `www.reddit.com`, `old.reddit.com`, `new.reddit.com`])
-/** A host name with a dot and a letter-only top level: no IP address, no single-label name. */
-const PUBLIC_HOST = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
+const YOUTUBE_HOSTS = new Set([`youtube.com`, `www.youtube.com`, `m.youtube.com`])
+/**
+ * A host name with a dot and a top level of letters or punycode (`xn--…`): no IP address, no
+ * single-label name.
+ */
+const PUBLIC_HOST =
+  /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{0,58}[a-z0-9])$/
 const MASTODON_ACCOUNT = /^@?[A-Za-z0-9_]+@([a-z0-9.-]+)$/i
 const BLUESKY_DID = /^did:[a-z]+:[A-Za-z0-9._:%-]+$/
 
@@ -173,7 +192,12 @@ export function shareTarget(
       }
       if (parts.length !== 4 || !/^[A-Za-z0-9._:~-]{1,512}$/.test(rkey)) return wrong(shape)
       // The reader resolves a handle to its did itself, on the public AppView only.
-      const author = decodeURIComponent(account)
+      let author: string
+      try {
+        author = decodeURIComponent(account)
+      } catch (_error) {
+        return wrong(shape)
+      }
       const handle = author.toLowerCase()
       return BLUESKY_DID.test(author)
         ? { kind, uri: `at://${author}/app.bsky.feed.post/${rkey}` }
@@ -186,6 +210,20 @@ export function shareTarget(
           /^[\x21-\x7E]{1,250}$/.test(parts[0])
         ? { kind, host: link.hostname, slug: parts[0] }
         : wrong(`a Hashnode post (https://blog.example.com/post)`)
+    case `youtube`: {
+      const shape =
+        `a YouTube video (https://www.youtube.com/watch?v=…, /shorts/… or https://youtu.be/…)`
+      let videoId: string | undefined
+      if (link.hostname === `youtu.be`) {
+        videoId = parts.length === 1 ? parts[0] : undefined
+      } else if (YOUTUBE_HOSTS.has(link.hostname)) {
+        if (link.pathname === `/watch`) videoId = link.searchParams.get(`v`) ?? undefined
+        else if (parts[0] === `shorts` && parts.length === 2) videoId = parts[1]
+      }
+      return videoId !== undefined && /^[A-Za-z0-9_-]{1,64}$/.test(videoId)
+        ? { kind, videoId }
+        : wrong(shape)
+    }
     default:
       return { error: `No numbers can be read from this kind of channel.` }
   }
@@ -207,11 +245,104 @@ const publicFetch: typeof fetch = async (input, init) =>
     maxRedirects: 0,
   })).response
 
+const YOUTUBE_REFRESH_MARGIN_MS = 60_000
+
+/**
+ * Builds the YouTube Analytics reader closure with an in-memory access-token cache, one refresh
+ * and retry on `401`, `BLOG_AUTO_POST_SIGN_IN_EXPIRED` on `invalid_grant` or repeated `401`, and
+ * secret scrubbing across every returned or thrown error.
+ */
+function createYoutubeShareReader(credentials: {
+  clientId: string
+  clientSecret: string
+  refreshToken: string
+}): NonNullable<ShareReaders[`youtube`]> {
+  const { clientId, clientSecret, refreshToken } = credentials
+  let cached: { accessToken: string; expiresAtMs: number } | null = null
+  return async ({ videoId, sharedAt, now }) => {
+    const tokens: string[] = [clientSecret, refreshToken]
+    if (cached) tokens.push(cached.accessToken)
+    const scrub = (text: string) => autoPostReason(text, tokens)
+    const refresh = async (): Promise<
+      { ok: true; accessToken: string } | { ok: false; error: string }
+    > => {
+      const fresh = await refreshYoutubeAccessToken({ clientId, clientSecret, refreshToken })
+      if (!fresh.success) {
+        cached = null
+        return {
+          ok: false,
+          error: fresh.code === `invalid_grant`
+            ? BLOG_AUTO_POST_SIGN_IN_EXPIRED
+            : scrub(fresh.error),
+        }
+      }
+      tokens.push(fresh.output.accessToken)
+      const expiresAtMs = Date.parse(fresh.output.expiresAt)
+      cached = {
+        accessToken: fresh.output.accessToken,
+        expiresAtMs: Number.isNaN(expiresAtMs) ? 0 : expiresAtMs,
+      }
+      return { ok: true, accessToken: fresh.output.accessToken }
+    }
+    try {
+      let accessToken: string
+      if (cached !== null && Date.now() < cached.expiresAtMs - YOUTUBE_REFRESH_MARGIN_MS) {
+        accessToken = cached.accessToken
+      } else {
+        const fresh = await refresh()
+        if (!fresh.ok) return { success: false, output: null, error: fresh.error }
+        accessToken = fresh.accessToken
+      }
+      const endDate = now.toISOString().slice(0, 10)
+      const dayBefore = new Date(sharedAt.getTime() - ONE_DAY_IN_MILLISECONDS)
+        .toISOString().slice(0, 10)
+      const startDate = dayBefore <= endDate ? dayBefore : endDate
+
+      let analytics = await readYoutubeVideoAnalytics({ accessToken, videoId, startDate, endDate })
+      if (!analytics.success && analytics.code === `unauthorized`) {
+        cached = null
+        const fresh = await refresh()
+        if (!fresh.ok) return { success: false, output: null, error: fresh.error }
+        analytics = await readYoutubeVideoAnalytics({
+          accessToken: fresh.accessToken,
+          videoId,
+          startDate,
+          endDate,
+        })
+        if (!analytics.success && analytics.code === `unauthorized`) {
+          cached = null
+          return { success: false, output: null, error: BLOG_AUTO_POST_SIGN_IN_EXPIRED }
+        }
+      }
+      if (!analytics.success) {
+        return { success: false, output: null, error: scrub(analytics.error) }
+      }
+      return {
+        success: true,
+        output: {
+          views: analytics.output.views,
+          reactions: null,
+          comments: null,
+          score: null,
+          minutesWatched: analytics.output.estimatedMinutesWatched,
+          averageViewDurationSeconds: analytics.output.averageViewDurationSeconds,
+          subscribersGained: analytics.output.subscribersGained,
+          trafficSources: analytics.output.trafficSources,
+        },
+        error: ``,
+      }
+    } catch (error) {
+      return { success: false, output: null, error: `the reader failed: ${scrub(String(error))}` }
+    }
+  }
+}
+
 /**
  * The readers from the env. Hacker News, Mastodon, Bluesky and Hashnode read public numbers with
  * no key. Dev.to reads with `DEVTO_API_KEY`, the cross-post's key, and needs `MPA_DOMAIN` for the
  * post's canonical address. Reddit needs `MPA_DOMAIN` too: Reddit refuses a request without a
- * descriptive `User-Agent`, which names the website.
+ * descriptive `User-Agent`, which names the website. YouTube reads with `YOUTUBE_CLIENT_ID`,
+ * `YOUTUBE_CLIENT_SECRET` and `YOUTUBE_REFRESH_TOKEN`.
  *
  * @throws Error when `MPA_DOMAIN` carries a scheme.
  */
@@ -244,6 +375,25 @@ export function readShareResultsSetup(
       if (found.output === null) return { success: true, output: null, error: `` }
       return await readDevtoArticleResults({ apiKey, id: found.output.id })
     }
+  }
+  const youtubeClientId = env.get(`YOUTUBE_CLIENT_ID`)?.trim() ?? ``
+  const youtubeClientSecret = env.get(`YOUTUBE_CLIENT_SECRET`)?.trim() ?? ``
+  const youtubeRefreshToken = env.get(`YOUTUBE_REFRESH_TOKEN`)?.trim() ?? ``
+  const youtubeMissing = [
+    youtubeClientId === `` && `YOUTUBE_CLIENT_ID`,
+    youtubeClientSecret === `` && `YOUTUBE_CLIENT_SECRET`,
+    youtubeRefreshToken === `` && `YOUTUBE_REFRESH_TOKEN`,
+  ].filter((name): name is string => name !== false)
+  if (youtubeMissing.length > 0) {
+    missing.youtube = `${youtubeMissing.join(`, `)} ${
+      youtubeMissing.length === 1 ? `is` : `are`
+    } unset`
+  } else {
+    readers.youtube = createYoutubeShareReader({
+      clientId: youtubeClientId,
+      clientSecret: youtubeClientSecret,
+      refreshToken: youtubeRefreshToken,
+    })
   }
   return { siteUrl, readers, missing }
 }
@@ -311,7 +461,7 @@ const stored = (value: number | null) =>
     ? null
     : Math.min(BLOG_SHARE_RESULT_MAX, Math.max(0, Math.trunc(value)))
 
-async function read(setup: ShareResultsSetup, share: ShareToRead): Promise<ShareRead> {
+async function read(setup: ShareResultsSetup, share: ShareToRead, now: Date): Promise<ShareRead> {
   const target = shareTarget(share.kind, share.url, share.address)
   if (`error` in target) return { success: false, output: null, error: target.error }
   const { readers } = setup
@@ -328,7 +478,79 @@ async function read(setup: ShareResultsSetup, share: ShareToRead): Promise<Share
       return await readers.bluesky!(target)
     case `hashnode`:
       return await readers.hashnode!(target)
+    case `youtube`:
+      return await readers.youtube!({ videoId: target.videoId, sharedAt: share.sharedAt, now })
   }
+}
+
+/** Reads one copy and stores the outcome: a `job` row and a cleared failure, or its failure. */
+async function readAndStore(
+  sql: postgres.Sql,
+  setup: ShareResultsSetup,
+  share: ShareToRead,
+  now: Date,
+  log: (line: string) => void,
+): Promise<void> {
+  let outcome: ShareRead
+  try {
+    outcome = await read(setup, share, now)
+  } catch (error) {
+    outcome = { success: false, output: null, error: `the reader failed: ${String(error)}` }
+  }
+  const numbers = outcome.output
+  const counts = numbers && {
+    views: stored(numbers.views),
+    reactions: stored(numbers.reactions),
+    comments: stored(numbers.comments),
+    score: stored(numbers.score),
+    minutesWatched: stored(numbers.minutesWatched ?? null),
+    averageViewDurationSeconds: stored(numbers.averageViewDurationSeconds ?? null),
+    subscribersGained: stored(numbers.subscribersGained ?? null),
+  }
+  const trafficSources = numbers?.trafficSources
+    ? numbers.trafficSources
+      .filter((entry) => typeof entry.source === `string` && entry.source.trim() !== ``)
+      .map((entry) => ({
+        source: entry.source.trim(),
+        views: stored(entry.views) ?? 0,
+      }))
+    : null
+  const problem = !outcome.success
+    ? outcome.error
+    : counts === null
+    ? `The channel has no such post; it may have been deleted.`
+    : Object.values(counts).every((value) => value === null)
+    ? `The channel reported no numbers.`
+    : null
+  if (problem !== null || counts === null) {
+    log(`blog share results: share ${share.id} on ${share.kind} not read: ${problem}`)
+    await sql`
+      UPDATE blog_post_shares SET read_error = ${String(problem).slice(0, 500)},
+        read_failed_at = ${now}
+      WHERE id = ${share.id} AND url = ${share.url} AND status = 'posted'
+    `
+    return
+  }
+  await sql.begin(async (tx) => {
+    const [current] = await tx`
+      UPDATE blog_post_shares SET read_error = NULL, read_failed_at = NULL
+      WHERE id = ${share.id} AND url = ${share.url} AND status = 'posted'
+      RETURNING id
+    `
+    if (!current) return
+    await tx`
+      INSERT INTO blog_share_results (
+        id, share_id, source, read_at, views, reactions, comments, score,
+        minutes_watched, average_view_duration_seconds, subscribers_gained, traffic_sources
+      )
+      VALUES (
+        ${uuidV7()}, ${share.id}, 'job', ${now}, ${counts.views}, ${counts.reactions},
+        ${counts.comments}, ${counts.score}, ${counts.minutesWatched},
+        ${counts.averageViewDurationSeconds}, ${counts.subscribersGained},
+        ${trafficSources === null ? null : tx.json(trafficSources)}
+      )
+    `
+  })
 }
 
 /**
@@ -362,52 +584,43 @@ export function blogShareResultsJob(deps: BlogShareResultsJobDeps): JobHandler {
         }
         continue
       }
-      let outcome: ShareRead
-      try {
-        outcome = await read(setup, share)
-      } catch (error) {
-        outcome = { success: false, output: null, error: `the reader failed: ${String(error)}` }
-      }
-      const numbers = outcome.output
-      const counts = numbers && {
-        views: stored(numbers.views),
-        reactions: stored(numbers.reactions),
-        comments: stored(numbers.comments),
-        score: stored(numbers.score),
-      }
-      const problem = !outcome.success
-        ? outcome.error
-        : counts === null
-        ? `The channel has no such post; it may have been deleted.`
-        : Object.values(counts).every((value) => value === null)
-        ? `The channel reported no numbers.`
-        : null
-      if (problem !== null || counts === null) {
-        log(`blog share results: share ${share.id} on ${share.kind} not read: ${problem}`)
-        await sql`
-          UPDATE blog_post_shares SET read_error = ${String(problem).slice(0, 500)},
-            read_failed_at = ${now}
-          WHERE id = ${share.id} AND url = ${share.url}
-        `
-        continue
-      }
-      await sql.begin(async (tx) => {
-        const [current] = await tx`
-          UPDATE blog_post_shares SET read_error = NULL, read_failed_at = NULL
-          WHERE id = ${share.id} AND url = ${share.url} AND status = 'posted'
-          RETURNING id
-        `
-        if (!current) return
-        await tx`
-          INSERT INTO blog_share_results
-            (id, share_id, source, read_at, views, reactions, comments, score)
-          VALUES (
-            ${uuidV7()}, ${share.id}, 'job', ${now}, ${counts.views}, ${counts.reactions},
-            ${counts.comments}, ${counts.score}
-          )
-        `
-      })
+      await readAndStore(sql, setup, share, now, log)
     }
+  }
+}
+
+/**
+ * The `blog.share-read` job, queued once by "Read numbers now" with the share id as its aggregate
+ * id: reads that one copy whenever it is asked, whatever the due rule and the 90 days say, and
+ * stores it as {@link blogShareResultsJob} does. A copy that is not posted, has no link, sits on an
+ * archived channel or on a kind Seed does not read writes nothing. A kind with no reader in this
+ * setup is stored as the copy's `read_error`, so the operator sees why nothing came.
+ */
+export function blogShareReadJob(deps: BlogShareResultsJobDeps): JobHandler {
+  return async (event) => {
+    const { sql, setup, log } = deps
+    if (setup === null) return
+    const now = deps.now?.() ?? new Date()
+    const [share] = await sql<ShareToRead[]>`
+      SELECT share.id, channel.kind, channel.address, share.url, share.shared_at, post.slug,
+        post.language, NULL::timestamptz AS last_read_at
+      FROM blog_post_shares share
+      JOIN blog_channels channel ON channel.id = share.channel_id
+      JOIN blog_posts post ON post.id = share.post_id
+      WHERE share.id = ${event.aggregateId} AND share.status = 'posted'
+        AND share.url IS NOT NULL AND channel.archived_at IS NULL
+        AND channel.kind IN ${sql([...BLOG_READ_KINDS])}
+    `
+    if (!share) return
+    if (setup.readers[share.kind as keyof ShareReaders] === undefined) {
+      await sql`
+        UPDATE blog_post_shares
+        SET read_error = ${setup.missing[share.kind] ?? `no reader`}, read_failed_at = ${now}
+        WHERE id = ${share.id} AND url = ${share.url} AND status = 'posted'
+      `
+      return
+    }
+    await readAndStore(sql, setup, share, now, log)
   }
 }
 

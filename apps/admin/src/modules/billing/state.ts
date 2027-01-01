@@ -1,4 +1,5 @@
-import { signal } from "@preact/signals"
+import { batch, signal } from "@preact/signals"
+import { createReadGuard, type ListState } from "@spy4x/preact-signals/guarded-read"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -19,11 +20,13 @@ import type {
   AdminBillingDialogKind,
   AdminBillingPaymentView,
   AdminBillingWaiting,
-} from "@ui/admin-billing-detail.tsx"
-import { billingDate } from "@ui/admin-billing-list.tsx"
+} from "@ui/admin/billing-detail.tsx"
+import type { AdminReferralDecision, AdminReferralDialog } from "@ui/admin/referrals.tsx"
+import { billingDate } from "@ui/admin/billing-list.tsx"
 import { createFormatters, type Formatters } from "@spy4x/time/format"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
+import { referralActionDone, sendReferralAction } from "../referral-action.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 
 /**
@@ -51,13 +54,7 @@ const SYSTEM_CLOCK: BillingClock = {
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }
 
-export interface BillingListState {
-  /** The filter of the page the list shows, or is loading. */
-  filter: AdminBillingFilter | null
-  list: AdminBillingListResponse | null
-  pending: boolean
-  error: string | null
-}
+export type BillingListState = ListState<AdminBillingFilter, AdminBillingListResponse>
 
 export interface NeverPaidState {
   /** The page the list shows, or is loading. */
@@ -82,15 +79,20 @@ export interface BillingCustomerState {
 }
 
 export interface BillingDialogState {
-  dialog: AdminBillingDialogKind | null
+  dialog: AdminBillingDialogKind | AdminReferralDialog | null
+  /** The group the dialog was opened for, the only one its action is sent to. */
+  groupId: string | null
   /** Made when the dialog opens and sent with every try, so a retry acts once. */
   idempotencyKey: string | null
   error: AdminBillingActionError | null
+  /** The key of the try that `error` is about. */
+  failedKey?: string
   pending: boolean
 }
 
 const NO_DIALOG: BillingDialogState = {
   dialog: null,
+  groupId: null,
   idempotencyKey: null,
   error: null,
   pending: false,
@@ -185,9 +187,16 @@ export function createBillingState(
 ) {
   const figures = signal<BillingFiguresState>({ figures: null, error: null })
   const list = signal<BillingListState>({ filter: null, list: null, pending: false, error: null })
+  const listGuard = createReadGuard()
   const neverPaid = signal<NeverPaidState>({ page: null, list: null, pending: false, error: null })
+  const neverPaidGuard = createReadGuard()
   const customer = signal<BillingCustomerState>(NO_CUSTOMER)
   const dialog = signal<BillingDialogState>(NO_DIALOG)
+  /**
+   * The key of free time on its way, or left before a clear answer, by group and length. Free time
+   * adds up, so the same time sent again repeats its key, and the API gives it once.
+   */
+  const leftTime = new Map<string, string>()
   /** Bumped by every new wait, so an older poll stops. */
   let waitRun = 0
 
@@ -221,6 +230,52 @@ export function createBillingState(
     }
   }
 
+  async function loadCustomer(groupId: string): Promise<void> {
+    if (customer.value.groupId !== groupId) {
+      waitRun++
+      customer.value = { ...NO_CUSTOMER, groupId }
+    } else {
+      customer.value = { ...customer.value, error: null }
+    }
+    const result = await readCustomer(groupId)
+    if (customer.value.groupId !== groupId) return
+    customer.value = result.ok
+      ? { ...customer.value, detail: result.data, error: null }
+      : { ...customer.value, detail: null, error: result.error.message }
+  }
+
+  /**
+   * Refuses or revokes a referral, shows the referrals the API answered, then reads the customer
+   * again for its history. Stripe is not asked, so there is no webhook to wait for. A late answer
+   * changes neither another customer's page nor another dialog.
+   */
+  async function actReferral(
+    groupId: string,
+    decision: AdminReferralDecision,
+    sent: BillingDialogState,
+  ): Promise<void> {
+    dialog.value = sent
+    const result = await sendReferralAction(request, groupId, decision, sent.idempotencyKey!)
+    if (!result.ok) {
+      if (dialog.value !== sent) return
+      const error = { message: result.error.message, unknown: false }
+      dialog.value = { ...sent, pending: false, error }
+      return
+    }
+    batch(() => {
+      if (dialog.value === sent) dialog.value = NO_DIALOG
+      const { detail } = customer.value
+      if (customer.value.groupId === groupId && detail) {
+        customer.value = {
+          ...customer.value,
+          detail: { ...detail, referrals: result.data.referrals },
+        }
+      }
+    })
+    toasts.success({ body: referralActionDone(decision), dataE2E: `admin-billing-toast` })
+    if (customer.value.groupId === groupId) await loadCustomer(groupId)
+  }
+
   /** Asks Stripe, through the API, for the customer's last payment. Never for the list. */
   async function loadPayment(groupId: string): Promise<void> {
     if (customer.value.groupId !== groupId) return
@@ -251,13 +306,14 @@ export function createBillingState(
     },
 
     async loadList(filter: AdminBillingFilter): Promise<void> {
+      const isCurrent = listGuard.start()
       list.value = { ...list.value, filter, pending: true, error: null }
       const query = adminBillingFilterQuery(filter)
       const result = await request<AdminBillingListResponse>(
         `/api/admin/billing/customers${query ? `?${query}` : ``}`,
       )
-      // An answer for a filter the page has left is dropped.
-      if (list.value.filter !== filter) return
+      // An answer from a superseded read is dropped.
+      if (!isCurrent()) return
       list.value = result.ok
         ? { filter, list: result.data, pending: false, error: null }
         : { ...list.value, list: null, pending: false, error: result.error.message }
@@ -265,37 +321,31 @@ export function createBillingState(
 
     /** Reads one page of the groups that have never paid. */
     async loadNeverPaid(page: number): Promise<void> {
+      const isCurrent = neverPaidGuard.start()
       neverPaid.value = { ...neverPaid.value, page, pending: true, error: null }
       const query = page > 1 ? `?page=${page}` : ``
       const result = await request<AdminNeverPaidResponse>(
         `/api/admin/billing/never-paid${query}`,
       )
-      // An answer for a page the screen has left is dropped.
-      if (neverPaid.value.page !== page) return
+      // An answer from a superseded read is dropped.
+      if (!isCurrent()) return
       neverPaid.value = result.ok
         ? { page, list: result.data, pending: false, error: null }
         : { ...neverPaid.value, list: null, pending: false, error: result.error.message }
     },
 
-    async loadCustomer(groupId: string): Promise<void> {
-      if (customer.value.groupId !== groupId) {
-        waitRun++
-        customer.value = { ...NO_CUSTOMER, groupId }
-      } else {
-        customer.value = { ...customer.value, error: null }
-      }
-      const result = await readCustomer(groupId)
-      if (customer.value.groupId !== groupId) return
-      customer.value = result.ok
-        ? { ...customer.value, detail: result.data, error: null }
-        : { ...customer.value, detail: null, error: result.error.message }
-    },
-
+    loadCustomer,
     loadPayment,
 
     /** Opens a dialog with a fresh idempotency key, which every try from it sends. */
-    openDialog(next: AdminBillingDialogKind): void {
-      dialog.value = { dialog: next, idempotencyKey: uuidV7(), error: null, pending: false }
+    openDialog(next: AdminBillingDialogKind | AdminReferralDialog): void {
+      dialog.value = {
+        dialog: next,
+        groupId: customer.value.groupId,
+        idempotencyKey: uuidV7(),
+        error: null,
+        pending: false,
+      }
     },
 
     closeDialog(): void {
@@ -304,34 +354,67 @@ export function createBillingState(
     },
 
     /**
-     * Sends the confirmed action with the dialog's idempotency key. On success the dialog closes,
+     * Closes the dialog even while its action is on its way: the page left the customer.
+     * The late answer finds its dialog gone and writes no error there.
+     */
+    leaveDialog(): void {
+      dialog.value = NO_DIALOG
+    },
+
+    /**
+     * Sends the confirmed action with the dialog's idempotency key to the group the dialog was
+     * opened for, and nothing once the page shows another. On success the dialog closes,
      * a toast says what happened, and, unless it was a refund, the page waits for Stripe's
      * webhook to change the stored subscription. On failure the dialog stays open with the reason;
      * when no clear answer came back it says the result is unknown, never that nothing changed.
      */
-    async act(action: AdminBillingAction): Promise<void> {
+    async act(action: AdminBillingAction | AdminReferralDecision): Promise<void> {
       const open = dialog.value
-      const { groupId, detail } = customer.value
+      const { groupId } = open
+      const { detail } = customer.value
       if (!open.dialog || !open.idempotencyKey || open.pending || !groupId || !detail) return
-      dialog.value = { ...open, error: null, pending: true }
-      const { path, body } = actionRequest(action, open.idempotencyKey)
+      if (customer.value.groupId !== groupId) return
+      if (action.kind === `referral`) {
+        return actReferral(groupId, action, { ...open, error: null, pending: true })
+      }
+      const time = action.kind === `time` ? `${groupId}:${action.length}` : null
+      const key = (time && leftTime.get(time)) ?? open.idempotencyKey
+      if (time) leftTime.set(time, key)
+      const sent = { ...open, idempotencyKey: key, error: null, pending: true }
+      dialog.value = sent
+      const { path, body } = actionRequest(action, key)
       const result = await request<AdminBillingActionResponse>(
         `${customerPath(groupId)}/${path}`,
         { method: `POST`, body: JSON.stringify(body) },
       )
       if (!result.ok) {
+        // The dialog is gone when the page left the customer: the error has no place to show.
+        if (dialog.value !== sent) return
+        // The operator sees this answer. A key from an earlier dialog stays: that try has none yet.
+        if (time && key === open.idempotencyKey) leftTime.delete(time)
         const unknown = resultUnknown(result)
         dialog.value = {
           ...open,
+          failedKey: key,
           pending: false,
           error: {
             unknown,
-            message: result.status === 0 ? adminText().t(NO_ANSWER) : result.error.message,
+            message: result.status === 0
+              ? adminText().t(NO_ANSWER)
+              : result.error.reason === `result_unknown` && action.kind !== `time`
+              ? adminText().t(`AdminBillingCustomer.retryStripe`)
+              : result.error.message,
           },
         }
         return
       }
-      dialog.value = NO_DIALOG
+      if (time && leftTime.get(time) === key) leftTime.delete(time)
+      // A free time dialog opened again meanwhile closes too, so more time takes a new confirmation.
+      // One that shows the failure of other free time stays, with its warning and its key.
+      const now = dialog.value
+      const again = time && now.dialog === `time` && now.groupId === groupId && !now.pending &&
+        (!now.error || now.failedKey === key)
+      if (now.idempotencyKey === key || again) dialog.value = NO_DIALOG
       toasts.success({
         body: actionDone(action, result.data, format()),
         dataE2E: `admin-billing-toast`,

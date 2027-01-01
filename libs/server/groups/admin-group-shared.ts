@@ -7,7 +7,7 @@
 
 import type postgres from "postgres"
 import { type AdminGroupPerson, OPERATOR_DETAIL } from "@domain/groups"
-import type { UserRole } from "@domain/identity"
+import { UserRole } from "@domain/identity"
 
 // The operator's mark on an audit row lives with the log that reads it; the writers here use it.
 export { OPERATOR_DETAIL }
@@ -15,7 +15,10 @@ export { OPERATOR_DETAIL }
 /** The password method's name in `auth_keys`, as `@spy4x/server/auth/password` stores it. */
 export const PASSWORD_METHOD = `password`
 
-/** The operator taking an action: their id and their product role. */
+/**
+ * The operator taking an action: their id and the product role their session carried. Removing a
+ * member, transferring ownership and removing a file read the role again under the lock.
+ */
 export interface AdminGroupOperator {
   id: number
   role: UserRole
@@ -40,10 +43,13 @@ export enum AdminGroupActOutcome {
   IsOwner = 8,
   /** The member to remove has no other group, and a person always keeps one. */
   LastGroup = 9,
-  /** The group's subscription still renews, so its owner cancels it before a transfer. */
-  SubscriptionRenews = 10,
   /** The member to hand the group to is blocked: they could not sign in to run it. */
   RecipientBlocked = 11,
+  /**
+   * The operator's account can no longer use the operator area: its role fell below it, or it is
+   * blocked or deleted.
+   */
+  NoAccess = 12,
 }
 
 /** The columns of a person, read from the `users` row aliased `alias`. */
@@ -80,6 +86,48 @@ export function invitationState(sql: postgres.Sql | postgres.TransactionSql) {
       ELSE 'pending'
     END
   `
+}
+
+/** A locked account: its product role, and whether it is live, blocked or waiting to be deleted. */
+export interface LockedUser {
+  role: UserRole
+  /** `users.deleted_at` is unset. */
+  live: boolean
+  /** `users.blocked_at` is set. */
+  blocked: boolean
+  /** An `account_deletions` request exists: the account is soft-deleted and in its wait. */
+  waiting: boolean
+}
+
+/**
+ * Locks the accounts of `userIds` in id order, live or soft-deleted, the order the members' own
+ * actions lock them in, so the two wait for each other instead of deadlocking. An action passes
+ * the operator's id with its targets' ids, so the operator's row is locked in the same id order
+ * and `liveRole` reads the role they have now. Their deletion request is read without a lock:
+ * deletion locks it before the `users` row. By id; an id with no `users` row is missing.
+ */
+export async function lockUsers(
+  tx: postgres.TransactionSql,
+  userIds: number[],
+): Promise<Map<number, LockedUser>> {
+  const rows = await tx<({ id: number } & LockedUser)[]>`
+    SELECT id, role, deleted_at IS NULL AS live, blocked_at IS NOT NULL AS blocked,
+      EXISTS (SELECT 1 FROM account_deletions WHERE account_deletions.user_id = users.id) AS waiting
+    FROM users
+    WHERE id IN ${tx(userIds)}
+    ORDER BY id
+    FOR NO KEY UPDATE OF users
+  `
+  return new Map(rows.map(({ id, ...user }) => [id, user]))
+}
+
+/**
+ * The role the operator `operatorId` has now, read from the rows `lockUsers` locked: a blocked,
+ * deleted or missing account has nothing, the viewer's role, as the operator's user actions decide.
+ */
+export function liveRole(users: Map<number, LockedUser>, operatorId: number): UserRole {
+  const operator = users.get(operatorId)
+  return operator?.live && !operator.blocked ? operator.role : UserRole.VIEWER
 }
 
 /** Locks the group's row; its state, or `null` when there is no such group. */

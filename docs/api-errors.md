@@ -1,7 +1,5 @@
 # API errors
 
-> Also on the website: [seedsaas.com/docs/api-errors](https://seedsaas.com/docs/api-errors).
-
 This page describes the one error body the API sends, and how to build and read it.
 
 You need:
@@ -26,21 +24,25 @@ You need:
 }
 ```
 
-| Part        | Always | What it says                                                                  |
-| ----------- | ------ | ----------------------------------------------------------------------------- |
-| `code`      | yes    | One of the eight codes below. The status follows from it                      |
-| `message`   | yes    | One English sentence for API clients, logs and screens not translated yet     |
-| `reason`    | no     | The feature's finer name for the refusal, such as `GROUP_NOT_FOUND`           |
-| `fields`    | no     | Each failed field's code and rule, by path                                    |
-| `details`   | no     | JSON a client acts on, such as the plan a refusal names                       |
-| `requestId` | no     | The request log's id, to find this request in the logs                        |
+| Part        | Always | What it says                                                              |
+| ----------- | ------ | ------------------------------------------------------------------------- |
+| `code`      | yes    | One of the eight codes below. The status follows from it                  |
+| `message`   | yes    | One English sentence for API clients, logs and screens not translated yet |
+| `reason`    | no     | The feature's finer name for the refusal, such as `GROUP_NOT_FOUND`       |
+| `fields`    | no     | Each failed field's code and rule, by path                                |
+| `details`   | no     | JSON a client acts on, such as the plan a refusal names                   |
+| `requestId` | no     | The request log's id: [find a failing request](find-a-failing-request.md) |
+
+An OAuth refusal on `/token` and `/revoke` (`apps/api/routes/mcp-oauth.ts`) has OAuth's shape
+instead, `{ "error", "error_description" }`, because an OAuth client reads no other. A 429 or a 500
+there keeps the body above.
 
 Nothing else rides in the body. `apiErrorBodySchema` in `libs/domain/errors` is closed, and the
 API tests read every error through it (`apps/api/_testing/api-error.ts`).
 
-The apps word an error in the person's language with `errorText` (`libs/ui/message.ts`). It uses
-the first failed field, else the reason, else the code. In English, a refusal with no field and no
-known reason shows `message`, which often says more.
+The apps word an error in the person's language with `errorText` (`libs/ui/shell/message.ts`). It
+uses the first failed field, else the reason, else the code. In English, a refusal with no field and
+no known reason shows `message`, which often says more.
 
 ## Codes
 
@@ -62,12 +64,14 @@ A route that keeps an older status, such as 402 for a plan refusal, passes it be
 
 ## Reasons
 
-`ErrorReason` (`libs/domain/errors/+lib.ts`) is the closed union of every feature's error codes,
-such as `NoteErrorCode` and `GroupErrorCode`. It also holds the API's own few
+`ErrorReason` (`libs/domain/errors/+lib.ts`) is the closed union of every feature's error codes.
+They come from types such as `NoteErrorCode` and `GroupErrorCode`. It also holds the API's own few
 (`API_ERROR_REASONS`). The compiler refuses a reason that is not on it.
 
 A refusal of the shared middleware has no reason: a session guard, the `Origin` check or a rate
-limit. Neither has an error no route handled.
+limit. Neither has an error no route handled. The exception is `VIEW_ONLY`, 403 `forbidden`: an
+operator's read-only "view as" session of a person reads and never writes, so every write it sends,
+over REST or the socket, is refused with that reason.
 
 ## Fields
 
@@ -81,8 +85,12 @@ limit. Neither has an error no route handled.
 A schema's errors come from `fieldErrors` in `@spy4x/validation`, never from arktype's `.summary`.
 The `errors` catalog (`i18n/errors/en.ts`, `Field.*`) has a sentence for each code.
 
-`values` holds the rule: `rule`, `exclusive`, or `min` and `max` for a range. For
-`unknownLanguage` it holds the language tag the request sent.
+`values` holds the rule:
+
+- `rule` or `exclusive`;
+- `min` and `max`, for a range.
+
+For `unknownLanguage` it holds the language tag the request sent.
 
 ## Build one
 
@@ -98,11 +106,11 @@ For a body a schema refused, it answers with `validationResponse(c, errors)`. Bo
 
 ## Read one
 
-| Client                  | How it reads the error                                                     |
-| ----------------------- | -------------------------------------------------------------------------- |
-| `apiFetch`              | `error.code`, `error.message`, `error.reason` and `error.fields`           |
-| Plain `fetch`           | `readApiError` from `@domain/errors`; `null` for a body not from the API   |
-| The socket              | `RealtimeRequestError`, with `code`, `message`, `reason`, `fields`, `details` |
+| Client        | How it reads the error                                                        |
+| ------------- | ----------------------------------------------------------------------------- |
+| `apiFetch`    | `error.code`, `error.message`, `error.reason` and `error.fields`              |
+| Plain `fetch` | `readApiError` from `@domain/errors`; `null` for a body not from the API      |
+| The socket    | `RealtimeRequestError`, with `code`, `message`, `reason`, `fields`, `details` |
 
 `apiFetch` comes from `@spy4x/platform/api`. Use plain `fetch` when you need `details`. On the
 socket, `details.code` repeats the reason, since the library's retry rule reads it.

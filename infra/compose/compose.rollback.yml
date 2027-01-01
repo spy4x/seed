@@ -1,0 +1,5 @@
+# Only for a deployment whose missing migrations have been reviewed.
+services:
+  migrate:
+    environment:
+      - MIGRATION_ROLLBACK=reviewed

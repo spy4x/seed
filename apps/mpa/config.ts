@@ -1,5 +1,11 @@
-import { FORM_ACTIONS } from "@ui/progressive.tsx"
+import { FORM_ACTIONS } from "@ui/shell/progressive.tsx"
 import { readIndexNowKey } from "@domain/blog"
+import { securityPagePath } from "@domain/identity"
+import {
+  contactHref,
+  contactValueProblem,
+  normalizeContactValue,
+} from "@spy4x/platform/universal/contact"
 import { isDemoMode } from "@server/auth/demo-accounts.ts"
 import { readNotesSetup } from "@server/notes/setup.ts"
 
@@ -22,6 +28,16 @@ export interface MpaConfig {
    * `DEMO_ORIGIN`: every "try it" link goes to its `/try`. `undefined` keeps them on the app.
    */
   demoOrigin?: string
+  /**
+   * Only a literal GUEST_MODE=false makes this false. Guest accounts are off on the app then, and
+   * also while {@link inviteOnly}.
+   */
+  guestMode?: boolean
+  /**
+   * Whether only invited people may make an account: true only for `SIGN_UP=invite`, as the SPA
+   * reads it. The website then asks visitors to sign in, and turns guest accounts off with the API.
+   */
+  inviteOnly?: boolean
   /** Where page views and events go, or `undefined` when the website runs without analytics. */
   analytics?: AnalyticsConfig
   /**
@@ -29,6 +45,16 @@ export interface MpaConfig {
    * engines can check the worker's pings. `undefined` serves no key file. The key is public.
    */
   indexNowKey?: string
+  /**
+   * Where to report a security problem, from `SECURITY_CONTACT`: a `mailto:` or `https:` address,
+   * published in `/.well-known/security.txt`. `undefined` serves no such file.
+   */
+  securityContact?: string
+  /**
+   * The path of the page that says how data is protected, such as `/security`, from
+   * `SECURITY_PAGE`: the security.txt names it as its policy. `undefined` without such a page.
+   */
+  securityPage?: string
   /**
    * The admin app's origin, such as `https://admin.example.com`, while the public demo is on
    * (`DEMO_MODE=true` and `ADMIN_DOMAIN` set): the `/admin` page then publishes the demo's admin
@@ -41,6 +67,12 @@ export interface MpaConfig {
    * site. Missing counts as on.
    */
   notes?: boolean
+  /**
+   * Whether `/pricing`, `/features` and the site's search name the referral reward: on when
+   * `BILLING_REFERRALS` is `true` and billing is on, as the API reads them (`readBillingSetup`).
+   * Missing counts as off.
+   */
+  referrals?: boolean
   /**
    * The bot check's public Turnstile site key, from `TURNSTILE_SITE_KEY` (docs/bot-check.md): the
    * subscribe form shows Cloudflare's widget, and the policy allows its script and frame.
@@ -84,10 +116,12 @@ export const ROBOTS_POLICY: RobotsPolicy = {
  * Reads the configuration from the environment: `ENV`, `DOMAIN` (as the API reads them), `API_URL`
  * and `MPA_DOMAIN`, the optional pair `MPA_UMAMI_ORIGIN` and `MPA_UMAMI_WEBSITE_ID`, and the
  * optional `INDEXNOW_KEY` and `DEMO_ORIGIN`, `DEMO_MODE` with `ADMIN_DOMAIN`, `NOTES` and
- * `TURNSTILE_SITE_KEY`. Throws when a
- * required one is missing, when `MPA_DOMAIN` carries a scheme (it would become the host `https`),
- * when only one of the Umami pair is set, when the IndexNow key is malformed, or when `DEMO_ORIGIN`
- * is not a bare `https:` origin, so a misconfigured MPA refuses to start.
+ * `TURNSTILE_SITE_KEY`, `SIGN_UP`, `BILLING_PROVIDER` and `BILLING_REFERRALS`, `SECURITY_CONTACT`
+ * and `SECURITY_PAGE`. Throws when either of those two is malformed, when a required one is
+ * missing, when `MPA_DOMAIN` carries a scheme (it would become the host `https`), when only one of
+ * the Umami pair is set, when the IndexNow key is malformed, or when `DEMO_ORIGIN`
+ * is not a bare `https:` origin, so a misconfigured MPA refuses to start. A bad billing value only
+ * leaves the referral reward unnamed: the API is the one that refuses it.
  */
 export function readMpaConfig(env: { get(name: string): string | undefined }): MpaConfig {
   const required = (name: string): string => {
@@ -106,13 +140,62 @@ export function readMpaConfig(env: { get(name: string): string | undefined }): M
     apiOrigin,
     analytics: readAnalytics(env),
     indexNowKey: readIndexNowKey(env) ?? undefined,
+    securityContact: readSecurityContact(env.get("SECURITY_CONTACT")),
+    securityPage: readSecurityPage(env.get("SECURITY_PAGE")),
     demoAdminOrigin: isDemoMode({ DEMO_MODE: env.get("DEMO_MODE") }) && env.get("ADMIN_DOMAIN")
       ? new URL(`${scheme}://${env.get("ADMIN_DOMAIN")}`).origin
       : undefined,
     demoOrigin: readDemoOrigin(env.get("DEMO_ORIGIN")),
+    guestMode: env.get("GUEST_MODE") !== "false",
+    inviteOnly: env.get("SIGN_UP") === "invite",
     notes: readNotesSetup(env).on,
     botCheckSiteKey: env.get("TURNSTILE_SITE_KEY")?.trim() || undefined,
+    referrals: readReferrals(env),
   }
+}
+
+/**
+ * Whether `BILLING_REFERRALS` and `BILLING_PROVIDER` turn referrals on: `false` for a value of either
+ * that the API refuses. Missing Stripe keys stop the API only; the website never receives them.
+ */
+function readReferrals(env: { get(name: string): string | undefined }): boolean {
+  const dev = env.get("ENV") === `dev`
+  const provider = env.get("BILLING_PROVIDER") || (dev ? `fake` : `off`)
+  return env.get("BILLING_REFERRALS") === `true` &&
+    (provider === `stripe` || (provider === `fake` && dev))
+}
+
+/**
+ * `SECURITY_CONTACT` as the security.txt `Contact` address: an email address as `mailto:`, or an
+ * `https:` address. `undefined` when the setting is blank. Spaces around it are dropped; whitespace
+ * or a control character inside would add a line to the file, so it is refused with everything else.
+ */
+function readSecurityContact(setting = ""): string | undefined {
+  const value = setting.trim()
+  if (!value) return undefined
+  if (!/[\s\p{Cc}\p{Cf}\\]/u.test(value)) {
+    if (/^https:\/\//i.test(value)) {
+      const url = URL.parse(value)
+      if (url && !url.username && !url.password) return url.href
+    } else {
+      const address = normalizeContactValue(`email`, value)
+      if (contactValueProblem(`email`, address) === null) return contactHref(`email`, address)
+    }
+  }
+  throw new Error(
+    `SECURITY_CONTACT must be an email address or an https:// address without a user name, ` +
+      `such as security@example.com or https://example.com/report`,
+  )
+}
+
+/** `SECURITY_PAGE` as a path on the website, or `undefined` when the setting is blank. */
+function readSecurityPage(value = ""): string | undefined {
+  if (!value.trim()) return undefined
+  const path = securityPagePath(value)
+  if (path === null) {
+    throw new Error(`SECURITY_PAGE must be a path on the website, such as /security`)
+  }
+  return path
 }
 
 /** An `https:` origin and nothing more, or `undefined` when the setting is empty. */
@@ -138,6 +221,9 @@ function readAnalytics(
   const url = URL.parse(origin)
   if (url?.protocol !== "https:" && url?.protocol !== "http:") {
     throw new Error("MPA_UMAMI_ORIGIN must be an address such as https://stats.example.com")
+  }
+  if (/[;,]/.test(url.origin)) {
+    throw new Error("MPA_UMAMI_ORIGIN must not contain a semicolon or comma in its origin")
   }
   return { origin: url.origin, websiteId }
 }

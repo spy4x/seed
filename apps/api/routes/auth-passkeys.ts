@@ -75,7 +75,7 @@ export function createPasskeyRoute(
   return new Hono<APIContext>()
     // The options the passkey picker and the autofill start from. Public, as the sign-in page.
     .post(`/passkeys/sign-in/options`, mutationGuards.anonymous, rateLimits.normal, async (c) => {
-      return off(c) ?? c.json(await passkeys.signInOptions())
+      return off(c) ?? c.json(await passkeys.signInOptions(c))
     })
     // An account is entered here: the strict budget, as a password sign-in.
     .post(`/passkeys/sign-in`, mutationGuards.anonymous, rateLimits.strictByIp, async (c) => {
@@ -89,7 +89,7 @@ export function createPasskeyRoute(
       mutationGuards.signedIn,
       rateLimits.normal,
       async (c) => {
-        return off(c) ?? c.json(await passkeys.signInOptions(c.get("auth")!))
+        return off(c) ?? c.json(await passkeys.signInOptions(c, c.get("auth")!))
       },
     )
     .post(
@@ -127,14 +127,14 @@ export function createPasskeyRoute(
         if (refusal) return refusal
         const body = validate(registrationResponseSchema, await readApiJson(c))
         if (body.error) return errorResponse(c, `bad_request`, { message: PASSKEY_NOT_SAVED })
-        const { outcome, keyId, name } = await passkeys.add(c, c.get("auth")!, body.data)
+        const { outcome, keyId, name, kept } = await passkeys.add(c, c.get("auth")!, body.data)
         if (outcome === PasskeyAddOutcome.AlreadyYours) {
           return errorResponse(c, `conflict`, { message: PASSKEY_ALREADY_YOURS })
         }
         if (outcome !== PasskeyAddOutcome.Added || !keyId || !name) {
           return errorResponse(c, `bad_request`, { message: PASSKEY_NOT_SAVED })
         }
-        return c.json({ keyId, name } satisfies PasskeyAdded, 201)
+        return c.json({ keyId, name, kept } satisfies PasskeyAdded, 201)
       },
     )
     // Renaming changes no way in, so it asks for no proof.

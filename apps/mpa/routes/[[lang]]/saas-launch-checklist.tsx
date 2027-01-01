@@ -5,9 +5,9 @@ import { OnThisPage } from "@spy4x/preact-ui/on-this-page"
 import { PageHero } from "@spy4x/preact-ui/page-hero"
 import { SectionHeading } from "@spy4x/preact-ui/section-heading"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { CtaBand } from "../../components/cta-band.tsx"
-import { DOCS_PATH } from "../../docs-site.ts"
+import { DOCS_PATH, isPublishedDoc } from "../../docs-site.ts"
 import ChecklistActions from "../../islands/checklist-actions.tsx"
 import LaunchChecklist, {
   CHECKLIST_KEYS,
@@ -132,7 +132,7 @@ function Item({ item, host }: { item: ChecklistItem; host: string }): JSX.Elemen
         type="checkbox"
         id={item.id}
         aria-describedby={described}
-        class="pc-checkbox peer mt-1 size-5 shrink-0 scroll-mt-16"
+        class="pc-checkbox peer mt-1 size-5 shrink-0"
       />
       <div class="flex min-w-0 flex-1 flex-col gap-2 peer-checked:[&>div>label]:text-muted">
         <div class="group/item flex items-baseline gap-2">
@@ -178,7 +178,7 @@ function Section({ section, host }: { section: ChecklistSection; host: string })
       id={section.id}
       aria-labelledby={`${section.id}-title`}
       data-checklist-section={section.id}
-      class="flex scroll-mt-16 flex-col gap-1"
+      class="flex flex-col gap-1"
     >
       <SectionHeading
         id={`${section.id}-title`}
@@ -293,7 +293,7 @@ export default define.page(function LaunchChecklistPage({ state }) {
           lead={t.t(`LaunchChecklist.ctaLead`)}
           code={{
             label: t.t(`LaunchChecklist.getStarted`),
-            href: href(`${DOCS_PATH}/get-started`),
+            href: href(isPublishedDoc(`get-started`) ? `${DOCS_PATH}/get-started` : DOCS_PATH),
           }}
         />
       </div>

@@ -15,6 +15,7 @@ import {
   type InstallPromptStore,
   type InstallPromptTarget,
 } from "@spy4x/preact-signals/install-prompt"
+import { sessionState } from "../state/session.ts"
 import { InstallOffer } from "./InstallOffer.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
@@ -114,6 +115,79 @@ describe("InstallOffer", () => {
 
     expect(offerShown()).toBe(false)
     expect(focused().tagName).toBe("H1")
+  })
+
+  it("is not offered to an operator viewing as the person", async () => {
+    const before = sessionState.value
+    sessionState.value = { ...before, viewAs: { operatorId: 2, operatorName: null } }
+    try {
+      await mount(offeredStore(), <h1>Notes</h1>)
+      expect(offerShown()).toBe(false)
+    } finally {
+      sessionState.value = before
+    }
+  })
+
+  describe("by where the page is open", () => {
+    const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 " +
+      "(KHTML, like Gecko)"
+    const SAFARI = `${IPHONE} Version/18.5 Mobile/15E148 Safari/604.1`
+    const IOS_APP = `${IPHONE} Mobile/15E148 SeedApp-iOS`
+    const ANDROID_APP = "Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 (KHTML, like " +
+      "Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 SeedApp-Android"
+    const OTHER_IN_APP = `${IPHONE} Mobile/15E148`
+
+    afterEach(() => {
+      delete (navigator as { userAgent?: string }).userAgent
+    })
+
+    /** Puts the page in a webview or browser with this user agent. */
+    const openIn = (userAgent: string) =>
+      Object.defineProperty(navigator, "userAgent", { configurable: true, value: userAgent })
+
+    /** A store on an iPhone, which offers instructions without any browser event. */
+    function iphoneStore(userAgent: string): InstallPromptStore {
+      openIn(userAgent)
+      const store = createStoredInstallPrompt({
+        storage: memoryStorage(),
+        target: { addEventListener: () => {}, removeEventListener: () => {} },
+        navigator: { userAgent },
+        matchMedia: () => ({ matches: false }),
+      })
+      store.watch()
+      return store
+    }
+
+    it("is not offered inside the iOS app", async () => {
+      const store = iphoneStore(IOS_APP)
+      expect(store.visible.value).toBe(true)
+
+      await mount(store, <h1>Notes</h1>)
+
+      expect(offerShown()).toBe(false)
+    })
+
+    it("is not offered inside the Android app, even when the webview would allow it", async () => {
+      openIn(ANDROID_APP)
+      const store = offeredStore()
+      expect(store.mode.value).toBe("prompt")
+
+      await mount(store, <h1>Notes</h1>)
+
+      expect(offerShown()).toBe(false)
+    })
+
+    it("is offered in an iPhone's Safari", async () => {
+      await mount(iphoneStore(SAFARI), <h1>Notes</h1>)
+
+      expect(offerShown()).toBe(true)
+    })
+
+    it("is still offered in another app's in-app browser on an iPhone", async () => {
+      await mount(iphoneStore(OTHER_IN_APP), <h1>Notes</h1>)
+
+      expect(offerShown()).toBe(true)
+    })
   })
 
   it("moves focus to the page's heading when the person closes the browser's dialog", async () => {

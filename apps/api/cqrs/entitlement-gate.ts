@@ -34,6 +34,8 @@ interface CommandNeed<T> {
    * the command's group.
    */
   judges: Judge<T>
+  /** For a create that accepts a client id, so a retry at the cap still reaches the handler. */
+  idOf?(command: T): string
 }
 
 // deno-lint-ignore no-explicit-any
@@ -67,8 +69,9 @@ export function needsRoom<T extends AnyCommand & MeteredCommand>(
   limit: LimitKey,
   groupOf: (command: T) => string,
   judges: Judge<T>,
+  idOf?: (command: T) => string,
 ): [CommandConstructor<AnyCommand>, CommandNeed<AnyCommand>] {
-  return [commandClass, { groupOf, need: { limit }, judges } as CommandNeed<AnyCommand>]
+  return [commandClass, { groupOf, need: { limit }, judges, idOf } as CommandNeed<AnyCommand>]
 }
 
 export interface EntitlementGateDependencies {
@@ -80,11 +83,14 @@ export interface EntitlementGateDependencies {
   roleOf(groupId: string, userId: number): Promise<GroupRole | null>
   /** How much of each capped count the group uses now. A cap a command names must be here. */
   usage: Partial<Record<LimitKey, (groupId: string) => Promise<number>>>
+  /** Whether a client-supplied id already exists in the group, checked only at or over the cap. */
+  exists?: Partial<Record<LimitKey, (groupId: string, id: string) => Promise<boolean>>>
   /** The plan catalog the caps are read from: `PLANS` unless a test passes its own. */
   plans?: readonly Plan[]
 }
 
-function actorIdOf(command: AnyCommand): number | null {
+/** The user id of the command's actor, or `null` when no user sent it. */
+export function actorIdOf(command: AnyCommand): number | null {
   const actor = (command.data as { actor?: { userId?: unknown } } | null)?.actor
   return typeof actor?.userId === "number" ? actor.userId : null
 }
@@ -140,7 +146,12 @@ export function createEntitlementGate(
       command.allowances = entitlements.limits
       if (role === null || !judged || max === null) return await next()
       const count = dependencies.usage[entry.need.limit] as (groupId: string) => Promise<number>
-      assertRoomFor(entry.need.limit, max, await count(groupId), role)
+      const used = await count(groupId)
+      const exists = dependencies.exists?.[entry.need.limit]
+      if (used >= max && entry.idOf && exists && await exists(groupId, entry.idOf(command))) {
+        return await next()
+      }
+      assertRoomFor(entry.need.limit, max, used, role)
       return await next()
     }
     if (role !== null && judged) {

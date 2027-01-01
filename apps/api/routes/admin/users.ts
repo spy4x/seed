@@ -1,7 +1,6 @@
 import { Hono } from "hono"
 import type { Context, MiddlewareHandler } from "hono"
 import { validate } from "@spy4x/validation"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
 import { type CsvColumn, csvHeaderRow, csvRow } from "@spy4x/platform/universal/csv"
 import {
   ADMIN_USERS_PAGE_SIZE,
@@ -28,6 +27,7 @@ import { PICTURE_NOT_FOUND, pictureBody } from "../pictures.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
 import { identifierForPublicDemo } from "./demo-guard.ts"
+import { visitorRequestInfo } from "../../services/client-ip.ts"
 import { codeForStatus, errorResponse, validationResponse } from "../../services/error-response.ts"
 
 /** What the people routes call. */
@@ -84,6 +84,7 @@ const UNCHANGED: Partial<Record<AdminActionKind, string>> = {
   [AdminActionKind.ChangeRole]: ADMIN_SAME_ROLE,
   [AdminActionKind.UnlinkTelegram]: ADMIN_NO_TELEGRAM,
   [AdminActionKind.RemovePicture]: ADMIN_NO_PICTURE,
+  [AdminActionKind.ResetTotp]: "This user has no confirmed authenticator",
 }
 
 const ACTIONS = {
@@ -91,6 +92,7 @@ const ACTIONS = {
   unblock: AdminActionKind.Unblock,
   "sessions/end": AdminActionKind.EndSessions,
   "password-reset": AdminActionKind.SendPasswordReset,
+  "totp/reset": AdminActionKind.ResetTotp,
   "guest/delete": AdminActionKind.DeleteGuest,
   "telegram/unlink": AdminActionKind.UnlinkTelegram,
   "picture/remove": AdminActionKind.RemovePicture,
@@ -100,6 +102,7 @@ const ACTIONS = {
 const CLOSES_SOCKETS: ReadonlySet<AdminActionKind> = new Set([
   AdminActionKind.Block,
   AdminActionKind.EndSessions,
+  AdminActionKind.ResetTotp,
   AdminActionKind.EndSession,
   AdminActionKind.DeleteGuest,
 ])
@@ -126,10 +129,18 @@ export function exportFileName(now: Date): string {
 }
 
 /** A user or session id from the path, or `null` when it is no positive integer Postgres can hold. */
-function serialIdOf(raw: string): number | null {
+export function serialIdOf(raw: string): number | null {
   if (!/^[1-9]\d{0,9}$/.test(raw)) return null
   const id = Number(raw)
   return id <= 2_147_483_647 ? id : null
+}
+
+/**
+ * A person row as the public demo's admin account may read it: no uploaded profile picture id or
+ * state, so the admin app shows initials and cannot tell whether a visitor uploaded one.
+ */
+function forPublicDemo(user: AdminUserRow): AdminUserRow {
+  return { ...user, pictureId: null, pictureState: null }
 }
 
 /**
@@ -137,12 +148,15 @@ function serialIdOf(raw: string): number | null {
  * `+routes.ts`: only an operator with a full session reaches them.
  *
  * - `GET /users?q=&role=&blocked=&sort=&page=` lists people: `{ users, total, page, pageSize }`.
- *   `sort` is `key:direction` rules, such as `name:asc,createdAt:desc`.
+ *   `sort` is `key:direction` rules, such as `name:asc,createdAt:desc`. The public demo's admin
+ *   account receives `pictureId: null` and `pictureState: null` for every row.
  * - `GET /users/:id` is one person: `{ user, methods, sessions, groups, audits }`. The public
- *   demo's admin account reads no subscriber's address in `audits` (`identifierForPublicDemo`).
+ *   demo's admin account reads no subscriber's address in `audits` (`identifierForPublicDemo`)
+ *   and receives `user` with `pictureId: null` and `pictureState: null`.
  * - `GET /users/pictures/:pictureId` is any person's profile picture, for the avatars of
  *   the operator area. It answers the bytes, not a redirect: the store is on the product's host,
- *   which this host's `img-src 'self'` does not allow.
+ *   which this host's `img-src 'self'` does not allow. The demo guard refuses the public demo's
+ *   admin account this route with 403 `DEMO_REFUSED`.
  * - `GET /users/:id/data-exports` is the person's data exports: `{ exports }`, their
  *   status, size and dates. The operator never gets the file: it holds the person's private notes.
  * - `GET /users/export.csv?q=&role=&blocked=&sort=` is every person the filter matches, on all its
@@ -150,9 +164,12 @@ function serialIdOf(raw: string): number | null {
  *   it answers 403 unless `Sec-Fetch-Site` is `same-origin`: the session cookie is `SameSite=Lax`,
  *   which another site's link or top-level navigation still carries.
  * - `POST /users/:id/block`, `/unblock`, `/sessions/end`, `/password-reset`, `/guest/delete`
- *   (a guest account only, deleted at once; the audit row is the operator's) and
+ *   (a guest account only, deleted at once; the audit row is the operator's),
+ *   `/totp/reset` (ends all sessions, 409 without a confirmed authenticator),
  *   `/telegram/unlink` (409 when none is linked) and `/picture/remove` (409 when
- *   there is none; the worker deletes the file) take no body and answer `{ user }`.
+ *   there is none; the worker deletes the file; refused with 403 `DEMO_REFUSED` for the public
+ *   demo's admin account) take no body and answer `{ user }` (with `pictureId: null` and
+ *   `pictureState: null` for the public demo's admin account).
  *   `/sessions/:sessionId/end` ends one session. `/role` takes `{ role }`.
  *   They ask for no fresh password or code: the owner chose the audit trail over a confirmation
  *   password (2026-10-15). Each writes an audit row on the person naming the operator. Block
@@ -197,7 +214,7 @@ export function createAdminUsersRoutes(
       emit(
         new UserSignedOutEvent({
           userId: targetId,
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
     }
@@ -206,17 +223,19 @@ export function createAdminUsersRoutes(
       emit(
         new UserProfileUpdatedEvent({
           user: profile,
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
     }
-    return c.json({ user })
+    return c.json({ user: user && c.get(`publicDemoAdmin`) ? forPublicDemo(user) : user })
   }
 
   const route = new Hono<APIContext>()
     .get(`/users`, dependencies.limit, async (c) => {
       const filter = parseAdminUserFilter(new URL(c.req.url).searchParams)
-      return c.json(await admin.list(filter))
+      const list = await admin.list(filter)
+      if (!c.get(`publicDemoAdmin`)) return c.json(list)
+      return c.json({ ...list, users: list.users.map(forPublicDemo) })
     })
     // Before `/users/:id`, which would otherwise take `export.csv` as an id.
     .get(`/users/export.csv`, dependencies.limit, async (c) => {
@@ -269,7 +288,7 @@ export function createAdminUsersRoutes(
         ...row,
         identifier: identifierForPublicDemo(row.eventType, row.identifier),
       }))
-      return c.json({ ...detail, audits })
+      return c.json({ ...detail, user: forPublicDemo(detail.user), audits })
     })
     .get(`/users/pictures/:pictureId`, dependencies.limit, async (c) => {
       const pictureId = c.req.param(`pictureId`)

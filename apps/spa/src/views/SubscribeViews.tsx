@@ -10,15 +10,15 @@ import {
   SubscribeForm,
   SubscriptionConfirmScreen,
   UnsubscribeScreen,
-} from "@ui/subscribe-screen.tsx"
-import { useSiteText } from "@ui/site-text.ts"
+} from "@ui/newsletter/subscribe-screen.tsx"
+import { useSiteText } from "@ui/newsletter/site-text.ts"
 import { Turnstile } from "@spy4x/preact-ui/turnstile"
 import { BOT_CHECK_ACTIONS } from "@domain/identity"
 import { botCheckProps, refuseBotCheck } from "../state/bot-check.ts"
 import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
-import { subscribersApi, type TokenStep } from "../state/subscribers.ts"
+import { createSubscribeSender, subscribersApi, type TokenStep } from "../state/subscribers.ts"
 
-/** Wires `SubscribeForm` to `subscribersApi.subscribe`, for the default list. */
+/** Wires `SubscribeForm` to {@link createSubscribeSender}, for the default list. */
 export function SubscribeView() {
   const text = useSiteText()
   const { t } = text
@@ -27,16 +27,12 @@ export function SubscribeView() {
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [sent, setSent] = useState(false)
-  // Asked for when the form opens: the API mails only for a ticket at least a moment old.
-  const [ticket, setTicket] = useState<string | null>(null)
-  useEffect(() => {
-    subscribersApi.ticket().then(setTicket)
-  }, [])
+  const [send] = useState(() => createSubscribeSender(subscribersApi))
 
   const submit = async (honeypot: string) => {
     setError(null)
     setPending(true)
-    const result = await subscribersApi.subscribe(email, DEFAULT_SUBSCRIBER_LIST, honeypot, ticket)
+    const result = await send(email, DEFAULT_SUBSCRIBER_LIST, honeypot)
     setPending(false)
     if (!result.ok) {
       if (!refuseBotCheck(BOT_CHECK_ACTIONS.subscribe, result.refusal)) {

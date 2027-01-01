@@ -9,9 +9,11 @@ import { anyPicture, readablePicture, setUserPicture } from "@server/auth/profil
 import { cleanUpAttachments } from "@server/attachments/cleanup.ts"
 import { createFileStore, type ObjectStore } from "@server/files/files.ts"
 import {
+  cancelUpload,
   type LedgerUpload,
   reserveUpload,
   settleUpload,
+  unclaimUpload,
   uploadsInLastHour,
 } from "@server/files/upload-ledger.ts"
 import { PostgresAttachmentRepository } from "@server/attachments/postgres-attachment-repository.ts"
@@ -40,7 +42,7 @@ async function givePicture(sql: postgres.Sql, userId: number): Promise<string> {
   return id
 }
 
-/** Marks picture `id` processed into one WebP width, as the worker would (#464). */
+/** Marks picture `id` processed into one WebP width, as the worker would. */
 async function processed(sql: postgres.Sql, id: string) {
   await sql`UPDATE images SET processed_at = now() WHERE id = ${id}`
   await sql`
@@ -214,15 +216,63 @@ Deno.test("profile pictures against Postgres", async (t) => {
         await reserveUpload(sql, picture, ATTACHMENT_UPLOAD_BUDGET)
         const attachment = { ...pictureUpload(editor), recordKind: `note`, recordId: note.id }
         await reserveUpload(sql, attachment, ATTACHMENT_UPLOAD_BUDGET)
-        const asNote = { recordKind: `note` }
+        const asNote = { recordKind: `note`, recordTable: `notes`, groupId }
 
         expect(await settleUpload(sql, picture.id, editor, asNote)).toBe(null)
         expect(await settleUpload(sql, attachment.id, editor, `picture`)).toBe(null)
-        expect(await settleUpload(sql, attachment.id, editor, { recordKind: `task` })).toBe(null)
+        expect(await settleUpload(sql, attachment.id, editor, { ...asNote, recordKind: `task` }))
+          .toBe(null)
         expect(await settleUpload(sql, picture.id, owner, `picture`)).toBe(null)
         expect((await settleUpload(sql, picture.id, editor, `picture`))?.id).toBe(picture.id)
         expect(await settleUpload(sql, picture.id, editor, `picture`)).toBe(null)
         expect((await settleUpload(sql, attachment.id, editor, asNote))?.id).toBe(attachment.id)
+      },
+    )
+
+    await t.step(
+      "unclaimUpload restores a settled non-cancelled upload only for its owner and purpose, and never restores a cancelled one",
+      async () => {
+        const { editor, owner, groupId } = await team(sql)
+        const other = await team(sql)
+        const note = (await new PostgresNoteRepository(sql).create(
+          { groupId, id: uuidV7(), title: "Retry", body: "" },
+          owner,
+          null,
+        )).note
+        const asNote = { recordKind: `note`, recordTable: `notes`, groupId }
+        const otherGroup = { recordKind: `note`, recordTable: `notes`, groupId: other.groupId }
+
+        // Settled attachment upload: wrong user / group / kind / purpose leave it settled.
+        const attachment = { ...pictureUpload(editor), recordKind: `note`, recordId: note.id }
+        await reserveUpload(sql, attachment, ATTACHMENT_UPLOAD_BUDGET)
+        expect((await settleUpload(sql, attachment.id, editor, asNote))?.id).toBe(attachment.id)
+        await unclaimUpload(sql, attachment.id, owner, asNote)
+        await unclaimUpload(sql, attachment.id, editor, otherGroup)
+        await unclaimUpload(sql, attachment.id, editor, { ...asNote, recordKind: `task` })
+        await unclaimUpload(sql, attachment.id, editor, `picture`)
+        expect(await settleUpload(sql, attachment.id, editor, asNote)).toBe(null)
+        // Matching user and purpose clears settled_at so retry succeeds.
+        await unclaimUpload(sql, attachment.id, editor, asNote)
+        expect((await settleUpload(sql, attachment.id, editor, asNote))?.id).toBe(attachment.id)
+
+        // Cancelled attachment upload: unclaimUpload leaves it settled.
+        await cancelUpload(sql, attachment.id, editor, asNote)
+        await unclaimUpload(sql, attachment.id, editor, asNote)
+        expect(await settleUpload(sql, attachment.id, editor, asNote)).toBe(null)
+
+        // Cancelled picture upload via picturesAccess.release (createPictureStore): sets cancelled_at
+        // so unclaimUpload never restores it.
+        const pictures = createPictureStore(new AppDbBase({ sql }))
+        const picture = pictureUpload(editor)
+        await pictures.reserve(picture, ATTACHMENT_UPLOAD_BUDGET)
+        expect((await pictures.claim(picture.id, editor))?.id).toBe(picture.id)
+        await pictures.release(picture.id, editor)
+        const [picRow] = await sql<{ cancelledAt: Date | null }[]>`
+          SELECT cancelled_at FROM file_uploads WHERE id = ${picture.id}
+        `
+        expect(picRow.cancelledAt).not.toBe(null)
+        await pictures.unclaim(picture.id, editor)
+        expect(await pictures.claim(picture.id, editor)).toBe(null)
       },
     )
 

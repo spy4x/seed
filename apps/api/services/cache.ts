@@ -1,3 +1,4 @@
+import { logger } from "./log.ts"
 import { RedisKvStore } from "@spy4x/server/kv"
 import type { Type } from "arktype"
 import { User } from "@domain/identity"
@@ -14,8 +15,21 @@ import { createCacheService } from "./cache-service.ts"
 export const kv = await RedisKvStore.connect(config.kv.hostname, config.kv.port, "api", {
   password: config.kv.password,
 })
-console.log(`✅ Connected to KV`)
+logger.info(`✅ Connected to KV`)
 const cacheService = createCacheService(kv)
+
+/**
+ * Dedicated key prefix for the Telegram bot, disjoint from `api:` so `failOpen`'s `kv.reset()`
+ * (`SCAN MATCH api:*`) never wipes `telegram:update:<id>` dedup keys across restarts or errors.
+ */
+export const TELEGRAM_KV_PREFIX = `api-telegram`
+
+/** Opens the Telegram bot's Valkey store under {@link TELEGRAM_KV_PREFIX}. */
+export function connectTelegramKv(): Promise<RedisKvStore> {
+  return RedisKvStore.connect(config.kv.hostname, config.kv.port, TELEGRAM_KV_PREFIX, {
+    password: config.kv.password,
+  })
+}
 
 function buildMethods<T>(prefix: string, schema?: Type) {
   return buildMethodsBase<T>(cacheService, prefix, ONE_MONTH_IN_SECONDS, schema)

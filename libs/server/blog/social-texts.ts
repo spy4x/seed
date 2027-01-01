@@ -66,7 +66,8 @@ function xText(title: string, opening: string, url: string): string {
 /**
  * The text a sharing channel of `kind` gets, or `null` for a kind that takes no pasted text:
  * Dev.to and Hashnode copy the whole post, and Reddit and Hacker News take a title and a link.
- * Mastodon and Bluesky take X's short text; a newsletter and any other channel, LinkedIn's.
+ * Mastodon and Bluesky take X's short text; YouTube, a newsletter and any other channel,
+ * LinkedIn's.
  */
 export function channelText(
   kind: BlogChannelKind,

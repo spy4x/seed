@@ -1,4 +1,5 @@
 import {
+  GuestReminderKind,
   PictureCancelCommand,
   PictureConfirmCommand,
   PictureRemoveCommand,
@@ -30,14 +31,16 @@ import {
 } from "../features/attachments/attachments.ts"
 import { attachmentDependencies } from "./attachment-dependencies.ts"
 import { queryBus } from "@api/services/queryBus.ts"
-import { subscribe } from "@api/services/eventBus.ts"
-import { sql } from "@api/services/db.ts"
-import { log } from "@api/services/log.ts"
+import { eventBus, subscribe } from "@api/services/eventBus.ts"
+import { db, sql } from "@api/services/db.ts"
+import { createGuestGate } from "@api/cqrs/guest-gate.ts"
+import { log, logger } from "@api/services/log.ts"
 import { config } from "@api/services/config.ts"
 import { createIdempotencyMiddleware, PostgresIdempotencyStore } from "@spy4x/server/idempotency"
 import { entitlementGate } from "@api/cqrs/entitlements.ts"
 import { useCommandMiddleware } from "@api/cqrs/command-middleware.ts"
 import {
+  FeedbackSendCommand,
   OnboardingMarkCommand,
   PreferencesDeviceCommand,
   PreferencesSaveCommand,
@@ -63,6 +66,12 @@ import {
   GroupGetQuery,
   GroupImportCheckQuery,
   GroupImportCommand,
+  GroupImportLimitsQuery,
+  GroupImportUploadCheckQuery,
+  GroupImportUploadDeleteCommand,
+  GroupImportUploadImportCommand,
+  GroupImportUploadPartCommand,
+  GroupImportUploadStartCommand,
   GroupInvitationAcceptCommand,
   GroupInvitationCreateCommand,
   GroupInvitationDeclineCommand,
@@ -93,52 +102,127 @@ import {
   createMyInvitationsHandler,
 } from "../features/groups/invitations.ts"
 import { invitationDependencies } from "./invitation-dependencies.ts"
-import { userProfileUpdateHandler } from "@api/cqrs/command-handlers/user-profile-update.ts"
-import { userProfileGetHandler } from "@api/cqrs/query-handlers/user-profile-get.ts"
-import { pushRegisterHandler } from "@api/cqrs/command-handlers/push-register.ts"
-import { pushRemoveHandler } from "@api/cqrs/command-handlers/push-remove.ts"
-import { pushListHandler } from "@api/cqrs/query-handlers/push-list.ts"
-import { onboardingGetHandler } from "@api/cqrs/query-handlers/onboarding-get.ts"
-import { onboardingMarkHandler } from "@api/cqrs/command-handlers/onboarding-mark.ts"
-import { preferencesGetHandler } from "@api/cqrs/query-handlers/preferences-get.ts"
-import { preferencesSaveHandler } from "@api/cqrs/command-handlers/preferences-save.ts"
-import { preferencesDeviceHandler } from "@api/cqrs/command-handlers/preferences-device.ts"
-import { weeklyDigestGetHandler } from "@api/cqrs/query-handlers/weekly-digest-get.ts"
-import { weeklyDigestSaveHandler } from "@api/cqrs/command-handlers/weekly-digest-save.ts"
-import { groupCreateHandler } from "@api/cqrs/command-handlers/group-create.ts"
-import { groupExportHandler, groupImportHandler } from "@api/cqrs/command-handlers/group-files.ts"
-import { groupImportCheckHandler } from "@api/cqrs/query-handlers/group-import-check.ts"
-import { groupGetHandler } from "@api/cqrs/query-handlers/group-get.ts"
-import { groupListHandler } from "@api/cqrs/query-handlers/group-list.ts"
-import { groupSelectHandler } from "@api/cqrs/command-handlers/group-select.ts"
-import { groupRenameHandler } from "@api/cqrs/command-handlers/group-rename.ts"
-import { groupUpdateDetailsHandler } from "@api/cqrs/command-handlers/group-update-details.ts"
-import { groupDeleteHandler } from "@api/cqrs/command-handlers/group-delete.ts"
-import { groupRestoreHandler } from "@api/cqrs/command-handlers/group-restore.ts"
-import { groupDeletedListHandler } from "@api/cqrs/query-handlers/group-deleted-list.ts"
-import { groupSelectedHandler } from "@api/cqrs/query-handlers/group-selected.ts"
-import { groupChangesHandler } from "@api/cqrs/query-handlers/group-changes.ts"
-import { groupMembersHandler } from "@api/cqrs/query-handlers/group-members.ts"
+import { createUserProfileGetHandler } from "@api/cqrs/query-handlers/user-profile-get.ts"
+import { createUserProfileUpdateHandler } from "../features/profile/handlers.ts"
+import {
+  createPushListHandler,
+  createPushRegisterHandler,
+  createPushRemoveHandler,
+} from "../features/push/handlers.ts"
+import {
+  createOnboardingGetHandler,
+  createOnboardingMarkHandler,
+} from "../features/onboarding/handlers.ts"
+import {
+  createPreferencesDeviceHandler,
+  createPreferencesGetHandler,
+  createPreferencesSaveHandler,
+} from "../features/preferences/handlers.ts"
+import {
+  createWeeklyDigestGetHandler,
+  createWeeklyDigestSaveHandler,
+} from "../features/weekly-digest/handlers.ts"
+import { createFeedbackSendHandler } from "../features/feedback/handlers.ts"
+import { feedbackDependencies } from "./feedback-dependencies.ts"
+import {
+  createGroupChangesHandler,
+  createGroupCreateHandler,
+  createGroupDeletedListHandler,
+  createGroupDeleteHandler,
+  createGroupGetHandler,
+  createGroupLeaveHandler,
+  createGroupListHandler,
+  createGroupMemberRemoveHandler,
+  createGroupMemberRoleHandler,
+  createGroupMembersHandler,
+  createGroupMoveAllHandler,
+  createGroupRenameHandler,
+  createGroupRestoreHandler,
+  createGroupSelectedHandler,
+  createGroupSelectHandler,
+  createGroupUpdateDetailsHandler,
+} from "../features/groups/handlers.ts"
+import {
+  createGroupExportHandler,
+  createGroupImportCheckHandler,
+  createGroupImportHandler,
+  createGroupImportLimitsHandler,
+  createGroupImportUploadCheckHandler,
+  createGroupImportUploadDeleteHandler,
+  createGroupImportUploadImportHandler,
+  createGroupImportUploadPartHandler,
+  createGroupImportUploadStartHandler,
+} from "../features/groups/files.ts"
+import { createGroupActivityHandler } from "../features/groups/activity.ts"
+import { wireGroupTransferHandler } from "./command-handlers/group-transfer-wiring.ts"
+import { groupFileDependencies } from "./group-file-dependencies.ts"
+import { freeGroupCap, groupPlanOf } from "./free-group-cap.ts"
+import { signIn } from "@api/services/auth.ts"
+import { getWebPush } from "@api/services/webPush.ts"
+import {
+  createNotificationListHandler,
+  createNotificationMarkAllReadHandler,
+  createNotificationMarkReadHandler,
+  createNotificationUnreadCountHandler,
+} from "../features/notifications/handlers.ts"
+import {
+  createImportCancelHandler,
+  createImportCheckHandler,
+  createImportCommitHandler,
+  createImportCreateHandler,
+  createImportGetHandler,
+  createImportListHandler,
+  createImportMayCreateHandler,
+  createImportOptionsHandler,
+  createImportUndoHandler,
+} from "../features/imports/handlers.ts"
+import { importDependencies } from "./import-dependencies.ts"
+import {
+  createTagCreateHandler,
+  createTagDeleteHandler,
+  createTagGetHandler,
+  createTagListHandler,
+  createTagUpdateHandler,
+} from "../features/tags/handlers.ts"
+import { tagDependencies } from "./tag-dependencies.ts"
+import {
+  createNoteCreateHandler,
+  createNoteDeleteHandler,
+  createNoteGetHandler,
+  createNoteListHandler,
+  createNoteLocateHandler,
+  createNoteMoveHandler,
+  createNoteRestoreHandler,
+  createNoteSearchHandler,
+  createNoteUpdateHandler,
+} from "../features/notes/handlers.ts"
+import { createNoteSearchLimit } from "../features/notes/search-rate-limit.ts"
+import { createRedisRateLimitStore } from "@spy4x/server/kv"
+import { kv } from "@api/services/cache.ts"
+import {
+  createNoteAddedWidgetHandler,
+  createNoteSeriesWidgetHandler,
+  createNoteTotalWidgetHandler,
+} from "../features/notes/widgets.ts"
+import { noteDependencies, noteWidgetDependencies } from "./note-dependencies.ts"
+import {
+  createBillingCheckoutHandler,
+  createBillingGetHandler,
+  createBillingPortalHandler,
+  createBillingPurchaseHandler,
+  createBillingTrialHandler,
+} from "../features/billing/handlers.ts"
+import {
+  createPersonalBillingCheckoutHandler,
+  createPersonalBillingPortalHandler,
+} from "../features/billing/personal-handlers.ts"
+import { billingDependencies, personalBillingDependencies } from "./billing-dependencies.ts"
 import {
   NotificationListQuery,
   NotificationMarkAllReadCommand,
   NotificationMarkReadCommand,
   NotificationUnreadCountQuery,
 } from "@domain/notifications"
-import {
-  notificationListHandler,
-  notificationUnreadCountHandler,
-} from "@api/cqrs/query-handlers/notifications.ts"
-import {
-  notificationMarkAllReadHandler,
-  notificationMarkReadHandler,
-} from "@api/cqrs/command-handlers/notifications.ts"
-import { groupActivityHandler } from "@api/cqrs/query-handlers/group-activity.ts"
-import { groupMemberRoleHandler } from "@api/cqrs/command-handlers/group-member-role.ts"
-import { groupMemberRemoveHandler } from "@api/cqrs/command-handlers/group-member-remove.ts"
-import { groupLeaveHandler } from "@api/cqrs/command-handlers/group-leave.ts"
-import { groupMoveAllHandler } from "@api/cqrs/command-handlers/group-move-all.ts"
-import { groupTransferHandler } from "@api/cqrs/command-handlers/group-transfer.ts"
 import {
   NoteAddedWidgetQuery,
   NoteCreateCommand,
@@ -167,66 +251,35 @@ import {
   ImportCreateCommand,
   ImportGetQuery,
   ImportListQuery,
+  ImportMayCreateQuery,
   ImportOptionsCommand,
   ImportUndoCommand,
 } from "@domain/imports"
 import {
-  importCancelHandler,
-  importCommitHandler,
-  importCreateHandler,
-  importOptionsHandler,
-  importUndoHandler,
-} from "@api/cqrs/command-handlers/imports.ts"
-import {
-  importCheckHandler,
-  importGetHandler,
-  importListHandler,
-} from "@api/cqrs/query-handlers/imports.ts"
-import { tagCreateHandler } from "@api/cqrs/command-handlers/tag-create.ts"
-import { tagUpdateHandler } from "@api/cqrs/command-handlers/tag-update.ts"
-import { tagDeleteHandler } from "@api/cqrs/command-handlers/tag-delete.ts"
-import { tagListHandler } from "@api/cqrs/query-handlers/tag-list.ts"
-import { tagGetHandler } from "@api/cqrs/query-handlers/tag-get.ts"
-import { noteCreateHandler } from "@api/cqrs/command-handlers/note-create.ts"
-import { noteUpdateHandler } from "@api/cqrs/command-handlers/note-update.ts"
-import { noteDeleteHandler } from "@api/cqrs/command-handlers/note-delete.ts"
-import { noteRestoreHandler } from "@api/cqrs/command-handlers/note-restore.ts"
-import { noteMoveHandler } from "@api/cqrs/command-handlers/note-move.ts"
-import { noteListHandler } from "@api/cqrs/query-handlers/note-list.ts"
-import {
-  noteAddedWidgetHandler,
-  noteSeriesWidgetHandler,
-  noteTotalWidgetHandler,
-} from "@api/cqrs/query-handlers/note-widgets.ts"
-import { noteGetHandler } from "@api/cqrs/query-handlers/note-get.ts"
-import { noteLocateHandler } from "@api/cqrs/query-handlers/note-locate.ts"
-import { noteSearchHandler } from "@api/cqrs/query-handlers/note-search.ts"
-import {
   BillingCheckoutCommand,
   BillingGetQuery,
   BillingPortalCommand,
+  BillingPurchaseCommand,
   BillingTrialQuery,
+  PersonalBillingCheckoutCommand,
+  PersonalBillingPortalCommand,
 } from "@domain/billing"
-import { billingCheckoutHandler } from "@api/cqrs/command-handlers/billing-checkout.ts"
-import { billingPortalHandler } from "@api/cqrs/command-handlers/billing-portal.ts"
-import { billingGetHandler } from "@api/cqrs/query-handlers/billing-get.ts"
-import { billingTrialHandler } from "@api/cqrs/query-handlers/billing-trial.ts"
 import {
-  GroupOwnershipTransferredEvent,
   GroupSelectedEvent,
   OnboardingMarkedEvent,
   PreferencesUpdatedEvent,
   PushDevicesUpdatedEvent,
   UserProfileUpdatedEvent,
   UserSignedOutEvent,
+  WeeklyDigestUpdatedEvent,
 } from "@api/cqrs/events.ts"
 import { realtimeOnUserProfileUpdatedHandler } from "@api/cqrs/event-handlers/realtime-on-user-profile-updated.ts"
 import { realtimeOnGroupSelectedHandler } from "@api/cqrs/event-handlers/realtime-on-group-selected.ts"
 import { realtimeOnPushDevicesUpdatedHandler } from "@api/cqrs/event-handlers/realtime-on-push-devices-updated.ts"
 import { realtimeOnOnboardingMarkedHandler } from "@api/cqrs/event-handlers/realtime-on-onboarding-marked.ts"
 import { realtimeOnPreferencesUpdatedHandler } from "@api/cqrs/event-handlers/realtime-on-preferences-updated.ts"
+import { realtimeOnWeeklyDigestUpdatedHandler } from "@api/cqrs/event-handlers/realtime-on-weekly-digest-updated.ts"
 import { realtimeOnUserSignedOutHandler } from "@api/cqrs/event-handlers/realtime-on-user-signed-out.ts"
-import { pushOnOwnershipTransferredHandler } from "@api/cqrs/event-handlers/push-on-ownership-transferred.ts"
 
 // Audit rows have no listener: sign-up, sign-in, sign-out and the profile change write their
 // `auth_audits` row in the transaction of the change itself, so the change and its row are kept
@@ -241,19 +294,25 @@ import { pushOnOwnershipTransferredHandler } from "@api/cqrs/event-handlers/push
 //   request, so a failure here delays the close by one interval at most.
 // - The hint listeners are best-effort for the same reason. A hint a tab misses is caught up
 //   by the read the page makes whenever its socket opens again.
-// - The push to a group's new owner is a courtesy: the transfer is already committed, and the new
-//   owner sees it in their groups whether the push arrives or not.
 subscribe(UserSignedOutEvent, realtimeOnUserSignedOutHandler)
 subscribe(UserProfileUpdatedEvent, realtimeOnUserProfileUpdatedHandler)
 subscribe(PushDevicesUpdatedEvent, realtimeOnPushDevicesUpdatedHandler)
 subscribe(OnboardingMarkedEvent, realtimeOnOnboardingMarkedHandler)
 subscribe(PreferencesUpdatedEvent, realtimeOnPreferencesUpdatedHandler)
+subscribe(WeeklyDigestUpdatedEvent, realtimeOnWeeklyDigestUpdatedHandler)
 subscribe(GroupSelectedEvent, realtimeOnGroupSelectedHandler)
-subscribe(GroupOwnershipTransferredEvent, pushOnOwnershipTransferredHandler)
 
 // After the session gate (added where the bus is built), in the order `command-middleware.ts`
 // explains. The idempotency store needs the database, so it is attached here and not there.
 useCommandMiddleware(commandBus, {
+  guests: createGuestGate({
+    isGuest: (userId) => db.guests.isGuest(userId),
+    // A refused invite reminds the guest, once, to keep the account.
+    onRefused: (action, userId) =>
+      action === "invite"
+        ? signIn.guests.remind(userId, GuestReminderKind.Invite)
+        : Promise.resolve(),
+  }),
   idempotency: createIdempotencyMiddleware({
     store: new PostgresIdempotencyStore(sql),
     onStoreFailure: log,
@@ -261,26 +320,76 @@ useCommandMiddleware(commandBus, {
   entitlements: entitlementGate,
 })
 
-commandBus.register(UserProfileUpdateCommand, userProfileUpdateHandler)
-commandBus.register(PushRegisterCommand, pushRegisterHandler)
-commandBus.register(PushRemoveCommand, pushRemoveHandler)
-commandBus.register(OnboardingMarkCommand, onboardingMarkHandler)
-commandBus.register(PreferencesSaveCommand, preferencesSaveHandler)
-commandBus.register(PreferencesDeviceCommand, preferencesDeviceHandler)
-commandBus.register(WeeklyDigestSaveCommand, weeklyDigestSaveHandler)
-commandBus.register(GroupCreateCommand, groupCreateHandler)
-commandBus.register(GroupSelectCommand, groupSelectHandler)
-commandBus.register(GroupRenameCommand, groupRenameHandler)
-commandBus.register(GroupUpdateDetailsCommand, groupUpdateDetailsHandler)
-commandBus.register(GroupDeleteCommand, groupDeleteHandler)
-commandBus.register(GroupRestoreCommand, groupRestoreHandler)
-commandBus.register(GroupMemberRoleCommand, groupMemberRoleHandler)
-commandBus.register(GroupMemberRemoveCommand, groupMemberRemoveHandler)
-commandBus.register(GroupLeaveCommand, groupLeaveHandler)
-commandBus.register(GroupTransferCommand, groupTransferHandler)
-commandBus.register(GroupMoveAllCommand, groupMoveAllHandler)
-commandBus.register(GroupExportCommand, groupExportHandler)
-commandBus.register(GroupImportCommand, groupImportHandler)
+commandBus.register(
+  UserProfileUpdateCommand,
+  createUserProfileUpdateHandler({ db, emit: (event) => eventBus.emit(event) }),
+)
+commandBus.register(
+  PushRegisterCommand,
+  createPushRegisterHandler({ webPush: getWebPush, emit: (event) => eventBus.emit(event) }),
+)
+commandBus.register(
+  PushRemoveCommand,
+  createPushRemoveHandler({ webPush: getWebPush, emit: (event) => eventBus.emit(event) }),
+)
+commandBus.register(
+  OnboardingMarkCommand,
+  createOnboardingMarkHandler({ onboarding: db.onboarding, emit: (event) => eventBus.emit(event) }),
+)
+commandBus.register(
+  PreferencesSaveCommand,
+  createPreferencesSaveHandler({
+    preferences: db.preferences,
+    emit: (event) => eventBus.emit(event),
+  }),
+)
+commandBus.register(
+  PreferencesDeviceCommand,
+  createPreferencesDeviceHandler({ preferences: db.preferences }),
+)
+commandBus.register(
+  WeeklyDigestSaveCommand,
+  createWeeklyDigestSaveHandler({
+    weeklyDigest: db.weeklyDigest,
+    emit: (event) => eventBus.emit(event),
+  }),
+)
+commandBus.register(FeedbackSendCommand, createFeedbackSendHandler(feedbackDependencies))
+commandBus.register(GroupCreateCommand, createGroupCreateHandler(db.group, freeGroupCap))
+commandBus.register(
+  GroupSelectCommand,
+  createGroupSelectHandler(db.group, { emit: (event) => eventBus.emit(event) }),
+)
+commandBus.register(GroupRenameCommand, createGroupRenameHandler(db.group))
+commandBus.register(GroupUpdateDetailsCommand, createGroupUpdateDetailsHandler(db.group))
+commandBus.register(GroupDeleteCommand, createGroupDeleteHandler(db.group))
+commandBus.register(
+  GroupRestoreCommand,
+  createGroupRestoreHandler(db.group, { freeGroupCap, planOf: groupPlanOf }),
+)
+commandBus.register(GroupMemberRoleCommand, createGroupMemberRoleHandler(db.group))
+commandBus.register(GroupMemberRemoveCommand, createGroupMemberRemoveHandler(db.group))
+commandBus.register(GroupLeaveCommand, createGroupLeaveHandler(db.group))
+commandBus.register(GroupTransferCommand, wireGroupTransferHandler({ db, signIn }))
+commandBus.register(GroupMoveAllCommand, createGroupMoveAllHandler(db.group, db.groupData))
+commandBus.register(GroupExportCommand, createGroupExportHandler(groupFileDependencies))
+commandBus.register(GroupImportCommand, createGroupImportHandler(groupFileDependencies))
+commandBus.register(
+  GroupImportUploadStartCommand,
+  createGroupImportUploadStartHandler(groupFileDependencies),
+)
+commandBus.register(
+  GroupImportUploadPartCommand,
+  createGroupImportUploadPartHandler(groupFileDependencies),
+)
+commandBus.register(
+  GroupImportUploadImportCommand,
+  createGroupImportUploadImportHandler(groupFileDependencies),
+)
+commandBus.register(
+  GroupImportUploadDeleteCommand,
+  createGroupImportUploadDeleteHandler(groupFileDependencies),
+)
 commandBus.register(
   GroupInvitationCreateCommand,
   createInvitationCreateHandler(invitationDependencies),
@@ -301,61 +410,96 @@ commandBus.register(PictureSignCommand, createPictureSignHandler(pictureDependen
 commandBus.register(PictureConfirmCommand, createPictureConfirmHandler(pictureDependencies))
 commandBus.register(PictureCancelCommand, createPictureCancelHandler(pictureDependencies))
 commandBus.register(PictureRemoveCommand, createPictureRemoveHandler(pictureDependencies))
-commandBus.register(ImportCreateCommand, importCreateHandler)
-commandBus.register(ImportCommitCommand, importCommitHandler)
-commandBus.register(ImportOptionsCommand, importOptionsHandler)
-commandBus.register(ImportUndoCommand, importUndoHandler)
-commandBus.register(ImportCancelCommand, importCancelHandler)
-queryBus.register(ImportGetQuery, importGetHandler)
-queryBus.register(ImportListQuery, importListHandler)
-queryBus.register(ImportCheckQuery, importCheckHandler)
-commandBus.register(BillingCheckoutCommand, billingCheckoutHandler)
-commandBus.register(BillingPortalCommand, billingPortalHandler)
-queryBus.register(UserProfileGetQuery, userProfileGetHandler)
-queryBus.register(PushListQuery, pushListHandler)
-queryBus.register(OnboardingGetQuery, onboardingGetHandler)
-queryBus.register(PreferencesGetQuery, preferencesGetHandler)
-queryBus.register(WeeklyDigestGetQuery, weeklyDigestGetHandler)
-queryBus.register(GroupListQuery, groupListHandler)
-queryBus.register(GroupGetQuery, groupGetHandler)
-queryBus.register(GroupImportCheckQuery, groupImportCheckHandler)
-queryBus.register(GroupSelectedQuery, groupSelectedHandler)
-queryBus.register(GroupDeletedListQuery, groupDeletedListHandler)
-queryBus.register(GroupMembersQuery, groupMembersHandler)
-queryBus.register(GroupChangesQuery, groupChangesHandler)
-queryBus.register(GroupActivityQuery, groupActivityHandler)
+commandBus.register(ImportCreateCommand, createImportCreateHandler(importDependencies))
+commandBus.register(ImportCommitCommand, createImportCommitHandler(importDependencies))
+commandBus.register(ImportOptionsCommand, createImportOptionsHandler(importDependencies))
+commandBus.register(ImportUndoCommand, createImportUndoHandler(importDependencies))
+commandBus.register(ImportCancelCommand, createImportCancelHandler(importDependencies))
+queryBus.register(ImportGetQuery, createImportGetHandler(importDependencies))
+queryBus.register(ImportMayCreateQuery, createImportMayCreateHandler(importDependencies))
+queryBus.register(ImportListQuery, createImportListHandler(importDependencies))
+queryBus.register(ImportCheckQuery, createImportCheckHandler(importDependencies))
+commandBus.register(BillingCheckoutCommand, createBillingCheckoutHandler(billingDependencies))
+commandBus.register(BillingPortalCommand, createBillingPortalHandler(billingDependencies))
+commandBus.register(BillingPurchaseCommand, createBillingPurchaseHandler(billingDependencies))
+commandBus.register(
+  PersonalBillingCheckoutCommand,
+  createPersonalBillingCheckoutHandler(personalBillingDependencies),
+)
+commandBus.register(
+  PersonalBillingPortalCommand,
+  createPersonalBillingPortalHandler(personalBillingDependencies),
+)
+queryBus.register(UserProfileGetQuery, createUserProfileGetHandler(db))
+queryBus.register(PushListQuery, createPushListHandler({ webPush: getWebPush }))
+queryBus.register(OnboardingGetQuery, createOnboardingGetHandler({ onboarding: db.onboarding }))
+queryBus.register(PreferencesGetQuery, createPreferencesGetHandler({ preferences: db.preferences }))
+queryBus.register(
+  WeeklyDigestGetQuery,
+  createWeeklyDigestGetHandler({ weeklyDigest: db.weeklyDigest }),
+)
+queryBus.register(GroupListQuery, createGroupListHandler(db.group))
+queryBus.register(GroupGetQuery, createGroupGetHandler(db.group))
+queryBus.register(GroupImportCheckQuery, createGroupImportCheckHandler(groupFileDependencies))
+queryBus.register(GroupImportLimitsQuery, createGroupImportLimitsHandler(groupFileDependencies))
+queryBus.register(
+  GroupImportUploadCheckQuery,
+  createGroupImportUploadCheckHandler(groupFileDependencies),
+)
+queryBus.register(GroupSelectedQuery, createGroupSelectedHandler(db.group))
+queryBus.register(GroupDeletedListQuery, createGroupDeletedListHandler(db.group))
+queryBus.register(GroupMembersQuery, createGroupMembersHandler(db.group))
+queryBus.register(GroupChangesQuery, createGroupChangesHandler(db.group, db.groupChanges))
+queryBus.register(GroupActivityQuery, createGroupActivityHandler(db.group, db.groupActivity))
 queryBus.register(GroupInvitationsQuery, createInvitationListHandler(invitationDependencies))
 queryBus.register(InvitationPreviewQuery, createInvitationPreviewHandler(invitationDependencies))
 queryBus.register(MyInvitationsQuery, createMyInvitationsHandler(invitationDependencies))
-queryBus.register(BillingGetQuery, billingGetHandler)
-queryBus.register(BillingTrialQuery, billingTrialHandler)
-queryBus.register(NotificationListQuery, notificationListHandler)
-queryBus.register(NotificationUnreadCountQuery, notificationUnreadCountHandler)
-commandBus.register(NotificationMarkReadCommand, notificationMarkReadHandler)
-commandBus.register(NotificationMarkAllReadCommand, notificationMarkAllReadHandler)
+queryBus.register(BillingGetQuery, createBillingGetHandler(billingDependencies))
+queryBus.register(BillingTrialQuery, createBillingTrialHandler(billingDependencies))
+queryBus.register(NotificationListQuery, createNotificationListHandler(db.notification))
+queryBus.register(
+  NotificationUnreadCountQuery,
+  createNotificationUnreadCountHandler(db.notification),
+)
+commandBus.register(
+  NotificationMarkReadCommand,
+  createNotificationMarkReadHandler(db.notification),
+)
+commandBus.register(
+  NotificationMarkAllReadCommand,
+  createNotificationMarkAllReadHandler(db.notification),
+)
 
 // Tags stay on with NOTES=false: a product tags its own records without the notes.
-commandBus.register(TagCreateCommand, tagCreateHandler)
-commandBus.register(TagUpdateCommand, tagUpdateHandler)
-commandBus.register(TagDeleteCommand, tagDeleteHandler)
-queryBus.register(TagListQuery, tagListHandler)
-queryBus.register(TagGetQuery, tagGetHandler)
+commandBus.register(TagCreateCommand, createTagCreateHandler(tagDependencies))
+commandBus.register(TagUpdateCommand, createTagUpdateHandler(tagDependencies))
+commandBus.register(TagDeleteCommand, createTagDeleteHandler(tagDependencies))
+queryBus.register(TagListQuery, createTagListHandler(tagDependencies))
+queryBus.register(TagGetQuery, createTagGetHandler(tagDependencies))
 
 // The notes example: off with NOTES=false, and then the buses refuse every note and note-widget
 // command and query as one with no handler.
 if (config.notes.on) {
-  commandBus.register(NoteCreateCommand, noteCreateHandler)
-  commandBus.register(NoteUpdateCommand, noteUpdateHandler)
-  commandBus.register(NoteDeleteCommand, noteDeleteHandler)
-  commandBus.register(NoteRestoreCommand, noteRestoreHandler)
-  commandBus.register(NoteMoveCommand, noteMoveHandler)
-  queryBus.register(NoteListQuery, noteListHandler)
-  queryBus.register(NoteGetQuery, noteGetHandler)
-  queryBus.register(NoteLocateQuery, noteLocateHandler)
-  queryBus.register(NoteSearchQuery, noteSearchHandler)
-  queryBus.register(NoteTotalWidgetQuery, noteTotalWidgetHandler)
-  queryBus.register(NoteAddedWidgetQuery, noteAddedWidgetHandler)
-  queryBus.register(NoteSeriesWidgetQuery, noteSeriesWidgetHandler)
+  commandBus.register(NoteCreateCommand, createNoteCreateHandler(noteDependencies))
+  commandBus.register(NoteUpdateCommand, createNoteUpdateHandler(noteDependencies))
+  commandBus.register(NoteDeleteCommand, createNoteDeleteHandler(noteDependencies))
+  commandBus.register(NoteRestoreCommand, createNoteRestoreHandler(noteDependencies))
+  commandBus.register(NoteMoveCommand, createNoteMoveHandler(noteDependencies))
+  queryBus.register(NoteListQuery, createNoteListHandler(noteDependencies))
+  queryBus.register(NoteGetQuery, createNoteGetHandler(noteDependencies))
+  queryBus.register(NoteLocateQuery, createNoteLocateHandler(noteDependencies))
+  queryBus.register(
+    NoteSearchQuery,
+    createNoteSearchHandler({
+      notes: noteDependencies.notes,
+      searchAllowed: createNoteSearchLimit({
+        store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
+      }),
+    }),
+  )
+  queryBus.register(NoteTotalWidgetQuery, createNoteTotalWidgetHandler(noteWidgetDependencies))
+  queryBus.register(NoteAddedWidgetQuery, createNoteAddedWidgetHandler(noteWidgetDependencies))
+  queryBus.register(NoteSeriesWidgetQuery, createNoteSeriesWidgetHandler(noteWidgetDependencies))
 }
 
 // Attachments, on every kind the product serves (`attachmentKinds`): the notes' kind only while
@@ -381,4 +525,4 @@ if (attachmentDependencies.kinds.length > 0) {
   )
 }
 
-console.log("✅ CQRS handlers initialized")
+logger.info("✅ CQRS handlers initialized")

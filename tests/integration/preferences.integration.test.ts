@@ -11,6 +11,7 @@ import {
   readAdminPreferences,
   recordFirstDevice,
 } from "@server/auth/preferences.ts"
+import { readMailReader } from "@server/mail/reader.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -162,6 +163,33 @@ Deno.test(`preferences: the first device is kept, a later one changes nothing`, 
     expect(saved.ok).toBe(true)
   })
 })
+
+Deno.test(`preferences: a bare German device language sets the first locale and mail language`, async () => {
+  await withSchema(async (sql) => {
+    const userId = await insertUser(sql)
+
+    await recordFirstDevice(sql, userId, { timeZone: ``, locale: `de` })
+    expect((await readAdminPreferences(sql, userId)).firstLocale).toBe(`de-DE`)
+    expect((await readMailReader(sql, userId)).language).toBe(`de`)
+
+    // Filling the missing zone must leave the first locale alone.
+    await recordFirstDevice(sql, userId, { timeZone: `Europe/Paris`, locale: `fr-FR` })
+    expect((await readAdminPreferences(sql, userId)).firstLocale).toBe(`de-DE`)
+  })
+})
+
+for (const locale of [`zz`, `de_DE`, ``, `und`, `de-XX`]) {
+  Deno.test(`preferences: device locale "${locale}" leaves room for a later valid locale`, async () => {
+    await withSchema(async (sql) => {
+      const userId = await insertUser(sql)
+      await recordFirstDevice(sql, userId, { timeZone: `UTC`, locale })
+      expect((await readAdminPreferences(sql, userId)).firstLocale).toBeNull()
+
+      await recordFirstDevice(sql, userId, { timeZone: `UTC`, locale: `fr-FR` })
+      expect((await readAdminPreferences(sql, userId)).firstLocale).toBe(`fr-FR`)
+    })
+  })
+}
 
 Deno.test(`preferences: an unknown zone from a device is kept as nothing`, async () => {
   await withSchema(async (sql) => {

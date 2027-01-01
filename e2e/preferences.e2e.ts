@@ -1,3 +1,5 @@
+import { seedGroup } from "./fixtures/commands.ts"
+import { seedNote } from "./fixtures/notes.ts"
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { openProfile, signIn } from "./fixtures/app.ts"
@@ -10,7 +12,7 @@ import { payForGroup, signUpWithCode } from "./fixtures/sign-up.ts"
  * the phone dark, and a time zone picked on the laptop, saved as it is picked, shows on the phone
  * without a reload. The laptop, now in another zone than the one picked, offers to switch back. A
  * region format and a clock saved on the profile write the dates on other screens and in the admin
- * app. A save refused because another device saved first is covered by `libs/ui/preferences.test.tsx`.
+ * app. A save refused because another device saved first is covered by `libs/ui/profile/preferences.test.tsx`.
  */
 
 /**
@@ -116,7 +118,6 @@ test.describe("preferences across devices", () => {
   })
 
   test("a region format and clock saved on the profile write the dates on other screens and in the admin app", async ({ browser, request }) => {
-    test.setTimeout(90_000)
     const email = `e2e-preferences-format-${uuidV7().slice(-8)}@example.com`
     let device: BrowserContext | null = null
     let admin: BrowserContext | null = null
@@ -136,18 +137,15 @@ test.describe("preferences across devices", () => {
       device = await browser.newContext({ timezoneId: "Europe/Berlin", locale: "en-GB" })
       const page = await openOnDevice(device, email, "region")
       const groupId = uuidV7()
-      const group = await page.request.post(`${appBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Format team" },
-      })
-      expect(group.status(), await group.text()).toBe(201)
+      await seedGroup(page.request, headers, { id: groupId, name: "Format team" })
       await payForGroup(page.request, appBase, groupId)
       const noteId = uuidV7()
-      const note = await page.request.post(`${appBase}/api/groups/${groupId}/notes`, {
-        headers,
-        data: { id: noteId, title: "Trip", body: "passport" },
+      await seedNote(page.request, headers, {
+        groupId,
+        id: noteId,
+        title: "Trip",
+        body: "passport",
       })
-      expect(note.status(), await note.text()).toBe(201)
       const example = page.locator("[data-e2e=preferences-example]")
       await expect(example).toContainText(ENGLISH_FULL)
 

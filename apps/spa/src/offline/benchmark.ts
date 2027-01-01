@@ -11,6 +11,7 @@ function timedCopy(
   return {
     cursor: (groupId) => copy.cursor(groupId),
     read: (kind, groupId) => copy.read(kind, groupId),
+    get: (kind, groupId, id) => copy.get!(kind, groupId, id),
     apply: (...args) => copy.apply(...args),
     async replace(...args) {
       const start = performance.now()
@@ -49,7 +50,7 @@ export const benchmarkLocalData: BenchmarkLocalData = {
       copy: openChangesCopy(userId),
       fetch: () => Promise.reject(new Error(`The benchmark reads the device only`)),
     })
-    return { notes: await copy.notes.readNotes(groupId), tags: await copy.tags.readTags(groupId) }
+    return { notes: await copy.notes.read(groupId), tags: await copy.tags.read(groupId) }
   },
-  dropCopy: (userId, groupId) => openChangesCopy(userId).drop(groupId),
+  dropCopy: (userId, groupId) => changesLock(userId)(() => openChangesCopy(userId).drop(groupId)),
 }

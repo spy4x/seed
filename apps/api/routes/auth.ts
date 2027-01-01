@@ -7,7 +7,8 @@
  */
 import { type Context, Hono, type MiddlewareHandler } from "hono"
 import { validate } from "@spy4x/validation"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
+import { SecondFactorStatus } from "@spy4x/server/sign-in"
+import { visitorRequestInfo } from "../services/client-ip.ts"
 import type { SignIn } from "@api/services/sign-in.ts"
 import { UserSignedOutEvent } from "@api/cqrs/events.ts"
 import { APIContext } from "../_types.ts"
@@ -20,6 +21,7 @@ import { deviceFailureSubject, type SignInDevice } from "@api/services/sign-in-d
 import { PasswordLockedError, passwordLockedMessage } from "@api/services/password-locked.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 import type { TurnstileCheck } from "@spy4x/server/http/turnstile"
+import type { MailSetup } from "@server/mail/mail.ts"
 import { DEMO_ADMIN_ELSEWHERE, isAdminHost } from "../middlewares/admin-host.ts"
 import { isPublicDemoAdminLogin, PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import { authSignInSchema } from "@domain/identity"
@@ -70,10 +72,15 @@ export interface AuthRouteDependencies {
    * (docs/bot-check.md).
    */
   botCheck: TurnstileCheck
+  /** How this server sends mail; with it off, a sign-up or a new code is refused. */
+  mail: MailSetup
 }
 
 /** The answer to a wrong password. */
-const INVALID_CREDENTIALS = "Invalid e-mail, username or password"
+const INVALID_CREDENTIALS = {
+  message: "Invalid e-mail, username or password",
+  reason: `INVALID_CREDENTIALS`,
+} as const
 
 /** The answer when a login's devices have spent their sign-in budget (`rateLimits.deviceSignIn`). */
 export const DEVICE_BUDGET_SPENT = `Too many sign-in attempts. Try again later.`
@@ -126,8 +133,7 @@ export function createAuthRoute(deps: AuthRouteDependencies): Hono<APIContext> {
         emit(
           new UserSignedOutEvent({
             userId: authData.user.id,
-            // trustedProxy: true trusts X-Forwarded-For / X-Real-IP: Traefik overwrites them.
-            request: requestInfoFromContext(c, { trustedProxy: true }),
+            request: visitorRequestInfo(c),
           }),
         )
       }
@@ -140,7 +146,12 @@ export function createAuthRoute(deps: AuthRouteDependencies): Hono<APIContext> {
       }
       // 202, like `password/check`: the session still owes its second factor. A reloaded page
       // learns that here, since it has no memory of the sign-in response.
-      return signInAnswer(c, authData)
+      if (!authData.viewAs || authData.session.secondFactor === SecondFactorStatus.Pending) {
+        return signInAnswer(c, authData)
+      }
+      const { operatorId } = authData.viewAs
+      const operatorName = await signIn.viewAsOperatorName(operatorId)
+      return c.json({ ...authData.user, viewAs: { operatorId, operatorName } }, 200)
     })
     .post(`password/check`, mutationGuards.anonymous, async (c) => {
       // The body comes before any budget: which one an attempt spends depends on the login it
@@ -171,7 +182,7 @@ export function createAuthRoute(deps: AuthRouteDependencies): Hono<APIContext> {
         const signedIn = await signIn.signIn(c, credentials.login, credentials.password)
         if (!signedIn) {
           await passwordFailures.fail(subject)
-          return errorResponse(c, `unauthorized`, { message: INVALID_CREDENTIALS })
+          return errorResponse(c, `unauthorized`, INVALID_CREDENTIALS)
         }
         await passwordFailures.refund(subject)
         return signInAnswer(c, signedIn)
@@ -193,7 +204,7 @@ export function createAuthRoute(deps: AuthRouteDependencies): Hono<APIContext> {
           // must not lock the others out. The route's limit per network address still holds.
           const signedIn = await signIn.signIn(c, login, password)
           if (!signedIn) {
-            return errorResponse(c, `unauthorized`, { message: INVALID_CREDENTIALS })
+            return errorResponse(c, `unauthorized`, INVALID_CREDENTIALS)
           }
           return signInAnswer(c, signedIn)
         }
@@ -206,7 +217,7 @@ export function createAuthRoute(deps: AuthRouteDependencies): Hono<APIContext> {
         const signedIn = await signIn.signIn(c, login, password)
         if (!signedIn) {
           await passwordFailures.fail(subject)
-          return errorResponse(c, `unauthorized`, { message: INVALID_CREDENTIALS })
+          return errorResponse(c, `unauthorized`, INVALID_CREDENTIALS)
         }
         await passwordFailures.refund(subject)
         await signInDevice.remember(c, login)

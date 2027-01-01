@@ -114,4 +114,84 @@ describe("weekly digest store", () => {
 
     expect(store.error.value).toBeNull()
   })
+
+  it("reads on a hint only while the profile page is open", async () => {
+    let reads = 0
+    const store = createWeeklyDigestStore(dependencies({
+      get: () => {
+        reads++
+        return Promise.resolve(reads === 1 ? ON : { on: false })
+      },
+    }))
+
+    await store.hint()
+    expect(reads).toBe(0)
+
+    await store.open()
+    expect(reads).toBe(1)
+    expect(store.state.value).toEqual(ON)
+
+    await store.hint()
+    expect(reads).toBe(2)
+    expect(store.state.value).toEqual({ on: false })
+
+    store.close()
+    await store.hint()
+    expect(reads).toBe(2)
+  })
+
+  it("drops a stale read that finishes after a newer read or while a save is in flight", async () => {
+    const first = Promise.withResolvers<WeeklyDigestState>()
+    const second = Promise.withResolvers<WeeklyDigestState>()
+    const third = Promise.withResolvers<WeeklyDigestState>()
+    const saving = Promise.withResolvers<WeeklyDigestState>()
+    let readCount = 0
+    const store = createWeeklyDigestStore(dependencies({
+      get: () => {
+        readCount++
+        return readCount === 1 ? first.promise : readCount === 2 ? second.promise : third.promise
+      },
+      save: () => saving.promise,
+    }))
+
+    const r1 = store.load()
+    const r2 = store.load()
+    second.resolve({ on: false })
+    await r2
+    first.resolve(ON)
+    await r1
+    expect(store.state.value).toEqual({ on: false })
+
+    const r3 = store.load()
+    const save = store.save({ on: true, weekday: 3, hour: 7, timeZone: "Europe/Berlin" })
+    third.resolve({ on: false })
+    await r3
+    saving.resolve(ON)
+    await save
+    expect(store.state.value).toEqual(ON)
+  })
+
+  it("drops an in-flight read and save when reset runs on session change", async () => {
+    const reading = Promise.withResolvers<WeeklyDigestState>()
+    const saving = Promise.withResolvers<WeeklyDigestState>()
+    const store = createWeeklyDigestStore(dependencies({
+      get: () => reading.promise,
+      save: () => saving.promise,
+    }))
+
+    const openRead = store.open()
+    expect(store.state.value).toBeNull()
+    const save = store.save({ on: true, weekday: 3, hour: 7, timeZone: "Europe/Berlin" })
+
+    store.reset()
+    saving.resolve(ON)
+    reading.resolve(ON)
+    await Promise.all([openRead, save])
+
+    expect(store.state.value).toBeNull()
+    expect(store.error.value).toBeNull()
+    expect(store.pending.value).toBe(false)
+    await store.hint()
+    expect(store.state.value).toBeNull()
+  })
 })

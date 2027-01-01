@@ -5,11 +5,15 @@ import { isSpaOn, readApiEnv, vapidKeysPath, wholeNumber } from "./config-env.ts
 import { isDemoMode } from "@server/auth/demo-accounts.ts"
 import type { SignUpMode } from "./sign-up-gate.ts"
 import { readNotesSetup } from "@server/notes/setup.ts"
+import { isSearchInsightsOn } from "@server/search-insights/settings.ts"
 
 const env = readApiEnv(processEnv)
-// loadConfig names a failing variable but not the rule it broke, so this one says it outright.
+// loadConfig names a failing variable but not the rule it broke, so these say it outright.
 if (env.AUTH_COOKIE_SECRET.length < 32) {
   throw new Error("AUTH_COOKIE_SECRET must be at least 32 characters (openssl rand -hex 32)")
+}
+if (env.AUTH_PEPPER.length < 32) {
+  throw new Error("AUTH_PEPPER must be at least 32 characters (openssl rand -hex 32)")
 }
 
 export class Config {
@@ -24,7 +28,6 @@ export class Config {
     google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
     github: { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET },
   }
-  timeZone = env.TIMEZONE
   authSessionDurationMin = 60 * 24 * 30 * 2 // 2 months
   /** Who may make an account: anyone, or only people a member invited (`SIGN_UP`). */
   signUp: SignUpMode = env.SIGN_UP ?? `open`
@@ -37,6 +40,8 @@ export class Config {
   spa = isSpaOn(env)
   /** The notes example: on unless `NOTES=false` (`readNotesSetup`); off, nothing serves notes. */
   notes = readNotesSetup(processEnv)
+  /** Whether the palette's searches are counted: on unless `SEARCH_INSIGHTS=false`. */
+  searchInsights = isSearchInsightsOn(processEnv)
   /** What one person may upload to attachments and pictures per hour (docs/files.md, "Upload budget"). */
   attachmentUploadBudget = {
     files: wholeNumber(
@@ -88,6 +93,8 @@ export class Config {
   adminDomain = env.ADMIN_DOMAIN || null
   /** Whether the public demo is on (docs/demo.md): its public admin account then works. */
   demo = isDemoMode({ DEMO_MODE: env.DEMO_MODE })
+  /** `LARGE_IMPORTS`, read by `largeImportsOn`. */
+  largeImports = env.LARGE_IMPORTS
   adminAppUrl = this.adminDomain ? `http${this.isDev ? "" : "s"}://${this.adminDomain}` : null
   /** The proxies allowed to name the client in `X-Real-IP` (`@spy4x/server/http/trusted-proxy`). */
   proxyHosts = (env.PROXY_HOSTS ?? "").split(",").map((host) => host.trim()).filter(Boolean)

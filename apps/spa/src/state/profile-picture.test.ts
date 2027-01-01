@@ -1,6 +1,6 @@
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import appEn from "@i18n/app/en.ts"
-import { type Message, say } from "@ui/message.ts"
+import { type Message, say } from "@ui/shell/message.ts"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
@@ -134,6 +134,18 @@ describe(`profile picture store`, () => {
     const { store } = setUp({ locale: () => `de-DE` })
     store.reject({ file: file(`photo.jpg`, `image/jpeg`, 12.4 * 1024 * 1024), reason: `too-large` })
     expect(store.error.value).toMatchObject({ values: { size: `12,4 MB`, max: `10 MB` } })
+  })
+
+  it(`says a support view is read-only when it refuses a new picture or a removal`, async () => {
+    const refused = () =>
+      Promise.reject(
+        new RealtimeRequestError(`forbidden`, `no`, undefined, { reason: `VIEW_ONLY` }),
+      )
+    const { store } = setUp({ sign: refused, remove: refused })
+    await store.choose(file())
+    expect(store.error.value).toEqual({ key: `Reason.VIEW_ONLY` })
+    await store.remove()
+    expect(store.error.value).toEqual({ key: `Reason.VIEW_ONLY` })
   })
 
   it(`removes the picture and says so, or says the removal failed`, async () => {

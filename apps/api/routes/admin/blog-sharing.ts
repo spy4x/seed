@@ -1,8 +1,7 @@
 import { type Context, Hono } from "hono"
 import type { MiddlewareHandler } from "hono"
-import { type } from "arktype"
 import { isUuid } from "@spy4x/platform/universal/uuid"
-import { JSON_BODY_WRONG_TYPE, readJsonBody } from "@spy4x/server/http/bounded-body"
+import { createAdminBodyReader } from "./read-body.ts"
 import {
   type AdminBlogChannelsResponse,
   type AdminBlogShareRow,
@@ -11,6 +10,7 @@ import {
   type BlogChannel,
   blogChannelCreateSchema,
   type BlogChannelFields,
+  type BlogChannelKind,
   blogChannelUpdateSchema,
   BlogChannelVersionConflictError,
   blogChannelVersionSchema,
@@ -43,7 +43,9 @@ export const SHARING_BODY_MAX_BYTES = 16 * 1024
 
 /** What the sharing routes call. Who may call it is the route's business. */
 export interface AdminSharingService {
-  channels(): Promise<Omit<AdminBlogChannelsResponse, `linkedinExpiresAt`>>
+  channels(): Promise<
+    Omit<AdminBlogChannelsResponse, `linkedinExpiresAt` | `autoPostMissingKeys`>
+  >
   gaps(): Promise<SharingGaps>
   postSharing(postId: string): Promise<PostSharing | null>
   createChannel(id: string, fields: BlogChannelFields, actor: SharingActor): Promise<BlogChannel>
@@ -73,6 +75,7 @@ export interface AdminSharingService {
     actor: SharingActor,
   ): Promise<BlogShareResult>
   retryShare(postId: string, channelId: string, actor: SharingActor): Promise<void>
+  readShareNow(postId: string, channelId: string, actor: SharingActor): Promise<void>
 }
 
 /** What the sharing routes need. */
@@ -85,32 +88,15 @@ export interface AdminSharingRouteDependencies {
   pathVisits(path: string, since: number): Promise<WebsitePathVisits>
   /** When the LinkedIn sign-in in the env expires (`LINKEDIN_TOKEN_EXPIRES_AT`); never the token. */
   linkedinExpiresAt: string | null
+  /** The env keys each automatic kind lacks (`missingAutoPostKeys`); names only, never a value. */
+  autoPostMissingKeys: Partial<Record<BlogChannelKind, string[]>>
 }
 
 function invalid(message: string): BlogSharingError {
   return new BlogSharingError(`INVALID_REQUEST`, message)
 }
 
-async function readBody<T>(
-  c: Context<APIContext>,
-  schema: (input: unknown) => T | type.errors,
-): Promise<T> {
-  let refused: BlogSharingError | undefined
-  let body: unknown
-  try {
-    body = await readJsonBody(c, {
-      maxBytes: SHARING_BODY_MAX_BYTES,
-      requireJsonContentType: true,
-      toError: ({ status }) =>
-        refused = invalid(status === 415 ? JSON_BODY_WRONG_TYPE : `Request body must be JSON`),
-    })
-  } catch (_error) {
-    throw refused ?? invalid(`Request body must be JSON`)
-  }
-  const checked = schema(body)
-  if (checked instanceof type.errors) throw invalid(checked.summary)
-  return checked
-}
+const readBody = createAdminBodyReader({ maxBytes: SHARING_BODY_MAX_BYTES, invalid })
 
 function statusOf(error: BlogSharingError): 400 | 404 | 409 {
   const missing = [`CHANNEL_NOT_FOUND`, `POST_NOT_FOUND`, `SHARE_NOT_FOUND`]
@@ -170,6 +156,9 @@ export function sharingRows(
       result: share ? read.results.get(share.id) ?? null : null,
       visits: bySource === null || source === null ? null : bySource[source] ?? 0,
       posting: read.posting.has(channel.id),
+      reading: read.reading.has(channel.id),
+      scheduledAt: read.scheduled.get(channel.id) ?? null,
+      shortUrl: read.shortUrls.get(channel.id) ?? null,
     })
   }
   return {
@@ -202,12 +191,22 @@ export function sharingRows(
  * - `POST /blog/posts/:id/shares/:channelId/retry` asks for the channel's automatic post again
  *   after it failed: 202. A channel that does not post by itself is refused with 409
  *   `NOT_AUTOMATIC`.
+ * - `POST /blog/posts/:id/shares/:channelId/read` asks for the posted copy's numbers now: 202. A
+ *   channel of a kind Seed cannot read is refused with 409 `NOT_READABLE`, a copy that is not
+ *   posted with 404 `SHARE_NOT_FOUND`.
  *
  * The channel list and the checklist also carry when the LinkedIn sign-in expires, never its
- * token.
+ * token, and the names of the env keys each automatic kind lacks, never a value.
  */
 export function createAdminSharingRoutes(
-  { limit, sharing, siteUrl, pathVisits, linkedinExpiresAt }: AdminSharingRouteDependencies,
+  {
+    limit,
+    sharing,
+    siteUrl,
+    pathVisits,
+    linkedinExpiresAt,
+    autoPostMissingKeys,
+  }: AdminSharingRouteDependencies,
 ): Hono<APIContext> {
   const route = new Hono<APIContext>()
   route.onError((error, c) => {
@@ -239,7 +238,11 @@ export function createAdminSharingRoutes(
 
   return route
     .get(`/blog/channels`, limit, async (c) => {
-      const answer: AdminBlogChannelsResponse = { ...await sharing.channels(), linkedinExpiresAt }
+      const answer: AdminBlogChannelsResponse = {
+        ...await sharing.channels(),
+        linkedinExpiresAt,
+        autoPostMissingKeys,
+      }
       return c.json(answer)
     })
     .post(`/blog/channels`, limit, async (c) => {
@@ -282,6 +285,7 @@ export function createAdminSharingRoutes(
         rows: live ? rows : [],
         visits: summary,
         linkedinExpiresAt,
+        autoPostMissingKeys,
       }
       return c.json(answer)
     })
@@ -321,6 +325,12 @@ export function createAdminSharingRoutes(
       const postId = idOf(c, `id`, `POST_NOT_FOUND`)
       const channelId = idOf(c, `channelId`, `CHANNEL_NOT_FOUND`)
       await sharing.retryShare(postId, channelId, actorOf(c))
+      return c.json({ queued: true }, 202)
+    })
+    .post(`/blog/posts/:id/shares/:channelId/read`, limit, async (c) => {
+      const postId = idOf(c, `id`, `POST_NOT_FOUND`)
+      const channelId = idOf(c, `channelId`, `CHANNEL_NOT_FOUND`)
+      await sharing.readShareNow(postId, channelId, actorOf(c))
       return c.json({ queued: true }, 202)
     })
 }

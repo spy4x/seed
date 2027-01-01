@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from "preact"
-import { Head } from "@spy4x/preact-server"
+import { asset, Head } from "@spy4x/preact-server"
 import type { PublicContactLink } from "@domain/contact-links"
 import type { Language } from "@domain/identity"
 import { DEFAULT_SUBSCRIBER_LIST } from "@domain/subscribers"
@@ -20,17 +20,17 @@ import { OnThisPage, type OnThisPageLink } from "@spy4x/preact-ui/on-this-page"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { breadcrumbListJsonLd } from "@spy4x/platform/universal/seo"
 import { createFormatters, type Formatters } from "@spy4x/time/format"
-import { apiDocsOn, FORM_ACTIONS, SCREEN_PATHS } from "@ui/progressive.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { FORM_ACTIONS, LANGUAGE_PARAM, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { BLOG_PATH, RSS_PATH } from "./blog.ts"
 import { AUTHOR_URL, REPOSITORY_URL, SITE_ICON, SITE_NAME, TRY_ENTRY } from "./brand.ts"
-import { API_DOCS_PATH } from "./api-docs.ts"
-import { CHANGELOG_PATH } from "./changelog.ts"
+import { CHANGELOG_FORMAT, CHANGELOG_PATH } from "./changelog.ts"
 import { CHECKLIST_PATH } from "./launch-checklist.ts"
 import { DOCS_PATH } from "./docs-site.ts"
 import { contactFooterLinks } from "./contact-links.ts"
+import MenuEscape from "./islands/menu-escape.tsx"
 import SiteSearchIsland, { SITE_SEARCH_KEY_PREFIXES } from "./islands/site-search.tsx"
-import { SEARCH_INDEX_PATH, searchGroups } from "./search-paths.ts"
+import { SEARCH_INDEX_PATH, SEARCH_PAGE_PATH, searchGroups } from "./search-paths.ts"
 import {
   componentCatalogSubset,
   DEFAULT_LANGUAGE,
@@ -83,7 +83,7 @@ export const OG_IMAGES: Record<OgImageKey, { headline: string; line: string }> =
   },
   subscribe: {
     headline: `What shipped in Seed, briefly.`,
-    line: `A short email when it changes`,
+    line: `A short email when Seed has news`,
   },
 }
 
@@ -98,23 +98,46 @@ export function ogImageAlt(key: OgImageKey): string {
 /** The size of every Open Graph image, in pixels. */
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const
 
+type SpaKey = "spaOrigin" | "demoOrigin" | "canTry" | "inviteOnly" | "language"
+
 /**
- * The SPA's sign-in and sign-up pages, and `/try`, which starts a guest account: the
- * website has no session, the product signs people in. `/try` is the demo's when `DEMO_ORIGIN`
- * puts the demo on a host of its own. A link to `try` carries `rel="nofollow"`
- * ({@link TRY_REL}), and the app's `robots.txt` keeps crawlers off it.
+ * The SPA's sign-in and sign-up pages (no sign-up while `inviteOnly`), and `/try`, which starts a
+ * guest account: the website has no session, the product signs people in. `/try` is the demo's when
+ * `DEMO_ORIGIN` puts the demo on a host of its own. A link to `try` carries `rel="nofollow"`
+ * ({@link TRY_REL}), and the app's `robots.txt` keeps crawlers off it. On a translated page
+ * `signUp` and `try` carry its language; `signIn` never does, since the account keeps its own.
  */
 export function spaLinks(
-  { spaOrigin, demoOrigin = spaOrigin }: Pick<State, "spaOrigin" | "demoOrigin">,
-): { signIn: string; signUp: string; try: string } {
+  { spaOrigin, demoOrigin, canTry, inviteOnly, language }: Pick<State, SpaKey>,
+  next?: string,
+) {
+  const address = (url: string, next?: string) => {
+    const query = new URLSearchParams(next ? { next } : {})
+    if (language !== DEFAULT_LANGUAGE) query.set(LANGUAGE_PARAM, language)
+    return query.size > 0 ? `${url}?${query}` : url
+  }
+  const demo = canTry ? address(`${demoOrigin ?? spaOrigin}/try`, next) : undefined
+  const signIn = `${spaOrigin}${SCREEN_PATHS.signIn}`
+  const signUp = inviteOnly ? undefined : address(`${spaOrigin}${SCREEN_PATHS.signUp}`)
   return {
-    signIn: `${spaOrigin}${SCREEN_PATHS.signIn}`,
-    signUp: `${spaOrigin}${SCREEN_PATHS.signUp}`,
-    try: `${demoOrigin}/try`,
+    signIn,
+    signUp,
+    try: demo,
+    primary: {
+      href: demo ?? signUp ?? signIn,
+      rel: demo ? TRY_REL : undefined,
+      "data-umami-event": demo ? "try-demo" : signUp ? "sign-up" : "sign-in",
+    },
+    label: demo ? TRY_ENTRY.label : signUp ? "CtaBand.signUp" : "SiteFooter.signIn",
+    cta: demo
+      ? { demoHref: demo }
+      : { ask: "account" as const, signUpHref: signUp, signInHref: signIn },
   }
 }
 
-/** The `rel` of every link to the app's `/try`: opening it makes an account, so no crawler should. */
+export type SpaLinks = ReturnType<typeof spaLinks>
+
+/** Keep crawlers off `/try`, which can create a guest account on arrival outside the demo. */
 export const TRY_REL = `nofollow`
 
 // Seed's own site: see docs/start-a-product.md
@@ -127,7 +150,7 @@ export const PERSON_JSON_LD = {
   "@id": `${AUTHOR_URL}/#person`,
   name: `Anton Shubin`,
   url: AUTHOR_URL,
-  jobTitle: `Senior full-stack engineer`,
+  jobTitle: `Senior Full-Stack Engineer & Tech Lead`,
   sameAs: [
     `https://www.upwork.com/freelancers/ashubin`,
     `https://github.com/spy4x`,
@@ -137,10 +160,14 @@ export const PERSON_JSON_LD = {
     `https://x.com/spy4x`,
   ],
   worksFor: {
-    "@type": `Organization`,
-    "@id": `https://neatsoft.dev/#org`,
-    name: `NeatSoft PTE LTD`,
-    url: `https://neatsoft.dev`,
+    "@type": `Role`,
+    roleName: `Co-Founder and CEO`,
+    worksFor: {
+      "@type": `Organization`,
+      "@id": `https://neatsoft.dev/#org`,
+      name: `NeatSoft PTE LTD`,
+      url: `https://neatsoft.dev`,
+    },
   },
 } as const
 
@@ -227,6 +254,8 @@ export interface SitePageHead {
   ogType?: `website` | `article`
   /** Structured data about the page, such as a FAQ or the software, for its JSON-LD graph. */
   jsonLd?: readonly unknown[]
+  /** The path of the page's Markdown twin, linked from the head: `/docs/deploy.md`. */
+  markdown?: string
 }
 
 /**
@@ -268,16 +297,14 @@ export function languageAlternates(
 export interface SiteFrameProps {
   /**
    * The request's state: the website's own origin for canonical links, the SPA's for actions, and
-   * whether the footer offers the newsletter and the API docs.
+   * whether the footer offers the newsletter.
    */
   state: Pick<
     State,
     | "webAppOrigin"
-    | "spaOrigin"
-    | "demoOrigin"
+    | SpaKey
     | "newsletter"
     | "formTicket"
-    | "notes"
     | "blog"
     | "blogLanguages"
     | "contactLinks"
@@ -312,9 +339,8 @@ export const NAV_LINKS = [
  * The frame of every page of the public website: its head tags, a link that skips to the content,
  * the header with the language menu and the way into the demo, the content as full-width bands,
  * and the footer with the legal pages, the language links and, while the API takes subscriptions,
- * the newsletter form.
- * Every link and form works with JavaScript turned off, and every link to another page of the site
- * keeps the page's language.
+ * the newsletter form. Every link and form works with JavaScript turned off, and every link to
+ * another page of the site keeps the page's language.
  */
 export function SiteFrame(
   { state, path, head, footerNewsletter = true, children }: SiteFrameProps,
@@ -334,6 +360,7 @@ export function SiteFrame(
     const empty = to === BLOG_PATH && target !== language && !state.blogLanguages?.has(target)
     return localePath(target, empty ? `/` : to)
   }
+  const picker = { languages: SITE_LANGUAGES, current: language, href: languageHref }
   return (
     <>
       <Head>
@@ -342,7 +369,7 @@ export function SiteFrame(
           description={head.description}
           canonical={`${origin}${localePath(head.oneLanguage ? DEFAULT_LANGUAGE : language, path)}`}
           ogType={head.ogType}
-          ogImage={head.image?.url ?? `${origin}/og/${og}.png`}
+          ogImage={head.image?.url ?? `${origin}${asset(`/og/${og}.png`)}`}
           imageAlt={head.image?.alt ?? ogImageAlt(og)}
           imageWidth={head.image ? head.image.width : OG_IMAGE_SIZE.width}
           imageHeight={head.image ? head.image.height : OG_IMAGE_SIZE.height}
@@ -351,14 +378,21 @@ export function SiteFrame(
           noindex={head.noindex}
           jsonLd={head.jsonLd}
           alternates={languageAlternates(origin, path, head)
-            .map(({ hreflang, href }) => ({ lang: hreflang, url: href }))}
+            .map(({ hreflang, href }) => ({
+              lang: hreflang,
+              url: href,
+              ogLocale: isSiteLanguage(hreflang) ? ogLocale(hreflang) : undefined,
+            }))}
         />
+        {head.markdown && (
+          <link rel="alternate" type="text/markdown" href={`${origin}${head.markdown}`} />
+        )}
         {blog && (
           <link
             rel="alternate"
             type="application/rss+xml"
             title={t.t(`Blog.name`, { site: SITE_NAME })}
-            href={`${origin}${RSS_PATH}`}
+            href={`${origin}${href(RSS_PATH)}`}
           />
         )}
       </Head>
@@ -384,25 +418,26 @@ export function SiteFrame(
         }))}
         actions={
           <>
-            <div data-e2e="site-header-languages">
-              <LanguagePicker
-                mode="menu"
-                languages={SITE_LANGUAGES}
-                current={language}
-                href={languageHref}
-              />
+            {/* A phone narrower than 374 px has no room for it; the phone menu lists them there. */}
+            <div class="max-[374px]:hidden" data-e2e="site-header-languages">
+              <LanguagePicker mode="menu" {...picker} />
             </div>
             <div class="flex items-center gap-2">
               <SiteSearchIsland
                 language={language}
                 messages={componentCatalogSubset(language, SITE_SEARCH_KEY_PREFIXES)}
                 src={href(SEARCH_INDEX_PATH)}
+                searchPage={`${href(SEARCH_PAGE_PATH)}?q=`}
                 groupOrder={Object.values(searchGroups(t))}
                 links={[
-                  { id: `try`, label: t.t(`SiteFrame.tryDemo`), href: spa.try },
+                  ...(spa.try
+                    ? [{ id: `try`, label: t.t(`SiteFrame.tryDemo`), href: spa.try }]
+                    : []),
                   { id: `docs`, label: t.t(`SiteSearchCommand.docs`), href: href(DOCS_PATH) },
                   { id: `sign-in`, label: t.t(`SiteFooter.signIn`), href: spa.signIn },
-                  { id: `sign-up`, label: t.t(`SiteSearchCommand.signUp`), href: spa.signUp },
+                  ...(spa.signUp
+                    ? [{ id: `sign-up`, label: t.t(`SiteSearchCommand.signUp`), href: spa.signUp }]
+                    : []),
                   { id: `star`, label: t.t(`SiteSearchCommand.star`), href: REPOSITORY_URL },
                 ]}
                 theme={{
@@ -412,19 +447,38 @@ export function SiteFrame(
                 }}
               />
               <Button
-                href={spa.try}
-                rel={TRY_REL}
+                {...spa.primary}
                 size="sm"
-                data-e2e="site-try-demo"
-                data-umami-event="try-demo"
+                // The home page's hero has the one primary demo button.
+                variant={path === `/` ? `outline` : `primary`}
+                data-e2e={spa.try ? "site-try-demo" : undefined}
                 data-umami-event-from="header"
               >
-                {t.t(`SiteFrame.tryDemo`)}
+                {spa.try
+                  ? (
+                    <>
+                      <span class="whitespace-nowrap sm:max-lg:hidden">
+                        {t.t(`SiteFrame.tryDemoShort`)}
+                      </span>
+                      <span class="max-sm:hidden lg:hidden">{t.t(`SiteFrame.tryDemo`)}</span>
+                    </>
+                  )
+                  : t.t(spa.signUp ? `SiteSearchCommand.signUp` : `SiteFooter.signIn`)}
               </Button>
             </div>
           </>
         }
+        phoneMenuFooter={
+          <div class="min-[374px]:hidden" data-e2e="site-phone-languages">
+            <LanguagePicker
+              mode="links"
+              {...picker}
+              class="mt-4 border-t border-subtle pt-4 [&_a]:min-h-11 [&_a]:min-w-11 [&>span]:h-11"
+            />
+          </div>
+        }
       />
+      <MenuEscape />
       <main id="main" tabIndex={-1} class="outline-none">
         <FormatContext.Provider value={siteFormat(language)}>{children}</FormatContext.Provider>
       </main>
@@ -435,8 +489,8 @@ export function SiteFrame(
             <p class="text-sm text-muted">{t.t(`SiteFooter.pitch`)}</p>
           </div>
         }
-        groups={footerGroups(t, href, path, spa, blog, state.notes, state.contactLinks ?? [])}
-        aside={state.newsletter && footerNewsletter
+        groups={footerGroups(t, href, path, spa, blog, state.contactLinks ?? [])}
+        aside={state.formTicket && footerNewsletter
           ? <FooterNewsletter ticket={state.formTicket} />
           : undefined}
         bottom={
@@ -453,12 +507,7 @@ export function SiteFrame(
               />
             </p>
             <div data-e2e="site-languages">
-              <LanguagePicker
-                mode="links"
-                languages={SITE_LANGUAGES}
-                current={language}
-                href={languageHref}
-              />
+              <LanguagePicker mode="links" {...picker} />
             </div>
           </div>
         }
@@ -488,12 +537,37 @@ export interface LegalPageProps extends Omit<SiteFrameProps, "head"> {
   /** The `<title>` and social title, when it says more than the `h1`. Defaults to `title`. */
   headTitle?: string
   description: string
-  /** The date the text last changed, as people read it, such as `16 October 2026`. */
+  /** The day the text last changed, `YYYY-MM-DD`: shown as `16 October 2026` and in the JSON-LD. */
   updated: string
   /** The page's `h2` anchors, for its table of contents. */
   sections: readonly { label: string; href: string }[]
   /** Shown under the date in place of the legal notice, on a page that is not a legal one. */
   lead?: ComponentChildren
+}
+
+/**
+ * A translated page's `WebPage` entity: its head, the day it last changed and its author, about
+ * Seed. `head` is the one the page's `<head>` uses, so the two never differ.
+ */
+export function webPageJsonLd(
+  origin: string,
+  language: Language,
+  path: string,
+  head: { title: string; description: string },
+  dateModified: string,
+): unknown {
+  const url = `${origin}${localePath(language, path)}`
+  return {
+    "@type": `WebPage`,
+    "@id": `${url}#webpage`,
+    url,
+    name: head.title,
+    description: head.description,
+    inLanguage: language,
+    dateModified,
+    author: { "@id": PERSON_JSON_LD["@id"] },
+    about: { "@id": softwareId(origin) },
+  }
 }
 
 /**
@@ -506,6 +580,7 @@ function legalPageJsonLd(
   crumb: string,
   name: string,
   description: string,
+  updated: string,
 ): unknown[] {
   const url = `${origin}${path}`
   return [
@@ -516,6 +591,7 @@ function legalPageJsonLd(
       name,
       description,
       inLanguage: DEFAULT_LANGUAGE,
+      dateModified: updated,
       isPartOf: { "@id": `${origin}/#website` },
     },
     siteBreadcrumbsJsonLd(origin, path, crumb),
@@ -543,7 +619,14 @@ export function LegalPage(
         title: headTitle ?? title,
         description,
         oneLanguage: true,
-        jsonLd: legalPageJsonLd(state.webAppOrigin, path, title, headTitle ?? title, description),
+        jsonLd: legalPageJsonLd(
+          state.webAppOrigin,
+          path,
+          title,
+          headTitle ?? title,
+          description,
+          updated,
+        ),
       }}
     >
       <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
@@ -555,7 +638,7 @@ export function LegalPage(
           <header class="flex max-w-3xl flex-col gap-4">
             <h1 class="text-3xl font-semibold tracking-tight lg:text-4xl">{title}</h1>
             <p class="font-mono text-sm text-muted">
-              {en.t(`LegalPage.updated`, { date: updated })}
+              {en.t(`LegalPage.updated`, { date: CHANGELOG_FORMAT.date(updated, `long`) })}
             </p>
             {lead ?? (
               <Notice title={en.t(`LegalPage.noticeTitle`)}>
@@ -568,7 +651,7 @@ export function LegalPage(
               <OnThisPage links={sectionLinks(sections)} label={en.t(`OnThisPage.title`)} />
             </div>
             {/* Links in the text only: a heading's anchor (Prose's `anchors`) and a link inside a heading keep their own style. */}
-            <article class="flex min-w-0 max-w-3xl flex-col gap-4 lg:order-1 lg:col-span-3 [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:text-primary [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:underline [&_h2]:mt-6 [&_h2]:scroll-mt-16 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_li]:text-pretty [&_p]:text-pretty [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:ps-6">
+            <article class="flex min-w-0 max-w-3xl flex-col gap-4 lg:order-1 lg:col-span-3 [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:text-primary [&_a:not([data-prose-anchor],:is(h2,h3,h4)_a)]:underline [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_li]:text-pretty [&_p]:text-pretty [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:ps-6">
               {children}
             </article>
           </div>
@@ -595,16 +678,14 @@ export function sectionLinks(
 
 /**
  * The footer's link columns: the product, the source, the person and rules behind it, and, once the
- * operator has added any, the contact links. The Blog link is there once a post is live, and the
- * API docs link while the reference has content (`apiDocsOn`).
+ * operator has added any, the contact links. The Blog link is there once a post is live.
  */
 function footerGroups(
   t: Translator<string>,
   href: (path: string) => string,
   path: string,
-  spa: { signIn: string; try: string },
+  spa: SpaLinks,
   blog: boolean,
-  notes: boolean,
   contactLinks: readonly PublicContactLink[],
 ): SiteFooterGroup[] {
   const contact: SiteFooterGroup[] = contactLinks.length > 0
@@ -627,7 +708,7 @@ function footerGroups(
         { label: t.t(`SiteNav.pricing`), href: href(`/pricing`) },
         { label: t.t(`GetApp.navLink`), href: href(`/app`) },
         // The library's footer links take no `rel`; the app's robots.txt keeps crawlers off `/try`.
-        { label: t.t(`SiteFrame.tryDemo`), href: spa.try },
+        ...(spa.try ? [{ label: t.t(`SiteFrame.tryDemo`), href: spa.try }] : []),
         { label: t.t(`SiteFooter.signIn`), href: spa.signIn },
       ],
     },
@@ -638,12 +719,9 @@ function footerGroups(
         { label: t.t(`SiteFooter.issue`), href: `${REPOSITORY_URL}/issues`, external: true },
         { label: t.t(`SiteFooter.quickStart`), href: section(`/`, `quick-start`) },
         { label: t.t(`SiteFooter.docs`), href: href(DOCS_PATH) },
-        ...(apiDocsOn(notes)
-          ? [{ label: t.t(`SiteFooter.apiDocs`), href: href(API_DOCS_PATH) }]
-          : []),
         { label: t.t(`SiteFooter.changelog`), href: href(CHANGELOG_PATH) },
         { label: t.t(`SiteFooter.checklist`), href: href(CHECKLIST_PATH) },
-        { label: t.t(`SiteFooter.status`), href: section(`/features`, `status`) },
+        { label: t.t(`HomeStatus.title`), href: section(`/features`, `status`) },
       ],
     },
     {
@@ -666,7 +744,7 @@ function footerGroups(
 }
 
 /** The footer's newsletter: a heading, one line on what it sends, and {@link NewsletterForm}. */
-function FooterNewsletter({ ticket }: { ticket?: string }): JSX.Element {
+function FooterNewsletter({ ticket }: { ticket: string }): JSX.Element {
   const { t } = useSite()
   return (
     <section aria-labelledby="footer-news" class="flex flex-col gap-3">
@@ -682,10 +760,10 @@ function FooterNewsletter({ ticket }: { ticket?: string }): JSX.Element {
  * page's language, so it works without JavaScript and answers in that language. `id` names its
  * field (`<id>-email`) and its `data-e2e` hooks, so two forms never share an id; a page shows at
  * most one besides the footer's, and hides the footer's then (`SiteFrameProps.footerNewsletter`).
- * `ticket` is the page view's `State.formTicket`, posted as a hidden field when there is one.
+ * `ticket` is the page view's `State.formTicket`, posted as a hidden field.
  */
 export function NewsletterForm(
-  { id, ticket }: { id: string; ticket?: string },
+  { id, ticket }: { id: string; ticket: string },
 ): JSX.Element {
   const { t, href, language } = useSite()
   return (
@@ -698,7 +776,7 @@ export function NewsletterForm(
       {honeypotField(HONEYPOT_FIELD_NAME, t.t(`NewsletterForm.honeypot`))}
       <input type="hidden" name="list" value={DEFAULT_SUBSCRIBER_LIST} />
       <input type="hidden" name="language" value={language} />
-      {ticket && <input type="hidden" name="ticket" value={ticket} />}
+      <input type="hidden" name="ticket" value={ticket} />
       <label for={`${id}-email`} class="sr-only">{t.t(`NewsletterForm.email`)}</label>
       <Input
         id={`${id}-email`}

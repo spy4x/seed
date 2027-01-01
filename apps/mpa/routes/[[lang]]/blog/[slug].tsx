@@ -1,6 +1,13 @@
 import { Fragment, type JSX } from "preact"
-import { type Context, Head } from "@spy4x/preact-server"
-import type { BlogTranslation, PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
+import { asset, type Context, Head } from "@spy4x/preact-server"
+import {
+  type BlogTranslation,
+  isoVideoDuration,
+  type PublicBlogPost,
+  type PublicBlogPostSummary,
+  type PublicBlogPostVideo,
+} from "@domain/blog"
+import { IconChevronDown } from "@spy4x/preact-icons"
 import { Breadcrumbs } from "@spy4x/preact-ui/breadcrumbs"
 import { Button } from "@spy4x/preact-ui/button"
 import { languageName } from "@spy4x/preact-ui/language-picker"
@@ -18,10 +25,14 @@ import {
   blogId,
   postAddress,
   postPath,
+  postVideoThumbnailPath,
+  readComments,
   readPost,
   TOC_MIN_MINUTES,
 } from "../../../blog.ts"
+import { YouTubeVideo } from "../../../islands/youtube-video.tsx"
 import { coverImage, listCoverImage, ogCard } from "../../../blog-covers.ts"
+import { postShotSizes, sizePictures } from "../../../body-pictures.ts"
 import { CtaBand } from "../../../components/cta-band.tsx"
 import { featurePage } from "../../../features-data.tsx"
 import {
@@ -42,10 +53,12 @@ import {
   resolveBody,
   type ResolvedBody,
   warnHiddenFigures,
-} from "../../../post-figures.tsx"
+} from "@ui/blog/post-figures.tsx"
+import { PostComments } from "../../../components/post-comments.tsx"
 import { PostSegments } from "../../../components/post-segments.tsx"
 import { useSite } from "../../../use-site.tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { BLOG_PATHS } from "@ui/shell/progressive.tsx"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /** What the page says for a post that is not live, or an address that never was one. */
@@ -58,7 +71,7 @@ export const POST_NOT_FOUND = postNotFound(siteEnglishText())
 
 /**
  * One live post: its trail, title, dates and reading time, cover, key points and body, then one
- * call to action (the newsletter while it is on, else the demo) and up to three posts to read next.
+ * call to action (the newsletter with a ticket, else the demo) and up to three posts to read next.
  * A draft, a scheduled post and an unknown address answer 404 with {@link POST_NOT_FOUND}.
  *
  * A post is written in one language and lives at that language's address (`/de/blog/<slug>` for
@@ -77,8 +90,16 @@ export const handler = define.handlers({
     if (post.language !== ctx.state.language) return ctx.redirect(postAddress(post), 301)
     const origin = ctx.state.webAppOrigin
     const t = siteTranslator(ctx.state.language)
-    const body = resolveBody(post.segments, post.headings, await postFigures())
+    const [figures, sizeOf, comments] = await Promise.all([
+      postFigures(),
+      postShotSizes(),
+      readComments(ctx.state.api, post.slug),
+    ])
+    const body = resolveBody(post.segments, post.headings, figures)
     warnHiddenFigures(post.slug, body.problems)
+    const parts = body.parts.map((part) =>
+      part.kind === `html` ? { ...part, html: sizePictures(part.html, sizeOf) } : part
+    )
     return ctx.render(
       <SiteFrame
         state={ctx.state}
@@ -95,18 +116,24 @@ export const handler = define.handlers({
           })),
           elsewhere: BLOG_PATH,
         }}
-        footerNewsletter={!ctx.state.newsletter}
+        footerNewsletter={false}
       >
         <Head>
           <meta property="article:published_time" content={post.publishedAt} />
           {post.updatedAt && <meta property="article:modified_time" content={post.updatedAt} />}
           {post.topic && <meta property="article:section" content={post.topic} />}
         </Head>
-        <PostBody post={post} parts={body.parts} />
-        {ctx.state.newsletter ? <NewsletterBand ticket={ctx.state.formTicket} /> : (
+        <PostBody post={post} parts={parts} />
+        <PostComments
+          comments={comments}
+          writeHref={`${ctx.state.spaOrigin}${BLOG_PATHS.comment(post.slug)}`}
+          gutter={GUTTER}
+          column={COLUMN}
+        />
+        {ctx.state.formTicket ? <NewsletterBand ticket={ctx.state.formTicket} /> : (
           <CtaBand
             title={t.t(`Blog.ctaTitle`, { site: SITE_NAME })}
-            demoHref={spaLinks(ctx.state).try}
+            {...spaLinks(ctx.state).cta}
           />
         )}
         <ReadNext posts={readNext} />
@@ -126,12 +153,12 @@ function shareImage(origin: string, post: PublicBlogPost): SitePageHead[`image`]
   return cover ? { url: absolute(origin, cover.src), alt: post.coverAlt ?? `` } : undefined
 }
 
-/** The post's structured data: the `BlogPosting` and its trail, Home › Blog › the post. */
+/** The post's structured data: the `BlogPosting`, its trail, and `VideoObject` when it has one. */
 function postJsonLd(t: Translator<string>, origin: string, post: PublicBlogPost): unknown[] {
   const cover = coverImage(post)
   const url = `${origin}${postAddress(post)}`
   const blog = `${origin}${localePath(post.language, BLOG_PATH)}`
-  return [
+  const nodes: unknown[] = [
     blogPostingJsonLd({
       url,
       headline: post.title,
@@ -139,7 +166,7 @@ function postJsonLd(t: Translator<string>, origin: string, post: PublicBlogPost)
       // A file's size is known; a product's https cover is named alone.
       image: post.coverFile !== null && cover
         ? { url: absolute(origin, cover.src), width: cover.width, height: cover.height }
-        : post.coverUrl ?? { url: `${origin}/og/home.png`, ...OG_IMAGE_SIZE },
+        : post.coverUrl ?? { url: `${origin}${asset(`/og/home.png`)}`, ...OG_IMAGE_SIZE },
       datePublished: new Date(post.publishedAt),
       dateModified: post.updatedAt === null ? undefined : new Date(post.updatedAt),
       author: postAuthor(post),
@@ -159,18 +186,42 @@ function postJsonLd(t: Translator<string>, origin: string, post: PublicBlogPost)
       { name: post.title },
     ]),
   ]
+  if (post.video) {
+    const thumbnailUrl = post.video.hasThumbnail
+      ? `${origin}${postVideoThumbnailPath(post.slug)}`
+      : cover
+      ? absolute(origin, cover.src)
+      : `${origin}${asset(`/og/home.png`)}`
+    nodes.push({
+      "@type": `VideoObject`,
+      "@id": `${url}#video`,
+      name: post.video.title,
+      description: post.video.description,
+      inLanguage: post.language,
+      thumbnailUrl,
+      uploadDate: post.video.uploadDate,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${post.video.youtubeId}`,
+      contentUrl: `https://www.youtube.com/watch?v=${post.video.youtubeId}`,
+      ...(post.video.durationSeconds !== null
+        ? { duration: isoVideoDuration(post.video.durationSeconds) }
+        : {}),
+      ...(post.video.transcript !== null ? { transcript: post.video.transcript } : {}),
+    })
+  }
+  return nodes
 }
 
 /**
  * The post's author for its structured data: the name and the page it links to. A link on the
  * site author's own domain ({@link AUTHOR_URL}) is that person, so the author also carries their
- * `@id`, the one {@link PERSON_JSON_LD} and the site author's own site give them.
+ * `@id`, the one {@link PERSON_JSON_LD} and the site author's own site give them. A post with no
+ * author name is by the site, and carries no link or `@id`: the link belongs to a named person.
  */
 export function postAuthor(
   post: Pick<PublicBlogPost, `authorName` | `authorUrl`>,
 ): JsonLdPerson {
   const name = post.authorName ?? SITE_NAME
-  if (post.authorUrl === null) return { name }
+  if (post.authorName === null || post.authorUrl === null) return { name }
   const own = new URL(post.authorUrl).origin === new URL(AUTHOR_URL).origin
   return own
     ? { id: PERSON_JSON_LD[`@id`], name, url: post.authorUrl }
@@ -199,7 +250,8 @@ function absolute(origin: string, src: string): string {
 
 /**
  * The article itself. A post of {@link TOC_MIN_MINUTES} minutes or more with sections gets "On this
- * page" beside it from 1280 px, in the right margin; on a narrower screen the body reads alone.
+ * page": below 1280 px a closed disclosure under the post's header; from 1280 px beside it in the
+ * right margin.
  */
 function PostBody(
   { post, parts }: { post: PublicBlogPost; parts: ResolvedBody[`parts`] },
@@ -212,6 +264,7 @@ function PostBody(
     ? post.headings.filter(({ depth }) => depth === 2)
     : []
   const toc = sections.length > 0
+  const links = sectionLinks(sections.map(({ id, text }) => ({ label: text, href: `#${id}` })))
   const cover = coverImage(post)
   const feature = post.relatedFeature === null ? undefined : featurePage(post.relatedFeature)
   return (
@@ -237,7 +290,6 @@ function PostBody(
                   : []),
               ]}
             />
-            {post.topic && <p class="font-mono text-sm font-medium text-primary">{post.topic}</p>}
             <h1 class="text-3xl font-semibold tracking-tight text-balance lg:text-4xl">
               {post.title}
             </h1>
@@ -291,22 +343,29 @@ function PostBody(
               </p>
             )}
           </header>
-          {cover && (
-            <img
-              src={cover.src}
-              srcset={cover.srcset}
-              sizes={cover.srcset && COVER_SIZES}
-              alt={post.coverAlt ?? ``}
-              width={cover.width}
-              height={cover.height}
-              loading="eager"
-              fetchpriority="high"
-              decoding="async"
-              class="aspect-video w-full rounded-card border border-subtle bg-surface object-cover"
-              data-e2e="blog-post-cover"
-            />
-          )}
           <TldrBox items={post.tldr} />
+          {post.video
+            ? <PostVideo slug={post.slug} video={post.video} cover={cover} />
+            : cover && (
+              <img
+                src={cover.src}
+                srcset={cover.srcset}
+                sizes={cover.srcset && COVER_SIZES}
+                alt={post.coverAlt ?? ``}
+                width={cover.width}
+                height={cover.height}
+                loading="eager"
+                fetchpriority="high"
+                decoding="async"
+                class="blog-cover aspect-video w-full rounded-card border border-subtle bg-surface object-cover"
+                data-e2e="blog-post-cover"
+              />
+            )}
+          {toc && (
+            <div class="xl:hidden" data-e2e="blog-post-toc-inline">
+              <OnThisPage links={links} openFrom="xl" />
+            </div>
+          )}
           <PostSegments
             parts={parts}
             language={post.language}
@@ -315,15 +374,87 @@ function PostBody(
         </article>
         {toc && (
           <aside class="hidden xl:col-start-3 xl:block" data-e2e="blog-post-toc">
-            <OnThisPage
-              links={sectionLinks(
-                sections.map(({ id, text }) => ({ label: text, href: `#${id}` })),
-              )}
-              openFrom="xl"
-            />
+            <OnThisPage links={links} openFrom="xl" />
           </aside>
         )}
       </div>
+    </div>
+  )
+}
+
+/**
+ * The post's published YouTube video with a local poster (thumbnail, cover fallback, or external
+ * link when neither exists) and an optional collapsed transcript disclosure.
+ */
+function PostVideo(
+  { slug, video, cover }: {
+    slug: string
+    video: PublicBlogPostVideo
+    cover: ReturnType<typeof coverImage>
+  },
+): JSX.Element {
+  const { t } = useSite()
+  const poster = video.hasThumbnail
+    ? { src: postVideoThumbnailPath(slug), width: 1280, height: 720 }
+    : cover
+    ? {
+      src: cover.src,
+      ...(cover.srcset ? { srcset: cover.srcset, sizes: COVER_SIZES } : {}),
+      width: cover.width,
+      height: cover.height,
+    }
+    : null
+  return (
+    <div class="flex flex-col gap-3" data-e2e="blog-post-video">
+      {poster
+        ? (
+          <YouTubeVideo
+            videoId={video.youtubeId}
+            poster={poster}
+            title={video.title}
+            playLabel={t.t(`Blog.videoPlay`)}
+            eager
+            class="aspect-video rounded-card border border-subtle bg-surface"
+            data-e2e="blog-post-video-player"
+          />
+        )
+        : (
+          <a
+            href={`https://www.youtube.com/watch?v=${video.youtubeId}`}
+            rel="noopener noreferrer"
+            class="inline-flex min-h-11 items-center rounded-card border border-subtle bg-surface px-4 py-3 text-sm font-medium text-primary underline underline-offset-4 hover:bg-surface/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+            data-e2e="blog-post-video-link"
+          >
+            {t.t(`Blog.videoWatch`)}: {video.title}
+          </a>
+        )}
+      {video.transcript && (
+        <details
+          id="video-transcript"
+          class="group/transcript rounded-card border border-subtle bg-surface"
+          data-e2e="blog-post-video-transcript"
+        >
+          <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-card px-4 py-3 text-sm font-medium text-foreground group-open/transcript:rounded-b-none [&::-webkit-details-marker]:hidden focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
+            <span id="video-transcript-label" class="min-w-0">{t.t(`Blog.videoTranscript`)}</span>
+            <IconChevronDown
+              class="size-5 shrink-0 text-muted motion-safe:transition-transform motion-safe:duration-200 group-open/transcript:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <div
+            role="region"
+            tabindex={0}
+            aria-labelledby="video-transcript-label"
+            class="max-h-96 space-y-3 overflow-y-auto rounded-b-[var(--radius-card)] border-t border-subtle px-4 py-4 text-sm leading-6 text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+          >
+            {video.transcript.split(/\n{2,}/).map((paragraph, index) => (
+              <p key={index} dir="auto" class="break-words [overflow-wrap:anywhere]">
+                {paragraph}
+              </p>
+            ))}
+          </div>
+        </details>
+      )}
     </div>
   )
 }
@@ -387,7 +518,7 @@ function TranslationLinks(
  * The newsletter as the post's one call to action: in the post's column, under a heading the size
  * of "Read next", so it reads as part of the post and not as a second title.
  */
-function NewsletterBand({ ticket }: { ticket?: string }): JSX.Element {
+function NewsletterBand({ ticket }: { ticket: string }): JSX.Element {
   const { t } = useSite()
   return (
     <section
@@ -427,6 +558,7 @@ function ReadNext({ posts }: { posts: readonly PublicBlogPostSummary[] }): JSX.E
               {t.t(`Blog.readNext`)}
             </h2>
             <PostList
+              class="blog-covers"
               headingLevel={3}
               posts={posts.map((post) => ({
                 href: href(postPath(post.slug)),

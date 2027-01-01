@@ -6,8 +6,9 @@
 - Status: superseded by [ADR 002](../decisions/002-realtime-transport-and-sync.md).
   Kept as the analysis record; the decision lives in the ADR.
 - Date: 2026-08-19
-- Related: [ADR 001](../decisions/001-deno-platform-template.md), [group sync design](group-sync.md),
-  [Pursekin inventory](../pursekin-extraction-inventory.md)
+- Related: [ADR 001](../decisions/001-deno-platform-template.md),
+  [group sync design](group-sync.md),
+  [Pursekin inventory](pursekin-extraction-inventory.md)
 
 ## The questions
 
@@ -21,7 +22,7 @@ ADR 001 already fixed the important part:
 
 > No WebSocket correctness dependency; WS may hint earlier pull but protocol must work without it.
 
-That single line changes the shape of the answer. If WebSockets only *hint*, the realtime layer
+That single line changes the shape of the answer. If WebSockets only _hint_, the realtime layer
 holds no business logic, validates no commands, and owns no data. It is a fan-out of small
 "group X moved to sequence N" messages. Everything that must be correct — ordering, idempotency,
 conflict rejection — lives in the REST/CQRS path and is exercised identically whether or not a

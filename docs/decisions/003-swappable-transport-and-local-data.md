@@ -53,11 +53,11 @@ object; the server dispatches REST and socket requests on the same command and q
 
 A store is built from its dependencies, and the dependencies are built from at most three ports.
 
-| Port           | What it does                                                        | Modules that fill it                                         |
-| -------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
-| **Calls**      | `command(name, payload, { idempotencyKey })` and `query(name, payload)` | HTTP (always present), WebSocket (optional)                |
-| **Changes**    | "something changed, read again", for a group or for the person      | timers and page events (always present), socket hints (optional) |
-| **Local data** | a copy of the server's last answer, and optionally a queue of writes | none, read cache, read cache plus outbox                    |
+| Port           | What it does                                                            | Modules that fill it                                             |
+| -------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| **Calls**      | `command(name, payload, { idempotencyKey })` and `query(name, payload)` | HTTP (always present), WebSocket (optional)                      |
+| **Changes**    | "something changed, read again", for a group or for the person          | timers and page events (always present), socket hints (optional) |
+| **Local data** | a copy of the server's last answer, and optionally a queue of writes    | none, read cache, read cache plus outbox                         |
 
 **Calls.** A request is a name and a payload, the shape the socket already uses (`note.create`).
 The HTTP module sends the same request to `POST /api/call/<name>` and reads the same answer, so
@@ -71,7 +71,8 @@ aggregate to one module.
 page: another tab signs out and someone else signs in. So every call carries the id of the user the
 page was started for, and both adapters refuse a call whose session belongs to anyone else with
 `unauthorized`. An `unauthorized` answer over either module signs the page out, which is how a page
-with no socket learns its session ended. The outbox may send only when "the calls port is reachable
+with no socket learns its session ended. A refusal of a request sent before the current sign-in is
+ignored. The outbox may send only when "the calls port is reachable
 as this user" (`canSend`), never merely "the socket is open". The queue of one person can therefore
 not be sent as another over either transport.
 
@@ -87,7 +88,8 @@ runner's `pollIntervalMs`). With the socket: all of those, plus a hint the momen
 The socket module removes latency and adds no correctness.
 
 The timer is cheap: it reads the groups list, which carries each group's change sequence, and reads
-a group's notes and tags again only when that number moved.
+a group's notes and tags again only when that number moved. It also reads the inbox, which belongs
+to the person and moves no group's number.
 
 **Local data.** One of three levels per aggregate:
 
@@ -185,23 +187,23 @@ route makes it reachable over HTTP with no new handler.
 
 ### 4. The level of every aggregate in this app
 
-| Aggregate                         | Level                | Why                                                                                   |
-| --------------------------------- | -------------------- | ------------------------------------------------------------------------------------- |
-| Notes                             | 3, offline-writable  | The product's content: a person writes it anywhere. Moving and restoring stay online (two groups, or a server-side state the device cannot know). |
-| Deleted notes, deleted groups     | 1, online only       | Rarely opened, and restoring needs the server. The device keeps no copy, as today.     |
-| Tags (spy4x/template#170)                       | 3, offline-writable  | Content too, and a note written offline must be able to take a tag created offline.   |
-| Groups list                       | 2, offline-readable  | Needed to show anything. Create, rename, delete and restore change access for other people, so they need the server. |
-| Selected group                    | 2, offline-readable  | Read to know which notes to show. Switching is a server setting shared by every device; offline switching is not built (see "Not decided here"). |
-| Members                           | 2, offline-readable  | A list a person looks up. Roles, removal, leaving, transfer and moving all notes change access: online only. |
-| Invitations (a group's, and my own) | 2, offline-readable | The same. Inviting sends mail; revoking, accepting and declining are access changes: online only. |
-| Notifications                     | 2, offline-readable  | An inbox is read on the move. Marking as read is online; it is a convenience, not content. |
-| Activity                          | 2, offline-readable  | A log is only read. The device keeps the pages the person has opened.                  |
-| Profile                           | 2, offline-readable  | Shown on every page. Changes are account changes: online only.                         |
-| Billing (plan and status)         | 2, offline-readable  | The plan decides what the screens offer. Checkout and the portal are the provider's pages. |
-| API tokens, signed-in devices     | 2, offline-readable, marked with the time of the copy | The lists show with no network, but a stale security list must say it is stale. Creating, revoking and signing a device out are online only. |
-| Password, e-mail change, two-factor set-up, account deletion, sign-in and sign-up | 1, online only | Security actions with nothing to list. The server must answer before anything changes. |
-| Push devices                      | 2 for the list, with the profile it is read with; 1 for registering and removing | Registration is a conversation between this browser, its push service and the server. |
-| Newsletter (the MPA, and the SPA's `/subscribe`, `/subscribe/confirm` and `/unsubscribe`) | none | Public forms with no session and no local data. |
+| Aggregate                                                                                 | Level                                                                            | Why                                                                                                                                               |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notes                                                                                     | 3, offline-writable                                                              | The product's content: a person writes it anywhere. Moving and restoring stay online (two groups, or a server-side state the device cannot know). |
+| Deleted notes, deleted groups                                                             | 1, online only                                                                   | Rarely opened, and restoring needs the server. The device keeps no copy, as today.                                                                |
+| Tags                                                                                      | 3, offline-writable                                                              | Content too, and a note written offline must be able to take a tag created offline.                                                               |
+| Groups list                                                                               | 2, offline-readable                                                              | Needed to show anything. Create, rename, delete and restore change access for other people, so they need the server.                              |
+| Selected group                                                                            | 2, offline-readable                                                              | Read to know which notes to show. Switching is a server setting shared by every device; offline switching is not built (see "Not decided here").  |
+| Members                                                                                   | 2, offline-readable                                                              | A list a person looks up. Roles, removal, leaving, transfer and moving all notes change access: online only.                                      |
+| Invitations (a group's, and my own)                                                       | 2, offline-readable                                                              | The same. Inviting sends mail; revoking, accepting and declining are access changes: online only.                                                 |
+| Notifications                                                                             | 2, offline-readable                                                              | An inbox is read on the move. Marking as read is online; it is a convenience, not content.                                                        |
+| Activity                                                                                  | 2, offline-readable                                                              | A log is only read. The device keeps the pages the person has opened.                                                                             |
+| Profile                                                                                   | 2, offline-readable                                                              | Shown on every page. Changes are account changes: online only.                                                                                    |
+| Billing (plan and status)                                                                 | 2, offline-readable                                                              | The plan decides what the screens offer. Checkout and the portal are the provider's pages.                                                        |
+| API tokens, signed-in devices                                                             | 2, offline-readable, marked with the time of the copy                            | The lists show with no network, but a stale security list must say it is stale. Creating, revoking and signing a device out are online only.      |
+| Password, e-mail change, two-factor set-up, account deletion, sign-in and sign-up         | 1, online only                                                                   | Security actions with nothing to list. The server must answer before anything changes.                                                            |
+| Push devices                                                                              | 2 for the list, with the profile it is read with; 1 for registering and removing | Registration is a conversation between this browser, its push service and the server.                                                             |
+| Newsletter (the MPA, and the SPA's `/subscribe`, `/subscribe/confirm` and `/unsubscribe`) | none                                                                             | Public forms with no session and no local data.                                                                                                   |
 
 The rule behind the table: **every list a person works from is kept on the device; only content is
 queued; anything that changes who can see or do what needs the server's answer first.**
@@ -240,7 +242,7 @@ entry. Tags are the parent and notes depend on them. Four rules make that safe:
    the layer removes that tag from the queued notes and tells the person. The notes then send
    without it.
 4. **The server ignores tag ids it does not know in a note write.** Deleting a tag removes its
-   links (spy4x/template#170), and another member may delete a tag at any moment, so a write that names a tag
+   links, and another member may delete a tag at any moment, so a write that names a tag
    deleted a second ago must not fail. The answer carries the tags the note really has, and the
    page shows those. Removing a tag's links does not change the version of the notes that had it,
    so deleting a tag never turns an offline edit of such a note into a conflict.
@@ -253,18 +255,18 @@ the person is told.
 Reusable code is written in the libraries first, released, then imported (the rule in
 `AGENTS.md`). The template keeps only what names this app's aggregates.
 
-| Piece                                                                                   | Home                                   |
-| --------------------------------------------------------------------------------------- | -------------------------------------- |
-| The calls port, sending one command again with the same idempotency key, "is this error worth a retry" (`apps/spa/src/state/realtime-call.ts` today). The waiting between tries uses the existing `backoffDelay`; no second retry helper is written | `@spy4x/realtime` (new)   |
-| The HTTP calls module for the client, and "prefer the socket, fall back to HTTP"        | `@spy4x/realtime` (new)                |
-| The operations table type and the HTTP adapter for the server (web-standard `Request` in, `Response` out) | `@spy4x/realtime` (new)   |
-| A read cache behind a list read: replace on answer, answer from the copy when unreachable, show the copy first, and the time the copy was taken (`createDataCache` stores none today) | `@spy4x/realtime` on `createDataCache` (new) |
-| A notice "saved copy from <time>" for a list shown from the device                      | preact-components (exists: `SavedCopyNotice`) |
-| An offline-writable collection: cache plus outbox plus the overlay of queued entries on a list, from one adapter; several collections flushed in order under one lock, with the "waits for its parent" rule of section 5 | `@spy4x/realtime` on `createOutbox` (new) |
-| The outbox, its IndexedDB store, the sync runner, the data cache                        | ts-libs (exist)                        |
-| `SyncStatus`, `ConflictChooser`                                                         | preact-components (exist)              |
-| Three bugs this depended on, all fixed in ts-libs 1.56.0: the pull on the first open (ts-libs#399), an outbox event inside a transaction (ts-libs#367), nested error bodies in `apiFetch` (ts-libs#452) | ts-libs |
-| `modules.ts`, each aggregate's adapter and wording, the level table above               | the template                           |
+| Piece                                                                                                                                                                                                                                               | Home                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| The calls port, sending one command again with the same idempotency key, "is this error worth a retry" (`apps/spa/src/state/realtime-call.ts` today). The waiting between tries uses the existing `backoffDelay`; no second retry helper is written | `@spy4x/realtime` (new)                       |
+| The HTTP calls module for the client, and "prefer the socket, fall back to HTTP"                                                                                                                                                                    | `@spy4x/realtime` (new)                       |
+| The operations table type and the HTTP adapter for the server (web-standard `Request` in, `Response` out)                                                                                                                                           | `@spy4x/realtime` (new)                       |
+| A read cache behind a list read: replace on answer, answer from the copy when unreachable, show the copy first, and the time the copy was taken (`createDataCache` stores none today)                                                               | `@spy4x/realtime` on `createDataCache` (new)  |
+| A notice "saved copy from <time>" for a list shown from the device                                                                                                                                                                                  | preact-components (exists: `SavedCopyNotice`) |
+| An offline-writable collection: cache plus outbox plus the overlay of queued entries on a list, from one adapter; several collections flushed in order under one lock, with the "waits for its parent" rule of section 5                            | `@spy4x/realtime` on `createOutbox` (new)     |
+| The outbox, its IndexedDB store, the sync runner, the data cache                                                                                                                                                                                    | ts-libs (exist)                               |
+| `SyncStatus`, `ConflictChooser`                                                                                                                                                                                                                     | preact-components (exist)                     |
+| Three bugs this depended on, all fixed in ts-libs 1.56.0: the pull on the first open (ts-libs#399), an outbox event inside a transaction (ts-libs#367), nested error bodies in `apiFetch` (ts-libs#452)                                             | ts-libs                                       |
+| `modules.ts`, each aggregate's adapter and wording, the level table above                                                                                                                                                                           | the template                                  |
 
 ## Consequences
 

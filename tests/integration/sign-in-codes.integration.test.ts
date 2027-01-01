@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { Hono, type MiddlewareHandler } from "hono"
+import { Hono } from "hono"
 import postgres from "postgres"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
@@ -26,7 +26,10 @@ import {
   newInvitationToken,
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
+import { cleanupSteps } from "@server/jobs/cleanup.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { MailTransport } from "@server/mail/mail.ts"
+import { openLimits, openLockout } from "../../apps/api/_testing/open-limits.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import type { SignUpMode } from "../../apps/api/services/sign-up-gate.ts"
@@ -42,7 +45,6 @@ import {
   createSignInDevice,
 } from "../../apps/api/services/sign-in-device.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
-import type { AuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { createOutboxProcessor } from "../../libs/server/jobs/wiring.ts"
 import { MAILED_CODE_MAX_GUESSES } from "../../libs/server/auth/mailed-codes.ts"
@@ -95,31 +97,6 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
   }
 }
 
-const passThrough: MiddlewareHandler<APIContext> = async (_c, next) => await next()
-const allowed = () => Promise.resolve({ allowed: true, remaining: 1, retryAfterMs: 0 } as never)
-const openLimits: AuthRateLimits = {
-  strictByIp: passThrough,
-  strictByUser: passThrough,
-  otpByUser: passThrough,
-  guestStart: allowed,
-  normal: passThrough,
-  thumbnail: passThrough,
-  resetCode: allowed,
-  resetByAddress: allowed,
-  emailCodeByAddress: allowed,
-  signUpCode: allowed,
-  signUpResend: allowed,
-  signInCode: allowed,
-  emailChangeByUser: allowed,
-  emailChangeByAddress: allowed,
-  deviceSignIn: allowed,
-}
-const openLockout = {
-  begin: () => Promise.resolve(0),
-  refund: () => Promise.resolve(),
-  fail: () => Promise.resolve(),
-}
-
 /** A sender that keeps what it is given. */
 function recordingSender(): EmailSender & { sent: EmailMessage[] } {
   const sender = {
@@ -167,18 +144,20 @@ interface Fixture {
 
 /**
  * The auth and guest routes as `index.ts` mounts them, with the worker's mail jobs. `signUp` is
- * who may make an account (`SIGN_UP`), `open` unless given.
+ * who may make an account (`SIGN_UP`), `open` unless given. `secureCookie` marks every cookie
+ * `Secure`, as the API does outside development.
  */
 async function withFixture(
   body: (fixture: Fixture) => Promise<void>,
   signUp: SignUpMode = "open",
+  secureCookie = false,
 ): Promise<void> {
   await withSchema(async (sql) => {
     const signIn = createSignIn({
       db: new AppDbBase({ sql }),
       pepper: PEPPER,
       cookieSecret: COOKIE_SECRET,
-      secureCookie: false,
+      secureCookie,
       sessionMinutes: 60,
       totpIssuer: "example.test",
       signUp,
@@ -210,13 +189,14 @@ async function withFixture(
         signIn,
         emit: () => {},
         botCheck: BOT_CHECK_OFF,
+        mail: { transport: MailTransport.Console },
         mutationGuards,
         rateLimits: openLimits,
         totpFailures: openLockout,
         passwordFailures: openLockout,
         signInDevice: createSignInDevice({
           cookieSecret: COOKIE_SECRET,
-          secureCookie: false,
+          secureCookie,
           passwordFingerprint: createPasswordFingerprint(sql),
         }),
         emailCodeFailures: openLockout,
@@ -225,11 +205,14 @@ async function withFixture(
     )
     const sender = recordingSender()
     const store = createPostgresAuthStore(sql)
-    const processor = createOutboxProcessor(sql, {
-      store,
-      sender,
-      brand: { webAppUrl: WEB_APP_URL },
-      log: () => {},
+    const processor = createOutboxProcessor({
+      sql,
+      mail: {
+        store,
+        sender,
+        brand: { webAppUrl: WEB_APP_URL },
+        log: () => {},
+      },
     })
     let ip = 0
     const browser = (): Browser => {
@@ -361,31 +344,38 @@ Deno.test("a code request writes the same rows and sends the same mail for a kno
   })
 })
 
-Deno.test("the code cookies are HttpOnly, SameSite=Lax and sent only to their own routes", async () => {
-  await withFixture(async (fixture) => {
-    const browser = fixture.browser()
-    const cookieOf = (name: string) => {
-      const line = browser.setCookies().find((cookie) => cookie.startsWith(`${name}=`))
-      if (!line) throw new Error(`no ${name} cookie in ${JSON.stringify(browser.setCookies())}`)
-      return line.split(";").slice(1).map((part) => part.trim().toLowerCase()).sort()
-    }
+for (const secure of [false, true]) {
+  const title = secure
+    ? "with secure cookies on, the code cookies are also Secure"
+    : "the code cookies are HttpOnly, SameSite=Lax and sent only to their own routes"
+  Deno.test(title, async () => {
+    await withFixture(
+      async (fixture) => {
+        const browser = fixture.browser()
+        const cookieOf = (name: string) => {
+          const line = browser.setCookies().find((cookie) => cookie.startsWith(`${name}=`))
+          if (!line) throw new Error(`no ${name} cookie in ${JSON.stringify(browser.setCookies())}`)
+          return line.split(";").slice(1).map((part) => part.trim().toLowerCase()).sort()
+        }
+        const always = ["httponly", "max-age=600", "samesite=lax", ...secure ? ["secure"] : []]
+        const flags = (path: string) => [...always, `path=${path}`].sort()
 
-    await browser.call("POST", "/auth/code", {
-      email: "ann@example.com",
-      [HONEYPOT_FIELD_NAME]: "",
-    })
-    expect(cookieOf("sign_in_code")).toEqual(
-      ["httponly", "max-age=600", "path=/api/auth/code", "samesite=lax"],
-    )
-    await browser.call("POST", "/auth/password/forgot", {
-      email: "ann@example.com",
-      [HONEYPOT_FIELD_NAME]: "",
-    })
-    expect(cookieOf("password_reset")).toEqual(
-      ["httponly", "max-age=600", "path=/api/auth/password/reset", "samesite=lax"],
+        await browser.call("POST", "/auth/code", {
+          email: "ann@example.com",
+          [HONEYPOT_FIELD_NAME]: "",
+        })
+        expect(cookieOf("sign_in_code")).toEqual(flags("/api/auth/code"))
+        await browser.call("POST", "/auth/password/forgot", {
+          email: "ann@example.com",
+          [HONEYPOT_FIELD_NAME]: "",
+        })
+        expect(cookieOf("password_reset")).toEqual(flags("/api/auth/password/reset"))
+      },
+      "open",
+      secure,
     )
   })
-})
+}
 
 Deno.test("a code mail to an account is in the account's saved language, not the asking page's", async () => {
   await withFixture(async (fixture) => {
@@ -429,6 +419,7 @@ Deno.test("the right code in the asking browser signs in to the owner of the add
         next: "/notes?tag=work",
         created: false,
         secondFactorPending: false,
+        invitationAccepted: false,
       },
     })
     expect(await person.call("GET", "/auth/me")).toMatchObject({ status: 200, body: { id: owner } })
@@ -602,7 +593,13 @@ Deno.test("a code to a new address makes the account with the address proven, an
 
     expect(verified).toEqual({
       status: 200,
-      body: { email: "new@example.com", next: null, created: true, secondFactorPending: false },
+      body: {
+        email: "new@example.com",
+        next: null,
+        created: true,
+        secondFactorPending: false,
+        invitationAccepted: false,
+      },
     })
     const me = await person.call("GET", "/auth/me")
     expect(me.status).toBe(200)
@@ -624,6 +621,21 @@ Deno.test("a code to a new address makes the account with the address proven, an
     })
     expect(await later.call("GET", "/auth/me")).toMatchObject({ body: { id: userId } })
     expect(await fixture.count("auth_users")).toBe(1)
+  })
+})
+
+Deno.test("a code to a new address from a German page names the account's first group in German", async () => {
+  await withFixture(async (fixture) => {
+    const person = fixture.browser()
+    const code = await fixture.codeFor(person, "new@example.com", undefined, "de")
+
+    await person.call("POST", "/auth/code/verify", { code })
+
+    const groups = await fixture.sql<{ name: string }[]>`SELECT name FROM groups`
+    expect(groups.map((group) => group.name)).toEqual(["Persönlich"])
+    const requests = await fixture.sql`
+      SELECT to_jsonb(r)->>'language' AS language FROM starter_data_requests r`
+    expect(requests.map((r) => r.language)).toEqual([`de`])
   })
 })
 
@@ -689,6 +701,34 @@ Deno.test("a code refuses a blocked account like a dead code", async () => {
   })
 })
 
+for (
+  const [state, change] of [
+    ["deleted", "UPDATE auth_users SET deleted_at = now() WHERE id = $1"],
+    ["blocked", "UPDATE users SET blocked_at = now() WHERE id = $1"],
+  ]
+) {
+  Deno.test(`a guest's code to a ${state} account is refused with no key added and no switch`, async () => {
+    await withFixture(async (fixture) => {
+      const owner = await fixture.account("ada@example.com")
+      await fixture.sql.unsafe(change, [owner])
+      const guest = fixture.browser()
+      await guest.call("POST", "/auth/guest")
+      const code = await fixture.codeFor(guest, "ada@example.com")
+
+      expect(await guest.call("POST", "/auth/code/verify", { code })).toMatchObject(dead)
+      expect(
+        await fixture.sql`
+          SELECT 1 FROM auth_keys WHERE user_id = ${owner} AND method = ${SIGN_IN_LINK_METHOD}
+        `,
+      ).toHaveLength(0)
+      expect(await guest.call("GET", "/auth/guest/switch")).toEqual({
+        status: 200,
+        body: { switch: null },
+      })
+    })
+  })
+}
+
 Deno.test("a guest who started after the code was asked for is refused and keeps their guest session", async () => {
   await withFixture(async (fixture) => {
     const shared = fixture.browser()
@@ -752,7 +792,7 @@ Deno.test("a guest's code to a new address keeps the guest with the same user id
       status: 200,
       body: { id: guestId, guestSince: null },
     })
-    // The guest's session ended (#374); the browser goes on with a new one, on the new cookie.
+    // The guest's session ended; the browser goes on with a new one, on the new cookie.
     const after = await sessionIds()
     expect(after).toHaveLength(1)
     expect(after[0].id).not.toBe(guestSession.id)
@@ -807,7 +847,7 @@ Deno.test("a reset code in the asking browser gives a token that sets the new pa
     expect(token).toEqual(expect.any(String))
     expect(mail.text).not.toContain(token)
     expect(reset).toEqual({ status: 200, body: { success: true } })
-    expect(await fixture.count("password_reset_requests")).toBe(0)
+    expect(await fixture.count("password_reset_requests")).toBe(1) // The finished one.
     expect(await person.call("POST", "/auth/password/reset/verify", { code })).toMatchObject(dead)
     const signIn = (password: string) =>
       fixture.browser().call("POST", "/auth/password/check", {
@@ -1091,6 +1131,61 @@ Deno.test("with SIGN_UP=invite a one-use link admits one account by sign-in code
   }, "invite")
 })
 
+Deno.test("with SIGN_UP=invite a sign-in code for another address than the invitation's makes no account", async () => {
+  await withFixture(async (fixture) => {
+    const invitation = await invitationFor(fixture, "ada@example.com")
+    const users = await fixture.count("users")
+    const browser = fixture.browser()
+    const code = await fixture.codeFor(browser, "eve@example.com")
+
+    const verified = await browser.call("POST", "/auth/code/verify", { code, invitation })
+
+    expect(verified).toMatchObject(closed)
+    expect(await fixture.count("users")).toBe(users)
+    expect(await invitationUse(fixture.sql)).toMatchObject({ uses: 0 })
+  }, "invite")
+})
+
+Deno.test("with SIGN_UP=invite a password sign-up verified with an invitation for another address makes no account", async () => {
+  await withFixture(async (fixture) => {
+    // A link lets eve's request pass the gate; her verify then carries ada's invitation instead.
+    const link = await invitationFor(fixture, null)
+    const adas = await invitationFor(fixture, "ada@example.com")
+    const users = await fixture.count("users")
+    const browser = fixture.browser()
+    expect((await askSignUp(browser, "eve@example.com", link)).status).toBe(200)
+    const code = await fixture.mailedCode("eve@example.com")
+
+    const verified = await browser.call("POST", "/auth/password/sign-up/verify", {
+      code,
+      invitation: adas,
+    })
+
+    expect(verified).toMatchObject(closed)
+    expect(await fixture.count("users")).toBe(users)
+  }, "invite")
+})
+
+Deno.test("with SIGN_UP=invite two sign-in codes verified together on a one-use link admit one account", async () => {
+  await withFixture(async (fixture) => {
+    const invitation = await invitationFor(fixture, null)
+    const users = await fixture.count("users")
+    const ada = fixture.browser()
+    const eve = fixture.browser()
+    const adaCode = await fixture.codeFor(ada, "ada@example.com")
+    const eveCode = await fixture.codeFor(eve, "eve@example.com")
+
+    const answers = await Promise.all([
+      ada.call("POST", "/auth/code/verify", { code: adaCode, invitation }),
+      eve.call("POST", "/auth/code/verify", { code: eveCode, invitation }),
+    ])
+
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 403])
+    expect(await fixture.count("users")).toBe(users + 1)
+    expect(await invitationUse(fixture.sql)).toEqual({ uses: 1, members: 2 })
+  }, "invite")
+})
+
 Deno.test("with SIGN_UP=invite a sign-in code of an existing account still signs in", async () => {
   await withFixture(async (fixture) => {
     await fixture.account("ada@example.com")
@@ -1112,4 +1207,20 @@ Deno.test("with SIGN_UP=invite the guest route refuses a guest and writes no acc
     expect(await fixture.count("users")).toBe(0)
     expect(await fixture.count("auth_users")).toBe(0)
   }, "invite")
+})
+
+Deno.test("the nightly cleanup removes sign-in code requests older than a day and keeps newer ones", async () => {
+  await withFixture(async (fixture) => {
+    const [oldId, newId] = [uuidV7(), uuidV7()]
+    await fixture.sql`
+      INSERT INTO sign_in_code_requests (id, email, next, expires_at, created_at) VALUES
+        (${oldId}, 'old@example.com', '/', now() - interval '24 hours', now() - interval '25 hours'),
+        (${newId}, 'new@example.com', '/', now() - interval '22 hours', now() - interval '23 hours')
+    `
+
+    for (const [, run] of cleanupSteps(fixture.sql, null, () => {})) await run()
+
+    const left = await fixture.sql<{ id: string }[]>`SELECT id FROM sign_in_code_requests`
+    expect(left.map((row) => row.id)).toEqual([newId])
+  })
 })

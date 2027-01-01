@@ -3,9 +3,11 @@ import { HttpError } from "@spy4x/preact-server"
 import {
   blogSlugProblem,
   type BlogTranslation,
+  type PublicBlogComment,
   type PublicBlogFeedItem,
   type PublicBlogPost,
   type PublicBlogPostSummary,
+  YOUTUBE_VIDEO_ID_PATTERN,
 } from "@domain/blog"
 import { type Language, LANGUAGES } from "@domain/identity"
 import type { Api } from "./api.ts"
@@ -14,24 +16,32 @@ import type { MpaConfig } from "./config.ts"
 import { SITE_NAME } from "./brand.ts"
 import { define } from "./utils.ts"
 import { localePath, pathLanguage } from "./languages.ts"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 
 /** The blog's index page. */
 export const BLOG_PATH = `/blog`
 
-/** The RSS feed of the blog's newest posts. */
+/**
+ * The RSS feed of the newest posts in the default language; another language's is the same path
+ * under its prefix (`localePath`).
+ */
 export const RSS_PATH = `/rss.xml`
 
 // Seed's own site: see docs/start-a-product.md
-/** The blog's name in English, as the feed and the sitemap call it. */
+/** The blog's name in English, as the sitemap and `llms.txt` call it. */
 export const BLOG_NAME = siteEnglishText().t(`Blog.name`, { site: SITE_NAME })
 
-/** The one line under the blog's heading in English, for the feed and the sitemap. */
+/** The one line under the blog's heading in English, for the sitemap and `llms.txt`. */
 export const BLOG_INTRO = siteEnglishText().t(`Blog.intro`)
 
 /** A post's address on this website in the default language; {@link postAddress} adds its own. */
 export function postPath(slug: string): string {
   return `${BLOG_PATH}/${slug}`
+}
+
+/** The thumbnail image path served by the website for a post's published video. */
+export function postVideoThumbnailPath(slug: string): string {
+  return `${BLOG_PATH}/video-thumbnails/${encodeURIComponent(slug)}`
 }
 
 /** A post's own address: in the language it is written in, `/de/blog/<slug>` for German. */
@@ -65,7 +75,11 @@ const summary = type({
   coverFile: `string | null`,
 })
 
-const postsAnswer = type({ posts: summary.array() })
+/** A post's live versions in other languages. */
+const translations = type({ language, slug: `string` }).array()
+
+// Optional: during a deploy an older API may answer the list without them.
+const postsAnswer = type({ posts: summary.and({ "translations?": translations }).array() })
 
 const headings = type({ id: `string`, text: `string`, depth: `number` }).array()
 
@@ -77,6 +91,16 @@ const segments = type({ kind: `'html'`, html: `string` }).or({
   line: `number`,
 }).array()
 
+const publicVideo = type({
+  youtubeId: type.string.matching(YOUTUBE_VIDEO_ID_PATTERN),
+  title: `string`,
+  description: `string`,
+  uploadDate: `string`,
+  durationSeconds: `number | null`,
+  hasThumbnail: `boolean`,
+  transcript: `string | null`,
+})
+
 const postAnswer = type({
   post: summary.and({
     seoTitle: `string | null`,
@@ -87,7 +111,9 @@ const postAnswer = type({
     headings,
     authorName: `string | null`,
     authorUrl: `string | null`,
-    translations: type({ language, slug: `string` }).array(),
+    translations,
+    // Optional so an older API during a rolling deploy still validates.
+    "video?": publicVideo.or(`null`),
   }),
   readNext: summary.array(),
 })
@@ -127,7 +153,9 @@ function apiFailure(status: number, path: string): HttpError {
 }
 
 /** Every live post in every language, newest first. */
-export async function listPosts(api: Api): Promise<PublicBlogPostSummary[]> {
+export async function listPosts(
+  api: Api,
+): Promise<(PublicBlogPostSummary & { translations?: BlogTranslation[] })[]> {
   return (await read(api, `/api/blog/posts`, postsAnswer)).posts
 }
 
@@ -148,9 +176,34 @@ export async function readPost(
   if (answer.status === 404) return null
   if (answer.status === 200) {
     const body = postAnswer.or(movedAnswer)(answer.body)
-    if (!(body instanceof type.errors)) return body
+    if (!(body instanceof type.errors)) {
+      return `moved` in body
+        ? body
+        : { ...body, post: { ...body.post, video: body.post.video ?? null } }
+    }
   }
   throw apiFailure(answer.status, path)
+}
+
+const commentsAnswer = type({
+  comments: type({ id: `string`, authorName: `string | null`, body: `string`, createdAt: `string` })
+    .array(),
+})
+
+/**
+ * The approved comments of the live post at `slug`, oldest first. Never throws: the comments are
+ * an extra, so a post whose comments cannot be read shows none. A 404 (the post stopped being
+ * live since it was read) is silent; any other failure, or an answer of the wrong shape, logs one
+ * warning naming the path and the status.
+ */
+export async function readComments(api: Api, slug: string): Promise<PublicBlogComment[]> {
+  const path = `/api/blog/posts/${encodeURIComponent(slug)}/comments` as const
+  const answer = await api.call(`GET`, path)
+  if (answer.status === 404) return []
+  const body = answer.status === 200 ? commentsAnswer(answer.body) : null
+  if (body && !(body instanceof type.errors)) return body.comments
+  console.warn(`The blog API answered ${answer.status} for ${path}: the post shows no comments`)
+  return []
 }
 
 /** The blog's index or one post, as `sitemap.xml` and `llms.txt` list it. */
@@ -160,6 +213,8 @@ export interface BlogPage {
   description: string
   /** The last significant change: the newest post's for the index, else the post's own. */
   lastmod: string
+  /** A post's live language versions, itself first; an index has none. */
+  versions?: { language: Language; path: string }[]
 }
 
 /**
@@ -168,7 +223,7 @@ export interface BlogPage {
  * `llms.txt` still list the other pages then.
  */
 export async function blogPages(api: Api): Promise<BlogPage[]> {
-  let posts: PublicBlogPostSummary[]
+  let posts: Awaited<ReturnType<typeof listPosts>>
   try {
     posts = await listPosts(api)
   } catch {
@@ -180,6 +235,8 @@ export async function blogPages(api: Api): Promise<BlogPage[]> {
     description: post.description,
     lastmod: post.updatedAt ?? post.publishedAt,
     language: post.language,
+    versions: [post, ...post.translations ?? []]
+      .map(({ language, slug }) => ({ language, path: postPath(slug) })),
   }))
   const indexes = [...new Set(pages.map((page) => page.language))].map((language) => ({
     path: localePath(language, BLOG_PATH),
@@ -192,9 +249,9 @@ export async function blogPages(api: Api): Promise<BlogPage[]> {
   return [...indexes, ...pages.map(({ language: _, ...page }) => page)]
 }
 
-/** The newest live posts with their full HTML, for the RSS feed. */
-export async function readFeed(api: Api): Promise<PublicBlogFeedItem[]> {
-  return (await read(api, `/api/blog/feed`, feedAnswer)).posts
+/** The newest live posts of `language` with their full HTML, for its RSS feed. */
+export async function readFeed(api: Api, language: Language): Promise<PublicBlogFeedItem[]> {
+  return (await read(api, `/api/blog/feed?language=${language}`, feedAnswer)).posts
 }
 
 /**

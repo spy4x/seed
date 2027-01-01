@@ -11,6 +11,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import type { Statement } from "./query-plan.ts"
 import type { UserRole } from "@domain/identity"
 
 /**
@@ -25,22 +26,31 @@ export interface IdRow extends postgres.Row {
 /**
  * Runs `body` against a database of its own, built from schema.sql and dropped afterwards. A
  * database, not a schema: NOTIFY reaches every listener of the database, and CI runs the test
- * files side by side, so a listener in a shared database hears the other files' changes.
+ * files side by side, so a listener in a shared database hears the other files' changes. `queries`
+ * holds every query the client has sent, and `sent` each one with its parameters.
  */
-export async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+export async function withSchema(
+  body: (sql: postgres.Sql, queries: string[], sent: Statement[]) => Promise<void>,
+): Promise<void> {
+  const queries: string[] = []
+  const sent: Statement[] = []
   const connection = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...connection, max: 1, onnotice: () => {} })
   const database = `lifecycle_test_${uuidV7().replaceAll("-", "")}`
-  await createTestDatabase(admin, database, "schema.sql")
   const sql = postgres({
     ...connection,
     database,
     max: 10,
     transform: postgres.camel,
+    debug: (_connection, query, parameters) => {
+      queries.push(query)
+      sent.push({ query, parameters })
+    },
     onnotice: () => {},
   })
   try {
-    await body(sql)
+    await createTestDatabase(admin, database, "schema.sql")
+    await body(sql, queries, sent)
   } finally {
     await sql.end({ timeout: 5 })
     await dropTestDatabase(admin, database)
@@ -125,7 +135,7 @@ export async function listenForLosses(sql: postgres.Sql, groupId: string) {
       `)[0]
       losses.push({ loss, deletedWhenHeard: row.deleted })
     })())
-  })
+  }, () => {})
   /** Waits a moment for stragglers, then returns every loss heard, in arrival order. */
   async function heard(count: number) {
     const deadline = Date.now() + 5_000

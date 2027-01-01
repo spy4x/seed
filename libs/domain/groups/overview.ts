@@ -1,4 +1,5 @@
 import { type DateRange, formatIsoDate, isValidDateRange, parseIsoDate } from "@spy4x/time/date"
+import { ONE_DAY_IN_MILLISECONDS as MS_PER_DAY } from "@spy4x/platform/universal/time-constants"
 import type { GroupRole } from "./group.ts"
 
 /**
@@ -47,8 +48,6 @@ export function operatorWidgets<T extends { operatorView: WidgetOperatorView }>(
 
 /** The longest range a widget answers for, in days: a year, a leap day included. */
 export const OVERVIEW_RANGE_MAX_DAYS = 366
-
-const MS_PER_DAY = 86_400_000
 
 /** The range asked for and the period of the same length right before it, both inclusive days. */
 export interface OverviewPeriods {

@@ -66,10 +66,10 @@ Deno.test("time zone: a zone change writes its own activity row with both zones"
     const repository = new PostgresGroupRepository(sql)
     const owner = await insertUser(sql)
     const { group } = await repository.create({ id: uuidV7(), name: "Home" }, owner)
-    const details = { description: "", color: null, emoji: null }
-
-    await repository.updateDetails(group.id, { ...details, timeZone: "Europe/Berlin" }, owner)
-    await repository.updateDetails(group.id, { ...details, description: "Ours" }, owner)
+    await repository.updateDetails(group.id, { timeZone: "Europe/Berlin" }, owner)
+    await repository.updateDetails(group.id, { description: "Ours" }, owner)
+    await repository.updateDetails(group.id, { description: "Ours" }, owner)
+    await repository.updateDetails(group.id, { timeZone: "UTC", description: "" }, owner)
 
     const rows = await sql<{ eventKind: string; details: Record<string, unknown> }[]>`
       SELECT event_kind, details FROM audit_events
@@ -79,8 +79,11 @@ Deno.test("time zone: a zone change writes its own activity row with both zones"
     expect(rows).toEqual([
       { eventKind: "group.time_zone_changed", details: { from: "UTC", to: "Europe/Berlin" } },
       { eventKind: "group.details_updated", details: {} },
+      { eventKind: "group.details_updated", details: {} },
+      { eventKind: "group.details_updated", details: {} },
+      { eventKind: "group.time_zone_changed", details: { from: "Europe/Berlin", to: "UTC" } },
     ])
-    expect(await zoneOf(sql, group.id)).toBe("Europe/Berlin")
+    expect(await zoneOf(sql, group.id)).toBe("UTC")
   })
 })
 
@@ -167,6 +170,22 @@ Deno.test("time zone: a second report of the zone changes nothing", async () => 
     expect(await zoneOf(sql, groupId)).toBe("Europe/Berlin")
     expect(await zoneChanges(sql, groupId)).toEqual([{ from: "UTC", to: "Europe/Berlin" }])
     expect(await sequenceOf()).toBe(sequence)
+  })
+})
+
+Deno.test("time zone: filling in a missing locale leaves a new UTC group in UTC", async () => {
+  await withSchema(async (sql) => {
+    const { userId, groupId } = await signUp(sql)
+    await recordFirstDevice(sql, userId, { ...BERLIN_DEVICE, locale: "xx-YY" })
+    expect(await zoneOf(sql, groupId)).toBe("Europe/Berlin")
+
+    const { group } = await new PostgresGroupRepository(sql).create(
+      { id: uuidV7(), name: "Ops", timeZone: "UTC" },
+      userId,
+    )
+    await recordFirstDevice(sql, userId, { timeZone: "Asia/Bangkok", locale: "th-TH" })
+
+    expect(await zoneOf(sql, group.id)).toBe("UTC")
   })
 })
 

@@ -7,11 +7,12 @@ import { PushRegisterCommand, PushRemoveCommand } from "@api/cqrs/commands.ts"
 import type { PushRegisterResult, PushRemoveResult } from "@api/cqrs/commands.ts"
 import { PushListQuery } from "@api/cqrs/queries.ts"
 import type { PushListResult } from "@api/cqrs/queries.ts"
-import { requestInfoFromContext } from "@spy4x/platform/request-info"
+import { visitorRequestInfo } from "../services/client-ip.ts"
 import { pushSubscribeRequestSchema, pushUnsubscribeRequestSchema } from "@spy4x/platform/model"
 import { validate } from "@spy4x/validation"
 import { readApiJson } from "@api/services/json-body.ts"
 import { AccessError } from "@domain/identity"
+import { PushRegistrationLimitError } from "@server/push/push-token-store.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 
 /** What the push routes call. `index.ts` passes the app's singletons; tests pass fakes. */
@@ -48,8 +49,7 @@ export function createPushNotificationRoute(
             actor: actorFromAuth(c.get("auth")!),
             subscription,
             deviceId,
-            // trustedProxy: true trusts X-Forwarded-For / X-Real-IP: Traefik overwrites them.
-            request: requestInfoFromContext(c, { trustedProxy: true }),
+            request: visitorRequestInfo(c),
           }),
         )
         return c.json({ userPushToken })
@@ -57,6 +57,11 @@ export function createPushNotificationRoute(
         // The session ended while the body was on its way, as at a password reset.
         if (error instanceof AccessError) {
           return errorResponse(c, `unauthorized`, { message: "Not authenticated" })
+        }
+        if (error instanceof PushRegistrationLimitError) {
+          // The limit counts the last hour, so by then there is room.
+          c.header("Retry-After", "3600")
+          return errorResponse(c, `rate_limited`, { message: error.message })
         }
         throw error
       }
@@ -72,8 +77,7 @@ export function createPushNotificationRoute(
         new PushRemoveCommand({
           actor: actorFromAuth(c.get("auth")!),
           deviceId,
-          // trustedProxy: true trusts X-Forwarded-For / X-Real-IP: Traefik overwrites them.
-          request: requestInfoFromContext(c, { trustedProxy: true }),
+          request: visitorRequestInfo(c),
         }),
       )
       return c.json({ isSuccess: true })

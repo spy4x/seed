@@ -1,0 +1,288 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="air" x2=".42" y2="1">
+      <stop stop-color="#f4f1f7" />
+      <stop offset="1" stop-color="#d9d4e3" />
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#fffcf4" />
+      <stop offset="1" stop-color="#fffcf4" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="wood" x2=".92" y2=".35">
+      <stop stop-color="#e1d4c6" />
+      <stop offset=".4" stop-color="#f5e9dc" />
+      <stop offset="1" stop-color="#cdbdb1" />
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#b2a499" />
+      <stop offset=".32" stop-color="#cabbaf" />
+      <stop offset=".7" stop-color="#a7968b" />
+      <stop offset="1" stop-color="#796e6b" />
+    </linearGradient>
+    <linearGradient id="clay">
+      <stop stop-color="#d6c8bc" />
+      <stop offset=".19" stop-color="#f5ebe0" />
+      <stop offset=".45" stop-color="#e7dbd0" />
+      <stop offset=".73" stop-color="#c1b2a8" />
+      <stop offset="1" stop-color="#978881" />
+    </linearGradient>
+    <linearGradient id="slate">
+      <stop stop-color="#8d898a" />
+      <stop offset=".23" stop-color="#aba6a4" />
+      <stop offset=".6" stop-color="#817c7d" />
+      <stop offset="1" stop-color="#514d54" />
+    </linearGradient>
+    <linearGradient id="purple">
+      <stop stop-color="#853ab4" />
+      <stop offset=".18" stop-color="#a65fd3" />
+      <stop offset=".42" stop-color="#8439b4" />
+      <stop offset=".72" stop-color="#59168B" />
+      <stop offset="1" stop-color="#360e59" />
+    </linearGradient>
+    <linearGradient id="leaf" x2=".8" y2=".6">
+      <stop stop-color="#aaa6a0" />
+      <stop offset=".52" stop-color="#777575" />
+      <stop offset="1" stop-color="#4f4c52" />
+    </linearGradient>
+    <linearGradient id="bloom" x2=".25" y2="1">
+      <stop stop-color="#d5a2fa" />
+      <stop offset=".48" stop-color="#a458d6" />
+      <stop offset="1" stop-color="#59168B" />
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-70%" width="160%" height="240%">
+      <feGaussianBlur stdDeviation="13" />
+    </filter>
+    <filter id="contact" x="-50%" y="-80%" width="200%" height="260%">
+      <feGaussianBlur stdDeviation="3" />
+    </filter>
+    <g id="pot">
+      <ellipse cx="13" cy="61" rx="40" ry="13" fill="#47364c" opacity=".19"
+        filter="url(#contact)" />
+      <ellipse cy="60" rx="26" ry="10" fill="#443843" opacity=".44" />
+      <path d="M-32 4L-24 58C-22 71 22 71 24 58L32 4Z" />
+      <path d="M-31 9L-29 22Q-4 35 29 26L32 8Z" fill="#352336" opacity=".18" />
+      <path d="M-35 0V12C-35 30 35 30 35 12V0Z" />
+      <path d="M-34 12C-32 28 30 30 35 12" fill="none" stroke="#38283c" opacity=".24" />
+      <ellipse rx="35" ry="13" fill="currentColor" />
+      <ellipse rx="30" ry="10" fill="#433d44" />
+      <path d="M-29 2C-22-5 18-8 29 2C24 12-22 13-29 2" fill="#645852" />
+      <path d="M-22 2l5-2 4 2-5 2M10 5l4-3 5 2-6 2M-10 6l3-2 2 2" fill="#b2a299" />
+      <path d="M-33-3Q-28-11-4-12" stroke="#fff" stroke-width="1.6" fill="none" opacity=".7" />
+    </g>
+    <g id="blade">
+      <path d="M0 0C-18-14-10-34 0-47C12-31 17-13 0 0" fill="url(#leaf)" />
+      <path d="M0 0Q-4-20 0-47C12-31 17-13 0 0" fill="#413c48" opacity=".56" />
+      <path d="M0 0Q-4-18 0-39" stroke="#ddd6cd" opacity=".6" fill="none" />
+    </g>
+    <g id="fernPair">
+      <path d="M0 0Q-16 1-21-14Q-6-13 0 0" fill="#777376" />
+      <path d="M0 0Q14 2 21-14Q6-13 0 0" fill="#49464f" />
+    </g>
+    <g id="frond">
+      <path d="M0 2Q-4-56 0-107" fill="none" stroke="#514c55" stroke-width="2.5" />
+      <use href="#fernPair" x="-1" y="-28" />
+      <use href="#fernPair" x="-2" y="-41" />
+      <use href="#fernPair" transform="translate(-2 -54) scale(.92)" />
+      <use href="#fernPair" transform="translate(-2 -66) scale(.8)" />
+      <use href="#fernPair" transform="translate(-1 -77) scale(.66)" />
+      <use href="#fernPair" transform="translate(-1 -87) scale(.5)" />
+      <path d="M0-94Q-10-104 1-117Q8-103 0-94" fill="#605d62" />
+    </g>
+    <g id="petal">
+      <path d="M0 0Q-19-16-1-44Q18-20 0 0" fill="#aba5a0" />
+      <path d="M0 0L-1-44Q18-20 0 0" fill="#69666c" />
+    </g>
+    <g id="heart">
+      <path d="M0 0C-6-4-27-18-16-28Q-9-34 0-26Q10-35 17-27C25-16 7-4 0 0" fill="url(#leaf)" />
+      <path d="M0 0L0-26Q10-35 17-27C25-16 7-4 0 0" fill="#48454d" opacity=".64" />
+    </g>
+    <g id="clover">
+      <use href="#heart" />
+      <use href="#heart" transform="rotate(120)" />
+      <use href="#heart" transform="rotate(-120)" />
+      <circle r="2.6" fill="#e3dbd2" />
+    </g>
+    <g id="palm">
+      <path d="M0 0Q23-53 56-25L46-27L54-19L39-25L46-14L32-22L36-9L25-18L26-6L18-13L16-3L12-9Z"
+        fill="#57535b" />
+      <path d="M0 0Q23-53 56-25Q27-40 0 0" fill="#aaa49e" />
+    </g>
+    <g id="stone">
+      <path d="M-12 0Q-9-9 1-8Q8-7 12 1Q8 7-4 5Q-12 4-12 0" fill="#93888a" />
+      <path d="M-12 0Q-9-9 1-8L7-4Q-1 2-12 0" fill="#e1d9d2" />
+    </g>
+  </defs>
+  <path fill="url(#air)" d="M0 0H1600V900H0Z" />
+  <ellipse cx="709" cy="309" rx="722" ry="510" fill="url(#light)" opacity=".85" />
+  <!-- Sunlit crescent of earth -->
+  <path d="M442 417C521 728 1051 829 1194 462C989 654 651 619 442 417" fill="#78618d" opacity=".24"
+    filter="url(#soft)" />
+  <path
+    d="M425 402C478 539 562 621 687 658C841 705 1065 664 1174 438L1110 389C976 599 640 598 488 361Z"
+    fill="#8f8381" />
+  <path
+    d="M425 398C506 592 653 663 817 663C1004 663 1123 544 1174 435L1104 383C968 591 615 567 493 355Z"
+    fill="#baada4" />
+  <path d="M444 408C582 725 1040 724 1170 429L1106 393C976 608 640 607 492 359Z" fill="#736568"
+    opacity=".35" />
+  <g fill="#817474">
+    <path
+      d="M596 589l18 7-9 1M682 634l13-3 9 5M899 648l14-6 4 3M983 616l14-8-6 8M1040 587l8-9 5 2M768 654l9-6 13 6" />
+    <circle cx="752" cy="646" r="3" />
+    <circle cx="870" cy="649" r="2" />
+    <circle cx="664" cy="624" r="2" />
+  </g>
+  <use href="#stone" transform="translate(638 611) rotate(15)" />
+  <use href="#stone" transform="translate(655 620) scale(.48)" />
+  <use href="#stone" transform="translate(934 633) rotate(-12) scale(.83)" />
+  <use href="#stone" transform="translate(956 628) scale(.5)" />
+  <use href="#stone" transform="translate(827 650) scale(.62)" />
+  <!-- Bent timber -->
+  <path d="M420 378V400C580 704 1030 720 1180 434V412Z" fill="url(#edge)" />
+  <path d="M420 378C580 682 1030 698 1180 412L1107 370C976 582 640 581 496 337Z"
+    fill="url(#wood)" />
+  <g fill="none">
+    <path d="M421 378C580 682 1030 698 1179 412" stroke="#fff7eb" stroke-width="3" />
+    <path d="M427 399C581 690 1024 719 1176 435M436 411C592 693 1017 706 1172 434" stroke="#675855"
+      opacity=".32" />
+    <path
+      d="M437 369C583 660 1028 687 1161 401M459 357C617 632 995 647 1142 390M483 345C620 595 979 606 1120 378"
+      stroke="#a28b7d" stroke-width="1.6" opacity=".48" />
+    <path d="M472 350C568 521 690 549 777 553M860 597Q1034 586 1152 394M543 507Q643 603 793 605"
+      stroke="#fff7ed" stroke-width="2" />
+    <path d="M585 544q29 16 53 32q-34-13-53-32M957 574q28-7 48-22q-21 9-48 22" stroke="#a18b7f" />
+  </g>
+  <g fill="url(#clay)" color="#fff6ec" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Fern -->
+    <g transform="translate(463 312) scale(.86)">
+      <use href="#pot" />
+      <use href="#frond" transform="rotate(-29) scale(.71)" />
+      <use href="#frond" transform="rotate(6) scale(1.06)" />
+      <use href="#frond" transform="rotate(35) scale(.77)" />
+    </g>
+    <!-- Rose cutting -->
+    <g transform="translate(1128 355) scale(.91)">
+      <use href="#pot" />
+      <path d="M0 1Q-7-52 6-106M-2-45L-25-70M1-69L28-89" fill="none" stroke="#504a50"
+        stroke-width="4" />
+      <path d="M-2-24l8-10-9 4M1-77l-8-9 9 3" fill="#504a50" />
+      <use href="#blade" transform="translate(-10 -54) rotate(-67) scale(.85 .77)" />
+      <use href="#blade" transform="translate(-20 -65) rotate(-12) scale(.7)" />
+      <use href="#blade" transform="translate(8 -74) rotate(63) scale(.94)" />
+      <use href="#blade" transform="translate(5 -38) rotate(68) scale(1.14 .8)" />
+      <path d="M6-98Q-16-107-11-127L0-126Q11-137 23-124Q25-106 6-98" fill="#b7aaa4" />
+      <path d="M-11-127Q10-123 9-100Q-9-104-11-127" fill="#faf1e7" />
+      <path d="M2-106Q5-122 23-124Q21-106 6-99" fill="#ded3cb" />
+      <path d="M-11-112L5-103L20-111L7-95Z" fill="#534e56" />
+    </g>
+    <!-- Succulent -->
+    <g transform="translate(517 377) scale(.85)">
+      <use href="#pot" fill="url(#slate)" color="#c4bdbc" />
+      <use href="#petal" transform="rotate(-17) scale(1.1 1.32)" />
+      <use href="#petal" transform="rotate(23) scale(1 1.17)" />
+      <use href="#petal" transform="rotate(-54) scale(1.3 1.06)" />
+      <use href="#petal" transform="rotate(58) scale(1.3 1.1)" />
+      <use href="#petal" transform="rotate(-84) scale(.98 .87)" />
+      <use href="#petal" transform="rotate(83) scale(.94 .84)" />
+      <use href="#petal" transform="translate(0 4) rotate(3) scale(1 .81)" />
+      <path d="M0 6Q-22 7-25-16Q-4-17 0 6" fill="#d3ccc3" />
+    </g>
+    <!-- Herb -->
+    <g transform="translate(1061 411) scale(.94)">
+      <use href="#pot" fill="url(#slate)" color="#ccc5bf" />
+      <path d="M0 1L-6-97M0 1L24-66M0 0L-27-57" stroke="#4f4b52" stroke-width="3" />
+      <g fill="#686568">
+        <ellipse rx="8" ry="17" transform="translate(-7 -99) rotate(-6)" />
+        <ellipse rx="8" ry="16" transform="translate(-18 -79) rotate(-53)" />
+        <ellipse rx="8" ry="16" transform="translate(7 -81) rotate(47)" />
+        <ellipse rx="8" ry="18" transform="translate(26 -66) rotate(20)" />
+        <ellipse rx="8" ry="17" transform="translate(-28 -57) rotate(-36)" />
+      </g>
+      <g fill="#49464e">
+        <ellipse rx="9" ry="18" transform="translate(28 -36) rotate(62)" />
+        <ellipse rx="8" ry="18" transform="translate(-25 -30) rotate(-62)" />
+        <ellipse rx="9" ry="17" transform="translate(4 -47) rotate(24)" />
+      </g>
+      <use href="#blade" transform="rotate(57) scale(.8 .85)" />
+      <use href="#blade" transform="rotate(-27) scale(.78 1.2)" />
+    </g>
+    <!-- Sapling -->
+    <g transform="translate(580 422) scale(.96)">
+      <use href="#pot" />
+      <path d="M0 1Q6-51-6-116M1-40L-25-67M0-65L24-92" fill="none" stroke="#655955"
+        stroke-width="4" />
+      <use href="#blade" transform="translate(-5 -105) rotate(-8) scale(1.12 1)" />
+      <use href="#blade" transform="translate(-3 -86) rotate(-57) scale(1.23 .99)" />
+      <use href="#blade" transform="translate(9 -75) rotate(44) scale(1.25 1.08)" />
+      <use href="#blade" transform="translate(-11 -51) rotate(-55) scale(1.2 .89)" />
+      <use href="#blade" transform="translate(2 -35) rotate(64) scale(1.18 .9)" />
+    </g>
+    <!-- Palm shoot -->
+    <g transform="translate(986 460)">
+      <use href="#pot" />
+      <path d="M-4 2Q-12-51 0-93Q-4-49 5 0Z" fill="#766861" />
+      <g transform="translate(0 -91) scale(.8)">
+        <use href="#palm" transform="rotate(-31) scale(.85)" />
+        <use href="#palm" transform="scale(-.94 .94) rotate(-21)" />
+        <use href="#palm" transform="rotate(14)" />
+        <use href="#palm" transform="scale(-1 1) rotate(21)" />
+        <use href="#palm" transform="rotate(58) scale(.9)" />
+        <use href="#palm" transform="scale(-1 1) rotate(70) scale(.85)" />
+        <use href="#blade" transform="rotate(-9) scale(.55 1.11)" />
+      </g>
+    </g>
+    <!-- Tulip -->
+    <g transform="translate(648 463)">
+      <use href="#pot" fill="url(#slate)" color="#ccc4bf" />
+      <path d="M0 1Q-8-64 4-99" stroke="#645f65" stroke-width="5" fill="none" />
+      <path d="M3-90Q-21-94-16-128L-6-120L3-135L13-119L24-126Q26-92 3-90" fill="#ac9f99" />
+      <path d="M-16-128Q10-116 9-92Q-15-90-16-128" fill="#faf1e6" />
+      <path d="M-4-92Q-3-111 24-126Q24-94 4-90" fill="#ded2c6" />
+      <path d="M0 3Q-29-14-34-93Q-6-67 0 3" fill="url(#leaf)" />
+      <path d="M0 3Q-6-54 35-77Q19-11 0 3" fill="#49464e" />
+      <path d="M1-1Q10-52 35-77Q17-65 4-37" fill="#96918b" />
+    </g>
+    <!-- Cactus -->
+    <g transform="translate(720 491) scale(.97)">
+      <use href="#pot" />
+      <path
+        d="M-9 2V-29Q-36-30-36-55V-66A8 8 0 0 1-20-66V-54Q-20-46-10-46V-90A12 12 0 0 1 14-90V-48Q22-48 22-57V-65A8 8 0 0 1 38-65V-53Q38-32 14-31V1Q5 6-9 2"
+        fill="url(#leaf)" />
+      <path d="M2-98Q-3-94-3-76V0M-30-69V-54Q-30-39-12-37M29-68V-56Q29-42 14-40" fill="none"
+        stroke="#c7c0ba" stroke-width="2.4" />
+      <path d="M6-91V0M-24-65V-53M33-62V-51" stroke="#f1e8de" stroke-dasharray="1 9"
+        stroke-width="2.5" />
+      <path
+        d="M1-101Q-14-103-13-114Q-3-114 1-106Q0-118 8-120Q13-110 5-104Q12-111 19-107Q16-99 1-101"
+        fill="#aa9b94" />
+    </g>
+    <!-- Clover -->
+    <g transform="translate(906 491)">
+      <use href="#pot" fill="url(#slate)" color="#c6c0be" />
+      <path d="M0 0Q-5-64 13-103M1 0Q-4-42-23-64M1 0Q2-25 26-47" stroke="#514d54" fill="none"
+        stroke-width="3.5" />
+      <use href="#clover" transform="translate(12 -100) rotate(14)" />
+      <use href="#clover" transform="translate(-23 -65) rotate(-20) scale(.81)" />
+      <use href="#clover" transform="translate(25 -46) rotate(28) scale(.73)" />
+    </g>
+    <!-- Bean -->
+    <g transform="translate(810 494) scale(1.17)">
+      <use href="#pot" fill="url(#purple)" color="#c48deb" />
+      <path d="M1 1C-17-33 20-78-5-119" fill="none" stroke="#59168B" stroke-width="6" />
+      <path d="M0-2C-16-33 21-74-6-119" fill="none" stroke="#ae67d8" stroke-width="1.8" />
+      <path d="M3-70Q-8-102-57-95Q-50-43 3-70" fill="url(#bloom)" />
+      <path d="M3-70Q-17-73-57-95Q-45-45 3-70" fill="#681e9e" />
+      <path d="M-46-89Q-23-72 3-70" fill="none" stroke="#d7aff1" stroke-width="1.6" />
+      <path d="M5-84Q14-127 58-119Q56-65 5-84" fill="#59168B" />
+      <path d="M5-84Q14-127 58-119Q37-94 5-84" fill="url(#bloom)" />
+      <path d="M6-84Q32-91 52-114M25-93L31-107M34-98L47-99" stroke="#ddbbf6" fill="none"
+        stroke-width="1.6" />
+      <path d="M-3-112Q-50-105-50-154Q-9-155-3-112" fill="#59168B" />
+      <path d="M-3-112Q-9-155-50-154Q-22-137-3-112" fill="url(#bloom)" />
+      <path d="M-4-114Q-25-139-43-149" fill="none" stroke="#dcb4fc" stroke-width="1.6" />
+      <path d="M-5-116Q-20-151 16-175Q37-138-5-116" fill="url(#bloom)" />
+      <path d="M-5-116L16-175Q37-138-5-116" fill="#7625ad" />
+      <path d="M-5-116Q9-144 13-166" fill="none" stroke="#dfb6fa" stroke-width="1.7" />
+    </g>
+  </g>
+</svg>

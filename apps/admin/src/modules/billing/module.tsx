@@ -7,13 +7,16 @@ import {
   adminBillingFilterQuery,
   parseAdminBillingFilter,
 } from "@domain/billing"
-import { ADMIN_BILLING_PATHS, AdminBillingListScreen } from "@ui/admin-billing-list.tsx"
-import { AdminBillingCustomerScreen } from "@ui/admin-billing-detail.tsx"
-import { AdminNeverPaidScreen } from "@ui/admin-never-paid.tsx"
+import { ADMIN_BILLING_PATHS, AdminBillingListScreen } from "@ui/admin/billing-list.tsx"
+import { AdminBillingCustomerScreen } from "@ui/admin/billing-detail.tsx"
+import { AdminNeverPaidScreen } from "@ui/admin/never-paid.tsx"
 import { operatorOf } from "../../state.ts"
-import { useAdminText } from "@ui/i18n.ts"
+import { useAdminText } from "@ui/shell/i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { type BillingState, createBillingState } from "./state.ts"
+
+/** Set this to the product's billing setup guide to link to it when billing is off. */
+const ADMIN_BILLING_SETUP_URL: string | undefined = undefined
 
 /** One billing state per signed-in session: a new session starts with nothing loaded. */
 const states = new WeakMap<AdminContext, BillingState>()
@@ -50,6 +53,7 @@ function BillingView({ context }: { context: AdminContext }): JSX.Element {
   }
   return (
     <AdminBillingListScreen
+      setupUrl={ADMIN_BILLING_SETUP_URL}
       filter={filter}
       figures={figures.figures}
       figuresError={figures.error}
@@ -103,11 +107,13 @@ function CustomerView(
   const id = params.groupId ?? ``
   const groupId = UUID.test(id) ? id.toLowerCase() : null
   useEffect(() => {
-    state.closeDialog()
     if (groupId === null) return
     state.loadCustomer(groupId)
     state.loadPayment(groupId)
-    return () => state.stopWaiting()
+    return () => {
+      state.leaveDialog()
+      state.stopWaiting()
+    }
   }, [groupId])
   const customer = state.customer.value
   const dialog = state.dialog.value
@@ -132,6 +138,7 @@ function CustomerView(
       pending={dialog.pending}
       onAction={(action) => state.act(action)}
       waiting={current ? customer.waiting : null}
+      demoAdmin={context.demoAdmin?.value}
       navigate={context.navigate}
     />
   )

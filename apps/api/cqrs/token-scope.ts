@@ -33,6 +33,13 @@ export function tokenMessagesOf(
   return messages
 }
 
+/** The `TOKEN_SCOPE` refusal of a write that a read-write token would have been allowed. */
+export class ApiTokenReadOnlyError extends ApiTokenError {
+  constructor() {
+    super("TOKEN_SCOPE", "This token can only read")
+  }
+}
+
 /**
  * Throws `TOKEN_SCOPE` unless `token` may send `message`: the message is in `allowed`, names the
  * token's group, and needs no write from a read-only token. The owner's role in the group is still
@@ -51,7 +58,7 @@ export function assertTokenMayDispatch(
     throw new ApiTokenError("TOKEN_SCOPE", "This token belongs to another group")
   }
   if (need === TokenNeed.WRITE && !token.canWrite) {
-    throw new ApiTokenError("TOKEN_SCOPE", "This token can only read")
+    throw new ApiTokenReadOnlyError()
   }
 }
 

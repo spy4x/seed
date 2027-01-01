@@ -6,7 +6,7 @@ import type { User } from "@domain/identity"
 import type { Formatters } from "@spy4x/time/format"
 import type { LeaveGuard } from "@spy4x/preact-ui/unsaved-guard"
 import type { OpenedRecord } from "@platform/palette-recent.ts"
-import type { AdminFetch } from "../state.ts"
+import type { AdminDraftRecovery, AdminFetch } from "../state.ts"
 
 /**
  * What every module's page gets from the app: the API, the toasts, the operator and the router.
@@ -17,12 +17,15 @@ export interface AdminContext {
   request: AdminFetch
   /** Signs the app out, as `request` does on a 401, for a call that reads bytes with `fetch`. */
   signedOut: () => void
+  drafts?: AdminDraftRecovery
   toasts: ToastStore
   /** The signed-in operator. */
   operator: User
+  /** Whether this is the public demo account. Unknown until the shell can identify it. */
+  demoAdmin?: ReadonlySignal<boolean | undefined>
   /**
-   * The router's `navigate`, asking first while a page holds unsaved changes (`leave.ts`). A page's
-   * `UnsavedGuard` takes the router's own `navigate` instead (`useLocation`).
+   * The router's `navigate`, asking first while a page holds unsaved changes
+   * (`@platform/leave.ts`). A page's `UnsavedGuard` takes the router's own `navigate` instead (`useLocation`).
    */
   navigate: (href: string, options?: { replace?: boolean }) => void
   /** The app's one guard: a page's `UnsavedGuard` gets it as `leaveGuard`, so `navigate` asks. */
@@ -30,8 +33,10 @@ export interface AdminContext {
   /** Every module's tabs for the person page, in registry order (`registry.ts`). */
   personTabs: readonly AdminPersonTab[]
   /**
-   * The ids `GET /api/admin/modules` lists: the optional modules that are on, and `notes` while the
-   * notes are on (`NOTES`). `null` until read, once per session.
+   * The ids `GET /api/admin/modules` lists: the optional modules that are on, `notes` while the
+   * notes are on (`NOTES`), `attachments` while any attachment kind is served, `files` while files
+   * are on and `view-as` while an operator can open a read-only view of a person. `null` until
+   * read, once per session.
    */
   moduleIds: ReadonlySignal<ReadonlySet<string> | null>
   /** The operator's own formatter: their region format, time zone and clock. */
@@ -46,6 +51,8 @@ export interface AdminContext {
 /** One page of a module: a wouter path pattern and the view that fills the frame there. */
 export interface AdminRoute {
   path: string
+  /** The page's name in the browser tab, as a catalog key; left out, the rail entry's name. */
+  title?: string
   View: ComponentType<{ context: AdminContext; params: Record<string, string> }>
 }
 

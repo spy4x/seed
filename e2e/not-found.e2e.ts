@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
-import { PRODUCT_NAME } from "../libs/ui/brand.ts"
+import { PRODUCT_NAME } from "../libs/ui/shell/brand.ts"
 
 /**
  * An address no page answers shows "Page not found" with one link back, in the SPA signed

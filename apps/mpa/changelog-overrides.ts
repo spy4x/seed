@@ -15,6 +15,8 @@ export const CHANGELOG_START: string | null = null
  * The page applies these when it renders, so a change here needs no new `deno task changelog`.
  */
 export const CHANGELOG_OVERRIDES: Readonly<Record<number, string | null>> = {
+  6: `The worker sends queued events (the outbox) on its own.`,
+  176: `The website's browser tests run in CI, and every merge deploys it.`,
   581: `A benchmark page measures how one large group performs on the device it runs on.`,
   627: `Seed's own blog posts load from Markdown files in the demo.`,
 }

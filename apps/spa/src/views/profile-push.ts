@@ -2,13 +2,18 @@ import { useEffect, useState } from "preact/hooks"
 import { decodeBase64Url } from "@std/encoding"
 import type { PushSubscribeRequest } from "@spy4x/platform/model"
 import type { PushPublicKeyResponse } from "@domain/identity"
-import { useAppText } from "@ui/i18n.ts"
-import { PROFILE_FAILURES } from "@ui/profile-screen.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
+import { PROFILE_FAILURES } from "@ui/profile/profile-screen.tsx"
 import { apiFetch } from "../state/api.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { guestRefusal } from "../state/guest-refusal.ts"
 import { profileStore } from "../state/profile.ts"
-import { currentPushDevice, hasPushSubscription, pushDeviceId } from "../state/push-device.ts"
+import {
+  canReceivePush,
+  currentPushDevice,
+  hasPushSubscription,
+  pushDeviceId,
+} from "../state/push-device.ts"
 
 /** State and handlers for registering and removing web push devices on the profile page. */
 export interface ProfilePushControls {
@@ -18,7 +23,8 @@ export interface ProfilePushControls {
   device: string | null
   /** Whether this browser still holds its subscription. */
   subscribed: boolean
-  register: () => Promise<void>
+  /** Absent where this page cannot receive push ({@link canReceivePush}). */
+  register?: () => Promise<void>
   remove: (deviceId: string) => Promise<void>
 }
 
@@ -31,6 +37,7 @@ export function useProfilePush(
   isMfaRequired: boolean,
 ): ProfilePushControls {
   const t = useAppText()
+  const supported = canReceivePush()
   const [publicKey, setPublicKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -54,7 +61,7 @@ export function useProfilePush(
   }
 
   useEffect(() => {
-    if (userId === undefined || isMfaRequired) return
+    if (userId === undefined || isMfaRequired || !supported) return
     // Without the key no device can be added: the push section says so rather than offering a
     // button that does nothing.
     void readKey().then((key) => {
@@ -98,7 +105,14 @@ export function useProfilePush(
     if (!result.ok) setError(result.error || t.t(PROFILE_FAILURES.pushRemove))
   }
 
-  return { error, busy, device, subscribed, register, remove }
+  return {
+    error,
+    busy,
+    device,
+    subscribed,
+    register: supported ? register : undefined,
+    remove,
+  }
 }
 
 function subscriptionToPayload(

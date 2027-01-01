@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef } from "preact/hooks"
 import { signal } from "@preact/signals"
-import type { AdminPageCommand } from "@ui/admin-palette.tsx"
+import type { AdminPageCommand } from "@ui/admin/palette.tsx"
 
 /** The commands the open view handed over; none while it has none. */
 export const pageCommands = signal<readonly AdminPageCommand[]>([])

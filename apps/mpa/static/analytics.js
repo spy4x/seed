@@ -1,18 +1,48 @@
-// The events Umami's own tracker cannot see on this website (docs/analytics.md). `_app.tsx` loads
-// this file after the tracker, only when analytics is on. Without the tracker it sends nothing, and
-// the page never depends on it: every link, form and video works without JavaScript.
+// Loads Umami's tracker after the page has loaded, and sends the events the tracker cannot see on
+// this website (docs/analytics.md). `_app.tsx` loads this file only when analytics is on. Without
+// the tracker it sends nothing, and the page never depends on it: every link, form and video works
+// without JavaScript. The build strips these comments from the served file (vite.config.ts).
 ;(() => {
   const script = document.currentScript
   const spaOrigin = script?.dataset.spaOrigin ?? ""
   const demoOrigin = script?.dataset.demoOrigin ?? spaOrigin
   const repository = script?.dataset.repository ?? ""
-  const track = (name, data) => {
+  const send = (name, data) => {
     try {
       globalThis.umami?.track(name, data)
     } catch {
       // Analytics never breaks the page.
     }
   }
+  // The events made before the tracker ran. `null` once it has run or failed to load.
+  let waiting = []
+  const track = (name, data) => {
+    if (waiting) waiting.push([name, data])
+    else send(name, data)
+  }
+
+  // Asked for half a second after `load`, so it never competes with what the page paints: the
+  // largest paint often comes just after `load`. No stand-in for `umami` in the meantime: the
+  // tracker installs itself only when `window.umami` is unset.
+  addEventListener("load", () => {
+    const tracker = document.createElement("script")
+    tracker.src = script.dataset.umamiSrc
+    tracker.dataset.websiteId = script.dataset.umamiWebsiteId
+    tracker.dataset.domains = script.dataset.umamiDomains
+    tracker.dataset.doNotTrack = "true"
+    tracker.dataset.excludeHash = "true"
+    tracker.dataset.performance = "true"
+    tracker.onload = () => {
+      const kept = waiting
+      waiting = null
+      for (const event of kept) send(...event)
+    }
+    tracker.onerror = () => {
+      waiting = null
+    }
+    setTimeout(() => document.head.append(tracker), 500)
+  })
+
   // Where on the page: in the content, the nearest element with an id; else the site's header or
   // footer.
   const from = (element) => {
@@ -20,8 +50,10 @@
     return element.closest("footer") ? "footer" : element.closest("header") ? "header" : "page"
   }
 
-  // Events a page sends by being shown: the 404 page, a finished newsletter step.
+  // Events a page sends by being shown: the 404 page, a finished newsletter step. Only on a fresh
+  // navigation: a reload or a back/forward visit would count the same step again.
   addEventListener("load", () => {
+    if (performance.getEntriesByType("navigation")[0]?.type !== "navigate") return
     for (const element of document.querySelectorAll("[data-analytics-view]")) {
       track(element.dataset.analyticsView, { path: location.pathname })
     }

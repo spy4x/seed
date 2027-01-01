@@ -1,7 +1,8 @@
-import "./app.css"
 import type { ComponentChildren, ComponentType } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { SWUpdater } from "@spy4x/preact-system/sw-updater"
+import { Button } from "@spy4x/preact-ui/button"
+import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
 import { Toastr } from "@spy4x/preact-ui/toastr"
 import {
@@ -14,40 +15,25 @@ import {
   useSearch,
 } from "wouter-preact"
 import { pageHeading, useRouteAnnouncer } from "@spy4x/preact-system/route-announcer"
-import { canSignOut, sessionState, signOutChosen } from "./state/session.ts"
-import { isGuest } from "@domain/identity"
-import { bootstrapSession, settleOwedSignOut } from "./state/auth.ts"
-import { rememberSignIn } from "./state/last-sign-in.ts"
-import { groupsStore } from "./state/groups.ts"
-import { notesStore } from "./state/notes.ts"
-import { tagsStore } from "./state/tags.ts"
+import { canSignOut, sessionState } from "./state/session.ts"
+import { bootstrapSession, watchOwedSignOut } from "./state/auth.ts"
+import { keepReferral } from "./state/referral.ts"
 import { selectionStore } from "./state/selection.ts"
 import { benchmarkOpen } from "./state/demo.ts"
-import { useAppText } from "@ui/i18n.ts"
-import { useSiteText } from "@ui/site-text.ts"
+import { UnbrokenClientIds } from "@ui/shell/client-id.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
+import { useSiteText } from "@ui/newsletter/site-text.ts"
 import { profileStore } from "./state/profile.ts"
-import { membersStore } from "./state/members.ts"
-import { importsStore } from "./state/imports.ts"
-import { createChangeCheck, createPull } from "./state/pull.ts"
-import { emailStore } from "./state/email.ts"
-import {
-  connectionDisplay,
-  flushOutbox,
-  forgetModules,
-  notesOn,
-  recallUser,
-  rememberUser,
-  startModules,
-  stopChanges,
-  wipeDevice,
-  wipeDeviceKeepingQueue,
-} from "./modules.ts"
+import { connectionDisplay, notesOn, recallUser, referralsOn } from "./modules.ts"
+import { watchAppSession } from "./app-session.ts"
 import { toasts } from "./state/toasts.ts"
 import { AuthView } from "./views/AuthView.tsx"
 import { ConfirmSignUpView } from "./views/ConfirmSignUpView.tsx"
 import { SignUpCodeView } from "./views/SignUpCodeView.tsx"
 import { SignInCodeView } from "./views/SignInCodeView.tsx"
 import { GuestTakenView, KeepView, TryView } from "./views/GuestViews.tsx"
+import { AppSignInView } from "./views/AppSignInView.tsx"
+import { appSignInAvailable, listenForAppLinks } from "./app-sign-in.ts"
 import { ForgotPasswordView } from "./views/PasswordResetView.tsx"
 import { GroupsView } from "./views/GroupsView.tsx"
 import { EmailUnsubscribeView } from "./views/UnsubscribeView.tsx"
@@ -60,12 +46,7 @@ import { OverviewRedirect, OverviewView } from "./views/OverviewView.tsx"
 import { HomeView } from "./views/HomeView.tsx"
 import { InstallOffer } from "./views/InstallOffer.tsx"
 import { InvitationView } from "./views/InvitationView.tsx"
-import { notificationsStore } from "./state/notifications.ts"
-import { invitationsStore } from "./state/invitations.ts"
-import { onboardingStore } from "./state/onboarding.ts"
 import { preferencesState } from "./state/preferences.ts"
-import { newNoteStore } from "./state/new-note.ts"
-import { billingStore } from "./state/billing.ts"
 import { NoteEditorView } from "./views/NoteEditorView.tsx"
 import { NotesView } from "./views/NotesView.tsx"
 import { TagsView } from "./views/TagsView.tsx"
@@ -73,6 +54,8 @@ import { TagEditorView } from "./views/TagEditorView.tsx"
 import { ImportNewView, ImportView } from "./views/ImportViews.tsx"
 import { ProfileView } from "./views/ProfileView.tsx"
 import { ApiTokenNewView } from "./views/ApiTokenNewView.tsx"
+import { BlogCommentView } from "./views/BlogCommentView.tsx"
+import { AppNewView } from "./views/AppNewView.tsx"
 import { InvitationNewView } from "./views/InvitationNewView.tsx"
 import { AppShell, PublicFrame } from "./views/AppShell.tsx"
 import { signInRedirect } from "./views/sign-in-gate.ts"
@@ -83,11 +66,11 @@ import {
   type SpaRoutePath,
   spaRoutePaths,
 } from "./views/spa-paths.ts"
-import { homePath, NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/progressive.tsx"
-import { NotFoundScreen } from "@ui/not-found-screen.tsx"
+import { homePath, NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/shell/progressive.tsx"
+import { NotFoundScreen } from "@ui/shell/not-found-screen.tsx"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
-import { SellingContext } from "@ui/selling.ts"
+import { SellingContext } from "@ui/billing/selling.ts"
 import { sellingOn } from "./native-app.ts"
 import { languages } from "./i18n.ts"
 import "./state/page-language.ts"
@@ -123,15 +106,44 @@ function BenchmarkPage() {
   const t = useAppText()
   const open = benchmarkOpen()
   const [View, setView] = useState<ComponentType | null>(null)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (open) {
-      void import("./views/BenchmarkView.tsx").then((module) => setView(() => module.BenchmarkView))
+      void import("./views/BenchmarkView.tsx").then(
+        (module) => setView(() => module.BenchmarkView),
+        () => setFailed(true),
+      )
     }
   }, [open])
   if (!open) return <Redirect to={homePath(notesOn())} replace />
+  if (failed) {
+    return (
+      <div class="flex flex-col items-center gap-3">
+        <ErrorState message={t.t(`Benchmark.loadFailed`)} />
+        <Button
+          type="button"
+          variant="secondary"
+          class="min-h-11 sm:min-h-9"
+          onClick={() => location.reload()}
+        >
+          {t.t(`Groups.retry`)}
+        </Button>
+      </div>
+    )
+  }
   return View
     ? <View />
     : <LoadingSpinner size="lg" label={t.t(`Benchmark.opening`)} class="min-h-[50vh]" />
+}
+
+/**
+ * A referral link (`/r/<code>`). A signed-out visitor's code is kept for the sign-up it opens; a
+ * signed-in person goes home with nothing kept, since a referral counts only for a new account.
+ */
+function ReferralPage({ code }: { code: string }) {
+  if (sessionState.value.user) return <Redirect to={homePath(notesOn())} replace />
+  keepReferral(code)
+  return <Redirect to={SCREEN_PATHS.signUp} replace />
 }
 
 /**
@@ -149,6 +161,7 @@ const PAGES: {
   // Sign-in once mailed a link: an old bookmark or mail opens the code page, keeping `next`.
   "/sign-in/link": () => <Redirect to={SCREEN_PATHS.signInCode + location.search} replace />,
   "/sign-in/link/open": () => <Redirect to={SCREEN_PATHS.signInCode} replace />,
+  "/app-sign-in": () => <AppSignInView />,
   "/try": () => <TryView />,
   "/keep": () => <KeepView />,
   "/keep/taken": () => <GuestTakenView />,
@@ -179,6 +192,7 @@ const PAGES: {
   ),
   "/groups/:groupId/:tab?": (params) => <GroupPage groupId={params.groupId} tab={params.tab} />,
   "/invite/:token": (params) => <InvitationView key={params.token} token={params.token} />,
+  "/r/:code": (params) => <ReferralPage code={params.code} />,
   "/notifications": () => <NotificationsView />,
   "/overview": () => <OverviewRedirect />,
   "/overview/:groupId": (params) => <OverviewView key={params.groupId} groupId={params.groupId} />,
@@ -188,7 +202,9 @@ const PAGES: {
   "/notes": () => <NotesView />,
   "/notes/new": () => <NoteEditorView key="new" />,
   "/notes/:noteId": (params) => <NoteEditorView key={params.noteId} noteId={params.noteId} />,
+  "/blog/:slug/comment": (params) => <BlogCommentView key={params.slug} slug={params.slug} />,
   "/tokens/new": () => <ApiTokenNewView />,
+  "/apps/new": () => <AppNewView />,
   "/imports/new": () => <ImportNewView />,
   "/imports/:importId": (params) => <ImportView key={params.importId} importId={params.importId} />,
   "/benchmark": () => <BenchmarkPage />,
@@ -207,7 +223,7 @@ function Routes({ visitor = false }: { visitor?: boolean }) {
   const [, navigate] = useLocation()
   return (
     <Switch>
-      {spaRoutePaths(notesOn()).map((path) => (
+      {spaRoutePaths(notesOn(), referralsOn).map((path) => (
         <Route key={path} path={path}>
           {PAGES[path] as (params: Record<string, string>) => ComponentChildren}
         </Route>
@@ -236,7 +252,7 @@ function SignInGate() {
   return null
 }
 
-/** A fully signed-in user gets the library `Shell`; everyone else the plain public frame. */
+/** A fully signed-in user gets `AppShell`; everyone else the plain public frame. */
 function Frame() {
   const session = sessionState.value
   // A route change swaps the page without a load: the hook moves focus to the `<h1>` the new page
@@ -260,13 +276,17 @@ function Frame() {
   const homeLoad = useRef(path === SCREEN_PATHS.home)
   const leftHome = useRef(false)
   if (homeLoad.current && path !== SCREEN_PATHS.home) leftHome.current = true
-  // The announcer stays first in the fragment, so a swap of the frame keeps it mounted.
+  // Keep the announcer after the frame so a section can focus its heading before the
+  // announcer checks where focus landed. It stays mounted when the frame changes.
   return (
     <>
-      <RouteAnnouncer key={leftHome.current ? `after-home` : `load`} path={path} />
       {session.user && !session.isMfaRequired
         ? (
-          <AppShell user={session.user} wsStatus={connectionDisplay(session)}>
+          <AppShell
+            key={`${session.user.id}:${session.viewAs?.operatorId}`}
+            user={session.user}
+            wsStatus={connectionDisplay(session)}
+          >
             <InstallOffer />
             <Routes />
           </AppShell>
@@ -277,6 +297,7 @@ function Frame() {
             <Routes visitor />
           </PublicFrame>
         )}
+      <RouteAnnouncer key={leftHome.current ? `after-home` : `load`} path={path} />
     </>
   )
 }
@@ -292,112 +313,34 @@ function RouteAnnouncer({ path }: { path: string }) {
   const { parser } = useRouter()
   useRouteAnnouncer({
     path: announcedPage(path),
-    title: spaPageTitle(t, path, notesOn(), parser),
+    title: spaPageTitle(t, path, notesOn(), parser, referralsOn),
     keepPageFocus: isProfilePath(path),
   })
   return null
 }
 
-/**
- * Clears the device once nobody is signed in. After the person's own sign-out or account deletion
- * nothing of theirs stays; when the server ended the session (it expired, or was ended
- * elsewhere), their queue of unsent writes stays for their next sign-in.
- */
-function wipeSignedOut(): Promise<void> {
-  return signOutChosen.value ? wipeDevice() : wipeDeviceKeepingQueue()
-}
-
 export function App() {
   const [ready, setReady] = useState(false)
+  const [, navigate] = useLocation()
+  // The Android app hands its sign-in link back to the page (`app-sign-in.ts`).
   useEffect(() => {
+    if (appSignInAvailable()) listenForAppLinks(navigate)
+  }, [])
+  useEffect(() => {
+    const app = watchAppSession()
     bootstrapSession(recallUser)
-      // A start that found no session deletes what the app kept on the device before the sign-in
-      // page shows: the next person on this device must not find it.
-      .then(() => sessionState.value.user ? undefined : wipeSignedOut())
+      // Finish any signed-out device cleanup before showing the sign-in page.
+      .then(() => app.cleanup)
       .finally(() => setReady(true))
+    return app.stop
   }, [])
 
-  useEffect(() => {
-    // A sign-out made offline reaches the server as soon as the browser is online again.
-    const settle = () => void settleOwedSignOut()
-    addEventListener("online", settle)
-    return () => removeEventListener("online", settle)
-  }, [])
-
-  useEffect(() => {
-    // The user is remembered for the next start with no network. Signed out, the device keeps
-    // nothing of anyone but the unsent queue of a session the server ended.
-    const { user, isReady, isMfaRequired } = sessionState.value
-    if (user && !isMfaRequired) {
-      signOutChosen.value = false
-      rememberUser(user)
-    } else if (isReady && !user) void wipeSignedOut()
-  }, [sessionState.value.user, sessionState.value.isReady, sessionState.value.isMfaRequired])
-
-  // The sign-in page of this browser later says which method the person used.
-  useEffect(() => void rememberSignIn(sessionState.value), [
-    sessionState.value.user?.id,
-    sessionState.value.isMfaRequired,
-  ])
+  // A sign-out made offline reaches the server as soon as the browser is online again.
+  useEffect(() => watchOwedSignOut(), [])
 
   // A change made in another tab while this socket was down is read when it opens again.
   useEffect(() => profileStore.onSocketStatus(sessionState.value.wsStatus), [
     sessionState.value.wsStatus,
-  ])
-
-  useEffect(() => {
-    const userId = sessionState.value.user?.id
-    if (userId === undefined || sessionState.value.isMfaRequired) {
-      // Signed out, or the second factor is still owed: drop the socket, the cursors and the data.
-      forgetModules()
-      groupsStore.reset()
-      membersStore.reset()
-      notesStore.reset()
-      tagsStore.reset()
-      profileStore.reset()
-      selectionStore.reset()
-      emailStore.reset()
-      billingStore.reset()
-      invitationsStore.reset()
-      notificationsStore.reset()
-      onboardingStore.reset()
-      preferencesState.reset()
-      newNoteStore.reset()
-      importsStore.reset()
-      return
-    }
-    // The REST read is the pull: it runs at start-up, after every reconnect and for every push
-    // that is news, so a missed frame costs one read and never leaves the list wrong. A note
-    // change moves its group's sequence, so the open group's notes are read again too.
-    const reads = {
-      userId,
-      flushOutbox,
-      profile: profileStore,
-      selection: selectionStore,
-      groups: groupsStore,
-      notes: notesStore,
-      tags: tagsStore,
-      members: membersStore,
-      imports: importsStore,
-      notifications: notificationsStore,
-      onboarding: onboardingStore,
-      preferences: preferencesState,
-    }
-    selectionStore.start(userId)
-    // The banner asks for a code while the address waits for one.
-    void emailStore.refresh()
-    // The calls port, the device copy, and what triggers the pull: the socket's hints, or without
-    // the socket the page's own events and a timer (`modules.ts`).
-    startModules(userId, { pull: createPull(reads), check: createChangeCheck(reads) })
-    // After the calls port exists: the server keeps the first device's zone, as the sign-up one.
-    preferencesState.start()
-    return () => stopChanges()
-  }, [
-    sessionState.value.user?.id,
-    sessionState.value.isMfaRequired,
-    // Keeping a guest account ends the guest's session and starts a new one: the socket,
-    // still open on the old one, is opened again on the new cookie.
-    isGuest(sessionState.value.user),
   ])
 
   // Every date and time on every screen is written in the person's own settings, and every word in
@@ -414,14 +357,17 @@ export function App() {
             )
             : <Frame />}
           <Toastr
-            toasts={toasts.list.value}
+            toasts={toasts.list.value.map((toast) => ({
+              ...toast,
+              body: <UnbrokenClientIds text={toast.body} />,
+            }))}
             onDismiss={toasts.remove}
             // The stack sits at the bottom, clear of the page header's title and "More actions" menu.
             // On a phone it sits 1rem above the tab bar: the bar's 64 px row, its 1 px top
             // rule and the device's bottom inset. From `md` up, where the rail replaces the bar, it
-            // sits in the bottom right corner.
+            // sits in the bottom right corner. A name in a message may be one long word.
             corner="bottom-right"
-            class="max-md:bottom-[calc(5rem+1px+env(safe-area-inset-bottom,0px))]!"
+            class="wrap-anywhere max-md:bottom-[calc(5rem+1px+env(safe-area-inset-bottom,0px))]!"
             dataE2E="toasts"
           />
           <SWUpdater />

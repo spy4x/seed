@@ -24,6 +24,11 @@ Deno.test(`skips installed packages, bundles, local data and test output`, () =>
   ) expect({ path, skipped: isSkipped(path) }).toEqual({ path, skipped: true })
 })
 
+Deno.test(`skips the folders another test run makes and removes under tests/`, () => {
+  expect(isSkipped(`tests/.scratch-df89fa74f29075c7`)).toBe(true)
+  expect(isSkipped(`/home/x/seed/tests/.scratch-init-1a2b/deno.json`)).toBe(true)
+})
+
 Deno.test(`keeps source folders whose names only contain a skipped one`, () => {
   for (
     const path of [

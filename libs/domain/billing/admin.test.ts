@@ -18,6 +18,7 @@ import {
   BillingStatus,
   listPriceOf,
   monthlyRevenue,
+  monthlyRevenueOf,
   noChargeUntil,
   parseAdminBillingFilter,
   type Plan,
@@ -43,6 +44,10 @@ function customer(overrides: Partial<AdminBillingCustomer> = {}): AdminBillingCu
     trialEnd: null,
     pastDueSince: null,
     everActive: true,
+    hasPaid: true,
+    handedOver: false,
+    founding: false,
+    previousOwner: null,
     period: BillingPeriod.Monthly,
     updatedAt: `2026-10-12T00:00:00.000Z`,
     ...overrides,
@@ -80,29 +85,48 @@ describe(`monthly revenue`, () => {
         planId: PRO_PLAN_ID,
         quantity: 3,
         status: BillingStatus.Active,
+        hasPaid: true,
         period: BillingPeriod.Monthly,
       },
       {
         planId: PRO_PLAN_ID,
         quantity: null,
         status: BillingStatus.PastDue,
+        hasPaid: true,
         period: BillingPeriod.Monthly,
       },
       {
         planId: PRO_PLAN_ID,
         quantity: 5,
         status: BillingStatus.Trialing,
+        hasPaid: true,
         period: BillingPeriod.Monthly,
       },
       {
         planId: PRO_PLAN_ID,
         quantity: 2,
         status: BillingStatus.Canceled,
+        hasPaid: true,
         period: BillingPeriod.Monthly,
       },
-      { planId: null, quantity: 9, status: BillingStatus.Active, period: null },
+      {
+        planId: null,
+        quantity: 9,
+        status: BillingStatus.Active,
+        hasPaid: true,
+        period: null,
+      },
     ], TEST_PLANS)
     expect(revenue).toEqual([{ amount: TEST_PRO_PLAN.amount * 4, currency: `EUR` }])
+  })
+
+  it(`counts nothing for an active or past-due subscription that has not paid`, () => {
+    for (const status of [BillingStatus.Active, BillingStatus.PastDue]) {
+      expect(monthlyRevenueOf(customer({ status, hasPaid: false }), TEST_PLANS))
+        .toEqual({ amount: 0, currency: `EUR` })
+      expect(monthlyRevenueOf(customer({ status, hasPaid: true }), TEST_PLANS))
+        .toEqual({ amount: TEST_PRO_PLAN.amount, currency: `EUR` })
+    }
   })
 
   const yearly: Plan[] = [{ ...TEST_PRO_PLAN, perSeat: false, yearlyAmount: 9006 }]
@@ -111,13 +135,14 @@ describe(`monthly revenue`, () => {
   it(`counts a yearly subscription as its yearly price divided by twelve, rounded`, () => {
     expect(billedPriceOf(year, yearly)).toEqual({ amount: 9006, currency: `EUR` })
     expect(listPriceOf(year, yearly)).toEqual({ amount: 751, currency: `EUR` })
-    expect(monthlyRevenue([{ ...year, status: BillingStatus.Active }], yearly))
+    expect(monthlyRevenue([{ ...year, status: BillingStatus.Active, hasPaid: true }], yearly))
       .toEqual([{ amount: 751, currency: `EUR` }])
   })
 
   it(`prices nothing for a yearly subscription of a plan sold monthly only`, () => {
     expect(billedPriceOf(year, TEST_PLANS)).toBeNull()
-    expect(monthlyRevenue([{ ...year, status: BillingStatus.Active }], TEST_PLANS)).toEqual([])
+    expect(monthlyRevenue([{ ...year, status: BillingStatus.Active, hasPaid: true }], TEST_PLANS))
+      .toEqual([])
   })
 })
 
@@ -203,6 +228,39 @@ describe(`action refusals`, () => {
     expect(adminBillingActionRefusal(`cancel_period_end`, customer({ cancelAtPeriodEnd: true })))
       .not.toBeNull()
   })
+
+  // https://github.com/spy4x/seed/issues/1791: undo restarted the previous owner's card.
+  it(`refuses undo on a subscription handed over to a new owner, naming the previous owner`, () => {
+    const handedOver = customer({ cancelAtPeriodEnd: true, handedOver: true })
+    expect(adminBillingActionRefusal(`undo`, handedOver)).toBe(
+      `This subscription belongs to the group's previous owner, so it cannot be restarted. ` +
+        `The new owner checks out with a plan of their own.`,
+    )
+  })
+
+  it(`still refuses undo for its own reason when nothing waits or the subscription has ended`, () => {
+    expect(adminBillingActionRefusal(`undo`, customer({ cancelAtPeriodEnd: false }))).toBe(
+      `No cancellation is waiting to be undone.`,
+    )
+    expect(
+      adminBillingActionRefusal(
+        `undo`,
+        customer({ status: BillingStatus.Canceled, cancelAtPeriodEnd: true, handedOver: true }),
+      ),
+    ).toBe(`This subscription is already cancelled.`)
+  })
+
+  const others = [[`trial`, BillingStatus.Trialing], [`past-due`, BillingStatus.PastDue]] as const
+  for (const [name, status] of others) {
+    it(`refuses undo on a handed-over ${name} subscription`, () => {
+      expect(
+        adminBillingActionRefusal(
+          `undo`,
+          customer({ status, cancelAtPeriodEnd: true, handedOver: true }),
+        ),
+      ).toContain(`previous owner`)
+    })
+  }
 })
 
 describe(`action bodies`, () => {
@@ -225,8 +283,8 @@ describe(`action bodies`, () => {
 })
 
 describe(`audit event numbers`, () => {
-  it(`continue the account audit log from 25, then from 41 for gifts, one per action`, () => {
-    expect(BILLING_AUDIT_EVENT_TYPES).toEqual([25, 26, 27, 28, 29, 41, 42, 43])
+  it(`continue the account audit log from 25, then from 41 for gifts and 55 for referrals, one per action`, () => {
+    expect(BILLING_AUDIT_EVENT_TYPES).toEqual([25, 26, 27, 28, 29, 41, 42, 43, 55, 56])
   })
 })
 

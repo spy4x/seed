@@ -98,6 +98,23 @@ describe("invitation request bodies", () => {
     }
   })
 
+  it("ties the refusals about the address to the email field, and the others to no field", () => {
+    const fieldsOf = (body: unknown) => {
+      try {
+        parseInvitationCreateBody(body)
+      } catch (error) {
+        return (error as GroupError).fields
+      }
+    }
+    const atEmail = { email: { code: "email" } }
+    expect(fieldsOf({ role: 1, email: 5 })).toEqual(atEmail)
+    expect(fieldsOf({ role: 1, email: "a".repeat(255) })).toEqual(atEmail)
+    expect(fieldsOf({ role: 1, sendEmail: true })).toEqual(atEmail)
+    expect(fieldsOf({ role: 1, expiresInDays: 31 })).toBeUndefined()
+    expect(fieldsOf({ role: GroupRole.OWNER })).toBeUndefined()
+    expect(fieldsOf({ role: 1, email: "a@example.com", maxUses: 2 })).toBeUndefined()
+  })
+
   it("takes exactly a token or exactly an invitation id", () => {
     const token = "A".repeat(43)
     const invitationId = "9c1e4f5a-2b3c-4d5e-8f90-a1b2c3d4e5f6"

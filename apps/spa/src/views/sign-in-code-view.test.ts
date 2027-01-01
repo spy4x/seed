@@ -1,7 +1,12 @@
 import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
-import { SIGN_UP_OFFLINE } from "@ui/sign-up-code-screen.tsx"
-import { MAILED_CODE_COOLDOWN_SECONDS, SIGN_IN_CODE_MESSAGES } from "@ui/sign-in-code-screen.tsx"
+import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { FakeTime } from "@std/testing/time"
+import { EMAIL_INPUT_MAX_LENGTH, SIGN_IN_CODE_MINUTES } from "@domain/identity"
+import { SIGN_UP_OFFLINE } from "@ui/auth/sign-up-code-screen.tsx"
+import {
+  MAILED_CODE_COOLDOWN_SECONDS,
+  SIGN_IN_CODE_MESSAGES,
+} from "@ui/auth/sign-in-code-screen.tsx"
 import { codeFailure, isProofReturn, readyAtOf } from "./SignInCodeView.tsx"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import {
@@ -34,12 +39,94 @@ describe("the sign-in code page (#391, #752)", () => {
     expect(readyAtOf(null)).toBe(undefined)
   })
 
-  it("keeps the address and the time of the last code for the tab, until forgotten", () => {
-    rememberSentCode({ email: "ada@example.com", sentAt: 42 })
-    expect(readSentCode()).toEqual({ email: "ada@example.com", sentAt: 42 })
+  describe(`the sign-in address in this tab (#2096)`, () => {
+    const key = `sign-in-code:sent`
+    const lifetime = SIGN_IN_CODE_MINUTES * 60_000
+    const email = `ada@example.com`.padEnd(EMAIL_INPUT_MAX_LENGTH)
+    let time: FakeTime
 
-    forgetSentCode()
-    expect(readSentCode()).toBe(null)
+    beforeEach(() => {
+      time = new FakeTime()
+    })
+    afterEach(() => time.restore())
+
+    it(`drops even a full-length address at expiry while idle, leaving sign-up alone`, () => {
+      const sent = { email, sentAt: Date.now() }
+      rememberSentCode(sent)
+      rememberSentCode(sent, `sign-up`)
+      time.tick(lifetime - 1)
+      expect(sessionStorage.getItem(key)).toBe(JSON.stringify(sent))
+      time.tick(1)
+      expect(sessionStorage.getItem(key)).toBeNull()
+      expect(readSentCode(`sign-up`)).toEqual(sent)
+    })
+
+    it(`discards an expired address on the first read after a reload`, () => {
+      sessionStorage.setItem(key, JSON.stringify({ email, sentAt: Date.now() - lifetime }))
+      expect(readSentCode()).toBeNull()
+      expect(sessionStorage.getItem(key)).toBeNull()
+    })
+
+    it(`restores the wait on reload and expires at the original deadline`, () => {
+      const sent = { email, sentAt: Date.now() - 30_000 }
+      sessionStorage.setItem(key, JSON.stringify(sent))
+      expect(readyAtOf(readSentCode())).toBe(sent.sentAt + MAILED_CODE_COOLDOWN_SECONDS * 1000)
+      time.tick(lifetime - 30_001)
+      expect(sessionStorage.getItem(key)).toBe(JSON.stringify(sent))
+      time.tick(1)
+      expect(sessionStorage.getItem(key)).toBeNull()
+    })
+
+    it(`keeps a resend past the old deadline until its own expiry`, () => {
+      rememberSentCode({ email, sentAt: Date.now() })
+      time.tick(60_000)
+      const resend = { email, sentAt: Date.now() }
+      rememberSentCode(resend)
+      time.tick(lifetime - 1)
+      expect(sessionStorage.getItem(key)).toBe(JSON.stringify(resend))
+      time.tick(1)
+      expect(sessionStorage.getItem(key)).toBeNull()
+    })
+
+    it(`forgets a live code and tolerates another removal`, () => {
+      const sent = { email, sentAt: Date.now() }
+      rememberSentCode(sent)
+      expect(readSentCode()).toEqual(sent)
+      forgetSentCode()
+      expect(readSentCode()).toBeNull()
+      forgetSentCode()
+      expect(sessionStorage.getItem(key)).toBeNull()
+    })
+
+    const invalid = [
+      [`invalid JSON`, `{`],
+      [`missing fields`, `{}`],
+      [`a future timestamp`, JSON.stringify({ email, sentAt: Number.MAX_SAFE_INTEGER })],
+    ]
+    for (const [reason, bad] of invalid) {
+      it(`clears stored data with ${reason}`, () => {
+        sessionStorage.setItem(key, bad)
+        expect(readSentCode()).toBeNull()
+        expect(sessionStorage.getItem(key)).toBeNull()
+      })
+    }
+
+    it(`tolerates blocked tab storage`, () => {
+      const storage = Object.getOwnPropertyDescriptor(globalThis, `sessionStorage`)!
+      Object.defineProperty(globalThis, `sessionStorage`, {
+        configurable: true,
+        get() {
+          throw new Error(`blocked`)
+        },
+      })
+      try {
+        rememberSentCode({ email, sentAt: Date.now() })
+        expect(readSentCode()).toBeNull()
+        forgetSentCode()
+      } finally {
+        Object.defineProperty(globalThis, `sessionStorage`, storage)
+      }
+    })
   })
 
   it("keeps a sign-up code apart from a sign-in code", () => {

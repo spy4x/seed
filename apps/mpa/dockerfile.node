@@ -10,25 +10,32 @@ FROM docker.io/denoland/deno:alpine-2.9.7@sha256:8ce780168429c4bf5962652e6cbea3f
 WORKDIR /app
 COPY . .
 # A failed install is retried twice, and --frozen still fails the build when deno.lock does not
-# match deno.jsonc.
-RUN deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+# match deno.jsonc. Each download attempt stops after five minutes.
+RUN timeout 300 deno install --frozen || { sleep 10; timeout 300 deno install --frozen; } || { sleep 30; timeout 300 deno install --frozen; }
 # The bundler downloads esbuild on first use. deno.lock does not list it, so the install cannot
 # fetch it: this step does, with three attempts, so one dropped download does not fail the build.
-RUN deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts || { sleep 10; deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; } || { sleep 30; deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; }
+RUN timeout 300 deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts || { sleep 10; timeout 300 deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; } || { sleep 30; timeout 300 deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; }
 # The build id comes from a hash of the sources, as in apps/mpa/dockerfile.prod.
 RUN CI_COMMIT_SHA="$(find apps libs docs deno.jsonc deno.lock -name node_modules -prune -o -type f \
       -exec sha1sum {} + | sort | sha1sum | cut -d' ' -f1)" deno task mpa:build && \
     deno bundle --platform deno -o apps/mpa/dist/healthcheck.js apps/healthcheck.ts
+# A product may delete any folder the server reads at run time, and a COPY of a missing path fails
+# the build: this collects the ones that exist.
+RUN set -e; mkdir served; \
+    for path in apps/mpa/media/video media/demo libs/server/blog/seed-posts/covers libs/server/blog/seed-posts/og; do \
+      if [ -d "$path" ]; then mkdir -p "served/${path%/*}"; cp -a "$path" "served/$path"; fi; \
+    done
 
 FROM docker.io/library/node:26.13.0-alpine@sha256:c6ad9e9c1d80f6eb607c26b4b0a132ff7a2344fad1c78ea3baa2a7d4c8de6d94
+ARG SEED_PACKAGE_REFRESH
+RUN timeout 300 apk upgrade --no-cache \
+  || { sleep 10; timeout 300 apk upgrade --no-cache; } \
+  || { sleep 30; timeout 300 apk upgrade --no-cache; }
 WORKDIR /app
 COPY --from=build --chown=1000:1000 /app/apps/mpa/dist ./apps/mpa/dist
 # Read at run time (video-files.ts, seed-post-files.ts), from the same places as in the
 # repository.
-COPY --from=build --chown=1000:1000 /app/apps/mpa/media/video ./apps/mpa/media/video
-COPY --from=build --chown=1000:1000 /app/media/demo ./media/demo
-COPY --from=build --chown=1000:1000 /app/libs/server/blog/seed-posts/covers ./libs/server/blog/seed-posts/covers
-COPY --from=build --chown=1000:1000 /app/libs/server/blog/seed-posts/og ./libs/server/blog/seed-posts/og
+COPY --from=build --chown=1000:1000 /app/served ./
 USER 1000:1000
 
 ENV MPA_PORT=8080

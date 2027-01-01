@@ -27,7 +27,14 @@ const command = (() => {
   }
 })()
 
-const target = connectionTarget(await readEnvFile(command.envFile), command.port)
+const target = await (async () => {
+  try {
+    return connectionTarget(await readEnvFile(command.envFile), command.port)
+  } catch (error) {
+    console.error((error as Error).message)
+    Deno.exit(2)
+  }
+})()
 const sql = postgres({
   host: `127.0.0.1`,
   port: target.port,
@@ -54,8 +61,7 @@ try {
           `${removed.notifications} notifications`,
       )
     }
-    // Up to a million deleted rows stay in the indexes until autovacuum gets to them, and every
-    // search of every group pays for them meanwhile (docs/large-group.md): clean them now.
+    // Clean up deleted rows before the next run without waiting for autovacuum.
     if (groups > 0) {
       await sql`VACUUM (ANALYZE) notes, note_tags, tags, group_change_tombstones, group_members,
         audit_events, notifications, users, auth_users`

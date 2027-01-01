@@ -9,7 +9,7 @@ import { PageHero } from "@spy4x/preact-ui/page-hero"
 import { Steps } from "@spy4x/preact-ui/steps"
 import { faqPageJsonLd } from "@spy4x/platform/universal/seo"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { siteEnglishText } from "@ui/site-text.ts"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
 import { SITE_NAME, STORE_LINKS } from "../../brand.ts"
 import { Band } from "../../components/band.tsx"
 import {
@@ -162,7 +162,7 @@ function DeviceSection(
     computer: <Computer />,
   }[id]
   return (
-    <section id={id} aria-labelledby={`${id}-title`} class="flex scroll-mt-16 flex-col gap-6">
+    <section id={id} aria-labelledby={`${id}-title`} class="flex flex-col gap-6">
       <div class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center gap-3">
           <h2 id={`${id}-title`} class="text-2xl font-semibold tracking-tight lg:text-4xl">

@@ -2,7 +2,7 @@ import type { JSX } from "preact"
 import type { Catalog } from "@spy4x/platform/universal/i18n"
 import { Prose } from "@spy4x/preact-ui/prose"
 import CodeCopy from "../islands/code-copy.tsx"
-import { islandProps, type ResolvedBody } from "../post-figures.tsx"
+import { islandProps, type ResolvedBody } from "@ui/blog/post-figures.tsx"
 
 /**
  * Keeps `Prose`'s rhythm across chunks: the column's gap is the space `Prose` puts between two
@@ -32,7 +32,7 @@ export function PostSegments(
         const Island = part.figure.default
         return <Island key={part.id} {...islandProps(part, language, messages)} />
       })}
-      {parts.some((part) => part.kind === `html` && part.html.includes(`<pre`)) && <CodeCopy />}
+      {parts.some((part) => part.kind === `html` && /<pre[\s>]/.test(part.html)) && <CodeCopy />}
     </div>
   )
 }

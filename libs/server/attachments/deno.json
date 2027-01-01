@@ -1,6 +1,1 @@
-{
-  "tasks": {
-    "check": "deno check kind.ts registry.ts postgres-attachment-repository.ts cleanup.ts",
-    "test": "deno test kind.test.ts postgres-attachment-repository.test.ts"
-  }
-}
+{}

@@ -6,6 +6,7 @@ import {
   type AttachmentCaps,
   type PendingAttachmentUpload,
 } from "@domain/attachments"
+import { GroupRole, InvitationError } from "@domain/groups"
 import { NoteError } from "@domain/notes"
 import { PostgresAttachmentRepository } from "@server/attachments/postgres-attachment-repository.ts"
 import {
@@ -14,11 +15,19 @@ import {
   lockAccountForDeletion,
   recordAccountDeletion,
 } from "@server/auth/account-deletion.ts"
+import { deleteGuest } from "@server/auth/guests.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
+import {
+  invitationLookup,
+  type InvitationPlan,
+  newInvitationToken,
+  PostgresInvitationRepository,
+} from "@server/groups/postgres-invitation-repository.ts"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
+import { sha256Hex } from "@spy4x/platform/tokens"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { insertUser, withSchema } from "./group-team.ts"
+import { insertUser, runBlockedOnLock, withSchema } from "./group-team.ts"
 
 /**
  * Lock-order tests for spy4x/seed#1603: attachment `add`, note `create` and account deletion all
@@ -285,6 +294,269 @@ Deno.test(
       expect(await deleting!).toBe(HardDeleteOutcome.Deleted)
       expect(addError).toBeInstanceOf(NoteError)
       expect((addError as NoteError).code).toBe(`GROUP_NOT_FOUND`)
+    })
+  },
+)
+
+/** A soft-deleted user whose deletion request is due, and the request's id. */
+async function dueForDeletion(sql: postgres.Sql, userId: number): Promise<string> {
+  return await sql.begin(async (tx) => {
+    await tx`UPDATE users SET deleted_at = now() WHERE id = ${userId}`
+    const { id } = await recordAccountDeletion(tx, userId)
+    await tx`UPDATE account_deletions SET delete_after = now() WHERE id = ${id}`
+    return id
+  })
+}
+
+/** A note in `groupId` created by `creator` and last edited by `editor`. */
+async function insertNote(
+  sql: postgres.Sql,
+  groupId: string,
+  creator: number,
+  editor: number,
+): Promise<void> {
+  await sql`
+    INSERT INTO notes (
+      id, group_id, title, body, change_sequence, created_by_user_id, updated_by_user_id
+    ) VALUES (${uuidV7()}, ${groupId}, 'Plan', '', 1, ${creator}, ${editor})
+  `
+}
+
+Deno.test(`two deletions of people who wrote one note both finish`, async () => {
+  await withSchema(async (sql) => {
+    const groups = new PostgresGroupRepository(sql)
+    const [owner, writer, editor] = [
+      await insertUser(sql),
+      await insertUser(sql),
+      await insertUser(sql),
+    ]
+    const groupId = uuidV7()
+    await groups.ensureFirst({ id: groupId, name: `Team` }, owner)
+    await insertNote(sql, groupId, writer, editor)
+    const requests = [await dueForDeletion(sql, editor), await dueForDeletion(sql, writer)]
+
+    const settled = await runBlockedOnLock(sql, groupId, [
+      () => hardDeleteAccount(sql, requests[0]),
+      () => hardDeleteAccount(sql, requests[1]),
+    ])
+
+    const deleted = { status: `fulfilled`, value: HardDeleteOutcome.Deleted }
+    expect(settled).toEqual([deleted, deleted])
+  })
+})
+
+Deno.test(`deletions of a group's creator and of its owner at once both finish`, async () => {
+  await withSchema(async (sql) => {
+    const groups = new PostgresGroupRepository(sql)
+    const [creator, owner] = [await insertUser(sql), await insertUser(sql)]
+    const [groupId, auditOnly] = [uuidV7(), uuidV7()].sort()
+    await groups.ensureFirst({ id: groupId, name: `Team` }, creator)
+    // The creator handed the group over and left; their note stayed.
+    await sql`UPDATE groups SET owner_user_id = ${owner} WHERE id = ${groupId}`
+    await sql`UPDATE group_members SET user_id = ${owner} WHERE group_id = ${groupId}`
+    await insertNote(sql, groupId, creator, creator)
+    // A second handover left only an audit event, so the creator must be cleared here too.
+    await sql`INSERT INTO groups (id, name, owner_user_id, created_by_user_id)
+      VALUES (${auditOnly}, 'Other', ${owner}, ${creator})`
+    await sql`INSERT INTO audit_events (event_kind, actor_user_id, group_id)
+      VALUES ('note.created', ${creator}, ${groupId}), ('group.created', ${creator}, ${auditOnly})`
+    const requests = [await dueForDeletion(sql, creator), await dueForDeletion(sql, owner)]
+
+    const settled = await runBlockedOnLock(sql, groupId, [
+      () => hardDeleteAccount(sql, requests[0]),
+      () => hardDeleteAccount(sql, requests[1]),
+    ])
+
+    const deleted = { status: `fulfilled`, value: HardDeleteOutcome.Deleted }
+    expect(settled).toEqual([deleted, deleted])
+  })
+})
+
+Deno.test(`a guest's deletion locks owned and authored groups in id order`, async () => {
+  await withSchema(async (sql) => {
+    const groups = new PostgresGroupRepository(sql)
+    const [guest, other] = [await insertUser(sql), await insertUser(sql)]
+    await sql`UPDATE users SET guest_since = now() WHERE id = ${guest}`
+    const authored = uuidV7()
+    await groups.ensureFirst({ id: authored, name: `Theirs` }, other)
+    const owned = uuidV7()
+    await groups.ensureFirst({ id: owned, name: `Own` }, guest)
+    await insertNote(sql, authored, guest, guest)
+
+    const holder = await sql.reserve()
+    let deleting: Promise<boolean> | null = null
+    try {
+      await holder`BEGIN`
+      await holder`SELECT 1 FROM groups WHERE id = ${authored} FOR UPDATE`
+      const [{ pid }] = await holder<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
+      deleting = sql.begin((tx) => deleteGuest(tx, guest))
+      deleting.catch(() => {})
+      await waitUntilBlockedBy(sql, pid, deleting)
+      // Still free: the deletion takes the later group only after the earlier one.
+      await sql`SELECT 1 FROM groups WHERE id = ${owned} FOR UPDATE NOWAIT`
+    } finally {
+      await holder`COMMIT`.catch(() => {})
+      holder.release()
+    }
+    expect(await deleting!).toBe(true)
+  })
+})
+
+Deno.test(`account deletion locks owned and authored groups in id order`, async () => {
+  await withSchema(async (sql) => {
+    const groups = new PostgresGroupRepository(sql)
+    const [person, other] = [await insertUser(sql), await insertUser(sql)]
+    // Ids are time-ordered, so the authored group comes before the owned one.
+    const authored = uuidV7()
+    await groups.ensureFirst({ id: authored, name: `Theirs` }, other)
+    const owned = uuidV7()
+    await groups.ensureFirst({ id: owned, name: `Own` }, person)
+    await insertNote(sql, authored, person, person)
+    const request = await dueForDeletion(sql, person)
+
+    const holder = await sql.reserve()
+    let deleting: Promise<unknown> | null = null
+    try {
+      await holder`BEGIN`
+      await holder`SELECT 1 FROM groups WHERE id = ${authored} FOR UPDATE`
+      const [{ pid }] = await holder<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
+      deleting = hardDeleteAccount(sql, request)
+      deleting.catch(() => {})
+      await waitUntilBlockedBy(sql, pid, deleting)
+      // Still free: the deletion takes the later group only after the earlier one.
+      await sql`SELECT 1 FROM groups WHERE id = ${owned} FOR UPDATE NOWAIT`
+    } finally {
+      await holder`COMMIT`.catch(() => {})
+      holder.release()
+    }
+    expect(await deleting!).toBe(HardDeleteOutcome.Deleted)
+  })
+})
+
+const NO_INVITE_LIMITS: InvitationPlan = { maxMembers: null, memberRoles: true }
+
+/** One owner with a group, a pending link invitation, and a separate invitee. */
+async function ownerWithInvitation(sql: postgres.Sql) {
+  const groups = new PostgresGroupRepository(sql)
+  const invitations = new PostgresInvitationRepository(sql)
+  const owner = await insertUser(sql)
+  const invitee = await insertUser(sql)
+  const groupId = uuidV7()
+  await groups.ensureFirst({ id: groupId, name: `Team` }, owner)
+  const token = newInvitationToken()
+  const created = await invitations.create(
+    {
+      groupId,
+      role: GroupRole.EDITOR,
+      expiresInDays: 7,
+      maxUses: 1,
+      email: null,
+      tokenHash: await sha256Hex(token),
+    },
+    owner,
+    NO_INVITE_LIMITS,
+  )
+  if (!created) throw new Error(`The invitation was not created`)
+  return {
+    invitations,
+    owner,
+    invitee,
+    groupId,
+    invitationId: created.invitation.id,
+    lookup: await invitationLookup({ token }),
+  }
+}
+
+Deno.test(
+  `invitation accept and account deletion of the inviting owner at once both finish without deadlock (#2634)`,
+  async () => {
+    await withSchema(async (sql) => {
+      const { invitations, owner, invitee, groupId, invitationId, lookup } =
+        await ownerWithInvitation(sql)
+
+      // Hold the invitation row so `accept` stops after locking `users` and `groups` and before
+      // its INSERT into `group_members` (which takes a `FOR KEY SHARE` FK lock on `owner`).
+      const holder = await sql.reserve()
+      let accepting: Promise<unknown> | null = null
+      let deleting: Promise<unknown> | null = null
+      try {
+        await holder`BEGIN`
+        await holder`SELECT 1 FROM group_invitations WHERE id = ${invitationId} FOR UPDATE`
+        const [{ pid: holderPid }] = await holder<{ pid: number }[]>`
+          SELECT pg_backend_pid() AS pid
+        `
+
+        accepting = invitations.accept(lookup, invitee, NO_INVITE_LIMITS)
+        accepting.catch(() => {})
+        const acceptPid = await waitUntilBlockedBy(sql, holderPid, accepting)
+
+        deleting = requestAccountDeletion(sql, owner)
+        deleting.catch(() => {})
+        await waitUntilBlockedBy(sql, acceptPid, deleting)
+      } finally {
+        await holder`COMMIT`.catch(() => {})
+        holder.release()
+      }
+
+      const accepted = await accepting!
+      const deleted = await deleting!
+      expect(accepted).toMatchObject({ groupId, role: GroupRole.EDITOR })
+      expect(deleted).toBe(true)
+      expect(
+        await sql`
+          SELECT 1 FROM group_members
+          WHERE group_id = ${groupId} AND user_id = ${invitee} AND added_by_user_id = ${owner}
+        `,
+      ).toHaveLength(1)
+      expect(await sql`SELECT 1 FROM users WHERE id = ${owner} AND deleted_at IS NOT NULL`)
+        .toHaveLength(1)
+    })
+  },
+)
+
+Deno.test(
+  `account deletion holding the inviting owner row makes invitation accept wait on users and refuse cleanly (#2634)`,
+  async () => {
+    await withSchema(async (sql) => {
+      const { invitations, owner, invitee, groupId, lookup } = await ownerWithInvitation(sql)
+
+      // Hold the group row so account deletion stops after locking `users` and before locking
+      // `groups`.
+      const holder = await sql.reserve()
+      let deleting: Promise<unknown> | null = null
+      let accepting: Promise<unknown> | null = null
+      let acceptBlockers: number[] = []
+      let deletePid = 0
+      try {
+        await holder`BEGIN`
+        await holder`SELECT 1 FROM groups WHERE id = ${groupId} FOR UPDATE`
+        const [{ pid: holderPid }] = await holder<{ pid: number }[]>`
+          SELECT pg_backend_pid() AS pid
+        `
+
+        deleting = requestAccountDeletion(sql, owner)
+        deleting.catch(() => {})
+        deletePid = await waitUntilBlockedBy(sql, holderPid, deleting)
+
+        accepting = invitations.accept(lookup, invitee, NO_INVITE_LIMITS)
+        accepting.catch(() => {})
+        const acceptPid = await waitUntilBlockedBy(sql, deletePid, accepting)
+        // Waiting on `deletePid` alone proves `accept` blocked on `users`, not `groups`
+        // (which `holderPid` holds).
+        acceptBlockers = await blockingPidsOf(sql, acceptPid)
+      } finally {
+        await holder`COMMIT`.catch(() => {})
+        holder.release()
+      }
+
+      expect(acceptBlockers).toEqual([deletePid])
+      expect(await deleting!).toBe(true)
+      const error = await accepting!.then(() => null, (cause) => cause)
+      expect(error).toBeInstanceOf(InvitationError)
+      expect((error as InvitationError).code).toBe(`INVITATION_REVOKED`)
+      expect(
+        await sql`SELECT 1 FROM group_members WHERE group_id = ${groupId} AND user_id = ${invitee}`,
+      ).toEqual([])
     })
   },
 )

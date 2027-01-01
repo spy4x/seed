@@ -3,7 +3,7 @@ import { expect } from "@std/expect"
 
 // Runs apps/worker/+main.ts itself, on the public demo, with one bad administrator variable. The
 // worker gets no network and no write access, so it can only stop at the variable's check or fail
-// on a refused permission; the last line on stderr tells which.
+// on a refused permission; the last log line on stderr tells which.
 
 const WORKER = new URL(`../apps/worker/+main.ts`, import.meta.url).pathname
 const ROOT = new URL(`..`, import.meta.url).pathname
@@ -37,12 +37,17 @@ async function runWorker(env: Record<string, string>): Promise<{ code: number; s
   return { code, stderr: new TextDecoder().decode(stderr).trim() }
 }
 
+/** The message of the worker's last structured log line. */
+function lastMessage(stderr: string): string {
+  return JSON.parse(stderr.split(`\n`).at(-1) ?? `{}`).msg
+}
+
 Deno.test(`the demo worker stops with code 1 on a bad DEMO_ADMIN_PASSWORD and never prints it`, async () => {
   const bad = `short`
   const { code, stderr } = await runWorker({ AUTH_PEPPER: PEPPER, DEMO_ADMIN_PASSWORD: bad })
 
   expect(code).toBe(1)
-  expect(stderr.split(`\n`).at(-1)).toBe(`❌ DEMO_ADMIN_PASSWORD must be 8 to 50 characters`)
+  expect(lastMessage(stderr)).toBe(`❌ DEMO_ADMIN_PASSWORD must be 8 to 50 characters`)
   expect(stderr).not.toContain(bad)
 })
 
@@ -51,7 +56,7 @@ Deno.test(`the demo worker stops with code 1 on a short AUTH_PEPPER and never pr
   const { code, stderr } = await runWorker({ AUTH_PEPPER: bad })
 
   expect(code).toBe(1)
-  expect(stderr.split(`\n`).at(-1)).toBe(
+  expect(lastMessage(stderr)).toBe(
     `❌ AUTH_PEPPER must be set to the API's value (32 characters or more) on the public demo`,
   )
   expect(stderr).not.toContain(bad)

@@ -1,11 +1,14 @@
 import { type Context, Hono } from "hono"
 import type { MiddlewareHandler } from "hono"
-import { type } from "arktype"
 import type postgres from "postgres"
 import { isUuid } from "@spy4x/platform/universal/uuid"
-import { JSON_BODY_WRONG_TYPE, readJsonBody } from "@spy4x/server/http/bounded-body"
+import { serveFile } from "@spy4x/server/static"
+import { join } from "@std/path"
+import { createAdminBodyReader } from "./read-body.ts"
 import {
   type AdminBlogListResponse,
+  type AdminBlogOriginal,
+  type AdminBlogOriginalsResponse,
   BLOG_SEARCH_MAX_LENGTH,
   blogChangeUrlSchema,
   BlogError,
@@ -33,14 +36,16 @@ import {
   parsePublishTime,
 } from "@domain/blog"
 import { isSubscriberList, SUBSCRIBER_LISTS } from "@domain/subscribers"
-import { DEFAULT_LANGUAGE, type Language } from "@domain/identity"
+import { DEFAULT_LANGUAGE, type Language, LANGUAGES } from "@domain/identity"
 import { type BlogActor, PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
 import { renderBlogPreview } from "@server/blog/render.ts"
+import { SEED_COVERS_DIR } from "@server/blog/seed-posts.ts"
 import {
   PostgresSharingRepository,
   type SharingGaps,
 } from "@server/blog/postgres-sharing-repository.ts"
 import { createWebsiteStats } from "../../services/website-stats.ts"
+import { createAdminBlogImageRoutes, createAdminBlogImages } from "./blog-images.ts"
 import { createAdminSharingRoutes } from "./blog-sharing.ts"
 import { createBlogVideoApprovalRoutes } from "./blog-video-approval.ts"
 import { createBlogVideoApproval } from "../../services/blog-video-approval.ts"
@@ -55,9 +60,21 @@ import { codeForStatus, errorResponse } from "../../services/error-response.ts"
  */
 export const BLOG_BODY_MAX_BYTES = 1024 * 1024
 
+/** A cover file name in `SEED_COVERS_DIR`: a slug (optional width suffix) and `.svg` or `.webp`. */
+const COVER_FILE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:svg|webp)$/
+const COVER_SVG_CSP = `default-src 'none'; style-src 'unsafe-inline'`
+const COVER_WEBP_CSP = `sandbox; default-src 'none'`
+const COVER_CACHE_CONTROL = `private, max-age=86400`
+
 /** What the blog routes call. Who may call it is the route's business. */
 export interface AdminBlogService {
   list(filter: { status: BlogPostStatus | null; query: string }): Promise<AdminBlogListResponse>
+  originals(filter: {
+    query: string
+    excludeId?: string | null
+    excludeLanguage?: Language | null
+    id?: string | null
+  }): Promise<AdminBlogOriginal[]>
   get(id: string): Promise<BlogPost | null>
   /** The post's earlier versions, newest first; `null` when there is no such post. */
   revisions(id: string): Promise<BlogRevisionSummary[] | null>
@@ -111,32 +128,11 @@ function invalid(message: string): BlogError {
 }
 
 /** Reads and checks the request's JSON body against `schema`; throws `INVALID_REQUEST`. */
-async function readBody<T>(
-  c: Context<APIContext>,
-  schema: (input: unknown) => T | type.errors,
-): Promise<T> {
-  let refused: BlogError | undefined
-  let body: unknown
-  try {
-    body = await readJsonBody(c, {
-      maxBytes: BLOG_BODY_MAX_BYTES,
-      requireJsonContentType: true,
-      toError: ({ status }) =>
-        refused = invalid(
-          status === 415
-            ? JSON_BODY_WRONG_TYPE
-            : status === 413
-            ? `This post is too long to save.`
-            : `Request body must be JSON`,
-        ),
-    })
-  } catch (_error) {
-    throw refused ?? invalid(`Request body must be JSON`)
-  }
-  const checked = schema(body)
-  if (checked instanceof type.errors) throw invalid(checked.summary)
-  return checked
-}
+const readBody = createAdminBodyReader({
+  maxBytes: BLOG_BODY_MAX_BYTES,
+  invalid,
+  tooLargeMessage: `This post is too long to save.`,
+})
 
 /** The status a refusal answers with. */
 function statusOf(error: BlogError): 400 | 404 | 409 {
@@ -172,6 +168,7 @@ function actorOf(c: Context<APIContext>): BlogActor {
  * - `POST /blog/posts/:id/unschedule`, `/unpublish`, `/delete` take `{ version }`.
  * - `POST /blog/posts/:id/change-url` takes `{ version, slug }`.
  * - `GET /blog/topics` lists every topic in use, for the editor's topic field.
+ * - `GET /blog/covers/:file` serves a seed cover `.svg` or `.webp` from `SEED_COVERS_DIR`.
  * - `POST /blog/preview` takes `{ bodyMd }` and answers it rendered as the public page renders it.
  * - `GET /blog/newsletter` answers whether a post can be emailed, each list's confirmed
  *   subscribers, for the publish dialog, and the website's address for "View on website".
@@ -301,6 +298,55 @@ export function createAdminBlogRoutes(
       return c.json({ deleted: true })
     })
     .get(`/blog/topics`, limit, async (c) => c.json({ topics: await blog.topics() }))
+    .get(`/blog/originals`, limit, async (c) => {
+      const id = c.req.query(`id`)?.toLowerCase()
+      if (id !== undefined && id !== ``) {
+        if (!isUuid(id)) {
+          const empty: AdminBlogOriginalsResponse = { originals: [] }
+          return c.json(empty)
+        }
+        const answer: AdminBlogOriginalsResponse = {
+          originals: await blog.originals({ query: ``, id }),
+        }
+        return c.json(answer)
+      }
+      const query = (c.req.query(`q`) ?? ``).trim().slice(0, BLOG_SEARCH_MAX_LENGTH)
+      const excludeIdParam = c.req.query(`excludeId`)?.toLowerCase()
+      const excludeId = excludeIdParam && isUuid(excludeIdParam) ? excludeIdParam : null
+      const excludeLanguageParam = c.req.query(`excludeLanguage`)
+      const excludeLanguage = excludeLanguageParam &&
+          (LANGUAGES as readonly string[]).includes(excludeLanguageParam)
+        ? excludeLanguageParam as Language
+        : null
+      const answer: AdminBlogOriginalsResponse = {
+        originals: await blog.originals({ query, excludeId, excludeLanguage }),
+      }
+      return c.json(answer)
+    })
+    .get(`/blog/covers/:file`, limit, async (c) => {
+      const file = c.req.param(`file`) ?? ``
+      if (!COVER_FILE.test(file)) {
+        return errorResponse(c, `not_found`, {
+          message: `This cover file does not exist.`,
+          status: 404,
+        })
+      }
+      const response = await serveFile(c.req.raw, join(SEED_COVERS_DIR, file), {
+        cacheControl: COVER_CACHE_CONTROL,
+      })
+      if (!response) {
+        return errorResponse(c, `not_found`, {
+          message: `This cover file does not exist.`,
+          status: 404,
+        })
+      }
+      response.headers.set(`x-content-type-options`, `nosniff`)
+      response.headers.set(
+        `content-security-policy`,
+        file.endsWith(`.svg`) ? COVER_SVG_CSP : COVER_WEBP_CSP,
+      )
+      return response
+    })
     .post(`/blog/preview`, limit, async (c) => {
       const { bodyMd } = await readBody(c, blogPreviewSchema)
       const rendered: BlogPreviewBody = renderBlogPreview(bodyMd)
@@ -321,6 +367,7 @@ export function createAdminBlog(sql: postgres.Sql): AdminBlogService {
   const repository = new PostgresBlogRepository(sql)
   return {
     list: (filter) => repository.list(filter),
+    originals: (filter) => repository.originals(filter),
     get: (id) => repository.get(id),
     revisions: (id) => repository.revisions(id),
     revision: (id, revisionId) => repository.revision(id, revisionId),
@@ -365,7 +412,19 @@ export function blogNewsletterEnabled(setup: SubscribersSetup | null): boolean {
 export const blogAdminModule: AdminApiModule = {
   id: `blog`,
   routes: (
-    { db, sql, files, subscribers, limit, now, siteUrl, websiteStats, linkedinExpiresAt },
+    {
+      db,
+      sql,
+      files,
+      subscribers,
+      limit,
+      uploads,
+      now,
+      siteUrl,
+      websiteStats,
+      linkedinExpiresAt,
+      autoPostMissingKeys,
+    },
   ) => {
     const sharing = new PostgresSharingRepository(sql)
     const stats = createWebsiteStats({
@@ -389,6 +448,7 @@ export const blogAdminModule: AdminApiModule = {
         siteUrl,
         pathVisits: (path, since) => stats.pathVisits(path, since),
         linkedinExpiresAt: linkedinExpiresAt ?? null,
+        autoPostMissingKeys: autoPostMissingKeys ?? {},
       }),
     ).route(
       `/`,
@@ -396,6 +456,9 @@ export const blogAdminModule: AdminApiModule = {
         limit,
         approval: createBlogVideoApproval({ db, sql, files }),
       }),
+    ).route(
+      `/`,
+      createAdminBlogImageRoutes({ limit, uploads, images: createAdminBlogImages(sql, files) }),
     )
   },
 }

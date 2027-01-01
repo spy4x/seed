@@ -43,7 +43,10 @@ function ranged(object: StoredObject, range: string | null, headers: Headers): R
 export function createFakeStore(bucket: string): (request: Request) => Promise<Response> {
   const objects = new Map<string, StoredObject>()
   /** Each open multipart upload's parts, by upload id, then by part number. */
-  const uploads = new Map<string, { key: string; contentType: string; parts: Map<number, Uint8Array> }>()
+  const uploads = new Map<
+    string,
+    { key: string; contentType: string; parts: Map<number, Uint8Array> }
+  >()
   const prefix = `/${bucket}/`
 
   /** Start, part PUT, ListParts, complete and abort of a multipart upload. */
@@ -52,7 +55,9 @@ export function createFakeStore(bucket: string): (request: Request) => Promise<R
       const uploadId = uuidV7()
       const contentType = request.headers.get(`content-type`) ?? `application/octet-stream`
       uploads.set(uploadId, { key, contentType, parts: new Map() })
-      return xml(`<InitiateMultipartUploadResult><UploadId>${uploadId}</UploadId></InitiateMultipartUploadResult>`)
+      return xml(
+        `<InitiateMultipartUploadResult><UploadId>${uploadId}</UploadId></InitiateMultipartUploadResult>`,
+      )
     }
     const uploadId = url.searchParams.get(`uploadId`) ?? ``
     const upload = uploads.get(uploadId)
@@ -72,13 +77,22 @@ export function createFakeStore(bucket: string): (request: Request) => Promise<R
         const parts = sorted().map(([n, bytes]) =>
           `<Part><PartNumber>${n}</PartNumber><ETag>"part-${n}"</ETag><Size>${bytes.length}</Size></Part>`
         )
-        return xml(`<ListPartsResult><IsTruncated>false</IsTruncated>${parts.join(``)}</ListPartsResult>`)
+        return xml(
+          `<ListPartsResult><IsTruncated>false</IsTruncated>${parts.join(``)}</ListPartsResult>`,
+        )
       }
       case `POST`: {
         const blob = new Blob(sorted().map(([, part]) => part as Uint8Array<ArrayBuffer>))
-        objects.set(key, { bytes: new Uint8Array(await blob.arrayBuffer()), contentType: upload.contentType })
+        objects.set(key, {
+          bytes: new Uint8Array(await blob.arrayBuffer()),
+          contentType: upload.contentType,
+        })
         uploads.delete(uploadId)
-        return xml(`<CompleteMultipartUploadResult><Key>${escape(key)}</Key></CompleteMultipartUploadResult>`)
+        return xml(
+          `<CompleteMultipartUploadResult><Key>${
+            escape(key)
+          }</Key></CompleteMultipartUploadResult>`,
+        )
       }
       case `DELETE`:
         uploads.delete(uploadId)
@@ -94,7 +108,9 @@ export function createFakeStore(bucket: string): (request: Request) => Promise<R
       const contents = [...objects].filter(([key]) => key.startsWith(wanted)).map(([key, object]) =>
         `<Contents><Key>${escape(key)}</Key><Size>${object.bytes.length}</Size></Contents>`
       )
-      return xml(`<ListBucketResult><IsTruncated>false</IsTruncated>${contents.join(``)}</ListBucketResult>`)
+      return xml(
+        `<ListBucketResult><IsTruncated>false</IsTruncated>${contents.join(``)}</ListBucketResult>`,
+      )
     }
     if (!url.pathname.startsWith(prefix)) return notFound()
     const key = decodeURIComponent(url.pathname.slice(prefix.length))

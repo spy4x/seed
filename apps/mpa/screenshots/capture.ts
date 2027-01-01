@@ -4,11 +4,12 @@
  *
  * `deno task screenshots` in `apps/mpa`; README.md beside this file says what it needs. It signs up
  * four people on the local development stack, builds their group, notes, tags, notifications and
- * plan through the API, photographs each screen in light and dark, encodes the pictures as WebP
+ * plan through the API, photographs each screen in the themes the site uses, encodes them as WebP
  * into `static/shots/`, renders `og.html` into `static/og/`, and deletes the four accounts again
  * whether or not the run succeeded.
  */
 import { type Browser, type BrowserContext, chromium, type Locator, type Page } from "playwright"
+import { ONE_DAY_IN_SECONDS } from "@spy4x/platform/universal/time-constants"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { gotoApp } from "../../../e2e/fixtures/app.ts"
 import { stripeSignature, subscriptionEvent } from "../../../e2e/fixtures/billing.ts"
@@ -16,6 +17,7 @@ import { currentStep, totpCode } from "../../../e2e/fixtures/totp.ts"
 import { signUpWithCode } from "../../../e2e/fixtures/sign-up.ts"
 import { readEnvFile } from "../../../infra/scripts/env-file.ts"
 import { OG_CARDS } from "./og-cards.ts"
+import { ensureGeist, waitForShot, withPeople } from "./capture-run.ts"
 
 /**
  * The host the development stack serves the SPA on: `DOMAIN` of the repository's env file, as
@@ -46,9 +48,15 @@ const OG = `${MPA}static/og`
  */
 const GEIST = {
   url: "https://registry.npmjs.org/geist/-/geist-1.7.2.tgz",
-  integrity:
-    "sha512-Gu5lDFa3pLRyoBlBPf0QIFHVdWAnpco7fS1bJm41jyLPFoguBgiubseUN2oLXMgqZ7uxAxDoXcHMhCY/fOTTgg==",
+  archive:
+    "Gu5lDFa3pLRyoBlBPf0QIFHVdWAnpco7fS1bJm41jyLPFoguBgiubseUN2oLXMgqZ7uxAxDoXcHMhCY/fOTTgg==",
   files: {
+    "geist-sans.woff2":
+      "2fLLeeUhF4tjH53NkYJlxyFY7LKiXk+3ivHe7ieDVTe3s60dEXv8mDSS2akr2/LiV1ppA6g6tFw1LWg/kQNo1A==",
+    "geist-mono.woff2":
+      "ZjejkHHCXN5zlpXpuYMC8Yni18/nKGuHfI5PMyEW97B94Q3AKTGehHsllOx3M+bMqZzKcW7AawFg8saKu30J3g==",
+  },
+  paths: {
     "geist-sans.woff2": "package/dist/fonts/geist-sans/Geist-Variable.woff2",
     "geist-mono.woff2": "package/dist/fonts/geist-mono/GeistMono-Variable.woff2",
   },
@@ -135,6 +143,11 @@ const STEADY_CSS = `*, *::before, *::after { caret-color: transparent !important
 
 type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>
 
+interface Writer {
+  page: Page
+  userId: number
+}
+
 /** What the screens need from the seeding. */
 export interface Seeded {
   groupId: string
@@ -144,8 +157,8 @@ export interface Seeded {
   /** Ada's signed-in session on the app host, with two-factor sign-in on. */
   appState: StorageState
   /** API contexts of Ada and Grace, for writes during a capture. */
-  ada: Page
-  grace: Page
+  ada: Writer
+  grace: Writer
 }
 
 const failures: string[] = []
@@ -190,13 +203,18 @@ async function signUp(page: Page, person: Person): Promise<number> {
   return id
 }
 
-async function createGroup(page: Page, name: string): Promise<string> {
-  const id = uuidV7()
-  const response = await page.request.post(`${APP}/api/groups`, {
-    headers: sameOrigin(),
-    data: { id, name },
+/** Runs an operation as the signed-in writer, as the app sends it, and throws when refused. */
+async function call({ page, userId }: Writer, operation: string, data: object, what: string) {
+  const response = await page.request.post(`${APP}/api/call/${operation}`, {
+    headers: { ...sameOrigin(), "x-realtime-user": String(userId), "idempotency-key": uuidV7() },
+    data,
   })
-  await expectOk(`group ${name}`, response)
+  await expectOk(what, response)
+}
+
+async function createGroup(owner: Writer, name: string): Promise<string> {
+  const id = uuidV7()
+  await call(owner, "group.create", { id, name }, `group ${name}`)
   return id
 }
 
@@ -209,12 +227,9 @@ async function addMember(page: Page, person: Person, groupId: string, role: 1 | 
 }
 
 /** Changes a member's role as the signed-in owner does, so it is audited and notified. */
-async function setRole(page: Page, groupId: string, userId: number, role: 1 | 2 | 3) {
-  const response = await page.request.patch(`${APP}/api/groups/${groupId}/members/${userId}`, {
-    headers: { ...sameOrigin(), "idempotency-key": uuidV7() },
-    data: { role },
-  })
-  await expectOk(`role of ${userId} in ${groupId}`, response)
+async function setRole(owner: Writer, groupId: string, memberId: number, role: 1 | 2 | 3) {
+  const data = { groupId, userId: memberId, role }
+  await call(owner, "group.setRole", data, `role of ${memberId} in ${groupId}`)
 }
 
 /**
@@ -227,7 +242,7 @@ async function upgradeToPro(page: Page, groupId: string): Promise<void> {
     reference: groupId,
     subscriptionId: `sub_${id}`,
     customerId: `cus_${id}`,
-    currentPeriodEnd: Math.floor(Date.now() / 1000) + 18 * 24 * 3600,
+    currentPeriodEnd: Math.floor(Date.now() / 1000) + 18 * ONE_DAY_IN_SECONDS,
   })
   const webhook = await page.request.post(`${APP}/api/webhooks/billing`, {
     headers: {
@@ -252,65 +267,60 @@ export async function seed(
   }
   const [grace, linus, margaret] = await Promise.all([pageFor(), pageFor(), pageFor()])
   const adaId = await signUp(ada, ADA)
-  await signUp(grace, GRACE)
+  const graceId = await signUp(grace, GRACE)
   const linusId = await signUp(linus, LINUS)
-  await signUp(margaret, MARGARET)
+  const margaretId = await signUp(margaret, MARGARET)
 
-  const groupId = await createGroup(ada, "Acme Studio")
+  const writers = new Map([
+    [ADA, { page: ada, userId: adaId }],
+    [GRACE, { page: grace, userId: graceId }],
+    [LINUS, { page: linus, userId: linusId }],
+    [MARGARET, { page: margaret, userId: margaretId }],
+  ])
+  const asAda = writers.get(ADA)!
+  const asGrace = writers.get(GRACE)!
+
+  const groupId = await createGroup(asAda, "Acme Studio")
   await upgradeToPro(ada, groupId)
   await addMember(ada, GRACE, groupId, 3)
   await addMember(ada, LINUS, groupId, 1)
   await addMember(ada, MARGARET, groupId, 2)
-  await setRole(ada, groupId, linusId, 2)
-  const selected = await ada.request.put(`${APP}/api/groups/selected`, {
-    headers: sameOrigin(),
-    data: { groupId },
-  })
-  await expectOk("selected group", selected)
+  await setRole(asAda, groupId, linusId, 2)
+  await call(asAda, "group.select", { groupId }, "selected group")
 
-  // Tags have no REST write: the operations route runs what the socket runs.
   const tagIds = new Map<TagName, string>()
   for (const tag of TAGS) {
     const id = uuidV7()
-    const response = await ada.request.post(`${APP}/api/call/tag.create`, {
-      headers: { ...sameOrigin(), "x-realtime-user": String(adaId), "idempotency-key": uuidV7() },
-      data: { groupId, id, name: tag.name, color: tag.color },
-    })
-    await expectOk(`tag ${tag.name}`, response)
+    const data = { groupId, id, name: tag.name, color: tag.color }
+    await call(asAda, "tag.create", data, `tag ${tag.name}`)
     tagIds.set(tag.name, id)
   }
-  const pages = new Map([[ADA, ada], [GRACE, grace], [LINUS, linus], [MARGARET, margaret]])
   const noteIds: string[] = []
   for (const note of NOTES) {
     const id = uuidV7()
-    const response = await pages.get(note.author)!.request.post(
-      `${APP}/api/groups/${groupId}/notes`,
-      {
-        headers: { ...sameOrigin(), "idempotency-key": uuidV7() },
-        data: {
-          id,
-          title: note.title,
-          body: note.body,
-          tagIds: note.tags.map((tag) => tagIds.get(tag)!),
-        },
-      },
-    )
-    await expectOk(`note ${note.title}`, response)
+    const data = {
+      groupId,
+      id,
+      title: note.title,
+      body: note.body,
+      tagIds: note.tags.map((tag) => tagIds.get(tag)!),
+    }
+    await call(writers.get(note.author)!, "note.create", data, `note ${note.title}`)
     noteIds.push(id)
   }
 
   // Ada's inbox: an invitation, a role change and a group handed over.
-  const apollo = await createGroup(margaret, "Apollo Guidance")
+  const apollo = await createGroup(writers.get(MARGARET)!, "Apollo Guidance")
   const invitation = await margaret.request.post(`${APP}/api/groups/${apollo}/invitations`, {
     headers: sameOrigin(),
     data: { role: 1, email: ADA.email },
   })
   await expectOk("invitation to Ada", invitation)
-  const northwind = await createGroup(grace, "Northwind Labs")
+  const northwind = await createGroup(asGrace, "Northwind Labs")
   await upgradeToPro(grace, northwind)
   await addMember(grace, ADA, northwind, 1)
-  await setRole(grace, northwind, adaId, 3)
-  const kernel = await createGroup(linus, "Kernel Notes")
+  await setRole(asGrace, northwind, adaId, 3)
+  const kernel = await createGroup(writers.get(LINUS)!, "Kernel Notes")
   await addMember(linus, ADA, kernel, 2)
   const transfer = await linus.request.post(`${APP}/api/groups/${kernel}/transfer`, {
     headers: sameOrigin(),
@@ -348,15 +358,14 @@ export async function seed(
     noteIds,
     now: new Date(Date.now() + 3 * 60_000),
     appState: await ada.context().storageState(),
-    ada,
-    grace,
+    ada: asAda,
+    grace: asGrace,
   }
 }
 
 interface ContextOptions {
   theme: Theme
   form: Form
-  state?: StorageState
 }
 
 async function openPage(
@@ -368,7 +377,7 @@ async function openPage(
   const desktop = options.form === "desktop"
   const context = await browser.newContext({
     baseURL: APP,
-    storageState: options.state,
+    storageState: seeded.appState,
     colorScheme: options.theme,
     reducedMotion: "reduce",
     viewport: desktop ? { width: 1280, height: 800 } : { width: 390, height: 844 },
@@ -418,10 +427,14 @@ interface Clip {
   height: number
 }
 
-/** A screen that only reads: opened in each theme and form, waited for, and arranged. */
+/** A screen that only reads: opened in its themes and form, waited for, and arranged. */
 interface Screen {
   name: string
-  forms: Form[]
+  form: Form
+  /** The themes the site uses; both when absent. */
+  themes?: Theme[]
+  /** The widths the site uses; the form's `WIDTHS` when absent. */
+  widths?: number[]
   open(page: Page, seeded: Seeded): Promise<void>
   /** The part of the viewport the picture keeps; the whole viewport when absent. */
   clip?: Clip
@@ -440,7 +453,8 @@ async function openBilling(page: Page, seeded: Seeded): Promise<void> {
 const SCREENS: Screen[] = [
   {
     name: "notes",
-    forms: ["desktop", "mobile"],
+    form: "desktop",
+    themes: ["dark"],
     async open(page) {
       await gotoApp(page, "/notes", page.locator("[data-e2e=note-item-title]").nth(5))
     },
@@ -449,7 +463,9 @@ const SCREENS: Screen[] = [
     // The palette answering the wrong keyboard layout: "ntvf" is "тема" typed on the English
     // layout, and Theme still comes first. The picture keeps the dialog and a margin around it.
     name: "palette",
-    forms: ["desktop"],
+    form: "desktop",
+    themes: ["dark"],
+    widths: [800],
     async open(page) {
       await gotoApp(page, "/notes", page.locator("[data-e2e=note-item-title]").nth(5))
       await page.keyboard.press("Control+k")
@@ -461,14 +477,16 @@ const SCREENS: Screen[] = [
   },
   {
     name: "profile-security",
-    forms: ["desktop"],
+    form: "desktop",
     async open(page) {
       await gotoApp(page, "/profile/security", page.locator("[data-e2e=totp-disable]"))
     },
   },
   {
     name: "group-members",
-    forms: ["desktop"],
+    form: "desktop",
+    themes: ["dark"],
+    widths: [1280, 800],
     async open(page, seeded) {
       await gotoApp(
         page,
@@ -486,27 +504,29 @@ const SCREENS: Screen[] = [
   },
   {
     name: "billing",
-    forms: ["desktop"],
+    form: "desktop",
     open: openBilling,
   },
   {
     // The launch blog post's billing picture: the plan alone, on a phone, from the canvas above its
     // "Billing" title to the canvas below the "Pro plan" card.
     name: "billing-plan",
-    forms: ["mobile"],
+    form: "mobile",
+    themes: ["dark"],
+    widths: [780],
     open: openBilling,
     clip: { x: 0, y: 144, width: 390, height: 208 },
   },
   {
     name: "notifications",
-    forms: ["desktop"],
+    form: "desktop",
     async open(page) {
       await gotoApp(page, "/notifications", page.locator("[data-e2e=notification-text]").nth(2))
     },
   },
   {
     name: "activity",
-    forms: ["desktop"],
+    form: "desktop",
     async open(page, seeded) {
       await gotoApp(
         page,
@@ -515,15 +535,20 @@ const SCREENS: Screen[] = [
       )
     },
   },
-  {
-    name: "sign-in",
-    forms: ["mobile"],
-    async open(page) {
-      await gotoApp(page, "/sign-in", page.locator("[data-e2e=auth-form-login]"))
-      await page.locator("[data-e2e=auth-form-login]").fill(ADA.email)
-    },
-  },
 ]
+
+const THEMES: Theme[] = ["light", "dark"]
+
+const themesOf = (screen: Screen): Theme[] => screen.themes ?? THEMES
+
+/** Every picture the screens deliver: each screen in its themes at its widths. */
+function shotJobs(): { screen: Screen; theme: Theme; width: number }[] {
+  return SCREENS.flatMap((screen) =>
+    themesOf(screen).flatMap((theme) =>
+      (screen.widths ?? WIDTHS[screen.form]).map((width) => ({ screen, theme, width }))
+    )
+  )
+}
 
 /** Runs `shoot`, recording a failure instead of stopping, so one broken screen does not hide others. */
 async function attempt(name: string, shoot: () => Promise<void>): Promise<void> {
@@ -537,25 +562,25 @@ async function attempt(name: string, shoot: () => Promise<void>): Promise<void> 
 }
 
 async function captureScreens(browser: Browser, contexts: BrowserContext[], seeded: Seeded) {
-  for (const theme of ["light", "dark"] as const) {
-    for (const screen of SCREENS) {
-      for (const form of screen.forms) {
-        const name = `${screen.name}-${theme}-${form}`
-        await attempt(name, async () => {
-          const signedOut = screen.name === "sign-in"
-          const page = await openPage(browser, contexts, seeded, {
-            theme,
-            form,
-            state: signedOut ? undefined : seeded.appState,
-          })
-          try {
-            await screen.open(page, seeded)
-            await snap(page, name, screen.clip)
-          } finally {
-            await page.context().close()
-          }
+  for (const theme of THEMES) {
+    for (const screen of SCREENS.filter((screen) => themesOf(screen).includes(theme))) {
+      const name = `${screen.name}-${theme}-${screen.form}`
+      await attempt(name, async () => {
+        // An earlier run's master would be encoded again if this capture fails.
+        await Deno.remove(`${MASTERS}/${name}.png`).catch((error) => {
+          if (!(error instanceof Deno.errors.NotFound)) throw error
         })
-      }
+        const page = await openPage(browser, contexts, seeded, {
+          theme,
+          form: screen.form,
+        })
+        try {
+          await screen.open(page, seeded)
+          await snap(page, name, screen.clip)
+        } finally {
+          await page.context().close()
+        }
+      })
     }
   }
 }
@@ -565,23 +590,26 @@ interface Note {
   version: number
 }
 
-/** Saves a note's title through `as`'s API context, at the version the server holds. */
+/** Saves a note's title through the writer's API context, at the version the server holds. */
 export async function saveTitle(
-  as: Page,
+  writer: Writer,
   seeded: Seeded,
   noteId: string,
   title: string,
 ): Promise<void> {
   const url = `${APP}/api/groups/${seeded.groupId}/notes/${noteId}`
-  const current = await as.request.get(url)
+  const current = await writer.page.request.get(url)
   await expectOk("note read", current)
   const read = await current.json() as { note?: Note } & Note
   const note = read.note ?? read
-  const saved = await as.request.patch(url, {
-    headers: { ...sameOrigin(), "idempotency-key": uuidV7() },
-    data: { title, body: note.body, version: note.version },
-  })
-  await expectOk("note save", saved)
+  const data = {
+    groupId: seeded.groupId,
+    id: noteId,
+    title,
+    body: note.body,
+    version: note.version,
+  }
+  await call(writer, "note.update", data, "note save")
 }
 
 /** Runs a command and throws with its error output when it fails. */
@@ -593,55 +621,57 @@ export async function run(command: string, args: string[]): Promise<void> {
 }
 
 /**
- * Encodes every master into its delivered widths with `cwebp`. Quality starts at 80 and steps down
- * until the file fits its budget: the notes hero 90 KB at 1280, every other file 70 KB.
+ * Encodes the master of each delivered picture (`shotJobs`) with `cwebp`; a screen whose capture
+ * failed has no master (`captureScreens` deletes the old one first) and is skipped, its failure
+ * already recorded. Quality starts at 80 and steps down until the file fits its budget: the notes
+ * hero 90 KB at 1280, every other file 70 KB.
  */
 async function encodeShots(): Promise<void> {
-  for await (const entry of Deno.readDir(MASTERS)) {
-    const match = entry.name.match(/^(.+)-(light|dark)-(desktop|mobile)\.png$/)
-    if (!match) continue
-    const [, name, theme, form] = match
-    for (const width of WIDTHS[form as Form]) {
-      const target = `${SHOTS}/${name}-${theme}-${width}.webp`
-      const budget = (name === "notes" && width === 1280 ? 90 : 70) * 1024
-      let quality = 80
-      for (;;) {
-        await run("cwebp", [
-          ...["-quiet", "-mt", "-m", "6", "-q", String(quality)],
-          ...["-resize", String(width), "0", `${MASTERS}/${entry.name}`, "-o", target],
-        ])
-        if ((await Deno.stat(target)).size <= budget || quality <= 50) break
-        quality -= 5
-      }
-      if ((await Deno.stat(target)).size > budget) {
-        failures.push(`${target} is over its budget at quality ${quality}`)
-      }
+  for (const { screen, theme, width } of shotJobs()) {
+    const master = `${MASTERS}/${screen.name}-${theme}-${screen.form}.png`
+    const found = await Deno.stat(master).then(() => true, (error) => {
+      if (error instanceof Deno.errors.NotFound) return false
+      throw error
+    })
+    if (!found) continue
+    const target = `${SHOTS}/${screen.name}-${theme}-${width}.webp`
+    const budget = (screen.name === "notes" && width === 1280 ? 90 : 70) * 1024
+    let quality = 80
+    for (;;) {
+      await run("cwebp", [
+        ...["-quiet", "-mt", "-m", "6", "-q", String(quality)],
+        ...["-resize", String(width), "0", master, "-o", target],
+      ])
+      if ((await Deno.stat(target)).size <= budget || quality <= 50) break
+      quality -= 5
+    }
+    if ((await Deno.stat(target)).size > budget) {
+      failures.push(`${target} is over its budget at quality ${quality}`)
     }
   }
 }
 
 /** Downloads the pinned `geist` package once, checks its integrity and unpacks the two fonts. */
 export async function geistFonts(): Promise<void> {
-  const fontsReady = await Promise.all(
-    Object.keys(GEIST.files).map((name) =>
-      Deno.stat(`${CACHE}/${name}`).then(() => true, () => false)
-    ),
+  await ensureGeist(
+    GEIST,
+    (name) =>
+      Deno.readFile(`${CACHE}/${name}`).catch((error) => {
+        if (!(error instanceof Deno.errors.NotFound)) throw error
+        return undefined
+      }),
+    () => fetch(GEIST.url),
+    async (bytes) => {
+      const archive = `${CACHE}/geist.tgz`
+      await Deno.writeFile(archive, bytes)
+      await run("tar", ["-xzf", archive, "-C", CACHE, ...Object.values(GEIST.paths)])
+      for (const [name, path] of Object.entries(GEIST.paths)) {
+        await Deno.rename(`${CACHE}/${path}`, `${CACHE}/${name}`)
+      }
+      await Deno.remove(`${CACHE}/package`, { recursive: true })
+      await Deno.remove(archive)
+    },
   )
-  if (fontsReady.every(Boolean)) return
-  const response = await fetch(GEIST.url)
-  if (!response.ok) throw new Error(`${GEIST.url}: ${response.status}`)
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-512", bytes))
-  const integrity = `sha512-${btoa(String.fromCharCode(...digest))}`
-  if (integrity !== GEIST.integrity) throw new Error(`${GEIST.url} does not match its integrity`)
-  const archive = `${CACHE}/geist.tgz`
-  await Deno.writeFile(archive, bytes)
-  await run("tar", ["-xzf", archive, "-C", CACHE, ...Object.values(GEIST.files)])
-  for (const [name, path] of Object.entries(GEIST.files)) {
-    await Deno.rename(`${CACHE}/${path}`, `${CACHE}/${name}`)
-  }
-  await Deno.remove(`${CACHE}/package`, { recursive: true })
-  await Deno.remove(archive)
 }
 
 /**
@@ -675,21 +705,20 @@ async function renderOgImages(browser: Browser, contexts: BrowserContext[]): Pro
           title: card.title,
           sub: card.sub,
           shot: card.shot ? `/static/${card.shot}` : "",
-          top: String(card.top ?? 0),
-          width: String(card.width ?? 860),
         })
         await page.goto(`${origin}/screenshots/og.html?${query}`)
+        await waitForShot((selector) => page.locator(selector))
         await page.evaluate(() => document.fonts.ready)
-        await page.locator("body[data-ready]").waitFor({ state: "attached" })
         const master = `${MASTERS}/og-${card.file}.png`
         await page.screenshot({ path: master })
         await page.close()
         const target = `${OG}/${card.file}.png`
         await run("magick", [master, "-strip", "-define", "png:compression-level=9", target])
         if ((await Deno.stat(target)).size > 150 * 1024) {
-          // A screenshot has too many colours for 150 KB: 256 of them, dithered, fit.
+          // A screenshot has too many colours for 150 KB: 256 of them, dithered, fit. Picked in
+          // YCbCr, they leave no visible colour bands in the dark background.
           await run("magick", [
-            ...[master, "-strip", "-dither", "FloydSteinberg", "-colors", "256"],
+            ...[master, "-strip", "-quantize", "YCbCr", "-dither", "Riemersma", "-colors", "256"],
             ...["-define", "png:compression-level=9", `PNG8:${target}`],
           ])
         }
@@ -713,13 +742,10 @@ async function main(): Promise<void> {
       const adaContext = await browser.newContext({ baseURL: APP })
       contexts.push(adaContext)
       const ada = await adaContext.newPage()
-      await cleanupPeople(ada)
-      try {
+      await withPeople(() => cleanupPeople(ada), async () => {
         const seeded = await seed(browser, contexts, ada)
         await captureScreens(browser, contexts, seeded)
-      } finally {
-        await cleanupPeople(ada)
-      }
+      }, failures)
       await encodeShots()
     }
     await renderOgImages(browser, contexts)

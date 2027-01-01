@@ -10,11 +10,12 @@ import { signUpWithCode } from "./fixtures/sign-up.ts"
  * person to a new device and into the admin app, and an operator sees it on the person's screen.
  * The preferences' Language row and the operator's menu switch the page at once. An empty
  * required field's message comes in the app's language, not the browser's.
- * The screens' own switching at once is covered by `libs/ui/i18n.test.tsx`.
+ * The screens' own switching at once is covered by `libs/ui/shell/i18n.test.tsx`.
  */
 
 const appBase = "http://app.localhost"
 const adminBase = "http://admin.localhost"
+const siteBase = "http://site.localhost"
 const headers = { origin: appBase, "sec-fetch-site": "same-origin" }
 const password = "Passw0rd!"
 const OPERATOR = 2
@@ -58,8 +59,22 @@ test.describe("the interface language", () => {
     }
   })
 
+  test("a language chosen on the device wins over a link's", async ({ browser }) => {
+    const english = await browser.newContext({ locale: "en-GB" })
+    try {
+      await english.addInitScript(() => localStorage.setItem("language", "es"))
+      const page = await english.newPage()
+      await page.goto(`${appBase}/sign-up?lang=de`)
+      await expect(page.locator("html")).toHaveAttribute("lang", "es")
+      await expect(page).toHaveURL(`${appBase}/sign-up`)
+    } finally {
+      await english.close()
+    }
+  })
+
   test("a language chosen on the device before sign-in is the account's, on every device and in the admin app", async ({ browser, request }) => {
-    test.setTimeout(90_000)
+    // Three sign-ins and the admin app's first load can pass the config's 120 s on a busy host.
+    test.setTimeout(240_000)
     const email = `e2e-language-${uuidV7().slice(-8)}@example.com`
     const devices: BrowserContext[] = []
     try {
@@ -147,6 +162,35 @@ test.describe("the interface language", () => {
         data: { login: email },
       })
       expect.soft(response.status(), await response.text()).toBe(200)
+    }
+  })
+})
+
+test.describe("registering from the website", () => {
+  test.skip(
+    process.env.E2E_SITE !== "1",
+    `needs the public website: E2E_SITE=1 deno task e2e:local e2e/i18n.e2e.ts`,
+  )
+
+  test("a visitor of the German website gets the app's sign-up form in German", async ({ browser }) => {
+    test.setTimeout(120_000)
+    const english = await browser.newContext({ locale: "en-GB" })
+    try {
+      const page = await english.newPage()
+      await page.goto(`${siteBase}/de`)
+      await page.locator("button[data-e2e=site-search-open]").click()
+      const palette = page.locator("dialog[data-e2e=site-search]")
+      await palette.getByRole("combobox").fill("Registrieren")
+      await palette.getByRole("option", { name: /^Registrieren( |$)/ }).click()
+      const submit = page.locator("[data-e2e=auth-form-submit]")
+      // The app's first load on this stack can take far longer than one assertion waits by default.
+      await expect(submit).toHaveText("Konto erstellen", { timeout: 60_000 })
+      await expect(page.locator("html")).toHaveAttribute("lang", "de")
+      await expect(page).toHaveURL(`${appBase}/sign-up`)
+      await page.reload()
+      await expect(submit).toHaveText("Konto erstellen")
+    } finally {
+      await english.close()
     }
   })
 })

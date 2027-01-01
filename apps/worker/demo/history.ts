@@ -5,7 +5,7 @@ import { ipHint } from "@spy4x/net/ip"
 import { randomBase64Url, sha256Hex } from "@spy4x/platform/tokens"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
-import { SecondFactorStatus, SessionStatus } from "@spy4x/server/sign-in"
+import { generateRecoveryCodes, SecondFactorStatus, SessionStatus } from "@spy4x/server/sign-in"
 import {
   BILLING_AUDIT_EVENTS,
   billingAuditIdentifier,
@@ -21,7 +21,7 @@ import { periodCharge } from "@server/billing/fake-payments.ts"
 import { DEFAULT_SUBSCRIBER_LIST } from "@domain/subscribers"
 import { isExampleAddress } from "@spy4x/email/address"
 import { BACKUP_TARGET_DATABASE } from "@server/jobs/admin-system.ts"
-import { WELCOME_NOTE_BODY, WELCOME_NOTE_TITLE } from "@server/jobs/starter-data.ts"
+import { welcomeNote } from "@server/jobs/starter-data.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import type { NotesSetup } from "@server/notes/setup.ts"
 import { createListCrypto, type SubscribersSetup } from "@server/subscribers/subscribers.ts"
@@ -56,13 +56,13 @@ interface AuditRow {
   updatedAt: Date
 }
 
-async function insertAudits(sql: postgres.Sql, rows: AuditRow[]): Promise<void> {
+export async function insertAudits(sql: postgres.Sql, rows: AuditRow[]): Promise<void> {
   for (let i = 0; i < rows.length; i += CHUNK) {
     await sql`INSERT INTO auth_audits ${sql(rows.slice(i, i + CHUNK))}`
   }
 }
 
-function audit(
+export function audit(
   userId: number,
   eventType: number,
   createdAt: Date,
@@ -99,16 +99,18 @@ export async function backdateAccounts(
   accounts: readonly Joined[],
   notes: NotesSetup,
 ): Promise<void> {
-  const requests = await sql<{ id: string; userId: number; groupId: string }[]>`
-    SELECT r.id, r.user_id, m.group_id FROM starter_data_requests r
+  const requests = await sql<{ id: string; userId: number; groupId: string; name: string }[]>`
+    SELECT r.id, r.user_id, m.group_id, g.name FROM starter_data_requests r
     JOIN group_members m ON m.user_id = r.user_id
+    JOIN groups g ON g.id = m.group_id
     WHERE r.done_at IS NULL AND r.user_id IN ${sql(accounts.map((a) => a.userId))}
   `
   const repository = new PostgresNoteRepository(sql)
   for (const request of notes.on ? requests : []) {
     const welcome = { id: request.id, groupId: request.groupId }
     await repository.create(
-      { ...welcome, title: WELCOME_NOTE_TITLE, body: WELCOME_NOTE_BODY },
+      // Seeded demo people have no language of their own.
+      { ...welcome, ...welcomeNote("en", request.name) },
       request.userId,
       null,
     )
@@ -298,6 +300,8 @@ export async function writePeople(
         confirmedAt: enrolled,
         createdAt: enrolled,
         updatedAt: enrolled,
+        // The codes themselves are dropped: nobody holds one.
+        recoveryCodeHashes: (await generateRecoveryCodes(String(id))).hashes,
       })
     }
     for (const session of user.sessions) {
@@ -413,9 +417,10 @@ async function writePasskeys(
   `
 }
 
-/** The provider ids of one seeded subscription, for the operator's audit rows. */
+/** The provider ids of one seeded subscription, for the referrals and the operator's audit rows. */
 export interface SeededSubscription {
   groupId: string
+  customerId: string
   subscriptionId: string
 }
 
@@ -437,8 +442,12 @@ export async function writeBilling(
 ): Promise<(SeededSubscription | null)[]> {
   const seeded: (SeededSubscription | null)[] = []
   const events: { id: string; eventType: number; receivedAt: Date }[] = []
-  const event = (eventType: number, ago: number) =>
-    events.push({ id: fakeProviderId(`evt`), eventType, receivedAt: at(ago) })
+  const invoices = []
+  const event = (eventType: number, ago: number) => {
+    const row = { id: fakeProviderId(`evt`), eventType, receivedAt: at(ago) }
+    events.push(row)
+    return row
+  }
   for (const subscription of data.subscriptions) {
     const groupId = groupIds[subscription.group]
     if (!groupId) {
@@ -450,8 +459,22 @@ export async function writeBilling(
     const since = at(subscription.customerSinceAgo)
     const ahead = (minutes: number) => at(-minutes)
     event(1, subscription.customerSinceAgo)
-    for (const ago of subscription.paymentsAgo) event(4, ago)
+    for (const ago of subscription.paymentsAgo) {
+      const paid = event(4, ago)
+      const pro = findPlan(PRO_PLAN_ID)!
+      invoices.push({
+        invoiceId: fakeProviderId(`in`),
+        eventId: paid.id,
+        occurredAt: paid.receivedAt,
+        customerId,
+        subscriptionId,
+        amount: periodCharge(pro, BillingPeriod.Monthly, subscription.seats)!,
+        currency: pro.currency,
+        decimals: currencyDecimals(pro.currency),
+      })
+    }
     let lastAgo = Math.min(subscription.customerSinceAgo, ...subscription.paymentsAgo)
+    const beforeFailure = at(lastAgo)
     let rank = subscription.paymentsAgo.length > 0 ? 2 : 1
     if (subscription.pastDueSinceAgo !== null) {
       event(5, subscription.pastDueSinceAgo)
@@ -476,14 +499,18 @@ export async function writeBilling(
       INSERT INTO subscriptions (
         group_id, provider_subscription_id, plan_id, status, current_period_end,
         cancel_at_period_end, provider_event_at, provider_event_rank, updated_at, past_due_since,
-        trial_end, quantity, ever_active, provider_customer_id, billing_period
+        trial_end, quantity, ever_active, provider_customer_id, billing_period, active_since,
+        canceled_at, grace_after
       ) VALUES (
         ${groupId}, ${subscriptionId}, ${PRO_PLAN_ID}, ${subscription.status},
         ${ahead(subscription.periodEndIn)}, ${subscription.cancelAtPeriodEnd}, ${at(lastAgo)},
         ${rank}, ${at(lastAgo)},
         ${subscription.pastDueSinceAgo === null ? null : at(subscription.pastDueSinceAgo)},
         ${subscription.trialEndIn === null ? null : ahead(subscription.trialEndIn)},
-        ${subscription.seats}, ${subscription.everActive}, ${customerId}, ${BillingPeriod.Monthly}
+        ${subscription.seats}, ${subscription.everActive}, ${customerId}, ${BillingPeriod.Monthly},
+        ${subscription.everActive ? since : null},
+        ${subscription.status === BillingStatus.Canceled ? at(lastAgo) : null},
+        ${subscription.pastDueSinceAgo === null ? at(lastAgo) : beforeFailure}
       )
     `
     if (subscription.status === BillingStatus.Trialing) {
@@ -492,9 +519,10 @@ export async function writeBilling(
         WHERE id = (SELECT owner_user_id FROM groups WHERE id = ${groupId})
       `
     }
-    seeded.push({ groupId, subscriptionId })
+    seeded.push({ groupId, customerId, subscriptionId })
   }
   if (events.length > 0) await sql`INSERT INTO billing_events ${sql(events)}`
+  if (invoices.length > 0) await sql`INSERT INTO billing_invoices ${sql(invoices)}`
   return seeded
 }
 
@@ -533,25 +561,25 @@ export async function writeNewsletter(
       ON CONFLICT DO NOTHING
     `
   }
-  const marks = new Map<string, string>()
-  for (const { email } of [...data.subscribers, ...data.unsubscribed]) {
-    marks.set(email, await crypto.unsubscribeMark(email))
-  }
   for (const issue of data.issues) {
     // Everyone on the list that day, those who left later included.
-    const audience = [
+    const audience = await Promise.all([
       ...data.subscribers.filter((s) => s.ago > issue.sentAgo),
       ...data.unsubscribed.filter((s) => s.ago < issue.sentAgo),
-    ].map((s) => marks.get(s.email)!)
+    ].map((s) => crypto.sentMark(s.email, issue.issue)))
     const recipients = audience.slice(issue.failed)
     await sql`
-      INSERT INTO subscriber_sends (
-        list_id, issue, subject, started_at, audience, recipients, sent, failed, completed_at
-      ) VALUES (
-        ${list}, ${issue.issue}, ${issue.subject}, ${at(issue.sentAgo)}, ${audience},
-        ${recipients}, ${recipients.length}, ${issue.failed}, ${at(issue.sentAgo - 4)}
+      WITH seeded AS (
+        INSERT INTO subscriber_sends (
+          list_id, issue, subject, started_at, audience, recipients, sent, failed, completed_at
+        ) VALUES (
+          ${list}, ${issue.issue}, ${issue.subject}, ${at(issue.sentAgo)}, ${audience},
+          '{}', ${recipients.length}, ${issue.failed}, ${at(issue.sentAgo - 4)}
+        )
+        ON CONFLICT DO NOTHING RETURNING list_id, issue
       )
-      ON CONFLICT DO NOTHING
+      INSERT INTO subscriber_send_recipients (list_id, issue, mark)
+      SELECT list_id, issue, unnest(${recipients}::text[]) FROM seeded
     `
   }
 }
@@ -573,7 +601,7 @@ export async function writeOperator(
   at: At,
   notes: NotesSetup,
 ): Promise<void> {
-  const desk = { userAgent: DESK_BROWSER, ip: `198.51.100.24` }
+  const desk = OPERATOR_DESK
   if (created) {
     await backdateAccounts(sql, [{
       userId: operatorId,
@@ -749,9 +777,12 @@ export async function lastId(
   return Number(id ?? 0)
 }
 
-/** The operator's desk browser. */
-const DESK_BROWSER =
-  `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36`
+/** The operator's browser at the desk, as the audit rows name it. */
+export const OPERATOR_DESK = {
+  userAgent:
+    `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36`,
+  ip: `198.51.100.24`,
+}
 
 /**
  * A finished backup for the development database, which has no backup service, so the admin's

@@ -13,10 +13,11 @@ import {
 } from "@spy4x/preact-theme/vite"
 import { nginxAddHeaders, securityHeaderList } from "@spy4x/server/http/security-headers"
 import { blogFigureExample } from "@domain/blog"
+import { checkAdminEntryBudget } from "./src/bundle-budget.ts"
 
 const BUILT_PAGE = fromFileUrl(new URL("./dist/index.html", import.meta.url))
 const SECURITY_HEADERS = fromFileUrl(new URL("./security-headers.conf", import.meta.url))
-const FIGURE_FOLDER = new URL("../mpa/islands/post/", import.meta.url)
+const FIGURE_FOLDER = new URL("../../libs/ui/blog/islands/", import.meta.url)
 
 /** First figure tag for the blog editor's body hint, known at build time so the hint never jumps. */
 async function figureExample(): Promise<string | null> {
@@ -90,6 +91,25 @@ export default defineConfig({
             "# Do not edit: change EXTRA_SOURCES in apps/admin/vite.config.ts and build again.\n" +
             nginxAddHeaders(headers),
         )
+      },
+    },
+    {
+      // Keeps the admin entry chunk small so every operator does not download all module pages
+      // before seeing the first screen (apps/admin/src/bundle-budget.ts).
+      name: "admin-bundle-budget",
+      apply: "build" as const,
+      writeBundle: (_options, bundle) => {
+        const encoder = new TextEncoder()
+        const chunks = Object.values(bundle).flatMap((item) =>
+          item.type === "chunk" && item.fileName.endsWith(".js")
+            ? [{
+              fileName: item.fileName,
+              isEntry: item.isEntry,
+              bytes: encoder.encode(item.code).byteLength,
+            }]
+            : []
+        )
+        checkAdminEntryBudget(chunks)
       },
     },
   ],

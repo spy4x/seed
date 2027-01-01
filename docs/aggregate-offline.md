@@ -1,7 +1,5 @@
 # Make an aggregate work offline
 
-> Also on the website: [seedsaas.com/docs/aggregate-offline](https://seedsaas.com/docs/aggregate-offline).
-
 This page makes an aggregate readable, or writable, with no network. It extends step 7 of
 [the aggregate reference](aggregates.md#7-spa-wiring-appsspasrc).
 
@@ -43,18 +41,28 @@ The one `CASES` entry tests five promises of a level 2 list:
 
 **A list that can mislead when old**, such as one that lists access, also says it is a saved copy.
 The store exposes `savedAt` (`fresh ? null : savedAt`). The screen renders `SavedCopyNotice` from
-`@spy4x/preact-system` always, with a title that names the list. `libs/ui/api-tokens.tsx` is the
-example.
+`@spy4x/preact-system` always, with a title that names the list. `libs/ui/tokens/api-tokens.tsx` is
+the example.
 
 ## Level 3: offline-writable
 
 Only for an aggregate a person must change with no network. It costs a conflict screen.
 
-1. Copy `offline/notes-collection.ts`. It is one `defineCollection` with the aggregate's commands,
-   its error codes (`classifyByCode`), the wording of its failures and its device copy.
-2. Add it to the `collections` list in `offline/index.ts`.
-3. Wrap the store's dependencies as `offlineNotes` does.
-4. Copy `offline/notes-collection.test.ts`.
+1. Write `offline/<kind>-collection.ts`. Call `aggregateCollection` from
+   `offline/aggregate-collection.ts` with the aggregate's command prefix, the fields a create and an
+   update send, its error codes (`classifyByCode`) or its own `classify`, the wording of its
+   failures, the row a queued create shows as and how an edit applies. `dependencies` names the
+   parent collections a row waits for. The helper sets everything else (the cache, the item id, the
+   group scope, the calls).
+2. Give it a cache: `AggregateCache<Item>` from `offline/aggregate-cache.ts`, with its own read in
+   `device-copy.ts` and `createMemoryCache` for the tests. A kind that needs more extends the
+   interface. The optional `readOne` answers one row without reading the group; leave it out when a
+   row depends on the whole group, as a tag's count of notes does.
+3. Add it to the `collections` list in `offline/index.ts`.
+4. Wrap the store's dependencies with `aggregateOps`, as `offlineNotes` and `offlineTags` do: it
+   submits a create, an update and a delete and answers with the row as the person sees it. The
+   kind's own methods stay in its file.
+5. Test it as `offline/tags-collection.test.ts` does.
 
 The queue, the keys, the lock and the conflict rules come from `@spy4x/realtime/collections`; do
 not write them again. The device copy is a view over the changes copy (`offline/device-copy.ts`).
@@ -68,8 +76,14 @@ part; copy them.
 
 1. **Server.** Write a `ChangesAggregate` beside the repository, as
    `libs/server/notes/note-changes.ts` does. It has a `kind` and two queries. `sequences` reads the
-   live rows' `change_sequence` after the cursor. `rows` reads the rows in `(after, through]`, in
-   the list's shape. Add it to `CHANGES_AGGREGATES` in `apps/api/services/db-base.ts`.
+   live rows' `change_sequence` after the cursor, as `sequence`, and the size of their long texts,
+   as `bytes`, which ends a page at 1 MiB. Rows without long texts select `0 AS bytes`, as
+   `tag-changes.ts` does. A product that wrote its `sequences` before `bytes` existed adds the
+   column when it takes this change; without it every pull fails. `rows` reads the rows in
+   `(after, through]`, in the list's shape. Add it to `CHANGES_AGGREGATES` in
+   `apps/api/services/db-base.ts`. A write of many rows with long texts gives each
+   `LARGE_ROWS_PER_SEQUENCE` of them the next sequence, then calls `passRowSequences`, as
+   `insertNoteRows` does.
 2. **Tombstones.** A write that makes a row leave the group, such as a delete or a move away, calls
    `recordTombstones` (`libs/server/groups/group-changes.ts`) in its own transaction. A write that
    moves every row at once calls `forgetChangesBefore` instead. A deleted row's content never

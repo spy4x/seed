@@ -3,13 +3,14 @@ import type { ContentfulStatusCode } from "hono/utils/http-status"
 import { NotificationError, type NotificationErrorCode } from "@domain/notifications"
 import { AccessError } from "@domain/identity"
 import type { APIContext } from "../../_types.ts"
-import { codeForStatus, errorResponse } from "../../services/error-response.ts"
+import { codeForStatus, errorResponse, VIEW_ONLY_MESSAGE } from "../../services/error-response.ts"
 
 export type NotificationFeatureErrorCode =
   | NotificationErrorCode
   | "AUTH_REQUIRED"
   | "INTERNAL_ERROR"
   | "MFA_REQUIRED"
+  | "VIEW_ONLY"
   | "REQUEST_ORIGIN_INVALID"
 
 /** A refusal the REST route makes itself, before anything is dispatched. */
@@ -32,6 +33,7 @@ const ERROR_DEFINITIONS: Record<
   INVALID_CURSOR: { status: 400, message: "Notification cursor is invalid" },
   INVALID_REQUEST: { status: 400, message: "Request is invalid" },
   MFA_REQUIRED: { status: 401, message: "Complete MFA to read notifications" },
+  VIEW_ONLY: { status: 403, message: VIEW_ONLY_MESSAGE },
   NOTIFICATION_NOT_FOUND: { status: 404, message: "Notification not found" },
   REQUEST_ORIGIN_INVALID: { status: 403, message: "Request origin is invalid" },
 }

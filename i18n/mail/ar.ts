@@ -106,6 +106,10 @@ export default {
     "أُلغي ربط {provider} بحسابك على {host} في {when}، ولم يعد بإمكانك تسجيل الدخول به.",
   "SignInMethodMail.unlinkedNotYou":
     "إذا لم تكن أنت، فسجّل الدخول وغيّر كلمة المرور، ثم اربط {provider} من جديد.",
+  "EmailChangedMail.subject": "تغيّر بريدك الإلكتروني لتسجيل الدخول",
+  "EmailChangedMail.changed": "تغيّر البريد الإلكتروني لتسجيل الدخول إلى حسابك على {host} في {when}.",
+  "EmailChangedMail.notYou":
+    "إذا لم تكن أنت، فسجّل الدخول بطريقة أخرى لإعادته وتغيير كلمة المرور، أو تواصل مع الفريق المسؤول عن {host}.",
   "ApiTokenMail.subject": "أُنشئ رمز API مميز جديد",
   "ApiTokenMail.created": "أُنشئ رمز API مميز باسم «{name}» لحسابك على {host}.",
   "ApiTokenMail.readUntil": "يمكنه قراءة المجموعة «{group}»، وتنتهي صلاحيته في {date}.",
@@ -113,7 +117,34 @@ export default {
   "ApiTokenMail.writeUntil": "يمكنه قراءة المجموعة «{group}» وتعديلها، وتنتهي صلاحيته في {date}.",
   "ApiTokenMail.writeForever": "يمكنه قراءة المجموعة «{group}» وتعديلها، ولا تنتهي صلاحيته.",
   "ApiTokenMail.notYou":
-    "إذا لم تكن أنت، فألغِ الرمز من ملفك الشخصي وغيّر كلمة المرور. تغيير كلمة المرور يُلغي كل رموز API المميزة.",
+    "إذا لم تكن أنت، فألغِ الرمز من ملفك الشخصي وغيّر كلمة المرور. تغيير كلمة المرور يُلغي كل رموز API المميزة ووصول كل التطبيقات.",
+  "AppApprovedMail.subject": "تمت الموافقة على تطبيق لاستخدام حسابك",
+  "AppApprovedMail.approved": "تمت الموافقة على {app} لحسابك على {host} في {when}.",
+  "AppApprovedMail.read": "يمكنه قراءة المجموعة «{group}» حتى {date}.",
+  "AppApprovedMail.write": "يمكنه قراءة المجموعة «{group}» وتعديلها حتى {date}.",
+  "AppApprovedMail.data": "يُرسَل ما يقرؤه إلى الشركة المسؤولة عن التطبيق.",
+  "AppApprovedMail.notYou":
+    "إذا لم تكن أنت، فألغِ وصوله من ملفك الشخصي وغيّر كلمة المرور. تغيير كلمة المرور يُلغي كل رموز API المميزة ووصول كل التطبيقات.",
+  "AppCredentialsMail.subject": "بيانات اعتماد تطبيق جديدة في حسابك على {host}",
+  "AppCredentialsMail.created":
+    "تم إنشاء بيانات اعتماد باسم «{name}» في {date}. يمكن لتطبيق استخدامها لطلب الوصول إلى حسابك. لا يمكن لأي شيء قراءة بياناتك حتى توافق عليه.",
+  "AppCredentialsMail.sendsBackTo": "سيعيدك التطبيق إلى {host}.",
+  "AppCredentialsMail.notYou":
+    "إذا لم تكن أنت، فغيّر كلمة المرور واحذف بيانات الاعتماد من ملفك الشخصي.",
+  "PersonalBillingMail.trialWhat": "تنتهي الفترة التجريبية لخطة {plan} في <strong>{date}</strong>.",
+  "PersonalBillingMail.trialWithCard":
+    "بعدها يبدأ الاشتراك وتُخصم الرسوم من بطاقتك. لإيقافه، ألغِه من ملفك الشخصي قبل ذلك التاريخ.",
+  "PersonalBillingMail.trialWithoutCard":
+    "للاحتفاظ بالخطة، أضف بطاقة من ملفك الشخصي قبل ذلك التاريخ. عند انتهاء الفترة التجريبية، يبدأ الاشتراك وتُخصم الرسوم من بطاقتك. ومن دون بطاقة، تنتقل إلى الخطة المجانية.",
+  "PersonalBillingMail.paymentWhat": "تعذّر الدفع لخطة {plan}.",
+  "PersonalBillingMail.paymentKept":
+    "تبقى الخطة متاحة لك حتى <strong>{date}</strong> بينما نعيد محاولة الدفع. وللاحتفاظ بها بعد ذلك، حدّث البطاقة من ملفك الشخصي.",
+  "PersonalBillingMail.paymentFree":
+    "أنت الآن على الخطة المجانية. لاستعادة خطتك، حدّث البطاقة من ملفك الشخصي.",
+  "PersonalBillingMail.planWhat":
+    "أُلغيت خطة {plan}، وتنتهي في <strong>{date}</strong>، ثم تنتقل إلى الخطة المجانية.",
+  "PersonalBillingMail.planNext": "غيّرت رأيك؟ جدّد الخطة من ملفك الشخصي قبل ذلك التاريخ.",
+
   "BillingNoticeMail.paidPlan": "مدفوعة",
   "BillingNoticeMail.trialSubject": "تنتهي الفترة التجريبية لخطة {plan} في {date}",
   "BillingNoticeMail.trialWhat":
@@ -137,6 +168,9 @@ export default {
     "خطة {plan} في المجموعة «{group}» هدية مجانية، وتنتهي في <strong>{date}</strong>.",
   "GiftEndingMail.next":
     "بعد ذلك تعود المجموعة إلى خطتها الخاصة، أي الخطة المجانية، ما لم تشترك من صفحة المجموعة.",
+  "FeedbackReplyMail.subject": "ردّنا على ملاحظاتك حول {host}",
+  "FeedbackReplyMail.intro": "هذا ردّنا على الملاحظات التي أرسلتها من {host}:",
+  "FeedbackReplyMail.yours": "رسالتك:",
   "SubscriberConfirmMail.subject": "أكّد اشتراكك في أخبار {host}",
   "SubscriberConfirmMail.asked": "سُجّل هذا البريد الإلكتروني لتلقّي أخبار {host}.",
   "SubscriberConfirmMail.within": "أكّد الاشتراك خلال ثلاثة أيام لتبدأ في تلقّيها.",

@@ -1,17 +1,22 @@
 import { type } from "arktype"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import type { FieldError, FieldErrors } from "@spy4x/validation"
 import { isLanguage, type Language, LANGUAGES } from "../identity/preferences.ts"
+import type { BlogShareResult } from "./share-results.ts"
 
-/**
- * Sharing channels: the places an operator shares posts in (a subreddit, a Telegram channel, a
- * newsletter), what happened to each live post on each of them, and the numbers each copy got.
- * `docs/blog.md` ("Sharing channels") walks through it; the SQL is
- * `libs/server/blog/postgres-sharing-repository.ts`.
- *
- * @module
- */
+export {
+  BLOG_RESULT_FIELDS,
+  BLOG_SHARE_RESULT_MAX,
+  type BlogShareResult,
+  type BlogShareResultField,
+  type BlogShareResultsRequest,
+  blogShareResultsSchema,
+  type BlogShareTrafficSource,
+} from "./share-results.ts"
+
+/** Sharing channels, post share states and copy metrics. See `docs/blog.md`. @module */
 
 // #region Kinds and limits
 
@@ -23,6 +28,7 @@ export type BlogChannelKind =
   | `bluesky`
   | `hashnode`
   | `linkedin`
+  | `youtube`
   | `x`
   | `reddit`
   | `hackernews`
@@ -37,6 +43,7 @@ export const BLOG_CHANNEL_KINDS: readonly BlogChannelKind[] = [
   `bluesky`,
   `hashnode`,
   `linkedin`,
+  `youtube`,
   `x`,
   `reddit`,
   `hackernews`,
@@ -50,6 +57,7 @@ const LINK_KINDS: ReadonlySet<BlogChannelKind> = new Set([
   `telegram`,
   `hashnode`,
   `linkedin`,
+  `youtube`,
   `x`,
   `newsletter`,
   `other`,
@@ -68,20 +76,41 @@ export const BLOG_AUTOMATIC_KINDS: ReadonlySet<BlogChannelKind> = new Set([
   `linkedin`,
 ])
 
-/** The env key an automatic kind waits for, named on its rows while it is unset. */
-export const BLOG_AUTO_POST_KEYS: Readonly<Partial<Record<BlogChannelKind, string>>> = {
-  devto: `DEVTO_API_KEY`,
-  telegram: `TELEGRAM_BOT_TOKEN`,
-  mastodon: `MASTODON_ACCESS_TOKEN`,
-  bluesky: `BLUESKY_APP_PASSWORD`,
-  hashnode: `HASHNODE_TOKEN`,
-  linkedin: `LINKEDIN_ACCESS_TOKEN`,
+/** Full-copy channel kinds that support a delay in days (at most {@link BLOG_COPY_DELAY_MAX_DAYS}). */
+export const BLOG_FULL_COPY_KINDS: ReadonlySet<BlogChannelKind> = new Set([`devto`, `hashnode`])
+export const BLOG_COPY_DELAY_MAX_DAYS = 365
+/** The env keys an automatic kind's poster needs, besides `MPA_DOMAIN`, which every kind needs. */
+export const BLOG_AUTO_POST_KEYS: Readonly<Partial<Record<BlogChannelKind, readonly string[]>>> = {
+  devto: [`DEVTO_API_KEY`],
+  telegram: [`TELEGRAM_BOT_TOKEN`],
+  mastodon: [`MASTODON_ACCESS_TOKEN`, `MASTODON_INSTANCE_URL`],
+  bluesky: [`BLUESKY_IDENTIFIER`, `BLUESKY_APP_PASSWORD`],
+  hashnode: [`HASHNODE_TOKEN`, `HASHNODE_PUBLICATION_ID`],
+  linkedin: [`LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_MEMBER_ID`],
+}
+
+/**
+ * The env keys each automatic kind still lacks: its own keys whose trimmed value is empty, then
+ * `MPA_DOMAIN` when that is empty, since every kind links to the website. An empty list means all
+ * are set. Names only: no value leaves this function, so the result may reach the admin app.
+ */
+export function missingAutoPostKeys(
+  env: { get(name: string): string | undefined },
+): Partial<Record<BlogChannelKind, string[]>> {
+  const unset = (name: string) => !env.get(name)?.trim()
+  const site = unset(`MPA_DOMAIN`) ? [`MPA_DOMAIN`] : []
+  const missing = Object.entries(BLOG_AUTO_POST_KEYS)
+    .map(([kind, keys]) => [kind, [...keys.filter(unset), ...site]])
+  return Object.fromEntries(missing)
 }
 
 /** The `error` an automatic row keeps while its kind's key is not set in the env. */
 export const BLOG_AUTO_POST_KEY_MISSING = `key-missing`
 
-/** The `error` a LinkedIn row keeps once the LinkedIn sign-in has expired. */
+/**
+ * The `error` a LinkedIn row keeps once the LinkedIn sign-in has expired, and the `readError` a
+ * YouTube row keeps once the YouTube sign-in has expired.
+ */
 export const BLOG_AUTO_POST_SIGN_IN_EXPIRED = `sign-in-expired`
 
 /** How many days before the LinkedIn sign-in expires the admin warns about it. */
@@ -95,6 +124,7 @@ export const BLOG_READ_KINDS: ReadonlySet<BlogChannelKind> = new Set([
   `mastodon`,
   `bluesky`,
   `hashnode`,
+  `youtube`,
 ])
 
 /** What happened to one post on one channel. No row is the same as `todo`. */
@@ -112,24 +142,6 @@ export const BLOG_SHARE_STATUSES: readonly BlogShareStatus[] = [
  * translation whose original was already posted or suggested there.
  */
 export type BlogShareState = BlogShareStatus | `covered`
-
-/** The numbers a shared copy can show. */
-export type BlogShareResultField = `views` | `reactions` | `comments` | `score`
-
-/** The numbers each kind shows, in the order the results dialog asks for them. */
-export const BLOG_RESULT_FIELDS: Record<BlogChannelKind, readonly BlogShareResultField[]> = {
-  devto: [`views`, `reactions`, `comments`],
-  telegram: [`views`, `reactions`, `comments`],
-  mastodon: [`reactions`, `comments`],
-  bluesky: [`reactions`, `comments`],
-  hashnode: [`views`, `reactions`, `comments`],
-  linkedin: [`views`, `reactions`, `comments`],
-  x: [`views`, `reactions`, `comments`],
-  reddit: [`score`, `comments`],
-  hackernews: [`score`, `comments`],
-  newsletter: [`views`],
-  other: [`views`, `reactions`, `comments`],
-}
 
 // Each matches its column in migration `2026_12_15_0002_blog_sharing_channels.sql`, in characters.
 export const BLOG_CHANNEL_NAME_MAX_LENGTH = 100
@@ -151,19 +163,10 @@ export const BLOG_UTM_SOURCE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 // #region Records
 
 /** One sharing channel as the admin app reads it. */
-export interface BlogChannel {
+export interface BlogChannel extends BlogChannelFields {
   id: string
-  name: string
-  kind: BlogChannelKind
-  address: string
-  utmSource: string
-  addUtm: boolean
-  languages: Language[]
-  /** Only posts that went live on or after it list the channel; `null` lists every post. */
-  startsAt: string | null
   archivedAt: string | null
-  /** Seed posts each post here by itself; only for a kind in {@link BLOG_AUTOMATIC_KINDS}. */
-  autoPost: boolean
+  copyDelayDays: number
   createdAt: string
   updatedAt: string
   version: number
@@ -181,21 +184,14 @@ export interface BlogShare {
   automatic: boolean
   /** Why the last automatic post failed, such as `key-missing`; `null` when it did not. */
   error: string | null
-  /** Why the results job's last read failed; `null` after a good read or before any. */
+  /**
+   * Why the results job's last read failed (such as {@link BLOG_AUTO_POST_SIGN_IN_EXPIRED} when a
+   * YouTube sign-in has expired); `null` after a good read or before any.
+   */
   readError: string | null
   /** When that read failed; set exactly when {@link readError} is. */
   readFailedAt: string | null
   updatedAt: string
-}
-
-/** The numbers one shared copy got, as read at {@link readAt}. `null` is a number not shown. */
-export interface BlogShareResult {
-  readAt: string
-  source: `job` | `hand`
-  views: number | null
-  reactions: number | null
-  comments: number | null
-  score: number | null
 }
 
 /** One row of the channels screen: the channel, how many live posts still list it as to do. */
@@ -213,6 +209,8 @@ export interface AdminBlogChannelsResponse {
   livePosts: { language: Language; publishedAt: string }[]
   /** When the LinkedIn sign-in in the server's env expires, `null` when none is set. */
   linkedinExpiresAt: string | null
+  /** The env keys each automatic kind lacks in the server's env ({@link missingAutoPostKeys}). */
+  autoPostMissingKeys: Partial<Record<BlogChannelKind, string[]>>
 }
 
 /** One channel on a post's checklist. */
@@ -231,6 +229,12 @@ export interface AdminBlogShareRow {
   visits: number | null
   /** A job that posts this row by itself is waiting or running. */
   posting: boolean
+  /** A job that reads this row's numbers now is waiting or running. */
+  reading: boolean
+  /** When a delayed automatic copy is scheduled to run; `null` otherwise. */
+  scheduledAt: string | null
+  /** The sent Short's address on this channel, when one was uploaded; `null` otherwise. */
+  shortUrl: string | null
 }
 
 /** What the checklist knows of the website's visits. */
@@ -260,6 +264,8 @@ export interface AdminBlogSharingResponse {
   visits: AdminBlogVisits
   /** When the LinkedIn sign-in in the server's env expires, `null` when none is set. */
   linkedinExpiresAt: string | null
+  /** The env keys each automatic kind lacks in the server's env ({@link missingAutoPostKeys}). */
+  autoPostMissingKeys: Partial<Record<BlogChannelKind, string[]>>
 }
 
 /** What the blog list shows of sharing: how many channels are active and each post's to-dos. */
@@ -394,7 +400,7 @@ export type LinkedinSignInState =
 export function linkedinSignInState(expiresAt: string | null, now: number): LinkedinSignInState {
   if (expiresAt === null) return { state: `none` }
   const left = Date.parse(expiresAt) - now
-  const daysLeft = Math.max(0, Math.ceil(left / 86_400_000))
+  const daysLeft = Math.max(0, Math.ceil(left / ONE_DAY_IN_MILLISECONDS))
   if (left <= 0) return { state: `expired`, expiresAt, daysLeft }
   return { state: daysLeft <= LINKEDIN_RENEW_DAYS ? `soon` : `ok`, expiresAt, daysLeft }
 }
@@ -514,6 +520,7 @@ export type BlogSharingErrorCode =
   | `TOO_MANY_CHANNELS`
   | `VERSION_CONFLICT`
   | `NOT_AUTOMATIC`
+  | `NOT_READABLE`
 
 /** The fields of the channel form and of a share, as the request bodies name them. */
 export type BlogSharingField =
@@ -523,6 +530,7 @@ export type BlogSharingField =
   | `utmSource`
   | `languages`
   | `startsAt`
+  | `copyDelayDays`
   | `url`
   | `skipReason`
 
@@ -565,6 +573,7 @@ const channelFields = {
   startsAt: `string | null`,
   /** Left out, a channel of a kind that can post does. */
   "autoPost?": `boolean`,
+  "copyDelayDays?": `0 <= number.integer <= ${BLOG_COPY_DELAY_MAX_DAYS}` as const,
 } as const
 
 /** `POST /api/admin/blog/channels`: a new channel, with the id the admin app made for it. */
@@ -600,21 +609,6 @@ export const blogShareSetSchema = type({
 })
 export type BlogShareSetRequest = typeof blogShareSetSchema.infer
 
-/** The largest count a result holds: the top of a Postgres `integer`. */
-export const BLOG_SHARE_RESULT_MAX = 2147483647
-
-const count = `0 <= number.integer <= ${BLOG_SHARE_RESULT_MAX} | null` as const
-
-/** `POST /api/admin/blog/posts/:id/shares/:channelId/results`: numbers typed by hand. */
-export const blogShareResultsSchema = type({
-  views: count,
-  reactions: count,
-  comments: count,
-  score: count,
-  "+": `reject`,
-})
-export type BlogShareResultsRequest = typeof blogShareResultsSchema.infer
-
 // #endregion
 
 // #region Validation
@@ -627,8 +621,12 @@ export interface BlogChannelFields {
   utmSource: string
   addUtm: boolean
   languages: Language[]
+  /** Only posts that went live on or after it list the channel; `null` lists every post. */
   startsAt: string | null
+  /** Seed posts each post here by itself; only for a kind in {@link BLOG_AUTOMATIC_KINDS}. */
   autoPost: boolean
+  /** Omitted on older clients. Preserve it on edits to full-copy channels. */
+  copyDelayDays?: number
 }
 
 const characters = (text: string) => Array.from(text).length
@@ -660,6 +658,10 @@ export function parseBlogChannelFields(
   const tooLong = (rule: number): FieldError => ({ code: `maxLength`, values: { rule } })
   if (!isKind(input.kind)) fail(`kind`, `Pick one of the types.`, { code: `unit` })
   const kind = input.kind as BlogChannelKind
+  const copies = BLOG_FULL_COPY_KINDS.has(kind)
+  if (!copies && input.copyDelayDays) {
+    fail(`copyDelayDays`, `Only full article copies can have a delay.`, { code: `unit` })
+  }
   const fields: BlogChannelFields = {
     name: input.name.trim(),
     kind,
@@ -669,6 +671,7 @@ export function parseBlogChannelFields(
     languages: [...new Set(input.languages)] as Language[],
     startsAt: input.startsAt,
     autoPost: BLOG_AUTOMATIC_KINDS.has(kind) && (input.autoPost ?? true),
+    copyDelayDays: copies ? input.copyDelayDays : 0,
   }
   for (const field of [`name`, `address`, `utmSource`] as const) {
     if (hasUnstorableTextCharacters(fields[field])) {
@@ -765,6 +768,7 @@ export const BLOG_SHARING_AUDIT_KINDS = {
   shareChanged: `blog.share_changed`,
   resultsEntered: `blog.share_results_entered`,
   shareRetried: `blog.share_retried`,
+  shareReadAsked: `blog.share_read_asked`,
 } as const
 
 // #endregion

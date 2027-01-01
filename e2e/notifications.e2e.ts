@@ -1,3 +1,4 @@
+import { callCommand, seedGroup } from "./fixtures/commands.ts"
 import { type APIRequestContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { signIn } from "./fixtures/app.ts"
@@ -42,11 +43,7 @@ test.describe("notifications inbox", () => {
     try {
       await signUp(ownerApi, owner)
       const groupId = uuidV7()
-      const created = await ownerApi.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: "Team" },
-      })
-      expect(created.status(), await created.text()).toBe(201)
+      await seedGroup(ownerApi, headers, { id: groupId, name: "Team" })
       await payForGroup(ownerApi, apiBase, groupId)
       await signUp(request, member)
       const added = await request.post(`${apiBase}/api/test/add-member`, {
@@ -63,20 +60,19 @@ test.describe("notifications inbox", () => {
       await expect(bellCount(page)).toHaveCount(0)
 
       // Another person's action reaches this open page without a reload.
-      const changed = await ownerApi.patch(`${apiBase}/api/groups/${groupId}/members/${memberId}`, {
-        headers,
-        data: { role: VIEWER },
+      const changed = await callCommand(ownerApi, headers, `group.setRole`, {
+        groupId,
+        userId: memberId,
+        role: VIEWER,
       })
       expect(changed.status(), await changed.text()).toBe(200)
       await expect(bell(page)).toHaveAccessibleName("Notifications, 1 unread")
       await expect(bellCount(page)).toHaveText("1")
 
-      const removed = await ownerApi.delete(
-        `${apiBase}/api/groups/${groupId}/members/${memberId}`,
-        {
-          headers,
-        },
-      )
+      const removed = await callCommand(ownerApi, headers, `group.removeMember`, {
+        groupId,
+        userId: memberId,
+      })
       expect(removed.status(), await removed.text()).toBe(200)
       await expect(bell(page)).toHaveAccessibleName("Notifications, 2 unread")
 

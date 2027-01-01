@@ -54,6 +54,7 @@ import { createGroupOperations } from "./operations.ts"
  */
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import { PasswordLockedError } from "../../services/password-locked.ts"
+import { PROVIDER_PROOF_REQUIRED } from "../../routes/auth-answers.ts"
 import { apiError } from "../../_testing/api-error.ts"
 import { checkedError } from "../../_testing/api-error.ts"
 import { TEST_PLANS, testUsage } from "../../../../libs/domain/billing/test-plans.ts"
@@ -88,23 +89,37 @@ function stack(plan = PRO_PLAN_ID) {
   commands.register(GroupRenameCommand, createGroupRenameHandler(groups))
   commands.register(GroupUpdateDetailsCommand, createGroupUpdateDetailsHandler(groups))
   commands.register(GroupDeleteCommand, createGroupDeleteHandler(groups))
-  commands.register(GroupRestoreCommand, createGroupRestoreHandler(groups))
+  commands.register(
+    GroupRestoreCommand,
+    createGroupRestoreHandler(groups, {
+      freeGroupCap: () => Promise.resolve(),
+      planOf: () => Promise.resolve(plan),
+    }),
+  )
   commands.register(GroupMemberRoleCommand, createGroupMemberRoleHandler(groups))
   commands.register(GroupMemberRemoveCommand, createGroupMemberRemoveHandler(groups))
   commands.register(GroupLeaveCommand, createGroupLeaveHandler(groups))
-  /** Every password check the transfer made, and every new owner it announced. */
+  /**
+   * Every password check the transfer made, every "has a password" read, and every new owner it
+   * announced. `account` is the owner's: whether it has a password, and whether its session
+   * signed in with a provider a moment ago.
+   */
   const passwordChecks: number[] = []
-  const transferred: number[] = []
+  const hasPasswordChecks: number[] = []
+  const account = { hasPassword: true, providerProof: false }
   commands.register(
     GroupTransferCommand,
     createGroupTransferHandler(groups, {
+      hasPassword: (userId) => {
+        hasPasswordChecks.push(userId)
+        return Promise.resolve(account.hasPassword)
+      },
       checkPassword: (userId, password) => {
         passwordChecks.push(userId)
         // As the sign-in answers while the account's wrong passwords lock it.
         if (password === LOCKED_PASSWORD) return Promise.reject(new PasswordLockedError(90_500))
         return Promise.resolve(password === PASSWORD)
       },
-      emit: (event) => transferred.push(event.data.newOwnerId),
     }),
   )
   /** How many requests reached the password limit; past `passwordBudget`, it answers 429. */
@@ -137,8 +152,9 @@ function stack(plan = PRO_PLAN_ID) {
       if (++limit.spent > limit.passwordBudget) return c.json({ error: "Too many requests" }, 429)
       await next()
     },
+    confirmedByProvider: () => Promise.resolve(account.providerProof),
   } satisfies GroupsRouteDependencies
-  return { groups, buses, passwordChecks, transferred, limit }
+  return { groups, buses, passwordChecks, hasPasswordChecks, limit, account }
 }
 
 function rest(buses: GroupsRouteDependencies, userId: number) {
@@ -1053,8 +1069,8 @@ describe("transferring ownership over REST", () => {
     password,
   })
 
-  it("makes the member the owner and the owner an admin, and announces the new owner", async () => {
-    const { groups, buses, transferred } = stack()
+  it("makes the member the owner and the owner an admin", async () => {
+    const { groups, buses } = stack()
 
     const response = await rest(buses, OWNER)("POST", `/${groupId}/transfer`, transfer(EDITOR))
 
@@ -1063,11 +1079,10 @@ describe("transferring ownership over REST", () => {
     expect((await groups.getForMember(groupId, EDITOR))?.role).toBe(GroupRole.OWNER)
     expect((await groups.getForMember(groupId, OWNER))?.role).toBe(GroupRole.ADMIN)
     expect(groups.requestIds).toEqual(["req-groups"])
-    expect(transferred).toEqual([EDITOR])
   })
 
   it("refuses a wrong password with 400 PASSWORD_INVALID and changes nothing", async () => {
-    const { groups, buses, transferred } = stack()
+    const { groups, buses } = stack()
 
     const response = await rest(buses, OWNER)(
       "POST",
@@ -1078,11 +1093,62 @@ describe("transferring ownership over REST", () => {
     expect(response.status).toBe(400)
     expect((await apiError(response)).reason).toBe("PASSWORD_INVALID")
     expect(groups.writes).toBe(0)
-    expect(transferred).toEqual([])
+  })
+
+  it("never lets a provider sign-in stand in for the password of an account that has one", async () => {
+    const { groups, buses, account } = stack()
+    account.providerProof = true
+    const owner = rest(buses, OWNER)
+
+    for (const password of ["wrong-password", ""]) {
+      const response = await owner(
+        "POST",
+        `/${groupId}/transfer`,
+        transfer(EDITOR, "Team", password),
+      )
+      expect(response.status).toBe(400)
+      expect((await apiError(response)).reason).toBe("PASSWORD_INVALID")
+    }
+    expect(groups.writes).toBe(0)
+  })
+
+  // https://github.com/spy4x/seed/issues/1723
+  it("lets an owner with no password transfer after a sign-in a moment ago, without a password check", async () => {
+    const { groups, buses, passwordChecks, account } = stack()
+    account.hasPassword = false
+    account.providerProof = true
+
+    const response = await rest(buses, OWNER)(
+      "POST",
+      `/${groupId}/transfer`,
+      transfer(EDITOR, "Team", "anything"),
+    )
+
+    expect(response.status).toBe(200)
+    expect((await groups.getForMember(groupId, EDITOR))?.role).toBe(GroupRole.OWNER)
+    expect(passwordChecks).toEqual([])
+  })
+
+  it("asks an owner with no password to sign in again when the last sign-in is not recent", async () => {
+    const { groups, buses, passwordChecks, account } = stack()
+    account.hasPassword = false
+
+    const response = await rest(buses, OWNER)(
+      "POST",
+      `/${groupId}/transfer`,
+      transfer(EDITOR, "Team", ""),
+    )
+
+    expect(response.status).toBe(400)
+    const error = await apiError(response)
+    expect(error.reason).toBe("PROVIDER_PROOF_REQUIRED")
+    expect(error.message).toBe(PROVIDER_PROOF_REQUIRED)
+    expect(passwordChecks).toEqual([])
+    expect(groups.writes).toBe(0)
   })
 
   it("refuses with 429 and the time to wait while the account's wrong passwords lock it", async () => {
-    const { groups, buses, transferred } = stack()
+    const { groups, buses } = stack()
 
     const response = await rest(buses, OWNER)(
       "POST",
@@ -1096,11 +1162,10 @@ describe("transferring ownership over REST", () => {
     expect(error.reason).toBe("PASSWORD_LOCKED")
     expect(error.message).toBe("Too many wrong passwords. Try again in 2 minutes.")
     expect(groups.writes).toBe(0)
-    expect(transferred).toEqual([])
   })
 
   it("refuses a name that is not the group's before it checks the password", async () => {
-    const { groups, buses, passwordChecks } = stack()
+    const { groups, buses, passwordChecks, hasPasswordChecks } = stack()
 
     const response = await rest(buses, OWNER)(
       "POST",
@@ -1111,11 +1176,12 @@ describe("transferring ownership over REST", () => {
     expect(response.status).toBe(400)
     expect((await apiError(response)).reason).toBe("NAME_MISMATCH")
     expect(passwordChecks).toEqual([])
+    expect(hasPasswordChecks).toEqual([])
     expect(groups.writes).toBe(0)
   })
 
   it("lets only the owner transfer, to another member, without spending a password check", async () => {
-    const { groups, buses, passwordChecks } = stack()
+    const { groups, buses, passwordChecks, hasPasswordChecks } = stack()
     const cases = [
       { user: ADMIN, to: EDITOR, status: 403, code: "ROLE_INSUFFICIENT" },
       { user: VIEWER, to: EDITOR, status: 403, code: "ROLE_INSUFFICIENT" },
@@ -1130,6 +1196,7 @@ describe("transferring ownership over REST", () => {
         .toEqual({ user, to, status, code })
     }
     expect(passwordChecks).toEqual([])
+    expect(hasPasswordChecks).toEqual([])
     expect(groups.writes).toBe(0)
   })
 
@@ -1195,6 +1262,27 @@ describe("transferring ownership over REST", () => {
 
 const DETAILS = { description: "Our trips", color: "#1d4ed8", emoji: "🏕️" }
 
+it("returns all details when REST and socket edits change different fields", async () => {
+  const { groups, buses } = stack()
+  groups.color = "#1d4ed8"
+  groups.emoji = DETAILS.emoji
+  const response = await rest(buses, OWNER)("PUT", `/${groupId}/details`, {
+    description: DETAILS.description,
+  })
+  expect((await response.json()).group).toMatchObject(DETAILS)
+
+  const ws = socket(buses, OWNER)
+  try {
+    const frame = await ws.command("group.updateDetails", { groupId, emoji: null })
+    expect(frame).toMatchObject({
+      kind: "server.result",
+      payload: { group: { ...DETAILS, emoji: null } },
+    })
+  } finally {
+    ws.shutdown()
+  }
+})
+
 describe("editing a group's details over REST", () => {
   for (const person of PEOPLE) {
     it(`${person.rename ? "lets" : "refuses"} ${person.name} edit the details`, async () => {
@@ -1242,7 +1330,7 @@ describe("editing a group's details over REST", () => {
         { ...DETAILS, emoji: `🙂${"\u0301".repeat(40)}` },
         { ...DETAILS, description: "x".repeat(501) },
         { ...DETAILS, name: "Trip" },
-        { description: "", color: null },
+        {},
       ]
     ) {
       const response = await send("PUT", `/${groupId}/details`, body)

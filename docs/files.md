@@ -1,7 +1,5 @@
 # The file store
 
-> Also on the website: [seedsaas.com/docs/files](https://seedsaas.com/docs/files).
-
 This page sets up where Seed keeps files: the bundled Garage server, or another S3 store such as
 Hetzner Object Storage.
 
@@ -48,11 +46,17 @@ env file, then run `deno task init` again.
 1. Create a bucket and an access key in the store.
 2. Take `files` out of `COMPOSE_PROFILES`.
 3. Set the six `S3_*` settings below to the store's values.
-4. In the bucket's CORS rules, allow `PUT` and `GET` from `https://<DOMAIN>`, with the
-   `content-type` header. The browser now uploads to another origin.
+4. In the bucket's CORS rules, allow `PUT` and `GET` from `https://<DOMAIN>`. Allow the
+   `content-type` header too. The browser now uploads to another origin.
 5. Have the store answer with `X-Content-Type-Options: nosniff` where it can.
 6. If the store's origin differs from the app's, allow it in the SPA's `img-src` too. Otherwise
    every avatar shows initials.
+7. Deploy, or run `deno task compose up -d`. It stops and removes the running `garage` container
+   while keeping `.volumes/garage`. To stop it by hand:
+
+   ```sh
+   deno task compose --profile '*' rm --stop --force garage
+   ```
 
 The store's own backups replace Seed's ([backups.md](backups.md)).
 
@@ -62,6 +66,12 @@ A product that keeps no files can run without a store:
 
 1. Take `files` out of `COMPOSE_PROFILES`.
 2. Set `FILES=false`.
+3. Deploy, or run `deno task compose up -d`. It stops and removes the running `garage` container
+   while keeping `.volumes/garage`. To stop it by hand:
+
+   ```sh
+   deno task compose --profile '*' rm --stop --force garage
+   ```
 
 An empty `S3_ENDPOINT` cannot mean off: Compose fills it with the bundled Garage's address. With
 `FILES=false` the API and the worker start without any `S3_*` setting, and `/api/health` leaves the
@@ -70,14 +80,16 @@ store out of its checks. Every upload, download and data export answers 409 with
 file store as off.
 
 The apps hide every control that could only fail. Compose passes `FILES` to the SPA as
-`SPA_FILES`, so its `/config.json` says `files: false`, and the API's `GET /api/admin/modules`
+`SPA_FILES`. So its `/config.json` says `files: false`. The API's `GET /api/admin/modules`
 leaves out `files`:
 
 - **The SPA** shows no profile picture row, no "Your data" export row and no link to it on the
   delete card, no Attachments section in the note editor, and no "Change profile picture",
   "Download your data" or "Attach files" command in the palette.
 - **The admin app** shows no photo upload on a catalog item and no Files tab on a group's page.
-  Photos an item already has stay listed. Until the module list is read, it draws as with files on.
+  Photos an item already has stay listed. The blog editor hides "Insert image". Video and Short
+  keep the captions and thumbnail badges but hide uploads, replacements and thumbnail candidates.
+  Until the module list is read, the app draws as with files on.
 
 ## Settings
 
@@ -94,13 +106,17 @@ leaves out `files`:
 | `GARAGE_RPC_SECRET`    | 64 hex characters                            | any value but the example's |
 
 The API reaches the store at `S3_ENDPOINT`. It signs browser URLs for `S3_PUBLIC_ENDPOINT`, since a
-signature covers the host. Both use path-style addresses: `<endpoint>/<bucket>/<key>`.
+signature covers the host. Set each endpoint to an origin only, without a path, query or fragment.
+Seed appends the bucket and key as `<endpoint>/<bucket>/<key>`. Deleting an object or cancelling
+a multipart upload fails if the bucket is missing.
 
 ## Upload budget
 
 Whatever the plan, one person signs at most 50 uploads and 50 MiB an hour. Attachments of every
-kind and profile pictures count together, confirmed or not. More is refused with `UPLOAD_BUDGET`, a 429 over
-HTTP. This stops one account, a guest of the public demo included, from filling the server's disk.
+kind and profile pictures count together, confirmed or not. More is refused with `UPLOAD_BUDGET`, a
+429 over HTTP. This stops one account, a guest of the public demo included, from filling the
+server's disk. The ledger behind it appears in
+[Files and identity reference](files-reference.md).
 
 | Variable                           | What it does                     | Default           |
 | ---------------------------------- | -------------------------------- | ----------------- |
@@ -113,15 +129,26 @@ in the first hour from one address, and more as the accounts pile up.
 
 The plan's caps only limit what a group keeps ([attachments](attachments-and-pictures.md)).
 
+With the bundled Garage, Traefik checks every browser `PUT` against `/_internal/upload-auth` before
+it reaches the store. Each signed upload allows 3 `PUT` attempts so a dropped upload can retry, and
+stops once it is confirmed, cancelled, or spent. Blog video multipart part `PUT`s pass while their
+upload row stays open. Reads never pass through that check. With another S3 store (`S3_ENDPOINT`),
+browser `PUT`s go straight to that store and do not pass through Traefik's `forwardAuth` attempt
+check.
+
 ## How the bundled Garage runs
 
 - One node. Its data is in `.volumes/garage`, and `infra/configs/garage.toml` is its configuration.
 - Browsers reach it on the app's own host. Traefik sends `https://<DOMAIN>/<bucket>/…` to Garage
   and everything else to the SPA. So uploads are same-origin, and the bucket needs no CORS rules.
+  `PUT` requests pass through Traefik's `forwardAuth` check on the API first, while reads go
+  straight to Garage.
 - Every answer on that path carries `Content-Security-Policy: sandbox; default-src 'none'` and
   `X-Content-Type-Options: nosniff`. A browser then never runs a file as a page of the app.
 - The bucket is private: every request needs a signature, and only the API holds the key. Garage's
   admin port is not published.
+- Garage logs warnings and errors only: its INFO request lines carry signed URLs.
+- Its RPC port listens on loopback only, so no other container reaches it.
 - Backups: [backups.md](backups.md).
 
 A new `S3_ACCESS_KEY_ID` is added next to the old key, which keeps its access. To retire the old
@@ -145,7 +172,10 @@ deno task test:files
 
 It starts a Garage container of its own and uploads, confirms, downloads and deletes a file through
 signed URLs. It also checks that the store refuses a larger body, another type, and an HTML page
-sent as a PNG. CI does not run it, since CI's steps have no container tool.
+sent as a PNG. In Seed's own repository, GitHub runs it for a pull request that changes the file
+code, the Garage image or configuration, or a library version
+([how](woodpecker-ci-setup.md#pull-request-steps-on-github)). A product that keeps its CI on
+Woodpecker only runs it by hand.
 `libs/server/files/files.test.ts` checks the rules against a fake store, in the usual tests.
 
 ## Next

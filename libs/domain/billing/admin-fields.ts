@@ -1,7 +1,7 @@
 import { type } from "arktype"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 
-// Fields that `admin.ts` and `gift.ts` both read. They live here, with no import from this
+// Fields that `admin.ts`, `gift.ts` and `referral.ts` read. They live here, with no import from this
 // package, so a bundle evaluates them before either file: `gift.ts` importing them from `admin.ts`
 // made the built website fail with "Cannot access before initialization".
 
@@ -10,6 +10,11 @@ import { isUuid } from "@spy4x/platform/universal/uuid"
  * holds 320 characters, next to the group id, the provider's object id and an amount.
  */
 export const ADMIN_BILLING_NOTE_MAX_LENGTH = 200
+
+/** Why an operator acts, for a body where a reason is required: any text but blanks. */
+export const adminBillingReason = type(`string <= ${ADMIN_BILLING_NOTE_MAX_LENGTH}`).narrow(
+  (value, ctx) => value.trim().length > 0 || ctx.mustBe("a reason"),
+)
 
 /**
  * An idempotency key: a UUID, which the page makes (version 7) when the dialog opens. Any version

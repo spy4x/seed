@@ -5,10 +5,16 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { OutboxEvent } from "@spy4x/server/outbox"
-import { BLOG_SHARE_RESULTS_JOB, type BlogChannelKind, type BlogPostFields } from "@domain/blog"
+import {
+  BLOG_SHARE_READ_JOB,
+  BLOG_SHARE_RESULTS_JOB,
+  type BlogChannelKind,
+  type BlogPostFields,
+} from "@domain/blog"
 import { PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
 import { PostgresSharingRepository } from "@server/blog/postgres-sharing-repository.ts"
 import {
+  blogShareReadJob,
   blogShareResultsJob,
   type ShareRead,
   type ShareResultsSetup,
@@ -382,5 +388,305 @@ Deno.test(`share results: a new link from the operator drops the old link's fail
     expect(await failed()).toContain(`Hacker News item`)
     await repository.setShares(post, [hn], change(`https://news.ycombinator.com/item?id=2`), actor)
     expect(await failed()).toBeNull()
+  })
+})
+
+const readOne = (sql: postgres.Sql, shareId: string, setup: ShareResultsSetup | null) =>
+  blogShareReadJob({ sql, setup, log: () => {}, now: () => NOW })(
+    { id: uuidV7(), eventKind: BLOG_SHARE_READ_JOB, aggregateId: shareId } as OutboxEvent,
+  )
+
+const hnReader: ShareResultsSetup = {
+  siteUrl: null,
+  missing: {},
+  readers: { hackernews: () => Promise.resolve(ok({ score: 5 })) },
+}
+
+Deno.test(`share read: the one-off job reads a copy that is not due and stores a job row`, async () => {
+  await withSchema(async (sql) => {
+    const post = await livePost(sql, `now`)
+    const id = await share(sql, post, await channel(sql, `hackernews`, `hn`))
+    await reading(sql, id, `job`, ago(3_600_000))
+    await sql`
+      UPDATE blog_post_shares SET read_error = 'old', read_failed_at = ${ago(7_200_000)}
+      WHERE id = ${id}
+    `
+    expect(await sharesToRead(sql, NOW)).toHaveLength(0)
+    await readOne(sql, id, hnReader)
+    const rows =
+      await sql`SELECT score FROM blog_share_results WHERE share_id = ${id} AND source = 'job'`
+    expect(rows).toHaveLength(2)
+    expect(await sql`SELECT 1 FROM blog_post_shares WHERE id = ${id} AND read_error IS NULL`)
+      .toHaveLength(1)
+  })
+})
+
+Deno.test(`share read: a copy that is not posted, has no link, sits on an archived channel or a kind nobody reads writes nothing`, async () => {
+  await withSchema(async (sql) => {
+    const hn = await channel(sql, `hackernews`, `hn`)
+    const linkedin = await channel(sql, `linkedin`, `linkedin`, { address: `https://example.com` })
+    const archived = await channel(sql, `hackernews`, `hn-old`, { archived: true })
+    const ids = [
+      await share(sql, await livePost(sql, `todo`), hn, { status: `todo`, url: null }),
+      await share(sql, await livePost(sql, `nolink`), hn, { url: null }),
+      await share(sql, await livePost(sql, `arch`), archived),
+      await share(sql, await livePost(sql, `li`), linkedin, { url: `https://www.linkedin.com/x` }),
+    ]
+    for (const id of ids) await readOne(sql, id, hnReader)
+    await readOne(sql, uuidV7(), hnReader)
+    await readOne(sql, ids[0], null)
+    expect(await sql`SELECT 1 FROM blog_share_results`).toHaveLength(0)
+    expect(await sql`SELECT 1 FROM blog_post_shares WHERE read_error IS NOT NULL`).toHaveLength(0)
+  })
+})
+
+Deno.test(`share read: a kind with no reader in this setup stores why on the copy`, async () => {
+  await withSchema(async (sql) => {
+    const devto = await channel(sql, `devto`, `devto`, { address: `https://dev.to/seed` })
+    const id = await share(sql, await livePost(sql, `d`), devto, { url: `https://dev.to/seed/d` })
+    await readOne(sql, id, {
+      siteUrl: null,
+      missing: { devto: `DEVTO_API_KEY is unset` },
+      readers: {},
+    })
+    const [row] =
+      await sql`SELECT read_error, read_failed_at FROM blog_post_shares WHERE id = ${id}`
+    expect(row.readError).toBe(`DEVTO_API_KEY is unset`)
+    expect(row.readFailedAt).toEqual(NOW)
+    await readOne(sql, id, { siteUrl: null, missing: {}, readers: {} })
+    const [again] = await sql`SELECT read_error FROM blog_post_shares WHERE id = ${id}`
+    expect(again.readError).toBe(`no reader`)
+    expect(await sql`SELECT 1 FROM blog_share_results`).toHaveLength(0)
+  })
+})
+
+Deno.test(`share read: a link the operator changed while the job waited gets no old reading`, async () => {
+  await withSchema(async (sql) => {
+    const id = await share(sql, await livePost(sql, `edit`), await channel(sql, `hackernews`, `hn`))
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => release = resolve)
+    const slow: ShareResultsSetup = {
+      siteUrl: null,
+      missing: {},
+      readers: { hackernews: async () => (await gate, ok({ score: 9 })) },
+    }
+    const running = readOne(sql, id, slow)
+    await sql`UPDATE blog_post_shares SET url = 'https://news.ycombinator.com/item?id=2' WHERE id = ${id}`
+    release()
+    await running
+    expect(await sql`SELECT 1 FROM blog_share_results`).toHaveLength(0)
+  })
+})
+
+Deno.test(`share results: a read that ends after the operator changed the copy writes nothing to it`, async () => {
+  await withSchema(async (sql) => {
+    const changes = {
+      "the link changed": (id: string) =>
+        sql`UPDATE blog_post_shares SET url = 'https://news.ycombinator.com/item?id=2' WHERE id = ${id}`,
+      "the status left posted": (id: string) =>
+        sql`UPDATE blog_post_shares SET status = 'todo' WHERE id = ${id}`,
+    }
+    const reads = {
+      "succeeds": ok({ score: 5 }),
+      "fails": { success: false, output: null, error: `refused` } as ShareRead,
+    }
+    let count = 0
+    for (const [change, mutate] of Object.entries(changes)) {
+      for (const [read, outcome] of Object.entries(reads)) {
+        const failing = read === `fails`
+        const n = ++count
+        const post = await livePost(sql, `mid-${n}`)
+        const hn = await channel(sql, `hackernews`, `hn${n}`)
+        const id = await share(sql, post, hn)
+        if (!failing) {
+          await sql`
+            UPDATE blog_post_shares SET read_error = 'old', read_failed_at = ${ago(30 * DAY)}
+            WHERE id = ${id}
+          `
+        }
+        const readers = {
+          hackernews: async () => {
+            await mutate(id)
+            return outcome
+          },
+        }
+        await run(sql, { siteUrl: null, missing: {}, readers })
+        const [row] = await sql`SELECT read_error FROM blog_post_shares WHERE id = ${id}`
+        const label = `a read that ${read} while ${change}`
+        expect(row.readError, label).toBe(failing ? null : `old`)
+        const results = await sql`SELECT id FROM blog_share_results WHERE share_id = ${id}`
+        expect(results.length, label).toBe(0)
+      }
+    }
+  })
+})
+
+Deno.test(`share results: YouTube stores analytics through day 0 and day 1, clears old errors, and postSharing returns them`, async () => {
+  await withSchema(async (sql) => {
+    const post = await livePost(sql, `yt-analytics`)
+    const yt = await channel(sql, `youtube`, `youtube`, {
+      address: `https://www.youtube.com/@seed`,
+    })
+    const id = await share(sql, post, yt, {
+      url: `https://www.youtube.com/watch?v=dQw4w9WgXcQ`,
+      sharedAt: ago(DAY),
+    })
+    await sql`
+      UPDATE blog_post_shares SET read_error = 'old', read_failed_at = ${ago(2 * DAY)}
+      WHERE id = ${id}
+    `
+    const asked: unknown[] = []
+    await run(sql, {
+      siteUrl: null,
+      missing: {},
+      readers: {
+        youtube: (target) => {
+          asked.push(target)
+          return Promise.resolve({
+            success: true,
+            output: {
+              views: 0,
+              reactions: null,
+              comments: null,
+              score: null,
+              minutesWatched: 0,
+              averageViewDurationSeconds: 0,
+              subscribersGained: 0,
+              trafficSources: [],
+            },
+            error: ``,
+          })
+        },
+      },
+    })
+    expect(asked).toEqual([{
+      videoId: `dQw4w9WgXcQ`,
+      sharedAt: new Date(ago(DAY)),
+      now: NOW,
+    }])
+
+    // Simulate day 1 via the one-off read job.
+    await blogShareReadJob({
+      sql,
+      setup: {
+        siteUrl: null,
+        missing: {},
+        readers: {
+          youtube: () =>
+            Promise.resolve({
+              success: true,
+              output: {
+                views: 420,
+                reactions: null,
+                comments: null,
+                score: null,
+                minutesWatched: 1350,
+                averageViewDurationSeconds: 225,
+                subscribersGained: 14,
+                trafficSources: [
+                  { source: `YT_SEARCH`, views: 300 },
+                  { source: `SUBSCRIBER`, views: 120 },
+                ],
+              },
+              error: ``,
+            }),
+        },
+      },
+      log: () => {},
+      now: () => new Date(NOW.getTime() + DAY),
+    })({ id: uuidV7(), eventKind: BLOG_SHARE_READ_JOB, aggregateId: id } as OutboxEvent)
+
+    const [shareRow] =
+      await sql`SELECT read_error, read_failed_at FROM blog_post_shares WHERE id = ${id}`
+    expect(shareRow).toEqual({ readError: null, readFailedAt: null })
+
+    const rows = await sql`
+      SELECT views, minutes_watched, average_view_duration_seconds, subscribers_gained, traffic_sources
+      FROM blog_share_results WHERE share_id = ${id} ORDER BY read_at ASC
+    `
+    expect(rows).toEqual([
+      {
+        views: 0,
+        minutesWatched: 0,
+        averageViewDurationSeconds: 0,
+        subscribersGained: 0,
+        trafficSources: [],
+      },
+      {
+        views: 420,
+        minutesWatched: 1350,
+        averageViewDurationSeconds: 225,
+        subscribersGained: 14,
+        trafficSources: [
+          { source: `YT_SEARCH`, views: 300 },
+          { source: `SUBSCRIBER`, views: 120 },
+        ],
+      },
+    ])
+
+    const repository = new PostgresSharingRepository(sql)
+    const sharing = await repository.postSharing(post)
+    expect(sharing?.results.get(id)).toMatchObject({
+      source: `job`,
+      views: 420,
+      reactions: null,
+      comments: null,
+      score: null,
+      minutesWatched: 1350,
+      averageViewDurationSeconds: 225,
+      subscribersGained: 14,
+      trafficSources: [
+        { source: `YT_SEARCH`, views: 300 },
+        { source: `SUBSCRIBER`, views: 120 },
+      ],
+    })
+  })
+})
+
+Deno.test(`share results: YouTube stores sign-in-expired without a token and enterResults returns null analytics fields`, async () => {
+  await withSchema(async (sql) => {
+    const post = await livePost(sql, `yt-expired`)
+    const yt = await channel(sql, `youtube`, `youtube`, {
+      address: `https://www.youtube.com/@seed`,
+    })
+    const id = await share(sql, post, yt, {
+      url: `https://youtu.be/expiredVideo1`,
+      sharedAt: ago(DAY),
+    })
+    await run(sql, {
+      siteUrl: null,
+      missing: {},
+      readers: {
+        youtube: () => Promise.resolve({ success: false, output: null, error: `sign-in-expired` }),
+      },
+    })
+    const [row] =
+      await sql`SELECT read_error, read_failed_at FROM blog_post_shares WHERE id = ${id}`
+    expect(row).toEqual({ readError: `sign-in-expired`, readFailedAt: NOW })
+
+    // Only average_view_duration_seconds set still satisfies blog_share_results_any_check.
+    await sql`
+      INSERT INTO blog_share_results (id, share_id, source, read_at, average_view_duration_seconds)
+      VALUES (${uuidV7()}, ${id}, 'job', ${ago(2 * DAY)}, 95)
+    `
+
+    const [{ userId }] = await sql<{ userId: number }[]>`SELECT id AS user_id FROM users LIMIT 1`
+    const entered = await new PostgresSharingRepository(sql).enterResults(
+      post,
+      yt,
+      { views: 10, reactions: 1, comments: 0, score: null },
+      { userId, requestId: `req-yt-hand` },
+    )
+    expect(entered).toMatchObject({
+      source: `hand`,
+      views: 10,
+      reactions: 1,
+      comments: 0,
+      score: null,
+      minutesWatched: null,
+      averageViewDurationSeconds: null,
+      subscribersGained: null,
+      trafficSources: null,
+    })
   })
 })

@@ -1,6 +1,12 @@
 import type postgres from "postgres"
 import { isSubscriberList } from "@domain/subscribers"
-import { BLOG_CROSSPOST_JOB, BLOG_PUBLISH_JOB, blogPostPath } from "@domain/blog"
+import {
+  BLOG_CROSSPOST_JOB,
+  BLOG_PUBLISH_JOB,
+  blogPostPath,
+  isNewsletterHeld,
+  NEWSLETTER_HOLD_AFTER_MS,
+} from "@domain/blog"
 import { type MailBrand, translatorFor } from "../mail/mail.ts"
 import { subscribersInLanguage } from "../jobs/subscriber-mail.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
@@ -14,7 +20,13 @@ import { enqueueJob, JOB_AGGREGATE, type JobHandler } from "../jobs/jobs.ts"
 import type { BlogPostRow } from "./postgres-blog-repository.ts"
 import { queueBlogIndexNow } from "./blog-indexnow-job.ts"
 import type { BlogCrosspostSetup } from "./blog-crosspost-job.ts"
-import { autoPostTargets, blogCoverUrl, queueAutoPosts } from "./auto-post.ts"
+import {
+  autoPostTargets,
+  blogCoverUrl,
+  copyDueAt,
+  enqueueCopyJob,
+  queueAutoPosts,
+} from "./auto-post.ts"
 
 /** What the `blog.publish` job needs. */
 export interface BlogPublishJobDeps {
@@ -131,13 +143,49 @@ export function blogTeaserIssue(
 }
 
 /**
+ * Whether the waiting job `o` of post `p` makes another one needless: it runs by the post's time
+ * (or now, for a post already due), or a worker has taken it, so a retry's delay is kept. "Now" is
+ * the statement's time, not the transaction's: a job queued while we waited for a lock counts.
+ */
+function runsInTime(sql: postgres.Sql | postgres.TransactionSql) {
+  return sql`
+    (o.available_at <= GREATEST(p.publish_at, statement_timestamp()) OR o.claimed_at IS NOT NULL)
+  `
+}
+
+/**
+ * Queues the post's `blog.publish` job to run at `at`. A closed run can still hold that time's key
+ * (post, kind and run time in milliseconds): then the key is the next free millisecond, and the
+ * run time stays `at`.
+ */
+async function enqueuePublishRun(
+  tx: postgres.TransactionSql,
+  postId: string,
+  at: Date,
+): Promise<void> {
+  let key = at.getTime()
+  while (
+    (await tx`
+      SELECT 1 FROM outbox_events
+      WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${postId}
+        AND event_kind = ${BLOG_PUBLISH_JOB} AND aggregate_version = ${key}
+    `).length > 0
+  ) key++
+  const id = await enqueueJob(tx, BLOG_PUBLISH_JOB, postId, { at: new Date(key) })
+  if (key !== at.getTime()) {
+    await tx`UPDATE outbox_events SET available_at = ${at} WHERE id = ${id}`
+  }
+}
+
+/**
  * The `blog.publish` job, about one post. It:
  *
  * 1. publishes a scheduled post whose time has come, in a transaction that locks the post. A post
  *    unscheduled, deleted or moved to a later time since the job was queued is left alone: the job
- *    of its new time publishes it. A run before the post's time with no other run waiting (the
- *    admin's Run now) queues one for that time, so the post still goes live then. A post it
- *    publishes gets its `blog.indexnow` job, which tells the search engines.
+ *    of its new time publishes it. A run before the post's time with no other run waiting that
+ *    would run by then, or that a worker has taken (the admin's Run now), queues one for that
+ *    time, so the post still goes live then. A post it publishes gets its `blog.indexnow` job,
+ *    which tells the search engines.
  * 2. when the live post still has a newsletter or a cross-post to send, checks that the public
  *    website shows it ({@link checkBlogPostLive}), outside any transaction. A post the website
  *    does not show yet fails the run, and the job system tries again later, so a subscriber never
@@ -154,9 +202,12 @@ export function blogTeaserIssue(
  *    (`queueAutoPosts`): Telegram, Mastodon, Bluesky, Hashnode or LinkedIn with "Post
  *    automatically" on, listing the post, and with its row still to do.
  *
+ * A newsletter more than 7 days late ({@link isNewsletterHeld}) is held: step 3 leaves the post's
+ * record untouched and logs a line, and steps 4 and 5 still run. Publishing the post again sends it.
+ *
  * With mail subscriptions off, without the public website's address (`MPA_DOMAIN`) or with a list
  * the app no longer has, the post still goes live and is settled as never emailed: its list is
- * cleared and `newsletter_sent_at` set, as for a post file that does not ask for the newsletter.
+ * cleared and `newsletter_sent_at` set. A skipped request also sets `newsletter_skipped`.
  * Turning the newsletter on later then emails only posts that go live after that, never a post
  * that went live months before.
  */
@@ -170,13 +221,14 @@ export function blogPublishJob(deps: BlogPublishJobDeps): JobHandler {
       `
       if (!post) return null
       if (post.status === `scheduled` && !post.due && post.publishAt) {
-        // Run early (the admin's Run now): queue the run at the post's time, unless one waits.
+        // Run early (the admin's Run now): queue a run at the post's time unless one waits for it.
         const [waiting] = await tx`
-          SELECT 1 FROM outbox_events
-          WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${post.id}
-            AND event_kind = ${BLOG_PUBLISH_JOB} AND processed_at IS NULL AND id <> ${event.id}
+          SELECT 1 FROM outbox_events o JOIN blog_posts p ON p.id = o.aggregate_id
+          WHERE o.aggregate_type = ${JOB_AGGREGATE} AND o.aggregate_id = ${post.id}
+            AND o.event_kind = ${BLOG_PUBLISH_JOB} AND o.processed_at IS NULL
+            AND o.id <> ${event.id} AND ${runsInTime(tx)}
         `
-        if (!waiting) await enqueueJob(tx, BLOG_PUBLISH_JOB, post.id, { at: post.publishAt })
+        if (!waiting) await enqueuePublishRun(tx, post.id, post.publishAt)
         return null
       }
       if (post.status === `scheduled` && post.due) {
@@ -192,7 +244,14 @@ export function blogPublishJob(deps: BlogPublishJobDeps): JobHandler {
       return post.status === `published` ? post : null
     })
     if (!post) return
-    if (!hasSomethingToSend(post) && (await autoPostTargets(deps.sql, post)).length === 0) return
+    // The row is as read before the publish above, so its status can still say scheduled.
+    const held = isNewsletterHeld({ ...post, status: `published` }, Date.now())
+    if (held) {
+      deps.log(`blog post ${post.id}: newsletter held, the post has been live for over 7 days`)
+    }
+    if (!hasSomethingToSend(post, held) && (await autoPostTargets(deps.sql, post)).length === 0) {
+      return
+    }
     const siteUrl = deps.setup?.siteUrl ?? deps.crosspost?.siteUrl ?? deps.siteUrl ?? null
     if (siteUrl !== null) await checkBlogPostLive(post, siteUrl, deps.fetch)
     await deps.sql.begin(async (tx) => {
@@ -208,9 +267,9 @@ export function blogPublishJob(deps: BlogPublishJobDeps): JobHandler {
   }
 }
 
-/** Whether a live post still has its newsletter or its cross-post ahead. */
-function hasSomethingToSend(post: BlogPostRow): boolean {
-  return (post.newsletterList !== null && post.newsletterSentAt === null) ||
+/** Whether a live post still has its newsletter (unless `held`) or its cross-post ahead. */
+function hasSomethingToSend(post: BlogPostRow, held: boolean): boolean {
+  return (!held && post.newsletterList !== null && post.newsletterSentAt === null) ||
     post.crosspostedAt === null
 }
 
@@ -222,10 +281,12 @@ async function queueNewsletter(
 ): Promise<void> {
   const list = post.newsletterList
   if (list === null || post.newsletterSentAt !== null) return
+  if (isNewsletterHeld(post, Date.now())) return
   const siteUrl = deps.setup?.siteUrl
   if (!siteUrl || !isSubscriberList(list)) {
     await tx`
-      UPDATE blog_posts SET newsletter_list = NULL, newsletter_sent_at = now()
+      UPDATE blog_posts
+      SET newsletter_list = NULL, newsletter_sent_at = now(), newsletter_skipped = true
       WHERE id = ${post.id}
     `
     deps.log(
@@ -264,35 +325,84 @@ async function settleCrosspost(
     WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${post.id}
       AND event_kind = ${BLOG_CROSSPOST_JOB} AND processed_at IS NULL
   `
-  if (!waiting) await enqueueJob(tx, BLOG_CROSSPOST_JOB, post.id, { inMs: 0 })
+  if (!waiting) {
+    const [channel] = await autoPostTargets(tx, post, [`devto`])
+    const dueAt = channel ? copyDueAt(post.publishedAt, channel.copyDelayDays) : null
+    await enqueueCopyJob(tx, BLOG_CROSSPOST_JOB, post.id, dueAt)
+  }
 }
 
 /**
- * Queues a `blog.publish` job for every post that needs one and has none waiting: a scheduled
- * post, at its time, and a live post whose newsletter or cross-post was never settled, at once. The worker calls
- * it at start and after the public demo's nightly wipe, which empties the job table but keeps the
- * blog (docs/demo.md). Running it again queues nothing more. Answers how many it queued.
+ * Whether post `p` needs a `blog.publish` job and has none waiting in time ({@link runsInTime}).
+ * It needs one when it is scheduled, or went live at most {@link NEWSLETTER_HOLD_AFTER_MS} ago and
+ * its publish job was given up with no success since. Without `givenUpOnly` it also needs one when
+ * it is live with a newsletter (not held) or a cross-post never settled.
  */
-export async function queueDueBlogJobs(sql: postgres.Sql): Promise<number> {
-  const posts = await sql<{ id: string; publishAt: Date | null; status: string }[]>`
-    SELECT p.id, p.publish_at, p.status FROM blog_posts p
-    WHERE (p.status = 'scheduled'
-        OR (p.status = 'published' AND p.newsletter_list IS NOT NULL
-          AND p.newsletter_sent_at IS NULL)
-        OR (p.status = 'published' AND p.crossposted_at IS NULL))
-      AND NOT EXISTS (
-        SELECT 1 FROM outbox_events o
-        WHERE o.processed_at IS NULL AND o.event_kind = ${BLOG_PUBLISH_JOB}
-          AND o.aggregate_type = ${JOB_AGGREGATE} AND o.aggregate_id = p.id
-      )
+function needsPublishJob(sql: postgres.Sql | postgres.TransactionSql, givenUpOnly: boolean) {
+  const recent = sql`
+    p.publish_at >= statement_timestamp() - make_interval(secs => ${
+    NEWSLETTER_HOLD_AFTER_MS / 1000
+  })
   `
-  for (const post of posts) {
-    await enqueueJob(
-      sql,
-      BLOG_PUBLISH_JOB,
-      post.id,
-      post.status === `scheduled` && post.publishAt ? { at: post.publishAt } : { inMs: 0 },
+  const pending = givenUpOnly ? sql`` : sql`
+    OR (p.status = 'published' AND p.newsletter_list IS NOT NULL
+      AND p.newsletter_sent_at IS NULL AND ${recent})
+    OR (p.status = 'published' AND p.crossposted_at IS NULL)
+  `
+  // A closed run with an error code was given up: a success clears the code.
+  return sql`
+    (p.status = 'scheduled'
+      OR (p.status = 'published' AND ${recent} AND EXISTS (
+        SELECT 1 FROM outbox_events g
+        WHERE g.aggregate_type = ${JOB_AGGREGATE} AND g.aggregate_id = p.id
+          AND g.event_kind = ${BLOG_PUBLISH_JOB} AND g.processed_at IS NOT NULL
+          AND g.last_error_code IS NOT NULL AND g.cancelled_at IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM outbox_events s
+            WHERE s.aggregate_type = g.aggregate_type AND s.aggregate_id = g.aggregate_id
+              AND s.event_kind = g.event_kind AND s.processed_at > g.processed_at
+              AND s.last_error_code IS NULL AND s.cancelled_at IS NULL
+          )
+      ))
+      ${pending})
+    AND NOT EXISTS (
+      SELECT 1 FROM outbox_events o
+      WHERE o.processed_at IS NULL AND o.event_kind = ${BLOG_PUBLISH_JOB}
+        AND o.aggregate_type = ${JOB_AGGREGATE} AND o.aggregate_id = p.id
+        AND ${runsInTime(sql)}
     )
+  `
+}
+
+/**
+ * Queues a `blog.publish` job for every post that needs one ({@link needsPublishJob}): at the
+ * post's time when that is ahead, else at once. The worker calls it at start and after the public
+ * demo's nightly wipe (docs/demo.md), and so does a load of post files. The hourly
+ * `blog.publish-due` job passes `givenUpOnly`, which leaves a failed cross-post alone and never
+ * posts an old post to a channel switched on later. Running it again, or twice at once, queues
+ * nothing more. Answers how many it queued.
+ */
+export async function queueDueBlogJobs(
+  sql: postgres.Sql,
+  { givenUpOnly = false }: { givenUpOnly?: boolean } = {},
+): Promise<number> {
+  const posts = await sql<{ id: string }[]>`
+    SELECT p.id FROM blog_posts p WHERE ${needsPublishJob(sql, givenUpOnly)}
+  `
+  let queued = 0
+  for (const { id } of posts) {
+    queued += await sql.begin(async (tx) => {
+      // Publish, unschedule and the job lock the row too. The check is a statement of its own:
+      // one that waited for the lock would still read the jobs as they were before the wait.
+      await tx`SELECT 1 FROM blog_posts WHERE id = ${id} FOR UPDATE`
+      const [due] = await tx<{ runAt: Date }[]>`
+        SELECT GREATEST(p.publish_at, statement_timestamp()) AS run_at FROM blog_posts p
+        WHERE p.id = ${id} AND ${needsPublishJob(tx, givenUpOnly)}
+      `
+      if (!due) return 0
+      await enqueuePublishRun(tx, id, due.runAt)
+      return 1
+    })
   }
-  return posts.length
+  return queued
 }

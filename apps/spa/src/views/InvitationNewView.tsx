@@ -1,17 +1,19 @@
-import { useEffect, useState } from "preact/hooks"
+import { useEffect, useLayoutEffect, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
-import { useAppText } from "@ui/i18n.ts"
+import { useAppText } from "@ui/shell/i18n.ts"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
 import { entitlementsOf } from "@domain/billing"
 import { canManageInvitations, type InvitationErrorCode } from "@domain/groups"
-import { SeatPriceConfirm, SeatPriceNotInApp } from "@ui/billing-screen.tsx"
-import { EMPTY_INVITATION_DRAFT } from "@ui/group-invitations.tsx"
-import { InvitationNewScreen } from "@ui/invitation-new-screen.tsx"
-import { GuestRefusalDialog } from "@ui/guest-profile.tsx"
-import { GROUP_PATHS } from "@ui/progressive.tsx"
+import { SeatPriceConfirm, SeatPriceNotInApp } from "@ui/billing/billing-screen.tsx"
+import { EMPTY_INVITATION_DRAFT } from "@ui/groups/group-invitations.tsx"
+import { InvitationNewScreen } from "@ui/groups/invitation-new-screen.tsx"
+import { GuestRefusalDialog } from "@ui/profile/guest-profile.tsx"
+import { GROUP_PATHS } from "@ui/shell/progressive.tsx"
 import { billingStore } from "../state/billing.ts"
+import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { groupsStore } from "../state/groups.ts"
+import { leaveGuard } from "../state/leave.ts"
 import { invitationsStore } from "../state/invitations.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { isSpaPath } from "./spa-paths.ts"
@@ -36,11 +38,11 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   const group = groups.find((candidate) => candidate.id === groupId) ?? null
   const allowed = group !== null && canManageInvitations(group.role)
   // The page starts from an empty form and no link, whatever an earlier page left in the store.
-  useEffect(() => {
+  useLayoutEffect(() => {
     invites.closeGroup()
     return () => invites.closeGroup()
   }, [groupId])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!allowed) return
     void invites.open(groupId)
     // The group's page has read the plan already. A second read drops it until the server answers,
@@ -53,6 +55,8 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   const createFailure = invites.createError.value
   const current = billingStore.current.value
   const billing = current?.groupId === groupId ? current.billing : null
+  const entitlements = billing && entitlementsOf(billing.planId, billing.enabled)
+  const limit = entitlements?.limits.maxMembers ?? null
   const selling = sellingOn()
   const seatPrice = billing?.seatPrice ?? null
   const seatCode = createFailure?.code === ("SEAT_PRICE_NOT_ACCEPTED" satisfies InvitationErrorCode)
@@ -60,11 +64,13 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   // it takes no invitation in the app, and a refusal for the price shows that notice too.
   const notInApp = !selling && (!!seatPrice || seatCode)
   // A create refused for want of the price confirmation shows its message at the confirmation, or at
-  // the app's notice; with neither on screen, it shows at the address.
+  // the app's notice; with neither on screen, it shows under the form.
   const seatRefused = seatCode && (notInApp || !!seatPrice)
   // The creator's own address is not verified: no field of the form can fix that, so the message
   // stands above the buttons, with the way to the profile, rather than at the invitee's address.
   const unproven = createFailure?.code === ("ADDRESS_NOT_PROVEN" satisfies InvitationErrorCode)
+  // Only a refusal the API ties to the address goes to the address; any other stands under the form.
+  const shown = createFailure?.plan || seatRefused || unproven ? null : createFailure?.message
   const created = invites.created.value
   const draft = invites.draft.value
   // The role is left out: the form itself moves it to the first one the plan allows.
@@ -77,6 +83,8 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   if (isGuestSession()) {
     return (
       <GuestRefusalDialog
+        demo={demoMode.value}
+        signUpUrl={demoSignUpUrl.value}
         action="invite"
         navigate={navigate}
         onClose={() => navigate(GROUP_PATHS.members(groupId), { replace: true })}
@@ -94,13 +102,21 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
         error={groupsStore.loadError.value}
         offline={offline}
         refusedOffline={refusedOffline}
-        memberRoles={billing
-          ? entitlementsOf(billing.planId, billing.enabled).features.memberRoles
-          : true}
+        memberRoles={entitlements?.features.memberRoles}
+        memberLimit={billing && limit !== null && billing.membersUsed !== null &&
+            billing.membersUsed >= limit
+          ? {
+            code: "PLAN_LIMIT_REACHED",
+            entitlement: "maxMembers",
+            limit,
+            canUpgrade: billing.canManage,
+          }
+          : null}
         draft={draft}
         onDraftChange={(next) => (invites.draft.value = next)}
         creating={invites.creating.value}
-        createError={createFailure?.plan || seatRefused || unproven ? null : createFailure?.message}
+        createError={createFailure?.atEmail ? shown : null}
+        formError={createFailure?.atEmail ? null : shown}
         addressRefusal={unproven ? createFailure.message : null}
         createRefusal={createFailure?.plan ?? null}
         onCreate={() => {
@@ -129,6 +145,7 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
         when={created !== null || (allowed && changed)}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
+        leaveGuard={leaveGuard}
         labels={created
           ? {
             title: t.t(`InvitationNew.leaveTitle`),

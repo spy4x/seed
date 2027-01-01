@@ -60,7 +60,7 @@ async function listenForMembershipLoss(sql: postgres.Sql, groupId: string) {
       const role = await memberRole(sql, groupId, loss.userIds[0])
       heard.push({ userIds: loss.userIds, stillMember: role !== null })
     })())
-  })
+  }, () => {})
   async function wait(count: number) {
     const deadline = Date.now() + 5_000
     while (heard.length < count && Date.now() < deadline) {
@@ -284,6 +284,20 @@ Deno.test("remove: a member whose only group it was gets a new one", async () =>
     )
     await repository.removeMember(groupId, viewer, owner)
     expect(await groupNames(sql, viewer)).toEqual(["Own"])
+  })
+})
+
+Deno.test("remove: the new group of a member who saved German is named in German", async () => {
+  await withSchema(async (sql) => {
+    const { repository, groupId, owner, onlyHere } = await team(sql)
+    await sql`
+      INSERT INTO user_preferences (user_id, value, version)
+      VALUES (${onlyHere}, ${sql.json({ language: "de" })}, 1)
+    `
+
+    await repository.removeMember(groupId, onlyHere, owner)
+
+    expect(await groupNames(sql, onlyHere)).toEqual(["Persönlich"])
   })
 })
 

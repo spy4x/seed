@@ -176,7 +176,7 @@ async function withValkeyApp(
       )
     })
     app.get("/me", signIn.auth.isAuthenticated2FA, (c) => c.json(c.get("auth")!.user))
-    // The profile display is what still reads the cache.
+    // Exercise a cached display read after authentication, even though profile.get reads Postgres.
     app.get("/profile", signIn.auth.isAuthenticated2FA, async (c) => {
       return c.json(await db.user.findOneCached({ id: c.get("auth")!.user.id }))
     })

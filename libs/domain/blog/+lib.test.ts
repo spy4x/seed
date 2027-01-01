@@ -2,9 +2,12 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
   BLOG_AUTHOR_URL_MAX_LENGTH,
+  BLOG_COVER_ALT_MAX_LENGTH,
   BLOG_INTRO_MAX_LENGTH,
   BLOG_TLDR_MAX,
   BlogError,
+  blogPostCreateSchema,
+  blogPostUpdateSchema,
   blogSlugProblem,
   isHttpsUrl,
   parseBlogPostEdit,
@@ -13,6 +16,8 @@ import {
   parsePublishTime,
   readIndexNowKey,
 } from "./+lib.ts"
+import { isSiteLanguage, LANGUAGES } from "../identity/preferences.ts"
+import { type } from "arktype"
 
 const FIELDS = {
   title: `Hello`,
@@ -20,6 +25,27 @@ const FIELDS = {
   description: `A post.`,
   bodyMd: `Hi`,
 }
+
+describe(`the blog request schemas`, () => {
+  const create = { ...FIELDS, id: `01a184ae-0000-7000-8000-000000000001` }
+  const update = { ...FIELDS, version: 1 }
+  const accepts = (answer: unknown) => !(answer instanceof type.errors)
+
+  it(`take a post's language only when the website serves it`, () => {
+    for (const language of LANGUAGES) {
+      expect([
+        language,
+        accepts(blogPostCreateSchema({ ...create, language })),
+        accepts(blogPostUpdateSchema({ ...update, language })),
+      ]).toEqual([language, isSiteLanguage(language), isSiteLanguage(language)])
+    }
+  })
+
+  it(`take a post that names no language`, () => {
+    expect(accepts(blogPostCreateSchema(create))).toBe(true)
+    expect(accepts(blogPostUpdateSchema(update))).toBe(true)
+  })
+})
 
 /** The field a parse refuses, or `null` when it accepts. */
 function refusedField(input: Parameters<typeof parseBlogPostFields>[0]): string | null {
@@ -182,6 +208,21 @@ describe(`parseBlogStatusFilter`, () => {
 })
 
 describe(`parseBlogPostEdit`, () => {
+  it(`keeps a trimmed description for a possible file cover (#3098)`, () => {
+    expect(parseBlogPostEdit({ ...FIELDS, coverAlt: `  A chart  ` }).coverAlt).toBe(`A chart`)
+  })
+
+  it(`requires a description for a URL cover`, () => {
+    const coverUrl = `https://images.example.com/cover.png`
+    expect(() => parseBlogPostEdit({ ...FIELDS, coverUrl })).toThrow(BlogError)
+  })
+
+  it(`rejects invalid and overlong descriptions even without a URL`, () => {
+    for (const coverAlt of [`a\0b`, `a`.repeat(BLOG_COVER_ALT_MAX_LENGTH + 1)]) {
+      expect(() => parseBlogPostEdit({ ...FIELDS, coverAlt })).toThrow(BlogError)
+    }
+  })
+
   it(`leaves out the language and the link a save did not name, so the post keeps its own (#530)`, () => {
     const edit = parseBlogPostEdit(FIELDS)
     expect(`language` in edit).toBe(false)

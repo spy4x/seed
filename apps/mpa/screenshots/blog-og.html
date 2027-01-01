@@ -5,8 +5,9 @@
   words in the query string (lang, title, seoTitle, footer, cover) and photographs it: the words on
   the left 600 px, the post's cover centre-cropped on the right 600 px, mirrored for Arabic. The
   title is never cut: it shrinks, or gives way to the shorter seoTitle, until it fits; a title
-  that fits nowhere sets data-overflow, and blog-og.ts fails instead of writing the card. Self-contained: its fonts come from
-  the pinned geist package that capture.ts unpacks, and nothing loads from outside.
+  that fits nowhere sets data-overflow, and blog-og.ts fails instead of writing the card.
+  Self-contained: its fonts come from the pinned geist package that capture.ts unpacks, and
+  nothing loads from outside.
 -->
 <html lang="en">
   <head>
@@ -95,17 +96,20 @@
       line-height: 1.1;
       font-weight: 600;
       letter-spacing: -0.025em;
+      text-wrap: balance;
     }
     /* Arabic letters join, so no negative spacing, and they need taller lines. */
     :lang(ar) h1 {
       line-height: 1.35;
       letter-spacing: 0;
     }
-    /* Chinese and Japanese break only at the <wbr> the script puts between words. */
+    /* Chinese and Japanese break only at the <wbr> the script puts between words; a line that
+       starts with a full-width bracket lines up with the margin. */
     :lang(zh) h1,
     :lang(ja) h1,
     :lang(ko) h1 {
       word-break: keep-all;
+      text-spacing-trim: trim-start;
     }
     footer {
       margin-top: auto;

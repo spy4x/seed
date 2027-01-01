@@ -4,14 +4,17 @@ import {
   accessEndsAt,
   BillingNoticeKind,
   billingNoticeKindOf,
+  BillingStatus,
   effectivePlanId,
   FREE_PLAN_ID,
   giftIsActive,
   graceEndsAt,
   type Plan,
+  type Product,
   type StoredSubscription,
 } from "@domain/billing"
 import { closeExpiredGifts, queueGiftEndingMails } from "../billing/billing-gifts.ts"
+import { ownsCovering } from "../billing/owned-plans.ts"
 import { trialNoticeAt } from "../billing/billing-notices.ts"
 import { giftEndingMail } from "../mail/gift-ending-mail.ts"
 import { PostgresBillingRepository } from "../billing/postgres-billing-repository.ts"
@@ -33,12 +36,17 @@ export interface BillingNoticeMailDeps {
   graceDays?: number
   /** `BILLING_TRIAL_REQUIRES_CARD`: whether a trial was started with a card. Unset: it was. */
   trialRequiresCard?: boolean
+  /** The plan catalog that names the subscription's plan, `PLANS` unless a test passes its own. */
+  plans?: readonly Plan[]
+  /** The products that say what a group bought, `PRODUCTS` unless a test passes its own. */
+  products?: readonly Product[]
 }
 
 interface OwnerRow extends postgres.Row {
   name: string
   email: string | null
   userId: number
+  handedOver: boolean
 }
 
 /**
@@ -53,7 +61,7 @@ async function readMailOwner(
 ): Promise<OwnerRow | null> {
   const [owner] = await sql<OwnerRow[]>`
     WITH payer AS (
-      SELECT groups.id, groups.name,
+      SELECT groups.name, handed.provider_customer_id IS NOT NULL AS handed_over,
         CASE WHEN ${payer}::boolean AND handed.provider_customer_id IS NOT NULL
           THEN handed.previous_owner_user_id ELSE groups.owner_user_id END AS user_id
       FROM groups
@@ -62,7 +70,7 @@ async function readMailOwner(
         ON handed.provider_customer_id = subscriptions.provider_customer_id
       WHERE groups.id = ${groupId} AND groups.deleted_at IS NULL
     )
-    SELECT payer.name, payer.user_id AS "userId", (
+    SELECT payer.name, payer.user_id AS "userId", payer.handed_over AS "handedOver", (
       SELECT auth_keys.proven_email FROM auth_keys
       WHERE auth_keys.user_id = payer.user_id AND auth_keys.proven_email IS NOT NULL
       ORDER BY auth_keys.id
@@ -77,7 +85,8 @@ async function readMailOwner(
  * Mails one notice of `kind` to the owner who pays for the group the job names (after a transfer of
  * ownership, the previous owner while their subscription runs out), when that notice is still in
  * force as the job runs: a trial that was converted, a payment that went through or a cancellation
- * that was undone sends nothing, and so does any notice while the group has an active gift. A
+ * that was undone sends nothing, and so does any notice while the group has an active gift or owns
+ * its plan. A
  * trial's notice is sent only by the job queued for the trial's current end, so a trial whose end
  * moved is told once. The owner's first proven address gets it.
  * A failed send throws, so the job is retried.
@@ -95,6 +104,8 @@ export function billingNoticeMailJob(
     now = () => new Date(),
     graceDays = 0,
     trialRequiresCard = true,
+    plans,
+    products,
   }: BillingNoticeMailDeps,
 ): JobHandler {
   const billing = new PostgresBillingRepository(sql)
@@ -102,12 +113,33 @@ export function billingNoticeMailJob(
     if (!sender) return
     const groupId = event.aggregateId
     const runAt = Number(event.aggregateVersion)
-    const subscription = await billing.get(groupId)
+    // Serialize a skipped reminder with resumption. If we win, the webhook can reuse the date.
+    // If it wins, this job sees the resumed trial. Release the lock before sending any mail.
+    const subscription = await sql.begin(async (tx) => {
+      const current = await billing.get(groupId, tx)
+      if (kind !== BillingNoticeKind.TrialEnding) {
+        // A later change may have cancelled this job after the worker claimed it.
+        const [pending] = await tx`
+          SELECT 1 FROM outbox_events WHERE id = ${event.id} AND processed_at IS NULL
+        `
+        return pending ? current : null
+      }
+      if (
+        current?.status === BillingStatus.Trialing && current.cancelAtPeriodEnd &&
+        current.trialEnd && trialNoticeAt(current.trialEnd).getTime() === runAt
+      ) {
+        await tx`DELETE FROM outbox_events WHERE id = ${event.id} AND processed_at IS NULL`
+        return null
+      }
+      return current
+    })
     const judgedAt = new Date(Math.max(now().getTime(), runAt))
     if (!inForce(kind, subscription, judgedAt, runAt)) return
     // A gift keeps the plan whatever the subscription does, so a notice that the plan ends, or is
     // kept until a date, would be untrue while it is active.
     if (giftIsActive(await billing.giftOf(groupId), judgedAt)) return
+    // An owned plan never renews, lapses or needs a card.
+    if (await ownsCovering(sql, groupId, subscription.planId, plans, products)) return
     // The owner who pays: after a transfer of ownership the old owner's subscription stays
     // theirs until it ends, so its notices go to them and never to the new owner.
     const owner = await readMailOwner(sql, groupId, true)
@@ -122,10 +154,13 @@ export function billingNoticeMailJob(
       groupName: owner.name,
       planId: subscription.planId,
       at: accessEndsAt(subscription) ?? new Date(runAt),
-      link: new URL(`/groups/${encodeURIComponent(groupId)}/billing`, brand.webAppUrl).href,
-      planKeptUntil: planKeptUntil(subscription, judgedAt, graceDays),
+      link: kind === BillingNoticeKind.PlanEnding && owner.handedOver
+        ? null
+        : new URL(`/groups/${encodeURIComponent(groupId)}/billing`, brand.webAppUrl).href,
+      planKeptUntil: planKeptUntil(subscription, judgedAt, graceDays, plans),
       trialHasCard: trialRequiresCard,
       reader: await readMailReader(sql, owner.userId),
+      plans,
     }))
     if (!result.ok) {
       log("error: a billing notice mail was not sent and will be retried")
@@ -136,7 +171,7 @@ export function billingNoticeMailJob(
 
 /** What the gift ending mail job needs. */
 export interface GiftEndingMailDeps
-  extends Pick<BillingNoticeMailDeps, "sql" | "sender" | "brand" | "log" | "now"> {
+  extends Pick<BillingNoticeMailDeps, "sql" | "sender" | "brand" | "log" | "now" | "products"> {
   /** The plan catalog that names the gift's plan, `PLANS` unless a test passes its own. */
   plans?: readonly Plan[]
 }
@@ -144,11 +179,11 @@ export interface GiftEndingMailDeps
 /**
  * Mails the group's owner now, at their first proven address, that the group's gift ends on the
  * date the job names (its version, set by `queueGiftEndingMails`). Sends nothing when that gift no
- * longer gives its plan or now ends on another date, or when the group is gone or in the trash. A
- * failed send throws, so the job is retried.
+ * longer gives its plan or now ends on another date, when the group owns that plan, or when the
+ * group is gone or in the trash. A failed send throws, so the job is retried.
  */
 export function giftEndingMailJob(
-  { sql, sender, brand, log, now = () => new Date(), plans }: GiftEndingMailDeps,
+  { sql, sender, brand, log, now = () => new Date(), plans, products }: GiftEndingMailDeps,
 ): JobHandler {
   const billing = new PostgresBillingRepository(sql)
   return async (event) => {
@@ -157,6 +192,7 @@ export function giftEndingMailJob(
     const endsAt = Number(event.aggregateVersion)
     const gift = await billing.giftOf(groupId)
     if (!giftIsActive(gift, now()) || gift.endsAt?.getTime() !== endsAt) return
+    if (await ownsCovering(sql, groupId, gift.planId, plans, products)) return
     const owner = await readMailOwner(sql, groupId, false)
     if (!owner) return
     if (!owner.email) {
@@ -202,8 +238,9 @@ function planKeptUntil(
   subscription: StoredSubscription,
   at: Date,
   graceDays: number,
+  plans: readonly Plan[] | undefined,
 ): Date | null {
-  if (effectivePlanId(subscription, at, graceDays) === FREE_PLAN_ID) return null
+  if (effectivePlanId(subscription, at, graceDays, plans) === FREE_PLAN_ID) return null
   const ends = [graceEndsAt(subscription, graceDays), accessEndsAt(subscription)]
     .filter((date): date is Date => date !== null)
   return ends.length === 0 ? null : new Date(Math.min(...ends.map((date) => date.getTime())))

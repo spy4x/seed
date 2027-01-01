@@ -1,5 +1,6 @@
 import { type } from "arktype"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import { type FieldError, type FieldErrors, FORM_FIELD } from "@spy4x/validation"
 // The preferences module itself: `@domain/identity` imports this library (its audit kinds).
@@ -7,17 +8,25 @@ import {
   DEFAULT_LANGUAGE,
   isLanguage,
   type Language,
-  LANGUAGES,
+  SITE_LANGUAGES,
   sitePath,
 } from "../identity/preferences.ts"
 import type { BlogPreviewSegment, BlogProblem, BlogSegment } from "./figures.ts"
+import type { BlogPostNewsletter } from "./newsletter.ts"
 import type { AdminBlogSharingSummary } from "./sharing.ts"
 
 export * from "./comments.ts"
 export * from "./figures.ts"
+export * from "./images.ts"
+export * from "./newsletter.ts"
+export * from "./originals.ts"
+export * from "./share-jobs.ts"
 export * from "./sharing.ts"
+export * from "./video-changes.ts"
+export * from "./video-edit-list.ts"
+export * from "./video-public.ts"
+export * from "./video-review.ts"
 export * from "./videos.ts"
-
 /**
  * The blog: posts an operator writes in the admin app and the public website shows once
  * they are published. A post is a draft, scheduled for a time, or published. `docs/blog.md` walks
@@ -91,7 +100,7 @@ export type BlogPostStatus = `draft` | `scheduled` | `published`
 export const BLOG_POST_STATUSES: readonly BlogPostStatus[] = [`draft`, `scheduled`, `published`]
 
 /** One post as the admin app reads it. */
-export interface BlogPost {
+export interface BlogPost extends BlogPostNewsletter {
   id: string
   slug: string
   title: string
@@ -101,7 +110,7 @@ export interface BlogPost {
   /** The key points shown as "In short", at most {@link BLOG_TLDR_MAX}. */
   tldr: string[]
   topic: string | null
-  /** An `https:` address, or `null` for no cover. */
+  /** An `https:` address, or `null` for a file cover or no cover. */
   coverUrl: string | null
   /** Set whenever `coverUrl` or `coverFile` is. */
   coverAlt: string | null
@@ -135,12 +144,6 @@ export interface BlogPost {
   authorName: string | null
   /** An `https:` page about the author, which the name on the post links to; `null` for none. */
   authorUrl: string | null
-  /** The mailing list the post is emailed to when it goes live, or `null` for none. */
-  newsletterList: string | null
-  /** When its newsletter issue was queued; set once ever. */
-  newsletterSentAt: string | null
-  /** How many confirmed subscribers the list had when the issue was queued. */
-  newsletterRecipients: number | null
   /** When the Dev.to cross-post was settled, once ever: made, or skipped. */
   crosspostedAt: string | null
   /** The Dev.to article's address, when the cross-post was made. */
@@ -166,6 +169,7 @@ export type AdminBlogPostRow = Pick<
   | `updatedAt`
   | `coverUrl`
   | `coverAlt`
+  | `coverFile`
 >
 
 /** How many posts each status chip of the admin list counts. */
@@ -269,6 +273,7 @@ export interface PublicBlogPost extends PublicBlogPostSummary {
    * translates and that post's other translations. Empty when it has none.
    */
   translations: BlogTranslation[]
+  video: import("./video-public.ts").PublicBlogPostVideo | null
 }
 
 /** A live language version of a post, as its page links it. */
@@ -388,10 +393,10 @@ const postFields = {
   "relatedFeature?": `string | null`,
   bodyMd: `string`,
   /**
-   * One of the languages the apps ship. Left out, a new post gets the product's main language and
-   * an edited post keeps the language it has.
+   * One of the languages the website serves. Left out, a new post gets the product's main language
+   * and an edited post keeps the language it has.
    */
-  "language?": type.enumerated(...LANGUAGES),
+  "language?": type.enumerated(...SITE_LANGUAGES),
   "translationOf?": type(UUID_PATTERN).or(`null`),
 } as const
 
@@ -511,15 +516,17 @@ export function isHttpsUrl(url: string): boolean {
     parsed.password === ``
 }
 
-/**
- * Trims and checks a post's fields. Throws {@link BlogError} with the field it is about: a
- * missing title or description, a slug that is no slug, more than {@link BLOG_TLDR_MAX} key
- * points, a cover or author link that is not `https:`, a cover with no description, a related
- * feature that is no slug, a text past its column, or a NUL or broken character anywhere.
- */
+/** Trims and validates a new post. Throws {@link BlogError} naming the first invalid field. */
 export function parseBlogPostFields(
   input: Pick<BlogPostCreateRequest, Exclude<keyof BlogPostCreateRequest, `id`>>,
 ): BlogPostFields {
+  const fields = parseFields(input)
+  if (fields.coverUrl === null) fields.coverAlt = null
+  return fields
+}
+
+/** An edit can describe a file cover that only the stored post knows about. */
+function parseFields(input: Parameters<typeof parseBlogPostFields>[0]): BlogPostFields {
   const fail = (field: BlogField, message: string, failed: FieldError): never => {
     throw new BlogError(`INVALID_REQUEST`, message, field, failed)
   }
@@ -637,7 +644,6 @@ export function parseBlogPostFields(
       tooLong(BLOG_COVER_ALT_MAX_LENGTH),
     )
   }
-  if (fields.coverUrl === null) fields.coverAlt = null
   if (fields.authorUrl !== null) {
     if (!isHttpsUrl(fields.authorUrl)) {
       fail(`authorUrl`, `Enter a full https:// link to the author's page.`, { code: `httpsUrl` })
@@ -680,10 +686,7 @@ export function parseBlogPostFields(
   return fields
 }
 
-/**
- * A save's fields: {@link BlogPostFields} with `language` and `translationOf` only when the request
- * named them, so a save that leaves them out keeps the post's language and its link.
- */
+/** A save keeps the post's language and translation link when the request omits them. */
 export type BlogPostEdit =
   & Omit<BlogPostFields, `language` | `translationOf`>
   & Partial<Pick<BlogPostFields, `language` | `translationOf`>>
@@ -692,7 +695,7 @@ export type BlogPostEdit =
 export function parseBlogPostEdit(
   input: Parameters<typeof parseBlogPostFields>[0],
 ): BlogPostEdit {
-  const { language, translationOf, ...fields } = parseBlogPostFields(input)
+  const { language, translationOf, ...fields } = parseFields(input)
   return {
     ...fields,
     ...(input.language === undefined ? {} : { language }),
@@ -710,7 +713,7 @@ export function parsePublishTime(at: string | undefined, now: Date): Date | null
   if (Number.isNaN(when.getTime()) || when.getTime() <= now.getTime()) {
     throw new BlogError(`INVALID_REQUEST`, `Pick a time in the future.`, null, { code: `future` })
   }
-  if (when.getTime() > now.getTime() + BLOG_SCHEDULE_MAX_DAYS * 86_400_000) {
+  if (when.getTime() > now.getTime() + BLOG_SCHEDULE_MAX_DAYS * ONE_DAY_IN_MILLISECONDS) {
     throw new BlogError(`INVALID_REQUEST`, `Pick a time within the next five years.`, null, {
       code: `withinYears`,
       values: { rule: 5 },
@@ -728,7 +731,7 @@ export function parseBlogStatusFilter(value: string | null): BlogPostStatus | nu
 
 // #region Audit
 // Every operator action on a post writes one `audit_events` row on the operator, with the post as
-// its entity; the audit log names them (`@ui/admin-audit-screen.tsx`).
+// its entity; the audit log names them (`@ui/admin/audit-screen.tsx`).
 
 /** The `audit_events.entity_type` of a post. */
 export const BLOG_POST_ENTITY = `blog_post`
@@ -752,6 +755,9 @@ export type BlogAuditKind = typeof BLOG_AUDIT_KINDS[keyof typeof BLOG_AUDIT_KIND
 /** The job that publishes a scheduled post at its time and queues its newsletter issue. */
 export const BLOG_PUBLISH_JOB = `blog.publish`
 
+/** The hourly job that queues {@link BLOG_PUBLISH_JOB} again for posts left without one. */
+export const BLOG_PUBLISH_DUE_JOB = `blog.publish-due`
+
 /** The job that cross-posts a live post to Dev.to once ever, after its live check. */
 export const BLOG_CROSSPOST_JOB = `blog.crosspost`
 
@@ -772,9 +778,6 @@ export type BlogPostJobKind = keyof typeof BLOG_POST_JOBS
 
 /** The job that tells IndexNow a post's addresses changed: it went live, changed, moved or left. */
 export const BLOG_INDEXNOW_JOB = `blog.indexnow`
-
-/** The repeating job that reads how each posted copy did on the channels that report it. */
-export const BLOG_SHARE_RESULTS_JOB = `blog.share-results`
 
 /** An IndexNow key: 8 to 128 letters, digits and dashes, as the protocol asks. */
 const INDEXNOW_KEY_PATTERN = /^[A-Za-z0-9-]{8,128}$/

@@ -12,18 +12,16 @@
  * @module
  */
 
-import type { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import type { Operations } from "@spy4x/realtime/operations"
 import type { Actor } from "@domain/identity"
 import type { NotesSetup } from "@server/notes/setup.ts"
+import type { OperationBuses } from "../operation-buses.ts"
 import type { NoteListDependencies } from "./list.ts"
 import { createNoteOperations } from "./operations.ts"
 import { createNoteWidgetOperations } from "./widgets.ts"
 
 /** What the notes' operations dispatch through. */
-export interface NotesFeatureDependencies {
-  commandBus: Pick<CommandBus, `execute`>
-  queryBus: Pick<QueryBus, `execute`>
+export interface NotesFeatureDependencies extends OperationBuses {
   cursor: NoteListDependencies[`cursor`]
   /** Runs after a note is created: a guest's first note gets the reminder to keep it. */
   noteCreated(userId: number): Promise<void>

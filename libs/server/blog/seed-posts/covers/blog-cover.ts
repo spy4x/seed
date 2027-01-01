@@ -8,14 +8,19 @@
 import { fromFileUrl } from "@std/path"
 import type { FileSystemPort, RunCommandResult } from "@spy4x/platform/server"
 import { processArgs, runCommand, runtimeFileSystem } from "@spy4x/platform/server"
+import { createLogger } from "@spy4x/platform/universal/logger"
 
 /** What every cover looks like, so the set reads as one. The scene is added after it. */
 export const HOUSE_STYLE = [
   `An editorial illustration for the blog of Seed, a free software starter kit.`,
-  `Style: flat vector shapes in a gentle isometric perspective, clean geometric forms, soft`,
-  `paper grain, subtle soft shadows, generous empty space, calm and modern, like the cover art`,
-  `of a premium technology magazine. One clear subject, slightly right of centre, in a wide`,
-  `16:9 framing, with nothing important near the top or bottom edge.`,
+  `Style: flat vector shapes in a gentle isometric perspective, clean geometric forms, subtle`,
+  `soft shadows, generous empty space, calm and modern, like the cover art of a premium`,
+  `technology magazine. No grain: use no feTurbulence noise or full-canvas filter, which costs`,
+  `175-300 ms of paint per cover on a slow phone. One clear subject in a wide 16:9 framing,`,
+  `with nothing important near the top or bottom edge. Link-preview cards show only x 371 to 1229`,
+  `of the 1600 px width and fade out the 171 px of it at their title side, so keep the whole`,
+  `subject between x 400 and 1200, its key parts between about x 550 and 1050, and the sides`,
+  `calm background.`,
   `Palette: one accent hue, deep violet (#59168B), with its lighter lavender tints, on a calm`,
   `muted lavender-grey background, plus warm neutral greys and charcoal. No other saturated`,
   `colour.`,
@@ -63,6 +68,7 @@ const FORBIDDEN: [RegExp, string][] = [
     /xmlns(:[\w.-]+)?\s*=\s*(?!["']http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink)["'])/i,
     `no xmlns but the SVG and xlink namespaces`,
   ],
+  [/xml:base/i, `no xml:base`],
   [/&#/, `no &# character reference`],
   [/\\/, `no backslash escape`],
 ]
@@ -95,7 +101,9 @@ export class CoverError extends Error {}
 /**
  * The CLIs that may draw a cover, in the order they are tried, each with the command that sends
  * it the request: Codex first, whose covers the owner liked best, then Claude on Opus and Gemini
- * through Antigravity when Codex cannot run.
+ * through Antigravity when Codex cannot run. Codex and Claude may write only in their working
+ * directory, the covers folder, and Claude has no tool but Write; Antigravity has no option that
+ * confines it, so it runs with every permission.
  */
 const PROVIDERS: [string, (request: string) => string[]][] = [
   [
@@ -108,7 +116,10 @@ const PROVIDERS: [string, (request: string) => string[]][] = [
     request,
     `--model`,
     `opus`,
-    `--dangerously-skip-permissions`,
+    `--tools`,
+    `Write`,
+    `--permission-mode`,
+    `acceptEdits`,
   ]],
   [`agy`, (request) => [
     `agy`,
@@ -169,10 +180,10 @@ if ((import.meta as ImportMeta & { main?: boolean }).main) {
   const dir = fromFileUrl(new URL(`.`, import.meta.url)).replace(/\/$/, ``)
   const { file, provider } = await makeCover(slug, scene.join(` `), {
     fs: runtimeFileSystem,
-    // Codex may write only in its working directory, the covers folder; a cover takes 3–5 minutes.
-    // Each CLI tried gets its own ten minutes.
+    // Codex and Claude may write only in their working directory, the covers folder; a cover
+    // takes 3–5 minutes. Each CLI tried gets its own ten minutes.
     run: (command) => runCommand(command, { cwd: dir, signal: AbortSignal.timeout(600_000) }),
     dir,
   })
-  console.log(`${file} (drawn by ${provider})`)
+  createLogger({ fields: { service: `blog-cover` } }).info(`Cover drawn`, { file, provider })
 }

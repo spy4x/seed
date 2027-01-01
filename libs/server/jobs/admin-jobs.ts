@@ -34,6 +34,10 @@ import {
 } from "@domain/identity"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { type CatalogText, catalogText } from "@domain/catalog"
+import { BillingNoticeKind } from "@domain/billing"
+import { GIFT_ENDING_MAIL_JOB } from "@server/billing/billing-gifts.ts"
+import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
+import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "../files/images.ts"
 import { JOB_RETRY } from "./job-failures.ts"
 import { JOB_AGGREGATE, JOB_AGGREGATE_ID, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
 import { type JobDefinition, jobDefinition, JOBS } from "./registry.ts"
@@ -55,13 +59,21 @@ export interface AdminJobPage {
 }
 
 /**
- * A row a worker holds now. A claim sets `claimed_at` to now and `available_at` exactly one lease
- * later in one statement; a retry's back-off, a release or an operator's action writes
- * `available_at` alone, so the two never stay that far apart otherwise.
+ * A row a worker holds now. A claim and each lease renewal set `claimed_at` to now and
+ * `available_at` exactly one lease later in one statement; a retry's back-off, a release or an
+ * operator's action writes `available_at` alone, so the two never stay that far apart otherwise.
  */
 function running(sql: postgres.Sql | postgres.TransactionSql) {
   return sql`(claimed_at IS NOT NULL AND available_at > now()
     AND available_at = claimed_at + make_interval(secs => ${JOB_RETRY.leaseSeconds}::float8))`
+}
+
+/** decodeOnce writes a crash marker before decoding. It becomes evidence only after the lease. */
+export function visibleErrorCode(sql: postgres.Sql) {
+  return sql`CASE WHEN processed_at IS NULL AND cancelled_at IS NULL
+    AND event_kind IN (${IMAGE_PROCESS_JOB}, ${IMAGE_WIDTHS_JOB})
+    AND last_error_code IN ('ImageDecodeLost1', 'ImageDecodeLost2')
+    AND ${running(sql)} THEN NULL ELSE last_error_code END`
 }
 
 /** The row's {@link AdminJobState}, as SQL. */
@@ -101,7 +113,7 @@ function searchWhere(sql: postgres.Sql, match: AdminJobMatch | null) {
 const COLUMNS = (sql: postgres.Sql) =>
   sql`id, event_kind AS kind, aggregate_id::text AS aggregate_id, ${stateOf(sql)} AS state,
     attempt_count AS attempts, created_at, available_at AS due_at, claimed_at AS started_at,
-    processed_at AS finished_at, last_error_code AS error_code`
+    processed_at AS finished_at, ${visibleErrorCode(sql)} AS error_code`
 
 interface RecordRaw {
   id: string
@@ -368,6 +380,8 @@ export async function cancelJob(
  * operator's audit row. It moves the row's own due time and writes no row, so a repeating job's
  * chain stays one row and keeps its schedule after this run. Only a row that waits, has attempts
  * left and no worker holds; anything else is {@link AdminJobActionOutcome.NotFound}.
+ * Trial and gift mail check the version against the original notice time or gift end date.
+ * Keep those dates. Repeating jobs and scheduled posts need their original time free to requeue.
  *
  * Inside a transaction only.
  */
@@ -379,7 +393,13 @@ export async function runJobNow(
 ): Promise<AdminJobActionOutcome> {
   const [row] = await sql<{ kind: string }[]>`
     UPDATE outbox_events
-    SET available_at = now(), aggregate_version = ${versionNow(sql)}
+    SET available_at = now(), aggregate_version = CASE
+      WHEN event_kind IN (
+        ${BILLING_NOTICE_JOBS[BillingNoticeKind.TrialEnding]},
+        ${GIFT_ENDING_MAIL_JOB}
+      ) THEN aggregate_version
+      ELSE ${versionNow(sql)}
+    END
     WHERE id = ${id} AND aggregate_type = ${JOB_AGGREGATE}
       AND processed_at IS NULL AND attempt_count < ${JOB_RETRY.maxAttempts}
       AND NOT ${running(sql)}
@@ -428,10 +448,10 @@ export async function runRepeatingNow(
     id = uuidV7()
     await sql`
       INSERT INTO outbox_events (
-        id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at
+        id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at, request_id
       )
       SELECT ${id}, ${kind}, ${JOB_AGGREGATE}, ${JOB_AGGREGATE_ID},
-        ${versionNow(sql)}, now()
+        ${versionNow(sql)}, now(), ${requestId}
     `
   }
   await audit(sql, ADMIN_JOB_RUN_NOW_KIND, id, kind, operatorId, requestId)
@@ -483,7 +503,7 @@ export async function retryJob(
 }
 
 /**
- * Runs again up to `limit` failed jobs, oldest first, each as {@link retryJob} does, with its own
+ * Retries up to `limit` matching failures, oldest first, each as {@link retryJob} does, with its own
  * audit row. A failed job whose next run waits already is left as it is. Returns how many started.
  *
  * Inside a transaction only.
@@ -493,10 +513,11 @@ export async function retryFailedJobs(
   operatorId: number,
   requestId: string | null,
   limit: number,
+  match: AdminJobMatch | null,
 ): Promise<number> {
   const failed = await sql<{ id: string }[]>`
     SELECT id FROM outbox_events
-    WHERE aggregate_type = ${JOB_AGGREGATE} AND ${givenUp(sql)}
+    WHERE aggregate_type = ${JOB_AGGREGATE} AND ${givenUp(sql)} AND ${searchWhere(sql, match)}
     ORDER BY created_at, id
     LIMIT ${limit}
   `

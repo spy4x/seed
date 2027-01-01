@@ -7,13 +7,13 @@ import {
   type TransferDraft,
   type TransferError,
   transferErrorField,
-} from "@ui/group-transfer.tsx"
+} from "@ui/groups/group-transfer.tsx"
 import { apiAsUser, fetchAsUser } from "./realtime-call.ts"
 import { readApiError } from "@domain/errors"
 import { callCommand, type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import type { Message } from "@ui/message.ts"
+import type { Message } from "@ui/shell/message.ts"
 import { describeMessage } from "../i18n.ts"
 
 /** A member as the API sends them: `joinedAt` is an ISO string. */
@@ -24,6 +24,9 @@ export interface MemberItem {
   email?: string | null
   /** Sent only to the owner and admins. */
   lastSeenAt?: string | null
+  guest?: boolean
+  /** Waiting to be deleted: not in `memberCount`, which counts live members. */
+  waitingForDeletion?: boolean
   role: GroupRole
   joinedAt: string
   isYou: boolean
@@ -66,6 +69,9 @@ export class TransferRefused extends Error {
  *
  * It holds one group at a time. A read answered after the page moved to another group, or after
  * a newer read started, is dropped, so the list always belongs to the group shown.
+ *
+ * `refresh` rejects when the open group's members were not read from the server, so the pull
+ * reads them again.
  */
 export function createMembersStore(
   dependencies: MembersDependencies,
@@ -89,12 +95,23 @@ export function createMembersStore(
   const transferring = signal(false)
   const transferError = signal<TransferError | null>(null)
   let reads = 0
+  /** The newest read, which settles an older read of the same group. */
+  let newest = Promise.resolve()
 
-  /** Reads the members of the open group again. Does nothing while no group is open. */
-  async function refresh(): Promise<void> {
+  /**
+   * Reads the members of the open group again. Does nothing while no group is open. Rejects when
+   * the server did not answer the read, even if the device's copy did.
+   */
+  function refresh(): Promise<void> {
     const id = groupId.value
-    if (id === null) return
-    const read = ++reads
+    if (id === null) return Promise.resolve()
+    return newest = read(id, ++reads)
+  }
+
+  async function read(id: string, mine: number): Promise<void> {
+    /** A dropped read succeeds only as the newer one of its group does. */
+    const dropped = () => groupId.value === id ? newest : Promise.resolve()
+    let fresh: boolean
     try {
       type Answer = Awaited<ReturnType<MembersDependencies["list"]>>
       const show = (result: Answer) => {
@@ -102,24 +119,27 @@ export function createMembersStore(
         memberCount.value = result.memberCount
       }
       // The device's copy answers when the server is unreachable, and shows while it is asked.
-      const { value } = await device.through(
+      const answer = await device.through(
         READ_KEYS.members(id),
         () => dependencies.list({ groupId: id }),
         (copy) => {
-          if (read !== reads || groupId.value !== id) return false
+          if (mine !== reads || groupId.value !== id) return false
           if (copy && members.value !== null) return false
           if (copy) return show(copy.value)
           members.value = null
           memberCount.value = null
         },
       )
-      if (read !== reads || groupId.value !== id) return
-      show(value)
+      if (mine !== reads || groupId.value !== id) return dropped()
+      show(answer.value)
       loadError.value = null
+      fresh = answer.fresh
     } catch (cause) {
-      if (read !== reads || groupId.value !== id) return
+      if (mine !== reads || groupId.value !== id) return dropped()
       loadError.value = describeMessage(cause, { key: `GroupMembers.loadFailed` })
+      throw cause
     }
+    if (!fresh) throw new Error(`The members of group ${id} were not read from the server.`)
   }
 
   /** Shows the members of `id`, read from the server. Opening the same group again reads again. */
@@ -134,7 +154,8 @@ export function createMembersStore(
       transferDraft.value = EMPTY_TRANSFER_DRAFT
       transferError.value = null
     }
-    return refresh()
+    // The screen already shows what a failed read left: `loadError` or the saved copy.
+    return refresh().catch(() => {})
   }
 
   /** Runs one change of a member; a second change while one runs is refused. */
@@ -152,7 +173,9 @@ export function createMembersStore(
       return true
     } catch (cause) {
       const plan = cause instanceof RealtimeRequestError ? readPlanRefusal(cause.details) : null
-      memberError.value = { userId, message: describeMessage(cause, fallback), plan }
+      if (groupId.value === id) {
+        memberError.value = { userId, message: describeMessage(cause, fallback), plan }
+      }
       return false
     } finally {
       pendingUserId.value = null
@@ -163,6 +186,7 @@ export function createMembersStore(
   function changeRole(userId: number, role: GroupRole): Promise<boolean> {
     return change(userId, async (id) => {
       const { member } = await dependencies.setRole({ groupId: id, userId, role })
+      if (groupId.value !== id) return
       members.value = members.value?.map((m) => m.userId === userId ? member : m) ?? null
     }, { key: `GroupMembers.roleFailed` })
   }
@@ -171,8 +195,10 @@ export function createMembersStore(
   function remove(userId: number): Promise<boolean> {
     return change(userId, async (id) => {
       await dependencies.removeMember({ groupId: id, userId })
+      if (groupId.value !== id) return
+      const waiting = members.value?.find((m) => m.userId === userId)?.waitingForDeletion
       members.value = members.value?.filter((m) => m.userId !== userId) ?? null
-      if (memberCount.value !== null) memberCount.value--
+      if (memberCount.value !== null && !waiting) memberCount.value--
     }, { key: `GroupMembers.removeFailed` })
   }
 
@@ -186,7 +212,9 @@ export function createMembersStore(
       await dependencies.leave({ groupId: id })
       return true
     } catch (cause) {
-      leaveError.value = describeMessage(cause, { key: `GroupMembers.leaveFailed` })
+      if (groupId.value === id) {
+        leaveError.value = describeMessage(cause, { key: `GroupMembers.leaveFailed` })
+      }
       return false
     } finally {
       leaving.value = false
@@ -207,13 +235,18 @@ export function createMembersStore(
     transferDraft.value = { ...transferDraft.value, password: "" }
     try {
       await dependencies.transfer({ groupId: id, userId, name, password })
-      transferDraft.value = EMPTY_TRANSFER_DRAFT
-      await refresh()
+      if (groupId.value === id) {
+        transferDraft.value = EMPTY_TRANSFER_DRAFT
+        // The transfer worked, whether or not this read does.
+        await refresh().catch(() => {})
+      }
       return true
     } catch (cause) {
-      transferError.value = cause instanceof TransferRefused
-        ? { field: transferErrorField(cause.code), message: cause.reasonMessage }
-        : { field: null, message: { key: `GroupTransfer.failed` } }
+      if (groupId.value === id) {
+        transferError.value = cause instanceof TransferRefused
+          ? { field: transferErrorField(cause.code), message: cause.reasonMessage }
+          : { field: null, message: { key: `GroupTransfer.failed` } }
+      }
       return false
     } finally {
       transferring.value = false

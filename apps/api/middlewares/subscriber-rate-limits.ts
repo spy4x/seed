@@ -5,13 +5,10 @@ import {
   type RateLimitDecision,
   type RateLimitStore,
 } from "@spy4x/platform/rate-limit"
-import {
-  createRateLimitMiddleware,
-  serveRemoteAddr,
-  userThenIp,
-} from "@spy4x/platform/rate-limit/hono"
+import { createRateLimitMiddleware, serveRemoteAddr } from "@spy4x/platform/rate-limit/hono"
 import { sha256Hex } from "@spy4x/platform/tokens"
 import type { APIContext } from "../_types.ts"
+import { userThenVisitor } from "../services/client-ip.ts"
 
 /** Confirm mails one address may be sent per {@link SUBSCRIBE_RECIPIENT_WINDOW_MS}, from any IP. */
 export const SUBSCRIBE_MAILS_PER_RECIPIENT = 3
@@ -36,7 +33,10 @@ export const SUBSCRIBE_MAILS_PER_TICKET = 3
 export interface SubscriberRateLimits {
   /** Subscribe requests per client IP: the strict auth budget's size and window, in its own store. */
   subscribeByIp: MiddlewareHandler<APIContext>
-  /** Opening and using a confirm or unsubscribe link, per client IP, in a budget of its own. */
+  /**
+   * Opening and using a confirm or unsubscribe link, per client IP, in a budget of its own. An
+   * unsubscribe POST spends it only for a link it refuses.
+   */
   tokenByIp: MiddlewareHandler<APIContext>
   /**
    * Spends one of the address's {@link SUBSCRIBE_MAILS_PER_RECIPIENT} confirm mails, whatever the
@@ -97,7 +97,7 @@ export function createSubscriberRateLimits(
     limit: SUBSCRIBE_MAILS_PER_TICKET,
     clock,
   })
-  const byIp = userThenIp<APIContext>(() => undefined, { trustedProxy: `x-real-ip` })
+  const byIp = userThenVisitor<APIContext>(() => undefined)
   return {
     subscribeByIp: createRateLimitMiddleware(subscribe, {
       remoteAddr: serveRemoteAddr,

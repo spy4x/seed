@@ -1,5 +1,14 @@
 import { expect, type Page, test } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
+import en from "../../i18n/site/en.ts"
+import ru from "../../i18n/site/ru.ts"
+import es from "../../i18n/site/es.ts"
+import de from "../../i18n/site/de.ts"
+import ptBr from "../../i18n/site/pt-BR.ts"
+import ar from "../../i18n/site/ar.ts"
+import fr from "../../i18n/site/fr.ts"
+import ja from "../../i18n/site/ja.ts"
+import zhCn from "../../i18n/site/zh-CN.ts"
 
 /** The header's search trigger: a link to `/search` before hydration, a button after. */
 const TRIGGER = `[data-e2e=site-search-open]`
@@ -13,6 +22,45 @@ async function ready(page: Page, path = `/`) {
 }
 
 /**
+ * Runs in the page: how many lines the visible text of each shown header link, of the demo button
+ * and of the language menu's button takes, and how far the page scrolls sideways. Text read only
+ * by a screen reader sits in a 1 px box and is not counted.
+ */
+async function measureHeader() {
+  await document.fonts.ready
+  const header = document.querySelector(`header:has([data-e2e=site-brand])`)!
+  const lines = (element: Element) => {
+    const rects: DOMRect[] = []
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      const box = node.parentElement!
+      if (!node.textContent!.trim() || !box.checkVisibility()) continue
+      if (box.getBoundingClientRect().width <= 1) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      rects.push(...range.getClientRects())
+    }
+    // A rect starts a new line when it begins below the line before it.
+    let count = 0
+    let bottom = -Infinity
+    for (const rect of rects.sort((a, b) => a.top - b.top)) {
+      if (rect.top < bottom - rect.height / 2) continue
+      count++
+      bottom = rect.bottom
+    }
+    return count
+  }
+  const shown = (selector: string) =>
+    [...header.querySelectorAll(selector)].filter((element) => element.checkVisibility())
+  return {
+    links: shown(`nav a`).map((link) => ({ text: link.textContent, lines: lines(link) })),
+    demo: shown(`[data-e2e=site-try-demo]`).map(lines),
+    language: shown(`[data-e2e=site-header-languages] summary`).map(lines),
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }
+}
+
+/**
  * Types `query` into the palette and clicks the result named `label`. Pages list above sections,
  * so a section is not always the first row.
  */
@@ -21,13 +69,15 @@ async function pick(page: Page, query: string, label: string) {
   const palette = page.locator(PALETTE)
   await expect(palette).toBeVisible()
   await palette.getByRole(`combobox`).fill(query)
-  await palette.getByRole(`option`, { name: label, exact: true }).click()
+  // A row is named by everything it shows, its title first.
+  await palette.getByRole(`option`, { name: new RegExp(`^${label}( |$)`) }).click()
 }
 
 test.describe(`the header's search trigger`, () => {
-  test(`is an icon at 390 px`, async ({ page }) => {
+  test(`is an icon named Search at 390 px`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await ready(page)
+    await expect(page.locator(TRIGGER)).toHaveAccessibleName(`Search…`)
     const box = (await page.locator(TRIGGER).boundingBox())!
     expect(box.width).toBeLessThanOrEqual(44)
     await expect(page.locator(`${TRIGGER} kbd`).first()).toBeHidden()
@@ -41,10 +91,60 @@ test.describe(`the header's search trigger`, () => {
     await expect(page.locator(`${TRIGGER} kbd`).first()).toBeVisible()
   })
 
-  for (const language of [`en`, `ru`, `es`, `de`, `pt-BR`, `ar`, `fr`, `ja`, `zh-CN`]) {
-    test(`shows its whole placeholder and fits the header at 1024 px in ${language}`, async ({ page }) => {
-      await page.setViewportSize({ width: 1024, height: 768 })
-      await ready(page, language === `en` ? `/` : `/${language}`)
+  test(`is an icon with a tooltip at 1024 px and a field again at 1280 px`, async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await ready(page)
+    const trigger = page.locator(TRIGGER)
+    const tooltip = page.getByRole(`tooltip`).filter({ hasText: `Search…` })
+    await expect(trigger).toHaveAccessibleName(`Search…`)
+    await expect(tooltip).toBeHidden()
+    await trigger.hover()
+    await expect(tooltip).toBeVisible()
+    await expect(tooltip.locator(`kbd`).first()).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(trigger.locator(`kbd`).first()).toBeVisible()
+    await expect(tooltip).toHaveCount(0)
+  })
+
+  const catalogs = { en, ru, es, de, "pt-BR": ptBr, ar, fr, ja, "zh-CN": zhCn }
+  for (const [language, catalog] of Object.entries(catalogs)) {
+    const prefix = language === `en` ? `` : `/${language}`
+
+    test(`keeps every header item on one line at 1024, 1280 and 1440 px in ${language}`, async ({ page }) => {
+      for (const path of [prefix || `/`, `${prefix}/pricing`]) {
+        for (const width of [1024, 1280, 1440]) {
+          const where = `${path} at ${width} px`
+          await page.setViewportSize({ width, height: 800 })
+          await ready(page, path)
+          // A site with posts, as the deployed one is, also links the blog; this stack has none.
+          await page.evaluate((label) => {
+            const nav = document.querySelector(`header:has([data-e2e=site-brand]) nav`)!
+            if (nav.querySelector(`a[href$="/blog"]`)) return
+            const docs = nav.querySelector(`a[href$="/docs"]`)!
+            const blog = docs.cloneNode() as HTMLAnchorElement
+            blog.textContent = label
+            docs.after(blog)
+          }, catalog[`SiteNav.blog`])
+          const sizes = await page.evaluate(measureHeader)
+          expect(sizes.links.length, where).toBeGreaterThan(3)
+          expect(sizes.links.filter(({ lines }) => lines !== 1), where).toEqual([])
+          expect(sizes.demo, where).toEqual([1])
+          // The language button is its icon alone at some widths.
+          expect(sizes.language, where).toHaveLength(1)
+          expect(sizes.language[0], where).toBeLessThanOrEqual(1)
+          expect(sizes.overflow, where).toBe(0)
+          if (width === 1024) {
+            const trigger = page.locator(TRIGGER)
+            expect((await trigger.boundingBox())!.width, where).toBeLessThanOrEqual(44)
+            await expect(trigger, where).toHaveAccessibleName(/\S/)
+          }
+        }
+      }
+    })
+
+    test(`shows its whole placeholder and fits the header at 1280 px in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await ready(page, prefix || `/`)
       const sizes = await page.evaluate((trigger) => {
         const label = document.querySelector(`${trigger} span`)!
         const header = document.querySelector(`header`)!

@@ -9,6 +9,7 @@ import type postgres from "postgres"
 import { Zip, ZipDeflate } from "fflate"
 import type { EmailSender } from "@spy4x/email/sender"
 import { type CsvColumn, csvHeaderRow, csvRow } from "@spy4x/platform/universal/csv"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { DATA_EXPORT_KEEP_DAYS } from "@domain/identity"
 import { NotificationKind } from "@domain/notifications"
 import { DATA_EXPORT_EXPIRE_JOB, DATA_EXPORT_PREFIX, dataExportKey } from "../auth/data-export.ts"
@@ -29,8 +30,6 @@ export const DATA_EXPORT_FORMAT = `seed.data-export`
 
 /** Rows read from the database per round trip: the export never holds a whole table. */
 const CURSOR_ROWS = 500
-
-const DAY_MS = 86_400_000
 
 const README = `Your data, as this app keeps it.
 
@@ -60,7 +59,11 @@ function plain(value: unknown): string | number | boolean | null | object {
 
 /** One row with exactly the section's columns, in its order. */
 function pick(section: DataExportSection, row: postgres.Row): Record<string, unknown> {
-  return Object.fromEntries(section.columns.map((column) => [column, plain(row[column])]))
+  return Object.fromEntries(section.columns.map((column) => {
+    const value = row[column]
+    if (value !== null && section.jsonColumns?.includes(column)) return [column, JSON.parse(value)]
+    return [column, plain(value)]
+  }))
 }
 
 function csvColumns(section: DataExportSection): CsvColumn<Record<string, unknown>>[] {
@@ -254,7 +257,7 @@ export function dataExportBuildJob(deps: DataExportJobDeps): JobHandler {
         await deps.files!.put(key, bytes)
         return bytes.length
       })()
-    const expiresAt = new Date(at.getTime() + DATA_EXPORT_KEEP_DAYS * DAY_MS)
+    const expiresAt = new Date(at.getTime() + DATA_EXPORT_KEEP_DAYS * ONE_DAY_IN_MILLISECONDS)
     let dropUploaded = false
     await deps.sql.begin(async (tx) => {
       await tx`SELECT 1 FROM users WHERE id = ${row.userId} FOR UPDATE`
@@ -369,7 +372,7 @@ export async function removeExpiredDataExports(
   if (!files) return 0
   const removed = await files.deleteOlderThan(
     DATA_EXPORT_PREFIX,
-    new Date(now.getTime() - (DATA_EXPORT_KEEP_DAYS + 1) * DAY_MS),
+    new Date(now.getTime() - (DATA_EXPORT_KEEP_DAYS + 1) * ONE_DAY_IN_MILLISECONDS),
   )
   await sql`
     UPDATE data_exports SET expired_at = now()

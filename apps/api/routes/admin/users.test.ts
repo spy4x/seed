@@ -7,6 +7,7 @@ import {
   type AdminUserRow,
   AuthAuditEventType,
   DEFAULT_PREFERENCES,
+  PictureState,
   type User,
   UserRole,
 } from "@domain/identity"
@@ -69,6 +70,8 @@ function buildApp(
     outcome = AdminActOutcome.Done,
     retryAfterMs = undefined as number | undefined,
     rows = [[person]] as AdminUserRow[][],
+    listRows = [person] as AdminUserRow[],
+    actUser = person as AdminUserRow,
     exportError = undefined as Error | undefined,
     pictures = new Map<string, { contentType: string; bytes: Uint8Array }>(),
     profile = undefined as User | undefined,
@@ -79,14 +82,14 @@ function buildApp(
   const calls: unknown[][] = []
   const emitted: (UserSignedOutEvent | UserProfileUpdatedEvent)[] = []
   const admin: AdminService = {
-    list: () => Promise.reject(new Error("not used")),
+    list: () => Promise.resolve({ users: listRows, total: listRows.length, page: 1, pageSize: 25 }),
     detail: () => Promise.resolve(detail),
     act: (_c, actor, id, action, input?: AdminActInput) => (
       calls.push(["act", actor.user.id, id, action, input]),
         Promise.resolve({
           outcome,
           retryAfterMs,
-          user: outcome === AdminActOutcome.Done ? person : undefined,
+          user: outcome === AdminActOutcome.Done ? actUser : undefined,
           profile,
         })
     ),
@@ -110,13 +113,16 @@ function buildApp(
         now: () => new Date("2026-10-16T09:00:00.000Z"),
         dataExports: (userId) => (calls.push(["dataExports", userId]), Promise.resolve([])),
         picture: (id) => {
+          calls.push(["picture", id])
           const stored = pictures.get(id)
           return Promise.resolve(
             stored ? { id, contentType: stored.contentType, objectKey: `pictures/${id}` } : null,
           )
         },
-        readFile: (key) =>
-          Promise.resolve(pictures.get(key.replace(/^pictures\//, ""))?.bytes ?? null),
+        readFile: (key) => {
+          calls.push(["readFile", key])
+          return Promise.resolve(pictures.get(key.replace(/^pictures\//, ""))?.bytes ?? null)
+        },
       }),
     ],
     isPublicDemoAdmin: () => Promise.resolve(publicDemo),
@@ -128,6 +134,8 @@ const PICTURE = "0190a000-0000-7000-8000-0000000000a1"
 /** A WebP's first bytes, as the store would answer them. */
 const PICTURE_BYTES = new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80])
 
+const resetTotp = { method: "POST", path: "/admin/users/42/totp/reset" }
+
 /** Every people-action path, and the profile picture's. */
 const ROUTES = [
   { method: "POST", path: "/admin/users/42/sessions/9/end" },
@@ -137,6 +145,7 @@ const ROUTES = [
   { method: "GET", path: "/admin/users/42/data-exports" },
   { method: "POST", path: "/admin/users/42/picture/remove" },
   { method: "GET", path: `/admin/users/pictures/${PICTURE}` },
+  resetTotp,
 ]
 
 function send(
@@ -290,6 +299,17 @@ describe("the people actions of the operator area", () => {
     }
   })
 
+  it("explains a missing authenticator without closing sockets", async () => {
+    const { app, emitted } = buildApp(administrator(), { outcome: AdminActOutcome.Unchanged })
+    const response = await send(app, resetTotp)
+    expect(response.status).toBe(409)
+    expect(await apiError(response)).toMatchObject({
+      code: `conflict`,
+      message: "This user has no confirmed authenticator",
+    })
+    expect(emitted).toEqual([])
+  })
+
   it("sends a reset link through the service and closes no socket", async () => {
     const { app, calls, emitted } = buildApp()
     const response = await send(app, ROUTES[2])
@@ -417,6 +437,7 @@ describe("one person's page on the public demo", () => {
       audit(1, AuthAuditEventType.NEWSLETTER_SUBSCRIBERS_EXPORTED, "news:12"),
     ],
     trialUsedAt: null,
+    twoFactorOn: false,
     preferences: {
       value: DEFAULT_PREFERENCES,
       version: 0,
@@ -443,5 +464,144 @@ describe("one person's page on the public demo", () => {
       "news:m***@e***.org",
       "news:12",
     ])
+  })
+})
+
+describe("profile pictures on the public demo", () => {
+  const picturedUsers: AdminUserRow[] = [
+    { ...person, id: 42, pictureId: PICTURE, pictureState: PictureState.Ready },
+    {
+      ...person,
+      id: 43,
+      pictureId: "0190a000-0000-7000-8000-0000000000a2",
+      pictureState: PictureState.Preparing,
+    },
+    {
+      ...person,
+      id: 44,
+      pictureId: "0190a000-0000-7000-8000-0000000000a3",
+      pictureState: PictureState.Refused,
+    },
+    { ...person, id: 45, pictureId: null, pictureState: null },
+    { ...person, id: 46 },
+  ]
+  const picturedDetail: AdminUserDetail = {
+    user: picturedUsers[0],
+    methods: [],
+    sessions: [],
+    groups: [],
+    audits: [],
+    trialUsedAt: null,
+    twoFactorOn: false,
+    preferences: {
+      value: DEFAULT_PREFERENCES,
+      version: 0,
+      updatedAt: null,
+      firstTimeZone: null,
+      firstLocale: null,
+    },
+  }
+  const pictures = new Map([[PICTURE, { contentType: "image/webp", bytes: PICTURE_BYTES }]])
+
+  it("refuses reading or removing a picture for the public demo admin without touching the store", async () => {
+    const { app, calls } = buildApp(administrator(), { pictures, publicDemo: true })
+    const read = await send(app, { method: "GET", path: `/admin/users/pictures/${PICTURE}` })
+    expect(read.status).toBe(403)
+    expect(await apiError(read)).toMatchObject({ reason: "DEMO_REFUSED" })
+
+    const removed = await send(app, { method: "POST", path: "/admin/users/42/picture/remove" })
+    expect(removed.status).toBe(403)
+    expect(await apiError(removed)).toMatchObject({ reason: "DEMO_REFUSED" })
+    expect(calls).toEqual([])
+  })
+
+  it("serves and removes pictures normally for a private operator", async () => {
+    const { app, calls } = buildApp(administrator(), { pictures, publicDemo: false })
+    const read = await send(app, { method: "GET", path: `/admin/users/pictures/${PICTURE}` })
+    expect(read.status).toBe(200)
+    expect(new Uint8Array(await read.arrayBuffer())).toEqual(PICTURE_BYTES)
+
+    const removed = await send(app, { method: "POST", path: "/admin/users/42/picture/remove" })
+    expect(removed.status).toBe(200)
+    expect(calls).toEqual([
+      ["picture", PICTURE],
+      ["readFile", `pictures/${PICTURE}`],
+      ["act", 7, 42, AdminActionKind.RemovePicture, undefined],
+    ])
+  })
+
+  it("hides pictureId and pictureState from the public demo admin on list, detail and actions", async () => {
+    const { app } = buildApp(administrator(), {
+      listRows: picturedUsers,
+      detail: picturedDetail,
+      actUser: picturedUsers[0],
+      publicDemo: true,
+    })
+    const listBody = await (await send(app, { method: "GET", path: "/admin/users" })).json()
+    expect(listBody.users.map((row: AdminUserRow) => [row.id, row.pictureId, row.pictureState]))
+      .toEqual([
+        [42, null, null],
+        [43, null, null],
+        [44, null, null],
+        [45, null, null],
+        [46, null, null],
+      ])
+
+    const detailBody: AdminUserDetail = await (await send(app, {
+      method: "GET",
+      path: "/admin/users/42",
+    })).json()
+    expect(detailBody.user.pictureId).toBeNull()
+    expect(detailBody.user.pictureState).toBeNull()
+
+    const blocked = await (await send(app, { method: "POST", path: "/admin/users/42/block" }))
+      .json()
+    expect(blocked.user.pictureId).toBeNull()
+    expect(blocked.user.pictureState).toBeNull()
+
+    const unblocked = await (await send(app, { method: "POST", path: "/admin/users/42/unblock" }))
+      .json()
+    expect(unblocked.user.pictureId).toBeNull()
+    expect(unblocked.user.pictureState).toBeNull()
+  })
+
+  it("keeps pictureId and pictureState for a private operator on list, detail and actions", async () => {
+    const { app } = buildApp(administrator(), {
+      listRows: picturedUsers,
+      detail: picturedDetail,
+      actUser: picturedUsers[0],
+      publicDemo: false,
+    })
+    const listBody = await (await send(app, { method: "GET", path: "/admin/users" })).json()
+    expect(listBody.users.map((row: AdminUserRow) => [row.id, row.pictureId, row.pictureState]))
+      .toEqual([
+        [42, PICTURE, PictureState.Ready],
+        [43, "0190a000-0000-7000-8000-0000000000a2", PictureState.Preparing],
+        [44, "0190a000-0000-7000-8000-0000000000a3", PictureState.Refused],
+        [45, null, null],
+        [46, undefined, undefined],
+      ])
+
+    const detailBody: AdminUserDetail = await (await send(app, {
+      method: "GET",
+      path: "/admin/users/42",
+    })).json()
+    expect(detailBody.user.pictureId).toBe(PICTURE)
+    expect(detailBody.user.pictureState).toBe(PictureState.Ready)
+
+    const blocked = await (await send(app, { method: "POST", path: "/admin/users/42/block" }))
+      .json()
+    expect(blocked.user.pictureId).toBe(PICTURE)
+    expect(blocked.user.pictureState).toBe(PictureState.Ready)
+  })
+
+  it("returns the conflict refusal without a user when an action is refused in the public demo", async () => {
+    const { app } = buildApp(administrator(), {
+      outcome: AdminActOutcome.Unchanged,
+      publicDemo: true,
+    })
+    const response = await send(app, { method: "POST", path: "/admin/users/42/block" })
+    expect(response.status).toBe(409)
+    expect(await apiError(response)).toMatchObject({ code: "conflict" })
   })
 })

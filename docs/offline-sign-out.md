@@ -1,7 +1,5 @@
 # Sign-out and the device's data
 
-> Also on the website: [seedsaas.com/docs/offline-sign-out](https://seedsaas.com/docs/offline-sign-out).
-
 This page explains what the SPA deletes from the browser when a person signs out, what it keeps
 when the server ends the session, and when it asks before signing out.
 
@@ -27,25 +25,34 @@ When the person ends the session themselves, `wipeDevice` in `apps/spa/src/modul
 - every IndexedDB database of the app, the queues of unsent writes included;
 - every `localStorage` key but the ones in the table below;
 - every `sessionStorage` key but `sign-in-code:sent` and `sign-up-code:sent`, so the code step
-  keeps its wait for a new code after a reload.
+  keeps its wait for a new code after a reload;
+- every entry of the service worker's cache but the app shell (`apps/spa/src/sw-cache.ts`), such
+  as an attachment image an older worker stored.
 
 That covers the account menu's sign-out, the two-factor step's sign-out, a sign-out still owed to
 the server, and an account deletion. A write still in the queue is lost, so the app asks first
 ([below](#signing-out-with-unsent-changes)). What the server owns comes back at the next sign-in.
 
-| Kept key                            | Why                                                                 |
-| ----------------------------------- | ------------------------------------------------------------------- |
-| `auth:sign-out-owed`                | A sign-out the server has not accepted yet.                         |
-| `offline:owed-deletion`             | A person whose copies the device has not deleted yet.               |
-| `offline:kept-queue`                | The person whose queue a server-ended session kept.                 |
-| `offline:signed-out`                | Marks a chosen sign-out, which another tab respects.                |
+| Kept key                                        | Why                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------- |
+| `auth:sign-out-owed`                            | A sign-out the server has not accepted yet.                         |
+| `offline:owed-deletion`                         | A person whose copies the device has not deleted yet.               |
+| `offline:owed-queues`                           | Discarded queues the device has yet to delete.                      |
+| `offline:kept-queue`                            | The person whose queue a server-ended session kept.                 |
+| `offline:signed-out`                            | Marks a chosen sign-out, which another tab respects.                |
 | `theme`, `language`, `install-prompt-dismissed` | The device's own answers.                                           |
-| `last-sign-in`                      | The masked hint the sign-in page shows. "Not you? Forget" drops it. |
+| `last-sign-in`                                  | The masked hint the sign-in page shows. "Not you? Forget" drops it. |
 
 **Deletion takes a moment.** Before it starts, the person's id goes into `offline:owed-deletion`.
 It is removed only after the device deleted the copies. A page closed in between leaves the id, and
 every start deletes what is owed first. A browser that refuses to delete logs a warning, and the
 next start tries again.
+
+Discarding writes records every registered queue name before deletion starts. Each name stays until
+its database is deleted or the browser confirms it is absent. While any name remains, the app
+cannot send that person's discarded writes, even with local data switched off. An empty list
+beside a pending read deletion means the queues need no further cleanup. Older versions left
+only the person's id, so the app retries all queues unless the session explicitly kept them.
 
 **A late answer is not saved.** Each copy is closed by its deletion, so an answer still on its way
 stores nothing. `offline/device-copies.test.ts` checks this on IndexedDB.
@@ -56,7 +63,7 @@ The owner chose on 2026-11-01 to keep the work of a person whose session expired
 another device, while they were away (#612).
 
 When the page ends up signed out and the person did not choose it, `wipeDeviceKeepingQueue` deletes
-everything but that person's two queue databases. It writes their id to `offline:kept-queue`.
+everything but that person's registered queues. It writes their id to `offline:kept-queue`.
 
 - **The same person signs in again:** their queue is sent as usual, and the key is removed.
 - **Someone else signs in:** the kept queue is deleted before the new person's layer opens.
@@ -84,8 +91,14 @@ nobody (`"1"`, the form pages before this change wrote) and is sent as before, w
 
 ## Signing out with unsent changes
 
-When the person signs out from the account menu while the queue holds writes, a dialog asks first.
-It says how many changes are unsent, and that signing out now deletes them.
+The note, tag and group editors, the blog comment page, the page that connects an app and the API
+token and invitation pages ask first, with the question they ask before any other way off the page.
+They ask when something there would be lost, such as text not saved or files not uploaded. Stay
+keeps it and the session. Leave goes on with the sign-out and discards the draft of a new note, so
+a Cancel in a later question does not bring it back. A guest is then asked about losing the account.
+
+When the person signs out from the account menu or the palette while the queue holds writes, a
+dialog asks next. It says how many changes are unsent, and that signing out now deletes them.
 
 | Button              | What it does                                                        |
 | ------------------- | ------------------------------------------------------------------- |
@@ -96,8 +109,13 @@ It says how many changes are unsent, and that signing out now deletes them.
 
 Offline, "Send, then sign out" waits and says so. It signs out once the queue is empty.
 
-Right after start, the check waits up to 3 seconds for the layer to read the queue
-(`QUEUE_READ_DEADLINE_MS`). A device that cannot read its queue in time signs out.
+The check includes every registered writable collection. Right after start, it waits up to
+3 seconds for the layer to read the queue (`QUEUE_READ_DEADLINE_MS`), then checks the device.
+With no layer, a browser that cannot list its databases in time signs out. If a known queue
+cannot be read, the dialog shows one unresolved change until the queue can be read again.
+With local data off, Send drops writes the server refuses, as at startup. Startup and reconnect
+warnings name the changes while signed in. After sign-out, any remaining or late warning shows
+only the number of lost changes.
 
 The two-factor step's sign-out and "sign out other devices" never ask. Neither does a sign-out by
 the server: nobody chose it, and the queue stays for the person's next sign-in.

@@ -19,8 +19,8 @@ import { DOC_SLUGS, DOCS_PATH, readDoc } from "./docs-site.ts"
 import { CHANGELOG_HEAD } from "./routes/[[lang]]/changelog.tsx"
 import { DOCS_HEAD } from "./routes/[[lang]]/docs/index.tsx"
 import { docTitle } from "./routes/[[lang]]/docs/[slug].tsx"
-import { siteEnglishText } from "@ui/site-text.ts"
-import { apiDocsOn, FORM_ACTIONS } from "@ui/progressive.tsx"
+import { siteEnglishText } from "@ui/newsletter/site-text.ts"
+import { apiDocsOn, FORM_ACTIONS } from "@ui/shell/progressive.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /** A page's title and description. */

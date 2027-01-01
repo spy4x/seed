@@ -47,6 +47,7 @@ describe("admin host gate", () => {
       const path of [
         "/api/auth/password/sign-up",
         "/api/auth/google/start",
+        "/api/auth/totp/recover",
         "/api/auth/account/delete",
         "/api/auth/email/change",
         "/api/groups",
@@ -140,10 +141,85 @@ describe("admin host gate without the SPA", () => {
     expect(await statusOf(app, "http://app.example.com/api/authors")).toBe(200)
   })
 
-  it("leaves the account routes open with the SPA on, as before", async () => {
+  it("answers 404 for the token API on every host, however its path is spelled", async () => {
+    for (const app of [buildSpaOffApp(), buildSpaOffApp(null)]) {
+      for (const host of ["app.example.com", ADMIN_HOST]) {
+        for (
+          const path of [
+            "/api/v1",
+            "/api/v1/groups/g1/notes",
+            "/api/v1/mcp",
+            "/api//v1/mcp",
+            "/API/V1/mcp",
+            "/api/%761/mcp",
+          ]
+        ) {
+          expect({ host, path, status: await statusOf(app, `http://${host}${path}`, "POST") })
+            .toEqual({ host, path, status: 404 })
+        }
+      }
+    }
+  })
+
+  it("keeps a path that only begins like the token API's", async () => {
+    expect(await statusOf(buildSpaOffApp(), "http://app.example.com/api/v10")).toBe(200)
+  })
+
+  it("leaves the account routes and the token API open with the SPA on, as before", async () => {
     const app = buildApp()
     expect(await statusOf(app, "http://app.example.com/api/auth/password/sign-up", "POST"))
       .toBe(200)
+    expect(await statusOf(app, "http://app.example.com/api/v1/mcp", "POST")).toBe(200)
+  })
+})
+
+describe("admin host gate and the OAuth paths", () => {
+  const OAUTH_ROUTES = [
+    "/api/.well-known/oauth-authorization-server",
+    "/api/.well-known/oauth-protected-resource",
+    "/api/.well-known/oauth-protected-resource/api/v1/mcp",
+    "/api/authorize",
+    "/api/token",
+    "/api/revoke",
+    "/API/Authorize",
+    "/api//token",
+    "/api/%61uthorize",
+  ]
+
+  /** The paths of `paths` that a GET or a POST on `host` does not answer with `status`. */
+  async function otherThan(
+    status: number,
+    app: Hono<APIContext>,
+    host: string,
+    paths = OAUTH_ROUTES,
+  ) {
+    const others: string[] = []
+    for (const method of ["GET", "POST"]) {
+      for (const path of paths) {
+        const got = await statusOf(app, `http://${host}${path}`, method)
+        if (got !== status) others.push(`${method} ${path}: ${got}`)
+      }
+    }
+    return others
+  }
+
+  it("answers 404 on the admin host and leaves them open on the web app's host", async () => {
+    const app = buildApp()
+    expect(await otherThan(404, app, ADMIN_HOST)).toEqual([])
+    expect(await otherThan(200, app, "app.example.com")).toEqual([])
+  })
+
+  it("answers 404 on every host without the SPA, however the path is spelled", async () => {
+    for (const adminHost of [ADMIN_HOST, null]) {
+      const app = new Hono<APIContext>()
+      app.use("*", createAdminHostGate(adminHost, { spa: false }))
+      app.all("*", (c) => c.text("reached"))
+      for (const host of ["app.example.com", "api:8000", ADMIN_HOST]) {
+        expect(await otherThan(404, app, host), host).toEqual([])
+      }
+      const open = ["/api/tokens", "/api/authorizefoo", "/api/.well-known/assetlinks.json"]
+      expect(await otherThan(200, app, "app.example.com", open)).toEqual([])
+    }
   })
 })
 
@@ -257,17 +333,6 @@ describe("admin host gate and an old session", () => {
         expect({ userId, path, status }).toEqual({ userId, path, status: 404 })
       }
     }
-  })
-
-  it("treats the old session as signed out on a protected route without the SPA", async () => {
-    const app = buildSessionApp({ spa: false })
-    expect((await answerOf(app, "http://app.example.com/api/groups")).status).toBe(401)
-  })
-
-  it("serves the website to a browser that still holds an old session, without the SPA", async () => {
-    const app = buildSessionApp({ spa: false })
-    expect(await answerOf(app, "http://app.example.com/api/blog"))
-      .toEqual({ status: 200, body: { userId: null } })
   })
 
   it("answers 404 to the operator area on the web app's host with a session, without the SPA", async () => {

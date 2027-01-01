@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
+import { DEFAULT_OFFLINE_WINDOW } from "@domain/groups"
 import {
   configureModules,
   forgetModules,
@@ -16,7 +17,13 @@ import type { NoteItem } from "../state/notes.ts"
 import type { TagItem } from "../state/tags.ts"
 import { sessionState, type SessionUser } from "../state/session.ts"
 import { toasts } from "../state/toasts.ts"
-import { currentLayer, forgetDeviceCopy, startOffline, stopOffline } from "./index.ts"
+import {
+  currentLayer,
+  forgetDeviceCopy,
+  notesOnDeviceVersion,
+  startOffline,
+  stopOffline,
+} from "./index.ts"
 import { installLocalStorage } from "@spy4x/platform/browser/testing"
 import { createMemoryStorage } from "./memory-storage.ts"
 import type { NoteEntry } from "./notes-cache.ts"
@@ -203,7 +210,7 @@ describe("a queue an earlier version of the app left on the device", () => {
       body: { groupId: "g-1", id: "n-1", title: "Written offline", body: "last week", version: 3 },
     }])
     expect(await storage.of(7).queue.readOutbox()).toEqual([])
-    expect((await storage.of(7).notes.readNotes("g-1")).map((n) => n.version)).toEqual([4])
+    expect((await storage.of(7).notes.read("g-1")).map((n) => n.version)).toEqual([4])
   })
 
   it("shows a conflict it held, with the server's side, for the person to choose", async () => {
@@ -269,15 +276,56 @@ describe("the queue of a started page", () => {
   })
 })
 
+describe("the version of the notes on the device", () => {
+  it("changes on a start, a note put, a pull, a queue change and a stop", async () => {
+    const transport = {
+      calls: { command: () => Promise.resolve(), query: () => Promise.resolve({ notes: [] }) },
+      canSend: () => false,
+    }
+    const seen: number[] = []
+    const changed = () => {
+      const version = notesOnDeviceVersion()
+      const did = seen.at(-1) !== version
+      seen.push(version)
+      return did
+    }
+    seen.push(notesOnDeviceVersion())
+
+    visiblePage()
+    const layer = startOffline(7, transport, createMemoryStorage())
+    await settle()
+    const started = changed()
+    await layer.copy.notes.put(note("n-1"))
+    const put = changed()
+    await layer.copy.pull("g-1").catch(() => {})
+    const pulled = changed()
+    await layer.copy.notes.remove(`n-1`, `g-1`)
+    const removed = changed()
+    await layer.copy.drop(`g-1`)
+    const dropped = changed()
+    await layer.copy.clear()
+    const cleared = changed()
+    await layer.notes.store.putEntry(QUEUED_BY_AN_EARLIER_VERSION)
+    await layer.collections.reload()
+    const queued = changed()
+    await stopOffline()
+    const stopped = changed()
+
+    expect([started, put, pulled, removed, dropped, cleared, queued, stopped]).toEqual(
+      Array(8).fill(true),
+    )
+  })
+})
+
 describe("what the device keeps", () => {
   /** A device that holds a read copy, a note and a queued write of user 7. */
   async function deviceInUse() {
     const storage = createMemoryStorage()
     const device = storage.of(7)
     device.reads.set("groups", { value: [{ id: "g-1" }], savedAt: 1 })
-    await device.notes.putNote(note("n-9"))
+    await device.notes.put(note("n-9"))
     await device.queue.putEntry({ ...QUEUED_BY_AN_EARLIER_VERSION, status: "conflict" })
-    await device.tags.putTag(tagItem("t-9"))
+    await device.tags.put(tagItem("t-9"))
     await device.tagsQueue.putEntry({
       key: "tag-key",
       entityId: "t-1",
@@ -336,7 +384,7 @@ describe("what the device keeps", () => {
 
     await signOut(storage)
 
-    expect(await device.tags.readTags("g-1")).toEqual([])
+    expect(await device.tags.read("g-1")).toEqual([])
     expect(await device.tagsQueue.readOutbox()).toEqual([])
   })
 
@@ -380,7 +428,7 @@ describe("what the device keeps", () => {
     await signOut(storage)
 
     expect([...device.reads.keys()]).toEqual([])
-    expect(await device.notes.readNotes("g-1")).toEqual([])
+    expect(await device.notes.read("g-1")).toEqual([])
     expect(await device.queue.readOutbox()).toEqual([])
     expect(currentLayer()).toBeNull()
   })
@@ -397,6 +445,7 @@ describe("what the device keeps", () => {
       "preferences:kept-zone": "Europe/Berlin",
       "auth:sign-out-owed": "1",
       "offline:owed-deletion": "[7]",
+      "offline:owed-queues": '["offline:user:7:outbox"]',
       "theme": "dark",
       "language": "de",
       "install-prompt-dismissed": "1",
@@ -408,7 +457,6 @@ describe("what the device keeps", () => {
       "draft": "Private text",
       "sign-in-code:sent": sent,
       "sign-up-code:sent": sent,
-      "sign-up:invitation-next": "/invite/abc",
     })
     const restore = installWebStorage(local, session)
     try {
@@ -426,12 +474,10 @@ describe("what the device keeps", () => {
       "offline:signed-out",
       "theme",
     ])
-    // The codes this tab asked for stay, so "Check your inbox" keeps its wait after a reload, and
-    // so does the invitation a provider's sign-up comes back for.
+    // The codes this tab asked for stay, so "Check your inbox" keeps its wait after a reload.
     expect([...session.entries]).toEqual([
       ["sign-in-code:sent", sent],
       ["sign-up-code:sent", sent],
-      ["sign-up:invitation-next", "/invite/abc"],
     ])
   })
 
@@ -490,9 +536,9 @@ describe("what the device keeps", () => {
 
     expect(recallUser()).toBeNull()
     expect([...device.reads.keys()]).toEqual([])
-    expect(await device.notes.readNotes("g-1")).toEqual([])
+    expect(await device.notes.read("g-1")).toEqual([])
     expect(await device.queue.readOutbox()).toEqual([])
-    expect(await device.tags.readTags("g-1")).toEqual([])
+    expect(await device.tags.read("g-1")).toEqual([])
     expect(await device.tagsQueue.readOutbox()).toEqual([])
   })
 
@@ -523,8 +569,8 @@ describe("what the device keeps", () => {
 
     expect(recallUser()).toEqual(user(8))
     expect([...device.reads.keys()]).toEqual([])
-    expect(await device.notes.readNotes("g-1")).toEqual([])
-    expect(await device.tags.readTags("g-1")).toEqual([])
+    expect(await device.notes.read("g-1")).toEqual([])
+    expect(await device.tags.read("g-1")).toEqual([])
     expect(await device.queue.readOutbox()).toEqual([])
     expect(await device.tagsQueue.readOutbox()).toEqual([])
     expect(kept.getItem(OWED)).toBeNull()
@@ -542,12 +588,32 @@ describe("what the device keeps", () => {
     await settle()
 
     expect([...device.reads.keys()]).toEqual([])
-    expect(await device.notes.readNotes("g-1")).toEqual([])
-    expect(await device.tags.readTags("g-1")).toEqual([])
+    expect(await device.notes.read("g-1")).toEqual([])
+    expect(await device.tags.read("g-1")).toEqual([])
     expect(await device.queue.readOutbox()).toEqual([])
     expect(await device.tagsQueue.readOutbox()).toEqual([])
     expect((await next.queue.readOutbox()).length).toBe(1)
     expect(kept.getItem(OWED)).toBeNull()
+  })
+
+  it("deletes nothing of person 12 when person 1, whose id starts theirs, is replaced by person 8", async () => {
+    const storage = createMemoryStorage()
+    const one = storage.of(1)
+    await one.queue.putEntry({ ...QUEUED_BY_AN_EARLIER_VERSION, status: "conflict" })
+    one.reads.set("groups", { value: [{ id: "g-1" }], savedAt: 1 })
+    const twelve = storage.of(12)
+    await twelve.queue.putEntry({ ...QUEUED_BY_AN_EARLIER_VERSION, status: "conflict" })
+    twelve.reads.set("groups", { value: [{ id: "g-2" }], savedAt: 1 })
+    configureModules({ realtime: false, offline: true })
+    rememberUser(user(1))
+
+    rememberUser(user(8), storage, storage.databases)
+    await settle()
+
+    expect(await one.queue.readOutbox()).toEqual([])
+    expect([...one.reads.keys()]).toEqual([])
+    expect((await twelve.queue.readOutbox()).length).toBe(1)
+    expect([...twelve.reads.keys()]).toEqual(["groups"])
   })
 
   it("deletes the app's browser storage as soon as someone else is remembered, and remembers the new person", async () => {
@@ -556,7 +622,8 @@ describe("what the device keeps", () => {
     const session = webStorage({ "draft": "Private text" })
     const restore = installWebStorage(local, session)
     try {
-      rememberUser(user(8), createMemoryStorage())
+      const storage = createMemoryStorage()
+      rememberUser(user(8), storage, storage.databases)
       await settle()
     } finally {
       restore()
@@ -575,7 +642,7 @@ describe("what the device keeps", () => {
     await settle()
 
     expect([...device.reads.keys()]).toEqual(["groups"])
-    expect((await device.notes.readNotes("g-1")).map((n) => n.id)).toEqual(["n-9"])
+    expect((await device.notes.read("g-1")).map((n) => n.id)).toEqual(["n-9"])
     expect(kept.getItem(OWED)).toBeNull()
   })
 
@@ -594,8 +661,8 @@ describe("what the device keeps", () => {
 
     expect(currentLayer()?.userId).toBe(8)
     expect([...device.reads.keys()]).toEqual([])
-    expect(await device.notes.readNotes("g-1")).toEqual([])
-    expect(await device.tags.readTags("g-1")).toEqual([])
+    expect(await device.notes.read("g-1")).toEqual([])
+    expect(await device.tags.read("g-1")).toEqual([])
     expect((await device.queue.readOutbox()).map((entry) => entry.entityId)).toEqual(["n-1"])
     expect((await device.tagsQueue.readOutbox()).map((entry) => entry.entityId)).toEqual(["t-1"])
   })
@@ -705,8 +772,8 @@ describe("what the device keeps", () => {
     await forgetUser(storage)
 
     expect([...device.reads.keys()]).toEqual([])
-    expect(await device.notes.readNotes("g-1")).toEqual([])
-    expect(await device.tags.readTags("g-1")).toEqual([])
+    expect(await device.notes.read("g-1")).toEqual([])
+    expect(await device.tags.read("g-1")).toEqual([])
     expect(kept.getItem(OWED)).toBeNull()
   })
 
@@ -714,6 +781,7 @@ describe("what the device keeps", () => {
     const { storage, device } = await deviceInUse()
     server()
     kept.setItem(OWED, "[7]")
+    kept.setItem("offline:owed-queues", "[]")
 
     startPage(7, storage)
     // No layer yet: a list read now goes to the server alone, so no owed copy can be shown.
@@ -801,7 +869,7 @@ describe("what the device keeps", () => {
 
     expect(currentLayer()).toBeNull()
     expect([...device.reads.keys()]).toEqual([])
-    expect(await device.tags.readTags("g-1")).toEqual([])
+    expect(await device.tags.read("g-1")).toEqual([])
   })
 
   it("deletes what the module kept for the remembered person once it is switched off", async () => {
@@ -814,7 +882,7 @@ describe("what the device keeps", () => {
     await settle()
 
     expect([...device.reads.keys()]).toEqual([])
-    expect(await device.notes.readNotes("g-1")).toEqual([])
+    expect(await device.notes.read("g-1")).toEqual([])
     expect(kept.size).toBe(0)
   })
 
@@ -896,7 +964,7 @@ describe("the queue of a person whose session the server ended", () => {
   async function written(storage: ReturnType<typeof createMemoryStorage>, id: number) {
     const device = storage.of(id)
     device.reads.set("groups", { value: [{ id: "g-1" }], savedAt: 1 })
-    await device.notes.putNote(note("n-9"))
+    await device.notes.put(note("n-9"))
     await device.queue.putEntry(QUEUED_BY_AN_EARLIER_VERSION)
     await device.tagsQueue.putEntry({
       key: "tag-key",
@@ -926,7 +994,7 @@ describe("the queue of a person whose session the server ended", () => {
 
     expect(recallUser()).toBeNull()
     expect([...device.reads.keys()]).toEqual([])
-    expect(await device.notes.readNotes("g-1")).toEqual([])
+    expect(await device.notes.read("g-1")).toEqual([])
     expect((await device.queue.readOutbox()).map((entry) => entry.entityId)).toEqual(["n-1"])
     expect((await device.tagsQueue.readOutbox()).map((entry) => entry.entityId)).toEqual(["t-1"])
     expect(kept.getItem(KEPT_QUEUE)).toBe("7")
@@ -1059,7 +1127,7 @@ describe("two people on one device", () => {
   async function used(storage: ReturnType<typeof createMemoryStorage>, id: number) {
     const device = storage.of(id)
     device.reads.set("groups", { value: [{ id: `g-of-${id}` }], savedAt: 1 })
-    await device.notes.putNote(note(`n-of-${id}`))
+    await device.notes.put(note(`n-of-${id}`))
     await device.queue.putEntry({ ...QUEUED_BY_AN_EARLIER_VERSION, status: "conflict" })
     return device
   }
@@ -1106,13 +1174,14 @@ describe("two people on one device", () => {
     const second = await used(storage, 8)
     server()
     kept.setItem(OWED, "[7]")
+    kept.setItem("offline:owed-queues", '["offline:user:7:outbox"]')
 
     startPage(8, storage)
     expect(currentLayer()).toBeNull()
     await settle()
 
     expect([...first.reads.keys()]).toEqual([])
-    expect(await first.notes.readNotes("g-1")).toEqual([])
+    expect(await first.notes.read("g-1")).toEqual([])
     expect(await first.queue.readOutbox()).toEqual([])
     expect([...second.reads.keys()]).toEqual(["groups"])
     expect((await second.queue.readOutbox()).length).toBe(1)
@@ -1142,7 +1211,7 @@ describe("two people on one device", () => {
 
     await warnings(() => forgetUser(failingFor(storage, 7, "notes")))
 
-    expect((await first.notes.readNotes("g-1")).length).toBe(1)
+    expect((await first.notes.read("g-1")).length).toBe(1)
     expect(kept.getItem(OWED)).toBe("[7]")
   })
 
@@ -1187,5 +1256,26 @@ describe("two people on one device", () => {
     expect(tried).toBe(2)
     expect(warned.length).toBe(1)
     expect(kept.getItem(OWED)).toBe("[7]")
+  })
+
+  it("defaults the offline layer window to DEFAULT_OFFLINE_WINDOW and honours 0 and explicit counts", async () => {
+    visiblePage()
+    for (
+      const [config, expected] of [
+        [{ realtime: false, offline: true }, DEFAULT_OFFLINE_WINDOW],
+        [{ realtime: false, offline: true, offlineWindow: 0 }, 0],
+        [{ realtime: false, offline: true, offlineWindow: 500 }, 500],
+      ] as const
+    ) {
+      configureModules(config)
+      startModules(
+        7,
+        { pull: () => {}, check: () => Promise.resolve() },
+        { storage: createMemoryStorage() },
+      )
+      expect(currentLayer()?.window).toBe(expected)
+      stopChanges()
+      await stopOffline()
+    }
   })
 })

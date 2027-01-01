@@ -11,17 +11,17 @@ class ListenerProbeEvent implements Event<{ n: number }> {
   constructor(public data: { n: number }) {}
 }
 
-/** Runs `work` and returns what `console.log` received while the bus delivered the event. */
+/** Runs `work` and returns what `console.error` received while the bus delivered the event. */
 async function captureLogs(work: () => void | Promise<void>): Promise<unknown[][]> {
   const lines: unknown[][] = []
-  const original = console.log
-  console.log = (...args: unknown[]) => void lines.push(args)
+  const original = console.error
+  console.error = (...args: unknown[]) => void lines.push(args)
   try {
     await work()
     // `emit` delivers on a microtask and a rejected listener is reported one microtask later.
     await new Promise((resolve) => setTimeout(resolve, 0))
   } finally {
-    console.log = original
+    console.error = original
   }
   return lines
 }
@@ -39,12 +39,12 @@ describe("the event bus's listener failure report", () => {
     off()
 
     expect(lines).toHaveLength(1)
-    expect(JSON.parse(String(lines[0][1]))).toEqual({
+    expect(JSON.parse(String(lines[0][0]))).toMatchObject({
       level: "error",
-      message: "event listener failed",
+      msg: "event listener failed",
       event: "ListenerProbeEvent",
       listener: "throwingListener",
-      error: "Error: disk on fire",
+      error: { name: "Error", message: "disk on fire" },
     })
     expect(eventListenerFailures.value(labels)).toBe(before + 1)
   })
@@ -61,7 +61,7 @@ describe("the event bus's listener failure report", () => {
     offs.forEach((off) => off())
 
     expect(lines).toHaveLength(1)
-    expect(JSON.parse(String(lines[0][1])).listener).toBe("rejectingListener")
+    expect(JSON.parse(String(lines[0][0])).listener).toBe("rejectingListener")
     expect(seen).toEqual([7])
   })
 
@@ -95,7 +95,7 @@ describe("the event bus's listener failure report", () => {
     off()
 
     expect(lines).toHaveLength(1)
-    expect(lines[0][0]).toBe("req-abc")
+    expect(JSON.parse(String(lines[0][0])).requestId).toBe("req-abc")
   })
 
   it("leaves the code that raised the event unaffected when a listener throws", async () => {

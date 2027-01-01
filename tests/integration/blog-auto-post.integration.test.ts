@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import postgres from "postgres"
+import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -10,6 +11,7 @@ import {
   BLOG_AUTO_POST_SIGN_IN_EXPIRED,
   BLOG_POST_JOBS,
   BLOG_PUBLISH_JOB,
+  BLOG_SHARE_READ_JOB,
   type BlogChannelKind,
   type BlogPostFields,
   type BlogPostJobKind,
@@ -36,6 +38,7 @@ import {
 } from "@server/blog/blog-post-bluesky-job.ts"
 import { type HashnodePostClient, hashnodePoster } from "@server/blog/blog-post-hashnode-job.ts"
 import { type LinkedinPostClient, linkedinPoster } from "@server/blog/blog-post-linkedin-job.ts"
+import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -312,6 +315,39 @@ Deno.test(`auto-post: a translation is never queued where its original was poste
   })
 })
 
+Deno.test(`auto-post: the worker delivers a queued post only to the configured channel`, async () => {
+  await withSchema(async (sql) => {
+    const telegram = await channel(sql, `telegram`)
+    const mastodon = await channel(sql, `mastodon`)
+    const postId = await livePost(sql, await operator(sql), `worker`)
+    await queue(sql, postId)
+    const fake = posters()
+    const processor = createOutboxProcessor({
+      sql,
+      mail: {
+        store: createPostgresAuthStore(sql),
+        sender: null,
+        brand: { webAppUrl: SITE },
+        log: () => {},
+      },
+      fetcher: () => Promise.resolve(new Response(`Post worker`)),
+      autoPost: { siteUrl: SITE, posters: { telegram: fake.made.telegram } },
+    })
+
+    expect((await processor.drainOnce()).failed).toBe(0)
+
+    expect(fake.posts(`telegram`)).toHaveLength(1)
+    expect(await rowOf(sql, postId, telegram)).toMatchObject({
+      status: `posted`,
+      url: `https://t.me/seednews/42`,
+    })
+    expect(await rowOf(sql, postId, mastodon)).toMatchObject({
+      status: `todo`,
+      error: BLOG_AUTO_POST_KEY_MISSING,
+    })
+  })
+})
+
 Deno.test(`auto-post: each kind posts once, records the copy's address, and a second run posts nothing`, async () => {
   for (const kind of KINDS) {
     await withSchema(async (sql) => {
@@ -494,6 +530,39 @@ Deno.test(`auto-post: after a Telegram or LinkedIn failure that may have posted,
   }
 })
 
+Deno.test(`auto-post: after a Hashnode failure and a refused retry, the next retry finds the original copy`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, channelId, shareId } = await queued(sql, `hashnode`, `hashnode-refused`)
+    const fake = posters()
+    const copy = `https://seed.hashnode.dev/hashnode-refused`
+    fake.script[`hashnode.post`] = [
+      failed(`Hashnode answered 502; the article may exist`),
+      failed(`Hashnode answered 400`),
+    ]
+    fake.script[`hashnode.find`] = [ok(null), ok({ url: copy })]
+    const job = jobOf(sql, `hashnode`, fake.made.hashnode)
+    const event = eventOf(`hashnode`, shareId)
+
+    await expect(job(event)).rejects.toThrow(AutoPostError)
+    expect(await rowOf(sql, postId, channelId)).toMatchObject({ status: `todo`, attempted: true })
+    await expect(job(event)).rejects.toThrow(AutoPostError)
+    expect(await rowOf(sql, postId, channelId)).toMatchObject({
+      status: `todo`,
+      attempted: true,
+      error: `Hashnode answered 400`,
+    })
+    await job(event)
+
+    expect(fake.calls.map((call) => call.method)).toEqual([`post`, `find`, `post`, `find`])
+    expect(await rowOf(sql, postId, channelId)).toMatchObject({
+      status: `posted`,
+      url: copy,
+      attempted: false,
+      error: null,
+    })
+  })
+})
+
 Deno.test(`auto-post: a Telegram refusal fails the run for a retry, which posts`, async () => {
   await withSchema(async (sql) => {
     const { postId, channelId, shareId } = await queued(sql, `telegram`, `telegram-refused`)
@@ -603,6 +672,83 @@ Deno.test(`auto-post: Try again clears the reason and the mark, queues the job a
     await expect(sharing.retryShare(postId, manual, maya)).rejects.toThrow(BlogSharingError)
     await sql`UPDATE blog_post_shares SET status = 'posted' WHERE id = ${shareId}`
     await expect(sharing.retryShare(postId, channelId, maya)).rejects.toThrow(BlogSharingError)
+  })
+})
+
+Deno.test(`share read: Read numbers now queues one job however often it is asked, writes an audit row each time and shows reading until the job is processed`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const channelId = await channel(sql, `hackernews`)
+    const postId = await livePost(sql, maya, `read-now`)
+    const [{ id: shareId }] = await sql<{ id: string }[]>`
+      INSERT INTO blog_post_shares (id, post_id, channel_id, status, url, shared_at)
+      VALUES (${uuidV7()}, ${postId}, ${channelId}, 'posted', 'https://news.ycombinator.com/item?id=1', now())
+      RETURNING id
+    `
+    const sharing = new PostgresSharingRepository(sql)
+    await sql`DELETE FROM outbox_events`
+    expect((await sharing.postSharing(postId))?.reading).toEqual(new Set())
+
+    await sharing.readShareNow(postId, channelId, maya)
+    await sharing.readShareNow(postId, channelId, maya)
+
+    const jobs = await sql`
+      SELECT aggregate_id::text FROM outbox_events
+      WHERE event_kind = ${BLOG_SHARE_READ_JOB} AND processed_at IS NULL
+    `
+    expect(jobs).toEqual([{ aggregateId: shareId }])
+    const audit = await sql`
+      SELECT event_kind, details FROM audit_events
+      WHERE entity_id = ${postId} AND event_kind = 'blog.share_read_asked'
+    `
+    expect(audit).toEqual(
+      Array(2).fill({
+        eventKind: `blog.share_read_asked`,
+        details: { channelId, kind: `hackernews` },
+      }),
+    )
+    expect((await sharing.postSharing(postId))?.reading).toEqual(new Set([channelId]))
+
+    await sql`UPDATE outbox_events SET processed_at = now() WHERE event_kind = ${BLOG_SHARE_READ_JOB}`
+    expect((await sharing.postSharing(postId))?.reading).toEqual(new Set())
+  })
+})
+
+Deno.test(`share read: Read numbers now refuses a kind nobody reads, a copy that is not posted or has no link, and a missing or archived channel`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const postId = await livePost(sql, maya, `read-refused`)
+    const sharing = new PostgresSharingRepository(sql)
+    const share = async (channelId: string, status: string, url: string | null) =>
+      await sql`
+        INSERT INTO blog_post_shares (id, post_id, channel_id, status, url, shared_at)
+        VALUES (${uuidV7()}, ${postId}, ${channelId}, ${status}, ${url}, now())
+      `
+    const refusal = async (channelId: string) =>
+      await sharing.readShareNow(postId, channelId, maya).then(
+        () => null,
+        (e: BlogSharingError) => e.code,
+      )
+    const telegram = await channel(sql, `telegram`)
+    await share(telegram, `posted`, `https://t.me/seednews/1`)
+    const todo = await channel(sql, `hackernews`)
+    await share(todo, `todo`, null)
+    const noLink = await channel(sql, `reddit`)
+    await share(noLink, `posted`, null)
+    const archived = await channel(sql, `mastodon`, { archived: true })
+    await share(archived, `posted`, `https://mastodon.social/@seed/1`)
+    const none = await channel(sql, `bluesky`)
+
+    expect(await refusal(telegram)).toBe(`NOT_READABLE`)
+    expect(await refusal(todo)).toBe(`SHARE_NOT_FOUND`)
+    expect(await refusal(noLink)).toBe(`SHARE_NOT_FOUND`)
+    expect(await refusal(none)).toBe(`SHARE_NOT_FOUND`)
+    expect(await refusal(archived)).toBe(`CHANNEL_NOT_FOUND`)
+    expect(await refusal(uuidV7())).toBe(`CHANNEL_NOT_FOUND`)
+    expect(await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${BLOG_SHARE_READ_JOB}`)
+      .toHaveLength(0)
+    expect(await sql`SELECT 1 FROM audit_events WHERE event_kind = 'blog.share_read_asked'`)
+      .toHaveLength(0)
   })
 })
 

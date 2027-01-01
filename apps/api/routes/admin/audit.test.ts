@@ -338,6 +338,28 @@ describe("audit log routes on the public demo", () => {
   })
 })
 
+describe("a file's name in the audit log on the public demo", () => {
+  const entries: AdminAuditEntry[] = [{ ...entry, fileName: "payslip.pdf" }]
+
+  it("is hidden from the public admin, in the list and the CSV export", async () => {
+    const { app } = buildApp({ entries, publicDemo: true })
+    const body = await (await get(app, "/audit")).json()
+    const text = await (await get(app, "/audit/export.csv")).text()
+
+    expect(body.entries).toEqual([{ ...entry, fileName: null }])
+    expect(text).not.toContain("payslip.pdf")
+  })
+
+  it("is shown to every other operator, in the list and the CSV export", async () => {
+    const { app } = buildApp({ entries, publicDemo: false })
+    const body = await (await get(app, "/audit")).json()
+    const text = await (await get(app, "/audit/export.csv")).text()
+
+    expect(body.entries).toEqual(entries)
+    expect(text).toContain("payslip.pdf")
+  })
+})
+
 describe("auditEventName", () => {
   it("names a person's event after its type and group activity after its kind", () => {
     expect(auditEventName("account:2")).toBe("signed_in")
@@ -355,6 +377,8 @@ describe("auditEventName", () => {
       "plan_given",
       "gift_ended",
       "gift_expired",
+      "referral_refused",
+      "referral_revoked",
     ])
   })
 })

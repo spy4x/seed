@@ -9,10 +9,11 @@ import {
   createRateLimitMiddleware,
   type RateLimitContext,
   serveRemoteAddr,
-  userThenIp,
 } from "@spy4x/platform/rate-limit/hono"
+import { userThenVisitor } from "../services/client-ip.ts"
 import type { TokenApiContext } from "../routes/token-api.ts"
 import type { BlogUploadContext } from "../routes/admin/blog-videos.ts"
+import type { OperatorMcpContext } from "../routes/admin/operator-mcp.ts"
 
 /** The limits of the token API (`routes/token-api.ts`). Each answers 429 with `Retry-After`. */
 export interface TokenRateLimits {
@@ -60,8 +61,8 @@ export interface TokenRateLimitSettings {
 /**
  * Builds the token API's limits. The two request limits fail open when the store fails, as the normal auth limit
  * does: a token is 128 random bits, so the IP budget slows guessing but is not what stops it, and
- * the API keeps answering while Valkey is down. The client IP is read as the auth limits read it:
- * `X-Real-IP` from Traefik, else the connection's address.
+ * the API keeps answering while Valkey is down. The client IP is read as the auth limits read it
+ * (`visitorIp`).
  */
 export function createTokenRateLimits(settings: TokenRateLimitSettings): TokenRateLimits {
   const { windowMs, limit, clock, store, onStoreError } = settings
@@ -70,11 +71,13 @@ export function createTokenRateLimits(settings: TokenRateLimitSettings): TokenRa
       limit,
       onError: onStoreError,
     })
-  // A personal token on the token API, or a blog upload token on the upload routes
-  // (`routes/admin/blog-videos.ts`): both are UUIDs, so their budgets never meet.
+  // A personal token on the token API, a blog upload token on the upload routes
+  // (`routes/admin/blog-videos.ts`), or an operator token on the operator MCP server
+  // (`routes/admin/operator-mcp.ts`): all are UUIDs, so their budgets never meet.
   const tokenId = (_: Request, context: RateLimitContext<TokenApiContext>) =>
     ((context.get?.("apiToken") ??
-      (context as unknown as RateLimitContext<BlogUploadContext>).get?.("uploadToken")) as
+      (context as unknown as RateLimitContext<BlogUploadContext>).get?.("uploadToken") ??
+      (context as unknown as RateLimitContext<OperatorMcpContext>).get?.("operatorToken")) as
         | { id?: string }
         | undefined)?.id
   const refusals = createStoreLimiter(store(`ratelimit-api-token-refusal`), {
@@ -86,12 +89,12 @@ export function createTokenRateLimits(settings: TokenRateLimitSettings): TokenRa
     refusalAudit: async (key) => (await refusals.check(`api-token-refusal:${key}`)).allowed,
     failuresByIp: createRateLimitMiddleware(failOpen(`ratelimit-api-token-ip`), {
       remoteAddr: serveRemoteAddr,
-      keyResolver: userThenIp<TokenApiContext>(() => undefined, { trustedProxy: `x-real-ip` }),
+      keyResolver: userThenVisitor<TokenApiContext>(() => undefined),
       keyPrefix: `api-token-ip:`,
     }),
     byToken: createRateLimitMiddleware(failOpen(`ratelimit-api-token`), {
       remoteAddr: serveRemoteAddr,
-      keyResolver: userThenIp<TokenApiContext>(tokenId, { trustedProxy: `x-real-ip` }),
+      keyResolver: userThenVisitor<TokenApiContext>(tokenId),
       keyPrefix: `api-token:`,
     }),
   }

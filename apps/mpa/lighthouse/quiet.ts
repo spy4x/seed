@@ -25,7 +25,7 @@ const seconds = (ms: number) => `${Math.round(ms / 1000)} s`
 const round = (load: number) => Math.round(load * 100) / 100
 
 /**
- * Waits until the host's 1-minute load is below its thread count, so the full Lighthouse run
+ * Waits until the host's 1-minute load is below its thread count, so a Lighthouse run
  * measures the website, not the other jobs on the host: lab performance falls on a busy
  * CPU. Never throws: at the deadline it returns `quiet: false` and the run measures anyway, so a
  * real regression still fails the budget. Logs one line when it starts and one when it ends, each
@@ -57,15 +57,22 @@ export async function waitForQuietHost(deps: QuietHostDeps): Promise<QuietHostRe
   return { quiet, load, waitedMs }
 }
 
-// `deno run --allow-sys=loadavg quiet.ts`: run.sh waits here before the full run. Always exits 0.
+// `deno run --allow-sys=loadavg quiet.ts <deadline in seconds>`: run.sh waits here before every
+// run, 480 seconds before the full run and 180 before a pull request's quick run (a second
+// measurement waits in measure.ts). Exits 0 after the wait, whatever the load; a missing or
+// non-positive deadline is a mistake in run.sh and throws.
 if (import.meta.main) {
+  const deadlineSeconds = Number(Deno.args[0])
+  if (!(deadlineSeconds > 0)) {
+    throw new Error(`quiet.ts needs a deadline in seconds, not ${Deno.args[0]}`)
+  }
   await waitForQuietHost({
     readLoad: () => Deno.loadavg()[0],
     cpus: navigator.hardwareConcurrency,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => Date.now(),
     log: (line) => console.log(line),
-    deadlineMs: 8 * 60_000,
+    deadlineMs: deadlineSeconds * 1000,
     pollMs: 15_000,
   })
 }

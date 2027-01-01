@@ -182,6 +182,36 @@ Deno.test({
         expect((await repository.listForUser(userId, { limit: 10 })).groups.length).toBe(1)
       })
 
+      await t.step("ensureFirst opens no transaction for a user who has a group", async () => {
+        let begins = 0
+        const counting = new Proxy(sql, {
+          get(target, property, receiver) {
+            if (property === "begin") begins++
+            return Reflect.get(target, property, receiver)
+          },
+        })
+        const userId = await insertUser(sql)
+        const repository = new PostgresGroupRepository(counting)
+        await repository.ensureFirst({ id: uuidV7(), name: "Personal" }, userId)
+        expect(begins).toBe(1)
+        await repository.ensureFirst({ id: uuidV7(), name: "Personal" }, userId)
+        expect(begins).toBe(1)
+      })
+
+      await t.step("ensureFirst rejects a deleted user, with or without a group", async () => {
+        const repository = new PostgresGroupRepository(sql)
+        const withoutGroup = await insertUser(sql, new Date())
+        const withGroup = await insertUser(sql)
+        await repository.ensureFirst({ id: uuidV7(), name: "Personal" }, withGroup)
+        await sql`UPDATE users SET deleted_at = now() WHERE id = ${withGroup}`
+        for (const userId of [withoutGroup, withGroup, 2_000_000_000]) {
+          const error = await repository.ensureFirst({ id: uuidV7(), name: "Personal" }, userId)
+            .catch((caught: unknown) => caught)
+          expect(error).toBeInstanceOf(GroupError)
+          expect((error as GroupError).code).toBe("USER_NOT_ACTIVE")
+        }
+      })
+
       await t.step("concurrent exact shared create emits audit and outbox once", async () => {
         const repository = new PostgresGroupRepository(sql)
         const groupId = uuidV7()
@@ -346,6 +376,79 @@ Deno.test({
         expect(replay.created).toBe(false)
         expect(replay.group.changeSequence).toBe("1")
         expect(await groupSequences(sql, groupId)).toEqual({ next: "2", outbox: ["1"] })
+      })
+
+      const details = {
+        description: "Original",
+        color: "#112233",
+        emoji: "🌱",
+        timeZone: "Asia/Bangkok",
+      }
+      const changedDetails = {
+        description: "Changed",
+        color: "#445566",
+        emoji: "🌵",
+        timeZone: "Europe/Berlin",
+      }
+
+      for (const [field, value] of Object.entries(changedDetails)) {
+        await t.step(`a replayed create with another ${field} is a conflict`, async () => {
+          const repository = new PostgresGroupRepository(sql)
+          const input = { id: uuidV7(), name: "Detailed", ...details }
+          await repository.create(input, activeUserOne)
+
+          await expect(repository.create({ ...input, [field]: value }, activeUserOne))
+            .rejects.toMatchObject({ code: "ID_ALREADY_EXISTS" })
+
+          const [stored] = await sql`
+            SELECT description, color, emoji, time_zone FROM groups WHERE id = ${input.id}
+          `
+          expect(stored).toEqual(details)
+          expect(await groupSequences(sql, input.id)).toEqual({ next: "2", outbox: ["1"] })
+        })
+      }
+
+      for (const field of ["description", "color", "emoji"]) {
+        await t.step(`a replayed create that leaves out the ${field} is a conflict`, async () => {
+          const repository = new PostgresGroupRepository(sql)
+          const input = { id: uuidV7(), name: "Detailed", ...details }
+          await repository.create(input, activeUserOne)
+
+          await expect(repository.create({ ...input, [field]: undefined }, activeUserOne))
+            .rejects.toMatchObject({ code: "ID_ALREADY_EXISTS" })
+        })
+      }
+
+      await t.step("an identical replayed create with every detail succeeds", async () => {
+        const repository = new PostgresGroupRepository(sql)
+        const input = { id: uuidV7(), name: "Detailed", ...details }
+        await repository.create(input, activeUserOne)
+
+        const replay = await repository.create(input, activeUserOne)
+
+        expect(replay.created).toBe(false)
+        expect(replay.group.changeSequence).toBe("1")
+        expect(await groupSequences(sql, input.id)).toEqual({ next: "2", outbox: ["1"] })
+      })
+
+      await t.step("a replay without a time zone survives a new preferred zone", async () => {
+        const repository = new PostgresGroupRepository(sql)
+        const userId = await insertUser(sql)
+        await sql`
+          INSERT INTO user_preferences (user_id, value)
+          VALUES (${userId}, ${sql.json({ timeZone: "Asia/Tokyo" })})
+        `
+        const input = { id: uuidV7(), name: "Zoned" }
+        await repository.create(input, userId)
+        await sql`
+          UPDATE user_preferences SET value = ${sql.json({ timeZone: "Europe/Berlin" })}
+          WHERE user_id = ${userId}
+        `
+
+        const replay = await repository.create(input, userId)
+
+        expect(replay.created).toBe(false)
+        expect(replay.group.timeZone).toBe("Asia/Tokyo")
       })
 
       await t.step("a sign-up that rolls back leaves no outbox row to push", async () => {

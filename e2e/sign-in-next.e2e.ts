@@ -1,3 +1,4 @@
+import { seedNote } from "./fixtures/notes.ts"
 import type { APIRequestContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp } from "./fixtures/app.ts"
@@ -25,11 +26,7 @@ async function accountWithNote(api: APIRequestContext, email: string): Promise<s
   expect(signUp.ok(), await signUp.text()).toBe(true)
   const { groupId } = await (await api.get(`${apiBase}/api/groups/selected`)).json()
   const noteId = uuidV7()
-  const note = await api.post(`${apiBase}/api/groups/${groupId}/notes`, {
-    headers,
-    data: { id: noteId, title: "Shared link", body: "" },
-  })
-  expect(note.status(), await note.text()).toBe(201)
+  await seedNote(api, headers, { groupId, id: noteId, title: "Shared link", body: "" })
   return noteId
 }
 
@@ -127,6 +124,47 @@ test.describe("returning to the requested page after sign-in", () => {
       await page.locator("[data-e2e=auth-form-login]").fill(email)
       await page.locator("[data-e2e=auth-form-password]").fill(password)
       await submitTo(page, "/notes", "[data-e2e=note-new]")
+    } finally {
+      await cleanup(request, email, true)
+    }
+  })
+})
+
+test.describe("returning to an app's approval after sign-in", () => {
+  // `page.route` stands in for the API's approval page, and never sees a service worker's requests.
+  test.use({ serviceWorkers: "block" })
+
+  test("the approval opens with its query unchanged, and one that sends the person back shows the form", async ({ page, request }) => {
+    const email = `e2e-next-app-${uuidV7().slice(-8)}@example.com`
+    const approval = "/authorize?redirect_uri=https%3A%2F%2Fapp.example%2Fcb%3Fa%3D1%26b%3D2" +
+      "&scope=notes%3Aread+notes%3Awrite&state=aB3-_%2F%2B%3D"
+    const signIn = `/sign-in?${new URLSearchParams({ next: approval })}`
+    const visits: string[] = []
+    let sendsBack = false
+    await page.route(`${apiBase}/authorize?**`, (route) => {
+      visits.push(route.request().url())
+      return route.fulfill({
+        contentType: "text/html",
+        body: sendsBack ? `<script>location.replace("${signIn}")</script>` : "<h1>Approve</h1>",
+      })
+    })
+    await cleanup(request, email)
+    try {
+      await accountWithNote(request, email)
+
+      await gotoApp(page, signIn, page.locator("[data-e2e=auth-form-login]"))
+      await expect(page.getByText("Sign in to continue connecting the app.")).toBeVisible()
+      await page.locator("[data-e2e=auth-form-login]").fill(email)
+      await page.locator("[data-e2e=auth-form-password]").fill(password)
+      await submitTo(page, approval, "h1")
+      expect(visits).toEqual([`${apiBase}${approval}`])
+
+      // Signed in for the app, but not for the approval page: one more try, then the form.
+      sendsBack = true
+      await page.goto(signIn)
+      await expect.poll(() => visits.length).toBe(2)
+      await expect(page.locator("[data-e2e=auth-form-login]")).toBeVisible()
+      expect(visits).toHaveLength(2)
     } finally {
       await cleanup(request, email, true)
     }

@@ -3,7 +3,7 @@ import type { Context, MiddlewareHandler } from "hono"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import { PayloadTooLargeError, readBoundedBody } from "@spy4x/net/bounded-body"
 import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
-import type { Actor } from "@domain/identity"
+import { type Actor, GuestRefusalError } from "@domain/identity"
 import {
   IMPORT_FILE_MAX_BYTES,
   ImportCancelCommand,
@@ -16,6 +16,7 @@ import {
   ImportGetQuery,
   ImportListQuery,
   importMappingBodySchema,
+  ImportMayCreateQuery,
   ImportOptionsCommand,
   type ImportSummary,
   ImportUndoCommand,
@@ -29,9 +30,13 @@ import {
 import { readFeatureJson } from "@api/services/json-body.ts"
 import { actorFromAuth } from "../cqrs/actor.ts"
 import type { APIContext } from "../_types.ts"
+import type { OpenUploads } from "../middlewares/open-uploads.ts"
 import { importErrorResponse, ImportFeatureError } from "../features/imports/errors.ts"
 
 export interface ImportsRouteDependencies {
+  uploads: OpenUploads
+  isGuest(userId: number): Promise<boolean>
+  mayCreate(query: ImportMayCreateQuery): Promise<void>
   create(command: ImportCreateCommand): Promise<ImportSummary>
   list(query: ImportListQuery): Promise<{ imports: ImportSummary[] }>
   get(query: ImportGetQuery): Promise<ImportSummary>
@@ -40,13 +45,14 @@ export interface ImportsRouteDependencies {
   options(command: ImportOptionsCommand): Promise<ImportSummary>
   undo(command: ImportUndoCommand): Promise<ImportSummary>
   cancel(command: ImportCancelCommand): Promise<void>
-  /** See `NotesRouteDependencies.expectedOrigin`. */
+  /** The origin the browser sends; see `GroupsRouteDependencies.expectedOrigin`. */
   expectedOrigin?: string
 }
 
 /**
  * A group's imports, mounted at `/api/groups/:groupId/imports` (docs/imports.md). HTTP only, never
- * the socket: a file is an upload. Who may see and act is decided by the handlers, never here.
+ * the socket: a file is an upload. Who may see and act is decided by the handlers, never here; the
+ * upload asks them before it reads the file.
  *
  * - `POST /?kind=<kind>&name=<file name>&options=<JSON>` takes the file as the body, at most
  *   `IMPORT_FILE_MAX_BYTES`; 201 with the import, which a job then reads. `options` is optional,
@@ -73,18 +79,32 @@ export function createImportsRoute(dependencies: ImportsRouteDependencies): Hono
         new ImportFeatureError("REQUEST_ORIGIN_INVALID", "Mutation origin check failed"),
       ),
   })
+  const requireMayUpload: MiddlewareHandler<APIContext> = async (c, next) => {
+    const actor = actorOf(c)
+    if (await dependencies.isGuest(actor.userId)) throw new GuestRefusalError("upload")
+    const query = uploadQueryOf(c)
+    const fileName = parseImportFileName(query.name)
+    const options = parseImportOptions(c.req.query("options"))
+    await dependencies.mayCreate(
+      new ImportMayCreateQuery({
+        actor,
+        groupId: groupIdOf(c),
+        kind: query.kind,
+        fileName,
+        options,
+      }),
+    )
+    await next()
+  }
   return new Hono<APIContext>()
     .onError((error, c) => importErrorResponse(c, error))
     .use(requireAuthentication)
-    .post("/", requireSameOrigin, async (c) => {
+    .post("/", requireSameOrigin, requireMayUpload, dependencies.uploads.limit, async (c) => {
       const groupId = groupIdOf(c)
-      const query = parseImportRequest(importUploadQuerySchema, {
-        kind: c.req.query("kind"),
-        name: c.req.query("name"),
-      })
+      const query = uploadQueryOf(c)
       const fileName = parseImportFileName(query.name)
       const options = parseImportOptions(c.req.query("options"))
-      const file = await importUpload(await readFile(c))
+      const file = await importUpload(await readFile(c, dependencies.uploads.deadlineMs))
       const created = await dependencies.create(
         new ImportCreateCommand({
           actor: actorOf(c),
@@ -165,14 +185,14 @@ export function createImportsRoute(dependencies: ImportsRouteDependencies): Hono
 }
 
 /** The upload's bytes, at most {@link IMPORT_FILE_MAX_BYTES}; a declared larger body is not read. */
-async function readFile(c: Context<APIContext>): Promise<Uint8Array> {
+async function readFile(c: Context<APIContext>, deadlineMs: number): Promise<Uint8Array> {
   const tooLarge = () =>
     new ImportError(
       "FILE_TOO_LARGE",
       `The file is larger than ${IMPORT_FILE_MAX_BYTES / 1024 / 1024} MiB`,
     )
   try {
-    return await readBoundedBody(c.req.raw, { maxBytes: IMPORT_FILE_MAX_BYTES })
+    return await readBoundedBody(c.req.raw, { maxBytes: IMPORT_FILE_MAX_BYTES, deadlineMs })
   } catch (error) {
     if (error instanceof PayloadTooLargeError) throw tooLarge()
     throw new ImportError("IMPORT_REFUSED", `The file did not arrive whole. Try again.`)
@@ -193,6 +213,13 @@ function readJson(c: Context<APIContext>): Promise<unknown> {
 
 function actorOf(c: Context<APIContext>): Actor {
   return actorFromAuth(c.get("auth")!)
+}
+
+function uploadQueryOf(c: Context<APIContext>) {
+  return parseImportRequest(importUploadQuerySchema, {
+    kind: c.req.query("kind"),
+    name: c.req.query("name"),
+  })
 }
 
 function groupIdOf(c: Context<APIContext>): string {

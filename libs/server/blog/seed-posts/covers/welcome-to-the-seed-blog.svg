@@ -54,10 +54,6 @@
     <filter id="contact" x="-50%" y="-100%" width="200%" height="300%">
       <feGaussianBlur stdDeviation="5" />
     </filter>
-    <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency=".68" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix values="0 0 0 0 .20  0 0 0 0 .13  0 0 0 0 .26  .33 .33 .33 0 -.37" />
-    </filter>
   </defs>
 
   <path fill="url(#paper)" d="M0 0h1600v900H0z" />
@@ -182,5 +178,4 @@
   <path fill="#7d42ac" d="M406 663C445 657 484 640 514 684 470 696 438 681 406 663Z" />
   <path fill="#bc94df" d="M406 663C445 657 484 640 514 684Q474 661 406 663Z" />
   <path fill="none" stroke="#e2c5f3" stroke-width="2" d="M443 665Q482 666 513 684" />
-  <path d="M0 0h1600v900H0z" filter="url(#grain)" opacity=".21" />
 </svg>

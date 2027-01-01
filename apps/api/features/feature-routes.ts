@@ -1,6 +1,5 @@
 import type { Hono } from "hono"
 import type { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
-import type { GuestReminderKind } from "@domain/identity"
 import type { NotesSetup } from "@server/notes/setup.ts"
 import type { APIContext } from "../_types.ts"
 import { notesFeatureRoute } from "./notes/routes.ts"
@@ -15,12 +14,8 @@ export interface FeatureRouteContext {
   queryBus: Pick<QueryBus, `execute`>
   /** The secret that signs list cursors (`config.authCookieSecret`). */
   cursorSecret: string
-  /** The origin the browser sends; routes with writes check it when set. */
-  expectedOrigin?: string
   /** Whether the notes example is on (`NOTES`, `readNotesSetup`). */
   notes: NotesSetup
-  /** Records a one-time guest reminder, such as after a guest's first note. */
-  remindGuest(userId: number, kind: GuestReminderKind): Promise<void>
 }
 
 /**

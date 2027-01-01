@@ -12,13 +12,22 @@ import { render as draw } from "preact"
 import { act } from "preact/test-utils"
 import { renderToString } from "preact-render-to-string"
 import { Router } from "wouter-preact"
-import { BillingPeriod, FREE_PLAN_ID, type GroupBilling, PRO_PLAN_ID } from "@domain/billing"
+import {
+  BillingPeriod,
+  entitlementsOf,
+  FREE_PLAN_ID,
+  type GroupBilling,
+  PRO_PLAN_ID,
+  toGroupBilling,
+} from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import type { User } from "@domain/identity"
 import appEn from "@i18n/app/en.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
-import { invitationsStore } from "../state/invitations.ts"
+import { leaveGuard } from "../state/leave.ts"
+import { createInvitationsStore, invitationsStore } from "../state/invitations.ts"
+import { demoMode, demoSignUpUrl } from "../state/demo.ts"
 import { sessionState } from "../state/session.ts"
 import { InvitationNewView } from "./InvitationNewView.tsx"
 import { configureSelling } from "../native-app.ts"
@@ -32,6 +41,7 @@ const known = {
   updatedAt: "2026-10-02T00:00:00.000Z",
 }
 const strangerId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111999"
+const memberCap = entitlementsOf(FREE_PLAN_ID, true).limits.maxMembers!
 
 /** The page on the server for `groupId`: the router needs a path, because there is no `location`. */
 const render = (groupId: string) =>
@@ -75,7 +85,12 @@ describe("InvitationNewView", () => {
       expect(html).toContain("Inviting needs a sign-in method")
       expect(html).toContain(`href="/keep"`)
       expect(html).not.toContain("invitation-form")
+      demoMode.value = true
+      demoSignUpUrl.value = "https://app.example.com/sign-up"
+      expect(renderInvite()).toContain(`href="https://app.example.com/sign-up"`)
     } finally {
+      demoMode.value = false
+      demoSignUpUrl.value = null
       sessionState.value = { ...sessionState.value, user: null }
     }
   })
@@ -113,6 +128,35 @@ describe("InvitationNewView", () => {
     expect(html).not.toContain("page-back")
   })
 
+  it("warns before typing only for this group's known count at or above its member limit", () => {
+    const billing = toGroupBilling(null, GroupRole.OWNER, true, false, new Date(0), 0, memberCap)
+    const notice = 'data-e2e="plan-refusal"'
+    expect(renderInvite(GroupRole.OWNER)).not.toContain(notice)
+    billingStore.current.value = { groupId: known.id, billing }
+    const full = renderInvite(GroupRole.OWNER)
+    expect(full).toContain(notice)
+    expect(full.indexOf(notice)).toBeLessThan(full.indexOf('data-e2e="invitation-role"'))
+    expect(full).toContain(`/groups/${known.id}/billing`)
+    billingStore.current.value = { groupId: strangerId, billing }
+    expect(renderInvite(GroupRole.OWNER)).not.toContain(notice)
+    for (
+      const change of [
+        { membersUsed: memberCap - 1 },
+        { membersUsed: null },
+        { enabled: false },
+        { planId: PRO_PLAN_ID },
+      ]
+    ) {
+      billingStore.current.value = { groupId: known.id, billing: { ...billing, ...change } }
+      expect(renderInvite(GroupRole.OWNER)).not.toContain(notice)
+    }
+    billingStore.current.value = {
+      groupId: known.id,
+      billing: { ...billing, membersUsed: memberCap + 1 },
+    }
+    expect(renderInvite(GroupRole.OWNER)).toContain(notice)
+  })
+
   it("offers invitations for viewers only while the group's plan lacks roles, and every role until the plan is read", () => {
     groupsStore.groups.value = [known]
     const plan = (planId: string): GroupBilling => ({
@@ -126,9 +170,17 @@ describe("InvitationNewView", () => {
       hasCustomer: false,
       trialEnd: null,
       notice: null,
+      owned: false,
       seatPrice: null,
+      founding: false,
+      foundingOffer: null,
       period: null,
       gift: null,
+      referralCode: null,
+      products: [],
+      purchases: [],
+      notesUsed: null,
+      membersUsed: null,
     })
     const hint = appEn["GroupInvitations.viewersOnly"]
 
@@ -156,9 +208,17 @@ describe("InvitationNewView", () => {
         hasCustomer: true,
         trialEnd: null,
         notice: null,
+        owned: false,
         seatPrice: { seats: 2, amount: 900, currency: "EUR", period: BillingPeriod.Monthly },
+        founding: false,
+        foundingOffer: null,
         period: BillingPeriod.Monthly,
         gift: null,
+        referralCode: null,
+        products: [],
+        purchases: [],
+        notesUsed: null,
+        membersUsed: null,
       },
     }
     const box = (html: string) => html.match(/<input[^>]*name="acceptSeatPrice"[^>]*>/)?.[0] ?? ""
@@ -181,6 +241,38 @@ describe("InvitationNewView", () => {
     const other = renderInvite(GroupRole.OWNER)
     expect(other).toContain("That address is not valid")
     expect(other).not.toContain(`id="invitation-seat-price-error"`)
+  })
+
+  it("shows an unreachable server, a lost role and a rate limit under the form, not at the address", () => {
+    const email = (html: string) => html.match(/<input[^>]*name="email"[^>]*>/)?.[0] ?? ""
+    const refusals = [
+      { message: { key: "GroupInvitations.unreachable" }, code: null },
+      { message: "Your role no longer lets you invite", code: "ROLE_INSUFFICIENT" },
+      { message: "Too many requests, wait a minute", code: "RATE_LIMITED" },
+    ]
+    for (const { message, code } of refusals) {
+      invitationsStore.createError.value = { message, code, plan: null, atEmail: false }
+      const html = renderInvite(GroupRole.OWNER)
+      const under = html.indexOf(`data-e2e="invitation-error"`)
+      expect(under).toBeGreaterThan(html.indexOf(`name="email"`))
+      expect(html.slice(under, html.indexOf(`data-e2e="invitation-create"`))).toContain(
+        typeof message === "string" ? message : appEn["GroupInvitations.unreachable"],
+      )
+      expect(email(html)).not.toContain("aria-invalid")
+    }
+  })
+
+  it("shows a refusal the API ties to the email field at the address", () => {
+    invitationsStore.createError.value = {
+      message: "The e-mail address is invalid",
+      code: "INVALID_REQUEST",
+      plan: null,
+      atEmail: true,
+    }
+    const html = renderInvite(GroupRole.OWNER)
+    expect(html.match(/<input[^>]*name="email"[^>]*>/)?.[0]).toContain("aria-invalid")
+    expect(html.match(/The e-mail address is invalid/g)).toHaveLength(1)
+    expect(html).not.toContain(`data-e2e="invitation-error"`)
   })
 
   it("shows a refusal for the creator's unverified address above the buttons with a way to the profile, not at the invitee's address", () => {
@@ -240,9 +332,17 @@ describe("InvitationNewView", () => {
           hasCustomer: true,
           trialEnd: null,
           notice: null,
+          owned: false,
           seatPrice: { seats: 2, amount: 900, currency: "EUR", period: BillingPeriod.Monthly },
+          founding: false,
+          foundingOffer: null,
           period: BillingPeriod.Monthly,
           gift: null,
+          referralCode: null,
+          products: [],
+          purchases: [],
+          notesUsed: null,
+          membersUsed: null,
         },
       }
     }
@@ -296,7 +396,7 @@ describe("InvitationNewView", () => {
 
 describe("InvitationNewView in the browser", () => {
   const window = new Window({ url: `http://app.localhost/groups/${known.id}/invitations/new` })
-  const NAMES = ["document", "location", "history", "getComputedStyle"] as const
+  const NAMES = ["document", "location", "history", "getComputedStyle", "FormData"] as const
   const own = Object.fromEntries(
     NAMES.map((name) => [name, (globalThis as Record<string, unknown>)[name]]),
   )
@@ -310,6 +410,7 @@ describe("InvitationNewView in the browser", () => {
     // the page's style.
     Object.assign(globalThis, {
       document: window.document,
+      FormData: window.FormData,
       location: window.location,
       history: window.history,
       getComputedStyle: window.getComputedStyle.bind(window),
@@ -342,12 +443,111 @@ describe("InvitationNewView in the browser", () => {
     invitationsStore.reset()
   })
 
-  async function mount(): Promise<void> {
+  async function mount(beforeEffects?: () => Promise<void>): Promise<void> {
     groupsStore.groups.value = [known]
     root = window.document.createElement("div") as unknown as HTMLElement
     window.document.body.appendChild(root as never)
-    await act(() => draw(<InvitationNewView groupId={known.id} />, root!))
+    await act(() => {
+      draw(<InvitationNewView groupId={known.id} />, root!)
+      return beforeEffects?.()
+    })
   }
+
+  it("creates a link for this group on the first click before passive effects run", async () => {
+    const own = { ...invitationsStore }
+    const posts: string[] = []
+    const store = createInvitationsStore({
+      fetch: (url, init) => {
+        if (init?.method === "POST") {
+          posts.push(url)
+          return Promise.resolve(Response.json({ token: "first", mailSent: false }))
+        }
+        return Promise.resolve(Response.json({ invitations: [] }))
+      },
+    })
+    Object.assign(invitationsStore, store)
+    try {
+      await mount(async () => {
+        root!.querySelector<HTMLButtonElement>("[data-e2e=invitation-create]")!.click()
+        // EnhancedForm calls onSubmit in a microtask, before the browser runs passive effects.
+        await Promise.resolve()
+      })
+      expect(posts).toEqual([`/api/groups/${known.id}/invitations`])
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+      expect(root!.textContent).toContain("http://app.localhost/invite/first")
+    } finally {
+      await act(() => draw(null, root!))
+      Object.assign(invitationsStore, own)
+    }
+  })
+
+  it("keeps the draft and focus when the group fills, then focuses only the server refusal", async () => {
+    await mount()
+    const email = document.querySelector<HTMLInputElement>("[data-e2e=invitation-email]")!
+    email.focus()
+    await act(() => {
+      invitationsStore.draft.value = { ...invitationsStore.draft.value, email: "ann@example.com" }
+    })
+    await act(() => {
+      billingStore.current.value = {
+        groupId: known.id,
+        billing: toGroupBilling(null, GroupRole.ADMIN, true, false, new Date(0), 0, memberCap),
+      }
+    })
+    const notice = "[data-e2e=plan-refusal]"
+    expect(root!.querySelector(`[role=status] ${notice} [data-e2e=plan-refusal-ask-owner]`))
+      .not.toBeNull()
+    expect(document.activeElement?.getAttribute("data-e2e")).toBe("invitation-email")
+    expect(email.value).toBe("ann@example.com")
+    const create = invitationsStore.create
+    invitationsStore.create = () => {
+      invitationsStore.createError.value = {
+        code: "PLAN_LIMIT_REACHED",
+        message: "Full.",
+        plan: {
+          code: "PLAN_LIMIT_REACHED",
+          entitlement: "maxMembers",
+          limit: 2,
+          canUpgrade: false,
+        },
+      }
+      return Promise.resolve(false)
+    }
+    try {
+      await act(async () => {
+        root!.querySelector<HTMLButtonElement>("[data-e2e=invitation-create]")!.click()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    } finally {
+      invitationsStore.create = create
+    }
+    expect(root!.querySelectorAll(notice)).toHaveLength(1)
+    expect(root!.querySelector(notice)!.textContent).toContain("2 members")
+    expect(document.activeElement?.getAttribute("data-e2e")).toBe("plan-refusal")
+  })
+
+  it(`asks before a shortcut or the palette leaves an unsaved invitation`, async () => {
+    await mount()
+    await act(() => {
+      invitationsStore.draft.value = { ...invitationsStore.draft.value, email: `ann@example.com` }
+    })
+    const visits: string[] = []
+    const leave = () => act(() => leaveGuard.navigate(() => visits.push(`/profile`)))
+    await leave()
+    expect(visits).toEqual([])
+
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-cancel]`)!.click()
+    )
+    expect(visits).toEqual([])
+    expect(invitationsStore.draft.value.email).toBe(`ann@example.com`)
+
+    await leave()
+    await act(() =>
+      document.querySelector<HTMLElement>(`[data-e2e=confirm-dialog-confirm]`)!.click()
+    )
+    expect(visits).toEqual([`/profile`])
+  })
 
   it("forgets the new link and the form when the page is left, so the link is shown once", async () => {
     await mount()
@@ -387,9 +587,17 @@ describe("InvitationNewView in the browser", () => {
         hasCustomer: false,
         trialEnd: null,
         notice: null,
+        owned: false,
         seatPrice: null,
+        founding: false,
+        foundingOffer: null,
         period: null,
         gift: null,
+        referralCode: null,
+        products: [],
+        purchases: [],
+        notesUsed: null,
+        membersUsed: null,
       },
     }
     await mount()

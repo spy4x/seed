@@ -8,18 +8,39 @@ import {
   type ManagedSocket,
   NotifyStatus,
   RealtimeRequestError,
+  type TimerHandle,
 } from "@spy4x/realtime"
 import { createOperationDispatcher, type Operations } from "@spy4x/realtime/operations"
-import { GROUP_AGGREGATE, GroupError } from "@domain/groups"
-import { AccessError, type Actor, PictureError, userChangeGroupId } from "@domain/identity"
+import { GROUP_AGGREGATE, GroupBusyError, GroupError, GROUPS_RECOVERY_ID } from "@domain/groups"
+import {
+  AccessError,
+  type Actor,
+  guestRefusal,
+  GuestRefusalError,
+  PictureError,
+  userChangeGroupId,
+} from "@domain/identity"
 import { AttachmentError } from "@domain/attachments"
 import { NoteError, NoteVersionConflictError } from "@domain/notes"
 import { TagError, TagVersionConflictError } from "@domain/tags"
 import { PlanError, toPlanRefusal } from "@domain/billing"
+import { FeedbackError } from "@domain/feedback"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import { FilesOffError } from "@server/files/files.ts"
-import { actorFromAuth } from "../cqrs/actor.ts"
+import { PushRegistrationLimitError } from "@server/push/push-token-store.ts"
+import { actorFromAuth, type Connection, rememberConnection } from "../cqrs/actor.ts"
+import { ATTACHMENT_ERROR_DEFINITIONS } from "../features/attachments/errors.ts"
+import { FEEDBACK_ERROR_DEFINITIONS } from "../features/feedback/errors.ts"
+import { GROUP_ERROR_DEFINITIONS } from "../features/groups/errors.ts"
+import { NOTE_ERROR_DEFINITIONS } from "../features/notes/errors.ts"
+import { PICTURE_ERROR_DEFINITIONS } from "../features/profile/errors.ts"
+import { TAG_ERROR_DEFINITIONS } from "../features/tags/errors.ts"
 import type { OperationCaller } from "../middlewares/operation-rate-limits.ts"
+import {
+  codeForStatus,
+  IDEMPOTENCY_ERROR_DEFINITIONS,
+  idempotencyReason,
+} from "./error-response.ts"
 import type { AppAuthState } from "./sign-in.ts"
 
 /** WebSocket close code "policy violation": the session may no longer use the connection. */
@@ -39,9 +60,9 @@ export interface RealtimeOptions {
    * access stops getting the group's hints.
    */
   memberUserIds(groupId: string): Promise<readonly number[]>
-  /** The table the socket serves; the call route is given the same object. */
+  /** The table the socket serves: the call route's, with the large answers counted. */
   operations: Operations<Actor>
-  /** Tells the operation budget who sent each call (`OperationRateLimits.identify`). */
+  /** Tells the operation budget and the open reads limit who sent each call. */
   identify?(actor: Actor, caller: OperationCaller): Actor
   /** Called with every failure the socket hides from the client. */
   log(...data: unknown[]): void
@@ -54,7 +75,11 @@ interface LiveSocket {
   userId: number
   /** The client address the upgrade came from, as `signUpClient` reads it. */
   client?: string
+  /** The address and browser the upgrade came from, for the audit of what the socket changes. */
+  connection?: Connection
   socket: ManagedSocket
+  /** The operator, when the socket's session is a read-only "view as" session: read at attach. */
+  viewAs?: { operatorId: number }
 }
 
 /**
@@ -67,40 +92,76 @@ interface LiveSocket {
  */
 export function toRequestError(error: unknown): RealtimeRequestError | null {
   if (error instanceof RealtimeRequestError) return error
+  if (error instanceof GroupBusyError) return new RealtimeRequestError(`timeout`, error.message)
   if (error instanceof GroupError) {
-    return new RealtimeRequestError(GROUP_ERROR_CODES[error.code], error.message, {
-      code: error.code,
-    }, { reason: error.code, fields: error.fields })
+    return new RealtimeRequestError(
+      codeForStatus(GROUP_ERROR_DEFINITIONS[error.code].status),
+      error.message,
+      {
+        code: error.code,
+      },
+      { reason: error.code, fields: error.fields },
+    )
   }
   if (error instanceof NoteError) {
     // A version conflict names the version the note is at now, so the client can reread it.
     const details = error instanceof NoteVersionConflictError
       ? { code: error.code, currentVersion: error.currentVersion }
       : { code: error.code }
-    return new RealtimeRequestError(NOTE_ERROR_CODES[error.code], error.message, details, {
-      reason: error.code,
-      fields: error.fields,
-    })
+    return new RealtimeRequestError(
+      codeForStatus(NOTE_ERROR_DEFINITIONS[error.code].status),
+      error.message,
+      details,
+      {
+        reason: error.code,
+        fields: error.fields,
+      },
+    )
   }
   if (error instanceof TagError) {
     const details = error instanceof TagVersionConflictError
       ? { code: error.code, currentVersion: error.currentVersion }
       : { code: error.code }
-    return new RealtimeRequestError(TAG_ERROR_CODES[error.code], error.message, details, {
-      reason: error.code,
-      fields: error.fields,
-    })
+    return new RealtimeRequestError(
+      codeForStatus(TAG_ERROR_DEFINITIONS[error.code].status),
+      error.message,
+      details,
+      {
+        reason: error.code,
+        fields: error.fields,
+      },
+    )
   }
   if (error instanceof AttachmentError) {
-    return new RealtimeRequestError(ATTACHMENT_ERROR_CODES[error.code], error.message, {
-      code: error.code,
-      limit: error.limit,
-    }, { reason: error.code })
+    return new RealtimeRequestError(
+      codeForStatus(ATTACHMENT_ERROR_DEFINITIONS[error.code].status),
+      error.message,
+      {
+        code: error.code,
+        limit: error.limit,
+      },
+      { reason: error.code },
+    )
   }
   if (error instanceof PictureError) {
-    return new RealtimeRequestError(PICTURE_ERROR_CODES[error.code], error.message, {
-      code: error.code,
-    }, { reason: error.code, fields: error.fields })
+    return new RealtimeRequestError(
+      codeForStatus(PICTURE_ERROR_DEFINITIONS[error.code].status),
+      error.message,
+      {
+        code: error.code,
+      },
+      { reason: error.code, fields: error.fields },
+    )
+  }
+  if (error instanceof FeedbackError) {
+    return new RealtimeRequestError(
+      codeForStatus(FEEDBACK_ERROR_DEFINITIONS[error.code].status),
+      error.message,
+      {
+        code: error.code,
+      },
+      { reason: error.code, fields: error.fields },
+    )
   }
   if (error instanceof FilesOffError) {
     // Not `internal`: a client retries that, and asking again will not turn the files on.
@@ -114,108 +175,74 @@ export function toRequestError(error: unknown): RealtimeRequestError | null {
       reason: error.code,
     })
   }
+  if (error instanceof GuestRefusalError) {
+    const { error: refusal } = guestRefusal(error.action)
+    return new RealtimeRequestError(refusal.code, refusal.message, refusal.details, refusal)
+  }
+  if (error instanceof PushRegistrationLimitError) {
+    return new RealtimeRequestError("rate_limited", error.message)
+  }
   if (error instanceof AccessError) {
-    return new RealtimeRequestError("unauthorized", error.message, { code: error.code }, {
+    // A view-as session stays signed in: only the write is refused.
+    const code = error.code === "VIEW_ONLY" ? "forbidden" : "unauthorized"
+    return new RealtimeRequestError(code, error.message, { code: error.code }, {
       reason: error.code,
     })
   }
   if (error instanceof IdempotencyError) {
     // A command class name over the limit is a server bug, so it is answered as an unexpected error.
-    if (error.code === "INVALID_COMMAND") return null
-    const code = error.code === "INVALID_KEY" ? "bad_request" : "conflict"
-    return new RealtimeRequestError(code, error.message, { code: error.code }, {
-      reason: IDEMPOTENCY_REASONS[error.code],
-    })
+    const reason = idempotencyReason(error)
+    if (!reason) return null
+    return new RealtimeRequestError(
+      codeForStatus(IDEMPOTENCY_ERROR_DEFINITIONS[reason].status),
+      error.message,
+      { code: error.code },
+      { reason },
+    )
   }
   return null
 }
 
-/** The REST routes' names for the idempotency refusals, so both transports give one reason. */
-const IDEMPOTENCY_REASONS = {
-  INVALID_KEY: "IDEMPOTENCY_KEY_INVALID",
-  KEY_REUSED: "IDEMPOTENCY_KEY_REUSED",
-  IN_PROGRESS: "IDEMPOTENCY_IN_PROGRESS",
-} as const
+/**
+ * Users owed a recovery hint, sent in batches every 100 ms over up to three seconds, on one timer.
+ * Adding again keeps those still waiting in place and puts served ones back at the end.
+ */
+class RecoveryQueue {
+  readonly #pending = new Set<string>()
+  #timer?: TimerHandle
+  #batch = 0
 
-const GROUP_ERROR_CODES: Record<
-  GroupError["code"],
-  "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict"
-> = {
-  GROUP_NOT_FOUND: "not_found",
-  GROUP_SUBSCRIBED: "conflict",
-  ID_ALREADY_EXISTS: "conflict",
-  INVALID_CURSOR: "bad_request",
-  INVALID_REQUEST: "bad_request",
-  LAST_GROUP: "conflict",
-  LAST_OWNER: "conflict",
-  MEMBER_NOT_FOUND: "not_found",
-  NAME_MISMATCH: "bad_request",
-  NOTHING_TO_MOVE: "conflict",
-  PASSWORD_INVALID: "bad_request",
-  ROLE_INSUFFICIENT: "forbidden",
-  SAME_GROUP: "bad_request",
-  SUBSCRIPTION_RENEWS: "conflict",
-  USER_NOT_ACTIVE: "unauthorized",
-}
+  constructor(
+    private readonly clock: Clock,
+    private readonly send: (userId: string) => void,
+  ) {}
 
-const NOTE_ERROR_CODES: Record<
-  NoteError["code"],
-  "bad_request" | "forbidden" | "not_found" | "conflict" | "rate_limited"
-> = {
-  GROUP_NOT_FOUND: "not_found",
-  ID_ALREADY_EXISTS: "conflict",
-  INVALID_CURSOR: "bad_request",
-  INVALID_REQUEST: "bad_request",
-  NOTE_NOT_FOUND: "not_found",
-  ROLE_INSUFFICIENT: "forbidden",
-  SAME_GROUP: "bad_request",
-  SEARCH_RATE_LIMITED: "rate_limited",
-  VERSION_CONFLICT: "conflict",
-}
+  add(userIds: Iterable<string>): void {
+    const pending = this.#pending
+    for (const id of userIds) pending.add(id)
+    this.#batch = Math.ceil(pending.size / 30)
+    if (!pending.size || this.#timer) return
 
-const ATTACHMENT_ERROR_CODES: Record<
-  AttachmentError["code"],
-  "bad_request" | "not_found" | "conflict" | "rate_limited"
-> = {
-  ATTACHMENT_NOT_FOUND: "not_found",
-  FILE_CONTENT: "bad_request",
-  FILE_MISSING: "bad_request",
-  FILE_TOO_LARGE: "bad_request",
-  FILE_TYPE: "bad_request",
-  INVALID_REQUEST: "bad_request",
-  RECORD_FULL: "conflict",
-  UPLOADS_PENDING: "conflict",
-  UPLOAD_BUDGET: "rate_limited",
-  UPLOAD_NOT_FOUND: "not_found",
-}
+    const users = pending.values()
+    const timer = this.clock.setInterval(() => {
+      for (let i = 0; i < this.#batch; i++) {
+        const { value: id, done } = users.next()
+        if (done) break
+        pending.delete(id)
+        this.send(id)
+      }
+      if (!pending.size) {
+        this.clock.clearInterval(timer)
+        this.#timer = undefined
+      }
+    }, 100)
+    this.#timer = timer
+  }
 
-const PICTURE_ERROR_CODES: Record<
-  PictureError["code"],
-  "bad_request" | "not_found" | "conflict" | "rate_limited"
-> = {
-  FILE_CONTENT: "bad_request",
-  FILE_MISSING: "bad_request",
-  FILE_TOO_LARGE: "bad_request",
-  FILE_TYPE: "bad_request",
-  INVALID_REQUEST: "bad_request",
-  PICTURE_NOT_FOUND: "not_found",
-  UPLOADS_PENDING: "conflict",
-  UPLOAD_BUDGET: "rate_limited",
-  UPLOAD_NOT_FOUND: "not_found",
-}
-
-const TAG_ERROR_CODES: Record<
-  TagError["code"],
-  "bad_request" | "forbidden" | "not_found" | "conflict"
-> = {
-  GROUP_NOT_FOUND: "not_found",
-  ID_ALREADY_EXISTS: "conflict",
-  INVALID_REQUEST: "bad_request",
-  ROLE_INSUFFICIENT: "forbidden",
-  TAG_LIMIT_REACHED: "conflict",
-  TAG_NAME_TAKEN: "conflict",
-  TAG_NOT_FOUND: "not_found",
-  VERSION_CONFLICT: "conflict",
+  cancel(): void {
+    if (this.#timer) this.clock.clearInterval(this.#timer)
+    this.#pending.clear()
+  }
 }
 
 /**
@@ -240,6 +267,8 @@ const TAG_ERROR_CODES: Record<
  *   is authorized again anyway.
  * - **A user's own change reaches their other tabs.** {@link notifyUserChange} sends a hint for the
  *   profile or push devices to every socket of that user.
+ * - **A gap in Postgres notifications is made up.** {@link refreshInboxes} and {@link refreshGroups}
+ *   tell every connected user's pages to read again, spread over a few seconds.
  */
 export class Realtime {
   readonly registry: ConnectionRegistry
@@ -247,10 +276,22 @@ export class Realtime {
   readonly #clock: Clock
   readonly #live = new Map<string, LiveSocket>()
   readonly #notifier: AggregateNotifier
+  readonly #inboxes: RecoveryQueue
+  readonly #groups: RecoveryQueue
 
   constructor(options: RealtimeOptions) {
     this.#options = options
     this.#clock = options.clock ?? createSystemClock()
+    this.#inboxes = new RecoveryQueue(this.#clock, (id) => this.notifyUserChange(Number(id)))
+    this.#groups = new RecoveryQueue(this.#clock, (id) =>
+      this.registry.sendToUser(
+        id,
+        createHint({
+          groupId: GROUPS_RECOVERY_ID,
+          aggregate: GROUP_AGGREGATE,
+          sequence: this.#clock.now(),
+        }),
+      ))
     this.registry = new ConnectionRegistry({
       clock: this.#clock,
       onRequestError: (error, context) =>
@@ -286,12 +327,25 @@ export class Realtime {
   /**
    * Adopts a socket that passed the upgrade checks. Returns `false` when the user already holds
    * the most sockets the registry allows; the socket is then closed. `client` is the address the
-   * upgrade came from; a guest's calls spend that address's operation budget.
+   * upgrade came from; a guest's calls spend that address's operation budget. `connection` is what
+   * the commands sent on this socket record of their sender.
    */
-  attach(socket: ManagedSocket, auth: AppAuthState, client?: string): boolean {
+  attach(
+    socket: ManagedSocket,
+    auth: AppAuthState,
+    client?: string,
+    connection?: Connection,
+  ): boolean {
     const handle = this.registry.attach(String(auth.user.id), socket)
     if (!handle) return false
-    this.#live.set(handle.id, { sessionId: auth.session.id, userId: auth.user.id, client, socket })
+    this.#live.set(handle.id, {
+      sessionId: auth.session.id,
+      userId: auth.user.id,
+      client,
+      connection,
+      socket,
+      viewAs: auth.viewAs,
+    })
     return true
   }
 
@@ -326,9 +380,17 @@ export class Realtime {
     return closed
   }
 
-  /** Runs {@link revalidate} for everyone every `intervalMs`. Returns a function that stops it. */
+  /**
+   * Runs {@link revalidate} for everyone every `intervalMs`, skipping a tick while the last sweep
+   * still runs, so a slow database never piles sweeps up. Returns a function that stops it.
+   */
   startRevalidation(intervalMs: number): () => void {
-    const timer = this.#clock.setInterval(() => void this.revalidate(), intervalMs)
+    let running = false
+    const timer = this.#clock.setInterval(() => {
+      if (running) return
+      running = true
+      void this.revalidate().finally(() => running = false)
+    }, intervalMs)
     return () => this.#clock.clearInterval(timer)
   }
 
@@ -385,6 +447,24 @@ export class Realtime {
   }
 
   /**
+   * Postgres does not replay missed notifications. Spread the open users' pulls over up to
+   * three seconds. Another gap adds already served users back at the end without delaying
+   * those still waiting. The registry delivers only to sockets still open at send time.
+   */
+  refreshInboxes(): void {
+    this.#inboxes.add(this.registry.userIds())
+  }
+
+  /**
+   * The same for the group listeners: each connected user's pages are told to read their groups
+   * again. Membership is never consulted, because a person removed during the gap must hear it too,
+   * and the hint names no group.
+   */
+  refreshGroups(): void {
+    this.#groups.add(this.registry.userIds())
+  }
+
+  /**
    * A snapshot of one user's live sockets, found through the registry's per-user index instead of
    * a scan of every socket, or of everyone's when `userId` is omitted. A snapshot, because closing
    * a socket removes it from `#live` while the caller still iterates.
@@ -399,8 +479,10 @@ export class Realtime {
     return sockets
   }
 
-  /** Closes every socket and stops the registry's timers. */
+  /** Closes every socket, cancels pending inbox hints and stops the registry's timers. */
   shutdown(): void {
+    this.#inboxes.cancel()
+    this.#groups.cancel()
     this.registry.shutdown()
   }
 
@@ -417,9 +499,11 @@ export class Realtime {
       this.#clock.setTimeout(() => live.socket.close(POLICY_CLOSE_CODE, REVOKED_REASON), 0)
       return null
     }
-    const actor = actorFromAuth(auth)
+    const actor = actorFromAuth({ ...auth, viewAs: live.viewAs })
+    if (live.connection) rememberConnection(actor, live.connection)
     if (live.client === undefined) return actor
-    const caller = { guest: Boolean(auth.user.guestSince), client: live.client }
+    const guest = Boolean(auth.user.guestSince)
+    const caller = { guest, client: live.client, socket: live.socket }
     return this.#options.identify?.(actor, caller) ?? actor
   }
 }

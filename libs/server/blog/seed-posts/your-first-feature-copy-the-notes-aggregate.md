@@ -3,7 +3,7 @@ slug: your-first-feature-copy-the-notes-aggregate
 language: en
 title: "Your first feature in Seed: copy the notes aggregate"
 seoTitle: "Add a feature to Seed: copy the notes aggregate"
-description: How to add your first feature to a Seed SaaS. Copy the notes aggregate layer by layer, from the domain and the migration to the screens, tests and admin view.
+description: How to add your first feature to a Seed SaaS. Copy the notes aggregate layer by layer, from the domain and migration to the screens, tests and admin view.
 tldr:
   - A feature in Seed is an aggregate, and notes are the worked example to copy.
   - "Nine steps: domain, migration, repository, handlers, transports, screens, SPA, tests, admin."
@@ -87,6 +87,9 @@ One per command and query: read the actor's role, run the rule, call the reposit
 
 List the operations once. The socket and `POST /api/call/<name>` both serve that list. A new
 aggregate writes only a list route, with no REST route per command.
+
+To let Claude read tasks, [add an MCP tool for your feature](/blog/add-mcp-server-to-your-app)
+that calls the same query handler.
 
 ### 6. Screens, in `libs/ui/`
 

@@ -50,6 +50,12 @@ Deno.test("the MPA serves MPA_DOMAIN only and never takes the SPA's DOMAIN", asy
   expect(label(mpa, `${router}.priority`), "nothing to outrank on its own host").toBeUndefined()
 })
 
+Deno.test("the MPA's router compresses its pages, so a product without a CDN sends them small", async () => {
+  const { mpa } = await services()
+  expect(label(mpa, "traefik.http.routers.mpa-${PROJECT}.middlewares")).toBe("compress-${PROJECT}")
+  expect(label(mpa, "traefik.http.middlewares.compress-${PROJECT}.compress")).toBe("true")
+})
+
 Deno.test("the MPA learns its own host, or it would refuse its own forms", async () => {
   const { mpa } = await services()
   expect(mpa?.environment).toContain("MPA_DOMAIN=${MPA_DOMAIN:-}")

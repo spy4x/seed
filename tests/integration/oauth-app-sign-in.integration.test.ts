@@ -20,7 +20,7 @@ import { memoryAppHandOff } from "./app-hand-off.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Google sign-in started in the Android app (#1420): the provider's pages run in the phone's
+ * Google sign-in started in the Android app: the provider's pages run in the phone's
  * browser (a Custom Tab), the callback hands the cookies to the app through a code on the app link,
  * and the app redeems the code with its PKCE verifier. Real routes and sign-in against a real
  * Postgres; Google is a fake `fetch`, and the hand-off store keeps its codes in memory.
@@ -157,12 +157,12 @@ function browser({ app }: App) {
     post: (path: string, body: unknown = {}) => send("POST", path, body),
     /**
      * Runs a Google flow as the app starts it, `query` added to the start page, and comes back as
-     * the person `code` names, or with `state` when given. Returns the callback's answer.
+     * the person `code` names. Returns the callback's answer.
      */
-    async through(query: string, code = "ada", state?: string): Promise<Response> {
+    async through(query: string, code = "ada"): Promise<Response> {
       const at = (await send("GET", `/auth/google/start?${query}`)).headers.get("location")
       if (!at) throw new Error(`the Google flow did not start`)
-      state ??= new URL(at).searchParams.get("state")!
+      const state = new URL(at).searchParams.get("state")
       return await send("GET", `/auth/google/callback?code=${code}&state=${state}`)
     },
   }
@@ -188,11 +188,11 @@ async function pkce(): Promise<{ verifier: string; challenge: string }> {
  */
 async function appFlow(
   tab: Browser,
-  options: { next?: string; state?: string } = {},
+  options: { next?: string; code?: string } = {},
 ): Promise<{ code: string; verifier: string }> {
   const { verifier, challenge } = await pkce()
   const query = new URLSearchParams({ app: challenge, ...(options.next && { next: options.next }) })
-  const link = new URL(target(await tab.through(`${query}`, "ada", options.state)), ORIGIN)
+  const link = new URL(target(await tab.through(`${query}`, options.code)), ORIGIN)
   expect(link.pathname).toBe("/app-sign-in")
   return { code: link.searchParams.get("code")!, verifier }
 }
@@ -291,7 +291,7 @@ Deno.test("an app flow that fails hands the app the sign-in page's notice and no
     const app = buildApp(sql)
     const webview = browser(app)
 
-    const { code, verifier } = await appFlow(browser(app), { state: "not-the-flows-state" })
+    const { code, verifier } = await appFlow(browser(app), { code: "nobody" })
 
     const redeemed = await webview.post("/auth/app-sign-in", { code, verifier })
     expect(redeemed.headers.getSetCookie()).toEqual([])

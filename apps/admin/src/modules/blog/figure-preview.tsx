@@ -6,17 +6,17 @@ import {
   type BlogProblem,
   checkBlogFigure,
 } from "@domain/blog"
-import type { BlogPreview, BlogPreviewPart } from "@ui/admin-blog-editor.tsx"
+import type { BlogPreview, BlogPreviewPart } from "@ui/admin/blog-editor.tsx"
 import siteEn from "@i18n/site/en.ts"
 import {
   figureMessages,
   islandProps,
   type PostFigureModule,
   postFigures,
-} from "../../../../mpa/post-figures.tsx"
+} from "@ui/blog/post-figures.tsx"
 
 /**
- * The editor's figures: the public website's own islands (`apps/mpa/islands/post/`), so the
+ * The editor's figures: the shared islands (`libs/ui/blog/islands/`), so the
  * Preview tab draws each figure live, as a reader sees it. The state loads this module on demand,
  * which keeps the islands and their words out of the admin app's first download.
  *

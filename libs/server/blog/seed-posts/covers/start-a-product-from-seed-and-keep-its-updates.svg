@@ -35,10 +35,6 @@
     <filter id="blur" x="-60%" y="-100%" width="220%" height="300%">
       <feGaussianBlur stdDeviation="13" />
     </filter>
-    <filter id="grain" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency=".68" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
     <g id="pot">
       <ellipse cx="58" cy="169" rx="177" ry="46" fill="#54405f" opacity=".15" filter="url(#blur)" />
       <ellipse cx="5" cy="173" rx="113" ry="35" fill="#392444" opacity=".26" filter="url(#blur)" />
@@ -83,32 +79,32 @@
     </g>
   </defs>
   <path fill="url(#paper)" d="M0 0H1600V900H0Z" />
-  <use xlink:href="#pot" transform="translate(677 492)" />
-  <use xlink:href="#pot" transform="translate(1170 619) scale(.63)" />
-  <g fill="none" stroke-linecap="round">
-    <path stroke="#421458" stroke-width="15" d="M677 498C692 390 631 313 686 211" />
-    <path stroke="#9563b4" stroke-width="4" d="M673 497C688 390 628 312 681 211" />
-    <path stroke="#59168B" stroke-width="9"
-      d="M665 319Q643 258 577 241M670 355Q692 286 769 273M676 399Q617 331 535 348M680 444Q733 363 807 384M677 477Q653 414 595 418" />
-    <path stroke="#4b1968" stroke-width="9" d="M1170 623Q1150 527 1198 464" />
-    <path stroke="#59168B" stroke-width="6"
-      d="M1164 562Q1148 510 1109 501M1165 587Q1197 540 1233 543" />
+  <g transform="translate(148 99) scale(.78)">
+    <use xlink:href="#pot" transform="translate(677 492)" />
+    <use xlink:href="#pot" transform="translate(1170 619) scale(.63)" />
+    <g fill="none" stroke-linecap="round">
+      <path stroke="#421458" stroke-width="15" d="M677 498C692 390 631 313 686 211" />
+      <path stroke="#9563b4" stroke-width="4" d="M673 497C688 390 628 312 681 211" />
+      <path stroke="#59168B" stroke-width="9"
+        d="M665 319Q643 258 577 241M670 355Q692 286 769 273M676 399Q617 331 535 348M680 444Q733 363 807 384M677 477Q653 414 595 418" />
+      <path stroke="#4b1968" stroke-width="9" d="M1170 623Q1150 527 1198 464" />
+      <path stroke="#59168B" stroke-width="6"
+        d="M1164 562Q1148 510 1109 501M1165 587Q1197 540 1233 543" />
+    </g>
+    <use xlink:href="#bud" transform="translate(675 241) rotate(-29) scale(.93)" />
+    <use xlink:href="#leaf" transform="translate(606 254) scale(-.91 .94) rotate(-10)" />
+    <use xlink:href="#leaf" transform="translate(742 285) rotate(-3) scale(1.03 .96)" />
+    <use xlink:href="#leaf" transform="translate(571 346) scale(-1.03 1.1) rotate(18)" />
+    <use xlink:href="#bud" transform="translate(671 364) scale(-.45 .59) rotate(-29)" />
+    <use xlink:href="#leaf" transform="translate(773 381) rotate(26) scale(.85 .92)" />
+    <use xlink:href="#leaf" transform="translate(617 419) scale(-.79 .84) rotate(35)" />
+    <use xlink:href="#bud" transform="translate(1181 495) rotate(-20) scale(.55)" />
+    <use xlink:href="#leaf" transform="translate(1129 510) scale(-.55 .63) rotate(9)" />
+    <use xlink:href="#leaf" transform="translate(1213 548) rotate(4) scale(.54 .61)" />
+    <path d="M679 472C814 422 836 639 982 585S1110 547 1167 604" fill="none" stroke="#71399a"
+      stroke-width="4" />
+    <use xlink:href="#drop" transform="translate(826 530) rotate(44)" />
+    <use xlink:href="#drop" transform="translate(907 589) rotate(16)" />
+    <use xlink:href="#drop" transform="translate(1040 564) rotate(-20)" />
   </g>
-  <use xlink:href="#bud" transform="translate(675 241) rotate(-29) scale(.93)" />
-  <use xlink:href="#leaf" transform="translate(606 254) scale(-.91 .94) rotate(-10)" />
-  <use xlink:href="#leaf" transform="translate(742 285) rotate(-3) scale(1.03 .96)" />
-  <use xlink:href="#leaf" transform="translate(571 346) scale(-1.03 1.1) rotate(18)" />
-  <use xlink:href="#bud" transform="translate(671 364) scale(-.45 .59) rotate(-29)" />
-  <use xlink:href="#leaf" transform="translate(773 381) rotate(26) scale(.85 .92)" />
-  <use xlink:href="#leaf" transform="translate(617 419) scale(-.79 .84) rotate(35)" />
-  <use xlink:href="#bud" transform="translate(1181 495) rotate(-20) scale(.55)" />
-  <use xlink:href="#leaf" transform="translate(1129 510) scale(-.55 .63) rotate(9)" />
-  <use xlink:href="#leaf" transform="translate(1213 548) rotate(4) scale(.54 .61)" />
-  <path d="M679 472C814 422 836 639 982 585S1110 547 1167 604" fill="none" stroke="#71399a"
-    stroke-width="4" />
-  <use xlink:href="#drop" transform="translate(826 530) rotate(44)" />
-  <use xlink:href="#drop" transform="translate(907 589) rotate(16)" />
-  <use xlink:href="#drop" transform="translate(1040 564) rotate(-20)" />
-  <path fill="#43344b" filter="url(#grain)" opacity=".085" style="mix-blend-mode:multiply"
-    d="M0 0H1600V900H0Z" />
 </svg>

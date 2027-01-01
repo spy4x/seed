@@ -509,8 +509,8 @@ describe(`parsePostVideoReview`, () => {
 })
 
 describe(`which channels take a video`, () => {
-  it(`is no channel kind for either video until a sender lands (#1133, #1134)`, () => {
-    expect(BLOG_VIDEO_CHANNEL_KINDS[PostVideoKind.VIDEO].size).toBe(0)
-    expect(BLOG_VIDEO_CHANNEL_KINDS[PostVideoKind.SHORT].size).toBe(0)
+  it(`is YouTube for the long video and Telegram and YouTube for a Short`, () => {
+    expect([...BLOG_VIDEO_CHANNEL_KINDS[PostVideoKind.VIDEO]]).toEqual([`youtube`])
+    expect([...BLOG_VIDEO_CHANNEL_KINDS[PostVideoKind.SHORT]]).toEqual([`telegram`, `youtube`])
   })
 })

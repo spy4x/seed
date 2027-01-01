@@ -4,6 +4,12 @@ import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
 import { signal } from "@preact/signals"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
+import { I18nContext } from "@spy4x/preact-ui/i18n"
+import ui from "@spy4x/preact-ui/i18n/en"
+import uiDe from "@spy4x/preact-ui/i18n/de"
+import app from "@i18n/app/en.ts"
+import appDe from "@i18n/app/de.ts"
 import type { notesStore, UndoOffer } from "../state/notes.ts"
 import { toasts } from "../state/toasts.ts"
 import { useUndoToast } from "./use-undo-toast.ts"
@@ -69,14 +75,14 @@ async function pressCtrl(
   })
 }
 
-function Host({ store }: { store: typeof notesStore }) {
-  useUndoToast(store)
+function Host({ store, canRestore }: { store: typeof notesStore; canRestore?: boolean }) {
+  useUndoToast(store, canRestore)
   return null
 }
 
-async function mount(store: typeof notesStore): Promise<void> {
+async function mount(store: typeof notesStore, canRestore?: boolean): Promise<void> {
   root = window.document.createElement("div") as unknown as HTMLElement
-  await act(() => render(<Host store={store} />, root!))
+  await act(() => render(<Host store={store} canRestore={canRestore} />, root!))
 }
 
 describe("useUndoToast", () => {
@@ -98,6 +104,29 @@ describe("useUndoToast", () => {
     expect(toast.action?.dataE2E).toBe("note-undo")
     toast.action?.onAction()
     expect(undone).toEqual(["n1"])
+  })
+
+  it("names the key in the page's language", async () => {
+    const { store, undo } = fakeStore()
+    const german = createTranslator({
+      language: `de`,
+      catalogs: [{ source: ui, translation: uiDe }, { source: app, translation: appDe }],
+    })
+    root = window.document.createElement("div") as unknown as HTMLElement
+    await act(() =>
+      render(
+        <I18nContext.Provider value={german}>
+          <Host store={store} />
+        </I18nContext.Provider>,
+        root!,
+      )
+    )
+
+    await act(() => {
+      undo.value = { id: "n1", title: "Milk", until: Date.now() + 10_000 }
+    })
+
+    expect(toasts.list.value[0].body).toContain("Strg+Z")
   })
 
   it("takes the note back with Ctrl Z while the offer lasts, and not in a text field or after", async () => {
@@ -123,6 +152,19 @@ describe("useUndoToast", () => {
     })
     await pressCtrl("z")
     expect(undone).toEqual(["n1"])
+  })
+
+  it("says the note was deleted with no Undo and no key when none can come back", async () => {
+    const { store, undo, undone } = fakeStore()
+    await mount(store, false)
+    await act(() => {
+      undo.value = { id: "n1", title: "Milk", until: Date.now() + 10_000 }
+    })
+
+    const [toast] = toasts.list.value
+    expect([toast.body, toast.action]).toEqual([`"\u2068Milk\u2069" was deleted.`, undefined])
+    await pressCtrl("z")
+    expect(undone).toEqual([])
   })
 
   it("takes the toast away once the offer ends", async () => {
@@ -159,6 +201,23 @@ describe("useUndoToast", () => {
     await mount(store)
 
     expect(toasts.list.value).toHaveLength(0)
+  })
+
+  it("does not take the note back with Ctrl Z after returning past the deadline", async () => {
+    const { store, undo, undone } = fakeStore()
+    await mount(store)
+    await act(() => {
+      undo.value = { id: "n1", title: "Milk", until: Date.now() + 10_000 }
+    })
+    await act(() => render(null, root!))
+    // The deadline passes while another page is open.
+    undo.value = { id: "n1", title: "Milk", until: Date.now() - 1 }
+
+    await mount(store)
+    await pressCtrl("z")
+
+    expect(undone).toEqual([])
+    expect(undo.value).toBeNull()
   })
 
   it("does not bring back a toast the person dismissed when they return to the list", async () => {

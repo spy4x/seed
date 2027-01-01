@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import type { TelegramConversationStore } from "@spy4x/integrations/telegram"
 import { GroupSelectedQuery } from "@domain/groups"
 import { type Actor, UserMFAStatus } from "@domain/identity"
 import { NoteListQuery } from "@domain/notes"
@@ -8,8 +9,14 @@ import { botText, createSeedBot, menuCommands, type TelegramLinkService } from "
 import { createTelegramProduct } from "./commands.ts"
 import { NOTES_OFF } from "@server/notes/setup.ts"
 import deApp from "@i18n/app/de.ts"
-import type { TelegramProduct } from "./extension.ts"
-import { callbackUpdate, fakeTelegram, TELEGRAM_USER_ID, textUpdate } from "./fake-telegram.ts"
+import type { TelegramAccountHandler, TelegramProduct } from "./extension.ts"
+import {
+  callbackUpdate,
+  fakeTelegram,
+  type FakeTelegramAnswer,
+  TELEGRAM_USER_ID,
+  textUpdate,
+} from "./fake-telegram.ts"
 
 const USER_ID = 42
 const CODE = `42_${`a`.repeat(32)}`
@@ -60,18 +67,29 @@ function memoryLinks(linked = false, label = ADA) {
 }
 
 function bot(
-  { links = memoryLinks(), product = { commands: [] } }: {
+  {
+    links = memoryLinks(),
+    product = { commands: [] },
+    store,
+    log,
+    answer,
+  }: {
     links?: TelegramLinkService
     product?: TelegramProduct
+    store?: TelegramConversationStore
+    log?: (message: string, detail?: unknown) => void
+    answer?: FakeTelegramAnswer
   } = {},
 ) {
-  const telegram = fakeTelegram()
+  const telegram = fakeTelegram(answer)
   const seed = createSeedBot({
     client: telegram.client,
     username: `seed_bot`,
+    store,
     webAppUrl: `https://app.example.com`,
     links,
     product,
+    ...(log ? { log } : {}),
   })
   /** The data of the "Link" button in the last message that had one. */
   const button = () => {
@@ -84,6 +102,18 @@ function bot(
   return {
     ...telegram,
     button,
+    media: (kind: `voice` | `photo`, chat = `private`, sender = true) => {
+      const update = textUpdate(``, { chat })
+      const message = update.message!
+      delete message.text
+      if (!sender) delete message.from
+      if (kind === `voice`) {
+        message.voice = { file_id: `voice`, file_unique_id: `v`, duration: 2 }
+      } else {
+        message.photo = [{ file_id: `photo`, file_unique_id: `p`, width: 90, height: 60 }]
+      }
+      return seed.handleUpdate(update)
+    },
     handle: (text: string, chat?: string, language?: string) =>
       seed.handleUpdate(textUpdate(text, { chat, language })),
     press: (data: string, options?: Parameters<typeof callbackUpdate>[1]) =>
@@ -407,6 +437,70 @@ describe(`Seed's Telegram bot`, () => {
   })
 })
 
+for (const kind of [`voice`, `photo`] as const) {
+  describe(`Telegram media: ${kind}`, () => {
+    const other = kind === `voice` ? `photo` : `voice`
+    const unexpected = () => {
+      throw new Error(`unexpected media handler`)
+    }
+    const product = { commands: [], voice: unexpected, photo: unexpected }
+
+    it(`passes each private message and the linked account to its handler once`, async () => {
+      const received: unknown[] = []
+      const handler: TelegramAccountHandler = (ctx, account) => {
+        const message = ctx.update.message!
+        const file = message.voice?.file_id ?? message.photo?.[0].file_id
+        received.push([file, account.userId, account.actor.userId])
+      }
+      const { media } = bot({
+        links: memoryLinks(true),
+        product: { ...product, [kind]: handler },
+      })
+      await media(kind)
+      await media(kind)
+      expect(received).toEqual([[kind, USER_ID, USER_ID], [kind, USER_ID, USER_ID]])
+    })
+
+    it(`gives an unlinked sender the linking steps without running the handler`, async () => {
+      const { media, sent } = bot({ product })
+      await media(kind)
+      expect(sent()).toEqual([
+        `${BOT_TEXT.notLinked} ${
+          BOT_TEXT.howToLink(`https://app.example.com/profile/notifications`)
+        }`,
+      ])
+    })
+
+    it(`ignores groups silently even for a linked sender`, async () => {
+      const { media, calls } = bot({ links: memoryLinks(true), product })
+      await media(kind, `group`)
+      expect(calls).toEqual([])
+    })
+
+    it(`stays silent without media handlers`, async () => {
+      const { media, calls } = bot()
+      await media(kind)
+      expect(calls).toEqual([])
+    })
+
+    it(`registers a single handler independently`, async () => {
+      const { media, calls } = bot({
+        links: memoryLinks(true),
+        product: { commands: [], [kind]: unexpected },
+      })
+      await media(other)
+      expect(calls).toEqual([])
+      await expect(media(kind)).rejects.toThrow(`unexpected media handler`)
+    })
+
+    it(`ignores a message without a sender`, async () => {
+      const { media, calls } = bot({ product })
+      await media(kind, `private`, false)
+      expect(calls).toEqual([])
+    })
+  })
+}
+
 describe(`the example product command /notes`, () => {
   it(`answers with the newest notes of the linked person's selected group, read as them`, async () => {
     const queries: unknown[] = []
@@ -442,5 +536,164 @@ describe(`the example product command /notes with the notes off`, () => {
     } as unknown as Parameters<typeof createTelegramProduct>[0]["queryBus"]
 
     expect(createTelegramProduct({ queryBus, notes: NOTES_OFF }).commands).toEqual([])
+  })
+})
+
+function failingStore(failOn: (`get` | `set` | `del`)[] = [`get`, `set`, `del`]) {
+  const error = new Error(`Valkey unavailable`)
+  const store: TelegramConversationStore = {
+    get: () => failOn.includes(`get`) ? Promise.reject(error) : Promise.resolve(null),
+    set: () => failOn.includes(`set`) ? Promise.reject(error) : Promise.resolve(),
+    del: () => failOn.includes(`del`) ? Promise.reject(error) : Promise.resolve(),
+  }
+  return { store, error }
+}
+
+describe(`/unlink when the conversation store fails`, () => {
+  it(`unlinks in the database, logs a warning, and replies unlinked when del fails`, async () => {
+    const logs: { message: string; detail?: unknown }[] = []
+    const links = memoryLinks(true)
+    const { store } = failingStore([`del`])
+    const { handle, sent } = bot({
+      links,
+      store,
+      log: (message, detail) => logs.push({ message, detail }),
+    })
+
+    await handle(`/unlink`)
+
+    expect(links.linked()).toBe(false)
+    expect(sent()).toEqual([BOT_TEXT.unlinked])
+    expect(logs.some((entry) => entry.message.includes(`warn:`))).toBe(true)
+  })
+
+  it(`unlinks even with a product conversation registered when get and del both fail`, async () => {
+    const logs: { message: string; detail?: unknown }[] = []
+    const links = memoryLinks(true)
+    const { store } = failingStore([`get`, `del`])
+    const { handle, sent } = bot({
+      links,
+      store,
+      log: (message, detail) => logs.push({ message, detail }),
+      product: {
+        commands: [],
+        conversations: {
+          wizard: {
+            first: () => ({ done: true }),
+          },
+        },
+      },
+    })
+
+    await handle(`/unlink`)
+
+    expect(links.linked()).toBe(false)
+    expect(sent()).toEqual([BOT_TEXT.unlinked])
+    expect(logs.length).toBeGreaterThanOrEqual(2)
+    expect(logs.every((entry) => entry.message.includes(`warn:`))).toBe(true)
+  })
+
+  it(`replies notLinked and logs a warning when not linked and the store fails`, async () => {
+    const logs: { message: string; detail?: unknown }[] = []
+    const links = memoryLinks(false)
+    const { store } = failingStore([`del`])
+    const { handle, sent } = bot({
+      links,
+      store,
+      log: (message, detail) => logs.push({ message, detail }),
+    })
+
+    await handle(`/unlink`)
+
+    expect(links.linked()).toBe(false)
+    expect(sent()).toEqual([BOT_TEXT.notLinked])
+    expect(logs.some((entry) => entry.message.includes(`warn:`))).toBe(true)
+  })
+})
+
+describe(`refused Telegram replies`, () => {
+  it(`logs a warning with code and reason, without message text, when a Seed command reply is refused`, async () => {
+    const logs: { message: string; detail?: unknown }[] = []
+    const { handle } = bot({
+      log: (message, detail) => logs.push({ message, detail }),
+      answer: (call) =>
+        call.method === `sendMessage`
+          ? {
+            status: 403,
+            body: {
+              ok: false,
+              error_code: 403,
+              description: `Forbidden: bot was blocked by the user`,
+            },
+          }
+          : { status: 200, body: { ok: true, result: true } },
+    })
+
+    await handle(`/help`)
+
+    expect(logs).toHaveLength(1)
+    expect(logs[0].message).toContain(`warn: a Telegram reply was refused: http_error`)
+    expect(logs[0].message).toContain(`Forbidden: bot was blocked by the user`)
+    expect(logs[0].message).not.toContain(`/help - What I can do`)
+    expect(logs[0].detail).toEqual({ code: `http_error`, status: 403 })
+  })
+
+  it(`logs a warning with code and reason when a product command reply is refused`, async () => {
+    const logs: { message: string; detail?: unknown }[] = []
+    const secretText = `private-note-content-123`
+    const { handle } = bot({
+      links: memoryLinks(true),
+      log: (message, detail) => logs.push({ message, detail }),
+      product: {
+        commands: [{
+          name: `ping`,
+          description: `Ping`,
+          handler: async (ctx) => {
+            await ctx.reply(secretText)
+          },
+        }],
+      },
+      answer: (call) =>
+        call.method === `sendMessage`
+          ? {
+            status: 400,
+            body: { ok: false, error_code: 400, description: `Bad Request: chat not found` },
+          }
+          : { status: 200, body: { ok: true, result: true } },
+    })
+
+    await handle(`/ping`)
+
+    expect(logs).toHaveLength(1)
+    expect(logs[0].message).toContain(`warn: a Telegram reply was refused: http_error`)
+    expect(logs[0].message).toContain(`Bad Request: chat not found`)
+    expect(logs[0].message).not.toContain(secretText)
+    expect(logs[0].detail).toEqual({ code: `http_error`, status: 400 })
+  })
+
+  it(`does not log a reply refusal when removeButton is refused on a Link press`, async () => {
+    const logs: { message: string; detail?: unknown }[] = []
+    const links = memoryLinks()
+    const { handle, press, button } = bot({
+      links,
+      log: (message, detail) => logs.push({ message, detail }),
+      answer: (call) =>
+        call.method === `editMessageReplyMarkup`
+          ? {
+            status: 400,
+            body: {
+              ok: false,
+              error_code: 400,
+              description: `Bad Request: message is not modified`,
+            },
+          }
+          : { status: 200, body: { ok: true, result: true } },
+    })
+
+    await handle(`/link ${CODE}`)
+    await press(button())
+
+    expect(links.linked()).toBe(true)
+    expect(logs).toEqual([])
   })
 })

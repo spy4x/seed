@@ -4,10 +4,10 @@ language: pt-BR
 translationOf: per-seat-billing-stripe-webhooks-retries
 title: "Cobrança por usuário com Stripe e webhooks que resistem a reenvios"
 seoTitle: "Cobrança por usuário no Stripe com webhooks à prova de reenvio"
-description: "Como o Seed cobra uma equipe por membro com Stripe: o número de assentos acompanha a lista de membros por meio de uma tarefa que se repete, e cada webhook é aplicado uma vez só, nunca para trás."
+description: "Como o Seed cobra uma equipe por membro com Stripe: uma tarefa repetida ajusta os assentos, e cada webhook é aplicado uma vez só, nunca para trás."
 tldr:
   - "No Seed, a quantidade da assinatura no Stripe é o número de membros do grupo, dono incluído. O Stripe faz o rateio; o app não calcula dinheiro."
-  - "O membro entra primeiro e a cobrança vem depois: uma tarefa do worker informa a nova quantidade ao Stripe e repete com a mesma chave de idempotência enquanto o Stripe estiver fora."
+  - "O membro entra na hora. A cada tentativa, o worker envia ao Stripe o total atual de membros com uma nova chave de idempotência."
   - "O id de cada evento é salvo na mesma transação que o aplica: um reenvio não muda nada, e uma falha desfaz as duas coisas para o Stripe tentar de novo."
   - "Um evento antigo nunca volta um plano para trás, e uma tarefa noturna corrige qualquer número de assentos que tenha divergido."
 topic: Em detalhe
@@ -41,8 +41,8 @@ catálogo tem dois planos ([`PLANS`](https://github.com/spy4x/seed/blob/main/lib
 | Pro   | € 9,00 por membro ao mês | até 50  | 14 dias |
 
 "Por membro" quer dizer que a quantidade da assinatura no Stripe é o número de membros do grupo,
-contando o dono. É o mesmo número que o limite de 50 usa, então o assento tem uma definição só, e
-não duas que discordam. Um convite pendente não reserva assento; aceitá-lo, sim.
+contando o dono. É o mesmo número que o limite de 50 usa, então o assento tem a mesma definição em
+todo lugar. Um convite pendente não reserva assento; aceitá-lo, sim.
 
 Veja quanto uma equipe paga com os preços da demo. Mexa no controle:
 
@@ -70,8 +70,8 @@ if (members < 1 || row.quantity === members) return
 const result = await provider.updateQuantity({
   subscriptionId: row.providerSubscriptionId,
   quantity: members,
-  // A retry of this row asks for the same count with the same key; a later count gets its own.
-  idempotencyKey: `seats:${event.id}:${members}`,
+  // Stripe can replay a cached 500. Each attempt sets the total with a fresh key.
+  idempotencyKey: `seats:${event.id}:${members}:${uuidV7()}`,
 })
 if (!result.ok) {
   throw new Error(`seat sync of group ${groupId} failed: ${result.error.code} ...`)
@@ -80,13 +80,19 @@ if (!result.ok) {
 
 Três detalhes seguram tudo:
 
-1. **A quantidade é lida quando a tarefa roda**, não quando entrou na fila. Cinco pessoas entrando
-   em um minuto precisam de uma chamada certa, não de cinco disputando.
-2. **A chave de idempotência nomeia a tarefa e a quantidade.** Se o Stripe aplicou a mudança e a
-   resposta se perdeu, a nova tentativa manda a mesma chave, e o Stripe devolve o primeiro resultado
-   em vez de aplicar duas vezes.
-3. **Uma falha lança erro.** O sistema de tarefas tenta de novo depois de 1 s, 2 s, 4 s e assim por
-   diante, com até 15 minutos de intervalo, 20 vezes, cerca de duas horas e meia ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)).
+1. A tarefa lê a quantidade na hora em que roda. Assim, cada chamada envia a quantidade daquele
+   momento, nunca uma mais antiga.
+2. Se você repetir a chave, o Stripe pode devolver o erro 500 que guardou. Por isso, cada
+   tentativa usa uma chave nova. Definir o total de usuários duas vezes como cinco ainda dá cinco.
+3. Uma falha lança erro, e o sistema de tarefas tenta de novo neste ritmo
+   ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)):
+
+| Nova tentativa              | Valor                      |
+| --------------------------- | -------------------------- |
+| Espera entre tentativas     | 1 s, dobrando a cada vez   |
+| Maior espera                | 15 minutos                 |
+| Tentativas                  | 20                         |
+| Todas as tentativas somadas | cerca de duas horas e meia |
 
 A mudança de quantidade pede ao Stripe `proration_behavior=create_prorations`, o
 [padrão dele](https://docs.stripe.com/billing/subscriptions/prorations): o restante do período é
@@ -95,14 +101,15 @@ dinheiro que eu não escrevo é conta que eu não erro.
 
 ## E se a sincronização nunca chegar?
 
-Mais dois caminhos pegam o caso, porque duas horas e meia de tentativas não são "para sempre":
+Uma queda do Stripe pode durar mais que todas as tentativas, então mais dois caminhos pegam o caso.
 
-- **O webhook também confere.** Quando o Stripe informa uma assinatura cuja quantidade não bate com
-  o número de membros, a mesma transação que salva o evento coloca uma sincronização na fila. Assim
-  se corrige um checkout aberto antes de alguém entrar.
-- **Uma tarefa noturna confere todo grupo pagante.** Às 03:00, a limpeza procura cada assinatura por
-  membro cuja quantidade salva difere da do grupo e coloca uma sincronização na fila. Isso cobre uma
-  queda longa do Stripe e uma mudança sem evento do grupo, como um membro que apaga a própria conta.
+O webhook também confere. Quando o Stripe informa uma assinatura cuja quantidade não bate com o
+número de membros, a mesma transação que salva o evento coloca uma sincronização na fila. Assim se
+corrige um checkout aberto antes de alguém entrar.
+
+Uma tarefa noturna confere todo grupo pagante. Às 03:00, a limpeza procura cada assinatura por
+membro cuja quantidade salva difere da do grupo e coloca uma sincronização na fila. Isso cobre uma
+queda longa do Stripe e uma mudança sem evento do grupo, como um membro que apaga a própria conta.
 
 Então os assentos ficam certos depois da próxima mudança, do próximo webhook ou da próxima noite, o
 que vier primeiro. Prefiro isso a um design que só acerta se todas as chamadas derem certo.
@@ -117,7 +124,9 @@ vezes.
 O webhook do Seed faz três coisas em ordem fixa. Primeiro, a assinatura: o adaptador
 [`@spy4x/billing`](https://jsr.io/@spy4x/billing) confere o cabeçalho `Stripe-Signature` contra o
 corpo bruto, com janela de cinco minutos, antes de ler um byte de JSON. Assinatura inválida recebe
-`400`. Depois, tudo acontece em uma transação do Postgres que começa gravando o id do evento
+`400`.
+
+Depois, tudo acontece em uma transação do Postgres que começa gravando o id do evento
 ([`postgres-billing-repository.ts`](https://github.com/spy4x/seed/blob/main/libs/server/billing/postgres-billing-repository.ts)):
 
 ```ts
@@ -159,9 +168,11 @@ evento mais antigo não casa com nenhuma linha e não muda nada. Uma segunda reg
 impede que uma assinatura nova que não paga (uma cobrança recusada atrasada, por exemplo) tome o
 lugar de uma que paga.
 
-Vou ser direto sobre o limite. A documentação do Stripe diz para não usar `created` para ordenar
-eventos, porque ele vem em segundos inteiros. O Seed usa esse campo só como trava contra
-retrocesso, nunca para achar duplicatas, que é para isso que existe o id do evento. Dois eventos do
+Conheço um limite. A documentação do Stripe diz para não usar `created` para ordenar eventos,
+porque ele vem em segundos inteiros. O Seed usa esse campo só como trava contra retrocesso; quem
+acha duplicatas é o id do evento.
+
+Dois eventos do
 mesmo tipo no mesmo segundo, chegando invertidos, ainda deixam o mais antigo salvo, até o próximo
 evento ou uma mudança no portal corrigir. Esse caso está descrito na
 [documentação de cobrança](/pt-BR/docs/billing-lifecycle#known-limits), e a correção espera
@@ -181,16 +192,16 @@ grupo divergente".
 
 Para você saber antes de construir em cima dele:
 
-- **Um plano pago, mensal, por membro.** Sem cobrança por uso ou medição, sem faixas. Adicionar um
-  plano são cinco passos em [Plans and limits](/pt-BR/docs/billing-plans).
-- **Só Stripe.** O código conversa com uma interface de provedor, mas o Stripe é o único adaptador
-  que existe. Dá para desligar a cobrança também, e aí todo grupo tem todos os recursos.
-- **`invoice.paid` e `invoice.payment_failed` são salvos, mas ainda não mudam nada.** O plano segue o
+- Há um plano pago, mensal, por membro. Não há cobrança por uso ou medição, nem faixas. Adicionar
+  um plano são cinco passos em [Plans and limits](/pt-BR/docs/billing-plans).
+- Funciona só com Stripe. O código conversa com uma interface de provedor, mas o Stripe é o único
+  adaptador que existe. Dá para desligar a cobrança também, e aí todo grupo tem todos os recursos.
+- `invoice.paid` e `invoice.payment_failed` são salvos, mas ainda não mudam nada. O plano segue o
   status da própria assinatura.
-- **O dinheiro fica no Stripe.** O app guarda o que os webhooks informam e nunca decide um plano por
+- O dinheiro fica no Stripe. O app guarda o que os webhooks informam e nunca decide um plano por
   conta própria.
 
-## Experimente
+## Como experimentar?
 
 Abra a [demo](https://app.seedsaas.com), crie um grupo e veja a aba Cobrança; convide alguém e você
 verá o preço do assento antes de enviar. A versão curta está na

@@ -65,12 +65,14 @@ export const catalogOrderSchema = type({
   "+": `reject`,
 })
 
-/** `POST /api/admin/catalog/items/:id/photos/:photoId`: what the photo shows and its colour. */
+/** `POST /api/admin/catalog/items/:id/photos/:photoId`: alt text, colour or both. */
 export const catalogPhotoUpdateSchema = type({
-  alt: text,
-  colourId: uuid.or(`null`),
+  "alt?": text.narrow((alt, ctx) => !Array.isArray(alt) || ctx.mustBe(`a language map`)),
+  "colourId?": uuid.or(`null`),
   "+": `reject`,
-})
+}).narrow(({ alt, colourId }, ctx) =>
+  alt !== undefined || colourId !== undefined || ctx.mustBe(`a change to alt or colourId`)
+)
 
 const categoryFields = { slug: `string`, name: text } as const
 
@@ -85,7 +87,7 @@ export const catalogCategoryUpdateSchema = type({
   "+": `reject`,
 })
 
-const sourceFields = { slug: `string`, name: `string` } as const
+const sourceFields = { slug: `string`, name: `string`, "tone?": `string` } as const
 
 /** `POST /api/admin/catalog/sources`: a client-made id, so a retry cannot add a second one. */
 export const catalogSourceCreateSchema = type({ id: uuid, ...sourceFields, "+": `reject` })

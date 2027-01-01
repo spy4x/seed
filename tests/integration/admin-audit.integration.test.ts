@@ -11,6 +11,7 @@ import {
   UserRole,
 } from "@domain/identity"
 import { BILLING_AUDIT_EVENTS, billingAuditIdentifier } from "@domain/billing"
+import { CATALOG_AUDIT_KINDS as catalog } from "@domain/catalog"
 import { type AdminAuditPageKey, listAdminAudit } from "@server/auth/admin-audit.ts"
 import { roleChangeIdentifier } from "@server/auth/admin-users.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
@@ -19,9 +20,10 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { applyMigrations, migrationNames } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The operator area's audit log (#429) against a real Postgres with every migration applied: both
+ * The operator area's audit log against a real Postgres with every migration applied: both
  * tables as one list, its keyset pages across entries written in the same microsecond, each
  * filter, and that a group entry's details never leave the database.
  *
@@ -29,9 +31,32 @@ import { applyMigrations, migrationNames } from "./migrations.ts"
  * they are missing rather than skipping.
  */
 
-async function withSchema(
+/** Runs `body` against a copy of the migrated database, and drops the copy after. */
+async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+  const settings = buildPostgresOptions(requireDbConnection())
+  const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
+  const database = `admin_audit_test_${uuidV7().replaceAll("-", "")}`
+  const sql = postgres({
+    ...settings,
+    max: 4,
+    transform: postgres.camel,
+    database,
+    onnotice: () => {},
+  })
+  try {
+    await createTestDatabase(admin, database)
+    await body(sql)
+  } finally {
+    await sql.end({ timeout: 5 })
+    await dropTestDatabase(admin, database)
+    await admin.end({ timeout: 5 })
+  }
+}
+
+/** Runs `body` against a fresh schema with only `migrations` applied, and drops the schema after. */
+async function withMigrations(
   body: (sql: postgres.Sql) => Promise<void>,
-  migrations: readonly string[] = migrationNames(),
+  migrations: readonly string[],
 ): Promise<void> {
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
@@ -163,6 +188,63 @@ Deno.test("audit log: never sends a group entry's details, which can quote a not
   })
 })
 
+Deno.test("audit log: catalog sources keep the recorded names and reorder sequence", async () => {
+  await withSchema(async (sql) => {
+    const longest = `🌱`.repeat(60)
+    const full = Array<string>(50).fill(longest)
+    await sql`
+      INSERT INTO audit_events (event_kind, details) VALUES
+        (${catalog.sourceCreated}, ${sql.json({ name: longest })}),
+        (${catalog.sourcesReordered}, ${sql.json({ names: full })}),
+        (${catalog.sourceCreated}, '{"name":"First","names":["private"],"slug":"private"}'),
+        (${catalog.sourceUpdated}, '{"name":"Second"}'),
+        (${catalog.sourceDeleted}, '{"name":"Second","links":"private"}'),
+        (${catalog.sourcesReordered}, '{"names":["Z","A","A"],"name":"private","ids":["private"]}'),
+        (${catalog.sourcesReordered}, '{"names":[]}')
+    `
+    const { entries } = await listAdminAudit(sql, ADMIN_AUDIT_NO_FILTER, 50, null)
+    expect(entries).toMatchObject([
+      { sourceNames: [] },
+      { sourceNames: [`Z`, `A`, `A`] },
+      { sourceName: `Second` },
+      { sourceName: `Second` },
+      { sourceName: `First` },
+      { sourceNames: full },
+      { sourceName: longest },
+    ])
+    expect(JSON.stringify(entries)).not.toContain(`private`)
+  })
+})
+
+Deno.test("audit log: catalog sources omit missing, malformed and unrelated names", async () => {
+  await withSchema(async (sql) => {
+    await seed(sql)
+    const long = `a`.repeat(61)
+    await sql`
+      INSERT INTO audit_events (event_kind, details) VALUES
+        (${catalog.sourceCreated}, '{"name":""}'),
+        (${catalog.sourceUpdated}, ${sql.json({ name: long })}),
+        (${catalog.sourcesReordered}, '{"names":[""]}'),
+        (${catalog.sourcesReordered}, ${sql.json({ names: [long] })}),
+        (${catalog.sourcesReordered}, ${sql.json({ names: Array<string>(51).fill(`A`) })}),
+        (${catalog.sourceDeleted}, '{"slug":"private"}'),
+        (${catalog.sourcesReordered}, '{"ids":["private"]}'),
+        (${catalog.sourceCreated}, '{"name":{"text":"private"}}'),
+        (${catalog.sourceUpdated}, '{"name":42}'),
+        (${catalog.sourcesReordered}, '{"names":{"name":"private"}}'),
+        (${catalog.sourcesReordered}, '{"names":["private",42]}'),
+        (${catalog.itemCreated}, '{"name":"private","names":["private"]}')
+    `
+    const { entries } = await listAdminAudit(sql, ADMIN_AUDIT_NO_FILTER, 50, null)
+    expect(entries).toHaveLength(17)
+    for (const entry of entries) {
+      expect(entry).not.toHaveProperty(`sourceName`)
+      expect(entry).not.toHaveProperty(`sourceNames`)
+    }
+    expect(JSON.stringify(entries)).not.toContain(`private`)
+  })
+})
+
 Deno.test("audit log: pages of any size list every entry once, ties included", async () => {
   await withSchema(async (sql) => {
     await seed(sql)
@@ -170,6 +252,33 @@ Deno.test("audit log: pages of any size list every entry once, ties included", a
 
     expect(all).toHaveLength(5)
     for (const size of [1, 2, 3]) expect(await walk(sql, size)).toEqual(all)
+  })
+})
+
+Deno.test("audit log: entries tied at one instant are listed once each, by numeric id", async () => {
+  await withSchema(async (sql) => {
+    const ada = await person(sql, "Ada", "ada@example.com")
+    // Twelve rows per table, so the ids cross from one digit to two.
+    await sql`
+      INSERT INTO auth_audits (user_id, event_type, ip, created_at)
+      SELECT ${ada}::int4, ${AuthAuditEventType.SIGNED_IN}::int2, '192.0.2.10', ${T1}::timestamptz
+      FROM generate_series(1, 12)
+    `
+    await sql`
+      INSERT INTO audit_events (event_kind, created_at)
+      SELECT 'note.created', ${T1}::timestamptz FROM generate_series(1, 12)
+    `
+    const ids = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+    const activity = ids.map((id) => `activity-${id}`)
+    const account = ids.map((id) => `account-${id}`)
+    const onlyActivity = filter({ event: "activity:note.created" })
+    const onlyAccount = filter({ ip: "192.0.2.10" })
+
+    for (const size of [2, 3, 5]) {
+      expect(await walk(sql, size)).toEqual([...activity, ...account])
+      expect(await walk(sql, size, onlyActivity)).toEqual(activity)
+      expect(await walk(sql, size, onlyAccount)).toEqual(account)
+    }
   })
 })
 
@@ -189,6 +298,20 @@ Deno.test("audit log: filters by event", async () => {
       "ada@example.com",
     ])
     expect(notes.entries.map((entry) => entry.event)).toEqual(["activity:note.created"])
+
+    await sql`
+      INSERT INTO audit_events (event_kind) VALUES
+        ('feedback.testimonial_approved'), ('feedback.testimonial_withdrawn')
+    `
+    for (
+      const event of [
+        "activity:feedback.testimonial_approved",
+        "activity:feedback.testimonial_withdrawn",
+      ]
+    ) {
+      const page = await listAdminAudit(sql, filter({ event }), 50, null)
+      expect(page.entries.map((entry) => entry.event)).toEqual([event])
+    }
   })
 })
 
@@ -407,9 +530,10 @@ Deno.test("audit log: lists the operators for the filter, and records an export"
 })
 
 const FILE_ACCESS_ONCE = "2026_12_16_0004_audit_file_access_once.sql"
+const FILE_ACCESS_BY_ID = "2027_02_06_0003_audit_file_access_by_id.sql"
 
 Deno.test("the file-read index builds over older repeated rows, twice, and refuses a repeat", async () => {
-  await withSchema(async (sql) => {
+  await withMigrations(async (sql) => {
     const op = await person(sql, "Grace", "grace@example.com", UserRole.OPERATOR)
     // What one Download wrote before: two identical rows without a request id.
     const note = uuidV7()
@@ -429,22 +553,32 @@ Deno.test("the file-read index builds over older repeated rows, twice, and refus
     await applyMigrations(sql, [FILE_ACCESS_ONCE])
     await applyMigrations(sql, [FILE_ACCESS_ONCE])
 
-    const insert = (kind: string, requestId: string) =>
+    const insert = (kind: string, requestId: string, fileId?: string) =>
       sql`
         INSERT INTO audit_events (
           event_kind, actor_user_id, group_id, request_id, entity_type, entity_id, details
         ) VALUES (
-          ${kind}, ${op}, ${group}, ${requestId}, 'note', ${note}, ${sql.json({ name: "a.png" })}
+          ${kind}, ${op}, ${group}, ${requestId}, 'note', ${note}, ${
+        sql.json({ name: "a.png", fileId })
+      }
         )
       `
     await insert("operator.file_downloaded", "req-1")
     await expect(insert("operator.file_downloaded", "req-1")).rejects.toThrow(/unique/)
-    await insert("note.attachment.removed", "req-1")
-    await insert("note.attachment.removed", "req-1")
+    await applyMigrations(sql, [FILE_ACCESS_BY_ID])
+    const file = uuidV7()
+    await insert("operator.file_downloaded", "req-1", file)
+    await insert("operator.file_downloaded", "req-1", uuidV7())
+    await applyMigrations(sql, [FILE_ACCESS_BY_ID])
+    await expect(insert("operator.file_downloaded", "req-1", file)).rejects.toThrow(/unique/)
+    await insert("note.attachment.removed", "req-1", file)
+    await insert("note.attachment.removed", "req-1", file)
     const kinds = await sql<
       { eventKind: string }[]
     >`SELECT event_kind FROM audit_events ORDER BY id`
     expect(kinds.map((k) => k.eventKind)).toEqual([
+      "operator.file_downloaded",
+      "operator.file_downloaded",
       "operator.file_downloaded",
       "operator.file_downloaded",
       "operator.file_downloaded",

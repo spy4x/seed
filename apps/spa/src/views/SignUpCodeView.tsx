@@ -1,5 +1,6 @@
-import { useEffect, useState } from "preact/hooks"
-import { useLocation, useSearch } from "wouter-preact"
+import { useEffect, useRef, useState } from "preact/hooks"
+import { useLocation } from "wouter-preact"
+import { useQuery } from "../state/query.ts"
 import {
   type ExistingAccountAnswer,
   SIGN_UP_CODE_MINUTES,
@@ -9,15 +10,16 @@ import {
   SIGN_UP_CODE_FAILURE,
   SIGN_UP_OFFLINE,
   SignUpCodeScreen,
-} from "@ui/sign-up-code-screen.tsx"
+} from "@ui/auth/sign-up-code-screen.tsx"
 import {
   afterSignUp,
   homePath,
   invitationTokenOf,
+  isApprovalPath,
   readNext,
   SCREEN_PATHS,
   withNext,
-} from "@ui/progressive.tsx"
+} from "@ui/shell/progressive.tsx"
 import {
   cancelPasswordSignUp,
   readWaitingSignUp,
@@ -34,12 +36,14 @@ import {
   sentCodeFor,
 } from "../state/sign-in-code.ts"
 import { readyAtOf } from "./SignInCodeView.tsx"
+import { approvalIn, useApprovalReturn } from "../state/approval-return.ts"
 import { sessionState } from "../state/session.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { signUpMode } from "../state/demo.ts"
 import { notesOn } from "../modules.ts"
-import { GUEST_PATHS } from "@ui/guest-screens.tsx"
-import { useAppText } from "@ui/i18n.ts"
+import { appSignInAvailable, startAppSignIn } from "../app-sign-in.ts"
+import { GUEST_PATHS } from "@ui/auth/guest-screens.tsx"
+import { useAppText } from "@ui/shell/i18n.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
 /**
@@ -59,9 +63,11 @@ function failure(t: Translator<string>, answer: SignUpStepAnswer, fallback: stri
  */
 export function SignUpCodeView() {
   const [, navigate] = useLocation()
-  const next = readNext(new URLSearchParams(useSearch()), homePath(notesOn()))
+  const next = readNext(useQuery(), homePath(notesOn()))
   const t = useAppText()
   const [pending, setPending] = useState<WaitingPasswordSignUp | null | undefined>(undefined)
+  const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [exists, setExists] = useState<ExistingAccountAnswer | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -73,17 +79,32 @@ export function SignUpCodeView() {
   const session = sessionState.value
   // A guest has a session but no sign-in method yet: the code step keeps that account.
   const guest = isGuestSession(session.user)
+  const isSignedIn = useApprovalReturn(
+    next,
+    session.user !== null && !session.isMfaRequired && !guest,
+  )
+
+  const shown = useRef(true)
+  // A failed read leaves the kept code alone: the sign-up may still wait for it.
+  const load = async () => {
+    setLoading(true)
+    const answer = await readWaitingSignUp()
+    if (!shown.current) return
+    setLoading(false)
+    if (!answer.ok) {
+      setLoadError(failure(t, answer, SIGN_UP_OFFLINE))
+      return
+    }
+    const found = answer.pending
+    setPending(found)
+    if (found) setSent((kept) => sentCodeFor(kept, found.email))
+    else forgetSentCode(`sign-up`)
+  }
 
   useEffect(() => {
-    let shown = true
-    void readWaitingSignUp().then((found) => {
-      if (!shown) return
-      setPending(found)
-      if (found) setSent((kept) => sentCodeFor(kept, found.email))
-      else if (found === null) forgetSentCode(`sign-up`)
-    })
+    void load()
     return () => {
-      shown = false
+      shown.current = false
     }
   }, [])
 
@@ -94,13 +115,17 @@ export function SignUpCodeView() {
     setBusy(false)
     if (answer.ok) {
       forgetSentCode(`sign-up`)
-      // A guest keeping the account goes back to `/keep`, which says so; anyone else reloads in.
-      if (guest) navigate(next ?? GUEST_PATHS.keep, { replace: true })
-      else location.href = afterSignUp(next, signUpMode.value === `invite`)
+      // A guest keeping the account goes back to `/keep`, which says so; anyone else reloads in, as
+      // everyone does onto an app's approval, which is no page of this app's.
+      if (guest && !isApprovalPath(next)) navigate(next ?? GUEST_PATHS.keep, { replace: true })
+      else {
+        const joined = signUpMode.value === `invite` || answer.invitationAccepted === true
+        location.href = afterSignUp(next, joined)
+      }
       return
     }
     if ("guestTaken" in answer) {
-      navigate(GUEST_PATHS.keepTaken, { replace: true })
+      navigate(withNext(GUEST_PATHS.keepTaken, approvalIn(next)), { replace: true })
       return
     }
     if ("accountExists" in answer) {
@@ -134,11 +159,17 @@ export function SignUpCodeView() {
     else setResendError(failure(t, answer, `SignUpCodeScreen.resendFailed`))
   }
 
+  // A retry must not tell /keep that verification succeeded.
+  const back = guest && next?.startsWith(`${GUEST_PATHS.keep}?`)
+    ? readNext(new URLSearchParams(next.slice(GUEST_PATHS.keep.length)), homePath(notesOn()))
+    : next
+  const startAgain = withNext(guest ? GUEST_PATHS.keep : SCREEN_PATHS.signUp, back)
+
   const differentAddress = async () => {
-    if (pending) handOffAddress(pending.email)
+    if (pending && !guest) handOffAddress(pending.email)
     forgetSentCode(`sign-up`)
     await cancelPasswordSignUp()
-    navigate(withNext(SCREEN_PATHS.signUp, next))
+    navigate(startAgain)
   }
 
   const handTo = (path: string) => () => {
@@ -148,8 +179,11 @@ export function SignUpCodeView() {
 
   return (
     <SignUpCodeScreen
-      isSignedIn={session.user !== null && !session.isMfaRequired && !guest}
+      isSignedIn={isSignedIn}
       pending={pending}
+      loadError={loadError}
+      loading={loading}
+      onRetry={() => void load()}
       exists={exists}
       minutes={SIGN_UP_CODE_MINUTES}
       busy={busy}
@@ -160,10 +194,17 @@ export function SignUpCodeView() {
       onSubmit={(code) => void submit(code)}
       onResend={() => void resend()}
       onDifferentAddress={() => void differentAddress()}
+      startAgain={startAgain}
       onSignInInstead={handTo(SCREEN_PATHS.signIn)}
       onForgotPassword={handTo(SCREEN_PATHS.forgotPassword)}
       next={next}
-      navigate={navigate}
+      navigate={(href) => {
+        if (!guest && href === startAgain) handOffAddress(``)
+        navigate(href)
+      }}
+      onProviderStart={appSignInAvailable()
+        ? (provider) => void startAppSignIn(provider, next)
+        : undefined}
     />
   )
 }

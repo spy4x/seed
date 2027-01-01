@@ -2,11 +2,17 @@ import type { APIRequestContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, SIGNED_IN_LANDING, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
-import { lastMail, nextCode, signUpWithCode } from "./fixtures/sign-up.ts"
+import {
+  CODE_SUBJECTS,
+  lastMail,
+  nextCode,
+  refusedCodeSelected,
+  signUpWithCode,
+} from "./fixtures/sign-up.ts"
 
 const apiBase = "http://app.localhost"
 const password = "Passw0rd!"
-const CODE_SUBJECT = "Your code to confirm your email"
+const CODE_SUBJECT = CODE_SUBJECTS.en
 
 async function cleanup(request: APIRequestContext, email: string, soft = false): Promise<void> {
   const response = await request.post(`${apiBase}/api/test/cleanup-user`, {
@@ -58,7 +64,7 @@ test("a new account proves its address with the mailed code before it exists, th
     await field.press("Enter")
     await expect(page.getByText("This code is wrong or has expired. Ask for a new one."))
       .toBeVisible()
-    await expect(field).toBeFocused()
+    await refusedCodeSelected(field, "wrong-00")
     await field.pressSequentially(code)
     await gotoApp(page, "/notes", page.locator("[data-e2e=shell-ws-status]"), async () => {
       await field.press("Enter")
@@ -96,7 +102,8 @@ test("a new account proves its address with the mailed code before it exists, th
     await page.locator("[data-e2e=auth-form-login]").fill(email)
     await page.locator("[data-e2e=auth-form-password]").fill(password)
     await page.locator("[data-e2e=auth-form-submit]").click()
-    await expect(page.getByText("Invalid e-mail, username or password")).toBeVisible()
+    await expect(page.getByText("The email address, username or password is incorrect."))
+      .toBeVisible()
     await signIn(page, next, password)
   } finally {
     await cleanup(request, email, true)

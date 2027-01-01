@@ -1,0 +1,374 @@
+# Run with vector test vector.yml vector.test.yml.
+tests:
+  - name: Both healthy and degraded HTTP 200 responses refresh the API heartbeat
+    inputs:
+      - insert_at: api_heartbeat
+        type: log
+        log_fields: { message: '{"status":"ok"}' }
+      - insert_at: api_heartbeat
+        type: log
+        log_fields: { message: '{"status":"degraded"}' }
+    outputs:
+      - extract_from: api_health_metrics
+        conditions:
+          - type: vrl
+            source: &heartbeat |
+              assert_eq!(.name, "api_last_success_timestamp_seconds")
+              assert_eq!(.type, "gauge")
+          - type: vrl
+            source: *heartbeat
+  - name: Paid events needing intervention count only by outcome
+    inputs:
+      - insert_at: billing_payments
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"service":"api","method":"POST","route":"/api/webhooks/billing","level":"warn","msg":"billing event bills a price no plan maps to","data":{"eventId":"evt_1","priceId":"example"}}'
+      - insert_at: billing_payments
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"service":"api","method":"POST","route":"/api/webhooks/billing","level":"error","msg":"billing refused a paying subscription that nothing cancels; cancel it in Stripe","data":{"eventId":"evt_1","subscriptionId":"example"}}'
+      - insert_at: billing_payments
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"service":"api","method":"POST","route":"/api/webhooks/billing","level":"error","msg":"billing plan was bought twice; refund this payment in Stripe","data":{"eventId":"evt_1","checkoutId":"example"}}'
+    outputs:
+      - extract_from: billing_payment_metrics
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.name, "billing_unapplied_payments_total")
+              assert_eq!(.kind, "incremental")
+              assert_eq!(.tags, {"outcome": "unknown_price"})
+          - type: vrl
+            source: |
+              assert_eq!(.name, "billing_unapplied_payments_total")
+              assert_eq!(.kind, "incremental")
+              assert_eq!(.tags, {"outcome": "refused"})
+          - type: vrl
+            source: |
+              assert_eq!(.name, "billing_unapplied_payments_total")
+              assert_eq!(.kind, "incremental")
+              assert_eq!(.tags, {"outcome": "bought_twice"})
+  - name: Other events and quoted or malformed billing messages do not count
+    inputs:
+      - insert_at: billing_payments
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-worker
+          message: '{"service":"api","method":"POST","route":"/api/webhooks/billing","level":"warn","msg":"billing event bills a price no plan maps to","data":{"eventId":"evt_1","priceId":"example"}}'
+      - insert_at: billing_payments
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"service":"api","method":"POST","route":"/api/other","level":"warn","msg":"billing event bills a price no plan maps to","data":{"eventId":"evt_1","priceId":"example"}}'
+      - insert_at: billing_payments
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"service":"api","method":"POST","route":"/api/webhooks/billing","level":"info","msg":"billing event bills a price no plan maps to","data":{"eventId":"evt_1","priceId":"example"}}'
+      - insert_at: billing_payments
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"service":"api","method":"POST","route":"/api/webhooks/billing","level":"warn","msg":"other","data":{"eventId":"evt_1","priceId":"example"},"error":"billing event bills a price no plan maps to"}'
+      - insert_at: billing_payments
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"service":"api","method":"POST","route":"/api/webhooks/billing","level":"warn","msg":"billing event bills a price no plan maps to","data":{"eventId":"evt_1","priceId":"example"}'
+      - insert_at: billing_payments
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"service":"api","method":"POST","route":"/api/webhooks/billing","level":"warn","msg":"billing event names no group or person","data":{"eventId":"evt_1","priceId":"example"}}'
+      - insert_at: billing_payments
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"service":"api","method":"POST","route":"/api/webhooks/billing","level":"warn","msg":"billing purchase names no group","data":{"eventId":"evt_1","priceId":"example"}}'
+      - insert_at: billing_payments
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"service":"api","method":"POST","route":"/api/webhooks/billing","level":"error","msg":"billing refused a paying subscription; the worker cancels and refunds it","data":{"eventId":"evt_1","priceId":"example"}}'
+      - insert_at: billing_payments
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"service":"api","method":"POST","route":"/api/webhooks/billing","level":"error","msg":"billing founding subscription had no place reserved; it is counted past the limit","data":{"eventId":"evt_1","priceId":"example"}}'
+      - insert_at: billing_payments
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"service":"api","method":"POST","route":"/api/webhooks/billing","level":"info","msg":"--> POST /api/webhooks/billing 200 1ms","data":{"eventId":"evt_1","priceId":"example"}}'
+    no_outputs_from: [billing_payment_metrics]
+  - name: A failed socket request counts once even if its error quotes an HTTP response
+    inputs:
+      - insert_at: api_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"socket request note.create failed","error":"--> GET / 500"}'
+    outputs:
+      - extract_from: api_request_metrics
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.name, "api_requests_total")
+              assert_eq!(.kind, "incremental")
+              assert_eq!(.tags, {"status": "socket_error"})
+  - name: HTTP response classes survive JSON decoding and plain text logs
+    inputs:
+      - insert_at: api_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"msg":"--> GET /ok \u001b[32m200\u001b[0m 2ms"}'
+      - insert_at: api_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"msg":"--> GET /missing 404 2ms"}'
+      - insert_at: api_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: "--> GET /broken \u001b[31m500\u001b[0m 2ms"
+    outputs:
+      - extract_from: api_requests
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.status, "2xx")'
+          - type: vrl
+            source: 'assert_eq!(.status, "4xx")'
+          - type: vrl
+            source: 'assert_eq!(.status, "5xx")'
+  - name: Only complete API socket failure messages at error level count
+    inputs:
+      - &log
+        insert_at: api_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-worker
+          message: '{"level":"error","msg":"socket request note.create failed"}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"info","msg":"socket request note.create failed"}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"other","data":{"msg":"socket request note.create failed"}}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"socket request note.create failed again"}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"socket request note.create failed"'
+    no_outputs_from: [api_requests]
+  - name: A failed weekly check raises the gauge
+    inputs:
+      - insert_at: backup_checks
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-backup
+          message: 2026-10-17T03:00:00Z Backup check failed.
+    outputs:
+      - extract_from: backup_checks
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.failed, 1)'
+  - name: A passed weekly check clears the gauge
+    inputs:
+      - insert_at: backup_checks
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-backup
+          message: 2026-10-24T03:00:00Z Backup check passed.
+    outputs:
+      - extract_from: backup_checks
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.failed, 0)'
+  - name: Daily backups and other containers leave the weekly gauge alone
+    inputs:
+      - insert_at: backup_checks
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-backup
+          message: 2026-10-17T03:00:00Z Backup done.
+      - insert_at: backup_checks
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: 2026-10-17T03:00:00Z Backup check failed.
+    no_outputs_from: [backup_check_metrics]
+  - name: Billing failures count both as API responses and by exact status
+    inputs:
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"info","msg":"--> POST /api/webhooks/billing \u001b[31m500\u001b[0m 2ms"}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing 400 1s'
+    outputs:
+      - extract_from: api_request_metrics
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.name, "api_requests_total"); assert_eq!(.tags, {"status": "5xx"})'
+          - type: vrl
+            source: 'assert_eq!(.name, "api_requests_total"); assert_eq!(.tags, {"status": "4xx"})'
+      - extract_from: billing_metrics
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.name, "billing_webhook_failures_total"); assert_eq!(.tags, {"status": "500"})'
+          - type: vrl
+            source: 'assert_eq!(.name, "billing_webhook_failures_total"); assert_eq!(.tags, {"status": "400"})'
+  - name: Only complete API billing POST responses with status 400 or 500 count
+    inputs:
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing 200 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing 401 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing 503 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> GET /api/webhooks/billing 500 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing/ 500 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billingx 400 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/other 500 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing 5000 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '--> POST /api/webhooks/billing 500'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: 'error: --> POST /api/webhooks/billing 500 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"socket request note.create failed","error":"--> POST /api/webhooks/billing 500 1ms"}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"other","error":"--> POST /api/webhooks/billing 500 1ms"}'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"msg":"--> POST /api/webhooks/billing 500 1ms"'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-worker
+          message: '--> POST /api/webhooks/billing 500 1ms'
+      - <<: *log
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: '{"level":"error","msg":"--> POST /api/webhooks/billing 500 1ms"}'
+    no_outputs_from: [billing_metrics]
+  - name: Website responses count by status class alone
+    inputs:
+      - &website
+        insert_at: website_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=200
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=302
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=404
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=503
+    outputs:
+      - extract_from: website_request_metrics
+        conditions:
+          - type: vrl
+            source: 'assert_eq!(.name, "website_requests_total"); assert_eq!(.tags, {"status": "2xx"})'
+          - type: vrl
+            source: 'assert_eq!(.name, "website_requests_total"); assert_eq!(.tags, {"status": "3xx"})'
+          - type: vrl
+            source: 'assert_eq!(.name, "website_requests_total"); assert_eq!(.tags, {"status": "4xx"})'
+          - type: vrl
+            source: 'assert_eq!(.name, "website_requests_total"); assert_eq!(.tags, {"status": "5xx"})'
+  - name: Only the website container's own complete status line counts for the website
+    inputs:
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-api
+          message: website status=500
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=5000
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=50
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=999
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: 'error: website status=500'
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=500 /path?token=x
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: '{"msg":"website status=500"}'
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: ''
+      - <<: *website
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: '--> GET / 500 1ms'
+    no_outputs_from: [website_requests]
+  - name: A website failure does not count as an API response
+    inputs:
+      - insert_at: api_requests
+        type: log
+        log_fields:
+          container_name: ${PROJECT}-mpa
+          message: website status=500
+    no_outputs_from: [api_requests]

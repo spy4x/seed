@@ -5,8 +5,57 @@ import type { ArkErrors } from "arktype"
 import { CALL_ERROR_STATUS } from "@spy4x/realtime/operations"
 import { isRecord } from "@spy4x/platform/universal/is-record"
 import { type FieldErrors, fieldErrors } from "@spy4x/validation"
+import type { IdempotencyError } from "@spy4x/server/idempotency"
 import type { ApiErrorBody, ErrorCode, ErrorReason } from "@domain/errors"
+import { AccessError, guestRefusal, GuestRefusalError } from "@domain/identity"
+import { GroupBusyError } from "@domain/groups"
 import { FilesOffError } from "@server/files/files.ts"
+
+/** The demo cannot keep a new account until its reset has finished. */
+export class DemoResetError extends Error {}
+
+/** The HTTP status and default English sentence for one error reason. */
+export interface ErrorDefinition {
+  status: ContentfulStatusCode
+  message: string
+}
+
+/** The REST and socket reason names for client-fixable idempotency refusals. */
+export type IdempotencyReason =
+  | `IDEMPOTENCY_IN_PROGRESS`
+  | `IDEMPOTENCY_KEY_INVALID`
+  | `IDEMPOTENCY_KEY_REUSED`
+
+/** Shared HTTP status and message for each client-fixable idempotency refusal. */
+export const IDEMPOTENCY_ERROR_DEFINITIONS: Record<IdempotencyReason, ErrorDefinition> = {
+  IDEMPOTENCY_IN_PROGRESS: {
+    status: 409,
+    message: `The first request with this idempotency key is still running`,
+  },
+  IDEMPOTENCY_KEY_INVALID: { status: 400, message: `Idempotency key is invalid` },
+  IDEMPOTENCY_KEY_REUSED: {
+    status: 422,
+    message: `Idempotency key was already used for a different request`,
+  },
+}
+
+/** Maps `@spy4x/server/idempotency` error codes to their API reason names. */
+export const IDEMPOTENCY_REASONS: Record<
+  Exclude<IdempotencyError[`code`], `INVALID_COMMAND`>,
+  IdempotencyReason
+> = {
+  INVALID_KEY: `IDEMPOTENCY_KEY_INVALID`,
+  KEY_REUSED: `IDEMPOTENCY_KEY_REUSED`,
+  IN_PROGRESS: `IDEMPOTENCY_IN_PROGRESS`,
+}
+
+/**
+ * Returns the API reason for an {@link IdempotencyError}, or `null` for `INVALID_COMMAND`
+ * (a server bug that must be answered as an internal error).
+ */
+export function idempotencyReason(error: IdempotencyError): IdempotencyReason | null {
+  return error.code === `INVALID_COMMAND` ? null : IDEMPOTENCY_REASONS[error.code]
+}
 
 /** What an error answer says besides its code. */
 export interface ErrorResponseOptions {
@@ -106,6 +155,31 @@ export function codeForStatus(status: number): ErrorCode {
   return status >= 500 ? `internal` : `bad_request`
 }
 
+/**
+ * The answer to a command the guest gate refused (`GuestRefusalError`): 403 with the guest
+ * refusal. `null` for any other error, so a route's error mapper calls it first.
+ */
+export function guestRefusalResponse(c: Context, error: unknown): Response | null {
+  if (!(error instanceof GuestRefusalError)) return null
+  const { error: refusal } = guestRefusal(error.action)
+  return errorResponse(c, refusal.code, refusal)
+}
+
+/** Only a timeout taking the group row is safe to report as a busy group. */
+export function groupBusyResponse(c: Context, error: unknown): Response | null {
+  return error instanceof GroupBusyError
+    ? errorResponse(c, `timeout`, { message: error.message })
+    : null
+}
+
+/** The text of a write refused to a read-only "view as" session. */
+export const VIEW_ONLY_MESSAGE = `This session only views the person's account and cannot change it`
+
+/** 403 `forbidden` with reason `VIEW_ONLY`: a write refused to a read-only "view as" session. */
+export function viewOnlyResponse(c: Context): Response {
+  return errorResponse(c, `forbidden`, { message: VIEW_ONLY_MESSAGE, reason: `VIEW_ONLY` })
+}
+
 /** The text of an answer to an error no route handled: it names nothing about the failure. */
 export const UNEXPECTED_ERROR_MESSAGE = `Request failed`
 
@@ -113,9 +187,20 @@ export const UNEXPECTED_ERROR_MESSAGE = `Request failed`
  * The app's last word on an error, in the one shape: an `HTTPException` (a body too large, not
  * JSON, or too slow) keeps its status, message and headers; a call that needed the file store while
  * files are off (`FilesOffError`) is `conflict` with reason `FILES_OFF`, since asking again will
- * not help; anything else is `internal` with a sentence that says nothing about the failure.
+ * not help; a guest's refused command is 403 ({@link guestRefusalResponse}); a command refused to a
+ * "view as" session is `forbidden` with reason `VIEW_ONLY`; anything else is `internal` with a
+ * sentence that says nothing about the failure.
  */
 export function unhandledErrorResponse(c: Context, error: unknown): Response {
+  if (error instanceof DemoResetError) {
+    return errorResponse(c, `internal`, {
+      message: `The demo is resetting. Try again in a minute.`,
+      status: 503,
+    })
+  }
+  const refusedGuest = guestRefusalResponse(c, error)
+  if (refusedGuest) return refusedGuest
+  if (error instanceof AccessError && error.code === `VIEW_ONLY`) return viewOnlyResponse(c)
   if (error instanceof FilesOffError) {
     return errorResponse(c, `conflict`, { message: error.message, reason: error.code })
   }
@@ -137,14 +222,15 @@ export function unhandledErrorResponse(c: Context, error: unknown): Response {
  * the `Origin` checks, the proxy check, the rate limits) into the one error body, keeping their
  * status, message and headers such as `Retry-After`. It looks only at an answer of 400 or more
  * that is JSON, so a success costs nothing. The app's own routes answer with
- * {@link errorResponse} and never need it.
+ * {@link errorResponse} and never need it. An OAuth error (`error_description`, RFC 6749) stays as
+ * it is: the client reads that shape.
  */
 export const libraryRefusals: MiddlewareHandler = async (c, next) => {
   await next()
   const { status, headers } = c.res
   if (status < 400 || !headers.get(`content-type`)?.startsWith(`application/json`)) return
   const body: unknown = await c.res.clone().json().catch(() => undefined)
-  if (!isRecord(body) || typeof body.error !== `string`) return
+  if (!isRecord(body) || typeof body.error !== `string` || `error_description` in body) return
   const message = body.error
   // Setting `c.res` keeps the old answer's headers on the new one.
   c.res = errorResponse(c, codeForStatus(status), {

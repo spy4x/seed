@@ -37,16 +37,24 @@ function setUp(
     confirm?: FileRefusal
     confirmError?: Error
     failSet?: Error
+    /** `set` stores the picture, then throws: the commit landed and its answer was lost. */
+    loseAnswer?: Error
     refuse?: UploadRefusal
     storeDown?: boolean
     picture?: string | null
     gone?: boolean
+    /** Throw from `pictures.unclaim` to verify the original store error still propagates. */
+    failUnclaim?: Error
+    /** Throw `confirmError` once so a retry can succeed. */
+    failConfirmOnce?: boolean
+    onConfirm?: (cancel: (id: string) => Promise<unknown>) => void
     /** Files are off (`FILES=false`): the handlers get `FILES_OFF_STORE`. */
     filesOff?: boolean
   } = {},
 ) {
   const calls: string[] = []
-  const uploads = new Map<string, LedgerUpload & { settled: boolean }>()
+  const uploads = new Map<string, LedgerUpload & { settled: boolean; cancelled: boolean }>()
+  let cancelUpload: (id: string) => Promise<unknown> = () => Promise.resolve()
   const emitted: UserProfileUpdatedEvent[] = []
   let picture: string | null = options.picture ?? null
   const queued: string[] = []
@@ -78,7 +86,12 @@ function setUp(
     },
     confirmUpload(stagingKey, key, signed) {
       calls.push(`confirmUpload ${stagingKey} ${key}`)
-      if (options.confirmError) return Promise.reject(options.confirmError)
+      if (options.onConfirm) options.onConfirm(cancelUpload)
+      if (options.confirmError) {
+        const error = options.confirmError
+        if (options.failConfirmOnce) options.confirmError = undefined
+        return Promise.reject(error)
+      }
       return Promise.resolve(
         options.confirm === undefined
           ? { success: true, output: signed }
@@ -100,7 +113,7 @@ function setUp(
     pictures: {
       reserve(upload) {
         if (options.refuse) return Promise.resolve(options.refuse)
-        uploads.set(upload.id, { ...upload, settled: false })
+        uploads.set(upload.id, { ...upload, settled: false, cancelled: false })
         return Promise.resolve(null)
       },
       claim(id, userId) {
@@ -109,9 +122,20 @@ function setUp(
         upload.settled = true
         return Promise.resolve(upload)
       },
+      unclaim(id, userId) {
+        if (options.failUnclaim) return Promise.reject(options.failUnclaim)
+        const upload = uploads.get(id)
+        if (upload && upload.settled && !upload.cancelled && upload.userId === userId) {
+          upload.settled = false
+        }
+        return Promise.resolve()
+      },
       release(id, userId) {
         const upload = uploads.get(id)
-        if (upload && upload.userId === userId) upload.settled = true
+        if (upload && upload.userId === userId) {
+          upload.settled = true
+          upload.cancelled = true
+        }
         return Promise.resolve()
       },
       set(userId, next) {
@@ -119,6 +143,7 @@ function setUp(
         if (options.gone) return Promise.resolve(null)
         const previous = picture
         picture = next?.id ?? null
+        if (options.loseAnswer) return Promise.reject(options.loseAnswer)
         const user = { id: userId, pictureId: picture } as unknown as User
         return Promise.resolve({ user, previous })
       },
@@ -145,6 +170,7 @@ function setUp(
     createPictureCancelHandler(dependencies)(
       new PictureCancelCommand({ actor: actor(userId), id, request: {} }),
     )
+  cancelUpload = (id) => cancel(id)
   const remove = (userId = 7) =>
     createPictureRemoveHandler(dependencies)(
       new PictureRemoveCommand({ actor: actor(userId), request: {} }),
@@ -216,7 +242,7 @@ Deno.test("a confirm moves the bytes to pictures/<id>, deletes the old picture a
   expect(picture()).toBe(id)
   expect(calls).toContain(`confirmUpload uploads/tmp/1 pictures/${id}`)
   expect(calls).toContain(`delete pictures/${OLD_PICTURE}`)
-  expect(forgotten).toEqual([`pictures/${OLD_PICTURE}`])
+  expect(forgotten).toEqual([`pictures/${id}`, `pictures/${OLD_PICTURE}`])
   expect(emitted.map((event) => event.data.user.pictureId)).toEqual([id])
 })
 
@@ -246,13 +272,33 @@ Deno.test("a picture confirmed after its account went away is deleted from the s
   expect(calls).toContain(`delete pictures/${id}`)
 })
 
+Deno.test("a picture saved by a commit whose answer was lost keeps its file", async () => {
+  const { sign, confirm, calls, queued, picture } = setUp({
+    loseAnswer: new Error(`write CONNECTION_CLOSED`),
+  })
+  const { id } = await sign()
+
+  await expect(confirm(id)).rejects.toThrow(`CONNECTION_CLOSED`)
+
+  expect(picture()).toBe(id)
+  expect(calls).not.toContain(`delete pictures/${id}`)
+  expect(queued).toEqual([])
+})
+
 Deno.test("a store failure after the copy during picture confirm deletes the copy or queues its deletion (#1602)", async () => {
-  const transient = setUp({ confirmError: new Error(`getRange failed`), picture: OLD_PICTURE })
+  const transient = setUp({
+    confirmError: new Error(`getRange failed`),
+    failConfirmOnce: true,
+    picture: OLD_PICTURE,
+  })
   const first = await transient.sign()
   await expect(transient.confirm(first.id)).rejects.toThrow(`getRange failed`)
   expect(transient.calls).toContain(`delete pictures/${first.id}`)
   expect(transient.queued).toEqual([])
   expect(transient.picture()).toBe(OLD_PICTURE)
+  // Transient error releases the claim so retrying succeeds and clears any queued deletion.
+  expect((await transient.confirm(first.id)).user.pictureId).toBe(first.id)
+  expect(transient.forgotten).toContain(`pictures/${first.id}`)
 
   const down = setUp({
     confirmError: new Error(`delete staging failed`),
@@ -271,7 +317,8 @@ Deno.test("a store failure after the copy during picture confirm deletes the cop
   })
   const third = await setFailedDown.sign()
   await expect(setFailedDown.confirm(third.id)).rejects.toThrow(`db unavailable`)
-  expect(setFailedDown.queued).toEqual([`pictures/${third.id}`])
+  expect(setFailedDown.queued).toEqual([])
+  expect(setFailedDown.calls).not.toContain(`delete pictures/${third.id}`)
 
   const goneDown = setUp({ gone: true, storeDown: true })
   const fourth = await goneDown.sign()
@@ -291,16 +338,47 @@ Deno.test("a store failure after the copy during picture confirm deletes the cop
     contentType: `image/png`,
     size: 1000,
     settled: false,
+    cancelled: false,
   })
   await expect(filesOff.confirm(offId)).rejects.toBeInstanceOf(FilesOffError)
   expect(filesOff.queued).toEqual([])
+  expect(await refusal(filesOff.confirm(offId))).toBe(`UPLOAD_NOT_FOUND`)
+})
+
+Deno.test("picture confirm keeps the claim on refusal, set error, cancel, and surfaces store error if unclaim throws", async () => {
+  const refused = setUp({ confirm: FileRefusal.Content })
+  const ref = await refused.sign()
+  expect(await refusal(refused.confirm(ref.id))).toBe(`FILE_CONTENT`)
+  expect(await refusal(refused.confirm(ref.id))).toBe(`UPLOAD_NOT_FOUND`)
+
+  const setErr = setUp({ failSet: new Error(`db down`) })
+  const se = await setErr.sign()
+  await expect(setErr.confirm(se.id)).rejects.toThrow(`db down`)
+  expect(await refusal(setErr.confirm(se.id))).toBe(`UPLOAD_NOT_FOUND`)
+
+  let racingId = ``
+  const racing = setUp({
+    confirmError: new Error(`s3 flake`),
+    failConfirmOnce: true,
+    onConfirm: (cancel) => void cancel(racingId),
+  })
+  racingId = (await racing.sign()).id
+  await expect(racing.confirm(racingId)).rejects.toThrow(`s3 flake`)
+  expect(await refusal(racing.confirm(racingId))).toBe(`UPLOAD_NOT_FOUND`)
+
+  const unclaimErr = setUp({
+    confirmError: new Error(`s3 down`),
+    failUnclaim: new Error(`unclaim db down`),
+  })
+  const ue = await unclaimErr.sign()
+  await expect(unclaimErr.confirm(ue.id)).rejects.toThrow(`s3 down`)
 })
 
 Deno.test("a store that does not answer leaves the old picture queued for the worker", async () => {
   const { sign, confirm, forgotten } = setUp({ picture: OLD_PICTURE, storeDown: true })
   const { id } = await sign()
   await confirm(id)
-  expect(forgotten).toEqual([])
+  expect(forgotten).toEqual([`pictures/${id}`])
 })
 
 Deno.test("a cancelled upload can no longer be confirmed, and only its signer cancels it", async () => {
@@ -342,6 +420,7 @@ function pictureStoreDb(options: { picture?: string | null; gone?: boolean } = {
     pictures: {
       reserve: () => Promise.resolve(null),
       claim: () => Promise.resolve(null),
+      unclaim: () => Promise.resolve(),
       release: () => Promise.resolve(),
       queueDeletion: () => Promise.resolve(),
       forgetDeletion: () => Promise.resolve(),

@@ -10,8 +10,10 @@ import {
   AdminJobState,
   UserRole,
 } from "@domain/identity"
-import { JOB_AGGREGATE, JOB_AGGREGATE_ID } from "@server/jobs/jobs.ts"
+import { JOB_AGGREGATE, JOB_AGGREGATE_ID, OUTBOX_CLEANUP_JOB } from "@server/jobs/jobs.ts"
+import { JOBS } from "@server/jobs/registry.ts"
 import { readJob, readJobPhotos } from "@server/jobs/admin-jobs.ts"
+import { readQueueCounts } from "@server/jobs/admin-system.ts"
 import { PostgresCatalog } from "@server/catalog/postgres-catalog.ts"
 import { catalogPhotoObjectKey } from "@domain/catalog"
 import { createOutboxProcessor, startRepeatingJobs } from "@server/jobs/wiring.ts"
@@ -23,7 +25,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The operator area's Jobs module (#394) against a real Postgres with every migration applied: the
+ * The operator area's Jobs module against a real Postgres with every migration applied: the
  * state each row reads as, the list's counts and search, and run again, run now and cancel with
  * their guards and audit rows.
  *
@@ -107,6 +109,36 @@ async function audits(sql: postgres.Sql) {
     FROM audit_events ORDER BY id
   `
 }
+
+Deno.test("jobs: hide a decode marker only while the worker holds the lease", async () => {
+  await withSchema(async (sql) => {
+    const db = new AppDbBase({ sql })
+    const image = { ...running, kind: "files.image-process", error: "ImageDecodeLost1" }
+    const rows: [Row, AdminJobState, string | null][] = [
+      [image, AdminJobState.Running, null],
+      [
+        { ...image, kind: "files.image-widths", error: "ImageDecodeLost2" },
+        AdminJobState.Running,
+        null,
+      ],
+      [
+        { ...image, claimed: "-2 minutes", available: "-1 minute" },
+        AdminJobState.Retrying,
+        image.error,
+      ],
+      [{ ...image, available: "2 minutes" }, AdminJobState.Retrying, image.error],
+      [{ ...image, processed: "0 seconds" }, AdminJobState.Failed, image.error],
+      [{ ...image, error: "Boom" }, AdminJobState.Running, "Boom"],
+      [{ ...running, error: image.error }, AdminJobState.Running, image.error],
+    ]
+    for (const [row, state, errorCode] of rows) {
+      const id = await outbox(sql, row)
+      const { jobs } = await db.adminJobs.list(ADMIN_JOB_NO_FILTER, null)
+      expect(jobs.find((job) => job.id === id)).toMatchObject({ state, errorCode })
+      expect(await readJob(sql, id)).toMatchObject({ state, errorCode })
+    }
+  })
+})
 
 Deno.test("jobs: reads each row's state from its columns", async () => {
   await withSchema(async (sql) => {
@@ -221,11 +253,17 @@ Deno.test("jobs: runs a waiting job now by moving its time, writing no second ro
     const runNow = (id: string) => db.begin((tx) => tx.adminJobs.runNow(id, op, null))
     const waiting = await outbox(sql, { kind: "outbox.cleanup", available: "1 day" })
     const busy = await outbox(sql, running)
+    const processed = await outbox(sql, { processed: "-1 hour" })
+    const exhausted = await outbox(sql, { attempts: 20 })
 
     expect(await runNow(waiting)).toBe(AdminJobActionOutcome.Done)
     expect(await state(sql, waiting)).toBe(AdminJobState.Due)
-    expect(await runNow(busy)).toBe(AdminJobActionOutcome.NotFound)
-    expect(await sql`SELECT 1 FROM outbox_events`).toHaveLength(2)
+    expect(await sql`SELECT 1 FROM outbox_events WHERE id = ${waiting} AND aggregate_version = 1`)
+      .toHaveLength(0)
+    for (const id of [busy, processed, exhausted, uuidV7()]) {
+      expect(await runNow(id)).toBe(AdminJobActionOutcome.NotFound)
+    }
+    expect(await sql`SELECT 1 FROM outbox_events`).toHaveLength(4)
     expect((await audits(sql)).map((row) => row.eventKind)).toEqual([ADMIN_JOB_RUN_NOW_KIND])
   })
 })
@@ -281,33 +319,37 @@ Deno.test("jobs: the nightly cleanup run now, or cancelled and restarted, waits 
     const op = await operator(sql)
     const db = new AppDbBase({ sql })
     const mail = { store: createPostgresAuthStore(sql), sender: null, brand: { webAppUrl: `` } }
-    const processor = createOutboxProcessor(sql, { ...mail, log: () => {} })
+    const processor = createOutboxProcessor({ sql, mail: { ...mail, log: () => {} } })
     const waiting = () =>
-      sql<{ id: string; at3: boolean; ahead: boolean }[]>`
-        SELECT id, to_char(available_at AT TIME ZONE 'UTC', 'HH24:MI') = '03:00' AS at3,
+      sql<{ id: string; kind: string; at3: boolean; ahead: boolean }[]>`
+        SELECT id, event_kind AS kind,
+          to_char(available_at AT TIME ZONE 'UTC', 'HH24:MI') = '03:00' AS at3,
           available_at > now() AS ahead
-        FROM outbox_events WHERE event_kind = 'outbox.cleanup' AND processed_at IS NULL
+        FROM outbox_events WHERE processed_at IS NULL
       `
-    await startRepeatingJobs(sql)
-    expect(await waiting()).toEqual([{ id: expect.any(String), at3: true, ahead: true }])
+    const cleanup = { id: expect.any(String), kind: "outbox.cleanup", at3: true, ahead: true }
+    // Only the cleanup: another job falling due mid-test would change the drain counts.
+    const jobs = JOBS.filter((job) => job.kind === OUTBOX_CLEANUP_JOB)
+    await startRepeatingJobs(sql, new Date(), jobs)
+    expect(await waiting()).toEqual([cleanup])
 
     await db.begin((tx) => tx.adminJobs.runRepeatingNow("outbox.cleanup", op, null))
     expect(await processor.drainOnce()).toEqual({ claimed: 1, published: 1, failed: 0 })
-    const [next] = await waiting()
-    expect(next).toEqual({ id: expect.any(String), at3: true, ahead: true })
+    const next = await waiting()
+    expect(next).toEqual([cleanup])
 
     // Cancelled before it ran, the chain starts again at the worker's next start.
-    expect(await db.begin((tx) => tx.adminJobs.cancel(next.id, op, null)))
+    expect(await db.begin((tx) => tx.adminJobs.cancel(next[0].id, op, null)))
       .toBe(AdminJobActionOutcome.Done)
-    await startRepeatingJobs(sql)
-    const [restarted] = await waiting()
-    expect(restarted).toEqual({ id: expect.any(String), at3: true, ahead: true })
+    await startRepeatingJobs(sql, new Date(), jobs)
+    const restarted = await waiting()
+    expect(restarted).toEqual([cleanup])
 
     // Run now from the run's own page does the same.
-    expect(await db.begin((tx) => tx.adminJobs.runNow(restarted.id, op, null)))
+    expect(await db.begin((tx) => tx.adminJobs.runNow(restarted[0].id, op, null)))
       .toBe(AdminJobActionOutcome.Done)
     expect(await processor.drainOnce()).toEqual({ claimed: 1, published: 1, failed: 0 })
-    expect(await waiting()).toEqual([{ id: expect.any(String), at3: true, ahead: true }])
+    expect(await waiting()).toEqual([cleanup])
   })
 })
 
@@ -390,6 +432,29 @@ Deno.test("jobs: a second run again while the first is uncommitted waits, then f
   })
 })
 
+Deno.test("jobs: bulk retry searches failures before limiting the batch", async () => {
+  await withSchema(async (sql) => {
+    const op = await operator(sql)
+    const db = new AppDbBase({ sql })
+    const mail = await outbox(sql, failed)
+    const kind = "outbox.cleanup"
+    await outbox(sql, { ...failed, kind })
+    await outbox(sql, { ...failed, kind })
+    const active = await outbox(sql, { ...running, kind })
+
+    const match = { kinds: [kind], text: "nightly" }
+    expect(await db.begin((tx) => tx.adminJobs.retryAll(op, null, 1, match))).toBe(1)
+    expect(await state(sql, mail)).toBe(AdminJobState.Failed)
+    expect(await audits(sql)).toHaveLength(1)
+    const literal = { kinds: [], text: "%" }
+    expect(await db.begin((tx) => tx.adminJobs.retryAll(op, null, 500, literal))).toBe(0)
+    const text = { kinds: [], text: "CLEAN" }
+    expect(await db.begin((tx) => tx.adminJobs.retryAll(op, null, 500, text))).toBe(1)
+    expect(await state(sql, active)).toBe(AdminJobState.Running)
+    expect(await audits(sql)).toHaveLength(2)
+  })
+})
+
 Deno.test("jobs: runs every failed job again once, one per chain, with an audit row each", async () => {
   await withSchema(async (sql) => {
     const op = await operator(sql)
@@ -467,5 +532,112 @@ Deno.test("jobs: an image job's photo names its item in the catalog's default la
     expect(photos.get(shown)?.position).toBe(1)
     expect(photos.has(picture)).toBe(false)
     expect((await readJobPhotos(sql, [shown], [`vi`, `en`])).get(shown)?.itemName).toBe(`Áo khoác`)
+  })
+})
+
+Deno.test("jobs: a job renewing its 60s lease stays Running past the initial lease", async () => {
+  await withSchema(async (sql) => {
+    const op = await operator(sql)
+    const db = new AppDbBase({ sql })
+    const mail = { store: createPostgresAuthStore(sql), sender: null, brand: { webAppUrl: `` } }
+    const kind = OUTBOX_CLEANUP_JOB
+    const id = await outbox(sql, { kind, aggregateId: JOB_AGGREGATE_ID })
+
+    const started = Promise.withResolvers<void>()
+    const finish = Promise.withResolvers<void>()
+    const jobs = JOBS.filter((job) => job.kind === kind).map((job) => ({
+      ...job,
+      handler: () => async () => {
+        started.resolve()
+        await finish.promise
+      },
+    }))
+    const processor = createOutboxProcessor({
+      sql,
+      mail: { ...mail, log: () => {} },
+      jobs,
+      lane: { only: [kind] },
+      leaseRenewIntervalMs: 50,
+    })
+    const second = createOutboxProcessor({
+      sql,
+      mail: { ...mail, log: () => {} },
+      jobs,
+      lane: { only: [kind] },
+    })
+
+    const draining = processor.drainOnce()
+    try {
+      await started.promise
+      const [aged] = await sql<{ availableAt: Date }[]>`
+        UPDATE outbox_events
+        SET claimed_at = claimed_at - INTERVAL '59.8 seconds',
+            available_at = available_at - INTERVAL '59.8 seconds'
+        WHERE id = ${id}
+        RETURNING available_at
+      `
+      // Wait past the aged initial 60s lease so renewal must advance both timestamps.
+      await new Promise((resolve) => setTimeout(resolve, 350))
+      const [{ pastInitial }] = await sql<{ pastInitial: boolean }[]>`
+        SELECT now() > ${aged.availableAt} AS past_initial
+      `
+      expect(pastInitial).toBe(true)
+
+      const page = await db.adminJobs.list(ADMIN_JOB_NO_FILTER, null)
+      expect(page.jobs.find((job) => job.id === id)?.state).toBe(AdminJobState.Running)
+      expect(page.counts.running).toBe(1)
+
+      const counts = await readQueueCounts(sql)
+      expect(counts.running).toBe(1)
+      expect(counts.due).toBe(0)
+
+      expect(await db.begin((tx) => tx.adminJobs.runNow(id, op, null))).toBe(
+        AdminJobActionOutcome.NotFound,
+      )
+      expect(await db.begin((tx) => tx.adminJobs.cancel(id, op, null))).toBe(
+        AdminJobActionOutcome.NotFound,
+      )
+      expect(await second.drainOnce()).toEqual({ claimed: 0, published: 0, failed: 0 })
+      expect(
+        (await db.begin((tx) => tx.adminJobs.runRepeatingNow(kind, op, null))).outcome,
+      ).toBe(AdminJobActionOutcome.Superseded)
+    } finally {
+      finish.resolve()
+      await draining
+    }
+
+    expect(await state(sql, id)).toBe(AdminJobState.Done)
+  })
+})
+
+Deno.test("jobs: an expired claim with no renewing worker shows Due and can be claimed", async () => {
+  await withSchema(async (sql) => {
+    const mail = { store: createPostgresAuthStore(sql), sender: null, brand: { webAppUrl: `` } }
+    const kind = OUTBOX_CLEANUP_JOB
+    const id = await outbox(sql, {
+      kind,
+      aggregateId: JOB_AGGREGATE_ID,
+      claimed: "-2 minutes",
+      available: "-1 minute",
+      attempts: 1,
+    })
+    expect(await state(sql, id)).toBe(AdminJobState.Due)
+    let ran = 0
+    const jobs = JOBS.filter((job) => job.kind === kind).map((job) => ({
+      ...job,
+      handler: () => () => {
+        ran++
+        return Promise.resolve()
+      },
+    }))
+    const replacement = createOutboxProcessor({
+      sql,
+      mail: { ...mail, log: () => {} },
+      jobs,
+      lane: { only: [kind] },
+    })
+    expect(await replacement.drainOnce()).toEqual({ claimed: 1, published: 1, failed: 0 })
+    expect(ran).toBe(1)
+    expect(await state(sql, id)).toBe(AdminJobState.Done)
   })
 })

@@ -1,15 +1,14 @@
-import { createCollections } from "@spy4x/realtime/collections"
-import { createMemoryOutboxStore, type OutboxStore } from "@spy4x/realtime/outbox"
+import { type CollectionsOptions, createCollections } from "@spy4x/realtime/collections"
+import { createMemoryOutboxStore } from "@spy4x/realtime/outbox"
 import { createIndexedDbOutboxStore } from "@spy4x/realtime/outbox-indexeddb"
-import type { NoteItem } from "../state/notes.ts"
-import type { TagItem } from "../state/tags.ts"
-import { type OfflineStorage, type OfflineTransport, withBrowserLock } from "./index.ts"
-import { createMemoryNotesCache } from "./memory-notes-cache.ts"
-import { createMemoryTagsCache } from "./memory-tags-cache.ts"
-import { databasePrefix, type NotePayload } from "./notes-cache.ts"
-import { notesCollection } from "./notes-collection.ts"
-import { type TagPayload, tagsQueueDatabase } from "./tags-cache.ts"
-import { TAGS_COLLECTION, tagsCollection } from "./tags-collection.ts"
+import { LOST_EDITS_TOAST, toasts } from "../state/toasts.ts"
+import {
+  browserStorage,
+  type OfflineStorage,
+  type OfflineTransport,
+  withBrowserLock,
+} from "./index.ts"
+import { queuedWrites } from "./unsent.ts"
 
 /** The IndexedDB databases a device holds, by name, as far as the queue needs them. */
 export interface QueueDatabases {
@@ -56,95 +55,43 @@ export interface SendOnceOptions {
   databases?: QueueDatabases
 }
 
-/** Where a user's queue lies on the device, and which of its two databases exist. */
-interface FoundQueue {
-  notesName: string
-  tagsName: string
-  hasNotes: boolean
-  hasTags: boolean
-}
-
-/** Lists the device's databases; `undefined` where the browser cannot list them. */
-async function findQueue(
+/** Keep missing parents in memory for dependency resolution without creating databases. */
+function findQueue(
   userId: number,
-  databases: QueueDatabases,
-): Promise<FoundQueue | undefined> {
-  const notesName = `${databasePrefix(userId)}:outbox`
-  const tagsName = tagsQueueDatabase(userId)
-  const names = await databases.list()
-  if (!names) return undefined
-  return {
-    notesName,
-    tagsName,
-    hasNotes: names.includes(notesName),
-    hasTags: names.includes(tagsName),
-  }
-}
-
-/** The queue of `userId` outside a layer, over memory caches. */
-function openQueue(
-  userId: number,
-  transport: OfflineTransport,
-  storage: Pick<OfflineStorage, "openQueue" | "openTagsQueue">,
-  { hasNotes, hasTags }: FoundQueue,
+  storage: SendOnceOptions[`storage`],
+  names: readonly string[],
 ) {
-  // The absent queue stays in memory, so no database is created for it.
-  const tagsStore: OutboxStore<TagPayload, TagItem> | undefined = hasTags
-    ? storage.openTagsQueue?.(userId)
-    : createMemoryOutboxStore()
-  const notesStore: OutboxStore<NotePayload, NoteItem> | undefined = hasNotes
-    ? storage.openQueue?.(userId)
-    : createMemoryOutboxStore()
-  const tagsDefinition = tagsCollection({
-    userId,
-    cache: createMemoryTagsCache(),
-    store: tagsStore,
-  })
-  const notesDefinition = notesCollection({
-    userId,
-    cache: createMemoryNotesCache(),
-    store: notesStore,
-  })
-  const collections = createCollections({
-    collections: [tagsDefinition, notesDefinition],
-    calls: transport.calls,
-    canSend: () => transport.canSend(),
-    lock: withBrowserLock(userId),
-  })
+  const existing = new Set(names)
+  const registered = browserStorage.writableCollections(userId)
+  const definitions: CollectionsOptions[`collections`] = Object.values(registered)
+  const found = definitions.filter(({ database }) => existing.has(database))
+  if (found.includes(registered.notes) && storage?.openQueue) {
+    registered.notes.store = storage.openQueue(userId)
+  }
+  if (found.includes(registered.tags) && storage?.openTagsQueue) {
+    registered.tags.store = storage.openTagsQueue(userId)
+  }
   return {
-    collections,
-    tags: collections.get(tagsDefinition),
-    notes: collections.get(notesDefinition),
+    found,
+    definitions: definitions.map((definition) =>
+      existing.has(definition.database)
+        ? definition
+        : { ...definition, store: createMemoryOutboxStore() }
+    ),
   }
 }
 
-/** Options of {@link countQueueOnce}. */
-export type CountOnceOptions = Omit<SendOnceOptions, "transport">
-
-/**
- * How many writes the queue of `userId` on the device holds, read without a layer: for a sign-out
- * while none is open (the module is off, or the layer waits for a deletion the device owes).
- * Nothing is opened on a device without a queue, and a browser that cannot list its databases
- * counts none.
- */
+/** Read only existing queues, without the lock a stalled layer may still hold. */
 export async function countQueueOnce(
-  { userId, storage = {}, databases = browserDatabases }: CountOnceOptions,
+  { userId, storage }: Pick<SendOnceOptions, `userId` | `storage`>,
+  names: readonly string[],
 ): Promise<number> {
-  const found = await findQueue(userId, databases)
-  if (!found || (!found.hasNotes && !found.hasTags)) return 0
-  // Read without the queue's lock: counting changes nothing, and a layer whose own read of the
-  // queue stalls holds the lock.
-  const notes = found.hasNotes
-    ? storage.openQueue?.(userId) ?? createIndexedDbOutboxStore({ name: found.notesName })
-    : undefined
-  const tags = found.hasTags
-    ? storage.openTagsQueue?.(userId) ?? createIndexedDbOutboxStore({ name: found.tagsName })
-    : undefined
-  const [noteEntries, tagEntries] = await Promise.all([
-    notes?.readOutbox() ?? [],
-    tags?.readOutbox() ?? [],
-  ])
-  return noteEntries.length + tagEntries.length
+  const { found } = findQueue(userId, storage, names)
+  const counts = await Promise.all(found.map(async ({ store, database }) => {
+    const queue = store ?? createIndexedDbOutboxStore({ name: database })
+    return (await queue.readOutbox()).length
+  }))
+  return counts.reduce((sum, count) => sum + count, 0)
 }
 
 /**
@@ -159,56 +106,67 @@ export async function countQueueOnce(
 export async function sendQueueOnce(
   { userId, transport, storage = {}, databases = browserDatabases }: SendOnceOptions,
 ): Promise<SendOnceResult> {
-  const found = await findQueue(userId, databases)
-  // A browser that cannot list its databases cannot tell without creating one; it keeps the queue.
-  if (!found) return { done: false, refused: [] }
-  const { notesName, tagsName, hasNotes, hasTags } = found
-  if (!hasNotes && !hasTags) return { done: true, refused: [] }
-  if (!transport.canSend()) return { done: false, refused: [] }
+  // Serialize discovery through deletion with startup and other tabs. The collections use their
+  // own in-memory lock inside this one, so they never re-enter the browser lock.
+  return await withBrowserLock(userId)(async () => {
+    const names = await databases.list()
+    if (!names) return { done: false, refused: [] }
+    const canSend = transport.canSend()
+    const { found, definitions } = findQueue(userId, canSend ? storage : undefined, names)
+    if (!found.length) return { done: true, refused: [] }
+    if (!canSend) return { done: false, refused: [] }
 
-  const { collections, tags, notes } = openQueue(userId, transport, storage, found)
-  await collections.reload()
-  try {
-    await collections.flush()
-  } catch (_unreachable) {
-    // What did not go out is still queued; the check below keeps it.
-  }
+    const collections = createCollections({
+      collections: definitions,
+      calls: transport.calls,
+      canSend: () => transport.canSend(),
+    })
+    await collections.reload()
+    try {
+      await collections.flush()
+    } catch {
+      return { done: false, refused: [] }
+    }
 
-  const held = new Set(
-    collections.waiting().filter((waiting) => waiting.onPerson)
-      .map((waiting) => `${waiting.collection}:${waiting.entityId}`),
-  )
-  const tagEntries = tags.outbox.entries()
-  const noteEntries = notes.outbox.entries()
-  const isRefused = (collection: string) => (entry: { status: string; entityId: string }) =>
-    entry.status === "conflict" || held.has(`${collection}:${entry.entityId}`)
-  const waiting = [
-    ...tagEntries.filter((entry) => !isRefused(TAGS_COLLECTION)(entry)),
-    ...noteEntries.filter((entry) => !isRefused("notes")(entry)),
-  ]
-  if (waiting.length > 0) return { done: false, refused: [] }
-
-  const refused = [
-    ...tagEntries.map((entry) => entry.payload.name || "Untitled tag"),
-    ...noteEntries.map((entry) => entry.payload.title || "Untitled note"),
-  ]
-  // The databases this device had are deleted; an open connection closes on the deletion's
-  // version change.
-  for (const name of [hasTags && tagsName, hasNotes && notesName]) {
-    if (name) await databases.delete(name)
-  }
-  return { done: true, refused }
+    const left = queuedWrites(collections, found)
+    if (left.some((write) => !write.conflict)) return { done: false, refused: [] }
+    const refused = left.map(({ collection, payload }) => {
+      const label = payload.name || payload.title
+      if (label) return label
+      if (collection === `tags`) return `Untitled tag`
+      return collection === `notes` ? `Untitled note` : collection
+    })
+    for (const { database } of found) await databases.delete(database)
+    return { done: true, refused }
+  })
 }
 
 /**
  * The warning for writes {@link sendQueueOnce} dropped: how many, and the first three by name.
  * `""` when there were none.
  */
-export function refusedMessage(refused: readonly string[]): string {
-  if (refused.length === 0) return ""
-  const count = refused.length
+export function refusedMessage(refused: readonly string[] | number): string {
+  const count = typeof refused === `number` ? refused : refused.length
+  if (!count) return ""
+  const changes = count === 1 ? "1 change" : `${count} changes`
+  const warning = `${changes} you made offline couldn't be saved`
+  if (typeof refused === `number`) return `${warning}.`
   const shown = refused.slice(0, 3).map((label) => `"${label}"`).join(", ")
   const more = count > 3 ? ` and ${count - 3} more` : ""
-  const changes = count === 1 ? "1 change" : `${count} changes`
-  return `${changes} you made offline couldn't be saved: ${shown}${more}.`
+  return `${warning}: ${shown}${more}.`
+}
+
+/** Return a way to hide titles when the session ends, unless the warning was dismissed. */
+export function warnRefused(refused: readonly string[] | number): (() => void) | undefined {
+  const body = refusedMessage(refused)
+  if (!body) return
+  const options = { duration: 0, dataE2E: LOST_EDITS_TOAST }
+  const id = toasts.warning({ ...options, body })
+  if (typeof refused === `number`) return
+  const count = refused.length
+  return () => {
+    if (toasts.list.peek().some((toast) => toast.id === id)) {
+      toasts.warning({ ...options, id, body: refusedMessage(count) })
+    }
+  }
 }

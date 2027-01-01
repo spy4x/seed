@@ -7,17 +7,21 @@
  * Only a member of the app's language list ever selects a loader: a stored or kept value is
  * checked against the list first, and anything else is English.
  *
+ * It stays in Seed rather than `@spy4x/preact-signals` until a product not built on Seed needs a
+ * language store; products built on Seed get it through the Seed sync. Then it moves beside
+ * `createThemeStore`.
+ *
  * @module
  */
 
 import { signal } from "@preact/signals"
 import {
-  automaticLocale,
   type Catalog,
   createTranslator,
   negotiateLanguage,
   type Translator,
 } from "@spy4x/platform/universal/i18n"
+import { delay } from "@std/async"
 
 /** One language's catalogs, in the order the app lists its namespaces (the library's first). */
 export type CatalogList = readonly Catalog[]
@@ -157,6 +161,20 @@ export function createLanguages<Language extends string>(options: LanguagesOptio
   return { translator, loading, failed, use, setNumberLocale }
 }
 
+/**
+ * Waits for the first language to load, but at most `ms`, so a stalled chunk request never leaves
+ * the page blank: the app renders in English and the language switches in when `use` finishes.
+ * Never rejects.
+ */
+export async function firstLanguage(use: Promise<boolean>, ms = 3000): Promise<void> {
+  const timer = new AbortController()
+  await Promise.race([
+    use.catch(() => {}),
+    delay(ms, { signal: timer.signal }).catch(() => {}),
+  ])
+  timer.abort()
+}
+
 export type Languages = ReturnType<typeof createLanguages>
 
 /**
@@ -204,19 +222,4 @@ export function languageSetting<Language extends string>(
       if (listed) choose(listed)
     },
   }
-}
-
-/**
- * Seed's "Automatic" region format: {@link automaticLocale}, with English as `en-GB` when the
- * device has no English locale, and Arabic with Latin digits (`ar-EG-u-nu-latn`), as the public
- * website writes both. So an Arabic sentence never mixes `٣٧` from the region format with `41`
- * from the text language. A region format the person pins is never passed through here.
- */
-export function seedAutomaticLocale(language: string, deviceLocales: readonly string[]): string {
-  const locale = automaticLocale(language, deviceLocales, language === `en` ? `en-GB` : undefined)
-  // Only a valid tag gets here: the library keeps only device tags with a region, and the
-  // fallback is `ar`'s own.
-  return language === `ar`
-    ? new Intl.Locale(locale, { numberingSystem: `latn` }).toString()
-    : locale
 }

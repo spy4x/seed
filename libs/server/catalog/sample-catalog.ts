@@ -12,7 +12,8 @@ import { type CatalogActor, PostgresCatalog } from "./postgres-catalog.ts"
 /**
  * A small merch shop for local work and the public demo: three categories and six items
  * with colours, sizes, a sold-out size and a sold-out item, in English. Five are published and one
- * is a draft. They have no photos: the website shows its placeholder until an operator adds some.
+ * is a draft. They have no photos of their own: the demo adds one to each when it has a file store
+ * (`apps/worker/demo/catalog-photos.ts`), and elsewhere the website shows its placeholder.
  * Four tracking link sources come with them, with no links yet: an operator makes those.
  * The ids are fixed, so seeding again adds nothing.
  */
@@ -24,10 +25,30 @@ export const SAMPLE_CATALOG_CATEGORIES: readonly (CatalogCategoryFields & { id: 
 
 /** The places a small shop shares its items in, for the tracking links. */
 export const SAMPLE_CATALOG_SOURCES: readonly (CatalogSourceFields & { id: string })[] = [
-  { id: `019a2f6c-0c00-7000-8000-00000000cb01`, slug: `facebook-group`, name: `Facebook group` },
-  { id: `019a2f6c-0c00-7000-8000-00000000cb02`, slug: `zalo-group`, name: `Zalo group` },
-  { id: `019a2f6c-0c00-7000-8000-00000000cb03`, slug: `instagram`, name: `Instagram` },
-  { id: `019a2f6c-0c00-7000-8000-00000000cb04`, slug: `friends`, name: `Friends` },
+  {
+    id: `019a2f6c-0c00-7000-8000-00000000cb01`,
+    slug: `facebook-group`,
+    name: `Facebook group`,
+    tone: `Friendly and clear. Name the price and the sizes.`,
+  },
+  {
+    id: `019a2f6c-0c00-7000-8000-00000000cb02`,
+    slug: `zalo-group`,
+    name: `Zalo group`,
+    tone: `Short and warm, like a message to neighbours.`,
+  },
+  {
+    id: `019a2f6c-0c00-7000-8000-00000000cb03`,
+    slug: `instagram`,
+    name: `Instagram`,
+    tone: `Playful, a few emoji, three hashtags at the end.`,
+  },
+  {
+    id: `019a2f6c-0c00-7000-8000-00000000cb04`,
+    slug: `friends`,
+    name: `Friends`,
+    tone: `Casual, as if texting a friend.`,
+  },
 ]
 
 const [TOPS, HOODIES, ACCESSORIES] = SAMPLE_CATALOG_CATEGORIES.map((category) => category.id)
@@ -180,7 +201,7 @@ export const SAMPLE_CATALOG_ITEMS: readonly SampleCatalogItem[] = [
 ]
 
 /** The seed's writes have no operator. */
-const SEED: CatalogActor = { userId: null, requestId: null }
+export const SEED: CatalogActor = { userId: null, requestId: null }
 
 /**
  * Adds {@link SAMPLE_CATALOG_CATEGORIES}, {@link SAMPLE_CATALOG_ITEMS} and

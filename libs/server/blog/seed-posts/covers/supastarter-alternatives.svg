@@ -26,10 +26,6 @@
     <filter id="blur" x="-40%" y="-80%" width="180%" height="260%">
       <feGaussianBlur stdDeviation="11" />
     </filter>
-    <filter id="paper">
-      <feTurbulence type="fractalNoise" baseFrequency=".76" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
     <g id="post">
       <ellipse cy="37" rx="26" ry="9" fill="#6e607f" opacity=".2" />
       <path d="M-15 -15v48a15 7 0 0 0 30 0v-48" fill="#645e61" />
@@ -205,5 +201,4 @@
   <path d="M1118 444Q1181 488 1247 417" fill="none" stroke="#514759" stroke-width="6"
     stroke-linecap="round" />
   <path d="M1118 442Q1181 486 1247 415" fill="none" stroke="#f3eade" stroke-width="2" />
-  <path d="M0 0h1600v900H0z" filter="url(#paper)" opacity=".085" />
 </svg>

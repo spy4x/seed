@@ -1,4 +1,5 @@
 import type postgres from "postgres"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import type { BlogPostStatus } from "@domain/blog"
 import type { Language } from "@domain/identity"
 import { queueDueBlogJobs } from "./blog-publish-job.ts"
@@ -17,8 +18,6 @@ interface SamplePost {
   /** Days from now when it goes live; `null` for a draft. */
   liveInDays: number | null
 }
-
-const DAY_MS = 86_400_000
 
 /**
  * Sample blog posts for local work: one scheduled post and one draft, so every status of the
@@ -83,7 +82,7 @@ export async function seedSamplePosts(
   for (const post of SAMPLE_POSTS) {
     const publishAt = post.liveInDays === null
       ? null
-      : new Date(now.getTime() + post.liveInDays * DAY_MS)
+      : new Date(now.getTime() + post.liveInDays * ONE_DAY_IN_MILLISECONDS)
     const rows = await sql`
       INSERT INTO blog_posts (
         id, slug, title, description, tldr, topic, body_md, language, translation_of, status,

@@ -192,12 +192,20 @@ describe("billing domain", () => {
         cancelAtPeriodEnd: false,
         trialEnd: null,
         notice: null,
+        owned: false,
         canManage: false,
         subscribed: false,
         hasCustomer: false,
         seatPrice: null,
+        founding: false,
+        foundingOffer: null,
         period: null,
         gift: null,
+        referralCode: null,
+        products: [],
+        purchases: [],
+        notesUsed: null,
+        membersUsed: null,
       })
   })
 
@@ -232,6 +240,13 @@ describe("billing domain", () => {
     // A trial that converts at its end charges the card then: it renews, though it has an end.
     expect(handoverTrialDays(trial(), at(-2 * DAY), 7)).toBeNull()
     expect(handoverTrialDays(null, at(-DAY), 7)).toBeNull()
+  })
+
+  it("carries over a plan only the catalog it is given sells, which is PLANS unless a test passes its own", () => {
+    const team = cancelled({ planId: "team" })
+    const plans = [...TEST_PLANS, { ...TEST_PRO_PLAN, id: "team" }]
+    expect(handoverTrialDays(team, at(-2 * DAY), 7)).toBeNull()
+    expect(handoverTrialDays(team, at(-2 * DAY), 7, plans)).toBe(2)
   })
 
   it("carries over a past-due plan only until its grace ends, not to the period's end", () => {
@@ -278,15 +293,33 @@ describe("billing domain", () => {
     expect(billingNoticeOf(null, NOW, 7)).toBeNull()
   })
 
-  it("shows the notice to the owner only, with the trial's end", () => {
+  it("shows only the owner the subscription details and trial notice", () => {
+    const stored = trial({ founding: true })
     const view = (role: GroupRole) =>
-      toGroupBilling(trial(), role, true, true, at(-DAY), DEFAULT_GRACE_DAYS, 3)
+      toGroupBilling(stored, role, true, true, at(-DAY), DEFAULT_GRACE_DAYS, 3)
 
     expect(view(GroupRole.OWNER)).toMatchObject({
+      status: BillingStatus.Trialing,
+      currentPeriodEnd: ENDS_AT,
       trialEnd: ENDS_AT,
+      period: BillingPeriod.Monthly,
+      subscribed: true,
+      hasCustomer: true,
+      founding: true,
       notice: { kind: BillingNoticeKind.TrialEnding, at: ENDS_AT, daysLeft: 1 },
     })
-    expect(view(GroupRole.ADMIN)).toMatchObject({ trialEnd: ENDS_AT, notice: null })
+    for (const role of [GroupRole.ADMIN, GroupRole.EDITOR, GroupRole.VIEWER]) {
+      expect(view(role)).toMatchObject({
+        status: null,
+        currentPeriodEnd: null,
+        trialEnd: null,
+        period: null,
+        subscribed: false,
+        hasCustomer: false,
+        founding: false,
+        notice: null,
+      })
+    }
   })
 
   it("reads the billing back from the API's JSON, dates included", () => {
@@ -316,6 +349,18 @@ describe("billing domain", () => {
     }
   })
 
+  it("reads the referral code back, and none from an API that sends no such field", () => {
+    const view = toGroupBilling(trial(), GroupRole.OWNER, true, true, at(-DAY), 7, 3)
+    const code = "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
+    const json = JSON.parse(JSON.stringify({ ...view, referralCode: code }))
+    const { referralCode: _, ...older } = json
+
+    expect(view.referralCode).toBeNull()
+    expect(readGroupBilling(json)?.referralCode).toBe(code)
+    expect(readGroupBilling(older)?.referralCode).toBeNull()
+    expect(readGroupBilling({ ...json, referralCode: 5 })?.referralCode).toBeNull()
+  })
+
   it("sells a catalog that starts with the free plan, which costs nothing and has no trial", () => {
     const [free, ...paid] = PLANS
     expect([free.id, free.amount, free.yearlyAmount, free.perSeat, free.trialDays])
@@ -334,9 +379,9 @@ describe("billing domain", () => {
     expect(isSeatBilled(null, TEST_PLANS)).toBe(false)
   })
 
-  it("shows every member the per-member price and the seats of a group billed per member", () => {
+  it("shows admins the price and seats only while the group is billed per member", () => {
     const view = (stored: StoredSubscription | null, enabled = true) =>
-      toGroupBilling(stored, GroupRole.VIEWER, enabled, true, NOW, 7, 4).seatPrice
+      toGroupBilling(stored, GroupRole.ADMIN, enabled, true, NOW, 7, 4).seatPrice
 
     expect(view(subscription(BillingStatus.Active))).toEqual({
       seats: 4,

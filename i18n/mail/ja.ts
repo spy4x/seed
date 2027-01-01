@@ -90,6 +90,11 @@ export default {
     "{when}に、{host}のアカウントと{provider}の連携が解除されました。今後はこの方法ではログインできません。",
   "SignInMethodMail.unlinkedNotYou":
     "ご自身でない場合は、ログインしてパスワードを変更し、{provider}をもう一度連携してください。",
+  "EmailChangedMail.subject": "ログイン用メールアドレスが変更されました",
+  "EmailChangedMail.changed":
+    "{when}に、{host}のアカウントのログイン用メールアドレスが変更されました。",
+  "EmailChangedMail.notYou":
+    "ご自身でない場合は、別の方法でログインして元のメールアドレスに戻し、パスワードを変更するか、{host}の運営チームまでご連絡ください。",
   "ApiTokenMail.subject": "新しいAPIトークンが作成されました",
   "ApiTokenMail.created":
     "{host}のアカウントで、「{name}」という名前のAPIトークンが作成されました。",
@@ -101,7 +106,35 @@ export default {
   "ApiTokenMail.writeForever":
     "このトークンはグループ「{group}」を閲覧・変更でき、有効期限はありません。",
   "ApiTokenMail.notYou":
-    "ご自身でない場合は、プロフィールでトークンを取り消し、パスワードを変更してください。パスワードを変更すると、すべてのAPIトークンが取り消されます。",
+    "ご自身でない場合は、プロフィールでトークンを取り消し、パスワードを変更してください。パスワードを変更すると、すべてのAPIトークンとアプリのアクセス権が取り消されます。",
+  "AppApprovedMail.subject": "アカウントでアプリの利用が承認されました",
+  "AppApprovedMail.approved": "{when}に、{host}のアカウントで{app}の利用が承認されました。",
+  "AppApprovedMail.read": "このアプリは{date}までグループ「{group}」を閲覧できます。",
+  "AppApprovedMail.write": "このアプリは{date}までグループ「{group}」を閲覧・変更できます。",
+  "AppApprovedMail.data": "アプリが読み取った内容は、アプリの提供会社に送信されます。",
+  "AppApprovedMail.notYou":
+    "ご自身でない場合は、プロフィールでアプリのアクセス権を取り消し、パスワードを変更してください。パスワードを変更すると、すべてのAPIトークンとアプリのアクセス権が取り消されます。",
+  "AppCredentialsMail.subject": "{host}のアカウントに新しいアプリの認証情報が作成されました",
+  "AppCredentialsMail.created":
+    "{date}に「{name}」という名前の認証情報が作成されました。アプリはこれを使って、アカウントへのアクセスを求めることができます。あなたが承認するまで、データが読み取られることはありません。",
+  "AppCredentialsMail.sendsBackTo": "アプリは{host}に戻ります。",
+  "AppCredentialsMail.notYou":
+    "ご自身でない場合は、パスワードを変更し、プロフィールで認証情報を削除してください。",
+  "PersonalBillingMail.trialWhat":
+    "{plan}プランの無料トライアルは<strong>{date}</strong>に終了します。",
+  "PersonalBillingMail.trialWithCard":
+    "終了後はサブスクリプションが始まり、カードに請求されます。止めるには、それまでにプロフィールで解約してください。",
+  "PersonalBillingMail.trialWithoutCard":
+    "プランを続けるには、それまでにプロフィールでカードを登録してください。カードを登録した場合、無料トライアルの終了時にサブスクリプションが始まり、カードに請求されます。カードを登録しない場合、無料プランに切り替わります。",
+  "PersonalBillingMail.paymentWhat": "{plan}プランのお支払いに失敗しました。",
+  "PersonalBillingMail.paymentKept":
+    "お支払いを再試行している間、<strong>{date}</strong>まではプランをそのままご利用いただけます。その後も続けるには、プロフィールでカード情報を更新してください。",
+  "PersonalBillingMail.paymentFree":
+    "無料プランに切り替わりました。プランを元に戻すには、プロフィールでカード情報を更新してください。",
+  "PersonalBillingMail.planWhat":
+    "{plan}プランは解約され、<strong>{date}</strong>に終了します。その後、無料プランに切り替わります。",
+  "PersonalBillingMail.planNext": "気が変わりましたか？それまでにプロフィールで更新できます。",
+
   "BillingNoticeMail.paidPlan": "有料",
   "BillingNoticeMail.trialSubject": "{plan}プランの無料トライアルは{date}に終了します",
   "BillingNoticeMail.trialWhat":
@@ -109,7 +142,7 @@ export default {
   "BillingNoticeMail.trialWithCard":
     "終了後はサブスクリプションが始まり、カードに請求されます。止めるには、それまでにグループのページで解約してください。",
   "BillingNoticeMail.trialWithoutCard":
-    "プランを続けるには、それまでにグループのページでカードを登録してください。登録するとサブスクリプションが始まり、カードに請求されます。カードを登録しない場合、グループは無料プランに切り替わります。",
+    "プランを続けるには、それまでにグループのページでカードを登録してください。カードを登録した場合、無料トライアルの終了時にサブスクリプションが始まり、カードに請求されます。カードを登録しない場合、グループは無料プランに切り替わります。",
   "BillingNoticeMail.paymentSubject": "{plan}プランのお支払いに失敗しました",
   "BillingNoticeMail.paymentWhat": "「{group}」の{plan}プランのお支払いに失敗しました。",
   "BillingNoticeMail.paymentKept":
@@ -125,6 +158,9 @@ export default {
     "「{group}」の{plan}プランは無料のギフトとして提供されており、<strong>{date}</strong>に終了します。",
   "GiftEndingMail.next":
     "その後、グループは元のプランに戻ります。グループのページで購読しない限り、無料プランになります。",
+  "FeedbackReplyMail.subject": "{host}へのフィードバックに返信しました",
+  "FeedbackReplyMail.intro": "{host}からお送りいただいたフィードバックへの返信です。",
+  "FeedbackReplyMail.yours": "お送りいただいた内容：",
   "SubscriberConfirmMail.subject": "{host}の購読を確認してください",
   "SubscriberConfirmMail.asked":
     "このメールアドレスで、{host}からのお知らせの購読が申し込まれました。",
@@ -141,7 +177,7 @@ export default {
   "SubscriberIssue.inShort": "要点",
   "WeeklyDigestMail.subject": "今週のグループの動き",
   "WeeklyDigestMail.intro":
-    "前回のまとめ以降に、{host}のあなたのグループでほかのメンバーが行ったことです。",
+    "前回のダイジェスト以降に、{host}のグループであった、ほかのメンバーの動きをお知らせします。",
   "WeeklyDigestMail.group": "<strong>{group}</strong>：{changes}",
   "WeeklyDigestMail.created": {
     "other": "新しいメモ{count}件",
@@ -153,10 +189,10 @@ export default {
     "other": "新しいメンバー{count}人",
   },
   "WeeklyDigestMail.more": {
-    "other": "ほかに{count}件のグループにも動きがありました。",
+    "other": "ほかに{count}グループにも動きがありました。",
   },
   "WeeklyDigestMail.allGroups": "すべてのグループを見る",
   "WeeklyDigestMail.why":
-    "このメールは、週次まとめをオンにした方にお送りしています。ワンクリックでオフにできます：",
-  "WeeklyDigestMail.unsubscribe": "週次まとめをオフにする",
+    "このメールは、週次ダイジェストをオンにした方にお送りしています。ワンクリックでオフにできます：",
+  "WeeklyDigestMail.unsubscribe": "週次ダイジェストをオフにする",
 } satisfies Catalog

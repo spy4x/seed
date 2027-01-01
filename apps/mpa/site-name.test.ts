@@ -1,12 +1,13 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
+import { options } from "preact"
 import type { Catalog } from "@spy4x/platform/universal/i18n"
 import AppWrapper from "./routes/_app.tsx"
 import Home from "./routes/index.tsx"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
 import { pageMiddleware } from "./middleware.ts"
-import { SITE_NAME } from "./brand.ts"
+import { SITE_ICON, SITE_NAME } from "./brand.ts"
 import { localePath, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
 import type { State } from "./utils.ts"
 import siteEn from "@i18n/site/en.ts"
@@ -20,7 +21,8 @@ import siteJa from "@i18n/site/ja.ts"
 import siteZhCn from "@i18n/site/zh-CN.ts"
 
 /**
- * A product built on Seed sets `SITE_NAME` and `SITE_ICON` in `brand.ts` to rename its newsletter.
+ * A product built on Seed sets `PRODUCT_NAME` in `libs/domain/brand.ts`, which `SITE_NAME` equals, to
+ * rename its newsletter.
  * The name is a module constant that equals "Seed" here, so a rendered page cannot tell it
  * from a literal "Seed". The catalog test makes sure no newsletter message spells a name; the
  * render tests make sure the pages fill the name into the neutral wording.
@@ -51,12 +53,12 @@ const info = {
   remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
   completed: Promise.resolve(),
 } as Deno.ServeHandlerInfo<Deno.NetAddr>
-const neverCalled = () => Promise.reject(new Error("the website called the API"))
+const ticketApi = () => Promise.resolve(Response.json({ ticket: "page-ticket" }))
 const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
 
 function siteWith(newsletter: () => boolean) {
   return new App<State>()
-    .use(pageMiddleware(config, neverCalled, newsletter))
+    .use(pageMiddleware(config, ticketApi, newsletter))
     .appWrapper(view(AppWrapper))
     .route("/", { component: view(Home) })
     .get("{/:lang}?/subscribe", subscribe.GET!)
@@ -65,7 +67,7 @@ function siteWith(newsletter: () => boolean) {
 
 async function html(path: string, newsletter = true): Promise<string> {
   const response = await siteWith(() => newsletter)(
-    new Request(`${config.webAppOrigin}${path}`),
+    new Request(`${config.webAppOrigin}${path}`, { headers: { accept: "text/html" } }),
     info,
   )
   return await response.text()
@@ -75,6 +77,37 @@ async function html(path: string, newsletter = true): Promise<string> {
 function text(markup: string): string {
   return markup.replace(/<[^>]+>/g, " ").replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ").trim()
 }
+
+it("shows the product icon in the header, newsletter and footer", async () => {
+  const previous = options.vnode
+  options.vnode = (node) => {
+    if (node.type === SITE_ICON) node.type = () => "Alternate product icon"
+    previous?.(node)
+  }
+  try {
+    const page = await html("/subscribe")
+    for (const tag of ["header", "main", "footer"]) {
+      const region = page.match(new RegExp(`<${tag}\\b[^>]*>(.*?)</${tag}>`, "s"))?.[1]
+      expect(region?.includes("Alternate product icon"), tag).toBe(true)
+    }
+  } finally {
+    options.vnode = previous
+  }
+})
+
+it("keeps the test file count dynamic in every translation and plural form", () => {
+  for (const language of SITE_LANGUAGES) {
+    const message = CATALOGS[language]["TwoPaths.tests"]
+    if (typeof message === "string") throw new Error(`${language} needs plural forms`)
+    for (const form of new Intl.PluralRules(language).resolvedOptions().pluralCategories) {
+      const label = `${language} ${form}`
+      expect(message[form], label).not.toMatch(/\p{Nd}/u)
+      // Arabic expresses one and two in words.
+      if (language === "ar" && (form === "one" || form === "two")) continue
+      expect(message[form], label).toContain("{count}")
+    }
+  }
+})
 
 describe("the newsletter under another product's name", () => {
   for (const [language, catalog] of Object.entries(CATALOGS)) {

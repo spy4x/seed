@@ -9,7 +9,7 @@
 import postgres from "postgres"
 import { type } from "arktype"
 import { createSqlFromEnv } from "@spy4x/server/db"
-import { postgresEnv } from "../api/services/db-direct.ts"
+import { postgresEnv } from "../../libs/server/db/postgres-env.ts"
 import { exitProcess, processArgs, processEnv, processStdin } from "@spy4x/platform/server/process"
 import { runtimeFileSystem } from "@spy4x/platform/server/runtime-fs"
 import { isSubscriberList, SUBSCRIBER_LISTS } from "@domain/subscribers"

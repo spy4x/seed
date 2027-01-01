@@ -6,9 +6,10 @@ import {
   type Operations,
 } from "@spy4x/realtime/operations"
 import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
-import { actorFromAuth } from "../cqrs/actor.ts"
+import { actorFromAuth, rememberConnection } from "../cqrs/actor.ts"
 import type { APIContext } from "../_types.ts"
 import { errorResponse } from "../services/error-response.ts"
+import { visitorRequestInfo } from "../services/client-ip.ts"
 import { signUpClient } from "../middlewares/auth-rate-limits.ts"
 import type { OperationCaller } from "../middlewares/operation-rate-limits.ts"
 
@@ -57,15 +58,30 @@ export function createCallRoute(dependencies: CallRouteDependencies): Hono<APICo
     requireSessionCookie: false,
     onReject: (c) => errorResponse(c, `forbidden`, { message: "Request origin is invalid" }),
   })
-  return new Hono<APIContext>().all("*", requireSameOrigin, (c) => {
+  return new Hono<APIContext>().all("*", requireSameOrigin, async (c) => {
     const auth = c.get("auth")
+    let retryAfterMs: number | undefined
     if (!auth) {
       actors.set(c.req.raw, null)
     } else {
       const actor = actorFromAuth(auth)
-      const caller = { guest: Boolean(auth.user.guestSince), client: signUpClient(c) }
-      actors.set(c.req.raw, dependencies.identify?.(actor, caller) ?? actor)
+      const caller: OperationCaller = {
+        guest: Boolean(auth.user.guestSince),
+        client: signUpClient(c),
+        onRefusal: (ms) => {
+          retryAfterMs = ms
+        },
+      }
+      const identified = dependencies.identify?.(actor, caller) ?? actor
+      rememberConnection(identified, visitorRequestInfo(c))
+      actors.set(c.req.raw, identified)
     }
-    return handle(c.req.raw)
+    const response = await handle(c.req.raw)
+    const requestId = c.get("requestId")
+    if (requestId) response.headers.set("X-Request-Id", requestId)
+    if (retryAfterMs !== undefined) {
+      response.headers.set(`Retry-After`, String(Math.ceil(retryAfterMs / 1000)))
+    }
+    return response
   })
 }

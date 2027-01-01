@@ -13,6 +13,7 @@ import {
   type ImportField,
   type ImportInputRequest,
   type ImportMapping,
+  type ImportPlanLimits,
 } from "@domain/imports"
 import type { Result } from "@spy4x/platform/universal/result"
 
@@ -143,7 +144,10 @@ export interface ImportContext {
    * person's choices for that row. The kind checks them itself. Empty on an undo.
    */
   choices: readonly Readonly<Record<string, string>>[]
-  /** The group change recorded for this step; stamp every written row with it. */
+  /**
+   * The group change recorded for this step; stamp every written row with it. A kind of large rows
+   * gives each `LARGE_ROWS_PER_SEQUENCE` of them the next one, as `insertNoteRows` does.
+   */
   changeSequence: string
   /**
    * The group plan's caps, `null` for none: a kind whose records a plan counts checks its own. An
@@ -169,6 +173,11 @@ export interface ImportKind<V = unknown> {
   accept: readonly string[]
   /** The largest file it takes, at most {@link IMPORT_FILE_MAX_BYTES}. */
   maxBytes: number
+  /**
+   * The plan limits its records count against; none for a kind no plan limits. `commit` still
+   * asserts each one itself, against `allowances`.
+   */
+  planLimits?: ImportPlanLimits
   /** The fields a row can map to. A required one must be mapped before a check or a save. */
   fields: readonly ImportField[]
   /** Whether a member with `role` may create these records in the group. */

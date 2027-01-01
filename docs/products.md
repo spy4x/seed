@@ -1,7 +1,5 @@
 # Building a product on Seed
 
-> Also on the website: [seedsaas.com/docs/products](https://seedsaas.com/docs/products).
-
 This page starts a product as a copy of Seed and keeps it taking Seed's later changes: fixes,
 security updates and new features.
 
@@ -22,35 +20,39 @@ product's first pull request:
 1. Record the Seed commit the copy came from, in `.seed/commit`. That is the Seed commit whose
    files are exactly those of the product's first commit. Seed's newest commit is not always it: a
    commit that lands in Seed between the copy and this step would be skipped by every later sync,
-   without an error. When the file is missing, `deno task init` writes the Seed commit whose files
-   match one of the product's first commits, and Seed's current `main` only when none matches. So
-   check it, and write the right one yourself when it is wrong:
+   without an error. When the file is missing, `deno task init` records the newest Seed commit
+   matching any product root by tree (the files in that commit). Without a match it flags a guess
+   based on the earliest root's author date. Check that guess before syncing. If there is no root
+   or no older Seed commit, init leaves the file unwritten.
+
+   To check by hand, fetch Seed and look for an exact match. Stop if the fetch fails.
 
    ```sh
-   git fetch --quiet https://github.com/spy4x/seed main
-   COPY=$(git rev-list --max-parents=0 HEAD)  # the product's first commit
-   if TREE=$(git rev-parse --verify --quiet "$COPY^{tree}"); then
-     mkdir -p .seed && git log --format='%H %T' FETCH_HEAD \
-       | awk -v t="$TREE" '$2 == t { print $1; exit }' > .seed/commit
-     cat .seed/commit
-   else
-     echo "$(echo "$COPY" | wc -l) root commits: set COPY to the one that brought Seed in"
-   fi
+   git fetch https://github.com/spy4x/seed +main:refs/seed/main &&
+     COPY=$(git rev-list --max-parents=0 HEAD) &&
+     git rev-parse --verify "$COPY^{tree}"
    ```
 
-   `%T` is a commit's tree: two commits with the same tree hold the same files. If the product
-   brought Seed in with a commit of its own rather than the template, or the command finds more
-   than one first commit, set `COPY` to that commit and run the lines from `if` on again.
-
-   When nothing is printed, no Seed commit matches: the product changed files before its first
-   commit. Then take the newest Seed commit older than the copy, and take Seed's changes once
-   right away (below), so whatever Seed changed after it arrives now. The author date (`%aI`)
-   is used because amending the first commit keeps it:
+   If there are several roots, or you brought Seed in later, set `COPY` to the commit that
+   brought Seed in. Compare its tree (`%T`) with Seed's:
 
    ```sh
-   git log -1 --first-parent --format=%H --before="$(git log -1 --format=%aI "$COPY")" FETCH_HEAD \
-     > .seed/commit
+   TREE=$(git rev-parse --verify "$COPY^{tree}") &&
+     git log --format='%H %T' refs/seed/main | awk -v t="$TREE" '$2 == t { print $1; exit }'
    ```
+
+   If the files already differed, take the newest commit on Seed's main line strictly older
+   than the copy. Compare Seed's commit time with the copy's author time (`%at`), which survives
+   an amend:
+
+   ```sh
+   COPIED=$(git log -1 --format=%at "$COPY") &&
+     git log --first-parent --format='%H %ct' refs/seed/main | awk -v d="$COPIED" '$2 < d { print $1; exit }'
+   ```
+
+   Write the verified full hash on one line in `.seed/commit` (create `.seed` if needed). If
+   neither command finds a commit, recover the source hash from the original copy before syncing.
+   After a guess, take Seed's changes right away so you can check what arrived.
 
    Pursekin is that case: its first commit on Seed
    ([pursekin#83](https://github.com/spy4x/pursekin/pull/83)) copied Seed's files at `fc379655`
@@ -58,61 +60,253 @@ product's first pull request:
 
 2. Create an empty `.seed/skip`. It lists Seed's paths, one per line, that the product never takes
    changes for. Those are the files it deleted and the files that are entirely its own, such as its
-   README.
+   README. List `tests/large-files.txt` there too and keep your own list in it (your files over 800
+   lines, one path per line, sorted), because your large files differ from Seed's. A product started
+   before Seed had this list does both on its main branch before the sync that brings it, or that
+   sync adds Seed's list and its check fails.
 3. Delete `AGENTS.seed.md`, which holds the rules of Seed's own repository, and the lines in
-   `AGENTS.md` and `CLAUDE.md` that name it. List `AGENTS.seed.md` in `.seed/skip`. Then add what
-   is specific to the product to `AGENTS.md`. A sync never touches `AGENTS.md`. Delete
+   `AGENTS.md` and `CLAUDE.md` that name it. List `AGENTS.seed.md` and `CLAUDE.md` in
+   `.seed/skip`, so Seed's later edits to `CLAUDE.md` never conflict with the deleted line. Write
+   the product's own rules in a section of their own at the end of `AGENTS.md`: a sync merges
+   Seed's later changes to the rest of the file, and a conflict shows only where both changed the
+   same lines, such as when Seed adds a section at the end too. A product that rewrites the whole
+   file lists `AGENTS.md` in `.seed/skip`. Delete
    `.woodpecker/demo-deploy.yml` too, the deploy of Seed's own demo, and list it in
    `.seed/skip`.
 4. Remove or replace what belongs to Seed's own website and its author:
    [the checklist](start-a-product.md).
+5. If the copy has a `linked.txt`, it cannot deploy yet. Run
+   `sh infra/scripts/linked.sh install`, then
+   [`deno task unlink`](development.md#trying-a-library-change-before-its-release) with the
+   library's released version, or start from a Seed commit without that file.
+
+A product must not have a page of its own at `/authorize`, `/token` or `/revoke` on the app's host:
+the proxies send those to the API, for apps that connect over OAuth
+(`libs/platform/oauth-paths.ts`).
+
+## The GitHub browser workflow
+
+Seed runs a pull request's `check`, `lighthouse`, `browser`, `e2e-smoke`, `integration` and
+`runtimes` on GitHub
+([how](woodpecker-ci-setup.md#pull-request-steps-on-github)). A product runs them on Woodpecker
+with nothing to change. Two more jobs of the workflow have no Woodpecker step: `shell-tests` runs
+`infra/scripts/*.test.sh`, the tests of Seed's own merge and sync scripts, of the linked libraries
+and of the deploy's copies, and fails when there is none, and `file-store` runs the
+[file store suite](files.md#check-it-works) when a change needs it.
+Choose what happens to `.github/workflows/browser.yml`:
+
+- **Woodpecker only:** delete it, `infra/scripts/browser-plan.ts`,
+  `infra/scripts/browser-plan.test.ts`, `tests/github-browser-workflow.test.ts` and
+  `infra/scripts/shell-tests.sh`, and list the five in `.seed/skip`. In `infra/scripts/test.ts`,
+  delete the group that holds `browser-plan.test.ts` and the workflow's test, and the
+  `browser-plan.test.ts` line in the `ignore` list above it. Nothing then runs a
+  `infra/scripts/*.test.sh`, though the test guard still accepts one, and the file store suite
+  runs only by hand. Left in place with GitHub Actions enabled, the workflow runs the other six
+  steps a second time, and a private repository pays for the minutes.
+- **GitHub too:** replace `spy4x/seed` with the product's `<owner>/<name>` in the `evaluate`
+  conditions of `.woodpecker/ci-browser.yml`, `.woodpecker/ci.yml` and `.woodpecker/wip.yml` and in
+  `GITHUB_BROWSER_REPO` (`tests/woodpecker-when.ts`), and require the `browser` check in branch
+  protection.
+
+`.woodpecker/nightly-notice.yml` names `spy4x/seed` too, so in a product a red nightly run tells
+nobody until the product adds three secrets and puts its own name there:
+[The notice of a red night](woodpecker-ci-setup.md#the-notice-of-a-red-night).
 
 ## Take Seed's changes
 
-Each sync is one pull request in the product, on its own branch.
+### Nightly sync
 
-1. Fetch Seed's `main`:
+Keep GitHub Actions enabled for the schedule and the default branch named `main`.
+After recording `.seed/commit` and `.seed/skip`, add one Actions repository secret under
+**Settings → Secrets and variables → Actions → New repository secret**. Name it `SEED_SYNC_TOKEN`.
+Use a fine-grained personal access token for this product alone. Give it read and write access to
+Contents, Workflows, Issues and Pull requests. Give it read access to Actions and Commit
+statuses. Use an account that can squash merge after the required checks pass. Renew the
+secret before the token expires.
+
+The built-in token cannot push new workflow files. Its pull request runs need approval.
+See [GitHub's token guide](https://docs.github.com/en/actions/concepts/security/github_token).
+Only enable this for a product that trusts Seed's main branch, including its workflows.
+
+At 19:27 UTC, `.github/workflows/seed-sync.yml` runs `deno task seed:sync` in the product.
+It skips Seed itself. To run it now, use **Actions → Seed sync → Run workflow** on main.
+Locally, use Python 3.10+, recent Git with `merge-tree --merge-base`, Deno and an authenticated
+GitHub CLI. If the product has `linked.txt`, run `sh infra/scripts/linked.sh fetch` first,
+as the workflow does. Run `deno task seed:sync --preview` to see the paths needing review
+without publishing.
+Both commands compare the two remote main branches, leaving local edits alone.
+
+- The sync takes Seed's newest commit without a
+  [linked library](development.md#trying-a-library-change-before-its-release). Seed's later
+  commits wait until that library is released and Seed uses the release. The output names the
+  commit taken and says when newer ones wait.
+- It merges the changes outside `.seed/skip` in a temporary Git index. A product deletion
+  against a Seed edit goes into the skip list unless Git detects a move, which needs review.
+  Independent translation stamps merge by key.
+  Competing exact package pins take the higher version. If only the root lockfile conflicts,
+  Deno rebuilds it from the manifests. No project task from the incoming tree runs with the token.
+- A clean change updates `.seed/commit` on `automation/seed-sync`. The product's pull request
+  runs its checks. The sync waits up to 45 minutes for the `browser` workflow or, without
+  that file, both `ci` and `ci-browser` from one Woodpecker pull request pipeline. Once
+  GitHub also reports a clean merge status, it squash merges that exact head. A red or slow
+  run leaves the pull request open. The next run reuses the branch and pull request.
+- Conflicts or migration changes stop the sync before a push. It lists the paths and commit
+  range in one issue, updated on later nights. Take those changes manually below. The next
+  clean run closes the issue. A run with the same inputs makes no new commit.
+
+### Manual sync
+
+Make one pull request on a branch of its own.
+
+1. Fetch Seed into its own ref so unrelated fetches cannot move it. Check that the recorded
+   commit belongs to Seed's history, then apply the patch and record the new commit. Run the
+   whole block in bash or zsh. If the fetch or the check fails, stop and correct it before retrying.
 
    ```sh
-   git fetch https://github.com/spy4x/seed main
+   (
+     set -o pipefail
+     git fetch https://github.com/spy4x/seed +main:refs/seed/main || exit 1
+     base=$(cat .seed/commit) &&
+       [ "${#base}" = 40 ] && printf '%s\n' "$base" | grep -Eq '^[0-9a-f]{40}$' &&
+       [ "$(git cat-file -t "$base")" = commit ] &&
+       git merge-base --is-ancestor "$base" refs/seed/main || {
+         echo "Restore the full Seed commit last taken in .seed/commit before syncing." >&2
+         exit 1
+       }
+     tip=$base
+     for commit in $(git rev-list --first-parent "$base..refs/seed/main"); do
+       linked=$(git ls-tree --full-tree "$commit" -- linked.txt) || exit 1
+       [ -n "$linked" ] || { tip=$commit; break; }
+     done
+     [ "$tip" != "$base" ] || { echo "Seed has nothing newer to take yet." >&2; exit 1; }
+     git update-ref refs/seed/tip "$tip" || exit 1
+     paths=$(printf '.\n'; sed '/^$/d; s/^/:!/' .seed/skip) || exit 1
+     printf '%s\n' "$paths" | tr '\n' '\0' |
+       xargs -0 git diff --binary "$base" "$tip" -- | git apply --3way &&
+       echo "$tip" > .seed/commit
+   )
    ```
 
-2. Apply the patch, leaving out the paths in `.seed/skip`, and record the new commit:
+   `refs/seed/tip` is Seed's newest commit without a `linked.txt`. Commits after it use a library
+   that is not released yet, so they wait for a later sync.
 
-   ```sh
-   git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
-   cat .seed/commit
-   git rev-parse FETCH_HEAD
-   ```
+   The paths reach git through `xargs`, so the shell never expands a `*` or `[` in a `.seed/skip`
+   entry or splits one at a space. If the patch fails, `.seed/commit` still names the old commit.
+   See [When the patch does not apply](#when-the-patch-does-not-apply).
 
-   The two lines must print the same commit. When they differ, the patch did not apply and
-   `.seed/commit` still names the old Seed commit: see
-   [When the patch does not apply](#when-the-patch-does-not-apply).
-
-3. Run every check before opening the pull request:
+2. Check [migrations](#migrations), then run every check before opening the pull request:
 
    ```sh
    deno task check
    ```
 
+   If a task fails with "The lockfile is out of date", because the product's dependencies differ
+   from Seed's, run `deno install --frozen=false`, commit `deno.lock` and run the check again.
+
+### The daily review
+
+A product that runs [the self-improving review](self-improving.md) starts it from a pipeline or a
+runner that no sync changes. It must start `infra/agents/self-improve.sh`, which holds the agent's
+limits: replace a `claude` command copied from an earlier version of that guide. After a sync that
+changes the guide's "Run it daily" or "Reach GitHub", compare the settings and the rights of the
+GitHub token with it again.
+
+### Migrations
+
+Seed and the product share a counter. Never rename a migration already on the product's `main`.
+After the patch, run `git fetch origin main` and `deno task test tests/migration-names.test.ts`.
+Apply the suggested moves to the incoming files as one batch, in the order printed. Moving only
+the first file can put a table change before the file that creates the table. Update any tests
+that name the moved files and rerun the check.
+
+An incoming migration may add a column or table that the product already added in a migration of its
+own. Applying both fails, so delete the incoming file and list it in `.seed/skip`. First copy
+anything else the file does (other columns, constraints, triggers, data updates) into a new product
+migration: no check notices a lost data update. Keep the product's column when it has the same name,
+type and default as Seed's; otherwise bring it in line in that new migration, because Seed's code
+now reads that column.
+
+### Your own account events
+
+Number your product's account events (`AuthAuditEventType`, the rows of `auth_audits`) from 1000 to
+32767. A Seed update replaces the list of numbers the database accepts, so a row with a lower number
+of your own stops the deploy. Seed may also give that number another meaning later.
+
+An event from 1000 up needs no migration. Add it to the enum and to `authAuditBaseSchema`
+(`libs/domain/identity/auth-audit.ts`). Give it a tone in `AUDIT_TONES` and a label in
+`AUDIT_EVENTS` (`libs/ui/admin/user-tabs.tsx`), and the label's text in `i18n/admin/audit/en.ts`
+([Translating](../i18n/TRANSLATING.md)). Products inherit English-only pull requests and the
+tag-only CI translation check; a product that deploys from `main` without a release tag shows
+English for pending messages and should run `deno task i18n:pending --strict` before such a deploy.
+
+If your product already uses a lower number, move it before Seed's next change to the list. Add a
+migration of your own that sorts before the incoming Seed migration, and change the number in the
+enum in the same release. This one moves event 58 to 1000:
+
+```sql
+ALTER TABLE auth_audits DROP CONSTRAINT auth_audits_event_type_check;
+UPDATE auth_audits SET event_type = 1000 WHERE event_type = 58;
+ALTER TABLE auth_audits
+    ADD CONSTRAINT auth_audits_event_type_check CHECK (event_type > 0);
+```
+
+Keep the constraint's name: Seed's migration drops it by that name and then sets the full check. A
+Seed migration older than `2027_02_10_0028` that replaces the list refuses your moved rows. If the
+same update brings one, delete those statements from the incoming file, or list it in `.seed/skip`
+when it does nothing else.
+
 ## When the patch does not apply
 
-| What you see                     | What to do                                                       |
-| -------------------------------- | ---------------------------------------------------------------- |
-| Conflicts                        | Resolve them (below), then record the commit yourself            |
-| "does not exist in index"        | The product deleted that file: add it to `.seed/skip` and rerun  |
+| What you see                | What to do                                                         |
+| --------------------------- | ------------------------------------------------------------------ |
+| Conflicts                   | Resolve them (below), then record the commit yourself              |
+| "does not exist in index"   | The product deleted that file: add it to `.seed/skip` and rerun    |
+| "No valid patches in input" | Every Seed change is in a skipped path: record the commit yourself |
+
+One missing file stops the whole patch: Git may print "Applied patch to …" for many others and still
+change nothing. After adding the paths, rerun the block and check that `git status` lists the
+changes.
 
 On a conflict, keep the product's version of a file it changed on purpose: its aggregates, screens,
 brand and website copy. Keep Seed's version of anything else.
 
-The `&&` in step 2 skipped the record, so write it yourself:
+If sync reports conflicts when Seed moves app or admin messages into feature folders, apply
+the patch above on a clean branch. An unedited catalog needs no extra step. If the product changed
+the old flat files, keep Seed's task and scripts. Before editing the conflict markers, restore the
+product's committed catalogs, including locks, and split them together. For the admin panel,
+replace `app` with `admin` in each command and path below.
 
 ```sh
-git rev-parse FETCH_HEAD > .seed/commit
+git restore --source=HEAD --staged --worktree -- i18n/app
+deno task i18n:split app
+git diff "$(cat .seed/commit)" refs/seed/tip -- i18n/app
+```
+
+The script runs local catalog modules. Use it only on trusted files. It puts unfamiliar prefixes in
+`i18n/app/product/`. Compare the result with `refs/seed/tip:i18n/app` and carry over any Seed edits
+since the last sync, including new features in every language's joining file. Keep product messages
+and their lock lines. Run `deno task test i18n/i18n.test.ts` and `deno task i18n:pending`, then
+stage the result with `git add -A -- i18n/app`.
+
+For conflicts in flat website catalogs, follow the same steps with `i18n/site` in place of
+`i18n/app` and run `deno task i18n:split site`. Replace copy by page, such as `i18n/site/home/`
+or `i18n/site/pricing/`. See the [website folder list](start-a-product.md) for shared copy.
+Add a folder to `.seed/skip` only if the product owns all its text and has replaced or removed
+every page using it. Otherwise a later Seed page could ask for a key missing even in English.
+If you delete a folder, remove its import and spread from every `i18n/site/<language>.ts`.
+
+Leave `refs/seed/tip` unchanged until you finish. Only after resolving and staging every
+conflict, or verifying that every change was skipped, record the commit yourself:
+
+```sh
+git rev-parse refs/seed/tip > .seed/commit
 ```
 
 When the product deletes one of Seed's files, or takes it over completely, the same pull request
 adds its path to `.seed/skip`.
+
+Skip the file's own test with it. Before skipping a file, run `git grep` for its name: when a file
+that Seed still updates imports it, keep a file at that path with the exports Seed's code uses.
 
 Some files are slots that Seed ships empty for the product to replace, such as the product's own
 kinds of group activity, `libs/domain/groups/product-activity.ts`
@@ -126,9 +320,39 @@ content security policy must allow `https://challenges.cloudflare.com` in `scrip
 sign-in screen adds the library's `Turnstile` widget (`@spy4x/preact-ui/turnstile`; on the
 website, its `turnstileField`) to it, or that form is refused once the keys are set.
 
-A product's own personal-token API routes go into one list, `apps/api/features/token-api-resources.ts`
-([Adding routes for a product](token-api.md#adding-routes-for-a-product)). Add a line there and keep
-Seed's; do not skip the file.
+The sync that brings the feature folders moves every file of `libs/ui`. Before it, a product
+adds the new path beside each `libs/ui` entry in `.seed/skip`: with only one of the two, the patch
+deletes the old file or adds the new one. After it, it removes the old entries, fixes the imports in
+its own files and moves its own screens into feature folders.
+
+The sync that brings the visitor's address behind Cloudflare changes how the API must read it. A
+product's own API code that calls `requestInfoFromContext` or `userThenIp` switches to
+`visitorRequestInfo`, `userThenVisitor` or `requestClientIp` from `apps/api/services/client-ip.ts`;
+`git grep -nE "requestInfoFromContext|userThenIp" apps/api` lists them. A product that changed
+Traefik's labels removes its `strip-cf-ip` middleware from every router too.
+
+The sync that brings `API_WS_PORT` moves the API's WebSocket to a port of its own, 8001 by default.
+Seed's compose files already route it. A product with a proxy or a compose file of its own sends
+the path `/api/ws` to that port and everything else under `/api` to `API_PORT`, as before. On
+`API_PORT` a WebSocket is refused with 426 and a log line that names the setting; the SPA then
+keeps working over HTTP, without live updates, so check that the app says "Online" after the
+deploy. A product whose `API_PORT` is already 8001 sets another `API_WS_PORT`: the API does not
+start with both on one port. One that starts the API with a permission list of its own, not
+`--allow-all`, adds the port to `--allow-net` and
+`WS_NO_BUFFER_UTIL,WS_NO_UTF_8_VALIDATE` to `--allow-env`.
+
+A product's own personal-token API routes go into one list,
+`apps/api/features/token-api-resources.ts`
+([Adding routes for a product](token-api.md#adding-routes-for-a-product)).
+Add a line there and keep Seed's; do not skip
+the file.
+
+## Seed's agent skills
+
+A product keeps Seed's skills in `.claude/skills/` for features, admin pages, syncs and deploys.
+Syncs bring Seed's later changes to them. Put your own skills in folders of their own there. A
+skill you rewrite or delete goes into `.seed/skip`. `recapture-shots` is for Seed's own pictures:
+edit it if you keep their recorders, else delete it, and list it in `.seed/skip` either way.
 
 ## Give back to Seed
 

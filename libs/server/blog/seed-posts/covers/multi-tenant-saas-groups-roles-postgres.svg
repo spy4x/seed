@@ -32,10 +32,6 @@
     <filter id="blur" x="-40%" y="-60%" width="180%" height="220%">
       <feGaussianBlur stdDeviation="19" />
     </filter>
-    <filter id="grain">
-      <feTurbulence type="fractalNoise" baseFrequency=".66" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
     <g id="leaf">
       <path d="M0 0Q-26-31 0-64Q28-26 0 0" fill="currentColor" />
       <path d="M0 0Q-26-31 0-64Q-4-29 0 0" fill="#fff" opacity=".23" />
@@ -203,5 +199,4 @@
     <use xlink:href="#front" x="260" />
     <use xlink:href="#front" x="520" />
   </g>
-  <path d="M0 0H1600V900H0Z" filter="url(#grain)" opacity=".065" />
 </svg>

@@ -1,7 +1,7 @@
 import { signal } from "@preact/signals"
 import type { TelegramLinkCodeResponse, TelegramStatusResponse } from "@domain/identity"
-import type { ErrorAnswer, Message } from "@ui/message.ts"
-import { TELEGRAM_FAILURES } from "@ui/profile-telegram.tsx"
+import type { ErrorAnswer, Message } from "@ui/shell/message.ts"
+import { TELEGRAM_FAILURES } from "@ui/profile/profile-telegram.tsx"
 import { apiFetch } from "./api.ts"
 
 /** An answer that worked, with what it carried, or one that did not, with the server's reason. */

@@ -1,8 +1,11 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { getContext } from "hono/context-storage"
 import type { OperationCall, Operations } from "@spy4x/realtime/operations"
 import { GroupError } from "@domain/groups"
 import type { Actor } from "@domain/identity"
+import { createApiApp } from "../app.ts"
+import type { APIContext } from "../_types.ts"
 import { buildAuthData } from "../_testing/fake-auth.ts"
 import {
   API_URL,
@@ -66,6 +69,44 @@ function call(
 }
 
 describe("call route", () => {
+  it("returns the server's request id when a command fails, ignoring the client's", async () => {
+    let requestId: string | undefined
+    const app = await createApiApp({
+      write() {},
+      parseAuth: async (c, next) => {
+        c.set("auth", buildAuthData({ user: { id: USER }, session: { userId: USER } }))
+        await next()
+      },
+      isProxyPeer: async () => false,
+    })
+    app.route(
+      "/call",
+      createCallRoute({
+        operations: {
+          "note.create": { kind: "command", handle: () => Promise.reject(new Error("failed")) },
+        },
+        mapError: toRequestError,
+        log: () => {
+          requestId = getContext<APIContext>().var.requestId
+        },
+        expectedOrigin: WEB_APP_URL,
+      }),
+    )
+
+    const response = await app.request(...call("note.create", {}, {
+      "idempotency-key": "key-1",
+      "x-request-id": "chosen-by-the-client",
+    }))
+
+    expect(response.status).toBe(500)
+    expect(requestId).toBeTruthy()
+    expect(requestId).not.toBe("chosen-by-the-client")
+    expect(response.headers.get("x-request-id")).toBe(requestId)
+    expect(await response.json()).toEqual({
+      error: { code: "internal", message: "internal error" },
+    })
+  })
+
   it("runs a command as the session's user and answers with its result", async () => {
     const { app, calls } = buildApp()
 

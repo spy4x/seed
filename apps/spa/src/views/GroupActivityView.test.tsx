@@ -57,7 +57,7 @@ async function open(): Promise<string> {
 describe("GroupActivityView", () => {
   it("names the notes in the empty hint with the notes on", async () => {
     configureModules({ notes: true })
-    expect(await open()).toContain("Changes to the group and its notes show up here.")
+    expect(await open()).toContain("Changes to the group, its notes and its tags show up here.")
   })
 
   it("does not name notes in the empty hint with the notes off", async () => {

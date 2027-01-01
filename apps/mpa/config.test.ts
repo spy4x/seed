@@ -19,8 +19,56 @@ describe("readMpaConfig", () => {
       apiUrl: "http://api:8000",
       webAppOrigin: "https://www.example.com",
       apiOrigin: "https://app.example.com",
+      guestMode: true,
+      inviteOnly: false,
       notes: true,
+      referrals: false,
     })
+  })
+
+  it("closes sign-up only for SIGN_UP=invite exactly, as the SPA reads it", () => {
+    for (
+      const [value, expected] of [["invite", true], ["", false], ["open", false], [
+        "Invite",
+        false,
+      ]] as const
+    ) {
+      const config = readMpaConfig(env({ ...prod, SIGN_UP: value }))
+      expect(!!config.inviteOnly, value).toBe(expected)
+    }
+    expect(!!readMpaConfig(env(prod)).inviteOnly).toBe(false)
+  })
+
+  it("names the referral reward only when referrals and billing are on, as the API reads them", () => {
+    const rows: [env: string, provider: string | undefined, flag: string | undefined, boolean][] = [
+      ["prod", "stripe", "true", true],
+      ["prod", " stripe ", "true", false],
+      ["prod", "stripe", " true ", false],
+      ["dev", "stripe", "true", true],
+      ["dev", "fake", "true", true],
+      ["dev", undefined, "true", true],
+      ["dev", "", "true", true],
+      ["prod", undefined, "true", false],
+      ["prod", "", "true", false],
+      ["prod", "fake", "true", false],
+      ["prod", "off", "true", false],
+      ["dev", "off", "true", false],
+      ["dev", "paddle", "true", false],
+      ["prod", "stripe", undefined, false],
+      ["prod", "stripe", "", false],
+      ["prod", "stripe", "false", false],
+      ["prod", "stripe", "yes", false],
+    ]
+
+    for (const [ENV, provider, flag, expected] of rows) {
+      const values = {
+        ...prod,
+        ENV,
+        ...(provider === undefined ? {} : { BILLING_PROVIDER: provider }),
+        ...(flag === undefined ? {} : { BILLING_REFERRALS: flag }),
+      }
+      expect(readMpaConfig(env(values)).referrals, `${ENV} ${provider} ${flag}`).toBe(expected)
+    }
   })
 
   it("keeps the notes on unless NOTES is false, as the API reads it", () => {
@@ -82,6 +130,11 @@ describe("readMpaConfig", () => {
       origin: "https://stats.example.com",
       websiteId: "0199f1a2-0000-7000-8000-000000000001",
     })
+    const address = "http://Stats.example.com:8080/path;with,delimiters"
+    expect(
+      readMpaConfig(env({ ...prod, MPA_UMAMI_ORIGIN: address, MPA_UMAMI_WEBSITE_ID: "id" }))
+        .analytics?.origin,
+    ).toBe("http://stats.example.com:8080")
   })
 
   it("refuses to start with only one Umami value instead of quietly counting nothing", () => {
@@ -90,6 +143,15 @@ describe("readMpaConfig", () => {
     expect(() => readMpaConfig(env({ ...prod, MPA_UMAMI_WEBSITE_ID: "0199f1a2" })))
       .toThrow("set together or not at all")
   })
+
+  for (const separator of [";", ",", "%3B", "%2C"]) {
+    it(`rejects the CSP separator ${separator} in the Umami origin`, () => {
+      const origin = `https://stats${separator}test.example.com`
+      expect(() =>
+        readMpaConfig(env({ ...prod, MPA_UMAMI_ORIGIN: origin, MPA_UMAMI_WEBSITE_ID: "id" }))
+      ).toThrow("MPA_UMAMI_ORIGIN")
+    })
+  }
 
   it("refuses a Umami origin that is not a web address", () => {
     for (const origin of ["stats.example.com", "javascript:alert(1)"]) {
@@ -138,6 +200,61 @@ describe("readMpaConfig", () => {
     ) {
       expect(() => readMpaConfig(env({ ...prod, DEMO_ORIGIN: origin })), origin).toThrow(
         "DEMO_ORIGIN must be an origin",
+      )
+    }
+  })
+
+  it(`turns SECURITY_CONTACT into the Contact address, and is off when it is blank`, () => {
+    for (
+      const [value, contact] of [
+        [undefined, undefined],
+        [``, undefined],
+        [`  `, undefined],
+        [` Security@Example.com `, `mailto:security@example.com`],
+        [`a?b#c@example.com`, `mailto:a%3Fb%23c@example.com`],
+        [`https://example.com/report`, `https://example.com/report`],
+        [`HTTPS://Example.com`, `https://example.com/`],
+      ] as const
+    ) {
+      const config = readMpaConfig({ get: (name) => ({ ...prod, SECURITY_CONTACT: value })[name] })
+      expect(config.securityContact, String(value)).toBe(contact)
+    }
+  })
+
+  it(`refuses to start with a SECURITY_CONTACT that is no email or https address`, () => {
+    for (
+      const value of [
+        `security`,
+        `mailto:security@example.com`,
+        `javascript:alert(1)`,
+        `http://example.com/report`,
+        `https:example.com`,
+        `//example.com/report`,
+        `https://`,
+        `https://user@example.com/report`,
+        `https://user:pass@example.com/report`,
+        `https://example.com/a report`,
+        `https://example.com/\nContact: mailto:x@example.com`,
+        `https://example.com/\u0000`,
+        `https:\\\\example.com`,
+        `security @example.com`,
+        `security@example.com\nPolicy: x`,
+        `Security <security@example.com>`,
+      ]
+    ) {
+      expect(() => readMpaConfig(env({ ...prod, SECURITY_CONTACT: value })), value).toThrow(
+        `SECURITY_CONTACT must be an email address or an https:// address`,
+      )
+    }
+  })
+
+  it(`reads SECURITY_PAGE as a path on the website, and refuses anything else at start`, () => {
+    expect(readMpaConfig(env({ ...prod, SECURITY_PAGE: ` ` })).securityPage).toBeUndefined()
+    expect(readMpaConfig(env({ ...prod, SECURITY_PAGE: `/security` })).securityPage)
+      .toBe(`/security`)
+    for (const value of [`security`, `//evil.example`, `https://evil.example`, `/a/../b`]) {
+      expect(() => readMpaConfig(env({ ...prod, SECURITY_PAGE: value })), value).toThrow(
+        `SECURITY_PAGE must be a path on the website`,
       )
     }
   })

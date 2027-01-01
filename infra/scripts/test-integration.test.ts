@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { integrationArgs, READS } from "./test-integration.ts"
+import { integrationArgs, READS, splitArgs } from "./test-integration.ts"
 import { runsAll } from "./test.ts"
 
 const BASE = [
@@ -8,6 +8,8 @@ const BASE = [
   `--no-prompt`,
   `-E`,
   `-N`,
+  `--allow-run=deno`,
+  `--allow-write=/tmp`,
   `-R=./libs/server/db/migrations,./libs/server/db/schema.sql,./libs/server/blog/seed-posts`,
 ]
 const FILE = `tests/integration/notes.integration.test.ts`
@@ -56,6 +58,22 @@ Deno.test("keeps a flag's value given as the next argument with the flag, not as
 Deno.test("limits the folder to the files a change reaches, never a path it is given", () => {
   expect(integrationArgs([], RELATED)).toEqual([...BASE, ...RELATED, `tests/integration`])
   expect(integrationArgs([FILE], RELATED)).toEqual([...BASE, FILE])
+})
+
+Deno.test("consumes --changed only as a task flag and respects explicit integration paths", () => {
+  expect(splitArgs([`--changed`]).changed).toBe(true)
+  expect(integrationArgs([`--changed`], RELATED)).toEqual([
+    ...BASE,
+    ...RELATED,
+    `tests/integration`,
+  ])
+  expect(integrationArgs([`--changed`, FILE], RELATED)).toEqual([...BASE, FILE])
+  expect(integrationArgs([`--filter`, `--changed`])).toEqual([
+    ...BASE,
+    `--filter`,
+    `--changed`,
+    `tests/integration`,
+  ])
 })
 
 Deno.test("runs every integration test when a file they read from disk changes", () => {

@@ -1,123 +1,133 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { NoteItem, NotePage, NotesDependencies } from "../state/notes.ts"
-import type { CallPort } from "@spy4x/realtime/calls"
-import { createCollections } from "@spy4x/realtime/collections"
+import { createNotesStore, type NotePage } from "../state/notes.ts"
 import { RealtimeRequestError } from "@spy4x/realtime"
-import { createMemoryOutboxStore } from "@spy4x/realtime/outbox"
-import { signal } from "@preact/signals"
-import { deviceCopy } from "./device-copy.ts"
-import {
-  type ChangesServer,
-  createChangesServer,
-  createMemoryChangesCopy,
-} from "./memory-changes.ts"
-import type { NoteEntry, NotePayload } from "./notes-cache.ts"
-import { notesCollection, offlineNotes } from "./notes-collection.ts"
-import { createMemoryTagsCache } from "./memory-tags-cache.ts"
-import { createMemoryOutboxStore as memoryQueue } from "@spy4x/realtime/outbox"
-import { tagsCollection } from "./tags-collection.ts"
-
-const groupId = "g-1"
-
-function note(id: string, version = 1, title = id): NoteItem {
-  return {
-    id,
-    groupId,
-    title,
-    body: "",
-    tagIds: [],
-    version,
-    changeSequence: "1",
-    createdByUserId: 1,
-    updatedByUserId: 1,
-    createdAt: "2026-10-02T00:00:00.000Z",
-    updatedAt: "2026-10-02T00:00:00.000Z",
-  }
-}
-
-/** What the server holds, and whether a read reaches it. */
-interface Network {
-  state: { up: boolean; reads: number; error?: Error }
-  server: ChangesServer
-}
-
-/**
- * The notes of user 1 on a device in memory, with a server that takes every write. Its pull reads
- * `net`; without one, no read reaches the server.
- */
-function layerWith(online: { socket: boolean }, net?: Network) {
-  const changes = createMemoryChangesCopy()
-  const copy = deviceCopy({
-    copy: changes,
-    fetch(group, after) {
-      if (!net) return Promise.reject(new TypeError("Failed to fetch"))
-      net.state.reads++
-      if (net.state.error) return Promise.reject(net.state.error)
-      if (!net.state.up) return Promise.reject(new TypeError("Failed to fetch"))
-      return Promise.resolve(net.server.answer(group, after))
-    },
-  })
-  const cache = copy.notes
-  const calls: CallPort = {
-    command: (_name, payload) =>
-      Promise.resolve({ note: note(String((payload as { id: string }).id), 1, "sent") }),
-    query: () => Promise.reject(new Error("the test reads no note for a conflict")),
-  }
-  const definition = notesCollection({
-    userId: 1,
-    cache,
-    store: createMemoryOutboxStore<NotePayload, NoteItem>(),
-  })
-  const tags = tagsCollection({
-    userId: 1,
-    cache: createMemoryTagsCache(),
-    store: memoryQueue(),
-  })
-  const collections = createCollections({
-    collections: [tags, definition],
-    calls,
-    canSend: () => online.socket,
-    now: () => "2026-10-03T00:00:00.000Z",
-  })
-  const notes = collections.get(definition)
-  const entries = signal<readonly NoteEntry[]>([])
-  notes.outbox.subscribe((all) => entries.value = all)
-  /** Puts `held` on the device as the copy of `group`, as a pull would have. */
-  const seed = (held: NoteItem[], group = groupId) =>
-    changes.replace(group, { notes: held, tags: [] }, 1)
-  return { copy, cache, notes, entries, seed }
-}
-
-/**
- * Server-side dependencies whose network the test switches off and on. `pages` are the pages of the
- * notes list, which only a read with no layer pages through; the layer pulls them all at once.
- */
-function network(pages: NoteItem[][]) {
-  const state: Network["state"] = { up: true, reads: 0 }
-  const server = createChangesServer({ notes: pages.flat() })
-  const online: NotesDependencies = {
-    fetchPage(_group, cursor): Promise<NotePage> {
-      state.reads++
-      if (!state.up) return Promise.reject(new TypeError("Failed to fetch"))
-      const index = Number(cursor ?? 0)
-      return Promise.resolve({
-        notes: pages[index],
-        nextCursor: index + 1 < pages.length ? String(index + 1) : null,
-      })
-    },
-    get: (_group, id) => Promise.resolve({ note: note(id) }),
-    create: () => Promise.reject(new Error("the store must not call the network to write")),
-    update: () => Promise.reject(new Error("the store must not call the network to write")),
-    delete: () => Promise.reject(new Error("the store must not call the network to write")),
-    restore: () => Promise.reject(new Error("the test restores nothing")),
-    move: () => Promise.reject(new Error("the test moves nothing")),
-    newId: () => "id",
-  }
-  return { state, online, server, net: { state, server } }
-}
+import { FakeChannel } from "@spy4x/realtime/testing"
+import { createNoteSearch } from "../state/search.ts"
+import { currentLayer, notesOnDeviceVersion, startOffline, stopOffline } from "./index.ts"
+import { createMemoryStorage } from "./memory-storage.ts"
+import type { NotePayload } from "./notes-cache.ts"
+import { offlineNotes } from "./notes-collection.ts"
+import { groupId, layerWith, network, note } from "./offline-notes-fixture.ts"
 
 describe("offline notes reads", () => {
+  it(`keeps a new note through two limit refusals and saves it once when a slot opens`, async () => {
+    const connection = { socket: false }
+    const layer = layerWith(connection)
+    const { online } = network([[]])
+    online.get = () => Promise.reject(new RealtimeRequestError(`not_found`, `No such note`))
+    const deps = offlineNotes(online, () => layer)
+    const attempts: unknown[] = []
+    const accepted: string[] = []
+    let count = 9
+    layer.calls.command = (name, payload) => {
+      attempts.push({ name, payload })
+      const input = payload as NotePayload & { id: string }
+      if (count === 10) {
+        return Promise.reject(
+          new RealtimeRequestError(`forbidden`, `Full`, {
+            code: `PLAN_LIMIT_REACHED`,
+            entitlement: `maxNotes`,
+            limit: 10,
+            canUpgrade: false,
+          }),
+        )
+      }
+      count++
+      accepted.push(`${name}:${input.id}`)
+      return Promise.resolve({ note: { ...note(input.id), ...input } })
+    }
+    const draft = { groupId, id: `second`, title: `Shopping`, body: `Bread`, tagIds: [] }
+    await deps.create({ ...draft, id: `first` })
+    await deps.create(draft)
+    connection.socket = true
+    await layer.notes.outbox.flush()
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const [entry] = layer.entries.value
+      expect(entry).toMatchObject({
+        kind: `create`,
+        entityId: draft.id,
+        status: `conflict`,
+        conflict: { reason: `rejected`, message: `NoteSync.limit` },
+      })
+      const { note: saved } = await deps.get(groupId, draft.id)
+      expect(saved).toMatchObject(draft)
+      if (attempt === 1) count--
+      const { id, title, body, tagIds, version } = saved
+      await deps.update({ groupId, id, title, body, tagIds, version }, saved)
+    }
+    await layer.notes.outbox.flush()
+    expect(accepted).toEqual([`note.create:first`, `note.create:second`])
+    expect(layer.entries.value).toEqual([])
+    expect(attempts.slice(1)).toEqual(Array(3).fill({ name: `note.create`, payload: draft }))
+  })
+
+  it(`distinguishes a missing offline copy from a downloaded empty group`, async () => {
+    const { state, online, net } = network([[]])
+    const layer = layerWith({ socket: false }, net)
+    const store = createNotesStore(offlineNotes(online, () => layer))
+    state.up = false
+    await store.open(groupId, null)
+    expect(store.offlineUnavailable.value).toBe(true)
+    expect(store.listError.value).toBeNull()
+    await expect(store.refresh()).rejects.toThrow()
+    state.up = true
+    await store.refresh()
+    expect(store.offlineUnavailable.value).toBe(false)
+    state.up = false
+    await store.open(`other`, null)
+    expect(store.offlineUnavailable.value).toBe(true)
+    await store.open(groupId, null)
+    expect(store.offlineUnavailable.value).toBe(false)
+    expect(store.notes.value).toEqual([])
+    await layer.seed([], `zero`, 0)
+    await store.open(`zero`, null)
+    expect(store.offlineUnavailable.value).toBe(false)
+  })
+
+  it(`shows the missing copy after deleting the only queued note until Undo`, async () => {
+    const { online } = network([[]])
+    const layer = layerWith({ socket: false })
+    const deps = offlineNotes(online, () => layer)
+    await deps.create({ groupId, id: `mine`, title: `Offline note`, body: ``, tagIds: [] })
+    const store = createNotesStore(deps)
+    await store.open(groupId, null)
+    expect(store.notes.value.map((n) => n.title)).toEqual([`Offline note`])
+    expect(store.offlineUnavailable.value).toBe(false)
+    expect(await store.remove(store.notes.value[0])).toBe(true)
+    expect(store.notes.value).toEqual([])
+    expect(store.offlineUnavailable.value).toBe(true)
+    expect(await store.undoDelete()).toBe(true)
+    expect(store.notes.value.map((n) => n.id)).toEqual([`mine`])
+    expect(store.offlineUnavailable.value).toBe(false)
+  })
+
+  it(`keeps a downloaded group available after deleting its last note at cursor zero`, async () => {
+    const layer = layerWith({ socket: false })
+    await layer.seed([], groupId, 0)
+    const deps = offlineNotes(network([[]]).online, () => layer)
+    await deps.create({ groupId, id: `mine`, title: `Offline note`, body: ``, tagIds: [] })
+    const store = createNotesStore(deps)
+    await store.open(groupId, null)
+    expect(await store.remove(store.notes.value[0])).toBe(true)
+    expect(store.notes.value).toEqual([])
+    expect(store.offlineUnavailable.value).toBe(false)
+  })
+
+  it(`ignores a late missing copy after switching groups`, async () => {
+    const { online } = network([[]])
+    const pending = Promise.withResolvers<NotePage>()
+    const store = createNotesStore({
+      ...online,
+      fetchPage: (id) => id === groupId ? pending.promise : online.fetchPage(id, null),
+    })
+    const first = store.open(groupId, null)
+    await store.open(`other`, null)
+    pending.resolve({ notes: [], nextCursor: null, offlineUnavailable: true })
+    await first
+    expect(store.offlineUnavailable.value).toBe(false)
+  })
+
   it("answers from the device when the network is down", async () => {
     const { state, online, net } = network([[note("a"), note("b")]])
     const layer = layerWith({ socket: false }, net)
@@ -163,9 +173,9 @@ describe("offline notes reads", () => {
     const { net } = network([[]])
     const layer = layerWith({ socket: true }, net)
     // A write's answer, kept while the group has no copy yet (its first pull failed).
-    await layer.cache.putNote(note("x"))
+    await layer.cache.put(note("x"))
     await layer.copy.pull(groupId)
-    expect(await layer.cache.readNotes(groupId)).toEqual([])
+    expect(await layer.cache.read(groupId)).toEqual([])
   })
 
   it("shows a note created offline in the list read", async () => {
@@ -288,13 +298,13 @@ describe("offline notes moves", () => {
         notes: input.noteIds.map((id) => ({ ...note(id, 2), groupId: input.toGroupId })),
       })
     const deps = offlineNotes(online, () => layer)
-    await layer.cache.putNote(note("a"))
-    expect((await layer.cache.readNotes(groupId)).map((n) => n.id)).toEqual(["a"])
+    await layer.cache.put(note("a"))
+    expect((await layer.cache.read(groupId)).map((n) => n.id)).toEqual(["a"])
 
     await deps.move({ groupId, toGroupId: "g-2", noteIds: ["a"] })
 
-    expect((await layer.cache.readNotes(groupId)).map((n) => n.id)).toEqual([])
-    expect((await layer.cache.readNotes("g-2")).map((n) => n.id)).toEqual(["a"])
+    expect((await layer.cache.read(groupId)).map((n) => n.id)).toEqual([])
+    expect((await layer.cache.read("g-2")).map((n) => n.id)).toEqual(["a"])
   })
 
   it("leaves the device alone when the server refuses the move", async () => {
@@ -306,7 +316,7 @@ describe("offline notes moves", () => {
     await offlineNotes(online, () => layer).move({ groupId, toGroupId: "g-2", noteIds: ["a"] })
       .catch(() => {})
 
-    expect((await layer.cache.readNotes(groupId)).map((n) => n.id)).toEqual(["a"])
+    expect((await layer.cache.read(groupId)).map((n) => n.id)).toEqual(["a"])
   })
 
   it("restores a note on the server, keeps it on the device and queues nothing", async () => {
@@ -319,8 +329,33 @@ describe("offline notes moves", () => {
     const { note: restored } = await deps.restore({ groupId, id: "a" })
 
     expect(restored.version).toBe(3)
-    expect((await layer.cache.readNotes(groupId)).map((n) => n.id)).toEqual(["a"])
+    expect((await layer.cache.read(groupId)).map((n) => n.id)).toEqual(["a"])
     expect(await layer.notes.store.readOutbox()).toEqual([])
+  })
+
+  it("Undo queues the latest text and tags of a note deleted before its first send", async () => {
+    const { online, net, state } = network([[]])
+    const layer = layerWith({ socket: false }, net)
+    const deps = offlineNotes(online, () => layer)
+    const store = createNotesStore(deps)
+    const id = "mine"
+    const payload = { groupId, title: "Latest", body: "Only copy", tagIds: ["a", "b"] }
+    const { note } = await deps.create({ groupId, id, title: "First", body: "", tagIds: [] })
+    await store.open(groupId, null)
+    state.up = false
+    await deps.update({ id, version: note.version, ...payload }, note)
+    expect(await store.remove(note)).toBe(true)
+    expect(layer.entries.value).toEqual([])
+    expect(store.notes.value).toEqual([])
+
+    expect(await store.restore(id)).toBe(false)
+    expect(layer.entries.value).toEqual([])
+    expect(await store.undoDelete()).toBe(true)
+    expect(await store.undoDelete()).toBe(false)
+    expect(store.notes.value).toEqual([expect.objectContaining({ id, ...payload })])
+    expect(layer.entries.value).toEqual([
+      expect.objectContaining({ kind: "create", entityId: id, payload }),
+    ])
   })
 
   it("undoes a delete that is still waiting on the device without asking the server", async () => {
@@ -348,7 +383,7 @@ describe("offline notes moves", () => {
       .toThrow(TypeError)
 
     expect(await layer.notes.store.readOutbox()).toEqual([])
-    expect(await layer.cache.readNotes(groupId)).toEqual([])
+    expect(await layer.cache.read(groupId)).toEqual([])
   })
 
   it("reads the deleted notes from the server only, and never stores them as live notes", async () => {
@@ -359,6 +394,152 @@ describe("offline notes moves", () => {
     const page = await deps.fetchPage(groupId, null, true)
 
     expect(page.notes.map((n) => n.id)).toEqual(["live"])
-    expect(await layer.cache.readNotes(groupId)).toEqual([])
+    expect(await layer.cache.read(groupId)).toEqual([])
+  })
+})
+
+describe("the palette's search with writes still queued", () => {
+  /** The palette's offline search over the notes store's device read, after three queued writes. */
+  async function paletteAfterQueuedWrites() {
+    const layer = layerWith({ socket: false })
+    await layer.seed([
+      note("keep", 1, "Keepsake"),
+      note("gone", 1, "Doomed"),
+      note("edit", 1, "Oldtitle"),
+    ])
+    const deps = offlineNotes(network([[]]).online, () => layer)
+    await deps.create({ groupId, id: "fresh", title: "Brandnew", body: "", tagIds: [] })
+    await deps.delete({ groupId, id: "gone", version: 1 })
+    await deps.update({
+      groupId,
+      id: "edit",
+      title: "Newtitle",
+      body: "",
+      tagIds: [],
+      version: 1,
+    }, note("edit", 1, "Oldtitle"))
+    return createNoteSearch({
+      canCall: () => false,
+      server: () => Promise.reject(new Error("offline")),
+      groupIds: () => [groupId],
+      selectedGroupId: () => groupId,
+      loadedNotes: () => null,
+      deviceNotes: (group) => deps.readLocal!(group),
+      deviceVersion: () => 0,
+    })
+  }
+  const titles = async (
+    search: Awaited<ReturnType<typeof paletteAfterQueuedWrites>>,
+    query: string,
+  ) => (await search(query, new AbortController().signal)).notes.map((n) => n.title)
+
+  it("finds a note created offline by a word of its title", async () => {
+    const search = await paletteAfterQueuedWrites()
+    expect(await titles(search, "Brandnew")).toEqual(["Brandnew"])
+  })
+
+  it("does not list a note deleted offline, by search or in the recent list", async () => {
+    const search = await paletteAfterQueuedWrites()
+    expect(await titles(search, "Doomed")).toEqual([])
+    expect(await titles(search, "")).not.toContain("Doomed")
+  })
+
+  it("finds a note edited offline by its new title and not by its old one", async () => {
+    const search = await paletteAfterQueuedWrites()
+    expect(await titles(search, "Newtitle")).toEqual(["Newtitle"])
+    expect(await titles(search, "Oldtitle")).toEqual([])
+  })
+})
+
+describe("the palette's search over the running layer", () => {
+  /** A search that has already built its index over an empty device, with the real counter. */
+  async function searchOverRunningLayer(storage = createMemoryStorage()) {
+    const { online, server } = network([[]])
+    const transport = {
+      calls: {
+        command: () => Promise.reject(new Error("offline")),
+        query: (_name: string, payload: { groupId: string; after: number }) =>
+          Promise.resolve(server.answer(payload.groupId, payload.after)),
+      },
+      canSend: () => false,
+    }
+    const page = globalThis as { document?: unknown }
+    page.document = {
+      visibilityState: "visible",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }
+    const layer = startOffline(1, transport as never, storage)
+    const deps = offlineNotes(online, currentLayer)
+    const search = createNoteSearch({
+      canCall: () => false,
+      server: () => Promise.reject(new Error("offline")),
+      groupIds: () => [groupId],
+      selectedGroupId: () => groupId,
+      loadedNotes: () => null,
+      deviceNotes: (group) => deps.readLocal!(group),
+      deviceVersion: notesOnDeviceVersion,
+    })
+    const titles = async (query: string) =>
+      (await search(query, new AbortController().signal)).notes.map((n) => n.title)
+    expect(await titles("Brandnew")).toEqual([])
+    const stop = async () => {
+      await stopOffline()
+      delete page.document
+    }
+    return { layer, deps, server, titles, stop }
+  }
+
+  it("finds a note created on the device by the next search, not the cached index", async () => {
+    const { deps, titles, stop } = await searchOverRunningLayer()
+    try {
+      await deps.create({ groupId, id: "fresh", title: "Brandnew", body: "", tagIds: [] })
+      expect(await titles("Brandnew")).toEqual(["Brandnew"])
+    } finally {
+      await stop()
+    }
+  })
+
+  it("finds a note another tab saved on the device, once that tab says so", async () => {
+    // The other tab's end of every channel this tab opens.
+    const otherTab = new Map<string, FakeChannel>()
+    const memory = createMemoryStorage()
+    const storage = {
+      ...memory,
+      openChannel(_userId: number, name: string) {
+        const here = new FakeChannel()
+        const there = new FakeChannel()
+        here.peer = there
+        there.peer = here
+        otherTab.set(name, there)
+        return here
+      },
+    }
+    const { layer, titles, stop } = await searchOverRunningLayer(storage)
+    try {
+      // Loading the queue bumps the version once; after it the version stays and the index is kept.
+      await layer.loaded
+      expect(await titles("Othertab")).toEqual([])
+      expect(await titles("Othertab")).toEqual([])
+      // Simulates tab B: its settled write to the shared copy (an unwrapped view of the same
+      // copy), then the message its layer posts on the copy channel.
+      await memory.of(1).notes.put(note("other", 1, "Othertab"))
+      otherTab.get("notes-copy")!.postMessage("changed")
+      await new Promise((done) => setTimeout(done, 0))
+      expect(await titles("Othertab")).toEqual(["Othertab"])
+    } finally {
+      await stop()
+    }
+  })
+
+  it("finds a note a pull brings in by the next search", async () => {
+    const { layer, server, titles, stop } = await searchOverRunningLayer()
+    try {
+      server.notes = [note("pulled", 1, "Brandnew")]
+      await layer.copy.pull(groupId)
+      expect(await titles("Brandnew")).toEqual(["Brandnew"])
+    } finally {
+      await stop()
+    }
   })
 })

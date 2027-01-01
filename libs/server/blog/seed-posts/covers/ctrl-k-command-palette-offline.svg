@@ -61,10 +61,6 @@
     <filter id="blur" x="-50%" y="-80%" width="200%" height="260%">
       <feGaussianBlur stdDeviation="7" />
     </filter>
-    <filter id="grain" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency=".73" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
     <path id="cord"
       d="M-30 426C122 368 307 422 329 491C353 569 182 569 207 642C229 706 372 693 476 636" />
     <path id="foot"
@@ -201,6 +197,4 @@
     <path d="M-22-2H22M-22 13H22M-22 28H4" fill="none" stroke="#e5d5f1" stroke-width="6"
       stroke-linecap="round" />
   </g>
-  <rect width="1600" height="900" filter="url(#grain)" opacity=".085"
-    style="mix-blend-mode:multiply" />
 </svg>

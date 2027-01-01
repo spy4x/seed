@@ -34,7 +34,7 @@ export enum SignUpOutcome {
   Created = 1,
   /** An account already uses the address. Nothing was created, and the sign-up is gone. */
   AccountExists = 2,
-  /** The code is wrong, or expired, or used up; the sign-up still waits. */
+  /** The code is wrong; the sign-up still waits. */
   WrongCode = 3,
   /** No sign-up waits: it took too long, the code was guessed at too often, or none was started. */
   Expired = 4,
@@ -45,14 +45,26 @@ export enum SignUpOutcome {
    * the switch page offers to sign in to that account with its password.
    */
   GuestTaken = 6,
+  /**
+   * No code works for the sign-up any more, as after a right one whose account could not be made:
+   * the sign-up still waits, and needs a new code.
+   */
+  DeadCode = 7,
 }
 
 /** The answer of {@link SignUpOperations.completeSignUp}. */
 export type SignUpCompletion =
-  | { outcome: SignUpOutcome.Created; signedIn: SignedIn }
+  /** `invitationAccepted`: the new account already joined its invitation's group. */
+  | { outcome: SignUpOutcome.Created; signedIn: SignedIn; invitationAccepted: boolean }
   | { outcome: SignUpOutcome.AccountExists; email: string; account: ExistingAccount }
   | { outcome: SignUpOutcome.GuestKept; signedIn: SignedIn }
-  | { outcome: SignUpOutcome.WrongCode | SignUpOutcome.Expired | SignUpOutcome.GuestTaken }
+  | {
+    outcome:
+      | SignUpOutcome.WrongCode
+      | SignUpOutcome.Expired
+      | SignUpOutcome.GuestTaken
+      | SignUpOutcome.DeadCode
+  }
 
 /**
  * A sign-up waiting for its code. The page that asks for the code reads back its address and
@@ -121,6 +133,9 @@ export interface SignUpOperations {
    * Where sign-up is by invitation, the new account accepts `invitation` in the transaction that
    * makes it, which uses it up and joins its group; when it no longer admits the address (used up
    * or revoked meanwhile), nothing is made, the sign-up ends and this throws `SignUpClosedError`.
+   * On an open server whose free plan allows nothing, the new account accepts it too, in place of
+   * a first group of its own; one refused there still gets the account and that first group. A
+   * `referral` code records the new first group as referred, as `createProfile` says.
    *
    * @param firstGroupId The id of the person's first group. Defaults to a random UUID.
    */
@@ -128,6 +143,7 @@ export interface SignUpOperations {
     c: Context,
     code: string,
     invitation?: string | null,
+    referral?: string | null,
     firstGroupId?: string,
   ): Promise<SignUpCompletion>
 }
@@ -144,7 +160,6 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
     guests,
     createProfile,
     assertSignUpAllowed,
-    joinInvitedGroup,
     deviceOf,
   } = own
   /**
@@ -281,12 +296,14 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
             // package's own minimum counts code points and would refuse some passwords it accepts.
             minPasswordLength: 1,
           }).signUp({ email: rawEmail, password, device: deviceOf(c) })
-          const user = await createProfile(
+          const { user } = await createProfile(
             c,
             tx,
             signedUp.user.id,
             normalizeEmail(rawEmail),
             firstGroupId,
+            null,
+            null,
           )
           return { user, ...signedUp.session }
         })
@@ -349,7 +366,7 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
       else deleteCookie(c, PASSWORD_SIGN_UP_COOKIE, signUpCookieOptions)
     },
 
-    async completeSignUp(c, code, invitation = null, firstGroupId = uuidV7()) {
+    async completeSignUp(c, code, invitation = null, referral = null, firstGroupId = uuidV7()) {
       const now = new Date()
       const id = await signUpIdOf(c)
       const request = id === null ? null : await db.signUpRequest.find(id, now)
@@ -360,6 +377,7 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
         await endSignUp(c, request.id)
         return { outcome: SignUpOutcome.Expired }
       }
+      if (checked === ChallengeOutcome.Missing) return { outcome: SignUpOutcome.DeadCode }
       if (checked !== ChallengeOutcome.Matched) return { outcome: SignUpOutcome.WrongCode }
 
       // Only now, with the mailbox proven, may the answer tell that an account uses the address.
@@ -390,10 +408,17 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
             keyId: signedUp.key.id,
             secondFactor: SecondFactorStatus.NotRequired,
           }, deviceOf(c))
-          const user = await createProfile(c, tx, signedUp.user.id, request.email, firstGroupId)
-          await joinInvitedGroup(tx, invitation, user.id)
+          const profile = await createProfile(
+            c,
+            tx,
+            signedUp.user.id,
+            request.email,
+            firstGroupId,
+            request.language,
+            { invitation, referral },
+          )
           await tx.signUpRequest.remove(request.id)
-          return { user, ...started }
+          return { ...profile, ...started }
         })
       } catch (error) {
         if (error instanceof AuthConflictError) return await existing()
@@ -406,6 +431,7 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
       return {
         outcome: SignUpOutcome.Created,
         signedIn: { user: created.user, session: created.session },
+        invitationAccepted: created.invitationAccepted,
       }
     },
   }

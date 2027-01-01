@@ -30,7 +30,7 @@ export interface DemoResetDeps {
 
 /**
  * One check of the nightly reset. The first check after a start resets at once only when the
- * demo is missing (a fresh server), so a deploy in the middle of the day keeps what visitors did.
+ * demo is missing or half-seeded, so a deploy in the middle of the day keeps what visitors did.
  * After that it resets once each time {@link DEMO_TIME_ZONE}'s date changes. A failed reset is
  * tried again on the next check; a restart that misses midnight resets at the next one.
  */

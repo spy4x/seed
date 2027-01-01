@@ -5,6 +5,8 @@
  *
  * @module
  */
+import { GroupRole } from "@domain/groups"
+import { TAG_MAX_PER_GROUP } from "@domain/tags"
 
 /** The sizes the generator builds. */
 export type Tier = "S" | "M" | "L" | "XL"
@@ -19,7 +21,7 @@ export interface TierPlan {
   /** The group's name, as the groups list shows it. */
   name: string
   notes: number
-  /** At most `TAG_MAX_PER_GROUP` (100), the cap every group has. */
+  /** At most `TAG_MAX_PER_GROUP`, the cap every group has. */
   tags: number
   /** Generated people, the owner included. Accounts added with `--member` come on top. */
   members: number
@@ -66,7 +68,7 @@ const SIZES: Record<Tier, Omit<TierPlan, `tier` | `groupId` | `name`>> = {
   },
   L: {
     notes: 100_000,
-    tags: 100,
+    tags: TAG_MAX_PER_GROUP,
     members: 1_000,
     activity: 100_000,
     notifications: 100_000,
@@ -75,7 +77,7 @@ const SIZES: Record<Tier, Omit<TierPlan, `tier` | `groupId` | `name`>> = {
   },
   XL: {
     notes: 1_000_000,
-    tags: 100,
+    tags: TAG_MAX_PER_GROUP,
     members: 1_000,
     activity: 100_000,
     notifications: 100_000,
@@ -113,27 +115,19 @@ export function batches(total: number, size: number): Array<{ from: number; to: 
   return ranges
 }
 
-/** A member's role in the group, as `group_members.role` stores it. */
-export enum MemberRole {
-  Viewer = 1,
-  Editor = 2,
-  Admin = 3,
-  Owner = 4,
-}
-
 /**
  * The role of each generated member, in order: the owner first, then 2 % admins (at least one when
  * there is room), then editors up to 40 % of the group, and viewers for the rest. Notes are written
  * by everyone who may write: the owner, the admins and the editors.
  */
-export function memberRoles(count: number): MemberRole[] {
+export function memberRoles(count: number): GroupRole[] {
   const admins = Math.max(count > 1 ? 1 : 0, Math.floor(count * 0.02))
   const editors = Math.max(0, Math.floor(count * 0.4) - admins)
   return Array.from({ length: count }, (_, i) => {
-    if (i === 0) return MemberRole.Owner
-    if (i <= admins) return MemberRole.Admin
-    if (i <= admins + editors) return MemberRole.Editor
-    return MemberRole.Viewer
+    if (i === 0) return GroupRole.OWNER
+    if (i <= admins) return GroupRole.ADMIN
+    if (i <= admins + editors) return GroupRole.EDITOR
+    return GroupRole.VIEWER
   })
 }
 

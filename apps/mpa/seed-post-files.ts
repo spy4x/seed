@@ -18,7 +18,7 @@ const FILE_NAME = (extensions: string[]) =>
  * An SVG opened at its own address on this origin could run script: this policy lets it draw its
  * inline styles and nothing else. `<img>` never runs an SVG's script; the direct address would.
  */
-const SVG_POLICY = `default-src 'none'; style-src 'unsafe-inline'`
+export const SVG_POLICY = `default-src 'none'; style-src 'unsafe-inline'`
 
 /**
  * A month in caches, then a check against the file's ETag: these pictures rarely change, and a
@@ -38,14 +38,16 @@ export interface SeedPostFiles {
  * The files with one of `extensions` in `libs/server/blog/seed-posts/<folder>/`. `root` is that
  * folder's parent seen from the calling route, which must sit at the same depth in the source and
  * the build. Any other name is a 404, so no request reaches a path the folder does not hold; a
- * missing folder stops the server, as a missing video does. An SVG gets {@link SVG_POLICY}.
+ * folder a product deleted holds no file, and the server logs one warning for it. An SVG gets
+ * {@link SVG_POLICY}.
  */
 export async function seedPostFiles(folder: URL, ...extensions: string[]): Promise<SeedPostFiles> {
   const path = fromFileUrl(folder)
-  if (!await runtimeFileSystem.exists(path)) throw new Error(`${path} is missing`)
+  const exists = await runtimeFileSystem.exists(path)
+  if (!exists) console.warn(`${path} is missing: its pictures answer 404`)
   const pattern = FILE_NAME(extensions)
   const names = new Set(
-    (await runtimeFileSystem.readDir(path))
+    (exists ? await runtimeFileSystem.readDir(path) : [])
       .filter((entry) => entry.isFile && pattern.test(entry.name))
       .map((entry) => entry.name),
   )
