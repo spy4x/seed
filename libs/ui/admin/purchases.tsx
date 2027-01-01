@@ -15,7 +15,7 @@ import {
   PRODUCTS,
 } from "@domain/billing"
 import { useAdminText } from "../shell/i18n.ts"
-import { PurchaseList } from "../billing/purchase-list.tsx"
+import { PurchaseList } from "../billing/+lib.ts"
 
 /**
  * The group's purchases, marking later unrefunded purchases of a plan already owned. Nothing when

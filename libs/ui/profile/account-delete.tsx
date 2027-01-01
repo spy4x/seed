@@ -16,7 +16,7 @@ import {
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "../shell/i18n.ts"
-import { useSelling } from "../billing/selling.ts"
+import { useSelling } from "../billing/+lib.ts"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { GROUP_PATHS, type Navigate, profilePath, ScreenForm } from "../shell/progressive.tsx"
 import { DATA_EXPORT_ANCHOR } from "./profile-export.tsx"

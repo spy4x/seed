@@ -13,7 +13,7 @@ import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
 import type { PlanRefusal } from "@domain/billing"
 import { type ImportRefusal, ImportStatus } from "@domain/imports"
-import { SellingContext } from "../billing/selling.ts"
+import { SellingContext } from "../billing/+lib.ts"
 import { ImportNewScreen, type ImportNewScreenProps } from "./import-screen.tsx"
 import { BANK, NOTES, screen, summary } from "./import-fixtures.tsx"
 

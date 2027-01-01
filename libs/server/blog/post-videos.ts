@@ -45,6 +45,23 @@ export interface PostVideoCompleted {
   size: number
 }
 
+/**
+ * Whether `post_video_uploads` holds an open multipart upload matching `objectKey` and
+ * `uploadId`, checked by Traefik forwardAuth before letting a part `PUT` reach the store.
+ */
+export async function hasActiveVideoUpload(
+  sql: postgres.Sql | postgres.TransactionSql,
+  objectKey: string,
+  uploadId: string,
+): Promise<boolean> {
+  const [row] = await sql`
+    SELECT 1 FROM post_video_uploads
+    WHERE object_key = ${objectKey} AND upload_id = ${uploadId}
+    LIMIT 1
+  `
+  return row !== undefined
+}
+
 /** The operations on `post_videos` and `post_video_uploads`, bound to one client or transaction. */
 export interface PostVideoRows {
   /** Whether blog post `postId` exists. */
