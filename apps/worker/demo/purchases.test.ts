@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { BillingStatus } from "@domain/billing"
+import { BillingStatus, type Product, PRODUCTS } from "@domain/billing"
 import { fakeDemoData } from "./fake-data.ts"
 import { fakePurchases } from "./purchases.ts"
 
@@ -34,5 +34,13 @@ describe(`fakePurchases`, () => {
 
   it(`is the same for the same seed`, () => {
     expect(fakePurchases(fakeDemoData(7, NOW))).toEqual(fakePurchases(fakeDemoData(7, NOW)))
+  })
+
+  it(`skips a product that sells a plan, and is empty when the catalog has no other`, () => {
+    const data = fakeDemoData(7, NOW)
+    const plan: Product = { id: `pro-once`, amount: 9900, currency: `EUR`, grantsPlan: `pro` }
+    expect(fakePurchases(data, [plan, ...PRODUCTS])).toEqual(fakePurchases(data))
+    expect(fakePurchases(data, [plan])).toEqual([])
+    expect(fakePurchases(data, [])).toEqual([])
   })
 })
