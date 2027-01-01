@@ -19,7 +19,7 @@ import { apiCallRows, fakeApiCalls } from "../../apps/worker/demo/api-calls.ts"
 import { FAKE_FEEDBACK } from "../../apps/worker/demo/feedback.ts"
 import { fakePurchases } from "../../apps/worker/demo/purchases.ts"
 import { fakeReferrals } from "../../apps/worker/demo/referrals.ts"
-import { BILLING_AUDIT_EVENTS, ReferralStatus } from "@domain/billing"
+import { BILLING_AUDIT_EVENTS, findPlan, PRO_PLAN_ID, ReferralStatus } from "@domain/billing"
 import { AuthAuditEventType } from "@domain/identity"
 import { readLastBackup } from "@server/jobs/admin-system.ts"
 import { BLOG_PUBLISH_JOB } from "@domain/blog"
@@ -273,10 +273,18 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
     const times = purchases.map(({ at }) => at.getTime())
     expect(times).toEqual(times.toSorted((a, b) => a - b))
     // Both sides of the rewarded one have their credit; the friend's of the revoked one failed.
+    const pro = findPlan(PRO_PLAN_ID)!
     const credits = await sql<
-      { status: number; side: number; granted: boolean; failed: boolean; waited: boolean }[]
+      {
+        status: number
+        side: number
+        amount: number
+        granted: boolean
+        failed: boolean
+        waited: boolean
+      }[]
     >`
-      SELECT r.status, c.side, c.credited_at IS NOT NULL AS granted,
+      SELECT r.status, c.side, c.amount::int AS amount, c.credited_at IS NOT NULL AS granted,
         c.failed_at IS NOT NULL AS failed,
         c.started_at > r.first_paid_at + interval '31 days' AS waited
       FROM referral_credits c
@@ -287,10 +295,17 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
     `
     const { Rewarded, Revoked } = ReferralStatus
     expect([...credits]).toEqual([
-      { status: Rewarded, side: 1, granted: true, failed: false, waited: false },
-      { status: Rewarded, side: 2, granted: true, failed: false, waited: true },
-      { status: Revoked, side: 1, granted: false, failed: true, waited: false },
-      { status: Revoked, side: 2, granted: true, failed: false, waited: true },
+      {
+        status: Rewarded,
+        side: 1,
+        amount: pro.amount,
+        granted: true,
+        failed: false,
+        waited: false,
+      },
+      { status: Rewarded, side: 2, amount: pro.amount, granted: true, failed: false, waited: true },
+      { status: Revoked, side: 1, amount: pro.amount, granted: false, failed: true, waited: false },
+      { status: Revoked, side: 2, amount: pro.amount, granted: true, failed: false, waited: true },
     ])
 
     // The sample search counts: queries that found nothing, and picks in every position bucket.
