@@ -21,6 +21,8 @@
 
 import { Hono } from "hono"
 import type { Context } from "hono"
+import { HTTPException } from "hono/http-exception"
+import { IdempotencyError } from "@spy4x/server/idempotency"
 import {
   AttachmentCancelCommand,
   attachmentCancelPayloadSchema,
@@ -46,7 +48,13 @@ import {
   type TokenApiContext,
   type TokenApiResource,
 } from "../../routes/token-api.ts"
-import { errorResponse, unhandledErrorResponse } from "../../services/error-response.ts"
+import {
+  codeForStatus,
+  DemoResetError,
+  errorResponse,
+  UNEXPECTED_ERROR_MESSAGE,
+  unhandledErrorResponse,
+} from "../../services/error-response.ts"
 import { readFeatureJson } from "../../services/json-body.ts"
 import { toRequestError } from "../../services/realtime.ts"
 
@@ -75,8 +83,23 @@ const parse = <S extends Parameters<typeof parseAttachmentRequest>[0]>(
 export const NOTE_ATTACHMENTS_TOKEN_RESOURCE: TokenApiResource = {
   messages: ATTACHMENT_TOKEN_MESSAGES,
   errorResponse: (c, error) => {
+    if (error instanceof IdempotencyError && error.code === `KEY_REUSED`) {
+      return errorResponse(c, codeForStatus(422), {
+        message: error.message,
+        reason: `IDEMPOTENCY_KEY_REUSED`,
+        status: 422,
+      })
+    }
     const typed = toRequestError(error)
-    if (!typed) return unhandledErrorResponse(c, error)
+    if (!typed) {
+      if (error instanceof DemoResetError || error instanceof HTTPException) {
+        return unhandledErrorResponse(c, error)
+      }
+      return errorResponse(c, `internal`, {
+        message: UNEXPECTED_ERROR_MESSAGE,
+        reason: `INTERNAL_ERROR`,
+      })
+    }
     return errorResponse(c, typed.code, {
       message: typed.message,
       reason: typed.reason as ErrorReason | undefined,

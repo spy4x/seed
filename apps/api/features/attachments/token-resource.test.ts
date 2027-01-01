@@ -1,10 +1,15 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Hono } from "hono"
+import { HTTPException } from "hono/http-exception"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { IdempotencyError } from "@spy4x/server/idempotency"
 import { PlanError } from "@domain/billing"
 import { FilesOffError } from "@server/files/files.ts"
 import { TEST_PLANS, testUsage } from "../../../../libs/domain/billing/test-plans.ts"
+import { apiError } from "../../_testing/api-error.ts"
+import { DemoResetError } from "../../services/error-response.ts"
+import { MAX_JSON_BODY_BYTES } from "../../services/json-body.ts"
 import {
   API,
   errorCode,
@@ -54,14 +59,14 @@ const list = (app: App, token: string, group = groupId, note = noteId) =>
   request(app, token, `GET`, `${group}/notes/${note}/attachments`)
 const sign = (app: App, token: string, body: unknown = FILE, group = groupId, key?: string) =>
   request(app, token, `POST`, `${group}/notes/${noteId}/attachments`, body, key)
-const confirm = (app: App, token: string, id: string, group = groupId) =>
-  request(app, token, `POST`, `${group}/attachments/${id}/confirm`)
+const confirm = (app: App, token: string, id: string, group = groupId, key?: string) =>
+  request(app, token, `POST`, `${group}/attachments/${id}/confirm`, undefined, key)
 const cancel = (app: App, token: string, id: string, group = groupId) =>
   request(app, token, `POST`, `${group}/attachments/${id}/cancel`)
 const download = (app: App, token: string, id: string, group = groupId) =>
   request(app, token, `GET`, `${group}/attachments/${id}/download`)
-const remove = (app: App, token: string, id: string, group = groupId) =>
-  request(app, token, `DELETE`, `${group}/attachments/${id}`)
+const remove = (app: App, token: string, id: string, group = groupId, key?: string) =>
+  request(app, token, `DELETE`, `${group}/attachments/${id}`, undefined, key)
 
 /** The app with one live note, `noteId`, in `group`. */
 async function withNote(group = groupId, built: Built = buildApp()) {
@@ -125,6 +130,61 @@ describe(`token API: a note's files`, () => {
     const retry = (await (await sign(app, WRITER, FILE, groupId, key)).json()) as Signed
 
     expect(retry.id).toBe(first.id)
+  })
+
+  it(`refuses a reused Idempotency-Key with a different payload on sign, confirm and remove with 422`, async () => {
+    const forSign = await withNote()
+    const signKey = uuidV7()
+    expect((await sign(forSign.app, WRITER, FILE, groupId, signKey)).status).toBe(200)
+    const reusedSign = await sign(
+      forSign.app,
+      WRITER,
+      { ...FILE, name: `other.pdf` },
+      groupId,
+      signKey,
+    )
+    expect(reusedSign.status).toBe(422)
+    expect(await apiError(reusedSign)).toMatchObject({
+      code: `bad_request`,
+      reason: `IDEMPOTENCY_KEY_REUSED`,
+    })
+
+    const { app, files } = await withNote()
+    const first = (await (await sign(app, WRITER)).json()) as Signed
+    const second = (await (await sign(app, WRITER)).json()) as Signed
+    files.put(first.url, BYTES)
+    files.put(second.url, BYTES)
+    const confirmKey = uuidV7()
+    expect((await confirm(app, WRITER, first.id, groupId, confirmKey)).status).toBe(200)
+    const reusedConfirm = await confirm(app, WRITER, second.id, groupId, confirmKey)
+    expect(reusedConfirm.status).toBe(422)
+    expect(await apiError(reusedConfirm)).toMatchObject({
+      code: `bad_request`,
+      reason: `IDEMPOTENCY_KEY_REUSED`,
+    })
+    expect((await confirm(app, WRITER, second.id)).status).toBe(200)
+
+    const removeKey = uuidV7()
+    expect((await remove(app, WRITER, first.id, groupId, removeKey)).status).toBe(200)
+    const reusedRemove = await remove(app, WRITER, second.id, groupId, removeKey)
+    expect(reusedRemove.status).toBe(422)
+    expect(await apiError(reusedRemove)).toMatchObject({
+      code: `bad_request`,
+      reason: `IDEMPOTENCY_KEY_REUSED`,
+    })
+  })
+
+  it(`refuses a sign body over 64 KiB with 400 INVALID_REQUEST saying it is too large`, async () => {
+    const { app, files } = await withNote()
+    const response = await sign(app, WRITER, { ...FILE, name: `a`.repeat(MAX_JSON_BODY_BYTES) })
+
+    expect(response.status).toBe(400)
+    expect(await apiError(response)).toMatchObject({
+      code: `bad_request`,
+      reason: `INVALID_REQUEST`,
+      message: `Request body is too large`,
+    })
+    expect(files.objects.size).toBe(0)
   })
 
   it(`cancels an upload, after which its confirm finds nothing`, async () => {
@@ -324,11 +384,56 @@ describe(`token API: a note's files' errors`, () => {
     })
   })
 
-  it(`answers an error it does not know with 500 and a sentence that names nothing`, async () => {
-    expect(await answer(new Error(`secret detail`))).toMatchObject({
-      status: 500,
+  it(`answers a reused idempotency key with 422 bad_request IDEMPOTENCY_KEY_REUSED`, async () => {
+    expect(await answer(new IdempotencyError(`KEY_REUSED`, `already used`))).toMatchObject({
+      status: 422,
+      code: `bad_request`,
+      reason: `IDEMPOTENCY_KEY_REUSED`,
+      message: `already used`,
+    })
+  })
+
+  it(`answers an in-progress idempotency key with 409 conflict IDEMPOTENCY_IN_PROGRESS`, async () => {
+    expect(await answer(new IdempotencyError(`IN_PROGRESS`, `still running`))).toMatchObject({
+      status: 409,
+      code: `conflict`,
+      reason: `IDEMPOTENCY_IN_PROGRESS`,
+    })
+  })
+
+  it(`answers an invalid idempotency key with 400 bad_request IDEMPOTENCY_KEY_INVALID`, async () => {
+    expect(await answer(new IdempotencyError(`INVALID_KEY`, `bad key`))).toMatchObject({
+      status: 400,
+      code: `bad_request`,
+      reason: `IDEMPOTENCY_KEY_INVALID`,
+    })
+  })
+
+  it(`answers an error it does not know with 500 INTERNAL_ERROR and a sentence that names nothing`, async () => {
+    for (
+      const error of [
+        new Error(`secret detail`),
+        new IdempotencyError(`INVALID_COMMAND`, `command name too long`),
+      ]
+    ) {
+      expect(await answer(error)).toMatchObject({
+        status: 500,
+        code: `internal`,
+        reason: `INTERNAL_ERROR`,
+        message: `Request failed`,
+      })
+    }
+  })
+
+  it(`keeps DemoResetError and HTTPException answers from unhandledErrorResponse`, async () => {
+    expect(await answer(new DemoResetError())).toMatchObject({
+      status: 503,
       code: `internal`,
-      message: `Request failed`,
+    })
+    expect(await answer(new HTTPException(413, { message: `Payload Too Large` }))).toMatchObject({
+      status: 413,
+      code: `bad_request`,
+      message: `Payload Too Large`,
     })
   })
 })
