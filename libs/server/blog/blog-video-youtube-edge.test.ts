@@ -170,3 +170,79 @@ Deno.test(`youtube video: mid-upload token refresh distinguishes invalid_grant f
     expect(JSON.stringify(result)).not.toContain(REFRESH_TOKEN)
   }
 })
+
+Deno.test(`youtube short: includes longVideoUrl when set, omits it when empty or for long video, and keeps both links within 5000 code points`, async () => {
+  const longUrl = `https://www.youtube.com/watch?v=longVideo01`
+  const postLink = `https://example.com/blog/a-post?utm_source=youtube`
+  const future = new Date(`2030-03-01T09:00:00.000Z`)
+  const seen: { description: string; status: unknown }[] = []
+  const sender = youtubeVideoSender({
+    clientId: CLIENT_ID,
+    clientSecret: CLIENT_SECRET,
+    refreshToken: REFRESH_TOKEN,
+    files,
+    siteUrl: `https://example.com`,
+    now: () => NOW,
+    fetch: (input, init) => {
+      const url = String(input)
+      if (url === TOKEN_URL) {
+        return Promise.resolve(jsonResponse({ access_token: ACCESS_TOKEN, expires_in: 3600 }))
+      }
+      if (init?.method === `POST` && url.includes(`uploadType=resumable`)) {
+        const body = JSON.parse(String(init.body))
+        seen.push({ description: body.snippet.description, status: body.status })
+        return Promise.resolve(
+          new Response(null, { status: 200, headers: { Location: UPLOAD_URL } }),
+        )
+      }
+      return Promise.resolve(jsonResponse({ id: VIDEO_ID }))
+    },
+    sleep: () => Promise.resolve(),
+  })
+
+  await sender(
+    {
+      ...makeInput({
+        kind: PostVideoKind.SHORT,
+        description: `Quick tip.`,
+        publishAt: future,
+      }),
+      longVideoUrl: longUrl,
+    },
+    makeSession(),
+  )
+  await sender(
+    {
+      ...makeInput({ kind: PostVideoKind.SHORT, description: `Quick tip.` }),
+      longVideoUrl: null,
+    },
+    makeSession(),
+  )
+  await sender(
+    {
+      ...makeInput({ kind: PostVideoKind.VIDEO, description: `Full talk.` }),
+      longVideoUrl: longUrl,
+    },
+    makeSession(),
+  )
+  await sender(
+    {
+      ...makeInput({ kind: PostVideoKind.SHORT, description: `🚀`.repeat(5000) }),
+      longVideoUrl: `<${longUrl}>`,
+    },
+    makeSession(),
+  )
+
+  expect(seen[0].description).toBe(`Quick tip.\n\n${longUrl}\n${postLink}`)
+  expect(seen[0].status).toEqual({
+    privacyStatus: `private`,
+    publishAt: future.toISOString(),
+    selfDeclaredMadeForKids: false,
+    containsSyntheticMedia: false,
+  })
+  expect(seen[1].description).toBe(`Quick tip.\n\n${postLink}`)
+  expect(seen[2].description).toBe(`Full talk.\n\n${postLink}`)
+  expect(seen[3].description).not.toMatch(/[<>]/)
+  expect(Array.from(seen[3].description).length).toBeLessThanOrEqual(5000)
+  expect(seen[3].description.endsWith(`${longUrl}\n${postLink}`)).toBe(true)
+})

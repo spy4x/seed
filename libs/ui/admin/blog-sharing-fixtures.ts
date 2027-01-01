@@ -68,6 +68,7 @@ export function rowOf(
     visits: null,
     posting: false,
     reading: false,
+    shortUrl: null,
     ...overrides,
   }
 }
