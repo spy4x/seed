@@ -74,6 +74,8 @@ export const API_ERROR_REASONS = [
   `IDEMPOTENCY_KEY_REUSED`,
   /** A group export file that cannot be imported; `details` lists its problems. */
   `IMPORT_REFUSED`,
+  /** A group export upload ran out of time before the whole body arrived. */
+  `UPLOAD_TIMEOUT`,
   /** Something failed on the server; the message says nothing more. */
   `INTERNAL_ERROR`,
   /** A write whose `Origin` is not the web app's. */
