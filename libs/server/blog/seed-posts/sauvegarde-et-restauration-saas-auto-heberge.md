@@ -9,7 +9,7 @@ tldr:
   - Sauvegardez la base, les fichiers envoyés et chaque clé qui n'existe que sur le serveur, dans un bucket chez un autre fournisseur.
   - Seule une restauration prouve une sauvegarde. Répétez-en une dans une base de secours ; dans Seed, c'est quatre commandes.
   - Seed enregistre chaque jour un pg_dump, les fichiers et les clés des notifications push avec restic, et prévient quand la dernière sauvegarde a deux jours.
-  - Pas de restauration à un instant donné, donc jusqu'à une journée d'écritures peut être perdue, et il ne relit pas lui-même les données stockées.
+  - Pas de restauration à un instant donné, donc jusqu'à une journée d'écritures peut être perdue.
 topic: Guides
 intro: "Un SaaS sur son propre serveur coûte peu, jusqu'au jour où le disque meurt. Voici quoi sauvegarder, où le ranger et comment prouver que la restauration marche, avec la sauvegarde fournie par Seed comme exemple."
 relatedFeature: deploy
@@ -183,11 +183,12 @@ ici.
   jusqu'à une journée d'écritures, et pour la plupart des produits sur un serveur c'est le bon
   compromis. Seed n'archive pas le WAL. Si une heure de commandes perdues est de trop pour votre
   produit, il vous faut cela en plus.
-- Elle ne relit pas d'elle-même les données stockées. `restic check` vérifie la structure du dépôt
-  et `--read-data` lit chaque pack stocké
-  ([documentation de restic](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)),
-  mais le script ne lance ni l'un ni l'autre. Vous pouvez le faire à la main :
-  `deno task compose run --rm backup restic check --read-data-subset=10%`.
+- Seed ne relit pas tous les packs chaque semaine. Il vérifie la structure du dépôt et relit
+  à tour de rôle une des 20 parties avec
+  `restic check --read-data-subset`
+  ([documentation de restic](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)).
+  Pour tout relire en une fois, lancez
+  `deno task compose run --rm backup restic check --read-data`.
 - Elle ne répète pas la restauration à votre place. La CI teste le script, et votre bucket reste à
   vérifier par vous.
 - Elle n'enregistre pas le fichier d'environnement, exprès.

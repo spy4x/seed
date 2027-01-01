@@ -170,6 +170,7 @@ afterEach(async () => {
   if (root) await act(() => render(null, root!))
   root?.remove()
   root = null
+  notesStore.groupId.value = null
   notesStore.notes.value = []
   notesStore.editing.value = null
   notesStore.undo.value = null
@@ -205,6 +206,7 @@ async function draw(
   ]
   groupsStore.loading.value = false
   selectionStore.groupId.value = GROUP
+  notesStore.groupId.value = GROUP
   const { hook } = memoryLocation({ path: noteId ? `/notes/${noteId}` : "/notes" })
   root = window.document.createElement("div") as unknown as HTMLElement
   window.document.body.appendChild(root as never)

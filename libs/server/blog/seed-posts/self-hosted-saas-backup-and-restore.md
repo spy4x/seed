@@ -8,7 +8,7 @@ tldr:
   - Back up the database, the uploaded files and any key that exists only on the server, to a bucket on another provider.
   - A backup is proven only by a restore. Rehearse one into a spare database; in Seed that is four commands.
   - Seed saves a daily pg_dump, the files and the web push keys with restic, and warns when the last backup is two days old.
-  - It has no point-in-time recovery, so up to a day of writes can be lost, and it does not check the stored data on its own.
+  - It has no point-in-time recovery, so up to a day of writes can be lost.
 topic: Guides
 intro: "Self-hosting a SaaS on one server is cheap until the disk dies. Here is what to back up, where to keep it and how to prove the restore works, with the backup Seed ships as the worked example."
 relatedFeature: deploy
@@ -167,11 +167,12 @@ deleting the old server's snapshots. That lesson is cheaper to read here.
 - It has no point-in-time recovery. It is one dump a day, so a failure can cost up to a day of
   writes, which is the right trade for most products on one server. Seed archives no write-ahead
   log, so if an hour of lost orders is too much for your product, you need that on top.
-- It does not read back the stored data on its own. `restic check` verifies the repository's
-  structure, and `--read-data` reads every stored pack
-  ([restic docs](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)), but the
-  script runs neither. You can run one by hand:
-  `deno task compose run --rm backup restic check --read-data-subset=10%`.
+- It doesn’t read every pack each week. Seed checks the repository structure and reads one
+  of 20 groups of packs in turn with
+  `restic check --read-data-subset`
+  ([restic docs](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)).
+  To read every pack in one go, run
+  `deno task compose run --rm backup restic check --read-data`.
 - It does not rehearse the restore for you. CI tests the script, and your bucket is still yours to
   check.
 - It does not save the env file, on purpose.

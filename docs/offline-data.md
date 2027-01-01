@@ -141,7 +141,9 @@ scroll. Even a short copy can lack older notes because a deletion leaves a gap u
 full read. When you search or filter, choose “Load more” to check the next page,
 even if nothing matches yet. The list starts at the top because REST sorts by update time and
 the window uses change sequence. It merges by note id and applies queued writes. Paging leaves
-the saved copy unchanged. With three of five notes saved, you see all five online. Offline you see
+the saved copy unchanged. If a page fails online, the list falls back to the saved copy. Choose
+“Load more” to read from the first page through the failed page again.
+With three of five notes saved, you see all five online. Offline you see
 three and “Connect to see older notes.” Search labels results “Notes on this device” and tells
 you when nothing saved matches. Tag counts still use local notes
 ([#3798](https://github.com/spy4x/seed/issues/3798)).

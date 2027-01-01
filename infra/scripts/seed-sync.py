@@ -164,7 +164,7 @@ def combine(ours, base, tip, skip, rules, folder):
                 deleted.append(path)
                 pending.remove(path)
             elif len(sides) == 3:
-                if re.fullmatch("i18n/[^/]+/[^/]+[.]lock", path):
+                if re.fullmatch("i18n/[^/]+/([^/]+/)?[^/]+[.]lock", path):
                     resolve = stamps
                 elif Path(path).name in ("deno.json", "deno.jsonc"):
                     resolve = lambda versions: pins(versions, folder)

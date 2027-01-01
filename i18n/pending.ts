@@ -83,13 +83,17 @@ export async function collectCatalogProblems(
   const entries: NamespaceProblem[] = []
   for (const namespace of NAMESPACES) {
     const dir = new URL(`${namespace}/`, rootDir)
-    const { source, languages } = await readCatalogs(dir)
-    const locks: Record<string, string> = {}
-    for (const language of Object.keys(languages)) {
-      locks[language] = await Deno.readTextFile(new URL(`${language}.lock`, dir)).catch(() => ``)
+    for (const folder of await readCatalogs(dir)) {
+      const { source, languages } = folder
+      const locks: Record<string, string> = {}
+      for (const language of Object.keys(languages)) {
+        locks[language] = await Deno.readTextFile(new URL(`${language}.lock`, folder.dir)).catch(
+          () => ``,
+        )
+      }
+      const problems = await checkCatalogs({ source, languages, locks })
+      for (const problem of problems) entries.push({ namespace: folder.namespace, problem })
     }
-    const problems = await checkCatalogs({ source, languages, locks })
-    for (const problem of problems) entries.push({ namespace, problem })
   }
   return entries
 }

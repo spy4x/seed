@@ -114,6 +114,21 @@ class Product(unittest.TestCase):
         self.assertEqual(git("show", tree+":.seed/skip"), "gone")
         self.assertNotIn("gone", git("ls-tree", "--name-only", tree))
 
+    def test_merge_independent_feature_stamps(self):
+        lock = "i18n/app/billing/de.lock"
+        a, b, c = [key+"\t"+"0"*16+"\n" for key in "abc"]
+        self.histories({lock: a}, {lock: a+b}, {lock: a+c})
+        tree, conflicts = self.plan()
+        self.assertFalse(conflicts)
+        self.assertEqual(git("show", tree+":"+lock), (a+b+c).strip())
+
+    def test_merge_feature_stamps_but_leave_unrelated_conflicts(self):
+        lock = "i18n/app/billing/de.lock"
+        other = "i18n/app/billing/sub/de.lock"
+        a, b, c = [key+"\t"+"0"*16+"\n" for key in "abc"]
+        self.histories({lock: a, other: a}, {lock: a+b, other: a+b}, {lock: a+c, other: a+c})
+        self.assertEqual(self.plan()[1], [other])
+
     def test_competing_stamps_and_other_manifest_edits_remain_conflicts(self):
         lock = "i18n/app/de.lock"
         def files(n):
