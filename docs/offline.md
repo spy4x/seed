@@ -49,6 +49,10 @@ app looks for the person's queue databases without opening them. It sends what i
 for the next try. A write the server refuses is dropped, since there is no conflict screen, and a
 warning names up to three of them.
 
+An older page may have recorded that cached reads need deleting without recording what to do
+with unsent edits. The app leaves those edits on the device across account changes. Only their
+owner can send or discard them from the sign-out dialog. A recorded discard still retries deletion.
+
 ## Removing the WebSocket module
 
 1. Delete the folder `apps/spa/src/realtime/`.

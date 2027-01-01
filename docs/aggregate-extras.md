@@ -182,7 +182,8 @@ in their inbox.
 
 Seed requests a push for invitations to accounts that verified the address and are not members
 yet, role changes and ownership transfers (by the owner, a supervisor or account deletion).
-Removing a member does not send a web push.
+Only the first three invitations per recipient in a rolling hour can trigger web push and
+Telegram alerts, across all senders. Removing a member does not send a web push.
 
 ## Give a new account starter data
 

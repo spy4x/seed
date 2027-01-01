@@ -22,8 +22,8 @@ export interface NotificationDependencies {
   unreadCount(): Promise<number>
   /** Marks one read and answers the new unread count. */
   markRead(id: string): Promise<number>
-  /** Marks all read and answers the new unread count. */
-  markAllRead(): Promise<number>
+  /** Marks all read (optionally up to `upToId`) and answers the new unread count. */
+  markAllRead(upToId?: string): Promise<number>
 }
 
 /**
@@ -204,23 +204,28 @@ export function createNotificationsStore(
     if (reread && watching) await readFirstPage()
   }
 
-  /** Marks every notification read. */
+  /** Marks shown notifications read, bounded to the newest loaded id. */
   async function markAllRead(): Promise<void> {
     const startedIn = session
     const reread = supersedeReads()
     const readAt = new Date().toISOString()
     const before = notifications.value
+    const upToId = before.reduce<string | undefined>(
+      (max, n) => max === undefined || BigInt(n.id) > BigInt(max) ? n.id : max,
+      undefined,
+    )
     notifications.value = before.map((n) => n.readAt === null ? { ...n, readAt } : n)
+    let remaining = 0
     try {
-      const count = await dependencies.markAllRead()
+      remaining = await dependencies.markAllRead(upToId)
       if (startedIn !== session) return
-      unreadCount.value = count
+      unreadCount.value = remaining
     } catch (cause) {
       if (startedIn !== session) return
       notifications.value = before
       error.value = failureMessage(cause, NOTIFICATION_MESSAGES.readAll)
     }
-    if (reread && watching) await readFirstPage()
+    if ((reread || remaining > 0) && watching) await readFirstPage()
   }
 
   /** Signed out: drops everything. */
@@ -281,9 +286,14 @@ export const notificationsHttp: NotificationDependencies = {
     )
     return data.unreadCount
   },
-  async markAllRead() {
+  async markAllRead(upToId) {
+    const init: RequestInit = upToId === undefined ? { method: "POST" } : {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ upToId }),
+    }
     const data = await unwrap(
-      await apiFetch<{ unreadCount: number }>(`/api/notifications/read-all`, { method: "POST" }),
+      await apiFetch<{ unreadCount: number }>(`/api/notifications/read-all`, init),
     )
     return data.unreadCount
   },

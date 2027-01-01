@@ -136,6 +136,7 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-profiles.test.ts`,
       `tests/compose-runtime.test.ts`,
       `tests/console-calls.test.ts`,
+      `tests/data-export-tables.test.ts`,
       `tests/dockerfile-base.test.ts`,
       `tests/dockerignore.test.ts`,
       `tests/docs-map.test.ts`,

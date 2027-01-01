@@ -672,7 +672,9 @@ describe("SearchPalette", () => {
 
     await type("download")
 
-    expect(listed()).toContain("Download my data | Settings · A ZIP of your profile and groups")
+    expect(listed()).toContain(
+      "Download my data | Settings · A ZIP of your account data, including profile and groups",
+    )
   })
 
   it("lists Download my data and Change profile picture while files are on", async () => {

@@ -1,4 +1,4 @@
-import { useEffect } from "preact/hooks"
+import { useEffect, useRef } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
 import { canManageBilling } from "@domain/groups"
@@ -43,10 +43,15 @@ export function ImportNewView() {
   const kind = found && withLinkedOptions(found, search)
   const { groupId, membership } = selectedMembership()
   const store = importsStore
+  const visit = useRef(0)
   useEffect(() => network.watch(), [])
   useEffect(() => {
+    visit.current++
     store.startNew()
     if (groupId && kind) void store.loadRecent(groupId)
+    return () => {
+      visit.current++
+    }
   }, [groupId, kind?.limits.id])
   const plan = useImportRefusal(groupId, kind?.limits.planLimits, store.uploadRefusal)
   if (!kind) return <NotFoundScreen audience="member" navigate={navigate} notes={notesOn()} />
@@ -67,8 +72,9 @@ export function ImportNewView() {
       onOptions={store.setOptions}
       onFile={(file, options) => {
         if (!groupId) return
+        const current = visit.current
         void store.upload(groupId, kind.limits.id, file, options).then((id) => {
-          if (id) navigate(IMPORT_PATHS.import(id), { replace: true })
+          if (id && visit.current === current) navigate(IMPORT_PATHS.import(id), { replace: true })
         })
       }}
     />
