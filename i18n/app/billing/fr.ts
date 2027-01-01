@@ -125,7 +125,8 @@ export default {
   "GroupBillingPanel.unitMemberMonth": "par membre et par mois",
   "GroupBillingPanel.unitMemberYear": "par membre et par an",
   "FoundingPrice.offer": "Tarif fondateur : places restantes, {count} sur {places}.",
-  "FoundingPrice.offerKept": "Conservé tant que vous gardez ce rythme de facturation.",
+  "FoundingPrice.offerKept":
+    "Conservé tant que vous restez abonné avec ce rythme de facturation. Si vous résiliez et que votre forfait prend fin, ou si vous changez de rythme de facturation, vous perdez ce tarif définitivement.",
   "FoundingPrice.regular": "prix normal",
   "FoundingPrice.month": "{price} par mois",
   "FoundingPrice.year": "{price} par an",
@@ -174,6 +175,16 @@ export default {
       "Gratuit pendant {count} jours, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
     "other":
       "Gratuit pendant {count} jours, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+  },
+  "GroupBillingPanel.renewsMonth":
+    "{amount} aujourd’hui, puis {amount} chaque mois, jusqu’à ce que vous résiliiez.",
+  "GroupBillingPanel.renewsMonthTrial": {
+    "one":
+      "Gratuit pendant {count} jour, puis {amount} chaque mois, jusqu’à ce que vous résiliiez.",
+    "many":
+      "Gratuit pendant {count} jours, puis {amount} chaque mois, jusqu’à ce que vous résiliiez.",
+    "other":
+      "Gratuit pendant {count} jours, puis {amount} chaque mois, jusqu’à ce que vous résiliiez.",
   },
   "GroupBillingPanel.joinInstead":
     "Vous voulez rejoindre le groupe de quelqu’un d’autre ? Demandez à son propriétaire un lien d’invitation au lieu de payer.",
