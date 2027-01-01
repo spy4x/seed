@@ -118,7 +118,7 @@ Deno.test("rename: refused when the admin is demoted while the rename waits", as
 
 /**
  * Holds a transaction after its `nth` statement is answered, until `resume`: the write has taken
- * its earlier locks (for `lockActorRole`, `users` and `groups` at `nth = 2`) and keeps them while
+ * its earlier locks (for `lockActorRole`, `users` and `groups` at `nth = 4`) and keeps them while
  * the test starts the member change before the `group_members` lock runs.
  */
 function statementGate(nth: number) {
@@ -148,7 +148,7 @@ for (const change of ["removal", "demotion"] as const) {
     async () => {
       await withSchema(async (sql) => {
         const { repository, groupId, owner, editor } = await team(sql)
-        const gate = statementGate(2)
+        const gate = statementGate(4)
         let role: GroupRole | null = null
 
         const writing = sql.begin(async (transaction: postgres.TransactionSql) => {

@@ -125,6 +125,36 @@ async function refusal(promise: Promise<unknown>): Promise<unknown> {
   throw new Error("expected the move to be refused")
 }
 
+Deno.test(`a busy source or target refuses the move promptly and permits a retry`, async () => {
+  await withSchema(async (sql) => {
+    const { editor, from, to } = await seed(sql, [`stay`])
+    const mover = new PostgresGroupDataMover(sql, [noteMovable])
+    const move = () => mover.moveAll({ fromGroupId: from, toGroupId: to }, editor, NO_CAP)
+    for (const id of [from, to]) {
+      const before = await sequenceOf(sql, id)
+      await sql.begin(async (holder) => {
+        await holder`SELECT id FROM groups WHERE id = ${id} FOR NO KEY UPDATE`
+        let timer: ReturnType<typeof setTimeout> | undefined
+        try {
+          const deadline = new Promise((resolve) => {
+            timer = setTimeout(() => resolve(`still waiting after five seconds`), 5000)
+          })
+          expect(await Promise.race([refusal(move()), deadline])).toMatchObject({
+            message: `The group is busy. Try again in a few seconds.`,
+          })
+        } finally {
+          clearTimeout(timer)
+        }
+      })
+      expect(await sequenceOf(sql, id)).toBe(before)
+      expect(await liveTitles(sql, from)).toEqual([`stay`])
+      expect(await liveTitles(sql, to)).toEqual([])
+    }
+    expect((await move()).moved).toBe(1)
+    expect(await liveTitles(sql, to)).toEqual([`stay`])
+  })
+})
+
 Deno.test("moving chosen notes leaves the other live notes in the source", async () => {
   await withSchema(async (sql) => {
     const { editor, from, to, ids, notes } = await seed(sql, ["stay", "move"])
