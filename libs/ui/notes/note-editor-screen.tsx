@@ -25,7 +25,7 @@ import {
 import { useAppText } from "../shell/i18n.ts"
 import { type Message, messageText } from "../shell/message.ts"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
-import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
+import { PlanRefusalNotice } from "../billing/+lib.ts"
 import { RecordAttachments, type RecordAttachmentsProps } from "../shell/record-attachments.tsx"
 import { NoteTags, TagChips, type TagRow } from "./tag-parts.tsx"
 import { type Navigate, NOTE_PATHS, ScreenForm } from "../shell/progressive.tsx"

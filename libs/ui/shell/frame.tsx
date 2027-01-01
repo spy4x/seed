@@ -36,7 +36,7 @@ import { openSearch, searchHotkeys } from "./search-palette.tsx"
 import { entryKeys, ShortcutsList, type ShortcutsProps } from "./shortcuts.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "./i18n.ts"
-import { useSelling } from "../billing/selling.ts"
+import { useSelling } from "../billing/+lib.ts"
 
 /**
  * The daily destinations, in the order the rail and the phone tab bar show them. Four at most, so

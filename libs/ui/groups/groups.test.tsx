@@ -24,7 +24,7 @@ import {
 } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import { TEST_PLANS } from "../../domain/billing/test-plans.ts"
-import { SeatPriceConfirm } from "../billing/billing-screen.tsx"
+import { PlanRefusalNotice, SeatPriceConfirm, SellingContext } from "../billing/+lib.ts"
 import {
   type CreatedInvitation,
   EMPTY_INVITATION_DRAFT,
@@ -67,8 +67,6 @@ import { GroupsScreen, type GroupsScreenProps, NEW_GROUP_PATH } from "./groups-s
 import { InvitationNewScreen } from "./invitation-new-screen.tsx"
 import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
-import { PlanRefusalNotice } from "../billing/plan-refusal.tsx"
-import { SellingContext } from "../billing/selling.ts"
 import { GROUP_PATHS, SCREEN_PATHS } from "../shell/progressive.tsx"
 import type { MessageValues } from "@spy4x/platform/universal/i18n"
 import { englishLeft, PSEUDO, ZONE_LABEL } from "../shell/i18n-testing.ts"
