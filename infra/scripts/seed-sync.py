@@ -239,7 +239,8 @@ def report(api, repo, actor, base, tip, paths):
         body += "    " + name + "\n"
     body += "\n</details>"
     if not previous:
-        issue = api(url, "POST", title=title, body=body)
+        # Only on creation: an update would replace the labels people set since.
+        issue = api(url, "POST", title=title, body=body, labels=["p1-tooling"])
     elif previous["body"] != body:
         issue = api(f"{url}/{previous['number']}", "PATCH", title=title, body=body)
     else:
