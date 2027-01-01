@@ -642,4 +642,151 @@ describe("group import store", () => {
       expect(store.importing.value).toBe(false)
     })
   })
+
+  describe("cancelling stale uploads", () => {
+    const PART = 2 * 1024 * 1024
+    const UPLOADS = "/api/groups/import/uploads"
+    const bigFile = () => {
+      const big = file("0123456789a".repeat(PART / 4))
+      big.text = () => Promise.reject(new Error("the whole file was read"))
+      return big
+    }
+    const abortable = (signal?: AbortSignal | null, onAbort?: () => void) => {
+      const deferred = Promise.withResolvers<Response>()
+      signal?.addEventListener("abort", () => {
+        onAbort?.()
+        deferred.reject(new DOMException("Aborted", "AbortError"))
+      })
+      return deferred
+    }
+    const json = (body: unknown, status = 200) => Promise.resolve(Response.json(body, { status }))
+    const startPart = (
+      onPart: (url: string, init?: RequestInit) => Promise<Response>,
+      wait: (ms: number) => Promise<void> = () => Promise.resolve(),
+    ) =>
+      createGroupImportStore({
+        fetch: (url, init) =>
+          url === "/api/groups/import/limits"
+            ? json({ maxBytes: null })
+            : url === UPLOADS
+            ? json({ id: "u-1", partBytes: PART }, 201)
+            : onPart(url, init),
+        save: () => Promise.resolve(),
+        wait,
+      })
+
+    it("aborts a small file check when another file is chosen under a 1-upload-at-a-time gate", async () => {
+      let inFlight = false
+      const signals: (AbortSignal | null | undefined)[] = []
+      const started = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+      const pending: PromiseWithResolvers<Response>[] = []
+      const store = createGroupImportStore({
+        fetch: (_url, init) => {
+          started[signals.length]?.resolve()
+          signals.push(init?.signal)
+          if (inFlight) return json({ error: { code: "rate_limited", reason: "TOO_MANY" } }, 429)
+          inFlight = true
+          const request = abortable(init?.signal, () => (inFlight = false))
+          pending.push(request)
+          return request.promise
+        },
+        save: () => Promise.resolve(),
+      })
+
+      const first = store.choose(file())
+      await started[0].promise
+      const second = store.choose(file(FILE_TEXT))
+      await started[1].promise
+      expect(signals[0]?.aborted).toBe(true)
+      pending[1].resolve(Response.json(summary))
+      await Promise.all([first, second])
+      expect(store.state.value).toEqual({ step: "checked", summary })
+    })
+
+    it("aborts a large file upload and skips retry when another file is chosen", async () => {
+      const waits: number[] = []
+      const signals: (AbortSignal | null | undefined)[] = []
+      const started = Promise.withResolvers<void>()
+      const store = startPart((url, init) => {
+        if (url === `${UPLOADS}/u-1/parts/0`) {
+          signals.push(init?.signal)
+          if (signals.length === 1) {
+            started.resolve()
+            return abortable(init?.signal).promise
+          }
+        }
+        return Promise.resolve(
+          url.endsWith("/check") ? Response.json(summary) : new Response(null, { status: 204 }),
+        )
+      }, (ms) => Promise.resolve(void waits.push(ms)))
+
+      const first = store.choose(bigFile())
+      await started.promise
+      const second = store.choose(bigFile())
+      await first
+      await second
+      expect(signals[0]?.aborted).toBe(true)
+      expect(waits).toEqual([])
+      expect(store.state.value).toEqual({ step: "checked", summary })
+    })
+
+    it("aborts an in-flight upload on reset and still sends the DELETE un-aborted", async () => {
+      const signals: Record<string, AbortSignal | null | undefined> = {}
+      const started = Promise.withResolvers<void>()
+      const store = startPart((url, init) => {
+        if (url === `${UPLOADS}/u-1/parts/0`) {
+          signals.part = init?.signal
+          started.resolve()
+          return abortable(init?.signal).promise
+        }
+        if (init?.method === "DELETE" && url === `${UPLOADS}/u-1`) signals.delete = init?.signal
+        return Promise.resolve(new Response(null, { status: 204 }))
+      })
+
+      const first = store.choose(bigFile())
+      await started.promise
+      store.reset()
+      await first
+      expect(signals.part?.aborted).toBe(true)
+      expect(signals.delete?.aborted ?? false).toBe(false)
+      expect("delete" in signals).toBe(true)
+      expect(store.state.value).toEqual({ step: "choose" })
+    })
+
+    it("does not abort or change state when another file is chosen while uncertain", async () => {
+      let importSignal: AbortSignal | null | undefined
+      const store = createGroupImportStore({
+        fetch: (url, init) => {
+          if (url === "/api/groups/import/check") return Promise.resolve(Response.json(summary))
+          importSignal = init?.signal
+          return Promise.reject(new TypeError("Failed to fetch"))
+        },
+        save: () => Promise.resolve(),
+      })
+
+      await store.choose(file())
+      await store.importNow()
+      expect(store.uncertain.value).toBe(true)
+      const before = store.state.value
+      await store.choose(file(FILE_TEXT))
+      expect(store.uncertain.value).toBe(true)
+      expect(store.state.value).toEqual(before)
+      expect(importSignal?.aborted ?? false).toBe(false)
+    })
+
+    it("treats a 408 UPLOAD_TIMEOUT check answer as unchecked rather than refused", async () => {
+      const { ports } = harness({
+        "POST /api/groups/import/check": [408, {
+          error: {
+            code: "timeout",
+            reason: "UPLOAD_TIMEOUT",
+            message: "The upload took too long.",
+          },
+        }],
+      })
+      const store = createGroupImportStore(ports)
+      await store.choose(file())
+      expect(store.state.value).toEqual({ step: "unchecked" })
+    })
+  })
 })
