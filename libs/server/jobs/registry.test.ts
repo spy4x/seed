@@ -34,6 +34,7 @@ import {
   DATA_EXPORT_EXPIRE_JOB,
   DATA_EXPORT_MAIL_JOB,
 } from "./data-export.ts"
+import { EMAIL_CHANGED_MAIL_JOB } from "./email-changed-mail.ts"
 import { EMAIL_CODE_MAIL_JOB } from "./email-code-mail.ts"
 import { FEEDBACK_REPLY_MAIL_JOB } from "./feedback-reply-mail.ts"
 import { OUTBOX_CLEANUP_JOB } from "./jobs.ts"
@@ -63,6 +64,7 @@ const QUEUED_KINDS = [
   DUPLICATE_SUBSCRIPTION_JOB,
   DISPUTE_ALERT_JOB,
   PASSWORD_RESET_MAIL_JOB,
+  EMAIL_CHANGED_MAIL_JOB,
   EMAIL_CODE_MAIL_JOB,
   SIGN_UP_CODE_MAIL_JOB,
   SIGN_IN_CODE_MAIL_JOB,

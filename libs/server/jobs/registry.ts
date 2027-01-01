@@ -84,6 +84,7 @@ import {
 } from "./data-export.ts"
 import { billingNoticeMailJob, giftEndingMailJob, giftEndingsJob } from "./billing-notice-mail.ts"
 import { cleanupSteps } from "./cleanup.ts"
+import { EMAIL_CHANGED_MAIL_JOB, emailChangedMailJob } from "./email-changed-mail.ts"
 import { EMAIL_CODE_MAIL_JOB, emailCodeMailJob } from "./email-code-mail.ts"
 import { FEEDBACK_REPLY_MAIL_JOB, feedbackReplyMailJob } from "./feedback-reply-mail.ts"
 import { type JobHandler, OUTBOX_CLEANUP_JOB } from "./jobs.ts"
@@ -379,6 +380,13 @@ export const JOBS: readonly JobDefinition[] = [
     sendsMail: true,
     about: { userIn: `sign_in_method_changes` },
     handler: (deps) => signInMethodMailJob(mailDeps(deps)),
+  }),
+  defineJob({
+    kind: EMAIL_CHANGED_MAIL_JOB,
+    label: `Sign-in email change email`,
+    sendsMail: true,
+    about: { userIn: `email_change_notices` },
+    handler: (deps) => emailChangedMailJob(mailDeps(deps)),
   }),
   defineJob({
     kind: API_TOKEN_CREATED_MAIL_JOB,

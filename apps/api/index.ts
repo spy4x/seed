@@ -730,6 +730,7 @@ app.route(
     webAppUrl: config.webAppUrl,
     tokenByIp: subscriberRateLimits.tokenByIp,
     turnOff: async (userId) => void await db.weeklyDigest.save(userId, { on: false }),
+    emit,
   }),
 )
 if (config.isDev) {
