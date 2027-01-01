@@ -70,6 +70,8 @@ interface OutboxProcessorOptions {
   log?: Logger
   videoSenders?: JobDeps["videoSenders"]
   referrals?: JobDeps["referrals"]
+  leaseSeconds?: number
+  leaseRenewIntervalMs?: number
 }
 
 /**
@@ -147,6 +149,8 @@ export function createOutboxProcessor({
   log = createLogger({ fields: { service: `worker` } }),
   videoSenders,
   referrals = false,
+  leaseSeconds,
+  leaseRenewIntervalMs,
 }: OutboxProcessorOptions): OutboxProcessor {
   const notifier = new GroupChangeNotifier(sql)
   const deps: JobDeps = {
@@ -192,6 +196,8 @@ export function createOutboxProcessor({
       repeatAfterGiveUp: true,
       onAttemptFailed: (failure) => logAttemptFailure(sql, log, failure),
       ...JOB_RETRY,
+      ...(leaseSeconds === undefined ? {} : { leaseSeconds }),
+      ...(leaseRenewIntervalMs === undefined ? {} : { leaseRenewIntervalMs }),
     },
   )
 }
