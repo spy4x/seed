@@ -17,6 +17,7 @@ import { createPublicBlogRoute } from "../../api/routes/blog.ts"
  * Every other API address answers 404, which the website reads as "no answer".
  */
 const FIXTURE_POSTS_DIR = fromFileUrl(new URL(`./posts/`, import.meta.url))
+const VIDEO_POST_SLUG = `how-the-website-speed-check-works`
 
 const now = new Date()
 const published = (await readSeedPosts(denoFileSystem, FIXTURE_POSTS_DIR))
@@ -117,8 +118,6 @@ const blog = createPublicBlogRoute({
       slug === VIDEO_POST_SLUG ? { bytes: VIDEO_POSTER, contentType: `image/png` } : null,
     ),
 })
-
-const VIDEO_POST_SLUG = `how-the-website-speed-check-works`
 
 /** A 1280×720 solid dark-violet PNG so Lighthouse checks a 16:9 poster without distortion. */
 const VIDEO_POSTER = Uint8Array.from(
