@@ -76,6 +76,15 @@ Deno.test(`adding and removing a file keeps an emoji name and title whole in the
       size: 100,
     }
     const caps = { maxFiles: null, maxBytes: null, maxPerRecord: 10 }
+    await sql`
+      INSERT INTO file_uploads (
+        id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes,
+        settled_at
+      ) VALUES (
+        ${upload.id}, 'note', ${upload.recordId}, ${upload.userId}, ${upload.stagingKey},
+        ${upload.name}, ${upload.contentType}, ${upload.size}, now()
+      )
+    `
     await attachments.add(groupId, upload, `attachments/${id}`, caps, owner)
     await attachments.remove(groupId, id, owner)
 
