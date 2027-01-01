@@ -137,10 +137,18 @@ export function createPushTokenStore(sql: Sql): PushTokenStore {
   return {
     async listByUser(userId) {
       return await sql<PushTokenRecord[]>`
-        SELECT id, user_id, device_id, endpoint, auth, p256dh, device_name, created_at, updated_at
-        FROM user_push_tokens
-        WHERE deleted_at IS NULL AND user_id = ${userId}
-        ORDER BY created_at DESC, id DESC`
+        SELECT p.id, p.user_id, p.device_id, p.endpoint, p.auth, p.p256dh, p.device_name,
+          p.created_at, p.updated_at
+        FROM user_push_tokens p
+        WHERE p.deleted_at IS NULL AND p.user_id = ${userId}
+          AND (
+            p.session_id IS NULL OR EXISTS (
+              SELECT 1 FROM auth_sessions s
+              WHERE s.id = p.session_id AND s.user_id = p.user_id
+                AND s.status = ${SessionStatus.Active} AND s.expires_at > NOW()
+            )
+          )
+        ORDER BY p.created_at DESC, p.id DESC`
     },
     upsert: (input) => upsertWith(sql, input),
     async upsertForSession({ sessionId, ...input }) {
@@ -252,5 +260,22 @@ export async function removePushTokensOfKey(
     WHERE deleted_at IS NULL AND user_id = ${userId}
       AND session_id IN (
         SELECT id FROM auth_sessions WHERE user_id = ${userId} AND key_id = ${keyId}
+      )`
+}
+
+/**
+ * Marks deleted every live subscription whose session is missing, expired, or no longer active
+ * (including one pointing at another user's session). Rows without a session (`session_id IS NULL`)
+ * are left intact. Setting `deleted_at` scrubs credentials via `erase_deleted_push_credentials`.
+ */
+export async function removeExpiredSessionPushTokens(sql: Sql): Promise<void> {
+  await sql`
+    UPDATE user_push_tokens
+    SET deleted_at = NOW(), updated_at = NOW()
+    WHERE deleted_at IS NULL AND session_id IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM auth_sessions s
+        WHERE s.id = user_push_tokens.session_id AND s.user_id = user_push_tokens.user_id
+          AND s.status = ${SessionStatus.Active} AND s.expires_at > NOW()
       )`
 }
