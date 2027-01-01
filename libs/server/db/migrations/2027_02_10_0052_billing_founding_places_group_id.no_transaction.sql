@@ -1,0 +1,1 @@
+CREATE INDEX CONCURRENTLY idx_billing_founding_places_group_id ON billing_founding_places (group_id);

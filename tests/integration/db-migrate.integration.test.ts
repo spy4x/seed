@@ -99,6 +99,7 @@ async function withProduct(
     folder: string,
     run: (options?: Record<string, string>) => Promise<Run>,
     applied: () => Promise<boolean>,
+    database: postgres.Sql,
   ) => Promise<void>,
 ) {
   const dir = await Deno.makeTempDir()
@@ -115,7 +116,7 @@ async function withProduct(
       await test(folder, run, async () => {
         const [row] = await database`SELECT to_regclass('product') IS NOT NULL AS applied`
         return row.applied
-      })
+      }, database)
     })
   } finally {
     await Deno.remove(dir, { recursive: true })
@@ -206,6 +207,47 @@ Deno.test("approval cannot bypass a renamed or edited migration", async () => {
   })
 })
 
+Deno.test(`db-migrate retries a backup lock, then advises checking pg_dump before a rerun`, async () => {
+  await withProduct(async (folder, run, applied, database) => {
+    await database`CREATE TABLE inventory(id int)`
+    // Bound the wait even if the runner stops setting lock_timeout.
+    const [db] = await database`SELECT current_database() AS name`
+    await database`ALTER DATABASE ${database(db.name)} SET lock_timeout = '8s'`
+    await Deno.writeTextFile(
+      `${folder}/${PRODUCT}`,
+      `CREATE TABLE product(id int); ALTER TABLE inventory ADD COLUMN price int;`,
+    )
+    await database.begin(async (tx) => {
+      await tx`LOCK TABLE inventory IN ACCESS SHARE MODE`
+      const blocked = await run()
+      expect(blocked.code).toBe(1)
+      expect(blocked.stderr).toContain(`after 3 attempt(s)`)
+      expect(blocked.stderr).toContain(`2026_01_01_0003_product`)
+      expect(blocked.stderr).toContain(`backup`)
+      expect(blocked.stderr).toContain(`pg_dump`)
+    })
+    expect(await applied()).toBe(false)
+    const [history] = await database`SELECT count(*)::int AS n FROM migrations`
+    expect(history.n).toBe(2)
+    expect((await run()).code).toBe(0)
+    expect(await applied()).toBe(true)
+  })
+})
+
+Deno.test(`db-migrate lets SQL run longer than its lock wait limit`, async () => {
+  await withProduct(async (folder, run, applied, database) => {
+    await Deno.writeTextFile(
+      `${folder}/${PRODUCT}`,
+      `CREATE TABLE product AS SELECT current_setting('lock_timeout')::interval AS wait
+       FROM pg_sleep(3);`,
+    )
+    expect((await run()).code).toBe(0)
+    expect(await applied()).toBe(true)
+    const [row] = await database`SELECT extract(epoch FROM wait)::int AS seconds FROM product`
+    expect(row.seconds).toBe(2)
+  })
+})
+
 Deno.test("db-migrate exits non-zero and says so when a migration fails", async () => {
   const dir = await Deno.makeTempDir()
   try {
@@ -218,6 +260,7 @@ Deno.test("db-migrate exits non-zero and says so when a migration fails", async 
       const run = await runMigrate(dir, env)
       expect(run.code).not.toBe(0)
       expect(run.stderr).toContain(`Failed to apply migrations`)
+      expect(run.stderr).not.toContain(`pg_dump`)
     })
   } finally {
     await Deno.remove(dir, { recursive: true })
