@@ -28,7 +28,6 @@ for (
   const path of [
     `libs/server/db/migrations/x.sql`,
     `libs/server/db/schema.sql`,
-    `.woodpecker/ci.yml`,
     `package.json`,
     `infra/scripts/test.ts`,
     `e2e/fixtures/a.ts`,

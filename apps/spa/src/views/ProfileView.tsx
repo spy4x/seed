@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks"
+import { useEffect, useRef, useState } from "preact/hooks"
 import { downloadResponseAsFile } from "@spy4x/platform/browser/download"
 import { Redirect, useLocation, useSearch } from "wouter-preact"
 import {
@@ -26,7 +26,7 @@ import {
   totpConnectStart,
   totpDisconnect,
 } from "../state/auth.ts"
-import { sessionState } from "../state/session.ts"
+import { currentSignIn, sessionState } from "../state/session.ts"
 import { emailStore } from "../state/email.ts"
 import { signInReviewStore } from "../state/sign-in-review.ts"
 import { profileStore } from "../state/profile.ts"
@@ -45,7 +45,9 @@ import {
   UserMFAStatus,
   userProfileBaseSchema,
 } from "@domain/identity"
-import { rowName } from "@ui/tokens/api-tokens.tsx"
+import { leaveGuard } from "../state/leave.ts"
+import { messageText } from "@ui/shell/message.ts"
+import { rowName, tokenMessage } from "@ui/tokens/api-tokens.tsx"
 import { credentialsName } from "@ui/tokens/app-credentials.tsx"
 import { SESSIONS_FAILURE } from "@ui/profile/signed-in-devices.tsx"
 import { SIGN_IN_METHODS_FAILURE, signInMethodName } from "@ui/auth/sign-in-methods.tsx"
@@ -96,6 +98,13 @@ export function ProfileView({ section }: { section?: string }) {
 function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const [path, navigate] = useLocation()
   const search = useSearch()
+  const mounted = useRef(true)
+  const onApiTokens = useRef(section === `api-tokens`)
+  onApiTokens.current = section === `api-tokens`
+  useEffect(() => () => {
+    mounted.current = false
+    onApiTokens.current = false
+  }, [])
   const session = sessionState.value
   const preferences = usePreferencesProps()
   const t = useAppText()
@@ -537,17 +546,38 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
           deletingIds: credentials.deletingIds.value,
           deleteFailures: credentials.deleteFailures.value,
           onDelete: (one) => {
+            if (credentials.deletingIds.value.has(one.id)) return
+            const signIn = currentSignIn()
             const name = credentialsName(one, credentials.credentials.value ?? [])
             void credentials.remove(one).then((deleted) => {
+              if (currentSignIn() !== signIn) return
               // The app's access ended with its credentials, so its row must go too, also when they
               // turn out to be deleted already.
-              void tokens.load()
+              if (mounted.current) void tokens.load()
               if (deleted) {
                 toasts.success({
                   title: t.t(`ProfileView.credentialsDeleted`),
                   body: t.t(`ProfileView.credentialsDeletedBody`, { name }),
                   dataE2E: `app-credentials-deleted`,
                 })
+              } else if (!onApiTokens.current) {
+                const failure = credentials.deleteFailures.value.find((f) => f.id === one.id)
+                if (failure && failure.message !== null) {
+                  toasts.error({
+                    title: ``,
+                    body: t.t(`AppCredentials.deleteFailed`, {
+                      name: failure.name,
+                      reason: messageText(t, failure.message) ?? ``,
+                    }),
+                    duration: 0,
+                    action: {
+                      label: t.t(`ApprovalPage.openTokens`),
+                      onAction: () =>
+                        leaveGuard.navigate(() => navigate(profilePath(`api-tokens`))),
+                    },
+                    dataE2E: `app-credentials-delete-failed`,
+                  })
+                }
               }
             })
           },
@@ -560,8 +590,11 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         navigate,
         docsHref: apiDocsHref(siteOrigin.value, notesOn()),
         onRevoke: (token) => {
+          if (tokens.revokingIds.value.has(token.id)) return
+          const signIn = currentSignIn()
           const name = rowName(token, tokens.tokens.value ?? [])
           void tokens.revoke(token).then((revoked) => {
+            if (currentSignIn() !== signIn) return
             if (revoked) {
               toasts.success({
                 title: t.t(token.app ? `ProfileView.appRevoked` : `ProfileView.tokenRevoked`),
@@ -570,6 +603,23 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
                   : t.t(`ProfileView.tokenRevokedBody`, { name }),
                 dataE2E: `api-token-revoked`,
               })
+            } else if (!onApiTokens.current) {
+              const failure = tokens.revokeFailures.value.find((f) => f.id === token.id)
+              if (failure && failure.message !== null) {
+                toasts.error({
+                  title: ``,
+                  body: t.t(`ApiTokens.revokeFailed`, {
+                    name: failure.name,
+                    reason: tokenMessage(t, failure.message) ?? ``,
+                  }),
+                  duration: 0,
+                  action: {
+                    label: t.t(`ApprovalPage.openTokens`),
+                    onAction: () => leaveGuard.navigate(() => navigate(profilePath(`api-tokens`))),
+                  },
+                  dataE2E: `api-token-revoke-failed`,
+                })
+              }
             }
           })
         },
