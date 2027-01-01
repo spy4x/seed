@@ -9,6 +9,7 @@
 
 import { findPlan, FREE_PLAN_ID, isGroupPlan, type Plan, PLANS } from "./plans.ts"
 import { type Product, type ProductOffer, PRODUCTS } from "./products.ts"
+import type { GroupPurchase } from "./purchases.ts"
 
 /** Whether a buyer can start a checkout for `product` at `now`. */
 export function isOnSale(product: Product, now: Date): boolean {
@@ -48,6 +49,34 @@ export function ownedCovers(
 ): boolean {
   const rank = planRank(planId, plans)
   return rank >= 0 && planRank(owned, plans) >= rank
+}
+
+/**
+ * Ids of unrefunded purchases that grant a plan already covered by an earlier unrefunded purchase,
+ * walking in ascending UUID version 7 `id` order — the same rule as `recordPurchase` on the server.
+ * Non-plan products, free plans and unknown plans are never marked.
+ */
+export function duplicatePlanPurchaseIds(
+  purchases: readonly Pick<GroupPurchase, "id" | "productId" | "grantsPlan" | "refundedAt">[],
+  plans: readonly Plan[] = PLANS,
+  products: readonly Product[] = PRODUCTS,
+  alreadyOwned: string | null = null,
+): Set<string> {
+  const ordered = [...purchases].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const duplicates = new Set<string>()
+  let owned: string | null = alreadyOwned
+  for (const purchase of ordered) {
+    if (purchase.refundedAt !== null) continue
+    const granted = purchase.grantsPlan ??
+      products.find((product) => product.id === purchase.productId)?.grantsPlan ?? null
+    if (planRank(granted, plans) < 0) continue
+    if (ownedCovers(owned, granted, plans)) {
+      duplicates.add(purchase.id)
+    } else if (planRank(granted, plans) > planRank(owned, plans)) {
+      owned = granted
+    }
+  }
+  return duplicates
 }
 
 /** The bought ids the catalog no longer names: they grant nothing, and the caller logs them. */

@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
   assertOneSalePerPlan,
+  duplicatePlanPurchaseIds,
   isOnSale,
   ownedPlanId,
   productOffers,
@@ -190,5 +191,82 @@ describe("what the owner is offered", () => {
   it("offers no plan a gift already gives", () => {
     expect(offer({ giftPlan: PRO_PLAN_ID }).map((product) => product.id))
       .toEqual(["credits", "premium-once"])
+  })
+})
+
+describe("duplicatePlanPurchaseIds", () => {
+  const row = (
+    n: number,
+    productId: string,
+    over: { grantsPlan?: string; refundedAt?: string | null } = {},
+  ) => ({
+    id: `019b0000-0000-7000-8000-${String(n).padStart(12, "0")}`,
+    productId,
+    refundedAt: null,
+    ...over,
+  })
+  const ids = (
+    rows: readonly ReturnType<typeof row>[],
+    alreadyOwned: string | null = null,
+    plans = TIERS,
+  ) => [...duplicatePlanPurchaseIds(rows, plans, PRODUCTS, alreadyOwned)]
+
+  it("marks only the later of two unrefunded purchases of the same plan", () => {
+    const earlier = row(1, "pro-once")
+    const later = row(2, "pro-once")
+    expect(ids([later, earlier])).toEqual([later.id])
+  })
+
+  it("treats two different products granting the same plan as one plan", () => {
+    const launchRow = row(1, "pro-launch")
+    const regularRow = row(2, "pro-once")
+    expect(ids([regularRow, launchRow])).toEqual([regularRow.id])
+  })
+
+  it("marks every unrefunded purchase after the first of three", () => {
+    const p1 = row(1, "pro-once")
+    const p2 = row(2, "pro-once")
+    const p3 = row(3, "pro-once")
+    expect(ids([p3, p2, p1])).toEqual([p2.id, p3.id])
+  })
+
+  it("marks none after a refund of either purchase", () => {
+    const refunded = "2027-01-06T00:00:00.000Z"
+    expect(ids([row(2, "pro-once"), row(1, "pro-once", { refundedAt: refunded })])).toEqual([])
+    expect(ids([row(2, "pro-once", { refundedAt: refunded }), row(1, "pro-once")])).toEqual([])
+  })
+
+  it("does not mark an upgrade, and marks a later downgrade", () => {
+    expect(ids([row(2, "premium-once"), row(1, "pro-once")])).toEqual([])
+    const lower = row(2, "pro-once")
+    expect(ids([lower, row(1, "premium-once")])).toEqual([lower.id])
+  })
+
+  it("never marks products granting no plan, free plans, or unknown plans", () => {
+    expect(ids([row(2, "credits"), row(1, "credits")])).toEqual([])
+    expect(ids([row(2, "unknown"), row(1, "unknown")])).toEqual([])
+    expect(ids([
+      row(2, "free-once", { grantsPlan: FREE_PLAN_ID }),
+      row(1, "free-once", { grantsPlan: FREE_PLAN_ID }),
+    ])).toEqual([])
+    expect(ids([
+      row(2, "gone", { grantsPlan: "missing" }),
+      row(1, "gone", { grantsPlan: "missing" }),
+    ])).toEqual([])
+  })
+
+  it("uses grantsPlan on the row even when the product left the catalog", () => {
+    const earlier = row(1, "old-pro", { grantsPlan: PRO_PLAN_ID })
+    const later = row(2, "newer-pro", { grantsPlan: PRO_PLAN_ID })
+    expect(ids([later, earlier])).toEqual([later.id])
+  })
+
+  it("marks a purchase already covered by alreadyOwned, unless refunded", () => {
+    const later = row(1, "pro-once")
+    expect(ids([later], PRO_PLAN_ID)).toEqual([later.id])
+    expect(ids([later], "premium")).toEqual([later.id])
+    expect(ids([row(1, "premium-once")], PRO_PLAN_ID)).toEqual([])
+    expect(ids([row(1, "pro-once", { refundedAt: "2027-01-06T00:00:00.000Z" })], PRO_PLAN_ID))
+      .toEqual([])
   })
 })
