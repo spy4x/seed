@@ -14,7 +14,7 @@ import { useEffect } from "preact/hooks"
 import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
 import { CodeStep, SignInCodeScreen, type SignInCodeScreenProps } from "./sign-in-code-screen.tsx"
 import { ProviderProofNotice, providerProofOf } from "./provider-proof.tsx"
-import { providerOnlyNames } from "../profile/profile-screen.tsx"
+import { providerOnlyNames } from "../profile/+lib.ts"
 
 /** The product's English, as a screen without a provider reads it. */
 const EN = createTranslator({ language: "en", catalogs: [{ source: appEn }] })
